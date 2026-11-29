@@ -4,3 +4,6 @@ project(':capacitor-android').projectDir = new File('../node_modules/@capacitor/
 
 include ':politicando-appodeal-ads'
 project(':politicando-appodeal-ads').projectDir = new File('../plugins/appodeal-ads/android')
+
+include ':politicando-billing'
+project(':politicando-billing').projectDir = new File('../plugins/politicando-billing/android')

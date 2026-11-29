@@ -29,6 +29,7 @@ plugins
 docs
 capacitor.config.json
 worker-translate.js
+worker-billing.js
 wrangler.test.jsonc
 portal
 

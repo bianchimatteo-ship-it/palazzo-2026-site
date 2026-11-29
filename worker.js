@@ -3,6 +3,7 @@
 // The real dataset files are never written.
 import { testAccessGate, privateResponse } from './worker-test-access.js';
 import { handleTranslate } from './worker-translate.js';
+import { handleBilling, BILLING_SCHEMA } from './worker-billing.js';
 import { REWARD_MIGRATION, REWARD_COLUMNS, ACTIVITY_KEEP_DAYS, MAIL_SUBJECTS, RETENTION, PORTAL_PATHS } from './worker-constants.js';
 import { resolveAds, resolveAppodeal, APPODEAL_MODE, PLATFORMS } from './src/data/ads-config.js';
 const ARCHIVE_KEY = 'archivio-condiviso';
@@ -187,6 +188,8 @@ const SCHEMA = [
   // The migrations applied by the code (the ones that cannot be written as CREATE ... IF NOT EXISTS, such as a column added to a table that already exists).
   'CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS logos (user_id TEXT NOT NULL, party_id TEXT NOT NULL, version INTEGER NOT NULL, sha256 TEXT, mime TEXT, bytes INTEGER, width INTEGER, height INTEGER, name TEXT, origin TEXT, object_key TEXT, deleted_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, party_id))',
+  // In-app purchases (migrations/0011_billing.sql has the same text, worker-billing.js): purchases, entitlements, funds credit ledger and the notifications received from Google Play.
+  ...BILLING_SCHEMA
 ];
 let schemaReady = null;
 // Migration «0006-rewards»: the columns that tables made by an earlier version of the rewards lack. The tables are read with PRAGMA table_info and a column is added ONLY when it is missing; any other error
@@ -586,6 +589,9 @@ async function deleteAccountData(db, userId) {
     db.prepare('DELETE FROM reward_community WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM reward_ads WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM reward_ad_funds WHERE user_id = ?').bind(userId),
+    db.prepare('DELETE FROM entitlements WHERE user_id = ?').bind(userId),
+    db.prepare('DELETE FROM credit_ledger WHERE user_id = ?').bind(userId),
+    db.prepare('DELETE FROM purchases WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM users WHERE id = ?').bind(userId)
   ]);
   // the table of the notices exists only once the retention has run (it never does while it is off): nothing to delete when it is not there
@@ -1175,6 +1181,7 @@ async function handleApi(request, env) {
   const url = new URL(request.url);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...API_SECURITY_HEADERS, ...cors(request) } });
   if (url.pathname === '/api/translate' || url.pathname === '/api/translate/status') return handleTranslate(request, env, json, url, ensureSchema);
+  if (url.pathname.startsWith('/api/billing')) return handleBilling(request, env, url, { json, accountOf, ensureSchema });
   if (url.pathname.startsWith('/api/account') || url.pathname.startsWith('/api/saves') || url.pathname.startsWith('/api/logos')) return handleAccounts(request, env, url);
   if (!env.ADMIN_ARCHIVE) return json(request, { error: 'Archivio condiviso non configurato.' }, 503);
   const catalogLogo = CATALOG_LOGO_PATH.exec(url.pathname);

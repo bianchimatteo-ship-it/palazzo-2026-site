@@ -1,0 +1,13 @@
+{
+  "name": "politicando-billing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Capacitor bridge to Google Play Billing Library 9.1.0 (Android, Kotlin) for Politicando 2026: products and localized prices, purchases, restore, acknowledge, consume, subscription management. The purchases are verified and granted by the Worker, never by this plugin.",
+  "main": "dist/esm/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/index.d.ts",
+  "scripts": { "build": "tsc -p tsconfig.json" },
+  "files": ["android/src/main/", "android/build.gradle", "dist/"],
+  "peerDependencies": { "@capacitor/core": "^8.0.0" },
+  "capacitor": { "android": { "src": "android" } }
+}

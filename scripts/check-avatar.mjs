@@ -293,10 +293,10 @@ const view = d => renderCareerWizard(store.getState(), { ...realisticDraft('2026
 const first = view({ step: 1 });
 assert.ok(first.includes('Identità e avatar') && first.includes('data-avatar-editor') && first.includes('data-avatar-preview') && first.includes('PASSAGGIO 01 <i>/</i> 06'), 'La prima schermata ha l’editor e l’anteprima.');
 for (const field of A.AVATAR_FIELDS) for (const item of A.AVATAR_OPTIONS[field]) assert.ok(first.includes(`data-avatar-field="${field}" data-avatar-value="${item.id}"`), `Scelta disponibile: ${field}/${item.id}.`);
-assert.equal((first.match(/data-avatar-value="[a-z]+" aria-pressed="true"/g) ?? []).length, 10, 'Per ogni tratto una scelta è attiva.');
+assert.equal((first.match(/data-avatar-value="[a-z]+" aria-pressed="true"/g) ?? []).length, 12, 'Per ogni tratto una scelta è attiva (dieci gratuiti più i due dei contenuti del negozio, «nessuno» finché non scegli).');
 // every choice has its sample: a colour for the colours, a small preview of the avatar for the shapes; the active one is marked
 const minis = (first.match(/class="avatar-choice is-mini/g) ?? []).length, swatches = (first.match(/class="avatar-choice is-swatch/g) ?? []).length;
-assert.deepEqual([minis, swatches], [2 + 3 + 19 + 8 + 9 + 3, 5 + 5 + 5 + 8], 'Anteprime per le forme (44) e campioni per i colori (23): nessuna scelta è solo testo.');
+assert.deepEqual([minis, swatches], [2 + 3 + 19 + 8 + 9 + 3 + 6 + 7, 5 + 5 + 5 + 8], 'Anteprime per le forme (44 gratuite più 13 del negozio) e campioni per i colori (23): nessuna scelta è solo testo.');
 assert.ok(A.AVATAR_GROUPS.every(field => first.includes(`data-avatar-group="${field}"`)), 'Un gruppo per ogni campo, nell’ordine dell’editor.');
 const miniOf = (html, field, value) => html.match(new RegExp(`<button type="button" class="avatar-choice is-mini[^"]*" data-avatar-field="${field}" data-avatar-value="${value}"[^>]*>(<svg.*?</svg>)`))?.[1];
 for (const field of ['face', 'expression', 'hairstyle', 'beard', 'moustache', 'glasses']) {
@@ -385,9 +385,9 @@ await withBrowser(async browser => {
   assert.ok(!/non.?binari|preferisco non|neutro|altro/i.test(await (await t.text('[data-avatar-editor]')) + (await evaluate(`document.querySelector('select[name="gender"]').innerText`))), 'Nessuna opzione non binaria, neutra o «altro» nella schermata.');
   // the samples: a small preview for each shape (cropped on the head), a colour for each colour; the active one is framed
   const samples = await evaluate(`(() => { const minis = [...document.querySelectorAll('.avatar-choice.is-mini')]; const swatches = [...document.querySelectorAll('.avatar-choice.is-swatch')]; const box = el => el.getBoundingClientRect(); return { minis: minis.length, swatches: swatches.length, miniSvg: minis.every(el => el.querySelector('svg') && box(el.querySelector('svg')).width >= 48), miniLabels: minis.every(el => el.querySelector('span')?.textContent.trim()), colours: swatches.every(el => /^#/.test(el.style.getPropertyValue('--sw').trim()) || el.getAttribute('style')?.includes('--sw')), touch: [...minis, ...swatches].every(el => box(el).width >= 40 && box(el).height >= 40), tick: getComputedStyle(document.querySelector('.avatar-choice.is-mini.selected'), '::after').content, selected: document.querySelectorAll('.avatar-choice.selected').length }; })()`);
-  assert.deepEqual([samples.minis, samples.swatches], [44, 23], 'Anteprime e campioni per ogni scelta.');
+  assert.deepEqual([samples.minis, samples.swatches], [57, 23], 'Anteprime e campioni per ogni scelta.');
   assert.ok(samples.miniSvg && samples.miniLabels && samples.colours && samples.touch, 'Ogni scelta è riconoscibile (anteprima o colore, con nome) e si tocca bene.');
-  assert.ok(/✓/.test(samples.tick) && samples.selected === 10, 'La scelta attiva di ogni gruppo è evidenziata.');
+  assert.ok(/✓/.test(samples.tick) && samples.selected === 12, 'La scelta attiva di ogni gruppo è evidenziata.');
   // the picture of the Palace is behind the editor only: blurred, covering, with a dark veil; the avatar and the controls are not blurred
   const look = await evaluate(`(() => {
     const editor = document.querySelector('[data-avatar-editor]');

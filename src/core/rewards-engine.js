@@ -26,6 +26,8 @@ export function normalizeRewards(input) {
     community: Array.isArray(value.community) ? value.community.filter(item => typeof item === 'string').slice(-40) : [],
     ads: Array.isArray(value.ads) ? value.ads.filter(item => typeof item === 'string').slice(-AD_REWARD.keep) : [],
     funds: Array.isArray(value.funds) ? value.funds.filter(item => typeof item === 'string').slice(-200) : [],
+    // the ledger ids of the funds bought in the shop (a list of its own, longer than the one of the videos: a purchase must never be applied twice)
+    purchases: Array.isArray(value.purchases) ? value.purchases.filter(item => typeof item === 'string').slice(-1000) : [],
     history: Array.isArray(value.history) ? value.history.filter(item => item && typeof item.id === 'string').slice(0, REWARD_HISTORY_SIZE) : []
   };
 }

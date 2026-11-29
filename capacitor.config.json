@@ -14,7 +14,8 @@
   },
   "android": {
     "includePlugins": [
-      "politicando-appodeal-ads"
+      "politicando-appodeal-ads",
+      "politicando-billing"
     ]
   }
 }

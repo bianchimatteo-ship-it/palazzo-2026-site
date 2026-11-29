@@ -8,7 +8,8 @@ import { PHRASES as ui5 } from './en-ui-5.js?v=20261126-3';
 import { PHRASES as ui6 } from './en-ui-6.js?v=20261126-3';
 import { PHRASES as ui7 } from './en-ui-7.js?v=20261126-3';
 import { PHRASES as ui8 } from './en-ui-8.js?v=20261126-3';
+import { PHRASES as uiShop } from './en-ui-shop.js?v=20261126-3';
 
 export function install(installBook) {
-  installBook([...ui1, ...ui2, ...ui3, ...ui4, ...ui5, ...ui6, ...ui7, ...ui8], KEYS);
+  installBook([...ui1, ...ui2, ...ui3, ...ui4, ...ui5, ...ui6, ...ui7, ...ui8, ...uiShop], KEYS);
 }

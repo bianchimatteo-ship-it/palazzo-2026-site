@@ -1,6 +1,6 @@
 // The avatar of the player, drawn as one local SVG from the chosen traits: no library, no request, no remote image. The same renderer draws it in the wizard (live preview), in the profile, in the
 // headquarters and in the Parliament, so that the player is the same face everywhere. The input is always cleaned first (an unknown value falls back to the default).
-import { AVATAR_FIELDS, AVATAR_OPTIONS, SHAPE_FIELDS, avatarOf, normalizeAvatar } from '../core/avatar.js?v=20261126-3';
+import { AVATAR_FIELDS, AVATAR_OPTIONS, PREMIUM_OPTIONS, SHAPE_FIELDS, avatarOf, normalizeAvatar, premiumAllowed } from '../core/avatar.js?v=20261126-3';
 
 const colorOf = (field, id) => AVATAR_OPTIONS[field].find(item => item.id === id)?.color ?? '#888888';
 // A colour made lighter (amount > 0) or darker (amount < 0).
@@ -49,6 +49,41 @@ const HAIR_FRONT = {
   cresta: '<path d="M53.4 31C51 17 55 10 60 9C65 10 69 17 66.6 31C64 27 56 27 53.4 31Z"/><path d="M41 45C41 35 49 29 60 29C71 29 79 35 79 45C76 39 69 35 60 35C51 35 44 39 41 45Z" opacity=".26"/>',
   dreadlocks: 'M38 50C36 29 48 19 60 19C72 19 84 29 82 50C80 41 74 34 60 33C46 34 40 41 38 50Z',
   treccine: 'M38 50C36 29 48 19 60 19C72 19 84 29 82 50C80 41 74 34 66 33L60 27.5L54 33C46 34 40 41 38 50Z'
+};
+
+// ---------- purchasable cosmetics (core/avatar.js PREMIUM_OPTIONS): drawn over / instead of the standard jacket, in the same 120x120 drawing ----------
+const BODY_PATH = `M12 124C12 104 28 95 49 91L60 104L71 91C92 95 108 104 108 124Z`;   // (the check of the drawings reads single-quoted paths: this one is the same body as BODY below)
+const SHIRT = '<path d="M50 90.4L60 104L70 90.4L66 88.6L60 95L54 88.6Z" fill="#f4efe4"/>';
+const GOLD = '#d9b45f';
+const lapels = (c, trim = null) => `<path d="M49 91L60 119L43 124L35 101Z" fill="${shade(c, -0.28)}"/><path d="M71 91L60 119L77 124L85 101Z" fill="${shade(c, -0.28)}"/>${trim ? `<path d="M49 91L35 101M71 91L85 101" stroke="${trim}" stroke-width="1.2" fill="none"/>` : ''}`;
+const buttons = (cx, ys, fill = GOLD) => ys.map(y => cx.map(x => `<circle cx="${x}" cy="${y}" r="1.35" fill="${fill}"/>`).join('')).join('');
+const tie = fill => `<path d="M60 95L63 98L60 114L57 98Z" fill="${fill}"/><path d="M57.8 95.2L62.2 95.2L63 98L57 98Z" fill="${shade(fill, -0.25)}"/>`;
+function outfitLayer(kind, uid) {
+  const c = PREMIUM_OPTIONS.outfit.find(item => item.id === kind)?.color ?? '#1b2a4a';
+  const base = `<path d="${BODY_PATH}" fill="${c}"/>`;
+  if (kind === 'doppiopetto') return `${base}${lapels(c, '#8d98ad')}${SHIRT}${tie('#7a1f2b')}${buttons([51, 69], [108, 116])}<path d="M44 106L44 124M76 106L76 124" stroke="${shade(c, 0.2)}" stroke-width=".8" opacity=".6"/>`;
+  if (kind === 'gessato') {
+    const stripes = Array.from({ length: 13 }, (_, i) => `<path d="M${14 + i * 8} 96L${14 + i * 8} 124" stroke="#c9d0dd" stroke-width=".7" opacity=".42"/>`).join('');
+    return `<clipPath id="${uid}-bd"><path d="${BODY_PATH}"/></clipPath>${base}<g clip-path="url(#${uid}-bd)">${stripes}</g>${lapels(c)}${SHIRT}${tie('#3b5d8f')}${buttons([60], [110, 117], '#1a1d25')}`;
+  }
+  if (kind === 'presidenziale') return `${base}${lapels(c, GOLD)}${SHIRT}${tie('#9fb8d6')}<path d="M44 108H52" stroke="${GOLD}" stroke-width="1.4" stroke-linecap="round"/><circle cx="74" cy="109" r="2.6" fill="${GOLD}"/><path d="M74 106.9L74.7 108.4L76.3 108.6L75.1 109.7L75.4 111.3L74 110.5L72.6 111.3L72.9 109.7L71.7 108.6L73.3 108.4Z" fill="#10303f"/>`;
+  if (kind === 'cerimonia') return `${base}<path d="M50 90.4L60 124L70 90.4L60 104Z" fill="#b9bcc4"/><path d="M49 91L60 119L43 124L35 101Z" fill="${shade(c, -0.3)}"/><path d="M71 91L60 119L77 124L85 101Z" fill="${shade(c, -0.3)}"/>${SHIRT}<path d="M56 96.4L60 99.2L64 96.4L64 101L60 99.8L56 101Z" fill="#d7dae2"/>${buttons([60], [108, 115], '#6b6e78')}`;
+  if (kind === 'fascia') return `<clipPath id="${uid}-bd"><path d="${BODY_PATH}"/></clipPath>${base}${lapels(c)}${SHIRT}${tie('#7a1f2b')}<g clip-path="url(#${uid}-bd)"><path d="M26 96L38 92L100 124L86 124Z" fill="#2f9462"/><path d="M38 92L50 90L112 124L100 124Z" fill="#f3efe4"/><path d="M50 90L62 89L124 124L112 124Z" fill="#cf4a3a"/></g>${SHIRT}`;
+  return '';
+}
+function accessoryLayer(kind) {
+  if (kind === 'spilla-tricolore') return '<g><circle cx="45" cy="106" r="3" fill="#f3efe4" stroke="#d9b45f" stroke-width=".8"/><path d="M43 103.4V108.6" stroke="#2f9462" stroke-width="1.7"/><path d="M47 103.4V108.6" stroke="#cf4a3a" stroke-width="1.7"/></g>';
+  if (kind === 'spilla-stella') return '<path d="M45 102.6L46.3 105.3L49.2 105.7L47.1 107.7L47.6 110.6L45 109.2L42.4 110.6L42.9 107.7L40.8 105.7L43.7 105.3Z" fill="#e3c06a" stroke="#a9852f" stroke-width=".5"/>';
+  if (kind === 'medaglia-merito') return '<path d="M73 98L79 98L80.5 108L71.5 108Z" fill="#cf4a3a"/><path d="M75 98L77 98L77.6 108L74.4 108Z" fill="#f3efe4"/><circle cx="76" cy="112" r="4" fill="#e3c06a" stroke="#a9852f" stroke-width=".8"/><circle cx="76" cy="112" r="2" fill="none" stroke="#a9852f" stroke-width=".6"/>';
+  if (kind === 'cravatta-regimental') return '<g><path d="M60 95L63 98L60 114L57 98Z" fill="#14305a"/><path d="M58 98.6L62.4 96.4M57.6 102L63 99.4M58.2 105.6L62.4 103.6M58.8 109L61.6 107.6" stroke="#cf4a3a" stroke-width="1.1"/><path d="M58.4 101.4L62.8 99M58.4 104.6L61.8 102.8" stroke="#f3efe4" stroke-width=".8"/></g>';
+  if (kind === 'cravatta-oro') return '<g><path d="M60 95L63 98L60 114L57 98Z" fill="#c9a23f"/><path d="M60 97V112" stroke="#f1d98c" stroke-width=".8" opacity=".7"/><path d="M57.8 95.2L62.2 95.2L63 98L57 98Z" fill="#a17f26"/></g>';
+  if (kind === 'pochette') return '<g><path d="M72 106L80 106L80 108.4L72 108.4Z" fill="#2a3a52" opacity=".5"/><path d="M72.6 105.6L74.4 101.8L76 104.4L77.6 101.4L79.4 105.6Z" fill="#f4efe4" stroke="#cfc6b0" stroke-width=".4"/></g>';
+  return '';
+}
+const bodyFor = (a, jacket, uid, preview = false) => {
+  const outfit = a.outfit && (preview || premiumAllowed('outfit')) ? outfitLayer(a.outfit, uid) : '';
+  const accessory = a.accessory && (preview || premiumAllowed('accessory')) ? accessoryLayer(a.accessory) : '';
+  return (outfit || BODY(jacket)) + accessory;
 };
 
 // The proportions of the face (core/avatar.js `shape`, six integers from -3 to 3; none = the drawing as it always was): how far each feature is moved or scaled. Every value is small and bounded.
@@ -118,15 +153,16 @@ const BODY = jacket => `<path d="M12 124C12 104 28 95 49 91L60 104L71 91C92 95 1
   + `<path d="M47 91L56 110" stroke="${shade(jacket, 0.18)}" stroke-width="1" fill="none" opacity=".6"/><path d="M73 91L64 110" stroke="${shade(jacket, 0.18)}" stroke-width="1" fill="none" opacity=".6"/>`;
 // The avatar as an SVG string. `size` in pixels (the drawing scales), `label` is the accessible name (empty: decorative). `focus` crops on the head and the shoulders, without the ring: it is what the
 // small previews of the editor show, so that every choice is seen where it matters.
-export function avatarSvg(input, { size = 96, label = 'Avatar del tuo politico', className = '', focus = false } = {}) {
+export function avatarSvg(input, { size = 96, label = 'Avatar del tuo politico', className = '', focus = false, preview = false, crop = null } = {}) {
   const a = normalizeAvatar(input);
   const code = AVATAR_FIELDS.map(field => a[field]);
   const shapeCode = a.shape ? SHAPE_FIELDS.map(field => a.shape[field]).join(',') : '';
-  const uid = `av${code.map(value => value.slice(0, 3)).join('')}${shapeCode.replace(/[^0-9]/g, m => m === '-' ? 'n' : '')}${size}${focus ? 'f' : ''}`;
+  const premiumCode = [a.outfit, a.accessory].map(value => value ?? '').join('.').replace(/^\.$/, '');
+  const uid = `av${code.map(value => value.slice(0, 3)).join('')}${premiumCode.replace(/[^a-z]/g, '')}${shapeCode.replace(/[^0-9]/g, m => m === '-' ? 'n' : '')}${size}${focus ? 'f' : ''}`;
   const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
-  const view = focus ? '18 8 84 84' : '0 0 120 120';
-  const parts = avatarParts(a, uid);
-  return `<svg class="avatar-svg ${esc(className)}" xmlns="http://www.w3.org/2000/svg" viewBox="${view}" width="${size}" height="${size}" ${a11y} data-avatar="${esc(code.join('.'))}${shapeCode ? esc(`.${shapeCode}`) : ''}">`
+  const view = crop ?? (focus ? '18 8 84 84' : '0 0 120 120');
+  const parts = avatarParts(a, uid, { preview });
+  return `<svg class="avatar-svg ${esc(className)}" xmlns="http://www.w3.org/2000/svg" viewBox="${view}" width="${size}" height="${size}" ${a11y} data-avatar="${esc(code.join('.'))}${shapeCode ? esc(`.${shapeCode}`) : ''}${premiumCode ? esc(`.${premiumCode}`) : ''}">`
     + parts.defs
     + `<g${focus ? '' : ` clip-path="url(#${uid}-c)"`}><rect width="120" height="120" fill="url(#${uid}-b)"/><circle cx="60" cy="52" r="46" fill="#f0cf85" opacity=".09"/>`
     + parts.figure
@@ -138,7 +174,7 @@ export function avatarSvg(input, { size = 96, label = 'Avatar del tuo politico',
 // groups only wrap it. `expression` overrides the trait for a moment (a scene changes the face, never who the person is).
 // The colours of an avatar (skin, hair, jacket), for the stage that draws the rest of the body around it.
 export function avatarColors(input) { const a = normalizeAvatar(input); return { skin: colorOf('skin', a.skin), hair: colorOf('hair', a.hair), jacket: colorOf('jacket', a.jacket) }; }
-export function avatarParts(input, uid, { expression = null } = {}) {
+export function avatarParts(input, uid, { expression = null, preview = false } = {}) {
   const a = normalizeAvatar(expression ? { ...input, expression } : input);
   const skin = colorOf('skin', a.skin), hair = colorOf('hair', a.hair), jacket = colorOf('jacket', a.jacket), iris = colorOf('eyes', a.eyes);
   const skinShade = shade(skin, -0.16), hairShade = shade(hair, -0.28);
@@ -151,7 +187,7 @@ export function avatarParts(input, uid, { expression = null } = {}) {
   const open = `<ellipse class="av-mouth-open" cx="60" cy="71.4" rx="5.4" ry="3.6" fill="#3a1713" stroke="${lips}" stroke-width="1" opacity="0"/>`;
   const figure = `<g class="av-body">${wrap(`<g fill="${hair}">${back}</g>`, u && aboutX(u.width))}`
     + `<path d="M53 76h14v22H53z" fill="${skinShade}"/>`
-    + BODY(jacket)
+    + bodyFor(a, jacket, uid, preview)
     + `</g><g class="av-head">${u ? `<g transform="${aboutX(u.width)}">` : ''}`
     + `<circle cx="38.4" cy="56" r="4.4" fill="${skinShade}"/><circle cx="81.6" cy="56" r="4.4" fill="${skinShade}"/>`
     + wrap(`<path d="${HEADS[a.face]}" fill="${skin}"/>`, u && `translate(0 24) scale(1 ${u.chin.toFixed(3)}) translate(0 -24)`)

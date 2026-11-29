@@ -16,3 +16,16 @@ export function creditFundsAd(game, { id, at = new Date().toISOString(), date = 
   if (!game.rewards.history.some(item => item.id === entry.id)) game.rewards.history = [entry, ...game.rewards.history].slice(0, REWARD_HISTORY_SIZE);
   return entry;
 }
+
+// The credit of funds BOUGHT in the shop (data/billing-catalog.js, confirmed by the Worker's ledger): the amount of the pack through book() (the personal funds of the career, category «ricompense», with its entry in the
+// books; never the treasury of the party, from which the player can transfer as usual), once for each ledger id. The id is kept in the save (game.rewards.purchases) and in the journal of the device. `force`
+// ignores the journal of the device (a restored save of the career that does not hold the id: the Worker says the credit was delivered there). Returns the entry, or null (invalid, or already credited).
+export function creditFundsPurchase(game, { id, amount, at = new Date().toISOString(), date = null }, journal = rewardsJournal, { force = false } = {}) {
+  game.rewards = normalizeRewards(game.rewards);
+  if (!/^iap-funds-[0-9a-f]{16,128}$/.test(String(id)) || !Number.isSafeInteger(amount) || amount <= 0 || amount > 1_000_000) return null;
+  if (game.rewards.purchases.includes(id) || (!force && journal.adSeen(id))) return null;
+  const booked = book(game, amount, 'ricompense', 'Acquisto: fondi personali', date ?? at.slice(0, 10));
+  game.rewards.purchases = [...game.rewards.purchases, id].slice(-1000);
+  journal.adRemember(id, at);
+  return { id, kind: 'acquisto-fondi', at, requested: amount, amount: booked, resource: 'Fondi personali' };
+}

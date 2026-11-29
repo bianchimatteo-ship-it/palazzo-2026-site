@@ -10,7 +10,7 @@
 // The last one is kept per CAREER (not per slot name and not per account) together with what the copy was when it was synced (its local revision and how far it had got). A copy
 // goes online only if it descends from that: an older copy with the same name does not inherit the newest revision. Without that proof (a copy that was never linked, a record written by
 // the old protocol) nothing is uploaded automatically: the player reconciles first.
-import { hiddenOwner, releaseCareersOf } from './career-visibility.js?v=20261125-12';
+import { hiddenOwner, releaseCareersOf } from './career-visibility.js?v=20261126-3';
 const PRODUCTION_ORIGIN = 'https://palazzo-2026-site.bianchimatteo657.workers.dev';
 const ACCOUNT_KEY = 'politicando.account.v1';
 // The old record (revision per slot and per account, with no provenance): never trusted again to authorize an upload; kept only so that nothing is erased.
@@ -338,3 +338,8 @@ export const claimAdRewardOnServer = (id, careerId, device = null, platform = nu
 export const fetchAdsConfig = () => call('/api/account/ads/config', { auth: false, timeout: 8000 });
 export const claimAdRewardForDevice = (id, careerId, device, platform = null, reward = null) => call('/api/account/ads/reward', { method: 'POST', auth: false, body: { id: String(id), ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}), ...(platform ? { platform: String(platform) } : {}), ...(reward ? { reward: String(reward) } : {}) } });
 export const claimCommunityReward = (reward, careerId, device = null) => call(`/api/account/rewards/community/${encodeURIComponent(reward)}`, { method: 'POST', body: { ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}) } });
+// In-app purchases (worker-billing.js). The Worker verifies every purchase with Google Play; the game only sends tokens and shows the answer.
+export const billingOverview = () => call('/api/billing/entitlements');
+export const billingVerify = (productId, purchaseToken) => call('/api/billing/verify', { method: 'POST', timeout: 20000, body: { productId, purchaseToken } });
+export const billingRestore = purchases => call('/api/billing/restore', { method: 'POST', timeout: 30000, body: { purchases } });
+export const billingAck = (ledgerId, careerId, device = null) => call('/api/billing/credits/ack', { method: 'POST', body: { ledgerId, ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device } : {}) } });

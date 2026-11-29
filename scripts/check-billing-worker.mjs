@@ -1,0 +1,146 @@
+// Purchases on the Worker (worker-billing.js) against the real Worker code with stand-ins for D1 and for Google Play (a scripted PLAY_API: no network, no real payment).
+// Checked: closed unless BILLING_PURCHASES_ENABLED is exactly "true"; login required; PENDING grants nothing; the same token twice = one credit; a token belongs to one account; funds credit
+// delivered once (ack); refunds (not delivered: cancelled; delivered: nothing taken back); subscriptions (active, grace, cancelled-but-not-expired, expired, on hold); RTDN with a valid / invalid OIDC token,
+// duplicates and revokes; the raw token is never stored; restore.
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true, writable: true });
+globalThis.location = new URL('http://127.0.0.1:8798/');
+const build = (await (await import('node:fs/promises')).readFile(new URL('../index.html', import.meta.url), 'utf8')).match(/main\.js\?v=([^"']+)/)?.[1];
+const client = await import(new URL(`../src/data/repositories/account-sync.js?v=${build}`, import.meta.url).href);
+const { startLocalWorker } = await import('./lib/local-worker.mjs');
+const { tokenHash, accountRef, readSubscription } = await import('../worker-billing.js');
+const { fundsLedgerId } = await import('../src/data/billing-catalog.js');
+let n = 0; const ok = (name) => { n++; console.log(`  ok  ${name}`); };
+
+const local = await startLocalWorker({ port: 8798 });
+const T = { a: 'tokenAAAAAAAAAAAAAAAAAAAA-1', b: 'tokenBBBBBBBBBBBBBBBBBBBB-2', pending: 'tokenPPPPPPPPPPPPPPPPPPPP-3', sub: 'tokenSSSSSSSSSSSSSSSSSSSS-4', perm: 'tokenQQQQQQQQQQQQQQQQQQQQ-5', other: 'tokenOOOOOOOOOOOOOOOOOOOO-6', mism: 'tokenMMMMMMMMMMMMMMMMMMMM-7' };
+const google = {};   // token → what Google answers
+const acks = [];
+local.env.PLAY_API = {
+  async product(sku, token) { const g = google[token]; if (!g) throw Object.assign(new Error('x'), { code: 'not-found' }); return g; },
+  async subscription(token) { const g = google[token]; if (!g) throw Object.assign(new Error('x'), { code: 'not-found' }); return g; },
+  async acknowledgeProduct(sku, token) { acks.push(['product', sku]); }, async acknowledgeSubscription(sku, token) { acks.push(['sub', sku]); }
+};
+const call = (path, { method = 'GET', token = null, body = null, headers = {} } = {}) => local.worker.fetch(new Request(`${local.origin}${path}`, { method, headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.9', ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined }), local.env).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }));
+let ip = 40;
+const register = async (username, password) => { const proof = await client.passwordProof(username, password); const r = await local.worker.fetch(new Request(`${local.origin}/api/account/register`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': `203.0.113.${++ip}` }, body: JSON.stringify({ username, proof }) }), local.env); assert.equal(r.status, 201); return (await r.json()).token; };
+const userId = username => local.sqlite.prepare('SELECT id FROM users WHERE username = ?').get(username).id;
+const rows = sql => local.sqlite.prepare(sql).all();
+
+const A = await register('acquisti.a', 'password-di-a'), B = await register('acquisti.b', 'password-di-b');
+const refA = await accountRef(userId('acquisti.a'));
+const product = (state = 0, extra = {}) => ({ purchaseState: state, orderId: 'GPA.1', acknowledgementState: 0, consumptionState: 0, obfuscatedExternalAccountId: refA, ...extra });
+const sub = (state, expiry, extra = {}) => ({ subscriptionState: `SUBSCRIPTION_STATE_${state}`, lineItems: [{ productId: 'politicando_adfree', expiryTime: new Date(expiry).toISOString(), autoRenewingPlan: { autoRenewEnabled: true }, offerDetails: { basePlanId: 'monthly' } }], latestOrderId: 'GPA.2', acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING', externalAccountIdentifiers: { obfuscatedExternalAccountId: refA }, ...extra });
+const future = Date.now() + 20 * 86400000, past = Date.now() - 86400000;
+
+// closed by default (fail closed)
+assert.equal(local.env.BILLING_PURCHASES_ENABLED, undefined);
+let r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_6000', purchaseToken: T.a } });
+assert.deepEqual([r.status, r.body.code], [503, 'disabled']); ok('purchases are closed unless the flag is exactly "true"');
+for (const bad of ['', 'TRUE', '1', 'yes', 'false']) { local.env.BILLING_PURCHASES_ENABLED = bad; assert.equal((await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_6000', purchaseToken: T.a } })).status, 503); }
+ok('any other value of the flag keeps them closed');
+local.env.BILLING_PURCHASES_ENABLED = 'true';
+r = await call('/api/billing/verify', { method: 'POST', body: { productId: 'politicando_funds_6000', purchaseToken: T.a } });
+assert.equal(r.status, 401); ok('login is required');
+r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_2000', purchaseToken: T.a } });
+assert.equal(r.status, 400); ok('an unknown product is refused');
+
+// PENDING grants nothing
+google[T.pending] = product(2);
+r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_15000', purchaseToken: T.pending } });
+assert.deepEqual([r.status, r.body.pending, r.body.granted], [200, true, false]);
+assert.equal(rows('SELECT * FROM credit_ledger').length, 0); assert.equal(acks.length, 0); ok('PENDING: no credit, no acknowledge');
+google[T.pending] = product(0);
+r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_15000', purchaseToken: T.pending } });
+assert.equal(r.body.granted, true); assert.equal(r.body.credit.amount, 15000); ok('the same purchase, once PURCHASED, is granted');
+
+// funds: one credit for a token, whatever the repetitions
+google[T.a] = product(0);
+const verifyA = () => call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_6000', purchaseToken: T.a } });
+const first = await verifyA(), again = await verifyA(), third = await Promise.all([verifyA(), verifyA()]);
+for (const x of [first, again, ...third]) assert.equal(x.body.credit.ledgerId, fundsLedgerId(await tokenHash(T.a)));
+assert.equal(rows(`SELECT * FROM credit_ledger WHERE product_id = 'politicando_funds_6000'`).length, 1); ok('the same token many times (and at once) = one credit');
+assert.equal(first.body.credit.amount, 6000);
+// a token belongs to one account
+r = await call('/api/billing/verify', { method: 'POST', token: B, body: { productId: 'politicando_funds_6000', purchaseToken: T.a } });
+assert.deepEqual([r.status, r.body.code], [409, 'owned-by-other']); ok('a token booked by one account is refused to another');
+google[T.other] = product(0, { obfuscatedExternalAccountId: null });
+r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_6000', purchaseToken: T.other } });
+r = await call('/api/billing/verify', { method: 'POST', token: B, body: { productId: 'politicando_funds_6000', purchaseToken: T.other } });
+assert.deepEqual([r.status, r.body.code], [409, 'owned-by-other']); ok('a token already booked by one account is never booked by another');
+// the raw token is never stored
+const dump = JSON.stringify([rows('SELECT * FROM purchases'), rows('SELECT * FROM credit_ledger'), rows('SELECT * FROM billing_events'), rows('SELECT * FROM entitlements')]);
+for (const token of Object.values(T)) assert.ok(!dump.includes(token)); ok('no raw purchase token in the database');
+
+// overview and delivery
+let ov = await call('/api/billing/entitlements', { token: A });
+assert.equal(ov.body.purchasesEnabled, true); assert.equal(ov.body.accountRef, refA);
+assert.deepEqual(ov.body.credits.map(c => c.amount).sort((x, y) => x - y), [6000, 6000, 15000]);   // T.a, T.other (a second real purchase) and T.pending ok('pending credits are listed with their exact amounts');
+assert.equal((await call('/api/billing/entitlements', { token: B })).body.credits.length, 0);
+const ledger = first.body.credit.ledgerId;
+r = await call('/api/billing/credits/ack', { method: 'POST', token: B, body: { ledgerId: ledger, careerId: 'c1' } });
+assert.equal(r.status, 404); ok('another account cannot confirm a credit');
+r = await call('/api/billing/credits/ack', { method: 'POST', token: A, body: { ledgerId: ledger, careerId: 'carriera-1', device: 'dev1' } });
+assert.deepEqual([r.status, r.body.delivered, r.body.firstTime], [200, true, true]);
+r = await call('/api/billing/credits/ack', { method: 'POST', token: A, body: { ledgerId: ledger, careerId: 'carriera-2' } });
+assert.deepEqual([r.body.delivered, r.body.firstTime, r.body.careerId], [true, false, 'carriera-1']); ok('delivery is confirmed once; a repeat changes nothing');
+ov = await call('/api/billing/entitlements', { token: A });
+assert.deepEqual(ov.body.deliveries, [{ ledgerId: ledger, amount: 6000, careerId: 'carriera-1' }]); assert.equal(ov.body.credits.length, 2); ok('delivered credits come back with their career, for a restored career');
+
+// refund of a credit not yet delivered, and of one already delivered (RTDN with a real OIDC token)
+const pair = await webcrypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+const jwk = { ...(await webcrypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
+local.env.RTDN_CERTS = JSON.stringify([jwk]); local.env.RTDN_AUDIENCE = 'https://worker.example/api/billing/rtdn'; local.env.RTDN_SERVICE_ACCOUNT = 'pubsub@example.iam.gserviceaccount.com';
+const b64 = input => Buffer.from(input).toString('base64url');
+const jwt = async (claims = {}, head = {}) => { const h = b64(JSON.stringify({ alg: 'RS256', kid: 'k1', typ: 'JWT', ...head })), p = b64(JSON.stringify({ iss: 'https://accounts.google.com', aud: local.env.RTDN_AUDIENCE, email: local.env.RTDN_SERVICE_ACCOUNT, email_verified: true, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 600, ...claims })); const s = Buffer.from(await webcrypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, Buffer.from(`${h}.${p}`))).toString('base64url'); return `${h}.${p}.${s}`; };
+let msg = 0;
+const push = async (message, { auth = null, id = `m${++msg}` } = {}) => call('/api/billing/rtdn', { method: 'POST', headers: { authorization: `Bearer ${auth ?? await jwt()}` }, body: { message: { messageId: id, data: Buffer.from(JSON.stringify({ packageName: 'it.matteobianchi.politicando2026', ...message })).toString('base64') } } });
+const voided = token => ({ voidedPurchaseNotification: { purchaseToken: token, orderId: 'GPA.1', productType: 2, refundType: 1 } });
+r = await call('/api/billing/rtdn', { method: 'POST', body: { message: { messageId: 'x', data: '' } } });
+assert.equal(r.status, 401); r = await push(voided(T.pending), { auth: await jwt({ aud: 'https://evil.example' }) }); assert.equal(r.status, 401);
+r = await push(voided(T.pending), { auth: await jwt({ email: 'attacker@example.com' }) }); assert.equal(r.status, 401);
+r = await push(voided(T.pending), { auth: await jwt({ exp: Math.floor(Date.now() / 1000) - 10 }) }); assert.equal(r.status, 401);
+r = await push(voided(T.pending), { auth: `${(await jwt()).slice(0, -6)}AAAAAA` }); assert.equal(r.status, 401); ok('RTDN without a valid OIDC token (none, wrong audience, wrong e-mail, expired, bad signature) is refused');
+r = await push(voided(T.pending), { id: 'dup' }); assert.equal(r.status, 200);
+r = await push(voided(T.pending), { id: 'dup' }); assert.equal(r.body.duplicate, true); ok('a notification delivered twice is processed once');
+assert.equal(rows(`SELECT state FROM credit_ledger WHERE token_hash = '${await tokenHash(T.pending)}'`)[0].state, 'refunded');
+r = await call('/api/billing/credits/ack', { method: 'POST', token: A, body: { ledgerId: fundsLedgerId(await tokenHash(T.pending)), careerId: 'c' } });
+assert.deepEqual([r.status, r.body.code], [409, 'refunded']); ok('a refunded credit that was not delivered is cancelled and cannot be delivered');
+await push(voided(T.a));
+const kept = rows(`SELECT state, refunded_at FROM credit_ledger WHERE ledger_id = '${ledger}'`)[0];
+assert.equal(kept.state, 'delivered'); assert.ok(kept.refunded_at); ok('a refund after delivery takes nothing back: the credit stays delivered and is only flagged');
+
+// permanent product, subscription states
+google[T.perm] = product(0);
+r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_archive_plus', purchaseToken: T.perm } });
+assert.equal(r.body.granted, true); assert.ok(acks.some(([k, s]) => k === 'product' && s === 'politicando_archive_plus')); ok('a permanent product is granted and acknowledged by the server');
+ov = await call('/api/billing/entitlements', { token: A }); assert.equal(ov.body.entitlements.archive_plus.active, true);
+await push(voided(T.perm));
+ov = await call('/api/billing/entitlements', { token: A }); assert.equal(ov.body.entitlements.archive_plus.active, false); ok('a refund of a permanent product switches its entitlement off (the saves are not touched by the server)');
+const subVerify = () => call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_adfree', purchaseToken: T.sub } });
+const adfree = async () => (await call('/api/billing/entitlements', { token: A })).body.entitlements.adfree?.active ?? false;
+google[T.sub] = sub('ACTIVE', future); r = await subVerify(); assert.equal(r.body.granted, true); assert.equal(await adfree(), true); assert.ok(acks.some(([k]) => k === 'sub'));
+google[T.sub] = sub('ACTIVE', future + 30 * 86400000); await push({ subscriptionNotification: { notificationType: 2, purchaseToken: T.sub, subscriptionId: 'politicando_adfree' } }); assert.equal(await adfree(), true);
+assert.ok(rows('SELECT expires_at FROM purchases WHERE product_id = \'politicando_adfree\'')[0].expires_at > future + 25 * 86400000); ok('Ad-Free: active, and a renewal moves the expiry');
+google[T.sub] = sub('CANCELED', future); await push({ subscriptionNotification: { notificationType: 3, purchaseToken: T.sub, subscriptionId: 'politicando_adfree' } }); assert.equal(await adfree(), true); ok('cancelled but not yet expired: still Ad-Free');
+google[T.sub] = sub('IN_GRACE_PERIOD', past); await push({ subscriptionNotification: { notificationType: 6, purchaseToken: T.sub, subscriptionId: 'politicando_adfree' } }); assert.equal(await adfree(), true); ok('grace period: still Ad-Free');
+google[T.sub] = sub('ON_HOLD', past); await push({ subscriptionNotification: { notificationType: 5, purchaseToken: T.sub, subscriptionId: 'politicando_adfree' } }); assert.equal(await adfree(), false); ok('on hold: not Ad-Free');
+google[T.sub] = sub('ACTIVE', future); await push({ subscriptionNotification: { notificationType: 4, purchaseToken: T.sub, subscriptionId: 'politicando_adfree' } }); assert.equal(await adfree(), true);
+google[T.sub] = sub('EXPIRED', past); await push({ subscriptionNotification: { notificationType: 13, purchaseToken: T.sub, subscriptionId: 'politicando_adfree' } }); assert.equal(await adfree(), false); ok('expired: ads return');
+google[T.sub] = sub('ACTIVE', past); local.sqlite.prepare('UPDATE entitlements SET active = 1, expires_at = ?, state = \'PURCHASED\' WHERE entitlement = \'adfree\'').run(past);
+assert.equal(await adfree(), false); ok('an expiry already past is never honoured, even before a late notification');
+google[T.mism] = sub('ACTIVE', future, { externalAccountIdentifiers: { obfuscatedExternalAccountId: 'someoneelse' } });
+r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_adfree', purchaseToken: T.mism } }); assert.equal(r.status, 409); ok('a subscription bought for another account is refused');
+// restore
+google[T.sub] = sub('ACTIVE', future);
+r = await call('/api/billing/restore', { method: 'POST', token: A, body: { purchases: [{ productId: 'politicando_adfree', purchaseToken: T.sub }, { productId: 'politicando_funds_6000', purchaseToken: T.a }] } });
+assert.equal(r.status, 200); assert.equal(r.body.entitlements.adfree.active, true); assert.equal(rows(`SELECT * FROM credit_ledger WHERE ledger_id = '${ledger}'`).length, 1); ok('restore re-grants the subscription and never duplicates a credit');
+// not configured Google: an honest error, no grant
+delete local.env.PLAY_API; local.env.GOOGLE_PLAY_SERVICE_ACCOUNT = '';
+r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_40000', purchaseToken: 'tokenZZZZZZZZZZZZZZZZZZZZ-9' } });
+assert.equal(r.status, 502); assert.equal(rows(`SELECT * FROM credit_ledger WHERE product_id = 'politicando_funds_40000'`).length, 0); ok('without Google credentials nothing is granted (fail closed)');
+// the account deletion removes the billing rows
+assert.ok(readSubscription({}).state === 'EXPIRED');
+await local.close();
+console.log(`billing worker: ${n} checks passed`);

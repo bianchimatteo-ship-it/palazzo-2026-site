@@ -1,0 +1,285 @@
+// In-app purchases on the Cloudflare Worker (Google Play Billing). Routes (all under /api/billing):
+//   POST /verify            the signed-in account sends a purchase token: the Worker asks Google Play, records it and grants it (never a PENDING one)
+//   GET  /entitlements      what the account owns, the funds credits waiting to be delivered and the purchases (for «I miei acquisti»)
+//   POST /credits/ack       the game confirms that a funds credit was applied and saved in a career: the credit becomes «delivered» (once)
+//   POST /restore           the app sends the purchases Google Play still lists for the account: each one is verified like /verify
+//   POST /rtdn              Google Play real-time developer notifications (Pub/Sub push): authenticated here, with the OIDC token of Pub/Sub, not with an account session
+//
+// Configuration (never in the repository):
+//   BILLING_PURCHASES_ENABLED  variable, FAIL CLOSED: purchases are possible only when it is exactly "true". Server side only: the client cannot change it.
+//   GOOGLE_PLAY_SERVICE_ACCOUNT  SECRET: the JSON key of the service account that may call the Google Play Developer API.
+//   GOOGLE_PLAY_PACKAGE        variable: the package name of the app (default it.matteobianchi.politicando2026, the Android applicationId).
+//   RTDN_AUDIENCE, RTDN_SERVICE_ACCOUNT  variables: audience and e-mail of the Pub/Sub push subscription (its OIDC token is checked against both).
+// Tokens: a purchase token is NEVER stored or logged: only its SHA-256 hash is (it identifies the purchase and cannot be used to call Google). A token belongs to ONE account.
+// Funds: the credit is written to credit_ledger (one row per purchase, UNIQUE token_hash) as `pending`; the game applies it to a career, saves, and only then confirms (`delivered`). A refund of a
+// credit not yet delivered cancels it; a refund of one already delivered subtracts nothing (the funds may have been spent or transferred): it is only flagged (refunded_at).
+import { PRODUCTS, KIND, getProduct, fundsLedgerId } from './src/data/billing-catalog.js';
+
+const STORE = 'google';
+const DEFAULT_PACKAGE = 'it.matteobianchi.politicando2026';   // the ANDROID applicationId (android/app/build.gradle); the iOS bundle id is another one
+const API = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications';
+const TOKEN_RE = /^[\w.\-~:=\/+]{20,2048}$/;
+const SKU_RE = /^[a-z0-9_]{3,80}$/;
+const DAY_MS = 86_400_000;
+const encoder = new TextEncoder();
+
+export const BILLING_SCHEMA = [
+  'CREATE TABLE IF NOT EXISTS purchases (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, product_id TEXT NOT NULL, kind TEXT NOT NULL, store TEXT NOT NULL DEFAULT \'google\', order_id TEXT, state TEXT NOT NULL, acknowledged INTEGER NOT NULL DEFAULT 0, consumed INTEGER NOT NULL DEFAULT 0, expires_at INTEGER, auto_renewing INTEGER, base_plan TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS purchases_user ON purchases (user_id, product_id)',
+  'CREATE TABLE IF NOT EXISTS entitlements (user_id TEXT NOT NULL, entitlement TEXT NOT NULL, active INTEGER NOT NULL, source_token_hash TEXT, expires_at INTEGER, state TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, entitlement))',
+  'CREATE TABLE IF NOT EXISTS credit_ledger (ledger_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, product_id TEXT NOT NULL, amount INTEGER NOT NULL, state TEXT NOT NULL, career_id TEXT, device_id TEXT, created_at TEXT NOT NULL, delivered_at TEXT, refunded_at TEXT)',
+  'CREATE INDEX IF NOT EXISTS credit_ledger_user ON credit_ledger (user_id, state)',
+  'CREATE TABLE IF NOT EXISTS billing_events (message_id TEXT PRIMARY KEY, received_at TEXT NOT NULL, kind TEXT, token_hash TEXT, result TEXT)'
+];
+
+const toHex = buffer => [...new Uint8Array(buffer)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+export const sha256Hex = async text => toHex(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
+export const tokenHash = token => sha256Hex(`play|${token}`);
+// The reference the app gives Google Play as obfuscated account id: derived from the account, not reversible, never the account id itself.
+export const accountRef = async userId => (await sha256Hex(`billing-account|${userId}`)).slice(0, 32);
+export const purchasesEnabled = env => String(env?.BILLING_PURCHASES_ENABLED ?? '') === 'true';
+const b64url = input => { const bytes = typeof input === 'string' ? encoder.encode(input) : new Uint8Array(input); let text = ''; for (const byte of bytes) text += String.fromCharCode(byte); return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const fromB64url = text => Uint8Array.from(atob(String(text).replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(String(text).length / 4) * 4, '=')), char => char.charCodeAt(0));
+
+// ---------- Google Play Developer API (a hook, env.PLAY_API, replaces it in tests: a string variable can never be a function in production) ----------
+let accessCache = null;
+async function accessToken(env) {
+  if (accessCache && accessCache.until > Date.now() + 60_000) return accessCache.token;
+  let key;
+  try { key = JSON.parse(env.GOOGLE_PLAY_SERVICE_ACCOUNT ?? ''); } catch { throw Object.assign(new Error('Service account non configurato.'), { code: 'not-configured' }); }
+  if (!key?.client_email || !key?.private_key) throw Object.assign(new Error('Service account non configurato.'), { code: 'not-configured' });
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' })), claims = b64url(JSON.stringify({ iss: key.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3300 }));
+  const pem = String(key.private_key).replace(/-----[A-Z ]+-----|\s/g, '');
+  const imported = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), char => char.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', imported, encoder.encode(`${head}.${claims}`));
+  const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${head}.${claims}.${b64url(signature)}` }) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) throw Object.assign(new Error('Autorizzazione Google Play non riuscita.'), { code: 'google-auth' });
+  accessCache = { token: data.access_token, until: Date.now() + (Number(data.expires_in) || 3000) * 1000 };
+  return accessCache.token;
+}
+async function playFetch(env, path, init = {}) {
+  const token = await accessToken(env);
+  const response = await fetch(`${API}/${env.GOOGLE_PLAY_PACKAGE || DEFAULT_PACKAGE}/${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
+  if (response.status === 404 || response.status === 410) throw Object.assign(new Error('Acquisto non trovato.'), { code: 'not-found' });
+  if (!response.ok) throw Object.assign(new Error('Google Play non ha risposto.'), { code: 'google-error' });
+  return response.status === 204 ? {} : response.json().catch(() => ({}));
+}
+const realApi = env => ({
+  product: (sku, token) => playFetch(env, `purchases/products/${encodeURIComponent(sku)}/tokens/${encodeURIComponent(token)}`),
+  subscription: token => playFetch(env, `purchases/subscriptionsv2/tokens/${encodeURIComponent(token)}`),
+  acknowledgeProduct: (sku, token) => playFetch(env, `purchases/products/${encodeURIComponent(sku)}/tokens/${encodeURIComponent(token)}:acknowledge`, { method: 'POST', body: '{}' }),
+  acknowledgeSubscription: (sku, token) => playFetch(env, `purchases/subscriptions/${encodeURIComponent(sku)}/tokens/${encodeURIComponent(token)}:acknowledge`, { method: 'POST', body: '{}' })
+});
+export const playApi = env => env.PLAY_API ?? realApi(env);
+
+// What Google says about a purchase, reduced to what the Worker decides on. state: PURCHASED | PENDING | CANCELED (voided / refunded) | ACTIVE-like states for subscriptions are mapped to
+// PURCHASED (entitled), and EXPIRED | ON_HOLD | PAUSED (not entitled, no refund).
+export function readProduct(data) {
+  const state = data?.purchaseState === 0 ? 'PURCHASED' : data?.purchaseState === 2 ? 'PENDING' : 'CANCELED';
+  return { state, entitled: state === 'PURCHASED', acknowledged: data?.acknowledgementState === 1, consumed: data?.consumptionState === 1, orderId: String(data?.orderId ?? '').slice(0, 64) || null, accountRef: data?.obfuscatedExternalAccountId ?? null, expiresAt: null, autoRenewing: null, basePlan: null, sku: null };
+}
+export function readSubscription(data) {
+  const line = data?.lineItems?.[0] ?? {};
+  const code = String(data?.subscriptionState ?? '').replace('SUBSCRIPTION_STATE_', '');
+  const expiresAt = Date.parse(line.expiryTime ?? '') || null;
+  const entitled = ['ACTIVE', 'IN_GRACE_PERIOD'].includes(code) || (code === 'CANCELED' && expiresAt !== null && expiresAt > Date.now());
+  const state = code === 'PENDING' ? 'PENDING' : entitled ? 'PURCHASED' : code === 'PENDING_PURCHASE_CANCELED' ? 'CANCELED' : ['ON_HOLD', 'PAUSED'].includes(code) ? code : 'EXPIRED';
+  return { state, entitled, grace: code === 'IN_GRACE_PERIOD', acknowledged: data?.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED', consumed: false, orderId: String(data?.latestOrderId ?? '').slice(0, 64) || null, accountRef: data?.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null, expiresAt, autoRenewing: line.autoRenewingPlan?.autoRenewEnabled === true, basePlan: line.offerDetails?.basePlanId ?? null, sku: line.productId ?? null };
+}
+async function readFromGoogle(env, product, token) {
+  const api = playApi(env);
+  return product.kind === KIND.SUBSCRIPTION ? readSubscription(await api.subscription(token)) : readProduct(await api.product(product.id, token));
+}
+
+// ---------- recording and granting (idempotent) ----------
+async function setEntitlement(db, userId, key, { active, tokenHashValue, expiresAt, state }, now) {
+  await db.prepare('INSERT INTO entitlements (user_id, entitlement, active, source_token_hash, expires_at, state, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, entitlement) DO UPDATE SET active = excluded.active, source_token_hash = excluded.source_token_hash, expires_at = excluded.expires_at, state = excluded.state, updated_at = excluded.updated_at')
+    .bind(userId, key, active ? 1 : 0, tokenHashValue, expiresAt ?? null, state, now).run();
+}
+// Is an entitlement still valid? (one that has an expiry and is past it is not, whatever a late notification says)
+export const entitlementLive = (row, now = Date.now()) => Boolean(row?.active) && (row.expires_at == null || row.expires_at > now || row.state === 'IN_GRACE_PERIOD');
+
+// Records what Google says and applies it: purchases row, entitlement or funds credit. Called by /verify, /restore and the notifications. Returns { status, ... }.
+export async function applyPurchase(env, db, userId, product, token, hash, google, { now = Date.now() } = {}) {
+  const at = new Date(now).toISOString();
+  const existing = await db.prepare('SELECT user_id AS userId, state, acknowledged, consumed FROM purchases WHERE token_hash = ?').bind(hash).first();
+  if (existing && existing.userId !== userId) return { status: 'owned-by-other' };
+  const ref = await accountRef(userId);
+  if (google.accountRef && google.accountRef !== ref) return { status: 'account-mismatch' };
+  const state = google.state;
+  const expiresAt = google.expiresAt ?? null;
+  if (!existing) {
+    // INSERT OR IGNORE: two requests with the same token record one row; the account that got there first owns the token.
+    await db.prepare('INSERT OR IGNORE INTO purchases (token_hash, user_id, product_id, kind, store, order_id, state, acknowledged, consumed, expires_at, auto_renewing, base_plan, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(hash, userId, product.id, product.kind, STORE, google.orderId, state, google.acknowledged ? 1 : 0, google.consumed ? 1 : 0, expiresAt, google.autoRenewing == null ? null : google.autoRenewing ? 1 : 0, google.basePlan, at, at).run();
+    const owner = await db.prepare('SELECT user_id AS userId FROM purchases WHERE token_hash = ?').bind(hash).first();
+    if (owner?.userId !== userId) return { status: 'owned-by-other' };
+  } else {
+    await db.prepare('UPDATE purchases SET state = ?, acknowledged = ?, consumed = ?, expires_at = ?, auto_renewing = ?, base_plan = COALESCE(?, base_plan), order_id = COALESCE(?, order_id), updated_at = ? WHERE token_hash = ? AND user_id = ?')
+      .bind(state, google.acknowledged || existing.acknowledged ? 1 : 0, google.consumed || existing.consumed ? 1 : 0, expiresAt, google.autoRenewing == null ? null : google.autoRenewing ? 1 : 0, google.basePlan, google.orderId, at, hash, userId).run();
+  }
+  if (state === 'PENDING') return { status: 'pending' };
+  let credit = null;
+  if (product.kind === KIND.CONSUMABLE) {
+    if (google.entitled) {
+      const ledgerId = fundsLedgerId(hash);
+      await db.prepare('INSERT OR IGNORE INTO credit_ledger (ledger_id, user_id, token_hash, product_id, amount, state, created_at) VALUES (?, ?, ?, ?, ?, \'pending\', ?)').bind(ledgerId, userId, hash, product.id, product.effect.amount, at).run();
+    } else if (state === 'CANCELED') {
+      // refunded: a credit not yet delivered is cancelled; one already delivered is only flagged (nothing is taken back from funds that may be spent or transferred)
+      await db.prepare('UPDATE credit_ledger SET state = CASE WHEN state = \'pending\' THEN \'refunded\' ELSE state END, refunded_at = ? WHERE token_hash = ? AND user_id = ?').bind(at, hash, userId).run();
+    }
+    const row = await db.prepare('SELECT ledger_id AS ledgerId, amount, state FROM credit_ledger WHERE token_hash = ? AND user_id = ?').bind(hash, userId).first();
+    credit = row ?? null;
+  } else {
+    const key = product.entitlement;
+    if (google.entitled) await setEntitlement(db, userId, key, { active: true, tokenHashValue: hash, expiresAt, state: google.grace ? 'IN_GRACE_PERIOD' : state }, at);
+    else {
+      // only the entitlement that this very purchase sustains is switched off (another purchase of the same product keeps it)
+      const current = await db.prepare('SELECT source_token_hash AS source FROM entitlements WHERE user_id = ? AND entitlement = ?').bind(userId, key).first();
+      if (!current || current.source === hash) await setEntitlement(db, userId, key, { active: false, tokenHashValue: hash, expiresAt, state }, at);
+    }
+  }
+  // Acknowledge (within 3 days or Google refunds it): done here, after the grant is recorded. The game consumes a funds purchase only after the credit is delivered.
+  let acknowledged = Boolean(google.acknowledged || existing?.acknowledged);
+  if (google.entitled && !acknowledged) {
+    try {
+      const api = playApi(env);
+      if (product.kind === KIND.SUBSCRIPTION) await api.acknowledgeSubscription(product.id, token); else await api.acknowledgeProduct(product.id, token);
+      acknowledged = true;
+      await db.prepare('UPDATE purchases SET acknowledged = 1 WHERE token_hash = ?').bind(hash).run();
+    } catch { /* the app can acknowledge it as well; the next verification retries */ }
+  }
+  return { status: google.entitled ? 'granted' : state.toLowerCase(), state, credit, acknowledged };
+}
+
+async function entitlementsOf(db, userId, now = Date.now()) {
+  const rows = (await db.prepare('SELECT entitlement, active, expires_at, state, source_token_hash FROM entitlements WHERE user_id = ?').bind(userId).all()).results ?? [];
+  const out = {};
+  for (const row of rows) out[row.entitlement] = { active: entitlementLive(row, now), expiresAt: row.expires_at ?? null, state: row.state ?? null };
+  return out;
+}
+async function overview(env, db, userId, now = Date.now()) {
+  const ref = await accountRef(userId);
+  const [credits, delivered, purchases] = await Promise.all([
+    db.prepare('SELECT ledger_id AS ledgerId, product_id AS productId, amount, created_at AS createdAt FROM credit_ledger WHERE user_id = ? AND state = \'pending\' ORDER BY created_at').bind(userId).all(),
+    db.prepare('SELECT ledger_id AS ledgerId, amount, career_id AS careerId FROM credit_ledger WHERE user_id = ? AND state = \'delivered\' AND career_id IS NOT NULL ORDER BY delivered_at DESC LIMIT 200').bind(userId).all(),
+    db.prepare('SELECT product_id AS productId, kind, state, expires_at AS expiresAt, auto_renewing AS autoRenewing, base_plan AS basePlan, created_at AS at FROM purchases WHERE user_id = ? ORDER BY created_at DESC LIMIT 50').bind(userId).all()
+  ]);
+  return { ok: true, purchasesEnabled: purchasesEnabled(env), accountRef: ref, entitlements: await entitlementsOf(db, userId, now), credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
+}
+
+// ---------- RTDN: the OIDC token of the Pub/Sub push subscription ----------
+let certCache = null;
+async function googleCerts() {
+  if (certCache && certCache.until > Date.now()) return certCache.keys;
+  const response = await fetch('https://www.googleapis.com/oauth2/v3/certs');
+  if (!response.ok) throw new Error('certs');
+  const keys = (await response.json()).keys ?? [];
+  certCache = { keys, until: Date.now() + 3_600_000 };
+  return keys;
+}
+export async function verifyPushToken(request, env, now = Date.now()) {
+  if (!env.RTDN_AUDIENCE || !env.RTDN_SERVICE_ACCOUNT) return false;   // not configured: nothing is accepted
+  const jwt = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const [h, p, s] = jwt.split('.');
+  if (!h || !p || !s) return false;
+  try {
+    const head = JSON.parse(new TextDecoder().decode(fromB64url(h))), claims = JSON.parse(new TextDecoder().decode(fromB64url(p)));
+    if (head.alg !== 'RS256') return false;
+    const jwk = (typeof env.RTDN_CERTS === 'string' && env.RTDN_CERTS ? JSON.parse(env.RTDN_CERTS) : await googleCerts()).find(key => key.kid === head.kid);
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, fromB64url(s), encoder.encode(`${h}.${p}`)))) return false;
+    const sec = Math.floor(now / 1000);
+    return (claims.iss === 'https://accounts.google.com' || claims.iss === 'accounts.google.com') && claims.aud === env.RTDN_AUDIENCE && claims.email === env.RTDN_SERVICE_ACCOUNT && claims.email_verified === true && Number(claims.exp) > sec && Number(claims.iat ?? 0) <= sec + 300;
+  } catch { return false; }
+}
+// What a notification says, in one shape. `void` = a refund or a revoke of the purchase.
+export function readNotification(message) {
+  const sub = message?.subscriptionNotification, one = message?.oneTimeProductNotification, voided = message?.voidedPurchaseNotification;
+  if (sub?.purchaseToken) return { kind: 'subscription', token: sub.purchaseToken, sku: sub.subscriptionId, type: sub.notificationType, void: false };
+  if (one?.purchaseToken) return { kind: 'product', token: one.purchaseToken, sku: one.sku, type: one.notificationType, void: one.notificationType === 2 };
+  if (voided?.purchaseToken) return { kind: 'void', token: voided.purchaseToken, sku: null, type: 'voided', void: true };
+  return null;
+}
+async function handleRtdn(request, env, db, json) {
+  if (!(await verifyPushToken(request, env))) return json(request, { error: 'Non autorizzato.' }, 401);
+  let body = null; try { body = await request.json(); } catch { return json(request, { error: 'Richiesta non valida.' }, 400); }
+  const messageId = String(body?.message?.messageId ?? '').slice(0, 80);
+  if (!messageId) return json(request, { error: 'Messaggio non valido.' }, 400);
+  let message = null;
+  try { message = JSON.parse(new TextDecoder().decode(fromB64url(body.message.data))); } catch { return json(request, { error: 'Messaggio non valido.' }, 400); }
+  if (message?.packageName && message.packageName !== (env.GOOGLE_PLAY_PACKAGE || DEFAULT_PACKAGE)) return json(request, { error: 'Pacchetto non valido.' }, 400);
+  const event = readNotification(message);
+  const at = new Date().toISOString();
+  const fresh = await db.prepare('INSERT OR IGNORE INTO billing_events (message_id, received_at, kind, token_hash, result) VALUES (?, ?, ?, ?, ?)').bind(messageId, at, event?.kind ?? 'other', null, 'received').run();
+  if (!(fresh?.meta?.changes > 0)) return json(request, { ok: true, duplicate: true });   // Pub/Sub delivers at least once
+  if (!event || !TOKEN_RE.test(String(event.token))) { await db.prepare('UPDATE billing_events SET result = ? WHERE message_id = ?').bind('ignored', messageId).run(); return json(request, { ok: true, ignored: true }); }
+  const hash = await tokenHash(event.token);
+  const row = await db.prepare('SELECT user_id AS userId, product_id AS productId FROM purchases WHERE token_hash = ?').bind(hash).first();
+  if (!row) { await db.prepare('UPDATE billing_events SET token_hash = ?, result = ? WHERE message_id = ?').bind(hash, 'unknown-purchase', messageId).run(); return json(request, { ok: true }); }   // not verified by an account yet: the app will send it
+  const product = getProduct(row.productId);
+  let result = 'ok';
+  try {
+    const google = event.void ? { ...(product.kind === KIND.SUBSCRIPTION ? readSubscription({}) : readProduct({})), state: 'CANCELED', entitled: false } : await readFromGoogle(env, product, event.token);
+    const applied = await applyPurchase(env, db, row.userId, product, event.token, hash, google);
+    result = applied.status;
+  } catch (error) { result = `error:${error?.code ?? 'unknown'}`; await db.prepare('UPDATE billing_events SET token_hash = ?, result = ? WHERE message_id = ?').bind(hash, result, messageId).run(); return json(request, { error: 'Elaborazione non riuscita.' }, 500); }   // 5xx: Pub/Sub retries
+  await db.prepare('UPDATE billing_events SET token_hash = ?, result = ? WHERE message_id = ?').bind(hash, result, messageId).run();
+  return json(request, { ok: true });
+}
+
+// ---------- routes ----------
+const FAIL = { 'owned-by-other': [409, 'Questo acquisto appartiene a un altro account.'], 'account-mismatch': [409, 'Questo acquisto è stato fatto con un altro account.'] };
+async function verifyOne(request, env, db, account, json, item) {
+  const productId = String(item?.productId ?? ''), token = String(item?.purchaseToken ?? '');
+  const product = SKU_RE.test(productId) ? getProduct(productId) : null;
+  if (!product || !TOKEN_RE.test(token)) return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } };
+  let google;
+  try { google = await readFromGoogle(env, product, token); }
+  catch (error) { return error?.code === 'not-found' ? { http: 404, body: { error: 'Acquisto non trovato su Google Play.', code: 'not-found' } } : { http: 502, body: { error: 'Verifica dell’acquisto non disponibile: riprova più tardi.', code: error?.code === 'not-configured' ? 'not-configured' : 'unavailable' } }; }
+  if (google.sku && google.sku !== product.id) return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } };
+  const applied = await applyPurchase(env, db, account.id, product, token, await tokenHash(token), google);
+  if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status } };
+  return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: applied.status === 'pending', credit: applied.credit, acknowledged: applied.acknowledged } };
+}
+
+export async function handleBilling(request, env, url, { json, accountOf, ensureSchema }) {
+  const db = env.ACCOUNTS;
+  if (!db) return json(request, { error: 'Il servizio acquisti non è configurato.' }, 503);
+  await ensureSchema(db);
+  const path = url.pathname.replace(/\/+$/, '');
+  if (path === '/api/billing/rtdn' && request.method === 'POST') return handleRtdn(request, env, db, json);
+  const account = await accountOf(db, request);
+  if (!account) return json(request, { error: 'Accedi al tuo account per gli acquisti.', code: 'login' }, 401);
+  if (path === '/api/billing/entitlements' && request.method === 'GET') return json(request, await overview(env, db, account.id));
+  let body = null;
+  if (request.method === 'POST') { try { body = await request.json(); } catch { return json(request, { error: 'Richiesta non valida.' }, 400); } }
+  if (path === '/api/billing/credits/ack' && request.method === 'POST') {
+    const ledgerId = String(body?.ledgerId ?? '');
+    if (!/^iap-funds-[0-9a-f]{16,128}$/.test(ledgerId)) return json(request, { error: 'Accredito non valido.' }, 400);
+    const careerId = typeof body?.careerId === 'string' && /^[\w-]{1,80}$/.test(body.careerId) ? body.careerId : null;
+    const device = typeof body?.device === 'string' && /^[\w-]{1,80}$/.test(body.device) ? body.device : null;
+    const done = await db.prepare('UPDATE credit_ledger SET state = \'delivered\', career_id = ?, device_id = ?, delivered_at = ? WHERE ledger_id = ? AND user_id = ? AND state = \'pending\'').bind(careerId, device, new Date().toISOString(), ledgerId, account.id).run();
+    const row = await db.prepare('SELECT state, career_id AS careerId FROM credit_ledger WHERE ledger_id = ? AND user_id = ?').bind(ledgerId, account.id).first();
+    if (!row) return json(request, { error: 'Accredito non trovato.', code: 'not-found' }, 404);
+    if (row.state === 'refunded') return json(request, { error: 'Questo acquisto è stato rimborsato: i fondi non sono più accreditabili.', code: 'refunded' }, 409);
+    return json(request, { ok: true, delivered: true, firstTime: done?.meta?.changes > 0, careerId: row.careerId });
+  }
+  // everything below grants something: closed unless the owner has switched purchases on, on the server
+  if (!purchasesEnabled(env)) return json(request, { error: 'Gli acquisti non sono ancora disponibili.', code: 'disabled' }, 503);
+  if (path === '/api/billing/verify' && request.method === 'POST') {
+    const out = await verifyOne(request, env, db, account, json, body);
+    return json(request, out.body, out.http);
+  }
+  if (path === '/api/billing/restore' && request.method === 'POST') {
+    const list = Array.isArray(body?.purchases) ? body.purchases.slice(0, 30) : [];
+    const results = [];
+    for (const item of list) { const out = await verifyOne(request, env, db, account, json, item); results.push({ productId: String(item?.productId ?? ''), http: out.http, status: out.body.status ?? out.body.code ?? 'error', credit: out.body.credit ? { ledgerId: out.body.credit.ledgerId, state: out.body.credit.state } : null, acknowledged: out.body.acknowledged ?? null }); }
+    return json(request, { ok: true, results, ...(await overview(env, db, account.id)) });
+  }
+  return json(request, { error: 'Non trovato.' }, 404);
+}
+export { PRODUCTS };

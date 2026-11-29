@@ -14,7 +14,7 @@ export function interruptible(state) {
   return Boolean(state.night || state.scene || state.campaign || state.vote || state.floor || state.wizard || state.ui?.outcome);
 }
 
-export function createAdsManager({ adapter, storage = globalThis.localStorage, now = () => Date.now(), policy = INTERSTITIAL, pages = BANNER_PAGES, bannerMinGapMs = 0, bannerMaxSessionMs = Infinity, bannerOpTimeoutMs = 8_000, bannerRetryMs = 30_000, setTimer = (fn, ms) => globalThis.setTimeout(fn, ms), clearTimer = id => globalThis.clearTimeout(id) } = {}) {
+export function createAdsManager({ adapter, autoAdsSuppressed = () => false, storage = globalThis.localStorage, now = () => Date.now(), policy = INTERSTITIAL, pages = BANNER_PAGES, bannerMinGapMs = 0, bannerMaxSessionMs = Infinity, bannerOpTimeoutMs = 8_000, bannerRetryMs = 30_000, setTimer = (fn, ms) => globalThis.setTimeout(fn, ms), clearTimer = id => globalThis.clearTimeout(id) } = {}) {
   // Storage availability is PROBED: a storage that throws (private mode, quota, blocked) means the persistent cooldown cannot be trusted, and the safe fallback below applies.
   let storageOk = true;
   const load = () => { try { const data = JSON.parse(storage?.getItem(KEY) ?? 'null'); return data && typeof data === 'object' ? data : {}; } catch { storageOk = false; return {}; } };
@@ -76,6 +76,8 @@ export function createAdsManager({ adapter, storage = globalThis.localStorage, n
     if (!bannerShown && !hidePending && adapter?.isBannerShown?.() === true) hidePending = true;
     if (hidePending && !bannerShown) { if (!(await hideNow(t, { session: false }))) return false; if (!formatOn('banner')) return false; }
     if (!formatOn('banner')) { trace('formato spento (configurazione)'); if (bannerShown) await hideNow(t); return false; }
+    // Ad-Free (core/entitlements.js): every AUTOMATIC format is off, whatever the page. The rewarded videos the player chooses to watch do not go through this manager.
+    if (autoAdsSuppressed()) { trace('Ad-Free attivo'); if (bannerShown) await hideNow(t); return false; }
     const wanted = Boolean(page && pages.includes(page) && !blocked);
     if (!wanted) trace(`non richiesto: pagina «${page ?? ''}»${page && pages.includes(page) ? '' : ' fuori dall’elenco'}${blocked ? `, momento da non interrompere (${why || 'motivo non indicato'})` : ''}`);
     if (!wanted) { if (bannerShown) await hideNow(t); return false; }
@@ -105,7 +107,7 @@ export function createAdsManager({ adapter, storage = globalThis.localStorage, n
     bannerState: () => ({ shown: bannerShown, shownAt: bannerShownAt, endedAt: bannerEndedAt, hidePending, persistent: storageOk }),
     // Called when the player closes a week. Returns true if an interstitial was shown.
     async onWeekClosed(state) {
-      if (!formatOn('interstitial') || interruptible(state)) return false;
+      if (!formatOn('interstitial') || interruptible(state) || autoAdsSuppressed()) return false;   // Ad-Free: no automatic interstitial
       const rules = policyNow();
       const t = now(), today = dayOf(t);
       const weeks = (memory.weeks ?? 0) + 1;

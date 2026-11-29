@@ -9,7 +9,7 @@ import { DATA_SOURCES, emptyDataset, isSelectableParty, isUsableReal } from '../
 import { makeDemoState } from '../data/demo.js?v=20261126-3';
 import { CAREER_LEVELS, ITALIAN_REGIONS, hasProvincialLevel, initialCareerStatistics, regionIdOf } from '../data/regions.js?v=20261126-3';
 import { isOthersRow, withVotes } from './electorate.js?v=20261126-3';
-import { MAX_AUTO_SLOTS, MAX_SLOTS, compareSaveProgress, storage } from './storage.js?v=20261126-3';
+import { MAX_AUTO_SLOTS, compareSaveProgress, slotLimit, storage } from './storage.js?v=20261126-3';
 import { loadSettings } from './settings.js?v=20261126-3';
 import { advanceNight, answerStatement, createNight, NIGHT_HOURS } from './night-engine.js?v=20261126-3';
 import { F as FEMALE_FACE, avatarOf, avatarForGender, genderOf, statedGender } from './avatar.js?v=20261126-3';
@@ -4566,7 +4566,7 @@ export const store = {
     const own = slots.some(entry => { if (!entry.autoPreserve) return false; try { return storage.loadSlot(entry.id)?.career?.id === state.career.id; } catch { return false; } });
     // The automatic copy of the running career has an allowance of its own (storage.js MAX_AUTO_SLOTS: the oldest automatic copy gives its place and goes to the safety copies), so the player's five
     // slots never stop a career from being kept: only a browser that cannot write does, and then the save itself says why.
-    return { ok: true, automatic: own ? 'own' : slots.filter(entry => entry.autoPreserve).length < MAX_AUTO_SLOTS ? 'free' : 'rotate', manualFull: slots.filter(entry => !entry.autoPreserve).length >= MAX_SLOTS };
+    return { ok: true, automatic: own ? 'own' : slots.filter(entry => entry.autoPreserve).length < MAX_AUTO_SLOTS ? 'free' : 'rotate', manualFull: slots.filter(entry => !entry.autoPreserve).length >= slotLimit() };
   },
   // Before another career takes the place of the running one: its copy is written and waited for until the browser has confirmed it. Resolves true; throws (and nothing is replaced) when it cannot be kept.
   async preserveCurrent(name = 'Partita precedente (salvataggio automatico)') {
@@ -6118,6 +6118,18 @@ export const store = {
     state = { ...state, game }; persist(); announceCredit([entry], state.career.id); emit();
     return { ok: true, entry };
   },
+  // Funds bought in the shop (core/funds-credit.js creditFundsPurchase): one credit for each ledger id of the Worker, applied to the career that is open, saved at once. `force` re-applies a delivery the server
+  // recorded for THIS career when a restored save does not hold it (the career id is checked by the caller).
+  async claimPurchasedFunds(ledgerId, amount, { at = new Date().toISOString(), force = false } = {}) {
+    const { creditFundsPurchase } = await import('./funds-credit.js?v=20261126-3');
+    if (!state.game || state.game.status === 'ended' || !state.career?.id || !ledgerId) return { ok: false, reason: 'senza-carriera' };
+    const game = { ...state.game, resources: { ...state.game.resources }, finance: state.game.finance ? deepCopy(state.game.finance) : state.game.finance, rewards: normalizeRewards(state.game.rewards) };
+    const entry = creditFundsPurchase(game, { id: ledgerId, amount, at, date: state.clock.currentDate }, undefined, { force });
+    if (!entry) return { ok: false, reason: 'duplicato', careerId: state.career.id };
+    state = { ...state, game }; persist(); emit();
+    return { ok: true, entry, careerId: state.career.id };
+  },
+  purchasedFundsApplied(ledgerId) { return Boolean(state.game?.rewards?.purchases?.includes(ledgerId)); },
   reconcileRewards() { const next = reconcileRewardsState(state); if (next !== state) { state = next; emit(); } return state.game?.rewards ?? null; },
   // What leaving an accord does, told before the player confirms: the relations, the polls, who stays and who leads, and what a closed window keeps as it is.
   allianceExitPreview(allianceId) {
@@ -7618,7 +7630,7 @@ export const store = {
 // (its own actions), what reads (views, previews, odds), the saves, the menu and the settings of the account stay available. Everything else refuses and changes nothing.
 const NIGHT_ALLOWED = new Set(['subscribe', 'openVotes', 'votesStoppingTheWeek', 'setHeadlessVoter', 'navigate', 'save', 'preserveCheck', 'saveToSlot', 'loadSlot', 'exportSlot', 'restoreLocalVersion', 'exportLocalVersion', 'deleteSlot', 'loadGame', 'exportSave', 'careerIdsOnDevice', 'resumeLastCareer', 'clearAllSaves', 'setRealReference',
   'setElectionNightLive', 'electionNightLive', 'sceneChoose', 'sceneAbandon', 'sceneSkip', 'sceneMarkSeen', 'sceneView', 'advanceElectionNight', 'answerElectionNight', 'concludeElectionNight', 'dismissCelebration', 'dismissOutcome', 'homePlace', 'races', 'raceLapses', 'raceCandidates', 'hallOfFame', 'retirementProblem', 'legacyPreview',
-  'addPlayTime', 'confirmPlayTime', 'setRewardsAuthoritative', 'creditDailyReward', 'creditCommunityReward', 'onRewardCredit', 'claimAdReward', 'claimFundsAdReward', 'setPlayerAvatar', 'reconcileRewards', 'setMunicipalPopulation', 'setLocalCalendar', 'setElectoralGeography', 'nationalOverview', 'reset', 'createCareer',
+  'addPlayTime', 'confirmPlayTime', 'setRewardsAuthoritative', 'creditDailyReward', 'creditCommunityReward', 'onRewardCredit', 'claimAdReward', 'claimFundsAdReward', 'claimPurchasedFunds', 'purchasedFundsApplied', 'setPlayerAvatar', 'reconcileRewards', 'setMunicipalPopulation', 'setLocalCalendar', 'setElectoralGeography', 'nationalOverview', 'reset', 'createCareer',
   'setReferenceGovernment', 'setParliamentaryGroups', 'setTerritorialData', 'weeklyNewsPopup', 'dismissHomeNews', 'syncRealContacts', 'cloudSnapshot', 'hasCareer', 'getState', 'getLastSaved', 'revision', 'removeHallEntry', 'retireCareer', 'changeMember', 'planPreview', 'presidencyView', 'pollScenarioView']);
 for (const name of Object.keys(store)) {
   const original = store[name];

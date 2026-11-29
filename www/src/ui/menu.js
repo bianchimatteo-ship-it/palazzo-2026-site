@@ -26,6 +26,7 @@ const MENU_GROUPS = [
     ['carica', 'book', 'Carica partita', 'Slot, file esportati e importati'],
     ['hall', 'crown', 'Hall of Fame', 'Le carriere concluse e la loro eredità'],
     ['loghi', 'flag', 'Loghi dei partiti', 'Il tuo catalogo personale, sul dispositivo'],
+    ['negozio', 'wallet', 'Negozio e Ad-Free', 'Fondi, Archivio Plus, avatar e gioco senza banner'],
     ['account', 'users', 'Account e salvataggi online', 'Ritrova le carriere su ogni dispositivo']
   ]],
   ['Aiuto e opzioni', [

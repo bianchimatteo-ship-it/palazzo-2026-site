@@ -34,6 +34,22 @@ export const normalizeShape = value => {
 };
 const IDS = Object.fromEntries(AVATAR_FIELDS.map(field => [field, new Set(AVATAR_OPTIONS[field].map(item => item.id))]));
 
+// ---------- purchasable cosmetics (NEW items only: every option above stays free) ----------
+// Two optional traits, kept like `shape`: an avatar made before them has none and is drawn exactly as always (they are not in AVATAR_FIELDS, so no old avatar becomes invalid). `nessuno` is the free default.
+// The entitlement that unlocks each trait is the one of src/data/billing-catalog.js; whether it is owned is asked through the gate set by the app (setPremiumGate): until it is set (tests, older code) everything is shown.
+export const PREMIUM_FIELDS = Object.freeze(['outfit', 'accessory']);
+export const PREMIUM_ENTITLEMENT = Object.freeze({ outfit: 'wardrobe_presidential', accessory: 'accessories' });
+export const PREMIUM_LABELS = Object.freeze({ outfit: 'Guardaroba Presidenziale', accessory: 'Accessori politici' });
+export const PREMIUM_OPTIONS = Object.freeze({
+  outfit: Object.freeze([option('nessuno', 'Giacca standard'), option('doppiopetto', 'Doppiopetto istituzionale', { color: '#1b2a4a' }), option('gessato', 'Completo gessato', { color: '#2b3140' }), option('presidenziale', 'Abito presidenziale', { color: '#10303f' }), option('cerimonia', 'Tight di cerimonia', { color: '#25262c' }), option('fascia', 'Giacca con fascia tricolore', { color: '#20344f' })]),
+  accessory: Object.freeze([option('nessuno', 'Nessun accessorio'), option('spilla-tricolore', 'Spilla tricolore'), option('spilla-stella', 'Spilla con stella'), option('medaglia-merito', 'Medaglia al merito'), option('cravatta-regimental', 'Cravatta regimental'), option('cravatta-oro', 'Cravatta in seta oro'), option('pochette', 'Pochette da taschino')])
+});
+const PREMIUM_IDS = Object.fromEntries(PREMIUM_FIELDS.map(field => [field, new Set(PREMIUM_OPTIONS[field].map(item => item.id))]));
+let premiumGate = () => true;
+export const setPremiumGate = fn => { premiumGate = typeof fn === 'function' ? fn : () => true; };
+export const premiumAllowed = field => PREMIUM_ENTITLEMENT[field] ? Boolean(premiumGate(PREMIUM_ENTITLEMENT[field])) : true;
+export const premiumItemAllowed = (field, id) => id === 'nessuno' || premiumAllowed(field);
+
 // What a new character starts with (the avatar is not derived from the gender: both are chosen on their own).
 export const DEFAULT_AVATAR = Object.freeze({ face: 'maschile', skin: 'chiara', hair: 'castano', hairstyle: 'corto', beard: 'nessuna', glasses: 'nessuno', jacket: 'blu', eyes: 'marroni', expression: 'serena', moustache: 'nessuno' });
 
@@ -50,7 +66,9 @@ export const isValidAvatar = value => Boolean(value) && typeof value === 'object
 export const normalizeAvatar = (value, fallback = DEFAULT_AVATAR) => {
   const base = Object.fromEntries(AVATAR_FIELDS.map(field => [field, value && IDS[field].has(value[field]) ? value[field] : fallback[field]]));
   const shape = normalizeShape(value?.shape);
-  return shape ? { ...base, shape } : base;
+  const premium = Object.fromEntries(PREMIUM_FIELDS.filter(field => value && PREMIUM_IDS[field].has(value[field]) && value[field] !== 'nessuno').map(field => [field, value[field]]));
+  const full = { ...base, ...premium };
+  return shape ? { ...full, shape } : full;
 };
 // The avatar to show for a politician record: its own (an avatar saved before the new traits keeps what it had; a trait that no longer exists, such as the old neutral face, and a missing one
 // take the stable default of the character), or the stable default of a career made before avatars.
