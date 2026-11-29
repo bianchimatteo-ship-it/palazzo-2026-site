@@ -11,6 +11,7 @@ import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261126-3';
 import { formatDate } from '../core/time.js?v=20261126-3';
 import { illustration } from './illustrations.js?v=20261126-3';
 import { glyph } from './visuals.js?v=20261126-3';
+import { avatarSvg } from './avatar-svg.js?v=20261126-3';
 import { identityMark, identityVars } from './party-identity.js?v=20261126-3';
 import { CAREER_LEVELS } from '../data/regions.js?v=20261126-3';
 import { hallView } from './hall-view.js?v=20261126-3';
@@ -26,7 +27,6 @@ const MENU_GROUPS = [
     ['carica', 'book', 'Carica partita', 'Slot, file esportati e importati'],
     ['hall', 'crown', 'Hall of Fame', 'Le carriere concluse e la loro eredità'],
     ['loghi', 'flag', 'Loghi dei partiti', 'Il tuo catalogo personale, sul dispositivo'],
-    ['negozio', 'wallet', 'Negozio e Ad-Free', 'Fondi, Archivio Plus, avatar e gioco senza banner'],
     ['account', 'users', 'Account e salvataggi online', 'Ritrova le carriere su ogni dispositivo']
   ]],
   ['Aiuto e opzioni', [
@@ -106,6 +106,11 @@ function languageSwitch(settings) {
 // While the index of the real data and the starting collections are still arriving (`loading`), the card is there but waits: it is not an action yet, and says why.
 function newCareerCard(loading = false) {
   return `<button class="menu-new" data-menu="nuova"${loading ? ' disabled aria-disabled="true" aria-busy="true"' : ''}><span class="menu-new-icon">${glyph('flag', 24)}</span><span class="menu-new-body"><strong>Nuova partita</strong><small>${loading ? 'Carico i dati reali…' : 'Scegli dove partire e crea il tuo politico in sei passaggi.'}</small></span><span class="menu-new-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
+}
+
+// The shop, under «Nuova partita» and «Continua»: compact and quieter than both (no price, no offer: only what the shop holds). It opens the shop at its first section.
+function shopCard() {
+  return `<button type="button" class="menu-shop" data-menu="negozio"><span class="menu-shop-icon">${glyph('bag', 20)}</span><span class="menu-shop-body"><strong>Negozio Politicando</strong><small>Ad-Free, fondi, Archivio Plus e personalizzazione dell’avatar.</small></span><span class="menu-shop-preview" aria-hidden="true">${avatarSvg({ face: 'maschile', skin: 'chiara', hair: 'castano', hairstyle: 'corto', beard: 'nessuna', glasses: 'nessuno', jacket: 'blu', eyes: 'marroni', expression: 'serena', moustache: 'nessuno', outfit: 'presidenziale', accessory: 'spilla-tricolore' }, { size: 44, label: '', focus: true, preview: true, crop: '12 34 96 90' })}</span><span class="menu-shop-go" aria-hidden="true">${glyph('steady', 20)}</span></button>`;
 }
 
 // Why the game kept a copy aside, in words.
@@ -358,6 +363,7 @@ export function renderMainMenu(menu, context) {
       <p class="menu-tagline">Una carriera nella politica italiana</p>
       ${newCareerCard(context.loading)}
       ${hasCareer ? continueCard(meta, lastSaved, unsaved, identity, context.gate) : ''}${hasCareer && !context.gate && context.account?.sync ? syncStatusLine(context.account.sync) : ''}
+      ${shopCard()}
       ${MENU_GROUPS.map(group).join('')}
       ${supportContact('menu-support')}
       <p class="menu-footnote">Dati reali verificati · simulazione dichiarata · ${context.account?.user ? `salvataggi online come ${esc(context.account.user.username)}` : 'salvataggi nel browser, online con un account'}</p>

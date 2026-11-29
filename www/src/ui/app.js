@@ -1358,7 +1358,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         // A new career needs an account (when the account service is reachable): the account comes first.
         // Unreachable service: the welcome says so and offers “Inizia senza account” (and “Riprova”) at once.
         else if (data.menu === 'nuova' && account.status !== 'none' && !account.user && !menu.localStart) { menu.view = 'benvenuto'; menu.needAccount = true; menu.reveal = true; playSound('click'); }
-        else if (data.menu === 'negozio') { playSound('click'); shop.open('fondi'); return; }
+        else if (data.menu === 'negozio') { playSound('click'); shop.open('adfree'); return; }
         else if (data.menu === 'nuova') { playSound('confirm'); await openNewGame(); return; }
         else if (data.menu === 'account' && data.accountMode) { menu.view = 'account'; account.mode = data.accountMode; account.error = ''; account.message = ''; menu.reveal = true; playSound('click'); }
         else if (data.menu) { menu.view = menu.view === data.menu ? 'home' : data.menu; playSound('click'); if (menu.view === 'loghi') { await openLogoCatalog(); return; } if (menu.view === 'account' && account.user && !account.info) await refreshCloud({ info: true }); }
@@ -2604,7 +2604,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     else if (action === 'advance-to-date') {
       confirmAdvanceTo(views.filters.advanceDate || root.querySelector('[data-view-filter-select="advanceDate"]')?.value || '');
     }
-    else if (action === 'shop') shop.open('fondi');
+    else if (action === 'shop') shop.open('adfree');
     else if (action === 'adfree') shop.open('adfree');
     else if (action === 'menu') { menu.open = true; menu.view = 'home'; render(store.getState(), store.getLastSaved()); }
     else if (action === 'hall') { menu.open = true; menu.view = 'hall'; render(store.getState(), store.getLastSaved()); }

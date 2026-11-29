@@ -1,5 +1,9 @@
 # Acquisti in-app (Google Play Billing) — stato e configurazione
 
+## Negozio visibile, pagamenti spenti
+Il negozio (home: card «Negozio Politicando»; topbar: «Negozio» e «Ad-Free») è sempre esplorabile, anche nell'anteprima web e nell'ambiente di test. Stati mostrati: prezzo di Google Play se il prodotto è restituito; «Stai guardando l'anteprima: prezzi e acquisti sono disponibili nell'app Android» senza Billing nativo; «Acquisti non ancora attivi» quando il server li tiene chiusi; «Disponibile prossimamente» per un prodotto non configurato. Nessun prezzo è scritto nel codice. Lo stile usa solo i token del gioco (`styles.css`) e i suoi tre font; il verde profondo è un accento (Ad-Free, pulsante principale).
+I rettangoli traslucidi verdi/rossi visti negli screenshot precedenti non corrispondono a elementi del DOM: la scansione di home e negozio (elementi grandi, posizionati, con sfondo semitrasparente) non ne trova; erano artefatti di acquisizione/compositing. Il negozio non usa più `backdrop-filter`.
+
 Gli acquisti reali sono **spenti**: il flag del Worker `BILLING_PURCHASES_ENABLED` è `"false"` in `wrangler.jsonc` (fail closed: solo il testo esatto `"true"` li apre; il client non può cambiarlo). Il negozio e i pulsanti nella topbar sono nel codice; finché il flag è spento, o un prodotto non è configurato su Play Console, il negozio mostra «Disponibile prossimamente» e disabilita l'acquisto.
 
 ## Prodotti (catalogo `src/data/billing-catalog.js`)

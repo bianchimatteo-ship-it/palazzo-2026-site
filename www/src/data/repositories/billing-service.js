@@ -71,6 +71,17 @@ export function createBillingService({ plugin, api, entitlements, store, account
     return 'available';
   }
 
+  // WHY a product can or cannot be bought, for the shop: 'owned' | 'web' (no native Billing: the web preview) | 'login' | 'closed' (purchases not active on the server) | 'soon' (Google Play does not return it) | 'available'.
+  function reason(id) {
+    const product = getProduct(id);
+    if (!product) return 'soon';
+    if (product.kind === KIND.PERMANENT && entitlements.has(product.entitlement)) return 'owned';
+    if (!native) return 'web';
+    if (!loggedIn()) return 'login';
+    if (!state.purchasesEnabled) return 'closed';
+    return availability(id) === 'available' ? 'available' : 'soon';
+  }
+
   // ---- verification, funds delivery ----
   async function verifyPurchases(list) {
     let granted = 0, pending = 0, failed = 0;
@@ -181,7 +192,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
   }
 
   return {
-    snapshot, refresh, availability, buy, restore, deliver, reconcileCareer,
+    snapshot, refresh, availability, reason, buy, restore, deliver, reconcileCareer,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     manageSubscription: () => plugin.openSubscriptions({ productId: AD_FREE.id }).catch(() => ({ ok: false })),
     dismissMessage: () => say('info', null),

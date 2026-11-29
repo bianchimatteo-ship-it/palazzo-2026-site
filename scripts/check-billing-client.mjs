@@ -185,13 +185,44 @@ ok('without Play Console products: «Disponibile prossimamente», no price, no b
 signedIn = null; await service.refresh(); assert.match(view('fondi'), /data-shop-login/); signedIn = account; ok('signed out: the shop asks to sign in');
 const shopSources = await read('src/ui/shop-view.js') + await read('src/data/repositories/billing-service.js') + await read('src/data/billing-catalog.js');
 assert.ok(!/\b\d+[.,]\d{2}\s*€|€\s*\d+[.,]\d{2}|\b0[.,]69\b|\b1[.,]49\b|\b4[.,]99\b|\b8[.,]99\b|\b0[.,]99\b|\b1[.,]99\b|\b3[.,]99\b|\b6[.,]99\b/.test(shopSources)); ok('no price written in the shop sources');
-assert.ok(!/sconto|risparmi|offerta lampo|scade tra|solo oggi|prima:/i.test(shopSources)); ok('no invented discount, urgency or timer');
+assert.ok(!/sconto|risparmi|offerta lampo|scade tra|solo oggi|(^|\W)prima:/i.test(shopSources)); ok('no invented discount, urgency or timer');
 
 // ---- top bar and menu ----
 const app = await read('src/ui/app.js'), menu = await read('src/ui/menu.js'), css = await read('src/shop.css'), idx = await read('index.html');
 assert.match(app, /data-action="shop"[^>]*>\$\{icon\('bag'/); assert.match(app, /data-action="adfree"[^>]*>\$\{icon\('crown'/); assert.match(app, /action === 'shop'/); assert.match(app, /action === 'adfree'/); ok('top bar: Negozio (shopping bag) and Ad-Free (crown)');
-assert.match(menu, /\['negozio'/); assert.equal((menu.match(/\['negozio'/g) ?? []).length, 1); assert.match(app, /data\.menu === 'negozio'/); ok('main menu entry, once');
+assert.ok(!/\['negozio'/.test(menu)); assert.equal((menu.match(/data-menu="negozio"/g) ?? []).length, 1); assert.match(menu, /Negozio Politicando/); assert.match(app, /data\.menu === 'negozio'/); ok('home: one compact shop card, no duplicate menu entry');
 assert.match(css, /\.shop-chip span \{ display: none; \}/); assert.match(css, /--touch-min/); assert.match(idx, /shop\.css/); ok('mobile: compact icon buttons with a touch target; stylesheet linked');
 // the formula of the ledger id is the Worker's
 assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await tokenHash('tok-check-0123456789abcdef')}`); ok('client and Worker derive the same ledger id from a token');
+// ---- redesign: tokens, fonts, states, home and top bar ----
+{
+  const shopCss = await read('src/shop.css'), views = await read('src/ui/shop-view.js');
+  for (const token of ['--gold', '--night', '--paper', '--panel', '--panel-2', '--panel-3', '--line', '--ink', '--tri-green', '--tri-white', '--tri-red', '--font-ui', '--font-head', '--font-display']) assert.ok(shopCss.includes(`var(${token}`), token);
+  assert.ok(!/Playfair/i.test(shopCss + views) && !/@font-face|fonts\.googleapis/.test(shopCss)); ok('the shop uses the game tokens and its three fonts (no Playfair, no new font)');
+  assert.ok(!/#f0cf85|#f8e2a6|#fff2c6|#e0b960|#f6dc9a|#d9b45f|#2f9462|#cf4a3a|#1a5a40|#10372a|#0a2219|--sh-/i.test(shopCss), 'no lemon yellow, neon or private palette'); ok('no lemon yellow, no private palette in the shop styles');
+  assert.ok(!/backdrop-filter|box-shadow:[^;]*(0 0 \d+px)/.test(shopCss)); ok('no blur and no permanent glow');
+  assert.ok(!/<span class="shop-na">|—<\/span>/.test(views)); ok('no dash where a price is missing');
+  entitlements.set(account.username, {});
+  const web = createBillingService({ plugin, api, entitlements, store, account: () => account, native: false });
+  await web.refresh(); const w = renderShop(web.snapshot(), web, { tab: 'fondi' });
+  assert.equal((w.match(/Prezzi e acquisti disponibili nell’app Android/g) ?? []).length, 1); assert.match(w, /class="shop-buy" disabled aria-disabled="true">Acquista/); assert.ok(!/data-shop-buy=/.test(w) && !/FP-/.test(w)); assert.equal((renderShop(web.snapshot(), web, { tab: 'adfree' }).match(/Prezzi e acquisti disponibili/g) ?? []).length, 1);
+  ok('web preview: no prices, no buy button, says that purchases are in the Android app');
+  server.enabled = false; await service.refresh(); const closed = renderShop(service.snapshot(), service, { tab: 'fondi' });
+  assert.match(closed, /Acquisti non ancora attivi/); assert.ok(!/data-shop-buy=/.test(closed)); assert.match(closed, /FP-politicando_funds_6000/); server.enabled = true; await service.refresh(); ok('purchases closed on the server: quiet note, prices shown, nothing buyable');
+  signedIn = null; await service.refresh(); assert.match(renderShop(service.snapshot(), service, { tab: 'archivio' }), /Accedi per acquistare/); signedIn = account; await service.refresh();
+  for (const tab of ['adfree', 'fondi', 'archivio', 'personalizzazione', 'acquisti']) assert.ok(renderShop(service.snapshot(), service, { tab }).includes(`data-shop-tab="${tab}"`) && renderShop(service.snapshot(), service, { tab }).includes('aria-selected="true"')); ok('every category opens');
+  assert.match(app, /shop\.open\('adfree'\)/); assert.ok(!/shop\.open\('fondi'\)/.test(app)); assert.ok(/action === 'shop'\) shop\.open\('adfree'\)/.test(app)); ok('top bar: Negozio opens the shop at its first section, Ad-Free the Ad-Free tab');
+}
+{
+  const shopCss = await read('src/shop.css');
+  const empty = renderShop(service.snapshot(), service, { tab: 'acquisti' });
+  assert.match(empty, /Non hai ancora acquisti/); assert.match(empty, /data-shop-tab="adfree">Esplora il negozio/); assert.match(empty, /data-shop-restore/); assert.ok(!/Non acquistato/.test(empty)); ok('«I miei acquisti» with nothing bought: a real empty state, no list of «Non acquistato»');
+  server.entitlements = { archive_plus: { active: true, expiresAt: null, state: 'PURCHASED' } }; await service.refresh();
+  const mine = renderShop(service.snapshot(), service, { tab: 'acquisti' });
+  assert.match(mine, /Archivio Plus/); assert.ok(!/Guardaroba Presidenziale|Accessori Politici|Ad-Free<\/strong>/.test(mine) && !/Non acquistato/.test(mine)); ok('«I miei acquisti» lists only what is owned'); server.entitlements = {}; await service.refresh();
+  assert.ok(!/overflow-x: auto/.test(shopCss.split('.shop-tabs')[1].split('}')[0]), 'the categories wrap instead of scrolling sideways'); assert.match(shopCss, /\.shop-tabs \{ display: flex; flex-wrap: wrap; justify-content: center/); ok('mobile categories: a row that wraps, nothing cut, no sideways scroll');
+  assert.match(shopCss, /\.shop-badge[^}]*var\(--tri-red\)[^}]*var\(--tri-green\)|\.shop-badge[^}]*var\(--tri-green\)[^}]*var\(--tri-red\)/); assert.match(shopCss, /\.shop-card\.is-recommended::before[^}]*var\(--tri-green\)/); ok('badge and recommended card: small tricolour details in the style of «Nuova partita»');
+  const arch = renderShop(service.snapshot(), service, { tab: 'archivio' }); assert.equal((arch.match(/<span class="shop-slot[ "]/g) ?? []).length, 10); assert.equal((arch.match(/shop-slot is-plus/g) ?? []).length, 5); ok('Archive: ten slots, five of them the Plus ones');
+  assert.match(renderShop(service.snapshot(), service, { tab: 'fondi' }), /class="shop-coins"/); assert.match(await read('src/ui/menu.js'), /menu-shop-preview/); ok('funds illustrated; the home card has a small preview');
+}
 console.log(`billing client: ${n} checks passed`);

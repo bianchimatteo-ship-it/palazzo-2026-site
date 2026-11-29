@@ -1,5 +1,14 @@
 // English phrase book for the shop («Negozio»), Ad-Free, the new avatar items and the purchase messages (ui/shop-view.js, data/repositories/billing-service.js, core/avatar.js PREMIUM_OPTIONS). Same format: [Italian as shown, English]; `#` a number, `{}` a free part.
 export const PHRASES = [
+  ["Negozio Politicando", "Politicando Shop"], ["Ad-Free, fondi, Archivio Plus e personalizzazione dell’avatar.", "Ad-Free, funds, Archive Plus and avatar customisation."],
+  ["Solo nell’app Android", "Android app only"], ["Acquisti non ancora attivi", "Purchases not active yet"],
+  ["Accedi per acquistare", "Sign in to buy"], ["Stai guardando l’anteprima: prezzi e acquisti sono disponibili nell’app Android.", "You are viewing the preview: prices and purchases are available in the Android app."],
+  ["Acquisti non ancora attivi.", "Purchases not active yet."],
+  ["Prezzi e acquisti disponibili nell’app Android", "Prices and purchases available in the Android app"], ["Non hai ancora acquisti", "You have no purchases yet"], ["Quando acquisti qualcosa lo ritrovi qui, con il suo stato.", "When you buy something you will find it here, with its status."], ["Esplora il negozio", "Explore the shop"],
+  ["Rinnovo automatico. Annulli quando vuoi da Google Play.", "Renews automatically. Cancel any time on Google Play."], ["Gioca senza pubblicità automatica. I video con premio restano disponibili, se vuoi, per i bonus e i fondi.", "Play without automatic ads. Rewarded videos stay available, if you want, for the bonuses and the funds."],
+  ["Cinque slot manuali in più sul dispositivo, per conservare più partite tue. Le copie automatiche del gioco restano com’erano.", "Five more manual slots on the device, to keep more of your games. The game's automatic copies stay as they were."],
+  ["Da 5 a 10 slot manuali", "From 5 to 10 manual slots"], ["Gratuiti: #", "Free: #"], ["Con Archivio Plus: #", "With Archive Plus: #"],
+  ["Se l’acquisto fosse rimborsato, i tuoi salvataggi restano tutti e consultabili: si blocca soltanto la creazione di nuovi slot oltre i gratuiti.", "If the purchase were refunded, all your saves stay and can still be read: only the creation of new slots beyond the free ones is blocked."],
   ["Negozio", "Shop"], ["Apri il negozio", "Open the shop"], ["Chiudi il negozio", "Close the shop"], ["NEGOZIO", "SHOP"], ["Politicando Store", "Politicando Store"], ["Categorie", "Categories"],
   ["Passa ad Ad-Free: gioca senza banner", "Go Ad-Free: play without banners"], ["Ad-Free attivo: gestisci", "Ad-Free is on: manage"],
   ["Negozio e Ad-Free", "Shop and Ad-Free"], ["Fondi, Archivio Plus, avatar e gioco senza banner", "Funds, Archive Plus, avatar items and play without banners"],
