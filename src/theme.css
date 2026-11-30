@@ -477,7 +477,7 @@ html[data-ui-motion="reduced"] .page-wrap > *, html[data-ui-motion="reduced"] .m
 html[data-ui-motion="reduced"] .advance-button { animation: none; }
 /* The interface motion is OFF by default: no movement of panels, texts, notices, counters or decorative effects. The game scenes (stage, Aula, election night, scene windows) have their own preference
    (data-scene-motion) and are left out: the stage, the characters, the flags, the crowd, the studios, the vote and the Aula keep moving. */
-html[data-ui-motion="off"] :where(*, *::before, *::after):not(.scene *, .st-svg *, .aula-overlay *, .night *, .night) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+html[data-ui-motion="off"] :where(*, *::before, *::after):not(.scene *, .st-svg *, .aula-overlay *, .night *, .night, .protest-stage *) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
 html[data-contrast="high"] { --line: #5f6556; --line-strong: #8c907a; --muted: var(--ink-2); --ink-2: var(--ink); --panel: var(--paper); --panel-2: var(--panel); }
 html[data-contrast="high"] .hq-panel, html[data-contrast="high"] .menu-item, html[data-contrast="high"] .secretary-block { border-width: 2px; }

@@ -31,6 +31,7 @@ const LOADERS = {
   'society-mode': () => import('./society-mode.js?v=20261126-3'),
   'organization-mode': () => import('./organization-mode.js?v=20261126-3'),
   'local-mode': () => import('./local-mode.js?v=20261126-3'),
+  'local-life-view': () => import('./local-life-view.js?v=20261126-3'),
   'party-archive': () => import('./party-archive.js?v=20261126-3'),
   'politician-archive': () => import('./politician-archive.js?v=20261126-3'),
   'polls-mode': () => import('./polls-mode.js?v=20261126-3'),
@@ -128,10 +129,13 @@ export const renderMediaPanel = html('society-mode', 'renderMediaPanel', '');
 export const renderTerritoriesPage = html('society-mode', 'renderTerritoriesPage');
 export const renderContactsPanel = html('organization-mode', 'renderContactsPanel', '');
 export const resolveInstitution = sync('local-mode', 'resolveInstitution', null);
+// The pop-up of a territorial protest (after the week is closed): drawn only when a protest waits (the module is fetched then), found again by the click that answers it.
+export const renderProtestOverlay = html('local-life-view', 'renderProtestOverlay', '');
+export const pendingProtest = sync('local-life-view', 'pendingProtest', null);
 
 // Fetches every page in the background (when a career is opened), all together, the pages most likely to be asked first leading: the first visit to a page is then almost always instant, and the
 // modules are in the cache of the browser and of the service worker for when the network is missing.
-const ORDER = ['game-mode', 'elections-hub', 'parliament-mode', 'party-page', 'career-page', 'agenda-page', 'observatory-view', 'hemicycle-view', 'scene-view', 'election-night', 'finance-mode', 'society-mode', 'organization-mode', 'local-mode', 'diplomacy-view', 'initiative-mode', 'referendum-mode', 'presidency-view', 'archive-hub', 'members-view', 'real-laws', 'admin-panel', 'polls-mode', 'rewards-page', 'party-archive', 'politician-archive', 'career-wizard'];
+const ORDER = ['game-mode', 'elections-hub', 'parliament-mode', 'party-page', 'career-page', 'agenda-page', 'observatory-view', 'hemicycle-view', 'scene-view', 'election-night', 'finance-mode', 'society-mode', 'organization-mode', 'local-mode', 'local-life-view', 'diplomacy-view', 'initiative-mode', 'referendum-mode', 'presidency-view', 'archive-hub', 'members-view', 'real-laws', 'admin-panel', 'polls-mode', 'rewards-page', 'party-archive', 'politician-archive', 'career-wizard'];
 let prefetching = null;
 export function prefetchViews() {
   if (prefetching) return prefetching;

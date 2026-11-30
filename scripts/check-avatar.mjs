@@ -108,7 +108,7 @@ for (const field of ['hairstyle', 'beard', 'moustache']) {
 // every path of every new drawing stays inside the 120 x 120 picture (numbers of the paths read from the source)
 {
   const { readFileSync } = await import('node:fs');
-  const source = readFileSync(new URL('../src/ui/avatar-svg.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../src/ui/avatar-svg.js', import.meta.url), 'utf8').split('// ---------- the full figure')[0];   // (the full figure has its own coordinates: feet at 0, shoulders at -200)
   for (const match of source.matchAll(/'((?:M[^']*))'/g)) { const nums = [...match[1].matchAll(/-?\d+(?:\.\d+)?/g)].map(item => Number(item[0])); assert.ok(nums.every(n => n >= 0 && n <= 120), `Percorso fuori dal disegno: ${match[1].slice(0, 40)}`); }
 }
 // a saved avatar with the new options survives the normalisation, the file export and the copy

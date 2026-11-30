@@ -46,6 +46,7 @@ import { draftDossierBill, fundDossier, openDossiers, postponeDossier, settlePro
 import { EP_COSTS, EP_GROUPS_2024, EP_ROLES, INSTITUTIONS, advanceInstitutionWeek, castLocalFloorVote, applyLocalEffect, bidRapporteur, concedeToGroup, createInstitution, committeeById, epGroupFor, grantDelega, localAreas, mandateRecord, proposeCofinance, proposeLocalAct, withdrawLocalAct, questionExecutive, requestCommittee, reshuffleLocal, revokeDelega, runForCommitteeRole, sameTerritory, setLocalVote, tableAmendment, territoryOf, territoryValue, weakCityAreas, withLocalState } from './local-engine.js?v=20261126-3';
 import { answerProtest, payUpkeep, planWork, refundWork, resizeWork, resumeWork, setWorkFunding, settleCofinance, settleWorkIssue, suspendWork, workGap, workRequestFor } from './local-works-engine.js?v=20261126-3';
 import { WORK_BY_ID, WORK_RULES } from '../data/simulation/local-works.js?v=20261126-3';
+import { applyObjectiveOutcome, markProtestSeen, performDecision, respondToInitiative, respondToProtest } from './local-life-engine.js?v=20261126-3';
 import { cadreName, LOCAL_ROLES } from './party-life-engine.js?v=20261126-3';
 import { announceOutcome, celebrate, dismissCelebration, dismissOutcome, electionTone, electionWin } from './celebration.js?v=20261126-3';
 import { candidacyBlock, candidacyLapses, candidacyRecord, incompatibleWith, institutionOffice, lapsesFor, lostOffices, officeLabel, officeScope, personalCandidacies } from './office-engine.js?v=20261126-3';
@@ -3012,6 +3013,23 @@ function tickLocal(input, date, only = null) {
         chronicle.push({ type: 'chronicle', kind: 'territorio', icon: 'alert', title: `${inst.name}: consiglio sciolto ${why}`, body: 'Arriva un commissario; si torna al voto in anticipo (simulazione).', tone: 'bad' });
       }
     }
+    // The life of the mandate (core/local-life-engine.js): objectives achieved or missed, protests of the territory, initiatives of the opposition.
+    for (const event of out.events) {
+      if (event.type === 'obiettivo-esito') {
+        updated = applyObjectiveOutcome(updated, event);
+        const effect = (event.status === 'raggiunto' ? event.reward : event.penalty) ?? {};
+        for (const key of ['reputation', 'influence', 'notoriety']) if (effect[key]) add(key, effect[key]);
+        lines.push(`${rules.label}${inst.name ? ` (${inst.name})` : ''}: obiettivo ${event.status === 'raggiunto' ? 'raggiunto' : 'mancato'}: ${event.title}.`);
+        remember(game, { date, kind: 'decisione', text: `${inst.name}: obiettivo del mandato ${event.status === 'raggiunto' ? 'raggiunto' : 'mancato'}: ${event.title}`, weight: 0.6 });
+        chronicle.push({ type: 'chronicle', kind: 'territorio', icon: event.status === 'raggiunto' ? 'trophy' : 'alert', title: `${inst.name}: obiettivo ${event.status === 'raggiunto' ? 'raggiunto' : 'mancato'}`, body: event.title, tone: event.status === 'raggiunto' ? 'good' : 'bad' });
+      } else if (event.type === 'protesta-territoriale') {
+        lines.push(`${inst.name}: protesta «${event.title}» ${event.where}.`);
+        chronicle.push({ type: 'chronicle', kind: 'territorio', icon: 'alert', title: `${inst.name}: protesta, ${event.title.toLowerCase()}`, body: `Una manifestazione ${event.where} (simulazione).`, tone: 'bad' });
+      } else if (event.type === 'protesta-ignorata') {
+        for (const [metric, value] of Object.entries(event.effects?.deltas ?? {})) add(metric, value);
+        lines.push(`${inst.name}: la protesta «${event.title}» resta senza risposta.`);
+      } else if (event.type === 'iniziativa-opposizione') lines.push(`${inst.name}: ${event.title}.`);
+    }
     // The citizens ask for a work where a service of the territory is weak (the start of the chain of the works): at most when the desk has room, and not often.
     if (!only && updated.status === 'active' && updated.kind !== 'europa' && (game.inbox ?? []).length < 4) {
       const asked = workRequestFor(updated, { date, valueOf: area => territoryValue(updated, area, territory) });
@@ -3115,6 +3133,26 @@ function europeanMove(instId, key, capital, run, describe) {
   state = { ...next, ui: { ...next.ui, toast: effects.toast } };
   persist(); emit();
   return result;
+}
+// A move of the life of the mandate: spends the days, runs the engine on the institution with the capital of the player, then applies what it asks of the game (the capital, the statistics, the regional effects).
+function localLifeMove(instId, days, key, run) {
+  findInstitution(state, instId);
+  const base = days ? withTime(days) : state;
+  const inst = findInstitution(base, instId);
+  const capital = base.game?.resources?.politicalCapital ?? 0;
+  const date = base.clock.currentDate;
+  const out = run(inst, { date, capital, rand: seededRandom(`${base.career.id}|${instId}|${key}|${date}`) });
+  let next = replaceInstitution(base, out.inst);
+  const game = deepCopy(next.game);
+  game.resources.politicalCapital = Math.max(0, capital + (out.effects?.capital ?? 0));
+  next = { ...next, game, parliament: withCapital(next.parliament, game) };
+  if (out.effects?.regional && next.society && inst.region) next = { ...next, society: scheduleRegionalEffects(next.society, { region: inst.region, indicators: out.effects.regional.indicators, phase: out.effects.regional.phase, lasting: out.effects.regional.lasting, cause: out.effects.regional.cause }) };
+  const stats = statsOf(next);
+  const changed = Object.fromEntries(Object.entries(out.effects?.deltas ?? {}).filter(([, value]) => Math.abs(value) >= 0.01).map(([metric, value]) => [metric, roundStat((stats[metric] ?? 50) + value)]));
+  if (Object.keys(changed).length) next = { ...next, dataset: { ...next.dataset, statistics: writeStats(next, { ...stats, ...changed }) } };
+  state = { ...next, ui: { ...next.ui, toast: out.text ?? 'Fatto' } };
+  persist(); emit();
+  return { ...out, inst: findInstitution(state, instId) };
 }
 const findInstitution = (s, instId) => { const inst = localOf(s).institutions.find(item => item.id === instId && item.status === 'active'); if (!inst) throw new Error('L’istituzione non è più attiva.'); return inst; };
 const replaceInstitution = (s, inst) => ({ ...s, local: { institutions: localOf(s).institutions.map(item => item.id === inst.id ? inst : item) } });
@@ -7159,6 +7197,21 @@ export const store = {
     state = updated; persist(); emit();
     return inst;
   },
+  // ---------- the life of the mandate: protests, decisions, initiatives of the opposition ----------
+  // The seven answers to a protest of the territory (core/local-life-engine.js): a working day, the cost of the answer, its effects on the institution and on the player.
+  respondLocalProtest(instId, protestId, action) { return localLifeMove(instId, 1, `protesta|${protestId}|${action}`, (inst, ctx) => respondToProtest(inst, protestId, action, ctx)); },
+  // The scene of a protest has been seen (the pop-up does not open again; the protest stays in the page of the institution until it is answered).
+  markLocalProtestSeen(instId, protestId) {
+    const inst = localOf(state).institutions.find(item => item.id === instId);
+    if (!inst) return null;
+    state = replaceInstitution(state, markProtestSeen(inst, protestId));
+    persist(); emit();
+    return null;
+  },
+  // A decision of the role (revenue, service, territory, control): costs a working day, capital and margin; can fail.
+  doLocalDecision(instId, decisionId) { return localLifeMove(instId, 1, `decisione|${decisionId}`, (inst, ctx) => performDecision(inst, decisionId, ctx)); },
+  // The answer to an initiative of the opposition (or the choice to join it, for who sits in the opposition).
+  answerLocalInitiative(instId, initiativeId, action) { return localLifeMove(instId, 0, `iniziativa|${initiativeId}|${action}`, (inst, ctx) => respondToInitiative(inst, initiativeId, action, ctx)); },
   reshuffleLocalGiunta(instId, portfolio, groupId) {
     const next = withTime(1);
     const inst = reshuffleLocal(findInstitution(next, instId), portfolio, groupId, next.clock.currentDate);

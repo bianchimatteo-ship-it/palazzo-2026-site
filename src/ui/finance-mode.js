@@ -1,6 +1,6 @@
 // Money of the career and of the party: balance, flows, budget, reports and sustainability.
-import { BUDGET_LINES, FINANCE_CATEGORIES, financeOutlook, hasAsset, INVESTMENTS, operationProblem, operationRange, partyRequestRules, RESERVE, TREASURY_OPERATIONS } from '../core/finance-engine.js?v=20261126-3';
-import { TRANSFERS } from '../data/simulation/finance-rules.js?v=20261126-3';
+import { BUDGET_LINES, FINANCE_CATEGORIES, financeAdvice, financeForecast, financeOutlook, hasAsset, INVESTMENTS, operationProblem, operationRange, operationStanding, partyRequestRules, RESERVE, TREASURY_OPERATIONS } from '../core/finance-engine.js?v=20261126-3';
+import { INVESTMENT_GROUPS, INVESTMENT_GROUP_OF, OPERATION_GROUPS, OPERATION_GROUP_OF, TRANSFERS } from '../data/simulation/finance-rules.js?v=20261126-3';
 import { costProblem } from '../core/career-engine.js?v=20261126-3';
 import { costText, planAddButton } from './plan-view.js?v=20261126-3';
 import { isPartyLeader, PARTY_PRIORITIES, TREASURY_LABELS, treasuryOutlook } from '../core/organization-engine.js?v=20261126-3';
@@ -35,16 +35,22 @@ function operationsPanel(game, state) {
   const ended = game.status === 'ended';
   const notoriety = state.dataset.statistics.find(item => item.subjectId === state.career.playerId && item.metric === 'notoriety')?.value ?? 30;
   const running = new Set((game.finance.operations ?? []).filter(item => item.status === 'in-corso').map(item => item.opId));
-  const cards = TREASURY_OPERATIONS.map(spec => {
+  const STANDING = { notoriety: 'notorietà', popularity: 'popolarità', reputation: 'reputazione' };
+  const card = spec => {
     const range = operationRange(spec, notoriety);
-    const problem = ended ? 'Carriera conclusa.' : running.has(spec.id) ? 'È già in corso: aspetta l’esito.' : operationProblem(game, spec) ?? costProblem(game, spec.cost);
-    const benefit = range.key === 'income' ? `${euro(range.low)}–${euro(range.high)} di incasso` : `${range.low}–${range.high} nuovi iscritti${spec.incomePerMember ? ` (${euro(spec.incomePerMember)} di quota ciascuno)` : ''}`;
+    const problem = ended ? 'Carriera conclusa.' : running.has(spec.id) ? 'È già in corso: aspetta l’esito.' : operationProblem(game, spec, { notoriety }) ?? costProblem(game, spec.cost);
+    const money = range.key === 'income' && range.high <= 0 ? 'nessun incasso: serve a farti conoscere' : range.key === 'income' ? `${euro(range.low)}–${euro(range.high)} di incasso` : `${range.low}–${range.high} nuovi iscritti${spec.incomePerMember ? ` (${euro(spec.incomePerMember)} di quota ciascuno)` : ''}`;
+    const standing = Object.entries(operationStanding(spec)).map(([key, value]) => `${STANDING[key] ?? key} fino a +${String(value).replace('.', ',')}`).join(', ');
     const risk = spec.risk ? `${Math.round(spec.risk.chance * 100)}%: ${spec.risk.label.toLowerCase()}${spec.risk.cost ? ` (−${euro(spec.risk.cost)})` : ''}` : 'nessun rischio particolare';
-    return `<article class="invest-card ${problem ? '' : 'is-ready'}">${artTile(spec.icon, 'var(--party-accent)', 'sm')}<div><strong>${esc(spec.label)}</strong><small>${esc(spec.detail)}</small>
-      <small class="invest-note"><b>Costo</b> ${esc(costText(spec.cost))} · <b>Tempi</b> esito tra ${spec.weeks} settimane</small>
-      <small class="invest-note"><b>Può rendere</b> ${esc(benefit)} — non è garantito: l’esito più debole può restare sotto la spesa · <b>Rischio</b> ${esc(risk)}</small>
+    const needs = [spec.requiresParty ? 'un partito' : '', Number.isFinite(spec.requires?.notoriety) ? `notorietà almeno ${spec.requires.notoriety}` : '', spec.requires?.asset ? (INVESTMENTS.find(item => item.id === spec.requires.asset)?.label ?? spec.requires.asset) : ''].filter(Boolean).join(' · ');
+    return `<article class="invest-card op-card ${problem ? '' : 'is-ready'}">${artTile(spec.icon, 'var(--party-accent)', 'sm')}<div><strong>${esc(spec.label)}</strong><small>${esc(spec.detail)}</small>
+      <ul class="op-chips"><li class="is-cost"><b>Costo</b> ${esc(costText(spec.cost))}</li><li class="is-time"><b>Tempi</b> esito tra ${spec.weeks} settimane</li><li class="is-gain"><b>Può rendere</b> ${esc(money)}</li>${standing ? `<li class="is-pol"><b>Effetti politici</b> ${esc(standing)}</li>` : ''}<li class="is-risk"><b>Rischio</b> ${esc(risk)}</li>${needs ? `<li class="is-req"><b>Requisiti</b> ${esc(needs)}</li>` : ''}</ul>
+      <small class="invest-note">Non è garantito: l’esito più debole può restare sotto la spesa.</small>
       <div class="invest-actions"><button class="secondary-button" data-treasury-start="${esc(spec.id)}" ${problem ? `disabled title="${esc(problem)}"` : ''}>Avvia</button>${problem ? '' : planAddButton({ kind: 'treasury', id: spec.id })}${problem ? `<em>${esc(problem)}</em>` : ''}</div></div></article>`;
-  }).join('');
+  };
+  const groupOf = spec => spec.group ?? OPERATION_GROUP_OF[spec.id] ?? 'sostenitori';
+  const cards = Object.entries(OPERATION_GROUPS).map(([id, label]) => [id, label, TREASURY_OPERATIONS.filter(spec => groupOf(spec) === id)]).filter(([, , list]) => list.length)
+    .map(([id, label, list]) => `<section class="op-group" data-op-group="${esc(id)}"><h3 class="op-group-title"><i aria-hidden="true"></i>${esc(label)} <small>${list.length}</small></h3><div class="invest-grid">${list.map(card).join('')}</div></section>`).join('');
   const operations = game.finance.operations ?? [];
   const done = operations.filter(item => item.status === 'concluso' && item.result);
   const register = operations.length ? `<div class="ledger operations-register">${operations.slice(0, 10).map(item => `<div class="ledger-row"><time>S${item.startWeek}</time><span><strong>${esc(item.label)}</strong><small>${item.status === 'in-corso' ? `in corso: esito alla settimana ${item.dueWeek}, speso ${euro(item.cost)}` : esc(item.result.text)}</small></span><b class="${item.status === 'in-corso' ? '' : item.result.net >= 0 ? 'in' : 'out'}">${item.status === 'in-corso' ? '…' : `${item.result.net >= 0 ? '+' : '−'}${euro(Math.abs(item.result.net))}`}</b></div>`).join('')}</div>` : '<p class="quiet-copy">Nessuna operazione ancora: gli esiti compaiono qui, con quanto hai speso e quanto è tornato.</p>';
@@ -52,7 +58,7 @@ function operationsPanel(game, state) {
   const members = done.reduce((sum, item) => sum + (item.result.members ?? 0), 0);
   const summary = done.length ? `<p class="parliament-note">Finora ${done.length} ${done.length === 1 ? 'operazione conclusa' : 'operazioni concluse'}: spesi ${euro(spent)}, incassati ${euro(back)}${members ? `, ${members} nuovi iscritti` : ''}. Risultato netto ${back - spent >= 0 ? '+' : '−'}${euro(Math.abs(back - spent))}.</p>` : '';
   const supporters = game.supporters ? `<p class="parliament-note" data-supporters>Sostenitori ricorrenti: circa ${num(game.supporters.count, 0)} (${euro(game.supporters.perHead)} a testa a settimana), ${euro(game.supporters.income)} incassati questa settimana. Crescono con notorietà, consenso e popolarità e danno di più se la reputazione è alta; la cifra cambia di settimana in settimana.</p>` : '';
-  return `${supporters}<div class="invest-grid">${cards}</div>${summary}${register}<p class="parliament-note">Importi e adesioni sono esiti simulati, tirati a sorte alla scadenza dentro gli intervalli indicati: nessuna donazione, quota o transazione è reale.</p>`;
+  return `${supporters}<div class="op-groups">${cards}</div>${summary}${register}<p class="parliament-note">Importi e adesioni sono esiti simulati, tirati a sorte alla scadenza dentro gli intervalli indicati: nessuna donazione, quota o transazione è reale.</p>`;
 }
 // Where the weekly budget goes, line by line (the same lines as the controls above).
 function allocationPanel(game) {
@@ -72,11 +78,12 @@ function investmentsPanel(game, outlook) {
     const why = missing ? `Serve prima: ${base.label}` : short ? 'Cassa insufficiente' : '';
     const worth = owned && asset?.value ? ` · valore ${euro(asset.value)}` : '';
     return `<article class="invest-card ${owned ? 'is-owned' : ''}">${artTile(item.icon, owned ? '#4C8F6B' : 'var(--party-accent)', 'sm')}<div><strong>${esc(item.label)}</strong><small>${esc(item.effect)}</small>${item.requires ? `<small class="invest-note">Potenziamento di: ${esc(base?.label ?? item.requires)}</small>` : ''}${owned ? `<span class="state-badge state-solida">Tuo dalla settimana ${asset?.boughtWeek}${asset?.untilWeek ? ` · fino alla ${asset.untilWeek}` : ''}${item.upkeep ? ` · ${euro(item.upkeep)}/sett.` : ''}${worth}</span>` : `<button class="secondary-button" data-invest="${esc(item.id)}" ${ended || short || missing ? 'disabled' : ''} title="${esc(why)}">Investi ${euro(item.cost)}</button>${missing ? `<small class="invest-note">${esc(why)}</small>` : ''}`}</div></article>`;
-  }).join('');
+  });
+  const groupedCards = Object.entries(INVESTMENT_GROUPS).map(([id, label]) => { const inGroup = INVESTMENTS.map((item, index) => ({ item, index })).filter(entry => (entry.item.group ?? INVESTMENT_GROUP_OF[entry.item.id] ?? 'altro') === id).map(entry => entry.index); return inGroup.length ? `<section class="op-group" data-op-group="inv-${esc(id)}"><h3 class="op-group-title"><i aria-hidden="true"></i>${esc(label)} <small>${inGroup.length}</small></h3><div class="invest-grid">${inGroup.map(index => cards[index]).join('')}</div></section>` : ''; }).join('');
   const reserveButtons = RESERVE.deposits.map(amount => `<button class="chip-button" data-reserve="${amount}" ${ended || game.resources.funds < amount || (outlook.reserve + amount > RESERVE.cap) ? 'disabled' : ''}>+${euro(amount)}</button>`).join('') + `<button class="chip-button" data-reserve-release ${ended || !outlook.reserve ? 'disabled' : ''}>Riprendi tutto</button>`;
   const fundButtons = [500, 1000, 2500].map(amount => `<button class="chip-button" data-election-fund="${amount}" ${ended || game.resources.funds < amount ? 'disabled' : ''}>+${euro(amount)}</button>`).join('');
   return `<div class="balance-sheet"><div><small>Cassa</small><strong>${euro(game.resources.funds)}</strong></div><div><small>Fondo elettorale</small><strong>${euro(outlook.fund)}</strong></div><div><small>Riserva</small><strong>${euro(outlook.reserve)}</strong></div><div><small>Beni</small><strong>${euro(outlook.assets)}</strong></div><div><small>Debito</small><strong class="${outlook.debt ? 'out' : ''}">${outlook.debt ? '−' : ''}${euro(outlook.debt)}</strong></div><div class="is-total"><small>Patrimonio netto</small><strong>${euro(outlook.netWorth)}</strong></div></div>
-    <div class="invest-grid">${cards}</div>
+    ${groupedCards}
     <div class="fund-box">${artTile('ballot', '#C4574A', 'sm')}<div><strong>Fondo elettorale vincolato</strong><small>Accantona ora: all’avvio della prossima campagna il fondo passa ai candidati e i donatori aggiungono il 15%. Non conta come spesa.</small></div><div class="fund-actions">${fundButtons}</div></div>
     <div class="fund-box">${artTile('wallet', '#4C8F6B', 'sm')}<div><strong>Riserva di emergenza</strong><small>Soldi tenuti da parte: pagano per primi gli imprevisti (cause, guasti, un donatore che si ritira) e coprono il debito prima degli interessi. Si possono riprendere in ogni momento; massimo ${euro(RESERVE.cap)}. Mantenimento dei beni: ${euro(outlook.upkeep)}/sett.</small></div><div class="fund-actions">${reserveButtons}</div></div>`;
 }
@@ -131,6 +138,23 @@ function transfersPanel(game) {
   </div>`;
 }
 
+// The colours say what the money is: income (green), expenses (red), investments (blue), debts (orange), reserves (violet). Under them the forecast of the cash for twelve weeks and the advice from the real numbers.
+function overviewPanel(game, state, outlook) {
+  const notoriety = state.dataset.statistics.find(item => item.subjectId === state.career.playerId && item.metric === 'notoriety')?.value ?? 30;
+  const finance = game.finance;
+  const tile = (tone, icon, label, value, note) => `<div class="fin-tile is-${tone}"><span class="fin-tile-ico">${glyph(icon, 18)}</span><div><small>${esc(label)}</small><strong>${esc(value)}</strong><em>${esc(note)}</em></div></div>`;
+  const history = finance.history.slice(-12);
+  const forecast = financeForecast(game, 12, { notoriety });
+  const labels = [...history.map(item => `S${item.week}`), ...forecast.points.slice(1).map(item => `S${item.week}`)];
+  const past = [...history.map(item => item.balance), ...forecast.points.slice(1).map(() => null)];
+  const future = [...history.map((item, index) => index === history.length - 1 ? item.balance : null), ...forecast.points.slice(1).map(item => item.balance)];
+  const advice = financeAdvice(game, { notoriety });
+  const chart = history.length >= 1 ? lineChart({ series: [{ label: 'Cassa (storico)', short: 'Storico', color: SERIES[0], values: past, emphasis: true }, { label: 'Previsione a 12 settimane', short: 'Previsione', color: SERIES[3], values: future }], labels, tips: labels.map((label, index) => index < history.length ? `${label} · storico` : `${label} · previsione`), unit: ' €', digits: 0, height: 220, ariaLabel: 'Cassa: andamento storico e previsione' }) : '<p class="quiet-copy">Lo storico compare dopo la prima chiusura di settimana.</p>';
+  return `<div class="fin-tiles">${tile('income', 'trendUp', 'Entrate', `${euro(outlook.income)}/sett.`, 'medie delle ultime settimane')}${tile('expense', 'trendDown', 'Uscite', `${euro(outlook.expense)}/sett.`, `fisse ${euro(outlook.recurring)} · beni ${euro(outlook.upkeep)}`)}${tile('invest', 'briefcase', 'Investimenti', euro(outlook.assets), `${(finance.assets ?? []).length} beni in patrimonio`)}${tile('debt', 'alert', 'Debiti', euro(outlook.debt), outlook.debt ? `interessi circa ${euro(Math.round(outlook.debt * 0.01))}/sett.` : 'nessun debito')}${tile('reserve', 'shield', 'Riserve', euro(outlook.reserve), `fondo elettorale ${euro(outlook.fund)}`)}</div>
+    <div class="society-grid"><section class="hq-panel"><div class="home-section-heading"><div><span class="section-kicker">STORICO E PREVISIONI</span><h3>Dove va la cassa nelle prossime 12 settimane</h3></div></div>${chart}<p class="parliament-note">La previsione continua le entrate e le uscite medie e aggiunge l’incasso atteso delle operazioni in corso: ${forecast.floor < 0 ? 'con questo ritmo la cassa va sotto zero.' : `il punto più basso è ${euro(forecast.floor)}.`}</p></section>
+      <section class="hq-panel"><div class="home-section-heading"><div><span class="section-kicker">CONSIGLI</span><h3>Come migliorare la situazione</h3></div></div><ul class="fin-advice">${advice.map(item => `<li class="is-${esc(item.tone)}">${esc(item.text)}</li>`).join('')}</ul></section></div>`;
+}
+
 export function renderFinancePage(state) {
   const game = state.game;
   if (!game?.finance) return '<p class="quiet-copy">Le finanze si attivano con la carriera.</p>';
@@ -147,6 +171,7 @@ export function renderFinancePage(state) {
       ${illustration('tesoro', 'hero-art')}<div>${artTile('wallet', 'var(--party-accent)', 'lg')}<div><span class="section-kicker">LE TUE FINANZE POLITICHE · SIMULATE</span><h2>${euro(game.resources.funds)} in cassa</h2><p class="section-subtitle">Comitato, staff, comunicazione e campagne si pagano da qui. Le spese ricorrenti lavorano per te ogni settimana; il debito costa interessi.</p></div>${stateBadge(STATUS_KIND[outlook.status], outlook.statusLabel)}${['rischio', 'crisi'].includes(outlook.status) ? fundsOffer('alert') : ''}</div>
       <div class="finance-kpis"><div><small>Entrate medie</small><strong>${euro(outlook.income)}</strong><span>a settimana</span></div><div><small>Uscite medie</small><strong>${euro(outlook.expense)}</strong><span>a settimana</span></div><div><small>Risultato medio</small><strong class="${outlook.net >= 0 ? 'in' : 'out'}">${signed(outlook.net, 0)} €</strong><span>ultime 6 settimane</span></div><div><small>Spese fisse</small><strong>${euro(outlook.recurring)}</strong><span>budget settimanale</span></div><div><small>Autonomia</small><strong>${outlook.runway === null ? '—' : `${outlook.runway} sett.`}</strong><span>al ritmo attuale</span></div><div><small>Debito</small><strong class="${outlook.debt ? 'out' : ''}">${euro(outlook.debt)}</strong><span>${outlook.debt ? 'interessi 1% a settimana' : 'nessun debito'}</span></div></div>
     </section>
+    ${foldPanel({ id: 'fin-panoramica', tone: 'oro', icon: 'scales', title: 'Panoramica, previsioni e consigli', summary: `${esc(euro(game.resources.funds))} in cassa · ${esc(signed(outlook.net, 0))} €/sett.`, open: 'always', body: overviewPanel(game, state, outlook) })}
     ${foldPanel({ id: 'fin-andamento', tone: 'azzurro', icon: 'chart', title: 'Bilancio e andamento', summary: `${esc(euro(game.resources.funds))} in cassa · ${esc(signed(outlook.net, 0))} €/sett.`, body: `<div class="society-grid">
       ${panel('FLUSSI', 'Entrate e uscite, settimana per settimana', flowChart(weeks) + `<details class="poll-table"><summary>Tabella dei dati</summary><div class="poll-table-scroll"><table><thead><tr><th>Settimana</th><th>Entrate</th><th>Uscite</th><th>Saldo</th></tr></thead><tbody>${history.map(item => `<tr><th>S${item.week}</th><td>${euro(item.income)}</td><td>${euro(item.expense)}</td><td>${euro(item.balance)}</td></tr>`).join('')}</tbody></table></div></details>`)}
       ${panel('SALDO', 'Cassa nel tempo', lineChart({ series: [{ label: 'Saldo in cassa', short: 'Saldo', color: SERIES[0], values: history.map(item => item.balance), emphasis: true }, ...(history.some(item => item.debt) ? [{ label: 'Debito', color: SERIES[7], values: history.map(item => item.debt) }] : [])], labels: history.map(item => `S${item.week}`), tips: history.map(item => `Settimana ${item.week}`), unit: ' €', digits: 0, min: 0, ariaLabel: 'Saldo in cassa per settimana' }))}

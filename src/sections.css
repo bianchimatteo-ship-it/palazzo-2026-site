@@ -1344,6 +1344,9 @@ details.accord-panel.pm-fold { padding: 0; }
 .local-tabs .sx-tab[data-sec="territorio"], .local-section[data-sec="territorio"] { --sc: #5fae7e; }
 .local-tabs .sx-tab[data-sec="atti"], .local-section[data-sec="atti"] { --sc: #a79cdf; }
 .local-tabs .sx-tab[data-sec="cronologia"], .local-section[data-sec="cronologia"] { --sc: #8fb0bb; }
+.local-tabs .sx-tab[data-sec="azioni"], .local-section[data-sec="azioni"] { --sc: #6fd0a0; }
+.local-tabs .sx-tab[data-sec="proteste"], .local-section[data-sec="proteste"] { --sc: #e0675a; }
+.local-tabs .sx-tab[data-sec="obiettivi"], .local-section[data-sec="obiettivi"] { --sc: #f0cf85; }
 .local-section { --sc: #7fa7d9; }
 .local-section .local-h { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; padding: 6px 0 6px 11px; border-left: 4px solid var(--sc); font: 750 15px var(--font-head, Manrope, sans-serif); }
 .local-section .hq-facts > div { padding-left: 10px; border-left: 3px solid color-mix(in srgb, var(--sc) 55%, transparent); border-radius: 2px; }

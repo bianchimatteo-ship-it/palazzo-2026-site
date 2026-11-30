@@ -23,7 +23,7 @@ import { PARTY_LINK_COLLECTIONS, forceKind, isCoalitionList, politicalForces } f
 import { prefetchViews, renderScene, setLazyRender } from './lazy-views.js?v=20261126-3';
 import { playNightMotion } from './night-motion.js?v=20261126-3';
 import { playStage, stageIsPaused, stagePause, stageResume, stageSkip } from './stage-player.js?v=20261126-3';
-import { renderDiplomacy, renderInitiatives, renderReferendums, renderTerritoryPage } from './lazy-views.js?v=20261126-3';
+import { renderDiplomacy, renderInitiatives, renderReferendums, renderTerritoryPage, renderProtestOverlay, pendingProtest } from './lazy-views.js?v=20261126-3';
 import { renderElectionNight } from './lazy-views.js?v=20261126-3';
 import { userPartyLogo, partyLogoDataUrl } from './party-logo.js?v=20261126-3';
 import { resolveMergerIdentity } from '../core/merger-identity.js?v=20261126-3';
@@ -862,6 +862,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         ${catalog.selectedPartyId ? renderPartyProfile(catalog.selectedPartyId,logoFor) : ''}
         ${reportOpen ? renderWeeklyReport(state) : ''}
         ${newsPopup && !reportOpen ? newsPopupHtml(newsPopup, { optOut: settings.newsPopup === 'off' }) : ''}
+        ${!newsPopup && !reportOpen && !pendingConfirm && !wizard && !menu.open && state.game && popupsReady() && hasUnseenProtest(state) ? renderProtestOverlay(state) : ''}
         ${wizard || !store.hasCareer() || !state.game ? '' : renderPlanTray(state, plan, planPreviewOf(state))}
         ${renderConfirmDialog(pendingConfirm)}
         ${outcomeCard(state)}
@@ -870,9 +871,13 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         ${state.ui.toast && settings.toasts === 'on' ? `<div class="toast" role="status">${icon('spark', 17)}${esc(state.ui.toast)}</div>` : ''}
       </div>`;
     if (pendingConfirm) root.querySelector?.('[data-confirm="cancel"]')?.focus?.();
+    { const overlay = root.querySelector?.('[data-protest-overlay]'); const id = overlay?.querySelector?.('[data-protest-card]')?.dataset?.protestCard ?? null; if (id && id !== protestFocus) { protestFocus = id; overlay.querySelector('.protest-act:not(:disabled), .protest-later')?.focus?.({ preventScroll: true }); } else if (!id) protestFocus = null; }
     // When a notice ends only the notice goes: drawing the page again would rebuild its selects under the player.
     if (state.ui.toast) { clearTimeout(toastTimer); toastTimer = setTimeout(() => { const s = store.getState(); if (s.ui.toast) { s.ui.toast = null; root.querySelector?.('.toast')?.remove?.(); } }, { short: 1600, normal: 2600, long: 4500 }[settings.toastLength] ?? 2600); }
   };
+  // A protest of the territory whose scene has not been seen yet (the pop-up comes after the week report and the newsroom pop-up; it can be left for later, the protest stays on the page of the institution).
+  const hasUnseenProtest = s => (s.local?.institutions ?? []).some(inst => inst.status === 'active' && (inst.life?.protests?.active ?? []).some(item => !item.seen));
+  let protestFocus = null;
   // (the only place where the scenario meets chance: the engine itself only ever works from the seed it is given)
   const newPollSeed = () => Math.random().toString(36).slice(2, 8).toUpperCase();
   // The previous job is chosen from a list: «Altro» opens a text field; the draft always keeps the text itself.
@@ -2005,6 +2010,17 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (confidenceControl) {
       try { store.castConfidenceVote(confidenceControl.dataset.confidenceVote, confidenceControl.dataset.governmentId || null); playSound('confirm'); }
       catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      return;
+    }
+    const mandateControl = event.target.closest('[data-life-decision],[data-protest-answer],[data-life-initiative],[data-protest-later]');
+    if (mandateControl) {
+      const { instId } = mandateControl.dataset;
+      try {
+        if ('protestLater' in mandateControl.dataset) { const found = pendingProtest(store.getState()); if (found) store.markLocalProtestSeen(found.inst.id, found.protest.id); }
+        else if (mandateControl.dataset.lifeDecision) { store.doLocalDecision(instId, mandateControl.dataset.lifeDecision); playSound('confirm'); }
+        else if (mandateControl.dataset.protestAnswer) { store.respondLocalProtest(instId, mandateControl.dataset.protestId, mandateControl.dataset.protestAnswer); playSound('confirm'); }
+        else { store.answerLocalInitiative(instId, mandateControl.dataset.initiativeId, mandateControl.dataset.lifeInitiative); playSound('confirm'); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
       return;
     }
     const localControl = event.target.closest('[data-local-vote],[data-local-question],[data-local-concede],[data-local-tax],[data-local-withdraw],[data-ep-rapporteur],[data-ep-amend],[data-ep-role],[data-work-action],[data-work-motion]');

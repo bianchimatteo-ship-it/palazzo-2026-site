@@ -1927,7 +1927,7 @@ export function startTreasuryOperation(input, env, id) {
   const ctx = start(input);
   const problem = costProblem(ctx.game, spec.cost);
   if (problem) throw new Error(problem);
-  const entry = beginOperation(ctx.game, id, { week: ctx.game.week.index, date: env.currentDate });
+  const entry = beginOperation(ctx.game, id, { week: ctx.game.week.index, date: env.currentDate, notoriety: ctx.stats?.notoriety ?? null });
   pay(ctx.game, spec.cost, spec.category, spec.label, env.currentDate);
   if (spec.cost.ap) ctx.game.week.categoriesUsed = [...new Set([...ctx.game.week.categoriesUsed, 'risorse'])];
   addLog(ctx.game, env.currentDate, 'tesoreria', spec.label, [`Costo ${spec.cost.funds} € e ${spec.cost.ap} ${spec.cost.ap === 1 ? 'giorno' : 'giorni'}; l’esito arriva alla settimana ${entry.dueWeek} e non è garantito.`], 'neutral');
