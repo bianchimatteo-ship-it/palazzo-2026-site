@@ -67,7 +67,7 @@ export function resolveAds(platform, remote = null, { legacyIos = false } = {}) 
   const policy = pick('interstitialPolicy');
   out.interstitialPolicy = { everyWeeks: Math.round(clamp(policy.everyWeeks, LIMITS.everyWeeks, INTERSTITIAL.everyWeeks)), minGapMs: Math.round(clamp(policy.minGapMs, LIMITS.minGapMs, INTERSTITIAL.minGapMs)), perDay: Math.round(clamp(policy.perDay, LIMITS.perDay, INTERSTITIAL.perDay)) };
   out.rewardPoints = Math.round(clamp(root.rewardPoints, LIMITS.rewardPoints, DEFAULT_POINTS) * 100) / 100;
-  out.enabled = FORMATS.some(format => out[format].enabled);
+  out.enabled = FORMATS.some(format => out[format].enabled) || out.mrec.enabled;
   return deepFreeze(out);
 }
 // ---------------------------------------------------------------- ANDROID: Appodeal (Android only; iOS keeps its own provider, above)
@@ -86,13 +86,16 @@ export const APPODEAL_PRODUCTION_AUTHORIZED = true;
 // defaults to "on". Home/Panoramica is the only one checked and confirmed free of a bottom action of its own; any other
 // page is added here only after the same check (no "Continua", no vote, no save/confirm button near where the banner sits).
 // The manager also blocks every interrupting moment (src/ui/app.js: adBlocked()) regardless of the page.
-export const APPODEAL_BANNER_PAGES = Object.freeze(['panoramica']);
+export const APPODEAL_BANNER_PAGES = Object.freeze(['panoramica', 'politici', 'partiti-lista', 'ricompense', 'territori']);
+// The MREC (300 x 250, the rectangle of the same provider) goes only on reading pages with room for it, in a space of its own at the end of the page. A page carries the banner OR the MREC, never both.
+export const APPODEAL_MREC_PAGES = Object.freeze(['notizie', 'archivio', 'finanze']);
 // The banner's own frequency, centralised and the only place that sets it: a new viewing session never starts less than
 // `minGapMs` after the previous one ended, and never runs longer than `maxSessionMs` (src/data/repositories/ads-manager.js
 // enforces both; src/ui/app.js re-checks it every few seconds so the maximum holds even on a page nothing else redraws).
-export const APPODEAL_BANNER = Object.freeze({ minGapMs: 120_000, maxSessionMs: 60_000 });
+export const APPODEAL_BANNER = Object.freeze({ delayMs: 10_000, minGapMs: 75_000, maxSessionMs: 60_000 });
+export const APPODEAL_MREC = Object.freeze({ delayMs: 10_000, minGapMs: 90_000, maxSessionMs: 120_000, perDay: 20 });
 // At most one interstitial every 180 seconds, only at a natural pause (a week closed, every 2nd), never during a game moment, a vote or an important action.
-export const APPODEAL_INTERSTITIAL = Object.freeze({ everyWeeks: 2, minGapMs: 180_000, perDay: 12 });
+export const APPODEAL_INTERSTITIAL = Object.freeze({ everyWeeks: 5, weeksMin: 4, weeksMax: 6, minGapMs: 300_000, perDay: 4 });   // one every 4-6 weeks of play (5 on average), 5 minutes apart, at most 4 a day
 const APPKEY = /^[0-9a-f]{48}$/;
 export const providerFor = platform => (platform === 'ios' ? (IOS_ADS_ENABLED ? ADS_PROVIDER : 'none') : 'appodeal');
 // The configuration of Android: TEST by default and complete without any remote answer. `remote` ({ appodeal: { mode, enabled, rewarded: {enabled}, banner: {enabled}, interstitial: {enabled}, rewardPoints } } or null) may only
@@ -106,7 +109,7 @@ export function resolveAppodeal(remote = null, mode = APPODEAL_MODE) {
   const fmt = key => ({ enabled: master && !(r[key] && typeof r[key] === 'object' && r[key].enabled === false), placement: APPODEAL.android.placement });
   const out = {
     platform: 'android', provider: 'appodeal', mode: master ? wanted : 'off', testing: wanted !== 'production', appKey: master ? appKey : null, accountId: master ? appKey : null, placement: APPODEAL.android.placement,
-    source: remote ? 'remote' : 'default', rewarded: fmt('rewarded'), banner: fmt('banner'), interstitial: fmt('interstitial'), interstitialPolicy: { ...APPODEAL_INTERSTITIAL },
+    source: remote ? 'remote' : 'default', rewarded: fmt('rewarded'), banner: fmt('banner'), interstitial: fmt('interstitial'), mrec: fmt('mrec'), interstitialPolicy: { ...APPODEAL_INTERSTITIAL },
     rewardPoints: Math.round(clamp(r.rewardPoints, LIMITS.rewardPoints, DEFAULT_POINTS) * 100) / 100
   };
   out.enabled = FORMATS.some(format => out[format].enabled);

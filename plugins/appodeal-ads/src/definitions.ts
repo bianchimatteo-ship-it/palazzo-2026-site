@@ -10,6 +10,9 @@ export interface ConsentResult {
   privacyOptionsRequired: boolean;
 }
 
+/** Where the MREC goes: the rectangle (CSS px = dp/pt, relative to the page's viewport) of the space the page opened for it. `visible: false` while that space is not completely on screen. */
+export interface MrecRect { x: number; y: number; width: number; height: number; visible?: boolean }
+
 export interface AppodealAdsPlugin {
   /** Consent first (no ad request happens before it): updates the consent information and shows Appodeal's form only when it is required. */
   requestConsent(options: { appKey: string; testMode?: boolean }): Promise<ConsentResult>;
@@ -20,6 +23,13 @@ export interface AppodealAdsPlugin {
   /** Shows the loaded ad (placement `default`) and resolves when it is closed. `rewarded` is true ONLY when the SDK reported `onRewardedVideoFinished` (viewed to the end); `completionId` is made natively, once for each video. */
   showAd(options: { format: AdFormat }): Promise<{ shown: boolean; rewarded?: boolean; completionId?: string; code?: string }>;
   showBanner(options: { margin?: number }): Promise<{ shown: boolean; code?: string }>;
+  /** MREC (300 x 250): asks the provider for one and resolves `ready` only when it has an ad (nothing is shown yet). */
+  prepareMrec(): Promise<{ ready: boolean; code?: string }>;
+  /** Puts the loaded MREC exactly on `rect`, above the page, over nothing else. */
+  showMrec(rect: MrecRect): Promise<{ shown: boolean; code?: string }>;
+  /** Follows the page (scroll, resize, orientation). */
+  moveMrec(rect: MrecRect): Promise<void>;
+  hideMrec(): Promise<void>;
   hideBanner(): Promise<void>;
   /** The privacy options form, when `privacyOptionsRequired`. */
   showPrivacyOptions(): Promise<ConsentResult | void>;

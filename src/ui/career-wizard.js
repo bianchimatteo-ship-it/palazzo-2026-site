@@ -4,8 +4,9 @@ import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincial
 import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261126-3';
 import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261126-3';
 import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261126-3';
-import { AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed } from '../core/avatar.js?v=20261126-3';
+import { AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed } from '../core/avatar.js?v=20261126-3';
 import { avatarSvg } from './avatar-svg.js?v=20261126-3';
+import { avatarFullSvg } from './stage-art.js?v=20261126-3';
 import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261126-3';
 import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261126-3';
 import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261126-3';
@@ -261,19 +262,26 @@ function avatarEditor(d, photo = null) {
     return `<fieldset class="avatar-group" data-avatar-group="${field}"><legend>${esc(AVATAR_LABELS[field])}</legend><div class="avatar-choices ${swatches ? '' : 'is-minis'}">${choices}</div></fieldset>`;
   }).join('');
   // Purchasable cosmetics (Guardaroba Presidenziale, Accessori politici): only NEW items. Owned: chosen like any other trait. Not owned: the item is shown, locked, and leads to the shop (nothing free is ever locked).
+  // Clothes and accessories: every trait has FREE options (usable by everybody) and paid ones (the Presidential Wardrobe: jackets, trousers, shoes; the Political Accessories: accessories, wrist, earrings, piercings).
+  // Trousers, shoes and the wrist are seen on the whole figure (cropped on the part they change); the others on the bust. A paid item the player does not own is shown, locked, and leads to the shop.
+  const FULL_CROP = { trousers: '-62 -124 124 134', shoes: '-62 -28 124 36', wrist: '-78 -140 72 56' };
   const premiumGroups = PREMIUM_FIELDS.map(field => {
     const owned = premiumAllowed(field);
     const choices = PREMIUM_OPTIONS[field].map(item => {
       const on = (avatar[field] ?? 'nessuno') === item.id;
-      const free = item.id === 'nessuno';
-      const inner = `${avatarSvg({ ...avatar, [field]: item.id }, { size: 56, label: '', focus: true, className: 'avatar-mini' })}<span>${esc(item.label)}</span>`;
+      const free = isFreeItem(field, item.id);
+      const look = { ...avatar, [field]: item.id };
+      const picture = FULL_CROP[field]
+        ? avatarFullSvg(look, { size: 56, label: '', preview: true, crop: FULL_CROP[field], className: 'avatar-mini' })
+        : avatarSvg(look, { size: 56, label: '', focus: true, preview: true, className: 'avatar-mini' });
+      const inner = `${picture}<span>${esc(item.label)}</span>`;
       return free || owned
         ? `<button type="button" class="avatar-choice is-mini ${on ? 'selected' : ''}" data-avatar-field="${field}" data-avatar-value="${item.id}" aria-pressed="${on}" title="${esc(item.label)}" aria-label="${esc(item.label)}">${inner}</button>`
-        : `<button type="button" class="avatar-choice is-mini is-locked" data-shop-open="${field === 'outfit' ? 'personalizzazione' : 'personalizzazione'}" title="${esc(item.label)}: da sbloccare nel negozio" aria-label="${esc(item.label)}: da sbloccare nel negozio">${inner}<b class="avatar-lock" aria-hidden="true">Negozio</b></button>`;
+        : `<button type="button" class="avatar-choice is-mini is-locked" data-shop-open="personalizzazione" title="${esc(item.label)}: da sbloccare nel negozio" aria-label="${esc(item.label)}: da sbloccare nel negozio">${inner}<b class="avatar-lock" aria-hidden="true">Negozio</b></button>`;
     }).join('');
     return `<fieldset class="avatar-group avatar-premium" data-avatar-group="${field}"><legend>${esc(PREMIUM_LABELS[field])}${owned ? '' : ' <small>da sbloccare</small>'}</legend><div class="avatar-choices is-minis">${choices}</div></fieldset>`;
   }).join('');
-  return `<section class="summary-section avatar-editor" aria-labelledby="avatar-title" data-avatar-editor><div class="summary-section-heading"><div><span>AVATAR</span><strong id="avatar-title">Il tuo volto</strong></div></div><div class="avatar-editor-body"><div class="avatar-preview" data-avatar-preview>${avatarSvg(avatar, { size: 200, label: 'Anteprima dell’avatar' })}${photo ? '<small class="avatar-from-photo" data-avatar-from-photo>Creato dalla tua foto</small>' : ''}</div><div class="avatar-controls"><div class="avatar-random"><button type="button" class="secondary-button" data-avatar-random>Avatar casuale</button><button type="button" class="secondary-button" data-avatar-photo>${photo ? 'Modifica dalla foto' : 'Crea l’avatar da una foto'} <em class="beta-tag" data-beta-tag>BETA</em></button>${photo ? '<button type="button" class="ghost-button" data-avatar-photo-remove>Elimina la foto</button>' : ''}<small class="wizard-hint">Genera un aspetto a caso o crealo da una tua foto: il gioco ne legge capelli, occhiali, barba e carnagione e li disegna nel suo stile; poi correggi tu. La foto si legge sul dispositivo, non viene inviata a nessun server e non entra nel salvataggio.</small></div>${groups}${premiumGroups}${shapeSliders(avatar)}</div></div><small class="wizard-hint">L’avatar è disegnato sul tuo dispositivo e compare in Profilo, in Home, in Parlamento e nelle scene. Il volto segue il genere scelto.</small></section>`;
+  return `<section class="summary-section avatar-editor" aria-labelledby="avatar-title" data-avatar-editor><div class="summary-section-heading"><div><span>AVATAR</span><strong id="avatar-title">Il tuo volto</strong></div></div><div class="avatar-editor-body"><div class="avatar-preview is-full" data-avatar-preview>${avatarFullSvg(avatar, { size: 300, label: 'Anteprima dell’avatar' })}${photo ? '<small class="avatar-from-photo" data-avatar-from-photo>Creato dalla tua foto</small>' : ''}</div><div class="avatar-controls"><div class="avatar-random"><button type="button" class="secondary-button" data-avatar-random>Avatar casuale</button><button type="button" class="secondary-button" data-avatar-photo>${photo ? 'Modifica dalla foto' : 'Crea l’avatar da una foto'} <em class="beta-tag" data-beta-tag>BETA</em></button>${photo ? '<button type="button" class="ghost-button" data-avatar-photo-remove>Elimina la foto</button>' : ''}<small class="wizard-hint">Genera un aspetto a caso o crealo da una tua foto: il gioco ne legge capelli, occhiali, barba e carnagione e li disegna nel suo stile; poi correggi tu. La foto si legge sul dispositivo, non viene inviata a nessun server e non entra nel salvataggio.</small></div>${groups}${premiumGroups}${shapeSliders(avatar)}</div></div><small class="wizard-hint">L’avatar è disegnato sul tuo dispositivo e compare in Profilo, in Home, in Parlamento e nelle scene. Il volto segue il genere scelto.</small></section>`;
 }
 function levelStep(d, parliamentaryGroups, realPoliticians, place = null) {
   const details = {

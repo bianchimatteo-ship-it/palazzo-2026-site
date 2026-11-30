@@ -1,6 +1,6 @@
 // The avatar of the player, drawn as one local SVG from the chosen traits: no library, no request, no remote image. The same renderer draws it in the wizard (live preview), in the profile, in the
 // headquarters and in the Parliament, so that the player is the same face everywhere. The input is always cleaned first (an unknown value falls back to the default).
-import { AVATAR_FIELDS, AVATAR_OPTIONS, PREMIUM_OPTIONS, SHAPE_FIELDS, avatarOf, normalizeAvatar, premiumAllowed } from '../core/avatar.js?v=20261126-3';
+import { AVATAR_FIELDS, AVATAR_OPTIONS, PREMIUM_OPTIONS, SHAPE_FIELDS, avatarOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261126-3';
 
 const colorOf = (field, id) => AVATAR_OPTIONS[field].find(item => item.id === id)?.color ?? '#888888';
 // A colour made lighter (amount > 0) or darker (amount < 0).
@@ -77,6 +77,8 @@ function outfitLayer(kind, uid) {
   return '';
 }
 function accessoryLayer(kind) {
+  if (kind === 'spilla-semplice') return '<circle cx="45" cy="106" r="2.2" fill="#c4a66a" stroke="#8e7440" stroke-width=".5"/>';
+  if (kind === 'cravatta-grigia') return '<g><path d="M60 95L63 98L60 114L57 98Z" fill="#7b808c"/><path d="M60 98V112" stroke="#a3a8b3" stroke-width=".7"/><path d="M57.8 95.2L62.2 95.2L63 98L57 98Z" fill="#5a5f6a"/></g>';
   if (kind === 'spilla-tricolore') return '<g><circle cx="45" cy="106" r="3" fill="#f3efe4" stroke="#d9b45f" stroke-width=".8"/><path d="M43 103.4V108.6" stroke="#2f9462" stroke-width="1.7"/><path d="M47 103.4V108.6" stroke="#cf4a3a" stroke-width="1.7"/></g>';
   if (kind === 'spilla-stella') return '<path d="M45 102.6L46.3 105.3L49.2 105.7L47.1 107.7L47.6 110.6L45 109.2L42.4 110.6L42.9 107.7L40.8 105.7L43.7 105.3Z" fill="#e3c06a" stroke="#a9852f" stroke-width=".5"/>';
   if (kind === 'medaglia-merito') return '<path d="M73 98L79 98L80.5 108L71.5 108Z" fill="#cf4a3a"/><path d="M75 98L77 98L77.6 108L74.4 108Z" fill="#f3efe4"/><circle cx="76" cy="112" r="4" fill="#e3c06a" stroke="#a9852f" stroke-width=".8"/><circle cx="76" cy="112" r="2" fill="none" stroke="#a9852f" stroke-width=".6"/>';
@@ -92,8 +94,8 @@ function accessoryLayer(kind) {
   return '';
 }
 const bodyFor = (a, jacket, uid, preview = false) => {
-  const outfit = a.outfit && (preview || premiumAllowed('outfit')) ? outfitLayer(a.outfit, uid) : '';
-  const accessory = a.accessory && (preview || premiumAllowed('accessory')) ? accessoryLayer(a.accessory) : '';
+  const outfit = a.outfit && (preview || premiumItemAllowed('outfit', a.outfit)) ? outfitLayer(a.outfit, uid) : '';
+  const accessory = a.accessory && (preview || premiumItemAllowed('accessory', a.accessory)) ? accessoryLayer(a.accessory) : '';
   return (outfit || BODY(jacket)) + accessory;
 };
 
@@ -168,7 +170,7 @@ export function avatarSvg(input, { size = 96, label = 'Avatar del tuo politico',
   const a = normalizeAvatar(input);
   const code = AVATAR_FIELDS.map(field => a[field]);
   const shapeCode = a.shape ? SHAPE_FIELDS.map(field => a.shape[field]).join(',') : '';
-  const premiumCode = [a.outfit, a.accessory].map(value => value ?? '').join('.').replace(/^\.$/, '');
+  const premiumCode = [a.outfit, a.accessory, a.trousers, a.shoes, a.wrist, a.earring, a.piercing].map(value => value ?? '').join('.').replace(/^\.+$/, '').replace(/\.+$/, '');
   const uid = `av${code.map(value => value.slice(0, 3)).join('')}${premiumCode.replace(/[^a-z]/g, '')}${shapeCode.replace(/[^0-9]/g, m => m === '-' ? 'n' : '')}${size}${focus ? 'f' : ''}`;
   const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
   const view = crop ?? (focus ? '18 8 84 84' : '0 0 120 120');
@@ -184,7 +186,112 @@ export function avatarSvg(input, { size = 96, label = 'Avatar del tuo politico',
 // eyes (.av-eyes, they blink), the brows (.av-brows) and the mouth (.av-mouth, with an open mouth .av-mouth-open that shows while the character speaks). The drawing is the same as always: the
 // groups only wrap it. `expression` overrides the trait for a moment (a scene changes the face, never who the person is).
 // The colours of an avatar (skin, hair, jacket), for the stage that draws the rest of the body around it.
-export function avatarColors(input) { const a = normalizeAvatar(input); return { skin: colorOf('skin', a.skin), hair: colorOf('hair', a.hair), jacket: colorOf('jacket', a.jacket) }; }
+// The signature of an avatar (data-avatar): the traits in the order of AVATAR_FIELDS, then the proportions, then the clothes and accessories in use (only when there are some: an old avatar keeps its old signature).
+export function avatarSignature(input) {
+  const a = normalizeAvatar(input);
+  const shapeCode = a.shape ? SHAPE_FIELDS.map(field => a.shape[field]).join(',') : '';
+  const premiumCode = [a.outfit, a.accessory, a.trousers, a.shoes, a.wrist, a.earring, a.piercing].map(value => value ?? '').join('.').replace(/^\.+$/, '').replace(/\.+$/, '');
+  return `${AVATAR_FIELDS.map(field => a[field]).join('.')}${shapeCode ? `.${shapeCode}` : ''}${premiumCode ? `.${premiumCode}` : ''}`;
+}
+// ---------- ears and face: earrings and piercings (core/avatar.js `earring`, `piercing`; the free ones are usable by everybody) ----------
+const METAL = '#d9bb6a', SILVER = '#d9dde6';
+function earringSvg(kind, x, y) {
+  if (kind === 'borchia-oro') return `<circle cx="${x}" cy="${y - 1}" r="1.5" fill="${METAL}" stroke="#8e7440" stroke-width=".3"/>`;
+  if (kind === 'cerchio-piccolo') return `<circle cx="${x}" cy="${y + 1.6}" r="2.6" fill="none" stroke="${METAL}" stroke-width=".9"/>`;
+  if (kind === 'perla') return `<circle cx="${x}" cy="${y - .6}" r="2" fill="#f4efe4" stroke="#cfc6b0" stroke-width=".3"/><circle cx="${x - .6}" cy="${y - 1.2}" r=".6" fill="#fff"/>`;
+  if (kind === 'goccia') return `<path d="M${x} ${y - 1}V${y + 1.6}" stroke="${METAL}" stroke-width=".6"/><path d="M${x} ${y + 1.4}Q${x + 2} ${y + 3.8} ${x} ${y + 5.6}Q${x - 2} ${y + 3.8} ${x} ${y + 1.4}Z" fill="#4a7fc4" stroke="${METAL}" stroke-width=".5"/>`;
+  if (kind === 'cerchio-grande') return `<circle cx="${x}" cy="${y + 3}" r="3.8" fill="none" stroke="${METAL}" stroke-width="1"/>`;
+  if (kind === 'croce-argento') return `<path d="M${x} ${y - 1}V${y + 1}" stroke="${SILVER}" stroke-width=".5"/><path d="M${x} ${y + 1}V${y + 5.2}M${x - 1.8} ${y + 2.6}H${x + 1.8}" stroke="${SILVER}" stroke-width="1.1" stroke-linecap="round"/>`;
+  return '';
+}
+function piercingSvg(kind) {
+  if (kind === 'naso-brillante') return `<circle cx="62.6" cy="61.2" r=".95" fill="#eef2ff" stroke="${SILVER}" stroke-width=".3"/>`;
+  if (kind === 'naso-anello') return `<path d="M62.9 60.4A1.9 1.9 0 1 1 62.6 63.8" fill="none" stroke="${SILVER}" stroke-width=".6"/>`;
+  if (kind === 'setto') return `<path d="M58.6 62.8Q60 66.4 61.4 62.8" fill="none" stroke="${SILVER}" stroke-width=".7" stroke-linecap="round"/>`;
+  if (kind === 'sopracciglio') return `<path d="M50.6 44.6L53.6 46.6" stroke="${SILVER}" stroke-width=".7"/><circle cx="50.4" cy="44.5" r=".9" fill="${SILVER}"/><circle cx="53.8" cy="46.7" r=".9" fill="${SILVER}"/>`;
+  if (kind === 'labbro') return `<circle cx="63.4" cy="74.6" r="1.7" fill="none" stroke="${SILVER}" stroke-width=".65"/>`;
+  if (kind === 'helix') return `<circle cx="39.6" cy="52.6" r="1.5" fill="none" stroke="${SILVER}" stroke-width=".6"/><circle cx="80.4" cy="52.6" r="1.5" fill="none" stroke="${SILVER}" stroke-width=".6"/>`;
+  return '';
+}
+const headItems = (a, preview) => {
+  const ear = a.earring && (preview || premiumItemAllowed('earring', a.earring)) ? earringSvg(a.earring, 38.4, 60.6) + earringSvg(a.earring, 81.6, 60.6) : '';
+  const pierce = a.piercing && (preview || premiumItemAllowed('piercing', a.piercing)) ? piercingSvg(a.piercing) : '';
+  return ear + pierce;
+};
+
+// ---------- the full figure: trousers, shoes, wrist, torso (coordinates of ui/stage-art.js: feet at y = 0, hips at y = -105, shoulders at y = -200) ----------
+const optionOf = (field, id) => PREMIUM_OPTIONS[field].find(item => item.id === id);
+const usable = (a, field, preview) => a[field] && (preview || premiumItemAllowed(field, a[field]));
+// the trousers of a leg: legacy avatars (no trait) keep the dark tone of their jacket; a chosen trait brings its colour and pattern
+export function legSvg(a, side, fallback, { preview = false } = {}) {
+  const x = side === 'l' ? -31 : 5;
+  const id = usable(a, 'trousers', preview) ? a.trousers : null;
+  const base = (id && optionOf('trousers', id)?.color) || fallback;
+  let detail = '';
+  const line = (px, extra = '') => `<path d="M${x + px} -104V-8" stroke="${shade(base, .3)}" stroke-width="1.2" opacity=".5"${extra}/>`;
+  if (id === 'gessato') detail = [5, 10, 15, 20].map(px => line(px)).join('');
+  else if (id === 'galles') detail = [8, 18].map(px => line(px, ' stroke-dasharray="6 5"')).join('') + [-90, -66, -42, -22].map(py => `<path d="M${x + 1} ${py}H${x + 25}" stroke="${shade(base, -.3)}" stroke-width="1.1" opacity=".5"/>`).join('');
+  else if (id === 'cerimonia') detail = `<rect x="${x + 6}" y="-104" width="5" height="96" fill="${shade(base, -.35)}" opacity=".55"/><rect x="${x + 15}" y="-104" width="5" height="96" fill="${shade(base, -.35)}" opacity=".55"/>`;
+  else if (id === 'smoking') detail = `<rect x="${side === 'l' ? x : x + 21}" y="-106" width="5" height="100" fill="#3d4049"/>`;
+  else if (id === 'lino') detail = [-90, -74, -58, -42, -26].map(py => `<path d="M${x + 2} ${py}H${x + 24}" stroke="${shade(base, -.25)}" stroke-width="1" opacity=".28"/>`).join('');
+  const crease = !id ? '' : `<path d="M${x + 13} -100V-10" stroke="${shade(base, -.25)}" stroke-width="1" opacity=".35"/>`;
+  return `<g class="st-leg st-leg-${side}"><rect x="${x}" y="-108" width="26" height="103" rx="9" fill="${base}"/>${detail}${crease}${shoeSvg(a, x + 13, { preview })}</g>`;
+}
+// the shoe (seen from the front): shape and colour follow the trait; without it, the dark shoe the figure always had
+function shoeSvg(a, cx, { preview = false } = {}) {
+  const id = usable(a, 'shoes', preview) ? a.shoes : null;
+  const color = (id && optionOf('shoes', id)?.color) || '#15110f';
+  const light = shade(color, .28);
+  let out = `<ellipse cx="${cx}" cy="-4" rx="17" ry="7" fill="${color}"/>`;
+  if (!id) return out;
+  const cap = `<path d="M${cx - 9} -5Q${cx} -12 ${cx + 9} -5" fill="none" stroke="${light}" stroke-width="1.2"/>`;
+  const laces = [-9.5, -7.5, -5.5].map(py => `<path d="M${cx - 3.4} ${py}H${cx + 3.4}" stroke="${light}" stroke-width="1"/>`).join('');
+  if (id === 'classiche-nere' || id === 'derby-cuoio' || id === 'marroni') out += cap + laces;
+  else if (id === 'oxford-lucide') out += cap + laces + `<path d="M${cx - 9} -8Q${cx - 4} -11 ${cx + 2} -10" fill="none" stroke="#fff" stroke-width="1.4" opacity=".55" stroke-linecap="round"/>`;
+  else if (id === 'stringate-bordeaux') out += cap + laces + `<ellipse cx="${cx}" cy="-2" rx="14" ry="2" fill="${shade(color, -.35)}"/>`;
+  else if (id === 'vernice') out += `<path d="M${cx - 10} -8Q${cx - 3} -12 ${cx + 6} -10" fill="none" stroke="#fff" stroke-width="1.8" opacity=".6" stroke-linecap="round"/>`;
+  else if (id === 'mocassini') out += `<path d="M${cx - 9} -7H${cx + 9}" stroke="${light}" stroke-width="1"/><rect x="${cx - 4.5}" y="-9.4" width="9" height="3" rx="1.2" fill="#c4a66a"/>`;
+  else if (id === 'bicolore') out += `<ellipse cx="${cx}" cy="-2.6" rx="10" ry="4.4" fill="#5a3a24"/>` + laces;
+  else if (id === 'camoscio') out += `<ellipse cx="${cx}" cy="-4" rx="17" ry="7" fill="none" stroke="${light}" stroke-width="1.2" opacity=".6"/>` + laces;
+  return out;
+}
+// what sits on the left wrist (over the forearm of the left arm; x is the arm's x)
+export function wristSvg(a, x, { preview = false } = {}) {
+  const id = usable(a, 'wrist', preview) ? a.wrist : null;
+  if (!id) return '';
+  const y = -111, w = 18, c = x + 10;
+  if (id === 'orologio-classico' || id === 'orologio-oro') { const gold = id === 'orologio-oro'; return `<rect x="${x + 1}" y="${y}" width="${w}" height="7" rx="2" fill="${gold ? '#d9bb6a' : '#2a2c33'}"/><circle cx="${c}" cy="${y + 3.5}" r="5.2" fill="${gold ? '#e8d08a' : '#c9ced8'}" stroke="${gold ? '#8e7440' : '#1c1d22'}" stroke-width="1"/><path d="M${c} ${y + 3.5}V${y + 1}M${c} ${y + 3.5}L${c + 2} ${y + 4.5}" stroke="#15110f" stroke-width=".8"/>`; }
+  if (id === 'cronografo') return `<rect x="${x + 1}" y="${y}" width="${w}" height="7" rx="2" fill="#6a4a2a"/><circle cx="${c}" cy="${y + 3.5}" r="5.6" fill="#20242c" stroke="#c9ced8" stroke-width="1.2"/><circle cx="${c - 2}" cy="${y + 3.5}" r="1.4" fill="none" stroke="#d9bb6a" stroke-width=".5"/><circle cx="${c + 2}" cy="${y + 3.5}" r="1.4" fill="none" stroke="#d9bb6a" stroke-width=".5"/>`;
+  if (id === 'filo-nero') return `<rect x="${x + 1.5}" y="${y + 1.4}" width="${w - 1}" height="2.6" rx="1.3" fill="#1c1d22"/><circle cx="${c + 3}" cy="${y + 4.4}" r="1.3" fill="#c4a66a"/>`;
+  if (id === 'bracciale-argento') return `<rect x="${x + 1}" y="${y + .6}" width="${w}" height="4.4" rx="2.2" fill="#d9dde6" stroke="#9aa1b0" stroke-width=".7"/>`;
+  if (id === 'bracciale-tricolore') return `<rect x="${x + 1.5}" y="${y + .6}" width="${(w - 1) / 3}" height="4.6" fill="#2f9462"/><rect x="${x + 1.5 + (w - 1) / 3}" y="${y + .6}" width="${(w - 1) / 3}" height="4.6" fill="#f3efe4"/><rect x="${x + 1.5 + 2 * (w - 1) / 3}" y="${y + .6}" width="${(w - 1) / 3}" height="4.6" fill="#cf4a3a"/>`;
+  return '';
+}
+// the front of the jacket below the bust (the torso rectangle of the stage): what each outfit adds, in the colour of the jacket
+export function torsoSvg(a, jacket, { preview = false } = {}) {
+  const id = usable(a, 'outfit', preview) ? a.outfit : null;
+  const base = `<path d="M-48 -167L-44 -104 44 -104 48 -167Z" fill="${jacket}"/><path d="M-44 -108H44" stroke="${shade(jacket, -0.5)}" stroke-width="5"/>`;
+  const dot = (x, y, f = '#d9bb6a') => `<circle cx="${x}" cy="${y}" r="3" fill="${f}"/>`;
+  if (!id) return base;
+  const seam = `<path d="M0 -167V-106" stroke="${shade(jacket, .18)}" stroke-width="1.4" opacity=".6"/>`;
+  if (id === 'doppiopetto') return base + [-150, -132, -114].map(y => dot(-16, y) + dot(16, y)).join('');
+  if (id === 'gessato') return base + [-30, -20, -10, 10, 20, 30].map(x => `<path d="M${x * 1.4} -166L${x * 1.3} -106" stroke="#c9d0dd" stroke-width="1.3" opacity=".4"/>`).join('') + seam;
+  if (id === 'presidenziale') return base + seam + [-150, -134, -118].map(y => dot(0, y)).join('') + `<path d="M-44 -108H44" stroke="#d9bb6a" stroke-width="2.4"/>`;
+  if (id === 'cerimonia') return base + `<path d="M-44 -104Q0 -140 44 -104" fill="${shade(jacket, -.2)}"/><path d="M0 -167V-124" stroke="#b9bcc4" stroke-width="2"/>` + dot(0, -146, '#6b6e78');
+  if (id === 'fascia') return base + `<g clip-path="inset(0)"><path d="M-48 -160L-30 -167L48 -112L36 -104Z" fill="#2f9462"/><path d="M-30 -167L-12 -167L48 -122L48 -112Z" fill="#f3efe4"/><path d="M-12 -167L8 -167L48 -132L48 -122Z" fill="#cf4a3a"/></g>`;
+  if (id === 'smoking') return base + `<path d="M0 -167V-106" stroke="${shade(jacket, .3)}" stroke-width="2"/>` + dot(0, -140, '#0b0c10') + dot(0, -122, '#0b0c10');
+  if (id === 'diplomatico') return base + `<path d="M-18 -167L0 -112 18 -167Z" fill="#7a8190"/>` + dot(0, -146, '#d7dae2') + dot(0, -130, '#d7dae2');
+  if (id === 'chiaro') return base + seam + dot(-12, -140, '#8a6a43') + dot(-12, -120, '#8a6a43');
+  if (id === 'giacca-presidenziale') return base + seam + [-152, -138, -124, -110].map(y => dot(-20, y) + dot(20, y)).join('');
+  if (id === 'sartoriale') return base + `<path d="M-48 -167L-26 -110M48 -167L26 -110" stroke="#17120f" stroke-width="5"/>` + dot(0, -128, '#17120f');
+  return base;
+}
+// The colours of the avatar for the figure that is drawn around it (skin, hair, jacket). An outfit in use brings its own jacket colour; the trousers and the shoes follow their own traits.
+export function avatarColors(input, { preview = false } = {}) {
+  const a = normalizeAvatar(input);
+  const outfit = a.outfit && (preview || premiumItemAllowed('outfit', a.outfit)) ? PREMIUM_OPTIONS.outfit.find(item => item.id === a.outfit)?.color : null;
+  return { skin: colorOf('skin', a.skin), hair: colorOf('hair', a.hair), jacket: outfit ?? colorOf('jacket', a.jacket) };
+}
 export function avatarParts(input, uid, { expression = null, preview = false } = {}) {
   const a = normalizeAvatar(expression ? { ...input, expression } : input);
   const skin = colorOf('skin', a.skin), hair = colorOf('hair', a.hair), jacket = colorOf('jacket', a.jacket), iris = colorOf('eyes', a.eyes);
@@ -209,6 +316,7 @@ export function avatarParts(input, uid, { expression = null, preview = false } =
     + wrap(`<g class="av-mouth">${mouth(a.face, a.expression, lips, skinShade)}</g>${open}`, u && aboutX(u.mouth))
     + moustache(a.moustache, hair)
     + `<g fill="${hair}">${front}</g>`
+    + headItems(a, preview)
     + glasses(a.glasses, u)
     + `${u ? '</g>' : ''}</g>`;
   return { defs, figure, avatar: a };

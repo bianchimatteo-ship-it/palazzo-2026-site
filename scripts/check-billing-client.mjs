@@ -142,7 +142,7 @@ for (const adFree of [false, true]) {
   if (adFree) { assert.equal(a.shown, 0); assert.equal(a.banners, 0); assert.equal(interrupted, false); } else { assert.equal(a.shown, 1); assert.equal(a.banners, 1); }
 }
 ok('Ad-Free: no automatic interstitial and no banner; without it both appear'); assert.equal(adapter.ids.rewarded.enabled, true);
-const adsConfig = await mod('src/data/ads-config.js'); assert.ok(!/mrec|native/i.test(Object.keys(adsConfig).join(' '))); assert.ok(!/MREC|NativeAd/i.test(await read('src/data/repositories/appodeal-adapter.js') + await read('plugins/appodeal-ads/android/src/main/java/it/matteobianchi/politicando/appodeal/AppodealAdsPlugin.kt'))); ok('no MREC and no Native ads anywhere');
+const adsConfig = await mod('src/data/ads-config.js'); assert.ok(!/native/i.test(Object.keys(adsConfig).join(' '))); assert.ok(!/NativeAd/i.test(await read('src/data/repositories/appodeal-adapter.js') + await read('plugins/appodeal-ads/android/src/main/java/it/matteobianchi/politicando/appodeal/AppodealAdsPlugin.kt'))); ok('no Native ads anywhere (the MREC is a separate, Ad-Free-silenced format)');
 assert.ok(/autoAdsSuppressed/.test(await read('src/ui/app.js')) && /entitlements\.isAdFree\(\)/.test(await read('src/ui/app.js'))); ok('the app wires the single entitlement check into the ads manager');
 
 // ---- Archive Plus: slots ----
@@ -162,7 +162,7 @@ avatar.setPremiumGate(key => entitlements.has(key));
 const drawn = new Set();
 for (const o of avatar.PREMIUM_OPTIONS.outfit.filter(x => x.id !== 'nessuno')) { entitlements.set(account.username, { wardrobe_presidential: { active: true } }); const svg = avatarSvg({ ...old, outfit: o.id }, { label: '' }); assert.notEqual(svg.replace(/ data-avatar="[^"]*"| id="[^"]*"|url\(#[^)]*\)/g, ''), plain.replace(/ data-avatar="[^"]*"| id="[^"]*"|url\(#[^)]*\)/g, '')); drawn.add(svg); }
 for (const o of avatar.PREMIUM_OPTIONS.accessory.filter(x => x.id !== 'nessuno')) { entitlements.set(account.username, { accessories: { active: true } }); const svg = avatarSvg({ ...old, accessory: o.id }, { label: '' }); assert.notEqual(svg.replace(/ data-avatar="[^"]*"| id="[^"]*"|url\(#[^)]*\)/g, ''), plain.replace(/ data-avatar="[^"]*"| id="[^"]*"|url\(#[^)]*\)/g, '')); drawn.add(svg); }
-assert.equal(drawn.size, 10 + 12); ok('every outfit and accessory has its own drawing');
+assert.equal(drawn.size, 10 + 14); ok('every outfit and accessory has its own drawing');
 entitlements.set(account.username, {}); const locked = avatarSvg({ ...old, outfit: 'doppiopetto', accessory: 'pochette' }, { label: '' });
 assert.equal(locked.replace(/ data-avatar="[^"]*"| id="[^"]*"|url\(#[^)]*\)/g, ''), plain.replace(/ data-avatar="[^"]*"| id="[^"]*"|url\(#[^)]*\)/g, '')); ok('without the entitlement the new items are not drawn (the avatar chosen stays saved)');
 assert.ok(avatarSvg({ ...old, outfit: 'doppiopetto' }, { label: '', preview: true }).includes('M49 91L60 119')); ok('the shop previews draw the items for sale');
@@ -178,7 +178,7 @@ assert.match(view('adfree'), /Semestrale/); assert.equal((view('adfree').match(/
 const fondi = view('fondi'); for (const a of ['6.000 €', '15.000 €', '40.000 €', '100.000 €']) assert.ok(fondi.includes(a)); assert.match(fondi, /FP-politicando_funds_40000/); ok('Funds: the four packs');
 for (const tab of ['adfree', 'fondi', 'archivio', 'personalizzazione']) assert.equal((view(tab).match(/shop-badge/g) ?? []).length, 1, tab);
 assert.ok(/is-recommended[^>]*data-shop-plan="six-months"|data-shop-plan="six-months"[^>]*>.*?shop-badge/s.test(view('adfree')) || /shop-plan is-recommended" data-shop-plan="six-months"/.test(view('adfree'))); assert.equal(RECOMMENDED.fondi, 'politicando_funds_40000'); ok('one «CONSIGLIATO» badge for category on the right product');
-assert.match(view('archivio'), /Archivio Plus/); assert.match(view('personalizzazione'), /Guardaroba Presidenziale/); assert.match(view('personalizzazione'), /Accessori politici/); assert.equal((view('personalizzazione').match(/<svg class="avatar-svg/g) ?? []).length, 22); ok('Personalization: real previews of every item');
+assert.match(view('archivio'), /Archivio Plus/); assert.match(view('personalizzazione'), /Guardaroba Presidenziale/); assert.match(view('personalizzazione'), /Accessori Politici/); assert.equal((view('personalizzazione').match(/<svg class="avatar-svg/g) ?? []).length, 30); assert.equal((view('personalizzazione').match(/<svg class="avatar-full/g) ?? []).length, 2 + 16); ok('Personalization: real previews of every item');
 server.entitlements = {}; plugin.missing = [...PRODUCTS.map(p => p.id)]; await service.refresh();
 for (const tab of ['adfree', 'fondi', 'archivio', 'personalizzazione']) { const h = view(tab); assert.ok(/Disponibile prossimamente/.test(h), tab); assert.ok(!/data-shop-buy=/.test(h), tab); assert.ok(!/FP-/.test(h), tab); }
 ok('without Play Console products: «Disponibile prossimamente», no price, no buy button'); plugin.missing = []; await service.refresh();
@@ -189,7 +189,7 @@ assert.ok(!/sconto|risparmi|offerta lampo|scade tra|solo oggi|(^|\W)prima:/i.tes
 
 // ---- top bar and menu ----
 const app = await read('src/ui/app.js'), menu = await read('src/ui/menu.js'), css = await read('src/shop.css'), idx = await read('index.html');
-assert.match(app, /data-action="shop"[^>]*>\$\{icon\('bag'/); assert.match(app, /data-action="adfree"[^>]*>\$\{icon\('crown'/); assert.match(app, /action === 'shop'/); assert.match(app, /action === 'adfree'/); ok('top bar: Negozio (shopping bag) and Ad-Free (crown)');
+assert.match(app, /data-action="shop"[^>]*>\$\{icon\('bag'/); assert.ok(!/data-action="adfree"/.test(app) && !/action === 'adfree'/.test(app)); assert.match(app, /action === 'shop'\) shop\.open\('adfree'\)/); ok('top bar: only «Negozio» (shopping bag, opens the first section); Ad-Free lives in the shop');
 assert.ok(!/\['negozio'/.test(menu)); assert.equal((menu.match(/data-menu="negozio"/g) ?? []).length, 1); assert.match(menu, /Negozio Politicando/); assert.match(app, /data\.menu === 'negozio'/); ok('home: one compact shop card, no duplicate menu entry');
 assert.match(css, /\.shop-chip span \{ display: none; \}/); assert.match(css, /--touch-min/); assert.match(idx, /shop\.css/); ok('mobile: compact icon buttons with a touch target; stylesheet linked');
 // the formula of the ledger id is the Worker's
@@ -209,13 +209,13 @@ assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await 
   entitlements.set(account.username, {});
   const web = createBillingService({ plugin, api, entitlements, store, account: () => account, native: false });
   await web.refresh(); const w = renderShop(web.snapshot(), web, { tab: 'fondi' });
-  assert.equal((w.match(/Prezzi e acquisti disponibili nell’app Android/g) ?? []).length, 1); assert.match(w, /class="shop-buy" disabled aria-disabled="true">Acquista/); assert.ok(!/data-shop-buy=/.test(w) && !/FP-/.test(w)); assert.equal((renderShop(web.snapshot(), web, { tab: 'adfree' }).match(/Prezzi e acquisti disponibili/g) ?? []).length, 1);
+  assert.equal((w.match(/Prezzi e acquisti disponibili nell’app/g) ?? []).length, 1); assert.match(w, /class="shop-buy" disabled aria-disabled="true">Acquista/); assert.ok(!/data-shop-buy=/.test(w) && !/FP-/.test(w)); assert.equal((renderShop(web.snapshot(), web, { tab: 'adfree' }).match(/Prezzi e acquisti disponibili/g) ?? []).length, 1);
   ok('web preview: no prices, no buy button, says that purchases are in the Android app');
   server.enabled = false; await service.refresh(); const closed = renderShop(service.snapshot(), service, { tab: 'fondi' });
   assert.match(closed, /Acquisti non ancora attivi/); assert.ok(!/data-shop-buy=/.test(closed)); assert.match(closed, /FP-politicando_funds_6000/); server.enabled = true; await service.refresh(); ok('purchases closed on the server: quiet note, prices shown, nothing buyable');
   signedIn = null; await service.refresh(); assert.match(renderShop(service.snapshot(), service, { tab: 'archivio' }), /Accedi per acquistare/); signedIn = account; await service.refresh();
   for (const tab of ['adfree', 'fondi', 'archivio', 'personalizzazione', 'acquisti']) assert.ok(renderShop(service.snapshot(), service, { tab }).includes(`data-shop-tab="${tab}"`) && renderShop(service.snapshot(), service, { tab }).includes('aria-selected="true"')); ok('every category opens');
-  assert.match(app, /shop\.open\('adfree'\)/); assert.ok(!/shop\.open\('fondi'\)/.test(app)); assert.ok(/action === 'shop'\) shop\.open\('adfree'\)/.test(app)); ok('top bar: Negozio opens the shop at its first section, Ad-Free the Ad-Free tab');
+  assert.match(app, /shop\.open\('adfree'\)/); assert.ok(!/shop\.open\('fondi'\)/.test(app)); assert.ok(/action === 'shop'\) shop\.open\('adfree'\)/.test(app)); ok('top bar: Negozio opens the shop at its first section');
 }
 {
   const shopCss = await read('src/shop.css');

@@ -19,14 +19,14 @@ assert.match(APPODEAL.android.appKey, /^[0-9a-f]{48}$/, 'App Key Android: 48 car
 assert.equal(providerFor('android'), 'appodeal'); assert.equal(providerFor('ios'), 'none', 'iOS: nessun provider pubblicitario (versione senza pubblicità).');
 const test = resolveAppodeal(null); assert.equal(test.mode, 'test'); assert.equal(test.testing, true); assert.equal(test.enabled, true); assert.equal(test.appKey, APPODEAL.android.appKey);
 for (const f of ['rewarded', 'banner', 'interstitial']) assert.equal(test[f].enabled, true, `TEST: ${f} attivo.`);
-assert.equal(test.interstitialPolicy.minGapMs, 180_000, 'Interstitial: almeno 180 secondi.'); assert.deepEqual(APPODEAL_INTERSTITIAL, test.interstitialPolicy);
+assert.equal(test.interstitialPolicy.minGapMs, 300_000, 'Interstitial: almeno 5 minuti.'); assert.deepEqual([test.interstitialPolicy.weeksMin, test.interstitialPolicy.weeksMax, test.interstitialPolicy.everyWeeks], [4, 6, 5], 'Interstitial: una ogni 4-6 settimane, 5 in media.'); assert.deepEqual(APPODEAL_INTERSTITIAL, test.interstitialPolicy);
 assert.equal(resolveAppodeal(null, 'off').enabled, false, 'OFF: niente.'); assert.equal(resolveAppodeal(null, 'off').appKey, null);
 const prod = resolveAppodeal(null, 'production'); assert.equal(prod.mode, APPODEAL_PRODUCTION_AUTHORIZED ? 'production' : 'test', 'Produzione solo se autorizzata, altrimenti resta TEST.'); assert.equal(prod.testing, !APPODEAL_PRODUCTION_AUTHORIZED);
 assert.equal(resolveAppodeal({ appodeal: { mode: 'live' } }).testing, true, 'Un valore remoto non attiva mai la produzione.'); assert.equal(resolveAppodeal({ appodeal: { mode: 'production' } }).testing, true);
 assert.equal(resolveAppodeal({ appodeal: { mode: 'off' } }).enabled, false, 'Interruttore remoto: spegne tutto.'); assert.equal(resolveAppodeal({ appodeal: { enabled: false } }).enabled, false);
 assert.equal(resolveAppodeal({ appodeal: { banner: { enabled: false } } }).banner.enabled, false); assert.equal(resolveAppodeal({ appodeal: { banner: { enabled: false } } }).rewarded.enabled, true);
 assert.equal(resolveAppodeal({ appodeal: { rewarded: { enabled: true }, rewardPoints: 99 } }).rewardPoints, 0.15, 'Punti fuori limite: predefinito 0,15.');
-assert.deepEqual(APPODEAL_BANNER_PAGES, ['panoramica'], 'Allowlist del banner: solo Panoramica.');
+assert.deepEqual([...APPODEAL_BANNER_PAGES], ['panoramica', 'politici', 'partiti-lista', 'ricompense', 'territori'], 'Allowlist del banner: Panoramica e le pagine secondarie di consultazione.');
 lines.push('configurazione TEST/OFF/produzione bloccata, chiave, placement `default`, 180 s');
 
 // ---- adapter against a fake plugin
@@ -83,15 +83,15 @@ lines.push('consenso prima di tutto, init con sola chiave+flag, nessun annuncio 
 // ---- the manager: 180 s, natural pause, banner pages
 {
   const plugin = fake(); const a = createAppodealAdapter({ plugin, config: resolveAppodeal(null) }); let t = 1_000_000; const store = new Map();
-  const m = createAdsManager({ adapter: a, storage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, now: () => t, policy: () => a.ids.interstitialPolicy, pages: APPODEAL_BANNER_PAGES });
+  const m = createAdsManager({ adapter: a, storage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, now: () => t, policy: () => a.ids.interstitialPolicy, pages: APPODEAL_BANNER_PAGES, random: () => 0 });
   const state = { game: {} }; const shown = () => plugin.calls.filter(c => c[0] === 'showAd' && c[1].format === 'interstitial').length;
-  assert.equal(await m.onWeekClosed(state), false); assert.equal(await m.onWeekClosed(state), true, 'Ogni 2 settimane chiuse.'); t += 60_000; assert.equal(await m.onWeekClosed(state), false); assert.equal(await m.onWeekClosed(state), false, 'Meno di 180 s: no.'); t += 130_000; assert.equal(await m.onWeekClosed(state), true, 'Dopo 180 s: sì.'); assert.equal(shown(), 2);
+  for (let w = 1; w <= 3; w++) assert.equal(await m.onWeekClosed(state), false, `settimana ${w}: troppo presto`); assert.equal(await m.onWeekClosed(state), true, 'Alla quarta settimana chiusa (il minimo di 4).'); t += 60_000; for (let w = 0; w < 4; w++) assert.equal(await m.onWeekClosed(state), false, 'Meno di 300 s: no.'); t += 400_000; assert.equal(await m.onWeekClosed(state), true, 'Dopo la pausa e le settimane previste.');
   for (const busy of [{ game: {}, night: {} }, { game: {}, scene: {} }, { game: {}, vote: {} }, { game: {}, campaign: {} }, { game: {}, wizard: {} }, {}]) { t += 400_000; await m.onWeekClosed(busy); await m.onWeekClosed(busy); }
   assert.equal(shown(), 2, 'Mai durante notte, scena, voto, campagna, wizard o senza partita.');
   assert.equal(await m.syncBanner({ page: 'panoramica' }), true, 'Banner sulla Home.'); assert.ok(plugin.calls.some(c => c[0] === 'showBanner'), 'Il margine/altezza del banner è gestito dal nativo (evento bannerHeight), non più dal chiamante.');
   assert.equal(await m.syncBanner({ page: 'elezioni' }), false); assert.equal(a.isBannerShown(), false, 'Nascosto nelle pagine di gioco.'); assert.equal(await m.syncBanner({ page: 'notizie', blocked: true }), false);
 }
-lines.push('interstitial: ogni 2 settimane, mai entro 180 s, mai in notte/scena/voto/campagna; banner solo su Home e schermate statiche, mai in gioco');
+lines.push('interstitial: ogni 4-6 settimane, mai entro 300 s, mai in notte/scena/voto/campagna; banner solo su Home e schermate statiche, mai in gioco');
 
 // ---- the native sources
 const kt = await read('plugins/appodeal-ads/android/src/main/java/it/matteobianchi/politicando/appodeal/AppodealAdsPlugin.kt');
@@ -117,8 +117,8 @@ assert.match(gradle, /vungle:7\.7\.9\.0"\) \{\s*exclude group: 'com\.google\.and
 // only with an ad loaded (or at the moment onBannerLoaded says so), one view and one wait at a time, the callbacks and the diagnostic logs of every step, the view dropped with its Activity.
 {
   const kt = await read('plugins/appodeal-ads/android/src/main/java/it/matteobianchi/politicando/appodeal/AppodealAdsPlugin.kt');
-  assert.match(kt, /Appodeal\.initialize\([^)]*Appodeal\.BANNER,/, 'Appodeal.initialize include Appodeal.BANNER.');
-  assert.ok(!/setAutoCache\([^)]*false\)/.test(kt), 'La cache automatica del banner non viene mai disattivata.'); assert.match(kt, /setAutoCache\(Appodeal\.BANNER, true\)/, 'Autocache del banner dichiarata attiva.');
+  assert.match(kt, /Appodeal\.initialize\([^)]*Appodeal\.BANNER(?: or Appodeal\.MREC)?,/, 'Appodeal.initialize include Appodeal.BANNER (e l’MREC).');
+  assert.ok(!/setAutoCache\(Appodeal\.BANNER[^)]*false\)/.test(kt), 'La cache automatica del banner non viene mai disattivata (quella dell’MREC sì: si carica solo su richiesta).'); assert.match(kt, /setAutoCache\(Appodeal\.BANNER, true\)/, 'Autocache del banner dichiarata attiva.');
   const show = kt.slice(kt.indexOf('fun showBanner'), kt.indexOf('fun hideBanner'));
   assert.match(show, /isLoaded\(Appodeal\.BANNER\)/, 'Il banner si mostra solo con un annuncio caricato.'); assert.match(show, /Appodeal\.show\(a, Appodeal\.BANNER_VIEW, PLACEMENT\)/, 'Appodeal.show del banner è invocato.');
   assert.match(show, /if \(banner != null\)[^\n]*shown" to true/, 'Con il banner già a schermo non si crea una seconda vista.'); assert.match(show, /if \(bannerCall != null\)/, 'Una sola attesa alla volta.');

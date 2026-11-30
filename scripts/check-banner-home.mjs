@@ -27,7 +27,9 @@ await withBrowser(async ({ evaluate, send, goto, waitFor: wait, pause, version }
   // the player may have a decision waiting: that blocks the banner by design (a moment that must not be interrupted); clear what can block, then look
   const blocked = await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const s = store.getState(); return { campaign: Boolean(s.campaign), night: Boolean(s.night), scene: Boolean(s.scene) }; })()`);
   const count = name => evaluate(`window.__plugin.calls.filter(call => call.name === ${JSON.stringify(name)}).length`);
-  await wait(async () => (await count('showBanner')) > 0, 12000).catch(() => {});
+  // the newsroom pop-up of the first weeks is a moment that must not be interrupted (it blocks the banner by design): the player closes it, as in the game
+  for (let k = 0; k < 6; k++) { await evaluate('document.querySelector("[data-news-popup-close]")?.click(), true'); await pause(1500); }
+  await wait(async () => (await count('showBanner')) > 0, 26000).catch(() => {});   // (the banner comes 10 s after the page opened, then the 5 s tick)
   const asked = await count('showBanner');
   assert.equal(page, 'panoramica', `La carriera si apre sulla Home (pagina ${page}, hash «${hash}», blocchi ${JSON.stringify(blocked)}).`);
   assert.ok(asked >= 1, `Sulla Home, anche senza #hash (hash «${hash}»), il banner viene richiesto al plugin (richieste: ${asked}).`);

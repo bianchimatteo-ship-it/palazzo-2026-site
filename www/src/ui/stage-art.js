@@ -2,9 +2,9 @@
 // its person (avatar-svg.js: always the avatar saved for the player, a stable one for the others) plus a body drawn here — torso, two arms with an elbow, two legs — in separate groups, so that the
 // player (ui/stage-player.js) can make them walk, sit, gesture. Every group carries the data the player needs (class, data-*); the poses come from core/stage-script.js. No animation is started here:
 // what is drawn is the FINAL pose of the beat, so with the motion off or reduced, or in a scene resumed, the stage is already right.
-import { avatarColors, avatarParts, shade } from './avatar-svg.js?v=20261126-3';
+import { avatarColors, avatarParts, avatarSignature, legSvg, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261126-3';
 import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261126-3';
-import { defaultAvatarFor, genderOf } from '../core/avatar.js?v=20261126-3';
+import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261126-3';
 import { isEnglish, translateText } from '../core/i18n.js?v=20261126-3';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -27,32 +27,44 @@ export const gestureAngles = (name, posture) => GESTURES[name] ?? (posture === '
 // The player's face from a photo (on this device only), over the drawn head; never in the scene or the save.
 let photoFace = null;
 const photoHead = uid => `<g class="st-photo-head" data-photo-face="1"><clipPath id="${uid}pf"><circle cx="0" cy="-232" r="37"/></clipPath><circle cx="0" cy="-232" r="40" fill="#f4efe0"/><image href="${esc(photoFace)}" x="-37" y="-269" width="74" height="74" clip-path="url(#${uid}pf)" preserveAspectRatio="xMidYMid slice"/><circle cx="0" cy="-232" r="38.5" fill="none" stroke="#c4a66a" stroke-width="2.5"/></g>`;
-export function actorSvg(member, pose, uid, { speaking = false, expression = null } = {}) {
+export function actorSvg(member, pose, uid, { speaking = false, expression = null, preview = false } = {}) {
   // a character without a saved avatar (an older scene): the stable default of its id, with the face of its gender when the data gives it (gender field, title or first name)
   const avatar = member.avatar ?? (() => { const gender = genderOf(member); return gender ? { ...defaultAvatarFor(member.id), face: gender } : defaultAvatarFor(member.id); })();
-  const parts = avatarParts(avatar, uid, { expression });
-  const { skin, jacket } = avatarColors(avatar);
+  const parts = avatarParts(avatar, uid, { expression, preview });
+  const { skin, jacket } = avatarColors(avatar, { preview });
+  const worn = parts.avatar;   // (normalised: the traits the figure really wears)
   const trousers = shade(jacket, -0.45), sleeve = shade(jacket, -0.06), forearm = shade(jacket, -0.14);
   const angles = gestureAngles(pose.gesture, pose.posture);
   const sitting = pose.posture === 'sit';
   const arm = (side, [upper, fore]) => {
     const x = side === 'l' ? -56 : 36;
     return `<g class="st-arm st-arm-${side}" style="transform:rotate(${upper}deg)"><rect x="${x}" y="-204" width="20" height="56" rx="9" fill="${sleeve}"/>`
-      + `<g class="st-fore" style="transform:rotate(${fore}deg)"><rect x="${x + 1.5}" y="-154" width="17" height="52" rx="8" fill="${forearm}"/><circle cx="${x + 10}" cy="-100" r="9" fill="${skin}"/></g></g>`;
+      + `<g class="st-fore" style="transform:rotate(${fore}deg)"><rect x="${x + 1.5}" y="-154" width="17" height="52" rx="8" fill="${forearm}"/><circle cx="${x + 10}" cy="-100" r="9" fill="${skin}"/>${side === 'l' ? wristSvg(worn, x, { preview }) : ''}</g></g>`;
   };
-  const leg = side => { const x = side === 'l' ? -31 : 5; return `<g class="st-leg st-leg-${side}"><rect x="${x}" y="-108" width="26" height="103" rx="9" fill="${trousers}"/><ellipse cx="${x + 13}" cy="-4" rx="17" ry="7" fill="#15110f"/></g>`; };
+  const leg = side => legSvg(worn, side, trousers, { preview });
   const seat = sitting ? 'translateY(30px)' : 'none';
   return `<g class="st-actor role-${esc(member.role)}${speaking ? ' is-speaking' : ''}" data-actor="${esc(member.id)}" data-avatar="${esc(Object.values(parts.avatar).join('.'))}" data-x="${pose.x}" data-y="${pose.y}" data-s="${pose.s}" data-posture="${pose.posture}" data-gesture="${esc(pose.gesture ?? '')}" data-visible="${pose.visible ? 1 : 0}" data-facing="${pose.facing}" data-path="${esc(JSON.stringify(pose.path ?? []))}" style="transform:translate(${pose.x}px,${pose.y}px) scale(${pose.s});${pose.visible ? '' : 'opacity:0'}">`
     + `<ellipse class="st-shadow" cx="0" cy="0" rx="52" ry="10" fill="#000" opacity=".28"/>`
     + `<g class="st-flip" style="transform:scaleX(${pose.facing})"><g class="st-body" style="transform:${seat}">`
     + `${leg('l')}${leg('r')}`
-    + `<path d="M-48 -167L-44 -104 44 -104 48 -167Z" fill="${jacket}"/><path d="M-44 -108H44" stroke="${shade(jacket, -0.5)}" stroke-width="5"/>`
+    + torsoSvg(worn, jacket, { preview })
     + `<g class="st-avatar" transform="translate(-60 -291)">${parts.figure}</g>`
     + (member.role === 'giocatore' && photoFace ? photoHead(uid) : '')
     + arm('l', angles.l) + arm('r', angles.r)
     + `</g></g></g>`;
 }
 const defsOf = parts => parts.map(part => part.defs).join('');
+// The WHOLE figure of an avatar on its own (the editor of the avatar, the shop's showcase): the same drawing as in the scenes, standing, in a small SVG of its own. The ordinary screens (home, profile,
+// cards) keep showing the bust of ui/avatar-svg.js: this one is only for the editor and the animations. `preview` draws the items the player has not bought yet (the shop shows them).
+export function avatarFullSvg(avatar, { size = 240, preview = false, label = 'Anteprima dell’avatar', className = '', crop = null } = {}) {
+  const a = normalizeAvatar(avatar);
+  const uid = `fig${hash(JSON.stringify(a)) % 99999}${preview ? 'p' : ''}`;
+  const parts = avatarParts(a, uid, { preview });
+  const pose = { x: 0, y: 0, s: 1, posture: 'stand', gesture: 'riposo', facing: 1, visible: true };
+  const inner = actorSvg({ id: 'preview', role: 'preview', avatar: a }, pose, uid, { preview });
+  const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
+  return `<svg class="avatar-full ${esc(className)}" data-avatar="${esc(avatarSignature(a))}" xmlns="http://www.w3.org/2000/svg" viewBox="${crop ?? '-90 -300 180 312'}" width="${crop ? size : Math.round(size * 180 / 312)}" height="${size}" ${a11y}>${parts.defs}<ellipse cx="0" cy="2" rx="62" ry="7" fill="#000" opacity=".22"/>${inner}</svg>`;
+}
 
 // ---------- the crowd ----------
 // Heads and shoulders seen from behind, in rows (the camera is behind the crowd, the stage in front of it), with raised arms, flags and signs. Deterministic from the seed.

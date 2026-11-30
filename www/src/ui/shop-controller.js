@@ -6,13 +6,15 @@ const FOCUSABLE = 'button:not([disabled]), [href], input, select, [tabindex]:not
 
 export function createShop({ service, careerLabel = () => null, openAccount = () => {}, doc = globalThis.document }) {
   let host = null, tab = 'adfree', opened = false, lastFocus = null;
-  const view = () => ({ tab, careerLabel: careerLabel() });
+  const looks = {};   // what the player tried on in the showcases of the packs: { pack: { field: id } }
+  const view = () => ({ tab, careerLabel: careerLabel(), looks });
   const draw = () => {
     if (!host || !opened) return;
-    const body = host.querySelector('.shop-body'), scroll = body?.scrollTop ?? 0, focused = doc.activeElement?.dataset?.shopTab;
+    const body = host.querySelector('.shop-body'), scroll = body?.scrollTop ?? 0, focused = doc.activeElement?.dataset?.shopTab, focusedLook = doc.activeElement?.dataset?.shopLook;
     host.innerHTML = renderShop(service.snapshot(), service, view());
     const next = host.querySelector('.shop-body'); if (next) next.scrollTop = scroll;
     if (focused) host.querySelector(`[data-shop-tab="${focused}"]`)?.focus({ preventScroll: true });
+    if (focusedLook) host.querySelector(`[data-shop-look="${focusedLook}"]`)?.focus({ preventScroll: true });
   };
   function ensureHost() {
     if (host) return host;
@@ -23,6 +25,8 @@ export function createShop({ service, careerLabel = () => null, openAccount = ()
       if (t === host || t.closest('[data-shop-close]')) return close();
       const tabButton = t.closest('[data-shop-tab]');
       if (tabButton) { tab = tabButton.dataset.shopTab; return draw(); }
+      const look = t.closest('[data-shop-look]');
+      if (look) { const [pack, field, id] = look.dataset.shopLook.split(':'); looks[pack] = { ...(looks[pack] ?? {}), [field]: id }; return draw(); }
       const buy = t.closest('[data-shop-buy]');
       if (buy) return void service.buy(buy.dataset.shopBuy, buy.dataset.shopOffer ?? null);
       const deliver = t.closest('[data-shop-deliver]');

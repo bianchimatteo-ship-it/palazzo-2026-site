@@ -6,6 +6,11 @@ export class AppodealAdsWeb {
     async showAd() { return { shown: false, rewarded: false, code: 'unavailable' }; }
     async showBanner() { return { shown: false, code: 'unavailable' }; }
     async hideBanner() { }
+    async prepareMrec() { return { ready: false, code: 'unavailable' }; }
+    async showMrec() { return { shown: false, code: 'unavailable' }; }
+    async moveMrec() { }
+    async hideMrec() { }
     async showPrivacyOptions() { return { canRequestAds: false, status: 'UNKNOWN', privacyOptionsRequired: false }; }
     async requestTracking() { return { status: 'unavailable' }; }
+    async resetConsentDebug() { return { ok: false, code: 'unavailable' }; }
 }
