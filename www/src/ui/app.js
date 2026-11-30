@@ -3479,14 +3479,14 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // iOS and the web: the same adapter, switched OFF (no plugin, mode 'off'): nothing is requested, no format is ever available
   const adMob = createAppodealAdapter({ config: androidApp ? resolveAppodeal(null, APPODEAL_MODE) : resolveAppodeal(null, 'off') });
   const adsManager = createAdsManager({ adapter: adMob, autoAdsSuppressed: () => entitlements.isAdFree(), policy: () => adMob.ids.interstitialPolicy, ...(androidApp ? { pages: APPODEAL_BANNER_PAGES, bannerMinGapMs: APPODEAL_BANNER.minGapMs, bannerMaxSessionMs: APPODEAL_BANNER.maxSessionMs } : {}) });
-  // In-app purchases (Android: Google Play Billing through plugins/politicando-billing; the Worker verifies and grants everything). Entitlements are asked in ONE place (core/entitlements.js):
+  // In-app purchases (Android: Google Play Billing, iOS: StoreKit 2, both through plugins/politicando-billing; the Worker verifies and grants everything). Entitlements are asked in ONE place (core/entitlements.js):
   // Ad-Free switches the automatic ads off (ads-manager), Archive Plus adds 5 manual slots (core/storage.js), the wardrobe and accessories unlock the new avatar items (core/avatar.js).
   setPremiumGate(key => entitlements.has(key));
   setSlotBonus(() => entitlements.slotBonus());
   entitlements.load(currentAccount()?.username ?? null);
   const billing = createBillingService({
     plugin: globalThis.Capacitor?.Plugins?.PoliticandoBilling ?? { connect: async () => ({ ok: false }), queryProducts: async () => ({ products: [], unavailable: [] }), purchase: async () => ({ state: 'ERROR', purchases: [] }), queryPurchases: async () => ({ purchases: [] }), acknowledge: async () => ({ ok: false }), consume: async () => ({ ok: false }), openSubscriptions: async () => ({ ok: false }) },
-    api: accountApi, entitlements, store, account: currentAccount, native: androidApp, device: () => rewardsJournal.deviceId()
+    api: accountApi, entitlements, store, account: currentAccount, native: androidApp || nativePlatform === 'ios', storeName: nativePlatform === 'ios' ? 'apple' : 'google', device: () => rewardsJournal.deviceId()
   });
   const shopCareerLabel = () => { const st = store.getState(); if (!st.game || !st.career?.id) return null; const me = st.dataset?.politicians?.find(item => item.id === st.career.playerId); return me?.name ?? 'questa carriera'; };
   const shop = createShop({ service: billing, careerLabel: shopCareerLabel, openAccount: () => { menu.open = true; menu.view = 'account'; account.mode = 'login'; render(store.getState(), store.getLastSaved()); } });

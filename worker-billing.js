@@ -13,7 +13,8 @@
 // Tokens: a purchase token is NEVER stored or logged: only its SHA-256 hash is (it identifies the purchase and cannot be used to call Google). A token belongs to ONE account.
 // Funds: the credit is written to credit_ledger (one row per purchase, UNIQUE token_hash) as `pending`; the game applies it to a career, saves, and only then confirms (`delivered`). A refund of a
 // credit not yet delivered cancels it; a refund of one already delivered subtracts nothing (the funds may have been spent or transferred): it is only flagged (refunded_at).
-import { PRODUCTS, KIND, getProduct, fundsLedgerId } from './src/data/billing-catalog.js';
+import { PRODUCTS, KIND, getProduct, fundsLedgerId, APPLE_BUNDLE_ID, STORE_APPLE, resolveStoreProduct } from './src/data/billing-catalog.js';
+import { APPLE_APP_ID, appleAccountToken, appleHash, appleKeyOf, appleConfigured, authoritative, checkTransaction, normalizeApple, verifyAppleJws } from './worker-billing-apple.js';
 
 const STORE = 'google';
 const DEFAULT_PACKAGE = 'it.matteobianchi.politicando2026';   // the ANDROID applicationId (android/app/build.gradle); the iOS bundle id is another one
@@ -29,7 +30,11 @@ export const BILLING_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS entitlements (user_id TEXT NOT NULL, entitlement TEXT NOT NULL, active INTEGER NOT NULL, source_token_hash TEXT, expires_at INTEGER, state TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, entitlement))',
   'CREATE TABLE IF NOT EXISTS credit_ledger (ledger_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, product_id TEXT NOT NULL, amount INTEGER NOT NULL, state TEXT NOT NULL, career_id TEXT, device_id TEXT, created_at TEXT NOT NULL, delivered_at TEXT, refunded_at TEXT)',
   'CREATE INDEX IF NOT EXISTS credit_ledger_user ON credit_ledger (user_id, state)',
-  'CREATE TABLE IF NOT EXISTS billing_events (message_id TEXT PRIMARY KEY, received_at TEXT NOT NULL, kind TEXT, token_hash TEXT, result TEXT)'
+  'CREATE TABLE IF NOT EXISTS billing_events (message_id TEXT PRIMARY KEY, received_at TEXT NOT NULL, kind TEXT, token_hash TEXT, result TEXT)',
+  // 0012 (migrations/0012_billing_apple.sql, same text): what the Apple side adds to a purchase (its row in `purchases` has store = 'apple'): the transaction ids, the environment and the signing time of the last
+  // event applied (so that a notification that arrives late or out of order never overwrites a newer state).
+  'CREATE TABLE IF NOT EXISTS purchase_apple (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, original_transaction_id TEXT NOT NULL, transaction_id TEXT NOT NULL, environment TEXT NOT NULL, product_id TEXT NOT NULL, last_signed_at INTEGER, updated_at TEXT NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS purchase_apple_user ON purchase_apple (user_id)'
 ];
 
 const toHex = buffer => [...new Uint8Array(buffer)].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -102,18 +107,18 @@ async function setEntitlement(db, userId, key, { active, tokenHashValue, expires
 export const entitlementLive = (row, now = Date.now()) => Boolean(row?.active) && (row.expires_at == null || row.expires_at > now || row.state === 'IN_GRACE_PERIOD');
 
 // Records what Google says and applies it: purchases row, entitlement or funds credit. Called by /verify, /restore and the notifications. Returns { status, ... }.
-export async function applyPurchase(env, db, userId, product, token, hash, google, { now = Date.now() } = {}) {
+export async function applyPurchase(env, db, userId, product, token, hash, google, { now = Date.now(), store = STORE } = {}) {
   const at = new Date(now).toISOString();
   const existing = await db.prepare('SELECT user_id AS userId, state, acknowledged, consumed FROM purchases WHERE token_hash = ?').bind(hash).first();
   if (existing && existing.userId !== userId) return { status: 'owned-by-other' };
-  const ref = await accountRef(userId);
+  const ref = store === STORE_APPLE ? await appleAccountToken(userId) : await accountRef(userId);
   if (google.accountRef && google.accountRef !== ref) return { status: 'account-mismatch' };
   const state = google.state;
   const expiresAt = google.expiresAt ?? null;
   if (!existing) {
     // INSERT OR IGNORE: two requests with the same token record one row; the account that got there first owns the token.
     await db.prepare('INSERT OR IGNORE INTO purchases (token_hash, user_id, product_id, kind, store, order_id, state, acknowledged, consumed, expires_at, auto_renewing, base_plan, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(hash, userId, product.id, product.kind, STORE, google.orderId, state, google.acknowledged ? 1 : 0, google.consumed ? 1 : 0, expiresAt, google.autoRenewing == null ? null : google.autoRenewing ? 1 : 0, google.basePlan, at, at).run();
+      .bind(hash, userId, product.id, product.kind, store, google.orderId, state, google.acknowledged ? 1 : 0, google.consumed ? 1 : 0, expiresAt, google.autoRenewing == null ? null : google.autoRenewing ? 1 : 0, google.basePlan, at, at).run();
     const owner = await db.prepare('SELECT user_id AS userId FROM purchases WHERE token_hash = ?').bind(hash).first();
     if (owner?.userId !== userId) return { status: 'owned-by-other' };
   } else {
@@ -143,7 +148,7 @@ export async function applyPurchase(env, db, userId, product, token, hash, googl
   }
   // Acknowledge (within 3 days or Google refunds it): done here, after the grant is recorded. The game consumes a funds purchase only after the credit is delivered.
   let acknowledged = Boolean(google.acknowledged || existing?.acknowledged);
-  if (google.entitled && !acknowledged) {
+  if (store === STORE && google.entitled && !acknowledged) {   // (Apple: the app finishes the transaction after this answer)
     try {
       const api = playApi(env);
       if (product.kind === KIND.SUBSCRIPTION) await api.acknowledgeSubscription(product.id, token); else await api.acknowledgeProduct(product.id, token);
@@ -167,7 +172,7 @@ async function overview(env, db, userId, now = Date.now()) {
     db.prepare('SELECT ledger_id AS ledgerId, amount, career_id AS careerId FROM credit_ledger WHERE user_id = ? AND state = \'delivered\' AND career_id IS NOT NULL ORDER BY delivered_at DESC LIMIT 200').bind(userId).all(),
     db.prepare('SELECT product_id AS productId, kind, state, expires_at AS expiresAt, auto_renewing AS autoRenewing, base_plan AS basePlan, created_at AS at FROM purchases WHERE user_id = ? ORDER BY created_at DESC LIMIT 50').bind(userId).all()
   ]);
-  return { ok: true, purchasesEnabled: purchasesEnabled(env), accountRef: ref, entitlements: await entitlementsOf(db, userId, now), credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
+  return { ok: true, purchasesEnabled: purchasesEnabled(env), accountRef: ref, appleAccountToken: await appleAccountToken(userId), entitlements: await entitlementsOf(db, userId, now), credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
 }
 
 // ---------- RTDN: the OIDC token of the Pub/Sub push subscription ----------
@@ -231,9 +236,70 @@ async function handleRtdn(request, env, db, json) {
   return json(request, { ok: true });
 }
 
+// ---------- App Store Server Notifications V2 ----------
+// Authenticated by the signature itself (JWS with Apple's certificate chain), not by an account: a payload that does not verify is refused. Duplicates (same notificationUUID) are processed once; an event older than
+// the last applied one for the same purchase is recorded and ignored (out of order). Processing errors answer 5xx so that Apple retries.
+async function handleAppleNotification(request, env, db, json) {
+  let body = null; try { body = await request.json(); } catch { return json(request, { error: 'Richiesta non valida.' }, 400); }
+  let payload;
+  try { payload = await verifyAppleJws(body?.signedPayload, env); } catch { return json(request, { error: 'Non autorizzato.' }, 401); }
+  const data = payload.data ?? {};
+  if (data.bundleId !== (env.APPLE_BUNDLE_ID || APPLE_BUNDLE_ID) || (data.appAppleId && String(data.appAppleId) !== String(env.APPLE_APP_ID || APPLE_APP_ID))) return json(request, { error: 'Applicazione non valida.' }, 400);
+  const uuid = String(payload.notificationUUID ?? '').slice(0, 80);
+  if (!uuid) return json(request, { error: 'Notifica non valida.' }, 400);
+  const at = new Date().toISOString(), id = `apple:${uuid}`;
+  const fresh = await db.prepare('INSERT OR IGNORE INTO billing_events (message_id, received_at, kind, token_hash, result) VALUES (?, ?, ?, ?, ?)').bind(id, at, 'apple', null, 'received').run();
+  if (!(fresh?.meta?.changes > 0)) return json(request, { ok: true, duplicate: true });
+  const done = async (result, hash = null) => { await db.prepare('UPDATE billing_events SET token_hash = ?, result = ? WHERE message_id = ?').bind(hash, result, id).run(); return json(request, { ok: true }); };
+  if (!data.signedTransactionInfo) return done('ignored');   // TEST and notifications without a transaction
+  try {
+    let tx;
+    try { tx = await checkTransaction(env, data.signedTransactionInfo); } catch { return done('ignored'); }   // not one of our products
+    const renewal = data.signedRenewalInfo ? await verifyAppleJws(data.signedRenewalInfo, env) : null;
+    const hash = await appleHash(appleKeyOf(tx));
+    const row = await db.prepare('SELECT user_id AS userId FROM purchases WHERE token_hash = ? AND store = ?').bind(hash, STORE_APPLE).first();
+    if (!row) return done('unknown-purchase', hash);   // not verified by an account yet: the app will send it
+    const meta = await db.prepare('SELECT last_signed_at AS last FROM purchase_apple WHERE token_hash = ?').bind(hash).first();
+    const signedAt = Number(payload.signedDate) || Date.now();
+    if (meta?.last && signedAt < meta.last) return done('stale', hash);
+    let google = normalizeApple(tx, { renewal, notificationType: payload.notificationType, subtype: payload.subtype });
+    const refund = payload.notificationType === 'REFUND' || payload.notificationType === 'REVOKE';
+    if (!refund && appleConfigured(env) && resolveStoreProduct(STORE_APPLE, tx.productId).product.kind === KIND.SUBSCRIPTION) {
+      try { const auth = await authoritative(env, tx); google = normalizeApple(auth.tx, { renewal: auth.renewal, status: auth.status, notificationType: payload.notificationType, subtype: payload.subtype }); } catch { /* the signed notification is itself authoritative */ }
+    }
+    const { product } = resolveStoreProduct(STORE_APPLE, tx.productId);
+    const applied = await applyPurchase(env, db, row.userId, product, null, hash, google, { store: STORE_APPLE });
+    await saveAppleMeta(db, row.userId, hash, tx, signedAt);
+    return done(applied.status, hash);
+  } catch (error) {
+    await db.prepare('UPDATE billing_events SET result = ? WHERE message_id = ?').bind(`error:${error?.code ?? 'unknown'}`, id).run();
+    return json(request, { error: 'Elaborazione non riuscita.' }, 500);
+  }
+}
+
 // ---------- routes ----------
 const FAIL = { 'owned-by-other': [409, 'Questo acquisto appartiene a un altro account.'], 'account-mismatch': [409, 'Questo acquisto è stato fatto con un altro account.'] };
+async function verifyApple(env, db, account, item) {
+  const productId = String(item?.productId ?? '');
+  if (!appleConfigured(env)) return { http: 502, body: { error: 'Verifica dell’acquisto non disponibile: riprova più tardi.', code: 'not-configured' } };   // fail closed: no authoritative answer, no grant
+  let tx, fresh;
+  try { tx = await checkTransaction(env, item?.signedTransaction, { productId }); } catch { return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } }; }
+  try { fresh = await authoritative(env, tx); }
+  catch (error) { return error?.code === 'not-found' ? { http: 404, body: { error: 'Acquisto non trovato su App Store.', code: 'not-found' } } : { http: 502, body: { error: 'Verifica dell’acquisto non disponibile: riprova più tardi.', code: 'unavailable' } }; }
+  if (fresh.tx.productId !== tx.productId || fresh.tx.originalTransactionId !== tx.originalTransactionId) return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } };
+  const { product } = resolveStoreProduct(STORE_APPLE, tx.productId);
+  const hash = await appleHash(appleKeyOf(fresh.tx));
+  const applied = await applyPurchase(env, db, account.id, product, null, hash, normalizeApple(fresh.tx, { renewal: fresh.renewal, status: fresh.status }), { store: STORE_APPLE });
+  if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status } };
+  await saveAppleMeta(db, account.id, hash, fresh.tx, Number(fresh.tx.signedDate) || Date.now());
+  return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: false, credit: applied.credit, acknowledged: true } };
+}
+async function saveAppleMeta(db, userId, hash, tx, signedAt) {
+  await db.prepare('INSERT INTO purchase_apple (token_hash, user_id, original_transaction_id, transaction_id, environment, product_id, last_signed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(token_hash) DO UPDATE SET transaction_id = excluded.transaction_id, last_signed_at = MAX(COALESCE(purchase_apple.last_signed_at, 0), COALESCE(excluded.last_signed_at, 0)), updated_at = excluded.updated_at WHERE purchase_apple.user_id = excluded.user_id')
+    .bind(hash, userId, String(tx.originalTransactionId), String(tx.transactionId), tx.environment, tx.productId, signedAt, new Date().toISOString()).run();
+}
 async function verifyOne(request, env, db, account, json, item) {
+  if (item?.store === STORE_APPLE) return verifyApple(env, db, account, item);
   const productId = String(item?.productId ?? ''), token = String(item?.purchaseToken ?? '');
   const product = SKU_RE.test(productId) ? getProduct(productId) : null;
   if (!product || !TOKEN_RE.test(token)) return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } };
@@ -252,6 +318,7 @@ export async function handleBilling(request, env, url, { json, accountOf, ensure
   await ensureSchema(db);
   const path = url.pathname.replace(/\/+$/, '');
   if (path === '/api/billing/rtdn' && request.method === 'POST') return handleRtdn(request, env, db, json);
+  if (path === '/api/billing/apple/notifications' && request.method === 'POST') return handleAppleNotification(request, env, db, json);
   const account = await accountOf(db, request);
   if (!account) return json(request, { error: 'Accedi al tuo account per gli acquisti.', code: 'login' }, 401);
   if (path === '/api/billing/entitlements' && request.method === 'GET') return json(request, await overview(env, db, account.id));

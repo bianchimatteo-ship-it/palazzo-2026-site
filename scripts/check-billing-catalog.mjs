@@ -54,4 +54,18 @@ ok('module has no imports and works with the game and Worker import styles', () 
   assert.ok(!/^\s*import\s|\brequire\(|\bdocument\b|\bwindow\b|\blocalStorage\b/m.test(source.replace(/\/\/.*$/gm, '')));
   assert.deepEqual([...plain.PRODUCT_IDS], [...PRODUCT_IDS]);
 });
+const { STORE_APPLE, STORE_GOOGLE, APPLE_ADFREE, STORE_PRODUCT_IDS, resolveStoreProduct, storeIdFor, storeProductIds, APPLE_BUNDLE_ID } = mod;
+ok('store ids: the seven single purchases are the same on both stores, Ad-Free is one product (Google) or four (Apple)', () => {
+  assert.equal(APPLE_BUNDLE_ID, 'it.politicando2026.app');
+  assert.deepEqual(Object.values(APPLE_ADFREE), ['politicando_adfree_weekly', 'politicando_adfree_monthly', 'politicando_adfree_six_months', 'politicando_adfree_yearly']);
+  assert.equal(storeProductIds(STORE_APPLE).length, 11); assert.equal(storeProductIds(STORE_GOOGLE).length, 8);
+  assert.equal(new Set(STORE_PRODUCT_IDS.apple).size, 11);
+  for (const p of PRODUCTS.filter(item => item.id !== 'politicando_adfree')) { assert.ok(STORE_PRODUCT_IDS.apple.includes(p.id) && STORE_PRODUCT_IDS.google.includes(p.id)); assert.equal(resolveStoreProduct('apple', p.id).product, p); assert.equal(resolveStoreProduct('google', p.id).product, p); }
+});
+ok('every Apple Ad-Free product grants the same entitlement as the Google subscription, with its base plan', () => {
+  for (const [plan, id] of Object.entries(APPLE_ADFREE)) { const hit = resolveStoreProduct('apple', id); assert.equal(hit.product.id, 'politicando_adfree'); assert.equal(hit.product.entitlement, 'adfree'); assert.equal(hit.basePlan, plan); assert.equal(storeIdFor('apple', 'politicando_adfree', plan), id); assert.ok(AD_FREE.basePlans.some(b => b.id === plan)); }
+  assert.equal(resolveStoreProduct('google', 'politicando_adfree').basePlan, null); assert.equal(storeIdFor('google', 'politicando_adfree', 'weekly'), 'politicando_adfree');
+  assert.equal(resolveStoreProduct('google', 'politicando_adfree_weekly'), null); assert.equal(resolveStoreProduct('apple', 'politicando_adfree'), null); assert.equal(resolveStoreProduct('apple', 'politicando_funds_2000'), null);
+  assert.equal(storeIdFor('apple', 'politicando_funds_6000'), 'politicando_funds_6000'); assert.equal(storeIdFor('apple', 'politicando_adfree', 'daily'), null);
+});
 console.log(`billing catalogue: ${n} checks passed`);

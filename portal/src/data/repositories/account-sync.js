@@ -340,6 +340,6 @@ export const claimAdRewardForDevice = (id, careerId, device, platform = null, re
 export const claimCommunityReward = (reward, careerId, device = null) => call(`/api/account/rewards/community/${encodeURIComponent(reward)}`, { method: 'POST', body: { ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}) } });
 // In-app purchases (worker-billing.js). The Worker verifies every purchase with Google Play; the game only sends tokens and shows the answer.
 export const billingOverview = () => call('/api/billing/entitlements');
-export const billingVerify = (productId, purchaseToken) => call('/api/billing/verify', { method: 'POST', timeout: 20000, body: { productId, purchaseToken } });
+export const billingVerify = (productId, purchaseToken, store = null) => call('/api/billing/verify', { method: 'POST', timeout: 20000, body: store === 'apple' ? { store, productId, signedTransaction: purchaseToken } : { productId, purchaseToken } });
 export const billingRestore = purchases => call('/api/billing/restore', { method: 'POST', timeout: 30000, body: { purchases } });
 export const billingAck = (ledgerId, careerId, device = null) => call('/api/billing/credits/ack', { method: 'POST', body: { ledgerId, ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device } : {}) } });

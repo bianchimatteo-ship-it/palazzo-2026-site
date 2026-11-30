@@ -146,7 +146,7 @@ assert.match(settings, /include ':politicando-appodeal-ads'/, 'android/capacitor
 assert.match(await read('android/app/capacitor.build.gradle'), /project\(':politicando-appodeal-ads'\)/, 'android/app/capacitor.build.gradle: l’app dipende dal plugin (esegui «npx cap sync android»).');
 assert.match(await read('android/build.gradle'), /artifactory\.appodeal\.com\/appodeal/);
 const manifest = await read('plugins/appodeal-ads/android/src/main/AndroidManifest.xml'); assert.match(manifest, /ACCESS_FINE_LOCATION" tools:node="remove"/); assert.match(manifest, /ACCESS_COARSE_LOCATION" tools:node="remove"/);
-const cap = JSON.parse(await read('capacitor.config.json')); assert.deepEqual(cap.android.includePlugins, ['politicando-appodeal-ads', 'politicando-billing']); assert.deepEqual(cap.ios.includePlugins, [], 'iOS invariato.');
+const cap = JSON.parse(await read('capacitor.config.json')); assert.deepEqual(cap.android.includePlugins, ['politicando-appodeal-ads', 'politicando-billing']); assert.deepEqual(cap.ios.includePlugins, ['politicando-billing'], 'iOS invariato.');
 lines.push('sorgenti native: SDK 4.4.0, placement default, consenso prima dell’init, premio solo da onRewardedVideoFinished, nessun dato del giocatore, nessun AdMob/Meta/InMobi, permessi di posizione rimossi, iOS invariato');
 console.log(`Appodeal Android (fake plugin, nessun annuncio mostrato): ${lines.join(' · ')}.`);
 console.log('Non verificato qui: visualizzazione di banner, interstitial e rewarded su dispositivo, form di consenso reale, prima impression nel dashboard.');

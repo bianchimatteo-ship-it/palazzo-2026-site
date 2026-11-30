@@ -592,6 +592,7 @@ async function deleteAccountData(db, userId) {
     db.prepare('DELETE FROM entitlements WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM credit_ledger WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM purchases WHERE user_id = ?').bind(userId),
+    db.prepare('DELETE FROM purchase_apple WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM users WHERE id = ?').bind(userId)
   ]);
   // the table of the notices exists only once the retention has run (it never does while it is off): nothing to delete when it is not there

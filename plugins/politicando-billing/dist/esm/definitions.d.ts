@@ -37,6 +37,10 @@ export interface PurchaseInfo {
     state: PurchaseState;
     acknowledged: boolean;
     autoRenewing?: boolean;
+    /** Apple only: the id of this transaction (finishes it) and of the original one. `purchaseToken` is then the signed transaction (JWS). */
+    transactionId?: string;
+    originalTransactionId?: string;
+    store?: 'apple';
 }
 export interface PurchaseResult {
     state: PurchaseState;
@@ -57,7 +61,7 @@ export interface PoliticandoBillingPlugin {
         unavailable: string[];
         code?: string;
     }>;
-    /** Starts the purchase flow. `accountRef` is the obfuscated account id (from the Worker). Resolves when the flow ends: PURCHASED, PENDING (not granted), CANCELED or ERROR. */
+    /** Starts the purchase flow. `accountRef` is the obfuscated account id (Google) or the appAccountToken UUID (Apple), from the Worker. Resolves when the flow ends: PURCHASED, PENDING (not granted), CANCELED or ERROR. */
     purchase(options: {
         productId: string;
         type: ProductType;
@@ -77,8 +81,14 @@ export interface PoliticandoBillingPlugin {
     }>;
     /** Consumes a funds purchase so that it can be bought again: only after the credit is delivered. */
     consume(options: {
-        purchaseToken: string;
+        purchaseToken?: string;
+        transactionId?: string;
     }): Promise<{
+        ok: boolean;
+        code?: string;
+    }>;
+    /** Apple: refreshes the entitlements from the App Store (AppStore.sync) before queryPurchases. */
+    sync?(): Promise<{
         ok: boolean;
         code?: string;
     }>;

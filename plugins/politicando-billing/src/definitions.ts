@@ -35,6 +35,10 @@ export interface PurchaseInfo {
   state: PurchaseState;
   acknowledged: boolean;
   autoRenewing?: boolean;
+  /** Apple only: the id of this transaction (finishes it) and of the original one. `purchaseToken` is then the signed transaction (JWS). */
+  transactionId?: string;
+  originalTransactionId?: string;
+  store?: 'apple';
 }
 export interface PurchaseResult { state: PurchaseState; purchases: PurchaseInfo[]; code?: string }
 
@@ -43,13 +47,15 @@ export interface PoliticandoBillingPlugin {
   connect(): Promise<{ ok: boolean; code?: string }>;
   /** Prices and availability, from Google Play. A product that Play does not return is in `unavailable`. */
   queryProducts(options: { products: ProductQuery[] }): Promise<{ products: StoreProduct[]; unavailable: string[]; code?: string }>;
-  /** Starts the purchase flow. `accountRef` is the obfuscated account id (from the Worker). Resolves when the flow ends: PURCHASED, PENDING (not granted), CANCELED or ERROR. */
+  /** Starts the purchase flow. `accountRef` is the obfuscated account id (Google) or the appAccountToken UUID (Apple), from the Worker. Resolves when the flow ends: PURCHASED, PENDING (not granted), CANCELED or ERROR. */
   purchase(options: { productId: string; type: ProductType; offerToken?: string; accountRef: string }): Promise<PurchaseResult>;
   /** The purchases Google Play still lists for this account (to restore and reconcile). */
   queryPurchases(): Promise<{ purchases: PurchaseInfo[]; code?: string }>;
   acknowledge(options: { purchaseToken: string }): Promise<{ ok: boolean; code?: string }>;
   /** Consumes a funds purchase so that it can be bought again: only after the credit is delivered. */
-  consume(options: { purchaseToken: string }): Promise<{ ok: boolean; code?: string }>;
+  consume(options: { purchaseToken?: string; transactionId?: string }): Promise<{ ok: boolean; code?: string }>;
+  /** Apple: refreshes the entitlements from the App Store (AppStore.sync) before queryPurchases. */
+  sync?(): Promise<{ ok: boolean; code?: string }>;
   /** Opens the subscription management page of Google Play. */
   openSubscriptions(options?: { productId?: string }): Promise<{ ok: boolean }>;
   addListener(event: 'purchasesUpdated', listener: (result: PurchaseResult) => void): Promise<{ remove: () => Promise<void> }>;

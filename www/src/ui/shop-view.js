@@ -47,10 +47,10 @@ function adFreeSection(snap, service) {
       ${buyButton(AD_FREE.id, why, { offer: offer?.offerToken ?? null, label: owned ? 'Cambia piano' : 'Scegli' })}</article>`;
   }).join('');
   return `<section class="shop-section" aria-labelledby="shop-adfree-h"><div class="shop-hero-card"><span class="shop-crown">${glyph('shield', 26)}</span><div><h3 id="shop-adfree-h">Ad-Free</h3><p>Gioca senza pubblicità automatica. I video con premio restano disponibili, se vuoi, per i bonus e i fondi.</p>
-    <ul class="shop-list"><li>Niente banner durante la partita</li><li>Niente annunci a schermo intero tra una settimana e l’altra</li><li>Vale su tutti i tuoi dispositivi Android con lo stesso account</li></ul></div></div>
+    <ul class="shop-list"><li>Niente banner durante la partita</li><li>Niente annunci a schermo intero tra una settimana e l’altra</li><li>Vale su tutti i tuoi dispositivi con lo stesso account</li></ul></div></div>
     ${owned ? `<p class="shop-status">${snap.entitlements.adfree.expiresAt ? `<span>Ad-Free attivo fino al ${esc(dateText(snap.entitlements.adfree.expiresAt))}.</span>` : '<span>Ad-Free attivo.</span>'} <button type="button" class="shop-link" data-shop-manage>Gestisci l’abbonamento</button></p>` : ''}
     <div class="shop-grid shop-plans">${plans}</div>
-    <p class="shop-fine shop-fine-center">Rinnovo automatico. Annulli quando vuoi da Google Play.</p></section>`;
+    <p class="shop-fine shop-fine-center">${snap.store === 'apple' ? 'Rinnovo automatico. Annulli quando vuoi dalle impostazioni dell’App Store.' : 'Rinnovo automatico. Annulli quando vuoi da Google Play.'}</p></section>`;
 }
 
 function fundsSection(snap, service, careerLabel) {
@@ -83,13 +83,13 @@ function archiveSection(snap, service) {
 function personalizationSection(snap, service) {
   const block = (id, field, title, text) => {
     const item = getProduct(id), details = snap.products[id], why = service.reason(id), recommended = RECOMMENDED.personalizzazione === id;
-    const previews = PREMIUM_OPTIONS[field].filter(option => option.id !== 'nessuno').map(option => `<figure class="shop-preview">${avatarSvg({ ...SAMPLE, [field]: option.id }, { size: 92, label: '', focus: true, preview: true, crop: '12 34 96 90' })}<figcaption>${esc(option.label)}</figcaption></figure>`).join('');
+    const previews = PREMIUM_OPTIONS[field].filter(option => option.id !== 'nessuno').map(option => `<figure class="shop-preview${field === 'accessory' ? ' is-detail' : ''}">${avatarSvg({ ...SAMPLE, ...(field === 'accessory' ? { outfit: 'doppiopetto' } : {}), [field]: option.id }, { size: field === 'accessory' ? 104 : 92, label: '', focus: true, preview: true, crop: field === 'accessory' ? '24 78 72 46' : '12 34 96 90' })}<figcaption>${esc(option.label)}</figcaption></figure>`).join('');
     return `<article class="shop-card shop-wide${recommended ? ' is-recommended' : ''}">${recommended ? badge : ''}<h3>${esc(title)}</h3><p class="shop-lead">${esc(text)}</p><div class="shop-previews">${previews}</div>
       ${priceBlock(details?.formattedPrice, why, 'una tantum')}${buyButton(item.id, why)}</article>`;
   };
   return `<section class="shop-section" aria-label="Personalizzazione"><p class="shop-lead">Contenuti nuovi per il tuo avatar. Tutte le personalizzazioni che già conosci restano gratuite.</p>
-    ${block('politicando_wardrobe_presidential', 'outfit', PREMIUM_LABELS.outfit, 'Completi e abiti istituzionali: doppiopetto, gessato, abito presidenziale, tight di cerimonia e giacca con fascia tricolore.')}
-    ${block('politicando_accessories', 'accessory', PREMIUM_LABELS.accessory, 'Spille, medaglie, cravatte e pochette per completare il tuo stile.')}</section>`;
+    ${block('politicando_wardrobe_presidential', 'outfit', PREMIUM_LABELS.outfit, 'Completi e abiti istituzionali: doppiopetto, gessato, abito presidenziale, tight di cerimonia, fascia tricolore, smoking, completo diplomatico, abito chiaro, giacca con spalline e giacca sartoriale.')}
+    ${block('politicando_accessories', 'accessory', PREMIUM_LABELS.accessory, 'Spille, medaglie, distintivi, cravatte e pochette per completare il tuo stile.')}</section>`;
 }
 
 // «Attivo · piano semestrale · si rinnova il 5 maggio 2027»: one phrase for each combination, so that it can be translated as a whole
@@ -111,7 +111,7 @@ function purchasesSection(snap) {
     <button type="button" class="shop-buy" data-shop-tab="adfree">Esplora il negozio</button><button type="button" class="shop-link" data-shop-restore>Ripristina acquisti</button></div></section>`;
   return `<section class="shop-section" aria-labelledby="shop-mine-h"><h3 id="shop-mine-h" class="shop-h">I miei acquisti</h3><ul class="shop-owned-list">${items.map(([title, text]) => `<li class="is-on"><span>✓</span><div><strong>${esc(title)}</strong><small>${esc(text)}</small></div></li>`).join('')}</ul>
     <div class="shop-actions"><button type="button" class="shop-buy ghost" data-shop-restore>Ripristina acquisti</button>${ad?.active ? '<button type="button" class="shop-buy ghost" data-shop-manage>Gestisci l’abbonamento</button>' : ''}</div>
-    <p class="shop-fine">Gli acquisti sono legati al tuo account e vengono verificati con Google Play.</p></section>`;
+    <p class="shop-fine">${snap.store === 'apple' ? 'Gli acquisti sono legati al tuo account e vengono verificati con l’App Store.' : 'Gli acquisti sono legati al tuo account e vengono verificati con Google Play.'}</p></section>`;
 }
 
 // `view`: { tab, careerLabel }. Returns the inside of the overlay.
@@ -119,7 +119,7 @@ export function renderShop(snap, service, view = {}) {
   const tab = SHOP_TABS.some(([id]) => id === view.tab) ? view.tab : 'adfree';
   const body = { adfree: () => adFreeSection(snap, service), fondi: () => fundsSection(snap, service, view.careerLabel), archivio: () => archiveSection(snap, service), personalizzazione: () => personalizationSection(snap, service), acquisti: () => purchasesSection(snap) }[tab]();
   const gate = snap.native && !snap.loggedIn ? '<div class="shop-gate" role="note"><p>Per acquistare serve un account: gli acquisti restano legati a te e li ritrovi su ogni dispositivo.</p><button type="button" class="shop-buy" data-shop-login>Accedi o crea un account</button></div>' : '';
-  const soon = !snap.native ? '<p class="shop-banner">Prezzi e acquisti disponibili nell’app Android</p>' : snap.loggedIn && !snap.purchasesEnabled ? '<p class="shop-banner">Acquisti non ancora attivi.</p>' : '';
+  const soon = !snap.native ? '<p class="shop-banner">Prezzi e acquisti disponibili nell’app Android e iOS</p>' : snap.loggedIn && !snap.purchasesEnabled ? '<p class="shop-banner">Acquisti non ancora attivi.</p>' : '';
   const note = snap.message ? `<p class="shop-notice is-${esc(snap.message.kind)}" role="status">${esc(snap.message.text)}</p>` : '';
   return `<div class="shop-sheet" role="dialog" aria-modal="true" aria-labelledby="shop-title" tabindex="-1">
     <header class="shop-head"><span class="shop-emblem">${glyph('bag', 24)}</span><div class="shop-head-text"><span class="shop-kicker">NEGOZIO</span><h2 id="shop-title">Politicando Store</h2></div><button type="button" class="shop-close" data-shop-close aria-label="Chiudi il negozio">×</button></header>

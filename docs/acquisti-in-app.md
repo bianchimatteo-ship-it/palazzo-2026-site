@@ -30,3 +30,19 @@ Rimborso: un credito non consegnato viene annullato; uno già consegnato non vie
 - Salvataggi **online**: invariati (12 per account, uno slot per carriera, senza distinzione manuale/automatico). Archivio Plus oggi vale solo per gli slot manuali locali.
 - Testi del menu «fino a 5 salvataggi» non cambiano con Archivio Plus (sono coppie di traduzione IT/EN).
 - Billing Library 9.1.0 (ultima stabile su Google Maven al 29/11/2026, minSdk 23, Kotlin 2.2.10).
+
+
+## Apple (StoreKit 2) — aggiunto il 30/11/2026
+- **App iOS:** plugin Capacitor `plugins/politicando-billing/ios` (Swift, StoreKit 2, iOS 15+, nessuna dipendenza esterna): `Product.products`, `displayPrice`, `purchase` con `appAccountToken`, `Transaction.updates/currentEntitlements/unfinished`, `AppStore.sync()`, `showManageSubscriptions`, `finish()` solo dopo la conferma del Worker. Una transazione non verificata non viene mai restituita come acquisto. Compilato con `xcodebuild` (simulatore, senza firma).
+- **Mappatura degli ID** (`src/data/billing-catalog.js`): i sette acquisti singoli hanno lo stesso ID su Apple e Google. Ad-Free: Google = `politicando_adfree` con i base plan `weekly|monthly|six-months|yearly`; Apple = quattro prodotti del gruppo «Politicando Ad-Free» (`politicando_adfree_weekly|_monthly|_six_months|_yearly`), tutti con l'entitlement `adfree`. I prezzi sono sempre quelli restituiti dallo store.
+- **Worker** (`worker-billing-apple.js`, integrato in `worker-billing.js`): verifica del JWS con catena di certificati fino ad Apple Root CA - G3 (ancorata, SHA-256 `63343ABF…3E9179`), controllo di bundle ID `it.politicando2026.app`, prodotto, ambiente (Sandbox e Production; mai Xcode), `appAccountToken`; stato autorevole dalla App Store Server API; `POST /api/billing/apple/notifications` (App Store Server Notifications V2: firma, deduplica per `notificationUUID`, eventi fuori ordine ignorati, rinnovi, grace, scadenze, rimborsi, revoche). Migrazione additiva `migrations/0012_billing_apple.sql` (`purchase_apple`).
+- **Segreti Cloudflare (non nel repository):** `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_PRIVATE_KEY` (testo del file .p8). Senza di essi la verifica Apple risponde 502 e non concede nulla (fail closed).
+- **Fondi Apple:** ledger identico a Google con ID per store (`iap-funds-` + hash di `apple|<transactionId>`); i consumabili Apple non si ripristinano da soli: i fondi già verificati si recuperano dal ledger dell'account.
+
+### Da configurare ancora (non verificabile da qui)
+**App Store Connect** (gli 11 prodotti risultano già creati dal titolare: ID attesi sopra, non verificati da questo ambiente):
+- URL delle notifiche Server V2 (Sandbox e Production): `https://<worker>/api/billing/apple/notifications`.
+- Chiave In-App Purchase (Issuer ID, Key ID, file .p8) da caricare come Cloudflare Secrets.
+- Accordo «Paid Applications», dati fiscali e bancari; capability In-App Purchase sull'App ID; prodotti allegati alla versione per la revisione.
+**Google Play Console:** prodotto in abbonamento `politicando_adfree` con base plan `weekly` 0,69 €, `monthly` 1,49 €, `six-months` 4,99 €, `yearly` 8,99 €; prodotti singoli `politicando_funds_6000` 0,99 €, `_15000` 1,99 €, `_40000` 3,99 €, `_100000` 6,99 €, `politicando_archive_plus` 1,49 €, `politicando_wardrobe_presidential` 1,99 €, `politicando_accessories` 0,99 €; service account, Pub/Sub RTDN, profilo commerciante. Nulla di questo è stato verificato né creato.
+**Legale/commerciale (bloccante per attivare i pagamenti):** titolarità commerciale, profilo commerciante, contratti, informazioni fiscali e coordinate bancarie; Privacy Policy e Termini con gli acquisti in-app. `BILLING_PURCHASES_ENABLED` resta `false`.

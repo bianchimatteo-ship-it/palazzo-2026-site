@@ -1,13 +1,13 @@
-// The shop's engine: products and LOCALIZED prices from Google Play (through the native plugin), purchases, restore, delivery of the funds credit and the entitlements of the account.
-// It never grants anything by itself: a purchase counts only after the Worker verified it with Google Play (worker-billing.js). Prices are never written in the game: no price is shown for a product
-// that Google Play did not return (the shop says «Disponibile prossimamente»).
+// The shop's engine for BOTH stores (Google Play Billing on Android, StoreKit 2 on iOS, through the same native plugin contract): products and LOCALIZED prices from the store, purchases, restore, delivery of the funds credit and the entitlements of the account.
+// It never grants anything by itself: a purchase counts only after the Worker verified it with the store (worker-billing.js, worker-billing-apple.js). Prices are never written in the game: no price is shown for a product
+// that the store did not return (the shop says «Disponibile prossimamente»). Both stores are reduced to the same model: the logical catalogue (billing-catalog.js) and the same entitlements; only the store ids differ
+// (Apple sells Ad-Free as four products of one group, Google as one product with four base plans: here they become the same four plans).
 // Funds, in order: (1) the Worker verifies the purchase and writes the credit in its ledger (`pending`); (2) the player chooses to apply it to the career that is open; (3) the credit is booked in the career
 // and saved; (4) the Worker is told it was delivered; (5) ONLY THEN the purchase is consumed (so it can be bought again). An interruption at any point is safe: the id of the credit is kept in the
 // save and on the device, the next attempt recognises it and goes on from the step it was at.
-import { PRODUCTS, KIND, PRODUCT_IDS, getProduct, AD_FREE } from '../billing-catalog.js?v=20261126-3';
+import { KIND, PRODUCT_IDS, getProduct, AD_FREE, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261126-3';
 
 const DELIVERY_KEY = 'politicando.funds-delivery.v1';
-const typeOf = product => (product.kind === KIND.SUBSCRIPTION ? 'subs' : 'inapp');
 const readMap = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(DELIVERY_KEY) ?? 'null'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
 const writeMap = value => { try { globalThis.localStorage?.setItem(DELIVERY_KEY, JSON.stringify(value)); } catch { /* memory only */ } };
 // The same formula as worker-billing.js (tokenHash): the id of a credit is derived from the purchase token without ever storing or sending the token for it.
@@ -16,6 +16,9 @@ export async function purchaseHash(token) {
   return [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 export const ledgerIdOf = async token => `iap-funds-${await purchaseHash(token)}`;
+// The id of the credit of a funds purchase, per store: Google from the purchase token, Apple from the transaction id (every consumable transaction is its own purchase). Same formulas as the Worker.
+async function sha256Hex(text) { const bytes = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))); return [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join(''); }
+export const ledgerIdOfPurchase = async (item, store = STORE_GOOGLE) => (store === STORE_APPLE ? `iap-funds-${await sha256Hex(`apple|${item.transactionId}`)}` : ledgerIdOf(item.purchaseToken));
 
 const MESSAGES = {
   login: 'Accedi o crea un account per acquistare: gli acquisti restano legati al tuo account.',
@@ -30,28 +33,44 @@ const MESSAGES = {
   granted: 'Acquisto completato.'
 };
 
-export function createBillingService({ plugin, api, entitlements, store, account, native = true, device = () => null, now = () => Date.now() }) {
+export function createBillingService({ plugin, api, entitlements, store, account, native = true, storeName = STORE_GOOGLE, device = () => null, now = () => Date.now() }) {
+  const apple = storeName === STORE_APPLE;
+  const words = text => (apple ? text.replace('questo account Google Play', 'questo Apple ID').replace('Google Play', 'App Store') : text);
   const listeners = new Set();
-  let state = { native, loggedIn: false, loaded: false, loading: false, purchasesEnabled: false, accountRef: null, products: {}, unavailable: [], credits: [], deliveries: [], purchases: [], busy: null, message: null };
+  let state = { native, store: storeName, appleAccountToken: null, loggedIn: false, loaded: false, loading: false, purchasesEnabled: false, accountRef: null, products: {}, unavailable: [], credits: [], deliveries: [], purchases: [], busy: null, message: null };
   const emit = () => { for (const fn of listeners) { try { fn(snapshot()); } catch { /* a view never breaks the service */ } } };
   const patch = next => { state = { ...state, ...next }; emit(); };
-  const say = (kind, text) => patch({ message: text ? { kind, text, at: now() } : null });
+  const say = (kind, text) => patch({ message: text ? { kind, text: words(text), at: now() } : null });
   const snapshot = () => ({ ...state, entitlements: entitlements.snapshot().entitlements });
   const loggedIn = () => Boolean(account());
 
+  // The store answers with ITS products; the game keeps the logical ones. On Apple the four Ad-Free products become the four plans (offers) of the one logical product, the offerToken being the App Store product id.
+  function toLogical(items) {
+    const out = {};
+    const plans = [];
+    for (const item of items ?? []) {
+      const hit = resolveStoreProduct(storeName, item.id);
+      if (!hit) continue;
+      if (apple && hit.basePlan) plans.push({ basePlanId: hit.basePlan, offerToken: item.id, formattedPrice: item.formattedPrice, priceMicros: item.priceMicros, currency: item.currency, billingPeriod: item.billingPeriod, autoRenewing: true });
+      else out[hit.product.id] = item;
+    }
+    if (plans.length) out[AD_FREE.id] = { id: AD_FREE.id, type: 'subs', title: 'Ad-Free', description: '', offers: AD_FREE.basePlans.map(plan => plans.find(item => item.basePlanId === plan.id)).filter(Boolean) };
+    return out;
+  }
   async function loadProducts() {
     if (!native) return;
     const connected = await plugin.connect().catch(() => ({ ok: false }));
     if (!connected?.ok) { patch({ products: {}, unavailable: [...PRODUCT_IDS] }); return; }
-    const out = await plugin.queryProducts({ products: PRODUCTS.map(item => ({ id: item.id, type: typeOf(item) })) }).catch(() => null);
-    patch({ products: Object.fromEntries((out?.products ?? []).map(item => [item.id, item])), unavailable: out?.unavailable ?? [...PRODUCT_IDS] });
+    const out = await plugin.queryProducts({ products: storeProductIds(storeName).map(id => ({ id, type: storeType(storeName, id) })) }).catch(() => null);
+    const products = toLogical(out?.products);
+    patch({ products, unavailable: PRODUCT_IDS.filter(id => !products[id]) });
   }
   async function loadOverview() {
     if (!loggedIn()) { entitlements.clear(); patch({ loggedIn: false, credits: [], deliveries: [], purchases: [], purchasesEnabled: false }); return false; }
     try {
       const overview = await api.billingOverview();
       entitlements.set(account().username, overview.entitlements);
-      patch({ loggedIn: true, purchasesEnabled: overview.purchasesEnabled === true, accountRef: overview.accountRef ?? null, credits: overview.credits ?? [], deliveries: overview.deliveries ?? [], purchases: overview.purchases ?? [] });
+      patch({ loggedIn: true, purchasesEnabled: overview.purchasesEnabled === true, accountRef: overview.accountRef ?? null, appleAccountToken: overview.appleAccountToken ?? null, credits: overview.credits ?? [], deliveries: overview.deliveries ?? [], purchases: overview.purchases ?? [] });
       return true;
     } catch { patch({ loggedIn: true }); return false; }   // offline: what is cached stays
   }
@@ -83,18 +102,24 @@ export function createBillingService({ plugin, api, entitlements, store, account
   }
 
   // ---- verification, funds delivery ----
+  const logical = item => resolveStoreProduct(storeName, item.productId)?.product ?? null;
   async function verifyPurchases(list) {
     let granted = 0, pending = 0, failed = 0;
     for (const item of list) {
-      if (!getProduct(item.productId)) continue;
+      const product = logical(item);
+      if (!product) continue;
       if (item.state === 'PENDING') { pending++; continue; }
       if (item.state !== 'PURCHASED') continue;
       try {
-        const out = await api.billingVerify(item.productId, item.purchaseToken);
+        const out = apple ? await api.billingVerify(item.productId, item.purchaseToken, STORE_APPLE) : await api.billingVerify(item.productId, item.purchaseToken);
         if (out.pending) pending++; else if (out.granted) {
           granted++;
-          // a permanent product or subscription the server could not acknowledge: the app does it (within three days or Google Play refunds it)
-          if (out.acknowledged === false && getProduct(item.productId).kind !== KIND.CONSUMABLE) await plugin.acknowledge({ purchaseToken: item.purchaseToken }).catch(() => null);
+          if (product.kind !== KIND.CONSUMABLE) {
+            // Google: a permanent product or subscription the server could not acknowledge — the app does it (within three days or Google Play refunds it).
+            // Apple: the transaction is finished only NOW that the Worker has durably recorded the entitlement (a funds purchase is finished after its delivery).
+            if (apple) await plugin.consume({ transactionId: item.transactionId }).catch(() => null);
+            else if (out.acknowledged === false) await plugin.acknowledge({ purchaseToken: item.purchaseToken }).catch(() => null);
+          }
         }
       } catch (error) { failed++; if (error?.status === 409) say('error', error.message); }
     }
@@ -105,10 +130,10 @@ export function createBillingService({ plugin, api, entitlements, store, account
     if (!native) return false;
     const listed = await plugin.queryPurchases().catch(() => ({ purchases: [] }));
     for (const item of listed.purchases ?? []) {
-      if (getProduct(item.productId)?.kind !== KIND.CONSUMABLE || item.state !== 'PURCHASED') continue;
-      if (await ledgerIdOf(item.purchaseToken) === ledgerId) return Boolean((await plugin.consume({ purchaseToken: item.purchaseToken }).catch(() => null))?.ok);
+      if (logical(item)?.kind !== KIND.CONSUMABLE || item.state !== 'PURCHASED') continue;
+      if (await ledgerIdOfPurchase(item, storeName) === ledgerId) return Boolean((await plugin.consume(apple ? { transactionId: item.transactionId } : { purchaseToken: item.purchaseToken }).catch(() => null))?.ok);
     }
-    return false;
+    return false;   // (Apple: a transaction already finished is not listed any more: the credit stays in the ledger of the account)
   }
 
   async function deliver(ledgerId) {
@@ -142,13 +167,15 @@ export function createBillingService({ plugin, api, entitlements, store, account
     if (!loggedIn()) { say('warn', MESSAGES.login); return { ok: false, needLogin: true }; }
     if (state.busy) { say('warn', MESSAGES.busy); return { ok: false }; }
     if (availability(id) !== 'available') { say('warn', MESSAGES.soon); return { ok: false, soon: true }; }
+    const storeId = apple ? (id === AD_FREE.id ? offerToken : id) : id;   // (Apple: the offer of Ad-Free IS the id of the App Store product)
+    if (!storeId) { say('warn', MESSAGES.soon); return { ok: false, soon: true }; }
     patch({ busy: id }); say('info', null);
     try {
-      const result = await plugin.purchase({ productId: id, type: typeOf(product), offerToken: offerToken ?? undefined, accountRef: state.accountRef ?? '' });
+      const result = await plugin.purchase({ productId: storeId, type: storeType(storeName, storeId), offerToken: apple ? undefined : offerToken ?? undefined, accountRef: (apple ? state.appleAccountToken : state.accountRef) ?? '' });
       if (result.state === 'CANCELED') { say('info', MESSAGES.canceled); return { ok: false, canceled: true }; }
       if (result.state === 'PENDING') { say('warn', MESSAGES.pending); return { ok: false, pending: true }; }
       if (result.state !== 'PURCHASED') { say('error', result.code === 'already-owned' ? 'Possiedi già questo prodotto: usa «Ripristina acquisti».' : MESSAGES.failed); return { ok: false }; }
-      const verified = await verifyPurchases((result.purchases ?? []).filter(item => item.productId === id));
+      const verified = await verifyPurchases((result.purchases ?? []).filter(item => item.productId === storeId));
       await loadOverview();
       if (verified.pending) { say('warn', MESSAGES.pending); return { ok: false, pending: true }; }
       if (!verified.granted) { say('warn', MESSAGES.unverified); return { ok: false, unverified: true }; }
@@ -158,19 +185,27 @@ export function createBillingService({ plugin, api, entitlements, store, account
     finally { patch({ busy: null }); }
   }
 
-  // The purchases Google Play still lists for the account, sent to the Worker (idempotent): at start, after a sign-in, from «Ripristina acquisti».
+  // The purchases the store still lists for the account, sent to the Worker (idempotent): at start, after a sign-in, from «Ripristina acquisti». On Apple the entitlements are refreshed first (AppStore.sync) —
+  // only from the button: it may ask the player for the Apple ID password.
   async function restore({ quiet = false } = {}) {
     if (!native || !loggedIn()) return { ok: false };
     if (!quiet) patch({ busy: 'restore' });
     try {
       const connected = await plugin.connect().catch(() => ({ ok: false }));
       if (!connected?.ok) { if (!quiet) say('warn', MESSAGES.soon); return { ok: false }; }
+      if (apple && !quiet) await plugin.sync?.().catch(() => null);
       const listed = (await plugin.queryPurchases().catch(() => ({ purchases: [] }))).purchases ?? [];
-      const sendable = listed.filter(item => getProduct(item.productId) && item.state === 'PURCHASED');
+      const sendable = listed.filter(item => logical(item) && item.state === 'PURCHASED');
       if (sendable.length) {
-        const out = await api.billingRestore(sendable.map(({ productId, purchaseToken }) => ({ productId, purchaseToken }))).catch(() => null);
-        // a funds purchase whose credit was already delivered (the app stopped before consuming it): it is consumed now
-        for (const [index, item] of sendable.entries()) if (getProduct(item.productId).kind === KIND.CONSUMABLE && out?.results?.[index]?.credit?.state === 'delivered') await plugin.consume({ purchaseToken: item.purchaseToken }).catch(() => null);
+        const wire = item => (apple ? { store: STORE_APPLE, productId: item.productId, signedTransaction: item.purchaseToken } : { productId: item.productId, purchaseToken: item.purchaseToken });
+        const out = await api.billingRestore(sendable.map(wire)).catch(() => null);
+        for (const [index, item] of sendable.entries()) {
+          const result = out?.results?.[index];
+          const kind = logical(item).kind;
+          // a funds purchase whose credit was already delivered (the app stopped before consuming it): it is consumed now; on Apple a permanent purchase the Worker granted is finished
+          if (kind === KIND.CONSUMABLE && result?.credit?.state === 'delivered') await plugin.consume(apple ? { transactionId: item.transactionId } : { purchaseToken: item.purchaseToken }).catch(() => null);
+          else if (apple && kind !== KIND.CONSUMABLE && result?.status === 'granted') await plugin.consume({ transactionId: item.transactionId }).catch(() => null);
+        }
       }
       await loadOverview();
       if (!quiet) say('ok', sendable.length ? 'Acquisti ripristinati.' : 'Nessun acquisto da ripristinare su questo account Google Play.');

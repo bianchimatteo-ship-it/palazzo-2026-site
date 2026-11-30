@@ -157,12 +157,12 @@ const old = { face: 'maschile', skin: 'chiara', hair: 'castano', hairstyle: 'cor
 assert.equal(avatar.isValidAvatar(old), true); assert.deepEqual(avatar.normalizeAvatar(old), old);
 const plain = avatarSvg(old, { label: '' });
 assert.equal(avatarSvg({ ...old, outfit: 'nessuno', accessory: 'nessuno' }, { label: '' }).replace(/ data-avatar="[^"]*"/, ''), plain.replace(/ data-avatar="[^"]*"/, '')); ok('an avatar made before the new items is valid and drawn exactly as before');
-assert.ok(avatar.PREMIUM_OPTIONS.outfit.filter(o => o.id !== 'nessuno').length >= 4 && avatar.PREMIUM_OPTIONS.accessory.filter(o => o.id !== 'nessuno').length >= 6); ok('at least 4 outfits and 6 accessories');
+assert.ok(avatar.PREMIUM_OPTIONS.outfit.filter(o => o.id !== 'nessuno').length >= 10 && avatar.PREMIUM_OPTIONS.accessory.filter(o => o.id !== 'nessuno').length >= 12); ok('at least 10 outfits and 12 accessories');
 avatar.setPremiumGate(key => entitlements.has(key));
 const drawn = new Set();
 for (const o of avatar.PREMIUM_OPTIONS.outfit.filter(x => x.id !== 'nessuno')) { entitlements.set(account.username, { wardrobe_presidential: { active: true } }); const svg = avatarSvg({ ...old, outfit: o.id }, { label: '' }); assert.notEqual(svg.replace(/ data-avatar="[^"]*"| id="[^"]*"|url\(#[^)]*\)/g, ''), plain.replace(/ data-avatar="[^"]*"| id="[^"]*"|url\(#[^)]*\)/g, '')); drawn.add(svg); }
 for (const o of avatar.PREMIUM_OPTIONS.accessory.filter(x => x.id !== 'nessuno')) { entitlements.set(account.username, { accessories: { active: true } }); const svg = avatarSvg({ ...old, accessory: o.id }, { label: '' }); assert.notEqual(svg.replace(/ data-avatar="[^"]*"| id="[^"]*"|url\(#[^)]*\)/g, ''), plain.replace(/ data-avatar="[^"]*"| id="[^"]*"|url\(#[^)]*\)/g, '')); drawn.add(svg); }
-assert.equal(drawn.size, 5 + 6); ok('every new outfit and accessory has its own drawing');
+assert.equal(drawn.size, 10 + 12); ok('every outfit and accessory has its own drawing');
 entitlements.set(account.username, {}); const locked = avatarSvg({ ...old, outfit: 'doppiopetto', accessory: 'pochette' }, { label: '' });
 assert.equal(locked.replace(/ data-avatar="[^"]*"| id="[^"]*"|url\(#[^)]*\)/g, ''), plain.replace(/ data-avatar="[^"]*"| id="[^"]*"|url\(#[^)]*\)/g, '')); ok('without the entitlement the new items are not drawn (the avatar chosen stays saved)');
 assert.ok(avatarSvg({ ...old, outfit: 'doppiopetto' }, { label: '', preview: true }).includes('M49 91L60 119')); ok('the shop previews draw the items for sale');
@@ -178,7 +178,7 @@ assert.match(view('adfree'), /Semestrale/); assert.equal((view('adfree').match(/
 const fondi = view('fondi'); for (const a of ['6.000 €', '15.000 €', '40.000 €', '100.000 €']) assert.ok(fondi.includes(a)); assert.match(fondi, /FP-politicando_funds_40000/); ok('Funds: the four packs');
 for (const tab of ['adfree', 'fondi', 'archivio', 'personalizzazione']) assert.equal((view(tab).match(/shop-badge/g) ?? []).length, 1, tab);
 assert.ok(/is-recommended[^>]*data-shop-plan="six-months"|data-shop-plan="six-months"[^>]*>.*?shop-badge/s.test(view('adfree')) || /shop-plan is-recommended" data-shop-plan="six-months"/.test(view('adfree'))); assert.equal(RECOMMENDED.fondi, 'politicando_funds_40000'); ok('one «CONSIGLIATO» badge for category on the right product');
-assert.match(view('archivio'), /Archivio Plus/); assert.match(view('personalizzazione'), /Guardaroba Presidenziale/); assert.match(view('personalizzazione'), /Accessori politici/); assert.equal((view('personalizzazione').match(/<svg class="avatar-svg/g) ?? []).length, 11); ok('Personalization: real previews of every item');
+assert.match(view('archivio'), /Archivio Plus/); assert.match(view('personalizzazione'), /Guardaroba Presidenziale/); assert.match(view('personalizzazione'), /Accessori politici/); assert.equal((view('personalizzazione').match(/<svg class="avatar-svg/g) ?? []).length, 22); ok('Personalization: real previews of every item');
 server.entitlements = {}; plugin.missing = [...PRODUCTS.map(p => p.id)]; await service.refresh();
 for (const tab of ['adfree', 'fondi', 'archivio', 'personalizzazione']) { const h = view(tab); assert.ok(/Disponibile prossimamente/.test(h), tab); assert.ok(!/data-shop-buy=/.test(h), tab); assert.ok(!/FP-/.test(h), tab); }
 ok('without Play Console products: «Disponibile prossimamente», no price, no buy button'); plugin.missing = []; await service.refresh();
@@ -197,10 +197,14 @@ assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await 
 // ---- redesign: tokens, fonts, states, home and top bar ----
 {
   const shopCss = await read('src/shop.css'), views = await read('src/ui/shop-view.js');
-  for (const token of ['--gold', '--night', '--paper', '--panel', '--panel-2', '--panel-3', '--line', '--ink', '--tri-green', '--tri-white', '--tri-red', '--font-ui', '--font-head', '--font-display']) assert.ok(shopCss.includes(`var(${token}`), token);
-  assert.ok(!/Playfair/i.test(shopCss + views) && !/@font-face|fonts\.googleapis/.test(shopCss)); ok('the shop uses the game tokens and its three fonts (no Playfair, no new font)');
-  assert.ok(!/#f0cf85|#f8e2a6|#fff2c6|#e0b960|#f6dc9a|#d9b45f|#2f9462|#cf4a3a|#1a5a40|#10372a|#0a2219|--sh-/i.test(shopCss), 'no lemon yellow, neon or private palette'); ok('no lemon yellow, no private palette in the shop styles');
-  assert.ok(!/backdrop-filter|box-shadow:[^;]*(0 0 \d+px)/.test(shopCss)); ok('no blur and no permanent glow');
+  for (const token of ['--font-ui', '--font-head', '--font-display']) assert.ok(shopCss.includes(`var(${token}`), token);
+  assert.ok(!/Playfair/i.test(shopCss + views) && !/@font-face|fonts\.googleapis/.test(shopCss)); ok('the shop uses the three fonts of the game (no Playfair, no new font)');
+  const menuNew = (await read('src/theme.css')).match(/\.menu-new \{[^}]*\}/)[0];
+  for (const v of ['#f0cf85', '#1a5a40', '#10372a', '#0a2219']) { assert.ok(menuNew.toLowerCase().includes(v), `.menu-new has ${v}`); assert.ok(shopCss.toLowerCase().includes(v), `the shop repeats ${v}`); }
+  assert.match(shopCss, /\.shop-sheet::before[^}]*#2f9462[^}]*#f3efe4[^}]*#cf4a3a/); assert.match(shopCss, /\.shop-card\.is-recommended::before[^}]*#2f9462/); ok('deep green surfaces, warm gold and the tricolour line of «Nuova partita»');
+  assert.ok(!/#f8e2a6|#fff2c6|#e0b960|#f6dc9a|#d9b45f|#e3c06a|#ffe|#ff0|#0ff|#00ffff|#39ff|#7fff00|lime|cyan|neon/i.test(shopCss), 'no lemon yellow, neon or cyan'); ok('no lemon yellow, neon or cyan in the shop styles');
+  assert.ok(!/(#[0-9a-f]{6})[^;]*,\s*(#[0-9a-f]{6})[^;]*,\s*(#[0-9a-f]{6})[^;]*,\s*(#[0-9a-f]{6})[^;]*,\s*(#[0-9a-f]{6})/i.test(shopCss.replace(/linear-gradient\(90deg[^)]*\)/g, ''))); ok('no gradient piled on gradient');
+  assert.ok(!/backdrop-filter|box-shadow:[^;]*\b0 0 (?:[6-9]|\d\d)\d*px/.test(shopCss)); ok('no blur and no permanent glow');
   assert.ok(!/<span class="shop-na">|—<\/span>/.test(views)); ok('no dash where a price is missing');
   entitlements.set(account.username, {});
   const web = createBillingService({ plugin, api, entitlements, store, account: () => account, native: false });
@@ -221,7 +225,7 @@ assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await 
   const mine = renderShop(service.snapshot(), service, { tab: 'acquisti' });
   assert.match(mine, /Archivio Plus/); assert.ok(!/Guardaroba Presidenziale|Accessori Politici|Ad-Free<\/strong>/.test(mine) && !/Non acquistato/.test(mine)); ok('«I miei acquisti» lists only what is owned'); server.entitlements = {}; await service.refresh();
   assert.ok(!/overflow-x: auto/.test(shopCss.split('.shop-tabs')[1].split('}')[0]), 'the categories wrap instead of scrolling sideways'); assert.match(shopCss, /\.shop-tabs \{ display: flex; flex-wrap: wrap; justify-content: center/); ok('mobile categories: a row that wraps, nothing cut, no sideways scroll');
-  assert.match(shopCss, /\.shop-badge[^}]*var\(--tri-red\)[^}]*var\(--tri-green\)|\.shop-badge[^}]*var\(--tri-green\)[^}]*var\(--tri-red\)/); assert.match(shopCss, /\.shop-card\.is-recommended::before[^}]*var\(--tri-green\)/); ok('badge and recommended card: small tricolour details in the style of «Nuova partita»');
+  assert.match(shopCss, /\.shop-badge[^}]*#2f9462[^}]*#cf4a3a/); ok('badge and recommended card: small tricolour details in the style of «Nuova partita»');
   const arch = renderShop(service.snapshot(), service, { tab: 'archivio' }); assert.equal((arch.match(/<span class="shop-slot[ "]/g) ?? []).length, 10); assert.equal((arch.match(/shop-slot is-plus/g) ?? []).length, 5); ok('Archive: ten slots, five of them the Plus ones');
   assert.match(renderShop(service.snapshot(), service, { tab: 'fondi' }), /class="shop-coins"/); assert.match(await read('src/ui/menu.js'), /menu-shop-preview/); ok('funds illustrated; the home card has a small preview');
 }

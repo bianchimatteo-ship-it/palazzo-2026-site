@@ -3,7 +3,9 @@
   "appName": "Politicando 2026",
   "webDir": "www",
   "ios": {
-    "includePlugins": []
+    "includePlugins": [
+      "politicando-billing"
+    ]
   },
   "plugins": {
     "SystemBars": {

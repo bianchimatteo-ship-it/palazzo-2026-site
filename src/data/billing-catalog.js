@@ -1,4 +1,4 @@
-// In-app purchase catalogue (Google Play Billing; the Apple store can reuse it later). The ONLY place where the products, their type and their effects are defined.
+// In-app purchase catalogue (Google Play Billing and Apple StoreKit 2: one logical catalogue, the ids of each store are mapped below). The ONLY place where the products, their type and their effects are defined.
 // Plain data and pure functions, no imports and no browser or Worker API: the game and the Cloudflare Worker can both import it.
 //
 // Prices are NOT here and must never be: the price shown to the player is always read from the store (Google Play ProductDetails). The catalogue says what a product IS and what it GIVES.
@@ -9,6 +9,8 @@
 //   · wardrobe and accessories add ONLY new content: everything already in the editor stays free;
 //   · nothing sold here gives an advantage in competitive multiplayer (`competitiveAdvantage` is false for every product).
 export const STORE_GOOGLE = 'google';
+export const STORE_APPLE = 'apple';
+export const APPLE_BUNDLE_ID = 'it.politicando2026.app';
 export const KIND = Object.freeze({ SUBSCRIPTION: 'subscription', CONSUMABLE: 'consumable', PERMANENT: 'permanent' });
 export const BILLING_VERSION = 1;
 
@@ -69,3 +71,26 @@ export const fundsLedgerId = purchaseTokenHash => {
   if (!/^[0-9a-f]{16,128}$/.test(hash)) throw new RangeError('invalid purchaseTokenHash');
   return `iap-funds-${hash}`;
 };
+
+// ---------- the ids of each store, mapped to the SAME logical products and entitlements ----------
+// Google Play: the seven single purchases have the ids above and Ad-Free is ONE subscription (`politicando_adfree`) with four base plans. Apple: the seven single purchases have the SAME ids, while Ad-Free
+// is FOUR subscription products of ONE group («Politicando Ad-Free», same level), each of which grants the one entitlement `adfree`. The price of every id is always read from its store.
+export const APPLE_ADFREE = freeze({ weekly: 'politicando_adfree_weekly', monthly: 'politicando_adfree_monthly', 'six-months': 'politicando_adfree_six_months', yearly: 'politicando_adfree_yearly' });
+export const APPLE_SUBSCRIPTION_GROUP = 'Politicando Ad-Free';
+const SINGLES = PRODUCTS.filter(item => item.id !== AD_FREE.id).map(item => item.id);
+export const STORE_PRODUCT_IDS = freeze({ [STORE_GOOGLE]: freeze([...PRODUCT_IDS]), [STORE_APPLE]: freeze([...SINGLES, ...Object.values(APPLE_ADFREE)]) });
+const APPLE_ADFREE_BY_ID = new Map(Object.entries(APPLE_ADFREE).map(([plan, id]) => [id, plan]));
+export const storeProductIds = store => STORE_PRODUCT_IDS[store] ?? freeze([]);
+// A store id → { product (the logical one), basePlan (Ad-Free only) }, or null when the store id is not one of ours.
+export function resolveStoreProduct(store, storeId) {
+  const id = String(storeId ?? '');
+  if (store === STORE_APPLE && APPLE_ADFREE_BY_ID.has(id)) return { product: getProduct(AD_FREE.id), basePlan: APPLE_ADFREE_BY_ID.get(id) };
+  if (!STORE_PRODUCT_IDS[store]?.includes(id)) return null;
+  return { product: getProduct(id), basePlan: null };
+}
+// The id to ask a store for: Ad-Free needs the plan on Apple (a product of its own), a base plan on Google (the same product).
+export function storeIdFor(store, productId, basePlanId = null) {
+  if (productId === AD_FREE.id && store === STORE_APPLE) return APPLE_ADFREE[basePlanId] ?? null;
+  return getProduct(productId) ? productId : null;
+}
+export const storeType = (store, storeId) => { const hit = resolveStoreProduct(store, storeId); return hit?.product.kind === KIND.SUBSCRIPTION ? 'subs' : 'inapp'; };
