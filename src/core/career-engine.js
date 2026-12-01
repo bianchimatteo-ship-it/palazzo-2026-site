@@ -1760,7 +1760,7 @@ export function committeeAction(input, env, actionId, target = {}) {
     const committee = (org.committees ?? []).find(item => item.id === target.committeeId && item.status !== 'dissoluzione');
     if (!committee) throw new Error('Comitato non trovato.');
     const holder = (party.life?.cadres ?? []).find(item => item.committeeId === committee.id && item.status !== 'uscito' && !item.player) ?? null;
-    const out = lifeCadre(input, env, { action: holder ? 'sostituisci' : 'recluta', cadreId: holder?.id ?? null, committeeId: committee.id });
+    const out = lifeCadre(input, env, { action: holder ? 'sostituisci' : 'recluta', cadreId: holder?.id ?? null, committeeId: committee.id, candidateId: target.candidateId ?? null });
     return { ...out, committee: (out.ctx.game.party.org.committees ?? []).find(item => item.id === committee.id) ?? committee };
   }
   const target0 = (org.committees ?? []).find(item => item.id === target.committeeId);
@@ -1967,14 +1967,14 @@ export function staffSetStatus(input, env, id, status) {
   addLog(ctx.game, env.currentDate, 'staff', `Incarico allo staff ${status === 'annullato' ? 'annullato' : status === 'sospeso' ? 'sospeso' : 'ripreso'}`, [mandate.task], 'neutral');
   return { ctx, mandate };
 }
-export function lifeCadre(input, env, { action, cadreId = null, committeeId = null }) {
+export function lifeCadre(input, env, { action, cadreId = null, committeeId = null, candidateId = null }) {
   const spec = CADRE_ACTIONS[action];
   if (!spec) throw new Error('Azione non disponibile.');
   const ctx = start(input);
   if (!ctx.game.party?.org) throw new Error('Serve un partito.');
   const problem = costProblem(ctx.game, spec.cost);
   if (problem) throw new Error(problem);
-  const lines = cadreAction(ctx.game, lifeApi(), { action, cadreId, committeeId, week: ctx.game.week.index, rand: () => draw(ctx.game) });
+  const lines = cadreAction(ctx.game, lifeApi(), { action, cadreId, committeeId, candidateId, week: ctx.game.week.index, rand: () => draw(ctx.game) });
   pay(ctx.game, spec.cost, 'partito', spec.label, env.currentDate);
   if (spec.cost.ap) ctx.game.week.categoriesUsed = [...new Set([...ctx.game.week.categoriesUsed, 'territorio'])];
   addLog(ctx.game, env.currentDate, 'partito', spec.label, lines, 'neutral');

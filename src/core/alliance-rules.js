@@ -132,7 +132,8 @@ export const registrationsOf = alliance => (alliance?.coalitions ?? []).filter(i
 // Old records without the election (written before the rule) stand for the kind of vote they name.
 export function registrationFor(alliance, election) {
   if (!alliance || !election || !Array.isArray(alliance.coalitions)) return null;
-  const sameMembers = item => !Array.isArray(item.members) || (item.members.length === alliance.partyIds.length && item.members.every(id => alliance.partyIds.includes(id)));
+  // a coalition composed for this election alone (`custom`) stands on its own members, whatever the permanent alliance becomes later; the others stand while the alliance keeps the same members
+  const sameMembers = item => item.custom || !Array.isArray(item.members) || (item.members.length === alliance.partyIds.length && item.members.every(id => alliance.partyIds.includes(id)));
   const forThis = item => item.electionId ? item.electionId === election.id || (item.type === election.type && Boolean(item.electionDate) && item.electionDate === election.electionDate) : item.type === election.type;
   return [...alliance.coalitions].reverse().find(item => item.status === 'approvata' && forThis(item) && sameMembers(item)) ?? null;
 }
@@ -142,4 +143,11 @@ export function isElectoralFor(alliance, election) {
   if (!election) return isElectoral(alliance);
   if (alliance.kind === 'coalizione' || alliance.electoral || !Array.isArray(alliance.coalitions)) return true;
   return Boolean(registrationFor(alliance, election));
+}
+
+// The members of the coalition the alliance runs with at ONE election: the ones composed for it (a registration can name partners that are not in the permanent alliance, and leave some of them out), else the
+// members of the alliance (a registration made without choosing, an old accord).
+export function coalitionMembersFor(alliance, election) {
+  const registration = registrationFor(alliance, election);
+  return registration?.members?.length ? [...registration.members] : [...(alliance?.partyIds ?? [])];
 }

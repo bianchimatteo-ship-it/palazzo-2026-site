@@ -658,3 +658,5 @@
 .coal-state { margin: 0; padding: 7px 10px; border-radius: 8px; border-left: 4px solid #888; background: rgba(255,255,255,.05); font-size: 13px; } .coal-state.tone-good { border-left-color: #6fd0a0; } .coal-state.tone-bad { border-left-color: #e0675a; } .coal-state.tone-warn { border-left-color: #e0a03d; }
 .coal-election h5 { margin: 6px 0 2px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; opacity: .8; }
 .coal-shares { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; } .coal-shares li { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 42px; gap: 8px; align-items: center; font-size: 12.5px; }
+
+.coal-members, .coal-pick { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; } .coal-members li, .coal-pick li { font-size: 12.5px; } .coal-members .is-no b { color: #e0675a; } .coal-members .is-ok b { color: #6fd0a0; } .coal-pick label { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; cursor: pointer; min-height: 32px; }

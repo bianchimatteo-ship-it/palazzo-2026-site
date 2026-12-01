@@ -7,6 +7,8 @@ const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
 import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261126-3';
 import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261126-3';
 import { renderInstitutions } from './local-mode.js?v=20261126-3';
+import { kpiStrip } from './local-life-view.js?v=20261126-3';
+import { dashboardOf } from '../core/local-life-engine.js?v=20261126-3';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({
@@ -89,7 +91,7 @@ function lawsApplied(society) {
   return `<div class="measure-list">${rows.map(item => `<article class="measure-row">${artTile(item.origin === 'esecutivo' ? 'ministry' : 'law', item.covered ? '#4C8F6B' : '#C4574A', 'sm')}<div><strong>${esc(item.title)}</strong><small>${item.origin === 'esecutivo' ? 'Esecutivo di scenario' : 'Legge approvata in Parlamento'} · settimana ${item.week} · ${esc(item.category)}</small><span>${item.covered ? 'Coperture trovate' : 'Coperture insufficienti: effetti ridotti'} · costo ${num(item.cost, 1)} punti di margine · più effetti in ${item.topRegions.map(region => esc(region.name)).join(', ')}</span>${item.pleased.length || item.displeased.length ? `<em>${item.pleased.length ? `Soddisfatti: ${item.pleased.map(segment).join(', ')}` : ''}${item.displeased.length ? ` · Scontenti: ${item.displeased.map(segment).join(', ')}` : ''}</em>` : ''}</div></article>`).join('')}</div>`;
 }
 
-export function renderTerritoriesPage(state, ui = {}) {
+function nationalAndRegionalBlocks(state, ui = {}, { part = 'tutto' } = {}) {
   const society = state.society;
   if (!society) return `${renderInstitutions(state, ui)}<p class="quiet-copy">La simulazione del Paese si attiva alla prossima settimana.</p>`;
   const home = state.game?.place?.region ?? null;
@@ -101,18 +103,16 @@ export function renderTerritoriesPage(state, ui = {}) {
   const national = nationalIndicators(society);
   const executive = society.executive;
   const governing = ['active', 'crisis'].includes(state.parliament?.government?.status);
-  return `<div class="society-page">
-    ${renderInstitutions(state, ui)}
-    <section class="society-hero" id="il-paese">
+  const heroHtml = `    <section class="society-hero" id="il-paese">
       ${illustration('borgo', 'hero-art')}<div class="society-hero-main"><span class="section-kicker">IL PAESE · SETTIMANA ${society.week}</span><h2>Umore del Paese: ${num(mood, 0)}/100</h2><p class="section-subtitle">Cittadini, territori ed economia si muovono ogni settimana, con o senza di te: leggi, crisi, media e scelte del governo cambiano i numeri qui sotto.</p></div>
       <div class="society-kpis">${kpi('Soddisfazione dei cittadini', num(society.satisfaction, 1), change(society, 'satisfaction'), historyOf(society, 'satisfaction'))}${kpi('Fiducia nelle istituzioni', num(society.trust, 1), change(society, 'trust'), historyOf(society, 'trust'))}${kpi('Partecipazione attesa', num(society.participation, 1), change(society, 'participation'), historyOf(society, 'participation'), '', { unit: '%' })}</div>
       ${economyStrip(society)}
-    </section>
-    <div class="society-grid">
+    </section>`;
+  const mapHtml = `    <div class="society-grid">
       ${panel('MAPPA DEI TERRITORI · SIMULATA', 'L’Italia regione per regione', `<div class="measure-picker" role="group" aria-label="Indicatore della mappa">${MAP_MEASURES.map(item => `<button class="chip-button ${item.id === measure ? 'active' : ''}" data-territory-measure="${esc(item.id)}">${esc(item.label)}</button>`).join('')}</div>${territoryMap(society, { measure, selected, home })}<p class="poll-footnote">Scegli una regione per il dettaglio. Il segnale rosso indica un problema aperto; il bordo dorato la tua regione.</p>`, '', 'map-panel')}
       ${panel('DETTAGLIO', 'Indicatori, problemi, effetti', regionDetail(society, selected, home, ui.deputies?.[selected] ?? null))}
-    </div>
-    <div class="society-grid">
+    </div>`;
+  const restHtml = `    <div class="society-grid">
       ${panel('ANDAMENTO', 'Come stanno i cittadini', lineChart({ series: [{ label: 'Soddisfazione', short: 'Soddisf.', color: SERIES[0], values: historyOf(society, 'satisfaction'), emphasis: true }, { label: 'Fiducia', color: SERIES[1], values: historyOf(society, 'trust') }, { label: 'Partecipazione', short: 'Partecip.', color: SERIES[2], values: historyOf(society, 'participation') }], labels, tips: society.history.slice(-26).map(item => `Settimana ${item.week}`), ariaLabel: 'Soddisfazione, fiducia e partecipazione nelle ultime settimane' }))}
       ${panel('MEDIA NAZIONALE', 'I servizi nel Paese', breakdown(INDICATORS.map(indicator => ({ label: indicator.label, value: national[indicator.id], color: rampColor(national[indicator.id], 25, 85) })), { max: 100, format: value => `${num(value, 0)}/100` }))}
     </div>
@@ -126,8 +126,62 @@ export function renderTerritoriesPage(state, ui = {}) {
       ${panel('LEGGI E PROVVEDIMENTI', 'Cosa arriva sui territori', lawsApplied(society))}
       ${panel(governing ? 'GOVERNO IN CARICA' : 'ESECUTIVO DI SCENARIO', governing ? 'Il governo della simulazione' : esc(executive.label), `<dl class="hq-facts"><div><dt>Gradimento</dt><dd>${num(governing ? state.world?.polls?.at(-1)?.government?.approval : executive.approval, 0)}/100</dd></div><div><dt>Margine di bilancio</dt><dd>${num(society.publicFinance.headroom, 0)}/100 ${meter(society.publicFinance.headroom, society.publicFinance.headroom < 20 ? 'danger' : '')}</dd></div><div><dt>Risorse già impegnate</dt><dd>${num(society.publicFinance.committed, 0)} punti</dd></div></dl><p class="parliament-note">${governing ? 'Il governo formato in Parlamento risponde ai cittadini: la sua stabilità pesa sull’economia e l’umore del Paese pesa sul suo gradimento.' : 'Finché in Parlamento non nasce un governo della simulazione, un esecutivo di scenario interviene ogni sei settimane sul problema più urgente, se i conti lo consentono. Non rappresenta il governo reale.'}</p>`)}
     </div>
-    <p class="poll-footnote">Popolazione, territori, economia, conti pubblici e media di questa pagina sono interamente simulati: non sono statistiche ufficiali né dati reali.${society.weightSource === 'camera' ? ' Le medie nazionali pesano ogni regione per il numero di deputati in carica eletti nelle sue circoscrizioni (dato reale della Camera).' : ''}</p>
-  </div>`;
+    <p class="poll-footnote">Popolazione, territori, economia, conti pubblici e media di questa pagina sono interamente simulati: non sono statistiche ufficiali né dati reali.${society.weightSource === 'camera' ? ' Le medie nazionali pesano ogni regione per il numero di deputati in carica eletti nelle sue circoscrizioni (dato reale della Camera).' : ''}</p>`;
+  if (part === 'regione') return `<div class="society-page">${mapHtml}</div>`;
+  return `<div class="society-page">${heroHtml}${restHtml}</div>`;
+}
+
+// ---------- the page «Territori e cittadini»: one section for each level (comune, provincia, regione, quadro nazionale) ----------
+// Every level has its own competences, its own data and its own institution; the simulated data and the real references are told apart; nothing loads the 7,894 comuni: only the territory of the player.
+const LEVELS = Object.freeze([['comune', 'Comune', 'town'], ['provincia', 'Provincia', 'pin'], ['regione', 'Regione', 'map'], ['nazionale', 'Quadro nazionale', 'flag']]);
+const COMPETENCES = Object.freeze({
+  comune: { text: 'Servizi alla persona, scuole dell’infanzia e primarie, urbanistica e casa, rifiuti, trasporto locale, polizia locale, tributi e tariffe locali.', real: 'Codice e popolazione del comune: dati reali di riferimento. Servizi, problemi e andamento: simulazione.' },
+  provincia: { text: 'Strade provinciali e ponti, scuole superiori, ambiente e frane di area vasta, pianificazione del territorio, trasporto extraurbano, servizi ai comuni. Nessun tributo di peso.', real: 'Codice della provincia: dato reale di riferimento. Servizi, problemi e andamento: simulazione.' },
+  regione: { text: 'Sanità, trasporti regionali, formazione e lavoro, agricoltura, sviluppo economico, welfare, programmazione delle infrastrutture.', real: 'Ripartizione per regioni: riferimento reale. Indicatori, problemi e andamento: simulazione.' },
+  nazionale: { text: 'Economia, conti pubblici, sicurezza, leggi e Governo: il quadro che incornicia i territori.', real: 'Tutti i dati di questa pagina sono simulati, tranne i riferimenti territoriali dichiarati.' }
+});
+const KIND_OF = { comune: 'comune', provincia: 'provincia', regione: 'regione', nazionale: 'europa' };   // (the European Parliament sits in the national picture)
+function levelNav(level, state) {
+  const active = new Set((state.local?.institutions ?? []).filter(item => item.status === 'active').map(item => item.kind));
+  return `<nav class="terr-levels" role="tablist" aria-label="Livello territoriale">${LEVELS.map(([id, label, ico]) => `<button type="button" role="tab" class="terr-level${id === level ? ' is-on' : ''}" data-territory-level="${id}" aria-selected="${id === level}" data-level="${id}">${glyph(ico, 18)}<span>${esc(label)}</span>${active.has(KIND_OF[id]) ? '<i class="terr-dot" title="Hai un mandato qui" aria-label="Hai un mandato qui"></i>' : ''}</button>`).join('')}</nav>`;
+}
+function hierarchyLine(state) {
+  const place = state.game?.place ?? {};
+  const chips = [['comune', place.municipality], ['provincia', place.provinceName], ['regione', place.region]].filter(([, name]) => name).map(([id, name]) => `<button type="button" class="terr-chip" data-territory-level="${id}"><small>${id === 'comune' ? 'Comune' : id === 'provincia' ? 'Provincia' : 'Regione'}</small><b>${esc(name)}</b></button>`).join('<span class="terr-arrow" aria-hidden="true">›</span>');
+  return chips ? `<div class="terr-hierarchy" aria-label="Gerarchia territoriale">${chips}</div>` : '';
+}
+function levelHeader(level, state) {
+  const [, label] = LEVELS.find(([id]) => id === level);
+  const info = COMPETENCES[level];
+  return `<header class="terr-head" data-level="${level}"><div><span class="section-kicker">${esc(label.toUpperCase())}</span><h2>${esc(level === 'nazionale' ? 'Il quadro nazionale' : `${level === 'comune' ? 'Il comune' : level === 'provincia' ? 'La provincia' : 'La regione'}: competenze, dati e mandato`)}</h2></div><p><b>Di cosa risponde:</b> ${esc(info.text)}</p><p class="terr-real"><span class="terr-badge is-sim">Simulato</span> ${esc(info.real)}</p></header>`;
+}
+function levelSection(level, state, ui) {
+  const kind = KIND_OF[level];
+  const mine = (state.local?.institutions ?? []).filter(item => item.status === 'active' && item.kind === kind);
+  const scoped = { ...state, local: { ...(state.local ?? {}), institutions: mine } };
+  const panel = (kicker, title, body) => `<section class="hq-panel"><div class="home-section-heading"><div><span class="section-kicker">${kicker}</span><h2>${title}</h2></div></div>${body}</section>`;
+  if (level === 'comune' || level === 'provincia') {
+    if (!mine.length) {
+      const home = state.game?.place ?? {};
+      return `${panel(`${level === 'comune' ? 'COMUNE' : 'PROVINCIA'} · NESSUN MANDATO`, level === 'comune' ? `Non amministri ${home.municipality ? `il comune di ${esc(home.municipality)}` : 'un comune'}` : `Non amministri ${home.provinceName ? `la provincia di ${esc(home.provinceName)}` : 'una provincia'}`, `<p class="quiet-copy">Qui compaiono i servizi, i problemi, le opere, le decisioni e il cruscotto del mandato quando sei ${level === 'comune' ? 'consigliere, assessore o sindaco' : 'consigliere provinciale o presidente della provincia'}. ${level === 'provincia' ? 'La Provincia è un ente di area vasta: strade, scuole superiori e ambiente, senza tributi di peso. ' : ''}Il contesto della tua regione è nella sezione «Regione».</p><button type="button" class="secondary-button" data-territory-level="regione">Vai alla Regione</button>`)}`;
+    }
+    const inst = mine[0];
+    const board = dashboardOf(inst, { date: state.clock?.currentDate ?? null, capital: state.game?.resources?.politicalCapital ?? 0 });
+    const weak = [...board.domains].sort((a, b) => a.now - b.now).slice(0, 3);
+    const problems = weak.filter(item => item.now < 55).map(item => `<li><b>${esc(item.label)}</b>: ${Math.round(item.now)}/100 (${item.delta > 0 ? '+' : ''}${item.delta} dall’inizio)</li>`).join('');
+    return `${kpiStrip(inst, state)}${panel('PROBLEMI DEL TERRITORIO · SIMULATI', 'Dove i cittadini soffrono di più', problems ? `<ul class="local-commitments">${problems}</ul>` : '<p class="quiet-copy">Nessun servizio sotto la soglia di tolleranza.</p>')}${renderInstitutions(scoped, ui)}`;
+  }
+  if (level === 'regione') return `${mine.length ? renderInstitutions(scoped, ui) : ''}${nationalAndRegionalBlocks(state, ui, { part: 'regione' })}`;
+  return `${mine.length ? renderInstitutions(scoped, ui) : ''}${nationalAndRegionalBlocks(state, ui, { part: 'nazionale' })}`;
+}
+export function renderTerritoriesPage(state, ui = {}) {
+  const society = state.society;
+  if (!society) return `${renderInstitutions(state, ui)}<p class="quiet-copy">La simulazione del Paese si attiva alla prossima settimana.</p>`;
+  const mine = new Set((state.local?.institutions ?? []).filter(item => item.status === 'active').map(item => item.kind));
+  // the level at first: the one of the mandate the player holds (the lowest), else the region
+  const first = ['comune', 'provincia', 'regione', 'europa'].map(kind => kind === 'europa' ? 'nazionale' : kind).find(id => mine.has(KIND_OF[id])) ?? 'regione';
+  const level = LEVELS.some(([id]) => id === ui.level) ? ui.level : first;
+  return `<div class="society-page terr-page" data-territory-level-now="${level}">${hierarchyLine(state)}${levelNav(level, state)}${levelHeader(level, state)}<div class="terr-body" role="tabpanel">${levelSection(level, state, ui)}</div></div>`;
 }
 
 // Compact cards for the Home dashboard.

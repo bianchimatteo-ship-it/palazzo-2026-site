@@ -55,7 +55,8 @@ export function createVoteScene({ id, seed, player, playerAvatar, electionLabel 
     // the scrutineers have an explicit gender (from the table of first names of the data) and the avatar follows it
     ...[[1, names[a], 246], [2, names[(a + 3) % names.length], 372]].map(([n, name, x]) => { const gender = genderOf({ name }); return { id: `scrutatore-${n}`, role: 'scrutatore', name, gender, avatar: normalizeAvatar({ ...defaultAvatarFor(`${seed}|scrutatore-${n}`), face: gender }), x, y: 270 }; })
   ];
-  return { id, kind: 'voto', setting: 'seggio', seed, date, status: 'active', nodeId: 'ingresso', prevNodeId: null, cast, place: { label: place.municipality ?? place.region ?? 'il tuo comune' }, electionLabel, topic: { id: 'voto', label: electionLabel }, audience: { mood: 50, history: [] }, scores: [], history: [], outcome: null };
+  // two sequences: the first (door on the right, booth on the right, urn on the left) and a second one that is its mirror image in a different room (a school gym), with its own words; the seed chooses
+  return { id, kind: 'voto', variant: hashOf(`${seed}|seggio`) % 2 ? 'b' : 'a', setting: 'seggio', seed, date, status: 'active', nodeId: 'ingresso', prevNodeId: null, cast, place: { label: place.municipality ?? place.region ?? 'il tuo comune' }, electionLabel, topic: { id: 'voto', label: electionLabel }, audience: { mood: 50, history: [] }, scores: [], history: [], outcome: null };
 }
 
 // ---------- why a protest comes (only from the situation) ----------
@@ -402,9 +403,19 @@ const VOTE_TEXT = {
   urna: ['Ti avvicini all’urna e inserisci la scheda nella fessura.', 'Infili la scheda nell’urna: il tuo voto è espresso.'],
   uscita: ['Saluti gli scrutatori e lasci il seggio. Adesso si attende lo scrutinio.', 'Il voto è fatto. Esci dal seggio: la serata elettorale sta per cominciare.']
 };
+const VOTE_TEXT_B = {
+  ingresso: ['Passi sotto il portone della palestra trasformata in seggio: a sinistra la cabina, a destra l’urna.', 'Entri dal lato sinistro del seggio: una breve fila, il brusio sommesso e i cartelli con le frecce.'],
+  banco: ['Ti avvicini al tavolo: documento, tessera, firma sul registro. Ricevi la scheda e la matita.', 'Mostri i documenti allo scrutatore, firmi e prendi la scheda con la matita copiativa.'],
+  cabina: ['Ti dirigi verso la cabina sul lato sinistro e ti isoli dietro il paravento.', 'Entri nella cabina: il paravento ti protegge dagli sguardi.'],
+  voto: ['Appoggi la scheda sul ripiano e segni la tua scelta. (Il gioco non mostra né modifica il voto.)', 'Pochi secondi di silenzio, la matita sulla scheda: il voto è segreto.'],
+  piega: ['Richiudi la scheda seguendo le pieghe, senza fretta.', 'Pieghi la scheda con cura e controlli che sia ben chiusa.'],
+  esce: ['Lasci la cabina con la scheda chiusa in mano e attraversi la sala verso l’urna.', 'Esci dal paravento e ti dirigi verso destra, dove c’è l’urna.'],
+  urna: ['Davanti all’urna inserisci la scheda nella fessura: il presidente di seggio annuisce.', 'Fai scivolare la scheda nell’urna: il tuo voto è depositato.'],
+  uscita: ['Restituisci la matita, saluti e riprendi il corridoio verso l’uscita. Ora si attende lo spoglio.', 'Il tuo voto è espresso: esci dalla palestra, la serata elettorale sta per cominciare.']
+};
 export function voteNode(scene) {
   const id = scene.nodeId;
-  const text = pick(VOTE_TEXT[id] ?? VOTE_TEXT.uscita, `${scene.seed}|voto|${id}`);
+  const text = pick((scene.variant === 'b' ? VOTE_TEXT_B : VOTE_TEXT)[id] ?? VOTE_TEXT.uscita, `${scene.seed}|voto|${id}`);
   const labels = { ingresso: 'Vai al banco', banco: 'Raggiungi la cabina', cabina: 'Vota', voto: 'Piega la scheda', piega: 'Esci dalla cabina', esce: 'Vai all’urna', urna: 'Esci dal seggio', uscita: 'Alla serata elettorale' };
   return { id, setting: scene.setting, speaker: null, camera: id === 'cabina' || id === 'voto' || id === 'piega' ? 'booth' : id === 'urna' ? 'urn' : 'wide', title: `${scene.electionLabel} · il tuo voto`, text, preface: [], choices: [[id === 'uscita' ? 'fine' : 'continua', labels[id]]], final: id === 'uscita' };
 }

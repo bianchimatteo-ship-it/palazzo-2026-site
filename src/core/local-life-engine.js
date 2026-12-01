@@ -9,7 +9,7 @@
 //   · the initiatives of the opposition, which depend on real problems, on the weight and the cohesion of the groups and on the course of the mandate.
 import { advanceDays } from './time.js?v=20261126-3';
 import { uniqueId } from './ids.js?v=20261126-3';
-import { DECISIONS, DECISION_GROUPS, DOMAINS, DOMAIN_SOURCE, INITIATIVES, INITIATIVE_RESPONSES, INITIATIVE_RESPONSES_OPPOSITION, LIFE_SOURCE, OBJECTIVES, PROTEST_CAUSES, PROTEST_RESPONSES, PROTEST_RULES, PROTEST_SETTINGS, REVENUE_SOURCES, causeOf, decisionOf, settingOf, sizeOf } from '../data/simulation/local-life.js?v=20261126-3';
+import { DECISIONS, DECISION_GROUPS, DOMAINS, DOMAIN_SOURCE, INITIATIVES, INITIATIVE_RESPONSES, INITIATIVE_RESPONSES_OPPOSITION, LIFE_SOURCE, OBJECTIVES, PROTEST_CAUSES, PROTEST_REACTIONS, PROTEST_RESPONSES, PROTEST_RULES, PROTEST_SETTINGS, PROTEST_SPECIAL, PROTEST_VOICES, REVENUE_SOURCES, causeOf, decisionOf, settingOf, sizeOf } from '../data/simulation/local-life.js?v=20261126-3';
 import { WORK_RULES } from '../data/simulation/local-works.js?v=20261126-3';
 import { PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261126-3';
 
@@ -192,7 +192,7 @@ function protestWeek(inst, { date, rand, domNow }) {
   const crowd = Math.round(clamp(6 + heat * 26 * Math.min(1.5, scale), 6, 48));
   const role = roleOf(inst);
   const target = role === 'leader' ? 'te, come guida dell’esecutivo' : role === 'assessore' && resp >= 0.8 ? 'il tuo assessorato' : 'l’esecutivo';
-  const protest = { id: uniqueId(P.active.concat(P.history ?? []), `prot-${date}-${pick.cause.id}`), cause: pick.cause.id, title, kind: inst.kind, setting: settingId, where: setting.where, who: pick.cause.who, demand: pick.cause.demand, slogans: pick.cause.slogans, domain: pick.domain ?? null, area, workId: pick.workId ?? null, decisionId: pick.decisionId ?? null,
+  const protest = { id: uniqueId(P.active.concat(P.history ?? []), `prot-${date}-${pick.cause.id}`), cause: pick.cause.id, title, kind: inst.kind, setting: settingId, where: setting.where, who: pick.cause.who, demand: pick.cause.demand, ...voicesOf(pick.cause, `${inst.id}|${date}|${pick.cause.id}`), domain: pick.domain ?? null, area, workId: pick.workId ?? null, decisionId: pick.decisionId ?? null,
     evidence: pick.evidence, why: pick.why, severity: round2(severity), heat, heat0: heat, size: sizeId, sizeLabel, crowd, responsibility: round2(resp), target, date, expiresAt: advanceDays(date, PROTEST_RULES.expiresWeeks * 7), state: 'aperta', seen: false, response: null, outcome: null, source: LIFE_SOURCE };
   P.active = [...P.active, protest];
   P.lastAt = { ...life.protests.lastAt, [pick.cause.id]: date };
@@ -203,10 +203,23 @@ function protestWeek(inst, { date, rand, domNow }) {
   events.push({ type: 'protesta-territoriale', instId: inst.id, protestId: protest.id, title, cause: pick.cause.id, heat, size: sizeId, setting: settingId, where: setting.where });
   return { inst, events };
 }
+// The words of a protest: a few chants and a few signs drawn from the voices of the cause by the seed (the same protest always carries the same words; two protests of one cause do not).
+const shuffled = (list, seed) => [...list].sort((a, b) => unitOf(`${seed}|${a}`) - unitOf(`${seed}|${b}`));
+function voicesOf(cause, seed) {
+  const voice = PROTEST_VOICES[cause.id];
+  if (!voice) return { slogans: cause.slogans, signs: cause.slogans.map(text => text.toUpperCase()), crowdKind: 'cittadini' };
+  return { slogans: shuffled(voice.chants, `${seed}|c`).slice(0, 3), signs: shuffled(voice.signs, `${seed}|s`).slice(0, 6), crowdKind: voice.crowd };
+}
+// What the protesters, the citizens, the media and the opponents say after an answer: one line each, by the seed.
+const REACTION_WHO = Object.freeze({ manifestanti: 'Manifestanti', cittadini: 'Cittadini', media: 'Stampa', avversari: 'Opposizione' });
+export function reactionsOf(outcome, seed, role = null) {
+  const book = PROTEST_REACTIONS[outcome] ?? PROTEST_REACTIONS.invariata;
+  return Object.entries(book).map(([key, lines]) => ({ who: key === 'avversari' && (role === 'opposizione') ? 'La maggioranza' : REACTION_WHO[key], text: lines[hashOf(`${seed}|${outcome}|${key}`) % lines.length] }));
+}
 const closeProtest = (inst, protest, patch) => {
   const life = lifeOf(inst);
   const done = { ...protest, ...patch };
-  const history = pushCap(life.protests.history, { id: done.id, cause: done.cause, title: done.title, date: done.date, closedAt: patch.closedAt, response: done.response, outcome: done.outcome, heat0: done.heat0, heat: done.heat, severity: done.severity, size: done.size, domain: done.domain }, 16);
+  const history = pushCap(life.protests.history, { id: done.id, cause: done.cause, title: done.title, date: done.date, closedAt: patch.closedAt, response: done.response, outcome: done.outcome, reactions: patch.reactions ?? null, heat0: done.heat0, heat: done.heat, severity: done.severity, size: done.size, domain: done.domain }, 16);
   return withLife(inst, { ...life, protests: { ...life.protests, active: life.protests.active.filter(item => item.id !== protest.id), history } });
 };
 function ignoreProtest(inst, protest, { date, auto = false }) {
@@ -217,7 +230,7 @@ function ignoreProtest(inst, protest, { date, auto = false }) {
   life = { ...life, sat: round1(clamp(life.sat - 2.2 * sev, 0, 100)), counters: { ...life.counters } };
   life.protests = { ...life.protests, esc: { ...life.protests.esc, [protest.cause]: (life.protests.esc[protest.cause] ?? 0) + 1 } };
   inst = withLife({ ...inst, pressure: round1(clamp((inst.pressure ?? 30) + 3 * sev, 0, 100)), executive: inst.executive ? { ...inst.executive, stability: round1(clamp(inst.executive.stability - 2 * sev, 0, 100)) } : inst.executive }, life);
-  inst = closeProtest(inst, protest, { response: auto ? 'scaduta' : 'ignora', outcome: 'ignorata', closedAt: date });
+  inst = closeProtest(inst, protest, { response: auto ? 'scaduta' : 'ignora', outcome: 'ignorata', closedAt: date, reactions: reactionsOf('ignorata', protest.id, role) });
   inst = { ...inst, history: [...inst.history, { date, text: `Protesta «${protest.title}» senza risposta: ${auto ? 'scaduto il tempo' : 'hai scelto di non rispondere'}.`, type: 'protesta' }].slice(-40) };
   return { inst, effects };
 }
@@ -231,18 +244,22 @@ export function protestResponses(inst, protest, { capital = 99 } = {}) {
   const role = roleOf(inst);
   const labels = role === 'opposizione' ? RESPONSE_ROLE.opposizione : role === 'consigliere' ? RESPONSE_ROLE.consigliere : null;
   const margin = inst.budget?.margin ?? 0;
-  return Object.entries(PROTEST_RESPONSES).map(([id, spec]) => {
+  const special = PROTEST_SPECIAL[protest?.cause];
+  const exec = executiveRole(role) && (role === 'leader' || responsibilityOf(inst, protest?.area) >= 0.8);
+  const table = { ...PROTEST_RESPONSES, ...(special ? { speciale: special } : {}) };
+  return Object.entries(table).filter(([id]) => id !== 'speciale' || exec || role === 'consigliere' || role === 'opposizione' || role === 'assessore').map(([id, spec]) => {
     const cost = { capital: spec.cost.capital ?? 0, margin: executiveRole(role) ? spec.cost.margin ?? 0 : 0 };
     const why = cost.capital > capital ? `Servono ${cost.capital} punti di capitale politico` : cost.margin > margin ? 'Il bilancio non ha margine sufficiente' : null;
-    return { id, label: labels?.[id] ?? spec.label, text: spec.text, icon: spec.icon, cost, available: !why, why };
+    const asks = id === 'speciale' && !exec;
+    return { id, label: asks ? `Chiedi: ${spec.label.charAt(0).toLowerCase()}${spec.label.slice(1)}` : labels?.[id] ?? spec.label, text: asks ? 'Lo proponi all’esecutivo con un atto: senza il bilancio in mano, pesa meno.' : spec.text, icon: spec.icon ?? 'target', cost, available: !why, why, special: id === 'speciale' };
   });
 }
 const RESPONSE_ROLE = Object.freeze({ opposizione: { incontra: 'Incontra i manifestanti', ascolta: 'Ascolta le richieste', tavolo: 'Chiedi un tavolo alla giunta', intervento: 'Proponi un intervento alla giunta', difendi: 'Attacca la scelta dell’esecutivo', prometti: 'Impegnati a portare il tema in aula', ignora: 'Lascia correre' }, consigliere: { incontra: 'Incontra i manifestanti', ascolta: 'Ascolta le richieste', tavolo: 'Chiedi un tavolo all’esecutivo', intervento: 'Proponi un intervento all’esecutivo', difendi: 'Difendi la scelta della maggioranza', prometti: 'Impegnati a portare il tema in aula', ignora: 'Lascia correre' } });
 // Answer a protest. Returns { inst, effects: { deltas, capital, regional }, outcome, text }.
 export function respondToProtest(input, protestId, actionId, { date, rand = Math.random, capital = 99 } = {}) {
-  const spec = PROTEST_RESPONSES[actionId];
   let inst = input;
   const protest = lifeOf(inst).protests.active.find(item => item.id === protestId);
+  const spec = actionId === 'speciale' ? PROTEST_SPECIAL[protest?.cause] : PROTEST_RESPONSES[actionId];
   if (!spec || !protest) throw new Error('Questa protesta non è più aperta.');
   const role = roleOf(inst);
   const option = protestResponses(inst, protest, { capital }).find(item => item.id === actionId);
@@ -261,6 +278,7 @@ export function respondToProtest(input, protestId, actionId, { date, rand = Math
   const executive = executiveRole(role);
   if (actionId === 'intervento' && !executive) calm *= 0.55;
   if (actionId === 'tavolo' && !executive) calm *= 0.8;
+  if (actionId === 'speciale' && !(role === 'leader' || responsibilityOf(inst, protest.area) >= 0.8)) calm *= 0.55;
   const heat = round2(clamp(protest.heat * (1 - calm), 0, 1));
   const outcome = backfire ? 'inasprita' : heat < 0.25 ? 'placata' : heat < protest.heat0 * 0.8 ? 'attenuata' : heat > protest.heat0 + 0.04 ? 'inasprita' : 'invariata';
   // the effects
@@ -273,7 +291,10 @@ export function respondToProtest(input, protestId, actionId, { date, rand = Math
   life.protests = { ...life.protests, esc };
   inst = { ...inst, pressure: round1(clamp((inst.pressure ?? 30) + (spec.pressure ?? 0) * (backfire ? -1 : 1) * (0.5 + sev), 0, 100)), budget: inst.budget ? { ...inst.budget, margin: round1(clamp(inst.budget.margin - cost.margin, 0, 100)) } : inst.budget, executive: inst.executive ? { ...inst.executive, stability: round1(clamp(inst.executive.stability + (spec.stability ?? 0) * (backfire ? -1.5 : 1) + (outcome === 'placata' ? 1 : 0), 0, 100)) } : inst.executive };
   // an intervention improves the service that caused the protest (lasting), a promise commits the executive
-  if (spec.service && protest.domain && executive) {
+  const doesIt = executive && (role === 'leader' || actionId !== 'speciale' || responsibilityOf(inst, protest.area) >= 0.8);
+  if (spec.taxDown && doesIt && inst.budget) { const order = ['bassa', 'media', 'alta']; const at = order.indexOf(inst.budget.localTax); if (at > 0) inst = { ...inst, budget: { ...inst.budget, localTax: order[at - 1] } }; }
+  if (spec.workBoost && doesIt && protest.workId) inst = { ...inst, works: (inst.works ?? []).map(work => work.id === protest.workId ? { ...work, boost: 4, delayWeeks: Math.max(0, (work.delayWeeks ?? 0) - 2) } : work) };
+  if (spec.service && protest.domain && doesIt) {
     const gain = round1(spec.service * (0.8 + rand() * 0.4));
     const id = DOMAIN_SOURCE[inst.kind]?.[protest.domain];
     if (inst.kind === 'regione') effects.regional = { indicators: { [id]: round2(gain * 0.5) }, phase: 4, lasting: true, cause: `Intervento dopo la protesta: ${protest.title}` };
@@ -287,11 +308,13 @@ export function respondToProtest(input, protestId, actionId, { date, rand = Math
   const good = outcome === 'placata' ? 1 : outcome === 'attenuata' ? 0.5 : outcome === 'inasprita' ? -1 : 0;
   effects.deltas = { reputation: round2(good * 0.6 * (0.5 + resp * 0.5) * (0.5 + sev * 0.7)), popularity: round2(good * 0.5 * (0.4 + resp * 0.6)), notoriety: role === 'opposizione' || actionId === 'incontra' ? 0.3 : 0 };
   inst = withLife(inst, life);
-  inst = closeProtest(inst, { ...protest, heat }, { response: actionId, outcome, heat, closedAt: date });
+  const reactions = reactionsOf(outcome, `${protest.id}|${actionId}`, role);
+  if (outcome === 'inasprita') effects.deltas.notoriety = (effects.deltas.notoriety ?? 0) + 0.2;
+  inst = closeProtest(inst, { ...protest, heat }, { response: actionId, outcome, heat, closedAt: date, reactions });
   const roleLabel = RESPONSE_ROLE[role]?.[actionId] ?? spec.label;
   inst = { ...inst, history: [...inst.history, { date, text: `Protesta «${protest.title}»: ${roleLabel.toLowerCase()} — ${({ placata: 'la protesta si scioglie', attenuata: 'la tensione cala', inasprita: 'la protesta si inasprisce', invariata: 'nulla cambia per ora' })[outcome]}.`, type: 'protesta' }].slice(-40) };
   const text = { placata: 'I manifestanti accettano la risposta e la piazza si scioglie.', attenuata: 'La tensione cala, ma i manifestanti aspettano i fatti.', inasprita: 'La risposta non convince: la protesta si inasprisce.', invariata: 'I manifestanti restano della loro idea.' }[outcome];
-  return { inst, effects, outcome, text, heat };
+  return { inst, effects, outcome, text: `${text} ${reactions[0].text}`, heat, reactions };
 }
 
 // ---------- the decisions ----------

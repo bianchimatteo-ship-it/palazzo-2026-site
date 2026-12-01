@@ -79,12 +79,16 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   await wait(() => evaluate('Boolean(document.querySelector("[data-protest-overlay] .protest-svg"))'), 20000);
   const info = await evaluate(`(() => { const o = document.querySelector('[data-protest-overlay]'); const svg = o.querySelector('.protest-svg'); return { setting: svg.dataset.setting, crowd: Number(svg.dataset.crowd), people: o.querySelectorAll('.pr-p').length, acts: o.querySelectorAll('[data-protest-answer]').length, slogans: o.querySelectorAll('.protest-slogans li').length, facts: o.querySelectorAll('.protest-facts > div').length, aria: svg.getAttribute('aria-label'), later: Boolean(o.querySelector('[data-protest-later]')) }; })()`);
   assert.ok(info.people >= 6 && info.people === info.crowd, `una folla vera (${info.people} persone)`);
-  assert.equal(info.acts, 7, 'le sette risposte');
+  assert.equal(info.acts, 8, 'le sette risposte e quella della causa');
   assert.ok(info.slogans >= 3 && info.facts >= 6 && info.later && /Scena animata/.test(info.aria), 'slogan, informazioni precise, scelta di rimandare e testo alternativo');
   ok(`browser: the pop-up with the scene (${info.setting}, ${info.people} people) and the seven answers`);
   // motion: full / reduced / off
-  const animName = () => evaluate(`getComputedStyle(document.querySelector('[data-protest-overlay] .pr-p')).animationName`);
-  assert.equal(await animName(), 'pr-bob', 'con le animazioni complete la folla si muove');
+  const animName = () => evaluate(`[...new Set([...document.querySelectorAll('[data-protest-overlay] .pr-p')].map(p => getComputedStyle(p).animationName))].sort().join()`);
+  const names = await animName();
+  assert.ok(/pr-bob/.test(names) && names.split(',').filter(name => name !== 'none').length >= 2, `con le animazioni complete la folla si muove in modi diversi (${names})`);
+  // every sign keeps its text inside the board (never a word out of the edges)
+  const signs = await evaluate(`[...document.querySelectorAll('[data-protest-overlay] .pr-board')].map(board => { const box = [...board.querySelectorAll('text')].reduce((acc, t) => { const b = t.getBBox(); return { w: Math.max(acc.w, b.width), h: acc.h + b.height }; }, { w: 0, h: 0 }); return { w: box.w, h: box.h, texts: board.querySelectorAll('text').length }; })`);
+  assert.ok(signs.length >= 2 && signs.every(item => item.w <= 60 - 4 && item.h <= 38 - 2 && item.texts >= 1), `i testi dei cartelli stanno dentro i cartelli (${JSON.stringify(signs.slice(0, 3))})`);
   await evaluate(`document.documentElement.dataset.sceneMotion = 'reduced'; true`);
   assert.equal(await animName(), 'none', 'con le animazioni ridotte la folla sta ferma');
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('[data-protest-overlay] .protest-slogans li')).animationName`), 'pr-fade', 'ridotte: solo la comparsa dolce delle scritte');
@@ -95,7 +99,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   // the six settings are all drawn, different from one another
   const settings = await evaluate(`(async () => {
     const { protestSceneSvg } = await import('/src/ui/protest-scene.js?v=${version}'); const out = {};
-    for (const setting of ['piazza', 'ospedale', 'scuola', 'strada', 'industria', 'nodo']) for (const crowd of [8, 24, 44]) { const svg = protestSceneSvg({ id: 'p-' + setting + crowd, setting, crowd, heat: crowd / 50, slogans: ['A', 'B', 'C'], sizeLabel: 'Presidio', who: 'x', title: 'y' }); out[setting + crowd] = { len: svg.length, people: (svg.match(/class="pr-p"/g) ?? []).length, frame: /data-frame="(\\w+)"/.exec(svg)[1] }; }
+    for (const setting of ['piazza', 'ospedale', 'scuola', 'strada', 'industria', 'nodo']) for (const crowd of [8, 24, 44]) { const svg = protestSceneSvg({ id: 'p-' + setting + crowd, setting, crowd, heat: crowd / 50, slogans: ['A', 'B', 'C'], sizeLabel: 'Presidio', who: 'x', title: 'y' }); out[setting + crowd] = { len: svg.length, people: (svg.match(/class="pr-p /g) ?? []).length, frame: /data-frame="(\\w+)"/.exec(svg)[1] }; }
     return out; })()`);
   for (const setting of ['piazza', 'ospedale', 'scuola', 'strada', 'industria', 'nodo']) { assert.ok(settings[`${setting}8`].people < settings[`${setting}24`].people && settings[`${setting}24`].people < settings[`${setting}44`].people, `${setting}: la folla cambia di dimensione`); }
   assert.ok(new Set(Object.values(settings).map(item => item.len)).size >= 12, 'le scene non sono la stessa scena con un testo diverso');
@@ -107,6 +111,18 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.equal(await evaluate('Boolean(document.querySelector("[data-protest-overlay]"))'), false, '«Decido dopo» chiude la scena');
   await evaluate(`location.hash = '#territori'; true`); await pause(1200);
   await wait(() => evaluate('Boolean(document.querySelector(".local-institution"))'), 20000);
+  // «Territori e cittadini»: one section for each level, with its own competences and data (comune first: the player is a mayor)
+  const levelNow = () => evaluate(`document.querySelector('.terr-page')?.dataset.territoryLevelNow`);
+  assert.equal(await evaluate(`document.querySelectorAll('.terr-levels [data-territory-level]').length`), 4, 'quattro livelli: comune, provincia, regione, quadro nazionale');
+  assert.equal(await levelNow(), 'comune', 'si apre sul livello del mandato');
+  assert.ok(await evaluate(`/Di cosa risponde/.test(document.querySelector('.terr-head')?.textContent ?? '') && Boolean(document.querySelector('.terr-badge.is-sim'))`), 'ogni livello dice le sue competenze e che i dati sono simulati');
+  assert.ok(await evaluate(`Boolean(document.querySelector('.terr-hierarchy .terr-chip'))`), 'gerarchia territoriale');
+  for (const [level, marker] of [['provincia', '.terr-body .hq-panel'], ['regione', '.region-detail, .map-wrap, .measure-picker'], ['nazionale', '.society-hero'], ['comune', '.local-institution']]) {
+    await evaluate(`document.querySelector('.terr-levels [data-territory-level="${level}"]').click(), true`); await pause(500);
+    assert.equal(await levelNow(), level, `livello ${level}`);
+    assert.ok(await evaluate(`Boolean(document.querySelector(${JSON.stringify(marker)}))`), `il livello ${level} mostra i suoi contenuti`);
+  }
+  assert.equal(await evaluate(`document.querySelectorAll('.terr-body .local-institution').length`), 1, 'nel livello comune solo il mandato comunale');
   const tabs = await evaluate(`[...document.querySelectorAll('.local-tabs .sx-tab')].map(item => item.dataset.sec)`);
   for (const id of ['panoramica', 'azioni', 'proteste', 'obiettivi', 'bilancio', 'opere', 'territorio', 'atti', 'cronologia']) assert.ok(tabs.includes(id), `scheda ${id}`);
   assert.ok(await evaluate('Boolean(document.querySelector(".life-strip .life-kpi"))'), 'in panoramica i numeri del mandato');
@@ -114,7 +130,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   const open = async id => { await evaluate(`document.querySelector('.local-tabs .sx-tab[data-sec="${id}"]').click(), true`); await pause(500); };
   await open('proteste');
   assert.ok(await evaluate('Boolean(document.querySelector(".local-section .protest-card"))'), 'la protesta aperta è nella pagina dell’istituzione');
-  assert.equal(await evaluate('document.querySelectorAll(".local-section [data-protest-answer]").length'), 7);
+  assert.equal(await evaluate('document.querySelectorAll(".local-section [data-protest-answer]").length'), 8);
   await open('azioni');
   assert.ok(await evaluate('document.querySelectorAll("[data-life-decision]").length >= 12'), 'le decisioni del sindaco');
   await evaluate(`document.querySelector('[data-life-decision="comune-concessioni"]').click(), true`); await pause(500);
@@ -131,8 +147,9 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.equal(await evaluate('document.querySelectorAll(".local-section .protest-card").length'), 0, 'rispondere dalla pagina chiude la protesta');
   ok('browser: a protest is answered from the page of the institution');
   // widths: nothing scrolls sideways
-  for (const [w, h, mobile] of [[320, 640, true], [390, 844, true], [430, 900, true], [1440, 900, false]]) {
+  for (const [w, h, mobile] of [[320, 640, true], [360, 740, true], [375, 812, true], [390, 844, true], [430, 900, true], [768, 1024, true], [1024, 768, false], [1280, 800, false], [1440, 900, false]]) {
     await viewport(w, h, mobile); await pause(300);
+    await evaluate(`document.querySelector('.terr-levels [data-territory-level="comune"]')?.click(), true`); await pause(300);
     for (const id of ['panoramica', 'azioni', 'proteste', 'obiettivi', 'cronologia']) {
       await open(id);
       const over = await evaluate(`(() => { const d = document.documentElement; const bad = [...document.querySelectorAll('.local-section *')].filter(e => { if (e.closest('.life-table-wrap, .protest-svg')) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1; }).length; return { sw: d.scrollWidth, cw: d.clientWidth, bad }; })()`);
@@ -140,7 +157,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
       if (shots && ['cronologia', 'azioni', 'proteste', 'obiettivi', 'panoramica'].includes(id) && (w === 390 || w === 1440)) await screenshot(`${shots}/${id}-${w}.png`);
     }
   }
-  ok('browser: no sideways scroll at 320, 390, 430 and 1440 px');
+  ok('browser: no sideways scroll at 320, 360, 375, 390, 430, 768, 1024, 1280 and 1440 px');
   assert.deepEqual(errors.slice(0, 3), [], 'nessun errore nella pagina');
 });
 console.log(`${n} gruppi di controlli superati.`);

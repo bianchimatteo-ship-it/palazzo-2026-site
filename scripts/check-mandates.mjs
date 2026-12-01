@@ -68,12 +68,14 @@ const lines = [];
 // The mandate is reachable from the UI: the Territori page shows the council (or the European Parliament) with the
 // controls of the office, and the Home leads there in one tap.
 // One mandate and one section are shown at a time: the controls are looked for across the sections of the mandate.
-const SECTIONS = ['panoramica', 'bilancio', 'opere', 'territorio', 'atti', 'cronologia'];
+const SECTIONS = ['panoramica', 'azioni', 'proteste', 'obiettivi', 'bilancio', 'opere', 'territorio', 'atti', 'cronologia'];
+// «Territori e cittadini» shows one level at a time: each mandate is in the section of its own level (the European Parliament in the national picture)
+const LEVEL_OF = { comune: 'comune', provincia: 'provincia', regione: 'regione', europa: 'nazionale' };
 function ui(s, kind, { present = [], absent = [] } = {}) {
   const anchor = `istituzione-${active(s, kind).id}`; // each institution has its own anchor (its id)
-  assert.ok(renderTerritoriesPage(s, { localInst: kind }).includes(`id="${anchor}"`), `Territori: la scheda ${kind} è nella pagina`);
-  assert.ok(renderTerritoriesPage(s, { localInst: active(s, kind).id }).includes(`id="${anchor}"`), `Territori: la scheda ${kind} si raggiunge con il suo id`);
-  const page = SECTIONS.map(id => renderTerritoriesPage(s, { localInst: kind, localSection: id })).join('');
+  assert.ok(renderTerritoriesPage(s, { localInst: kind, level: LEVEL_OF[kind] }).includes(`id="${anchor}"`), `Territori: la scheda ${kind} è nella pagina`);
+  assert.ok(renderTerritoriesPage(s, { localInst: active(s, kind).id, level: LEVEL_OF[kind] }).includes(`id="${anchor}"`), `Territori: la scheda ${kind} si raggiunge con il suo id`);
+  const page = SECTIONS.map(id => renderTerritoriesPage(s, { localInst: kind, localSection: id, level: LEVEL_OF[kind] })).join('');
   for (const control of present) assert.ok(page.includes(control), `Territori (${kind}): c’è ${control}`);
   for (const control of absent) assert.ok(!page.includes(control), `Territori (${kind}): non c’è ${control}`);
   assert.ok(!/undefined|NaN/.test(page.replace(/data-[a-z-]+="[^"]*"/g, '')), `Territori (${kind}): nessun valore non valido`);

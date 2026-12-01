@@ -14,6 +14,8 @@ import { readFile } from 'node:fs/promises';
 import { startCareer } from './lib/long-run.mjs';
 const build = (await readFile(new URL('../index.html', import.meta.url), 'utf8')).match(/main\.js\?v=([^"']+)/)?.[1];
 const L = await import(new URL(`../src/core/legislature-engine.js?v=${build}`, import.meta.url).href);
+const W = await import(new URL(`../src/core/world-engine.js?v=${build}`, import.meta.url).href);
+const AR = await import(new URL(`../src/core/alliance-rules.js?v=${build}`, import.meta.url).href);
 const problems = [];
 const check = (ok, text) => { if (!ok) problems.push(text); };
 const FOUNDER = { partyMode: 'new', partyId: '', partyName: 'Partito della Prova', partyAbbreviation: 'PDP', partyDescription: 'Partito simulato di prova', partyColor: '#264d82', partyOrientation: 'Centrismo civico', startingRole: null };
@@ -164,6 +166,50 @@ for (const type of ['comunale', 'provinciale', 'regionale', 'politiche', 'europe
     const campaign = ctx.st().campaign;
     check(!campaign.candidates.some(item => item.partyId === refused && item.status === 'allied'), 'Un partito che non ha aderito non è nella coalizione.');
     check(alliedIn(campaign, ctx.partners).length === 1, 'Il partito che ha aderito sì.');
+  }
+}
+// ---- one coalition for each election, with its own composition (the permanent alliance stays as it is) ----
+{
+  let ctx = null;
+  for (const seed of ['coal-comunale-a', 'coal-comunale-b', 'coal-comunale-c']) { ctx = await setup('comunale', seed); if (ctx) break; }
+  if (!ctx) problems.push('composizioni: nessuna elezione comunale raggiungibile per la prova');
+  else {
+    const [p0, p1] = ctx.partners;
+    const prov = { id: 'prova-provinciali', type: 'provinciale', label: 'Elezioni provinciali di prova', electionDate: '2099-06-01', status: 'open' };
+    const today = ctx.st().clock.currentDate;
+    const alliance = world => world.alliances.find(item => item.id === ctx.allianceId);
+    // comunali: only the first partner; provinciali: both
+    const comunali = W.registerCoalition(ctx.st().world, ctx.allianceId, ctx.election, today, { partyIds: [p0] });
+    check(comunali.approved && comunali.record.custom && comunali.record.members.length === 2 && comunali.record.members.includes(ctx.me) && comunali.record.members.includes(p0) && !comunali.record.members.includes(p1), 'composizioni: alle comunali la coalizione è formata dal giocatore e dal solo partner scelto');
+    const provinciali = W.registerCoalition(comunali.world, ctx.allianceId, prov, today, { partyIds: [p0, p1] });
+    check(provinciali.approved && provinciali.record.members.length === 3, 'composizioni: alle provinciali la coalizione ha un’altra composizione, con tre partiti');
+    const reg = (world, election) => AR.registrationFor(alliance(world), election);
+    check(reg(provinciali.world, ctx.election)?.members.length === 2 && reg(provinciali.world, prov)?.members.length === 3, 'composizioni: ogni elezione ha la sua registrazione, senza influenzare le altre');
+    check(AR.coalitionMembersFor(alliance(provinciali.world), ctx.election).join() !== AR.coalitionMembersFor(alliance(provinciali.world), prov).join(), 'composizioni: i componenti letti per ciascuna elezione sono diversi');
+    check(alliance(provinciali.world).partyIds.length === 3, 'composizioni: l’alleanza politica permanente resta con tutti i suoi membri');
+    // a partner from outside the alliance can be part of one coalition
+    const outsider = ctx.pool.find(item => !ctx.partners.includes(item.id));
+    if (outsider) { const out = W.registerCoalition(provinciali.world, ctx.allianceId, { ...prov, id: 'prova-regionali', type: 'regionale', label: 'Elezioni regionali di prova' }, today, { partyIds: [outsider.id] }); check(out.approved || out.reasons.length > 0, 'composizioni: un partito fuori dall’alleanza può essere proposto per una singola elezione (approva o motiva il rifiuto)'); }
+    // a second composition for the same election is refused until the first is withdrawn
+    let again = null; try { W.registerCoalition(provinciali.world, ctx.allianceId, prov, today, { partyIds: [p1] }); } catch (error) { again = error.message; }
+    check(/ritirala prima/.test(again ?? ''), 'composizioni: per la stessa elezione non si cambia composizione senza ritirare la prima');
+    // withdrawal: only that election, until the lists are filed
+    const withdrawn = W.withdrawCoalition(provinciali.world, ctx.allianceId, prov, today);
+    check(reg(withdrawn.world, prov) === null && reg(withdrawn.world, ctx.election)?.members.length === 2 && alliance(withdrawn.world).status === 'active', 'ritiro: solo la coalizione di quella elezione, l’alleanza e le altre elezioni restano');
+    const second = W.registerCoalition(withdrawn.world, ctx.allianceId, prov, today, { partyIds: [p1] });
+    check(second.approved && second.record.members.includes(p1) && !second.record.members.includes(p0), 'ritiro: dopo il ritiro si può presentare un’altra composizione');
+    const late = { ...prov, windowClosesAt: '2000-01-01' };
+    let blocked = null; try { W.withdrawCoalition(second.world, ctx.allianceId, late, today); } catch (error) { blocked = error.message; }
+    check(/depos|chiuse/.test(blocked ?? ''), 'ritiro: dopo il deposito delle liste non si ritira più (composizione congelata)');
+    let blockedRegister = null; try { W.registerCoalition(second.world, ctx.allianceId, late, today, { partyIds: [p0] }); } catch (error) { blockedRegister = error.message; }
+    check(/chiuse|depos/.test(blockedRegister ?? ''), 'composizioni: dopo il deposito non si registra né si modifica');
+    // the race: with only p0 registered at the comunali, p1 is not allied with the player
+    ctx.store.registerCoalition(ctx.election.id, [p0]);
+    const candidates = ctx.store.coalitionCandidates(ctx.election.id);
+    check(candidates.find(item => item.id === p0)?.chosen && !candidates.find(item => item.id === p1)?.chosen, 'composizioni: l’elenco dei partiti mostra chi è nella coalizione di questa elezione');
+    ctx.store.loadGame(JSON.parse(ctx.store.exportSave()));
+    try { start(ctx, 'comunale'); const campaign = ctx.st().campaign; check(alliedIn(campaign, [p0]).length === 1 && alliedIn(campaign, [p1]).length === 0, 'composizioni: in campagna si presenta con il solo partner scelto, l’altro non è alleato'); } catch (error) { problems.push(`composizioni: la campagna non parte (${error.message})`); }
+    report.push('composizioni diverse per elezione e ritiro verificati');
   }
 }
 if (problems.length) { console.error(`Coalizioni alle elezioni — problemi:\n- ${problems.join('\n- ')}`); process.exit(1); }

@@ -176,7 +176,24 @@ try {
     assert.ok(sig((await stored()).avatar) === signature, 'Dopo il ricaricamento l’avatar è lo stesso.');
     // edit it again from the profile: opens on the saved choices and the kept photo
     await evaluate(`location.hash = '#profilo'`); await waitFor(() => has('[data-action="photo-avatar"]'));
-    assert.match(await evaluate(`document.querySelector('[data-action="photo-avatar"]').textContent`), /Modifica l’avatar/);
+    assert.match(await evaluate(`document.querySelector('[data-action="photo-avatar"]').textContent`), /Crea da una foto/, 'La foto è un’alternativa, con il suo pulsante.');
+    // the full editor from the profile: every group of the creator, the whole figure, locked premium pieces that lead to the shop, save and cancel
+    assert.match(await evaluate(`document.querySelector('[data-action="avatar-editor"]').textContent`), /Modifica avatar/);
+    await click('[data-action="avatar-editor"]', 500); await waitFor(() => has('.avatar-dialog [data-avatar-editor]'));
+    const editor = await evaluate(`({ groups: document.querySelectorAll('.avatar-dialog [data-avatar-group]').length, fields: [...document.querySelectorAll('.avatar-dialog [data-avatar-group]')].map(g => g.dataset.avatarGroup), locked: document.querySelectorAll('.avatar-dialog .avatar-choice.is-locked').length, photo: Boolean(document.querySelector('.avatar-dialog [data-avatar-photo]')), full: Boolean(document.querySelector('.avatar-dialog .avatar-full')) })`);
+    for (const f of ['face', 'hair', 'hairstyle', 'beard', 'jacket', 'outfit', 'trousers', 'shoes', 'accessory', 'wrist', 'earring', 'piercing', 'shape']) assert.ok(editor.fields.includes(f), `L’editor del profilo ha il gruppo «${f}».`);
+    assert.ok(editor.full && editor.photo, 'Anteprima intera e alternativa fotografica.');
+    const before = await evaluate(`document.querySelector('.avatar-dialog .avatar-full').dataset.avatar`);
+    await evaluate(`document.querySelector('.avatar-dialog [data-avatar-field="hair"]:not(.selected)').click(), true`); await pause(200);
+    assert.notEqual(await evaluate(`document.querySelector('.avatar-dialog .avatar-full').dataset.avatar`), before, 'Scegliere un elemento aggiorna subito l’anteprima.');
+    if (editor.locked) { assert.equal(await evaluate(`Boolean(document.querySelector('.avatar-dialog .avatar-choice.is-locked[data-shop-open]'))`), true, 'I pezzi non posseduti portano al negozio.'); }
+    await evaluate(`document.querySelector('.avatar-dialog [data-avatar-dialog-close]').click(), true`); await pause(200);
+    assert.equal(await has('.avatar-dialog'), false, 'Annulla chiude senza salvare.');
+    assert.ok(sig((await stored()).avatar) === signature, 'Annullare non cambia l’avatar salvato.');
+    await click('[data-action="avatar-editor"]', 500); await waitFor(() => has('.avatar-dialog [data-avatar-editor]'));
+    await evaluate(`document.querySelector('.avatar-dialog [data-avatar-field="hair"]:not(.selected)').click(), true`); await pause(200);
+    await evaluate(`document.querySelector('.avatar-dialog [data-avatar-dialog-save]').click(), true`); await pause(500);
+    assert.ok(sig((await stored()).avatar) !== signature, 'Salva applica la scelta all’avatar del personaggio.');
     await click('[data-action="photo-avatar"]', 500); await waitFor(() => has('.photo-avatar .pa-panel'));
     await waitFor(() => evaluate(`Boolean(document.querySelector('.photo-avatar')?.dataset.paRead)`), 15000);
     const reopened = await traits();

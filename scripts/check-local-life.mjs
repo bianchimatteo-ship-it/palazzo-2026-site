@@ -158,8 +158,16 @@ ok('competences: the comune, the province and the region keep their own powers; 
   // a councillor or an opposition member has the same seven answers, told for the role, and spends no budget
   const opp = asRole(seed.inst, 'opposizione');
   const labels = E.protestResponses(opp, prot).map(item => item.label);
-  assert.ok(labels.includes('Attacca la scelta dell’esecutivo') && labels.length === 7, 'l’opposizione ha le stesse sette risposte, dette per il suo ruolo');
+  assert.ok(labels.includes('Attacca la scelta dell’esecutivo') && labels.length === 8 && labels.some(label => /^Chiedi:/.test(label)), 'l’opposizione ha le sette risposte dette per il suo ruolo e quella della causa, come richiesta');
   assert.ok(E.protestResponses(opp, prot).every(item => item.cost.margin === 0), 'chi non governa non spende il bilancio');
+  // the answer of the cause: for who governs it changes something real (a service, a tax, a site), and every answer comes with the reactions of protesters, citizens, media and opponents
+  const special = E.respondToProtest(seed.inst, prot.id, 'speciale', { date: seed.date, rand: seededRandom('sp') });
+  assert.ok(special.reactions.length === 4 && special.reactions.map(item => item.who).join() === 'Manifestanti,Cittadini,Stampa,Opposizione' && special.reactions.every(item => item.text.length > 20), 'le quattro reazioni');
+  assert.ok(special.inst.budget.margin < seed.inst.budget.margin || D.PROTEST_SPECIAL[prot.cause].cost.margin === undefined, 'la risposta della causa costa bilancio');
+  assert.ok(E.lifeOf(special.inst).protests.history.find(item => item.id === prot.id)?.reactions?.length === 4, 'le reazioni restano nello storico');
+  assert.notDeepEqual(E.reactionsOf('placata', 'a'), E.reactionsOf('placata', 'zzzz'), 'le reazioni variano con il seme');
+  assert.ok(Object.keys(D.PROTEST_SPECIAL).length === D.PROTEST_CAUSES.length && D.PROTEST_CAUSES.every(cause => D.PROTEST_VOICES[cause.id].signs.length >= 7 && D.PROTEST_VOICES[cause.id].chants.length >= 6 && D.PROTEST_VOICES[cause.id].signs.every(text => text.split(' ').length <= 3)), 'ogni causa ha la sua risposta, cartelli brevi (al massimo tre parole) e sei slogan');
+  assert.ok(prot.signs.length === 6 && prot.slogans.length === 3 && prot.crowdKind, 'la protesta porta cartelli e slogan scelti dal seme');
   const oppOut = E.respondToProtest(opp, prot.id, 'intervento', { date: seed.date, rand: seededRandom('o') });
   assert.equal(oppOut.inst.budget.margin, opp.budget.margin, 'un consigliere propone: il margine non cambia');
   ok('the seven answers: costs, effects on satisfaction, budget, services, promises (commitments), memory; the role changes the words and the costs');

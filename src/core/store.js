@@ -47,15 +47,15 @@ import { EP_COSTS, EP_GROUPS_2024, EP_ROLES, INSTITUTIONS, advanceInstitutionWee
 import { answerProtest, payUpkeep, planWork, refundWork, resizeWork, resumeWork, setWorkFunding, settleCofinance, settleWorkIssue, suspendWork, workGap, workRequestFor } from './local-works-engine.js?v=20261126-3';
 import { WORK_BY_ID, WORK_RULES } from '../data/simulation/local-works.js?v=20261126-3';
 import { applyObjectiveOutcome, markProtestSeen, performDecision, respondToInitiative, respondToProtest } from './local-life-engine.js?v=20261126-3';
-import { cadreName, LOCAL_ROLES } from './party-life-engine.js?v=20261126-3';
+import { cadreName, cadreRoster as cadreRosterOf, LOCAL_ROLES } from './party-life-engine.js?v=20261126-3';
 import { announceOutcome, celebrate, dismissCelebration, dismissOutcome, electionTone, electionWin } from './celebration.js?v=20261126-3';
 import { candidacyBlock, candidacyLapses, candidacyRecord, incompatibleWith, institutionOffice, lapsesFor, lostOffices, officeLabel, officeScope, personalCandidacies } from './office-engine.js?v=20261126-3';
 import { actTypeOf } from '../data/simulation/local-acts.js?v=20261126-3';
 import { SECTOR_GAINS, competenceIn, gainSector, sectorFloors, standingFactors } from './standing-engine.js?v=20261126-3';
 import { AREA_BY_ID, areasOfPortfolio, BILLION_PER_POINT, BUDGET_SESSION, GOVERNMENT_LINES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, areaOf } from '../data/simulation/policy-rules.js?v=20261126-3';
-import { negotiateCompromise as negotiateCompromiseOn, registerCoalition as registerCoalitionOn, programAnalysis as programAnalysisOf, proposeTerm as proposeTermOn, termOptions as termOptionsOf, requestsView as requestsViewOf, refusedUntil } from './world-engine.js?v=20261126-3';
+import { negotiateCompromise as negotiateCompromiseOn, registerCoalition as registerCoalitionOn, withdrawCoalition as withdrawCoalitionOn, programAnalysis as programAnalysisOf, proposeTerm as proposeTermOn, termOptions as termOptionsOf, requestsView as requestsViewOf, refusedUntil } from './world-engine.js?v=20261126-3';
 import { migrateElectionVotes } from './result-migration.js?v=20261126-3';
-import { positionOf as programPositionOf, THEMES as PROGRAM_THEMES, coalitionBlock, coalitionDeadline, isElectoralFor } from './alliance-rules.js?v=20261126-3';
+import { positionOf as programPositionOf, THEMES as PROGRAM_THEMES, coalitionBlock, coalitionDeadline, coalitionMembersFor, isElectoralFor, registrationFor } from './alliance-rules.js?v=20261126-3';
 import { addAdTransfer, opinionEffect, recordAccordOutcome, settleElectoralTerms, allianceBlock, allianceOf, inviteBlock, inviteImpact, inviteOdds, inviteToAlliance, playerAlliance, electionRoster, forceProfiles, mergeCandidates, mergeIntoPlayerForce, renamePlayerForce, setPlayerAgenda, splitPlayerForce, localShares, regionalShares, withRegionalLeans, withLocalCalendar, joinCoalition, acceptAlliance, addWorldEffects, advanceWorld, alignWorldToVote, allianceOdds, applyWorldSignals, axisOf, breakAlliance, campaignPollBonus, createWorld, isLegacyWorld, normalizeWorld, proposeAlliance, setGoverningForces, setPlayerParty, withCanonicalForces, withLatentForces, withPartyIdentities, withPositions } from './world-engine.js?v=20261126-3';
 import { candidacyQuotas, FORMATION_PHASES, LEGISLATURE_RULES, NATIONAL_LINES, acceptMandate, crisisFormation, seatResult, startFormation, buildCoalitions, campaignWeekEffects, coalitionOptions, compactResult, contestedDistricts, createNationalState, europeanListSeats, formationStep, groupOfParty, homeDistricts, legislatureGroups, legislatureTerm, nationalCalendar, nationalHistory, nationalProjection, normalizeNationalState, openLegislature, politicheOutcome, regionalBreakdown, runEuropeanVote, runNationalVote, seatPlayer, voteForces } from './legislature-engine.js?v=20261126-3';
 import { classifyOutcome, nationalListShares, preferenceStanding } from './election-engine.js?v=20261126-3';
@@ -97,7 +97,7 @@ const PARLIAMENTARY_CAMPAIGN_ROLES = Object.freeze({ deputato: 'camera', uninomi
 const isRestorableSave = saved => saved && typeof saved === 'object' && saved.career && typeof saved.career === 'object' && saved.clock?.currentDate && saved.dataset && Array.isArray(saved.dataset.politicians);
 
 import { isHiddenFrom, signedInUsername } from '../data/repositories/career-visibility.js?v=20261126-3';
-import { defaultAvatarFor, normalizeAvatar } from './avatar.js?v=20261126-3';
+import { PREMIUM_FIELDS, defaultAvatarFor, normalizeAvatar, premiumItemAllowed } from './avatar.js?v=20261126-3';
 // The career that was running when the player left the account stays in the browser but is not opened for anybody else: the game starts empty and the career is back for its account.
 const storedRaw = storage.load();
 const careerHiddenAtStart = Boolean(storedRaw?.career?.id && isHiddenFrom(storedRaw.career.id, signedInUsername()));
@@ -6020,7 +6020,7 @@ export const store = {
     return (state.game?.elections ?? []).filter(item => item.status !== 'held' && item.electionDate >= today).map(item => ({ id: item.id, type: item.type, label: item.label, electionDate: item.electionDate, deadline: coalitionDeadline(item), block: coalitionBlock(item, today), registered: (alliance?.coalitions ?? []).find(entry => entry.electionId === item.id) ?? null })).slice(0, 8);
   },
   // The alliance becomes a coalition for ONE election, by an explicit approval (a day, 4 points of political capital), only until the lists are filed.
-  registerCoalition(electionId) {
+  registerCoalition(electionId, partyIds = null) {
     if (!state.game?.party) throw new Error('Serve un partito per formare una coalizione.');
     requireSecretary();
     const election = (state.game.elections ?? []).find(item => item.id === electionId);
@@ -6030,7 +6030,7 @@ export const store = {
     if (blocked) throw new Error(blocked);
     const game = spendTime(state.game, 1);
     if (game.resources.politicalCapital < 4) throw new Error('Servono 4 punti di capitale politico per formare una coalizione.');
-    const result = registerCoalitionOn(state.world, own.id, election, state.clock.currentDate);
+    const result = registerCoalitionOn(state.world, own.id, election, state.clock.currentDate, { partyIds });
     const nextGame = { ...game, resources: { ...game.resources, politicalCapital: game.resources.politicalCapital - 4 } };
     state = { ...state, world: result.world, game: nextGame, parliament: withCapital(state.parliament, nextGame), ui: { ...state.ui, toast: result.approved ? `Coalizione approvata per ${election.label}` : `Coalizione non approvata: ${result.reasons[0]}` } };
     // A general election whose lists are not filed yet: the coalitions of the national campaign are read again at once (the registration counts from today, not from the next week).
@@ -6038,6 +6038,30 @@ export const store = {
     if (election.type === 'politiche' && national.campaign?.electionId === election.id && !national.campaign.fixed) state = { ...state, national: { ...national, campaign: { ...national.campaign, coalitions: buildCoalitions(state.world, { playerChoice: national.campaign.playerChoice, election }) } } };
     persist(); emit();
     return result;
+  },
+  // Withdraw the coalition of ONE election (until the lists are filed): the alliance and the other elections stay as they are.
+  withdrawCoalition(electionId) {
+    if (!state.game?.party) throw new Error('Serve un partito per gestire una coalizione.');
+    requireSecretary();
+    const election = (state.game.elections ?? []).find(item => item.id === electionId);
+    const own = state.world && allianceOf(state.world, state.world.parties.find(item => item.isPlayer)?.id);
+    if (!own) throw new Error('Il tuo partito non ha un’alleanza.');
+    const result = withdrawCoalitionOn(state.world, own.id, election, state.clock.currentDate);
+    const national = nationalOf(state);
+    state = { ...state, world: result.world, ui: { ...state.ui, toast: `Coalizione per ${election.label} ritirata: l’alleanza resta` } };
+    if (election.type === 'politiche' && national.campaign?.electionId === election.id && !national.campaign.fixed) state = { ...state, national: { ...national, campaign: { ...national.campaign, coalitions: buildCoalitions(state.world, { playerChoice: national.campaign.playerChoice, election }) } } };
+    persist(); emit();
+    return result;
+  },
+  // The parties the player can put in the coalition of an election, with what is known of each: in the permanent alliance or not, the relation with the player, the first clash of programme.
+  coalitionCandidates(electionId) {
+    const world = state.world, player = world?.parties?.find(item => item.isPlayer);
+    const election = (state.game?.elections ?? []).find(item => item.id === electionId);
+    const own = world && player ? allianceOf(world, player.id) : null;
+    if (!world || !player || !election) return [];
+    const registration = own ? registrationFor(own, election) : null;
+    return world.parties.filter(item => !item.isPlayer && item.active !== false).map(item => ({ id: item.id, label: item.label, abbreviation: item.abbreviation ?? item.label, share: item.share ?? item.baseline ?? null, inAlliance: Boolean(own?.partyIds.includes(item.id)), relation: Math.round(item.playerRelation ?? 0), chosen: registration ? registration.members.includes(item.id) : Boolean(own?.partyIds.includes(item.id)), clash: programAnalysisOf(world, item.id)?.hard?.[0]?.label ?? null }))
+      .sort((a, b) => Number(b.inAlliance) - Number(a.inAlliance) || (b.share ?? 0) - (a.share ?? 0));
   },
   // The talks inside the alliance for one election (leadership, candidacies, offices, common programme): what can be asked, and the request itself (a day, 2 points of political capital).
   allianceTalkOptions(electionId = null) {
@@ -6141,7 +6165,9 @@ export const store = {
     const id = state.career?.playerId;
     const player = state.dataset?.politicians?.find(item => item.id === id);
     if (!player) throw new Error('Nessun personaggio da aggiornare.');
-    const next = avatarForGender(normalizeAvatar(avatar, defaultAvatarFor(id)), statedGender(player));
+    // an item of a pack the player does not own is not kept (the free ones, and `nessuno`, always are)
+    const owned = Object.fromEntries(Object.entries(avatar ?? {}).filter(([field, value]) => !PREMIUM_FIELDS.includes(field) || premiumItemAllowed(field, value)));
+    const next = avatarForGender(normalizeAvatar(owned, defaultAvatarFor(id)), statedGender(player));
     state = { ...state, dataset: { ...state.dataset, politicians: state.dataset.politicians.map(item => item.id === id ? { ...item, avatar: next } : item) }, ui: { ...state.ui, toast: 'Avatar aggiornato.' } };
     persist(); emit();
     return next;
@@ -6277,6 +6303,8 @@ export const store = {
   giveStaffMandate(spec) { return commitGame(staffGive(this.gameInput(), gameEnv(state), { ...spec, approved: spec?.approved === true }), 'Incarico affidato allo staff'); },
   changeStaffMandate(id, patch) { return commitGame(staffChange(this.gameInput(), gameEnv(state), id, patch ?? {}), 'Incarico dello staff modificato'); },
   setStaffMandate(id, status) { return commitGame(staffSetStatus(this.gameInput(), gameEnv(state), id, status), { sospeso: 'Incarico sospeso', attivo: 'Incarico ripreso', annullato: 'Incarico annullato' }[status] ?? 'Incarico aggiornato'); },
+  // The shortlist for a committee's leader (read-only, stable: same candidates until one is chosen)
+  cadreRoster(committeeId) { return cadreRosterOf(state.game, committeeId); },
   partyCadreAction(args) {
     return commitGame(lifeCadre({ game: state.game, stats: statsOf(state), parliament: state.parliament }, gameEnv(state), args), 'Dirigente locale aggiornato');
   },
@@ -7740,7 +7768,7 @@ function alliesOf(s, type, election = null) {
   // A local vote: the partners of the player's alliance stand with the player only when the alliance is registered as a coalition for THIS vote (an old accord without registrations keeps doing so).
   const alliance = allianceOf(world, forceId);
   if (!alliance || (election ? !isElectoralFor(alliance, election) : (Array.isArray(alliance.coalitions) && !alliance.coalitions.some(item => item.status === 'approvata' && item.type === type)))) return [];
-  return alliance.partyIds.filter(id => id !== forceId);
+  return (election ? coalitionMembersFor(alliance, election) : alliance.partyIds).filter(id => id !== forceId);   // (the partners composed for this vote, else those of the alliance)
 }
 // The electorate of a vote, as far as the real map says: the registers of the 2022 general election (the latest real figure) for the whole country or for the region of
 // a regional vote. The comuni and the provinces have no register in the data: their electorate stays unknown (its class, small or not, is the band the player picks).

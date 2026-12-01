@@ -73,20 +73,32 @@ const BACKGROUNDS = {
 };
 
 // ---------- the crowd ----------
-function person(seed, x, y, s, { heat, role = 'person', sign = null, umbrella = false }) {
-  const skin = pick(SKIN, `${seed}s`), hair = pick(HAIR, `${seed}h`), top = pick(TOPS, `${seed}t`), legs = pick(LEGS, `${seed}l`);
+// A sign: the board, and the text FITTED inside it (broken into at most three lines, the size follows the longest line; the board is a nested <svg>, so nothing can ever come out of it).
+const SIGN_W = 60, SIGN_H = 38;
+function signSvg(sign, x, y) {
+  const lines = sign.lines.slice(0, 3);
+  const longest = Math.max(...lines.map(line => line.length), 1);
+  const size = Math.max(5.2, Math.min(11, (SIGN_W - 8) / (longest * 0.66), (SIGN_H - 6) / (lines.length * 1.18)));
+  const top = (SIGN_H - lines.length * size * 1.18) / 2 + size * 0.95;
+  return `<svg x="${x}" y="${y}" width="${SIGN_W}" height="${SIGN_H}" viewBox="0 0 ${SIGN_W} ${SIGN_H}" overflow="hidden" class="pr-board"><rect x=".8" y=".8" width="${SIGN_W - 1.6}" height="${SIGN_H - 1.6}" rx="2.4" fill="${sign.fill}" stroke="#5a4a3a" stroke-width="1.2"/>${lines.map((line, k) => `<text x="${SIGN_W / 2}" y="${(top + k * size * 1.18).toFixed(1)}" text-anchor="middle" font-size="${size.toFixed(1)}" font-weight="800" fill="${sign.ink}" font-family="sans-serif">${esc(line)}</text>`).join('')}</svg>`;
+}
+// What each kind of crowd wears: nurses and doctors in white, students with backpacks, workers with helmets, commuters with bags, activists with green.
+const KITS = { sanitari: { top: '#f1f4f2', extra: x => `<rect x="-3" y="-49" width="6" height="4" fill="#3f9d8f" opacity=".85"/>` }, studenti: { extra: () => `<rect x="-12" y="-44" width="6" height="16" rx="2.5" fill="#cf4a3a"/>` }, operai: { top: '#e8742a', extra: () => `<path d="M-8.6 -57Q0 -66 8.6 -57L8.6 -55H-8.6Z" fill="#f0c43a" stroke="#a9821a" stroke-width=".6"/>` }, pendolari: { extra: () => `<rect x="9" y="-30" width="9" height="10" rx="1.6" fill="#5a3a24"/>` }, attivisti: { top: '#4f9d6a', extra: () => `<path d="M-6 -46L0 -40L6 -46" stroke="#f3efe4" stroke-width="2" fill="none"/>` } };
+function person(seed, x, y, s, { heat, role = 'person', sign = null, umbrella = false, kind = 'cittadini' }) {
+  const kit = KITS[kind] ?? {}, skin = pick(SKIN, `${seed}s`), hair = pick(HAIR, `${seed}h`), top = kit.top && unit(`${seed}k`) < 0.8 ? kit.top : pick(TOPS, `${seed}t`), legs = pick(LEGS, `${seed}l`);
+  const move = ['bob', 'jump', 'sway', 'bob', 'still'][hash(`${seed}m`) % 5];
   const raised = unit(`${seed}a`) < 0.25 + heat * 0.55;
   const left = unit(`${seed}f`) < 0.5;
   const delay = (unit(`${seed}d`) * 1.4).toFixed(2);
   const tone = 0.78 + 0.22 * (y - 230) / 100;
   const armX = left ? -13 : 8.5;
   const hairShape = unit(`${seed}hs`) < 0.5 ? `<path d="M-7.6 -52C-8 -62 8 -62 7.6 -52C4 -57 -4 -57 -7.6 -52Z" fill="${hair}"/>` : `<path d="M-8 -50C-9 -64 9 -64 8 -50L8 -46L5 -50C0 -55 -3 -55 -5 -50L-8 -46Z" fill="${hair}"/>`;
-  const raisedArm = `<g class="pr-arm" style="--ad:${delay}s;transform-origin:${armX + 2.5}px -41px"><rect x="${armX}" y="-64" width="5" height="25" rx="2.5" fill="${top}"/><circle cx="${armX + 2.5}" cy="-66" r="3.4" fill="${skin}"/>${role === 'mega' ? `<path d="M${armX - 4} -70L${armX + 12} -76L${armX + 12} -64Z" fill="#e8742a"/><rect x="${armX - 7}" y="-71" width="5" height="5" fill="#2b2b2b"/>` : ''}${sign ? `<rect x="${armX + 1.5}" y="-96" width="2" height="32" fill="#8a6a43"/><g class="pr-sign" style="--sd:${delay}s"><rect x="${armX - 22}" y="-120" width="48" height="30" rx="2" fill="${sign.fill}" stroke="#5a4a3a" stroke-width="1.2"/>${sign.lines.map((line, k) => `<text x="${armX + 2}" y="${-108 + k * 11}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${sign.ink}" font-family="sans-serif">${esc(line)}</text>`).join('')}</g>` : ''}</g>`;
+  const raisedArm = `<g class="pr-arm" style="--ad:${delay}s;transform-origin:${armX + 2.5}px -41px"><rect x="${armX}" y="-64" width="5" height="25" rx="2.5" fill="${top}"/><circle cx="${armX + 2.5}" cy="-66" r="3.4" fill="${skin}"/>${role === 'mega' ? `<path d="M${armX - 4} -70L${armX + 12} -76L${armX + 12} -64Z" fill="#e8742a"/><rect x="${armX - 7}" y="-71" width="5" height="5" fill="#2b2b2b"/>` : ''}${sign ? `<rect x="${armX + 1.5}" y="-96" width="2" height="32" fill="#8a6a43"/><g class="pr-sign" style="--sd:${delay}s">${signSvg(sign, armX - 26, -126)}</g>` : ''}</g>`;
   const downArm = `<rect x="${armX}" y="-42" width="5" height="19" rx="2.5" fill="${top}"/><circle cx="${armX + 2.5}" cy="-22" r="3.2" fill="${skin}"/>`;
   const other = `<rect x="${left ? 8.5 : -13}" y="-42" width="5" height="19" rx="2.5" fill="${top}"/><circle cx="${left ? 11 : -10.5}" cy="-22" r="3.2" fill="${skin}"/>`;
   const brolly = umbrella ? `<path d="M-20 -66Q0 -86 20 -66Z" fill="${pick(['#2f6f9a', '#cf4a3a', '#2b2b2b', '#e0a63a'], `${seed}u`)}"/><rect x="-.8" y="-66" width="1.6" height="26" fill="#444"/>` : '';
-  return `<g class="pr-p" style="--pd:${delay}s;filter:brightness(${tone.toFixed(2)})" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)})"><ellipse cx="0" cy="1" rx="12" ry="3" fill="#000" opacity=".25"/><rect x="-6.4" y="-24" width="5.6" height="24" rx="2" fill="${legs}"/><rect x="0.8" y="-24" width="5.6" height="24" rx="2" fill="${legs}"/>
-    <rect x="-9.5" y="-46" width="19" height="26" rx="7" fill="${top}"/>${other}${raised ? raisedArm : downArm}<circle cx="0" cy="-53" r="7.6" fill="${skin}"/>${hairShape}<circle cx="-2.6" cy="-53" r=".9" fill="#2b2118"/><circle cx="2.6" cy="-53" r=".9" fill="#2b2118"/>${heat > .55 ? `<path d="M-2.4 -49.6Q0 -47 2.4 -49.6" stroke="#6b2b2b" stroke-width="1.1" fill="none"/>` : ''}${brolly}</g>`;
+  return `<g class="pr-p pr-m-${heat < 0.35 && move === 'jump' ? 'bob' : move}" style="--pd:${delay}s;filter:brightness(${tone.toFixed(2)})" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)})"><ellipse cx="0" cy="1" rx="12" ry="3" fill="#000" opacity=".25"/><rect x="-6.4" y="-24" width="5.6" height="24" rx="2" fill="${legs}"/><rect x="0.8" y="-24" width="5.6" height="24" rx="2" fill="${legs}"/>
+    <rect x="-9.5" y="-46" width="19" height="26" rx="7" fill="${top}"/>${other}${raised ? raisedArm : downArm}<circle cx="0" cy="-53" r="7.6" fill="${skin}"/>${hairShape}${kit.extra && unit(`${seed}x`) < 0.85 ? kit.extra() : ''}<circle cx="-2.6" cy="-53" r=".9" fill="#2b2118"/><circle cx="2.6" cy="-53" r=".9" fill="#2b2118"/>${heat > .55 ? `<path d="M-2.4 -49.6Q0 -47 2.4 -49.6" stroke="#6b2b2b" stroke-width="1.1" fill="none"/>` : ''}${brolly}</g>`;
 }
 const wrapLines = (text, width = 13) => { const words = String(text).split(/\s+/); const lines = ['']; for (const word of words) { const cur = lines.at(-1); if ((cur + ' ' + word).trim().length <= width || !cur) lines[lines.length - 1] = (cur + ' ' + word).trim(); else lines.push(word); } return lines.slice(0, 3); };
 function crowdOf(protest, weather) {
@@ -100,12 +112,13 @@ function crowdOf(protest, weather) {
       const key = `${id}|${row}|${i}`;
       const x = 70 + (500) * (i + 0.5 + (unit(`${key}x`) - 0.5) * 0.7) / count;
       const wantsSign = signIndex < signsWanted && unit(`${key}g`) < 0.55;
-      const sign = wantsSign ? { lines: wrapLines(slogans[signIndex % slogans.length].toUpperCase(), 11), fill: pick(SIGN_FILL, `${key}sf`), ink: pick(['#2b2118', '#7a1f2b', '#1d4a37', '#1d2f55'], `${key}si`) } : null;
+      const words = protest.signs?.length ? protest.signs : slogans.map(text => text.toUpperCase());
+      const sign = wantsSign ? { lines: wrapLines(words[signIndex % words.length], 9), fill: pick(SIGN_FILL, `${key}sf`), ink: pick(['#2b2118', '#7a1f2b', '#1d4a37', '#1d2f55'], `${key}si`) } : null;
       if (sign) signIndex++;
       people.push({ y: y + (unit(`${key}y`) - 0.5) * 8, x, s, key, sign, mega: row === rows.length - 1 && i === Math.floor(count / 2) });
     }
   });
-  return people.sort((a, b) => a.y - b.y).map(item => person(item.key, item.x, item.y, item.s, { heat, role: item.mega ? 'mega' : 'person', sign: item.mega ? null : item.sign, umbrella: weather === 'pioggia' && unit(`${item.key}u`) < 0.35 })).join('');
+  return people.sort((a, b) => a.y - b.y).map(item => person(item.key, item.x, item.y, item.s, { heat, role: item.mega ? 'mega' : 'person', sign: item.mega ? null : item.sign, umbrella: weather === 'pioggia' && unit(`${item.key}u`) < 0.35, kind: protest.crowdKind ?? 'cittadini' })).join('');
 }
 // the banner held by two people at the front: the main slogan
 const bannerOf = (protest, key) => {
@@ -133,7 +146,7 @@ export function protestSceneSvg(protest, { label = null } = {}) {
   const tape = protest.setting === 'industria' || protest.heat >= 0.76 ? '<g opacity=".9"><path d="M0 346H640" stroke="#e0a63a" stroke-width="5" stroke-dasharray="14 10"/></g>' : '';
   const aria = label ?? `Scena animata: ${protest.sizeLabel?.toLowerCase() ?? 'protesta'} ${setting.where}. ${protest.who} protestano: ${protest.title}.`;
   return `<svg class="protest-svg" data-protest-scene="${esc(protest.id)}" data-setting="${esc(protest.setting)}" data-weather="${weather}" data-frame="${frame}" data-heat="${protest.heat}" data-crowd="${protest.crowd}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="${esc(aria)}">
-    <g class="pr-cam" style="--z:${z};--tx:${tx}px;--ty:${ty}px;transform-origin:320px 250px">${sky(weather, uid)}${bg(uid)}${flares}${crowdOf(protest, weather)}${bannerOf(protest, uid)}${tape}</g>${tint}${rain}</svg>`;
+    <g class="pr-cam" data-cam="${['dolly', 'pan', 'pull'][hash(`${uid}cam`) % 3]}" style="--z:${z};--tx:${tx}px;--ty:${ty}px;transform-origin:320px 250px">${sky(weather, uid)}${bg(uid)}${flares}${crowdOf(protest, weather)}${bannerOf(protest, uid)}${tape}</g>${tint}${rain}</svg>`;
 }
 const shortList = list => list.map(item => item).filter(Boolean);
 // The whole card: the scene, who protests and why, the evidence, the slogans (they appear one after the other), and the answers (the caller gives them).

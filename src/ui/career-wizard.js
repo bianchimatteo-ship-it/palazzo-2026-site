@@ -243,7 +243,7 @@ function shapeSliders(avatar) {
   const rows = SHAPE_FIELDS.map(field => `<label class="avatar-slider"><span>${esc(SHAPE_LABELS[field])}</span><input type="range" min="${-SHAPE_LIMIT}" max="${SHAPE_LIMIT}" step="1" value="${shape[field] ?? 0}" data-avatar-shape="${field}" aria-label="${esc(SHAPE_LABELS[field])}"><output data-avatar-shape-out="${field}">${(shape[field] ?? 0) > 0 ? '+' : ''}${shape[field] ?? 0}</output></label>`).join('');
   return `<fieldset class="avatar-group avatar-shape" data-avatar-group="shape"><legend>Proporzioni del volto</legend><div class="avatar-sliders">${rows}</div><button type="button" class="ghost-button" data-avatar-shape-reset${avatar.shape ? '' : ' disabled'}>Azzera le proporzioni</button></fieldset>`;
 }
-function avatarEditor(d, photo = null) {
+export function avatarEditor(d, photo = null) {
   const avatar = avatarForGender(d.avatar, d.gender);
   const feminine = avatar.face === 'femminile';
   // what the gender fixes is shown, not offered: the other face, and beard and moustache for a woman
