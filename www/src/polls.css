@@ -649,3 +649,14 @@
 .invite-choice .setting-actions { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); } .invite-choice .setting-actions button { width: 100%; height: auto; min-height: 44px; white-space: normal; }
 @media (min-width: 900px) { .coalition-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .coalition-invite { grid-column: 1; } }
 .alliance-kicker { text-transform: uppercase; letter-spacing: .08em; }
+
+/* ---- coalizioni: una scheda per ogni tipo di elezione ---- */
+.coal-board { display: grid; gap: 8px; } .coal-kind { border: 1px solid rgba(255,255,255,.15); border-radius: 12px; background: rgba(255,255,255,.04); overflow: hidden; }
+.coal-kind > summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; cursor: pointer; list-style: none; } .coal-kind > summary::-webkit-details-marker { display: none; } .coal-kind > summary small { margin-left: auto; opacity: .7; }
+.coal-chip { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; border: 1px solid currentColor; } .coal-chip.tone-good { color: #6fd0a0; } .coal-chip.tone-warn { color: #e0a03d; } .coal-chip.tone-bad { color: #e0675a; } .coal-chip.tone-off { color: #9aa59c; }
+.coal-kind-body { display: grid; gap: 10px; padding: 4px 14px 14px; } .coal-election { padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); display: grid; gap: 6px; } .coal-election header { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.coal-state { margin: 0; padding: 7px 10px; border-radius: 8px; border-left: 4px solid #888; background: rgba(255,255,255,.05); font-size: 13px; } .coal-state.tone-good { border-left-color: #6fd0a0; } .coal-state.tone-bad { border-left-color: #e0675a; } .coal-state.tone-warn { border-left-color: #e0a03d; }
+.coal-election h5 { margin: 6px 0 2px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; opacity: .8; }
+.coal-shares { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; } .coal-shares li { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 42px; gap: 8px; align-items: center; font-size: 12.5px; }
+
+.coal-members, .coal-pick { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; } .coal-members li, .coal-pick li { font-size: 12.5px; } .coal-members .is-no b { color: #e0675a; } .coal-members .is-ok b { color: #6fd0a0; } .coal-pick label { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; cursor: pointer; min-height: 32px; }

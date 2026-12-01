@@ -1344,6 +1344,9 @@ details.accord-panel.pm-fold { padding: 0; }
 .local-tabs .sx-tab[data-sec="territorio"], .local-section[data-sec="territorio"] { --sc: #5fae7e; }
 .local-tabs .sx-tab[data-sec="atti"], .local-section[data-sec="atti"] { --sc: #a79cdf; }
 .local-tabs .sx-tab[data-sec="cronologia"], .local-section[data-sec="cronologia"] { --sc: #8fb0bb; }
+.local-tabs .sx-tab[data-sec="azioni"], .local-section[data-sec="azioni"] { --sc: #6fd0a0; }
+.local-tabs .sx-tab[data-sec="proteste"], .local-section[data-sec="proteste"] { --sc: #e0675a; }
+.local-tabs .sx-tab[data-sec="obiettivi"], .local-section[data-sec="obiettivi"] { --sc: #f0cf85; }
 .local-section { --sc: #7fa7d9; }
 .local-section .local-h { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; padding: 6px 0 6px 11px; border-left: 4px solid var(--sc); font: 750 15px var(--font-head, Manrope, sans-serif); }
 .local-section .hq-facts > div { padding-left: 10px; border-left: 3px solid color-mix(in srgb, var(--sc) 55%, transparent); border-radius: 2px; }
@@ -2243,3 +2246,33 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
   .ref-path li:not(:last-child)::after { right: auto; left: 18px; top: 100%; width: 2px; height: 6px; }
   .ref-path-head { padding: 12px; } .ref-path-head h3 { font-size: 18px; }
 }
+
+/* ---- Territori e cittadini: un livello per volta (comune, provincia, regione, quadro nazionale) ---- */
+.terr-page { display: grid; gap: 14px; }
+.terr-hierarchy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .terr-arrow { opacity: .5; }
+.terr-chip { display: grid; gap: 1px; min-height: 44px; padding: 5px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.05); color: inherit; cursor: pointer; text-align: left; font: inherit; } .terr-chip small { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; } .terr-chip:hover { border-color: rgba(240,207,133,.6); }
+.terr-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.terr-level { --lv: #8fb0bb; position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 8px 10px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.16); background: rgba(255,255,255,.04); color: inherit; font: 700 14px/1.2 var(--font-ui, system-ui); cursor: pointer; text-align: center; }
+.terr-level[data-level="comune"] { --lv: #5fae7e; } .terr-level[data-level="provincia"] { --lv: #d1a24a; } .terr-level[data-level="regione"] { --lv: #7fa7d9; } .terr-level[data-level="nazionale"] { --lv: #c9a1d6; }
+.terr-level svg { color: var(--lv); flex: none; } .terr-level.is-on { border-color: var(--lv); background: color-mix(in srgb, var(--lv) 18%, transparent); box-shadow: inset 0 -3px 0 var(--lv); } .terr-level:hover { border-color: var(--lv); }
+.terr-dot { position: absolute; top: 6px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--lv); box-shadow: 0 0 0 2px rgba(0,0,0,.3); }
+.terr-head { display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); border-left: 5px solid #8fb0bb; background: rgba(255,255,255,.04); }
+.terr-head[data-level="comune"] { border-left-color: #5fae7e; } .terr-head[data-level="provincia"] { border-left-color: #d1a24a; } .terr-head[data-level="regione"] { border-left-color: #7fa7d9; } .terr-head[data-level="nazionale"] { border-left-color: #c9a1d6; }
+.terr-head h2 { margin: 2px 0 0; font: 500 24px/1.2 var(--font-display, Georgia, serif); } .terr-head p { margin: 0; font-size: 13.5px; line-height: 1.5; }
+.terr-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font: 800 10px/1.6 var(--font-head, system-ui); letter-spacing: .08em; text-transform: uppercase; border: 1px solid currentColor; } .terr-badge.is-sim { color: #e0a03d; }
+.terr-body { display: grid; gap: 14px; min-width: 0; }
+@media (max-width: 640px) { .terr-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } .terr-head h2 { font-size: 20px; } }
+
+/* ---- Comitati: schede più leggibili (fascia del livello, anello della forza, indicatori in vista) ---- */
+.cm-card { position: relative; overflow: hidden; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--lv, #8fb0bb) 40%, rgba(255,255,255,.12)); background: linear-gradient(180deg, color-mix(in srgb, var(--lv, #8fb0bb) 10%, transparent), rgba(255,255,255,.03) 90px); padding-top: 26px; }
+.cm-card::before { content: attr(data-level); position: absolute; inset: 0 0 auto 0; height: 20px; padding: 3px 12px; background: var(--lv, #8fb0bb); color: #0e1a14; font: 800 10px/14px var(--font-head, system-ui); letter-spacing: .14em; text-transform: uppercase; }
+.cm-card[data-level="regione"]::before { content: "Comitato regionale"; } .cm-card[data-level="provincia"]::before { content: "Comitato provinciale"; } .cm-card[data-level="comune"]::before { content: "Comitato comunale"; }
+.cm-card.is-mine { box-shadow: 0 0 0 2px rgba(240,207,133,.55); }
+.cm-strength { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin: 8px 0; }
+.cm-strength > div { min-width: 0; display: grid; gap: 4px; } .cm-strength > div > span { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; opacity: .75; }
+.cm-ring { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle, var(--panel, #12251c) 58%, transparent 60%), conic-gradient(var(--lv, #8fb0bb) calc(var(--p, 0) * 1%), rgba(255,255,255,.14) 0); }
+.cm-ring b { font: 800 16px/1 var(--font-head, system-ui); }
+.cm-strength > span:not(.cm-ring) { display: none; }
+.cm-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
+.cm-mini li { min-width: 0; padding: 6px 8px; border-radius: 9px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); } .cm-mini small { display: block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cm-mini b { display: block; font: 800 15px/1.2 var(--font-head, system-ui); overflow-wrap: anywhere; }
+.cm-mini .cm-mini-lead { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; } .cm-mini .cm-mini-lead b { font-size: 13.5px; font-weight: 700; }

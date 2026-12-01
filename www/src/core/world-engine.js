@@ -2116,31 +2116,57 @@ export function negotiateCompromise(input, partyAId, partyBId, themeId, date) {
 }
 // The alliance of the player becomes a COALITION for one election by an explicit approval of the members, and only until the filing of the lists (alliance-rules.js): not by itself, not afterwards.
 // The approval is refused (and says why) when two members clash on a theme that divides most and no compromise was reached, or when the cohesion of the accord is too low.
-export function registerCoalition(input, allianceId, election, date) {
+export function registerCoalition(input, allianceId, election, date, { partyIds = null } = {}) {
   const world = copy(input);
   const alliance = world.alliances.find(item => item.id === allianceId && item.status === 'active');
   if (!alliance) throw new Error('Alleanza non disponibile.');
   const closed = coalitionBlock(election, date);
   if (closed) throw new Error(closed);
   if (!Array.isArray(alliance.coalitions)) alliance.coalitions = alliance.partyIds.length >= 3 || alliance.kind === 'coalizione' ? [{ electionId: null, type: 'politiche', label: 'elezioni politiche', status: 'approvata', approvedAt: alliance.since ?? date, legacy: true }] : [];
-  // an approval stands only for the composition it was granted to: when the members changed (a merger, a force that came or left) it is verified again for an open election; one that was granted to the same
-  // members, or a legacy one without the composition, stands as it was
-  const sameMembers = item => !Array.isArray(item.members) || (item.members.length === alliance.partyIds.length && item.members.every(id => alliance.partyIds.includes(id)));
-  if (alliance.coalitions.some(item => item.electionId === election.id && item.status === 'approvata' && sameMembers(item))) return { world: input, approved: true, already: true, reasons: [] };
-  const members = alliance.partyIds.map(id => world.parties.find(item => item.id === id)).filter(Boolean);
+  const player = playerParty(world);
+  // the composition of THIS coalition: chosen by the player for this election (the player's party is always in it; the partners may or may not belong to the permanent alliance), else the members of the alliance
+  const custom = Array.isArray(partyIds) && partyIds.length > 0;
+  const chosen = custom ? [...new Set([player?.id, ...partyIds].filter(Boolean))] : [...alliance.partyIds];
+  const members = chosen.map(id => world.parties.find(item => item.id === id && item.active !== false)).filter(Boolean);
+  if (members.length < 2) throw new Error('Una coalizione ha bisogno di almeno due partiti.');
+  // an approval stands only for the composition it was granted to; one granted to the same members, or a legacy one without the composition, stands as it was
+  const sameSet = item => Array.isArray(item.members) && item.members.length === chosen.length && item.members.every(id => chosen.includes(id));
+  const sameMembers = item => item.custom || !Array.isArray(item.members) || (item.members.length === alliance.partyIds.length && item.members.every(id => alliance.partyIds.includes(id)));
+  const already = alliance.coalitions.find(item => item.electionId === election.id && item.status === 'approvata' && (custom ? sameSet(item) : sameMembers(item)));
+  if (already) return { world: input, approved: true, already: true, reasons: [] };
+  if (custom && alliance.coalitions.some(item => item.electionId === election.id && item.status === 'approvata' && item.custom)) throw new Error('Per questa elezione c’è già una coalizione registrata: ritirala prima di cambiarne la composizione.');
   const reasons = [];
+  const clashOf = new Map();
   for (let i = 0; i < members.length; i++) for (let j = i + 1; j < members.length; j++) {
     const clash = compareProgram(world, members[i], members[j]).hard;
-    if (clash.length) reasons.push(`${members[i].label} e ${members[j].label} sono incompatibili su ${clash.map(row => row.label.toLowerCase()).join(', ')}`);
+    if (clash.length) { reasons.push(`${members[i].label} e ${members[j].label} sono incompatibili su ${clash.map(row => row.label.toLowerCase()).join(', ')}`); clashOf.set(members[i].id, true); clashOf.set(members[j].id, true); }
   }
-  if ((alliance.cohesion ?? 60) < 35) reasons.push('la coesione dell’alleanza è troppo bassa per presentarsi insieme');
-  const record = { electionId: election.id, type: election.type, label: election.label, electionDate: election.electionDate ?? null, status: reasons.length ? 'respinta' : 'approvata', approvedAt: date, reasons, members: [...alliance.partyIds] };
+  // a partner of the permanent alliance answers through its cohesion; a partner from outside the alliance also through its relation with the player (it has no accord with the player yet)
+  const inAlliance = id => alliance.partyIds.includes(id);
+  if (members.every(item => inAlliance(item.id)) && (alliance.cohesion ?? 60) < 35) reasons.push('la coesione dell’alleanza è troppo bassa per presentarsi insieme');
+  for (const member of members.filter(item => !item.isPlayer && !inAlliance(item.id))) if ((member.playerRelation ?? 0) < -30) { reasons.push(`${member.label} non è disposto a presentarsi con te (rapporti troppo freddi)`); clashOf.set(member.id, true); }
+  const approvals = members.map(item => ({ id: item.id, label: item.label, approved: item.isPlayer || !clashOf.get(item.id), inAlliance: inAlliance(item.id) }));
+  const record = { electionId: election.id, type: election.type, label: election.label, electionDate: election.electionDate ?? null, status: reasons.length ? 'respinta' : 'approvata', approvedAt: date, reasons, members: [...chosen], custom, approvals };
   alliance.coalitions.push(record);
-  alliance.history = [...(alliance.history ?? []), { date, text: reasons.length ? `Coalizione per ${election.label} non approvata: ${reasons.join('; ')}` : `Approvata la coalizione per ${election.label}: le forze si presentano insieme` }].slice(-12);
-  const player = playerParty(world);
-  logEvent(world, date, { kind: reasons.length ? 'rottura' : 'alleanza', icon: reasons.length ? 'unlink' : 'link', scope: 'nazionale', title: reasons.length ? `Coalizione per ${election.label} non approvata` : `Coalizione per ${election.label}`, body: reasons.length ? `${reasons.join('; ')} (simulazione).` : `Le forze dell’alleanza «${alliance.label}» si presentano insieme (simulazione).`, tone: reasons.length ? 'bad' : 'good', partyId: player?.id });
-  if (!reasons.length) alliance.cohesion = clamp((alliance.cohesion ?? 60) + 4, 0, 100);
+  const names = members.map(item => item.abbreviation || item.label).join(' + ');
+  alliance.history = [...(alliance.history ?? []), { date, text: reasons.length ? `Coalizione per ${election.label} non approvata: ${reasons.join('; ')}` : `Approvata la coalizione per ${election.label}: ${names}` }].slice(-12);
+  logEvent(world, date, { kind: reasons.length ? 'rottura' : 'alleanza', icon: reasons.length ? 'unlink' : 'link', scope: 'nazionale', title: reasons.length ? `Coalizione per ${election.label} non approvata` : `Coalizione per ${election.label}: ${names}`, body: reasons.length ? `${reasons.join('; ')} (simulazione).` : `Le forze indicate si presentano insieme a questa elezione (simulazione).`, tone: reasons.length ? 'bad' : 'good', partyId: player?.id });
+  if (!reasons.length && members.every(item => inAlliance(item.id))) alliance.cohesion = clamp((alliance.cohesion ?? 60) + 4, 0, 100);
   return { world, approved: !reasons.length, reasons, record };
+}
+// Withdraw the coalition registered for ONE election, until the lists are filed (then the composition is frozen): only that registration is withdrawn; the permanent alliance and the coalitions of other elections stay.
+export function withdrawCoalition(input, allianceId, election, date) {
+  const world = copy(input);
+  const alliance = world.alliances.find(item => item.id === allianceId && item.status === 'active');
+  if (!alliance) throw new Error('Alleanza non disponibile.');
+  const closed = coalitionBlock(election, date);
+  if (closed) throw new Error(closed);
+  const record = [...(alliance.coalitions ?? [])].reverse().find(item => item.electionId === election.id && item.status === 'approvata');
+  if (!record) throw new Error('Per questa elezione non c’è una coalizione registrata.');
+  record.status = 'ritirata'; record.withdrawnAt = date;
+  alliance.history = [...(alliance.history ?? []), { date, text: `Ritirata la coalizione per ${election.label}: l’alleanza politica resta, le altre elezioni non cambiano` }].slice(-12);
+  logEvent(world, date, { kind: 'rottura', icon: 'unlink', scope: 'nazionale', title: `Coalizione per ${election.label} ritirata`, body: 'Solo la registrazione per questa elezione: l’alleanza politica e le altre coalizioni restano (simulazione).', tone: 'neutral', partyId: playerParty(world)?.id });
+  return { world, withdrawn: true, record };
 }
 
 // ---------- the talks inside the player's alliance: leadership, candidacies, offices, common programme ----------

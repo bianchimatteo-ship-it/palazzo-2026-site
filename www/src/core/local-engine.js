@@ -17,6 +17,7 @@ import { cohesiveShare } from './parliament-engine.js?v=20261126-3';
 import { groupLine, seededRandom, splitGroupVote } from './vote-engine.js?v=20261126-3';
 import { advanceDays } from './time.js?v=20261126-3';
 import { INCUMBENCY_RULES } from '../data/simulation/campaign-rules.js?v=20261126-3';
+import { lifeWeek, objectiveScore, startLife } from './local-life-engine.js?v=20261126-3';
 
 const SIM = DATA_SOURCES.SIMULATION;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -101,7 +102,7 @@ export function createInstitution(spec) {
     const holder = majority[index % Math.max(1, majority.length)] ?? leaderGroup;
     return { portfolio, groupId: holder?.id ?? null, holder: 'simulato', label: `Assessore (figura simulata) · ${holder?.label ?? 'lista civica'}` };
   });
-  return {
+  const created = {
     id: `${spec.kind}-${spec.date}-${String(spec.name).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, kind: spec.kind, name: spec.name, region: spec.region ?? null,
     since: spec.date, until: spec.until ?? null, status: 'active', playerRole: spec.role, playerSide: spec.side, playerGroupId: spec.playerGroupId ?? null,
     groups, seats: groups.reduce((sum, group) => sum + group.seats, 0),
@@ -113,6 +114,8 @@ export function createInstitution(spec) {
     acts: [], archive: [], history: [{ date: spec.date, text: `${rules.label}: inizia il mandato (${spec.role === 'sindaco' || spec.role === 'presidente' ? 'guidi l’esecutivo' : spec.side === 'maggioranza' ? 'in maggioranza' : 'all’opposizione'}).` }],
     pressure: 30, ...(spec.kind === 'europa' ? { ep: europeanSeat(`${spec.kind}-${spec.date}`, spec.date, spec.committee) } : {}), source: SIM
   };
+  // The life of the mandate (core/local-life-engine.js): satisfaction, income, objectives, protests; a region completes its starting point at the first week (it needs the territory).
+  return startLife(created, { date: spec.date });
 }
 // The city's services at the start of the term: close to the region's (territory, when known), each city a little
 // different.
@@ -155,6 +158,7 @@ export function mandateRecord(input, { date = null, former = false } = {}) {
   const works = worksRecordOf(inst);
   let score = (stability - 60) * 0.6 + (50 - pressure) * 0.4 + (margin - 50) * 0.2 - failures * 6 + kept * 4 - broken * 7 + servicesDelta * 1.2 + passed * 1.5 + works.score;
   if (inst.status === 'sciolto') score += rules.dissolved;
+  score += objectiveScore(inst);   // the objectives of the mandate achieved or failed weigh on the verdict
   score = round1(clamp(score, -100, 100));
   const confidence = clamp(weeks / 78, 0.3, 1);
   const side = leads ? 'maggioranza' : inst.playerSide ?? 'maggioranza';
@@ -1231,6 +1235,8 @@ export function advanceInstitutionWeek(input, { date, rand = Math.random, issues
   }
   // An assessore answers for the service of the delega.
   if (inst.playerDelega && inst.status === 'active') inst = reviewDelega(inst, { date, rand, territory }, events);
+  // The life of the mandate: satisfaction, debt, protests of the territory, initiatives of the opposition, objectives (the events of the week are read for the counters).
+  if (inst.status === 'active') { const life = lifeWeek(inst, { date, rand: seededRandom(`${inst.id}|vita|${date}`), territory, events }); inst = life.inst; events.push(...life.events); }
   // Closed acts leave the list after a while (the last ones stay for the record).
   const closed = inst.acts.filter(item => CLOSED.includes(item.stage));
   if (closed.length > 12) {

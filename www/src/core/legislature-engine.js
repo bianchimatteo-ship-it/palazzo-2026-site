@@ -3,7 +3,7 @@
 // Chambers and their groups, the formation of the Government. Everything that happens is simulation: the real data are
 // the geography, the seats and the 2022 results the vote starts from; parties, coalitions, votes and seats of the game
 // are estimates of the game and never presented as real results.
-import { isElectoral, isElectoralFor } from './alliance-rules.js?v=20261126-3';
+import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rules.js?v=20261126-3';
 import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261126-3';
 import { actualTurnout } from './electorate.js?v=20261126-3';
 import { uniqueId } from './ids.js?v=20261126-3';
@@ -210,7 +210,7 @@ export function buildCoalitions(world, { playerChoice = null, election = null } 
   // The coalition the player's party registered for THIS vote runs as one (alliance-rules.js: isElectoralFor): every member that stands is in the same coalition, never split between two, and none of
   // them stays in another coalition. It joins the coalition of its largest member that already leads or sits in one, else it is a coalition of its own. An approval for another vote, a refused or
   // expired one, or one granted to other members, does nothing here.
-  const registered = election && standing && Array.isArray(standing.coalitions) && playerChoice !== 'alone' && isElectoralFor(standing, election) ? standing.partyIds.filter(id => inPlay.has(id)) : [];
+  const registered = election && standing && Array.isArray(standing.coalitions) && playerChoice !== 'alone' && isElectoralFor(standing, election) ? coalitionMembersFor(standing, election).filter(id => inPlay.has(id)) : [];   // (the members composed for THIS election, else those of the alliance)
   if (registered.length >= 2) {
     const shareOf = id => forces.find(force => force.id === id)?.share ?? 0;
     const hosts = coalitions.filter(coalition => coalition.partyIds.some(id => registered.includes(id))).sort((a, b) => shareOf(b.leaderId) - shareOf(a.leaderId));
