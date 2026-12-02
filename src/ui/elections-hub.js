@@ -5,6 +5,7 @@ import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-eng
 import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261126-3';
 import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261126-3';
 import { formatDate } from '../core/time.js?v=20261126-3';
+import { PROFILE_LABELS } from '../core/race-engine.js?v=20261126-3';
 import { societyMood } from '../core/society-engine.js?v=20261126-3';
 import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261126-3';
 import { politicalPhase } from './game-mode.js?v=20261126-3';
@@ -164,6 +165,36 @@ function optionRow(option, selected) {
   const value = option.kind === 'simulation' ? 'simulation' : `${option.kind}:${option.id}`;
   return `<option value="${esc(value)}" ${selected ? 'selected' : ''} ${option.available ? '' : 'disabled'}>${esc(option.label)} · ${esc(hint)}${option.available ? '' : ` — non disponibile: ${esc(option.reason ?? '')}`}</option>`;
 }
+// The roster: every person the leader can field as a card, side by side, with the same figures for all (simulated, deterministic: only name, party and region are data), so that they can be compared. A card is a
+// choice (the select below it, kept for the keyboard and the screen reader, follows the card; «Conferma» is still the one action that decides). The cards keep one size whatever happens: choosing only marks one.
+const CARD_FIELDS = ['experience', 'popularity', 'rooting', 'organisation', 'charisma', 'loyalty'];
+const fitTone = value => value >= 62 ? 'good' : value >= 45 ? 'warn' : 'bad';
+const initials = label => String(label).split(/[\s·]+/).filter(word => /^[A-ZÀ-Ý]/.test(word)).slice(0, 2).map(word => word[0]).join('') || '•';
+function candidateCard(race, option, current) {
+  const value = option.kind === 'simulation' ? 'simulation' : `${option.kind}:${option.id}`;
+  const profile = option.profile; const on = current === value;
+  const stat = field => `<li><span>${esc(PROFILE_LABELS[field])}</span><b>${profile[field]}</b><i style="--v:${profile[field]}" aria-hidden="true"></i></li>`;
+  const tags = [...profile.strengths.map(item => `<span class="eh-tag is-good">${esc(item)}</span>`), ...profile.weaknesses.map(item => `<span class="eh-tag is-warn">${esc(item)}</span>`), profile.controversy ? `<span class="eh-tag is-bad">Controversia: ${esc(profile.controversy)}</span>` : ''].join('');
+  const state = option.available ? (on ? 'Scelto' : 'Disponibile') : 'Non disponibile';
+  return `<li class="eh-cand-item"><button type="button" class="eh-cand${on ? ' is-on' : ''}${option.available ? '' : ' is-off'}" data-cand-race="${esc(race.id)}" data-cand-value="${esc(value)}" aria-pressed="${on}" ${option.available ? '' : 'aria-disabled="true"'}>
+    <span class="eh-cand-head"><span class="eh-cand-avatar" aria-hidden="true">${esc(initials(option.label))}</span><span class="eh-cand-name"><strong>${esc(option.label)}</strong><small>${esc(KIND_LABELS[option.kind] ?? '')}${option.region ? ` · ${esc(option.region)}` : ''}</small></span><span class="eh-cand-fit tone-${fitTone(profile.fit)}" title="Idoneità per questa corsa (valore simulato)"><b>${profile.fit}</b><small>idoneità</small></span></span>
+    <ul class="eh-cand-stats">${CARD_FIELDS.map(stat).join('')}</ul>
+    <span class="eh-cand-tags">${tags || '<span class="eh-tag">Nessun punto di forza o debolezza marcato</span>'}</span>
+    <span class="eh-cand-foot"><em class="eh-cand-state is-${option.available ? (on ? 'on' : 'ok') : 'off'}">${esc(state)}</em><small>${profile.verified.length ? `Dati verificati: ${esc(profile.verified.join(', '))} · valori simulati` : 'Valori simulati'}</small>${option.available ? '' : `<small class="eh-cand-why">${esc(option.reason ?? '')}</small>`}</span></button></li>`;
+}
+function roster(race, options, current) {
+  const all = [options.player, ...options.cadres, ...options.politicians, options.simulation].filter(item => item?.profile);
+  if (!all.length) return '';
+  const ranked = [...all].sort((a, b) => Number(b.available) - Number(a.available) || b.profile.fit - a.profile.fit);
+  const value = item => item.kind === 'simulation' ? 'simulation' : `${item.kind}:${item.id}`;
+  // a short list first (the best six and, always, the person already chosen); the rest one tap away
+  const shown = ranked.filter((item, index) => index < 6 || value(item) === current), hidden = ranked.filter(item => !shown.includes(item));
+  const row = (item, field) => `<td>${field === 'fit' ? `<b class="tone-${fitTone(item.profile.fit)}">${item.profile.fit}</b>` : item.profile[field]}</td>`;
+  const table = `<details class="eh-compare"><summary>Confronta in tabella</summary><div class="eh-compare-scroll"><table><thead><tr><th scope="col">Candidato</th>${[...Object.keys(PROFILE_LABELS), 'fit'].map(field => `<th scope="col">${esc(field === 'fit' ? 'Idoneità' : PROFILE_LABELS[field])}</th>`).join('')}</tr></thead><tbody>${ranked.map(item => `<tr${value(item) === current ? ' class="is-on"' : ''}><th scope="row">${esc(item.label)}</th>${[...Object.keys(PROFILE_LABELS), 'fit'].map(field => row(item, field)).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+  return `<div class="eh-roster" data-race-roster="${esc(race.id)}"><div class="eh-roster-head"><strong>Rosa dei candidati</strong><small>Confronta i profili e scegli: i valori sono simulati dal gioco (sono gli stessi ogni volta); sono dati verificati solo nome, partito e regione. Il radicamento e il profilo pesano sul risultato.</small></div>
+    <ul class="eh-cands">${shown.map(item => candidateCard(race, item, current)).join('')}</ul>${hidden.length ? `<details class="eh-more-cands"><summary>Altri ${hidden.length} candidati</summary><ul class="eh-cands">${hidden.map(item => candidateCard(race, item, current)).join('')}</ul></details>` : ''}${table}
+    <button type="button" class="ghost-button compact eh-cand-none${current === 'none' ? ' is-on' : ''}" data-cand-race="${esc(race.id)}" data-cand-value="none" aria-pressed="${current === 'none'}">Nessun candidato</button></div>`;
+}
 function raceRow(race, { state, leader, options }) {
   const today = state.clock.currentDate;
   const [statusLabel, tone] = { planned: ['Da decidere', 'warn'], confirmed: [race.candidacy?.kind === 'player' && today > race.windowClosesAt ? 'Candidatura presentata' : 'Candidato scelto', 'good'], running: ['Campagna in corso', 'warn'], held: ['Conclusa', 'neutral'], missed: ['Senza candidato', 'bad'] }[race.status] ?? ['', 'neutral'];
@@ -181,7 +212,7 @@ function raceRow(race, { state, leader, options }) {
     ? (candidacyOf?.kind === 'player'
       ? `<button type="button" class="secondary-button" data-race-action="withdraw" data-race-id="${esc(race.id)}">Ritira la candidatura</button>`
       : options.player.available ? `<button type="button" class="primary-button" data-race-action="stand" data-race-id="${esc(race.id)}">Mi candido</button>` : `<small class="sx-note">Non puoi candidarti: ${esc(options.player.reason ?? '')}</small>`) : '';
-  const picker = choosing && options ? `<div class="eh-race-pick"><label><span>Candidato</span><select data-race-pick="${esc(race.id)}" aria-label="Candidato per ${esc(race.label)}"><option value="none" ${current === 'none' ? 'selected' : ''}>Nessun candidato</option>${groups}</select></label><button type="button" class="primary-button" data-race-action="confirm" data-race-id="${esc(race.id)}">Conferma</button></div>` : '';
+  const picker = choosing && options ? `${roster(race, options, current)}<div class="eh-race-pick"><label><span>Candidato scelto</span><select data-race-pick="${esc(race.id)}" aria-label="Candidato per ${esc(race.label)}"><option value="none" ${current === 'none' ? 'selected' : ''}>Nessun candidato</option>${groups}</select></label><button type="button" class="primary-button" data-race-action="confirm" data-race-id="${esc(race.id)}">Conferma</button></div>` : '';
   const play = race.status === 'confirmed' && candidacyOf?.kind === 'player' && open && state.campaign?.status !== 'active' ? `<button type="button" class="secondary-button" data-race-action="play" data-race-id="${esc(race.id)}" data-race-level="${esc(race.level)}">Guida la campagna ${arrow}</button>` : '';
   // the candidacy of the player stays valid after the candidacies close: until the vote it is filed, and the party runs the campaign he does not lead
   const filed = race.status === 'confirmed' && candidacyOf?.kind === 'player'

@@ -59,7 +59,7 @@ const finishes = () => plugin.calls.filter(c => c[0] === 'finish');
 
 // products and prices
 let snap = service.snapshot();
-assert.equal(snap.store, 'apple'); assert.equal(plugin.queried.length, 11); assert.ok(plugin.queried.filter(p => p.type === 'subs').length === 4 && plugin.queried.every(p => p.id !== 'politicando_adfree')); ok('the service asks StoreKit for the 11 App Store products (seven shared ids, four Ad-Free subscriptions)');
+assert.equal(snap.store, 'apple'); assert.equal(plugin.queried.length, 12); assert.ok(plugin.queried.filter(p => p.type === 'subs').length === 4 && plugin.queried.every(p => p.id !== 'politicando_adfree')); ok('the service asks StoreKit for the 11 App Store products (seven shared ids, four Ad-Free subscriptions)');
 const offers = snap.products.politicando_adfree.offers; assert.deepEqual(offers.map(o => o.basePlanId), ['weekly', 'monthly', 'six-months', 'yearly']); assert.deepEqual(offers.map(o => o.offerToken), Object.values(APPLE_ADFREE)); assert.equal(offers[2].formattedPrice, 'SK-politicando_adfree_six_months'); ok('the four Ad-Free products become the four plans of ONE logical product, with the StoreKit displayPrice');
 assert.equal(snap.products.politicando_funds_6000.formattedPrice, 'SK-politicando_funds_6000'); assert.equal(service.availability('politicando_adfree'), 'available'); assert.equal(service.reason('politicando_funds_6000'), 'available'); ok('prices of the seven shared products come from StoreKit; iOS is not the web preview');
 plugin.missing = Object.values(APPLE_ADFREE).slice(0, 2); await service.refresh(); assert.deepEqual(service.snapshot().products.politicando_adfree.offers.length, 2); plugin.missing = []; await service.refresh(); ok('a plan StoreKit does not return is simply not offered');

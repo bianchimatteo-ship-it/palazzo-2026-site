@@ -9,8 +9,8 @@ const { PRODUCTS, PRODUCT_IDS, KIND, AD_FREE, getProduct, isKnownProduct, fundsA
 const source = await read('src/data/billing-catalog.js');
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log(`  ok  ${name}`); };
 
-ok('ids are unique and the catalogue has the 8 products', () => { assert.equal(new Set(PRODUCT_IDS).size, PRODUCT_IDS.length); assert.equal(PRODUCTS.length, 8); });
-ok('exact ids', () => assert.deepEqual([...PRODUCT_IDS].sort(), ['politicando_accessories', 'politicando_adfree', 'politicando_archive_plus', 'politicando_funds_100000', 'politicando_funds_15000', 'politicando_funds_40000', 'politicando_funds_6000', 'politicando_wardrobe_presidential']));
+ok('ids are unique and the catalogue has the 9 products (the 8 existing ones plus the bundle)', () => { assert.equal(new Set(PRODUCT_IDS).size, PRODUCT_IDS.length); assert.equal(PRODUCTS.length, 9); });
+ok('exact ids', () => assert.deepEqual([...PRODUCT_IDS].sort(), ['politicando_accessories', 'politicando_adfree', 'politicando_archive_plus', 'politicando_funds_100000', 'politicando_funds_15000', 'politicando_funds_40000', 'politicando_funds_6000', 'politicando_presidential_bundle', 'politicando_wardrobe_presidential']));
 ok('Ad-Free is the only subscription, with four base plans', () => {
   assert.deepEqual(productsOfKind(KIND.SUBSCRIPTION).map(p => p.id), ['politicando_adfree']);
   assert.deepEqual(AD_FREE.basePlans.map(p => p.id), ['weekly', 'monthly', 'six-months', 'yearly']);
@@ -25,16 +25,25 @@ ok('funds packs are consumable with the exact amounts', () => {
   assert.equal(fundsAmount('politicando_adfree'), 0); assert.equal(fundsAmount('x'), 0);
 });
 ok('permanent products are permanent, not consumable', () => {
-  assert.deepEqual(productsOfKind(KIND.PERMANENT).map(p => p.id), ['politicando_archive_plus', 'politicando_wardrobe_presidential', 'politicando_accessories']);
+  assert.deepEqual(productsOfKind(KIND.PERMANENT).map(p => p.id), ['politicando_archive_plus', 'politicando_wardrobe_presidential', 'politicando_accessories', 'politicando_presidential_bundle']);
   for (const p of productsOfKind(KIND.PERMANENT)) assert.ok(p.entitlement);
   for (const p of productsOfKind(KIND.CONSUMABLE)) assert.equal(p.entitlement, undefined);
+});
+ok('the bundle grants BOTH avatar entitlements and the single packs keep theirs (ids unchanged)', () => {
+  const b = getProduct('politicando_presidential_bundle');
+  assert.deepEqual([...mod.entitlementsOfProduct(b)], ['wardrobe_presidential', 'accessories']);
+  assert.deepEqual([...mod.entitlementsOfProduct(getProduct('politicando_wardrobe_presidential'))], ['wardrobe_presidential']);
+  assert.deepEqual([...mod.entitlementsOfProduct(getProduct('politicando_accessories'))], ['accessories']);
+  assert.deepEqual([...mod.entitlementsOfProduct(getProduct('politicando_adfree'))], ['adfree']);
+  assert.deepEqual([...mod.entitlementsOfProduct(getProduct('politicando_funds_6000'))], []); assert.deepEqual([...mod.entitlementsOfProduct(null)], []);
+  assert.equal(b.effect.newContentOnly, true); assert.equal(b.kind, KIND.PERMANENT);
 });
 ok('Archive Plus: +5 manual local slots, online untouched, refund keeps the saves', () => {
   const p = getProduct('politicando_archive_plus');
   assert.deepEqual({ ...p.effect }, { type: 'save-slots', manualLocal: 5, online: 0 });
   assert.equal(p.onRevoke.deleteSaves, false); assert.equal(p.onRevoke.existingSavesReadable, true); assert.equal(p.onRevoke.blockNewSlotsBeyondFreeLimit, true);
 });
-ok('wardrobe and accessories add new content only', () => { for (const id of ['politicando_wardrobe_presidential', 'politicando_accessories']) assert.equal(getProduct(id).effect.newContentOnly, true); });
+ok('wardrobe and accessories add new content only', () => { for (const id of ['politicando_wardrobe_presidential', 'politicando_accessories', 'politicando_presidential_bundle']) assert.equal(getProduct(id).effect.newContentOnly, true); });
 ok('account required and no competitive advantage on every product', () => { for (const p of PRODUCTS) { assert.equal(p.requiresAccount, true); assert.equal(p.competitiveAdvantage, false); } });
 ok('the catalogue is deeply frozen', () => { assert.ok(Object.isFrozen(PRODUCTS) && Object.isFrozen(PRODUCTS[0]) && Object.isFrozen(PRODUCTS[1].effect) && Object.isFrozen(AD_FREE.basePlans[0])); assert.throws(() => { 'use strict'; PRODUCTS[1].effect.amount = 1; }); });
 ok('no price in the catalogue (data or text)', () => {
@@ -55,11 +64,11 @@ ok('module has no imports and works with the game and Worker import styles', () 
   assert.deepEqual([...plain.PRODUCT_IDS], [...PRODUCT_IDS]);
 });
 const { STORE_APPLE, STORE_GOOGLE, APPLE_ADFREE, STORE_PRODUCT_IDS, resolveStoreProduct, storeIdFor, storeProductIds, APPLE_BUNDLE_ID } = mod;
-ok('store ids: the seven single purchases are the same on both stores, Ad-Free is one product (Google) or four (Apple)', () => {
+ok('store ids: the eight single purchases (the bundle included) are the same on both stores, Ad-Free is one product (Google) or four (Apple)', () => {
   assert.equal(APPLE_BUNDLE_ID, 'it.politicando2026.app');
   assert.deepEqual(Object.values(APPLE_ADFREE), ['politicando_adfree_weekly', 'politicando_adfree_monthly', 'politicando_adfree_six_months', 'politicando_adfree_yearly']);
-  assert.equal(storeProductIds(STORE_APPLE).length, 11); assert.equal(storeProductIds(STORE_GOOGLE).length, 8);
-  assert.equal(new Set(STORE_PRODUCT_IDS.apple).size, 11);
+  assert.equal(storeProductIds(STORE_APPLE).length, 12); assert.equal(storeProductIds(STORE_GOOGLE).length, 9);
+  assert.equal(new Set(STORE_PRODUCT_IDS.apple).size, 12);
   for (const p of PRODUCTS.filter(item => item.id !== 'politicando_adfree')) { assert.ok(STORE_PRODUCT_IDS.apple.includes(p.id) && STORE_PRODUCT_IDS.google.includes(p.id)); assert.equal(resolveStoreProduct('apple', p.id).product, p); assert.equal(resolveStoreProduct('google', p.id).product, p); }
 });
 ok('every Apple Ad-Free product grants the same entitlement as the Google subscription, with its base plan', () => {

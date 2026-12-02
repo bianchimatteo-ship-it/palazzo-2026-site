@@ -6,6 +6,7 @@
 //   · purchases need a signed-in account (`requiresAccount`);
 //   · a funds purchase carries a unique ledger id (fundsLedgerId) so that the credit is idempotent;
 //   · permanent products and the subscription are entitlements; a refund or a revoke NEVER deletes existing saves (see `onRevoke` of archive_plus);
+//   · the bundle grants BOTH avatar entitlements, and every right is derived from the valid purchases that grant it;
 //   · wardrobe and accessories add ONLY new content: everything already in the editor stays free;
 //   · nothing sold here gives an advantage in competitive multiplayer (`competitiveAdvantage` is false for every product).
 export const STORE_GOOGLE = 'google';
@@ -54,8 +55,17 @@ export const PRODUCTS = freeze([
   product({
     id: 'politicando_accessories', kind: KIND.PERMANENT, entitlement: 'accessories',
     effect: freeze({ type: 'avatar-content', category: 'accessories', newContentOnly: true })
+  }),
+  // The two avatar packs in ONE purchase: it grants BOTH entitlements (`entitlements`); `entitlement` stays the first one only for the code that still reads a single key. The two single packs stay on sale
+  // with their own ids. A right is kept while ANY valid purchase grants it (the Worker works it out from the purchases, never from the last one): refunding the bundle never takes away a pack still owned
+  // through its single purchase, and the other way round. The price is the one set in the stores (never here).
+  product({
+    id: 'politicando_presidential_bundle', kind: KIND.PERMANENT, entitlement: 'wardrobe_presidential', entitlements: freeze(['wardrobe_presidential', 'accessories']),
+    effect: freeze({ type: 'avatar-content', category: 'bundle', includes: freeze(['wardrobe', 'accessories']), newContentOnly: true })
   })
 ]);
+// The entitlements a product grants (one, or several for the bundle).
+export const entitlementsOfProduct = item => item ? freeze(item.entitlements ? [...item.entitlements] : item.entitlement ? [item.entitlement] : []) : freeze([]);
 
 const BY_ID = new Map(PRODUCTS.map(item => [item.id, item]));
 export const PRODUCT_IDS = freeze(PRODUCTS.map(item => item.id));

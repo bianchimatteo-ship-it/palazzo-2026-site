@@ -1335,16 +1335,36 @@ function mobilizationOf(campaign, candidate, round_ = 'primo-turno') {
   const climate = incumbent ? (mood - 50) * rules.climateIncumbent : (50 - mood) * rules.climateChallenger;
   return round(clamp(base + gotv + crewTerm + climate + runoff, -.8, 1.6));
 }
-// The turnout of a vote and what it is made of: the participation of the territory, the climate, the mobilisation of the player and
-// of the others. In the runoff far fewer people vote, and who goes to the polls is decided by the machines.
-function turnoutOf(campaign, round_ = 'primo-turno', mobilization = null) {
+// The turnout of a vote and what it is made of. Not a number with a fence around it: the participation of the territory, the climate of the country, the mobilisation of the player's machine (organisation, volunteers,
+// the push of the last days) and of the others', and — in the runoff — how many people the machines can take to the polls a second time. The sum is the RAW turnout; up to the KNEE it is the turnout, above it each
+// extra point is worth less and less (a saturation, never a wall), so the ordinary good day ends around 70% and 90% needs everything to line up at once: a participating territory, a warm climate, the player AND the
+// others mobilising (the `exceptional` part is zero unless all four are high together). A cold climate with nobody mobilising lowers it (`apathy`), down to a floor that is far below the old one: low turnouts exist.
+// Runoff: the drop is the usual one when the machines are strong and larger when they are not, and the ceiling is lower. The parts are kept (the result report shows them: why this turnout).
+export const TURNOUT_RULES = Object.freeze({ knee: 68, ceiling: 92, runoffCeiling: 84, scale: 12, floor: 24, runoffFloor: 18, base: 58 });
+export function turnoutOf(campaign, round_ = 'primo-turno', mobilization = null) {
   const mood = campaign.nationalContext?.moodIndex ?? 50;
   const player = campaign.candidates.find(item => item.isPlayer);
   const own = player?.status === 'active' ? Number(mobilization?.[player.id] ?? mobilizationOf(campaign, player, round_)) : 0;
   const others = campaign.candidates.filter(item => !item.isPlayer && item.status === 'active').map(item => Number(mobilization?.[item.id] ?? mobilizationOf(campaign, item, round_)));
   const rivals = others.length ? others.reduce((sum, value) => sum + value, 0) / others.length : 0;
-  const parts = { base:58, place:campaign.context?.participation ? round((campaign.context.participation - 60) * .4) : 0, climate:round((mood - 50) * .08), mobilization:round(own * 1.5 + rivals * .8), runoff:round_ === 'ballottaggio' ? RUNOFF_RULES.turnoutDrop : 0 };
-  return { value:round(clamp(Object.values(parts).reduce((sum, value) => sum + value, 0), 32, 82)), parts };
+  const participation = Number(campaign.context?.participation);
+  const known = Number.isFinite(participation) && participation > 0;
+  const runoff = round_ === 'ballottaggio';
+  const rules = TURNOUT_RULES;
+  // how much of the machine of the field there is, 0 to 1 (own and the others', the strongest of the two): it softens the drop of the runoff and it ends the apathy of a cold climate
+  const machine = clamp(Math.max(own, rivals, 0), 0, 1);
+  const align = known ? Math.min(clamp(own, 0, 1), clamp(rivals * 1.4, 0, 1), clamp((mood - 58) / 14, 0, 1), clamp((participation - 72) / 14, 0, 1)) : 0;
+  const parts = {
+    base: rules.base, place: known ? round((participation - 60) * (participation < 60 ? .5 : .4)) : 0, climate: round((mood - 50) * (mood < 50 ? .11 : .08)),
+    mobilization: round(own * 1.8 + rivals * 1.1),
+    apathy: round(-clamp((50 - mood) / 50, 0, 1) * 10 * (1 - machine)),
+    exceptional: round(align * 16),
+    runoff: runoff ? round(RUNOFF_RULES.turnoutDrop - 6 * (1 - clamp((own + rivals) / 2, 0, 1))) : 0
+  };
+  const raw = Object.values(parts).reduce((sum, value) => sum + value, 0);
+  const ceiling = runoff ? rules.runoffCeiling : rules.ceiling, floor = runoff ? rules.runoffFloor : rules.floor;
+  const saturated = raw <= rules.knee ? raw : rules.knee + (ceiling - rules.knee) * (1 - Math.exp(-(raw - rules.knee) / rules.scale));
+  return { value: round(clamp(saturated, floor, ceiling)), raw: round(raw), parts };
 }
 // More noise where fewer people decide. It is the size of the electorate that counts (the voters, when the registers are known: electors times turnout), not the turnout
 // alone; when only its class is known (a comune up to 15,000 inhabitants, the second-level vote of a province) the class says it; unknown, it is neutral.

@@ -1,6 +1,6 @@
 // Country, territories, citizens and media: the simulated society as the player sees it.
 import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261126-3';
-import { nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261126-3';
+import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261126-3';
 import { illustration } from './illustrations.js?v=20261126-3';
 import { artTile, contrastRatio, glyph } from './visuals.js?v=20261126-3';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
@@ -114,6 +114,8 @@ function nationalAndRegionalBlocks(state, ui = {}, { part = 'tutto' } = {}) {
     </div>`;
   const restHtml = `    <div class="society-grid">
       ${panel('ANDAMENTO', 'Come stanno i cittadini', lineChart({ series: [{ label: 'Soddisfazione', short: 'Soddisf.', color: SERIES[0], values: historyOf(society, 'satisfaction'), emphasis: true }, { label: 'Fiducia', color: SERIES[1], values: historyOf(society, 'trust') }, { label: 'Partecipazione', short: 'Partecip.', color: SERIES[2], values: historyOf(society, 'participation') }], labels, tips: society.history.slice(-26).map(item => `Settimana ${item.week}`), ariaLabel: 'Soddisfazione, fiducia e partecipazione nelle ultime settimane' }))}
+      ${panel('MARGINE DI BILANCIO · PERCHÉ CAMBIA', 'Quanto spazio resta e cosa lo ha mosso', marginPanel(society))}
+      ${panel('FIDUCIA · PERCHÉ CAMBIA', 'Cosa ha mosso la fiducia nelle ultime settimane', trustPanel(society))}
       ${panel('MEDIA NAZIONALE', 'I servizi nel Paese', breakdown(INDICATORS.map(indicator => ({ label: indicator.label, value: national[indicator.id], color: rampColor(national[indicator.id], 25, 85) })), { max: 100, format: value => `${num(value, 0)}/100` }))}
     </div>
     ${panel('POPOLAZIONE · SIMULATA', 'Chi sono i cittadini e cosa chiedono', segmentsPanel(society))}
@@ -173,6 +175,30 @@ function levelSection(level, state, ui) {
   }
   if (level === 'regione') return `${mine.length ? renderInstitutions(scoped, ui) : ''}${nationalAndRegionalBlocks(state, ui, { part: 'regione' })}`;
   return `${mine.length ? renderInstitutions(scoped, ui) : ''}${nationalAndRegionalBlocks(state, ui, { part: 'nazionale' })}`;
+}
+// The fiscal margin of the PUBLIC budget (not the party treasury, not the player's own money): what it is now, what is committed, the deficit and the spread that bear on it, what the next week will do to it by itself and the
+// movements of the last weeks, each with its reason — how much every measure used or gave back. The values and thresholds are the engine's own (marginReport.docs).
+function marginPanel(society) {
+  const report = marginReport(society);
+  if (!report) return '';
+  const sign = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${num(Math.abs(value), Math.abs(value) < 1 ? 2 : 1)}`;
+  const tile = (label, value, note = '') => `<div class="margin-tile"><small>${esc(label)}</small><strong>${value}</strong>${note ? `<span>${esc(note)}</span>` : ''}</div>`;
+  const euWord = { regolare: 'regolare', richiamo: 'richiamo europeo', procedura: 'procedura europea' }[report.euStatus] ?? report.euStatus;
+  const rows = report.ledger.slice(0, 8).map(item => `<li><span><small>S${item.week}</small> ${esc(item.label)}</span><b class="${item.delta < 0 ? 'bad' : 'good'}">${sign(item.delta)}</b></li>`).join('');
+  const next = report.next.map(item => `<li><span>${esc(item.label)}</span><b class="${item.delta < 0 ? 'bad' : 'good'}">${sign(item.delta)}</b></li>`).join('');
+  return `<div class="margin-tiles" data-margin-report>${tile('Margine disponibile', `${num(report.value, 1)}<small>/100</small>`, 'spazio per nuove misure e opere')}${tile('Risorse impegnate', num(report.committed, 1), 'punti di spesa già assegnati')}${tile('Deficit', `${num(report.deficit, 2)}%`, `soglia europea ${num(report.euLimit, 0)}%`)}${tile('Spread', num(report.spread, 0), `stato: ${euWord}`)}</div>
+    <h4 class="margin-sub">Da solo, la prossima settimana: <b class="${report.nextTotal < 0 ? 'bad' : 'good'}">${sign(report.nextTotal)}</b></h4><ul class="margin-list" data-margin-next>${next || '<li><span>Nessun movimento atteso</span><b>0</b></li>'}</ul>
+    <h4 class="margin-sub">Ultimi movimenti, con il motivo</h4>${rows ? `<ul class="margin-list" data-margin-ledger>${rows}</ul>` : '<p class="quiet-copy">Appariranno qui le misure, le leggi di bilancio e i fatti che usano o restituiscono margine.</p>'}
+    <p class="poll-footnote">Il margine non è la tesoreria del partito né i tuoi fondi personali: è lo spazio del bilancio pubblico. Parte da ${report.docs.initial}, tende a ${report.docs.normal} (${num(report.docs.refill * 100, 1)}% della distanza ogni settimana), cresce con l’economia (+${num(report.docs.growth, 1)} per punto di crescita), cala con il deficit oltre il ${report.docs.deficitAbove}% e con uno spread oltre ${report.docs.spreadAbove}. Una misura ne impegna una quota secondo come è coperta: deficit tutto, tagli un quarto, fondi europei il 30%, recupero dell’evasione il 45%.</p>`;
+}
+// Why trust in the institutions moved: the last weeks, each with the reasons (the satisfaction of the citizens, the stability of the Government, the pull back toward the mean, a European procedure, and every shock by
+// name). Shocks that lower it count less when it is already low and cannot take more than six points together in a week: the page says so.
+function trustPanel(society) {
+  const history = (society.trustHistory ?? []).slice(-6).reverse();
+  if (!history.length) return '<p class="quiet-copy">Qui compariranno i motivi di ogni variazione, settimana dopo settimana.</p>';
+  const sign = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${num(Math.abs(value), Math.abs(value) < 1 ? 2 : 1)}`;
+  const rows = history.map(entry => `<li class="trust-week" data-trust-week="${entry.week}"><header><strong>Settimana ${entry.week}</strong><span>${num(entry.from, 1)} → ${num(entry.to, 1)} <b class="${entry.delta < 0 ? 'bad' : entry.delta > 0 ? 'good' : ''}">${sign(entry.delta)}</b></span></header><ul>${[...entry.parts].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 5).map(part => `<li><span>${esc(part.label)}</span><b class="${part.delta < 0 ? 'bad' : part.delta > 0 ? 'good' : ''}">${sign(part.delta)}</b></li>`).join('')}</ul></li>`).join('');
+  return `<ol class="trust-weeks">${rows}</ol><p class="poll-footnote">I colpi che abbassano la fiducia pesano meno quando è già bassa e, tutti insieme, non possono toglierne più di sei punti in una settimana. Quando è bassa, risale un po’ più in fretta.</p>`;
 }
 export function renderTerritoriesPage(state, ui = {}) {
   const society = state.society;

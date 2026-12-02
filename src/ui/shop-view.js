@@ -1,7 +1,7 @@
 // The shop («Negozio») and the Ad-Free offer: pure rendering from a snapshot of the billing service (data/repositories/billing-service.js). Prices are the ones Google Play returned (formattedPrice, localized):
 // none is written here, and a product Google Play did not return shows «Disponibile prossimamente» with the button disabled. Nothing is invented: no discount, no previous price, no timer.
 import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261126-3';
-import { PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_ENTITLEMENT, DEFAULT_AVATAR, isFreeItem, paidItems } from '../core/avatar.js?v=20261126-3';
+import { PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, PREMIUM_ENTITLEMENT, DEFAULT_AVATAR, isFreeItem, paidItems } from '../core/avatar.js?v=20261126-3';
 import { avatarSvg } from './avatar-svg.js?v=20261126-3';
 import { avatarFullSvg } from './stage-art.js?v=20261126-3';
 import { glyph } from './visuals.js?v=20261126-3';
@@ -123,7 +123,8 @@ const thumb = (look, field, id) => (FULL_CROP[field]
 const LOCK = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7" rx="1.8" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const CHECK = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" focusable="false"><path d="M3 8.4l3.2 3.2L13 4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const STAR = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" focusable="false"><path d="M8 1.6l1.9 4 4.4.5-3.3 3 .9 4.3L8 11.1 4.1 13.4 5 9.1 1.7 6.1l4.4-.5Z" fill="currentColor"/></svg>';
-const TAGS = Object.freeze({ free: ['Gratis', ''], owned: ['Posseduto', CHECK], locked: ['Da sbloccare', LOCK] });
+// the four states of a piece: Gratis (everybody), Posseduto (premium and the pack is owned), Nel pacchetto (premium, NOT owned: it comes with the purchase of the pack named above, it is not unlocked by playing)
+const TAGS = Object.freeze({ free: ['Gratis', ''], owned: ['Posseduto', CHECK], locked: ['Nel pacchetto', LOCK] });
 function rail(pack, field, look, owned) {
   const options = PREMIUM_OPTIONS[field];
   const free = options.filter(item => isFreeItem(field, item.id)).length, premium = options.length - free;
@@ -131,7 +132,7 @@ function rail(pack, field, look, owned) {
     const state = isFreeItem(field, option.id) ? 'free' : owned ? 'owned' : 'locked';
     const [tag, icon] = TAGS[state];
     const on = look[field] === option.id;
-    return `<button type="button" class="shop-thumb is-${state}${on ? ' is-on' : ''}" data-shop-look="${pack}:${field}:${option.id}" aria-pressed="${on}" aria-label="${esc(`${option.label} — ${state === 'free' ? 'gratuito' : state === 'owned' ? 'premium, già tuo' : 'premium, da sbloccare'}`)}">
+    return `<button type="button" class="shop-thumb is-${state}${on ? ' is-on' : ''}" data-shop-look="${pack}:${field}:${option.id}" aria-pressed="${on}" aria-label="${esc(`${option.label} — ${state === 'free' ? 'gratuito' : state === 'owned' ? 'premium, già tuo' : `premium, incluso nel pacchetto ${PREMIUM_PACK_TITLES[pack]} da acquistare`}`)}" title="${esc(state === 'locked' ? `Premium: incluso nel pacchetto ${PREMIUM_PACK_TITLES[pack]}` : option.label)}">
       <span class="shop-thumb-art">${thumb(look, field, option.id)}${state === 'free' ? '' : `<i class="shop-thumb-star" aria-hidden="true">${STAR}</i>`}</span>
       <span class="shop-thumb-name">${esc(option.label)}</span><span class="shop-tag is-${state}">${icon}${esc(tag)}</span></button>`;
   }).join('');
@@ -139,7 +140,7 @@ function rail(pack, field, look, owned) {
   return `<div class="shop-row"><div class="shop-row-head"><h4>${esc(PREMIUM_LABELS[field])}</h4><span class="shop-row-count">${free} gratis · ${premium} premium</span></div>
     <div class="shop-rail" data-shop-rail="${pack}:${field}" data-start="1">${arrow(-1, 'M10 3L5 8l5 5')}<div class="shop-thumbs" role="group" aria-label="${esc(PREMIUM_LABELS[field])}" tabindex="-1">${items}</div>${arrow(1, 'M6 3l5 5-5 5')}<div class="shop-rail-bar" aria-hidden="true"><i></i></div></div></div>`;
 }
-const legend = '<ul class="shop-legend" aria-label="Legenda"><li><span class="shop-tag is-free">Gratis</span> per tutti</li><li><i class="shop-thumb-star" aria-hidden="true">' + STAR + '</i> Premium</li><li><span class="shop-tag is-owned">' + CHECK + 'Posseduto</span></li><li><span class="shop-tag is-locked">' + LOCK + 'Da sbloccare</span></li></ul>';
+const legend = '<ul class="shop-legend" aria-label="Legenda"><li><span class="shop-tag is-free">Gratis</span> per tutti</li><li><i class="shop-thumb-star" aria-hidden="true">' + STAR + '</i> Premium (a pagamento)</li><li><span class="shop-tag is-owned">' + CHECK + 'Posseduto</span></li><li><span class="shop-tag is-locked">' + LOCK + 'Nel pacchetto</span> premium, si ottiene con l’acquisto del pacchetto</li></ul>';
 function packBlock(snap, service, pack, view) {
   const spec = PACK[pack], item = getProduct(spec.id), details = snap.products[item.id], why = service.reason(item.id);
   const recommended = RECOMMENDED.personalizzazione === item.id;
@@ -159,9 +160,20 @@ function packBlock(snap, service, pack, view) {
       ['durata', 'Durata e dettagli', 'clock', list(spec.duration)]
     ])}</article>`;
 }
+// The two packs in ONE purchase: the bundle grants both entitlements; it is offered next to the single packs (which stay on sale), with what each right is now
+function bundleBlock(snap, service) {
+  const item = getProduct('politicando_presidential_bundle'); if (!item) return '';
+  const details = snap.products[item.id], why = service.reason(item.id);
+  const rights = item.entitlements.map(key => [PREMIUM_PACK_TITLES[key], Boolean(snap.entitlements?.[key]?.active)]);
+  return `<article class="shop-card shop-wide shop-bundle" data-shop-bundle><div class="shop-pack-info"><h3>Pacchetto completo</h3>
+    <p class="shop-lead">Guardaroba Presidenziale e Accessori Politici in un unico acquisto: tutti i pezzi premium dei due pacchetti per l’avatar del tuo politico.</p>
+    <ul class="shop-bundle-rights">${rights.map(([title, owned]) => `<li class="${owned ? 'is-owned' : ''}"><span class="shop-tag is-${owned ? 'owned' : 'locked'}">${owned ? CHECK + 'Posseduto' : LOCK + 'Incluso'}</span> ${esc(title)}</li>`).join('')}</ul>
+    ${priceBlock(details?.formattedPrice, why, 'una tantum')}${buyButton(item.id, why)}${whyLine(why)}
+    <p class="shop-fine">Se hai già uno dei due pacchetti, il pacchetto completo aggiunge l’altro: ogni diritto resta tuo finché almeno un acquisto valido lo copre. Con «Ripristina acquisti» ritrovi tutto. Il prezzo è quello indicato dallo store.</p></div></article>`;
+}
 function personalizationSection(snap, service, view) {
   return `<section class="shop-section" aria-label="Personalizzazione"><p class="shop-lead">Contenuti nuovi per il tuo avatar. Tutte le personalizzazioni che già conosci restano gratuite, e ogni categoria ha anche opzioni gratuite: qui le trovi tutte, con quelle premium. Tocca un pezzo per vederlo indosso.</p>
-    ${packBlock(snap, service, 'wardrobe_presidential', view)}${packBlock(snap, service, 'accessories', view)}</section>`;
+    ${bundleBlock(snap, service)}${packBlock(snap, service, 'wardrobe_presidential', view)}${packBlock(snap, service, 'accessories', view)}</section>`;
 }
 
 // «Attivo · piano semestrale · si rinnova il 5 maggio 2027»: one phrase for each combination, so that it can be translated as a whole

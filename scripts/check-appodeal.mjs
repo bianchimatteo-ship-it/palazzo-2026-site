@@ -117,8 +117,8 @@ assert.match(gradle, /vungle:7\.7\.9\.0"\) \{\s*exclude group: 'com\.google\.and
 // only with an ad loaded (or at the moment onBannerLoaded says so), one view and one wait at a time, the callbacks and the diagnostic logs of every step, the view dropped with its Activity.
 {
   const kt = await read('plugins/appodeal-ads/android/src/main/java/it/matteobianchi/politicando/appodeal/AppodealAdsPlugin.kt');
-  assert.match(kt, /Appodeal\.initialize\([^)]*Appodeal\.BANNER(?: or Appodeal\.MREC)?,/, 'Appodeal.initialize include Appodeal.BANNER (e l’MREC).');
-  assert.ok(!/setAutoCache\(Appodeal\.BANNER[^)]*false\)/.test(kt), 'La cache automatica del banner non viene mai disattivata (quella dell’MREC sì: si carica solo su richiesta).'); assert.match(kt, /setAutoCache\(Appodeal\.BANNER, true\)/, 'Autocache del banner dichiarata attiva.');
+  assert.match(kt, /Appodeal\.initialize\([^)]*Appodeal\.BANNER,/, 'Appodeal.initialize include Appodeal.BANNER.'); assert.ok(!/MREC/i.test(kt.replace(/^\s*\/\/.*$/gm, '')), 'Nessun MREC nel plugin Android.');
+  assert.ok(!/setAutoCache\(Appodeal\.BANNER[^)]*false\)/.test(kt), 'La cache automatica del banner non viene mai disattivata .'); assert.match(kt, /setAutoCache\(Appodeal\.BANNER, true\)/, 'Autocache del banner dichiarata attiva.');
   const show = kt.slice(kt.indexOf('fun showBanner'), kt.indexOf('fun hideBanner'));
   assert.match(show, /isLoaded\(Appodeal\.BANNER\)/, 'Il banner si mostra solo con un annuncio caricato.'); assert.match(show, /Appodeal\.show\(a, Appodeal\.BANNER_VIEW, PLACEMENT\)/, 'Appodeal.show del banner è invocato.');
   assert.match(show, /if \(banner != null\)[^\n]*shown" to true/, 'Con il banner già a schermo non si crea una seconda vista.'); assert.match(show, /if \(bannerCall != null\)/, 'Una sola attesa alla volta.');

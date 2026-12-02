@@ -5,7 +5,7 @@ import { testAccessGate, privateResponse } from './worker-test-access.js';
 import { handleTranslate } from './worker-translate.js';
 import { handleBilling, BILLING_SCHEMA } from './worker-billing.js';
 import { REWARD_MIGRATION, REWARD_COLUMNS, ACTIVITY_KEEP_DAYS, MAIL_SUBJECTS, RETENTION, PORTAL_PATHS } from './worker-constants.js';
-import { resolveAds, resolveAppodeal, APPODEAL_MODE, PLATFORMS } from './src/data/ads-config.js';
+import { resolveAds, resolveAppodeal, appodealKillSwitch, APPODEAL_MODE, PLATFORMS } from './src/data/ads-config.js';
 const ARCHIVE_KEY = 'archivio-condiviso';
 const PIN_KEY = 'pin-amministratore';
 const MAX_BYTES = 1_500_000;
@@ -781,6 +781,10 @@ async function handleLogos(request, env, db, account, path) {
 // and clamped by the same function the app uses (src/data/ads-config.js): a missing or invalid variable means every format OFF. Nothing secret is in it (placement ids and the Account ID are public identifiers).
 const adsRemote = env => { try { const raw = typeof env.ADS_CONFIG === 'string' ? JSON.parse(env.ADS_CONFIG) : env.ADS_CONFIG; return raw && typeof raw === 'object' ? raw : null; } catch { return null; } };
 const adsFor = (env, platform) => resolveAds(platform, adsRemote(env));
+// The kill switch of Appodeal: the JSON variable APPODEAL_CONFIG (or, failing that, the `appodeal` key of ADS_CONFIG). It can only switch formats off (data/ads-config.js: appodealKillSwitch); the app reads it under `appodeal`
+// in the answer of /api/account/ads/config, and the rewarded claims below follow it too, so that a format switched off is closed in the app AND on the server.
+const appodealSetting = env => { try { const raw = typeof env.APPODEAL_CONFIG === 'string' ? JSON.parse(env.APPODEAL_CONFIG) : env.APPODEAL_CONFIG; if (raw && typeof raw === 'object') return raw; } catch { /* malformed: nothing is switched off */ } return adsRemote(env)?.appodeal ?? null; };
+const appodealRemote = env => ({ appodeal: appodealKillSwitch(appodealSetting(env)) });
 const adsPublic = env => Object.fromEntries(PLATFORMS.map(platform => { const r = adsFor(env, platform); return [platform, { mode: r.mode, enabled: r.enabled, accountId: r.accountId, rewarded: r.rewarded, banner: r.banner, interstitial: r.interstitial, interstitialPolicy: r.interstitialPolicy, rewardPoints: r.rewardPoints }]; }));
 // The credit of a rewarded video is decided HERE for accounts and guests alike: the rewarded format must be on for the platform, the completion id is booked once (a repeated or concurrent claim is recognised,
 // never credited twice) and the day's limit applies. The answer carries the points in force. NOTE: InMobi offers no server-to-server confirmation of a completion that this code can check (docs/inmobi.md): the
@@ -792,7 +796,7 @@ async function bookAdReward(request, env, db, userId, body) {
   const platform = PLATFORMS.includes(body?.platform) ? body.platform : null;
   // Android's rewarded video provider is Appodeal (src/data/ads-config.js), not InMobi: resolveAds('android', ...) is always closed by
   // design (InMobi is paused on Android), so the gate must follow Appodeal's own state there instead, or every Android claim is refused.
-  const adsForReward = p => (p === 'android' ? resolveAppodeal(null, APPODEAL_MODE) : adsFor(env, p));
+  const adsForReward = p => (p === 'android' ? resolveAppodeal(appodealRemote(env), APPODEAL_MODE) : adsFor(env, p));
   const live = platform ? [adsForReward(platform)] : PLATFORMS.map(adsForReward);
   const config = live.find(item => item.rewarded.enabled);
   if (!config) return json(request, { error: 'I video con premio non sono al momento attivi.', code: 'disabled' }, 403);
@@ -823,7 +827,7 @@ async function handleAccounts(request, env, url) {
   // The game asks whether the service answers before offering the account (no data, no session needed). `email` says whether messages can really be sent from here.
   if (path === '/api/account/status' && request.method === 'GET') return json(request, { ok: true, service: 'accounts', features: ['account-delete', 'save-protocol-2', 'save-history', 'daily-reward', 'reward-time', 'reward-blocks', 'reward-community', ...(env.LOGOS ? ['logo-sync'] : []), ...(mail ? ['email-recovery'] : [])], email: mail, emailRequired: env.ACCOUNT_EMAIL_REQUIRED === '1' });
   // Advertising, no account needed: the remote configuration (short cache) and the booking of a rewarded video of a device without an account (its id as the owner of the row).
-  if (path === '/api/account/ads/config' && request.method === 'GET') { const response = json(request, { ok: true, ...adsPublic(env) }); response.headers.set('cache-control', 'public, max-age=300'); return response; }
+  if (path === '/api/account/ads/config' && request.method === 'GET') { const response = json(request, { ok: true, ...adsPublic(env), ...appodealRemote(env) }); response.headers.set('cache-control', 'public, max-age=300'); return response; }
   if (path === '/api/account/ads/reward' && request.method === 'POST') {
     let body = null; try { body = await request.json(); } catch { /* no body */ }
     const device = typeof body?.device === 'string' && REWARD_ID.test(body.device) ? body.device : null;

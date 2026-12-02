@@ -488,6 +488,21 @@ export function forcesGrid(state, world, poll, index, logo, realLeader, secretar
     const canInvite = open && playerAlliance && !playerAlliance.partyIds.includes(party.id);
     const inviteBlockText = canInvite ? options.inviteBlock?.(party.id) ?? null : null;
 
+    // The alliance and coalition commands of a force: ONE closed fold per card («Alleanza e coalizione», with the odds of acceptance as a badge on its head), so that every card keeps its size and the
+    // long explanations (who is involved, what stays, the merge) open to the full width of the grid instead of a narrow column. A card with nothing to offer has no fold.
+    const proposeOdds = canPropose ? options.allianceOdds?.(party.id) ?? null : null, inviteOddsOf = canInvite && !inviteBlockText ? options.inviteOdds?.(party.id) ?? null : null;
+    const chance = (proposeOdds ?? inviteOddsOf)?.chance ?? null;
+    const forceBody = [
+      canPropose ? oddsBlock(proposeOdds) : '',
+      canPropose && options.refusedUntil?.(party.id) ? `<small class="force-strategy" data-alliance-retry>Richiesta respinta: potrai ripresentarla dal ${esc(formatDate(options.refusedUntil(party.id)))}.</small>` : canPropose ? `<button class="secondary-button" data-world-alliance="${esc(party.id)}">Crea alleanza · 1 giorno · 4 cap.</button>` : '',
+      proposeBlock ? `<small class="force-strategy" data-alliance-block>${esc(proposeBlock)}</small>` : '',
+      inviteOddsOf ? oddsBlock(inviteOddsOf, inviteOddsOf.merge) : '',
+      canInvite && !inviteBlockText ? invitePanel(party, options) : '',
+      inviteBlockText ? `<small class="force-strategy" data-invite-block>${esc(inviteBlockText)}</small>` : '',
+      secretary && player && !party.isPlayer && !playerAlliance && options.windowClosed ? '<small class="force-strategy">Intese ferme fino al voto.</small>' : ''
+    ].filter(Boolean).join('');
+    const compat = chance === null ? '' : `<b class="force-compat ${chance >= 0.6 ? 'is-good' : chance >= 0.35 ? 'is-warn' : 'is-bad'}" data-force-compat>${Math.round(chance * 100)}% di accettare</b>`;
+    const forceActions = forceBody ? `<details class="force-more" data-force-more="${esc(party.id)}"><summary><span>${canInvite ? 'Invito alla coalizione' : canPropose ? 'Nuova alleanza' : 'Intese'}</span>${compat}</summary><div class="force-more-body">${forceBody}</div></details>` : '';
     const relation = Number(party.playerRelation ?? 0);
     const leader = party.refSource === 'real' ? realLeader?.(party.id) : null;
     return `<article class="force-card ${party.isPlayer ? 'is-player' : ''}" style="--force:${esc(party.color)}">
@@ -506,14 +521,7 @@ export function forcesGrid(state, world, poll, index, logo, realLeader, secretar
       </dl>
       ${party.isPlayer ? '' : `<p class="force-strategy">${esc(strategy.detail)}</p>`}
       <div class="force-badges">${kind ? `<span class="badge badge-kind">${esc(kind.label)}</span>` : ''}${party.presence?.status ? `<span class="badge badge-presence presence-${esc(party.presence.status)}">${esc(PRESENCE_LABELS[party.presence.status])}</span>` : ''}${party.crisis ? '<span class="badge badge-bad">Crisi interna</span>' : ''}${alliance ? `<span class="badge">${glyph('link', 13)} ${esc(alliance.label)} · ${esc(allianceKind(world, alliance).label.toLowerCase())}</span>` : ''}</div>
-      ${canPropose ? oddsBlock(options.allianceOdds?.(party.id)) : ''}
-      ${canPropose && options.refusedUntil?.(party.id) ? `<small class="force-strategy" data-alliance-retry>Richiesta respinta: potrai ripresentarla dal ${esc(formatDate(options.refusedUntil(party.id)))}.</small>` : canPropose ? `<button class="secondary-button" data-world-alliance="${esc(party.id)}">Crea alleanza · 1 giorno · 4 cap.</button>` : ''}
-      ${proposeBlock ? `<small class="force-strategy" data-alliance-block>${esc(proposeBlock)}</small>` : ''}
-      ${canInvite && !inviteBlockText ? oddsBlock(options.inviteOdds?.(party.id), options.inviteOdds?.(party.id)?.merge) : ''}
-      ${canInvite && !inviteBlockText ? invitePanel(party, options) : ''}
-      ${inviteBlockText ? `<small class="force-strategy" data-invite-block>${esc(inviteBlockText)}</small>` : ''}
-      ${secretary && player && !party.isPlayer && !playerAlliance && options.windowClosed ? '<small class="force-strategy">Intese ferme fino al voto.</small>' : ''}
-
+      ${forceActions}
     </article>`;
   }).join('');
   const note = player && !secretary ? '<p class="parliament-note">Alleanze e rotture le decide il segretario del partito: da iscritto o dirigente puoi solo influenzare i rapporti con le tue attività.</p>' : '';

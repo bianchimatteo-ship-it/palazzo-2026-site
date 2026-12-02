@@ -12,7 +12,6 @@ import androidx.core.view.WindowInsetsCompat
 import com.appodeal.ads.Appodeal
 import com.appodeal.ads.BannerCallbacks
 import com.appodeal.ads.InterstitialCallbacks
-import com.appodeal.ads.MrecCallbacks
 import com.appodeal.ads.RewardedVideoCallbacks
 import com.appodeal.ads.initializing.ApdInitializationCallback
 import com.appodeal.ads.initializing.ApdInitializationError
@@ -208,8 +207,7 @@ class AppodealAdsPlugin : Plugin() {
                     Appodeal.set728x90Banners(false)
                     setCallbacks()
                     Appodeal.setAutoCache(Appodeal.BANNER, true)   // the default; stated so that nothing can switch the banner cache off by accident
-                    Appodeal.setAutoCache(Appodeal.MREC, false)    // the MREC is requested only when a reading page asks for it (prepareMrec): no ad request at start
-                    Appodeal.initialize(a, key, Appodeal.INTERSTITIAL or Appodeal.REWARDED_VIDEO or Appodeal.BANNER or Appodeal.MREC, object : ApdInitializationCallback {
+                    Appodeal.initialize(a, key, Appodeal.INTERSTITIAL or Appodeal.REWARDED_VIDEO or Appodeal.BANNER, object : ApdInitializationCallback {
                         override fun onInitializationFinished(errors: List<ApdInitializationError>?) {
                             initializing = false
                             sdkReady = true
@@ -267,14 +265,6 @@ class AppodealAdsPlugin : Plugin() {
             override fun onRewardedVideoClosed(finished: Boolean) { Log.d(TAG, "rewarded closed, finished=$finished"); finishShow("rewarded", true, finished) }
             override fun onRewardedVideoExpired() { loaded["rewarded"] = false }
         })
-        Appodeal.setMrecCallbacks(object : MrecCallbacks {
-            override fun onMrecLoaded(isPrecache: Boolean) { Log.d(TAG, "mrec LOADED (precache=$isPrecache)"); mrecLoaded = true; finishMrecWait(true) }
-            override fun onMrecFailedToLoad() { Log.d(TAG, "mrec LOAD FAILED (no ad from any network)"); mrecLoaded = false; finishMrecWait(false, "no-fill") }
-            override fun onMrecShown() { Log.d(TAG, "mrec SHOWN (the SDK counts the impression)") }
-            override fun onMrecShowFailed() { Log.d(TAG, "mrec SHOW FAILED"); removeMrecView() }
-            override fun onMrecClicked() {}
-            override fun onMrecExpired() { Log.d(TAG, "mrec expired"); mrecLoaded = false }
-        })
         Appodeal.setBannerCallbacks(object : BannerCallbacks {
             // «loaded» = the SDK has an ad for the banner. A show asked for earlier (showBanner waiting for it) is done NOW, on this callback: no waiting for the next retry of the game.
             override fun onBannerLoaded(height: Int, isPrecache: Boolean) {
@@ -292,104 +282,6 @@ class AppodealAdsPlugin : Plugin() {
             override fun onBannerClicked() {}
             override fun onBannerExpired() { Log.d(TAG, "banner expired") }
         })
-    }
-
-    // ---------------------------------------------------------------- MREC (300 x 250)
-    // A native view of the provider put EXACTLY on the space the page opened for it (rect in dp = CSS px), above the WebView, over nothing else: it has the size of the rectangle and no more, so it can intercept
-    // a touch only where the ad is. prepareMrec asks the SDK for an ad and answers `ready` only when there is one (the page opens the space only then); showMrec attaches the view; moveMrec follows the page
-    // (scroll: `visible` false hides it while the space is not completely on screen, so that it never sits over the top bar or the navigation); hideMrec takes it away. The view dies with the Activity.
-    private var mrecView: com.appodeal.ads.MrecView? = null
-    private var mrecLoaded = false
-    private var mrecCall: PluginCall? = null
-    private var mrecWait: Runnable? = null
-
-    private fun finishMrecWait(ready: Boolean, code: String? = null) {
-        mrecWait?.let { handler.removeCallbacks(it) }; mrecWait = null
-        val call = mrecCall ?: return
-        mrecCall = null
-        call.resolve(if (code != null) obj("ready" to ready, "code" to code) else obj("ready" to ready))
-    }
-    private fun removeMrecView() {
-        val view = mrecView ?: return
-        mrecView = null
-        try { (view.parent as? android.view.ViewGroup)?.removeView(view) } catch (e: Throwable) { Log.w(TAG, "mrec view removal", e) }
-    }
-    private fun dp(a: Activity, value: Double) = (value * a.resources.displayMetrics.density).toInt()
-
-    @PluginMethod
-    fun prepareMrec(call: PluginCall) {
-        val a = activityOrNull()
-        if (!sdkReady || a == null) { call.resolve(obj("ready" to false, "code" to "not-ready")); return }
-        if (mrecCall != null) { call.resolve(obj("ready" to false, "code" to "loading")); return }
-        try {
-            a.runOnUiThread {
-                try {
-                    if (Appodeal.isLoaded(Appodeal.MREC)) { mrecLoaded = true; call.resolve(obj("ready" to true)); return@runOnUiThread }
-                    mrecLoaded = false
-                    mrecCall = call
-                    val timeout = Runnable { Log.d(TAG, "mrec: nothing loaded within ${BANNER_WAIT_MS} ms"); finishMrecWait(false, "timeout") }
-                    mrecWait = timeout
-                    handler.postDelayed(timeout, BANNER_WAIT_MS)
-                    Appodeal.cache(a, Appodeal.MREC)
-                } catch (e: Throwable) { Log.e(TAG, "mrec prepare", e); finishMrecWait(false, "error") }
-            }
-        } catch (e: Throwable) { call.resolve(obj("ready" to false, "code" to "error")) }
-    }
-
-    @PluginMethod
-    fun showMrec(call: PluginCall) {
-        val a = activityOrNull()
-        if (!sdkReady || a == null || !Appodeal.isLoaded(Appodeal.MREC)) { call.resolve(obj("shown" to false, "code" to "not-ready")); return }
-        val w = call.getDouble("width") ?: 300.0; val h = call.getDouble("height") ?: 250.0
-        val x = call.getDouble("x") ?: 0.0; val y = call.getDouble("y") ?: 0.0
-        try {
-            a.runOnUiThread {
-                try {
-                    removeMrecView()
-                    val view = Appodeal.getMrecView(a)
-                    (view.parent as? android.view.ViewGroup)?.removeView(view)   // a view of a previous Activity still has a parent: never add it twice
-                    val params = FrameLayout.LayoutParams(dp(a, w), dp(a, h), Gravity.TOP or Gravity.START)
-                    params.leftMargin = dp(a, x); params.topMargin = dp(a, y)
-                    a.addContentView(view, params)
-                    view.bringToFront()
-                    mrecView = view
-                    view.visibility = if (call.getBoolean("visible") == false) android.view.View.GONE else android.view.View.VISIBLE
-                    val accepted = Appodeal.show(a, Appodeal.MREC, PLACEMENT)
-                    Log.d(TAG, "mrec show INVOKED: result=$accepted")
-                    if (!accepted) { removeMrecView(); call.resolve(obj("shown" to false, "code" to "refused")); return@runOnUiThread }
-                    call.resolve(obj("shown" to true))
-                } catch (e: Throwable) { Log.e(TAG, "mrec attach", e); removeMrecView(); call.resolve(obj("shown" to false, "code" to "error")) }
-            }
-        } catch (e: Throwable) { call.resolve(obj("shown" to false, "code" to "error")) }
-    }
-
-    @PluginMethod
-    fun moveMrec(call: PluginCall) {
-        val a = activityOrNull()
-        val view = mrecView
-        if (a == null || view == null) { call.resolve(); return }
-        try {
-            a.runOnUiThread {
-                try {
-                    val params = view.layoutParams as? FrameLayout.LayoutParams
-                    if (params != null) {
-                        params.leftMargin = dp(a, call.getDouble("x") ?: 0.0); params.topMargin = dp(a, call.getDouble("y") ?: 0.0)
-                        params.width = dp(a, call.getDouble("width") ?: 300.0); params.height = dp(a, call.getDouble("height") ?: 250.0)
-                        view.layoutParams = params
-                    }
-                    view.visibility = if (call.getBoolean("visible") == false) android.view.View.GONE else android.view.View.VISIBLE
-                } catch (e: Throwable) { /* the next move corrects it */ }
-                call.resolve()
-            }
-        } catch (e: Throwable) { call.resolve() }
-    }
-
-    @PluginMethod
-    fun hideMrec(call: PluginCall) {
-        val a = activityOrNull()
-        finishMrecWait(false, "hidden")
-        if (a == null || mrecView == null) { call.resolve(); return }
-        try { a.runOnUiThread { try { Appodeal.hide(a, Appodeal.MREC); Log.d(TAG, "mrec hidden"); removeMrecView() } catch (e: Throwable) { /* ignored */ }; call.resolve() } } catch (e: Throwable) { call.resolve() }
     }
 
     // ---------------------------------------------------------------- interstitial / rewarded
@@ -520,7 +412,7 @@ class AppodealAdsPlugin : Plugin() {
     }
 
     // The Activity is destroyed (a rotation, the system recreates it): the banner view belongs to it and is dropped; the game, which still wants it, asks again and the SDK's cached ad is shown at once.
-    override fun handleOnDestroy() { try { finishBannerWait(false, "destroyed"); removeBannerView(); notifyBannerHeight(0); finishMrecWait(false, "destroyed"); removeMrecView() } catch (e: Throwable) { /* the plugin is going away */ }; super.handleOnDestroy() }
+    override fun handleOnDestroy() { try { finishBannerWait(false, "destroyed"); removeBannerView(); notifyBannerHeight(0) } catch (e: Throwable) { /* the plugin is going away */ }; super.handleOnDestroy() }
 
     // A line from the game's JavaScript (why a banner is or is not asked for): the WebView console does not reach logcat in a release build.
     @PluginMethod

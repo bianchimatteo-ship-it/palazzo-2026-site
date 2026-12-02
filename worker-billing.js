@@ -13,7 +13,7 @@
 // Tokens: a purchase token is NEVER stored or logged: only its SHA-256 hash is (it identifies the purchase and cannot be used to call Google). A token belongs to ONE account.
 // Funds: the credit is written to credit_ledger (one row per purchase, UNIQUE token_hash) as `pending`; the game applies it to a career, saves, and only then confirms (`delivered`). A refund of a
 // credit not yet delivered cancels it; a refund of one already delivered subtracts nothing (the funds may have been spent or transferred): it is only flagged (refunded_at).
-import { PRODUCTS, KIND, getProduct, fundsLedgerId, APPLE_BUNDLE_ID, STORE_APPLE, resolveStoreProduct } from './src/data/billing-catalog.js';
+import { PRODUCTS, KIND, getProduct, entitlementsOfProduct, fundsLedgerId, APPLE_BUNDLE_ID, STORE_APPLE, resolveStoreProduct } from './src/data/billing-catalog.js';
 import { APPLE_APP_ID, appleAccountToken, appleHash, appleKeyOf, appleConfigured, authoritative, checkTransaction, normalizeApple, verifyAppleJws } from './worker-billing-apple.js';
 
 const STORE = 'google';
@@ -103,6 +103,17 @@ async function setEntitlement(db, userId, key, { active, tokenHashValue, expires
   await db.prepare('INSERT INTO entitlements (user_id, entitlement, active, source_token_hash, expires_at, state, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, entitlement) DO UPDATE SET active = excluded.active, source_token_hash = excluded.source_token_hash, expires_at = excluded.expires_at, state = excluded.state, updated_at = excluded.updated_at')
     .bind(userId, key, active ? 1 : 0, tokenHashValue, expiresAt ?? null, state, now).run();
 }
+// The rights of a product (one, or two for the bundle) are applied one by one. A right is ON while ANY valid purchase of the account grants it: when a purchase stops being valid (refund, revoke, expiry) the
+// right is switched off only if no OTHER valid purchase still grants it (a bundle and a single pack that overlap never take each other's right away). The same call twice changes nothing.
+async function syncEntitlements(db, userId, product, hash, { entitled, grace, expiresAt, state }, at, now) {
+  for (const key of entitlementsOfProduct(product)) {
+    if (entitled) { await setEntitlement(db, userId, key, { active: true, tokenHashValue: hash, expiresAt, state: grace ? 'IN_GRACE_PERIOD' : state }, at); continue; }
+    const others = (await db.prepare('SELECT token_hash AS hash, product_id AS productId, expires_at AS expiresAt FROM purchases WHERE user_id = ? AND token_hash != ? AND state = \'PURCHASED\'').bind(userId, hash).all()).results ?? [];
+    const keeper = others.find(row => entitlementsOfProduct(getProduct(row.productId)).includes(key) && (row.expiresAt == null || row.expiresAt > now));
+    if (keeper) await setEntitlement(db, userId, key, { active: true, tokenHashValue: keeper.hash, expiresAt: keeper.expiresAt ?? null, state: 'PURCHASED' }, at);
+    else await setEntitlement(db, userId, key, { active: false, tokenHashValue: hash, expiresAt, state }, at);
+  }
+}
 // Is an entitlement still valid? (one that has an expiry and is past it is not, whatever a late notification says)
 export const entitlementLive = (row, now = Date.now()) => Boolean(row?.active) && (row.expires_at == null || row.expires_at > now || row.state === 'IN_GRACE_PERIOD');
 
@@ -138,13 +149,7 @@ export async function applyPurchase(env, db, userId, product, token, hash, googl
     const row = await db.prepare('SELECT ledger_id AS ledgerId, amount, state FROM credit_ledger WHERE token_hash = ? AND user_id = ?').bind(hash, userId).first();
     credit = row ?? null;
   } else {
-    const key = product.entitlement;
-    if (google.entitled) await setEntitlement(db, userId, key, { active: true, tokenHashValue: hash, expiresAt, state: google.grace ? 'IN_GRACE_PERIOD' : state }, at);
-    else {
-      // only the entitlement that this very purchase sustains is switched off (another purchase of the same product keeps it)
-      const current = await db.prepare('SELECT source_token_hash AS source FROM entitlements WHERE user_id = ? AND entitlement = ?').bind(userId, key).first();
-      if (!current || current.source === hash) await setEntitlement(db, userId, key, { active: false, tokenHashValue: hash, expiresAt, state }, at);
-    }
+    await syncEntitlements(db, userId, product, hash, { entitled: google.entitled, grace: google.grace, expiresAt, state }, at, now);
   }
   // Acknowledge (within 3 days or Google refunds it): done here, after the grant is recorded. The game consumes a funds purchase only after the credit is delivered.
   let acknowledged = Boolean(google.acknowledged || existing?.acknowledged);

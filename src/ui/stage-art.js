@@ -33,14 +33,21 @@ export function actorSvg(member, pose, uid, { speaking = false, expression = nul
   const parts = avatarParts(avatar, uid, { expression, preview });
   const { skin, jacket } = avatarColors(avatar, { preview });
   const worn = parts.avatar;   // (normalised: the traits the figure really wears)
-  const trousers = shade(jacket, -0.45), sleeve = shade(jacket, -0.06), forearm = shade(jacket, -0.14);
+  // ONE garment: the sleeves are cut from the same cloth as the jacket (the same colour, the same pattern), never a darker shade — a different tone on the arms read as two halves of a suit. The fold at the
+  // elbow is a thin line over the cloth, not another colour.
+  const trousers = shade(jacket, -0.45), sleeve = jacket, forearm = jacket;
+  const outfitId = parts.avatar.outfit;
   const angles = gestureAngles(pose.gesture, pose.posture);
   const sitting = pose.posture === 'sit';
   const arm = (side, [upper, fore]) => {
     // the sleeve starts on the shoulder line of the jacket (the bust ends at the shoulder: no bulge above it) and a little inside its edge
     const x = side === 'l' ? -54 : 34;
+    // the pattern and the trim of the outfit continue on the sleeve: pinstripes along the arm, the gold cuff of the presidential outfits
+    const stripes = outfitId === 'gessato' ? [4, 10, 16].map(dx => `<path d="M${x + dx} -192V-150M${x + dx + 1} -152V-104" stroke="#c9d0dd" stroke-width="1" opacity=".42"/>`).join('') : '';
+    const cuff = outfitId === 'presidenziale' || outfitId === 'giacca-presidenziale' ? `<path d="M${x + 2} -112H${x + 18}" stroke="#d9bb6a" stroke-width="2.2" stroke-linecap="round"/>` : '';
+    const fold = `<path d="M${x + 3} -150Q${x + 10} -147 ${x + 17} -150" stroke="${shade(jacket, -0.3)}" stroke-width="1" fill="none" opacity=".5"/>`;
     return `<g class="st-arm st-arm-${side}" style="transform:rotate(${upper}deg)"><rect x="${x}" y="-194" width="20" height="46" rx="9" fill="${sleeve}"/>`
-      + `<g class="st-fore" style="transform:rotate(${fore}deg)"><rect x="${x + 1.5}" y="-154" width="17" height="52" rx="8" fill="${forearm}"/><circle cx="${x + 10}" cy="-100" r="9" fill="${skin}"/>${side === 'l' ? wristSvg(worn, x, { preview }) : ''}</g></g>`;
+      + `<g class="st-fore" style="transform:rotate(${fore}deg)"><rect x="${x + 1.5}" y="-154" width="17" height="52" rx="8" fill="${forearm}"/>${stripes}${fold}${cuff}<circle cx="${x + 10}" cy="-100" r="9" fill="${skin}"/>${side === 'l' ? wristSvg(worn, x, { preview }) : ''}</g></g>`;
   };
   const leg = side => legSvg(worn, side, trousers, { preview });
   const seat = sitting ? 'translateY(30px)' : 'none';

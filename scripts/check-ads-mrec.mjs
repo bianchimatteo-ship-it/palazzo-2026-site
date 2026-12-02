@@ -1,5 +1,6 @@
-// Advertising rules of this release (src/data/ads-config.js, ads-manager.js, the adapter and the sources of the two native plugins): banner after 10 s on more pages, interstitial every 4-6 weeks, and the MREC (300 x 250)
-// of the reading pages. A fake adapter and a fake page stand in for the SDK and the DOM: nothing is requested, nothing is shown. Ad-Free silences every automatic format and never the rewarded.
+// The MREC (300 x 250) DOES NOT EXIST in this project, and this test proves its absence: nothing in the configuration, the manager, the adapter, the page, the styles, the two native plugins and their typings
+// requests, loads, shows or counts it. Banner and interstitial are the only automatic formats; the rewarded is only ever the player's choice; Ad-Free silences every automatic format and never the rewarded.
+// (The file keeps its name and its npm script: `check:ads-mrec`.) A fake adapter and a fake page stand in for the SDK and the DOM: nothing is requested, nothing is shown.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -9,49 +10,37 @@ const { createAdsManager } = await mod('src/data/repositories/ads-manager.js');
 const cfg = await mod('src/data/ads-config.js');
 let n = 0; const ok = name => { n++; console.log(`  ok  ${name}`); };
 
-// ---- configuration ----
+// ---- the MREC is absent everywhere ----
+{
+  const files = ['src/data/ads-config.js', 'src/data/repositories/ads-manager.js', 'src/data/repositories/appodeal-adapter.js', 'src/data/repositories/rewards-service.js', 'src/ui/app.js', 'src/shop.css', 'worker.js',
+    'plugins/appodeal-ads/src/definitions.ts', 'plugins/appodeal-ads/src/web.ts', 'plugins/appodeal-ads/dist/esm/definitions.d.ts', 'plugins/appodeal-ads/dist/esm/web.d.ts', 'plugins/appodeal-ads/dist/esm/web.js',
+    'plugins/appodeal-ads/android/src/main/java/it/matteobianchi/politicando/appodeal/AppodealAdsPlugin.kt', 'plugins/appodeal-ads/android/src/main/AndroidManifest.xml'];
+  const ios = await read('plugins/appodeal-ads/ios/Sources/AppodealAdsPlugin/AppodealAdsPlugin.swift').catch(() => null);
+  // (the code, not the comments: a comment may say that the MREC does not exist)
+  const code = text => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
+  for (const file of files) { const text = await read(file).catch(() => null); if (text === null) continue; assert.ok(!/mrec|\bMREC\b|300 ?x ?250/i.test(code(text)), `${file}: nessun resto dell’MREC`); }
+  if (ios) assert.ok(!/mrec/i.test(code(ios)), 'iOS (sorgente del plugin): nessun resto dell’MREC');
+  for (const key of ['APPODEAL_MREC', 'APPODEAL_MREC_PAGES']) assert.equal(cfg[key], undefined, `${key} non esiste più`);
+  for (const platform of ['android', 'ios']) { const r = cfg.resolveAppodeal(null, 'test', platform); assert.equal(r.mrec, undefined, 'la configurazione non ha un formato MREC'); assert.deepEqual(Object.keys(r).filter(k => ['rewarded', 'banner', 'interstitial', 'mrec'].includes(k)).sort(), ['banner', 'interstitial', 'rewarded']); }
+  assert.deepEqual([...cfg.FORMATS], ['rewarded', 'banner', 'interstitial']);
+  ok('MREC: absent from the configuration, manager, adapter, page, styles, Worker, plugin typings and both native plugins');
+  // the legacy InMobi resolver no longer touches an `out.mrec` that was never defined: a remote answer with every format on resolves without throwing
+  const remote = { enabled: true, android: { mode: 'test', enabled: true, rewarded: { enabled: true }, banner: { enabled: true }, interstitial: { enabled: true } } };
+  assert.doesNotThrow(() => cfg.resolveAds('android', remote)); const legacy = cfg.resolveAds('android', remote); assert.equal(legacy.mrec, undefined); assert.equal(typeof legacy.enabled, 'boolean'); ok('resolveAds (legacy InMobi): no reference to an undefined MREC, a full remote answer resolves');
+  const manager = createAdsManager({ adapter: { ids: {} }, storage: null }); assert.equal(manager.syncMrec, undefined); assert.equal(manager.mrecState, undefined); ok('the manager has no MREC entry point');
+}
 assert.deepEqual({ ...cfg.APPODEAL_BANNER }, { delayMs: 10_000, minGapMs: 75_000, maxSessionMs: 60_000 }); ok('banner: 10 s after the page opened, 75 s between sessions, 60 s at most');
-assert.ok(cfg.APPODEAL_BANNER_PAGES.length >= 5 && cfg.APPODEAL_BANNER_PAGES.includes('panoramica')); for (const page of cfg.APPODEAL_MREC_PAGES) assert.ok(!cfg.APPODEAL_BANNER_PAGES.includes(page), 'a page has the banner OR the MREC'); ok('the banner reaches more secondary pages; a page never carries both formats');
-assert.deepEqual([...cfg.APPODEAL_MREC_PAGES], ['notizie', 'archivio', 'finanze']); assert.ok(cfg.APPODEAL_MREC.delayMs >= 10_000 && cfg.APPODEAL_MREC.minGapMs >= 60_000 && cfg.APPODEAL_MREC.perDay <= 30); ok('MREC only on Notizie, Archivio, Finanze, with a delay, a pause and a daily ceiling');
-for (const platform of ['android', 'ios']) { const r = cfg.resolveAppodeal(null, 'test', platform); assert.equal(r.mrec.enabled, true); assert.equal(cfg.resolveAppodeal({ appodeal: { mrec: { enabled: false } } }, 'test', platform).mrec.enabled, false); assert.equal(cfg.resolveAppodeal(null, 'off', platform).mrec.enabled, false); } ok('MREC: on in test on both platforms, switchable off remotely, off when ads are off (no new placement id: the provider uses the app key)');
+assert.ok(cfg.APPODEAL_BANNER_PAGES.length >= 5 && cfg.APPODEAL_BANNER_PAGES.includes('panoramica')); ok('banner: an allowlist of pages');
 
 // ---- the manager ----
-const makeAdapter = ({ prepare = true, show = true } = {}) => { const a = { calls: [], ids: { banner: { enabled: true }, interstitial: { enabled: true }, rewarded: { enabled: true }, mrec: { enabled: true } }, shown: 0, banners: 0,
-  async showInterstitial() { a.shown++; return true; }, async showBanner() { a.banners++; return true; }, async hideBanner() { return true; }, isBannerShown: () => false,
-  async prepareMrec() { a.calls.push('prepare'); return prepare; }, async showMrec(rect) { a.calls.push(['show', rect]); return show; }, async moveMrec(rect) { a.calls.push(['move', rect]); return true; }, async hideMrec() { a.calls.push('hide'); return true; } }; return a; };
+const makeAdapter = () => { const a = { calls: [], ids: { banner: { enabled: true }, interstitial: { enabled: true }, rewarded: { enabled: true } }, shown: 0, banners: 0,
+  async showInterstitial() { a.shown++; return true; }, async showBanner() { a.banners++; return true; }, async hideBanner() { return true; }, isBannerShown: () => false };
+  return a; };
 const clock = { t: 1_800_000_000_000 };
-const slotOf = log => { let open = false; return { open: async () => { open = true; log.push('open'); return { x: 10, y: 400, width: 300, height: 250, visible: true }; }, rect: () => ({ x: 10, y: 400, width: 300, height: 250, visible: true }), close: () => { open = false; log.push('close'); }, get isOpen() { return open; } }; };
-const make = (adapter, extra = {}) => createAdsManager({ adapter, storage: null, now: () => clock.t, mrecPages: [...cfg.APPODEAL_MREC_PAGES], mrecPolicy: { ...cfg.APPODEAL_MREC }, ...extra });
+const make = (adapter, extra = {}) => createAdsManager({ adapter, storage: null, now: () => clock.t, ...extra });
 const tick = ms => { clock.t += ms; };
-
-{ const a = makeAdapter(), log = [], m = make(a), slot = slotOf(log);
-  assert.equal(await m.syncMrec({ page: 'panoramica', slot }), false); assert.deepEqual(a.calls, []); ok('MREC: never on a page that is not on the list');
-  assert.equal(await m.syncMrec({ page: 'notizie', slot }), false); assert.deepEqual(a.calls, []); ok('MREC: not at once, the page must have been open for 10 s');
-  tick(10_500); assert.equal(await m.syncMrec({ page: 'notizie', slot }), true); assert.deepEqual(a.calls.map(c => Array.isArray(c) ? c[0] : c), ['prepare', 'show']); assert.deepEqual(log, ['open']); assert.deepEqual(a.calls[1][1], { x: 10, y: 400, width: 300, height: 250, visible: true }); ok('MREC: after the delay the provider is asked FIRST, then the page opens the space, then the view goes exactly there');
-  tick(1000); await m.syncMrec({ page: 'notizie', slot }); assert.equal(a.calls.at(-1)[0], 'move'); ok('MREC: it follows the page (move), one request per session');
-  assert.equal(a.calls.filter(c => c === 'prepare').length, 1);
-  tick(1000); assert.equal(await m.syncMrec({ page: 'archivio', slot }), false); assert.ok(a.calls.includes('hide') && log.includes('close')); ok('MREC: changing page takes it away and closes the space');
-  tick(10_500); await m.syncMrec({ page: 'archivio', slot }); assert.equal(a.calls.filter(c => c === 'prepare').length, 1); ok('MREC: a pause of 90 s between two sessions');
-  tick(90_000); await m.syncMrec({ page: 'archivio', slot }); tick(10_500); assert.equal(await m.syncMrec({ page: 'archivio', slot }), true); ok('MREC: it comes back after the pause');
-}
-{ const a = makeAdapter({ prepare: false }), log = [], m = make(a), slot = slotOf(log);
-  await m.syncMrec({ page: 'notizie', slot }); tick(10_500); assert.equal(await m.syncMrec({ page: 'notizie', slot }), false); assert.deepEqual(log, []); assert.ok(!a.calls.some(c => c[0] === 'show')); ok('no ad from the provider: the space is NEVER opened (no empty box), nothing is shown');
-  tick(5_000); await m.syncMrec({ page: 'notizie', slot }); assert.equal(a.calls.filter(c => c === 'prepare').length, 1); ok('after a failure no request storm');
-}
-{ const a = makeAdapter({ show: false }), log = [], m = make(a), slot = slotOf(log); await m.syncMrec({ page: 'finanze', slot }); tick(10_500); assert.equal(await m.syncMrec({ page: 'finanze', slot }), false); assert.deepEqual(log, ['open', 'close']); ok('a refused show closes the space again'); }
-{ const a = makeAdapter(), log = [], m = make(a), slot = slotOf(log);
-  await m.syncMrec({ page: 'notizie', slot }); tick(10_500); await m.syncMrec({ page: 'notizie', slot });
-  tick(500); assert.equal(await m.syncMrec({ page: 'notizie', slot, blocked: true }), false); assert.ok(a.calls.includes('hide')); ok('a moment that must not be interrupted (vote, scene, campaign, dialog) takes it away');
-}
-{ let adFree = false; const a = makeAdapter(), log = [], m = make(a, { autoAdsSuppressed: () => adFree }), slot = slotOf(log);
-  await m.syncMrec({ page: 'notizie', slot }); tick(10_500); await m.syncMrec({ page: 'notizie', slot }); adFree = true; tick(500); assert.equal(await m.syncMrec({ page: 'notizie', slot }), false); assert.ok(a.calls.includes('hide'));
-  tick(200_000); await m.syncMrec({ page: 'notizie', slot }); tick(10_500); await m.syncMrec({ page: 'notizie', slot }); assert.equal(a.calls.filter(c => c === 'prepare').length, 1); ok('Ad-Free: the MREC is taken away and never requested again');
-  const interstitials = []; const b = makeAdapter(); const mgr = make(b, { autoAdsSuppressed: () => true, policy: { everyWeeks: 1, weeksMin: 1, weeksMax: 1, minGapMs: 0, perDay: 9 }, pages: ['panoramica'], bannerDelayMs: 0 });
-  assert.equal(await mgr.onWeekClosed({ game: { status: 'active' } }), false); await mgr.syncBanner({ page: 'panoramica' }); assert.equal(b.shown + b.banners, 0); assert.equal(b.ids.rewarded.enabled, true); ok('Ad-Free: banner, interstitial and MREC off; the rewarded format untouched');
-}
-{ const a = makeAdapter(), m = make(a, { mrecPolicy: { ...cfg.APPODEAL_MREC, perDay: 2, minGapMs: 0, delayMs: 0 } }), slot = slotOf([]);
-  for (let i = 0; i < 4; i++) { await m.syncMrec({ page: 'notizie', slot }); tick(1000); await m.syncMrec({ page: 'archivio', slot }); tick(1000); }
-  assert.ok(a.calls.filter(c => c === 'prepare').length <= 2); ok('MREC: a daily ceiling');
+{ const b = makeAdapter(); const mgr = make(b, { autoAdsSuppressed: () => true, policy: { everyWeeks: 1, weeksMin: 1, weeksMax: 1, minGapMs: 0, perDay: 9 }, pages: ['panoramica'], bannerDelayMs: 0 });
+  assert.equal(await mgr.onWeekClosed({ game: { status: 'active' } }), false); await mgr.syncBanner({ page: 'panoramica' }); assert.equal(b.shown + b.banners, 0); assert.equal(b.ids.rewarded.enabled, true); ok('Ad-Free: banner and interstitial off; the rewarded format untouched');
 }
 // ---- banner delay ----
 { const a = makeAdapter(), m = createAdsManager({ adapter: a, storage: null, now: () => clock.t, pages: ['panoramica'], bannerDelayMs: 10_000, bannerMinGapMs: 0, bannerMaxSessionMs: 60_000 });
@@ -65,12 +54,11 @@ const tick = ms => { clock.t += ms; };
   const a = makeAdapter(), m = createAdsManager({ adapter: a, storage: null, now: () => clock.t, policy: { ...cfg.APPODEAL_INTERSTITIAL }, random: () => 0 }); for (let w = 0; w < 4; w++) { tick(400_000); await m.onWeekClosed({ game: { status: 'active' } }); } assert.equal(a.shown, 1);
   tick(100_000); for (let w = 0; w < 3; w++) await m.onWeekClosed({ game: { status: 'active' } }); assert.equal(a.shown, 1); ok('interstitial: never two close together');
 }
-// ---- the two native plugins ----
-const kt = await read('plugins/appodeal-ads/android/src/main/java/it/matteobianchi/politicando/appodeal/AppodealAdsPlugin.kt'), sw = await read('plugins/appodeal-ads/ios/Sources/AppodealAdsPlugin/AppodealAdsPlugin.swift').catch(() => null), defs = await read('plugins/appodeal-ads/src/definitions.ts');
-for (const needle of ['Appodeal.MREC', 'setMrecCallbacks', 'getMrecView', 'fun prepareMrec', 'fun showMrec', 'fun moveMrec', 'fun hideMrec', 'removeMrecView']) assert.ok(kt.includes(needle), `Android: ${needle}`);
-assert.ok(/Appodeal\.initialize\(a, key, Appodeal\.INTERSTITIAL or Appodeal\.REWARDED_VIDEO or Appodeal\.BANNER or Appodeal\.MREC/.test(kt) && kt.includes('setAutoCache(Appodeal.MREC, false)')); assert.ok(/handleOnDestroy[^\n]*removeMrecView/.test(kt));
-if (sw) for (const needle of ['AppodealMRECView()', '@objc func prepareMrec', '@objc func showMrec', '@objc func moveMrec', '@objc func hideMrec', 'mrecEvent']) assert.ok(sw.includes(needle), `iOS: ${needle}`);
-if (sw) assert.ok(/types: \[\.interstitial, \.rewardedVideo, \.banner, \.MREC\]/.test(sw) && sw.includes('setAutocache(false, types: .MREC)')); assert.ok(/prepareMrec\(\)[\s\S]*showMrec\(rect[\s\S]*moveMrec[\s\S]*hideMrec/.test(defs));
-assert.ok(!/NativeAd|AppodealNativeAd|APDNativeAd/.test(kt + (sw ?? '')), 'no Native ads');
-const app = await read('src/ui/app.js'); assert.ok(/mrecPages: APPODEAL_MREC_PAGES/.test(app) && /syncMrec/.test(app) && /data-mrec-slot/.test(app)); assert.ok(!/class="mrec-slot[^>]*>[^<]*<(?:img|a |button)/.test(app)); ok('both native plugins load, show, move and remove the MREC with the provider they already use (Appodeal); the page opens a plain empty space, never an HTML imitation of an ad; no Native Ads');
-console.log(`ads mrec: ${n} checks passed`); process.exit(0);   // (the manager keeps its own timers: the process would wait for them)
+// ---- the two native plugins: banner, interstitial and rewarded only ----
+const kt = await read('plugins/appodeal-ads/android/src/main/java/it/matteobianchi/politicando/appodeal/AppodealAdsPlugin.kt'), defs = await read('plugins/appodeal-ads/src/definitions.ts');
+assert.ok(/Appodeal\.initialize\(a, key, Appodeal\.INTERSTITIAL or Appodeal\.REWARDED_VIDEO or Appodeal\.BANNER, object/.test(kt), 'Android: l’SDK parte con interstitial, rewarded e banner soltanto');
+for (const needle of ['fun showBanner', 'fun hideBanner', 'fun loadAd', 'fun showAd']) assert.ok(kt.includes(needle), `Android: ${needle}`);
+assert.ok(/showBanner[\s\S]*hideBanner/.test(defs) && /loadAd/.test(defs) && /showAd/.test(defs));
+assert.ok(!/NativeAd|AppodealNativeAd|APDNativeAd/.test(kt), 'no Native ads');
+const app = await read('src/ui/app.js'); assert.ok(!/syncMrec|data-mrec-slot|mrec-slot/.test(app)); ok('the Android plugin starts the SDK with interstitial, rewarded and banner only; the page has no MREC space');
+console.log(`ads (banner, interstitial, rewarded; no MREC): ${n} checks passed`); process.exit(0);   // (the manager keeps its own timers: the process would wait for them)

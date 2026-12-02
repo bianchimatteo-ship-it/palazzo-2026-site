@@ -660,3 +660,35 @@
 .coal-shares { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; } .coal-shares li { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 42px; gap: 8px; align-items: center; font-size: 12.5px; }
 
 .coal-members, .coal-pick { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; } .coal-members li, .coal-pick li { font-size: 12.5px; } .coal-members .is-no b { color: #e0675a; } .coal-members .is-ok b { color: #6fd0a0; } .coal-pick label { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; cursor: pointer; min-height: 32px; }
+
+/* alliances: every force card keeps its size; the commands (odds, invitation, merge) are in ONE fold that opens to the full width of the grid, so the long explanations never live in a narrow column */
+.force-more { border:1px solid var(--line); border-radius:8px; background:var(--panel-2); min-width:0; }
+.force-more>summary { list-style:none; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; min-height:42px; padding:8px 12px; cursor:pointer; font:700 12.5px/1.3 Manrope,sans-serif; color:var(--ink-soft); }
+.force-more>summary::-webkit-details-marker { display:none; }
+.force-more>summary::after { content:""; width:8px; height:8px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg); margin-left:auto; flex:none; opacity:.7; transition:transform .15s; }
+.force-more[open]>summary::after { transform:rotate(-135deg); }
+.force-more[open] { border-color:color-mix(in srgb, var(--force, var(--line)) 55%, var(--line)); }
+.force-more-body { display:grid; gap:10px; padding:4px 12px 12px; min-width:0; overflow-wrap:anywhere; }
+.force-compat { display:inline-flex; align-items:center; min-height:22px; padding:2px 8px; border-radius:999px; font:750 11.5px/1 Manrope,sans-serif; background:color-mix(in srgb, var(--muted) 18%, transparent); color:var(--ink-soft); }
+.force-compat.is-good { background:color-mix(in srgb, #3f9d6b 24%, transparent); color:#9be0bb; }
+.force-compat.is-warn { background:color-mix(in srgb, #c9a35a 24%, transparent); color:#e8cf95; }
+.force-compat.is-bad { background:color-mix(in srgb, #c25a4a 24%, transparent); color:#efb0a5; }
+.force-card:has(.force-more[open]) { grid-column:1 / -1; }
+/* the choice of how to invite: the options side by side when there is room, one under the other on a phone, each as its own block with a heading */
+.invite-choice { display:grid; gap:10px; min-width:0; }
+.invite-preview { list-style:none; margin:0; padding:0; display:grid; gap:8px; grid-template-columns:repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.invite-preview>li { border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:var(--panel); font-size:12.5px; line-height:1.5; color:var(--ink-soft); overflow-wrap:anywhere; min-width:0; }
+.invite-preview>li>b { display:block; margin-bottom:4px; color:var(--gold, #c9a35a); font:750 12.5px/1.3 Manrope,sans-serif; }
+.invite-preview>li i { font-style:normal; opacity:.85; }
+/* requests: a row is a small grid (who and what / status), never a long inline run */
+.request-list { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.request-list>li { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:2px 10px; align-items:start; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel-2); overflow-wrap:anywhere; }
+.request-list>li>small { grid-column:1; }
+.request-list>li>.badge { grid-column:2; grid-row:1 / span 2; align-self:center; white-space:nowrap; }
+.request-list>li>.force-strategy { grid-column:1 / -1; }
+.alliance-report { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:8px; align-items:start; overflow-wrap:anywhere; }
+.alliance-report>div>small { display:grid; gap:2px; }
+@media (max-width:560px) { .force-more>summary { min-height:46px; } .request-list>li { grid-template-columns:minmax(0, 1fr); } .request-list>li>.badge { grid-column:1; grid-row:auto; justify-self:start; } }
+/* the explanation of an invitation (who is involved, what stays, the merge) takes the whole row, never the second narrow column */
+.coalition-actions [data-invite-for], .coalition-actions .invite-choice { grid-column:1 / -1; }
+@media (min-width:900px) { .coalition-actions { align-items:start; } .coalition-actions > .secondary-button[data-world-break] { grid-column:2; grid-row:1; } }

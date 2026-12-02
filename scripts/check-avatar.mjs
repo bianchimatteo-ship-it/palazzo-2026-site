@@ -19,6 +19,8 @@ const { WIZARD_CHECKS, WIZARD_VIEWS, CAREER_STEPS, GENDERS, normalizeGender, val
 const { makeCareerDraft, renderCareerWizard, WIZARD_STEPS } = await import(`../src/ui/career-wizard.js${v}`);
 const realisticDraft = (...args) => ({ ...makeCareerDraft(...args), gameMode: 'realistica' });   // (the mode is chosen before the six steps)
 const { validateEntity } = await import(`../src/data/schema.js${v}`);
+// the random look also draws the optional traits and the proportions: the base traits (the first ten) are the ones compared
+const baseOf = value => String(value).split('.').slice(0, A.AVATAR_FIELDS.length).join('.');
 const lines = [];
 
 // ---------- 1. the options and the drawing ----------
@@ -284,8 +286,22 @@ lines.push('genere: solo uomo e donna, vecchi valori normalizzati senza perdita'
   }
   assert.ok(new Set(Array.from({ length: 300 }, () => A.randomAvatar(rand, { gender: 'altro' }).face)).size === 2, 'Senza un genere noto il volto è ancora estratto.');
   const shaped = A.randomAvatar(seeded(5), { keepShape: { w: 2, j: -1, d: 0, s: 1, b: 0, m: 0 } });
-  assert.equal(shaped.shape?.w, 2, 'Le proporzioni scelte dal giocatore restano.');
-  lines.push('avatar casuale: sempre valido e disegnabile, tutte le opzioni raggiungibili, deterministico col generatore, proporzioni conservate');
+  assert.equal(shaped.shape?.w, 2, 'Chi lo chiede può ancora conservare le proporzioni (nessuna schermata lo chiede più).');
+  // the random look is a completely new one: the proportions are drawn again (not kept), and the optional traits are drawn too — only among what is usable (free, or of an owned pack)
+  const sample2 = Array.from({ length: 400 }, () => A.randomAvatar(rand, { gender: 'donna' }));
+  assert.ok(new Set(sample2.map(look => JSON.stringify(look.shape ?? null))).size > 50, 'Le proporzioni del volto sono estratte di nuovo, non conservate.');
+  for (const field of A.PREMIUM_FIELDS) assert.ok(sample2.some(look => look[field]), `Con tutti i diritti il tratto «${field}» viene estratto.`);
+  for (const [owned, expectPaid] of [[() => false, false], [id => id === 'accessories', 'accessories'], [id => id === 'wardrobe_presidential', 'wardrobe_presidential'], [() => true, 'both']]) {
+    A.setPremiumGate(owned);
+    const many = Array.from({ length: 500 }, () => A.randomAvatar(rand, { gender: 'donna' }));
+    for (const look of many) for (const field of A.PREMIUM_FIELDS) if (look[field]) assert.ok(A.isFreeItem(field, look[field]) || owned(A.PREMIUM_ENTITLEMENT[field]), `Mai un oggetto premium non posseduto (${field}: ${look[field]}).`);
+    const paid = many.some(look => A.PREMIUM_FIELDS.some(field => look[field] && !A.isFreeItem(field, look[field])));
+    assert.equal(paid, expectPaid !== false, `Oggetti a pagamento estratti solo se posseduti (${expectPaid}).`);
+    const free = many.some(look => A.PREMIUM_FIELDS.some(field => look[field] && A.isFreeItem(field, look[field])));
+    assert.ok(free, 'Gli oggetti gratuiti compaiono sempre.');
+  }
+  A.setPremiumGate(() => true);
+  lines.push('avatar casuale: sempre valido e disegnabile, tutte le opzioni raggiungibili, deterministico col generatore, proporzioni e tratti premium estratti di nuovo (solo quelli posseduti)');
 }
 
 // ---------- 5. the rendering of the wizard ----------
@@ -431,8 +447,8 @@ await withBrowser(async browser => {
     for (let n = 0; n < 4 && !changed; n++) { await t.click('[data-avatar-random]', 80); changed = (await t.preview()) !== before; }
     assert.ok(changed, 'Il pulsante «Avatar casuale» cambia l’anteprima.');
     const drawn = (await t.preview()).split('.');
-    assert.equal(drawn.length, A.AVATAR_FIELDS.length, 'L’avatar casuale ha tutti i tratti.');
-    assert.ok(drawn.every((value, index) => A.AVATAR_OPTIONS[A.AVATAR_FIELDS[index]].some(item => item.id === value)), 'Ogni tratto è un’opzione valida.');
+    assert.ok(drawn.length >= A.AVATAR_FIELDS.length, 'L’avatar casuale ha tutti i tratti di base (più quelli premium estratti).');
+    assert.ok(drawn.slice(0, A.AVATAR_FIELDS.length).every((value, index) => A.AVATAR_OPTIONS[A.AVATAR_FIELDS[index]].some(item => item.id === value)), 'Ogni tratto è un’opzione valida.');
     assert.equal(await evaluate(`document.activeElement?.hasAttribute('data-avatar-random')`), true, 'Il focus resta sul pulsante.');
     assert.equal(await evaluate(`document.querySelector('.wizard-body').scrollTop`) >= 0, true);
     if (process.env.QA_SHOT_DIR) for (const [w, h] of [[390, 844], [820, 1180]]) { await browser.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true }); await pause(500); await evaluate(`document.querySelector('[data-avatar-editor]')?.scrollIntoView({ block: 'start' }); true`); await pause(300); await browser.screenshot(`${process.env.QA_SHOT_DIR}/avatar-casuale-it-${w}x${h}.png`); }
@@ -479,7 +495,7 @@ await withBrowser(async browser => {
   assert.equal(await t.kicker(), 'PASSAGGIO 05 / 06'); assert.equal(await t.title(), 'Impostazioni avanzate'); assert.ok(await t.has('.difficulty-grid'));
   await t.next();
   assert.equal(await t.kicker(), 'PASSAGGIO 06 / 06'); assert.equal(await t.title(), 'Riepilogo e avvio');
-  assert.equal(await evaluate(`document.querySelector('.summary-avatar svg')?.getAttribute('data-avatar')`), Object.values(FEMALE).join('.'), 'Il riepilogo mostra l’avatar scelto.');
+  assert.equal((await evaluate(`document.querySelector('.summary-avatar svg')?.getAttribute('data-avatar')`)).split('.').slice(0, Object.keys(FEMALE).length).join('.'), Object.values(FEMALE).join('.'), 'Il riepilogo mostra l’avatar scelto (i tratti di base; quelli premium estratti dal casuale restano).');
   // «Modifica» of each part goes to the right screen
   for (const [label, target] of [['01 · IDENTITÀ', 1], ['02 · DOVE INIZI', 2], ['03 · PERCORSO ISTITUZIONALE', 3], ['04 · APPARTENENZA', 4], ['05 · DIFFICOLTÀ', 5]]) {
     const ok = await evaluate(`(() => { const span = [...document.querySelectorAll('.summary-section-heading span')].find(el => el.textContent.trim() === ${JSON.stringify(label)}); const button = span?.closest('.summary-section-heading')?.querySelector('[data-wizard-goto]'); if (!button) return false; button.click(); return true; })()`);
@@ -491,7 +507,7 @@ await withBrowser(async browser => {
   }
   // back and forth keeps everything
   for (let expected = 5; expected >= 1; expected--) { await t.back(); assert.equal(await t.kicker(), `PASSAGGIO 0${expected} / 06`, `Indietro: schermata ${expected}.`); }
-  assert.equal(await t.preview(), Object.values(FEMALE).join('.'), 'Tornando indietro l’avatar è rimasto.');
+  assert.equal(baseOf(await t.preview()), Object.values(FEMALE).join('.'), 'Tornando indietro l’avatar è rimasto.');
   assert.equal(await evaluate(`document.querySelector('[name="firstName"]').value`), 'Ada', 'E così i dati dell’identità.');
   assert.ok(!(await t.has('.wizard-footer [data-wizard-action="back"]')), 'Al primo passaggio non c’è «Indietro».');
   for (let i = 0; i < 5; i++) await t.next();
@@ -528,10 +544,10 @@ await withBrowser(async browser => {
   const faces = async () => evaluate(`({ home: document.querySelector('.hq-identity .hero-avatar svg')?.getAttribute('data-avatar') ?? null, homeText: document.querySelector('.hq-identity .hero-avatar')?.textContent.trim() ?? '' })`);
   await evaluate(`location.hash = '#panoramica'`); await waitFor(() => t.has('.hq-identity .hero-avatar'));
   const home = await faces();
-  assert.equal(home.home, signature, 'Home: l’avatar al posto delle iniziali.');
+  assert.equal(baseOf(home.home), signature, 'Home: l’avatar al posto delle iniziali.');
   assert.equal(home.homeText, '', 'Home: nessuna iniziale.');
   await evaluate(`location.hash = '#profilo'`); await waitFor(() => t.has('.profile-page-lead'));
-  assert.equal(await evaluate(`document.querySelector('.profile-page-lead .hero-avatar svg')?.getAttribute('data-avatar')`), signature, 'Profilo: lo stesso avatar.');
+  assert.equal(baseOf(await evaluate(`document.querySelector('.profile-page-lead .hero-avatar svg')?.getAttribute('data-avatar')`)), signature, 'Profilo: lo stesso avatar.');
   assert.equal(await evaluate(`document.querySelector('.profile-page-lead .hero-avatar')?.textContent.trim()`), '', 'Profilo: nessuna iniziale.');
   assert.ok(/Beatrice/.test(await t.text('.profile-page-lead')), 'Il profilo dice il nome.');
   // the party logos and the initials of other people are untouched (the rivals, the parties keep their marks)
@@ -541,7 +557,7 @@ await withBrowser(async browser => {
   await t.click('[data-menu="continua"]', 300); await waitFor(() => t.has('.page-wrap'));
   assert.deepEqual((await t.stored()).avatar, FEMALE, 'Dopo il riavvio l’avatar è lo stesso.');
   await evaluate(`location.hash = '#profilo'`); await waitFor(() => t.has('.profile-page-lead'));
-  assert.equal(await evaluate(`document.querySelector('.profile-page-lead .hero-avatar svg')?.getAttribute('data-avatar')`), signature, 'E il Profilo lo mostra ancora.');
+  assert.equal(baseOf(await evaluate(`document.querySelector('.profile-page-lead .hero-avatar svg')?.getAttribute('data-avatar')`)), signature, 'E il Profilo lo mostra ancora.');
 
   // an old career: no avatar in the save → the stable default, nothing else touched
   const oldLook = await evaluate(`(async () => {
@@ -575,7 +591,7 @@ await withBrowser(async browser => {
   await browser.goto(); await browser.waitFor(() => t.has('[data-menu="continua"]')); await t.click('[data-menu="continua"]', 300); await browser.waitFor(() => t.has('.page-wrap'));
   await browser.evaluate(`location.hash = '#parlamento'`);
   await browser.waitFor(() => t.has('.parliament-player'), 40000);
-  assert.equal(await browser.evaluate(`document.querySelector('.parliament-player .player-avatar svg')?.getAttribute('data-avatar')`), Object.values(FEMALE).join('.'), 'Parlamento: lo stesso avatar.');
+  assert.equal(baseOf(await browser.evaluate(`document.querySelector('.parliament-player .player-avatar svg')?.getAttribute('data-avatar')`)), Object.values(FEMALE).join('.'), 'Parlamento: lo stesso avatar.');
   assert.equal(await browser.evaluate(`document.querySelector('.parliament-player .player-avatar')?.textContent.trim()`), '', 'Parlamento: nessuna iniziale.');
   assert.deepEqual(browser.errors, []);
 }, { language: 'it' });

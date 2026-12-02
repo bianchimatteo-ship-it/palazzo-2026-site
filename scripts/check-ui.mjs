@@ -489,10 +489,10 @@ assert.ok(!page.includes('data-world-alliance') && page.includes('Alleanze e rot
   const europe = store.getState().local.institutions.find(item => item.status === 'active' && item.kind === 'europa');
   assert.ok(home.includes(`data-scroll="istituzione-${europe.id}"`), 'La Home porta anche al Parlamento europeo');
   page = await goto('territori');
-  page = await click({ localInst: europe.id });
+  page = await click({ territoryLevel: 'nazionale' });   // (Territori is by level: Europe is in the national picture, its card is there with no selector when it is the only one)
   assert.ok(page.includes(`id="istituzione-${europe.id}"`) && page.includes('Le tue commissioni') && page.includes('data-ep-role') && page.includes('data-ep-committee-form') && clean(page), 'Territori: Parlamento europeo con le sue commissioni');
   const seats = store.getState().local.institutions.filter(item => item.status === 'active');
-  if (seats.length > 1) assert.ok(seats.every(item => page.includes(`data-local-inst="${item.id}"`)), 'Con più istituzioni, un selettore dei mandati in cima alla pagina');
+  if (seats.length > 1) assert.ok(['comune', 'provincia', 'regione', 'nazionale'].every(level => page.includes(`data-territory-level="${level}"`)), 'Con più istituzioni, i livelli (Comune, Provincia, Regione, Quadro nazionale) in cima alla pagina: ogni mandato sta nel suo livello');
   const seat = store.getState().local.institutions.find(item => item.kind === 'europa' && item.status === 'active');
   await click({ epRole: '', instId: seat.id });
   assert.match(store.getState().ui.toast ?? '', /più lavoro in commissione/, 'Senza lavoro in commissione niente incarichi: il gioco lo spiega');

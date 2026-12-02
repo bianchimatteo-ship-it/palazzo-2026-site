@@ -2276,3 +2276,80 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .cm-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
 .cm-mini li { min-width: 0; padding: 6px 8px; border-radius: 9px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); } .cm-mini small { display: block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .cm-mini b { display: block; font: 800 15px/1.2 var(--font-head, system-ui); overflow-wrap: anywhere; }
 .cm-mini .cm-mini-lead { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; } .cm-mini .cm-mini-lead b { font-size: 13.5px; font-weight: 700; }
+
+/* wizard: the message of a step that does not go on stays in view above the form, and the field that is wrong is marked */
+.career-wizard .wizard-errors { position: sticky; top: 0; z-index: 2; border-color: #b4553f; background: color-mix(in srgb, #b4553f 14%, var(--panel-2)); }
+.career-wizard [aria-invalid="true"] { border-color: #d0735a !important; box-shadow: 0 0 0 3px rgba(208, 115, 90, .22) !important; }
+
+/* committees: a fixed, structured header — the territorial icon in its own column (a set size, never over the text), the title and the person in charge in the next one (it may wrap, min-width 0), the badges on a row of their own; no element
+   can overlap another, whatever the width of the card */
+.cm-card.cm-compact > header { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-areas: "icon text" "badges badges"; align-items: start; gap: 8px 10px; padding-top: 24px; }
+.cm-card.cm-compact > header .art-tile { grid-area: icon; width: 44px; height: 44px; flex: none; overflow: hidden; }
+.cm-card.cm-compact > header .art-tile svg, .cm-card.cm-compact > header .art-tile img { width: 100%; height: 100%; display: block; }
+.cm-card.cm-compact > header > div { grid-area: text; min-width: 0; }
+.cm-card.cm-compact > header .section-kicker { display: block; overflow-wrap: anywhere; line-height: 1.35; }
+.cm-card.cm-compact > header h4 { overflow-wrap: anywhere; }
+.cm-card.cm-compact > header .cm-lead { display: block; overflow-wrap: anywhere; }
+.cm-card.cm-compact .cm-badges { grid-area: badges; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; margin: 0; }
+.cm-mini .cm-mini-lead { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: baseline; gap: 2px 10px; }
+.cm-mini .cm-mini-lead small { overflow: visible; text-overflow: clip; }
+.cm-mini .cm-mini-lead b { min-width: 0; overflow-wrap: anywhere; }
+/* the actions of a card: buttons of equal height in a grid, never a ragged row of different sizes */
+.cm-card .cm-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 6px; align-items: stretch; }
+.cm-card .cm-actions > * { min-width: 0; }
+
+/* the roster of the candidates of a race: cards of ONE size side by side (one column on a phone), the same figures on each, a table to compare; choosing only marks a card, nothing moves */
+.eh-roster { display: grid; gap: 10px; min-width: 0; margin: 8px 0; }
+.eh-roster-head { display: grid; gap: 2px; } .eh-roster-head small { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.eh-cands { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
+.eh-cand-item { display: flex; min-width: 0; }
+.eh-cand { display: grid; align-content: start; gap: 9px; width: 100%; min-width: 0; text-align: left; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); color: var(--ink); cursor: pointer; font: inherit; }
+.eh-cand:hover { border-color: var(--line-strong); }
+.eh-cand.is-on { border-color: var(--gold, #c9a35a); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold, #c9a35a) 45%, transparent); background: color-mix(in srgb, var(--gold, #c9a35a) 9%, var(--panel-2)); }
+.eh-cand.is-off { opacity: .6; cursor: not-allowed; }
+.eh-cand-head { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 9px; align-items: center; }
+.eh-cand-avatar { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: color-mix(in srgb, var(--gold, #c9a35a) 22%, var(--panel)); color: var(--ink); font: 800 13px/1 Manrope, sans-serif; }
+.eh-cand-name { min-width: 0; display: grid; gap: 1px; } .eh-cand-name strong { font: 750 14px/1.25 Manrope, sans-serif; overflow-wrap: anywhere; } .eh-cand-name small { color: var(--muted); font-size: 12px; }
+.eh-cand-fit { display: grid; place-items: center; min-width: 54px; padding: 4px 8px; border-radius: 10px; background: rgba(255,255,255,.06); }
+.eh-cand-fit b { font: 800 20px/1 Manrope, sans-serif; } .eh-cand-fit small { font-size: 10px; letter-spacing: .05em; text-transform: uppercase; opacity: .75; }
+.eh-cand-fit.tone-good b { color: var(--good-ink, #9be0bb); } .eh-cand-fit.tone-warn b { color: var(--gold-soft, #e8cf95); } .eh-cand-fit.tone-bad b { color: var(--critical-ink, #efb0a5); }
+.eh-cand-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.eh-cand-stats li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 6px; align-items: baseline; font-size: 12px; color: var(--muted); }
+.eh-cand-stats li b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.eh-cand-stats li i { grid-column: 1 / -1; height: 4px; border-radius: 3px; background: rgba(255,255,255,.1); position: relative; overflow: hidden; }
+.eh-cand-stats li i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--v) * 1%); background: var(--accent, #6fb5c9); border-radius: 3px; }
+.eh-cand-tags { display: flex; flex-wrap: wrap; gap: 5px; min-height: 24px; align-content: flex-start; }
+.eh-tag { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; line-height: 1.4; background: rgba(255,255,255,.08); color: var(--ink-2); overflow-wrap: anywhere; }
+.eh-tag.is-good { background: color-mix(in srgb, #3f9d6b 24%, transparent); color: #a8e3c2; } .eh-tag.is-warn { background: color-mix(in srgb, #c9a35a 22%, transparent); color: #e8cf95; } .eh-tag.is-bad { background: color-mix(in srgb, #c25a4a 24%, transparent); color: #efb0a5; }
+.eh-cand-foot { display: grid; gap: 2px; font-size: 11.5px; color: var(--muted); } .eh-cand-state { font-style: normal; font-weight: 750; } .eh-cand-state.is-on { color: var(--gold-soft, #e8cf95); } .eh-cand-state.is-ok { color: var(--good-ink, #9be0bb); } .eh-cand-state.is-off { color: var(--critical-ink, #efb0a5); }
+.eh-cand-why { color: var(--critical-ink, #efb0a5); overflow-wrap: anywhere; }
+.eh-compare > summary, .eh-more-cands > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font: 700 12.5px Manrope, sans-serif; color: var(--ink-2); }
+.eh-compare-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 10px; }
+.eh-compare table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12px; } .eh-compare th, .eh-compare td { padding: 6px 9px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.eh-compare thead th { color: var(--muted); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; text-align: right; } .eh-compare th[scope="row"], .eh-compare thead th:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); min-width: 128px; max-width: 170px; white-space: normal; overflow-wrap: anywhere; z-index: 1; }
+.eh-compare tr.is-on th, .eh-compare tr.is-on td { background: color-mix(in srgb, var(--gold, #c9a35a) 12%, var(--panel)); }
+.eh-cand-none { justify-self: start; min-height: 40px; } .eh-cand-none.is-on { border-color: var(--gold, #c9a35a); }
+@media (max-width: 480px) { .eh-cands { grid-template-columns: minmax(0, 1fr); } .eh-cand-stats { grid-template-columns: minmax(0, 1fr); } }
+/* the cards are the interface; the select stays in the page for the code (the card marks it, «Conferma» reads it) but is not drawn: no control is hidden off-screen */
+.eh-race-pick label { display: none; }
+.eh-race-pick { align-items: center; justify-content: flex-end; }
+
+/* why the turnout was what it was: a closed fold with the parts and their points */
+.eh-turnout-why { border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); padding: 0 12px; margin: 8px 0; } .eh-turnout-why > summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font: 700 12.5px Manrope, sans-serif; color: var(--ink-2); }
+.eh-turnout-why ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; } .eh-turnout-why li { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; } .eh-turnout-why li b { font-variant-numeric: tabular-nums; } .eh-turnout-why small { display: block; padding-bottom: 10px; color: var(--muted); line-height: 1.45; }
+
+/* why trust changed: the last weeks, each with its reasons as a small list */
+.trust-weeks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; } .trust-week { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel-2); min-width: 0; }
+.trust-week > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin-bottom: 6px; font-size: 12.5px; } .trust-week > header span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.trust-week ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; } .trust-week li { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; overflow-wrap: anywhere; } .trust-week li b { font-variant-numeric: tabular-nums; flex: none; }
+.trust-week b.bad { color: var(--critical-ink, #efb0a5); } .trust-week b.good { color: var(--good-ink, #9be0bb); }
+
+/* the fiscal margin and the fight against evasion: figures with their reasons */
+.margin-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; margin-bottom: 8px; } .margin-tile { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); min-width: 0; }
+.margin-tile small { color: var(--muted); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; } .margin-tile strong { font: 800 20px/1.1 Manrope, sans-serif; font-variant-numeric: tabular-nums; } .margin-tile strong small { font-size: 12px; text-transform: none; letter-spacing: 0; } .margin-tile span { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.margin-sub { margin: 10px 0 4px; font: 750 13px Manrope, sans-serif; } .margin-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; } .margin-list li { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; overflow-wrap: anywhere; } .margin-list li b { flex: none; font-variant-numeric: tabular-nums; } .margin-list li small { color: var(--muted); margin-right: 4px; }
+.margin-list b.bad, .margin-sub b.bad { color: var(--critical-ink, #efb0a5); } .margin-list b.good, .margin-sub b.good { color: var(--good-ink, #9be0bb); }
+.margin-why { border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); padding: 0 12px 8px; margin: 8px 0; min-width: 0; } .margin-why > summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font: 700 12.5px Manrope, sans-serif; color: var(--ink-2); } .margin-why > small { display: block; color: var(--muted); line-height: 1.45; }
+/* the small indicators of a committee: the label may take two lines (never cut with «…»), the values stay aligned */
+.cm-mini { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); } .cm-mini small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; min-height: 2.5em; display: flex; align-items: flex-end; }
+.cm-mini .cm-mini-lead small { min-height: 0; display: block; }

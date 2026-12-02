@@ -3,7 +3,7 @@
 import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261126-3';
 import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261126-3';
 import { ITALIAN_REGIONS } from '../data/regions.js?v=20261126-3';
-import { areaTable, budgetImpact, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261126-3';
+import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261126-3';
 import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261126-3';
 import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261126-3';
 import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261126-3';
@@ -128,6 +128,13 @@ export function planFromForm(form) {
     taxes: Number(data.get('taxes') ?? 0)
   };
 }
+// «Controlli e sanzioni» (the fight against evasion) in the budget law: what the chosen level yields, costs and risks, with the engine's own numbers (society-engine evasionReport).
+function evasionCard(society, level) {
+  if (!level) return '<p class="parliament-note" data-evasion-hint>Controlli e sanzioni invariati: alzando la leva compare qui cosa rendono, quanto costano e con quale rischio.</p>';
+  const r = evasionReport(society, level);
+  const row = (label, value, tone = '') => `<li><span>${esc(label)}</span><b class="${tone}">${value}</b></li>`;
+  return `<details class="margin-why evasion-card" data-evasion-card open><summary>Lotta all’evasione · ${esc(r.label)} <small>(livello ${r.level})</small></summary><ul class="margin-list">${row('Gettito atteso', `${signed(r.revenue, 2)} <small>di deficit in meno</small>`, 'good')}${row('Margine di bilancio', `${signed(r.marginGain, 1)}`, 'good')}${row('Probabilità che il recupero arrivi in ritardo o a metà', `${num(r.shortfallChance * 100, 0)}%`, 'bad')}${row('Se non arriva, il buco finisce in deficit', `${signed(r.shortfallCost, 2)}`, 'bad')}${row('Effetto netto atteso sul deficit', `${signed(r.expectedDeficit, 2)}`, r.expectedDeficit <= 0 ? 'good' : 'bad')}${row('Tempi di riscossione', `<small>circa</small> ${r.phaseInWeeks} <small>settimane</small>`)}${row('Costo dei controlli', `${num(r.adminCostFactor * 100, 0)}% <small>di una spesa ordinaria</small>`)}${row('Crescita', signed(r.growth, 3), 'bad')}${row('Imprese (umore)', signed(r.moods.imprese, 1), 'bad')}${row('Cittadini più fragili (umore)', signed(r.moods.fragili, 1), 'good')}${row('Giustizia e legalità (otto settimane)', signed(r.justice, 1), 'good')}</ul><small>Gettito incerto e lento: le imprese lo vivono come un peso. Una legge finanziata con il recupero dell’evasione impegna il ${num(r.lawFinancingShare * 100, 0)}% del margine che servirebbe in deficit. I tributi locali dipendono dai comuni e non sono in questa leva.</small></details>`;
+}
 export function budgetPreview(society, plan, parliament = null) {
   if (!society) return '';
   const b = budgetImpact(society, plan);
@@ -144,6 +151,8 @@ export function budgetPreview(society, plan, parliament = null) {
       ${beforeAfter('Margine per l’anno', num(society.publicFinance.headroom, 0), num(b.headroomAfter, 0), b.headroomAfter - society.publicFinance.headroom, true, 'spazio per nuove misure e opere')}
       ${ecoRow('crescita', b.economy.growth)}${ecoRow('prezzi', b.economy.inflation)}${ecoRow('disoccupazione', b.economy.unemployment)}
     </ul>
+    <details class="margin-why" data-margin-why><summary>Come si calcola il margine di questa manovra</summary><ul class="margin-list"><li><span>Spesa netta <small>(${signed(b.spending, 2)} × ${MARGIN_DOCS.perSpending})</small></span><b class="${b.spending > 0 ? 'bad' : 'good'}">${signed(-b.spending * MARGIN_DOCS.perSpending, 1)}</b></li><li><span>Gettito <small>(${signed(b.revenue, 2)} × ${MARGIN_DOCS.perRevenue})</small></span><b class="${b.revenue >= 0 ? 'good' : 'bad'}">${signed(b.revenue * MARGIN_DOCS.perRevenue, 1)}</b></li><li><span>Nuovo anno di bilancio</span><b class="good">${signed(MARGIN_DOCS.newYear, 1)}</b></li><li><span><strong>Margine dopo la manovra</strong> <small>(${num(society.publicFinance.headroom, 0)} oggi)</small></span><b>${num(b.headroomAfter, 0)}</b></li></ul><small>Il margine è lo spazio del bilancio pubblico, non la tesoreria del partito né i tuoi fondi personali.</small></details>
+    ${evasionCard(society, b.levers.sanzioni)}
     <div class="preview-people"><div><span class="section-kicker">PIÙ SODDISFATTI</span><ul>${b.winners.map(id => `<li class="good"><strong>${esc(label(id))}</strong><span>più risorse o meno oneri</span></li>`).join('') || '<li class="quiet">Nessuno in particolare</li>'}</ul></div><div><span class="section-kicker">PROTESTERANNO</span><ul>${b.losers.map(id => `<li class="bad"><strong>${esc(label(id))}</strong><span>tagli o più oneri</span></li>`).join('') || '<li class="quiet">Nessuno in particolare</li>'}</ul></div></div>
     ${parliament ? `<div class="preview-people"><div><span class="section-kicker">IN PARLAMENTO, A FAVORE</span><ul>${favour.map(item => `<li class="good"><strong>${esc(item.name)}</strong><span>${esc(item.reason)}</span></li>`).join('') || '<li class="quiet">Nessun gruppo particolarmente favorevole</li>'}</ul></div><div><span class="section-kicker">IN PARLAMENTO, CONTRARI</span><ul>${against.map(item => `<li class="bad"><strong>${esc(item.name)}</strong><span>${esc(item.reason)}</span></li>`).join('') || '<li class="quiet">Nessun gruppo particolarmente contrario</li>'}</ul></div></div>` : ''}
     <p class="parliament-note">Stime della simulazione, non previsioni reali: gli effetti arrivano settimana dopo settimana su aree, territori e cittadini.</p></div>`;

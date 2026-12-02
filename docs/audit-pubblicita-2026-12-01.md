@@ -1,4 +1,4 @@
-# Audit dell'integrazione pubblicitaria — 1/12/2026
+# Audit dell'integrazione pubblicitaria — 1/12/2026 (aggiornato il 2/12/2026)
 
 Metodo: lettura del codice, dei plugin nativi, del Worker e dei test (`check-appodeal`, `check-ads-states`, `check-ads-mrec`, tutti PASS). **Nessun traffico pubblicitario generato, nessuna configurazione di produzione modificata, nessun nuovo provider né nuove pubblicità attivate.** Quanto richiede dashboard dei provider o dispositivi reali è indicato a parte: non è stato verificato e nessun dato di guadagno è inventato.
 
@@ -23,6 +23,24 @@ Metodo: lettura del codice, dei plugin nativi, del Worker e dei test (`check-app
 2. **Documentazione e commenti obsoleti.** L'intestazione di `src/data/ads-config.js` dice che «InMobi è l'unico provider (Android e iOS)» e che iOS non ha pubblicità; il commento di `src/ui/app.js` (blocco «Advertising: InMobi only») e quello sulla configurazione remota («it is InMobi-only, for iOS») descrivono lo stato precedente. Il comportamento è Appodeal su entrambe le piattaforme. I commenti vanno aggiornati per non confondere i due percorsi; `docs/inmobi.md` va marcato come storico.
 3. **Consenso sul pacchetto Debug.** In una prova su dispositivo l'inizializzazione si è fermata con «Internal error: null» sul pacchetto `.dbgtest`: il consenso funziona solo con il pacchetto originale registrato (richiede la build vera e un dispositivo, non verificato).
 4. **Diagnostica.** Il codice scrive log diagnostici, ma non c'è un riepilogo remoto di fill rate o errori di caricamento: andrebbe aggiunta una telemetria minimale e anonima (conteggi di richiesta/caricato/mostrato/errore per formato), senza dati personali.
+
+## 2-bis. Interventi del 2/12/2026 (verificati nel codice con test; nessun traffico, nessun nuovo provider)
+
+| Problema | Esito | Verifica |
+|---|---|---|
+| MREC | **Rimosso del tutto**: configurazione (`APPODEAL_MREC*`, formato `mrec`), manager, adattatore, pagine (`data-mrec-slot`), stili, tipi e sorgenti del plugin Android e iOS, inizializzazione dell'SDK (`Appodeal.initialize` con solo interstitial, rewarded, banner). Nessuna richiesta, caricamento, visualizzazione o conteggio. | `npm run check:ads-mrec` ora dimostra l'**assenza** (nessun riferimento nel codice, manager senza punti d'ingresso MREC) |
+| `resolveAds()` e `out.mrec` non definito | Corretto: il resolver legacy InMobi non legge più un campo mai inizializzato; una risposta remota completa si risolve senza errore | `check:ads-mrec` |
+| Schema Worker ≠ `resolveAppodeal` / kill switch | **Allineati**. Il Worker serve ora un blocco `appodeal` (variabile `APPODEAL_CONFIG`, oppure chiave `appodeal` di `ADS_CONFIG`) nella risposta di `GET /api/account/ads/config`; il blocco può solo **spegnere** (master `mode: "off"` / `enabled: false`, singoli formati `rewarded`, `banner`, `interstitial`) o abbassare il premio. Una variabile mancante o malformata non spegne nulla; da remoto non si accende mai nulla. | `npm run check:ads-killswitch` (Worker locale + `resolveAppodeal`) |
+| Kill switch sui Rewarded | Il Worker rifiuta i crediti dei video con premio quando il formato è spento (`403 disabled`); l'app li spegne con lo stesso blocco | `check:ads-killswitch` |
+| Offline | L'app conserva l'**ultima risposta** ricevuta per 7 giorni (`politicando.ads-kill.v1`): un formato spento resta spento anche aprendo l'app senza rete. Senza alcuna risposta mai ricevuta valgono i default locali (modalità produzione). Un banner già a schermo si toglie quando il suo formato viene spento. | `check:ads-killswitch` (codice dell'app) |
+| Frequenze e documentazione | Banner: pagine in allowlist, attesa 10 s, minimo 75 s tra due visualizzazioni, massimo 60 s; interstitial: solo a chiusura settimana, soglia casuale 4–6 settimane, almeno 5 minuti dal precedente o da un rewarded, al massimo 4 al giorno; rewarded: solo su scelta del giocatore. Commenti di `ads-config.js` e `app.js` aggiornati (Appodeal attivo, InMobi legacy). | `check:ads-mrec`, `check:appodeal` |
+| Ad-Free | Spegne banner e interstitial; i rewarded restano volontari | `check:ads-mrec` |
+
+Per spegnere da remoto senza una nuova versione dell'app: nel dashboard Cloudflare, variabile del Worker `APPODEAL_CONFIG`, per esempio `{"mode":"off"}` (tutto), `{"banner":{"enabled":false}}` (solo il banner) o `{"rewarded":{"enabled":false}}`. Si propaga alla prossima lettura dell'app (all'avvio e ogni 30 minuti) e ai crediti sul server subito.
+
+**iOS.** Il flag `IOS_APPODEAL_ENABLED` presente nella copia di lavoro è una modifica già esistente non committata e non è stato toccato; il codice committato non mostra pubblicità su iOS. La rimozione dell'MREC è stata applicata anche ai sorgenti iOS non ancora committati.
+
+**Ancora aperti (richiedono dispositivi reali o dashboard):** consenso sul pacchetto `.dbgtest` (Android reale), fill rate/eCPM/ricavi per rete, line item e soglie di mediazione, esito reale del modulo di consenso UE e dell'ATT, riconoscimento di `app-ads.txt` da parte delle reti, compilazione del plugin Android dopo la rimozione dell'MREC (modifica sorgente verificata solo staticamente: nessun build Android in questa fase). Telemetria anonima di fill rate/errori: non implementata.
 
 ## 3. Che cosa richiede le dashboard o i dispositivi (NON verificato)
 

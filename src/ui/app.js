@@ -75,7 +75,7 @@ import { playSound } from './sound.js?v=20261126-3';
 import { resolveInstitution } from './lazy-views.js?v=20261126-3';
 import { createRewardsService } from './rewards-service.js?v=20261126-3';
 import { createAppodealAdapter } from '../data/repositories/appodeal-adapter.js?v=20261126-3';
-import { resolveAppodeal, APPODEAL_MODE, APPODEAL_BANNER_PAGES, APPODEAL_BANNER, APPODEAL_MREC, APPODEAL_MREC_PAGES } from '../data/ads-config.js?v=20261126-3';
+import { resolveAppodeal, APPODEAL_MODE, APPODEAL_BANNER_PAGES, APPODEAL_BANNER } from '../data/ads-config.js?v=20261126-3';
 import { AD_REWARD, setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261126-3';
 import { createAdsManager, interruptible } from '../data/repositories/ads-manager.js?v=20261126-3';
 import { entitlements } from '../core/entitlements.js?v=20261126-3';
@@ -933,6 +933,22 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   };
   // The checks of a wizard screen, and (screen 5, advanced settings) a written opening poll that does not add up.
   const wizardStepErrors = step => [...validateWizardStep(wizard, step, selectableParties(), realDatabase.parliamentaryGroups ?? [], wizardTerritory(), { requireTerritory: true }), ...(step === 5 ? store.pollScenarioView(pollScenarioOf(wizard)).problems : [])];
+  // Which field a message of the wizard is about (the name of the field), to mark it and to bring it into view.
+  const WIZARD_ERROR_FIELDS = [[/nome del partito/i, 'partyName'], [/abbreviazione/i, 'partyAbbreviation'], [/descrizione/i, 'partyDescription'], [/orientamento/i, 'partyOrientation'], [/colore valido per il secondo/i, 'partyLogoSecondaryColor'], [/colore valido/i, 'partyColor'], [/indirizzo del logo/i, 'partyLogoUrl'], [/posizione su economia/i, 'policy_economia'], [/posizione su welfare/i, 'policy_welfare'], [/posizione su ambiente/i, 'policy_ambiente'], [/posizione su integrazione/i, 'policy_europa']];
+  const revealWizardErrors = errors => {
+    const body = root.querySelector?.('.career-wizard .wizard-body');
+    root.querySelectorAll?.('.career-wizard [aria-invalid]').forEach(field => field.removeAttribute('aria-invalid'));
+    let target = null;
+    for (const error of errors) {
+      const name = WIZARD_ERROR_FIELDS.find(([pattern]) => pattern.test(error))?.[1];
+      const field = name ? root.querySelector(`.career-wizard [name="${name}"]`) : null;
+      if (field) { field.setAttribute('aria-invalid', 'true'); target ??= field; }
+    }
+    const box = root.querySelector?.('.career-wizard .wizard-errors');
+    if (box && body) body.scrollTop = Math.max(0, box.offsetTop - 8);
+    box?.scrollIntoView?.({ block: 'nearest' });
+    if (target) { try { target.focus({ preventScroll: true }); } catch { target.focus(); } }
+  };
   const failStep = () => {
     wizard.errors = wizardStepErrors(wizard.step);
     return wizard.errors.length > 0;
@@ -1531,7 +1547,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       }
       return;
     }
-    const planControl = event.target.closest('[data-plan-add],[data-plan-remove],[data-plan-clear],[data-plan-run],[data-treasury-start],[data-transfer-request],[data-transfer-give],[data-staff-status]');
+    const planControl = event.target.closest('[data-plan-add],[data-plan-remove],[data-plan-clear],[data-plan-run],[data-treasury-start],[data-party-op-start],[data-transfer-request],[data-transfer-give],[data-staff-status]');
     if (planControl) {
       const data = planControl.dataset;
       try {
@@ -1551,6 +1567,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           confirmThen({ kicker: 'PIANO DELLA SETTIMANA', title: `Eseguire ${snapshot.length} ${snapshot.length === 1 ? 'operazione' : 'operazioni'}?`, body: 'Le operazioni si eseguono in questo ordine, una sola volta: se una non riesce, nessuna viene fatta.', details: planConfirmLines(store.getState(), snapshot, preview), confirmLabel: 'Esegui il piano' }, () => { const result = store.executePlan(snapshot); plan = []; playSound('confirm'); return result; });
           return;
         } else if (data.treasuryStart) { store.startTreasuryOperation(data.treasuryStart); playSound('confirm'); }
+        else if (data.partyOpStart) { store.partyTreasuryOperation(data.partyOpStart); playSound('confirm'); }
         else if (data.transferRequest !== undefined || data.transferGive !== undefined) {
           // funds between the politician and the party: a preset, or the figure typed in the box (an empty box is an error, never zero)
           const kind = data.transferRequest !== undefined ? 'request' : 'give';
@@ -2284,6 +2301,15 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       } catch (error) { store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
       return;
     }
+    // a card of the roster of a race: it only MARKS the choice (the select that «Conferma» reads follows it); nothing is decided, nothing is redrawn and no card changes size
+    const candCard = event.target.closest('[data-cand-value]');
+    if (candCard && candCard.dataset.candRace) {
+      if (candCard.getAttribute('aria-disabled') === 'true') { store.getState().ui.toast = candCard.querySelector('.eh-cand-why')?.textContent || 'Questa persona non è disponibile.'; render(store.getState(), store.getLastSaved()); return; }
+      const raceId = candCard.dataset.candRace, box = candCard.closest('[data-race-roster]'), select = [...root.querySelectorAll('[data-race-pick]')].find(item => item.dataset.racePick === raceId);
+      if (select) select.value = candCard.dataset.candValue;
+      box?.querySelectorAll('[data-cand-value]').forEach(item => { const on = item === candCard; item.classList.toggle('is-on', on); item.setAttribute('aria-pressed', String(on)); const state = item.querySelector('.eh-cand-state'); if (state && !state.classList.contains('is-off')) { state.textContent = on ? 'Scelto' : 'Disponibile'; state.classList.toggle('is-on', on); state.classList.toggle('is-ok', !on); } });
+      return;
+    }
     const raceAction = event.target.closest('[data-race-action]');
     if (raceAction) {
       const raceId = raceAction.dataset.raceId;
@@ -2445,7 +2471,10 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         }
         else await finishWizard();
       }
-      render(store.getState(),store.getLastSaved()); return;
+      render(store.getState(),store.getLastSaved());
+      // a step that does not go on says why where the player is looking: the message comes into view (it sits above a long form) and the first field that is wrong is marked and focused
+      if (wizard?.errors?.length) revealWizardErrors(wizard.errors);
+      return;
     }
     if (wizard && event.target.closest('[data-poll-new-seed]')) { wizard.pollSeed = newPollSeed(); render(store.getState(), store.getLastSaved()); return; }
     if (wizard && event.target.closest('[data-poll-fit]')) { syncWizardDraft(); wizard.pollCustom = store.fitPollScenario(pollScenarioOf(wizard)); render(store.getState(), store.getLastSaved()); return; }
@@ -2480,7 +2509,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       }
       if (event.target.closest('[data-avatar-random]')) {
         syncWizardDraft();
-        wizard.avatar = randomAvatar(Math.random, { keepShape: wizard.avatar?.shape ?? null, gender: wizard.gender }); wizard.errors = [];
+        wizard.avatar = randomAvatar(Math.random, { gender: wizard.gender }); wizard.errors = [];
         const top = root.querySelector?.('.wizard-body')?.scrollTop ?? 0;
         render(store.getState(), store.getLastSaved());
         const body = root.querySelector?.('.wizard-body'); if (body) body.scrollTop = top;
@@ -3455,7 +3484,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   store.subscribe(state => { if (!prefetchStarted && careerOpen(state)) { prefetchStarted = true; prefetchViews(); } });
   if (careerOpen(store.getState())) { prefetchStarted = true; prefetchViews(); }
   // The rewards of time played: the clock counts only with a career open, the page in the foreground and this tab holding the lease; the page «Ricompense» is patched live, not drawn again every second.
-  // Advertising: InMobi only (Android and iOS apps; the website never shows any). Everything is OFF until the remote configuration (Worker, GET /api/ads/config) turns a format on and delivers the Account ID; the safe
+  // Advertising: Appodeal (the active provider; the InMobi code below is legacy and never resolved; the website never shows any). Everything is OFF until the remote configuration (Worker, GET /api/ads/config) turns a format on and delivers the Account ID; the safe
   // defaults of data/ads-config.js apply when it cannot be read. The banner follows the page (secondary pages only), the interstitial follows the closing of a week (data/repositories/ads-manager.js).
   // The invitation to review the game on Google Play (data/repositories/review-prompt.js): Android app only, once for each installation, after enough use, in a quiet moment (after the weekly report is closed).
   const reviewPrompt = createReviewPrompt({ platform: () => { if (!isNativeApp()) return null; const ua = globalThis.navigator?.userAgent ?? ''; return /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) || globalThis.Capacitor?.getPlatform?.() === 'ios' ? 'ios' : null; } });
@@ -3533,11 +3562,15 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   }
   // Rewarded, banner and interstitial are all live (1.0.5): resolveAppodeal enables every format by default once APPODEAL_MODE is
   // 'production' and APPODEAL_PRODUCTION_AUTHORIZED is true (data/ads-config.js); the Worker's /api/account/ads/config carries no
-  // `appodeal` block (it is InMobi-only, for iOS), so a missing or offline remote answer never disables a format by accident —
-  // it only ever narrows what the local defaults already allow (resolveAppodeal: a remote reply can switch a format OFF, never on).
+  // `appodeal` block of its own: the kill switch (Worker variable APPODEAL_CONFIG, ads-config.js appodealKillSwitch). A missing or offline answer never disables a format by accident —
+  // it only ever narrows what the local defaults allow (a remote reply can switch a format OFF, never on), and the last answer received is kept for a week (lastAdsAnswer).
   // iOS and the web: the same adapter, switched OFF (no plugin, mode 'off'): nothing is requested, no format is ever available
-  const adMob = createAppodealAdapter({ config: androidApp ? resolveAppodeal(null, APPODEAL_MODE) : resolveAppodeal(null, 'off') });
-  const adsManager = createAdsManager({ adapter: adMob, autoAdsSuppressed: () => entitlements.isAdFree(), policy: () => adMob.ids.interstitialPolicy, ...(androidApp ? { pages: APPODEAL_BANNER_PAGES, bannerDelayMs: APPODEAL_BANNER.delayMs, bannerMinGapMs: APPODEAL_BANNER.minGapMs, bannerMaxSessionMs: APPODEAL_BANNER.maxSessionMs, mrecPages: APPODEAL_MREC_PAGES, mrecPolicy: APPODEAL_MREC } : {}) });
+  // The kill switch of Appodeal (Worker variable APPODEAL_CONFIG, served under `appodeal`): the LAST answer is kept in this browser for a week, so that a format switched off stays off when the app opens offline. It can only
+  // switch things off; with no answer ever received, the local defaults hold (every format of the production mode).
+  const ADS_KILL_KEY = 'politicando.ads-kill.v1', ADS_KILL_MAX_AGE = 7 * 86_400_000;
+  const lastAdsAnswer = () => { try { const saved = JSON.parse(globalThis.localStorage?.getItem(ADS_KILL_KEY) ?? 'null'); return saved && Date.now() - saved.at >= 0 && Date.now() - saved.at < ADS_KILL_MAX_AGE && saved.appodeal && typeof saved.appodeal === 'object' ? { appodeal: saved.appodeal } : null; } catch { return null; } };
+  const adMob = createAppodealAdapter({ config: androidApp ? resolveAppodeal(lastAdsAnswer(), APPODEAL_MODE) : resolveAppodeal(null, 'off') });
+  const adsManager = createAdsManager({ adapter: adMob, autoAdsSuppressed: () => entitlements.isAdFree(), policy: () => adMob.ids.interstitialPolicy, ...(androidApp ? { pages: APPODEAL_BANNER_PAGES, bannerDelayMs: APPODEAL_BANNER.delayMs, bannerMinGapMs: APPODEAL_BANNER.minGapMs, bannerMaxSessionMs: APPODEAL_BANNER.maxSessionMs } : {}) });
   // In-app purchases (Android: Google Play Billing, iOS: StoreKit 2, both through plugins/politicando-billing; the Worker verifies and grants everything). Entitlements are asked in ONE place (core/entitlements.js):
   // Ad-Free switches the automatic ads off (ads-manager), Archive Plus adds 5 manual slots (core/storage.js), the wardrobe and accessories unlock the new avatar items (core/avatar.js).
   setPremiumGate(key => entitlements.has(key));
@@ -3562,6 +3595,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (!androidApp) return;
     try {
       const remote = await accountApi.fetchAdsConfig();
+      if (remote?.appodeal && typeof remote.appodeal === 'object') { try { globalThis.localStorage?.setItem(ADS_KILL_KEY, JSON.stringify({ at: Date.now(), appodeal: remote.appodeal })); } catch { /* private window: it holds until the app closes */ } }
       const next = resolveAppodeal(remote, APPODEAL_MODE);
       adMob.setConfig(next); setAdRewardPoints(next.rewardPoints); rewardsApi?.refreshAds?.(); syncBanner();
     } catch { /* offline: the defaults stay (all formats off) */ }
@@ -3655,23 +3689,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // Why a banner must not be up right now (the names are written to logcat by the ads manager, so that a banner that does not appear is explained): a moment that must not be interrupted.
   const adBlockers = () => { const state = store.getState(); const why = []; if (!state.game) why.push('nessuna carriera'); if (state.night) why.push('notte elettorale'); if (state.scene) why.push('scena'); if (state.campaign) why.push('campagna elettorale'); if (state.vote) why.push('voto'); if (state.floor) why.push('votazione in Aula'); if (state.wizard) why.push('creazione carriera'); if (state.ui?.outcome) why.push('esito'); if (reportOpen) why.push('rapporto'); if (menu.open) why.push('menu'); if (wizard) why.push('procedura guidata'); if (pendingConfirm) why.push('conferma'); if (newsPopup) why.push('notizie'); if (pendingOutcome(state.game)) why.push('esito in sospeso'); if (pendingCelebration(state.game)) why.push('celebrazione'); if (isFloorOpen()) why.push('Aula aperta'); if (isAulaOpen()) why.push('Aula'); if (mobileSheetOpen()) why.push('menu mobile'); return why; };
   const adBlocked = () => adBlockers().length > 0;
-  syncBanner = () => { syncMrec(); if (!adMob.ids.banner?.enabled) return; const page = String(globalThis.location?.hash ?? '').replace(/^#/, '').split(/[/?]/)[0]; { const why = adBlockers(); adsManager.syncBanner({ page, blocked: why.length > 0, why: why.join(', ') }); } };
-  // The MREC (300 x 250) of the reading pages (APPODEAL_MREC_PAGES): the page opens a space of its own at its end ONLY when the provider has an ad (the manager asks first), the native view is put exactly on it and follows it
-  // while the page scrolls; it is taken away when the page changes or a moment that must not be interrupted begins (the same adBlockers() as the banner). The space is a plain empty box: no HTML imitation of an ad.
-  const mrecEl = () => { const wrap = root.querySelector?.('.page-wrap'); if (!wrap) return null; let el = wrap.querySelector('[data-mrec-slot]'); if (!el) { el = document.createElement('div'); el.className = 'mrec-slot is-open'; el.dataset.mrecSlot = '1'; wrap.append(el); } return el; };
-  const mrecRect = () => {
-    const el = mrecEl(); if (!el) return null;
-    const r = el.getBoundingClientRect();
-    // the area the page really shows: below the top bar, above the bottom navigation and the banner space (never over them)
-    const top = Math.max(0, root.querySelector?.('.topbar')?.getBoundingClientRect?.().bottom ?? 0), tab = root.querySelector?.('.mobile-tabbar'), bottom = tab && tab.offsetParent !== null ? tab.getBoundingClientRect().top : globalThis.innerHeight;
-    const width = 300, height = 250, x = Math.round(r.left + (r.width - width) / 2), y = Math.round(r.top);
-    return { x, y, width, height, visible: y >= top && y + height <= bottom && x >= 0 && x + width <= globalThis.innerWidth };
-  };
-  const mrecSlot = () => ({ open: async () => { mrecEl(); await new Promise(resolve => (globalThis.requestAnimationFrame ? globalThis.requestAnimationFrame(() => resolve()) : resolve())); return mrecRect(); }, rect: mrecRect, close: () => { root.querySelector?.('[data-mrec-slot]')?.remove(); } });
-  let mrecFrame = 0;
-  const syncMrec = () => { if (!androidApp || !adMob.ids.mrec?.enabled) return; const page = String(globalThis.location?.hash ?? '').replace(/^#/, '').split(/[/?]/)[0]; const why = adBlockers(); adsManager.syncMrec({ page, blocked: why.length > 0, slot: mrecSlot() }); };
-  const syncMrecSoon = () => { if (mrecFrame || !androidApp) return; mrecFrame = (globalThis.requestAnimationFrame ?? (fn => setTimeout(fn, 16)))(() => { mrecFrame = 0; syncMrec(); }); };
-  if (androidApp) { globalThis.addEventListener?.('hashchange', syncMrec); globalThis.addEventListener?.('resize', syncMrecSoon); globalThis.addEventListener?.('orientationchange', syncMrecSoon); globalThis.document?.addEventListener?.('scroll', syncMrecSoon, { capture: true, passive: true }); globalThis.setInterval?.(syncMrec, 4000); globalThis.document?.addEventListener?.('visibilitychange', () => { if (!globalThis.document.hidden) syncMrec(); }); }
+  syncBanner = () => { if (!adMob.ids.banner?.enabled) { adsManager.syncBanner({ page: '', blocked: true, why: 'format off' }); return; } const page = String(globalThis.location?.hash ?? '').replace(/^#/, '').split(/[/?]/)[0]; { const why = adBlockers(); adsManager.syncBanner({ page, blocked: why.length > 0, why: why.join(', ') }); } };
   // Not also store.subscribe(syncBanner): render() (store.subscribe(render), above) already calls syncBanner() first
   // thing on every state change — a second subscription here fired the same check twice per change, each one racing the
   // other before either call's showBanner() promise resolved (the duplicate-call guard only ever sees it after that).

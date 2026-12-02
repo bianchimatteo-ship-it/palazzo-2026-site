@@ -118,6 +118,37 @@ assert.equal(r.body.granted, true); assert.ok(acks.some(([k, s]) => k === 'produ
 ov = await call('/api/billing/entitlements', { token: A }); assert.equal(ov.body.entitlements.archive_plus.active, true);
 await push(voided(T.perm));
 ov = await call('/api/billing/entitlements', { token: A }); assert.equal(ov.body.entitlements.archive_plus.active, false); ok('a refund of a permanent product switches its entitlement off (the saves are not touched by the server)');
+// the bundle: ONE purchase grants BOTH avatar entitlements; rights are derived from the valid purchases that grant them
+{
+  const BUNDLE = 'tokenBUNDLEBUNDLEBUNDLE-11', WARD = 'tokenWARDWARDWARDWARDWA-12', ACC = 'tokenACCACCACCACCACCACC-13';
+  const verify = (productId, purchaseToken) => call('/api/billing/verify', { method: 'POST', token: A, body: { productId, purchaseToken } });
+  const own = async () => { const e = (await call('/api/billing/entitlements', { token: A })).body.entitlements; return [Boolean(e.wardrobe_presidential?.active), Boolean(e.accessories?.active)]; };
+  google[BUNDLE] = product(0); google[WARD] = product(0); google[ACC] = product(0);
+  r = await verify('politicando_presidential_bundle', BUNDLE);
+  assert.equal(r.body.granted, true); assert.deepEqual(await own(), [true, true]); ok('the bundle grants both entitlements (wardrobe and accessories)');
+  assert.equal(rows('SELECT * FROM entitlements').filter(row => ['wardrobe_presidential', 'accessories'].includes(row.entitlement)).length, 2);
+  const before = JSON.stringify(rows('SELECT user_id, entitlement, active FROM entitlements ORDER BY entitlement'));
+  for (let i = 0; i < 3; i++) await verify('politicando_presidential_bundle', BUNDLE);
+  assert.equal(JSON.stringify(rows('SELECT user_id, entitlement, active FROM entitlements ORDER BY entitlement')), before); assert.equal(rows(`SELECT * FROM purchases WHERE product_id = 'politicando_presidential_bundle'`).length, 1); ok('verifying the bundle again is idempotent (one purchase row, the same rights)');
+  // the single wardrobe on top of the bundle, then the BUNDLE refunded: the wardrobe is still owned through the single purchase, the accessories are not
+  await verify('politicando_wardrobe_presidential', WARD);
+  await push(voided(BUNDLE));
+  assert.deepEqual(await own(), [true, false]); ok('refunding the bundle keeps the pack still covered by another valid purchase, and removes only the other');
+  // the bundle bought again (new purchase) and the single wardrobe refunded: the bundle keeps both
+  google[BUNDLE] = product(0); const BUNDLE2 = 'tokenBUNDLE2BUNDLE2BUNDL-14'; google[BUNDLE2] = product(0);
+  r = await verify('politicando_presidential_bundle', BUNDLE2); assert.deepEqual(await own(), [true, true]);
+  await push(voided(WARD)); assert.deepEqual(await own(), [true, true]); ok('refunding a single pack does not take away what the bundle still gives');
+  await push(voided(BUNDLE2)); assert.deepEqual(await own(), [false, false]); ok('when the last valid purchase is refunded, the rights are removed');
+  // a single accessories purchase and a bundle at the same time, restore after a refund of the single
+  await verify('politicando_accessories', ACC); assert.deepEqual(await own(), [false, true]);
+  const BUNDLE3 = 'tokenBUNDLE3BUNDLE3BUNDL-15'; google[BUNDLE3] = product(0); await verify('politicando_presidential_bundle', BUNDLE3); assert.deepEqual(await own(), [true, true]);
+  await push(voided(ACC)); assert.deepEqual(await own(), [true, true]);
+  r = await call('/api/billing/restore', { method: 'POST', token: A, body: { purchases: [{ productId: 'politicando_presidential_bundle', purchaseToken: BUNDLE3 }] } });
+  assert.equal(r.status, 200); assert.deepEqual(await own(), [true, true]); ok('restore keeps both rights; the bundle of another account is refused');
+  r = await call('/api/billing/verify', { method: 'POST', token: B, body: { productId: 'politicando_presidential_bundle', purchaseToken: BUNDLE3 } });
+  assert.notEqual(r.body.granted, true);
+  await push(voided(BUNDLE3)); assert.deepEqual(await own(), [false, false]);
+}
 const subVerify = () => call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_adfree', purchaseToken: T.sub } });
 const adfree = async () => (await call('/api/billing/entitlements', { token: A })).body.entitlements.adfree?.active ?? false;
 google[T.sub] = sub('ACTIVE', future); r = await subVerify(); assert.equal(r.body.granted, true); assert.equal(await adfree(), true); assert.ok(acks.some(([k]) => k === 'sub'));
