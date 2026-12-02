@@ -125,7 +125,7 @@ try {
   const opened = new Set();
   const missing = new Set();
   let checked = 0;
-  for (const [width, height, mobile, label] of widths) {
+  for (const [width, height, mobile, label] of widths.filter(item => !process.env.RESPONSIVE_ONLY || item[3] === process.env.RESPONSIVE_ONLY)) {
     await viewport(width, height, mobile);
     await pause(250);
     for (const view of views) {
@@ -183,7 +183,7 @@ try {
     return true;
   })()`);
   const institutionViews = [['panoramica'], ['territori']];
-  for (const [width, height, mobile, label] of widths) {
+  for (const [width, height, mobile, label] of widths.filter(item => !process.env.RESPONSIVE_ONLY || item[3] === process.env.RESPONSIVE_ONLY)) {
     await viewport(width, height, mobile);
     await pause(250);
     for (const view of institutionViews) {
@@ -202,7 +202,7 @@ try {
           for (const issue of await evaluate(audit)) report.push(`${label} · territori · ${level} · ${issue.kind}: ${issue.el} (${issue.detail})`);
           checked++;
           // (one institution in the level: its card is there with no selector; two or more: the selector buttons carry their ids)
-          const kinds = await evaluate(`[...new Set([...document.querySelectorAll('.local-institutions [data-local-inst]')].map(button => button.dataset.localInst), ...[...document.querySelectorAll('.local-institutions [id^=istituzione-]')].map(card => card.dataset.institutionId))].filter(Boolean)`);
+          const kinds = await evaluate(`[...new Set([...[...document.querySelectorAll('.local-institutions [data-local-inst]')].map(button => button.dataset.localInst), ...[...document.querySelectorAll('[id^=istituzione-]')].map(card => card.dataset.institutionId ?? card.id.replace(/^istituzione-/, ''))])].filter(Boolean)`);
           if (level === 'comune' && !kinds.some(id => id.startsWith('comune'))) report.push(`${label} · territori · comune: manca il Comune tra i mandati (${kinds.join(', ') || 'nessuno'})`);
           if (level === 'nazionale' && !kinds.some(id => id.startsWith('europa'))) report.push(`${label} · territori · nazionale: manca Europa tra i mandati (${kinds.join(', ') || 'nessuno'})`);
           for (const kind of kinds) {
@@ -258,7 +258,7 @@ try {
     return races.length;
   })()`);
   if (!(raced > 0)) report.push('Candidatura: nessuna corsa territoriale in calendario per il segretario');
-  for (const [width, height, mobile, label] of widths) {
+  for (const [width, height, mobile, label] of widths.filter(item => !process.env.RESPONSIVE_ONLY || item[3] === process.env.RESPONSIVE_ONLY)) {
     await viewport(width, height, mobile);
     await pause(250);
     await open(['elezioni', 'elezioni', 'candidatura']);
@@ -270,7 +270,7 @@ try {
   }
   if (missing.size) report.push(`finestre non aperte durante il controllo: ${[...missing].join(', ')}`);
   // The public pages (privacy, terms, account deletion): readable and without horizontal scroll at every width.
-  for (const [width, height, mobile, label] of widths) {
+  for (const [width, height, mobile, label] of widths.filter(item => !process.env.RESPONSIVE_ONLY || item[3] === process.env.RESPONSIVE_ONLY)) {
     await viewport(width, height, mobile);
     for (const path of ['privacy.html', 'termini.html', 'elimina-account.html', 'privacy-en.html', 'terms-en.html', 'delete-account-en.html']) {
       await send('Page.navigate', { url: base + path });
