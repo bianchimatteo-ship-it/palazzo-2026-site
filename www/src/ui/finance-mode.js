@@ -9,6 +9,9 @@ import { illustration } from './illustrations.js?v=20261126-3';
 import { foldPanel } from './sections-kit.js?v=20261126-3';
 import { breakdown, esc, euro, EXPENSE_COLOR, flowChart, INCOME_COLOR, lineChart, num, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261126-3';
 import { fundsOffer } from './funds-ad.js?v=20261126-3';
+import { rememberPairs } from '../core/i18n.js?v=20261126-3';
+import { PARTY_OP_GROUPS, PARTY_OPS } from '../data/simulation/party-ops-rules.js?v=20261126-3';
+import { partyOpProblem, partyOpRange } from '../core/party-treasury-ops.js?v=20261126-3';
 
 const STATUS_KIND = { solida: 'solida', calo: 'calo', rischio: 'rischio', crisi: 'crisi' };
 
@@ -190,6 +193,36 @@ export function renderFinancePage(state) {
   </div>`;
 }
 
+// The operations of the PARTY treasury (decided by whoever leads the party, paid from the treasury of the party): cost, days, time, what they may bring, the risks and the consequences are on each card; the register
+// under them compares what was spent with what came back. They are not the personal operations of the player (above), whose money is his own.
+function partyOpsPanel(game) {
+  const org = game.party?.org;
+  if (!org) return '';
+  const leader = isPartyLeader(game.party);
+  const ops = org.treasury.ops ?? [];
+  const card = spec => {
+    const problem = partyOpProblem(game, spec);
+    const range = partyOpRange(spec, org);
+    // every piece of a card is a phrase of its own (so each one translates whole, whichever combination the card has)
+    const gains = [range.income ? `${euro(range.income[0])}–${euro(range.income[1])} di incasso` : '', range.members ? `${range.members[0]}–${range.members[1]} nuovi iscritti${range.fee ? ' (con le quote)' : ''}` : '', range.rise ? `sondaggi fino a +${String(range.rise).replace('.', ',')}` : ''].filter(Boolean);
+    const effects = [...new Set(spec.outcomes.flatMap(item => [item.committees ? 'comitati più forti' : '', item.cadres ? 'più quadri' : '', item.section ? 'una sede in più' : '', item.training ? 'candidati più preparati' : '', item.cohesion ? 'più coesione' : '']).filter(Boolean))];
+    const spans = list => list.map(text => `<span>${esc(text)}</span>`).join(' · ');
+    return `<article class="invest-card op-card party-op-card ${problem ? '' : 'is-ready'}" data-party-op="${esc(spec.id)}">${artTile(spec.icon, 'var(--party-accent)', 'sm')}<div><strong>${esc(spec.label)}</strong><small>${esc(spec.detail)}</small>
+      <ul class="op-chips"><li class="is-cost"><b>Costo</b> ${spans([`${euro(spec.cost.treasury)} dalla tesoreria`, `${spec.cost.ap} ${spec.cost.ap === 1 ? 'giorno' : 'giorni'}`])}</li><li class="is-time"><b>Tempi</b> ${spans([`esito tra ${spec.weeks} settimane`, ...(spec.upkeep ? [`poi ${euro(spec.upkeep)}/sett. per ${spec.runs} settimane`] : [])])}</li>${gains.length ? `<li class="is-gain"><b>Può dare</b> ${spans(gains)}</li>` : ''}${effects.length ? `<li class="is-pol"><b>Conseguenze</b> ${spans(effects)}</li>` : ''}<li class="is-risk"><b>Rischio</b> <span>${Math.round(spec.risk.chance * 100)}%</span> <span>${esc(spec.risk.label)}</span>${spec.risk.treasuryCost ? ` <span>(−${euro(spec.risk.treasuryCost)})</span>` : ''}</li></ul>
+      <small class="invest-note">Non è garantito: l’esito è simulato e può restare sotto la spesa.</small>
+      <div class="invest-actions"><button class="secondary-button" data-party-op-start="${esc(spec.id)}" ${problem ? `disabled title="${esc(problem)}"` : ''}>Avvia</button>${problem ? `<em>${esc(problem)}</em>` : ''}</div></div></article>`;
+  };
+  const groups = Object.entries(PARTY_OP_GROUPS).map(([id, label]) => `<section class="op-group" data-party-op-group="${esc(id)}"><h3 class="op-group-title"><i aria-hidden="true"></i>${esc(label)} <small>${PARTY_OPS.filter(spec => spec.group === id).length}</small></h3><div class="invest-grid">${PARTY_OPS.filter(spec => spec.group === id).map(card).join('')}</div></section>`).join('');
+  const done = ops.filter(item => item.status === 'concluso' && item.result);
+  rememberPairs(done.filter(item => item.result.textEn).map(item => [item.result.text, item.result.textEn]));
+  const spent = done.reduce((sum, item) => sum + item.cost + (item.result.extraCost ?? 0), 0), back = done.reduce((sum, item) => sum + (item.result.income ?? 0), 0), joined = done.reduce((sum, item) => sum + (item.result.members ?? 0), 0);
+  const register = ops.length ? `<div class="ledger operations-register" data-party-ops-register>${ops.slice(0, 10).map(item => `<div class="ledger-row"><time>S${item.startWeek}</time><span><strong>${esc(item.label)}</strong><small>${item.status === 'in-corso' ? `in corso: esito alla settimana ${item.dueWeek}, speso ${euro(item.cost)}` : esc(item.result.text)}</small></span><b>${item.status === 'in-corso' ? '' : `${(item.result.income ?? 0) - item.cost - (item.result.extraCost ?? 0) >= 0 ? '+' : '−'}${euro(Math.abs((item.result.income ?? 0) - item.cost - (item.result.extraCost ?? 0)))}`}</b></div>`).join('')}</div>` : '';
+  const summary = done.length ? `<p class="parliament-note">Finora ${done.length} ${done.length === 1 ? 'operazione conclusa' : 'operazioni concluse'}: spesi ${euro(spent)}, incassati ${euro(back)}${joined ? `, ${joined} nuovi iscritti` : ''}. Risultato netto ${back - spent >= 0 ? '+' : '−'}${euro(Math.abs(back - spent))}.</p>` : '';
+  const training = org.training && org.training.untilWeek >= (game.week?.index ?? 0) ? `<p class="parliament-note" data-party-training>Formazione dei candidati attiva fino alla settimana ${org.training.untilWeek}: i quadri e le figure nuove che il partito schiera nelle corse territoriali partono con +${org.training.bonus}.</p>` : '';
+  return `<div class="home-section-heading"><div><span class="section-kicker">OPERAZIONI DELLA TESORERIA · DECISIONI DELLA DIREZIONE</span><h3>${leader ? 'Spese e iniziative del partito, con i soldi del partito' : 'Le decide la direzione nazionale'}</h3></div></div>
+    <p class="parliament-note">Costano giorni e denaro della tesoreria del partito (non i tuoi fondi personali), hanno un esito tra qualche settimana e lasciano conseguenze su iscritti, comitati, coesione e sondaggi. Cifre ed esiti sono simulati: nessuna donazione o quota è reale.</p>${leader ? `<div class="op-groups">${groups}</div>` : '<p class="quiet-copy">Solo chi guida il partito può avviarle: tu puoi vederne i costi e gli esiti.</p>'}${training}${summary}${register}`;
+}
+
 export function renderTreasuryPanel(state) {
   const party = state.game?.party;
   const org = party?.org;
@@ -203,7 +236,7 @@ export function renderTreasuryPanel(state) {
   return `<section class="hq-panel treasury-panel"><div class="home-section-heading"><div><span class="section-kicker">TESORERIA DEL PARTITO · STIMA DI GIOCO</span><h2>${euro(org.treasury.balance)} nelle casse del partito</h2></div>${stateBadge(STATUS_KIND[outlook.status], outlook.statusLabel)}</div>
     <div class="society-grid"><div>${lineChart({ series: [{ label: 'Tesoreria', color: SERIES[0], values: history.map(item => item.balance), emphasis: true }], labels: history.map(item => `S${item.week}`), tips: history.map(item => `Settimana ${item.week}`), unit: ' €', digits: 0, height: 190, ariaLabel: 'Tesoreria del partito per settimana' })}<p class="parliament-note">Risultato medio ${signed(outlook.net, 0)} € a settimana. Entrate: quote degli iscritti, 2×1000 stimato dai sondaggi, contributi degli eletti. Uscite: sezioni, personale, comunicazione, formazione e campagne.</p></div>
     <div><div class="split-breakdown"><div><small>ENTRATE ${last ? esc(last.year) : 'DELL’ANNO'}</small>${rows.income.length ? breakdown(rows.income, { format: euro }) : '<p class="quiet-copy">—</p>'}</div><div><small>USCITE</small>${rows.expense.length ? breakdown(rows.expense, { format: euro }) : '<p class="quiet-copy">—</p>'}</div></div></div></div>
-    <div class="home-section-heading"><div><span class="section-kicker">PRIORITÀ DI BILANCIO</span><h3>${leader ? 'Le decide la direzione: tu ne fai parte' : 'Le decide la direzione nazionale'}</h3></div></div><div class="budget-list">${priorities}</div></section>`;
+    <div class="home-section-heading"><div><span class="section-kicker">PRIORITÀ DI BILANCIO</span><h3>${leader ? 'Le decide la direzione: tu ne fai parte' : 'Le decide la direzione nazionale'}</h3></div></div><div class="budget-list">${priorities}</div>${partyOpsPanel(state.game)}</section>`;
 }
 
 export function renderFinanceCard(state) {

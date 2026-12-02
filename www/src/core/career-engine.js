@@ -13,6 +13,8 @@ import { ITALIAN_REGIONS, hasProvincialLevel } from '../data/regions.js?v=202611
 import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261126-3';
 import { createMandate, setMandateStatus, staffWeek, updateMandate } from './staff-engine.js?v=20261126-3';
 import { beginOperation, book, buyInvestment, contributeToParty, createFinance, depositElectionFund, depositReserve, hasAsset, normalizeFinance, releaseReserve, requestPartyFunds, settleFinanceWeek, settleOperations, settleTransfers, supporterIncome, treasuryOperation } from './finance-engine.js?v=20261126-3';
+import { startPartyOp, settlePartyOps } from './party-treasury-ops.js?v=20261126-3';
+import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261126-3';
 import { addMembers, advanceOrganization, allocateCurrentPortfolios, applyOrgEffects, createOrganization, isPartyLeader, normalizeCurrentProfiles, normalizeOrganization, rememberCurrent, treasuryBook } from './organization-engine.js?v=20261126-3';
 import { advanceContacts, changeContact, contactLabel } from './contacts-engine.js?v=20261126-3';
 import { HARD_CATEGORIES, difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261126-3';
@@ -1720,6 +1722,18 @@ export function callEarlyCongress(input, env) {
   addLog(ctx.game, env.currentDate, 'partito', 'Convochi un congresso anticipato', ['Tra due settimane la tua segreteria sarà messa al voto.'], 'neutral');
   return { ctx };
 }
+// An operation of the PARTY treasury (party-treasury-ops.js): decided by whoever leads the party, paid from the treasury of the party (never from the player's funds), with its days; the result comes weeks later.
+export function partyTreasuryOp(input, env, id) {
+  const ctx = start(input);
+  const spec = partyOp(id);
+  if (!spec) throw new Error('Operazione non disponibile.');
+  const game = ctx.game;
+  startPartyOp(game, id, { week: game.week.index, date: env.currentDate });
+  const beneficiary = { raccolta: 'riformisti', organizzazione: 'territori', formazione: 'movimento', comunicazione: 'riformisti' }[spec.group] ?? 'riformisti';
+  recordCurrentDecision(game, 'operazione-tesoreria', `Tesoreria: ${spec.label}`, { currentId: beneficiary, relationDelta: 1.5, weight: 0.8 });
+  addLog(game, env.currentDate, 'partito', `Operazione della tesoreria del partito: ${spec.label}`, [`Tesoreria −${spec.cost.treasury.toLocaleString('it-IT')} €`, `Esito tra ${spec.weeks} settimane`], 'neutral');
+  return { ctx, spec };
+}
 export function partyInvestment(input, env, id) {
   const investment = PARTY_INVESTMENTS.find(item => item.id === id);
   if (!investment) throw new Error('Investimento non disponibile.');
@@ -2349,6 +2363,10 @@ function weeklySystems(ctx, env, date, closing, lines, specials) {
       program: party.program ?? null, candidacyRule: party.candidacyRule ?? null
     });
     lines.push(...org.lines.slice(0, 2));
+    // The operations of the party treasury: the upkeep of the running ones and the result of the ones that fall due (the support moves the party in the polls, the rest is already in the organisation).
+    const partyOps = settlePartyOps(party.org, { week: closing, date, rand: () => draw(game) });
+    lines.push(...partyOps.lines.slice(0, 2));
+    if (partyOps.support) applyEffects(ctx, { party: { support: partyOps.support } }, null, [], { source: 'Operazioni della tesoreria del partito' });
     // Territorial committees: their week, and a decision when one of the player's own territory is in trouble.
     if (party.org.committees?.length) {
       const territory = advanceCommittees(party.org, { rand: () => draw(game), week: closing, regionalShares: env.regionalShares ?? {}, nationalShare: env.pollShare ?? null, currents: party.currents, campaignActive: env.campaign?.status === 'active', founder: party.affiliation === 'founder', line: party.line ?? null, preferredLines: CURRENT_LINES, homeRegion: game.place?.region ?? null, ownPerks: game.finance?.perks ?? {}, cadres: party.life?.cadres ?? [] });

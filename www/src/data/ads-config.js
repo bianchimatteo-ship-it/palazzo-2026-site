@@ -1,4 +1,5 @@
-// Advertising: InMobi is the ONLY provider of the game (Android and iOS). Nothing here calls an SDK: this file holds the SAFE DEFAULTS and the rules that turn the remote configuration (served by the Worker,
+// Advertising: Appodeal is the ACTIVE provider of the apps that show ads (Android; the iOS flag is below); the InMobi configuration in the first half of this file is LEGACY: it is kept as documentation of what was
+// built and paused, and for its tests, and nothing in the app resolves it any more. The automatic formats are BANNER and INTERSTITIAL only; REWARDED is only ever started by the player; the MREC does not exist in this project. Nothing here calls an SDK: this file holds the SAFE DEFAULTS and the rules that turn the remote configuration (served by the Worker,
 // GET /api/ads/config, see worker.js and docs/inmobi.md) into what the app may do. Whatever the remote answer is, the result is clamped and validated here; an unreachable, invalid or missing answer means
 // the safe defaults below: every format OFF. Real ads stay OFF until the owner verifies the integration (mode 'test' by default: InMobi test mode, never real ads).
 //
@@ -67,7 +68,7 @@ export function resolveAds(platform, remote = null, { legacyIos = false } = {}) 
   const policy = pick('interstitialPolicy');
   out.interstitialPolicy = { everyWeeks: Math.round(clamp(policy.everyWeeks, LIMITS.everyWeeks, INTERSTITIAL.everyWeeks)), minGapMs: Math.round(clamp(policy.minGapMs, LIMITS.minGapMs, INTERSTITIAL.minGapMs)), perDay: Math.round(clamp(policy.perDay, LIMITS.perDay, INTERSTITIAL.perDay)) };
   out.rewardPoints = Math.round(clamp(root.rewardPoints, LIMITS.rewardPoints, DEFAULT_POINTS) * 100) / 100;
-  out.enabled = FORMATS.some(format => out[format].enabled) || out.mrec.enabled;
+  out.enabled = FORMATS.some(format => out[format].enabled);
   return deepFreeze(out);
 }
 // ---------------------------------------------------------------- ANDROID: Appodeal (Android only; iOS keeps its own provider, above)
@@ -87,13 +88,10 @@ export const APPODEAL_PRODUCTION_AUTHORIZED = true;
 // page is added here only after the same check (no "Continua", no vote, no save/confirm button near where the banner sits).
 // The manager also blocks every interrupting moment (src/ui/app.js: adBlocked()) regardless of the page.
 export const APPODEAL_BANNER_PAGES = Object.freeze(['panoramica', 'politici', 'partiti-lista', 'ricompense', 'territori']);
-// The MREC (300 x 250, the rectangle of the same provider) goes only on reading pages with room for it, in a space of its own at the end of the page. A page carries the banner OR the MREC, never both.
-export const APPODEAL_MREC_PAGES = Object.freeze(['notizie', 'archivio', 'finanze']);
 // The banner's own frequency, centralised and the only place that sets it: a new viewing session never starts less than
 // `minGapMs` after the previous one ended, and never runs longer than `maxSessionMs` (src/data/repositories/ads-manager.js
 // enforces both; src/ui/app.js re-checks it every few seconds so the maximum holds even on a page nothing else redraws).
 export const APPODEAL_BANNER = Object.freeze({ delayMs: 10_000, minGapMs: 75_000, maxSessionMs: 60_000 });
-export const APPODEAL_MREC = Object.freeze({ delayMs: 10_000, minGapMs: 90_000, maxSessionMs: 120_000, perDay: 20 });
 // At most one interstitial every 180 seconds, only at a natural pause (a week closed, every 2nd), never during a game moment, a vote or an important action.
 export const APPODEAL_INTERSTITIAL = Object.freeze({ everyWeeks: 5, weeksMin: 4, weeksMax: 6, minGapMs: 300_000, perDay: 4 });   // one every 4-6 weeks of play (5 on average), 5 minutes apart, at most 4 a day
 const APPKEY = /^[0-9a-f]{48}$/;
@@ -109,11 +107,22 @@ export function resolveAppodeal(remote = null, mode = APPODEAL_MODE) {
   const fmt = key => ({ enabled: master && !(r[key] && typeof r[key] === 'object' && r[key].enabled === false), placement: APPODEAL.android.placement });
   const out = {
     platform: 'android', provider: 'appodeal', mode: master ? wanted : 'off', testing: wanted !== 'production', appKey: master ? appKey : null, accountId: master ? appKey : null, placement: APPODEAL.android.placement,
-    source: remote ? 'remote' : 'default', rewarded: fmt('rewarded'), banner: fmt('banner'), interstitial: fmt('interstitial'), mrec: fmt('mrec'), interstitialPolicy: { ...APPODEAL_INTERSTITIAL },
+    source: remote ? 'remote' : 'default', rewarded: fmt('rewarded'), banner: fmt('banner'), interstitial: fmt('interstitial'), interstitialPolicy: { ...APPODEAL_INTERSTITIAL },
     rewardPoints: Math.round(clamp(r.rewardPoints, LIMITS.rewardPoints, DEFAULT_POINTS) * 100) / 100
   };
   out.enabled = FORMATS.some(format => out[format].enabled);
   return deepFreeze(out);
+}
+// The KILL SWITCH of Appodeal, in ONE shape for the Worker (which serves it under `appodeal` in GET /api/account/ads/config and applies it to the rewarded claims) and for the app (which hands it to resolveAppodeal).
+// `raw` is whatever the owner set in the Worker variable APPODEAL_CONFIG: { mode?: 'off', enabled?: false, rewarded?: { enabled: false }, banner?: { enabled: false }, interstitial?: { enabled: false }, rewardPoints? }.
+// It can only SWITCH THINGS OFF or lower the reward: a malformed or missing variable means «nothing switched off» (the local defaults stay), and a remote answer can NEVER turn on what the app does not allow.
+export function appodealKillSwitch(raw = null) {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const killed = r.mode === 'off' || r.enabled === false;
+  const block = { enabled: !killed, ...(killed ? { mode: 'off' } : {}) };
+  for (const format of FORMATS) block[format] = { enabled: !(r[format] && typeof r[format] === 'object' && r[format].enabled === false) };
+  if (num(r.rewardPoints) >= LIMITS.rewardPoints[0] && num(r.rewardPoints) <= LIMITS.rewardPoints[1]) block.rewardPoints = Math.round(num(r.rewardPoints) * 100) / 100;
+  return block;
 }
 // Kept for the code that still reads the old shape (the rewarded button): enabled only when the rewarded format is on.
 export const ADS_CONFIG = Object.freeze({ enabled: false, appId: null, rewardedUnitId: null });

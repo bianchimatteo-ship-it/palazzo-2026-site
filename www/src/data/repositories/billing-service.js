@@ -5,7 +5,7 @@
 // Funds, in order: (1) the Worker verifies the purchase and writes the credit in its ledger (`pending`); (2) the player chooses to apply it to the career that is open; (3) the credit is booked in the career
 // and saved; (4) the Worker is told it was delivered; (5) ONLY THEN the purchase is consumed (so it can be bought again). An interruption at any point is safe: the id of the credit is kept in the
 // save and on the device, the next attempt recognises it and goes on from the step it was at.
-import { KIND, PRODUCT_IDS, getProduct, AD_FREE, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261126-3';
+import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, AD_FREE, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261126-3';
 
 const DELIVERY_KEY = 'politicando.funds-delivery.v1';
 const readMap = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(DELIVERY_KEY) ?? 'null'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
@@ -84,7 +84,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
   function availability(id) {
     const product = getProduct(id);
     if (!product) return 'soon';
-    if (product.kind === KIND.PERMANENT && entitlements.has(product.entitlement)) return 'owned';
+    if (product.kind === KIND.PERMANENT && entitlementsOfProduct(product).length && entitlementsOfProduct(product).every(key => entitlements.has(key))) return 'owned';
     if (!native || !state.purchasesEnabled || !state.products[id]) return 'soon';
     if (product.kind === KIND.SUBSCRIPTION && !(state.products[id].offers ?? []).length) return 'soon';
     return 'available';
@@ -94,7 +94,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
   function reason(id) {
     const product = getProduct(id);
     if (!product) return 'soon';
-    if (product.kind === KIND.PERMANENT && entitlements.has(product.entitlement)) return 'owned';
+    if (product.kind === KIND.PERMANENT && entitlementsOfProduct(product).length && entitlementsOfProduct(product).every(key => entitlements.has(key))) return 'owned';
     if (!native) return 'web';
     if (!loggedIn()) return 'login';
     if (!state.purchasesEnabled) return 'closed';

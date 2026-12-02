@@ -42,6 +42,8 @@ export const PREMIUM_FIELDS = Object.freeze(['outfit', 'trousers', 'shoes', 'acc
 export const PREMIUM_ENTITLEMENT = Object.freeze({ outfit: 'wardrobe_presidential', trousers: 'wardrobe_presidential', shoes: 'wardrobe_presidential', accessory: 'accessories', wrist: 'accessories', earring: 'accessories', piercing: 'accessories' });
 export const PREMIUM_LABELS = Object.freeze({ outfit: 'Abiti e giacche', trousers: 'Pantaloni', shoes: 'Scarpe', accessory: 'Accessori istituzionali', wrist: 'Accessori da polso', earring: 'Orecchini', piercing: 'Piercing' });
 // which product sells a group of traits (shop titles)
+// the names of the two packs (shop titles, and the pack an item belongs to)
+export const PREMIUM_PACK_TITLES = Object.freeze({ wardrobe_presidential: 'Guardaroba Presidenziale', accessories: 'Accessori Politici' });
 export const PREMIUM_PACKS = Object.freeze({ wardrobe_presidential: ['outfit', 'trousers', 'shoes'], accessories: ['accessory', 'wrist', 'earring', 'piercing'] });
 export const PREMIUM_OPTIONS = Object.freeze({
   outfit: Object.freeze([option('nessuno', 'Giacca standard'), option('doppiopetto', 'Doppiopetto istituzionale', { color: '#1b2a4a' }), option('gessato', 'Completo gessato', { color: '#2b3140' }), option('presidenziale', 'Abito presidenziale', { color: '#10303f' }), option('cerimonia', 'Tight di cerimonia', { color: '#25262c' }), option('fascia', 'Giacca con fascia tricolore', { color: '#20344f' }), option('smoking', 'Smoking con revers in raso', { color: '#16171c' }), option('diplomatico', 'Completo diplomatico', { color: '#3a3f4a' }), option('chiaro', 'Abito istituzionale chiaro', { color: '#d8ccb4' }), option('giacca-presidenziale', 'Giacca presidenziale con spalline', { color: '#142a4a' }), option('sartoriale', 'Giacca sartoriale bordeaux', { color: '#5e1f2b' })]),
@@ -86,10 +88,15 @@ export const normalizeAvatar = (value, fallback = DEFAULT_AVATAR) => {
 };
 // The avatar to show for a politician record: its own (an avatar saved before the new traits keeps what it had; a trait that no longer exists, such as the old neutral face, and a missing one
 // take the stable default of the character), or the stable default of a career made before avatars.
-// A random look: every trait is drawn from its own options with the generator given (Math.random in the wizard, a seeded one in the tests). The face (masculine or feminine) is drawn too; beard and moustache
-// are drawn for the masculine face only (a choice of this generator, not a rule of the drawings), glasses one time in four. The proportions of the face stay as they are (the sliders are the player's own choice).
+// A random look: EVERY visible trait is drawn again with the generator given (Math.random in the wizard and the editor, a seeded one in the tests): face (masculine or feminine), skin, eyes, expression, hair
+// colour and style, beard, moustache, glasses, jacket, the six proportions of the face and the optional traits (outfit, trousers, shoes, sash-like accessory, wrist, earring, piercing). Nothing of the
+// old look is kept (`keepShape` is still accepted for a caller that wants the proportions left alone, but no screen asks for it). The optional traits are drawn ONLY among the options usable now: the free
+// ones and, for a pack the player owns, its paid ones (`premiumItemAllowed`, through the gate the app sets): a paid item that is not owned is never given. Beard and moustache are drawn for the masculine face
+// only (a choice of this generator, not a rule of the drawings), glasses one time in four.
 // `gender` (the one chosen in the wizard: 'uomo' / 'donna', also 'maschile' / 'femminile'): the face follows it, the other traits stay random; with another or no value the face is drawn too.
 const FACE_OF_GENDER = Object.freeze({ uomo: 'maschile', maschile: 'maschile', donna: 'femminile', femminile: 'femminile' });
+// how often each optional trait is drawn when it is available (earrings and piercings are drawn less often for a masculine face)
+const PREMIUM_ODDS = Object.freeze({ outfit: [0.7, 0.7], trousers: [0.8, 0.8], shoes: [0.8, 0.8], accessory: [0.5, 0.5], wrist: [0.35, 0.35], earring: [0.12, 0.4], piercing: [0.06, 0.2] });
 export function randomAvatar(rand = Math.random, { keepShape = null, gender = null } = {}) {
   const pick = field => AVATAR_OPTIONS[field][Math.min(AVATAR_OPTIONS[field].length - 1, Math.floor(rand() * AVATAR_OPTIONS[field].length))].id;
   const drawn = pick('face');
@@ -102,7 +109,15 @@ export function randomAvatar(rand = Math.random, { keepShape = null, gender = nu
   // a receding hairline is a masculine style: for a feminine face the next style of the list is taken (the variety stays)
   const hairs = AVATAR_OPTIONS.hairstyle, hairstyleId = face === 'femminile' && hairstyle === 'stempiato' ? hairs[(hairs.findIndex(item => item.id === hairstyle) + 1) % hairs.length].id : hairstyle;
   const out = { face, skin: pick('skin'), hair: pick('hair'), hairstyle: hairstyleId, beard, glasses, jacket: pick('jacket'), eyes: pick('eyes'), expression: pick('expression'), moustache };
-  return normalizeAvatar(keepShape ? { ...out, shape: keepShape } : out);
+  // the optional traits: drawn among what can be worn now (free options, plus the paid ones of an owned pack)
+  for (const field of PREMIUM_FIELDS) {
+    const usable = PREMIUM_OPTIONS[field].filter(item => item.id !== 'nessuno' && premiumItemAllowed(field, item.id));
+    const odds = PREMIUM_ODDS[field][masculine ? 0 : 1];
+    if (usable.length && rand() < odds) out[field] = usable[Math.min(usable.length - 1, Math.floor(rand() * usable.length))].id;
+  }
+  // the proportions: each one drawn from -SHAPE_LIMIT to SHAPE_LIMIT (a mild draw: most are small), so a random look is a new face, not only new colours
+  const shape = keepShape ?? Object.fromEntries(SHAPE_FIELDS.map(field => [field, Math.round((rand() + rand() + rand() - 1.5) * 2 * SHAPE_LIMIT / 1.5 * 0.9)]));
+  return normalizeAvatar({ ...out, shape });
 }
 // The look of a person of a given gender: the face follows the gender, and what the drawings give only to a masculine face (a beard, a moustache, the receding hairline) is taken off a feminine one;
 // everything else the player or the game chose (skin, hair and its colour, eyes, glasses, jacket, expression, proportions) stays as it is. With no gender known the avatar stays as it is: no feature is

@@ -24,7 +24,7 @@ export function openAvatarEditorDialog({ avatar, gender = null, doc = globalThis
       if (t.closest('[data-avatar-dialog-save]')) return finish({ avatar: current });
       const shop = t.closest('[data-shop-open]'); if (shop) return finish({ shop: shop.dataset.shopOpen });
       if (t.closest('[data-avatar-photo]')) return finish({ photo: current });
-      if (t.closest('[data-avatar-random]')) { current = randomAvatar(Math.random, { keepShape: current.shape ?? null, gender }); return draw(); }
+      if (t.closest('[data-avatar-random]')) { current = randomAvatar(Math.random, { gender }); return draw(); }
       if (t.closest('[data-avatar-shape-reset]')) { const { shape, ...rest } = current; current = normalizeAvatar(rest); return draw(); }
       const choice = t.closest('[data-avatar-field]');
       if (choice) { const { avatarField: field, avatarValue: value } = choice.dataset; current = avatarForGender({ ...current, [field]: value }, gender); draw(); root.querySelector(`[data-avatar-field="${field}"][data-avatar-value="${value}"]`)?.focus({ preventScroll: true }); }
