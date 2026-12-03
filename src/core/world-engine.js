@@ -1,4 +1,5 @@
 import { uniqueId } from './ids.js?v=20261126-3';
+import { identityOf } from './identity.js?v=20261126-3';
 import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261126-3';
 import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261126-3';
 import { ITALIAN_REGIONS } from '../data/regions.js?v=20261126-3';
@@ -1196,7 +1197,7 @@ function allianceDynamics(world, date, { nationalVoteIn = null, player = null, p
   }
   if (draw(world) < 0.03) {
     const count = world.figures.length + 1;
-    const figure = { id: `figura-${count}-${world.rngState % 9973}`, name: `${CIVIC_FIGURE_LABEL} n.${count}`, role: 'Volto civico', partyId: null, since: date, status: 'active', simulated: true, source: SIM };
+    const figure = { id: `figura-${count}-${world.rngState % 9973}`, name: identityOf(`figura-civica|${count}|${world.rngState % 9973}`).displayName, role: 'Volto civico', partyId: null, since: date, status: 'active', simulated: true, source: SIM };
     world.figures.push(figure);
     logEvent(world, date, { kind: 'figura', icon: 'user', scope: 'locale', title: 'Emerge un nuovo volto civico', body: `${figure.name}: un amministratore civico di ${world.place.region || 'una regione'} guadagna visibilità (figura simulata, non una persona reale).`, tone: 'neutral' });
   }

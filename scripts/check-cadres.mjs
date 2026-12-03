@@ -3,7 +3,7 @@
 //   - a committee without a leader of its own is listed apart with its level and territory; recruiting names a leader (cost paid once), puts him in the right list, updates the committee;
 //   - no duplicates (a second recruit on the same committee is refused), nothing on dissolved committees or on the ones the player leads, a replacement is a new person;
 //   - names and ids survive a save and a reload, a save from before the names gets them (the same ones every time), and the next weeks do not change them;
-//   - in the page: names first, the «Personaggio simulato» badge, filters by level and territory, the recruit button, no horizontal scroll from 320 to 1280 px.
+//   - in the page: names first, the (no «simulato» tag on a person), filters by level and territory, the recruit button, no horizontal scroll from 320 to 1280 px.
 import assert from 'node:assert/strict';
 
 // The long-run harness stands in for the browser (fetch, storage): the page part needs the real fetch back.
@@ -156,7 +156,7 @@ else await withBrowser(async browser => {
   await waitFor(() => evaluate(`Boolean(document.querySelector('.pl-cadre'))`), 20000);
   const page = await evaluate(`(() => ({ names: [...document.querySelectorAll('.pl-cadre .pl-person-name')].map(el => el.textContent.trim()), badges: [...document.querySelectorAll('.pl-cadre')].filter(el => /Personaggio simulato/.test(el.textContent)).length, cards: document.querySelectorAll('.pl-cadre').length, vacancies: document.querySelectorAll('.pl-vacant').length, levels: [...document.querySelectorAll('.pl-level')].map(el => el.dataset.level), filters: Boolean(document.querySelector('[data-view-filter-select="cadreLevel"]') && document.querySelector('[data-view-filter-text="cadreQuery"]')) }))()`);
   assert.ok(page.cards >= 3 && page.names.filter(name => name !== 'Tu').every(twoWords), `Nomi e cognomi nella pagina: ${page.names.join(', ')}`);
-  assert.ok(page.badges >= page.cards - 1, 'Il badge «Personaggio simulato» è su ogni dirigente.');
+  assert.equal(page.badges, 0, 'Nessun dirigente è etichettato «Personaggio simulato»: la natura simulata è dichiarata nel contesto generale.');
   assert.ok(page.vacancies > 0 && page.filters, 'Comitati senza responsabile e filtri nella pagina.');
   // filter by level, then by territory
   await evaluate(`(() => { const select = document.querySelector('[data-view-filter-select="cadreLevel"]'); select.value = 'comune'; select.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
@@ -211,7 +211,7 @@ else await withBrowser(async browser => {
   await pause(400);
   targetBefore.committee = target.committee; targetBefore.name = target.name;
   const hired = await evaluate(`(() => { const card = document.querySelector('.pl-cadre[data-cadre="quadro-${targetBefore.committee}"]'); return { name: card.querySelector('.pl-person-name').textContent, committee: card.querySelector('.pl-committee-line').textContent, simulated: /Personaggio simulato/.test(card.textContent), stillVacant: Boolean(document.querySelector('.pl-vacant[data-committee="${targetBefore.committee}"]')) }; })()`);
-  assert.ok(twoWords(hired.name) && hired.simulated && !hired.stillVacant && hired.committee.includes(targetBefore.name), `Il responsabile reclutato compare con il suo nome: ${JSON.stringify(hired)}`);
+  assert.ok(twoWords(hired.name) && !hired.stillVacant && hired.committee.includes(targetBefore.name), `Il responsabile reclutato compare con il suo nome: ${JSON.stringify(hired)}`);
   // reload: the same person
   await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); store.save(); return true; })()`);
   await openCareer(browser);

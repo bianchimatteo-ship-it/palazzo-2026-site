@@ -7,6 +7,7 @@
 // records (seat, person, group, party or list, who put him there, whether he leads the executive). Pure functions on plain data: the store gives them the groups,
 // the persons and the player, and keeps what they return.
 import { simulatedPerson } from './race-engine.js?v=20261126-3';
+import { identityOf, isPlaceholderName } from './identity.js?v=20261126-3';
 
 export const SEAT_PERSON = 'seggio';
 const SEAT_ID = 'persona-seggio-';
@@ -29,7 +30,9 @@ const personIdOf = (assembly, number) => `${SEAT_ID}${hash(`${assembly}|${number
 // A new person of the simulation for a seat (never a real one): the n-th of the assembly, of the party the seat counts for.
 const seatPerson = ({ assembly, number, kind, label, place, partyId, date }) => {
   const id = personIdOf(assembly, number);
-  return compact({ ...simulatedPerson({ id, ...italianSeatName(id), region: place?.region ?? null, municipality: kind === 'comune' ? place?.municipality ?? null : null, partyId, date }), ...italianSeatName(id), origin: SEAT_PERSON });
+  // a seat of the European Parliament is taken by a person of a country of the Union (names of that country); the others by Italians of the region of the assembly
+  const who = kind === 'europa' ? identityOf(id, { eu: true }) : italianSeatName(id);
+  return compact({ ...simulatedPerson({ id, ...who, region: place?.region ?? null, municipality: kind === 'comune' ? place?.municipality ?? null : null, partyId, date }), ...who, ...(kind === 'europa' ? { country: who.country } : {}), origin: SEAT_PERSON });
 };
 // A seat of the verified archive's Chamber that has no member in it (the group has more seats than known members): a person of the simulation, the same every time (the id depends on the Chamber,
 // the group and the number of the seat), never a real one.
@@ -40,8 +43,10 @@ export function placeholderPerson({ chamber, groupId, index }) {
 }
 // Older saves used placeholders; stabilize them from their already-persistent seat ID without touching real people.
 export function normalizeSeatPerson(person) {
+  // a person of the simulation that an early version left with a technical placeholder for a name («Candidato simulato n. 3 · Siena»): the name it should have, from its own stable id (real people are never touched)
+  if (person && person.source === 'simulation' && isPlaceholderName(person.displayName) && !isSeatPerson(person)) { const who = identityOf(person.id, { region: person.region ?? null }); return { ...person, firstName: who.firstName, lastName: who.lastName, displayName: who.displayName, gender: person.gender ?? who.gender }; }
   if (!isSeatPerson(person) && !String(person?.id ?? '').startsWith(SEAT_ID)) return person;
-  if (!person || (person.firstName !== 'Figura' && !/simulat[oa] n\.\s*\d|Eletto simulato/i.test(person.displayName ?? ''))) return person;
+  if (!person || (person.firstName !== 'Figura' && !isPlaceholderName(person.displayName) && !/simulat[oa] n\.\s*\d|Eletto simulato/i.test(person.displayName ?? ''))) return person;
   return { ...person, ...italianSeatName(person.id) };
 }
 // Who put a person on his seat: the player, the simulation (a person the roster made), or a person the game already had.

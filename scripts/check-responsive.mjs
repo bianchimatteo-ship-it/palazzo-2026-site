@@ -182,18 +182,29 @@ try {
     store.save();
     return true;
   })()`);
-  const institutionViews = [['panoramica'], ['territori']];
+  const institutionViews = [['panoramica'], ['territori'], ['paese']];
   for (const [width, height, mobile, label] of widths.filter(item => !process.env.RESPONSIVE_ONLY || item[3] === process.env.RESPONSIVE_ONLY)) {
     await viewport(width, height, mobile);
     await pause(250);
     for (const view of institutionViews) {
       await open(view);
       const openDrawers = () => evaluate(`(async () => { for (const drawer of document.querySelectorAll('.local-giunta, .bill-archive, .local-roster-list')) drawer.open = true; await new Promise(resolve => setTimeout(resolve, 250)); return true; })()`);
+      if (view[0] === 'paese') {
+        // «Cittadini e paese»: the four levels of the data of the citizens, each audited (no mandate management here).
+        const levels = await evaluate(`[...document.querySelectorAll('.terr-levels [data-territory-level]')].map(button => button.dataset.territoryLevel)`);
+        if (levels.join() !== 'comune,provincia,regione,nazionale') report.push(`${label} · paese: i livelli mostrati sono ${levels.join(', ') || 'nessuno'} invece di Comune, Provincia, Regione e Quadro nazionale`);
+        for (const level of levels) {
+          await evaluate(`document.querySelector('.terr-levels [data-territory-level="${level}"]')?.click(), true`); await pause(400);
+          for (const issue of await evaluate(audit)) report.push(`${label} · paese · ${level} · ${issue.kind}: ${issue.el} (${issue.detail})`);
+          checked++;
+        }
+        continue;
+      }
       if (view[0] === 'territori') {
-        // Territori is by LEVEL (Comune, Provincia, Regione, Quadro nazionale): each level is picked and audited; where a level has an institution (the Comune, Europa) each of its sections is opened and audited too.
+        // «Le mie amministrazioni» has one tab for each mandate held (the Comune, Europa): each is picked and audited, and so is each of its sections.
         const pick = async selector => { await evaluate(`document.querySelector(${JSON.stringify(selector)})?.click(), true`); await pause(300); };
         const levels = await evaluate(`[...document.querySelectorAll('.terr-levels [data-territory-level]')].map(button => button.dataset.territoryLevel)`);
-        if (levels.join() !== 'comune,provincia,regione,nazionale') report.push(`${label} · territori: i livelli mostrati sono ${levels.join(', ') || 'nessuno'} invece di Comune, Provincia, Regione e Quadro nazionale`);
+        if (!levels.includes('comune') || !levels.includes('europa') || levels.some(level => !['comune', 'provincia', 'regione', 'europa'].includes(level))) report.push(`${label} · territori: il selettore dei mandati mostra ${levels.join(', ') || 'nessun mandato'} invece di Comune ed Europa`);
         for (const level of levels) {
           await pick(`.terr-levels [data-territory-level="${level}"]`);
           // (the institutions of a level are drawn by a view that loads a moment after the click)
@@ -204,7 +215,7 @@ try {
           // (one institution in the level: its card is there with no selector; two or more: the selector buttons carry their ids)
           const kinds = await evaluate(`[...new Set([...[...document.querySelectorAll('.local-institutions [data-local-inst]')].map(button => button.dataset.localInst), ...[...document.querySelectorAll('[id^=istituzione-]')].map(card => card.dataset.institutionId ?? card.id.replace(/^istituzione-/, ''))])].filter(Boolean)`);
           if (level === 'comune' && !kinds.some(id => id.startsWith('comune'))) report.push(`${label} · territori · comune: manca il Comune tra i mandati (${kinds.join(', ') || 'nessuno'})`);
-          if (level === 'nazionale' && !kinds.some(id => id.startsWith('europa'))) report.push(`${label} · territori · nazionale: manca Europa tra i mandati (${kinds.join(', ') || 'nessuno'})`);
+          if (level === 'europa' && !kinds.some(id => id.startsWith('europa'))) report.push(`${label} · territori · europa: manca Europa tra i mandati (${kinds.join(', ') || 'nessuno'})`);
           for (const kind of kinds) {
             if (await evaluate(`Boolean(document.querySelector('.local-institutions [data-local-inst="${kind}"]'))`)) await pick(`.local-institutions [data-local-inst="${kind}"]`);
             const sections = await evaluate(`[...document.querySelectorAll('.local-institutions .local-tabs [data-local-section]')].map(button => button.dataset.localSection)`);

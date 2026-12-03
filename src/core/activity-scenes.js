@@ -19,6 +19,7 @@ import { ONLY, TOPIC_KIND, TOPIC_MOVES, areasOf, newsFits } from '../data/activi
 import { ACTIVITY_FAMILIES, ACTIVITY_PROFILE, ACTIVITY_ROLES, FAMILY_NEEDS, PROFILES, PROFILE_PEOPLE, PROFILE_TEXT, QUESTION_VARIANTS, STANCES, STANCE_LABELS, STANCE_LINES } from '../data/activity-scene-dialogue.js?v=20261126-3';
 import { BRIDGE, DECIDE, FN_GROUP, FOLLOW, GUARANTEE, ROLE, THREAD_SIZE } from '../data/activity-scene-threads.js?v=20261126-3';
 import { APPROACH_FUNCTIONS, COMMITMENTS, COMMITMENT_TEXT, CONSEQUENCE_LINES, EXTRA_Q1, FUNCTIONS, FUND_COST, GUARANTEE_MOVES, MOVES, OUTCOME_KINDS, REACTION_ALT, REACTION_LINES, REACTION_TYPES, STAGE_TEXT, WHY_LINES } from '../data/activity-scene-moves.js?v=20261126-3';
+import { commitmentGate, profileFromFlags, SCENE_COMMITMENT_TYPE } from './powers-rules.js?v=20261126-3';
 
 export { ACTIVITY_SCENES, ACTIVITY_SCENE_UI };
 export const SCENE_KIND = 'attivita';
@@ -203,7 +204,7 @@ export function createActivityScene({ id, seed, sceneKey, activityId, target = n
     topic: { id: family.id, label: family.label[0] }, place: { label: (profile?.place ?? (citizens ? CITIZENS.place : spec.place))[0] }, familyId: family.id, bodyLabel, heading: heading ? { kicker: heading.kicker[0], title: heading.title[0], banner: heading.banner[0] } : null, partyLabel: party?.label ?? '', ref: ref ? { type: ref.type, text: ref.text } : null,
     context: { stats: { competence: stats.competence ?? 50, charisma: stats.charisma ?? 50, reputation: stats.reputation ?? 50 } },
     // what the encounter knows of the situation of the player when it starts (kept in the scene: a saved scene resumed later offers the same moves) and what has happened in it so far
-    flags: { promise: Boolean(promiseRef), prior: Array.isArray(priorFamilies) ? priorFamilies.includes(family.id) : Boolean(situation.prior), govern: Boolean(situation.govern), opp: Boolean(situation.opp), majority: Boolean(situation.majority), oppNational: Boolean(situation.oppNational), funds: situation.funds !== false, capital: situation.capital !== false, party: Boolean(situation.party), local: Boolean(situation.local), seat: situation.seat === undefined ? null : Boolean(situation.seat) },
+    flags: { promise: Boolean(promiseRef), prior: Array.isArray(priorFamilies) ? priorFamilies.includes(family.id) : Boolean(situation.prior), govern: Boolean(situation.govern), opp: Boolean(situation.opp), majority: Boolean(situation.majority), oppNational: Boolean(situation.oppNational), funds: situation.funds !== false, capital: situation.capital !== false, party: Boolean(situation.party), local: Boolean(situation.local), seat: situation.seat === undefined ? null : Boolean(situation.seat), level: situation.level ?? null, areas: Array.isArray(situation.areas) ? situation.areas : null },
     tally: { k: 0, tension: 0, trust: 0, guarantee: false, asked: false },
     audience: { mood: 50, history: [] }, history: [], outcome: null
   };
@@ -214,11 +215,11 @@ export function createActivityScene({ id, seed, sceneKey, activityId, target = n
 // of the player decides which are there (`when`), what was already done pushes aside the moves of a function used before, and the seed orders the rest — the same scene always offers the same moves.
 const kindOf = scene => isCitizens(scene) ? 'cittadini' : scene.sceneKey;
 // What the encounter knows of the player when it starts: the facts of the career (`sit` is the situation of the career-engine) become the flags the moves ask for.
-export function sceneSituation({ sceneKey, activityId, sit, game, activity, refs = {} }) {
+export function sceneSituation({ sceneKey, activityId, sit, game, activity, refs = {}, power = null }) {
   const week = game?.week?.index ?? 0, cost = activity?.cost ?? {};
   const key = sceneKey === 'associazioni' && activityId === 'cittadini' ? 'cittadini' : sceneKey;
   return {
-    promise: Boolean(refs.promise), prior: false,
+    promise: Boolean(refs.promise), prior: false, level: power?.level ?? null, areas: Array.isArray(power?.executiveAreas) ? power.executiveAreas : null,
     govern: Boolean(sit?.role?.head || sit?.role?.assessor || sit?.premier || sit?.minister), opp: Boolean(sit?.oppositionLocal),
     funds: (game?.resources?.funds ?? 0) - (cost.funds ?? 0) >= (FUND_COST[key] ?? 0), capital: (game?.resources?.politicalCapital ?? 0) - (cost.capital ?? 0) >= 1,
     party: Boolean(game?.party), local: Boolean(sit?.role?.local),
@@ -229,7 +230,7 @@ export function sceneSituation({ sceneKey, activityId, sit, game, activity, refs
     seat: Boolean(sit?.role?.local || sit?.role?.regional || sit?.role?.provincial || sit?.role?.parliamentarian || sit?.role?.europarl || sit?.role?.head || sit?.role?.assessor || sit?.premier || sit?.minister)
   };
 }
-const tagsOk = (move, flags) => !move.when || move.when.split(' ').filter(tag => !['funds', 'capital'].includes(tag)).every(tag => flags?.[tag]);
+const tagsOk = (move, flags) => !move.when || move.when.split(' ').filter(tag => !['funds', 'capital'].includes(tag)).every(tag => tag.startsWith('!') ? !flags?.[tag.slice(1)] : flags?.[tag]);
 // Every move: { id, fn, stat, label, approach?, disabled?, reason? } — `funds` and `capital` tags make the move visible but not available when the money or the point of capital is not there.
 function movesAt(scene, stage) {
   const spec = ACTIVITY_SCENES[scene.sceneKey], flags = scene.flags ?? {}, used = scene.history.map(item => item.fn);
@@ -417,6 +418,17 @@ export function keptChance(move, scene) {
 // The effects of what was decided, summed over the moves made: `effects` for the career-engine (applied in the same pass as the activity), `society` for the store (the citizens' group and the trust of the
 // territory), `pending` (what stays open in the career), the plain-words `consequences` and the kind of the outcome. A pure function of the scene: the same decisions give the same result, in the animated
 // scene, in the simulation and after a save.
+const LOWERED = Object.freeze({ annuncio: ['proposta', 'verifica', 'appuntamento'], finanziamento: ['proposta', 'verifica', 'appuntamento'] });
+// The commitment a scene may register: the one the move asked for when the role allows it for the subject of the encounter, else the nearest weaker one (annuncio/finanziamento → proposta → verifica → appuntamento).
+export function allowedCommitment(scene, kind) {
+  const flags = scene.flags ?? {};
+  const profile = profileFromFlags(flags);
+  const area = (areasOf(kindOf(scene), scene.familyId) ?? []).find(id => id !== '*') ?? null;
+  const type = SCENE_COMMITMENT_TYPE[kind] ?? kind;
+  if (commitmentGate(profile, type, { area }).allowed) return kind;
+  for (const lower of LOWERED[kind] ?? []) if (commitmentGate(profile, SCENE_COMMITMENT_TYPE[lower] ?? lower, { area }).allowed) return lower;
+  return 'appuntamento';
+}
 export function sceneAftermath(scene) {
   upgrade(scene);
   const effects = { stats: {} }, society = {}, commitments = [], flags = scene.flags ?? {};
@@ -441,7 +453,11 @@ export function sceneAftermath(scene) {
     if (entry.band === 'good' && ['clarify', 'own', 'data', 'verify'].includes(entry.fn)) standing++;
     if (entry.fn === 'contest') press += entry.band === 'good' ? 1 : -1;
     if (fn.fund) funds -= FUND_COST[kindOf(scene)] ?? 0;
-    if (fn.commit && COMMITMENTS[fn.commit]) commitments.push({ kind: fn.commit, node: entry.node, weeks: COMMITMENTS[fn.commit].weeks, chance: keptChance({ band: entry.band, k: entry.k ?? 0 }, scene) });
+    if (fn.commit && COMMITMENTS[fn.commit]) {
+      // The engine checks the powers again: a scene saved before, a hand-made call or a role lost in the meantime never leaves a commitment the player could not keep. The commitment is lowered to the strongest one the role can take.
+      const kind = allowedCommitment(scene, fn.commit);
+      commitments.push({ kind, asked: kind === fn.commit ? null : fn.commit, node: entry.node, weeks: COMMITMENTS[kind].weeks, chance: keptChance({ band: entry.band, k: entry.k ?? 0 }, scene) });
+    }
   }
   if (rel) Object.assign(effects, relFx(scene.sceneKey, round2(clamp(rel, -4, 4))));
   if (party && flags.party) effects.party = { support: round2(clamp(party, -3, 3)) };
@@ -453,6 +469,7 @@ export function sceneAftermath(scene) {
   // what stays pending in the career: each commitment is kept or broken weeks later, by the chance the way it was made gave it
   const pending = commitments.map(item => ({
     weeks: item.weeks, mergeKey: `${scene.id}|${item.node}|${item.kind}`, label: COMMITMENTS[item.kind].label[0], hint: COMMITMENT_TEXT.hint[0],
+    commitment: { kind: item.kind, type: SCENE_COMMITMENT_TYPE[item.kind] ?? item.kind, asked: item.asked ?? null, area: (areasOf(kindOf(scene), scene.familyId) ?? []).find(id => id !== '*') ?? null, family: scene.familyId, scene: scene.sceneKey, target: scene.target ?? null, level: scene.flags?.level ?? null, date: scene.date ?? null },
     outcomes: [
       { label: COMMITMENT_TEXT.kept[0], chance: item.chance, effects: { stats: { reputation: item.kind === 'annuncio' ? 0.8 : 0.5 }, ...relFx(scene.sceneKey, 1.5) } },
       { label: COMMITMENT_TEXT.broken[0], chance: round2(1 - item.chance), effects: { stats: { reputation: item.kind === 'annuncio' ? -1.6 : -1 }, ...relFx(scene.sceneKey, -2) } }

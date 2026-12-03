@@ -127,6 +127,7 @@ export const renderNewsroom = html('game-mode', 'renderNewsroom', '');
 export const renderFinancePage = html('finance-mode', 'renderFinancePage');
 export const renderMediaPanel = html('society-mode', 'renderMediaPanel', '');
 export const renderTerritoriesPage = html('society-mode', 'renderTerritoriesPage');
+export const renderAdministrationsPage = html('society-mode', 'renderAdministrationsPage');
 export const renderContactsPanel = html('organization-mode', 'renderContactsPanel', '');
 export const resolveInstitution = sync('local-mode', 'resolveInstitution', null);
 // The pop-up of a territorial protest (after the week is closed): drawn only when a protest waits (the module is fetched then), found again by the click that answers it.

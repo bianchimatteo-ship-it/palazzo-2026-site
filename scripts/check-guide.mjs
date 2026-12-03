@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { GUIDE_FUNCTIONS, GUIDE_SCENARIOS } from '../src/data/guide-manual.js';
 import { chromeAvailable, createCareerInPage, openCareer, withBrowser } from './lib/browser.mjs';
 
-const PAGES = new Set(['panoramica', 'carriera', 'calendario', 'eventi', 'ricompense', 'partito', 'finanze', 'partiti-lista', 'elezioni', 'sondaggi', 'parlamento', 'governo', 'diplomazia', 'quirinale', 'leggi', 'iniziative', 'referendum', 'risultati', 'territori', 'notizie', 'archivio', 'politici', 'profilo', 'impostazioni']);
+const PAGES = new Set(['panoramica', 'carriera', 'calendario', 'eventi', 'ricompense', 'partito', 'finanze', 'partiti-lista', 'elezioni', 'sondaggi', 'parlamento', 'governo', 'diplomazia', 'quirinale', 'leggi', 'iniziative', 'referendum', 'risultati', 'territori', 'paese', 'notizie', 'archivio', 'politici', 'profilo', 'impostazioni']);
 const PARTS = ['where', 'how', 'use', 'needs', 'costs', 'effects', 'risks', 'mistakes', 'example'];
 // ---------- 1. the data ----------
 const ids = GUIDE_FUNCTIONS.map(item => item.id);
@@ -61,7 +61,8 @@ assert.ok(text('alleanze').includes(`${REFUSAL_DAYS} giorni`) && REFUSAL_DAYS ==
 
 // ---------- 2. the phrase-book ----------
 const pairs = (await import('../src/data/release-pairs.js')).ALL_PAIRS;
-const known = new Set((Array.isArray(pairs) ? pairs : []).map(pair => pair[0]));
+const round = (await import('../src/data/i18n/en-ui-round.js')).PHRASES;   // the phrase book of the round of 3/12/2026 (powers, commitments, the two pages of Territori)
+const known = new Set([...(Array.isArray(pairs) ? pairs : []), ...round].map(pair => pair[0]));
 if (known.size) for (const item of GUIDE_FUNCTIONS) for (const part of [...PARTS, 'title']) assert.ok(known.has(item[part]), `${item.id}/${part}: frase inglese presente.`);
 
 // ---------- 3. the page ----------

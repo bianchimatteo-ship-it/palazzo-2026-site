@@ -1,6 +1,7 @@
 // The territorial committees of the party (Partito → Territorio): the player's own chain Region → Province → Comune,
 // every committee with state, strength, members, volunteers, local consensus, loyalty and leader, the actions that
 // change them, and new committees to found on the ISTAT map.
+import { humanLabel } from '../core/identity.js?v=20261126-3';
 import { COMMITTEE_ACTIONS, COMMITTEE_LEVELS, COMMITTEE_STATES, committeeActionCost, committeeProfile, committeeStrength, committeeSummary, ensureStructure, leaderStance, PARTY_SCALES, SEAT_TIERS, territorialControl } from '../core/committee-engine.js?v=20261126-3';
 import { costProblem } from '../core/career-engine.js?v=20261126-3';
 import { isPartyLeader } from '../core/organization-engine.js?v=20261126-3';
@@ -16,7 +17,7 @@ export const COMMITTEE_FILTERS = Object.freeze([['tutti', 'Tutti'], ...STATE_ORD
 export const normalizeCommitteeFilter = filter => STATE_ORDER.includes(filter) ? filter : filter === 'sciolti' ? 'dissoluzione' : filter === 'problemi' ? 'crisi' : 'tutti';
 const costLabel = cost => [cost.ap ? `${cost.ap} ${cost.ap === 1 ? 'giorno' : 'giorni'}` : '', cost.capital ? `${cost.capital} cap.` : '', cost.funds ? euro(cost.funds) : '', cost.treasury ? `${euro(cost.treasury)} dalla tesoreria` : ''].filter(Boolean).join(' · ');
 // One person per committee: the one recruited in the internal life (his name), «Tu», or nobody for a committee still without a manager.
-export const leaderName = committee => committee.leader?.player ? 'Tu' : committee.leader?.vacant ? 'Nessun responsabile' : committee.leader?.person?.displayName ? `${committee.leader.person.displayName} (figura simulata)` : committee.leader?.label ?? '—';
+export const leaderName = committee => committee.leader?.player ? 'Tu' : committee.leader?.vacant ? 'Nessun responsabile' : committee.leader?.person?.displayName ? committee.leader.person.displayName : committee.leader?.label ? humanLabel(committee.leader.label, `${committee.id}|responsabile`, { region: committee.region }) : '—';
 const toneOf = status => COMMITTEE_STATES[status]?.tone ?? 'neutral';
 
 const COOLDOWN_REASON = { iniziativa: ['lastInitiativeWeek', 3, 'Un’iniziativa c’è già stata da poco.'], forma: ['trainedWeek', 6, 'I volontari sono stati formati da poco.'], raccolta: ['lastFundraiserWeek', 4, 'Una raccolta fondi c’è già stata da poco.'] };

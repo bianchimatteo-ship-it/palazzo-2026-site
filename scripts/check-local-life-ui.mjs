@@ -111,17 +111,29 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.equal(await evaluate('Boolean(document.querySelector("[data-protest-overlay]"))'), false, '«Decido dopo» chiude la scena');
   await evaluate(`location.hash = '#territori'; true`); await pause(1200);
   await wait(() => evaluate('Boolean(document.querySelector(".local-institution"))'), 20000);
-  // «Territori e cittadini»: one section for each level, with its own competences and data (comune first: the player is a mayor)
+  // «Le mie amministrazioni e incarichi»: only the mandates the player holds (the mayor: the comune), with the office, the competences and the data of the body
   const levelNow = () => evaluate(`document.querySelector('.terr-page')?.dataset.territoryLevelNow`);
+  const held = await evaluate(`[...document.querySelectorAll('.terr-levels [data-territory-level]')].map(item => item.dataset.territoryLevel)`);
+  assert.ok(held.includes('comune') && held.every(level => ['comune', 'provincia', 'regione', 'europa'].includes(level)), `solo i mandati che hai (${held.join(',')})`);
+  assert.equal(await levelNow(), 'comune', 'si apre sul mandato più vicino');
+  assert.ok(await evaluate(`/Il tuo incarico/.test(document.querySelector('.terr-head')?.textContent ?? '') && /Competenze/.test(document.querySelector('.terr-head')?.textContent ?? '') && Boolean(document.querySelector('.terr-badge.is-sim'))`), 'ogni ente dice il tuo incarico, le competenze e che i dati sono simulati');
+  assert.ok(await evaluate(`Boolean(document.querySelector('.local-institution'))`), 'la gestione del mandato è qui');
+  assert.equal(await evaluate(`document.querySelector('.terr-body .society-hero, .terr-body .terr-hierarchy') === null`), true, 'nessun dato dei cittadini nella pagina dei mandati');
+  // «Cittadini e paese»: one section for each level, with its own competences and data, and NOT the management of the mandate
+  await evaluate(`location.hash = '#paese'; true`); await pause(1200);
+  await wait(() => evaluate('Boolean(document.querySelector(".terr-levels"))'), 20000);
   assert.equal(await evaluate(`document.querySelectorAll('.terr-levels [data-territory-level]').length`), 4, 'quattro livelli: comune, provincia, regione, quadro nazionale');
   assert.equal(await levelNow(), 'comune', 'si apre sul livello del mandato');
   assert.ok(await evaluate(`/Di cosa risponde/.test(document.querySelector('.terr-head')?.textContent ?? '') && Boolean(document.querySelector('.terr-badge.is-sim'))`), 'ogni livello dice le sue competenze e che i dati sono simulati');
   assert.ok(await evaluate(`Boolean(document.querySelector('.terr-hierarchy .terr-chip'))`), 'gerarchia territoriale');
-  for (const [level, marker] of [['provincia', '.terr-body .hq-panel'], ['regione', '.region-detail, .map-wrap, .measure-picker'], ['nazionale', '.society-hero'], ['comune', '.local-institution']]) {
+  for (const [level, marker] of [['provincia', '.terr-body .hq-panel'], ['regione', '.region-detail, .map-wrap, .measure-picker'], ['nazionale', '.society-hero'], ['comune', '[data-admin-link]']]) {
     await evaluate(`document.querySelector('.terr-levels [data-territory-level="${level}"]').click(), true`); await pause(500);
     assert.equal(await levelNow(), level, `livello ${level}`);
     assert.ok(await evaluate(`Boolean(document.querySelector(${JSON.stringify(marker)}))`), `il livello ${level} mostra i suoi contenuti`);
   }
+  assert.equal(await evaluate(`document.querySelectorAll('.local-institution').length`), 0, 'la pagina dei cittadini non gestisce il mandato');
+  await evaluate(`location.hash = '#territori'; true`); await pause(1200);
+  await wait(() => evaluate('Boolean(document.querySelector(".local-institution"))'), 20000);
   assert.equal(await evaluate(`document.querySelectorAll('.terr-body .local-institution').length`), 1, 'nel livello comune solo il mandato comunale');
   const tabs = await evaluate(`[...document.querySelectorAll('.local-tabs .sx-tab')].map(item => item.dataset.sec)`);
   for (const id of ['panoramica', 'azioni', 'proteste', 'obiettivi', 'bilancio', 'opere', 'territorio', 'atti', 'cronologia']) assert.ok(tabs.includes(id), `scheda ${id}`);

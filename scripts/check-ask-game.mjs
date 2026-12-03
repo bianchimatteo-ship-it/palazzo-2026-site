@@ -57,7 +57,7 @@ assert.equal(askTopics('it').length, askTopics('en').length, 'Ogni argomento esi
 // English answers are English (no Italian left in a topic) and Italian ones are Italian
 for (const topic of askTopics('en')) assert.ok(!/\b(il|della|che|sono|puoi|serve|nel|nella|dal|alla)\b/i.test([topic.title, ...topic.steps, topic.needs, topic.cost].join(' ')), `${topic.id}: la versione inglese non contiene italiano.`);
 // every page a topic opens exists
-const PAGES = new Set(['panoramica', 'carriera', 'calendario', 'eventi', 'ricompense', 'partito', 'finanze', 'partiti-lista', 'elezioni', 'risultati', 'sondaggi', 'parlamento', 'governo', 'diplomazia', 'quirinale', 'leggi', 'iniziative', 'referendum', 'territori', 'notizie', 'archivio', 'politici', 'profilo', 'impostazioni']);
+const PAGES = new Set(['panoramica', 'carriera', 'calendario', 'eventi', 'ricompense', 'partito', 'finanze', 'partiti-lista', 'elezioni', 'risultati', 'sondaggi', 'parlamento', 'governo', 'diplomazia', 'quirinale', 'leggi', 'iniziative', 'referendum', 'territori', 'paese', 'notizie', 'archivio', 'politici', 'profilo', 'impostazioni']);
 for (const topic of TOPICS) assert.ok(!topic.nav || PAGES.has(topic.nav), `${topic.id}: la schermata «${topic.nav}» esiste.`);
 // the facts written here match the rules of the engine
 const alliance = TOPICS.find(item => item.id === 'alleanza');

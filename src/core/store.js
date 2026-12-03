@@ -63,6 +63,8 @@ import { DIFFICULTIES, difficultyId, difficultyOf } from '../data/simulation/dif
 import { POLL_EXTENSIONS, WORLD_PARTY_COUNT } from '../data/simulation/polling-rules.js?v=20261126-3';
 import { hasPower as holdsPower } from './office-engine.js?v=20261126-3';
 import { resignationPosts as resignationPostsOf } from './resignations.js?v=20261126-3';
+import { powerProfile, commitmentGate as commitmentGateOf, commitmentMenu as commitmentMenuOf, commitmentVoice as commitmentVoiceOf } from './powers.js?v=20261126-3';
+import { commitmentAgenda as commitmentAgendaOf, commitmentRegistry as commitmentRegistryOf, commitmentVerifier } from './commitments.js?v=20261126-3';
 import { playerRoles, candidacyFacts, heldOfficesOf, institutionTarget as officeTargetOf, isPrimeMinister, officeFactsDetail, officeFactsDetailOf } from './roles.js?v=20261126-3';
 import { activityFor, costProblem, leavePartyFor, sceneFactor, memoryAbout, memoryBalance, memoryWeight, recordWhy, remember, scheduleFollowUp } from './career-engine.js?v=20261126-3';
 import { addLedger, advanceElection, ledgerLabel, affinity, applyPresidentCredit, composeAssembly, createPresidency, dealWithBloc, declareCandidacy, lineText, normalizePresidency, openElection as openPresidentialElection, playerStanding, presidencySchedule, presidentActivityEffects, presidentActivityProblem, politicalCrisis, presidentWeek, presidentialEligibility, proclaim, projection, quorumFor, resignPresidency, setPlayerLine, setPlayerVote as setPresidentialVote, settleLedger, sponsorCandidate, startPlayerPresidency, termEndOf, vetoCandidate, whiteSemester, withdrawCandidacy } from './presidency-engine.js?v=20261126-3';
@@ -89,6 +91,7 @@ import { NEWS_TEMPLATES, activityArticle, composeHeadline, markHomeSeen, newsroo
 import { macroAreaOf, MACRO_AREAS } from '../data/simulation/policy-rules.js?v=20261126-3';
 import { RACE_ROLES, RACE_RULES } from '../data/simulation/race-rules.js?v=20261126-3';
 import { trainingBonus } from './party-treasury-ops.js?v=20261126-3';
+import { humanLabel, isPlaceholderName } from './identity.js?v=20261126-3';
 import { buildSlate, candidateOptions, candidateProfile, profileExtra, chooseCandidate, mergeSlate, profileStats, raceDue, raceOutcome, rootingOf, runRace, syncRoundRaces } from './race-engine.js?v=20261126-3';
 import { MEMBER_HISTORY_LIMIT, closeVacancy, drawMemberChange, fillSeat, inOffice, isSeatPerson, leaveSeat, moveSeat, newMember, normalizeSeatPerson, openVacancy, partsWithGuests, rosterInSync, rosterPeople, rosterSeats, seatOf, syncRoster, vacanciesOf, withMemberEntry } from './seat-roster.js?v=20261126-3';
 
@@ -442,7 +445,21 @@ function prepareState(input) {
   // The President of the Republic: the term in office and the next election (older saves find the current term).
   const presidency = normalizePresidency(raw.presidency, { date: base.clock.currentDate, seed: seedOf({ ...base, game }) });
   const prepared = { ...base, game, world, society, national, presidency, parliament: withCapital(parliament, game), local: migrateLocal(raw.local, society), races: { version: 2, items: Array.isArray(raw.races?.items) ? raw.races.items : [], archive: Array.isArray(raw.races?.archive) ? raw.races.archive : [] } };
-  const looked = { ...prepared, dataset: { ...prepared.dataset, politicians: (prepared.dataset.politicians ?? []).map(person => withPlayerLook(normalizeSeatPerson(person), prepared.career?.playerId)) } };
+  // Saves of the first versions kept technical labels as names for the assessors of the councils and the leaders of the committees («Assessore (figura simulata) · Lista»): the name they should have, from a stable key.
+  // (only those placeholders; every other name — and every real politician — is left as it is)
+  const fixIdentities = state => {
+    const institutions = (state.local?.institutions ?? []).map(inst => {
+      const exec = inst.executive;
+      if (!exec) return inst;
+      const members = (exec.members ?? []).map(member => isPlaceholderName(member.label) ? { ...member, label: humanLabel(member.label, `${inst.kind}|${inst.name}|${member.portfolio}`, { region: inst.region ?? null }) } : member);
+      const label = isPlaceholderName(exec.label) ? humanLabel(exec.label, `${inst.kind}|${inst.name}|guida`, { region: inst.region ?? null }) : exec.label;
+      return members.some((m, i) => m !== exec.members[i]) || label !== exec.label ? { ...inst, executive: { ...exec, label, members } } : inst;
+    });
+    const committees = state.game?.party?.org?.committees;
+    if (committees?.some(item => isPlaceholderName(item.leader?.label))) state.game.party.org.committees = committees.map(item => isPlaceholderName(item.leader?.label) ? { ...item, leader: { ...item.leader, label: humanLabel(item.leader.label, `${item.id}|responsabile`, { region: item.region }) } } : item);
+    return institutions.some((inst, i) => inst !== state.local.institutions[i]) ? { ...state, local: { ...state.local, institutions } } : state;
+  };
+  const looked = fixIdentities({ ...prepared, dataset: { ...prepared.dataset, politicians: (prepared.dataset.politicians ?? []).map(person => withPlayerLook(normalizeSeatPerson(person), prepared.career?.playerId)) } });
   // Saves written before the fix of the double count of «Altri» (result-migration.js): repaired only when the old rule is proved, with the original votes kept and a copy of the whole save set aside first.
   // Saves with a campaign still running for a candidacy the party had already excluded (the old rule kept the player in the race until the vote): closed now, with the same record.
   if (looked.campaign?.status === 'active' && looked.campaign.nomination?.status === 'excluded' && looked.career) return closeExcludedCampaign(looked, excludeFromRace(deepCopy(looked.campaign), 'Il partito non ha confermato la candidatura (chiusura applicata al salvataggio).'));
@@ -665,7 +682,7 @@ function gameEnv(s) {
   // The party's estimated share in every region (national share and the regional offset of the simulated polls).
   const force = s.world?.parties?.find(item => item.isPlayer);
   const regionalShares = force && row ? Object.fromEntries(Object.entries(force.regional ?? {}).map(([region, offset]) => [region, Math.max(0, row.share + offset)])) : {};
-  return { career: s.career, offices: s.dataset.offices, campaign: s.campaign, player: playerOf(s), currentDate: s.clock.currentDate, institutions: s.local?.institutions ?? [], standingFloors: standingFloorsOf(s), presidency: s.presidency?.incumbent ? { kind: s.presidency.incumbent.kind, credit: s.presidency.incumbent.credit ?? 0 } : null, pollShare: row?.share ?? null, pollDelta: row?.delta ?? 0, pollTrend: pollTrendOf(s), regionalShares, mood: s.society ? societyMood(s.society) : 50, signals: worldSignalsFor(s), localRounds: s.world?.localCalendar?.rounds ?? null };
+  return { verifyCommitment: commitmentVerifier(s), career: s.career, offices: s.dataset.offices, campaign: s.campaign, player: playerOf(s), currentDate: s.clock.currentDate, institutions: s.local?.institutions ?? [], standingFloors: standingFloorsOf(s), presidency: s.presidency?.incumbent ? { kind: s.presidency.incumbent.kind, credit: s.presidency.incumbent.credit ?? 0 } : null, pollShare: row?.share ?? null, pollDelta: row?.delta ?? 0, pollTrend: pollTrendOf(s), regionalShares, mood: s.society ? societyMood(s.society) : 50, signals: worldSignalsFor(s), localRounds: s.world?.localCalendar?.rounds ?? null };
 }
 // Where the player lives: region, comune and the ISTAT unit (province or metropolitan city) of the comune.
 function homePlace(s) {
@@ -4437,7 +4454,8 @@ function promisePowerOf(s) {
     const seat = Boolean(s.parliament?.player?.groupId) || localSeats.length > 0;
     const majority = playerInMajority(s.parliament) || isPrimeMinister(s.parliament) || localSeats.some(item => item.executive?.leader === 'player' || item.playerInMajority === true || item.side === 'maggioranza');
     const alliance = s.world?.parties && s.game?.party ? (s.world.alliances ?? []).find(item => item.withPlayer && (item.partyIds?.length ?? 0) >= 2) : null;
-    return { executive, seat, majority, independent: !s.game?.party, allies: Boolean(alliance) };
+    const profile = powerProfile(s);
+    return { executive: executive && (profile.premier || profile.executiveAreas.length > 0), areas: profile.executiveAreas, seat, majority, independent: !s.game?.party, allies: Boolean(alliance) };
   } catch { return null; }
 }
 // The staff that takes the ballots when the player delegates (the setting «Votazioni delegate allo staff»): only the votes that do not decide anything big. A confidence vote, a bill of the player's own and
@@ -4919,7 +4937,7 @@ export const store = {
     // the topics with a commitment still open (what was promised at an earlier encounter of this kind comes back to be accounted for)
     const priorFamilies = [...new Set((game.flags?.sceneLog ?? []).filter(item => item.key === key && (item.commits ?? []).some(commit => commit.due > game.week.index)).map(item => item.family))];
     let scene = module.createActivityScene({
-      ...context, priorFamilies, situation: module.sceneSituation({ sceneKey: key, activityId, sit, game, activity, refs: { promise: context.promises?.[0]?.label ?? '' } }),
+      ...context, priorFamilies, situation: module.sceneSituation({ sceneKey: key, activityId, sit, game, activity, power: powerProfile(state), refs: { promise: context.promises?.[0]?.label ?? '' } }),
       id, seed: `${state.career.id ?? 'carriera'}|${id}`, sceneKey: key, activityId, target, variant, player: { name: player?.displayName ?? 'Tu', tag: studioTags(state).player }, playerAvatar: avatarOf(player),
       stats: { competence: (playerStat(state, 'experience') + playerStat(state, 'influence')) / 2, charisma: (playerStat(state, 'notoriety') + playerStat(state, 'reputation')) / 2, reputation: playerStat(state, 'reputation') },
       recent, prefer: activityId === 'cittadini' && SEGMENT_FAMILY[target] ? SEGMENT_FAMILY[target] : (priorFamilies.find(family => family !== recent.at(-1)) ?? null), date: state.clock.currentDate,
@@ -5040,6 +5058,13 @@ export const store = {
   },
   // ---------- reminders of the promises ----------
   // What the player can promise from his role (the three commitments and which of them the role allows), for the programme page.
+  // What the offices of the player allow him to promise, announce, fund or order (powers.js): the profile, the commitments he can take and the one a role may NOT take (with the reason and the alternative).
+  powerProfile() { return state.game ? powerProfile(state) : null; },
+  commitmentMenu(area = null) { return state.game ? commitmentMenuOf(powerProfile(state), { area }) : []; },
+  commitmentGate(type, area = null) { return commitmentGateOf(state.game ? powerProfile(state) : null, type, { area }); },
+  commitmentVoice(type, subject) { return commitmentVoiceOf(state.game ? powerProfile(state) : null, type, { subject }); },
+  commitmentAgenda() { return state.game ? commitmentAgendaOf(state) : { open: [], closed: [], late: 0, near: 0, kept: 0, broken: 0, total: 0 }; },
+  commitmentRegistry() { return state.game ? commitmentRegistryOf(state) : []; },
   promiseFeasibility(scope = 'candidato') { return state.game ? promiseFeasibilityOf(promisePowerOf(state), { scope }) : null; },
   promiseReminders() { return state.game ? dueReminders(state.game, { week: state.game.week.index }).items : []; },
   markPromisesReminded() {

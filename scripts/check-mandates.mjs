@@ -14,7 +14,7 @@ const { playerRoles } = await module('src/core/roles.js');
 const { careerLevelLabel } = await module('src/data/regions.js');
 const { mandatePlace } = await module('src/ui/election-report.js');
 const { renderInstitutions } = await module('src/ui/local-mode.js');
-const { renderTerritoriesPage } = await module('src/ui/society-mode.js');
+const { renderAdministrationsPage: renderTerritoriesPage } = await module('src/ui/society-mode.js');   // the mandates live in «Le mie amministrazioni» (the country page does not manage them)
 const { renderHeadquarters } = await module('src/ui/game-mode.js');
 const E = await module('src/core/local-engine.js');
 const FDI = 'party-registro-p1-2014-04-ir';
@@ -70,7 +70,7 @@ const lines = [];
 // One mandate and one section are shown at a time: the controls are looked for across the sections of the mandate.
 const SECTIONS = ['panoramica', 'azioni', 'proteste', 'obiettivi', 'bilancio', 'opere', 'territorio', 'atti', 'cronologia'];
 // «Territori e cittadini» shows one level at a time: each mandate is in the section of its own level (the European Parliament in the national picture)
-const LEVEL_OF = { comune: 'comune', provincia: 'provincia', regione: 'regione', europa: 'nazionale' };
+const LEVEL_OF = { comune: 'comune', provincia: 'provincia', regione: 'regione', europa: 'europa' };
 function ui(s, kind, { present = [], absent = [] } = {}) {
   const anchor = `istituzione-${active(s, kind).id}`; // each institution has its own anchor (its id)
   assert.ok(renderTerritoriesPage(s, { localInst: kind, level: LEVEL_OF[kind] }).includes(`id="${anchor}"`), `Territori: la scheda ${kind} è nella pagina`);

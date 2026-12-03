@@ -15,6 +15,7 @@ import { createMandate, setMandateStatus, staffWeek, updateMandate } from './sta
 import { beginOperation, book, buyInvestment, contributeToParty, createFinance, depositElectionFund, depositReserve, hasAsset, normalizeFinance, releaseReserve, requestPartyFunds, settleFinanceWeek, settleOperations, settleTransfers, supporterIncome, treasuryOperation } from './finance-engine.js?v=20261126-3';
 import { startPartyOp, settlePartyOps } from './party-treasury-ops.js?v=20261126-3';
 import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261126-3';
+import { identityOf } from './identity.js?v=20261126-3';
 import { addMembers, advanceOrganization, allocateCurrentPortfolios, applyOrgEffects, createOrganization, isPartyLeader, normalizeCurrentProfiles, normalizeOrganization, rememberCurrent, treasuryBook } from './organization-engine.js?v=20261126-3';
 import { advanceContacts, changeContact, contactLabel } from './contacts-engine.js?v=20261126-3';
 import { HARD_CATEGORIES, difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261126-3';
@@ -528,7 +529,7 @@ function schedule(game, later, origin) {
     existing.origin = existing.origin ?? origin;
     return existing;
   }
-  const item = { id: uniqueId(game.pending, `seguito-${game.week.index}-${(game.pending ?? []).length}-${game.rngState % 9973}`), dueWeek, madeWeek: game.week.index, hint: later.hint ?? later.label ?? 'Esito in arrivo', label: later.label ?? 'Esito', chance: later.chance ?? 1, effects: later.effects ?? null, outcomes: later.outcomes ?? null, memory: later.memory ?? null, origin, causes, mergeKey, cascade: later.cascade ?? null, source: SIM };
+  const item = { id: uniqueId(game.pending, `seguito-${game.week.index}-${(game.pending ?? []).length}-${game.rngState % 9973}`), dueWeek, madeWeek: game.week.index, hint: later.hint ?? later.label ?? 'Esito in arrivo', label: later.label ?? 'Esito', chance: later.chance ?? 1, effects: later.effects ?? null, outcomes: later.outcomes ?? null, memory: later.memory ?? null, commitment: later.commitment ?? null, origin, causes, mergeKey, cascade: later.cascade ?? null, source: SIM };
   game.pending = [...(game.pending ?? []), item];
   return item;
 }
@@ -539,7 +540,14 @@ function resolvePending(ctx, env, date, lines) {
     let tone = 'neutral';
     let title = item.label;
     if (item.outcomes) {
-      const outcome = pickOutcome(game, item.outcomes);
+      // A commitment of the player is verified on what he really did (env.verifyCommitment: commitments.js), not drawn: its outcome is the «kept» or the «broken» one; a commitment that is late gets two more weeks, once.
+      const check = item.commitment && typeof env?.verifyCommitment === 'function' ? env.verifyCommitment(item, game.week.index) : null;
+      if (check?.state === 'ritardata' && !item.extended) { item.extended = true; item.dueWeek = game.week.index + 2; item.commitment = { ...item.commitment, late: true }; continue; }
+      const outcome = check ? (check.state === 'mantenuta' || check.state === 'parziale' ? item.outcomes[0] : item.outcomes[item.outcomes.length - 1]) : pickOutcome(game, item.outcomes);
+      if (item.commitment) {
+        const state = check ? check.state : outcome === item.outcomes[0] ? 'mantenuta' : 'non-mantenuta';
+        game.commitmentLog = [{ id: item.id, label: item.label, ...item.commitment, state, why: check?.why ?? null, madeWeek: item.madeWeek, dueWeek: item.dueWeek, settledWeek: game.week.index }, ...(game.commitmentLog ?? [])].slice(0, 80);
+      }
       title = `${item.label}: ${outcome.label}`;
       applyEffects(ctx, outcome.effects, null, itemLines, { date, source: item.origin });
       if (outcome.memory) remember(game, { date, ...outcome.memory, text: fill(outcome.memory.text ?? '', { memory: item.origin }) });
@@ -1279,7 +1287,7 @@ function handleSpecial(ctx, env, special, item, lines, specials, choice = {}) {
     const committee = game.party?.org?.committees?.find(entry => entry.id === item.params.committeeId);
     if (committee && committee.status !== 'dissoluzione') {
       if (special === 'committee-rescue') { committee.organization = Math.round(clamp(committee.organization + 12)); committee.loyalty = Math.round(clamp(committee.loyalty + 10)); committee.lastVisitWeek = game.week.index; lines.push(`Il comitato di ${committee.name} riparte: organizzazione ${committee.organization}, fedeltà ${committee.loyalty}.`); }
-      else if (special === 'committee-commissar') { committee.leader = { label: 'Commissario (figura simulata nominata dalla segreteria)', currentId: null, player: false, since: game.week.index }; committee.loyalty = 75; committee.status = 'crisi'; committee.statusSince = game.week.index; lines.push(`La segreteria commissaria il comitato di ${committee.name}: il controllo torna, qualche malumore resta.`); if (game.party.org) game.party.org.cohesion = Math.round(clamp(game.party.org.cohesion - 2)); }
+      else if (special === 'committee-commissar') { committee.leader = { label: identityOf(`${committee.id}|commissario|${game.week.index}`, { region: committee.region }).displayName, role: 'Commissario', currentId: null, player: false, since: game.week.index }; committee.loyalty = 75; committee.status = 'crisi'; committee.statusSince = game.week.index; lines.push(`La segreteria commissaria il comitato di ${committee.name}: il controllo torna, qualche malumore resta.`); if (game.party.org) game.party.org.cohesion = Math.round(clamp(game.party.org.cohesion - 2)); }
       else { committee.loyalty = Math.round(clamp(committee.loyalty - 6)); lines.push(`Il comitato di ${committee.name} resta da solo: la fedeltà a te cala.`); }
     }
   } else if (special.startsWith('committee-local-')) {

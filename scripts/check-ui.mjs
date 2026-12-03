@@ -489,10 +489,11 @@ assert.ok(!page.includes('data-world-alliance') && page.includes('Alleanze e rot
   const europe = store.getState().local.institutions.find(item => item.status === 'active' && item.kind === 'europa');
   assert.ok(home.includes(`data-scroll="istituzione-${europe.id}"`), 'La Home porta anche al Parlamento europeo');
   page = await goto('territori');
-  page = await click({ territoryLevel: 'nazionale' });   // (Territori is by level: Europe is in the national picture, its card is there with no selector when it is the only one)
+  page = await click({ territoryLevel: 'europa' });   // (Territori = «Le mie amministrazioni»: one tab for each mandate held; the European Parliament is one of them)
   assert.ok(page.includes(`id="istituzione-${europe.id}"`) && page.includes('Le tue commissioni') && page.includes('data-ep-role') && page.includes('data-ep-committee-form') && clean(page), 'Territori: Parlamento europeo con le sue commissioni');
   const seats = store.getState().local.institutions.filter(item => item.status === 'active');
-  if (seats.length > 1) assert.ok(['comune', 'provincia', 'regione', 'nazionale'].every(level => page.includes(`data-territory-level="${level}"`)), 'Con più istituzioni, i livelli (Comune, Provincia, Regione, Quadro nazionale) in cima alla pagina: ogni mandato sta nel suo livello');
+  if (seats.length > 1) assert.ok(seats.every(seat => page.includes(`data-territory-level="${seat.kind}"`)), 'Con più istituzioni, un livello per ogni mandato in cima alla pagina «Le mie amministrazioni»');
+  { const country = await goto('paese'); assert.ok(['comune', 'provincia', 'regione', 'nazionale'].every(level => country.includes(`data-territory-level="${level}"`)) && !country.includes('data-ep-committee-form'), 'Cittadini e paese: i quattro livelli dei dati e nessuna gestione del mandato'); page = await goto('territori'); page = await click({ territoryLevel: 'europa' }); }
   const seat = store.getState().local.institutions.find(item => item.kind === 'europa' && item.status === 'active');
   await click({ epRole: '', instId: seat.id });
   assert.match(store.getState().ui.toast ?? '', /più lavoro in commissione/, 'Senza lavoro in commissione niente incarichi: il gioco lo spiega');
@@ -550,7 +551,7 @@ assert.ok(!page.includes('data-world-alliance') && page.includes('Alleanze e rot
     const apBefore = JSON.stringify(store.getState().game.resources);
     store.chooseRaceCandidate(firstRace.id, { kind: 'simulation' }, { politicians: realData.realDatabase.politicians ?? [], groups: realData.realDatabase.parliamentaryGroups ?? [] });
     const chosen = await click({ sectionTab: 'elezioni', sectionTabValue: 'candidatura' });
-    assert.ok(chosen.includes('Candidato scelto') && chosen.includes('Figura simulata') && chosen.includes('radicamento') && clean(chosen), 'Scelto il candidato, la corsa lo mostra con il suo radicamento.');
+    assert.ok(chosen.includes('Candidato scelto') && chosen.includes('Nuovo candidato') && chosen.includes('radicamento') && clean(chosen), 'Scelto il candidato, la corsa lo mostra con il suo radicamento.');
     assert.equal(store.getState().clock.currentDate, dayBefore, 'Scegliere il candidato non fa passare i giorni.');
     assert.equal(JSON.stringify(store.getState().game.resources), apBefore, 'Né consuma punti azione o risorse.');
   }

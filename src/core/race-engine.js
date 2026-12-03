@@ -4,6 +4,7 @@
 // Pure functions on plain data: the store gives them the calendar, the people and the state of the game, and keeps what they return.
 // Everything made here is simulation: the territories and the dates come from the real calendar of the votes, the candidates and the results are
 // simulated (a real politician stays real, his candidacy is not); a new figure is a person of the simulation, never a real one.
+import { identityOf, isPlaceholderName } from './identity.js?v=20261126-3';
 import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261126-3';
 import { RACE_LEVELS, RACE_ROLES, RACE_RULES } from '../data/simulation/race-rules.js?v=20261126-3';
 import { advanceDays, nextMunicipalVote, nextProvincialVote, nextRegionalVote } from './time.js?v=20261126-3';
@@ -224,7 +225,7 @@ export function candidateOptions({ race, items = [], today, player = null, cadre
   const top = ranked.slice(0, RACE_RULES.maxPoliticians);
   const chosen = race.candidacy?.kind === 'politician' ? ranked.find(item => item.id === race.candidacy.personId) : null;
   out.politicians = chosen && !top.includes(chosen) ? [...top, chosen] : top;
-  out.simulation = { kind: 'simulation', id: null, label: `Nuova figura simulata · ${race.territory.name}`, source: 'simulation', rooting: rooted({ region: race.territory.region, municipality: race.territory.kind === 'comune' ? race.territory.name : null, provinceCode: race.territory.provinceCode }), available: true, reason: null };
+  out.simulation = { kind: 'simulation', id: null, label: identityOf(`gara|${race.id}|candidato`, { region: race.territory.region ?? null }).displayName, source: 'simulation', rooting: rooted({ region: race.territory.region, municipality: race.territory.kind === 'comune' ? race.territory.name : null, provinceCode: race.territory.provinceCode }), available: true, reason: null };
   // every person comes with the profile the leader compares (simulated values, deterministic: see candidateProfile)
   if (out.player) out.player.profile = candidateProfile(out.player, { race, stats: playerStats });
   for (const list of [out.cadres, out.politicians]) for (const item of list) item.profile = candidateProfile(item, { race, training });
@@ -300,8 +301,8 @@ export function chooseCandidate(items, raceId, choice, ctx) {
   } else if (choice.kind === 'simulation') {
     const id = idOfSimulation(ctx.career.id, race.id);
     const already = (ctx.people ?? []).find(item => item.id === id);
-    const ordinal = (ctx.people ?? []).filter(item => item.source === SIM && item.region === race.territory.region && /^Candidato simulato/.test(item.displayName ?? '')).length + 1;
-    const label = already?.displayName ?? `Candidato simulato n. ${ordinal} · ${race.territory.name}`;
+    const identity = identityOf(`gara|${race.id}|candidato`, { region: race.territory.region ?? null });
+    const label = already?.displayName && !isPlaceholderName(already.displayName) ? already.displayName : identity.displayName;
     person = already ? null : simulatedPerson({ id, label, region: race.territory.region, municipality: race.territory.kind === 'comune' ? race.territory.name : null, partyId: ctx.career.partyId, date: ctx.today });
     chosen = { ...options.simulation, label, id, personId: id, personRef: { collection: 'politicians', id, source: SIM } };
   } else throw new Error('Scelta non riconosciuta.');

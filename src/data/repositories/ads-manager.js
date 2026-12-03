@@ -14,7 +14,7 @@ export function interruptible(state) {
   return Boolean(state.night || state.scene || state.campaign || state.vote || state.floor || state.wizard || state.ui?.outcome);
 }
 
-export function createAdsManager({ adapter, autoAdsSuppressed = () => false, bannerDelayMs = 0, random = Math.random, storage = globalThis.localStorage, now = () => Date.now(), policy = INTERSTITIAL, pages = BANNER_PAGES, bannerMinGapMs = 0, bannerMaxSessionMs = Infinity, bannerOpTimeoutMs = 8_000, bannerRetryMs = 30_000, setTimer = (fn, ms) => globalThis.setTimeout(fn, ms), clearTimer = id => globalThis.clearTimeout(id) } = {}) {
+export function createAdsManager({ adapter, autoAdsSuppressed = () => false, bannerDelayMs = 0, random = Math.random, mrecPages = [], mrecPolicy = { delayMs: 10_000, minGapMs: 90_000, maxSessionMs: 120_000, perDay: 20 }, storage = globalThis.localStorage, now = () => Date.now(), policy = INTERSTITIAL, pages = BANNER_PAGES, bannerMinGapMs = 0, bannerMaxSessionMs = Infinity, bannerOpTimeoutMs = 8_000, bannerRetryMs = 30_000, setTimer = (fn, ms) => globalThis.setTimeout(fn, ms), clearTimer = id => globalThis.clearTimeout(id) } = {}) {
   // Storage availability is PROBED: a storage that throws (private mode, quota, blocked) means the persistent cooldown cannot be trusted, and the safe fallback below applies.
   let storageOk = true;
   const load = () => { try { const data = JSON.parse(storage?.getItem(KEY) ?? 'null'); return data && typeof data === 'object' ? data : {}; } catch { storageOk = false; return {}; } };
@@ -102,6 +102,50 @@ export function createAdsManager({ adapter, autoAdsSuppressed = () => false, ban
     if (!out.ok || adapter?.isBannerShown?.() === true) hidePending = true;   // an answer that never came may still put it up: it is taken down on the next check
     return false;
   };
+  // ---- MREC (300 x 250) ------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  // A reading page of the list (`mrecPages`) opens a space of its own at its end (`slot.open()`), the native view is put exactly there and follows it while the page scrolls (`slot.rect()`), and is taken away
+  // when the page changes, a moment that must not be interrupted begins, Ad-Free is on, or its maximum stay is over. Limits: it comes `delayMs` after the page opened, never less than `minGapMs` after the previous
+  // one, at most `perDay` a day, one request per session. `slot` = { open(): Promise<rect|null>, rect(): rect|null, close() }; rect = { x, y, width, height, visible }.
+  const mrecRules = () => (typeof mrecPolicy === 'function' ? mrecPolicy() : mrecPolicy);
+  const mrec = { state: 'idle', page: null, since: 0, shownAt: 0, endedAt: clampPast(memory.mrecEndedAt, boot), failedAt: 0, busy: false, slot: null };
+  const endMrec = async t => {
+    const slot = mrec.slot; mrec.slot = null;
+    await call(adapter.hideMrec);
+    try { slot?.close?.(); } catch { /* the page is gone */ }
+    Object.assign(mrec, { state: 'idle', since: 0, shownAt: 0, endedAt: t, page: null });
+    write({ mrecEndedAt: t });
+  };
+  const syncMrecNow = async ({ page, blocked = false, slot = null } = {}) => {
+    const t = now(), rules = mrecRules();
+    const on = Boolean(slot && formatOn('mrec') && !autoAdsSuppressed() && page && mrecPages.includes(page) && !blocked);
+    if (mrec.state === 'shown') {
+      const rect = on && page === mrec.page && t - mrec.shownAt < rules.maxSessionMs ? mrec.slot?.rect?.() ?? slot.rect?.() : null;
+      if (!rect) { await endMrec(t); return false; }
+      mrec.slot = slot;   // (the page may have been drawn again: the new slot is the one that follows the view)
+      await call(adapter.moveMrec, rect);
+      return true;
+    }
+    if (!on) { mrec.since = 0; return false; }
+    if (mrec.page !== page || !mrec.since) { mrec.page = page; mrec.since = t; }
+    if (mrec.busy || t - mrec.since < rules.delayMs) return false;
+    if (mrec.endedAt && t - mrec.endedAt < rules.minGapMs) return false;
+    if (mrec.failedAt && t - mrec.failedAt < Math.max(30_000, rules.minGapMs / 3)) return false;   // no request storm after a failure
+    if ((memory.mrecDay === dayOf(t) ? memory.mrecToday ?? 0 : 0) >= rules.perDay) return false;
+    mrec.busy = true;
+    try {
+      const prepared = await call(adapter.prepareMrec);
+      if (!(prepared.ok && prepared.value === true)) { mrec.failedAt = now(); return false; }   // nothing loaded: the space is never opened (no empty box)
+      const rect = await slot.open();
+      if (!rect) { mrec.failedAt = now(); try { slot.close?.(); } catch { /* ignored */ } return false; }
+      const shown = await call(adapter.showMrec, rect);
+      if (!(shown.ok && shown.value === true)) { mrec.failedAt = now(); try { slot.close?.(); } catch { /* ignored */ } await call(adapter.hideMrec); return false; }
+      Object.assign(mrec, { state: 'shown', shownAt: now(), slot, failedAt: 0 });
+      const today = dayOf(now());
+      write({ mrecDay: today, mrecToday: (memory.mrecDay === today ? memory.mrecToday ?? 0 : 0) + 1 });
+      return true;
+    } finally { mrec.busy = false; }
+  };
+  let mrecChain = Promise.resolve(false);
   // Calls land here one after the other. The chain NEVER stays rejected: a failure of one link cannot stop the next.
   let bannerChain = Promise.resolve(false);
   const enqueue = task => (bannerChain = bannerChain.then(async () => { try { return await task(); } catch { return false; } }));
@@ -109,6 +153,9 @@ export function createAdsManager({ adapter, autoAdsSuppressed = () => false, ban
     // Safe to call as often as wanted (every render, every few seconds, a return from the background): it only talks to the adapter when
     // the wanted/shown state changes, when the session has run past its maximum length, or when a hide is owed.
     syncBanner(opts) { lastOpts = opts ?? {}; return enqueue(() => syncBannerNow(lastOpts)); },
+    // The MREC follows the same single rule as the banner and has its own queue: safe to call on every render, scroll and timer tick.
+    syncMrec(opts) { return (mrecChain = mrecChain.then(async () => { try { return await syncMrecNow(opts ?? {}); } catch { return false; } })); },
+    mrecState: () => ({ state: mrec.state, page: mrec.page, endedAt: mrec.endedAt }),
     bannerState: () => ({ shown: bannerShown, shownAt: bannerShownAt, endedAt: bannerEndedAt, hidePending, persistent: storageOk }),
     // Called when the player closes a week. Returns true if an interstitial was shown.
     async onWeekClosed(state) {

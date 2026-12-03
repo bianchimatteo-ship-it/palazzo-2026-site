@@ -8,6 +8,14 @@ export interface ConsentResult {
     /** `true` when the user must be offered a way to change the choice (privacy options form). */
     privacyOptionsRequired: boolean;
 }
+/** Where the MREC goes: the rectangle (CSS px = dp/pt, relative to the page's viewport) of the space the page opened for it. `visible: false` while that space is not completely on screen. */
+export interface MrecRect {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    visible?: boolean;
+}
 export interface AppodealAdsPlugin {
     /** Consent first (no ad request happens before it): updates the consent information and shows Appodeal's form only when it is required. */
     requestConsent(options: {
@@ -44,6 +52,19 @@ export interface AppodealAdsPlugin {
         shown: boolean;
         code?: string;
     }>;
+    /** MREC (300 x 250): asks the provider for one and resolves `ready` only when it has an ad (nothing is shown yet). */
+    prepareMrec(): Promise<{
+        ready: boolean;
+        code?: string;
+    }>;
+    /** Puts the loaded MREC exactly on `rect`, above the page, over nothing else. */
+    showMrec(rect: MrecRect): Promise<{
+        shown: boolean;
+        code?: string;
+    }>;
+    /** Follows the page (scroll, resize, orientation). */
+    moveMrec(rect: MrecRect): Promise<void>;
+    hideMrec(): Promise<void>;
     hideBanner(): Promise<void>;
     /** The privacy options form, when `privacyOptionsRequired`. */
     showPrivacyOptions(): Promise<ConsentResult | void>;

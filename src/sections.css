@@ -2353,3 +2353,20 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 /* the small indicators of a committee: the label may take two lines (never cut with «…»), the values stay aligned */
 .cm-mini { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); } .cm-mini small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; min-height: 2.5em; display: flex; align-items: flex-end; }
 .cm-mini .cm-mini-lead small { min-height: 0; display: block; }
+
+/* ---------- Agenda degli impegni (Carriera › Impegni) ---------- */
+.commitments-page { display: grid; gap: 14px; }
+.cm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; }
+.cm-tile { display: grid; gap: 4px; padding: 12px 14px; min-height: 76px; align-content: center; }
+.cm-tile strong { font-size: 1.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cm-list, .cm-powers { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.cm-row { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; background: rgba(255, 255, 255, .03); }
+.cm-row[data-commitment-state="ritardata"] { border-color: rgba(214, 150, 70, .55); }
+.cm-head { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.cm-meta, .cm-next { margin: 0; color: var(--muted, #9db0a5); font-size: .88rem; overflow-wrap: anywhere; }
+.cm-next b { color: var(--gold, #c8a95a); }
+.cm-history { margin: 0; padding-left: 18px; color: var(--muted, #9db0a5); font-size: .84rem; }
+.cm-row .secondary-button { justify-self: start; }
+.cm-power { padding: 8px 12px; border-left: 3px solid rgba(255, 255, 255, .12); font-size: .9rem; overflow-wrap: anywhere; }
+.cm-power.is-ok { border-left-color: #3f8f64; }
+.cm-power.is-no { border-left-color: rgba(214, 150, 70, .7); }

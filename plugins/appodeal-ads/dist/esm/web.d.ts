@@ -24,6 +24,16 @@ export declare class AppodealAdsWeb implements AppodealAdsPlugin {
         code: string;
     }>;
     hideBanner(): Promise<void>;
+    prepareMrec(): Promise<{
+        ready: boolean;
+        code: string;
+    }>;
+    showMrec(): Promise<{
+        shown: boolean;
+        code: string;
+    }>;
+    moveMrec(): Promise<void>;
+    hideMrec(): Promise<void>;
     showPrivacyOptions(): Promise<{
         canRequestAds: boolean;
         status: string;

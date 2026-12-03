@@ -11,9 +11,9 @@ const cfg = await import(new URL(`src/data/ads-config.js?v=${build}&kill=1`, ROO
 let n = 0; const ok = name => { n++; console.log(`  ok  ${name}`); };
 
 // ---- the block: only «off» survives ----
-assert.deepEqual(cfg.appodealKillSwitch(null), { enabled: true, rewarded: { enabled: true }, banner: { enabled: true }, interstitial: { enabled: true } }); ok('no setting: nothing is switched off');
+assert.deepEqual(cfg.appodealKillSwitch(null), { enabled: true, rewarded: { enabled: true }, banner: { enabled: true }, interstitial: { enabled: true }, mrec: { enabled: true } }); ok('no setting: nothing is switched off');
 for (const bad of ['x', 42, [], '{', true]) assert.deepEqual(cfg.appodealKillSwitch(bad), cfg.appodealKillSwitch(null)); ok('a malformed setting switches nothing off (and never throws)');
-assert.deepEqual(cfg.appodealKillSwitch({ mode: 'off' }), { enabled: false, mode: 'off', rewarded: { enabled: true }, banner: { enabled: true }, interstitial: { enabled: true } }); ok('mode off is the master switch');
+assert.deepEqual(cfg.appodealKillSwitch({ mode: 'off' }), { enabled: false, mode: 'off', rewarded: { enabled: true }, banner: { enabled: true }, interstitial: { enabled: true }, mrec: { enabled: true } }); ok('mode off is the master switch');
 assert.equal(cfg.appodealKillSwitch({ enabled: false }).mode, 'off');
 const one = cfg.appodealKillSwitch({ banner: { enabled: false } }); assert.deepEqual([one.banner.enabled, one.interstitial.enabled, one.rewarded.enabled, one.enabled], [false, true, true, true]); ok('a single format can be switched off');
 assert.equal(cfg.appodealKillSwitch({ rewardPoints: 0.2 }).rewardPoints, 0.2); assert.equal(cfg.appodealKillSwitch({ rewardPoints: 9 }).rewardPoints, undefined); ok('the reward is held to its limits');
@@ -21,9 +21,11 @@ assert.equal(cfg.appodealKillSwitch({ rewardPoints: 0.2 }).rewardPoints, 0.2); a
 const turnedOn = cfg.appodealKillSwitch({ mode: 'production', enabled: true, banner: { enabled: true }, appKey: 'ffffffffffffffffffffffffffffffffffffffffffffffff' }); assert.equal(turnedOn.appKey, undefined); assert.equal(turnedOn.mode, undefined); ok('the block carries no key and no mode other than off');
 
 // ---- what the app makes of it ----
-const prod = cfg.resolveAppodeal(null, 'production'); assert.deepEqual([prod.rewarded.enabled, prod.banner.enabled, prod.interstitial.enabled], [true, true, true]); assert.equal(prod.mrec, undefined);
-const killed = cfg.resolveAppodeal({ appodeal: cfg.appodealKillSwitch({ mode: 'off' }) }, 'production'); assert.deepEqual([killed.enabled, killed.rewarded.enabled, killed.banner.enabled, killed.interstitial.enabled, killed.mode, killed.appKey], [false, false, false, false, 'off', null]); ok('app: the master switch turns every format off (and no SDK key is handed out)');
+const prod = cfg.resolveAppodeal(null, 'production'); assert.deepEqual([prod.rewarded.enabled, prod.banner.enabled, prod.interstitial.enabled], [true, true, true]); assert.equal(prod.mrec.enabled, true);
+const killed = cfg.resolveAppodeal({ appodeal: cfg.appodealKillSwitch({ mode: 'off' }) }, 'production'); assert.deepEqual([killed.enabled, killed.rewarded.enabled, killed.banner.enabled, killed.interstitial.enabled, killed.mrec.enabled, killed.mode, killed.appKey], [false, false, false, false, false, 'off', null]); ok('app: the master switch turns every format off (and no SDK key is handed out)');
 const noBanner = cfg.resolveAppodeal({ appodeal: cfg.appodealKillSwitch({ banner: { enabled: false } }) }, 'production'); assert.deepEqual([noBanner.banner.enabled, noBanner.interstitial.enabled, noBanner.rewarded.enabled, noBanner.enabled], [false, true, true, true]); ok('app: one format switched off, the others stay');
+const noMrec = cfg.resolveAppodeal({ appodeal: cfg.appodealKillSwitch({ mrec: { enabled: false } }) }, 'production'); assert.deepEqual([noMrec.mrec.enabled, noMrec.banner.enabled, noMrec.interstitial.enabled, noMrec.rewarded.enabled], [false, true, true, true]);
+for (const platform of ['android', 'ios']) { const r = cfg.resolveAppodeal(null, 'test', platform); assert.equal(r.mrec.enabled, true); assert.equal(cfg.resolveAppodeal({ appodeal: { mrec: { enabled: false } } }, 'test', platform).mrec.enabled, false); } ok('app: the MREC has its own switch, on both platforms');
 const noReward = cfg.resolveAppodeal({ appodeal: cfg.appodealKillSwitch({ rewarded: { enabled: false } }) }, 'production'); assert.deepEqual([noReward.rewarded.enabled, noReward.banner.enabled], [false, true]); ok('app: the rewarded switched off alone');
 assert.equal(cfg.resolveAppodeal({ appodeal: { mode: 'production', rewarded: { enabled: true } } }, 'off').enabled, false); assert.equal(cfg.resolveAppodeal({ appodeal: { mode: 'production' } }, 'test').mode, 'test'); ok('app: a remote answer can never turn on a format or the production mode');
 assert.equal(cfg.resolveAppodeal(undefined, 'production').enabled, true); assert.equal(cfg.resolveAppodeal({ ok: true, android: {}, ios: {} }, 'production').enabled, true); ok('app: no `appodeal` block (an old Worker, an offline answer) switches nothing off');

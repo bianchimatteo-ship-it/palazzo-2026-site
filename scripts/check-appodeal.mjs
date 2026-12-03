@@ -26,7 +26,7 @@ assert.equal(resolveAppodeal({ appodeal: { mode: 'live' } }).testing, true, 'Un 
 assert.equal(resolveAppodeal({ appodeal: { mode: 'off' } }).enabled, false, 'Interruttore remoto: spegne tutto.'); assert.equal(resolveAppodeal({ appodeal: { enabled: false } }).enabled, false);
 assert.equal(resolveAppodeal({ appodeal: { banner: { enabled: false } } }).banner.enabled, false); assert.equal(resolveAppodeal({ appodeal: { banner: { enabled: false } } }).rewarded.enabled, true);
 assert.equal(resolveAppodeal({ appodeal: { rewarded: { enabled: true }, rewardPoints: 99 } }).rewardPoints, 0.15, 'Punti fuori limite: predefinito 0,15.');
-assert.deepEqual([...APPODEAL_BANNER_PAGES], ['panoramica', 'politici', 'partiti-lista', 'ricompense', 'territori'], 'Allowlist del banner: Panoramica e le pagine secondarie di consultazione.');
+assert.deepEqual([...APPODEAL_BANNER_PAGES], ['panoramica', 'politici', 'partiti-lista', 'ricompense', 'paese'], 'Allowlist del banner: Panoramica e le pagine secondarie di consultazione.');
 lines.push('configurazione TEST/OFF/produzione bloccata, chiave, placement `default`, 180 s');
 
 // ---- adapter against a fake plugin
@@ -117,7 +117,7 @@ assert.match(gradle, /vungle:7\.7\.9\.0"\) \{\s*exclude group: 'com\.google\.and
 // only with an ad loaded (or at the moment onBannerLoaded says so), one view and one wait at a time, the callbacks and the diagnostic logs of every step, the view dropped with its Activity.
 {
   const kt = await read('plugins/appodeal-ads/android/src/main/java/it/matteobianchi/politicando/appodeal/AppodealAdsPlugin.kt');
-  assert.match(kt, /Appodeal\.initialize\([^)]*Appodeal\.BANNER,/, 'Appodeal.initialize include Appodeal.BANNER.'); assert.ok(!/MREC/i.test(kt.replace(/^\s*\/\/.*$/gm, '')), 'Nessun MREC nel plugin Android.');
+  assert.match(kt, /Appodeal\.initialize\([^)]*Appodeal\.BANNER[^)]*Appodeal\.MREC/, 'Appodeal.initialize include Appodeal.BANNER e Appodeal.MREC (i quattro formati).'); assert.match(kt, /Appodeal\.show\(a, Appodeal\.MREC/, 'Il MREC 300×250 si mostra con la stessa libreria.');
   assert.ok(!/setAutoCache\(Appodeal\.BANNER[^)]*false\)/.test(kt), 'La cache automatica del banner non viene mai disattivata .'); assert.match(kt, /setAutoCache\(Appodeal\.BANNER, true\)/, 'Autocache del banner dichiarata attiva.');
   const show = kt.slice(kt.indexOf('fun showBanner'), kt.indexOf('fun hideBanner'));
   assert.match(show, /isLoaded\(Appodeal\.BANNER\)/, 'Il banner si mostra solo con un annuncio caricato.'); assert.match(show, /Appodeal\.show\(a, Appodeal\.BANNER_VIEW, PLACEMENT\)/, 'Appodeal.show del banner è invocato.');

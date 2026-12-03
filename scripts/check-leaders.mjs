@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { advanceWeek, committeeAction, createGameState, lifeCadre, resolveInboxItem, situation } from '../src/core/career-engine.js';
 import { advanceCommittees, applyCommitteeAction, committeeSupport, createCommittees, leaderStance, territorialControl } from '../src/core/committee-engine.js';
-import { advanceLife, cadreDecision, honourCadrePromises, lifeDelegates, lifeOverview, respondRequest } from '../src/core/party-life-engine.js';
+import { advanceLife, cadreDecision, cadreRoster, honourCadrePromises, lifeDelegates, lifeOverview, respondRequest } from '../src/core/party-life-engine.js';
 import { advancementOdds, progressionFactors, PROGRESSION_WEIGHTS } from '../src/core/progression-engine.js';
 import { standingOf } from '../src/core/standing-engine.js';
 import { objectiveAvailable, measureValue } from '../src/core/objective-engine.js';
@@ -216,7 +216,7 @@ function setLeaders(game, kind) {
   game.resources.politicalCapital = 40; game.week.ap = 6;
   const cadre = game.party.life.cadres.find(item => item.currentId === game.party.other);
   const area = game.party.other;
-  const call = action => lifeCadre({ game, stats: { ...STATS }, parliament: null }, { currentDate: START }, { action, cadreId: cadre.id }).ctx.game;
+  const call = action => lifeCadre({ game, stats: { ...STATS }, parliament: null }, { currentDate: START }, { action, cadreId: cadre.id, candidateId: action === 'sostituisci' ? cadreRoster(game, cadre.committeeId).candidates[0].id : null }).ctx.game;
   const r0 = relationOf(game, area);
   assert.ok(relationOf(call('incontra'), area) > r0, 'Incontrare un responsabile migliora i rapporti con la sua area');
   const r1 = relationOf(call('promuovi'), area);
@@ -360,7 +360,7 @@ function setLeaders(game, kind) {
   const key = cadre.leaderKey;
   advanceLife(game, API, { week: 6, date: START, rand: rander('r2'), env: {} });
   assert.ok(cadre.leaderKey !== key && !cadre.promise && cadre.grievance < 30 && cadre.ambition < 99, 'Cambiato il responsabile, il dirigente è un altro: umore, ambizione e promesse non si trascinano');
-  assert.ok(cadre.currentId === null && cadre.label.includes('vicina a te'), 'E ha il nome che gli ha dato il giocatore');
+  assert.ok(cadre.currentId === null && /^\S+(\s+\S+)+$/.test(cadre.label) && !/simulat/i.test(cadre.label), 'E ha un nome e un cognome, senza etichette tecniche');
   // The same man stays the same: a week with no change touches nothing.
   const kept = { promise: { week: 1, electionId: 'y', until: 90 } };
   cadre.promise = kept.promise; cadre.nextActWeek = 999;
@@ -375,7 +375,7 @@ function setLeaders(game, kind) {
   assert.ok(oldCadre.promise && oldCadre.leaderKey, 'Un vecchio salvataggio non rinnova nessuno');
   // Recruited and replaced by the player: a new man too, with no promise.
   old.resources.politicalCapital = 40; old.week.ap = 5;
-  const replaced = lifeCadre({ game: old, stats: { ...STATS }, parliament: null }, { currentDate: START }, { action: 'sostituisci', cadreId: oldCadre.id }).ctx.game;
+  const replaced = lifeCadre({ game: old, stats: { ...STATS }, parliament: null }, { currentDate: START }, { action: 'sostituisci', cadreId: oldCadre.id, candidateId: cadreRoster(old, oldCadre.committeeId).candidates[0].id }).ctx.game;
   const fresh = replaced.party.life.cadres.find(item => item.id === oldCadre.id);
   assert.ok(!fresh.promise && fresh.recruitedBy === 'player' && fresh.currentId === null, 'Il dirigente sostituito dal giocatore non porta con sé le promesse');
 }
@@ -434,7 +434,7 @@ function setLeaders(game, kind) {
   const worst = [...localOf(against)].sort((a, b) => leaderStance(a, { party: against.party, cadre: against.party.life.cadres.find(item => item.committeeId === a.id) }).weight - leaderStance(b, { party: against.party, cadre: against.party.life.cadres.find(item => item.committeeId === b.id) }).weight)[0];
   const coordinated = respond(against, 'territorio-sfugge', 'coordinatore');
   const changed = coordinated.party.org.committees.find(item => item.id === worst.id);
-  assert.ok(changed.leader.label.includes('vicina a te') && changed.leader.since !== undefined, 'Un coordinatore di fiducia dove si perde più terreno');
+  assert.ok(/^\S+(\s+\S+)+$/.test(changed.leader.label) && !/simulat/i.test(changed.leader.label) && changed.leader.since !== undefined, 'Un coordinatore di fiducia dove si perde più terreno');
 }
 
 // ---------- 11. the goal of the territory ----------
