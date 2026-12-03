@@ -97,5 +97,7 @@ export const PHRASES = [
   ["Lasci passare l’iniziativa: la giunta respira.", "You let the initiative through: the council breathes."],
   ["Prendi in mano il tema: la stampa parla di te.", "You take the issue in hand: the press talks about you."],
   ["Chiuso il {}.", "Closed on {}."],
+  ["Incarichi, consiglio e bilancio.", "Offices, council and budget."],
+  ["Fiducia, economia e servizi.", "Trust, economy and services."],
   ["Premium", "Premium"]
 ];
