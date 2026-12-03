@@ -58,7 +58,7 @@ import { areaOf } from '../data/simulation/policy-rules.js?v=20261126-3';
 import { renderObservatory } from './lazy-views.js?v=20261126-3';
 import { glyph } from './visuals.js?v=20261126-3';
 import { identityVars, partyChip, partyIdentity, topbarParty } from './party-identity.js?v=20261126-3';
-import { renderMediaPanel, renderTerritoriesPage } from './lazy-views.js?v=20261126-3';
+import { renderMediaPanel, renderTerritoriesPage, renderAdministrationsPage } from './lazy-views.js?v=20261126-3';
 import { renderFinancePage } from './lazy-views.js?v=20261126-3';
 import { PLAN_MAX, planConfirmLines, planKey, renderPlanTray } from './plan-view.js?v=20261126-3';
 import { STAFF_TASK_BY_ID } from '../data/simulation/staff-rules.js?v=20261126-3';
@@ -75,7 +75,7 @@ import { playSound } from './sound.js?v=20261126-3';
 import { resolveInstitution } from './lazy-views.js?v=20261126-3';
 import { createRewardsService } from './rewards-service.js?v=20261126-3';
 import { createAppodealAdapter } from '../data/repositories/appodeal-adapter.js?v=20261126-3';
-import { resolveAppodeal, APPODEAL_MODE, APPODEAL_BANNER_PAGES, APPODEAL_BANNER } from '../data/ads-config.js?v=20261126-3';
+import { resolveAppodeal, APPODEAL_MODE, APPODEAL_BANNER_PAGES, APPODEAL_BANNER, APPODEAL_MREC, APPODEAL_MREC_PAGES } from '../data/ads-config.js?v=20261126-3';
 import { AD_REWARD, setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261126-3';
 import { createAdsManager, interruptible } from '../data/repositories/ads-manager.js?v=20261126-3';
 import { entitlements } from '../core/entitlements.js?v=20261126-3';
@@ -100,7 +100,7 @@ const SECTIONS = Object.freeze([
   { id: 'elezioni', label: 'Elezioni', glyph: 'ballot', pages: [['elezioni', 'Centrale elettorale'], ['risultati', 'Risultati per territorio']] },
   { id: 'sondaggi', label: 'Sondaggi', glyph: 'chart', pages: [['sondaggi', 'Osservatorio']] },
   { id: 'istituzioni', label: 'Istituzioni', glyph: 'building', pages: [['parlamento', 'Camere'], ['governo', 'Governo'], ['diplomazia', 'Diplomazia'], ['quirinale', 'Quirinale'], ['leggi', 'Leggi'], ['iniziative', 'Iniziative'], ['referendum', 'Referendum']] },
-  { id: 'territori', label: 'Territori', glyph: 'map', pages: [['territori', 'Il Paese']], locals: true },
+  { id: 'territori', label: 'Territori', glyph: 'map', pages: [['territori', 'Le mie amministrazioni'], ['paese', 'Cittadini e paese']], locals: true },
   { id: 'informazione', label: 'Informazione', glyph: 'news', pages: [['notizie', 'Notizie'], ['archivio', 'Archivio'], ['politici', 'Politici']] }
 ]);
 // The four destinations always at hand on phones (the fifth is “Altro”).
@@ -113,7 +113,7 @@ const LOCAL_KIND_LABELS = Object.freeze({ comune: 'Comune', provincia: 'Provinci
 // One entry for each institution (its own id), so two councils of one kind are two entries; the place is added to the label when a kind appears more than once.
 const localEntries = state => { const active = (state.local?.institutions ?? []).filter(item => LOCAL_KIND_LABELS[item.kind] && item.status === 'active'); return active.map(inst => ({ page: 'territori', label: active.filter(item => item.kind === inst.kind).length > 1 ? `${LOCAL_KIND_LABELS[inst.kind]} · ${String(inst.name).replace(/^(Comune di|Provincia di|Città metropolitana di|Libero consorzio comunale di|Regione)\s*/, '')}` : LOCAL_KIND_LABELS[inst.kind], scroll: `istituzione-${inst.id}`, kind: inst.kind, inst: inst.id })); };
 // The pages of a destination, as entries {page, label, scroll?}: Territori adds the institutions of the player.
-const sectionEntries = (section, state) => [...section.pages.map(([page, label]) => ({ page, label, ...(page === 'territori' ? { scroll: 'il-paese' } : {}) })), ...(section.locals ? localEntries(state) : [])];
+const sectionEntries = (section, state) => [...section.pages.map(([page, label]) => ({ page, label, ...(page === 'paese' ? { scroll: 'il-paese' } : {}) })), ...(section.locals ? localEntries(state) : [])];
 // “Altro” on phones is the sidebar of the computer, entry by entry: the same sections in the same order with the same names and the same pages (SECTIONS and sectionEntries are the one source of both),
 // then Profilo and Impostazioni, which the sidebar keeps at the bottom. A section with more than one page is an accordion (one open at a time, the section of the current page first), one with a single
 // page is a direct button, exactly as on the computer. Nothing is added, left out or repeated; every section has its own colour and icon.
@@ -151,7 +151,8 @@ const pages = {
   calendario: { title: 'Agenda', eyebrow: 'IL TUO TEMPO', intro: 'Appuntamenti e momenti da tenere d’occhio.' },
   elezioni: { title: 'Elezioni', eyebrow: 'CENTRALE ELETTORALE', intro: 'Calendario, candidatura, campagna, avversari e risultati: la competizione elettorale in un solo posto.' },
   sondaggi: { title: 'Sondaggi', eyebrow: 'OPINIONE PUBBLICA', intro: 'Quadro elettorale, istituti, territori, partiti e opinione pubblica della simulazione.' },
-  territori: { title: 'Territori e cittadini', eyebrow: 'IL PAESE E GLI ENTI LOCALI', intro: 'Regioni, servizi, economia e umore dei cittadini, settimana dopo settimana.' },
+  territori: { title: 'Le mie amministrazioni e incarichi', eyebrow: 'GLI ENTI IN CUI HAI UN MANDATO', intro: 'Comune, Provincia, Regione e Parlamento europeo: il tuo ruolo, le competenze, il consiglio, il bilancio, i progetti e le decisioni.' },
+  paese: { title: 'Cittadini e paese', eyebrow: 'IL PAESE, I SERVIZI E L’UMORE', intro: 'Soddisfazione, fiducia, economia, servizi e differenze tra territori, settimana dopo settimana.' },
   finanze: { title: 'Finanze', eyebrow: 'BILANCI E RISORSE', intro: 'Entrate, spese, budget e tesoreria del partito.' },
   parlamento: { title: 'Parlamento', eyebrow: 'ISTITUZIONI · LE CAMERE', intro: 'Seggi, gruppi e lavori parlamentari.' },
   governo: { title: 'Governo', eyebrow: 'PALAZZO CHIGI', intro: 'Composizione, agenda e approvazione dell’esecutivo.' },
@@ -957,7 +958,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     ? ['parties','politicalMovements','coalitions','electoralLists','territories','electionParticipations','partyMemberships','politicians']
     : page === 'politici' ? ['politicians','parliamentaryGroups',...PARTY_LINK_COLLECTIONS]
     : page === 'leggi' ? ['parliamentaryGroups','groupMemberships','chambers','politicians','laws','government','committees']
-    : page === 'territori' ? ['politicians']
+    : page === 'territori' || page === 'paese' ? ['politicians']
     : page === 'parlamento' ? ['parliamentaryGroups','groupMemberships','chambers','politicians','government','offices','committees','committeeMemberships','partyLeaderships','politicalFigures',...PARTY_LINK_COLLECTIONS]
     : page === 'governo' ? ['parliamentaryGroups','groupMemberships','chambers','politicians','government']
     : page === 'quirinale' ? ['politicians','parliamentaryGroups']
@@ -2526,7 +2527,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         return;
       }
       const shopOpen = event.target.closest('[data-shop-open]');
-      if (shopOpen) { syncWizardDraft(); shop.open(shopOpen.dataset.shopOpen); return; }
+      if (shopOpen) { syncWizardDraft(); shop.open(shopOpen.dataset.shopOpen, { product: shopOpen.dataset.shopProduct ?? null }); return; }
       const avatarChoice = event.target.closest('[data-avatar-field]');
       if (avatarChoice) {
         syncWizardDraft();
@@ -2666,7 +2667,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261126-3');
       const answer = await openAvatarEditorDialog({ avatar: avatarOf(player), gender: player.gender ?? null });
       if (answer?.avatar) { try { store.setPlayerAvatar(answer.avatar); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); }
-      else if (answer?.shop) shop.open(answer.shop);
+      else if (answer?.shop) shop.open(answer.shop, { product: answer.product ?? null });
       else if (answer?.photo) { const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261126-3'); const photo = await openPhotoAvatar({ avatar: answer.photo, gender: player.gender ?? null, source: photoAvatarOf(player.id) }); if (photo) { try { store.setPlayerAvatar(photo.avatar); if (photo.removeSource) removePhotoAvatar(player.id); else if (photo.source) savePhotoAvatar(player.id, photo.source); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); } }
     }
     else if (action === 'photo-avatar') {
@@ -3570,7 +3571,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const ADS_KILL_KEY = 'politicando.ads-kill.v1', ADS_KILL_MAX_AGE = 7 * 86_400_000;
   const lastAdsAnswer = () => { try { const saved = JSON.parse(globalThis.localStorage?.getItem(ADS_KILL_KEY) ?? 'null'); return saved && Date.now() - saved.at >= 0 && Date.now() - saved.at < ADS_KILL_MAX_AGE && saved.appodeal && typeof saved.appodeal === 'object' ? { appodeal: saved.appodeal } : null; } catch { return null; } };
   const adMob = createAppodealAdapter({ config: androidApp ? resolveAppodeal(lastAdsAnswer(), APPODEAL_MODE) : resolveAppodeal(null, 'off') });
-  const adsManager = createAdsManager({ adapter: adMob, autoAdsSuppressed: () => entitlements.isAdFree(), policy: () => adMob.ids.interstitialPolicy, ...(androidApp ? { pages: APPODEAL_BANNER_PAGES, bannerDelayMs: APPODEAL_BANNER.delayMs, bannerMinGapMs: APPODEAL_BANNER.minGapMs, bannerMaxSessionMs: APPODEAL_BANNER.maxSessionMs } : {}) });
+  const adsManager = createAdsManager({ adapter: adMob, autoAdsSuppressed: () => entitlements.isAdFree(), policy: () => adMob.ids.interstitialPolicy, ...(androidApp ? { pages: APPODEAL_BANNER_PAGES, bannerDelayMs: APPODEAL_BANNER.delayMs, bannerMinGapMs: APPODEAL_BANNER.minGapMs, bannerMaxSessionMs: APPODEAL_BANNER.maxSessionMs, mrecPages: APPODEAL_MREC_PAGES, mrecPolicy: APPODEAL_MREC } : {}) });
   // In-app purchases (Android: Google Play Billing, iOS: StoreKit 2, both through plugins/politicando-billing; the Worker verifies and grants everything). Entitlements are asked in ONE place (core/entitlements.js):
   // Ad-Free switches the automatic ads off (ads-manager), Archive Plus adds 5 manual slots (core/storage.js), the wardrobe and accessories unlock the new avatar items (core/avatar.js).
   setPremiumGate(key => entitlements.has(key));
@@ -3689,7 +3690,23 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // Why a banner must not be up right now (the names are written to logcat by the ads manager, so that a banner that does not appear is explained): a moment that must not be interrupted.
   const adBlockers = () => { const state = store.getState(); const why = []; if (!state.game) why.push('nessuna carriera'); if (state.night) why.push('notte elettorale'); if (state.scene) why.push('scena'); if (state.campaign) why.push('campagna elettorale'); if (state.vote) why.push('voto'); if (state.floor) why.push('votazione in Aula'); if (state.wizard) why.push('creazione carriera'); if (state.ui?.outcome) why.push('esito'); if (reportOpen) why.push('rapporto'); if (menu.open) why.push('menu'); if (wizard) why.push('procedura guidata'); if (pendingConfirm) why.push('conferma'); if (newsPopup) why.push('notizie'); if (pendingOutcome(state.game)) why.push('esito in sospeso'); if (pendingCelebration(state.game)) why.push('celebrazione'); if (isFloorOpen()) why.push('Aula aperta'); if (isAulaOpen()) why.push('Aula'); if (mobileSheetOpen()) why.push('menu mobile'); return why; };
   const adBlocked = () => adBlockers().length > 0;
-  syncBanner = () => { if (!adMob.ids.banner?.enabled) { adsManager.syncBanner({ page: '', blocked: true, why: 'format off' }); return; } const page = String(globalThis.location?.hash ?? '').replace(/^#/, '').split(/[/?]/)[0]; { const why = adBlockers(); adsManager.syncBanner({ page, blocked: why.length > 0, why: why.join(', ') }); } };
+  syncBanner = () => { syncMrec(); if (!adMob.ids.banner?.enabled) { adsManager.syncBanner({ page: '', blocked: true, why: 'format off' }); return; } const page = String(globalThis.location?.hash ?? '').replace(/^#/, '').split(/[/?]/)[0]; { const why = adBlockers(); adsManager.syncBanner({ page, blocked: why.length > 0, why: why.join(', ') }); } };
+  // The MREC (300 x 250) of the reading pages (APPODEAL_MREC_PAGES): the page opens a space of its own at its end ONLY when the provider has an ad (the manager asks first), the native view is put exactly on it and follows it
+  // while the page scrolls; it is taken away when the page changes or a moment that must not be interrupted begins (the same adBlockers() as the banner). The space is a plain empty box: no HTML imitation of an ad.
+  const mrecEl = () => { const wrap = root.querySelector?.('.page-wrap'); if (!wrap) return null; let el = wrap.querySelector('[data-mrec-slot]'); if (!el) { el = document.createElement('div'); el.className = 'mrec-slot is-open'; el.dataset.mrecSlot = '1'; wrap.append(el); } return el; };
+  const mrecRect = () => {
+    const el = mrecEl(); if (!el) return null;
+    const r = el.getBoundingClientRect();
+    // the area the page really shows: below the top bar, above the bottom navigation and the banner space (never over them)
+    const top = Math.max(0, root.querySelector?.('.topbar')?.getBoundingClientRect?.().bottom ?? 0), tab = root.querySelector?.('.mobile-tabbar'), bottom = tab && tab.offsetParent !== null ? tab.getBoundingClientRect().top : globalThis.innerHeight;
+    const width = 300, height = 250, x = Math.round(r.left + (r.width - width) / 2), y = Math.round(r.top);
+    return { x, y, width, height, visible: y >= top && y + height <= bottom && x >= 0 && x + width <= globalThis.innerWidth };
+  };
+  const mrecSlot = () => ({ open: async () => { mrecEl(); await new Promise(resolve => (globalThis.requestAnimationFrame ? globalThis.requestAnimationFrame(() => resolve()) : resolve())); return mrecRect(); }, rect: mrecRect, close: () => { root.querySelector?.('[data-mrec-slot]')?.remove(); } });
+  let mrecFrame = 0;
+  const syncMrec = () => { if (!androidApp) return; if (!adMob.ids.mrec?.enabled) { adsManager.syncMrec({ page: '', blocked: true, slot: null }); return; } const page = String(globalThis.location?.hash ?? '').replace(/^#/, '').split(/[/?]/)[0]; const why = adBlockers(); adsManager.syncMrec({ page, blocked: why.length > 0, slot: mrecSlot() }); };
+  const syncMrecSoon = () => { if (mrecFrame || !androidApp) return; mrecFrame = (globalThis.requestAnimationFrame ?? (fn => setTimeout(fn, 16)))(() => { mrecFrame = 0; syncMrec(); }); };
+  if (androidApp) { globalThis.addEventListener?.('hashchange', syncMrec); globalThis.addEventListener?.('resize', syncMrecSoon); globalThis.addEventListener?.('orientationchange', syncMrecSoon); globalThis.document?.addEventListener?.('scroll', syncMrecSoon, { capture: true, passive: true }); globalThis.setInterval?.(syncMrec, 4000); globalThis.document?.addEventListener?.('visibilitychange', () => { if (!globalThis.document.hidden) syncMrec(); }); }
   // Not also store.subscribe(syncBanner): render() (store.subscribe(render), above) already calls syncBanner() first
   // thing on every state change — a second subscription here fired the same check twice per change, each one racing the
   // other before either call's showBanner() promise resolved (the duplicate-call guard only ever sees it after that).
@@ -3755,7 +3772,8 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
   const catalogStatus = { loading: catalog.loadingPage === state.ui.activePage, error: catalog.errors[state.ui.activePage] ?? '' };
   const listContents = {
     amministrazione: renderAdminPanel(options.admin, options.adminContext()),
-    territori: renderTerritoriesPage(state, { ...options.territory, deputies: deputiesByRegion(realDatabase.politicians ?? []) }),
+    territori: renderAdministrationsPage(state, { ...options.territory, deputies: deputiesByRegion(realDatabase.politicians ?? []) }),
+    paese: renderTerritoriesPage(state, { ...options.territory, deputies: deputiesByRegion(realDatabase.politicians ?? []) }),
     finanze: renderFinancePage(state),
     ricompense: renderRewardsPage(state, options.rewards?.() ?? null),
     parlamento: renderParliamentPage('parlamento', state, { party, player, status: catalogStatus, politicians: realDatabase.politicians ?? [], hemicycle: state.parliament ? renderHemicycle(state, { politicians: realDatabase.politicians ?? [], db: realDatabase, view: options.views?.hemicycle, logoFor: options.logoFor }) : '', featured: state.parliament ? renderFeaturedMembers(state, realDatabase, options.views?.hemicycle) : '' }) + `<section class="hq-panel contacts-panel"><div class="home-section-heading"><div><span class="section-kicker">${state.parliament?.legislature?.reference === 'simulation' ? 'PARLAMENTARI DELLA XIX LEGISLATURA (REALE) · RAPPORTI SIMULATI' : 'PARLAMENTARI REALI · RAPPORTI SIMULATI'}</span><h2>${state.parliament?.legislature?.reference === 'simulation' ? 'I tuoi contatti della legislatura reale' : 'I tuoi interlocutori in Parlamento'}</h2></div></div>${state.parliament?.legislature?.reference === 'simulation' ? '<p class="sx-note">Dopo il voto della partita le Camere sono simulate: queste persone reali non vi siedono e non intervengono sulle tue proposte; restano contatti politici con i dati della XIX legislatura.</p>' : ''}${renderContactsPanel(state)}</section>`,

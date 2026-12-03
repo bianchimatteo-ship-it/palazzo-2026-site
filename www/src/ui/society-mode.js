@@ -157,7 +157,9 @@ function levelHeader(level, state) {
   const info = COMPETENCES[level];
   return `<header class="terr-head" data-level="${level}"><div><span class="section-kicker">${esc(label.toUpperCase())}</span><h2>${esc(level === 'nazionale' ? 'Il quadro nazionale' : `${level === 'comune' ? 'Il comune' : level === 'provincia' ? 'La provincia' : 'La regione'}: competenze, dati e mandato`)}</h2></div><p><b>Di cosa risponde:</b> ${esc(info.text)}</p><p class="terr-real"><span class="terr-badge is-sim">Simulato</span> ${esc(info.real)}</p></header>`;
 }
-function levelSection(level, state, ui) {
+// The country page does not manage a mandate: it points to the page of the administrations the player holds.
+const adminLink = inst => `<p class="terr-admin-link" data-admin-link>Qui leggi i dati dei cittadini e del territorio. Per governare o fare opposizione in ${esc(inst.name)} apri <button type="button" class="secondary-button" data-nav="territori" data-scroll="istituzione-${esc(inst.id)}">Le mie amministrazioni</button>.</p>`;
+function levelSection(level, state, ui, { admin = false } = {}) {
   const kind = KIND_OF[level];
   const mine = (state.local?.institutions ?? []).filter(item => item.status === 'active' && item.kind === kind);
   const scoped = { ...state, local: { ...(state.local ?? {}), institutions: mine } };
@@ -171,10 +173,10 @@ function levelSection(level, state, ui) {
     const board = dashboardOf(inst, { date: state.clock?.currentDate ?? null, capital: state.game?.resources?.politicalCapital ?? 0 });
     const weak = [...board.domains].sort((a, b) => a.now - b.now).slice(0, 3);
     const problems = weak.filter(item => item.now < 55).map(item => `<li><b>${esc(item.label)}</b>: ${Math.round(item.now)}/100 (${item.delta > 0 ? '+' : ''}${item.delta} dall’inizio)</li>`).join('');
-    return `${kpiStrip(inst, state)}${panel('PROBLEMI DEL TERRITORIO · SIMULATI', 'Dove i cittadini soffrono di più', problems ? `<ul class="local-commitments">${problems}</ul>` : '<p class="quiet-copy">Nessun servizio sotto la soglia di tolleranza.</p>')}${renderInstitutions(scoped, ui)}`;
+    return `${admin ? kpiStrip(inst, state) : ''}${panel('PROBLEMI DEL TERRITORIO · SIMULATI', 'Dove i cittadini soffrono di più', problems ? `<ul class="local-commitments">${problems}</ul>` : '<p class="quiet-copy">Nessun servizio sotto la soglia di tolleranza.</p>')}${admin ? renderInstitutions(scoped, ui) : adminLink(inst)}`;
   }
-  if (level === 'regione') return `${mine.length ? renderInstitutions(scoped, ui) : ''}${nationalAndRegionalBlocks(state, ui, { part: 'regione' })}`;
-  return `${mine.length ? renderInstitutions(scoped, ui) : ''}${nationalAndRegionalBlocks(state, ui, { part: 'nazionale' })}`;
+  if (level === 'regione') return `${mine.length ? (admin ? renderInstitutions(scoped, ui) : adminLink(mine[0])) : ''}${nationalAndRegionalBlocks(state, ui, { part: 'regione' })}`;
+  return `${nationalAndRegionalBlocks(state, ui, { part: 'nazionale' })}`;
 }
 // The fiscal margin of the PUBLIC budget (not the party treasury, not the player's own money): what it is now, what is committed, the deficit and the spread that bear on it, what the next week will do to it by itself and the
 // movements of the last weeks, each with its reason — how much every measure used or gave back. The values and thresholds are the engine's own (marginReport.docs).
@@ -202,12 +204,30 @@ function trustPanel(society) {
 }
 export function renderTerritoriesPage(state, ui = {}) {
   const society = state.society;
-  if (!society) return `${renderInstitutions(state, ui)}<p class="quiet-copy">La simulazione del Paese si attiva alla prossima settimana.</p>`;
+  if (!society) return `<p class="quiet-copy">La simulazione del Paese si attiva alla prossima settimana.</p>`;
   const mine = new Set((state.local?.institutions ?? []).filter(item => item.status === 'active').map(item => item.kind));
   // the level at first: the one of the mandate the player holds (the lowest), else the region
   const first = ['comune', 'provincia', 'regione', 'europa'].map(kind => kind === 'europa' ? 'nazionale' : kind).find(id => mine.has(KIND_OF[id])) ?? 'regione';
   const level = LEVELS.some(([id]) => id === ui.level) ? ui.level : first;
   return `<div class="society-page terr-page" data-territory-level-now="${level}">${hierarchyLine(state)}${levelNav(level, state)}${levelHeader(level, state)}<div class="terr-body" role="tabpanel">${levelSection(level, state, ui)}</div></div>`;
+}
+
+// ---------- the page «Le mie amministrazioni e incarichi»: only the entities the player really holds a mandate in ----------
+const MANDATES = Object.freeze([['comune', 'Comune', 'town'], ['provincia', 'Provincia', 'pin'], ['regione', 'Regione', 'map'], ['europa', 'Parlamento europeo', 'flag']]);
+const MANDATE_COMPETENCES = Object.freeze({ ...Object.fromEntries(['comune', 'provincia', 'regione'].map(id => [id, COMPETENCES[id].text])), europa: 'Come deputato europeo voti i testi in commissione e in aula, scrivi relazioni e presenti emendamenti; non governi un territorio: rappresenti un mandato europeo.' });
+export function renderAdministrationsPage(state, ui = {}) {
+  const active = (state.local?.institutions ?? []).filter(item => item.status === 'active');
+  const held = MANDATES.filter(([id]) => active.some(item => item.kind === id));
+  if (!held.length) return `<div class="society-page terr-page" data-admin-page="vuota"><section class="hq-panel"><div class="home-section-heading"><div><span class="section-kicker">LE MIE AMMINISTRAZIONI E INCARICHI</span><h2>Non hai ancora un incarico in un ente</h2></div></div><p class="quiet-copy">Qui compaiono solo gli enti in cui hai davvero un mandato: Comune, Provincia, Regione o Parlamento europeo, con il tuo ruolo, le competenze, il consiglio, il bilancio, i progetti e le decisioni. Per ottenerne uno candidati dalla Centrale elettorale. I dati dei cittadini e del territorio sono nella pagina «Cittadini e paese».</p><button type="button" class="secondary-button" data-nav="paese">Apri Cittadini e paese</button> <button type="button" class="secondary-button" data-nav="elezioni">Vai alla Centrale elettorale</button></section></div>`;
+  const level = held.some(([id]) => id === ui.level) ? ui.level : held[0][0];
+  const nav = `<nav class="terr-levels" role="tablist" aria-label="I miei mandati">${held.map(([id, label, ico]) => `<button type="button" role="tab" class="terr-level${id === level ? ' is-on' : ''}" data-territory-level="${id}" aria-selected="${id === level}" data-level="${id}">${glyph(ico, 18)}<span>${esc(label)}</span></button>`).join('')}</nav>`;
+  const mine = active.filter(item => item.kind === level);
+  const scoped = { ...state, local: { ...(state.local ?? {}), institutions: mine } };
+  const label = held.find(([id]) => id === level)[1];
+  const inst = mine[0];
+  const head = `<header class="terr-head" data-level="${level}"><div><span class="section-kicker">${esc(label.toUpperCase())}</span><h2>${esc(inst.name)}</h2></div><p><b>Il tuo incarico:</b> ${esc(inst.playerRole ?? (inst.executive?.leader === 'player' ? 'Guida l’esecutivo' : inst.kind === 'europa' ? 'Deputato europeo' : 'Consigliere'))}${inst.playerDelega ? ` · delega ${esc(inst.playerDelega.portfolio)}` : ''}${inst.kind !== 'europa' ? ` · ${inst.executive?.leader === 'player' || inst.playerSide === 'maggioranza' || inst.playerInMajority ? 'maggioranza' : 'opposizione'}` : ''}</p><p><b>Competenze:</b> ${esc(MANDATE_COMPETENCES[level])}</p><p class="terr-real"><span class="terr-badge is-sim">Simulato</span> I dati dell’ente sono della simulazione; i riferimenti territoriali reali sono dichiarati nella pagina «Cittadini e paese».</p></header>`;
+  const body = level === 'comune' || level === 'provincia' ? `${kpiStrip(inst, state)}${renderInstitutions(scoped, ui)}` : renderInstitutions(scoped, ui);
+  return `<div class="society-page terr-page" data-territory-level-now="${level}" data-admin-page="mandati">${nav}${head}<div class="terr-body" role="tabpanel">${body}</div><p class="terr-admin-link">Per capire come stanno i cittadini e il territorio apri <button type="button" class="secondary-button" data-nav="paese">Cittadini e paese</button>.</p></div>`;
 }
 
 // Compact cards for the Home dashboard.

@@ -26,12 +26,12 @@ const WHY_TEXT = Object.freeze({ closed: 'Il prezzo è quello dello store. Potra
 const whyLine = why => (WHY_TEXT[why] ? `<p class="shop-why">${esc(WHY_TEXT[why])}</p>` : '');
 // the button follows WHY the product can or cannot be bought (service.reason): never an invented price, never a buy button for a product the service does not offer
 const buyButton = (id, why, { offer = null, label = 'Acquista' } = {}) => why === 'owned'
-  ? '<span class="shop-owned">✓ Già tuo</span>'
+  ? `<span class="shop-owned" data-shop-product="${esc(id)}">✓ Già tuo</span>`
   : why === 'login'
-    ? '<button type="button" class="shop-buy" data-shop-login>Accedi per acquistare</button>'
+    ? `<button type="button" class="shop-buy" data-shop-login data-shop-product="${esc(id)}">Accedi per acquistare</button>`
     : why === 'available'
-      ? `<button type="button" class="shop-buy" data-shop-buy="${esc(id)}"${offer ? ` data-shop-offer="${esc(offer)}"` : ''}>${esc(label)}</button>`
-      : `<button type="button" class="shop-buy" disabled aria-disabled="true">${esc(REASON_LABEL[why] ?? REASON_LABEL.soon)}</button>`;
+      ? `<button type="button" class="shop-buy" data-shop-buy="${esc(id)}" data-shop-product="${esc(id)}"${offer ? ` data-shop-offer="${esc(offer)}"` : ''}>${esc(label)}</button>`
+      : `<button type="button" class="shop-buy" disabled aria-disabled="true" data-shop-product="${esc(id)}">${esc(REASON_LABEL[why] ?? REASON_LABEL.soon)}</button>`;
 // the price Google Play returned, or — when there is none — a quiet line that says why (no dash, no number)
 const priceBlock = (price, why, per = '') => price
   ? `<p class="shop-price">${esc(price)}${per ? `<small>${esc(per)}</small>` : ''}</p>`

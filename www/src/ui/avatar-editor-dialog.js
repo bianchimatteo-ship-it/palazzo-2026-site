@@ -22,7 +22,7 @@ export function openAvatarEditorDialog({ avatar, gender = null, doc = globalThis
       const t = event.target;
       if (t === root || t.closest('[data-avatar-dialog-close]')) return finish(null);
       if (t.closest('[data-avatar-dialog-save]')) return finish({ avatar: current });
-      const shop = t.closest('[data-shop-open]'); if (shop) return finish({ shop: shop.dataset.shopOpen });
+      const shop = t.closest('[data-shop-open]'); if (shop) return finish({ shop: shop.dataset.shopOpen, product: shop.dataset.shopProduct ?? null });
       if (t.closest('[data-avatar-photo]')) return finish({ photo: current });
       if (t.closest('[data-avatar-random]')) { current = randomAvatar(Math.random, { gender }); return draw(); }
       if (t.closest('[data-avatar-shape-reset]')) { const { shape, ...rest } = current; current = normalizeAvatar(rest); return draw(); }

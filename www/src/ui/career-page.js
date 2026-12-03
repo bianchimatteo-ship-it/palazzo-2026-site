@@ -6,6 +6,8 @@ import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261126-3';
 import { careerLevelLabel } from '../data/regions.js?v=20261126-3';
 import { formatDate } from '../core/time.js?v=20261126-3';
 import { startOverview } from '../core/start-engine.js?v=20261126-3';
+import { renderCommitmentAgenda } from './commitments-view.js?v=20261126-3';
+import { commitmentAgenda } from '../core/commitments.js?v=20261126-3';
 import { renderGoals } from './goals-view.js?v=20261126-3';
 import { renderChallenges } from './challenge-view.js?v=20261126-3';
 import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261126-3';
@@ -14,7 +16,7 @@ import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.j
 import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261126-3';
 import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261126-3';
 
-export const CAREER_TABS = Object.freeze([['percorso', 'Percorso'], ['progressione', 'Progressione'], ['incarichi', 'Incarichi e poteri'], ['cronologia', 'Cronologia'], ['obiettivi', 'Obiettivi']]);
+export const CAREER_TABS = Object.freeze([['percorso', 'Percorso'], ['progressione', 'Progressione'], ['incarichi', 'Incarichi e poteri'], ['impegni', 'Impegni'], ['cronologia', 'Cronologia'], ['obiettivi', 'Obiettivi']]);
 const STAT_ORDER = ['popularity', 'reputation', 'influence', 'experience', 'notoriety'];
 const OUTCOME_TONES = { promosso: 'good', 'incarico-inferiore': 'warn', stallo: 'neutral', 'sconfitta-interna': 'bad', retrocessione: 'bad' };
 const OUTCOME_HELP = {
@@ -173,7 +175,7 @@ export function renderCareerPage(state, { tab = null, timelineFilter = 'tutto', 
   if (!state.game || !player) return empty('Crea il tuo politico per iniziare il percorso.', '<button class="primary-button" data-action="new-career">Crea il tuo politico</button>');
   const overview = careerOverview(state);
   const active = CAREER_TABS.some(([id]) => id === tab) ? tab : 'percorso';
-  const counts = { progressione: overview.tracks.filter(track => track.odds && !track.blocker).length || '', cronologia: (state.game.timeline ?? []).length || '' };
+  const counts = { progressione: overview.tracks.filter(track => track.odds && !track.blocker).length || '', cronologia: (state.game.timeline ?? []).length || '', impegni: commitmentAgenda(state).open.length || '' };
   let body = '';
   if (active === 'percorso') {
     body = `<div class="cp-tracks">${overview.tracks.map(trackCard).join('')}</div>
@@ -188,6 +190,8 @@ export function renderCareerPage(state, { tab = null, timelineFilter = 'tutto', 
       ${card({ kicker: 'STORICO DEI TENTATIVI · SIMULAZIONE', title: `${overview.contests.length} ${overview.contests.length === 1 ? 'tentativo' : 'tentativi'}`, body: contestsTable(overview.contests) })}`;
   } else if (active === 'incarichi') {
     body = `<div class="sx-grid two">${card({ kicker: 'INCARICHI', title: 'Cosa ricopri', body: officesCard(state, player) })}${card({ kicker: 'RUOLI E POTERI', title: 'Cosa puoi fare adesso', body: renderRolesPanel(state) })}</div>${state.game.status === 'ended' ? '' : card({ kicker: 'DIMISSIONI', title: 'Lascia un incarico', body: resignationsPanel(state) })}`;
+  } else if (active === 'impegni') {
+    body = renderCommitmentAgenda(state);
   } else if (active === 'cronologia') {
     body = `<div class="cp-two-col">${card({ kicker: 'CRONOLOGIA · SIMULAZIONE', title: 'La tua carriera, tappa per tappa', body: renderCareerTimeline(state, timelineFilter), className: 'career-timeline-panel' })}${card({ kicker: 'MEMORIA POLITICA', title: 'Quello che non si dimentica', body: renderMemoryPanel(state) })}</div>`;
   } else {

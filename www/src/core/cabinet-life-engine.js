@@ -160,7 +160,7 @@ export function advanceCabinetLife(input, { date, week = 0, rand = Math.random, 
       next = replace(next, minister, date, 'Dimissioni polemiche');
       next = shiftStability(next, -6);
       if (minister.groupId) next = changePartner(next, minister.groupId, -6);
-      next = log(next, date, 'ministro-dimissioni-polemiche', `Il ministro ${minister.portfolio} si dimette sbattendo la porta: nuovo ministro dello stesso gruppo (figura simulata).`, { auto: !playerPremier });
+      next = log(next, date, 'ministro-dimissioni-polemiche', `Il ministro ${minister.portfolio} si dimette sbattendo la porta: nuovo ministro dello stesso gruppo.`, { auto: !playerPremier });
       lines.push(`Dimissioni polemiche del ministro ${minister.portfolio}.`);
       life = lifeOf(next.government);
     }

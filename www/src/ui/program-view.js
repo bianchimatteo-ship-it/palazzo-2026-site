@@ -199,6 +199,7 @@ export function renderProgram(state, view) {
   const closed = promises.filter(item => PROMISE_SETTLED.includes(item.status)).sort((a, b) => (b.settledWeek ?? 0) - (a.settledWeek ?? 0));
   const compare = closed.length ? card({ kicker: 'VERIFICA', title: 'Promesso e realizzato', body: `<div class="sx-table-wrap"><table class="sx-table"><thead><tr><th scope="col">Area</th><th scope="col">Promesso</th><th scope="col">Stato</th><th scope="col">Realizzato</th></tr></thead><tbody>${closed.map(item => `<tr><td data-label="Area">${esc(item.label)}</td><td data-label="Promesso">${esc(item.intervention)}</td><td data-label="Stato">${stateChip(item.status)}</td><td data-label="Realizzato">${esc(item.evidence ?? '—')}${item.outcome ? ` · ${esc(item.outcome)}` : ''}</td></tr>`).join('')}</tbody></table></div>` }) : '';
   return `<div class="program-page">
+    ${card({ kicker: 'AGENDA DEGLI IMPEGNI', title: 'Tutto ciò che hai promesso, in un posto solo', body: `<p>Promesse del programma, accordi presi negli incontri, richieste dei cittadini: scadenze, prossimo passo ed esito reale.</p><button class="secondary-button" data-section-tab="carriera" data-section-tab-value="impegni" data-commitments-agenda>Apri l’agenda degli impegni</button>` })}
     ${credibilityCard(view)}
     <div class="sx-grid two">${partyCard(view, premier)}${makeForm(view, { premier, hasAccord })}</div>
     ${editorCard(view)}${previewCard(view, state)}

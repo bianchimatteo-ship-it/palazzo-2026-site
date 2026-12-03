@@ -128,7 +128,9 @@ export function makePromise(game, { area, scope = 'candidato', instrument = 'inv
   if (!AMBITIONS[ambition]) throw new Error('Scegli quanto è ambiziosa.');
   if (promisesOf(game).some(item => open(item) && item.area === area && item.scope === scope)) throw new Error(`Hai già una promessa aperta su ${spec.label.toLowerCase()}: modificala invece di ripeterla.`);
   // The power of the role decides what can be promised: an explicit commitment the role cannot honour is refused; without one the strongest the role allows is taken (or «realizzazione» when the role is unknown, as always).
-  const feasibility = promiseFeasibility(power, { scope });
+  // An executive is competent only on its own areas (the competences of the entity, the delegation, the portfolio): on another theme the role is the one of a seat (powers.js).
+  const effective = power && power.executive && Array.isArray(power.areas) && !power.areas.includes(area) ? { ...power, executive: false } : power;
+  const feasibility = promiseFeasibility(effective, { scope });
   if (commitment !== null && !COMMITMENT_KINDS[commitment]) throw new Error('Scegli che tipo di impegno prendi.');
   if (commitment !== null && !feasibility.available.includes(commitment)) throw new Error(`Con il tuo ruolo non puoi prometterne la ${COMMITMENT_KINDS[commitment].label.toLowerCase()}: ${feasibility.detail}`);
   if (commitment === null && power && scope === 'governo' && !feasibility.available.includes('realizzazione')) throw new Error(feasibility.detail);

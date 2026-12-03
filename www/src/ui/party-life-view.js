@@ -126,7 +126,7 @@ function cadresCard(view, party, filters = {}) {
   const levelOf = item => (LEVELS.includes(item.level) ? item.level : 'comitato');
   const matches = (item, text) => (!level || item.level === level) && (!query || norm(text).includes(query));
   const actionButton = (item, action) => `<button type="button" class="secondary-button" data-life-cadre="${action}" data-cadre-id="${esc(item.id)}" title="${esc(CADRE_ACTIONS[action].detail)}">${esc(CADRE_ACTIONS[action].label.replace(' il dirigente', ''))} <small>${costChips(CADRE_ACTIONS[action].cost).replace(/<[^>]+>/g, '')}</small></button>${planAddButton({ kind: 'cadre', action, cadreId: item.id, label: `${CADRE_ACTIONS[action].label.replace(' il dirigente', '')}: ${item.personName ?? item.name}` })}`;
-  const SIM_BADGE = badge('Personaggio simulato', 'neutral');
+  const SIM_BADGE = '';
   // One card per person: his name first, then role and place, the committee he leads on its own line, the state and the first actions; the rest folds under «Dettagli».
   const row = item => {
     const committee = committeeOf(item.committeeId);

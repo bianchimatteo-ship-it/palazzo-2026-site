@@ -1,4 +1,5 @@
 // What this module does and why: docs/architettura-ricompense.md (§ party-ops-engine.js).
+import { identityOf, humanLabel } from './identity.js?v=20261126-3';
 import { ITALIAN_REGIONS } from '../data/regions.js?v=20261126-3';
 import { RENAME_STYLES } from '../data/simulation/party-life-rules.js?v=20261126-3';
 import { normalizeLife, strengthShare } from './party-life-engine.js?v=20261126-3';
@@ -110,7 +111,7 @@ export function enterNewParty(game, api, { descriptor = null, newPartyId, label,
     org.militants = Math.max(4, descriptor.militants);
     org.cadres = Math.max(3, descriptor.cadres);
     org.treasury.balance = Math.max(0, descriptor.treasury) + 1200;
-    org.committees = descriptor.committees.map(item => ({ ...item, leader: item.leader?.player ? item.leader : { ...item.leader, currentId: null, label: `${item.leader?.label?.replace(/ \(figura simulata.*\)/, '') ?? 'Coordinamento'} (figura simulata, passato con te)` }, loyalty: Math.round(clamp(Math.max(item.loyalty, 68))), history: [{ week, text: 'Passato al nuovo partito', source: SIM }, ...(item.history ?? [])].slice(0, 8) }));
+    org.committees = descriptor.committees.map(item => ({ ...item, leader: item.leader?.player ? item.leader : { ...item.leader, currentId: null, label: humanLabel(item.leader?.label, `${item.id}|responsabile`, { region: item.region }) }, loyalty: Math.round(clamp(Math.max(item.loyalty, 68))), history: [{ week, text: 'Passato al nuovo partito', source: SIM }, ...(item.history ?? [])].slice(0, 8) }));
     org.cohesion = 68;
   }
   game.party = created;

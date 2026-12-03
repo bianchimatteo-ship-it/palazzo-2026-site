@@ -4,6 +4,7 @@
 // Pure functions on a plain state (`state.presidency`): nothing here touches the store, the parliament or the world;
 // the store applies the consequences. Every draw comes from a seeded sequence: the same state gives the same vote.
 // Everything is simulation: the candidates are figures of the game and the incumbent is never named.
+import { identityOf } from './identity.js?v=20261126-3';
 import { uniqueId } from './ids.js?v=20261126-3';
 import { advanceDays, formatDate } from './time.js?v=20261126-3';
 import { seededRandom } from './vote-engine.js?v=20261126-3';
@@ -90,7 +91,7 @@ export function playerStanding({ stats = {}, roles = {}, credit = null, incumben
 function simulatedIncumbent({ since, number, seed, electedOn = null }) {
   const rand = seededRandom(`${seed}|presidente|${number}`);
   const camp = ['centro', 'centro', 'sinistra', 'destra'][Math.floor(rand() * 4)];
-  return { id: `presidente-${number}`, kind: 'simulato', label: 'Il Presidente della Repubblica in carica (figura simulata)', since, number, camp, activism: round2(0.25 + rand() * 0.5), electedOn, source: SIM };
+  return { id: `presidente-${number}`, kind: 'simulato', label: `${identityOf(`presidente|${seed}|${number}`).displayName}, Presidente della Repubblica`, since, number, camp, activism: round2(0.25 + rand() * 0.5), electedOn, source: SIM };
 }
 function playerIncumbent({ number, since, electedOn, politician, ballot = null, votes = null, reelected = false }) {
   return { id: `presidente-${number}`, kind: 'giocatore', label: politician?.displayName ?? 'Il giocatore', politicianId: politician?.id ?? null, since, number, camp: 'centro', electedOn, ballot, votes, credit: PRESIDENCY_RULES.creditStart, actions: {}, returned: [], dissolutions: 0, formations: 0, acts: [], lifeSenators: [], reelected, source: SIM };

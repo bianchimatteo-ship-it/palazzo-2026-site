@@ -93,15 +93,18 @@ export function createShop({ service, careerLabel = () => null, openAccount = ()
     service.subscribe(draw);
     return host;
   }
-  function open(next = null) {
+  function open(next = null, { product = null } = {}) {
     if (next && SHOP_TABS.some(([id]) => id === next)) tab = next;
     ensureHost();
     lastFocus = doc.activeElement;
     opened = true; host.hidden = false;
     doc.documentElement.classList.add('shop-open');
     draw();
-    host.querySelector('.shop-tab.is-on')?.focus({ preventScroll: true });
-    service.refresh().then(draw).catch(() => {});
+    // a locked item of the editor opens the shop ON the product that sells it: the card is brought into view and marked
+    const target = () => { if (!product || !host) return; const mark = host.querySelector(`[data-shop-product="${CSS.escape(product)}"]`)?.closest('.shop-card, .shop-item, article, li, section') ?? null; if (!mark) return; host.querySelectorAll('.is-target').forEach(item => item.classList.remove('is-target')); mark.classList.add('is-target'); mark.scrollIntoView?.({ block: 'center', behavior: 'auto' }); };
+    target();
+    if (!product) host.querySelector('.shop-tab.is-on')?.focus({ preventScroll: true });
+    service.refresh().then(() => { draw(); target(); }).catch(() => {});
   }
   function close() {
     if (!host || !opened) return;

@@ -61,6 +61,12 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
     // true when there is nothing (left) to hide, false when the native hide failed: the banner may still be up, so it stays «shown» and the manager retries. Never throws (callers just await it).
     async hideBanner() { if (!bannerShown) return true; bannerShown = false; try { await plugin.hideBanner(); return true; } catch { bannerShown = true; return false; } },
     isBannerShown: () => bannerShown,
+    // MREC (300 x 250): `prepareMrec` asks the provider to load one and says whether it has an ad; `showMrec(rect)` puts the native view exactly on the space the page opened for it; `moveMrec(rect)` follows
+    // the page (scroll, resize; `visible: false` hides it while the space is not fully on screen); `hideMrec` takes it away. Nothing is shown unless the provider returned an ad.
+    async prepareMrec() { if (!on('mrec') || !(await isReady())) return false; try { return (await plugin.prepareMrec?.())?.ready === true; } catch { return false; } },
+    async showMrec(rect) { if (!on('mrec')) return false; try { return (await plugin.showMrec?.(rect))?.shown === true; } catch { return false; } },
+    async moveMrec(rect) { try { await plugin.moveMrec?.(rect); return true; } catch { return false; } },
+    async hideMrec() { try { await plugin.hideMrec?.(); return true; } catch { return false; } },
     // a line for logcat (tag PolitAppodeal): why the game does or does not ask for an ad; never throws, never waits
     trace(message) { try { plugin?.diagnostic?.({ message: String(message).slice(0, 200) })?.catch?.(() => {}); } catch { /* no plugin */ } },
     async showInterstitial() {

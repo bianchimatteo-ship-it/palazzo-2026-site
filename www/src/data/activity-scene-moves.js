@@ -106,7 +106,8 @@ export const MOVES = Object.freeze({
     q3: [
       M('w-crono', 'propose', 'competence', 'Fai rivedere il cronoprogramma: prima i lavori critici', 'Have the schedule revised: the critical works first'),
       M('w-carte', 'data', 'competence', 'Richiedi la documentazione tecnica prima di decidere', 'Ask for the technical documents before deciding'),
-      M('w-tavolo', 'table', 'reputation', 'Apri un tavolo tecnico con impresa e uffici', 'Open a technical table with the contractor and the offices', 'capital'),
+      M('w-tavolo', 'table', 'reputation', 'Apri un tavolo tecnico con impresa e uffici', 'Open a technical table with the contractor and the offices', 'capital govern'),
+      M('w-richiesta', 'involve', 'reputation', 'Chiedi per iscritto agli uffici di convocare impresa e progettista', 'Ask the offices in writing to call the contractor and the designer', '!govern'),
       M('w-spesa', 'fund', 'competence', 'Autorizza una spesa per accelerare i lavori critici', 'Authorise spending to speed up the critical works', 'funds govern'),
       M('w-data', 'announce', 'charisma', 'Annuncia ai cittadini la nuova data di consegna', 'Announce the new delivery date to the citizens', 'govern'),
       M('w-pazienza', 'own', 'reputation', 'Riconosci il ritardo e chiedi pazienza a chi aspetta', 'Acknowledge the delay and ask for patience from those who are waiting')
@@ -156,7 +157,8 @@ export const MOVES = Object.freeze({
       M('r-caso', 'story', 'charisma', 'Racconta un caso concreto che hai visto di persona', 'Tell a concrete case you saw in person')
     ],
     q3: [
-      M('r-annuncio', 'announce', 'charisma', 'Annuncia un intervento con una data', 'Announce an intervention with a date'),
+      M('r-annuncio', 'announce', 'charisma', 'Annuncia un intervento con una data', 'Announce an intervention with a date', 'govern'),
+      M('r-proposta', 'propose', 'charisma', 'Annuncia che presenterai una proposta, con una data per il deposito', 'Announce that you will file a proposal, with a date for filing', '!govern'),
       M('r-colpa', 'own', 'reputation', 'Assumi la responsabilità di quanto è accaduto', 'Take responsibility for what happened'),
       M('r-distingui', 'clarify', 'reputation', 'Distingui con precisione ciò che è fatto da ciò che è promesso', 'Distinguish precisely what is done from what is promised'),
       M('r-prove', 'contest', 'competence', 'Chiudi respingendo l’accusa con le prove', 'Close by rejecting the charge with evidence'),
@@ -173,7 +175,7 @@ export const MOVES = Object.freeze({
     ],
     q3: [
       M('g-decreto', 'vote', 'charisma', 'Metti ai voti il decreto e proseguite', 'Put the decree to the vote and move on'),
-      M('g-istruttoria', 'assign', 'competence', 'Affida l’istruttoria a un ministro e il seguito a un sottosegretario', 'Give the preparation to one minister and the follow-up to an under-secretary'),
+      M('g-istruttoria', 'assign', 'competence', 'Affida l’istruttoria a un ministro e il seguito a un sottosegretario', 'Give the preparation to one minister and the follow-up to an under-secretary', 'govern'),
       M('g-ordine', 'priority', 'reputation', 'Cambia l’ordine del giorno: prima l’emergenza', 'Change the agenda: the emergency first'),
       M('g-ridotta', 'compromise', 'competence', 'Approva ora una versione ridotta e il resto più avanti', 'Approve a reduced version now and the rest later'),
       M('g-conferenza', 'announce', 'charisma', 'Annuncia la decisione in conferenza stampa', 'Announce the decision at a press conference'),

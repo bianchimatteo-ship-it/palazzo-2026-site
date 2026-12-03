@@ -1,3 +1,4 @@
+import { identityOf } from './identity.js?v=20261126-3';
 // The institutions where a local or European career is played: the consiglio comunale with its giunta and mayor, the
 // consiglio regionale with its giunta and president, the European Parliament with its political groups. Each has
 // groups of majority and opposition, an executive that proposes acts (deliberations, regional laws, the budget; the
@@ -100,13 +101,13 @@ export function createInstitution(spec) {
   const members = rules.portfolios.map((portfolio, index) => {
     const majority = groups.filter(group => group.side === 'maggioranza');
     const holder = majority[index % Math.max(1, majority.length)] ?? leaderGroup;
-    return { portfolio, groupId: holder?.id ?? null, holder: 'simulato', label: `Assessore (figura simulata) · ${holder?.label ?? 'lista civica'}` };
+    return { portfolio, groupId: holder?.id ?? null, holder: 'simulato', label: `${identityOf(`${spec.kind}|${spec.name}|${portfolio}`, { region: spec.region ?? null }).displayName} · Assessore · ${holder?.label ?? 'lista civica'}` };
   });
   const created = {
     id: `${spec.kind}-${spec.date}-${String(spec.name).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, kind: spec.kind, name: spec.name, region: spec.region ?? null,
     since: spec.date, until: spec.until ?? null, status: 'active', playerRole: spec.role, playerSide: spec.side, playerGroupId: spec.playerGroupId ?? null,
     groups, seats: groups.reduce((sum, group) => sum + group.seats, 0),
-    executive: spec.kind === 'europa' ? null : { leader: spec.leaderIsPlayer ? 'player' : 'simulato', label: spec.leaderIsPlayer ? `Tu, ${rules.leader.toLowerCase()}` : `${rules.leader} (figura simulata) · ${leaderGroup?.label ?? ''}`.trim(), groupId: leaderGroup?.id ?? null, camp: leaderGroup?.camp ?? 'centro', members, stability: 62, program: null },
+    executive: spec.kind === 'europa' ? null : { leader: spec.leaderIsPlayer ? 'player' : 'simulato', label: spec.leaderIsPlayer ? `Tu, ${rules.leader.toLowerCase()}` : `${identityOf(`${spec.kind}|${spec.name}|guida`, { region: spec.region ?? null }).displayName} · ${rules.leader} · ${leaderGroup?.label ?? ''}`.trim(), groupId: leaderGroup?.id ?? null, camp: leaderGroup?.camp ?? 'centro', members, stability: 62, program: null },
     budget: spec.kind === 'europa' ? null : { approvedYear: Number(String(spec.date).slice(0, 4)), margin: 50, localTax: 'media', provisional: false, failures: 0 },
     // A comune and a provincia keep the services of their own territory (the province's are its own, not the region's average): where they stood when the term began is the starting point of its record.
     ...(['comune', 'provincia'].includes(spec.kind) ? (indicators => ({ indicators, baseline: { services: servicesOf(indicators) } }))(serviceIndicators(spec)) : {}),
@@ -579,7 +580,7 @@ export function reshuffleLocal(inst, portfolio, groupId, date) {
   const group = inst.groups.find(item => item.id === groupId && item.side === 'maggioranza');
   if (!member || !group) throw new Error('Scegli un assessorato e un gruppo della maggioranza.');
   if (member.groupId === groupId) throw new Error('L’assessorato è già di quel gruppo.');
-  const members = inst.executive.members.map(item => item.portfolio === portfolio ? { ...item, groupId, label: `Assessore (figura simulata) · ${group.label}` } : item);
+  const members = inst.executive.members.map(item => item.portfolio === portfolio ? { ...item, groupId, label: `${identityOf(`${inst.kind}|${inst.name}|${portfolio}|${groupId}`, { region: inst.region ?? null }).displayName} · Assessore · ${group.label}` } : item);
   const groups = inst.groups.map(item => item.id === groupId ? { ...item, cohesion: clamp(item.cohesion + 8, 0, 100) } : item.id === member.groupId ? { ...item, cohesion: clamp(item.cohesion - 10, 0, 100) } : item);
   return record({ ...inst, groups, executive: { ...inst.executive, members } }, date, `Rimpasto: l’assessorato ${portfolio} passa a ${group.label}.`, 'rimpasto');
 }
@@ -645,7 +646,7 @@ export function revokeDelega(inst, date, reason = 'revoca') {
   const delega = inst?.playerDelega;
   if (!delega) return inst;
   const majority = inst.groups.find(group => group.side === 'maggioranza') ?? inst.groups[0];
-  const members = (inst.executive?.members ?? []).map(member => member.holder === 'player' ? { ...member, holder: 'simulato', groupId: majority?.id ?? member.groupId, label: `Assessore (figura simulata) · ${majority?.label ?? 'lista civica'}` } : member);
+  const members = (inst.executive?.members ?? []).map(member => member.holder === 'player' ? { ...member, holder: 'simulato', groupId: majority?.id ?? member.groupId, label: `${identityOf(`${inst.kind}|${inst.name}|${member.portfolio}|${majority?.id ?? ''}`, { region: inst.region ?? null }).displayName} · Assessore · ${majority?.label ?? 'lista civica'}` } : member);
   return record({ ...inst, playerRole: 'consigliere', playerDelega: null, executive: inst.executive ? { ...inst.executive, members } : inst.executive }, date, `Perdi la delega ${delega.portfolio}: ${reason}.`, 'delega');
 }
 // Every few weeks the service of the delega is judged: a good one earns reputation, a bad one is yours to answer for, and two
@@ -1211,7 +1212,7 @@ export function advanceInstitutionWeek(input, { date, rand = Math.random, issues
     const shaky = inst.groups.filter(group => group.side === 'maggioranza' && group.id !== inst.executive.groupId && group.id !== inst.playerGroupId && group.cohesion < 45);
     const leaving = shaky.find(() => rand() < 0.04 + (50 - inst.executive.stability) / 400);
     if (leaving) {
-      inst = { ...inst, groups: inst.groups.map(group => group.id === leaving.id ? { ...group, side: 'opposizione' } : group), executive: { ...inst.executive, stability: clamp(inst.executive.stability - 12, 0, 100), members: inst.executive.members.map(item => item.groupId === leaving.id ? { ...item, groupId: inst.executive.groupId, label: `Assessore (figura simulata) · ${inst.groups.find(group => group.id === inst.executive.groupId)?.label ?? ''}`.trim() } : item) } };
+      inst = { ...inst, groups: inst.groups.map(group => group.id === leaving.id ? { ...group, side: 'opposizione' } : group), executive: { ...inst.executive, stability: clamp(inst.executive.stability - 12, 0, 100), members: inst.executive.members.map(item => item.groupId === leaving.id ? { ...item, groupId: inst.executive.groupId, label: `${identityOf(`${inst.kind}|${inst.name}|${item.portfolio}|${inst.executive.groupId}`, { region: inst.region ?? null }).displayName} · Assessore · ${inst.groups.find(group => group.id === inst.executive.groupId)?.label ?? ''}`.trim() } : item) } };
       inst = record(inst, date, `${leaving.label} esce dalla maggioranza.`, 'crisi');
       lines.push(`${rules.label}: ${leaving.label} esce dalla maggioranza.`);
       events.push({ type: 'uscita-maggioranza', group: leaving.label, margin: majorityMargin(inst) });

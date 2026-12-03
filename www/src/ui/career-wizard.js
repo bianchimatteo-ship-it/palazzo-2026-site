@@ -277,7 +277,7 @@ export function avatarEditor(d, photo = null) {
       const inner = `${picture}<span>${esc(item.label)}</span>`;
       return free || owned
         ? `<button type="button" class="avatar-choice is-mini ${on ? 'selected' : ''}" data-avatar-field="${field}" data-avatar-value="${item.id}" aria-pressed="${on}" title="${esc(item.label)}" aria-label="${esc(item.label)}">${inner}</button>`
-        : `<button type="button" class="avatar-choice is-mini is-locked" data-shop-open="personalizzazione" title="${esc(item.label)}: premium, incluso nel pacchetto ${esc(PREMIUM_PACK_TITLES[PREMIUM_ENTITLEMENT[field]])} (si acquista nel negozio)" aria-label="${esc(item.label)}: premium, incluso nel pacchetto ${esc(PREMIUM_PACK_TITLES[PREMIUM_ENTITLEMENT[field]])}; apre il negozio">${inner}<b class="avatar-lock" aria-hidden="true">Premium</b></button>`;
+        : `<button type="button" class="avatar-choice is-mini is-locked" data-shop-open="personalizzazione" data-shop-product="politicando_${esc(PREMIUM_ENTITLEMENT[field])}" title="${esc(item.label)}: premium, incluso nel pacchetto ${esc(PREMIUM_PACK_TITLES[PREMIUM_ENTITLEMENT[field]])} (si acquista nel negozio)" aria-label="${esc(item.label)}: premium, incluso nel pacchetto ${esc(PREMIUM_PACK_TITLES[PREMIUM_ENTITLEMENT[field]])}; apre il negozio">${inner}<b class="avatar-lock" aria-hidden="true">Premium</b></button>`;
     }).join('');
     return `<fieldset class="avatar-group avatar-premium" data-avatar-group="${field}"><legend>${esc(PREMIUM_LABELS[field])}${owned ? '' : ` <small>premium · nel pacchetto ${esc(PREMIUM_PACK_TITLES[PREMIUM_ENTITLEMENT[field]])}</small>`}</legend><div class="avatar-choices is-minis">${choices}</div></fieldset>`;
   }).join('');

@@ -157,7 +157,7 @@ function rules(state) {
 // The leader decides who runs in every regional, provincial and municipal race of the round: a quick choice and a confirmation, with no days and no money. Where he runs himself he
 // plays the campaign; for the others the party runs it week by week and the result comes at the vote.
 const RACE_ICONS = { regionale: 'map', provinciale: 'map', comunale: 'town' };
-const KIND_LABELS = { player: 'Tu', cadre: 'Quadro del partito', politician: 'Politico', simulation: 'Figura simulata' };
+const KIND_LABELS = { player: 'Tu', cadre: 'Quadro del partito', politician: 'Politico', simulation: 'Nuovo candidato' };
 const rootingWord = points => points >= 2.5 ? 'radicato' : points >= 1 ? 'conosciuto' : points > -0.8 ? 'poco noto' : 'estraneo';
 const signedOne = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${String(Math.abs(Math.round(value * 10) / 10)).replace('.', ',')}`;
 function optionRow(option, selected) {
@@ -285,7 +285,7 @@ function rivals(state, parties, logoFor) {
       const candidate = campaign.candidates.find(item => item.id === group.leaderCandidateId);
       const party = parties.find(item => item.id === candidate?.partyId);
       const logo = party ? logoFor(party) : null;
-      const name = candidate?.isPlayer ? 'La tua candidatura' : candidate?.realReference?.fullName ?? candidate?.displayName ?? 'Candidato simulato';
+      const name = candidate?.isPlayer ? 'La tua candidatura' : candidate?.realReference?.fullName ?? candidate?.displayName ?? 'Candidato';
       const label = candidate?.isPlayer ? (party?.officialName ?? party?.name ?? 'Indipendente') : candidate?.realReference ? `Deputato in carica${candidate.realReference.groupName ? ` · ${candidate.realReference.groupName}` : ''}` : party?.officialName ?? party?.name ?? 'Lista simulata';
       return { _class: candidate?.isPlayer ? 'is-player' : '', pos: `${group.position}ª`, name: `<span class="eh-cand">${logo ? `<img src="${esc(logo)}" alt="" loading="lazy">` : `<i>${esc((party?.abbreviation ?? name).slice(0, 2))}</i>`}<span><strong>${esc(name)}</strong><small>${esc(label)}${(group.members?.length ?? 1) > 1 ? ` · coalizione di ${group.members.length}` : ''}</small></span></span>`, share: `<span class="eh-share"><b>${pct(group.share)}</b>${bar(group.share, candidate?.isPlayer ? 'good' : '')}</span>`, action: candidate?.isPlayer ? '' : esc(candidate?.lastAction ?? '') };
     });
