@@ -2377,7 +2377,7 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .fm-kpi.tone-good { border-left-color: var(--good-ink, #6fcf97); }
 .fm-kpi.tone-warn { border-left-color: var(--gold-soft, #d9b95e); }
 .fm-kpi.tone-bad { border-left-color: var(--critical-ink, #e0705f); }
-.fm-kpi-label { display: flex; align-items: center; gap: 6px; color: var(--gold-soft); font-size: 12px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; overflow-wrap: anywhere; }
+.fm-kpi-label { display: flex; align-items: center; gap: 6px; color: var(--gold-soft); font-size: 12px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; overflow-wrap: break-word; }
 .fm-kpi-value { color: var(--ink); font: 760 24px/1.1 Manrope, sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fm-kpi-value i { color: var(--muted); font-size: 13px; font-style: normal; font-weight: 600; }
 .fm-trend { display: inline-flex; align-items: baseline; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -2425,3 +2425,13 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
   .fm-kpi-value { font-size: 18px; }
   .bill-glance { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; padding: 6px 8px; font-size: 12px; }
 }
+.fm-kpi-value.is-text { font-size: 17px; line-height: 1.2; overflow-wrap: normal; hyphens: auto; }
+@media (min-width: 900px) { .fm-kpis.fm-country { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.fm-country .fm-kpi-label { letter-spacing: .03em; }
+
+/* the title of the page in the top bar is never cut: it may take two lines, in a smaller size where the bar is crowded (tablet, small desktop, phone held sideways) */
+@media (min-width: 601px) {
+  .topbar-title { grid-template-columns: auto minmax(112px, 1fr); }
+  .topbar-title > strong { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; line-height: 1.12; }
+}
+@media (min-width: 601px) and (max-width: 1500px) { .topbar-title > strong { font-size: 15px; } }

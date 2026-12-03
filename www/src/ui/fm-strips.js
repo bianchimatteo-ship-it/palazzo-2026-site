@@ -114,6 +114,26 @@ export function administrationsStrip(state) {
   ], { label: 'I tuoi incarichi in numeri', className: 'fm-administrations' });
 }
 
+// Citizens and country: the mood, the trust, the participation, the economy; each with its change since the previous reading of the simulation.
+export function countryStrip(state) {
+  const society = state.society;
+  if (!society) return '';
+  const history = society.history ?? [];
+  const now = last(history), prev = before(history);
+  const change = key => (now && prev && Number.isFinite(now[key]) && Number.isFinite(prev[key]) ? Math.round((now[key] - prev[key]) * 10) / 10 : null);
+  const text = value => String(Math.round((Number(value) || 0) * 10) / 10).replace('.', ',');
+  const economy = society.economy ?? {};
+  return kpiStrip([
+    { label: 'Soddisfazione', value: `${text(society.satisfaction)}%`, delta: change('satisfaction'), goodUp: true, bar: society.satisfaction, icon: 'users' },
+    { label: 'Fiducia', value: `${text(society.trust)}%`, delta: change('trust'), goodUp: true, bar: society.trust },
+    { label: 'Affluenza', value: `${text(society.participation)}%`, delta: change('participation'), goodUp: true, bar: society.participation },
+    Number.isFinite(economy.growth) ? { label: 'Crescita del PIL', value: `${text(economy.growth)}%`, delta: change('growth'), goodUp: true } : null,
+    Number.isFinite(economy.unemployment) ? { label: 'Disoccupazione', value: `${text(economy.unemployment)}%`, delta: change('unemployment'), goodUp: false } : null,
+    Number.isFinite(economy.deficit) ? { label: 'Deficit pubblico', value: `${text(economy.deficit)}%`, delta: change('deficit'), goodUp: false, tone: economy.deficit > 4.6 ? 'bad' : economy.deficit > 3.5 ? 'warn' : 'good', note: 'in % del PIL' } : null,
+    Number.isFinite(economy.debt) ? { label: 'Debito pubblico', value: `${text(economy.debt)}%`, delta: change('debt'), goodUp: false, note: 'in % del PIL' } : null
+  ], { label: 'Il Paese in numeri', className: 'fm-country' });
+}
+
 // The queue of the week (events, news, archive): a count of what waits and what is new.
 export function listStrip(items, label) {
   return kpiStrip(items, { label, className: 'fm-list' });

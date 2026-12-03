@@ -27,7 +27,7 @@ export function fmKpi({ label, value, delta = null, goodUp = true, deltaLabel = 
   const change = moved ? Number(delta) : 0;
   const good = change === 0 ? '' : (change > 0) === goodUp ? 'good' : 'bad';
   const trend = moved ? `<span class="fm-trend ${change === 0 ? 'is-flat' : change > 0 ? 'is-up' : 'is-down'} ${good}"><b aria-hidden="true">${change === 0 ? '■' : change > 0 ? '▲' : '▼'}</b> ${change === 0 ? '<span>stabile</span>' : `${signed(change, 1)}`}${deltaLabel ? ` <span>${esc(deltaLabel)}</span>` : ''}</span>` : '';
-  return `<div class="fm-kpi ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}><span class="fm-kpi-label">${icon ? glyph(icon, 14) : ''}<span>${esc(label)}</span></span><strong class="fm-kpi-value">${value}</strong>${trend}${bar !== null ? `<b class="sx-bar ${tone ? `tone-${esc(tone)}` : ''}"><i style="width:${Math.max(0, Math.min(100, Number(bar) || 0))}%"></i></b>` : ''}${note ? `<span class="fm-kpi-note">${esc(note)}</span>` : ''}</div>`;
+  return `<div class="fm-kpi ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}><span class="fm-kpi-label">${icon ? glyph(icon, 14) : ''}<span>${esc(label)}</span></span><strong class="fm-kpi-value${/^[^<\d]{9,}$/.test(String(value)) ? ' is-text' : ''}">${value}</strong>${trend}${bar !== null ? `<b class="sx-bar ${tone ? `tone-${esc(tone)}` : ''}"><i style="width:${Math.max(0, Math.min(100, Number(bar) || 0))}%"></i></b>` : ''}${note ? `<span class="fm-kpi-note">${esc(note)}</span>` : ''}</div>`;
 }
 export function kpiStrip(items = [], { label = 'Indicatori', className = '' } = {}) {
   const list = items.filter(Boolean);

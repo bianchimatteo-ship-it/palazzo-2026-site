@@ -35,7 +35,7 @@ export function evidenceOf(state, sinceDate = '0000-00-00') {
       const date = day(act.introducedAt);
       if (!own || date < since) continue;
       const decision = act.sponsor?.kind === 'executive' || act.byDelega === true;
-      out.push({ kind: decision ? 'decisione' : 'atto', area: act.area ?? null, date, where: inst.name, label: act.title, adopted: act.stage === 'approvato' || act.stage === 'risposto' });
+      out.push({ kind: decision ? 'decisione' : 'atto', area: act.area ?? null, territoryId: inst.id, territory: inst.name, date, where: inst.name, label: act.title, adopted: act.stage === 'approvato' || act.stage === 'risposto' });
     }
   }
   for (const item of state.game?.initiatives ?? []) {
@@ -46,7 +46,8 @@ export function evidenceOf(state, sinceDate = '0000-00-00') {
   return out;
 }
 
-const matches = (item, commit) => !commit.area || !item.area || item.area === commit.area;
+// An act counts for a commitment when it is on the same area and, if the commitment names a territory (an office of the player in that entity), when it was presented in that entity.
+const matches = (item, commit) => (!commit.area || !item.area || item.area === commit.area) && (!commit.territoryId || !item.territoryId || item.territoryId === commit.territoryId);
 // The verdict on one commitment of an encounter. `null` = nothing in the game can show it (support, requests to the offices, the party): the weekly engine then keeps its probabilistic answer.
 // State: mantenuta | parziale | ritardata (no evidence yet: two more weeks) | non-mantenuta.
 export function verifyCommitment(state, item, week = state.game?.week?.index ?? 0) {
@@ -124,6 +125,24 @@ export function commitmentRegistry(state) {
       out.push(make({ id: `ente:${inst.id}:${c.id}`, source: 'ente', title: c.title ?? 'Impegno dell’esecutivo', description: c.title ?? '', type: 'realizzazione', area: c.area ?? null, areaLabel: areaLabel(c.area), territory: inst.name, recipient: 'Il consiglio', state: state_, dueWeek: null, next: state_ === 'aperto' ? 'L’esecutivo deve adottare un atto sul tema.' : null, go: { page: 'territori' }, outcome: c.closedAt ? `Chiuso il ${c.closedAt}.` : null }));
     }
   }
+  // the commitments inside the alliances of the player's party: what an ally owes the player («verso di te») and what the player's party owes an ally, kept or betrayed at the vote
+  const world = state.world, mine = world?.playerPartyId;
+  const dayOf = state.clock?.currentDate ?? null;
+  for (const alliance of mine ? (world.alliances ?? []).filter(item => item.status === 'active' && item.partyIds?.includes(mine)) : []) {
+    for (const term of alliance.terms ?? []) {
+      const asker = world.parties?.find(item => item.id === term.partyId), mineAsked = term.partyId === mine;
+      const owner = mineAsked ? 'Alleati' : asker?.label ?? 'Un alleato';
+      const settled = term.status && term.status !== 'aperto';
+      const left = !settled && term.due && dayOf ? Math.round((Date.parse(`${term.due}T12:00:00Z`) - Date.parse(`${dayOf}T12:00:00Z`)) / (7 * 86400000)) : null;
+      out.push(make({
+        id: `alleato:${alliance.id}:${term.id ?? term.kind}`, source: 'alleato', title: term.text ?? term.label ?? 'Impegno elettorale', description: term.text ?? '', type: 'sostegno',
+        recipient: mineAsked ? 'Tu' : owner, role: mineAsked ? 'verso-di-te' : 'tuo', territory: null, area: term.area ?? null, areaLabel: areaLabel(term.area),
+        state: settled ? (term.status === 'mantenuto' ? 'mantenuta' : term.status === 'tradito' ? 'non-mantenuta' : 'ritirata') : left !== null && left < 0 ? 'ritardata' : 'aperto', dueWeek: left === null ? null : week + left, madeWeek: null,
+        next: settled ? null : mineAsked ? 'Lo verifichi al voto: ricorda ai partner l’accordo e tieni unita l’alleanza.' : 'Rispetta l’accordo con l’alleato: se lo tradisci al voto la coesione scende.', go: { page: 'sondaggi' },
+        outcome: settled ? `Chiuso il ${term.closedAt ?? ''}: ${term.status}.` : null, history: [`${alliance.label}${term.electionId ? ' · per un’elezione precisa' : ''}`]
+      }));
+    }
+  }
   return out;
 }
 function nextStepOf(c) {
@@ -152,4 +171,16 @@ export function commitmentAgenda(state) {
   const closed = all.filter(item => SETTLED.includes(item.state)).sort((a, b) => (b.dueWeek ?? 0) - (a.dueWeek ?? 0));
   const count = state_ => closed.filter(item => item.state === state_).length;
   return { open, closed, late: open.filter(item => item.state === 'ritardata').length, near: open.filter(item => item.weeksLeft !== null && item.weeksLeft >= 0 && item.weeksLeft <= 3).length, kept: count('mantenuta') + count('parziale'), broken: count('non-mantenuta'), total: all.length };
+}
+
+// The weekly digest: the commitments of the meetings and of the allies that fall within two weeks or are late, grouped for the reminder of the week (the promises of the programme have their own,
+// promise-reminders.js). Each entry says who is waiting and what to do next.
+export function weeklyCommitmentItems(state, { within = 2 } = {}) {
+  const week = state.game?.week?.index ?? 0;
+  return commitmentRegistry(state)
+    .filter(item => ['incontro', 'alleato'].includes(item.source) && !SETTLED.includes(item.state))
+    .map(item => ({ item, left: weeksLeft(item.dueWeek, week) }))
+    .filter(({ item, left }) => item.state === 'ritardata' || (left !== null && left <= within))
+    .sort((a, b) => (a.left ?? 999) - (b.left ?? 999))
+    .map(({ item, left }) => ({ id: item.id, label: item.title, source: item.source, who: item.recipient, weeksLeft: left, late: item.state === 'ritardata', next: item.next }));
 }

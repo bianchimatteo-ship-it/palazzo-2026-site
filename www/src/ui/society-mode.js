@@ -9,7 +9,7 @@ import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?
 import { renderInstitutions } from './local-mode.js?v=20261126-3';
 import { kpiStrip } from './local-life-view.js?v=20261126-3';
 import { dashboardOf } from '../core/local-life-engine.js?v=20261126-3';
-import { administrationsStrip } from './fm-strips.js?v=20261126-3';
+import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261126-3';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({
@@ -210,7 +210,7 @@ export function renderTerritoriesPage(state, ui = {}) {
   // the level at first: the one of the mandate the player holds (the lowest), else the region
   const first = ['comune', 'provincia', 'regione', 'europa'].map(kind => kind === 'europa' ? 'nazionale' : kind).find(id => mine.has(KIND_OF[id])) ?? 'regione';
   const level = LEVELS.some(([id]) => id === ui.level) ? ui.level : first;
-  return `<div class="society-page terr-page" data-territory-level-now="${level}">${hierarchyLine(state)}${levelNav(level, state)}${levelHeader(level, state)}<div class="terr-body" role="tabpanel">${levelSection(level, state, ui)}</div></div>`;
+  return `${countryStrip(state)}<div class="society-page terr-page" data-territory-level-now="${level}">${hierarchyLine(state)}${levelNav(level, state)}${levelHeader(level, state)}<div class="terr-body" role="tabpanel">${levelSection(level, state, ui)}</div></div>`;
 }
 
 // ---------- the page «Le mie amministrazioni e incarichi»: only the entities the player really holds a mandate in ----------
