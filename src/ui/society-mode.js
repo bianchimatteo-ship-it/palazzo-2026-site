@@ -9,6 +9,7 @@ import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?
 import { renderInstitutions } from './local-mode.js?v=20261126-3';
 import { kpiStrip } from './local-life-view.js?v=20261126-3';
 import { dashboardOf } from '../core/local-life-engine.js?v=20261126-3';
+import { administrationsStrip } from './fm-strips.js?v=20261126-3';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({
@@ -218,7 +219,7 @@ const MANDATE_COMPETENCES = Object.freeze({ ...Object.fromEntries(['comune', 'pr
 export function renderAdministrationsPage(state, ui = {}) {
   const active = (state.local?.institutions ?? []).filter(item => item.status === 'active');
   const held = MANDATES.filter(([id]) => active.some(item => item.kind === id));
-  if (!held.length) return `<div class="society-page terr-page" data-admin-page="vuota"><section class="hq-panel"><div class="home-section-heading"><div><span class="section-kicker">LE MIE AMMINISTRAZIONI E INCARICHI</span><h2>Non hai ancora un incarico in un ente</h2></div></div><p class="quiet-copy">Qui compaiono solo gli enti in cui hai davvero un mandato: Comune, Provincia, Regione o Parlamento europeo, con il tuo ruolo, le competenze, il consiglio, il bilancio, i progetti e le decisioni. Per ottenerne uno candidati dalla Centrale elettorale. I dati dei cittadini e del territorio sono nella pagina «Cittadini e paese».</p><button type="button" class="secondary-button" data-nav="paese">Apri Cittadini e paese</button> <button type="button" class="secondary-button" data-nav="elezioni">Vai alla Centrale elettorale</button></section></div>`;
+  if (!held.length) return `${administrationsStrip(state)}<div class="society-page terr-page" data-admin-page="vuota"><section class="hq-panel"><div class="home-section-heading"><div><span class="section-kicker">LE MIE AMMINISTRAZIONI E INCARICHI</span><h2>Non hai ancora un incarico in un ente</h2></div></div><p class="quiet-copy">Qui compaiono solo gli enti in cui hai davvero un mandato: Comune, Provincia, Regione o Parlamento europeo, con il tuo ruolo, le competenze, il consiglio, il bilancio, i progetti e le decisioni. Per ottenerne uno candidati dalla Centrale elettorale. I dati dei cittadini e del territorio sono nella pagina «Cittadini e paese».</p><button type="button" class="secondary-button" data-nav="paese">Apri Cittadini e paese</button> <button type="button" class="secondary-button" data-nav="elezioni">Vai alla Centrale elettorale</button></section></div>`;
   const level = held.some(([id]) => id === ui.level) ? ui.level : held[0][0];
   const nav = `<nav class="terr-levels" role="tablist" aria-label="I miei mandati">${held.map(([id, label, ico]) => `<button type="button" role="tab" class="terr-level${id === level ? ' is-on' : ''}" data-territory-level="${id}" aria-selected="${id === level}" data-level="${id}">${glyph(ico, 18)}<span>${esc(label)}</span></button>`).join('')}</nav>`;
   const mine = active.filter(item => item.kind === level);
@@ -227,7 +228,7 @@ export function renderAdministrationsPage(state, ui = {}) {
   const inst = mine[0];
   const head = `<header class="terr-head" data-level="${level}"><div><span class="section-kicker">${esc(label.toUpperCase())}</span><h2>${esc(inst.name)}</h2></div><p><b>Il tuo incarico:</b> ${esc(inst.playerRole ?? (inst.executive?.leader === 'player' ? 'Guida l’esecutivo' : inst.kind === 'europa' ? 'Deputato europeo' : 'Consigliere'))}${inst.playerDelega ? ` · delega ${esc(inst.playerDelega.portfolio)}` : ''}${inst.kind !== 'europa' ? ` · ${inst.executive?.leader === 'player' || inst.playerSide === 'maggioranza' || inst.playerInMajority ? 'maggioranza' : 'opposizione'}` : ''}</p><p><b>Competenze:</b> ${esc(MANDATE_COMPETENCES[level])}</p><p class="terr-real"><span class="terr-badge is-sim">Simulato</span> I dati dell’ente sono della simulazione; i riferimenti territoriali reali sono dichiarati nella pagina «Cittadini e paese».</p></header>`;
   const body = level === 'comune' || level === 'provincia' ? `${kpiStrip(inst, state)}${renderInstitutions(scoped, ui)}` : renderInstitutions(scoped, ui);
-  return `<div class="society-page terr-page" data-territory-level-now="${level}" data-admin-page="mandati">${nav}${head}<div class="terr-body" role="tabpanel">${body}</div><p class="terr-admin-link">Per capire come stanno i cittadini e il territorio apri <button type="button" class="secondary-button" data-nav="paese">Cittadini e paese</button>.</p></div>`;
+  return `${administrationsStrip(state)}<div class="society-page terr-page" data-territory-level-now="${level}" data-admin-page="mandati">${nav}${head}<div class="terr-body" role="tabpanel">${body}</div><p class="terr-admin-link">Per capire come stanno i cittadini e il territorio apri <button type="button" class="secondary-button" data-nav="paese">Cittadini e paese</button>.</p></div>`;
 }
 
 // Compact cards for the Home dashboard.

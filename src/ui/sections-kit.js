@@ -21,6 +21,18 @@ export function sectionHero({ kicker, title, lead = '', icon = 'star', tone = 'd
 export function kpi({ label, value, note = '', tone = '', bar = null, title = '' }) {
   return `<div class="sx-kpi ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}><small>${esc(label)}</small><strong>${value}</strong>${bar !== null ? `<b class="sx-bar ${tone ? `tone-${esc(tone)}` : ''}"><i style="width:${Math.max(0, Math.min(100, Number(bar) || 0))}%"></i></b>` : ''}${note ? `<em>${note}</em>` : ''}</div>`;
 }
+// The management strip: tiles with the value, the change since the last reading (an arrow and a signed figure, green when it is good news), a bar and a note.
+export function fmKpi({ label, value, delta = null, goodUp = true, deltaLabel = '', note = '', bar = null, tone = '', icon = '', title = '' }) {
+  const moved = delta !== null && delta !== undefined && Number.isFinite(Number(delta));
+  const change = moved ? Number(delta) : 0;
+  const good = change === 0 ? '' : (change > 0) === goodUp ? 'good' : 'bad';
+  const trend = moved ? `<span class="fm-trend ${change === 0 ? 'is-flat' : change > 0 ? 'is-up' : 'is-down'} ${good}"><b aria-hidden="true">${change === 0 ? '■' : change > 0 ? '▲' : '▼'}</b> ${change === 0 ? '<span>stabile</span>' : `${signed(change, 1)}`}${deltaLabel ? ` <span>${esc(deltaLabel)}</span>` : ''}</span>` : '';
+  return `<div class="fm-kpi ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}><span class="fm-kpi-label">${icon ? glyph(icon, 14) : ''}<span>${esc(label)}</span></span><strong class="fm-kpi-value">${value}</strong>${trend}${bar !== null ? `<b class="sx-bar ${tone ? `tone-${esc(tone)}` : ''}"><i style="width:${Math.max(0, Math.min(100, Number(bar) || 0))}%"></i></b>` : ''}${note ? `<span class="fm-kpi-note">${esc(note)}</span>` : ''}</div>`;
+}
+export function kpiStrip(items = [], { label = 'Indicatori', className = '' } = {}) {
+  const list = items.filter(Boolean);
+  return list.length ? `<section class="fm-kpis ${esc(className)}" aria-label="${esc(label)}">${list.map(fmKpi).join('')}</section>` : '';
+}
 // Internal navigation of a section: the choice is kept by the caller (views state) and survives redraws.
 export function sectionTabs(name, tabs, active) {
   return `<nav class="sx-tabs" role="tablist" aria-label="Sezioni interne">${tabs.map(([id, label, count]) => `<button type="button" role="tab" class="sx-tab ${active === id ? 'active' : ''}" data-section-tab="${esc(name)}" data-section-tab-value="${esc(id)}" aria-selected="${active === id}">${esc(label)}${count ? `<span class="sx-tab-count">${esc(count)}</span>` : ''}</button>`).join('')}</nav>`;

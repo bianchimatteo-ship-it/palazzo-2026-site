@@ -2370,3 +2370,58 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .cm-power { padding: 8px 12px; border-left: 3px solid rgba(255, 255, 255, .12); font-size: .9rem; overflow-wrap: anywhere; }
 .cm-power.is-ok { border-left-color: #3f8f64; }
 .cm-power.is-no { border-left-color: rgba(214, 150, 70, .7); }
+
+/* ---------- Management strip (KPI tiles with trend) ---------- */
+.fm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; margin: 0 0 16px; }
+.fm-kpi { display: grid; gap: 5px; align-content: start; min-width: 0; padding: 12px 14px 13px; border: 1px solid var(--line); border-left: 3px solid rgba(200, 169, 90, .55); border-radius: 12px; background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .015)); }
+.fm-kpi.tone-good { border-left-color: var(--good-ink, #6fcf97); }
+.fm-kpi.tone-warn { border-left-color: var(--gold-soft, #d9b95e); }
+.fm-kpi.tone-bad { border-left-color: var(--critical-ink, #e0705f); }
+.fm-kpi-label { display: flex; align-items: center; gap: 6px; color: var(--gold-soft); font-size: 12px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; overflow-wrap: anywhere; }
+.fm-kpi-value { color: var(--ink); font: 760 24px/1.1 Manrope, sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fm-kpi-value i { color: var(--muted); font-size: 13px; font-style: normal; font-weight: 600; }
+.fm-trend { display: inline-flex; align-items: baseline; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fm-trend b { font-size: 12px; }
+.fm-trend span { font-weight: 500; color: var(--muted); }
+.fm-trend.good { color: var(--good-ink, #6fcf97); }
+.fm-trend.bad { color: var(--critical-ink, #e0705f); }
+.fm-kpi-note { color: var(--muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .fm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .fm-kpi { padding: 10px 11px 11px; } .fm-kpi-value { font-size: 20px; } }
+
+.fm-balance { display: grid; gap: 8px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .025); }
+.fm-balance-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; }
+.fm-balance-head strong { color: var(--ink); font-size: 14px; }
+.fm-balance-head small { color: var(--muted); font-size: 12px; }
+.fm-balance-bar { position: relative; display: flex; height: 14px; border-radius: 8px; overflow: hidden; background: rgba(255, 255, 255, .06); }
+.fm-balance-gov { background: linear-gradient(90deg, #3f8f6b, #5bb58a); }
+.fm-balance-opp { background: linear-gradient(90deg, #8a6f2e, #c8a95a); }
+.fm-balance-mark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); }
+.fm-balance-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 12.5px; }
+.fm-balance-legend b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.fm-balance-legend .own b { color: var(--gold-soft); }
+
+/* the topbar of the desktop with the side menu: the page repeats its own description under its title, so the bar keeps the room for the title */
+@media (min-width: 1101px) and (max-width: 1500px) {
+  .topbar-title > span:not(.topbar-brands) { display: none; }
+  .topbar-title > strong { grid-row: 1 / span 2; align-self: center; }
+}
+
+.bill-glance { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 4px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, .03); color: var(--muted); font-size: 12.5px; }
+.bill-glance > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.bill-glance b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.bill-glance .good b { color: #7ccaa0; }
+.bill-glance .bad b { color: #e8877a; }
+
+.ini-glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0 6px; }
+.ini-tile { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, .04); border-left: 3px solid var(--line); min-width: 0; }
+.ini-tile small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.ini-tile b { color: var(--ink); font-size: 16px; font-variant-numeric: tabular-nums; }
+.ini-tile.good { border-left-color: #5bb58a; } .ini-tile.warn { border-left-color: #c8a95a; } .ini-tile.bad { border-left-color: #d0685a; }
+.ini-iter { margin: 4px 0 8px; color: var(--muted); font-size: 12.5px; }
+/* on a phone the strips and the figures of a bill take little height: two columns, no notes, short cards */
+@media (max-width: 520px) {
+  .fm-kpi-note { display: none; }
+  .fm-kpi { gap: 4px; padding: 8px 10px 9px; }
+  .fm-kpi-value { font-size: 18px; }
+  .bill-glance { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; padding: 6px 8px; font-size: 12px; }
+}

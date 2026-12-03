@@ -7,6 +7,7 @@ import { badge, card, empty, esc, foldPanel, kpi } from './sections-kit.js?v=202
 import { glyph } from './visuals.js?v=20261126-3';
 import { topicsFor, topicById, draftOf } from '../data/initiative-drafts.js?v=20261126-3';
 import { formatDate } from '../core/time.js?v=20261126-3';
+import { initiativesStrip } from './fm-strips.js?v=20261126-3';
 
 const number = value => Math.round(Number(value) || 0).toLocaleString('it-IT');
 const STATUS = {
@@ -33,7 +34,11 @@ function cardOf(initiative, state, view) {
   const funds = state.game?.resources?.funds ?? 0;
   const head = `<div class="ini-head">${badge(label, tone)} <small>${esc(rules.label)} · ${esc(rules.basis)} · ${esc(POLICY_AREAS.find(item => item.id === initiative.area)?.label ?? initiative.area)}</small></div>`;
   const progress = `<div class="ini-progress"><div class="ini-count"><strong data-ini-total>${number(view.total)}</strong> <span>su ${number(initiative.required)} firme</span></div>${bar(view.percent, view.percent >= 100 ? 'is-full' : '')}<small>${view.percent}% · firme valide stimate circa ${number(view.valid)} (il ${Math.round(ESTIMATED_VALID_SHARE * 100)}% di quelle raccolte)</small></div>`;
-  let body = head + progress;
+  // The figures at a glance: time left, forecast of the signatures, weekly cost, who stands against; and what follows the deposit (the iter of the initiative).
+  const tile = (label, value, tone = '') => `<span class="ini-tile ${tone}"><small>${label}</small><b>${value}</b></span>`;
+  const glance = open ? `<div class="ini-glance" role="group" aria-label="La raccolta in cifre">${tile('Tempo rimasto', view.weeksLeft === null ? '—' : `${number(view.weeksLeft)} sett.`, view.weeksLeft !== null && view.weeksLeft <= 4 ? 'warn' : '')}${tile('Previsione firme', view.forecast === null ? '—' : number(view.forecast), view.onTrack ? 'good' : 'bad')}${tile('Spesa a settimana', `${number(view.weeklyCost)} €`)}${tile('Campagna contraria', initiative.opposition ? `−${initiative.opposition}%` : 'nessuna', initiative.opposition ? 'bad' : '')}</div>` : '';
+  const iter = open ? `<p class="ini-iter" data-ini-iter>${initiative.kind === 'referendum' ? 'Dopo il deposito: verifica delle firme, giudizio sul quesito, poi la data del voto.' : 'Dopo il deposito: verifica delle firme, poi l’esame del Parlamento, dove la maggior parte delle proposte non viene calendarizzata.'}</p>` : '';
+  let body = head + progress + glance + iter;
   if (open) {
     const pace = view.rate === null ? '' : `<p class="ini-forecast" data-ini-forecast>Ritmo attuale: circa ${number(view.rate)} firme a settimana · ${view.weeksLeft} settimane al termine (${esc(formatDate(initiative.deadline))}) · previsione ${number(view.forecast)} ${view.onTrack ? '— la soglia è alla portata' : '— così non si arriva alla soglia'}.</p>`;
     const stalled = initiative.opposition ? `<p class="ini-warning" data-ini-opposition>Campagna contraria in corso: −${initiative.opposition}% di firme fino al ${esc(formatDate(initiative.oppositionUntil))}.</p>` : '';
@@ -101,6 +106,9 @@ function requestsOf(state, actionsFor) {
   return card({ kicker: 'RICHIESTE', title: 'Richieste dei cittadini e delle associazioni', body: `<p class="quiet-copy">Che cosa puoi fare dipende dagli incarichi che hai: ogni azione ha un costo, un tempo e delle conseguenze.</p>${cards}` });
 }
 export function renderInitiatives(state, ctxFor = null, requestActions = null) {
+  return initiativesStrip(state) + renderInitiativesBody(state, ctxFor, requestActions);
+}
+function renderInitiativesBody(state, ctxFor = null, requestActions = null) {
   if (!state.game) return empty('Crea prima un politico per promuovere un’iniziativa.', '<button class="primary-button" data-action="new-career">Crea il politico</button>');
   const initiatives = state.game.initiatives ?? [];
   const views = new Map(initiatives.map(item => [item.id, overview(item, ctxFor ? ctxFor(item) : null)]));
