@@ -64,7 +64,7 @@ import { POLL_EXTENSIONS, WORLD_PARTY_COUNT } from '../data/simulation/polling-r
 import { hasPower as holdsPower } from './office-engine.js?v=20261126-3';
 import { resignationPosts as resignationPostsOf } from './resignations.js?v=20261126-3';
 import { powerProfile, commitmentGate as commitmentGateOf, commitmentMenu as commitmentMenuOf, commitmentVoice as commitmentVoiceOf } from './powers.js?v=20261126-3';
-import { commitmentAgenda as commitmentAgendaOf, commitmentRegistry as commitmentRegistryOf, commitmentVerifier } from './commitments.js?v=20261126-3';
+import { commitmentAgenda as commitmentAgendaOf, commitmentRegistry as commitmentRegistryOf, commitmentVerifier, weeklyCommitmentItems } from './commitments.js?v=20261126-3';
 import { playerRoles, candidacyFacts, heldOfficesOf, institutionTarget as officeTargetOf, isPrimeMinister, officeFactsDetail, officeFactsDetailOf } from './roles.js?v=20261126-3';
 import { activityFor, costProblem, leavePartyFor, sceneFactor, memoryAbout, memoryBalance, memoryWeight, recordWhy, remember, scheduleFollowUp } from './career-engine.js?v=20261126-3';
 import { addLedger, advanceElection, ledgerLabel, affinity, applyPresidentCredit, composeAssembly, createPresidency, dealWithBloc, declareCandidacy, lineText, normalizePresidency, openElection as openPresidentialElection, playerStanding, presidencySchedule, presidentActivityEffects, presidentActivityProblem, politicalCrisis, presidentWeek, presidentialEligibility, proclaim, projection, quorumFor, resignPresidency, setPlayerLine, setPlayerVote as setPresidentialVote, settleLedger, sponsorCandidate, startPlayerPresidency, termEndOf, vetoCandidate, whiteSemester, withdrawCandidacy } from './presidency-engine.js?v=20261126-3';
@@ -5066,10 +5066,10 @@ export const store = {
   commitmentAgenda() { return state.game ? commitmentAgendaOf(state) : { open: [], closed: [], late: 0, near: 0, kept: 0, broken: 0, total: 0 }; },
   commitmentRegistry() { return state.game ? commitmentRegistryOf(state) : []; },
   promiseFeasibility(scope = 'candidato') { return state.game ? promiseFeasibilityOf(promisePowerOf(state), { scope }) : null; },
-  promiseReminders() { return state.game ? dueReminders(state.game, { week: state.game.week.index }).items : []; },
+  promiseReminders() { return state.game ? dueReminders(state.game, { week: state.game.week.index, commitments: weeklyCommitmentItems(state) }).items : []; },
   markPromisesReminded() {
     if (!state.game) return;
-    const due = dueReminders(state.game, { week: state.game.week.index });
+    const due = dueReminders(state.game, { week: state.game.week.index, commitments: weeklyCommitmentItems(state) });
     if (!due.keys.length) return;
     state = { ...state, game: markReminded(state.game, due.keys, { week: state.game.week.index }) };
     persist();

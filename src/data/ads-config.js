@@ -107,10 +107,12 @@ export const providerFor = platform => (platform === 'ios' ? (IOS_ADS_ENABLED ? 
 export function resolveAppodeal(remote = null, mode = APPODEAL_MODE) {
   const wanted = mode === 'off' ? 'off' : mode === 'production' && APPODEAL_PRODUCTION_AUTHORIZED === true ? 'production' : 'test';
   const r = remote && typeof remote === 'object' && remote.appodeal && typeof remote.appodeal === 'object' ? remote.appodeal : {};
-  const killed = r.mode === 'off' || r.enabled === false;
+  // three levels of kill switch, all of them only able to switch OFF: the whole of Appodeal, one platform (`android` / `ios`: { enabled: false }), one format (on every platform, or inside the platform block)
+  const rp = r.android && typeof r.android === 'object' && !Array.isArray(r.android) ? r.android : {};
+  const killed = r.mode === 'off' || r.enabled === false || rp.enabled === false;
   const appKey = APPKEY.test(APPODEAL.android.appKey) ? APPODEAL.android.appKey : null;
   const master = wanted !== 'off' && !killed && Boolean(appKey);
-  const fmt = key => ({ enabled: master && !(r[key] && typeof r[key] === 'object' && r[key].enabled === false), placement: APPODEAL.android.placement });
+  const fmt = key => ({ enabled: master && !(r[key] && typeof r[key] === 'object' && r[key].enabled === false) && !(rp[key] && typeof rp[key] === 'object' && rp[key].enabled === false), placement: APPODEAL.android.placement });
   const out = {
     platform: 'android', provider: 'appodeal', mode: master ? wanted : 'off', testing: wanted !== 'production', appKey: master ? appKey : null, accountId: master ? appKey : null, placement: APPODEAL.android.placement,
     source: remote ? 'remote' : 'default', rewarded: fmt('rewarded'), banner: fmt('banner'), interstitial: fmt('interstitial'), mrec: fmt('mrec'), interstitialPolicy: { ...APPODEAL_INTERSTITIAL },
@@ -127,6 +129,13 @@ export function appodealKillSwitch(raw = null) {
   const killed = r.mode === 'off' || r.enabled === false;
   const block = { enabled: !killed, ...(killed ? { mode: 'off' } : {}) };
   for (const format of APPODEAL_FORMATS) block[format] = { enabled: !(r[format] && typeof r[format] === 'object' && r[format].enabled === false) };
+  // one platform at a time ({ android: { enabled: false } }, { ios: { enabled: false, banner: { enabled: false } } }): the same shape, only switching off
+  for (const platform of ['android', 'ios']) {
+    const item = r[platform];
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    block[platform] = { enabled: item.enabled !== false };
+    for (const format of APPODEAL_FORMATS) if (item[format] && typeof item[format] === 'object' && item[format].enabled === false) block[platform][format] = { enabled: false };
+  }
   if (num(r.rewardPoints) >= LIMITS.rewardPoints[0] && num(r.rewardPoints) <= LIMITS.rewardPoints[1]) block.rewardPoints = Math.round(num(r.rewardPoints) * 100) / 100;
   return block;
 }

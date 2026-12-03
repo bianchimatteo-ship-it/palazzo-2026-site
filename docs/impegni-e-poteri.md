@@ -34,5 +34,11 @@ Gli impegni che il giocatore mantiene con un'azione sua sono verificati sui fatt
 ## Agenda
 Carriera › Impegni (e un pulsante nella pagina Programma): aperti con scadenza e prossimo passo (con il pulsante che porta alla schermata giusta), «In ritardo», «In scadenza», storico con l'esito e il motivo, e che cosa il ruolo consente di promettere (con il motivo di ogni rifiuto e l'alternativa).
 
-## Non fatto in questo giro
-Promemoria settimanali raggruppati dedicati agli impegni degli incontri (restano quelli delle promesse di programma, `promise-reminders.js`); impegni degli alleati nel registro; verifica per area/territorio più fine dell'area di politica; riscrittura di tutti i testi di dialogo per ruolo oltre alle mosse sopra.
+## Aggiunto il 3/12 (secondo giro)
+- **Impegni degli alleati nel registro** (`source: 'alleato'`): le condizioni elettorali delle alleanze del tuo partito (`alliance.terms`) compaiono nell'agenda con la direzione (`verso-di-te`: te lo deve un alleato; `tuo`: lo devi tu), la scadenza, lo stato (aperto, in ritardo, mantenuto, non mantenuto, decaduto) e il prossimo passo. Nessun dato copiato.
+- **Promemoria settimanali** (`weeklyCommitmentItems`, `dueReminders(..., { commitments })`): gli impegni degli incontri e degli alleati che scadono entro due settimane o sono in ritardo tornano ogni settimana (una volta per settimana, chiave `id|sett|settimana`, ritmo proprio `reminderLog.lastWeekly`), nella stessa scheda dei promemoria; il pulsante porta a Carriera › Impegni.
+- **Verifica per territorio**: un impegno con `territoryId` è mantenuto solo da un atto presentato in quell'ente; senza ente nominato conta l'area, come prima. Le scene lo scrivono quando conoscono l'ente (`scene.territoryId`).
+- Test: `npm run check:commitments` (sezioni 4 e 5), `check:promise-reminders`.
+
+## Ancora aperto
+Riscrittura di tutti i testi delle scene per ruolo oltre quelle già condizionate (`govern`, `!govern`); gli enti di una scena non sono ancora un dato strutturato in ogni scena, quindi `territoryId` oggi è valorizzato solo dove la scena lo conosce.

@@ -397,6 +397,7 @@
     "check:party-treasury-ops-ui": "node scripts/check-party-treasury-ops-ui.mjs",
     "check:turnout-model": "node scripts/check-turnout-model.mjs",
     "check:trust-model": "node scripts/check-trust-model.mjs",
+    "simulate:trust-turnout": "node scripts/simulate-trust-turnout.mjs --seeds=20 --weeks=156 --draws=4000",
     "check:margin-ledger": "node scripts/check-margin-ledger.mjs",
     "check:coalition-scenario": "node scripts/check-coalition-scenario.mjs",
     "check:vote-scene-variants": "node scripts/check-vote-scene-variants.mjs",

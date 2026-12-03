@@ -26,6 +26,20 @@ const killed = cfg.resolveAppodeal({ appodeal: cfg.appodealKillSwitch({ mode: 'o
 const noBanner = cfg.resolveAppodeal({ appodeal: cfg.appodealKillSwitch({ banner: { enabled: false } }) }, 'production'); assert.deepEqual([noBanner.banner.enabled, noBanner.interstitial.enabled, noBanner.rewarded.enabled, noBanner.enabled], [false, true, true, true]); ok('app: one format switched off, the others stay');
 const noMrec = cfg.resolveAppodeal({ appodeal: cfg.appodealKillSwitch({ mrec: { enabled: false } }) }, 'production'); assert.deepEqual([noMrec.mrec.enabled, noMrec.banner.enabled, noMrec.interstitial.enabled, noMrec.rewarded.enabled], [false, true, true, true]);
 for (const platform of ['android', 'ios']) { const r = cfg.resolveAppodeal(null, 'test', platform); assert.equal(r.mrec.enabled, true); assert.equal(cfg.resolveAppodeal({ appodeal: { mrec: { enabled: false } } }, 'test', platform).mrec.enabled, false); } ok('app: the MREC has its own switch, on both platforms');
+// the kill switch of ONE platform, and of one format of one platform: the other platform and the other formats stay on
+{
+  const noAndroid = { appodeal: cfg.appodealKillSwitch({ android: { enabled: false } }) };
+  assert.deepEqual(noAndroid.appodeal.android, { enabled: false }); assert.equal(noAndroid.appodeal.enabled, true, 'the platform switch is not the general one');
+  const a = cfg.resolveAppodeal(noAndroid, 'production', 'android'); assert.deepEqual([a.enabled, a.rewarded.enabled, a.banner.enabled, a.interstitial.enabled, a.mrec.enabled, a.mode], [false, false, false, false, false, 'off']);
+  const noAndroidMrec = cfg.resolveAppodeal({ appodeal: cfg.appodealKillSwitch({ android: { mrec: { enabled: false } } }) }, 'production', 'android'); assert.deepEqual([noAndroidMrec.mrec.enabled, noAndroidMrec.banner.enabled, noAndroidMrec.interstitial.enabled, noAndroidMrec.rewarded.enabled], [false, true, true, true]);
+  if (cfg.IOS_APPODEAL_ENABLED) {
+    const i = cfg.resolveAppodeal(noAndroid, 'production', 'ios'); assert.equal(i.enabled, true, 'switching Android off leaves iOS on');
+    const noIos = cfg.resolveAppodeal({ appodeal: cfg.appodealKillSwitch({ ios: { enabled: false } }) }, 'production', 'ios'); assert.equal(noIos.enabled, false);
+    assert.equal(cfg.resolveAppodeal({ appodeal: cfg.appodealKillSwitch({ ios: { enabled: false } }) }, 'production', 'android').enabled, true, 'switching iOS off leaves Android on');
+  }
+  assert.deepEqual(cfg.appodealKillSwitch({ android: 'x', ios: [] }), cfg.appodealKillSwitch(null), 'a malformed platform block switches nothing off');
+  ok('the kill switch of one platform and of one format of a platform; the other platform stays on');
+}
 const noReward = cfg.resolveAppodeal({ appodeal: cfg.appodealKillSwitch({ rewarded: { enabled: false } }) }, 'production'); assert.deepEqual([noReward.rewarded.enabled, noReward.banner.enabled], [false, true]); ok('app: the rewarded switched off alone');
 assert.equal(cfg.resolveAppodeal({ appodeal: { mode: 'production', rewarded: { enabled: true } } }, 'off').enabled, false); assert.equal(cfg.resolveAppodeal({ appodeal: { mode: 'production' } }, 'test').mode, 'test'); ok('app: a remote answer can never turn on a format or the production mode');
 assert.equal(cfg.resolveAppodeal(undefined, 'production').enabled, true); assert.equal(cfg.resolveAppodeal({ ok: true, android: {}, ios: {} }, 'production').enabled, true); ok('app: no `appodeal` block (an old Worker, an offline answer) switches nothing off');

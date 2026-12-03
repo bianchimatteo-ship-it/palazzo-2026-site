@@ -144,7 +144,7 @@ export function approveNomination(store) {
   store.loadGame(JSON.parse(store.exportSave()));
   return store.getState().campaign;
 }
-export function playWeek({ store, db, decide }) {
+export function playWeek({ store, db, decide, approve = false }) {
   const state = store.getState();
   for (const item of [...(state.game?.inbox ?? [])]) {
     const choices = item.choices ?? [];
@@ -159,6 +159,7 @@ export function playWeek({ store, db, decide }) {
       try { store.startCampaign({ electionType: open.type, ...(CAMPAIGN_ROLE[open.type] ? { role: CAMPAIGN_ROLE[open.type] } : {}), objective: 'seat' }, db.parties, { politicians: db.politicians, groups: db.parliamentaryGroups }); } catch { /* not allowed: the week goes on */ }
     }
   }
+  if (approve && store.getState().campaign?.nomination?.status === 'pending') approveNomination(store);   // for fixtures whose subject is the vote (see approveNomination)
   const campaign = store.getState().campaign;
   if (campaign?.status === 'active') {
     for (const event of [...(campaign.pendingEvents ?? [])]) { try { store.decideCampaignEvent(event.id, event.choices[Math.floor(decide() * event.choices.length)].id); } catch { /* already decided */ } }

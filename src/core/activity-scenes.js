@@ -469,7 +469,7 @@ export function sceneAftermath(scene) {
   // what stays pending in the career: each commitment is kept or broken weeks later, by the chance the way it was made gave it
   const pending = commitments.map(item => ({
     weeks: item.weeks, mergeKey: `${scene.id}|${item.node}|${item.kind}`, label: COMMITMENTS[item.kind].label[0], hint: COMMITMENT_TEXT.hint[0],
-    commitment: { kind: item.kind, type: SCENE_COMMITMENT_TYPE[item.kind] ?? item.kind, asked: item.asked ?? null, area: (areasOf(kindOf(scene), scene.familyId) ?? []).find(id => id !== '*') ?? null, family: scene.familyId, scene: scene.sceneKey, target: scene.target ?? null, level: scene.flags?.level ?? null, date: scene.date ?? null },
+    commitment: { kind: item.kind, type: SCENE_COMMITMENT_TYPE[item.kind] ?? item.kind, asked: item.asked ?? null, area: (areasOf(kindOf(scene), scene.familyId) ?? []).find(id => id !== '*') ?? null, family: scene.familyId, scene: scene.sceneKey, target: scene.target ?? null, level: scene.flags?.level ?? null, territoryId: scene.territoryId ?? null, date: scene.date ?? null },
     outcomes: [
       { label: COMMITMENT_TEXT.kept[0], chance: item.chance, effects: { stats: { reputation: item.kind === 'annuncio' ? 0.8 : 0.5 }, ...relFx(scene.sceneKey, 1.5) } },
       { label: COMMITMENT_TEXT.broken[0], chance: round2(1 - item.chance), effects: { stats: { reputation: item.kind === 'annuncio' ? -1.6 : -1 }, ...relFx(scene.sceneKey, -2) } }

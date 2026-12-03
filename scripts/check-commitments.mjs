@@ -58,4 +58,38 @@ assert.equal(store.commitmentRegistry().filter(entry => entry.id.startsWith('inc
 // the powers are asked to the real state
 assert.ok(store.powerProfile().level, 'il profilo del ruolo c’è');
 assert.equal(store.commitmentGate('incontro-impossibile').allowed, false);
-console.log('Impegni verificati: motore che abbassa l’impegno al ruolo, verifica sui fatti (atto, decisione, incontro), proroga una sola volta, registro e agenda su una carriera vera.');
+
+// ---------- 4. territory: an act counts only in the entity the commitment names ----------
+{
+  const st = stateWith({ acts: [act()] });
+  const named = territoryId => ({ ...item('proposta'), commitment: { ...item('proposta').commitment, territoryId } });
+  assert.equal(C.verifyCommitment(st, named('altro-ente')).state, 'ritardata', 'un atto presentato in un altro ente non mantiene l’impegno su quello nominato');
+  assert.equal(C.verifyCommitment(st, named('c')).state, 'mantenuta', 'quello presentato nell’ente giusto sì');
+  assert.equal(C.verifyCommitment(st, item('proposta')).state, 'mantenuta', 'senza un ente nominato conta l’area, come prima');
+}
+// ---------- 5. the allies' commitments are in the registry; the weekly digest brings meetings and allies back ----------
+{
+  const world = { playerPartyId: 'io', parties: [{ id: 'io', label: 'Il mio partito' }, { id: 'amico', label: 'Partito Amico' }], alliances: [{ id: 'al-1', label: 'Alleanza di prova', status: 'active', partyIds: ['io', 'amico'], terms: [
+    { id: 't1', kind: 'veto', text: 'Nessun accordo con la destra', partyId: 'io', status: 'aperto', due: '2027-03-01' },
+    { id: 't2', kind: 'guida', text: 'Candidato comune alla presidenza', partyId: 'amico', status: 'aperto', due: '2026-12-01' },
+    { id: 't3', kind: 'incarico', text: 'Un assessorato', partyId: 'amico', status: 'mantenuto', due: '2026-11-01', closedAt: '2026-11-05' }] }] };
+  const base = stateWith(); const state = { ...base, world, clock: { currentDate: '2027-02-15' }, game: { ...base.game, pending: [{ id: 'seguito-x', dueWeek: 9, madeWeek: 5, label: 'Nuovo incontro', commitment: { kind: 'appuntamento', type: 'appuntamento', area: 'trasporti', family: 'ritardi', scene: 'cantiere', date: '2027-01-01', level: 'opposizione-locale' } }] } };
+  const registry = C.commitmentRegistry(state);
+  const allies = registry.filter(entry => entry.source === 'alleato');
+  assert.equal(allies.length, 3, 'i tre impegni dell’alleanza sono nel registro');
+  assert.equal(allies.find(entry => entry.id.endsWith(':t1')).role, 'verso-di-te', 'un impegno chiesto dal tuo partito è un impegno degli alleati verso di te');
+  assert.equal(allies.find(entry => entry.id.endsWith(':t2')).role, 'tuo', 'uno chiesto da un alleato è un tuo impegno');
+  assert.equal(allies.find(entry => entry.id.endsWith(':t3')).state, 'mantenuta', 'quello chiuso è mantenuto');
+  assert.equal(allies.find(entry => entry.id.endsWith(':t2')).state, 'ritardata', 'quello con scadenza passata è in ritardo');
+  assert.equal(new Set(registry.map(entry => entry.id)).size, registry.length, 'nessun duplicato nell’agenda');
+  const weekly = C.weeklyCommitmentItems(state);
+  assert.ok(weekly.some(entry => entry.id === 'incontro:seguito-x') && weekly.some(entry => entry.source === 'alleato' && entry.late), 'il riepilogo settimanale ha l’incontro in scadenza e l’impegno in ritardo con gli alleati');
+  assert.ok(!weekly.some(entry => entry.id.endsWith(':t3')), 'un impegno chiuso non torna');
+  const R = await load('core/promise-reminders.js');
+  const first = R.dueReminders({ promises: [] }, { week: 9, commitments: weekly });
+  assert.ok(first.items.length && first.items.every(entry => entry.source === 'impegno'), 'il promemoria settimanale è fatto di impegni');
+  const logged = R.markReminded({ promises: [] }, first.keys, { week: 9 });
+  assert.equal(R.dueReminders(logged, { week: 9, commitments: weekly }).items.length, 0, 'lo stesso promemoria non si ripete nella stessa settimana');
+  assert.ok(R.dueReminders(logged, { week: 10, commitments: weekly }).items.length > 0, 'la settimana dopo torna, se l’impegno è ancora aperto');
+}
+console.log('Impegni verificati: motore che abbassa l’impegno al ruolo, verifica sui fatti (atto, decisione, incontro, ente), proroga una sola volta, registro con gli impegni degli alleati e promemoria settimanali, agenda su una carriera vera.');
