@@ -10,7 +10,7 @@
 //   roundtrip: at every checkpoint the save is exported and imported again by another process (the run is not touched) and compared with the state of the run (the result is in the checkpoint).
 import { createHash, webcrypto } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -288,6 +288,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     // Weeks in a row without a Government in office (fallen, or none): a crisis must end.
     activity.withoutGovernment = !state.parliament?.government || state.parliament.government.status === 'fallen' ? activity.withoutGovernment + 1 : 0;
     activity.longestWithoutGovernment = Math.max(activity.longestWithoutGovernment, activity.withoutGovernment);
+    // Diagnostic only (LONG_RUN_TRACE_GOV=<file>): every week without a Government in office, with the state of the formation, to find out why a vacuum lasts.
+    if (process.env.LONG_RUN_TRACE_GOV && activity.withoutGovernment > 0) { const f = state.national?.formation; appendFileSync(process.env.LONG_RUN_TRACE_GOV, `${seed} sett.${index} ${state.clock?.currentDate ?? ''} vuoto ${activity.withoutGovernment} governo ${state.parliament?.government?.status ?? 'nessuno'} formazione ${f?.phase ?? '-'} scelta ${f?.presidentChoice ?? '-'} esplorativo ${f?.exploratory ?? '-'} tentativi ${f?.attempts ?? '-'} consultazioni-fino ${f?.consultationsEnd ?? '-'} scadenza ${f?.deadline ?? '-'} ultimo-passo ${(f?.steps ?? []).at(-1)?.text?.slice(0, 90) ?? '-'}\n`); }
     const poll = state.world?.polls?.at(-1);
     if (poll && poll.id !== activity.lastPollWeek) { activity.polls++; activity.lastPollWeek = poll.id; }
     if (week % checkEvery === 0 || marks.has(week)) {
