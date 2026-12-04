@@ -3832,7 +3832,7 @@ function tickNational(s, date) {
     const stayed = partiesOf([...(fallen.coalitionGroupIds ?? []), ...(fallen.supportingGroupIds ?? [])]);
     const left = [...new Set([...(fallen.majorityPartyIds ?? []), ...partiesOf(fallen.leftGroupIds ?? [])])].filter(id => !stayed.has(id));
     const labelOf = nationalLabel(next, result);
-    national = nationalHistory({ ...national, formation: { ...crisisFormation(result, { date, number: national.legislature.number, governmentName: fallen.name, previous: { partyIds: [...stayed] } }), excluded: left, fallenGovernmentId: fallen.id, ...(ownVote ? {} : { seatResult: result }) } }, date, 'crisi', `${fallen.name} ha perso la fiducia${left.length ? ` dopo l’uscita di ${left.map(labelOf).join(', ')} dalla maggioranza` : ''}: si aprono le consultazioni.`);
+    national = nationalHistory({ ...national, formation: { ...crisisFormation(result, { date, number: national.legislature.number, governmentName: fallen.name, previous: { partyIds: [...stayed] } }), excluded: left, departed: left, fallenGovernmentId: fallen.id, ...(ownVote ? {} : { seatResult: result }) } }, date, 'crisi', `${fallen.name} ha perso la fiducia${left.length ? ` dopo l’uscita di ${left.map(labelOf).join(', ')} dalla maggioranza` : ''}: si aprono le consultazioni.`);
   }
   // After the vote: first sitting, consultations, mandate, confidence (or dissolution). While the Government is being
   // formed a failed vote of confidence leads to a new round, not to the early elections of a fallen Government.
