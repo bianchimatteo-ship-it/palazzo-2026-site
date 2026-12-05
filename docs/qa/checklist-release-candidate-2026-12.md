@@ -45,7 +45,7 @@ Legenda: **Implementato** = nel codice; **Testato** = test automatici con esito 
 
 ## Git e Worker TEST
 * Commit `a93cf3a6` su `feature/inmobi-integrazione` (spinto senza force). Contiene anche, per decisione del proprietario, il lavoro iOS/Appodeal 1.0.4 che prima era solo locale: plugin Swift (identico al backup `docs/qa/backup-swift/…20261203-2300.bak`), `Package.swift`, privacy manifest, `Info.plist`, `ios.includePlugins`, configurazioni SKAdNetwork, script di prova iOS.
-* Worker **`politicando-test`** ridistribuito: Current Version ID **`ddb74a96-1c1d-4e73-b793-da9806e9cc6f`** (database, KV, R2, password e segreti invariati; variabili `TRANSLATE_*` non segrete mantenute). Nessun deploy di produzione.
+* Worker **`politicando-test`** ridistribuito: Current Version ID **`1effa752-61f0-4f51-b39c-9ce873294992`** (database, KV, R2, password e segreti invariati; variabili `TRANSLATE_*` non segrete mantenute). Nessun deploy di produzione.
 
 ## Stato per piattaforma (onesto)
 | Voce | Implementato | Testato | API reale | Compilato | Dispositivo | Blocco esterno |
