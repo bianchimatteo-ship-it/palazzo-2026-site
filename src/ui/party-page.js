@@ -1,20 +1,20 @@
 // PARTITO — the organisation seen from inside: identity, the player's role and odds, internal areas, members and
 // sections, the secretary's desk and the history. The real party stays a reference; everything inside is simulated.
-import { careerOverview } from '../core/career-overview.js?v=20261126-3';
-import { organOf, treasuryOutlook } from '../core/organization-engine.js?v=20261126-3';
-import { playerRoles } from '../core/roles.js?v=20261126-3';
-import { currentObjectiveLabel } from '../data/simulation/career-rules.js?v=20261126-3';
-import { formatDate } from '../core/time.js?v=20261126-3';
-import { lineChart, SERIES } from './charts.js?v=20261126-3';
-import { glyph } from './visuals.js?v=20261126-3';
-import { renderPartyPosition, renderSecretaryDesk } from './game-mode.js?v=20261126-3';
-import { renderOrganizationPanel } from './organization-mode.js?v=20261126-3';
-import { renderOddsCard } from './career-page.js?v=20261126-3';
-import { renderCommitteesPanel } from './committees-view.js?v=20261126-3';
-import { renderPartyLife } from './party-life-view.js?v=20261126-3';
-import { partyOpsAvailability } from '../core/career-engine.js?v=20261126-3';
-import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261126-3';
-import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261126-3';
+import { careerOverview } from '../core/career-overview.js?v=20261205-2';
+import { organOf, treasuryOutlook } from '../core/organization-engine.js?v=20261205-2';
+import { playerRoles } from '../core/roles.js?v=20261205-2';
+import { currentObjectiveLabel } from '../data/simulation/career-rules.js?v=20261205-2';
+import { formatDate } from '../core/time.js?v=20261205-2';
+import { lineChart, SERIES } from './charts.js?v=20261205-2';
+import { glyph } from './visuals.js?v=20261205-2';
+import { renderPartyPosition, renderSecretaryDesk } from './game-mode.js?v=20261205-2';
+import { renderOrganizationPanel } from './organization-mode.js?v=20261205-2';
+import { renderOddsCard } from './career-page.js?v=20261205-2';
+import { renderCommitteesPanel } from './committees-view.js?v=20261205-2';
+import { renderPartyLife } from './party-life-view.js?v=20261205-2';
+import { partyOpsAvailability } from '../core/career-engine.js?v=20261205-2';
+import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261205-2';
+import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261205-2';
 
 const SOURCE_LABELS = { real: 'Dato reale verificato', user: 'Creato da te', simulation: 'Simulazione' };
 const partyName = party => party?.officialName ?? party?.name ?? 'Partito';
@@ -112,9 +112,9 @@ function hero(state, record, logoFor, track) {
     actions,
     aside: logo ? `<img class="pp-hero-logo" src="${esc(logo)}" alt="${esc(record?.logoAlt || `Logo di ${partyName(record)}`)}" />` : '',
     kpis: [
-      { label: 'Sostegno interno', value: `${num(party.support, 0)}/100`, bar: party.support, tone: party.support < 30 ? 'bad' : party.support >= 65 ? 'good' : '' },
-      leadership ? { label: 'Rapporto con la leadership', value: `${num(leadership.value, 0)}/100`, bar: leadership.value, tone: leadership.value < 35 ? 'bad' : leadership.value >= 65 ? 'good' : '' } : null,
-      org ? { label: 'Coesione', value: `${num(org.cohesion, 0)}/100`, bar: org.cohesion, tone: org.cohesion < 40 ? 'bad' : org.cohesion >= 65 ? 'good' : '' } : null,
+      { label: 'Sostegno interno', value: `${num(party.support, 0)}/100`, ring: true, ring: true, bar: party.support, tone: party.support < 30 ? 'bad' : party.support >= 65 ? 'good' : '' },
+      leadership ? { label: 'Rapporto con la leadership', value: `${num(leadership.value, 0)}/100`, ring: true, ring: true, bar: leadership.value, tone: leadership.value < 35 ? 'bad' : leadership.value >= 65 ? 'good' : '' } : null,
+      org ? { label: 'Coesione', value: `${num(org.cohesion, 0)}/100`, ring: true, ring: true, bar: org.cohesion, tone: org.cohesion < 40 ? 'bad' : org.cohesion >= 65 ? 'good' : '' } : null,
       org ? { label: 'Iscritti', value: num(org.members, 0), note: org.growth ? `${signed(org.growth)}% a settimana` : 'stabili', tone: org.growth > 0 ? 'good' : org.growth < 0 ? 'bad' : '' } : null,
       org ? { label: 'Tesoreria', value: euro(org.treasury.balance), note: esc(treasuryOutlook(org).statusLabel), tone: org.treasury.balance < 0 ? 'bad' : '' } : null,
       poll ? { label: 'Nei sondaggi', value: pct(poll.share), note: `${signed(poll.delta)} ultima rilevazione`, tone: poll.delta > 0 ? 'good' : poll.delta < 0 ? 'bad' : '' } : null

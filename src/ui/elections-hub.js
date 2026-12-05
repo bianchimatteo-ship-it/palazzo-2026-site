@@ -1,21 +1,21 @@
 // The electoral centre: next vote, calendar, context, candidacy, campaign, polls and rivals, results and history.
-import { renderProgram } from './program-view.js?v=20261126-3';
-import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261126-3';
-import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261126-3';
-import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261126-3';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261126-3';
-import { formatDate } from '../core/time.js?v=20261126-3';
-import { PROFILE_LABELS } from '../core/race-engine.js?v=20261126-3';
-import { societyMood } from '../core/society-engine.js?v=20261126-3';
-import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261126-3';
-import { politicalPhase } from './game-mode.js?v=20261126-3';
-import { lineChart, SERIES } from './charts.js?v=20261126-3';
-import { glyph } from './visuals.js?v=20261126-3';
-import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel } from './sections-kit.js?v=20261126-3';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261126-3';
-import { renderNationalView } from './national-view.js?v=20261126-3';
-import { renderQuirinale } from './presidency-view.js?v=20261126-3';
-import { renderCampaignObservatory } from './observatory-view.js?v=20261126-3';
+import { renderProgram } from './program-view.js?v=20261205-2';
+import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261205-2';
+import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261205-2';
+import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261205-2';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261205-2';
+import { formatDate } from '../core/time.js?v=20261205-2';
+import { PROFILE_LABELS } from '../core/race-engine.js?v=20261205-2';
+import { societyMood } from '../core/society-engine.js?v=20261205-2';
+import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261205-2';
+import { politicalPhase } from './game-mode.js?v=20261205-2';
+import { lineChart, SERIES } from './charts.js?v=20261205-2';
+import { glyph } from './visuals.js?v=20261205-2';
+import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel } from './sections-kit.js?v=20261205-2';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261205-2';
+import { renderNationalView } from './national-view.js?v=20261205-2';
+import { renderQuirinale } from './presidency-view.js?v=20261205-2';
+import { renderCampaignObservatory } from './observatory-view.js?v=20261205-2';
 export { renderElectionReport };
 
 export const ELECTION_TABS = Object.freeze([['panoramica', 'Panoramica'], ['nazionali', 'Nazionali'], ['quirinale', 'Quirinale'], ['candidatura', 'Candidatura'], ['campagna', 'Campagna'], ['programma', 'Programma'], ['avversari', 'Sondaggi e avversari'], ['risultati', 'Risultati'], ['storico', 'Storico']]);
@@ -76,9 +76,9 @@ function hero(state, summary) {
     actions,
     kpis: [
       { label: 'Il tuo partito nei sondaggi', value: poll?.share !== null && poll ? pct(poll.share) : '—', note: poll ? `${signed(poll.delta)} nell’ultima rilevazione` : 'nessun partito', tone: poll ? toneOf(poll.delta) : '' },
-      { label: 'Preparazione', value: `${num(game.prep, 0)}%`, bar: game.prep, tone: game.prep >= 40 ? 'good' : '' },
+      { label: 'Preparazione', value: `${num(game.prep, 0)}%`, ring: true, bar: game.prep, tone: game.prep >= 40 ? 'good' : '' },
       { label: 'Fondo elettorale', value: euro(game.finance?.electionFund ?? 0), note: '+15% dai donatori all’avvio' },
-      { label: 'Sostegno nel partito', value: game.party ? `${num(game.party.support, 0)}/100` : 'Indipendente', bar: game.party ? game.party.support : null, tone: game.party && game.party.support < 35 ? 'bad' : '' },
+      { label: 'Sostegno nel partito', value: game.party ? `${num(game.party.support, 0)}/100` : 'Indipendente', ring: true, bar: game.party ? game.party.support : null, tone: game.party && game.party.support < 35 ? 'bad' : '' },
       { label: 'Clima nel Paese', value: mood === null ? '—' : `${num(mood, 0)}/100`, tone: mood !== null && mood < 45 ? 'bad' : mood !== null && mood >= 58 ? 'good' : '' },
       { label: 'Ultimo risultato', value: last ? pct(last.playerShare) : '—', note: last ? esc(last.outcome?.label ?? '') : 'nessuna elezione ancora' }
     ]

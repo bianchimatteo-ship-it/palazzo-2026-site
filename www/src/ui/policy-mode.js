@@ -1,17 +1,17 @@
 // Public policy in the interface: designing a measure, its projected bill, the Government's desk,
 // the budget law and the state of the country's policy areas, security and accounts.
-import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261126-3';
-import { OUTCOMES, radicalView } from '../core/radical-change.js?v=20261126-3';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261126-3';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261126-3';
-import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261126-3';
-import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261126-3';
-import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261126-3';
-import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261126-3';
-import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261126-3';
-import { glyph } from './visuals.js?v=20261126-3';
-import { renderCabinetLife } from './cabinet-life-view.js?v=20261126-3';
-import { esc, stateBadge } from './charts.js?v=20261126-3';
+import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261205-2';
+import { OUTCOMES, radicalView } from '../core/radical-change.js?v=20261205-2';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261205-2';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261205-2';
+import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261205-2';
+import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261205-2';
+import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261205-2';
+import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261205-2';
+import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261205-2';
+import { glyph } from './visuals.js?v=20261205-2';
+import { renderCabinetLife } from './cabinet-life-view.js?v=20261205-2';
+import { esc, stateBadge } from './charts.js?v=20261205-2';
 
 const numFormats = new Map();
 const num = (value, digits = 1) => { let nf = numFormats.get(digits); if (!nf) { nf = new Intl.NumberFormat('it-IT', { maximumFractionDigits: digits }); numFormats.set(digits, nf); } return nf.format(Number(value ?? 0)); };
@@ -301,8 +301,10 @@ export function governmentGlance(state) {
 }
 // The edge of the system: how hard the country is pushed and, when a rare crisis opens, what the Prime Minister or the President can answer (every answer has a price). All of it is simulated.
 export function radicalPanel(state) {
-  const view = radicalView(state.radical);
-  if (!view || !state.game) return '';
+  if (!state.game) return '';
+  const popularity = (state.dataset?.statistics ?? []).find(item => item.subjectId === state.career?.playerId && item.metric === 'popularity')?.value ?? 0;
+  const view = radicalView(state.radical, { week: state.game.week.index, popularity, partySupport: state.game.party?.support ?? null, capital: state.game.resources?.politicalCapital ?? 0, stability: state.parliament?.government?.stability ?? 50 });
+  if (!view) return '';
   const government = state.parliament?.government;
   const decides = government?.primeMinister === 'player' || state.presidency?.incumbent?.kind === 'giocatore';
   const episode = view.episode;
@@ -313,6 +315,7 @@ export function radicalPanel(state) {
   return `<section class="radical-panel" data-radical aria-label="Tenuta del sistema"><div class="radical-head"><div><span class="section-kicker">TENUTA DEL SISTEMA · SIMULAZIONE</span><h3>${phase ? esc(phase) : 'Il Paese regge'}</h3></div>${stateBadge(tone === 'bad' ? 'crisi' : tone === 'warn' ? 'rischio' : 'stabile', `pressione ${esc(view.level)}`)}</div>
     <div class="radical-meters"><div class="gov-glance-cell"><small>Pressione sul sistema</small><strong>${num(view.pressure, 0)}<i>/100</i></strong><span class="gov-bar ${tone}" role="img" aria-label="${Math.round(view.pressure)}/100"><i style="width:${Math.max(0, Math.min(100, view.pressure))}%"></i></span></div><div class="gov-glance-cell"><small>Legittimità delle istituzioni</small><strong>${num(view.legitimacy, 0)}<i>/100</i></strong><span class="gov-bar ${view.legitimacy < 35 ? 'bad' : view.legitimacy < 50 ? 'warn' : 'good'}" role="img" aria-label="${Math.round(view.legitimacy)}/100"><i style="width:${Math.max(0, Math.min(100, view.legitimacy))}%"></i></span></div><div class="gov-glance-cell"><small>Settimane di tensione alta</small><strong>${num(view.hotWeeks, 0)}<i>/${view.rules.hotWeeks}</i></strong></div></div>
     ${episode?.phase === 'crisi' ? `<p class="parliament-note">${decides ? 'Tocca a te rispondere: ogni strada ha un prezzo e nessuna garantisce il risultato. Se aspetti troppo, la crisi si chiude da sola e quasi mai bene.' : 'La risposta spetta al Presidente del Consiglio o al Presidente della Repubblica: se nessuno risponde, la crisi si chiude da sola.'}</p><ul class="radical-answers">${answers}</ul>` : `<p class="parliament-note">${episode ? 'Gli scioperi stanno mettendo alla prova il governo: se la tensione non cala, si apre la crisi costituzionale.' : 'La pressione sale con il malumore dei cittadini, la sfiducia, la disoccupazione, i prezzi e un governo debole. Un episodio di rottura è raro e dura mesi: non conviene mai cercarlo.'}</p>`}
+    ${view.promote && !episode?.phase?.startsWith('crisi') ? `<details class="radical-promote" data-radical-promote-box><summary>Promuovere un cambio radicale (scelta tua)</summary><p class="parliament-note">Una strada non violenta e istituzionale: mobilitazione civile, un fronte politico e una fase costituente. Non è mai un vantaggio garantito: se fallisce perdi capitale politico, reputazione e popolarità; se riesce il Paese entra in una transizione lunga e incerta, e un cambio di regime lascia anni di instabilità.</p><ul class="radical-checks">${view.promote.checks.map(item => `<li class="${item.ok ? 'is-ok' : 'is-no'}"><span aria-hidden="true">${item.ok ? '✓' : '✗'}</span> <strong>${esc(item.label)}</strong> <small>${esc(item.detail)}</small></li>`).join('')}</ul><button type="button" class="secondary-button" data-radical-promote ${view.promote.available ? '' : 'disabled'}>Promuovi il cambio radicale <small>costa ${view.promote.rules.capital} capitale politico</small></button></details>` : ''}
     ${last ? `<small class="radical-last">Ultimo episodio: ${esc(last.text)}</small>` : ''}</section>`;
 }
 export function accordPanel(state) {

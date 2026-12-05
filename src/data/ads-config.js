@@ -81,8 +81,12 @@ export function resolveAds(platform, remote = null, { legacyIos = false } = {}) 
 export const APPODEAL = Object.freeze({
   dashboardId: '790468',
   android: Object.freeze({ appKey: '8d31e2dc0428104dbfcf36959833bc1020f210c3914df496', placement: 'default' }),
-  sdk: Object.freeze({ android: '4.4.0' })
+  // The iOS App Key of the Appodeal dashboard (the iOS app of app-identity.json): a public client identifier, not a secret. Each platform reads ONLY its own key, never the other's.
+  ios: Object.freeze({ appKey: '821f290ff82a7cf392dfbbc1b22ec7bf6f7c5a98186f79ee', placement: 'default' }),
+  sdk: Object.freeze({ android: '4.4.0', ios: '4.4.1' })
 });
+// iOS 1.0.4+: the iOS app carries the SAME Appodeal integration as Android (banner, interstitial, rewarded; plugins/appodeal-ads/ios). False would put iOS back to «no advertising at all».
+export const IOS_APPODEAL_ENABLED = true;
 export const APPODEAL_MODE = 'production';
 export const APPODEAL_PRODUCTION_AUTHORIZED = true;
 // ALLOWLIST, not a blacklist: a page carries a banner ONLY if it is named here, and only this list ever grows it — nothing
@@ -102,20 +106,21 @@ export const APPODEAL_MREC = Object.freeze({ delayMs: 0, minGapMs: 90_000, maxSe
 // action; at least 5 minutes from the previous one and from a rewarded video, at most 4 a day.
 export const APPODEAL_INTERSTITIAL = Object.freeze({ everyWeeks: 6, weeksMin: 5, weeksMax: 7, minGapMs: 300_000, perDay: 4 });
 const APPKEY = /^[0-9a-f]{48}$/;
-export const providerFor = platform => (platform === 'ios' ? (IOS_ADS_ENABLED ? ADS_PROVIDER : 'none') : 'appodeal');
+export const providerFor = platform => (platform === 'ios' ? (IOS_APPODEAL_ENABLED ? 'appodeal' : (IOS_ADS_ENABLED ? ADS_PROVIDER : 'none')) : 'appodeal');
 // The configuration of Android: TEST by default and complete without any remote answer. `remote` ({ appodeal: { mode, enabled, rewarded: {enabled}, banner: {enabled}, interstitial: {enabled}, rewardPoints } } or null) may only
 // SWITCH THINGS OFF (mode 'off', enabled false) or lower the reward; anything else is ignored. A malformed app key or mode 'off' switches everything off.
-export function resolveAppodeal(remote = null, mode = APPODEAL_MODE) {
+export function resolveAppodeal(remote = null, mode = APPODEAL_MODE, platform = 'android') {
+  const target = platform === 'ios' && IOS_APPODEAL_ENABLED ? 'ios' : 'android';
   const wanted = mode === 'off' ? 'off' : mode === 'production' && APPODEAL_PRODUCTION_AUTHORIZED === true ? 'production' : 'test';
   const r = remote && typeof remote === 'object' && remote.appodeal && typeof remote.appodeal === 'object' ? remote.appodeal : {};
   // three levels of kill switch, all of them only able to switch OFF: the whole of Appodeal, one platform (`android` / `ios`: { enabled: false }), one format (on every platform, or inside the platform block)
-  const rp = r.android && typeof r.android === 'object' && !Array.isArray(r.android) ? r.android : {};
+  const rp = r[target] && typeof r[target] === 'object' && !Array.isArray(r[target]) ? r[target] : {};
   const killed = r.mode === 'off' || r.enabled === false || rp.enabled === false;
-  const appKey = APPKEY.test(APPODEAL.android.appKey) ? APPODEAL.android.appKey : null;
+  const appKey = APPKEY.test(APPODEAL[target].appKey) ? APPODEAL[target].appKey : null;
   const master = wanted !== 'off' && !killed && Boolean(appKey);
-  const fmt = key => ({ enabled: master && !(r[key] && typeof r[key] === 'object' && r[key].enabled === false) && !(rp[key] && typeof rp[key] === 'object' && rp[key].enabled === false), placement: APPODEAL.android.placement });
+  const fmt = key => ({ enabled: master && !(r[key] && typeof r[key] === 'object' && r[key].enabled === false) && !(rp[key] && typeof rp[key] === 'object' && rp[key].enabled === false), placement: APPODEAL[target].placement });
   const out = {
-    platform: 'android', provider: 'appodeal', mode: master ? wanted : 'off', testing: wanted !== 'production', appKey: master ? appKey : null, accountId: master ? appKey : null, placement: APPODEAL.android.placement,
+    platform: target, provider: 'appodeal', mode: master ? wanted : 'off', testing: wanted !== 'production', appKey: master ? appKey : null, accountId: master ? appKey : null, placement: APPODEAL[target].placement,
     source: remote ? 'remote' : 'default', rewarded: fmt('rewarded'), banner: fmt('banner'), interstitial: fmt('interstitial'), mrec: fmt('mrec'), interstitialPolicy: { ...APPODEAL_INTERSTITIAL },
     rewardPoints: Math.round(clamp(r.rewardPoints, LIMITS.rewardPoints, DEFAULT_POINTS) * 100) / 100
   };

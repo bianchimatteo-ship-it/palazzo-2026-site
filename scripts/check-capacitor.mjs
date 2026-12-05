@@ -95,9 +95,18 @@ try {
   assert.ok([...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].every(match => match[1].trim() === identity.ios.bundleId) && config.appId === identity.android.applicationId && config.appId !== identity.ios.bundleId, 'Il progetto iOS ha il Bundle ID iOS, Capacitor (comune) l’appId Android: sono diversi.');
   const plist = await readFile(join(ROOT, 'ios/App/App/Info.plist'), 'utf8');
   // Since 24 November 2026 the avatar can be made from a photo (on the device only): the camera and the photo library are the ONLY uses described, asked by iOS only when the player picks a photo;
-  // never microphone, position, contacts, tracking.
+  // never microphone, position, contacts, calendar. Since the Appodeal advertising of iOS 1.0.4 the App Tracking Transparency description is the third and last one (ATT is asked once, after the consent).
   const usages = [...plist.matchAll(/<key>(NS\w+UsageDescription)<\/key>/g)].map(match => match[1]).sort();
-  assert.deepEqual(usages, ['NSCameraUsageDescription', 'NSPhotoLibraryUsageDescription'], `Sull’iPhone si descrivono solo fotocamera e libreria foto (avatar da foto), nient’altro: ${usages.join(', ')}.`);
+  assert.deepEqual(usages, ['NSCameraUsageDescription', 'NSPhotoLibraryUsageDescription', 'NSUserTrackingUsageDescription'], `Sull’iPhone si descrivono solo fotocamera e libreria foto (avatar da foto) e il tracciamento pubblicitario (ATT), nient’altro: ${usages.join(', ')}.`);
+  assert.ok(!/NSLocation\w*UsageDescription|NSCalendars\w*UsageDescription|GADApplicationIdentifier/.test(plist), 'Nessun permesso di posizione o calendario e nessun identificativo AdMob: Appodeal non li richiede qui.');
+  const skan = JSON.parse(await readFile(join(ROOT, 'ios/ads-config/appodeal-skadnetwork-ids.json'), 'utf8')), aak = JSON.parse(await readFile(join(ROOT, 'ios/ads-config/appodeal-adattributionkit-ids.json'), 'utf8'));
+  const listed = (key, item) => { const at = plist.indexOf(`<key>${key}</key>`); assert.ok(at >= 0, `Info.plist: ${key}`); const block = plist.slice(at, plist.indexOf('</array>', at)); return [...block.matchAll(new RegExp(`<key>${item}</key>\\s*<string>([^<]+)</string>`, 'g'))].map(match => match[1]); };
+  assert.deepEqual(listed('SKAdNetworkItems', 'SKAdNetworkIdentifier'), skan, 'SKAdNetworkItems: esattamente gli identificativi ufficiali di Appodeal (nessuno inventato, nessun array vuoto).');
+  assert.deepEqual(listed('AdAttributionKitItems', 'AdAttributionKitIdentifier'), aak, 'AdAttributionKitItems: esattamente gli identificativi ufficiali di Appodeal.');
+  assert.ok(skan.length >= 100 && new Set(skan).size === skan.length && skan.every(id => /^[a-z0-9]+\.skadnetwork$/.test(id)) && aak.every(id => /^[a-z0-9]+\.adattributionkit$/.test(id)), 'Gli identificativi hanno il formato ufficiale e non sono ripetuti.');
+  assert.ok(/<key>NSAppTransportSecurity<\/key>\s*<dict>\s*<key>NSAllowsArbitraryLoads<\/key>\s*<true\/>/.test(plist), 'ATS: NSAllowsArbitraryLoads come richiede la documentazione di Appodeal (le pagine del gioco restano limitate dalla CSP).');
+  assert.ok(/OTHER_LDFLAGS = \(\s*"\$\(inherited\)",\s*"-ObjC",\s*\);/.test(pbx) && (pbx.match(/"-ObjC"/g) ?? []).length === 2, 'Flag di linker -ObjC in Debug e Release (richiesto da Appodeal con Swift Package Manager).');
+  assert.ok(!/Podfile/.test(await readFile(join(ROOT, 'ios/App/CapApp-SPM/Package.swift'), 'utf8')) && !(await present('ios/App/Podfile')), 'Nessun CocoaPods.');
   assert.ok(/<key>NSCameraUsageDescription<\/key>\s*<string>[^<]*(avatar)[^<]*<\/string>/i.test(plist) && /<key>NSPhotoLibraryUsageDescription<\/key>\s*<string>[^<]*(avatar)[^<]*<\/string>/i.test(plist), 'Le descrizioni dicono a cosa serve: l’avatar.');
   assert.equal(/UIBackgroundModes/.test(plist), false, 'Nessuna modalità in background.');
   // ---------- 3b. iOS: universal app (iPhone portrait, iPad every orientation), real icon and splash, privacy manifest, safe area ----------
@@ -110,7 +119,10 @@ try {
   assert.ok([...pbx.matchAll(/TARGETED_DEVICE_FAMILY = "([^"]+)"/g)].every(match => match[1] === '1,2'), 'App universale iPhone e iPad.');
   assert.ok(/CODE_SIGN_STYLE = Automatic/.test(pbx) && !/DEVELOPMENT_TEAM = \w/.test(pbx), 'Firma automatica e nessun team nel repository (lo sceglie il titolare dell’account Apple).');
   const manifest = await readFile(join(ROOT, 'ios/App/App/PrivacyInfo.xcprivacy'), 'utf8');
-  assert.ok(/<key>NSPrivacyTracking<\/key>\s*<false\/>/.test(manifest) && /<key>NSPrivacyTrackingDomains<\/key>\s*<array\/>/.test(manifest), 'Privacy manifest: nessun tracciamento.');
+  const trackingDomains = [...(manifest.match(/<key>NSPrivacyTrackingDomains<\/key>\s*<array>([\s\S]*?)<\/array>/)?.[1] ?? '').matchAll(/<string>([^<]+)<\/string>/g)].map(m => m[1]);
+  assert.ok(/<key>NSPrivacyTracking<\/key>\s*<true\/>/.test(manifest) && JSON.stringify(trackingDomains) === JSON.stringify(['c.appbaqend.com', 's3-w.us-east-1.amazonaws.com']), 'Privacy manifest: tracciamento dichiarato (Appodeal, con ATT) con esattamente i due domini osservati nel traffico (mai l’elenco vuoto, mai le immagini delle creatività né reti non osservate).');
+  for (const type of ['DeviceID', 'AdvertisingData', 'ProductInteraction', 'PerformanceData', 'OtherDataTypes']) assert.ok(manifest.includes(`NSPrivacyCollectedDataType${type}</string>`), `Privacy manifest: ${type} dichiarato (dati dell’SDK Appodeal).`);
+  assert.ok(!/CoarseLocation|PreciseLocation|PurchaseHistory/.test(manifest), 'Privacy manifest: nessuna posizione né acquisti (l’app non li richiede né li passa all’SDK).');
   assert.ok(pbx.includes('PrivacyInfo.xcprivacy in Resources'), 'Il privacy manifest è nelle risorse dell’app.');
   const iconPath = join(ROOT, 'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'), icon = await readFile(iconPath);
   assert.equal(icon.readUInt32BE(16), 1024, 'Icona iOS 1024 px.'); assert.equal(icon.readUInt32BE(20), 1024); assert.notEqual(icon[25], 6, 'Icona iOS senza canale alfa (Apple la rifiuta con trasparenza).');

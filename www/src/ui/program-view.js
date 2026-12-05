@@ -1,14 +1,14 @@
 // The programme and the promises (program-engine.js): what the party proposes, what the player promised, how credible it is, how each promise is going against what the game really did,
 // the commitments of the coalition, and what the rivals promise. Every button here calls the store (makePromise, modifyPromise, withdrawPromise, announcePromise): nothing is decorative.
-import { AMBITIONS, COMMITMENT_KINDS, PROMISE_SCOPES, PROMISE_SETTLED, PROMISE_STATES, promiseLine } from '../core/program-engine.js?v=20261126-3';
-import { AREA_BY_ID, INSTRUMENT_KINDS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261126-3';
-import { badge, bar, card, empty, esc, kpi, num } from './sections-kit.js?v=20261126-3';
-import { glyph, inkOn } from './visuals.js?v=20261126-3';
-import { partyIdentity } from './party-identity.js?v=20261126-3';
-import { allianceOf } from '../core/world-engine.js?v=20261126-3';
-import { PRIORITIES, REVISION_REASONS } from '../core/program-engine.js?v=20261126-3';
-import { FINANCING, TERRITORIES, DEADLINES } from '../core/program-proposals.js?v=20261126-3';
-import { guidedFields } from './program-guide.js?v=20261126-3';
+import { AMBITIONS, COMMITMENT_KINDS, PROMISE_SCOPES, PROMISE_SETTLED, PROMISE_STATES, promiseLine } from '../core/program-engine.js?v=20261205-2';
+import { AREA_BY_ID, INSTRUMENT_KINDS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261205-2';
+import { badge, bar, card, empty, esc, kpi, num } from './sections-kit.js?v=20261205-2';
+import { glyph, inkOn } from './visuals.js?v=20261205-2';
+import { partyIdentity } from './party-identity.js?v=20261205-2';
+import { allianceOf } from '../core/world-engine.js?v=20261205-2';
+import { PRIORITIES, REVISION_REASONS } from '../core/program-engine.js?v=20261205-2';
+import { FINANCING, TERRITORIES, DEADLINES } from '../core/program-proposals.js?v=20261205-2';
+import { guidedFields } from './program-guide.js?v=20261205-2';
 
 const TONE = { neutral: 'neutral', info: 'info', good: 'good', warning: 'warning', bad: 'bad' };
 const stateChip = status => { const spec = PROMISE_STATES[status] ?? PROMISE_STATES['non-avviata']; return badge(spec.label, TONE[spec.tone] ?? 'neutral'); };
@@ -22,7 +22,7 @@ function credibilityCard(view) {
   const tone = quality.score >= 65 ? 'good' : quality.score >= 45 ? 'warning' : 'bad';
   const notes = quality.notes.length ? `<ul class="program-notes">${quality.notes.map(line => `<li>${esc(line)}</li>`).join('')}</ul>` : '<p class="sx-note">Il programma è sostenibile: poche promesse, coperte dal bilancio e coerenti fra loro.</p>';
   return card({ kicker: 'CREDIBILITÀ', title: 'Quanto vale la tua parola', tone, body: `<div class="sx-kpis">
-    ${kpi({ label: 'Credibilità', value: `${quality.score}/100`, bar: quality.score, tone })}
+    ${kpi({ label: 'Credibilità', value: `${quality.score}/100`, ring: true, bar: quality.score, tone })}
     ${kpi({ label: 'Promesse aperte', value: String(quality.live), note: `un mandato ne regge ${4}` })}
     ${kpi({ label: 'Mantenute · non mantenute', value: `${num(quality.kept, 0)} · ${quality.broken}` })}
     ${kpi({ label: 'Costo delle aperte', value: `${num(quality.cost, 1)} mld`, note: `margine di bilancio ~${num(quality.room, 0)} mld` })}

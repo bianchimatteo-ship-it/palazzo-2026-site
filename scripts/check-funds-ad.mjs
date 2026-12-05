@@ -201,7 +201,9 @@ try {
     for (let index = 0; index < 60 && !refused; index++) { try { await claimGuestAd('android')(`apd-limite-sondaggi${String(index).padStart(12, '0')}`, null, 'dev-limite', 'sondaggi'); } catch (error) { refused = error; } }
     assert.ok(refused && refused.status === 429, 'Bonus sondaggi: il limite giornaliero resta.');
     assert.equal((await claimGuestAd('android')('apd-fondi-dopo-il-limite-00001', null, 'dev-limite', 'fondi')).credited, true, 'Fondi: nessun limite anche dopo il limite dei sondaggi.');
-    await assert.rejects(claimGuestAd('ios')('apd-ios-000000000000000000000001', null, 'dev-ios', 'fondi'), error => error.status === 403, 'Su iOS il server rifiuta la ricompensa dei fondi.');
+    assert.equal((await claimGuestAd('ios')('apd-ios-000000000000000000000001', null, 'dev-ios', 'fondi')).credited, true, 'iOS 1.0.4+: come su Android, i fondi si accreditano una volta sola per video con il bridge Appodeal.');
+    assert.equal((await claimGuestAd('ios')('apd-ios-000000000000000000000001', null, 'dev-ios', 'fondi')).duplicate, true, 'iOS: lo stesso video non si accredita due volte.');
+    await assert.rejects(claimGuestAd('web')('apd-web-000000000000000000000001', null, 'dev-web', 'fondi'), error => error.status === 400 || error.status === 403, 'Su una piattaforma sconosciuta il server rifiuta la ricompensa dei fondi.');
     await assert.rejects(claimGuestAd('android')('apd-altro-0000000000000000000001', null, 'dev-x', 'altro'), error => error.status === 403, 'Una ricompensa sconosciuta è rifiutata.');
   }
 

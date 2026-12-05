@@ -1,10 +1,10 @@
-// The rewarded video of 1.000 € of personal funds (Android only). The SAME video as the poll bonus: one provider, the Appodeal placement `default`, one busy guard (data/repositories/ads-rewarded.js,
+// The rewarded video of 1.000 € of personal funds (Android and, since 1.0.4, iOS: wherever the native Appodeal bridge is). The SAME video as the poll bonus: one provider, the Appodeal placement `default`, one busy guard (data/repositories/ads-rewarded.js,
 // owned by rewards-service.js). What makes it worth 1.000 € is the button that started it (kind 'fondi'), fixed for the request and sent to the Worker; the placement has no reward of its own.
 // ONE offer for the ways in (the page of the rewards, the funds of the weekly activities, Finanze, the notices of financial trouble). Loaded on demand by rewards-service.js (service.funds()).
 //   · Credited only on the SDK's own completion (onRewardedVideoFinished, in the native bridge), after the Worker has booked the completion id once for the account (or the device of a guest) — an id
 //     booked as a poll bonus is refused here and the other way round; never on a close, a failure, a timeout or a missing answer. 1.000 € to the personal funds of the career, never to the party's treasury.
 //   · No daily limit, no total limit, no cooldown of the game: one video at a time (the shared busy guard and the native one), as many as the ad network gives.
-import { esc } from './sections-kit.js?v=20261126-3';
+import { esc } from './sections-kit.js?v=20261205-2';
 
 export const FUNDS_MESSAGES = Object.freeze({
   completed: 'Video completato: 1.000 € accreditati ai tuoi fondi personali.',

@@ -54,24 +54,24 @@ assert.ok(!/ca-app-pub-\d+\/\d+/.test(appManifest) && !/gms\.ads\.(?!APPLICATION
 assert.match(read('android/capacitor.settings.gradle'), /politicando-appodeal-ads/); assert.doesNotMatch(read('android/capacitor.settings.gradle'), /politicando-inmobi-ads/, 'Android: nessun InMobi standalone (il provider Android è Appodeal).'); assert.ok(!/admob/i.test(read('android/capacitor.settings.gradle') + read('android/app/capacitor.build.gradle')), 'Gradle sincronizzato: niente AdMob.');
 assert.match(read('android/app/capacitor.build.gradle'), /project\(':politicando-appodeal-ads'\)/);
 // iOS 1.0.1 (2): InMobi is PAUSED on iOS: the bridge is NOT in the iOS build (no SDK, no UMP, no SKAdNetwork, no advertising declarations: as in the 1.0 (1) already sent to Apple). Android keeps its bridge.
-const cap = JSON.parse(read('capacitor.config.json')); assert.deepEqual(cap.ios.includePlugins, [], 'iOS: nessun plugin pubblicitario nella release (InMobi in pausa).');
+const cap = JSON.parse(read('capacitor.config.json')); assert.deepEqual(cap.ios.includePlugins, ['politicando-appodeal-ads', 'politicando-billing'], 'iOS: nella release solo i plugin Appodeal e acquisti (StoreKit 2); InMobi in pausa.');
 assert.doesNotMatch(read('ios/App/CapApp-SPM/Package.swift'), /Inmobi|InMobi|UserMessaging/, 'iOS: il pacchetto SPM non include né InMobi né UMP.');
-assert.match(read('android/capacitor.settings.gradle'), /politicando-appodeal-ads/, 'Android: il bridge Appodeal è registrato.'); assert.deepEqual(cap.android.includePlugins, ['politicando-appodeal-ads'], 'Android: solo il bridge Appodeal è incluso nel build.');
+assert.match(read('android/capacitor.settings.gradle'), /politicando-appodeal-ads/, 'Android: il bridge Appodeal è registrato.'); assert.deepEqual(cap.android.includePlugins, ['politicando-appodeal-ads', 'politicando-billing'], 'Android: nel build solo il bridge Appodeal e il plugin acquisti (Google Play Billing).');
 const pkg = JSON.parse(read('package.json')); assert.ok(pkg.dependencies['politicando-inmobi-ads'] && pkg.dependencies['politicando-appodeal-ads'] && !pkg.dependencies['@capacitor-community/admob'] && !pkg.devDependencies?.['@capacitor-community/admob'], 'package.json: bridge InMobi (iOS) e Appodeal (Android), niente AdMob.');
-const info = read('ios/App/App/Info.plist'); assert.ok(!/SKAdNetworkItems|NSUserTrackingUsageDescription|GADApplicationIdentifier/.test(info), 'iOS: nessun SKAdNetwork, testo ATT o ID AdMob (nessuna pubblicità nella release).');
-const privacy = read('ios/App/App/PrivacyInfo.xcprivacy'); assert.doesNotMatch(privacy, /ThirdPartyAdvertising|AdvertisingData/, 'iOS: il privacy manifest non dichiara pubblicità di terzi (nessun SDK pubblicitario).'); assert.match(privacy, /<key>NSPrivacyTracking<\/key>\s*<false\/>/, 'Tracking falso.');
-lines.push('versioni SDK, Gradle sincronizzato (Android), iOS senza SDK pubblicitari né dichiarazioni pubblicitarie, permessi');
+const info = read('ios/App/App/Info.plist'); assert.ok(/SKAdNetworkItems/.test(info) && /NSUserTrackingUsageDescription/.test(info) && !/GADApplicationIdentifier/.test(info), 'iOS (Appodeal): SKAdNetwork e testo ATT presenti, nessun ID AdMob.');
+const privacy = read('ios/App/App/PrivacyInfo.xcprivacy'); assert.match(privacy, /ThirdPartyAdvertising/); assert.match(privacy, /AdvertisingData/); assert.match(privacy, /<key>NSPrivacyTracking<\/key>\s*<true\/>/, 'iOS (Appodeal): il privacy manifest dichiara la pubblicità di terzi e il tracciamento (con ATT).');
+lines.push('versioni SDK, Gradle sincronizzato (Android), iOS con Appodeal (SKAdNetwork, ATT, dichiarazioni pubblicitarie), permessi');
 
 // ---- C ----
 const pbx = read('ios/App/App.xcodeproj/project.pbxproj');
 assert.ok([...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].every(m => m[1] === 'it.politicando2026.app'), 'iOS: Bundle ID it.politicando2026.app (quello registrato in App Store Connect), non quello Android.');
-assert.ok([...pbx.matchAll(/MARKETING_VERSION = ([^;]+);/g)].every(m => m[1] === '1.0.3') && [...pbx.matchAll(/CURRENT_PROJECT_VERSION = ([^;]+);/g)].every(m => m[1] === '4'), 'iOS: versione 1.0.1 (2) in Debug e Release (la 1.0 (1) è quella già inviata ad Apple).');
+assert.ok([...pbx.matchAll(/MARKETING_VERSION = ([^;]+);/g)].every(m => m[1] === '1.0.4') && [...pbx.matchAll(/CURRENT_PROJECT_VERSION = ([^;]+);/g)].every(m => m[1] === '6'), 'iOS: versione 1.0.4 (6) in Debug e Release.');
 assert.ok(!/DEVELOPMENT_TEAM|CODE_SIGN_IDENTITY = "?(iPhone|Apple) Distribution/.test(pbx), 'iOS: nessun Team né identità di firma nel repository.');
 assert.match(sw, /func showPrivacyOptions[\s\S]{0,500}call\.resolve\(InMobiAdsPlugin\.consentResult\(\)\)[\s\S]{0,60}\}\s*\}/, 'Swift: le opzioni privacy restituiscono lo stato dopo il modulo, come su Android 1.0.2.');
 assert.ok(!/DEVELOPMENT_TEAM = [A-Z0-9]{10}/.test(pbx), 'iOS: nessun Team nel repository.'); assert.ok(!/ca-app-pub|GADApplication/.test(pbx));
 const app = read('android/app/build.gradle'); assert.match(app, /applicationId "it\.matteobianchi\.politicando2026"/); assert.match(app, /versionCode \d+/); assert.match(app, /versionName "\d+\.\d+\.\d+"/);
 assert.equal(JSON.parse(read('capacitor.config.json')).appId, 'it.matteobianchi.politicando2026', 'capacitor.config.json porta l’appId Android.');
-lines.push('Bundle ID iOS it.politicando2026.app e versione iOS 1.0.3 (4); applicationId Android e versionCode corrente: separati; firma e Team: invariati');
+lines.push('Bundle ID iOS it.politicando2026.app e versione iOS 1.0.4 (5); applicationId Android e versionCode corrente: separati; firma e Team: invariati');
 
 // ---- D ----
 function compileKotlin() {

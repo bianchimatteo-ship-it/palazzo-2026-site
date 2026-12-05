@@ -1,20 +1,20 @@
 // CARRIERA — the path and the progression: four tracks (institutions, party, Parliament, Government), the odds of
 // every next step with the factors that decide them, offices and powers, the timeline and the goals.
-import { careerOverview } from '../core/career-overview.js?v=20261126-3';
-import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261126-3';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261126-3';
-import { careerLevelLabel } from '../data/regions.js?v=20261126-3';
-import { formatDate } from '../core/time.js?v=20261126-3';
-import { startOverview } from '../core/start-engine.js?v=20261126-3';
-import { renderCommitmentAgenda } from './commitments-view.js?v=20261126-3';
-import { commitmentAgenda } from '../core/commitments.js?v=20261126-3';
-import { renderGoals } from './goals-view.js?v=20261126-3';
-import { renderChallenges } from './challenge-view.js?v=20261126-3';
-import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261126-3';
-import { glyph, officeIcon } from './visuals.js?v=20261126-3';
-import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261126-3';
-import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261126-3';
-import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261126-3';
+import { careerOverview } from '../core/career-overview.js?v=20261205-2';
+import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261205-2';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261205-2';
+import { careerLevelLabel } from '../data/regions.js?v=20261205-2';
+import { formatDate } from '../core/time.js?v=20261205-2';
+import { startOverview } from '../core/start-engine.js?v=20261205-2';
+import { renderCommitmentAgenda } from './commitments-view.js?v=20261205-2';
+import { commitmentAgenda } from '../core/commitments.js?v=20261205-2';
+import { renderGoals } from './goals-view.js?v=20261205-2';
+import { renderChallenges } from './challenge-view.js?v=20261205-2';
+import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261205-2';
+import { glyph, officeIcon } from './visuals.js?v=20261205-2';
+import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261205-2';
+import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261205-2';
+import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261205-2';
 
 export const CAREER_TABS = Object.freeze([['percorso', 'Percorso'], ['progressione', 'Progressione'], ['incarichi', 'Incarichi e poteri'], ['impegni', 'Impegni'], ['cronologia', 'Cronologia'], ['obiettivi', 'Obiettivi']]);
 const STAT_ORDER = ['popularity', 'reputation', 'influence', 'experience', 'notoriety'];
@@ -166,7 +166,7 @@ function hero(state, player, overview) {
     lead: `${office ? office.title : 'Nessun incarico'} · ${territory}${game.party ? ` · ${game.party.rankTitle}` : ' · indipendente'}. ${overview.focus ? overview.focus.text : 'Nessun passo è automatico: ogni promozione dipende da numeri, rapporti e momento politico.'}`,
     actions: `${focusAction}<button class="secondary-button" data-action="new-career">Nuova carriera</button>`,
     aside: badge(status[0], status[1]),
-    kpis: [...STAT_ORDER.map(metric => ({ label: STAT_LABELS[metric], value: num(stats[metric] ?? 0, 0), bar: stats[metric] ?? 0, note: delta(metric) ? `<span class="tone-${delta(metric) > 0 ? 'good' : 'bad'}">${signed(delta(metric))}</span> in settimana` : 'stabile', tone: (stats[metric] ?? 0) < 25 ? 'bad' : '' })), { label: 'Capitale politico', value: `${num(game.resources.politicalCapital, 0)}<small>/100</small>`, note: 'serve per sfide e trattative' }]
+    kpis: [...STAT_ORDER.map(metric => ({ label: STAT_LABELS[metric], value: num(stats[metric] ?? 0, 0), ring: true, bar: stats[metric] ?? 0, note: delta(metric) ? `<span class="tone-${delta(metric) > 0 ? 'good' : 'bad'}">${signed(delta(metric))}</span> in settimana` : 'stabile', tone: (stats[metric] ?? 0) < 25 ? 'bad' : '' })), { label: 'Capitale politico', value: `${num(game.resources.politicalCapital, 0)}<small>/100</small>`, note: 'serve per sfide e trattative' }]
   });
 }
 

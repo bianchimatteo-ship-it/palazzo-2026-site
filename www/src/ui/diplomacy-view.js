@@ -1,8 +1,8 @@
 // Diplomacy and the European Union (diplomacy-engine.js): the standing in the Union, the summit that asks for a line, the crises that wait for an answer, the negotiation at the table, the treaties
 // (the President ratifies them), and the countries with their relations as a history of trust and tension. Every button calls the store (diplomacyAction): nothing is decorative.
-import { BLOC_LABELS, CRISIS_ANSWERS, CRISIS_KINDS, STANCES, SUMMIT_STANCES, TREATY_TYPES, COUNTRIES, DIPLOMACY_RULES, diplomacyView } from '../core/diplomacy-engine.js?v=20261126-3';
-import { badge, card, empty, esc, kpi, kpiStrip } from './sections-kit.js?v=20261126-3';
-import { glyph } from './visuals.js?v=20261126-3';
+import { BLOC_LABELS, CRISIS_ANSWERS, CRISIS_KINDS, STANCES, SUMMIT_STANCES, TREATY_TYPES, COUNTRIES, DIPLOMACY_RULES, diplomacyView } from '../core/diplomacy-engine.js?v=20261205-2';
+import { badge, card, empty, esc, kpi, kpiStrip } from './sections-kit.js?v=20261205-2';
+import { glyph } from './visuals.js?v=20261205-2';
 
 const meter = (value, tone = '') => `<b class="dp-meter ${tone}" role="img" aria-label="${esc(String(Math.round(value ?? 0)))}"><i style="width:${Math.max(0, Math.min(100, Number(value) || 0))}%"></i></b>`;
 const act = (kind, args, label, tone = 'ghost-button') => `<button type="button" class="${tone}" data-diplomacy-kind="${esc(kind)}" data-diplomacy-args="${esc(args.join('|'))}">${esc(label)}</button>`;
@@ -22,9 +22,9 @@ export function renderDiplomacy(state) {
   const avg = key => Math.round(view.countries.reduce((sum, item) => sum + (item[key] ?? 0), 0) / Math.max(1, view.countries.length));
   const inForce = view.treaties.filter(item => item.status === 'ratificato').length, pending = view.treaties.filter(item => item.status === 'firmato').length;
   const strip = kpiStrip([
-    { label: 'Peso nell’Unione', value: `${Math.round(view.eu.standing)}<i>/100</i>`, bar: view.eu.standing, tone: standingTone, icon: 'globe', note: standingTone === 'good' ? 'voce ascoltata a Bruxelles' : standingTone === 'warning' ? 'peso nella media' : 'Italia isolata' },
-    { label: 'Rapporti medi', value: `${avg('relation')}<i>/100</i>`, bar: avg('relation'), note: `${view.countries.length} Paesi in rubrica`, icon: 'link' },
-    { label: 'Tensione media', value: `${avg('tension')}<i>/100</i>`, bar: avg('tension'), tone: avg('tension') >= 30 ? 'bad' : avg('tension') >= 12 ? 'warn' : 'good', note: 'più bassa è meglio' },
+    { label: 'Peso nell’Unione', value: `${Math.round(view.eu.standing)}<i>/100</i>`, ring: true, bar: view.eu.standing, tone: standingTone, icon: 'globe', note: standingTone === 'good' ? 'voce ascoltata a Bruxelles' : standingTone === 'warning' ? 'peso nella media' : 'Italia isolata' },
+    { label: 'Rapporti medi', value: `${avg('relation')}<i>/100</i>`, ring: true, bar: avg('relation'), note: `${view.countries.length} Paesi in rubrica`, icon: 'link' },
+    { label: 'Tensione media', value: `${avg('tension')}<i>/100</i>`, ring: true, bar: avg('tension'), tone: avg('tension') >= 30 ? 'bad' : avg('tension') >= 12 ? 'warn' : 'good', note: 'più bassa è meglio' },
     { label: 'Trattati in vigore', value: String(inForce), note: pending ? `${pending} in attesa di ratifica` : 'nessuno in attesa', icon: 'law' },
     { label: 'Crisi aperte', value: String(view.crises.length), tone: view.crises.length ? 'bad' : 'good', note: view.crises.length ? 'attendono una risposta' : 'nessuna crisi' },
     { label: 'Veti recenti', value: `${Math.round(view.eu.conditionality)}`, tone: view.eu.conditionality >= 4 ? 'warn' : '', note: view.eu.conditionality >= 4 ? 'Bruxelles chiede garanzie' : 'nessuna condizione' }

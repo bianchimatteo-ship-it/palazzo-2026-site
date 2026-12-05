@@ -1,15 +1,15 @@
 // Country, territories, citizens and media: the simulated society as the player sees it.
-import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261126-3';
-import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261126-3';
-import { illustration } from './illustrations.js?v=20261126-3';
-import { artTile, contrastRatio, glyph } from './visuals.js?v=20261126-3';
+import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261205-2';
+import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261205-2';
+import { illustration } from './illustrations.js?v=20261205-2';
+import { artTile, contrastRatio, glyph } from './visuals.js?v=20261205-2';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261126-3';
-import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261126-3';
-import { renderInstitutions } from './local-mode.js?v=20261126-3';
-import { kpiStrip } from './local-life-view.js?v=20261126-3';
-import { dashboardOf } from '../core/local-life-engine.js?v=20261126-3';
-import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261126-3';
+import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261205-2';
+import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261205-2';
+import { renderInstitutions } from './local-mode.js?v=20261205-2';
+import { kpiStrip } from './local-life-view.js?v=20261205-2';
+import { dashboardOf } from '../core/local-life-engine.js?v=20261205-2';
+import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261205-2';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({

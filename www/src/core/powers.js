@@ -5,12 +5,12 @@
 // Levels (the most powerful office decides; the others add areas of competence):
 //   cittadino, militante, dirigente, segretario, opposizione-locale, maggioranza-locale, assessore, assessore-delega, capo-esecutivo,
 //   parlamentare-opposizione, parlamentare-maggioranza, ministro, premier, presidente-repubblica, eurodeputato.
-import { playerRoles } from './roles.js?v=20261126-3';
-import { localAreas } from './local-engine.js?v=20261126-3';
-import { playerInMajority, activeMinisters } from './parliament-engine.js?v=20261126-3';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261126-3';
-import { LEVEL_LABELS } from './powers-rules.js?v=20261126-3';
-export * from './powers-rules.js?v=20261126-3';
+import { playerRoles } from './roles.js?v=20261205-2';
+import { localAreas } from './local-engine.js?v=20261205-2';
+import { playerInMajority, activeMinisters } from './parliament-engine.js?v=20261205-2';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261205-2';
+import { LEVEL_LABELS } from './powers-rules.js?v=20261205-2';
+export * from './powers-rules.js?v=20261205-2';
 
 const AREA_IDS = Object.freeze(POLICY_AREAS.map(item => item.id));
 const portfolioAreas = portfolio => POLICY_AREAS.filter(item => item.portfolio && item.portfolio === portfolio).map(item => item.id);

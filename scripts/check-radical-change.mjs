@@ -1,7 +1,7 @@
 // «Rottura» (core/radical-change.js): la pressione segue le condizioni del Paese, un episodio è raro e passa per scioperi e crisi costituzionale, ogni risposta ha un prezzo e nessuna garantisce il risultato,
 // l’esito peggiore è davvero raro e dannoso, è deterministico, un salvataggio senza il modulo parte tranquillo e il negozio lo integra (risposta riservata al Presidente del Consiglio o al Presidente).
 import assert from 'node:assert/strict';
-import { OUTCOMES, RADICAL_ANSWERS, RADICAL_RULES, advanceRadical, answerRadical, createRadical, pressureTarget, radicalView } from '../src/core/radical-change.js';
+import { OUTCOMES, PROMOTE_RULES, RADICAL_ANSWERS, RADICAL_RULES, advanceRadical, answerRadical, createRadical, pressureTarget, promoteChecks, promoteRadical, radicalView } from '../src/core/radical-change.js';
 import { seededRandom } from '../src/core/vote-engine.js';
 
 const day = week => new Date(Date.parse('2027-01-04T12:00:00Z') + week * 7 * 86400000).toISOString().slice(0, 10);
@@ -105,5 +105,34 @@ assert.equal(radicalView(createRadical({ week: 0 })).answers.length, 0, 'Nessuna
   const again = JSON.parse(store.exportSave()); assert.equal(again.radical.version, 1, 'Il modulo è nel salvataggio.');
   store.loadGame(JSON.parse(JSON.stringify(again)));
   assert.equal(store.getState().radical.pressure, again.radical.pressure, 'E sopravvive alla ricarica.');
+  // the decision of the player through the store: the capital is paid, the career moves, the system rests
+  const hotSave = JSON.parse(store.exportSave());
+  hotSave.radical = { ...hotSave.radical, pressure: 85, legitimacy: 35, hotWeeks: 12, cooldownUntil: 0, episode: null };
+  hotSave.game.resources.politicalCapital = 20; hotSave.game.party = { ...(hotSave.game.party ?? {}), support: 70 };
+  for (const item of hotSave.dataset.statistics) if (item.subjectId === hotSave.career.playerId && item.metric === 'popularity') item.value = 70;
+  store.loadGame(hotSave);
+  assert.equal(store.radicalView().promote.available, true, 'Con le condizioni, il negozio offre la scelta.');
+  const before = store.getState().game.resources.politicalCapital, week = store.getState().game.week.index;
+  const promoted = store.radicalPromote();
+  assert.equal(store.getState().game.resources.politicalCapital, before - PROMOTE_RULES.capital, 'Il negozio incassa il capitale.');
+  assert.ok(store.getState().radical.cooldownUntil > week && OUTCOMES[promoted.outcome], 'Dopo la scelta il sistema si ferma.');
+  assert.throws(() => store.radicalPromote(), /Non ci sono le condizioni/, 'E non si può ripetere subito.');
+}
+
+// ---------- the player's own decision: promoting a radical change ----------
+{
+  const hot = { ...createRadical({ week: 0 }), pressure: 80, legitimacy: 35 };
+  const ready = { week: 10, popularity: 60, partySupport: 65, capital: 12, stability: 40 };
+  assert.equal(radicalView(createRadical({ week: 0 })).promote, null, 'Senza contesto non c’è la scelta.');
+  assert.equal(radicalView(createRadical({ week: 0 }), ready).promote.available, false, 'In un Paese tranquillo la scelta non è disponibile.');
+  assert.equal(radicalView(hot, ready).promote.available, true, 'Con tensione, consenso, partito e capitale la scelta c’è.');
+  for (const key of ['popularity', 'partySupport', 'capital']) assert.equal(promoteChecks(hot, { ...ready, [key]: key === 'partySupport' ? null : 0 }).every(item => item.ok), false, `Manca ${key}: la scelta è chiusa.`);
+  assert.throws(() => promoteRadical(createRadical({ week: 0 }), ready, { date: '2027-01-01', week: 10 }), /Non ci sono le condizioni/, 'Senza le condizioni lancia.');
+  const crisis = { ...hot, episode: { id: 'x', phase: 'crisi', since: 5, phaseSince: 5, answered: null } };
+  assert.equal(promoteChecks(crisis, ready).some(item => item.id === 'fase' && !item.ok), true, 'Nella crisi si risponde, non si promuove.');
+  const counts = {};
+  for (let i = 0; i < 400; i++) { const done = promoteRadical(hot, ready, { date: '2027-01-01', week: 10, rand: seededRandom(`prova|${i}`) }); counts[done.outcome] = (counts[done.outcome] ?? 0) + 1; assert.equal(done.cost, PROMOTE_RULES.capital, 'Costa sempre capitale.'); assert.ok(done.radical.cooldownUntil > 10, 'Dopo la scelta c’è un periodo di quiete.'); assert.ok(OUTCOMES[done.outcome], 'Esito noto.'); assert.ok(done.career && Object.keys(done.career).length, 'Ogni esito tocca la carriera.'); }
+  assert.ok((counts['mobilitazione-fallita'] ?? 0) > 100 && (counts['transizione-costituzionale'] ?? 0) > 20, `Né sempre vantaggiosa né impossibile: ${JSON.stringify(counts)}.`);
+  assert.ok(Object.values(counts).length >= 3, 'Più esiti possibili.');
 }
 console.log('Rottura: pressione graduale, episodi rari con cooldown di anni, scioperi e crisi costituzionale, cinque risposte con prezzo e senza esito garantito, rottura rarissima e dannosa, deterministica, salvataggi vecchi e riservatezza della risposta.');

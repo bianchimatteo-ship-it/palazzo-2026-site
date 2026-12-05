@@ -6,7 +6,7 @@
 //   B  a career that existed BEFORE the update, opened for the first time on the promotion build: the reward appears at once, with no need to create another career
 //   C  a second career: no second reward
 //   D  closing and reopening the app: no new credit
-//   E  the same account on another device (and on iOS 1.0.3 (4)): no second reward, even with a brand new career
+//   E  the same account on another device (and on iOS 1.0.4 (6)): no second reward, even with a brand new career
 //   F  an account that had the reward in the past: no new credit
 //   G  guests: one reward per installation; the limit after a reinstallation (a guest who clears the data is a new installation) is the declared one
 import assert from 'node:assert/strict';
@@ -39,13 +39,13 @@ try {
     const snapshot = () => evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const s = store.getState(); if (!s.game || !store.hasCareer()) return null; return { funds: s.game.resources.funds, treasury: s.game.party?.org?.treasury ?? null, entries: (s.game.finance?.ledger ?? []).filter(item => /Premio di ringraziamento/.test(item.label)).map(item => ({ amount: item.amount, label: item.label, category: item.category })), flag: Boolean(s.game.flags?.welcomeRewards?.['grazie-aggiornamento-2026-11']), career: s.career.id }; })()`);
     const windowText = () => evaluate(`document.querySelector('.welcome-reward')?.innerText ?? ''`);
     const device = async (build, native = true) => { await evaluate(`localStorage.setItem('test.native', ${native ? "'1'" : "'0'"}); localStorage.setItem('test.build', ${JSON.stringify(JSON.stringify(build))}); true`); };
-    const ANDROID = { platform: 'android', version: '1.0.6', build: '7' }, IOS = { platform: 'ios', version: '1.0.3', build: '4' };
+    const ANDROID = { platform: 'android', version: '1.0.6', build: '7' }, IOS = { platform: 'ios', version: '1.0.4', build: '6' };
     // the page is the app: a stand-in for Capacitor before the game loads (only when the test asks for the native app), and the iOS user agent when the platform is iOS
     await send('Page.addScriptToEvaluateOnNewDocument', { source: NATIVE });
     const reload = async (userAgent = null) => { await send('Emulation.setUserAgentOverride', { userAgent: userAgent ?? 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36' }); await goto(); await waitFor(() => has('[data-menu], .main-menu'), 60000); };
     // a device with nothing on it (a new phone, a reinstalled app): the page is left first, so that the game in memory cannot write itself back; then local storage and IndexedDB are emptied
     const wipe = async () => { await goto('favicon.svg'); await evaluate(`(async () => { localStorage.clear(); sessionStorage.clear(); for (const db of (await indexedDB.databases?.()) ?? []) await new Promise(resolve => { const request = indexedDB.deleteDatabase(db.name); request.onsuccess = request.onerror = request.onblocked = () => resolve(); }); localStorage.setItem('politicando.onboarding.v1', JSON.stringify({ account: true, tour: 'done', localStart: true })); return true; })()`); };
-    const IOS_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 PolitikandoApp/ios/1.0.3/4/release';
+    const IOS_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 PolitikandoApp/ios/1.0.4/6/release';
     await viewport(1280, 900, false);
     await evaluate(`localStorage.setItem('politicando.onboarding.v1', JSON.stringify({ account: true, tour: 'done', localStart: true })); true`);
     const openAccount = async () => { if (await has('[data-account-form="login"], [data-account-action="refresh"]')) return; await waitFor(() => has('[data-menu="account"]'), 60000); await click('[data-menu="account"]', 200); };
@@ -121,17 +121,17 @@ try {
     // C for the account: a second career
     await goto(); await waitFor(() => has('[data-menu="nuova"]'), 60000); await createCareerByWizard('Anna Due'); await noWindow('C (account)'); const second = await snapshot(); ok(second.entries.length === 0, 'C: la seconda carriera dell’account non riceve un secondo premio.');
 
-    // ---------- E. the same account on another device, then on iOS 1.0.3 (4) ----------
+    // ---------- E. the same account on another device, then on iOS 1.0.4 (6) ----------
     await wipe(); await device(ANDROID, true); await reload();
     await login('premio.nuovo', 'password-lunga-1'); await leaveAccountMenu(); await createCareerByWizard('Anna Tablet'); await noWindow('E (altro dispositivo)'); const other = await snapshot(); ok(other.entries.length === 0 && !other.flag, 'E: stesso account su un altro dispositivo, carriera nuova: nessun secondo premio.');
     await wipe(); await device(IOS, true); await reload(IOS_UA);
-    await login('premio.nuovo', 'password-lunga-1'); await leaveAccountMenu(); await createCareerByWizard('Anna iPhone'); await noWindow('E (iOS 1.0.3)'); const ios = await snapshot(); ok(ios.entries.length === 0 && !ios.flag, 'E: stesso account su iOS 1.0.3 (4): nessun secondo premio.');
-    report.push('E: stesso account su un altro dispositivo e su iOS 1.0.3 (4): nessun secondo premio');
+    await login('premio.nuovo', 'password-lunga-1'); await leaveAccountMenu(); await createCareerByWizard('Anna iPhone'); await noWindow('E (iOS 1.0.4 (6))'); const ios = await snapshot(); ok(ios.entries.length === 0 && !ios.flag, 'E: stesso account su iOS 1.0.4 (6): nessun secondo premio.');
+    report.push('E: stesso account su un altro dispositivo e su iOS 1.0.4 (6): nessun secondo premio');
 
     // ---------- F. an account that already had the reward: another account created, rewarded, then used on a fresh installation ----------
     await wipe(); await device(IOS, true); await reload(IOS_UA);
-    await register('premio.passato', 'password-lunga-2'); await leaveAccountMenu(); await createCareerByWizard('Pia'); await seeWindow('F (primo premio, iOS 1.0.3)'); await closeWindow();
-    const had = await snapshot(); ok(had.entries.length === 1, 'F: l’account prende il premio una volta (iOS 1.0.3 (4)).');
+    await register('premio.passato', 'password-lunga-2'); await leaveAccountMenu(); await createCareerByWizard('Pia'); await seeWindow('F (primo premio, iOS 1.0.4 (6))'); await closeWindow();
+    const had = await snapshot(); ok(had.entries.length === 1, 'F: l’account prende il premio una volta (iOS 1.0.4 (6)).');
     await wipe(); await device(ANDROID, true); await reload();
     await login('premio.passato', 'password-lunga-2'); await leaveAccountMenu(); await createCareerByWizard('Pia Android'); await noWindow('F (stesso account, Android)'); const again = await snapshot(); ok(again.entries.length === 0 && !again.flag, 'F: l’account che aveva già ricevuto il premio non lo riceve di nuovo, nemmeno cambiando piattaforma.');
     report.push('F: account già premiato (iOS) → Android con una nuova installazione e una nuova carriera: nessun accredito');
@@ -146,11 +146,11 @@ try {
     report.push(`B (account): carriera esistente aperta dopo l’aggiornamento, premio subito: fondi ${beforeUpdate.funds} → ${afterBA.funds}`);
 
     // ---------- the builds that are not authorised ----------
-    await wipe(); await device({ platform: 'ios', version: '1.0.4', build: '5' }, true); await reload('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 PolitikandoApp/ios/1.0.4/5/release');
-    await createCareerByWizard('Ugo'); await noWindow('iOS 1.0.4 (5)'); const unauthorised = await snapshot(); ok(unauthorised.entries.length === 0 && !unauthorised.flag, 'iOS 1.0.4 (5) non riceve il premio.');
-    report.push('iOS 1.0.4 (5): nessun premio');
+    await wipe(); await device({ platform: 'ios', version: '1.0.5', build: '6' }, true); await reload('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 PolitikandoApp/ios/1.0.5/6/release');
+    await createCareerByWizard('Ugo'); await noWindow('iOS 1.0.5 (6)'); const unauthorised = await snapshot(); ok(unauthorised.entries.length === 0 && !unauthorised.flag, 'iOS 1.0.5 (6) non riceve il premio.');
+    report.push('iOS 1.0.5 (6): nessun premio');
   }, { serverPort: 8791, voter: true });
 } finally { await local.close?.(); }
 assert.deepEqual(problems, [], `Premio di benvenuto, interfaccia e Worker:\n${problems.join('\n')}`);
-console.log(`Premio di benvenuto verificato nell’interfaccia (Chrome, codice del gioco e Worker veri, build Android 1.0.6 (7) e iOS 1.0.3 (4) simulate): ${report.join(' | ')}.`);
+console.log(`Premio di benvenuto verificato nell’interfaccia (Chrome, codice del gioco e Worker veri, build Android 1.0.6 (7) e iOS 1.0.4 (6) simulate): ${report.join(' | ')}.`);
 process.exit(0);

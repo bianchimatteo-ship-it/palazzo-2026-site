@@ -1,11 +1,11 @@
 // The weekly report as a political newspaper: a front page whose headline depends on what really moved during the week, then the two areas of the game, «Il tuo partito e la tua carriera» and
 // «Le istituzioni e i territori che amministri» (only the offices the player really holds). Everything is read from the state: the deltas and the lines of the week (game.lastReport), the polls, the
 // organisation of the party and the entities of the player; a figure that the engine does not have is not shown and a headline never tells what did not happen. Pure (no store, no DOM).
-import { esc, signed } from './charts.js?v=20261126-3';
-import { kpiStrip } from './sections-kit.js?v=20261126-3';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261126-3';
-import { powerProfile } from '../core/powers.js?v=20261126-3';
-import { formatDate } from '../core/time.js?v=20261126-3';
+import { esc, signed } from './charts.js?v=20261205-2';
+import { kpiStrip } from './sections-kit.js?v=20261205-2';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261205-2';
+import { powerProfile } from '../core/powers.js?v=20261205-2';
+import { formatDate } from '../core/time.js?v=20261205-2';
 
 const hash = text => { let n = 2166136261; for (const char of String(text)) { n ^= char.charCodeAt(0); n = Math.imul(n, 16777619) >>> 0; } return n >>> 0; };
 const variant = (list, seed) => list[hash(seed) % list.length];
@@ -74,8 +74,8 @@ export function partyKpis(state) {
     finite(members) ? { label: 'Iscritti', value: Math.round(members).toLocaleString('it-IT'), delta: memberDelta, goodUp: true } : null,
     finite(game.resources?.funds) ? { label: 'Fondi personali', value: `${Math.round(game.resources.funds).toLocaleString('it-IT')} €`, note: 'a tua disposizione' } : null,
     finite(game.resources?.politicalCapital) ? { label: 'Capitale politico', value: dec(game.resources.politicalCapital, 0), bar: Math.min(100, game.resources.politicalCapital) } : null,
-    finite(org.cohesion) ? { label: 'Coesione interna', value: dec(org.cohesion, 0), bar: Math.min(100, org.cohesion), tone: org.cohesion < 40 ? 'bad' : org.cohesion < 55 ? 'warn' : '' } : null,
-    relations.leadership && finite(relations.leadership.value) ? { label: 'Rapporti con la dirigenza', value: dec(relations.leadership.value, 0), bar: Math.min(100, relations.leadership.value) } : null,
+    finite(org.cohesion) ? { label: 'Coesione interna', value: dec(org.cohesion, 0), ring: true, bar: Math.min(100, org.cohesion), tone: org.cohesion < 40 ? 'bad' : org.cohesion < 55 ? 'warn' : '' } : null,
+    relations.leadership && finite(relations.leadership.value) ? { label: 'Rapporti con la dirigenza', value: dec(relations.leadership.value, 0), ring: true, bar: Math.min(100, relations.leadership.value) } : null,
     relations.rival && finite(relations.rival.value) ? { label: String(relations.rival.label ?? 'Rivale').split(' · ')[0], value: dec(relations.rival.value, 0), note: 'rapporti col rivale interno', bar: Math.min(100, relations.rival.value) } : null
   ].filter(Boolean);
 }
@@ -96,8 +96,8 @@ export function officeCards(state, report) {
     cards.push({
       title: inst.name, kicker: KIND_LABEL[inst.kind] ?? 'Ente', role: head ? (inst.kind === 'comune' ? 'Sindaco' : 'Alla guida') : (inst.playerRole ? String(inst.playerRole).replace(/^./, c => c.toUpperCase()) : power.label),
       kpis: [
-        sat !== null ? { label: 'Soddisfazione', value: `${dec(sat, 0)}%`, delta: prevSat !== null && prevSat !== sat ? sat - prevSat : null, goodUp: true, bar: sat } : null,
-        finite(inst.budget?.margin) ? { label: 'Margine di bilancio', value: `${dec(inst.budget.margin, 0)}%`, tone: inst.budget.margin < 20 ? 'bad' : '', bar: Math.max(0, Math.min(100, inst.budget.margin)) } : null,
+        sat !== null ? { label: 'Soddisfazione', value: `${dec(sat, 0)}%`, delta: prevSat !== null && prevSat !== sat ? sat - prevSat : null, goodUp: true, ring: true, bar: sat } : null,
+        finite(inst.budget?.margin) ? { label: 'Margine di bilancio', value: `${dec(inst.budget.margin, 0)}%`, tone: inst.budget.margin < 20 ? 'bad' : '', ring: true, bar: Math.max(0, Math.min(100, inst.budget.margin)) } : null,
         works ? { label: 'Opere', value: String(works), note: 'in programma o in corso' } : null,
         open ? { label: 'Impegni aperti', value: String(open), tone: open > 4 ? 'warn' : '' } : null,
         finite(inst.pressure) ? { label: 'Pressione sociale', value: dec(inst.pressure, 0), goodUp: false, bar: Math.min(100, inst.pressure), tone: inst.pressure > 60 ? 'warn' : '' } : null
@@ -115,9 +115,9 @@ export function officeCards(state, report) {
     cards.push({
       title: seat.chamber === 'senato' ? 'Senato della Repubblica' : 'Camera dei deputati', kicker: 'Parlamento', role: power.premier ? 'Presidente del Consiglio' : power.minister ? 'Ministro' : power.label,
       kpis: [
-        gov && finite(gov.stability) ? { label: 'Stabilità del governo', value: `${dec(gov.stability, 0)}%`, bar: gov.stability, tone: gov.stability < 40 ? 'bad' : '', note: gov.status === 'active' ? 'in carica' : String(gov.status ?? '') } : null,
-        finite(society?.satisfaction) ? { label: 'Soddisfazione dei cittadini', value: `${dec(society.satisfaction)}%`, delta: moved('satisfaction'), goodUp: true, bar: society.satisfaction } : null,
-        finite(society?.trust) ? { label: 'Fiducia nelle istituzioni', value: `${dec(society.trust)}%`, delta: moved('trust'), goodUp: true, bar: society.trust } : null,
+        gov && finite(gov.stability) ? { label: 'Stabilità del governo', value: `${dec(gov.stability, 0)}%`, ring: true, bar: gov.stability, tone: gov.stability < 40 ? 'bad' : '', note: gov.status === 'active' ? 'in carica' : String(gov.status ?? '') } : null,
+        finite(society?.satisfaction) ? { label: 'Soddisfazione dei cittadini', value: `${dec(society.satisfaction)}%`, delta: moved('satisfaction'), goodUp: true, ring: true, bar: society.satisfaction } : null,
+        finite(society?.trust) ? { label: 'Fiducia nelle istituzioni', value: `${dec(society.trust)}%`, delta: moved('trust'), goodUp: true, ring: true, bar: society.trust } : null,
         finite(society?.economy?.deficit) ? { label: 'Deficit pubblico', value: `${dec(society.economy.deficit)}%`, delta: moved('deficit'), goodUp: false, note: 'in % del PIL' } : null
       ].filter(Boolean),
       news: []

@@ -16,7 +16,7 @@ const { INMOBI, ADS_MODE, ADS_PROVIDER, BANNER_PAGES, INTERSTITIAL, LIMITS, defa
 const resolveAds = (platform, remote) => adsConfig.resolveAds(platform, remote, { legacyIos: true });
 assert.equal(adsConfig.IOS_ADS_ENABLED, false, 'iOS: nessuna pubblicità in questa versione.');
 for (const remote of [null, { enabled: true, mode: 'live', ios: { accountId: '60d3e31b9c094bd69283e287bc2d4c42', rewarded: { enabled: true }, banner: { enabled: true }, interstitial: { enabled: true } } }]) { const real = adsConfig.resolveAds('ios', remote); assert.equal(real.enabled, false, 'iOS: nemmeno una configurazione remota accende un formato.'); assert.ok(['rewarded', 'banner', 'interstitial'].every(f => real[f].enabled === false)); }
-assert.equal(adsConfig.providerFor('ios'), 'none');
+assert.equal(adsConfig.providerFor('ios'), 'appodeal');   // iOS 1.0.4+: Appodeal (InMobi stays paused on both platforms)
 const { createInMobiAdapter } = await load('src/data/repositories/inmobi-adapter.js');
 const { createAdsManager } = await load('src/data/repositories/ads-manager.js');
 const { createRewardedAds } = await load('src/data/repositories/ads-rewarded.js');
@@ -192,7 +192,11 @@ try {
   let cfg = await get('/api/account/ads/config');
   assert.equal(cfg.status, 200); assert.equal(cfg.body.android.enabled, false); assert.equal(cfg.body.ios.enabled, false); assert.equal(cfg.body.android.rewarded.enabled, false); assert.equal(cfg.body.android.enabled, false);
   assert.match(cfg.cache ?? '', /max-age/, 'La configurazione ha una cache breve.');
-  assert.equal((await post('/api/account/ads/reward', { id: 'imb-spento-000001', device: 'dev-1', platform: 'ios' })).status, 403, 'iOS (InMobi), formato spento: il credito è rifiutato dal server.');
+  // iOS (1.0.4+) follows Appodeal exactly like Android (the Worker's gate is Appodeal's own state, not this InMobi variable); the InMobi variable stays off for both platforms.
+  const iosFirst = await post('/api/account/ads/reward', { id: 'apd-iosiosiosiosiosiosiosiosiosios1', device: 'dev-1', platform: 'ios' });
+  assert.equal(iosFirst.status, 200, 'iOS (Appodeal): il credito del video è accettato come su Android.'); assert.equal(iosFirst.body.credited, true);
+  assert.equal((await post('/api/account/ads/reward', { id: 'apd-iosiosiosiosiosiosiosiosiosios1', device: 'dev-1', platform: 'ios' })).body.duplicate, true, 'iOS: lo stesso video non si accredita due volte.');
+  assert.equal((await post('/api/account/ads/reward', { id: 'imb-spento-000001', device: 'dev-1', platform: 'web' })).status, 400, 'Una piattaforma sconosciuta è rifiutata.');
   // Android (Appodeal): aperto di default, indipendentemente da questa variabile InMobi — qui si regredisce il bug del video premiato non accreditato.
   const androidFirst = await post('/api/account/ads/reward', { id: 'apd-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', device: 'dev-1', platform: 'android' });
   assert.equal(androidFirst.status, 200, 'Android: il credito non è più rifiutato con «formato spento» mentre Appodeal è in produzione.');
@@ -201,13 +205,13 @@ try {
   assert.equal(androidAgain.body.credited, false); assert.equal(androidAgain.body.duplicate, true, 'Android: lo stesso completamento non è accreditato due volte.');
   // an invalid variable is the same as none
   local.env.ADS_CONFIG = '{non json'; assert.equal((await get('/api/account/ads/config')).body.android.enabled, false);
-  // iOS has NO advertising in this version: even if the owner's variable turns the InMobi rewarded format on for iOS, the public configuration keeps it off and the server refuses every iOS credit.
+  // The InMobi variable of the owner never turns InMobi on for iOS (InMobi is paused on both platforms): the public InMobi configuration keeps it off; iOS credits follow Appodeal, not this variable.
   local.env.ADS_CONFIG = JSON.stringify({ ios: { accountId: ACCOUNT, rewarded: { enabled: true }, rewardPoints: 0.2 } });
   cfg = await get('/api/account/ads/config');
-  assert.equal(cfg.body.ios.rewarded.enabled, false, 'iOS: la variabile del titolare non accende la pubblicità (versione senza pubblicità).');
+  assert.equal(cfg.body.ios.rewarded.enabled, false, 'iOS: la variabile InMobi del titolare non accende InMobi (in pausa su entrambe le piattaforme).');
   assert.equal(cfg.body.android.rewarded.enabled, false, 'La variabile InMobi non accende Android: lì decide Appodeal, non questa.');
   assert.ok(!JSON.stringify(cfg.body).includes('ADS_CONFIG') && !/secret|token|password/i.test(JSON.stringify(cfg.body)), 'Niente di segreto nella configurazione pubblica.');
-  assert.equal((await post('/api/account/ads/reward', { id: 'apd-iosrifiutato0000000000000000001', device: 'dev-1', platform: 'ios' })).status, 403, 'iOS: nessun credito pubblicitario, il server lo rifiuta.');
+  assert.equal((await post('/api/account/ads/reward', { id: 'apd-iosaccettato00000000000000000001', device: 'dev-1', platform: 'ios' })).status, 200, 'iOS: il credito del video segue Appodeal (accettato), non la variabile InMobi.');
   // the rest of the guards, on Android (Appodeal): one credit per completion, parallel requests, malformed requests, the daily limit
   const apd = n => `apd-${String(n).padStart(32, '0')}`;
   const first = await post('/api/account/ads/reward', { id: apd(1), device: 'dev-1', platform: 'android' });

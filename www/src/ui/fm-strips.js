@@ -1,9 +1,9 @@
 // The management layer of the interface (the "Football Manager" feel): a strip of indicators at the head of a page, each with its value, the change since the last
 // reading and a short note, built only from the state (pure: no store, no DOM). The pages place the strip under their title; the figures are the same the engines use.
-import { kpiStrip } from './sections-kit.js?v=20261126-3';
-import { CHAMBERS, governingGroupIds } from '../core/parliament-engine.js?v=20261126-3';
-import { powerProfile } from '../core/powers.js?v=20261126-3';
-import { commitmentAgenda } from '../core/commitments.js?v=20261126-3';
+import { kpiStrip } from './sections-kit.js?v=20261205-2';
+import { CHAMBERS, governingGroupIds } from '../core/parliament-engine.js?v=20261205-2';
+import { powerProfile } from '../core/powers.js?v=20261205-2';
+import { commitmentAgenda } from '../core/commitments.js?v=20261205-2';
 
 const OPEN = law => !['approved', 'rejected', 'lapsed'].includes(law.stage);
 const whole = value => Math.round(Number(value) || 0).toLocaleString('it-IT');
@@ -31,7 +31,7 @@ export function chambersStrip(state) {
     { label: CHAMBERS[chamber].shortLabel, value: whole(total), note: 'seggi complessivi', icon: 'building' },
     majority === null ? null : { label: 'Maggioranza', value: whole(majority), delta: margin, deltaLabel: 'sulla soglia', goodUp: true, tone: margin < 0 ? 'bad' : margin < 8 ? 'warn' : 'good', bar: pctOf(majority, total), note: margin < 0 ? 'sotto la soglia' : margin < 8 ? 'margine stretto' : 'margine ampio' },
     own === null ? null : { label: 'Il tuo gruppo', value: whole(own), note: 'seggi del gruppo', bar: pctOf(own, total), icon: 'users' },
-    now === null ? null : { label: 'Gradimento del governo', value: `${String(now).replace('.', ',')}%`, delta, goodUp: true, bar: now },
+    now === null ? null : { label: 'Gradimento del governo', value: `${String(now).replace('.', ',')}%`, delta, goodUp: true, ring: true, bar: now },
     { label: 'Proposte in discussione', value: whole(open.length), note: toVote ? 'alcune al voto nella tua Camera' : 'nessuna al voto adesso', tone: toVote ? 'warn' : '' },
     state.game ? { label: 'Giorni della settimana', value: `${state.game.week.ap}<i>/${state.game.week.maxAp}</i>`, bar: pctOf(state.game.week.ap, state.game.week.maxAp), note: 'ogni azione in Aula ne usa uno' } : null
   ], { label: 'Le Camere in numeri', className: 'fm-chambers' });
@@ -124,9 +124,9 @@ export function countryStrip(state) {
   const text = value => String(Math.round((Number(value) || 0) * 10) / 10).replace('.', ',');
   const economy = society.economy ?? {};
   return kpiStrip([
-    { label: 'Soddisfazione', value: `${text(society.satisfaction)}%`, delta: change('satisfaction'), goodUp: true, bar: society.satisfaction, icon: 'users' },
-    { label: 'Fiducia', value: `${text(society.trust)}%`, delta: change('trust'), goodUp: true, bar: society.trust },
-    { label: 'Affluenza', value: `${text(society.participation)}%`, delta: change('participation'), goodUp: true, bar: society.participation },
+    { label: 'Soddisfazione', value: `${text(society.satisfaction)}%`, delta: change('satisfaction'), goodUp: true, ring: true, bar: society.satisfaction, icon: 'users' },
+    { label: 'Fiducia', value: `${text(society.trust)}%`, delta: change('trust'), goodUp: true, ring: true, bar: society.trust },
+    { label: 'Affluenza', value: `${text(society.participation)}%`, delta: change('participation'), goodUp: true, ring: true, bar: society.participation },
     Number.isFinite(economy.growth) ? { label: 'Crescita del PIL', value: `${text(economy.growth)}%`, delta: change('growth'), goodUp: true } : null,
     Number.isFinite(economy.unemployment) ? { label: 'Disoccupazione', value: `${text(economy.unemployment)}%`, delta: change('unemployment'), goodUp: false } : null,
     Number.isFinite(economy.deficit) ? { label: 'Deficit pubblico', value: `${text(economy.deficit)}%`, delta: change('deficit'), goodUp: false, tone: economy.deficit > 4.6 ? 'bad' : economy.deficit > 3.5 ? 'warn' : 'good', note: 'in % del PIL' } : null,

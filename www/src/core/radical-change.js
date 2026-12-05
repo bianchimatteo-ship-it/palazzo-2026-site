@@ -1,8 +1,8 @@
 // «Rottura»: the rare, hard episode in which a country in deep trouble is pushed to the edge of a radical change (general strikes, a constitutional crisis, a break with the order that was).
 // It is a simulation of the whole system, not of any real party or person, and it is never a shortcut to power: every way out has a price, the quiet way is slow, the loud ways can fail, and the
 // rarest outcome (a true break) leaves the country weaker for years. Pure engine (no store, no DOM): the same inputs give the same outputs, and a save without it starts quiet.
-import { DATA_SOURCES } from '../data/schema.js?v=20261126-3';
-import { seededRandom } from './vote-engine.js?v=20261126-3';
+import { DATA_SOURCES } from '../data/schema.js?v=20261205-2';
+import { seededRandom } from './vote-engine.js?v=20261205-2';
 
 const SIM = DATA_SOURCES.SIMULATION;
 const clamp = (value, low = 0, high = 100) => Math.max(low, Math.min(high, value));
@@ -36,8 +36,51 @@ export const OUTCOMES = Object.freeze({
   'elezioni-anticipate': { label: 'Elezioni anticipate', tone: 'neutral', detail: 'Il governo cade e il Paese torna alle urne.' },
   'ordine-ristabilito': { label: 'Ordine ristabilito', tone: 'bad', detail: 'Le piazze si svuotano, la ferita resta aperta.' },
   'governo-di-emergenza': { label: 'Governo di emergenza', tone: 'bad', detail: 'Nessuna risposta: la crisi si chiude con un esecutivo di emergenza e meno fiducia nelle istituzioni.' },
-  rottura: { label: 'Rottura costituzionale', tone: 'bad', detail: 'La transizione è traumatica: il sistema ne esce più debole, per anni.' }
+  rottura: { label: 'Rottura costituzionale', tone: 'bad', detail: 'La transizione è traumatica: il sistema ne esce più debole, per anni.' },
+  'transizione-costituzionale': { label: 'Transizione costituzionale', tone: 'good', detail: 'Un percorso non violento di riforma dell’ordine costituzionale: il governo cade, si apre una fase costituente e la legittimità cresce, ma nulla è deciso.' },
+  'cambio-di-regime': { label: 'Cambio di regime', tone: 'bad', detail: 'L’ordine precedente cade: il nuovo assetto è fragile, contestato e costa anni di instabilità.' },
+  'mobilitazione-fallita': { label: 'Mobilitazione senza esito', tone: 'bad', detail: 'Le piazze non bastano: il sistema stringe i ranghi e il tuo nome ne esce indebolito.' }
 });
+
+// The decision of the player to push for a radical change (non-violent, institutional): it exists only where the context allows it, costs capital and never pays by itself.
+export const PROMOTE_RULES = Object.freeze({ capital: 6, pressure: 55, popularity: 45, partySupport: 45, legitimacyCeiling: 75, failCooldownWeeks: 52 });
+const CAREER_EFFECTS = Object.freeze({
+  'transizione-costituzionale': { reputation: 4, influence: 3, popularity: 2, notoriety: 4 },
+  'cambio-di-regime': { reputation: -6, influence: 4, notoriety: 10, popularity: -2 },
+  'mobilitazione-fallita': { reputation: -5, popularity: -3, notoriety: 2 },
+  'elezioni-anticipate': { notoriety: 3, influence: 1, reputation: 1 },
+  rottura: { reputation: -8, popularity: -4, notoriety: 6 }
+});
+export function promoteChecks(input, context = {}) {
+  const radical = normalize(input);
+  if (!radical) return [];
+  const checks = [
+    { id: 'tensione', label: 'Il Paese è in forte tensione', ok: radical.pressure >= PROMOTE_RULES.pressure, detail: `pressione ${Math.round(radical.pressure)}/100, serve almeno ${PROMOTE_RULES.pressure}` },
+    { id: 'fase', label: 'Non c’è già una crisi costituzionale da gestire', ok: !radical.episode || radical.episode.phase === 'scioperi', detail: radical.episode?.phase === 'crisi' ? 'rispondi prima alla crisi' : 'la fase è libera' },
+    { id: 'tempo', label: 'Nessun episodio recente', ok: (context.week ?? radical.week) >= radical.cooldownUntil, detail: radical.cooldownUntil > (context.week ?? radical.week) ? `ancora ${Math.ceil(radical.cooldownUntil - (context.week ?? radical.week))} settimane` : 'libero' },
+    { id: 'legittimita', label: 'L’ordine vigente non è pienamente legittimato', ok: radical.legitimacy <= PROMOTE_RULES.legitimacyCeiling, detail: `legittimità ${Math.round(radical.legitimacy)}/100` },
+    { id: 'consenso', label: 'Hai un consenso popolare', ok: (context.popularity ?? 0) >= PROMOTE_RULES.popularity, detail: `popolarità ${Math.round(context.popularity ?? 0)}/100, serve ${PROMOTE_RULES.popularity}` },
+    { id: 'partito', label: 'Un partito è disposto a seguirti', ok: Number.isFinite(context.partySupport) && context.partySupport >= PROMOTE_RULES.partySupport, detail: Number.isFinite(context.partySupport) ? `sostegno interno ${Math.round(context.partySupport)}/100` : 'senza partito manca la struttura' },
+    { id: 'capitale', label: 'Hai capitale politico da spendere', ok: (context.capital ?? 0) >= PROMOTE_RULES.capital, detail: `${PROMOTE_RULES.capital} punti, ne hai ${Math.round(context.capital ?? 0)}` }
+  ];
+  return checks;
+}
+// The attempt: the chance grows with the mobilisation (pressure), the consensus and the party behind the player, and falls with the stability of the institutions; it is never certain.
+export function promoteRadical(input, context = {}, { date, week = 0, rand = Math.random } = {}) {
+  const radical = normalize(input);
+  const failed = promoteChecks(radical, { ...context, week }).filter(item => !item.ok);
+  if (!radical || failed.length) throw new Error(`Non ci sono le condizioni: ${failed.map(item => item.label.toLowerCase()).join('; ') || 'nessuna crisi di sistema attiva'}.`);
+  const chance = clamp(0.2 + (radical.pressure - 55) / 120 + ((context.popularity ?? 45) - 45) / 200 + ((context.partySupport ?? 45) - 45) / 250 + (60 - radical.legitimacy) / 250 - ((context.stability ?? 50) - 50) / 300, 0.1, 0.65);
+  const roll = rand();
+  let outcome;
+  if (roll < chance * 0.12 && radical.legitimacy < 40 && radical.pressure >= 75) outcome = 'cambio-di-regime';
+  else if (roll < chance * 0.55) outcome = 'transizione-costituzionale';
+  else if (roll < chance) outcome = 'elezioni-anticipate';
+  else outcome = roll > 0.96 && radical.legitimacy < 30 ? 'rottura' : 'mobilitazione-fallita';
+  const done = resolve(radical, outcome, { date, week });
+  const cooldown = outcome === 'mobilitazione-fallita' ? week + PROMOTE_RULES.failCooldownWeeks : done.radical.cooldownUntil;
+  return { ...done, radical: { ...done.radical, cooldownUntil: cooldown }, cost: PROMOTE_RULES.capital, chance: round1(chance * 100), career: CAREER_EFFECTS[outcome] ?? {}, line: `Hai promosso un cambio radicale: ${done.line}` };
+}
 
 export function createRadical({ date = null, week = 0 } = {}) {
   return { version: 1, source: SIM, createdAt: date, week, pressure: 25, hotWeeks: 0, legitimacy: 60, cooldownUntil: 0, episode: null, history: [] };
@@ -66,9 +109,12 @@ const OUTCOME_EFFECTS = Object.freeze({
   'elezioni-anticipate': effects({ stability: -10, trust: 1, governmentCrisis: true }),
   'ordine-ristabilito': effects({ stability: 6, satisfaction: -2, trust: -6 }),
   'governo-di-emergenza': effects({ stability: -8, satisfaction: -1.5, trust: -3, governmentCrisis: true }),
-  rottura: effects({ stability: -25, satisfaction: -4, trust: -10, growth: -0.4, deficit: 0.6, governmentCrisis: true })
+  rottura: effects({ stability: -25, satisfaction: -4, trust: -10, growth: -0.4, deficit: 0.6, governmentCrisis: true }),
+  'transizione-costituzionale': effects({ stability: -8, satisfaction: 1.2, trust: 3, growth: -0.1, deficit: 0.2, governmentCrisis: true }),
+  'cambio-di-regime': effects({ stability: -30, satisfaction: -2, trust: -8, growth: -0.5, deficit: 0.7, governmentCrisis: true }),
+  'mobilitazione-fallita': effects({ stability: 2, satisfaction: -0.5, trust: -2 })
 });
-const LEGITIMACY = Object.freeze({ rientrata: 3, mediazione: 6, 'riforma-concordata': 12, 'elezioni-anticipate': 4, 'ordine-ristabilito': -14, 'governo-di-emergenza': -8, rottura: -35 });
+const LEGITIMACY = Object.freeze({ rientrata: 3, mediazione: 6, 'riforma-concordata': 12, 'elezioni-anticipate': 4, 'ordine-ristabilito': -14, 'governo-di-emergenza': -8, rottura: -35, 'transizione-costituzionale': 9, 'cambio-di-regime': -25, 'mobilitazione-fallita': -2 });
 
 function resolve(radical, outcome, { date, week }) {
   const spec = OUTCOMES[outcome];
@@ -155,11 +201,11 @@ export function answerRadical(input, answer, { date, week = 0, rand = Math.rando
   return { ...done, cost: spec.cost, line: `${spec.label}: ${done.line}` };
 }
 
-export function radicalView(input) {
+export function radicalView(input, context = null) {
   const radical = normalize(input);
   if (!radical) return null;
   const level = radical.pressure >= 80 ? 'estrema' : radical.pressure >= RADICAL_RULES.hot ? 'alta' : radical.pressure >= 45 ? 'in aumento' : 'bassa';
-  return { ...radical, level, hot: radical.pressure >= RADICAL_RULES.hot, canStart: radical.hotWeeks >= RADICAL_RULES.hotWeeks, answers: radical.episode?.phase === 'crisi' ? Object.entries(RADICAL_ANSWERS).map(([id, item]) => ({ id, ...item })) : [], rules: RADICAL_RULES, source: SIM };
+  return { ...radical, level, hot: radical.pressure >= RADICAL_RULES.hot, canStart: radical.hotWeeks >= RADICAL_RULES.hotWeeks, answers: radical.episode?.phase === 'crisi' ? Object.entries(RADICAL_ANSWERS).map(([id, item]) => ({ id, ...item })) : [], rules: RADICAL_RULES, promote: context ? { rules: PROMOTE_RULES, checks: promoteChecks(radical, context), available: promoteChecks(radical, context).every(item => item.ok) } : null, source: SIM };
 }
 
 export const radicalDeterministic = (seed, week) => seededRandom(`${seed}|${week}|rottura`);

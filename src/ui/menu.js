@@ -4,21 +4,21 @@ const NOT_KNOWN = 'Non lo so: nel gioco non trovo una funzione che risponda a qu
 const NOT_KNOWN_EN = 'I do not know: I cannot find a feature in the game that answers this. Try other words (candidacy, alliance, promise, staff, polls, laws, referendum…) or open the manual below.';
 const CLARIFY = 'Non ho capito bene: intendevi una di queste funzioni?', CLARIFY_EN = 'I did not quite get that: did you mean one of these?';
 const AMBIGUOUS = 'La domanda può riguardare due funzioni: ecco entrambe.', AMBIGUOUS_EN = 'The question can be about two features: here are both.';
-import { renderTutorialInvite } from './tutorial.js?v=20261126-3';
-import { SETTINGS_SCHEMA } from '../core/settings.js?v=20261126-3';
-import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261126-3';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261126-3';
-import { formatDate } from '../core/time.js?v=20261126-3';
-import { illustration } from './illustrations.js?v=20261126-3';
-import { glyph } from './visuals.js?v=20261126-3';
-import { avatarSvg } from './avatar-svg.js?v=20261126-3';
-import { identityMark, identityVars } from './party-identity.js?v=20261126-3';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261126-3';
-import { hallView } from './hall-view.js?v=20261126-3';
-import { renderLogoCatalog } from './logo-catalog.js?v=20261126-3';
-import { esc, signed } from './charts.js?v=20261126-3';
-import { renderWeeklyPaper } from './weekly-paper.js?v=20261126-3';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261126-3';
+import { renderTutorialInvite } from './tutorial.js?v=20261205-2';
+import { SETTINGS_SCHEMA } from '../core/settings.js?v=20261205-2';
+import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261205-2';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261205-2';
+import { formatDate } from '../core/time.js?v=20261205-2';
+import { illustration } from './illustrations.js?v=20261205-2';
+import { glyph } from './visuals.js?v=20261205-2';
+import { avatarSvg } from './avatar-svg.js?v=20261205-2';
+import { identityMark, identityVars } from './party-identity.js?v=20261205-2';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261205-2';
+import { hallView } from './hall-view.js?v=20261205-2';
+import { renderLogoCatalog } from './logo-catalog.js?v=20261205-2';
+import { esc, signed } from './charts.js?v=20261205-2';
+import { renderWeeklyPaper } from './weekly-paper.js?v=20261205-2';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261205-2';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -99,9 +99,11 @@ function continueCard(meta, lastSaved, unsaved, identity, gate = null) {
 }
 // The language of the interface, visible before any career is started: Italian is the default; the choice is kept in this browser, apart from every save.
 function languageSwitch(settings) {
-  const current = settings?.language ?? 'it';
-  const options = [['it', '🇮🇹', 'Italiano'], ['en', '🇬🇧', 'English']];
-  return `<div class="menu-lang" role="group" aria-label="Lingua / Language" data-no-translate>${options.map(([id, flag, label]) => `<button type="button" class="${current === id ? 'active' : ''}" data-setting-key="language" data-setting-value="${id}" aria-pressed="${current === id}" lang="${id}"><span class="menu-lang-flag" aria-hidden="true">${flag}</span><span class="menu-lang-label">${label}</span>${current === id ? '<span class="menu-lang-check" aria-hidden="true">✓</span>' : ''}</button>`).join('')}</div>`;
+  const known = [['it', '🇮🇹', 'Italiano'], ['en', '🇬🇧', 'English'], ['fr', '🇫🇷', 'Français'], ['es', '🇪🇸', 'Español'], ['ru', '🇷🇺', 'Русский']];
+  const current = known.some(([id]) => id === (settings?.language ?? 'it')) ? (settings?.language ?? 'it') : 'it';
+  const [, flag, name] = known.find(([id]) => id === current);
+  const chevron = '<svg class="menu-lang-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  return `<details class="menu-lang menu-lang-dd" data-no-translate data-language-menu><summary aria-label="Lingua / Language: ${esc(name)}"><span class="menu-lang-flag" aria-hidden="true">${flag}</span><span class="menu-lang-label" lang="${current}">${name}</span>${chevron}</summary><div class="menu-lang-list" role="group" aria-label="Lingua / Language">${known.map(([id, f, label]) => `<button type="button" class="${current === id ? 'active' : ''}" data-setting-key="language" data-setting-value="${id}" aria-pressed="${current === id}" lang="${id}"><span class="menu-lang-flag" aria-hidden="true">${f}</span><span class="menu-lang-label">${label}</span>${current === id ? '<span class="menu-lang-check" aria-hidden="true">✓</span>' : ''}</button>`).join('')}</div></details>`;
 }
 // Starting a career: the main action of the screen, with what it leads to (all of it chosen in the new-game steps).
 // While the index of the real data and the starting collections are still arriving (`loading`), the card is there but waits: it is not an action yet, and says why.

@@ -21,3 +21,7 @@ wrangler.local.jsonc
 
 # Gradle build output of the local Capacitor plugins
 plugins/*/android/build/
+
+# Local iOS build products (archives, DerivedData)
+ios/build-release/
+ios/build-test/

@@ -2523,3 +2523,92 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .radical-answers li { display: grid; gap: 3px; }
 .radical-answers small { color: var(--ink-3); }
 .radical-last { display: block; margin-top: 8px; color: var(--ink-3); }
+
+/* ---- Shared circular indicators (rings.js) ---- */
+.rg { --rg-size: 64px; --rg-col: var(--gold-soft, #d9b86a); display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; text-align: center; }
+.rg.tone-good { --rg-col: var(--good-ink, #6fcf97); } .rg.tone-warn { --rg-col: var(--gold-soft, #e0b84f); } .rg.tone-bad { --rg-col: var(--critical-ink, #ff8a80); } .rg.tone-neutral { --rg-col: var(--label, #9fb5a9); }
+.rg-sm { --rg-size: 52px; } .rg-md { --rg-size: 68px; } .rg-lg { --rg-size: 88px; }
+.rg-dial { display: grid; place-items: center; width: var(--rg-size); height: var(--rg-size); border-radius: 50%; background: radial-gradient(circle, var(--panel, #12251c) 61%, transparent 63%), conic-gradient(var(--rg-col) calc(var(--p, 0) * 1%), rgba(255,255,255,.13) 0); }
+.rg-dial b { font: 800 calc(var(--rg-size) * .30)/1 var(--font-head, system-ui); color: var(--ink, #f4f1e8); letter-spacing: -.02em; }
+.rg-label { color: var(--label, #9fb5a9); font: 750 11px/1.2 Manrope, system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; overflow-wrap: anywhere; }
+.rg-sub { color: var(--muted, #8aa095); font-size: 11.5px; line-height: 1.25; }
+.rg-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 8px 6px; align-items: start; margin: 2px 0; }
+.rg-row:has(.rg-md) { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+.rg-row:has(.rg-lg) { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+
+/* ---- Committee cards: proportioned (territory tab) ---- */
+.cm-card.cm-compact { gap: 8px; padding: 22px 12px 12px; align-content: start; }
+.cm-card.cm-compact > header { grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "icon text badges"; padding-top: 4px; gap: 4px 10px; }
+.cm-card.cm-compact > header .art-tile { width: 34px; height: 34px; min-width: 0; min-height: 0; border-radius: 9px; }
+.cm-card.cm-compact > header .art-tile svg { width: 100%; height: 100%; }
+.cm-card.cm-compact > header h4 { margin: 1px 0 0; font-size: 15px; }
+.cm-card.cm-compact .cm-badges { grid-area: badges; justify-content: flex-end; align-self: start; max-width: 46%; }
+@container (max-width: 360px) { .cm-card.cm-compact > header { grid-template-columns: 34px minmax(0, 1fr); grid-template-areas: "icon text" "badges badges"; } .cm-card.cm-compact .cm-badges { justify-content: flex-start; max-width: none; } }
+.cm-card .rg-row { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px 0 2px; border-top: 1px solid rgba(255,255,255,.08); }
+.cm-card .rg-label { font-size: 10px; letter-spacing: .03em; }
+.cm-counts { display: flex; gap: 6px; margin: 0; padding: 0; }
+.cm-counts span { flex: 1 1 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 10px; border-radius: 9px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); }
+.cm-counts small { color: var(--label); font-size: 11px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; }
+.cm-counts b { font: 800 15px/1.2 var(--font-head, system-ui); }
+.cm-card .cm-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+.cm-card .cm-actions .secondary-button { min-height: 36px; padding: 4px 9px; }
+.cm-card .cm-details > summary { padding: 6px 0; font-size: 12.5px; }
+.cm-chain { align-items: start; }
+.cm-card .cm-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.cm-card .cm-actions .secondary-button { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 8px; width: 100%; }
+.cm-card .cm-actions .plan-pair { align-items: stretch; }
+.cm-card .cm-actions .plan-add { min-height: 36px; align-self: stretch; padding: 0 9px; }
+
+/* ---- Campaign activities: uniform rows (rally, studio, cost, buttons) ---- */
+.campaign-activity-group .campaign-activity { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; align-items: stretch; padding: 12px 0; }
+.campaign-activity-group .campaign-activity > .campaign-activity-copy, .campaign-activity-group .campaign-activity > .campaign-activity-cost, .campaign-activity-group .campaign-activity > .campaign-activity-reason { grid-column: 1 / -1; }
+.campaign-activity-group .campaign-activity-copy { display: grid; gap: 4px; }
+.campaign-activity-group .campaign-activity-copy > strong { display: flex; align-items: center; gap: 7px; }
+.campaign-activity-group .campaign-activity-copy > strong svg { flex: none; width: 16px; height: 16px; }
+.campaign-activity-group .campaign-activity-cost { justify-self: start; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--ink-2, var(--ink)); font-weight: 700; font-size: 12px; line-height: 1.4; }
+.campaign-activity-group .campaign-activity .campaign-action-button, .campaign-activity.scene-start > .primary-button { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; height: auto; margin: 0; padding: 8px 12px; line-height: 1.2; text-align: center; white-space: normal; box-sizing: border-box; }
+.campaign-activity.scene-start { grid-template-columns: 1fr; }
+.campaign-activity.scene-start > .primary-button { grid-column: 1 / -1; }
+.campaign-activity-group .campaign-activity .campaign-action-button:only-of-type { grid-column: 1 / -1; }
+/* KPI tile with a ring (normalised indicator) */
+.fm-kpi.has-ring { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; }
+.fm-kpi.has-ring .rg { grid-row: 1; }
+.fm-kpi.has-ring .fm-kpi-copy { display: grid; gap: 3px; min-width: 0; }
+.fm-kpi.has-ring .fm-kpi-label { line-height: 1.25; }
+.fm-kpi.has-ring .rg-sm { --rg-size: 46px; }
+.fm-kpi.has-ring .fm-kpi-label { display: block; font-size: 11px; letter-spacing: .03em; overflow-wrap: anywhere; hyphens: auto; }
+.fm-kpi.has-ring .fm-kpi-label svg, .fm-kpi.has-ring .fm-kpi-label .glyph { display: none; }
+.sx-kpi.has-ring { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; }
+.sx-kpi.has-ring .rg-sm { --rg-size: 46px; }
+.sx-kpi.has-ring .sx-kpi-copy { display: grid; gap: 3px; min-width: 0; }
+.sx-kpi.has-ring small { font-size: 11px; letter-spacing: .03em; overflow-wrap: anywhere; }
+.radical-promote { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.radical-promote > summary { cursor: pointer; font-weight: 700; }
+.radical-checks { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.radical-checks li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 2px 6px; font-size: 13px; }
+.radical-checks li small { grid-column: 2; color: var(--muted); }
+.radical-checks li.is-ok > span { color: var(--good-ink); } .radical-checks li.is-no > span { color: var(--critical-ink); }
+
+/* ---- Hero: a different accent for each section, in the language of «Nuova partita» (institutional green, soft gold, tricolour details) ---- */
+.sx-hero { border-top: 3px solid var(--hero-accent, var(--gold-soft, #c8a95a)); }
+.sx-hero-icon { color: var(--hero-accent, var(--accent)); border-color: color-mix(in srgb, var(--hero-accent, #c4a66a) 45%, transparent); background: color-mix(in srgb, var(--hero-accent, #c4a66a) 16%, transparent); }
+.sx-hero[data-hero="elezioni"], .sx-hero[data-hero="campagna"] { --hero-accent: #5fae7e; background: radial-gradient(700px 260px at 100% 0%, rgba(95,174,126,.20), transparent 60%), radial-gradient(420px 200px at 0% 100%, rgba(200,169,90,.10), transparent 70%), linear-gradient(135deg, #14281f, var(--panel) 75%); }
+.sx-hero[data-hero="partito"] { --hero-accent: #a79cdf; background: radial-gradient(700px 260px at 100% 0%, rgba(167,156,223,.18), transparent 60%), linear-gradient(135deg, #1d1f33, var(--panel) 75%); }
+.sx-hero[data-hero="carriera"] { --hero-accent: #6fb4c9; background: radial-gradient(700px 260px at 100% 0%, rgba(111,180,201,.18), transparent 60%), linear-gradient(135deg, #11262d, var(--panel) 75%); }
+.sx-hero[data-hero="agenda"] { --hero-accent: #d9a54a; background: radial-gradient(700px 260px at 100% 0%, rgba(217,165,74,.18), transparent 60%), linear-gradient(135deg, #2a2214, var(--panel) 75%); }
+.sx-hero[data-hero="elezioni"]::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #2f9e5f 0 33.3%, #f4f1e8 33.3% 66.6%, #d03b3b 66.6%); border-radius: 12px 12px 0 0; }
+
+/* ---- Weekly newspaper: more editorial typography ---- */
+.paper-masthead h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 26px; letter-spacing: .01em; text-align: center; border-top: 3px double var(--line-strong); border-bottom: 1px solid var(--line-strong); padding: 6px 0; }
+.paper-kicker { text-align: center; letter-spacing: .18em; }
+.paper-lead h3 { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; line-height: 1.12; }
+.paper-lead p { font-family: Georgia, 'Times New Roman', serif; font-size: 15px; line-height: 1.5; }
+.paper-section-title { font-family: Georgia, 'Times New Roman', serif; letter-spacing: .02em; text-transform: none; }
+.sx-kpi.has-ring small, .fm-kpi.has-ring .fm-kpi-label { overflow-wrap: break-word; hyphens: none; word-break: normal; }
+@media (max-width: 460px) {
+  .sx-kpi.has-ring, .fm-kpi.has-ring { grid-template-columns: 1fr; justify-items: start; gap: 6px; }
+  .sx-kpi.has-ring .rg, .fm-kpi.has-ring .rg { justify-items: start; }
+}
+.cm-card.cm-compact { grid-template-columns: minmax(0, 1fr); }
+.cm-counts span { min-width: 0; flex-wrap: wrap; padding: 6px 8px; }
+.cm-counts small { letter-spacing: .03em; }

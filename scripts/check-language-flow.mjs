@@ -56,7 +56,7 @@ async function flow(language, { account }) {
       await pause(700);
       const home = await evaluate(`({ popup: Boolean(document.querySelector('.menu-popup-backdrop')), tour: /COME FUNZIONA|HOW IT WORKS/i.test(document.body.innerText), wizard: Boolean(document.querySelector('.career-wizard')), text: document.body.innerText, selector: document.querySelectorAll('.menu-lang button').length })`);
       assert.ok(!home.popup && !home.tour && !home.wizard, `${language}: dopo l’account c’è la home, senza tour, popup o passaggi in più.`);
-      assert.equal(home.selector, 2, `${language}: il selettore Italiano/English è sulla home.`);
+      assert.equal(home.selector, 5, `${language}: il selettore a cinque lingue è sulla home.`);
       assert.ok(english ? /week after week/i.test(home.text) && !/settimana dopo settimana/.test(home.text) : /settimana dopo settimana/.test(home.text), `${language}: la home è nella lingua scelta.`);
     }
 

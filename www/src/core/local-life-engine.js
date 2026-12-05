@@ -7,11 +7,11 @@
 //   · the decisions of each role (data/simulation/local-life.js), with cost, chance, risk and what they change;
 //   · the objectives of the mandate, measured on the real data of the simulation;
 //   · the initiatives of the opposition, which depend on real problems, on the weight and the cohesion of the groups and on the course of the mandate.
-import { advanceDays } from './time.js?v=20261126-3';
-import { uniqueId } from './ids.js?v=20261126-3';
-import { DECISIONS, DECISION_GROUPS, DOMAINS, DOMAIN_SOURCE, INITIATIVES, INITIATIVE_RESPONSES, INITIATIVE_RESPONSES_OPPOSITION, LIFE_SOURCE, OBJECTIVES, PROTEST_CAUSES, PROTEST_REACTIONS, PROTEST_RESPONSES, PROTEST_RULES, PROTEST_SETTINGS, PROTEST_SPECIAL, PROTEST_VOICES, REVENUE_SOURCES, causeOf, decisionOf, settingOf, sizeOf } from '../data/simulation/local-life.js?v=20261126-3';
-import { WORK_RULES } from '../data/simulation/local-works.js?v=20261126-3';
-import { PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261126-3';
+import { advanceDays } from './time.js?v=20261205-2';
+import { uniqueId } from './ids.js?v=20261205-2';
+import { DECISIONS, DECISION_GROUPS, DOMAINS, DOMAIN_SOURCE, INITIATIVES, INITIATIVE_RESPONSES, INITIATIVE_RESPONSES_OPPOSITION, LIFE_SOURCE, OBJECTIVES, PROTEST_CAUSES, PROTEST_REACTIONS, PROTEST_RESPONSES, PROTEST_RULES, PROTEST_SETTINGS, PROTEST_SPECIAL, PROTEST_VOICES, REVENUE_SOURCES, causeOf, decisionOf, settingOf, sizeOf } from '../data/simulation/local-life.js?v=20261205-2';
+import { WORK_RULES } from '../data/simulation/local-works.js?v=20261205-2';
+import { PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261205-2';
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;

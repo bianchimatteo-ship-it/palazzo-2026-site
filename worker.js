@@ -5,7 +5,7 @@ import { testAccessGate, privateResponse } from './worker-test-access.js';
 import { handleTranslate } from './worker-translate.js';
 import { handleBilling, BILLING_SCHEMA } from './worker-billing.js';
 import { REWARD_MIGRATION, REWARD_COLUMNS, ACTIVITY_KEEP_DAYS, MAIL_SUBJECTS, RETENTION, PORTAL_PATHS } from './worker-constants.js';
-import { resolveAds, resolveAppodeal, appodealKillSwitch, APPODEAL_MODE, PLATFORMS } from './src/data/ads-config.js';
+import { resolveAds, resolveAppodeal, appodealKillSwitch, APPODEAL_MODE, PLATFORMS, IOS_APPODEAL_ENABLED } from './src/data/ads-config.js';
 const ARCHIVE_KEY = 'archivio-condiviso';
 const PIN_KEY = 'pin-amministratore';
 const MAX_BYTES = 1_500_000;
@@ -796,16 +796,16 @@ async function bookAdReward(request, env, db, userId, body) {
   const platform = PLATFORMS.includes(body?.platform) ? body.platform : null;
   // Android's rewarded video provider is Appodeal (src/data/ads-config.js), not InMobi: resolveAds('android', ...) is always closed by
   // design (InMobi is paused on Android), so the gate must follow Appodeal's own state there instead, or every Android claim is refused.
-  const adsForReward = p => (p === 'android' ? resolveAppodeal(appodealRemote(env), APPODEAL_MODE) : adsFor(env, p));
+  const adsForReward = p => (p === 'android' || (p === 'ios' && IOS_APPODEAL_ENABLED) ? resolveAppodeal(appodealRemote(env), APPODEAL_MODE, p) : adsFor(env, p));   // iOS follows Appodeal too since 1.0.4
   const live = platform ? [adsForReward(platform)] : PLATFORMS.map(adsForReward);
   const config = live.find(item => item.rewarded.enabled);
   if (!config) return json(request, { error: 'I video con premio non sono al momento attivi.', code: 'disabled' }, 403);
   const careerId = typeof body?.careerId === 'string' && REWARD_ID.test(body.careerId) ? body.careerId : null, device = typeof body?.device === 'string' && REWARD_ID.test(body.device) ? body.device : null;
-  // Two rewards, ONE Appodeal placement (`default`): the kind is the one the game's button asked for (`reward`: 'sondaggi', the default for the clients that do not send it, or 'fondi', Android only) and
+  // Two rewards, ONE Appodeal placement (`default`): the kind is the one the game's button asked for (`reward`: 'sondaggi', the default for the clients that do not send it, or 'fondi', Android and, since 1.0.4, iOS) and
   // the completion id is ONE claim, whatever the kind: each insert below runs only if the id is in neither table (a statement of D1 is atomic and the writes are serialised), so an id taken as a poll
   // bonus can never be taken again as personal funds, nor the other way round. Poll bonus: the daily limit of reward_ads, unchanged. Personal funds: no daily limit (reward_ad_funds, its own table).
   const reward = body?.reward === undefined ? 'sondaggi' : body.reward;
-  if (!['sondaggi', 'fondi'].includes(reward) || (reward === 'fondi' && platform !== 'android')) return json(request, { error: 'Questa ricompensa non è attiva su questa piattaforma.', code: 'disabled' }, 403);
+  if (!['sondaggi', 'fondi'].includes(reward) || (reward === 'fondi' && !(platform === 'android' || (platform === 'ios' && IOS_APPODEAL_ENABLED)))) return json(request, { error: 'Questa ricompensa non è attiva su questa piattaforma.', code: 'disabled' }, 403);
   const claimed = async () => Boolean(await db.prepare('SELECT 1 AS found FROM reward_ads WHERE user_id = ? AND ad_id = ? UNION ALL SELECT 1 FROM reward_ad_funds WHERE user_id = ? AND ad_id = ?').bind(userId, id, userId, id).first());
   const at = new Date().toISOString();
   if (reward === 'fondi') {
