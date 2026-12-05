@@ -61,3 +61,15 @@ Legenda: **Implementato** = nel codice; **Testato** = test automatici con esito 
 3. **Android**: controllare in Play Console il codice di versione più alto già usato (se supera 10, alzare); caricare l'AAB in un test interno.
 4. **Prove su dispositivo** con annunci di prova: banner, MREC, interstitial, rewarded, Ad-Free su Android e iOS.
 5. **Store**: Play Console (prodotti, base plan, service account, RTDN) e App Store Connect (prodotti, chiave IAP, Notifiche V2, accordo Paid Applications) come in `docs/acquisti-in-app.md`; poi impostare `BILLING_PURCHASES_ENABLED` e le credenziali solo nei Secret/variabili del Worker.
+
+## Terzo giro (2026-12-05): UI, gameplay, traduzioni
+| Voce | Esito |
+|---|---|
+| Rivoluzione (Istituzioni → Rivoluzione), Promesse con prove, giornale territoriale, Territori («Le mie amministrazioni», «Cittadini e paese»), Referendum con soglie, Campagna a tendina, Organizzazione/Segreteria a fasce | implementati; screenshot a 320/375/768/1440 in `docs/qa/screenshots/rc-finale/` |
+| Test eseguiti (exit 0) | radical-change, promise-evidence, program(-store/-ui/-guide/-editor), promise-feasibility/-agenda/-tools/-reminders, referendum-ui/-guided/-link, campaign-order/-layout/-ui, weekly-variety, committee-filters/-founding, territory-ui/-legibility/-nav, party-life-layout, qa-ui, sections, laws, parliament-page, initiatives(-ui/-guided), finance(-order/-activities), guide, ask-game, i18n-auto/-languages/-offline/-pages, billing-*(5), appodeal(-safety/-ios), ads-mrec/-killswitch/-states, funds-ad |
+| NON eseguiti | `check-campaign-start` (oltre 10 minuti, solo motore, lentezza preesistente), `check-responsive` completo (oltre 280 s), long-run 7 carriere (motore di simulazione invariato) |
+| `build:www`, `check:www`, `cap sync android`, `check-capacitor` | exit 0 (www 20261205-4) |
+| Telefono Android (Android 16) | APK debug con id `…politicando2026.dbgtest` (l'app installata ha firma diversa: non sovrascritta) installato e avviato; il plugin Billing risponde (`connect` ok, `queryProducts` → prodotti non disponibili, atteso fuori da Play). Nessun log Appodeal nell'avvio. **Non provati**: banner/MREC/interstitial/rewarded e acquisto (l'iniezione di tocchi via adb è bloccata dal telefono; nessun License Tester) |
+| iOS dispositivo | non provato (nessun iPhone collegato) |
+| Worker TEST | ridistribuito, Version ID `74bf143f-c62a-4a55-9a6b-eec5d6de0ab1`, con `TRANSLATE_EN_PRIMARY=1` e `BILLING_PURCHASES_ENABLED="true"` (verifica lato server resta fail-closed senza credenziali store). Il TEST è ad accesso riservato: senza password si è verificato solo che l'API risponde 401 |
+| Commit | `cb516e89` spinto su `origin/feature/inmobi-integrazione` senza force |
