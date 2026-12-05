@@ -1,11 +1,11 @@
 // The shop («Negozio») and the Ad-Free offer: pure rendering from a snapshot of the billing service (data/repositories/billing-service.js). Prices are the ones Google Play returned (formattedPrice, localized):
 // none is written here, and a product Google Play did not return shows «Disponibile prossimamente» with the button disabled. Nothing is invented: no discount, no previous price, no timer.
-import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261205-2';
-import { PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, PREMIUM_ENTITLEMENT, DEFAULT_AVATAR, isFreeItem, paidItems } from '../core/avatar.js?v=20261205-2';
-import { avatarSvg } from './avatar-svg.js?v=20261205-2';
-import { avatarFullSvg } from './stage-art.js?v=20261205-2';
-import { glyph } from './visuals.js?v=20261205-2';
-import { esc } from './charts.js?v=20261205-2';
+import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261205-3';
+import { PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, PREMIUM_ENTITLEMENT, DEFAULT_AVATAR, isFreeItem, paidItems } from '../core/avatar.js?v=20261205-3';
+import { avatarSvg } from './avatar-svg.js?v=20261205-3';
+import { avatarFullSvg } from './stage-art.js?v=20261205-3';
+import { glyph } from './visuals.js?v=20261205-3';
+import { esc } from './charts.js?v=20261205-3';
 
 export const SHOP_TABS = Object.freeze([['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'wallet'], ['archivio', 'Archivio', 'book'], ['personalizzazione', 'Personalizzazione', 'user'], ['acquisti', 'I miei acquisti', 'trophy']]);
 // the product recommended in each category (a choice of the game, not a claim about savings)

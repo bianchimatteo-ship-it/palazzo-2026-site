@@ -2612,3 +2612,52 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .cm-card.cm-compact { grid-template-columns: minmax(0, 1fr); }
 .cm-counts span { min-width: 0; flex-wrap: wrap; padding: 6px 8px; }
 .cm-counts small { letter-spacing: .03em; }
+
+/* ===== Campagna: organizzazione gestionale (nav delle sezioni, sintesi con anelli, blocchi più luminosi) ===== */
+.camp-nav { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 12px; padding: 8px 2px; scrollbar-width: thin; position: sticky; top: 0; z-index: 4; background: linear-gradient(var(--bg, #0e1a14) 78%, transparent); }
+.camp-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px 0 8px; border: 1px solid var(--line-strong, rgba(255,255,255,.18)); border-radius: 999px; background: var(--panel-2, #18291f); color: var(--ink, #f4f1e8); font: 650 12.5px/1 Manrope, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.camp-chip i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(217,184,106,.18); color: var(--gold-soft, #e0b84f); font: 800 11px/1 Manrope, system-ui, sans-serif; font-style: normal; }
+.camp-chip:hover, .camp-chip:focus-visible { border-color: var(--gold-soft, #e0b84f); }
+.camp-overview { margin: 0 0 13px; padding: 14px 12px 10px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-top: 3px solid var(--gold-soft, #e0b84f); border-radius: 8px; background: linear-gradient(180deg, rgba(217,184,106,.07), transparent 70%), var(--panel, #12251c); }
+.camp-overview .rg-row { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 12px 6px; }
+.camp-overview .rg-sub { overflow-wrap: anywhere; }
+.eh-campaign .campaign-block, .eh-campaign .campaign-strategy-panel { border: 1px solid var(--line, rgba(255,255,255,.12)); border-left: 3px solid var(--gold-soft, #e0b84f); background: var(--panel, #12251c); }
+.eh-campaign .campaign-activities { border-left-color: #6fcf97; }
+.eh-campaign .campaign-metrics { border-left: 3px solid #5fb2e8; }
+.eh-campaign .campaign-opponents, .eh-campaign .campaign-events-resolved { border-left-color: #e0866b; }
+.eh-campaign .camp-allies { border-left-color: #b79af0; }
+.eh-campaign .camp-allies .campaign-block { border: 0; border-top: 1px solid rgba(255,255,255,.08); border-radius: 0; background: transparent; padding-left: 0; padding-right: 0; margin: 0; }
+.eh-campaign .campaign-resource-line > div { background: var(--panel-2, #16281e); }
+.eh-campaign .campaign-resource-line strong { color: var(--ink, #f4f1e8); }
+@media (max-width: 560px) { .camp-nav { margin-inline: -4px; } .camp-overview .rg-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ===== Finanze: tre borse separate (fondi personali, tesoreria del partito, bilancio dell'ente) ===== */
+.fin-pots { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin: 0 0 14px; }
+.fin-pot { display: grid; gap: 8px; align-content: start; padding: 14px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-top: 3px solid var(--gold-soft, #e0b84f); border-radius: 8px; background: var(--panel, #12251c); min-width: 0; }
+.fin-pot.is-party { border-top-color: #b79af0; } .fin-pot.is-body { border-top-color: #5fb2e8; }
+.fin-pot header { display: flex; gap: 10px; align-items: center; }
+.fin-pot-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,.07); flex: none; }
+.fin-pot header small { display: block; color: var(--label, #9fb5a9); font: 750 10.5px/1.2 Manrope, system-ui, sans-serif; letter-spacing: .06em; }
+.fin-pot h3 { margin: 2px 0 0; font: 700 15px/1.2 Manrope, system-ui, sans-serif; overflow-wrap: anywhere; }
+.fin-pot-amount { font: 800 26px/1.1 var(--font-head, Manrope, system-ui, sans-serif); letter-spacing: -.02em; }
+.fin-pot-amount small { font: 600 12px/1 Manrope, system-ui, sans-serif; color: var(--muted, #8aa095); margin-left: 4px; }
+.fin-pot-rings { display: flex; gap: 14px; flex-wrap: wrap; min-height: 0; }
+.fin-pot-rings:empty { display: none; }
+.fin-pot-rings .rg { min-width: 64px; }
+.fin-pot p { margin: 0; color: var(--muted, #8aa095); font-size: 12.5px; line-height: 1.45; }
+
+/* ===== Leggi: «Scrivi una proposta» in passi, con titoli evidenziati sempre allo stesso modo ===== */
+.pf-step { display: grid; gap: 10px; padding: 12px 14px 14px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-left: 3px solid var(--gold-soft, #e0b84f); border-radius: 8px; background: var(--panel, #12251c); min-width: 0; }
+.pf-step[data-pf-step="portata"] { border-left-color: #5fb2e8; } .pf-step[data-pf-step="copertura"] { border-left-color: #6fcf97; } .pf-step[data-pf-step="effetti"] { border-left-color: #e0866b; }
+.pf-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font: 750 12.5px/1.2 Manrope, system-ui, sans-serif; letter-spacing: .07em; text-transform: uppercase; color: var(--gold-soft, #e0b84f); }
+.pf-title svg { align-self: center; flex: none; }
+.pf-title small { font: 500 12px/1.2 'DM Sans', system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--muted, #8aa095); }
+.policy-fields { gap: 12px; }
+.law-form-grid > .law-title-step, .law-form-grid > .law-effects-step { grid-column: 1 / -1; }
+.law-title-step label { display: grid; gap: 5px; }
+.preview-rings { display: flex; flex-wrap: wrap; gap: 16px; padding: 4px 0 8px; }
+.preview-rings .rg { min-width: 70px; }
+.preview-risks { padding: 10px 12px; border: 1px solid rgba(224,134,107,.4); border-radius: 8px; background: rgba(224,134,107,.07); }
+.preview-risks ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; line-height: 1.4; }
+.preview-risks li.quiet { color: var(--muted, #8aa095); list-style: none; margin-left: -18px; }
+@media (max-width: 420px) { .camp-overview { padding-inline: 8px; } .camp-overview .rg-row { gap: 10px 2px; } .camp-overview .rg-label { font-size: 9.5px; letter-spacing: 0; overflow-wrap: normal; word-break: normal; hyphens: manual; } .camp-overview .rg-sub { font-size: 10.5px; } }

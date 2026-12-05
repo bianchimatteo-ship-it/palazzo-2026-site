@@ -1,17 +1,18 @@
 // Public policy in the interface: designing a measure, its projected bill, the Government's desk,
 // the budget law and the state of the country's policy areas, security and accounts.
-import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261205-2';
-import { OUTCOMES, radicalView } from '../core/radical-change.js?v=20261205-2';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261205-2';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261205-2';
-import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261205-2';
-import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261205-2';
-import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261205-2';
-import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261205-2';
-import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261205-2';
-import { glyph } from './visuals.js?v=20261205-2';
-import { renderCabinetLife } from './cabinet-life-view.js?v=20261205-2';
-import { esc, stateBadge } from './charts.js?v=20261205-2';
+import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261205-3';
+import { OUTCOMES, radicalView } from '../core/radical-change.js?v=20261205-3';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261205-3';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261205-3';
+import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261205-3';
+import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261205-3';
+import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261205-3';
+import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261205-3';
+import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261205-3';
+import { glyph } from './visuals.js?v=20261205-3';
+import { ring } from './rings.js?v=20261205-3';
+import { renderCabinetLife } from './cabinet-life-view.js?v=20261205-3';
+import { esc, stateBadge } from './charts.js?v=20261205-3';
 
 const numFormats = new Map();
 const num = (value, digits = 1) => { let nf = numFormats.get(digits); if (!nf) { nf = new Intl.NumberFormat('it-IT', { maximumFractionDigits: digits }); numFormats.set(digits, nf); } return nf.format(Number(value ?? 0)); };
@@ -41,18 +42,19 @@ export function policyFields(design = {}, { prefix = '' } = {}) {
   const cuts = POLICY_AREAS.filter(item => item.id !== current.area).map(item => option(item.id, item.label, current.cutArea === item.id)).join('');
   const targets = spec.forcedTarget ? option(spec.forcedTarget, TERRITORIAL_TARGETS.find(item => item.id === spec.forcedTarget).label, true) : [...TERRITORIAL_TARGETS.map(item => option(item.id, item.label, current.target === item.id)), `<optgroup label="Una sola regione">${ITALIAN_REGIONS.map(name => option(name, name, current.target === name)).join('')}</optgroup>`].join('');
   const segments = [option('tutti', 'Tutti i cittadini', current.segment === 'tutti'), ...SEGMENTS.map(item => option(item.id, item.label, current.segment === item.id))].join('');
+  const step = (id, glyphName, title, hint, body) => `<section class="pf-step" data-pf-step="${id}"><h4 class="pf-title">${glyph(glyphName, 15)}<span>${title}</span><small>${hint}</small></h4>${body}</section>`;
   return `<div class="policy-fields" data-policy-fields${prefix ? ` data-prefix="${esc(prefix)}"` : ''}>
-    <label>Tema<select name="area" data-policy-area>${areas}</select></label>
-    <fieldset class="policy-instruments"><legend>Strumento</legend>${instruments}</fieldset>
-    <div class="policy-row">
+    ${step('tema', 'ballot', 'Tema e strumento', 'di che cosa si occupa e con quale leva', `<label>Tema<select name="area" data-policy-area>${areas}</select></label>
+    <fieldset class="policy-instruments"><legend>Strumento</legend>${instruments}</fieldset>`)}
+    ${step('portata', 'map', 'Portata e territorio', 'quanto è ampia e dove vale', `<div class="policy-row">
       <label>Portata<select name="intensity">${INTENSITY.map(item => option(item.level, item.label, current.intensity === item.level)).join('')}</select></label>
+      <label>Territorio<select name="target">${targets}</select></label>
+    </div>`)}
+    ${step('copertura', 'money', 'Copertura e destinatari', 'chi paga e chi ne beneficia', `<div class="policy-row">
       <label>Copertura<select name="financing" data-policy-financing>${financing}</select></label>
       <label ${current.financing === 'tagli' ? '' : 'hidden'} data-policy-cut>Settore da tagliare<select name="cutArea">${cuts}</select></label>
-    </div>
-    <div class="policy-row">
-      <label>Territorio<select name="target">${targets}</select></label>
       <label>Chi favorire<select name="segment">${segments}</select></label>
-    </div>
+    </div>`)}
   </div>`;
 }
 export function designFromForm(form) {
@@ -80,6 +82,7 @@ export function policyPreview(society, design) {
       <div class="preview-cost"><small>COSTO</small><strong>${num(p.billions)} mld</strong><span>${num(p.cost)} punti di margine</span></div>
       <div class="preview-cover ${p.covered ? 'good' : 'bad'}"><small>COPERTURA</small><strong>${p.covered ? 'Trovata' : 'Mancante'}</strong><span>${p.covered ? esc(FINANCING[p.design.financing].detail) : 'senza coperture gli effetti si riducono'}</span></div>
     </div>
+    <div class="preview-rings" aria-label="Costi, tempi e rischi in sintesi">${ring({ value: p.covered ? 100 : 20, display: p.covered ? 'Sì' : 'No', label: 'Copertura', size: 'sm', tone: p.covered ? 'good' : 'bad' })}${ring({ value: Math.min(100, Math.round(p.controversy * 100)), label: 'Polemica', sub: p.controversy >= 0.9 ? 'alta' : p.controversy >= 0.5 ? 'media' : 'bassa', size: 'sm', tone: p.controversy >= 0.9 ? 'bad' : p.controversy >= 0.5 ? 'warn' : 'good' })}${ring({ value: Math.min(100, Math.round(p.deficitAfter / EU_DEFICIT_LIMIT * 100)), display: `${num(p.deficitAfter, 1)}%`, label: 'Deficit', sub: `soglia ${num(EU_DEFICIT_LIMIT, 0)}%`, size: 'sm', tone: over ? 'bad' : p.deficitAfter / EU_DEFICIT_LIMIT > 0.85 ? 'warn' : 'good' })}${ring({ value: Math.min(100, Math.round(p.phaseIn / 20 * 100)), display: `${p.phaseIn}`, label: 'Tempi', sub: 'settimane a regime', size: 'sm', tone: 'neutral' })}</div>
     <ul class="preview-ba" aria-label="Prima e dopo la misura">
       ${beforeAfter('Margine di bilancio', num(finance.headroom, 0), num(p.headroomAfter, 0), p.headroomAfter - finance.headroom, true, 'punti di margine')}
       ${beforeAfter('Deficit', `${num(society.economy.deficit, 2)}%`, `${num(p.deficitAfter, 2)}%`, p.deficitAfter - society.economy.deficit, false, over ? 'oltre il 3%: rischio richiamo europeo' : 'entro la soglia europea', over)}
@@ -90,6 +93,7 @@ export function policyPreview(society, design) {
     ${security}
     <div class="preview-people"><div><span class="section-kicker">CHI CI GUADAGNA</span><ul>${people(p.winners, 'good')}</ul></div><div><span class="section-kicker">CHI CI PERDE</span><ul>${people(p.losers, 'bad')}</ul></div></div>
     <div class="preview-regions"><span>${glyph('map', 14)} Più beneficiate: ${best.map(([name, delta]) => `<b>${esc(name)}</b> ${signed(delta)}`).join(' · ')}</span><span>${glyph('map', 14)} Meno toccate: ${worst.map(([name, delta]) => `<b>${esc(name)}</b> ${signed(delta)}`).join(' · ')}</span></div>
+    <div class="preview-risks" data-policy-risks><span class="section-kicker">RISCHI E CONTROINDICAZIONI</span><ul>${[!p.covered ? 'Senza copertura gli effetti si riducono e il bilancio ne risente.' : '', over ? 'Il deficit supera il 3%: rischio di richiamo europeo e di tensione sullo spread.' : '', p.controversy >= 0.9 ? 'Misura molto divisiva: attesa forte opposizione e polemica nei sondaggi.' : p.controversy >= 0.5 ? 'Misura contestata da una parte dell’elettorato e dei gruppi.' : '', !p.lasting ? 'Gli effetti svaniscono in parte con il tempo: serve rinnovarla.' : '', p.satisfactionDelta < 0 ? 'La soddisfazione media dei cittadini scende a regime.' : '', worst.length && regions.at(-1)?.[1] < 0 ? `Alcune regioni ne risentono (${esc(worst[0][0])}).` : ''].filter(Boolean).map(text => `<li>${text}</li>`).join('') || '<li class="quiet">Nessun rischio rilevante per questa configurazione.</li>'}</ul></div>
     <p class="parliament-note">Copertura: ${esc(FINANCING[p.design.financing].detail)} · Polemica attesa ${p.controversy >= 0.9 ? 'alta' : p.controversy >= 0.5 ? 'media' : 'bassa'}. Stime della simulazione, non previsioni reali.</p>
   </div>`;
 }

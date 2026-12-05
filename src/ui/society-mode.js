@@ -1,15 +1,16 @@
 // Country, territories, citizens and media: the simulated society as the player sees it.
-import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261205-2';
-import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261205-2';
-import { illustration } from './illustrations.js?v=20261205-2';
-import { artTile, contrastRatio, glyph } from './visuals.js?v=20261205-2';
+import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261205-3';
+import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261205-3';
+import { illustration } from './illustrations.js?v=20261205-3';
+import { artTile, contrastRatio, glyph } from './visuals.js?v=20261205-3';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261205-2';
-import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261205-2';
-import { renderInstitutions } from './local-mode.js?v=20261205-2';
-import { kpiStrip } from './local-life-view.js?v=20261205-2';
-import { dashboardOf } from '../core/local-life-engine.js?v=20261205-2';
-import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261205-2';
+import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261205-3';
+import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261205-3';
+import { renderInstitutions } from './local-mode.js?v=20261205-3';
+import { kpiStrip } from './local-life-view.js?v=20261205-3';
+import { dashboardOf } from '../core/local-life-engine.js?v=20261205-3';
+import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261205-3';
+import { ringRow } from './rings.js?v=20261205-3';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({
@@ -69,6 +70,7 @@ function regionDetail(society, name, home, deputies = null) {
   const [satState, satLabel] = levelState(region.satisfaction, { crisis: 38, risk: 46, good: 62 });
   return `<article class="region-detail">
     <header>${artTile('map', region.name === home ? 'var(--party-accent)' : '#318a5b', 'md')}<div><span class="section-kicker">${region.name === home ? 'LA TUA REGIONE' : 'REGIONE'}</span><h3>${esc(region.name)}</h3><p class="section-subtitle">Fiducia nelle istituzioni ${num(region.trust, 0)}/100${deputies ? ` · ${deputies} deputati in carica per questa regione (dato reale)` : ''}</p></div>${stateBadge(satState, `Soddisfazione ${num(region.satisfaction, 0)} · ${satLabel}`)}</header>
+    ${ringRow([{ value: region.satisfaction, label: 'Soddisfazione', size: 'sm' }, { value: region.trust, label: 'Fiducia', size: 'sm' }, { value: region.participation ?? 0, display: `${num(region.participation ?? 0, 0)}%`, label: 'Partecipazione', size: 'sm' }], { size: 'sm', label: 'Indicatori della regione' })}
     <div class="region-facts"><div><small>Partecipazione attesa</small><strong>${num(region.participation ?? 0, 0)}%</strong></div><div><small>Priorità dei cittadini</small><strong>${regionPriorities(society, region.name).map(item => esc(item.label)).join(' · ')}</strong></div></div>
     ${region.demography ? `<div class="demography"><small>CHI CI VIVE · SIMULAZIONE</small><div class="demography-bar">${SEGMENTS.map((segment, index) => `<i style="flex:${region.demography[segment.id]};background:${SERIES[index]}" data-tip="${esc(`${segment.label}: ${num(region.demography[segment.id], 1)}%`)}" tabindex="0"></i>`).join('')}</div><div class="demography-legend">${SEGMENTS.map((segment, index) => `<span><i style="background:${SERIES[index]}"></i>${esc(SHORT_SEGMENTS[segment.id] ?? segment.label)} ${num(region.demography[segment.id], 0)}%</span>`).join('')}</div></div>` : ''}
     <div class="indicator-list">${bars}</div>
@@ -189,7 +191,7 @@ function marginPanel(society) {
   const euWord = { regolare: 'regolare', richiamo: 'richiamo europeo', procedura: 'procedura europea' }[report.euStatus] ?? report.euStatus;
   const rows = report.ledger.slice(0, 8).map(item => `<li><span><small>S${item.week}</small> ${esc(item.label)}</span><b class="${item.delta < 0 ? 'bad' : 'good'}">${sign(item.delta)}</b></li>`).join('');
   const next = report.next.map(item => `<li><span>${esc(item.label)}</span><b class="${item.delta < 0 ? 'bad' : 'good'}">${sign(item.delta)}</b></li>`).join('');
-  return `<div class="margin-tiles" data-margin-report>${tile('Margine disponibile', `${num(report.value, 1)}<small>/100</small>`, 'spazio per nuove misure e opere')}${tile('Risorse impegnate', num(report.committed, 1), 'punti di spesa già assegnati')}${tile('Deficit', `${num(report.deficit, 2)}%`, `soglia europea ${num(report.euLimit, 0)}%`)}${tile('Spread', num(report.spread, 0), `stato: ${euWord}`)}</div>
+  return `${ringRow([{ value: report.value, label: 'Margine', sub: 'spazio disponibile', size: 'md' }, { value: Math.min(100, report.deficit / report.euLimit * 100), display: `${num(report.deficit, 1)}%`, label: 'Deficit', sub: `soglia ${num(report.euLimit, 0)}%`, size: 'md', tone: report.deficit > report.euLimit ? 'bad' : report.deficit / report.euLimit > 0.85 ? 'warn' : 'good' }], { size: 'md', label: 'Bilancio pubblico in sintesi' })}<div class="margin-tiles" data-margin-report>${tile('Margine disponibile', `${num(report.value, 1)}<small>/100</small>`, 'spazio per nuove misure e opere')}${tile('Risorse impegnate', num(report.committed, 1), 'punti di spesa già assegnati')}${tile('Deficit', `${num(report.deficit, 2)}%`, `soglia europea ${num(report.euLimit, 0)}%`)}${tile('Spread', num(report.spread, 0), `stato: ${euWord}`)}</div>
     <h4 class="margin-sub">Da solo, la prossima settimana: <b class="${report.nextTotal < 0 ? 'bad' : 'good'}">${sign(report.nextTotal)}</b></h4><ul class="margin-list" data-margin-next>${next || '<li><span>Nessun movimento atteso</span><b>0</b></li>'}</ul>
     <h4 class="margin-sub">Ultimi movimenti, con il motivo</h4>${rows ? `<ul class="margin-list" data-margin-ledger>${rows}</ul>` : '<p class="quiet-copy">Appariranno qui le misure, le leggi di bilancio e i fatti che usano o restituiscono margine.</p>'}
     <p class="poll-footnote">Il margine non è la tesoreria del partito né i tuoi fondi personali: è lo spazio del bilancio pubblico. Parte da ${report.docs.initial}, tende a ${report.docs.normal} (${num(report.docs.refill * 100, 1)}% della distanza ogni settimana), cresce con l’economia (+${num(report.docs.growth, 1)} per punto di crescita), cala con il deficit oltre il ${report.docs.deficitAbove}% e con uno spread oltre ${report.docs.spreadAbove}. Una misura ne impegna una quota secondo come è coperta: deficit tutto, tagli un quarto, fondi europei il 30%, recupero dell’evasione il 45%.</p>`;

@@ -5,8 +5,8 @@
 //   · the commitments of the councils the player belongs to (inst.commitments)    → source «ente»
 // and the VERIFICATION of the ones the player can keep by his own action: a commitment is kept only if the game holds the evidence of what was done (an act presented, a decision of the executive, a meeting held),
 // never because time passed or a die was cast. The pure functions here take the state; the store passes `verifyCommitment` to the weekly engine.
-import { COMMITMENT_TYPES } from './powers-rules.js?v=20261205-2';
-import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261205-2';
+import { COMMITMENT_TYPES } from './powers-rules.js?v=20261205-3';
+import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261205-3';
 
 export const COMMITMENT_STATES = Object.freeze({
   aperto: { label: 'In corso', tone: 'neutral' },
