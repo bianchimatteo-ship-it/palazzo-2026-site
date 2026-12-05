@@ -34,8 +34,8 @@ export const AD_FREE = freeze({
 export const PRODUCTS = freeze([
   product({
     id: AD_FREE.id, kind: KIND.SUBSCRIPTION, entitlement: AD_FREE.entitlement, basePlans: AD_FREE.basePlans,
-    // Turns off the automatic ads (banner, interstitial). The voluntary rewarded videos stay available.
-    effect: freeze({ type: 'ad-free', disables: freeze(['banner', 'interstitial']), keeps: freeze(['rewarded']) })
+    // Turns off every automatic ad (banner, interstitial, MREC). The voluntary rewarded videos stay available.
+    effect: freeze({ type: 'ad-free', disables: freeze(['banner', 'interstitial', 'mrec']), keeps: freeze(['rewarded']) })
   }),
   product({ id: 'politicando_funds_6000', kind: KIND.CONSUMABLE, effect: pack(6000) }),
   product({ id: 'politicando_funds_15000', kind: KIND.CONSUMABLE, effect: pack(15000) }),

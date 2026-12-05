@@ -1,6 +1,7 @@
 // Public policy in the interface: designing a measure, its projected bill, the Government's desk,
 // the budget law and the state of the country's policy areas, security and accounts.
 import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261126-3';
+import { OUTCOMES, radicalView } from '../core/radical-change.js?v=20261126-3';
 import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261126-3';
 import { ITALIAN_REGIONS } from '../data/regions.js?v=20261126-3';
 import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261126-3';
@@ -284,17 +285,35 @@ export function governmentGlance(state) {
   const budget = (government.budgetYear ?? 0) >= year ? ['stabile', `Bilancio ${year} approvato`] : budgetLaw ? ['rischio', `Bilancio ${year} all’esame delle Camere`] : ['rischio', `Bilancio ${year}: da presentare entro il 31 dicembre`];
   const decrees = (parliament.laws ?? []).filter(law => law.kind === 'decreto' && !['approved', 'rejected', 'lapsed'].includes(law.stage)).length;
   const side = !parliament.player?.groupId ? null : (government.coalitionGroupIds ?? []).includes(parliament.player.groupId) || (government.supportingGroupIds ?? []).includes(parliament.player.groupId) ? ['maggioranza', 'Il tuo gruppo è in maggioranza'] : ['opposizione', 'Il tuo gruppo è all’opposizione'];
-  const cell = (label, value, extra = '') => `<div class="gov-glance-cell"><small>${label}</small><strong>${value}</strong>${extra}</div>`;
+  // a cell of the control room: label, value, an optional bar (0–100, tone from the thresholds) and the badge; the bar only repeats a figure the engine already keeps
+  const bar = (value, kind = '') => Number.isFinite(Number(value)) ? `<span class="gov-bar ${kind}" role="img" aria-label="${Math.round(Number(value))}/100"><i style="width:${Math.max(0, Math.min(100, Number(value)))}%"></i></span>` : '';
+  const cell = (label, value, extra = '', meter = '') => `<div class="gov-glance-cell"><small>${label}</small><strong>${value}</strong>${meter}${extra}</div>`;
   const cells = [
     cell('Presidenza del Consiglio', premier ? 'Sei tu' : 'Governo guidato da altri', side ? stateBadge(side[0], side[1]) : stateBadge('solida', premier ? 'guida il governo' : 'osservi dall’esterno')),
-    cell('Stabilità', `${num(stability, 0)}<i>/100</i>`, stateBadge(stabilityKind, stabilityKind === 'crisi' ? 'in crisi' : stabilityKind === 'rischio' ? 'a rischio' : 'stabile')),
-    approval === null ? '' : cell('Gradimento nei sondaggi', `${String(approval).replace('.', ',')}%`),
-    mood === null || mood === undefined ? '' : cell('Maggioranza', `${num(mood, 0)}<i>/100</i>`, stateBadge(satisfactionKind(mood), `alleati ${satisfactionWord(mood)}`)),
-    commitments.length ? cell('Accordo di coalizione', `${count('mantenuto')} mantenuti · ${count('aperto')} aperti`, late ? stateBadge('rischio', `${late} in ritardo o traditi`) : stateBadge('stabile', 'nessun ritardo')) : '',
+    cell('Stabilità', `${num(stability, 0)}<i>/100</i>`, stateBadge(stabilityKind, stabilityKind === 'crisi' ? 'in crisi' : stabilityKind === 'rischio' ? 'a rischio' : 'stabile'), bar(stability, stabilityKind === 'crisi' ? 'bad' : stabilityKind === 'rischio' ? 'warn' : 'good')),
+    approval === null ? '' : cell('Gradimento nei sondaggi', `${String(approval).replace('.', ',')}%`, '', bar(approval, approval < 35 ? 'bad' : approval < 45 ? 'warn' : 'good')),
+    mood === null || mood === undefined ? '' : cell('Maggioranza', `${num(mood, 0)}<i>/100</i>`, stateBadge(satisfactionKind(mood), `alleati ${satisfactionWord(mood)}`), bar(mood, mood < 35 ? 'bad' : mood < 50 ? 'warn' : 'good')),
+    commitments.length ? cell('Accordo di coalizione', `${count('mantenuto')} mantenuti · ${count('aperto')} aperti`, late ? stateBadge('rischio', `${late} in ritardo o traditi`) : stateBadge('stabile', 'nessun ritardo'), bar(count('mantenuto') / commitments.length * 100, late ? 'warn' : 'good')) : '',
     cell('Agenda', government.program?.line ? esc(GOVERNMENT_LINES[government.program.line]?.label ?? '—') : premier ? 'da definire' : '—', premier && !government.program ? stateBadge('rischio', 'fissa il programma') : ''),
     cell('Scadenze', esc(budget[1]), `${stateBadge(budget[0], budget[0] === 'stabile' ? 'a posto' : 'in agenda')}${decrees ? ` ${stateBadge('rischio', `${decrees} ${decrees === 1 ? 'decreto' : 'decreti'} da convertire`)}` : ''}`)
   ].filter(Boolean).join('');
   return `<section class="gov-glance" aria-label="Il governo in breve"><div class="gov-glance-grid">${cells}</div></section>`;
+}
+// The edge of the system: how hard the country is pushed and, when a rare crisis opens, what the Prime Minister or the President can answer (every answer has a price). All of it is simulated.
+export function radicalPanel(state) {
+  const view = radicalView(state.radical);
+  if (!view || !state.game) return '';
+  const government = state.parliament?.government;
+  const decides = government?.primeMinister === 'player' || state.presidency?.incumbent?.kind === 'giocatore';
+  const episode = view.episode;
+  const tone = view.pressure >= 80 ? 'bad' : view.hot ? 'warn' : view.pressure >= 45 ? 'warn' : 'good';
+  const last = view.history.at(-1);
+  const phase = episode ? (episode.phase === 'scioperi' ? 'Scioperi generali in corso' : 'Crisi costituzionale: serve una risposta') : null;
+  const answers = view.answers.map(item => `<li><button type="button" class="${decides ? 'secondary-button' : 'ghost-button'}" data-radical-answer="${esc(item.id)}" ${decides ? '' : 'disabled'}>${esc(item.label)}</button><small>${esc(item.detail)} <i>Costo: ${item.cost ? `${item.cost} capitale politico` : 'nessuno'}.</i></small></li>`).join('');
+  return `<section class="radical-panel" data-radical aria-label="Tenuta del sistema"><div class="radical-head"><div><span class="section-kicker">TENUTA DEL SISTEMA · SIMULAZIONE</span><h3>${phase ? esc(phase) : 'Il Paese regge'}</h3></div>${stateBadge(tone === 'bad' ? 'crisi' : tone === 'warn' ? 'rischio' : 'stabile', `pressione ${esc(view.level)}`)}</div>
+    <div class="radical-meters"><div class="gov-glance-cell"><small>Pressione sul sistema</small><strong>${num(view.pressure, 0)}<i>/100</i></strong><span class="gov-bar ${tone}" role="img" aria-label="${Math.round(view.pressure)}/100"><i style="width:${Math.max(0, Math.min(100, view.pressure))}%"></i></span></div><div class="gov-glance-cell"><small>Legittimità delle istituzioni</small><strong>${num(view.legitimacy, 0)}<i>/100</i></strong><span class="gov-bar ${view.legitimacy < 35 ? 'bad' : view.legitimacy < 50 ? 'warn' : 'good'}" role="img" aria-label="${Math.round(view.legitimacy)}/100"><i style="width:${Math.max(0, Math.min(100, view.legitimacy))}%"></i></span></div><div class="gov-glance-cell"><small>Settimane di tensione alta</small><strong>${num(view.hotWeeks, 0)}<i>/${view.rules.hotWeeks}</i></strong></div></div>
+    ${episode?.phase === 'crisi' ? `<p class="parliament-note">${decides ? 'Tocca a te rispondere: ogni strada ha un prezzo e nessuna garantisce il risultato. Se aspetti troppo, la crisi si chiude da sola e quasi mai bene.' : 'La risposta spetta al Presidente del Consiglio o al Presidente della Repubblica: se nessuno risponde, la crisi si chiude da sola.'}</p><ul class="radical-answers">${answers}</ul>` : `<p class="parliament-note">${episode ? 'Gli scioperi stanno mettendo alla prova il governo: se la tensione non cala, si apre la crisi costituzionale.' : 'La pressione sale con il malumore dei cittadini, la sfiducia, la disoccupazione, i prezzi e un governo debole. Un episodio di rottura è raro e dura mesi: non conviene mai cercarlo.'}</p>`}
+    ${last ? `<small class="radical-last">Ultimo episodio: ${esc(last.text)}</small>` : ''}</section>`;
 }
 export function accordPanel(state) {
   const parliament = state.parliament;

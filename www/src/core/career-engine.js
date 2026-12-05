@@ -15,7 +15,7 @@ import { createMandate, setMandateStatus, staffWeek, updateMandate } from './sta
 import { beginOperation, book, buyInvestment, contributeToParty, createFinance, depositElectionFund, depositReserve, hasAsset, normalizeFinance, releaseReserve, requestPartyFunds, settleFinanceWeek, settleOperations, settleTransfers, supporterIncome, treasuryOperation } from './finance-engine.js?v=20261126-3';
 import { startPartyOp, settlePartyOps } from './party-treasury-ops.js?v=20261126-3';
 import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261126-3';
-import { identityOf } from './identity.js?v=20261126-3';
+import { identityOf, humanLabel, isPlaceholderName } from './identity.js?v=20261126-3';
 import { addMembers, advanceOrganization, allocateCurrentPortfolios, applyOrgEffects, createOrganization, isPartyLeader, normalizeCurrentProfiles, normalizeOrganization, rememberCurrent, treasuryBook } from './organization-engine.js?v=20261126-3';
 import { advanceContacts, changeContact, contactLabel } from './contacts-engine.js?v=20261126-3';
 import { HARD_CATEGORIES, difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261126-3';
@@ -272,7 +272,7 @@ export function createGameState({ seedText, currentDate, level, party = null, pl
   const member = party?.id && !party.founder;
   const setting = difficultyOf(difficulty);
   const relations = RELATION_TEMPLATES.filter(item => item.requires !== 'member' || member).map(item => ({
-    id: item.id, label: item.id === 'rival' ? SIMULATED_RIVAL_LABEL : item.label,
+    id: item.id, label: item.id === 'rival' ? humanLabel(SIMULATED_RIVAL_LABEL, `rivale|${seedText}`) : item.label,
     kind: item.kind, value: clamp(item.base + (item.id === 'rival' ? -setting.relationStart : setting.relationStart)), source: SIM
   }));
   // National votes on the real national calendar, local votes on the calendar of the player's comune and region.
@@ -329,7 +329,7 @@ export function normalizeGameState(game) {
     week: { ap: WEEKLY_ACTION_POINTS, maxAp: WEEKLY_ACTION_POINTS, categoriesUsed: [], ...(game.week ?? {}) },
     resources: { funds: 0, politicalCapital: 30, source: SIM, ...(game.resources ?? {}) },
     // Older saves named the rival with a realistic invented name: it becomes an explicit simulated role.
-    relations: Array.isArray(game.relations) ? game.relations.map(item => item.id === 'rival' && LEGACY_RIVAL_NAMES.includes(item.label) ? { ...item, label: SIMULATED_RIVAL_LABEL } : item).filter(item => !(incoherent && item.id === 'leadership')) : [],
+    relations: Array.isArray(game.relations) ? game.relations.map(item => item.id === 'rival' && isPlaceholderName(item.label) ? { ...item, label: humanLabel(SIMULATED_RIVAL_LABEL, `rivale|${game.id ?? game.startedAt ?? game.createdAt ?? 'partita'}`) } : item).filter(item => !(incoherent && item.id === 'leadership')) : [],
     elections: Array.isArray(game.elections) ? game.elections : [],
     // Pending chains were introduced after the first saves. Normalize their metadata
     // without changing their timing or effects, so old careers gain causal history lazily.
@@ -749,6 +749,15 @@ const freeDefault = (choices, id) => {
   const declared = choices.find(entry => entry.id === id);
   return declared && isFree(declared) && !declared.requires ? declared : [...choices].reverse().find(entry => isFree(entry) && !entry.requires);
 };
+// The people of an event are named: a role with the technical marker «(figura simulata)» becomes «Nome Cognome, ruolo» (the rival is the one of the relations, the others come from the shared generator, stable for the same week).
+const rivalName = game => String((game.relations ?? []).find(item => item.id === 'rival')?.label ?? '').split(' · ')[0] || identityOf('rivale').displayName;
+function namedPeople(text, game, seed) {
+  if (typeof text !== 'string' || !text.includes('(figura simulata)')) return text;
+  return text
+    .replace(/(?:il tuo )?(un )?rivale interno \(figura simulata\)/gi, (match, indefinite) => `${rivalName(game)} (${/^il tuo/i.test(match) ? 'il tuo rivale interno' : 'rivale interno'})`)
+    .replace(/(un )?ministro della coalizione \(figura simulata\)/gi, () => `${identityOf(`${seed}|ministro`).displayName} (ministro della coalizione)`)
+    .replace(/ \(figura simulata\)/g, '');
+}
 function instantiate(template, kind, ctx, params) {
   // Two decisions of the same kind in the same week (two votes, two allies' demands) keep distinct ids.
   const base = `agenda-${ctx.game.week.index}-${template.id}-${ctx.game.rngState % 100000}`;
@@ -763,7 +772,7 @@ function instantiate(template, kind, ctx, params) {
     : null;
   return {
     id, kind, templateId: template.id, ...(day !== null ? { day } : {}),
-    title: fill(template.title, params), body: fill(template.body, params), params,
+    title: namedPeople(fill(template.title, params), ctx.game, base), body: namedPeople(fill(template.body, params), ctx.game, base), params,
     choices: template.choices.map(choice => ({ id: choice.id, label: fill(choice.label, params), cost: choice.cost ?? null, requires: typeof choice.requires === 'string' ? choice.requires : null })),
     defaultChoice: freeDefault(template.choices, template.defaultChoice ?? template.choices.at(-1).id)?.id ?? template.defaultChoice ?? template.choices.at(-1).id, week: ctx.game.week.index, source: SIM,
     ...(internalTemplate(template) ? { partyId: ctx.game.party?.partyId ?? null } : {})

@@ -40,6 +40,7 @@ import { ADVANCE_RULES, AMENDMENT_CAPITAL_COST, COMMUNICATION_STYLES, GOVERNMENT
 import { introduceInitiativeBill, lawState, statutesOf as statutesOfParliament, syncAgendas, advanceLegislativeWeek, amendOthersLaw, amendmentOdds, castFloorVote, floorKeyOf, linkGroupsToParties, setPlayerVote, speakOnLaw, BALLOTS, openVotesNotice, openVotesOf } from './lawmaking-engine.js?v=20261126-3';
 import { seededRandom } from './vote-engine.js?v=20261126-3';
 import { advanceCabinetWeek, joinAsSupport, majorityMargin } from './cabinet-engine.js?v=20261126-3';
+import { RADICAL_ANSWERS, advanceRadical, answerRadical, createRadical, radicalView } from './radical-change.js?v=20261126-3';
 import { CRISIS_ANSWERS, advanceDiplomacy, answerCrisis, createDiplomacy, decideSummit, diplomacyView, negotiate, openNegotiation, presidentTreaty } from './diplomacy-engine.js?v=20261126-3';
 import { advanceCabinetLife, cabinetView, convokeMeeting as convokeCabinetMeeting, decideMeeting as decideCabinetMeeting, ministerFactor, resolveConflict as resolveCabinetConflict, resolveRequest as resolveCabinetRequest } from './cabinet-life-engine.js?v=20261126-3';
 import { draftDossierBill, fundDossier, openDossiers, postponeDossier, settleProgram, tickDossiers, withdrawDossier } from './dossier-engine.js?v=20261126-3';
@@ -1974,7 +1975,21 @@ function tickSociety(s, date, report) {
     for (const line of dip.lines.slice(0, 2)) { lines.push(line); chronicle.push({ type: 'chronicle', kind: 'esteri', icon: 'globe', scope: 'nazionale', title: line, body: 'Politica estera e Unione europea.', tone: /Crisi|rifiut|fallisce|veto/.test(line) ? 'bad' : 'neutral' }); }
     var diplomacyStability = dip.effects.stability;
   }
+  // The edge of the system (radical-change.js): the pressure follows the mood, the trust, work and prices; a rare episode (strikes, then a constitutional crisis) asks for an answer and always costs something.
+  let radical = s.radical ?? createRadical({ date, week: report.week });
+  let radicalCrisis = false;
+  {
+    const polls = s.world?.polls?.at(-1)?.government?.approval ?? null;
+    const rad = advanceRadical(radical, { date, week: report.week, rand: seededRandom(`${s.career.id ?? 'carriera'}|${date}|rottura`), playerDecides: isPrimeMinister(s.parliament) || presidentIsPlayer(s), conditions: { satisfaction: society.satisfaction, trust: society.trust, unemployment: society.economy?.unemployment, inflation: society.economy?.inflation, stability: s.parliament?.government?.stability ?? 60, approval: Number.isFinite(polls) ? polls : null } });
+    radical = rad.radical;
+    society = applyDiplomacyEffects(society, rad.effects);
+    for (const line of rad.lines.slice(0, 2)) { lines.push(line); chronicle.push({ type: 'chronicle', kind: 'governo', icon: 'alert', scope: 'nazionale', title: line, body: 'Crisi di sistema · simulazione.', tone: rad.event?.kind === 'esito' && !['mediazione', 'riforma-concordata', 'rientrata'].includes(rad.event.outcome) ? 'bad' : 'neutral' }); }
+    radicalCrisis = Boolean(rad.effects.governmentCrisis);
+    var radicalStability = rad.effects.stability;
+  }
   let parliament = s.parliament;
+  if (radicalStability && parliament?.government) parliament = { ...parliament, government: { ...parliament.government, stability: Math.max(0, Math.min(100, Math.round((parliament.government.stability ?? 50) + radicalStability))) } };
+  if (radicalCrisis && parliament?.government?.status === 'active' && canManageParliament(parliament)) { try { parliament = triggerGovernmentCrisis(parliament, date); } catch { /* no mandate or no Government to bring down */ } }
   if (diplomacyStability && parliament?.government) parliament = { ...parliament, government: { ...parliament.government, stability: Math.max(0, Math.min(100, Math.round((parliament.government.stability ?? 50) + diplomacyStability))) } };
   if (partnerShift && parliament?.government) for (const groupId of Object.keys(parliament.government.partners ?? {})) parliament = changePartner(parliament, groupId, partnerShift);
   // Citizens reward or punish whoever answers for them, territory by territory: that is where elections are won.
@@ -1992,7 +2007,7 @@ function tickSociety(s, date, report) {
   if (style?.sentiment) society = { ...society, media: { ...society.media, sentiment: Math.max(-100, Math.min(100, society.media.sentiment + style.sentiment)) } };
   if (out.measure) chronicle.push({ type: 'chronicle', kind: 'governo', icon: 'ministry', title: out.measure.title, body: `${out.measure.covered ? 'Misura finanziata' : 'Coperture scarse'}: effetti più visibili in ${out.measure.topRegions.map(item => item.name).join(', ')}.`, tone: 'neutral', chain: lawChain(out.measure, out.measure.title, false) }, ...lawReaction(out.measure, out.measure.title));
   if (game.lastReport) game.lastReport = { ...game.lastReport, lines: [...game.lastReport.lines, ...lines, ...out.lines.slice(0, 2)] };
-  let next = { ...s, society, game, parliament, diplomacy, world: s.world && chronicle.length ? applyWorldSignals(s.world, chronicle, date) : s.world };
+  let next = { ...s, society, game, parliament, diplomacy, radical, world: s.world && chronicle.length ? applyWorldSignals(s.world, chronicle, date) : s.world };
   const stats = statsOf(next);
   const changed = Object.fromEntries(Object.entries(deltas).filter(([, delta]) => Math.abs(delta) >= 0.01).map(([metric, delta]) => [metric, roundStat((stats[metric] ?? 50) + delta)]));
   const journal = { why: deepCopy(next.game.whyLast ?? { week: report.week, entries: [] }), week: next.game.week };
@@ -4994,6 +5009,27 @@ export const store = {
     let next = { ...state, diplomacy: result.diplomacy, game, society: applyDiplomacyEffects(state.society, result.effects ?? {}) };
     if (result.effects?.stability && next.parliament?.government) next = { ...next, parliament: { ...next.parliament, government: { ...next.parliament.government, stability: Math.max(0, Math.min(100, Math.round((next.parliament.government.stability ?? 50) + result.effects.stability))) } } };
     state = { ...next, ui: { ...next.ui, toast: line } };
+    persist(); emit();
+    return result;
+  },
+  // ---------- the edge of the system (radical-change.js) ----------
+  radicalView() { return radicalView(state.radical); },
+  radicalAction(answer) {
+    requireCareer();
+    if (!isPrimeMinister(state.parliament) && !presidentIsPlayer(state)) throw new Error('Solo il Presidente del Consiglio o il Presidente della Repubblica può rispondere a una crisi di sistema.');
+    const spec = RADICAL_ANSWERS[answer];
+    if (!spec) throw new Error('Scegli una risposta alla crisi.');
+    const week = state.game.week.index, date = state.clock.currentDate;
+    const base = state.radical ?? createRadical({ date, week });
+    if ((state.game.resources.politicalCapital ?? 0) < spec.cost) throw new Error(`Servono ${spec.cost} punti di capitale politico.`);
+    const result = answerRadical(base, answer, { date, week, rand: seededRandom(`${state.career.id ?? 'carriera'}|${date}|rottura-giocatore|${answer}`) });
+    const game = deepCopy(state.game);
+    game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital - spec.cost) };
+    remember(game, { date, kind: 'crisi-di-sistema', text: result.line, weight: 1.5 });
+    let next = { ...state, radical: result.radical, game, society: applyDiplomacyEffects(state.society, result.effects ?? {}) };
+    if (result.effects?.stability && next.parliament?.government) next = { ...next, parliament: { ...next.parliament, government: { ...next.parliament.government, stability: Math.max(0, Math.min(100, Math.round((next.parliament.government.stability ?? 50) + result.effects.stability))) } } };
+    if (result.effects?.governmentCrisis && next.parliament?.government?.status === 'active' && canManageParliament(next.parliament)) { try { next = { ...next, parliament: triggerGovernmentCrisis(next.parliament, date) }; } catch { /* nothing to bring down */ } }
+    state = { ...next, ui: { ...next.ui, toast: result.line } };
     persist(); emit();
     return result;
   },

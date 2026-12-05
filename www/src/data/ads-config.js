@@ -95,11 +95,12 @@ export const APPODEAL_MREC_PAGES = Object.freeze(['notizie', 'archivio', 'finanz
 // The banner's own frequency, centralised and the only place that sets it: a new viewing session never starts less than
 // `minGapMs` after the previous one ended, and never runs longer than `maxSessionMs` (src/data/repositories/ads-manager.js
 // enforces both; src/ui/app.js re-checks it every few seconds so the maximum holds even on a page nothing else redraws).
-export const APPODEAL_BANNER = Object.freeze({ delayMs: 10_000, minGapMs: 75_000, maxSessionMs: 60_000 });
+export const APPODEAL_BANNER = Object.freeze({ delayMs: 0, minGapMs: 75_000, maxSessionMs: 60_000 });
 // The same rules for the MREC (a longer stay: it is read, not glanced at), plus a daily ceiling: at most one request per session, never continuous.
-export const APPODEAL_MREC = Object.freeze({ delayMs: 10_000, minGapMs: 90_000, maxSessionMs: 120_000, perDay: 20 });
-// At most one interstitial every 180 seconds, only at a natural pause (a week closed, every 2nd), never during a game moment, a vote or an important action.
-export const APPODEAL_INTERSTITIAL = Object.freeze({ everyWeeks: 5, weeksMin: 4, weeksMax: 6, minGapMs: 300_000, perDay: 4 });   // one every 4-6 weeks of play (5 on average), 5 minutes apart, at most 4 a day
+export const APPODEAL_MREC = Object.freeze({ delayMs: 0, minGapMs: 90_000, maxSessionMs: 120_000, perDay: 20 });
+// One interstitial every 5 to 7 weeks of play (6 on average: the next threshold is drawn at random after each one), only when a week is closed (a natural pause), never during a game moment, a vote or an important
+// action; at least 5 minutes from the previous one and from a rewarded video, at most 4 a day.
+export const APPODEAL_INTERSTITIAL = Object.freeze({ everyWeeks: 6, weeksMin: 5, weeksMax: 7, minGapMs: 300_000, perDay: 4 });
 const APPKEY = /^[0-9a-f]{48}$/;
 export const providerFor = platform => (platform === 'ios' ? (IOS_ADS_ENABLED ? ADS_PROVIDER : 'none') : 'appodeal');
 // The configuration of Android: TEST by default and complete without any remote answer. `remote` ({ appodeal: { mode, enabled, rewarded: {enabled}, banner: {enabled}, interstitial: {enabled}, rewardPoints } } or null) may only

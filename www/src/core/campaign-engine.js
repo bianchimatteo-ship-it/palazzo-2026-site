@@ -1,5 +1,6 @@
 import { advanceDays } from './time.js?v=20261126-3';
 import { genderOf } from './avatar.js?v=20261126-3';
+import { identityOf } from './identity.js?v=20261126-3';
 import { difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261126-3';
 import { CAMPAIGN_ACTIVITIES, CAMPAIGN_AUDIENCE, CAMPAIGN_EVENTS, CAMPAIGN_PHASES, CAMPAIGN_POLL_RULES, CAMPAIGN_STRATEGIES, CREW_RULES, CREW_TEAMS, DEBATE_TOPICS, ELECTION_MODELS, ENDORSEMENT_KINDS, ENDORSEMENT_RULES, EUROPEAN_THRESHOLD, INCUMBENCY_RULES, LIST_RULES, RIVAL_PERSISTENCE, RUNOFF_RULES, TOPIC_AREA, phaseOf } from '../data/simulation/campaign-rules.js?v=20261126-3';
 import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261126-3';
@@ -1978,7 +1979,7 @@ export function createCampaign({career,player,statistics=[],offices=[],territori
   candidate.resources={...initialResources};
   const allPartyRefs=partyCatalog.filter(item=>candidates.some(candidate=>candidate.partyId===item.id)).map(item=>({id:item.id,source:item.source,verified:item.verified===true}));
   const internalRandom=randomFrom(seed ^ 0xc2b2ae35);
-  const internalCandidates=userOrIndependent?[]:[0,1].map(index=>({id:ids('candidatura-interna',seed,index),displayName:`Candidatura interna simulata ${index+1}`,partyId,internalSupport:round(2.8+internalRandom()*3.5),lastAction:'Sta cercando sostegno nel partito.',source:SOURCE}));
+  const internalCandidates=userOrIndependent?[]:[0,1].map(index=>({id:ids('candidatura-interna',seed,index),displayName:identityOf(`candidatura-interna|${seed}|${index}`).displayName,partyId,internalSupport:round(2.8+internalRandom()*3.5),lastAction:'Sta cercando sostegno nel partito.',source:SOURCE}));
   const strategy = config.strategy && CAMPAIGN_STRATEGIES[config.strategy] && strategyStages(config.strategy).includes('campagna') ? config.strategy : null;
   const campaign={
     id:campaignId,careerId:career.id,playerId:player.id,electionType:type,electionLabel:model.label,model:model.model,

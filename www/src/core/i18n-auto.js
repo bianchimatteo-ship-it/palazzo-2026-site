@@ -55,16 +55,18 @@ export function looksTranslatable(template) {
   return ITALIAN.test(bare);
 }
 
-export function createAutoTranslator({ fetchImpl = (...args) => globalThis.fetch(...args), storage = (() => { try { return globalThis.localStorage; } catch { return null; } })(), endpoint = '/api/translate', base = '', onTranslated = () => {}, names = null, now = () => Date.now(), setTimer = setTimeout } = {}) {
+// `target`: the language asked for ('en' keeps the historic cache key; fr, es and ru have a cache of their own on the device, one per language).
+export function createAutoTranslator({ target = 'en', fetchImpl = (...args) => globalThis.fetch(...args), storage = (() => { try { return globalThis.localStorage; } catch { return null; } })(), endpoint = '/api/translate', base = '', onTranslated = () => {}, names = null, now = () => Date.now(), setTimer = setTimeout } = {}) {
+  const key = target === 'en' ? KEY : `${KEY}.${target}`;
   let cache = new Map();
-  try { storage?.removeItem?.(OLD_KEY); const stored = JSON.parse(storage?.getItem(KEY) ?? '{}'); if (stored && typeof stored === 'object') cache = new Map(Object.entries(stored)); } catch { /* an empty cache */ }
+  try { storage?.removeItem?.(OLD_KEY); const stored = JSON.parse(storage?.getItem(key) ?? '{}'); if (stored && typeof stored === 'object') cache = new Map(Object.entries(stored)); } catch { /* an empty cache */ }
   const pending = new Set(), asked = new Map(); // asked: template → time of the last failed attempt (Infinity: never again in this session)
   let timer = null, running = false, lastFlush = 0, pausedUntil = 0;
   let state = { configured: null, reason: null, needs: [], requests: 0, translated: 0, failures: 0, paused: false };
   const persist = () => {
     try {
       if (cache.size > MAX_CACHE) cache = new Map([...cache].slice(-MAX_CACHE));
-      storage?.setItem(KEY, JSON.stringify(Object.fromEntries(cache)));
+      storage?.setItem(key, JSON.stringify(Object.fromEntries(cache)));
     } catch { /* storage full or blocked: the cache of this session still works */ }
   };
   const known = () => { try { registerProperNames(names?.()); } catch { /* optional */ } return [...properNames]; };
@@ -81,7 +83,7 @@ export function createAutoTranslator({ fetchImpl = (...args) => globalThis.fetch
     if (!templates.length) return;
     running = true; lastFlush = now();
     try {
-      const response = await fetchImpl(`${base}${endpoint}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texts: templates }) });
+      const response = await fetchImpl(`${base}${endpoint}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(target === 'en' ? { texts: templates } : { texts: templates, target }) });
       state.requests++;
       const data = await response.json().catch(() => ({}));
       if (response.status === 503 && data.configured === false) { state = { ...state, configured: false, reason: 'Traduzione automatica non configurata sul server: i testi nuovi restano in italiano.', needs: data.needs ?? [] }; for (const t of templates) asked.set(t, Infinity); pending.clear(); return; }
