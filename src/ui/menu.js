@@ -4,21 +4,21 @@ const NOT_KNOWN = 'Non lo so: nel gioco non trovo una funzione che risponda a qu
 const NOT_KNOWN_EN = 'I do not know: I cannot find a feature in the game that answers this. Try other words (candidacy, alliance, promise, staff, polls, laws, referendum…) or open the manual below.';
 const CLARIFY = 'Non ho capito bene: intendevi una di queste funzioni?', CLARIFY_EN = 'I did not quite get that: did you mean one of these?';
 const AMBIGUOUS = 'La domanda può riguardare due funzioni: ecco entrambe.', AMBIGUOUS_EN = 'The question can be about two features: here are both.';
-import { renderTutorialInvite } from './tutorial.js?v=20261205-4';
-import { SETTINGS_SCHEMA } from '../core/settings.js?v=20261205-4';
-import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261205-4';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261205-4';
-import { formatDate } from '../core/time.js?v=20261205-4';
-import { illustration } from './illustrations.js?v=20261205-4';
-import { glyph } from './visuals.js?v=20261205-4';
-import { avatarSvg } from './avatar-svg.js?v=20261205-4';
-import { identityMark, identityVars } from './party-identity.js?v=20261205-4';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261205-4';
-import { hallView } from './hall-view.js?v=20261205-4';
-import { renderLogoCatalog } from './logo-catalog.js?v=20261205-4';
-import { esc, signed } from './charts.js?v=20261205-4';
-import { renderWeeklyPaper } from './weekly-paper.js?v=20261205-4';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261205-4';
+import { renderTutorialInvite } from './tutorial.js?v=20261205-7';
+import { SETTINGS_SCHEMA } from '../core/settings.js?v=20261205-7';
+import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261205-7';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261205-7';
+import { formatDate } from '../core/time.js?v=20261205-7';
+import { illustration } from './illustrations.js?v=20261205-7';
+import { glyph } from './visuals.js?v=20261205-7';
+import { avatarSvg } from './avatar-svg.js?v=20261205-7';
+import { identityMark, identityVars } from './party-identity.js?v=20261205-7';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261205-7';
+import { hallView } from './hall-view.js?v=20261205-7';
+import { renderLogoCatalog } from './logo-catalog.js?v=20261205-7';
+import { esc, signed } from './charts.js?v=20261205-7';
+import { renderWeeklyPaper } from './weekly-paper.js?v=20261205-7';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261205-7';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -97,13 +97,18 @@ function continueCard(meta, lastSaved, unsaved, identity, gate = null) {
   const style = identity ? ` style="${esc(identityVars(identity))}"` : '';
   return `<button class="menu-continue ${ended ? 'is-ended' : ''}" data-menu="continua"${style}>${mark}<span class="menu-continue-body"><span class="menu-continue-kicker">${glyph('route', 16)} ${ended ? 'CARRIERA CONCLUSA' : 'CONTINUA LA PARTITA'}</span><strong>${esc(meta.player)}</strong><span class="menu-continue-role">${esc(meta.role ?? 'Senza incarico')} · <b>${esc(meta.party)}</b></span><small>Settimana ${meta.week} · ${esc(formatDate(meta.gameDate))} · ${esc(unsaved ? 'modifiche non salvate' : lastSaved)}</small></span><span class="menu-continue-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
 }
+// The five languages, each named in its own language with its flag; the active one is a card with a border, a tinted background and a visible check (same markup in the first-run gate, the quick menu and Settings).
+const LANGS = [['it', '🇮🇹', 'Italiano'], ['en', '🇬🇧', 'English'], ['fr', '🇫🇷', 'Français'], ['es', '🇪🇸', 'Español'], ['ru', '🇷🇺', 'Русский']];
+const currentLanguage = settings => LANGS.some(([id]) => id === settings?.language) ? settings.language : 'it';
+const langCheck = '<span class="lang-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
+const langCards = current => `<div class="lang-cards" role="group" aria-label="Lingua / Language" data-no-translate>${LANGS.map(([id, flag, label]) => `<button type="button" class="lang-card${current === id ? ' is-active active' : ''}" data-setting-key="language" data-setting-value="${id}" aria-pressed="${current === id}" lang="${id}"><span class="lang-flag" aria-hidden="true">${flag}</span><span class="lang-name">${label}</span>${current === id ? langCheck : ''}</button>`).join('')}</div>`;
 // The language of the interface, visible before any career is started: Italian is the default; the choice is kept in this browser, apart from every save.
 function languageSwitch(settings) {
-  const known = [['it', '🇮🇹', 'Italiano'], ['en', '🇬🇧', 'English'], ['fr', '🇫🇷', 'Français'], ['es', '🇪🇸', 'Español'], ['ru', '🇷🇺', 'Русский']];
-  const current = known.some(([id]) => id === (settings?.language ?? 'it')) ? (settings?.language ?? 'it') : 'it';
+  const known = LANGS;
+  const current = currentLanguage(settings);
   const [, flag, name] = known.find(([id]) => id === current);
   const chevron = '<svg class="menu-lang-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-  return `<details class="menu-lang menu-lang-dd" data-no-translate data-language-menu><summary aria-label="Lingua / Language: ${esc(name)}"><span class="menu-lang-flag" aria-hidden="true">${flag}</span><span class="menu-lang-label" lang="${current}">${name}</span>${chevron}</summary><div class="menu-lang-list" role="group" aria-label="Lingua / Language">${known.map(([id, f, label]) => `<button type="button" class="${current === id ? 'active' : ''}" data-setting-key="language" data-setting-value="${id}" aria-pressed="${current === id}" lang="${id}"><span class="menu-lang-flag" aria-hidden="true">${f}</span><span class="menu-lang-label">${label}</span>${current === id ? '<span class="menu-lang-check" aria-hidden="true">✓</span>' : ''}</button>`).join('')}</div></details>`;
+  return `<details class="menu-lang menu-lang-dd" data-no-translate data-language-menu><summary aria-label="Lingua / Language: ${esc(name)}"><span class="menu-lang-flag" aria-hidden="true">${flag}</span><span class="menu-lang-label" lang="${current}">${name}</span>${chevron}</summary><div class="menu-lang-list" role="group" aria-label="Lingua / Language">${known.map(([id, f, label]) => `<button type="button" class="${current === id ? 'active is-active' : ''}" data-setting-key="language" data-setting-value="${id}" aria-pressed="${current === id}" lang="${id}"><span class="menu-lang-flag" aria-hidden="true">${f}</span><span class="menu-lang-label">${label}</span>${current === id ? langCheck : ''}</button>`).join('')}</div></details>`;
 }
 // Starting a career: the main action of the screen, with what it leads to (all of it chosen in the new-game steps).
 // While the index of the real data and the starting collections are still arriving (`loading`), the card is there but waits: it is not an action yet, and says why.
@@ -312,7 +317,7 @@ export function renderConfirmDialog(pending) {
 export function settingsView(settings, { error = '', account = null, adsPrivacy = false } = {}) {
   const groups = [['Audio', ['sound', 'volume'], 'megaphone'], ['Interfaccia', ['language', 'interfaceMotion', 'density', 'textSize', 'contrast'], 'globe'], ['Animazioni delle scene', ['sceneMotion'], 'play'], ['Notifiche', ['toasts', 'toastLength', 'weeklyReport', 'newsPopup'], 'alert'], ['Partita', ['autosave', 'weeksPerTurn', 'advanceMode', 'staffVotes'], 'clock']];
   return `<h2>Impostazioni</h2><p class="section-subtitle">Valgono per tutte le partite in questo browser e si applicano subito; il popup delle notizie settimanali segue l’account con cui hai effettuato l’accesso.</p>
-    ${groups.map(([title, keys, icon]) => `<section class="settings-group" data-settings-group="${esc(title)}"><h3>${glyph(icon, 16)} ${esc(title)}</h3>${keys.map(key => { const spec = SETTINGS_SCHEMA[key]; const hint = spec.hint ? `<small class="setting-hint" role="status" data-setting-state="${key}"><b>${esc(spec.options.find(([v]) => v === settings[key])?.[1] ?? '')}.</b> ${esc(spec.hint[settings[key]] ?? '')}${spec.scoped ? ` ${account?.user ? `Vale per l’account «${esc(account.user.username)}».` : 'Vale per questo browser.'}` : ''}</small>` : ''; return `<div class="setting-row ${spec.hint ? 'has-hint' : ''}" data-setting-row="${key}"><span>${esc(spec.label)}</span><div class="segmented" role="group" aria-label="${esc(spec.label)}">${spec.options.map(([value, label]) => `<button data-setting-key="${key}" data-setting-value="${esc(value)}" class="${settings[key] === value ? 'active' : ''}" aria-pressed="${settings[key] === value}"${key === 'language' ? ` lang="${esc(value)}" data-no-translate` : ''}>${esc(label)}</button>`).join('')}</div>${hint}</div>`; }).join('')}</section>`).join('')}
+    ${groups.map(([title, keys, icon]) => `<section class="settings-group" data-settings-group="${esc(title)}"><h3>${glyph(icon, 16)} ${esc(title)}</h3>${keys.map(key => { const spec = SETTINGS_SCHEMA[key]; const hint = spec.hint ? `<small class="setting-hint" role="status" data-setting-state="${key}"><b>${esc(spec.options.find(([v]) => v === settings[key])?.[1] ?? '')}.</b> ${esc(spec.hint[settings[key]] ?? '')}${spec.scoped ? ` ${account?.user ? `Vale per l’account «${esc(account.user.username)}».` : 'Vale per questo browser.'}` : ''}</small>` : ''; return `<div class="setting-row ${spec.hint ? 'has-hint' : ''}" data-setting-row="${key}"><span>${esc(spec.label)}</span>${key === 'language' ? langCards(currentLanguage(settings)) : `<div class="segmented" role="group" aria-label="${esc(spec.label)}">${spec.options.map(([value, label]) => `<button data-setting-key="${key}" data-setting-value="${esc(value)}" class="${settings[key] === value ? 'active' : ''}" aria-pressed="${settings[key] === value}"${key === 'language' ? ` lang="${esc(value)}" data-no-translate` : ''}>${esc(label)}</button>`).join('')}</div>`}${hint}</div>`; }).join('')}</section>`).join('')}
     <section class="settings-group" data-settings-group="Dati"><h3>${glyph('book', 16)} Dati di gioco</h3><div class="setting-actions"><button class="secondary-button" data-menu-action="export">Esporta la partita in corso</button><button class="secondary-button" data-menu-action="diag-copy">Copia il registro diagnostico</button><button class="secondary-button" data-menu-action="diag-clear">Svuota il registro diagnostico</button><label class="secondary-button menu-import-inline"><input type="file" accept="application/json,.json" data-menu-import />Importa una partita</label><button class="secondary-button" data-menu-action="reset-settings">Ripristina le impostazioni</button></div><p class="parliament-note">L’archivio dell’amministratore e i loghi personali restano separati e non vengono toccati.</p></section>
     ${adsPrivacy ? `<section class="settings-group" data-settings-group="Pubblicità"><h3>${glyph('shield', 16)} Pubblicità e privacy</h3><p class="parliament-note">Puoi rivedere o cambiare la scelta sui consensi per gli annunci in qualsiasi momento. Non inviamo posizione, data di nascita, genere né dati delle tue partite.</p><div class="setting-actions"><button class="secondary-button" data-menu-action="ads-privacy">Opzioni privacy della pubblicità</button></div></section>` : ''}
     <section class="settings-group" data-settings-group="Supporto"><h3>${glyph('users', 16)} Supporto</h3>${supportContact()}</section>
@@ -334,25 +339,27 @@ function menuPopup(view, content) {
 
 // The very first screen of a first installation: the language, in both languages so that everybody understands it, before any account screen. Italian and English are the two buttons; nothing is
 // translated here (data-no-translate) because both texts are always shown. The choice is kept in the settings of the browser (politicando.settings.v1) and the selector stays on the home.
-export function languageGate() {
+const gateButton = (id, flag, name, current) => `<button type="button" class="language-gate-button${current === id ? ' is-active' : ''}" data-language-choice="${id}" lang="${id}" aria-pressed="${current === id}"><span class="language-gate-flag" aria-hidden="true">${flag}</span><span class="language-gate-name">${name}</span>${current === id ? langCheck : ''}</button>`;
+export function languageGate(settings = null) {
+  const current = settings?.language && LANGS.some(([id]) => id === settings.language) ? settings.language : null;
   return `<div class="language-gate" role="dialog" aria-modal="true" aria-labelledby="language-gate-title" data-no-translate>
     <div class="language-gate-card">
       <img class="language-gate-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="(max-width:700px) 150px, 200px" width="200" height="200" alt="POLITICANDO 2026" decoding="async" />
       <span class="language-gate-rule" aria-hidden="true"></span>
       <h1 id="language-gate-title">Scegli la lingua<span> / </span><em>Choose your language</em></h1>
       <div class="language-gate-buttons">
-        <button type="button" class="language-gate-button" data-language-choice="it" lang="it"><span class="language-gate-flag" aria-hidden="true">🇮🇹</span><span class="language-gate-name">Italiano</span></button>
-        <button type="button" class="language-gate-button" data-language-choice="en" lang="en"><span class="language-gate-flag" aria-hidden="true">🇬🇧</span><span class="language-gate-name">English</span></button>
-        <button type="button" class="language-gate-button" data-language-choice="fr" lang="fr"><span class="language-gate-flag" aria-hidden="true">🇫🇷</span><span class="language-gate-name">Français</span></button>
-        <button type="button" class="language-gate-button" data-language-choice="es" lang="es"><span class="language-gate-flag" aria-hidden="true">🇪🇸</span><span class="language-gate-name">Español</span></button>
-        <button type="button" class="language-gate-button" data-language-choice="ru" lang="ru"><span class="language-gate-flag" aria-hidden="true">🇷🇺</span><span class="language-gate-name">Русский</span></button>
+        ${gateButton('it', '🇮🇹', 'Italiano', current)}
+        ${gateButton('en', '🇬🇧', 'English', current)}
+        ${gateButton('fr', '🇫🇷', 'Français', current)}
+        ${gateButton('es', '🇪🇸', 'Español', current)}
+        ${gateButton('ru', '🇷🇺', 'Русский', current)}
       </div>
       <p class="language-gate-hint">Seleziona una lingua per continuare<span> / </span><em>Select a language to continue</em></p>
     </div>
   </div>`;
 }
 export function renderMainMenu(menu, context) {
-  if (menu.view === 'lingua') return languageGate();
+  if (menu.view === 'lingua') return languageGate(context.settings);
   const { hasCareer, meta, lastSaved, unsaved, stats, settings, identity } = context;
   const facts = (stats ?? []).filter(([value]) => Number(value) > 0);
   const home = `<span class="section-kicker">POLITICANDO 2026</span><h2>La politica italiana, settimana dopo settimana</h2><p class="section-subtitle">Un gestionale di carriera in un mondo politico vivo: partiti, parlamentari, governo e leggi reali; tutto ciò che accade in partita è simulazione dichiarata.</p>

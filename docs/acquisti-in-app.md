@@ -63,3 +63,24 @@ Come si legge: una distribuzione di produzione riscrive le variabili dichiarate 
 * **Prezzi**: mai nel codice. Android legge `ProductDetails` di Google Play; iOS legge `displayPrice` di StoreKit 2; senza prezzo il negozio scrive «Prezzo non disponibile» (`check:billing-client`, `check:billing-storekit`, `check:billing-catalog`). I prezzi «desiderati» scritti qui sopra sono solo l'impostazione da fare su Play Console / App Store Connect.
 * **Catalogo e identificativi**: invariati, nessun prodotto duplicato. Il bundle presidenziale concede `wardrobe_presidential` e `accessories`; Ad-Free concede `adfree` e disattiva banner, interstitial e MREC.
 * **Acquisto, verifica server, ripristino, diritti, rimborso e sovrapposizioni** (acquisto singolo + abbonamento + bundle): `check:billing-worker` e `check:billing-apple` (verifica lato server con credenziali simulate, diritto attivo finché almeno un acquisto valido lo concede, revoca al rimborso). **Nessun acquisto reale** è stato fatto e nessun prodotto è stato creato negli store.
+
+## Release 1.0.10 (versionCode 11): permesso BILLING e operazioni manuali (5/12/2026)
+**Permesso.** `android/app/src/main/AndroidManifest.xml` dichiara direttamente sotto `<manifest>` `com.android.vending.BILLING` (oltre a `INTERNET`); Billing Library 9.1.0 e plugin Capacitor `politicando-billing` invariati. Manifest unito (`processReleaseManifest`) e manifest dentro l'AAB firmato contengono il permesso (prova: `android/release-out/politicando-1.0.10-11-release.aab`, `base/manifest/AndroidManifest.xml`). `check-android` e `check-inmobi-native` attendono ora i due permessi (INTERNET + BILLING). Firma: chiave di upload esistente, impronta SHA-256 identica a quella degli AAB 1.0.6–1.0.8.
+
+**Catalogo e prezzi (impostazione da fare negli store; mai nel codice, l'app mostra solo il prezzo restituito dallo store).**
+| Prodotto (ID logico) | Google Play | App Store | Prezzo |
+|---|---|---|---|
+| `politicando_funds_6000` | prodotto singolo consumabile | consumabile | 0,99 € |
+| `politicando_funds_15000` | idem | idem | 1,99 € |
+| `politicando_funds_40000` | idem | idem | 3,99 € |
+| `politicando_funds_100000` | idem | idem | 6,99 € |
+| `politicando_archive_plus` | non consumabile | non consumabile | 1,49 € |
+| `politicando_wardrobe_presidential` | non consumabile | non consumabile | 1,99 € |
+| `politicando_accessories` | non consumabile | non consumabile | 0,99 € |
+| `politicando_presidential_bundle` (guardaroba + accessori) | non consumabile | non consumabile | 2,49 € |
+| `politicando_adfree` | UN abbonamento, 4 base plan: `weekly` 0,69 · `monthly` 1,49 · `six-months` 4,99 · `yearly` 8,99 | — | — |
+| `politicando_adfree_weekly` / `_monthly` / `_six_months` / `_yearly` | — | 4 abbonamenti nello stesso gruppo | 0,69 · 1,49 · 4,99 · 8,99 |
+
+**Regole del client (verificate dai test, non dagli store):** un prodotto è acquistabile solo se lo store lo restituisce con un prezzo formattato valido (gli abbonamenti Google anche con base plan e `offerToken`); altrimenti «Acquista» è spento con «Disponibile prossimamente» / «Prezzo non disponibile». Nessun prezzo inventato.
+
+**Non verificabile da qui (nessun accesso alle console né a un dispositivo con Play Store/Sandbox):** esistenza e prezzi reali dei prodotti su Play Console e App Store Connect; `GOOGLE_PLAY_SERVICE_ACCOUNT`, RTDN/Pub/Sub, credenziali Apple e notifiche server V2 sul Worker TEST (il codice è fail-closed e testato con credenziali simulate: `check-billing-worker`, `check-billing-apple`). Operazioni manuali del titolare, senza toccare disponibilità pubblica, revisione o pubblicazione: (1) Play Console → Monetizzazione → creare/controllare i prodotti e i prezzi della tabella (un solo abbonamento con 4 base plan); (2) caricare l'AAB 1.0.10 (11) su un test interno e provare con un License Tester; (3) App Store Connect → verificare i 12 prodotti (già configurati, da non ricreare) e provare con Sandbox/TestFlight; (4) sul Worker TEST controllare i segreti `GOOGLE_PLAY_SERVICE_ACCOUNT` e le credenziali Apple; (5) lasciare invariate le variabili del Worker di produzione.

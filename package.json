@@ -249,6 +249,9 @@
     "check:campaign-result-action": "node scripts/check-campaign-result-action.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:language-flow": "node scripts/check-language-flow.mjs",
+    "check:language-menu": "node scripts/check-language-menu.mjs",
+    "check:christmas": "node scripts/check-christmas-theme.mjs",
+    "check:law-titles": "node scripts/check-law-titles.mjs",
     "check:avatar": "node scripts/check-avatar.mjs",
     "check:party-logo": "node scripts/check-party-logo.mjs",
     "check:logo-catalog": "node scripts/check-logo-catalog.mjs",
@@ -442,7 +445,9 @@
     "check:party-founding-career": "node scripts/check-party-founding-career.mjs",
     "check:dialogue-threads": "node scripts/check-dialogue-threads.mjs",
     "check:dialogue-roles": "node scripts/check-dialogue-roles.mjs",
-    "check:studio-scenes": "node scripts/check-studio-scenes.mjs"
+    "check:studio-scenes": "node scripts/check-studio-scenes.mjs",
+    "check:radical-movement": "node scripts/check-radical-movement.mjs",
+    "check:candidate-quality": "node scripts/check-candidate-quality.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",

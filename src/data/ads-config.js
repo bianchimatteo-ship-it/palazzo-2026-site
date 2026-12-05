@@ -1,7 +1,7 @@
 // Advertising: Appodeal is the ACTIVE provider of the apps that show ads (Android; the iOS flag is below); the InMobi configuration in the first half of this file is LEGACY: it is kept as documentation of what was
 // built and paused, and for its tests, and nothing in the app resolves it any more. The automatic formats are BANNER, INTERSTITIAL and the MREC 300 × 250 (reading pages only); REWARDED is only ever started by the player. Ad-Free silences every automatic one. Nothing here calls an SDK: this file holds the SAFE DEFAULTS and the rules that turn the remote configuration (served by the Worker,
 // GET /api/ads/config, see worker.js and docs/inmobi.md) into what the app may do. Whatever the remote answer is, the result is clamped and validated here; an unreachable, invalid or missing answer means
-// the safe defaults below: every format OFF. Real ads stay OFF until the owner verifies the integration (mode 'test' by default: InMobi test mode, never real ads).
+// the safe defaults below: every format OFF. Real ads stay OFF until the owner verifies the integration (Appodeal mode 'test' by default: test creatives only, never real ads; the InMobi test mode below is the legacy one).
 //
 // Identifiers (the owner's, from the InMobi dashboard; they are PLACEMENT ids, not secrets). ONE set PER PLATFORM, never mixed: Android reads only `INMOBI.android`, iOS only `INMOBI.ios`.
 //   Android · App Key 10000256631 (the dashboard's id of the app: NOT used by the SDK, kept for the record) · Rewarded 10000884972 · Banner 10000884973 · Interstitial 10000884974

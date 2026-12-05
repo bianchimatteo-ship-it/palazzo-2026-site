@@ -1,13 +1,13 @@
 // The party as an organisation, and the real parliamentarians the career deals with.
-import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261205-4';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261205-4';
-import { contactStance } from '../core/contacts-engine.js?v=20261205-4';
-import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261205-4';
-import { artTile, glyph } from './visuals.js?v=20261205-4';
-import { illustration } from './illustrations.js?v=20261205-4';
+import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261205-7';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261205-7';
+import { contactStance } from '../core/contacts-engine.js?v=20261205-7';
+import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261205-7';
+import { artTile, glyph } from './visuals.js?v=20261205-7';
+import { illustration } from './illustrations.js?v=20261205-7';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { ringRow, ringTone } from './rings.js?v=20261205-4';
-import { esc, euro, levelState, lineChart, meter, num, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261205-4';
+import { ringRow, ringTone } from './rings.js?v=20261205-7';
+import { esc, euro, levelState, lineChart, meter, num, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261205-7';
 
 const TREND_LABELS = { crescita: 'In crescita', calo: 'In calo', stabile: 'Stabile' };
 
@@ -65,15 +65,14 @@ export function renderOrganizationPanel(state) {
   const vitality = sections.length ? sections.reduce((sum, item) => sum + item.vitality * item.members, 0) / Math.max(1, org.members) : null;
   const organs = ORGANS.map(item => `<li class="${item.level === organ.level ? 'current' : item.level < organ.level ? 'done' : ''}"><span>${esc(item.label)}</span><small>${esc(item.scope)}</small></li>`).join('');
   return `<section class="party-org">
-    ${illustration('piazza', 'org-art')}<div class="home-section-heading"><div><span class="section-kicker">IL PARTITO COME ORGANIZZAZIONE · SIMULAZIONE</span><h2>Siedi in: ${esc(organ.label)}</h2><p class="section-subtitle">${esc(organ.detail)}</p></div>${stateBadge(cohesionState, `Coesione ${num(org.cohesion, 0)} · ${cohesionLabel}`)}</div>
+    ${illustration('piazza', 'org-art')}<div class="home-section-heading"><div><span class="section-kicker">IL PARTITO COME ORGANIZZAZIONE · SIMULAZIONE</span><h2>Siedi in: ${esc(organ.label)}</h2><p class="section-subtitle">${esc(organ.detail)}</p></div>${stateBadge(cohesionState, cohesionLabel)}</div>
     ${band('riepilogo', '1', 'Riepilogo', 'come sta il partito oggi')}
-    ${ringRow([{ value: org.cohesion, label: 'Coesione', tone: ringTone(org.cohesion, { good: 65, bad: 45 }) }, { value: org.discipline, label: 'Disciplina', tone: ringTone(org.discipline, { good: 60, bad: 35 }) }, Number.isFinite(vitality) ? { value: vitality, label: 'Vitalità', sub: 'sezioni', tone: ringTone(vitality, { good: 60, bad: 25 }) } : null, Number.isFinite(party.support) ? { value: party.support, label: 'Sostegno', sub: 'interno', tone: ringTone(party.support) } : null], { label: 'Stato del partito' })}
+    ${ringRow([{ value: org.cohesion, label: 'Coesione', tone: ringTone(org.cohesion, { good: 65, bad: 45 }) }, { value: org.discipline, label: 'Disciplina', sub: 'personale', tone: ringTone(org.discipline, { good: 60, bad: 35 }) }, Number.isFinite(vitality) ? { value: vitality, label: 'Vitalità', sub: 'sezioni', tone: ringTone(vitality, { good: 60, bad: 25 }) } : null, Number.isFinite(party.support) ? { value: party.support, label: 'Sostegno', sub: 'interno', tone: ringTone(party.support) } : null], { label: 'Stato del partito' })}
     <div class="org-kpis">
       <div class="k-members"><small>ISCRITTI</small><strong>${num(org.members, 0)}</strong>${stateBadge(growthState, `${TREND_LABELS[growthState]} ${org.growth ? `${signed(org.growth)}%` : ''}`.trim())}</div>
       <div class="k-militants"><small>MILITANTI ATTIVI</small><strong>${num(org.militants, 0)}</strong><span>${num(org.members ? org.militants / org.members * 100 : 0, 0)}% degli iscritti</span></div>
       <div class="k-cadres"><small>DIRIGENTI</small><strong>${num(org.cadres, 0)}</strong><span>negli organi</span></div>
       <div class="k-sections"><small>SEZIONI</small><strong>${org.sections.length}</strong><span>${org.founder ? 'sezioni territoriali' : 'federazioni regionali'}</span></div>
-      <div class="k-discipline"><small>DISCIPLINA PERSONALE</small><strong>${num(org.discipline, 0)}</strong>${meter(org.discipline, org.discipline < 35 ? 'danger' : '')}</div>
       <div class="k-treasury"><small>TESORERIA</small><strong>${euro(org.treasury.balance)}</strong><span>${esc(treasuryOutlook(org).statusLabel)}</span></div>
     </div>
     ${band('struttura', '2', 'Struttura', 'organi, congresso, selezioni e crescita degli iscritti')}

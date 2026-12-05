@@ -1,18 +1,18 @@
 // Public policy in the interface: designing a measure, its projected bill, the Government's desk,
 // the budget law and the state of the country's policy areas, security and accounts.
-import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261205-4';
-import { createRadical, OUTCOMES, radicalView } from '../core/radical-change.js?v=20261205-4';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261205-4';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261205-4';
-import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261205-4';
-import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261205-4';
-import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261205-4';
-import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261205-4';
-import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261205-4';
-import { glyph } from './visuals.js?v=20261205-4';
-import { ring, ringRow, ringTone } from './rings.js?v=20261205-4';
-import { renderCabinetLife } from './cabinet-life-view.js?v=20261205-4';
-import { esc, stateBadge } from './charts.js?v=20261205-4';
+import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261205-7';
+import { createRadical, movementView, OUTCOMES, radicalView } from '../core/radical-change.js?v=20261205-7';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261205-7';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261205-7';
+import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261205-7';
+import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261205-7';
+import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261205-7';
+import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261205-7';
+import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261205-7';
+import { glyph } from './visuals.js?v=20261205-7';
+import { ring, ringRow, ringTone } from './rings.js?v=20261205-7';
+import { renderCabinetLife } from './cabinet-life-view.js?v=20261205-7';
+import { esc, stateBadge } from './charts.js?v=20261205-7';
 
 const numFormats = new Map();
 const num = (value, digits = 1) => { let nf = numFormats.get(digits); if (!nf) { nf = new Intl.NumberFormat('it-IT', { maximumFractionDigits: digits }); numFormats.set(digits, nf); } return nf.format(Number(value ?? 0)); };
@@ -305,12 +305,50 @@ export function governmentGlance(state) {
 }
 // The page «Rivoluzione» (Istituzioni): the situation of the country, the conditions the engine asks for, what is missing, the chance and the risks, the command (the real radicalPromote of the store) and the history.
 // Everything is the simulation's, institutional and non-violent; an unknown value is «—», never a zero made up.
+
+// The movement («Il movimento»): found it, stage by stage, with requirements, costs, risks, progress, actions and decisions. Every figure comes from the engine's view; nothing is written here.
+const METER_RING = { support: 'Sostegno', organisation: 'Organizzazione', territory: 'Radicamento', alliances: 'Alleanze', institutions: 'Istituzioni', cohesion: 'Coesione' };
+function movementSection(state, mv) {
+  const known = value => Number.isFinite(value);
+  const cost = c => [c.capital ? `${c.capital} cap.` : '', c.funds ? `${num(c.funds, 0)} €` : ''].filter(Boolean).join(' · ') || 'gratis';
+  const fx = effects => Object.entries(effects).filter(([key]) => key !== 'progress').map(([key, value]) => `<span class="mv-fx ${((key === 'heat') ? value < 0 : value > 0) ? 'is-up' : 'is-down'}"><span>${esc(METER_RING[key] ?? 'Tensione')}</span> ${value > 0 ? '▲' : '▼'}${Math.abs(value)}</span>`).join('');
+  const legacy = mv.legacy?.length ? `<ul class="mv-legacy">${mv.legacy.map(item => `<li><b>${esc(item.label)}</b> <small>${esc(item.detail)}</small></li>`).join('')}</ul>` : '';
+  if (!mv.movement || mv.movement.result) {
+    const done = mv.movement?.result ? `<p class="parliament-note mv-last"><strong>${esc(OUTCOMES[mv.movement.result.outcome]?.label ?? '')}.</strong> ${esc(OUTCOMES[mv.movement.result.outcome]?.detail ?? '')}</p>` : '';
+    const missing = mv.checks.filter(item => !item.ok);
+    const cards = mv.manifestos.map((item, index) => `<label class="mv-manifesto"><input type="radio" name="mv-manifesto" value="${esc(item.id)}" ${index === 1 ? 'checked' : ''} ${mv.canFound ? '' : 'disabled'} /><span><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small></span></label>`).join('');
+    const why = mv.canFound ? '' : `<p class="mv-why" role="status">Non puoi ancora fondare il movimento: ${missing.map(item => `<b>${esc(item.label)}</b> <small>(${esc(item.detail)})</small>`).join(' · ')}</p>`;
+    return `<section class="hq-panel rev-section mv-found" data-movement-section><div class="home-section-heading"><div><span class="section-kicker">IL MOVIMENTO · UNA PARTITA DI MOLTE SETTIMANE</span><h3>Fonda il movimento</h3></div></div>
+      <p class="parliament-note">Otto tappe, dalla fondazione alla resa dei conti: organizzazione, territori, alleanze, mobilitazione non violenta, petizioni e iniziative, trattativa. Ogni azione costa capitale e fondi, cambia davvero lo stato del Paese e nessun esito è garantito. Costo di avvio: ${mv.startCost} punti di capitale.</p>
+      ${done}${legacy}<div class="mv-manifestos" role="radiogroup" aria-label="Manifesto del movimento">${cards}</div>
+      <label class="mv-name">Nome del movimento <input type="text" maxlength="48" data-movement-name placeholder="Movimento…" ${mv.canFound ? '' : 'disabled'} /></label>${why}
+      <button class="primary-button" data-movement-found ${mv.canFound ? '' : 'disabled aria-disabled="true"'}>Fonda il movimento</button></section>`;
+  }
+  const m = mv.movement, ring2 = key => { const meter = mv.meters.find(item => item.key === key); return meter ? { value: meter.value, label: METER_RING[key], tone: ringTone(meter.value) } : null; };
+  const ladder = `<ol class="mv-ladder">${mv.stages.map((item, index) => `<li class="${item.done ? 'is-done' : item.current ? 'is-current' : ''}"><i>${item.done ? '✓' : index + 1}</i><span>${esc(item.label)}</span></li>`).join('')}</ol>`;
+  const heat = mv.meters.find(item => item.key === 'heat');
+  const prospect = mv.prospect;
+  const needs = mv.nextNeeds?.length ? `<p class="mv-needs">Per la tappa successiva servono: ${mv.nextNeeds.map(item => `<b>${esc(item.label)}</b> ${item.now}/${item.min}`).join(' · ')}</p>` : '';
+  const blocked = mv.blocked?.length ? `<p class="mv-why" role="status">La tappa è piena ma non si può proseguire: ${mv.blocked.map(item => `<b>${esc(item.label)}</b> ${item.now}/${item.min}`).join(' · ')}</p>` : '';
+  const pending = mv.pending ? `<div class="mv-pending" role="alert"><span class="section-kicker">DECISIONE · ${mv.pending.left ? `ancora ${mv.pending.left} sett.` : 'ultima settimana'}</span><h4>${esc(mv.pending.label)}</h4><p>${esc(mv.pending.detail)}</p><div class="mv-options">${mv.pending.options.map(option => `<button class="secondary-button" data-movement-decide="${esc(option.id)}"><strong>${esc(option.label)}</strong><small>${esc(option.detail)}</small></button>`).join('')}</div></div>` : '';
+  const actions = m.stage === 'esito' ? '<p class="parliament-note">Tutto è pronto: il Paese dice la sua. L’esito arriva con la chiusura della settimana.</p>' : `<div class="mv-actions">${mv.actions.map(item => `<article class="mv-action ${item.available ? '' : 'is-locked'}"><header><strong>${esc(item.label)}</strong><em>${esc(cost(item.cost))}</em></header><p>${esc(item.detail)}</p><div class="mv-fxs">${fx(item.effects)}</div><footer><small>Rischio di intoppo ${Math.round(item.risk * 100)}%</small><button class="${item.available ? 'primary-button' : 'secondary-button'}" data-movement-act="${esc(item.id)}" ${item.available ? '' : 'disabled aria-disabled="true"'}>Agisci</button></footer>${item.available ? '' : `<small class="mv-why">${esc(item.reason)}</small>`}</article>`).join('')}</div>`;
+  const log = (m.log ?? []).slice(0, 8).map(item => `<li><time>S${item.week}</time><span>${esc(item.text)}</span></li>`).join('');
+  return `<section class="hq-panel rev-section mv-run" data-movement-section data-movement-stage="${esc(m.stage)}"><div class="home-section-heading"><div><span class="section-kicker">IL MOVIMENTO · TAPPA ${mv.stage.index} DI 8</span><h3>${esc(m.name)}</h3></div>${stateBadge(prospect.band === 'favorevole' ? 'solida' : prospect.band === 'incerto' ? 'stabile' : 'rischio', `Prospettiva ${prospect.band}`)}</div>
+    ${ladder}
+    ${ringRow(['support', 'organisation', 'territory', 'alliances', 'institutions', 'cohesion'].map(ring2).filter(Boolean), { label: 'Stato del movimento' })}
+    <div class="mv-heat"><small>Tensione e rischio di degenerazione</small>${meterBar(heat?.value ?? 0, (heat?.value ?? 0) >= 60 ? 'danger' : '')}<b>${heat?.value ?? 0}/100</b></div>
+    <div class="mv-stage"><h4>${esc(mv.stage.label)}</h4><p>${esc(mv.stage.detail)}</p><div class="mv-progress"><small>Avanzamento della tappa</small>${meterBar(m.progress, m.progress >= 99 ? 'good' : '')}<b>${Math.round(m.progress)}%</b></div>${needs}${blocked}</div>
+    ${pending}${actions}
+    <p class="parliament-note">Azioni questa settimana: ${mv.actedThisWeek} su 2. Il movimento avanza anche da solo, più lentamente; ogni settimana il Paese, i sondaggi e il partito ne risentono.</p>
+    ${log ? `<details class="rev-fold" open><summary>Diario del movimento</summary><ul class="rev-history">${log}</ul></details>` : ''}${legacy}</section>`;
+}
 export function renderRevolutionPage(state) {
   if (!state.game) return '<section class="hq-panel"><p class="quiet-copy">Crea una carriera per vedere la situazione del Paese.</p></section>';
   const stats = Object.fromEntries((state.dataset?.statistics ?? []).filter(item => item.subjectId === state.career?.playerId).map(item => [item.metric, item.value]));
   const popularity = Number.isFinite(stats.popularity) ? stats.popularity : 0;
   const radical = state.radical ?? createRadical({ date: state.clock?.currentDate, week: state.game.week.index });
   const view = radicalView(radical, { week: state.game.week.index, popularity, partySupport: state.game.party?.support ?? null, capital: state.game.resources?.politicalCapital ?? 0, stability: state.parliament?.government?.stability ?? 50 });
+  const mvView = movementView(radical, { week: state.game.week.index, popularity, partySupport: state.game.party?.support ?? null, capital: state.game.resources?.politicalCapital ?? 0, funds: state.game.resources?.funds ?? 0 });
   const society = state.society ?? null;
   const known = value => Number.isFinite(value);
   const stability = state.parliament?.government?.stability;
@@ -344,8 +382,9 @@ export function renderRevolutionPage(state) {
       <p class="parliament-note">Una strada solo politica e istituzionale: mobilitazione civile, un fronte che ti segue e una fase costituente. Non è mai un vantaggio garantito: se fallisce perdi capitale politico, reputazione e popolarità; se riesce il Paese entra in una transizione lunga e incerta.</p>
       ${rings}
       <div class="rev-kpis">${kpi('Disoccupazione', economy.unemployment, '%')}${kpi('Inflazione', economy.inflation, '%')}${kpi('Crescita', economy.growth, '%')}${kpi('Capitale politico', state.game.resources?.politicalCapital)}${kpi('Settimane di tensione alta', view.hotWeeks)}</div></section>
+    ${movementSection(state, mvView)}
     <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">REQUISITI</span><h3>Che cosa chiede il motore</h3></div></div><ul class="rev-checks">${rows}</ul></section>
-    <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">AVVIO</span><h3>Probabilità e comando</h3></div></div>${command}</section>
+    <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">SCORCIATOIA</span><h3>Tentativo diretto: probabilità e comando</h3></div></div>${command}</section>
     <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">RISCHI E CONSEGUENZE</span><h3>Che cosa può succedere</h3></div></div><ul class="rev-outcomes">${outcomeList}</ul></section>
     ${radicalPanel(state, { promote: false })}
     <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">CRONOLOGIA</span><h3>Gli episodi passati</h3></div></div>${history ? `<ul class="rev-history">${history}</ul>` : '<p class="quiet-copy">Nessun episodio finora: la tensione non ha mai aperto una crisi di sistema.</p>'}</section>

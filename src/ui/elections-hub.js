@@ -1,21 +1,21 @@
 // The electoral centre: next vote, calendar, context, candidacy, campaign, polls and rivals, results and history.
-import { renderProgram } from './program-view.js?v=20261205-4';
-import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261205-4';
-import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261205-4';
-import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261205-4';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261205-4';
-import { formatDate } from '../core/time.js?v=20261205-4';
-import { PROFILE_LABELS } from '../core/race-engine.js?v=20261205-4';
-import { societyMood } from '../core/society-engine.js?v=20261205-4';
-import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261205-4';
-import { politicalPhase } from './game-mode.js?v=20261205-4';
-import { lineChart, SERIES } from './charts.js?v=20261205-4';
-import { glyph } from './visuals.js?v=20261205-4';
-import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel } from './sections-kit.js?v=20261205-4';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261205-4';
-import { renderNationalView } from './national-view.js?v=20261205-4';
-import { renderQuirinale } from './presidency-view.js?v=20261205-4';
-import { renderCampaignObservatory } from './observatory-view.js?v=20261205-4';
+import { renderProgram } from './program-view.js?v=20261205-7';
+import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261205-7';
+import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261205-7';
+import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261205-7';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261205-7';
+import { formatDate } from '../core/time.js?v=20261205-7';
+import { PROFILE_LABELS } from '../core/race-engine.js?v=20261205-7';
+import { societyMood } from '../core/society-engine.js?v=20261205-7';
+import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261205-7';
+import { politicalPhase } from './game-mode.js?v=20261205-7';
+import { lineChart, SERIES } from './charts.js?v=20261205-7';
+import { glyph } from './visuals.js?v=20261205-7';
+import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel } from './sections-kit.js?v=20261205-7';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261205-7';
+import { renderNationalView } from './national-view.js?v=20261205-7';
+import { renderQuirinale } from './presidency-view.js?v=20261205-7';
+import { renderCampaignObservatory } from './observatory-view.js?v=20261205-7';
 export { renderElectionReport };
 
 export const ELECTION_TABS = Object.freeze([['panoramica', 'Panoramica'], ['nazionali', 'Nazionali'], ['quirinale', 'Quirinale'], ['candidatura', 'Candidatura'], ['campagna', 'Campagna'], ['programma', 'Programma'], ['avversari', 'Sondaggi e avversari'], ['risultati', 'Risultati'], ['storico', 'Storico']]);
@@ -182,6 +182,14 @@ function candidateCard(race, option, current) {
     <span class="eh-cand-tags">${tags || '<span class="eh-tag">Nessun punto di forza o debolezza marcato</span>'}</span>
     <span class="eh-cand-foot"><em class="eh-cand-state is-${option.available ? (on ? 'on' : 'ok') : 'off'}">${esc(state)}</em><small>${profile.verified.length ? `Dati verificati: ${esc(profile.verified.join(', '))} · valori simulati` : 'Valori simulati'}</small>${option.available ? '' : `<small class="eh-cand-why">${esc(option.reason ?? '')}</small>`}</span></button></li>`;
 }
+// What the party draws to its roster (popularity, organisation, funds, roots here and the type of vote): a short reading above the cards, nothing invented
+function qualityLine(quality) {
+  if (!quality?.known) return '';
+  const label = quality.shift >= 5 ? 'Rosa più forte della media.' : quality.shift <= -5 ? 'Rosa più limitata della media.' : 'Rosa nella media.';
+  const party = quality.party ?? {};
+  const bit = (name, value) => `<span class="eh-q"><span>${name}</span><b>${Math.round(value ?? 0)}</b></span>`;
+  return `<p class="eh-roster-quality" data-roster-quality="${quality.shift >= 5 ? 'alta' : quality.shift <= -5 ? 'bassa' : 'media'}"><strong>${label}</strong> ${bit('Popolarità del partito', party.popularity)} ${bit('Organizzazione', party.organisation)} ${bit('Fondi', party.resources)} ${bit('Radici qui', party.territory)}</p>`;
+}
 function roster(race, options, current) {
   const all = [options.player, ...options.cadres, ...options.politicians, options.simulation].filter(item => item?.profile);
   if (!all.length) return '';
@@ -191,7 +199,7 @@ function roster(race, options, current) {
   const shown = ranked.filter((item, index) => index < 6 || value(item) === current), hidden = ranked.filter(item => !shown.includes(item));
   const row = (item, field) => `<td>${field === 'fit' ? `<b class="tone-${fitTone(item.profile.fit)}">${item.profile.fit}</b>` : item.profile[field]}</td>`;
   const table = `<details class="eh-compare"><summary>Confronta in tabella</summary><div class="eh-compare-scroll"><table><thead><tr><th scope="col">Candidato</th>${[...Object.keys(PROFILE_LABELS), 'fit'].map(field => `<th scope="col">${esc(field === 'fit' ? 'Idoneità' : PROFILE_LABELS[field])}</th>`).join('')}</tr></thead><tbody>${ranked.map(item => `<tr${value(item) === current ? ' class="is-on"' : ''}><th scope="row">${esc(item.label)}</th>${[...Object.keys(PROFILE_LABELS), 'fit'].map(field => row(item, field)).join('')}</tr>`).join('')}</tbody></table></div></details>`;
-  return `<div class="eh-roster" data-race-roster="${esc(race.id)}"><div class="eh-roster-head"><strong>Rosa dei candidati</strong><small>Confronta i profili e scegli: i valori sono simulati dal gioco (sono gli stessi ogni volta); sono dati verificati solo nome, partito e regione. Il radicamento e il profilo pesano sul risultato.</small></div>
+  return `<div class="eh-roster" data-race-roster="${esc(race.id)}"><div class="eh-roster-head"><strong>Rosa dei candidati</strong><small>Confronta i profili e scegli: i valori sono simulati dal gioco (sono gli stessi ogni volta); sono dati verificati solo nome, partito e regione. Il radicamento e il profilo pesano sul risultato.</small>${qualityLine(options.quality)}</div>
     <ul class="eh-cands">${shown.map(item => candidateCard(race, item, current)).join('')}</ul>${hidden.length ? `<details class="eh-more-cands"><summary>Altri ${hidden.length} candidati</summary><ul class="eh-cands">${hidden.map(item => candidateCard(race, item, current)).join('')}</ul></details>` : ''}${table}
     <button type="button" class="ghost-button compact eh-cand-none${current === 'none' ? ' is-on' : ''}" data-cand-race="${esc(race.id)}" data-cand-value="none" aria-pressed="${current === 'none'}">Nessun candidato</button></div>`;
 }

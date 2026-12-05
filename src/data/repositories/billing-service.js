@@ -5,7 +5,7 @@
 // Funds, in order: (1) the Worker verifies the purchase and writes the credit in its ledger (`pending`); (2) the player chooses to apply it to the career that is open; (3) the credit is booked in the career
 // and saved; (4) the Worker is told it was delivered; (5) ONLY THEN the purchase is consumed (so it can be bought again). An interruption at any point is safe: the id of the credit is kept in the
 // save and on the device, the next attempt recognises it and goes on from the step it was at.
-import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, AD_FREE, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261205-4';
+import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, AD_FREE, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261205-7';
 
 const DELIVERY_KEY = 'politicando.funds-delivery.v1';
 const readMap = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(DELIVERY_KEY) ?? 'null'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
@@ -45,12 +45,19 @@ export function createBillingService({ plugin, api, entitlements, store, account
   const loggedIn = () => Boolean(account());
 
   // The store answers with ITS products; the game keeps the logical ones. On Apple the four Ad-Free products become the four plans (offers) of the one logical product, the offerToken being the App Store product id.
+  // A price is valid only when the STORE returned a non-empty formatted (localized) string; a number alone, or nothing, is not a price. Nothing in the game fills the gap.
+  const hasPrice = item => typeof item?.formattedPrice === 'string' && item.formattedPrice.trim().length > 0 && !(Number(item.priceMicros) <= 0);
+  // A subscription plan is buyable only with its base plan, its offer token (Google Play) and a store price.
+  const validOffer = offer => Boolean(offer?.basePlanId) && typeof offer.offerToken === 'string' && offer.offerToken.length > 0 && hasPrice(offer);
   function toLogical(items) {
     const out = {};
     const plans = [];
     for (const item of items ?? []) {
       const hit = resolveStoreProduct(storeName, item.id);
       if (!hit) continue;
+      if (hit.product.kind !== KIND.SUBSCRIPTION && !hasPrice(item)) continue;   // a one-off product without a store price is not on sale
+      if (hit.product.kind === KIND.SUBSCRIPTION && !apple) { const offers = (item.offers ?? []).filter(validOffer); if (!offers.length) continue; out[hit.product.id] = { ...item, offers }; continue; }
+      if (apple && hit.basePlan && !hasPrice(item)) continue;
       if (apple && hit.basePlan) plans.push({ basePlanId: hit.basePlan, offerToken: item.id, formattedPrice: item.formattedPrice, priceMicros: item.priceMicros, currency: item.currency, billingPeriod: item.billingPeriod, autoRenewing: true });
       else out[hit.product.id] = item;
     }
@@ -86,8 +93,8 @@ export function createBillingService({ plugin, api, entitlements, store, account
     if (!product) return 'soon';
     if (product.kind === KIND.PERMANENT && entitlementsOfProduct(product).length && entitlementsOfProduct(product).every(key => entitlements.has(key))) return 'owned';
     if (!native || !state.purchasesEnabled || !state.products[id]) return 'soon';
-    if (product.kind === KIND.SUBSCRIPTION && !(state.products[id].offers ?? []).length) return 'soon';
-    return 'available';
+    if (product.kind === KIND.SUBSCRIPTION) return (state.products[id].offers ?? []).some(validOffer) ? 'available' : 'soon';
+    return hasPrice(state.products[id]) ? 'available' : 'soon';
   }
 
   // WHY a product can or cannot be bought, for the shop: 'owned' | 'web' (no native Billing: the web preview) | 'login' | 'closed' (purchases not active on the server) | 'soon' (Google Play does not return it) | 'available'.
@@ -169,6 +176,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
     if (availability(id) !== 'available') { say('warn', MESSAGES.soon); return { ok: false, soon: true }; }
     const storeId = apple ? (id === AD_FREE.id ? offerToken : id) : id;   // (Apple: the offer of Ad-Free IS the id of the App Store product)
     if (!storeId) { say('warn', MESSAGES.soon); return { ok: false, soon: true }; }
+    if (!apple && product.kind === KIND.SUBSCRIPTION && !(state.products[id]?.offers ?? []).some(offer => validOffer(offer) && offer.offerToken === offerToken)) { say('warn', MESSAGES.soon); return { ok: false, soon: true }; }   // Google Play: plan, offer token and price must all come from the store
     patch({ busy: id }); say('info', null);
     try {
       const result = await plugin.purchase({ productId: storeId, type: storeType(storeName, storeId), offerToken: apple ? undefined : offerToken ?? undefined, accountRef: (apple ? state.appleAccountToken : state.accountRef) ?? '' });

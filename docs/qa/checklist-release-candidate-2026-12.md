@@ -73,3 +73,22 @@ Legenda: **Implementato** = nel codice; **Testato** = test automatici con esito 
 | iOS dispositivo | non provato (nessun iPhone collegato) |
 | Worker TEST | ridistribuito, Version ID `74bf143f-c62a-4a55-9a6b-eec5d6de0ab1`, con `TRANSLATE_EN_PRIMARY=1` e `BILLING_PURCHASES_ENABLED="true"` (verifica lato server resta fail-closed senza credenziali store). Il TEST è ad accesso riservato: senza password si è verificato solo che l'API risponde 401 |
 | Commit | `cb516e89` spinto su `origin/feature/inmobi-integrazione` senza force |
+
+## Quarto giro (2026-12-05): Billing, pubblicità, lingue, gameplay, Rivoluzione, tema natalizio
+Legenda: **codice** = implementato · **test** = test automatico passato · **dispositivo/store** = verificato su telefono, simulatore o console.
+
+| Area | Codice | Test | Dispositivo / store |
+|---|---|---|---|
+| Permesso `com.android.vending.BILLING` nel manifest, versione 1.0.10 (11) | sì | `check-android` (INTERNET + BILLING), manifest unito e manifest dentro l'AAB firmato | AAB prodotto e firmato con la chiave di upload esistente (stessa impronta SHA-256 dei precedenti); **non caricato** |
+| Prezzi solo dallo store, «Disponibile prossimamente» senza prezzo | sì | `check-billing-client` (60), `check-billing-catalog` (18), worker 34, apple 36, storekit 23 | **non verificato**: nessun accesso alle console né a un dispositivo con Play/Sandbox |
+| Appodeal (attivo) / InMobi (legacy), formati, MREC, Ad-Free, kill switch | commenti chiariti | ads-mrec 22, ads-killswitch 23, ads-states, appodeal, appodeal-ios, appodeal-safety, banner-layout, banner-home | **non verificato in questo giro**: nessun dispositivo Android collegato (adb vuoto), nessun iPhone |
+| Lingue it/en/fr/es/ru, menu con nome nativo, bandiera e spunta, `languageChosen()` | sì | `check-language-menu`, language-flow, first-run, i18n | solo Chrome; FR/ES/RU passano dal Worker (DeepL) con cache e fallback |
+| Candidati (qualità del bacino da partito, territorio, tipo di voto; dieci statistiche) | sì | `check-candidate-quality` (13), candidate-roster, races | — |
+| Indicatori grafici (Organizzazione, Finanze senza duplicati) | sì | finance, finance-order, ui-sections | screenshot in `docs/qa/screenshots/rc-finale/` |
+| 238 titoli delle proposte (34 aree × 7 strumenti), traduzione inglese | sì | `check-law-titles` | — |
+| Rivoluzione come movimento di molte settimane (otto tappe, azioni, decisioni, esiti non garantiti, conseguenze permanenti, vecchi salvataggi) | sì | `check-radical-movement` (motore + negozio + salvataggio), `check-radical-movement-ui` (Chrome 320–1440, inglese), `check-radical-change` | screenshot `rivoluzione-*` |
+| Tema natalizio 5/12/2026 – 6/1/2027, spento il 7/1 00:00 Europe/Rome | sì | `check-christmas-theme` (22) | — |
+
+Non fatto / bloccato: verifica su dispositivo di Appodeal e Billing; prodotti e prezzi reali sugli store; segreti e notifiche server (Play service account, RTDN, Apple V2) sul Worker TEST non consultabili da qui; AAB e IPA non caricati; Worker di produzione e relative variabili non toccati.
+
+AAB di questo giro: `android/release-out/politicando-1.0.10-11-release.aab` (firmato con la chiave di upload esistente, SHA-256 del file `4ee9839bdb4982c8d382299d865fc218fd6ec45c712d1ac5fa09989ae0b14b0c`, impronta del certificato invariata rispetto ai precedenti; www 20261205-7). Non caricato su nessuno store.

@@ -1,13 +1,13 @@
 // The weekly report as a political newspaper: a front page whose headline depends on what really moved during the week, then the two areas of the game, «Il tuo partito e la tua carriera» and
 // «Le istituzioni e i territori che amministri» (only the offices the player really holds). Everything is read from the state: the deltas and the lines of the week (game.lastReport), the polls, the
 // organisation of the party and the entities of the player; a figure that the engine does not have is not shown and a headline never tells what did not happen. Pure (no store, no DOM).
-import { esc, signed } from './charts.js?v=20261205-4';
-import { kpiStrip } from './sections-kit.js?v=20261205-4';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261205-4';
-import { powerProfile } from '../core/powers.js?v=20261205-4';
-import { formatDate } from '../core/time.js?v=20261205-4';
-import { committeeSummary } from '../core/committee-engine.js?v=20261205-4';
-import { promisesOf, PROMISE_SETTLED, PROMISE_STATES } from '../core/program-engine.js?v=20261205-4';
+import { esc, signed } from './charts.js?v=20261205-7';
+import { kpiStrip } from './sections-kit.js?v=20261205-7';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261205-7';
+import { powerProfile } from '../core/powers.js?v=20261205-7';
+import { formatDate } from '../core/time.js?v=20261205-7';
+import { committeeSummary } from '../core/committee-engine.js?v=20261205-7';
+import { promisesOf, PROMISE_SETTLED, PROMISE_STATES } from '../core/program-engine.js?v=20261205-7';
 
 const hash = text => { let n = 2166136261; for (const char of String(text)) { n ^= char.charCodeAt(0); n = Math.imul(n, 16777619) >>> 0; } return n >>> 0; };
 const variant = (list, seed) => list[hash(seed) % list.length];
@@ -150,7 +150,7 @@ export function committeeKpis(state) {
   if (!org?.committees?.length) return [];
   const sum = committeeSummary(org);
   return [
-    { label: 'Comitati attivi', value: String(sum.active), note: `${sum.total} in tutto` },
+    { label: 'Comitati attivi', value: `${sum.active} / ${sum.total}`, note: 'attivi su totale' },
     { label: 'Forza media', value: String(sum.strength), ring: true, bar: sum.strength, tone: sum.strength < 40 ? 'bad' : sum.strength < 55 ? 'warn' : '' },
     sum.strong ? { label: 'Comitati forti', value: String(sum.strong), tone: '' } : null,
     sum.fragile ? { label: 'Comitati fragili', value: String(sum.fragile), tone: 'warn' } : null,

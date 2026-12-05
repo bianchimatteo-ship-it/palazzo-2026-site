@@ -83,6 +83,15 @@ assert.equal(service.availability('politicando_funds_6000'), 'available');
 signedIn = null; let r = await service.buy('politicando_funds_6000'); assert.deepEqual([r.ok, r.needLogin], [false, true]); assert.equal(plugin.calls.length, 0); signedIn = account; ok('no purchase without a signed-in account');
 plugin.missing = ['politicando_funds_15000']; await service.refresh();
 assert.equal(service.availability('politicando_funds_15000'), 'soon'); r = await service.buy('politicando_funds_15000'); assert.equal(r.soon, true); assert.equal(plugin.calls.length, 0); plugin.missing = []; await service.refresh(); ok('a product Google Play does not return is «soon» and cannot be bought');
+// a product returned WITHOUT a formatted price, or a plan without offer token / price, is never buyable (price must come from the store)
+{ const original = plugin.queryProducts; plugin.calls.length = 0;
+  plugin.queryProducts = async args => { const out = await original(args); out.products = out.products.map(p => p.id === 'politicando_funds_15000' ? { ...p, formattedPrice: '' } : p.id === 'politicando_adfree' ? { ...p, offers: p.offers.map(o => o.basePlanId === 'weekly' ? { ...o, offerToken: '' } : o.basePlanId === 'monthly' ? { ...o, formattedPrice: undefined } : o) } : p); return out; };
+  await service.refresh();
+  assert.equal(service.availability('politicando_funds_15000'), 'soon'); r = await service.buy('politicando_funds_15000'); assert.equal(r.soon, true); assert.equal(plugin.calls.length, 0);
+  assert.equal(service.availability('politicando_funds_6000'), 'available');
+  assert.deepEqual(service.snapshot().products.politicando_adfree.offers.map(o => o.basePlanId), ['six-months', 'yearly']);
+  r = await service.buy('politicando_adfree', 'offer-weekly'); assert.equal(r.soon, true); r = await service.buy('politicando_adfree', 'offer-monthly'); assert.equal(r.soon, true); assert.equal(plugin.calls.length, 0);
+  plugin.queryProducts = original; await service.refresh(); ok('no store price (or no plan / offer token) = «soon», the buy button stays disabled and nothing is purchased'); }
 server.enabled = false; await service.refresh(); assert.equal(service.availability('politicando_funds_6000'), 'soon'); server.enabled = true; await service.refresh(); ok('purchases closed on the server (BILLING_PURCHASES_ENABLED) = «soon»');
 
 // ---- PENDING grants nothing ----
