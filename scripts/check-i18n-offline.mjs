@@ -98,6 +98,23 @@ bad.length = 0;
 run(again);
 assert.equal(bad.length, 0, 'dopo il riavvio l’inglese deve essere lo stesso');
 
+// ---- 4b. English first by DeepL (opt-in: TRANSLATE_EN_PRIMARY) ----
+{
+  const phrase = GOLDEN[0][0], book = GOLDEN[0][1];
+  const stub = ({ primary, answers = new Map() }) => ({ primary: () => primary, ensureProbed() {}, lookup: text => answers.get(text), request(text) { stub.asked.push(text); }, status: () => ({}) });
+  stub.asked = [];
+  const answers = new Map([[phrase, 'DeepL says this']]);
+  again.setAutoTranslator(stub({ primary: false, answers }));
+  assert.equal(again.translateText(phrase).replace(/’/g, "'"), book.replace(/’/g, "'"), 'Senza il consenso del Worker il dizionario resta il primo inglese.');
+  again.setAutoTranslator(stub({ primary: true, answers }));
+  assert.equal(again.translateText(phrase), 'DeepL says this', 'Con TRANSLATE_EN_PRIMARY la risposta di DeepL è quella mostrata.');
+  stub.asked.length = 0;
+  again.setAutoTranslator(stub({ primary: true, answers: new Map() }));
+  assert.equal(again.translateText(phrase).replace(/’/g, "'"), book.replace(/’/g, "'"), 'Finché DeepL non risponde (o è spento, o a quota esaurita) resta l’inglese del dizionario.');
+  assert.ok(stub.asked.includes(phrase), 'Con l’inglese primario il testo viene chiesto a DeepL.');
+  again.setAutoTranslator(null);
+}
+
 // ---- 5. census of the generated texts, network poisoned ----
 const child = spawnSync(process.execPath, ['--import', `${root}scripts/lib/no-network.mjs`, `${root}scripts/census-i18n.mjs`], { cwd: root, encoding: 'utf8', env: { ...process.env, CENSUS_QUICK: '1', CENSUS_EXTENDED: '0', CENSUS_STRICT: '1' }, timeout: 280000 });
 assert.equal(child.status, 0, `censimento offline fallito:\n${child.stdout.slice(-1500)}\n${child.stderr.slice(-500)}`);

@@ -1,9 +1,9 @@
 // The full editor of the avatar from the Profile («Modifica avatar»): the SAME editor of the career creator (ui/career-wizard.js avatarEditor: face and traits, hair, beard, jackets, trousers, shoes, sash and
 // accessories, watches and bracelets, earrings, piercings, proportions) in a dialog, with the whole figure updating at every choice. The pieces the player does not own are shown locked and lead to the shop (they
 // are never applied); the face follows the gender of the character. The photo stays an ALTERNATIVE: a button opens the photo editor on the current choices. Loaded only when the dialog is opened.
-import { avatarEditor } from './career-wizard.js?v=20261205-3';
-import { avatarFullSvg } from './stage-art.js?v=20261205-3';
-import { avatarForGender, normalizeAvatar, randomAvatar, SHAPE_LIMIT } from '../core/avatar.js?v=20261205-3';
+import { avatarEditor } from './career-wizard.js?v=20261205-4';
+import { avatarFullSvg } from './stage-art.js?v=20261205-4';
+import { avatarForGender, normalizeAvatar, randomAvatar, SHAPE_LIMIT } from '../core/avatar.js?v=20261205-4';
 
 // Resolves with { avatar } (saved), { photo: avatar } (the player asks for the photo editor), { shop: tab } or null (cancelled).
 export function openAvatarEditorDialog({ avatar, gender = null, doc = globalThis.document } = {}) {

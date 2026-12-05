@@ -5,7 +5,7 @@
 //     the phrase book (src/data/i18n/en-*.js): exact phrases, phrases with numbers (`#`) or free parts (`{}`), and the numbers, currency and dates in English form.
 //     Proper names (people, parties, places, official denominations) are never in the phrase book: they stay as they are. A phrase that is not in the book stays Italian, never wrong.
 // Nothing here touches a career: the language is a view of the same data.
-import { saveSetting } from './settings.js?v=20261205-3';
+import { saveSetting } from './settings.js?v=20261205-4';
 
 // Italian is the language of the game. English has a reviewed phrase book (src/data/i18n/en-*.js) plus the automatic translator. French, Spanish and Russian have NO reviewed phrase book yet: they are produced
 // on request by the automatic translator (DeepL, through the Worker only), kept on the device per language, and what is not yet translated (or when the service is off or offline) stays in Italian.
@@ -374,9 +374,16 @@ export function translateText(text) {
     }
     // Not in the phrase book, or only in part («Programma: fino a quattro priorità» → «PROGRAMME: fino a quattro priorità»): the automatic translator (server provider, persistent cache) is asked for the
     // WHOLE text as an anonymous template; until it answers the text stays as it is (retranslate() clears this memory when answers arrive).
-    if (autoNow() && (translated === core || residualItalian(englishDates(englishNumbers(translated))) !== null)) {
-      const known = autoNow().lookup(core);
-      if (typeof known === 'string') translated = known; else autoNow().request(core);
+    // Gaps: the text is not in the phrase book, or only in part: the automatic translator is asked for the whole text.
+    // DeepL as the PRIMARY English: when the Worker says so (TRANSLATE_EN_PRIMARY=1, the owner's decision: it spends the quota), every text is asked and DeepL's answer is the one shown once it has arrived;
+    // until then, when the service is off, offline or over its limit, the reviewed phrase book keeps the screen in English.
+    if (autoNow()) {
+      autoNow().ensureProbed?.();
+      const gap = translated === core || residualItalian(englishDates(englishNumbers(translated))) !== null;
+      if (gap || autoNow().primary?.()) {
+        const known = autoNow().lookup(core);
+        if (typeof known === 'string') translated = known; else autoNow().request(core);
+      }
     }
     // the title of an act of Parliament that is not in the phrase book is an official name: it stays whole in Italian (no English month or number inside it)
     out = translated === core && OFFICIAL_ACT.test(core) ? core : englishDates(englishNumbers(translated));
@@ -503,7 +510,7 @@ export function watchTree(root) {
 let loading = null;
 export function loadBook() {
   if (book?.loaded) return Promise.resolve(book);
-  loading ??= import('../data/i18n/index.js?v=20261205-3').then(module => { module.install(installBook); book.loaded = true; return book; });
+  loading ??= import('../data/i18n/index.js?v=20261205-4').then(module => { module.install(installBook); book.loaded = true; return book; });
   return loading;
 }
 // The title of the page (the tab) is read by people and by assistive technology: it follows the language like the rest (the Italian one is kept to go back to).

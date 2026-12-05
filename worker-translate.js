@@ -3,7 +3,7 @@
 // Configuration (Worker): TRANSLATE_PROVIDER=deepl (variable) and TRANSLATE_API_KEY (SECRET: never in the repository, never sent to the page, never logged).
 //   Endpoint: a key ending in ":fx" is a DeepL API Free key (https://api-free.deepl.com); any other key is a paid-plan key (Developer/Pro, https://api.deepl.com). That is DeepL's own rule for the two hosts.
 //   Limits (variables, defaults in brackets): TRANSLATE_DAILY_CHARS [10000], TRANSLATE_MONTHLY_CHARS [100000], TRANSLATE_REQUEST_CHARS [2000] per request, TRANSLATE_MAX_TEXTS [20] per request,
-//   TRANSLATE_RATE_PER_MIN [20] requests per address per minute. TRANSLATE_PROVIDER unset or any other value: the service is off and says so; no other provider is ever called.
+//   TRANSLATE_RATE_PER_MIN [20] requests per address per minute. TRANSLATE_EN_PRIMARY [off]: "1" makes DeepL the first English of the page (the reviewed phrase book stays as the fallback); it spends far more characters, so raise the limits above first. TRANSLATE_PROVIDER unset or any other value: the service is off and says so; no other provider is ever called.
 //
 // What is sent to DeepL: anonymous TEMPLATES only. The page replaces names, numbers and variables with placeholders (⟦0⟧, ⟦1⟧…) before it asks the Worker; the Worker replaces whatever is
 // left (political glossary, capitalised names, acronyms) with anonymous `<x i="k"/>` tags and keeps the values here; DeepL receives the tags and the Italian words around them, never a
@@ -208,7 +208,7 @@ export async function handleTranslate(request, env, json, url, ensureSchema = as
   if (url.pathname === '/api/translate/status' && request.method === 'GET') {
     let usage = null;
     if (!needs.length) { try { await ensureSchema(env.ACCOUNTS); usage = await usageOf(env.ACCOUNTS, limits); } catch { usage = null; } }
-    return json(request, { ok: true, configured: needs.length === 0, provider: needs.length ? null : 'deepl', targets: Object.keys(TARGETS), glossary: GLOSSARY_VERSION, needs, limits, usage });
+    return json(request, { ok: true, configured: needs.length === 0, englishPrimary: needs.length === 0 && String(env.TRANSLATE_EN_PRIMARY ?? '') === '1', provider: needs.length ? null : 'deepl', targets: Object.keys(TARGETS), glossary: GLOSSARY_VERSION, needs, limits, usage });
   }
   if (url.pathname !== '/api/translate' || request.method !== 'POST') return json(request, { error: 'Richiesta non riconosciuta.' }, 404);
   if (needs.length) return json(request, { ok: false, configured: false, error: 'Traduzione automatica non configurata: i testi restano in italiano.', needs }, 503);

@@ -50,3 +50,12 @@
 * **Configurazione TEST** (`wrangler.test.jsonc`): `TRANSLATE_PROVIDER=deepl` e gli stessi limiti di produzione come variabili non segrete; la chiave `TRANSLATE_API_KEY` resta un secret del Worker (non nel repository).
 * **Controlli**: `npm run check:i18n-languages` (provider finto: codici, cache per lingua, limiti invariati, nessun dato personale, passaggio tra le lingue con ripiego in italiano) oltre a `check:i18n-auto`.
 * **Prova reale con una frase controllata**: non eseguita in questo giro — richiede la sessione autorizzata del Worker TEST e la chiave DeepL già caricata, che non si leggono né si stampano qui. Procedura per il titolare: da una sessione autorizzata sul Worker TEST, `POST /api/translate` con `{"texts":["Il governo è caduto"],"target":"fr"}` (poi `es`, `ru`, `en`): 4 richieste, circa 80 caratteri in tutto.
+
+## Inglese con DeepL per primo (opzionale, `TRANSLATE_EN_PRIMARY`)
+Per impostazione predefinita l'inglese usa il dizionario rivisto (offline, gratuito) e chiede a DeepL solo ciò che il dizionario non conosce. Con la variabile **non segreta** `TRANSLATE_EN_PRIMARY="1"` sul Worker, il Worker lo dichiara in `GET /api/translate/status` (`englishPrimary: true`, solo se il servizio è configurato) e la pagina:
+* chiede a DeepL **ogni** testo italiano (sempre come modello anonimo: nessun nome, numero o dato di carriera);
+* mostra la risposta di DeepL appena arriva (cache sul dispositivo e in KV: ogni modello costa una sola volta);
+* finché DeepL non risponde, o se è spento, offline, non configurato o a quota esaurita, mostra l'inglese del dizionario: la schermata non resta mai in italiano e non c'è mai un errore visibile.
+
+**Costo**: tradurre tutto il gioco consuma molti più caratteri dei limiti predefiniti (10.000 al giorno, 100.000 al mese, 20 richieste al minuto per indirizzo): a quota esaurita il servizio si ferma e subentra il dizionario, quindi l'inglese sarebbe un misto. Prima di attivarla alza `TRANSLATE_DAILY_CHARS`, `TRANSLATE_MONTHLY_CHARS` e `TRANSLATE_RATE_PER_MIN` in funzione del tuo piano DeepL. La variabile non è impostata né in `wrangler.jsonc` né in `wrangler.test.jsonc`: l'attivazione è una tua decisione.
+Prova: `scripts/check-i18n-offline.mjs` (4b: DeepL mostrato quando è primario, dizionario finché non risponde) e `scripts/check-i18n-auto.mjs` (stato del Worker e client).

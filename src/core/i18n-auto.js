@@ -61,7 +61,7 @@ export function createAutoTranslator({ target = 'en', fetchImpl = (...args) => g
   let cache = new Map();
   try { storage?.removeItem?.(OLD_KEY); const stored = JSON.parse(storage?.getItem(key) ?? '{}'); if (stored && typeof stored === 'object') cache = new Map(Object.entries(stored)); } catch { /* an empty cache */ }
   const pending = new Set(), asked = new Map(); // asked: template → time of the last failed attempt (Infinity: never again in this session)
-  let timer = null, running = false, lastFlush = 0, pausedUntil = 0;
+  let timer = null, running = false, lastFlush = 0, pausedUntil = 0, probed = false;
   let state = { configured: null, reason: null, needs: [], requests: 0, translated: 0, failures: 0, paused: false };
   const persist = () => {
     try {
@@ -123,9 +123,12 @@ export function createAutoTranslator({ target = 'en', fetchImpl = (...args) => g
     status: () => ({ ...state, cached: cache.size, pending: pending.size }),
     // The state of the service on the server (does not translate anything and costs nothing).
     async probe() {
-      try { const data = await (await fetchImpl(`${base}${endpoint}/status`)).json(); state = { ...state, configured: Boolean(data.configured), needs: data.needs ?? [], reason: data.configured ? null : 'Traduzione automatica non configurata sul server.' }; } catch { state = { ...state, reason: 'Rete non disponibile.' }; }
+      try { const data = await (await fetchImpl(`${base}${endpoint}/status`)).json(); state = { ...state, configured: Boolean(data.configured), primary: Boolean(data.configured && data.englishPrimary && target === 'en'), needs: data.needs ?? [], reason: data.configured ? null : 'Traduzione automatica non configurata sul server.' }; } catch { state = { ...state, reason: 'Rete non disponibile.' }; }
       return state;
     },
+    // English first by DeepL (the Worker's TRANSLATE_EN_PRIMARY): known after one free status call, made once; the screen is translated again when it says yes.
+    primary: () => state.primary === true,
+    ensureProbed() { if (probed || target !== 'en') return; probed = true; this.probe().then(() => { if (state.primary) onTranslated(0); }); },
     size: () => cache.size,
     pairs: () => [...cache]
   };

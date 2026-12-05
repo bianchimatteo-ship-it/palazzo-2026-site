@@ -1,9 +1,9 @@
 // AGENDA DEGLI IMPEGNI — everything the player has bound himself to, in one page (Carriera → Impegni), with the next step, the deadline and the real outcome; and what his role lets him promise.
-import { commitmentAgenda } from '../core/commitments.js?v=20261205-3';
-import { COMMITMENT_STATES, COMMITMENT_SOURCES } from '../core/commitments.js?v=20261205-3';
-import { COMMITMENT_TYPES, commitmentMenu } from '../core/powers.js?v=20261205-3';
-import { powerProfile } from '../core/powers.js?v=20261205-3';
-import { badge, card, empty, esc, num } from './sections-kit.js?v=20261205-3';
+import { commitmentAgenda } from '../core/commitments.js?v=20261205-4';
+import { COMMITMENT_STATES, COMMITMENT_SOURCES } from '../core/commitments.js?v=20261205-4';
+import { COMMITMENT_TYPES, commitmentMenu } from '../core/powers.js?v=20261205-4';
+import { powerProfile } from '../core/powers.js?v=20261205-4';
+import { badge, card, empty, esc, num } from './sections-kit.js?v=20261205-4';
 
 const stateBadge = state => { const spec = COMMITMENT_STATES[state] ?? COMMITMENT_STATES.aperto; return badge(spec.label, spec.tone); };
 const deadline = item => item.weeksLeft === null || item.weeksLeft === undefined ? '' : item.weeksLeft < 0 ? `scaduto da ${-item.weeksLeft} sett.` : item.weeksLeft === 0 ? 'scade questa settimana' : `entro ${item.weeksLeft} sett.`;
