@@ -21,5 +21,34 @@ Legenda: **Implementato** = nel codice; **Testato** = test automatici con esito 
 * **Avatar da foto, assistente «Come giocare» in FR/ES/RU**: nessuna modifica nuova.
 * **Billing/Appodeal su store e dispositivo**: vedi sezione blocchi esterni.
 
-## Esiti dei test (questo giro)
-Vedi la tabella finale compilata a fine ciclo in questo file.
+## Esiti dei test (esiti reali)
+| Prova | Esito |
+|---|---|
+| `check-responsive` completo (996 schermate, Chrome) | 1 problema trovato (scheda comitato a 320 px: riga «Iscritti / Volontari» più larga della scheda) → corretto; rieseguito il sottoinsieme telefono: **verificato, 83 schermate, nessun problema** |
+| `check-radical-change` (esteso alla decisione del giocatore), `check-territory-page(-browser)`, `check-territory-ui/-browse/-legibility`, `check-committee-filters/-founding`, `check-rally-buttons`, `check-campaign-layout`, `check-qa-ui`, `check-government-layout`, `check-party-life-layout`, `check-weekly-variety`, `check-diplomacy`, `check-ask-game`, `check-name-placeholders`, `check-finance`, `check-initiatives-ui`, `check-photo-avatar`, `check-group-directive`, `check-identity` | tutti exit 0 |
+| `check-i18n-offline` (censimento a zero lacune), `check-i18n-pages`, `check-i18n-auto`, `check-i18n-languages`, `check-language-flow` | exit 0 |
+| `check-ads-mrec`, `check-billing-catalog`, `check-appodeal`, `check-appodeal-ios`, `check-app-identity`, `check-capacitor`, `check:android` | exit 0 sull'albero di lavoro; in checkout pulito `check-appodeal` e `check-app-identity` non partono perché mancano il link di `node_modules` e i file generati da `cap sync` (limite del checkout, non del codice) |
+| Long-run 7 carriere | non rieseguito (nessuna modifica al motore di simulazione; il cambio radicale promosso è fuori dal ciclo settimanale) |
+
+## Build
+* **Android** `it.matteobianchi.politicando2026`: AAB `android/app/build/outputs/bundle/release/app-release.aab`, **versionCode 10 / versionName 1.0.9**, 20.962.863 byte, `jar verified`, firma originale (SHA-256 del certificato `BC:E5:36:B3:6B:0E:CA:4D:13:73:74:34:8F:87:1D:5F:B5:F9:EC:77:5F:5D:1C:33:A3:5C:23:3A:05:A9:91:02`), manifest unito con versionCode 10 / 1.0.9, **SHA-256 AAB `5fc9a8a7c27d23b08ff753f0467d832b47bd267b27f58f13200f5b8389cf0458`**. Non caricato su Google Play. **Verificato su dispositivo: no.**
+* **iOS** `it.politicando2026.app`: archivio Release compilato (`xcodebuild archive`, Xcode 27.2, Appodeal 4.4.1 e StackConsentManager/UMP inclusi) ed esportato in locale (`ios/build-release/export-20261205/App.ipa`, 22.047.307 byte, SHA-256 `aa2ca6ba5c5e5f31bc541f2b367470009536f8d9fbd4d69a9226e5e284d5a8e5`), firmato **Apple Distribution (team 29HKABRSNK)**, `codesign --verify` ok. Versione **1.0.4 (6)**: non cambiata perché il controllo `check-app-identity` del titolare la fissa e da qui non è verificabile quale build sia già su App Store Connect (esistono archivi locali 1.0.4 (5) e (6)): **se la 6 è già stata caricata, va alzata a 7 (o 1.0.5) in `project.pbxproj` e in `check-app-identity.mjs`**. Non caricato. **Verificato su dispositivo/simulatore (banner, interstitial, rewarded, MREC): no.**
+
+## Git e Worker TEST
+* Commit `a93cf3a6` su `feature/inmobi-integrazione` (spinto senza force). Contiene anche, per decisione del proprietario, il lavoro iOS/Appodeal 1.0.4 che prima era solo locale: plugin Swift (identico al backup `docs/qa/backup-swift/…20261203-2300.bak`), `Package.swift`, privacy manifest, `Info.plist`, `ios.includePlugins`, configurazioni SKAdNetwork, script di prova iOS.
+* Worker **`politicando-test`** ridistribuito: Current Version ID **`96190f7e-8066-42df-aecc-677ee66c7915`** (database, KV, R2, password e segreti invariati; variabili `TRANSLATE_*` non segrete mantenute). Nessun deploy di produzione.
+
+## Stato per piattaforma (onesto)
+| Voce | Implementato | Testato | API reale | Compilato | Dispositivo | Blocco esterno |
+|---|---|---|---|---|---|---|
+| Billing Android / iOS (catalogo, prezzi dallo store, entitlement, Worker di verifica) | sì | sì (`check-billing-*`) | no | AAB/IPA sì | no | prodotti e credenziali negli store; `BILLING_PURCHASES_ENABLED` di produzione non verificabile da qui (file `true`, dashboard `false`, TEST assente): non attivato |
+| Appodeal Android (4 formati, Ad-Free) | sì | sì | no | sì | no | prova con annunci di prova su telefono |
+| Appodeal iOS (4 formati, MREC) | sì | sì (statico) | no | sì (archivio Release) | no | prova su simulatore/dispositivo con annunci di prova |
+| DeepL (fr/es/ru solo via Worker; en dizionario + DeepL) | sì | sì (simulato) | **no** | – | no | prova reale: serve la password del TEST |
+
+## Azioni del titolare (solo quelle necessarie)
+1. **Verifica del TEST e prova DeepL reale**: `npm run verify:test-deploy` con la password del TEST; poi, dal gioco TEST, scegliere Français / Español / Русский e controllare una schermata.
+2. **iOS**: confermare su App Store Connect quale build è già caricata; se la 6 è usata, alzare versione/build (vedi sopra), rifare `xcodebuild archive` + export e caricare con Transporter.
+3. **Android**: controllare in Play Console il codice di versione più alto già usato (se supera 10, alzare); caricare l'AAB in un test interno.
+4. **Prove su dispositivo** con annunci di prova: banner, MREC, interstitial, rewarded, Ad-Free su Android e iOS.
+5. **Store**: Play Console (prodotti, base plan, service account, RTDN) e App Store Connect (prodotti, chiave IAP, Notifiche V2, accordo Paid Applications) come in `docs/acquisti-in-app.md`; poi impostare `BILLING_PURCHASES_ENABLED` e le credenziali solo nei Secret/variabili del Worker.
