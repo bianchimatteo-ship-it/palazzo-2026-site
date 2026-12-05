@@ -28,6 +28,12 @@ const CASES = [
   ['Come aumentare i fondi?', 'fondi'], ['How can I raise funds?', 'fondi'], ['Come faccio una raccolta fondi?', 'fondi'],
   ['Cos’è il capitale politico?', 'capitale'], ['How do I earn political capital?', 'capitale'],
   ['Come mi dimetto da un incarico?', 'dimissioni'], ['How do I resign?', 'dimissioni'],
+  ['Come do una direttiva di voto al mio gruppo?', 'direttiva'], ['Sono il capogruppo: posso dare un’indicazione di voto?', 'direttiva'], ['How does the group leader directive work?', 'direttiva'],
+  ['Cosa succede se mi schiero con un’area del partito?', 'correnti'], ['Come funzionano le correnti del partito?', 'correnti'], ['What are the party factions?', 'correnti'],
+  ['Come si negozia un trattato con un altro Paese?', 'diplomazia'], ['Come funziona la politica estera?', 'diplomazia'], ['How do treaties work?', 'diplomazia'],
+  ['Cos’è una rivoluzione nel gioco?', 'rottura'], ['Come funzionano gli scioperi generali e la crisi costituzionale?', 'rottura'], ['What is the radical change mechanic?', 'rottura'],
+  ['Dove leggo il giornale della settimana?', 'giornale'], ['What is the weekly report?', 'giornale'],
+  ['Come tolgo la pubblicità dal gioco?', 'negozio'], ['How do I restore my purchases?', 'negozio'],
   ['come funziona la notte elettorale', 'notte'], ['What is election night?', 'notte'],
   ['Come cambio la lingua?', 'impostazioni'], ['Come salvo la partita?', 'salvataggi'], ['Come cambio avatar?', 'avatar'], ['Dov’è il tutorial?', 'guida'],
   // vague, ambiguous and off-topic: never a random answer

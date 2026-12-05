@@ -49,3 +49,17 @@ Rimborso: un credito non consegnato viene annullato; uno già consegnato non vie
 - Accordo «Paid Applications», dati fiscali e bancari; capability In-App Purchase sull'App ID; prodotti allegati alla versione per la revisione.
 **Google Play Console:** prodotto in abbonamento `politicando_adfree` con base plan `weekly` 0,69 €, `monthly` 1,49 €, `six-months` 4,99 €, `yearly` 8,99 €; prodotti singoli `politicando_funds_6000` 0,99 €, `_15000` 1,99 €, `_40000` 3,99 €, `_100000` 6,99 €, `politicando_archive_plus` 1,49 €, `politicando_wardrobe_presidential` 1,99 €, `politicando_accessories` 0,99 €; service account, Pub/Sub RTDN, profilo commerciante. Nulla di questo è stato verificato né creato.
 **Legale/commerciale (bloccante per attivare i pagamenti):** titolarità commerciale, profilo commerciante, contratti, informazioni fiscali e coordinate bancarie; Privacy Policy e Termini con gli acquisti in-app. `BILLING_PURCHASES_ENABLED` resta `false`.
+
+## Il flag `BILLING_PURCHASES_ENABLED`: tre valori che non coincidono (5/12/2026)
+| Dove | Valore | Fonte |
+|---|---|---|
+| `wrangler.jsonc` (Worker di produzione, nel repository) | `"true"` | file; istruzione del titolare del 2/12/2026 |
+| Cruscotto Cloudflare, Worker di **produzione** | `false` | riferito dal titolare; **non verificabile da qui** (nessun accesso al cruscotto) |
+| Worker **TEST** (`wrangler.test.jsonc`) | **non presente** nel file né visibile dal cruscotto | il TEST non dichiara la variabile: vale il predefinito del codice (chiuso: solo il testo esatto `"true"` apre gli acquisti) |
+
+Come si legge: una distribuzione di produzione riscrive le variabili dichiarate nel file (quindi porterebbe il flag a `"true"`); `--keep-vars` conserva soltanto quelle del cruscotto che il file non dichiara. Il valore realmente attivo oggi va letto dal cruscotto, che da qui non è consultabile. **Non è stata fatta nessuna modifica alla produzione.** Per allinearli decide il titolare: o si corregge il file a `"false"` (negozio chiuso ai pagamenti, coerente con il cruscotto) o si accende il cruscotto dopo aver creato i prodotti su Play Console. Finché mancano prodotti e credenziali, in ogni caso nessun acquisto viene verificato né accreditato (fail closed). Il TEST non ha la variabile: gli acquisti di prova richiedono di aggiungerla **solo** a `wrangler.test.jsonc` (`"BILLING_PURCHASES_ENABLED": "true"`) quando il titolare lo decide.
+
+## Prezzi, ripristino e diritti: cosa è verificato (5/12/2026)
+* **Prezzi**: mai nel codice. Android legge `ProductDetails` di Google Play; iOS legge `displayPrice` di StoreKit 2; senza prezzo il negozio scrive «Prezzo non disponibile» (`check:billing-client`, `check:billing-storekit`, `check:billing-catalog`). I prezzi «desiderati» scritti qui sopra sono solo l'impostazione da fare su Play Console / App Store Connect.
+* **Catalogo e identificativi**: invariati, nessun prodotto duplicato. Il bundle presidenziale concede `wardrobe_presidential` e `accessories`; Ad-Free concede `adfree` e disattiva banner, interstitial e MREC.
+* **Acquisto, verifica server, ripristino, diritti, rimborso e sovrapposizioni** (acquisto singolo + abbonamento + bundle): `check:billing-worker` e `check:billing-apple` (verifica lato server con credenziali simulate, diritto attivo finché almeno un acquisto valido lo concede, revoca al rimborso). **Nessun acquisto reale** è stato fatto e nessun prodotto è stato creato negli store.

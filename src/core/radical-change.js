@@ -1,0 +1,165 @@
+// «Rottura»: the rare, hard episode in which a country in deep trouble is pushed to the edge of a radical change (general strikes, a constitutional crisis, a break with the order that was).
+// It is a simulation of the whole system, not of any real party or person, and it is never a shortcut to power: every way out has a price, the quiet way is slow, the loud ways can fail, and the
+// rarest outcome (a true break) leaves the country weaker for years. Pure engine (no store, no DOM): the same inputs give the same outputs, and a save without it starts quiet.
+import { DATA_SOURCES } from '../data/schema.js?v=20261126-3';
+import { seededRandom } from './vote-engine.js?v=20261126-3';
+
+const SIM = DATA_SOURCES.SIMULATION;
+const clamp = (value, low = 0, high = 100) => Math.max(low, Math.min(high, value));
+const round1 = value => Math.round(value * 10) / 10;
+
+export const RADICAL_RULES = Object.freeze({
+  hot: 68,               // pressure from which the weeks count
+  hotWeeks: 10,          // consecutive hot weeks before an episode can start
+  weeklyChance: 0.035,   // chance per week once the conditions hold (deterministic roll)
+  cooldownWeeks: 156,    // after an episode (three years)
+  strikeWeeks: 3,        // the strikes last this long before the constitutional crisis
+  crisisWeeks: 4,        // the crisis waits this long for an answer, then it resolves by itself (badly)
+  capital: 3,            // political capital that a decision costs
+  ease: 48,              // pressure under which an episode in its first phase dies down
+  source: SIM
+});
+
+// The ways out. `needs` says who can choose (the Prime Minister or the President, otherwise the answer comes from the simulated actors).
+export const RADICAL_ANSWERS = Object.freeze({
+  dialogo: { label: 'Aprire un tavolo di mediazione', detail: 'Sindacati, opposizioni e movimenti al tavolo: se regge, la tensione cala senza strappi; se non regge, si perde tempo e credibilità.', cost: RADICAL_RULES.capital },
+  riforma: { label: 'Offrire una riforma concordata', detail: 'Una riforma costituzionale o sociale negoziata: raffredda il Paese e rafforza la legittimità, ma costa ai conti e divide la maggioranza.', cost: RADICAL_RULES.capital },
+  repressione: { label: 'Ristabilire l’ordine con la forza', detail: 'Calma subito le piazze ma brucia legittimità e fiducia: se fallisce, la rottura diventa più probabile.', cost: 1 },
+  elezioni: { label: 'Restituire la parola agli elettori', detail: 'Si apre una crisi di governo e si va verso nuove elezioni: la piazza si ferma, il governo no.', cost: 1 },
+  attendere: { label: 'Aspettare che passi', detail: 'Nessun costo adesso; se la pressione resta alta, la crisi si risolve da sola e quasi mai bene.', cost: 0 }
+});
+
+export const OUTCOMES = Object.freeze({
+  rientrata: { label: 'Tensione rientrata', tone: 'good', detail: 'La pressione è scesa prima che la crisi si aprisse.' },
+  mediazione: { label: 'Mediazione riuscita', tone: 'good', detail: 'Il tavolo ha tenuto: nessuno ha vinto del tutto, nessuno è stato umiliato.' },
+  'riforma-concordata': { label: 'Riforma concordata', tone: 'good', detail: 'Una riforma negoziata chiude la crisi, a spese dei conti.' },
+  'elezioni-anticipate': { label: 'Elezioni anticipate', tone: 'neutral', detail: 'Il governo cade e il Paese torna alle urne.' },
+  'ordine-ristabilito': { label: 'Ordine ristabilito', tone: 'bad', detail: 'Le piazze si svuotano, la ferita resta aperta.' },
+  'governo-di-emergenza': { label: 'Governo di emergenza', tone: 'bad', detail: 'Nessuna risposta: la crisi si chiude con un esecutivo di emergenza e meno fiducia nelle istituzioni.' },
+  rottura: { label: 'Rottura costituzionale', tone: 'bad', detail: 'La transizione è traumatica: il sistema ne esce più debole, per anni.' }
+});
+
+export function createRadical({ date = null, week = 0 } = {}) {
+  return { version: 1, source: SIM, createdAt: date, week, pressure: 25, hotWeeks: 0, legitimacy: 60, cooldownUntil: 0, episode: null, history: [] };
+}
+const normalize = radical => radical && radical.version === 1 ? radical : null;
+
+// How hard the country is pushed, 0–100, from what the simulation already keeps: mood, trust, work, prices, the stability of the Government and its approval.
+export function pressureTarget({ satisfaction = 55, trust = 50, unemployment = 8, inflation = 2, stability = 60, approval = null } = {}) {
+  const mood = Math.max(0, 55 - satisfaction) * 1.25;
+  const faith = Math.max(0, 48 - trust) * 0.9;
+  const work = Math.max(0, unemployment - 9) * 3;
+  const prices = Math.max(0, inflation - 4) * 4;
+  const weak = Math.max(0, 45 - stability) * 0.6;
+  const unpopular = approval === null ? 0 : Math.max(0, 38 - approval) * 0.5;
+  return round1(clamp(mood + faith + work + prices + weak + unpopular, 0, 100));
+}
+
+const effects = (values = {}) => ({ stability: 0, satisfaction: 0, trust: 0, growth: 0, deficit: 0, governmentCrisis: false, ...values });
+const note = (radical, date, text, kind = 'rottura') => ({ ...radical, history: [...radical.history, { date, week: radical.week, text, kind }].slice(-30) });
+
+// What each outcome leaves behind (weekly pushes are applied once, at the resolution; a `rottura` also freezes the legitimacy for a long time).
+const OUTCOME_EFFECTS = Object.freeze({
+  rientrata: effects({ satisfaction: 0.4 }),
+  mediazione: effects({ stability: 4, satisfaction: 1, trust: 2 }),
+  'riforma-concordata': effects({ stability: 3, satisfaction: 2, trust: 4, deficit: 0.35, growth: -0.05 }),
+  'elezioni-anticipate': effects({ stability: -10, trust: 1, governmentCrisis: true }),
+  'ordine-ristabilito': effects({ stability: 6, satisfaction: -2, trust: -6 }),
+  'governo-di-emergenza': effects({ stability: -8, satisfaction: -1.5, trust: -3, governmentCrisis: true }),
+  rottura: effects({ stability: -25, satisfaction: -4, trust: -10, growth: -0.4, deficit: 0.6, governmentCrisis: true })
+});
+const LEGITIMACY = Object.freeze({ rientrata: 3, mediazione: 6, 'riforma-concordata': 12, 'elezioni-anticipate': 4, 'ordine-ristabilito': -14, 'governo-di-emergenza': -8, rottura: -35 });
+
+function resolve(radical, outcome, { date, week }) {
+  const spec = OUTCOMES[outcome];
+  const hadEpisode = radical.episode;
+  const next = note({
+    ...radical,
+    week,
+    legitimacy: clamp(radical.legitimacy + (LEGITIMACY[outcome] ?? 0)),
+    pressure: outcome === 'rottura' ? clamp(radical.pressure - 10) : clamp(radical.pressure - (outcome === 'ordine-ristabilito' ? 12 : 22)),
+    hotWeeks: 0,
+    cooldownUntil: week + RADICAL_RULES.cooldownWeeks * (outcome === 'rottura' ? 1.5 : 1),
+    episode: null
+  }, date, `${spec.label}${hadEpisode ? `: ${spec.detail}` : ''}`, outcome);
+  return { radical: next, effects: OUTCOME_EFFECTS[outcome], outcome, line: `${spec.label}. ${spec.detail}` };
+}
+
+// One week: the pressure follows the conditions (it moves 15 % of the way, never jumps), the hot weeks are counted, and an episode may start, go from the strikes to the crisis and, if nobody answers, resolve badly.
+export function advanceRadical(input, { date, week = 0, conditions = {}, rand = Math.random, playerDecides = false } = {}) {
+  let radical = normalize(input);
+  if (!radical) return { radical: input, lines: [], effects: effects(), event: null };
+  const lines = [];
+  let out = effects();
+  let event = null;
+  const target = pressureTarget(conditions);
+  radical = { ...radical, week, pressure: round1(clamp(radical.pressure + (target - radical.pressure) * 0.15)), legitimacy: round1(clamp(radical.legitimacy + (60 - radical.legitimacy) * 0.01)) };
+  radical.hotWeeks = radical.pressure >= RADICAL_RULES.hot ? radical.hotWeeks + 1 : Math.max(0, radical.hotWeeks - 2);
+  const episode = radical.episode;
+  if (!episode) {
+    const open = radical.hotWeeks >= RADICAL_RULES.hotWeeks && week >= radical.cooldownUntil && rand() < RADICAL_RULES.weeklyChance * (1 + (60 - radical.legitimacy) / 100);
+    if (open) {
+      radical = note({ ...radical, episode: { id: `rottura-${week}`, phase: 'scioperi', since: week, phaseSince: week, answered: null } }, date, 'Scioperi generali e piazze piene: il Paese è sull’orlo.');
+      lines.push('Scioperi generali e piazze piene: la pressione sul sistema è al massimo.');
+      out = effects({ stability: -4, satisfaction: -0.6, growth: -0.06 });
+      event = { kind: 'apertura', phase: 'scioperi' };
+    }
+    return { radical, lines, effects: out, event };
+  }
+  const phaseWeeks = week - episode.phaseSince;
+  if (episode.phase === 'scioperi') {
+    out = effects({ stability: -1.5, growth: -0.03 });
+    if (radical.pressure <= RADICAL_RULES.ease) {
+      const done = resolve(radical, 'rientrata', { date, week });
+      return { radical: done.radical, lines: [done.line], effects: done.effects, event: { kind: 'esito', outcome: 'rientrata' } };
+    }
+    if (phaseWeeks >= RADICAL_RULES.strikeWeeks) {
+      radical = note({ ...radical, episode: { ...episode, phase: 'crisi', phaseSince: week } }, date, 'Crisi costituzionale: le istituzioni sono chiamate a rispondere.');
+      lines.push('Dagli scioperi alla crisi costituzionale: serve una risposta.');
+      event = { kind: 'crisi', phase: 'crisi' };
+    }
+    return { radical, lines, effects: out, event };
+  }
+  // the constitutional crisis: the answer of the player (if the player is in a position to give it) or, once the wait is over, the answer of the simulated actors
+  out = effects({ stability: -1, satisfaction: -0.2 });
+  if (episode.answered) {
+    return { radical, lines, effects: out, event };
+  }
+  if (phaseWeeks >= RADICAL_RULES.crisisWeeks || (!playerDecides && phaseWeeks >= 1)) {
+    const by = rand();
+    const worst = radical.legitimacy < 25 && by < 0.2;
+    const outcome = worst ? 'rottura' : by < 0.45 && radical.legitimacy >= 45 ? 'mediazione' : by < 0.7 ? 'elezioni-anticipate' : 'governo-di-emergenza';
+    const done = resolve(radical, outcome, { date, week });
+    return { radical: done.radical, lines: [`${done.line}${playerDecides ? ' Nessuno ha risposto in tempo.' : ''}`], effects: done.effects, event: { kind: 'esito', outcome } };
+  }
+  return { radical, lines, effects: out, event };
+}
+
+// The answer of the player (Prime Minister or President). It costs capital, it never guarantees the result: the chance depends on the legitimacy of the system and on the pressure that remains.
+export function answerRadical(input, answer, { date, week = 0, rand = Math.random } = {}) {
+  const radical = normalize(input);
+  if (!radical?.episode || radical.episode.phase !== 'crisi') throw new Error('Non c’è una crisi di sistema che attenda una risposta.');
+  const spec = RADICAL_ANSWERS[answer];
+  if (!spec) throw new Error('Scegli una risposta alla crisi.');
+  const legitimacy = radical.legitimacy, calm = 100 - radical.pressure;
+  const roll = rand();
+  let outcome;
+  if (answer === 'dialogo') outcome = roll < clamp(0.25 + legitimacy / 200 + calm / 400, 0.15, 0.75) ? 'mediazione' : roll > 0.93 && legitimacy < 30 ? 'rottura' : 'governo-di-emergenza';
+  else if (answer === 'riforma') outcome = roll < clamp(0.35 + legitimacy / 250 + calm / 500, 0.25, 0.8) ? 'riforma-concordata' : 'elezioni-anticipate';
+  else if (answer === 'repressione') outcome = roll < clamp(0.55 - Math.max(0, radical.pressure - 70) / 200, 0.3, 0.6) ? 'ordine-ristabilito' : legitimacy < 40 ? 'rottura' : 'governo-di-emergenza';
+  else if (answer === 'elezioni') outcome = 'elezioni-anticipate';
+  else { // attendere: the crisis stays open one more week; it resolves by itself at the end of the wait
+    return { radical: note({ ...radical, week, episode: { ...radical.episode, answered: null } }, date, 'Si aspetta che passi.'), effects: effects(), outcome: null, line: 'Si aspetta: la crisi resta aperta.', cost: 0 };
+  }
+  const done = resolve(radical, outcome, { date, week });
+  return { ...done, cost: spec.cost, line: `${spec.label}: ${done.line}` };
+}
+
+export function radicalView(input) {
+  const radical = normalize(input);
+  if (!radical) return null;
+  const level = radical.pressure >= 80 ? 'estrema' : radical.pressure >= RADICAL_RULES.hot ? 'alta' : radical.pressure >= 45 ? 'in aumento' : 'bassa';
+  return { ...radical, level, hot: radical.pressure >= RADICAL_RULES.hot, canStart: radical.hotWeeks >= RADICAL_RULES.hotWeeks, answers: radical.episode?.phase === 'crisi' ? Object.entries(RADICAL_ANSWERS).map(([id, item]) => ({ id, ...item })) : [], rules: RADICAL_RULES, source: SIM };
+}
+
+export const radicalDeterministic = (seed, week) => seededRandom(`${seed}|${week}|rottura`);

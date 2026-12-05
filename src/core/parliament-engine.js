@@ -554,7 +554,8 @@ export const DIRECTIVE_CHOICES = Object.freeze(['favorevole', 'contrario', 'aste
 export const directiveKey = (kind, targetId) => `${kind}:${targetId}`;
 export const directiveOf = (parliament, kind, targetId) => {
   const item = parliament?.directives?.[directiveKey(kind, targetId)];
-  return item && item.groupId === parliament?.player?.groupId && DIRECTIVE_CHOICES.includes(item.choice) && item.choice !== 'nessuna' ? item : null;
+  // only the leader of the player's group counts: a directive left in a save by someone who no longer leads (or never did) is ignored
+  return item && parliament?.player?.leadsGroup && item.groupId === parliament?.player?.groupId && DIRECTIVE_CHOICES.includes(item.choice) && item.choice !== 'nessuna' ? item : null;
 };
 export function groupDirectiveEffect({ yes, no, abstain, directive, cohesion = 62, discipline = 50, relation = 50 }) {
   const seats = yes + no + abstain;
@@ -577,6 +578,7 @@ export function setGroupDirective(parliament, { kind, targetId, choice }) {
   if (!['law', 'confidence'].includes(kind)) throw new Error('La direttiva riguarda una legge o un voto di fiducia.');
   if (!DIRECTIVE_CHOICES.includes(choice)) throw new Error('Direttiva non valida.');
   if (!parliament?.player?.groupId) throw new Error('Serve un seggio con un gruppo parlamentare.');
+  if (!parliament.player.leadsGroup) throw new Error('Solo il capogruppo può dare una direttiva di voto al gruppo parlamentare.');
   if (kind === 'confidence' && (!parliament.government || parliament.government.id !== targetId)) throw new Error('Questa direttiva riguarda un altro governo o è scaduta.');
   const directives = { ...(parliament.directives ?? {}) };
   if (choice === 'nessuna') delete directives[directiveKey(kind, targetId)];

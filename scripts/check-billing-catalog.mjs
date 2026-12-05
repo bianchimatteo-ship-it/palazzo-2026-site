@@ -17,7 +17,7 @@ ok('Ad-Free is the only subscription, with four base plans', () => {
   assert.deepEqual(AD_FREE.basePlans.map(p => p.period), ['P1W', 'P1M', 'P6M', 'P1Y']);
   assert.equal(getProduct('politicando_adfree').basePlans, AD_FREE.basePlans);
 });
-ok('Ad-Free keeps the voluntary rewarded videos', () => { const e = getProduct('politicando_adfree').effect; assert.deepEqual([...e.disables], ['banner', 'interstitial']); assert.deepEqual([...e.keeps], ['rewarded']); });
+ok('Ad-Free keeps the voluntary rewarded videos', () => { const e = getProduct('politicando_adfree').effect; assert.deepEqual([...e.disables], ['banner', 'interstitial', 'mrec']); assert.deepEqual([...e.keeps], ['rewarded']); });
 ok('funds packs are consumable with the exact amounts', () => {
   assert.deepEqual(productsOfKind(KIND.CONSUMABLE).map(p => p.id), [...FUNDS_PRODUCT_IDS]);
   assert.deepEqual(FUNDS_PRODUCT_IDS.map(fundsAmount), [6000, 15000, 40000, 100000]);

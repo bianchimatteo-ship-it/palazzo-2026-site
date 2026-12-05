@@ -7,6 +7,7 @@ import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rul
 import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261126-3';
 import { actualTurnout } from './electorate.js?v=20261126-3';
 import { uniqueId } from './ids.js?v=20261126-3';
+import { identityOf } from './identity.js?v=20261126-3';
 import { advanceDays, formatDate } from './time.js?v=20261126-3';
 import { axisOf, nationalShares } from './world-engine.js?v=20261126-3';
 import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261126-3';
@@ -925,7 +926,7 @@ export function electedGovernment(parliament, { majority, number, date, formedBy
   const again = (next.pastGovernments ?? []).filter(item => item.legislature === number && String(item.name ?? '').startsWith(base)).length;
   const name = `${base}${['', ' bis', ' ter', ' quater'][again] ?? ` (${again + 1}º)`} · ${legislatureLabel(number)}`;
   next.government = {
-    id: `governo-leg${number}-${date}`, name, status: 'awaiting-confidence', formedBy, primeMinister: formedBy === 'player' ? null : 'simulato', premierLabel: premierLabel ?? (majority.kind === 'governo-del-presidente' ? 'Presidente del Consiglio tecnico (simulato)' : `Presidente del Consiglio (simulato) di ${leaderLabel ?? 'area di maggioranza'}`),
+    id: `governo-leg${number}-${date}`, name, status: 'awaiting-confidence', formedBy, primeMinister: formedBy === 'player' ? null : 'simulato', premierLabel: premierLabel ?? (majority.kind === 'governo-del-presidente' ? `${identityOf(`premier|${number}|${date}|tecnico`).displayName} · Presidente del Consiglio tecnico` : `${identityOf(`premier|${number}|${date}|${leaderLabel ?? ''}`).displayName} · Presidente del Consiglio · ${leaderLabel ?? 'area di maggioranza'}`),
     premierGroupId, coalitionGroupIds: groupIds, supportingGroupIds: supportIds, ministers, partners, confidenceVotes: [], crisisSeverity: 0, program: null, agenda: [],
     stability: 55, proposedAt: date, legislature: number, majorityKind: majority.kind, majorityPartyIds: majority.partyIds, source: SIM
   };

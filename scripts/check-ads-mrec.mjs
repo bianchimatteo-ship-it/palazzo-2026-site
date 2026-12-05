@@ -10,9 +10,9 @@ const cfg = await mod('src/data/ads-config.js');
 let n = 0; const ok = name => { n++; console.log(`  ok  ${name}`); };
 
 // ---- configuration ----
-assert.deepEqual({ ...cfg.APPODEAL_BANNER }, { delayMs: 10_000, minGapMs: 75_000, maxSessionMs: 60_000 }); ok('banner: 10 s after the page opened, 75 s between sessions, 60 s at most');
+assert.deepEqual({ ...cfg.APPODEAL_BANNER }, { delayMs: 0, minGapMs: 75_000, maxSessionMs: 60_000 }); ok('banner: requested at once when the page opens (no delay), 75 s between sessions, 60 s at most');
 assert.ok(cfg.APPODEAL_BANNER_PAGES.length >= 5 && cfg.APPODEAL_BANNER_PAGES.includes('panoramica')); for (const page of cfg.APPODEAL_MREC_PAGES) assert.ok(!cfg.APPODEAL_BANNER_PAGES.includes(page), 'a page has the banner OR the MREC'); ok('the banner reaches more secondary pages; a page never carries both formats');
-assert.deepEqual([...cfg.APPODEAL_MREC_PAGES], ['notizie', 'archivio', 'finanze']); assert.ok(cfg.APPODEAL_MREC.delayMs >= 10_000 && cfg.APPODEAL_MREC.minGapMs >= 60_000 && cfg.APPODEAL_MREC.perDay <= 30); ok('MREC only on Notizie, Archivio, Finanze, with a delay, a pause and a daily ceiling');
+assert.deepEqual([...cfg.APPODEAL_MREC_PAGES], ['notizie', 'archivio', 'finanze']); assert.ok(cfg.APPODEAL_MREC.delayMs === 0 && cfg.APPODEAL_MREC.minGapMs >= 60_000 && cfg.APPODEAL_MREC.perDay <= 30); ok('MREC only on Notizie, Archivio, Finanze, requested at once, with a pause and a daily ceiling');
 for (const platform of ['android', 'ios']) { const r = cfg.resolveAppodeal(null, 'test', platform); assert.equal(r.mrec.enabled, true); assert.equal(cfg.resolveAppodeal({ appodeal: { mrec: { enabled: false } } }, 'test', platform).mrec.enabled, false); assert.equal(cfg.resolveAppodeal(null, 'off', platform).mrec.enabled, false); } ok('MREC: on in test on both platforms, switchable off remotely, off when ads are off (no new placement id: the provider uses the app key)');
 
 // ---- the manager ----
@@ -26,8 +26,7 @@ const tick = ms => { clock.t += ms; };
 
 { const a = makeAdapter(), log = [], m = make(a), slot = slotOf(log);
   assert.equal(await m.syncMrec({ page: 'panoramica', slot }), false); assert.deepEqual(a.calls, []); ok('MREC: never on a page that is not on the list');
-  assert.equal(await m.syncMrec({ page: 'notizie', slot }), false); assert.deepEqual(a.calls, []); ok('MREC: not at once, the page must have been open for 10 s');
-  tick(10_500); assert.equal(await m.syncMrec({ page: 'notizie', slot }), true); assert.deepEqual(a.calls.map(c => Array.isArray(c) ? c[0] : c), ['prepare', 'show']); assert.deepEqual(log, ['open']); assert.deepEqual(a.calls[1][1], { x: 10, y: 400, width: 300, height: 250, visible: true }); ok('MREC: after the delay the provider is asked FIRST, then the page opens the space, then the view goes exactly there');
+  assert.equal(await m.syncMrec({ page: 'notizie', slot }), true); assert.deepEqual(a.calls.map(c => Array.isArray(c) ? c[0] : c), ['prepare', 'show']); assert.deepEqual(log, ['open']); assert.deepEqual(a.calls[1][1], { x: 10, y: 400, width: 300, height: 250, visible: true }); ok('MREC: requested at once when the page opens: the provider is asked FIRST, then the page opens the space, then the view goes exactly there');
   tick(1000); await m.syncMrec({ page: 'notizie', slot }); assert.equal(a.calls.at(-1)[0], 'move'); ok('MREC: it follows the page (move), one request per session');
   assert.equal(a.calls.filter(c => c === 'prepare').length, 1);
   tick(1000); assert.equal(await m.syncMrec({ page: 'archivio', slot }), false); assert.ok(a.calls.includes('hide') && log.includes('close')); ok('MREC: changing page takes it away and closes the space');
@@ -58,11 +57,11 @@ const tick = ms => { clock.t += ms; };
   await m.syncBanner({ page: 'panoramica' }); assert.equal(a.banners, 0); tick(10_500); await m.syncBanner({ page: 'panoramica' }); assert.equal(a.banners, 1); ok('banner: shown 10 s after the page opened, not before');
   const b = makeAdapter(), n2 = createAdsManager({ adapter: b, storage: null, now: () => clock.t, pages: ['panoramica', 'politici'], bannerDelayMs: 10_000 }); await n2.syncBanner({ page: 'panoramica' }); tick(6_000); await n2.syncBanner({ page: 'politici' }); tick(6_000); await n2.syncBanner({ page: 'politici' }); assert.equal(b.banners, 0); ok('banner: the 10 s restart on another page');
 }
-// ---- interstitial every 4-6 weeks ----
+// ---- interstitial every 5-7 weeks (6 on average) ----
 { const seen = []; for (let seed = 0; seed < 60; seed++) { let r = seed / 60; const a = makeAdapter(), m = createAdsManager({ adapter: a, storage: null, now: () => clock.t, policy: { ...cfg.APPODEAL_INTERSTITIAL, minGapMs: 0 }, random: () => (r = (r + 0.381966) % 1) });
-    let weeks = 0; for (let w = 1; w <= 8 && a.shown === 0; w++) { tick(400_000); weeks = w; await m.onWeekClosed({ game: { status: 'active' } }); } seen.push(weeks); }
-  assert.ok(seen.every(w => w >= 4 && w <= 6), `weeks ${[...new Set(seen)]}`); assert.ok(new Set(seen).size === 3); assert.ok(Math.abs(seen.reduce((x, y) => x + y, 0) / seen.length - 5) < 0.4); ok('interstitial: one every 4 to 6 weeks, 5 on average, drawn at random');
-  const a = makeAdapter(), m = createAdsManager({ adapter: a, storage: null, now: () => clock.t, policy: { ...cfg.APPODEAL_INTERSTITIAL }, random: () => 0 }); for (let w = 0; w < 4; w++) { tick(400_000); await m.onWeekClosed({ game: { status: 'active' } }); } assert.equal(a.shown, 1);
+    let weeks = 0; for (let w = 1; w <= 9 && a.shown === 0; w++) { tick(400_000); weeks = w; await m.onWeekClosed({ game: { status: 'active' } }); } seen.push(weeks); }
+  assert.ok(seen.every(w => w >= 5 && w <= 7), `weeks ${[...new Set(seen)]}`); assert.ok(new Set(seen).size === 3); assert.ok(Math.abs(seen.reduce((x, y) => x + y, 0) / seen.length - 6) < 0.4); ok('interstitial: one every 5 to 7 weeks, 6 on average, drawn at random');
+  const a = makeAdapter(), m = createAdsManager({ adapter: a, storage: null, now: () => clock.t, policy: { ...cfg.APPODEAL_INTERSTITIAL }, random: () => 0 }); for (let w = 0; w < 5; w++) { tick(400_000); await m.onWeekClosed({ game: { status: 'active' } }); } assert.equal(a.shown, 1);
   tick(100_000); for (let w = 0; w < 3; w++) await m.onWeekClosed({ game: { status: 'active' } }); assert.equal(a.shown, 1); ok('interstitial: never two close together');
 }
 // ---- the two native plugins ----

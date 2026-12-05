@@ -100,11 +100,16 @@ export function needsOf(env) {
 export const deeplHost = key => String(key).endsWith(':fx') ? 'https://api-free.deepl.com' : 'https://api.deepl.com';
 
 // One call to DeepL for a list of payloads. Never retried here.
-export async function callDeepL(env, payloads, fetchImpl = fetch) {
+// The languages the game can ask for (the source is always Italian): the DeepL code of each. English keeps its own cache keys (nothing already stored is lost); the others carry the language and the version
+// of the glossary (the terms of the game that must stay as they are) in the key, so a new glossary never serves old translations.
+export const TARGETS = Object.freeze({ en: 'EN-GB', fr: 'FR', es: 'ES', ru: 'RU' });
+export const GLOSSARY_VERSION = 'g1';
+export const targetOf = value => Object.hasOwn(TARGETS, value) ? value : value === undefined || value === null ? 'en' : null;
+export async function callDeepL(env, payloads, fetchImpl = fetch, target = 'en') {
   const response = await fetchImpl(`${deeplHost(env.TRANSLATE_API_KEY)}/v2/translate`, {
     method: 'POST', signal: AbortSignal.timeout?.(number(env.TRANSLATE_TIMEOUT_MS, 15000)),
     headers: { 'content-type': 'application/json', authorization: `DeepL-Auth-Key ${env.TRANSLATE_API_KEY}` },
-    body: JSON.stringify({ text: payloads, source_lang: 'IT', target_lang: 'EN-GB', tag_handling: 'xml', ignore_tags: ['x'], non_splitting_tags: ['x'], split_sentences: 'nonewlines', preserve_formatting: true })
+    body: JSON.stringify({ text: payloads, source_lang: 'IT', target_lang: TARGETS[target] ?? 'EN-GB', tag_handling: 'xml', ignore_tags: ['x'], non_splitting_tags: ['x'], split_sentences: 'nonewlines', preserve_formatting: true })
   });
   if (!response.ok) { const error = new Error(`deepl ${response.status}`); error.status = response.status; throw error; }
   const data = await response.json();
@@ -160,13 +165,13 @@ const hashOf = async text => hex(await crypto.subtle.digest('SHA-256', new TextE
 const cacheKey = hash => `tr:v2:deepl:${hash}`;
 
 // Translates templates: cache first, then (only for what is missing, claimed, reserved and within the limits) one batched call. Returns { translations: { template: english|null }, sent, spent }.
-export async function translateTemplates(env, templates, { fetchImpl = fetch, now = Date.now() } = {}) {
+export async function translateTemplates(env, templates, { fetchImpl = fetch, now = Date.now(), target = 'en' } = {}) {
   const store = env.TRANSLATION_CACHE ?? env.ADMIN_ARCHIVE, db = env.ACCOUNTS, limits = limitsOf(env);
   const translations = {};
   const missing = [];
   for (const template of [...new Set(templates)]) {
     if (!sendable(template)) { translations[template] = null; continue; }
-    const hash = await hashOf(template);
+    const hash = await hashOf(target === 'en' ? template : `${target}|${GLOSSARY_VERSION}\n${template}`);
     const hit = await store.get(cacheKey(hash));
     if (typeof hit === 'string') translations[template] = hit; else missing.push({ template, hash });
   }
@@ -181,7 +186,7 @@ export async function translateTemplates(env, templates, { fetchImpl = fetch, no
   const booked = await reserve(db, chars, limits, now);
   if (!booked.ok) { for (const item of claimed) translations[item.template] = null; return { translations, sent: 0, spent: 0, refused: booked.reason, until: booked.until }; }
   let answers;
-  try { answers = await callDeepL(env, claimed.map(item => item.payload), fetchImpl); }
+  try { answers = await callDeepL(env, claimed.map(item => item.payload), fetchImpl, target); }
   catch (error) {
     // quota, authorisation or a server in trouble: no new attempt for hours (456/403: quota or key; 429/5xx: a while)
     const status = Number(error.status ?? 0);
@@ -203,21 +208,23 @@ export async function handleTranslate(request, env, json, url, ensureSchema = as
   if (url.pathname === '/api/translate/status' && request.method === 'GET') {
     let usage = null;
     if (!needs.length) { try { await ensureSchema(env.ACCOUNTS); usage = await usageOf(env.ACCOUNTS, limits); } catch { usage = null; } }
-    return json(request, { ok: true, configured: needs.length === 0, provider: needs.length ? null : 'deepl', needs, limits, usage });
+    return json(request, { ok: true, configured: needs.length === 0, provider: needs.length ? null : 'deepl', targets: Object.keys(TARGETS), glossary: GLOSSARY_VERSION, needs, limits, usage });
   }
   if (url.pathname !== '/api/translate' || request.method !== 'POST') return json(request, { error: 'Richiesta non riconosciuta.' }, 404);
   if (needs.length) return json(request, { ok: false, configured: false, error: 'Traduzione automatica non configurata: i testi restano in italiano.', needs }, 503);
   let body;
   try { body = await request.json(); } catch { return json(request, { error: 'Richiesta non valida.' }, 400); }
+  const target = targetOf(body?.target);
+  if (!target) return json(request, { error: 'Lingua non supportata: it, en, fr, es, ru (l’italiano è la lingua di partenza).' }, 400);
   const templates = [...new Set(Array.isArray(body?.texts) ? body.texts : [])].filter(item => typeof item === 'string');
   if (!templates.length || templates.length > limits.texts) return json(request, { error: `Servono da 1 a ${limits.texts} testi.` }, 400);
   try {
     await ensureSchema(env.ACCOUNTS);
     const now = Date.now();
     if (!(await rateAllowed(env.ACCOUNTS, request.headers.get('cf-connecting-ip') ?? 'locale', limits, now))) return json(request, { ok: false, configured: true, error: 'Troppe richieste di traduzione: riprova tra poco.', limit: 'rate' }, 429);
-    const result = await translateTemplates(env, templates);
+    const result = await translateTemplates(env, templates, { target });
     if (result.refused && ['limite-giornaliero', 'limite-mensile', 'bloccato'].includes(result.refused)) return json(request, { ok: false, configured: true, error: 'Limite di traduzione automatica raggiunto: i testi nuovi restano in italiano.', limit: result.refused, translations: result.translations }, 429);
-    return json(request, { ok: true, configured: true, provider: 'deepl', translations: result.translations, refused: result.refused ?? null });
+    return json(request, { ok: true, configured: true, provider: 'deepl', target, translations: result.translations, refused: result.refused ?? null });
   } catch {
     // the counter (or the cache) did not answer: nothing was sent to DeepL
     return json(request, { ok: false, configured: true, error: 'Servizio di traduzione non disponibile: i testi restano in italiano.' }, 503);

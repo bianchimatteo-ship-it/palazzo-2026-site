@@ -29,6 +29,8 @@ try {
   const roster = readFileSync(join(root, 'src/core/seat-roster.js'), 'utf8');
   for (const match of roster.matchAll(/const (?:FIRST|LAST|MALE|FEMALE)[A-Z_]*NAMES = Object\.freeze\(\[([^\]]*)\]/g)) for (const name of match[1].matchAll(/'([^']+)'/g)) inventedNames.push(name[1]);
 } catch { /* the lists are optional: a missing one only makes the census stricter */ }
+// The countries of the simulated diplomacy are proper names whole («Paesi Bassi» must not be cut at the surname «Bassi» that the roster also uses).
+try { const diplomacy = await import(`../src/core/diplomacy-engine.js?v=${version}`); for (const country of diplomacy.COUNTRIES ?? []) if (country?.label) inventedNames.push(country.label); } catch { /* optional */ }
 const detector = createDetector({ pairs: bookPairs(), names: realProperNames([...SAMPLE_VALUES, ...inventedNames]) });
 
 const dirs = ['src', 'src/ui', 'src/core', 'src/data', 'src/data/simulation', 'src/data/repositories'];

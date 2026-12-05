@@ -1,4 +1,4 @@
-import { activeMinisters, canManageParliament, CHAMBERS, CONTEST_COST, CONTEST_WINDOW_DAYS, GOVERNMENT_POST_REQUIREMENTS, governingGroupIds, governmentPostProblems, MINISTERIAL_PORTFOLIOS, nextParliamentaryRole, parliamentGroupFacts, playerInMajority } from '../core/parliament-engine.js?v=20261126-3';
+import { activeMinisters, canManageParliament, CHAMBERS, CONTEST_COST, CONTEST_WINDOW_DAYS, GOVERNMENT_POST_REQUIREMENTS, governingGroupIds, governmentPostProblems, groupDirectiveEffect, MINISTERIAL_PORTFOLIOS, nextParliamentaryRole, parliamentGroupFacts, playerInMajority } from '../core/parliament-engine.js?v=20261126-3';
 import { amendmentOdds, forecastVote, LAW_SPONSORS, openVotesOf, PLAYER_VOTE_CHOICES, statuteContent } from '../core/lawmaking-engine.js?v=20261126-3';
 import { formatDate } from '../core/time.js?v=20261126-3';
 import { isEnglish } from '../core/i18n.js?v=20261126-3';
@@ -15,7 +15,7 @@ import { artTile, glyph, LAW_ICONS } from './visuals.js?v=20261126-3';
 import { measureDesign, projectLaw } from '../core/society-engine.js?v=20261126-3';
 import { dossierPanel } from './dossier-view.js?v=20261126-3';
 import { ministryPanel } from './ministry-view.js?v=20261126-3';
-import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261126-3';
+import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, radicalPanel, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261126-3';
 import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261126-3';
 import { avatarOf } from '../core/avatar.js?v=20261126-3';
 import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261126-3';
@@ -174,14 +174,31 @@ function cabinetLife(parliament, government) {
   const life = entries.length ? '<ul class="cabinet-life">' + entries.map(entry => '<li class="cabinet-' + esc(entry.type) + '"><time>' + esc(entry.date) + '</time> ' + esc(entry.text) + '</li>').join('') + '</ul>' : '';
   return program || life ? '<div class="cabinet-panel">' + program + (life ? '<span class="section-kicker">VITA DEL GOVERNO</span>' + life : '') + '</div>' : '';
 }
+const directiveRow = (parliament, vote) => {
+  const row = parliament.player?.leadsGroup ? vote.byGroup?.find(item => item.groupId === parliament.player.groupId)?.directive : null;
+  return row ? '<span data-directive-result>Direttiva del capogruppo: ' + row.follow + ' seguono la direttiva, ' + row.dissent + ' dissentono</span>' : '';
+};
 const DIRECTIVE_LABELS = { favorevole: 'A favore', contrario: 'Contro', astenuto: 'Astensione', nessuna: 'Nessuna indicazione' };
 // The directive of the group leader: four choices, and (once the vote is held) how many members followed it and how many did not.
+// What the leader can expect from the group: the share of the members who would move to the indication (cohesion of the group, discipline of the party, relations inside it); the rest votes on its own.
+function directiveForecast(parliament) {
+  const gid = parliament.player?.groupId;
+  const group = parliament.groups?.find?.(item => item.id === gid);
+  const seats = parliament.chambers?.[parliament.player?.chamber]?.groups?.find?.(item => item.groupId === gid)?.simulatedSeats ?? group?.seats ?? 0;
+  const cohesion = group?.cohesion ?? 62, discipline = parliament.careerStanding?.partySupport ?? 50, relation = parliament.relations?.[gid]?.value ?? 50;
+  const { adherence } = groupDirectiveEffect({ yes: 0, no: Math.max(1, seats), abstain: 0, directive: 'favorevole', cohesion, discipline, relation });
+  return { adherence, percent: Math.round(adherence * 100), seats, cohesion: Math.round(cohesion), discipline: Math.round(discipline) };
+}
+function directiveHelp(parliament) {
+  const f = directiveForecast(parliament);
+  return '<small class="directive-help" data-directive-help>Come capogruppo indichi la linea: circa il ' + f.percent + '% di chi la pensa diversamente (su ' + whole(f.seats) + ' del gruppo) si adegua, gli altri votano in autonomia. Coesione del gruppo ' + f.cohesion + '/100 · disciplina del partito ' + f.discipline + '/100. L’indicazione non sostituisce il tuo voto personale: se voti contro la linea del gruppo perdi coesione e sostegno nel partito. VOTAZIONE SIMULATA.</small>';
+}
 function directiveControl(parliament, kind, targetId, held = null) {
   if (!parliament?.player?.leadsGroup) return '';
   const given = parliament.directives?.[kind + ':' + targetId];
   const current = given && given.groupId === parliament.player.groupId ? given.choice : 'nessuna';
   const result = held ? '<small class="directive-result" data-directive-result>' + held.follow + ' seguono la direttiva, ' + held.dissent + ' dissentono</small>' : '';
-  return '<div class="bill-vote directive-vote" data-directive-control><span>Direttiva del capogruppo al gruppo</span><div class="bill-vote-choices" role="group" aria-label="Direttiva del capogruppo">' + Object.entries(DIRECTIVE_LABELS).map(([id, label]) => '<button type="button" class="chip-button' + (current === id ? ' active' : '') + '" data-group-directive="' + id + '" data-directive-kind="' + kind + '" data-directive-target="' + esc(targetId) + '" aria-pressed="' + (current === id) + '">' + esc(label) + '</button>').join('') + '</div>' + result + '</div>';
+  return '<div class="bill-vote directive-vote" data-directive-control><span>Direttiva del capogruppo al gruppo</span><div class="bill-vote-choices" role="group" aria-label="Direttiva del capogruppo">' + Object.entries(DIRECTIVE_LABELS).map(([id, label]) => '<button type="button" class="chip-button' + (current === id ? ' active' : '') + '" data-group-directive="' + id + '" data-directive-kind="' + kind + '" data-directive-target="' + esc(targetId) + '" aria-pressed="' + (current === id) + '">' + esc(label) + '</button>').join('') + '</div>' + directiveHelp(parliament) + result + '</div>';
 }
 // The directive of the group leader on a bill: the four choices while the bill can still be voted, and (when the vote has been held) how many members followed it and how many did not.
 function directiveBlock(parliament, law) {
@@ -349,7 +366,7 @@ function billCard(law, parliament, extras = {}) {
   const confidence = law.confidence && open ? '<span class="bill-flag bad">Fiducia posta dal governo</span>' : '';
   const stance = (law.playerStance ? '<span class="bill-flag">Sei intervenuto ' + (law.playerStance === 'favorevole' ? 'a favore' : 'contro') + '</span>' : '') + (law.playerDeal ? '<span class="bill-flag warn">Accordo: hai promesso il voto favorevole</span>' : '');
   const amendments = (law.playerAmendments ?? []).map(item => '<span class="bill-flag ' + (item.accepted ? 'good' : 'bad') + '">Tuo emendamento ' + (item.accepted ? 'approvato' : 'respinto') + '</span>').join('');
-  const votes = (law.votes ?? []).map((vote, index) => { const summary = voteSummary({ ...vote, id: vote.id ?? law.id + '-voto-' + (index + 1) }); const mine = vote.playerChoice ? '<span>Il tuo voto <b>' + esc(PLAYER_VOTE_CHOICES[vote.playerChoice] ?? vote.playerChoice) + '</b></span>' : ''; return '<div class="law-vote-result"><strong>' + esc(CHAMBERS[vote.chamber]?.shortLabel || vote.chamber) + ' · ' + esc(vote.date ?? '') + '</strong><span>Favorevoli <b>' + whole(summary.yes) + '</b></span><span>Contrari <b>' + whole(summary.against) + '</b></span><span>Astenuti <b>' + whole(summary.abstain) + '</b></span>' + (summary.absent ? '<span>Assenti <b>' + whole(summary.absent) + '</b></span>' : '') + '<span>Soglia <b>' + whole(summary.needed) + '</b></span>' + (summary.dissent ? '<span>Voti in dissenso <b>' + whole(summary.dissent) + '</b></span>' : '') + mine + '<em>' + (summary.passed ? 'Approvata' : 'Respinta') + '</em><button class="text-link" data-hemi-vote="' + esc(summary.id) + '" data-hemi-vote-chamber="' + esc(vote.chamber) + '">Vedi nell’emiciclo</button></div>'; }).join('');
+  const votes = (law.votes ?? []).map((vote, index) => { const summary = voteSummary({ ...vote, id: vote.id ?? law.id + '-voto-' + (index + 1) }); const mine = vote.playerChoice ? '<span>Il tuo voto <b>' + esc(PLAYER_VOTE_CHOICES[vote.playerChoice] ?? vote.playerChoice) + '</b></span>' : ''; return '<div class="law-vote-result"><strong>' + esc(CHAMBERS[vote.chamber]?.shortLabel || vote.chamber) + ' · ' + esc(vote.date ?? '') + '</strong><span>Favorevoli <b>' + whole(summary.yes) + '</b></span><span>Contrari <b>' + whole(summary.against) + '</b></span><span>Astenuti <b>' + whole(summary.abstain) + '</b></span>' + (summary.absent ? '<span>Assenti <b>' + whole(summary.absent) + '</b></span>' : '') + '<span>Soglia <b>' + whole(summary.needed) + '</b></span>' + (summary.dissent ? '<span>Voti in dissenso <b>' + whole(summary.dissent) + '</b></span>' : '') + mine + directiveRow(parliament, vote) + '<em>' + (summary.passed ? 'Approvata' : 'Respinta') + '</em><button class="text-link" data-hemi-vote="' + esc(summary.id) + '" data-hemi-vote-chamber="' + esc(vote.chamber) + '">Vedi nell’emiciclo</button></div>'; }).join('');
   const journal = (law.journal ?? []).slice(-3).reverse().map(item => '<li><time>' + esc(item.date) + '</time> ' + esc(item.text) + '</li>').join('');
   const impact = extras.society?.lawsApplied?.find(item => item.lawId === law.id);
   // A bill that waits for the player's decision (a vote in the own Chamber) opens its details; the others show title, sponsor, steps, next passage and effects, and keep the rest folded.
@@ -443,7 +460,7 @@ export function renderParliamentPage(page, state, options = {}) {
     const desk = governmentDesk(state, { accord, dossier });
     const view = governmentView(parliament, options.politicians ?? [], state.world?.polls?.at(-1)?.government?.approval ?? null, { stats, secretary: options.secretary, currentDate: state.clock?.currentDate, national: state.national ?? null });
     const minister = options.ministryView ? ministryPanel(options.ministryView(), state) : '';
-    const overview = (glance ? govSectionOpen('panorama', 'Chi guida, quanto regge la maggioranza e che cosa scade.') + glance + govSectionClose : '') + minister;
+    const overview = (glance ? govSectionOpen('panorama', 'Chi guida, quanto regge la maggioranza e che cosa scade.') + glance + radicalPanel(state) + govSectionClose : '') + minister;
     if (desk) return days + '<div class="gov-room">' + govNav() + overview + desk + view + '</div>';
     const sections = govNav(['panorama', ...(accord ? ['maggioranza'] : []), ...(dossier ? ['provvedimenti'] : [])]);
     return days + '<div class="gov-room">' + sections + overview + (accord ? govSectionOpen('maggioranza', 'Gli impegni dell’accordo di coalizione e il loro stato.') + accord + govSectionClose : '') + (dossier ? govSectionOpen('provvedimenti', 'Le decisioni che il governo ha davanti.') + dossier + govSectionClose : '') + view + '</div>';

@@ -116,3 +116,7 @@ Nelle schermate non devono comparire loghi di partiti di terzi che chi pubblica 
 3. Costruire il bundle firmato (§2) e provarlo su dispositivo (§3); caricarlo in un test interno, leggere il pre-launch report.
 4. Compilare Play Console: scheda (§4), dichiarazioni (§5), IARC, pubblico di destinazione, sicurezza dei dati; caricare le risorse (§6).
 5. Pubblicare **solo dopo** i punti precedenti: nulla è stato inviato a Google Play da questo lavoro.
+
+
+## 5. Negozio e flag (5/12/2026)
+Il file `wrangler.jsonc` dichiara `BILLING_PURCHASES_ENABLED = "true"`, il cruscotto del Worker di produzione risulta `false` (riferito dal titolare) e il Worker TEST non ha la variabile: vedi la tabella in `docs/acquisti-in-app.md`. Prima di pubblicare con acquisti: creare i prodotti su Play Console, caricare `GOOGLE_PLAY_SERVICE_ACCOUNT`, configurare le notifiche RTDN e decidere un solo valore del flag. I prezzi si leggono sempre da Google Play (`ProductDetails`), mai dal codice. Pubblicità: Appodeal (banner e MREC subito, interstitial ogni 5–7 settimane, video con premio facoltativi, Ad-Free spegne banner, interstitial e MREC): `docs/appodeal.md`. InMobi è legacy.

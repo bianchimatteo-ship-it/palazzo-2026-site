@@ -2435,3 +2435,91 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
   .topbar-title > strong { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; line-height: 1.12; }
 }
 @media (min-width: 601px) and (max-width: 1500px) { .topbar-title > strong { font-size: 15px; } }
+
+/* ---------- the weekly report as a newspaper (src/ui/weekly-paper.js) ---------- */
+.weekly-paper { width: min(860px, 100%); max-height: min(calc(100dvh - 32px), 860px); }
+.paper-masthead { padding: 14px 22px 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--gold, #c4a66a) 12%, transparent), transparent); border-bottom: 2px solid var(--gold, #c4a66a); }
+.paper-masthead h2 { margin: 2px 0 0; font: 800 22px/1.15 Manrope, sans-serif; letter-spacing: -.01em; }
+.weekly-body.paper { gap: 16px; }
+.paper-kicker { font: 750 11px/1 Manrope, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--gold, #c4a66a); }
+.paper-lead { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--line-strong); border-left: 4px solid var(--line-strong); border-radius: 10px; background: var(--panel-2); }
+.paper-lead h3 { margin: 0; font: 800 clamp(20px, 3.4vw, 27px)/1.15 Manrope, sans-serif; letter-spacing: -.015em; color: var(--ink-hi, var(--ink)); overflow-wrap: break-word; }
+.paper-lead p { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+.paper-lead.tone-up { border-left-color: var(--good); }
+.paper-lead.tone-down { border-left-color: var(--critical); }
+.paper-lead.tone-ask { border-left-color: var(--gold, #c4a66a); }
+.paper-section { display: grid; gap: 10px; min-width: 0; }
+.paper-section-title { display: flex; align-items: center; gap: 8px; margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--line-strong); font: 750 13px/1.2 Manrope, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
+.paper-section-title span { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--accent, #4a9db8); color: #0d1a14; font-size: 12px; }
+.paper-kpis { margin: 0; }
+.paper-office { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.paper-office > header { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 10px; }
+.paper-office > header .paper-kicker { grid-column: 1 / -1; }
+.paper-office h4 { margin: 0; font: 750 16px/1.2 Manrope, sans-serif; min-width: 0; overflow-wrap: break-word; }
+.paper-office > header small { color: var(--ink-2); font-size: 12px; }
+.paper-news { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.paper-news li { padding: 6px 10px; border-left: 2px solid var(--line-strong); color: var(--ink-2); font-size: 12.5px; line-height: 1.4; }
+.paper-briefs { margin: 0; }
+.paper-empty { margin: 0; padding: 12px; border: 1px dashed var(--line-strong); border-radius: 10px; }
+.weekly-paper .paper-metrics { margin-top: 2px; }
+/* on a phone the statistic cards of a row scroll sideways instead of stacking into a long column */
+@media (max-width: 640px) {
+  .paper-masthead { padding: 12px 16px 8px; }
+  .weekly-body.paper { padding: 12px 14px 8px; }
+  .paper-scroll, .paper-office .paper-kpis { display: flex; overflow-x: auto; gap: 8px; padding-bottom: 6px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+  .paper-scroll > .fm-kpi, .paper-office .paper-kpis > .fm-kpi { flex: 0 0 148px; scroll-snap-align: start; }
+}
+.paper-lead h3 span + span:not(:empty)::before { content: ''; }
+.paper-why { margin: 2px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.paper-why li { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+.paper-why b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.paper-date { margin-left: 8px; color: var(--ink-2); font-size: 12px; }
+
+/* ---------- Diplomazia: fascia degli indicatori e Paesi per blocco ---------- */
+.dp-hero .fm-diplomacy { margin: 4px 0 10px; }
+.dp-bloc { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 14px 0 6px; padding: 4px 0 4px 10px; border-left: 3px solid var(--bloc, #4C8FAF); font-size: 14px; }
+.dp-bloc small { color: var(--ink-soft, #66746f); font-weight: 500; }
+.dp-bloc[data-bloc="ue"] { --bloc: #2f6db0; }
+.dp-bloc[data-bloc="alleato"] { --bloc: #3b8a6a; }
+.dp-bloc[data-bloc="partner"] { --bloc: #b7852f; }
+.dp-bloc[data-bloc="vicino"] { --bloc: #a3513f; }
+.dp-bloc:first-child { margin-top: 0; }
+
+/* ---------- Governo: la sala di controllo con barre e cifre leggibili ---------- */
+.gov-glance-cell { padding: 8px 10px 9px; border: 1px solid var(--line, rgba(0,0,0,.1)); border-left: 3px solid var(--line-strong); border-radius: 10px; background: var(--panel, rgba(255,255,255,.04)); }
+.gov-glance-cell strong { font-size: 19px; letter-spacing: -.01em; }
+.gov-bar { display: block; height: 5px; border-radius: 99px; background: rgba(127,127,127,.22); overflow: hidden; }
+.gov-bar i { display: block; height: 100%; border-radius: inherit; background: #4C8FAF; }
+.gov-bar.good i { background: #3f9a6d; }
+.gov-bar.warn i { background: #c8962f; }
+.gov-bar.bad i { background: #c0564a; }
+
+/* ---------- Testate delle sezioni: meno scure, un accento per sezione (il tricolore resta nei dettagli) ---------- */
+.welcome-row.sub-welcome[data-hero] { --hero: #c8a95a; position: relative; padding: 16px 18px 14px 20px; border: 1px solid color-mix(in srgb, var(--hero) 28%, transparent); border-left: 4px solid var(--hero); border-radius: 14px; background: linear-gradient(100deg, color-mix(in srgb, var(--hero) 20%, transparent), color-mix(in srgb, var(--hero) 5%, transparent) 62%, transparent); }
+.welcome-row.sub-welcome[data-hero] .eyebrow { color: color-mix(in srgb, var(--hero) 78%, #fff); }
+.welcome-row.sub-welcome[data-hero] h1 .period { color: var(--hero); }
+.welcome-row.sub-welcome[data-hero] .intro { max-width: 70ch; }
+.welcome-row[data-hero="parlamento"], .welcome-row[data-hero="leggi"] { --hero: #5b8ed6; }
+.welcome-row[data-hero="governo"] { --hero: #d08a4a; }
+.welcome-row[data-hero="diplomazia"] { --hero: #4fb0a5; }
+.welcome-row[data-hero="quirinale"] { --hero: #b884d6; }
+.welcome-row[data-hero="iniziative"], .welcome-row[data-hero="referendum"] { --hero: #d2685c; }
+.welcome-row[data-hero="finanze"] { --hero: #6fbf73; }
+.welcome-row[data-hero="territori"], .welcome-row[data-hero="amministrazione"] { --hero: #8aa84a; }
+.welcome-row[data-hero="paese"], .welcome-row[data-hero="sondaggi"] { --hero: #4d9bd1; }
+.welcome-row[data-hero="notizie"], .welcome-row[data-hero="archivio"] { --hero: #c9b26a; }
+.welcome-row[data-hero="politici"] { --hero: #9b8fd8; }
+@media (max-width: 600px) { .welcome-row.sub-welcome[data-hero] { padding: 12px 12px 11px 14px; } }
+.fm-diplomacy { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .fm-diplomacy { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .fm-diplomacy { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Tenuta del sistema (rottura) ---------- */
+.radical-panel { margin: 12px 0 0; padding: 12px 14px; border: 1px solid var(--line-strong); border-left: 4px solid #b5503f; border-radius: 12px; background: var(--panel-2); }
+.radical-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.radical-head h3 { margin: 2px 0 8px; font-size: 17px; }
+.radical-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.radical-answers { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.radical-answers li { display: grid; gap: 3px; }
+.radical-answers small { color: var(--ink-3); }
+.radical-last { display: block; margin-top: 8px; color: var(--ink-3); }
