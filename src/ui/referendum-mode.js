@@ -67,13 +67,31 @@ function constitutionalBody(ref, state) {
   } else if (ref.phase === 'campagna') body += campaignBlock(ref, state);
   return body;
 }
+// The requirements of the procedure drawn as meters: signatures, regional councils, quorum (art. 75); the shares of the two deliberations against the absolute majority and the two thirds (art. 138).
+// Only what the record really holds is drawn; a figure that is not there is not invented.
+const meter = (label, value, goal, text, tone = '') => `<div class="ref-meter ${tone}"><span><b>${esc(label)}</b><em>${esc(text)}</em></span><span class="ref-meter-bar" role="img" aria-label="${esc(label)}: ${esc(text)}"><i style="width:${Math.max(0, Math.min(100, goal ? value / goal * 100 : 0))}%"></i></span></div>`;
+function requirementsBlock(ref, state) {
+  const rows = [];
+  if (ref.kind === 'abrogativo') {
+    const ini = (state.game?.initiatives ?? []).find(item => item.id === ref.initiativeId);
+    if (ref.initiativeId && ini) { const total = ini.signatures?.total ?? 0; rows.push(meter('Firme', total, ABROGATIVE.signatures, `${number(total)} su ${number(ABROGATIVE.signatures)}`, total >= ABROGATIVE.signatures ? 'is-ok' : '')); }
+    if (ref.councils && (ref.phase === 'consigli' || ref.councils.approved?.length)) { const done = ref.councils.approved?.length ?? 0; rows.push(meter('Consigli regionali', done, ABROGATIVE.councils, `${done} su ${ABROGATIVE.councils}`, done >= ABROGATIVE.councils ? 'is-ok' : '')); }
+    const last = ref.campaign?.polls?.at(-1);
+    if (last) rows.push(meter('Affluenza stimata (quorum: oltre il 50%)', last.turnout, 100, pct(last.turnout), last.turnout > ABROGATIVE.quorum * 100 ? 'is-ok' : 'is-risk'));
+  } else {
+    for (const item of ref.deliberations ?? []) for (const [chamber, name] of [['camera', 'Camera'], ['senato', 'Senato']]) { const share = item[chamber]?.share; if (Number.isFinite(share)) rows.push(meter(`${item.which === 1 ? 'Prima' : 'Seconda'} deliberazione · ${name} (due terzi: 66,7%)`, share, 100, pct(share), item[chamber].twoThirds ? 'is-ok' : '')); }
+    const last = ref.campaign?.polls?.at(-1);
+    if (last) rows.push(meter('Sondaggio: SÌ (non c’è quorum)', last.yes, 100, pct(last.yes), last.yes > 50 ? 'is-ok' : 'is-risk'));
+  }
+  return rows.length ? `<div class="ref-meters" data-ref-meters>${rows.join('')}</div>` : '';
+}
 function cardOf(ref, state) {
   const [label, tone] = STATUS[ref.status] ?? [ref.status, 'neutral'];
   const rules = ref.kind === 'abrogativo' ? ABROGATIVE : CONSTITUTIONAL;
   const head = `<div class="ini-head">${badge(label, tone)} <small>${esc(rules.label)} · ${esc(rules.basis)}</small>${ref.side ? ` ${badge(`Per il ${side(ref.side)}`, ref.side === 'si' ? 'good' : 'bad')}` : ''}</div>`;
   const who = actorOf(ref);
   const whoLine = who.text ? `<p class="ref-who ${who.mine ? 'is-mine' : 'is-auto'}" data-ref-who>${glyph(who.mine ? 'target' : 'clock', 15)} <b>${who.mine ? 'Tocca a te' : 'Avviene da solo'}</b> · ${esc(who.text)}</p>` : '';
-  let body = head + whoLine + pathOfRecord(ref);
+  let body = head + whoLine + pathOfRecord(ref) + requirementsBlock(ref, state);
   body += ref.kind === 'abrogativo' ? abrogativeBody(ref, state) : constitutionalBody(ref, state);
   if (ref.status !== 'in-corso') body += resultBlock(ref);
   const steps = (ref.steps ?? []).slice(0, 6);

@@ -1,3 +1,4 @@
+import { ringRow, ringTone } from './rings.js?v=20261205-4';
 import { invitedShows } from '../core/scene-engine.js?v=20261205-4';
 import { voteCatalog } from '../core/vote-engine.js?v=20261205-4';
 import { openVotesOf } from '../core/lawmaking-engine.js?v=20261205-4';
@@ -768,6 +769,7 @@ export function renderPartyPosition(state, options = {}) {
 }
 
 // The secretary's desk: every control calls a decision the store checks again, with costs and cooldowns.
+const secBand = (id, no, title, hint) => `<div class="org-band" data-org-band="${id}"><span class="org-band-no">${no}</span><div><strong>${title}</strong><small>${hint}</small></div></div>`;
 function secretaryPanel(state) {
   const game = state.game;
   const party = game.party;
@@ -793,7 +795,10 @@ function secretaryPanel(state) {
   const congressIn = org && !org.founder ? org.congress.nextWeek - week : null;
   return `<section class="party-position secretary-desk"><div class="home-section-heading"><div><span class="section-kicker">SEGRETERIA NAZIONALE · SIMULAZIONE</span><h2>Le decisioni del segretario</h2></div><span class="hq-tag">${esc(party.rankTitle)}</span></div>
     <p class="parliament-note">Ogni scelta costa giorni, capitale politico o fondi, cambia i rapporti con le aree interne e si ripercuote su sondaggi, iscritti e coesione. Le decisioni strategiche hanno un intervallo minimo prima di poter essere cambiate.</p>
+    ${secBand('riepilogo', '1', 'Riepilogo', 'lo stato del partito prima di decidere')}${ringRow([Number.isFinite(party.support) ? { value: party.support, label: 'Sostegno', sub: 'interno', tone: ringTone(party.support) } : null, org && Number.isFinite(org.cohesion) ? { value: org.cohesion, label: 'Coesione', tone: ringTone(org.cohesion, { good: 65, bad: 45 }) } : null, org && Number.isFinite(org.discipline) ? { value: org.discipline, label: 'Disciplina', tone: ringTone(org.discipline, { good: 60, bad: 35 }) } : null, { value: Math.min(100, Math.max(0, Number(game.resources?.politicalCapital ?? 0))), label: 'Capitale', sub: 'politico', display: String(Math.round(game.resources?.politicalCapital ?? 0)), tone: ringTone(Math.min(100, game.resources?.politicalCapital ?? 0), { good: 40, bad: 10 }) }], { label: 'Stato del partito' })}
+    ${secBand('strategia', '2', 'Linea politica', 'la decisione strategica: come ti leggono gli altri partiti')}
     <div class="secretary-block"><h3>${glyph('route', 16)} Linea politica</h3><small>1 giorno · 3 capitale · ogni 8 settimane. Gli altri partiti la leggono come la tua strategia; ogni area interna ne preferisce una.</small><div class="line-options">${lines}</div>${wait('line', 8) ? `<em class="decision-block">Linea cambiata di recente: ${esc(wait('line', 8))}</em>` : ''}</div>
+    ${secBand('organi', '3', 'Organi, candidature e disciplina', 'chi guida, chi si candida, quanto è compatto il gruppo')}
     <div class="secretary-grid">
       <div class="secretary-block"><h3>${glyph('crown', 16)} Organi e incarichi</h3><small>La scelta indica la guida, ma i portafogli vengono distribuiti considerando peso, lealtà, memoria e richieste delle correnti. 1 giorno · 2 capitale · ogni 8 settimane.</small><div class="secretary-row"><select data-secretary-select="organs">${organs}</select>${button('data-secretary="organs"', 'Assegna', block({ ap: 1, capital: 2 }, 'organs', 8))}</div>${org.currentPortfolios ? `<small>Portafogli: ${Object.entries(org.currentPortfolios.portfolios ?? {}).map(([role, id]) => `${esc(role)} → ${esc(party.currents.find(item => item.id === id)?.label ?? id)}`).join(' · ')}</small>` : ''}</div>
       <div class="secretary-block"><h3>${glyph('ballot', 16)} Candidature</h3><small>${esc(CANDIDACY_RULES[rule].detail)} 2 capitale · ogni 12 settimane.</small><div class="secretary-row"><select data-secretary-select="candidacy">${rules}</select>${button('data-secretary="candidacy"', 'Applica', block({ capital: 2 }, 'candidacy', 12))}</div></div>
@@ -801,12 +806,14 @@ function secretaryPanel(state) {
       <div class="secretary-block"><h3>${glyph('split', 16)} Dissidenti</h3><small>Coesione +10, ma il 2% degli iscritti se ne va, l’area rivale ti è ostile e la stampa ne parla. 4 capitale · ogni 16 settimane.</small>${button('data-secretary="expel"', 'Espelli i dissidenti', block({ capital: 4 }, 'expel', 16))}</div>
       ${congressIn !== null ? `<div class="secretary-block"><h3>${glyph('users', 16)} Congresso</h3><small>Prossimo congresso tra ${weeks(Math.max(0, congressIn))}. Anticiparlo mette subito la tua segreteria al voto degli iscritti. 4 capitale.</small>${button('data-secretary="congress"', 'Convoca un congresso anticipato', congressIn <= 2 ? 'Il congresso è già alle porte' : costProblem(game, { capital: 4 }))}</div>` : ''}
     </div>
+    ${secBand('programma', '4', 'Programma e comunicazione', 'che cosa propone il partito e come lo racconta')}
     <div class="secretary-grid">
       <form class="secretary-block" data-party-program-form><h3>${glyph('target', 16)} Programma del partito</h3><small>Fino a quattro priorità. Ogni area interna le confronta con i suoi temi (${party.currents.map(current => `${esc(current.label)}: ${(CURRENT_AREAS[current.id] ?? []).map(id => esc(AREA_BY_ID[id]?.label.toLowerCase())).join(', ')}`).join(' · ')}). Governare sui temi del programma tiene unito il partito. 1 giorno · 2 capitale · ogni 12 settimane.</small>
         <div class="program-options">${POLICY_AREAS.map(item => `<label class="agenda-option"><input type="checkbox" name="program" value="${item.id}" ${party.program?.areas?.includes(item.id) ? 'checked' : ''} /><span>${esc(item.label)}</span></label>`).join('')}</div>
         <button class="secondary-button" type="submit" ${wait('program', 12) ? 'disabled' : ''}>Approva il programma</button>${wait('program', 12) ? `<em class="decision-block">Programma cambiato di recente: ${esc(wait('program', 12))}</em>` : ''}</form>
       <div class="secretary-block"><h3>${glyph('megaphone', 16)} Comunicazione</h3><small>Lo stile agisce ogni settimana su reputazione, notorietà e tono della stampa. 1 capitale · ogni 6 settimane.</small><div class="line-options">${Object.entries(COMMUNICATION_STYLES).map(([id, item]) => `<button class="line-option ${party.communication === id ? 'active' : ''}" data-communication="${id}" ${party.communication === id || wait('communication', 6) ? 'disabled' : ''} aria-pressed="${party.communication === id}"><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small></button>`).join('')}</div></div>
     </div>
+    ${org ? secBand('investimenti', '5', 'Investimenti', 'attività operative a carico della tesoreria') : ''}
     ${org ? `<div class="secretary-block"><h3>${glyph('money', 16)} Investimenti del partito</h3><small>Tesoreria disponibile: ${euro(org.treasury.balance)}.</small><div class="secretary-investments">${investments}</div></div>` : ''}
     <div class="hq-links"><button class="text-link" data-nav="sondaggi" data-obs-view="alleanze">Alleanze con gli altri partiti ${arrow}</button><button class="text-link" data-nav="finanze">Bilancio e priorità della tesoreria ${arrow}</button><button class="text-link" data-nav="territori">Territori e sezioni ${arrow}</button></div>
   </section>`;

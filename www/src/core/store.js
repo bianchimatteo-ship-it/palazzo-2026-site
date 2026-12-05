@@ -1842,6 +1842,7 @@ function tickSociety(s, date, report) {
       deltas.reputation += -0.4;
       remember(game, { date, kind: 'promessa-in-ritardo', text: note.text, weight: 0.5 });
     }
+    for (const late of result.ongoing ?? []) deltas.reputation += late.reputation;
     for (const { promise, effects } of result.settled) {
       deltas.reputation += effects.reputation; deltas.popularity = (deltas.popularity ?? 0) + effects.popularity;
       if (promise.region) society = regionAttention(society, promise.region, effects.attention);

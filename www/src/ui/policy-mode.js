@@ -1,7 +1,7 @@
 // Public policy in the interface: designing a measure, its projected bill, the Government's desk,
 // the budget law and the state of the country's policy areas, security and accounts.
 import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261205-4';
-import { OUTCOMES, radicalView } from '../core/radical-change.js?v=20261205-4';
+import { createRadical, OUTCOMES, radicalView } from '../core/radical-change.js?v=20261205-4';
 import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261205-4';
 import { ITALIAN_REGIONS } from '../data/regions.js?v=20261205-4';
 import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261205-4';
@@ -10,7 +10,7 @@ import { callRequirement, euView, isActive, projectQuote, projectView } from '..
 import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261205-4';
 import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261205-4';
 import { glyph } from './visuals.js?v=20261205-4';
-import { ring } from './rings.js?v=20261205-4';
+import { ring, ringRow, ringTone } from './rings.js?v=20261205-4';
 import { renderCabinetLife } from './cabinet-life-view.js?v=20261205-4';
 import { esc, stateBadge } from './charts.js?v=20261205-4';
 
@@ -37,7 +37,7 @@ export function policyFields(design = {}, { prefix = '' } = {}) {
   const current = measureDesign({ area: design.area ?? 'sanita', ...design }) ?? measureDesign({ area: 'sanita' });
   const spec = AREA_BY_ID[current.area];
   const areas = Object.entries(AREA_GROUPS).map(([group, label]) => `<optgroup label="${esc(label)}">${POLICY_AREAS.filter(item => item.group === group).map(item => option(item.id, item.label, item.id === current.area)).join('')}</optgroup>`).join('');
-  const instruments = Object.entries(INSTRUMENT_KINDS).map(([id, kind]) => `<label class="policy-choice ${current.instrument === id ? 'active' : ''}"><input type="radio" name="instrument" value="${id}" ${current.instrument === id ? 'checked' : ''} /><span><strong>${esc(spec.instruments[id])}</strong><small>${esc(kind.label)} · ${esc(kind.detail)}</small></span></label>`).join('');
+  const instruments = Object.entries(INSTRUMENT_KINDS).map(([id, kind]) => `<label class="policy-choice ${current.instrument === id ? 'active' : ''}"><input type="radio" name="instrument" value="${id}" ${current.instrument === id ? 'checked' : ''} /><span class="pc-text"><span class="pc-head"><strong class="pc-title">${esc(spec.instruments[id])}</strong><em class="pc-kind">${esc(kind.label)}</em></span><small class="pc-desc">${esc(kind.detail)}</small></span></label>`).join('');
   const financing = Object.entries(FINANCING).filter(([id]) => id !== 'ue' || spec.euFunds).map(([id, item]) => option(id, item.label, current.financing === id)).join('');
   const cuts = POLICY_AREAS.filter(item => item.id !== current.area).map(item => option(item.id, item.label, current.cutArea === item.id)).join('');
   const targets = spec.forcedTarget ? option(spec.forcedTarget, TERRITORIAL_TARGETS.find(item => item.id === spec.forcedTarget).label, true) : [...TERRITORIAL_TARGETS.map(item => option(item.id, item.label, current.target === item.id)), `<optgroup label="Una sola regione">${ITALIAN_REGIONS.map(name => option(name, name, current.target === name)).join('')}</optgroup>`].join('');
@@ -303,8 +303,56 @@ export function governmentGlance(state) {
   ].filter(Boolean).join('');
   return `<section class="gov-glance" aria-label="Il governo in breve"><div class="gov-glance-grid">${cells}</div></section>`;
 }
+// The page «Rivoluzione» (Istituzioni): the situation of the country, the conditions the engine asks for, what is missing, the chance and the risks, the command (the real radicalPromote of the store) and the history.
+// Everything is the simulation's, institutional and non-violent; an unknown value is «—», never a zero made up.
+export function renderRevolutionPage(state) {
+  if (!state.game) return '<section class="hq-panel"><p class="quiet-copy">Crea una carriera per vedere la situazione del Paese.</p></section>';
+  const stats = Object.fromEntries((state.dataset?.statistics ?? []).filter(item => item.subjectId === state.career?.playerId).map(item => [item.metric, item.value]));
+  const popularity = Number.isFinite(stats.popularity) ? stats.popularity : 0;
+  const radical = state.radical ?? createRadical({ date: state.clock?.currentDate, week: state.game.week.index });
+  const view = radicalView(radical, { week: state.game.week.index, popularity, partySupport: state.game.party?.support ?? null, capital: state.game.resources?.politicalCapital ?? 0, stability: state.parliament?.government?.stability ?? 50 });
+  const society = state.society ?? null;
+  const known = value => Number.isFinite(value);
+  const stability = state.parliament?.government?.stability;
+  const support = state.game.party?.support;
+  const rings = ringRow([
+    { value: view.pressure, label: 'Tensione', sub: view.level, tone: ringTone(view.pressure, { invert: true, good: 45, bad: 65 }) },
+    { value: view.legitimacy, label: 'Legittimità', tone: ringTone(view.legitimacy) },
+    known(society?.satisfaction) ? { value: society.satisfaction, label: 'Umore', tone: ringTone(society.satisfaction) } : { value: NaN, label: 'Umore' },
+    known(society?.trust) ? { value: society.trust, label: 'Fiducia', tone: ringTone(society.trust) } : { value: NaN, label: 'Fiducia' },
+    known(stability) ? { value: stability, label: 'Governo', sub: 'stabilità', tone: ringTone(stability) } : { value: NaN, label: 'Governo', sub: 'stabilità' },
+    { value: popularity, label: 'Popolarità', sub: 'tua', tone: ringTone(popularity) },
+    known(support) ? { value: support, label: 'Partito', sub: 'sostegno', tone: ringTone(support) } : { value: NaN, label: 'Partito', sub: 'sostegno' }
+  ], { label: 'Situazione del Paese' });
+  const economy = society?.economy ?? {};
+  const kpi = (label, value, unit = '') => `<div class="rev-kpi"><small>${esc(label)}</small><strong>${known(value) ? `${num(value, 1)}${unit}` : '—'}</strong></div>`;
+  const checks = view.promote?.checks ?? [];
+  const missing = checks.filter(item => !item.ok);
+  const rows = checks.map(item => `<li class="${item.ok ? 'is-ok' : 'is-no'}"><span class="rev-mark" aria-hidden="true">${item.ok ? '✓' : '✗'}</span><div><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small></div><em>${item.ok ? 'soddisfatta' : 'manca'}</em></li>`).join('');
+  const done = checks.length - missing.length;
+  const crisis = view.episode?.phase === 'crisi';
+  const available = Boolean(view.promote?.available) && !crisis;
+  const reason = crisis ? 'È aperta una crisi costituzionale: rispondi prima a quella (nel pannello qui sotto).' : missing.length ? 'Il comando resta bloccato finché mancano queste condizioni:' : 'Tutte le condizioni sono soddisfatte.';
+  const missingList = !crisis && missing.length ? `<ul class="rev-missing">${missing.map(item => `<li><b>${esc(item.label)}</b> <small>${esc(item.detail)}</small></li>`).join('')}</ul>` : '';
+  const effect = id => { const e = view.promote?.effects?.[id] ?? {}; const names = { reputation: 'reputazione', influence: 'influenza', popularity: 'popolarità', notoriety: 'notorietà' }; return Object.entries(e).map(([key, value]) => `${names[key] ?? key} ${value > 0 ? '+' : ''}${value}`).join(', '); };
+  const outcomeList = ['transizione-costituzionale', 'elezioni-anticipate', 'cambio-di-regime', 'mobilitazione-fallita'].map(id => { const item = OUTCOMES[id]; return item ? `<li class="${item.tone === 'good' ? 'is-good' : item.tone === 'bad' ? 'is-bad' : ''}"><strong>${esc(item.label)}</strong><small>${esc(item.detail)}${effect(id) ? ` <i>Effetti sul tuo percorso: ${esc(effect(id))}.</i>` : ''}</small></li>` : ''; }).join('');
+  const history = (view.history ?? []).slice().reverse().slice(0, 10).map(item => `<li><time>${esc(item.date ?? '')}</time><span>${esc(item.text)}</span></li>`).join('');
+  const chance = view.promote?.chance;
+  const command = `<div class="rev-command ${available ? 'is-ready' : 'is-locked'}"><div class="rev-chance"><small>Probabilità stimata di riuscita</small><strong>${known(chance) ? `${num(chance, 0)}%` : '—'}</strong><span class="gov-bar ${available ? 'good' : 'warn'}" role="img" aria-label="${known(chance) ? Math.round(chance) : 0}%"><i style="width:${known(chance) ? Math.max(0, Math.min(100, chance)) : 0}%"></i></span><small>${available ? 'Mai certa: il tetto è il sessantacinque per cento.' : 'Valore se le condizioni fossero soddisfatte oggi.'}</small></div><div class="rev-go"><button type="button" class="primary-button" data-radical-promote ${available ? '' : 'disabled aria-disabled="true"'}>Avvia la Rivoluzione <small>costa ${view.promote?.rules?.capital ?? 6} capitale politico</small></button><p class="rev-why ${available ? 'is-ok' : ''}">${esc(reason)}</p>${missingList}<small class="rev-bar-label">Condizioni soddisfatte: ${done}/${checks.length}</small><span class="gov-bar ${missing.length ? 'warn' : 'good'}" role="img" aria-label="${done}/${checks.length}"><i style="width:${checks.length ? Math.round(done / checks.length * 100) : 0}%"></i></span></div></div>`;
+  return `<div class="rev-page" data-revolution-page>
+    <section class="hq-panel rev-hero"><div class="home-section-heading"><div><span class="section-kicker">ISTITUZIONI · SIMULAZIONE NON VIOLENTA</span><h2>Rivoluzione</h2></div>${stateBadge(view.pressure >= 80 ? 'crisi' : view.hot ? 'rischio' : 'stabile', `tensione ${esc(view.level)}`)}</div>
+      <p class="parliament-note">Una strada solo politica e istituzionale: mobilitazione civile, un fronte che ti segue e una fase costituente. Non è mai un vantaggio garantito: se fallisce perdi capitale politico, reputazione e popolarità; se riesce il Paese entra in una transizione lunga e incerta.</p>
+      ${rings}
+      <div class="rev-kpis">${kpi('Disoccupazione', economy.unemployment, '%')}${kpi('Inflazione', economy.inflation, '%')}${kpi('Crescita', economy.growth, '%')}${kpi('Capitale politico', state.game.resources?.politicalCapital)}${kpi('Settimane di tensione alta', view.hotWeeks)}</div></section>
+    <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">REQUISITI</span><h3>Che cosa chiede il motore</h3></div></div><ul class="rev-checks">${rows}</ul></section>
+    <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">AVVIO</span><h3>Probabilità e comando</h3></div></div>${command}</section>
+    <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">RISCHI E CONSEGUENZE</span><h3>Che cosa può succedere</h3></div></div><ul class="rev-outcomes">${outcomeList}</ul></section>
+    ${radicalPanel(state, { promote: false })}
+    <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">CRONOLOGIA</span><h3>Gli episodi passati</h3></div></div>${history ? `<ul class="rev-history">${history}</ul>` : '<p class="quiet-copy">Nessun episodio finora: la tensione non ha mai aperto una crisi di sistema.</p>'}</section>
+  </div>`;
+}
 // The edge of the system: how hard the country is pushed and, when a rare crisis opens, what the Prime Minister or the President can answer (every answer has a price). All of it is simulated.
-export function radicalPanel(state) {
+export function radicalPanel(state, { promote = true } = {}) {
   if (!state.game) return '';
   const popularity = (state.dataset?.statistics ?? []).find(item => item.subjectId === state.career?.playerId && item.metric === 'popularity')?.value ?? 0;
   const view = radicalView(state.radical, { week: state.game.week.index, popularity, partySupport: state.game.party?.support ?? null, capital: state.game.resources?.politicalCapital ?? 0, stability: state.parliament?.government?.stability ?? 50 });
@@ -319,8 +367,8 @@ export function radicalPanel(state) {
   return `<section class="radical-panel" data-radical aria-label="Tenuta del sistema"><div class="radical-head"><div><span class="section-kicker">TENUTA DEL SISTEMA · SIMULAZIONE</span><h3>${phase ? esc(phase) : 'Il Paese regge'}</h3></div>${stateBadge(tone === 'bad' ? 'crisi' : tone === 'warn' ? 'rischio' : 'stabile', `pressione ${esc(view.level)}`)}</div>
     <div class="radical-meters"><div class="gov-glance-cell"><small>Pressione sul sistema</small><strong>${num(view.pressure, 0)}<i>/100</i></strong><span class="gov-bar ${tone}" role="img" aria-label="${Math.round(view.pressure)}/100"><i style="width:${Math.max(0, Math.min(100, view.pressure))}%"></i></span></div><div class="gov-glance-cell"><small>Legittimità delle istituzioni</small><strong>${num(view.legitimacy, 0)}<i>/100</i></strong><span class="gov-bar ${view.legitimacy < 35 ? 'bad' : view.legitimacy < 50 ? 'warn' : 'good'}" role="img" aria-label="${Math.round(view.legitimacy)}/100"><i style="width:${Math.max(0, Math.min(100, view.legitimacy))}%"></i></span></div><div class="gov-glance-cell"><small>Settimane di tensione alta</small><strong>${num(view.hotWeeks, 0)}<i>/${view.rules.hotWeeks}</i></strong></div></div>
     ${episode?.phase === 'crisi' ? `<p class="parliament-note">${decides ? 'Tocca a te rispondere: ogni strada ha un prezzo e nessuna garantisce il risultato. Se aspetti troppo, la crisi si chiude da sola e quasi mai bene.' : 'La risposta spetta al Presidente del Consiglio o al Presidente della Repubblica: se nessuno risponde, la crisi si chiude da sola.'}</p><ul class="radical-answers">${answers}</ul>` : `<p class="parliament-note">${episode ? 'Gli scioperi stanno mettendo alla prova il governo: se la tensione non cala, si apre la crisi costituzionale.' : 'La pressione sale con il malumore dei cittadini, la sfiducia, la disoccupazione, i prezzi e un governo debole. Un episodio di rottura è raro e dura mesi: non conviene mai cercarlo.'}</p>`}
-    ${view.promote && !episode?.phase?.startsWith('crisi') ? `<details class="radical-promote" data-radical-promote-box><summary>Promuovere un cambio radicale (scelta tua)</summary><p class="parliament-note">Una strada non violenta e istituzionale: mobilitazione civile, un fronte politico e una fase costituente. Non è mai un vantaggio garantito: se fallisce perdi capitale politico, reputazione e popolarità; se riesce il Paese entra in una transizione lunga e incerta, e un cambio di regime lascia anni di instabilità.</p><ul class="radical-checks">${view.promote.checks.map(item => `<li class="${item.ok ? 'is-ok' : 'is-no'}"><span aria-hidden="true">${item.ok ? '✓' : '✗'}</span> <strong>${esc(item.label)}</strong> <small>${esc(item.detail)}</small></li>`).join('')}</ul><button type="button" class="secondary-button" data-radical-promote ${view.promote.available ? '' : 'disabled'}>Promuovi il cambio radicale <small>costa ${view.promote.rules.capital} capitale politico</small></button></details>` : ''}
-    ${last ? `<small class="radical-last">Ultimo episodio: ${esc(last.text)}</small>` : ''}</section>`;
+    ${promote && view.promote && !episode?.phase?.startsWith('crisi') ? `<details class="radical-promote" data-radical-promote-box><summary>Promuovere un cambio radicale (scelta tua)</summary><p class="parliament-note">Una strada non violenta e istituzionale: mobilitazione civile, un fronte politico e una fase costituente. Non è mai un vantaggio garantito: se fallisce perdi capitale politico, reputazione e popolarità; se riesce il Paese entra in una transizione lunga e incerta, e un cambio di regime lascia anni di instabilità.</p><ul class="radical-checks">${view.promote.checks.map(item => `<li class="${item.ok ? 'is-ok' : 'is-no'}"><span aria-hidden="true">${item.ok ? '✓' : '✗'}</span> <strong>${esc(item.label)}</strong> <small>${esc(item.detail)}</small></li>`).join('')}</ul><button type="button" class="secondary-button" data-radical-promote ${view.promote.available ? '' : 'disabled'}>Promuovi il cambio radicale <small>costa ${view.promote.rules.capital} capitale politico</small></button></details>` : ''}
+    ${promote ? '<button type="button" class="text-link" data-nav="rivoluzione">Apri la pagina Rivoluzione</button>' : ''}${last ? `<small class="radical-last">Ultimo episodio: ${esc(last.text)}</small>` : ''}</section>`;
 }
 export function accordPanel(state) {
   const parliament = state.parliament;

@@ -6,6 +6,8 @@ import { kpiStrip } from './sections-kit.js?v=20261205-4';
 import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261205-4';
 import { powerProfile } from '../core/powers.js?v=20261205-4';
 import { formatDate } from '../core/time.js?v=20261205-4';
+import { committeeSummary } from '../core/committee-engine.js?v=20261205-4';
+import { promisesOf, PROMISE_SETTLED, PROMISE_STATES } from '../core/program-engine.js?v=20261205-4';
 
 const hash = text => { let n = 2166136261; for (const char of String(text)) { n ^= char.charCodeAt(0); n = Math.imul(n, 16777619) >>> 0; } return n >>> 0; };
 const variant = (list, seed) => list[hash(seed) % list.length];
@@ -126,6 +128,90 @@ export function officeCards(state, report) {
   return cards;
 }
 
+
+// The edition of the paper: what the front page and the sections stress depends on the office the player really holds (powers.js), never on a label.
+const EDITIONS = Object.freeze({
+  governo: { label: 'Edizione del governo', lead: 'Governo, risultati nazionali, economia, cittadini e territori.' },
+  locale: { label: 'Edizione dell’amministratore locale', lead: 'I cittadini e i servizi del tuo territorio, i risultati dell’amministrazione e le promesse.' },
+  parlamento: { label: 'Edizione del Parlamento', lead: 'Attività istituzionale, leggi, maggioranza e situazione del Paese.' },
+  partito: { label: 'Edizione del partito', lead: 'Risultati del partito, comitati, territorio di riferimento e quadro nazionale.' }
+});
+export function editionOf(power) {
+  if (power.premier || power.minister || power.president) return 'governo';
+  if (['capo-esecutivo', 'assessore-delega', 'assessore', 'maggioranza-locale', 'opposizione-locale'].includes(power.level)) return 'locale';
+  if (['parlamentare-maggioranza', 'parlamentare-opposizione', 'eurodeputato'].includes(power.level)) return 'parlamento';
+  return 'partito';
+}
+const moveOf = (history, key) => (last(history) && before(history) && finite(last(history)[key]) && finite(before(history)[key]) ? Number(last(history)[key]) - Number(before(history)[key]) : null);
+
+// The committees and the territorial presence of the party: the figures of the network (committee-engine), only when the party has one.
+export function committeeKpis(state) {
+  const org = state.game?.party?.org;
+  if (!org?.committees?.length) return [];
+  const sum = committeeSummary(org);
+  return [
+    { label: 'Comitati attivi', value: String(sum.active), note: `${sum.total} in tutto` },
+    { label: 'Forza media', value: String(sum.strength), ring: true, bar: sum.strength, tone: sum.strength < 40 ? 'bad' : sum.strength < 55 ? 'warn' : '' },
+    sum.strong ? { label: 'Comitati forti', value: String(sum.strong), tone: '' } : null,
+    sum.fragile ? { label: 'Comitati fragili', value: String(sum.fragile), tone: 'warn' } : null,
+    sum.growing || sum.declining ? { label: 'In crescita · in calo', value: `${sum.growing} · ${sum.declining}`, tone: sum.declining > sum.growing ? 'warn' : '' } : null,
+    finite(sum.members) && sum.members ? { label: 'Iscritti nei comitati', value: Math.round(sum.members).toLocaleString('it-IT') } : null
+  ].filter(Boolean);
+}
+// The citizens and the country: satisfaction, trust, the economy, with the move since the last week, and the worst problems the simulation has detected (none invented).
+export function countryKpis(state) {
+  const society = state.society;
+  if (!society) return [];
+  const history = society.history ?? [];
+  const economy = society.economy ?? {};
+  return [
+    finite(society.satisfaction) ? { label: 'Soddisfazione', value: `${dec(society.satisfaction)}%`, delta: moveOf(history, 'satisfaction'), goodUp: true, ring: true, bar: society.satisfaction } : null,
+    finite(society.trust) ? { label: 'Fiducia nelle istituzioni', value: `${dec(society.trust)}%`, delta: moveOf(history, 'trust'), goodUp: true, ring: true, bar: society.trust } : null,
+    finite(economy.unemployment) ? { label: 'Disoccupazione', value: `${dec(economy.unemployment)}%`, delta: moveOf(history, 'unemployment'), goodUp: false } : null,
+    finite(economy.inflation) ? { label: 'Inflazione', value: `${dec(economy.inflation)}%`, delta: moveOf(history, 'inflation'), goodUp: false } : null,
+    finite(economy.growth) ? { label: 'Crescita del PIL', value: `${dec(economy.growth)}%`, delta: moveOf(history, 'growth'), goodUp: true } : null,
+    finite(economy.deficit) ? { label: 'Deficit pubblico', value: `${dec(economy.deficit)}%`, delta: moveOf(history, 'deficit'), goodUp: false, note: 'in % del PIL' } : null
+  ].filter(Boolean);
+}
+const REGION_TEXT = (name, value) => `${name}: soddisfazione ${dec(value, 0)}%`;
+export function territoryStories(state, edition) {
+  const society = state.society;
+  if (!society?.regions) return [];
+  const regions = Object.values(society.regions).filter(item => finite(item?.satisfaction));
+  const out = [];
+  const home = state.game?.place?.region;
+  const own = (state.local?.institutions ?? []).filter(item => item.status === 'active' && item.kind !== 'europa').map(item => item.region ?? item.regionName ?? null).filter(Boolean);
+  const focus = edition === 'locale' ? [...new Set([...own, home].filter(Boolean))] : [];
+  for (const name of focus) { const region = society.regions[name]; if (region && finite(region.satisfaction)) out.push({ title: name, text: `${REGION_TEXT(name, region.satisfaction)}${finite(region.trust) ? `, fiducia ${dec(region.trust, 0)}%` : ''}.` }); }
+  if (regions.length > 2) {
+    const sorted = [...regions].sort((a, b) => a.satisfaction - b.satisfaction);
+    out.push({ title: 'Dove si sta peggio', text: sorted.slice(0, 3).map(item => REGION_TEXT(item.name, item.satisfaction)).join(' · ') + '.' });
+    out.push({ title: 'Dove si sta meglio', text: sorted.slice(-3).reverse().map(item => REGION_TEXT(item.name, item.satisfaction)).join(' · ') + '.' });
+  }
+  const issues = (society.issues ?? []).filter(item => finite(item.severity)).slice(0, 3);
+  if (issues.length) out.push({ title: 'Problemi principali', text: issues.map(item => `${item.topic ?? 'Problema'}${item.region ? ` (${item.region})` : item.scope === 'nazionale' ? ' (nazionale)' : ''}`).join(' · ') + '.' });
+  return out;
+}
+// The promises of the player (the programme: program-engine.js): open ones by deadline with their real progress, the ones late, the ones settled this week. Nothing is shown when there are none.
+export function promiseStories(state, report) {
+  const game = state.game;
+  const list = promisesOf(game);
+  if (!list.length) return null;
+  const week = report?.week ?? game.week?.index ?? 0;
+  const open = list.filter(item => !PROMISE_SETTLED.includes(item.status));
+  const late = open.filter(item => item.status === 'ritardata');
+  const settled = list.filter(item => PROMISE_SETTLED.includes(item.status) && (item.settledWeek ?? -1) >= week - 1);
+  const rows = [...open].sort((a, b) => a.dueWeek - b.dueWeek).slice(0, 4).map(item => ({ label: item.label, status: PROMISE_STATES[item.status]?.label ?? item.status, progress: Math.round(item.progress ?? 0), left: item.dueWeek - week, late: item.status === 'ritardata' }));
+  return { open: open.length, late: late.length, settled: settled.map(item => ({ label: item.label, status: PROMISE_STATES[item.status]?.label ?? item.status })), rows };
+}
+const storyList = stories => stories.length ? `<ul class="paper-stories">${stories.map(item => `<li><b>${esc(item.title)}</b> <span>${esc(item.text)}</span></li>`).join('')}</ul>` : '';
+const promiseBlock = promises => {
+  if (!promises) return '';
+  const head = `<p class="paper-deck">${promises.open ? `${promises.open} ${promises.open === 1 ? 'promessa aperta' : 'promesse aperte'}${promises.late ? `, ${promises.late} in ritardo` : ''}.` : 'Nessuna promessa aperta.'}${promises.settled.length ? ` Chiuse questa settimana: ${promises.settled.map(item => `${item.label} (${item.status.toLowerCase()})`).join(', ')}.` : ''}</p>`;
+  const rows = promises.rows.length ? `<ul class="paper-promises">${promises.rows.map(item => `<li class="${item.late ? 'is-late' : ''}"><span><b>${esc(item.label)}</b><small>${esc(item.status)} · ${item.late ? `scaduta da ${Math.abs(item.left)} sett.` : `${Math.max(0, item.left)} sett. alla scadenza`}</small></span><span class="paper-bar" role="img" aria-label="${item.progress}%"><i style="width:${Math.max(0, Math.min(100, item.progress))}%"></i></span><em>${item.progress}%</em></li>`).join('')}</ul>` : '';
+  return head + rows;
+};
+
 const card = item => `<article class="paper-office"><header><span class="paper-kicker">${esc(item.kicker)}</span><h4>${esc(item.title)}</h4><small>${esc(item.role)}</small></header>${kpiStrip(item.kpis, { label: item.title, className: 'paper-kpis' })}${item.news.length ? `<ul class="paper-news">${item.news.map(text => `<li>${esc(text)}</li>`).join('')}</ul>` : ''}</article>`;
 
 export function renderWeeklyPaper(state, { metricsHtml = '' } = {}) {
@@ -134,19 +220,34 @@ export function renderWeeklyPaper(state, { metricsHtml = '' } = {}) {
   const lines = paperLines(report);
   const kpis = partyKpis(state);
   const offices = officeCards(state, report);
-  return `
-    <header class="weekly-head paper-masthead"><span class="section-kicker">RASSEGNA STAMPA · SETTIMANA ${report.week}</span>${report.date ? ` <time class="paper-date" datetime="${esc(report.date)}">${esc(formatDate(report.date))}</time>` : ''}<h2 id="report-title">La rassegna della settimana</h2></header>
-    <div class="weekly-body paper" tabindex="0">
-      <section class="paper-lead tone-${esc(lead.tone)}" aria-label="Prima pagina"><span class="paper-kicker">${esc(lead.kicker)}</span><h3>${lead.title.map(part => `<span>${esc(part)}</span>`).join(' ')}</h3><p>${lead.deck.map(part => `<span>${esc(part)}</span>`).join(' ')}</p>${lead.why.length ? `<ul class="paper-why">${lead.why.map(entry => `<li><span>${esc(entry.label)}</span> <b>${signed(entry.delta)}</b></li>`).join('')}</ul>` : ''}</section>
-      <section class="paper-section" aria-labelledby="paper-a"><h3 id="paper-a" class="paper-section-title"><span>A</span> Il tuo partito e la tua carriera</h3>
+  const edition = editionOf(powerProfile(state));
+  const committees = committeeKpis(state);
+  const country = countryKpis(state);
+  const territory = territoryStories(state, edition);
+  const promises = promiseStories(state, report);
+  const sectionC = country.length || territory.length;
+  const partySection = `<section class="paper-section" aria-labelledby="paper-a"><h3 id="paper-a" class="paper-section-title"><span>A</span> Il tuo partito e la tua carriera</h3>
         ${kpiStrip(kpis, { label: 'Il tuo partito in numeri', className: 'paper-kpis paper-scroll' })}
+        ${committees.length ? `<h4 class="paper-sub">I comitati e la presenza sul territorio</h4>${kpiStrip(committees, { label: 'I comitati del partito', className: 'paper-kpis paper-scroll' })}` : ''}
         ${metricsHtml ? `<div class="report-metrics paper-metrics">${metricsHtml}</div>` : ''}
         ${brief(lines.party)}
-      </section>
-      <section class="paper-section" aria-labelledby="paper-b"><h3 id="paper-b" class="paper-section-title"><span>B</span> Le istituzioni e i territori che amministri</h3>
+      </section>`;
+  const officeSection = `<section class="paper-section" aria-labelledby="paper-b"><h3 id="paper-b" class="paper-section-title"><span>B</span> Le istituzioni e i territori che amministri</h3>
         ${offices.length ? offices.map(card).join('') : '<p class="quiet-copy paper-empty">Non ricopri incarichi in un ente: questa pagina si riempie quando ottieni un mandato.</p>'}
         ${brief(lines.office)}
-      </section>
+      </section>`;
+  const countrySection = sectionC ? `<section class="paper-section" aria-labelledby="paper-c"><h3 id="paper-c" class="paper-section-title"><span>C</span> I cittadini, l’economia e i territori</h3>
+        ${country.length ? kpiStrip(country, { label: 'Il Paese in numeri', className: 'paper-kpis paper-scroll' }) : ''}${storyList(territory)}</section>` : '';
+  const promiseSection = promises ? `<section class="paper-section" aria-labelledby="paper-d"><h3 id="paper-d" class="paper-section-title"><span>D</span> Le promesse</h3>${promiseBlock(promises)}</section>` : '';
+  // the edition decides which area opens the paper: who administers reads the institutions first, who leads a party reads the party first
+  const body = edition === 'partito' || edition === 'parlamento' ? [partySection, officeSection] : [officeSection, partySection];
+  return `
+    <header class="weekly-head paper-masthead"><span class="section-kicker">RASSEGNA STAMPA · SETTIMANA ${report.week}</span>${report.date ? ` <time class="paper-date" datetime="${esc(report.date)}">${esc(formatDate(report.date))}</time>` : ''}<h2 id="report-title">La rassegna della settimana</h2><p class="paper-edition" data-paper-edition="${edition}"><b>${esc(EDITIONS[edition].label)}</b> · ${esc(EDITIONS[edition].lead)}</p></header>
+    <div class="weekly-body paper" tabindex="0">
+      <section class="paper-lead tone-${esc(lead.tone)}" aria-label="Prima pagina"><span class="paper-kicker">${esc(lead.kicker)}</span><h3>${lead.title.map(part => `<span>${esc(part)}</span>`).join(' ')}</h3><p>${lead.deck.map(part => `<span>${esc(part)}</span>`).join(' ')}</p>${lead.why.length ? `<ul class="paper-why">${lead.why.map(entry => `<li><span>${esc(entry.label)}</span> <b>${signed(entry.delta)}</b></li>`).join('')}</ul>` : ''}</section>
+      ${body.join('')}
+      ${countrySection}
+      ${promiseSection}
       ${lines.other.length ? `<section class="paper-section"><h3 class="paper-section-title"><span>•</span> Altre notizie della settimana</h3>${brief(lines.other)}</section>` : ''}
     </div>`;
 }

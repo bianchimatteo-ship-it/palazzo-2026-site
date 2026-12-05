@@ -55,7 +55,7 @@ Rimborso: un credito non consegnato viene annullato; uno già consegnato non vie
 |---|---|---|
 | `wrangler.jsonc` (Worker di produzione, nel repository) | `"true"` | file; istruzione del titolare del 2/12/2026 |
 | Cruscotto Cloudflare, Worker di **produzione** | `false` | riferito dal titolare; **non verificabile da qui** (nessun accesso al cruscotto) |
-| Worker **TEST** (`wrangler.test.jsonc`) | **non presente** nel file né visibile dal cruscotto | il TEST non dichiara la variabile: vale il predefinito del codice (chiuso: solo il testo esatto `"true"` apre gli acquisti) |
+| Worker **TEST** (`wrangler.test.jsonc`) | `"true"` (dal 5/12/2026, dopo questo ciclo) | il percorso acquisti è aperto sul TEST; la verifica server resta fail-closed (nessun accredito senza ricevuta verificata dallo store) e si compra solo con License Tester / Sandbox |
 
 Come si legge: una distribuzione di produzione riscrive le variabili dichiarate nel file (quindi porterebbe il flag a `"true"`); `--keep-vars` conserva soltanto quelle del cruscotto che il file non dichiara. Il valore realmente attivo oggi va letto dal cruscotto, che da qui non è consultabile. **Non è stata fatta nessuna modifica alla produzione.** Per allinearli decide il titolare: o si corregge il file a `"false"` (negozio chiuso ai pagamenti, coerente con il cruscotto) o si accende il cruscotto dopo aver creato i prodotti su Play Console. Finché mancano prodotti e credenziali, in ogni caso nessun acquisto viene verificato né accreditato (fail closed). Il TEST non ha la variabile: gli acquisti di prova richiedono di aggiungerla **solo** a `wrangler.test.jsonc` (`"BILLING_PURCHASES_ENABLED": "true"`) quando il titolare lo decide.
 

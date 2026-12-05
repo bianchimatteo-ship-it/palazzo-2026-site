@@ -20,24 +20,27 @@ const unescapeXml = text => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').rep
 
 // Institutional terms: Italian form and the English term that is always used (put in by the Worker, so DeepL does not see them).
 export const GLOSSARY = [
-  ['Camera dei deputati', 'Chamber of Deputies'], ['Camera dei Deputati', 'Chamber of Deputies'], ['Senato della Repubblica', 'Senate of the Republic'], ['Presidente della Repubblica', 'President of the Republic'],
-  ['Presidente del Consiglio', 'Prime Minister'], ['Consiglio dei ministri', 'Council of Ministers'], ['Consiglio dei Ministri', 'Council of Ministers'], ['Parlamento europeo', 'European Parliament'],
-  ['Corte costituzionale', 'Constitutional Court'], ['Corte di cassazione', 'Court of Cassation'], ['Consiglio superiore della magistratura', 'High Council of the Judiciary'],
-  ['consiglio comunale', 'city council'], ['consiglio provinciale', 'provincial council'], ['consiglio regionale', 'regional council'], ['consigliere comunale', 'city councillor'], ['consigliera comunale', 'city councillor'],
-  ['consiglieri comunali', 'city councillors'], ['consigliere provinciale', 'provincial councillor'], ['consigliere regionale', 'regional councillor'], ['consiglieri regionali', 'regional councillors'],
-  ['giunta comunale', 'city executive'], ['giunta regionale', 'regional executive'], ['assessore comunale', 'city executive member'], ['assessore regionale', 'regional executive member'],
-  ['sindaco', 'mayor'], ['sindaci', 'mayors'], ['presidente della Regione', 'Regional President'], ['presidente della Provincia', 'Provincial President'], ['Presidente della Provincia', 'Provincial President'],
-  ['ballottaggio', 'runoff'], ['ballottaggi', 'runoffs'], ['collegio uninominale', 'single-member constituency'], ['collegi uninominali', 'single-member constituencies'], ['quota proporzionale', 'proportional share'],
-  ['legge elettorale', 'electoral law'], ['soglia di sbarramento', 'electoral threshold'], ['premio di maggioranza', 'majority bonus'], ['capolista', 'list leader'],
-  ['elezioni politiche', 'general election'], ['elezioni europee', 'European election'], ['elezioni regionali', 'regional election'], ['elezioni provinciali', 'provincial election'], ['elezioni comunali', 'municipal election'],
-  ['gruppo parlamentare', 'parliamentary group'], ['gruppi parlamentari', 'parliamentary groups'], ['maggioranza', 'majority'], ['opposizione', 'opposition'], ['coalizione', 'coalition'], ['coalizioni', 'coalitions'],
-  ['centrodestra', 'centre-right'], ['centrosinistra', 'centre-left'], ['sondaggio', 'poll'], ['sondaggi', 'polls'], ['consenso', 'support'], ['comitato', 'committee'], ['comitati', 'committees'],
-  ['segretario di partito', 'party leader'], ['legislatura', 'legislature'], ['mozione di sfiducia', 'no-confidence motion'], ['voto di fiducia', 'confidence vote'],
-  ['decreto-legge', 'decree-law'], ['disegno di legge', 'bill'], ['Gazzetta Ufficiale', 'Official Gazette']
+  ['Camera dei deputati', 'Chamber of Deputies', 'Chambre des députés', 'Cámara de Diputados', 'Палата депутатов'], ['Camera dei Deputati', 'Chamber of Deputies', 'Chambre des députés', 'Cámara de Diputados', 'Палата депутатов'], ['Senato della Repubblica', 'Senate of the Republic', 'Sénat de la République', 'Senado de la República', 'Сенат Республики'], ['Presidente della Repubblica', 'President of the Republic', 'Président de la République', 'Presidente de la República', 'Президент Республики'],
+  ['Presidente del Consiglio', 'Prime Minister', 'Président du Conseil', 'Presidente del Consejo de Ministros', 'Председатель Совета министров'], ['Consiglio dei ministri', 'Council of Ministers', 'Conseil des ministres', 'Consejo de Ministros', 'Совет министров'], ['Consiglio dei Ministri', 'Council of Ministers', 'Conseil des ministres', 'Consejo de Ministros', 'Совет министров'], ['Parlamento europeo', 'European Parliament', 'Parlement européen', 'Parlamento Europeo', 'Европейский парламент'],
+  ['Corte costituzionale', 'Constitutional Court', 'Cour constitutionnelle', 'Corte Constitucional', 'Конституционный суд'], ['Corte di cassazione', 'Court of Cassation', 'Cour de cassation', 'Corte de Casación', 'Кассационный суд'], ['Consiglio superiore della magistratura', 'High Council of the Judiciary', 'Conseil supérieur de la magistrature', 'Consejo Superior de la Magistratura', 'Высший совет магистратуры'],
+  ['consiglio comunale', 'city council', 'conseil municipal', 'consejo municipal', 'городской совет'], ['consiglio provinciale', 'provincial council', 'conseil provincial', 'consejo provincial', 'провинциальный совет'], ['consiglio regionale', 'regional council', 'conseil régional', 'consejo regional', 'региональный совет'], ['consigliere comunale', 'city councillor', 'conseiller municipal', 'concejal', 'городской советник'], ['consigliera comunale', 'city councillor', 'conseillère municipale', 'concejala', 'городская советница'],
+  ['consiglieri comunali', 'city councillors', 'conseillers municipaux', 'concejales', 'городские советники'], ['consigliere provinciale', 'provincial councillor', 'conseiller provincial', 'consejero provincial', 'провинциальный советник'], ['consigliere regionale', 'regional councillor', 'conseiller régional', 'consejero regional', 'региональный советник'], ['consiglieri regionali', 'regional councillors', 'conseillers régionaux', 'consejeros regionales', 'региональные советники'],
+  ['giunta comunale', 'city executive', 'exécutif municipal', 'junta municipal', 'городской исполнительный комитет'], ['giunta regionale', 'regional executive', 'exécutif régional', 'junta regional', 'региональное правительство'], ['assessore comunale', 'city executive member', 'adjoint au maire', 'concejal de gobierno', 'городской ассессор'], ['assessore regionale', 'regional executive member', 'assesseur régional', 'consejero de gobierno regional', 'региональный ассессор'],
+  ['sindaco', 'mayor', 'maire', 'alcalde', 'мэр'], ['sindaci', 'mayors', 'maires', 'alcaldes', 'мэры'], ['presidente della Regione', 'Regional President', 'président de la Région', 'presidente de la Región', 'президент региона'], ['presidente della Provincia', 'Provincial President', 'président de la Province', 'presidente de la Provincia', 'президент провинции'], ['Presidente della Provincia', 'Provincial President', 'Président de la Province', 'Presidente de la Provincia', 'Президент провинции'],
+  ['ballottaggio', 'runoff', 'second tour', 'segunda vuelta', 'второй тур'], ['ballottaggi', 'runoffs', 'seconds tours', 'segundas vueltas', 'вторые туры'], ['collegio uninominale', 'single-member constituency', 'circonscription uninominale', 'circunscripción uninominal', 'одномандатный округ'], ['collegi uninominali', 'single-member constituencies', 'circonscriptions uninominales', 'circunscripciones uninominales', 'одномандатные округа'], ['quota proporzionale', 'proportional share', 'part proportionnelle', 'cuota proporcional', 'пропорциональная часть'],
+  ['legge elettorale', 'electoral law', 'loi électorale', 'ley electoral', 'избирательный закон'], ['soglia di sbarramento', 'electoral threshold', 'seuil électoral', 'umbral electoral', 'избирательный порог'], ['premio di maggioranza', 'majority bonus', 'prime majoritaire', 'prima de mayoría', 'бонус большинства'], ['capolista', 'list leader', 'tête de liste', 'cabeza de lista', 'лидер списка'],
+  ['elezioni politiche', 'general election', 'élections législatives', 'elecciones generales', 'парламентские выборы'], ['elezioni europee', 'European election', 'élections européennes', 'elecciones europeas', 'европейские выборы'], ['elezioni regionali', 'regional election', 'élections régionales', 'elecciones regionales', 'региональные выборы'], ['elezioni provinciali', 'provincial election', 'élections provinciales', 'elecciones provinciales', 'провинциальные выборы'], ['elezioni comunali', 'municipal election', 'élections municipales', 'elecciones municipales', 'муниципальные выборы'],
+  ['gruppo parlamentare', 'parliamentary group', 'groupe parlementaire', 'grupo parlamentario', 'парламентская группа'], ['gruppi parlamentari', 'parliamentary groups', 'groupes parlementaires', 'grupos parlamentarios', 'парламентские группы'], ['maggioranza', 'majority', 'majorité', 'mayoría', 'большинство'], ['opposizione', 'opposition', 'opposition', 'oposición', 'оппозиция'], ['coalizione', 'coalition', 'coalition', 'coalición', 'коалиция'], ['coalizioni', 'coalitions', 'coalitions', 'coaliciones', 'коалиции'],
+  ['centrodestra', 'centre-right', 'centre droit', 'centroderecha', 'правоцентристы'], ['centrosinistra', 'centre-left', 'centre gauche', 'centroizquierda', 'левоцентристы'], ['sondaggio', 'poll', 'sondage', 'sondeo', 'опрос'], ['sondaggi', 'polls', 'sondages', 'sondeos', 'опросы'], ['consenso', 'support', 'soutien', 'apoyo', 'поддержка'], ['comitato', 'committee', 'comité', 'comité', 'комитет'], ['comitati', 'committees', 'comités', 'comités', 'комитеты'],
+  ['segretario di partito', 'party leader', 'chef de parti', 'líder del partido', 'лидер партии'], ['legislatura', 'legislature', 'législature', 'legislatura', 'законодательный срок'], ['mozione di sfiducia', 'no-confidence motion', 'motion de censure', 'moción de censura', 'вотум недоверия'], ['voto di fiducia', 'confidence vote', 'vote de confiance', 'voto de confianza', 'вотум доверия'],
+  ['decreto-legge', 'decree-law', 'décret-loi', 'decreto-ley', 'декрет-закон'], ['disegno di legge', 'bill', 'projet de loi', 'proyecto de ley', 'законопроект'], ['Gazzetta Ufficiale', 'Official Gazette', 'Journal officiel', 'Gaceta Oficial', 'Официальный вестник']
 ].sort((a, b) => b[0].length - a[0].length);
 const escapeRegex = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const GLOSSARY_RE = new RegExp(`(?<![\\p{L}\\p{N}])(${GLOSSARY.map(([it]) => escapeRegex(it)).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
-const GLOSSARY_MAP = new Map(GLOSSARY.map(([it, en]) => [it.toLowerCase(), en]));
+// the term in the language asked for (en, fr, es, ru): a French, Spanish or Russian text never receives an English term
+const GLOSSARY_COLUMN = Object.freeze({ en: 1, fr: 2, es: 3, ru: 4 });
+const glossaryMaps = new Map();
+const glossaryFor = target => { const column = GLOSSARY_COLUMN[target] ?? 1; if (!glossaryMaps.has(column)) glossaryMaps.set(column, new Map(GLOSSARY.map(entry => [entry[0].toLowerCase(), entry[column]]))); return glossaryMaps.get(column); };
 const capitalised = (from, to) => /^[A-ZÀ-Ý]/.test(from) ? to.charAt(0).toUpperCase() + to.slice(1) : to;
 // Capitalised common nouns of the institutions are words to translate, not names.
 const COMMON_CAPITALS = new Set(['Stato', 'Governo', 'Camera', 'Senato', 'Parlamento', 'Repubblica', 'Regione', 'Comune', 'Provincia', 'Presidente', 'Ministro', 'Costituzione', 'Europa', 'Unione', 'Consiglio', 'Commissione', 'Corte', 'Legge', 'Decreto']);
@@ -47,19 +50,20 @@ const MARK_FIRST = 0xE000;
 
 // A template is sendable when nothing of a person or a career can be left in it.
 export function sendable(template) {
-  if (typeof template !== 'string' || template.length < 4 || template.length > 400) return false;
+  if (typeof template !== 'string' || template.length < 3 || template.length > 400) return false;
   const bare = template.replace(TOKEN_RE, ' ');
   if (/\d|@|:\/\/|www\./i.test(bare)) return false; // numbers, addresses and e-mail are the page's to mask
   return /\p{L}{3}/u.test(bare) && /\p{Ll}/u.test(bare);
 }
 
 // The payload for DeepL and the values to put back. Everything that is not plain Italian wording becomes an anonymous <x i="k"/> tag.
-export function anonymize(template) {
+export function anonymize(template, target = 'en') {
   const values = [];
   const mark = (shown) => { values.push(shown); return String.fromCharCode(MARK_FIRST + values.length - 1); };
   let rest = String(template);
   rest = rest.replace(TOKEN_RE, token => mark(token));
-  rest = rest.replace(GLOSSARY_RE, match => { const en = GLOSSARY_MAP.get(match.toLowerCase()); return en ? mark(capitalised(match, en)) : match; });
+  const terms = glossaryFor(target);
+  rest = rest.replace(GLOSSARY_RE, match => { const word = terms.get(match.toLowerCase()); return word ? mark(capitalised(match, word)) : match; });
   // a run of capitalised words in the middle of a sentence, or an acronym, is a name even if the page did not know it: it stays here
   rest = rest.replace(/(?<=[\p{Ll},;:)\-–—·] )((?:\p{Lu}[\p{L}'’.-]*)(?: (?:\p{Lu}[\p{L}'’.-]*|d[’']\p{Lu}[\p{L}]*))*)/gu, run => COMMON_CAPITALS.has(run) ? run : mark(run));
   rest = rest.replace(/(?<![\p{L}\p{N}-])\p{Lu}[\p{Lu}]{1,7}(?![\p{L}\p{N}])/gu, run => mark(run));
@@ -103,7 +107,7 @@ export const deeplHost = key => String(key).endsWith(':fx') ? 'https://api-free.
 // The languages the game can ask for (the source is always Italian): the DeepL code of each. English keeps its own cache keys (nothing already stored is lost); the others carry the language and the version
 // of the glossary (the terms of the game that must stay as they are) in the key, so a new glossary never serves old translations.
 export const TARGETS = Object.freeze({ en: 'EN-GB', fr: 'FR', es: 'ES', ru: 'RU' });
-export const GLOSSARY_VERSION = 'g1';
+export const GLOSSARY_VERSION = 'g2';
 export const targetOf = value => Object.hasOwn(TARGETS, value) ? value : value === undefined || value === null ? 'en' : null;
 export async function callDeepL(env, payloads, fetchImpl = fetch, target = 'en') {
   const response = await fetchImpl(`${deeplHost(env.TRANSLATE_API_KEY)}/v2/translate`, {
@@ -176,7 +180,7 @@ export async function translateTemplates(env, templates, { fetchImpl = fetch, no
     if (typeof hit === 'string') translations[template] = hit; else missing.push({ template, hash });
   }
   if (!missing.length) return { translations, sent: 0, spent: 0 };
-  const prepared = missing.map(item => ({ ...item, ...anonymize(item.template) }));
+  const prepared = missing.map(item => ({ ...item, ...anonymize(item.template, target) }));
   const total = prepared.reduce((sum, item) => sum + item.payload.length, 0);
   if (total > limits.request) return { translations: { ...translations, ...Object.fromEntries(prepared.map(item => [item.template, null])) }, sent: 0, spent: 0, refused: 'richiesta-troppo-grande' };
   const claimed = [];

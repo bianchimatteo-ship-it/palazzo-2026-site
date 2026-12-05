@@ -46,13 +46,19 @@ export function fillTemplate(english, values) {
 }
 // A template is worth asking when its Italian wording (without the tokens) is real text: lowercase words, Italian function words.
 export function looksTranslatable(template) {
-  if (typeof template !== 'string' || template.length < 4 || template.length > 400) return false;
+  if (typeof template !== 'string' || template.length < 3 || template.length > 400) return false;
   const bare = template.replace(TOKEN, ' ').trim();
   if (/\d|@|:\/\/|www\./i.test(bare)) return false;
   if (!/\p{L}{3}/u.test(bare) || !/\p{Ll}/u.test(bare)) return false;
   // dates and weekdays are written in English by the page itself (i18n.js): nothing to ask
   if (bare.replace(/[^\p{L}\s]/gu, ' ').split(/\s+/).filter(Boolean).every(word => CALENDAR.has(word.toLowerCase()))) return false;
-  return ITALIAN.test(bare);
+  if (ITALIAN.test(bare)) return true;
+  // A short title or a single word (a heading, a label, a button): it has no function word to recognise it by, but it is Italian when every word is made of letters and ends like an Italian word (a vowel or an accent):
+  // «Territorio», «Rivoluzione», «Iscritti», «Più». English loanwords that end in a consonant («Partner», «Team») are left as they are.
+  const words = bare.split(/\s+/).filter(Boolean);
+  // two or more words that all start with a capital are a name («Giorgia Meloni», «Reggio Emilia»), not a title
+  if ((words.length > 1 || /⟦/.test(template)) && words.every(word => /^\p{Lu}/u.test(word))) return false;
+  return words.length <= 4 && words.every(word => /^[\p{L}'’-]+$/u.test(word) && /[aeiouàèéìòù]$/iu.test(word));
 }
 
 // `target`: the language asked for ('en' keeps the historic cache key; fr, es and ru have a cache of their own on the device, one per language).

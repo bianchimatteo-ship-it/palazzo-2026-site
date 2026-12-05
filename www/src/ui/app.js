@@ -58,7 +58,7 @@ import { areaOf } from '../data/simulation/policy-rules.js?v=20261205-4';
 import { renderObservatory } from './lazy-views.js?v=20261205-4';
 import { glyph } from './visuals.js?v=20261205-4';
 import { identityVars, partyChip, partyIdentity, topbarParty } from './party-identity.js?v=20261205-4';
-import { renderMediaPanel, renderTerritoriesPage, renderAdministrationsPage } from './lazy-views.js?v=20261205-4';
+import { renderMediaPanel, renderTerritoriesPage, renderAdministrationsPage, renderRevolutionPage } from './lazy-views.js?v=20261205-4';
 import { renderFinancePage } from './lazy-views.js?v=20261205-4';
 import { PLAN_MAX, planConfirmLines, planKey, renderPlanTray } from './plan-view.js?v=20261205-4';
 import { STAFF_TASK_BY_ID } from '../data/simulation/staff-rules.js?v=20261205-4';
@@ -99,7 +99,7 @@ const SECTIONS = Object.freeze([
   { id: 'partito', label: 'Partito', glyph: 'party', pages: [['partito', 'Il tuo partito'], ['finanze', 'Finanze'], ['partiti-lista', 'Tutti i partiti']] },
   { id: 'elezioni', label: 'Elezioni', glyph: 'ballot', pages: [['elezioni', 'Centrale elettorale'], ['risultati', 'Risultati per territorio']] },
   { id: 'sondaggi', label: 'Sondaggi', glyph: 'chart', pages: [['sondaggi', 'Osservatorio']] },
-  { id: 'istituzioni', label: 'Istituzioni', glyph: 'building', pages: [['parlamento', 'Camere'], ['governo', 'Governo'], ['diplomazia', 'Diplomazia'], ['quirinale', 'Quirinale'], ['leggi', 'Leggi'], ['iniziative', 'Iniziative'], ['referendum', 'Referendum']] },
+  { id: 'istituzioni', label: 'Istituzioni', glyph: 'building', pages: [['parlamento', 'Camere'], ['governo', 'Governo'], ['diplomazia', 'Diplomazia'], ['quirinale', 'Quirinale'], ['leggi', 'Leggi'], ['iniziative', 'Iniziative'], ['referendum', 'Referendum'], ['rivoluzione', 'Rivoluzione']] },
   { id: 'territori', label: 'Territori', glyph: 'map', pages: [['territori', 'Le mie amministrazioni'], ['paese', 'Cittadini e paese']], locals: true },
   { id: 'informazione', label: 'Informazione', glyph: 'news', pages: [['notizie', 'Notizie'], ['archivio', 'Archivio'], ['politici', 'Politici']] }
 ]);
@@ -161,6 +161,7 @@ const pages = {
   leggi: { title: 'Leggi', eyebrow: 'ITER LEGISLATIVO', intro: 'Proposte, commissioni e provvedimenti.' },
   iniziative: { title: 'Iniziative', eyebrow: 'CITTADINI · FIRME', intro: 'Iniziative legislative popolari (50.000 firme) e raccolte firme referendarie: testo, organizzazione, deposito e fase parlamentare.' },
   risultati: { title: 'Risultati per territorio', eyebrow: 'ELEZIONI · REGIONI, PROVINCE, COMUNI', intro: 'Il voto simulato della partita letto per regione, provincia e comune: ricerca, filtri, confronto tra consultazioni.' },
+  rivoluzione: { title: 'Rivoluzione', eyebrow: 'ISTITUZIONI · CAMBIO RADICALE', intro: 'La tensione del Paese, i requisiti per promuovere un cambio radicale istituzionale, probabilità, rischi e cronologia.' },
   referendum: { title: 'Referendum', eyebrow: 'ISTITUZIONI · ART. 75 E 138', intro: 'Il referendum abrogativo e quello costituzionale: richiesta, controlli, campagna, quorum, voto e conseguenze.' },
   eventi: { title: 'Eventi', eyebrow: 'CRONACA POLITICA', intro: 'Gli eventi che scandiscono la vita pubblica.' },
   ricompense: { title: 'Ricompense', eyebrow: 'IL TUO TEMPO DI GIOCO', intro: 'La ricompensa giornaliera, il tempo di gioco e i video premiati.' },
@@ -537,6 +538,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   for (const target of ['en', 'fr', 'es', 'ru']) setAutoTranslator(createAutoTranslator({
     target, base: accountApiBase(), onTranslated: () => retranslate(),
     names: () => [...store.getState().dataset.parties, ...realParties()].flatMap(item => [item.officialName, item.displayName, item.name, item.abbreviation]).concat(store.getState().dataset.politicians.flatMap(item => [item.displayName, item.fullName]))
+      // the places of the career and of the territory (a lone place name is a name, never a title to translate)
+      .concat((() => { const st = store.getState(); const me = st.dataset.politicians.find(item => item.id === st.career?.playerId); return [me?.municipality, me?.province, me?.region, st.game?.place?.region, st.game?.place?.municipality, ...(st.local?.institutions ?? []).map(item => item.name), ...Object.keys(st.society?.regions ?? {}), ...(st.dataset.territories ?? []).map(item => item.name)]; })())
   }), target);
   watchTree(root);
   onLanguageChange(() => { watchTree(root); render(store.getState(), store.getLastSaved()); });
@@ -2641,6 +2644,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       if (nav.dataset?.guideClose !== undefined && menu.open) { menu.open = false; menu.view = 'home'; }
       // A link into Sondaggi e media may point at one of its views (data-obs-view).
       if (nav.dataset.obsView) { views.tabs.osservatorio = { value: nav.dataset.obsView, context: sectionContext('osservatorio', store.getState()) }; saveViews(); }
+      // «Le mie amministrazioni» (data-nav="territori" with no institution) always opens the overview of the mandates: an institution left open by a shortcut is closed, and the page is drawn again even when it is already the current one (otherwise the tap seemed to do nothing).
+      if (nav.dataset.nav === 'territori' && !String(nav.dataset.scroll ?? '').startsWith('istituzione-')) {
+        const wasOpen = Boolean(territory.localInst || territory.localSection || territory.localSeat);
+        if (wasOpen) { territory.localInst = null; territory.localSection = null; territory.localSeat = null; saveViews(); }
+        if (store.getState().ui.activePage === 'territori') { render(store.getState(), store.getLastSaved()); globalThis.scrollTo?.(0, 0); return; }
+      }
       setHash(nav.dataset.nav); await ensurePageData(nav.dataset.nav); return;
     }
     const action = event.target.closest('[data-action]')?.dataset.action;
@@ -3795,6 +3804,7 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
     quirinale: state.game ? renderQuirinale(state, options.presidencyView?.() ?? null) : '',
     diplomazia: renderDiplomacy(state),
     risultati: renderTerritoryPage(state, options.nationalOverview?.() ?? null, { geography: options.electoralGeography?.() ?? null, municipalities: realDatabase.municipalities ?? [], filters: options.views?.filters ?? {} }),
+    rivoluzione: renderRevolutionPage(state),
     referendum: renderReferendums(state, { targets: options.referendumTargets?.() ?? [], reforms: options.constitutionalReforms?.() ?? [], tab: options.tabFor?.('referendum', state), check: (() => { const first = (options.referendumTargets?.() ?? []).find(item => !item.taken && !item.excluded.length); return first ? options.referendumCheck?.({ statuteId: first.statuteId, scope: 'totale' }) ?? null : null; })() }),
     iniziative: renderInitiatives(state, item => options.initiativeContext?.(item?.area) ?? null, id => options.requestActions?.(id) ?? []),
     governo: renderParliamentPage('governo', state, { party, player, status: catalogStatus, politicians: realDatabase.politicians ?? [], secretary: playerRoles(state).secretary, ministryView: options.ministryView }) + realGovernmentCard(),

@@ -416,6 +416,8 @@
     "check:provincial-e2e": "node scripts/check-provincial-e2e.mjs",
     "check:career-all-parties": "node scripts/check-career-all-parties.mjs",
     "check:promise-agenda": "node scripts/check-promise-agenda.mjs",
+    "check:promise-evidence": "node scripts/check-promise-evidence.mjs",
+    "check:territory-nav": "node scripts/check-territory-nav.mjs",
     "check:territory-local-model": "node scripts/check-territory-local-model.mjs",
     "check:party-events-after-leave": "node scripts/check-party-events-after-leave.mjs",
     "check:coalition-elections": "node scripts/check-coalition-elections.mjs",

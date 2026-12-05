@@ -2661,3 +2661,148 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .preview-risks ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; line-height: 1.4; }
 .preview-risks li.quiet { color: var(--muted, #8aa095); list-style: none; margin-left: -18px; }
 @media (max-width: 420px) { .camp-overview { padding-inline: 8px; } .camp-overview .rg-row { gap: 10px 2px; } .camp-overview .rg-label { font-size: 9.5px; letter-spacing: 0; overflow-wrap: normal; word-break: normal; hyphens: manual; } .camp-overview .rg-sub { font-size: 10.5px; } }
+
+/* Rivoluzione (Istituzioni): situazione del Paese, requisiti, comando e cronologia */
+.rev-page { display: grid; gap: 14px; }
+.rev-hero { border-left: 4px solid #b5503f; }
+.rev-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 12px; }
+.rev-kpi { padding: 8px 10px; border: 1px solid var(--line-strong, rgba(255,255,255,.14)); border-radius: 10px; background: var(--panel-2); display: grid; gap: 2px; }
+.rev-kpi small { font-size: 11px; color: var(--muted, #8aa095); text-transform: uppercase; letter-spacing: .04em; }
+.rev-kpi strong { font-size: 18px; }
+.rev-checks, .rev-outcomes, .rev-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rev-checks li { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 9px 12px; border: 1px solid var(--line-strong, rgba(255,255,255,.14)); border-left-width: 4px; border-radius: 10px; background: var(--panel-2); }
+.rev-checks li.is-ok { border-left-color: #4caf7d; }
+.rev-checks li.is-no { border-left-color: #e0866b; }
+.rev-checks small { display: block; color: var(--muted, #8aa095); font-size: 12.5px; margin-top: 2px; }
+.rev-checks em { font-style: normal; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted, #8aa095); }
+.rev-checks li.is-ok .rev-mark { color: #4caf7d; } .rev-checks li.is-no .rev-mark { color: #e0866b; }
+.rev-command { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 16px; align-items: start; }
+.rev-chance, .rev-go { display: grid; gap: 6px; }
+.rev-chance strong { font-size: 34px; line-height: 1; }
+.rev-go .primary-button { justify-self: start; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 18px; }
+.rev-go .primary-button small { font-weight: 500; opacity: .85; }
+.rev-go .primary-button[disabled] { opacity: .55; cursor: not-allowed; }
+.rev-why { margin: 0; font-size: 13.5px; line-height: 1.45; color: #e0b66b; } .rev-why.is-ok { color: #4caf7d; }
+.rev-outcomes li { padding: 9px 12px; border: 1px solid var(--line-strong, rgba(255,255,255,.14)); border-left: 4px solid #b9a255; border-radius: 10px; background: var(--panel-2); display: grid; gap: 3px; }
+.rev-outcomes li.is-good { border-left-color: #4caf7d; } .rev-outcomes li.is-bad { border-left-color: #e0866b; }
+.rev-outcomes small { color: var(--muted, #8aa095); line-height: 1.45; }
+.rev-history li { display: grid; grid-template-columns: 92px 1fr; gap: 10px; font-size: 13.5px; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.rev-history time { color: var(--muted, #8aa095); }
+@media (max-width: 560px) { .rev-command { grid-template-columns: 1fr; } .rev-checks li { grid-template-columns: 22px 1fr; } .rev-checks em { grid-column: 2; } .rev-history li { grid-template-columns: 1fr; gap: 2px; } .rev-go .primary-button { justify-self: stretch; } }
+
+/* Promesse: scheda con promesso, destinatari, risultato, avanzamento, tempo, evidenza e ostacoli */
+.pp-card { display: grid; gap: 12px; padding: 14px 16px !important; border-left: 4px solid var(--line-strong, rgba(255,255,255,.2)); }
+.pp-card.status-mantenuta, .pp-card.status-parzialmente-mantenuta { border-left-color: #4caf7d; }
+.pp-card.status-in-corso { border-left-color: #5b9fd4; }
+.pp-card.status-ritardata { border-left-color: #e0b66b; }
+.pp-card.status-non-mantenuta { border-left-color: #e0866b; }
+.pp-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+.pp-head strong { display: block; font-size: 18px; line-height: 1.2; margin: 2px 0; }
+.pp-head small { color: var(--muted, #8aa095); }
+.pp-kicker { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #d8b85a; font-weight: 700; }
+.pp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.pp-block { padding: 10px 12px; border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 10px; background: var(--panel-2); }
+.pp-block h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted, #8aa095); }
+.pp-block p { margin: 0 0 4px; font-size: 14.5px; line-height: 1.4; font-weight: 600; }
+.pp-block small { color: var(--muted, #8aa095); line-height: 1.4; display: block; }
+.pp-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.pp-meter { display: grid; gap: 5px; }
+.pp-meter > span { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.pp-meter em { font-style: normal; font-weight: 700; } .pp-meter em.is-bad { color: #e0866b; } .pp-meter em.is-warning { color: #e0b66b; } .pp-meter em.is-good { color: #4caf7d; }
+.pp-evidence, .pp-obstacles { margin: 0; font-size: 13.5px; line-height: 1.45; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px dashed var(--line-strong, rgba(255,255,255,.18)); }
+.pp-evidence.is-ok { border-color: rgba(76,175,125,.55); } .pp-obstacles.is-none { color: var(--muted, #8aa095); }
+.pp-evidence b, .pp-obstacles b { display: inline-block; margin-right: 6px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted, #8aa095); }
+.pp-obstacles ul { margin: 6px 0 0; padding-left: 18px; }
+.program-agenda { border-top: 1px solid var(--line, rgba(255,255,255,.1)); padding-top: 10px; }
+
+/* Strumenti di una proposta: il titolo domina, la descrizione resta secondaria (vale per tutte le opzioni) */
+.policy-instruments .policy-choice { padding: 12px 14px; gap: 12px; border-width: 1.5px; align-items: flex-start; }
+.policy-instruments .policy-choice .pc-text { display: grid; gap: 4px; min-width: 0; }
+.policy-instruments .policy-choice .pc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.policy-instruments .policy-choice .pc-title { font: 800 17px/1.25 Manrope, sans-serif; color: var(--ink, #f1ece0); letter-spacing: .005em; }
+.policy-instruments .policy-choice .pc-kind { font-style: normal; font: 700 10.5px/1 Manrope, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #d8b85a; border: 1px solid rgba(216,184,90,.45); border-radius: 999px; padding: 3px 8px; }
+.policy-instruments .policy-choice .pc-desc { font: 400 12.5px/1.45 Manrope, sans-serif; color: var(--muted, #8aa095); margin: 0; }
+.policy-instruments .policy-choice.active .pc-title, .policy-instruments .policy-choice:has(input:checked) .pc-title { color: #f6dd8a; }
+.policy-instruments .policy-choice:has(input:checked) { box-shadow: 0 0 0 1px var(--accent, #c4a66a) inset; }
+@media (max-width: 420px) { .policy-instruments .policy-choice .pc-title { font-size: 16px; } }
+
+/* Referendum: requisiti come indicatori, prossima azione in evidenza, schede riconoscibili */
+.ref-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 10px; background: var(--panel-2); }
+.ref-meter { display: grid; gap: 5px; font-size: 12.5px; }
+.ref-meter > span:first-child { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.ref-meter em { font-style: normal; font-weight: 800; font-size: 13px; }
+.ref-meter-bar { display: block; height: 8px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+.ref-meter-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ref-accent, #c4a66a); }
+.ref-meter.is-ok .ref-meter-bar i { background: #4caf7d; } .ref-meter.is-ok em { color: #4caf7d; }
+.ref-meter.is-risk .ref-meter-bar i { background: #e0b66b; } .ref-meter.is-risk em { color: #e0b66b; }
+.ref-card .ref-who.is-mine { border: 1px solid rgba(217,180,90,.55); background: rgba(217,180,90,.16); font-weight: 600; padding: 9px 12px; }
+.ref-card[data-referendum-kind="abrogativo"] { border-top: 3px solid #6fa8dc; border-radius: 12px; }
+.ref-card[data-referendum-kind="costituzionale"] { border-top: 3px solid #b48fd0; border-radius: 12px; }
+.ref-card .req-path li.is-now { background: var(--ref-accent, #c4a66a); color: #15110a; border-color: transparent; font-weight: 800; }
+.ref-card .req-path li.is-done { border-color: #4caf7d; color: #4caf7d; }
+
+/* Campagna: «La sfida» a tendina; strategie con indicatori di rischio, oscillazione e dove rendono */
+.campaign-setup-fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.campaign-setup-fold > summary::-webkit-details-marker { display: none; }
+.campaign-setup-fold > summary .cs-caret { transition: transform .15s; color: #d8b85a; font-style: normal; }
+.campaign-setup-fold:not([open]) > summary .cs-caret { transform: rotate(-90deg); }
+.campaign-setup-fold > summary h3 { margin: 2px 0 0; }
+.campaign-strategy .cs-body { display: grid; gap: 5px; min-width: 0; }
+.campaign-strategy .cs-meters { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.cs-meter { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; }
+.cs-meter b { font-weight: 700; color: var(--muted, #8aa095); text-transform: uppercase; letter-spacing: .05em; font-size: 10px; }
+.cs-bar { display: inline-block; width: 64px; height: 6px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
+.cs-bar i { display: block; height: 100%; background: #c4a66a; border-radius: inherit; }
+.cs-meter.is-hot .cs-bar i { background: #e0866b; } .cs-meter.is-cool .cs-bar i { background: #4caf7d; }
+.cs-where { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; }
+.cs-where i { font-style: normal; } .cs-up { color: #4caf7d; } .cs-down { color: #e0866b; }
+.campaign-strategy.is-selected { box-shadow: 0 0 0 1.5px var(--accent, #c4a66a) inset; }
+
+/* Giornale settimanale: edizione, sezioni territoriali e promesse */
+.paper-edition { margin: 4px 0 0; font-size: 12.5px; color: var(--muted, #8aa095); } .paper-edition b { color: #d8b85a; }
+.paper-sub { margin: 14px 0 6px; font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted, #8aa095); }
+.paper-stories { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.paper-stories li { padding: 9px 12px; border-left: 3px solid #c4a66a; background: rgba(255,255,255,.03); border-radius: 0 8px 8px 0; font-size: 13.5px; line-height: 1.45; display: grid; gap: 2px; }
+.paper-promises { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.paper-promises li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(70px, 1fr) 42px; gap: 10px; align-items: center; font-size: 13px; }
+.paper-promises small { display: block; color: var(--muted, #8aa095); }
+.paper-promises li.is-late small { color: #e0866b; }
+.paper-promises em { font-style: normal; font-weight: 700; text-align: right; }
+.paper-bar { display: block; height: 7px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; } .paper-bar i { display: block; height: 100%; background: #4caf7d; border-radius: inherit; }
+.paper-promises li.is-late .paper-bar i { background: #e0866b; }
+@media (max-width: 480px) { .paper-promises li { grid-template-columns: 1fr 42px; } .paper-promises .paper-bar { grid-column: 1 / -1; order: 3; } }
+
+/* Organizzazione: quattro fasce (riepilogo, struttura, decisioni, sezioni) */
+.org-band { display: flex; align-items: center; gap: 12px; margin: 22px 0 10px; padding: 8px 12px; border-radius: 10px; background: linear-gradient(90deg, rgba(216,184,90,.16), rgba(216,184,90,0)); border-left: 4px solid #d8b85a; }
+.org-band[data-org-band="decisioni"] { border-left-color: #e0866b; background: linear-gradient(90deg, rgba(224,134,107,.15), rgba(224,134,107,0)); }
+.org-band[data-org-band="struttura"] { border-left-color: #5b9fd4; background: linear-gradient(90deg, rgba(91,159,212,.15), rgba(91,159,212,0)); }
+.org-band[data-org-band="attivita"] { border-left-color: #4caf7d; background: linear-gradient(90deg, rgba(76,175,125,.15), rgba(76,175,125,0)); }
+.org-band-no { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.1); font-weight: 800; font-size: 13px; }
+.org-band strong { display: block; font-size: 15px; } .org-band small { color: var(--muted, #8aa095); }
+.party-org > .rg-row { margin: 6px 0 14px; }
+
+/* Comitati: stessa scheda per regione, provincia e comune (colore per livello), più respiro tra intestazione e contenuti, icone contenute */
+.cm-card.cm-compact { gap: 14px; padding: 26px 14px 14px; border-radius: 14px; border-width: 1.5px; }
+.cm-card.cm-compact > header { gap: 6px 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.cm-card.cm-compact > header .art-tile { width: 30px; height: 30px; border-radius: 8px; opacity: .9; }
+.cm-card.cm-compact > header h4 { font-size: 16.5px; line-height: 1.2; margin: 2px 0 3px; }
+.cm-card.cm-compact > header .section-kicker { font-size: 10.5px; letter-spacing: .08em; }
+.cm-card.cm-compact > header .cm-lead { margin-top: 4px; font-size: 12.5px; line-height: 1.4; }
+.cm-card .rg-row { padding: 12px 0 6px; gap: 6px 4px; }
+.cm-card .rg { min-width: 0; }
+.cm-card .rg-label { font-size: 10px; letter-spacing: .02em; text-transform: uppercase; overflow-wrap: normal; word-break: keep-all; text-align: center; }
+.cm-card .cm-actions { gap: 8px; margin-top: 2px; }
+.cm-card .cm-actions .secondary-button, .cm-card .cm-actions .plan-pair { min-height: 40px; }
+.cm-card .plan-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: stretch; }
+.cm-card .secondary-button small { display: block; margin-top: 2px; opacity: .8; }
+.cm-card .cm-details > summary { padding: 8px 0; }
+.cm-chain { gap: 14px; }
+@media (max-width: 380px) {
+  .cm-card .rg-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 6px; }
+  .cm-card .rg-label { font-size: 10.5px; }
+  .cm-card .cm-actions { grid-template-columns: 1fr; }
+}
+.rev-missing { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; font-size: 13px; } .rev-missing small { color: var(--muted, #8aa095); }
+/* il livello è già scritto nel titolo della scheda (Comitato regionale/provinciale/comunale): niente seconda etichetta, il colore del bordo lo distingue */
+.cm-card::before { display: none !important; }
+.cm-card.cm-compact { padding-top: 14px; border-top: 4px solid var(--lv, var(--line)); }

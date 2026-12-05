@@ -93,6 +93,7 @@ export const renderElectionsHub = html('elections-hub', 'renderElectionsHub');
 export const renderHemicycle = html('hemicycle-view', 'renderHemicycle');
 export const renderFeaturedMembers = html('members-view', 'renderFeaturedMembers', '');
 export const renderParliamentPage = html('parliament-mode', 'renderParliamentPage');
+export const renderRevolutionPage = html('parliament-mode', 'renderRevolutionPage');
 export const renderPartyPage = html('party-page', 'renderPartyPage');
 export const renderScene = html('scene-view', 'renderScene');
 export const renderCareerPage = html('career-page', 'renderCareerPage');

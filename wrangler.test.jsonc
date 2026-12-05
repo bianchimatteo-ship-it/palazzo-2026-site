@@ -10,8 +10,9 @@
   "preview_urls": false,
   // GAME_WEB=1: the Worker serves the whole game (the production Worker serves only the portal).
   // No EMAIL_GATEWAY_URL: this site sends no e-mail (the service answers "Invio email non configurato"). If you want to test the messages, point it to a SEPARATE test gateway, never to the production one.
+  // BILLING_PURCHASES_ENABLED="true": the purchase path is open on the TEST site (5/12/2026). It stays FAIL CLOSED: nothing is credited without a receipt verified by the store with the real credentials, and purchases are made only with Google Play license testers / Apple Sandbox.
   // PUBLIC_BASE_URL: set it to the address of the test site (the links of the test messages must not lead to production).
-  "vars": { "GAME_WEB": "1", "COMMUNITY_TIKTOK_ENABLED": "0", "PUBLIC_BASE_URL": "REPLACE_WITH_THE_TEST_SITE_ADDRESS", "ACCOUNT_EMAIL_REQUIRED": "0", "RETENTION_ENABLED": "0", "RETENTION_NOTICE_TESTED": "0", "TEST_ACCESS_ENABLED": "1", "TRANSLATE_PROVIDER": "deepl", "TRANSLATE_DAILY_CHARS": "10000", "TRANSLATE_MONTHLY_CHARS": "100000", "TRANSLATE_REQUEST_CHARS": "2000", "TRANSLATE_MAX_TEXTS": "20", "TRANSLATE_RATE_PER_MIN": "20" },
+  "vars": { "GAME_WEB": "1", "BILLING_PURCHASES_ENABLED": "true", "COMMUNITY_TIKTOK_ENABLED": "0", "PUBLIC_BASE_URL": "REPLACE_WITH_THE_TEST_SITE_ADDRESS", "ACCOUNT_EMAIL_REQUIRED": "0", "RETENTION_ENABLED": "0", "RETENTION_NOTICE_TESTED": "0", "TEST_ACCESS_ENABLED": "1", "TRANSLATE_PROVIDER": "deepl", "TRANSLATE_DAILY_CHARS": "10000", "TRANSLATE_MONTHLY_CHARS": "100000", "TRANSLATE_REQUEST_CHARS": "2000", "TRANSLATE_MAX_TEXTS": "20", "TRANSLATE_RATE_PER_MIN": "20" },
   "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/*"] },
   "kv_namespaces": [{ "binding": "ADMIN_ARCHIVE", "id": "REPLACE_WITH_THE_TEST_KV_NAMESPACE_ID" }],
   "r2_buckets": [{ "binding": "LOGOS", "bucket_name": "politicando-logos-test" }],

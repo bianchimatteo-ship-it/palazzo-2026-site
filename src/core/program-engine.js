@@ -11,6 +11,7 @@
 // Everything here is pure: the store applies the effects (reputation, popularity, partners, memory, news) once, when a promise is settled.
 import { AREA_BY_ID, INSTRUMENT_KINDS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261205-4';
 import { LAW_PROGRESS } from '../data/simulation/dossier-rules.js?v=20261205-4';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261205-4';
 
 export const PROMISE_STATES = Object.freeze({
   'non-avviata': { label: 'Non avviata', tone: 'neutral' },
@@ -213,13 +214,28 @@ export function withdrawPromise(game, id, { week, date } = {}) {
 }
 
 // ---------- the weekly check against what the game did ----------
+// What a law (a bill in Parliament, or a measure in force) has to be to count for a promise: the same THEME, the same INSTRUMENT (when both say it: a reform does not keep a promise of an investment) and, when the promise
+// is about a region, a measure that reaches that region (national, or aimed at that very region: a measure for another region does not count).
+export function pertinent(item, promise) {
+  const area = item?.policy?.area ?? item?.area;
+  if (!promise || area !== promise.area) return false;
+  const instrument = item?.policy?.instrument ?? item?.instrument;
+  if (instrument && promise.instrument && instrument !== promise.instrument) return false;
+  const target = item?.policy?.target ?? item?.target;
+  if (promise.region && typeof target === 'string' && ITALIAN_REGIONS.includes(target) && target !== promise.region) return false;
+  return true;
+}
+const sinceThen = (law, promise) => (law.introducedAt ?? '') >= (promise.madeDate ?? '');
+const allLaws = parliament => [...(parliament?.laws ?? []), ...(parliament?.lawArchive ?? [])];
 const bestBill = (parliament, promise) => {
-  const laws = [...(parliament?.laws ?? []), ...(parliament?.lawArchive ?? [])].filter(law => (law.policy?.area ?? law.area) === promise.area && (law.introducedAt ?? '') >= (promise.madeDate ?? '') && !['rejected', 'lapsed'].includes(law.stage));
+  const laws = allLaws(parliament).filter(law => pertinent(law, promise) && sinceThen(law, promise) && !['rejected', 'lapsed'].includes(law.stage));
   return laws.map(law => ({ law, value: LAW_PROGRESS[law.stage] ?? 0 })).sort((a, b) => b.value - a.value)[0] ?? null;
 };
 // the bills the player presented himself on the subject, after the promise (what a «proposta» promises)
-const ownBill = (parliament, promise) => [...(parliament?.laws ?? []), ...(parliament?.lawArchive ?? [])].find(law => (law.policy?.area ?? law.area) === promise.area && (law.introducedAt ?? '') >= (promise.madeDate ?? '') && law.sponsor?.kind === 'giocatore') ?? null;
-const stuckBill = (parliament, promise) => (parliament?.laws ?? []).find(law => (law.policy?.area ?? law.area) === promise.area && (law.introducedAt ?? '') >= (promise.madeDate ?? '') && ['rejected', 'lapsed'].includes(law.stage)) ?? null;
+const ownBill = (parliament, promise) => allLaws(parliament).find(law => pertinent(law, promise) && sinceThen(law, promise) && law.sponsor?.kind === 'giocatore') ?? null;
+// the bill the player backed with a favourable vote or by sponsoring it (what a «sostegno» promises): the evidence is the ballot, not the law alone
+const backedBill = (parliament, promise) => allLaws(parliament).find(law => pertinent(law, promise) && sinceThen(law, promise) && (law.sponsor?.kind === 'giocatore' || (law.votes ?? []).some(vote => vote.playerChoice === 'favorevole'))) ?? null;
+const stuckBill = (parliament, promise) => (parliament?.laws ?? []).find(law => pertinent(law, promise) && sinceThen(law, promise) && ['rejected', 'lapsed'].includes(law.stage)) ?? null;
 
 // The agenda of a promise: what is left, how late it is, why it does not move and the next thing to do, from the role the player really has (power) — never invented: it reads the promise and the evaluation.
 // Returns null for a settled promise. { weeksLeft, late, blocked, next: { text, nav, tab } }.
@@ -242,9 +258,10 @@ export function promiseAgenda(promise, { week = promise.currentWeek ?? 0, power 
 export function evaluatePromise(promise, { week, date, society = null, parliament = null, inMajority = false, instability = false, power = null }) {
   // A promise is kept by the measure it promised, not by any law of the same subject: the area must match AND, when the law says which instrument it used, so must the instrument (a reform does not keep a promise of an investment).
   const sameArea = (society?.lawsApplied ?? []).filter(item => item.area === promise.area && (item.week ?? 0) >= promise.madeWeek);
-  const applied = sameArea.filter(item => !item.instrument || !promise.instrument || item.instrument === promise.instrument);
+  const applied = sameArea.filter(item => pertinent(item, promise));
   const offTarget = sameArea.filter(item => !applied.includes(item));
   const bill = bestBill(parliament, promise);
+  const backed = backedBill(parliament, promise);
   const commitment = promise.commitment ?? 'realizzazione';
   const progress = applied.length ? 100 : Math.min(90, Math.max(bill?.value ?? 0, offTarget.length ? 35 : 0));
   const now = areaIndicator(society, promise.area, promise.region);
@@ -259,11 +276,14 @@ export function evaluatePromise(promise, { week, date, society = null, parliamen
   if (instability) impediments.push('Il Governo è instabile: la maggioranza fatica a votare.');
   if (!inMajority && ['governo', 'coalizione'].includes(promise.scope)) impediments.push('Non guidi la maggioranza: da sola non puoi trasformarla in legge.');
   if (fiscalRoom(society) < promise.cost) impediments.push('Il bilancio non lascia margine per questa spesa.');
-  const evidence = applied[0] ? `«${applied[0].title}» è in vigore.` : bill ? `Provvedimento «${bill.law.title}» in corso: fase ${bill.law.stage}.` : 'Nessun atto collegato.';
+  const evidence = commitment === 'proposta' ? (ownBill(parliament, promise) ? `Tua proposta «${ownBill(parliament, promise).title}» presentata.` : 'Nessuna tua proposta sul tema.') : commitment === 'sostegno' && backed ? `Hai sostenuto «${backed.title}» con il voto.` : applied[0] ? `«${applied[0].title}» è in vigore.` : bill ? `Provvedimento «${bill.law.title}» in corso: fase ${bill.law.stage}.` : 'Nessun atto collegato.';
   let status = promise.status, outcome = null;
   // A proposal is kept when the player presents it (a bill of his own on the subject); a support, when the measure comes into force: neither guarantees the result, and neither is judged as a realisation.
-  if (commitment === 'proposta' && (ownBill(parliament, promise) || applied.length)) { status = 'mantenuta'; outcome = applied.length ? 'proposta approvata' : 'proposta presentata'; }
-  else if (applied.length && improved) { status = 'mantenuta'; outcome = 'mantenuta'; }
+  if (commitment === 'proposta' && ownBill(parliament, promise)) { status = 'mantenuta'; outcome = applied.length ? 'proposta approvata' : 'proposta presentata'; }
+  // A support is kept by a favourable vote (or a bill of one's own) on a pertinent text; a player without a seat cannot vote: for him the measure coming into force is the evidence.
+  else if (commitment === 'sostegno' && (backed || (applied.length && power && !power.seat))) { status = 'mantenuta'; outcome = backed ? 'sostegno dato con il voto' : 'misura in vigore con il tuo sostegno politico'; }
+  else if (commitment === 'sostegno' && applied.length && week >= promise.dueWeek) { status = 'non-mantenuta'; outcome = 'misura in vigore ma senza il tuo sostegno'; }
+  else if (applied.length && commitment !== 'proposta' && commitment !== 'sostegno' && improved) { status = 'mantenuta'; outcome = 'mantenuta'; }
   else if (applied.length && week >= promise.dueWeek) { status = 'parzialmente-mantenuta'; outcome = 'misura in vigore, obiettivo non raggiunto'; }
   else if (week < promise.dueWeek) status = progress > 0 ? 'in-corso' : 'non-avviata';
   else if (week < promise.dueWeek + PROMISE_RULES.grace) status = 'ritardata';
@@ -286,7 +306,7 @@ export function settleEffects(promise, status, brokenBefore = 0, { admitted = fa
 // One pass over the open promises of the player. Returns the updated list, what to tell, and the effects of the ones settled in this pass.
 export function tickPromises(game, ctx) {
   const list = game?.promises ?? [];
-  const updated = [], notes = [], settled = [];
+  const updated = [], notes = [], settled = [], ongoing = [];
   let brokenSoFar = list.filter(item => item.kind === 'programma' && item.status === 'non-mantenuta').length;
   for (const promise of list) {
     if (promise.kind !== 'programma' || !open(promise)) { updated.push(promise); continue; }
@@ -302,9 +322,11 @@ export function tickPromises(game, ctx) {
         settled.push({ promise: next, effects });
       } else if (result.status === 'ritardata') notes.push({ kind: 'ritardo', promise: next, text: `La promessa su ${next.label.toLowerCase()} è in ritardo: l’opposizione e i giornali lo fanno notare.` });
     }
+    // every further week of delay costs a little credibility (the first one is announced in a note): the longer a promise is left to expire, the more the voters and the press hold it against the player
+    if (promise.status === 'ritardata' && next.status === 'ritardata') ongoing.push({ promise: next, reputation: -round1(0.15 * (PROMISE_SCOPES[next.scope]?.weight ?? 1) * priorityWeight(next)), weeksLate: Math.max(1, ctx.week - next.dueWeek) });
     updated.push(next);
   }
-  return { promises: updated, notes, settled };
+  return { promises: updated, notes, settled, ongoing };
 }
 
 // ---------- the programme of the Government and of the rivals ----------

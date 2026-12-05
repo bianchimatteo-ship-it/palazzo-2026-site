@@ -51,6 +51,8 @@ const CAREER_EFFECTS = Object.freeze({
   'elezioni-anticipate': { notoriety: 3, influence: 1, reputation: 1 },
   rottura: { reputation: -8, popularity: -4, notoriety: 6 }
 });
+// The chance (0.1–0.65) of an attempt: the one number the attempt and the screen share, so that what is shown is what is rolled.
+export const promoteChance = (radical, context = {}) => clamp(0.2 + (radical.pressure - 55) / 120 + ((context.popularity ?? 45) - 45) / 200 + ((context.partySupport ?? 45) - 45) / 250 + (60 - radical.legitimacy) / 250 - ((context.stability ?? 50) - 50) / 300, 0.1, 0.65);
 export function promoteChecks(input, context = {}) {
   const radical = normalize(input);
   if (!radical) return [];
@@ -70,7 +72,7 @@ export function promoteRadical(input, context = {}, { date, week = 0, rand = Mat
   const radical = normalize(input);
   const failed = promoteChecks(radical, { ...context, week }).filter(item => !item.ok);
   if (!radical || failed.length) throw new Error(`Non ci sono le condizioni: ${failed.map(item => item.label.toLowerCase()).join('; ') || 'nessuna crisi di sistema attiva'}.`);
-  const chance = clamp(0.2 + (radical.pressure - 55) / 120 + ((context.popularity ?? 45) - 45) / 200 + ((context.partySupport ?? 45) - 45) / 250 + (60 - radical.legitimacy) / 250 - ((context.stability ?? 50) - 50) / 300, 0.1, 0.65);
+  const chance = promoteChance(radical, context);
   const roll = rand();
   let outcome;
   if (roll < chance * 0.12 && radical.legitimacy < 40 && radical.pressure >= 75) outcome = 'cambio-di-regime';
@@ -205,7 +207,7 @@ export function radicalView(input, context = null) {
   const radical = normalize(input);
   if (!radical) return null;
   const level = radical.pressure >= 80 ? 'estrema' : radical.pressure >= RADICAL_RULES.hot ? 'alta' : radical.pressure >= 45 ? 'in aumento' : 'bassa';
-  return { ...radical, level, hot: radical.pressure >= RADICAL_RULES.hot, canStart: radical.hotWeeks >= RADICAL_RULES.hotWeeks, answers: radical.episode?.phase === 'crisi' ? Object.entries(RADICAL_ANSWERS).map(([id, item]) => ({ id, ...item })) : [], rules: RADICAL_RULES, promote: context ? { rules: PROMOTE_RULES, checks: promoteChecks(radical, context), available: promoteChecks(radical, context).every(item => item.ok) } : null, source: SIM };
+  return { ...radical, level, hot: radical.pressure >= RADICAL_RULES.hot, canStart: radical.hotWeeks >= RADICAL_RULES.hotWeeks, answers: radical.episode?.phase === 'crisi' ? Object.entries(RADICAL_ANSWERS).map(([id, item]) => ({ id, ...item })) : [], rules: RADICAL_RULES, promote: context ? { rules: PROMOTE_RULES, chance: round1(promoteChance(radical, context) * 100), effects: CAREER_EFFECTS, checks: promoteChecks(radical, context), available: promoteChecks(radical, context).every(item => item.ok) } : null, source: SIM };
 }
 
 export const radicalDeterministic = (seed, week) => seededRandom(`${seed}|${week}|rottura`);

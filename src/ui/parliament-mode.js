@@ -15,7 +15,7 @@ import { artTile, glyph, LAW_ICONS } from './visuals.js?v=20261205-4';
 import { measureDesign, projectLaw } from '../core/society-engine.js?v=20261205-4';
 import { dossierPanel } from './dossier-view.js?v=20261205-4';
 import { ministryPanel } from './ministry-view.js?v=20261205-4';
-import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, radicalPanel, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261205-4';
+import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, radicalPanel, renderRevolutionPage, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261205-4';
 import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261205-4';
 import { avatarOf } from '../core/avatar.js?v=20261205-4';
 import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261205-4';
@@ -473,3 +473,5 @@ export function renderParliamentPage(page, state, options = {}) {
   const odds = state.game ? careerOverview(state)?.tracks.find(track => track.id === 'parlamento')?.odds ?? null : null;
   return days + chambersStrip(state) + chamberBalance(state) + (options.hemicycle ?? '') + (options.featured ?? '') + renderParliament(parliament, options.party, options.politicians ?? [], player, state.clock?.currentDate ?? parliament.createdAt, odds);
 }
+
+export { renderRevolutionPage };

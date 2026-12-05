@@ -85,7 +85,6 @@ function promiseCard(promise, { campaign, allies = [], agenda = null }) {
   const weeksLeft = promise.dueWeek - (promise.currentWeek ?? promise.dueWeek);
   const scope = PROMISE_SCOPES[promise.scope]?.label ?? promise.scope;
   const commitment = promise.commitment && COMMITMENT_KINDS[promise.commitment] ? ` · ${COMMITMENT_KINDS[promise.commitment].label}` : '';
-  const impediments = !settled && promise.impediments?.length ? `<ul class="program-impediments">${promise.impediments.map(line => `<li>${esc(line)}</li>`).join('')}</ul>` : '';
   const history = (promise.history ?? []).slice(-3).map(item => `<li>${esc(item.text)}</li>`).join('');
   const announced = (promise.announced ?? []).length;
   const actions = settled ? '' : `<div class="program-actions">
@@ -99,15 +98,30 @@ function promiseCard(promise, { campaign, allies = [], agenda = null }) {
       <label class="program-priority-pick">Priorità<select data-promise-priority="${esc(promise.id)}" aria-label="Priorità della promessa">${options(Object.entries(PRIORITIES).map(([id, spec]) => [id, spec.label]), promise.priority ?? 'media')}</select></label>
       ${allies.length ? `<form data-promise-negotiate-form data-promise-id="${esc(promise.id)}" class="program-negotiate"><label>Trattativa con un alleato<select name="ally">${options(allies.filter(ally => !(promise.backedBy ?? []).some(item => item.id === ally.id)).map(ally => [ally.id, ally.label]))}</select></label><button type="submit" class="ghost-button"${(promise.backedBy ?? []).length >= 2 ? ' disabled' : ''}>Chiedi sostegno (1 capitale)</button></form>` : ''}
       <button type="button" class="ghost-button" data-promise-withdraw="${esc(promise.id)}">Ritira</button></div>`;
-  return `<article class="program-promise status-${esc(promise.status)}">
-    <header><div><strong>${esc(promise.label)}</strong><small>${esc(scope)} · ${esc(AMBITIONS[promise.ambition]?.label ?? '')}${esc(commitment)}</small></div>${stateChip(promise.status)}</header>
-    ${promise.problem ? `<p class="program-problem"><b>Problema</b> ${esc(promise.problem)}</p>` : ''}
-    <p><b>Intervento</b> ${esc(promise.intervention)}</p><p><b>Obiettivo</b> ${esc(promise.objective)}</p>
-    <div class="program-meta"><span>${esc(PRIORITIES[promise.priority]?.label ?? PRIORITIES.media.label)}</span><span>Costo ~${num(promise.cost, 1)} mld</span>${(promise.backedBy ?? []).length ? `<span>Sostenuta da ${esc(promise.backedBy.map(item => item.label).join(', '))}</span>` : ''}<span>${settled ? (promise.outcome ? `Esito: ${esc(promise.outcome)}` : '') : `Scadenza tra ${Math.max(0, weeksLeft)} settimane`}</span>${announced ? `<span>Presentata in campagna</span>` : ''}</div>
-    ${bar(promise.progress ?? 0, promise.status === 'non-mantenuta' ? 'bad' : promise.status === 'ritardata' ? 'warning' : 'good')}
-    <small class="program-evidence">${esc(promise.evidence ?? 'Nessun atto collegato.')}</small>
+  const now = promise.currentWeek ?? promise.dueWeek, span = Math.max(1, promise.dueWeek - promise.madeWeek);
+  const elapsed = Math.max(0, Math.min(100, Math.round((now - promise.madeWeek) / span * 100)));
+  const late = Math.max(0, now - promise.dueWeek);
+  const timeLabel = settled ? (promise.outcome ? `Esito: ${promise.outcome}` : 'Chiusa') : late > 0 ? `In ritardo di ${late} ${late === 1 ? 'settimana' : 'settimane'}` : `${Math.max(0, weeksLeft)} ${weeksLeft === 1 ? 'settimana' : 'settimane'} alla scadenza`;
+  const timeTone = settled ? 'good' : late > 0 ? 'bad' : elapsed >= 75 ? 'warning' : 'good';
+  const progressTone = promise.status === 'non-mantenuta' ? 'bad' : promise.status === 'ritardata' ? 'warning' : 'good';
+  const where = promise.region ? promise.region : 'Tutto il Paese';
+  const who = `${scope}${commitment}`;
+  const evidenceOk = settled ? promise.status === 'mantenuta' || promise.status === 'parzialmente-mantenuta' : Boolean(promise.progress);
+  return `<article class="program-promise pp-card status-${esc(promise.status)}">
+    <header class="pp-head"><div><span class="pp-kicker">${esc(who)}</span><strong>${esc(promise.label)}</strong><small>${esc(AMBITIONS[promise.ambition]?.label ?? '')} · ${esc(PRIORITIES[promise.priority]?.label ?? PRIORITIES.media.label)}</small></div>${stateChip(promise.status)}</header>
+    <div class="pp-grid">
+      <section class="pp-block"><h4>Che cosa hai promesso</h4><p>${esc(promise.intervention)}</p>${promise.problem ? `<small><b>Problema</b> ${esc(promise.problem)}</small>` : ''}</section>
+      <section class="pp-block"><h4>A chi e dove</h4><p>${esc(where)}</p><small>${esc(PROMISE_SCOPES[promise.scope]?.detail ?? '')}</small></section>
+      <section class="pp-block"><h4>Risultato atteso</h4><p>${esc(promise.objective)}</p><small><span>Costo stimato ~${num(promise.cost, 1)} mld</span>${(promise.backedBy ?? []).length ? ` · <span>Sostenuta da</span> ${esc(promise.backedBy.map(item => item.label).join(', '))}` : ''}${announced ? ' · <span>Presentata in campagna</span>' : ''}</small></section>
+    </div>
+    <div class="pp-meters">
+      <div class="pp-meter"><span><b>Avanzamento effettivo</b><em>${num(promise.progress ?? 0, 0)}%</em></span>${bar(promise.progress ?? 0, progressTone)}</div>
+      <div class="pp-meter"><span><b>Tempo</b><em class="is-${timeTone}">${esc(timeLabel)}</em></span>${bar(settled ? 100 : elapsed, timeTone === 'good' ? 'good' : timeTone)}</div>
+    </div>
+    <p class="pp-evidence ${evidenceOk ? 'is-ok' : ''}"><b>Evidenza</b> ${esc(promise.evidence ?? 'Nessun atto collegato.')}</p>
+    ${!settled && promise.impediments?.length ? `<div class="pp-obstacles"><b>Ostacoli</b><ul class="program-impediments">${promise.impediments.map(line => `<li>${esc(line)}</li>`).join('')}</ul></div>` : '<p class="pp-obstacles is-none"><b>Ostacoli</b> nessuno al momento.</p>'}
     ${agendaBlock(promise, agenda)}
-    ${impediments}${history ? `<details class="program-history"><summary>Storia</summary><ul>${history}</ul></details>` : ''}${actions}</article>`;
+    ${history ? `<details class="program-history"><summary>Storia</summary><ul>${history}</ul></details>` : ''}${actions}</article>`;
 }
 
 
