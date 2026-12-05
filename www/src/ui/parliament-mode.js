@@ -1,23 +1,26 @@
-import { activeMinisters, canManageParliament, CHAMBERS, CONTEST_COST, CONTEST_WINDOW_DAYS, GOVERNMENT_POST_REQUIREMENTS, governingGroupIds, governmentPostProblems, MINISTERIAL_PORTFOLIOS, nextParliamentaryRole, parliamentGroupFacts, playerInMajority } from '../core/parliament-engine.js?v=20261117-3';
-import { amendmentOdds, forecastVote, LAW_SPONSORS, openVotesOf, PLAYER_VOTE_CHOICES } from '../core/lawmaking-engine.js?v=20261117-3';
-import { floorOffer } from './floor-view.js?v=20261117-3';
-import { competenceIn } from '../core/standing-engine.js?v=20261117-3';
-import { heldOfficesOf } from '../core/roles.js?v=20261117-3';
-import { AREA_BY_ID, FINANCING, GOVERNMENT_LINES, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261117-3';
+import { activeMinisters, canManageParliament, CHAMBERS, CONTEST_COST, CONTEST_WINDOW_DAYS, GOVERNMENT_POST_REQUIREMENTS, governingGroupIds, governmentPostProblems, groupDirectiveEffect, MINISTERIAL_PORTFOLIOS, nextParliamentaryRole, parliamentGroupFacts, playerInMajority } from '../core/parliament-engine.js?v=20261205-7';
+import { amendmentOdds, forecastVote, LAW_SPONSORS, openVotesOf, PLAYER_VOTE_CHOICES, statuteContent } from '../core/lawmaking-engine.js?v=20261205-7';
+import { formatDate } from '../core/time.js?v=20261205-7';
+import { isEnglish } from '../core/i18n.js?v=20261205-7';
+import { floorOffer } from './floor-view.js?v=20261205-7';
+import { competenceIn } from '../core/standing-engine.js?v=20261205-7';
+import { heldOfficesOf } from '../core/roles.js?v=20261205-7';
+import { AREA_BY_ID, FINANCING, GOVERNMENT_LINES, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261205-7';
 const GOVERNMENT_LINE_LABELS = Object.fromEntries(Object.entries(GOVERNMENT_LINES).map(([id, item]) => [id, item.label]));
-import { AMENDMENT_CAPITAL_COST, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261117-3';
-import { DATA_SOURCES } from '../data/schema.js?v=20261117-3';
-import { careerOverview } from '../core/career-overview.js?v=20261117-3';
-import { voteSummary } from '../core/vote-engine.js?v=20261117-3';
-import { artTile, glyph, LAW_ICONS } from './visuals.js?v=20261117-3';
-import { measureDesign, projectLaw } from '../core/society-engine.js?v=20261117-3';
-import { dossierPanel } from './dossier-view.js?v=20261117-3';
-import { ministryPanel } from './ministry-view.js?v=20261117-3';
-import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261117-3';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261117-3';
-import { avatarOf } from '../core/avatar.js?v=20261117-3';
-import { avatarSvg } from './avatar-svg.js?v=20261117-3';
-import { legislatureLabel } from '../core/legislature-engine.js?v=20261117-3';
+import { AMENDMENT_CAPITAL_COST, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261205-7';
+import { DATA_SOURCES } from '../data/schema.js?v=20261205-7';
+import { careerOverview } from '../core/career-overview.js?v=20261205-7';
+import { voteSummary } from '../core/vote-engine.js?v=20261205-7';
+import { artTile, glyph, LAW_ICONS } from './visuals.js?v=20261205-7';
+import { measureDesign, projectLaw } from '../core/society-engine.js?v=20261205-7';
+import { dossierPanel } from './dossier-view.js?v=20261205-7';
+import { ministryPanel } from './ministry-view.js?v=20261205-7';
+import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, radicalPanel, renderRevolutionPage, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261205-7';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261205-7';
+import { avatarOf } from '../core/avatar.js?v=20261205-7';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261205-7';
+import { legislatureLabel } from '../core/legislature-engine.js?v=20261205-7';
+import { chamberBalance, chambersStrip, lawsStrip } from './fm-strips.js?v=20261205-7';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const icon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -104,7 +107,7 @@ function renderParliament(parliament, party, politicians, player, currentDate, o
   const currentGroup = seat?.groupId ? groupsFor(parliament).find(group => group.groupId === seat.groupId) : null;
   const roleText = seat ? CHAMBERS[seat.chamber].label : 'Nessun incarico parlamentare nella carriera';
   const majorityLabel = seat?.groupId && ['active', 'crisis'].includes(parliament.government?.status) ? (playerInMajority(parliament) ? 'Il tuo gruppo sostiene il governo' : 'Il tuo gruppo è all’opposizione') : '';
-  return '<div class="parliament-mode"><section class="parliament-mode-hero"><div><span class="section-kicker">POLITICA IN AULA' + (parliament.legislature?.label ? ' · ' + esc(parliament.legislature.label.toUpperCase()) : '') + '</span><h2>Due Camere, una partita.</h2><p>' + (parliament.legislature?.reference === 'simulation' ? 'Le Camere nate dal voto della partita: gruppi, seggi, maggioranze e posizione del giocatore sono simulati. La XIX legislatura reale resta nell’archivio.' : 'Composizione reale usata come riferimento; maggioranze, posizione del giocatore e conseguenze appartengono al salvataggio simulato.') + '</p></div><div class="parliament-player"><span class="player-avatar has-avatar">' + (player ? avatarSvg(avatarOf(player), { size: 48, label: '' }) : 'P') + '</span><span><small>' + esc(roleText) + '</small><strong>' + esc(seat ? currentGroup?.officialName || 'Gruppo da scegliere' : 'Osservatore') + '</strong></span></div></section>' + playerParty(party) + (seat && !seat.groupId ? playerGroupSelector(parliament) : '') + (seat ? '<section class="parliament-status-line">' + dataMarker(DATA_SOURCES.SIMULATION, 'RUOLO DI GIOCO') + '<span>' + esc(seat.position) + '</span><span>Capitale politico <b>' + whole(parliament.resources?.politicalCapital) + ' / 100</b></span>' + (majorityLabel ? '<span>' + esc(majorityLabel) + '</span>' : '') + '<span>Approvazione e seggi non sono dati ufficiali.</span></section>' : '') + rolePanel(parliament, currentDate, odds) + (seat?.groupId ? playerGroupSelector(parliament) : '') + '<div class="parliament-chamber-grid">' + chamberPanel(parliament, 'camera', politicians) + chamberPanel(parliament, 'senato', politicians) + '</div>' + accessNote(parliament) + timeline(parliament) + '</div>';
+  return '<div class="parliament-mode"><section class="parliament-mode-hero"><div><span class="section-kicker">POLITICA IN AULA' + (parliament.legislature?.label ? ' · ' + esc(parliament.legislature.label.toUpperCase()) : '') + '</span><h2>Due Camere, una partita.</h2><p>' + (parliament.legislature?.reference === 'simulation' ? 'Le Camere nate dal voto della partita: gruppi, seggi, maggioranze e posizione del giocatore sono simulati. La XIX legislatura reale resta nell’archivio.' : 'Composizione reale usata come riferimento; maggioranze, posizione del giocatore e conseguenze appartengono al salvataggio simulato.') + '</p></div><div class="parliament-player"><span class="player-avatar has-avatar">' + (player ? playerPortrait(player, { size: 48, label: '' }) : 'P') + '</span><span><small>' + esc(roleText) + '</small><strong>' + esc(seat ? currentGroup?.officialName || 'Gruppo da scegliere' : 'Osservatore') + '</strong></span></div></section>' + playerParty(party) + (seat && !seat.groupId ? playerGroupSelector(parliament) : '') + (seat ? '<section class="parliament-status-line">' + dataMarker(DATA_SOURCES.SIMULATION, 'RUOLO DI GIOCO') + '<span>' + esc(seat.position) + '</span><span>Capitale politico <b>' + whole(parliament.resources?.politicalCapital) + ' / 100</b></span>' + (majorityLabel ? '<span>' + esc(majorityLabel) + '</span>' : '') + '<span>Approvazione e seggi non sono dati ufficiali.</span></section>' : '') + rolePanel(parliament, currentDate, odds) + (seat?.groupId ? playerGroupSelector(parliament) : '') + '<div class="parliament-chamber-grid">' + chamberPanel(parliament, 'camera', politicians) + chamberPanel(parliament, 'senato', politicians) + '</div>' + accessNote(parliament) + timeline(parliament) + '</div>';
 }
 
 function groupChecks(parliament, selectedIds = [], politicians = []) {
@@ -171,14 +174,31 @@ function cabinetLife(parliament, government) {
   const life = entries.length ? '<ul class="cabinet-life">' + entries.map(entry => '<li class="cabinet-' + esc(entry.type) + '"><time>' + esc(entry.date) + '</time> ' + esc(entry.text) + '</li>').join('') + '</ul>' : '';
   return program || life ? '<div class="cabinet-panel">' + program + (life ? '<span class="section-kicker">VITA DEL GOVERNO</span>' + life : '') + '</div>' : '';
 }
+const directiveRow = (parliament, vote) => {
+  const row = parliament.player?.leadsGroup ? vote.byGroup?.find(item => item.groupId === parliament.player.groupId)?.directive : null;
+  return row ? '<span data-directive-result>Direttiva del capogruppo: ' + row.follow + ' seguono la direttiva, ' + row.dissent + ' dissentono</span>' : '';
+};
 const DIRECTIVE_LABELS = { favorevole: 'A favore', contrario: 'Contro', astenuto: 'Astensione', nessuna: 'Nessuna indicazione' };
 // The directive of the group leader: four choices, and (once the vote is held) how many members followed it and how many did not.
+// What the leader can expect from the group: the share of the members who would move to the indication (cohesion of the group, discipline of the party, relations inside it); the rest votes on its own.
+function directiveForecast(parliament) {
+  const gid = parliament.player?.groupId;
+  const group = parliament.groups?.find?.(item => item.id === gid);
+  const seats = parliament.chambers?.[parliament.player?.chamber]?.groups?.find?.(item => item.groupId === gid)?.simulatedSeats ?? group?.seats ?? 0;
+  const cohesion = group?.cohesion ?? 62, discipline = parliament.careerStanding?.partySupport ?? 50, relation = parliament.relations?.[gid]?.value ?? 50;
+  const { adherence } = groupDirectiveEffect({ yes: 0, no: Math.max(1, seats), abstain: 0, directive: 'favorevole', cohesion, discipline, relation });
+  return { adherence, percent: Math.round(adherence * 100), seats, cohesion: Math.round(cohesion), discipline: Math.round(discipline) };
+}
+function directiveHelp(parliament) {
+  const f = directiveForecast(parliament);
+  return '<small class="directive-help" data-directive-help>Come capogruppo indichi la linea: circa il ' + f.percent + '% di chi la pensa diversamente (su ' + whole(f.seats) + ' del gruppo) si adegua, gli altri votano in autonomia. Coesione del gruppo ' + f.cohesion + '/100 · disciplina del partito ' + f.discipline + '/100. L’indicazione non sostituisce il tuo voto personale: se voti contro la linea del gruppo perdi coesione e sostegno nel partito. VOTAZIONE SIMULATA.</small>';
+}
 function directiveControl(parliament, kind, targetId, held = null) {
   if (!parliament?.player?.leadsGroup) return '';
   const given = parliament.directives?.[kind + ':' + targetId];
   const current = given && given.groupId === parliament.player.groupId ? given.choice : 'nessuna';
   const result = held ? '<small class="directive-result" data-directive-result>' + held.follow + ' seguono la direttiva, ' + held.dissent + ' dissentono</small>' : '';
-  return '<div class="bill-vote directive-vote" data-directive-control><span>Direttiva del capogruppo al gruppo</span><div class="bill-vote-choices" role="group" aria-label="Direttiva del capogruppo">' + Object.entries(DIRECTIVE_LABELS).map(([id, label]) => '<button type="button" class="chip-button' + (current === id ? ' active' : '') + '" data-group-directive="' + id + '" data-directive-kind="' + kind + '" data-directive-target="' + esc(targetId) + '" aria-pressed="' + (current === id) + '">' + esc(label) + '</button>').join('') + '</div>' + result + '</div>';
+  return '<div class="bill-vote directive-vote" data-directive-control><span>Direttiva del capogruppo al gruppo</span><div class="bill-vote-choices" role="group" aria-label="Direttiva del capogruppo">' + Object.entries(DIRECTIVE_LABELS).map(([id, label]) => '<button type="button" class="chip-button' + (current === id ? ' active' : '') + '" data-group-directive="' + id + '" data-directive-kind="' + kind + '" data-directive-target="' + esc(targetId) + '" aria-pressed="' + (current === id) + '">' + esc(label) + '</button>').join('') + '</div>' + directiveHelp(parliament) + result + '</div>';
 }
 // The directive of the group leader on a bill: the four choices while the bill can still be voted, and (when the vote has been held) how many members followed it and how many did not.
 function directiveBlock(parliament, law) {
@@ -346,12 +366,34 @@ function billCard(law, parliament, extras = {}) {
   const confidence = law.confidence && open ? '<span class="bill-flag bad">Fiducia posta dal governo</span>' : '';
   const stance = (law.playerStance ? '<span class="bill-flag">Sei intervenuto ' + (law.playerStance === 'favorevole' ? 'a favore' : 'contro') + '</span>' : '') + (law.playerDeal ? '<span class="bill-flag warn">Accordo: hai promesso il voto favorevole</span>' : '');
   const amendments = (law.playerAmendments ?? []).map(item => '<span class="bill-flag ' + (item.accepted ? 'good' : 'bad') + '">Tuo emendamento ' + (item.accepted ? 'approvato' : 'respinto') + '</span>').join('');
-  const votes = (law.votes ?? []).map((vote, index) => { const summary = voteSummary({ ...vote, id: vote.id ?? law.id + '-voto-' + (index + 1) }); const mine = vote.playerChoice ? '<span>Il tuo voto <b>' + esc(PLAYER_VOTE_CHOICES[vote.playerChoice] ?? vote.playerChoice) + '</b></span>' : ''; return '<div class="law-vote-result"><strong>' + esc(CHAMBERS[vote.chamber]?.shortLabel || vote.chamber) + ' · ' + esc(vote.date ?? '') + '</strong><span>Favorevoli <b>' + whole(summary.yes) + '</b></span><span>Contrari <b>' + whole(summary.against) + '</b></span><span>Astenuti <b>' + whole(summary.abstain) + '</b></span>' + (summary.absent ? '<span>Assenti <b>' + whole(summary.absent) + '</b></span>' : '') + '<span>Soglia <b>' + whole(summary.needed) + '</b></span>' + (summary.dissent ? '<span>Voti in dissenso <b>' + whole(summary.dissent) + '</b></span>' : '') + mine + '<em>' + (summary.passed ? 'Approvata' : 'Respinta') + '</em><button class="text-link" data-hemi-vote="' + esc(summary.id) + '" data-hemi-vote-chamber="' + esc(vote.chamber) + '">Vedi nell’emiciclo</button></div>'; }).join('');
+  const votes = (law.votes ?? []).map((vote, index) => { const summary = voteSummary({ ...vote, id: vote.id ?? law.id + '-voto-' + (index + 1) }); const mine = vote.playerChoice ? '<span>Il tuo voto <b>' + esc(PLAYER_VOTE_CHOICES[vote.playerChoice] ?? vote.playerChoice) + '</b></span>' : ''; return '<div class="law-vote-result"><strong>' + esc(CHAMBERS[vote.chamber]?.shortLabel || vote.chamber) + ' · ' + esc(vote.date ?? '') + '</strong><span>Favorevoli <b>' + whole(summary.yes) + '</b></span><span>Contrari <b>' + whole(summary.against) + '</b></span><span>Astenuti <b>' + whole(summary.abstain) + '</b></span>' + (summary.absent ? '<span>Assenti <b>' + whole(summary.absent) + '</b></span>' : '') + '<span>Soglia <b>' + whole(summary.needed) + '</b></span>' + (summary.dissent ? '<span>Voti in dissenso <b>' + whole(summary.dissent) + '</b></span>' : '') + mine + directiveRow(parliament, vote) + '<em>' + (summary.passed ? 'Approvata' : 'Respinta') + '</em><button class="text-link" data-hemi-vote="' + esc(summary.id) + '" data-hemi-vote-chamber="' + esc(vote.chamber) + '">Vedi nell’emiciclo</button></div>'; }).join('');
   const journal = (law.journal ?? []).slice(-3).reverse().map(item => '<li><time>' + esc(item.date) + '</time> ' + esc(item.text) + '</li>').join('');
   const impact = extras.society?.lawsApplied?.find(item => item.lawId === law.id);
   // A bill that waits for the player's decision (a vote in the own Chamber) opens its details; the others show title, sponsor, steps, next passage and effects, and keep the rest folded.
   const needsPlayer = open && Boolean(parliament.player?.groupId) && law.currentChamber === parliament.player?.chamber && ['amendments', 'final-vote'].includes(law.stage);
-  return '<article class="law-card bill-card stage-' + esc(law.stage) + ' side-' + esc(side) + '"><header>' + artTile(LAW_ICONS[law.category] ?? 'law', side === 'governo' ? '#3C7C95' : side === 'maggioranza' ? '#4C8F6B' : side === 'opposizione' ? '#e3a348' : '#8f7ad6') + '<div class="law-card-title"><span class="section-kicker">' + esc(kindLabel.toUpperCase()) + ' · ' + esc(law.category.toUpperCase()) + ' · ' + esc(chamber.toUpperCase()) + '</span><h3>' + esc(law.title) + '</h3><span class="bill-sponsor"><b class="sponsor-' + esc(side) + '">' + esc(LAW_SPONSORS[side]?.label ?? side) + '</b> ' + esc(side === 'governo' ? 'Consiglio dei ministri (simulato)' : law.sponsor?.label ?? '') + '</span></div>' + dataMarker(DATA_SOURCES.SIMULATION, statusNames[law.stage] || law.stage) + '</header>' + billSteps(law) + '<div class="bill-meta">' + (committee ? '<span>' + glyph('users', 13) + ' ' + esc(committee.number) + ' Commissione · ' + esc(committee.shortName ?? committee.name) + ' <small>(reale)</small></span>' : '') + next + decree + confidence + stance + amendments + '</div>' + (impact ? '<p class="law-impact ' + (impact.covered ? 'good' : 'bad') + '">' + glyph('map', 13) + ' Effetti sul Paese: ' + (impact.covered ? 'coperture trovate' : 'coperture insufficienti') + (impact.topRegions?.length ? ' · più visibili in ' + impact.topRegions.map(item => esc(item.name)).join(', ') : '') + '</p>' : '') + '<details class="bill-more"' + (needsPlayer ? ' open' : '') + '><summary>' + (needsPlayer ? 'Da decidere · dettagli e azioni' : 'Testo, previsioni, azioni e voti') + '</summary><p class="bill-summary">' + esc(law.summary) + '</p>' + billForecast(law, parliament, extras.world) + billActions(law, parliament, extras) + (journal ? '<ul class="bill-journal">' + journal + '</ul>' : '') + votes + '</details></article>';
+  return '<article class="law-card bill-card stage-' + esc(law.stage) + ' side-' + esc(side) + '"><header>' + artTile(LAW_ICONS[law.category] ?? 'law', side === 'governo' ? '#3C7C95' : side === 'maggioranza' ? '#4C8F6B' : side === 'opposizione' ? '#e3a348' : '#8f7ad6') + '<div class="law-card-title"><span class="section-kicker">' + esc(kindLabel.toUpperCase()) + ' · ' + esc(law.category.toUpperCase()) + ' · ' + esc(chamber.toUpperCase()) + '</span><h3>' + esc(law.title) + '</h3><span class="bill-sponsor"><b class="sponsor-' + esc(side) + '">' + esc(LAW_SPONSORS[side]?.label ?? side) + '</b> ' + esc(side === 'governo' ? 'Consiglio dei ministri (simulato)' : law.sponsor?.label ?? '') + '</span></div>' + dataMarker(DATA_SOURCES.SIMULATION, statusNames[law.stage] || law.stage) + '</header>' + billSteps(law) + '<div class="bill-meta">' + (committee ? '<span>' + glyph('users', 13) + ' ' + esc(committee.number) + ' Commissione · ' + esc(committee.shortName ?? committee.name) + ' <small>(reale)</small></span>' : '') + next + decree + confidence + stance + amendments + '</div>' + billGlance(law, parliament, extras) + (impact ? '<p class="law-impact ' + (impact.covered ? 'good' : 'bad') + '">' + glyph('map', 13) + ' Effetti sul Paese: ' + (impact.covered ? 'coperture trovate' : 'coperture insufficienti') + (impact.topRegions?.length ? ' · più visibili in ' + impact.topRegions.map(item => esc(item.name)).join(', ') : '') + '</p>' : '') + '<details class="bill-more"' + (needsPlayer ? ' open' : '') + '><summary>' + (needsPlayer ? 'Da decidere · dettagli e azioni' : 'Testo, previsioni, azioni e voti') + '</summary><p class="bill-summary">' + esc(law.summary) + '</p>' + billForecast(law, parliament, extras.world) + billActions(law, parliament, extras) + (journal ? '<ul class="bill-journal">' + journal + '</ul>' : '') + votes + '</details></article>';
+}
+// The row of figures of a bill, visible without opening it: where it is in the iter, when the next step falls, the support it counts on, who stands for and against, what it would cost.
+function billGlance(law, parliament, extras = {}) {
+  if (CLOSED_STAGES.includes(law.stage)) return '';
+  const index = Math.max(0, BILL_STEPS.findIndex(([id]) => id === law.stage));
+  const parts = ['<span>' + glyph('law', 13) + ' passaggio <b>' + (index + 1) + '</b> di <b>' + BILL_STEPS.length + '</b></span>'];
+  if (law.stage !== 'proposal') {
+    const forecast = forecastVote(parliament, law, { world: extras.world });
+    const sorted = [...forecast.positions].sort((a, b) => b.seats - a.seats);
+    const groups = parliament.chambers[law.currentChamber]?.groups ?? [];
+    const nameOf = id => { const group = groups.find(item => item.groupId === id); const party = group?.partyId ? extras.world?.parties?.find(item => item.id === group.partyId) : null; return esc(party?.label ?? group?.officialName ?? id); };
+    const pro = sorted.find(item => item.line === 'favorevole'), against = sorted.find(item => item.line === 'contrario');
+    parts.push('<span class="' + (forecast.passes ? 'good' : 'bad') + '">' + glyph('users', 13) + ' sostegno stimato <b>' + whole(forecast.yes) + '</b> sì · soglia <b>' + whole(forecast.needed) + '</b></span>');
+    if (pro) parts.push('<span>' + glyph('shield', 13) + ' a favore: ' + nameOf(pro.groupId) + '</span>');
+    if (against) parts.push('<span>' + glyph('alert', 13) + ' contro: ' + nameOf(against.groupId) + '</span>');
+  }
+  const society = extras.society;
+  if (society && law.kind !== 'manovra' && law.category) {
+    const projection = projectLaw(society, { category: law.category, compromiseLevel: law.compromiseLevel ?? 0, policy: law.policy?.area ? { ...law.policy, compromise: law.compromiseLevel ?? 0 } : null });
+    if (projection) parts.push('<span>' + glyph('money', 13) + ' costo <b>' + String(projection.cost).replace('.', ',') + '</b> punti di margine</span>');
+  }
+  return '<div class="bill-glance" role="group" aria-label="La proposta in cifre">' + parts.filter(Boolean).join('') + '</div>';
 }
 const BILL_PAGE = 6;
 const ARCHIVE_PAGE = 10;
@@ -382,11 +424,26 @@ function billsBoard(parliament, extras = {}) {
 function lawLegend() {
   return '<p class="law-legend" role="note">' + dataMarker(DATA_SOURCES.SIMULATION, 'SIMULATA') + ' proposte e voti della partita · ' + dataMarker(DATA_SOURCES.REAL, 'REALE') + ' atti del Senato, con fonte. Un atto reale non cambia per effetto delle tue scelte.</p>';
 }
+// The register of the laws in force (the order of the simulated country): what is approved stays here, with its content, date and origin; it cannot be proposed again identical, it can be amended or repealed.
+function statutesBoard(parliament, canAct, society = null) {
+  const list = [...(parliament.statutes ?? [])].reverse();
+  const head = '<div class="home-section-heading"><div><span class="section-kicker">ORDINAMENTO · SIMULAZIONE</span><h2>Leggi in vigore</h2></div><span>' + whole(list.filter(item => item.status === 'vigente').length) + ' in vigore · ' + whole(list.filter(item => item.status === 'abrogata').length) + ' abrogate</span></div>';
+  if (!list.length) return '<section class="law-board statute-board">' + head + '<p class="quiet-copy">Le leggi approvate dal Parlamento entrano qui e producono i loro effetti. Una legge già in vigore non si approva di nuovo identica: si può modificare o abrogare con una nuova proposta.</p></section>';
+  // One closed card for each law: title, state, date and who proposed it; description, content, consequences, cost and the actions are inside (less scrolling, nothing hidden).
+  const rows = list.slice(0, 30).map(item => {
+    const details = statuteContent(item, society).map(entry => '<div><dt>' + esc(entry.label) + '</dt><dd>' + esc(entry.value) + '</dd></div>').join('');
+    const when = (isEnglish() ? 'approved on ' : 'approvata il ') + esc(formatDate(item.approvedAt)) + (item.repealedAt ? ' · ' + (isEnglish() ? 'repealed on ' : 'abrogata il ') + esc(formatDate(item.repealedAt)) : '');
+    const changes = item.amendments?.length ? ' · ' + item.amendments.length + (isEnglish() ? (item.amendments.length === 1 ? ' amendment' : ' amendments') : (item.amendments.length === 1 ? ' modifica' : ' modifiche')) : '';
+    const actions = canAct && item.status === 'vigente' ? '<div class="statute-actions"><button type="button" class="secondary-button" data-statute-change="modifica" data-statute-id="' + esc(item.id) + '">Proponi una modifica</button><button type="button" class="secondary-button danger" data-statute-change="abrogazione" data-statute-id="' + esc(item.id) + '">Proponi l’abrogazione</button></div>' : '';
+    return '<li class="statute-row is-' + esc(item.status) + '" data-statute="' + esc(item.id) + '"><details class="statute-fold" data-remember="statuto-' + esc(item.id) + '"><summary><span class="statute-title"><strong>' + esc(item.title) + '</strong><small>' + esc(item.origin) + ' · ' + when + changes + '</small></span><span class="bill-flag ' + (item.status === 'vigente' ? 'good' : 'bad') + '">' + (item.status === 'vigente' ? 'In vigore' : 'Abrogata') + '</span><span class="fold-chevron" aria-hidden="true"></span></summary><div class="statute-body">' + (item.summary ? '<p>' + esc(item.summary) + '</p>' : '') + (details ? '<dl class="statute-facts">' + details + '</dl>' : '') + actions + '</div></details></li>';
+  }).join('');
+  return '<section class="law-board statute-board">' + head + '<ul class="statute-list">' + rows + '</ul>' + (list.length > 30 ? '<p class="quiet-copy">Le ' + (list.length - 30) + ' leggi più vecchie restano nell’archivio storico.</p>' : '') + '</section>';
+}
 function lawsView(parliament, extras = {}) {
   const playerCanAct = canManageParliament(parliament);
   const proposals = [...(parliament.laws ?? [])].filter(law => !law.auto).reverse().map(law => lawCard(law, parliament, extras.society, extras.state)).join('');
-  const form = '<form class="law-proposal-form" data-law-proposal-form><div class="law-form-grid"><label>Titolo<input name="title" required minlength="5" maxlength="90" placeholder="Dai un nome alla proposta" /></label><div class="law-policy-field">' + policyFields({ area: 'sanita' }) + '</div><div class="law-policy-preview" data-policy-preview>' + (extras.society ? policyPreview(extras.society, measureDesign({ area: 'sanita' })) : '') + '</div><label class="law-summary-field">Contenuto<textarea name="summary" required minlength="12" maxlength="800" rows="3" placeholder="Quale cambiamento vuoi introdurre?"></textarea></label><input type="hidden" name="realReference" value="" /><p class="law-real-draft" data-law-real-draft hidden></p></div><button class="primary-button" type="submit" ' + (!playerCanAct ? 'disabled' : '') + '>Presenta la legge · ' + whole(PARLIAMENT_TIME_COSTS.proposeLaw) + ' giorno ' + icon + '</button><p>Le proposte attraversano commissione, emendamenti, prima votazione, seconda Camera e voto finale. Ogni esito è simulato.</p></form>';
-  return '<div class="parliament-mode laws-mode"><section class="parliament-mode-hero is-compact"><div><p>Governo, maggioranza, opposizione e commissioni legiferano ogni settimana; le tue proposte le porti avanti tu.</p></div>' + dataMarker(DATA_SOURCES.SIMULATION, 'LEGISLAZIONE DELLA PARTITA') + '</section>' + accessNote(parliament) + lawLegend() + fold('leggi-nuova', 'NUOVA INIZIATIVA · SIMULAZIONE', 'Scrivi una proposta', whole(PARLIAMENT_TIME_COSTS.proposeLaw) + ' giorno · anteprima di costi ed effetti', form, false) + fold('leggi-mie', 'LE TUE INIZIATIVE · SIMULAZIONE', 'Proposte e votazioni', (parliament.laws ?? []).filter(law => !law.auto).length + ' iniziative', '<section class="law-board">' + (proposals || '<p class="quiet-copy">Non hai ancora presentato una proposta.</p>') + '</section>') + fold('leggi-proposte', 'PARLAMENTO DELLA PARTITA · SIMULAZIONE', 'Proposte di governo, gruppi e commissioni', '', billsBoard(parliament, extras)) + (extras.realLaws ? fold('leggi-reali', 'XIX LEGISLATURA · DATI REALI VERIFICATI', 'Leggi e disegni di legge reali', 'Senato — dati aperti', '<section class="law-board real-law-board">' + extras.realLaws + '</section>', false) : '') + fold('leggi-cronologia', 'CRONOLOGIA · SIMULAZIONE', 'Decisioni a Palazzo', '', timeline(parliament, true), false) + '</div>';
+  const form = '<form class="law-proposal-form" data-law-proposal-form><div class="law-form-grid"><section class="pf-step law-title-step" data-pf-step="titolo"><h4 class="pf-title">' + glyph('book', 15) + '<span>Titolo e descrizione</span><small>come si chiama e che cosa cambia</small></h4><label class="law-title-field">Titolo<input name="title" required minlength="5" maxlength="90" placeholder="Dai un nome alla proposta" /></label><label class="law-summary-field">Contenuto<textarea name="summary" required minlength="12" maxlength="800" rows="3" placeholder="Quale cambiamento vuoi introdurre?"></textarea></label></section><div class="law-policy-field">' + policyFields({ area: 'sanita' }) + '</div><section class="pf-step law-effects-step" data-pf-step="effetti"><h4 class="pf-title">' + glyph('chart', 15) + '<span>Costi, tempi, effetti e rischi</span><small>la simulazione prima del voto</small></h4><div class="law-policy-preview" data-policy-preview>' + (extras.society ? policyPreview(extras.society, measureDesign({ area: 'sanita' })) : '') + '</div></section><input type="hidden" name="realReference" value="" /><p class="law-real-draft" data-law-real-draft hidden></p></div><button class="primary-button cta-hero" type="submit" ' + (!playerCanAct ? 'disabled' : '') + '>Presenta la legge · ' + whole(PARLIAMENT_TIME_COSTS.proposeLaw) + ' giorno ' + icon + '</button><p>Le proposte attraversano commissione, emendamenti, prima votazione, seconda Camera e voto finale. Ogni esito è simulato.</p></form>';
+  return '<div class="parliament-mode laws-mode"><section class="parliament-mode-hero is-compact"><div><p>Governo, maggioranza, opposizione e commissioni legiferano ogni settimana; le tue proposte le porti avanti tu.</p></div>' + dataMarker(DATA_SOURCES.SIMULATION, 'LEGISLAZIONE DELLA PARTITA') + '</section>' + accessNote(parliament) + lawLegend() + fold('leggi-nuova', 'NUOVA INIZIATIVA · SIMULAZIONE', 'Scrivi una proposta', whole(PARLIAMENT_TIME_COSTS.proposeLaw) + ' giorno · anteprima di costi ed effetti', form, false) + fold('leggi-mie', 'LE TUE INIZIATIVE · SIMULAZIONE', 'Proposte e votazioni', (parliament.laws ?? []).filter(law => !law.auto).length + ' iniziative', '<section class="law-board">' + (proposals || '<p class="quiet-copy">Non hai ancora presentato una proposta.</p>') + '</section>') + fold('leggi-proposte', 'PARLAMENTO DELLA PARTITA · SIMULAZIONE', 'Proposte di governo, gruppi e commissioni', '', statutesBoard(parliament, canManageParliament(parliament), extras.society ?? null) + billsBoard(parliament, extras)) + (extras.realLaws ? fold('leggi-reali', 'XIX LEGISLATURA · DATI REALI VERIFICATI', 'Leggi e disegni di legge reali', 'Senato — dati aperti', '<section class="law-board real-law-board">' + extras.realLaws + '</section>', false) : '') + fold('leggi-cronologia', 'CRONOLOGIA · SIMULAZIONE', 'Decisioni a Palazzo', '', timeline(parliament, true), false) + '</div>';
 }
 
 export function renderParliamentPage(page, state, options = {}) {
@@ -403,16 +460,18 @@ export function renderParliamentPage(page, state, options = {}) {
     const desk = governmentDesk(state, { accord, dossier });
     const view = governmentView(parliament, options.politicians ?? [], state.world?.polls?.at(-1)?.government?.approval ?? null, { stats, secretary: options.secretary, currentDate: state.clock?.currentDate, national: state.national ?? null });
     const minister = options.ministryView ? ministryPanel(options.ministryView(), state) : '';
-    const overview = (glance ? govSectionOpen('panorama', 'Chi guida, quanto regge la maggioranza e che cosa scade.') + glance + govSectionClose : '') + minister;
+    const overview = (glance ? govSectionOpen('panorama', 'Chi guida, quanto regge la maggioranza e che cosa scade.') + glance + radicalPanel(state) + govSectionClose : '') + minister;
     if (desk) return days + '<div class="gov-room">' + govNav() + overview + desk + view + '</div>';
     const sections = govNav(['panorama', ...(accord ? ['maggioranza'] : []), ...(dossier ? ['provvedimenti'] : [])]);
     return days + '<div class="gov-room">' + sections + overview + (accord ? govSectionOpen('maggioranza', 'Gli impegni dell’accordo di coalizione e il loro stato.') + accord + govSectionClose : '') + (dossier ? govSectionOpen('provvedimenti', 'Le decisioni che il governo ha davanti.') + dossier + govSectionClose : '') + view + '</div>';
   }
   if (page === 'leggi') {
     const influence = (state.dataset?.statistics ?? []).find(item => item.subjectId === state.career?.playerId && item.metric === 'influence')?.value ?? 50;
-    return days + lawsView(parliament, { society: state.society, realLaws: options.realLaws, state, world: state.world, filter: options.lawFilter, billPage: options.billPage, archivePage: options.archivePage, committees: options.committees ?? [], currentDate: state.clock?.currentDate, influence });
+    return days + lawsStrip(state) + lawsView(parliament, { society: state.society, realLaws: options.realLaws, state, world: state.world, filter: options.lawFilter, billPage: options.billPage, archivePage: options.archivePage, committees: options.committees ?? [], currentDate: state.clock?.currentDate, influence });
   }
   const player = options.player ?? state.dataset?.politicians?.find(item => item.id === state.career?.playerId) ?? null;
   const odds = state.game ? careerOverview(state)?.tracks.find(track => track.id === 'parlamento')?.odds ?? null : null;
-  return days + (options.hemicycle ?? '') + (options.featured ?? '') + renderParliament(parliament, options.party, options.politicians ?? [], player, state.clock?.currentDate ?? parliament.createdAt, odds);
+  return days + chambersStrip(state) + chamberBalance(state) + (options.hemicycle ?? '') + (options.featured ?? '') + renderParliament(parliament, options.party, options.politicians ?? [], player, state.clock?.currentDate ?? parliament.createdAt, odds);
 }
+
+export { renderRevolutionPage };

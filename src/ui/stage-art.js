@@ -2,10 +2,10 @@
 // its person (avatar-svg.js: always the avatar saved for the player, a stable one for the others) plus a body drawn here — torso, two arms with an elbow, two legs — in separate groups, so that the
 // player (ui/stage-player.js) can make them walk, sit, gesture. Every group carries the data the player needs (class, data-*); the poses come from core/stage-script.js. No animation is started here:
 // what is drawn is the FINAL pose of the beat, so with the motion off or reduced, or in a scene resumed, the stage is already right.
-import { avatarColors, avatarParts, shade } from './avatar-svg.js?v=20261117-3';
-import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261117-3';
-import { defaultAvatarFor, genderOf } from '../core/avatar.js?v=20261117-3';
-import { isEnglish, translateText } from '../core/i18n.js?v=20261117-3';
+import { avatarColors, avatarParts, avatarSignature, legSvg, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261205-7';
+import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261205-7';
+import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261205-7';
+import { isEnglish, translateText } from '../core/i18n.js?v=20261205-7';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
@@ -24,31 +24,67 @@ export const gestureAngles = (name, posture) => GESTURES[name] ?? (posture === '
 
 // ---------- a character ----------
 // Local coordinates: the feet at (0, 0), the figure about 270 units tall, the shoulders at y = -200, the hips at y = -105. `pose` is the final pose of the beat.
-export function actorSvg(member, pose, uid, { speaking = false, expression = null } = {}) {
+// The player's face from a photo (on this device only), over the drawn head; never in the scene or the save.
+let photoFace = null;
+const photoHead = uid => `<g class="st-photo-head" data-photo-face="1"><clipPath id="${uid}pf"><circle cx="0" cy="-232" r="37"/></clipPath><circle cx="0" cy="-232" r="40" fill="#f4efe0"/><image href="${esc(photoFace)}" x="-37" y="-269" width="74" height="74" clip-path="url(#${uid}pf)" preserveAspectRatio="xMidYMid slice"/><circle cx="0" cy="-232" r="38.5" fill="none" stroke="#c4a66a" stroke-width="2.5"/></g>`;
+export function actorSvg(member, pose, uid, { speaking = false, expression = null, preview = false } = {}) {
   // a character without a saved avatar (an older scene): the stable default of its id, with the face of its gender when the data gives it (gender field, title or first name)
   const avatar = member.avatar ?? (() => { const gender = genderOf(member); return gender ? { ...defaultAvatarFor(member.id), face: gender } : defaultAvatarFor(member.id); })();
-  const parts = avatarParts(avatar, uid, { expression });
-  const { skin, jacket } = avatarColors(avatar);
-  const trousers = shade(jacket, -0.45), sleeve = shade(jacket, -0.06), forearm = shade(jacket, -0.14);
+  const parts = avatarParts(avatar, uid, { expression, preview });
+  const { skin, jacket } = avatarColors(avatar, { preview });
+  const worn = parts.avatar;   // (normalised: the traits the figure really wears)
+  // ONE garment: the sleeves are cut from the same cloth as the jacket (the same colour, the same pattern), never a darker shade — a different tone on the arms read as two halves of a suit. The fold at the
+  // elbow is a thin line over the cloth, not another colour.
+  const trousers = shade(jacket, -0.45), sleeve = jacket, forearm = jacket;
+  const outfitId = parts.avatar.outfit;
   const angles = gestureAngles(pose.gesture, pose.posture);
   const sitting = pose.posture === 'sit';
   const arm = (side, [upper, fore]) => {
-    const x = side === 'l' ? -56 : 36;
-    return `<g class="st-arm st-arm-${side}" style="transform:rotate(${upper}deg)"><rect x="${x}" y="-204" width="20" height="56" rx="9" fill="${sleeve}"/>`
-      + `<g class="st-fore" style="transform:rotate(${fore}deg)"><rect x="${x + 1.5}" y="-154" width="17" height="52" rx="8" fill="${forearm}"/><circle cx="${x + 10}" cy="-100" r="9" fill="${skin}"/></g></g>`;
+    // the sleeve starts on the shoulder line of the jacket (the bust ends at the shoulder: no bulge above it) and a little inside its edge
+    const x = side === 'l' ? -54 : 34;
+    // the pattern and the trim of the outfit continue on the sleeve: pinstripes along the arm, the gold cuff of the presidential outfits
+    const stripes = outfitId === 'gessato' ? [4, 10, 16].map(dx => `<path d="M${x + dx} -192V-150M${x + dx + 1} -152V-104" stroke="#c9d0dd" stroke-width="1" opacity=".42"/>`).join('') : '';
+    const cuff = outfitId === 'presidenziale' || outfitId === 'giacca-presidenziale' ? `<path d="M${x + 2} -112H${x + 18}" stroke="#d9bb6a" stroke-width="2.2" stroke-linecap="round"/>` : '';
+    const fold = `<path d="M${x + 3} -150Q${x + 10} -147 ${x + 17} -150" stroke="${shade(jacket, -0.3)}" stroke-width="1" fill="none" opacity=".5"/>`;
+    return `<g class="st-arm st-arm-${side}" style="transform:rotate(${upper}deg)"><rect x="${x}" y="-194" width="20" height="46" rx="9" fill="${sleeve}"/>`
+      + `<g class="st-fore" style="transform:rotate(${fore}deg)"><rect x="${x + 1.5}" y="-154" width="17" height="52" rx="8" fill="${forearm}"/>${stripes}${fold}${cuff}<circle cx="${x + 10}" cy="-100" r="9" fill="${skin}"/>${side === 'l' ? wristSvg(worn, x, { preview }) : ''}</g></g>`;
   };
-  const leg = side => { const x = side === 'l' ? -31 : 5; return `<g class="st-leg st-leg-${side}"><rect x="${x}" y="-108" width="26" height="103" rx="9" fill="${trousers}"/><ellipse cx="${x + 13}" cy="-4" rx="17" ry="7" fill="#15110f"/></g>`; };
+  const leg = side => legSvg(worn, side, trousers, { preview });
   const seat = sitting ? 'translateY(30px)' : 'none';
   return `<g class="st-actor role-${esc(member.role)}${speaking ? ' is-speaking' : ''}" data-actor="${esc(member.id)}" data-avatar="${esc(Object.values(parts.avatar).join('.'))}" data-x="${pose.x}" data-y="${pose.y}" data-s="${pose.s}" data-posture="${pose.posture}" data-gesture="${esc(pose.gesture ?? '')}" data-visible="${pose.visible ? 1 : 0}" data-facing="${pose.facing}" data-path="${esc(JSON.stringify(pose.path ?? []))}" style="transform:translate(${pose.x}px,${pose.y}px) scale(${pose.s});${pose.visible ? '' : 'opacity:0'}">`
     + `<ellipse class="st-shadow" cx="0" cy="0" rx="52" ry="10" fill="#000" opacity=".28"/>`
     + `<g class="st-flip" style="transform:scaleX(${pose.facing})"><g class="st-body" style="transform:${seat}">`
     + `${leg('l')}${leg('r')}`
-    + `<path d="M-48 -167L-44 -104 44 -104 48 -167Z" fill="${jacket}"/><path d="M-44 -108H44" stroke="${shade(jacket, -0.5)}" stroke-width="5"/>`
+    + torsoSvg(worn, jacket, { preview })
     + `<g class="st-avatar" transform="translate(-60 -291)">${parts.figure}</g>`
+    + (member.role === 'giocatore' && photoFace ? photoHead(uid) : '')
     + arm('l', angles.l) + arm('r', angles.r)
     + `</g></g></g>`;
 }
 const defsOf = parts => parts.map(part => part.defs).join('');
+// The WHOLE figure of an avatar on its own (the editor of the avatar, the shop's showcase): the same drawing as in the scenes, standing, in a small SVG of its own. The ordinary screens (home, profile,
+// cards) keep showing the bust of ui/avatar-svg.js: this one is only for the editor and the animations. `preview` draws the items the player has not bought yet (the shop shows them).
+export function avatarFullSvg(avatar, { size = 240, preview = false, label = 'Anteprima dell’avatar', className = '', crop = null } = {}) {
+  const a = normalizeAvatar(avatar);
+  const uid = `fig${hash(JSON.stringify(a)) % 99999}${preview ? 'p' : ''}`;
+  const parts = avatarParts(a, uid, { preview });
+  const pose = { x: 0, y: 0, s: 1, posture: 'stand', gesture: 'riposo', facing: 1, visible: true };
+  const inner = actorSvg({ id: 'preview', role: 'preview', avatar: a }, pose, uid, { preview });
+  const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
+  return `<svg class="avatar-full ${esc(className)}" data-avatar="${esc(avatarSignature(a))}" xmlns="http://www.w3.org/2000/svg" viewBox="${crop ?? '-90 -300 180 312'}" width="${crop ? size : Math.round(size * 180 / 312)}" height="${size}" ${a11y}>${parts.defs}<ellipse cx="0" cy="2" rx="62" ry="7" fill="#000" opacity=".22"/>${inner}</svg>`;
+}
+
+// The words on a sign or a banner, FITTED to the board: the text is broken into one to three lines (the fewest that give a readable size), the size follows the longest line and the block is centred in the box;
+// no stretched letters (`textLength` made «A» huge and a long slogan unreadable) and nothing can come out of the board.
+function fitBoardText(text, cx, top, w, h, ink, maxSize = 10) {
+  const words = String(text ?? '').trim().split(/\s+/).filter(Boolean);
+  const wrap = lines => { const target = Math.ceil(words.join(' ').length / lines); const out = ['']; for (const word of words) { const cur = out.at(-1); if (!cur || (cur + ' ' + word).length <= target || out.length >= lines) out[out.length - 1] = (cur + ' ' + word).trim(); else out.push(word); } return out; };
+  let best = null;
+  for (const n of [1, 2, 3]) { const lines = wrap(n); const longest = Math.max(...lines.map(line => line.length), 1); const size = Math.min(maxSize, (w - 6) / (longest * 0.62), (h - 4) / (lines.length * 1.18)); if (!best || size > best.size + 0.4) best = { lines, size }; }
+  const { lines, size } = best;
+  const first = top + (h - lines.length * size * 1.18) / 2 + size * 0.92;
+  return `<text text-anchor="middle" font-weight="800" fill="${ink}" font-size="${size.toFixed(1)}">${lines.map((line, k) => `<tspan x="${cx}" y="${(first + k * size * 1.18).toFixed(1)}">${esc(line)}</tspan>`).join('')}</text>`;
+}
 
 // ---------- the crowd ----------
 // Heads and shoulders seen from behind, in rows (the camera is behind the crowd, the stage in front of it), with raised arms, flags and signs. Deterministic from the seed.
@@ -82,7 +118,7 @@ function crowdSvg(seed, rows, { color = '#9c2f39', signs = [], flags = [], x0 = 
       : `<g class="cm-cloth"><title>${esc(partyFull || String(abbr))}</title><rect x="1" y="-74" width="52" height="22" fill="${color}" stroke="${flagInk === '#ffffff' ? 'rgba(255,255,255,.6)' : 'rgba(20,24,22,.6)'}" stroke-width="1"/><text x="27" y="-59" text-anchor="middle" font-size="${flagText.length > 3 ? 8.5 : 11}" font-weight="900" fill="${flagInk}">${esc(flagText)}</text></g>`;
     extra += `<g class="cm-flag" style="--d:${f * 220}ms;transform:translate(${x.toFixed(0)}px,${y}px)"><rect x="-1.2" y="-74" width="2.4" height="70" fill="#c8c0a8"/>${cloth}</g>`;
   });
-  signs.forEach((text, i) => { const x = [150, 540, 90, 600][i % 4] + unit(`${seed}|sg${i}`) * 20, y = 292 + (i % 2) * 8; extra += `<g class="cm-sign" style="--d:${i * 180}ms;transform:translate(${x.toFixed(0)}px,${y}px)"><rect x="-1.2" y="-58" width="2.4" height="54" fill="#8b7a5e"/><rect x="-30" y="-90" width="60" height="32" rx="2" fill="#f4efe0" stroke="#3a2f22" stroke-width="1.4"/><text x="0" y="-70" text-anchor="middle" font-size="9" font-weight="800" fill="#3a2f22" textLength="50" lengthAdjust="spacingAndGlyphs">${esc(text)}</text></g>`; });
+  signs.forEach((text, i) => { const x = [150, 540, 90, 600][i % 4] + unit(`${seed}|sg${i}`) * 20, y = 292 + (i % 2) * 8; extra += `<g class="cm-sign" style="--d:${i * 180}ms;transform:translate(${x.toFixed(0)}px,${y}px)"><rect x="-1.2" y="-58" width="2.4" height="54" fill="#8b7a5e"/><rect x="-30" y="-90" width="60" height="32" rx="2" fill="#f4efe0" stroke="#3a2f22" stroke-width="1.4"/>${fitBoardText(String(text).toUpperCase(), 0, -90, 60, 32, '#3a2f22', 9)}</g>`; });
   if (split) return { rows: rowHtml, extra };
   return rowHtml.map(item => item.html).join('') + extra;
 }
@@ -92,8 +128,8 @@ export const inkOn = hex => luminance(hex) > 0.38 ? '#161a1f' : '#ffffff';
 // the protesters: a group with signs and a banner, drawn like the crowd but facing the stage and moving as a block
 function protestSvg(seed, label, group = '', slogans = []) {
   const people = [0, 1, 2, 3, 4, 5].map(i => { const x = 520 + (i % 3) * 34 + unit(`${seed}|pp${i}`) * 10, y = 304 + Math.floor(i / 3) * 22; return `<g class="cm cm-protest" style="--d:${i * 90}ms;transform:translate(${x.toFixed(0)}px,${y}px) scale(.7)"><g class="cm-in"><g class="cm-arm cm-arm-l"><rect x="-17" y="-34" width="6" height="30" rx="3" fill="#3b2a2a"/><circle cx="-14" cy="-36" r="4" fill="#d9b48f"/></g><path d="M-19 8C-19 -8 -10 -13 0 -13S19 -8 19 8Z" fill="#3b2a2a"/><circle cx="0" cy="-22" r="11" fill="#2b2118"/></g></g>`; }).join('');
-  const signs = slogans.slice(0, 2).map((text, i) => `<g class="cm-sign" style="--d:${i * 200}ms;transform:translate(${470 + i * 56}px,${312 + i * 6}px) scale(.8)"><rect x="-1.2" y="-58" width="2.4" height="54" fill="#8b7a5e"/><rect x="-34" y="-90" width="68" height="32" rx="2" fill="#f4efe0" stroke="#7a1f24" stroke-width="1.4"/><text x="0" y="-70" text-anchor="middle" font-size="8" font-weight="800" fill="#7a1f24" textLength="58" lengthAdjust="spacingAndGlyphs">${esc(text)}</text></g>`).join('');
-  return `<g class="st-protest" data-group="${esc(group)}">${signs}<g class="st-banner" style="transform:translate(494px,236px)"><rect x="-74" y="-24" width="148" height="34" rx="2" fill="#f4efe0" stroke="#7a1f24" stroke-width="2"/><text x="0" y="-3" text-anchor="middle" font-size="9.5" font-weight="900" fill="#7a1f24" textLength="132" lengthAdjust="spacingAndGlyphs">${esc(label.toUpperCase().slice(0, 34))}</text><rect x="-60" y="10" width="2.4" height="62" fill="#8b7a5e"/><rect x="58" y="10" width="2.4" height="62" fill="#8b7a5e"/></g>${people}</g>`;
+  const signs = slogans.slice(0, 2).map((text, i) => `<g class="cm-sign" style="--d:${i * 200}ms;transform:translate(${470 + i * 56}px,${312 + i * 6}px) scale(.8)"><rect x="-1.2" y="-58" width="2.4" height="54" fill="#8b7a5e"/><rect x="-34" y="-90" width="68" height="32" rx="2" fill="#f4efe0" stroke="#7a1f24" stroke-width="1.4"/>${fitBoardText(String(text).toUpperCase(), 0, -90, 68, 32, '#7a1f24', 9)}</g>`).join('');
+  return `<g class="st-protest" data-group="${esc(group)}">${signs}<g class="st-banner" style="transform:translate(494px,236px)"><rect x="-74" y="-24" width="148" height="34" rx="2" fill="#f4efe0" stroke="#7a1f24" stroke-width="2"/>${fitBoardText(label.toUpperCase(), 0, -24, 148, 34, '#7a1f24', 11)}<rect x="-60" y="10" width="2.4" height="62" fill="#8b7a5e"/><rect x="58" y="10" width="2.4" height="62" fill="#8b7a5e"/></g>${people}</g>`;
 }
 
 // ---------- the settings ----------
@@ -267,7 +303,19 @@ export function squareSvg(scene, stage, node, uid, identity) {
     + `${crowd.rows.filter(row => row.y > playerY).map(row => `<g class="st-crowd is-${stage.crowd}" data-crowd>${row.html}</g>`).join('')}<g class="st-flags is-${stage.crowd}">${crowd.extra}</g>` };
 }
 
+// The second sequence (variant b): the same room mirrored left to right (door, booth, urn and desk change side), in a school gym (cooler walls, a wooden floor), with the texts turned back so that they read
+// normally. The people and the ballot are NOT mirrored: they are placed by the stage (core/stage-script.js votePoses already mirrors their positions), so the player animates them as always.
+const mirror = body => `<g class="st-mirror" transform="translate(640 0) scale(-1 1)">${body.replace(/<text x="(-?[\d.]+)"/g, (m, x) => `<text transform="translate(${2 * Number(x)} 0) scale(-1 1)" x="${x}"`)}</g>`;
 export function stationSvg(scene, stage, node, uid) {
+  const out = stationSvgBase(scene, stage, node, uid);
+  if (scene.variant !== 'b') return out;
+  const body = out.body, at = marker => body.indexOf(marker);
+  const [m1, m2, m3, m4, m5] = ['<g class="st-actors st-back">', '<g class="st-desk">', '<g class="st-actors">', '<g class="st-curtain', '<g class="st-ballot"'].map(at);
+  if ([m1, m2, m3, m4, m5].some(index => index < 0)) return out;
+  const head = body.slice(0, m1).replace('#d8d2c0', '#cfd8dc').replace('#bdb59f', '#aebcc2').replace('#8f8573', '#c19a5b').replace('#5c5448', '#8a6a3b');
+  return { ...out, body: mirror(head) + body.slice(m1, m2) + mirror(body.slice(m2, m3)) + body.slice(m3, m4) + mirror(body.slice(m4, m5)) + body.slice(m5) };
+}
+function stationSvgBase(scene, stage, node, uid) {
   const drawn = (list, offset) => list.map((member, index) => actorSvg(member, stage.poses[member.id], `${uid}a${index + offset}`, { speaking: false })).join('');
   const behind = drawn(scene.cast.filter(item => item.role === 'scrutatore'), 0), front = drawn(scene.cast.filter(item => item.role !== 'scrutatore'), 5);
   const closed = stage.props.booth === 'closed';
@@ -275,7 +323,7 @@ export function stationSvg(scene, stage, node, uid) {
   // the ballot follows the hand of the voter (the same formula the player uses while it moves it); when the voter is out of sight in the booth, the ballot is out of sight with them
   const voter = scene.cast.find(item => item.role === 'giocatore'), vp = voter ? stage.poses[voter.id] : null;
   const handAt = vp && vp.visible !== false ? [Math.round(vp.x + 30 * vp.s * (vp.facing ?? 1)), Math.round(vp.y - 140 * vp.s)] : [-99, -99];
-  const ballotPos = { desk: [330, 262], hand: handAt, folded: handAt, urn: [160, 236], none: [-99, -99] }[ballot] ?? [-99, -99];
+  const ballotPos = { desk: [scene.variant === 'b' ? 310 : 330, 262], hand: handAt, folded: handAt, urn: [scene.variant === 'b' ? 480 : 160, 236], none: [-99, -99] }[ballot] ?? [-99, -99];
   return { body: `<defs>${sky(`${uid}-wall`, '#d8d2c0', '#bdb59f')}${sky(`${uid}-fl`, '#8f8573', '#5c5448')}</defs>`
     + `<rect x="-200" y="-100" width="1040" height="300" fill="url(#${uid}-wall)"/><rect x="-200" y="200" width="1040" height="260" fill="url(#${uid}-fl)"/>`
     + `<g class="st-room"><rect x="60" y="40" width="120" height="86" fill="#9fc4d8" stroke="#6d5d3e" stroke-width="5"/><path d="M120 40V126M60 83H180" stroke="#6d5d3e" stroke-width="3"/><rect x="212" y="46" width="216" height="44" rx="3" fill="#f5f0e2" stroke="#8f8573"/><text x="320" y="64" text-anchor="middle" font-size="13" font-weight="900" fill="#1f3a56">SEGGIO ELETTORALE</text>${fitted(String(scene.place.label ?? '').toUpperCase(), 320, 81, 10, 190, 'fill="#5b5547" font-weight="800"')}`
@@ -292,19 +340,52 @@ export function stationSvg(scene, stage, node, uid) {
 
 // ---------- the cameras ----------
 export const CAMERAS = Object.freeze({
+  'booth-b': { x: 200, y: 222, s: 1.4 }, 'urn-b': { x: 420, y: 235, s: 1.35 },
   wide: { x: 320, y: 180, s: 1 }, panorama: { x: 320, y: 186, s: 1 }, host: { x: 320, y: 232, s: 1.3 }, left: { x: 150, y: 235, s: 1.7 }, right: { x: 490, y: 235, s: 1.7 }, crowd: { x: 320, y: 290, s: 1.5 },
   follow: { x: 260, y: 270, s: 1.3 }, stage: { x: 330, y: 190, s: 1.45 }, protest: { x: 420, y: 205, s: 1.15 }, player: { x: 330, y: 182, s: 1.8 }, 'talk-host': { x: 190, y: 242, s: 1.6 }, 'talk-left': { x: 450, y: 252, s: 1.8 }, 'talk-right': { x: 560, y: 252, s: 1.8 }, 'intervista-host': { x: 215, y: 246, s: 1.6 }, 'intervista-left': { x: 442, y: 252, s: 1.8 }, 'intervista-right': { x: 558, y: 252, s: 1.8 }, booth: { x: 440, y: 222, s: 1.4 }, urn: { x: 220, y: 235, s: 1.35 }
 });
-export const cameraTransform = name => { const c = CAMERAS[name] ?? CAMERAS.wide; return `translate(${(STAGE_W / 2 - c.s * c.x).toFixed(1)}px,${(STAGE_H / 2 - c.s * c.y).toFixed(1)}px) scale(${c.s})`; };
+// A camera is a named shot (CAMERAS) or a frame on the people themselves, «at:x:y:scale» (core/activity-scenes.js frames the one who speaks or reacts where he really stands: the rooms place the guests differently).
+// The frame is kept inside the stage, so it never shows what is outside the picture.
+const shot = name => {
+  const found = CAMERAS[name];
+  if (found) return found;
+  const at = /^at:(-?\d+(?:\.\d+)?):(-?\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(String(name));
+  if (!at) return CAMERAS.wide;
+  const s = Math.min(2, Math.max(1, Number(at[3])));
+  const halfW = STAGE_W / (2 * s), halfH = STAGE_H / (2 * s);
+  return { x: Math.min(STAGE_W - halfW, Math.max(halfW, Number(at[1]))), y: Math.min(STAGE_H - halfH, Math.max(halfH, Number(at[2]))), s };
+};
+export const cameraTransform = name => { const c = shot(name); return `translate(${(STAGE_W / 2 - c.s * c.x).toFixed(1)}px,${(STAGE_H / 2 - c.s * c.y).toFixed(1)}px) scale(${c.s})`; };
 export { depthScale, STAGE_W, STAGE_H, defsOf };
 
 // The whole stage of a beat as one SVG. `before` (optional) is JSON the player reads to animate the passage from the previous beat.
 // Settings of other kinds (the rooms of the optional scenes, ui/room-art.js) register their drawing here: (scene, stage, node, uid) -> { body, overlay }.
 const SETTINGS = {};
 export const registerStageSetting = (setting, fn) => { SETTINGS[setting] = fn; };
-export function renderStageSvg(scene, stage, node, { identity = null, before = null, label = '' } = {}) {
+// never an empty stage: unknown setting → room of its kind; failure → a valid room
+const KIND_ROOM = { associazioni: 'sala', cittadini: 'mercato', cantiere: 'cantiere', sede: 'sede', commissione: 'commissione', redazione: 'redazione', consiglio: 'consiglio' };
+function drawSetting(scene, stage, node, uid, identity) {
+  const studio = () => scene.cast?.some(item => item.role === 'rivale') && scene.cast?.some(item => item.role === 'conduttore');
+  const builtIn = setting => setting === 'piazza' ? squareSvg(scene, stage, node, uid, identity) : setting === 'seggio' ? stationSvg(scene, stage, node, uid) : studioSvg(scene, stage, node, uid);
+  const fallback = () => {
+    const room = [KIND_ROOM[scene.sceneKey], KIND_ROOM[scene.kind], 'sala'].find(key => key && SETTINGS[key]);
+    if (room) return SETTINGS[room]({ ...scene, setting: room }, stage, node, uid, identity);
+    return squareSvg(scene, stage, node, uid, identity);
+  };
+  try {
+    if (SETTINGS[scene.setting]) return SETTINGS[scene.setting](scene, stage, node, uid, identity);
+    if (scene.setting === 'piazza' || scene.setting === 'seggio' || studio()) return builtIn(scene.setting);
+    return fallback();
+  } catch (error) {
+    console.warn?.('Scena: disegno di ripiego', scene.setting, error?.message);
+    try { return fallback(); } catch { return { body: `<rect width="${STAGE_W}" height="${STAGE_H}" fill="#2a3a33"/><rect y="${Math.round(STAGE_H * .62)}" width="${STAGE_W}" height="${Math.round(STAGE_H * .38)}" fill="#3b3326"/>`, overlay: '' }; }
+  }
+}
+export const STAGE_SETTINGS = () => Object.keys(SETTINGS);
+export function renderStageSvg(scene, stage, node, { identity = null, before = null, label = '', playerPhoto } = {}) {
   const uid = `st${hash(scene.id) % 9973}`;
-  const art = SETTINGS[scene.setting] ? SETTINGS[scene.setting](scene, stage, node, uid, identity) : scene.setting === 'piazza' ? squareSvg(scene, stage, node, uid, identity) : scene.setting === 'seggio' ? stationSvg(scene, stage, node, uid) : studioSvg(scene, stage, node, uid);
+  if (playerPhoto !== undefined) photoFace = playerPhoto;
+  const art = drawSetting(scene, stage, node, uid, identity);
   const data = esc(JSON.stringify({ node: scene.nodeId, camera: stage.camera, crowd: stage.crowd, props: stage.props ?? {}, before }));
-  return `<svg class="st-svg" viewBox="0 0 ${STAGE_W} ${STAGE_H}" role="img" aria-label="${esc(label)}" data-stage="${data}" data-setting="${esc(scene.setting)}"${scene.format ? ` data-format="${esc(scene.format)}"` : ''} preserveAspectRatio="xMidYMid slice"><g class="st-cam" data-camera="${esc(stage.camera)}" style="transform-origin:0 0;transform:${cameraTransform(stage.camera)}">${art.body}</g>${art.overlay ?? ''}</svg>`;
+  return `<svg class="st-svg" viewBox="0 0 ${STAGE_W} ${STAGE_H}" role="img" aria-label="${esc(label)}" data-stage="${data}" data-setting="${esc(scene.setting)}"${stage.props?.light ? ` data-light="${esc(stage.props.light)}"` : ''}${scene.format ? ` data-format="${esc(scene.format)}"` : ''} preserveAspectRatio="xMidYMid slice"><g class="st-cam" data-camera="${esc(stage.camera)}" style="transform-origin:0 0;transform:${cameraTransform(stage.camera)}">${art.body}</g>${art.overlay ?? ''}</svg>`;
 }

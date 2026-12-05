@@ -1,0 +1,105 @@
+{
+  "originHash" : "9a939559d5bc7a6391fad3b851c7c2cf47b35dbb602d1c4690200b04a33cfef3",
+  "pins" : [
+    {
+      "identity" : "applovin-max-swift-package",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/AppLovin/AppLovin-MAX-Swift-Package",
+      "state" : {
+        "revision" : "02544c3400d228cce5718e22f71f8d02787ba91e",
+        "version" : "13.6.4"
+      }
+    },
+    {
+      "identity" : "appodeal-swift-package",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/appodeal/Appodeal-Swift-Package.git",
+      "state" : {
+        "revision" : "29da84fd502e1b67763c9d7bfb0bb8e98a3c3419",
+        "version" : "4.4.1"
+      }
+    },
+    {
+      "identity" : "appodeal-swift-package-applovin",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/appodeal/Appodeal-Swift-Package-AppLovin.git",
+      "state" : {
+        "revision" : "e832996174409bbd4077841d8b02c1a5f62b8c26",
+        "version" : "13060401.0.0"
+      }
+    },
+    {
+      "identity" : "appodeal-swift-package-iab",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/appodeal/Appodeal-Swift-Package-IAB.git",
+      "state" : {
+        "revision" : "26bdad5f9534cc9492459c13d078c7a14b0f06a8",
+        "version" : "4040101.0.0"
+      }
+    },
+    {
+      "identity" : "appodeal-swift-package-unityads",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/appodeal/Appodeal-Swift-Package-UnityAds.git",
+      "state" : {
+        "revision" : "17cb3e60bc98789d3497374b0db742fc9dc57072",
+        "version" : "4200001.0.0"
+      }
+    },
+    {
+      "identity" : "appodeal-swift-package-vungle",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/appodeal/Appodeal-Swift-Package-Vungle.git",
+      "state" : {
+        "revision" : "de2d37f2b605bccced0766afe3226353639b5b5a",
+        "version" : "7070401.0.0"
+      }
+    },
+    {
+      "identity" : "capacitor-swift-pm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ionic-team/capacitor-swift-pm.git",
+      "state" : {
+        "revision" : "4c7f346d16196e21fbe23d4a7a6fc7af62af6742",
+        "version" : "8.5.3"
+      }
+    },
+    {
+      "identity" : "swift-package-manager-google-user-messaging-platform",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git",
+      "state" : {
+        "revision" : "13b248eaa73b7826f0efb1bcf455e251d65ecb1b",
+        "version" : "3.1.0"
+      }
+    },
+    {
+      "identity" : "unity-ad-quality-swift-package",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/ironsource-mobile/Unity-Ad-Quality-Swift-Package",
+      "state" : {
+        "revision" : "0300efe4c5d633f0496a4dd772e9cdbb0130847c",
+        "version" : "9.12.1"
+      }
+    },
+    {
+      "identity" : "unity-ads-swift-package",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Unity-Technologies/Unity-Ads-Swift-Package",
+      "state" : {
+        "revision" : "589ebfb7a28cc9171856ced7a9429d9770ec31a5",
+        "version" : "4.20.0"
+      }
+    },
+    {
+      "identity" : "vungleadssdk-swiftpackagemanager",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Vungle/VungleAdsSDK-SwiftPackageManager",
+      "state" : {
+        "revision" : "2ede5c7e5cb5407a73bfa6c74e495866080ba1ab",
+        "version" : "7.7.4"
+      }
+    }
+  ],
+  "version" : 3
+}

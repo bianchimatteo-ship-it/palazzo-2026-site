@@ -1,0 +1,24 @@
+/* Seasonal layer — Christmas (5 Dec 2026 – 6 Jan 2027, Europe/Rome). Active only under html[data-season="natale"] (src/core/season.js).
+   Light by design: pseudo-elements and static gradients, no images, no layout change; the only motion is one slow drift, off with prefers-reduced-motion or when the player turned the interface motion off.
+   To remove the theme: delete this file and its <link> in index.html. */
+html[data-season="natale"] { --xmas-fir: #1f6a45; --xmas-gold: #e7c765; --xmas-red: #b8473a; }
+/* a thin fir / gold / berry garland on the very top edge */
+html[data-season="natale"] body::before { content: ""; position: fixed; z-index: 60; inset: 0 0 auto 0; height: 4px; pointer-events: none;
+  background: repeating-linear-gradient(90deg, var(--xmas-fir) 0 18px, var(--xmas-gold) 18px 26px, var(--xmas-red) 26px 32px, var(--xmas-gold) 32px 40px); opacity: .9; }
+/* discreet snow: two sparse layers of dots, behind the content, never above a control */
+html[data-season="natale"] body::after { content: ""; position: fixed; z-index: 0; inset: -40px 0 0 0; pointer-events: none; opacity: .5;
+  background-image: radial-gradient(circle, rgba(255,255,255,.55) 0 1.4px, transparent 2px), radial-gradient(circle, rgba(255,255,255,.35) 0 1px, transparent 1.6px);
+  background-size: 190px 170px, 120px 140px; background-position: 20px 10px, 70px 60px; animation: xmas-snow 90s linear infinite; }
+@keyframes xmas-snow { to { transform: translateY(170px); } }
+@media (prefers-reduced-motion: reduce) { html[data-season="natale"] body::after { animation: none; } }
+html[data-season="natale"][data-ui-motion="off"] body::after { animation: none; }
+/* micro-decorations: a small gold snowflake and a sprig in the corner of the heroes and of the main panels */
+html[data-season="natale"] :is(.sx-hero, .society-hero, .finance-hero, .parliament-mode-hero, .hero-profile, .hq-hero)::before {
+  content: "❄"; position: absolute; z-index: 2; right: 12px; top: 8px; width: auto; height: auto; inset: 8px 12px auto auto; font-size: 14px; line-height: 1; color: var(--xmas-gold); opacity: .8; pointer-events: none; background: none; }
+html[data-season="natale"] :is(.finance-hero, .society-hero, .parliament-mode-hero, .hero-profile, .hq-hero) { position: relative; }
+html[data-season="natale"] .sx-hero { border-top-color: var(--xmas-gold); }
+/* the menu: a fir-green and gold accent on the main action and on the tab bar */
+html[data-season="natale"] .menu-new { box-shadow: 0 0 0 1px color-mix(in srgb, var(--xmas-gold) 55%, transparent), 0 6px 18px rgba(0,0,0,.25); }
+html[data-season="natale"] .language-gate-card::before { content: "❄ ❅ ❄"; display: block; text-align: center; letter-spacing: .5em; color: var(--xmas-gold); font-size: 14px; opacity: .8; margin-bottom: 4px; }
+html[data-season="natale"] .nav-tabs button.active, html[data-season="natale"] [data-nav].active { box-shadow: inset 0 -3px 0 var(--xmas-gold); }
+@media print { html[data-season="natale"] body::before, html[data-season="natale"] body::after { display: none; } }

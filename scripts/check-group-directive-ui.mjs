@@ -38,9 +38,10 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, versi
   const outcome = await evaluate(`(async () => {
     const { store } = await import('/src/core/store.js?v=${version}');
     store.castLawVote(${JSON.stringify(id)}, 'favorevole');
-    for (let week = 0; week < 120 && !(store.getState().parliament.laws.find(l => l.id === ${JSON.stringify(id)})?.votes ?? []).some(v => v.byGroup?.some(r => r.groupId === store.getState().parliament.player.groupId)); week++) { const stage = store.getState().parliament.laws.find(l => l.id === ${JSON.stringify(id)})?.stage; if (stage === 'final-vote') { try { store.advanceLaw(${JSON.stringify(id)}, 'vote'); continue; } catch { /* waits for the week */ } } try { store.advance(7); } catch (error) { break; } }
+    const ownGroup = store.getState().parliament.player.groupId;
+    for (let week = 0; week < 120 && !(store.getState().parliament.laws.find(l => l.id === ${JSON.stringify(id)})?.votes ?? []).some(v => v.byGroup?.some(r => r.groupId === ownGroup)); week++) { const stage = store.getState().parliament.laws.find(l => l.id === ${JSON.stringify(id)})?.stage; if (stage === 'final-vote') { try { store.advanceLaw(${JSON.stringify(id)}, 'vote'); continue; } catch { /* waits for the week */ } } try { store.advance(7); } catch (error) { break; } }
     const law = store.getState().parliament.laws.find(l => l.id === ${JSON.stringify(id)});
-    const gid = store.getState().parliament.player.groupId;
+    const gid = ownGroup;
     const vote = (law?.votes ?? []).find(v => v.byGroup?.some(r => r.groupId === gid));
     const row = vote?.byGroup?.find(r => r.groupId === gid);
     const dbg = [JSON.stringify(Object.keys(store.getState().parliament.directives ?? {})), JSON.stringify((law?.votes ?? []).map(v => [v.chamber, (v.byGroup ?? []).length, v.byGroup?.find(r => r.groupId === gid)?.directive ?? null])), gid].join(" ");
@@ -54,12 +55,17 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, versi
   await showLaws();
   const shown = await controls();
   // the bill may have left the open list (rejected, approved): the result is on its card wherever the laws are listed
-  let detail = await evaluate(`({ text: document.body.innerText.includes('seguono la direttiva'), cards: document.querySelectorAll('.bill-actions').length, stage: null })`);
+  // the bill may have been approved or rejected with that vote: «Tutte» lists the closed ones too, with every page
+  await evaluate(`document.querySelector('[data-view-filter="leggi"][data-view-filter-value="tutte"]')?.click(); true`); await pause(500);
+  for (let more = 0; more < 8 && await evaluate(`Boolean(document.querySelector('[data-bill-more="bills"]'))`); more++) { await evaluate(`document.querySelector('[data-bill-more="bills"]').click(); true`); await pause(300); }
+  await evaluate(`document.querySelectorAll('details').forEach(d => d.setAttribute('open', '')); true`); await pause(300);
+  for (let wait = 0; wait < 20 && !await evaluate(`document.body.textContent.includes('seguono la direttiva')`); wait++) { await evaluate(`document.querySelectorAll('details').forEach(d => d.setAttribute('open', '')); true`); await pause(250); }
+  let detail = await evaluate(`({ text: document.body.textContent.includes('seguono la direttiva'), cards: document.querySelectorAll('.bill-actions').length, stage: null })`);
   for (const tab of await evaluate(`[...document.querySelectorAll('[data-section-tab]')].map(b => [b.dataset.sectionTab, b.dataset.sectionTabValue])`)) {
     if (detail.text) break;
     await evaluate(`(() => { const b = [...document.querySelectorAll('[data-section-tab]')].find(x => x.dataset.sectionTab === ${JSON.stringify(tab[0])} && x.dataset.sectionTabValue === ${JSON.stringify(tab[1])}); b?.click(); return true; })()`); await pause(500);
     await evaluate(`document.querySelectorAll('details').forEach(d => d.setAttribute('open', '')); true`);
-    detail = await evaluate(`({ text: document.body.innerText.includes('seguono la direttiva'), cards: document.querySelectorAll('.bill-actions').length, stage: null })`);
+    detail = await evaluate(`({ text: document.body.textContent.includes('seguono la direttiva'), cards: document.querySelectorAll('.bill-actions').length, stage: null })`);
   }
   assert.ok(/seguono la direttiva/.test(shown.result) || detail.text, `La scheda mostra quanti seguono la direttiva e quanti dissentono (${JSON.stringify(detail)}, stato ${outcome.stage}).`);
 });

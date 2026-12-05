@@ -45,7 +45,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
     if (width > 760) assert.ok(fin.ops[0].r <= fin.ops[1].l + 2, `${width}px: le due operazioni sono affiancate.`);
     assert.equal(fin.history, 1, `${width}px: lo storico c'è.`);
     assert.ok(fin.folds.length >= 5 && fin.folds.every(f => f.summaryShown), `${width}px: cinque tendine con titolo e riepilogo visibili (${fin.folds.length}).`);
-    if (phone) assert.ok(fin.folds.every(f => !f.open), `${width}px: sul telefono i contenuti secondari partono chiusi.`);
+    if (phone) assert.ok(fin.folds.every(f => f.id === 'fin-panoramica' ? f.open : !f.open), `${width}px: sul telefono i contenuti secondari partono chiusi e solo la panoramica resta aperta (${JSON.stringify(fin.folds.filter(f => f.open).map(f => f.id))}).`);
     else assert.ok(fin.folds.every(f => f.open), `${width}px: sul computer le tendine partono aperte.`);
     assert.equal(fin.over, false, `${width}px: Finanze senza scorrimento orizzontale.`);
 

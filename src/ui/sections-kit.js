@@ -1,6 +1,7 @@
 // Shared building blocks of the main sections (Elezioni, Carriera, Partito, Agenda): hero, internal tabs,
 // indicators, cards and tables with the same visual language as the rest of POLITICANDO 2026.
-import { glyph } from './visuals.js?v=20261117-3';
+import { glyph } from './visuals.js?v=20261205-7';
+import { ring } from './rings.js?v=20261205-7';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const numFormats = new Map();
@@ -12,14 +13,34 @@ export const arrow = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none
 
 // Section hero: kicker, title, a short sentence, key figures and the main action.
 export function sectionHero({ kicker, title, lead = '', icon = 'star', tone = 'default', kpis = [], actions = '', aside = '' }) {
-  return `<section class="sx-hero tone-${esc(tone)}">
+  return `<section class="sx-hero tone-${esc(tone)}" data-hero="${esc(String(kicker ?? '').split(/[\s·]/)[0].toLowerCase())}">
     <div class="sx-hero-main"><span class="sx-hero-icon">${glyph(icon, 22)}</span><div><span class="section-kicker">${esc(kicker)}</span><h2>${esc(title)}</h2>${lead ? `<p>${esc(lead)}</p>` : ''}${actions ? `<div class="sx-hero-actions">${actions}</div>` : ''}</div>${aside ? `<div class="sx-hero-aside">${aside}</div>` : ''}</div>
     ${kpis.length ? `<div class="sx-kpis">${kpis.map(kpi).join('')}</div>` : ''}
   </section>`;
 }
 // A key figure: label, value, an optional note and bar.
-export function kpi({ label, value, note = '', tone = '', bar = null, title = '' }) {
+export function kpi({ label, value, note = '', tone = '', bar = null, title = '', ring: asRing = false }) {
+  if (asRing && bar !== null && Number.isFinite(Number(bar))) {
+    const shown = String(value).replace(/<i>.*?<\/i>/g, '').replace(/<[^>]+>/g, '').replace(/\/100$/, '');
+    return `<div class="sx-kpi has-ring ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}>${ring({ value: Number(bar), display: shown, tone: ['good', 'warn', 'bad'].includes(tone) ? tone : null, size: 'sm', label: '' })}<span class="sx-kpi-copy"><small>${esc(label)}</small>${note ? `<em>${note}</em>` : ''}</span></div>`;
+  }
   return `<div class="sx-kpi ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}><small>${esc(label)}</small><strong>${value}</strong>${bar !== null ? `<b class="sx-bar ${tone ? `tone-${esc(tone)}` : ''}"><i style="width:${Math.max(0, Math.min(100, Number(bar) || 0))}%"></i></b>` : ''}${note ? `<em>${note}</em>` : ''}</div>`;
+}
+// The management strip: tiles with the value, the change since the last reading (an arrow and a signed figure, green when it is good news), a bar and a note.
+export function fmKpi({ label, value, delta = null, goodUp = true, deltaLabel = '', note = '', bar = null, tone = '', icon = '', title = '', ring: asRing = false }) {
+  const moved = delta !== null && delta !== undefined && Number.isFinite(Number(delta));
+  const change = moved ? Number(delta) : 0;
+  const good = change === 0 ? '' : (change > 0) === goodUp ? 'good' : 'bad';
+  const trend = moved ? `<span class="fm-trend ${change === 0 ? 'is-flat' : change > 0 ? 'is-up' : 'is-down'} ${good}"><b aria-hidden="true">${change === 0 ? '■' : change > 0 ? '▲' : '▼'}</b> ${change === 0 ? '<span>stabile</span>' : `${signed(change, 1)}`}${deltaLabel ? ` <span>${esc(deltaLabel)}</span>` : ''}</span>` : '';
+  if (asRing && bar !== null && Number.isFinite(Number(bar))) {
+    const shown = String(value).replace(/<i>.*?<\/i>/g, '').replace(/<[^>]+>/g, '').replace(/\/100$/, '');
+    return `<div class="fm-kpi has-ring ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}>${ring({ value: Number(bar), display: shown, tone: ['good', 'warn', 'bad'].includes(tone) ? tone : null, size: 'sm', label: '' })}<span class="fm-kpi-copy"><span class="fm-kpi-label">${icon ? glyph(icon, 14) : ''}<span>${esc(label)}</span></span>${trend}${note ? `<span class="fm-kpi-note">${esc(note)}</span>` : ''}</span></div>`;
+  }
+  return `<div class="fm-kpi ${tone ? `tone-${esc(tone)}` : ''}" ${title ? `title="${esc(title)}"` : ''}><span class="fm-kpi-label">${icon ? glyph(icon, 14) : ''}<span>${esc(label)}</span></span><strong class="fm-kpi-value${/^[^<\d]{9,}$/.test(String(value)) ? ' is-text' : ''}">${value}</strong>${trend}${bar !== null ? `<b class="sx-bar ${tone ? `tone-${esc(tone)}` : ''}"><i style="width:${Math.max(0, Math.min(100, Number(bar) || 0))}%"></i></b>` : ''}${note ? `<span class="fm-kpi-note">${esc(note)}</span>` : ''}</div>`;
+}
+export function kpiStrip(items = [], { label = 'Indicatori', className = '' } = {}) {
+  const list = items.filter(Boolean);
+  return list.length ? `<section class="fm-kpis ${esc(className)}" aria-label="${esc(label)}">${list.map(fmKpi).join('')}</section>` : '';
 }
 // Internal navigation of a section: the choice is kept by the caller (views state) and survives redraws.
 export function sectionTabs(name, tabs, active) {

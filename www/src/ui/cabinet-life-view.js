@@ -1,11 +1,12 @@
 // The team of the Government (cabinet-life-engine.js): each minister with the grade of the last evaluation, competence, loyalty, bond with the Prime Minister, ambition and pressure; what waits for the
 // Prime Minister (requests, conflicts, the cabinet meeting) with its buttons; the latest decisions. Read only for whoever is not the Prime Minister: the page then tells what is going on.
-import { GRADE_LABELS, cabinetView } from '../core/cabinet-life-engine.js?v=20261117-3';
-import { esc } from './charts.js?v=20261117-3';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261117-3';
-import { glyph } from './visuals.js?v=20261117-3';
-import { avatarSvg } from './avatar-svg.js?v=20261117-3';
-import { defaultAvatarFor } from '../core/avatar.js?v=20261117-3';
+import { identityOf } from '../core/identity.js?v=20261205-7';
+import { GRADE_LABELS, cabinetView } from '../core/cabinet-life-engine.js?v=20261205-7';
+import { esc } from './charts.js?v=20261205-7';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261205-7';
+import { glyph } from './visuals.js?v=20261205-7';
+import { avatarSvg } from './avatar-svg.js?v=20261205-7';
+import { defaultAvatarFor } from '../core/avatar.js?v=20261205-7';
 
 const meter = (value, tone = '') => `<b class="cl-meter ${tone}" role="img" aria-label="${esc(String(Math.round(value ?? 0)))}"><i style="width:${Math.max(0, Math.min(100, Number(value) || 0))}%"></i></b>`;
 const gradeChip = grade => grade ? `<span class="cl-grade grade-${esc(grade)}">${esc(GRADE_LABELS[grade])}</span>` : '<span class="cl-grade grade-none">Non ancora valutato</span>';
@@ -34,7 +35,7 @@ export function renderCabinetLife(state) {
     return lines.length ? lines : ['Nessun problema particolare: lavora nel suo settore.'];
   };
   const rows = view.ministers.map(item => `<li class="cl-minister${item.playerAppointed ? ' is-player' : ''}" data-minister="${esc(item.id)}">
-    <div class="cl-head"><span class="cl-avatar">${avatarSvg(defaultAvatarFor(item.id), { size: 52, label: '' })}</span><div class="cl-id"><strong>Ministro · ${esc(item.portfolio)}</strong><small>${esc(item.groupName ?? 'Senza gruppo')}${item.playerAppointed ? ' · nominato da te' : ' · figura simulata'}</small></div>${gradeChip(item.grade)}</div>
+    <div class="cl-head"><span class="cl-avatar">${avatarSvg(defaultAvatarFor(item.id), { size: 52, label: '' })}</span><div class="cl-id"><strong>${esc(identityOf(`ministro|${item.id}`).displayName)}</strong><small>${esc(item.groupName ?? 'Senza gruppo')}${item.playerAppointed ? ' · nominato da te' : ` · Ministro ${item.portfolio}`}</small></div>${gradeChip(item.grade)}</div>
     <dl class="cl-traits"><div><dt>Competenza</dt><dd>${meter(item.competence ?? 50)}</dd></div><div><dt>Lealtà</dt><dd>${meter(item.loyalty ?? 50, (item.loyalty ?? 50) < 35 ? 'bad' : '')}</dd></div>
     <div><dt>Rapporto con il Presidente del Consiglio</dt><dd>${meter(item.bond)}</dd></div><div><dt>Ambizione</dt><dd>${meter(item.ambition, 'warm')}</dd></div><div><dt>Pressione politica</dt><dd>${meter(Math.min(100, (item.pressure ?? 0) * 20), (item.pressure ?? 0) >= 3 ? 'bad' : '')}</dd></div></dl>
     ${sparkline(item.evaluations)}<ul class="cl-situation">${situationOf(item).map(line => `<li>${esc(line)}</li>`).join('')}</ul></li>`).join('');

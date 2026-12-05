@@ -1,7 +1,7 @@
 // The full report of a vote, shared by the electoral centre and the campaign page.
-import { formatDate } from '../core/time.js?v=20261117-3';
-import { glyph } from './visuals.js?v=20261117-3';
-import { arrow, badge, bar, card, empty, esc, kpi, num, pct, signed, table } from './sections-kit.js?v=20261117-3';
+import { formatDate } from '../core/time.js?v=20261205-7';
+import { glyph } from './visuals.js?v=20261205-7';
+import { arrow, badge, bar, card, empty, esc, kpi, num, pct, signed, table } from './sections-kit.js?v=20261205-7';
 
 const EVENT_LABELS = { 'dopo-voto-vittoria': 'Le prime mosse dopo il voto', 'dopo-voto-sconfitta': 'Come ripartire dopo il voto', 'giunta-offerta': 'La giunta valuta il tuo nome', 'giunta-composizione': 'La scelta della tua giunta', 'capogruppo-opposizione': 'Chi guida l’opposizione', 'ricorso-elettorale': 'Un possibile ricorso', 'resa-dei-conti': 'Resa dei conti nel partito', 'consultazioni-governo': 'La squadra di governo', 'impegni-elettorali': 'Gli impegni presi in campagna' };
 const STAT_NAMES = { reputation: 'Reputazione', influence: 'Influenza', notoriety: 'Notorietà', popularity: 'Popolarità' };
@@ -27,6 +27,15 @@ export function mandatePlace(state, report) {
 }
 
 // The full report of a vote: outcome, numbers, territory, runoff and what it changes for the career.
+// Why the turnout was what it was: the parts the model adds up (the participation of the territory, the climate, the mobilisation of the machines, the apathy of a cold climate, the rare circumstances that line up, the drop
+// of the runoff), each with its points, so that the figure is never a mystery. The parts are those the simulation used on the day of the vote.
+const TURNOUT_PART_LABELS = { base: 'Partecipazione di base', place: 'Partecipazione del territorio', climate: 'Clima del Paese', mobilization: 'Mobilitazione delle macchine', apathy: 'Apatia di un clima freddo', exceptional: 'Circostanze eccezionali allineate', runoff: 'Calo del ballottaggio' };
+function turnoutWhy(report) {
+  const parts = report.turnoutParts;
+  if (!parts || typeof parts !== 'object') return '';
+  const rows = Object.entries(TURNOUT_PART_LABELS).filter(([key]) => Number.isFinite(parts[key]) && (key === 'base' || Math.abs(parts[key]) >= 0.05)).map(([key, label]) => `<li><span>${esc(label)}</span><b>${key === 'base' ? '' : parts[key] > 0 ? '+' : '−'}${num(Math.abs(parts[key]), 1)}</b></li>`).join('');
+  return rows ? `<details class="eh-turnout-why" data-turnout-why><summary>Perché questa affluenza</summary><ul>${rows}</ul><small>Somma delle parti, poi una curva che rende sempre meno ogni punto oltre il 68%: il 90% richiede che tutto si allinei insieme.</small></details>` : '';
+}
 export function renderElectionReport(report, { compact = false, place = null } = {}) {
   if (!report) return empty('Nessun risultato ancora: il resoconto completo comparirà qui dopo il primo voto.');
   const outcome = report.outcome ?? {};
@@ -36,7 +45,9 @@ export function renderElectionReport(report, { compact = false, place = null } =
   if (outcome.district) personal.push(kpi({ label: 'Collegio uninominale', value: outcome.district.position ? `${outcome.district.position}º posto` : '—', note: `${esc(outcome.district.name ?? '')} · ${pct(outcome.district.share)}${outcome.district.position === 1 ? ` · margine ${num(outcome.district.margin)} punti` : ''}`, tone: outcome.district.position === 1 ? 'good' : 'bad' }));
   if (outcome.constituency) personal.push(kpi({ label: 'Seggi nella tua circoscrizione', value: num(outcome.constituency.seats, 0), note: `${esc(outcome.constituency.name ?? '')} · lista bloccata: conta la posizione` }));
   if (outcome.threshold) personal.push(kpi({ label: 'Soglia di sbarramento', value: `${num(outcome.threshold)}%`, tone: outcome.belowThreshold ? 'bad' : 'good', note: outcome.belowThreshold ? 'non superata: nessun seggio' : 'superata' }));
-  const groups = (report.groups ?? []).map((row, index) => ({ _class: row.player ? 'is-player' : '', pos: `${index + 1}ª`, name: `<strong>${esc(row.label)}</strong>${row.person ? ` <small>${esc(row.person)}</small>` : ''}${row.partyIds?.length > 1 ? ` <small>${row.partyIds.length} liste in accordo</small>` : ''}`, share: `<span class="eh-share"><b>${pct(row.percent)}</b>${bar(row.percent, row.player ? 'good' : '')}</span>`, votes: num(row.votes, 0), seats: num(row.seats, 0), runoff: row.runoffPercent !== null && row.runoffPercent !== undefined ? pct(row.runoffPercent) : '—' }));
+  // «Altre liste» is the residual of the votes: listed last, with no position (never ranked as a party)
+  const ranked = [...(report.groups ?? []).filter(row => !row.others && row.label !== 'Altre liste'), ...(report.groups ?? []).filter(row => row.others || row.label === 'Altre liste')];
+  const groups = ranked.map((row, index) => ({ _class: row.player ? 'is-player' : row.others || row.label === 'Altre liste' ? 'is-others' : '', pos: row.others || row.label === 'Altre liste' ? '—' : `${index + 1}ª`, name: `<strong>${esc(row.label)}</strong>${row.person ? ` <small>${esc(row.person)}</small>` : ''}${row.partyIds?.length > 1 ? ` <small>${row.partyIds.length} liste in accordo</small>` : ''}`, share: `<span class="eh-share"><b>${pct(row.percent)}</b>${bar(row.percent, row.player ? 'good' : '')}</span>`, votes: num(row.votes, 0), seats: num(row.seats, 0), runoff: row.runoffPercent !== null && row.runoffPercent !== undefined ? pct(row.runoffPercent) : '—' }));
   const hasRunoff = (report.runoff ?? []).length > 0;
   const territories = (report.territories ?? []).map(area => ({ area: `<strong>${esc(area.name)}</strong>`, share: `<span class="eh-share"><b>${pct(area.percent)}</b>${bar(area.percent, area.position === 1 ? 'good' : '')}</span>`, position: area.position ? `${area.position}ª` : '—', winner: area.position === 1 ? '<span class="tone-good">Tu</span>' : `${esc(area.winner ?? '—')} ${area.winnerPercent !== null ? `(${pct(area.winnerPercent)})` : ''}` }));
   const consequences = report.consequences ?? {};
@@ -49,6 +60,7 @@ export function renderElectionReport(report, { compact = false, place = null } =
     <section class="eh-result-hero tone-${tone}"><div><span class="section-kicker">SCRUTINIO · ${esc(report.electionLabel ?? report.electionType ?? '')} · ${esc(formatDate(report.date))} · RISULTATO SIMULATO</span><h3>${esc(outcome.label ?? (report.personalMandate ? 'Eletto' : 'Non eletto'))}</h3><p>${esc(outcome.positionLabel ?? '')}${outcome.margin !== null && outcome.margin !== undefined ? ` · ${outcome.margin >= 0 ? `vantaggio di ${num(outcome.margin)} punti sul secondo` : `${num(Math.abs(outcome.margin))} punti dal primo`}` : ''}</p></div><div class="eh-result-badges">${badge(outcome.expectationLabel ?? 'In linea con le attese', outcome.expectation === 'sopra' ? 'good' : outcome.expectation === 'sotto' ? 'bad' : 'neutral')}${report.personalMandate ? badge('Mandato conquistato', 'good') : badge('Nessun mandato', 'bad')}</div></section>
     <div class="sx-kpis eh-score">${kpi({ label: 'Voti', value: num(report.playerVotes, 0), note: report.count && !report.count.normalized ? `su ${num(report.count.ballots ?? report.count.valid, 0)} voti validi` : 'scala di 100.000 schede (non sono elettori)' })}${kpi({ label: hasRunoff ? 'Voto al ballottaggio' : 'Percentuale', value: pct(report.playerShare) })}${kpi({ label: 'Posizione', value: outcome.position ? `${outcome.position}ª` : '—' })}${kpi({ label: 'Seggi della lista', value: num(report.playerSeats, 0) })}${kpi({ label: 'Affluenza', value: report.turnout ? pct(report.turnout) : '—' })}${kpi({ label: 'Attese e sondaggi', value: outcome.expected !== null && outcome.expected !== undefined ? pct(outcome.expected) : '—', note: `${report.pollShare !== null && report.pollShare !== undefined ? `${report.poll?.source==='simulation'?'ultimo sondaggio di campagna':'sondaggio di partenza'} ${pct(report.pollShare)}${Number.isFinite(report.poll?.margin)?` ±${report.poll.margin.toFixed(1).replace('.',',')}`:''} · ` : ''}scarto ${signed((hasRunoff ? (report.groups ?? []).find(row => row.player)?.percent ?? report.playerShare : report.playerShare) - (outcome.expected ?? report.playerShare))} punti` })}</div>
     ${countLine(report)}
+    ${turnoutWhy(report)}
     ${personal.length ? `<div class="sx-kpis eh-personal">${personal.join('')}</div>` : ''}
     ${compact ? '' : `<div class="sx-grid two">
       ${card({ kicker: 'LISTE E COALIZIONI', title: 'Il risultato', body: table([['pos', 'Pos.'], ['name', 'Lista o candidatura'], ['share', '%', 'num'], ['votes', 'Voti', 'num'], ['seats', 'Seggi', 'num'], ...(hasRunoff ? [['runoff', 'Ballottaggio', 'num']] : [])], groups) })}

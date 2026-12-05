@@ -8,9 +8,9 @@
 //   - the minister who contests the line in public and, if nobody listens, resigns with a quarrel.
 // The Prime Minister decides: when it is the player, requests, conflicts and meetings wait for him (and turn into their default if he lets them pass); when it is a simulated one, the same
 // rules are answered by chance seeded on the date. Everything is pure: the store passes the parliament and gets it back with the lines to tell.
-import { DATA_SOURCES } from '../data/schema.js?v=20261117-3';
-import { AREA_BY_ID, areasOfPortfolio } from '../data/simulation/policy-rules.js?v=20261117-3';
-import { activeMinisters, assignMinister, changePartner, groupProfile, parliamentInternals } from './parliament-engine.js?v=20261117-3';
+import { DATA_SOURCES } from '../data/schema.js?v=20261205-7';
+import { AREA_BY_ID, areasOfPortfolio } from '../data/simulation/policy-rules.js?v=20261205-7';
+import { activeMinisters, assignMinister, changePartner, groupProfile, parliamentInternals } from './parliament-engine.js?v=20261205-7';
 
 const { getGroup, record } = parliamentInternals;
 const SIM = DATA_SOURCES.SIMULATION;
@@ -160,7 +160,7 @@ export function advanceCabinetLife(input, { date, week = 0, rand = Math.random, 
       next = replace(next, minister, date, 'Dimissioni polemiche');
       next = shiftStability(next, -6);
       if (minister.groupId) next = changePartner(next, minister.groupId, -6);
-      next = log(next, date, 'ministro-dimissioni-polemiche', `Il ministro ${minister.portfolio} si dimette sbattendo la porta: nuovo ministro dello stesso gruppo (figura simulata).`, { auto: !playerPremier });
+      next = log(next, date, 'ministro-dimissioni-polemiche', `Il ministro ${minister.portfolio} si dimette sbattendo la porta: nuovo ministro dello stesso gruppo.`, { auto: !playerPremier });
       lines.push(`Dimissioni polemiche del ministro ${minister.portfolio}.`);
       life = lifeOf(next.government);
     }

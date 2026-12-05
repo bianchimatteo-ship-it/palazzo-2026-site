@@ -1,4 +1,4 @@
-import { createTier } from './tiered-storage.js?v=20261117-3';
+import { createTier } from './tiered-storage.js?v=20261205-7';
 const STORAGE_KEY = 'palazzo-2026.career.v1';
 const BACKUP_KEY = `${STORAGE_KEY}.backup`;
 const HISTORY_KEY = `${STORAGE_KEY}.history`;
@@ -8,7 +8,12 @@ const LOCK_TTL = 5000;
 // Manual save slots live beside the running game: an index plus one entry per slot.
 const SLOT_INDEX = 'politicando.slots.v1';
 const SLOT_PREFIX = 'politicando.slot.';
-export const MAX_SLOTS = 5;
+export const MAX_SLOTS = 5;   // the FREE limit of manual slots
+// Archive Plus (data/billing-catalog.js: +5 manual local slots) raises the limit; the app tells where the bonus comes from (setSlotBonus). Without it, or after a refund, the limit is the free one: saves above it
+// are never removed or hidden, only NEW manual slots are refused.
+let slotBonus = () => 0;
+export const setSlotBonus = fn => { slotBonus = typeof fn === 'function' ? fn : () => 0; };
+export const slotLimit = () => MAX_SLOTS + Math.max(0, Math.floor(Number(slotBonus()) || 0));
 // The copies the game makes by itself before another career takes the place of the running one («Copia automatica prima di cambiare partita») do not use the player's five slots: they have an
 // allowance of their own, one per career. When it is full the oldest automatic copy gives its place to the new one and goes to the safety copies (it can be restored from there): a save made by
 // the player is never touched, and a career can always be loaded.
@@ -218,7 +223,7 @@ function repairSlotsUnlocked() {
   const exists = slotsPresent();
   const kept = listed.filter(entry => exists(entry.id));
   const lost = slotKeys().map(key => key.slice(SLOT_PREFIX.length)).filter(id => !kept.some(entry => entry.id === id));
-  const found = lost.map(id => ({ id, savedAt: new Date().toISOString(), ...metaOf(readJson(SLOT_PREFIX + id)) })).slice(0, Math.max(0, MAX_SLOTS - kept.length));
+  const found = lost.map(id => ({ id, savedAt: new Date().toISOString(), ...metaOf(readJson(SLOT_PREFIX + id)) })).slice(0, Math.max(0, slotLimit() - kept.length));
   if (kept.length === listed.length && !found.length) return false;
   writeWithHistoryPrune(SLOT_INDEX, JSON.stringify([...kept, ...found]));
   return true;
@@ -413,7 +418,7 @@ export const storage = {
         // an automatic copy: its own allowance; full → the oldest automatic copy gives its place (its content is archived below, before it is replaced)
         const automatics = slots.filter(entry => entry.autoPreserve).sort((a, b) => String(a.savedAt).localeCompare(String(b.savedAt)));
         if (automatics.length >= MAX_AUTO_SLOTS) { slotId = automatics[0].id; known = true; }
-      } else if (!known && slots.filter(entry => !entry.autoPreserve).length >= MAX_SLOTS) throw new Error(`Puoi conservare al massimo ${MAX_SLOTS} salvataggi: eliminane uno.`);
+      } else if (!known && slots.filter(entry => !entry.autoPreserve).length >= slotLimit()) throw new Error(`Puoi conservare al massimo ${slotLimit()} salvataggi: eliminane uno.`);
       const savedAt = new Date().toISOString();
       const key = SLOT_PREFIX + slotId;
       let payload;

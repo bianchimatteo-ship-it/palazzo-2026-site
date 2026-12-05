@@ -134,8 +134,8 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.ok(await evaluate(`Boolean(document.querySelector('.language-gate [data-language-choice="it"]')) && Boolean(document.querySelector('.language-gate [data-language-choice="en"]'))`), 'La prima schermata è la scelta della lingua.');
   await evaluate(`document.querySelector('.language-gate [data-language-choice="it"]').click(); true`); await wait(() => evaluate('Boolean(document.querySelector(".main-menu .menu-lang"))'));
   const sw = await evaluate(`(() => { const box = document.querySelector('.menu-lang'); const r = box.getBoundingClientRect(); const b = [...box.querySelectorAll('button')].map(x => [(x.querySelector('.menu-lang-label')?.textContent ?? x.textContent).trim(), x.getAttribute('aria-pressed'), Math.round(x.getBoundingClientRect().height)]); return { r: [r.left, r.right, r.top, r.bottom], b, w: innerWidth, over: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
-  assert.deepEqual(sw.b.map(x => x.slice(0, 2)), [['Italiano', 'true'], ['English', 'false']], 'Il selettore Italiano / English è sulla schermata iniziale.');
-  assert.ok(await evaluate(`[...document.querySelectorAll('.menu-lang button')].map(b => b.querySelector('.menu-lang-flag')?.textContent).join('')`) === '🇮🇹🇬🇧' && await evaluate(`Boolean(document.querySelector('.menu-lang button.active .menu-lang-check'))`), 'Bandiere italiana e britannica, con la lingua attiva evidente.');
+  assert.deepEqual(sw.b.map(x => x.slice(0, 2)), [['Italiano', 'true'], ['English', 'false'], ['Français', 'false'], ['Español', 'false'], ['Русский', 'false']], 'Il selettore delle cinque lingue è sulla schermata iniziale.');
+  assert.ok(await evaluate(`[...document.querySelectorAll('.menu-lang button')].map(b => b.querySelector('.menu-lang-flag')?.textContent).join('')`) === '🇮🇹🇬🇧🇫🇷🇪🇸🇷🇺' && await evaluate(`Boolean(document.querySelector('.menu-lang button.active .lang-check'))`), 'Bandiere italiana e britannica, con la lingua attiva evidente.');
   assert.ok(sw.r[0] >= 0 && sw.r[1] <= sw.w && sw.r[2] >= 0 && sw.r[3] <= 160 && sw.b.every(x => x[2] >= 40) && !sw.over, `Il selettore è visibile e toccabile (${JSON.stringify(sw)}).`);
   await createCareerInPage({ evaluate, version: v }, { weeks: 4, name: ['Anna', 'Bianchi'] });
   await viewport(1280, 900, false);
@@ -146,7 +146,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   await wait(() => evaluate(`document.documentElement.lang === 'en' && /New game/i.test(document.querySelector('.menu-new strong')?.textContent ?? '')`), 20000);
   assert.equal(await saves(), before, 'Cambiare lingua non crea né cancella salvataggi.');
   assert.equal(await evaluate(`JSON.parse(localStorage.getItem('politicando.settings.v1')).language`), 'en', 'La scelta è salvata tra le preferenze.');
-  assert.equal(await evaluate(`[...document.querySelectorAll('.menu-lang button')].map(b => b.getAttribute('aria-pressed')).join()`), 'false,true');
+  assert.equal(await evaluate(`[...document.querySelectorAll('.menu-lang button')].map(b => b.getAttribute('aria-pressed')).join()`), 'false,true,false,false,false');
   assert.deepEqual(italianLines(await evaluate(`document.querySelector('.menu-column').innerText`)), [], 'La schermata iniziale è in inglese.');
   // persistence after a reload, before any render
   await goto(); await wait(() => evaluate('Boolean(document.querySelector(".main-menu"))'));

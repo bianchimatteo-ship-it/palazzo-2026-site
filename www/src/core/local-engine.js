@@ -1,3 +1,4 @@
+import { identityOf } from './identity.js?v=20261205-7';
 // The institutions where a local or European career is played: the consiglio comunale with its giunta and mayor, the
 // consiglio regionale with its giunta and president, the European Parliament with its political groups. Each has
 // groups of majority and opposition, an executive that proposes acts (deliberations, regional laws, the budget; the
@@ -5,18 +6,19 @@
 // deadline, votes with individual dissent, and a player who proposes, votes, negotiates or governs. A council that loses
 // its majority is dissolved and votes early. Everything is simulation; the European groups start from their real size
 // at the constitutive session of 2024 (europarl), then evolve in the game.
-import { uniqueId } from './ids.js?v=20261117-3';
-import { DATA_SOURCES } from '../data/schema.js?v=20261117-3';
-import { AREA_BY_ID, CAMP_PRIORITIES, INTENSITY } from '../data/simulation/policy-rules.js?v=20261117-3';
-import { regionShareOf } from './territory-share.js?v=20261117-3';
-import { ACT_TYPES, AREA_BREADTH, AREA_LEANS, CITY_INDICATORS, CITY_SHARE_OF_REGION, PROVINCE_SHARE_OF_REGION, actTitle, actTypeOf, legalNumber, naturalType, neededYes, regionalWeights, proposableTypes, serviceIndicatorOf, serviceIndicatorsOf, typeFitsArea } from '../data/simulation/local-acts.js?v=20261117-3';
-import { activeWorks, advanceWorks, applyWorkActivity, availableWorkTypes, cofinRequest, emptyWorksRecord, executiveWorkChoice, planWork, startWork, workGap, worksOf } from './local-works-engine.js?v=20261117-3';
-import { WORK_RULES } from '../data/simulation/local-works.js?v=20261117-3';
-import { DELEGA_RULES, PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261117-3';
-import { cohesiveShare } from './parliament-engine.js?v=20261117-3';
-import { groupLine, seededRandom, splitGroupVote } from './vote-engine.js?v=20261117-3';
-import { advanceDays } from './time.js?v=20261117-3';
-import { INCUMBENCY_RULES } from '../data/simulation/campaign-rules.js?v=20261117-3';
+import { uniqueId } from './ids.js?v=20261205-7';
+import { DATA_SOURCES } from '../data/schema.js?v=20261205-7';
+import { AREA_BY_ID, CAMP_PRIORITIES, INTENSITY } from '../data/simulation/policy-rules.js?v=20261205-7';
+import { regionShareOf } from './territory-share.js?v=20261205-7';
+import { ACT_TYPES, AREA_BREADTH, AREA_LEANS, CITY_INDICATORS, CITY_SHARE_OF_REGION, PROVINCE_SHARE_OF_REGION, actTitle, actTypeOf, legalNumber, naturalType, neededYes, regionalWeights, proposableTypes, serviceIndicatorOf, serviceIndicatorsOf, typeFitsArea } from '../data/simulation/local-acts.js?v=20261205-7';
+import { activeWorks, advanceWorks, applyWorkActivity, availableWorkTypes, cofinRequest, emptyWorksRecord, executiveWorkChoice, planWork, startWork, workGap, worksOf } from './local-works-engine.js?v=20261205-7';
+import { WORK_RULES } from '../data/simulation/local-works.js?v=20261205-7';
+import { DELEGA_RULES, PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261205-7';
+import { cohesiveShare } from './parliament-engine.js?v=20261205-7';
+import { groupLine, seededRandom, splitGroupVote } from './vote-engine.js?v=20261205-7';
+import { advanceDays } from './time.js?v=20261205-7';
+import { INCUMBENCY_RULES } from '../data/simulation/campaign-rules.js?v=20261205-7';
+import { lifeWeek, objectiveScore, startLife } from './local-life-engine.js?v=20261205-7';
 
 const SIM = DATA_SOURCES.SIMULATION;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -99,13 +101,13 @@ export function createInstitution(spec) {
   const members = rules.portfolios.map((portfolio, index) => {
     const majority = groups.filter(group => group.side === 'maggioranza');
     const holder = majority[index % Math.max(1, majority.length)] ?? leaderGroup;
-    return { portfolio, groupId: holder?.id ?? null, holder: 'simulato', label: `Assessore (figura simulata) · ${holder?.label ?? 'lista civica'}` };
+    return { portfolio, groupId: holder?.id ?? null, holder: 'simulato', label: `${identityOf(`${spec.kind}|${spec.name}|${portfolio}`, { region: spec.region ?? null }).displayName} · Assessore · ${holder?.label ?? 'lista civica'}` };
   });
-  return {
+  const created = {
     id: `${spec.kind}-${spec.date}-${String(spec.name).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, kind: spec.kind, name: spec.name, region: spec.region ?? null,
     since: spec.date, until: spec.until ?? null, status: 'active', playerRole: spec.role, playerSide: spec.side, playerGroupId: spec.playerGroupId ?? null,
     groups, seats: groups.reduce((sum, group) => sum + group.seats, 0),
-    executive: spec.kind === 'europa' ? null : { leader: spec.leaderIsPlayer ? 'player' : 'simulato', label: spec.leaderIsPlayer ? `Tu, ${rules.leader.toLowerCase()}` : `${rules.leader} (figura simulata) · ${leaderGroup?.label ?? ''}`.trim(), groupId: leaderGroup?.id ?? null, camp: leaderGroup?.camp ?? 'centro', members, stability: 62, program: null },
+    executive: spec.kind === 'europa' ? null : { leader: spec.leaderIsPlayer ? 'player' : 'simulato', label: spec.leaderIsPlayer ? `Tu, ${rules.leader.toLowerCase()}` : `${identityOf(`${spec.kind}|${spec.name}|guida`, { region: spec.region ?? null }).displayName} · ${rules.leader} · ${leaderGroup?.label ?? ''}`.trim(), groupId: leaderGroup?.id ?? null, camp: leaderGroup?.camp ?? 'centro', members, stability: 62, program: null },
     budget: spec.kind === 'europa' ? null : { approvedYear: Number(String(spec.date).slice(0, 4)), margin: 50, localTax: 'media', provisional: false, failures: 0 },
     // A comune and a provincia keep the services of their own territory (the province's are its own, not the region's average): where they stood when the term began is the starting point of its record.
     ...(['comune', 'provincia'].includes(spec.kind) ? (indicators => ({ indicators, baseline: { services: servicesOf(indicators) } }))(serviceIndicators(spec)) : {}),
@@ -113,6 +115,8 @@ export function createInstitution(spec) {
     acts: [], archive: [], history: [{ date: spec.date, text: `${rules.label}: inizia il mandato (${spec.role === 'sindaco' || spec.role === 'presidente' ? 'guidi l’esecutivo' : spec.side === 'maggioranza' ? 'in maggioranza' : 'all’opposizione'}).` }],
     pressure: 30, ...(spec.kind === 'europa' ? { ep: europeanSeat(`${spec.kind}-${spec.date}`, spec.date, spec.committee) } : {}), source: SIM
   };
+  // The life of the mandate (core/local-life-engine.js): satisfaction, income, objectives, protests; a region completes its starting point at the first week (it needs the territory).
+  return startLife(created, { date: spec.date });
 }
 // The city's services at the start of the term: close to the region's (territory, when known), each city a little
 // different.
@@ -155,6 +159,7 @@ export function mandateRecord(input, { date = null, former = false } = {}) {
   const works = worksRecordOf(inst);
   let score = (stability - 60) * 0.6 + (50 - pressure) * 0.4 + (margin - 50) * 0.2 - failures * 6 + kept * 4 - broken * 7 + servicesDelta * 1.2 + passed * 1.5 + works.score;
   if (inst.status === 'sciolto') score += rules.dissolved;
+  score += objectiveScore(inst);   // the objectives of the mandate achieved or failed weigh on the verdict
   score = round1(clamp(score, -100, 100));
   const confidence = clamp(weeks / 78, 0.3, 1);
   const side = leads ? 'maggioranza' : inst.playerSide ?? 'maggioranza';
@@ -575,7 +580,7 @@ export function reshuffleLocal(inst, portfolio, groupId, date) {
   const group = inst.groups.find(item => item.id === groupId && item.side === 'maggioranza');
   if (!member || !group) throw new Error('Scegli un assessorato e un gruppo della maggioranza.');
   if (member.groupId === groupId) throw new Error('L’assessorato è già di quel gruppo.');
-  const members = inst.executive.members.map(item => item.portfolio === portfolio ? { ...item, groupId, label: `Assessore (figura simulata) · ${group.label}` } : item);
+  const members = inst.executive.members.map(item => item.portfolio === portfolio ? { ...item, groupId, label: `${identityOf(`${inst.kind}|${inst.name}|${portfolio}|${groupId}`, { region: inst.region ?? null }).displayName} · Assessore · ${group.label}` } : item);
   const groups = inst.groups.map(item => item.id === groupId ? { ...item, cohesion: clamp(item.cohesion + 8, 0, 100) } : item.id === member.groupId ? { ...item, cohesion: clamp(item.cohesion - 10, 0, 100) } : item);
   return record({ ...inst, groups, executive: { ...inst.executive, members } }, date, `Rimpasto: l’assessorato ${portfolio} passa a ${group.label}.`, 'rimpasto');
 }
@@ -641,7 +646,7 @@ export function revokeDelega(inst, date, reason = 'revoca') {
   const delega = inst?.playerDelega;
   if (!delega) return inst;
   const majority = inst.groups.find(group => group.side === 'maggioranza') ?? inst.groups[0];
-  const members = (inst.executive?.members ?? []).map(member => member.holder === 'player' ? { ...member, holder: 'simulato', groupId: majority?.id ?? member.groupId, label: `Assessore (figura simulata) · ${majority?.label ?? 'lista civica'}` } : member);
+  const members = (inst.executive?.members ?? []).map(member => member.holder === 'player' ? { ...member, holder: 'simulato', groupId: majority?.id ?? member.groupId, label: `${identityOf(`${inst.kind}|${inst.name}|${member.portfolio}|${majority?.id ?? ''}`, { region: inst.region ?? null }).displayName} · Assessore · ${majority?.label ?? 'lista civica'}` } : member);
   return record({ ...inst, playerRole: 'consigliere', playerDelega: null, executive: inst.executive ? { ...inst.executive, members } : inst.executive }, date, `Perdi la delega ${delega.portfolio}: ${reason}.`, 'delega');
 }
 // Every few weeks the service of the delega is judged: a good one earns reputation, a bad one is yours to answer for, and two
@@ -1207,7 +1212,7 @@ export function advanceInstitutionWeek(input, { date, rand = Math.random, issues
     const shaky = inst.groups.filter(group => group.side === 'maggioranza' && group.id !== inst.executive.groupId && group.id !== inst.playerGroupId && group.cohesion < 45);
     const leaving = shaky.find(() => rand() < 0.04 + (50 - inst.executive.stability) / 400);
     if (leaving) {
-      inst = { ...inst, groups: inst.groups.map(group => group.id === leaving.id ? { ...group, side: 'opposizione' } : group), executive: { ...inst.executive, stability: clamp(inst.executive.stability - 12, 0, 100), members: inst.executive.members.map(item => item.groupId === leaving.id ? { ...item, groupId: inst.executive.groupId, label: `Assessore (figura simulata) · ${inst.groups.find(group => group.id === inst.executive.groupId)?.label ?? ''}`.trim() } : item) } };
+      inst = { ...inst, groups: inst.groups.map(group => group.id === leaving.id ? { ...group, side: 'opposizione' } : group), executive: { ...inst.executive, stability: clamp(inst.executive.stability - 12, 0, 100), members: inst.executive.members.map(item => item.groupId === leaving.id ? { ...item, groupId: inst.executive.groupId, label: `${identityOf(`${inst.kind}|${inst.name}|${item.portfolio}|${inst.executive.groupId}`, { region: inst.region ?? null }).displayName} · Assessore · ${inst.groups.find(group => group.id === inst.executive.groupId)?.label ?? ''}`.trim() } : item) } };
       inst = record(inst, date, `${leaving.label} esce dalla maggioranza.`, 'crisi');
       lines.push(`${rules.label}: ${leaving.label} esce dalla maggioranza.`);
       events.push({ type: 'uscita-maggioranza', group: leaving.label, margin: majorityMargin(inst) });
@@ -1231,6 +1236,8 @@ export function advanceInstitutionWeek(input, { date, rand = Math.random, issues
   }
   // An assessore answers for the service of the delega.
   if (inst.playerDelega && inst.status === 'active') inst = reviewDelega(inst, { date, rand, territory }, events);
+  // The life of the mandate: satisfaction, debt, protests of the territory, initiatives of the opposition, objectives (the events of the week are read for the counters).
+  if (inst.status === 'active') { const life = lifeWeek(inst, { date, rand: seededRandom(`${inst.id}|vita|${date}`), territory, events }); inst = life.inst; events.push(...life.events); }
   // Closed acts leave the list after a while (the last ones stay for the record).
   const closed = inst.acts.filter(item => CLOSED.includes(item.stage));
   if (closed.length > 12) {

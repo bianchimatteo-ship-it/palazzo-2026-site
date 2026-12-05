@@ -1,12 +1,13 @@
-import { advanceDays } from './time.js?v=20261117-3';
-import { genderOf } from './avatar.js?v=20261117-3';
-import { difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261117-3';
-import { CAMPAIGN_ACTIVITIES, CAMPAIGN_AUDIENCE, CAMPAIGN_EVENTS, CAMPAIGN_PHASES, CAMPAIGN_POLL_RULES, CAMPAIGN_STRATEGIES, CREW_RULES, CREW_TEAMS, DEBATE_TOPICS, ELECTION_MODELS, ENDORSEMENT_KINDS, ENDORSEMENT_RULES, EUROPEAN_THRESHOLD, INCUMBENCY_RULES, LIST_RULES, RIVAL_PERSISTENCE, RUNOFF_RULES, TOPIC_AREA, phaseOf } from '../data/simulation/campaign-rules.js?v=20261117-3';
-import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261117-3';
-import { aggregateShares, listVote, mateForce, runFinalElection, runFirstRound, voteScale } from './election-engine.js?v=20261117-3';
-import { ITALIAN_REGIONS, regionIdOf } from '../data/regions.js?v=20261117-3';
-import { CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261117-3';
-import { averageOf, flowsOf, hash as pollHash, readInstitute, secondChoice, segmentSupport, stanceOf, themesOf } from './poll-observatory.js?v=20261117-3';
+import { advanceDays } from './time.js?v=20261205-7';
+import { genderOf } from './avatar.js?v=20261205-7';
+import { identityOf } from './identity.js?v=20261205-7';
+import { difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261205-7';
+import { CAMPAIGN_ACTIVITIES, CAMPAIGN_AUDIENCE, CAMPAIGN_EVENTS, CAMPAIGN_PHASES, CAMPAIGN_POLL_RULES, CAMPAIGN_STRATEGIES, CREW_RULES, CREW_TEAMS, DEBATE_TOPICS, ELECTION_MODELS, ENDORSEMENT_KINDS, ENDORSEMENT_RULES, EUROPEAN_THRESHOLD, INCUMBENCY_RULES, LIST_RULES, RIVAL_PERSISTENCE, RUNOFF_RULES, TOPIC_AREA, phaseOf } from '../data/simulation/campaign-rules.js?v=20261205-7';
+import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261205-7';
+import { aggregateShares, listVote, mateForce, runFinalElection, runFirstRound, voteScale } from './election-engine.js?v=20261205-7';
+import { ITALIAN_REGIONS, regionIdOf } from '../data/regions.js?v=20261205-7';
+import { CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261205-7';
+import { averageOf, flowsOf, hash as pollHash, readInstitute, secondChoice, segmentSupport, stanceOf, themesOf } from './poll-observatory.js?v=20261205-7';
 
 const SOURCE = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.min(max, Math.max(min, value));
@@ -511,7 +512,7 @@ const partyKindOf = source => source === 'user' ? 'utente' : source === 'simulat
 // not have the same field): active parties only, regional parties only in their own region, the forces with more weight in the polls more often than the
 // small ones, the real parties the polls do not measure at their small weight, and now and then a candidacy without a party, declared independent
 // (never a made-up party: a simulated candidate belongs to a real force, to a force of the player or to nobody).
-function buildOpponents(partyId, catalog, seed, count = 3, realCandidates = [], { type = null, region = null, weights = {}, roster = null, place = null, independents = 0, excluded = [] } = {}) {
+function buildOpponents(partyId, catalog, seed, count = 3, realCandidates = [], { type = null, region = null, weights = {}, roster = null, place = null, independents = 0, excluded = [], allies = [], allyProfiles = [] } = {}) {
   const placeKey = place ? `${place.municipalityCode ?? place.municipality ?? ''}|${place.region ?? region ?? ''}` : null;
   const rand = randomFrom(placeKey ? (seed ^ 0x5bd1e995) ^ pollHash(placeKey) : seed ^ 0x5bd1e995);
   const home = regionIdOf(region);
@@ -537,6 +538,12 @@ function buildOpponents(partyId, catalog, seed, count = 3, realCandidates = [], 
     // A candidacy without a party: a civic list or an independent, for as many slots as the kind of election gives (at most one fewer than the field).
     const free = clamp(Math.round(independents), 0, Math.max(0, slots.length - 1));
     for (let index = 0; index < free; index++) slots[slots.length - 1 - index] = { independent: true };
+    // The partners of a coalition registered for this vote stand in the race with their lists, beside the player (createCampaign makes them allies at once): a slot each, beyond the rivals, never in place of one.
+    for (const id of allies ?? []) {
+      if (id === partyId || slots.some(slot => slot?.id === id)) continue;
+      const item = catalog.find(entry => entry?.id === id) ?? allyProfiles.find(entry => entry?.id === id);
+      if (item) slots.push({ id: item.id, officialName: item.officialName ?? item.name, name: item.name ?? item.officialName, abbreviation: item.abbreviation ?? null, source: item.source, rosterReason: 'coalizione', surveyed: Number(weights[item.id] ?? 0) > 0, regional: Boolean(item.regionId), coalitionPartner: true });
+    }
   }
   // A real parliamentarian stands for the force his group resembles (his party): his identity is verified, the numbers are simulated. In a vote
   // without a roster he stands for no party, as before; one whose group matches no force of the roster is not made a rival of its own.
@@ -1115,8 +1122,18 @@ function evaluateNomination(campaign) {
     campaign.nomination.status = 'excluded';
     campaign.candidates.find(item=>item.isPlayer).status='eliminated';
     campaign.candidateStats.reputation=round(clamp(campaign.candidateStats.reputation-1.5));
-    addHistory(campaign,'candidatura',lead < 0 ? 'Il partito ha preferito un’altra candidatura interna.' : 'La candidatura non ha ottenuto sostegno interno sufficiente entro la scadenza.',{source:SOURCE});
+    const reason = lead < 0 ? 'Il partito ha preferito un’altra candidatura interna.' : 'La candidatura non ha ottenuto sostegno interno sufficiente entro la scadenza.';
+    addHistory(campaign,'candidatura',reason,{source:SOURCE});
+    excludeFromRace(campaign, reason);
   }
+}
+// A candidacy the party does not confirm ends the player's campaign there and then: no vote, no result and no Notte Elettorale for a race the player never entered. The campaign is closed
+// (status «excluded») with the reason and the decision on record; the store closes it in the career (what the campaign had not spent goes back, the history keeps the outcome).
+export function excludeFromRace(campaign, reason) {
+  campaign.status = 'excluded'; campaign.stage = 'escluso'; campaign.closedAt = campaign.currentDate;
+  campaign.pendingEvents = []; campaign.runoff = null;
+  campaign.exclusion = { date: campaign.currentDate, day: campaign.day, reason, decision: campaign.nomination?.decision ?? null, source: SOURCE };
+  return campaign;
 }
 function chooseRivalAction(campaign, rival, ranked, rivals, player) {
   const profile = ensureRivalProfile(campaign, rival, rivals.indexOf(rival));
@@ -1319,16 +1336,36 @@ function mobilizationOf(campaign, candidate, round_ = 'primo-turno') {
   const climate = incumbent ? (mood - 50) * rules.climateIncumbent : (50 - mood) * rules.climateChallenger;
   return round(clamp(base + gotv + crewTerm + climate + runoff, -.8, 1.6));
 }
-// The turnout of a vote and what it is made of: the participation of the territory, the climate, the mobilisation of the player and
-// of the others. In the runoff far fewer people vote, and who goes to the polls is decided by the machines.
-function turnoutOf(campaign, round_ = 'primo-turno', mobilization = null) {
+// The turnout of a vote and what it is made of. Not a number with a fence around it: the participation of the territory, the climate of the country, the mobilisation of the player's machine (organisation, volunteers,
+// the push of the last days) and of the others', and — in the runoff — how many people the machines can take to the polls a second time. The sum is the RAW turnout; up to the KNEE it is the turnout, above it each
+// extra point is worth less and less (a saturation, never a wall), so the ordinary good day ends around 70% and 90% needs everything to line up at once: a participating territory, a warm climate, the player AND the
+// others mobilising (the `exceptional` part is zero unless all four are high together). A cold climate with nobody mobilising lowers it (`apathy`), down to a floor that is far below the old one: low turnouts exist.
+// Runoff: the drop is the usual one when the machines are strong and larger when they are not, and the ceiling is lower. The parts are kept (the result report shows them: why this turnout).
+export const TURNOUT_RULES = Object.freeze({ knee: 68, ceiling: 92, runoffCeiling: 84, scale: 12, floor: 24, runoffFloor: 18, base: 58 });
+export function turnoutOf(campaign, round_ = 'primo-turno', mobilization = null) {
   const mood = campaign.nationalContext?.moodIndex ?? 50;
   const player = campaign.candidates.find(item => item.isPlayer);
   const own = player?.status === 'active' ? Number(mobilization?.[player.id] ?? mobilizationOf(campaign, player, round_)) : 0;
   const others = campaign.candidates.filter(item => !item.isPlayer && item.status === 'active').map(item => Number(mobilization?.[item.id] ?? mobilizationOf(campaign, item, round_)));
   const rivals = others.length ? others.reduce((sum, value) => sum + value, 0) / others.length : 0;
-  const parts = { base:58, place:campaign.context?.participation ? round((campaign.context.participation - 60) * .4) : 0, climate:round((mood - 50) * .08), mobilization:round(own * 1.5 + rivals * .8), runoff:round_ === 'ballottaggio' ? RUNOFF_RULES.turnoutDrop : 0 };
-  return { value:round(clamp(Object.values(parts).reduce((sum, value) => sum + value, 0), 32, 82)), parts };
+  const participation = Number(campaign.context?.participation);
+  const known = Number.isFinite(participation) && participation > 0;
+  const runoff = round_ === 'ballottaggio';
+  const rules = TURNOUT_RULES;
+  // how much of the machine of the field there is, 0 to 1 (own and the others', the strongest of the two): it softens the drop of the runoff and it ends the apathy of a cold climate
+  const machine = clamp(Math.max(own, rivals, 0), 0, 1);
+  const align = known ? Math.min(clamp(own, 0, 1), clamp(rivals * 1.4, 0, 1), clamp((mood - 58) / 14, 0, 1), clamp((participation - 72) / 14, 0, 1)) : 0;
+  const parts = {
+    base: rules.base, place: known ? round((participation - 60) * (participation < 60 ? .5 : .4)) : 0, climate: round((mood - 50) * (mood < 50 ? .11 : .08)),
+    mobilization: round(own * 1.8 + rivals * 1.1),
+    apathy: round(-clamp((50 - mood) / 50, 0, 1) * 10 * (1 - machine)),
+    exceptional: round(align * 16),
+    runoff: runoff ? round(RUNOFF_RULES.turnoutDrop - 6 * (1 - clamp((own + rivals) / 2, 0, 1))) : 0
+  };
+  const raw = Object.values(parts).reduce((sum, value) => sum + value, 0);
+  const ceiling = runoff ? rules.runoffCeiling : rules.ceiling, floor = runoff ? rules.runoffFloor : rules.floor;
+  const saturated = raw <= rules.knee ? raw : rules.knee + (ceiling - rules.knee) * (1 - Math.exp(-(raw - rules.knee) / rules.scale));
+  return { value: round(clamp(saturated, floor, ceiling)), raw: round(raw), parts };
 }
 // More noise where fewer people decide. It is the size of the electorate that counts (the voters, when the registers are known: electors times turnout), not the turnout
 // alone; when only its class is known (a comune up to 15,000 inhabitants, the second-level vote of a province) the class says it; unknown, it is neutral.
@@ -1668,6 +1705,7 @@ function tick(campaign) {
   campaign.currentDate=withinDays(campaign.startedAt,campaign.day);
   crewDay(campaign);
   evaluateNomination(campaign);
+  if (campaign.status !== 'active') return;
   if (campaign.day>0 && campaign.day%7===0) {
     opponentTurn(campaign);
     if (campaign.stage==='ballottaggio') runoffRivalMoves(campaign);
@@ -1730,6 +1768,18 @@ function ensurePolls(campaign) {
   box.source = SOURCE;
   return box;
 }
+// The poll of the day is made again when something moved the lists AFTER it was taken (the political world following the weeks, followWorld): the institutes ask about the same day, so the poll
+// the player reads is the poll of the lists as they are, not of the lists as they were a moment before. Same seed, same day, same institutes: only the true shares changed.
+export function repollToday(campaign) {
+  const box = campaign?.pollObservatory;
+  const wave = box?.waves?.at(-1);
+  if (!wave || wave.day !== campaign.day || wave.stage !== campaign.stage || !wave.errorsIn) return campaign;
+  box.errors = JSON.parse(JSON.stringify(wave.errorsIn));
+  box.waves.pop();
+  if (Array.isArray(campaign.polls) && campaign.polls.at(-1)?.day === campaign.day && campaign.polls.at(-1)?.stage === campaign.stage) campaign.polls.pop();
+  recordCampaignPoll(campaign, wave.label ?? null);
+  return campaign;
+}
 export function pollWave(campaign, label = null) {
   if (!campaign || campaign.status !== 'active') return null;
   // In the runoff the polls ask the head-to-head: the finalists, as the projection of the two weeks gives them (the voters of the others in play).
@@ -1743,6 +1793,9 @@ export function pollWave(campaign, label = null) {
   // (the runoff is another question – the two finalists head to head – so its first reading does not start from the readings of the first round)
   const last = box.waves.at(-1)?.stage === campaign.stage ? box.waves.at(-1) : null;
   const wave = { id: ids('onda', campaign.seed, campaign.day + (campaign.stage === 'ballottaggio' ? 1000 : 0)), day: campaign.day, date: campaign.currentDate, stage: campaign.stage, label, institutes: {}, source: SOURCE };
+  // the readings' own error state before this wave: kept on the last wave only, so that the poll of the day can be made again when the world moves the lists after it (repollToday)
+  for (const earlier of box.waves) delete earlier.errorsIn;
+  wave.errorsIn = JSON.parse(JSON.stringify(box.errors));
   // How far the real support of each group went since the previous wave: the polls follow it (the weekly cap limits only the noise of a reading, poll-observatory.js: weeklyCap).
   // (only for a group that is the same group: when its members changed — an ally joined or left — the quantity measured is another one and the reading keeps the old cap)
   const signature = members => [...(members ?? [])].sort().join('|');
@@ -1870,7 +1923,7 @@ export function createCampaign({career,player,statistics=[],offices=[],territori
   const place=config.place ?? null;
   const independentsOf=()=>{ if(!['comunale','provinciale','regionale'].includes(type)) return 0; const key=type==='comunale'?(config.municipalityBand==='oltre-15000'?'comunale':'comunaleSmall'):type; const chance=CAMPAIGN_POLL_RULES.independents[key]??0; const roll=randomFrom(hash(`indipendenti|${seed}|${place?.municipalityCode??place?.municipality??''}|${place?.region??player.region??''}`)); return (roll()<chance?1:0)+(key==='comunale'&&roll()<chance*.3?1:0); };
   const roster=config.roster?.participants?.length?config.roster:null;
-  const opponents=buildOpponents(partyId,partyCatalog,seed,rivals,config.realCandidates??[],{ type, region:player.region ?? null, weights:config.partyWeights ?? {}, roster, place, independents:Number.isFinite(config.independents)?config.independents:independentsOf(), excluded:config.excluded ?? [] });
+  const opponents=buildOpponents(partyId,partyCatalog,seed,rivals,config.realCandidates??[],{ type, region:player.region ?? null, weights:config.partyWeights ?? {}, roster, place, independents:Number.isFinite(config.independents)?config.independents:independentsOf(), excluded:config.excluded ?? [], allies:config.allies ?? [], allyProfiles:config.allyProfiles ?? [] });
   const candidates=[candidate,...opponents];
   // What each candidacy stands for in the segments of the electorate: the agenda and the stance of its force (the forces of the world give them), else of its camp.
   const campOf=position=>/destra/.test(position??'')?'destra':/sinistra/.test(position??'')?'sinistra':'centro';
@@ -1926,7 +1979,7 @@ export function createCampaign({career,player,statistics=[],offices=[],territori
   candidate.resources={...initialResources};
   const allPartyRefs=partyCatalog.filter(item=>candidates.some(candidate=>candidate.partyId===item.id)).map(item=>({id:item.id,source:item.source,verified:item.verified===true}));
   const internalRandom=randomFrom(seed ^ 0xc2b2ae35);
-  const internalCandidates=userOrIndependent?[]:[0,1].map(index=>({id:ids('candidatura-interna',seed,index),displayName:`Candidatura interna simulata ${index+1}`,partyId,internalSupport:round(2.8+internalRandom()*3.5),lastAction:'Sta cercando sostegno nel partito.',source:SOURCE}));
+  const internalCandidates=userOrIndependent?[]:[0,1].map(index=>({id:ids('candidatura-interna',seed,index),displayName:identityOf(`candidatura-interna|${seed}|${index}`).displayName,partyId,internalSupport:round(2.8+internalRandom()*3.5),lastAction:'Sta cercando sostegno nel partito.',source:SOURCE}));
   const strategy = config.strategy && CAMPAIGN_STRATEGIES[config.strategy] && strategyStages(config.strategy).includes('campagna') ? config.strategy : null;
   const campaign={
     id:campaignId,careerId:career.id,playerId:player.id,electionType:type,electionLabel:model.label,model:model.model,
@@ -2370,6 +2423,7 @@ export function followWorld(input, forces = []) {
     for (const id of Object.keys(area.supportByCandidate)) area.supportByCandidate[id] = round(Number(area.supportByCandidate[id]) * 100 / sum);
   }
   campaign.worldShares = { ...seen, ...now };
+  repollToday(campaign);
   return campaign;
 }
 // What a campaign's percentages are about, said once: a vote for lists is measured on the whole vote and on the same lists as the national polls; a local race is measured on its own

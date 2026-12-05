@@ -54,7 +54,8 @@ const groups = [
   let inst = L.createInstitution({ kind: 'comune', name: 'Comune di prova', date: '2026-09-27', role: 'consigliere', side: 'opposizione', playerGroupId: 'd', leaderGroupId: 'a', groups });
   assert.equal(inst.seats, 25);
   assert.equal(inst.executive.members.length, 8, 'La giunta ha i suoi assessori (figure simulate).');
-  assert.ok(inst.executive.members.every(item => /simulat/.test(item.label)) && /simulat/.test(inst.executive.label), 'Sindaco e assessori sono dichiaratamente simulati.');
+  assert.ok(inst.executive.members.every(item => /^\S+(\s+\S+)+ · Assessore · /.test(item.label)) && /^\S+(\s+\S+)+ · /.test(inst.executive.label) && ![...inst.executive.members.map(item => item.label), inst.executive.label].some(label => /simulat/i.test(label)), 'Sindaco e assessori hanno nome e cognome, senza etichette «simulato».');
+assert.equal(new Set(inst.executive.members.map(item => item.label.split(' · ')[0])).size >= Math.min(3, inst.executive.members.length), true, 'Nomi vari tra gli assessori.');
   let date = '2026-09-27';
   const rand = seededRandom('comune-anno');
   const kinds = new Set(), asked = [];

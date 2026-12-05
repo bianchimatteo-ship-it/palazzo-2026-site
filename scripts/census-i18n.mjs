@@ -29,6 +29,8 @@ try {
   const roster = readFileSync(join(root, 'src/core/seat-roster.js'), 'utf8');
   for (const match of roster.matchAll(/const (?:FIRST|LAST|MALE|FEMALE)[A-Z_]*NAMES = Object\.freeze\(\[([^\]]*)\]/g)) for (const name of match[1].matchAll(/'([^']+)'/g)) inventedNames.push(name[1]);
 } catch { /* the lists are optional: a missing one only makes the census stricter */ }
+// The countries of the simulated diplomacy are proper names whole («Paesi Bassi» must not be cut at the surname «Bassi» that the roster also uses).
+try { const diplomacy = await import(`../src/core/diplomacy-engine.js?v=${version}`); for (const country of diplomacy.COUNTRIES ?? []) if (country?.label) inventedNames.push(country.label); } catch { /* optional */ }
 const detector = createDetector({ pairs: bookPairs(), names: realProperNames([...SAMPLE_VALUES, ...inventedNames]) });
 
 const dirs = ['src', 'src/ui', 'src/core', 'src/data', 'src/data/simulation', 'src/data/repositories'];
@@ -66,7 +68,10 @@ const shortLabels = new Map();
 const literals = new Map(); // key (numbers as #, {…} as {}) → { text, files }
 for (const file of files) {
   if (file === 'src/core/invariants.js' || file === 'src/core/i18n-auto.js' || file === 'src/core/i18n.js') continue; // developer diagnostics (never rendered) and the status text of the translator (not shown in any screen)
+  if (file === 'src/boot-guard.js') continue; // the start-up guard runs BEFORE the game and its phrase-book: it carries its own Italian/English table (checked by check-boot-failure in Chrome)
   if (file === 'src/data/release-pairs.js') continue; // the phrase book itself: its Italian side is the key of an entry, not a text of a screen
+  if (file === 'src/core/topic-of-text.js') continue; // the keyword tables that recognise the subject of a headline (fragments of words, never shown)
+  if (file === 'src/data/party-programs.js') continue; // the programmes: their [Italian, English] summaries go to the phrase book from ALL_PAIRS (sync-release-pairs); the metadata of the documents (Italian titles, kinds, states) are shown only in the Italian interface — the English one shows kind, date and address
   if (file === 'src/core/avatar.js') continue; // the role/first-name tables are lookup keys for the gender of a character, never shown (the labels themselves are shown, and translated, by the scene data that owns them)
   for (const whole of literalsOf(readFileSync(join(root, file), 'utf8'))) {
     // a template with markup is several texts (one for each element): they are read one by one, as the page shows them

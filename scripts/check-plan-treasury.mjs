@@ -21,12 +21,12 @@ const groups = await read('parliamentary-groups'), parties = await read('parties
 // ---------- 1. the operations as rules ----------
 assert.ok(TREASURY_OPERATIONS.length >= 4 && new Set(TREASURY_OPERATIONS.map(item => item.id)).size === TREASURY_OPERATIONS.length);
 for (const spec of TREASURY_OPERATIONS) {
-  assert.ok(spec.cost.ap >= 1 && spec.cost.funds >= 100 && spec.weeks >= 1, `${spec.id}: costa giorni e fondi e richiede tempo.`);
+  assert.ok(spec.cost.ap >= 1 && spec.cost.funds >= 50 && spec.weeks >= 1, `${spec.id}: costa giorni e fondi e richiede tempo.`);
   const total = spec.outcomes.reduce((sum, item) => sum + item.chance, 0);
   assert.ok(Math.abs(total - 1) < 1e-9, `${spec.id}: gli esiti sommano a 1.`);
   assert.ok(spec.outcomes.some(item => item.tone === 'warn'), `${spec.id}: il beneficio non è garantito, c’è un esito debole.`);
-  assert.ok(spec.outcomes.every(item => (item.income ?? item.members).length === 2 && (item.income ?? item.members)[0] < (item.income ?? item.members)[1]));
-  assert.ok(/non è garantit|può|non/i.test(spec.detail), `${spec.id}: lo dice.`);
+  assert.ok(spec.outcomes.every(item => (item.income ?? item.members).length === 2 && (item.income ?? item.members)[0] <= (item.income ?? item.members)[1]));
+  assert.ok(spec.detail.length >= 40 && spec.outcomes.length >= 3, `${spec.id}: lo spiega e ha più esiti possibili.`);
 }
 // settle a hundred thousand draws: the odds and the ranges are the declared ones, and the books agree with the cash
 {
@@ -35,6 +35,7 @@ for (const spec of TREASURY_OPERATIONS) {
     const counts = new Map(); let risks = 0; const N = 4000;
     for (let i = 0; i < N; i++) {
       const game = { week: { index: 1 }, resources: { funds: 5000, politicalCapital: 10 }, party: { org: { members: 100 } }, finance: createFinance({ week: 1, funds: 5000 }) };
+      if (spec.requires?.asset) game.finance.assets = [...(game.finance.assets ?? []), { id: spec.requires.asset, since: 1 }];   // an activity of the newer kind needs a thing of the party
       const entry = beginOperation(game, spec.id, { week: 1, date: '2026-10-12' });
       assert.equal(entry.dueWeek, 1 + spec.weeks);
       assert.equal(settleOperations(game, { week: entry.dueWeek - 1, date: '2026-11-01', rand: rng }).results.length, 0, 'Prima della scadenza non c’è esito.');

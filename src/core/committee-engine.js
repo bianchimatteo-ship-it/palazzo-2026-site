@@ -1,8 +1,8 @@
 // Territorial committees of the player's party: Region → Province or metropolitan city → Comune. The geography is
 // ISTAT's (names and codes of the real territorial units and comuni); members, leaders, activists, strength and states
 // are a simulation of the game and never describe the real organisation of a real party.
-import { isPartyLeader, treasuryBook } from './organization-engine.js?v=20261117-3';
-import { COMMITTEE_RULES, LEADER_RULES, LOCAL_ACTIONS, LOCAL_EVENT_RULES, PARTY_SCALES, SEAT_LEVEL_FACTOR, SEAT_TIERS, scaleOf } from '../data/simulation/committee-rules.js?v=20261117-3';
+import { isPartyLeader, treasuryBook } from './organization-engine.js?v=20261205-7';
+import { COMMITTEE_RULES, LEADER_RULES, LOCAL_ACTIONS, LOCAL_EVENT_RULES, PARTY_SCALES, SEAT_LEVEL_FACTOR, SEAT_TIERS, scaleOf } from '../data/simulation/committee-rules.js?v=20261205-7';
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -141,11 +141,13 @@ export function territorialControl(party, { region = null, committees = null, co
   };
 }
 
+import { identityOf } from './identity.js?v=20261205-7';
 const initialStatus = organization => organization >= 62 ? 'consolidamento' : organization >= 35 ? 'crescita' : organization >= 22 ? 'crisi' : 'fondazione';
-const leaderFor = (level, currents, rand, player = false) => {
+const leaderFor = (level, currents, rand, player = false, key = '', region = null) => {
   if (player) return { label: 'Tu', currentId: null, player: true };
   const current = currents.length ? currents[Math.floor(rand() * currents.length)] : null;
-  return { label: `${COMMITTEE_LEVELS[level].leader} (figura simulata)`, currentId: current?.id ?? null, player: false };
+  // the person in charge has a name and a surname (the same every time for this committee), and the title of the level as his role
+  return { label: identityOf(`${key}|responsabile`, { region }).displayName, role: COMMITTEE_LEVELS[level].leader, currentId: current?.id ?? null, player: false };
 };
 function makeCommittee({ level, name, region, parentId = null, members, organization, loyalty, rand, week, currents, leadByPlayer = false, extra = {} }) {
   const committee = {
@@ -153,8 +155,9 @@ function makeCommittee({ level, name, region, parentId = null, members, organiza
     status: initialStatus(organization), statusSince: week, foundedWeek: week,
     members: Math.max(5, Math.round(members)), activists: Math.max(1, Math.round(members * (0.05 + organization / 1200))),
     organization: Math.round(clamp(organization)), consensus: 50, loyalty: Math.round(clamp(leadByPlayer ? 85 : loyalty)),
-    leader: leaderFor(level, currents, rand, leadByPlayer), fundedUntil: null, mobilizedUntil: null, lastVisitWeek: null, history: [], source: SIM
+    leader: null, fundedUntil: null, mobilizedUntil: null, lastVisitWeek: null, history: [], source: SIM
   };
+  committee.leader = leaderFor(level, currents, rand, leadByPlayer, committee.id, region);
   return ensureStructure(committee);
 }
 const log = (committee, week, text) => { committee.history = [{ week, text, source: SIM }, ...(committee.history ?? [])].slice(0, 8); };
@@ -291,7 +294,7 @@ export function applyCommitteeAction(org, committee, actionId, { week, rand = Ma
   } else if (actionId === 'responsabile') {
     if (committee.leader?.player) throw new Error('Guidi tu questo comitato.');
     const outgoing = currents.find(item => item.id === committee.leader?.currentId) ?? null;
-    committee.leader = { label: `${COMMITTEE_LEVELS[committee.level].leader} (figura simulata, vicina a te)`, currentId: null, player: false, since: week };
+    committee.leader = { label: identityOf(`${committee.id}|vicino|${week}`, { region: committee.region }).displayName, role: COMMITTEE_LEVELS[committee.level].leader, currentId: null, player: false, since: week };
     committee.loyalty = Math.round(clamp(Math.max(committee.loyalty, 70) + 6));
     committee.organization = Math.round(clamp(committee.organization - 3));
     lines.push(`${committee.name}: nuovo responsabile, fedeltà ${committee.loyalty}`);
@@ -364,7 +367,7 @@ export function applyCommitteeAction(org, committee, actionId, { week, rand = Ma
   } else if (actionId === 'commissaria') {
     if (!leader) throw new Error('Solo chi guida il partito può commissariare un comitato.');
     if (!['crisi', 'perdita-controllo'].includes(committee.status)) throw new Error('Si commissaria solo un comitato in crisi o fuori controllo.');
-    committee.leader = { label: 'Commissario (figura simulata nominata da te)', currentId: null, player: false, since: week };
+    committee.leader = { label: identityOf(`${committee.id}|commissario|${week}`, { region: committee.region }).displayName, role: 'Commissario', currentId: null, player: false, since: week };
     committee.loyalty = 78;
     committee.organization = Math.round(clamp(committee.organization + 4));
     ensureStructure(committee);
@@ -619,7 +622,7 @@ export function applyLocalEvent(org, committee, kind, choice, { week, rand = Mat
       committee.loyalty = Math.round(clamp(committee.loyalty + 5)); committee.consensus = Math.round(clamp(committee.consensus - 2));
       if (rand() < 0.4) { committee.consensus = Math.round(clamp(committee.consensus - 4)); people(0.02); lines.push(`${committee.name}: la difesa non convince, il caso si allarga`); } else lines.push(`${committee.name}: il caso si sgonfia, il responsabile ti è grato`);
     } else if (choice === 'sostituisci') {
-      committee.leader = { label: `${COMMITTEE_LEVELS[committee.level].leader} (figura simulata, scelta da te)`, currentId: null, player: false, since: week };
+      committee.leader = { label: identityOf(`${committee.id}|scelto|${week}`, { region: committee.region }).displayName, role: COMMITTEE_LEVELS[committee.level].leader, currentId: null, player: false, since: week };
       committee.loyalty = Math.round(clamp(Math.max(committee.loyalty, 68))); committee.autonomy = Math.round(clamp(committee.autonomy - 8)); people(0.015);
       lines.push(`${committee.name}: nuovo responsabile, qualche iscritto se ne va`);
     } else { committee.consensus = Math.round(clamp(committee.consensus - 5)); people(0.04); committee.activity = round1(clamp(committee.activity - 8)); lines.push(`${committee.name}: il caso pesa su iscritti e consenso`); }

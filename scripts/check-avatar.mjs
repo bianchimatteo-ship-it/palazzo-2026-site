@@ -19,6 +19,8 @@ const { WIZARD_CHECKS, WIZARD_VIEWS, CAREER_STEPS, GENDERS, normalizeGender, val
 const { makeCareerDraft, renderCareerWizard, WIZARD_STEPS } = await import(`../src/ui/career-wizard.js${v}`);
 const realisticDraft = (...args) => ({ ...makeCareerDraft(...args), gameMode: 'realistica' });   // (the mode is chosen before the six steps)
 const { validateEntity } = await import(`../src/data/schema.js${v}`);
+// the random look also draws the optional traits and the proportions: the base traits (the first ten) are the ones compared
+const baseOf = value => String(value).split('.').slice(0, A.AVATAR_FIELDS.length).join('.');
 const lines = [];
 
 // ---------- 1. the options and the drawing ----------
@@ -75,9 +77,11 @@ for (const id of ids) {
 }
 assert.ok(new Set(ids.map(id => JSON.stringify(A.defaultAvatarFor(id)))).size > 1, 'Gli aspetti predefiniti non sono tutti uguali.');
 const oldPlayer = { id: 'politico-vecchio', firstName: 'Ada', lastName: 'Prova', gender: 'donna' };
-assert.deepEqual(A.avatarOf(oldPlayer), A.defaultAvatarFor('politico-vecchio'), 'Una carriera senza avatar riceve il suo aspetto predefinito stabile.');
+assert.deepEqual(A.avatarOf(oldPlayer), A.avatarForGender(A.defaultAvatarFor('politico-vecchio'), 'donna'), 'Una carriera senza avatar riceve il suo aspetto predefinito stabile, sulla base del genere dichiarato.');
 assert.equal('avatar' in oldPlayer, false, 'Mostrarlo non modifica il record.');
-assert.equal(A.avatarOf({ ...oldPlayer, gender: 'uomo' }).face, A.avatarOf(oldPlayer).face, 'Il genere non decide l’avatar.');
+// the gender gives the avatar its base (the rule was the opposite before this update: check-avatar-gender.mjs)
+assert.equal(A.avatarOf({ ...oldPlayer, gender: 'uomo' }).face, 'maschile', 'Il genere decide la base dell’avatar: uomo.');
+assert.equal(A.avatarOf(oldPlayer).face, 'femminile', 'Il genere decide la base dell’avatar: donna.');
 // an avatar saved before the new traits (seven fields, and the old neutral face) keeps what it had
 const legacy = { id: 'politico-legacy', avatar: { face: 'neutro', skin: 'bruna', hair: 'rosso', hairstyle: 'riccio', beard: 'corta', glasses: 'tondi', jacket: 'bordeaux' } };
 const kept = A.avatarOf(legacy);
@@ -106,7 +110,7 @@ for (const field of ['hairstyle', 'beard', 'moustache']) {
 // every path of every new drawing stays inside the 120 x 120 picture (numbers of the paths read from the source)
 {
   const { readFileSync } = await import('node:fs');
-  const source = readFileSync(new URL('../src/ui/avatar-svg.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../src/ui/avatar-svg.js', import.meta.url), 'utf8').split('// ---------- the full figure')[0];   // (the full figure has its own coordinates: feet at 0, shoulders at -200)
   for (const match of source.matchAll(/'((?:M[^']*))'/g)) { const nums = [...match[1].matchAll(/-?\d+(?:\.\d+)?/g)].map(item => Number(item[0])); assert.ok(nums.every(n => n >= 0 && n <= 120), `Percorso fuori dal disegno: ${match[1].slice(0, 40)}`); }
 }
 // a saved avatar with the new options survives the normalisation, the file export and the copy
@@ -171,7 +175,8 @@ lines.push('schermate e controlli: mappa esplicita');
 const stateOf = () => store.getState();
 const playerOf = state => state.dataset.politicians.find(person => person.id === state.career.playerId);
 const player = playerOf(stateOf());
-assert.deepEqual(player.avatar, { face: 'femminile', skin: 'bruna', hair: 'rosso', hairstyle: 'riccio', beard: 'nessuna', glasses: 'tondi', jacket: 'bordeaux', eyes: 'marroni', expression: 'serena', moustache: 'nessuno' }, 'L’avatar sta nel record canonico del personaggio.');
+// the avatar chosen, on the base of the gender of the record (core/avatar.js avatarForGender: the gender gives the face)
+assert.deepEqual(player.avatar, A.avatarForGender({ face: 'femminile', skin: 'bruna', hair: 'rosso', hairstyle: 'riccio', beard: 'nessuna', glasses: 'tondi', jacket: 'bordeaux', eyes: 'marroni', expression: 'serena', moustache: 'nessuno' }, player.gender), 'L’avatar sta nel record canonico del personaggio.');
 assert.equal(player.gender, 'uomo', 'E resta distinto dal genere (volto femminile, genere «uomo»).');
 assert.deepEqual([player.avatar.eyes, player.avatar.expression, player.avatar.moustache], ['marroni', 'serena', 'nessuno'], 'Un avatar parziale si completa con i tratti nuovi.');
 const minimal = { id: 'p1', firstName: 'Ada', lastName: 'Prova', source: 'user', gender: 'donna', avatar: player.avatar };
@@ -179,7 +184,8 @@ assert.doesNotThrow(() => validateEntity('politicians', minimal), 'Lo schema can
 assert.throws(() => validateEntity('politicians', { ...minimal, avatarX: 1 }), /campi non riconosciuti/, 'Lo schema resta rigoroso sugli altri campi.');
 const created = create({ ...draftOf({ gender: 'donna' }), avatar: { face: 'maschile', hairstyle: 'lungo' } }, db.parties, db.parliamentaryGroups);
 const fresh = playerOf(store.getState());
-assert.deepEqual(fresh.avatar, { ...base, face: 'maschile', hairstyle: 'lungo' }, 'Un avatar parziale nel draft si completa con i valori predefiniti.');
+assert.deepEqual(fresh.avatar, A.avatarForGender({ ...base, face: 'maschile', hairstyle: 'lungo' }, 'donna'), 'Un avatar parziale nel draft si completa con i valori predefiniti, sulla base del genere.');
+assert.equal(fresh.avatar.face, 'femminile', 'Una donna ha il volto femminile anche se il draft diceva altro.');
 assert.equal(fresh.gender, 'donna');
 create(draftOf({ avatar: undefined }), db.parties, db.parliamentaryGroups);
 assert.deepEqual(playerOf(store.getState()).avatar, base, 'Senza avatar nel draft la carriera parte con quello predefinito.');
@@ -270,9 +276,32 @@ lines.push('genere: solo uomo e donna, vecchi valori normalizzati senza perdita'
   for (const field of A.AVATAR_FIELDS) if (field !== 'beard' && field !== 'moustache') assert.equal(seen[field].size, A.AVATAR_OPTIONS[field].length, `Con molte estrazioni compaiono tutte le opzioni di ${field}.`);
   assert.deepEqual(A.randomAvatar(seeded(3)), A.randomAvatar(seeded(3)), 'Stesso generatore, stesso avatar.');
   assert.notDeepEqual(A.randomAvatar(seeded(3)), A.randomAvatar(seeded(4)), 'Generatori diversi, avatar diversi.');
+  // the random look respects the chosen sex: Uomo → masculine face, Donna → feminine face, always, and the other traits keep their variety
+  for (const [gender, face] of [['uomo', 'maschile'], ['donna', 'femminile'], ['maschile', 'maschile'], ['femminile', 'femminile']]) {
+    const sample = Array.from({ length: 600 }, () => A.randomAvatar(rand, { gender }));
+    assert.ok(sample.every(look => look.face === face && A.isValidAvatar(look)), `Genere «${gender}»: il volto è sempre ${face}.`);
+    for (const field of ['skin', 'hair', 'hairstyle', 'jacket', 'eyes', 'expression']) assert.ok(new Set(sample.map(look => look[field])).size >= Math.min(5, A.AVATAR_OPTIONS[field].length - 1), `Genere «${gender}»: ${field} resta vario.`);
+    if (face === 'femminile') assert.ok(sample.every(look => look.beard === 'nessuna' && look.moustache === 'nessuno' && look.hairstyle !== 'stempiato'), 'Volto femminile: niente barba, baffi o stempiatura.');
+    else assert.ok(sample.some(look => look.beard !== 'nessuna') && sample.some(look => look.glasses !== 'nessuno'), 'Volto maschile: barba e occhiali compaiono con la loro frequenza.');
+  }
+  assert.ok(new Set(Array.from({ length: 300 }, () => A.randomAvatar(rand, { gender: 'altro' }).face)).size === 2, 'Senza un genere noto il volto è ancora estratto.');
   const shaped = A.randomAvatar(seeded(5), { keepShape: { w: 2, j: -1, d: 0, s: 1, b: 0, m: 0 } });
-  assert.equal(shaped.shape?.w, 2, 'Le proporzioni scelte dal giocatore restano.');
-  lines.push('avatar casuale: sempre valido e disegnabile, tutte le opzioni raggiungibili, deterministico col generatore, proporzioni conservate');
+  assert.equal(shaped.shape?.w, 2, 'Chi lo chiede può ancora conservare le proporzioni (nessuna schermata lo chiede più).');
+  // the random look is a completely new one: the proportions are drawn again (not kept), and the optional traits are drawn too — only among what is usable (free, or of an owned pack)
+  const sample2 = Array.from({ length: 400 }, () => A.randomAvatar(rand, { gender: 'donna' }));
+  assert.ok(new Set(sample2.map(look => JSON.stringify(look.shape ?? null))).size > 50, 'Le proporzioni del volto sono estratte di nuovo, non conservate.');
+  for (const field of A.PREMIUM_FIELDS) assert.ok(sample2.some(look => look[field]), `Con tutti i diritti il tratto «${field}» viene estratto.`);
+  for (const [owned, expectPaid] of [[() => false, false], [id => id === 'accessories', 'accessories'], [id => id === 'wardrobe_presidential', 'wardrobe_presidential'], [() => true, 'both']]) {
+    A.setPremiumGate(owned);
+    const many = Array.from({ length: 500 }, () => A.randomAvatar(rand, { gender: 'donna' }));
+    for (const look of many) for (const field of A.PREMIUM_FIELDS) if (look[field]) assert.ok(A.isFreeItem(field, look[field]) || owned(A.PREMIUM_ENTITLEMENT[field]), `Mai un oggetto premium non posseduto (${field}: ${look[field]}).`);
+    const paid = many.some(look => A.PREMIUM_FIELDS.some(field => look[field] && !A.isFreeItem(field, look[field])));
+    assert.equal(paid, expectPaid !== false, `Oggetti a pagamento estratti solo se posseduti (${expectPaid}).`);
+    const free = many.some(look => A.PREMIUM_FIELDS.some(field => look[field] && A.isFreeItem(field, look[field])));
+    assert.ok(free, 'Gli oggetti gratuiti compaiono sempre.');
+  }
+  A.setPremiumGate(() => true);
+  lines.push('avatar casuale: sempre valido e disegnabile, tutte le opzioni raggiungibili, deterministico col generatore, proporzioni e tratti premium estratti di nuovo (solo quelli posseduti)');
 }
 
 // ---------- 5. the rendering of the wizard ----------
@@ -280,10 +309,10 @@ const view = d => renderCareerWizard(store.getState(), { ...realisticDraft('2026
 const first = view({ step: 1 });
 assert.ok(first.includes('Identità e avatar') && first.includes('data-avatar-editor') && first.includes('data-avatar-preview') && first.includes('PASSAGGIO 01 <i>/</i> 06'), 'La prima schermata ha l’editor e l’anteprima.');
 for (const field of A.AVATAR_FIELDS) for (const item of A.AVATAR_OPTIONS[field]) assert.ok(first.includes(`data-avatar-field="${field}" data-avatar-value="${item.id}"`), `Scelta disponibile: ${field}/${item.id}.`);
-assert.equal((first.match(/data-avatar-value="[a-z]+" aria-pressed="true"/g) ?? []).length, 10, 'Per ogni tratto una scelta è attiva.');
+assert.equal((first.match(/data-avatar-value="[a-z]+" aria-pressed="true"/g) ?? []).length, 17, 'Per ogni tratto una scelta è attiva (dieci gratuiti più i sette dei capi e accessori, «nessuno» finché non scegli).');
 // every choice has its sample: a colour for the colours, a small preview of the avatar for the shapes; the active one is marked
 const minis = (first.match(/class="avatar-choice is-mini/g) ?? []).length, swatches = (first.match(/class="avatar-choice is-swatch/g) ?? []).length;
-assert.deepEqual([minis, swatches], [2 + 3 + 19 + 8 + 9 + 3, 5 + 5 + 5 + 8], 'Anteprime per le forme (44) e campioni per i colori (23): nessuna scelta è solo testo.');
+assert.deepEqual([minis, swatches], [2 + 3 + 19 + 8 + 9 + 3 + 68, 5 + 5 + 5 + 8], 'Anteprime per le forme (44 più 68 di capi e accessori) e campioni per i colori (23): nessuna scelta è solo testo.');
 assert.ok(A.AVATAR_GROUPS.every(field => first.includes(`data-avatar-group="${field}"`)), 'Un gruppo per ogni campo, nell’ordine dell’editor.');
 const miniOf = (html, field, value) => html.match(new RegExp(`<button type="button" class="avatar-choice is-mini[^"]*" data-avatar-field="${field}" data-avatar-value="${value}"[^>]*>(<svg.*?</svg>)`))?.[1];
 for (const field of ['face', 'expression', 'hairstyle', 'beard', 'moustache', 'glasses']) {
@@ -291,7 +320,8 @@ for (const field of ['face', 'expression', 'hairstyle', 'beard', 'moustache', 'g
   assert.ok(previews.every(Boolean) && new Set(previews).size === previews.length, `${field}: ogni scelta ha la sua mini-anteprima, diversa dalle altre.`);
   assert.ok(previews.every(svg => svg.includes('viewBox="18 8 84 84"')), `${field}: le anteprime sono ritagliate sul volto.`);
 }
-const changed = view({ step: 1, avatar: { ...base, face: 'femminile', hairstyle: 'lungo' } });
+// (a woman: the gender gives the feminine face; check-avatar-gender.mjs)
+const changed = view({ step: 1, gender: 'donna', avatar: { ...base, face: 'femminile', hairstyle: 'lungo' } });
 assert.ok(changed.includes('data-avatar="femminile.chiara.castano.lungo.nessuna.nessuno.blu.marroni.serena.nessuno"') && !changed.includes(`data-avatar="${Object.values(base).join('.')}"`), 'L’anteprima segue il draft.');
 const second = view({ step: 2 }), third = view({ step: 3 });
 assert.ok(second.includes('data-wizard-region') && !second.includes('data-level=') && !second.includes('data-starting-office='), 'Territorio e partenza: solo il territorio.');
@@ -371,9 +401,9 @@ await withBrowser(async browser => {
   assert.ok(!/non.?binari|preferisco non|neutro|altro/i.test(await (await t.text('[data-avatar-editor]')) + (await evaluate(`document.querySelector('select[name="gender"]').innerText`))), 'Nessuna opzione non binaria, neutra o «altro» nella schermata.');
   // the samples: a small preview for each shape (cropped on the head), a colour for each colour; the active one is framed
   const samples = await evaluate(`(() => { const minis = [...document.querySelectorAll('.avatar-choice.is-mini')]; const swatches = [...document.querySelectorAll('.avatar-choice.is-swatch')]; const box = el => el.getBoundingClientRect(); return { minis: minis.length, swatches: swatches.length, miniSvg: minis.every(el => el.querySelector('svg') && box(el.querySelector('svg')).width >= 48), miniLabels: minis.every(el => el.querySelector('span')?.textContent.trim()), colours: swatches.every(el => /^#/.test(el.style.getPropertyValue('--sw').trim()) || el.getAttribute('style')?.includes('--sw')), touch: [...minis, ...swatches].every(el => box(el).width >= 40 && box(el).height >= 40), tick: getComputedStyle(document.querySelector('.avatar-choice.is-mini.selected'), '::after').content, selected: document.querySelectorAll('.avatar-choice.selected').length }; })()`);
-  assert.deepEqual([samples.minis, samples.swatches], [44, 23], 'Anteprime e campioni per ogni scelta.');
+  assert.deepEqual([samples.minis, samples.swatches], [112, 23], 'Anteprime e campioni per ogni scelta.');
   assert.ok(samples.miniSvg && samples.miniLabels && samples.colours && samples.touch, 'Ogni scelta è riconoscibile (anteprima o colore, con nome) e si tocca bene.');
-  assert.ok(/✓/.test(samples.tick) && samples.selected === 10, 'La scelta attiva di ogni gruppo è evidenziata.');
+  assert.ok(/✓/.test(samples.tick) && samples.selected === 17, 'La scelta attiva di ogni gruppo è evidenziata.');
   // the picture of the Palace is behind the editor only: blurred, covering, with a dark veil; the avatar and the controls are not blurred
   const look = await evaluate(`(() => {
     const editor = document.querySelector('[data-avatar-editor]');
@@ -391,6 +421,9 @@ await withBrowser(async browser => {
   // every choice changes the preview at once and marks the choice
   for (const field of A.AVATAR_FIELDS) {
     for (const item of A.AVATAR_OPTIONS[field]) {
+      // what the gender fixes is shown but not offered (the other face; beard and moustache for a woman): disabled, with the reason in its title
+      const lockedChoice = await evaluate(`(() => { const b = document.querySelector('[data-avatar-field="${field}"][data-avatar-value="${item.id}"]'); return b?.disabled ? b.title : null; })()`);
+      if (lockedChoice !== null) { assert.ok(/segue il genere/.test(lockedChoice) && ['face', 'beard', 'moustache'].includes(field), `${field}/${item.id}: bloccato dal genere, con il motivo (${lockedChoice}).`); continue; }
       await t.click(`[data-avatar-field="${field}"][data-avatar-value="${item.id}"]`, 60);
       const parts = (await t.preview()).split('.');
       assert.equal(parts[A.AVATAR_FIELDS.indexOf(field)], item.id, `${field}/${item.id}: l’anteprima si aggiorna subito.`);
@@ -398,6 +431,9 @@ await withBrowser(async browser => {
     }
   }
   assert.equal(await evaluate(`document.querySelector('.wizard-body').scrollTop`), 0);
+  // a woman: choosing the gender gives the feminine face at once (the base of the avatar follows the gender), the other choices stay
+  await evaluate(`(() => { const select = document.querySelector('.career-wizard [name="gender"]'); select.value = 'donna'; select.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await pause(300);
+  assert.equal((await t.preview()).split('.')[0], 'femminile', 'Scelto «Donna», l’anteprima prende subito il volto femminile.');
   for (const [field, value] of Object.entries(FEMALE)) await t.click(`[data-avatar-field="${field}"][data-avatar-value="${value}"]`, 60);
   assert.equal(await t.preview(), Object.values(FEMALE).join('.'));
   assert.equal(await evaluate(`document.activeElement?.dataset?.avatarValue`), 'nessuno', 'Il focus resta sulla scelta fatta.');
@@ -411,8 +447,8 @@ await withBrowser(async browser => {
     for (let n = 0; n < 4 && !changed; n++) { await t.click('[data-avatar-random]', 80); changed = (await t.preview()) !== before; }
     assert.ok(changed, 'Il pulsante «Avatar casuale» cambia l’anteprima.');
     const drawn = (await t.preview()).split('.');
-    assert.equal(drawn.length, A.AVATAR_FIELDS.length, 'L’avatar casuale ha tutti i tratti.');
-    assert.ok(drawn.every((value, index) => A.AVATAR_OPTIONS[A.AVATAR_FIELDS[index]].some(item => item.id === value)), 'Ogni tratto è un’opzione valida.');
+    assert.ok(drawn.length >= A.AVATAR_FIELDS.length, 'L’avatar casuale ha tutti i tratti di base (più quelli premium estratti).');
+    assert.ok(drawn.slice(0, A.AVATAR_FIELDS.length).every((value, index) => A.AVATAR_OPTIONS[A.AVATAR_FIELDS[index]].some(item => item.id === value)), 'Ogni tratto è un’opzione valida.');
     assert.equal(await evaluate(`document.activeElement?.hasAttribute('data-avatar-random')`), true, 'Il focus resta sul pulsante.');
     assert.equal(await evaluate(`document.querySelector('.wizard-body').scrollTop`) >= 0, true);
     if (process.env.QA_SHOT_DIR) for (const [w, h] of [[390, 844], [820, 1180]]) { await browser.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true }); await pause(500); await evaluate(`document.querySelector('[data-avatar-editor]')?.scrollIntoView({ block: 'start' }); true`); await pause(300); await browser.screenshot(`${process.env.QA_SHOT_DIR}/avatar-casuale-it-${w}x${h}.png`); }
@@ -459,7 +495,7 @@ await withBrowser(async browser => {
   assert.equal(await t.kicker(), 'PASSAGGIO 05 / 06'); assert.equal(await t.title(), 'Impostazioni avanzate'); assert.ok(await t.has('.difficulty-grid'));
   await t.next();
   assert.equal(await t.kicker(), 'PASSAGGIO 06 / 06'); assert.equal(await t.title(), 'Riepilogo e avvio');
-  assert.equal(await evaluate(`document.querySelector('.summary-avatar svg')?.getAttribute('data-avatar')`), Object.values(FEMALE).join('.'), 'Il riepilogo mostra l’avatar scelto.');
+  assert.equal((await evaluate(`document.querySelector('.summary-avatar svg')?.getAttribute('data-avatar')`)).split('.').slice(0, Object.keys(FEMALE).length).join('.'), Object.values(FEMALE).join('.'), 'Il riepilogo mostra l’avatar scelto (i tratti di base; quelli premium estratti dal casuale restano).');
   // «Modifica» of each part goes to the right screen
   for (const [label, target] of [['01 · IDENTITÀ', 1], ['02 · DOVE INIZI', 2], ['03 · PERCORSO ISTITUZIONALE', 3], ['04 · APPARTENENZA', 4], ['05 · DIFFICOLTÀ', 5]]) {
     const ok = await evaluate(`(() => { const span = [...document.querySelectorAll('.summary-section-heading span')].find(el => el.textContent.trim() === ${JSON.stringify(label)}); const button = span?.closest('.summary-section-heading')?.querySelector('[data-wizard-goto]'); if (!button) return false; button.click(); return true; })()`);
@@ -471,7 +507,7 @@ await withBrowser(async browser => {
   }
   // back and forth keeps everything
   for (let expected = 5; expected >= 1; expected--) { await t.back(); assert.equal(await t.kicker(), `PASSAGGIO 0${expected} / 06`, `Indietro: schermata ${expected}.`); }
-  assert.equal(await t.preview(), Object.values(FEMALE).join('.'), 'Tornando indietro l’avatar è rimasto.');
+  assert.equal(baseOf(await t.preview()), Object.values(FEMALE).join('.'), 'Tornando indietro l’avatar è rimasto.');
   assert.equal(await evaluate(`document.querySelector('[name="firstName"]').value`), 'Ada', 'E così i dati dell’identità.');
   assert.ok(!(await t.has('.wizard-footer [data-wizard-action="back"]')), 'Al primo passaggio non c’è «Indietro».');
   for (let i = 0; i < 5; i++) await t.next();
@@ -508,10 +544,10 @@ await withBrowser(async browser => {
   const faces = async () => evaluate(`({ home: document.querySelector('.hq-identity .hero-avatar svg')?.getAttribute('data-avatar') ?? null, homeText: document.querySelector('.hq-identity .hero-avatar')?.textContent.trim() ?? '' })`);
   await evaluate(`location.hash = '#panoramica'`); await waitFor(() => t.has('.hq-identity .hero-avatar'));
   const home = await faces();
-  assert.equal(home.home, signature, 'Home: l’avatar al posto delle iniziali.');
+  assert.equal(baseOf(home.home), signature, 'Home: l’avatar al posto delle iniziali.');
   assert.equal(home.homeText, '', 'Home: nessuna iniziale.');
   await evaluate(`location.hash = '#profilo'`); await waitFor(() => t.has('.profile-page-lead'));
-  assert.equal(await evaluate(`document.querySelector('.profile-page-lead .hero-avatar svg')?.getAttribute('data-avatar')`), signature, 'Profilo: lo stesso avatar.');
+  assert.equal(baseOf(await evaluate(`document.querySelector('.profile-page-lead .hero-avatar svg')?.getAttribute('data-avatar')`)), signature, 'Profilo: lo stesso avatar.');
   assert.equal(await evaluate(`document.querySelector('.profile-page-lead .hero-avatar')?.textContent.trim()`), '', 'Profilo: nessuna iniziale.');
   assert.ok(/Beatrice/.test(await t.text('.profile-page-lead')), 'Il profilo dice il nome.');
   // the party logos and the initials of other people are untouched (the rivals, the parties keep their marks)
@@ -521,12 +557,12 @@ await withBrowser(async browser => {
   await t.click('[data-menu="continua"]', 300); await waitFor(() => t.has('.page-wrap'));
   assert.deepEqual((await t.stored()).avatar, FEMALE, 'Dopo il riavvio l’avatar è lo stesso.');
   await evaluate(`location.hash = '#profilo'`); await waitFor(() => t.has('.profile-page-lead'));
-  assert.equal(await evaluate(`document.querySelector('.profile-page-lead .hero-avatar svg')?.getAttribute('data-avatar')`), signature, 'E il Profilo lo mostra ancora.');
+  assert.equal(baseOf(await evaluate(`document.querySelector('.profile-page-lead .hero-avatar svg')?.getAttribute('data-avatar')`)), signature, 'E il Profilo lo mostra ancora.');
 
   // an old career: no avatar in the save → the stable default, nothing else touched
   const oldLook = await evaluate(`(async () => {
     const { store } = await import('/src/core/store.js?v=${browser.version}');
-    const { defaultAvatarFor } = await import('/src/core/avatar.js?v=${browser.version}');
+    const { defaultAvatarFor, avatarForGender, statedGender } = await import('/src/core/avatar.js?v=${browser.version}');
     const file = JSON.parse(store.exportSave());
     const p = file.dataset.politicians.find(item => item.id === file.career.playerId);
     const before = JSON.stringify({ ...p, avatar: undefined });
@@ -534,7 +570,8 @@ await withBrowser(async browser => {
     store.loadGame(JSON.stringify(file));
     const s = store.getState();
     const q = s.dataset.politicians.find(item => item.id === s.career.playerId);
-    return { same: before === JSON.stringify({ ...q, avatar: undefined }), expected: Object.values(defaultAvatarFor(q.id)).join('.'), has: 'avatar' in q };
+    // the stable default of the id, with the face of the gender the player chose (since 24/11/2026 the face follows the stated gender everywhere, old saves included)
+    return { same: before === JSON.stringify({ ...q, avatar: undefined }), expected: Object.values(avatarForGender(defaultAvatarFor(q.id), statedGender(q))).join('.'), has: 'avatar' in q };
   })()`);
   assert.ok(oldLook.same, 'Vecchia carriera: nessun altro dato cambia.');
   await evaluate(`location.hash = '#panoramica'`); await pause(300); await evaluate(`location.hash = '#profilo'`); await waitFor(() => t.has('.profile-page-lead'));
@@ -554,7 +591,7 @@ await withBrowser(async browser => {
   await browser.goto(); await browser.waitFor(() => t.has('[data-menu="continua"]')); await t.click('[data-menu="continua"]', 300); await browser.waitFor(() => t.has('.page-wrap'));
   await browser.evaluate(`location.hash = '#parlamento'`);
   await browser.waitFor(() => t.has('.parliament-player'), 40000);
-  assert.equal(await browser.evaluate(`document.querySelector('.parliament-player .player-avatar svg')?.getAttribute('data-avatar')`), Object.values(FEMALE).join('.'), 'Parlamento: lo stesso avatar.');
+  assert.equal(baseOf(await browser.evaluate(`document.querySelector('.parliament-player .player-avatar svg')?.getAttribute('data-avatar')`)), Object.values(FEMALE).join('.'), 'Parlamento: lo stesso avatar.');
   assert.equal(await browser.evaluate(`document.querySelector('.parliament-player .player-avatar')?.textContent.trim()`), '', 'Parlamento: nessuna iniziale.');
   assert.deepEqual(browser.errors, []);
 }, { language: 'it' });

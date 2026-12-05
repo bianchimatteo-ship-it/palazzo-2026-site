@@ -74,6 +74,17 @@ try {
   const on = await status();
   assert.equal(on.configured, true); assert.deepEqual(on.limits, { day: 10000, month: 100000, request: 2000, texts: 20, rate: 20 }, 'Limiti predefiniti: 10.000 al giorno e 100.000 al mese.');
   assert.ok(!JSON.stringify(on).includes('chiave-di-prova'), 'Lo stato non mostra la chiave.');
+  assert.equal(on.englishPrimary, false, 'L’inglese primario è spento per impostazione predefinita (spende molta quota).');
+  env.TRANSLATE_EN_PRIMARY = '1';
+  assert.equal((await status()).englishPrimary, true, 'TRANSLATE_EN_PRIMARY=1 lo accende, solo se il servizio è configurato.');
+  const viaStatus = () => (url) => /status$/.test(url) ? local.worker.fetch(new Request(`${local.origin}/api/translate/status`), env) : Promise.reject(new Error('solo lo stato'));
+  const probing = createAutoTranslator({ fetchImpl: viaStatus(), storage: null, setTimer: () => 0 });
+  assert.equal(probing.primary(), false); probing.ensureProbed(); await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(probing.primary(), true, 'Il client lo apprende dallo stato (una chiamata gratuita) e passa a DeepL per primo.');
+  delete env.TRANSLATE_EN_PRIMARY;
+  const probingOff = createAutoTranslator({ fetchImpl: viaStatus(), storage: null, setTimer: () => 0 });
+  probingOff.ensureProbed(); await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(probingOff.primary(), false, 'Spento sul server: il dizionario resta il primo inglese.');
   lines.push('non configurato: 503 con ciò che manca e nessuna chiamata; limiti predefiniti 10.000/giorno e 100.000/mese; stato senza chiave');
 
   // ---- the payload that really leaves ----
