@@ -92,3 +92,4 @@ Legenda: **codice** = implementato · **test** = test automatico passato · **di
 Non fatto / bloccato: verifica su dispositivo di Appodeal e Billing; prodotti e prezzi reali sugli store; segreti e notifiche server (Play service account, RTDN, Apple V2) sul Worker TEST non consultabili da qui; AAB e IPA non caricati; Worker di produzione e relative variabili non toccati.
 
 AAB di questo giro: `android/release-out/politicando-1.0.10-11-release.aab` (firmato con la chiave di upload esistente, SHA-256 del file `4ee9839bdb4982c8d382299d865fc218fd6ec45c712d1ac5fa09989ae0b14b0c`, impronta del certificato invariata rispetto ai precedenti; www 20261205-7). Non caricato su nessuno store.
+Commit `36040f24` + `69fb0139` spinti su `origin/feature/inmobi-integrazione` (nessun force). Worker TEST ridistribuito: Version ID `24b23e8f-e962-4c27-9590-3551e030d3e0` (con `TRANSLATE_EN_PRIMARY` e `BILLING_PURCHASES_ENABLED="true"`; produzione non toccata).
