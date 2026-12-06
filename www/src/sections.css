@@ -2891,3 +2891,23 @@ html[data-ui-motion="off"] .working-notice i { animation: none; border-top-color
 .lang-soon { flex: none; align-self: center; margin-left: auto; padding: 2px 8px; border: 1px dashed var(--line-strong, #6b6e60); border-radius: 999px; color: var(--muted, #b9c2b4); font: 700 12px/1.2 'DM Sans', sans-serif; }
 .lang-card.is-soon, .menu-lang-list button.is-soon { opacity: .55; cursor: not-allowed; filter: grayscale(.6); pointer-events: none; }
 .lang-card.is-soon .lang-flag, .menu-lang-list .is-soon .menu-lang-flag { filter: grayscale(1); }
+
+/* ---------- the weekly report and the safe areas (status bar, notch, gesture bar): ONE rule, no doubled padding ----------
+   · wide window (a tablet, a computer, a phone in landscape): the backdrop keeps the report away from the edges by max(20px, inset) on every side; the report itself adds nothing;
+   · phone portrait (≤ 640 px): the report fills the screen (backdrop padding 0), so ITS OWN head takes the top inset and its foot the bottom one, once; the middle scrolls.
+   The mobile rule of `.paper-masthead` (sections.css above) used to replace the head's top inset: the news head touched the status bar. */
+.report-backdrop:has(.weekly-report) { padding-top: max(20px, var(--safe-top)); padding-bottom: max(20px, var(--safe-bottom)); padding-left: max(20px, var(--safe-left)); padding-right: max(20px, var(--safe-right)); }
+.weekly-report.weekly-paper { max-height: min(calc(100dvh - max(20px, var(--safe-top)) - max(20px, var(--safe-bottom))), 860px); }
+@media (max-width: 640px) {
+  .report-backdrop:has(.weekly-report) { padding: 0; }
+  .weekly-report.weekly-paper { width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .weekly-report .weekly-head.paper-masthead { padding: calc(12px + var(--safe-top)) calc(16px + var(--safe-right)) 8px calc(16px + var(--safe-left)); }
+  .weekly-report .weekly-body { padding-left: calc(14px + var(--safe-left)); padding-right: calc(14px + var(--safe-right)); }
+  .weekly-report .weekly-advance-note { padding-left: calc(16px + var(--safe-left)); padding-right: calc(16px + var(--safe-right)); }
+  .weekly-report .weekly-foot { padding: 10px calc(16px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(16px + var(--safe-left)); }
+}
+/* a low landscape screen: the head and the foot stay one compact line each, the body keeps the room */
+@media (max-height: 520px) and (orientation: landscape) {
+  .weekly-report .weekly-head.paper-masthead { padding-top: 8px; padding-bottom: 6px; }
+  .weekly-report .weekly-foot { padding-top: 8px; padding-bottom: 8px; display: flex; }
+}

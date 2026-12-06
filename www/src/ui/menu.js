@@ -4,22 +4,22 @@ const NOT_KNOWN = 'Non lo so: nel gioco non trovo una funzione che risponda a qu
 const NOT_KNOWN_EN = 'I do not know: I cannot find a feature in the game that answers this. Try other words (candidacy, alliance, promise, staff, polls, laws, referendum…) or open the manual below.';
 const CLARIFY = 'Non ho capito bene: intendevi una di queste funzioni?', CLARIFY_EN = 'I did not quite get that: did you mean one of these?';
 const AMBIGUOUS = 'La domanda può riguardare due funzioni: ecco entrambe.', AMBIGUOUS_EN = 'The question can be about two features: here are both.';
-import { renderTutorialInvite } from './tutorial.js?v=20261206-6';
-import { activeSeason } from '../core/season.js?v=20261206-6';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261206-6';
-import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261206-6';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261206-6';
-import { formatDate } from '../core/time.js?v=20261206-6';
-import { illustration } from './illustrations.js?v=20261206-6';
-import { glyph } from './visuals.js?v=20261206-6';
-import { avatarSvg } from './avatar-svg.js?v=20261206-6';
-import { identityMark, identityVars } from './party-identity.js?v=20261206-6';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261206-6';
-import { hallView } from './hall-view.js?v=20261206-6';
-import { renderLogoCatalog } from './logo-catalog.js?v=20261206-6';
-import { esc, signed } from './charts.js?v=20261206-6';
-import { renderWeeklyPaper } from './weekly-paper.js?v=20261206-6';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261206-6';
+import { renderTutorialInvite } from './tutorial.js?v=20261206-7';
+import { activeSeason } from '../core/season.js?v=20261206-7';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261206-7';
+import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261206-7';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261206-7';
+import { formatDate } from '../core/time.js?v=20261206-7';
+import { illustration } from './illustrations.js?v=20261206-7';
+import { glyph } from './visuals.js?v=20261206-7';
+import { avatarSvg } from './avatar-svg.js?v=20261206-7';
+import { identityMark, identityVars } from './party-identity.js?v=20261206-7';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261206-7';
+import { hallView } from './hall-view.js?v=20261206-7';
+import { renderLogoCatalog } from './logo-catalog.js?v=20261206-7';
+import { esc, signed } from './charts.js?v=20261206-7';
+import { renderWeeklyPaper } from './weekly-paper.js?v=20261206-7';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261206-7';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -233,11 +233,11 @@ function accountView(account = {}) {
     </div>${legalLinks()}`;
   const rows = (account.saves ?? []).map(save => `<article class="slot-row ${save.slot === account.currentSlot ? 'is-current' : ''}"><div><strong>${esc(save.name || save.meta?.player || 'Carriera')}</strong><span>${esc(save.meta?.role ?? 'Senza incarico')} · ${esc(save.meta?.party ?? '')}${save.meta?.difficulty ? ` · ${esc(save.meta.difficulty)}` : ''}</span><small>Settimana ${esc(save.meta?.week ?? '—')} · ${esc(save.meta?.gameDate ? formatDate(save.meta.gameDate) : '')} · online dal ${esc(when(save.updatedAt))} · revisione ${esc(save.revision)}</small></div><button class="primary-button" data-cloud-load="${esc(save.slot)}">Carica</button><button class="secondary-button" data-history-open="${esc(save.slot)}" aria-expanded="${account.history?.slot === save.slot}">Versioni precedenti</button><button class="icon-text-button" data-cloud-delete="${esc(save.slot)}" aria-label="Elimina online ${esc(save.name || 'carriera')}">${glyph('alert', 15)} Elimina</button></article>${historyList(account, save.slot)}`).join('');
   const conflicts = (account.conflicts ?? (account.conflict ? [account.conflict] : [])).map(conflictCard).join('');
-  return `<h2>Account e salvataggi online</h2><p class="section-subtitle">Connesso come <strong>${esc(account.user.username)}</strong>. Ogni salvataggio nel browser viene messo in coda e sincronizzato quando è possibile${account.lastSync ? ` · ultima sincronizzazione ${esc(when(account.lastSync))}` : ''}.</p>
+  return `<h2>Account e salvataggi online</h2><p class="section-subtitle">Connesso come <strong>${esc(account.user.username)}</strong>. Le carriere collegate a questo account vengono sincronizzate quando è possibile; quelle solo su questo dispositivo restano qui finché non le porti online${account.lastSync ? ` · ultima sincronizzazione ${esc(when(account.lastSync))}` : ''}.</p>
     ${note}<section class="acct-section" data-acct="sync"><h3 class="acct-h">${glyph('globe', 16)} Sincronizzazione</h3>${syncStatusLine(account.sync)}${conflicts}${conflicts ? '' : isolationCard(account.sync)}
     <div class="setting-actions"><button class="primary-button" data-account-action="sync" ${account.busy ? 'disabled' : ''}>${account.busy === 'sync' ? 'Sincronizzazione…' : 'Salva ora online'}</button><button class="secondary-button" data-account-action="refresh">Aggiorna elenco</button><button class="secondary-button" data-account-action="logout">Esci</button></div>
     </section>
-    <section class="acct-section" data-acct="saves"><h3 class="acct-h">${glyph('book', 16)} Salvataggi online</h3><div class="slot-list">${rows || '<p class="quiet-copy">Nessuna carriera salvata online: la carriera in corso comparirà qui quando la colleghi a questo account.</p>'}</div></section>
+    <section class="acct-section" data-acct="saves"><h3 class="acct-h">${glyph('book', 16)} Salvataggi online</h3><div class="slot-list">${rows || '<p class="quiet-copy">Nessuna carriera online su questo account. Le nuove carriere create dopo l’accesso vengono salvate online da sole; una carriera già presente qui si porta online con «Salva ora online».</p>'}</div></section>
     <section class="acct-section" data-acct="email"><h3 class="acct-h">${glyph('users', 16)} Email e recupero della password</h3>${emailSection(account)}</section>
     <section class="acct-section acct-danger" data-acct="danger"><h3 class="acct-h">${glyph('alert', 16)} Zona pericolosa</h3><details class="account-delete" data-remember="account-delete"><summary>Elimina il mio account</summary>
       <p class="parliament-note">Vengono eliminati subito l’account, le carriere salvate online con le loro versioni precedenti, l’email e le sessioni aperte. Non si può annullare. Le partite salvate in questo browser restano sul dispositivo: si eliminano dal menu Carica partita.</p>
