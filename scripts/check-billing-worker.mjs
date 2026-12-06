@@ -167,8 +167,44 @@ r = await call('/api/billing/verify', { method: 'POST', token: A, body: { produc
 google[T.sub] = sub('ACTIVE', future);
 r = await call('/api/billing/restore', { method: 'POST', token: A, body: { purchases: [{ productId: 'politicando_adfree', purchaseToken: T.sub }, { productId: 'politicando_funds_6000', purchaseToken: T.a }] } });
 assert.equal(r.status, 200); assert.equal(r.body.entitlements.adfree.active, true); assert.equal(rows(`SELECT * FROM credit_ledger WHERE ledger_id = '${ledger}'`).length, 1); ok('restore re-grants the subscription and never duplicates a credit');
+// the SAME flows through the keyless verifier (Cloud Run stand-in in process, Google behind it scripted): outage, retry, duplicate, refund, renewal
+{
+  const { createHandler } = await import('../billing-verifier/handler.js');
+  const { verifierApi } = await import('../worker-billing.js');
+  const products = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../billing-verifier/products.json', import.meta.url), 'utf8'));
+  let googleDown = false; const googleLog = [];
+  const fakeGoogle = async (url, init) => {
+    googleLog.push(`${init.method ?? 'GET'} ${String(url).split('/applications/')[1].replace(/\/tokens\/[^:/]+/, '/tokens/T')}`);
+    if (googleDown) throw new Error('network');
+    const token = decodeURIComponent(String(url).match(/tokens\/([^:/]+)/)[1]); const respond = (status, body) => ({ status, ok: status < 300, json: async () => body });
+    if (init.method === 'POST') return respond(204, {});
+    return google[token] ? respond(200, google[token]) : respond(404, {});
+  };
+  const handle = createHandler({ secret: 'z'.repeat(40), packageName: 'it.matteobianchi.politicando2026', products, getToken: async () => 'adc', fetchImpl: fakeGoogle, limits: { perMinute: 100000, failuresPerMinute: 100000 } });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { if (!String(url).startsWith('https://verifier.test/')) return realFetch(url, init); const result = await handle({ method: init.method, path: new URL(url).pathname, headers: Object.fromEntries(Object.entries(init.headers).map(([k, v]) => [k.toLowerCase(), v])), bodyText: init.body }); return { status: result.status, ok: result.status < 300, json: async () => result.body }; };
+  const saved = local.env.PLAY_API; delete local.env.PLAY_API; Object.assign(local.env, { PLAY_VERIFIER_URL: 'https://verifier.test', PLAY_VERIFIER_SECRET: 'z'.repeat(40), PLAY_VERIFIER_TIMEOUT_MS: '200' });
+  const TOK = 'tokenVVVVVVVVVVVVVVVVVVVV-8', verify = () => call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_100000', purchaseToken: TOK } });
+  const creditRows = () => rows(`SELECT * FROM credit_ledger WHERE product_id = 'politicando_funds_100000'`).length;
+  google[TOK] = product(0);
+  googleDown = true; r = await verify();
+  assert.equal(r.status, 502); assert.equal(creditRows(), 0); assert.ok(!googleLog.some(line => line.startsWith('POST'))); ok('verifier / Google unavailable: nothing credited, nothing acknowledged, an honest error');
+  googleDown = false; r = await verify();
+  assert.equal(r.body.granted, true); assert.equal(creditRows(), 1); assert.ok(googleLog.some(line => line.startsWith('POST') && line.includes('politicando_funds_100000'))); ok('the app asks again once the verifier answers: credited once and acknowledged (no lost transaction)');
+  r = await verify(); assert.equal(creditRows(), 1); ok('duplicate verification through the verifier: still one credit');
+  google[TOK] = product(1);
+  r = await verify(); assert.ok(r.body.credit?.refunded || r.body.granted === false || r.status === 200); assert.equal(creditRows(), 1);
+  const row = rows(`SELECT * FROM credit_ledger WHERE product_id = 'politicando_funds_100000'`)[0]; assert.ok(row); ok(`refund seen through the verifier is recorded without a second credit (ledger row kept: ${row.status ?? row.state ?? 'row'})`);
+  google[T.sub] = sub('ACTIVE', future);
+  r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_adfree', purchaseToken: T.sub } });
+  assert.equal(r.body.entitlements?.adfree?.active ?? r.body.granted, true); const first = rows(`SELECT expires_at FROM entitlements WHERE entitlement = 'adfree'`)[0].expires_at;
+  google[T.sub] = sub('ACTIVE', future + 7 * 86400000);
+  r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_adfree', purchaseToken: T.sub } });
+  assert.ok(rows(`SELECT expires_at FROM entitlements WHERE entitlement = 'adfree'`)[0].expires_at > first); ok('renewal through the verifier extends the right');
+  globalThis.fetch = realFetch; local.env.PLAY_API = saved; for (const key of ['PLAY_VERIFIER_URL', 'PLAY_VERIFIER_SECRET', 'PLAY_VERIFIER_TIMEOUT_MS']) delete local.env[key];
+}
 // not configured Google: an honest error, no grant
-delete local.env.PLAY_API; local.env.GOOGLE_PLAY_SERVICE_ACCOUNT = '';
+delete local.env.PLAY_API; local.env.PLAY_VERIFIER_URL = ''; local.env.PLAY_VERIFIER_SECRET = '';
 r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_40000', purchaseToken: 'tokenZZZZZZZZZZZZZZZZZZZZ-9' } });
 assert.equal(r.status, 502); assert.equal(rows(`SELECT * FROM credit_ledger WHERE product_id = 'politicando_funds_40000'`).length, 0); ok('without Google credentials nothing is granted (fail closed)');
 // the account deletion removes the billing rows

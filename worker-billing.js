@@ -7,18 +7,18 @@
 //
 // Configuration (never in the repository):
 //   BILLING_PURCHASES_ENABLED  variable, FAIL CLOSED: purchases are possible only when it is exactly "true". Server side only: the client cannot change it.
-//   GOOGLE_PLAY_SERVICE_ACCOUNT  SECRET: the JSON key of the service account that may call the Google Play Developer API.
-//   GOOGLE_PLAY_PACKAGE        variable: the package name of the app (default it.matteobianchi.politicando2026, the Android applicationId).
+//   PLAY_VERIFIER_URL          variable: https address of the Cloud Run verifier (billing-verifier/). PLAY_VERIFIER_SECRET  SECRET: the HMAC secret shared with it (32+ characters). No Google key anywhere.
+//   GOOGLE_PLAY_PACKAGE        variable: the package name the RTDN messages must carry (default it.matteobianchi.politicando2026). The verifier has its own PLAY_PACKAGE, never taken from a request.
 //   RTDN_AUDIENCE, RTDN_SERVICE_ACCOUNT  variables: audience and e-mail of the Pub/Sub push subscription (its OIDC token is checked against both).
 // Tokens: a purchase token is NEVER stored or logged: only its SHA-256 hash is (it identifies the purchase and cannot be used to call Google). A token belongs to ONE account.
 // Funds: the credit is written to credit_ledger (one row per purchase, UNIQUE token_hash) as `pending`; the game applies it to a career, saves, and only then confirms (`delivered`). A refund of a
 // credit not yet delivered cancels it; a refund of one already delivered subtracts nothing (the funds may have been spent or transferred): it is only flagged (refunded_at).
 import { PRODUCTS, KIND, getProduct, entitlementsOfProduct, fundsLedgerId, APPLE_BUNDLE_ID, STORE_APPLE, resolveStoreProduct, logicalBasePlan } from './src/data/billing-catalog.js';
+import { signRequest } from './billing-verifier/signature.js';
 import { APPLE_APP_ID, appleAccountToken, appleHash, appleKeyOf, appleConfigured, authoritative, checkTransaction, normalizeApple, verifyAppleJws } from './worker-billing-apple.js';
 
 const STORE = 'google';
 const DEFAULT_PACKAGE = 'it.matteobianchi.politicando2026';   // the ANDROID applicationId (android/app/build.gradle); the iOS bundle id is another one
-const API = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications';
 const TOKEN_RE = /^[\w.\-~:=\/+]{20,2048}$/;
 const SKU_RE = /^[a-z0-9_]{3,80}$/;
 const DAY_MS = 86_400_000;
@@ -47,36 +47,40 @@ const b64url = input => { const bytes = typeof input === 'string' ? encoder.enco
 const fromB64url = text => Uint8Array.from(atob(String(text).replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(String(text).length / 4) * 4, '=')), char => char.charCodeAt(0));
 
 // ---------- Google Play Developer API (a hook, env.PLAY_API, replaces it in tests: a string variable can never be a function in production) ----------
-let accessCache = null;
-async function accessToken(env) {
-  if (accessCache && accessCache.until > Date.now() + 60_000) return accessCache.token;
-  let key;
-  try { key = JSON.parse(env.GOOGLE_PLAY_SERVICE_ACCOUNT ?? ''); } catch { throw Object.assign(new Error('Service account non configurato.'), { code: 'not-configured' }); }
-  if (!key?.client_email || !key?.private_key) throw Object.assign(new Error('Service account non configurato.'), { code: 'not-configured' });
-  const now = Math.floor(Date.now() / 1000);
-  const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' })), claims = b64url(JSON.stringify({ iss: key.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3300 }));
-  const pem = String(key.private_key).replace(/-----[A-Z ]+-----|\s/g, '');
-  const imported = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), char => char.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
-  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', imported, encoder.encode(`${head}.${claims}`));
-  const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${head}.${claims}.${b64url(signature)}` }) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.access_token) throw Object.assign(new Error('Autorizzazione Google Play non riuscita.'), { code: 'google-auth' });
-  accessCache = { token: data.access_token, until: Date.now() + (Number(data.expires_in) || 3000) * 1000 };
-  return accessCache.token;
-}
-async function playFetch(env, path, init = {}) {
-  const token = await accessToken(env);
-  const response = await fetch(`${API}/${env.GOOGLE_PLAY_PACKAGE || DEFAULT_PACKAGE}/${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
-  if (response.status === 404 || response.status === 410) throw Object.assign(new Error('Acquisto non trovato.'), { code: 'not-found' });
-  if (!response.ok) throw Object.assign(new Error('Google Play non ha risposto.'), { code: 'google-error' });
-  return response.status === 204 ? {} : response.json().catch(() => ({}));
+// The Worker holds NO Google credential. Every question about a purchase goes to the Cloud Run verifier (billing-verifier/), which reaches Google with its own service account (no key file anywhere).
+// Each request is signed (HMAC, timestamp, nonce: billing-verifier/signature.js). The verifier answers what Google says; this Worker decides, credits and records. A timeout or an outage is an error
+// ("not verified"): nothing is credited, the purchase stays unacknowledged at Google and the app asks again (restore / verify), so no transaction is lost.
+const VERIFIER_RETRIES = 1;
+const verifierTimeout = env => Math.min(30_000, Math.max(50, Number(env.PLAY_VERIFIER_TIMEOUT_MS) || 10_000));
+const verifierBase = env => { const url = String(env.PLAY_VERIFIER_URL ?? ''); return /^https:\/\/[a-z0-9.-]+$/i.test(url.replace(/\/+$/, '')) && String(env.PLAY_VERIFIER_SECRET ?? '').length >= 32 ? url.replace(/\/+$/, '') : null; };
+async function verifierCall(env, path, payload) {
+  const base = verifierBase(env);
+  if (!base) throw Object.assign(new Error('Verificatore non configurato.'), { code: 'not-configured' });
+  const bodyText = JSON.stringify(payload);
+  for (let attempt = 0; ; attempt += 1) {
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), verifierTimeout(env));
+    try {
+      const headers = { 'content-type': 'application/json', ...(await signRequest(env.PLAY_VERIFIER_SECRET, { method: 'POST', path, bodyText })) };   // a fresh nonce on every attempt
+      const response = await fetch(`${base}${path}`, { method: 'POST', headers, body: bodyText, signal: controller.signal, redirect: 'manual' });
+      if (response.status === 404) throw Object.assign(new Error('Acquisto non trovato.'), { code: 'not-found' });
+      if (response.status === 503 && attempt < VERIFIER_RETRIES) continue;
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data?.ok !== true) throw Object.assign(new Error('Google Play non ha risposto.'), { code: response.status === 401 ? 'verifier-auth' : 'google-error' });
+      return data.data ?? {};
+    } catch (error) {
+      if (error?.code) throw error;
+      if (attempt < VERIFIER_RETRIES) continue;
+      throw Object.assign(new Error('Verificatore non raggiungibile.'), { code: 'google-error' });
+    } finally { clearTimeout(timer); }
+  }
 }
 const realApi = env => ({
-  product: (sku, token) => playFetch(env, `purchases/products/${encodeURIComponent(sku)}/tokens/${encodeURIComponent(token)}`),
-  subscription: token => playFetch(env, `purchases/subscriptionsv2/tokens/${encodeURIComponent(token)}`),
-  acknowledgeProduct: (sku, token) => playFetch(env, `purchases/products/${encodeURIComponent(sku)}/tokens/${encodeURIComponent(token)}:acknowledge`, { method: 'POST', body: '{}' }),
-  acknowledgeSubscription: (sku, token) => playFetch(env, `purchases/subscriptions/${encodeURIComponent(sku)}/tokens/${encodeURIComponent(token)}:acknowledge`, { method: 'POST', body: '{}' })
+  product: (sku, token) => verifierCall(env, '/v1/product', { sku, token }),
+  subscription: token => verifierCall(env, '/v1/subscription', { token }),
+  acknowledgeProduct: (sku, token) => verifierCall(env, '/v1/ack-product', { sku, token }),
+  acknowledgeSubscription: (sku, token) => verifierCall(env, '/v1/ack-subscription', { sku, token })
 });
+export { realApi as verifierApi };
 export const playApi = env => env.PLAY_API ?? realApi(env);
 
 // What Google says about a purchase, reduced to what the Worker decides on. state: PURCHASED | PENDING | CANCELED (voided / refunded) | ACTIVE-like states for subscriptions are mapped to
