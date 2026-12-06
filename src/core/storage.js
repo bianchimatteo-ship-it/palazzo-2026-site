@@ -1,4 +1,4 @@
-import { createTier } from './tiered-storage.js?v=20261206-4';
+import { createTier } from './tiered-storage.js?v=20261206-5';
 const STORAGE_KEY = 'palazzo-2026.career.v1';
 const BACKUP_KEY = `${STORAGE_KEY}.backup`;
 const HISTORY_KEY = `${STORAGE_KEY}.history`;
@@ -224,14 +224,31 @@ function backupLocked(payload, reason) {
   catch { archiveSnapshot(rawPayload, reason, entry.savedAt); return false; }
   // The copy that the new backup replaces goes to the history of recoveries — but a save is a click: rewriting the whole history (hundreds of kilobytes, compressed and pruned) on every click made each one wait
   // about a second on a phone. The backup itself is renewed at every save; the history keeps an older version at most once in a while (`ARCHIVE_EVERY_MS`), always the first one of a session.
-  if (previous && !samePayload(previous.state, incoming) && historyDue()) archiveSnapshot(previous.state, 'backup-precedente', previous.savedAt ?? undefined);
+  if (previous && !samePayload(previous.state, incoming) && historyDue()) deferArchive(payloadText(previous.state), previous.savedAt ?? undefined);
   return true;
+}
+// The history is written compressed (hundreds of kilobytes through a JavaScript compressor: on a phone it was the largest part of the first «Chiudi settimana» after a pause). It is a recovery aid, never needed
+// to finish the click: when the app gives a scheduler (the page does, after the paint) the entry is written a moment later, under the write lock of its own; without one (tests, scripts) it is written at once, as always.
+// The pending entries are written at once when the page is hidden or closed (`flushArchives`).
+let archiveScheduler = null;
+const pendingArchives = [];
+export const setArchiveScheduler = scheduler => { archiveScheduler = typeof scheduler === 'function' ? scheduler : null; };
+export function flushArchives() {
+  while (pendingArchives.length) {
+    const item = pendingArchives.shift();
+    try { withWriteLock(() => archiveSnapshot(item.text, 'backup-precedente', item.savedAt)); } catch { /* a recovery aid: the backup itself is already written */ }
+  }
+}
+function deferArchive(text, savedAt) {
+  if (!archiveScheduler) { archiveSnapshot(text, 'backup-precedente', savedAt); return; }
+  pendingArchives.push({ text, savedAt });
+  if (pendingArchives.length === 1) { try { archiveScheduler(flushArchives); } catch { flushArchives(); } }
 }
 const ARCHIVE_EVERY_MS = 90000;
 let lastArchiveAt = 0;
 const historyDue = () => { const now = Date.now(); if (now - lastArchiveAt < ARCHIVE_EVERY_MS) return false; lastArchiveAt = now; return true; };
-function nextRevision(state) {
-  return allSaveCandidates().filter(item => careerIdOf(item.state) === careerIdOf(state)).reduce((max, item) => Math.max(max, revisionOf(item.state)), revisionOf(state)) + 1;
+function nextRevision(state, candidates = allSaveCandidates()) {
+  return candidates.filter(item => careerIdOf(item.state) === careerIdOf(state)).reduce((max, item) => Math.max(max, revisionOf(item.state)), revisionOf(state)) + 1;
 }
 // Every key of the browser's storage that holds a slot, listed or not (a storage that cannot list its keys is read through the slot index: its slots are saves of the career like any other, and a copy of the career that has gone further must be found).
 const canScan = () => typeof localStorage.key === 'function' && Number.isFinite(localStorage.length);
@@ -359,7 +376,7 @@ export const storage = {
         archiveSnapshot(state, 'conflitto-carriera-diversa');
         throw new Error('La carriera persistita è cambiata in un’altra scheda; ricaricala prima di salvare.');
       }
-      const revision = Math.max(nextRevision(state), baseRevision + 1);
+      const revision = Math.max(nextRevision(state, candidates), baseRevision + 1);   // (the candidates read a moment ago, under the same lock: not read and parsed a second time)
       const savedState = { ...state, saveMeta: { ...(state.saveMeta ?? {}), careerId, revision, switchFromCareerId: null, switchIntent: null } };
       const raw = JSON.stringify(savedState);
       textScope.set(savedState, raw);

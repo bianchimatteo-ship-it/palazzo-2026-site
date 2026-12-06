@@ -108,3 +108,49 @@ Come si legge: una distribuzione di produzione riscrive le variabili dichiarate 
 **Configurazione Cloudflare**: sul Worker TEST risultano solo `TEST_ACCESS_PASSWORD`, `TEST_SITE_PASSWORD`, `TRANSLATE_API_KEY` (nessun segreto Google/RTDN/Apple: gli acquisti reali non sono provabili su TEST). L'elenco dei segreti di Production non è stato letto (operazione non autorizzata in questa sessione): da verificare a mano i nomi `GOOGLE_PLAY_SERVICE_ACCOUNT`, `GOOGLE_PLAY_PACKAGE`, `RTDN_AUDIENCE`, `RTDN_SERVICE_ACCOUNT`, `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_PRIVATE_KEY` e `BILLING_PURCHASES_ENABLED`.
 
 **Prove reali ancora mancanti**: acquisto, rinnovo, rimborso, Ask to Buy e RTDN/notifiche Apple con account di prova su Play Console e App Store Connect.
+
+## Prezzi del Negozio: controllo e IVA (6/12/2026)
+
+**Cosa fa il client.** Il Negozio mostra soltanto `formattedPrice` restituito da Google Play (`ProductDetails`, per i piani Ad-Free quello della fase di prezzo del piano base). Nessuna IVA, conversione o maggiorazione viene aggiunta nel codice (`src/ui/shop-view.js`, `priceBlock`: stampa la stringa dello store o niente). Senza prezzo valido il prodotto non è acquistabile. Il plugin passa anche `priceMicros` e la valuta (`priceCurrencyCode`), solo per verifica.
+
+**Prezzi attesi** (da confrontare con ciò che Google Play restituisce a un tester italiano: ID, `formattedPrice`, valuta `EUR`, `priceMicros`):
+
+| Prodotto | ID | Prezzo atteso | `priceMicros` atteso |
+|---|---|---|---|
+| Ad-Free settimanale | `politicando_adfree` / base plan `weekly` (`weekly-vs` in Console) | 0,69 € | 690000 |
+| Ad-Free mensile | `politicando_adfree` / `monthly` | 1,49 € | 1490000 |
+| Ad-Free 6 mesi | `politicando_adfree` / `six-months` | 4,99 € | 4990000 |
+| Ad-Free annuale | `politicando_adfree` / `yearly` | 8,99 € | 8990000 |
+| Fondi 6.000 | `politicando_funds_6000` | 0,99 € | 990000 |
+| Fondi 15.000 | `politicando_funds_15000` | 1,99 € | 1990000 |
+| Fondi 40.000 | `politicando_funds_40000` | 3,99 € | 3990000 |
+| Fondi 100.000 | `politicando_funds_100000` | 6,99 € | 6990000 |
+| Archivio Plus | `politicando_archive_plus` | 1,49 € | 1490000 |
+| Guardaroba presidenziale | `politicando_wardrobe_presidential` | 1,99 € | 1990000 |
+| Accessori | `politicando_accessories` | 0,99 € | 990000 |
+| Pacchetto presidenziale | `politicando_presidential_bundle` | 2,49 € | 2490000 |
+
+**Non verificabile da qui:** i prezzi realmente restituiti da Google Play e le impostazioni fiscali di Play Console (nessun accesso alla Console né a un dispositivo con Play Store). Se un prezzo italiano risulta più alto di quello atteso, **la correzione va fatta in Play Console, mai nel codice**: Monetizza → Prodotti → Prodotti in-app (o Abbonamenti → piano base) → «Gestisci prezzi» → «Modifica i prezzi locali»; per l'Italia controllare il prezzo locale impostato e, nella finestra «Imposta prezzo», l'opzione «Il prezzo predefinito include le imposte» (Italia: i prezzi al pubblico sono IVA inclusa). Se l'opzione non è attiva, Google aggiunge l'IVA al prezzo base e il cliente italiano vede un importo superiore (per esempio 1,21 € invece di 0,99 €): va attivata, oppure vanno impostati a mano i prezzi locali. Sono modifiche del proprietario; il gioco continuerà a mostrare quel che Google restituisce.
+
+## Annunci Appodeal: caricamento anticipato (6/12/2026)
+
+- **Prima:** l'SDK partiva (consenso → init) solo alla prima richiesta di banner, che aspettava al massimo 6 s (timeout nativo) e, se falliva, riprovava dopo 30 s.
+- **Ora:** subito dopo il consenso GDPR e l'inizializzazione (`adapter.warmUp`, avviato all'apertura dell'app e a ogni nuova configurazione) vengono richiesti banner, MREC, interstitial e rewarded, una sola richiesta per formato (il plugin Android ha il nuovo `preload`; per l'MREC una sola richiesta in volo). Con Ad-Free attivo non si richiede nessun formato automatico (resta il rewarded, scelto dal giocatore). Quando un annuncio arriva in ritardo, l'evento nativo `adLoaded` toglie la pausa del tentativo e il gioco lo mostra subito; la pausa dopo un tentativo fallito scende da 30 a 12 s.
+- **MREC:** oltre a Notizie, Archivio e Finanze, anche Sondaggi, Risultati e Parlamento (pagine di sola lettura; una pagina ha il banner O l'MREC, mai entrambi; nessuno spazio vuoto: lo spazio si apre solo se l'annuncio è pronto).
+- **Log (logcat `PolitAppodeal`):** consenso mancante, SDK non inizializzato, errore di rete (dispositivo offline), no-fill, nessuna risposta in tempo, pronto. Appodeal non espone un errore di rete separato dal no-fill: la distinzione usa lo stato online del dispositivo.
+- **Invariati:** banner solo nelle pagine autorizzate, interstitial ogni 5–7 settimane, rewarded solo volontari, Ad-Free spegne tutto l'automatico. Su iOS il plugin non ha ancora `preload` (la chiamata fallisce senza effetti e l'MREC resta a richiesta).
+- **Non garantito:** il caricamento dipende dall'inventario di Appodeal; senza inventario non si mostra nulla e non si simula nulla. Verifica su dispositivo e impression nel dashboard: non fatte.
+
+## «Chiudi settimana»: dove andava il tempo (6/12/2026)
+
+Misure in Chrome (headless, stessa carriera, 6 chiusure ripetute dallo stesso salvataggio; la prima di ogni sessione e le altre):
+
+| Carriera | Prima (media) | Dopo (media) |
+|---|---|---|
+| 60 settimane giocate | 198,9 ms (86,5 la prima, ~221 le altre) | 80,2 ms (112,8 la prima, ~74 le altre) |
+| 12 settimane giocate | ~67 ms | ~61 ms |
+
+- **Collo di bottiglia reale:** ogni circa 90 secondi il salvataggio scriveva la cronologia di recupero (centinaia di KB compressi con un compressore JavaScript: ~128 ms su 216 nel profilo, a 60 settimane, e cresce con la carriera) dentro il click. Ora la scrittura avviene dopo il click (1,2 s dopo, e subito se la pagina viene nascosta o chiusa: `flushArchives`); senza scheduler (test, script) è sincrona come prima. Il backup e il salvataggio principale restano nel click.
+- **Copie profonde:** le copie del mondo, della società, della carriera e dello stato (`JSON.parse(JSON.stringify())` più volte a settimana) usano `jsonClone` (`src/core/json-clone.js`), identico per risultato e ordine delle chiavi, circa 3 volte più veloce.
+- **Altro:** la situazione del giocatore non è più ricalcolata per ogni attività nella Home (−7 ms nel disegno); la rilettura dei salvataggi candidati è condivisa.
+- **Invariato** (verificato): lo stato dopo 40–120 settimane con stesso seed e stesse scelte è byte per byte lo stesso prima e dopo (impronte SHA-256 su tre carriere), casualità, eventi, calendario e salvataggi inclusi. Test: `scripts/check-close-week-speed.mjs`.

@@ -268,8 +268,8 @@ class AppodealAdsPlugin : Plugin() {
             override fun onRewardedVideoExpired() { loaded["rewarded"] = false }
         })
         Appodeal.setMrecCallbacks(object : MrecCallbacks {
-            override fun onMrecLoaded(isPrecache: Boolean) { Log.d(TAG, "mrec LOADED (precache=$isPrecache)"); mrecLoaded = true; finishMrecWait(true) }
-            override fun onMrecFailedToLoad() { Log.d(TAG, "mrec LOAD FAILED (no ad from any network)"); mrecLoaded = false; finishMrecWait(false, "no-fill") }
+            override fun onMrecLoaded(isPrecache: Boolean) { Log.d(TAG, "mrec LOADED (precache=$isPrecache, waitingForIt=${mrecCall != null})"); mrecCaching = false; mrecLoaded = true; finishMrecWait(true); notifyListeners("adLoaded", obj("format" to "mrec")) }
+            override fun onMrecFailedToLoad() { Log.d(TAG, "mrec LOAD FAILED (no-fill: no ad from any network)"); mrecCaching = false; mrecLoaded = false; finishMrecWait(false, "no-fill") }
             override fun onMrecShown() { Log.d(TAG, "mrec SHOWN (the SDK counts the impression)") }
             override fun onMrecShowFailed() { Log.d(TAG, "mrec SHOW FAILED"); removeMrecView() }
             override fun onMrecClicked() {}
@@ -280,6 +280,7 @@ class AppodealAdsPlugin : Plugin() {
             override fun onBannerLoaded(height: Int, isPrecache: Boolean) {
                 Log.d(TAG, "banner LOADED (height ${height}dp, precache=$isPrecache, waitingForIt=${bannerCall != null})")
                 bannerContentHeightDp = height
+                notifyListeners("adLoaded", obj("format" to "banner"))
                 val waiting = bannerCall
                 if (waiting != null) attachAndShowBanner(waiting) else if (banner != null) notifyBannerHeight(height)
             }
@@ -300,6 +301,7 @@ class AppodealAdsPlugin : Plugin() {
     // (scroll: `visible` false hides it while the space is not completely on screen, so that it never sits over the top bar or the navigation); hideMrec takes it away. The view dies with the Activity.
     private var mrecView: com.appodeal.ads.MrecView? = null
     private var mrecLoaded = false
+    private var mrecCaching = false   // an ad request for the MREC is already in flight (preload or prepare): never a second one
     private var mrecCall: PluginCall? = null
     private var mrecWait: Runnable? = null
 
@@ -327,13 +329,44 @@ class AppodealAdsPlugin : Plugin() {
                     if (Appodeal.isLoaded(Appodeal.MREC)) { mrecLoaded = true; call.resolve(obj("ready" to true)); return@runOnUiThread }
                     mrecLoaded = false
                     mrecCall = call
-                    val timeout = Runnable { Log.d(TAG, "mrec: nothing loaded within ${BANNER_WAIT_MS} ms"); finishMrecWait(false, "timeout") }
+                    val timeout = Runnable { Log.d(TAG, "mrec: nothing loaded within ${BANNER_WAIT_MS} ms (timeout: slow network or no answer; the request stays open)"); finishMrecWait(false, "timeout") }
                     mrecWait = timeout
                     handler.postDelayed(timeout, BANNER_WAIT_MS)
-                    Appodeal.cache(a, Appodeal.MREC)
+                    if (!mrecCaching) { mrecCaching = true; Appodeal.cache(a, Appodeal.MREC) }
                 } catch (e: Throwable) { Log.e(TAG, "mrec prepare", e); finishMrecWait(false, "error") }
             }
         } catch (e: Throwable) { call.resolve(obj("ready" to false, "code" to "error")) }
+    }
+
+    // Anticipated loading, right after consent and initialisation: the banner and the MREC are asked BEFORE a page needs them, so the first one is already there. Answers at once (nothing waits for the ad):
+    // `loaded` says whether one is ready now; when it arrives later the game is told with the `adLoaded` event. One request at a time per format (the SDK's own cache for the banner, `mrecCaching` for the MREC).
+    @PluginMethod
+    fun preload(call: PluginCall) {
+        val a = activityOrNull()
+        val format = call.getString("format")
+        if (!sdkReady || a == null) { call.resolve(obj("requested" to false, "loaded" to false, "code" to "not-initialized")); return }
+        try {
+            a.runOnUiThread {
+                try {
+                    when (format) {
+                        "banner" -> {
+                            if (!Appodeal.isAutoCacheEnabled(Appodeal.BANNER)) Appodeal.setAutoCache(Appodeal.BANNER, true)
+                            val ready = Appodeal.isLoaded(Appodeal.BANNER)
+                            Log.d(TAG, "preload banner: loaded=$ready (the SDK caches it by itself)")
+                            call.resolve(obj("requested" to true, "loaded" to ready))
+                        }
+                        "mrec" -> {
+                            if (Appodeal.isLoaded(Appodeal.MREC)) { mrecLoaded = true; call.resolve(obj("requested" to false, "loaded" to true)); return@runOnUiThread }
+                            val fresh = !mrecCaching
+                            if (fresh) { mrecCaching = true; Appodeal.cache(a, Appodeal.MREC) }
+                            Log.d(TAG, "preload mrec: ${if (fresh) "requested" else "already in flight"}")
+                            call.resolve(obj("requested" to fresh, "loaded" to false))
+                        }
+                        else -> call.resolve(obj("requested" to false, "loaded" to false, "code" to "unsupported"))
+                    }
+                } catch (e: Throwable) { Log.e(TAG, "preload", e); call.resolve(obj("requested" to false, "loaded" to false, "code" to "error")) }
+            }
+        } catch (e: Throwable) { call.resolve(obj("requested" to false, "loaded" to false, "code" to "error")) }
     }
 
     @PluginMethod

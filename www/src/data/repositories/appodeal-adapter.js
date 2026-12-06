@@ -1,5 +1,5 @@
 // What this module does and why: docs/architettura-ricompense.md (§ appodeal-adapter.js).
-import { FORMATS, resolveAppodeal } from '../ads-config.js?v=20261206-4';
+import { FORMATS, resolveAppodeal } from '../ads-config.js?v=20261206-5';
 
 export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.AppodealAds ?? null, config = null } = {}) {
   let ids = config ?? resolveAppodeal(null, 'off');
@@ -33,6 +33,49 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
     return task;
   }
 
+  // ---- early loading: consent -> SDK -> banner, MREC, interstitial and rewarded asked BEFORE a page needs them (the first banner is then already there). One request per format at a time; the native side
+  // dedupes too. Why nothing is there is said in one line each (logcat «PolitAppodeal»): consent missing, SDK not initialised, network, no-fill (the networks had no ad), timeout, ready.
+  const trace = message => { try { plugin?.diagnostic?.({ message: String(message).slice(0, 200) })?.catch?.(() => {}); } catch { /* no plugin */ } };
+  const offline = () => globalThis.navigator?.onLine === false;
+  const reasonOf = code => (offline() ? 'errore di rete (dispositivo offline)' : code === 'no-fill' ? 'no-fill (nessun annuncio dalle reti)' : code === 'timeout' ? 'nessuna risposta in tempo (rete lenta)' : code === 'not-initialized' ? 'SDK non inizializzato' : code ? `errore (${code})` : 'sconosciuto');
+  const preloading = new Map(), preloadedAt = {};
+  const loadedListeners = new Set();
+  async function preload(format) {
+    if (!on(format) || !plugin?.preload || !(await isReady())) return false;
+    if (preloading.has(format)) return preloading.get(format);
+    const task = (async () => {
+      try {
+        const out = await plugin.preload({ format });
+        preloadedAt[format] = Date.now();
+        trace(out?.loaded ? `${format}: pronto` : out?.requested ? `${format}: richiesto, in caricamento` : `${format}: non richiesto (${reasonOf(out?.code)})`);
+        return out?.loaded === true;
+      } catch { trace(`${format}: precaricamento non disponibile su questa piattaforma`); return false; } finally { preloading.delete(format); }
+    })();
+    preloading.set(format, task);
+    return task;
+  }
+  let warming = null;
+  // `auto` false = Ad-Free: no automatic format is asked (the rewarded one stays: it is the player's choice).
+  function warmUp({ auto = true } = {}) {
+    if (warming) return warming;
+    warming = (async () => {
+      if (!usable()) { trace('precaricamento: annunci spenti o plugin assente'); return { ok: false, code: 'not-configured' }; }
+      const started = await start();
+      if (!started.ok) { trace(`precaricamento fermo: ${started.code === 'no-consent' ? 'consenso mancante' : started.code === 'not-configured' ? 'non configurato' : 'SDK non inizializzato'}`); return started; }
+      trace('SDK inizializzato dopo il consenso: precarico i formati');
+      const jobs = [];
+      if (auto && on('banner')) jobs.push(preload('banner'));
+      if (auto && on('mrec')) jobs.push(preload('mrec'));
+      if (auto && on('interstitial')) jobs.push(load('interstitial').then(ok => { trace(`interstitial: ${ok ? 'pronto' : 'non pronto (no-fill o timeout)'}`); return ok; }));
+      if (on('rewarded')) jobs.push(load('rewarded').then(ok => { trace(`rewarded: ${ok ? 'pronto' : 'non pronto (no-fill o timeout)'}`); return ok; }));
+      await Promise.allSettled(jobs);
+      return { ok: true };
+    })().finally(() => { warming = null; });
+    return warming;
+  }
+  // The SDK tells when a banner / MREC arrived later than the first answer: the game asks again at once instead of waiting for its retry pause.
+  try { plugin?.addListener?.('adLoaded', event => { for (const fn of loadedListeners) { try { fn(event?.format); } catch { /* a listener never breaks the adapter */ } } }); } catch { /* no plugin */ }
+
   const rewardedProvider = {
     kind: 'appodeal',
     async isReady() { return load('rewarded'); },
@@ -53,7 +96,7 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
     setConfig(next) { const changed = (next?.appKey ?? null) !== (ids.appKey ?? null) || next?.testing !== ids.testing; ids = next ?? resolveAppodeal(null, 'off'); if (changed) { initPromise = null; ready.clear(); } if (!ids.banner?.enabled && bannerShown) this.hideBanner().catch(() => {}); },
     // Why the ads are not there: 'not-configured' (off, no plugin, no key), 'no-consent', 'error', or ok when the SDK is started.
     async status() { if (!usable()) return { ok: false, code: 'not-configured' }; return start(); },
-    start,
+    start, warmUp, preload, onAdLoaded(fn) { loadedListeners.add(fn); return () => loadedListeners.delete(fn); },
     async showBanner({ margin = 0 } = {}) {
       if (bannerShown || !on('banner') || !(await isReady())) return false;
       try { const out = await plugin.showBanner({ margin }); bannerShown = out?.shown === true; return bannerShown; } catch { return false; }
@@ -68,7 +111,7 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
     async moveMrec(rect) { try { await plugin.moveMrec?.(rect); return true; } catch { return false; } },
     async hideMrec() { try { await plugin.hideMrec?.(); return true; } catch { return false; } },
     // a line for logcat (tag PolitAppodeal): why the game does or does not ask for an ad; never throws, never waits
-    trace(message) { try { plugin?.diagnostic?.({ message: String(message).slice(0, 200) })?.catch?.(() => {}); } catch { /* no plugin */ } },
+    trace,
     async showInterstitial() {
       if (!(await load('interstitial'))) return false;
       ready.delete('interstitial');

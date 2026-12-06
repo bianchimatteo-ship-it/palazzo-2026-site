@@ -1,12 +1,13 @@
-import { uniqueId } from './ids.js?v=20261206-4';
-import { identityOf } from './identity.js?v=20261206-4';
-import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261206-4';
-import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261206-4';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261206-4';
-import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261206-4';
-import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261206-4';
-import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261206-4';
-import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261206-4';
+import { jsonClone } from './json-clone.js?v=20261206-5';
+import { uniqueId } from './ids.js?v=20261206-5';
+import { identityOf } from './identity.js?v=20261206-5';
+import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261206-5';
+import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261206-5';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261206-5';
+import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261206-5';
+import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261206-5';
+import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261206-5';
+import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261206-5';
 export { houseEffect };
 
 // The political world: real parties whose poll figures, strategies, alliances and reactions are simulated.
@@ -19,7 +20,7 @@ const round1 = value => Math.round(value * 10) / 10;
 const round2 = value => Math.round(value * 100) / 100;
 // Forces outside the polls move by hundredths of a point: rounding them to 0.01 would erase the slow returns.
 const round4 = value => Math.round(value * 10000) / 10000;
-const copy = value => value == null ? value : JSON.parse(JSON.stringify(value));
+const copy = value => value == null ? value : jsonClone(value);
 const hash = value => [...String(value)].reduce((n, char) => (n * 31 + char.charCodeAt(0)) >>> 0, 2166136261) || 1;
 const HISTORY = 52;
 // Collocazione → left–right axis (−3 … +3): the documented classification of every real entity.

@@ -3,23 +3,24 @@
 // Chambers and their groups, the formation of the Government. Everything that happens is simulation: the real data are
 // the geography, the seats and the 2022 results the vote starts from; parties, coalitions, votes and seats of the game
 // are estimates of the game and never presented as real results.
-import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rules.js?v=20261206-4';
-import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261206-4';
-import { actualTurnout } from './electorate.js?v=20261206-4';
-import { uniqueId } from './ids.js?v=20261206-4';
-import { identityOf } from './identity.js?v=20261206-4';
-import { advanceDays, formatDate } from './time.js?v=20261206-4';
-import { axisOf, nationalShares } from './world-engine.js?v=20261206-4';
-import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261206-4';
-import { archiveGovernment, confidenceBallotMissing, voteGovernmentConfidence } from './parliament-engine.js?v=20261206-4';
-import { seededRandom } from './vote-engine.js?v=20261206-4';
-import { EUROPEAN_CONSTITUENCIES } from '../data/simulation/campaign-rules.js?v=20261206-4';
+import { jsonClone } from './json-clone.js?v=20261206-5';
+import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rules.js?v=20261206-5';
+import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261206-5';
+import { actualTurnout } from './electorate.js?v=20261206-5';
+import { uniqueId } from './ids.js?v=20261206-5';
+import { identityOf } from './identity.js?v=20261206-5';
+import { advanceDays, formatDate } from './time.js?v=20261206-5';
+import { axisOf, nationalShares } from './world-engine.js?v=20261206-5';
+import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261206-5';
+import { archiveGovernment, confidenceBallotMissing, voteGovernmentConfidence } from './parliament-engine.js?v=20261206-5';
+import { seededRandom } from './vote-engine.js?v=20261206-5';
+import { EUROPEAN_CONSTITUENCIES } from '../data/simulation/campaign-rules.js?v=20261206-5';
 
 const SIM = 'simulation';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 const round2 = value => Math.round(value * 100) / 100;
-const copy = value => value == null ? value : JSON.parse(JSON.stringify(value));
+const copy = value => value == null ? value : jsonClone(value);
 const hash = value => [...String(value)].reduce((n, char) => (Math.imul(n, 31) + char.charCodeAt(0)) >>> 0, 2166136261) || 1;
 const slug = text => String(text ?? '').normalize('NFD').replace(/\p{M}+/gu, '').toLocaleLowerCase('it-IT').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII', 'XXIV', 'XXV', 'XXVI', 'XXVII', 'XXVIII', 'XXIX', 'XXX'];

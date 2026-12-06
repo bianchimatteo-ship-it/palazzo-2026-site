@@ -3,7 +3,7 @@
 //   · Interstitial: only when the player closes a week (a natural pause), at most one every INTERSTITIAL.everyWeeks closed weeks, never within minGapMs of another interstitial or of a rewarded video, at most perDay a day,
 //     and never while an election, a campaign, the night, a scene or a vote is going on.
 //   · Rewarded video: always the player's choice (the button of the rewards page); this module only records the time it ended, to keep the interstitials away from it.
-import { BANNER_PAGES, INTERSTITIAL } from '../ads-config.js?v=20261206-4';
+import { BANNER_PAGES, INTERSTITIAL } from '../ads-config.js?v=20261206-5';
 
 const KEY = 'politicando.ads.v1';
 const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
@@ -14,7 +14,7 @@ export function interruptible(state) {
   return Boolean(state.night || state.scene || state.campaign || state.vote || state.floor || state.wizard || state.ui?.outcome);
 }
 
-export function createAdsManager({ adapter, autoAdsSuppressed = () => false, bannerDelayMs = 0, random = Math.random, mrecPages = [], mrecPolicy = { delayMs: 10_000, minGapMs: 90_000, maxSessionMs: 120_000, perDay: 20 }, storage = globalThis.localStorage, now = () => Date.now(), policy = INTERSTITIAL, pages = BANNER_PAGES, bannerMinGapMs = 0, bannerMaxSessionMs = Infinity, bannerOpTimeoutMs = 8_000, bannerRetryMs = 30_000, setTimer = (fn, ms) => globalThis.setTimeout(fn, ms), clearTimer = id => globalThis.clearTimeout(id) } = {}) {
+export function createAdsManager({ adapter, autoAdsSuppressed = () => false, bannerDelayMs = 0, random = Math.random, mrecPages = [], mrecPolicy = { delayMs: 10_000, minGapMs: 90_000, maxSessionMs: 120_000, perDay: 20 }, storage = globalThis.localStorage, now = () => Date.now(), policy = INTERSTITIAL, pages = BANNER_PAGES, bannerMinGapMs = 0, bannerMaxSessionMs = Infinity, bannerOpTimeoutMs = 8_000, bannerRetryMs = 12_000, setTimer = (fn, ms) => globalThis.setTimeout(fn, ms), clearTimer = id => globalThis.clearTimeout(id) } = {}) {
   // Storage availability is PROBED: a storage that throws (private mode, quota, blocked) means the persistent cooldown cannot be trusted, and the safe fallback below applies.
   let storageOk = true;
   const load = () => { try { const data = JSON.parse(storage?.getItem(KEY) ?? 'null'); return data && typeof data === 'object' ? data : {}; } catch { storageOk = false; return {}; } };
@@ -146,6 +146,9 @@ export function createAdsManager({ adapter, autoAdsSuppressed = () => false, ban
     } finally { mrec.busy = false; }
   };
   let mrecChain = Promise.resolve(false);
+  // An ad that arrived after the first answer (the provider said it later): the pause after a failed attempt is lifted, the next check shows it at once.
+  const loadedLater = format => { if (format === 'banner') failedAt = 0; else if (format === 'mrec') mrec.failedAt = 0; };
+  try { adapter?.onAdLoaded?.(loadedLater); } catch { /* an adapter without the event */ }
   // Calls land here one after the other. The chain NEVER stays rejected: a failure of one link cannot stop the next.
   let bannerChain = Promise.resolve(false);
   const enqueue = task => (bannerChain = bannerChain.then(async () => { try { return await task(); } catch { return false; } }));

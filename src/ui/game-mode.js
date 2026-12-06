@@ -1,42 +1,42 @@
-import { ringRow, ringTone } from './rings.js?v=20261206-4';
-import { invitedShows } from '../core/scene-engine.js?v=20261206-4';
-import { voteCatalog } from '../core/vote-engine.js?v=20261206-4';
-import { openVotesOf } from '../core/lawmaking-engine.js?v=20261206-4';
-import { floorBand } from './floor-view.js?v=20261206-4';
-import { endedHeadline } from './hall-view.js?v=20261206-4';
-import { activityFor, activityProblem, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261206-4';
-import { playerRoles } from '../core/roles.js?v=20261206-4';
-import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261206-4';
-import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261206-4';
-import { AREA_BY_ID, AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261206-4';
-import { memoryBalance, MEMORY_KINDS } from '../core/career-engine.js?v=20261206-4';
-import { careerLevelLabel } from '../data/regions.js?v=20261206-4';
-import { advanceDays, formatDate } from '../core/time.js?v=20261206-4';
-import { renderBarometerPanel } from './polls-mode.js?v=20261206-4';
-import { PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261206-4';
-import { politicalCrisis } from '../core/presidency-engine.js?v=20261206-4';
-import { candidacyAccess } from './campaign-mode.js?v=20261206-4';
-import { artTile, CATEGORY_VISUALS, EVENT_ICONS, glyph, officeIcon } from './visuals.js?v=20261206-4';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261206-4';
-import { societyMood } from '../core/society-engine.js?v=20261206-4';
-import { financeOutlook } from '../core/finance-engine.js?v=20261206-4';
-import { isPartyLeader, organOf } from '../core/organization-engine.js?v=20261206-4';
-import { renderCountryCard, renderTerritoryCard } from './society-mode.js?v=20261206-4';
-import { activeInstitutions, institutionLabel } from './local-mode.js?v=20261206-4';
-import { renderFinanceCard } from './finance-mode.js?v=20261206-4';
-import { renderStaffBand } from './staff-view.js?v=20261206-4';
-import { planAddButton } from './plan-view.js?v=20261206-4';
-import { renderContactsPanel, renderPartyCard } from './organization-mode.js?v=20261206-4';
-import { stateBadge, statusChip } from './charts.js?v=20261206-4';
-import { articleHtml, newsMedia, renderNewsroomTabs } from './news-view.js?v=20261206-4';
-import { relevantArticles } from '../core/news-engine.js?v=20261206-4';
-import { identityMark, kindChip } from './party-identity.js?v=20261206-4';
-import { illustration } from './illustrations.js?v=20261206-4';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261206-4';
-import { avatarOf } from '../core/avatar.js?v=20261206-4';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261206-4';
-import { regionPriorities } from '../core/society-engine.js?v=20261206-4';
-import { fundsOffer } from './funds-ad.js?v=20261206-4';
+import { ringRow, ringTone } from './rings.js?v=20261206-5';
+import { invitedShows } from '../core/scene-engine.js?v=20261206-5';
+import { voteCatalog } from '../core/vote-engine.js?v=20261206-5';
+import { openVotesOf } from '../core/lawmaking-engine.js?v=20261206-5';
+import { floorBand } from './floor-view.js?v=20261206-5';
+import { endedHeadline } from './hall-view.js?v=20261206-5';
+import { activityFor, activityProblem, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261206-5';
+import { playerRoles } from '../core/roles.js?v=20261206-5';
+import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261206-5';
+import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261206-5';
+import { AREA_BY_ID, AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261206-5';
+import { memoryBalance, MEMORY_KINDS } from '../core/career-engine.js?v=20261206-5';
+import { careerLevelLabel } from '../data/regions.js?v=20261206-5';
+import { advanceDays, formatDate } from '../core/time.js?v=20261206-5';
+import { renderBarometerPanel } from './polls-mode.js?v=20261206-5';
+import { PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261206-5';
+import { politicalCrisis } from '../core/presidency-engine.js?v=20261206-5';
+import { candidacyAccess } from './campaign-mode.js?v=20261206-5';
+import { artTile, CATEGORY_VISUALS, EVENT_ICONS, glyph, officeIcon } from './visuals.js?v=20261206-5';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261206-5';
+import { societyMood } from '../core/society-engine.js?v=20261206-5';
+import { financeOutlook } from '../core/finance-engine.js?v=20261206-5';
+import { isPartyLeader, organOf } from '../core/organization-engine.js?v=20261206-5';
+import { renderCountryCard, renderTerritoryCard } from './society-mode.js?v=20261206-5';
+import { activeInstitutions, institutionLabel } from './local-mode.js?v=20261206-5';
+import { renderFinanceCard } from './finance-mode.js?v=20261206-5';
+import { renderStaffBand } from './staff-view.js?v=20261206-5';
+import { planAddButton } from './plan-view.js?v=20261206-5';
+import { renderContactsPanel, renderPartyCard } from './organization-mode.js?v=20261206-5';
+import { stateBadge, statusChip } from './charts.js?v=20261206-5';
+import { articleHtml, newsMedia, renderNewsroomTabs } from './news-view.js?v=20261206-5';
+import { relevantArticles } from '../core/news-engine.js?v=20261206-5';
+import { identityMark, kindChip } from './party-identity.js?v=20261206-5';
+import { illustration } from './illustrations.js?v=20261206-5';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261206-5';
+import { avatarOf } from '../core/avatar.js?v=20261206-5';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261206-5';
+import { regionPriorities } from '../core/society-engine.js?v=20261206-5';
+import { fundsOffer } from './funds-ad.js?v=20261206-5';
 
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -187,9 +187,11 @@ function decisionsBand(state, expanded) {
   const game = state.game;
   return band('DECISIONI DELLA SETTIMANA', 'Da decidere', 'Ogni scelta mostra costo ed effetti; entro fine settimana, senza scelta, si applica quella indicata.', folded(renderInbox(state), 'hq-inbox-list', 'decisioni', game.inbox.length, 2, 'tutte le decisioni', expanded), { id: 'hq-inbox', className: 'hqc-decisions', extra: `<span class="hq-count" title="Decisioni in attesa">${game.inbox.length}</span>` });
 }
+// The situation of the player, worked out once for a drawing (gc is made anew for every drawing) and shared by every activity that asks whether it is available.
+const sitOf = gc => (gc.sit ??= situation(gc.ctx, gc.env));
 function activitiesBand(state, gc) {
   const game = state.game;
-  const available = game.flags?.president ? PRESIDENT_ACTIVITIES.length : WEEKLY_ACTIVITIES.filter(activity => !activityProblem(gc.ctx, gc.env, activity)).length;
+  const available = game.flags?.president ? PRESIDENT_ACTIVITIES.length : WEEKLY_ACTIVITIES.filter(activity => !activityProblem(gc.ctx, gc.env, activity, sitOf(gc))).length;
   return band('ATTIVITÀ DELLA SETTIMANA', 'Come usi i giorni', 'Territorio, media, partito, Parlamento: ogni attività costa giorni, fondi o capitale, ha effetti che restano e un rischio dichiarato.', planner(state, gc, { openLimit: 1 }), { id: 'hq-planner', className: 'hqc-activities', extra: `<span class="hq-count" title="Giorni e attività disponibili">${game.week.ap} giorni · ${available} attività</span>` });
 }
 // 4. What is coming: the elections in the calendar (the first is the one that matters most), deadlines, next goal.
@@ -353,9 +355,9 @@ function planner(state, gc, { openLimit = Infinity } = {}) {
   let opened = 0;
   const groups = Object.entries(ACTIVITY_CATEGORIES).map(([category, label]) => {
     // The activities of the local offices appear only to those who hold one (the others would see a long list of blocked ones).
-    const entries = WEEKLY_ACTIVITIES.filter(activity => activity.category === category && !(activity.local && activityProblem(ctx, env, activity))).map(base => {
+    const entries = WEEKLY_ACTIVITIES.filter(activity => activity.category === category && !(activity.local && activityProblem(ctx, env, activity, sitOf(gc)))).map(base => {
       const activity = activityFor(base, ctx.game);
-      const problem = activityProblem(ctx, env, activity);
+      const problem = activityProblem(ctx, env, activity, sitOf(gc));
       const target = activity.target && targets[activity.target]?.length ? `<select data-activity-target="${esc(activity.id)}" aria-label="Destinatario">${targets[activity.target].map(([id, text]) => `<option value="${esc(id)}">${esc(text)}</option>`).join('')}</select>` : '';
       return { problem, html: `<div class="hq-activity ${problem ? 'is-blocked' : ''}"><div class="hq-activity-copy"><strong>${esc(activity.label)}</strong><small>${esc(activity.detail)}</small><span><b>Effetti</b> ${esc(describeEffects(activity.effects) || 'vedi descrizione')}</span>${activity.requiresLabel ? `<span class="hq-req"><b>Serve</b> ${esc(activity.requiresLabel)}${activity.weekly === 1 ? ' Una volta a settimana.' : ''}</span>` : activity.weekly === 1 ? '<span class="hq-req"><b>Serve</b> Una volta a settimana.</span>' : ''}${activity.risk || activity.later ? `<span class="hq-risk"><b>Rischio</b> ${activity.risk ? `${Math.round(activity.risk.chance * 100)}%: ${esc(activity.risk.label.toLowerCase())}` : ''}${activity.later ? `${activity.risk ? ' · ' : ''}${esc((activity.later.hint ?? activity.later.label ?? 'conseguenze in arrivo').toLowerCase())}` : ''}</span>` : ''}</div><div class="hq-cost">${costChips(activity.cost)}</div><div class="hq-activity-action">${target}${activity.scene ? `<button class="primary-button${activity.scene === 'attivita' ? ' scene-take' : ''}" data-scene-start-kind="${esc(activity.scene)}"${activity.scene === 'attivita' ? ` data-scene-activity="${esc(activity.id)}"` : ''} ${problem ? 'disabled' : ''}>${esc(activity.button)}</button>` : ''}<button class="secondary-button" data-game-activity="${esc(activity.id)}" ${problem ? 'disabled' : ''}${activity.scene ? ' data-quick-scene' : ''}>${activity.scene ? esc(activity.quickButton) : 'Fai'}</button>${problem ? '' : planAddButton({ kind: 'activity', id: activity.id })}${problem ? `<em>${esc(problem)}</em>` : ''}</div></div>` };
     });
@@ -364,7 +366,7 @@ function planner(state, gc, { openLimit = Infinity } = {}) {
     const closed = entries.filter(entry => entry.problem);
     const rows = `${category === 'risorse' ? fundsOffer('attivita') : ''}${open || '<p class="quiet-copy hq-none">Nessuna attività disponibile in questa categoria adesso.</p>'}${closed.length ? `<details class="hq-blocked" data-remember="attivita-bloccate-${category}"><summary>${glyph('clock', 14)} Non disponibili ora (${closed.length}) <small>servono un ruolo, una finestra o altri giorni</small></summary>${closed.map(entry => entry.html).join('')}</details>` : ''}`;
     const visual = CATEGORY_VISUALS[category];
-    return `<details class="hq-category" data-remember="attivita-${category}" style="--cat:${visual.color}" ${(['territorio', 'media', 'partito'].includes(category) || (category === 'parlamento' && gc.sit.seat) || (category === 'elezioni' && game.elections.some(item => item.status === 'open'))) && opened++ < openLimit ? 'open' : ''}><summary><span class="cat-icon">${glyph(visual.icon, 16)}</span><span>${esc(label)}</span><small>${WEEKLY_ACTIVITIES.filter(activity => activity.category === category && !activityProblem(ctx, env, activity)).length} disponibili</small></summary>${rows}</details>`;
+    return `<details class="hq-category" data-remember="attivita-${category}" style="--cat:${visual.color}" ${(['territorio', 'media', 'partito'].includes(category) || (category === 'parlamento' && gc.sit.seat) || (category === 'elezioni' && game.elections.some(item => item.status === 'open'))) && opened++ < openLimit ? 'open' : ''}><summary><span class="cat-icon">${glyph(visual.icon, 16)}</span><span>${esc(label)}</span><small>${WEEKLY_ACTIVITIES.filter(activity => activity.category === category && !activityProblem(ctx, env, activity, sitOf(gc))).length} disponibili</small></summary>${rows}</details>`;
   }).join('');
   const campaignNote = state.campaign?.status === 'active' ? '<div class="hq-note">Sei in campagna elettorale: le attività sul territorio e sui media si decidono nella sezione Elezioni. Parlamento e decisioni restano disponibili.</div>' : '';
   return `${campaignNote}<div class="hq-planner">${groups}</div>`;
@@ -702,7 +704,7 @@ export function renderHeadquarters(state, options = {}) {
   const status = cardGroup([cards.elezioni, cards.relazioni, cards.carriera, cards.parlamento, cards.partito, cards.finanze], { key: 'aree', limit: 99, kicker: 'DOVE SEI', title: 'Consenso, relazioni e cariche', lead: 'Un riepilogo per area: apri la sezione per vedere i dettagli e agire.', noun: 'tutte le aree', className: 'hqc-status-head', expanded });
   const secondary = cardGroup([cards.paese, cards.territorio, cards.media, cards.memoria], { key: 'altre', limit: 99, kicker: 'ALTRE AREE', title: 'Paese, territorio, stampa e memoria', lead: 'Il contesto in cui si svolge la carriera.', noun: 'le altre aree', className: 'hqc-secondary-head', expanded });
   const game = state.game;
-  const free = game.flags?.president ? PRESIDENT_ACTIVITIES.length : WEEKLY_ACTIVITIES.filter(activity => !activityProblem(gc.ctx, gc.env, activity)).length;
+  const free = game.flags?.president ? PRESIDENT_ACTIVITIES.length : WEEKLY_ACTIVITIES.filter(activity => !activityProblem(gc.ctx, gc.env, activity, sitOf(gc))).length;
   const articles = newsBand(state);
   const goalsList = objectiveProgress(gc.ctx, gc.env).filter(item => item.available);
   const upcoming = upcomingElections(game)[0];

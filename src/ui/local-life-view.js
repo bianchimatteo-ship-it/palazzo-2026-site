@@ -1,10 +1,10 @@
 // The screens of the life of a mandate (core/local-life-engine.js): the strip of numbers at the top of the institution, the decisions of the role, the protests and the initiatives of the opposition (with the
 // answers), the objectives of the mandate and the dashboard of the consequences (what changed since the start, why, what decided it, what can still be done). Pure rendering from the state.
-import { DECISION_GROUPS, DOMAINS, INITIATIVES, PROTEST_SETTINGS, REVENUE_SOURCES } from '../data/simulation/local-life.js?v=20261206-4';
-import { ROLE_LABEL, dashboardOf, decisionsFor, euroOfPoints, initiativeResponses, initiativesOf, lifeOf, objectivesView, protestResponses, protestsOf, roleOf } from '../core/local-life-engine.js?v=20261206-4';
-import { renderProtestCard } from './protest-scene.js?v=20261206-4';
-import { esc, meter, num, signed } from './charts.js?v=20261206-4';
-import { glyph } from './visuals.js?v=20261206-4';
+import { DECISION_GROUPS, DOMAINS, INITIATIVES, PROTEST_SETTINGS, REVENUE_SOURCES } from '../data/simulation/local-life.js?v=20261206-5';
+import { ROLE_LABEL, dashboardOf, decisionsFor, euroOfPoints, initiativeResponses, initiativesOf, lifeOf, objectivesView, protestResponses, protestsOf, roleOf } from '../core/local-life-engine.js?v=20261206-5';
+import { renderProtestCard } from './protest-scene.js?v=20261206-5';
+import { esc, meter, num, signed } from './charts.js?v=20261206-5';
+import { glyph } from './visuals.js?v=20261206-5';
 
 const dateText = value => value ? new Date(`${value}T12:00:00Z`).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const euroText = value => value >= 1e6 ? `${(value / 1e6).toFixed(1).replace('.', ',')} milioni €` : `${Math.round(value / 1000).toLocaleString('it-IT')} mila €`;

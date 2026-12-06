@@ -12,7 +12,7 @@ let n = 0; const ok = name => { n++; console.log(`  ok  ${name}`); };
 // ---- configuration ----
 assert.deepEqual({ ...cfg.APPODEAL_BANNER }, { delayMs: 0, minGapMs: 75_000, maxSessionMs: 60_000 }); ok('banner: requested at once when the page opens (no delay), 75 s between sessions, 60 s at most');
 assert.ok(cfg.APPODEAL_BANNER_PAGES.length >= 5 && cfg.APPODEAL_BANNER_PAGES.includes('panoramica')); for (const page of cfg.APPODEAL_MREC_PAGES) assert.ok(!cfg.APPODEAL_BANNER_PAGES.includes(page), 'a page has the banner OR the MREC'); ok('the banner reaches more secondary pages; a page never carries both formats');
-assert.deepEqual([...cfg.APPODEAL_MREC_PAGES], ['notizie', 'archivio', 'finanze']); assert.ok(cfg.APPODEAL_MREC.delayMs === 0 && cfg.APPODEAL_MREC.minGapMs >= 60_000 && cfg.APPODEAL_MREC.perDay <= 30); ok('MREC only on Notizie, Archivio, Finanze, requested at once, with a pause and a daily ceiling');
+assert.deepEqual([...cfg.APPODEAL_MREC_PAGES], ['notizie', 'archivio', 'finanze', 'sondaggi', 'risultati', 'parlamento']); assert.ok(cfg.APPODEAL_MREC.delayMs === 0 && cfg.APPODEAL_MREC.minGapMs >= 60_000 && cfg.APPODEAL_MREC.perDay <= 30); ok('MREC only on Notizie, Archivio, Finanze, requested at once, with a pause and a daily ceiling');
 for (const platform of ['android', 'ios']) { const r = cfg.resolveAppodeal(null, 'test', platform); assert.equal(r.mrec.enabled, true); assert.equal(cfg.resolveAppodeal({ appodeal: { mrec: { enabled: false } } }, 'test', platform).mrec.enabled, false); assert.equal(cfg.resolveAppodeal(null, 'off', platform).mrec.enabled, false); } ok('MREC: on in test on both platforms, switchable off remotely, off when ads are off (no new placement id: the provider uses the app key)');
 
 // ---- the manager ----
@@ -72,4 +72,31 @@ if (sw) for (const needle of ['AppodealMRECView()', '@objc func prepareMrec', '@
 if (sw) assert.ok(/types: \[\.interstitial, \.rewardedVideo, \.banner, \.MREC\]/.test(sw) && sw.includes('setAutocache(false, types: .MREC)')); assert.ok(/prepareMrec\(\)[\s\S]*showMrec\(rect[\s\S]*moveMrec[\s\S]*hideMrec/.test(defs));
 assert.ok(!/NativeAd|AppodealNativeAd|APDNativeAd/.test(kt + (sw ?? '')), 'no Native ads');
 const app = await read('src/ui/app.js'); assert.ok(/mrecPages: APPODEAL_MREC_PAGES/.test(app) && /syncMrec/.test(app) && /data-mrec-slot/.test(app)); assert.ok(!/class="mrec-slot[^>]*>[^<]*<(?:img|a |button)/.test(app)); ok('both native plugins load, show, move and remove the MREC with the provider they already use (Appodeal); the page opens a plain empty space, never an HTML imitation of an ad; no Native Ads');
+
+// ---- early loading (warm-up): consent -> SDK -> formats asked before a page needs them; one request per format; reasons told apart ----
+{ const { createAppodealAdapter } = await mod('src/data/repositories/appodeal-adapter.js');
+  const make2 = (over = {}) => { const calls = [], logs = [], listeners = {};
+    const plugin = { async requestConsent() { calls.push('consent'); return over.consent ?? { canRequestAds: true, status: 'OBTAINED' }; }, async initialize() { calls.push('init'); return over.init ?? { ok: true }; },
+      async preload({ format }) { calls.push(`preload:${format}`); return over.preload ?? { requested: true, loaded: false }; }, async loadAd({ format }) { calls.push(`load:${format}`); return { ready: true }; },
+      async diagnostic({ message }) { logs.push(message); }, addListener(name, fn) { listeners[name] = fn; return Promise.resolve({ remove() {} }); } };
+    return { calls, logs, listeners, adapter: createAppodealAdapter({ plugin, config: cfg.resolveAppodeal(null, 'production') }) }; };
+  let t = make2(); await Promise.all([t.adapter.warmUp(), t.adapter.warmUp()]);
+  assert.deepEqual(t.calls.filter(c => c === 'consent' || c === 'init'), ['consent', 'init']); assert.ok(t.calls.indexOf('consent') < t.calls.indexOf('init') && t.calls.indexOf('init') < t.calls.indexOf('preload:banner'));
+  for (const f of ['preload:banner', 'preload:mrec', 'load:interstitial', 'load:rewarded']) assert.equal(t.calls.filter(c => c === f).length, 1, `${f} once`);
+  ok('warm-up: consent first, then the SDK, then banner, MREC, interstitial and rewarded — one request each even when called twice');
+  t = make2(); await t.adapter.warmUp({ auto: false }); assert.ok(!t.calls.some(c => c === 'preload:banner' || c === 'preload:mrec' || c === 'load:interstitial') && t.calls.includes('load:rewarded')); ok('Ad-Free: no automatic format is asked at start, the voluntary rewarded one still is');
+  t = make2({ consent: { canRequestAds: false, status: 'REQUIRED' } }); const r1 = await t.adapter.warmUp(); assert.equal(r1.code, 'no-consent'); assert.ok(!t.calls.includes('init') && !t.calls.some(c => c.startsWith('preload'))); assert.ok(t.logs.some(l => /consenso mancante/.test(l))); ok('no consent: no SDK, no request, and the log says «consenso mancante»');
+  t = make2({ init: { ok: false, code: 'error' } }); await t.adapter.warmUp(); assert.ok(t.logs.some(l => /SDK non inizializzato/.test(l))); assert.ok(!t.calls.some(c => c.startsWith('preload'))); ok('SDK not initialised: told apart in the log, nothing requested');
+  t = make2({ preload: { requested: false, loaded: false, code: 'no-fill' } }); await t.adapter.warmUp(); assert.ok(t.logs.some(l => /no-fill/.test(l))); ok('no-fill is logged as such (never presented as an error or as a guaranteed ad)');
+  t = make2({ preload: { requested: true, loaded: true } }); await t.adapter.warmUp(); assert.ok(t.logs.some(l => /banner: pronto/.test(l))); ok('an ad that is ready is logged as ready');
+  t = make2(); let heard = []; t.adapter.onAdLoaded(f => heard.push(f)); t.listeners.adLoaded({ format: 'banner' }); assert.deepEqual(heard, ['banner']); ok('the native adLoaded event reaches the game');
+  // the manager lifts its retry pause when an ad arrives later (no waiting 12 s / 30 s)
+  let handler = null, shows = 0, clock2 = { t: 1_000_000 };
+  const fake = { ids: cfg.resolveAppodeal(null, 'production'), onAdLoaded(fn) { handler = fn; }, isBannerShown: () => false, async showBanner() { shows++; return shows > 1; }, async hideBanner() { return true; } };
+  const m = createAdsManager({ adapter: fake, storage: null, now: () => clock2.t, pages: ["panoramica"], bannerMinGapMs: 0, bannerMaxSessionMs: 60_000 });
+  assert.equal(await m.syncBanner({ page: 'panoramica' }), false); clock2.t += 2000; assert.equal(await m.syncBanner({ page: 'panoramica' }), false); assert.equal(shows, 1, 'paused after a failed attempt');
+  handler('banner'); assert.equal(await m.syncBanner({ page: 'panoramica' }), true); assert.equal(shows, 2); ok('a banner that loads late is shown at once: the retry pause is lifted by the event, no second request in between');
+  const kt = await read('plugins/appodeal-ads/android/src/main/java/it/matteobianchi/politicando/appodeal/AppodealAdsPlugin.kt');
+  assert.ok(/fun preload\(call: PluginCall\)/.test(kt) && /mrecCaching/.test(kt) && /notifyListeners\("adLoaded"/.test(kt) && /no-fill/.test(kt)); ok('native: preload for banner and MREC, one MREC request in flight, adLoaded event');
+  const appjs = await read('src/ui/app.js'); assert.ok(/adMob\.warmUp\(\{ auto: !entitlements\.isAdFree\(\) \}\)/.test(appjs)); ok('the app starts the early loading right after the consent, with Ad-Free respected'); }
 console.log(`ads mrec: ${n} checks passed`); process.exit(0);   // (the manager keeps its own timers: the process would wait for them)

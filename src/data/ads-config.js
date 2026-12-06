@@ -95,7 +95,7 @@ export const APPODEAL_PRODUCTION_AUTHORIZED = true;
 // The manager also blocks every interrupting moment (src/ui/app.js: adBlocked()) regardless of the page.
 export const APPODEAL_BANNER_PAGES = Object.freeze(['panoramica', 'politici', 'partiti-lista', 'ricompense', 'paese']);
 // The MREC (300 x 250, the rectangle of the same provider) goes only on reading pages with room for it, in a space of its own at the end of the page. A page carries the banner OR the MREC, never both.
-export const APPODEAL_MREC_PAGES = Object.freeze(['notizie', 'archivio', 'finanze']);
+export const APPODEAL_MREC_PAGES = Object.freeze(['notizie', 'archivio', 'finanze', 'sondaggi', 'risultati', 'parlamento']);
 // The banner's own frequency, centralised and the only place that sets it: a new viewing session never starts less than
 // `minGapMs` after the previous one ended, and never runs longer than `maxSessionMs` (src/data/repositories/ads-manager.js
 // enforces both; src/ui/app.js re-checks it every few seconds so the maximum holds even on a page nothing else redraws).

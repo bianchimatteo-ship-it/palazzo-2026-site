@@ -1,13 +1,13 @@
 // The weekly report as a political newspaper: a front page whose headline depends on what really moved during the week, then the two areas of the game, «Il tuo partito e la tua carriera» and
 // «Le istituzioni e i territori che amministri» (only the offices the player really holds). Everything is read from the state: the deltas and the lines of the week (game.lastReport), the polls, the
 // organisation of the party and the entities of the player; a figure that the engine does not have is not shown and a headline never tells what did not happen. Pure (no store, no DOM).
-import { esc, signed } from './charts.js?v=20261206-4';
-import { kpiStrip } from './sections-kit.js?v=20261206-4';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261206-4';
-import { powerProfile } from '../core/powers.js?v=20261206-4';
-import { formatDate } from '../core/time.js?v=20261206-4';
-import { committeeSummary } from '../core/committee-engine.js?v=20261206-4';
-import { promisesOf, PROMISE_SETTLED, PROMISE_STATES } from '../core/program-engine.js?v=20261206-4';
+import { esc, signed } from './charts.js?v=20261206-5';
+import { kpiStrip } from './sections-kit.js?v=20261206-5';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261206-5';
+import { powerProfile } from '../core/powers.js?v=20261206-5';
+import { formatDate } from '../core/time.js?v=20261206-5';
+import { committeeSummary } from '../core/committee-engine.js?v=20261206-5';
+import { promisesOf, PROMISE_SETTLED, PROMISE_STATES } from '../core/program-engine.js?v=20261206-5';
 
 const hash = text => { let n = 2166136261; for (const char of String(text)) { n ^= char.charCodeAt(0); n = Math.imul(n, 16777619) >>> 0; } return n >>> 0; };
 const variant = (list, seed) => list[hash(seed) % list.length];

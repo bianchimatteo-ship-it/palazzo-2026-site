@@ -25,6 +25,8 @@ export interface AppodealAdsPlugin {
   showBanner(options: { margin?: number }): Promise<{ shown: boolean; code?: string }>;
   /** MREC (300 x 250): asks the provider for one and resolves `ready` only when it has an ad (nothing is shown yet). */
   prepareMrec(): Promise<{ ready: boolean; code?: string }>;
+  /** Anticipated loading after consent + init (Android): asks for the banner / MREC before a page needs it. Answers at once; `adLoaded` ({ format }) is fired when one arrives. */
+  preload(options: { format: 'banner' | 'mrec' }): Promise<{ requested: boolean; loaded: boolean; code?: string }>;
   /** Puts the loaded MREC exactly on `rect`, above the page, over nothing else. */
   showMrec(rect: MrecRect): Promise<{ shown: boolean; code?: string }>;
   /** Follows the page (scroll, resize, orientation). */

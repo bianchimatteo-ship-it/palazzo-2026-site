@@ -8,6 +8,7 @@ export class AppodealAdsWeb implements AppodealAdsPlugin {
   async showAd() { return { shown: false, rewarded: false, code: 'unavailable' }; }
   async showBanner() { return { shown: false, code: 'unavailable' }; }
   async hideBanner() { /* nothing */ }
+  async preload() { return { requested: false, loaded: false, code: 'unavailable' }; }
   async prepareMrec() { return { ready: false, code: 'unavailable' }; }
   async showMrec() { return { shown: false, code: 'unavailable' }; }
   async moveMrec() { /* nothing */ }
