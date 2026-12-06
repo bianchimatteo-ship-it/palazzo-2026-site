@@ -1,6 +1,9 @@
 // Player preferences, kept apart from the career save: they survive new games and loads.
 const SETTINGS_KEY = 'politicando.settings.v1';
 
+// The languages a player can choose today. French, Spanish and Russian are announced («In arrivo») and kept in the code and in the phrase books for a future activation: set them here to open them again.
+export const AVAILABLE_LANGUAGES = Object.freeze(['it', 'en']);
+export const isLanguageAvailable = id => AVAILABLE_LANGUAGES.includes(id);
 export const SETTINGS_SCHEMA = Object.freeze({
   // the language of the interface: a preference of the browser, apart from every career (see core/i18n.js)
   language: { label: 'Lingua', options: [['it', 'Italiano'], ['en', 'English'], ['fr', 'Français'], ['es', 'Español'], ['ru', 'Русский']], default: 'it' },
@@ -45,6 +48,7 @@ export function loadSettings(scope = null) {
   for (const [key, spec] of Object.entries(SETTINGS_SCHEMA)) {
     if (spec.scoped && validFor(spec, own?.[key])) settings[key] = own[key];
     else if (validFor(spec, saved[key])) settings[key] = saved[key];
+    if (key === 'language' && !isLanguageAvailable(settings.language)) settings.language = 'it';   // a language saved before it was announced only: back to Italian, no error
   }
   // A choice made before the two preferences existed (the single `motion` key, written only when the player chose it) is kept for both, until they are separated; an automatic default is never taken for a choice.
   const old = saved.motion;
@@ -56,6 +60,7 @@ export function loadSettings(scope = null) {
 }
 export function saveSetting(key, value, scope = null) {
   const spec = SETTINGS_SCHEMA[key];
+  if (key === 'language' && !isLanguageAvailable(value)) throw new Error('Lingua non ancora disponibile.');
   if (!spec || !validFor(spec, value)) throw new Error('Impostazione non valida.');
   try {
     if (spec.scoped && scope) {

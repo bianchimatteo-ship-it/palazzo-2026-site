@@ -1,8 +1,8 @@
 // Territorial committees of the player's party: Region → Province or metropolitan city → Comune. The geography is
 // ISTAT's (names and codes of the real territorial units and comuni); members, leaders, activists, strength and states
 // are a simulation of the game and never describe the real organisation of a real party.
-import { isPartyLeader, treasuryBook } from './organization-engine.js?v=20261206-2';
-import { COMMITTEE_RULES, LEADER_RULES, LOCAL_ACTIONS, LOCAL_EVENT_RULES, PARTY_SCALES, SEAT_LEVEL_FACTOR, SEAT_TIERS, scaleOf } from '../data/simulation/committee-rules.js?v=20261206-2';
+import { isPartyLeader, treasuryBook } from './organization-engine.js?v=20261206-3';
+import { COMMITTEE_RULES, LEADER_RULES, LOCAL_ACTIONS, LOCAL_EVENT_RULES, PARTY_SCALES, SEAT_LEVEL_FACTOR, SEAT_TIERS, scaleOf } from '../data/simulation/committee-rules.js?v=20261206-3';
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -141,7 +141,7 @@ export function territorialControl(party, { region = null, committees = null, co
   };
 }
 
-import { identityOf } from './identity.js?v=20261206-2';
+import { identityOf } from './identity.js?v=20261206-3';
 const initialStatus = organization => organization >= 62 ? 'consolidamento' : organization >= 35 ? 'crescita' : organization >= 22 ? 'crisi' : 'fondazione';
 const leaderFor = (level, currents, rand, player = false, key = '', region = null) => {
   if (player) return { label: 'Tu', currentId: null, player: true };

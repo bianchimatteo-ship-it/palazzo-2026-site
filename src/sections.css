@@ -2886,3 +2886,8 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 @keyframes working-spin { to { transform: rotate(360deg); } }
 html[data-ui-motion="off"] .working-notice i { animation: none; border-top-color: var(--accent, #e7c765); border-right-color: var(--accent, #e7c765); }
 @media (prefers-reduced-motion: reduce) { .working-notice i { animation: none; } }
+
+/* Languages announced but not open yet: recognisable, clearly unavailable, not reachable by click, touch or keyboard */
+.lang-soon { flex: none; align-self: center; margin-left: auto; padding: 2px 8px; border: 1px dashed var(--line-strong, #6b6e60); border-radius: 999px; color: var(--muted, #b9c2b4); font: 700 12px/1.2 'DM Sans', sans-serif; }
+.lang-card.is-soon, .menu-lang-list button.is-soon { opacity: .55; cursor: not-allowed; filter: grayscale(.6); pointer-events: none; }
+.lang-card.is-soon .lang-flag, .menu-lang-list .is-soon .menu-lang-flag { filter: grayscale(1); }

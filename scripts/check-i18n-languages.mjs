@@ -78,12 +78,9 @@ try {
   assert.deepEqual(SETTINGS_SCHEMA.language.options.map(item => item[0]), ['it', 'en', 'fr', 'es', 'ru'], 'Le impostazioni offrono le cinque lingue.');
   const stub = lang => ({ lookup: text => text === 'Il governo è caduto' ? `${lang}: governo` : undefined, request() { stub.asked = (stub.asked ?? 0) + 1; }, status: () => ({ configured: true, reason: null, needs: [] }) });
   for (const lang of ['en', 'fr', 'es', 'ru']) i18n.setAutoTranslator(stub(lang), lang);
-  for (const lang of ['fr', 'es', 'ru']) {
-    await i18n.setLanguage(lang);
-    assert.equal(i18n.getLanguage(), lang); assert.equal(i18n.translateText('Il governo è caduto'), `${lang}: governo`, `${lang}: il testo noto è tradotto.`);
-    assert.equal(i18n.translateText('Un testo che il traduttore non conosce ancora'), 'Un testo che il traduttore non conosce ancora', `${lang}: ciò che manca resta in italiano.`);
-    assert.equal(i18n.isEnglish(), false);
-  }
+  // fr / es / ru are announced («In arrivo»): the player cannot switch to them (the translators and phrase books stay in the code for a future opening)
+  for (const lang of ['fr', 'es', 'ru']) { await i18n.setLanguage(lang); assert.equal(i18n.getLanguage(), 'it', `${lang}: non ancora disponibile.`); }
+  await i18n.setLanguage('en'); assert.equal(i18n.getLanguage(), 'en');
   await i18n.setLanguage('it'); assert.equal(i18n.translateText('Il governo è caduto'), 'Il governo è caduto', 'Tornando all’italiano il testo è quello originale.');
   await i18n.setLanguage('xx'); assert.equal(i18n.getLanguage(), 'it', 'Una lingua sconosciuta non si imposta.');
 }
