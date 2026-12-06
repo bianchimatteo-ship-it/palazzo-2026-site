@@ -1,20 +1,20 @@
-import { residentsText } from '../core/municipal-rules.js?v=20261206-3';
-import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261206-3';
-import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261206-3';
-import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261206-3';
-import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261206-3';
-import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261206-3';
-import { AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed } from '../core/avatar.js?v=20261206-3';
-import { avatarSvg } from './avatar-svg.js?v=20261206-3';
-import { avatarFullSvg } from './stage-art.js?v=20261206-3';
-import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261206-3';
-import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261206-3';
-import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261206-3';
-import { startStep, startSummary } from './start-wizard.js?v=20261206-3';
-import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261206-3';
-import { normalizeStart } from '../core/start-engine.js?v=20261206-3';
-import { legacyBanner } from './hall-view.js?v=20261206-3';
-import { formatDate } from '../core/time.js?v=20261206-3';
+import { residentsText } from '../core/municipal-rules.js?v=20261206-4';
+import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261206-4';
+import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261206-4';
+import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261206-4';
+import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261206-4';
+import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261206-4';
+import { AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed } from '../core/avatar.js?v=20261206-4';
+import { avatarSvg } from './avatar-svg.js?v=20261206-4';
+import { avatarFullSvg } from './stage-art.js?v=20261206-4';
+import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261206-4';
+import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261206-4';
+import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261206-4';
+import { startStep, startSummary } from './start-wizard.js?v=20261206-4';
+import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261206-4';
+import { normalizeStart } from '../core/start-engine.js?v=20261206-4';
+import { legacyBanner } from './hall-view.js?v=20261206-4';
+import { formatDate } from '../core/time.js?v=20261206-4';
 
 const POSITIONS = ['estrema sinistra', 'sinistra', 'centro-sinistra', 'centro', 'centro-destra', 'destra', 'estrema destra'];
 

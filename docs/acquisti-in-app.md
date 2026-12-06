@@ -94,3 +94,17 @@ Come si legge: una distribuzione di produzione riscrive le variabili dichiarate 
 - Il plugin nativo Android (`PoliticandoBillingPlugin.kt`) non rimappa nulla: restituisce `basePlanId` come lo dà Google; la normalizzazione `weekly-vs` → `weekly` è nel client JS e nel Worker (verificata da test, non su Google Play reale).
 - Un'app per lo store non può puntare al TEST (`check-android --release` lo vieta, giustamente). Per una build di prova esiste `POLITICANDO_API_ORIGIN=https://politicando-test.<account>.workers.dev npm run build:www` (nessun segreto nell'APK), ma il Worker TEST risponde 401 perché è dietro Cloudflare Access, e non ha `GOOGLE_PLAY_SERVICE_ACCOUNT`.
 - Per verificare un acquisto vero servono, a cura del proprietario: (1) in Cloudflare Access una policy «Bypass» limitata a `/api/*` del solo Worker TEST (mai password nell'APK); (2) il segreto `GOOGLE_PLAY_SERVICE_ACCOUNT` sul TEST (`wrangler secret put -c wrangler.test.local.jsonc`) con accesso a Play Developer API; (3) un account License Tester e una build di prova installabile (applicationId o firma diversi dalla versione Play) con il tag del TEST. Finché mancano, gli acquisti restano non verificati.
+
+## Audit finale del Billing (6/12/2026)
+
+**Corretto nel codice**
+- Notifiche Google (RTDN) e Apple (Server Notifications V2): la deduplicazione per `message_id` ora non blocca più i tentativi falliti. Un evento finito in errore (`result` che inizia con `error:`) o rimasto «received» da oltre due minuti viene rielaborato alla riconsegna; un evento già elaborato resta un duplicato (`claimEvent` in `worker-billing.js`).
+- «Ripristina acquisti»: «Acquisti ripristinati.» compare solo se il Worker conferma ogni acquisto (HTTP 200 e stato non rifiutato). Errore di rete, risposta incompleta o acquisto rifiutato → «Ripristino non riuscito»; esito parziale → avviso dedicato; lettura dello store fallita ≠ «nessun acquisto».
+- StoreKit `purchasesUpdated` (Ask to Buy approvato dopo, rinnovi, altri dispositivi) è collegato al servizio JavaScript: stessa verifica di un acquisto, una sola volta per transazione, ignorato mentre un acquisto o un ripristino è in corso; un fallimento si ritenta all'evento successivo. Il Worker resta idempotente (nessun doppio accredito).
+- Catalogo: 9 prodotti Google, 12 Apple (bundle `politicando_presidential_bundle`, quattro Ad-Free Apple), senza duplicati (test automatico).
+
+**Test automatici**: catalogo 20, client 65, Worker 35, Apple 37, StoreKit 23.
+
+**Configurazione Cloudflare**: sul Worker TEST risultano solo `TEST_ACCESS_PASSWORD`, `TEST_SITE_PASSWORD`, `TRANSLATE_API_KEY` (nessun segreto Google/RTDN/Apple: gli acquisti reali non sono provabili su TEST). L'elenco dei segreti di Production non è stato letto (operazione non autorizzata in questa sessione): da verificare a mano i nomi `GOOGLE_PLAY_SERVICE_ACCOUNT`, `GOOGLE_PLAY_PACKAGE`, `RTDN_AUDIENCE`, `RTDN_SERVICE_ACCOUNT`, `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_PRIVATE_KEY` e `BILLING_PURCHASES_ENABLED`.
+
+**Prove reali ancora mancanti**: acquisto, rinnovo, rimborso, Ask to Buy e RTDN/notifiche Apple con account di prova su Play Console e App Store Connect.

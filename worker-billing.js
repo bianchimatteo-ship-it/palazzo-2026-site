@@ -214,6 +214,15 @@ export function readNotification(message) {
   if (voided?.purchaseToken) return { kind: 'void', token: voided.purchaseToken, sku: null, type: 'voided', void: true };
   return null;
 }
+// A notification is processed once, but one that FAILED must be processable again when the store retries it: the id is recorded first (so two deliveries at the same time do not both run), a failed one is
+// re-claimed atomically (`error:*`, or `received` left behind by a run that never finished for more than two minutes), a finished one stays a duplicate. Returns true when this delivery must be processed.
+async function claimEvent(db, messageId, kind, at) {
+  const fresh = await db.prepare('INSERT OR IGNORE INTO billing_events (message_id, received_at, kind, token_hash, result) VALUES (?, ?, ?, ?, ?)').bind(messageId, at, kind, null, 'received').run();
+  if (fresh?.meta?.changes > 0) return true;
+  const stale = new Date(Date.parse(at) - 120_000).toISOString();
+  const again = await db.prepare("UPDATE billing_events SET result = 'received', received_at = ? WHERE message_id = ? AND (result LIKE 'error:%' OR (result = 'received' AND received_at < ?))").bind(at, messageId, stale).run();
+  return again?.meta?.changes > 0;
+}
 async function handleRtdn(request, env, db, json) {
   if (!(await verifyPushToken(request, env))) return json(request, { error: 'Non autorizzato.' }, 401);
   let body = null; try { body = await request.json(); } catch { return json(request, { error: 'Richiesta non valida.' }, 400); }
@@ -224,8 +233,7 @@ async function handleRtdn(request, env, db, json) {
   if (message?.packageName && message.packageName !== (env.GOOGLE_PLAY_PACKAGE || DEFAULT_PACKAGE)) return json(request, { error: 'Pacchetto non valido.' }, 400);
   const event = readNotification(message);
   const at = new Date().toISOString();
-  const fresh = await db.prepare('INSERT OR IGNORE INTO billing_events (message_id, received_at, kind, token_hash, result) VALUES (?, ?, ?, ?, ?)').bind(messageId, at, event?.kind ?? 'other', null, 'received').run();
-  if (!(fresh?.meta?.changes > 0)) return json(request, { ok: true, duplicate: true });   // Pub/Sub delivers at least once
+  if (!(await claimEvent(db, messageId, event?.kind ?? 'other', at))) return json(request, { ok: true, duplicate: true });   // Pub/Sub delivers at least once
   if (!event || !TOKEN_RE.test(String(event.token))) { await db.prepare('UPDATE billing_events SET result = ? WHERE message_id = ?').bind('ignored', messageId).run(); return json(request, { ok: true, ignored: true }); }
   const hash = await tokenHash(event.token);
   const row = await db.prepare('SELECT user_id AS userId, product_id AS productId FROM purchases WHERE token_hash = ?').bind(hash).first();
@@ -253,8 +261,7 @@ async function handleAppleNotification(request, env, db, json) {
   const uuid = String(payload.notificationUUID ?? '').slice(0, 80);
   if (!uuid) return json(request, { error: 'Notifica non valida.' }, 400);
   const at = new Date().toISOString(), id = `apple:${uuid}`;
-  const fresh = await db.prepare('INSERT OR IGNORE INTO billing_events (message_id, received_at, kind, token_hash, result) VALUES (?, ?, ?, ?, ?)').bind(id, at, 'apple', null, 'received').run();
-  if (!(fresh?.meta?.changes > 0)) return json(request, { ok: true, duplicate: true });
+  if (!(await claimEvent(db, id, 'apple', at))) return json(request, { ok: true, duplicate: true });
   const done = async (result, hash = null) => { await db.prepare('UPDATE billing_events SET token_hash = ?, result = ? WHERE message_id = ?').bind(hash, result, id).run(); return json(request, { ok: true }); };
   if (!data.signedTransactionInfo) return done('ignored');   // TEST and notifications without a transaction
   try {

@@ -40,7 +40,7 @@ const api = {
     server.entitlements[product.entitlement] = { active: true, expiresAt: product.kind === KIND.SUBSCRIPTION ? Date.now() + 86400000 : null, state: 'PURCHASED' };
     return { ok: true, granted: true, acknowledged: false };
   },
-  async billingRestore(list) { return { ok: true, results: list.map(item => ({ productId: item.productId, credit: server.credits.find(c => c.productId === item.productId && c.state === 'delivered') ? { state: 'delivered' } : null })) }; },
+  async billingRestore(list) { return { ok: true, results: list.map(item => ({ productId: item.productId, http: 200, status: 'granted', credit: server.credits.find(c => c.productId === item.productId && c.state === 'delivered') ? { state: 'delivered' } : null })) }; },
   async billingAck(ledgerId, careerId) {
     if (server.failAck) throw Object.assign(new Error('offline'), { code: 'offline' });
     const credit = server.credits.find(c => c.ledgerId === ledgerId);
@@ -68,6 +68,7 @@ const plugin = {
   async queryPurchases() { return { purchases: plugin.listed.map(p => ({ ...p })) }; },
   async acknowledge({ purchaseToken }) { plugin.calls.push(['ack', purchaseToken]); return { ok: true }; },
   async consume({ purchaseToken }) { plugin.calls.push(['consume', purchaseToken]); plugin.listed = plugin.listed.filter(p => p.purchaseToken !== purchaseToken); return { ok: true }; },
+  listeners: {}, async addListener(name, fn) { plugin.listeners[name] = fn; return { remove() {} }; },
   async openSubscriptions() { plugin.calls.push(['manage']); return { ok: true }; }
 };
 let signedIn = account;
@@ -249,4 +250,39 @@ assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await 
   assert.deepEqual(offers.map(o => o.basePlanId), ['weekly', 'monthly', 'six-months', 'yearly']); assert.ok(offers[0].offerToken && offers[0].formattedPrice);
   plugin.queryProducts = original; await service.refresh(); ok('Google «weekly-vs» is shown as the logical weekly plan with the store price and offer token');
 }
+
+// ---- restore: «Acquisti ripristinati» only with the Worker's confirmation ----
+{ const origRestore = api.billingRestore, origQuery = plugin.queryPurchases;
+  const held = { productId: 'politicando_funds_6000', purchaseToken: 'tok-rr-dddddddddddddddddddd', state: 'PURCHASED' }; plugin.listed.push(held);
+  api.billingRestore = async () => { throw Object.assign(new Error('offline'), { code: 'offline' }); };
+  r = await service.restore(); assert.equal(r.ok, false); assert.equal(service.snapshot().message.kind, 'error'); assert.ok(!/ripristinati\./.test(service.snapshot().message.text) || /non riuscito/.test(service.snapshot().message.text)); assert.ok(!/^Acquisti ripristinati/.test(service.snapshot().message.text));
+  api.billingRestore = async list => ({ ok: true, results: list.map(item => ({ productId: item.productId, http: 500, status: 'error' })) });
+  r = await service.restore(); assert.equal(r.ok, false); assert.equal(service.snapshot().message.kind, 'error'); assert.ok(!/^Acquisti ripristinati/.test(service.snapshot().message.text));
+  api.billingRestore = async () => ({ ok: true, results: [] });
+  r = await service.restore(); assert.equal(r.ok, false); assert.ok(!/^Acquisti ripristinati/.test(service.snapshot().message.text));
+  plugin.listed.push({ productId: 'politicando_funds_15000', purchaseToken: 'tok-rr-eeeeeeeeeeeeeeeeeeee', state: 'PURCHASED' });
+  api.billingRestore = async list => ({ ok: true, results: list.map((item, i) => ({ productId: item.productId, http: i === 0 ? 200 : 502, status: i === 0 ? 'granted' : 'error' })) });
+  r = await service.restore(); assert.equal(r.ok, false); assert.equal(r.partial, true); assert.equal(service.snapshot().message.kind, 'warn'); assert.equal(service.snapshot().message.text, service.MESSAGES.restorePartial);
+  api.billingRestore = origRestore;
+  plugin.queryPurchases = async () => { throw new Error('store down'); };
+  r = await service.restore(); assert.equal(r.ok, false); assert.equal(service.snapshot().message.text, service.MESSAGES.restoreFailed);
+  plugin.queryPurchases = origQuery;
+  r = await service.restore(); assert.equal(r.ok, true); assert.match(service.snapshot().message.text, /^Acquisti ripristinati\./);
+  plugin.listed = plugin.listed.filter(p => !p.purchaseToken.startsWith('tok-rr-'));
+  ok('restore: an error, a refused purchase, a missing result or a partial answer never shows «Acquisti ripristinati»; the store read failing is not «nothing to restore»'); }
+
+// ---- StoreKit / store updates outside a purchase flow: purchasesUpdated is wired, verified once ----
+{ assert.equal(typeof plugin.listeners.purchasesUpdated, 'function'); ok('the native purchasesUpdated event is subscribed by the service');
+  const verifiedBefore = server.verified.length;
+  const late = { productId: 'politicando_funds_6000', purchaseToken: 'tok-up-ffffffffffffffffffff', state: 'PURCHASED' };
+  const out1 = await plugin.listeners.purchasesUpdated({ state: 'PURCHASED', purchases: [late] }); assert.equal(out1.ok, true);
+  const out2 = await plugin.listeners.purchasesUpdated({ state: 'PURCHASED', purchases: [late] }); assert.equal(out2.skipped, true);
+  assert.equal(server.verified.length, verifiedBefore + 1); ok('a purchase approved later is verified once; the same event again does not verify or credit twice');
+  const pend = await plugin.listeners.purchasesUpdated({ state: 'PURCHASED', purchases: [{ productId: 'politicando_funds_6000', purchaseToken: 'tok-up-gggggggggggggggggggg', state: 'PENDING' }] }); assert.equal(pend.skipped, true); assert.equal(server.verified.length, verifiedBefore + 1);
+  const foreign = await plugin.listeners.purchasesUpdated({ state: 'PURCHASED', purchases: [{ productId: 'unknown_product', purchaseToken: 'tok-up-hhhhhhhhhhhhhhhhhhhh', state: 'PURCHASED' }] }); assert.equal(foreign.skipped, true);
+  const origVerify = api.billingVerify; let fail = true; api.billingVerify = async (...a) => { if (fail) throw Object.assign(new Error('offline'), { status: 503 }); return origVerify(...a); };
+  const retry = { productId: 'politicando_funds_6000', purchaseToken: 'tok-up-iiiiiiiiiiiiiiiiiiii', state: 'PURCHASED' };
+  const bad = await plugin.listeners.purchasesUpdated({ state: 'PURCHASED', purchases: [retry] }); assert.equal(bad.ok, false); fail = false;
+  const good = await plugin.listeners.purchasesUpdated({ state: 'PURCHASED', purchases: [retry] }); assert.equal(good.ok, true); api.billingVerify = origVerify;
+  ok('a failed verification of an update is retried by the next event, a pending or unknown purchase is ignored'); }
 console.log(`billing client: ${n} checks passed`);

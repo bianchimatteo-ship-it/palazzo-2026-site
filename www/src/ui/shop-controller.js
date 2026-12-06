@@ -1,5 +1,5 @@
 // The shop overlay: opens from the top bar, the main menu and the avatar editor; keeps its own host element (outside the game's render cycle, so a game refresh never closes it) and talks to the billing service.
-import { renderShop, SHOP_TABS } from './shop-view.js?v=20261206-3';
+import { renderShop, SHOP_TABS } from './shop-view.js?v=20261206-4';
 
 const RETURN_KEY = 'politicando.shop.return';
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, [tabindex]:not([tabindex="-1"])';

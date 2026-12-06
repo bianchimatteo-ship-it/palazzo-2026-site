@@ -143,4 +143,19 @@ r = await call('/api/billing/restore', { method: 'POST', token: A, body: { purch
 const dump = JSON.stringify([rows('SELECT * FROM purchases'), rows('SELECT * FROM credit_ledger'), rows('SELECT * FROM billing_events'), rows('SELECT * FROM purchase_apple')]);
 assert.ok(!/eyJ/.test(dump) && !dump.includes(good.x5c[0].slice(0, 40))); ok('no JWS and no certificate in the database');
 await local.close();
+// a notification that FAILED is processed again when Apple retries it (temporary error → retry succeeds); a finished one stays a duplicate
+{
+  const later = future + 120 * 86400000;
+  api.subs.set('2000000000020', { status: 1, tx: subTx({ expiresDate: later }), renewal: { autoRenewStatus: 1 } });
+  local.sqlite.exec('ALTER TABLE purchase_apple RENAME TO purchase_apple_down');   // a temporary failure of the database
+  let failed = await notify('DID_RENEW', { id: 'retry-apple', tx: subTx({ expiresDate: later }) });
+  assert.equal(failed.status, 500); assert.match(rows(`SELECT result FROM billing_events WHERE message_id = 'apple:retry-apple'`)[0].result, /^error:/);
+  local.sqlite.exec('ALTER TABLE purchase_apple_down RENAME TO purchase_apple');
+  const again = await notify('DID_RENEW', { id: 'retry-apple', tx: subTx({ expiresDate: later }) });
+  assert.equal(again.status, 200); assert.notEqual(again.body.duplicate, true, 'il nuovo tentativo viene elaborato');
+  assert.equal(rows(`SELECT result FROM billing_events WHERE message_id = 'apple:retry-apple'`)[0].result.startsWith('error:'), false);
+  assert.ok(rows(`SELECT expires_at FROM purchases WHERE product_id = 'politicando_adfree'`)[0].expires_at >= later - 1000);
+  assert.equal((await notify('DID_RENEW', { id: 'retry-apple', tx: subTx({ expiresDate: later }) })).body.duplicate, true);
+  ok('Apple notifications: a temporary error answers 5xx and is recorded as failed; the retry of the same notification is processed; once done it is a duplicate again');
+}
 console.log(`billing apple: ${n} checks passed`);

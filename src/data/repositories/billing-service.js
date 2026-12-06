@@ -5,7 +5,7 @@
 // Funds, in order: (1) the Worker verifies the purchase and writes the credit in its ledger (`pending`); (2) the player chooses to apply it to the career that is open; (3) the credit is booked in the career
 // and saved; (4) the Worker is told it was delivered; (5) ONLY THEN the purchase is consumed (so it can be bought again). An interruption at any point is safe: the id of the credit is kept in the
 // save and on the device, the next attempt recognises it and goes on from the step it was at.
-import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261206-3';
+import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261206-4';
 
 const DELIVERY_KEY = 'politicando.funds-delivery.v1';
 const readMap = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(DELIVERY_KEY) ?? 'null'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
@@ -27,6 +27,8 @@ const MESSAGES = {
   canceled: 'Acquisto annullato: nessun addebito.',
   unverified: 'Google Play ha registrato l’acquisto ma la verifica non è ancora riuscita. Riprova tra poco: non viene concesso nulla finché non è verificato e non perdi nulla.',
   failed: 'L’acquisto non è andato a buon fine.',
+  restoreFailed: 'Ripristino non riuscito: non abbiamo avuto conferma dal server. Riprova tra poco: non perdi nulla.',
+  restorePartial: 'Alcuni acquisti sono stati ripristinati, altri non ancora confermati dal server. Riprova tra poco.',
   busy: 'C’è già un acquisto in corso.',
   noCareer: 'Apri una carriera per ricevere i fondi: restano al sicuro nel tuo account finché non li accrediti.',
   delivered: 'Fondi accreditati al conto personale del tuo politico.',
@@ -198,15 +200,21 @@ export function createBillingService({ plugin, api, entitlements, store, account
   async function restore({ quiet = false } = {}) {
     if (!native || !loggedIn()) return { ok: false };
     if (!quiet) patch({ busy: 'restore' });
+    let restored = 0, failed = 0;
     try {
       const connected = await plugin.connect().catch(() => ({ ok: false }));
       if (!connected?.ok) { if (!quiet) say('warn', MESSAGES.soon); return { ok: false }; }
       if (apple && !quiet) await plugin.sync?.().catch(() => null);
-      const listed = (await plugin.queryPurchases().catch(() => ({ purchases: [] }))).purchases ?? [];
+      const queried = await plugin.queryPurchases().catch(() => null);
+      if (!queried) { if (!quiet) say('error', MESSAGES.restoreFailed); return { ok: false }; }   // the store could not be read: never «nothing to restore»
+      const listed = queried.purchases ?? [];
       const sendable = listed.filter(item => logical(item) && item.state === 'PURCHASED');
       if (sendable.length) {
         const wire = item => (apple ? { store: STORE_APPLE, productId: item.productId, signedTransaction: item.purchaseToken } : { productId: item.productId, purchaseToken: item.purchaseToken });
         const out = await api.billingRestore(sendable.map(wire)).catch(() => null);
+        // «Restored» only on the Worker's confirmation, purchase by purchase: no answer, an answer without a result for a purchase, or a refused one is not a success
+        const confirmed = sendable.map((_, index) => { const r = out?.results?.[index]; return Boolean(out?.ok) && r?.http === 200 && !['owned-by-other', 'account-mismatch', 'pending', 'invalid', 'error'].includes(r.status); });
+        restored = confirmed.filter(Boolean).length; failed = sendable.length - restored;
         for (const [index, item] of sendable.entries()) {
           const result = out?.results?.[index];
           const kind = logical(item).kind;
@@ -216,9 +224,27 @@ export function createBillingService({ plugin, api, entitlements, store, account
         }
       }
       await loadOverview();
+      if (failed > 0) { if (!quiet) say(restored > 0 ? 'warn' : 'error', restored > 0 ? MESSAGES.restorePartial : MESSAGES.restoreFailed); return { ok: false, partial: restored > 0, restored, failed }; }
       if (!quiet) say('ok', sendable.length ? 'Acquisti ripristinati.' : 'Nessun acquisto da ripristinare su questo account Google Play.');
       return { ok: true };
     } finally { if (!quiet) patch({ busy: null }); }
+  }
+
+  // Purchases the store reports OUTSIDE a purchase flow (StoreKit Transaction.updates: Ask to Buy approved later, renewal, another device). They go through the same verification as a purchase,
+  // once per transaction (the Worker is idempotent anyway): the ones already seen, and every event while buy()/restore() is working, are skipped.
+  let listening = false;
+  const seenUpdates = new Set();
+  async function onPurchasesUpdated(event) {
+    if (!native || !loggedIn() || event?.state === 'CANCELED') return { ok: false, skipped: true };
+    const key = item => item.transactionId ?? item.purchaseToken;
+    const fresh = (event?.purchases ?? []).filter(item => item?.state === 'PURCHASED' && logical(item) && !seenUpdates.has(key(item)));
+    if (!fresh.length || state.busy) return { ok: false, skipped: true };   // busy: buy()/restore() verifies the same purchases itself
+    for (const item of fresh) seenUpdates.add(key(item));
+    const verified = await verifyPurchases(fresh);
+    if (verified.failed > 0) for (const item of fresh) seenUpdates.delete(key(item));   // not confirmed: a later event or the restore tries again
+    await loadOverview();
+    if (verified.granted) say('ok', MESSAGES.granted);
+    return { ok: verified.failed === 0, ...verified };
   }
 
   // A restored career that does not hold a credit the Worker delivered to it gets it back (never twice: the id is kept in the career).
@@ -239,7 +265,11 @@ export function createBillingService({ plugin, api, entitlements, store, account
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     manageSubscription: () => plugin.openSubscriptions({ productId: AD_FREE.id }).catch(() => ({ ok: false })),
     dismissMessage: () => say('info', null),
-    async start() { await refresh(); if (loggedIn()) { await restore({ quiet: true }); await reconcileCareer(); } return snapshot(); },
+    async start() {
+      if (native && !listening && typeof plugin.addListener === 'function') { listening = true; try { await plugin.addListener('purchasesUpdated', onPurchasesUpdated); } catch { listening = false; } }
+      await refresh(); if (loggedIn()) { await restore({ quiet: true }); await reconcileCareer(); } return snapshot();
+    },
+    onPurchasesUpdated,
     MESSAGES
   };
 }

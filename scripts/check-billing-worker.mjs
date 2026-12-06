@@ -174,4 +174,21 @@ assert.equal(r.status, 502); assert.equal(rows(`SELECT * FROM credit_ledger WHER
 // the account deletion removes the billing rows
 assert.ok(readSubscription({}).state === 'EXPIRED');
 await local.close();
+// a notification that FAILED is processed again when Google retries it (temporary error → retry succeeds); a finished one stays a duplicate
+{
+  const stub = { async product(sku, token) { const g = google[token]; if (!g) throw Object.assign(new Error('x'), { code: 'not-found' }); return g; }, async subscription(token) { const g = google[token]; if (!g) throw Object.assign(new Error('x'), { code: 'not-found' }); return g; }, async acknowledgeProduct() {}, async acknowledgeSubscription() {} };
+  local.env.PLAY_API = stub; const original = stub.subscription, later = future + 90 * 86400000;
+  google[T.sub] = sub('ACTIVE', later);
+  const renewal = { subscriptionNotification: { notificationType: 2, purchaseToken: T.sub, subscriptionId: 'politicando_adfree' } };
+  stub.subscription = async () => { throw Object.assign(new Error('temporary'), { code: 'unavailable' }); };
+  r = await push(renewal, { id: 'retry-google' }); assert.equal(r.status, 500);
+  assert.match(rows(`SELECT result FROM billing_events WHERE message_id = 'retry-google'`)[0].result, /^error:/);
+  stub.subscription = original;
+  r = await push(renewal, { id: 'retry-google' }); assert.equal(r.status, 200); assert.notEqual(r.body.duplicate, true, 'il nuovo tentativo viene elaborato');
+  assert.equal(rows(`SELECT result FROM billing_events WHERE message_id = 'retry-google'`)[0].result.startsWith('error:'), false);
+  assert.equal(rows(`SELECT expires_at FROM purchases WHERE token_hash = '${await tokenHash(T.sub)}'`)[0].expires_at, later);
+  r = await push(renewal, { id: 'retry-google' }); assert.equal(r.body.duplicate, true);
+  assert.equal(rows(`SELECT COUNT(*) AS n FROM billing_events WHERE message_id = 'retry-google'`)[0].n, 1);
+  ok('RTDN: a temporary error answers 5xx and is recorded as failed; the retry of the same message is processed; once done it is a duplicate again');
+}
 console.log(`billing worker: ${n} checks passed`);

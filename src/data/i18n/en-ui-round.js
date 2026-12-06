@@ -1175,5 +1175,7 @@ export const PHRASES = [
   ["English, Français, Español e Русский sono in BETA: la traduzione è ancora in revisione. L’italiano è la lingua principale.", "English, Français, Español and Русский are in BETA: the translation is still being reviewed. Italian is the main language."],
   ["Bandiera: {}", "Flag: {}"],
   ["Con chi", "With whom"],
-  ["Elaborazione della settimana…", "Working out the week…"]
+  ["Elaborazione della settimana…", "Working out the week…"],
+  ["Ripristino non riuscito: non abbiamo avuto conferma dal server. Riprova tra poco: non perdi nulla.", "Restore failed: the server did not confirm it. Try again shortly: you lose nothing."],
+  ["Alcuni acquisti sono stati ripristinati, altri non ancora confermati dal server. Riprova tra poco.", "Some purchases were restored, others are not yet confirmed by the server. Try again shortly."]
 ];

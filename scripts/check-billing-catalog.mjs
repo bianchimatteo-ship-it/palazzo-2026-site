@@ -78,4 +78,11 @@ ok('every Apple Ad-Free product grants the same entitlement as the Google subscr
   assert.equal(storeIdFor('apple', 'politicando_funds_6000'), 'politicando_funds_6000'); assert.equal(storeIdFor('apple', 'politicando_adfree', 'daily'), null);
 });
 ok('Google Play weekly plan: "weekly-vs" maps to the logical "weekly"; others unchanged', () => { const { logicalBasePlan } = mod; assert.equal(logicalBasePlan('weekly-vs'), 'weekly'); assert.equal(logicalBasePlan('weekly'), 'weekly'); assert.equal(logicalBasePlan('six-months'), 'six-months'); assert.equal(logicalBasePlan(null), null); });
+ok('catalogue size: 9 Google Play products and 12 Apple products, no duplicates, the Apple bundle and the four Ad-Free ids', () => {
+  const g = mod.storeProductIds('google'), a = mod.storeProductIds('apple');
+  assert.equal(g.length, 9); assert.equal(a.length, 12); assert.equal(new Set(g).size, 9); assert.equal(new Set(a).size, 12);
+  assert.ok(g.includes('politicando_presidential_bundle') && a.includes('politicando_presidential_bundle'));
+  assert.ok(g.includes('politicando_adfree') && !a.includes('politicando_adfree'));
+  assert.deepEqual(Object.values(mod.APPLE_ADFREE).sort(), ['politicando_adfree_monthly', 'politicando_adfree_six_months', 'politicando_adfree_weekly', 'politicando_adfree_yearly']); assert.ok(Object.values(mod.APPLE_ADFREE).every(id => a.includes(id)));
+});
 console.log(`billing catalogue: ${n} checks passed`);
