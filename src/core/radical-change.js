@@ -1,9 +1,9 @@
 // «Rottura»: the rare, hard episode in which a country in deep trouble is pushed to the edge of a radical change (general strikes, a constitutional crisis, a break with the order that was).
 // It is a simulation of the whole system, not of any real party or person, and it is never a shortcut to power: every way out has a price, the quiet way is slow, the loud ways can fail, and the
 // rarest outcome (a true break) leaves the country weaker for years. Pure engine (no store, no DOM): the same inputs give the same outputs, and a save without it starts quiet.
-import { DATA_SOURCES } from '../data/schema.js?v=20261206-5';
-import { seededRandom } from './vote-engine.js?v=20261206-5';
-import { EVENTS, FINAL_STAGE, MANIFESTOS, METERS, MOVEMENT_RULES, OUTCOME_LEGACY, STAGES, STAGE_BY_ID, STAGE_ORDER } from '../data/simulation/movement-rules.js?v=20261206-5';
+import { DATA_SOURCES } from '../data/schema.js?v=20261206-6';
+import { seededRandom } from './vote-engine.js?v=20261206-6';
+import { EVENTS, FINAL_STAGE, MANIFESTOS, METERS, MOVEMENT_RULES, OUTCOME_LEGACY, STAGES, STAGE_BY_ID, STAGE_ORDER } from '../data/simulation/movement-rules.js?v=20261206-6';
 
 const SIM = DATA_SOURCES.SIMULATION;
 const clamp = (value, low = 0, high = 100) => Math.max(low, Math.min(high, value));

@@ -1,7 +1,7 @@
 // The shortlist of candidates for the leader of a committee (core/party-life-engine.js cadreRoster): three to five cards, each with a person, a profile and values of his own (competence, organisation,
 // ambition, loyalty, discontent, rootedness, influence), strengths and weaknesses; the player compares them and chooses. There is no automatic hire any more. Loaded only when the dialog is opened.
-import { esc } from './charts.js?v=20261206-5';
-import { CADRE_INTERESTS } from '../data/simulation/party-life-rules.js?v=20261206-5';
+import { esc } from './charts.js?v=20261206-6';
+import { CADRE_INTERESTS } from '../data/simulation/party-life-rules.js?v=20261206-6';
 
 const LEVEL = { comune: 'Comune', provincia: 'Provincia', regione: 'Regione' };
 const BARS = [['competence', 'Competenza'], ['organization', 'Capacità organizzative'], ['ambition', 'Ambizione'], ['loyalty', 'Fedeltà'], ['grievance', 'Malcontento'], ['rootedness', 'Radicamento territoriale'], ['influence', 'Influenza']];

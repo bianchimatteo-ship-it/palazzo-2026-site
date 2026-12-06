@@ -6,9 +6,23 @@ const encoder = new TextEncoder();
 export const COOKIE = '__Host-pt_session';
 export const LOGIN_PATH = '/__test-login';
 export const LOGOUT_PATH = '/__test-logout';
-// The ONLY route open without a session: the Pub/Sub push of the Play notifications (RTDN). Google cannot log in; the route itself refuses everything that has no valid OIDC token (audience, service account,
-// email_verified, expiry: worker-billing.js verifyPushToken). POST and this exact path only; every other path, method or lookalike stays closed.
+// Routes open WITHOUT the site password on the private TEST site. Two groups, nothing else (every other path, method or lookalike stays behind the password):
+//  1. Google Pub/Sub (RTDN): POST /api/billing/rtdn. Google cannot log in; the route refuses everything without a valid OIDC token (audience, service account, email_verified, expiry: worker-billing.js verifyPushToken).
+//  2. The TEST build of the Android app (the Internal Testing app declares this Worker as its API): only the account, save-sync and purchase routes it needs, and ONLY when TEST_APP_API_OPEN is exactly "1"
+//     (one variable closes them all again). Each of them keeps its own application authentication (account session, ownership checks, rate limits); the site password protects the web pages and the rest.
+// Matching is on the exact method and path (no trailing slash, no case folding, no query tricks: the query is not part of the pathname). OPTIONS (the CORS preflight, which carries no credentials and
+// returns no data) is open only for the paths of group 2.
 export const RTDN_PATH = '/api/billing/rtdn';
+const SLOT = '[a-z0-9-]{1,40}';
+export const APP_API_ROUTES = Object.freeze([
+  ['GET', '/api/account/status'], ['POST', '/api/account/register'], ['POST', '/api/account/login'], ['POST', '/api/account/logout'], ['GET', '/api/account/me'], ['DELETE', '/api/account'],
+  ['GET', '/api/saves'], ['GET', new RegExp(`^/api/saves/${SLOT}$`)], ['PUT', new RegExp(`^/api/saves/${SLOT}$`)], ['DELETE', new RegExp(`^/api/saves/${SLOT}$`)],
+  ['GET', new RegExp(`^/api/saves/${SLOT}/history$`)], ['GET', new RegExp(`^/api/saves/${SLOT}/history/[0-9]{1,9}$`)], ['POST', new RegExp(`^/api/saves/${SLOT}/restore$`)],
+  ['GET', '/api/billing/entitlements'], ['POST', '/api/billing/verify'], ['POST', '/api/billing/restore'], ['POST', '/api/billing/credits/ack']
+]);
+const routeMatches = (route, path) => (typeof route === 'string' ? route === path : route.test(path));
+export const isOpenAppRoute = (method, path) => APP_API_ROUTES.some(([m, route]) => m === method && routeMatches(route, path));
+const isOpenPreflight = path => APP_API_ROUTES.some(([, route]) => routeMatches(route, path));
 const SESSION_SECONDS = 12 * 3600;
 const MAX_FAILURES = 5;
 const LOCK_SECONDS = 15 * 60;
@@ -88,6 +102,7 @@ export async function testAccessGate(request, env) {
     return page('POLITICANDO TEST — uscito', '<h1>Uscito</h1><p>La sessione è chiusa e la copia offline del gioco è stata svuotata.</p><p><a href="/">Torna all’accesso</a></p>', 200, { 'set-cookie': cookieHeader('', 0), 'clear-site-data': '"cache"' });
   }
   if (request.method === 'POST' && url.pathname === RTDN_PATH) return null;
+  if (env.TEST_APP_API_OPEN === '1' && (isOpenAppRoute(request.method, url.pathname) || (request.method === 'OPTIONS' && isOpenPreflight(url.pathname)))) return null;
   if (await sessionValid(request, env)) return null;
   const wantsPage = request.method === 'GET' && /text\/html/.test(request.headers.get('accept') ?? '') && !url.pathname.startsWith('/api/');
   if (wantsPage) return loginPage(safeNext(url.pathname + url.search), '', 401);

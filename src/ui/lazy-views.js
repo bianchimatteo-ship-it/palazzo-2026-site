@@ -2,43 +2,43 @@
 // each page renderer is here a small function with the same name and the same arguments as the real one; the first time it is called the module is imported in the background and the page shows a
 // short «loading» block, then the page is drawn again with the real renderer. When a career is opened the modules are fetched in the background (`prefetchViews`), so that the first visit to a page
 // is almost always instant, and the pages seen are in the cache for when the network is missing. Nothing here decides anything: it only delays the code, never the data.
-import { HEMICYCLE_DEFAULTS } from './hemicycle-defaults.js?v=20261206-5';
-import { ARCHIVE_COLLECTIONS } from './archive-collections.js?v=20261206-5';
+import { HEMICYCLE_DEFAULTS } from './hemicycle-defaults.js?v=20261206-6';
+import { ARCHIVE_COLLECTIONS } from './archive-collections.js?v=20261206-6';
 
 export { HEMICYCLE_DEFAULTS, ARCHIVE_COLLECTIONS };
 
 const LOADERS = {
-  'admin-panel': () => import('./admin-panel.js?v=20261206-5'),
-  'agenda-page': () => import('./agenda-page.js?v=20261206-5'),
-  'archive-hub': () => import('./archive-hub.js?v=20261206-5'),
-  'diplomacy-view': () => import('./diplomacy-view.js?v=20261206-5'),
-  'initiative-mode': () => import('./initiative-mode.js?v=20261206-5'),
-  'referendum-mode': () => import('./referendum-mode.js?v=20261206-5'),
-  'territory-page': () => import('./territory-page.js?v=20261206-5'),
-  'election-night': () => import('./election-night.js?v=20261206-5'),
-  'elections-hub': () => import('./elections-hub.js?v=20261206-5'),
-  'hemicycle-view': () => import('./hemicycle-view.js?v=20261206-5'),
-  'members-view': () => import('./members-view.js?v=20261206-5'),
-  'parliament-mode': () => import('./parliament-mode.js?v=20261206-5'),
-  'party-page': () => import('./party-page.js?v=20261206-5'),
-  'scene-view': () => import('./scene-view.js?v=20261206-5'),
-  'career-page': () => import('./career-page.js?v=20261206-5'),
-  'observatory-view': () => import('./observatory-view.js?v=20261206-5'),
-  'presidency-view': () => import('./presidency-view.js?v=20261206-5'),
-  'real-laws': () => import('./real-laws.js?v=20261206-5'),
-  'game-mode': () => import('./game-mode.js?v=20261206-5'),
-  'finance-mode': () => import('./finance-mode.js?v=20261206-5'),
-  'society-mode': () => import('./society-mode.js?v=20261206-5'),
-  'organization-mode': () => import('./organization-mode.js?v=20261206-5'),
-  'local-mode': () => import('./local-mode.js?v=20261206-5'),
-  'local-life-view': () => import('./local-life-view.js?v=20261206-5'),
-  'party-archive': () => import('./party-archive.js?v=20261206-5'),
-  'politician-archive': () => import('./politician-archive.js?v=20261206-5'),
-  'polls-mode': () => import('./polls-mode.js?v=20261206-5'),
-  'career-wizard': () => import('./career-wizard.js?v=20261206-5'),
-  'rewards-page': () => import('./rewards-page.js?v=20261206-5'),
+  'admin-panel': () => import('./admin-panel.js?v=20261206-6'),
+  'agenda-page': () => import('./agenda-page.js?v=20261206-6'),
+  'archive-hub': () => import('./archive-hub.js?v=20261206-6'),
+  'diplomacy-view': () => import('./diplomacy-view.js?v=20261206-6'),
+  'initiative-mode': () => import('./initiative-mode.js?v=20261206-6'),
+  'referendum-mode': () => import('./referendum-mode.js?v=20261206-6'),
+  'territory-page': () => import('./territory-page.js?v=20261206-6'),
+  'election-night': () => import('./election-night.js?v=20261206-6'),
+  'elections-hub': () => import('./elections-hub.js?v=20261206-6'),
+  'hemicycle-view': () => import('./hemicycle-view.js?v=20261206-6'),
+  'members-view': () => import('./members-view.js?v=20261206-6'),
+  'parliament-mode': () => import('./parliament-mode.js?v=20261206-6'),
+  'party-page': () => import('./party-page.js?v=20261206-6'),
+  'scene-view': () => import('./scene-view.js?v=20261206-6'),
+  'career-page': () => import('./career-page.js?v=20261206-6'),
+  'observatory-view': () => import('./observatory-view.js?v=20261206-6'),
+  'presidency-view': () => import('./presidency-view.js?v=20261206-6'),
+  'real-laws': () => import('./real-laws.js?v=20261206-6'),
+  'game-mode': () => import('./game-mode.js?v=20261206-6'),
+  'finance-mode': () => import('./finance-mode.js?v=20261206-6'),
+  'society-mode': () => import('./society-mode.js?v=20261206-6'),
+  'organization-mode': () => import('./organization-mode.js?v=20261206-6'),
+  'local-mode': () => import('./local-mode.js?v=20261206-6'),
+  'local-life-view': () => import('./local-life-view.js?v=20261206-6'),
+  'party-archive': () => import('./party-archive.js?v=20261206-6'),
+  'politician-archive': () => import('./politician-archive.js?v=20261206-6'),
+  'polls-mode': () => import('./polls-mode.js?v=20261206-6'),
+  'career-wizard': () => import('./career-wizard.js?v=20261206-6'),
+  'rewards-page': () => import('./rewards-page.js?v=20261206-6'),
   // the manual of «Come giocare» (data/guide-manual.js): text only, needed when the guide is opened
-  'guide-manual': () => import('../data/guide-manual.js?v=20261206-5')
+  'guide-manual': () => import('../data/guide-manual.js?v=20261206-6')
 };
 const modules = new Map();
 const pending = new Map();

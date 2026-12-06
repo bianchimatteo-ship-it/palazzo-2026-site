@@ -1,8 +1,8 @@
 // What this module does and why: docs/architettura-ricompense.md (§ party-ops-engine.js).
-import { identityOf, humanLabel } from './identity.js?v=20261206-5';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261206-5';
-import { RENAME_STYLES } from '../data/simulation/party-life-rules.js?v=20261206-5';
-import { normalizeLife, strengthShare } from './party-life-engine.js?v=20261206-5';
+import { identityOf, humanLabel } from './identity.js?v=20261206-6';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261206-6';
+import { RENAME_STYLES } from '../data/simulation/party-life-rules.js?v=20261206-6';
+import { normalizeLife, strengthShare } from './party-life-engine.js?v=20261206-6';
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));

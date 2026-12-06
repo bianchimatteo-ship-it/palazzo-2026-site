@@ -76,7 +76,7 @@ const text = name => files.get(name)?.toString('utf8') ?? '';
 const TEST_ORIGIN = process.env.POLITICANDO_API_ORIGIN ?? '';
 if (TEST_ORIGIN) {
   if (!/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.workers\.dev$/.test(TEST_ORIGIN) || /^https:\/\/palazzo-2026-site\./.test(TEST_ORIGIN)) fail(`POLITICANDO_API_ORIGIN «${TEST_ORIGIN}» non è un sito di Test (https, workers.dev, diverso dalla Produzione).`);
-  else files.set('index.html', Buffer.from(text('index.html').replace(/<head>/, `<head>\n  <meta name="politicando-api-origin" content="${TEST_ORIGIN}">`)));
+  else files.set('index.html', Buffer.from(text('index.html').replace(/<head>/, `<head>\n  <meta name="politicando-api-origin" content="${TEST_ORIGIN}">\n  <meta name="politicando-build" content="test-internal">`).replace(/(connect-src [^;"]*)/, `$1 ${TEST_ORIGIN}`)));   // the CSP of this Test build lists its Worker (and only this build does)
 }
 
 // LOCAL test mode (iOS Simulator + `wrangler dev` on port 8787): POLITICANDO_LOCAL_API=http://localhost:8787 (or 127.0.0.1). Never together with a Test or release build; the CSP of the built index.html (only there)

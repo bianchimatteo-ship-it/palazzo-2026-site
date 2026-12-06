@@ -10,6 +10,9 @@ def releaseStoreFile = signingValue('storeFile', 'POLITICANDO_KEYSTORE_FILE')
 def releaseStorePassword = signingValue('storePassword', 'POLITICANDO_KEYSTORE_PASSWORD')
 def releaseKeyAlias = signingValue('keyAlias', 'POLITICANDO_KEY_ALIAS')
 def releaseKeyPassword = signingValue('keyPassword', 'POLITICANDO_KEY_PASSWORD')
+def isTestBuild = System.getenv('POLITICANDO_TEST_BUILD') == '1'
+def testVersionCode = System.getenv('POLITICANDO_TEST_VERSION_CODE') ?: ''
+if (isTestBuild && !(testVersionCode ==~ /^[1-9][0-9]*$/)) throw new GradleException('POLITICANDO: POLITICANDO_TEST_BUILD=1 needs POLITICANDO_TEST_VERSION_CODE (a positive integer, higher than every versionCode already on Google Play)')
 def releaseSigningReady = releaseStoreFile && releaseStorePassword && releaseKeyAlias && releaseKeyPassword && file(releaseStoreFile).exists()
 // A release bundle without a valid key would be refused by Google Play, so building one is an ERROR, not a warning (debug builds are not affected). The message names what is missing, never a value.
 def missingSigning = []
@@ -20,6 +23,14 @@ if (!releaseKeyAlias) missingSigning << 'keyAlias / POLITICANDO_KEY_ALIAS'
 if (!releaseKeyPassword) missingSigning << 'keyPassword / POLITICANDO_KEY_PASSWORD'
 gradle.taskGraph.whenReady { graph ->
     def releaseTask = graph.allTasks.find { it.path.startsWith(project.path + ':') && it.name ==~ /^(bundle|assemble|package|sign|publish)Release.*|.*ReleaseBundle$/ }
+    if (releaseTask != null) {
+        // Production and TEST builds can never be mixed up: the TEST build declares the Worker of TEST in its web copy (and ONLY it); a production build declares none.
+        def publicIndex = file('src/main/assets/public/index.html')
+        def declared = publicIndex.exists() ? (publicIndex.text =~ /<meta name="politicando-api-origin" content="([^"]*)"/).with { it.find() ? it.group(1) : null } : null
+        def kind = publicIndex.exists() ? (publicIndex.text =~ /<meta name="politicando-build" content="([^"]*)"/).with { it.find() ? it.group(1) : null } : null
+        if (isTestBuild && (declared == null || kind != 'test-internal' || declared ==~ /.*palazzo-2026-site.*/)) throw new GradleException("POLITICANDO: refusing a TEST build: the web copy does not declare the Worker of TEST (build:www with POLITICANDO_API_ORIGIN, then cap sync)")
+        if (!isTestBuild && (declared != null || kind != null)) throw new GradleException("POLITICANDO: refusing a production build whose web copy declares a TEST Worker (${declared}): rebuild www without POLITICANDO_API_ORIGIN and sync")
+    }
     // Advertising coherence of a RELEASE: the shipped config (src, www and the Capacitor copy) must agree and be explicit.
     //   production + authorised  -> real ads (the intended future Release); test or off -> allowed but reported (no earnings);
     //   production WITHOUT authorisation, a malformed key, or copies that disagree -> the build is refused.
@@ -55,6 +66,15 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 15
         versionName "1.0.14"
+        // TEST build for Internal Testing (POLITICANDO_TEST_BUILD=1 + POLITICANDO_TEST_VERSION_CODE=N): same package, same upload key and Billing permission, but a higher versionCode, a "-test" versionName and the
+        // label "Politicando TEST". It is never a store build: see the guards below and `npm run check:android -- --release --test-internal`.
+        if (isTestBuild) {
+            versionCode Integer.parseInt(testVersionCode)
+            versionName "1.0.14-test"
+            manifestPlaceholders = [appLabel: "Politicando TEST", activityLabel: "Politicando TEST"]
+        } else {
+            manifestPlaceholders = [appLabel: "@string/app_name", activityLabel: "@string/title_activity_main"]
+        }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
