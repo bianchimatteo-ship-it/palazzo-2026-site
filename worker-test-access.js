@@ -6,6 +6,9 @@ const encoder = new TextEncoder();
 export const COOKIE = '__Host-pt_session';
 export const LOGIN_PATH = '/__test-login';
 export const LOGOUT_PATH = '/__test-logout';
+// The ONLY route open without a session: the Pub/Sub push of the Play notifications (RTDN). Google cannot log in; the route itself refuses everything that has no valid OIDC token (audience, service account,
+// email_verified, expiry: worker-billing.js verifyPushToken). POST and this exact path only; every other path, method or lookalike stays closed.
+export const RTDN_PATH = '/api/billing/rtdn';
 const SESSION_SECONDS = 12 * 3600;
 const MAX_FAILURES = 5;
 const LOCK_SECONDS = 15 * 60;
@@ -84,6 +87,7 @@ export async function testAccessGate(request, env) {
     if (nonce && env.ADMIN_ARCHIVE?.put && Number(exp) * 1000 > Date.now()) { try { await env.ADMIN_ARCHIVE.put(`testaccess:revoked:${nonce}`, '1', { expirationTtl: Math.max(60, Number(exp) - Math.floor(Date.now() / 1000) + 60) }); } catch { /* the cookie is cleared anyway */ } }
     return page('POLITICANDO TEST — uscito', '<h1>Uscito</h1><p>La sessione è chiusa e la copia offline del gioco è stata svuotata.</p><p><a href="/">Torna all’accesso</a></p>', 200, { 'set-cookie': cookieHeader('', 0), 'clear-site-data': '"cache"' });
   }
+  if (request.method === 'POST' && url.pathname === RTDN_PATH) return null;
   if (await sessionValid(request, env)) return null;
   const wantsPage = request.method === 'GET' && /text\/html/.test(request.headers.get('accept') ?? '') && !url.pathname.startsWith('/api/');
   if (wantsPage) return loginPage(safeNext(url.pathname + url.search), '', 401);

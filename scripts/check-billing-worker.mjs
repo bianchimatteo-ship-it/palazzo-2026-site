@@ -101,7 +101,8 @@ r = await call('/api/billing/rtdn', { method: 'POST', body: { message: { message
 assert.equal(r.status, 401); r = await push(voided(T.pending), { auth: await jwt({ aud: 'https://evil.example' }) }); assert.equal(r.status, 401);
 r = await push(voided(T.pending), { auth: await jwt({ email: 'attacker@example.com' }) }); assert.equal(r.status, 401);
 r = await push(voided(T.pending), { auth: await jwt({ exp: Math.floor(Date.now() / 1000) - 10 }) }); assert.equal(r.status, 401);
-r = await push(voided(T.pending), { auth: `${(await jwt()).slice(0, -6)}AAAAAA` }); assert.equal(r.status, 401); ok('RTDN without a valid OIDC token (none, wrong audience, wrong e-mail, expired, bad signature) is refused');
+r = await push(voided(T.pending), { auth: await jwt({ email_verified: false }) }); assert.equal(r.status, 401); r = await push(voided(T.pending), { auth: await jwt({ email_verified: undefined }) }); assert.equal(r.status, 401); r = await push(voided(T.pending), { auth: await jwt({ iss: 'https://evil.example' }) }); assert.equal(r.status, 401); r = await push(voided(T.pending), { auth: await jwt({ exp: undefined }) }); assert.equal(r.status, 401);
+r = await push(voided(T.pending), { auth: `${(await jwt()).slice(0, -6)}AAAAAA` }); assert.equal(r.status, 401); ok('RTDN without a valid OIDC token (none, wrong audience, wrong e-mail, e-mail not verified, wrong issuer, no expiry, expired, bad signature) is refused');
 r = await push(voided(T.pending), { id: 'dup' }); assert.equal(r.status, 200);
 r = await push(voided(T.pending), { id: 'dup' }); assert.equal(r.body.duplicate, true); ok('a notification delivered twice is processed once');
 assert.equal(rows(`SELECT state FROM credit_ledger WHERE token_hash = '${await tokenHash(T.pending)}'`)[0].state, 'refunded');

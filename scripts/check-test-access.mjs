@@ -32,6 +32,21 @@ const gatePage = await ask('/', { headers: { accept: 'text/html' } });
 assert.match(await gatePage.text(), /type="password"/, 'La pagina mostra il modulo della password.');
 assert.equal((await ask('/src/main.js', { headers: { accept: '*/*' } })).headers.get('content-type').startsWith('text/plain'), true, 'Un asset senza sessione riceve solo un rifiuto in chiaro.');
 
+// 1b. the Pub/Sub push of the Play notifications (RTDN) is the ONE exception: POST on that exact path passes the gate and reaches the route (which refuses it without a valid OIDC token); nothing else opens
+{
+  const { testAccessGate } = await import('../worker-test-access.js');
+  const gate = (path, method = 'POST', env = on) => testAccessGate(new Request(ORIGIN + path, { method, headers: { 'content-type': 'application/json' }, body: method === 'POST' || method === 'PUT' ? '{}' : undefined }), env);
+  assert.equal(await gate('/api/billing/rtdn'), null, 'RTDN: POST sull’indirizzo esatto passa il cancello.');
+  for (const [method, path] of [['GET', '/api/billing/rtdn'], ['PUT', '/api/billing/rtdn'], ['HEAD', '/api/billing/rtdn'], ['POST', '/api/billing/rtdn/'], ['POST', '/api/billing/rtdn/x'], ['POST', '/api/billing/rtdnx'], ['POST', '/API/billing/rtdn'], ['POST', '/api/billing/verify'], ['POST', '/api/billing/restore'], ['GET', '/api/billing/entitlements'], ['POST', '/api/billing/apple/notifications'], ['POST', '/api/account/login']]) {
+    const closed = await gate(path, method); assert.equal(closed?.status, 401, `${method} ${path} resta chiuso.`); assert.equal(await closed.text(), 'Accesso riservato.');
+  }
+  assert.equal((await gate('/api/billing/rtdn', 'POST', { ...on, TEST_ACCESS_PASSWORD: undefined })).status, 503, 'Senza la password del sito anche RTDN resta chiuso (configurazione incompleta).');
+  const served0 = served.length;
+  const reached = await ask('/api/billing/rtdn', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer x.y.z' }, body: '{}', env: { ...on, ACCOUNTS: undefined } });
+  assert.equal(reached.status, 503); assert.match(await reached.text(), /servizio acquisti/, 'RTDN: la richiesta arriva alla rotta degli acquisti.');
+  assert.equal(served.length, served0, 'Nessun file letto da ASSETS.');
+}
+
 // 2. closed when the secret is missing; open (untouched) when the gate is off
 assert.equal((await ask('/', { env: { ...on, TEST_ACCESS_PASSWORD: undefined } })).status, 503, 'Senza segreto il sito resta chiuso (503), mai aperto.');
 assert.equal((await ask('/', { env: { ...on, TEST_ACCESS_PASSWORD: 'corta' } })).status, 503, 'Una password troppo corta è rifiutata come configurazione.');
