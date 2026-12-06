@@ -5,7 +5,7 @@
 // Funds, in order: (1) the Worker verifies the purchase and writes the credit in its ledger (`pending`); (2) the player chooses to apply it to the career that is open; (3) the credit is booked in the career
 // and saved; (4) the Worker is told it was delivered; (5) ONLY THEN the purchase is consumed (so it can be bought again). An interruption at any point is safe: the id of the credit is kept in the
 // save and on the device, the next attempt recognises it and goes on from the step it was at.
-import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, AD_FREE, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261205-7';
+import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261206-2';
 
 const DELIVERY_KEY = 'politicando.funds-delivery.v1';
 const readMap = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(DELIVERY_KEY) ?? 'null'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
@@ -56,7 +56,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
       const hit = resolveStoreProduct(storeName, item.id);
       if (!hit) continue;
       if (hit.product.kind !== KIND.SUBSCRIPTION && !hasPrice(item)) continue;   // a one-off product without a store price is not on sale
-      if (hit.product.kind === KIND.SUBSCRIPTION && !apple) { const offers = (item.offers ?? []).filter(validOffer); if (!offers.length) continue; out[hit.product.id] = { ...item, offers }; continue; }
+      if (hit.product.kind === KIND.SUBSCRIPTION && !apple) { const offers = (item.offers ?? []).map(offer => ({ ...offer, storeBasePlanId: offer?.basePlanId, basePlanId: logicalBasePlan(offer?.basePlanId) })).filter(validOffer).filter((offer, index, all) => !all.some((other, at) => at !== index && other.basePlanId === offer.basePlanId && other.storeBasePlanId !== other.basePlanId && offer.storeBasePlanId === offer.basePlanId)); if (!offers.length) continue; out[hit.product.id] = { ...item, offers }; continue; }
       if (apple && hit.basePlan && !hasPrice(item)) continue;
       if (apple && hit.basePlan) plans.push({ basePlanId: hit.basePlan, offerToken: item.id, formattedPrice: item.formattedPrice, priceMicros: item.priceMicros, currency: item.currency, billingPeriod: item.billingPeriod, autoRenewing: true });
       else out[hit.product.id] = item;

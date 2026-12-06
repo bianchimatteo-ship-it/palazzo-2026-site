@@ -35,7 +35,11 @@ await withBrowser(async browser => {
   assert.equal(await evaluate('document.querySelectorAll("input[name=mv-manifesto]").length'), 4, 'Quattro manifesti.');
   assert.equal(await evaluate('document.querySelector("input[name=mv-manifesto]:checked")?.value'), 'riforma', 'Uno è già scelto.');
   await shot('rivoluzione-fondazione', 1280);
-  await evaluate('document.querySelector("[data-movement-name]").value = "Italia Nuova"; document.querySelector("[data-movement-found]").click(); true');
+  assert.match(await evaluate('document.querySelector("[data-movement-found]").textContent'), /Avvia la Rivoluzione/, 'Il comando principale è quello del movimento.');
+  assert.equal(await evaluate('[...document.querySelectorAll("button")].filter(b => /Avvia la Rivoluzione/.test(b.textContent)).every(b => b.hasAttribute("data-movement-found"))'), true, 'Nessun altro pulsante si chiama «Avvia la Rivoluzione».');
+  assert.equal(await evaluate('document.querySelector("[data-radical-promote]") ? /Tentativo diretto/.test(document.querySelector("[data-radical-promote]").textContent) : true'), true, 'La vecchia scorciatoia è chiaramente un’altra azione.');
+  // a double click founds the movement once, with the manifesto and the name chosen
+  await evaluate('document.querySelector("[data-movement-name]").value = "Italia Nuova"; const b = document.querySelector("[data-movement-found]"); b.click(); b.click(); true');
   await waitFor(() => evaluate('Boolean(document.querySelector(".mv-run"))'));
   await pause(400);
   let body = await text();

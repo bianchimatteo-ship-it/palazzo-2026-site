@@ -241,4 +241,12 @@ assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await 
   const arch = renderShop(service.snapshot(), service, { tab: 'archivio' }); assert.equal((arch.match(/<span class="shop-slot[ "]/g) ?? []).length, 10); assert.equal((arch.match(/shop-slot is-plus/g) ?? []).length, 5); ok('Archive: ten slots, five of them the Plus ones');
   assert.match(renderShop(service.snapshot(), service, { tab: 'fondi' }), /class="shop-coins"/); assert.match(await read('src/ui/menu.js'), /menu-shop-preview/); ok('funds illustrated; the home card has a small preview');
 }
+{ // Google Play answers the weekly plan as "weekly-vs": the shop shows it as the logical "weekly", with the store price and offer token
+  const original = plugin.queryProducts;
+  plugin.queryProducts = async args => { const out = await original(args); out.products = out.products.map(p => p.id === 'politicando_adfree' ? { ...p, offers: p.offers.map(o => o.basePlanId === 'weekly' ? { ...o, basePlanId: 'weekly-vs' } : o) } : p); return out; };
+  await service.refresh();
+  const offers = service.snapshot().products.politicando_adfree.offers;
+  assert.deepEqual(offers.map(o => o.basePlanId), ['weekly', 'monthly', 'six-months', 'yearly']); assert.ok(offers[0].offerToken && offers[0].formattedPrice);
+  plugin.queryProducts = original; await service.refresh(); ok('Google «weekly-vs» is shown as the logical weekly plan with the store price and offer token');
+}
 console.log(`billing client: ${n} checks passed`);

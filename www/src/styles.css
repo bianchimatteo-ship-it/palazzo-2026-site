@@ -1,4 +1,14 @@
 /* The first thing on the screen, before any script has run: replaced by the app as soon as it is mounted. */
+/* the first screen: a calm skeleton of the game (top bar and cards) behind the title, so the page is never blank; it is replaced by the real interface as soon as it is drawn */
+.boot-splash { position: relative; overflow: hidden; }
+.boot-splash > :not(.boot-skel) { position: relative; z-index: 1; }
+.boot-skel { position: absolute; inset: 0; display: grid; grid-template-rows: 56px 1fr; gap: 18px; padding: 0 max(14px, 4vw) 24px; pointer-events: none; }
+.boot-skel .bk-bar { display: block; margin: 0 calc(-1 * max(14px, 4vw)); background: #101c16; border-bottom: 1px solid rgba(240,207,133,.12); }
+.bk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); grid-auto-rows: 130px; gap: 14px; align-content: start; max-width: 1180px; width: 100%; margin: 0 auto; }
+.bk-card { display: block; border: 1px solid rgba(240,207,133,.1); border-radius: 12px; background: linear-gradient(100deg, #101c16 30%, #15251d 50%, #101c16 70%) 0 0 / 220% 100%; animation: boot-shimmer 1.6s ease-in-out infinite; opacity: .7; }
+.bk-card.tall { grid-row: span 2; }
+@keyframes boot-shimmer { to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .bk-card { animation: none; } }
 .boot-splash { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: #0a1410; color: #f1eee4; font: 600 15px/1.4 system-ui, sans-serif; }
 .boot-splash strong { font: 800 22px/1.2 system-ui, sans-serif; letter-spacing: .08em; }
 .boot-splash-note { color: #b9c2b4; font-size: 14px; }

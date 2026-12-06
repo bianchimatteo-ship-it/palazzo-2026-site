@@ -26,7 +26,7 @@ async function flow(language, { account }) {
     assert.ok(await has('.language-gate'), `${language}: la prima schermata è la scelta della lingua.`);
     const gate = await evaluate(`(() => { const gate = document.querySelector('.language-gate'); return { text: gate.innerText, buttons: [...gate.querySelectorAll('button')].map(button => button.dataset.languageChoice + ':' + button.innerText.replace(/\\s+/g, ' ').trim()), logoLoaded: (() => { const img = gate.querySelector('img'); return Boolean(img && img.complete && img.naturalWidth > 0); })(), others: document.querySelectorAll('[data-menu], [data-account-form], .menu-new').length }; })()`);
     for (const phrase of ['Scegli la lingua', 'Choose your language', 'Seleziona una lingua per continuare', 'Select a language to continue']) assert.ok(gate.text.includes(phrase), `${language}: la schermata dice «${phrase}».`);
-    assert.deepEqual(gate.buttons.map(item => item.replace(/\s+/g, ' ')), ['it:🇮🇹 Italiano', 'en:🇬🇧 English', 'fr:🇫🇷 Français', 'es:🇪🇸 Español', 'ru:🇷🇺 Русский'], `${language}: cinque pulsanti, Italiano, English, Français, Español e Русский.`);
+    assert.deepEqual(gate.buttons.map(item => item.replace(/\s+/g, ' ')), ['it:🇮🇹 Italiano', 'en:🇬🇧 English BETA', 'fr:🇫🇷 Français BETA', 'es:🇪🇸 Español BETA', 'ru:🇷🇺 Русский BETA'], `${language}: cinque pulsanti; English, Français, Español e Русский sono contrassegnati BETA, l’italiano no.`);
     assert.ok(gate.logoLoaded, `${language}: il logo di POLITICANDO 2026 è caricato.`);
     assert.equal(gate.others, 0, `${language}: nessun menu né schermata di account prima della lingua.`);
     assert.equal(await stored(), null, `${language}: finché non sceglie nulla viene salvato.`);

@@ -77,4 +77,5 @@ ok('every Apple Ad-Free product grants the same entitlement as the Google subscr
   assert.equal(resolveStoreProduct('google', 'politicando_adfree_weekly'), null); assert.equal(resolveStoreProduct('apple', 'politicando_adfree'), null); assert.equal(resolveStoreProduct('apple', 'politicando_funds_2000'), null);
   assert.equal(storeIdFor('apple', 'politicando_funds_6000'), 'politicando_funds_6000'); assert.equal(storeIdFor('apple', 'politicando_adfree', 'daily'), null);
 });
+ok('Google Play weekly plan: "weekly-vs" maps to the logical "weekly"; others unchanged', () => { const { logicalBasePlan } = mod; assert.equal(logicalBasePlan('weekly-vs'), 'weekly'); assert.equal(logicalBasePlan('weekly'), 'weekly'); assert.equal(logicalBasePlan('six-months'), 'six-months'); assert.equal(logicalBasePlan(null), null); });
 console.log(`billing catalogue: ${n} checks passed`);

@@ -1161,5 +1161,19 @@ export const PHRASES = [
   ["Il movimento si divide", "The movement splits"],
   ["Il movimento si spacca prima della fine: una parte resta, una parte se ne va, il Paese guarda altrove.", "The movement breaks before the end: one part stays, one part leaves, the country looks elsewhere."],
   ["Senza sostegno o senza coesione il movimento si spegne da solo.", "Without support or without cohesion the movement fades by itself."],
-  ["Il movimento · simulazione.", "The movement · simulation."]
+  ["Il movimento · simulazione.", "The movement · simulation."],
+  ["Avvia la Rivoluzione: fonda il movimento", "Start the Revolution: found the movement"],
+  ["Avvia la Rivoluzione <small>costa # capitale politico</small>", "Start the Revolution"],
+  ["Tentativo diretto di cambio radicale", "Direct attempt at radical change"],
+  ["Tentativo diretto di cambio radicale (azione distinta dal movimento)", "Direct attempt at radical change (a separate action from the movement)"],
+  ["SCORCIATOIA · NON AVVIA IL MOVIMENTO", "SHORTCUT · DOES NOT START THE MOVEMENT"],
+  ["Neve natalizia", "Christmas snow"],
+  ["Attiva", "On"],
+  ["Disattivata", "Off"],
+  ["La neve cade piano dietro i contenuti.", "Snow falls gently behind the content."],
+  ["Niente neve; luci e decorazioni natalizie restano.", "No snow; the Christmas lights and decorations stay."],
+  ["English, Français, Español e Русский sono in BETA: la traduzione è ancora in revisione. L’italiano è la lingua principale.", "English, Français, Español and Русский are in BETA: the translation is still being reviewed. Italian is the main language."],
+  ["Bandiera: {}", "Flag: {}"],
+  ["Con chi", "With whom"],
+  ["Elaborazione della settimana…", "Working out the week…"]
 ];

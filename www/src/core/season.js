@@ -11,10 +11,24 @@ export function activeSeason(date = new Date()) {
   const day = romeDay(date);
   return SEASONS.find(season => day >= season.from && day <= season.to)?.id ?? null;
 }
+// The decorations are two empty, decorative elements (the string of lights and the three snow layers) added to <body> while the season lasts and removed when it ends; the drawing is in src/seasonal.css.
+function syncDecor(html, id) {
+  const doc = html.ownerDocument;
+  const body = doc?.body;
+  if (!body?.querySelector) return;
+  const present = body.querySelector(':scope > .xmas-lights');
+  if (!id) { present?.remove(); body.querySelector(':scope > .xmas-snow')?.remove(); return; }
+  if (present) return;
+  const lights = doc.createElement('div'); lights.className = 'xmas-lights'; lights.setAttribute('aria-hidden', 'true');
+  const snow = doc.createElement('div'); snow.className = 'xmas-snow'; snow.setAttribute('aria-hidden', 'true');
+  for (const depth of ['far', 'mid', 'near']) { const layer = doc.createElement('i'); layer.className = depth; snow.append(layer); }
+  body.prepend(snow, lights);
+}
 export function applySeason(html = globalThis.document?.documentElement, date = new Date()) {
   if (!html) return null;
   const id = activeSeason(date);
   if (id) html.dataset.season = id; else delete html.dataset.season;
+  syncDecor(html, id);
   return id;
 }
 // Keeps the page right if it stays open across midnight (checked when the page comes back to the foreground and every ten minutes).

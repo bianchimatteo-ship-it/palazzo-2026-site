@@ -1,4 +1,4 @@
-import { PARTY_OPS, PARTY_OP_GROUPS, PARTY_OP_GROUPS_EN, partyOpEn } from '../simulation/party-ops-rules.js?v=20261205-7';
+import { PARTY_OPS, PARTY_OP_GROUPS, PARTY_OP_GROUPS_EN, partyOpEn } from '../simulation/party-ops-rules.js?v=20261206-2';
 // English phrase book for the life of a mandate (core/local-life-engine.js, data/simulation/local-life.js, ui/local-life-view.js, ui/protest-scene.js), the new finance activities (data/simulation/finance-rules.js,
 // ui/finance-mode.js), the per-election coalition board (ui/polls-mode.js) and the new texts of the shop. Same format: [Italian as shown, English]; `#` a number, `{}` a free part.
 const sizes = [['Presidio', 'Picket'], ['Sit-in', 'Sit-in'], ['Corteo', 'March'], ['Grande manifestazione', 'Large demonstration']];

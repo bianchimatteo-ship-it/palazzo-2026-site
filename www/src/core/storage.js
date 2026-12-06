@@ -1,4 +1,4 @@
-import { createTier } from './tiered-storage.js?v=20261205-7';
+import { createTier } from './tiered-storage.js?v=20261206-2';
 const STORAGE_KEY = 'palazzo-2026.career.v1';
 const BACKUP_KEY = `${STORAGE_KEY}.backup`;
 const HISTORY_KEY = `${STORAGE_KEY}.history`;
@@ -33,7 +33,24 @@ const localStorage = tier.facade;
 // done by the main thread in the middle of a click. Inside ONE save the same text is parsed once (`parseScope`: raw text → parsed value; it exists only for the duration of the save, is never handed out
 // and nothing here mutates what it holds), so a click that saves costs a fraction of what it did — the checks are the same, only repeated parses are gone.
 let parseScope = null;
-const parseOnce = raw => { if (!parseScope) return JSON.parse(raw); if (parseScope.has(raw)) return parseScope.get(raw); const value = JSON.parse(raw); if (raw.length > 2048) parseScope.set(raw, value); return value; };
+// The documents that do NOT change from one save to the next (the history of recoveries, the slots, the older backup) are the heaviest to parse: the parsed values of the last saves are kept (`kept`, newest first, at most
+// KEEP_CHARS characters of text in all) and reused by the next save, which only reads them. Used only inside a save (never handed out), so nothing outside can change what it holds.
+const KEEP_CHARS = 16_000_000;
+const kept = new Map();
+let keptChars = 0;
+const keep = (raw, value) => {
+  kept.delete(raw); kept.set(raw, value); keptChars += raw.length;
+  for (const [oldRaw] of kept) { if (keptChars <= KEEP_CHARS) break; kept.delete(oldRaw); keptChars -= oldRaw.length; }
+};
+const parseOnce = raw => {
+  if (!parseScope) return JSON.parse(raw);
+  if (parseScope.has(raw)) return parseScope.get(raw);
+  let value;
+  if (raw.length > 2048 && kept.has(raw)) value = kept.get(raw);
+  else { value = JSON.parse(raw); if (raw.length > 2048) keep(raw, value); }
+  if (raw.length > 2048) { parseScope.set(raw, value); if (textScope && value && typeof value === 'object') textScope.set(value, raw); }   // what was parsed from a text is that text (written by JSON.stringify): no need to write it again to compare
+  return value;
+};
 const readJson = key => { try { const raw = localStorage.getItem(key); return raw ? parseOnce(raw) : null; } catch { return null; } };
 const readRawJson = raw => { try { return raw ? parseOnce(raw) : null; } catch { return null; } };
 const careerIdOf = state => String(state?.career?.id ?? state?.saveMeta?.careerId ?? '');
@@ -58,7 +75,16 @@ const unwrap = (value, source) => {
   const payload = wrapper ? (typeof wrapper.payload === 'string' ? readRawJson(wrapper.payload) : wrapper.payload) : value;
   return isSave(payload) ? { state: payload, source, savedAt: wrapper?.savedAt ?? null } : null;
 };
-const payloadText = value => typeof value === 'string' ? value : JSON.stringify(value);
+// The text of a value is the same text each time it is asked inside ONE save (the same state object is compared with the backup, with the main copy, with the history, the written copy...): it is written once per object
+// (`textScope`, like `parseScope` it lives only for the duration of the save and nothing in a save mutates the objects it holds).
+let textScope = null;
+const payloadText = value => {
+  if (typeof value === 'string') return value;
+  if (!textScope || !value || typeof value !== 'object') return JSON.stringify(value);
+  let text = textScope.get(value);
+  if (text === undefined) { text = JSON.stringify(value); textScope.set(value, text); }
+  return text;
+};
 const samePayload = (left, right) => payloadText(left) === payloadText(right);
 function allSaveCandidates() {
   const candidates = [];
@@ -315,8 +341,8 @@ export const storage = {
   },
   save(state) {
     if (!isSave(state)) throw new Error('La carriera non è valida e non può essere salvata.');
-    const outerScope = parseScope;
-    parseScope = outerScope ?? new Map();
+    const outerScope = parseScope, outerText = textScope;
+    parseScope = outerScope ?? new Map(); textScope = outerText ?? new WeakMap();
     try { return withWriteLock(assertOwner => {
       const careerId = careerIdOf(state);
       const candidates = allSaveCandidates();
@@ -336,6 +362,7 @@ export const storage = {
       const revision = Math.max(nextRevision(state), baseRevision + 1);
       const savedState = { ...state, saveMeta: { ...(state.saveMeta ?? {}), careerId, revision, switchFromCareerId: null, switchIntent: null } };
       const raw = JSON.stringify(savedState);
+      textScope.set(savedState, raw);
       if (current && !samePayload(current.state, savedState) && !coveredByAnotherSave(current.state, 'main')) {
         // Backup/history are recovery aids, never a prerequisite for the main save.
         backupLocked(current.state, current.state.version < (savedState.version ?? 0) ? `aggiornamento-v${current.state.version ?? 0}-v${savedState.version ?? 0}` : 'versione-precedente');
@@ -352,7 +379,7 @@ export const storage = {
       // `durable`: the copy is already safe (in localStorage). Otherwise it lives in memory until IndexedDB confirms: `confirm` resolves true when it has, false when it could not take it.
       const safety = tier.durability(STORAGE_KEY);
       return { savedAt: new Date().toISOString(), state: savedState, revision, durable: safety.durable, confirm: safety.confirm };
-    }); } finally { parseScope = outerScope; }
+    }); } finally { parseScope = outerScope; textScope = outerText; }
   },
   // A save that cannot be restored is copied aside so a later autosave never erases it. True only when the copy is really there: whoever
   // is about to replace a save checks it first.

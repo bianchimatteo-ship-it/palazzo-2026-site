@@ -1,95 +1,95 @@
-import { watchSeason } from '../core/season.js?v=20261205-7';
-import { isEnglish, onLanguageChange, retranslate, setAutoTranslator, setLanguage, watchTree } from '../core/i18n.js?v=20261205-7';
-import { createAutoTranslator } from '../core/i18n-auto.js?v=20261205-7';
-import { pendingCelebration, pendingOutcome } from '../core/celebration.js?v=20261205-7';
-import { isFloorOpen } from './floor-view.js?v=20261205-7';
-import { isAulaOpen } from './aula-state.js?v=20261205-7';
-import { fullDate, formatDate } from '../core/time.js?v=20261205-7';
-import { referenceGovernmentSpec } from '../data/repositories/government-reference.js?v=20261205-7';
-import * as accountApi from '../data/repositories/account-sync.js?v=20261205-7';
-import { hideCareers } from '../data/repositories/career-visibility.js?v=20261205-7';
-import { accountApiBase, commitRevision, isNativeApp, currentAccount, deleteAccount, probeAccountService, deleteCloudSave, downloadSave, listCloudSaves, login, logout, register, slotForCareer } from '../data/repositories/account-sync.js?v=20261205-7';
-import { createSyncEngine } from '../data/repositories/sync-queue.js?v=20261205-7';
-import { setPartyLogoResolver } from './person-marks.js?v=20261205-7';
-import { DATA_SOURCES, isSelectableParty } from '../data/schema.js?v=20261205-7';
-import { isRealCollectionLoaded, loadRealCollections, optionalDocumentStatus, loadRealCollectionsSettled, pristineRecord, realDataFailures, realDatabase, refreshAdminOverrides } from '../data/repositories/real-data.js?v=20261205-7';
-import { addAdminParty, addRoleOverride, clearAdminArchive, exportAdminArchive, importAdminArchive, loadSharedArchive, removeRoleOverride, resetRecordOverride, saveRecordOverride, setRecordField, setRecordHidden } from '../data/repositories/admin-store.js?v=20261205-7';
-import { renderAdminPanel } from './lazy-views.js?v=20261205-7';
-import { fetchAdminStats, saveStoreInstalls, closeSharedSession, hasSharedSession, isAdminVerified, openSharedSession, rotateSharedCredential, publishSharedArchive, publishCatalogLogo, refreshSharedArchive, removeCatalogLogo, sharedApiUrl, sharedLogoUrl, sharedSyncStatus, verifySharedSession } from '../data/repositories/admin-sync.js?v=20261205-7';
-const logoSyncApi = () => import('../data/repositories/logo-sync.js?v=20261205-7');
+import { watchSeason } from '../core/season.js?v=20261206-2';
+import { isEnglish, onLanguageChange, retranslate, setAutoTranslator, setLanguage, watchTree } from '../core/i18n.js?v=20261206-2';
+import { createAutoTranslator } from '../core/i18n-auto.js?v=20261206-2';
+import { pendingCelebration, pendingOutcome } from '../core/celebration.js?v=20261206-2';
+import { isFloorOpen } from './floor-view.js?v=20261206-2';
+import { isAulaOpen } from './aula-state.js?v=20261206-2';
+import { fullDate, formatDate } from '../core/time.js?v=20261206-2';
+import { referenceGovernmentSpec } from '../data/repositories/government-reference.js?v=20261206-2';
+import * as accountApi from '../data/repositories/account-sync.js?v=20261206-2';
+import { hideCareers } from '../data/repositories/career-visibility.js?v=20261206-2';
+import { accountApiBase, commitRevision, isNativeApp, currentAccount, deleteAccount, probeAccountService, deleteCloudSave, downloadSave, listCloudSaves, login, logout, register, slotForCareer } from '../data/repositories/account-sync.js?v=20261206-2';
+import { createSyncEngine } from '../data/repositories/sync-queue.js?v=20261206-2';
+import { setPartyLogoResolver } from './person-marks.js?v=20261206-2';
+import { DATA_SOURCES, isSelectableParty } from '../data/schema.js?v=20261206-2';
+import { isRealCollectionLoaded, loadRealCollections, optionalDocumentStatus, loadRealCollectionsSettled, pristineRecord, realDataFailures, realDatabase, refreshAdminOverrides } from '../data/repositories/real-data.js?v=20261206-2';
+import { addAdminParty, addRoleOverride, clearAdminArchive, exportAdminArchive, importAdminArchive, loadSharedArchive, removeRoleOverride, resetRecordOverride, saveRecordOverride, setRecordField, setRecordHidden } from '../data/repositories/admin-store.js?v=20261206-2';
+import { renderAdminPanel } from './lazy-views.js?v=20261206-2';
+import { fetchAdminStats, saveStoreInstalls, closeSharedSession, hasSharedSession, isAdminVerified, openSharedSession, rotateSharedCredential, publishSharedArchive, publishCatalogLogo, refreshSharedArchive, removeCatalogLogo, sharedApiUrl, sharedLogoUrl, sharedSyncStatus, verifySharedSession } from '../data/repositories/admin-sync.js?v=20261206-2';
+const logoSyncApi = () => import('../data/repositories/logo-sync.js?v=20261206-2');
 // the logo archive (zip import/export) is loaded the first time it is used
-const logoArchiveApi = () => import('../data/repositories/logo-archive.js?v=20261205-7');
-import { claimLegacyLogo, deleteLogo, discardLegacyLogo, importGuestLogo, importLogoFromUrl, listGuestLogos, listLegacyLogos, listLogoInfos, loadLogos, logoInfo, logosArePersistent, migrateLegacyLogos, onLogosChange, prepareLogo, releaseLegacyPreviews, resolveLogo, saveLogo } from '../data/repositories/personal-logos.js?v=20261205-7';
-import { PARTY_LINK_COLLECTIONS, forceKind, isCoalitionList, politicalForces } from '../data/repositories/party-links.js?v=20261205-7';
-import { prefetchViews, renderScene, setLazyRender } from './lazy-views.js?v=20261205-7';
-import { playNightMotion } from './night-motion.js?v=20261205-7';
-import { playStage, stageIsPaused, stagePause, stageResume, stageSkip } from './stage-player.js?v=20261205-7';
-import { renderDiplomacy, renderInitiatives, renderReferendums, renderTerritoryPage, renderProtestOverlay, pendingProtest } from './lazy-views.js?v=20261205-7';
-import { renderElectionNight } from './lazy-views.js?v=20261205-7';
-import { userPartyLogo, partyLogoDataUrl } from './party-logo.js?v=20261205-7';
-import { resolveMergerIdentity } from '../core/merger-identity.js?v=20261205-7';
-import { WIZARD_VIEWS, validateWizardStep } from '../core/career-rules.js?v=20261205-7';
-import { parseBirth, parseTyped } from '../core/birth-date.js?v=20261205-7';
-const askApi = () => import('../core/ask-game.js?v=20261205-7');
-import { avatarForGender, avatarOf, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261205-7';
-import { WELCOME_PROMO, buildInfoFromUserAgent, markCredited as markWelcomeCredited, welcomeEntry } from '../core/welcome-reward.js?v=20261205-7';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261205-7';
-import { avatarFullSvg } from './stage-art.js?v=20261205-7';
-import { photoAvatarOf, removePhotoAvatar, savePhotoAvatar } from '../core/photo-avatar-store.js?v=20261205-7';
-import { renderElectionsHub } from './lazy-views.js?v=20261205-7';
-import { renderQuirinale } from './lazy-views.js?v=20261205-7';
-import { renderCareerPage } from './lazy-views.js?v=20261205-7';
-import { renderPartyPage } from './lazy-views.js?v=20261205-7';
-import { renderAgendaPage } from './lazy-views.js?v=20261205-7';
-import { HEMICYCLE_DEFAULTS, renderHemicycle } from './lazy-views.js?v=20261205-7';
-import { renderFeaturedMembers } from './lazy-views.js?v=20261205-7';
-import { drawLogoEditor, exportLogo, measureBackground, panFromDrag, renderLogoEditor } from './logo-editor-view.js?v=20261205-7';
-import { createEditorState } from '../core/logo-editor.js?v=20261205-7';
-import { renderParliamentPage } from './lazy-views.js?v=20261205-7';
-import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261205-7';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261205-7';
-import { chooseStart } from '../core/start-engine.js?v=20261205-7';
-import { renderHeadquarters, renderNewsroom } from './lazy-views.js?v=20261205-7';
-import { newsMedia, newsPopupHtml, popupItem } from './news-view.js?v=20261205-7';
-import { articleScript, bulletinScript, onVoiceChange, onVoicesChange, speakLines, stopVoice, syncVoiceDom, voiceStatus, voiceTarget } from './radio-voice.js?v=20261205-7';
-import { ARCHIVE_COLLECTIONS, renderArchiveBody, renderArchiveHub } from './lazy-views.js?v=20261205-7';
-import { playerRoles } from '../core/roles.js?v=20261205-7';
-import { accordWarning, budgetPreview, designFromForm, planFromForm, policyFields, policyPreview, projectPreview, rangeText, requestFromForm } from './policy-mode.js?v=20261205-7';
-import { areaOf } from '../data/simulation/policy-rules.js?v=20261205-7';
-import { renderObservatory } from './lazy-views.js?v=20261205-7';
-import { glyph } from './visuals.js?v=20261205-7';
-import { identityVars, partyChip, partyIdentity, topbarParty } from './party-identity.js?v=20261205-7';
-import { renderMediaPanel, renderTerritoriesPage, renderAdministrationsPage, renderRevolutionPage } from './lazy-views.js?v=20261205-7';
-import { renderFinancePage } from './lazy-views.js?v=20261205-7';
-import { PLAN_MAX, planConfirmLines, planKey, renderPlanTray } from './plan-view.js?v=20261205-7';
-import { STAFF_TASK_BY_ID } from '../data/simulation/staff-rules.js?v=20261205-7';
-import { renderContactsPanel } from './lazy-views.js?v=20261205-7';
-import { renderRealLaws } from './lazy-views.js?v=20261205-7';
-import { realLawArea } from '../core/society-engine.js?v=20261205-7';
-import { canManageParliament } from '../core/parliament-engine.js?v=20261205-7';
-import { renderConfirmDialog, renderMainMenu, renderWeeklyReport, settingsView, supportContact, TOUR_STEPS } from './menu.js?v=20261205-7';
-import { setForceColorOverrides } from './political-colors.js?v=20261205-7';
-import { renderTutorialCard, tutorialAction, tutorialContext, tutorialState, TUTORIAL_STEPS } from './tutorial.js?v=20261205-7';
-import { storage as localStorageApi } from '../core/storage.js?v=20261205-7';
-import { loadSettings, resetSettings, saveSetting } from '../core/settings.js?v=20261205-7';
-import { playSound } from './sound.js?v=20261205-7';
-import { resolveInstitution } from './lazy-views.js?v=20261205-7';
-import { createRewardsService } from './rewards-service.js?v=20261205-7';
-import { createAppodealAdapter } from '../data/repositories/appodeal-adapter.js?v=20261205-7';
-import { resolveAppodeal, APPODEAL_MODE, APPODEAL_BANNER_PAGES, APPODEAL_BANNER, APPODEAL_MREC, APPODEAL_MREC_PAGES, IOS_APPODEAL_ENABLED } from '../data/ads-config.js?v=20261205-7';
-import { AD_REWARD, setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261205-7';
-import { createAdsManager, interruptible } from '../data/repositories/ads-manager.js?v=20261205-7';
-import { entitlements } from '../core/entitlements.js?v=20261205-7';
-import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261205-7';
-import { createBillingService } from '../data/repositories/billing-service.js?v=20261205-7';
-import { createShop } from './shop-controller.js?v=20261205-7';
-import { setPremiumGate } from '../core/avatar.js?v=20261205-7';
-import { setSlotBonus } from '../core/storage.js?v=20261205-7';
-import { createReviewPrompt } from '../data/repositories/review-prompt.js?v=20261205-7';
-import { watchErrors, diagnosticText, clearDiagnostics } from '../core/diagnostics.js?v=20261205-7';
-import { PROFESSIONS, chosenPlace, loadView, pollScenarioOf, removePartyCriterion, renderCareerWizard, togglePartyOrientation, wizardLogoPreview } from './lazy-views.js?v=20261205-7';
-import { attachChartInteractions, hideChartTip } from './chart-tips.js?v=20261205-7';
-import { patchRewardsPage, renderPartyArchive, renderPartyProfile, renderPoliticianArchive, renderPoliticianProfile, renderRewardNotice, renderRewardsPage } from './lazy-views.js?v=20261205-7';
+const logoArchiveApi = () => import('../data/repositories/logo-archive.js?v=20261206-2');
+import { claimLegacyLogo, deleteLogo, discardLegacyLogo, importGuestLogo, importLogoFromUrl, listGuestLogos, listLegacyLogos, listLogoInfos, loadLogos, logoInfo, logosArePersistent, migrateLegacyLogos, onLogosChange, prepareLogo, releaseLegacyPreviews, resolveLogo, saveLogo } from '../data/repositories/personal-logos.js?v=20261206-2';
+import { PARTY_LINK_COLLECTIONS, forceKind, isCoalitionList, politicalForces } from '../data/repositories/party-links.js?v=20261206-2';
+import { prefetchViews, renderScene, setLazyRender } from './lazy-views.js?v=20261206-2';
+import { playNightMotion } from './night-motion.js?v=20261206-2';
+import { playStage, stageIsPaused, stagePause, stageResume, stageSkip } from './stage-player.js?v=20261206-2';
+import { renderDiplomacy, renderInitiatives, renderReferendums, renderTerritoryPage, renderProtestOverlay, pendingProtest } from './lazy-views.js?v=20261206-2';
+import { renderElectionNight } from './lazy-views.js?v=20261206-2';
+import { userPartyLogo, partyLogoDataUrl } from './party-logo.js?v=20261206-2';
+import { resolveMergerIdentity } from '../core/merger-identity.js?v=20261206-2';
+import { WIZARD_VIEWS, validateWizardStep } from '../core/career-rules.js?v=20261206-2';
+import { parseBirth, parseTyped } from '../core/birth-date.js?v=20261206-2';
+const askApi = () => import('../core/ask-game.js?v=20261206-2');
+import { avatarForGender, avatarOf, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261206-2';
+import { WELCOME_PROMO, buildInfoFromUserAgent, markCredited as markWelcomeCredited, welcomeEntry } from '../core/welcome-reward.js?v=20261206-2';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261206-2';
+import { avatarFullSvg } from './stage-art.js?v=20261206-2';
+import { photoAvatarOf, removePhotoAvatar, savePhotoAvatar } from '../core/photo-avatar-store.js?v=20261206-2';
+import { renderElectionsHub } from './lazy-views.js?v=20261206-2';
+import { renderQuirinale } from './lazy-views.js?v=20261206-2';
+import { renderCareerPage } from './lazy-views.js?v=20261206-2';
+import { renderPartyPage } from './lazy-views.js?v=20261206-2';
+import { renderAgendaPage } from './lazy-views.js?v=20261206-2';
+import { HEMICYCLE_DEFAULTS, renderHemicycle } from './lazy-views.js?v=20261206-2';
+import { renderFeaturedMembers } from './lazy-views.js?v=20261206-2';
+import { drawLogoEditor, exportLogo, measureBackground, panFromDrag, renderLogoEditor } from './logo-editor-view.js?v=20261206-2';
+import { createEditorState } from '../core/logo-editor.js?v=20261206-2';
+import { renderParliamentPage } from './lazy-views.js?v=20261206-2';
+import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261206-2';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261206-2';
+import { chooseStart } from '../core/start-engine.js?v=20261206-2';
+import { renderHeadquarters, renderNewsroom } from './lazy-views.js?v=20261206-2';
+import { newsMedia, newsPopupHtml, popupItem } from './news-view.js?v=20261206-2';
+import { articleScript, bulletinScript, onVoiceChange, onVoicesChange, speakLines, stopVoice, syncVoiceDom, voiceStatus, voiceTarget } from './radio-voice.js?v=20261206-2';
+import { ARCHIVE_COLLECTIONS, renderArchiveBody, renderArchiveHub } from './lazy-views.js?v=20261206-2';
+import { playerRoles } from '../core/roles.js?v=20261206-2';
+import { accordWarning, budgetPreview, designFromForm, planFromForm, policyFields, policyPreview, projectPreview, rangeText, requestFromForm } from './policy-mode.js?v=20261206-2';
+import { areaOf } from '../data/simulation/policy-rules.js?v=20261206-2';
+import { renderObservatory } from './lazy-views.js?v=20261206-2';
+import { glyph } from './visuals.js?v=20261206-2';
+import { identityVars, partyChip, partyIdentity, topbarParty } from './party-identity.js?v=20261206-2';
+import { renderMediaPanel, renderTerritoriesPage, renderAdministrationsPage, renderRevolutionPage } from './lazy-views.js?v=20261206-2';
+import { renderFinancePage } from './lazy-views.js?v=20261206-2';
+import { PLAN_MAX, planConfirmLines, planKey, renderPlanTray } from './plan-view.js?v=20261206-2';
+import { STAFF_TASK_BY_ID } from '../data/simulation/staff-rules.js?v=20261206-2';
+import { renderContactsPanel } from './lazy-views.js?v=20261206-2';
+import { renderRealLaws } from './lazy-views.js?v=20261206-2';
+import { realLawArea } from '../core/society-engine.js?v=20261206-2';
+import { canManageParliament } from '../core/parliament-engine.js?v=20261206-2';
+import { renderConfirmDialog, renderMainMenu, renderWeeklyReport, settingsView, supportContact, TOUR_STEPS } from './menu.js?v=20261206-2';
+import { setForceColorOverrides } from './political-colors.js?v=20261206-2';
+import { renderTutorialCard, tutorialAction, tutorialContext, tutorialState, TUTORIAL_STEPS } from './tutorial.js?v=20261206-2';
+import { storage as localStorageApi } from '../core/storage.js?v=20261206-2';
+import { loadSettings, resetSettings, saveSetting } from '../core/settings.js?v=20261206-2';
+import { playSound } from './sound.js?v=20261206-2';
+import { resolveInstitution } from './lazy-views.js?v=20261206-2';
+import { createRewardsService } from './rewards-service.js?v=20261206-2';
+import { createAppodealAdapter } from '../data/repositories/appodeal-adapter.js?v=20261206-2';
+import { resolveAppodeal, APPODEAL_MODE, APPODEAL_BANNER_PAGES, APPODEAL_BANNER, APPODEAL_MREC, APPODEAL_MREC_PAGES, IOS_APPODEAL_ENABLED } from '../data/ads-config.js?v=20261206-2';
+import { AD_REWARD, setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261206-2';
+import { createAdsManager, interruptible } from '../data/repositories/ads-manager.js?v=20261206-2';
+import { entitlements } from '../core/entitlements.js?v=20261206-2';
+import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261206-2';
+import { createBillingService } from '../data/repositories/billing-service.js?v=20261206-2';
+import { createShop } from './shop-controller.js?v=20261206-2';
+import { setPremiumGate } from '../core/avatar.js?v=20261206-2';
+import { setSlotBonus } from '../core/storage.js?v=20261206-2';
+import { createReviewPrompt } from '../data/repositories/review-prompt.js?v=20261206-2';
+import { watchErrors, diagnosticText, clearDiagnostics } from '../core/diagnostics.js?v=20261206-2';
+import { PROFESSIONS, chosenPlace, loadView, pollScenarioOf, removePartyCriterion, renderCareerWizard, togglePartyOrientation, wizardLogoPreview } from './lazy-views.js?v=20261206-2';
+import { attachChartInteractions, hideChartTip } from './chart-tips.js?v=20261206-2';
+import { patchRewardsPage, renderPartyArchive, renderPartyProfile, renderPoliticianArchive, renderPoliticianProfile, renderRewardNotice, renderRewardsPage } from './lazy-views.js?v=20261206-2';
 
 // The destinations of the game, by theme. On computers the sidebar lists the eight and opens the pages of the current one; on phones the
 // bar below keeps Home · Elezioni · Sondaggi · Istituzioni one tap away and “Altro” gathers everything else (the same pages, nothing twice).
@@ -527,6 +527,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const html = document.documentElement;
     html.dataset.uiMotion = settings.interfaceMotion;
     html.dataset.sceneMotion = settings.sceneMotion;
+    html.dataset.xmasSnow = settings.xmasSnow;
     delete html.dataset.motion;
     html.dataset.contrast = settings.contrast;
     html.dataset.density = settings.density;
@@ -1316,6 +1317,15 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // before the handlers below see the click. Only the actions that change the career are covered, the steppers and the tabs keep taking every tap.
   const SINGLE_TAP = '[data-action="advance"],[data-action="campaign-start"],[data-action="advance-to-date"],[data-confirm="ok"],[data-report-close],[data-review-open]';
   let lastTap = { el: null, at: 0 };
+  // A small notice that something is being worked out (it is on <body>, so a redraw of the page does not remove it); the caller removes it.
+  const showWorking = text => {
+    const notice = document.createElement('div');
+    notice.className = 'working-notice'; notice.setAttribute('role', 'status'); notice.setAttribute('aria-live', 'polite');
+    notice.innerHTML = `<i aria-hidden="true"></i><span>${esc(text)}</span>`;
+    document.body.append(notice);
+    return notice;
+  };
+
   root.addEventListener('click', event => {
     const el = event.target.closest?.(SINGLE_TAP);
     if (!el) return;
@@ -1607,7 +1617,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           // the manager of a committee is chosen from the shortlist, like every local leader
           const roster = store.cadreRoster(data.committeeId);
           if (!roster) throw new Error('Comitato non disponibile.');
-          const { openCadreRoster } = await import('./cadre-roster.js?v=20261205-7');
+          const { openCadreRoster } = await import('./cadre-roster.js?v=20261206-2');
           const picked = await openCadreRoster(roster, { replace: Boolean(roster.holder) });
           if (!picked) return;
           store.committeeAction('responsabile', { committeeId: data.committeeId, candidateId: picked });
@@ -1783,7 +1793,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         const committeeId = data.lifeCadre === 'recluta' ? data.committeeId : (store.getState().game?.party?.life?.cadres ?? []).find(item => item.id === data.cadreId)?.committeeId;
         const roster = committeeId ? store.cadreRoster(committeeId) : null;
         if (!roster) { store.getState().ui.toast = 'Comitato non disponibile.'; render(store.getState(), store.getLastSaved()); return; }
-        const { openCadreRoster } = await import('./cadre-roster.js?v=20261205-7');
+        const { openCadreRoster } = await import('./cadre-roster.js?v=20261206-2');
         const picked = await openCadreRoster(roster, { replace: data.lifeCadre === 'sostituisci', cost: data.lifeCadre === 'recluta' ? '1 giorno · 200 €' : '1 giorno · 2 cap.' });
         if (!picked) return;
         try { store.partyCadreAction({ action: data.lifeCadre, cadreId: data.cadreId ?? null, committeeId: data.lifeCadre === 'recluta' ? committeeId : null, candidateId: picked }); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; }
@@ -1903,13 +1913,16 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const movementAct = event.target.closest('[data-movement-act]');
     const movementDecide = event.target.closest('[data-movement-decide]');
     if (movementFound || movementAct || movementDecide) {
+      const pressed = movementFound ?? movementAct ?? movementDecide;
+      if (pressed.disabled || pressed.dataset.busy === '1') return;   // no double click, no double foundation
+      pressed.dataset.busy = '1'; pressed.disabled = true; pressed.setAttribute('aria-busy', 'true');   // immediate feedback; the redraw replaces the button
       try {
         const scroll = window.scrollY;
         if (movementFound) store.radicalFound({ manifesto: root.querySelector('input[name="mv-manifesto"]:checked')?.value, name: root.querySelector('[data-movement-name]')?.value ?? '' });
         else if (movementAct) store.radicalMovementAct(movementAct.dataset.movementAct);
         else store.radicalMovementDecide(movementDecide.dataset.movementDecide);
         playSound('confirm'); window.scrollTo?.(0, scroll);
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); pressed.dataset.busy = ''; store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
       return;
     }
     const radicalControl = event.target.closest('[data-radical-answer]');
@@ -1995,7 +2008,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (!vote) throw new Error('Questa votazione non è più aperta.');
         const mode = floorControl.dataset.floorMode === 'diretta' && !vote.deferred ? 'diretta' : 'simulata';
         store.setFloorMode(voteId, mode);
-        const [floor, aulaModule] = await Promise.all([import('./floor-view.js?v=20261205-7'), import('./aula-view.js?v=20261205-7')]);
+        const [floor, aulaModule] = await Promise.all([import('./floor-view.js?v=20261206-2'), import('./aula-view.js?v=20261206-2')]);
         // Before the floor overlay opens, never after: it cannot be tracked by adBlocked() until openFloor() below has actually set it current.
         await adMob.hideBanner?.();
         const motion = document.documentElement.dataset.sceneMotion ?? settings.sceneMotion;
@@ -2024,7 +2037,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const aulaControl = event.target.closest('[data-aula-open],[data-aula-local]');
     if (aulaControl) {
       try {
-        const module = await import('./aula-view.js?v=20261205-7');
+        const module = await import('./aula-view.js?v=20261206-2');
         // Same as the floor overlay above: hidden before openAula() opens it, since isAulaOpen() cannot see it yet.
         await adMob.hideBanner?.();
         let aula = null;
@@ -2039,7 +2052,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         // Live only while the vote is the one Home offers (decided, held in the last two weeks, not followed yet): it plays seat by seat, resumes where it was left and is marked seen at the end.
         // Any other (one already followed, an older one, the history of the votes) opens on the official result, clearly marked as concluded: no animation, nothing saved, nothing applied.
         const voteKey = aulaControl.dataset.aulaOpen ? aulaControl.dataset.aulaOpen : `local:${aulaControl.dataset.aulaLocal}`;
-        const { liveVoteOffer } = await import('./game-mode.js?v=20261205-7');
+        const { liveVoteOffer } = await import('./game-mode.js?v=20261206-2');
         const live = liveVoteOffer(store.getState())?.id === voteKey;
         const left = store.getState().game?.flags?.aulaProgress;
         const start = live && left?.voteId === voteKey ? left.shown : 0;
@@ -2530,7 +2543,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       if (photoPick) {
         syncWizardDraft();
         // the photo is read on the device and becomes the CHOICES of the avatar (ui/photo-avatar.js); the reduced photo stays in the draft (memory only) until the career is created
-        const answer = photoPick.matches('[data-avatar-photo]') ? await (await import('./photo-avatar.js?v=20261205-7')).openPhotoAvatar({ avatar: wizard.avatar, gender: wizard.gender, source: wizard.photoSource ?? null }) : { removeSource: true };
+        const answer = photoPick.matches('[data-avatar-photo]') ? await (await import('./photo-avatar.js?v=20261206-2')).openPhotoAvatar({ avatar: wizard.avatar, gender: wizard.gender, source: wizard.photoSource ?? null }) : { removeSource: true };
         if (!wizard) return;
         if (answer?.avatar) { wizard.avatar = answer.avatar; wizard.errors = []; }
         if (answer?.removeSource) wizard.photoSource = null; else if (answer?.source) wizard.photoSource = answer.source;
@@ -2669,15 +2682,23 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     }
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (action === 'advance') {
-      // one at a time. The advance STARTS IN THE CLICK ITSELF: no timer, no animation frame, no promise in front of it. The buttons are marked busy first (they stay marked, and a second tap is refused, for
-      // as long as the advance runs); the screen is drawn again, with the result, as soon as the advance ends.
+      // one at a time. The click gives its feedback AT ONCE: the buttons are marked busy and a «working» notice is put on screen in the same task as the click; the browser draws it, and the advance (the simulation and the
+      // save, which keep the main thread busy for a while) starts in the very next task, so the player sees the press and a refusal of a second tap before anything heavy runs. A hidden page does not draw frames: a short
+      // timer starts it anyway. The screen is drawn again, with the result, as soon as the advance ends.
       if (advancing) return;
-      const run = () => {
+      const run = () => new Promise(resolve => {
         advancing = true;
         const buttons = [...(root.querySelectorAll?.('[data-action="advance"]') ?? [])];
         for (const button of buttons) { button.setAttribute('aria-busy', 'true'); button.classList.add('is-busy'); }
-        try { runNow(); } finally { advancing = false; lastTap = { el: 'advance', at: performance.now() }; /* a tap that queued up while the advance ran is the same tap: it is dropped */ for (const button of buttons) { button.removeAttribute('aria-busy'); button.classList.remove('is-busy'); } }
-      };
+        const notice = showWorking('Elaborazione della settimana…');
+        let started = false;
+        const go = () => {
+          if (started) return; started = true;
+          try { runNow(); } finally { advancing = false; lastTap = { el: 'advance', at: performance.now() }; /* a tap that queued up while the advance ran is the same tap: it is dropped */ notice.remove(); for (const button of buttons) { button.removeAttribute('aria-busy'); button.classList.remove('is-busy'); } resolve(); }
+        };
+        globalThis.requestAnimationFrame ? globalThis.requestAnimationFrame(() => setTimeout(go, 0)) : setTimeout(go, 0);
+        setTimeout(go, 160);
+      });
       const runNow = () => {
         // the player's own settings (account or guest) are passed in
         let out;
@@ -2701,17 +2722,17 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       // the full editor (every trait, clothes and accessories the player may use) in a dialog; the photo is an alternative that opens from it
       const player = store.getState().dataset?.politicians?.find(item => item.id === store.getState().career?.playerId);
       if (!player) return;
-      const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261205-7');
+      const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261206-2');
       const answer = await openAvatarEditorDialog({ avatar: avatarOf(player), gender: player.gender ?? null });
       if (answer?.avatar) { try { store.setPlayerAvatar(answer.avatar); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); }
       else if (answer?.shop) shop.open(answer.shop, { product: answer.product ?? null });
-      else if (answer?.photo) { const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261205-7'); const photo = await openPhotoAvatar({ avatar: answer.photo, gender: player.gender ?? null, source: photoAvatarOf(player.id) }); if (photo) { try { store.setPlayerAvatar(photo.avatar); if (photo.removeSource) removePhotoAvatar(player.id); else if (photo.source) savePhotoAvatar(player.id, photo.source); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); } }
+      else if (answer?.photo) { const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261206-2'); const photo = await openPhotoAvatar({ avatar: answer.photo, gender: player.gender ?? null, source: photoAvatarOf(player.id) }); if (photo) { try { store.setPlayerAvatar(photo.avatar); if (photo.removeSource) removePhotoAvatar(player.id); else if (photo.source) savePhotoAvatar(player.id, photo.source); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); } }
     }
     else if (action === 'photo-avatar') {
       // edit the avatar of the character: the saved choices, and the photo this device kept (ui/photo-avatar.js, core/photo-avatar-store.js); only the choices go into the career
       const player = store.getState().dataset?.politicians?.find(item => item.id === store.getState().career?.playerId);
       if (!player) return;
-      const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261205-7');
+      const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261206-2');
       const answer = await openPhotoAvatar({ avatar: avatarOf(player), gender: player.gender ?? null, source: photoAvatarOf(player.id) });
       if (!answer) return;
       try {
@@ -2724,7 +2745,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     }
     else if (action === 'date-picker') {
       // the calendar of the top bar only picks the day: the advance is the one below (same confirmation, same engine)
-      const { openDateJump } = await import('./date-jump.js?v=20261205-7');
+      const { openDateJump } = await import('./date-jump.js?v=20261206-2');
       const target = await openDateJump(store.getState(), { initial: views.filters.advanceDate || null });
       if (target) { views.filters.advanceDate = target; confirmAdvanceTo(target); }
     }
@@ -3198,7 +3219,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (field.matches('[data-wizard-municipality-search]')) { wizard.municipalityLimit = 40; deferFocusRender('[data-wizard-municipality-search]'); }
   });
   // The guided fields of the programme editor (ui/program-guide.js, loaded with the page of the programme): the choices of an area fill the fields, which stay editable.
-  const guided = (event, handler) => { if (event.target.closest?.('[data-proposal-form],[data-proposal-edit-form]')) import('./program-guide.js?v=20261205-7').then(guide => guide[handler](event, store)).catch(() => {}); };
+  const guided = (event, handler) => { if (event.target.closest?.('[data-proposal-form],[data-proposal-edit-form]')) import('./program-guide.js?v=20261206-2').then(guide => guide[handler](event, store)).catch(() => {}); };
   root.addEventListener('input', event => guided(event, 'onGuideEvent'));
   root.addEventListener('focusin', event => guided(event, 'onGuideFocus'));
   const restoreIniDraft = async (topicId, draft) => {
@@ -3536,7 +3557,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (reviewCard || !reviewPrompt.due({ quiet: quietNow(), weeks: store.getState().game?.week?.index ?? 0 }) || !reviewPrompt.markShown()) return;   // recorded as shown BEFORE the card appears
     let watch = null;
     reviewCard = { setQuiet() {} };   // (a placeholder while the card module arrives: only one invitation at a time)
-    import('./review-card.js?v=20261205-7').then(({ mountReviewCard }) => {
+    import('./review-card.js?v=20261206-2').then(({ mountReviewCard }) => {
       reviewCard = mountReviewCard({ url: reviewPrompt.url, platform: reviewPrompt.platform(), onAnswer: answer => { reviewPrompt.markAnswered(answer); clearInterval(watch); reviewCard = null; } });
       // the card is only there in a quiet moment: it hides while a scene, a vote, the night, a dialog or a menu is on and comes back after (it never blocks the game)
       watch = setInterval(() => reviewCard?.setQuiet(quietNow()), 800);
@@ -3555,7 +3576,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     store.markPromisesReminded();
     let watch = null;
     reminderCard = { setQuiet() {} };
-    import('./promise-reminder.js?v=20261205-7').then(({ mountReminderCard }) => {
+    import('./promise-reminder.js?v=20261206-2').then(({ mountReminderCard }) => {
       reminderCard = mountReminderCard({ items, onAnswer: answer => { clearInterval(watch); reminderCard = null; if (answer === 'open') { const hub = items.every(item => item.source === 'impegno') ? ['carriera', 'impegni'] : ['elezioni', 'programma']; views.tabs[hub[0]] = { value: hub[1], context: sectionContext(hub[0], store.getState()) }; saveViews(); setHash(hub[0]); ensurePageData(hub[0]).finally(() => render(store.getState(), store.getLastSaved())); } } });   // the real Programme tab of the Elections hub (it used to open the hub on whatever tab was current)
       watch = setInterval(() => reminderCard?.setQuiet(quietNow()), 800);
     }).catch(() => { reminderCard = null; });
@@ -3586,7 +3607,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (!store.hasCareer() || wizard || s.night || s.scene || menu.open || pendingConfirm || document.querySelector('.welcome-reward')) return;
         const user = account.user?.username ?? null;
         if (user) {
-          const { ACCOUNT_REWARD, accountStep, settleAccountAnswer } = await import('../core/welcome-account.js?v=20261205-7');
+          const { ACCOUNT_REWARD, accountStep, settleAccountAnswer } = await import('../core/welcome-account.js?v=20261206-2');
           const step = accountStep({ key: entry.key, user });
           const answer = await accountApi.claimCommunityReward(ACCOUNT_REWARD, s.career?.id ?? null, entry.key.split('|')[1]).catch(() => null);
           const verdict = settleAccountAnswer({ key: entry.key, answer, guestKey: step.action === 'bind' ? step.guestKey : null, user });
@@ -3739,11 +3760,17 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // the area the page really shows: below the top bar, above the bottom navigation and the banner space (never over them)
     const top = Math.max(0, root.querySelector?.('.topbar')?.getBoundingClientRect?.().bottom ?? 0), tab = root.querySelector?.('.mobile-tabbar'), bottom = tab && tab.offsetParent !== null ? tab.getBoundingClientRect().top : globalThis.innerHeight;
     const width = 300, height = 250, x = Math.round(r.left + (r.width - width) / 2), y = Math.round(r.top);
-    return { x, y, width, height, visible: y >= top && y + height <= bottom && x >= 0 && x + width <= globalThis.innerWidth };
+    // The native view follows the page with a small delay (the bridge answers after the frame): so it is shown only when it is well inside the free area (a margin on both sides, so a frame of delay never lets it
+    // touch the top bar or the bottom navigation), and it is hidden while the page is being scrolled fast; it comes back when the scroll settles.
+    const margin = 16, settled = performance.now() - mrecScroll.at > 140 || mrecScroll.speed < 28;
+    return { x, y, width, height, visible: settled && y >= top + margin && y + height <= bottom - margin && x >= 0 && x + width <= globalThis.innerWidth };
   };
+  const mrecScroll = { at: 0, y: 0, speed: 0 };
+  globalThis.document?.addEventListener?.('scroll', () => { const y = globalThis.scrollY ?? 0, t = performance.now(); mrecScroll.speed = Math.abs(y - mrecScroll.y) / Math.max(1, (t - mrecScroll.at) / 16.7); mrecScroll.y = y; mrecScroll.at = t; if (mrecScroll.speed >= 28) setTimeout(() => { if (performance.now() - mrecScroll.at >= 140) globalThis.__mrecSettle?.(); }, 160); }, { capture: true, passive: true });
   const mrecSlot = () => ({ open: async () => { mrecEl(); await new Promise(resolve => (globalThis.requestAnimationFrame ? globalThis.requestAnimationFrame(() => resolve()) : resolve())); return mrecRect(); }, rect: mrecRect, close: () => { root.querySelector?.('[data-mrec-slot]')?.remove(); } });
   let mrecFrame = 0;
   const syncMrec = () => { if (!adsApp) return; if (!adMob.ids.mrec?.enabled) { adsManager.syncMrec({ page: '', blocked: true, slot: null }); return; } const page = String(globalThis.location?.hash ?? '').replace(/^#/, '').split(/[/?]/)[0]; const why = adBlockers(); adsManager.syncMrec({ page, blocked: why.length > 0, slot: mrecSlot() }); };
+  globalThis.__mrecSettle = () => syncMrecSoon();   // (the scroll came to rest: the view is placed again)
   const syncMrecSoon = () => { if (mrecFrame || !adsApp) return; mrecFrame = (globalThis.requestAnimationFrame ?? (fn => setTimeout(fn, 16)))(() => { mrecFrame = 0; syncMrec(); }); };
   if (adsApp) { globalThis.addEventListener?.('hashchange', syncMrec); globalThis.addEventListener?.('resize', syncMrecSoon); globalThis.addEventListener?.('orientationchange', syncMrecSoon); globalThis.document?.addEventListener?.('scroll', syncMrecSoon, { capture: true, passive: true }); globalThis.setInterval?.(syncMrec, 4000); globalThis.document?.addEventListener?.('visibilitychange', () => { if (!globalThis.document.hidden) syncMrec(); }); }
   // Not also store.subscribe(syncBanner): render() (store.subscribe(render), above) already calls syncBanner() first

@@ -93,3 +93,20 @@ Non fatto / bloccato: verifica su dispositivo di Appodeal e Billing; prodotti e 
 
 AAB di questo giro: `android/release-out/politicando-1.0.10-11-release.aab` (firmato con la chiave di upload esistente, SHA-256 del file `4ee9839bdb4982c8d382299d865fc218fd6ec45c712d1ac5fa09989ae0b14b0c`, impronta del certificato invariata rispetto ai precedenti; www 20261205-7). Non caricato su nessuno store.
 Commit `36040f24` + `69fb0139` spinti su `origin/feature/inmobi-integrazione` (nessun force). Worker TEST ridistribuito: Version ID `24b23e8f-e962-4c27-9590-3551e030d3e0` (con `TRANSLATE_EN_PRIMARY` e `BILLING_PURCHASES_ENABLED="true"`; produzione non toccata).
+
+## Quinto giro (2026-12-06): Natale curato, anello Capitale, bandiere, Rivoluzione, weekly-vs, prestazioni (1.0.11, versionCode 12)
+| Voce | Codice | Test automatici | Verifica reale |
+|---|---|---|---|
+| Natale: girlanda con luci calde e alone, scintillio lieve, neve a 3 livelli, rametto/stella nelle testate (seguono «Neve natalizia»), date invariate | sì | `check-christmas-theme` (25), `check-christmas-snow-setting` (9) | screenshot Chrome 390/1280 in `docs/qa/screenshots/rc-natale/`; non su telefono |
+| Capitale politico come anello | sì | `check-career-capital-ring` | — |
+| Bandiere SVG dei 20 Paesi (elenco, negoziato, crisi, trattati) | sì | `check-diplomacy-flags` (9), `check-diplomacy` | screenshot `bandiere-20-paesi.png` |
+| «Avvia la Rivoluzione» = `radicalFound`; vecchia mossa «Tentativo diretto» | sì | `check-radical-movement-ui` (doppio clic = una fondazione) | Chrome |
+| Google `weekly-vs` → `weekly` (client e Worker; il plugin nativo non rimappa) | sì | `check-billing-catalog` (19), `-client` (61), `-worker` (34) | **non su Google Play reale** |
+| BETA su en/fr/es/ru | sì | `check-language-flow`, `-menu`, i18n-* | Chrome |
+| «Chiudi settimana»: feedback immediato; salvataggio senza parse/stringify ripetuti (~230→~140 ms/settimana in Node) | sì | `check-close-week-immediate`, `check-responsiveness`, saves, save-resilience, tiered-storage | misura Node/Chrome; **non misurato su telefono** |
+| MREC: margine di 16 px da barra alta e Lowbar, nascosto durante lo scroll veloce | sì | `check-ads-mrec` (22) | **non provato su dispositivo** |
+| Schermata di avvio con scheletro | sì | check-boot-failure, first-run | tempi locali (`scripts/measure-startup.mjs`), non su rete reale |
+
+Batteria: tutto passato (billing, ads, appodeal, layout, contrasto, salvataggi, qa-ui, i18n). `check-responsive` ha superato il tempo massimo (280 e 420 s) senza esito: **non considerato superato**; `check-responsiveness` passa.
+AAB: `android/release-out/politicando-1.0.11-12-release.aab`, SHA-256 `113fc097c78815208917865f3e972a6ec048037c8005fb21e46c4dceecbb446b`, `jarsigner` verificato, certificato identico ai precedenti (BC:E5:36:B3…), permesso BILLING presente, package `it.matteobianchi.politicando2026`. Non caricato.
+Bloccato/non provato: Appodeal e acquisti su dispositivo; prodotti e prezzi sugli store; collegamento al Worker TEST (vedi `docs/acquisti-in-app.md`, sezione 6/12/2026); Production non toccata.

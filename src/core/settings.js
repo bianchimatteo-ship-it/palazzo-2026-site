@@ -4,6 +4,8 @@ const SETTINGS_KEY = 'politicando.settings.v1';
 export const SETTINGS_SCHEMA = Object.freeze({
   // the language of the interface: a preference of the browser, apart from every career (see core/i18n.js)
   language: { label: 'Lingua', options: [['it', 'Italiano'], ['en', 'English'], ['fr', 'Français'], ['es', 'Español'], ['ru', 'Русский']], default: 'it' },
+  // Shown in Settings only while the Christmas theme is on (core/season.js); on by default; the choice is kept with the other preferences (it survives restarts and new careers).
+  xmasSnow: { label: 'Neve natalizia', options: [['on', 'Attiva'], ['off', 'Disattivata']], default: 'on', hint: { on: 'La neve cade piano dietro i contenuti.', off: 'Niente neve; luci e decorazioni natalizie restano.' } },
   sound: { label: 'Effetti sonori', options: [['on', 'Attivi'], ['off', 'Disattivati']], default: 'on' },
   volume: { label: 'Volume', options: [['30', 'Basso'], ['60', 'Medio'], ['100', 'Alto']], default: '60' },
   // Two independent preferences (never one for both): the motion of the interface (texts, panels, notices, counters, decorative effects) is OFF by default; the motion of the game scenes (rallies,

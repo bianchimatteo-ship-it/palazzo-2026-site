@@ -1,13 +1,13 @@
 // The party as an organisation, and the real parliamentarians the career deals with.
-import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261205-7';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261205-7';
-import { contactStance } from '../core/contacts-engine.js?v=20261205-7';
-import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261205-7';
-import { artTile, glyph } from './visuals.js?v=20261205-7';
-import { illustration } from './illustrations.js?v=20261205-7';
+import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261206-2';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261206-2';
+import { contactStance } from '../core/contacts-engine.js?v=20261206-2';
+import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261206-2';
+import { artTile, glyph } from './visuals.js?v=20261206-2';
+import { illustration } from './illustrations.js?v=20261206-2';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { ringRow, ringTone } from './rings.js?v=20261205-7';
-import { esc, euro, levelState, lineChart, meter, num, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261205-7';
+import { ringRow, ringTone } from './rings.js?v=20261206-2';
+import { esc, euro, levelState, lineChart, meter, num, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261206-2';
 
 const TREND_LABELS = { crescita: 'In crescita', calo: 'In calo', stabile: 'Stabile' };
 

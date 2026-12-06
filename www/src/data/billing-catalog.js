@@ -31,6 +31,10 @@ export const AD_FREE = freeze({
   ])
 });
 
+// Google Play ids of the base plans when they differ from the logical ids of the game: the old "weekly" plan is deactivated in the Play Console and replaced by "weekly-vs". The game, the ledger and the server keep the logical id.
+export const GOOGLE_BASE_PLAN_ALIASES = freeze({ 'weekly-vs': 'weekly' });
+export const logicalBasePlan = id => (id == null ? null : GOOGLE_BASE_PLAN_ALIASES[String(id)] ?? String(id));
+
 export const PRODUCTS = freeze([
   product({
     id: AD_FREE.id, kind: KIND.SUBSCRIPTION, entitlement: AD_FREE.entitlement, basePlans: AD_FREE.basePlans,

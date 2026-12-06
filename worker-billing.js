@@ -13,7 +13,7 @@
 // Tokens: a purchase token is NEVER stored or logged: only its SHA-256 hash is (it identifies the purchase and cannot be used to call Google). A token belongs to ONE account.
 // Funds: the credit is written to credit_ledger (one row per purchase, UNIQUE token_hash) as `pending`; the game applies it to a career, saves, and only then confirms (`delivered`). A refund of a
 // credit not yet delivered cancels it; a refund of one already delivered subtracts nothing (the funds may have been spent or transferred): it is only flagged (refunded_at).
-import { PRODUCTS, KIND, getProduct, entitlementsOfProduct, fundsLedgerId, APPLE_BUNDLE_ID, STORE_APPLE, resolveStoreProduct } from './src/data/billing-catalog.js';
+import { PRODUCTS, KIND, getProduct, entitlementsOfProduct, fundsLedgerId, APPLE_BUNDLE_ID, STORE_APPLE, resolveStoreProduct, logicalBasePlan } from './src/data/billing-catalog.js';
 import { APPLE_APP_ID, appleAccountToken, appleHash, appleKeyOf, appleConfigured, authoritative, checkTransaction, normalizeApple, verifyAppleJws } from './worker-billing-apple.js';
 
 const STORE = 'google';
@@ -91,7 +91,7 @@ export function readSubscription(data) {
   const expiresAt = Date.parse(line.expiryTime ?? '') || null;
   const entitled = ['ACTIVE', 'IN_GRACE_PERIOD'].includes(code) || (code === 'CANCELED' && expiresAt !== null && expiresAt > Date.now());
   const state = code === 'PENDING' ? 'PENDING' : entitled ? 'PURCHASED' : code === 'PENDING_PURCHASE_CANCELED' ? 'CANCELED' : ['ON_HOLD', 'PAUSED'].includes(code) ? code : 'EXPIRED';
-  return { state, entitled, grace: code === 'IN_GRACE_PERIOD', acknowledged: data?.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED', consumed: false, orderId: String(data?.latestOrderId ?? '').slice(0, 64) || null, accountRef: data?.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null, expiresAt, autoRenewing: line.autoRenewingPlan?.autoRenewEnabled === true, basePlan: line.offerDetails?.basePlanId ?? null, sku: line.productId ?? null };
+  return { state, entitled, grace: code === 'IN_GRACE_PERIOD', acknowledged: data?.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED', consumed: false, orderId: String(data?.latestOrderId ?? '').slice(0, 64) || null, accountRef: data?.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null, expiresAt, autoRenewing: line.autoRenewingPlan?.autoRenewEnabled === true, basePlan: logicalBasePlan(line.offerDetails?.basePlanId ?? null), sku: line.productId ?? null };
 }
 async function readFromGoogle(env, product, token) {
   const api = playApi(env);

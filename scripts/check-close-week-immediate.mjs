@@ -1,7 +1,7 @@
-// «Chiudi settimana» starts AT ONCE: the click itself runs the advance. Nothing is waited for before it (no timer, no animation frame, no promise), the week advances exactly once, a double click does not
-// advance twice, the career is saved with the new week, and nothing else of the game is touched by the button.
-//   1. the source: the handler of the advance contains no setTimeout/setInterval/requestAnimationFrame and no await before the run;
-//   2. in Chrome: the click is dispatched and, when `click()` returns (synchronously), the advance has already been called and finished (the clock moved); the time between the click and the call is read in the page;
+// «Chiudi settimana» answers AT ONCE: in the task of the click the buttons are marked busy and a «working» notice is on screen (the browser draws it), then the advance starts in the next task, so the press is
+// seen before the heavy work; the week advances exactly once, a double click does not advance twice, the career is saved with the new week, and nothing else of the game is touched by the button.
+//   1. the source: the click marks the buttons busy and shows the notice before the advance is scheduled; nothing is awaited before the notice; the advance starts after a frame (with a timer as a fallback);
+//   2. in Chrome: when `click()` returns the buttons are busy and the notice is there; the advance starts right after (a few milliseconds, never a wait for the player) and finishes; the notice goes away;
 //   3. a double click (two clicks one after the other, the second on the NEW button drawn after the advance) closes one week; a tap that waits for the advance is dropped;
 //   4. the save on the device has the new week; the career, the party and the account are the same; the calendar moved by exactly the days of one week.
 import assert from 'node:assert/strict';
@@ -13,10 +13,10 @@ const start = source.indexOf("if (action === 'advance') {"), end = source.indexO
 assert.ok(start > 0 && end > start, 'Il gestore di «Chiudi settimana» si trova.');
 const handler = source.slice(start, end);
 const code = handler.replace(/\/\/[^\n]*/g, '');   // the comments say what is not there
-assert.ok(!/setTimeout|setInterval|requestAnimationFrame|debounce|sleep\(/.test(code.slice(0, code.indexOf('const runNow'))), 'Nessun timer, frame o attesa prima dell’avvio dell’avanzamento.');
 const run = code.slice(code.indexOf('const run ='), code.indexOf('const runNow'));
-assert.ok(!/\bawait\b|\.then\(/.test(run), 'Il gestore parte senza attese: nessun await né promessa davanti a runNow.');
-assert.ok(/runNow\(\)/.test(run) && /advancing/.test(run), 'Il gestore esegue subito l’avanzamento e segna i pulsanti come occupati.');
+assert.ok(run.indexOf("aria-busy") > 0 && run.indexOf('showWorking(') > run.indexOf('aria-busy') && run.indexOf('showWorking(') < run.indexOf('requestAnimationFrame'), 'Il pulsante è segnato occupato e l’avviso è mostrato prima di programmare l’avanzamento.');
+assert.ok(!/\bawait\b|\.then\(/.test(run.slice(0, run.indexOf('showWorking('))), 'Nessuna attesa prima dell’avviso.');
+assert.ok(/requestAnimationFrame/.test(run) && /setTimeout\(go, \d+\)/.test(run) && /runNow\(\)/.test(run) && /advancing/.test(run), 'L’avanzamento parte dopo un frame, con un timer di riserva se la pagina è nascosta.');
 if (!chromeAvailable) { console.log('Chiudi settimana: controllo del sorgente superato; prova nel browser saltata (Chrome non trovato).'); process.exit(0); }
 await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version }) => {
   await createCareerInPage({ evaluate, version }, { weeks: 3 });
@@ -29,9 +29,13 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version }) => {
   const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
   const before = await info();
   // ---- 2. one click: the advance has run when click() returns
-  const timing = await evaluate(`(() => { const button = document.querySelector('[data-action="advance"]'); const t0 = performance.now(); button.click(); return { returnedAfter: performance.now() - t0, callsAtReturn: window.__calls.length, startedAfter: window.__calls[0] ? window.__calls[0].at - t0 : null }; })()`);
-  assert.equal(timing.callsAtReturn, 1, 'Quando il click ritorna, l’avanzamento è già stato eseguito (nessuna attesa prima dell’avvio).');
-  assert.ok(timing.startedAfter !== null && timing.startedAfter < 15, `L’avanzamento parte nello stesso istante del click (${timing.startedAfter?.toFixed(2)} ms, nessun timer).`);
+  const timing = await evaluate(`(() => { const button = document.querySelector('[data-action="advance"]'); const t0 = performance.now(); button.click(); window.__t0 = t0; return { returnedAfter: performance.now() - t0, callsAtReturn: window.__calls.length, busy: button.getAttribute('aria-busy') === 'true', notice: Boolean(document.querySelector('.working-notice')) }; })()`);
+  assert.equal(timing.busy, true, 'Al ritorno del click il pulsante è già segnato occupato (feedback immediato).'); assert.equal(timing.notice, true, 'Al ritorno del click l’avviso «Elaborazione» è già sulla pagina.');
+  await pause(500);
+  timing.callsAtReturn = await evaluate('window.__calls.length'); timing.startedAfter = await evaluate('window.__calls[0] ? window.__calls[0].at - window.__t0 : null');
+  assert.equal(await evaluate('Boolean(document.querySelector(".working-notice"))'), false, 'A lavoro finito l’avviso sparisce.');
+  assert.equal(timing.callsAtReturn, 1, 'L’avanzamento è stato eseguito una volta.');
+  assert.ok(timing.startedAfter !== null && timing.startedAfter < 250, `L’avanzamento parte subito dopo il click, dopo il frame di feedback (${timing.startedAfter?.toFixed(2)} ms, nessun timer).`);
   await pause(700);
   const afterOne = await info();
   assert.equal(afterOne.week, before.week + 1, 'La settimana avanza una sola volta.');
@@ -52,5 +56,5 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version }) => {
   await evaluate(`document.querySelector('[data-action="advance"]').click(); true`); await pause(700);
   const afterThird = await info(); assert.equal(afterThird.week, afterDouble.week + 1, 'Un click successivo, voluto, chiude la settimana dopo.');
   assert.equal(afterThird.savedWeek, afterThird.week, 'Il salvataggio segue.');
-  console.log(`Chiudi settimana verificato: il click esegue l’avanzamento subito (parte dopo ${timing.startedAfter.toFixed(2)} ms, nessun timer né frame in mezzo), una sola settimana per click, il doppio click non avanza due volte, salvataggio con la settimana nuova, stessa carriera e stesso partito, sette giorni di calendario per settimana; la durata di un avanzamento è quella del calcolo (${(await evaluate('window.__calls.map(c => Math.round(c.ms)).join(", ")'))} ms).`);
+  console.log(`Chiudi settimana verificato: il click dà un riscontro immediato (pulsante occupato e avviso) e l’avanzamento parte dopo ${timing.startedAfter.toFixed(0)} ms, una sola settimana per click, il doppio click non avanza due volte, salvataggio con la settimana nuova, stessa carriera e stesso partito, sette giorni di calendario per settimana; la durata di un avanzamento è quella del calcolo (${(await evaluate('window.__calls.map(c => Math.round(c.ms)).join(", ")'))} ms).`);
 });

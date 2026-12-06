@@ -2863,3 +2863,26 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .mv-legacy { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; } .mv-legacy small { color: var(--ink-3, #A3A895); }
 
 .radical-panel .text-link { font-size: 12px; }
+
+/* BETA label of the extra languages (language cards, first-run gate) */
+.lang-beta { flex: none; align-self: center; padding: 2px 6px; border: 1px solid color-mix(in srgb, #e7c765 70%, transparent); border-radius: 999px; color: #e7c765; font: 800 12px/1.1 'DM Sans', sans-serif; letter-spacing: .06em; background: color-mix(in srgb, #e7c765 12%, transparent); }
+.lang-beta-note { display: block; margin-top: 6px; }
+
+/* Flags of the diplomacy (ui/flags.js): local SVG, one size everywhere */
+.flag { display: inline-flex; flex: none; width: 24px; height: 16px; margin-right: 8px; vertical-align: -3px; overflow: hidden; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255,255,255,.22), 0 1px 2px rgba(0,0,0,.4); }
+.flag svg { display: block; width: 100%; height: 100%; }
+.dp-flags { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 2px; }
+.dp-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.dp-pick legend { padding: 0 0 6px; font-weight: 700; }
+.dp-pick-item { display: flex; align-items: center; gap: 0; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line-strong, #4A4D42); border-radius: 8px; background: var(--panel-2, #1D1E1A); cursor: pointer; }
+.dp-pick-item input { position: absolute; opacity: 0; pointer-events: none; }
+.dp-pick-item span:last-child { display: grid; min-width: 0; line-height: 1.2; } .dp-pick-item small { color: var(--muted); font-size: 12px; }
+.dp-pick-item:has(input:checked) { border-color: #2f9462; border-width: 2px; background: color-mix(in srgb, #2f9462 22%, var(--panel-2, #1D1E1A)); }
+.dp-pick-item:has(input:focus-visible) { outline: 2px solid var(--accent, #e7c765); outline-offset: 2px; }
+
+/* A notice while a week (or another long operation) is worked out: it appears with the press of the button, before the heavy work starts */
+.working-notice { position: fixed; z-index: 2000; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 10px 16px; border: 1px solid color-mix(in srgb, var(--accent, #e7c765) 60%, transparent); border-radius: 999px; background: var(--panel, #1d1e1a); color: var(--ink, #fff); font: 700 14px/1.2 'DM Sans', sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.45); pointer-events: none; }
+.working-notice i { width: 14px; height: 14px; border: 2px solid color-mix(in srgb, var(--accent, #e7c765) 35%, transparent); border-top-color: var(--accent, #e7c765); border-radius: 50%; animation: working-spin .8s linear infinite; }
+@keyframes working-spin { to { transform: rotate(360deg); } }
+html[data-ui-motion="off"] .working-notice i { animation: none; border-top-color: var(--accent, #e7c765); border-right-color: var(--accent, #e7c765); }
+@media (prefers-reduced-motion: reduce) { .working-notice i { animation: none; } }
