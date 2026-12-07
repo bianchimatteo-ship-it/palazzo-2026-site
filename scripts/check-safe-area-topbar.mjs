@@ -54,7 +54,8 @@ await withBrowser(async browser => {
         const m = await measure();
         const where = `${platform} ×${scale} · ${w}×${h} · ${label}`;
         
-        check(m.bodyPadTop === 0, `${where}: nessun padding-top sul body (sarebbe doppio con la barra): ${m.bodyPadTop}.`);
+        const seasonBand = await evaluate(`document.documentElement.dataset.season === 'natale' ? (innerWidth <= 480 ? 16 : 22) : 0`);
+        check(Math.abs(m.bodyPadTop - Math.max(0, seasonBand - insets.top)) <= 0.5, `${where}: il body riserva solo la ghirlanda non coperta dall'inset (${m.bodyPadTop}, attesi ${Math.max(0, seasonBand - insets.top)}).`);
         // the first row of controls sits at inset + the normal padding, once (not doubled, not multiplied by the zoom)
         const first = Math.min(...m.controls.map(c => c.top));
         const expectedMin = insets.top + (m.band ? m.band.h - insets.top : 0);
@@ -72,7 +73,7 @@ await withBrowser(async browser => {
           for (const c of m.controls) check(c.left >= insets.left - 0.5 && c.right <= w - insets.right + 0.5, `${where}: «${c.cls}» dentro l'area sicura laterale.`);
         }
         // the new editorial band above the bar: it carries the safe area, same surface, no tricolore, no overflow
-        check(Boolean(m.band) && m.band.top === 0, `${where}: la fascia superiore parte dal bordo (top ${m.band?.top}).`);
+        check(Boolean(m.band) && m.band.top === Math.max(0, seasonBand - insets.top), `${where}: la fascia superiore parte dal bordo, sotto la sola ghirlanda non coperta dall'inset (top ${m.band?.top}).`);
         check(m.band && !m.barHasFlag && m.band.noFlag, `${where}: nessuna bandiera/tricolore nella barra né nella fascia.`);
         check(m.band && Math.abs(m.band.padTop * m.scale - insets.top) <= 1.5, `${where}: la fascia assorbe l'inset (${(m.band?.padTop * m.scale).toFixed(1)} reale ≈ ${insets.top}, non moltiplicato dallo zoom).`);
         check(m.band && m.band.h * 1 >= 24 * scale + insets.top - 1 && m.band.h <= 30 * scale + insets.top + 1, `${where}: altezza fascia ${m.band?.h} = inset ${insets.top} + ~26-28×${scale}.`);
@@ -107,9 +108,10 @@ await withBrowser(async browser => {
       if (!lang) { check(false, `${where}: i pulsanti delle lingue non si trovano.`); continue; }
       const touch = platform === 'android' ? 48 : 44;
       check(lang.groupTop >= insets.top + 16, `${where}: i pulsanti stanno ${lang.groupTop.toFixed(0)} px dal bordo, sotto l'inset ${insets.top} con almeno 16 px di margine.`);
-      check(lang.bodyPadTop === 0, `${where}: nessun padding-top sul body (la safe area è applicata una volta sola).`);
-      check(lang.bs.length === 2 && lang.bs.every(b => b.h >= touch - 0.5 && b.w >= touch), `${where}: due pulsanti da tocco ≥ ${touch} (${lang.bs.map(b => `${b.w.toFixed(0)}×${b.h.toFixed(0)}`)}).`);
-      check(Math.abs(lang.bs[0].cy - lang.bs[1].cy) < 0.6 && Math.abs(lang.bs[0].h - lang.bs[1].h) < 0.6 && Math.abs(lang.bs[0].w - lang.bs[1].w) < 2, `${where}: i due pulsanti sono uguali e allineati.`);
+      const langBand = await evaluate(`document.documentElement.dataset.season === 'natale' ? (innerWidth <= 480 ? 16 : 22) : 0`);
+      check(Math.abs(lang.bodyPadTop - Math.max(0, langBand - insets.top)) <= 0.5, `${where}: il body riserva solo la ghirlanda non coperta dall'inset (la safe area è applicata una volta sola).`);
+      check(lang.bs.length >= 2 && lang.bs.every(b => b.h >= touch - 0.5 && b.w >= touch), `${where}: pulsanti delle lingue da tocco ≥ ${touch} (${lang.bs.map(b => `${b.w.toFixed(0)}×${b.h.toFixed(0)}`)}).`);
+      check(lang.bs.every(b => Math.abs(b.h - lang.bs[0].h) < 0.6 && Math.abs(b.w - lang.bs[0].w) < 2 && Math.abs(b.left - lang.bs[0].left) < 2), `${where}: i pulsanti delle lingue sono uguali e incolonnati.`);
       check(lang.groupLeft >= insets.left - 0.5 && lang.groupRight <= w - insets.right + 0.5 && lang.sw <= lang.cw + 1, `${where}: dentro l'area sicura laterale, senza overflow.`);
       await shot(`lingue-${platform}-${w}x${h}`.replace(/[^a-z0-9x-]/gi, ''));
       await evaluate(`document.querySelector('[data-menu=continua]')?.click(), true`); await pause(300);

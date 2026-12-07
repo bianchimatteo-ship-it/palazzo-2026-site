@@ -22,8 +22,8 @@ assert.ok(bundleIds.every(id => id === identity.ios.bundleId), `iOS: Bundle ID i
 const marketing = [...pbx.matchAll(/MARKETING_VERSION = ([^;]+);/g)].map(match => match[1].trim());
 const build = [...pbx.matchAll(/CURRENT_PROJECT_VERSION = ([^;]+);/g)].map(match => match[1].trim());
 assert.deepEqual([marketing.length, build.length], [2, 2], 'iOS: versione e build in Debug e Release.');
-assert.ok(marketing.every(v => v === '1.0.4'), `iOS: MARKETING_VERSION 1.0.4 (${marketing}).`);
-assert.ok(build.every(v => v === '6'), `iOS: CURRENT_PROJECT_VERSION 6, oltre la 4 della 1.0.3 già pubblicata (${build}).`);
+assert.ok(marketing.every(v => v === '1.0.5'), `iOS: MARKETING_VERSION 1.0.5 (${marketing}).`);
+assert.ok(build.every(v => v === '7'), `iOS: CURRENT_PROJECT_VERSION 7, oltre la 4 della 1.0.3 già pubblicata (${build}).`);
 const plist = await read('ios/App/App/Info.plist');
 assert.match(plist, /<key>CFBundleIdentifier<\/key>\s*<string>\$\(PRODUCT_BUNDLE_IDENTIFIER\)<\/string>/, 'iOS: Info.plist prende il Bundle ID dal progetto.');
 assert.match(plist, /CFBundleShortVersionString<\/key>\s*<string>\$\(MARKETING_VERSION\)/); assert.match(plist, /CFBundleVersion<\/key>\s*<string>\$\(CURRENT_PROJECT_VERSION\)/);
@@ -33,7 +33,7 @@ const iosInfo = JSON.parse(await read('ios/App/App/public/build-info.json'));
 assert.deepEqual(iosInfo.appIds, { android: identity.android.applicationId, ios: identity.ios.bundleId }, 'iOS: build-info del pacchetto con i due identificativi, separati.');
 assert.ok(!/it\.matteobianchi/.test(pbx) && !/it\.matteobianchi/.test(JSON.stringify(iosConfig)), 'iOS: nessun identificativo Android nel progetto Xcode né nella configurazione iOS.');
 assert.ok(!/DEVELOPMENT_TEAM = [A-Z0-9]{10}/.test(pbx), 'iOS: nessun Team nel repository.');
-lines.push(`iOS ${identity.ios.bundleId} · Apple ID ${identity.ios.appleAppId} · SKU ${identity.ios.sku} · 1.0.4 (6) Debug+Release`);
+lines.push(`iOS ${identity.ios.bundleId} · Apple ID ${identity.ios.appleAppId} · SKU ${identity.ios.sku} · 1.0.5 (7) Debug+Release`);
 
 // ---------- Android ----------
 const gradle = await read('android/app/build.gradle');

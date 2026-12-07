@@ -454,7 +454,8 @@
     "check:radical-movement": "node scripts/check-radical-movement.mjs",
     "check:candidate-quality": "node scripts/check-candidate-quality.mjs",
     "check:two-devices": "node scripts/check-two-devices-sync.mjs",
-    "check:weekly-report-safe-area": "node scripts/check-weekly-report-safe-area.mjs"
+    "check:weekly-report-safe-area": "node scripts/check-weekly-report-safe-area.mjs",
+    "check:export-import": "node scripts/check-export-import.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",

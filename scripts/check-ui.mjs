@@ -14,7 +14,7 @@ const bodyChildren = [];
 const windowListeners = {};
 globalThis.addEventListener = (type, fn) => { (windowListeners[type] ??= []).push(fn); };
 globalThis.__testVoter = true;   // (a script that plays weeks through the store has a voter that casts the player's ballot: a person in the game always votes on the open vote)
-globalThis.document = { baseURI: 'http://localhost/', activeElement: null, documentElement: html, createElement: () => ({ style: {}, dataset: {}, hidden: false, children: [], replaceChildren(...items) { this.children = items; }, append() {} }), createTextNode: text => text, body: { append: element => bodyChildren.push(element) } };
+globalThis.document = { baseURI: 'http://localhost/', activeElement: null, documentElement: html, createElement: () => ({ style: {}, dataset: {}, hidden: false, children: [], replaceChildren(...items) { this.children = items; }, append() {}, setAttribute() {}, remove() {}, classList: { add() {}, remove() {}, toggle() {} } }), createTextNode: text => text, body: { append: element => bodyChildren.push(element) } };
 globalThis.indexedDB = undefined;
 // Sensitive actions use the game's own confirmation dialog, never the browser's confirm().
 globalThis.confirm = () => { throw new Error('Il gioco non deve usare il confirm() del browser.'); };
@@ -320,7 +320,7 @@ let week = store.getState().game.week.index;
 page = await click({ action: 'advance' });
 assert.ok(store.getState().game.week.index > week, 'Chiudi settimana fa avanzare il tempo');
 assert.ok(!page.includes('confirm-dialog'), 'Una sola settimana non chiede conferma.');
-assert.ok(page.includes('report-modal') && page.includes('Com’è andata la settimana'), 'Resoconto di fine settimana');
+assert.ok(page.includes('report-modal') && page.includes('weekly-paper') && page.includes('paper-masthead'), 'Resoconto di fine settimana (la rassegna stampa)');
 assert.ok(!(await click({ reportClose: '' })).includes('report-modal'));
 await click({ settingKey: 'weeksPerTurn', settingValue: '2' });
 for (const item of store.getState().game.inbox) item.kind = 'normale';

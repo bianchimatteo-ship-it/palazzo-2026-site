@@ -222,3 +222,4 @@ html.shop-open, html.shop-open body { overflow: hidden; }
 .mrec-slot.is-open::before { content: "Pubblicità"; position: absolute; left: 0; right: 0; top: -17px; text-align: center; font: 600 10.5px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3, #a3a895); }
 html:lang(en) .mrec-slot.is-open::before { content: "Advertisement"; }
 .shop-host .is-target, .is-target[class*="shop-"] { outline: 2px solid var(--gold, #c8a95a); outline-offset: 3px; border-radius: 12px; }
+@media (pointer: coarse) { .shop-chip { min-height: 48px; } }

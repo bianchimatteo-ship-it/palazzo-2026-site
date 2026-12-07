@@ -14,3 +14,17 @@ Le carriere create su un dispositivo non erano collegate all'account se non con 
 ## Export/import JSON
 - Browser: download del file. Android (WebView) e Google Play Games per PC: foglio di condivisione di sistema se disponibile, altrimenti testo da copiare in una finestra (nessun fallimento silenzioso).
 - Import: file vuoto, illeggibile o non valido → messaggio chiaro e «La partita in corso non è stata toccata»; la partita in corso viene salvata prima di essere sostituita.
+
+## Verifiche automatiche (`npm run check:two-devices`)
+1. A crea e porta online, B accede, trova e carica la carriera, avanza e sincronizza, A la riceve solo su scelta.
+2. Creazione **dal wizard dopo il login** su A: la carriera va online da sola; B la trova, la carica, avanza e A la rilegge (sincronizzazione nei due sensi).
+3. **Nessuna carriera locale sovrascritta:** B ha una carriera propria; con l'accesso e il caricamento di quella online la locale resta sul dispositivo, intatta, e non finisce online da sola.
+
+I test usano due profili Chrome e un Worker locale (nulla di reale). Non sostituiscono la prova su due telefoni/PC veri.
+
+## Export/import (`npm run check:export-import`)
+Piattaforma nativa **emulata** (non un telefono Android né Google Play Games per PC reali). Un file più vecchio della carriera in corso entra come carriera separata (un salvataggio non torna indietro) e il gioco lo dice.
+
+## Limiti noti
+- Acquisti reali (Billing Production): flag `BILLING_PURCHASES_ENABLED="false"` e nessuna credenziale Play sul Worker di Produzione. Attività separata, non verificata.
+- Il versionCode su Play va controllato in Play Console prima del caricamento.
