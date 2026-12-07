@@ -228,4 +228,31 @@ await local.close();
   assert.equal(rows(`SELECT COUNT(*) AS n FROM billing_events WHERE message_id = 'retry-google'`)[0].n, 1);
   ok('RTDN: a temporary error answers 5xx and is recorded as failed; the retry of the same message is processed; once done it is a duplicate again');
 }
+
+// TESTER PHASE: BILLING_TESTER_ACCOUNTS limits purchases to the listed accounts and to Google Play test purchases (purchaseType 0 / testPurchase)
+{
+  local.env.BILLING_PURCHASES_ENABLED = 'true'; local.env.BILLING_TESTER_ACCOUNTS = ' Acquisti.A ,';
+  const overviewOf = async token => (await call('/api/billing/entitlements', { token })).body;
+  assert.equal((await overviewOf(A)).purchasesEnabled, true); assert.equal((await overviewOf(B)).purchasesEnabled, false); ok('tester phase: the overview opens purchases only for the listed account (an old app version follows the same answer)');
+  const T1 = 'tokenTESTAAAAAAAAAAAAAAAA-1', T2 = 'tokenREALAAAAAAAAAAAAAAAA-2', T3 = 'tokenTESTSUBAAAAAAAAAAAA-3', T4 = 'tokenREALSUBAAAAAAAAAAAA-4';
+  google[T1] = product(0, { purchaseType: 0, orderId: 'GPA.T1' }); google[T2] = product(0, { orderId: 'GPA.R1' });
+  const before = rows('SELECT * FROM credit_ledger').length, acksBefore = acks.length;
+  r = await call('/api/billing/verify', { method: 'POST', token: B, body: { productId: 'politicando_funds_6000', purchaseToken: T1 } });
+  assert.deepEqual([r.status, r.body.code], [503, 'disabled']); ok('tester phase: an account that is not listed cannot buy, even with a valid test token');
+  r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_6000', purchaseToken: T2 } });
+  assert.deepEqual([r.status, r.body.code], [403, 'test-only']); assert.equal(rows('SELECT * FROM credit_ledger').length, before); assert.equal(acks.length, acksBefore); ok('tester phase: a real (paid) purchase is refused: no credit, no acknowledge');
+  r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_6000', purchaseToken: T1 } });
+  assert.equal(r.status, 200); assert.equal(r.body.granted, true); assert.equal(r.body.test, true); assert.equal(rows('SELECT * FROM credit_ledger').length, before + 1); ok('tester phase: a test purchase (purchaseType 0) is granted and reported as test');
+  r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_6000', purchaseToken: T1 } });
+  assert.equal(rows('SELECT * FROM credit_ledger').length, before + 1); ok('tester phase: the same test purchase twice is one credit');
+  google[T3] = sub('ACTIVE', future, { testPurchase: {} }); google[T4] = sub('ACTIVE', future);
+  r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_adfree', purchaseToken: T4 } });
+  assert.deepEqual([r.status, r.body.code], [403, 'test-only']); ok('tester phase: a real subscription is refused');
+  r = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_adfree', purchaseToken: T3 } });
+  assert.equal(r.status, 200); assert.equal(r.body.test, true); assert.equal(r.body.granted, true); ok('tester phase: a test subscription (testPurchase) is granted and reported as test');
+  delete local.env.BILLING_TESTER_ACCOUNTS;
+  assert.equal((await overviewOf(B)).purchasesEnabled, true); ok('no tester list: purchases are open to everybody (the final state)');
+  local.env.BILLING_PURCHASES_ENABLED = 'false'; local.env.BILLING_TESTER_ACCOUNTS = 'acquisti.a';
+  assert.equal((await overviewOf(A)).purchasesEnabled, false); ok('the flag "false" closes everything, tester list or not');
+}
 console.log(`billing worker: ${n} checks passed`);

@@ -13,7 +13,7 @@ const DENIED = reply(401, { error: 'unauthorized' });   // the same answer whate
 const pick = (source, keys) => Object.fromEntries(keys.filter(key => source?.[key] !== undefined).map(key => [key, source[key]]));
 export const shapeProduct = data => pick(data, ['purchaseState', 'consumptionState', 'acknowledgementState', 'orderId', 'obfuscatedExternalAccountId', 'purchaseType', 'regionCode', 'purchaseTimeMillis']);
 export const shapeSubscription = data => ({
-  ...pick(data, ['subscriptionState', 'latestOrderId', 'acknowledgementState', 'regionCode']),
+  ...pick(data, ['subscriptionState', 'latestOrderId', 'acknowledgementState', 'regionCode', 'testPurchase']),
   externalAccountIdentifiers: pick(data?.externalAccountIdentifiers, ['obfuscatedExternalAccountId']),
   lineItems: (data?.lineItems ?? []).slice(0, 4).map(line => ({ productId: line.productId, expiryTime: line.expiryTime, autoRenewingPlan: pick(line.autoRenewingPlan, ['autoRenewEnabled', 'recurringPrice']), offerDetails: pick(line.offerDetails, ['basePlanId', 'offerId']) }))
 });

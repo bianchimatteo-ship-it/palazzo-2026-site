@@ -43,6 +43,11 @@ export const tokenHash = token => sha256Hex(`play|${token}`);
 // The reference the app gives Google Play as obfuscated account id: derived from the account, not reversible, never the account id itself.
 export const accountRef = async userId => (await sha256Hex(`billing-account|${userId}`)).slice(0, 32);
 export const purchasesEnabled = env => String(env?.BILLING_PURCHASES_ENABLED ?? '') === 'true';
+// TESTER PHASE (optional, fail closed): while BILLING_TESTER_ACCOUNTS (comma-separated user names) is not empty, purchases are open ONLY to those accounts and ONLY for Google Play test purchases (license testers):
+// every other account sees «Acquisti non ancora attivi» (every app version, old ones included, follows the answer of the server) and a real, paid purchase is refused before anything is granted or acknowledged.
+// Empty or unset = open to everybody (the final state).
+export const testerAccounts = env => { const list = String(env?.BILLING_TESTER_ACCOUNTS ?? '').split(',').map(item => item.trim().toLowerCase()).filter(Boolean); return list.length ? new Set(list) : null; };
+export const purchasesOpenFor = (env, account) => purchasesEnabled(env) && (testerAccounts(env)?.has(String(account?.username ?? '').toLowerCase()) ?? true);
 const b64url = input => { const bytes = typeof input === 'string' ? encoder.encode(input) : new Uint8Array(input); let text = ''; for (const byte of bytes) text += String.fromCharCode(byte); return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const fromB64url = text => Uint8Array.from(atob(String(text).replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(String(text).length / 4) * 4, '=')), char => char.charCodeAt(0));
 
@@ -87,7 +92,7 @@ export const playApi = env => env.PLAY_API ?? realApi(env);
 // PURCHASED (entitled), and EXPIRED | ON_HOLD | PAUSED (not entitled, no refund).
 export function readProduct(data) {
   const state = data?.purchaseState === 0 ? 'PURCHASED' : data?.purchaseState === 2 ? 'PENDING' : 'CANCELED';
-  return { state, entitled: state === 'PURCHASED', acknowledged: data?.acknowledgementState === 1, consumed: data?.consumptionState === 1, orderId: String(data?.orderId ?? '').slice(0, 64) || null, accountRef: data?.obfuscatedExternalAccountId ?? null, expiresAt: null, autoRenewing: null, basePlan: null, sku: null };
+  return { state, entitled: state === 'PURCHASED', acknowledged: data?.acknowledgementState === 1, consumed: data?.consumptionState === 1, orderId: String(data?.orderId ?? '').slice(0, 64) || null, test: data?.purchaseType === 0, accountRef: data?.obfuscatedExternalAccountId ?? null, expiresAt: null, autoRenewing: null, basePlan: null, sku: null };
 }
 export function readSubscription(data) {
   const line = data?.lineItems?.[0] ?? {};
@@ -95,7 +100,7 @@ export function readSubscription(data) {
   const expiresAt = Date.parse(line.expiryTime ?? '') || null;
   const entitled = ['ACTIVE', 'IN_GRACE_PERIOD'].includes(code) || (code === 'CANCELED' && expiresAt !== null && expiresAt > Date.now());
   const state = code === 'PENDING' ? 'PENDING' : entitled ? 'PURCHASED' : code === 'PENDING_PURCHASE_CANCELED' ? 'CANCELED' : ['ON_HOLD', 'PAUSED'].includes(code) ? code : 'EXPIRED';
-  return { state, entitled, grace: code === 'IN_GRACE_PERIOD', acknowledged: data?.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED', consumed: false, orderId: String(data?.latestOrderId ?? '').slice(0, 64) || null, accountRef: data?.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null, expiresAt, autoRenewing: line.autoRenewingPlan?.autoRenewEnabled === true, basePlan: logicalBasePlan(line.offerDetails?.basePlanId ?? null), sku: line.productId ?? null };
+  return { state, entitled, grace: code === 'IN_GRACE_PERIOD', acknowledged: data?.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED', consumed: false, orderId: String(data?.latestOrderId ?? '').slice(0, 64) || null, test: data?.testPurchase != null, accountRef: data?.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null, expiresAt, autoRenewing: line.autoRenewingPlan?.autoRenewEnabled === true, basePlan: logicalBasePlan(line.offerDetails?.basePlanId ?? null), sku: line.productId ?? null };
 }
 async function readFromGoogle(env, product, token) {
   const api = playApi(env);
@@ -174,14 +179,14 @@ async function entitlementsOf(db, userId, now = Date.now()) {
   for (const row of rows) out[row.entitlement] = { active: entitlementLive(row, now), expiresAt: row.expires_at ?? null, state: row.state ?? null };
   return out;
 }
-async function overview(env, db, userId, now = Date.now()) {
+async function overview(env, db, userId, now = Date.now(), open = purchasesEnabled(env)) {
   const ref = await accountRef(userId);
   const [credits, delivered, purchases] = await Promise.all([
     db.prepare('SELECT ledger_id AS ledgerId, product_id AS productId, amount, created_at AS createdAt FROM credit_ledger WHERE user_id = ? AND state = \'pending\' ORDER BY created_at').bind(userId).all(),
     db.prepare('SELECT ledger_id AS ledgerId, amount, career_id AS careerId FROM credit_ledger WHERE user_id = ? AND state = \'delivered\' AND career_id IS NOT NULL ORDER BY delivered_at DESC LIMIT 200').bind(userId).all(),
     db.prepare('SELECT product_id AS productId, kind, state, expires_at AS expiresAt, auto_renewing AS autoRenewing, base_plan AS basePlan, created_at AS at FROM purchases WHERE user_id = ? ORDER BY created_at DESC LIMIT 50').bind(userId).all()
   ]);
-  return { ok: true, purchasesEnabled: purchasesEnabled(env), accountRef: ref, appleAccountToken: await appleAccountToken(userId), entitlements: await entitlementsOf(db, userId, now), credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
+  return { ok: true, purchasesEnabled: open, accountRef: ref, appleAccountToken: await appleAccountToken(userId), entitlements: await entitlementsOf(db, userId, now), credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
 }
 
 // ---------- RTDN: the OIDC token of the Pub/Sub push subscription ----------
@@ -323,9 +328,10 @@ async function verifyOne(request, env, db, account, json, item) {
   try { google = await readFromGoogle(env, product, token); }
   catch (error) { return error?.code === 'not-found' ? { http: 404, body: { error: 'Acquisto non trovato su Google Play.', code: 'not-found' } } : { http: 502, body: { error: 'Verifica dell’acquisto non disponibile: riprova più tardi.', code: error?.code === 'not-configured' ? 'not-configured' : 'unavailable' } }; }
   if (google.sku && google.sku !== product.id) return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } };
+  if (testerAccounts(env) && !google.test) return { http: 403, body: { error: 'Acquisti reali non ancora attivi: in questa fase si accettano solo acquisti di prova.', code: 'test-only' } };   // tester phase: a paid purchase is never granted nor acknowledged (Google refunds an unacknowledged one)
   const applied = await applyPurchase(env, db, account.id, product, token, await tokenHash(token), google);
   if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status } };
-  return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: applied.status === 'pending', credit: applied.credit, acknowledged: applied.acknowledged } };
+  return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: applied.status === 'pending', credit: applied.credit, acknowledged: applied.acknowledged, test: google.test === true } };
 }
 
 export async function handleBilling(request, env, url, { json, accountOf, ensureSchema }) {
@@ -337,7 +343,7 @@ export async function handleBilling(request, env, url, { json, accountOf, ensure
   if (path === '/api/billing/apple/notifications' && request.method === 'POST') return handleAppleNotification(request, env, db, json);
   const account = await accountOf(db, request);
   if (!account) return json(request, { error: 'Accedi al tuo account per gli acquisti.', code: 'login' }, 401);
-  if (path === '/api/billing/entitlements' && request.method === 'GET') return json(request, await overview(env, db, account.id));
+  if (path === '/api/billing/entitlements' && request.method === 'GET') return json(request, await overview(env, db, account.id, Date.now(), purchasesOpenFor(env, account)));
   let body = null;
   if (request.method === 'POST') { try { body = await request.json(); } catch { return json(request, { error: 'Richiesta non valida.' }, 400); } }
   if (path === '/api/billing/credits/ack' && request.method === 'POST') {
@@ -352,7 +358,7 @@ export async function handleBilling(request, env, url, { json, accountOf, ensure
     return json(request, { ok: true, delivered: true, firstTime: done?.meta?.changes > 0, careerId: row.careerId });
   }
   // everything below grants something: closed unless the owner has switched purchases on, on the server
-  if (!purchasesEnabled(env)) return json(request, { error: 'Gli acquisti non sono ancora disponibili.', code: 'disabled' }, 503);
+  if (!purchasesOpenFor(env, account)) return json(request, { error: 'Gli acquisti non sono ancora disponibili.', code: 'disabled' }, 503);
   if (path === '/api/billing/verify' && request.method === 'POST') {
     const out = await verifyOne(request, env, db, account, json, body);
     return json(request, out.body, out.http);
@@ -361,7 +367,7 @@ export async function handleBilling(request, env, url, { json, accountOf, ensure
     const list = Array.isArray(body?.purchases) ? body.purchases.slice(0, 30) : [];
     const results = [];
     for (const item of list) { const out = await verifyOne(request, env, db, account, json, item); results.push({ productId: String(item?.productId ?? ''), http: out.http, status: out.body.status ?? out.body.code ?? 'error', credit: out.body.credit ? { ledgerId: out.body.credit.ledgerId, state: out.body.credit.state } : null, acknowledged: out.body.acknowledged ?? null }); }
-    return json(request, { ok: true, results, ...(await overview(env, db, account.id)) });
+    return json(request, { ok: true, results, ...(await overview(env, db, account.id, Date.now(), purchasesOpenFor(env, account))) });
   }
   return json(request, { error: 'Non trovato.' }, 404);
 }
