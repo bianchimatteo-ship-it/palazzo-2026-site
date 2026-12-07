@@ -1,10 +1,10 @@
 // The shop overlay: opens from the top bar, the main menu and the avatar editor; keeps its own host element (outside the game's render cycle, so a game refresh never closes it) and talks to the billing service.
-import { renderShop, SHOP_TABS } from './shop-view.js?v=20261207-1';
+import { renderShop, SHOP_TABS } from './shop-view.js?v=20261207-2';
 
 const RETURN_KEY = 'politicando.shop.return';
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, [tabindex]:not([tabindex="-1"])';
 
-export function createShop({ service, careerLabel = () => null, openAccount = () => {}, doc = globalThis.document }) {
+export function createShop({ service, careerLabel = () => null, openAccount = () => {}, onToggle = () => {}, doc = globalThis.document }) {
   let host = null, tab = 'adfree', opened = false, lastFocus = null, suppressClick = false;
   const looks = {};   // what the player tried on in the showcases of the packs: { pack: { field: id } }
   const openMore = new Set();   // the drop-downs the player opened (they stay open when the shop is drawn again)
@@ -97,7 +97,7 @@ export function createShop({ service, careerLabel = () => null, openAccount = ()
     if (next && SHOP_TABS.some(([id]) => id === next)) tab = next;
     ensureHost();
     lastFocus = doc.activeElement;
-    opened = true; host.hidden = false;
+    opened = true; host.hidden = false; try { onToggle(true); } catch { /* the ads follow the shop: never a reason to fail */ }
     doc.documentElement.classList.add('shop-open');
     draw();
     // a locked item of the editor opens the shop ON the product that sells it: the card is brought into view and marked
@@ -108,7 +108,7 @@ export function createShop({ service, careerLabel = () => null, openAccount = ()
   }
   function close() {
     if (!host || !opened) return;
-    opened = false; host.hidden = true; host.innerHTML = '';
+    opened = false; host.hidden = true; host.innerHTML = ''; try { onToggle(false); } catch { /* as above */ }
     for (const key of Object.keys(railX)) delete railX[key];
     doc.documentElement.classList.remove('shop-open');
     try { lastFocus?.focus?.({ preventScroll: true }); } catch { /* the opener may be gone */ }

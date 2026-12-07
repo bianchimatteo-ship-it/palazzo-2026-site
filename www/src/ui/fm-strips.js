@@ -1,9 +1,9 @@
 // The management layer of the interface (the "Football Manager" feel): a strip of indicators at the head of a page, each with its value, the change since the last
 // reading and a short note, built only from the state (pure: no store, no DOM). The pages place the strip under their title; the figures are the same the engines use.
-import { kpiStrip } from './sections-kit.js?v=20261207-1';
-import { CHAMBERS, governingGroupIds } from '../core/parliament-engine.js?v=20261207-1';
-import { powerProfile } from '../core/powers.js?v=20261207-1';
-import { commitmentAgenda } from '../core/commitments.js?v=20261207-1';
+import { kpiStrip } from './sections-kit.js?v=20261207-2';
+import { CHAMBERS, governingGroupIds } from '../core/parliament-engine.js?v=20261207-2';
+import { powerProfile } from '../core/powers.js?v=20261207-2';
+import { commitmentAgenda } from '../core/commitments.js?v=20261207-2';
 
 const OPEN = law => !['approved', 'rejected', 'lapsed'].includes(law.stage);
 const whole = value => Math.round(Number(value) || 0).toLocaleString('it-IT');

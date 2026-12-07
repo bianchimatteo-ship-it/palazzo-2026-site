@@ -2,8 +2,8 @@
 // training, communication, support to the committees or staff, and the result arrives weeks later. They never touch the personal funds of the player (see TREASURY_OPERATIONS in the finance engine, a different
 // thing). Everything is kept in org.treasury.ops: nothing here is a second ledger — the money moves with `treasuryBook` like every other entry of the treasury, so the history, the yearly totals and the
 // outlook of the treasury already show it.
-import { PARTY_OPS, PARTY_OPS_KEPT, partyOp, partyOpEn } from '../data/simulation/party-ops-rules.js?v=20261207-1';
-import { addMembers, applyOrgEffects, isPartyLeader, treasuryBook } from './organization-engine.js?v=20261207-1';
+import { PARTY_OPS, PARTY_OPS_KEPT, partyOp, partyOpEn } from '../data/simulation/party-ops-rules.js?v=20261207-2';
+import { addMembers, applyOrgEffects, isPartyLeader, treasuryBook } from './organization-engine.js?v=20261207-2';
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));

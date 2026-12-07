@@ -438,6 +438,7 @@
     "check:welcome-reward": "node scripts/check-welcome-reward.mjs",
     "check:welcome-reward-ui": "node scripts/check-welcome-reward-ui.mjs",
     "check:close-week": "node scripts/check-close-week-immediate.mjs",
+    "check:weekly-report-once": "node scripts/check-weekly-report-once.mjs",
     "check:banner-layout": "node scripts/check-banner-layout.mjs",
     "check:photo-avatar": "node scripts/check-photo-avatar.mjs",
     "check:scene-atmosphere": "node scripts/check-scene-atmosphere.mjs",
