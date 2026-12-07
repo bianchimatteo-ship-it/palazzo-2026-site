@@ -64,13 +64,13 @@ android {
         applicationId "it.matteobianchi.politicando2026"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 17
-        versionName "1.0.15"
+        versionCode 18
+        versionName "1.0.16"
         // TEST build for Internal Testing (POLITICANDO_TEST_BUILD=1 + POLITICANDO_TEST_VERSION_CODE=N): same package, same upload key and Billing permission, but a higher versionCode, a "-test" versionName and the
         // label "Politicando TEST". It is never a store build: see the guards below and `npm run check:android -- --release --test-internal`.
         if (isTestBuild) {
             versionCode Integer.parseInt(testVersionCode)
-            versionName "1.0.15-test"
+            versionName "1.0.16-test"
             manifestPlaceholders = [appLabel: "Politicando TEST", activityLabel: "Politicando TEST"]
         } else {
             manifestPlaceholders = [appLabel: "@string/app_name", activityLabel: "@string/title_activity_main"]
