@@ -45,8 +45,8 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   await openCareer({ evaluate, goto, waitFor: wait });
   await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); store.navigate('regime'); return true; })()`);
   await wait(() => evaluate('Boolean(document.querySelector(".rg-page"))'), 15000);
-  const page = await evaluate(`({ rings: document.querySelectorAll('.rg-page .ring, .rg-page [data-ring]').length, rows: document.querySelectorAll('.rg-table tbody tr').length, options: document.querySelectorAll('[data-regime-decide]').length, replay: Boolean(document.querySelector('[data-regime-scene]')), overflow: document.documentElement.scrollWidth > innerWidth + 2 })`);
-  assert.ok(page.rows >= 3 && page.options === 3 && page.replay && !page.overflow, 'La pagina del regime ha tabella, decisione e scena da rivedere');
+  const page = await evaluate(`({ duels: document.querySelectorAll('.rg-duel').length, rows: document.querySelectorAll('.rg-org-tile').length, options: document.querySelectorAll('[data-regime-decide]').length, replay: Boolean(document.querySelector('[data-regime-scene]')), overflow: document.documentElement.scrollWidth > innerWidth + 2 })`);
+  assert.ok(page.duels === 3 && page.rows >= 3 && page.options === 3 && page.replay && !page.overflow, 'La pagina del regime ha bilancia dei poteri, organigramma, decisione e scena da rivedere');
   const before = await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const s = store.getState(); return { cap: s.game.resources.politicalCapital, rep: s.regime.meters.repression }; })()`);
   await evaluate(`document.querySelector('[data-regime-decide="stretta"]').click(); true`); await pause(500);
   const after = await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const s = store.getState(); return { cap: s.game.resources.politicalCapital, rep: s.regime.meters.repression, pending: s.regime.pending, log: s.regime.log[0].text }; })()`);

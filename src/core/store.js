@@ -43,6 +43,7 @@ import { seededRandom } from './vote-engine.js?v=20261207-2';
 import { advanceCabinetWeek, joinAsSupport, majorityMargin } from './cabinet-engine.js?v=20261207-2';
 import { advanceRegime, createRegime, decideRegime, regimeView as regimeViewOf } from './regime-engine.js?v=20261207-2';
 import { careerFieldsOf, modeProfile } from './game-modes.js?v=20261207-2';
+import { advanceCivic, civicView as civicViewOf, createCivic, decideCivic } from './civic-engine.js?v=20261207-2';
 import { enableLab, isLab, labCoup, labLog, labRegimeDecision, labRegimeMeters, labResources, labSociety } from './test-lab.js?v=20261207-2';
 import { RADICAL_ANSWERS, advanceMovement, advanceRadical, answerRadical, createRadical, foundMovement, legacyEffects, movementAct, movementDecide, movementView, promoteRadical, radicalView } from './radical-change.js?v=20261207-2';
 import { CRISIS_ANSWERS, advanceDiplomacy, answerCrisis, createDiplomacy, decideSummit, diplomacyView, negotiate, openNegotiation, presidentTreaty } from './diplomacy-engine.js?v=20261207-2';
@@ -1002,6 +1003,8 @@ function applyParliamentUpdate(...args) {
 // The manual iter (present, negotiate, compromise, vote, withdraw) is for the player's own bills; the bills of the
 // Government and of the other groups follow the calendar of the Chambers.
 // What the diplomacy leaves on the economy and the mood, each within its own limits (the economy keeps its own rules: these are small weekly pushes).
+// The effects of the regime and of the civic layer are {trust, satisfaction, stability}; the country takes them as the one «satisfaction» that moves its trust.
+const gentleEffects = fx => ({ satisfaction: (fx?.satisfaction ?? 0) + (fx?.trust ?? 0) / 2 });
 function applyDiplomacyEffects(society, effects = {}) {
   if (!society) return society;
   const economy = { ...society.economy };
@@ -2014,10 +2017,19 @@ function tickSociety(s, date, report) {
   if (regime && !regime.ended) {
     const rg = advanceRegime(regime, { date, week: report.week, rand: seededRandom(`${s.career.id ?? 'carriera'}|${date}|regime`), society: { satisfaction: society.satisfaction, trust: society.trust, unemployment: society.economy?.unemployment, inflation: society.economy?.inflation } });
     regime = rg.regime;
-    society = applyDiplomacyEffects(society, rg.fx);
+    society = applyDiplomacyEffects(society, gentleEffects(rg.fx));
     for (const line of rg.lines.slice(0, 2)) { lines.push(line); chronicle.push({ type: 'chronicle', kind: 'governo', icon: 'alert', scope: 'nazionale', title: line, body: 'Regime · simulazione.', tone: /deposto|repress|fallisc|sventat|Colpo/i.test(line) ? 'bad' : 'neutral' }); }
     radicalStability = (radicalStability ?? 0) + (rg.fx.stability ?? 0);
     if (rg.fx.governmentCrisis) radicalCrisis = true;
+  }
+  // The civic layer (civic-engine.js): pressure groups, public administration, media, justice and controls, wellbeing (BES), participation. It starts at the first advance of a career that has none.
+  let civic = s.civic ?? createCivic({ date, week: report.week, rand: seededRandom(`${s.career.id ?? 'carriera'}|civic|inizio`) });
+  {
+    const cv = advanceCivic(civic, { date, week: report.week, rand: seededRandom(`${s.career.id ?? 'carriera'}|${date}|civic`), society: { satisfaction: society.satisfaction, trust: society.trust, unemployment: society.economy?.unemployment, inflation: society.economy?.inflation }, governing: role === 'nazionale' });
+    civic = cv.civic;
+    society = applyDiplomacyEffects(society, gentleEffects(cv.fx));
+    for (const line of cv.lines.slice(0, 1)) { lines.push(line); chronicle.push({ type: 'chronicle', kind: 'governo', icon: 'alert', scope: 'nazionale', title: line, body: 'Società e istituzioni · simulazione.', tone: 'neutral' }); }
+    // (the civic layer shows how stable the Government is perceived to be, but never moves it: the Government's own stability stays with the parliamentary engine)
   }
   if (radicalStability && parliament?.government) parliament = { ...parliament, government: { ...parliament.government, stability: Math.max(0, Math.min(100, Math.round((parliament.government.stability ?? 50) + radicalStability))) } };
   if (radicalCrisis && parliament?.government?.status === 'active' && canManageParliament(parliament)) { try { parliament = triggerGovernmentCrisis(parliament, date); } catch { /* no mandate or no Government to bring down */ } }
@@ -2038,7 +2050,7 @@ function tickSociety(s, date, report) {
   if (style?.sentiment) society = { ...society, media: { ...society.media, sentiment: Math.max(-100, Math.min(100, society.media.sentiment + style.sentiment)) } };
   if (out.measure) chronicle.push({ type: 'chronicle', kind: 'governo', icon: 'ministry', title: out.measure.title, body: `${out.measure.covered ? 'Misura finanziata' : 'Coperture scarse'}: effetti più visibili in ${out.measure.topRegions.map(item => item.name).join(', ')}.`, tone: 'neutral', chain: lawChain(out.measure, out.measure.title, false) }, ...lawReaction(out.measure, out.measure.title));
   if (game.lastReport) game.lastReport = { ...game.lastReport, lines: [...game.lastReport.lines, ...lines, ...out.lines.slice(0, 2)] };
-  let next = { ...s, ...(regime ? { regime } : {}), society, game, parliament, diplomacy, radical, world: s.world && chronicle.length ? applyWorldSignals(s.world, chronicle, date) : s.world };
+  let next = { ...s, ...(regime ? { regime } : {}), civic, society, game, parliament, diplomacy, radical, world: s.world && chronicle.length ? applyWorldSignals(s.world, chronicle, date) : s.world };
   // what the movement does to the polls of the player's party, to the party itself and to the player's own name
   if (movementPoll && next.world?.playerPartyId) next = { ...next, world: addWorldEffects(next.world, [{ partyId: next.world.playerPartyId, delta: movementPoll, remaining: 3, cause: 'movimento', label: radical.movement?.name ?? 'Movimento' }], date) };
   if ((movementParty.cohesion || movementParty.support) && next.game?.party) {
@@ -5103,9 +5115,27 @@ export const store = {
     const game = deepCopy(state.game);
     game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital - result.cost) };
     remember(game, { date, kind: 'regime', text: result.line, weight: 1.5 });
-    let next = { ...state, regime: result.regime, game, society: applyDiplomacyEffects(state.society, result.fx ?? {}) };
+    let next = { ...state, regime: result.regime, game, society: applyDiplomacyEffects(state.society, gentleEffects(result.fx)) };
     if (result.fx?.governmentCrisis && next.parliament?.government?.status === 'active' && canManageParliament(next.parliament)) { try { next = { ...next, parliament: triggerGovernmentCrisis(next.parliament, date) }; } catch { /* nothing to bring down */ } }
     state = { ...next, ui: { ...next.ui, toast: result.line } };
+    persist(); emit();
+    return result;
+  },
+  // ---------- the civic layer (civic-engine.js): groups, administration, media, justice, wellbeing, participation ----------
+  civicView() { return state.game ? civicViewOf(state.civic ?? null, { capital: state.game.resources?.politicalCapital ?? 0, society: state.society }) : null; },
+  civicDecide(optionId) {
+    requireCareer();
+    if (!state.civic?.pending) throw new Error('Nessuna decisione da prendere.');
+    const week = state.game.week.index, date = state.clock.currentDate;
+    const view = civicViewOf({ ...state.civic, week }, { capital: state.game.resources.politicalCapital });
+    const option = view.decision?.options.find(item => item.id === optionId);
+    if (!option) throw new Error('Scelta non valida.');
+    if (!option.affordable) throw new Error('Capitale politico insufficiente per questa scelta.');
+    const result = decideCivic({ ...state.civic, week }, optionId, { date, week });
+    const game = deepCopy(state.game);
+    game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital - result.cost) };
+    remember(game, { date, kind: 'societa', text: result.line, weight: 1 });
+    state = { ...state, civic: result.civic, game, society: applyDiplomacyEffects(state.society, gentleEffects(result.fx)), ui: { ...state.ui, toast: result.line } };
     persist(); emit();
     return result;
   },

@@ -1,6 +1,7 @@
 // The page of the Test Lab (private TEST site only: shown when the Worker says «allowed»). Every control calls the store (store.labApply / labAdvance), the scenarios live on the server (account-sync labItems…).
 import { esc } from './charts.js?v=20261207-2';
 import { modeProfile } from '../core/game-modes.js?v=20261207-2';
+import { METERS } from '../core/regime-engine.js?v=20261207-2';
 import { LAB_REGIME_DECISIONS } from '../core/test-lab.js?v=20261207-2';
 
 const field = (name, label, value, attrs = '') => `<label>${esc(label)}<input name="${esc(name)}" type="number" inputmode="decimal" value="${esc(value ?? '')}" ${attrs}/></label>`;
@@ -8,7 +9,7 @@ export function renderLabPage(state, access, scenarios = []) {
   if (!access?.allowed) return `<section class="lab-page"><p class="lab-banner" role="status">Il Test Lab esiste solo sul sito di prova privato e per gli account autorizzati dal server. ${access?.reason === 'login' ? 'Accedi con il tuo account per usarlo.' : ''}</p></section>`;
   if (!state?.game) return '<section class="lab-page"><p class="lab-banner">Crea una carriera per usare il Test Lab.</p></section>';
   const lab = state.lab, profile = modeProfile(state.career), res = state.game.resources ?? {}, soc = state.society ?? {}, eco = soc.economy ?? {}, regime = state.regime;
-  const meters = regime ? Object.entries(regime.meters ?? {}).map(([id, value]) => field(id, id, Math.round(value), 'min="0" max="100"')).join('') : '';
+  const meters = regime ? Object.entries(regime.meters ?? {}).map(([id, value]) => field(id, METERS[id]?.label ?? id, Math.round(value), 'min="0" max="100"')).join('') : '';
   return `<section class="lab-page" data-lab>
     <p class="lab-banner" role="status"><strong>Ambiente di prova.</strong> Ogni modifica segna la carriera come «Test Lab»: l’archivio online di produzione la rifiuta. ${lab?.active ? `Attivo · seme «${esc(lab.seed)}» · ${lab.log?.length ?? 0} modifiche.` : 'Non ancora attivato: la prima modifica lo attiva.'} Carriera: ${esc(profile.label)}.</p>
     <div class="lab-grid">

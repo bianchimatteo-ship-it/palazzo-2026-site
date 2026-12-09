@@ -203,3 +203,15 @@ Vedi la cronologia git (commit `7fbae22`, `8842e95`).
 ## Problemi noti non legati a queste modifiche
 - `check-annual-elections` (caso `regionale/b`): fallisce già sul commit `1480b52`, prima del lavoro di questa sessione.
 - `check-chart-contrast`, `check-campaign-ui` (crash di Chrome), `check-start-screen`: falliscono già sul codice di partenza.
+
+## Evoluzione (non multiplayer) — sito di prova (nota di lavoro, dicembre 2026)
+
+Dettaglio per area, con la distinzione codice / test automatici / browser / dispositivo, in `docs/roadmap-evoluzione-non-multiplayer.md`. Riassunto:
+
+- **Famiglie di gioco:** Classica (Realistica, Libera) e Alternativa (monarchia costituzionale e assoluta, regime autoritario, crisi di regime / colpo di Stato come dinamica). I salvataggi esistenti restano Classica (`modeFamily` assente).
+- **Motore dei regimi** (`regime-engine.js`): legittimità, stabilità, fedeltà dell'apparato, dissenso, opposizione, repressione, risentimento; decisioni di dinastia, successione, referendum istituzionale, Costituzione concessa, colpo di Stato maturato/riuscito/fallito, transizione. Pagina «Regime».
+- **Director Mode** (`director.js`, `director-controller.js`): sequenze di scene con modelli, timeline, anteprima, pausa, velocità, movimento pieno/ridotto/spento, importazione/esportazione, vista pulita.
+- **Politicando Test Lab:** solo sito di prova, permessi verificati dal server, dati e salvataggi separati; produzione rifiuta stati marcati `lab`.
+- **Livello civico** (`civic-engine.js`): gruppi di pressione, PA, media, giustizia, partecipazione, indice di benessere ispirato al BES; pagina «Società e istituzioni» e «Cruscotto delle conseguenze». Effetti sul resto del gioco piccoli e limitati (≤ 1,5 punti a settimana).
+- **Inglese:** tutte le schermate nuove, senza testo italiano residuo secondo `check:evolution-i18n`. FR/ES/RU non abilitate.
+- **Non fatto:** politici ricorrenti e liste automatiche, ciclo di vita delle leggi, diplomazia UE aggiuntiva, vita personale, sblocco contenuti e data libera nel Test Lab, tutorial aggiornato, prove su dispositivo reale (elenco completo nella roadmap).

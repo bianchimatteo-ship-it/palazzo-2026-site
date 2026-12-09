@@ -458,6 +458,8 @@
     "check:weekly-report-safe-area": "node scripts/check-weekly-report-safe-area.mjs",
     "check:export-import": "node scripts/check-export-import.mjs",
     "check:game-families": "node scripts/check-game-families.mjs",
+    "check:civic": "node scripts/check-civic.mjs",
+    "check:ui-motion": "node scripts/check-ui-motion.mjs",
     "check:regime": "node scripts/check-regime.mjs",
     "check:director": "node scripts/check-director.mjs",
     "check:test-lab": "node scripts/check-test-lab.mjs && node scripts/check-test-lab-ui.mjs",

@@ -1,0 +1,70 @@
+// Two pages on the civic layer, each composed for what it is for. «Società e istituzioni» is a council room: the dispatch that waits for an answer, the map of the pressure groups (who is for you, who is against,
+// how strong), the wellbeing radar, and three dossiers that do not look alike (the counter of the administration, the front page of the media, the scales of justice). The «Cruscotto delle conseguenze» is a terminal:
+// one chart of the indicators you already know, a column of tickers with how they moved, and the ledger of what moved them. Nothing here computes: it draws civicView / the logs.
+import { ringTone } from './rings.js?v=20261207-2';
+import { esc, lineChart } from './charts.js?v=20261207-2';
+
+const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
+const bar = (value, extra = '') => `<span class="rg-bar" role="img" aria-label="${Math.round(value)} su 100"><i data-grow style="width:${clamp(value)}%"></i></span>${extra}`;
+const sign = value => `${value > 0 ? '+' : value < 0 ? '−' : '±'}${Math.abs(Math.round(value * 10) / 10)}`;
+const SCENE_FOR = Object.freeze({ sciopero: 'proteste', assemblea: 'dibattito' });
+
+// The wellbeing radar: one spoke per domain, the polygon is where the territory stands.
+function radar(domains, index) {
+  const size = 220, c = size / 2, r = 86, n = domains.length;
+  const at = (i, v) => { const a = -Math.PI / 2 + (i / n) * Math.PI * 2; return [c + Math.cos(a) * r * v / 100, c + Math.sin(a) * r * v / 100]; };
+  const rings = [25, 50, 75, 100].map(level => `<polygon class="cv-radar-ring" points="${domains.map((_, i) => at(i, level).join(',')).join(' ')}"/>`).join('');
+  const spokes = domains.map((_, i) => { const [x, y] = at(i, 100); return `<line class="cv-radar-spoke" x1="${c}" y1="${c}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`; }).join('');
+  const shape = domains.map((item, i) => at(i, clamp(item.value)).map(v => v.toFixed(1)).join(',')).join(' ');
+  const dots = domains.map((item, i) => { const [x, y] = at(i, clamp(item.value)); return `<circle class="cv-radar-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3"/>`; }).join('');
+  return `<svg class="cv-radar" viewBox="0 0 ${size} ${size}" role="img" aria-label="Benessere: ${index} su 100">${rings}${spokes}<polygon class="cv-radar-shape" points="${shape}"/>${dots}<text class="cv-radar-index" x="${c}" y="${c + 6}" text-anchor="middle">${Math.round(index)}</text></svg>`;
+}
+
+// A group on the map: the track runs from hostile (left) to allied (right); the marker is the relationship, its size the strength of the group.
+function groupRow(item) {
+  const left = (item.stance + 100) / 2, from = Math.min(50, left), width = Math.abs(left - 50);
+  return `<li class="cv-group" data-group="${esc(item.id)}" data-mood="${esc(item.mood)}"><div class="cv-group-head"><strong>${esc(item.label)}</strong><span class="cv-mood" data-mood="${esc(item.mood)}">${esc(item.mood)}</span></div>
+    <div class="cv-track" role="img" aria-label="${esc(item.label)}: rapporto ${item.stance} su 100, forza ${item.strength}"><i class="cv-axis"></i><i class="cv-fill" style="left:${from}%;width:${width}%"></i><b class="cv-marker" style="left:${left}%;--s:${6 + Math.round(item.strength / 10)}px"></b></div>
+    <small>${esc(item.demand)}</small></li>`;
+}
+
+export function renderCivicPage(state, view) {
+  if (!state?.game) return '<section class="hq-panel"><p class="quiet-copy">Crea una carriera per vedere la società e le istituzioni.</p></section>';
+  if (!view) return '<section class="hq-panel"><p class="quiet-copy">La società civile comincia a muoversi con la prima settimana di gioco: chiudi la settimana per vedere gruppi, amministrazione, media e giustizia.</p></section>';
+  const d = view.decision, scene = d ? SCENE_FOR[d.kind] : null;
+  const dispatch = d ? `<section class="cv-dispatch" aria-labelledby="cv-dec"><div class="cv-seal" aria-hidden="true"><b>${d.weeksLeft}</b><small>sett.</small></div><div class="cv-dispatch-body"><span class="section-kicker">DECISIONE · ${d.weeksLeft} SETTIMANE</span><h3 id="cv-dec">${esc(d.title)}</h3><p>${esc(d.text)}</p><p class="rg-note">Se non rispondi, lo staff sceglie per te l’opzione prudente.</p>${scene ? `<button type="button" class="rg-replay" data-civic-scene="${scene}">Anteprima della scena</button>` : ''}</div><div class="rg-options">${d.options.map(option => `<button type="button" class="rg-option${option.default ? ' is-default' : ''}" data-civic-decide="${esc(option.id)}"${option.affordable ? '' : ' disabled'}><strong>${esc(option.label)}</strong><small>${esc(option.detail)}</small><em>${option.cost ? `Costo: ${option.cost} capitale politico${option.affordable ? '' : ' (non basta)'}` : 'Nessun costo'}${option.default ? ' · scelta dello staff' : ''}</em></button>`).join('')}</div></section>` : '';
+  const groups = [...view.groups].sort((a, b) => a.stance - b.stance);
+  const map = `<section class="cv-map"><span class="section-kicker">MAPPA DEI GRUPPI</span><div class="cv-scale" aria-hidden="true"><span>ostile</span><span>freddo</span><span>aperto</span><span>alleato</span></div><ul class="cv-groups">${groups.map(groupRow).join('')}</ul></section>`;
+  const bes = `<aside class="cv-bes"><span class="section-kicker">BENESSERE EQUO E SOSTENIBILE</span>${radar(view.wellbeing, view.index)}<ul class="cv-domains">${view.wellbeing.map(item => `<li><span>${esc(item.label)}</span>${bar(item.value, `<span class="rg-num">${item.value}</span>`)}</li>`).join('')}</ul></aside>`;
+  const a = view.administration, m = view.media, j = view.justice;
+  const stack = Array.from({ length: 20 }, (_, i) => `<i class="${i < Math.round(a.backlog / 5) ? 'is-on' : ''}"></i>`).join('');
+  const desk = `<article class="cv-dossier cv-desk"><span class="section-kicker">PUBBLICA AMMINISTRAZIONE</span><div class="cv-big" data-tone="${ringTone(a.efficiency)}"><b data-count="${a.efficiency}">${a.efficiency}</b><span>Efficienza</span></div><div class="cv-stack" role="img" aria-label="Pratiche arretrate: ${a.backlog} su 100">${stack}</div><small>Pratiche arretrate</small><div class="cv-line"><span>Digitalizzazione</span>${bar(a.digital, `<span class="rg-num">${a.digital}</span>`)}</div></article>`;
+  const front = `<article class="cv-dossier cv-front"><span class="section-kicker">MEDIA</span><div class="cv-masthead"><b>La prima pagina</b><span>Libertà di stampa <strong data-count="${m.freedom}">${m.freedom}</strong></span></div><ul class="cv-outlets" aria-label="Testate">${m.outlets.map(item => `<li><b>${esc(item.name)}</b><span>${esc(item.line)}</span></li>`).join('')}</ul><div class="cv-line"><span>Attenzione sul tuo operato</span>${bar(m.scrutiny, `<span class="rg-num">${m.scrutiny}</span>`)}</div></article>`;
+  const scales = `<article class="cv-dossier cv-scales"><span class="section-kicker">GIUSTIZIA E CONTROLLI</span><div class="cv-pans" role="img" aria-label="Indipendenza ${j.independence}, Arretrato dei tribunali ${j.courtBacklog}"><div><i style="height:${clamp(j.independence)}%"></i><span>Indipendenza</span><b>${j.independence}</b></div><div><i class="is-load" style="height:${clamp(j.courtBacklog)}%"></i><span>Arretrato dei tribunali</span><b>${j.courtBacklog}</b></div></div><p class="cv-probes"><strong data-count="${j.openProbes}">${j.openProbes}</strong> Fascicoli aperti</p></article>`;
+  const log = view.log.length ? `<ul class="rg-log">${view.log.map(item => `<li data-kind="${esc(item.kind)}"><time>${esc(item.date ?? '')}</time><span>${esc(item.text)}</span></li>`).join('')}</ul>` : '<p class="quiet-copy">Nessun episodio per ora.</p>';
+  return `<section class="cv-room">${dispatch}<div class="cv-board">${map}${bes}</div><div class="cv-dossiers">${desk}${front}${scales}</div><section class="cv-ledger"><span class="section-kicker">REGISTRO</span>${log}</section></section>`;
+}
+
+// The Cruscotto delle conseguenze: the indicators the game already has, with the trend and the recent causes. It reads state only.
+export function renderConsequencesPage(state, civic, regimeLog = []) {
+  if (!state?.game) return '<section class="hq-panel"><p class="quiet-copy">Crea una carriera per vedere le conseguenze delle tue scelte.</p></section>';
+  const society = state.society ?? {}, history = civic?.history ?? [];
+  const at = n => history.length > n ? history[history.length - 1 - n] : history[0];
+  const now = history.at(-1) ?? [0, society.trust ?? 50, society.satisfaction ?? 50, 50];
+  const series = col => history.map(row => row[col]);
+  const kpis = [
+    { id: 'trust', label: 'Fiducia nelle istituzioni', value: society.trust ?? now[1], col: 1, color: '#4A9DB8' }, { id: 'satisfaction', label: 'Soddisfazione dei cittadini', value: society.satisfaction ?? now[2], col: 2, color: '#C4A66A' },
+    { id: 'wellbeing', label: 'Benessere (BES)', value: now[3], col: 3, color: '#6FAE8A' }
+  ].filter(item => Number.isFinite(item.value));
+  const chart = lineChart({ series: kpis.map(item => ({ label: item.label, color: item.color, values: series(item.col), emphasis: item.id === 'trust' })), labels: history.map(row => String(row[0])), tips: history.map(row => `Settimana ${row[0]}`), min: 0, max: 100, height: 260, ariaLabel: 'Andamento degli indicatori della società', digits: 0, right: 40 });
+  const gov = state.parliament?.government;
+  const tick = (item, d4, d13) => `<li class="cv-ticker" data-kpi="${item.id}" data-tone="${ringTone(item.value)}"><span class="cv-tick-name"><i style="background:${item.color ?? 'var(--gold)'}"></i>${esc(item.label)}</span><b class="cv-tick-value" data-count="${Math.round(item.value)}">${Math.round(item.value)}</b>${d4 === null ? '' : `<span class="cv-delta" data-sign="${d4 > 0.05 ? 'up' : d4 < -0.05 ? 'down' : 'flat'}">${sign(d4)} in 4 settimane</span><span class="cv-delta">${sign(d13)} in 13 settimane</span>`}</li>`;
+  const tickers = kpis.map(item => tick(item, item.value - (at(4)?.[item.col] ?? item.value), item.value - (at(13)?.[item.col] ?? item.value))).join('')
+    + tick({ id: 'capital', label: 'Capitale politico', value: Math.min(100, state.game.resources?.politicalCapital ?? 0) }, null, null)
+    + (Number.isFinite(gov?.stability) ? tick({ id: 'stability', label: 'Stabilità del Governo', value: gov.stability }, null, null) : '');
+  const causes = [...(civic?.log ?? []).map(item => ({ ...item, source: 'Società' })), ...regimeLog.map(item => ({ ...item, source: 'Regime' }))]
+    .sort((x, y) => String(y.date ?? '').localeCompare(String(x.date ?? ''))).slice(0, 12);
+  const tag = moved => ['fiducia', 'soddisfazione'].map(key => ({ key, v: moved?.[key] })).filter(item => item.v).map(item => `<b class="cv-fx" data-sign="${item.v > 0 ? 'up' : 'down'}"><span>${{ fiducia: 'Fiducia', soddisfazione: 'Soddisfazione' }[item.key]}</span> ${sign(item.v)}</b>`).join(' ');
+  const list = causes.length ? `<ol class="cv-feed">${causes.map(item => `<li data-kind="${esc(item.kind ?? '')}"><time>${esc(item.date ?? '')}</time><span class="cv-source">${esc(item.source)}</span><span>${esc(item.text)} ${tag(item.moves)}</span></li>`).join('')}</ol>` : '<p class="quiet-copy">Le conseguenze delle tue scelte compariranno qui, con ciò che hanno mosso.</p>';
+  return `<section class="cv-terminal"><div class="cv-term-main"><section class="cv-chart"><span class="section-kicker">ANDAMENTO</span>${chart}</section><aside class="cv-tickers-box"><span class="section-kicker">INDICATORI</span><ul class="cv-tickers">${tickers}</ul></aside></div><section class="cv-ledger"><span class="section-kicker">CHE COSA HA MOSSO GLI INDICATORI</span>${list}</section></section>`;
+}

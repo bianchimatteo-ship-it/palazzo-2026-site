@@ -25,6 +25,17 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, versi
       scan(`regime/${scenario}/${kind}`, await evaluate(COLLECT));
     }
   }
+  // the civic layer: classic career, every decision kind and every group stance, both pages
+  await createCareerInPage({ evaluate, version }, { weeks: 12 });
+  await openCareer({ evaluate, goto, waitFor: wait });
+  for (const [kind, group] of [['sciopero', 'sindacati'], ['sciopero', 'imprese'], ['sciopero', 'pensionati'], ['inchiesta'], ['fuga'], ['riformaPa'], ['assemblea'], [null]]) {
+    await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const save = JSON.parse(store.exportSave()); const week = save.game.week.index; save.civic.pending = ${JSON.stringify(kind)} ? { kind: ${JSON.stringify(kind)}, week, group: ${JSON.stringify(group ?? null)} } : null; if (${JSON.stringify(group ?? null)}) save.civic.groups[${JSON.stringify(group ?? 'sindacati')}].stance = -40; store.loadGame(JSON.stringify(save), 'x', { exact: true }); store.navigate('societa'); return true; })()`);
+    await wait(() => evaluate('Boolean(document.querySelector(".cv-room .cv-groups"))'), 15000); await pause(250);
+    scan(`societa/${kind}/${group ?? ''}`, await evaluate(COLLECT));
+  }
+  await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); store.navigate('cruscotto'); return true; })()`);
+  await wait(() => evaluate('Boolean(document.querySelector(".cv-ticker"))'), 15000); await pause(250);
+  scan('cruscotto', await evaluate(COLLECT));
   for (const kind of ['incoronazione', 'successione', 'discorso', 'colpo-di-stato', 'ripristino', 'transizione', 'proteste', 'cerimonia']) {
     await evaluate(`(async () => { const d = globalThis.__politicandoDirector; const { sequenceForRegimeScene } = await import('/src/core/director.js?v=${version}'); d.open(sequenceForRegimeScene({ kind: ${JSON.stringify(kind)}, date: '2030-01-01', title: 'Scena' }, { head: 'Carlo Alberto' }), { studio: false, autoplay: false }); return true; })()`);
     await wait(() => evaluate('Boolean(document.querySelector(".dir-host .st-svg"))'), 8000); await pause(200);

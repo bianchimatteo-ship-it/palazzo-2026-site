@@ -12,7 +12,8 @@ import { PHRASES as uiShop } from './en-ui-shop.js?v=20261207-2';
 import { PHRASES as uiLife } from './en-ui-life.js?v=20261207-2';
 import { PHRASES as uiRound } from './en-ui-round.js?v=20261207-2';
 import { PHRASES as uiEvolution } from './en-ui-evolution.js?v=20261207-2';
+import { PHRASES as uiCivic } from './en-ui-civic.js?v=20261207-2';
 
 export function install(installBook) {
-  installBook([...ui1, ...ui2, ...ui3, ...ui4, ...ui5, ...ui6, ...ui7, ...ui8, ...uiShop, ...uiLife, ...uiRound, ...uiEvolution], KEYS);
+  installBook([...ui1, ...ui2, ...ui3, ...ui4, ...ui5, ...ui6, ...ui7, ...ui8, ...uiShop, ...uiLife, ...uiRound, ...uiEvolution, ...uiCivic], KEYS);
 }
