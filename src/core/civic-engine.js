@@ -102,20 +102,20 @@ export function advanceCivic(civic, { date, week, rand, society = {}, governing 
     const g = next.groups[id];
     const drift = ((info.likes.satisfaction ?? 0) * (sat - 50) + (info.likes.trust ?? 0) * (trust - 50) + (info.likes.unemployment ?? 0) * (unemployment - 7) * 4 + (info.likes.inflation ?? 0) * (inflation - 2) * 5) * 0.012;
     groups[id] = { ...g, stance: clamp(g.stance * 0.995 + drift, -100, 100), ignoredWeeks: g.ignoredWeeks + 1 };
-    if (groups[id].stance < -25 && groups[id].strength > 55) { fx.trust -= 0.012 * groups[id].strength / 50; fx.satisfaction -= 0.006; }
+    if (groups[id].stance < -25 && groups[id].strength > 55) { fx.trust -= 0.006 * groups[id].strength / 50; fx.satisfaction -= 0.003; }
     if (groups[id].stance > 30) fx.trust += 0.006;
   }
   next = { ...next, groups };
   // administration: efficiency pulls the answers to citizens; a high backlog costs satisfaction, digital slowly lowers it
   const a = next.administration;
-  next = { ...next, administration: { efficiency: clamp(a.efficiency + (a.digital - 50) * 0.002 - (a.backlog - 40) * 0.002), digital: clamp(a.digital + 0.04), backlog: clamp(a.backlog + 0.12 - (a.efficiency - 50) * 0.006 - (a.digital - 40) * 0.004) } };
+  next = { ...next, administration: { efficiency: clamp(a.efficiency + (a.digital - 50) * 0.002 - (a.backlog - 40) * 0.002), digital: clamp(a.digital + 0.04), backlog: clamp(a.backlog + 0.05 - (a.efficiency - 50) * 0.006 - (a.digital - 40) * 0.004) } };
   if (next.administration.backlog > 60) fx.satisfaction -= 0.02; if (next.administration.efficiency > 62) fx.satisfaction += 0.012;
   // media and justice: scrutiny rises when trust falls; open probes slowly wear the government (and are closed by the courts over time)
   next = { ...next, media: { ...next.media, scrutiny: clamp(next.media.scrutiny + (50 - trust) * 0.004 + (rand() - 0.5) * 0.5), freedom: clamp(next.media.freedom + (rand() - 0.5) * 0.3) } };
-  if (next.justice.openProbes > 0) { fx.trust -= 0.05 * next.justice.openProbes; fx.stability -= 0.04 * next.justice.openProbes; if (rand() < 0.04 + next.justice.independence / 1500) { next = { ...next, justice: { ...next.justice, openProbes: next.justice.openProbes - 1 } }; lines.push('Un fascicolo della magistratura si chiude.'); } }
+  if (next.justice.openProbes > 0) { fx.trust -= 0.006 * next.justice.openProbes; if (rand() < 0.04 + next.justice.independence / 1500) { next = { ...next, justice: { ...next.justice, openProbes: next.justice.openProbes - 1 } }; lines.push('Un fascicolo della magistratura si chiude.'); } }
   next = { ...next, justice: { ...next.justice, courtBacklog: clamp(next.justice.courtBacklog + 0.06 - (next.justice.independence - 50) * 0.002) } };
   // participation feeds trust
-  next = { ...next, participation: { ...next.participation, civic: clamp(next.participation.civic + (trust - 50) * 0.002 - 0.02) } };
+  next = { ...next, participation: { ...next.participation, civic: clamp(next.participation.civic + (trust - 50) * 0.002 - 0.004) } };
   fx.trust += (next.participation.civic - 50) * 0.0016;
   // wellbeing (BES): each domain follows the part of the game it depends on
   const w = next.wellbeing, step = (value, target) => round1(clamp(value + (target - value) * 0.015));
@@ -146,6 +146,8 @@ export function advanceCivic(civic, { date, week, rand, society = {}, governing 
     next = { ...next, log: [...next.log, { date, kind: 'staff', text: res.line, moves: moves(res.fx) }].slice(-120) };
   }
   next = { ...next, history: [...next.history, [week, Math.round(trust * 10) / 10, Math.round(sat * 10) / 10, indexOf(next)]].slice(-60) };
+  // calibration: with the country at its middle (satisfaction, trust, jobs and prices at their usual level) the layer neither lifts nor drags the game; it only follows the economy and the choices
+  fx.trust += 0.0049; fx.satisfaction += 0.0037;
   for (const key of Object.keys(fx)) fx[key] = Math.max(-1.5, Math.min(1.5, round1(fx[key] * 100) / 100));
   return { civic: next, fx, lines, event };
 }
