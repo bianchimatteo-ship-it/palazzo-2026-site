@@ -41,6 +41,9 @@ import { ADVANCE_RULES, AMENDMENT_CAPITAL_COST, COMMUNICATION_STYLES, GOVERNMENT
 import { introduceInitiativeBill, lawState, statutesOf as statutesOfParliament, syncAgendas, advanceLegislativeWeek, amendOthersLaw, amendmentOdds, castFloorVote, floorKeyOf, linkGroupsToParties, setPlayerVote, speakOnLaw, BALLOTS, openVotesNotice, openVotesOf } from './lawmaking-engine.js?v=20261207-2';
 import { seededRandom } from './vote-engine.js?v=20261207-2';
 import { advanceCabinetWeek, joinAsSupport, majorityMargin } from './cabinet-engine.js?v=20261207-2';
+import { advanceRegime, createRegime, decideRegime, regimeView as regimeViewOf } from './regime-engine.js?v=20261207-2';
+import { careerFieldsOf, modeProfile } from './game-modes.js?v=20261207-2';
+import { enableLab, isLab, labCoup, labLog, labRegimeDecision, labRegimeMeters, labResources, labSociety } from './test-lab.js?v=20261207-2';
 import { RADICAL_ANSWERS, advanceMovement, advanceRadical, answerRadical, createRadical, foundMovement, legacyEffects, movementAct, movementDecide, movementView, promoteRadical, radicalView } from './radical-change.js?v=20261207-2';
 import { CRISIS_ANSWERS, advanceDiplomacy, answerCrisis, createDiplomacy, decideSummit, diplomacyView, negotiate, openNegotiation, presidentTreaty } from './diplomacy-engine.js?v=20261207-2';
 import { advanceCabinetLife, cabinetView, convokeMeeting as convokeCabinetMeeting, decideMeeting as decideCabinetMeeting, ministerFactor, resolveConflict as resolveCabinetConflict, resolveRequest as resolveCabinetRequest } from './cabinet-life-engine.js?v=20261207-2';
@@ -2006,6 +2009,16 @@ function tickSociety(s, date, report) {
     }
   }
   let parliament = s.parliament;
+  // The regime of an ALTERNATIVA career (regime-engine.js): monarchy, authoritarian regime, regime crisis. Classic careers have none.
+  let regime = s.regime ?? null;
+  if (regime && !regime.ended) {
+    const rg = advanceRegime(regime, { date, week: report.week, rand: seededRandom(`${s.career.id ?? 'carriera'}|${date}|regime`), society: { satisfaction: society.satisfaction, trust: society.trust, unemployment: society.economy?.unemployment, inflation: society.economy?.inflation } });
+    regime = rg.regime;
+    society = applyDiplomacyEffects(society, rg.fx);
+    for (const line of rg.lines.slice(0, 2)) { lines.push(line); chronicle.push({ type: 'chronicle', kind: 'governo', icon: 'alert', scope: 'nazionale', title: line, body: 'Regime · simulazione.', tone: /deposto|repress|fallisc|sventat|Colpo/i.test(line) ? 'bad' : 'neutral' }); }
+    radicalStability = (radicalStability ?? 0) + (rg.fx.stability ?? 0);
+    if (rg.fx.governmentCrisis) radicalCrisis = true;
+  }
   if (radicalStability && parliament?.government) parliament = { ...parliament, government: { ...parliament.government, stability: Math.max(0, Math.min(100, Math.round((parliament.government.stability ?? 50) + radicalStability))) } };
   if (radicalCrisis && parliament?.government?.status === 'active' && canManageParliament(parliament)) { try { parliament = triggerGovernmentCrisis(parliament, date); } catch { /* no mandate or no Government to bring down */ } }
   if (diplomacyStability && parliament?.government) parliament = { ...parliament, government: { ...parliament.government, stability: Math.max(0, Math.min(100, Math.round((parliament.government.stability ?? 50) + diplomacyStability))) } };
@@ -2025,7 +2038,7 @@ function tickSociety(s, date, report) {
   if (style?.sentiment) society = { ...society, media: { ...society.media, sentiment: Math.max(-100, Math.min(100, society.media.sentiment + style.sentiment)) } };
   if (out.measure) chronicle.push({ type: 'chronicle', kind: 'governo', icon: 'ministry', title: out.measure.title, body: `${out.measure.covered ? 'Misura finanziata' : 'Coperture scarse'}: effetti più visibili in ${out.measure.topRegions.map(item => item.name).join(', ')}.`, tone: 'neutral', chain: lawChain(out.measure, out.measure.title, false) }, ...lawReaction(out.measure, out.measure.title));
   if (game.lastReport) game.lastReport = { ...game.lastReport, lines: [...game.lastReport.lines, ...lines, ...out.lines.slice(0, 2)] };
-  let next = { ...s, society, game, parliament, diplomacy, radical, world: s.world && chronicle.length ? applyWorldSignals(s.world, chronicle, date) : s.world };
+  let next = { ...s, ...(regime ? { regime } : {}), society, game, parliament, diplomacy, radical, world: s.world && chronicle.length ? applyWorldSignals(s.world, chronicle, date) : s.world };
   // what the movement does to the polls of the player's party, to the party itself and to the player's own name
   if (movementPoll && next.world?.playerPartyId) next = { ...next, world: addWorldEffects(next.world, [{ partyId: next.world.playerPartyId, delta: movementPoll, remaining: 3, cause: 'movimento', label: radical.movement?.name ?? 'Movimento' }], date) };
   if ((movementParty.cohesion || movementParty.support) && next.game?.party) {
@@ -4733,12 +4746,13 @@ export const store = {
     removed.confirm.then(ok => { if (!ok) { state = { ...state, ui: { ...state.ui, toast: 'Slot eliminato, ma la copia nel database del browser non è stata rimossa: potrebbe ricomparire.' } }; emit(); } });
   },
   // A game from a slot or a file replaces the running one (which is kept in a slot first).
-  loadGame(payload, toast = 'Partita caricata') {
+  loadGame(payload, toast = 'Partita caricata', { exact = false } = {}) {
     let saved = typeof payload === 'string' ? JSON.parse(payload) : payload;
     if (!isRestorableSave(saved)) throw new Error('Il file non contiene una partita di POLITICANDO 2026.');
     // A game of a newer version is refused as it is: this one would have to read it down, and lose what it does not know.
     if (isFutureSave(saved)) throw new Error(`Questa partita è di una versione più recente del gioco (versione ${saved.version}, questa è la ${STATE_VERSION}): non può essere caricata qui. Aggiorna il gioco.`);
-    saved = storage.bestForCareer(saved.career.id, saved, { preferFallbackOnProgressTie: true }) ?? saved;
+    // «exact»: the copy asked for is the one loaded (the Test Lab restores an earlier scenario on purpose); otherwise the most advanced copy of the career wins.
+    if (!exact) saved = storage.bestForCareer(saved.career.id, saved, { preferFallbackOnProgressTie: true }) ?? saved;
     if (store.hasCareer()) keepCurrent('Partita precedente (salvataggio automatico)');
     state = migrateDemoParty(prepareState(hydrateState(saved)));
     state = reconcileRewardsState(state);
@@ -5073,6 +5087,59 @@ export const store = {
     state = { ...next, ui: { ...next.ui, toast: line } };
     persist(); emit();
     return result;
+  },
+  // ---------- the regime of the ALTERNATIVA family (regime-engine.js) ----------
+  modeProfileView() { return modeProfile(state.career); },
+  regimeView() { return state.regime ? regimeViewOf({ ...state.regime, week: state.game?.week?.index ?? state.regime.week }, { capital: state.game?.resources?.politicalCapital ?? 0 }) : null; },
+  regimeDecide(optionId) {
+    requireCareer();
+    if (!state.regime?.pending) throw new Error('Nessuna decisione da prendere.');
+    const week = state.game.week.index, date = state.clock.currentDate;
+    const view = regimeViewOf({ ...state.regime, week }, { capital: state.game.resources.politicalCapital });
+    const option = view.decision?.options.find(item => item.id === optionId);
+    if (!option) throw new Error('Scelta non valida.');
+    if (!option.affordable) throw new Error('Capitale politico insufficiente per questa scelta.');
+    const result = decideRegime({ ...state.regime, week }, optionId, { date, week, rand: seededRandom(`${state.career.id ?? 'carriera'}|${date}|regime|${optionId}`) });
+    const game = deepCopy(state.game);
+    game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital - result.cost) };
+    remember(game, { date, kind: 'regime', text: result.line, weight: 1.5 });
+    let next = { ...state, regime: result.regime, game, society: applyDiplomacyEffects(state.society, result.fx ?? {}) };
+    if (result.fx?.governmentCrisis && next.parliament?.government?.status === 'active' && canManageParliament(next.parliament)) { try { next = { ...next, parliament: triggerGovernmentCrisis(next.parliament, date) }; } catch { /* nothing to bring down */ } }
+    state = { ...next, ui: { ...next.ui, toast: result.line } };
+    persist(); emit();
+    return result;
+  },
+  // ---------- the Test Lab (private TEST site; the server decides who may: worker-testlab.js, and refuses the saves of a lab career outside it) ----------
+  labState() { return state.lab ?? null; },
+  labApply(action, params = {}) {
+    requireCareer();
+    if (globalThis.__politicandoLab?.allowed !== true) throw new Error('Il Test Lab non è disponibile su questo sito.');
+    const week = state.game.week.index, date = state.clock.currentDate;
+    let next = isLab(state) ? state : enableLab(state, { at: date });
+    const done = text => { next = labLog(next, text, date); state = { ...next, ui: { ...next.ui, toast: text } }; persist(); emit(); return true; };
+    if (action === 'resources') { next = { ...next, game: labResources(next.game, params) }; return done('Risorse modificate.'); }
+    if (action === 'society') { if (!next.society) throw new Error('Il Paese non è ancora simulato.'); next = { ...next, society: labSociety(next.society, params) }; return done('Indicatori del Paese modificati.'); }
+    if (action === 'discontent') { next = { ...next, society: labSociety(next.society, { trust: 24, satisfaction: 22, inflation: 6.5, unemployment: 12 }) }; return done('Scontento diffuso: le prossime settimane possono portare proteste.'); }
+    if (action === 'regime') { if (!next.regime) throw new Error('Questa carriera non ha un regime alternativo.'); next = { ...next, regime: labRegimeMeters(next.regime, params) }; return done('Indicatori del regime modificati.'); }
+    if (action === 'decision') { if (!next.regime) throw new Error('Questa carriera non ha un regime alternativo.'); next = { ...next, regime: labRegimeDecision(next.regime, String(params.kind), week) }; return done('Decisione del regime provocata.'); }
+    if (action === 'coup') { if (!next.regime) throw new Error('Questa carriera non ha un regime alternativo.'); next = { ...next, regime: labCoup(next.regime, week, Number(params.support) || 55) }; return done('Un colpo di Stato sta maturando.'); }
+    if (action === 'crisis') {
+      if (next.parliament?.government?.status !== 'active' || !canManageParliament(next.parliament)) throw new Error('Non c’è un Governo da far cadere in questa carriera.');
+      next = { ...next, parliament: triggerGovernmentCrisis(next.parliament, date) }; return done('Crisi di Governo aperta.');
+    }
+    if (action === 'seed') { const text = String(params.seed ?? '').trim().slice(0, 40) || 'lab'; let h = 2166136261; for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; next = { ...next, lab: { ...next.lab, seed: text }, ...(next.society ? { society: { ...next.society, rngState: h } } : {}) }; return done(`Seme impostato: «${text}».`); }
+    throw new Error('Azione del Test Lab sconosciuta.');
+  },
+  labAdvance(weeks = 1) {
+    requireCareer();
+    if (globalThis.__politicandoLab?.allowed !== true) throw new Error('Il Test Lab non è disponibile su questo sito.');
+    if (!isLab(state)) { state = labLog(enableLab(state, { at: state.clock.currentDate }), 'Test Lab attivato.', state.clock.currentDate); }
+    let done = 0;
+    for (let i = 0; i < Math.max(1, Math.min(104, Number(weeks) || 1)); i++) {
+      if (state.night || state.scene || state.vote || state.floor || state.campaign) break;
+      store.advanceTurn(1); done++;
+    }
+    return done;
   },
   // ---------- the edge of the system (radical-change.js) ----------
   radicalView() { return radicalView(state.radical, radicalContext(state)); },
@@ -7764,7 +7831,7 @@ export const store = {
     const career = {
       id, name: player.displayName + ' — ' + (draft.startingOffice ? STARTING_OFFICES[draft.startingOffice]?.label ?? level.shortLabel : level.shortLabel), playerId, partyId,
       initialLevel: draft.initialLevel, territoryId, statisticsIds: statisticIds,
-      startedAt: today, createdAt: new Date().toISOString(), status: 'active', parliamentContext, difficulty, gameMode: draft.gameMode === 'sandbox' ? 'sandbox' : 'realistica',
+      startedAt: today, createdAt: new Date().toISOString(), status: 'active', parliamentContext, difficulty, ...careerFieldsOf(draft.modeFamily === 'alternativa' && draft.scenario ? `alt:${draft.scenario}` : draft.gameMode),
       startingRole: draft.startingRole,
       startingOffice: draft.startingOffice,
       // The scenario of the opening poll (null: the real Supermedia, as always).
@@ -7835,6 +7902,8 @@ export const store = {
       game.timeline[0] = { ...game.timeline[0], detail: `Scenario alternativo · mandato presidenziale dal ${today} · nessun incarico parlamentare o di partito`, tone: 'good' };
     }
     state = { ...base, game, world, society, national, presidency, parliament: withCapital(parliament, game) };
+    // An ALTERNATIVA career has a regime (monarchy, authoritarian regime, crisis); a classic one never does.
+    if (modeProfile(career).alternative) state = { ...state, regime: createRegime({ scenario: career.scenario, date: today, week: 1, rand: seededRandom(`${id}|regime|inizio`) }) };
     // A local career starts with a council seat (a plain member has none).
     const member = draft.startingOffice === 'iscritto';
     const localKind = { comunale: 'comune', provinciale: 'comune', regionale: 'regione' }[draft.initialLevel];

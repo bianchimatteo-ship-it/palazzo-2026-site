@@ -28,6 +28,8 @@ export function stageSkip() { for (const anim of state.anims) { try { anim.finis
 export function stagePause() { for (const anim of state.anims) { try { anim.pause(); } catch { /* */ } } state.paused = true; }
 export function stageResume() { for (const anim of state.anims) { try { anim.play(); } catch { /* */ } } state.paused = false; }
 export const stageIsPaused = () => state.paused;
+// The speed of the Director player: the running animations follow it (1 = normal).
+export function stageRate(rate) { for (const anim of state.anims) { try { anim.updatePlaybackRate(rate); } catch { /* gone */ } } }
 
 function readPose(node) {
   return { x: Number(node.dataset.x), y: Number(node.dataset.y), s: Number(node.dataset.s), posture: node.dataset.posture, gesture: node.dataset.gesture || null, visible: node.dataset.visible === '1', facing: Number(node.dataset.facing) || 1, path: (() => { try { return JSON.parse(node.dataset.path || '[]'); } catch { return []; } })() };

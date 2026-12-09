@@ -50,5 +50,6 @@ wrangler.local.jsonc
 *.keystore
 *.jks
 worker-test-access.js
+worker-testlab.js
 worker-constants.js
 app-identity.json

@@ -1,3 +1,4 @@
+import { FAMILIES, cardsOf, modeIdOf, modeProfile } from '../core/game-modes.js?v=20261207-2';
 import { residentsText } from '../core/municipal-rules.js?v=20261207-2';
 import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261207-2';
 import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261207-2';
@@ -38,7 +39,7 @@ const val = (draft, field) => esc(draft[field] ?? '');
 
 export function makeCareerDraft(currentDate, parties = [], hall = []) {
   return {
-    step: 1, gameMode: null, errors: [], firstName: '', lastName: '', birthDate: '', gender: 'uomo', avatar: { ...DEFAULT_AVATAR }, previousProfession: '', startingRole: null, startingOffice: null,
+    step: 1, gameMode: null, family: null, modeFamily: null, scenario: null, errors: [], firstName: '', lastName: '', birthDate: '', gender: 'uomo', avatar: { ...DEFAULT_AVATAR }, previousProfession: '', startingRole: null, startingOffice: null,
     region: '', territorialUnit: '', municipality: '', municipalityCode: '', municipalityQuery: '', municipalityLimit: 40,
     initialLevel: 'comunale', parliamentStartMode: 'real-context', parliamentaryGroupId: '', groupQuery: '',
     partyMode: 'independent', partyId: parties.find(isSelectableParty)?.id ?? '',
@@ -64,15 +65,18 @@ const MODE_FACTS = Object.freeze({
   sandbox: { tag: 'Più libera', level: 'Difficoltà: accessibile', dots: 1, perks: ['Ti candidi a qualunque elezione', 'Ideale per esplorare il gioco', 'Restano le incompatibilità tra cariche'] }
 });
 function renderModeGate(draft) {
-  const cards = GAME_MODE_CARDS.map(([id, label, text, note]) => {
-    const facts = MODE_FACTS[id];
-    const on = draft.gameMode === id;
-    return `<button type="button" class="wizard-mode-card ${on ? 'selected' : ''}" data-wizard-mode="${id}" aria-pressed="${on}"><span class="mode-top"><span class="mode-tag">${facts.tag}</span><span class="mode-level" aria-label="${facts.level}">${[1, 2, 3].map(n => `<i class="${n <= facts.dots ? 'on' : ''}"></i>`).join('')}<em>${facts.level}</em></span></span><strong>${label}</strong><span class="mode-text">${text}</span><ul class="mode-perks">${facts.perks.map(perk => `<li>${perk}</li>`).join('')}</ul><small>${note}</small><span class="mode-pick">${on ? 'Selezionata' : 'Scegli questa modalità'}</span></button>`;
-  }).join('');
+  const factsOf = card => card.tag ? card : MODE_FACTS[card.id];
+  const cardHtml = card => {
+    const facts = factsOf(card);
+    const on = draft.gameMode && modeIdOf(draft) === card.id;
+    return `<button type="button" class="wizard-mode-card ${on ? 'selected' : ''}" data-wizard-mode="${esc(card.id)}" aria-pressed="${on}"><span class="mode-top"><span class="mode-tag">${esc(facts.tag)}</span><span class="mode-level" aria-label="${esc(facts.level)}">${[1, 2, 3].map(n => `<i class="${n <= facts.dots ? 'on' : ''}"></i>`).join('')}<em>${esc(facts.level)}</em></span></span><strong>${esc(card.label)}</strong><span class="mode-text">${esc(card.text)}</span><ul class="mode-perks">${facts.perks.map(perk => `<li>${esc(perk)}</li>`).join('')}</ul><small>${esc(card.note)}</small><span class="mode-pick">${on ? 'Selezionata' : 'Scegli questa modalità'}</span></button>`;
+  };
+  // One screen, two families: the cards of each family under its own heading (the classic republic first, then the alternative scenarios).
+  const familyBlock = item => `<section class="wizard-family" data-family-card="${item.id}" aria-labelledby="family-${item.id}"><header class="wizard-family-head"><span class="mode-tag">${esc(item.tagline)}</span><h2 id="family-${item.id}">${esc(item.label)}</h2><p>${esc(item.text)}</p></header><div class="wizard-mode-cards${item.id === 'alternativa' ? ' is-scenarios' : ''}" role="group" aria-label="${esc(item.label)}">${cardsOf(item.id).map(cardHtml).join('')}</div></section>`;
   return `<div class="wizard-backdrop" data-wizard-backdrop><section class="career-wizard wizard-mode-gate" data-step="0" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
-    <aside class="wizard-aside"><div class="wizard-brand"><img class="brand-logo wizard-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="88px" width="88" height="88" alt="POLITICANDO 2026" decoding="async" /></div><span class="wizard-aside-label">NUOVA CARRIERA</span><h2>Una storia<br/>da scrivere.</h2><p>Prima di cominciare scegli come giocare: i sei passaggi che seguono sono gli stessi in entrambe le modalità.</p></aside>
-    <div class="wizard-main"><header class="wizard-header"><div><span class="wizard-kicker">PRIMA DI COMINCIARE</span><h1 id="wizard-title">Come vuoi giocare?</h1><p>La modalità si sceglie ora e resta con questa carriera. Le elezioni sono le stesse: cambia l’accesso alle candidature.</p></div><button class="wizard-x" type="button" aria-label="Annulla nuova carriera" data-wizard-action="cancel">×</button></header>
-      <div class="wizard-body">${legacyBanner(draft)}<div class="wizard-mode-cards" role="group" aria-label="Modalità di gioco">${cards}</div></div>
+    <aside class="wizard-aside"><div class="wizard-brand"><img class="brand-logo wizard-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="88px" width="88" height="88" alt="POLITICANDO 2026" decoding="async" /></div><span class="wizard-aside-label">NUOVA CARRIERA</span><h2>Una storia<br/>da scrivere.</h2><p>Prima di cominciare scegli come giocare: i sei passaggi che seguono sono gli stessi in ogni modalità.</p></aside>
+    <div class="wizard-main"><header class="wizard-header"><div><span class="wizard-kicker">PRIMA DI COMINCIARE</span><h1 id="wizard-title">Come vuoi giocare?</h1><p>Due famiglie di gioco, separate: la Repubblica italiana oppure un altro ordinamento. La scelta resta con questa carriera.</p></div><button class="wizard-x" type="button" aria-label="Annulla nuova carriera" data-wizard-action="cancel">×</button></header>
+      <div class="wizard-body">${legacyBanner(draft)}${Object.values(FAMILIES).map(familyBlock).join('')}</div>
       <footer class="wizard-footer"><button type="button" class="wizard-cancel" data-wizard-action="cancel">Annulla</button><span class="wizard-footer-note">Non potrai cambiare la modalità di una carriera già iniziata.</span></footer>
     </div>
   </section></div>`;
@@ -508,7 +512,7 @@ function summaryStep(d, parties, level, parliamentaryGroups, place = null, pollV
   const affiliation = '<section class="summary-section"><div class="summary-section-heading"><div><span>04 · APPARTENENZA</span><strong>' + esc(partySummary) + '</strong></div><button type="button" data-wizard-goto="4">Modifica</button></div>' + (party?.source === DATA_SOURCES.REAL && party.sourceUrl ? '<a class="catalog-source" href="' + esc(party.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Fonte del partito ↗</a>' : '') + (d.partyMode === 'new' ? '<small>' + esc(d.partyOrientation) + ' · ' + esc(d.partyPosition ?? 'centro') + ' · Colore <i class="summary-color" style="--party:' + esc(d.partyColor) + '"></i></small>' : '') + '</section>';
   const initialStatus = directPresident ? 'Presidente della Repubblica · nessun seggio personale' : externalPremier ? 'Presidente del Consiglio · esterno al Parlamento' : chamber ? 'componente del gruppo nello scenario' : 'carriera territoriale in avvio';
   const identity = '<section class="summary-section summary-identity"><div class="summary-avatar">' + avatarSvg(d.avatar, { size: 64, label: 'Avatar del tuo politico' }) + '</div><div class="summary-section-heading"><div><span>01 · IDENTITÀ</span><strong>' + esc([d.firstName, d.lastName].filter(Boolean).join(' ') || 'Nome da inserire') + '</strong></div><button type="button" data-wizard-goto="1">Modifica</button></div><small>' + esc([d.birthDate, d.previousProfession].filter(Boolean).join(' · ') || 'Data di nascita e professione da inserire') + '</small></section>';
-  const modeLine = '<p class="summary-mode"><span>MODALITÀ DI GIOCO</span> <strong>' + (d.gameMode === 'sandbox' ? 'Modalità libera' : 'Realistica') + '</strong></p>';
+  const modeLine = '<p class="summary-mode"><span>MODALITÀ DI GIOCO</span> <strong>' + esc(modeProfile(d).label) + '</strong></p>';
   return '<div class="summary-sheet">' + modeLine + identity + where + '<section class="summary-section"><div class="summary-section-heading"><div><span>03 · PERCORSO ISTITUZIONALE</span><strong>' + esc(pathLabel) + '</strong></div><button type="button" data-wizard-goto="3">Modifica</button></div><small>' + esc(territorySummary) + '</small></section>' + scenario + parliamentary + affiliation + position + '<section class="summary-section"><div class="summary-section-heading"><div><span>STATISTICHE INIZIALI</span><strong>Valori di gioco simulati · base bilanciata per percorso</strong></div></div><div class="summary-stat-grid">' + metrics.map(([label, value]) => '<span><small>' + label + '</small><strong>' + value + '<i>/100</i></strong></span>').join('') + '</div><small>Posizione iniziale: ' + initialStatus + ' · situazione politica non garantita.</small></section>' + difficulty + pollSummary + startSummary(d) + '<div class="summary-disclaimer">Il giocatore è un personaggio creato da te. I valori, la posizione e gli eventi di questa carriera sono simulati. Le fonti istituzionali restano in sola lettura.</div></div>';
 }
 // for the tests of the start (scripts/check-starting-member.mjs)

@@ -4,6 +4,7 @@
 import { testAccessGate, privateResponse } from './worker-test-access.js';
 import { handleTranslate } from './worker-translate.js';
 import { handleBilling, BILLING_SCHEMA } from './worker-billing.js';
+import { handleTestLab } from './worker-testlab.js';
 import { REWARD_MIGRATION, REWARD_COLUMNS, ACTIVITY_KEEP_DAYS, MAIL_SUBJECTS, RETENTION, PORTAL_PATHS } from './worker-constants.js';
 import { resolveAds, resolveAppodeal, appodealKillSwitch, APPODEAL_MODE, PLATFORMS, IOS_APPODEAL_ENABLED } from './src/data/ads-config.js';
 const ARCHIVE_KEY = 'archivio-condiviso';
@@ -498,13 +499,15 @@ function compareProgress(a, b) {
   }
   return 0;
 }
+const LAB_SAVE_REFUSAL = { error: 'Questa carriera è stata modificata con il Test Lab: non può stare nell’archivio online.', code: 'lab-save' };
+const labRefused = (env, decoded) => decoded.lab === true && String(env.TEST_LAB_ENABLED ?? '') !== '1';
 async function decodeIncoming(body) {
   if (!body || typeof body.data !== 'string' || !['json', 'gzip-base64'].includes(body.encoding) || body.data.length > MAX_SAVE_CHARS) return { error: 'Salvataggio non valido.', code: 'invalid-save' };
   let state;
   try { state = await unpackSave(body.data, body.encoding); } catch { return { error: 'Il contenuto del salvataggio non è leggibile.', code: 'invalid-save' }; }
   const info = saveInfo(state);
   if (!info) return { error: 'Il salvataggio non è una carriera del gioco: non lo si può mettere online.', code: 'invalid-save' };
-  return { info };
+  return { info, lab: state?.lab != null && typeof state.lab === 'object' };
 }
 // The state kept for a slot: the counter of the revisions (it survives a delete) and what the content says. Legacy rows (saved before protocol 2) have no state, so it is read from the content kept online.
 async function slotState(db, userId, slot, current) {
@@ -1078,6 +1081,7 @@ async function handleAccounts(request, env, url) {
     }
     const decoded = await decodeIncoming(source);
     if (decoded.error) return json(request, { error: decoded.error, code: decoded.code }, 400);
+    if (labRefused(env, decoded)) return json(request, LAB_SAVE_REFUSAL, 400);
     if (decoded.info.slot !== slot) return json(request, { error: 'Il salvataggio appartiene a un’altra carriera.', code: 'slot-mismatch' }, 400);
     if (!current) {
       const count = await db.prepare('SELECT COUNT(*) AS saves FROM saves WHERE user_id = ?').bind(account.id).first();
@@ -1108,6 +1112,8 @@ async function handleAccounts(request, env, url) {
     const body = (() => { try { return JSON.parse(text); } catch { return null; } })();
     const decoded = await decodeIncoming(body);
     if (decoded.error) return json(request, { error: decoded.error, code: decoded.code }, 400);
+    // A career that went through the Test Lab belongs to the private TEST site: the production archive never keeps it.
+    if (labRefused(env, decoded)) return json(request, LAB_SAVE_REFUSAL, 400);
     // The slot holds only the career it is named after.
     if (decoded.info.slot !== slot) return json(request, { error: 'Il salvataggio appartiene a un’altra carriera: non può stare in questo slot.', code: 'slot-mismatch' }, 400);
     const current = await currentRow(db, account.id, slot);
@@ -1186,6 +1192,7 @@ async function handleApi(request, env) {
   const url = new URL(request.url);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...API_SECURITY_HEADERS, ...cors(request) } });
   if (url.pathname === '/api/translate' || url.pathname === '/api/translate/status') return handleTranslate(request, env, json, url, ensureSchema);
+  if (url.pathname.startsWith('/api/testlab')) return handleTestLab(request, env, url, { json, accountOf, ensureSchema });
   if (url.pathname.startsWith('/api/billing')) return handleBilling(request, env, url, { json, accountOf, ensureSchema });
   if (url.pathname.startsWith('/api/account') || url.pathname.startsWith('/api/saves') || url.pathname.startsWith('/api/logos')) return handleAccounts(request, env, url);
   if (!env.ADMIN_ARCHIVE) return json(request, { error: 'Archivio condiviso non configurato.' }, 503);

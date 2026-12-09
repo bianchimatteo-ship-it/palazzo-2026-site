@@ -60,7 +60,7 @@ export async function withBrowser(callback, { root = fileURLToPath(new URL('../.
 
 // A career created through the game's own store, in the page: `party` and `group` of the database (Lega in the Camera by default), a level and some weeks on.
 // The browser then opens on the main menu: `openCareer` presses "Continua".
-export async function createCareerInPage({ evaluate, version }, { party = 'party-registro-p1-2017-41-ir', group = 'cam-xix-03', level = 'deputato', weeks = 0, name = ['Prova', 'Verifica'], region = 'Toscana', onboarding = true, extra = '' } = {}) {
+export async function createCareerInPage({ evaluate, version }, { party = 'party-registro-p1-2017-41-ir', group = 'cam-xix-03', level = 'deputato', weeks = 0, name = ['Prova', 'Verifica'], region = 'Toscana', onboarding = true, extra = '', draft = {} } = {}) {
   await evaluate(`(async () => {
     ${onboarding ? `if (!localStorage.getItem('politicando.settings.v1')) localStorage.setItem('politicando.settings.v1', JSON.stringify({ language: 'it' })); localStorage.setItem('politicando.onboarding.v1', JSON.stringify({ account: true, tour: 'done', localStart: true }));` : ''}
     const { store } = await import('/src/core/store.js?v=${version}');
@@ -73,7 +73,7 @@ export async function createCareerInPage({ evaluate, version }, { party = 'party
     await waitUntil(() => ['government', 'politicians', 'parliamentaryGroups', 'localElections', 'electoralGeography'].every(name => real.isRealCollectionLoaded(name)));
     await new Promise(resolve => setTimeout(resolve, 400));
     const party = real.realDatabase.parties.find(item => item.id === ${JSON.stringify(party)});
-    store.createCareer({ firstName: ${JSON.stringify(name[0])}, lastName: ${JSON.stringify(name[1])}, birthDate: '1980-05-05', gender: 'donna', region: ${JSON.stringify(region)}, municipality: 'Siena', municipalityCode: '052032', provinceCode: '052', provinceName: 'Siena', provinceType: 'Provincia', previousProfession: 'Insegnante', initialLevel: ${JSON.stringify(level)}, partyMode: 'existing', partyId: party.id, parliamentStartMode: 'real-context', parliamentaryGroupId: ${JSON.stringify(group)}, policyPositions: { economia: 3, welfare: 3, ambiente: 3, europa: 3 } }, real.realDatabase.parties, real.realDatabase.parliamentaryGroups);
+    store.createCareer({ firstName: ${JSON.stringify(name[0])}, lastName: ${JSON.stringify(name[1])}, birthDate: '1980-05-05', gender: 'donna', region: ${JSON.stringify(region)}, municipality: 'Siena', municipalityCode: '052032', provinceCode: '052', provinceName: 'Siena', provinceType: 'Provincia', previousProfession: 'Insegnante', initialLevel: ${JSON.stringify(level)}, partyMode: 'existing', partyId: party.id, parliamentStartMode: 'real-context', parliamentaryGroupId: ${JSON.stringify(group)}, policyPositions: { economia: 3, welfare: 3, ambiente: 3, europa: 3 }, ...${JSON.stringify(draft)} }, real.realDatabase.parties, real.realDatabase.parliamentaryGroups);
     for (let i = 0; i < ${weeks}; i++) store.advanceTurn(1);
     ${extra}
     return true;

@@ -456,7 +456,12 @@
     "check:candidate-quality": "node scripts/check-candidate-quality.mjs",
     "check:two-devices": "node scripts/check-two-devices-sync.mjs",
     "check:weekly-report-safe-area": "node scripts/check-weekly-report-safe-area.mjs",
-    "check:export-import": "node scripts/check-export-import.mjs"
+    "check:export-import": "node scripts/check-export-import.mjs",
+    "check:game-families": "node scripts/check-game-families.mjs",
+    "check:regime": "node scripts/check-regime.mjs",
+    "check:director": "node scripts/check-director.mjs",
+    "check:test-lab": "node scripts/check-test-lab.mjs && node scripts/check-test-lab-ui.mjs",
+    "check:evolution-i18n": "node scripts/check-evolution-i18n.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",

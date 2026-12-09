@@ -4,6 +4,7 @@ import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261207-
 import { startAgeProblems, startProblems } from './start-engine.js?v=20261207-2';
 import { presidentialEligibility } from './presidency-engine.js?v=20261207-2';
 import { avatarProblems } from './avatar.js?v=20261207-2';
+import { modeProblems } from './game-modes.js?v=20261207-2';
 
 // The gender of the character: man or woman. A value of an older career (not specified, non-binary…) is brought to one of the two when the career is loaded, keeping the original in `legacyGender`.
 export const GENDERS = Object.freeze(['uomo', 'donna']);
@@ -110,5 +111,5 @@ export function validateCareerStep(draft, step, selectableParties, parliamentary
 }
 
 export function validateNewCareerDraft(draft, selectableParties, parliamentaryGroups = [], territory = null) {
-  return Array.from({ length: CAREER_STEPS }, (_, index) => index + 1).flatMap(step => validateCareerStep(draft, step, selectableParties, parliamentaryGroups, territory));
+  return [...modeProblems(draft), ...Array.from({ length: CAREER_STEPS }, (_, index) => index + 1).flatMap(step => validateCareerStep(draft, step, selectableParties, parliamentaryGroups, territory))];
 }

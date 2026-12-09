@@ -244,3 +244,7 @@ function roomSvg(scene, stage, node, uid, identity = null) {
 }
 for (const setting of Object.keys(BACK)) registerStageSetting(setting, roomSvg);
 export const ROOMS = Object.freeze(Object.keys(BACK));
+// The room itself (back layer with its decoration and props, and the front table) for scenes that are not activity scenes (the Director sequences, ui/ceremony-art.js): the scene gives an id and a seed.
+export const hasRoom = setting => Boolean(BACK[setting]);
+export const roomBackdrop = (setting, scene) => BACK[setting] ? BACK[setting](scene) + decorOf(setting, scene) + propsOf(setting, scene) : '';
+export const roomFront = (setting, scene) => (FRONT[setting] ? FRONT[setting]() : '') + depthOf(setting, scene);

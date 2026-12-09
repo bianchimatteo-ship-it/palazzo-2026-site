@@ -343,3 +343,14 @@ export const billingOverview = () => call('/api/billing/entitlements');
 export const billingVerify = (productId, purchaseToken, store = null) => call('/api/billing/verify', { method: 'POST', timeout: 20000, body: store === 'apple' ? { store, productId, signedTransaction: purchaseToken } : { productId, purchaseToken } });
 export const billingRestore = purchases => call('/api/billing/restore', { method: 'POST', timeout: 30000, body: { purchases } });
 export const billingAck = (ledgerId, careerId, device = null) => call('/api/billing/credits/ack', { method: 'POST', body: { ledgerId, ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device } : {}) } });
+
+// ---------- Test Lab (the private TEST site only; the Worker decides: worker-testlab.js) ----------
+// «allowed» is whatever the server says for THIS session; the production Worker answers {enabled:false}. Items (scenarios of a career, Director sequences) live in the KV of the TEST site.
+export async function labStatus() {
+  try { const status = await call('/api/testlab/status', { timeout: 6000 }); return { enabled: status.enabled === true, allowed: status.allowed === true, reason: status.reason ?? null, user: status.user ?? null }; }
+  catch { return { enabled: false, allowed: false, reason: 'unreachable', user: null }; }
+}
+export const labItems = async type => (await call(`/api/testlab/items?type=${encodeURIComponent(type)}`)).items ?? [];
+export async function labPutItem(type, id, label, state) { const packed = await pack(state); await call(`/api/testlab/items/${encodeURIComponent(type)}/${encodeURIComponent(id)}`, { method: 'PUT', body: { label, data: JSON.stringify(packed) } }); return id; }
+export async function labGetItem(type, id) { const item = await call(`/api/testlab/items/${encodeURIComponent(type)}/${encodeURIComponent(id)}`); return unpack(JSON.parse(item.data)); }
+export const labDeleteItem = (type, id) => call(`/api/testlab/items/${encodeURIComponent(type)}/${encodeURIComponent(id)}`, { method: 'DELETE' });

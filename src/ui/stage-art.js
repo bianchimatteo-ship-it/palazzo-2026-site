@@ -356,7 +356,7 @@ const shot = name => {
   return { x: Math.min(STAGE_W - halfW, Math.max(halfW, Number(at[1]))), y: Math.min(STAGE_H - halfH, Math.max(halfH, Number(at[2]))), s };
 };
 export const cameraTransform = name => { const c = shot(name); return `translate(${(STAGE_W / 2 - c.s * c.x).toFixed(1)}px,${(STAGE_H / 2 - c.s * c.y).toFixed(1)}px) scale(${c.s})`; };
-export { depthScale, STAGE_W, STAGE_H, defsOf };
+export { depthScale, STAGE_W, STAGE_H, defsOf, crowdSvg };
 
 // The whole stage of a beat as one SVG. `before` (optional) is JSON the player reads to animate the passage from the previous beat.
 // Settings of other kinds (the rooms of the optional scenes, ui/room-art.js) register their drawing here: (scene, stage, node, uid) -> { body, overlay }.
