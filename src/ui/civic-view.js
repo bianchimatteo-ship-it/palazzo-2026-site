@@ -46,6 +46,28 @@ export function renderCivicPage(state, view) {
 }
 
 // The Cruscotto delle conseguenze: the indicators the game already has, with the trend and the recent causes. It reads state only.
+
+// ---- the causes of the Cruscotto: all read from what the simulation already keeps (society.trustHistory, game.memory, the civic groups, the regions, the closed protests); nothing is computed here but sums and sorting ----
+const whyTrust = society => {
+  const sum = new Map();
+  for (const week of (society?.trustHistory ?? []).slice(-13)) for (const part of week.parts ?? []) sum.set(part.label, (sum.get(part.label) ?? 0) + (Number(part.delta) || 0));
+  return [...sum].map(([label, delta]) => ({ label, delta: Math.round(delta * 100) / 100 })).filter(item => Math.abs(item.delta) >= 0.01).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 7);
+};
+const decisionsOf = state => (state.game?.memory ?? []).filter(item => ['decisione', 'societa', 'cambio-radicale'].includes(item.kind) || item.weight >= 1.5).slice(0, 6).map(item => ({ date: item.date, text: item.text, tone: item.tone ?? 'neutral' }));
+const involvedOf = (state, civic) => {
+  const groups = Object.entries(civic?.groups ?? {}).filter(([, g]) => Math.abs(g.stance) >= 20).sort((a, b) => Math.abs(b[1].stance) - Math.abs(a[1].stance)).slice(0, 4).map(([id, g]) => ({ label: GROUP_LABELS[id] ?? id, note: g.stance < 0 ? `ostile (${Math.abs(Math.round(g.stance))})` : `vicino (+${Math.round(g.stance)})`, mood: g.stance < 0 ? 'cold' : 'warm' }));
+  const regions = Object.entries(state.society?.regions ?? {}).map(([name, r]) => ({ name, sat: Number(r.satisfaction) })).filter(item => Number.isFinite(item.sat)).sort((a, b) => a.sat - b.sat).slice(0, 3).map(item => ({ label: item.name, note: `soddisfazione ${Math.round(item.sat)}`, mood: item.sat < 45 ? 'cold' : 'warm' }));
+  return [...groups, ...regions];
+};
+const resultsOf = (state, civic) => {
+  const protests = (state.local?.institutions ?? []).flatMap(inst => (inst.life?.protests?.history ?? []).map(item => ({ date: item.closedAt ?? item.date, text: `Protesta «${item.title}» a ${inst.name}: ${item.outcome ?? item.response ?? 'chiusa'}`, tone: item.outcome === 'ignorata' ? 'bad' : 'neutral' })));
+  const decided = civic?.lastDecision ? [{ date: null, text: `Ultima decisione civica: ${DECISION_KIND[civic.lastDecision.kind] ?? 'Decisione'}${civic.lastDecision.auto ? ' (decisa dallo staff)' : ''}`, tone: 'neutral' }] : [];
+  const regime = (state.regime?.transitions ?? []).slice(-3).map(item => ({ date: item.date ?? null, text: `Regime: ${item.label ?? item.to ?? 'transizione'}`, tone: 'neutral' }));
+  return [...protests, ...regime, ...decided].sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? ''))).slice(0, 6);
+};
+const DECISION_KIND = Object.freeze({ sciopero: 'Sciopero', inchiesta: 'Inchiesta', fuga: 'Fuga di notizie', riformaPa: 'Riforma della PA', assemblea: 'Assemblea pubblica' });
+const GROUP_LABELS = Object.freeze({ sindacati: 'Sindacati', imprese: 'Imprese', ambientalisti: 'Ambientalisti', agricoltori: 'Agricoltori', studenti: 'Studenti', pensionati: 'Pensionati' });
+
 export function renderConsequencesPage(state, civic, regimeLog = []) {
   if (!state?.game) return '<section class="hq-panel"><p class="quiet-copy">Crea una carriera per vedere le conseguenze delle tue scelte.</p></section>';
   const society = state.society ?? {}, history = civic?.history ?? [];
@@ -66,5 +88,10 @@ export function renderConsequencesPage(state, civic, regimeLog = []) {
     .sort((x, y) => String(y.date ?? '').localeCompare(String(x.date ?? ''))).slice(0, 12);
   const tag = moved => ['fiducia', 'soddisfazione'].map(key => ({ key, v: moved?.[key] })).filter(item => item.v).map(item => `<b class="cv-fx" data-sign="${item.v > 0 ? 'up' : 'down'}"><span>${{ fiducia: 'Fiducia', soddisfazione: 'Soddisfazione' }[item.key]}</span> ${sign(item.v)}</b>`).join(' ');
   const list = causes.length ? `<ol class="cv-feed">${causes.map(item => `<li data-kind="${esc(item.kind ?? '')}"><time>${esc(item.date ?? '')}</time><span class="cv-source">${esc(item.source)}</span><span>${esc(item.text)} ${tag(item.moves)}</span></li>`).join('')}</ol>` : '<p class="quiet-copy">Le conseguenze delle tue scelte compariranno qui, con ciò che hanno mosso.</p>';
-  return `<section class="cv-terminal"><div class="cv-term-main"><section class="cv-chart"><span class="section-kicker">ANDAMENTO</span>${chart}</section><aside class="cv-tickers-box"><span class="section-kicker">INDICATORI</span><ul class="cv-tickers">${tickers}</ul></aside></div><section class="cv-ledger"><span class="section-kicker">CHE COSA HA MOSSO GLI INDICATORI</span>${list}</section></section>`;
+  const why = whyTrust(society), decisions = decisionsOf(state), involved = involvedOf(state, civic), results = resultsOf(state, civic);
+  const second = `<div class="cv-causes"><section class="cv-cause-card" data-cv-why><span class="section-kicker">PERCHÉ CAMBIA LA FIDUCIA (ultime 13 settimane)</span>${why.length ? `<ul class="cv-why">${why.map(item => `<li data-sign="${item.delta > 0 ? 'up' : 'down'}"><span>${esc(item.label)}</span><b>${sign(item.delta)}</b><i style="width:${Math.min(100, Math.abs(item.delta) * 12)}%"></i></li>`).join('')}</ul>` : '<p class="quiet-copy">Quando la fiducia si muove, qui vedrai da che cosa: l’economia, le tue scelte, gli eventi.</p>'}</section>
+    <section class="cv-cause-card" data-cv-decisions><span class="section-kicker">LE DECISIONI CHE HANNO PESATO</span>${decisions.length ? `<ol class="cv-feed">${decisions.map(item => `<li data-tone="${esc(item.tone)}"><time>${esc(item.date ?? '')}</time><span>${esc(item.text)}</span></li>`).join('')}</ol>` : '<p class="quiet-copy">Nessuna decisione registrata finora.</p>'}</section>
+    <section class="cv-cause-card" data-cv-involved><span class="section-kicker">GRUPPI E TERRITORI COINVOLTI</span><div class="cv-chips">${involved.map(item => `<span class="cv-chip" data-mood="${esc(item.mood)}"><b>${esc(item.label)}</b> ${esc(item.note)}</span>`).join('') || '<span class="quiet-copy">Nessun gruppo o territorio in tensione.</span>'}</div></section>
+    <section class="cv-cause-card" data-cv-results><span class="section-kicker">ESITI AVVENUTI</span>${results.length ? `<ol class="cv-feed">${results.map(item => `<li data-tone="${esc(item.tone)}"><time>${esc(item.date ?? '')}</time><span>${esc(item.text)}</span></li>`).join('')}</ol>` : '<p class="quiet-copy">Gli esiti delle decisioni, delle proteste e delle crisi compariranno qui.</p>'}</section></div>`;
+  return `<div class="cv-consequences">${`<section class="cv-terminal"><div class="cv-term-main"><section class="cv-chart"><span class="section-kicker">ANDAMENTO</span>${chart}</section><aside class="cv-tickers-box"><span class="section-kicker">INDICATORI</span><ul class="cv-tickers">${tickers}</ul></aside></div><section class="cv-ledger"><span class="section-kicker">CHE COSA HA MOSSO GLI INDICATORI</span>${list}</section></section>`}${second}</div>`;
 }

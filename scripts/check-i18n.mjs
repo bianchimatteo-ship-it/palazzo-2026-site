@@ -242,7 +242,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   for (const mode of ['register', 'recover']) { await evaluate(`document.querySelector('[data-account-mode="${mode}"]')?.click(); true`); await pause(400); await record(`menu/account-${mode}`); }
   await evaluate(`document.querySelector('.menu-popup-foot [data-menu-close]')?.click(); true`); await pause(300);
   await evaluate(`document.querySelector('[data-menu="nuova"]:not([disabled])').click(); true`); await wait(() => evaluate('Boolean(document.querySelector(".career-wizard"))')); await pause(600);
-  await record('wizard/modo'); await evaluate(`document.querySelector('[data-wizard-mode="realistica"]').click(); true`); await wait(() => evaluate('Boolean(document.querySelector(".career-wizard [name=\\"firstName\\"]"))')); await pause(300);
+  await record('wizard/modo'); await evaluate(`document.querySelector('[data-wizard-mode="realistica"]').click(); document.querySelector('[data-wizard-begin]')?.click(); true`); await wait(() => evaluate('Boolean(document.querySelector(".career-wizard [name=\\"firstName\\"]"))')); await pause(300);
   const setField = (selector, value, event = 'input') => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event(${JSON.stringify(event)}, { bubbles: true })); return true; })()`);
   const nextStep = async () => { await evaluate(`document.querySelector('.wizard-footer [data-wizard-action="next"]').click(); true`); await pause(500); };
   await record('wizard/1');

@@ -22,4 +22,4 @@ export const ALLOWED_ITALIAN = [
   { pattern: /^(Popolare|Massimo)$/, reason: 'Frammento di una denominazione ufficiale (gruppo parlamentare) o nome di persona.' }
 ];
 // English words of Italian origin or spelling the phrase book never needs to translate (they are English too): not counted as untranslated Italian.
-export const ENGLISH_LOANWORDS = new Set(['bus', 'dossier', 'welfare', 'budget', 'leader', 'leadership', 'governo', 'summit', 'premier']);
+export const ENGLISH_LOANWORDS = new Set(['bus', 'dossier', 'welfare', 'budget', 'leader', 'leadership', 'governo', 'summit', 'premier', 'regime']);

@@ -144,9 +144,9 @@ for (const { options, checkpoints: reports } of results) {
     check(health.parties >= 6 && health.parties <= 45, `${label}: ${health.parties} forze nel mondo politico`);
     check(health.pollDate && health.pollDate >= new Date(Date.parse(health.date) - 21 * 86400000).toISOString().slice(0, 10), `${label}: ultimo sondaggio del ${health.pollDate} (oggi ${health.date})`);
     // 4. Laws and events keep working; the state stays within what the browser can store.
-    // 4.0 → 4.5 MB (09/12/2026): a thirty-year career of the Senate level reached 4.1 MB on some paths (the local institutions and a campaign open at the checkpoint weigh several hundred KB more or less from one path to another; the layer of society and institutions adds only ~16 KB). Same reason as before: the save goes to IndexedDB, far above this figure.
+    // 4.0 MB stays (a raise to 4.5 MB made on 09/12/2026 was withdrawn: the cause was the closed terms of the local institutions, each keeping ~100 KB of working papers for ever; compactClosedInstitution in core/local-engine.js now keeps their record and the tail of their acts, works and history: a 30-year Senate career went from 4.1 to 3.6 MB).
     // 3.5 → 4.0 MB (17/11/2026): the save is written to IndexedDB (quota far above this), the old figure was a cautious bound; a thirty-year career now carries the life of the cabinet, the requests and the promises (about +10 %), after the ended Governments were made small and the parliamentary chronicle capped at 700 entries (−300 KB)
-    check(health.size < 4_500_000, `${label}: stato di ${Math.round(health.size / 1024)} KB (troppo per il salvataggio nel browser)`);
+    check(health.size < 4_000_000, `${label}: stato di ${Math.round(health.size / 1024)} KB (troppo per il salvataggio nel browser)`);
     if (previous) {
       check(activity.lawsClosed > previous.activity.lawsClosed, `${label}: nessuna legge conclusa dopo i ${previous.years} anni`);
       check(activity.worldEvents > previous.activity.worldEvents, `${label}: nessun nuovo evento dopo i ${previous.years} anni`);

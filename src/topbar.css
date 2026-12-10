@@ -1,0 +1,22 @@
+/* The top bar keeps its original structure, sizes and responsive behaviour (home.css, redesign.css, theme.css, sections.css). This sheet only gives the main action the look of «Nuova partita» (.menu-new):
+   deep green, gold border, tricolour line. It changes no size, position or hierarchy. */
+.main-area > .topbar .advance-button { position: relative; isolation: isolate; overflow: hidden; border: 0; color: #f8f5ec;
+  background: radial-gradient(110% 150% at 0% 0%, rgba(240,207,133,.17), rgba(240,207,133,0) 58%), linear-gradient(135deg, #1a5a40 0%, #10372a 52%, #0a2219 100%) #10372a; box-shadow: inset 0 0 0 1.5px rgba(240,207,133,.62), 0 8px 20px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.13); transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
+.main-area > .topbar .advance-button::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #2f9462 0 33.34%, #f3efe4 33.34% 66.67%, #cf4a3a 66.67% 100%); }
+.main-area > .topbar .advance-button:hover:not(:disabled) { background-color: #10372a; color: #fff; box-shadow: inset 0 0 0 1.5px #f0cf85, 0 12px 26px rgba(0,0,0,.42), 0 0 0 1px rgba(240,207,133,.25), inset 0 1px 0 rgba(255,255,255,.18); }
+.main-area > .topbar .advance-button svg { color: #f0cf85; }
+
+/* The pages of a destination: on a computer and a tablet the expandable sidebar is the only navigation of them (the row of tabs of the original is not repeated in the page); where the sidebar is hidden
+   (the same condition as theme.css) the original row of tabs (theme.css) is the navigation of the pages. */
+.section-subnav { display: none; }
+@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) and (max-width: 1000px) { .section-subnav { display: flex; } }
+
+/* Computer (≥ 1100 px, where the original grouped the controls on two lines inside the fixed bar): ONE row, as in the reference — logo, party and title on the left, Home, Save, Shop, date, week and the main action on the right. A long title is cut with an ellipsis. Phones and tablets keep the original behaviour (theme/home/redesign/sections.css). */
+@media (min-width: 1100px) {
+  .main-area > .topbar { flex-wrap: nowrap; }
+  .main-area > .topbar .topbar-title { flex: 1 1 0; min-width: 0; overflow: hidden; grid-template-columns: auto minmax(0, 1fr); }
+  .main-area > .topbar .topbar-title > strong, .main-area > .topbar .topbar-title > span:not(.topbar-brands) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .main-area > .topbar .topbar-title > .topbar-brands { flex: none; }
+  .main-area > .topbar .top-actions { flex: none; flex-wrap: nowrap; }
+  .main-area > .topbar .top-tools, .main-area > .topbar .top-time { flex-wrap: nowrap; }
+}

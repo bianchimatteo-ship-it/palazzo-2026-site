@@ -77,9 +77,10 @@ for (const key of ['sound', 'volume', 'interfaceMotion', 'sceneMotion', 'toasts'
 // Two independent motion preferences: the interface is OFF by default, the game scenes are COMPLETE by default (nothing saved = defaults, never written as a choice); a saved choice is kept.
 const indexHtml = await readFile(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
 assert.match(indexHtml, /<html[^>]*\sdata-ui-motion="off"[^>]*\sdata-scene-motion="full"/, 'index.html parte con interfaccia ferma e scene animate.');
-assert.equal(loadSettings().interfaceMotion, 'off', 'Senza preferenza salvata le animazioni dell’interfaccia sono disattivate.');
+assert.equal(loadSettings().interfaceMotion, 'full', 'Senza preferenza salvata, per un giocatore nuovo, le animazioni dell’interfaccia sono complete.');
+{ const keep = localStorage.getItem('politicando.motion-default.v1'); localStorage.removeItem('politicando.motion-default.v1'); localStorage.setItem('palazzo-2026.career.v1', '{}'); assert.equal(loadSettings().interfaceMotion, 'off', 'Un giocatore che aveva già una carriera e non ha mai scelto mantiene le animazioni disattivate.'); localStorage.removeItem('palazzo-2026.career.v1'); localStorage.removeItem('politicando.motion-default.v1'); if (keep) localStorage.setItem('politicando.motion-default.v1', keep); }
 assert.equal(loadSettings().sceneMotion, 'full', 'Senza preferenza salvata le animazioni delle scene sono complete.');
-assert.equal(html.dataset.uiMotion, 'off'); assert.equal(html.dataset.sceneMotion, 'full');
+assert.equal(html.dataset.uiMotion, 'full'); assert.equal(html.dataset.sceneMotion, 'full');
 assert.ok(!('motion' in loadSettings()), 'Non esiste più una preferenza unica ambigua.');
 const stored = JSON.parse(localStorage.getItem('politicando.settings.v1'));
 assert.equal(stored.interfaceMotion, undefined); assert.equal(stored.sceneMotion, undefined);
@@ -110,7 +111,7 @@ assert.ok(!(await click({ confirm: 'cancel' })).includes('confirm-dialog'), 'Ann
 assert.equal(loadSettings().sceneMotion, 'reduced', 'Annullando non cambia nulla.');
 await click({ menuAction: 'reset-settings' });
 await click({ confirm: 'ok' });
-assert.equal(loadSettings().interfaceMotion, 'off', 'Ripristinando: interfaccia ferma.'); assert.equal(loadSettings().sceneMotion, 'full', 'Ripristinando: scene animate.');
+assert.equal(loadSettings().interfaceMotion, 'full', 'Ripristinando: interfaccia animata (nuovo predefinito).'); assert.equal(loadSettings().sceneMotion, 'full', 'Ripristinando: scene animate.');
 assert.ok((await click({ menu: 'carica' })).includes('Nessuna carriera attiva negli slot'));
 // Account: sign in or sign up from the menu; the career is then kept online too.
 menuHtml = await click({ menu: 'account' });

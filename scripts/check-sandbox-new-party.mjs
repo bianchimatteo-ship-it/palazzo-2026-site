@@ -15,7 +15,7 @@ for (const [how, list] of [['change', ORIENTATIONS], ['input+change', ORIENTATIO
       await goto(); await wait(() => evaluate('Boolean(document.querySelector("[data-menu]"))')); await pause(600);
       await evaluate(`document.querySelector('[data-menu="nuova"]:not([disabled])').click(); true`);
       await wait(() => evaluate('Boolean(document.querySelector(".wizard-mode-gate"))'));
-      await evaluate(`document.querySelector('[data-wizard-mode="sandbox"]').click(); true`);
+      await evaluate(`document.querySelector('[data-wizard-mode="sandbox"]').click(); document.querySelector('[data-wizard-begin]')?.click(); true`);
       await wait(() => evaluate('Boolean(document.querySelector(".career-wizard [name=firstName]"))'));
       const set = (selector, value, events = ['input']) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.value = ${JSON.stringify(value)}; for (const e of ${JSON.stringify(events)}) el.dispatchEvent(new Event(e, { bubbles: true })); return true; })()`);
       const next = async () => { await evaluate(`document.querySelector('.wizard-footer [data-wizard-action="next"]').click(); true`); await pause(450); };
@@ -66,7 +66,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport }) => 
   await goto(); await wait(() => evaluate('Boolean(document.querySelector("[data-menu]"))')); await pause(600);
   await evaluate(`document.querySelector('[data-menu="nuova"]:not([disabled])').click(); true`);
   await wait(() => evaluate('Boolean(document.querySelector(".wizard-mode-gate"))'));
-  await evaluate(`document.querySelector('[data-wizard-mode="sandbox"]').click(); true`);
+  await evaluate(`document.querySelector('[data-wizard-mode="sandbox"]').click(); document.querySelector('[data-wizard-begin]')?.click(); true`);
   await wait(() => evaluate('Boolean(document.querySelector(".career-wizard [name=firstName]"))'));
   const set = (selector, value, events = ['input']) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.value = ${JSON.stringify(value)}; for (const e of ${JSON.stringify(events)}) el.dispatchEvent(new Event(e, { bubbles: true })); return true; })()`);
   const next = async () => { await evaluate(`document.querySelector('.wizard-footer [data-wizard-action="next"]').click(); true`); await pause(450); };

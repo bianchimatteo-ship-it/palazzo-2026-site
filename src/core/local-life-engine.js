@@ -203,6 +203,28 @@ function protestWeek(inst, { date, rand, domNow }) {
   events.push({ type: 'protesta-territoriale', instId: inst.id, protestId: protest.id, title, cause: pick.cause.id, heat, size: sizeId, setting: settingId, where: setting.where });
   return { inst, events };
 }
+// A protest opened on purpose (the Test Lab, TEST site only): the SAME object the weekly generator builds (cause, voices, crowd, expiry, responsibility), so the page, the answers and the consequences are the real ones.
+// `heat` 0.2–1 is the intensity, `weeks` the time it waits for an answer. Returns { inst, event } or throws when the cause does not belong to this level.
+export function forceProtest(input, { causeId, settingId = null, heat = 0.7, weeks = null, date, seed = '' } = {}) {
+  const cause = PROTEST_CAUSES.find(item => item.id === causeId);
+  if (!cause) throw new Error('Causa della protesta sconosciuta.');
+  let inst = input; const life = lifeOf(inst);
+  if (!cause.kinds.includes(inst.kind)) throw new Error(`La causa «${cause.label}» non riguarda un ${inst.kind}.`);
+  const setId = PROTEST_SETTINGS[settingId] ? settingId : settingOf(cause, inst.kind);
+  const setting = PROTEST_SETTINGS[setId];
+  const h = round2(clamp(Number(heat) || 0.7, 0.2, 1));
+  const [sizeId, sizeLabel] = sizeOf(h);
+  const scale = { comune: 1, provincia: 1.6, regione: 2.4 }[inst.kind] ?? 1;
+  const resp = responsibilityOf(inst, cause.area);
+  const role = roleOf(inst);
+  const target = role === 'leader' ? 'te, come guida dell’esecutivo' : role === 'assessore' && resp >= 0.8 ? 'il tuo assessorato' : 'l’esecutivo';
+  const when = weeks == null ? PROTEST_RULES.expiresWeeks : Math.max(1, Math.min(26, Math.round(Number(weeks))));
+  const protest = { id: uniqueId(life.protests.active.concat(life.protests.history ?? []), `prot-${date}-${cause.id}`), cause: cause.id, title: cause.label, kind: inst.kind, setting: setId, where: setting.where, who: cause.who, demand: cause.demand, ...voicesOf(cause, `${inst.id}|${date}|${cause.id}|${seed}`), domain: cause.domain ?? null, area: cause.area, workId: null, decisionId: null,
+    evidence: ['Aperta dal Test Lab'], why: 'una protesta provocata per la prova', severity: h, heat: h, heat0: h, size: sizeId, sizeLabel, crowd: Math.round(clamp(6 + h * 26 * Math.min(1.5, scale), 6, 48)), responsibility: round2(resp), target, date, expiresAt: advanceDays(date, when * 7), state: 'aperta', seen: false, response: null, outcome: null, source: LIFE_SOURCE, lab: true };
+  inst = withLife(inst, { ...life, protests: { ...life.protests, active: [...life.protests.active, protest], lastAt: { ...life.protests.lastAt, [cause.id]: date }, lastGlobal: date } });
+  inst = { ...inst, history: [...inst.history, { date, text: `Protesta: ${cause.label} (${sizeLabel.toLowerCase()}, ${setting.where}).`, type: 'protesta' }].slice(-40) };
+  return { inst, event: { type: 'protesta-territoriale', instId: inst.id, protestId: protest.id, title: cause.label, cause: cause.id, heat: h, size: sizeId, setting: setId, where: setting.where } };
+}
 // The words of a protest: a few chants and a few signs drawn from the voices of the cause by the seed (the same protest always carries the same words; two protests of one cause do not).
 const shuffled = (list, seed) => [...list].sort((a, b) => unitOf(`${seed}|${a}`) - unitOf(`${seed}|${b}`));
 function voicesOf(cause, seed) {

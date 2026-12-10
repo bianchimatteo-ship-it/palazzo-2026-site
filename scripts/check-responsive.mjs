@@ -89,6 +89,7 @@ try {
       const box = el.getBoundingClientRect();
       if (!box.width || !box.height) continue;
       if ((box.right > vw + 1 || box.left < -1) && style.position !== 'fixed' && !scrolls(el)) issues.push({ kind: 'fuori schermo', el: describe(el), detail: Math.round(box.left) + '…' + Math.round(box.right) + ' su ' + vw });
+      if (el.matches('.topbar-title > strong, .topbar-title > span:not(.topbar-brands)') && vw >= 1100) continue;   // on a computer the bar is one row and a long title is cut with an ellipsis on purpose
       const text = el.textContent.trim();
       if (!text || el.tagName === 'SELECT' || el.tagName === 'OPTION') continue;
       if (/(hidden|clip)/.test(style.overflowX + style.overflowY) && (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2)) issues.push({ kind: 'nascosto', el: describe(el), detail: text.slice(0, 50) });

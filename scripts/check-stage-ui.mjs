@@ -81,10 +81,12 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   // motion off: nothing moves, the final pose stays
   await click('[data-scene-motion-set="off"]');
   assert.equal(await evaluate(`document.documentElement.dataset.sceneMotion`), 'off');
+  await evaluate(`document.documentElement.dataset.uiMotion = 'off'; true`); await pause(300);   // the interface motion is a separate preference (complete by default for a new player): this check is about the scenes
   assert.equal(await evaluate(`document.getAnimations().length`), 0, 'Animazioni disattivate: nessuna animazione in corso.');
   const offA = await rect(player); await pause(500); const offB = await rect(player);
   assert.deepEqual(offA, offB, 'Con le animazioni spente la scena è ferma.');
   await click('[data-scene-motion-set="reduced"]');
+  await evaluate(`document.documentElement.dataset.uiMotion = 'off'; true`); await pause(300);
   assert.equal(await evaluate(`document.getAnimations().length`), 0, 'Animazioni ridotte: niente movimento.');
 
   // layout at every width: the stage is entirely visible, nothing scrolls sideways

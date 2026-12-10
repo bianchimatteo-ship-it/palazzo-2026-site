@@ -195,3 +195,39 @@ html[data-ui-motion="full"] .rg-alert { animation: pulse-ring 2.4s ease-out 2; }
 html[data-ui-motion="full"] :is(.rg-option, .dir-btn, .rg-replay, .ghost-button, .primary-button, .advance-button):not(:disabled) { transition: transform .12s ease, border-color .15s ease, background-color .15s ease; }
 html[data-ui-motion="full"] :is(.rg-option, .dir-btn, .rg-replay, .ghost-button, .primary-button, .advance-button):not(:disabled):active { transform: translateY(1px) scale(.985); }
 @media (prefers-reduced-motion: reduce) { .cv-room *, .cv-terminal *, .rg-page *, .rg-arm, .cv-fill, .cv-pans i, .cv-radar-shape, .cv-seal { animation: none !important; transition: none !important; } }
+
+/* ---------- the dossier of a mode (read before the career is created) ---------- */
+.wizard-dossier { display: grid; gap: 14px; padding: 18px; border: 1.5px solid rgba(240,207,133,.55); border-radius: 16px; background: radial-gradient(110% 150% at 0% 0%, rgba(240,207,133,.14), rgba(240,207,133,0) 58%), linear-gradient(135deg, #17482f 0%, #10372a 52%, #0a2219 100%); scroll-margin-top: 12px; position: relative; overflow: hidden; }
+.wizard-dossier::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, #2f9462 0 33.34%, #f3efe4 33.34% 66.67%, #cf4a3a 66.67% 100%); }
+.wizard-dossier h2 { margin: 6px 0 4px; font: 700 26px/1.15 var(--font-display, Newsreader, serif); color: #f8f5ec; } .wizard-dossier header p { margin: 0; color: #d3dbcb; font-size: 15px; }
+.wizard-dossier-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.dossier-block { padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,.28); border: 1px solid rgba(240,207,133,.22); } .dossier-block h3 { margin: 0 0 6px; font: 700 12px/1.2 Manrope, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #f0cf85; }
+.dossier-block ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: #e8eee0; font-size: 14px; } .dossier-block p { margin: 0; color: #e8eee0; font-size: 14px; }
+.dossier-block.is-not { border-color: rgba(207,74,58,.5); background: rgba(120,40,30,.22); } .dossier-block.is-not h3 { color: #ffb0a2; }
+.wizard-begin { justify-self: start; display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 12px 22px; border-radius: 12px; border: 1.5px solid #f0cf85; background: #f0cf85; color: #1a1408; font: 800 15px/1.2 Manrope, sans-serif; cursor: pointer; }
+.wizard-begin:hover { background: #f8dd9b; } .wizard-begin:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wizard-dossier-hint { margin: 0; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: 10px; color: var(--ink-2); }
+
+/* ---------- Test Lab: search, categories, undo, panels with current values ---------- */
+.lab-bar { display: grid; grid-template-columns: minmax(180px, 320px) minmax(0, 1fr) auto; gap: 10px; align-items: center; margin: 0 0 14px; }
+.lab-search input { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: rgba(0,0,0,.35); color: inherit; font: inherit; }
+.lab-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lab-chip { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: inherit; font: 600 12px/1 Manrope, sans-serif; cursor: pointer; }
+.lab-chip.on { background: rgba(240,207,133,.2); border-color: #f0cf85; color: #fff; }
+.lab-reason { margin: 6px 0 0; padding: 8px 10px; border-left: 3px solid #cf4a3a; background: rgba(207,74,58,.12); font-size: 13px; }
+.lab-empty { margin: 8px 0; color: var(--ink-2); }
+.lab-card[hidden] { display: none; }
+.lab-card select { min-height: 40px; max-width: 100%; border-radius: 6px; border: 1px solid var(--line-strong); background: rgba(0,0,0,.4); color: inherit; font: inherit; padding: 0 8px; }
+@media (max-width: 800px) { .lab-bar { grid-template-columns: 1fr; } }
+
+/* ---------- Cruscotto: causes, decisions, groups and territories, results ---------- */
+.cv-consequences { display: grid; gap: 16px; }
+.cv-causes { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cv-cause-card { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: rgba(0,0,0,.22); min-width: 0; }
+.cv-why { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.cv-why li { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 6px 8px; border-radius: 6px; overflow: hidden; font-size: 13.5px; }
+.cv-why li i { position: absolute; left: 0; bottom: 0; height: 3px; background: #6FAE8A; } .cv-why li[data-sign="down"] i { background: #cf4a3a; }
+.cv-why li b { font-variant-numeric: tabular-nums; } .cv-why li[data-sign="down"] b { color: #ff9b8c; } .cv-why li[data-sign="up"] b { color: #8fd4a8; }
+.cv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cv-chip { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line-strong); font-size: 12.5px; } .cv-chip[data-mood="cold"] { border-color: rgba(207,74,58,.6); } .cv-chip[data-mood="warm"] { border-color: rgba(111,174,138,.6); }
+@media (max-width: 800px) { .cv-causes { grid-template-columns: 1fr; } }

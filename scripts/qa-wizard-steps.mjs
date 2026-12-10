@@ -14,7 +14,7 @@ await withBrowser(async b => {
     await viewport(width, width < 500 ? 844 : 1000); await goto();
     await waitFor(() => evaluate('Boolean(document.querySelector("[data-menu=nuova]"))')); await pause(900);
     await evaluate('document.querySelector("[data-menu=nuova]").click(), true'); await waitFor(() => evaluate('Boolean(document.querySelector("[data-wizard-mode=realistica]"))'));
-    await evaluate(`document.querySelector('[data-wizard-mode="realistica"]').click(), true`); await waitFor(() => evaluate('Boolean(document.querySelector("[name=birthDay]"))')); await pause(300);
+    await evaluate(`document.querySelector('[data-wizard-mode="realistica"]').click(); document.querySelector('[data-wizard-begin]')?.click(), true`); await waitFor(() => evaluate('Boolean(document.querySelector("[name=birthDay]"))')); await pause(300);
     // the identity of the character, then on to the territory step
     for (const [sel, value] of [['[name=firstName]', 'Anna'], ['[name=lastName]', 'Bianchi'], ['[name=birthDay]', '12'], ['[name=birthMonth]', '5'], ['[name=birthYear]', '1985']]) await set(sel, value);
     await evaluate(`(() => { const s = document.querySelector('[name=professionChoice], [name=previousProfession]'); if (s && s.tagName === 'SELECT') { s.selectedIndex = Math.min(1, s.options.length - 1); s.dispatchEvent(new Event('change', { bubbles: true })); } return true; })()`);

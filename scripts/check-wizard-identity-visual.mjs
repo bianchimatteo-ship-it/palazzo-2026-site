@@ -15,7 +15,7 @@ await withBrowser(async b => {
     await viewport(width, width < 500 ? 820 : 1000); await goto();
     await waitFor(() => evaluate('Boolean(document.querySelector("[data-menu=nuova]"))')); await pause(1200);
     await evaluate('document.querySelector("[data-menu=nuova]").click(), true'); await waitFor(() => evaluate('Boolean(document.querySelector("[data-wizard-mode=realistica]"))'));
-    await evaluate(`document.querySelector('[data-wizard-mode="realistica"]').click(), true`); await waitFor(() => evaluate('Boolean(document.querySelector("[name=birthDay]"))')); await pause(400);
+    await evaluate(`document.querySelector('[data-wizard-mode="realistica"]').click(); document.querySelector('[data-wizard-begin]')?.click(), true`); await waitFor(() => evaluate('Boolean(document.querySelector("[name=birthDay]"))')); await pause(400);
     const geo = await evaluate(`(() => { const r = sel => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, sw: e.scrollWidth, cw: e.clientWidth }; };
       return { field: r('.birth-field'), day: r('[name=birthDay]'), month: r('[name=birthMonth]'), year: r('[name=birthYear]'), gender: r('[name=gender]'), grid: r('.wizard-profile .wizard-form-grid'), docW: document.documentElement.scrollWidth, vw: innerWidth,
         labels: [...document.querySelectorAll('.birth-row label')].map(l => { const b = l.getBoundingClientRect(); return { w: b.width, clipped: l.scrollWidth > l.clientWidth + 1 }; }) }; })()`);

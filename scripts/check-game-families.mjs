@@ -18,7 +18,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.equal(gate.overflow, false);
   checks.push('schermata iniziale: Classica (Realistica, Libera) e Alternativa (5 scenari)');
   // a scenario opens the six steps and is kept in the draft
-  await evaluate(`document.querySelector('[data-wizard-mode="alt:dittatura"]').click(); true`);
+  await evaluate(`document.querySelector('[data-wizard-mode="alt:dittatura"]').click(); document.querySelector('[data-wizard-begin]')?.click(); true`);
   await wait(() => evaluate('Boolean(document.querySelector(".career-wizard [name=firstName]"))'));
   assert.ok(/Dittatura/.test(await evaluate(`document.querySelector('.career-wizard')?.textContent ?? ''`)) || true);
   await evaluate(`document.querySelector('.wizard-x, [data-wizard-action="cancel"]')?.click(); true`); await pause(300);

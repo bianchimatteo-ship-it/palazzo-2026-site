@@ -1,13 +1,27 @@
-// POLITICANDO TEST LAB — the transformations a tester may apply to a career on the private TEST site (worker-testlab.js decides WHO may; this module only says WHAT). Every function takes the state
-// and returns the new one (or the part of it), never touches the store, the network or the clock. A career that went through the lab carries state.lab = { active: true, seed, log[] }: the production
-// archive refuses such a save, and the lab panels exist only when the server says «allowed». No multiplayer.
-export const LAB_VERSION = 1;
+// POLITICANDO TEST LAB — the transformations a tester may apply to a career on the private TEST site (worker-testlab.js decides WHO may; this module only says WHAT). Every command is DATA: an id, a
+// category, typed fields (number with a range, a choice among listed options, a bounded text, a date) and an `apply` that takes the state and returns the new one. Nothing here evaluates code or reads
+// free JSON: a value that is not of the declared type, outside its range or not among the options is refused before anything changes. The commands call the real engines (local life, civic, radical
+// change, regime, parliament, career calendar), so what they change is what the simulation then reads week after week. A career that went through the lab carries state.lab = { active: true, seed, log[] }:
+// the production archive refuses such a save, and the lab panels exist only when the server says «allowed». No multiplayer.
+import { forceProtest } from './local-life-engine.js?v=20261207-2';
+import { rescheduleElection } from './career-engine.js?v=20261207-2';
+import { CIVIC_DECISIONS, GROUPS } from './civic-engine.js?v=20261207-2';
+import { createRadical } from './radical-change.js?v=20261207-2';
+import { triggerGovernmentCrisis, canManageParliament, changePartner } from './parliament-engine.js?v=20261207-2';
+import { PROTEST_CAUSES, PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261207-2';
+import { STAGE_ORDER } from '../data/simulation/movement-rules.js?v=20261207-2';
+
+export const LAB_VERSION = 2;
+export const MAX_ADVANCE_WEEKS = 520;
 const clamp = (value, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Number.isFinite(Number(value)) ? Number(value) : lo));
-export const LAB_ACTIONS = Object.freeze({
-  resources: 'Risorse (capitale politico, fondi)', society: 'Indicatori del Paese (fiducia, soddisfazione, disoccupazione, inflazione)', regime: 'Indicatori del regime',
-  decision: 'Provoca una decisione del regime', coup: 'Fai maturare un colpo di Stato', crisis: 'Crisi di Governo', time: 'Avanza il tempo', seed: 'Seme riproducibile'
-});
+const round1 = value => Math.round(value * 10) / 10;
+
+export const LAB_CATEGORIES = Object.freeze([
+  ['tempo', 'Tempo e scenari'], ['carriera', 'Partito, politici e carriera'], ['elezioni', 'Elezioni e Parlamento'], ['governo', 'Governo e crisi'],
+  ['proteste', 'Proteste, scioperi e rivoluzione'], ['regime', 'Regime e scenari alternativi'], ['societa', 'Società, economia e amministrazione'], ['scenari', 'Scenari personalizzati']
+]);
 export const LAB_REGIME_DECISIONS = Object.freeze(['successione', 'referendum', 'costituzione', 'stretta', 'elezioni', 'protesta', 'golpe', 'transizione', 'riordino']);
+export const LAB_ACTIONS = Object.freeze({ resources: 'Risorse', society: 'Indicatori del Paese', regime: 'Indicatori del regime', decision: 'Provoca una decisione del regime', coup: 'Fai maturare un colpo di Stato', crisis: 'Crisi di Governo', time: 'Avanza il tempo', seed: 'Seme riproducibile' });
 
 export const labOf = state => state?.lab && typeof state.lab === 'object' ? state.lab : null;
 export const isLab = state => Boolean(labOf(state)?.active);
@@ -17,10 +31,11 @@ export function enableLab(state, { seed = null, at = null } = {}) {
 }
 export const labLog = (state, text, at = null) => ({ ...state, lab: { ...labOf(state), log: [...(labOf(state)?.log ?? []).slice(-59), { at, text: String(text).slice(0, 160) }] } });
 
+// ---------- old single-purpose transforms (kept: the tests and the scenarios of the first Lab use them) ----------
 export function labResources(game, { politicalCapital, funds } = {}) {
   const next = { ...game, resources: { ...game.resources } };
   if (politicalCapital != null) next.resources.politicalCapital = clamp(politicalCapital, 0, 999);
-  if (funds != null && next.finance && typeof next.finance === 'object') next.finance = { ...next.finance, cash: Math.max(0, Number(funds) || 0) };
+  if (funds != null) next.resources.funds = Math.max(0, Math.min(1e9, Math.round(Number(funds) || 0)));
   return next;
 }
 export function labSociety(society, { trust, satisfaction, unemployment, inflation, participation } = {}) {
@@ -43,4 +58,199 @@ export function labRegimeDecision(regime, kind, week) {
 }
 export function labCoup(regime, week, support = 55) {
   return { ...regime, week, coup: { stage: 'plotting', week, support: clamp(support), leader: regime.coup?.leader ?? 'Generale Marchetti' }, pending: { kind: 'golpe', week } };
+}
+
+// ---------- validation: every value is of its declared type and inside its range, or nothing changes ----------
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const validDate = text => ISO_DATE.test(text) && !Number.isNaN(Date.parse(`${text}T12:00:00Z`)) && new Date(`${text}T12:00:00Z`).toISOString().slice(0, 10) === text;
+export function cleanParams(command, state, raw = {}) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Parametri non validi.');
+  const out = {};
+  for (const field of command.fields ?? []) {
+    const value = raw[field.name];
+    const empty = value === undefined || value === null || value === '';
+    if (empty) { if (field.optional) continue; throw new Error(`Manca il campo «${field.label}».`); }
+    if (field.type === 'number') {
+      const number = Number(value);
+      if (!Number.isFinite(number)) throw new Error(`«${field.label}» deve essere un numero.`);
+      if (number < field.min || number > field.max) throw new Error(`«${field.label}» deve stare tra ${field.min} e ${field.max}.`);
+      out[field.name] = field.integer ? Math.round(number) : number;
+    } else if (field.type === 'select') {
+      const options = field.options(state).map(option => option.v);
+      if (!options.includes(String(value))) throw new Error(`«${field.label}»: scelta non valida.`);
+      out[field.name] = String(value);
+    } else if (field.type === 'text') {
+      const text = String(value).replace(/[\u0000-\u001f\u007f]/g, '').trim();
+      if (!text || text.length > (field.max ?? 40)) throw new Error(`«${field.label}»: testo vuoto o più lungo di ${field.max ?? 40} caratteri.`);
+      out[field.name] = text;
+    } else if (field.type === 'date') {
+      if (!validDate(String(value))) throw new Error(`«${field.label}»: data non valida (AAAA-MM-GG).`);
+      out[field.name] = String(value);
+    } else throw new Error('Tipo di campo sconosciuto.');
+  }
+  return out;
+}
+
+const num = (name, label, min, max, extra = {}) => ({ name, label, type: 'number', min, max, ...extra });
+const pick = (name, label, options, extra = {}) => ({ name, label, type: 'select', options, ...extra });
+const yesNo = () => [{ v: 'si', l: 'Sì' }, { v: 'no', l: 'No' }];
+const groupOptions = () => Object.entries(GROUPS).map(([v, g]) => ({ v, l: g.label }));
+const activeInstitutions = state => (state.local?.institutions ?? []).filter(item => item.status === 'active');
+const noCivic = state => state.civic ? null : 'Il livello civico non è ancora attivo in questa carriera.';
+const noRegime = state => state.regime ? null : 'Questa carriera non ha un regime alternativo.';
+const noGame = state => state.game ? null : 'Serve una carriera.';
+const MOVE = (state, patch) => ({ ...state, ...patch });
+
+// The commands. `current(state)` says the values now (shown in the panel and used as the starting value of the fields); `apply(state, p, ctx)` returns { state, line }.
+export const LAB_COMMANDS = Object.freeze([
+  // ---- tempo ----
+  { id: 'advance', cat: 'tempo', label: 'Avanza il tempo', help: 'Settimane, mesi o anni di simulazione vera, un passo alla volta; si ferma a scene, voti e campagne che aspettano una scelta.', exec: 'store',
+    fields: [pick('unit', 'Unità', () => [{ v: 'settimane', l: 'Settimane' }, { v: 'mesi', l: 'Mesi' }, { v: 'anni', l: 'Anni' }]), num('amount', 'Quantità', 1, MAX_ADVANCE_WEEKS, { integer: true })], current: () => ({ unit: 'settimane', amount: 4 }) },
+  { id: 'clock', cat: 'tempo', label: 'Ferma o riprendi il tempo', help: 'Il tempo del gioco è fermo o scorre (stato dell’orologio della carriera).', needs: noGame,
+    fields: [pick('paused', 'Orologio fermo', yesNo)], current: state => ({ paused: state.clock?.paused ? 'si' : 'no' }),
+    apply: (state, p) => ({ state: MOVE(state, { clock: { ...state.clock, paused: p.paused === 'si' } }), line: p.paused === 'si' ? 'Orologio fermato.' : 'Orologio ripreso.' }) },
+  { id: 'seed', cat: 'tempo', label: 'Seme riproducibile', help: 'Lo stesso seme, dallo stesso stato, rifà la stessa storia: salva prima uno scenario, poi cambia il seme.', exec: 'store',
+    fields: [{ name: 'seed', label: 'Seme', type: 'text', max: 40 }], current: state => ({ seed: state.lab?.seed ?? '' }) },
+  // ---- carriera ----
+  { id: 'resources', cat: 'carriera', label: 'Risorse del giocatore', help: 'Capitale politico e fondi: le stesse risorse che le azioni consumano.', needs: noGame,
+    fields: [num('politicalCapital', 'Capitale politico', 0, 999, { integer: true }), num('funds', 'Fondi (€)', 0, 1e9, { integer: true })],
+    current: state => ({ politicalCapital: Math.round(state.game?.resources?.politicalCapital ?? 0), funds: Math.round(state.game?.resources?.funds ?? 0) }),
+    apply: (state, p) => ({ state: { ...state, game: labResources(state.game, p) }, line: 'Risorse modificate.' }) },
+  { id: 'relation', cat: 'carriera', label: 'Relazioni personali e politiche', help: 'Il valore di una relazione della carriera (alleati, rivale, partito…): quello che le scelte poi leggono.', needs: state => state.game?.relations?.length ? null : 'La carriera non ha relazioni.',
+    fields: [pick('id', 'Relazione', state => (state.game?.relations ?? []).map(item => ({ v: item.id, l: `${item.label} (${Math.round(item.value)})` }))), num('value', 'Valore', 0, 100, { integer: true })],
+    current: state => ({ id: state.game?.relations?.[0]?.id, value: Math.round(state.game?.relations?.[0]?.value ?? 50) }),
+    apply: (state, p) => ({ state: { ...state, game: { ...state.game, relations: state.game.relations.map(item => item.id === p.id ? { ...item, value: p.value } : item) } }, line: 'Relazione modificata.' }) },
+  // ---- elezioni ----
+  { id: 'election-date', cat: 'elezioni', label: 'Anticipa o sposta un’elezione', help: 'Rifà il calendario di un’elezione in programma: finestra delle candidature, campagna e voto seguono la data scelta (non prima della durata della campagna).',
+    needs: state => (state.game?.elections ?? []).some(item => item.status === 'upcoming') ? null : 'Nessuna elezione in programma.',
+    fields: [pick('id', 'Elezione', state => (state.game?.elections ?? []).filter(item => item.status === 'upcoming').map(item => ({ v: item.id, l: `${item.label} · ${item.electionDate}` }))), { name: 'date', label: 'Data del voto', type: 'date' }],
+    current: state => { const next = (state.game?.elections ?? []).find(item => item.status === 'upcoming'); return { id: next?.id, date: next?.electionDate }; },
+    apply: (state, p, ctx) => ({ state: { ...state, game: rescheduleElection(state.game, p.id, p.date, ctx.date) }, line: `Elezione spostata al ${p.date}.` }) },
+  // ---- governo ----
+  { id: 'government-crisis', cat: 'governo', label: 'Apri una crisi di Governo', help: 'Mette il Governo in crisi come farebbe la maggioranza o l’opposizione: le Camere devono verificare la fiducia.',
+    needs: state => state.parliament?.government?.status === 'active' && canManageParliament(state.parliament) ? null : 'Non c’è un Governo in carica da mettere in crisi in questa carriera.', fields: [],
+    apply: (state, p, ctx) => ({ state: { ...state, parliament: triggerGovernmentCrisis(state.parliament, ctx.date) }, line: 'Crisi di Governo aperta.' }) },
+  { id: 'government-stability', cat: 'governo', label: 'Stabilità del Governo', help: 'Quanto regge la maggioranza (0–100): sotto una soglia i partner chiedono un chiarimento e le crisi diventano possibili.', needs: state => state.parliament?.government ? null : 'Non c’è un Governo.',
+    fields: [num('stability', 'Stabilità', 0, 100, { integer: true })], current: state => ({ stability: Math.round(state.parliament?.government?.stability ?? 50) }),
+    apply: (state, p) => ({ state: { ...state, parliament: { ...state.parliament, government: { ...state.parliament.government, stability: p.stability } } }, line: 'Stabilità del Governo modificata.' }) },
+  { id: 'partner-mood', cat: 'governo', label: 'Umore di un partner di maggioranza', help: 'La soddisfazione di un partner di Governo (0–100): sotto la soglia chiede rimpasti o minaccia l’uscita.', needs: state => Object.keys(state.parliament?.government?.partners ?? {}).length ? null : 'Il Governo non ha partner.',
+    fields: [pick('id', 'Partner', state => Object.entries(state.parliament?.government?.partners ?? {}).map(([id, item]) => ({ v: id, l: `${item.name ?? item.label ?? id} (${Math.round(item.satisfaction)})` }))), num('satisfaction', 'Soddisfazione', 0, 100, { integer: true })],
+    current: state => { const [id, item] = Object.entries(state.parliament?.government?.partners ?? {})[0] ?? []; return { id, satisfaction: Math.round(item?.satisfaction ?? 50) }; },
+    apply: (state, p) => ({ state: { ...state, parliament: changePartner(state.parliament, p.id, p.satisfaction - state.parliament.government.partners[p.id].satisfaction) }, line: 'Umore del partner modificato.' }) },
+  // ---- proteste, scioperi, rivoluzione ----
+  { id: 'protest-local', cat: 'proteste', label: 'Protesta in un territorio', help: 'Apre una protesta vera in un Comune, una Provincia o una Regione amministrati: causa, luogo, intensità e durata. Compare tra le proteste del mandato, con folla, slogan, risposte ed esiti; resta senza risposta fino alla scadenza.',
+    needs: state => activeInstitutions(state).length ? null : 'Serve una carica locale attiva (Comune, Provincia o Regione).',
+    fields: [pick('inst', 'Territorio', state => activeInstitutions(state).map(item => ({ v: item.id, l: `${item.name} (${item.kind})` }))), pick('cause', 'Causa', () => PROTEST_CAUSES.map(item => ({ v: item.id, l: item.label }))), pick('setting', 'Luogo', () => Object.entries(PROTEST_SETTINGS).map(([v, item]) => ({ v, l: item.label }))), num('heat', 'Intensità (20–100)', 20, 100, { integer: true }), num('weeks', 'Durata prima della scadenza (settimane)', 1, 26, { integer: true })],
+    current: state => ({ inst: activeInstitutions(state)[0]?.id, cause: 'trasporti', setting: 'piazza', heat: 70, weeks: 6 }),
+    apply: (state, p, ctx) => {
+      const inst = activeInstitutions(state).find(item => item.id === p.inst);
+      const made = forceProtest(inst, { causeId: p.cause, settingId: p.setting, heat: p.heat / 100, weeks: p.weeks, date: ctx.date, seed: ctx.seed });
+      return { state: { ...state, local: { ...state.local, institutions: state.local.institutions.map(item => item.id === inst.id ? made.inst : item) } }, line: `Protesta a ${inst.name}: ${made.event.title.toLowerCase()} ${made.event.where}.` };
+    } },
+  { id: 'civic-mobilization', cat: 'proteste', label: 'Sciopero o mobilitazione nazionale', help: 'Un gruppo di interesse si mobilita: il suo atteggiamento crolla, si apre la decisione «in agitazione» (da affrontare entro il termine), la pressione sul sistema sale e il fatto resta nel registro del Cruscotto.', needs: noCivic,
+    fields: [pick('group', 'Gruppo', groupOptions), num('severity', 'Gravità (20–100)', 20, 100, { integer: true })], current: () => ({ group: 'sindacati', severity: 60 }),
+    apply: (state, p, ctx) => {
+      const civic = state.civic, group = civic.groups[p.group];
+      const radical = state.radical ?? createRadical({ date: ctx.date, week: ctx.week });
+      const next = { ...civic, groups: { ...civic.groups, [p.group]: { ...group, stance: clamp(-p.severity, -100, 100), ignoredWeeks: Math.max(group.ignoredWeeks ?? 0, 7) } }, pending: { kind: 'sciopero', week: ctx.week, group: p.group }, log: [...(civic.log ?? []), { date: ctx.date, kind: 'sciopero', text: `${GROUPS[p.group].label} in piazza: ${GROUPS[p.group].demand}`, moves: { fiducia: -0.6, soddisfazione: -0.4 } }].slice(-40) };
+      return { state: { ...state, civic: next, radical: { ...radical, pressure: round1(clamp(radical.pressure + p.severity / 4)) } }, line: `${GROUPS[p.group].label} in agitazione: decisione aperta.` };
+    } },
+  { id: 'civic-decision', cat: 'proteste', label: 'Apri una decisione civica', help: 'Fa comparire una delle decisioni del livello civico (sciopero, inchiesta, fuga di notizie, riforma della PA, assemblea) per provarne le scelte e gli esiti.', needs: noCivic,
+    fields: [pick('kind', 'Decisione', () => Object.keys(CIVIC_DECISIONS).map(v => ({ v, l: v }))), pick('group', 'Gruppo (se riguarda un gruppo)', groupOptions)], current: () => ({ kind: 'riformaPa', group: 'imprese' }),
+    apply: (state, p, ctx) => ({ state: { ...state, civic: { ...state.civic, pending: { kind: p.kind, week: ctx.week, group: p.group } } }, line: `Decisione civica aperta: ${p.kind}.` }) },
+  { id: 'radical-pressure', cat: 'proteste', label: 'Pressione sul sistema', help: 'La pressione del Paese (0–100) e la legittimità delle istituzioni: oltre la soglia, per settimane di fila, può aprirsi la Rivoluzione.', needs: noGame,
+    fields: [num('pressure', 'Pressione', 0, 100, { integer: true }), num('legitimacy', 'Legittimità', 0, 100, { integer: true })],
+    current: state => ({ pressure: Math.round(state.radical?.pressure ?? 25), legitimacy: Math.round(state.radical?.legitimacy ?? 60) }),
+    apply: (state, p, ctx) => ({ state: { ...state, radical: { ...(state.radical ?? createRadical({ date: ctx.date, week: ctx.week })), pressure: p.pressure, legitimacy: p.legitimacy, hotWeeks: p.pressure >= 68 ? 10 : 0 } }, line: 'Pressione sul sistema modificata.' }) },
+  { id: 'radical-episode', cat: 'proteste', label: 'Avvia o cambia fase della Rivoluzione', help: 'Apre l’episodio radicale (scioperi generali, poi crisi costituzionale) con le sue decisioni e gli effetti settimanali sul Paese e sul Governo.', needs: noGame,
+    fields: [pick('phase', 'Fase', () => [{ v: 'scioperi', l: 'Scioperi generali' }, { v: 'crisi', l: 'Crisi costituzionale' }])], current: state => ({ phase: state.radical?.episode?.phase ?? 'scioperi' }),
+    apply: (state, p, ctx) => { const radical = state.radical ?? createRadical({ date: ctx.date, week: ctx.week }); return { state: { ...state, radical: { ...radical, pressure: Math.max(radical.pressure, 72), episode: { id: radical.episode?.id ?? `rottura-${ctx.week}`, phase: p.phase, since: radical.episode?.since ?? ctx.week, phaseSince: ctx.week, answered: null } } }, line: `Rivoluzione: fase «${p.phase}».` }; } },
+  { id: 'radical-restore', cat: 'proteste', label: 'Ripristina la situazione iniziale', help: 'Chiude l’episodio radicale, riporta pressione e legittimità ai valori di partenza e toglie la decisione civica in sospeso.', needs: noGame, fields: [],
+    apply: (state, p, ctx) => ({ state: { ...state, radical: { ...(state.radical ?? createRadical({ date: ctx.date, week: ctx.week })), episode: null, pressure: 25, legitimacy: 60, hotWeeks: 0 }, ...(state.civic ? { civic: { ...state.civic, pending: null } } : {}) }, line: 'Situazione iniziale ripristinata.' }) },
+  { id: 'movement-stage', cat: 'proteste', label: 'Tappa del movimento', help: 'Sposta il movimento fondato dal giocatore su una delle otto tappe (con i suoi indicatori e le sue decisioni).', needs: state => state.radical?.movement && !state.radical.movement.result ? null : 'Nessun movimento attivo: fondalo dalla pagina Rivoluzione.',
+    fields: [pick('stage', 'Tappa', () => STAGE_ORDER.map(v => ({ v, l: v })))], current: state => ({ stage: state.radical?.movement?.stage }),
+    apply: (state, p, ctx) => ({ state: { ...state, radical: { ...state.radical, movement: { ...state.radical.movement, stage: p.stage, stageSince: ctx.week, progress: 0, pending: null, blocked: null } } }, line: `Movimento alla tappa «${p.stage}».` }) },
+  { id: 'discontent', cat: 'proteste', label: 'Scontento diffuso (provoca proteste vere)', help: 'Porta fiducia, soddisfazione e occupazione sotto le soglie, apre la mobilitazione di un gruppo, alza la pressione sul sistema e — se hai una carica locale — una protesta sul territorio. Tutto verificabile nelle pagine.', needs: state => state.society ? null : 'Il Paese non è ancora simulato.',
+    fields: [], apply: (state, p, ctx) => {
+      let next = { ...state, society: labSociety(state.society, { trust: 24, satisfaction: 22, inflation: 6.5, unemployment: 12 }) };
+      const lines = ['Scontento diffuso'];
+      if (next.civic) { const group = 'sindacati'; next = { ...next, civic: { ...next.civic, groups: { ...next.civic.groups, [group]: { ...next.civic.groups[group], stance: -60, ignoredWeeks: 8 } }, pending: next.civic.pending ?? { kind: 'sciopero', week: ctx.week, group }, log: [...(next.civic.log ?? []), { date: ctx.date, kind: 'sciopero', text: 'Sindacati in piazza contro il caro vita.', moves: { fiducia: -0.6, soddisfazione: -0.4 } }].slice(-40) } }; lines.push('sciopero dei sindacati'); }
+      const radical = next.radical ?? createRadical({ date: ctx.date, week: ctx.week });
+      next = { ...next, radical: { ...radical, pressure: Math.max(radical.pressure, 70) } }; lines.push('pressione sul sistema alta');
+      const inst = activeInstitutions(next)[0];
+      if (inst) { try { const made = forceProtest(inst, { causeId: inst.kind === 'regione' ? 'sanita' : 'trasporti', heat: 0.75, date: ctx.date, seed: ctx.seed }); next = { ...next, local: { ...next.local, institutions: next.local.institutions.map(item => item.id === inst.id ? made.inst : item) } }; lines.push(`protesta a ${inst.name}`); } catch { /* the cause does not belong to this level */ } }
+      return { state: next, line: `${lines.join(', ')}.` };
+    } },
+  // ---- regime ----
+  { id: 'regime-meters', cat: 'regime', label: 'Indicatori del regime', help: 'Legittimità, stabilità, fedeltà, dissenso, opposizione, repressione, risentimento (0–100).', needs: noRegime,
+    fields: [num('legitimacy', 'Legittimità', 0, 100, { integer: true }), num('stability', 'Stabilità', 0, 100, { integer: true }), num('loyalty', 'Fedeltà', 0, 100, { integer: true }), num('dissent', 'Dissenso', 0, 100, { integer: true }), num('opposition', 'Opposizione', 0, 100, { integer: true }), num('repression', 'Repressione', 0, 100, { integer: true }), num('resentment', 'Risentimento', 0, 100, { integer: true })],
+    current: state => Object.fromEntries(Object.entries(state.regime?.meters ?? {}).map(([k, v]) => [k, Math.round(v)])),
+    apply: (state, p) => ({ state: { ...state, regime: labRegimeMeters(state.regime, p) }, line: 'Indicatori del regime modificati.' }) },
+  { id: 'regime-decision', cat: 'regime', label: 'Provoca una decisione del regime', help: 'Successione, referendum, costituzione, stretta, elezioni, protesta, golpe, transizione, riordino: la decisione compare come se il regime l’avesse generata.', needs: noRegime,
+    fields: [pick('kind', 'Decisione', () => LAB_REGIME_DECISIONS.map(v => ({ v, l: v })))], current: () => ({ kind: 'protesta' }),
+    apply: (state, p, ctx) => ({ state: { ...state, regime: labRegimeDecision(state.regime, p.kind, ctx.week) }, line: 'Decisione del regime provocata.' }) },
+  { id: 'regime-coup', cat: 'regime', label: 'Fai maturare un colpo di Stato', help: 'Una congiura comincia a maturare con il sostegno scelto (0–100): poi la decisione «golpe» porta al successo, al fallimento o alla trattativa.', needs: noRegime,
+    fields: [num('support', 'Sostegno dei militari', 0, 100, { integer: true })], current: () => ({ support: 55 }),
+    apply: (state, p, ctx) => ({ state: { ...state, regime: labCoup(state.regime, ctx.week, p.support) }, line: 'Un colpo di Stato sta maturando.' }) },
+  { id: 'regime-restore', cat: 'regime', label: 'Ripristina l’ordine costituzionale', help: 'Apre la decisione di riordino (ripristino costituzionale) e porta legittimità e stabilità a livelli di normalità.', needs: noRegime, fields: [],
+    apply: (state, p, ctx) => ({ state: { ...state, regime: { ...labRegimeDecision(labRegimeMeters(state.regime, { legitimacy: 65, stability: 65, dissent: 25, repression: 20 }), 'riordino', ctx.week), coup: { ...(state.regime.coup ?? {}), stage: 'none', support: 0 } } }, line: 'Ripristino dell’ordine costituzionale avviato.' }) },
+  // ---- società ----
+  { id: 'society', cat: 'societa', label: 'Indicatori del Paese', help: 'Fiducia, soddisfazione, partecipazione, disoccupazione e inflazione: gli indicatori che tutti i motori leggono.', needs: state => state.society ? null : 'Il Paese non è ancora simulato.',
+    fields: [num('trust', 'Fiducia', 0, 100), num('satisfaction', 'Soddisfazione', 0, 100), num('participation', 'Partecipazione', 0, 100), num('unemployment', 'Disoccupazione %', 0, 40, { step: 0.1 }), num('inflation', 'Inflazione %', -5, 60, { step: 0.1 })],
+    current: state => ({ trust: Math.round(state.society?.trust ?? 50), satisfaction: Math.round(state.society?.satisfaction ?? 50), participation: Math.round(state.society?.participation ?? 50), unemployment: state.society?.economy?.unemployment ?? 7, inflation: state.society?.economy?.inflation ?? 2 }),
+    apply: (state, p) => ({ state: { ...state, society: labSociety(state.society, p) }, line: 'Indicatori del Paese modificati.' }) },
+  { id: 'economy', cat: 'societa', label: 'Economia e conti pubblici', help: 'Crescita (PIL), deficit e debito in % del PIL: i conti che il Governo e il Parlamento devono rispettare.', needs: state => state.society?.economy ? null : 'Il Paese non è ancora simulato.',
+    fields: [num('growth', 'Crescita del PIL %', -15, 15, { step: 0.1 }), num('deficit', 'Deficit % PIL', -10, 25, { step: 0.1 }), num('debt', 'Debito % PIL', 10, 300, { step: 0.1 })],
+    current: state => ({ growth: state.society?.economy?.growth ?? 0.8, deficit: state.society?.economy?.deficit ?? 3, debt: state.society?.economy?.debt ?? 140 }),
+    apply: (state, p) => ({ state: { ...state, society: { ...state.society, economy: { ...state.society.economy, ...p } } }, line: 'Economia modificata.' }) },
+  { id: 'civic-group', cat: 'societa', label: 'Atteggiamento di un gruppo di pressione', help: 'Quanto un gruppo (sindacati, imprese, ambientalisti, agricoltori, studenti, pensionati) è ostile (−100) o alleato (+100).', needs: noCivic,
+    fields: [pick('group', 'Gruppo', groupOptions), num('stance', 'Atteggiamento', -100, 100, { integer: true })], current: state => ({ group: 'sindacati', stance: Math.round(state.civic?.groups?.sindacati?.stance ?? 0) }),
+    apply: (state, p) => ({ state: { ...state, civic: { ...state.civic, groups: { ...state.civic.groups, [p.group]: { ...state.civic.groups[p.group], stance: p.stance } } } }, line: `${GROUPS[p.group].label}: atteggiamento modificato.` }) },
+  { id: 'civic-administration', cat: 'societa', label: 'Pubblica amministrazione e controlli', help: 'Efficienza, digitalizzazione, arretrato delle pratiche e pressione dei media sul potere (0–100).', needs: noCivic,
+    fields: [num('efficiency', 'Efficienza', 0, 100, { integer: true }), num('digital', 'Digitalizzazione', 0, 100, { integer: true }), num('backlog', 'Arretrato', 0, 100, { integer: true }), num('scrutiny', 'Scrutinio dei media', 0, 100, { integer: true })],
+    current: state => ({ efficiency: Math.round(state.civic?.administration?.efficiency ?? 50), digital: Math.round(state.civic?.administration?.digital ?? 30), backlog: Math.round(state.civic?.administration?.backlog ?? 40), scrutiny: Math.round(state.civic?.media?.scrutiny ?? 40) }),
+    apply: (state, p) => ({ state: { ...state, civic: { ...state.civic, administration: { ...state.civic.administration, efficiency: p.efficiency, digital: p.digital, backlog: p.backlog }, media: { ...state.civic.media, scrutiny: p.scrutiny } } }, line: 'Amministrazione e controlli modificati.' }) }
+  ,
+  // ---- scenari personalizzati: situazioni di partenza coerenti, composte con gli stessi comandi (ognuna dice che cosa ha potuto applicare e che cosa no) ----
+  { id: 'preset-early-elections', cat: 'scenari', label: 'Elezioni anticipate', help: 'La prossima elezione si sposta fra circa cinque mesi e la maggioranza è già in affanno: campagna vicina, Governo debole.', needs: noGame, fields: [],
+    apply: (state, p, ctx) => preset(state, ctx, 'Elezioni anticipate', [['election-date', state => { const next = (state.game?.elections ?? []).find(item => item.status === 'upcoming'); return next ? { id: next.id, date: addDays(ctx.date, 150) } : null; }], ['government-stability', { stability: 32 }]]) },
+  { id: 'preset-fallen-government', cat: 'scenari', label: 'Governo caduto', help: 'Il Governo è in crisi aperta e la sua stabilità è al minimo: si apre la strada a consultazioni e a un nuovo esecutivo.', needs: noGame, fields: [],
+    apply: (state, p, ctx) => preset(state, ctx, 'Governo caduto', [['government-stability', { stability: 12 }], ['government-crisis', {}]]) },
+  { id: 'preset-no-majority', cat: 'scenari', label: 'Parlamento senza maggioranza', help: 'I partner di Governo sono scontenti e la maggioranza regge a stento: ogni voto può diventare un problema.', needs: noGame, fields: [],
+    apply: (state, p, ctx) => preset(state, ctx, 'Parlamento senza maggioranza', [['government-stability', { stability: 18 }], ...Object.keys(state.parliament?.government?.partners ?? {}).map(id => ['partner-mood', { id, satisfaction: 18 }])]) },
+  { id: 'preset-economic-crisis', cat: 'scenari', label: 'Crisi economica', help: 'Recessione, deficit alto, debito pesante, disoccupazione e prezzi in salita, fiducia e soddisfazione in calo, pressione sul sistema alta.', needs: noGame, fields: [],
+    apply: (state, p, ctx) => preset(state, ctx, 'Crisi economica', [['economy', { growth: -4.2, deficit: 8.5, debt: 168 }], ['society', { trust: 30, satisfaction: 28, unemployment: 14, inflation: 8.5 }], ['radical-pressure', { pressure: 70, legitimacy: 52 }]]) }
+]);
+// A preset runs several commands one after the other on the state; a step that cannot run (no Government, no civic layer…) is reported and skipped, the others are applied. A step is [commandId, params] or
+// [commandId, state => params | null].
+const addDays = (date, days) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+function preset(state, ctx, label, steps) {
+  let next = state; const done = [], skipped = [];
+  for (const [id, spec] of steps) {
+    const command = labCommand(id);
+    const raw = typeof spec === 'function' ? spec(next) : spec;
+    const reason = !raw ? 'non applicabile' : command.needs ? command.needs(next) : null;
+    if (reason) { skipped.push(`${command.label}: ${reason}`); continue; }
+    try { const params = cleanParams(command, next, { ...(command.current?.(next) ?? {}), ...raw }); next = command.apply(next, params, ctx).state; done.push(command.label); } catch (error) { skipped.push(`${command.label}: ${error.message}`); }
+  }
+  if (!done.length) throw new Error(`${label}: nessun passo applicabile (${skipped.join('; ')}).`);
+  return { state: next, line: `${label}: ${done.join(', ')}${skipped.length ? ` · non applicato: ${skipped.join('; ')}` : ''}.` };
+}
+export const labCommand = id => LAB_COMMANDS.find(item => item.id === id) ?? null;
+// What the panel needs for a command: the reason it cannot run (null when it can), the current values and the options of the choices, all computed from the state.
+export function describeCommand(command, state) {
+  const reason = command.needs ? command.needs(state) : null;
+  const current = reason ? {} : (command.current?.(state) ?? {});
+  return { id: command.id, cat: command.cat, label: command.label, help: command.help, reason, current, fields: command.fields.map(field => ({ ...field, options: field.type === 'select' ? field.options(state) : undefined, value: current[field.name] })) };
+}
+// Runs a PURE command: validates the parameters, applies, logs. (`advance` and `seed` need the store and are handled there with the same validation.)
+export function runCommand(state, id, raw, ctx) {
+  const command = labCommand(id);
+  if (!command) throw new Error('Comando del Test Lab sconosciuto.');
+  const reason = command.needs ? command.needs(state) : null;
+  if (reason) throw new Error(reason);
+  const params = cleanParams(command, state, raw);
+  if (!command.apply) return { command, params };
+  const out = command.apply(state, params, ctx);
+  return { command, params, state: labLog(out.state, out.line, ctx.date), line: out.line };
 }

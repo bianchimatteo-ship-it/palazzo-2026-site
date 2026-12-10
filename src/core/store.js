@@ -44,12 +44,13 @@ import { advanceCabinetWeek, joinAsSupport, majorityMargin } from './cabinet-eng
 import { advanceRegime, createRegime, decideRegime, regimeView as regimeViewOf } from './regime-engine.js?v=20261207-2';
 import { careerFieldsOf, modeProfile } from './game-modes.js?v=20261207-2';
 import { advanceCivic, civicView as civicViewOf, createCivic, decideCivic } from './civic-engine.js?v=20261207-2';
-import { enableLab, isLab, labCoup, labLog, labRegimeDecision, labRegimeMeters, labResources, labSociety } from './test-lab.js?v=20261207-2';
+import { LAB_COMMANDS, MAX_ADVANCE_WEEKS, cleanParams as cleanLabParams, describeCommand as describeLabCommand, enableLab, isLab, labCommand, labLog, runCommand as runLabCommand } from './test-lab.js?v=20261207-2';
+const labUndoStack = [];
 import { RADICAL_ANSWERS, advanceMovement, advanceRadical, answerRadical, createRadical, foundMovement, legacyEffects, movementAct, movementDecide, movementView, promoteRadical, radicalView } from './radical-change.js?v=20261207-2';
 import { CRISIS_ANSWERS, advanceDiplomacy, answerCrisis, createDiplomacy, decideSummit, diplomacyView, negotiate, openNegotiation, presidentTreaty } from './diplomacy-engine.js?v=20261207-2';
 import { advanceCabinetLife, cabinetView, convokeMeeting as convokeCabinetMeeting, decideMeeting as decideCabinetMeeting, ministerFactor, resolveConflict as resolveCabinetConflict, resolveRequest as resolveCabinetRequest } from './cabinet-life-engine.js?v=20261207-2';
 import { draftDossierBill, fundDossier, openDossiers, postponeDossier, settleProgram, tickDossiers, withdrawDossier } from './dossier-engine.js?v=20261207-2';
-import { EP_COSTS, EP_GROUPS_2024, EP_ROLES, INSTITUTIONS, advanceInstitutionWeek, castLocalFloorVote, applyLocalEffect, bidRapporteur, concedeToGroup, createInstitution, committeeById, epGroupFor, grantDelega, localAreas, mandateRecord, proposeCofinance, proposeLocalAct, withdrawLocalAct, questionExecutive, requestCommittee, reshuffleLocal, revokeDelega, runForCommitteeRole, sameTerritory, setLocalVote, tableAmendment, territoryOf, territoryValue, weakCityAreas, withLocalState } from './local-engine.js?v=20261207-2';
+import { compactClosedInstitution, EP_COSTS, EP_GROUPS_2024, EP_ROLES, INSTITUTIONS, advanceInstitutionWeek, castLocalFloorVote, applyLocalEffect, bidRapporteur, concedeToGroup, createInstitution, committeeById, epGroupFor, grantDelega, localAreas, mandateRecord, proposeCofinance, proposeLocalAct, withdrawLocalAct, questionExecutive, requestCommittee, reshuffleLocal, revokeDelega, runForCommitteeRole, sameTerritory, setLocalVote, tableAmendment, territoryOf, territoryValue, weakCityAreas, withLocalState } from './local-engine.js?v=20261207-2';
 import { answerProtest, payUpkeep, planWork, refundWork, resizeWork, resumeWork, setWorkFunding, settleCofinance, settleWorkIssue, suspendWork, workGap, workRequestFor } from './local-works-engine.js?v=20261207-2';
 import { WORK_BY_ID, WORK_RULES } from '../data/simulation/local-works.js?v=20261207-2';
 import { applyObjectiveOutcome, markProtestSeen, performDecision, respondToInitiative, respondToProtest } from './local-life-engine.js?v=20261207-2';
@@ -417,7 +418,7 @@ function migrateDemoParty(s) {
 function migrateLocal(local, society) {
   if (!local?.institutions?.length) return local;
   let changed = false;
-  const institutions = local.institutions.map(inst => { const next = withLocalState(inst, society?.regions?.[inst.region]?.indicators ?? null); if (next !== inst) changed = true; return next; });
+  const institutions = local.institutions.map(inst => { const next = compactClosedInstitution(withLocalState(inst, society?.regions?.[inst.region]?.indicators ?? null)); if (next !== inst) changed = true; return next; });
   return changed ? { ...local, institutions } : local;
 }
 // The player's record on load: the avatar cleaned (a trait that no longer exists or is missing takes the stable default of the character) and the gender brought to man or woman (an older value is kept in legacyGender).
@@ -2531,7 +2532,7 @@ function withInstitution(s, inst) {
   const list = localOf(s).institutions;
   const same = item => item.status === 'active' && sameTerritory(item, inst);
   const replaced = list.find(same) ?? null;
-  const others = list.filter(item => item.id !== inst.id).map(item => same(item) ? { ...item, status: 'concluso', until: inst.since, roster: null } : item);
+  const others = list.filter(item => item.id !== inst.id).map(item => same(item) ? compactClosedInstitution({ ...item, status: 'concluso', until: inst.since, roster: null }) : item);
   // The record of the past keeps the last three terms of each place (not three in all: a term elsewhere does not push another's out).
   const seen = new Map();
   const closed = others.filter(item => item.status !== 'active').reverse().filter(item => { const key = institutionPlaceKey(item), n = (seen.get(key) ?? 0) + 1; seen.set(key, n); return n <= 3; }).reverse();
@@ -2541,7 +2542,7 @@ function withInstitution(s, inst) {
 function closeInstitution(s, kind, date, status = 'concluso', target = null) {
   const match = item => item.kind === kind && item.status === 'active' && (!target || (target.id ? item.id === target.id : sameTerritory(item, { kind, ...target })));
   if (!localOf(s).institutions.some(match)) return s;
-  let closed = pruneSeatPersons({ ...s, local: { institutions: localOf(s).institutions.map(item => match(item) ? { ...item, status, until: date, roster: null } : item) } });
+  let closed = pruneSeatPersons({ ...s, local: { institutions: localOf(s).institutions.map(item => match(item) ? compactClosedInstitution({ ...item, status, until: date, roster: null }) : item) } });
   if (kind !== 'comune') return closed;
   // A provincial seat is held by a mayor or a municipal councillor of the province: without a seat in a comune of that province it lapses (a seat in another comune of the province keeps it).
   const sameProvince = (comune, province) => { const own = comune.place ?? {}, other = province.place ?? {}; if (own.provinceCode && other.provinceCode) return own.provinceCode === other.provinceCode; const name = territoryOf({ kind: 'provincia', place: { provinceName: own.provinceName }, name: '' }).name; return name ? name === territoryOf(province).name : true; };
@@ -5141,36 +5142,58 @@ export const store = {
   },
   // ---------- the Test Lab (private TEST site; the server decides who may: worker-testlab.js, and refuses the saves of a lab career outside it) ----------
   labState() { return state.lab ?? null; },
+  // The Test Lab runs COMMANDS (core/test-lab.js: typed fields, validated, each one calls the real engines). The old action names keep working (the tests and the first Lab use them).
   labApply(action, params = {}) {
+    const ids = { resources: 'resources', society: 'society', regime: 'regime-meters', decision: 'regime-decision', coup: 'regime-coup', crisis: 'government-crisis', discontent: 'discontent', seed: 'seed' };
+    if (!ids[action]) throw new Error('Azione del Test Lab sconosciuta.');
+    return store.labRun(ids[action], params, { fill: true });
+  },
+  labRun(id, params = {}, { fill = true } = {}) {
     requireCareer();
     if (globalThis.__politicandoLab?.allowed !== true) throw new Error('Il Test Lab non è disponibile su questo sito.');
-    const week = state.game.week.index, date = state.clock.currentDate;
+    const command = labCommand(id);
+    if (!command) throw new Error('Comando del Test Lab sconosciuto.');
+    const date = state.clock.currentDate, week = state.game.week.index;
+    const before = state;
     let next = isLab(state) ? state : enableLab(state, { at: date });
-    const done = text => { next = labLog(next, text, date); state = { ...next, ui: { ...next.ui, toast: text } }; persist(); emit(); return true; };
-    if (action === 'resources') { next = { ...next, game: labResources(next.game, params) }; return done('Risorse modificate.'); }
-    if (action === 'society') { if (!next.society) throw new Error('Il Paese non è ancora simulato.'); next = { ...next, society: labSociety(next.society, params) }; return done('Indicatori del Paese modificati.'); }
-    if (action === 'discontent') { next = { ...next, society: labSociety(next.society, { trust: 24, satisfaction: 22, inflation: 6.5, unemployment: 12 }) }; return done('Scontento diffuso: le prossime settimane possono portare proteste.'); }
-    if (action === 'regime') { if (!next.regime) throw new Error('Questa carriera non ha un regime alternativo.'); next = { ...next, regime: labRegimeMeters(next.regime, params) }; return done('Indicatori del regime modificati.'); }
-    if (action === 'decision') { if (!next.regime) throw new Error('Questa carriera non ha un regime alternativo.'); next = { ...next, regime: labRegimeDecision(next.regime, String(params.kind), week) }; return done('Decisione del regime provocata.'); }
-    if (action === 'coup') { if (!next.regime) throw new Error('Questa carriera non ha un regime alternativo.'); next = { ...next, regime: labCoup(next.regime, week, Number(params.support) || 55) }; return done('Un colpo di Stato sta maturando.'); }
-    if (action === 'crisis') {
-      if (next.parliament?.government?.status !== 'active' || !canManageParliament(next.parliament)) throw new Error('Non c’è un Governo da far cadere in questa carriera.');
-      next = { ...next, parliament: triggerGovernmentCrisis(next.parliament, date) }; return done('Crisi di Governo aperta.');
+    const finish = (line, extra = null) => {
+      labUndoStack.push(before); if (labUndoStack.length > 15) labUndoStack.shift();
+      state = { ...next, ui: { ...next.ui, toast: line } }; persist(); emit(); return extra ?? line;
+    };
+    const reason = command.needs ? command.needs(next) : null;
+    if (reason) throw new Error(reason);
+    const given = fill ? { ...(command.current?.(next) ?? {}), ...params } : params;
+    if (id === 'advance') {
+      const p = cleanLabParams(command, next, given);
+      const weeks = Math.min(MAX_ADVANCE_WEEKS, Math.max(1, Math.round(p.amount * ({ settimane: 1, mesi: 4.345, anni: 52.18 }[p.unit] ?? 1))));
+      state = labLog(next, `Avanzamento: ${p.amount} ${p.unit} (${weeks} settimane).`, date);
+      let done = 0;
+      for (let i = 0; i < weeks; i++) { if (state.night || state.scene || state.vote || state.floor || state.campaign) break; store.advanceTurn(1); done++; }
+      const line = done === weeks ? `Avanzate ${done} settimane.` : `Avanzate ${done} settimane su ${weeks}: il tempo si è fermato su una scelta che aspetta.`;
+      labUndoStack.push(before); if (labUndoStack.length > 15) labUndoStack.shift();
+      state = { ...state, ui: { ...state.ui, toast: line } }; persist(); emit(); return done;
     }
-    if (action === 'seed') { const text = String(params.seed ?? '').trim().slice(0, 40) || 'lab'; let h = 2166136261; for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; next = { ...next, lab: { ...next.lab, seed: text }, ...(next.society ? { society: { ...next.society, rngState: h } } : {}) }; return done(`Seme impostato: «${text}».`); }
-    throw new Error('Azione del Test Lab sconosciuta.');
+    if (id === 'seed') {
+      const p = cleanLabParams(command, next, given);
+      let h = 2166136261; for (const ch of p.seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+      next = labLog({ ...next, lab: { ...next.lab, seed: p.seed }, ...(next.society ? { society: { ...next.society, rngState: h } } : {}) }, `Seme impostato: «${p.seed}».`, date);
+      return finish(`Seme impostato: «${p.seed}».`);
+    }
+    const out = runLabCommand(next, id, given, { date, week, seed: next.lab?.seed ?? 'lab' });
+    next = out.state;
+    return finish(out.line, true);
   },
-  labAdvance(weeks = 1) {
+  labUndo() {
     requireCareer();
     if (globalThis.__politicandoLab?.allowed !== true) throw new Error('Il Test Lab non è disponibile su questo sito.');
-    if (!isLab(state)) { state = labLog(enableLab(state, { at: state.clock.currentDate }), 'Test Lab attivato.', state.clock.currentDate); }
-    let done = 0;
-    for (let i = 0; i < Math.max(1, Math.min(104, Number(weeks) || 1)); i++) {
-      if (state.night || state.scene || state.vote || state.floor || state.campaign) break;
-      store.advanceTurn(1); done++;
-    }
-    return done;
+    const previous = labUndoStack.pop();
+    if (!previous) throw new Error('Non c’è nessuna modifica da annullare.');
+    state = { ...previous, ui: { ...previous.ui, toast: 'Ultima modifica annullata.' } }; persist(); emit();
+    return labUndoStack.length;
   },
+  labUndoDepth() { return labUndoStack.length; },
+  labDescribe() { return state.game ? LAB_COMMANDS.map(command => describeLabCommand(command, state)) : []; },
+  labAdvance(weeks = 1) { return store.labRun('advance', { unit: 'settimane', amount: Math.max(1, Math.min(MAX_ADVANCE_WEEKS, Number(weeks) || 1)) }); },
   // ---------- the edge of the system (radical-change.js) ----------
   radicalView() { return radicalView(state.radical, radicalContext(state)); },
   radicalPromote() {

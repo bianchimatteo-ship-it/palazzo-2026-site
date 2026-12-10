@@ -86,7 +86,7 @@ await withBrowser(async deviceA => {
     await a.click('[data-menu-close]').catch(() => {}); await deviceA.pause(300);
     await a.wait(() => a.has('[data-menu="nuova"]:not([disabled])'));
     await a.click('[data-menu="nuova"]:not([disabled])'); await a.wait(() => a.has('.career-wizard'));
-    await deviceA.evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); true`); await deviceA.pause(500);
+    await deviceA.evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); document.querySelector('[data-wizard-begin]')?.click(); true`); await deviceA.pause(500);
     if (await a.has('[data-confirm="ok"]')) { await a.click('[data-confirm="ok"]'); await a.wait(() => a.has('.career-wizard')); }
     await setField('.career-wizard [name="firstName"]', 'Wanda'); await setField('.career-wizard [name="lastName"]', 'Creatrice');
     await setField('.career-wizard [name="birthDate"]', '1985-04-12', 'change'); await setField('.career-wizard [name="previousProfession"]', 'Insegnante');

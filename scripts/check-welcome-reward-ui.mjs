@@ -55,7 +55,7 @@ try {
     // the real wizard, as a player fills it
     const createCareerByWizard = async (name) => {
       await waitFor(() => has('[data-menu="nuova"]:not([disabled])'), 60000);
-      await click('[data-menu="nuova"]:not([disabled])', 400); if (await has('[data-confirm="ok"]')) await click('[data-confirm="ok"]', 400); await waitFor(() => has('.wizard-mode-gate')); await click('[data-wizard-mode="realistica"]', 200); await waitFor(() => has('.career-wizard [name="firstName"]'));
+      await click('[data-menu="nuova"]:not([disabled])', 400); if (await has('[data-confirm="ok"]')) await click('[data-confirm="ok"]', 400); await waitFor(() => has('.wizard-mode-gate')); await click('[data-wizard-mode="realistica"]', 200); await click('[data-wizard-begin]', 200); await waitFor(() => has('.career-wizard [name="firstName"]'));
       await setField('.career-wizard [name="firstName"]', name); await setField('.career-wizard [name="lastName"]', 'Premio'); await setField('.career-wizard [name="birthDate"]', '1988-03-02', 'change'); await setField('.career-wizard [name="previousProfession"]', 'Architetta'); await setField('.career-wizard [name="gender"]', 'donna', 'change'); await pause(200);
       await click('.wizard-footer [data-wizard-action="next"]', 300); await waitFor(() => has('[data-wizard-region]'), 30000); await setField('[data-wizard-region]', 'Toscana', 'change'); await waitFor(() => has('[data-wizard-municipality-search]')); await setField('[data-wizard-municipality-search]', 'Siena'); await waitFor(() => has('[data-municipality-code="052032"]')); await click('[data-municipality-code="052032"]', 250);
       await click('.wizard-footer [data-wizard-action="next"]', 300); await click('[data-level="provinciale"]', 200);

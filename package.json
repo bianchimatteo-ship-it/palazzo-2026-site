@@ -460,6 +460,8 @@
     "check:game-families": "node scripts/check-game-families.mjs",
     "check:civic": "node scripts/check-civic.mjs",
     "check:ui-motion": "node scripts/check-ui-motion.mjs",
+    "check:navigation": "node scripts/check-navigation.mjs",
+    "check:i18n-coverage": "node scripts/check-i18n-coverage.mjs",
     "check:regime": "node scripts/check-regime.mjs",
     "check:director": "node scripts/check-director.mjs",
     "check:test-lab": "node scripts/check-test-lab.mjs && node scripts/check-test-lab-ui.mjs",

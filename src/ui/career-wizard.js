@@ -1,4 +1,5 @@
 import { FAMILIES, cardsOf, modeIdOf, modeProfile } from '../core/game-modes.js?v=20261207-2';
+import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261207-2';
 import { residentsText } from '../core/municipal-rules.js?v=20261207-2';
 import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261207-2';
 import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261207-2';
@@ -68,15 +69,19 @@ function renderModeGate(draft) {
   const factsOf = card => card.tag ? card : MODE_FACTS[card.id];
   const cardHtml = card => {
     const facts = factsOf(card);
-    const on = draft.gameMode && modeIdOf(draft) === card.id;
+    const on = draft.pick === card.id;
     return `<button type="button" class="wizard-mode-card ${on ? 'selected' : ''}" data-wizard-mode="${esc(card.id)}" aria-pressed="${on}"><span class="mode-top"><span class="mode-tag">${esc(facts.tag)}</span><span class="mode-level" aria-label="${esc(facts.level)}">${[1, 2, 3].map(n => `<i class="${n <= facts.dots ? 'on' : ''}"></i>`).join('')}<em>${esc(facts.level)}</em></span></span><strong>${esc(card.label)}</strong><span class="mode-text">${esc(card.text)}</span><ul class="mode-perks">${facts.perks.map(perk => `<li>${esc(perk)}</li>`).join('')}</ul><small>${esc(card.note)}</small><span class="mode-pick">${on ? 'Selezionata' : 'Scegli questa modalità'}</span></button>`;
   };
   // One screen, two families: the cards of each family under its own heading (the classic republic first, then the alternative scenarios).
   const familyBlock = item => `<section class="wizard-family" data-family-card="${item.id}" aria-labelledby="family-${item.id}"><header class="wizard-family-head"><span class="mode-tag">${esc(item.tagline)}</span><h2 id="family-${item.id}">${esc(item.label)}</h2><p>${esc(item.text)}</p></header><div class="wizard-mode-cards${item.id === 'alternativa' ? ' is-scenarios' : ''}" role="group" aria-label="${esc(item.label)}">${cardsOf(item.id).map(cardHtml).join('')}</div></section>`;
+  // The dossier of the mode picked: read before the career is created (what it is, where it starts, institutions, roles, mechanics, goals, rules, what is NOT available).
+  const picked = [...Object.values(FAMILIES).flatMap(item => cardsOf(item.id))].find(card => card.id === draft.pick);
+  const brief = picked ? BRIEFS[picked.id] : null;
+  const dossier = brief ? `<section class="wizard-dossier" data-dossier="${esc(picked.id)}" aria-labelledby="dossier-title" tabindex="-1"><header><span class="mode-tag">SCHEDA</span><h2 id="dossier-title">${esc(picked.label)}</h2><p>${esc(brief.represents)}</p></header><div class="wizard-dossier-grid">${BRIEF_SECTIONS.filter(([key]) => key !== 'represents').map(([key, title]) => `<article class="dossier-block${key === 'not' ? ' is-not' : ''}"><h3>${esc(title)}</h3>${Array.isArray(brief[key]) ? `<ul>${brief[key].map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : `<p>${esc(brief[key])}</p>`}</article>`).join('')}</div><button type="button" class="wizard-begin" data-wizard-begin>Crea la carriera: ${esc(picked.label)}<span aria-hidden="true">→</span></button></section>` : `<p class="wizard-dossier-hint" role="status">Scegli una famiglia e uno scenario: qui leggerai la scheda completa prima di creare la carriera.</p>`;
   return `<div class="wizard-backdrop" data-wizard-backdrop><section class="career-wizard wizard-mode-gate" data-step="0" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
     <aside class="wizard-aside"><div class="wizard-brand"><img class="brand-logo wizard-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="88px" width="88" height="88" alt="POLITICANDO 2026" decoding="async" /></div><span class="wizard-aside-label">NUOVA CARRIERA</span><h2>Una storia<br/>da scrivere.</h2><p>Prima di cominciare scegli come giocare: i sei passaggi che seguono sono gli stessi in ogni modalità.</p></aside>
-    <div class="wizard-main"><header class="wizard-header"><div><span class="wizard-kicker">PRIMA DI COMINCIARE</span><h1 id="wizard-title">Come vuoi giocare?</h1><p>Due famiglie di gioco, separate: la Repubblica italiana oppure un altro ordinamento. La scelta resta con questa carriera.</p></div><button class="wizard-x" type="button" aria-label="Annulla nuova carriera" data-wizard-action="cancel">×</button></header>
-      <div class="wizard-body">${legacyBanner(draft)}${Object.values(FAMILIES).map(familyBlock).join('')}</div>
+    <div class="wizard-main"><header class="wizard-header"><div><span class="wizard-kicker">PRIMA DI COMINCIARE</span><h1 id="wizard-title">Come vuoi giocare?</h1><p>Tre passi: la famiglia, lo scenario, la scheda con le regole. Poi crei la carriera. La scelta resta con questa carriera.</p></div><button class="wizard-x" type="button" aria-label="Annulla nuova carriera" data-wizard-action="cancel">×</button></header>
+      <div class="wizard-body">${legacyBanner(draft)}${Object.values(FAMILIES).map(familyBlock).join('')}${dossier}</div>
       <footer class="wizard-footer"><button type="button" class="wizard-cancel" data-wizard-action="cancel">Annulla</button><span class="wizard-footer-note">Non potrai cambiare la modalità di una carriera già iniziata.</span></footer>
     </div>
   </section></div>`;

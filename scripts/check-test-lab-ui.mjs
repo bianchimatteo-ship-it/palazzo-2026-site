@@ -34,25 +34,72 @@ try {
     await wait(() => evaluate('Boolean(document.querySelector("[data-nav=lab]"))'), 20000);
     await run(`store.navigate('lab'); return true;`);
     await wait(() => evaluate('Boolean(document.querySelector("[data-lab]"))'), 15000);
-    checks.push('sito di prova con accesso: la voce e la pagina compaiono');
+    const nav = await evaluate(`({ open: [...document.querySelectorAll('.nav-section.is-open > .nav-item')].map(el => el.getAttribute('aria-label')), subs: [...document.querySelectorAll('.nav-section.is-open .nav-sub-item')].map(el => el.textContent.trim()), active: document.querySelector('.nav-section.is-open .nav-sub-item.active')?.textContent.trim() })`);
+    assert.deepEqual(nav.open, ['Istituzioni'], 'Sulla pagina Test Lab la sezione Istituzioni resta aperta'); assert.ok(nav.subs.includes('Camere') && nav.subs.includes('Test Lab') && nav.active === 'Test Lab', 'Le sottopagine storiche restano e la sidebar evidenzia la pagina aperta');
+    checks.push('sito di prova con accesso: la voce e la pagina compaiono, Istituzioni resta aperta');
     // 3. actions
     const before = await run(`const s = store.getState(); return { week: s.game.week.index, cap: s.game.resources.politicalCapital }`);
-    await evaluate(`document.querySelector('[data-lab-advance="4"]').click(); true`); await pause(2500);
+    // each panel is a command: set its fields, press «Applica»
+    const cmd = async (id, values = {}) => { await evaluate(`(() => { for (const [name, value] of Object.entries(${JSON.stringify(values)})) { const el = document.querySelector('[data-lab-cmd-form="${id}"] [name="' + name + '"]'); if (!el) throw new Error('campo ' + name); el.value = value; } document.querySelector('[data-lab-cmd="${id}"]').click(); return true; })()`); await pause(id === 'advance' ? 3000 : 500); };
+    await cmd('advance', { unit: 'settimane', amount: '4' });
     const after = await run(`const s = store.getState(); return { week: s.game.week.index, lab: s.lab }`);
     assert.ok(after.week >= before.week + 3, `Il tempo avanza (da ${before.week} a ${after.week})`); assert.equal(after.lab.active, true, 'La carriera è segnata come lab');
-    await evaluate(`const input = document.querySelector('[data-lab-form="resources"] input[name="politicalCapital"]'); input.value = '321'; document.querySelector('[data-lab-apply="resources"]').click(); true`); await pause(500);
+    await cmd('resources', { politicalCapital: '321' });
     assert.equal(await run(`return store.getState().game.resources.politicalCapital`), 321, 'Le risorse si modificano');
-    await evaluate(`document.querySelector('[data-lab-form="society"] input[name="trust"]').value = '11'; document.querySelector('[data-lab-apply="society"]').click(); true`); await pause(500);
+    await cmd('society', { trust: '11' });
     assert.equal(await run(`return store.getState().society.trust`), 11, 'Gli indicatori del Paese si modificano');
-    await evaluate(`document.querySelector('[data-lab-form="regime"] input[name="legitimacy"]').value = '7'; document.querySelector('[data-lab-apply="regime"]').click(); true`); await pause(500);
+    await cmd('regime-meters', { legitimacy: '7' });
     assert.equal(await run(`return store.getState().regime.meters.legitimacy`), 7, 'Gli indicatori del regime si modificano');
-    await evaluate(`document.querySelector('select[name="kind"]').value = 'stretta'; document.querySelector('[data-lab-decision]').click(); true`); await pause(500);
+    await cmd('regime-decision', { kind: 'stretta' });
     assert.equal(await run(`return store.getState().regime.pending?.kind`), 'stretta', 'La decisione del regime si provoca');
-    await evaluate(`document.querySelector('[data-lab-apply="coup"]').click(); true`); await pause(500);
+    await cmd('regime-coup', { support: '60' });
     assert.equal(await run(`return store.getState().regime.coup.stage`), 'plotting', 'Il colpo di Stato matura');
-    await evaluate(`document.querySelector('input[name="seed"]').value = 'prova-1'; document.querySelector('[data-lab-seed]').click(); true`); await pause(400);
+    await cmd('seed', { seed: 'prova-1' });
     assert.equal(await run(`return store.getState().lab.seed`), 'prova-1', 'Il seme si imposta');
-    checks.push('tempo, risorse, Paese, regime, decisione, colpo di Stato, seme; la carriera è segnata «lab»');
+    // the panels show the CURRENT values, are searchable and by category
+    const panels = await evaluate(`({ cards: document.querySelectorAll('[data-lab-card]').length, trust: document.querySelector('[data-lab-cmd-form="society"] [name="trust"]').value, cats: [...document.querySelectorAll('[data-lab-filter]')].length })`);
+    assert.ok(panels.cards >= 20 && panels.cats >= 7, `Il centro di controllo ha i pannelli e le categorie: ${JSON.stringify(panels)}`); assert.equal(panels.trust, '11', 'Il pannello mostra il valore attuale');
+    await evaluate(`(() => { const box = document.querySelector('[data-lab-search]'); box.value = 'protest'; box.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    const found = await evaluate(`[...document.querySelectorAll('[data-lab-card]')].filter(el => !el.hidden).map(el => el.dataset.labCard)`);
+    assert.ok(found.includes('protest-local') && !found.includes('economy'), `La ricerca filtra i pannelli: ${found}`);
+    await evaluate(`(() => { const box = document.querySelector('[data-lab-search]'); box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-lab-filter="regime"]').click(); return true; })()`);
+    assert.ok((await evaluate(`[...document.querySelectorAll('[data-lab-card]')].filter(el => !el.hidden).every(el => ['regime', 'tempo', 'carriera'].includes(el.dataset.labCat))`)), 'La categoria filtra i pannelli'); await evaluate(`document.querySelector('[data-lab-filter="all"]').click(); true`);
+    // validation: a value outside its range, a choice not among the options or an unknown command change NOTHING
+    const refusals = await run(`const out = []; const snap = JSON.stringify(store.getState().society); for (const [id, p] of [['society', { trust: 150 }], ['society', { trust: 'abc' }], ['regime-decision', { kind: 'eval(1)' }], ['clock', { paused: 'forse' }], ['nope', {}], ['seed', { seed: '' }]]) { try { store.labRun(id, p); out.push('ok:' + id); } catch (error) { out.push('no'); } } return { out, same: JSON.stringify(store.getState().society) === snap }; `);
+    assert.deepEqual(refusals.out, ['no', 'no', 'no', 'no', 'no', 'no'], 'Valori non validi, scelte fuori elenco e comandi sconosciuti sono rifiutati'); assert.equal(refusals.same, true, 'Un rifiuto non cambia nulla');
+    // protests, strikes and the movement are events of the game world, not only numbers
+    const pressure0 = await run(`return store.getState().radical?.pressure ?? 25`);
+    await cmd('civic-mobilization', { group: 'studenti', severity: '70' });
+    const civic = await run(`const s = store.getState(); return { pending: s.civic.pending?.kind, group: s.civic.pending?.group, stance: s.civic.groups.studenti.stance, pressure: s.radical.pressure, log: s.civic.log.at(-1)?.kind }`);
+    assert.deepEqual([civic.pending, civic.group, civic.stance, civic.log], ['sciopero', 'studenti', -70, 'sciopero'], 'Lo sciopero apre una decisione vera, un atteggiamento e una voce nel registro');
+    assert.ok(civic.pressure > pressure0 + 10, `La pressione sul sistema sale (${pressure0} → ${civic.pressure})`);
+    await cmd('radical-episode', { phase: 'crisi' });
+    assert.equal(await run(`return store.getState().radical.episode.phase`), 'crisi', 'La Rivoluzione cambia fase');
+    await cmd('radical-restore');
+    const restored = await run(`const s = store.getState(); return { episode: s.radical.episode, pending: s.civic.pending, pressure: s.radical.pressure }`);
+    assert.deepEqual(restored, { episode: null, pending: null, pressure: 25 }, 'La situazione iniziale si ripristina');
+    await cmd('discontent');
+    const discontent = await run(`const s = store.getState(); return { pending: s.civic.pending?.kind, pressure: s.radical.pressure, trust: s.society.trust }`);
+    assert.deepEqual([discontent.pending, discontent.trust], ['sciopero', 24], 'Lo scontento apre uno sciopero e abbassa la fiducia'); assert.ok(discontent.pressure >= 70);
+    const date = await run(`const s = store.getState(); const e = s.game.elections.find(x => x.status === 'upcoming' && x.type === 'regionale') ?? s.game.elections.find(x => x.status === 'upcoming'); return { id: e.id, date: e.electionDate, today: s.clock.currentDate }`);
+    // free time: an election moved to a chosen date, refused when it is too close
+    const closeTry = await run(`try { store.labRun('election-date', { id: ${JSON.stringify(date.id)}, date: ${JSON.stringify(date.today)} }); return 'ok'; } catch (error) { return error.message; }`);
+    assert.match(closeTry, /dal \d{4}-\d{2}-\d{2} in poi/, 'Una data troppo vicina è rifiutata');
+    const target = await run(`const d = new Date(store.getState().clock.currentDate + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 400); return d.toISOString().slice(0, 10)`);
+    await run(`store.labRun('election-date', { id: ${JSON.stringify(date.id)}, date: ${JSON.stringify(target)} }); return true;`);
+    const moved = await run(`const e = store.getState().game.elections.find(x => x.id === ${JSON.stringify(date.id)}); return [e.electionDate, e.early]`);
+    assert.deepEqual(moved, [target, true], 'L’elezione si sposta alla data scelta');
+    // custom scenarios: coherent starting situations composed with the same commands
+    await run(`store.labRun('preset-economic-crisis'); return true;`);
+    const crisis = await run(`const s = store.getState(); return { growth: s.society.economy.growth, debt: s.society.economy.debt, trust: s.society.trust, unemployment: s.society.economy.unemployment, pressure: s.radical.pressure, log: s.lab.log.at(-1).text }`);
+    assert.deepEqual([crisis.growth, crisis.debt, crisis.trust, crisis.unemployment, crisis.pressure], [-4.2, 168, 30, 14, 70], 'Lo scenario «crisi economica» imposta dati coerenti'); assert.match(crisis.log, /Crisi economica/);
+    await run(`store.labRun('preset-early-elections'); return true;`);
+    const early = await run(`const s = store.getState(); const next = s.game.elections.filter(e => e.status === 'upcoming').find(e => e.early); return next ? next.electionDate : null`);
+    assert.ok(early, 'Lo scenario «elezioni anticipate» sposta un’elezione');
+    // undo restores the state before the last change
+    await run(`store.labRun('resources', { politicalCapital: 55 }); return true;`); await run(`store.labUndo(); return true;`);
+    assert.equal(await run(`return store.getState().game.resources.politicalCapital`), 321, 'Annulla riporta lo stato precedente');
+    checks.push('pannelli per comando con valori attuali, ricerca e categorie; tempo, risorse, Paese, regime, decisione, colpo di Stato, seme, sciopero, Rivoluzione, scontento, data di un’elezione, annulla; valori non validi rifiutati; la carriera è segnata «lab»');
     // 4. reproducibility: same seed + same state → same weeks
     const trace = await run(`const snap = store.exportSave(); const out = []; for (const round of [0, 1]) { store.loadGame(snap, 'x', { exact: true }); store.labApply('seed', { seed: 'ripetibile' }); store.labAdvance(3); const s = store.getState(); out.push([s.society.trust, s.society.satisfaction, s.regime.meters.legitimacy, s.regime.meters.dissent, s.game.week.index]); } return out;`);
     assert.deepEqual(trace[0], trace[1], 'Stesso seme e stesso stato: stessi risultati');
@@ -85,6 +132,27 @@ try {
     await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); document.querySelector('[data-dir-close]')?.click(); true`); await pause(400);
     assert.equal(await evaluate('Boolean(document.querySelector(".dir-host"))'), false);
     checks.push('Director studio: modifica, salva sul server di prova, vista pulita, chiusura');
+    // a protest in a chosen territory: the same object the weekly generator makes, with its answers and consequences
+    await createCareerInPage({ evaluate, version }, { level: 'comunale', weeks: 2 });
+    await run(`store.navigate('lab'); return true;`); await wait(() => evaluate('Boolean(document.querySelector("[data-lab]"))'), 15000);
+    const lacks = await evaluate(`document.querySelector('[data-lab-card="protest-local"] [data-lab-cmd]') ? 'ok' : 'no'`);
+    assert.equal(lacks, 'ok', 'Con una carica locale il pannello della protesta è attivo');
+    const inst = await run(`const i = store.getState().local.institutions.find(x => x.status === 'active'); return { id: i.id, name: i.name, kind: i.kind }`);
+    await cmd('protest-local', { inst: inst.id, cause: 'trasporti', setting: 'nodo', heat: '85', weeks: '5' });
+    const made = await run(`const i = store.getState().local.institutions.find(x => x.id === ${JSON.stringify(inst.id)}); const p = i.life.protests.active.find(x => x.lab); return p ? { cause: p.cause, setting: p.setting, heat: p.heat, size: p.size, crowd: p.crowd, open: p.state, seen: p.seen, expires: p.expiresAt, signs: p.signs.length, history: i.history.at(-1).type } : null`);
+    assert.ok(made && made.cause === 'trasporti' && made.setting === 'nodo' && made.heat === 0.85 && made.open === 'aperta' && made.signs > 0 && made.history === 'protesta', `La protesta è un oggetto vero del mandato: ${JSON.stringify(made)}`);
+    const refusedCause = await run(`try { store.labRun('protest-local', { inst: ${JSON.stringify(inst.id)}, cause: 'sanita', setting: 'ospedale', heat: 60, weeks: 4 }); return 'ok'; } catch (error) { return error.message; }`);
+    if (inst.kind === 'comune') assert.match(refusedCause, /non riguarda/, 'Una causa che non appartiene al livello è rifiutata');
+    // it survives the weeks, shows in the mandate page and can be answered with the real answers
+    await run(`store.advanceTurn(1); return true;`);
+    const open = await run(`const i = store.getState().local.institutions.find(x => x.id === ${JSON.stringify(inst.id)}); return i.life.protests.active.some(x => x.lab)`);
+    assert.equal(open, true, 'La protesta resta aperta nelle settimane successive');
+    const answers = await run(`const s = store.getState(); const i = s.local.institutions.find(x => x.id === ${JSON.stringify(inst.id)}); const p = i.life.protests.active.find(x => x.lab); const { protestResponses } = await import('/src/core/local-life-engine.js?v=${version}'); return protestResponses(i, p).map(a => a.id)`);
+    assert.ok(answers.length >= 3, `Le risposte vere sono disponibili: ${answers}`);
+    await run(`const i = store.getState().local.institutions.find(x => x.id === ${JSON.stringify(inst.id)}); const p = i.life.protests.active.find(x => x.lab); store.respondLocalProtest(i.id, p.id, ${JSON.stringify(answers[0])}); return true;`);
+    const closed = await run(`const i = store.getState().local.institutions.find(x => x.id === ${JSON.stringify(inst.id)}); return { active: i.life.protests.active.some(x => x.lab), history: i.life.protests.history.some(x => x.id === ${JSON.stringify('')} || x.cause === 'trasporti') }`);
+    assert.equal(closed.active, false, 'Dopo la risposta la protesta si chiude con il suo esito'); assert.equal(closed.history, true);
+    checks.push('protesta in un territorio scelto (causa, luogo, intensità, durata): oggetto vero del mandato, resta aperta, si risponde con le risposte reali, causa non del livello rifiutata');
   }, { serverPort: 8794 });
 } finally { await local.close(); }
 console.log(`Test Lab nel browser verificato: ${checks.join('; ')}.`);

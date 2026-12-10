@@ -397,6 +397,25 @@ export function countVote(others, choice = null, rule = null) {
   return { ...tally, passed, decisive, valid: validCount(tally, rule), needed: neededFor(rule, tally.against) };
 }
 // What an archived act keeps of its vote: the totals, the outcome, the majority it needed and the player's vote.
+// A term that has ended keeps its record (who, where, when, how it went, the last of its acts, works and history) but not the whole working papers of the mandate: they only served the weeks of the term. Without
+// this the closed terms grew the save for ever (about 100 KB each, one more every few years of a long career). Idempotent; an active institution is returned as it is.
+const CLOSED_KEEP = Object.freeze({ acts: 6, archive: 8, implementations: 6, works: 4, worksArchive: 6, commitments: 4, history: 12 });
+const CLOSED_LIFE_KEEP = Object.freeze({ snaps: 6, decisions: 6, causes: 6, objectiveLog: 8 });
+export function compactClosedInstitution(inst) {
+  if (!inst || inst.status === 'active') return inst;
+  let changed = false;
+  const tail = (list, n) => { if (Array.isArray(list) && list.length > n) { changed = true; return list.slice(-n); } return list; };
+  const next = { ...inst };
+  for (const [key, n] of Object.entries(CLOSED_KEEP)) if (key in next) next[key] = tail(next[key], n);
+  if (next.life && typeof next.life === 'object') {
+    const life = { ...next.life };
+    for (const [key, n] of Object.entries(CLOSED_LIFE_KEEP)) if (key in life) life[key] = tail(life[key], n);
+    if (life.protests && typeof life.protests === 'object') { const protests = { ...life.protests, history: tail(life.protests.history, 6) }; if ((protests.active ?? []).length) { protests.active = []; changed = true; } life.protests = protests; }
+    if (life.oppo && typeof life.oppo === 'object' && Array.isArray(life.oppo.feed)) life.oppo = { ...life.oppo, feed: tail(life.oppo.feed, 4) };
+    next.life = life;
+  }
+  return changed ? next : inst;
+}
 export const compactVote = vote => vote ? { date: vote.date, organ: vote.organ ?? 'consiglio', quorum: vote.quorum ?? 'votanti', needed: vote.needed ?? null, yes: vote.yes, against: vote.against, abstain: vote.abstain ?? 0, absent: vote.absent ?? (vote.byGroup ?? []).reduce((sum, row) => sum + (row.absent ?? 0), 0), passed: Boolean(vote.passed), playerChoice: vote.playerChoice ?? null, playerLine: vote.playerLine ?? null, decisive: Boolean(vote.decisive) } : null;
 // The Giunta decides collegially: every assessore follows how the own group sees the act, the head of the executive
 // (who brings it) votes in favour; it passes with the majority of its members.

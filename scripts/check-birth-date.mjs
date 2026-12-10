@@ -35,7 +35,7 @@ if (!chromeAvailable) { console.log('Data di nascita: parte nel browser saltata 
     await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 780, deviceScaleFactor: 1, mobile: true });
     await goto(); await wait(() => evaluate('Boolean(document.querySelector("[data-menu=nuova]:not([disabled])"))'));
     await evaluate(`document.querySelector('[data-menu=nuova]:not([disabled])').click(); true`); await pause(600);
-    await evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); true`);
+    await evaluate(`document.querySelector('[data-wizard-mode="realistica"]')?.click(); document.querySelector('[data-wizard-begin]')?.click(); true`);
     await wait(() => evaluate('Boolean(document.querySelector("[data-birth]"))'));
     const box = await evaluate(`(() => { const f = document.querySelector('[data-birth]'); const r = f.getBoundingClientRect(); return { inputmode: [...f.querySelectorAll('input[inputmode]')].map(i => i.inputMode), selects: f.querySelectorAll('select').length, width: r.width, over: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
     assert.deepEqual(box.inputmode, ['numeric', 'numeric'], 'Giorno e anno aprono la tastiera numerica.');

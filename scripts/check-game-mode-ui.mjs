@@ -24,8 +24,14 @@ for (const language of ['it', 'en']) {
     assert.equal(await evaluate('Boolean(document.querySelector(".wizard-mode-gate"))'), false);
     await evaluate(`document.querySelector('[data-menu="nuova"]:not([disabled])').click(); true`);
     await wait(() => evaluate('Boolean(document.querySelector(".wizard-mode-gate"))'));
+    // 1b. choosing a mode shows its dossier first (family → scenario → explanation → creation): nothing is created, the six steps are not open yet, and every dossier says what is NOT available
+    for (const id of ['realistica', 'sandbox', 'alt:monarchia-costituzionale', 'alt:monarchia-assoluta', 'alt:dittatura', 'alt:regime-autoritario', 'alt:crisi-di-regime']) {
+      await evaluate(`document.querySelector('[data-wizard-mode="${id}"]').click(); true`); await pause(80);
+      const dossier = await evaluate(`(() => { const d = document.querySelector('[data-dossier]'); return d ? { id: d.dataset.dossier, blocks: d.querySelectorAll('.dossier-block').length, not: d.querySelectorAll('.dossier-block.is-not li').length, begin: Boolean(d.querySelector('[data-wizard-begin]')), selected: document.querySelector('.wizard-mode-card.selected')?.dataset.wizardMode, wizardOpen: Boolean(document.querySelector('.career-wizard [name=firstName]')) } : null; })()`);
+      assert.deepEqual(dossier, { id, blocks: 7, not: dossier?.not, begin: true, selected: id, wizardOpen: false }, `Scheda di ${id}`); assert.ok(dossier.not >= 1, `${id}: dice che cosa NON è disponibile`);
+    }
     // 2. choosing Sandbox opens the SIX steps as they are
-    await evaluate(`document.querySelector('[data-wizard-mode="sandbox"]').click(); true`);
+    await evaluate(`document.querySelector('[data-wizard-mode="sandbox"]').click(); document.querySelector('[data-wizard-begin]')?.click(); true`);
     await wait(() => evaluate('Boolean(document.querySelector(".career-wizard [name=firstName]"))'));
     const steps = await evaluate(`({ n: document.querySelectorAll('.career-wizard .wizard-chips li').length, step: document.querySelector('.career-wizard').dataset.step, gate: Boolean(document.querySelector('.wizard-mode-gate')) })`);
     assert.deepEqual(steps, { n: 6, step: '1', gate: false }, 'I sei passaggi del wizard sono invariati');

@@ -226,6 +226,18 @@ export function scheduleEarlyLocalElection(input, type, date) {
   Object.assign(entry, { ...makeElection(type, advanceDays(electionDate, -ELECTION_MODELS[type].campaignDays), game.place, true), id: entry.id, electionDate, baseDate: electionDate, earliest: type === 'comunale' && earliest < `${year}-04-15` ? `${year}-04-15` : earliest, calendar: entry.calendar ?? 'simulato', early: true });
   return game;
 }
+// An upcoming vote moved to a chosen date (the Test Lab, TEST site only): the entry is rebuilt as the engine builds any vote — the candidacy window opens `campaignDays` before the vote, which cannot be earlier than today.
+export function rescheduleElection(input, electionId, electionDate, today) {
+  const game = copy(input);
+  const entry = game.elections.find(item => item.id === electionId && item.status === 'upcoming');
+  if (!entry) throw new Error('Questa elezione non è in programma.');
+  const model = ELECTION_MODELS[entry.type];
+  const earliest = advanceDays(today, model.campaignDays + 1);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(electionDate)) || electionDate < earliest) throw new Error(`La data deve essere dal ${earliest} in poi (la campagna dura ${model.campaignDays} giorni).`);
+  delete entry.calendarConflict;
+  Object.assign(entry, { ...makeElection(entry.type, advanceDays(electionDate, -model.campaignDays), game.place, true), id: entry.id, label: entry.label, electionDate, baseDate: electionDate, earliest, calendar: entry.calendar ?? 'simulato', early: true });
+  return game;
+}
 // Upcoming local votes of a career moved to the calendar of its place (a save made before the calendar existed).
 export function alignLocalCalendar(input, local, today) {
   const game = copy(input);

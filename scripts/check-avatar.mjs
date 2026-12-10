@@ -364,7 +364,7 @@ const tools = browser => {
   const back = async () => { await click('.wizard-footer [data-wizard-action="back"]', 300); };
   const preview = () => evaluate(`document.querySelector('[data-avatar-preview] svg')?.getAttribute('data-avatar') ?? ''`);
   const pressed = field => evaluate(`[...document.querySelectorAll('[data-avatar-field="${field}"][aria-pressed="true"]')].map(el => el.dataset.avatarValue)`);
-  const openWizard = async () => { await click('[data-menu="nuova"]:not([disabled])', 200); await waitFor(() => has('.wizard-mode-gate')); await click('[data-wizard-mode="realistica"]', 200); await waitFor(() => has('.career-wizard [name="firstName"]')); };
+  const openWizard = async () => { await click('[data-menu="nuova"]:not([disabled])', 200); await waitFor(() => has('.wizard-mode-gate')); await click('[data-wizard-mode="realistica"]', 200); await click('[data-wizard-begin]', 200); await waitFor(() => has('.career-wizard [name="firstName"]')); };
   const fillIdentity = async (name = 'Ada') => {
     await setField('.career-wizard [name="firstName"]', name); await setField('.career-wizard [name="lastName"]', 'Avatar');
     await setField('.career-wizard [name="birthDate"]', '1985-04-12', 'change'); await setField('.career-wizard [name="previousProfession"]', 'Insegnante');

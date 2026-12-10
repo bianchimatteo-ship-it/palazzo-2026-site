@@ -11,9 +11,9 @@ export const SETTINGS_SCHEMA = Object.freeze({
   xmasSnow: { label: 'Neve natalizia', options: [['on', 'Attiva'], ['off', 'Disattivata']], default: 'on', hint: { on: 'La neve cade piano dietro i contenuti.', off: 'Niente neve; luci e decorazioni natalizie restano.' } },
   sound: { label: 'Effetti sonori', options: [['on', 'Attivi'], ['off', 'Disattivati']], default: 'on' },
   volume: { label: 'Volume', options: [['30', 'Basso'], ['60', 'Medio'], ['100', 'Alto']], default: '60' },
-  // Two independent preferences (never one for both): the motion of the interface (texts, panels, notices, counters, decorative effects) is OFF by default; the motion of the game scenes (rallies,
+  // Two independent preferences (never one for both): the motion of the interface (texts, panels, notices, counters, decorative effects) is COMPLETE by default for a NEW player (a player who already used the game and never chose keeps what they had: off — see legacyMotion); the motion of the game scenes (rallies,
   // protests, television, the vote at the polling station, the election night, the Aula and the political scenes) is COMPLETE by default.
-  interfaceMotion: { label: 'Animazioni dell’interfaccia', options: [['full', 'Complete'], ['reduced', 'Ridotte'], ['off', 'Disattivate']], default: 'off',
+  interfaceMotion: { label: 'Animazioni dell’interfaccia', options: [['full', 'Complete'], ['reduced', 'Ridotte'], ['off', 'Disattivate']], default: 'full',
     hint: { full: 'Testi, pannelli, notifiche e contatori si animano.', reduced: 'Movimenti dell’interfaccia più brevi e discreti.', off: 'Testi e pannelli compaiono subito, senza movimenti o effetti decorativi.' } },
   sceneMotion: { label: 'Animazioni delle scene di gioco', options: [['full', 'Complete'], ['reduced', 'Ridotte'], ['off', 'Disattivate']], default: 'full',
     hint: { full: 'Comizi, proteste, studi TV, voto, Notte elettorale e Aula con personaggi in movimento.', reduced: 'Le scene mostrano le pose senza percorsi e movimenti lunghi.', off: 'Le scene mostrano la posizione di ogni momento, senza movimento.' } },
@@ -41,6 +41,20 @@ const SCOPED_KEY = 'politicando.settings.scoped.v1';
 const readJson = key => { try { const value = JSON.parse(localStorage.getItem(key) ?? '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; } catch { return {}; } };
 const validFor = (spec, value) => spec.options.some(([option]) => option === value);
 
+const MOTION_MARK = 'politicando.motion-default.v1';
+// 'off' for a player who already used the game before the default changed, 'full' for a new one; decided at the first load and kept.
+function legacyMotion() {
+  try {
+    const mark = localStorage.getItem(MOTION_MARK);
+    if (mark === 'off' || mark === 'full') return mark;
+    const known = [SETTINGS_KEY, 'politicando.hall.v1', 'palazzo-2026.career.v1'];
+    const names = typeof localStorage.length === 'number' && typeof localStorage.key === 'function' ? Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)) : [];
+    const existing = known.some(key => localStorage.getItem(key) != null) || names.some(key => String(key).startsWith('palazzo-2026.'));
+    const decided = existing ? 'off' : 'full';
+    localStorage.setItem(MOTION_MARK, decided);
+    return decided;
+  } catch { return 'full'; }
+}
 export function loadSettings(scope = null) {
   const saved = readJson(SETTINGS_KEY);
   const own = scope ? readJson(SCOPED_KEY)[scope] ?? {} : {};
@@ -50,6 +64,8 @@ export function loadSettings(scope = null) {
     else if (validFor(spec, saved[key])) settings[key] = saved[key];
     if (key === 'language' && !isLanguageAvailable(settings.language)) settings.language = 'it';   // a language saved before it was announced only: back to Italian, no error
   }
+  // The default of the interface motion is «complete» for a new player; whoever already had the game (an earlier career, settings or hall of fame) and never chose keeps the old default («off»). The decision is taken once and written.
+  if (!validFor(SETTINGS_SCHEMA.interfaceMotion, saved.interfaceMotion) && !validFor(SETTINGS_SCHEMA.interfaceMotion, own?.interfaceMotion) && !['full', 'reduced', 'off'].includes(saved.motion)) settings.interfaceMotion = legacyMotion();
   // A choice made before the two preferences existed (the single `motion` key, written only when the player chose it) is kept for both, until they are separated; an automatic default is never taken for a choice.
   const old = saved.motion;
   if (['full', 'reduced', 'off'].includes(old)) {
@@ -73,6 +89,7 @@ export function saveSetting(key, value, scope = null) {
 export function resetSettings(scope = null) {
   try {
     localStorage.removeItem(SETTINGS_KEY);
+    localStorage.setItem(MOTION_MARK, 'full');   // restoring the defaults gives the current default of the interface motion (complete), also to a player who had the old one
     // the signed-in account takes back its own choice only; the other accounts keep theirs
     if (scope) { const all = readJson(SCOPED_KEY); delete all[scope]; localStorage.setItem(SCOPED_KEY, JSON.stringify(all)); }
   } catch { /* nothing to remove */ }

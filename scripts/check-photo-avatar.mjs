@@ -99,7 +99,7 @@ try {
     await viewport(1280, 900, false);
     await goto(); await evaluate(`localStorage.setItem('politicando.onboarding.v1', JSON.stringify({ account: true, tour: 'done', localStart: true })), true`); await goto();
     await waitFor(() => has('[data-menu="nuova"]:not([disabled])'));
-    await click('[data-menu="nuova"]:not([disabled])', 200); await waitFor(() => has('.wizard-mode-gate')); await click('[data-wizard-mode="realistica"]', 200); await waitFor(() => has('.career-wizard [name="firstName"]'));
+    await click('[data-menu="nuova"]:not([disabled])', 200); await waitFor(() => has('.wizard-mode-gate')); await click('[data-wizard-mode="realistica"]', 200); await click('[data-wizard-begin]', 200); await waitFor(() => has('.career-wizard [name="firstName"]'));
     await setField('.career-wizard [name="firstName"]', 'Marta'); await setField('.career-wizard [name="lastName"]', 'Foto'); await setField('.career-wizard [name="birthDate"]', '1988-03-02', 'change'); await setField('.career-wizard [name="previousProfession"]', 'Architetta');
     await setField('.career-wizard [name="gender"]', 'donna', 'change'); await pause(200);
     // the editor

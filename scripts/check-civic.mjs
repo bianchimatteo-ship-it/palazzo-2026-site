@@ -77,6 +77,9 @@ if (chromeAvailable) {
       await viewport(1280, 900, false);
     }
     assert.ok(await evaluate('document.querySelectorAll(".cv-ticker").length') >= 4, 'Il cruscotto mostra fiducia, soddisfazione, benessere, capitale');
+    // the Cruscotto answers WHY: the causes of the trust, the decisions that weighed, the groups and territories involved, the results that happened (read from what the simulation keeps)
+    const why = await evaluate(`({ blocks: ['why', 'decisions', 'involved', 'results'].map(key => Boolean(document.querySelector('[data-cv-' + key + ']'))), parts: document.querySelectorAll('.cv-why li').length })`);
+    assert.deepEqual(why.blocks, [true, true, true, true], 'Il Cruscotto ha cause, decisioni, gruppi e territori, esiti'); assert.ok(why.parts >= 1, `Le cause della fiducia hanno almeno una voce (${why.parts})`);
     // a decision answered through the page
     await run(`const save = JSON.parse(store.exportSave()); const week = save.game.week.index; save.civic.pending = { kind: 'riformaPa', week }; save.game.resources.politicalCapital = 50; store.loadGame(JSON.stringify(save), 'x', { exact: true }); store.navigate('societa'); return true;`);
     await wait(() => evaluate('Boolean(document.querySelector("[data-civic-decide]"))'), 15000);
