@@ -42,8 +42,22 @@ export const TUTORIAL_TASKS = Object.freeze({
   notizie: { page: 'notizie', prompt: 'Nelle Notizie scegli un filtro diverso da «Tutto».', where: 'I filtri sono in alto nella pagina Notizie.', target: '[data-news-filter]:not([data-news-filter="tutto"])', done: ui => ui.page === 'notizie' && Boolean(ui.newsFilter) && ui.newsFilter !== 'tutto', result: 'Hai filtrato le notizie: la redazione le sceglie in base a ciò che accade intorno a te.' },
   salvataggio: { page: 'impostazioni', prompt: 'Nelle Impostazioni premi «Salva ora».', where: 'Nella sezione dei salvataggi della pagina Impostazioni.', target: '.page-wrap [data-action="save"]', done: ui => ui.page === 'impostazioni' && ui.proof?.saved === true, result: 'Salvato. La partita è al sicuro e non è passato un solo giorno.' }
 });
-export const tutorialTaskOf = stepId => TUTORIAL_TASKS[stepId] ?? null;
-export const tutorialTaskDone = (stepId, ui = {}) => { const task = TUTORIAL_TASKS[stepId]; try { return Boolean(task?.done(ui)); } catch { return false; } };
+// The tutorial of the ALTERNATIVE scenarios: the same thirteen steps, but the three that are about the democratic competition (the candidacy, the campaign, the vote) become the ones of the regime: where it is,
+// what the civil society asks of it, and the decisions (and the coup) that change it. The classic modes keep the original steps. Nothing here costs days, money or time.
+const ALTERNATIVE_STEPS = Object.freeze({
+  candidatura: { id: 'regime', icon: 'crown', page: 'regime', title: 'Il regime: chi comanda e quanto regge', goal: 'Capire dove leggere la forma di Stato in cui giochi e i suoi indicatori.', what: 'La pagina Regime mostra chi detiene il potere e gli indicatori che lo tengono in piedi: legittimità, stabilità, fedeltà dell’apparato, dissenso, opposizione, repressione e risentimento. Cambia a seconda dello scenario che hai scelto.', cost: 'Leggere non costa nulla. Le mosse del regime costano capitale politico e hanno una pausa di settimane.', next: 'Quando un indicatore crolla il regime può cambiare forma: la pagina te lo dice prima.', example: s => `${s.role ? `Adesso sei «${s.role}»` : 'Il tuo ruolo è scritto in alto'}, dentro un regime che si regge su pochi equilibri.` },
+  campagna: { id: 'societa', icon: 'users', page: 'societa', title: 'Società e istituzioni', goal: 'Capire che cittadini, gruppi di pressione, stampa e giustizia rispondono al regime e lo mettono alla prova.', what: 'In Società e istituzioni trovi i gruppi di pressione, l’amministrazione, i media, la giustizia e la partecipazione dei cittadini, con le situazioni aperte che chiedono una risposta. Ogni incontro cambia gli indicatori.', cost: 'Gli incontri costano capitale politico e hanno una pausa di settimane.', next: 'Le richieste ignorate si accumulano e diventano dissenso.', example: s => `Alla settimana ${s.week} ti restano ${s.days} giorni su ${s.maxDays}: scegli se usarli sul Paese o sul palazzo.` },
+  voto: { id: 'colpo', icon: 'alert', page: 'regime', title: 'Decisioni, crisi e colpo di Stato', goal: 'Sapere che il regime pone decisioni e che un colpo di Stato si può sostenere o contrastare.', what: 'Ogni tanto il regime ti mette davanti una decisione con una scadenza: successione, stretta, riforma, elezioni, protesta. In una crisi puoi sostenere la congiura, sorvegliare gli ufficiali o trattare: ogni scelta ha conseguenze sui numeri e sulle scene.', cost: 'Leggere non costa nulla; le decisioni e le mosse costano capitale politico.', next: 'Se nessuno decide, scatta la scelta più passiva.', example: s => `Alla settimana ${s.week} il regime aspetta le tue mosse.` }
+});
+const ALTERNATIVE_TASKS = Object.freeze({
+  regime: { page: 'regime', prompt: 'Dal menu Istituzioni apri la pagina «Regime».', where: 'Nella barra delle Istituzioni, in alto nella pagina.', target: '.page-wrap [data-nav="regime"]', done: ui => ui.page === 'regime', result: 'Ecco il Regime: gli indicatori e le mosse che puoi fare. Non è passato un giorno.' },
+  societa: { page: 'societa', prompt: 'Dal menu Istituzioni apri «Società e istituzioni».', where: 'Nella barra delle Istituzioni, in alto nella pagina.', target: '.page-wrap [data-nav="societa"]', done: ui => ui.page === 'societa', result: 'Ecco la società civile: gruppi, amministrazione, media e giustizia, con le situazioni aperte.' },
+  colpo: { page: 'regime', prompt: 'Apri la pagina «Regime» e leggi la decisione o la mossa disponibile.', where: 'Nella barra delle Istituzioni, in alto nella pagina.', target: '.page-wrap [data-nav="regime"]', done: ui => ui.page === 'regime', result: 'Qui si vedono le decisioni con la scadenza e, in una crisi, la congiura in corso.' }
+});
+export const tutorialStepsOf = state => state?.career?.modeFamily === 'alternativa' ? Object.freeze(TUTORIAL_STEPS.map(step => ALTERNATIVE_STEPS[step.id] ?? step)) : TUTORIAL_STEPS;
+export const tutorialTaskFor = stepId => TUTORIAL_TASKS[stepId] ?? ALTERNATIVE_TASKS[stepId] ?? null;
+export const tutorialTaskOf = stepId => tutorialTaskFor(stepId);
+export const tutorialTaskDone = (stepId, ui = {}) => { const task = tutorialTaskFor(stepId); try { return Boolean(task?.done(ui)); } catch { return false; } };
 
 const read = () => { try { const value = JSON.parse(localStorage.getItem(TUTORIAL_KEY) ?? '{}'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
 const write = patch => { const next = { ...read(), ...patch }; try { localStorage.setItem(TUTORIAL_KEY, JSON.stringify(next)); } catch { /* a preference, not the game */ } return next; };
@@ -80,8 +94,9 @@ export function tutorialContext(state = {}, extra = {}) {
 export function renderTutorialCard(state, activePage, context = {}) {
   const { status, step, expanded } = tutorialState();
   if (status !== 'active') return '';
-  const item = TUTORIAL_STEPS[step];
-  const last = step === TUTORIAL_STEPS.length - 1;
+  const steps = tutorialStepsOf(state);
+  const item = steps[step];
+  const last = step === steps.length - 1;
   const taskForHere = tutorialTaskOf(item.id);
   // The page of the step or the page its practice leads to: on either, the player is where the step wants them (no «Vai alla schermata» that would undo the action just asked).
   const here = activePage === item.page || activePage === taskForHere?.page;

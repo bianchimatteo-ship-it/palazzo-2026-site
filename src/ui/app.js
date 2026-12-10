@@ -71,7 +71,7 @@ import { realLawArea } from '../core/society-engine.js?v=20261207-2';
 import { canManageParliament } from '../core/parliament-engine.js?v=20261207-2';
 import { renderConfirmDialog, renderMainMenu, renderWeeklyReport, settingsView, supportContact, TOUR_STEPS } from './menu.js?v=20261207-2';
 import { setForceColorOverrides } from './political-colors.js?v=20261207-2';
-import { renderTutorialCard, tutorialAction, tutorialContext, tutorialState, TUTORIAL_STEPS } from './tutorial.js?v=20261207-2';
+import { renderTutorialCard, tutorialAction, tutorialContext, tutorialState, tutorialStepsOf, TUTORIAL_STEPS } from './tutorial.js?v=20261207-2';
 import { storage as localStorageApi } from '../core/storage.js?v=20261207-2';
 import { loadSettings, resetSettings, saveSetting } from '../core/settings.js?v=20261207-2';
 import { playSound } from './sound.js?v=20261207-2';
@@ -88,6 +88,7 @@ import { createShop } from './shop-controller.js?v=20261207-2';
 import { createDirector } from './director-controller.js?v=20261207-2';
 import { renderRegimePage } from './regime-view.js?v=20261207-2';
 import { renderCivicPage, renderConsequencesPage } from './civic-view.js?v=20261207-2';
+import { renderLawCyclePage, renderLifePage, renderPeoplePage } from './people-view.js?v=20261207-2';
 import { playUiMotion } from './motion-kit.js?v=20261207-2';
 import { sequenceForRegimeScene } from '../core/director.js?v=20261207-2';
 import { careerFieldsOf } from '../core/game-modes.js?v=20261207-2';
@@ -109,11 +110,11 @@ import { patchRewardsPage, renderPartyArchive, renderPartyProfile, renderPolitic
 // so reaching it by address keeps the destination open. A page that belongs to no destination (amministrazione) is reached by its address only.
 const SECTIONS = Object.freeze([
   { id: 'panoramica', label: 'Panoramica', short: 'Home', glyph: 'home', pages: [['panoramica', 'Panoramica']] },
-  { id: 'carriera', label: 'Carriera', glyph: 'route', pages: [['carriera', 'Percorso'], ['calendario', 'Agenda'], ['eventi', 'Eventi'], ['ricompense', 'Ricompense']] },
-  { id: 'partito', label: 'Partito', glyph: 'party', pages: [['partito', 'Il tuo partito'], ['finanze', 'Finanze'], ['partiti-lista', 'Tutti i partiti']] },
+  { id: 'carriera', label: 'Carriera', glyph: 'route', pages: [['carriera', 'Percorso'], ['calendario', 'Agenda'], ['eventi', 'Eventi'], ['ricompense', 'Ricompense'], ['vita', 'Vita personale', 'game']] },
+  { id: 'partito', label: 'Partito', glyph: 'party', pages: [['partito', 'Il tuo partito'], ['finanze', 'Finanze'], ['partiti-lista', 'Tutti i partiti'], ['persone', 'Persone e liste', 'game']] },
   { id: 'elezioni', label: 'Elezioni', glyph: 'ballot', pages: [['elezioni', 'Centrale elettorale'], ['risultati', 'Risultati per territorio']] },
   { id: 'sondaggi', label: 'Sondaggi', glyph: 'chart', pages: [['sondaggi', 'Osservatorio']] },
-  { id: 'istituzioni', label: 'Istituzioni', glyph: 'building', pages: [['parlamento', 'Camere'], ['governo', 'Governo'], ['diplomazia', 'Diplomazia'], ['quirinale', 'Quirinale'], ['leggi', 'Leggi'], ['iniziative', 'Iniziative'], ['referendum', 'Referendum'], ['rivoluzione', 'Rivoluzione'], ['societa', 'Società e istituzioni', 'game'], ['regime', 'Regime', 'regime'], ['lab', 'Test Lab', 'lab']] },
+  { id: 'istituzioni', label: 'Istituzioni', glyph: 'building', pages: [['parlamento', 'Camere'], ['governo', 'Governo'], ['diplomazia', 'Diplomazia'], ['quirinale', 'Quirinale'], ['leggi', 'Leggi'], ['attuazione', 'Attuazione', 'game'], ['iniziative', 'Iniziative'], ['referendum', 'Referendum'], ['rivoluzione', 'Rivoluzione'], ['societa', 'Società e istituzioni', 'game'], ['regime', 'Regime', 'regime'], ['lab', 'Test Lab', 'lab']] },
   { id: 'territori', label: 'Territori', glyph: 'map', pages: [['territori', 'Le mie amministrazioni'], ['paese', 'Cittadini e paese']], locals: true },
   { id: 'informazione', label: 'Informazione', glyph: 'news', pages: [['notizie', 'Notizie'], ['archivio', 'Archivio'], ['politici', 'Politici']] }
 ]);
@@ -189,6 +190,9 @@ const pages = {
   lab: { title: 'Test Lab', eyebrow: 'SOLO SITO DI PROVA', intro: 'Strumenti di prova: tempo, risorse, indicatori, regime, scenari salvati e Director Mode. Visibile solo sul sito di prova e agli account autorizzati dal server.' },
   societa: { title: 'Società e istituzioni', eyebrow: 'ISTITUZIONI · SOCIETÀ CIVILE', intro: 'Gruppi di pressione, pubblica amministrazione, media, giustizia e benessere del territorio: le parti della società che rispondono alle tue scelte.' },
   cruscotto: { title: 'Cruscotto delle conseguenze', eyebrow: 'ISTITUZIONI · CONSEGUENZE', intro: 'Fiducia, soddisfazione, benessere, capitale politico e stabilità: come si sono mossi e che cosa li ha mossi.' },
+  persone: { title: 'Persone e liste', eyebrow: 'PARTITO · POLITICI E LISTE', intro: 'I politici del partito con le loro ambizioni, i loro rapporti con te e la memoria di ciò che hai fatto; le liste per le elezioni.' },
+  attuazione: { title: 'Attuazione delle leggi', eyebrow: 'ISTITUZIONI · DALL’APPROVAZIONE AI RISULTATI', intro: 'Promulgazione, decreti attuativi, attuazione e risultati: che cosa succede a una legge dopo il voto.' },
+  vita: { title: 'Vita personale', eyebrow: 'CARRIERA · FACOLTATIVA', intro: 'Famiglia, salute, stress e amici: una parte facoltativa della carriera, che puoi accendere e spegnere.' },
   regime: { title: 'Regime', eyebrow: 'ISTITUZIONI · SCENARIO ALTERNATIVO', intro: 'La forma di Stato, chi detiene il potere, legittimità, dissenso e opposizione: le decisioni del regime e le loro conseguenze.' },
   rivoluzione: { title: 'Rivoluzione', eyebrow: 'ISTITUZIONI · CAMBIO RADICALE', intro: 'La tensione del Paese, i requisiti per promuovere un cambio radicale istituzionale, probabilità, rischi e cronologia.' },
   referendum: { title: 'Referendum', eyebrow: 'ISTITUZIONI · ART. 75 E 138', intro: 'Il referendum abrogativo e quello costituzionale: richiesta, controlli, campagna, quorum, voto e conseguenze.' },
@@ -938,7 +942,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         <main class="main-area">
           ${topBand(state, party, store.hasCareer())}
           <header class="topbar"><div class="topbar-title"><span class="topbar-brands"><img class="topbar-brand" src="icons/logo-politicando-240.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="96px" width="96" height="96" alt="POLITICANDO 2026" decoding="async" />${store.hasCareer() && state.game ? topbarParty(identity) : ''}</span><strong>${current.title}</strong><span>${current.intro}</span></div><div class="top-actions"><div class="top-tools"><button class="icon-button menu-button" data-action="menu" aria-label="Torna alla schermata iniziale (menu principale)" title="Schermata iniziale: Nuova partita, Continua, Carica partita">${icon('home', 17)}</button><button class="icon-button" aria-label="Salva carriera" title="Salva carriera" data-action="save">${icon('save', 17)}</button><button type="button" class="shop-chip" data-action="shop" aria-label="Apri il negozio" title="Negozio">${icon('bag', 17)}<span>Negozio</span></button></div><div class="top-time"><button type="button" class="date-chip" data-action="date-picker" aria-haspopup="dialog" title="Scegli un giorno e avanza fino a quella data" aria-label="Scegli un giorno e avanza fino a quella data" ${state.game.status === 'ended' ? 'disabled' : ''}>${icon('calendar', 16)}<span>${fullDate(state.clock.currentDate)}</span></button><span class="week-chip">Settimana ${state.game.week.index} · ${state.game.week.ap}/${state.game.week.maxAp} giorni</span><button class="advance-button" data-action="advance" ${state.game.status === 'ended' ? 'disabled' : ''}>${state.campaign?.status === 'active' ? 'Avanza campagna' : 'Chiudi settimana'} ${icon('arrow', 17)}</button></div></div></header>
-          ${wizard ? '' : saveAlert()}${wizard ? '' : dataNotice()}<div class="page-wrap">${wizard ? '' : (state.ui.activePage === 'panoramica' ? renderHeadquarters(state, { identity, partyName: identity.kind === 'partito' ? identity.name : null, partyLogo: identity.logo, newsFilter: views.newsFilter, newsCategory: views.newsCategory, newsOutlet: views.newsOutlet, expanded: views.homeExpand ?? {} }) : subpage(state, current, player, party, eventList, catalog, { adsPrivacy: () => adMob.consent().privacyOptions === true, logoFor, homePlace: () => store.homePlace(), nationalOverview: () => store.nationalOverview(), leavePreview: () => (store.getState().game?.party ? store.leavePartyPreview() : null), programView: () => store.programView(), challengeView: () => store.challengeView(), initiativeContext: area => store.initiativeContext(area), allyKinds: () => store.allyActivityKinds(), allyActivities: () => store.allyActivities(), allyOdds: (kind, partner) => { try { return store.allyActivityOdds(kind, partner); } catch { return null; } }, funds: state.game?.resources?.funds ?? 0, capital: state.game?.resources?.politicalCapital ?? 0, referendumTargets: () => store.referendumTargets(), referendumCheck: draft => store.referendumCheck(draft), constitutionalReforms: () => store.constitutionalReforms(), ministryView: () => { try { return store.ministryView(); } catch { return null; } }, requestActions: id => { try { return store.requestActions(id); } catch { return []; } }, presidencyView: () => store.presidencyView(), regimeView: () => store.regimeView(), civicView: () => store.civicView(), labScenarios: () => labScenarioList, labCommands: () => store.labDescribe(), labUndo: () => store.labUndoDepth(), electoralGeography: () => store.electoralGeography?.() ?? null, campaignPicks: campaignChoices(state), parties:realParties(), selectable:selectableParties(), findParty, realLeader, admin, adminContext, territory, realLaws, archive, views, tabFor, settings, lastSaved, account, rewards: () => rewardsApi?.snapshot() ?? null, allianceOdds: id => { try { return store.allianceOdds(id); } catch { return null; } }, inviteOdds: id => { try { return store.inviteOdds(id); } catch { return null; } }, programAnalysis: (id, other) => { try { return store.programAnalysis(id, other); } catch { return null; } }, allianceTalkOptions: electionId => { try { return store.allianceTalkOptions(electionId); } catch { return null; } }, allianceRequests: () => { try { return store.allianceRequests(); } catch { return null; } }, coalitionElections: () => { try { return store.coalitionElections(); } catch { return []; } }, coalitionCandidates: id => { try { return store.coalitionCandidates(id); } catch { return []; } }, refusedUntil: id => { try { return store.refusedUntil(id); } catch { return null; } }, inviteBlock: id => { try { return store.inviteBlock(id); } catch { return null; } },
+          ${wizard ? '' : saveAlert()}${wizard ? '' : dataNotice()}<div class="page-wrap">${wizard ? '' : (state.ui.activePage === 'panoramica' ? renderHeadquarters(state, { identity, partyName: identity.kind === 'partito' ? identity.name : null, partyLogo: identity.logo, newsFilter: views.newsFilter, newsCategory: views.newsCategory, newsOutlet: views.newsOutlet, expanded: views.homeExpand ?? {} }) : subpage(state, current, player, party, eventList, catalog, { adsPrivacy: () => adMob.consent().privacyOptions === true, logoFor, homePlace: () => store.homePlace(), nationalOverview: () => store.nationalOverview(), leavePreview: () => (store.getState().game?.party ? store.leavePartyPreview() : null), programView: () => store.programView(), challengeView: () => store.challengeView(), initiativeContext: area => store.initiativeContext(area), allyKinds: () => store.allyActivityKinds(), allyActivities: () => store.allyActivities(), allyOdds: (kind, partner) => { try { return store.allyActivityOdds(kind, partner); } catch { return null; } }, funds: state.game?.resources?.funds ?? 0, capital: state.game?.resources?.politicalCapital ?? 0, referendumTargets: () => store.referendumTargets(), referendumCheck: draft => store.referendumCheck(draft), constitutionalReforms: () => store.constitutionalReforms(), ministryView: () => { try { return store.ministryView(); } catch { return null; } }, requestActions: id => { try { return store.requestActions(id); } catch { return []; } }, presidencyView: () => store.presidencyView(), regimeView: () => store.regimeView(), civicView: () => store.civicView(),
+          peopleView: () => store.peopleView(), partyLists: () => store.partyLists(), lawCycleView: () => store.lawCycleView(), personalView: () => store.personalView(), labScenarios: () => labScenarioList, labCommands: () => store.labDescribe(), labUndo: () => store.labUndoDepth(), electoralGeography: () => store.electoralGeography?.() ?? null, campaignPicks: campaignChoices(state), parties:realParties(), selectable:selectableParties(), findParty, realLeader, admin, adminContext, territory, realLaws, archive, views, tabFor, settings, lastSaved, account, rewards: () => rewardsApi?.snapshot() ?? null, allianceOdds: id => { try { return store.allianceOdds(id); } catch { return null; } }, inviteOdds: id => { try { return store.inviteOdds(id); } catch { return null; } }, programAnalysis: (id, other) => { try { return store.programAnalysis(id, other); } catch { return null; } }, allianceTalkOptions: electionId => { try { return store.allianceTalkOptions(electionId); } catch { return null; } }, allianceRequests: () => { try { return store.allianceRequests(); } catch { return null; } }, coalitionElections: () => { try { return store.coalitionElections(); } catch { return []; } }, coalitionCandidates: id => { try { return store.coalitionCandidates(id); } catch { return []; } }, refusedUntil: id => { try { return store.refusedUntil(id); } catch { return null; } }, inviteBlock: id => { try { return store.inviteBlock(id); } catch { return null; } },
     inviteImpact: id => { try { return store.inviteImpact(id); } catch { return null; } }, allianceBlock: id => { try { return store.allianceBlock(id); } catch { return null; } }, allianceWindow: () => store.allianceWindow(), raceOptions: id => { try { return store.raceCandidates(id, racePeople()); } catch { return null; } } }))}</div>${wizard ? '' : `<footer class="app-foot">${supportContact('app-support')}</footer>`}
         </main>
         ${wizard ? renderCareerWizard(state, wizard, realParties(), logoFor, realDatabase.parliamentaryGroups ?? [], realDatabase.partyLeaderships ?? [], realDatabase.politicalFigures ?? [], realDatabase.politicians ?? [], wizardTerritoryView(), wizardDataStatus(), store.pollScenarioView(pollScenarioOf(wizard))) : ''}
@@ -1437,7 +1442,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       // The tutorial walks through the real pages: on a step the page it is about opens (a career in progress, nothing else changes).
       const stepChange = ['start', 'restart', 'resume', 'next', 'prev'].includes(tutorialButton);
       if (stepChange) for (const key of Object.keys(tutorialProof)) delete tutorialProof[key];
-      if (stepChange && now.status === 'active' && store.hasCareer()) { menu.open = false; setHash(TUTORIAL_STEPS[now.step].page); await ensurePageData(TUTORIAL_STEPS[now.step].page); }
+      if (stepChange && now.status === 'active' && store.hasCareer()) { menu.open = false; { const stepPage = tutorialStepsOf(store.getState())[now.step].page; setHash(stepPage); await ensurePageData(stepPage); } }
       render(store.getState(), store.getLastSaved());
       // Every new step starts from the top, also when two consecutive steps are on the same page (no navigation then scrolls): the page below and the scrolling parts of the card. Only on a step change:
       // the exercises, the details that open and close and the ordinary scrolling are never touched.
@@ -2005,7 +2010,9 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (labBtn.dataset.labCmd) {
           const id = labBtn.dataset.labCmd;
           const values = Object.fromEntries([...root.querySelectorAll(`[data-lab-cmd-form="${id}"] [name]`)].map(input => [input.name, input.value]));
-          const out = store.labRun(id, values); labSay(typeof out === 'string' ? out : (store.getState().ui.toast ?? 'Fatto.')); return;
+          const out = store.labRun(id, values);
+          if (id === 'entitlement') { const owned = store.getState().lab?.entitlements ?? {}; entitlements.set('__lab__', Object.fromEntries(Object.entries(owned).filter(([, on]) => on).map(([key]) => [key, { active: true, expiresAt: null, state: 'LAB' }]))); }
+          labSay(typeof out === 'string' ? out : (store.getState().ui.toast ?? 'Fatto.')); return;
         }
         if (labBtn.hasAttribute('data-lab-undo')) { store.labUndo(); labSay('Ultima modifica annullata.'); return; }
         if (labBtn.dataset.labAdvance) { const n = store.labAdvance(Number(labBtn.dataset.labAdvance)); labSay(`Avanzate ${n} settimane.`); return; }
@@ -2033,6 +2040,21 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       director.open(sequenceFromTemplate(kind, {}, { id: `civico-${kind}`, seed: `civico|${store.getState().game?.week?.index ?? 0}` }), { studio: false });
       return;
     }
+    const doStore = (fn) => { try { fn(); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); } };
+    const personAct = event.target.closest('[data-person-act]');
+    if (personAct) { const [id, action] = personAct.dataset.personAct.split('|'); doStore(() => store.personAct(id, action)); return; }
+    const listCompose = event.target.closest('[data-list-compose]');
+    if (listCompose) { doStore(() => store.composeList()); return; }
+    const listMove = event.target.closest('[data-list-move]');
+    if (listMove) { const [type, id, dir] = listMove.dataset.listMove.split('|'); doStore(() => store.moveOnList(type, id, dir === 'su' ? 'su' : 'giu')); return; }
+    const lawAct = event.target.closest('[data-lawcycle-act]');
+    if (lawAct) { const [id, action] = lawAct.dataset.lawcycleAct.split('|'); doStore(() => store.lawCycleAct(id, action)); return; }
+    const lifeToggle = event.target.closest('[data-life-toggle]');
+    if (lifeToggle) { doStore(() => store.personalToggle(lifeToggle.dataset.lifeToggle === 'on')); return; }
+    const lifeAct = event.target.closest('[data-life-act]');
+    if (lifeAct) { doStore(() => store.personalAct(lifeAct.dataset.lifeAct)); return; }
+    const lifeDecide = event.target.closest('[data-life-decide]');
+    if (lifeDecide) { doStore(() => store.personalDecide(lifeDecide.dataset.lifeDecide)); return; }
     const civicAct = event.target.closest('[data-civic-act]');
     if (civicAct) {
       try { store.civicAct(civicAct.dataset.civicAct); playSound('confirm'); }
@@ -4058,6 +4080,9 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
     societa: `${renderCivicPage(state, options.civicView?.() ?? null)}<section id="conseguenze" class="cv-detail-wrap"><details class="cv-detail" data-remember="societa-conseguenze"><summary><span class="section-kicker">REGISTRO DELLE CONSEGUENZE</span> Andamento, cause e decisioni che hanno mosso fiducia e soddisfazione</summary>${renderConsequencesPage(state, state.civic ?? null, state.regime?.log ?? [])}</details></section>`,
     cruscotto: renderConsequencesPage(state, state.civic ?? null, state.regime?.log ?? []),
     regime: renderRegimePage(state, options.regimeView?.() ?? null),
+    persone: renderPeoplePage(state, options.peopleView?.() ?? null, options.partyLists?.() ?? null),
+    attuazione: renderLawCyclePage(state, options.lawCycleView?.() ?? { items: [], done: [] }),
+    vita: renderLifePage(state, options.personalView?.() ?? null),
     lab: renderLabPage(state, labAccess(), options.labScenarios?.() ?? [], labAccess().allowed ? options.labCommands?.() ?? [] : [], options.labUndo?.() ?? 0),
     rivoluzione: renderRevolutionPage(state),
     referendum: renderReferendums(state, { targets: options.referendumTargets?.() ?? [], reforms: options.constitutionalReforms?.() ?? [], tab: options.tabFor?.('referendum', state), check: (() => { const first = (options.referendumTargets?.() ?? []).find(item => !item.taken && !item.excluded.length); return first ? options.referendumCheck?.({ statuteId: first.statuteId, scope: 'totale' }) ?? null : null; })() }),

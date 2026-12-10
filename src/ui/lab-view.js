@@ -19,6 +19,12 @@ const cardHtml = command => {
   const hidden = (labFilter.cat !== 'all' && command.cat !== labFilter.cat) || (labFilter.q && !normal(`${command.label} ${command.help}`).includes(normal(labFilter.q)));
   return `<section class="lab-card" data-lab-card="${esc(command.id)}" data-lab-cat="${esc(command.cat)}" data-lab-text="${esc(normal(`${command.label} ${command.help}`))}"${hidden ? ' hidden' : ''}><h3>${esc(command.label)}</h3><p>${esc(command.help)}</p>${command.reason ? `<p class="lab-reason" role="note">${esc(command.reason)}</p>` : `<div class="lab-row" data-lab-cmd-form="${esc(command.id)}">${command.fields.map(fieldHtml).join('')}</div><button type="button" class="dir-btn dir-primary" data-lab-cmd="${esc(command.id)}">Applica</button>`}</section>`;
 };
+const pct = value => Number.isFinite(value) ? `${Math.round(value)}` : '—';
+function readouts(state) {
+  const society = state.society, regime = state.regime?.meters, gov = state.parliament?.government;
+  return [['Data', state.clock?.currentDate ?? '—'], ['Settimana', String(state.game?.week?.index ?? '—')], ['Fiducia', pct(society?.trust)], ['Soddisfazione', pct(society?.satisfaction)], ['Pressione', pct(state.radical?.pressure)], ['Governo', gov ? pct(gov.stability) : '—'], ['Regime', regime ? pct(regime.stability) : '—'], ['Persone', String((state.people?.people ?? []).filter(item => item.status === 'attivo').length || '—')]];
+}
+const tileHtml = command => `<button type="button" class="lab-tile" data-lab-cmd="${esc(command.id)}"${command.reason ? ` disabled title="${esc(command.reason)}"` : ''}><strong>${esc(command.label)}</strong><span>${esc(command.help)}</span>${command.reason ? `<em>${esc(command.reason)}</em>` : '<em>Applica ora</em>'}</button>`;
 export function renderLabPage(state, access, scenarios = [], commands = [], undoDepth = 0) {
   if (!access?.allowed) return `<section class="lab-page"><p class="lab-banner" role="status">Il Test Lab esiste solo sul sito di prova privato e per gli account autorizzati dal server. ${access?.reason === 'login' ? 'Accedi con il tuo account per usarlo.' : ''}</p></section>`;
   if (!state?.game) return '<section class="lab-page"><p class="lab-banner">Crea una carriera per usare il Test Lab.</p></section>';
@@ -26,6 +32,8 @@ export function renderLabPage(state, access, scenarios = [], commands = [], undo
   const chips = [['all', 'Tutto'], ...LAB_CATEGORIES].map(([id, label]) => `<button type="button" class="lab-chip${labFilter.cat === id ? ' on' : ''}" data-lab-filter="${id}" aria-pressed="${labFilter.cat === id}">${esc(label)}</button>`).join('');
   return `<section class="lab-page" data-lab>
     <p class="lab-banner" role="status"><strong>Ambiente di prova.</strong> Ogni modifica segna la carriera come «Test Lab»: l’archivio online di produzione la rifiuta. ${lab?.active ? `Attivo · seme «${esc(lab.seed)}» · ${lab.log?.length ?? 0} modifiche.` : 'Non ancora attivato: la prima modifica lo attiva.'} Carriera: ${esc(profile.label)}.</p>
+    <div class="lab-console" role="group" aria-label="Stato della simulazione">${readouts(state).map(([label, value]) => `<div class="lab-read"><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join('')}</div>
+    <section class="lab-recipes" aria-labelledby="lab-rec-t"><div class="lab-recipes-head"><span class="section-kicker">SITUAZIONI PRONTE</span><h2 id="lab-rec-t">Prepara una situazione e verificala subito</h2></div><div class="lab-tiles">${commands.filter(item => item.id.startsWith('preset-')).map(tileHtml).join('')}</div></section>
     <div class="lab-bar"><label class="lab-search"><span class="visually-hidden">Cerca un comando</span><input type="search" data-lab-search placeholder="Cerca: protesta, crisi, tempo, fiducia…" value="${esc(labFilter.q)}" autocomplete="off"/></label><div class="lab-chips" role="group" aria-label="Categorie">${chips}</div><button type="button" class="dir-btn" data-lab-undo${undoDepth ? '' : ' disabled'}>Annulla l’ultima modifica${undoDepth ? ` (${undoDepth})` : ''}</button></div>
     <p class="lab-empty" data-lab-empty hidden>Nessun comando corrisponde alla ricerca.</p>
     <div class="lab-grid">

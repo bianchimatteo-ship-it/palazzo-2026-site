@@ -270,3 +270,53 @@ html[data-ui-motion="full"] :is(.rg-option, .dir-btn, .rg-replay, .ghost-button,
 .cv-group .cv-actions .rg-action { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; width: auto; padding: 4px 12px; min-height: 36px; border-radius: 999px; }
 .cv-group .cv-actions .rg-action strong { font-size: 12.5px; }
 .cv-group .cv-actions .rg-action em { font-size: 11px; }
+
+/* the Home of an alternative career: the regime band (state, open decision, next move) */
+.rgh{display:grid;gap:10px}
+.rgh-head{margin:0;color:var(--muted,#b9c3b5)}
+.rgh-head strong{color:var(--text,#f3efe0);font-family:var(--serif,Georgia,serif);font-size:1.05rem}
+.rgh-alert{display:flex;gap:8px;align-items:center;margin:0;padding:8px 10px;border-radius:8px;background:rgba(214,166,70,.12);border:1px solid rgba(214,166,70,.4)}
+.rgh-meters{list-style:none;margin:0;padding:0;display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.rgh-meter{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(60px,1fr) 2.4em;gap:8px;align-items:center;font-size:.85rem}
+.rgh-meter i{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.1);position:relative;overflow:hidden}
+.rgh-meter i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:linear-gradient(90deg,#3f9a5c,#d6a646)}
+.rgh-meter[data-good="low"] i::after{background:linear-gradient(90deg,#d6a646,#b8453b)}
+.rgh-meter b{text-align:right}
+.rgh-next{margin:0;font-size:.9rem}
+.rgh-next .secondary-button{margin-left:10px;vertical-align:middle}
+
+/* ---- Persone, attuazione delle leggi, vita personale (pp-*) ---- */
+.pp-page{display:grid;gap:28px}
+.pp-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.pp-card,.pp-law,.pp-ballot{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel);color:var(--ink);display:grid;gap:8px;align-content:start}
+.pp-card header h3,.pp-law header h3{margin:2px 0;font-size:1.05rem}.pp-card header p{margin:0;font-size:.82rem;opacity:.75}
+.pp-role{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;font-weight:700;opacity:.7}
+.pp-role-rivale{border-left:4px solid var(--critical)}.pp-role-alleato{border-left:4px solid var(--good)}.pp-role-mentore{border-left:4px solid var(--warning)}.pp-role-dirigente{border-left:4px solid var(--teal-soft)}.pp-role-collega{border-left:4px solid var(--sage)}
+.pp-ambition{margin:0;font-size:.85rem}.pp-ambition span{opacity:.6;margin-right:4px}
+.pp-gauge{display:block;height:6px;border-radius:99px;background:rgba(240,235,223,.12);overflow:hidden;min-width:60px}.pp-gauge i{display:block;height:100%;background:var(--teal-light);border-radius:99px}.pp-gauge.is-bad i{background:var(--critical)}.pp-gauge.is-progress i{background:var(--good-ink)}
+.pp-meters{display:grid;gap:4px;margin:0}.pp-meters div{display:grid;grid-template-columns:78px 1fr 2.2em;gap:8px;align-items:center;font-size:.8rem}.pp-meters dt{opacity:.7}.pp-meters dd{display:contents;margin:0}
+.pp-memory{margin:0;padding-left:16px;font-size:.8rem;display:grid;gap:2px}.pp-memory .is-bad{color:var(--critical-ink)}.pp-memory .is-good{color:var(--good-ink)}
+.pp-quiet{margin:0;font-size:.85rem;opacity:.65}
+.pp-actions{display:flex;flex-wrap:wrap;gap:6px}
+.pp-act{border:1px solid var(--line-strong);background:var(--panel-2);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:.82rem;cursor:pointer;min-height:34px}.pp-act:disabled{opacity:.45;cursor:not-allowed}.pp-act.is-primary{background:var(--gold);color:var(--accent-ink);border-color:var(--gold);font-weight:700}.pp-act:not(:disabled):hover{border-color:var(--gold)}.pp-act small{opacity:.8}
+.pp-lists-head{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}.pp-lists-head h2{margin:2px 0}
+.pp-ballots{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));margin-top:12px}
+.pp-ballot ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}.pp-ballot li{display:grid;grid-template-columns:2em 1fr auto auto;gap:8px;align-items:center;font-size:.85rem;padding:5px 8px;border-radius:8px;background:rgba(240,235,223,.06)}.pp-ballot li.is-player{background:var(--accent-soft);font-weight:600}.pp-ballot li small{opacity:.65}.pp-move{display:flex;gap:4px}.pp-move .pp-act{padding:2px 8px;min-height:28px}
+.pp-track{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.pp-track li{display:grid;gap:3px;justify-items:center;font-size:.7rem;opacity:.5}.pp-track li i{width:100%;height:5px;border-radius:99px;background:rgba(240,235,223,.16)}.pp-track li.is-done{opacity:.85}.pp-track li.is-done i{background:var(--good)}.pp-track li.is-now{opacity:1;font-weight:700}.pp-track li.is-now i{background:var(--teal-soft)}
+.pp-law.has-issue{border-color:var(--critical)}.pp-stage{margin:0;font-size:.85rem}.pp-badge{font-size:.7rem;background:var(--gold);color:var(--accent-ink);border-radius:99px;padding:2px 8px;justify-self:start}
+.pp-verdicts{list-style:none;margin:0;padding:0;display:grid;gap:6px}.pp-verdicts li{display:grid;grid-template-columns:1fr auto auto;gap:12px;padding:8px 12px;border-radius:10px;background:rgba(240,235,223,.06)}.pp-verdicts .is-riuscita{border-left:4px solid var(--good)}.pp-verdicts .is-mista{border-left:4px solid var(--warning)}.pp-verdicts .is-fallita{border-left:4px solid var(--critical)}
+.pp-life-meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.pp-life-meter{border-radius:14px;padding:14px;background:rgba(240,235,223,.06);display:grid;gap:6px}.pp-life-meter b{font-size:1.8rem;line-height:1}.pp-life-meter span{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;opacity:.7}
+.pp-life-off{max-width:560px;display:grid;gap:12px}.pp-log{margin:0;padding-left:18px;font-size:.85rem}
+
+/* ---- Test Lab: console e situazioni pronte ---- */
+.lab-console { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.lab-read { display: grid; gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.lab-read span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); } .lab-read b { font: 700 clamp(14px, 1.3vw, 18px)/1.1 Manrope, sans-serif; color: var(--ink-hi); font-variant-numeric: tabular-nums; }
+.lab-recipes { display: grid; gap: 10px; } .lab-recipes-head h2 { margin: 2px 0 0; font: 700 18px/1.2 Manrope, sans-serif; color: var(--ink-hi); }
+.lab-tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.lab-tile { display: grid; gap: 6px; text-align: left; padding: 12px 14px; border: 1px solid var(--line-strong); border-left: 5px solid var(--gold); border-radius: 12px; background: linear-gradient(120deg, rgba(240,207,133,.10), var(--panel) 60%); color: var(--ink); font: inherit; cursor: pointer; min-height: 44px; }
+.lab-tile, .lab-tile * { font-family: var(--font-ui); } .lab-read b { white-space: nowrap; } .lab-tile strong { font: 700 15px/1.2 Manrope, sans-serif; color: var(--ink-hi); } .lab-tile span { font-size: 12.5px; color: var(--ink-2); } .lab-tile em { font-style: normal; font-size: 12px; color: var(--gold); }
+.lab-tile:hover:not(:disabled) { border-color: var(--gold); transform: translateY(-1px); } .lab-tile:disabled { opacity: .55; cursor: not-allowed; border-left-color: var(--line-strong); } .lab-tile:disabled em { color: var(--ink-3); }
+.lab-tile[data-lab-cmd="preset-revolution"], .lab-tile[data-lab-cmd="preset-coup"] { border-left-color: var(--critical); } .lab-tile[data-lab-cmd="preset-national-protests"], .lab-tile[data-lab-cmd="preset-regime-crisis"] { border-left-color: var(--terracotta); } .lab-tile[data-lab-cmd="preset-economic-crisis"] { border-left-color: var(--warning); }
+.lab-card[data-lab-cat="regime"] { border-top: 3px solid var(--terracotta); } .lab-card[data-lab-cat="proteste"] { border-top: 3px solid var(--critical); } .lab-card[data-lab-cat="governo"] { border-top: 3px solid var(--teal-soft); } .lab-card[data-lab-cat="elezioni"] { border-top: 3px solid var(--gold); } .lab-card[data-lab-cat="societa"] { border-top: 3px solid var(--good); } .lab-card[data-lab-cat="negozio"] { border-top: 3px solid var(--sage); }
+@media (prefers-reduced-motion: reduce) { .lab-tile { transition: none; transform: none !important; } }

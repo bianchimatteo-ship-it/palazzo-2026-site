@@ -25,6 +25,22 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, versi
       scan(`regime/${scenario}/${kind}`, await evaluate(COLLECT));
     }
   }
+  // the setting of the alternative careers in English: the Home with the regime band, the activities of the form of State, the events of its agenda and the steps of its tutorial
+  for (const scenario of ['monarchia-assoluta', 'dittatura', 'crisi-di-regime']) {
+    await createCareerInPage({ evaluate, version }, { weeks: 6, draft: { gameMode: 'sandbox', modeFamily: 'alternativa', scenario } });
+    await openCareer({ evaluate, goto, waitFor: wait });
+    await evaluate(`document.querySelector('[data-news-popup-close]')?.click(); (async () => { const { store } = await import('/src/core/store.js?v=${version}'); store.navigate('panoramica'); })(); true`);
+    await wait(() => evaluate('Boolean(document.querySelector(".hqc-foldwrap-regime"))'), 15000); await pause(300);
+    scan(`home/${scenario}`, await evaluate(COLLECT));
+    // an event of the scenario in the agenda (as the week brings it): raised from the catalogue of the form
+    const forms = { 'monarchia-assoluta': 'corte-scandalo-reale', dittatura: 'regime-epurazione-voci', 'crisi-di-regime': 'crisi-ultimatum-comandi' };
+    await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const { REGIME_EVENTS } = await import('/src/data/simulation/regime-events.js?v=${version}'); const t = REGIME_EVENTS.find(item => item.id === ${JSON.stringify(forms[scenario])}); const save = JSON.parse(store.exportSave()); save.game.inbox.push({ id: 'prova-regime', kind: 'evento', templateId: t.id, title: t.title, body: t.body, params: {}, choices: t.choices.map(c => ({ id: c.id, label: c.label, cost: c.cost ?? null, requires: null })), defaultChoice: t.defaultChoice, week: save.game.week.index, day: 1, source: 'simulation' }); store.loadGame(JSON.stringify(save), 'x', { exact: true }); store.navigate('panoramica'); return true; })()`);
+    await pause(500); scan(`agenda/${scenario}`, await evaluate(COLLECT));
+    await evaluate(`localStorage.setItem('politicando.tutorial.v1', JSON.stringify({ status: 'active', step: 6, expanded: true })); (async () => { const { store } = await import('/src/core/store.js?v=${version}'); store.navigate('regime'); })(); true`);
+    await pause(500);
+    for (const step of [6, 7, 9]) { await evaluate(`localStorage.setItem('politicando.tutorial.v1', JSON.stringify({ status: 'active', step: ${step}, expanded: true })); (async () => { const { store } = await import('/src/core/store.js?v=${version}'); store.navigate('regime'); store.navigate('societa'); store.navigate('regime'); })(); true`); await pause(400); scan(`tutorial/${scenario}/${step}`, await evaluate(COLLECT)); }
+    await evaluate(`localStorage.removeItem('politicando.tutorial.v1'); true`);
+  }
   // the civic layer: classic career, every decision kind and every group stance, both pages
   await createCareerInPage({ evaluate, version }, { weeks: 12 });
   await openCareer({ evaluate, goto, waitFor: wait });
@@ -36,6 +52,14 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, versi
   await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); store.navigate('cruscotto'); return true; })()`);
   await wait(() => evaluate('Boolean(document.querySelector(".cv-ticker"))'), 15000); await pause(250);
   scan('cruscotto', await evaluate(COLLECT));
+  // people, lists, the life of the laws and the optional personal life (a long career so that the three have content)
+  await createCareerInPage({ evaluate, version }, { weeks: 70 });
+  await openCareer({ evaluate, goto, waitFor: wait });
+  for (const [page, prep, ready] of [['persone', `store.composeList(); store.personAct(store.peopleView().people[0].id, 'sostieni');`, '.pp-grid'], ['attuazione', '', '.pp-laws'], ['vita', `store.personalToggle(true); store.personalAct('riposo');`, '.pp-life-meters'], ['vita', `store.personalToggle(false);`, '.pp-life-off']]) {
+    await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); ${prep} store.navigate('${page}'); return true; })()`);
+    await wait(() => evaluate(`Boolean(document.querySelector('${ready}'))`), 15000); await pause(250);
+    scan(`${page}/${ready}`, await evaluate(COLLECT));
+  }
   for (const kind of ['incoronazione', 'successione', 'discorso', 'colpo-di-stato', 'ripristino', 'transizione', 'proteste', 'cerimonia']) {
     await evaluate(`(async () => { const d = globalThis.__politicandoDirector; const { sequenceForRegimeScene } = await import('/src/core/director.js?v=${version}'); d.open(sequenceForRegimeScene({ kind: ${JSON.stringify(kind)}, date: '2030-01-01', title: 'Scena' }, { head: 'Carlo Alberto' }), { studio: false, autoplay: false }); return true; })()`);
     await wait(() => evaluate('Boolean(document.querySelector(".dir-host .st-svg"))'), 8000); await pause(200);

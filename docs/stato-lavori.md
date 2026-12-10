@@ -219,3 +219,9 @@ Dettaglio per area, con la distinzione codice / test automatici / browser / disp
 
 ### Secondo ciclo (10 dicembre 2026): navigazione, ruoli, società e regime
 Barra delle sottopagine su una sola riga e scorrevole su ogni dispositivo; catalogo delle attività per ruolo (classificazione centrale delle capacità, 12 attività nuove con scena); Società e istituzioni come centro operativo (15 azioni); Cruscotto integrato nella Home; Regime diverso per scenario con 20 azioni e il colpo di Stato giocabile; nomi delle istituzioni coerenti con il regime; neve ridotta. Non fatto: lingue FR/ES/RU, backlog del Master Evolution, filtro per ruolo di eventi/agenda/notifiche, adattamento di tutorial e cronaca alle modalità. Dettagli in `docs/roadmap-evoluzione-non-multiplayer.md`.
+
+### Terzo ciclo (10 dicembre 2026): ruoli, regimi, persone, leggi, vita personale, Test Lab
+Completati: filtro degli eventi per cariche effettivamente ricoperte (`EVENT_CAPS`, `eventRelevant`); capacità e 10 attività dei regimi; 18 eventi di regime che muovono gli indicatori; fascia «Regime» nella Home e tutorial dedicato; persone con memoria e ambizioni (`people-engine.js`) e liste automatiche (`composeList`); ciclo delle leggi dopo il voto (`law-cycle-engine.js`); vita personale facoltativa (`personal-engine.js`); Test Lab con 51 comandi, console degli indicatori e tessere delle situazioni pronte; pagine «Persone e liste», «Attuazione», «Vita personale»; inglese di tutto il nuovo (`check-evolution-i18n`).
+Parziali: modalità alternative (Home, agenda e notizie ancora in parte repubblicane), scenari personalizzati (solo Test Lab), tutorial classico, grafica delle pagine esistenti.
+Non iniziati: FR/ES/RU (non abilitate), ampliamento della diplomazia europea, multiplayer (escluso).
+

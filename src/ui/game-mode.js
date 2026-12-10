@@ -1,4 +1,5 @@
 import { renderConsequencesSummary } from './civic-view.js?v=20261207-2';
+import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261207-2';
 import { ringRow, ringTone } from './rings.js?v=20261207-2';
 import { invitedShows } from '../core/scene-engine.js?v=20261207-2';
 import { voteCatalog } from '../core/vote-engine.js?v=20261207-2';
@@ -714,6 +715,7 @@ export function renderHeadquarters(state, options = {}) {
     ${floorBand(openVotesOf(state), id => state.game.flags?.floorMode?.id === id ? state.game.flags.floorMode.mode : null)}
     ${liveVoteBand(state)}
     ${resourcesBar(state, gc)}
+    ${regimeBand(state)}
     ${prioritiesBand(state, gc, expanded)}
     ${crisisTopicsBand(state)}
     <div class="hqc-board hqc-board-act">
@@ -730,6 +732,19 @@ export function renderHeadquarters(state, options = {}) {
     ${homeFold('notizie', { kicker: 'LA POLITICA 24 · SIMULATA', title: 'Dalla redazione', icon: 'news' }, articles)}
     ${detailsBlock(state, gc, { ...options, status, secondary })}
     <footer class="home-footer"><span>POLITICANDO 2026</span><span>Persone e dati istituzionali reali restano in sola lettura (dati verificati); carriera, cittadini, territori, economia, media e relazioni sono simulati.</span></footer></div>`;
+}
+
+// The Home of an alternative career: the regime is the setting, so its state, the open decision and the next move come first (the classic modes have none of this).
+function regimeBand(state) {
+  if (!state.regime) return '';
+  const view = regimeViewOf(state.regime, { capital: state.game?.resources?.politicalCapital ?? 0 });
+  if (!view) return '';
+  const meter = id => view.meters.find(item => item.id === id);
+  const bar = item => item ? `<li class="rgh-meter" data-good="${item.good}"><span>${esc(item.label)}</span><i style="--w:${Math.max(0, Math.min(100, item.value))}%"></i><b>${item.value}</b></li>` : '';
+  const next = (view.actions ?? []).find(item => item.available);
+  const alert = view.coup ? `<p class="rgh-alert" role="status">${glyph('alert', 16)}<span>Si prepara un colpo di Stato: gli appoggi ai congiurati sono al <b>${view.coup.support}</b>%.</span></p>` : view.decision ? `<p class="rgh-alert" role="status">${glyph('alert', 16)}<span><b>${esc(view.decision.title)}</b>: <b>${view.decision.weeksLeft}</b> settimane per decidere.</span></p>` : '';
+  const body = `<div class="rgh"><p class="rgh-head"><strong>${esc(view.scenario ?? view.form)}</strong>${view.head ? ` <span>·</span> <span>${esc(view.head.title)}</span> <b>${esc(view.head.name)}</b>` : ''}</p>${alert}<ul class="rgh-meters">${['legitimacy', 'stability', 'loyalty', 'dissent'].map(id => bar(meter(id))).join('')}</ul><p class="rgh-next">${next ? `Prossima mossa possibile: <b>${esc(next.label)}</b>.` : 'Nessuna mossa del regime disponibile ora.'} <button class="secondary-button" data-nav="regime">Apri il Regime ${arrow}</button></p></div>`;
+  return homeFold('regime', { kicker: `${esc(view.scenario ?? 'REGIME').toUpperCase()}`, title: 'Il regime questa settimana', icon: 'crown', summary: view.ended ? 'concluso' : '', start: 'open' }, body, { className: 'hqc-foldwrap-regime' });
 }
 
 // Pieces of the headquarters reused by the redesigned sections (Carriera, Partito, Agenda).

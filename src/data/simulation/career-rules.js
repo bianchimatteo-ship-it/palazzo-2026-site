@@ -111,7 +111,18 @@ const BASE_ACTIVITIES = [
   { id: 'gestione-ministero', category: 'parlamento', label: 'Gestione del ministero', detail: 'Riunioni con il gabinetto e con i direttori generali: i dossier del ministero avanzano.', cost: { ap: 2 }, effects: { stats: { influence: 1, reputation: 0.8, experience: 1.4 } } },
   { id: 'incontro-dirigenti', category: 'relazioni', label: 'Incontro con dirigenti e tecnici', detail: 'Uffici, enti vigilati e tecnici: attuare le politiche richiede di sapere dove si inceppano.', cost: { ap: 1 }, effects: { stats: { reputation: 0.8, experience: 1 }, relations: { business: 1.5 } } },
   { id: 'plenaria-europea', category: 'parlamento', label: 'Sessione plenaria', detail: 'Voti, interventi e rapporti con i gruppi e le delegazioni degli altri Paesi.', cost: { ap: 2 }, effects: { stats: { experience: 1.4, influence: 0.8, notoriety: 0.4 } } },
-  { id: 'organizza-impegni', category: 'risorse', label: 'Organizzazione degli impegni', detail: 'Rimetti in ordine agenda, collaboratori e priorità: la settimana rende di più.', cost: { ap: 1 }, effects: { prep: 2, stats: { experience: 0.4 } }, weekly: 1 }
+  { id: 'organizza-impegni', category: 'risorse', label: 'Organizzazione degli impegni', detail: 'Rimetti in ordine agenda, collaboratori e priorità: la settimana rende di più.', cost: { ap: 1 }, effects: { prep: 2, stats: { experience: 0.4 } }, weekly: 1 },
+  // The activities of the alternative scenarios (the regime is the setting of the career): each belongs to a form of State and is NOT in the catalogue of the classic modes. `effects.regime` moves the meters of the regime.
+  { id: 'udienza-sovrano', category: 'relazioni', label: 'Udienza dal Sovrano', detail: 'Sei ricevuto a Corte: porti un dossier, ascolti il Sovrano e ti giochi la fiducia dei consiglieri della Corona.', cost: { ap: 1, capital: 1 }, effects: { stats: { influence: 1, reputation: 0.4 }, regime: { legitimacy: 1 } }, risk: { chance: 0.12, label: 'Un consigliere di corte ti fa sembrare un intrigante', effects: { stats: { reputation: -0.8 }, regime: { stability: -1 } } } },
+  { id: 'cerimonia-di-corte', category: 'media', label: 'Cerimonia di corte', detail: 'Una cerimonia pubblica con la famiglia reale: la Corona si mostra e tu con lei, tra decoro e distanza dai cittadini.', cost: { ap: 1 }, effects: { stats: { notoriety: 1.2, popularity: 0.3 }, regime: { legitimacy: 1.2, dissent: 0.4 } } },
+  { id: 'consiglio-della-corona', category: 'parlamento', label: 'Consiglio della Corona', detail: 'Il Sovrano riunisce i consiglieri: nomine, decreti e successione si decidono qui, e conta chi parla per primo.', cost: { ap: 2, capital: 1 }, effects: { stats: { influence: 1.4, experience: 1 }, regime: { stability: 1.5, loyalty: 1 } } },
+  { id: 'rapporto-apparato', category: 'relazioni', label: 'Rapporto con l’apparato', detail: 'Incontri riservati con i vertici di forze armate, polizia e amministrazione: la fedeltà si coltiva, o si compra.', cost: { ap: 1, capital: 1 }, effects: { stats: { influence: 1.2 }, regime: { loyalty: 2, resentment: 0.5 } }, risk: { chance: 0.15, label: 'Un ufficiale racconta troppo e la voce corre', effects: { regime: { loyalty: -1.5 }, stats: { reputation: -0.6 } } } },
+  { id: 'comizio-di-regime', category: 'media', label: 'Adunata o comizio del regime', detail: 'Una piazza organizzata, parole d’ordine e bandiere: il consenso si mette in scena e il silenzio degli altri pesa.', cost: { ap: 1 }, effects: { stats: { popularity: 0.6, notoriety: 1 }, regime: { legitimacy: 1.5, dissent: 0.6, repression: 0.4 } } },
+  { id: 'tavolo-opposizione-tollerata', category: 'relazioni', label: 'Contatto con l’opposizione tollerata', detail: 'Un incontro discreto con chi il regime tollera: ascoltare allenta la tensione, ma qualcuno ti accuserà di debolezza.', cost: { ap: 1, capital: 1 }, effects: { stats: { reputation: 0.6, influence: 0.6 }, regime: { dissent: -1.5, opposition: -0.6, loyalty: -0.4 } } },
+  { id: 'sondaggio-clima', category: 'media', label: 'Rapporto riservato sul clima del Paese', detail: 'Gli uffici ti portano il polso vero del Paese, non quello dei giornali: sai dove cresce il dissenso e dove regge la lealtà.', cost: { ap: 1 }, effects: { stats: { experience: 1.2, influence: 0.5 }, regime: { resentment: -0.8 } } },
+  { id: 'contatto-ufficiali', category: 'relazioni', label: 'Sondaggio tra gli ufficiali', detail: 'In una repubblica sotto pressione sondi i comandi: chi è fedele alle istituzioni, chi aspetta, chi trama.', cost: { ap: 1, capital: 1 }, effects: { stats: { influence: 1, experience: 0.8 }, regime: { loyalty: 1, opposition: -0.4 } }, risk: { chance: 0.18, label: 'Il contatto trapela e viene letto come un’ingerenza', effects: { stats: { reputation: -1 }, regime: { stability: -1.5 } } } },
+  { id: 'garanti-costituzione', category: 'relazioni', label: 'Incontro con i garanti della Costituzione', detail: 'Giuristi, magistrati e istituzioni di garanzia: la legalità è il tuo scudo quando la piazza e i comandi spingono.', cost: { ap: 1, capital: 1 }, effects: { stats: { reputation: 1, influence: 0.8 }, regime: { legitimacy: 1.5, stability: 0.8 } } },
+  { id: 'appello-alla-piazza', category: 'media', label: 'Appello alla piazza e al Paese', detail: 'Parli ai cittadini sopra le teste dei palazzi: la piazza risponde, ma la tensione sale per tutti.', cost: { ap: 1 }, effects: { stats: { popularity: 1, notoriety: 1.2 }, regime: { dissent: 0.8, legitimacy: 0.6, stability: -0.6 } } },
 ]
 
 // ---------- who an activity is for ----------
@@ -126,7 +137,31 @@ export const ROLE_CAPABILITIES = Object.freeze({
   sottosegretario: ['government'], ministro: ['government', 'minister'], vicepremier: ['government', 'minister', 'deputy-premier'], premier: ['government', 'minister', 'premier'],
   segretario: ['party', 'party-exec', 'party-regional', 'party-national', 'secretary'], 'presidente-repubblica': ['president']
 });
+// WHO AN EVENT IS FOR (the same classification as the activities, one place): events whose own condition (`when`) is not enough to keep them to the right office. The list is the capabilities
+// of ROLE_CAPABILITIES, any-of; an event not named here is for whoever its own condition lets in (a seat, a council, a party role, a territory, a degree of fame). The agenda, the draws, the
+// queued follow-ups and the invitations all ask `eventRelevant` (career-engine): a councillor does not get what belongs to the national Government, and the other way round.
+const NATIONAL = ['parliament', 'government', 'minister', 'premier', 'europarl', 'party-national'];
+const TERRITORIAL_HEADS = ['head', 'regional', 'provincial'];
+export const EVENT_CAPS = Object.freeze({
+  // national matters (the Government, the Houses, the budget, Europe)
+  'crisi-energetica': [...NATIONAL, ...TERRITORIAL_HEADS], 'ondata-sbarchi': [...NATIONAL, ...TERRITORIAL_HEADS, 'mayor'], 'attacco-informatico': [...NATIONAL, ...TERRITORIAL_HEADS, 'mayor'],
+  'vertice-maggioranza': NATIONAL, 'rimpasto-voci': NATIONAL, 'decreto-contestato': NATIONAL, 'governo-cala': NATIONAL, 'lettera-europa': [...NATIONAL, 'secretary'],
+  'banca-territorio': [...NATIONAL, ...TERRITORIAL_HEADS, 'mayor', 'assessor'], 'costo-vita': [...NATIONAL, ...TERRITORIAL_HEADS, 'mayor', 'assessor', 'council', 'party'],
+  'tensione-maggioranza': NATIONAL, 'franchi-tiratori': NATIONAL, 'tiratore-sospetto': NATIONAL,
+  // the party: its organs belong to those who have a party role
+  'donatore-partito': ['party-exec', 'secretary'], 'scuola-quadri': ['party-exec', 'secretary'], 'direzione-convocata': ['party-national', 'secretary'],
+  'tavolo-coalizione': ['secretary'], 'responsabili-liste': ['secretary'], 'corteggiamento-poli': ['secretary'], 'fronda-parlamentari': ['secretary'], 'sfiducia-interna': ['secretary'],
+  // the national media and the opportunities that suppose a national profile are decided by fame, not by office (their own condition): nothing to add
+  // local matters: only those who answer for a territory
+  'consiglio-turbolento': ['council'], 'ambulanti-protesta': ['municipal'], 'festa-patronale': ['municipal'], 'giunta-spaccata': ['mayor'], 'ordinanza-tar': ['mayor'],
+  'delega-sotto-attacco': ['assessor'], 'delega-risultato': ['assessor'], 'bilancio-comunale': ['municipal'], 'inchiesta-appalti': ['mayor', 'regional', 'head']
+});
+// Events of the free democratic competition (elections, polls, currents, the parliamentary game) that do not exist in the regimes that abolished it: not drawn there.
+const NO_COMPETITION_EVENTS = ['monarchia-assoluta', 'dittatura', 'regime-autoritario', 'giunta-militare'];
+const EVENT_NOT_IN_LIST = ['elezioni-alleanze', 'candidato-civico', 'civico-in-lista', 'sondaggio-riservato', 'concorrente-interno', 'appello-al-voto', 'volontari-bussano', 'responsabili-liste', 'correnti-liste', 'corteggiamento-poli', 'sotto-soglia', 'exploit-sondaggi', 'crollo-sondaggi', 'tessere-record', 'tessere-gonfiate', 'cena-corrente', 'question-time', 'pranzo-capogruppo', 'lobby-incontro', 'lobby-richiesta', 'petizione-aula', 'audizioni', 'emendamento-notturno', 'emendamento-sociale', 'commissione-inchiesta', 'ostruzionismo', 'fiducia-dissenso', 'franchi-tiratori', 'tensione-maggioranza', 'decreto', 'contromanovra', 'corteggiamento', 'fiducia-territorio', 'vertice-maggioranza', 'governo-cala', 'tiratore-sospetto', 'frattura-alleanza', 'patto-competenze'];
+export const EVENT_NOT_IN_FORMS = Object.freeze(Object.fromEntries(EVENT_NOT_IN_LIST.map(id => [id, NO_COMPETITION_EVENTS])));
 export const ROLE_LABELS = Object.freeze({
+  'regime-monarchy': 'Una monarchia', 'regime-authoritarian': 'Un regime autoritario', 'regime-crisis': 'Una repubblica in crisi',
   member: 'Iscritto a un partito', founder: 'Fondatore di un partito', 'party-exec': 'Dirigente di partito', secretary: 'Segretario di partito', council: 'Consigliere', municipal: 'Amministratore comunale', mayor: 'Sindaco', assessor: 'Assessore',
   provincial: 'Amministratore provinciale', regional: 'Amministratore regionale', parliament: 'Parlamentare', 'group-leader': 'Capogruppo', minister: 'Ministro', premier: 'Presidente del Consiglio', europarl: 'Deputato europeo', president: 'Presidente della Repubblica', head: 'Sindaco o presidente di Provincia o Regione', 'party-regional': 'Dirigente regionale o nazionale di partito', 'party-national': 'Dirigente nazionale di partito', party: 'Iscritto a un partito'
 });
@@ -141,14 +176,25 @@ const ACTIVITY_CAPS = Object.freeze({
   'consiglio-ministri': ['premier'], 'cabina-regia-opere': ['premier'], 'tavolo-parti-sociali': ['premier'], 'conferenza-stampa-governo': ['premier'], 'verifica-programma': ['premier'],
   'relazione-commissione-ue': ['europarl'], 'intergruppo-europeo': ['europarl'], 'bando-europeo-territorio': ['europarl'], 'delegazione-bruxelles': ['europarl'], 'plenaria-europea': ['europarl'],
   'commissione-consiliare': ['council'], 'mozione-consiliare': ['council'], 'controllo-servizi-comunali': ['municipal'], 'incontro-quartieri': ['municipal'], 'consultazione-popolazione': ['mayor'],
+  // the alternative scenarios: the form of State the career lives in (not for the classic modes)
+  'udienza-sovrano': ['regime-monarchy'], 'cerimonia-di-corte': ['regime-monarchy'], 'consiglio-della-corona': ['regime-monarchy'],
+  'rapporto-apparato': ['regime-authoritarian'], 'comizio-di-regime': ['regime-authoritarian'], 'tavolo-opposizione-tollerata': ['regime-authoritarian', 'regime-monarchy'], 'sondaggio-clima': ['regime-authoritarian', 'regime-monarchy'],
+  'contatto-ufficiali': ['regime-crisis'], 'garanti-costituzione': ['regime-crisis'], 'appello-alla-piazza': ['regime-crisis', 'regime-authoritarian'],
   'seduta-consiglio-provinciale': ['provincial'], 'seduta-consiglio-regionale': ['regional'], 'riunione-gruppo': ['parliament'], 'gestione-ministero': ['minister'], 'incontro-dirigenti': ['minister', 'head', 'assessor']
 });
 // the level of the institution the activity belongs to (for the catalogue and the tests): none = every level
 const LEVEL_OF_CAP = Object.freeze({ municipal: 'comunale', council: null, mayor: 'comunale', assessor: null, head: null, provincial: 'provinciale', regional: 'regionale', parliament: 'nazionale', 'group-leader': 'nazionale', minister: 'nazionale', premier: 'nazionale', europarl: 'europeo', president: 'nazionale' });
+// Activities of the free democratic competition that make no sense where there is no competition: not in the catalogue of the alternative regimes that abolished it (the form of State of the career).
+const NO_COMPETITION = ['monarchia-assoluta', 'dittatura', 'regime-autoritario', 'giunta-militare'];
+const NOT_IN_FORMS = Object.freeze({
+  'campagna-partito': NO_COMPETITION, 'selezione-candidati': NO_COMPETITION, tesseramento: ['monarchia-assoluta', 'dittatura'], corrente: ['monarchia-assoluta', 'dittatura'], leadership: ['monarchia-assoluta', 'dittatura'],
+  'mediazione-correnti': ['monarchia-assoluta', 'dittatura'], 'question-time': ['monarchia-assoluta', 'dittatura'], interrogazione: ['monarchia-assoluta', 'dittatura'], 'vertice-maggioranza': ['monarchia-assoluta', 'dittatura'],
+  'conferenza-stampa-governo': ['dittatura'], 'tavolo-parti-sociali': ['dittatura', 'monarchia-assoluta']
+});
 export const WEEKLY_ACTIVITIES = Object.freeze(BASE_ACTIVITIES.map(activity => {
   const caps = ACTIVITY_CAPS[activity.id] ?? [];
   const levels = [...new Set(caps.map(cap => LEVEL_OF_CAP[cap]).filter(Boolean))];
-  return Object.freeze({ ...activity, meta: Object.freeze({ caps: Object.freeze(caps), levels: Object.freeze(levels), common: caps.length === 0 }) });
+  return Object.freeze({ ...activity, meta: Object.freeze({ caps: Object.freeze(caps), levels: Object.freeze(levels), common: caps.length === 0, notIn: Object.freeze(NOT_IN_FORMS[activity.id] ?? []) }) });
 }));
 
 export const RELATION_TEMPLATES = Object.freeze([

@@ -1,0 +1,42 @@
+// Three pages on what lives around the player, each drawn for what it is: «Persone e liste» is the party's roster (cards with ambition track, bond, grievance and memory; the lists composed for an election as a
+// numbered ballot); «Attuazione delle leggi» is a pipeline board (each law on its four stations, from promulgation to the verdict); «Vita personale» is a quiet home page (optional: a switch, four gauges, the evening
+// choices and the life events). Nothing here computes: it draws peopleView / lawCycleView / personalView.
+import { esc } from './charts.js?v=20261207-2';
+
+const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
+const gauge = (value, tone = '') => `<span class="pp-gauge ${tone}" role="img" aria-label="${Math.round(value)} su 100"><i data-grow style="width:${clamp(value)}%"></i></span>`;
+const button = (attr, value, action) => `<button type="button" class="pp-act" ${attr}="${esc(value)}"${action.available ? '' : ' disabled'}${action.reason ? ` title="${esc(action.reason)}"` : ''}>${esc(action.label)}${action.cost ? ` <small>${action.cost} CP</small>` : ''}</button>`;
+
+export function renderPeoplePage(state, view, lists) {
+  if (!view) return `<section class="pp-empty"><p>Le persone del partito compaiono con la prima settimana di gioco.</p></section>`;
+  const cards = view.people.map(person => `<article class="pp-card pp-role-${esc(person.role)}" data-person="${esc(person.id)}">
+    <header><span class="pp-role">${esc(person.roleLabel)}</span><h3>${esc(person.name)}</h3><p>${esc(person.post)} · ${person.age} anni</p></header>
+    <p class="pp-ambition"><span>Ambizione</span> ${esc(person.ambition)}</p>${gauge(person.progress, 'is-progress')}
+    <dl class="pp-meters"><div><dt>Legame</dt><dd>${gauge(person.bond)}<b>${person.bond}</b></dd></div><div><dt>Rancore</dt><dd>${gauge(person.grievance, 'is-bad')}<b>${person.grievance}</b></dd></div><div><dt>Popolarità</dt><dd>${gauge(person.popularity)}<b>${person.popularity}</b></dd></div></dl>
+    ${person.memory.length ? `<ul class="pp-memory">${person.memory.map(item => `<li class="is-${esc(item.tone)}">${esc(item.text)}</li>`).join('')}</ul>` : '<p class="pp-quiet">Non ricorda ancora nulla di te.</p>'}
+    <div class="pp-actions">${person.actions.map(action => button('data-person-act', `${person.id}|${action.id}`, action)).join('')}</div></article>`).join('');
+  const ballot = (type, list) => `<article class="pp-ballot" data-list="${esc(type)}"><header><h4>Lista ${esc(type)}</h4><p>${list.playerPosition ? `Il tuo posto: ${list.playerPosition}` : 'Non sei in lista'}${list.edited ? ' · modificata dal segretario' : ''}</p></header><ol>${list.entries.map(entry => `<li class="${entry.player ? 'is-player' : ''}"><b>${entry.position}</b><span>${esc(entry.name)}</span><small>${esc(entry.why)}</small>${list.canEdit ? `<span class="pp-move"><button type="button" class="pp-act" data-list-move="${esc(type)}|${esc(entry.personId)}|su" aria-label="Sposta su ${esc(entry.name)}">↑</button><button type="button" class="pp-act" data-list-move="${esc(type)}|${esc(entry.personId)}|giu" aria-label="Sposta giù ${esc(entry.name)}">↓</button></span>` : ''}</li>`).join('')}</ol></article>`;
+  const ballots = Object.entries(lists?.lists ?? {}).map(([type, list]) => ballot(type, { ...list, canEdit: lists.canEdit })).join('');
+  return `<div class="pp-page"><section class="pp-lists" aria-labelledby="pp-lists-t"><div class="pp-lists-head"><div><span class="section-kicker">LISTE ELETTORALI</span><h2 id="pp-lists-t">Come il partito compone le liste</h2><p>Le ambizioni, il legame con la dirigenza, la popolarità e il peso di ciascuno decidono l’ordine; il tuo posto in lista nasce da qui.</p></div><button type="button" class="pp-act is-primary" data-list-compose>Componi la lista per la prossima elezione</button></div>${ballots ? `<div class="pp-ballots">${ballots}</div>` : '<p class="pp-quiet">Nessuna lista ancora composta.</p>'}</section>
+  <section aria-labelledby="pp-roster-t"><span class="section-kicker">I POLITICI DEL PARTITO</span><h2 id="pp-roster-t">Persone con una storia</h2><div class="pp-grid">${cards}</div></section>
+  ${view.log.length ? `<section><span class="section-kicker">NOVITÀ</span><ul class="pp-log">${view.log.map(item => `<li>${esc(item.text)}</li>`).join('')}</ul></section>` : ''}</div>`;
+}
+
+export function renderLawCyclePage(state, view) {
+  const board = view.items.length ? view.items.map(item => `<article class="pp-law${item.issue ? ' has-issue' : ''}" data-law-cycle="${esc(item.lawId)}"><header><span class="pp-role">${esc(item.category)}</span><h3>${esc(item.title)}</h3>${item.player ? '<span class="pp-badge">La tua legge</span>' : ''}</header>
+    <ol class="pp-track" aria-label="Fasi della legge">${['Promulgazione', 'Decreti', 'Attuazione', 'Risultati'].map((label, index) => `<li class="${index + 1 < item.step ? 'is-done' : index + 1 === item.step ? 'is-now' : ''}"><i></i><span>${label}</span></li>`).join('')}</ol>
+    <p class="pp-stage"><span>${esc(item.stageLabel)}</span>${item.issue ? ' · <b>decreti fermi nei ministeri</b>' : ''}</p>${gauge(item.efficacy, 'is-progress')}<small>Efficacia attesa ${item.efficacy}%</small>
+    ${item.log.length ? `<ul class="pp-memory">${item.log.map(entry => `<li>${esc(entry.text)}</li>`).join('')}</ul>` : ''}
+    <div class="pp-actions">${item.actions.map(action => button('data-lawcycle-act', `${item.lawId}|${action.id}`, action)).join('')}</div></article>`).join('') : '<p class="pp-quiet">Nessuna legge in attuazione: quando il Parlamento ne approva una, la segui qui fino ai risultati.</p>';
+  const done = view.done.length ? `<ul class="pp-verdicts">${view.done.map(item => `<li class="is-${esc(item.outcome.verdict)}"><b>${esc(item.title)}</b><span>${item.outcome.verdict === 'riuscita' ? 'Ha funzionato' : item.outcome.verdict === 'mista' ? 'Risultati misti' : 'Non ha funzionato'}</span><small>Punteggio ${item.outcome.score}</small></li>`).join('')}</ul>` : '<p class="pp-quiet">Nessun verdetto ancora.</p>';
+  return `<div class="pp-page"><section><span class="section-kicker">DALL’APPROVAZIONE AI RISULTATI</span><h2>Leggi in attuazione</h2><div class="pp-grid pp-laws">${board}</div></section><section><span class="section-kicker">VERDETTI</span><h2>Che cosa hanno prodotto</h2>${done}</section></div>`;
+}
+
+export function renderLifePage(state, view) {
+  if (!view || !view.enabled) return `<div class="pp-page pp-life"><section class="pp-life-off"><span class="section-kicker">FACOLTATIVA</span><h2>La vita personale è spenta</h2><p>Se la accendi, la carriera ha anche una famiglia, la salute, lo stress e gli amici: il lavoro li consuma, il tempo che dedichi loro li restituisce, e ogni tanto la vita chiede una scelta. Puoi spegnerla quando vuoi.</p><button type="button" class="pp-act is-primary" data-life-toggle="on">Accendi la vita personale</button></section></div>`;
+  const pending = view.pending ? `<section class="cv-dispatch pp-life-event" aria-labelledby="pp-ev"><span class="section-kicker">UNA SCELTA</span><h3 id="pp-ev">${esc(view.pending.title)}</h3><p>${esc(view.pending.body)}</p><div class="pp-actions">${view.pending.choices.map(choice => `<button type="button" class="pp-act" data-life-decide="${esc(choice.id)}">${esc(choice.label)}</button>`).join('')}</div></section>` : '';
+  return `<div class="pp-page pp-life">${pending}<section><span class="section-kicker">COME STAI</span><div class="pp-life-meters">${view.meters.map(meter => `<div class="pp-life-meter is-${esc(meter.id)}"><span>${esc(meter.label)}</span><b>${meter.value}</b>${gauge(meter.value, meter.good === 'low' ? 'is-bad' : '')}</div>`).join('')}</div><p class="pp-quiet">${view.partner.has ? `Hai accanto una persona (legame ${Math.round(view.partner.bond)}).` : 'Vivi da solo.'}${view.children ? ` ${view.children} ${view.children === 1 ? 'figlio' : 'figli'}.` : ''}</p></section>
+  <section><span class="section-kicker">IL TEMPO CHE TI RESTA</span><div class="pp-actions">${view.actions.map(action => button('data-life-act', action.id, { ...action, cost: 0, label: `${action.label} (${action.ap} g.)` })).join('')}</div></section>
+  ${view.log.length ? `<section><ul class="pp-log">${view.log.map(item => `<li>${esc(item.text)}</li>`).join('')}</ul></section>` : ''}
+  <section><button type="button" class="pp-act" data-life-toggle="off">Spegni la vita personale</button></section></div>`;
+}

@@ -43,6 +43,9 @@ import { seededRandom } from './vote-engine.js?v=20261207-2';
 import { advanceCabinetWeek, joinAsSupport, majorityMargin } from './cabinet-engine.js?v=20261207-2';
 import { actRegime, advanceRegime, createRegime, decideRegime, regimeView as regimeViewOf } from './regime-engine.js?v=20261207-2';
 import { careerFieldsOf, modeProfile } from './game-modes.js?v=20261207-2';
+import { actOnPerson, advancePeople, composeList as composeListOf, createPeople, moveOnList as moveOnListOf, peopleView as peopleViewOf } from './people-engine.js?v=20261207-2';
+import { actOnLaw, advanceLawCycle, createLawCycle, lawCycleView as lawCycleViewOf } from './law-cycle-engine.js?v=20261207-2';
+import { advancePersonal, createPersonal, decidePersonal, doPersonal, personalView as personalViewOf } from './personal-engine.js?v=20261207-2';
 import { actCivic, advanceCivic, civicView as civicViewOf, createCivic, decideCivic } from './civic-engine.js?v=20261207-2';
 import { LAB_COMMANDS, MAX_ADVANCE_WEEKS, cleanParams as cleanLabParams, describeCommand as describeLabCommand, enableLab, isLab, labCommand, labLog, runCommand as runLabCommand } from './test-lab.js?v=20261207-2';
 const labUndoStack = [];
@@ -689,7 +692,7 @@ function gameEnv(s) {
   // The party's estimated share in every region (national share and the regional offset of the simulated polls).
   const force = s.world?.parties?.find(item => item.isPlayer);
   const regionalShares = force && row ? Object.fromEntries(Object.entries(force.regional ?? {}).map(([region, offset]) => [region, Math.max(0, row.share + offset)])) : {};
-  return { verifyCommitment: commitmentVerifier(s), career: s.career, offices: s.dataset.offices, campaign: s.campaign, player: playerOf(s), currentDate: s.clock.currentDate, institutions: s.local?.institutions ?? [], standingFloors: standingFloorsOf(s), presidency: s.presidency?.incumbent ? { kind: s.presidency.incumbent.kind, credit: s.presidency.incumbent.credit ?? 0 } : null, pollShare: row?.share ?? null, pollDelta: row?.delta ?? 0, pollTrend: pollTrendOf(s), regionalShares, mood: s.society ? societyMood(s.society) : 50, signals: worldSignalsFor(s), localRounds: s.world?.localCalendar?.rounds ?? null };
+  return { verifyCommitment: commitmentVerifier(s), career: s.career, offices: s.dataset.offices, campaign: s.campaign, player: playerOf(s), currentDate: s.clock.currentDate, institutions: s.local?.institutions ?? [], standingFloors: standingFloorsOf(s), presidency: s.presidency?.incumbent ? { kind: s.presidency.incumbent.kind, credit: s.presidency.incumbent.credit ?? 0 } : null, pollShare: row?.share ?? null, pollDelta: row?.delta ?? 0, pollTrend: pollTrendOf(s), regionalShares, mood: s.society ? societyMood(s.society) : 50, signals: worldSignalsFor(s), localRounds: s.world?.localCalendar?.rounds ?? null, regime: s.regime ? { form: s.regime.form, scenario: s.regime.scenario, ended: Boolean(s.regime.ended) } : null };
 }
 // Where the player lives: region, comune and the ISTAT unit (province or metropolitan city) of the comune.
 function homePlace(s) {
@@ -1751,6 +1754,12 @@ function syncPartyOffice(s) {
 }
 function applyGameResult(base, ctx, toast, specials = []) {
   let next = { ...base, game: ctx.game, dataset: { ...base.dataset, statistics: writeStats(base, ctx.stats) }, ui: { ...base.ui, toast } };
+  // what an activity or a decision does to the regime of an alternative career (the meters, 0–100)
+  if (ctx.regimeShifts?.length && next.regime && !next.regime.ended) {
+    const meters = { ...next.regime.meters };
+    for (const shift of ctx.regimeShifts) for (const [key, delta] of Object.entries(shift)) if (key in meters && Number.isFinite(delta)) meters[key] = Math.max(0, Math.min(100, Math.round((meters[key] + delta) * 10) / 10));
+    next = { ...next, regime: { ...next.regime, meters } };
+  }
   if (ctx.parliament) next = computeParliamentUpdate(next, withCapital(ctx.parliament, ctx.game), toast);
   return withObjectives(syncPartyOffice(handleSpecials(next, specials)));
 }
@@ -2052,6 +2061,36 @@ function tickSociety(s, date, report) {
   if (out.measure) chronicle.push({ type: 'chronicle', kind: 'governo', icon: 'ministry', title: out.measure.title, body: `${out.measure.covered ? 'Misura finanziata' : 'Coperture scarse'}: effetti più visibili in ${out.measure.topRegions.map(item => item.name).join(', ')}.`, tone: 'neutral', chain: lawChain(out.measure, out.measure.title, false) }, ...lawReaction(out.measure, out.measure.title));
   if (game.lastReport) game.lastReport = { ...game.lastReport, lines: [...game.lastReport.lines, ...lines, ...out.lines.slice(0, 2)] };
   let next = { ...s, ...(regime ? { regime } : {}), civic, society, game, parliament, diplomacy, radical, world: s.world && chronicle.length ? applyWorldSignals(s.world, chronicle, date) : s.world };
+  // the people of the career (people-engine.js): created at the first week of a career that has none, they advance every week and their small effects reach the player
+  {
+    const seed = `${s.career.id ?? 'carriera'}|persone`;
+    let people = next.people ?? createPeople({ seed, week: report.week, date, rand: seededRandom(`${seed}|inizio`), region: next.game?.place?.region ?? null });
+    const step = advancePeople(people, { week: report.week, date, rand: seededRandom(`${seed}|${date}`), region: next.game?.place?.region ?? null });
+    people = step.people;
+    next = { ...next, people };
+    for (const line of step.lines) { lines.push(line); next = { ...next, world: next.world ? applyWorldSignals(next.world, [{ type: 'chronicle', kind: 'partito', icon: 'users', scope: 'nazionale', title: line, body: 'Persone · simulazione.', tone: 'neutral' }], date) : next.world }; }
+    if (next.game?.party && step.fx.support) next = { ...next, game: { ...next.game, party: { ...next.game.party, support: Math.max(0, Math.min(100, (next.game.party.support ?? 50) + step.fx.support)) } } };
+  }
+  // after the vote: promulgation, decrees, implementation and results of every law Parliament approved (law-cycle-engine.js); the verdict moves trust and satisfaction a little
+  if (next.parliament) {
+    const allLaws = [...(next.parliament.laws ?? []), ...(next.parliament.lawArchive ?? [])];
+    const cycleStep = advanceLawCycle(next.lawCycle ?? createLawCycle(), { week: report.week, date, laws: allLaws, society: next.society, civicEfficiency: next.civic?.administration?.efficiency ?? 50, rand: seededRandom(`${s.career.id ?? 'carriera'}|${date}|leggi`), playerGroupIds: [] });
+    next = { ...next, lawCycle: cycleStep.cycle };
+    for (const line of cycleStep.lines) lines.push(line);
+    if (next.society && (cycleStep.fx.trust || cycleStep.fx.satisfaction)) next = { ...next, society: { ...next.society, trust: Math.max(0, Math.min(100, (next.society.trust ?? 50) + cycleStep.fx.trust)), satisfaction: Math.max(0, Math.min(100, (next.society.satisfaction ?? 50) + cycleStep.fx.satisfaction)) } };
+  }
+  // the personal life, only when the player turned it on (personal-engine.js)
+  if (next.personal?.enabled) {
+    const pressure = Math.max(0, 100 - (next.game?.week?.ap ?? 5) * 12) * 0.6 + (next.game?.resources?.politicalCapital ?? 0 ? 0 : 6);
+    const life = advancePersonal(next.personal, { week: report.week, date, rand: seededRandom(`${s.career.id ?? 'carriera'}|${date}|vita`), pressure });
+    next = { ...next, personal: life.personal };
+    for (const line of life.lines) lines.push(line);
+    if ((life.fx.reputation || life.fx.influence) && next.dataset) {
+      const stats = { ...statsOf(next) };
+      for (const key of ['reputation', 'influence']) if (life.fx[key]) stats[key] = Math.max(0, Math.min(100, (stats[key] ?? 50) + life.fx[key]));
+      next = { ...next, dataset: { ...next.dataset, statistics: writeStats(next, stats) } };
+    }
+  }
   // what the movement does to the polls of the player's party, to the party itself and to the player's own name
   if (movementPoll && next.world?.playerPartyId) next = { ...next, world: addWorldEffects(next.world, [{ partyId: next.world.playerPartyId, delta: movementPoll, remaining: 3, cause: 'movimento', label: radical.movement?.name ?? 'Movimento' }], date) };
   if ((movementParty.cohesion || movementParty.support) && next.game?.party) {
@@ -5154,6 +5193,100 @@ export const store = {
     persist(); emit();
     return result;
   },
+  // what the player does about a person of the career: listen, back, ask a favour, hold back, confront (political capital, a pause of weeks; the person remembers)
+  personAct(personId, actionId) {
+    requireCareer();
+    if (!state.people) throw new Error('Le persone della carriera compaiono con la prima settimana di gioco.');
+    const week = state.game.week.index, date = state.clock.currentDate;
+    const result = actOnPerson(state.people, personId, actionId, { week, date, capital: state.game.resources.politicalCapital });
+    const game = deepCopy(state.game);
+    game.resources = { ...game.resources, politicalCapital: Math.max(0, Math.min(100, game.resources.politicalCapital - result.cost + (result.fx.capital ?? 0))) };
+    remember(game, { date, kind: 'persone', text: result.line, weight: 1 });
+    const stats = { ...statsOf(state) };
+    for (const key of ['reputation', 'influence']) if (result.fx[key]) stats[key] = Math.max(0, Math.min(100, (stats[key] ?? 50) + result.fx[key]));
+    state = { ...state, people: result.state, game, dataset: { ...state.dataset, statistics: writeStats(state, stats) }, ui: { ...state.ui, toast: result.line } };
+    persist(); emit();
+    return result;
+  },
+  partyLists() {
+    const lists = state.game?.party?.lists;
+    return lists ? { lists, canEdit: Boolean(state.game.party && isPartyLeader(state.game.party)) } : null;
+  },
+  peopleView() { return state.people ? peopleViewOf(state.people, { week: state.game?.week.index ?? 0 }) : null; },
+  // The party composes the list of an election from the people it has (secretaries and members alike see it; only the leader can move a name, for political capital)
+  composeList(electionId) {
+    requireCareer();
+    if (!state.people) throw new Error('Le persone della carriera compaiono con la prima settimana di gioco.');
+    const party = state.game.party;
+    if (!party) throw new Error('Senza un partito non ci sono liste da comporre.');
+    const election = (state.game.elections ?? []).find(item => item.id === electionId) ?? (state.game.elections ?? []).find(item => ['upcoming', 'open'].includes(item.status) && ['politiche', 'europee', 'regionali', 'comunali', 'provinciali'].includes(item.type));
+    if (!election) throw new Error('Nessuna elezione per cui comporre una lista.');
+    const list = composeListOf({ people: state.people, election, party, size: election.type === 'politiche' ? 8 : 6, seed: `${election.id}|${state.game.week.index}`, playerName: state.career?.firstName ?? 'Tu' });
+    const game = deepCopy(state.game);
+    game.party = { ...game.party, lists: { ...(game.party.lists ?? {}), [election.type]: list } };
+    state = { ...state, game, ui: { ...state.ui, toast: `Lista composta per ${election.label}: il tuo posto è ${list.playerPosition ?? 'fuori dalla lista'}.` } };
+    persist(); emit();
+    return list;
+  },
+  moveOnList(electionType, personId, direction) {
+    requireCareer();
+    const party = state.game.party;
+    const list = party?.lists?.[electionType];
+    if (!list) throw new Error('Questa lista non è ancora stata composta.');
+    if (!isPartyLeader(party)) throw new Error('Solo chi guida il partito può spostare un nome in lista.');
+    if (state.game.resources.politicalCapital < 1) throw new Error('Capitale politico insufficiente.');
+    const game = deepCopy(state.game);
+    game.resources = { ...game.resources, politicalCapital: game.resources.politicalCapital - 1 };
+    game.party = { ...game.party, lists: { ...game.party.lists, [electionType]: moveOnListOf(list, personId, direction) } };
+    state = { ...state, game, ui: { ...state.ui, toast: 'Nome spostato in lista.' } };
+    persist(); emit();
+    return game.party.lists[electionType];
+  },
+  lawCycleView() { return state.lawCycle ? lawCycleViewOf(state.lawCycle, { capital: state.game?.resources?.politicalCapital ?? 0 }) : { items: [], done: [] }; },
+  lawCycleAct(lawId, actionId) {
+    requireCareer();
+    if (!state.lawCycle) throw new Error('Il ciclo delle leggi parte con la prima legge approvata.');
+    const week = state.game.week.index, date = state.clock.currentDate;
+    const result = actOnLaw(state.lawCycle, lawId, actionId, { week, date, capital: state.game.resources.politicalCapital });
+    const game = deepCopy(state.game);
+    game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital - result.cost) };
+    remember(game, { date, kind: 'leggi', text: result.line, weight: 1 });
+    state = { ...state, lawCycle: result.cycle, game, ui: { ...state.ui, toast: result.line } };
+    persist(); emit();
+    return result;
+  },
+  // optional personal life: off by default, switched on or off at any time, saved with the career
+  personalView() { return state.personal ? personalViewOf(state.personal, { ap: state.game?.week?.ap ?? 0 }) : null; },
+  personalToggle(enabled) {
+    requireCareer();
+    const week = state.game.week.index, date = state.clock.currentDate;
+    const base = state.personal ?? createPersonal({ week, date, rand: seededRandom(`${state.career.id ?? 'carriera'}|vita|inizio`) });
+    state = { ...state, personal: { ...base, enabled: Boolean(enabled), since: enabled ? (base.since ?? date) : base.since }, ui: { ...state.ui, toast: enabled ? 'Vita personale accesa.' : 'Vita personale spenta: non cambia più nulla.' } };
+    persist(); emit();
+  },
+  personalAct(actionId) {
+    requireCareer();
+    if (!state.personal?.enabled) throw new Error('La vita personale è spenta.');
+    const week = state.game.week.index, date = state.clock.currentDate;
+    const result = doPersonal(state.personal, actionId, { week, date, ap: state.game.week.ap });
+    const game = deepCopy(state.game);
+    game.week = { ...game.week, ap: game.week.ap - result.ap };
+    state = { ...state, personal: result.personal, game, ui: { ...state.ui, toast: result.line } };
+    persist(); emit();
+    return result;
+  },
+  personalDecide(choiceId) {
+    requireCareer();
+    const week = state.game.week.index, date = state.clock.currentDate;
+    const result = decidePersonal(state.personal, choiceId, { week, date });
+    const game = deepCopy(state.game);
+    if (result.funds) game.resources = { ...game.resources, funds: Math.max(0, game.resources.funds + result.funds) };
+    const stats = { ...statsOf(state) };
+    for (const [key, value] of Object.entries(result.career)) if (key in stats) stats[key] = Math.max(0, Math.min(100, stats[key] + value));
+    state = { ...state, personal: result.personal, game, dataset: { ...state.dataset, statistics: writeStats(state, stats) }, ui: { ...state.ui, toast: result.line } };
+    persist(); emit();
+    return result;
+  },
   civicDecide(optionId) {
     requireCareer();
     if (!state.civic?.pending) throw new Error('Nessuna decisione da prendere.');
@@ -5200,6 +5333,18 @@ export const store = {
       let done = 0;
       for (let i = 0; i < weeks; i++) { if (state.night || state.scene || state.vote || state.floor || state.campaign) break; store.advanceTurn(1); done++; }
       const line = done === weeks ? `Avanzate ${done} settimane.` : `Avanzate ${done} settimane su ${weeks}: il tempo si è fermato su una scelta che aspetta.`;
+      labUndoStack.push(before); if (labUndoStack.length > 15) labUndoStack.shift();
+      state = { ...state, ui: { ...state.ui, toast: line } }; persist(); emit(); return done;
+    }
+    if (id === 'advance-to') {
+      const p = cleanLabParams(command, next, given);
+      const days = Math.round((Date.parse(`${p.date}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`)) / 86400000);
+      if (days < 1) throw new Error('La data deve essere successiva a oggi: il tempo va solo avanti.');
+      const weeks = Math.min(MAX_ADVANCE_WEEKS, Math.ceil(days / 7));
+      state = labLog(next, `Avanzamento fino al ${p.date} (${weeks} settimane).`, date);
+      let done = 0;
+      for (let i = 0; i < weeks; i++) { if (state.night || state.scene || state.vote || state.floor || state.campaign) break; store.advanceTurn(1); done++; }
+      const line = done === weeks ? `Avanzate ${done} settimane, fino a ${state.clock.currentDate}.` : `Avanzate ${done} settimane su ${weeks}: il tempo si è fermato su una scelta che aspetta.`;
       labUndoStack.push(before); if (labUndoStack.length > 15) labUndoStack.shift();
       state = { ...state, ui: { ...state.ui, toast: line } }; persist(); emit(); return done;
     }
@@ -5868,6 +6013,8 @@ export const store = {
     else if (party?.affiliation === 'member') campaign.candidacy.listPosition = campaign.nomination.listPosition = Math.max(1, Math.min(6, 6 - party.rank - (party.support >= 70 ? 1 : 0)));
     // The founder draws up the lists of the own party and heads them.
     else if (party?.affiliation === 'founder') campaign.candidacy.listPosition = campaign.nomination.listPosition = 1;
+    // a list the party has composed (people-engine.js) decides the place of the player, whoever he is
+    { const composed = party?.lists?.[config.electionType]; if (composed?.playerPosition && campaign.candidacy.role !== 'uninominale') campaign.candidacy.listPosition = campaign.nomination.listPosition = Math.max(1, Math.min(8, composed.playerPosition)); }
     // Polls and allies decide how much of the party's pull the candidate starts with.
     const poll = campaignPollBonus(state.world, config.electionType, statsOf(state), game.relations, { region: raceSite?.region ?? null });
     // The weight of the party in the polls is already in the start of the campaign (the anchor of a general or European vote, the pull of the party on its candidate in a local one): only what its allies
