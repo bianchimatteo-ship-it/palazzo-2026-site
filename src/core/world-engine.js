@@ -1,13 +1,13 @@
-import { jsonClone } from './json-clone.js?v=20261207-2';
-import { uniqueId } from './ids.js?v=20261207-2';
-import { identityOf } from './identity.js?v=20261207-2';
-import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261207-2';
-import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261207-2';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261207-2';
-import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261207-2';
-import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261207-2';
-import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261207-2';
-import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261207-2';
+import { jsonClone } from './json-clone.js?v=20261210-1';
+import { uniqueId } from './ids.js?v=20261210-1';
+import { identityOf } from './identity.js?v=20261210-1';
+import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261210-1';
+import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261210-1';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261210-1';
+import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261210-1';
+import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261210-1';
+import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261210-1';
+import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261210-1';
 export { houseEffect };
 
 // The political world: real parties whose poll figures, strategies, alliances and reactions are simulated.
@@ -1208,9 +1208,9 @@ function allianceDynamics(world, date, { nationalVoteIn = null, player = null, p
 // ---------- evolution of the parties (simulation only) ----------
 // Congresses, leadership changes, internal minorities, splits, mergers, reorganisations and new forces.
 // Nothing here is attributed to real people: new leaders are "nuova segreteria (simulata)", new forces carry explicit labels.
-function congress(world, party, date) {
+function congress(world, party, date, force = null) {
   const trend = trendOf(world, party.id, 8);
-  const change = draw(world) < (party.cohesion < 40 || trend < -0.6 ? 0.55 : 0.18);
+  const change = force ?? draw(world) < (party.cohesion < 40 || trend < -0.6 ? 0.55 : 0.18);
   party.life.congresses += 1;
   party.life.nextCongress = world.week + 150 + Math.floor(draw(world) * 70);
   if (change) {
@@ -1240,6 +1240,21 @@ function split(world, parent, date) {
   force.visibility = 45;
   for (const other of world.parties) if (other !== force) world.ties[tieKey(force.id, other.id)] = other === parent ? -35 : initialTie(world, force, other);
   logEvent(world, date, { kind: 'scissione', icon: 'unlink', scope: 'nazionale', title: `Scissione in ${parent.label}`, body: `Nello scenario la minoranza interna lascia il partito e fonda una nuova forza (${force.label}). Nessun dirigente reale è coinvolto: è un’evoluzione simulata. Per ora il suo consenso è dentro “Altri”: gli istituti la rileveranno se regge.`, tone: 'bad', partyId: parent.id });
+}
+// A congress or a split that HAPPENS NOW (a starting situation of a new career, the Test Lab): the same evolution the weeks produce on their own, with its news, ties and effects.
+// kind: 'leadership' (a congress that changes the leadership), 'congresso' (a congress, outcome by the dice of the world), 'scissione' (the internal minority leaves).
+export function forcePartyEvent(input, { partyId, kind, date }) {
+  const world = structuredClone(input);
+  const party = world.parties.find(item => item.id === partyId && item.active !== false);
+  if (!party) throw new Error('Partito non trovato nel mondo politico.');
+  party.life ??= { nextCongress: world.week + 80, minority: 22, leadership: 'uscente', congresses: 0 };
+  if (kind === 'scissione') { if ((party.baseline ?? 0) < 1.5) throw new Error(`${party.label} è troppo piccolo per una scissione.`); party.life.minority = Math.max(party.life.minority ?? 22, 30); split(world, party, date); }
+  else congress(world, party, date, kind === 'leadership' ? true : null);
+  return world;
+}
+// the largest force (by consensus in the scenario) that is not the player's: the party a starting situation acts on
+export function largestOtherParty(world) {
+  return [...(world?.parties ?? [])].filter(item => item.active !== false && !item.isPlayer).sort((a, b) => (b.baseline ?? 0) - (a.baseline ?? 0))[0] ?? null;
 }
 function merge(world, absorber, absorbed, date) {
   // What justifies the merger, kept with the force: its state and permanence, the simulated consensus of both and the published figure of the latest poll.

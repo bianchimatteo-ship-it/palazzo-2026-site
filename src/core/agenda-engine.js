@@ -1,10 +1,11 @@
 // The political agenda: every dated commitment of the career in one calendar — votes and candidacy windows,
 // candidate selection, congresses, promises to verify, pending consequences, decrees to convert, allies' demands,
 // investments that expire and decisions held until a date. Read-only: it derives everything from the state.
-import { advanceDays, formatDate } from './time.js?v=20261207-2';
-import { isSecretary, upcomingElections, upcomingRounds } from './career-engine.js?v=20261207-2';
-import { SELECTION_LEAD_DAYS } from '../data/simulation/organization-rules.js?v=20261207-2';
-import { presidencySchedule, termEndOf, whiteSemester } from './presidency-engine.js?v=20261207-2';
+import { advanceDays, formatDate } from './time.js?v=20261210-1';
+import { formAllows, formOf } from './game-modes.js?v=20261210-1';
+import { isSecretary, upcomingElections, upcomingRounds } from './career-engine.js?v=20261210-1';
+import { SELECTION_LEAD_DAYS } from '../data/simulation/organization-rules.js?v=20261210-1';
+import { presidencySchedule, termEndOf, whiteSemester } from './presidency-engine.js?v=20261210-1';
 
 export const AGENDA_KINDS = Object.freeze({
   elezione: { label: 'Elezioni', icon: 'ballot' },
@@ -103,7 +104,8 @@ export function agendaCalendar(state, { horizonDays = 730 } = {}) {
   // Consequences of past choices, due in the coming weeks.
   for (const item of game.pending ?? []) add({ id: item.id, date: weekDate(game, item.dueWeek), kind: 'conseguenza', title: item.hint, detail: `Da “${item.origin}”${item.chance < 1 ? ` · probabilità ${Math.round(item.chance * 100)}%` : ''}.` });
   // Parliament and government: decrees to convert and allies' demands with a deadline.
-  const parliament = state.parliament;
+  // under a form without a Parliament or a Government that answers to a majority (absolute monarchy, dictatorship, junta) there are no decrees to convert nor allies' accords
+  const parliament = formAllows(formOf(state), 'parliament') && formAllows(formOf(state), 'government') ? state.parliament : null;
   for (const law of (parliament?.laws ?? []).filter(item => item.kind === 'decreto' && item.deadline && !CLOSED.includes(item.stage))) add({ id: `decreto-${law.id}`, date: law.deadline, kind: 'decreto', title: `Conversione del decreto “${law.title}”`, detail: 'Se il Parlamento non lo converte entro 60 giorni, decade.', tone: 'bad', urgent: daysBetween(today, law.deadline) <= 14, action: { type: 'nav', page: 'leggi' } });
   const partners = parliament?.government?.partners ?? {};
   for (const [groupId, partner] of Object.entries(partners)) {

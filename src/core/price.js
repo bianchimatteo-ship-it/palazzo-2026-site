@@ -4,7 +4,7 @@
 // - capital: political capital (negotiations, concessions, appointments, the exercise of power)
 // The party treasury and the public budget are separate resources and never paid from here. A price with nothing in it is FREE: the store charges nothing and the
 // interface says «Gratuita», never «0 giorni» or «0 €». Engines keep their own legacy `cost` (a number = political capital) for old saves and tests: priceOf reads both.
-import { book } from './finance-engine.js?v=20261207-2';
+import { book } from './finance-engine.js?v=20261210-1';
 
 export const FREE = Object.freeze({ ap: 0, funds: 0, capital: 0 });
 export function priceOf(item) {

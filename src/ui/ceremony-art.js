@@ -1,8 +1,8 @@
 // The stage of the sequences (core/director.js): the rooms of the Director Mode and of the ceremonies of the regimes. The rooms of the game (room-art.js) are drawn by the game; the four of the
 // alternative scenarios — throne room, balcony, barracks, palace — are drawn here in the same SVG language (same stage 640 x 360, same figures, same palette: anthracite, deep green, gold, white,
 // a tricolour detail). Nothing here decides anything: it draws the poses that core/director.js gives.
-import { actorSvg, crowdSvg, registerStageSetting } from './stage-art.js?v=20261207-2';
-import { hasRoom, roomBackdrop, roomFront } from './room-art.js?v=20261207-2';
+import { actorSvg, crowdSvg, registerStageSetting } from './stage-art.js?v=20261210-1';
+import { hasRoom, roomBackdrop, roomFront } from './room-art.js?v=20261210-1';
 
 const R = (x, y, w, h, fill, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${extra ? ` ${extra}` : ''}/>`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

@@ -37,6 +37,38 @@ export const FORMS = Object.freeze({
   'transizione-democratica': { label: 'Transizione democratica' }
 });
 
+// What institutions REALLY exist under each form (true = it works as in the republic): the generators of news, chronicle, agenda and invitations read this, so an absolute monarchy
+// never announces «Firmato l’accordo di governo» and a junta never reports a party changing strategy. The engines may keep their numbers underneath (they come back after a
+// transition), but nothing republican is told to the player while the form does not have it.
+//   parliament: a Parliament that votes laws and confidence · government: a Government that answers to a majority (coalitions, accords, crises)
+//   parties: free parties (congresses, splits, alliances, strategies) · elections: competitive elections
+export const FORM_INSTITUTIONS = Object.freeze({
+  repubblica: { parliament: true, government: true, parties: true, elections: true },
+  'monarchia-costituzionale': { parliament: true, government: true, parties: true, elections: true },
+  'monarchia-assoluta': { parliament: false, government: false, parties: false, elections: false },
+  dittatura: { parliament: false, government: false, parties: false, elections: false },
+  'regime-autoritario': { parliament: false, government: false, parties: false, elections: true },
+  'repubblica-in-crisi': { parliament: true, government: true, parties: true, elections: true },
+  'giunta-militare': { parliament: false, government: false, parties: false, elections: false },
+  'ordine-ripristinato': { parliament: true, government: true, parties: true, elections: true },
+  'transizione-democratica': { parliament: true, government: true, parties: true, elections: true }
+});
+export const formAllows = (form, what) => !form || (FORM_INSTITUTIONS[form]?.[what] ?? true);
+// the form in force in a state (null for a classic career or a regime that ended: then everything republican is real)
+export const formOf = state => state?.regime && !state.regime.ended ? state.regime.form : null;
+// Is a news fact compatible with the form? (category and kind of the fact, from news-engine)
+const GOVERNMENT_KINDS = /^(accordo|fiducia|crisi|dimissioni-governo|cambio-maggioranza|nuovo-ministro|programma|sostegno|verifica|vertice-maggioranza|dissenso-maggioranza|tavolo-parti)/;
+export function factFitsForm(fact, form) {
+  if (!form) return true;
+  const category = fact?.category ?? '', kind = fact?.kind ?? '';
+  if (!formAllows(form, 'government') && (category === 'governo' || GOVERNMENT_KINDS.test(kind))) return false;
+  if (!formAllows(form, 'parliament') && (category === 'parlamento' || /^(decreto|legge|respinta|fiducia-posta)/.test(kind))) return false;
+  // a chronicle that names the Government, a majority or the Chambers where the form has none
+  if (!formAllows(form, 'government') && /\b(governo|maggioranza|Camere|Parlamento|ministr)/i.test(`${fact?.text ?? ''} ${fact?.data?.title ?? ''}`)) return false;
+  if (!formAllows(form, 'parties') && (['partiti', 'partito', 'politica'].includes(category) || fact?.data?.partyId || fact?.partyId)) return false;
+  if (!formAllows(form, 'elections') && category === 'elezioni') return false;
+  return true;
+}
 export const ALL_MODE_IDS = Object.freeze(['realistica', 'sandbox', ...Object.keys(SCENARIOS).map(id => `alt:${id}`)]);
 export const isScenarioId = id => Object.prototype.hasOwnProperty.call(SCENARIOS, id);
 export const isModeId = id => ALL_MODE_IDS.includes(id);

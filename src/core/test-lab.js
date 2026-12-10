@@ -3,18 +3,23 @@
 // free JSON: a value that is not of the declared type, outside its range or not among the options is refused before anything changes. The commands call the real engines (local life, civic, radical
 // change, regime, parliament, career calendar), so what they change is what the simulation then reads week after week. A career that went through the lab carries state.lab = { active: true, seed, log[] }:
 // the production archive refuses such a save, and the lab panels exist only when the server says «allowed». No multiplayer.
-import { forceProtest } from './local-life-engine.js?v=20261207-2';
-import { rescheduleElection } from './career-engine.js?v=20261207-2';
-import { CIVIC_DECISIONS, GROUPS } from './civic-engine.js?v=20261207-2';
-import { createRadical } from './radical-change.js?v=20261207-2';
-import { triggerGovernmentCrisis, canManageParliament, changePartner } from './parliament-engine.js?v=20261207-2';
-import { PROTEST_CAUSES, PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261207-2';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261207-2';
-import { STAGE_ORDER } from '../data/simulation/movement-rules.js?v=20261207-2';
-import { AMBITIONS, createPeople } from './people-engine.js?v=20261207-2';
-import { STAGE_ORDER as LAW_STAGES, createLawCycle } from './law-cycle-engine.js?v=20261207-2';
-import { createPersonal } from './personal-engine.js?v=20261207-2';
-import { REGIME_ROLES, SCENARIO_ROLES } from './game-modes.js?v=20261207-2';
+import { forceProtest } from './local-life-engine.js?v=20261210-1';
+import { rescheduleElection } from './career-engine.js?v=20261210-1';
+import { CIVIC_DECISIONS, GROUPS } from './civic-engine.js?v=20261210-1';
+import { createRadical } from './radical-change.js?v=20261210-1';
+import { triggerGovernmentCrisis, canManageParliament, changePartner } from './parliament-engine.js?v=20261210-1';
+import { PROTEST_CAUSES, PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261210-1';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261210-1';
+import { STAGE_ORDER } from '../data/simulation/movement-rules.js?v=20261210-1';
+import { AMBITIONS, createPeople } from './people-engine.js?v=20261210-1';
+import { STAGE_ORDER as LAW_STAGES, createLawCycle } from './law-cycle-engine.js?v=20261210-1';
+import { createPersonal } from './personal-engine.js?v=20261210-1';
+import { REGIME_ROLES, SCENARIO_ROLES } from './game-modes.js?v=20261210-1';
+import { forcePartyEvent, largestOtherParty } from './world-engine.js?v=20261210-1';
+import { FIGURE_ROLES, composeList as composePartyList, ensureFigures } from './people-engine.js?v=20261210-1';
+import { DIRECTIVE_TOPICS, EU_PROGRAMMES, INFRINGEMENT_STAGES, normalizeEu } from './eu-engine.js?v=20261210-1';
+import { COUNTRY_SCENES, CINEMATICS, cinematicOf, startCountryScene } from './civic-scenes.js?v=20261210-1';
+import { createDiplomacy } from './diplomacy-engine.js?v=20261210-1';
 
 export const LAB_VERSION = 2;
 export const MAX_ADVANCE_WEEKS = 520;
@@ -104,6 +109,8 @@ const groupOptions = () => Object.entries(GROUPS).map(([v, g]) => ({ v, l: g.lab
 const activeInstitutions = state => (state.local?.institutions ?? []).filter(item => item.status === 'active');
 const noCivic = state => state.civic ? null : 'Il livello civico non è ancora attivo in questa carriera.';
 const noRegime = state => state.regime ? null : 'Questa carriera non ha un regime alternativo.';
+// the decision a crisis of the regime puts on the table depends on the form in force: a Crown concedes a constitution or faces a referendum, a dictatorship faces the squares, a junta chooses its future
+const crisisDecisionOf = regime => ({ 'monarchia-assoluta': 'costituzione', 'monarchia-costituzionale': 'referendum', 'giunta-militare': 'transizione' })[regime?.form] ?? 'protesta';
 const noGame = state => state.game ? null : 'Serve una carriera.';
 const MOVE = (state, patch) => ({ ...state, ...patch });
 
@@ -318,6 +325,82 @@ export const LAB_COMMANDS = Object.freeze([
       const base = state.personal ?? createPersonal({ week: ctx.week, date: ctx.date, rand: () => 0.5 });
       return { state: { ...state, personal: { ...base, enabled: p.on === 'si', since: base.since ?? ctx.date, health: p.health, stress: p.stress, family: p.family, friends: p.friends, lastEvent: -99 } }, line: `Vita personale ${p.on === 'si' ? 'accesa' : 'spenta'}: salute ${p.health}, stress ${p.stress}.` };
     } },
+  { id: 'figure-set', cat: 'carriera', label: 'Un politico di un altro partito', help: 'Ruolo (leader, capogruppo, figura emergente, ex leader), popolarità, lealtà al partito, legame e rancore verso di te di una figura di un altro partito: cambia chi guida, chi è ostile al tuo Governo, chi sta in cima alla sua lista.',
+    fields: [pick('id', 'Politico', state => (ensureFigures(state.people, state.world, { week: 1, rand: () => 0.5 })?.figures ?? []).filter(item => item.status === 'attivo').map(item => ({ v: item.id, l: `${item.name} · ${FIGURE_ROLES[item.role] ?? item.role} · ${(state.world?.parties ?? []).find(party => party.id === item.partyId)?.abbreviation ?? item.partyId}` }))), pick('role', 'Ruolo', () => Object.entries(FIGURE_ROLES).map(([v, l]) => ({ v, l }))), num('popularity', 'Popolarità', 0, 100, { int: true }), num('loyalty', 'Lealtà al partito', 0, 100, { int: true }), num('bond', 'Legame con te', 0, 100, { int: true }), num('grievance', 'Rancore verso di te', 0, 100, { int: true })],
+    current: state => { const f = (state.people?.figures ?? []).find(item => item.status === 'attivo'); return f ? { id: f.id, role: f.role, popularity: Math.round(f.popularity), loyalty: Math.round(f.loyalty), bond: Math.round(f.bond), grievance: Math.round(f.grievance) } : { role: 'leader', popularity: 60, loyalty: 70, bond: 50, grievance: 5 }; },
+    apply: (state, p, ctx) => {
+      if (!state.world) throw new Error('Il mondo politico non è ancora stato creato: avanza di una settimana.');
+      const base = ensureFigures(state.people ?? createPeople({ seed: `${state.career?.id ?? 'lab'}|persone`, week: ctx.week, rand: () => 0.5 }), state.world, { week: ctx.week, rand: () => 0.5 });
+      const figure = base.figures.find(item => item.id === p.id) ?? base.figures[0];
+      if (!figure) throw new Error('Nessuna figura disponibile.');
+      const figures = base.figures.map(item => item.id === figure.id ? { ...item, role: p.role, popularity: p.popularity, loyalty: p.loyalty, bond: p.bond, grievance: p.grievance, memory: [{ week: ctx.week, date: ctx.date, text: 'Qualcosa è cambiato (Test Lab).', tone: 'neutral' }, ...item.memory].slice(0, 8) } : p.role === 'leader' && item.partyId === figure.partyId && item.role === 'leader' ? { ...item, role: 'ex-leader' } : item);
+      return { state: { ...state, people: { ...base, figures } }, line: `${figure.name}: ${FIGURE_ROLES[p.role]}, legame ${p.bond}, rancore ${p.grievance}.` };
+    } },
+  { id: 'list-compose', cat: 'elezioni', label: 'Componi la lista del partito', help: 'Il partito compone ORA la sua lista per la prossima elezione (le persone con ambizione, legame e popolarità decidono l’ordine): si vede nella pagina Persone e liste e pesa sul risultato.',
+    needs: state => state.game?.party ? null : 'Serve un partito.',
+    fields: [pick('electionId', 'Elezione', state => (state.game?.elections ?? []).filter(item => ['upcoming', 'open'].includes(item.status)).map(item => ({ v: item.id, l: item.label ?? item.type })))],
+    current: state => ({ electionId: (state.game?.elections ?? []).find(item => ['upcoming', 'open'].includes(item.status))?.id }),
+    apply: (state, p, ctx) => {
+      const election = (state.game?.elections ?? []).find(item => item.id === p.electionId);
+      if (!election) throw new Error('Elezione sconosciuta.');
+      const people = state.people ?? createPeople({ seed: `${state.career?.id ?? 'lab'}|persone`, week: ctx.week, rand: () => 0.5 });
+      const list = composePartyList({ people, election, party: state.game.party, size: election.type === 'politiche' ? 8 : 6, seed: `${election.id}|lab|${ctx.week}`, playerName: state.career?.firstName ?? 'Tu' });
+      return { state: { ...state, people, game: { ...state.game, party: { ...state.game.party, lists: { ...(state.game.party.lists ?? {}), [election.type]: list } } } }, line: `Lista composta per ${election.label ?? election.type}: il tuo posto è ${list.playerPosition ?? 'fuori'}.` };
+    } },
+  { id: 'seats-set', cat: 'elezioni', label: 'Seggi di un gruppo in Aula', help: 'Fissa i seggi di un gruppo parlamentare in una Camera (come dopo un’elezione): cambiano la maggioranza, i voti in Aula e la soglia del Governo.',
+    needs: state => state.parliament ? null : 'Serve il Parlamento.',
+    fields: [pick('chamber', 'Camera', () => [{ v: 'camera', l: 'Camera' }, { v: 'senato', l: 'Senato' }]), pick('groupId', 'Gruppo', state => (state.parliament?.chambers?.camera?.groups ?? []).map(item => ({ v: item.groupId, l: item.officialName ?? item.groupId }))), num('seats', 'Seggi', 0, 400, { int: true })],
+    current: state => { const g = state.parliament?.chambers?.camera?.groups?.[0]; return { chamber: 'camera', groupId: g?.groupId, seats: g?.simulatedSeats ?? 0 }; },
+    apply: (state, p) => {
+      const chamber = state.parliament?.chambers?.[p.chamber];
+      const group = chamber?.groups.find(item => item.groupId === p.groupId) ?? chamber?.groups.find(item => item.officialName === (state.parliament.chambers.camera.groups.find(g => g.groupId === p.groupId)?.officialName));
+      if (!group) throw new Error('Gruppo non presente in questa Camera.');
+      return { state: { ...state, parliament: { ...state.parliament, chambers: { ...state.parliament.chambers, [p.chamber]: { ...chamber, groups: chamber.groups.map(item => item === group ? { ...item, simulatedSeats: p.seats } : item) } } } }, line: `${group.officialName ?? group.groupId}: ${p.seats} seggi (${p.chamber}).` };
+    } },
+  { id: 'people-dissent', cat: 'governo', label: 'Franchi tiratori del tuo gruppo', help: 'Quanti del tuo gruppo, per rancore, votano contro la linea del gruppo nelle prossime votazioni in Aula (si ricalcola dalle persone a ogni settimana).',
+    needs: state => state.parliament ? null : 'Serve il Parlamento.', fields: [num('count', 'Quanti', 0, 12, { int: true })], current: state => ({ count: state.parliament?.peopleDissent?.count ?? 0 }),
+    apply: (state, p) => ({ state: { ...state, parliament: { ...state.parliament, peopleDissent: p.count ? { count: p.count, names: Array.from({ length: p.count }, (_, i) => `Dissidente ${i + 1}`) } : null } }, line: `${p.count} dissidenti nel tuo gruppo.` }) },
+  { id: 'eu-directive', cat: 'governo', label: 'Una direttiva europea o un’infrazione', help: 'Aggiunge una direttiva da recepire con la scadenza scelta, oppure apre subito una procedura d’infrazione allo stadio scelto (alla sanzione il deficit cresce ogni settimana).',
+    fields: [pick('topic', 'Direttiva', () => DIRECTIVE_TOPICS.map(item => ({ v: item.id, l: item.label }))), num('weeks', 'Settimane alla scadenza', 0, 60, { int: true }), pick('stage', 'Infrazione', () => [{ v: '-1', l: 'nessuna (solo la direttiva)' }, ...INFRINGEMENT_STAGES.map(([v, l], i) => ({ v: String(i), l }))])],
+    current: () => ({ topic: DIRECTIVE_TOPICS[0].id, weeks: 20, stage: '-1' }),
+    apply: (state, p, ctx) => {
+      const d = normalizeEu(state.diplomacy ?? createDiplomacy({ date: ctx.date, week: ctx.week, seed: state.career?.id ?? 'lab' }), state.career?.id ?? 'lab');
+      const eu = structuredClone(d.eu), topic = DIRECTIVE_TOPICS.find(item => item.id === p.topic), stage = Number(p.stage);
+      eu.seq += 1; const id = `direttiva-lab-${ctx.week}-${eu.seq}`;
+      eu.directives.push({ id, topic: topic.id, label: topic.label, area: topic.area, adoptedWeek: ctx.week, deadline: ctx.week + (stage >= 0 ? 0 : p.weeks), status: stage >= 0 ? 'in-ritardo' : 'da-recepire', progress: 0 });
+      if (stage >= 0) eu.infringements.push({ id: `infrazione-lab-${ctx.week}-${eu.seq}`, directiveId: id, label: topic.label, stage, openedWeek: ctx.week, stageWeek: ctx.week, status: 'aperta' });
+      return { state: { ...state, diplomacy: { ...d, eu } }, line: stage >= 0 ? `Infrazione aperta (${INFRINGEMENT_STAGES[stage][1]}): ${topic.label}.` : `Direttiva da recepire entro ${p.weeks} settimane: ${topic.label}.` };
+    } },
+  { id: 'eu-programme', cat: 'governo', label: 'Un programma europeo', help: 'Avanzamento degli obiettivi, settimane alla prossima tranche e sospensione di un programma (piano di ripresa, coesione, agricoltura): alla tranche crescono crescita e conti.',
+    fields: [pick('id', 'Programma', () => Object.entries(EU_PROGRAMMES).map(([v, spec]) => ({ v, l: spec.label }))), num('milestone', 'Obiettivi raggiunti', 0, 100, { int: true }), num('inWeeks', 'Settimane alla tranche', 0, 52, { int: true }), pick('suspended', 'Sospeso', () => [{ v: 'no', l: 'no' }, { v: 'si', l: 'sì' }]), num('conditionality', 'Condizionalità', 0, 100, { int: true })],
+    current: state => { const eu = state.diplomacy?.eu; const p = eu?.programmes?.ripresa; return { id: 'ripresa', milestone: Math.round(p?.milestone ?? 60), inWeeks: 2, suspended: p?.suspended ? 'si' : 'no', conditionality: Math.round(eu?.conditionality ?? 0) }; },
+    apply: (state, p, ctx) => {
+      const d = normalizeEu(state.diplomacy ?? createDiplomacy({ date: ctx.date, week: ctx.week, seed: state.career?.id ?? 'lab' }), state.career?.id ?? 'lab');
+      const eu = structuredClone(d.eu);
+      eu.programmes[p.id] = { ...eu.programmes[p.id], milestone: p.milestone, nextWeek: ctx.week + p.inWeeks, suspended: p.suspended === 'si' };
+      eu.conditionality = p.conditionality;
+      return { state: { ...state, diplomacy: { ...d, eu } }, line: `${EU_PROGRAMMES[p.id].label}: obiettivi ${p.milestone}, tranche tra ${p.inWeeks} settimane${p.suspended === 'si' ? ', sospeso' : ''}.` };
+    } },
+  { id: 'news-fact', cat: 'societa', label: 'Una notizia o un evento', help: 'Mette nella cronaca di questa settimana un fatto con titolo e tono scelti: arriva nel notiziario, nelle reazioni del mondo politico e nel registro.',
+    fields: [{ name: 'title', label: 'Titolo', type: 'text', max: 90 }, pick('tone', 'Tono', () => [{ v: 'good', l: 'buona notizia' }, { v: 'neutral', l: 'neutra' }, { v: 'bad', l: 'cattiva notizia' }]), pick('scope', 'Ambito', () => [{ v: 'nazionale', l: 'nazionale' }, { v: 'locale', l: 'locale' }])],
+    current: () => ({ title: 'Sciopero nazionale dei trasporti', tone: 'bad', scope: 'nazionale' }),
+    apply: (state, p, ctx) => {
+      if (!state.world) throw new Error('Il mondo politico non è ancora stato creato: avanza di una settimana.');
+      const title = String(p.title || 'Un fatto del giorno').slice(0, 90);
+      const event = { id: `lab-fatto-${ctx.week}-${(state.world.events ?? []).length}`, week: state.world.week, date: ctx.date, tone: p.tone, lines: [], source: 'simulation', kind: 'evento', eventId: 'lab', icon: 'news', scope: p.scope, title, body: 'Fatto inserito dal Test Lab (simulazione).', reactable: false };
+      return { state: { ...state, world: { ...state.world, events: [...(state.world.events ?? []), event] } }, line: `Notizia in cronaca: ${title}.` };
+    } },
+  { id: 'country-scene', cat: 'scenari', label: 'Una scena del Paese', help: 'Apre subito una scena civica (audizione, incontro con un gruppo, assemblea) o del regime (colpo di Stato, piazza, trattativa, crisi a palazzo), senza costo né attesa: le scelte cambiano davvero gli indicatori.',
+    needs: state => state.game ? null : 'Serve una carriera.',
+    fields: [pick('kind', 'Scena', () => Object.entries(COUNTRY_SCENES).map(([v, spec]) => ({ v, l: `${spec.title} (${spec.family})` })))], current: () => ({ kind: 'assemblea' }),
+    apply: (state, p, ctx) => ({ state: { ...state, countryScene: startCountryScene(p.kind, { week: ctx.week, date: ctx.date, civic: state.civic, groups: GROUPS }) }, line: `Scena aperta: ${COUNTRY_SCENES[p.kind].title}.` }) },
+  { id: 'cinematic', cat: 'scenari', label: 'Una cinematica', help: 'Mostra subito una cerimonia (incoronazione, successione, giuramento, insediamento) con il nome scelto: non cambia nulla nel gioco, si può saltare.',
+    fields: [pick('kind', 'Cerimonia', () => Object.entries(CINEMATICS).map(([v, spec]) => ({ v, l: spec.title }))), { name: 'name', label: 'Nome', type: 'text', max: 40 }], current: () => ({ kind: 'incoronazione', name: 'Vittoria II' }),
+    apply: (state, p, ctx) => { const shot = cinematicOf(p.kind, String(p.name || 'Il protagonista').slice(0, 40), ctx.date); return { state: { ...state, cinematics: [...(state.cinematics ?? []), shot].slice(-3) }, line: `Cinematica: ${shot.title}.` }; } },
+  { id: 'party-congress', cat: 'carriera', label: 'Congresso o scissione di un partito', help: 'Fa accadere ORA un congresso (con cambio di leadership o con esito libero) o la scissione della minoranza interna di un partito del mondo politico: notizie, legami e sondaggi lo leggono.', needs: state => state.world?.parties?.length ? null : 'Il mondo politico non è ancora avviato.',
+    fields: [pick('partyId', 'Partito', state => (state.world?.parties ?? []).filter(item => item.active !== false && !item.isPlayer).map(item => ({ v: item.id, l: item.abbreviation ?? item.label }))), pick('kind', 'Che cosa accade', () => [{ v: 'leadership', l: 'Congresso: cambia la leadership' }, { v: 'congresso', l: 'Congresso: esito libero' }, { v: 'scissione', l: 'Scissione della minoranza' }])],
+    current: state => ({ partyId: largestOtherParty(state.world)?.id, kind: 'leadership' }),
+    apply: (state, p, ctx) => { const party = state.world.parties.find(item => item.id === p.partyId); return { state: { ...state, world: forcePartyEvent(state.world, { partyId: p.partyId, kind: p.kind, date: ctx.date }) }, line: `${p.kind === 'scissione' ? 'Scissione' : 'Congresso'} in ${party?.label ?? p.partyId}.` }; } },
   { id: 'preset-early-elections', cat: 'scenari', label: 'Elezioni anticipate', help: 'La prossima elezione si sposta fra circa cinque mesi e la maggioranza è già in affanno: campagna vicina, Governo debole.', needs: noGame, fields: [],
     apply: (state, p, ctx) => preset(state, ctx, 'Elezioni anticipate', [['election-date', state => { const next = (state.game?.elections ?? []).find(item => item.status === 'upcoming'); return next ? { id: next.id, date: addDays(ctx.date, 150) } : null; }], ['government-stability', { stability: 32 }]]) },
   { id: 'preset-fallen-government', cat: 'scenari', label: 'Governo caduto', help: 'Il Governo è in crisi aperta e la sua stabilità è al minimo: si apre la strada a consultazioni e a un nuovo esecutivo.', needs: noGame, fields: [],
@@ -330,10 +413,16 @@ export const LAB_COMMANDS = Object.freeze([
     apply: (state, p, ctx) => preset(state, ctx, 'Rivoluzione in corso', [['society', { trust: 18, satisfaction: 20, unemployment: 15, inflation: 9 }], ['radical-pressure', { pressure: 88, legitimacy: 30 }], ['radical-episode', { phase: 'scioperi' }], ['civic-decision', { kind: 'sciopero', group: 'sindacati' }], ['government-stability', { stability: 22 }]]) },
   { id: 'preset-national-protests', cat: 'scenari', label: 'Proteste in tutto il Paese', help: 'Scontento diffuso con mobilitazione dei gruppi di pressione e una protesta locale aperta: le piazze si riempiono nelle prossime settimane.', needs: noGame, fields: [],
     apply: (state, p, ctx) => preset(state, ctx, 'Proteste in tutto il Paese', [['discontent', {}], ['protest-local', state => state.game?.office ? {} : null]]) },
+  { id: 'preset-party-split', cat: 'scenari', label: 'Scissione di un partito', help: 'Il primo partito che non è il tuo si spacca: la minoranza interna fonda una nuova forza, la maggioranza perde voti in aula e i sondaggi si ricompongono.', needs: noGame, fields: [],
+    apply: (state, p, ctx) => preset(state, ctx, 'Scissione di un partito', [['party-congress', state => { const party = largestOtherParty(state.world); return party ? { partyId: party.id, kind: 'scissione' } : null; }], ['government-stability', state => state.parliament?.government ? { stability: Math.min(40, state.parliament.government.stability ?? 40) } : null]]) },
+  { id: 'preset-leadership-change', cat: 'scenari', label: 'Cambio di leadership', help: 'Il primo partito che non è il tuo cambia segreteria e linea: alleanze e strategie si rimettono in moto, i partner di Governo chiedono garanzie.', needs: noGame, fields: [],
+    apply: (state, p, ctx) => preset(state, ctx, 'Cambio di leadership', [['party-congress', state => { const party = largestOtherParty(state.world); return party ? { partyId: party.id, kind: 'leadership' } : null; }], ...Object.keys(state.parliament?.government?.partners ?? {}).slice(0, 2).map(id => ['partner-mood', { id, satisfaction: 35 }])]) },
+  { id: 'preset-institutional-crisis', cat: 'scenari', label: 'Crisi istituzionale', help: 'Scontro tra poteri: inchieste aperte, magistratura e Governo ai ferri corti, legittimità in calo e maggioranza fragile; nei regimi alternativi crollano stabilità e legittimità.', needs: noGame, fields: [],
+    apply: (state, p, ctx) => preset(state, ctx, 'Crisi istituzionale', [['government-stability', { stability: 24 }], ['radical-pressure', { pressure: 58, legitimacy: 40 }], ['civic-justice', state => state.civic ? { openProbes: 3, independence: 52 } : null], ['regime-meters', state => state.regime ? { legitimacy: 30, stability: 28 } : null]]) },
   { id: 'preset-coup', cat: 'scenari', label: 'Colpo di Stato alle porte', help: 'Nei regimi alternativi: legittimità e stabilità basse, dissenso e opposizione alti, una congiura dei militari matura e la decisione «golpe» è sul tavolo.', needs: noRegime, fields: [],
     apply: (state, p, ctx) => preset(state, ctx, 'Colpo di Stato alle porte', [['regime-meters', { legitimacy: 24, stability: 26, loyalty: 35, dissent: 78, opposition: 70, repression: 55, resentment: 72 }], ['regime-coup', { support: 72 }], ['regime-decision', { kind: 'golpe' }]]) },
   { id: 'preset-regime-crisis', cat: 'scenari', label: 'Crisi del regime', help: 'Nei regimi alternativi: gli indicatori crollano e il regime sta per cambiare forma; una decisione di transizione aspetta una risposta.', needs: noRegime, fields: [],
-    apply: (state, p, ctx) => preset(state, ctx, 'Crisi del regime', [['regime-meters', { legitimacy: 20, stability: 22, loyalty: 30, dissent: 82, opposition: 74, repression: 60, resentment: 80 }], ['regime-decision', { kind: 'transizione' }], ['society', { trust: 22, satisfaction: 24, unemployment: 13, inflation: 7 }]]) },
+    apply: (state, p, ctx) => preset(state, ctx, 'Crisi del regime', [['regime-meters', { legitimacy: 20, stability: 22, loyalty: 30, dissent: 82, opposition: 74, repression: 60, resentment: 80 }], ['regime-decision', state => ({ kind: crisisDecisionOf(state.regime) })], ['society', { trust: 22, satisfaction: 24, unemployment: 13, inflation: 7 }]]) },
 ]);
 // A preset runs several commands one after the other on the state; a step that cannot run (no Government, no civic layer…) is reported and skipped, the others are applied. A step is [commandId, params] or
 // [commandId, state => params | null].

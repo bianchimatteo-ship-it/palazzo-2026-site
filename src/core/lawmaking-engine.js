@@ -5,12 +5,12 @@
 // it needs or puts the question of confidence; the bills of the opposition often never reach the floor. The player sits
 // in one Chamber: speaks, amends and casts a personal vote on every bill there — and the vote has consequences.
 // Everything here is simulation (source: simulation); the groups of the real XIX legislature keep their real reference.
-import { DATA_SOURCES } from '../data/schema.js?v=20261207-2';
-import { AREA_BY_ID, DECREE_RULES, FINANCING, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261207-2';
-import { statuteBlock, statutesOf, amendLawPolicy, campOfAxis, cohesiveShare, confidenceBallotMissing, directiveOf, governingGroupIds, groupDirectiveEffect, groupProfile, parliamentInternals, playerSeatedOn } from './parliament-engine.js?v=20261207-2';
-import { projectMeasure } from './society-engine.js?v=20261207-2';
-import { openLocalFloors, playerVotesIn } from './local-engine.js?v=20261207-2';
-import { absentOf, groupLine, seededRandom, spreadAbsent, splitGroupVote } from './vote-engine.js?v=20261207-2';
+import { DATA_SOURCES } from '../data/schema.js?v=20261210-1';
+import { AREA_BY_ID, DECREE_RULES, FINANCING, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261210-1';
+import { statuteBlock, statutesOf, amendLawPolicy, campOfAxis, cohesiveShare, confidenceBallotMissing, directiveOf, governingGroupIds, groupDirectiveEffect, groupProfile, parliamentInternals, playerSeatedOn } from './parliament-engine.js?v=20261210-1';
+import { projectMeasure } from './society-engine.js?v=20261210-1';
+import { openLocalFloors, playerVotesIn } from './local-engine.js?v=20261210-1';
+import { absentOf, groupLine, seededRandom, spreadAbsent, splitGroupVote } from './vote-engine.js?v=20261210-1';
 
 const { getGroup, allGroups, record, replaceLaw, demandFor, contentAffinity, setRelation } = parliamentInternals;
 const SIM = DATA_SOURCES.SIMULATION;
@@ -253,6 +253,9 @@ export function autoVote(parliament, law, chamber, { date, world = null, playerC
       votes = effect.yes; no = effect.no; abstain = effect.abstain;
       directive = { choice: given.choice, follow: effect.follow, dissent: effect.dissent, adherence: effect.adherence };
     }
+    // the people of the career who sit in this group and hold a grudge against the player vote against the group's line on the bill (people-engine: they remember)
+    let peopleDissent = null;
+    if (own && parliament.peopleDissent?.count && votes > 0) { const k = Math.min(votes, parliament.peopleDissent.count); votes -= k; no += k; peopleDissent = { count: k, names: parliament.peopleDissent.names.slice(0, k) }; }
     if (own) {
       groupLineBefore = line;
       if (!PLAYER_BALLOTS.includes(playerChoice)) throw new Error('La votazione non può essere conclusa: manca il tuo voto (favorevole, contrario o astenuto).');
@@ -260,7 +263,7 @@ export function autoVote(parliament, law, chamber, { date, world = null, playerC
       if (choice === 'favorevole') votes += 1; else if (choice === 'contrario') no += 1; else abstain += 1;
     }
     yes += votes;
-    return { groupId: group.groupId, yesVotes: votes, noVotes: no, abstainVotes: abstain, ...(absent ? { absentVotes: absent } : {}), ...(directive ? { directive } : {}), line: groupLine({ yes: votes, no, abstain }), governing: governing.has(group.groupId), simulatedSeats: group.simulatedSeats, ...(own ? { playerChoice: choice } : {}) };
+    return { groupId: group.groupId, yesVotes: votes, noVotes: no, abstainVotes: abstain, ...(absent ? { absentVotes: absent } : {}), ...(directive ? { directive } : {}), ...(peopleDissent ? { peopleDissent } : {}), line: groupLine({ yes: votes, no, abstain }), governing: governing.has(group.groupId), simulatedSeats: group.simulatedSeats, ...(own ? { playerChoice: choice } : {}) };
   });
   const total = rows.reduce((sum, group) => sum + group.simulatedSeats, 0);
   // the majority is counted on the members in the hall (vote-engine: absences)

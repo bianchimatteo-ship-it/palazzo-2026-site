@@ -1,14 +1,14 @@
 // The territorial committees of the party (Partito → Territorio): the player's own chain Region → Province → Comune,
 // every committee with state, strength, members, volunteers, local consensus, loyalty and leader, the actions that
 // change them, and new committees to found on the ISTAT map.
-import { humanLabel } from '../core/identity.js?v=20261207-2';
-import { COMMITTEE_ACTIONS, COMMITTEE_LEVELS, COMMITTEE_STATES, committeeActionCost, committeeProfile, committeeStrength, committeeSummary, ensureStructure, leaderStance, PARTY_SCALES, SEAT_TIERS, territorialControl } from '../core/committee-engine.js?v=20261207-2';
-import { costProblem } from '../core/career-engine.js?v=20261207-2';
-import { isPartyLeader } from '../core/organization-engine.js?v=20261207-2';
-import { glyph, territoryTile, territoryVisual } from './visuals.js?v=20261207-2';
-import { planAddButton } from './plan-view.js?v=20261207-2';
-import { arrow, badge, bar, card, esc, euro, kpi, num } from './sections-kit.js?v=20261207-2';
-import { ringRow } from './rings.js?v=20261207-2';
+import { humanLabel } from '../core/identity.js?v=20261210-1';
+import { COMMITTEE_ACTIONS, COMMITTEE_LEVELS, COMMITTEE_STATES, committeeActionCost, committeeProfile, committeeStrength, committeeSummary, ensureStructure, leaderStance, PARTY_SCALES, SEAT_TIERS, territorialControl } from '../core/committee-engine.js?v=20261210-1';
+import { costProblem } from '../core/career-engine.js?v=20261210-1';
+import { isPartyLeader } from '../core/organization-engine.js?v=20261210-1';
+import { glyph, territoryTile, territoryVisual } from './visuals.js?v=20261210-1';
+import { planAddButton } from './plan-view.js?v=20261210-1';
+import { arrow, badge, bar, card, esc, euro, kpi, num } from './sections-kit.js?v=20261210-1';
+import { ringRow } from './rings.js?v=20261210-1';
 
 const STATE_ORDER = ['fondazione', 'crescita', 'consolidamento', 'crisi', 'perdita-controllo', 'dissoluzione'];
 // One filter for each state the engine defines (COMMITTEE_STATES), plus «Tutti»; the dissolved ones are «Sciolti». The id of a filter is the state itself.

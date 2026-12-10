@@ -2,7 +2,7 @@
 // position, posture and gesture of each character, the camera, the crowd, a caption, the length and the transition into the next. Nothing here decides a result: it describes what is SHOWN; the same sequence
 // always draws the same poses (a pure function of the sequence: saved, reopened and repeated it is identical). It reuses the stage of the game (ui/stage-art.js, ui/stage-player.js): the figures are the
 // ones of every other scene, the rooms are the ones of room-art.js plus four more (throne room, balcony, barracks, palace) drawn in ui/ceremony-art.js.
-import { depthScale, registerStageScript, stagePose } from './stage-script.js?v=20261207-2';
+import { depthScale, registerStageScript, stagePose } from './stage-script.js?v=20261210-1';
 
 export const SEQUENCE_VERSION = 1;
 export const LIMITS = Object.freeze({ cast: 8, beats: 40, title: 80, caption: 220, name: 48, label: 60, durationMin: 1200, durationMax: 15000 });

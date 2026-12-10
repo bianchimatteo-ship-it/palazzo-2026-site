@@ -132,6 +132,6 @@ stored.set('politicando-offline-v1', new Map([['x', { request: new Request(new U
 const activation = [];
 listeners.activate({ waitUntil: promise => activation.push(promise) });
 await Promise.all(activation);
-assert.deepEqual(await caches.keys(), ['politicando-offline-v3'], 'Le cache delle versioni precedenti (con eventuali risposte API) vengono eliminate.');
+assert.deepEqual(await caches.keys(), ['politicando-offline-v4'], 'Le cache delle versioni precedenti (con eventuali risposte API) vengono eliminate.');
 
 console.log('Service worker verificato: in cache solo le GET dei file del gioco; POST, PUT, DELETE, PATCH e HEAD, l’API account/salvataggi/archivio, le richieste con credenziali e gli altri siti vanno sempre alla rete senza copie; preriscaldamento filtrato, file serviti offline, cache precedenti eliminate.');

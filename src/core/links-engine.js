@@ -2,6 +2,7 @@
 // reads what happened (a law judged, a rival with a grudge, a regime that loses its footing, a government in crisis) and returns the effects on the OTHER systems
 // plus one line per chain («La legge X non ha funzionato → sondaggi del partito −0,5, stabilità del Governo −2»), kept in state.links so the player reads why a number
 // moved. Pure function of the state: no randomness, nothing hidden; the store applies the patch.
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261210-1';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 const signed = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${String(Math.abs(round1(value))).replace('.', ',')}`;
@@ -10,7 +11,7 @@ export const LINKS_KEPT = 40;
 // state: the store state after the weekly engines; verdicts: the laws judged this week (law-cycle-engine); week, date: the closing week
 export function weeklyLinks(state, { verdicts = [], week, date } = {}) {
   const chains = [];
-  const fx = { partyPoll: 0, partySupport: 0, cohesion: 0, stability: 0, trust: 0, legitimacy: 0, bond: {}, grievance: {} };
+  const fx = { partyPoll: 0, partySupport: 0, cohesion: 0, stability: 0, trust: 0, legitimacy: 0, regime: {}, bond: {}, grievance: {} };
   const gov = state.parliament?.government;
   const governing = gov && ['active', 'crisis'].includes(gov.status);
   const people = state.people?.people ?? [];
@@ -59,6 +60,45 @@ export function weeklyLinks(state, { verdicts = [], week, date } = {}) {
     const leads = gov.formedBy === 'player' || gov.premierPartyId === state.world.playerPartyId;
     if (leads) { fx.partyPoll -= 0.3; add('governo', 'partito', `Crisi di Governo aperta → sondaggi del tuo partito ${signed(-0.3)}.`, 'bad'); }
   }
+  // 5. the parties and their politicians → the stability: the leader of a governing force who is hostile to a Government the player leads works against it; one who trusts the player holds it
+  const leads = governing && (gov.formedBy === 'player' || gov.primeMinister === 'player');
+  if (leads && state.world?.parties?.length && state.people?.figures?.length) {
+    const governingParties = new Set((state.world.governing ?? state.world.parties.filter(item => item.governing).map(item => item.id)));
+    for (const leader of state.people.figures.filter(item => item.status === 'attivo' && item.role === 'leader' && governingParties.has(item.partyId))) {
+      const label = state.world.parties.find(item => item.id === leader.partyId)?.label ?? 'un partner';
+      if (leader.bond <= 30 || leader.grievance >= 50) { fx.stability -= 1; add('partiti', 'governo', `${leader.name}, leader di ${label}, è ostile → stabilità del Governo ${signed(-1)}.`, 'bad'); }
+      else if (leader.bond >= 70) { fx.stability += 0.5; add('partiti', 'governo', `${leader.name}, leader di ${label}, si fida di te → stabilità del Governo ${signed(0.5)}.`, 'good'); }
+    }
+  }
+  // 6. the social groups → the public opinion: strong groups hostile to the player cost consent to the party, friendly ones bring it
+  const groups = Object.entries(state.civic?.groups ?? {});
+  if (groups.length && state.world?.playerPartyId) {
+    const hostile = groups.filter(([, g]) => g.stance <= -30 && g.strength >= 55), friendly = groups.filter(([, g]) => g.stance >= 35 && g.strength >= 50);
+    const delta = round1(0.06 * friendly.length - 0.08 * hostile.length);
+    if (Math.abs(delta) >= 0.06) { fx.partyPoll += delta; add('societa', 'partito', `${hostile.length ? `${hostile.length} gruppi sociali ostili` : ''}${hostile.length && friendly.length ? ', ' : ''}${friendly.length ? `${friendly.length} gruppi vicini` : ''} → sondaggi del tuo partito ${signed(delta)}.`, delta > 0 ? 'good' : 'bad'); }
+  }
+  // 7. the media → the perception and the legitimacy: a press that is not free erodes the legitimacy of the institutions; a press that scrutinises a Government in trouble costs trust
+  const media = state.civic?.media;
+  if (media) {
+    if ((media.freedom ?? 70) < 40) { fx.legitimacy -= 0.3; add('media', 'istituzioni', `Libertà di stampa a ${Math.round(media.freedom)} → legittimità delle istituzioni ${signed(-0.3)}.`, 'bad'); }
+    if ((media.scrutiny ?? 50) >= 70 && governing && (gov.stability ?? 50) < 40) { fx.trust -= 0.2; add('media', 'societa', `Stampa molto attenta su un Governo fragile → fiducia dei cittadini ${signed(-0.2)}.`, 'bad'); }
+  }
+  // 8. the territory → the satisfaction: services in collapse in the player's region cost the party there (and in the national polls a little)
+  const region = state.game?.place?.region, indicators = region ? state.society?.regions?.[region]?.indicators : null;
+  if (indicators) {
+    const worst = Object.entries(indicators).sort((a, b) => a[1] - b[1])[0];
+    if (worst && worst[1] < 28) { fx.partyPoll -= 0.08; add('territorio', 'partito', `Servizi in crisi in ${region} (${(INDICATORS.find(item => item.id === worst[0])?.label ?? worst[0]).toLowerCase()} a ${Math.round(worst[1])}) → sondaggi del tuo partito ${signed(-0.08)}.`, 'bad'); }
+  }
+  // 9. the Government and its decisions → the budget, the services, the trust: a Government at the edge freezes the spending and the citizens notice
+  if (governing && (gov.stability ?? 50) < 25) { fx.trust -= 0.25; add('governo', 'societa', `Governo sull’orlo della crisi (stabilità ${Math.round(gov.stability)}) → decisioni ferme, fiducia dei cittadini ${signed(-0.25)}.`, 'bad'); }
+  // 10. the country → the regime: a discontented country feeds the dissent; the European money the Union suspended shrinks what pays the apparatus (its loyalty)
+  const meters = state.regime?.meters;
+  if (meters) {
+    const satisfaction = state.society?.satisfaction ?? 50;
+    if (satisfaction < 40) { fx.regime.dissent = (fx.regime.dissent ?? 0) + 0.4; add('societa', 'regime', `Paese scontento (soddisfazione ${Math.round(satisfaction)}) → dissenso ${signed(0.4)}.`, 'bad'); }
+    if (Object.values(state.diplomacy?.eu?.programmes ?? {}).some(item => item.suspended)) { fx.regime.loyalty = (fx.regime.loyalty ?? 0) - 0.2; add('diplomazia', 'regime', `Fondi europei sospesi → meno risorse per l’apparato, fedeltà ${signed(-0.2)}.`, 'bad'); }
+    if ((state.civic?.media?.freedom ?? 70) < 35) { fx.regime.legitimacy = (fx.regime.legitimacy ?? 0) - 0.2; add('media', 'regime', `Stampa imbavagliata → legittimità del regime ${signed(-0.2)} agli occhi del Paese.`, 'bad'); }
+  }
   return { chains, fx };
 }
 
@@ -69,6 +109,8 @@ export function applyLinks(state, { chains, fx }, { addWorldEffects = null, date
   if (fx.partyPoll && next.world?.playerPartyId && addWorldEffects) next = { ...next, world: addWorldEffects(next.world, [{ partyId: next.world.playerPartyId, delta: round1(fx.partyPoll), remaining: 4, cause: 'collegamenti', label: 'Conseguenze delle decisioni', unscaled: true }], date) };
   if (fx.cohesion && next.game?.party?.org) next = { ...next, game: { ...next.game, party: { ...next.game.party, org: { ...next.game.party.org, cohesion: clamp(round1((next.game.party.org.cohesion ?? 50) + fx.cohesion)) } } } };
   if (fx.trust && next.society) next = { ...next, society: { ...next.society, trust: clamp(round1((next.society.trust ?? 50) + fx.trust)) } };
+  if (next.regime?.meters && Object.keys(fx.regime ?? {}).length) next = { ...next, regime: { ...next.regime, meters: Object.fromEntries(Object.entries(next.regime.meters).map(([key, value]) => [key, fx.regime[key] ? clamp(round1(value + fx.regime[key])) : value])) } };
+  if (fx.legitimacy && next.radical) next = { ...next, radical: { ...next.radical, legitimacy: clamp(round1((next.radical.legitimacy ?? 60) + fx.legitimacy)) } };
   if ((Object.keys(fx.bond).length || Object.keys(fx.grievance).length) && next.people?.people) next = { ...next, people: { ...next.people, people: next.people.people.map(person => ({ ...person, bond: clamp(round1((person.bond ?? 50) + (fx.bond[person.id] ?? 0))), grievance: clamp(round1((person.grievance ?? 0) + (fx.grievance[person.id] ?? 0))) })) } };
   if (chains.length) next = { ...next, links: [...chains, ...(next.links ?? [])].slice(0, LINKS_KEPT) };
   return next;

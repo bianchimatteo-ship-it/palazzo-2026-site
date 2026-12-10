@@ -1,21 +1,22 @@
 // The electoral centre: next vote, calendar, context, candidacy, campaign, polls and rivals, results and history.
-import { renderProgram } from './program-view.js?v=20261207-2';
-import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261207-2';
-import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261207-2';
-import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261207-2';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261207-2';
-import { formatDate } from '../core/time.js?v=20261207-2';
-import { PROFILE_LABELS } from '../core/race-engine.js?v=20261207-2';
-import { societyMood } from '../core/society-engine.js?v=20261207-2';
-import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261207-2';
-import { politicalPhase } from './game-mode.js?v=20261207-2';
-import { lineChart, SERIES } from './charts.js?v=20261207-2';
-import { glyph } from './visuals.js?v=20261207-2';
-import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel } from './sections-kit.js?v=20261207-2';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261207-2';
-import { renderNationalView } from './national-view.js?v=20261207-2';
-import { renderQuirinale } from './presidency-view.js?v=20261207-2';
-import { renderCampaignObservatory } from './observatory-view.js?v=20261207-2';
+import { renderProgram } from './program-view.js?v=20261210-1';
+import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261210-1';
+import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261210-1';
+import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261210-1';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261210-1';
+import { formatDate } from '../core/time.js?v=20261210-1';
+import { PROFILE_LABELS } from '../core/race-engine.js?v=20261210-1';
+import { societyMood } from '../core/society-engine.js?v=20261210-1';
+import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261210-1';
+import { politicalPhase } from './game-mode.js?v=20261210-1';
+import { lineChart, SERIES } from './charts.js?v=20261210-1';
+import { glyph } from './visuals.js?v=20261210-1';
+import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel } from './sections-kit.js?v=20261210-1';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261210-1';
+import { renderNationalView } from './national-view.js?v=20261210-1';
+import { renderQuirinale } from './presidency-view.js?v=20261210-1';
+import { renderCampaignObservatory } from './observatory-view.js?v=20261210-1';
+import { renderActionFirst } from './action-first.js?v=20261210-1';
 export { renderElectionReport };
 
 export const ELECTION_TABS = Object.freeze([['panoramica', 'Panoramica'], ['nazionali', 'Nazionali'], ['quirinale', 'Quirinale'], ['candidatura', 'Candidatura'], ['campagna', 'Campagna'], ['programma', 'Programma'], ['avversari', 'Sondaggi e avversari'], ['risultati', 'Risultati'], ['storico', 'Storico']]);
@@ -336,5 +337,5 @@ export function renderElectionsHub(state, { parties = [], logoFor = () => null, 
   else if (active === 'quirinale') body = presidency ? `<p class="sx-note quirinale-pointer">Il Quirinale ha una sezione propria: <button type="button" class="text-link" data-nav="quirinale">Istituzioni → Quirinale</button>. Qui resta la scheda dell’elezione del Presidente, con i suoi passaggi.</p>${renderQuirinale(state, presidency())}` : empty('Il Quirinale si apre con i dati della partita.');
   else if (active === 'nazionali') body = national ? renderNationalView(state, national(), { geography, view: nationalView, map: nationalMap }) : empty('Il ciclo nazionale si apre con i dati della partita: calendario, coalizioni e proiezione dei seggi.');
   else body = history(state);
-  return `<div class="elections-hub">${hero(state, summary)}${sectionTabs('elezioni', ELECTION_TABS.map(([id, label]) => [id, label, counts[id]]), active)}<div class="sx-body" role="tabpanel">${body}</div></div>`;
+  return `<div class="elections-hub">${hero(state, summary)}${renderActionFirst(state, 'elezioni')}${sectionTabs('elezioni', ELECTION_TABS.map(([id, label]) => [id, label, counts[id]]), active)}<div class="sx-body" role="tabpanel">${body}</div></div>`;
 }

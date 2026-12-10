@@ -36,3 +36,22 @@ Screenshot reali in Chrome: `docs/qa/screenshots/evolution/ciclo4-*.png` (Home d
 **Long run** (livello medio: 10 anni, 7 carriere, export/import a ogni tappa): **passato** sul codice finale (709 s). Lo stesso controllo sul commit di partenza fallisce (export/import non fedele degli impegni di un Comune): sul codice nuovo il difetto non compare più. Il long run completo a 30 anni non è stato rieseguito sul codice finale.
 
 **Non verificato:** prove su telefono reale; FR/ES/RU (non abilitate: la pipeline è pronta ma non è stata eseguita); `build:www` (Android) non rigenerato.
+
+## Quinto ciclo (10–11 dicembre 2026): «Master Evolution — completamento integrale»
+
+**Screenshot reali in Chrome, acquisiti e guardati uno per uno** (`docs/qa/screenshots/evolution/ciclo5-*.png`):
+- Home delle carriere alternative prima e dopo la correzione del timbro (sovrano, corte, vertice, gerarca, dirigente, oppositore, capo di Stato, crisi) a 1280, 820 e 390 px;
+- barre «adesso» con grafico: Partito (1280, 390), Elezioni, Parlamento (1280, 390), Governo, Finanze, Territorio, Media (1280);
+- Unione europea in Diplomazia (1280, 390) e, in dittatura, con programmi sospesi (820);
+- politici degli altri partiti in Persone e liste, Attuazione con ministero e titolare, vita personale (1280);
+- scena civica «Assemblea pubblica» (1280, 390) e il suo esito; scena del potere «La notte del colpo di Stato» e il suo esito con gli effetti sugli indicatori del regime (820); lanciatore delle scene del potere nell’Ordinamento (820);
+- cinematica «Giuramento del Governo» in scheda statica (1280, 390).
+
+**Difetto trovato con gli screenshot e corretto:** età dei figli negativa nella vita personale (hash con segno); i salvataggi già toccati vengono riparati.
+
+**Controlli passati sul codice finale:** `check-test-lab` (65 comandi), `check-test-lab-ui`, `check-people-life`, `check-diplomacy`, `check-diplomacy-flags`, `check-regime`, `check-news`, `check-powers`, `check-scene`, `check-civic`, `check-director` (aggiornato il timbro nell’import dello script), `check-tutorial`, `check-tutorial-tasks`, `check-mode-immersion`, `check-economy`, `check-simulation`, `check-invariants`, `check-export-import`, `check-saves`, `check-navigation`, `check-service-worker`, `check-mobile-start` (Chrome a 375 px, tocchi emulati), `check-i18n-wizard`, `check-i18n-coverage`, `check-build-stamp`.
+**Long run completo** (30 anni, 7 carriere, export/import a ogni tappa, invarianti ogni trimestre): **passato** sul codice finale (1.956 s, eseguito da solo; un primo tentativo in parallelo con altri controlli era stato fermato dal limite di tempo al 91–96%).
+**Inglese:** `check-i18n` 54.281 testi, 0 in italiano; `check-evolution-i18n` 51.146 testi, 0 in italiano (corretti: testi della crisi di regime, elenco dei Paesi coinvolti in una crisi, etichetta accessibile delle barre).
+
+**Non verificato:** prove su telefono reale (nessuna); FR/ES/RU (bloccate: sulla macchina mancano l’SDK di sviluppo e l’accesso al traduttore, nessuna traduzione inventata); `build:www` e build native non rigenerate (non richieste); la regressione completa di tutti i controlli Node non è stata rieseguita, solo quelli toccati da questo ciclo.
+

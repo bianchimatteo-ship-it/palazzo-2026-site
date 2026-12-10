@@ -1,11 +1,11 @@
 // The player and the studio of the sequences (core/director.js). Two uses: the PLAYER (the episodes of the regimes — a coronation, a coup — that any career of the alternative family can watch again;
 // play, pause, speed, repeat, skip, close) and the STUDIO (Director Mode of the private TEST site: edit the cast and the beats, save, reopen, repeat, clean view for screen recording).
 // It keeps its own host outside the render cycle of the game, so a redraw never closes it, and it leaves nothing behind: closing stops the animations, the timers and the listeners.
-import { SPEEDS, CAMERA_CHOICES, CROWD_CHOICES, GESTURE_CHOICES, POSTURES, ROOM_CHOICES, SPOT_CHOICES, TEMPLATE_CHOICES, TEMPLATE_GROUPS, groupOfTemplate, TRANSITIONS, beatBefore, beatScene, normalizeSequence, sequenceDuration, sequenceFromTemplate, sequenceProblems } from '../core/director.js?v=20261207-2';
-import { stageOf } from '../core/stage-script.js?v=20261207-2';
-import { renderStageSvg } from './stage-art.js?v=20261207-2';
+import { SPEEDS, CAMERA_CHOICES, CROWD_CHOICES, GESTURE_CHOICES, POSTURES, ROOM_CHOICES, SPOT_CHOICES, TEMPLATE_CHOICES, TEMPLATE_GROUPS, groupOfTemplate, TRANSITIONS, beatBefore, beatScene, normalizeSequence, sequenceDuration, sequenceFromTemplate, sequenceProblems } from '../core/director.js?v=20261210-1';
+import { stageOf } from '../core/stage-script.js?v=20261210-1';
+import { renderStageSvg } from './stage-art.js?v=20261210-1';
 import './ceremony-art.js?v=20261207-2';
-import { playStage, stageRate, stageStop, stagePause, stageResume, motionAllows } from './stage-player.js?v=20261207-2';
+import { playStage, stageRate, stageStop, stagePause, stageResume, motionAllows } from './stage-player.js?v=20261210-1';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const options = (list, current) => list.map(([id, label]) => `<option value="${esc(id)}"${String(id) === String(current) ? ' selected' : ''}>${esc(label)}</option>`).join('');
