@@ -29,5 +29,63 @@ export function renderRegimePage(state, view) {
   const log = view.log.length ? `<ul class="rg-log">${view.log.map(item => `<li data-kind="${esc(item.kind)}"><time>${esc(item.date ?? '')}</time><span>${esc(item.text)}</span></li>`).join('')}</ul>` : '<p class="quiet-copy">Nessun episodio per ora.</p>';
   const replay = view.lastScene ? `<button type="button" class="rg-replay" data-regime-scene>Rivedi la scena: ${esc(view.lastScene.title)}</button>` : '';
   const hints = `<details class="rg-hints"><summary>Che cosa significano gli indicatori</summary><dl>${view.meters.map(item => `<dt>${esc(item.label)}</dt><dd>${esc(item.hint)}</dd>`).join('')}</dl></details>`;
-  return `<section class="rg-page" data-regime-form="${esc(state.regime?.form ?? '')}"><header class="rg-palace"><div class="rg-crest" aria-hidden="true"><b>${esc((view.head?.name ?? view.form).slice(0, 1))}</b></div><div class="rg-palace-body"><span class="section-kicker">${esc(profile.familyLabel.toUpperCase())} · ${esc(view.scenario ?? '')}</span><h2>${esc(view.form)}</h2><p>${head}</p></div>${replay}</header>${ended}${decision}${coup}<div class="rg-stage">${balance}${chart}</div><div class="rg-grid"><section class="rg-panel"><span class="section-kicker">CAMBI DI REGIME</span>${transitions}</section><section class="rg-panel"><span class="section-kicker">REGISTRO</span>${log}</section></div>${hints}</section>`;
+  // The page changes with the scenario: each form of State has its own dossiers (a crown is not a junta and not a coup in progress), made of the same engine data — the tiles of the institutions, the balances of the meters, the actions the
+  // player can take there, the decision that is open, the transitions and the log.
+  const instById = Object.fromEntries(view.institutions.map(item => [item.id, item]));
+  const tilesOf = ids => { const list = ids.map(id => instById[id]).filter(Boolean); return list.length ? `<ul class="rg-org-tree">${list.map(item => `<li class="rg-org-tile" data-tone="${ringTone(item.value)}" data-inst="${esc(item.id)}"><strong>${esc(item.label)}</strong>${bar(item.value)}<b class="rg-org-num" data-count="${item.value}">${item.value}</b><small>${esc(item.note)}</small></li>`).join('')}</ul>` : ''; };
+  const duelsOf = list => { const rows = list.filter(([a, b]) => byId[a] && byId[b]).map(([a, b]) => duel(byId[a], byId[b])); return rows.length ? `<ul class="rg-duels">${rows.join('')}</ul>` : ''; };
+  const metersOf = ids => ids.filter(id => byId[id]).map(id => `<p class="rg-lone" data-tone="${tone(byId[id])}"><span>${esc(byId[id].label)}</span>${bar(byId[id].value)}<b>${byId[id].value}</b></p>`).join('');
+  const actionsOf = area => { const list = (view.actions ?? []).filter(item => item.area === area); return list.length ? `<div class="rg-actions" data-area="${esc(area)}">${list.map(item => `<button type="button" class="rg-action${item.available ? '' : ' is-wait'}" data-regime-act="${esc(item.id)}"${item.available ? '' : ' disabled'}><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small><em>${item.available ? `Costo: ${item.cost} capitale politico` : esc(item.reason)}</em></button>`).join('')}</div>` : ''; };
+  const dynasty = () => view.heir ? `<p class="rg-dyn"><b>${esc(view.house ?? 'La dinastia')}</b> · <span>Erede</span> ${esc(view.heir.name)} · ${Math.floor(view.heir.age)} <span>anni</span> · <span>Gradimento</span> ${Math.round(view.heir.approval)}%${view.republicanism != null ? ` · <span>Consenso repubblicano</span> ${Math.round(view.republicanism)}%` : ''}</p>` : '';
+  const coupBlock = () => lensKey !== 'crisi' ? '' : view.coup ? coup : '<p class="quiet-copy">Nessuna congiura attiva: gli appoggi dei congiurati sono sotto controllo.</p>';
+  const BLOCKS = { decision: () => lensKey === 'crisi' ? (decision || '<p class="quiet-copy">Nessuna decisione urgente: le scelte arrivano quando la situazione lo richiede.</p>') : '', transitions: () => transitions, log: () => log, coup: coupBlock, dynasty, replay: () => replay };
+  const LENSES = {
+    'monarchia-costituzionale': [
+      ['corona', 'Corona e Sovrano', 'Chi regna, quanto è amato e che cosa può fare la Corona senza uscire dal suo ruolo.', ['inst:corona', 'act:corona']],
+      ['dinastia', 'Famiglia reale e successione', 'L’erede, i rami della dinastia e le regole della successione.', ['dynasty', 'inst:erede', 'act:dinastia']],
+      ['parlamento', 'Parlamento e Governo', 'La Corona regna, il Governo governa: la stabilità dipende dal loro raccordo.', ['inst:governo', 'duel:stability:resentment', 'act:parlamento']],
+      ['consiglio', 'Consiglio e istituzioni della Corona', 'Corte, consiglieri e fazioni che orbitano attorno al trono.', ['inst:corte', 'act:consiglio']],
+      ['consenso', 'Consenso e legittimità', 'Quanto il Paese riconosce la monarchia e quanto cresce il fronte repubblicano.', ['duel:legitimacy:dissent', 'inst:repubblicani']],
+      ['rapporti', 'Rapporti tra Sovrano, cittadini e forze politiche', 'Il dialogo con i partiti, con i cittadini e con chi vuole cambiare l’istituzione.', ['inst:opposizione', 'act:rapporti', 'decision']]
+    ],
+    'monarchia-assoluta': [
+      ['corona', 'Sovrano e potere della Corona', 'Il Sovrano decide: il suo gradimento è la base del regime.', ['inst:corona', 'act:corona']],
+      ['corte', 'Corte e Consiglio reale', 'Consiglieri e cortigiani che orientano le decisioni.', ['inst:corte', 'inst:governo', 'act:consiglio']],
+      ['nomine', 'Nomine e decreti', 'Con i decreti e le nomine il Sovrano tiene l’apparato fedele.', ['inst:apparato', 'act:nomine']],
+      ['fazioni', 'Fazioni e successione', 'Le fazioni di corte si contendono l’erede e il futuro della dinastia.', ['dynasty', 'inst:erede', 'act:dinastia', 'act:fazioni']],
+      ['dissenso', 'Dissenso e stabilità', 'Il dissenso, i repubblicani e la richiesta di una Costituzione.', ['duel:legitimacy:dissent', 'duel:stability:resentment', 'inst:repubblicani', 'inst:opposizione', 'decision', 'act:rapporti']]
+    ],
+    autoritario: [
+      ['capo', 'Capo del regime', 'Chi comanda e quanto regge il suo prestigio.', ['inst:capo']],
+      ['apparati', 'Governo e apparati', 'Forze armate, polizia e amministrazione: la fedeltà dell’apparato è la base del potere.', ['inst:governo', 'inst:apparato', 'duel:loyalty:opposition', 'act:apparati']],
+      ['opposizione', 'Opposizione e dissenso', 'Chi si oppone, quanto è organizzato e quanto rancore si accumula.', ['inst:opposizione', 'meter:repression', 'act:opposizione', 'decision']],
+      ['legittimita', 'Legittimità e stabilità', 'Il consenso che il regime riesce a ottenere e quanto reggono le istituzioni.', ['duel:legitimacy:dissent', 'duel:stability:resentment', 'coup']],
+      ['istituzioni', 'Controllo istituzionale e rapporti internazionali', 'Informazione, controllo delle istituzioni e riconoscimento degli altri Paesi.', ['inst:stampa', 'act:istituzioni', 'transitions']]
+    ],
+    crisi: [
+      ['stato', 'Stato della crisi', 'Quanto è grave la crisi e quanto è vicina una svolta.', ['duel:stability:resentment', 'duel:legitimacy:dissent', 'coup']],
+      ['attori', 'Attori e istituzioni coinvolte', 'Chi può fermare o spingere la svolta: Governo, apparato militare, opposizione.', ['inst:capo', 'inst:governo', 'inst:apparato', 'inst:opposizione', 'act:attori']],
+      ['tentativi', 'Tentativi, fallimenti e transizioni', 'Che cosa è stato tentato e come è andata; cosa puoi fare adesso.', ['act:tentativi', 'transitions']],
+      ['decisioni', 'Decisioni disponibili', 'La decisione che aspetta una risposta e le mosse a tua disposizione.', ['decision', 'act:esiti']],
+      ['esiti', 'Esiti e conseguenze', 'Il registro di ciò che è accaduto e le scene da rivedere.', ['log', 'replay']]
+    ]
+  };
+  const lensKey = view.formId === 'monarchia-costituzionale' || view.formId === 'monarchia-assoluta' ? view.formId : view.formId === 'repubblica-in-crisi' || view.formId === 'ordine-ripristinato' ? 'crisi' : 'autoritario';
+  const renderBlock = block => {
+    const [kind, a, b] = block.split(':');
+    if (kind === 'inst') return tilesOf([a]);
+    if (kind === 'act') return actionsOf(a);
+    if (kind === 'duel') return duelsOf([[a, b]]);
+    if (kind === 'meter') return metersOf([a]);
+    return BLOCKS[kind]?.() ?? '';
+  };
+  const dossiers = LENSES[lensKey].map(([id, title, intro, blocks]) => {
+    // consecutive tiles share one tree, so the institutions of a section read as an organisation chart
+    const tiles = blocks.filter(item => item.startsWith('inst:')).map(item => item.slice(5)); const rest = blocks.filter(item => !item.startsWith('inst:'));
+    const body = `${tilesOf(tiles)}${rest.map(renderBlock).join('')}`;
+    return `<section class="rg-dossier" data-area="${esc(id)}" aria-labelledby="rg-d-${esc(id)}"><header><span class="section-kicker">${esc(title.toUpperCase())}</span><h3 id="rg-d-${esc(id)}">${esc(title)}</h3><p class="rg-intro">${esc(intro)}</p></header>${body}</section>`;
+  }).join('');
+  const topDecision = lensKey === 'crisi' ? '' : (view.decision ? decision : '');
+  const topCoup = lensKey === 'crisi' ? '' : (view.coup ? coup : '');
+  return `<section class="rg-page" data-regime-form="${esc(state.regime?.form ?? '')}" data-regime-lens="${esc(lensKey)}"><header class="rg-palace"><div class="rg-crest" aria-hidden="true"><b>${esc((view.head?.name ?? view.form).slice(0, 1))}</b></div><div class="rg-palace-body"><span class="section-kicker">${esc(profile.familyLabel.toUpperCase())} · ${esc(view.scenario ?? '')}</span><h2>${esc(view.form)}</h2><p>${head}</p></div>${lensKey === 'crisi' ? '' : replay}</header>${ended}${topDecision}${topCoup}<div class="rg-dossiers">${dossiers}</div>${hints}</section>`;
 }

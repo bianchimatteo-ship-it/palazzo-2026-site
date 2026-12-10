@@ -1394,7 +1394,7 @@ html[data-ui-motion="off"] .language-gate-button { transition: none; }
 /* The preview of the avatar stays in sight while the controls scroll: a stable side column on a computer (sticky inside the wizard body), a compact one at the top on a phone */
 @media (min-width: 761px) { .avatar-preview { position: sticky; top: 10px; align-self: start; } }
 /* On a phone the tabs of a destination wrap to a second line instead of hiding the last ones behind a scroll nobody sees: every page of the destination stays one tap away. */
-@media (max-width: 520px) { .section-subnav { flex-wrap: wrap; overflow-x: visible; row-gap: 0; } .subnav-tab { min-height: 44px; padding: 0 14px; } }
+@media (max-width: 520px) { .section-subnav { flex-wrap: nowrap; overflow-x: auto; } .subnav-tab { min-height: 44px; padding: 0 14px; } }
 
 /* The weekly report: a fixed head, a body that scrolls, a foot that never leaves the screen. One uniform language: panels of single-column rows, hairlines between them, small text that rarely wraps. */
 .weekly-report { display: flex; flex-direction: column; overflow: hidden; padding: 0; max-height: min(calc(100dvh - 40px), 760px); }

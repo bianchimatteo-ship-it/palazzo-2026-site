@@ -113,7 +113,7 @@ const SECTIONS = Object.freeze([
   { id: 'partito', label: 'Partito', glyph: 'party', pages: [['partito', 'Il tuo partito'], ['finanze', 'Finanze'], ['partiti-lista', 'Tutti i partiti']] },
   { id: 'elezioni', label: 'Elezioni', glyph: 'ballot', pages: [['elezioni', 'Centrale elettorale'], ['risultati', 'Risultati per territorio']] },
   { id: 'sondaggi', label: 'Sondaggi', glyph: 'chart', pages: [['sondaggi', 'Osservatorio']] },
-  { id: 'istituzioni', label: 'Istituzioni', glyph: 'building', pages: [['parlamento', 'Camere'], ['governo', 'Governo'], ['diplomazia', 'Diplomazia'], ['quirinale', 'Quirinale'], ['leggi', 'Leggi'], ['iniziative', 'Iniziative'], ['referendum', 'Referendum'], ['rivoluzione', 'Rivoluzione'], ['societa', 'Società e istituzioni', 'game'], ['cruscotto', 'Cruscotto delle conseguenze', 'game'], ['regime', 'Regime', 'regime'], ['lab', 'Test Lab', 'lab']] },
+  { id: 'istituzioni', label: 'Istituzioni', glyph: 'building', pages: [['parlamento', 'Camere'], ['governo', 'Governo'], ['diplomazia', 'Diplomazia'], ['quirinale', 'Quirinale'], ['leggi', 'Leggi'], ['iniziative', 'Iniziative'], ['referendum', 'Referendum'], ['rivoluzione', 'Rivoluzione'], ['societa', 'Società e istituzioni', 'game'], ['regime', 'Regime', 'regime'], ['lab', 'Test Lab', 'lab']] },
   { id: 'territori', label: 'Territori', glyph: 'map', pages: [['territori', 'Le mie amministrazioni'], ['paese', 'Cittadini e paese']], locals: true },
   { id: 'informazione', label: 'Informazione', glyph: 'news', pages: [['notizie', 'Notizie'], ['archivio', 'Archivio'], ['politici', 'Politici']] }
 ]);
@@ -128,7 +128,17 @@ const LOCAL_KIND_LABELS = Object.freeze({ comune: 'Comune', provincia: 'Provinci
 const localEntries = state => { const active = (state.local?.institutions ?? []).filter(item => LOCAL_KIND_LABELS[item.kind] && item.status === 'active'); return active.map(inst => ({ page: 'territori', label: active.filter(item => item.kind === inst.kind).length > 1 ? `${LOCAL_KIND_LABELS[inst.kind]} · ${String(inst.name).replace(/^(Comune di|Provincia di|Città metropolitana di|Libero consorzio comunale di|Regione)\s*/, '')}` : LOCAL_KIND_LABELS[inst.kind], scroll: `istituzione-${inst.id}`, kind: inst.kind, inst: inst.id })); };
 // The pages of a destination, as entries {page, label, scroll?}: Territori adds the institutions of the player.
 const PAGE_CONDITIONS = Object.freeze({ game: state => Boolean(state.game), regime: state => Boolean(state.regime), lab: () => labAccess().allowed });
-const sectionEntries = (section, state) => [...section.pages.filter(([, , when]) => !when || PAGE_CONDITIONS[when]?.(state)).map(([page, label]) => ({ page, label, ...(page === 'paese' ? { scroll: 'il-paese' } : {}) })), ...(section.locals ? localEntries(state) : [])];
+// The institutions speak the language of the regime in the ALTERNATIVA family: a crown has a Crown (not a Quirinale), a regime has its summit and its apparatus, a republic in crisis has a Government in crisis. The pages and their
+// functions are the same (they stay usable); what changes is how the world calls them and what the page says about them. The Classic family never changes: the names of the Italian institutions stay.
+const REGIME_SKINS = Object.freeze({
+  'monarchia-costituzionale': { quirinale: { label: 'La Corona', title: 'La Corona', eyebrow: 'ISTITUZIONI · IL SOVRANO', intro: 'Il Sovrano, la dinastia e il Consiglio della Corona: poteri di garanzia, nomine e successione.' }, governo: { label: 'Governo del Sovrano', title: 'Governo del Sovrano', eyebrow: 'IL GOVERNO · FIDUCIA DEL PARLAMENTO', intro: 'Il Governo risponde al Parlamento e regge sotto la Corona.' } },
+  'monarchia-assoluta': { quirinale: { label: 'Corona e Corte', title: 'Corona e Corte', eyebrow: 'ISTITUZIONI · IL SOVRANO', intro: 'Il Sovrano governa: la Corte, il Consiglio reale, i decreti e la successione.' }, governo: { label: 'Ministri del Sovrano', title: 'Ministri del Sovrano', eyebrow: 'IL GOVERNO · NOMINA REALE', intro: 'I ministri sono nominati dal Sovrano e rispondono alla Corona.' }, parlamento: { label: 'Assemblee consultive', title: 'Assemblee consultive', eyebrow: 'ISTITUZIONI · LE ASSEMBLEE', intro: 'Assemblee con poteri limitati: il Sovrano ascolta e decide.' } },
+  dittatura: { quirinale: { label: 'Vertice del regime', title: 'Vertice del regime', eyebrow: 'ISTITUZIONI · IL CAPO DEL REGIME', intro: 'Chi comanda, gli apparati che lo sostengono e i limiti del suo potere.' }, governo: { label: 'Governo e apparati', title: 'Governo e apparati', eyebrow: 'IL GOVERNO · AGLI ORDINI DEL CAPO', intro: 'Ministeri e apparati eseguono la linea del regime.' }, parlamento: { label: 'Assemblea del regime', title: 'Assemblea del regime', eyebrow: 'ISTITUZIONI · L’ASSEMBLEA', intro: 'Un’assemblea che registra le decisioni del regime.' } },
+  'regime-autoritario': { quirinale: { label: 'Vertice del regime', title: 'Vertice del regime', eyebrow: 'ISTITUZIONI · LA PRESIDENZA DEL REGIME', intro: 'Chi guida il regime, gli apparati e il consenso controllato.' }, governo: { label: 'Governo e apparati', title: 'Governo e apparati', eyebrow: 'IL GOVERNO · LINEA DEL REGIME', intro: 'Il Governo gestisce il Paese dentro i confini decisi dal regime.' } },
+  'repubblica-in-crisi': { quirinale: { label: 'Quirinale in crisi', title: 'Quirinale in crisi', eyebrow: 'ISTITUZIONI · UN COLLE SOTTO PRESSIONE', intro: 'Il Colle, le istituzioni e i vertici militari mentre una svolta si avvicina.' }, governo: { label: 'Governo in crisi', title: 'Governo in crisi', eyebrow: 'IL GOVERNO · TENUTA DELLE ISTITUZIONI', intro: 'Un Governo che deve reggere mentre la crisi si aggrava.' } }
+});
+const regimeSkin = (state, page) => state?.regime && !state.regime.ended ? REGIME_SKINS[state.regime.form]?.[page] ?? null : null;
+const sectionEntries = (section, state) => [...section.pages.filter(([, , when]) => !when || PAGE_CONDITIONS[when]?.(state)).map(([page, label]) => ({ page, label, ...(page === 'paese' ? { scroll: 'il-paese' } : {}) })), ...(section.locals ? localEntries(state) : [])].map(entry => ({ ...entry, label: regimeSkin(state, entry.page)?.label ?? entry.label }));
 // “Altro” on phones is the sidebar of the computer, entry by entry: the same sections in the same order with the same names and the same pages (SECTIONS and sectionEntries are the one source of both),
 // then Profilo and Impostazioni, which the sidebar keeps at the bottom. A section with more than one page is an accordion (one open at a time, the section of the current page first), one with a single
 // page is a direct button, exactly as on the computer. Nothing is added, left out or repeated; every section has its own colour and icon.
@@ -909,7 +919,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const player = state.dataset.politicians.find(p => p.id === state.career.playerId);
     const partyId = player ? player.partyId : state.career.partyId;
     const party = findParty(partyId);
-    const current = pages[state.ui.activePage] ?? pages.panoramica;
+    const current = { ...(pages[state.ui.activePage] ?? pages.panoramica), ...(regimeSkin(state, state.ui.activePage) ?? {}) };
     const eventList = [...state.dataset.events].filter(e => e.date >= state.clock.currentDate).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
     const playerForce = state.world?.parties?.find(item => item.isPlayer);
     // The party's identity (colour, mark, logo, name) is computed once, in party-identity.js, and every screen of the career reads it: the colour of the party the player is in leads
@@ -2023,6 +2033,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       director.open(sequenceFromTemplate(kind, {}, { id: `civico-${kind}`, seed: `civico|${store.getState().game?.week?.index ?? 0}` }), { studio: false });
       return;
     }
+    const civicAct = event.target.closest('[data-civic-act]');
+    if (civicAct) {
+      try { store.civicAct(civicAct.dataset.civicAct); playSound('confirm'); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      return;
+    }
     const civicDecide = event.target.closest('[data-civic-decide]');
     if (civicDecide) {
       try { store.civicDecide(civicDecide.dataset.civicDecide); playSound('confirm'); }
@@ -2032,6 +2048,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const regimeDecide = event.target.closest('[data-regime-decide]');
     if (regimeDecide) {
       try { store.regimeDecide(regimeDecide.dataset.regimeDecide); playSound('confirm'); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      return;
+    }
+    const regimeAct = event.target.closest('[data-regime-act]');
+    if (regimeAct) {
+      try { store.regimeAct(regimeAct.dataset.regimeAct); playSound('confirm'); }
       catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
       return;
     }
@@ -3848,6 +3870,17 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // The account service is asked once at the opening (players already signed in find out at their first sync).
   if (account.status === 'checking') probeAccount();
   // Escape closes the confirmation dialog (it means “Annulla”).
+  // The row of sub-pages is one scrolling line: arrows/Home/End move between its tabs (the focused tab is brought into view) and the mouse wheel scrolls it sideways when it overflows; touch and trackpad scroll it natively.
+  root.addEventListener?.('keydown', event => {
+    const tab = event.target?.closest?.('.section-subnav .subnav-tab'); if (!tab || event.altKey || event.ctrlKey || event.metaKey) return;
+    const tabs = [...tab.parentElement.querySelectorAll('.subnav-tab')], at = tabs.indexOf(tab);
+    const to = event.key === 'ArrowRight' ? tabs[Math.min(tabs.length - 1, at + 1)] : event.key === 'ArrowLeft' ? tabs[Math.max(0, at - 1)] : event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[tabs.length - 1] : null;
+    if (!to) return; event.preventDefault(); to.focus({ preventScroll: true }); to.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  });
+  root.addEventListener?.('wheel', event => {
+    const bar = event.target?.closest?.('.section-subnav'); if (!bar || bar.scrollWidth <= bar.clientWidth + 2 || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+    bar.scrollLeft += event.deltaY; event.preventDefault();
+  }, { passive: false });
   globalThis.addEventListener?.('keydown', event => { if (event.key === 'Escape' && !pendingConfirm && pendingOutcome(store.getState().game)) store.dismissOutcome(); else if (event.key === 'Escape' && !pendingConfirm && views.filters.recruitOpen) { delete views.filters.recruitOpen; delete views.filters.recruitPick; saveViews(); render(store.getState(), store.getLastSaved()); } else if (event.key === 'Escape' && pendingConfirm) settleConfirm(false); else if (event.key === 'Escape' && wizard) { cancelWizard(); render(store.getState(), store.getLastSaved()); } else if (event.key === 'Escape' && menu.open && closeMenuPopup()) render(store.getState(), store.getLastSaved()); else if (event.key === 'Escape' && newsPopup) { newsPopup = null; render(store.getState(), store.getLastSaved()); } });
   // The tabs of the institutions (mandates and sections) move with the arrow keys, as tabs do.
   // The areas of the geographic map are buttons: Enter or Space picks one, as a tap does.
@@ -4021,7 +4054,8 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
     quirinale: state.game ? renderQuirinale(state, options.presidencyView?.() ?? null) : '',
     diplomazia: renderDiplomacy(state),
     risultati: renderTerritoryPage(state, options.nationalOverview?.() ?? null, { geography: options.electoralGeography?.() ?? null, municipalities: realDatabase.municipalities ?? [], filters: options.views?.filters ?? {} }),
-    societa: renderCivicPage(state, options.civicView?.() ?? null),
+    // the full ledger of the consequences (chart, tickers, causes) is the last dossier of this page; the summary is in the Home
+    societa: `${renderCivicPage(state, options.civicView?.() ?? null)}<section id="conseguenze" class="cv-detail-wrap"><details class="cv-detail" data-remember="societa-conseguenze"><summary><span class="section-kicker">REGISTRO DELLE CONSEGUENZE</span> Andamento, cause e decisioni che hanno mosso fiducia e soddisfazione</summary>${renderConsequencesPage(state, state.civic ?? null, state.regime?.log ?? [])}</details></section>`,
     cruscotto: renderConsequencesPage(state, state.civic ?? null, state.regime?.log ?? []),
     regime: renderRegimePage(state, options.regimeView?.() ?? null),
     lab: renderLabPage(state, labAccess(), options.labScenarios?.() ?? [], labAccess().allowed ? options.labCommands?.() ?? [] : [], options.labUndo?.() ?? 0),

@@ -226,6 +226,60 @@ export function decideRegime(regime, optionId, { date, week, rand, auto = false 
   return { regime: log({ ...result.regime, pending: null }, date, result.line, auto ? 'staff' : 'decisione'), fx: { ...emptyFx(), ...result.fx }, line: result.line, cost: auto ? 0 : option.cost };
 }
 
+// ---------- what the player can DO in the regime ----------
+// Actions that the player starts himself (not only the answers to the decisions): each one belongs to an area of the page and to the forms of State it makes sense for, costs political capital, has a pause of
+// weeks and changes the regime's meters, its head, its court or the coup that matures. `apply(regime, ctx)` returns { regime, fx, line }.
+const act = (id, area, forms, label, detail, cost, apply, extra = {}) => ({ id, area, forms, label, detail, cost, cooldown: 3, apply, ...extra });
+const MONARCHY = ['monarchia-costituzionale', 'monarchia-assoluta'];
+const AUTH = ['dittatura', 'regime-autoritario', 'giunta-militare'];
+const CRISIS = ['repubblica-in-crisi'];
+export const ACTIONS = Object.freeze([
+  // monarchies
+  act('udienza-sovrano', 'corona', MONARCHY, 'Chiedi udienza al Sovrano', 'Un colloquio riservato: rafforza il rapporto con la Corona e il consenso al Sovrano.', 2, (r) => ({ regime: withMeters({ ...r, head: { ...r.head, approval: clamp(r.head.approval + 3) } }, { legitimacy: 1.5, stability: 1 }), fx: { trust: 1 }, line: `Sei ricevuto da ${r.head.name}: il consenso al Sovrano sale.` })),
+  act('discorso-corona', 'corona', MONARCHY, 'Prepara un discorso del Sovrano alla Nazione', 'Un messaggio alle famiglie: più legittimità, un po’ di risentimento in meno.', 3, (r) => ({ regime: withMeters({ ...r, head: { ...r.head, approval: clamp(r.head.approval + 2) } }, { legitimacy: 3, resentment: -2, dissent: -2 }), fx: { trust: 1.5 }, line: 'Il discorso del Sovrano alla Nazione ricompatta una parte del Paese.' })),
+  act('presenta-erede', 'dinastia', MONARCHY, 'Presenta l’erede al Paese', 'Cerimonie e visite pubbliche: l’erede diventa più conosciuto e la successione più sicura.', 3, (r) => ({ regime: withMeters({ ...r, heir: { ...r.heir, approval: clamp(r.heir.approval + 5) } }, { stability: 1.5 }), fx: { trust: 1 }, line: `${r.heir?.name ?? 'L’erede'} incontra il Paese: il gradimento sale.` })),
+  act('accordo-dinastico', 'dinastia', MONARCHY, 'Mediare tra i rami della dinastia', 'Un accordo di famiglia riduce le fazioni di corte e mette al riparo la successione.', 3, (r) => ({ regime: withMeters({ ...r, courtFactions: clamp((r.courtFactions ?? 40) - 7) }, { stability: 2 }), fx: { stability: 1 }, line: 'Un accordo tra i rami della dinastia riduce le tensioni a corte.' })),
+  act('raccordo-governo', 'parlamento', ['monarchia-costituzionale'], 'Raccordo tra Corona, Governo e Parlamento', 'Il Sovrano riceve il Presidente del Consiglio: il Governo regge meglio, la Corona resta sopra le parti.', 2, (r) => ({ regime: withMeters(r, { stability: 3, legitimacy: 1 }), fx: { stability: 1.5 }, line: 'Il raccordo tra Corona, Governo e Parlamento rafforza la stabilità.' })),
+  act('consiglio-corona', 'consiglio', MONARCHY, 'Convoca il Consiglio della Corona', 'I consiglieri riuniti ricompongono le fazioni di corte e fanno scelte comuni.', 3, (r) => ({ regime: withMeters({ ...r, courtFactions: clamp((r.courtFactions ?? 40) - 5) }, { stability: 3, loyalty: 1 }), fx: { stability: 1 }, line: 'Il Consiglio della Corona si riunisce: le fazioni di corte si ricompongono.' })),
+  act('dialogo-repubblicano', 'rapporti', MONARCHY, 'Apri un dialogo con i repubblicani', 'Ascolti il movimento repubblicano: cala il consenso alla repubblica e il dissenso, ma l’autorità della Corona si discute.', 4, (r) => ({ regime: withMeters({ ...r, republicanism: clamp((r.republicanism ?? 20) - 5) }, { dissent: -3, legitimacy: 1, loyalty: -1 }), fx: { trust: 1.5 }, line: 'Il dialogo con i repubblicani abbassa la tensione sull’istituzione.' })),
+  act('incontro-partiti', 'rapporti', ['monarchia-costituzionale'], 'Incontra i partiti e i cittadini a nome della Corona', 'Un giro di colloqui tra forze politiche e cittadini: la Corona ascolta, la legittimità cresce.', 3, (r) => ({ regime: withMeters(r, { legitimacy: 3, dissent: -2, opposition: 1 }), fx: { trust: 2, satisfaction: 0.5 }, line: 'I colloqui con partiti e cittadini rafforzano il ruolo della Corona.' })),
+  act('decreti-nomine', 'nomine', ['monarchia-assoluta'], 'Firma decreti e nomine', 'Il Sovrano firma e nomina: l’apparato resta fedele, il dissenso non scende.', 3, (r) => ({ regime: withMeters(r, { loyalty: 4, stability: 2, repression: 2 }), fx: { stability: 1 }, line: 'Decreti e nomine reali rafforzano la fedeltà dell’apparato.' })),
+  act('allenta-corte', 'fazioni', ['monarchia-assoluta'], 'Metti a tacere le fazioni di corte', 'La Corona impone la linea: la corte tace, ma resta il risentimento.', 3, (r) => ({ regime: withMeters({ ...r, courtFactions: clamp((r.courtFactions ?? 40) - 9) }, { stability: 2, resentment: 2 }), fx: {}, line: 'Le fazioni di corte vengono ridotte al silenzio.' })),
+  // authoritarian forms
+  act('riunione-apparato', 'apparati', AUTH, 'Riunisci i vertici dell’apparato', 'Forze armate, polizia e alta amministrazione: fedeltà e coesione.', 3, (r) => ({ regime: withMeters(r, { loyalty: 4, stability: 2 }), fx: { stability: 1 }, line: 'Il vertice con l’apparato rafforza la fedeltà dei vertici.' })),
+  act('epurazione', 'apparati', AUTH, 'Epura i funzionari dubbi', 'Più fedeltà e meno congiure, ma più risentimento e meno legittimità.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support - 8) } : r.coup }, { loyalty: 6, resentment: 4, legitimacy: -2, repression: 4 }), fx: { trust: -1 }, line: 'Le epurazioni rafforzano il comando e alimentano il risentimento.' })),
+  act('tavolo-opposizione', 'opposizione', AUTH, 'Apri un tavolo con l’opposizione', 'Concessioni limitate in cambio di una tregua: meno dissenso e repressione, più spazio agli oppositori.', 4, (r) => ({ regime: withMeters(r, { opposition: 2, dissent: -4, repression: -3, legitimacy: 2 }), fx: { trust: 1.5 }, line: 'Il tavolo con l’opposizione ottiene una tregua.' })),
+  act('controllo-informazione', 'istituzioni', ['dittatura', 'regime-autoritario'], 'Stringi il controllo dell’informazione', 'La stampa è guidata: più legittimità apparente, più risentimento sommerso.', 3, (r) => ({ regime: withMeters(r, { legitimacy: 3, resentment: 3, dissent: -2, repression: 3 }), fx: { trust: -0.5 }, line: 'Il controllo sull’informazione calma le piazze, non i rancori.' })),
+  act('rapporti-internazionali', 'istituzioni', AUTH, 'Cerca riconoscimento internazionale', 'Missioni e accordi con altri Paesi: più legittimità e stabilità, qualche concessione in cambio.', 3, (r) => ({ regime: withMeters(r, { legitimacy: 3, stability: 2, loyalty: -1 }), fx: { stability: 1 }, line: 'Gli accordi internazionali danno al regime un po’ di respiro.' })),
+  // the crisis: the coup is something the player can play
+  act('tavolo-istituzionale', 'attori', CRISIS, 'Convoca il tavolo delle istituzioni', 'Governo, Parlamento, Quirinale e vertici militari: si ricompone la fiducia tra gli attori.', 3, (r) => ({ regime: withMeters(r, { stability: 4, legitimacy: 2, loyalty: 1 }), fx: { stability: 1.5 }, line: 'Il tavolo tra le istituzioni ricompone la fiducia tra gli attori della crisi.' })),
+  act('sorveglianza-ufficiali', 'tentativi', CRISIS, 'Fai sorvegliare gli ufficiali sospetti', 'Intelligence e controlli: riduce l’appoggio ai congiurati, ma aumenta la tensione con l’esercito.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support - 8) } : r.coup }, { loyalty: -1, repression: 3 }), fx: {}, line: r.coup?.stage === 'plotting' ? 'La sorveglianza sugli ufficiali sospetti riduce gli appoggi ai congiurati.' : 'La sorveglianza non trova congiurati attivi.' }), { needs: r => r.coup?.stage === 'plotting', needsLabel: 'Serve una congiura in corso.' }),
+  act('dialogo-militari', 'tentativi', CRISIS, 'Tratta con i vertici militari', 'Concessioni e garanzie ai comandi: la congiura perde terreno, i comandi pesano di più.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support - 6) } : r.coup }, { loyalty: 4, legitimacy: -2 }), fx: { stability: 1 }, line: 'La trattativa con i vertici militari rallenta la congiura.' }), { needs: r => r.coup?.stage === 'plotting', needsLabel: 'Serve una congiura in corso.' }),
+  act('sostieni-congiura', 'tentativi', CRISIS, 'Sostieni la congiura', 'Scegli la svolta: gli appoggi dei congiurati crescono e la stabilità precipita. Il colpo può riuscire o fallire.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support + 12) } : r.coup }, { stability: -4, legitimacy: -3, loyalty: -2 }), fx: { stability: -2 }, line: 'Dai il tuo appoggio ai congiurati: la svolta è più vicina.' }), { needs: r => r.coup?.stage === 'plotting', needsLabel: 'Serve una congiura in corso.' }),
+  act('appello-nazione', 'esiti', CRISIS, 'Lancia un appello alla Nazione', 'Un discorso di unità: più legittimità, meno dissenso.', 3, (r) => ({ regime: withMeters(r, { legitimacy: 4, dissent: -3, resentment: -1 }), fx: { trust: 1.5 }, line: 'L’appello alla Nazione ricompatta una parte dell’opinione pubblica.' }))
+]);
+export const REGIME_ACTION_COOLDOWN_WEEKS = 3;
+// the actions of the area open now, with whether they can be paid and when they are available again
+export function regimeActionsView(regime, { capital = 0, week = regime?.week ?? 0 } = {}) {
+  if (!regime || regime.ended) return [];
+  return ACTIONS.filter(item => item.forms.includes(regime.form)).map(item => {
+    const last = regime.flags?.acts?.[item.id];
+    const wait = last == null ? 0 : Math.max(0, item.cooldown - (week - last));
+    const missing = item.needs && !item.needs(regime) ? item.needsLabel : null;
+    const reason = missing ?? (wait > 0 ? `Di nuovo disponibile tra ${wait} ${wait === 1 ? 'settimana' : 'settimane'}.` : capital < item.cost ? 'Capitale politico insufficiente.' : null);
+    return { id: item.id, area: item.area, label: item.label, detail: item.detail, cost: item.cost, reason, available: !reason };
+  });
+}
+export function actRegime(regime, actionId, { date, week, rand = Math.random, capital = 0 } = {}) {
+  const item = ACTIONS.find(entry => entry.id === actionId && entry.forms.includes(regime?.form));
+  if (!item || regime?.ended) throw new Error('Azione non disponibile in questo regime.');
+  const view = regimeActionsView({ ...regime, week }, { capital, week }).find(entry => entry.id === actionId);
+  if (!view?.available) throw new Error(view?.reason ?? 'Azione non disponibile.');
+  const result = item.apply({ ...regime }, { date, week, rand });
+  const next = log({ ...result.regime, flags: { ...(result.regime.flags ?? {}), acts: { ...(result.regime.flags?.acts ?? {}), [item.id]: week } } }, date, result.line, 'azione');
+  return { regime: next, fx: { ...emptyFx(), ...result.fx }, line: result.line, cost: item.cost };
+}
+
 // ---------- what the screen shows ----------
 export function regimeView(regime, { capital = 0 } = {}) {
   if (!regime) return null;
@@ -237,6 +291,9 @@ export function regimeView(regime, { capital = 0 } = {}) {
   if (monarchic(regime.form)) institutions.push({ id: 'corona', label: `La Corona · ${regime.house}`, value: Math.round(regime.head.approval), note: `${regime.head.title} ${regime.head.name}, ${Math.floor(regime.head.age)} anni, salute ${Math.round(regime.head.health)}%` }, { id: 'erede', label: 'L’erede', value: Math.round(regime.heir.approval), note: `${regime.heir.name}, ${Math.floor(regime.heir.age)} anni` }, { id: 'repubblicani', label: 'Movimento repubblicano', value: Math.round(regime.republicanism ?? 0), note: 'Consenso a una Repubblica' }, { id: 'corte', label: regime.form === 'monarchia-assoluta' ? 'Fazioni di corte' : 'Consiglio della Corona', value: Math.round(regime.courtFactions ?? 0), note: regime.form === 'monarchia-assoluta' ? 'Il potere è nella Corona' : 'Il Sovrano consulta e nomina il Governo' });
   else institutions.push({ id: 'capo', label: regime.head.title, value: Math.round(regime.head.approval), note: regime.head.name });
   institutions.push({ id: 'apparato', label: 'Forze armate e apparato', value: Math.round(regime.meters.loyalty), note: 'Fedeltà al potere in carica' }, { id: 'opposizione', label: 'Opposizione', value: Math.round(regime.meters.opposition), note: 'Organizzazione e capacità di mobilitare' });
+  // the bodies of power that the scenario lenses of the page need (the court, the Government and Parliament, the information)
+  institutions.push({ id: 'governo', label: regime.form === 'monarchia-costituzionale' ? 'Parlamento e Governo' : regime.form === 'repubblica-in-crisi' ? 'Governo e Parlamento' : 'Governo e amministrazione', value: Math.round(regime.meters.stability), note: 'Tenuta delle istituzioni' });
+  if (regime.form === 'dittatura' || regime.form === 'regime-autoritario') institutions.push({ id: 'stampa', label: 'Stampa e informazione', value: Math.round(100 - regime.meters.repression), note: 'Libertà di informazione' });
   const coup = regime.coup?.stage === 'plotting' ? { support: Math.round(regime.coup.support), leader: regime.coup.leader } : null;
-  return { scenario: spec?.label, form, ended: regime.ended, phase: regime.phase, head: regime.head, meters, decision, institutions, coup, log: (regime.log ?? []).slice(0, 12), transitions: regime.transitions ?? [], lastScene: regime.lastScene };
+  return { scenario: spec?.label, formId: regime.form, actions: regimeActionsView(regime, { capital }), heir: regime.heir ?? null, house: regime.house ?? null, republicanism: regime.republicanism ?? null, courtFactions: regime.courtFactions ?? null, scenarioId: regime.scenario, form, ended: regime.ended, phase: regime.phase, head: regime.head, meters, decision, institutions, coup, log: (regime.log ?? []).slice(0, 12), transitions: regime.transitions ?? [], lastScene: regime.lastScene };
 }

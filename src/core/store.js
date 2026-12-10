@@ -41,9 +41,9 @@ import { ADVANCE_RULES, AMENDMENT_CAPITAL_COST, COMMUNICATION_STYLES, GOVERNMENT
 import { introduceInitiativeBill, lawState, statutesOf as statutesOfParliament, syncAgendas, advanceLegislativeWeek, amendOthersLaw, amendmentOdds, castFloorVote, floorKeyOf, linkGroupsToParties, setPlayerVote, speakOnLaw, BALLOTS, openVotesNotice, openVotesOf } from './lawmaking-engine.js?v=20261207-2';
 import { seededRandom } from './vote-engine.js?v=20261207-2';
 import { advanceCabinetWeek, joinAsSupport, majorityMargin } from './cabinet-engine.js?v=20261207-2';
-import { advanceRegime, createRegime, decideRegime, regimeView as regimeViewOf } from './regime-engine.js?v=20261207-2';
+import { actRegime, advanceRegime, createRegime, decideRegime, regimeView as regimeViewOf } from './regime-engine.js?v=20261207-2';
 import { careerFieldsOf, modeProfile } from './game-modes.js?v=20261207-2';
-import { advanceCivic, civicView as civicViewOf, createCivic, decideCivic } from './civic-engine.js?v=20261207-2';
+import { actCivic, advanceCivic, civicView as civicViewOf, createCivic, decideCivic } from './civic-engine.js?v=20261207-2';
 import { LAB_COMMANDS, MAX_ADVANCE_WEEKS, cleanParams as cleanLabParams, describeCommand as describeLabCommand, enableLab, isLab, labCommand, labLog, runCommand as runLabCommand } from './test-lab.js?v=20261207-2';
 const labUndoStack = [];
 import { RADICAL_ANSWERS, advanceMovement, advanceRadical, answerRadical, createRadical, foundMovement, legacyEffects, movementAct, movementDecide, movementView, promoteRadical, radicalView } from './radical-change.js?v=20261207-2';
@@ -4620,7 +4620,8 @@ export const store = {
   setHeadlessVoter(voter) { headlessVoter = typeof voter === 'function' ? voter : null; },
   getLastSaved: () => lastSaved,
   subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
-  navigate(page) { state = { ...state, ui: { ...state.ui, activePage: page } }; emit(); },
+  // the old «Cruscotto delle conseguenze» page is now the summary of the Home and the register of «Società e istituzioni»: links and saves that point to it land there
+  navigate(page) { state = { ...state, ui: { ...state.ui, activePage: page === 'cruscotto' ? 'societa' : page } }; emit(); },
   advance(days = 7) {
     if (state.game?.status === 'ended') { state = { ...state, ui: { ...state.ui, toast: 'La carriera è conclusa: inizia una nuova partita.' } }; emit(); return; }
     // An open vote of an assembly where the player sits stops the week: the ballot is the player's own, nothing casts it by default.
@@ -5122,8 +5123,37 @@ export const store = {
     persist(); emit();
     return result;
   },
+  // an action the player starts in the regime (audience, council of the Crown, apparatus meeting, table with the opposition, the coup in a crisis...): paid with political capital, with a pause of weeks
+  regimeAct(actionId) {
+    requireCareer();
+    if (!state.regime) throw new Error('Questa carriera non ha un regime.');
+    const week = state.game.week.index, date = state.clock.currentDate;
+    const capital = state.game.resources.politicalCapital;
+    const result = actRegime({ ...state.regime, week }, actionId, { date, week, capital, rand: seededRandom(`${state.career.id ?? 'carriera'}|${date}|regime-act|${actionId}`) });
+    const game = deepCopy(state.game);
+    game.resources = { ...game.resources, politicalCapital: Math.max(0, capital - result.cost) };
+    remember(game, { date, kind: 'regime', text: result.line, weight: 1.2 });
+    let next = { ...state, regime: result.regime, game, society: applyDiplomacyEffects(state.society, gentleEffects(result.fx)) };
+    if (result.fx?.governmentCrisis && next.parliament?.government?.status === 'active' && canManageParliament(next.parliament)) { try { next = { ...next, parliament: triggerGovernmentCrisis(next.parliament, date) }; } catch { /* nothing to bring down */ } }
+    state = { ...next, ui: { ...next.ui, toast: result.line } };
+    persist(); emit();
+    return result;
+  },
   // ---------- the civic layer (civic-engine.js): groups, administration, media, justice, wellbeing, participation ----------
   civicView() { return state.game ? civicViewOf(state.civic ?? null, { capital: state.game.resources?.politicalCapital ?? 0, society: state.society }) : null; },
+  // a hearing, a meeting or an assembly the player starts in the society (with a group, the administration, the media, the justice, the citizens): paid with political capital, with a pause of weeks
+  civicAct(actionId) {
+    requireCareer();
+    if (!state.civic) throw new Error('La società civile comincia a muoversi con la prima settimana di gioco.');
+    const week = state.game.week.index, date = state.clock.currentDate;
+    const result = actCivic({ ...state.civic, week }, actionId, { date, week, capital: state.game.resources.politicalCapital });
+    const game = deepCopy(state.game);
+    game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital - result.cost) };
+    remember(game, { date, kind: 'societa', text: result.line, weight: 1 });
+    state = { ...state, civic: result.civic, game, society: applyDiplomacyEffects(state.society, gentleEffects(result.fx)), ui: { ...state.ui, toast: result.line } };
+    persist(); emit();
+    return result;
+  },
   civicDecide(optionId) {
     requireCareer();
     if (!state.civic?.pending) throw new Error('Nessuna decisione da prendere.');

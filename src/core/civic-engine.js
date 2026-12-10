@@ -162,11 +162,47 @@ export function decideCivic(civic, optionId, { date, week } = {}) {
   return { civic: next, fx: res.fx ?? {}, line: res.line, cost: option.cost };
 }
 
+// ---- what the player can DO in the society (hearings, meetings, assemblies): paid in political capital, with a pause of weeks, small effects on the parts above ----
+export const CIVIC_ACTION_COOLDOWN_WEEKS = 3;
+const cact = (id, area, label, detail, cost, apply, extra = {}) => ({ id, area, label, detail, cost, cooldown: CIVIC_ACTION_COOLDOWN_WEEKS, apply, ...extra });
+const part = (civic, key, path, delta) => ({ ...civic, [key]: { ...civic[key], [path]: clamp(civic[key][path] + delta) } });
+export const CIVIC_ACTIONS = Object.freeze([
+  cact('pa-audizione', 'pa', 'Audizione dei dirigenti della pubblica amministrazione', 'Chiedi conto dei ritardi agli uffici: l’arretrato cala e l’efficienza migliora un po’.', 3, c => ({ civic: part(part(c, 'administration', 'backlog', -3), 'administration', 'efficiency', 1.5), fx: { satisfaction: 0.1 }, line: 'L’audizione dei dirigenti riduce l’arretrato delle pratiche.' })),
+  cact('pa-digitale', 'pa', 'Impulso alla digitalizzazione dei servizi', 'Più servizi online: la digitalizzazione cresce e le pratiche corrono.', 4, c => ({ civic: part(part(c, 'administration', 'digital', 3), 'administration', 'efficiency', 1), fx: { satisfaction: 0.1 }, line: 'Più servizi online: la digitalizzazione dell’amministrazione avanza.' })),
+  cact('media-direttori', 'media', 'Incontro con i direttori delle testate', 'Un confronto riservato con le redazioni: cala l’attenzione ostile, ma la stampa ricorda.', 2, c => ({ civic: part(c, 'media', 'scrutiny', -2.5), fx: { trust: 0.15 }, line: 'L’incontro con i direttori delle testate stempera i toni della stampa.' })),
+  cact('media-trasparenza', 'media', 'Pubblica i dati e rispondi alla stampa', 'Trasparenza sui numeri: più libertà di informazione e meno sospetti.', 3, c => ({ civic: part(part(c, 'media', 'freedom', 1.5), 'media', 'scrutiny', -2), fx: { trust: 0.25 }, line: 'La pubblicazione dei dati rafforza la fiducia nell’informazione.' })),
+  cact('giustizia-relazione', 'giustizia', 'Audizione sullo stato della giustizia', 'Magistrati e tecnici riferiscono sull’arretrato dei tribunali: si individuano le priorità.', 3, c => ({ civic: part(part(c, 'justice', 'courtBacklog', -3), 'justice', 'oversight', 1.5), fx: { trust: 0.15 }, line: 'L’audizione sulla giustizia indica dove ridurre l’arretrato dei tribunali.' })),
+  cact('giustizia-controlli', 'giustizia', 'Rafforza i controlli indipendenti', 'Più risorse a chi controlla: indipendenza e vigilanza crescono, e con loro il rischio di inchieste.', 3, c => ({ civic: part(part(c, 'justice', 'independence', 2), 'justice', 'oversight', 2.5), fx: { trust: 0.2 }, line: 'I controlli indipendenti escono rafforzati.' })),
+  cact('partecipazione-assemblea', 'partecipazione', 'Convoca un’assemblea pubblica', 'I cittadini si incontrano e discutono: partecipazione e fiducia crescono.', 3, c => ({ civic: { ...part(c, 'participation', 'civic', 4), participation: { ...part(c, 'participation', 'civic', 4).participation, assemblies: (c.participation.assemblies ?? 0) + 1 } }, fx: { trust: 0.25 }, line: 'L’assemblea pubblica riporta i cittadini a discutere delle scelte.' })),
+  cact('partecipazione-petizioni', 'partecipazione', 'Apri una piattaforma di petizioni', 'Chiunque può proporre e firmare: più partecipazione, più richieste da gestire.', 4, c => ({ civic: part(part(c, 'participation', 'civic', 3), 'administration', 'digital', 1), fx: { trust: 0.15 }, line: 'La piattaforma di petizioni apre un canale diretto con i cittadini.' })),
+  cact('benessere-piano', 'benessere', 'Piano locale per il benessere', 'Servizi, relazioni e spazi comuni: due ambiti del benessere crescono un po’.', 4, c => ({ civic: { ...c, wellbeing: { ...c.wellbeing, servizi: clamp(c.wellbeing.servizi + 2), relazioni: clamp(c.wellbeing.relazioni + 2) } }, fx: { satisfaction: 0.15 }, line: 'Il piano per il benessere migliora servizi e relazioni sociali.' }))
+]);
+// one meeting per group: «Incontra {group}» (a hearing with the unions, the farmers...): the stance improves and the group is no longer ignored
+export const groupMeeting = id => ({ id: `gruppo:${id}`, area: 'gruppi', group: id, label: `Incontra ${GROUPS[id].label.toLowerCase()}`, detail: 'Un’audizione sulle loro richieste: il rapporto migliora e il gruppo smette di sentirsi ignorato.', cost: 2, cooldown: 2, apply: c => ({ civic: group(c, id, 8, 1), fx: { trust: 0.1 }, line: `Incontri ${GROUPS[id].label.toLowerCase()}: il rapporto migliora.` }) });
+const actionById = id => id.startsWith('gruppo:') && GROUPS[id.slice(7)] ? groupMeeting(id.slice(7)) : CIVIC_ACTIONS.find(item => item.id === id);
+export function civicActionsView(civic, { capital = 0, week = civic?.week ?? 0 } = {}) {
+  if (!civic) return [];
+  return [...Object.keys(GROUPS).map(groupMeeting), ...CIVIC_ACTIONS].map(item => {
+    const last = civic.acts?.[item.id], wait = last == null ? 0 : Math.max(0, item.cooldown - (week - last));
+    const reason = wait > 0 ? `Di nuovo disponibile tra ${wait} ${wait === 1 ? 'settimana' : 'settimane'}.` : capital < item.cost ? 'Capitale politico insufficiente.' : null;
+    return { id: item.id, area: item.area, group: item.group ?? null, label: item.label, detail: item.detail, cost: item.cost, reason, available: !reason };
+  });
+}
+export function actCivic(civic, actionId, { date, week, capital = 0 } = {}) {
+  const item = actionById(String(actionId));
+  if (!item || !civic) throw new Error('Azione non disponibile.');
+  const view = civicActionsView(civic, { capital, week }).find(entry => entry.id === item.id);
+  if (!view?.available) throw new Error(view?.reason ?? 'Azione non disponibile.');
+  const res = item.apply(civic);
+  const next = { ...res.civic, acts: { ...(civic.acts ?? {}), [item.id]: week }, log: [...civic.log, { date, kind: 'azione', text: res.line, moves: moves(res.fx) }].slice(-120) };
+  return { civic: next, fx: res.fx ?? {}, line: res.line, cost: item.cost };
+}
+
 export function civicView(civic, { capital = 0, society = {} } = {}) {
   if (!civic) return null;
   const def = civic.pending ? CIVIC_DECISIONS[civic.pending.kind] : null;
   const decision = def ? { kind: civic.pending.kind, title: def.title(civic.pending), text: def.text({ ...civic.pending, administration: civic.administration }), weeksLeft: Math.max(0, DECISION_DEADLINE_WEEKS - ((civic.week ?? civic.pending.week) - civic.pending.week)), options: def.options.map(option => ({ id: option.id, label: option.label, detail: option.detail, cost: option.cost, affordable: capital >= option.cost, default: Boolean(option.default) })) } : null;
   const groups = Object.entries(civic.groups).map(([id, g]) => ({ id, label: GROUPS[id].label, area: GROUPS[id].area, demand: g.demand, stance: Math.round(g.stance), strength: Math.round(g.strength), ignoredWeeks: g.ignoredWeeks, mood: g.stance <= -25 ? 'ostile' : g.stance < 10 ? 'freddo' : g.stance < 35 ? 'aperto' : 'alleato' }));
   const wellbeing = Object.entries(civic.wellbeing).map(([id, value]) => ({ id, label: BES_DOMAINS[id], value: Math.round(value) }));
-  return { decision, groups, wellbeing, index: Math.round(indexOf(civic)), administration: { efficiency: Math.round(civic.administration.efficiency), backlog: Math.round(civic.administration.backlog), digital: Math.round(civic.administration.digital) }, media: { freedom: Math.round(civic.media.freedom), scrutiny: Math.round(civic.media.scrutiny), outlets: civic.media.outlets }, justice: { independence: Math.round(civic.justice.independence), courtBacklog: Math.round(civic.justice.courtBacklog), oversight: Math.round(civic.justice.oversight), openProbes: civic.justice.openProbes }, participation: { civic: Math.round(civic.participation.civic), assemblies: civic.participation.assemblies }, history: civic.history, log: civic.log.slice(-12).reverse() };
+  return { decision, groups, wellbeing, index: Math.round(indexOf(civic)), administration: { efficiency: Math.round(civic.administration.efficiency), backlog: Math.round(civic.administration.backlog), digital: Math.round(civic.administration.digital) }, media: { freedom: Math.round(civic.media.freedom), scrutiny: Math.round(civic.media.scrutiny), outlets: civic.media.outlets }, justice: { independence: Math.round(civic.justice.independence), courtBacklog: Math.round(civic.justice.courtBacklog), oversight: Math.round(civic.justice.oversight), openProbes: civic.justice.openProbes }, participation: { civic: Math.round(civic.participation.civic), assemblies: civic.participation.assemblies }, history: civic.history, log: civic.log.slice(-12).reverse(), actions: civicActionsView(civic, { capital, week: civic.week }) };
 }

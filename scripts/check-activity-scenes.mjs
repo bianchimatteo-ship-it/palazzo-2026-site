@@ -116,7 +116,7 @@ assert.notEqual(sceneNode(sopralluogo).text, sceneNode(ispezione).text, 'Il sopr
   assert.equal(post.week, pre.week);
   // the same family is not drawn in a row for the same kind of scene
   await store.startActivityScene('cittadini', { target: 'anziani' }); const one = store.getState().scene.familyId; store.sceneAbandon();
-  await assert.rejects(() => store.startActivityScene('sopralluogo'), /opera|cantiere|delega/i, 'Un’attività non disponibile non apre la scena.');
+  await assert.rejects(() => store.startActivityScene('sopralluogo'), /opera|cantiere|delega|ruolo/i, 'Un’attività non disponibile (o non del proprio ruolo) non apre la scena.');
   await assert.rejects(() => store.startActivityScene('consiglio-ministri'), /governo|Presidente del Consiglio/i, 'Il Consiglio dei ministri è solo per chi guida un governo.');
   assert.ok(typeof one === 'string');
 }

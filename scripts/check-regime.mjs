@@ -3,7 +3,8 @@
 // taken by the staff after the deadline, the coup is a DYNAMIC (it matures, fails or succeeds, and the order can be restored) and never a form of State chosen at the start, and a classic career has no regime.
 import assert from 'node:assert/strict';
 import { ALL_MODE_IDS, CLASSIC_MODES, FAMILIES, FORMS, SCENARIOS, careerFieldsOf, cardsOf, isAlternative, modeIdOf, modeProblems, modeProfile } from '../src/core/game-modes.js';
-import { DECISION_DEADLINE_WEEKS, DECISIONS, METERS, advanceRegime, createRegime, decideRegime, regimeView } from '../src/core/regime-engine.js';
+const seededRand = seed => { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 4294967296; }; };
+import { ACTIONS, DECISION_DEADLINE_WEEKS, DECISIONS, METERS, actRegime, advanceRegime, createRegime, decideRegime, regimeActionsView, regimeView } from '../src/core/regime-engine.js';
 
 const checks = [];
 // ---------- 1. the registry ----------
@@ -102,4 +103,35 @@ assert.ok(outcomes.size >= 1, 'Il colpo di Stato che matura ha un esito (riuscit
 for (const form of ['giunta-militare', 'ordine-ripristinato', 'transizione-democratica']) assert.ok(FORMS[form], `${form} esiste come esito, non come partenza`);
 checks.push(`colpo di Stato come dinamica: esiti osservati ${[...outcomes].join(', ')}`);
 assert.ok(Object.keys(METERS).length === 7);
+
+// ---- the actions the player starts: each scenario has its own, they cost capital, have a pause, change the numbers and the coup of a crisis can be played (backed or fought)
+{
+  const bySc = {};
+  for (const scenario of ['monarchia-costituzionale', 'monarchia-assoluta', 'dittatura', 'regime-autoritario', 'crisi-di-regime']) {
+    const regime = { ...createRegime({ scenario, date: '2027-01-01', week: 5, rand: seededRand(scenario) }), week: 5 };
+    const list = regimeActionsView(regime, { capital: 50, week: 5 }); bySc[scenario] = new Set(list.map(item => item.id));
+    assert.ok(list.length >= 5, `${scenario}: azioni del regime (${list.length})`);
+    const first = list.find(item => item.available);
+    const before = JSON.stringify(regime.meters) + JSON.stringify(regime.head) + JSON.stringify(regime.coup);
+    const done = actRegime(regime, first.id, { date: '2027-01-01', week: 5, capital: 50, rand: seededRand('x') });
+    assert.ok(done.cost > 0 && done.line && (JSON.stringify(done.regime.meters) + JSON.stringify(done.regime.head) + JSON.stringify(done.regime.coup)) !== before, `${scenario}: l’azione costa capitale e cambia il regime`);
+    assert.ok(done.regime.log[0].kind === 'azione', `${scenario}: l’azione resta nel registro`);
+    assert.throws(() => actRegime(done.regime, first.id, { date: '2027-01-01', week: 6, capital: 50 }), /Di nuovo disponibile/, `${scenario}: pausa di settimane`);
+    assert.doesNotThrow(() => actRegime(done.regime, first.id, { date: '2027-02-01', week: 5 + 3, capital: 50, rand: seededRand('y') }), `${scenario}: dopo la pausa si può rifare`);
+    assert.throws(() => actRegime(regime, first.id, { date: '2027-01-01', week: 5, capital: 0 }), /Capitale politico insufficiente/, `${scenario}: senza capitale non si agisce`);
+  }
+  // the scenarios do not share the same catalogue
+  assert.ok(bySc['monarchia-costituzionale'].has('raccordo-governo') && !bySc.dittatura.has('raccordo-governo') && bySc.dittatura.has('epurazione') && !bySc['monarchia-costituzionale'].has('epurazione') && bySc['monarchia-assoluta'].has('decreti-nomine') && !bySc['monarchia-costituzionale'].has('decreti-nomine'), 'Ogni scenario ha le sue azioni');
+  assert.ok(ACTIONS.every(item => item.forms.length && item.area), 'Ogni azione ha le sue forme di Stato e l’area della pagina');
+  // the coup is playable: back it (support grows, stability falls) or fight it (support falls)
+  const crisis = { ...createRegime({ scenario: 'crisi-di-regime', date: '2027-01-01', week: 5, rand: seededRand('crisi') }), week: 5 };
+  assert.equal(crisis.coup.stage, 'plotting');
+  const backed = actRegime(crisis, 'sostieni-congiura', { date: 'd', week: 5, capital: 50 }), fought = actRegime(crisis, 'sorveglianza-ufficiali', { date: 'd', week: 5, capital: 50 }), talked = actRegime(crisis, 'dialogo-militari', { date: 'd', week: 5, capital: 50 });
+  assert.ok(backed.regime.coup.support > crisis.coup.support && backed.regime.meters.stability < crisis.meters.stability, 'Sostenere la congiura ne aumenta gli appoggi e riduce la stabilità');
+  assert.ok(fought.regime.coup.support < crisis.coup.support && talked.regime.coup.support < crisis.coup.support, 'Sorvegliare o trattare riduce gli appoggi ai congiurati');
+  assert.ok(!regimeActionsView({ ...crisis, coup: { ...crisis.coup, stage: 'resolved' } }, { capital: 50, week: 5 }).find(item => item.id === 'sostieni-congiura').available, 'Senza congiura in corso non si può sostenerla');
+  assert.equal(regimeView(crisis, { capital: 50 }).actions.length, bySc['crisi-di-regime'].size, 'La vista porta le azioni al giocatore');
+  checks.push(`azioni del regime: ${Object.entries(bySc).map(([k, v]) => `${k} ${v.size}`).join(', ')}; il colpo di Stato si sostiene o si combatte`);
+}
+
 console.log(`Famiglie e regime verificati: ${checks.join('; ')}.`);

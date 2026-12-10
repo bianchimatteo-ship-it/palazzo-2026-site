@@ -77,6 +77,19 @@ if (chromeAvailable) {
       await viewport(1280, 900, false);
     }
     assert.ok(await evaluate('document.querySelectorAll(".cv-ticker").length') >= 4, 'Il cruscotto mostra fiducia, soddisfazione, benessere, capitale');
+    // «Società e istituzioni» is the operating centre: the open situations, the actions of every area (groups, administration, media, justice, participation, wellbeing) and the folded register of the consequences
+    const centre = await evaluate(`({ open: Boolean(document.querySelector('[data-cv-open]')), areas: [...new Set([...document.querySelectorAll('[data-civic-act]')].map(el => el.closest('[data-area]')?.dataset.area))].sort(), buttons: document.querySelectorAll('[data-civic-act]').length, register: Boolean(document.querySelector('#conseguenze details')) })`);
+    assert.ok(centre.open && centre.register, 'Società: situazioni aperte e registro delle conseguenze');
+    assert.deepEqual(centre.areas, ['benessere', 'giustizia', 'gruppi', 'media', 'pa', 'partecipazione'], `Società: azioni in ogni area (${centre.areas})`);
+    assert.ok(centre.buttons >= 14, `Società: pulsanti di azione (${centre.buttons})`);
+    // an action costs political capital, changes the numbers, is logged and has a pause of weeks
+    const act = await run(`const g = store.getState().game; const capital0 = g.resources.politicalCapital; const civic0 = store.getState().civic.administration.backlog; const res = store.civicAct('pa-audizione'); const s = store.getState(); let again = null; try { store.civicAct('pa-audizione'); } catch (e) { again = e.message; } return { cost: capital0 - s.game.resources.politicalCapital, price: res.cost, backlog: civic0 - s.civic.administration.backlog, logged: s.civic.log.some(item => item.kind === 'azione'), again };`);
+    assert.equal(act.cost, act.price, 'L’azione civica costa capitale politico'); assert.ok(act.backlog > 0 && act.logged, 'L’azione civica cambia i numeri e resta nel registro'); assert.match(act.again ?? '', /Di nuovo disponibile/, 'L’azione civica ha una pausa di settimane');
+    // the Home carries «Conseguenze delle tue decisioni»: the week, the why, the decisions, the groups and territories, the results; the Cruscotto is no longer a page of its own
+    await run(`store.navigate('panoramica'); return true;`); await wait(() => evaluate('Boolean(document.querySelector("[data-cv-summary]"))'), 15000);
+    const home = await evaluate(`({ blocks: ['week', 'why', 'decisions', 'involved', 'results'].map(key => Boolean(document.querySelector('[data-cv-sum-' + key + ']'))), link: Boolean(document.querySelector('[data-cv-summary] [data-nav="societa"]')), title: document.querySelector('.hqc-foldwrap-consequences')?.textContent.includes('Conseguenze delle tue decisioni') })`);
+    assert.deepEqual(home.blocks, [true, true, true, true, true], 'La Home riassume le conseguenze: settimana, perché, decisioni, gruppi e territori, esiti'); assert.ok(home.link && home.title, 'La Home rimanda a Società e istituzioni');
+    assert.equal(await run(`store.navigate('cruscotto'); return store.getState().ui.activePage`), 'societa', 'Il vecchio indirizzo del Cruscotto porta a Società e istituzioni');
     // the Cruscotto answers WHY: the causes of the trust, the decisions that weighed, the groups and territories involved, the results that happened (read from what the simulation keeps)
     const why = await evaluate(`({ blocks: ['why', 'decisions', 'involved', 'results'].map(key => Boolean(document.querySelector('[data-cv-' + key + ']'))), parts: document.querySelectorAll('.cv-why li').length })`);
     assert.deepEqual(why.blocks, [true, true, true, true], 'Il Cruscotto ha cause, decisioni, gruppi e territori, esiti'); assert.ok(why.parts >= 1, `Le cause della fiducia hanno almeno una voce (${why.parts})`);
@@ -88,7 +101,7 @@ if (chromeAvailable) {
     const after = await run(`const s = store.getState(); return { cap: s.game.resources.politicalCapital, pending: s.civic.pending, log: s.civic.log.at(-1)?.text, digital: s.civic.administration.digital }`);
     assert.equal(after.pending, null); assert.equal(before - after.cap, 10, 'La scelta costa 10 di capitale'); assert.match(after.log, /digitalizzazione/);
     const kept = await run(`const text = store.exportSave(); store.loadGame(text, 'x', { exact: true }); const s = store.getState(); return { log: s.civic.log.length, groups: Object.keys(s.civic.groups).length }`);
-    assert.deepEqual(kept, { log: 1, groups: 6 }, 'Esportazione e importazione JSON mantengono il livello civico');
+    assert.deepEqual(kept, { log: 2, groups: 6 }, 'Esportazione e importazione JSON mantengono il livello civico');
     assert.deepEqual(errors, [], 'Nessun errore JavaScript');
     checks.push('Chrome: carriera classica con livello civico, vecchio salvataggio, pagine senza scorrimento a 1280/390/320, decisione con costo, export/import');
   });

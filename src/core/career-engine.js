@@ -7,7 +7,7 @@ import { activeMinisters, governingGroupIds, playerInMajority } from './parliame
 import {
   APPOINTMENTS, CAREER_EVENTS, CURRENT_TEMPLATES, EARLY_ELECTION_AFTER_WEEKS, ELECTION_SCHEDULE,
   FORCED_EVENTS, LEGACY_RIVAL_NAMES, SIMULATED_RIVAL_LABEL, FOUNDER_RANK, LEVEL_FIRST_ELECTION, OFFICE_INCOME, PARTY_RANKS, RELATION_TEMPLATES, STAT_LABELS,
-  AGENDA_CAPS, SITUATION_EVENTS, WEEKLY_ACTION_POINTS, WEEKLY_ACTIVITIES, PARTY_LINES, CURRENT_LINES, PARTY_INVESTMENTS, COMMUNICATION_STYLES, CURRENT_AREAS, ROUND_RULES } from '../data/simulation/career-rules.js?v=20261207-2';
+  AGENDA_CAPS, ROLE_CAPABILITIES, ROLE_LABELS, SITUATION_EVENTS, WEEKLY_ACTION_POINTS, WEEKLY_ACTIVITIES, PARTY_LINES, CURRENT_LINES, PARTY_INVESTMENTS, COMMUNICATION_STYLES, CURRENT_AREAS, ROUND_RULES } from '../data/simulation/career-rules.js?v=20261207-2';
 import { ACTIVITY_FINANCE_CATEGORY } from '../data/simulation/finance-rules.js?v=20261207-2';
 import { ELECTED_CONTRIBUTION, SELECTION_LEAD_DAYS } from '../data/simulation/organization-rules.js?v=20261207-2';
 import { ITALIAN_REGIONS, hasProvincialLevel } from '../data/regions.js?v=20261207-2';
@@ -603,10 +603,48 @@ export function spendTime(game, ap) {
 // What an activity is for the one who founded the party (`asFounder`: another label, text, effects or risk): a founder leads the party, so there is no outside leadership to meet.
 // It is a variant of the activity, never a membership: rank, promotions and congresses of the founder are not touched.
 export const activityFor = (activity, game) => activity?.asFounder && game?.party?.affiliation === 'founder' ? { ...activity, ...activity.asFounder } : activity;
+// What the player's offices allow (the capabilities of the central classification, ROLE_CAPABILITIES in career-rules): the union of the offices held, of the party standing and, for old saves that carry only the plain role
+// flags, of those flags. Several offices give the union of what each one allows; nothing is read from the text of a title.
+export function capabilitiesOf(sit) {
+  const caps = new Set();
+  for (const id of sit.held ?? []) for (const cap of ROLE_CAPABILITIES[id] ?? []) caps.add(cap);
+  const role = sit.role ?? {};
+  // the fallback of the saves made before the offices were canonical
+  if (role.local) { caps.add('municipal'); caps.add('council'); }
+  if (role.mayor) { caps.add('mayor'); caps.add('head'); }
+  if (role.assessor) caps.add('assessor');
+  if (role.head) caps.add('head');
+  if (role.regional) { caps.add('regional'); caps.add('council'); }
+  if (role.provincial) { caps.add('provincial'); caps.add('council'); }
+  if (role.parliamentarian || sit.seat) caps.add('parliament');
+  if (role.groupLeader) caps.add('group-leader');
+  if (sit.minister) { caps.add('minister'); caps.add('government'); }
+  if (sit.premier) { caps.add('premier'); caps.add('minister'); caps.add('government'); }
+  if (role.europarl) caps.add('europarl');
+  if (sit.party) caps.add('party');
+  const rank = sit.game?.party?.rank ?? 0, founder = sit.founder;
+  if (founder || rank >= 1) caps.add('party-exec');
+  if (founder || rank >= 2) caps.add('party-regional');
+  if (founder || rank >= 3) caps.add('party-national');
+  if (sit.secretary) { caps.add('secretary'); caps.add('party-exec'); caps.add('party-regional'); caps.add('party-national'); }
+  if (sit.president) caps.add('president');
+  return caps;
+}
+// The roles of the player, in words (for the catalogue and the tests): from the offices actually held.
+export const rolesOfSituation = sit => [...new Set([...(sit.held ?? []).map(id => ROLE_LABELS[id] ?? id)])];
+// Is the activity FOR this player? An activity of everybody (no capability named) always is; the others only if one of the player's capabilities is among theirs. Not relevant = not in the catalogue.
+export function activityRelevant(activity, sit) {
+  const caps = activity.meta?.caps ?? [];
+  if (!caps.length) return true;
+  const mine = capabilitiesOf(sit);
+  return caps.some(cap => mine.has(cap));
+}
 // `sit`: the situation of the player when the caller already worked it out for the SAME ctx and env (the Home asks about every activity: it is computed once per drawing, not once per activity).
 export function activityProblem(ctx, env, activity, sit = situation(ctx, env)) {
   if (ctx.game.status === 'ended') return 'La carriera è conclusa.';
   if (sit.president) return 'Da Presidente della Repubblica non fai attività di parte: usa le attività del Quirinale (sezione Elezioni → Quirinale).';
+  // an activity of another office is not hidden by a reason: it does not belong to the player at all (the catalogue leaves it out and a forced call is refused)
+  if (!activityRelevant(activity, sit)) return `Non è un’attività del tuo ruolo: serve ${[...new Set((activity.meta?.caps ?? []).map(cap => ROLE_LABELS[cap] ?? cap))].join(' o ')}.${meets(activity.requires, sit) ? '' : ` ${(sit.founder && activity.founderBlock) || requirementReason[activity.requires] || activity.requiresLabel || ''}`.trimEnd()}`;
   if (sit.campaignActive && activity.category !== 'parlamento') return 'In campagna: usa le attività della sezione Elezioni.';
   if (!meets(activity.requires, sit)) return (sit.founder && activity.founderBlock) || requirementReason[activity.requires] || activity.requiresLabel || 'Non disponibile ora.';
   // An activity with a weekly cap cannot be repeated for the same reward: the count restarts with the week.

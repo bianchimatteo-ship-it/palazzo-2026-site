@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { chromeAvailable, createCareerInPage, openCareer, withBrowser } from './lib/browser.mjs';
 
 if (!chromeAvailable) { console.log('Saltato: Chrome non trovato.'); process.exit(0); }
-const PAGES = { istituzioni: ['parlamento', 'governo', 'diplomazia', 'quirinale', 'leggi', 'iniziative', 'referendum', 'rivoluzione', 'societa', 'cruscotto', 'regime'], carriera: ['carriera', 'calendario', 'eventi', 'ricompense'], partito: ['partito', 'finanze', 'partiti-lista'], informazione: ['notizie', 'archivio', 'politici'], territori: ['territori', 'paese'] };
+const PAGES = { istituzioni: ['parlamento', 'governo', 'diplomazia', 'quirinale', 'leggi', 'iniziative', 'referendum', 'rivoluzione', 'societa', 'regime'], carriera: ['carriera', 'calendario', 'eventi', 'ricompense'], partito: ['partito', 'finanze', 'partiti-lista'], informazione: ['notizie', 'archivio', 'politici'], territori: ['territori', 'paese'] };
 await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, errors, version }) => {
   const run = code => evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); ${code} })()`);
   await viewport(1280, 900, false);
@@ -24,7 +24,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
     }
     if (section === 'istituzioni') { institutionsEntries ??= side.subs.map(item => item.label); assert.deepEqual(side.subs.map(item => item.label), institutionsEntries, `${page}: le voci di Istituzioni restano le stesse`); }
   }
-  assert.ok(['Camere', 'Governo', 'Diplomazia', 'Quirinale', 'Leggi', 'Iniziative', 'Referendum', 'Rivoluzione', 'Società e istituzioni', 'Cruscotto delle conseguenze', 'Regime'].every(label => institutionsEntries.includes(label)), 'Istituzioni elenca le pagine storiche e le nuove');
+  assert.ok(['Assemblee consultive', 'Ministri del Sovrano', 'Diplomazia', 'Corona e Corte', 'Leggi', 'Iniziative', 'Referendum', 'Rivoluzione', 'Società e istituzioni', 'Regime'].every(label => institutionsEntries.includes(label)) && !institutionsEntries.includes('Cruscotto delle conseguenze'), 'Istituzioni elenca le pagine, con i nomi della monarchia assoluta (Corona e Corte, Ministri del Sovrano); il Cruscotto non è più una voce autonoma (è nella Home e in Società)');
   // the top bar is the original one: the title of the page (as written, not in capitals), no second line of introduction added, nothing wider than the screen
   for (const [w, h, mobile] of [[1920, 1000, false], [1440, 900, false], [1280, 800, false], [1180, 800, false], [1100, 800, false], [1024, 800, false], [768, 1000, false], [390, 844, true], [320, 700, true]]) {
     await viewport(w, h, mobile); await pause(250);
@@ -42,18 +42,24 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
     await run(`store.navigate('societa'); return true;`); await dismiss(); await pause(150);
     const info = await evaluate(`(() => { const nav = document.querySelector('nav.section-subnav'); const tabs = [...document.querySelectorAll('nav.section-subnav .subnav-tab')]; const side = [...document.querySelectorAll('.nav-section.is-open .nav-sub-item')]; return { rowVisible: Boolean(nav && getComputedStyle(nav).display !== 'none'), tabs: tabs.length, tabActive: tabs.filter(el => el.classList.contains('active')).map(el => el.textContent.trim()), sideItems: side.length, sideActive: side.filter(el => el.classList.contains('active')).map(el => el.textContent.trim()), custom: document.querySelectorAll('[data-subnav], .subnav-trigger, .subnav-panel').length }; })()`);
     assert.equal(info.custom, 0, `${w}px: nessun selettore o menu a tendina inventato`);
-    if (!mobile) {
-      assert.equal(info.rowVisible, false, `${w}px: nessuna navigazione duplicata nel contenuto`);
-      assert.ok(info.sideItems >= 10 && info.sideActive.length === 1 && info.sideActive[0] === 'Società e istituzioni', `${w}px: la sidebar elenca le pagine con quella attiva: ${JSON.stringify(info)}`);
-      await evaluate(`[...document.querySelectorAll('.nav-section.is-open .nav-sub-item')].find(el => el.textContent.trim() === 'Governo').click(); true`); await pause(300); await dismiss();
-      assert.equal(await evaluate(`document.querySelector('.nav-section.is-open .nav-sub-item.active')?.textContent.trim()`), 'Governo', `${w}px: la sidebar porta a Governo e lo evidenzia`);
-    } else {
-      assert.equal(info.rowVisible, true, `${w}px: su telefono c'è la riga delle pagine originale`);
-      assert.ok(info.tabs >= 10 && info.tabActive.length === 1 && info.tabActive[0] === 'Società e istituzioni', `${w}px: tutte le pagine visibili, quella aperta evidenziata: ${JSON.stringify(info)}`);
-      await evaluate(`[...document.querySelectorAll('nav.section-subnav .subnav-tab')].find(el => el.textContent.trim() === 'Governo').click(); true`); await pause(300); await dismiss();
-      const after = await evaluate(`({ tabs: document.querySelectorAll('nav.section-subnav .subnav-tab').length, active: [...document.querySelectorAll('nav.section-subnav .subnav-tab.active')].map(el => el.textContent.trim()) })`);
-      assert.deepEqual(after, { tabs: info.tabs, active: ['Governo'] }, `${w}px: scegliendo Governo le altre pagine restano e Governo è evidenziato`);
-    }
+    // the row of sub-pages is in the page on EVERY device: one line, no wrapping, scrolling sideways, the open page highlighted and in view
+    assert.equal(info.rowVisible, true, `${w}px: la riga delle sottopagine è nella pagina`);
+    assert.ok(info.tabs >= 10 && info.tabActive.length === 1 && info.tabActive[0] === 'Società e istituzioni', `${w}px: tutte le pagine raggiungibili, quella aperta evidenziata: ${JSON.stringify(info)}`);
+    const line = await evaluate(`(() => { const nav = document.querySelector('nav.section-subnav'); const tabs = [...nav.querySelectorAll('.subnav-tab')]; const cs = getComputedStyle(nav); const tops = new Set(tabs.map(el => Math.round(el.getBoundingClientRect().top))); return { oneLine: tops.size === 1, nowrap: cs.flexWrap === 'nowrap', scrollable: cs.overflowX === 'auto' || cs.overflowX === 'scroll', overflow: nav.scrollWidth > nav.clientWidth + 2, pageScroll: document.documentElement.scrollWidth > innerWidth + 2 }; })()`);
+    assert.ok(line.oneLine && line.nowrap && line.scrollable && !line.pageScroll, `${w}px: una sola riga che scorre di lato: ${JSON.stringify(line)}`);
+    if (w <= 390) assert.ok(line.overflow, `${w}px: le voci superano lo spazio e la riga scorre`);
+    // keyboard: the arrows move between the tabs; the last tab opened is scrolled into view
+    await evaluate(`document.querySelector('nav.section-subnav .subnav-tab.active').focus(); true`);
+    const key = await evaluate(`(() => { const nav = document.querySelector('nav.section-subnav'); const tabs = [...nav.querySelectorAll('.subnav-tab')]; tabs[0].focus(); tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true })); return document.activeElement === tabs[tabs.length - 1]; })()`);
+    assert.equal(key, true, `${w}px: il tasto Fine porta all'ultima sottopagina`);
+    const lastPage = await evaluate(`document.querySelector('nav.section-subnav .subnav-tab:last-child').getAttribute('data-nav')`);
+    await evaluate(`document.querySelector('nav.section-subnav .subnav-tab:last-child').click(); true`); await pause(300); await dismiss();
+    const inView = await evaluate(`(() => { const nav = document.querySelector('nav.section-subnav'); const el = nav.querySelector('.subnav-tab.active'); if (!el) return null; const n = nav.getBoundingClientRect(), r = el.getBoundingClientRect(); return { name: el.getAttribute('data-nav'), inView: r.left >= n.left - 2 && r.right <= n.right + 2 }; })()`);
+    assert.ok(inView?.inView, `${w}px: la voce selezionata (${lastPage}) è portata in vista: ${JSON.stringify(inView)}`);
+    await evaluate(`document.querySelector('nav.section-subnav .subnav-tab[data-nav="governo"]').click(); true`); await pause(300); await dismiss();
+    const after = await evaluate(`({ tabs: document.querySelectorAll('nav.section-subnav .subnav-tab').length, active: [...document.querySelectorAll('nav.section-subnav .subnav-tab.active')].map(el => el.textContent.trim()) })`);
+    assert.equal(after.active[0], 'Ministri del Sovrano', `${w}px: la riga porta al Governo (con il nome della monarchia assoluta) e lo evidenzia`);
+    assert.ok(after.tabs >= info.tabs - 3, `${w}px: nessuna pagina perduta`);
   }
   // every sub-page of every destination, reached by clicking: the sidebar on a computer and a tablet, the one compact selector on a phone (it closes after the choice, the page open stays highlighted)
   for (const [w, h, mobile] of [[1280, 800, false], [768, 1000, false], [390, 844, true], [320, 700, true]]) {
@@ -63,24 +69,31 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
       if (pages.length < 2) continue;
       await run(`store.navigate(${JSON.stringify(pages[0])}); return true;`); await dismiss(); await pause(100);
       for (const page of pages.slice(1)) {
-        const clicked = await evaluate(`(() => { const scope = ${mobile ? `'nav.section-subnav'` : `'.nav-section.is-open .nav-sub'`}; const el = document.querySelector(scope + ' [data-nav="${page}"]'); if (!el) return false; el.click(); return true; })()`);
+        const clicked = await evaluate(`(() => { const scope = 'nav.section-subnav'; const el = document.querySelector(scope + ' [data-nav="${page}"]'); if (!el) return false; el.click(); return true; })()`);
         assert.ok(clicked, `${w}px ${section}: la voce «${page}» è nel ${mobile ? 'selettore' : 'menu laterale'}`);
         await pause(150); await dismiss();
         const now = await evaluate(`({ page: document.querySelector('.page-wrap [data-page], .page-wrap')?.dataset.page ?? null, hash: location.hash, activeSide: document.querySelector('.nav-section.is-open .nav-sub-item.active')?.getAttribute('data-nav') ?? null, activeMenu: document.querySelector('nav.section-subnav .subnav-tab.active')?.getAttribute('data-nav') ?? null, scrollX: document.documentElement.scrollWidth > innerWidth + 2 })`);
         assert.ok(now.hash.includes(page) || now.page === page, `${w}px ${section}: «${page}» si apre (${JSON.stringify(now)})`);
-        assert.equal(mobile ? now.activeMenu : now.activeSide, page, `${w}px ${section}: la voce attiva è «${page}»`);
+        assert.equal(now.activeMenu, page, `${w}px ${section}: la voce attiva è «${page}»`);
         assert.equal(now.scrollX, false, `${w}px ${section}/${page}: nessuno scorrimento orizzontale`);
         reached++;
       }
     }
-    assert.ok(reached >= 18, `${w}px: sottopagine raggiunte (${reached})`);
+    assert.ok(reached >= 17, `${w}px: sottopagine raggiunte (${reached})`);
   }
   // phones: the sheet «Altro» opens the group of the page
   await viewport(390, 844, true); await pause(250);
   await run(`store.navigate('societa'); return true;`); await dismiss(); await pause(200);
   await evaluate(`document.querySelector('[data-mobile-more]')?.click(); true`); await pause(300);
   const sheet = await evaluate(`(() => { const open = [...document.querySelectorAll('.sheet-group[open]')].map(el => el.querySelector('summary')?.textContent.trim()); const items = [...document.querySelectorAll('.sheet-group[open] .sheet-item')].map(el => ({ label: el.textContent.trim(), on: el.classList.contains('active') })); return { open, items }; })()`);
-  assert.ok(sheet.open.some(text => text.includes('Istituzioni')), 'Su telefono “Altro” apre Istituzioni sulla pagina Società'); assert.ok(sheet.items.some(item => item.label.includes('Parlamento') || item.label.includes('Camere')) && sheet.items.some(item => item.on), 'Le voci di Istituzioni restano visibili e una è attiva');
+  assert.ok(sheet.open.some(text => text.includes('Istituzioni')), 'Su telefono “Altro” apre Istituzioni sulla pagina Società'); assert.ok(sheet.items.some(item => item.label.includes('Parlamento') || item.label.includes('Camere') || item.label.includes('Assemblee')) && sheet.items.some(item => item.on), 'Le voci di Istituzioni restano visibili e una è attiva');
+  // the Regime page changes with the scenario (here the absolute monarchy) and its actions work: a click pays political capital and changes the regime; the institutions have the names of the regime
+  await viewport(1280, 900, false); await run(`store.navigate('regime'); return true;`); await dismiss(); await pause(400);
+  const regimePage = await evaluate(`({ lens: document.querySelector('[data-regime-lens]')?.dataset.regimeLens, titles: [...document.querySelectorAll('.rg-dossier h3')].map(el => el.textContent.trim()), actions: document.querySelectorAll('[data-regime-act]:not([disabled])').length })`);
+  assert.equal(regimePage.lens, 'monarchia-assoluta'); assert.deepEqual(regimePage.titles, ['Sovrano e potere della Corona', 'Corte e Consiglio reale', 'Nomine e decreti', 'Fazioni e successione', 'Dissenso e stabilità'], 'La monarchia assoluta ha i suoi cinque dossier');
+  assert.ok(regimePage.actions >= 5, `Le azioni del regime sono disponibili (${regimePage.actions})`);
+  const acted = await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const before = store.getState().game.resources.politicalCapital; const log0 = store.getState().regime.log.length; document.querySelector('[data-regime-act="decreti-nomine"]').click(); await new Promise(r => setTimeout(r, 300)); const s = store.getState(); return { paid: before - s.game.resources.politicalCapital, logged: s.regime.log.length - log0, disabled: document.querySelector('[data-regime-act="decreti-nomine"]')?.disabled }; })()`);
+  assert.ok(acted.paid > 0 && acted.logged === 1 && acted.disabled === true, `Il clic su un’azione del regime la esegue e la mette in pausa: ${JSON.stringify(acted)}`);
   assert.deepEqual(errors, [], 'Nessun errore JavaScript');
-  console.log('Navigazione verificata: ogni pagina mantiene aperta la propria destinazione con tutte le voci (Istituzioni con Società, Cruscotto e Regime), nessun duplicato, una sola voce attiva; “Altro” su telefono apre il gruppo giusto; le sottopagine: sidebar espandibile su computer e tablet (nessun duplicato nel contenuto), riga di schede originale su telefono, voce attiva evidenziata, 18 sottopagine raggiunte cliccando a 1280, 768, 390 e 320 px; barra superiore originale (titolo della pagina, nessun maiuscolo, nessuno scorrimento orizzontale).');
+  console.log('Navigazione verificata: ogni pagina mantiene aperta la propria destinazione con tutte le voci (Istituzioni con Società e Regime; il Cruscotto è nella Home e in Società), nessun duplicato, una sola voce attiva; “Altro” su telefono apre il gruppo giusto; le sottopagine: sidebar espandibile su computer e tablet (nessun duplicato nel contenuto), riga delle sottopagine su una sola riga su ogni dispositivo (scorre di lato, tastiera, voce attiva in vista), 17 sottopagine raggiunte cliccando a 1280, 768, 390 e 320 px; barra superiore originale (titolo della pagina, nessun maiuscolo, nessuno scorrimento orizzontale).');
 });

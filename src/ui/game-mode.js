@@ -1,10 +1,11 @@
+import { renderConsequencesSummary } from './civic-view.js?v=20261207-2';
 import { ringRow, ringTone } from './rings.js?v=20261207-2';
 import { invitedShows } from '../core/scene-engine.js?v=20261207-2';
 import { voteCatalog } from '../core/vote-engine.js?v=20261207-2';
 import { openVotesOf } from '../core/lawmaking-engine.js?v=20261207-2';
 import { floorBand } from './floor-view.js?v=20261207-2';
 import { endedHeadline } from './hall-view.js?v=20261207-2';
-import { activityFor, activityProblem, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261207-2';
+import { activityFor, activityProblem, activityRelevant, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261207-2';
 import { playerRoles } from '../core/roles.js?v=20261207-2';
 import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261207-2';
 import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261207-2';
@@ -355,7 +356,7 @@ function planner(state, gc, { openLimit = Infinity } = {}) {
   let opened = 0;
   const groups = Object.entries(ACTIVITY_CATEGORIES).map(([category, label]) => {
     // The activities of the local offices appear only to those who hold one (the others would see a long list of blocked ones).
-    const entries = WEEKLY_ACTIVITIES.filter(activity => activity.category === category && !(activity.local && activityProblem(ctx, env, activity, sitOf(gc)))).map(base => {
+    const entries = WEEKLY_ACTIVITIES.filter(activity => activity.category === category && activityRelevant(activity, sitOf(gc)) && !(activity.local && activityProblem(ctx, env, activity, sitOf(gc)))).map(base => {
       const activity = activityFor(base, ctx.game);
       const problem = activityProblem(ctx, env, activity, sitOf(gc));
       const target = activity.target && targets[activity.target]?.length ? `<select data-activity-target="${esc(activity.id)}" aria-label="Destinatario">${targets[activity.target].map(([id, text]) => `<option value="${esc(id)}">${esc(text)}</option>`).join('')}</select>` : '';
@@ -719,6 +720,7 @@ export function renderHeadquarters(state, options = {}) {
       ${decisionsBand(state, expanded)}
       ${homeFold('attivita', { kicker: 'ATTIVITÀ DELLA SETTIMANA', title: 'Come usi i giorni', icon: 'clock', summary: `${game.week.ap} giorni · ${free} attività` }, activitiesBand(state, gc), { className: 'hqc-foldwrap-act' })}
     </div>
+    ${homeFold('conseguenze', { kicker: 'CAUSE ED EFFETTI', title: 'Conseguenze delle tue decisioni', icon: 'target', summary: '' }, renderConsequencesSummary(state, state.civic ?? null), { className: 'hqc-foldwrap-consequences' })}
     ${homeFold('staff', { kicker: 'STAFF · SIMULATO', title: 'Cosa fa il tuo staff', icon: 'users' }, renderStaffBand(state))}
     <div class="hqc-board hqc-board-next">
       ${homeFold('scadenze', { kicker: 'SCADENZE', title: 'In arrivo', icon: 'calendar' }, deadlineBand)}

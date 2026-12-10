@@ -34,8 +34,8 @@ try {
     await wait(() => evaluate('Boolean(document.querySelector("[data-nav=lab]"))'), 20000);
     await run(`store.navigate('lab'); return true;`);
     await wait(() => evaluate('Boolean(document.querySelector("[data-lab]"))'), 15000);
-    const nav = await evaluate(`({ open: [...document.querySelectorAll('.nav-section.is-open > .nav-item')].map(el => el.getAttribute('aria-label')), subs: [...document.querySelectorAll('.nav-section.is-open .nav-sub-item')].map(el => el.textContent.trim()), active: document.querySelector('.nav-section.is-open .nav-sub-item.active')?.textContent.trim() })`);
-    assert.deepEqual(nav.open, ['Istituzioni'], 'Sulla pagina Test Lab la sezione Istituzioni resta aperta'); assert.ok(nav.subs.includes('Camere') && nav.subs.includes('Test Lab') && nav.active === 'Test Lab', 'Le sottopagine storiche restano e la sidebar evidenzia la pagina aperta');
+    const nav = await evaluate(`({ open: [...document.querySelectorAll('.nav-section.is-open > .nav-item')].map(el => el.getAttribute('aria-label')), subs: [...document.querySelectorAll('.nav-section.is-open .nav-sub-item')].map(el => el.textContent.trim()), pages: [...document.querySelectorAll('.nav-section.is-open .nav-sub-item')].map(el => el.getAttribute('data-nav')), active: document.querySelector('.nav-section.is-open .nav-sub-item.active')?.textContent.trim() })`);
+    assert.deepEqual(nav.open, ['Istituzioni'], 'Sulla pagina Test Lab la sezione Istituzioni resta aperta'); assert.ok(nav.pages.includes('parlamento') && nav.subs.includes('Test Lab') && nav.active === 'Test Lab', 'Le sottopagine storiche restano e la sidebar evidenzia la pagina aperta');
     checks.push('sito di prova con accesso: la voce e la pagina compaiono, Istituzioni resta aperta');
     // 3. actions
     const before = await run(`const s = store.getState(); return { week: s.game.week.index, cap: s.game.resources.politicalCapital }`);
