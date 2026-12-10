@@ -22,7 +22,7 @@ function radar(domains, index) {
 
 
 // the actions the player can start (a hearing, a meeting, an assembly): one button each, with its cost and, when blocked, the reason
-const actionButtons = (view, area, group = null) => { const list = (view.actions ?? []).filter(item => item.area === area && (group ? item.group === group : true)); return list.length ? `<div class="rg-actions cv-actions" data-area="${esc(area)}">${list.map(item => `<button type="button" class="rg-action${item.available ? '' : ' is-wait'}" data-civic-act="${esc(item.id)}"${item.available ? '' : ' disabled'}><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small><em>${item.available ? `Costo: ${item.cost} capitale politico` : esc(item.reason)}</em></button>`).join('')}</div>` : ''; };
+const actionButtons = (view, area, group = null) => { const list = (view.actions ?? []).filter(item => item.area === area && (group ? item.group === group : true)); return list.length ? `<div class="rg-actions cv-actions" data-area="${esc(area)}">${list.map(item => `<button type="button" class="rg-action${item.available ? '' : ' is-wait'}" data-civic-act="${esc(item.id)}"${item.available ? '' : ' disabled'}><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small><em class="${item.available && item.priceText === 'Gratuita' ? 'is-free' : ''}">${item.available ? esc(item.priceText ?? `${item.cost} capitale politico`) : esc(item.reason)}</em></button>`).join('')}</div>` : ''; };
 
 // A group on the map: the track runs from hostile (left) to allied (right); the marker is the relationship, its size the strength of the group.
 function groupRow(item, view) {
@@ -120,12 +120,17 @@ export function renderConsequencesSummary(state, civic) {
   const society = state.society ?? {};
   const moved = [['Fiducia nelle istituzioni', 1], ['Soddisfazione dei cittadini', 2], ['Benessere', 3]].map(([label, col]) => ({ label, value: now?.[col], delta: now && before ? now[col] - before[col] : null })).filter(item => Number.isFinite(item.value));
   const why = whyTrust(society).slice(0, 3), decisions = decisionsOf(state).slice(0, 3), involved = involvedOf(state, civic).slice(0, 6), results = resultsOf(state, civic).slice(0, 3);
-  if (!moved.length && !decisions.length && !results.length) return '<p class="quiet-copy">Le conseguenze delle tue decisioni compariranno qui dopo la prima settimana di gioco.</p>';
+  // the chains between the engines (links-engine.js): a law judged → polls and Government, a rival with a grudge → majority, the regime → society
+  const chains = (state.links ?? []).slice(0, 5);
+  const SYS = { leggi: 'Leggi', persone: 'Persone', regime: 'Regime', governo: 'Governo', partito: 'Partito', societa: 'Società', paese: 'Paese' };
+  const chainHtml = chains.length ? `<section data-cv-sum-chains class="cv-chains"><span class="section-kicker">CATENE DI CAUSA ED EFFETTO</span><ol>${chains.map(item => `<li data-tone="${esc(item.tone)}"><span class="cv-chain-path"><b>${esc(SYS[item.source] ?? item.source)}</b><i aria-hidden="true">→</i><b>${esc(SYS[item.target] ?? item.target)}</b></span><span>${esc(item.text)}</span><time>${esc(item.date ?? '')}</time></li>`).join('')}</ol></section>` : '';
+  if (!moved.length && !decisions.length && !results.length && !chains.length) return '<p class="quiet-copy">Le conseguenze delle tue decisioni compariranno qui dopo la prima settimana di gioco.</p>';
   const kpi = item => `<li class="cv-sum-kpi" data-sign="${item.delta === null ? 'flat' : item.delta > 0.05 ? 'up' : item.delta < -0.05 ? 'down' : 'flat'}"><span>${esc(item.label)}</span><b>${Math.round(item.value)}</b>${item.delta === null ? '' : `<i>${sign(item.delta)} in una settimana</i>`}</li>`;
   const feed = list => `<ol class="cv-feed">${list.map(item => `<li data-tone="${esc(item.tone ?? 'neutral')}"><time>${esc(item.date ?? '')}</time><span>${esc(item.text)}</span></li>`).join('')}</ol>`;
   return `<div class="cv-summary" data-cv-summary>
     <section data-cv-sum-week><span class="section-kicker">COSA È CAMBIATO NELL’ULTIMA SETTIMANA</span><ul class="cv-sum-kpis">${moved.map(kpi).join('')}</ul></section>
     <section data-cv-sum-why><span class="section-kicker">PERCHÉ CAMBIANO FIDUCIA E SODDISFAZIONE</span>${why.length ? `<ul class="cv-why">${why.map(item => `<li data-sign="${item.delta > 0 ? 'up' : 'down'}"><span>${esc(item.label)}</span><b>${sign(item.delta)}</b><i style="width:${Math.min(100, Math.abs(item.delta) * 12)}%"></i></li>`).join('')}</ul>` : '<p class="quiet-copy">Nessuna spinta rilevante nelle ultime settimane.</p>'}</section>
+    ${chainHtml}
     <section data-cv-sum-decisions><span class="section-kicker">LE DECISIONI CHE HANNO PRODOTTO GLI EFFETTI</span>${decisions.length ? feed(decisions) : '<p class="quiet-copy">Nessuna decisione registrata finora.</p>'}</section>
     <section data-cv-sum-involved><span class="section-kicker">GRUPPI E TERRITORI COINVOLTI</span><div class="cv-chips">${involved.map(item => `<span class="cv-chip" data-mood="${esc(item.mood)}"><b>${esc(item.label)}</b> ${esc(item.note)}</span>`).join('') || '<span class="quiet-copy">Nessun gruppo o territorio in tensione.</span>'}</div></section>
     <section data-cv-sum-results><span class="section-kicker">RISULTATI VERIFICATI</span>${results.length ? feed(results) : '<p class="quiet-copy">Gli esiti compariranno qui quando una decisione, una protesta o una crisi si chiude.</p>'}</section>

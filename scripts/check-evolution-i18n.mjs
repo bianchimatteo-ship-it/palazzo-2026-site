@@ -16,6 +16,12 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, versi
   await evaluate(`document.querySelector('[data-menu="nuova"]:not([disabled])').click(); true`);
   await wait(() => evaluate('Boolean(document.querySelector(".wizard-mode-gate"))')); await pause(400);
   scan('gate', await evaluate(COLLECT));
+  // the dossier of each scenario with the choice of the role (who the player is in it)
+  for (const scenario of ['monarchia-costituzionale', 'monarchia-assoluta', 'dittatura', 'regime-autoritario', 'crisi-di-regime']) {
+    await evaluate(`document.querySelector('[data-wizard-mode="alt:${scenario}"]').click(); true`);
+    await wait(() => evaluate('Boolean(document.querySelector(".wizard-roles"))')); await pause(200);
+    scan(`gate/${scenario}`, await evaluate(COLLECT));
+  }
   for (const scenario of ['monarchia-costituzionale', 'monarchia-assoluta', 'dittatura', 'regime-autoritario', 'crisi-di-regime']) {
     await createCareerInPage({ evaluate, version }, { weeks: 3, draft: { gameMode: 'sandbox', modeFamily: 'alternativa', scenario } });
     await openCareer({ evaluate, goto, waitFor: wait });
@@ -30,7 +36,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, versi
     await createCareerInPage({ evaluate, version }, { weeks: 6, draft: { gameMode: 'sandbox', modeFamily: 'alternativa', scenario } });
     await openCareer({ evaluate, goto, waitFor: wait });
     await evaluate(`document.querySelector('[data-news-popup-close]')?.click(); (async () => { const { store } = await import('/src/core/store.js?v=${version}'); store.navigate('panoramica'); })(); true`);
-    await wait(() => evaluate('Boolean(document.querySelector(".hqc-foldwrap-regime"))'), 15000); await pause(300);
+    await wait(() => evaluate('Boolean(document.querySelector("[data-power-home]"))'), 15000); await pause(300);
     scan(`home/${scenario}`, await evaluate(COLLECT));
     // an event of the scenario in the agenda (as the week brings it): raised from the catalogue of the form
     const forms = { 'monarchia-assoluta': 'corte-scandalo-reale', dittatura: 'regime-epurazione-voci', 'crisi-di-regime': 'crisi-ultimatum-comandi' };
@@ -41,7 +47,14 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, versi
     for (const step of [6, 7, 9]) { await evaluate(`localStorage.setItem('politicando.tutorial.v1', JSON.stringify({ status: 'active', step: ${step}, expanded: true })); (async () => { const { store } = await import('/src/core/store.js?v=${version}'); store.navigate('regime'); store.navigate('societa'); store.navigate('regime'); })(); true`); await pause(400); scan(`tutorial/${scenario}/${step}`, await evaluate(COLLECT)); }
     await evaluate(`localStorage.removeItem('politicando.tutorial.v1'); true`);
   }
-  // the civic layer: classic career, every decision kind and every group stance, both pages
+  // the Home of every role (the desk changes with the office held), with a decision open
+  for (const [scenario, role] of [['monarchia-assoluta', 'sovrano'], ['monarchia-costituzionale', 'erede'], ['monarchia-assoluta', 'corte'], ['monarchia-costituzionale', 'dirigente'], ['dittatura', 'vertice'], ['dittatura', 'gerarca'], ['regime-autoritario', 'dirigente-regime'], ['dittatura', 'oppositore'], ['crisi-di-regime', 'capo-stato'], ['crisi-di-regime', 'ufficiale'], ['crisi-di-regime', 'parlamentare']]) {
+    await createCareerInPage({ evaluate, version }, { weeks: 2, draft: { gameMode: 'sandbox', modeFamily: 'alternativa', scenario, regimeRole: role } });
+    await openCareer({ evaluate, goto, waitFor: wait });
+    await evaluate(`document.querySelector('[data-news-popup-close]')?.click(); (async () => { const { store } = await import('/src/core/store.js?v=${version}'); const save = JSON.parse(store.exportSave()); save.regime.pending = { kind: ${JSON.stringify(scenario === 'crisi-di-regime' ? 'golpe' : scenario === 'dittatura' ? 'stretta' : 'successione')}, week: save.game.week.index }; save.regime.meters.dissent = 64; save.regime.meters.loyalty = 38; store.loadGame(JSON.stringify(save)); store.navigate('panoramica'); })(); true`);
+    await wait(() => evaluate('Boolean(document.querySelector("[data-power-home]"))'), 15000); await pause(300);
+    scan(`home/${scenario}/${role}`, await evaluate(COLLECT));
+  }
   await createCareerInPage({ evaluate, version }, { weeks: 12 });
   await openCareer({ evaluate, goto, waitFor: wait });
   for (const [kind, group] of [['sciopero', 'sindacati'], ['sciopero', 'imprese'], ['sciopero', 'pensionati'], ['inchiesta'], ['fuga'], ['riformaPa'], ['assemblea'], [null]]) {
@@ -55,7 +68,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, versi
   // people, lists, the life of the laws and the optional personal life (a long career so that the three have content)
   await createCareerInPage({ evaluate, version }, { weeks: 70 });
   await openCareer({ evaluate, goto, waitFor: wait });
-  for (const [page, prep, ready] of [['persone', `store.composeList(); store.personAct(store.peopleView().people[0].id, 'sostieni');`, '.pp-grid'], ['attuazione', '', '.pp-laws'], ['vita', `store.personalToggle(true); store.personalAct('riposo');`, '.pp-life-meters'], ['vita', `store.personalToggle(false);`, '.pp-life-off']]) {
+  for (const [page, prep, ready] of [['persone', `store.composeList(); store.personAct(store.peopleView().people[0].id, 'sostieni');`, '.pp-grid'], ['attuazione', '', '.pp-laws'], ['diplomazia', '', '.dp-map'], ['vita', `store.personalToggle(true); store.personalAct('telefonata');`, '.pp-life-meters'], ['vita', `store.personalToggle(false);`, '.pp-life-off']]) {
     await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); ${prep} store.navigate('${page}'); return true; })()`);
     await wait(() => evaluate(`Boolean(document.querySelector('${ready}'))`), 15000); await pause(250);
     scan(`${page}/${ready}`, await evaluate(COLLECT));

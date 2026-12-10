@@ -28,7 +28,7 @@ const ACTIONS = Object.freeze([
   { id: 'sostieni', label: 'Sostieni la sua ambizione', cost: 1, pause: 4, text: 'Hai sostenuto la sua ambizione.', apply: p => ({ ...p, bond: p.bond + 9, progress: p.progress + 7, grievance: p.grievance - 6 }), fx: { reputation: 0.2 } },
   { id: 'favore', label: 'Chiedigli un favore', cost: 0, pause: 6, needs: p => p.bond >= 55 ? null : 'Il legame non è abbastanza solido per chiedere un favore.', text: 'Ti ha fatto un favore.', apply: p => ({ ...p, bond: p.bond - 6 }), fx: { capital: 1, influence: 0.3 } },
   { id: 'frena', label: 'Frena la sua ascesa', cost: 1, pause: 5, text: 'Hai frenato la sua ascesa.', apply: p => ({ ...p, bond: p.bond - 9, progress: p.progress - 12, grievance: p.grievance + 12 }), fx: { influence: 0.4 } },
-  { id: 'confronto', label: 'Confrontati con lui', cost: 1, pause: 4, needs: p => p.grievance >= 30 ? null : 'Non c’è un contrasto da chiarire.', text: 'Vi siete confrontati a viso aperto.', apply: p => ({ ...p, grievance: p.grievance - 14, bond: p.bond + 3 }), fx: { reputation: 0.2 } }
+  { id: 'confronto', label: 'Confrontati con lui', cost: 0, pause: 4, needs: p => p.grievance >= 30 ? null : 'Non c’è un contrasto da chiarire.', text: 'Vi siete confrontati a viso aperto.', apply: p => ({ ...p, grievance: p.grievance - 14, bond: p.bond + 3 }), fx: { reputation: 0.2 } }
 ]);
 export const PERSON_ACTIONS = ACTIONS;
 
@@ -72,8 +72,8 @@ export function advancePeople(state, { week, date, rand = Math.random, region = 
     // the goal: a promotion, in words, with a memory of who helped
     if (next.progress >= 100 && AMBITIONS[next.ambition]?.post) {
       const helped = next.memory.filter(item => item.tone === 'good').length - next.memory.filter(item => item.tone === 'bad').length;
-      lines.push(`${next.name} ${TEXT.promoted} ${AMBITIONS[next.ambition].label.toLowerCase()}${helped > 0 ? ' (con il tuo aiuto)' : ''}.`);
-      next = remember({ ...next, post: AMBITIONS[next.ambition].post, progress: 0, popularity: clamp(next.popularity + 8), ambition: AMBITION_IDS[Math.floor(rand() * (AMBITION_IDS.length - 1))] }, week, date, `Ha ottenuto ${AMBITIONS[next.ambition].label.toLowerCase()}.`, 'neutral');
+      lines.push(`${next.name} ${TEXT.promoted} ${AMBITIONS[next.ambition].label.charAt(0).toLowerCase()}${AMBITIONS[next.ambition].label.slice(1)}${helped > 0 ? ' (con il tuo aiuto)' : ''}.`);
+      next = remember({ ...next, post: AMBITIONS[next.ambition].post, progress: 0, popularity: clamp(next.popularity + 8), ambition: AMBITION_IDS[Math.floor(rand() * (AMBITION_IDS.length - 1))] }, week, date, `Ha ottenuto ${AMBITIONS[next.ambition].label.charAt(0).toLowerCase()}${AMBITIONS[next.ambition].label.slice(1)}.`, 'neutral');
       if (helped > 0) next.bond = clamp(next.bond + 6);
     }
     // a person who has been wronged for long turns against the player

@@ -42,11 +42,14 @@ import { introduceInitiativeBill, lawState, statutesOf as statutesOfParliament, 
 import { seededRandom } from './vote-engine.js?v=20261207-2';
 import { advanceCabinetWeek, joinAsSupport, majorityMargin } from './cabinet-engine.js?v=20261207-2';
 import { actRegime, advanceRegime, createRegime, decideRegime, regimeView as regimeViewOf } from './regime-engine.js?v=20261207-2';
-import { careerFieldsOf, modeProfile } from './game-modes.js?v=20261207-2';
+import { careerFieldsOf, defaultRegimeRole, modeProfile, regimeRoleOf, rolesOfScenario } from './game-modes.js?v=20261207-2';
 import { actOnPerson, advancePeople, composeList as composeListOf, createPeople, moveOnList as moveOnListOf, peopleView as peopleViewOf } from './people-engine.js?v=20261207-2';
 import { actOnLaw, advanceLawCycle, createLawCycle, lawCycleView as lawCycleViewOf } from './law-cycle-engine.js?v=20261207-2';
 import { advancePersonal, createPersonal, decidePersonal, doPersonal, personalView as personalViewOf } from './personal-engine.js?v=20261207-2';
 import { actCivic, advanceCivic, civicView as civicViewOf, createCivic, decideCivic } from './civic-engine.js?v=20261207-2';
+import { chargePrice, priceOf, priceText } from './price.js?v=20261207-2';
+import { ageOn } from './birth-date.js?v=20261207-2';
+import { applyLinks, weeklyLinks } from './links-engine.js?v=20261207-2';
 import { LAB_COMMANDS, MAX_ADVANCE_WEEKS, cleanParams as cleanLabParams, describeCommand as describeLabCommand, enableLab, isLab, labCommand, labLog, runCommand as runLabCommand } from './test-lab.js?v=20261207-2';
 const labUndoStack = [];
 import { RADICAL_ANSWERS, advanceMovement, advanceRadical, answerRadical, createRadical, foundMovement, legacyEffects, movementAct, movementDecide, movementView, promoteRadical, radicalView } from './radical-change.js?v=20261207-2';
@@ -2071,11 +2074,13 @@ function tickSociety(s, date, report) {
     for (const line of step.lines) { lines.push(line); next = { ...next, world: next.world ? applyWorldSignals(next.world, [{ type: 'chronicle', kind: 'partito', icon: 'users', scope: 'nazionale', title: line, body: 'Persone · simulazione.', tone: 'neutral' }], date) : next.world }; }
     if (next.game?.party && step.fx.support) next = { ...next, game: { ...next.game, party: { ...next.game.party, support: Math.max(0, Math.min(100, (next.game.party.support ?? 50) + step.fx.support)) } } };
   }
+  let weekVerdicts = [];
   // after the vote: promulgation, decrees, implementation and results of every law Parliament approved (law-cycle-engine.js); the verdict moves trust and satisfaction a little
   if (next.parliament) {
     const allLaws = [...(next.parliament.laws ?? []), ...(next.parliament.lawArchive ?? [])];
     const cycleStep = advanceLawCycle(next.lawCycle ?? createLawCycle(), { week: report.week, date, laws: allLaws, society: next.society, civicEfficiency: next.civic?.administration?.efficiency ?? 50, rand: seededRandom(`${s.career.id ?? 'carriera'}|${date}|leggi`), playerGroupIds: [] });
     next = { ...next, lawCycle: cycleStep.cycle };
+    weekVerdicts = cycleStep.verdicts ?? [];
     for (const line of cycleStep.lines) lines.push(line);
     if (next.society && (cycleStep.fx.trust || cycleStep.fx.satisfaction)) next = { ...next, society: { ...next.society, trust: Math.max(0, Math.min(100, (next.society.trust ?? 50) + cycleStep.fx.trust)), satisfaction: Math.max(0, Math.min(100, (next.society.satisfaction ?? 50) + cycleStep.fx.satisfaction)) } };
   }
@@ -2091,6 +2096,8 @@ function tickSociety(s, date, report) {
       next = { ...next, dataset: { ...next.dataset, statistics: writeStats(next, stats) } };
     }
   }
+  // the links between the engines (links-engine.js): a law judged, the people, the regime and a government crisis reach the other systems, each chain with its cause
+  { const step = weeklyLinks(next, { verdicts: weekVerdicts, week: report.week, date }); if (step.chains.length) { next = applyLinks(next, step, { addWorldEffects, date }); for (const chain of step.chains.slice(0, 2)) lines.push(chain.text); } }
   // what the movement does to the polls of the player's party, to the party itself and to the player's own name
   if (movementPoll && next.world?.playerPartyId) next = { ...next, world: addWorldEffects(next.world, [{ partyId: next.world.playerPartyId, delta: movementPoll, remaining: 3, cause: 'movimento', label: radical.movement?.name ?? 'Movimento' }], date) };
   if ((movementParty.cohesion || movementParty.support) && next.game?.party) {
@@ -5143,7 +5150,7 @@ export const store = {
   },
   // ---------- the regime of the ALTERNATIVA family (regime-engine.js) ----------
   modeProfileView() { return modeProfile(state.career); },
-  regimeView() { return state.regime ? regimeViewOf({ ...state.regime, week: state.game?.week?.index ?? state.regime.week }, { capital: state.game?.resources?.politicalCapital ?? 0 }) : null; },
+  regimeView() { return state.regime ? regimeViewOf({ ...state.regime, week: state.game?.week?.index ?? state.regime.week }, { capital: state.game?.resources?.politicalCapital ?? 0, ap: state.game?.week?.ap ?? 0, funds: state.game?.resources?.funds ?? 0 }) : null; },
   regimeDecide(optionId) {
     requireCareer();
     if (!state.regime?.pending) throw new Error('Nessuna decisione da prendere.');
@@ -5168,9 +5175,8 @@ export const store = {
     if (!state.regime) throw new Error('Questa carriera non ha un regime.');
     const week = state.game.week.index, date = state.clock.currentDate;
     const capital = state.game.resources.politicalCapital;
-    const result = actRegime({ ...state.regime, week }, actionId, { date, week, capital, rand: seededRandom(`${state.career.id ?? 'carriera'}|${date}|regime-act|${actionId}`) });
-    const game = deepCopy(state.game);
-    game.resources = { ...game.resources, politicalCapital: Math.max(0, capital - result.cost) };
+    const result = actRegime({ ...state.regime, week }, actionId, { date, week, capital, ap: state.game.week.ap, funds: state.game.resources.funds, rand: seededRandom(`${state.career.id ?? 'carriera'}|${date}|regime-act|${actionId}`) });
+    const game = chargePrice(deepCopy(state.game), result.price, { label: result.line, date });
     remember(game, { date, kind: 'regime', text: result.line, weight: 1.2 });
     let next = { ...state, regime: result.regime, game, society: applyDiplomacyEffects(state.society, gentleEffects(result.fx)) };
     if (result.fx?.governmentCrisis && next.parliament?.government?.status === 'active' && canManageParliament(next.parliament)) { try { next = { ...next, parliament: triggerGovernmentCrisis(next.parliament, date) }; } catch { /* nothing to bring down */ } }
@@ -5179,15 +5185,14 @@ export const store = {
     return result;
   },
   // ---------- the civic layer (civic-engine.js): groups, administration, media, justice, wellbeing, participation ----------
-  civicView() { return state.game ? civicViewOf(state.civic ?? null, { capital: state.game.resources?.politicalCapital ?? 0, society: state.society }) : null; },
+  civicView() { return state.game ? civicViewOf(state.civic ?? null, { capital: state.game.resources?.politicalCapital ?? 0, ap: state.game.week?.ap ?? 0, funds: state.game.resources?.funds ?? 0, society: state.society }) : null; },
   // a hearing, a meeting or an assembly the player starts in the society (with a group, the administration, the media, the justice, the citizens): paid with political capital, with a pause of weeks
   civicAct(actionId) {
     requireCareer();
     if (!state.civic) throw new Error('La società civile comincia a muoversi con la prima settimana di gioco.');
     const week = state.game.week.index, date = state.clock.currentDate;
-    const result = actCivic({ ...state.civic, week }, actionId, { date, week, capital: state.game.resources.politicalCapital });
-    const game = deepCopy(state.game);
-    game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital - result.cost) };
+    const result = actCivic({ ...state.civic, week }, actionId, { date, week, capital: state.game.resources.politicalCapital, ap: state.game.week.ap, funds: state.game.resources.funds });
+    const game = chargePrice(deepCopy(state.game), result.price, { label: result.line, date, category: 'altro' });
     remember(game, { date, kind: 'societa', text: result.line, weight: 1 });
     state = { ...state, civic: result.civic, game, society: applyDiplomacyEffects(state.society, gentleEffects(result.fx)), ui: { ...state.ui, toast: result.line } };
     persist(); emit();
@@ -5242,21 +5247,20 @@ export const store = {
     persist(); emit();
     return game.party.lists[electionType];
   },
-  lawCycleView() { return state.lawCycle ? lawCycleViewOf(state.lawCycle, { capital: state.game?.resources?.politicalCapital ?? 0 }) : { items: [], done: [] }; },
+  lawCycleView() { return state.lawCycle ? lawCycleViewOf(state.lawCycle, { capital: state.game?.resources?.politicalCapital ?? 0, ap: state.game?.week?.ap ?? 0, week: state.game?.week?.index ?? null }) : { items: [], done: [] }; },
   lawCycleAct(lawId, actionId) {
     requireCareer();
     if (!state.lawCycle) throw new Error('Il ciclo delle leggi parte con la prima legge approvata.');
     const week = state.game.week.index, date = state.clock.currentDate;
-    const result = actOnLaw(state.lawCycle, lawId, actionId, { week, date, capital: state.game.resources.politicalCapital });
-    const game = deepCopy(state.game);
-    game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital - result.cost) };
+    const result = actOnLaw(state.lawCycle, lawId, actionId, { week, date, capital: state.game.resources.politicalCapital, ap: state.game.week.ap });
+    const game = chargePrice(deepCopy(state.game), result.price, { label: result.line, date });
     remember(game, { date, kind: 'leggi', text: result.line, weight: 1 });
     state = { ...state, lawCycle: result.cycle, game, ui: { ...state.ui, toast: result.line } };
     persist(); emit();
     return result;
   },
   // optional personal life: off by default, switched on or off at any time, saved with the career
-  personalView() { return state.personal ? personalViewOf(state.personal, { ap: state.game?.week?.ap ?? 0 }) : null; },
+  personalView() { return state.personal ? personalViewOf(state.personal, { ap: state.game?.week?.ap ?? 0, funds: state.game?.resources?.funds ?? 0, week: state.game?.week?.index ?? null }) : null; },
   personalToggle(enabled) {
     requireCareer();
     const week = state.game.week.index, date = state.clock.currentDate;
@@ -5268,9 +5272,8 @@ export const store = {
     requireCareer();
     if (!state.personal?.enabled) throw new Error('La vita personale è spenta.');
     const week = state.game.week.index, date = state.clock.currentDate;
-    const result = doPersonal(state.personal, actionId, { week, date, ap: state.game.week.ap });
-    const game = deepCopy(state.game);
-    game.week = { ...game.week, ap: game.week.ap - result.ap };
+    const result = doPersonal(state.personal, actionId, { week, date, ap: state.game.week.ap, funds: state.game.resources.funds });
+    const game = chargePrice(deepCopy(state.game), result.price, { label: result.line, date });
     state = { ...state, personal: result.personal, game, ui: { ...state.ui, toast: result.line } };
     persist(); emit();
     return result;
@@ -8061,7 +8064,7 @@ export const store = {
     const career = {
       id, name: player.displayName + ' — ' + (draft.startingOffice ? STARTING_OFFICES[draft.startingOffice]?.label ?? level.shortLabel : level.shortLabel), playerId, partyId,
       initialLevel: draft.initialLevel, territoryId, statisticsIds: statisticIds,
-      startedAt: today, createdAt: new Date().toISOString(), status: 'active', parliamentContext, difficulty, ...careerFieldsOf(draft.modeFamily === 'alternativa' && draft.scenario ? `alt:${draft.scenario}` : draft.gameMode),
+      startedAt: today, createdAt: new Date().toISOString(), status: 'active', parliamentContext, difficulty, ...careerFieldsOf(draft.modeFamily === 'alternativa' && draft.scenario ? `alt:${draft.scenario}` : draft.gameMode), ...(draft.modeFamily === 'alternativa' && draft.scenario ? { regimeRole: rolesOfScenario(draft.scenario).some(item => item.id === draft.regimeRole) ? draft.regimeRole : defaultRegimeRole(draft.scenario) } : {}),
       startingRole: draft.startingRole,
       startingOffice: draft.startingOffice,
       // The scenario of the opening poll (null: the real Supermedia, as always).
@@ -8133,7 +8136,7 @@ export const store = {
     }
     state = { ...base, game, world, society, national, presidency, parliament: withCapital(parliament, game) };
     // An ALTERNATIVA career has a regime (monarchy, authoritarian regime, crisis); a classic one never does.
-    if (modeProfile(career).alternative) state = { ...state, regime: createRegime({ scenario: career.scenario, date: today, week: 1, rand: seededRandom(`${id}|regime|inizio`) }) };
+    if (modeProfile(career).alternative) state = { ...state, regime: createRegime({ scenario: career.scenario, date: today, week: 1, rand: seededRandom(`${id}|regime|inizio`), role: career.regimeRole, player: { name: `${draft.firstName ?? ''} ${draft.lastName ?? ''}`.trim(), age: ageOn(draft.birthDate, today) } }) };
     // A local career starts with a council seat (a plain member has none).
     const member = draft.startingOffice === 'iscritto';
     const localKind = { comunale: 'comune', provinciale: 'comune', regionale: 'regione' }[draft.initialLevel];

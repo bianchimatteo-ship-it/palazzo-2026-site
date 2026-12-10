@@ -1,4 +1,4 @@
-import { FAMILIES, cardsOf, modeIdOf, modeProfile } from '../core/game-modes.js?v=20261207-2';
+import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261207-2';
 import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261207-2';
 import { residentsText } from '../core/municipal-rules.js?v=20261207-2';
 import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261207-2';
@@ -65,6 +65,15 @@ const MODE_FACTS = Object.freeze({
   realistica: { tag: 'Consigliata', level: 'Difficoltà: impegnativa', dots: 3, perks: ['Requisiti e vincoli del sistema italiano', 'Carriera passo dopo passo, dal territorio', 'Ogni candidatura va conquistata'] },
   sandbox: { tag: 'Più libera', level: 'Difficoltà: accessibile', dots: 1, perks: ['Ti candidi a qualunque elezione', 'Ideale per esplorare il gioco', 'Restano le incompatibilità tra cariche'] }
 });
+// In an alternative scenario the player chooses WHO they are: the sovereign, the heir, a member of the court, the head of the regime, an officer, an opponent...
+// The choice decides the offices, the powers and the first page of the career (the regime never creates a separate sovereign when the player wears the crown).
+function roleChooser(picked, draft) {
+  const scenario = picked?.id?.startsWith('alt:') ? picked.id.slice(4) : null;
+  if (!scenario) return '';
+  const roles = rolesOfScenario(scenario);
+  const chosen = roles.some(item => item.id === draft.regimeRole) ? draft.regimeRole : defaultRegimeRole(scenario);
+  return `<section class="wizard-roles" aria-labelledby="wizard-roles-title"><h3 id="wizard-roles-title">Chi sei in questo scenario</h3><div class="wizard-role-grid" role="radiogroup" aria-labelledby="wizard-roles-title">${roles.map(role => `<button type="button" role="radio" class="wizard-role${role.id === chosen ? ' selected' : ''}" aria-checked="${role.id === chosen}" data-wizard-role="${esc(role.id)}"><strong>${esc(role.label)}</strong><small>${esc(role.text)}</small></button>`).join('')}</div></section>`;
+}
 function renderModeGate(draft) {
   const factsOf = card => card.tag ? card : MODE_FACTS[card.id];
   const cardHtml = card => {
@@ -77,7 +86,7 @@ function renderModeGate(draft) {
   // The dossier of the mode picked: read before the career is created (what it is, where it starts, institutions, roles, mechanics, goals, rules, what is NOT available).
   const picked = [...Object.values(FAMILIES).flatMap(item => cardsOf(item.id))].find(card => card.id === draft.pick);
   const brief = picked ? BRIEFS[picked.id] : null;
-  const dossier = brief ? `<section class="wizard-dossier" data-dossier="${esc(picked.id)}" aria-labelledby="dossier-title" tabindex="-1"><header><span class="mode-tag">SCHEDA</span><h2 id="dossier-title">${esc(picked.label)}</h2><p>${esc(brief.represents)}</p></header><div class="wizard-dossier-grid">${BRIEF_SECTIONS.filter(([key]) => key !== 'represents').map(([key, title]) => `<article class="dossier-block${key === 'not' ? ' is-not' : ''}"><h3>${esc(title)}</h3>${Array.isArray(brief[key]) ? `<ul>${brief[key].map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : `<p>${esc(brief[key])}</p>`}</article>`).join('')}</div><button type="button" class="wizard-begin" data-wizard-begin>Crea la carriera: ${esc(picked.label)}<span aria-hidden="true">→</span></button></section>` : `<p class="wizard-dossier-hint" role="status">Scegli una famiglia e uno scenario: qui leggerai la scheda completa prima di creare la carriera.</p>`;
+  const dossier = brief ? `<section class="wizard-dossier" data-dossier="${esc(picked.id)}" aria-labelledby="dossier-title" tabindex="-1"><header><span class="mode-tag">SCHEDA</span><h2 id="dossier-title">${esc(picked.label)}</h2><p>${esc(brief.represents)}</p></header><div class="wizard-dossier-grid">${BRIEF_SECTIONS.filter(([key]) => key !== 'represents').map(([key, title]) => `<article class="dossier-block${key === 'not' ? ' is-not' : ''}"><h3>${esc(title)}</h3>${Array.isArray(brief[key]) ? `<ul>${brief[key].map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : `<p>${esc(brief[key])}</p>`}</article>`).join('')}</div>${roleChooser(picked, draft)}<button type="button" class="wizard-begin" data-wizard-begin>Crea la carriera: ${esc(picked.label)}<span aria-hidden="true">→</span></button></section>` : `<p class="wizard-dossier-hint" role="status">Scegli una famiglia e uno scenario: qui leggerai la scheda completa prima di creare la carriera.</p>`;
   return `<div class="wizard-backdrop" data-wizard-backdrop><section class="career-wizard wizard-mode-gate" data-step="0" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
     <aside class="wizard-aside"><div class="wizard-brand"><img class="brand-logo wizard-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="88px" width="88" height="88" alt="POLITICANDO 2026" decoding="async" /></div><span class="wizard-aside-label">NUOVA CARRIERA</span><h2>Una storia<br/>da scrivere.</h2><p>Prima di cominciare scegli come giocare: i sei passaggi che seguono sono gli stessi in ogni modalità.</p></aside>
     <div class="wizard-main"><header class="wizard-header"><div><span class="wizard-kicker">PRIMA DI COMINCIARE</span><h1 id="wizard-title">Come vuoi giocare?</h1><p>Tre passi: la famiglia, lo scenario, la scheda con le regole. Poi crei la carriera. La scelta resta con questa carriera.</p></div><button class="wizard-x" type="button" aria-label="Annulla nuova carriera" data-wizard-action="cancel">×</button></header>

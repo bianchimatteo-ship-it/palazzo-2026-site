@@ -2,6 +2,7 @@
 // and falls with rest; neglected family and exhausted health cost reputation and influence week after week; life events arrive (a birth, a relative who is ill, an anniversary, a health scare) and ask for a
 // choice. Time for the family costs days of the week. It is OFF by default, can be switched on and off at any time, changes nothing while off, is saved with the career and never touches the real persons: it is
 // all simulated. No multiplayer.
+import { priceText } from './price.js?v=20261207-2';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 
@@ -12,11 +13,16 @@ export const createPersonal = ({ week = 1, date = null, rand = Math.random } = {
 });
 export const normalizePersonal = value => value && typeof value === 'object' && 'health' in value ? value : null;
 
+// The cost review: an evening, a phone call or a walk do not take a working day (free, once a week: the week has one evening like that); a real day off, a short holiday
+// and a medical check take time or money. A free gesture still matters: it moves the personal meters, and the meters move the career.
 export const PERSONAL_ACTIONS = Object.freeze([
-  { id: 'famiglia', label: 'Una serata con la famiglia', ap: 1, text: 'Hai passato la serata con la famiglia.', apply: p => ({ ...p, family: p.family + 11, stress: p.stress - 6, partner: { ...p.partner, bond: p.partner.has ? clamp(p.partner.bond + 5) : p.partner.bond } }), needs: p => p.partner.has || p.children ? null : 'Non hai una famiglia stretta con cui passare la serata.' },
+  { id: 'telefonata', label: 'Una telefonata a casa', ap: 0, weekly: 1, text: 'Hai chiamato casa e ascoltato davvero.', apply: p => ({ ...p, family: p.family + 4, stress: p.stress - 2, partner: { ...p.partner, bond: p.partner.has ? clamp(p.partner.bond + 2) : p.partner.bond } }) },
+  { id: 'passeggiata', label: 'Una passeggiata senza telefono', ap: 0, weekly: 1, text: 'Un’ora a piedi, senza telefono.', apply: p => ({ ...p, stress: p.stress - 4, health: p.health + 1 }) },
+  { id: 'famiglia', label: 'Una serata con la famiglia', ap: 0, weekly: 1, text: 'Hai passato la serata con la famiglia.', apply: p => ({ ...p, family: p.family + 8, stress: p.stress - 4, partner: { ...p.partner, bond: p.partner.has ? clamp(p.partner.bond + 4) : p.partner.bond } }), needs: p => p.partner.has || p.children ? null : 'Non hai una famiglia stretta con cui passare la serata.' },
+  { id: 'amici', label: 'Una cena con gli amici di sempre', ap: 0, weekly: 1, funds: 40, text: 'Hai rivisto gli amici di sempre.', apply: p => ({ ...p, friends: p.friends + 8, stress: p.stress - 4 }) },
   { id: 'riposo', label: 'Un giorno di riposo vero', ap: 1, text: 'Hai staccato per un giorno intero.', apply: p => ({ ...p, health: p.health + 8, stress: p.stress - 12 }) },
-  { id: 'amici', label: 'Una cena con gli amici di sempre', ap: 1, text: 'Hai rivisto gli amici di sempre.', apply: p => ({ ...p, friends: p.friends + 10, stress: p.stress - 5 }) },
-  { id: 'visita', label: 'Un controllo medico', ap: 1, text: 'Hai fatto un controllo medico.', apply: p => ({ ...p, health: p.health + 5, stress: p.stress - 2 }) }
+  { id: 'visita', label: 'Un controllo medico', ap: 0, funds: 60, pause: 4, text: 'Hai fatto un controllo medico.', apply: p => ({ ...p, health: p.health + 5, stress: p.stress - 2 }) },
+  { id: 'vacanza', label: 'Tre giorni di vacanza', ap: 2, funds: 400, pause: 8, text: 'Tre giorni lontano da tutto.', apply: p => ({ ...p, health: p.health + 6, stress: p.stress - 25, family: p.family + 8, partner: { ...p.partner, bond: p.partner.has ? clamp(p.partner.bond + 6) : p.partner.bond } }) }
 ]);
 
 // the life events: each asks for a choice; `effects` move the personal meters and, small, the career
@@ -62,17 +68,24 @@ export function advancePersonal(state, { week, date, rand = Math.random, pressur
   return { personal: { ...p, week, date }, lines: lines.slice(0, 2), fx, event };
 }
 
-export function personalActions(state, { ap = 0 } = {}) {
-  return PERSONAL_ACTIONS.map(action => { const reason = !state?.enabled ? 'La vita personale è spenta.' : ap < action.ap ? 'Non hai giorni a sufficienza.' : action.needs?.(state) ?? null; return { id: action.id, label: action.label, ap: action.ap, available: !reason, reason }; });
+// when an action can be done again: `weekly` (once per week), `pause` (weeks between two); the uses live in state.uses (id → week of the last one)
+const waitOf = (state, action, week) => { const last = state?.uses?.[action.id]; if (last == null || week == null) return 0; if (action.weekly && last === week) return 1; return action.pause ? Math.max(0, action.pause - (week - last)) : 0; };
+export function personalActions(state, { ap = 0, funds = Infinity, week = state?.week ?? null } = {}) {
+  return PERSONAL_ACTIONS.map(action => {
+    const price = { ap: action.ap ?? 0, funds: action.funds ?? 0, capital: 0 };
+    const wait = waitOf(state, action, week);
+    const reason = !state?.enabled ? 'La vita personale è spenta.' : wait > 0 ? (action.weekly && wait === 1 && !action.pause ? 'Già fatto questa settimana.' : `Di nuovo possibile tra ${wait} ${wait === 1 ? 'settimana' : 'settimane'}.`) : ap < price.ap ? 'Non hai giorni a sufficienza.' : funds < price.funds ? 'Fondi personali insufficienti.' : action.needs?.(state) ?? null;
+    return { id: action.id, label: action.label, ap: price.ap, price, priceText: priceText(price), available: !reason, reason };
+  });
 }
-export function doPersonal(state, actionId, { week, date, ap = 0 } = {}) {
+export function doPersonal(state, actionId, { week, date, ap = 0, funds = Infinity } = {}) {
   const action = PERSONAL_ACTIONS.find(item => item.id === actionId);
   if (!action) throw new Error('Azione sconosciuta.');
-  const view = personalActions(state, { ap }).find(item => item.id === actionId);
+  const view = personalActions(state, { ap, funds, week }).find(item => item.id === actionId);
   if (!view.available) throw new Error(view.reason);
   const next = action.apply(state);
-  const p = { ...next, health: clamp(next.health), stress: clamp(next.stress), family: clamp(next.family), friends: clamp(next.friends), log: [{ week, date, text: action.text }, ...(state.log ?? [])].slice(0, 12) };
-  return { personal: p, ap: action.ap, line: action.text };
+  const p = { ...next, health: clamp(next.health), stress: clamp(next.stress), family: clamp(next.family), friends: clamp(next.friends), uses: { ...(state.uses ?? {}), [action.id]: week }, log: [{ week, date, text: action.text }, ...(state.log ?? [])].slice(0, 12) };
+  return { personal: p, ap: view.price.ap, price: view.price, line: action.text };
 }
 export function decidePersonal(state, choiceId, { week, date } = {}) {
   const event = EVENTS.find(item => item.id === state?.pending?.id);
@@ -81,12 +94,12 @@ export function decidePersonal(state, choiceId, { week, date } = {}) {
   const next = choice.apply(state);
   return { personal: { ...next, health: clamp(next.health), stress: clamp(next.stress), family: clamp(next.family), friends: clamp(next.friends), pending: null, log: [{ week, date, text: `${event.title}: ${choice.label.toLowerCase()}.` }, ...(state.log ?? [])].slice(0, 12) }, career: choice.career ?? {}, funds: choice.funds ?? 0, line: `${event.title}: ${choice.label}.` };
 }
-export function personalView(state, { ap = 0 } = {}) {
+export function personalView(state, { ap = 0, funds = Infinity, week = state?.week ?? null } = {}) {
   if (!state) return null;
   const event = EVENTS.find(item => item.id === state.pending?.id);
   return {
     enabled: state.enabled, partner: state.partner, children: state.children, meters: [['health', 'Salute', round1(state.health), 'high'], ['stress', 'Stress', round1(state.stress), 'low'], ['family', 'Famiglia', round1(state.family), 'high'], ['friends', 'Amici', round1(state.friends), 'high']].map(([id, label, value, good]) => ({ id, label, value: Math.round(value), good })),
     pending: event ? { id: event.id, title: event.title, body: event.body, choices: event.choices.map(item => ({ id: item.id, label: item.label })) } : null,
-    actions: personalActions(state, { ap }), log: (state.log ?? []).slice(0, 5)
+    actions: personalActions(state, { ap, funds, week }), log: (state.log ?? []).slice(0, 5)
   };
 }

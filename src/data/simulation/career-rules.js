@@ -191,10 +191,61 @@ const NOT_IN_FORMS = Object.freeze({
   'mediazione-correnti': ['monarchia-assoluta', 'dittatura'], 'question-time': ['monarchia-assoluta', 'dittatura'], interrogazione: ['monarchia-assoluta', 'dittatura'], 'vertice-maggioranza': ['monarchia-assoluta', 'dittatura'],
   'conferenza-stampa-governo': ['dittatura'], 'tavolo-parti-sociali': ['dittatura', 'monarchia-assoluta']
 });
+// The cost review (December 2026): every activity pays with the resource it really uses. Days for what takes real time (campaigns, tours, long meetings, complex
+// institutional work); funds for a real expense (events, travel, advertising, staff); political capital only for negotiations, concessions, appointments and the exercise
+// of power, never as a tax on representation (talking with citizens, meeting associations, answering the press). What only reads or organises is free, with a weekly
+// limit where the world has one (the dossiers of the week, the report of the week): free never means repeatable for an unlimited reward.
+export const COST_REVIEW = Object.freeze({
+  ascolto: { cost: { ap: 1, funds: 50 } },
+  associazioni: { cost: { ap: 1, funds: 100 } },
+  cittadini: { cost: { ap: 1 } },
+  progetto: { cost: { ap: 3, funds: 800, capital: 1 } },
+  'gestione-servizi': { cost: { ap: 1 } },
+  'incontro-sindaci': { cost: { ap: 1 } },
+  'proposta-alternativa': { cost: { ap: 2 } },
+  intervista: { cost: { ap: 1 } },
+  talk: { cost: { ap: 1, funds: 80 }, weekly: 1 },
+  conferenza: { cost: { ap: 1, funds: 120 } },
+  leadership: { cost: { ap: 1, capital: 1 } },
+  interrogazione: { cost: { ap: 1 } },
+  incontro: { cost: { ap: 1, funds: 60 } },
+  'incontro-parlamentare': { cost: { ap: 1 } },
+  'diretta-domande': { cost: {}, weekly: 1, light: true },
+  dossier: { cost: {}, weekly: 1, light: true },
+  'organizza-impegni': { cost: {}, weekly: 1, light: true },
+  'incontro-amministratori': { cost: { ap: 1 } },
+  'question-time': { cost: { ap: 1 } },
+  'audizione-commissione': { cost: { ap: 1 } },
+  'replica-polemica': { cost: {}, light: true },
+  'consiglio-ministri': { cost: { ap: 1 } },
+  'conferenza-stampa-governo': { cost: { ap: 1 } },
+  'verifica-programma': { cost: {}, weekly: 1, light: true },
+  'relazione-commissione-ue': { cost: { ap: 2 } },
+  'intergruppo-europeo': { cost: { ap: 1 } },
+  'riunione-gruppo': { cost: {}, weekly: 1, light: true },
+  'udienza-sovrano': { cost: { ap: 1 } },
+  'rapporto-apparato': { cost: { ap: 1 } },
+  'tavolo-opposizione-tollerata': { cost: { ap: 1 } },
+  'sondaggio-clima': { cost: {}, weekly: 1, light: true },
+  'garanti-costituzione': { cost: { ap: 1 } }
+});
+// What kind of commitment an activity is, from what it costs: free (nothing), light (free, at most once a week), time, money, influence (a combination is possible).
+export const costClassOf = cost => {
+  const kinds = [cost?.ap ? 'tempo' : null, cost?.funds || cost?.treasury ? 'spesa' : null, cost?.capital ? 'influenza' : null].filter(Boolean);
+  return kinds.length ? kinds : ['gratuita'];
+};
+// What a role does not do even where the form of State has the activity: the Sovereign does not ask himself for an audience, the head of the regime does not sound out
+// the officers against himself, an opponent does not hold the rallies of the regime.
+const NOT_FOR_ROLES = Object.freeze({
+  'udienza-sovrano': ['sovrano'], 'cerimonia-di-corte': ['oppositore'], 'consiglio-della-corona': ['oppositore', 'dirigente'],
+  'comizio-di-regime': ['oppositore'], 'rapporto-apparato': ['oppositore'], 'contatto-ufficiali': ['capo-stato'], 'tavolo-opposizione-tollerata': ['oppositore']
+});
 export const WEEKLY_ACTIVITIES = Object.freeze(BASE_ACTIVITIES.map(activity => {
   const caps = ACTIVITY_CAPS[activity.id] ?? [];
   const levels = [...new Set(caps.map(cap => LEVEL_OF_CAP[cap]).filter(Boolean))];
-  return Object.freeze({ ...activity, meta: Object.freeze({ caps: Object.freeze(caps), levels: Object.freeze(levels), common: caps.length === 0, notIn: Object.freeze(NOT_IN_FORMS[activity.id] ?? []) }) });
+  const review = COST_REVIEW[activity.id];
+  const reviewed = review ? { ...activity, cost: Object.freeze({ ...review.cost }), ...(review.weekly ? { weekly: review.weekly } : {}) } : activity;
+  return Object.freeze({ ...reviewed, meta: Object.freeze({ caps: Object.freeze(caps), levels: Object.freeze(levels), common: caps.length === 0, notIn: Object.freeze(NOT_IN_FORMS[activity.id] ?? []), costClass: Object.freeze(costClassOf(reviewed.cost)), light: Boolean(review?.light), notForRoles: Object.freeze(NOT_FOR_ROLES[activity.id] ?? []) }) });
 }));
 
 export const RELATION_TEMPLATES = Object.freeze([

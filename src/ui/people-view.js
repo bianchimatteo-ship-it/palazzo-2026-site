@@ -5,7 +5,8 @@ import { esc } from './charts.js?v=20261207-2';
 
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
 const gauge = (value, tone = '') => `<span class="pp-gauge ${tone}" role="img" aria-label="${Math.round(value)} su 100"><i data-grow style="width:${clamp(value)}%"></i></span>`;
-const button = (attr, value, action) => `<button type="button" class="pp-act" ${attr}="${esc(value)}"${action.available ? '' : ' disabled'}${action.reason ? ` title="${esc(action.reason)}"` : ''}>${esc(action.label)}${action.cost ? ` <small>${action.cost} CP</small>` : ''}</button>`;
+// every button says what it costs (or «Gratuita») and, when blocked, why — the same price the store charges
+const button = (attr, value, action) => { const tag = action.priceText ?? (action.cost ? `${action.cost} capitale politico` : 'Gratuita'); return `<button type="button" class="pp-act${tag === 'Gratuita' ? ' is-free' : ''}" ${attr}="${esc(value)}"${action.available ? '' : ' disabled'}${action.reason ? ` title="${esc(action.reason)}"` : ''}><span>${esc(action.label)}</span><small>${esc(action.available ? tag : action.reason)}</small></button>`; };
 
 export function renderPeoplePage(state, view, lists) {
   if (!view) return `<section class="pp-empty"><p>Le persone del partito compaiono con la prima settimana di gioco.</p></section>`;
@@ -36,7 +37,7 @@ export function renderLifePage(state, view) {
   if (!view || !view.enabled) return `<div class="pp-page pp-life"><section class="pp-life-off"><span class="section-kicker">FACOLTATIVA</span><h2>La vita personale è spenta</h2><p>Se la accendi, la carriera ha anche una famiglia, la salute, lo stress e gli amici: il lavoro li consuma, il tempo che dedichi loro li restituisce, e ogni tanto la vita chiede una scelta. Puoi spegnerla quando vuoi.</p><button type="button" class="pp-act is-primary" data-life-toggle="on">Accendi la vita personale</button></section></div>`;
   const pending = view.pending ? `<section class="cv-dispatch pp-life-event" aria-labelledby="pp-ev"><span class="section-kicker">UNA SCELTA</span><h3 id="pp-ev">${esc(view.pending.title)}</h3><p>${esc(view.pending.body)}</p><div class="pp-actions">${view.pending.choices.map(choice => `<button type="button" class="pp-act" data-life-decide="${esc(choice.id)}">${esc(choice.label)}</button>`).join('')}</div></section>` : '';
   return `<div class="pp-page pp-life">${pending}<section><span class="section-kicker">COME STAI</span><div class="pp-life-meters">${view.meters.map(meter => `<div class="pp-life-meter is-${esc(meter.id)}"><span>${esc(meter.label)}</span><b>${meter.value}</b>${gauge(meter.value, meter.good === 'low' ? 'is-bad' : '')}</div>`).join('')}</div><p class="pp-quiet">${view.partner.has ? `Hai accanto una persona (legame ${Math.round(view.partner.bond)}).` : 'Vivi da solo.'}${view.children ? ` ${view.children} ${view.children === 1 ? 'figlio' : 'figli'}.` : ''}</p></section>
-  <section><span class="section-kicker">IL TEMPO CHE TI RESTA</span><div class="pp-actions">${view.actions.map(action => button('data-life-act', action.id, { ...action, cost: 0, label: `${action.label} (${action.ap} g.)` })).join('')}</div></section>
+  <section><span class="section-kicker">IL TEMPO CHE TI RESTA</span><div class="pp-actions">${view.actions.map(action => button('data-life-act', action.id, action)).join('')}</div></section>
   ${view.log.length ? `<section><ul class="pp-log">${view.log.map(item => `<li>${esc(item.text)}</li>`).join('')}</ul></section>` : ''}
   <section><button type="button" class="pp-act" data-life-toggle="off">Spegni la vita personale</button></section></div>`;
 }

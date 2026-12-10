@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { chromeAvailable, createCareerInPage, openCareer, withBrowser } from './lib/browser.mjs';
 
 if (!chromeAvailable) { console.log('Saltato: Chrome non trovato.'); process.exit(0); }
-const PAGES = { istituzioni: ['parlamento', 'governo', 'diplomazia', 'quirinale', 'leggi', 'iniziative', 'referendum', 'rivoluzione', 'societa', 'regime'], carriera: ['carriera', 'calendario', 'eventi', 'ricompense'], partito: ['partito', 'finanze', 'partiti-lista'], informazione: ['notizie', 'archivio', 'politici'], territori: ['territori', 'paese'] };
+const PAGES = { istituzioni: ['parlamento', 'governo', 'quirinale', 'leggi', 'attuazione', 'iniziative', 'referendum'], paese: ['societa', 'territori', 'paese', 'regime', 'rivoluzione'], diplomazia: ['diplomazia'], carriera: ['carriera', 'calendario', 'eventi', 'ricompense'], partito: ['partito', 'finanze', 'partiti-lista'], informazione: ['notizie', 'archivio', 'politici'] };
 await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, errors, version }) => {
   const run = code => evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); ${code} })()`);
   await viewport(1280, 900, false);
@@ -13,7 +13,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   await openCareer({ evaluate, goto, waitFor: wait });
   const dismiss = () => evaluate(`document.querySelector('[data-news-popup-close]')?.click(); true`);
   const sidebar = () => evaluate(`(() => { const open = [...document.querySelectorAll('.nav-section.is-open')].map(el => el.querySelector('.nav-item')?.getAttribute('aria-label')); const subs = [...document.querySelectorAll('.nav-section.is-open .nav-sub-item')].map(el => ({ label: el.textContent.trim(), on: el.classList.contains('active') })); return { open, subs }; })()`);
-  let institutionsEntries = null;
+  let institutionsEntries = null, countryEntries = null;
   for (const [section, pages] of Object.entries(PAGES)) for (const page of pages) {
     await run(`store.navigate(${JSON.stringify(page)}); return true;`); await dismiss(); await pause(120);
     const side = await sidebar(); const label = section[0].toUpperCase() + section.slice(1);
@@ -23,8 +23,10 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
       assert.equal(side.subs.filter(item => item.on).length, 1, `${page}: una sola voce attiva`);
     }
     if (section === 'istituzioni') { institutionsEntries ??= side.subs.map(item => item.label); assert.deepEqual(side.subs.map(item => item.label), institutionsEntries, `${page}: le voci di Istituzioni restano le stesse`); }
+    if (section === 'paese') { countryEntries ??= side.subs.map(item => item.label); assert.deepEqual(side.subs.map(item => item.label), countryEntries, `${page}: le voci di Paese restano le stesse`); }
   }
-  assert.ok(['Assemblee consultive', 'Ministri del Sovrano', 'Diplomazia', 'Corona e Corte', 'Leggi', 'Iniziative', 'Referendum', 'Rivoluzione', 'Società e istituzioni', 'Regime'].every(label => institutionsEntries.includes(label)) && !institutionsEntries.includes('Cruscotto delle conseguenze'), 'Istituzioni elenca le pagine, con i nomi della monarchia assoluta (Corona e Corte, Ministri del Sovrano); il Cruscotto non è più una voce autonoma (è nella Home e in Società)');
+  assert.ok(['Assemblee consultive', 'Ministri del Sovrano', 'Corona e Corte', 'Leggi', 'Iniziative', 'Referendum'].every(label => institutionsEntries.includes(label)) && !institutionsEntries.includes('Cruscotto delle conseguenze') && !institutionsEntries.includes('Diplomazia'), `Istituzioni elenca assemblee, governo, capo dello Stato, leggi e procedure con i nomi della monarchia assoluta: ${institutionsEntries}`);
+  assert.ok(['Società e istituzioni', 'Territori e amministrazioni', 'Ordinamento', 'Rivoluzione e transizione'].every(label => countryEntries.some(entry => entry.includes(label))), `Paese raccoglie società, territori, ordinamento e transizione: ${countryEntries}`);
   // the top bar is the original one: the title of the page (as written, not in capitals), no second line of introduction added, nothing wider than the screen
   for (const [w, h, mobile] of [[1920, 1000, false], [1440, 900, false], [1280, 800, false], [1180, 800, false], [1100, 800, false], [1024, 800, false], [768, 1000, false], [390, 844, true], [320, 700, true]]) {
     await viewport(w, h, mobile); await pause(250);
@@ -44,10 +46,9 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
     assert.equal(info.custom, 0, `${w}px: nessun selettore o menu a tendina inventato`);
     // the row of sub-pages is in the page on EVERY device: one line, no wrapping, scrolling sideways, the open page highlighted and in view
     assert.equal(info.rowVisible, true, `${w}px: la riga delle sottopagine è nella pagina`);
-    assert.ok(info.tabs >= 10 && info.tabActive.length === 1 && info.tabActive[0] === 'Società e istituzioni', `${w}px: tutte le pagine raggiungibili, quella aperta evidenziata: ${JSON.stringify(info)}`);
+    assert.ok(info.tabs >= 4 && info.tabActive.length === 1 && info.tabActive[0] === 'Società e istituzioni', `${w}px: tutte le pagine raggiungibili, quella aperta evidenziata: ${JSON.stringify(info)}`);
     const line = await evaluate(`(() => { const nav = document.querySelector('nav.section-subnav'); const tabs = [...nav.querySelectorAll('.subnav-tab')]; const cs = getComputedStyle(nav); const tops = new Set(tabs.map(el => Math.round(el.getBoundingClientRect().top))); return { oneLine: tops.size === 1, nowrap: cs.flexWrap === 'nowrap', scrollable: cs.overflowX === 'auto' || cs.overflowX === 'scroll', overflow: nav.scrollWidth > nav.clientWidth + 2, pageScroll: document.documentElement.scrollWidth > innerWidth + 2 }; })()`);
     assert.ok(line.oneLine && line.nowrap && line.scrollable && !line.pageScroll, `${w}px: una sola riga che scorre di lato: ${JSON.stringify(line)}`);
-    if (w <= 390) assert.ok(line.overflow, `${w}px: le voci superano lo spazio e la riga scorre`);
     // keyboard: the arrows move between the tabs; the last tab opened is scrolled into view
     await evaluate(`document.querySelector('nav.section-subnav .subnav-tab.active').focus(); true`);
     const key = await evaluate(`(() => { const nav = document.querySelector('nav.section-subnav'); const tabs = [...nav.querySelectorAll('.subnav-tab')]; tabs[0].focus(); tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true })); return document.activeElement === tabs[tabs.length - 1]; })()`);
@@ -56,9 +57,9 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
     await evaluate(`document.querySelector('nav.section-subnav .subnav-tab:last-child').click(); true`); await pause(300); await dismiss();
     const inView = await evaluate(`(() => { const nav = document.querySelector('nav.section-subnav'); const el = nav.querySelector('.subnav-tab.active'); if (!el) return null; const n = nav.getBoundingClientRect(), r = el.getBoundingClientRect(); return { name: el.getAttribute('data-nav'), inView: r.left >= n.left - 2 && r.right <= n.right + 2 }; })()`);
     assert.ok(inView?.inView, `${w}px: la voce selezionata (${lastPage}) è portata in vista: ${JSON.stringify(inView)}`);
-    await evaluate(`document.querySelector('nav.section-subnav .subnav-tab[data-nav="governo"]').click(); true`); await pause(300); await dismiss();
+    await evaluate(`document.querySelector('nav.section-subnav .subnav-tab[data-nav="territori"]').click(); true`); await pause(300); await dismiss();
     const after = await evaluate(`({ tabs: document.querySelectorAll('nav.section-subnav .subnav-tab').length, active: [...document.querySelectorAll('nav.section-subnav .subnav-tab.active')].map(el => el.textContent.trim()) })`);
-    assert.equal(after.active[0], 'Ministri del Sovrano', `${w}px: la riga porta al Governo (con il nome della monarchia assoluta) e lo evidenzia`);
+    assert.equal(after.active[0], 'Territori e amministrazioni', `${w}px: la riga porta ai Territori e li evidenzia`);
     assert.ok(after.tabs >= info.tabs - 3, `${w}px: nessuna pagina perduta`);
   }
   // every sub-page of every destination, reached by clicking: the sidebar on a computer and a tablet, the one compact selector on a phone (it closes after the choice, the page open stays highlighted)
@@ -86,7 +87,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   await run(`store.navigate('societa'); return true;`); await dismiss(); await pause(200);
   await evaluate(`document.querySelector('[data-mobile-more]')?.click(); true`); await pause(300);
   const sheet = await evaluate(`(() => { const open = [...document.querySelectorAll('.sheet-group[open]')].map(el => el.querySelector('summary')?.textContent.trim()); const items = [...document.querySelectorAll('.sheet-group[open] .sheet-item')].map(el => ({ label: el.textContent.trim(), on: el.classList.contains('active') })); return { open, items }; })()`);
-  assert.ok(sheet.open.some(text => text.includes('Istituzioni')), 'Su telefono “Altro” apre Istituzioni sulla pagina Società'); assert.ok(sheet.items.some(item => item.label.includes('Parlamento') || item.label.includes('Camere') || item.label.includes('Assemblee')) && sheet.items.some(item => item.on), 'Le voci di Istituzioni restano visibili e una è attiva');
+  assert.ok(sheet.open.some(text => text.includes('Paese')), `Su telefono “Altro” apre Paese sulla pagina Società: ${sheet.open}`); assert.ok(sheet.items.some(item => item.label.includes('Territori')) && sheet.items.some(item => item.on), 'Le voci di Paese restano visibili e una è attiva');
   // the Regime page changes with the scenario (here the absolute monarchy) and its actions work: a click pays political capital and changes the regime; the institutions have the names of the regime
   await viewport(1280, 900, false); await run(`store.navigate('regime'); return true;`); await dismiss(); await pause(400);
   const regimePage = await evaluate(`({ lens: document.querySelector('[data-regime-lens]')?.dataset.regimeLens, titles: [...document.querySelectorAll('.rg-dossier h3')].map(el => el.textContent.trim()), actions: document.querySelectorAll('[data-regime-act]:not([disabled])').length })`);
@@ -95,5 +96,5 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   const acted = await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const before = store.getState().game.resources.politicalCapital; const log0 = store.getState().regime.log.length; document.querySelector('[data-regime-act="decreti-nomine"]').click(); await new Promise(r => setTimeout(r, 300)); const s = store.getState(); return { paid: before - s.game.resources.politicalCapital, logged: s.regime.log.length - log0, disabled: document.querySelector('[data-regime-act="decreti-nomine"]')?.disabled }; })()`);
   assert.ok(acted.paid > 0 && acted.logged === 1 && acted.disabled === true, `Il clic su un’azione del regime la esegue e la mette in pausa: ${JSON.stringify(acted)}`);
   assert.deepEqual(errors, [], 'Nessun errore JavaScript');
-  console.log('Navigazione verificata: ogni pagina mantiene aperta la propria destinazione con tutte le voci (Istituzioni con Società e Regime; il Cruscotto è nella Home e in Società), nessun duplicato, una sola voce attiva; “Altro” su telefono apre il gruppo giusto; le sottopagine: sidebar espandibile su computer e tablet (nessun duplicato nel contenuto), riga delle sottopagine su una sola riga su ogni dispositivo (scorre di lato, tastiera, voce attiva in vista), 17 sottopagine raggiunte cliccando a 1280, 768, 390 e 320 px; barra superiore originale (titolo della pagina, nessun maiuscolo, nessuno scorrimento orizzontale).');
+  console.log('Navigazione verificata: ogni pagina mantiene aperta la propria destinazione con tutte le voci (Istituzioni con assemblee, governo e procedure; Paese con Società, Territori, Ordinamento e Transizione; Diplomazia a un clic), nessun duplicato, una sola voce attiva; “Altro” su telefono apre il gruppo giusto; le sottopagine: sidebar espandibile su computer e tablet (nessun duplicato nel contenuto), riga delle sottopagine su una sola riga su ogni dispositivo (scorre di lato, tastiera, voce attiva in vista), 17 sottopagine raggiunte cliccando a 1280, 768, 390 e 320 px; barra superiore originale (titolo della pagina, nessun maiuscolo, nessuno scorrimento orizzontale).');
 });

@@ -2,6 +2,7 @@
 // the RESULTS: a verdict (it worked, it half worked, it did not) measured against what the country looked like on the day of the vote. On the way the decrees can stall and the administration can slow the
 // law down: the player (when the law is his or his Government's) can press the ministries, review the text or wait. Everything is simulated; the effect on trust and satisfaction is small and comes only at the end.
 // No multiplayer.
+import { priceOf, priceProblem, priceText } from './price.js?v=20261207-2';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 
@@ -22,7 +23,7 @@ export const normalizeLawCycle = value => value && Array.isArray(value.items) ? 
 const ACTIONS = Object.freeze([
   { id: 'sollecita', label: 'Sollecita i ministeri', cost: 1, needs: item => item.stage === 'decreti' ? null : 'Si può solo mentre i decreti sono in corso.', apply: item => ({ ...item, due: Math.max(item.stageSince, item.due - 3), efficacy: item.efficacy + 0.04 }), text: 'Hai sollecitato i ministeri: i decreti accelerano.' },
   { id: 'sblocca', label: 'Sblocca i decreti fermi', cost: 2, needs: item => item.issue === 'decreti-fermi' ? null : 'Non ci sono decreti fermi.', apply: item => ({ ...item, issue: null, due: item.stageSince + 1, efficacy: item.efficacy + 0.06 }), text: 'Hai sbloccato i decreti fermi.' },
-  { id: 'revisione', label: 'Rivedi il testo con gli uffici', cost: 2, needs: item => ['decreti', 'attuazione'].includes(item.stage) ? null : 'Si può solo prima dei risultati.', apply: item => ({ ...item, efficacy: item.efficacy + 0.1, due: item.due + 2 }), text: 'Hai rivisto il testo con gli uffici: più efficace, ma più lento.' }
+  { id: 'revisione', label: 'Rivedi il testo con gli uffici', cost: 0, ap: 2, needs: item => ['decreti', 'attuazione'].includes(item.stage) ? null : 'Si può solo prima dei risultati.', apply: item => ({ ...item, efficacy: item.efficacy + 0.1, due: item.due + 2 }), text: 'Hai rivisto il testo con gli uffici: più efficace, ma più lento.' }
 ]);
 export const LAW_CYCLE_ACTIONS = ACTIONS;
 
@@ -82,24 +83,25 @@ export function advanceLawCycle(cycle, { week, date, laws = [], society = null, 
   return { cycle: { ...state, items: items.slice(-14), seen: [...seen].slice(-60) }, lines: lines.slice(0, 2), fx, verdicts };
 }
 
-export function lawCycleActions(item, { capital = 0 } = {}) {
-  return ACTIONS.map(action => { const reason = item.outcome ? 'La legge è già stata valutata.' : !item.player ? 'Solo per le leggi tue o del tuo Governo.' : action.needs(item) ?? (capital < action.cost ? 'Capitale politico insufficiente.' : null); return { id: action.id, label: action.label, cost: action.cost, available: !reason, reason }; });
+// each action once a week per law (the offices answer in their time); the price in the shape of price.js: capital for pressing and unblocking, days for rewriting the text
+export function lawCycleActions(item, { capital = 0, ap = Infinity, week = null } = {}) {
+  return ACTIONS.map(action => { const price = priceOf(action); const reason = item.outcome ? 'La legge è già stata valutata.' : !item.player ? 'Solo per le leggi tue o del tuo Governo.' : action.needs(item) ?? (week != null && item.acts?.[action.id] === week ? 'Già fatto questa settimana.' : priceProblem(price, { capital, ap })); return { id: action.id, label: action.label, cost: action.cost, price, priceText: priceText(price), available: !reason, reason }; });
 }
-export function actOnLaw(cycle, lawId, actionId, { week, date, capital = 0 } = {}) {
+export function actOnLaw(cycle, lawId, actionId, { week, date, capital = 0, ap = Infinity } = {}) {
   const item = cycle?.items?.find(entry => entry.lawId === lawId);
   const action = ACTIONS.find(entry => entry.id === actionId);
   if (!item || !action) throw new Error('Legge o azione sconosciuta.');
-  const view = lawCycleActions(item, { capital }).find(entry => entry.id === actionId);
+  const view = lawCycleActions(item, { capital, ap, week }).find(entry => entry.id === actionId);
   if (!view.available) throw new Error(view.reason);
-  const next = { ...action.apply(item), efficacy: clamp(action.apply(item).efficacy, 0, 1), log: [{ week, date, text: action.text }, ...item.log].slice(0, 8) };
-  return { cycle: { ...cycle, items: cycle.items.map(entry => entry.lawId === lawId ? next : entry) }, cost: action.cost, line: `“${item.title}”: ${action.text}` };
+  const next = { ...action.apply(item), efficacy: clamp(action.apply(item).efficacy, 0, 1), acts: { ...(item.acts ?? {}), [action.id]: week }, log: [{ week, date, text: action.text }, ...item.log].slice(0, 8) };
+  return { cycle: { ...cycle, items: cycle.items.map(entry => entry.lawId === lawId ? next : entry) }, cost: action.cost, price: priceOf(action), line: `“${item.title}”: ${action.text}` };
 }
 
-export function lawCycleView(cycle, { capital = 0 } = {}) {
+export function lawCycleView(cycle, { capital = 0, ap = Infinity, week = null } = {}) {
   if (!cycle) return { items: [], done: [] };
   const rows = cycle.items.map(item => ({
     lawId: item.lawId, title: item.title, category: item.category, player: item.player, stage: item.stage, stageLabel: STAGES[item.stage].label, step: STAGE_ORDER.indexOf(item.stage) + 1, steps: STAGE_ORDER.length, issue: item.issue, efficacy: Math.round(item.efficacy * 100),
-    due: item.due, outcome: item.outcome, log: item.log.slice(0, 3), actions: lawCycleActions(item, { capital })
+    due: item.due, outcome: item.outcome, log: item.log.slice(0, 3), actions: lawCycleActions(item, { capital, ap, week })
   }));
   return { items: rows.filter(item => !item.outcome), done: rows.filter(item => item.outcome).reverse() };
 }

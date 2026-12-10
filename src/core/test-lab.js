@@ -14,6 +14,7 @@ import { STAGE_ORDER } from '../data/simulation/movement-rules.js?v=20261207-2';
 import { AMBITIONS, createPeople } from './people-engine.js?v=20261207-2';
 import { STAGE_ORDER as LAW_STAGES, createLawCycle } from './law-cycle-engine.js?v=20261207-2';
 import { createPersonal } from './personal-engine.js?v=20261207-2';
+import { REGIME_ROLES, SCENARIO_ROLES } from './game-modes.js?v=20261207-2';
 
 export const LAB_VERSION = 2;
 export const MAX_ADVANCE_WEEKS = 520;
@@ -196,6 +197,21 @@ export const LAB_COMMANDS = Object.freeze([
   { id: 'regime-decision', cat: 'regime', label: 'Provoca una decisione del regime', help: 'Successione, referendum, costituzione, stretta, elezioni, protesta, golpe, transizione, riordino: la decisione compare come se il regime l’avesse generata.', needs: noRegime,
     fields: [pick('kind', 'Decisione', () => LAB_REGIME_DECISIONS.map(v => ({ v, l: v })))], current: () => ({ kind: 'protesta' }),
     apply: (state, p, ctx) => ({ state: { ...state, regime: labRegimeDecision(state.regime, p.kind, ctx.week) }, line: 'Decisione del regime provocata.' }) },
+  { id: 'regime-role', cat: 'regime', label: 'Carica del giocatore nello scenario', help: 'Sovrano, erede, consigliere, vertice, gerarca, ufficiale, oppositore…: cambia chi sei, e con la carica i poteri, le mosse della Home e le attività.', needs: noRegime,
+    fields: [pick('role', 'Carica', state => (SCENARIO_ROLES[state.regime?.scenario] ?? Object.keys(REGIME_ROLES)).map(v => ({ v, l: REGIME_ROLES[v].label })))],
+    current: state => ({ role: state.regime?.playerRole ?? 'legacy' }),
+    apply: (state, p) => {
+      const spec = REGIME_ROLES[p.role];
+      if (!spec) throw new Error('Carica sconosciuta.');
+      const name = state.dataset?.politicians?.find(item => item.id === state.career?.playerId)?.displayName ?? 'Giocatore';
+      let regime = { ...state.regime, playerRole: p.role, roleHistory: [...(state.regime.roleHistory ?? []), { date: state.clock?.currentDate ?? null, from: state.regime.playerRole ?? 'legacy', to: p.role, lab: true }] };
+      // the head and the heir follow the role: the player wears the crown (or leads) only with a head role, is the heir only as heir
+      const wasHead = regime.head?.player, wasHeir = regime.heir?.player;
+      if (spec.head) regime = { ...regime, head: { ...regime.head, name, player: true } };
+      else if (wasHead) regime = { ...regime, head: { ...regime.head, name: 'Reggente del Consiglio', player: false } };
+      if (regime.heir) { if (spec.heir) regime = { ...regime, heir: { ...regime.heir, name, player: true } }; else if (wasHeir) regime = { ...regime, heir: { ...regime.heir, name: 'Erede designato', player: false } }; }
+      return { state: { ...state, regime, career: { ...state.career, regimeRole: p.role } }, line: `Carica nello scenario: ${spec.label}.` };
+    } },
   { id: 'regime-coup', cat: 'regime', label: 'Fai maturare un colpo di Stato', help: 'Una congiura comincia a maturare con il sostegno scelto (0–100): poi la decisione «golpe» porta al successo, al fallimento o alla trattativa.', needs: noRegime,
     fields: [num('support', 'Sostegno dei militari', 0, 100, { integer: true })], current: () => ({ support: 55 }),
     apply: (state, p, ctx) => ({ state: { ...state, regime: labCoup(state.regime, ctx.week, p.support) }, line: 'Un colpo di Stato sta maturando.' }) },

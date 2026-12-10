@@ -1,3 +1,4 @@
+import { regimeRoleCaps } from './game-modes.js?v=20261207-2';
 import { jsonClone } from './json-clone.js?v=20261207-2';
 import { uniqueId } from './ids.js?v=20261207-2';
 import { advanceDays, formatDate, nextMunicipalVote, nextProvincialVote, nextRegionalVote } from './time.js?v=20261207-2';
@@ -127,7 +128,7 @@ export function situation(ctx, env = {}) {
     macroArea: macroAreaOf(region), south: ['sud', 'isole'].includes(macroAreaOf(region)), north: ['nord-ovest', 'nord-est'].includes(macroAreaOf(region)),
     partyShare: share, partySmall: share !== null && share < 4, partyBig: share !== null && share >= 15, pollDelta: env.pollDelta ?? 0, pollTrend: env.pollTrend ?? 0,
     partyAxis: env.signals?.partyAxis ?? null, difficulty: difficultyId(ctx.game.difficulty),
-    game: ctx.game, stats: ctx.stats, seat, governing, regimeForm: env.regime && !env.regime.ended ? env.regime.form : null, modeFamily: env.career?.modeFamily ?? null,
+    game: ctx.game, stats: ctx.stats, seat, governing, regimeForm: env.regime && !env.regime.ended ? env.regime.form : null, regimeRole: env.regime && !env.regime.ended ? (env.regime.playerRole ?? 'legacy') : null, modeFamily: env.career?.modeFamily ?? null,
     inMajority: seat && playerInMajority(parliament),
     minister: (governing && activeMinisters(parliament.government).some(item => item.playerAppointed)) || Boolean(ctx.game.flags?.scenarioOffice),
     party: Boolean(ctx.game.party), member: ctx.game.party?.affiliation === 'member', founder: ctx.game.party?.affiliation === 'founder',
@@ -636,6 +637,7 @@ export function capabilitiesOf(sit) {
     if (['monarchia-costituzionale', 'monarchia-assoluta'].includes(form)) caps.add('regime-monarchy');
     if (['dittatura', 'regime-autoritario', 'giunta-militare'].includes(form)) caps.add('regime-authoritarian');
     if (['repubblica-in-crisi'].includes(form)) caps.add('regime-crisis');
+    for (const cap of regimeRoleCaps(sit.regimeRole ?? 'legacy')) caps.add(cap);
   }
   return caps;
 }
@@ -644,6 +646,7 @@ export const rolesOfSituation = sit => [...new Set([...(sit.held ?? []).map(id =
 // Is the activity FOR this player? An activity of everybody (no capability named) always is; the others only if one of the player's capabilities is among theirs. Not relevant = not in the catalogue.
 export function activityRelevant(activity, sit) {
   if (sit.regimeForm && (activity.meta?.notIn ?? []).includes(sit.regimeForm)) return false;
+  if (sit.regimeRole && (activity.meta?.notForRoles ?? []).includes(sit.regimeRole)) return false;
   const caps = activity.meta?.caps ?? [];
   if (!caps.length) return true;
   const mine = capabilitiesOf(sit);

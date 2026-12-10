@@ -178,7 +178,7 @@ assert.ok(home.includes('class="mobile-tabbar"') && (tabbar.match(/class="mobile
 assert.deepEqual([...tabbar.matchAll(/class="mobile-tab [^"]*" data-nav="([^"]+)"/g)].map(match => match[1]), ['panoramica', 'elezioni', 'sondaggi', 'parlamento'], 'Home · Elezioni · Sondaggi · Istituzioni a portata di tocco.');
 const sidebar = home.slice(home.indexOf('class="main-nav"'), home.indexOf('class="sidebar-bottom"'));
 const destinations = [...sidebar.matchAll(/<button class="nav-item [^"]*" data-nav="([^"]+)" aria-label="([^"]+)"/g)].map(match => [match[1], match[2]]);
-assert.deepEqual(destinations, [['panoramica', 'Panoramica'], ['carriera', 'Carriera'], ['partito', 'Partito'], ['elezioni', 'Elezioni'], ['sondaggi', 'Sondaggi'], ['parlamento', 'Istituzioni'], ['territori', 'Territori'], ['notizie', 'Informazione']], 'Barra laterale: le otto destinazioni, in questo ordine.');
+assert.deepEqual(destinations, [['panoramica', 'Panoramica'], ['carriera', 'Carriera'], ['partito', 'Partito'], ['elezioni', 'Elezioni'], ['sondaggi', 'Sondaggi'], ['parlamento', 'Istituzioni'], ['societa', 'Paese'], ['diplomazia', 'Diplomazia'], ['notizie', 'Informazione']], 'Barra laterale: le nove destinazioni (Paese e Diplomazia comprese), in questo ordine.');
 assert.ok(!sidebar.includes('nav-group-label'), 'Nessun gruppo “Altro” in più: ogni pagina è sotto la sua destinazione.');
 // A destination with several pages opens them as a menu under it; the other destinations stay shut.
 assert.ok(sidebar.includes('class="nav-sub"') === false, 'La Panoramica non apre nessun menu secondario.');
@@ -208,7 +208,7 @@ assert.ok((home.match(/class="hqc-drawer /g) ?? []).length >= 9 && home.includes
 {
   const sheetStart = home.indexOf('data-mobile-sheet hidden'), sheet = home.slice(sheetStart, home.indexOf('mobile-sheet-status', sheetStart));
   const groups = [...sheet.matchAll(/data-sheet-group="([a-z]+)"/g)].map(match => match[1]);
-  assert.ok(sheet.length > 0 && home.includes('data-mobile-sheet hidden') && groups.join() === 'panoramica,carriera,partito,elezioni,sondaggi,istituzioni,territori,informazione,profilo,impostazioni' && new Set(groups).size === 10, `Il pannello “Altro” ha le sezioni della barra laterale del PC nello stesso ordine, senza doppioni (${groups.join(',')}).`);
+  assert.ok(sheet.length > 0 && home.includes('data-mobile-sheet hidden') && groups.join() === 'panoramica,carriera,partito,elezioni,sondaggi,istituzioni,paese,diplomazia,informazione,profilo,impostazioni' && new Set(groups).size === 11, `Il pannello “Altro” ha le sezioni della barra laterale del PC nello stesso ordine, senza doppioni (${groups.join(',')}).`);
   const ids = ['panoramica', 'calendario', 'eventi', 'carriera', 'partito', 'finanze', 'partiti-lista', 'parlamento', 'governo', 'quirinale', 'leggi', 'elezioni', 'sondaggi', 'territori', 'notizie', 'archivio', 'politici', 'profilo', 'impostazioni'];
   assert.ok(ids.every(id => sheet.split(`data-nav="${id}"`).length - 1 === 1), 'Il pannello “Altro” raggiunge tutte le pagine, ciascuna una sola volta.');
   assert.ok(sheet.includes('data-sheet-search') && !/<details class="sheet-group"[^>]* open>/.test(sheet.replace(/<details class="sheet-group" data-sec="[a-z]+" data-sheet-group="[a-z]+" data-remember="sheet-[a-z]+" open>/, '')), 'Con la ricerca e al più una categoria aperta.');

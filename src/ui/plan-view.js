@@ -18,7 +18,7 @@ export function planOpLabel(state, op) {
   if (op.kind === 'cadre') { const cadre = (state.game?.party?.life?.cadres ?? []).find(item => item.id === op.cadreId); return `${(CADRE_ACTIONS[op.action]?.label ?? op.action).replace(' il dirigente', '')}${cadre ? ` · ${cadre.name}` : ''}`; }
   return TREASURY_OPERATIONS.find(item => item.id === op.id)?.label ?? op.id;
 }
-export const costText = cost => [cost.ap ? `${cost.ap} ${cost.ap === 1 ? 'giorno' : 'giorni'}` : '', cost.funds ? euro(cost.funds) : '', cost.capital ? `${cost.capital} cap.` : '', cost.treasury ? `${euro(cost.treasury)} dalla tesoreria` : ''].filter(Boolean).join(' · ') || 'nessun costo';
+export const costText = cost => [cost.ap ? `${cost.ap} ${cost.ap === 1 ? 'giorno' : 'giorni'}` : '', cost.funds ? euro(cost.funds) : '', cost.capital ? `${cost.capital} cap.` : '', cost.treasury ? `${euro(cost.treasury)} dalla tesoreria` : ''].filter(Boolean).join(' · ') || 'Gratuita';
 
 export function renderPlanTray(state, plan, preview) {
   if (!plan.length) return '';

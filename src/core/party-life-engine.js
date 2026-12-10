@@ -1008,6 +1008,7 @@ function formAlliances(party, life, congress, rand, week) {
   if (bloc > ruling.strength * 0.95 && rand() < 0.55 && rel(others[0]) + rel(others[1]) >= 80) { congress.alliances.push({ ids: [others[0].id, others[1].id], week, origin: 'sfidanti' }); congress.notes.push({ week, phase: 'alleanze', text: `${others[0].label} e ${others[1].label} presentano una mozione comune contro ${ruling.label}.` }); }
   else { const partner = [...others].sort((a, b) => (life.actors[b.id].loyalty - life.actors[a.id].loyalty))[0]; congress.alliances.push({ ids: [ruling.id, partner.id], week, origin: 'maggioranza' }); congress.notes.push({ week, phase: 'alleanze', text: `${ruling.label} cerca l’intesa con ${partner.label}.` }); }
 }
+export const NO_CONGRESS_FORMS = Object.freeze(['monarchia-assoluta', 'dittatura', 'giunta-militare']);
 function tickCongress(game, life, api, week, date, rand, lines, raises) {
   const party = game.party;
   if (party.affiliation === 'founder' || currentsOf(party).length < 2) { life.congress = null; return; }
@@ -1398,7 +1399,9 @@ export function advanceLife(game, api, { week, date, rand, env = {} }) {
     if (request) { life.lastMergerWeek = week; lines.push(`Proposta di fusione da ${external.label}`); }
   }
   tickPacts(game, life, api, week, date, rand, lines, raises);
-  tickCongress(game, life, api, week, date, rand, lines, raises);
+  // Where the regime abolished the free competition (absolute monarchy, dictatorship, military junta) no party holds an open congress: the date is pushed on, nothing is voted.
+  if (NO_CONGRESS_FORMS.includes(env?.regime && !env.regime.ended ? env.regime.form : null)) { life.congress = null; if (game.party?.org?.congress && game.party.org.congress.nextWeek - week <= SCHEDULE_LEAD) game.party.org.congress.nextWeek = week + 52; }
+  else tickCongress(game, life, api, week, date, rand, lines, raises);
   tickSplits(game, life, api, week, date, rand, lines, raises, env);
   tickEmergence(game, life, api, week, date, rand, lines);
   life.vitals = computeVitals(party, life);

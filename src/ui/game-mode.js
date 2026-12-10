@@ -1,5 +1,6 @@
 import { renderConsequencesSummary } from './civic-view.js?v=20261207-2';
 import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261207-2';
+import { renderPowerHome } from './power-home.js?v=20261207-2';
 import { ringRow, ringTone } from './rings.js?v=20261207-2';
 import { invitedShows } from '../core/scene-engine.js?v=20261207-2';
 import { voteCatalog } from '../core/vote-engine.js?v=20261207-2';
@@ -63,7 +64,8 @@ function costChips(cost = {}) {
   if (cost.ap) chips.push(`${cost.ap} ${cost.ap === 1 ? 'giorno' : 'giorni'}`);
   if (cost.funds) chips.push(euro(cost.funds));
   if (cost.capital) chips.push(`${cost.capital} cap.`);
-  return chips.length ? chips.map(chip => `<span>${esc(chip)}</span>`).join('') : '<span>Gratis</span>';
+  if (cost.treasury) chips.push(`${euro(cost.treasury)} dal partito`);
+  return chips.length ? chips.map(chip => `<span>${esc(chip)}</span>`).join('') : '<span class="is-free">Gratuita</span>';
 }
 function meter(value, tone = '') {
   return `<b class="hq-bar ${tone}"><i style="width:${Math.max(0, Math.min(100, Number(value) || 0))}%"></i></b>`;
@@ -145,7 +147,7 @@ function resourcesBar(state, gc) {
   const consensus = consensusOf(state, gc);
   const tile = (label, value, note, extra = '', page = '') => `<div class="hqc-resource">${page ? `<button class="hqc-resource-link" data-nav="${page}" aria-label="Apri ${esc(label.toLowerCase())}">` : '<div class="hqc-resource-link">'}<small>${esc(label)}</small><strong>${value}</strong>${extra}<em>${note}</em>${page ? '</button>' : '</div>'}</div>`;
   return `<section class="hqc-resources" aria-label="Risorse della settimana">
-    ${tile('Giorni disponibili', `${game.week.ap}<i>/${game.week.maxAp}</i>`, 'ogni attività o decisione ne usa', `<span class="hq-dots" aria-label="${game.week.ap} giorni su ${game.week.maxAp}">${dots}</span>`, 'calendario')}
+    ${tile('Giorni disponibili', `${game.week.ap}<i>/${game.week.maxAp}</i>`, 'le attività impegnative ne usano', `<span class="hq-dots" aria-label="${game.week.ap} giorni su ${game.week.maxAp}">${dots}</span>`, 'calendario')}
     ${tile('Fondi', euro(game.resources.funds), outlook ? `<b class="${outlook.net < 0 ? 'down' : 'up'}">${outlook.net >= 0 ? '+' : '−'}${euro(Math.abs(outlook.net))}/sett.</b>` : 'per attività e campagne', '', 'finanze')}
     ${tile('Capitale politico', `${num(game.resources.politicalCapital, 0)}<i>/100</i>`, 'per trattative, incarichi e decisioni', meter(game.resources.politicalCapital, 'gold'), 'carriera')}
     ${tile('Consenso', `${num(consensus.value)}${consensus.unit === '%' ? '%' : ''}`, esc(consensus.note), '', 'sondaggi')}
@@ -194,7 +196,7 @@ const sitOf = gc => (gc.sit ??= situation(gc.ctx, gc.env));
 function activitiesBand(state, gc) {
   const game = state.game;
   const available = game.flags?.president ? PRESIDENT_ACTIVITIES.length : WEEKLY_ACTIVITIES.filter(activity => !activityProblem(gc.ctx, gc.env, activity, sitOf(gc))).length;
-  return band('ATTIVITÀ DELLA SETTIMANA', 'Come usi i giorni', 'Territorio, media, partito, Parlamento: ogni attività costa giorni, fondi o capitale, ha effetti che restano e un rischio dichiarato.', planner(state, gc, { openLimit: 1 }), { id: 'hq-planner', className: 'hqc-activities', extra: `<span class="hq-count" title="Giorni e attività disponibili">${game.week.ap} giorni · ${available} attività</span>` });
+  return band('ATTIVITÀ DELLA SETTIMANA', 'Come usi i giorni', 'Territorio, media, partito, Parlamento: le attività impegnative costano giorni, fondi o capitale, quelle leggere sono gratuite una volta a settimana. Ognuna ha effetti che restano e un rischio dichiarato.', planner(state, gc, { openLimit: 1 }), { id: 'hq-planner', className: 'hqc-activities', extra: `<span class="hq-count" title="Giorni e attività disponibili">${game.week.ap} giorni · ${available} attività</span>` });
 }
 // 4. What is coming: the elections in the calendar (the first is the one that matters most), deadlines, next goal.
 // 2b. The deadlines: congresses, promises made, laws in the Chamber, consequences on their way (with the way to the agenda).
@@ -331,7 +333,7 @@ function presidentPlanner(state) {
     const region = activity.target === 'region' ? `<select data-presidency-field="region" aria-label="Regione">${ITALIAN_REGIONS.map(item => `<option value="${esc(item)}"${item === game.place?.region ? ' selected' : ''}>${esc(item)}</option>`).join('')}</select>` : '';
     const chip = text => `<i>${esc(text)}</i>`;
     const effects = [activity.credit ? chip(`credito ${signed(activity.credit)}`) : '', activity.stability ? chip(`stabilità del governo ${signed(activity.stability)}`) : '', activity.mood ? chip(`clima ${signed(activity.mood)}`) : ''].filter(Boolean).join(' · ');
-    const costs = [chip(`${activity.cost.ap ?? 0} ${(activity.cost.ap ?? 0) === 1 ? 'giorno' : 'giorni'}`), activity.cost.capital ? chip(`${activity.cost.capital} capitale`) : '', activity.cooldownWeeks ? chip(`non prima di ${activity.cooldownWeeks} ${activity.cooldownWeeks === 1 ? 'settimana' : 'settimane'} dalla precedente`) : ''].filter(Boolean).join(' · ');
+    const costs = [activity.cost.ap ? chip(`${activity.cost.ap} ${activity.cost.ap === 1 ? 'giorno' : 'giorni'}`) : (activity.cost.capital ? '' : chip('Gratuita')), activity.cost.capital ? chip(`${activity.cost.capital} capitale`) : '', activity.cooldownWeeks ? chip(`non prima di ${activity.cooldownWeeks} ${activity.cooldownWeeks === 1 ? 'settimana' : 'settimane'} dalla precedente`) : ''].filter(Boolean).join(' · ');
     return { why, html: `<div class="hq-activity ${why ? 'is-blocked' : ''}"><div class="hq-activity-copy"><strong>${esc(activity.label)}</strong><small>${esc(activity.detail)}</small><span><b>Effetti</b> ${effects || chip('solo rappresentanza')}</span><span class="hq-req"><b>Costo</b> ${costs}</span></div><div class="hq-activity-action">${region}<button class="primary-button" data-presidency-action="activity" data-activity="${esc(activity.id)}" ${why ? 'disabled' : ''}>Fai</button>${why ? `<em>${esc(why)}</em>` : ''}</div></div>` };
   });
   const open = rows.filter(row => !row.why).map(row => row.html).join('');
@@ -710,12 +712,17 @@ export function renderHeadquarters(state, options = {}) {
   const articles = newsBand(state);
   const goalsList = objectiveProgress(gc.ctx, gc.env).filter(item => item.available);
   const upcoming = upcomingElections(game)[0];
-  return `<div class="hq hqc">${endedBanner(state, gc)}
+  // an alternative career opens on the desk of its role (power-home.js); a classic one keeps the classic command centre. Where the regime abolished the free competition the
+  // electoral calendar is not a block of the Home.
+  const power = state.regime && !state.regime.ended ? renderPowerHome(state, regimeViewOf({ ...state.regime, week: game.week.index }, { capital: game.resources?.politicalCapital ?? 0, ap: game.week.ap, funds: game.resources?.funds ?? 0 }), { playerName: state.dataset?.politicians?.find(item => item.id === state.career?.playerId)?.displayName ?? '' }) : '';
+  const noCompetition = ['monarchia-assoluta', 'dittatura', 'giunta-militare'].includes(state.regime && !state.regime.ended ? state.regime.form : null);
+  return `<div class="hq hqc${power ? ' hqc-power' : ''}">${endedBanner(state, gc)}
     ${commandHeader(state, gc, options)}
+    ${power}
     ${floorBand(openVotesOf(state), id => state.game.flags?.floorMode?.id === id ? state.game.flags.floorMode.mode : null)}
     ${liveVoteBand(state)}
     ${resourcesBar(state, gc)}
-    ${regimeBand(state)}
+    ${power ? '' : regimeBand(state)}
     ${prioritiesBand(state, gc, expanded)}
     ${crisisTopicsBand(state)}
     <div class="hqc-board hqc-board-act">
@@ -726,7 +733,7 @@ export function renderHeadquarters(state, options = {}) {
     ${homeFold('staff', { kicker: 'STAFF · SIMULATO', title: 'Cosa fa il tuo staff', icon: 'users' }, renderStaffBand(state))}
     <div class="hqc-board hqc-board-next">
       ${homeFold('scadenze', { kicker: 'SCADENZE', title: 'In arrivo', icon: 'calendar' }, deadlineBand)}
-      ${homeFold('elezioni', { kicker: 'ELEZIONI IN CALENDARIO', title: 'Il prossimo voto', icon: 'ballot', summary: upcoming?.label ?? '' }, electionsBand)}
+      ${noCompetition ? '' : homeFold('elezioni', { kicker: 'ELEZIONI IN CALENDARIO', title: 'Il prossimo voto', icon: 'ballot', summary: upcoming?.label ?? '' }, electionsBand)}
       ${homeFold('traguardi', { kicker: 'TRAGUARDI', title: 'Obiettivi della carriera', icon: 'target', summary: `${goalsList.filter(item => item.done).length} / ${goalsList.length}` }, goalsBand)}
     </div>
     ${homeFold('notizie', { kicker: 'LA POLITICA 24 · SIMULATA', title: 'Dalla redazione', icon: 'news' }, articles)}

@@ -108,13 +108,13 @@ assert.ok(Object.keys(METERS).length === 7);
 {
   const bySc = {};
   for (const scenario of ['monarchia-costituzionale', 'monarchia-assoluta', 'dittatura', 'regime-autoritario', 'crisi-di-regime']) {
-    const regime = { ...createRegime({ scenario, date: '2027-01-01', week: 5, rand: seededRand(scenario) }), week: 5 };
+    const regime = { ...createRegime({ scenario, date: '2027-01-01', week: 5, rand: seededRand(scenario) }), playerRole: undefined, week: 5 };
     const list = regimeActionsView(regime, { capital: 50, week: 5 }); bySc[scenario] = new Set(list.map(item => item.id));
     assert.ok(list.length >= 5, `${scenario}: azioni del regime (${list.length})`);
-    const first = list.find(item => item.available);
+    const first = list.find(item => item.available && item.price.capital > 0);
     const before = JSON.stringify(regime.meters) + JSON.stringify(regime.head) + JSON.stringify(regime.coup);
     const done = actRegime(regime, first.id, { date: '2027-01-01', week: 5, capital: 50, rand: seededRand('x') });
-    assert.ok(done.cost > 0 && done.line && (JSON.stringify(done.regime.meters) + JSON.stringify(done.regime.head) + JSON.stringify(done.regime.coup)) !== before, `${scenario}: l’azione costa capitale e cambia il regime`);
+    assert.ok(done.price.capital > 0 && done.line && (JSON.stringify(done.regime.meters) + JSON.stringify(done.regime.head) + JSON.stringify(done.regime.coup)) !== before, `${scenario}: l’azione costa capitale e cambia il regime`);
     assert.ok(done.regime.log[0].kind === 'azione', `${scenario}: l’azione resta nel registro`);
     assert.throws(() => actRegime(done.regime, first.id, { date: '2027-01-01', week: 6, capital: 50 }), /Di nuovo disponibile/, `${scenario}: pausa di settimane`);
     assert.doesNotThrow(() => actRegime(done.regime, first.id, { date: '2027-02-01', week: 5 + 3, capital: 50, rand: seededRand('y') }), `${scenario}: dopo la pausa si può rifare`);
@@ -124,13 +124,33 @@ assert.ok(Object.keys(METERS).length === 7);
   assert.ok(bySc['monarchia-costituzionale'].has('raccordo-governo') && !bySc.dittatura.has('raccordo-governo') && bySc.dittatura.has('epurazione') && !bySc['monarchia-costituzionale'].has('epurazione') && bySc['monarchia-assoluta'].has('decreti-nomine') && !bySc['monarchia-costituzionale'].has('decreti-nomine'), 'Ogni scenario ha le sue azioni');
   assert.ok(ACTIONS.every(item => item.forms.length && item.area), 'Ogni azione ha le sue forme di Stato e l’area della pagina');
   // the coup is playable: back it (support grows, stability falls) or fight it (support falls)
-  const crisis = { ...createRegime({ scenario: 'crisi-di-regime', date: '2027-01-01', week: 5, rand: seededRand('crisi') }), week: 5 };
+  const crisis = { ...createRegime({ scenario: 'crisi-di-regime', date: '2027-01-01', week: 5, rand: seededRand('crisi') }), playerRole: undefined, week: 5 };
   assert.equal(crisis.coup.stage, 'plotting');
   const backed = actRegime(crisis, 'sostieni-congiura', { date: 'd', week: 5, capital: 50 }), fought = actRegime(crisis, 'sorveglianza-ufficiali', { date: 'd', week: 5, capital: 50 }), talked = actRegime(crisis, 'dialogo-militari', { date: 'd', week: 5, capital: 50 });
   assert.ok(backed.regime.coup.support > crisis.coup.support && backed.regime.meters.stability < crisis.meters.stability, 'Sostenere la congiura ne aumenta gli appoggi e riduce la stabilità');
   assert.ok(fought.regime.coup.support < crisis.coup.support && talked.regime.coup.support < crisis.coup.support, 'Sorvegliare o trattare riduce gli appoggi ai congiurati');
   assert.ok(!regimeActionsView({ ...crisis, coup: { ...crisis.coup, stage: 'resolved' } }, { capital: 50, week: 5 }).find(item => item.id === 'sostieni-congiura').available, 'Senza congiura in corso non si può sostenerla');
   assert.equal(regimeView(crisis, { capital: 50 }).actions.length, bySc['crisi-di-regime'].size, 'La vista porta le azioni al giocatore');
+  // the player's role decides the powers: the Sovereign IS the player (no separate king), a court councillor proposes but does not decree, the Sovereign does not ask himself for an audience,
+  // an opponent organises the opposition; the free actions are really free (no capital needed) and the price is the one charged
+  const king = createRegime({ scenario: 'monarchia-assoluta', date: '2027-01-01', week: 5, rand: seededRand('re'), role: 'sovrano', player: { name: 'Giulia Verdi', age: 44 } });
+  assert.ok(king.head.player && king.head.name === 'Giulia Verdi' && king.playerRole === 'sovrano', 'Il Sovrano scelto è il giocatore, non un personaggio separato');
+  const kingActs = new Set(regimeActionsView({ ...king, week: 5 }, { capital: 50, week: 5 }).map(item => item.id));
+  assert.ok(kingActs.has('decreti-nomine') && kingActs.has('consiglio-corona') && !kingActs.has('udienza-sovrano') && !kingActs.has('proponi-nomina'), 'Il Sovrano decreta e convoca, non chiede udienza a sé stesso');
+  const court = createRegime({ scenario: 'monarchia-assoluta', date: '2027-01-01', week: 5, rand: seededRand('re'), role: 'corte', player: { name: 'Marco Neri' } });
+  const courtActs = new Set(regimeActionsView({ ...court, week: 5 }, { capital: 50, week: 5 }).map(item => item.id));
+  assert.ok(!court.head.player && court.head.name !== 'Marco Neri' && courtActs.has('proponi-nomina') && courtActs.has('udienza-sovrano') && !courtActs.has('decreti-nomine') && !courtActs.has('allenta-corte'), 'Il consigliere propone e chiede udienza, non firma i decreti');
+  assert.throws(() => actRegime({ ...court, week: 5 }, 'decreti-nomine', { date: 'd', week: 5, capital: 50 }), /carica/, 'Il motore rifiuta il potere che la carica non dà');
+  const free = regimeActionsView({ ...court, week: 5 }, { capital: 0, ap: 3, week: 5 }).find(item => item.id === 'udienza-sovrano');
+  assert.ok(free.available && free.price.capital === 0 && free.price.ap === 1 && free.priceText === '1 giorno', 'L’udienza costa un giorno, non capitale politico');
+  const heir = createRegime({ scenario: 'monarchia-costituzionale', date: '2027-01-01', week: 5, rand: seededRand('erede'), role: 'erede', player: { name: 'Anna Blu', age: 30 } });
+  assert.ok(heir.heir.player && heir.heir.name === 'Anna Blu' && !heir.head.player, 'L’erede scelto è il giocatore');
+  const rebel = createRegime({ scenario: 'dittatura', date: '2027-01-01', week: 5, rand: seededRand('opp'), role: 'oppositore', player: { name: 'X Y' } });
+  const rebelActs = new Set(regimeActionsView({ ...rebel, week: 5 }, { capital: 50, week: 5 }).map(item => item.id));
+  assert.ok(rebelActs.has('rete-opposizione') && !rebelActs.has('epurazione') && !rebelActs.has('riunione-apparato'), 'L’oppositore organizza, non epura');
+  const boss = createRegime({ scenario: 'dittatura', date: '2027-01-01', week: 5, rand: seededRand('opp'), role: 'vertice', player: { name: 'X Y' } });
+  assert.ok(boss.head.player && regimeActionsView({ ...boss, week: 5 }, { capital: 50, week: 5 }).some(item => item.id === 'epurazione'), 'Il vertice è il giocatore ed epura');
+  checks.push('cariche nello scenario: Sovrano ed erede sono il giocatore, consigliere, vertice e oppositore hanno poteri diversi, prezzi applicati dal motore');
   checks.push(`azioni del regime: ${Object.entries(bySc).map(([k, v]) => `${k} ${v.size}`).join(', ')}; il colpo di Stato si sostiene o si combatte`);
 }
 

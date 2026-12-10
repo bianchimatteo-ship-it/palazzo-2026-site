@@ -70,3 +70,37 @@ export function modeProblems(draft) {
   if (draft?.modeFamily === 'classica' && draft.scenario) return ['La modalità Classica non ha scenari alternativi.'];
   return isModeId(id) ? [] : ['Scegli la modalità di gioco.'];
 }
+
+// ---------- who the player IS in an alternative scenario ----------
+// The scenario sets the institutions; the role says which of them the player holds. The capabilities come from the role (regime-head, regime-court...), never from the
+// form of State alone: a court councillor does not sign the decrees of an absolute king, the head of a regime does not ask himself for an audience. A career saved before
+// the roles existed has none and keeps every capability of its form (`legacy`).
+export const REGIME_ROLES = Object.freeze({
+  sovrano: { id: 'sovrano', label: 'Sovrano', text: 'La Corona è la tua carica: firmi, nomini, convochi il Consiglio e rispondi della dinastia.', head: true, caps: ['regime-head'] },
+  erede: { id: 'erede', label: 'Erede al trono', text: 'Sei il successore designato: costruisci il tuo consenso a corte e nel Paese, aspetti il tuo momento o lo anticipi.', heir: true, caps: ['regime-heir', 'regime-court'] },
+  corte: { id: 'corte', label: 'Consigliere della Corona', text: 'Siedi nel Consiglio della Corona: consigli, mediazioni tra le fazioni, nomine proposte al Sovrano.', caps: ['regime-court'] },
+  dirigente: { id: 'dirigente', label: 'Dirigente di partito', text: 'Fai politica nel Parlamento del Regno: partiti, elezioni e Governo, sotto una Corona che regna.', caps: ['regime-party'] },
+  vertice: { id: 'vertice', label: 'Vertice del regime', text: 'Il potere è tuo: apparato, Governo, informazione e opposizione rispondono a te, finché la fedeltà regge.', head: true, caps: ['regime-head', 'regime-apparatus'] },
+  gerarca: { id: 'gerarca', label: 'Gerarca dell’apparato', text: 'Guidi un pezzo dell’apparato: fedeltà, rapporti col vertice e ambizioni da tenere nascoste.', caps: ['regime-apparatus'] },
+  'dirigente-regime': { id: 'dirigente-regime', label: 'Dirigente del partito di regime', text: 'Organizzi il consenso del regime: elezioni gestite, liste, propaganda e rapporti con l’opposizione tollerata.', caps: ['regime-party', 'regime-apparatus'] },
+  'capo-stato': { id: 'capo-stato', label: 'Presidente della Repubblica', text: 'Sei il garante delle istituzioni nel momento più fragile: tieni insieme Governo, Parlamento e comandi.', head: true, caps: ['regime-head', 'regime-institutions'] },
+  parlamentare: { id: 'parlamentare', label: 'Parlamentare', text: 'Siedi in un Parlamento sotto pressione: difendi le istituzioni, tratti o scegli la svolta.', caps: ['regime-party', 'regime-institutions'] },
+  ufficiale: { id: 'ufficiale', label: 'Ufficiale dei comandi', text: 'Sei nei comandi militari: la congiura ti cerca, le istituzioni ti chiedono lealtà.', caps: ['regime-officer'] },
+  oppositore: { id: 'oppositore', label: 'Oppositore', text: 'Sei fuori dal potere e contro di esso: organizzi, denunci, rischi.', caps: ['regime-opposition'] }
+});
+export const SCENARIO_ROLES = Object.freeze({
+  'monarchia-costituzionale': ['dirigente', 'sovrano', 'erede', 'corte', 'oppositore'],
+  'monarchia-assoluta': ['sovrano', 'erede', 'corte', 'oppositore'],
+  dittatura: ['vertice', 'gerarca', 'oppositore'],
+  'regime-autoritario': ['vertice', 'dirigente-regime', 'oppositore'],
+  'crisi-di-regime': ['parlamentare', 'capo-stato', 'ufficiale', 'oppositore']
+});
+// the roles a scenario offers (with the title of the head of that scenario), and the role a career really holds (null = classic career; 'legacy' = alternative career saved before the roles)
+export const rolesOfScenario = scenario => (SCENARIO_ROLES[scenario] ?? []).map(id => ({ ...REGIME_ROLES[id], label: REGIME_ROLES[id].head ? (SCENARIOS[scenario]?.headTitle ?? REGIME_ROLES[id].label) : REGIME_ROLES[id].label }));
+export const defaultRegimeRole = scenario => SCENARIO_ROLES[scenario]?.[0] ?? null;
+export function regimeRoleOf(career) {
+  if (career?.modeFamily !== 'alternativa' || !isScenarioId(career.scenario)) return null;
+  return (SCENARIO_ROLES[career.scenario] ?? []).includes(career.regimeRole) ? career.regimeRole : 'legacy';
+}
+export const LEGACY_ROLE_CAPS = Object.freeze(['regime-head', 'regime-heir', 'regime-court', 'regime-party', 'regime-apparatus', 'regime-institutions', 'regime-officer', 'regime-opposition']);
+export const regimeRoleCaps = role => role === 'legacy' ? LEGACY_ROLE_CAPS : (REGIME_ROLES[role]?.caps ?? []);

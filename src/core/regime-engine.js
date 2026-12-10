@@ -4,7 +4,8 @@
 // is not taken is taken by the staff after a few weeks (the default option), so the game never stops. A form of State can change (a constitution is granted, a coup succeeds, the order
 // is restored, a referendum ends the Crown): every change is written in `transitions` and in the log. Nothing here is decoration: every meter moves the society, the stability of the
 // Government or the next episode.
-import { SCENARIOS, FORMS } from './game-modes.js?v=20261207-2';
+import { SCENARIOS, FORMS, REGIME_ROLES, defaultRegimeRole, regimeRoleCaps } from './game-modes.js?v=20261207-2';
+import { priceOf, priceProblem, priceText } from './price.js?v=20261207-2';
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round = value => Math.round(value * 10) / 10;
@@ -33,7 +34,25 @@ const monarchic = form => form === 'monarchia-costituzionale' || form === 'monar
 const authoritarian = form => form === 'dittatura' || form === 'regime-autoritario' || form === 'giunta-militare';
 const alive = regime => regime && !regime.ended;
 
-export function createRegime({ scenario, date, week = 0, rand = Math.random } = {}) {
+export function createRegime({ scenario, date, week = 0, rand = Math.random, role = null, player = null } = {}) {
+  const made = createRegimeBody({ scenario, date, week, rand });
+  if (!made) return null;
+  // the player's role: when the player wears the crown (or leads the regime, or is the head of State in the crisis) the head IS the player, never a separate character;
+  // an heir player is the heir of the dynasty. The role lives in the regime (playerRole) so the engines read it from one place.
+  const playerRole = REGIME_ROLES[role] ? role : defaultRegimeRole(scenario);
+  const spec = REGIME_ROLES[playerRole];
+  const name = player?.name || null;
+  let next = { ...made, playerRole };
+  if (spec?.head && name) next = { ...next, head: { ...next.head, name, player: true, age: player?.age ?? next.head.age, health: Math.max(next.head.health, 78) } };
+  // a Sovereign played by the user has an heir of the next generation
+  if (spec?.head && name && next.heir && player?.age) next = { ...next, heir: { ...next.heir, age: Math.max(4, Math.min(next.heir.age, player.age - 24)) } };
+  if (spec?.heir && name && next.heir) next = { ...next, heir: { ...next.heir, name, player: true, age: player?.age ?? next.heir.age } };
+  return next;
+}
+// what the player's role allows in the regime (capabilities: regime-head, regime-court...); a regime without a role (saved before the roles) allows everything as before
+export const playerRoleOf = regime => regime?.playerRole ?? 'legacy';
+export const roleCapsOf = regime => new Set(regimeRoleCaps(playerRoleOf(regime)));
+function createRegimeBody({ scenario, date, week = 0, rand = Math.random } = {}) {
   const spec = SCENARIOS[scenario];
   if (!spec) return null;
   const form = spec.form;
@@ -133,6 +152,41 @@ export const DECISIONS = D;
 
 // ---------- the week ----------
 // ctx: { date, week, rand, society: { satisfaction, trust, unemployment, inflation } } -> { regime, fx, lines, event }
+// ---------- the player's role through the transitions ----------
+// A role exists only in some forms of State. When the form changes (a coup, a constitution, the end of the Crown, a transition) or the crown passes, the role follows the
+// facts and the history of the career keeps the change: the heir who inherits becomes Sovereign, a deposed head goes to the opposition, an officer of a successful coup
+// sits in the junta, the opponents of a fallen regime enter the Parliament of the transition.
+const ROLE_FORMS = Object.freeze({
+  sovrano: ['monarchia-costituzionale', 'monarchia-assoluta'], erede: ['monarchia-costituzionale', 'monarchia-assoluta'], corte: ['monarchia-costituzionale', 'monarchia-assoluta'],
+  dirigente: ['monarchia-costituzionale', 'repubblica', 'ordine-ripristinato', 'transizione-democratica', 'repubblica-in-crisi'],
+  vertice: ['dittatura', 'regime-autoritario', 'giunta-militare'], gerarca: ['dittatura', 'regime-autoritario', 'giunta-militare'], 'dirigente-regime': ['dittatura', 'regime-autoritario'],
+  'capo-stato': ['repubblica-in-crisi', 'ordine-ripristinato', 'transizione-democratica', 'repubblica'], parlamentare: ['repubblica-in-crisi', 'ordine-ripristinato', 'transizione-democratica', 'repubblica', 'monarchia-costituzionale'],
+  ufficiale: ['repubblica-in-crisi', 'ordine-ripristinato', 'giunta-militare'], oppositore: null
+});
+const NEXT_ROLE = Object.freeze({
+  sovrano: 'oppositore', erede: 'oppositore', corte: 'oppositore', dirigente: 'oppositore', vertice: 'oppositore', 'capo-stato': 'oppositore', parlamentare: 'oppositore',
+  gerarca: 'parlamentare', 'dirigente-regime': 'parlamentare', ufficiale: 'gerarca', oppositore: 'parlamentare'
+});
+const ROLE_WORDS = { sovrano: 'Sovrano', erede: 'erede al trono', corte: 'consigliere della Corona', dirigente: 'dirigente di partito', vertice: 'vertice del potere', gerarca: 'membro dell’apparato', 'dirigente-regime': 'dirigente del partito di regime', 'capo-stato': 'Presidente della Repubblica', parlamentare: 'parlamentare', ufficiale: 'ufficiale dei comandi', oppositore: 'oppositore' };
+export function settleRole(before, after, date) {
+  const role = after?.playerRole;
+  if (!role || !REGIME_ROLES[role]) return after;
+  let next = after, changed = null;
+  // the crown passed to the player (the heir inherits)
+  if (role === 'erede' && after.head?.player && monarchic(after.form)) changed = 'sovrano';
+  // the player lost the head (a coup replaced them)
+  else if (REGIME_ROLES[role].head && before?.head?.player && !after.head?.player) changed = 'oppositore';
+  else if (ROLE_FORMS[role] && !ROLE_FORMS[role].includes(after.form)) {
+    changed = NEXT_ROLE[role] ?? 'oppositore';
+    // an opponent in a democratic transition sits in Parliament; in another regime stays an opponent
+    if (role === 'oppositore') changed = null;
+    if (changed && ROLE_FORMS[changed] && !ROLE_FORMS[changed].includes(after.form)) changed = 'oppositore';
+  }
+  if (role === 'oppositore' && ['transizione-democratica', 'ordine-ripristinato', 'repubblica'].includes(after.form) && before?.form !== after.form) changed = 'parlamentare';
+  if (!changed || changed === role) return next;
+  next = { ...next, playerRole: changed, roleHistory: [...(next.roleHistory ?? []), { date, from: role, to: changed, form: next.form }] };
+  return log(next, date, `La tua posizione cambia: da ${ROLE_WORDS[role]} a ${ROLE_WORDS[changed]}.`, 'svolta');
+}
 export function advanceRegime(regime, { date, week, rand, society = {} } = {}) {
   if (!alive(regime)) return { regime, fx: emptyFx(), lines: [], event: null };
   let next = { ...regime, week, meters: { ...regime.meters } };
@@ -169,10 +223,12 @@ export function advanceRegime(regime, { date, week, rand, society = {} } = {}) {
     const head = { ...next.head, age: round(next.head.age + 1 / 52), health: round(clamp(next.head.health - (0.05 + Math.max(0, next.head.age - 60) * 0.012) + noise() * 0.08)) };
     head.approval = round(clamp(head.approval + (m().legitimacy - head.approval) * 0.05 + noise() * 0.4));
     next = { ...next, head, heir: { ...next.heir, age: round(next.heir.age + 1 / 52), approval: round(clamp(next.heir.approval + noise() * 0.5)) }, republicanism: round(clamp((next.republicanism ?? 20) + (50 - head.approval) * 0.025 + (m().dissent - 40) * 0.018 - 0.05)), courtFactions: round(clamp((next.courtFactions ?? 40) + noise() * 0.8 + (form === 'monarchia-assoluta' ? 0.06 : -0.02))) };
-    const farewell = head.health < 14 && rand() < 0.09 || (head.health < 28 && head.approval < 36 && rand() < 0.012);
+    // a Sovereign played by the user does not die or abdicate by a roll of the dice: the crown passes only by a decision or a transition
+    if (head.player) head.health = Math.max(head.health, 30);
+    const farewell = !head.player && (head.health < 14 && rand() < 0.09 || (head.health < 28 && head.approval < 36 && rand() < 0.012));
     if (farewell) {
       const died = head.health < 14;
-      const old = next.head, successor = { name: `${next.heir.name}`, title: 'Sovrano', age: next.heir.age, health: 84 - Math.floor(rand() * 10), approval: clamp(next.heir.approval) };
+      const old = next.head, successor = { name: `${next.heir.name}`, title: 'Sovrano', age: next.heir.age, health: 84 - Math.floor(rand() * 10), approval: clamp(next.heir.approval), ...(next.heir.player ? { player: true } : {}) };
       next = { ...next, head: successor, heir: { name: pick(HEIRS, rand), age: 8 + Math.floor(rand() * 20), approval: 52 + Math.floor(rand() * 20) } };
       next = withMeters(next, { legitimacy: (successor.approval - 50) * 0.25, stability: -3 });
       next = sceneOf(next, died ? 'successione' : 'incoronazione', date, died ? `Successione: sale al trono ${successor.name}` : `${old.name} abdica: ${successor.name} è Sovrano`, { from: old.name, to: successor.name });
@@ -214,6 +270,7 @@ export function advanceRegime(regime, { date, week, rand, society = {} } = {}) {
   }
   if (form === 'ordine-ripristinato' || next.form === 'ordine-ripristinato') { /* the constitutional order is back: the engine goes on with the meters only */ }
   if (m().stability < 25 && rand() < 0.04) fx = addFx(fx, { governmentCrisis: true, stability: -2 });
+  next = settleRole(regime, next, date);
   return { regime: next, fx, lines, event };
 }
 
@@ -223,7 +280,7 @@ export function decideRegime(regime, optionId, { date, week, rand, auto = false 
   const option = spec?.options.find(item => item.id === optionId);
   if (!spec || !option) throw new Error('Nessuna decisione da prendere.');
   const result = option.apply({ ...regime, pending: null }, { date, week, rand });
-  return { regime: log({ ...result.regime, pending: null }, date, result.line, auto ? 'staff' : 'decisione'), fx: { ...emptyFx(), ...result.fx }, line: result.line, cost: auto ? 0 : option.cost };
+  return { regime: settleRole(regime, log({ ...result.regime, pending: null }, date, result.line, auto ? 'staff' : 'decisione'), date), fx: { ...emptyFx(), ...result.fx }, line: result.line, cost: auto ? 0 : option.cost };
 }
 
 // ---------- what the player can DO in the regime ----------
@@ -256,32 +313,71 @@ export const ACTIONS = Object.freeze([
   act('sorveglianza-ufficiali', 'tentativi', CRISIS, 'Fai sorvegliare gli ufficiali sospetti', 'Intelligence e controlli: riduce l’appoggio ai congiurati, ma aumenta la tensione con l’esercito.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support - 8) } : r.coup }, { loyalty: -1, repression: 3 }), fx: {}, line: r.coup?.stage === 'plotting' ? 'La sorveglianza sugli ufficiali sospetti riduce gli appoggi ai congiurati.' : 'La sorveglianza non trova congiurati attivi.' }), { needs: r => r.coup?.stage === 'plotting', needsLabel: 'Serve una congiura in corso.' }),
   act('dialogo-militari', 'tentativi', CRISIS, 'Tratta con i vertici militari', 'Concessioni e garanzie ai comandi: la congiura perde terreno, i comandi pesano di più.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support - 6) } : r.coup }, { loyalty: 4, legitimacy: -2 }), fx: { stability: 1 }, line: 'La trattativa con i vertici militari rallenta la congiura.' }), { needs: r => r.coup?.stage === 'plotting', needsLabel: 'Serve una congiura in corso.' }),
   act('sostieni-congiura', 'tentativi', CRISIS, 'Sostieni la congiura', 'Scegli la svolta: gli appoggi dei congiurati crescono e la stabilità precipita. Il colpo può riuscire o fallire.', 4, (r) => ({ regime: withMeters({ ...r, coup: r.coup?.stage === 'plotting' ? { ...r.coup, support: clamp(r.coup.support + 12) } : r.coup }, { stability: -4, legitimacy: -3, loyalty: -2 }), fx: { stability: -2 }, line: 'Dai il tuo appoggio ai congiurati: la svolta è più vicina.' }), { needs: r => r.coup?.stage === 'plotting', needsLabel: 'Serve una congiura in corso.' }),
-  act('appello-nazione', 'esiti', CRISIS, 'Lancia un appello alla Nazione', 'Un discorso di unità: più legittimità, meno dissenso.', 3, (r) => ({ regime: withMeters(r, { legitimacy: 4, dissent: -3, resentment: -1 }), fx: { trust: 1.5 }, line: 'L’appello alla Nazione ricompatta una parte dell’opinione pubblica.' }))
+  act('appello-nazione', 'esiti', CRISIS, 'Lancia un appello alla Nazione', 'Un discorso di unità: più legittimità, meno dissenso.', 3, (r) => ({ regime: withMeters(r, { legitimacy: 4, dissent: -3, resentment: -1 }), fx: { trust: 1.5 }, line: 'L’appello alla Nazione ricompatta una parte dell’opinione pubblica.' })),
+  // the actions of the roles that are not the head: the court proposes, the heir builds a following, the apparatus reports, the opposition organises and denounces
+  act('proponi-nomina', 'nomine', ['monarchia-assoluta', 'monarchia-costituzionale'], 'Proponi una nomina al Sovrano', 'Suggerisci un nome fedele per un incarico: se il Sovrano accetta, la tua fazione cresce a corte.', 1, (r, c) => { const ok = (c.rand ?? Math.random)() < 0.6; return { regime: withMeters({ ...r, courtFactions: clamp((r.courtFactions ?? 30) + (ok ? 2 : -1)) }, ok ? { loyalty: 2 } : { resentment: 1 }), fx: {}, line: ok ? 'Il Sovrano accoglie la tua proposta: un tuo uomo entra nell’amministrazione.' : 'Il Sovrano respinge la proposta: a corte se ne parla.' }; }),
+  act('seguito-erede', 'dinastia', MONARCHY, 'Costruisci il tuo seguito', 'Visite, patronati e amicizie a corte: l’erede diventa una figura con un proprio consenso.', 0, (r) => ({ regime: withMeters({ ...r, heir: r.heir ? { ...r.heir, approval: clamp(r.heir.approval + 5) } : r.heir }, { legitimacy: 1 }), fx: { trust: 0.3 }, line: 'L’erede raccoglie un seguito proprio: il Paese comincia a conoscerlo.' }), { ap: 1, funds: 150 }),
+  act('rapporto-vertice', 'apparati', AUTH, 'Fai rapporto al vertice', 'Riferisci su uomini e umori del tuo settore: guadagni fiducia, ma qualcuno finisce nel mirino.', 0, (r) => ({ regime: withMeters(r, { loyalty: 2, resentment: 1 }), fx: {}, line: 'Il tuo rapporto arriva al vertice: la tua posizione si rafforza.' }), { ap: 1 }),
+  act('rete-opposizione', 'opposizione', [...MONARCHY, ...AUTH, ...CRISIS], 'Organizza la rete dell’opposizione', 'Riunioni, contatti, una struttura che regge alla repressione: l’opposizione cresce, il rischio anche.', 0, (r, c) => { const caught = (c.rand ?? Math.random)() < r.meters.repression / 260; return { regime: withMeters(r, caught ? { opposition: -2, repression: 3, resentment: 3 } : { opposition: 5, dissent: 2 }), fx: caught ? { trust: -0.5 } : {}, line: caught ? 'Una riunione viene scoperta: arresti e perquisizioni, ma il risentimento cresce.' : 'La rete dell’opposizione si allarga: nuove sedi, nuovi contatti.' }; }, { ap: 2 }),
+  act('denuncia-pubblica', 'opposizione', [...MONARCHY, ...AUTH, ...CRISIS], 'Denuncia pubblicamente il potere', 'Un appello, un articolo, una piazza: la legittimità del potere cala, la tua esposizione cresce.', 0, (r) => ({ regime: withMeters({ ...r, republicanism: monarchic(r.form) ? clamp((r.republicanism ?? 20) + 3) : r.republicanism }, { legitimacy: -3, dissent: 3, opposition: 2 }), fx: { trust: -0.6 }, line: 'La tua denuncia circola nel Paese: il potere perde credito.' }), { ap: 1 })
 ]);
+// WHO can do each action (the capabilities of the player's role, game-modes REGIME_ROLES) and the cost review: days for what takes time, capital only for the exercise of power.
+// An action of the head (decrees, purges, the Council of the Crown) is not in the list of a court councillor; asking the Sovereign for an audience is not in the list of the Sovereign.
+const ACCESS = Object.freeze({
+  'udienza-sovrano': { caps: ['regime-heir', 'regime-court', 'regime-party', 'regime-opposition'], cost: 0, ap: 1 },
+  'discorso-corona': { caps: ['regime-head', 'regime-court', 'regime-heir'] },
+  'presenta-erede': { caps: ['regime-head', 'regime-heir'] },
+  'accordo-dinastico': { caps: ['regime-head', 'regime-heir', 'regime-court'] },
+  'raccordo-governo': { caps: ['regime-head', 'regime-court', 'regime-party'] },
+  'consiglio-corona': { caps: ['regime-head'] },
+  'dialogo-repubblicano': { caps: ['regime-head', 'regime-court', 'regime-heir', 'regime-party'] },
+  'incontro-partiti': { caps: ['regime-head', 'regime-heir', 'regime-court'], cost: 0, ap: 1 },
+  'decreti-nomine': { caps: ['regime-head'] },
+  'allenta-corte': { caps: ['regime-head'] },
+  'riunione-apparato': { caps: ['regime-head', 'regime-apparatus'], cost: 0, ap: 1 },
+  epurazione: { caps: ['regime-head'] },
+  'tavolo-opposizione': { caps: ['regime-head', 'regime-party'] },
+  'controllo-informazione': { caps: ['regime-head', 'regime-apparatus'] },
+  'rapporti-internazionali': { caps: ['regime-head', 'regime-party'] },
+  'tavolo-istituzionale': { caps: ['regime-head', 'regime-institutions'], cost: 0, ap: 1 },
+  'sorveglianza-ufficiali': { caps: ['regime-head'] },
+  'dialogo-militari': { caps: ['regime-head', 'regime-institutions', 'regime-officer'] },
+  'sostieni-congiura': { caps: ['regime-officer', 'regime-opposition', 'regime-party'] },
+  'appello-nazione': { caps: ['regime-head', 'regime-institutions', 'regime-opposition'] },
+  'proponi-nomina': { caps: ['regime-court'] },
+  'seguito-erede': { caps: ['regime-heir'] },
+  'rapporto-vertice': { caps: ['regime-apparatus'] },
+  'rete-opposizione': { caps: ['regime-opposition'] },
+  'denuncia-pubblica': { caps: ['regime-opposition', 'regime-party'] }
+});
+const accessOf = item => { const rule = ACCESS[item.id] ?? {}; return { ...item, caps: rule.caps ?? [], cost: rule.cost ?? item.cost, ap: rule.ap ?? item.ap ?? 0, funds: item.funds ?? 0 }; };
+export const actionAllowed = (regime, item) => { const caps = roleCapsOf(regime); return (ACCESS[item.id]?.caps ?? []).some(cap => caps.has(cap)); };
 export const REGIME_ACTION_COOLDOWN_WEEKS = 3;
 // the actions of the area open now, with whether they can be paid and when they are available again
-export function regimeActionsView(regime, { capital = 0, week = regime?.week ?? 0 } = {}) {
+export function regimeActionsView(regime, { capital = 0, ap = Infinity, funds = Infinity, week = regime?.week ?? 0 } = {}) {
   if (!regime || regime.ended) return [];
-  return ACTIONS.filter(item => item.forms.includes(regime.form)).map(item => {
+  return ACTIONS.filter(item => item.forms.includes(regime.form) && actionAllowed(regime, item)).map(accessOf).map(item => {
     const last = regime.flags?.acts?.[item.id];
     const wait = last == null ? 0 : Math.max(0, item.cooldown - (week - last));
     const missing = item.needs && !item.needs(regime) ? item.needsLabel : null;
-    const reason = missing ?? (wait > 0 ? `Di nuovo disponibile tra ${wait} ${wait === 1 ? 'settimana' : 'settimane'}.` : capital < item.cost ? 'Capitale politico insufficiente.' : null);
-    return { id: item.id, area: item.area, label: item.label, detail: item.detail, cost: item.cost, reason, available: !reason };
+    const price = priceOf(item);
+    const reason = missing ?? (wait > 0 ? `Di nuovo disponibile tra ${wait} ${wait === 1 ? 'settimana' : 'settimane'}.` : priceProblem(price, { ap, funds, capital }));
+    return { id: item.id, area: item.area, label: item.label, detail: item.detail, cost: item.cost, price, priceText: priceText(price), reason, available: !reason };
   });
 }
-export function actRegime(regime, actionId, { date, week, rand = Math.random, capital = 0 } = {}) {
+export function actRegime(regime, actionId, { date, week, rand = Math.random, capital = 0, ap = Infinity, funds = Infinity } = {}) {
   const item = ACTIONS.find(entry => entry.id === actionId && entry.forms.includes(regime?.form));
   if (!item || regime?.ended) throw new Error('Azione non disponibile in questo regime.');
-  const view = regimeActionsView({ ...regime, week }, { capital, week }).find(entry => entry.id === actionId);
+  if (!actionAllowed(regime, item)) throw new Error('La tua carica non ti dà questo potere.');
+  const view = regimeActionsView({ ...regime, week }, { capital, ap, funds, week }).find(entry => entry.id === actionId);
   if (!view?.available) throw new Error(view?.reason ?? 'Azione non disponibile.');
   const result = item.apply({ ...regime }, { date, week, rand });
   const next = log({ ...result.regime, flags: { ...(result.regime.flags ?? {}), acts: { ...(result.regime.flags?.acts ?? {}), [item.id]: week } } }, date, result.line, 'azione');
-  return { regime: next, fx: { ...emptyFx(), ...result.fx }, line: result.line, cost: item.cost };
+  return { regime: next, fx: { ...emptyFx(), ...result.fx }, line: result.line, cost: view.cost, price: view.price };
 }
 
 // ---------- what the screen shows ----------
-export function regimeView(regime, { capital = 0 } = {}) {
+export function regimeView(regime, { capital = 0, ap = Infinity, funds = Infinity } = {}) {
   if (!regime) return null;
   const spec = SCENARIOS[regime.scenario];
   const form = FORMS[regime.form]?.label ?? regime.form;
@@ -295,5 +391,5 @@ export function regimeView(regime, { capital = 0 } = {}) {
   institutions.push({ id: 'governo', label: regime.form === 'monarchia-costituzionale' ? 'Parlamento e Governo' : regime.form === 'repubblica-in-crisi' ? 'Governo e Parlamento' : 'Governo e amministrazione', value: Math.round(regime.meters.stability), note: 'Tenuta delle istituzioni' });
   if (regime.form === 'dittatura' || regime.form === 'regime-autoritario') institutions.push({ id: 'stampa', label: 'Stampa e informazione', value: Math.round(100 - regime.meters.repression), note: 'Libertà di informazione' });
   const coup = regime.coup?.stage === 'plotting' ? { support: Math.round(regime.coup.support), leader: regime.coup.leader } : null;
-  return { scenario: spec?.label, formId: regime.form, actions: regimeActionsView(regime, { capital }), heir: regime.heir ?? null, house: regime.house ?? null, republicanism: regime.republicanism ?? null, courtFactions: regime.courtFactions ?? null, scenarioId: regime.scenario, form, ended: regime.ended, phase: regime.phase, head: regime.head, meters, decision, institutions, coup, log: (regime.log ?? []).slice(0, 12), transitions: regime.transitions ?? [], lastScene: regime.lastScene };
+  return { scenario: spec?.label, formId: regime.form, actions: regimeActionsView(regime, { capital, ap, funds }), playerRole: playerRoleOf(regime), roleLabel: REGIME_ROLES[playerRoleOf(regime)] ? (REGIME_ROLES[playerRoleOf(regime)].head ? regime.head?.title : REGIME_ROLES[playerRoleOf(regime)].label) : null, heir: regime.heir ?? null, house: regime.house ?? null, republicanism: regime.republicanism ?? null, courtFactions: regime.courtFactions ?? null, scenarioId: regime.scenario, form, ended: regime.ended, phase: regime.phase, head: regime.head, meters, decision, institutions, coup, log: (regime.log ?? []).slice(0, 12), transitions: regime.transitions ?? [], lastScene: regime.lastScene };
 }

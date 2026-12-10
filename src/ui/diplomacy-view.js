@@ -14,6 +14,26 @@ const AUTHORITY = '<small class="dp-authority"><span class="dp-auth"><b>Chi deci
 const relWord = value => value >= 70 ? 'rapporto stretto' : value >= 55 ? 'rapporto cordiale' : value >= 40 ? 'rapporto freddo' : 'rapporto teso';
 const STATUS = { firmato: ['In attesa di ratifica', 'warning'], ratificato: ['In vigore', 'good'], scaduto: ['Scaduto', 'neutral'], rotto: ['Non ratificato', 'bad'] };
 
+// The map of the relations: Italy in the middle, every Paese at a distance that says the relation (closer = closer ties), its colour the tension, its size the trust;
+// the blocs are sectors of the circle. Scale 0–100 for every measure.
+const BLOC_TONE = { ue: '#6fa8dc', alleato: '#c9a227', partner: '#b07fd0', vicino: '#5fae7e' };
+function relationsMap(view) {
+  const list = view.countries ?? [];
+  if (!list.length) return '';
+  const blocs = Object.keys(BLOC_LABELS).filter(bloc => list.some(item => item.bloc === bloc));
+  const cx = 200, cy = 170, ordered = blocs.flatMap(bloc => list.filter(item => item.bloc === bloc));
+  const tension = value => value >= 40 ? 'var(--critical)' : value >= 18 ? 'var(--warning)' : 'var(--good)';
+  const nodes = ordered.map((item, index) => {
+    const angle = -Math.PI / 2 + (index / ordered.length) * Math.PI * 2;
+    const r = Math.min(168, 28 + (100 - item.relation) * 2.3);
+    const x = cx + Math.cos(angle) * r, y = cy + Math.sin(angle) * r;
+    const size = 4 + (item.trust ?? 50) / 14;
+    const lx = cx + Math.cos(angle) * (r + size + 6), ly = cy + Math.sin(angle) * (r + size + 6);
+    return `<g class="dp-node"><line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${BLOC_TONE[item.bloc] ?? '#8fb0bb'}" stroke-opacity=".35" stroke-width="${(item.relation / 40).toFixed(1)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${size.toFixed(1)}" fill="${tension(item.tension ?? 0)}" stroke="${BLOC_TONE[item.bloc] ?? '#8fb0bb'}" stroke-width="2"><title>${esc(item.label)}: rapporti ${Math.round(item.relation)}, fiducia ${Math.round(item.trust ?? 0)}, tensione ${Math.round(item.tension ?? 0)}</title></circle><text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="${lx < cx - 6 ? 'end' : lx > cx + 6 ? 'start' : 'middle'}">${esc(item.label)} <tspan>${Math.round(item.relation)}</tspan></text></g>`;
+  }).join('');
+  const rings = [80, 60, 40].map(value => `<circle cx="${cx}" cy="${cy}" r="${28 + (100 - value) * 2.3}" class="dp-ring"/><text x="${cx + 3}" y="${cy - (28 + (100 - value) * 2.3) - 3}" class="dp-ring-l">${value}</text>`).join('');
+  return `<figure class="dp-map"><figcaption><span class="section-kicker">MAPPA DEI RAPPORTI</span><span>Più vicino all’Italia = rapporto più stretto (0–100). Colore: tensione (verde bassa, rosso alta). Grandezza: fiducia.</span></figcaption><svg viewBox="-120 -22 640 384" role="img" aria-label="Mappa dei rapporti con ${list.length} Paesi">${rings}${nodes}<circle cx="${cx}" cy="${cy}" r="20" class="dp-core"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" class="dp-core-l">Italia</text></svg><ul class="dp-legend">${blocs.map(bloc => `<li><i style="background:${BLOC_TONE[bloc] ?? '#8fb0bb'}"></i>${esc(BLOC_LABELS[bloc])}</li>`).join('')}</ul></figure>`;
+}
 export function renderDiplomacy(state) {
   if (!state.game) return empty('Crea prima un politico per seguire la politica estera.', '<button class="primary-button" data-action="new-career">Crea il politico</button>');
   const view = diplomacyView(state.diplomacy);
@@ -45,5 +65,10 @@ export function renderDiplomacy(state) {
     ${country.history.length ? `<details class="dp-hist"><summary>Storico dei rapporti (${country.history.length})</summary><ul class="dp-log">${country.history.slice(-4).reverse().map(item => `<li>${esc(item.text)}</li>`).join('')}</ul></details>` : '<small class="dp-history">Nessun episodio registrato.</small>'}</li>`; }).join('')}</ul>`; }).join('')}` });
   const treaties = view.treaties.length ? card({ kicker: 'TRATTATI', title: 'Accordi e trattati', body: `<ul class="dp-list">${view.treaties.slice().reverse().map(treaty => { const [label, tone] = STATUS[treaty.status] ?? ['—', 'neutral']; return `<li><div><strong>${esc(treaty.label)}</strong> ${badge(label, tone)}<small class="dp-flags">${withFlag(treaty.countryId)} · ${esc(TREATY_TYPES[treaty.type]?.detail ?? '')}${treaty.value < 1 ? ` · vale ${Math.round(treaty.value * 100)}% (concessioni)` : ''}</small></div>${president && treaty.status === 'firmato' ? `<div class="dp-actions">${act('treaty', [treaty.id, 'ratifica'], 'Ratifica', 'primary-button')}${act('treaty', [treaty.id, 'ritarda'], 'Rinvia')}${act('treaty', [treaty.id, 'rifiuta'], 'Rifiuta')}</div>` : ''}</li>`; }).join('')}</ul>` }) : '';
   const log = view.log.length ? card({ kicker: 'CRONACA', title: 'Ultimi sviluppi', body: `<ul class="dp-log">${view.log.map(item => `<li>${esc(item.text)}</li>`).join('')}</ul>` }) : '';
-  return `<div class="diplomacy-page">${hero}${summit}${crises}${negotiation}${treaties}${countries}${log}</div>`;
+  // first what the player can do (by role), then the map of the relations: who is close, who is tense, where the blocs stand
+  const doNow = premier ? [view.crises.length ? ['#dp-crisi', `Rispondi a ${view.crises.length === 1 ? 'una crisi' : `${view.crises.length} crisi`}`] : null, view.summit ? ['#dp-vertice', 'Scegli la linea al vertice europeo'] : null, view.negotiation ? ['#dp-negoziato', 'Prosegui il negoziato in corso'] : ['#dp-negoziato', 'Apri un negoziato con un Paese']].filter(Boolean)
+    : president ? [pending ? ['#dp-trattati', `Ratifica ${pending === 1 ? 'un trattato' : `${pending} trattati`}`] : null].filter(Boolean) : [];
+  const actionsCard = `<section class="dp-do" aria-label="Cosa puoi fare"><span class="section-kicker">COSA PUOI FARE</span>${doNow.length ? `<ul>${doNow.map(([href, text]) => `<li><a href="${href}" class="dp-do-link">${esc(text)} <span aria-hidden="true">→</span></a></li>`).join('')}</ul>` : `<p>${premier || president ? 'Nessuna decisione aperta in politica estera questa settimana.' : 'Non hai poteri diretti in politica estera: il Governo tratta, tu puoi seguire, commentare e far pesare la tua voce in Parlamento.'}</p>`}</section>`;
+  const map = relationsMap(view);
+  return `<div class="diplomacy-page">${hero}<div class="dp-top">${actionsCard}${map}</div><div id="dp-vertice">${summit}</div><div id="dp-crisi">${crises}</div><div id="dp-negoziato">${negotiation}</div><div id="dp-trattati">${treaties}</div>${countries}${log}</div>`;
 }

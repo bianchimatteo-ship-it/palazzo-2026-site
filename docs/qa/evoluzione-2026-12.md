@@ -19,3 +19,20 @@ Verifica su dispositivo reale: **non eseguita**. Verifica FR/ES/RU: **non applic
 Controlli nuovi: `check-role-events`, `check-mode-immersion`, `check-lab-commands`, `check-people-life` (persone, liste, ciclo delle leggi, vita personale, salvataggio) e il controllo dell'inglese esteso alle pagine nuove (`check-evolution-i18n`). Screenshot di verifica (Persone e liste, Attuazione, Vita personale, Test Lab, Home con fascia Regime) rivisti a 1280 px; a 390 px solo «Persone e liste».
 Verifica su dispositivo reale: **non eseguita**. FR/ES/RU: **non applicabile** (non abilitate).
 
+
+## Quarto ciclo (10 dicembre 2026): «Complete Gameplay & Experience Overhaul»
+
+Screenshot reali in Chrome: `docs/qa/screenshots/evolution/ciclo4-*.png` (Home del sovrano, della corte, del vertice, dell'oppositore e del Presidente in crisi a 1280 e 390 px; mappa dei rapporti in Diplomazia; scelta della carica nella scheda dello scenario a 1280 e 390 px). Revisione visiva fatta su ciascuno.
+
+**Controlli nuovi o aggiornati e passati:** `check-economy` (nuovo: regole del catalogo dei costi, addebito = prezzo mostrato, azioni gratuite davvero gratuite, un anno per ogni carica senza settimane bloccate, niente congressi nelle monarchie assolute, catene tra motori), `check-regime` (cariche: il sovrano è il giocatore, la corte non decreta, erede, oppositore, vertice), `check-navigation` e `check-more-menu` (sezione Paese, Diplomazia come voce principale), `check-ui`, `check-test-lab-ui` (Test Lab come destinazione separata), `check-evolution-i18n` (esteso a tutte le cariche, alla scheda degli scenari, alla Diplomazia e alla vita personale: **50.017 testi, nessuno in italiano**), `check-agenda-activities`, `check-activity-moves`, `check-gameplay`, `check-legacy`, `check-plan-treasury`, `check-rally-store` (aggiornati ai costi rivisti: leggono il prezzo dichiarato invece di un numero fisso).
+
+**Regressione:** 291 controlli Node e 18 controlli in Chrome (lingue, responsive, Home su telefono, movimento, Test Lab, famiglie di gioco, immersione, persone e vita, Società, Diplomazia, wizard, poteri). Tutti passati, tranne questi:
+- **Già falliti sul commit di partenza `ca8d32a0`** (stesso esito rieseguendoli lì): `check-cabinet`, `check-government`, `check-polls`, `check-leaders`, `check-rival-life`, `check-inmobi-native`, `check-published-site`, `check-welcome-reward`, `check-weekly-variety`, `check-i18n-offline` (censimento dei letterali del codice: circa 240 testi del Test Lab, del Director e di messaggi tecnici senza inglese; i **testi generati giocando sono ora a zero lacune**, prima no).
+- **Corretto in questo ciclo:** in un evento delle persone «ottiene un seggio in parlamento» metteva in minuscolo anche Parlamento e Regione (e sfuggiva alla traduzione).
+- `check-simulation` è fallito una volta durante la regressione parallela ed è passato rieseguito da solo.
+- Fermati dal limite di tempo durante la regressione parallela (carico della macchina) e **passati rieseguiti da soli**: `check-calendar-scheduling`, `check-campaign-start`, `check-calendar-same-day`, `check-election-night-engine`, `check-poll-election-consistency`, `check-start`, `check-i18n` (53.087 testi, 0 in italiano). `check-national-poll-campaign-gap` fallisce anche sul commit di partenza.
+- `check-calendar-years`: **passato** rieseguito senza limite di tempo (1.587 s; 8 carriere, 14 anni, 125 voti).
+
+**Long run** (livello medio: 10 anni, 7 carriere, export/import a ogni tappa): **passato** sul codice finale (709 s). Lo stesso controllo sul commit di partenza fallisce (export/import non fedele degli impegni di un Comune): sul codice nuovo il difetto non compare più. Il long run completo a 30 anni non è stato rieseguito sul codice finale.
+
+**Non verificato:** prove su telefono reale; FR/ES/RU (non abilitate: la pipeline è pronta ma non è stata eseguita); `build:www` (Android) non rigenerato.

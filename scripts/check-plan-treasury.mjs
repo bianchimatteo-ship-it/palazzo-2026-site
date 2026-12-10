@@ -110,7 +110,7 @@ const plan = [{ kind: 'activity', id: 'ascolto' }, { kind: 'committee', action: 
 {
   store = await fresh();
   const before = summary(store);
-  const tooMany = [{ kind: 'activity', id: 'progetto' }, { kind: 'activity', id: 'squadra' }, { kind: 'activity', id: 'associazioni' }];
+  const tooMany = [{ kind: 'activity', id: 'progetto' }, { kind: 'activity', id: 'squadra' }, { kind: 'activity', id: 'associazioni' }, { kind: 'activity', id: 'conferenza' }];
   const preview = store.planPreview(tooMany);
   assert.ok(!preview.ok && preview.lines.some(line => !line.ok && /giorni/.test(line.problem)), `Giorni insufficienti: il passo e il motivo (${preview.lines.map(line => line.problem ?? 'ok').join(' | ')}).`);
   assert.equal(summary(store), before, 'Neanche l’anteprima di un piano impossibile cambia nulla.');

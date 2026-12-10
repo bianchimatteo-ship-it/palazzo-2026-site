@@ -230,7 +230,7 @@ for (const key of KEYS) {
   const afterPlain = snapshot(plain.store);
   assert.notEqual(afterPlain.society, before.society, 'l’attività normale muove il gruppo di cittadini');
   const cost = WEEKLY_ACTIVITIES.find(item => item.id === 'cittadini').cost;
-  assert.equal(before.funds - afterPlain.funds, cost.funds); assert.equal(before.ap - afterPlain.ap, cost.ap);
+  assert.equal(before.funds - afterPlain.funds, cost.funds ?? 0); assert.equal(before.ap - afterPlain.ap, cost.ap ?? 0);
 
   // 5b. the same activity as a scene played by hand
   const manual = await startCareer({ seed: 'moves-store', level: 'deputato' });
@@ -261,8 +261,8 @@ for (const key of KEYS) {
   const m1 = snapshot(manual.store);
   assert.equal(manual.store.getState().scene, null);
   const spent = m0.funds - m1.funds;
-  assert.equal(spent, cost.funds - (effects.extras?.funds ?? 0), 'il costo si paga una volta: attività più eventuale finanziamento deciso');
-  assert.equal(m0.ap - m1.ap, cost.ap, 'i giorni si pagano una volta');
+  assert.equal(spent, (cost.funds ?? 0) - (effects.extras?.funds ?? 0), 'il costo si paga una volta: attività più eventuale finanziamento deciso');
+  assert.equal(m0.ap - m1.ap, cost.ap ?? 0, 'i giorni si pagano una volta');
   assert.equal(m1.week, m0.week, 'la settimana non avanza');
   assert.notEqual(m1.society, m0.society, 'anche la scena giocata muove il gruppo di cittadini e il territorio');
   assert.equal(m1.pending - m0.pending, effects.commitments.length, 'gli impegni presi restano registrati nella carriera');
@@ -278,7 +278,7 @@ for (const key of KEYS) {
   await quick.store.startActivityScene('cittadini', { target: 'anziani', quick: true });
   const q1 = snapshot(quick.store);
   assert.equal(quick.store.getState().scene, null, 'Simula non apre nessuna scena');
-  assert.equal(q0.ap - q1.ap, cost.ap); assert.equal(q1.week, q0.week);
+  assert.equal(q0.ap - q1.ap, cost.ap ?? 0); assert.equal(q1.week, q0.week);
   assert.notEqual(q1.society, q0.society, 'anche la simulazione muove il gruppo di cittadini e il territorio');
   const replay = JSON.parse(JSON.stringify(quick.store.getState().game.flags.sceneLog.at(-1)));
   assert.ok(replay.picks.length >= 3, 'la simulazione prende almeno tre decisioni');

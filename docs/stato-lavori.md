@@ -225,3 +225,9 @@ Completati: filtro degli eventi per cariche effettivamente ricoperte (`EVENT_CAP
 Parziali: modalità alternative (Home, agenda e notizie ancora in parte repubblicane), scenari personalizzati (solo Test Lab), tutorial classico, grafica delle pagine esistenti.
 Non iniziati: FR/ES/RU (non abilitate), ampliamento della diplomazia europea, multiplayer (escluso).
 
+
+### Quarto ciclo (10 dicembre 2026): fondamenta, costi, Home del potere, Paese, Diplomazia
+Dettaglio per sezione in `docs/roadmap-evoluzione-non-multiplayer.md` («Quarto ciclo»).
+- **Completati e testati:** carica del giocatore negli scenari alternativi (il sovrano o il vertice è il giocatore, nessun doppione; capacità dalla carica; transizioni con storia delle cariche; salvataggi vecchi invariati); prezzi unificati con «Gratuita» e addebito uguale al prezzo mostrato (`price.js`, `check-economy`); vita personale con azioni leggere gratuite; Società con azioni a giorni invece che a capitale; niente congressi automatici nelle monarchie assolute, dittature e giunte; catene di causa ed effetto tra motori (`links-engine.js`); sezione **Paese** e **Diplomazia** come voce principale; Home del potere per carica con centrale operativa di crisi; mappa dei rapporti in Diplomazia; comando del Test Lab per la carica.
+- **Parziali:** wizard Alternativa (ancora con i passi classici), notizie repubblicane residue nelle monarchie, grafici nuovi solo per regime e Diplomazia, Test Lab senza nuova grafica della console, scene invariate.
+- **Non fatti:** traduzioni FR/ES/RU (la pipeline `scripts/i18n-translate.mjs` è pronta ma richiede la credenziale del traduttore sulla macchina di sviluppo; le lingue restano non selezionabili).
