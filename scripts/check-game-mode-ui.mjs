@@ -15,7 +15,8 @@ for (const language of ['it', 'en']) {
     await evaluate(`document.querySelector('[data-menu="nuova"]:not([disabled])').click(); true`);
     await wait(() => evaluate('Boolean(document.querySelector(".wizard-mode-gate"))'));
     const gate = await evaluate(`(() => { const g = document.querySelector('.wizard-mode-gate'); return { cards: [...g.querySelectorAll('[data-wizard-mode]')].map(b => [b.dataset.wizardMode, b.querySelector('strong').textContent.trim(), b.textContent.length]), title: g.querySelector('h1').textContent.trim(), steps: g.querySelectorAll('.wizard-chips li, .wizard-step').length, firstField: Boolean(g.querySelector('[name="firstName"]')) }; })()`);
-    assert.deepEqual(gate.cards.map(c => c.slice(0, 2)), [['realistica', T('Realistica', 'Realistic')], ['sandbox', T('Modalità libera', 'Free mode')]], 'La schermata iniziale ha le due modalità');
+    assert.deepEqual(gate.cards.map(c => c[0]), ['realistica', 'sandbox', 'alt:monarchia-costituzionale', 'alt:monarchia-assoluta', 'alt:dittatura', 'alt:regime-autoritario', 'alt:crisi-di-regime'], 'La schermata iniziale ha le due famiglie: Classica (Realistica, Libera) e Alternativa (cinque scenari)');
+    assert.deepEqual(gate.cards.slice(0, 2).map(c => c[1]), [T('Classica Realistica', 'Classic Realistic'), T('Classica Libera', 'Classic Free')]);
     assert.equal(gate.title, T('Come vuoi giocare?', 'How do you want to play?'));
     assert.equal(gate.steps, 0); assert.equal(gate.firstField, false, 'Prima dei sei passaggi, non dentro il wizard');
     // cancelling goes back to the menu and creates nothing; opening again asks again
@@ -23,8 +24,14 @@ for (const language of ['it', 'en']) {
     assert.equal(await evaluate('Boolean(document.querySelector(".wizard-mode-gate"))'), false);
     await evaluate(`document.querySelector('[data-menu="nuova"]:not([disabled])').click(); true`);
     await wait(() => evaluate('Boolean(document.querySelector(".wizard-mode-gate"))'));
+    // 1b. choosing a mode shows its dossier first (family → scenario → explanation → creation): nothing is created, the six steps are not open yet, and every dossier says what is NOT available
+    for (const id of ['realistica', 'sandbox', 'alt:monarchia-costituzionale', 'alt:monarchia-assoluta', 'alt:dittatura', 'alt:regime-autoritario', 'alt:crisi-di-regime']) {
+      await evaluate(`document.querySelector('[data-wizard-mode="${id}"]').click(); true`); await pause(80);
+      const dossier = await evaluate(`(() => { const d = document.querySelector('[data-dossier]'); return d ? { id: d.dataset.dossier, blocks: d.querySelectorAll('.dossier-block').length, not: d.querySelectorAll('.dossier-block.is-not li').length, begin: Boolean(d.querySelector('[data-wizard-begin]')), selected: document.querySelector('.wizard-mode-card.selected')?.dataset.wizardMode, wizardOpen: Boolean(document.querySelector('.career-wizard [name=firstName]')) } : null; })()`);
+      assert.deepEqual(dossier, { id, blocks: 7, not: dossier?.not, begin: true, selected: id, wizardOpen: false }, `Scheda di ${id}`); assert.ok(dossier.not >= 1, `${id}: dice che cosa NON è disponibile`);
+    }
     // 2. choosing Sandbox opens the SIX steps as they are
-    await evaluate(`document.querySelector('[data-wizard-mode="sandbox"]').click(); true`);
+    await evaluate(`document.querySelector('[data-wizard-mode="sandbox"]').click(); document.querySelector('[data-wizard-begin]')?.click(); true`);
     await wait(() => evaluate('Boolean(document.querySelector(".career-wizard [name=firstName]"))'));
     const steps = await evaluate(`({ n: document.querySelectorAll('.career-wizard .wizard-chips li').length, step: document.querySelector('.career-wizard').dataset.step, gate: Boolean(document.querySelector('.wizard-mode-gate')) })`);
     assert.deepEqual(steps, { n: 6, step: '1', gate: false }, 'I sei passaggi del wizard sono invariati');
@@ -38,7 +45,7 @@ for (const language of ['it', 'en']) {
     await evaluate(`document.querySelector('[data-municipality-code="052032"]').click(); true`); await pause(300);
     await next(); await evaluate(`document.querySelector('[data-level="comunale"]').click(); true`); await pause(300);
     await next(); await next(); await next(); // party, advanced, summary
-    assert.ok(/Modalità libera|Free mode/.test(await evaluate(`document.querySelector('.summary-mode')?.textContent ?? ''`)), 'Il riepilogo dice la modalità');
+    assert.ok(/Classica Libera|Classic Free/.test(await evaluate(`document.querySelector('.summary-mode')?.textContent ?? ''`)), 'Il riepilogo dice la modalità');
     await evaluate(`document.querySelector('.wizard-footer [data-wizard-action="finish"]').click(); true`);
     await wait(() => evaluate('Boolean(document.querySelector(".page-wrap"))'), 30000);
     const mode = () => evaluate(`(async () => (await import('/src/core/store.js?v=${version}')).store.getState().career.gameMode)()`);

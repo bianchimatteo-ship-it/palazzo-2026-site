@@ -1,16 +1,18 @@
 // Public policy in the interface: designing a measure, its projected bill, the Government's desk,
 // the budget law and the state of the country's policy areas, security and accounts.
-import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261117-3';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261117-3';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261117-3';
-import { areaTable, budgetImpact, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261117-3';
-import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261117-3';
-import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261117-3';
-import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261117-3';
-import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261117-3';
-import { glyph } from './visuals.js?v=20261117-3';
-import { renderCabinetLife } from './cabinet-life-view.js?v=20261117-3';
-import { esc, stateBadge } from './charts.js?v=20261117-3';
+import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261207-2';
+import { createRadical, movementView, OUTCOMES, radicalView } from '../core/radical-change.js?v=20261207-2';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261207-2';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261207-2';
+import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261207-2';
+import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261207-2';
+import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261207-2';
+import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261207-2';
+import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261207-2';
+import { glyph } from './visuals.js?v=20261207-2';
+import { ring, ringRow, ringTone } from './rings.js?v=20261207-2';
+import { renderCabinetLife } from './cabinet-life-view.js?v=20261207-2';
+import { esc, stateBadge } from './charts.js?v=20261207-2';
 
 const numFormats = new Map();
 const num = (value, digits = 1) => { let nf = numFormats.get(digits); if (!nf) { nf = new Intl.NumberFormat('it-IT', { maximumFractionDigits: digits }); numFormats.set(digits, nf); } return nf.format(Number(value ?? 0)); };
@@ -35,23 +37,24 @@ export function policyFields(design = {}, { prefix = '' } = {}) {
   const current = measureDesign({ area: design.area ?? 'sanita', ...design }) ?? measureDesign({ area: 'sanita' });
   const spec = AREA_BY_ID[current.area];
   const areas = Object.entries(AREA_GROUPS).map(([group, label]) => `<optgroup label="${esc(label)}">${POLICY_AREAS.filter(item => item.group === group).map(item => option(item.id, item.label, item.id === current.area)).join('')}</optgroup>`).join('');
-  const instruments = Object.entries(INSTRUMENT_KINDS).map(([id, kind]) => `<label class="policy-choice ${current.instrument === id ? 'active' : ''}"><input type="radio" name="instrument" value="${id}" ${current.instrument === id ? 'checked' : ''} /><span><strong>${esc(spec.instruments[id])}</strong><small>${esc(kind.label)} · ${esc(kind.detail)}</small></span></label>`).join('');
+  const instruments = Object.entries(INSTRUMENT_KINDS).map(([id, kind]) => `<label class="policy-choice ${current.instrument === id ? 'active' : ''}"><input type="radio" name="instrument" value="${id}" ${current.instrument === id ? 'checked' : ''} /><span class="pc-text"><span class="pc-head"><strong class="pc-title">${esc(spec.instruments[id])}</strong><em class="pc-kind">${esc(kind.label)}</em></span><small class="pc-desc">${esc(kind.detail)}</small></span></label>`).join('');
   const financing = Object.entries(FINANCING).filter(([id]) => id !== 'ue' || spec.euFunds).map(([id, item]) => option(id, item.label, current.financing === id)).join('');
   const cuts = POLICY_AREAS.filter(item => item.id !== current.area).map(item => option(item.id, item.label, current.cutArea === item.id)).join('');
   const targets = spec.forcedTarget ? option(spec.forcedTarget, TERRITORIAL_TARGETS.find(item => item.id === spec.forcedTarget).label, true) : [...TERRITORIAL_TARGETS.map(item => option(item.id, item.label, current.target === item.id)), `<optgroup label="Una sola regione">${ITALIAN_REGIONS.map(name => option(name, name, current.target === name)).join('')}</optgroup>`].join('');
   const segments = [option('tutti', 'Tutti i cittadini', current.segment === 'tutti'), ...SEGMENTS.map(item => option(item.id, item.label, current.segment === item.id))].join('');
+  const step = (id, glyphName, title, hint, body) => `<section class="pf-step" data-pf-step="${id}"><h4 class="pf-title">${glyph(glyphName, 15)}<span>${title}</span><small>${hint}</small></h4>${body}</section>`;
   return `<div class="policy-fields" data-policy-fields${prefix ? ` data-prefix="${esc(prefix)}"` : ''}>
-    <label>Tema<select name="area" data-policy-area>${areas}</select></label>
-    <fieldset class="policy-instruments"><legend>Strumento</legend>${instruments}</fieldset>
-    <div class="policy-row">
+    ${step('tema', 'ballot', 'Tema e strumento', 'di che cosa si occupa e con quale leva', `<label>Tema<select name="area" data-policy-area>${areas}</select></label>
+    <fieldset class="policy-instruments"><legend>Strumento</legend>${instruments}</fieldset>`)}
+    ${step('portata', 'map', 'Portata e territorio', 'quanto è ampia e dove vale', `<div class="policy-row">
       <label>Portata<select name="intensity">${INTENSITY.map(item => option(item.level, item.label, current.intensity === item.level)).join('')}</select></label>
+      <label>Territorio<select name="target">${targets}</select></label>
+    </div>`)}
+    ${step('copertura', 'money', 'Copertura e destinatari', 'chi paga e chi ne beneficia', `<div class="policy-row">
       <label>Copertura<select name="financing" data-policy-financing>${financing}</select></label>
       <label ${current.financing === 'tagli' ? '' : 'hidden'} data-policy-cut>Settore da tagliare<select name="cutArea">${cuts}</select></label>
-    </div>
-    <div class="policy-row">
-      <label>Territorio<select name="target">${targets}</select></label>
       <label>Chi favorire<select name="segment">${segments}</select></label>
-    </div>
+    </div>`)}
   </div>`;
 }
 export function designFromForm(form) {
@@ -79,6 +82,7 @@ export function policyPreview(society, design) {
       <div class="preview-cost"><small>COSTO</small><strong>${num(p.billions)} mld</strong><span>${num(p.cost)} punti di margine</span></div>
       <div class="preview-cover ${p.covered ? 'good' : 'bad'}"><small>COPERTURA</small><strong>${p.covered ? 'Trovata' : 'Mancante'}</strong><span>${p.covered ? esc(FINANCING[p.design.financing].detail) : 'senza coperture gli effetti si riducono'}</span></div>
     </div>
+    <div class="preview-rings" aria-label="Costi, tempi e rischi in sintesi">${ring({ value: p.covered ? 100 : 20, display: p.covered ? 'Sì' : 'No', label: 'Copertura', size: 'sm', tone: p.covered ? 'good' : 'bad' })}${ring({ value: Math.min(100, Math.round(p.controversy * 100)), label: 'Polemica', sub: p.controversy >= 0.9 ? 'alta' : p.controversy >= 0.5 ? 'media' : 'bassa', size: 'sm', tone: p.controversy >= 0.9 ? 'bad' : p.controversy >= 0.5 ? 'warn' : 'good' })}${ring({ value: Math.min(100, Math.round(p.deficitAfter / EU_DEFICIT_LIMIT * 100)), display: `${num(p.deficitAfter, 1)}%`, label: 'Deficit', sub: `soglia ${num(EU_DEFICIT_LIMIT, 0)}%`, size: 'sm', tone: over ? 'bad' : p.deficitAfter / EU_DEFICIT_LIMIT > 0.85 ? 'warn' : 'good' })}${ring({ value: Math.min(100, Math.round(p.phaseIn / 20 * 100)), display: `${p.phaseIn}`, label: 'Tempi', sub: 'settimane a regime', size: 'sm', tone: 'neutral' })}</div>
     <ul class="preview-ba" aria-label="Prima e dopo la misura">
       ${beforeAfter('Margine di bilancio', num(finance.headroom, 0), num(p.headroomAfter, 0), p.headroomAfter - finance.headroom, true, 'punti di margine')}
       ${beforeAfter('Deficit', `${num(society.economy.deficit, 2)}%`, `${num(p.deficitAfter, 2)}%`, p.deficitAfter - society.economy.deficit, false, over ? 'oltre il 3%: rischio richiamo europeo' : 'entro la soglia europea', over)}
@@ -89,6 +93,7 @@ export function policyPreview(society, design) {
     ${security}
     <div class="preview-people"><div><span class="section-kicker">CHI CI GUADAGNA</span><ul>${people(p.winners, 'good')}</ul></div><div><span class="section-kicker">CHI CI PERDE</span><ul>${people(p.losers, 'bad')}</ul></div></div>
     <div class="preview-regions"><span>${glyph('map', 14)} Più beneficiate: ${best.map(([name, delta]) => `<b>${esc(name)}</b> ${signed(delta)}`).join(' · ')}</span><span>${glyph('map', 14)} Meno toccate: ${worst.map(([name, delta]) => `<b>${esc(name)}</b> ${signed(delta)}`).join(' · ')}</span></div>
+    <div class="preview-risks" data-policy-risks><span class="section-kicker">RISCHI E CONTROINDICAZIONI</span><ul>${[!p.covered ? 'Senza copertura gli effetti si riducono e il bilancio ne risente.' : '', over ? 'Il deficit supera il 3%: rischio di richiamo europeo e di tensione sullo spread.' : '', p.controversy >= 0.9 ? 'Misura molto divisiva: attesa forte opposizione e polemica nei sondaggi.' : p.controversy >= 0.5 ? 'Misura contestata da una parte dell’elettorato e dei gruppi.' : '', !p.lasting ? 'Gli effetti svaniscono in parte con il tempo: serve rinnovarla.' : '', p.satisfactionDelta < 0 ? 'La soddisfazione media dei cittadini scende a regime.' : '', worst.length && regions.at(-1)?.[1] < 0 ? `Alcune regioni ne risentono (${esc(worst[0][0])}).` : ''].filter(Boolean).map(text => `<li>${text}</li>`).join('') || '<li class="quiet">Nessun rischio rilevante per questa configurazione.</li>'}</ul></div>
     <p class="parliament-note">Copertura: ${esc(FINANCING[p.design.financing].detail)} · Polemica attesa ${p.controversy >= 0.9 ? 'alta' : p.controversy >= 0.5 ? 'media' : 'bassa'}. Stime della simulazione, non previsioni reali.</p>
   </div>`;
 }
@@ -128,6 +133,13 @@ export function planFromForm(form) {
     taxes: Number(data.get('taxes') ?? 0)
   };
 }
+// «Controlli e sanzioni» (the fight against evasion) in the budget law: what the chosen level yields, costs and risks, with the engine's own numbers (society-engine evasionReport).
+function evasionCard(society, level) {
+  if (!level) return '<p class="parliament-note" data-evasion-hint>Controlli e sanzioni invariati: alzando la leva compare qui cosa rendono, quanto costano e con quale rischio.</p>';
+  const r = evasionReport(society, level);
+  const row = (label, value, tone = '') => `<li><span>${esc(label)}</span><b class="${tone}">${value}</b></li>`;
+  return `<details class="margin-why evasion-card" data-evasion-card open><summary>Lotta all’evasione · ${esc(r.label)} <small>(livello ${r.level})</small></summary><ul class="margin-list">${row('Gettito atteso', `${signed(r.revenue, 2)} <small>di deficit in meno</small>`, 'good')}${row('Margine di bilancio', `${signed(r.marginGain, 1)}`, 'good')}${row('Probabilità che il recupero arrivi in ritardo o a metà', `${num(r.shortfallChance * 100, 0)}%`, 'bad')}${row('Se non arriva, il buco finisce in deficit', `${signed(r.shortfallCost, 2)}`, 'bad')}${row('Effetto netto atteso sul deficit', `${signed(r.expectedDeficit, 2)}`, r.expectedDeficit <= 0 ? 'good' : 'bad')}${row('Tempi di riscossione', `<small>circa</small> ${r.phaseInWeeks} <small>settimane</small>`)}${row('Costo dei controlli', `${num(r.adminCostFactor * 100, 0)}% <small>di una spesa ordinaria</small>`)}${row('Crescita', signed(r.growth, 3), 'bad')}${row('Imprese (umore)', signed(r.moods.imprese, 1), 'bad')}${row('Cittadini più fragili (umore)', signed(r.moods.fragili, 1), 'good')}${row('Giustizia e legalità (otto settimane)', signed(r.justice, 1), 'good')}</ul><small>Gettito incerto e lento: le imprese lo vivono come un peso. Una legge finanziata con il recupero dell’evasione impegna il ${num(r.lawFinancingShare * 100, 0)}% del margine che servirebbe in deficit. I tributi locali dipendono dai comuni e non sono in questa leva.</small></details>`;
+}
 export function budgetPreview(society, plan, parliament = null) {
   if (!society) return '';
   const b = budgetImpact(society, plan);
@@ -144,6 +156,8 @@ export function budgetPreview(society, plan, parliament = null) {
       ${beforeAfter('Margine per l’anno', num(society.publicFinance.headroom, 0), num(b.headroomAfter, 0), b.headroomAfter - society.publicFinance.headroom, true, 'spazio per nuove misure e opere')}
       ${ecoRow('crescita', b.economy.growth)}${ecoRow('prezzi', b.economy.inflation)}${ecoRow('disoccupazione', b.economy.unemployment)}
     </ul>
+    <details class="margin-why" data-margin-why><summary>Come si calcola il margine di questa manovra</summary><ul class="margin-list"><li><span>Spesa netta <small>(${signed(b.spending, 2)} × ${MARGIN_DOCS.perSpending})</small></span><b class="${b.spending > 0 ? 'bad' : 'good'}">${signed(-b.spending * MARGIN_DOCS.perSpending, 1)}</b></li><li><span>Gettito <small>(${signed(b.revenue, 2)} × ${MARGIN_DOCS.perRevenue})</small></span><b class="${b.revenue >= 0 ? 'good' : 'bad'}">${signed(b.revenue * MARGIN_DOCS.perRevenue, 1)}</b></li><li><span>Nuovo anno di bilancio</span><b class="good">${signed(MARGIN_DOCS.newYear, 1)}</b></li><li><span><strong>Margine dopo la manovra</strong> <small>(${num(society.publicFinance.headroom, 0)} oggi)</small></span><b>${num(b.headroomAfter, 0)}</b></li></ul><small>Il margine è lo spazio del bilancio pubblico, non la tesoreria del partito né i tuoi fondi personali.</small></details>
+    ${evasionCard(society, b.levers.sanzioni)}
     <div class="preview-people"><div><span class="section-kicker">PIÙ SODDISFATTI</span><ul>${b.winners.map(id => `<li class="good"><strong>${esc(label(id))}</strong><span>più risorse o meno oneri</span></li>`).join('') || '<li class="quiet">Nessuno in particolare</li>'}</ul></div><div><span class="section-kicker">PROTESTERANNO</span><ul>${b.losers.map(id => `<li class="bad"><strong>${esc(label(id))}</strong><span>tagli o più oneri</span></li>`).join('') || '<li class="quiet">Nessuno in particolare</li>'}</ul></div></div>
     ${parliament ? `<div class="preview-people"><div><span class="section-kicker">IN PARLAMENTO, A FAVORE</span><ul>${favour.map(item => `<li class="good"><strong>${esc(item.name)}</strong><span>${esc(item.reason)}</span></li>`).join('') || '<li class="quiet">Nessun gruppo particolarmente favorevole</li>'}</ul></div><div><span class="section-kicker">IN PARLAMENTO, CONTRARI</span><ul>${against.map(item => `<li class="bad"><strong>${esc(item.name)}</strong><span>${esc(item.reason)}</span></li>`).join('') || '<li class="quiet">Nessun gruppo particolarmente contrario</li>'}</ul></div></div>` : ''}
     <p class="parliament-note">Stime della simulazione, non previsioni reali: gli effetti arrivano settimana dopo settimana su aree, territori e cittadini.</p></div>`;
@@ -275,17 +289,125 @@ export function governmentGlance(state) {
   const budget = (government.budgetYear ?? 0) >= year ? ['stabile', `Bilancio ${year} approvato`] : budgetLaw ? ['rischio', `Bilancio ${year} all’esame delle Camere`] : ['rischio', `Bilancio ${year}: da presentare entro il 31 dicembre`];
   const decrees = (parliament.laws ?? []).filter(law => law.kind === 'decreto' && !['approved', 'rejected', 'lapsed'].includes(law.stage)).length;
   const side = !parliament.player?.groupId ? null : (government.coalitionGroupIds ?? []).includes(parliament.player.groupId) || (government.supportingGroupIds ?? []).includes(parliament.player.groupId) ? ['maggioranza', 'Il tuo gruppo è in maggioranza'] : ['opposizione', 'Il tuo gruppo è all’opposizione'];
-  const cell = (label, value, extra = '') => `<div class="gov-glance-cell"><small>${label}</small><strong>${value}</strong>${extra}</div>`;
+  // a cell of the control room: label, value, an optional bar (0–100, tone from the thresholds) and the badge; the bar only repeats a figure the engine already keeps
+  const bar = (value, kind = '') => Number.isFinite(Number(value)) ? `<span class="gov-bar ${kind}" role="img" aria-label="${Math.round(Number(value))}/100"><i style="width:${Math.max(0, Math.min(100, Number(value)))}%"></i></span>` : '';
+  const cell = (label, value, extra = '', meter = '') => `<div class="gov-glance-cell"><small>${label}</small><strong>${value}</strong>${meter}${extra}</div>`;
   const cells = [
     cell('Presidenza del Consiglio', premier ? 'Sei tu' : 'Governo guidato da altri', side ? stateBadge(side[0], side[1]) : stateBadge('solida', premier ? 'guida il governo' : 'osservi dall’esterno')),
-    cell('Stabilità', `${num(stability, 0)}<i>/100</i>`, stateBadge(stabilityKind, stabilityKind === 'crisi' ? 'in crisi' : stabilityKind === 'rischio' ? 'a rischio' : 'stabile')),
-    approval === null ? '' : cell('Gradimento nei sondaggi', `${String(approval).replace('.', ',')}%`),
-    mood === null || mood === undefined ? '' : cell('Maggioranza', `${num(mood, 0)}<i>/100</i>`, stateBadge(satisfactionKind(mood), `alleati ${satisfactionWord(mood)}`)),
-    commitments.length ? cell('Accordo di coalizione', `${count('mantenuto')} mantenuti · ${count('aperto')} aperti`, late ? stateBadge('rischio', `${late} in ritardo o traditi`) : stateBadge('stabile', 'nessun ritardo')) : '',
+    cell('Stabilità', `${num(stability, 0)}<i>/100</i>`, stateBadge(stabilityKind, stabilityKind === 'crisi' ? 'in crisi' : stabilityKind === 'rischio' ? 'a rischio' : 'stabile'), bar(stability, stabilityKind === 'crisi' ? 'bad' : stabilityKind === 'rischio' ? 'warn' : 'good')),
+    approval === null ? '' : cell('Gradimento nei sondaggi', `${String(approval).replace('.', ',')}%`, '', bar(approval, approval < 35 ? 'bad' : approval < 45 ? 'warn' : 'good')),
+    mood === null || mood === undefined ? '' : cell('Maggioranza', `${num(mood, 0)}<i>/100</i>`, stateBadge(satisfactionKind(mood), `alleati ${satisfactionWord(mood)}`), bar(mood, mood < 35 ? 'bad' : mood < 50 ? 'warn' : 'good')),
+    commitments.length ? cell('Accordo di coalizione', `${count('mantenuto')} mantenuti · ${count('aperto')} aperti`, late ? stateBadge('rischio', `${late} in ritardo o traditi`) : stateBadge('stabile', 'nessun ritardo'), bar(count('mantenuto') / commitments.length * 100, late ? 'warn' : 'good')) : '',
     cell('Agenda', government.program?.line ? esc(GOVERNMENT_LINES[government.program.line]?.label ?? '—') : premier ? 'da definire' : '—', premier && !government.program ? stateBadge('rischio', 'fissa il programma') : ''),
     cell('Scadenze', esc(budget[1]), `${stateBadge(budget[0], budget[0] === 'stabile' ? 'a posto' : 'in agenda')}${decrees ? ` ${stateBadge('rischio', `${decrees} ${decrees === 1 ? 'decreto' : 'decreti'} da convertire`)}` : ''}`)
   ].filter(Boolean).join('');
   return `<section class="gov-glance" aria-label="Il governo in breve"><div class="gov-glance-grid">${cells}</div></section>`;
+}
+// The page «Rivoluzione» (Istituzioni): the situation of the country, the conditions the engine asks for, what is missing, the chance and the risks, the command (the real radicalPromote of the store) and the history.
+// Everything is the simulation's, institutional and non-violent; an unknown value is «—», never a zero made up.
+
+// The movement («Il movimento»): found it, stage by stage, with requirements, costs, risks, progress, actions and decisions. Every figure comes from the engine's view; nothing is written here.
+const METER_RING = { support: 'Sostegno', organisation: 'Organizzazione', territory: 'Radicamento', alliances: 'Alleanze', institutions: 'Istituzioni', cohesion: 'Coesione' };
+function movementSection(state, mv) {
+  const known = value => Number.isFinite(value);
+  const cost = c => [c.capital ? `${c.capital} cap.` : '', c.funds ? `${num(c.funds, 0)} €` : ''].filter(Boolean).join(' · ') || 'gratis';
+  const fx = effects => Object.entries(effects).filter(([key]) => key !== 'progress').map(([key, value]) => `<span class="mv-fx ${((key === 'heat') ? value < 0 : value > 0) ? 'is-up' : 'is-down'}"><span>${esc(METER_RING[key] ?? 'Tensione')}</span> ${value > 0 ? '▲' : '▼'}${Math.abs(value)}</span>`).join('');
+  const legacy = mv.legacy?.length ? `<ul class="mv-legacy">${mv.legacy.map(item => `<li><b>${esc(item.label)}</b> <small>${esc(item.detail)}</small></li>`).join('')}</ul>` : '';
+  if (!mv.movement || mv.movement.result) {
+    const done = mv.movement?.result ? `<p class="parliament-note mv-last"><strong>${esc(OUTCOMES[mv.movement.result.outcome]?.label ?? '')}.</strong> ${esc(OUTCOMES[mv.movement.result.outcome]?.detail ?? '')}</p>` : '';
+    const missing = mv.checks.filter(item => !item.ok);
+    const cards = mv.manifestos.map((item, index) => `<label class="mv-manifesto"><input type="radio" name="mv-manifesto" value="${esc(item.id)}" ${index === 1 ? 'checked' : ''} ${mv.canFound ? '' : 'disabled'} /><span><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small></span></label>`).join('');
+    const why = mv.canFound ? '' : `<p class="mv-why" role="status">Non puoi ancora fondare il movimento: ${missing.map(item => `<b>${esc(item.label)}</b> <small>(${esc(item.detail)})</small>`).join(' · ')}</p>`;
+    return `<section class="hq-panel rev-section mv-found" data-movement-section><div class="home-section-heading"><div><span class="section-kicker">IL MOVIMENTO · UNA PARTITA DI MOLTE SETTIMANE</span><h3>Avvia la Rivoluzione: fonda il movimento</h3></div></div>
+      <p class="parliament-note">Otto tappe, dalla fondazione alla resa dei conti: organizzazione, territori, alleanze, mobilitazione non violenta, petizioni e iniziative, trattativa. Ogni azione costa capitale e fondi, cambia davvero lo stato del Paese e nessun esito è garantito. Costo di avvio: ${mv.startCost} punti di capitale.</p>
+      ${done}${legacy}<div class="mv-manifestos" role="radiogroup" aria-label="Manifesto del movimento">${cards}</div>
+      <label class="mv-name">Nome del movimento <input type="text" maxlength="48" data-movement-name placeholder="Movimento…" ${mv.canFound ? '' : 'disabled'} /></label>${why}
+      <button class="primary-button" data-movement-found ${mv.canFound ? '' : 'disabled aria-disabled="true"'}>Avvia la Rivoluzione <small>costa ${mv.startCost} capitale politico</small></button></section>`;
+  }
+  const m = mv.movement, ring2 = key => { const meter = mv.meters.find(item => item.key === key); return meter ? { value: meter.value, label: METER_RING[key], tone: ringTone(meter.value) } : null; };
+  const ladder = `<ol class="mv-ladder">${mv.stages.map((item, index) => `<li class="${item.done ? 'is-done' : item.current ? 'is-current' : ''}"><i>${item.done ? '✓' : index + 1}</i><span>${esc(item.label)}</span></li>`).join('')}</ol>`;
+  const heat = mv.meters.find(item => item.key === 'heat');
+  const prospect = mv.prospect;
+  const needs = mv.nextNeeds?.length ? `<p class="mv-needs">Per la tappa successiva servono: ${mv.nextNeeds.map(item => `<b>${esc(item.label)}</b> ${item.now}/${item.min}`).join(' · ')}</p>` : '';
+  const blocked = mv.blocked?.length ? `<p class="mv-why" role="status">La tappa è piena ma non si può proseguire: ${mv.blocked.map(item => `<b>${esc(item.label)}</b> ${item.now}/${item.min}`).join(' · ')}</p>` : '';
+  const pending = mv.pending ? `<div class="mv-pending" role="alert"><span class="section-kicker">DECISIONE · ${mv.pending.left ? `ancora ${mv.pending.left} sett.` : 'ultima settimana'}</span><h4>${esc(mv.pending.label)}</h4><p>${esc(mv.pending.detail)}</p><div class="mv-options">${mv.pending.options.map(option => `<button class="secondary-button" data-movement-decide="${esc(option.id)}"><strong>${esc(option.label)}</strong><small>${esc(option.detail)}</small></button>`).join('')}</div></div>` : '';
+  const actions = m.stage === 'esito' ? '<p class="parliament-note">Tutto è pronto: il Paese dice la sua. L’esito arriva con la chiusura della settimana.</p>' : `<div class="mv-actions">${mv.actions.map(item => `<article class="mv-action ${item.available ? '' : 'is-locked'}"><header><strong>${esc(item.label)}</strong><em>${esc(cost(item.cost))}</em></header><p>${esc(item.detail)}</p><div class="mv-fxs">${fx(item.effects)}</div><footer><small>Rischio di intoppo ${Math.round(item.risk * 100)}%</small><button class="${item.available ? 'primary-button' : 'secondary-button'}" data-movement-act="${esc(item.id)}" ${item.available ? '' : 'disabled aria-disabled="true"'}>Agisci</button></footer>${item.available ? '' : `<small class="mv-why">${esc(item.reason)}</small>`}</article>`).join('')}</div>`;
+  const log = (m.log ?? []).slice(0, 8).map(item => `<li><time>S${item.week}</time><span>${esc(item.text)}</span></li>`).join('');
+  return `<section class="hq-panel rev-section mv-run" data-movement-section data-movement-stage="${esc(m.stage)}"><div class="home-section-heading"><div><span class="section-kicker">IL MOVIMENTO · TAPPA ${mv.stage.index} DI 8</span><h3>${esc(m.name)}</h3></div>${stateBadge(prospect.band === 'favorevole' ? 'solida' : prospect.band === 'incerto' ? 'stabile' : 'rischio', `Prospettiva ${prospect.band}`)}</div>
+    ${ladder}
+    ${ringRow(['support', 'organisation', 'territory', 'alliances', 'institutions', 'cohesion'].map(ring2).filter(Boolean), { label: 'Stato del movimento' })}
+    <div class="mv-heat"><small>Tensione e rischio di degenerazione</small>${meterBar(heat?.value ?? 0, (heat?.value ?? 0) >= 60 ? 'danger' : '')}<b>${heat?.value ?? 0}/100</b></div>
+    <div class="mv-stage"><h4>${esc(mv.stage.label)}</h4><p>${esc(mv.stage.detail)}</p><div class="mv-progress"><small>Avanzamento della tappa</small>${meterBar(m.progress, m.progress >= 99 ? 'good' : '')}<b>${Math.round(m.progress)}%</b></div>${needs}${blocked}</div>
+    ${pending}${actions}
+    <p class="parliament-note">Azioni questa settimana: ${mv.actedThisWeek} su 2. Il movimento avanza anche da solo, più lentamente; ogni settimana il Paese, i sondaggi e il partito ne risentono.</p>
+    ${log ? `<details class="rev-fold" open><summary>Diario del movimento</summary><ul class="rev-history">${log}</ul></details>` : ''}${legacy}</section>`;
+}
+export function renderRevolutionPage(state) {
+  if (!state.game) return '<section class="hq-panel"><p class="quiet-copy">Crea una carriera per vedere la situazione del Paese.</p></section>';
+  const stats = Object.fromEntries((state.dataset?.statistics ?? []).filter(item => item.subjectId === state.career?.playerId).map(item => [item.metric, item.value]));
+  const popularity = Number.isFinite(stats.popularity) ? stats.popularity : 0;
+  const radical = state.radical ?? createRadical({ date: state.clock?.currentDate, week: state.game.week.index });
+  const view = radicalView(radical, { week: state.game.week.index, popularity, partySupport: state.game.party?.support ?? null, capital: state.game.resources?.politicalCapital ?? 0, stability: state.parliament?.government?.stability ?? 50 });
+  const mvView = movementView(radical, { week: state.game.week.index, popularity, partySupport: state.game.party?.support ?? null, capital: state.game.resources?.politicalCapital ?? 0, funds: state.game.resources?.funds ?? 0 });
+  const society = state.society ?? null;
+  const known = value => Number.isFinite(value);
+  const stability = state.parliament?.government?.stability;
+  const support = state.game.party?.support;
+  const rings = ringRow([
+    { value: view.pressure, label: 'Tensione', sub: view.level, tone: ringTone(view.pressure, { invert: true, good: 45, bad: 65 }) },
+    { value: view.legitimacy, label: 'Legittimità', tone: ringTone(view.legitimacy) },
+    known(society?.satisfaction) ? { value: society.satisfaction, label: 'Umore', tone: ringTone(society.satisfaction) } : { value: NaN, label: 'Umore' },
+    known(society?.trust) ? { value: society.trust, label: 'Fiducia', tone: ringTone(society.trust) } : { value: NaN, label: 'Fiducia' },
+    known(stability) ? { value: stability, label: 'Governo', sub: 'stabilità', tone: ringTone(stability) } : { value: NaN, label: 'Governo', sub: 'stabilità' },
+    { value: popularity, label: 'Popolarità', sub: 'tua', tone: ringTone(popularity) },
+    known(support) ? { value: support, label: 'Partito', sub: 'sostegno', tone: ringTone(support) } : { value: NaN, label: 'Partito', sub: 'sostegno' }
+  ], { label: 'Situazione del Paese' });
+  const economy = society?.economy ?? {};
+  const kpi = (label, value, unit = '') => `<div class="rev-kpi"><small>${esc(label)}</small><strong>${known(value) ? `${num(value, 1)}${unit}` : '—'}</strong></div>`;
+  const checks = view.promote?.checks ?? [];
+  const missing = checks.filter(item => !item.ok);
+  const rows = checks.map(item => `<li class="${item.ok ? 'is-ok' : 'is-no'}"><span class="rev-mark" aria-hidden="true">${item.ok ? '✓' : '✗'}</span><div><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small></div><em>${item.ok ? 'soddisfatta' : 'manca'}</em></li>`).join('');
+  const done = checks.length - missing.length;
+  const crisis = view.episode?.phase === 'crisi';
+  const available = Boolean(view.promote?.available) && !crisis;
+  const reason = crisis ? 'È aperta una crisi costituzionale: rispondi prima a quella (nel pannello qui sotto).' : missing.length ? 'Il comando resta bloccato finché mancano queste condizioni:' : 'Tutte le condizioni sono soddisfatte.';
+  const missingList = !crisis && missing.length ? `<ul class="rev-missing">${missing.map(item => `<li><b>${esc(item.label)}</b> <small>${esc(item.detail)}</small></li>`).join('')}</ul>` : '';
+  const effect = id => { const e = view.promote?.effects?.[id] ?? {}; const names = { reputation: 'reputazione', influence: 'influenza', popularity: 'popolarità', notoriety: 'notorietà' }; return Object.entries(e).map(([key, value]) => `${names[key] ?? key} ${value > 0 ? '+' : ''}${value}`).join(', '); };
+  const outcomeList = ['transizione-costituzionale', 'elezioni-anticipate', 'cambio-di-regime', 'mobilitazione-fallita'].map(id => { const item = OUTCOMES[id]; return item ? `<li class="${item.tone === 'good' ? 'is-good' : item.tone === 'bad' ? 'is-bad' : ''}"><strong>${esc(item.label)}</strong><small>${esc(item.detail)}${effect(id) ? ` <i>Effetti sul tuo percorso: ${esc(effect(id))}.</i>` : ''}</small></li>` : ''; }).join('');
+  const history = (view.history ?? []).slice().reverse().slice(0, 10).map(item => `<li><time>${esc(item.date ?? '')}</time><span>${esc(item.text)}</span></li>`).join('');
+  const chance = view.promote?.chance;
+  const command = `<div class="rev-command ${available ? 'is-ready' : 'is-locked'}"><div class="rev-chance"><small>Probabilità stimata di riuscita</small><strong>${known(chance) ? `${num(chance, 0)}%` : '—'}</strong><span class="gov-bar ${available ? 'good' : 'warn'}" role="img" aria-label="${known(chance) ? Math.round(chance) : 0}%"><i style="width:${known(chance) ? Math.max(0, Math.min(100, chance)) : 0}%"></i></span><small>${available ? 'Mai certa: il tetto è il sessantacinque per cento.' : 'Valore se le condizioni fossero soddisfatte oggi.'}</small></div><div class="rev-go"><button type="button" class="primary-button" data-radical-promote ${available ? '' : 'disabled aria-disabled="true"'}>Tentativo diretto di cambio radicale <small>costa ${view.promote?.rules?.capital ?? 6} capitale politico</small></button><p class="rev-why ${available ? 'is-ok' : ''}">${esc(reason)}</p>${missingList}<small class="rev-bar-label">Condizioni soddisfatte: ${done}/${checks.length}</small><span class="gov-bar ${missing.length ? 'warn' : 'good'}" role="img" aria-label="${done}/${checks.length}"><i style="width:${checks.length ? Math.round(done / checks.length * 100) : 0}%"></i></span></div></div>`;
+  return `<div class="rev-page" data-revolution-page>
+    <section class="hq-panel rev-hero"><div class="home-section-heading"><div><span class="section-kicker">ISTITUZIONI · SIMULAZIONE NON VIOLENTA</span><h2>Rivoluzione</h2></div>${stateBadge(view.pressure >= 80 ? 'crisi' : view.hot ? 'rischio' : 'stabile', `tensione ${esc(view.level)}`)}</div>
+      <p class="parliament-note">Una strada solo politica e istituzionale: mobilitazione civile, un fronte che ti segue e una fase costituente. Non è mai un vantaggio garantito: se fallisce perdi capitale politico, reputazione e popolarità; se riesce il Paese entra in una transizione lunga e incerta.</p>
+      ${rings}
+      <div class="rev-kpis">${kpi('Disoccupazione', economy.unemployment, '%')}${kpi('Inflazione', economy.inflation, '%')}${kpi('Crescita', economy.growth, '%')}${kpi('Capitale politico', state.game.resources?.politicalCapital)}${kpi('Settimane di tensione alta', view.hotWeeks)}</div></section>
+    ${movementSection(state, mvView)}
+    <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">REQUISITI</span><h3>Che cosa chiede il motore</h3></div></div><ul class="rev-checks">${rows}</ul></section>
+    <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">SCORCIATOIA · NON AVVIA IL MOVIMENTO</span><h3>Tentativo diretto di cambio radicale (azione distinta dal movimento)</h3></div></div>${command}</section>
+    <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">RISCHI E CONSEGUENZE</span><h3>Che cosa può succedere</h3></div></div><ul class="rev-outcomes">${outcomeList}</ul></section>
+    ${radicalPanel(state, { promote: false })}
+    <section class="hq-panel rev-section"><div class="home-section-heading"><div><span class="section-kicker">CRONOLOGIA</span><h3>Gli episodi passati</h3></div></div>${history ? `<ul class="rev-history">${history}</ul>` : '<p class="quiet-copy">Nessun episodio finora: la tensione non ha mai aperto una crisi di sistema.</p>'}</section>
+  </div>`;
+}
+// The edge of the system: how hard the country is pushed and, when a rare crisis opens, what the Prime Minister or the President can answer (every answer has a price). All of it is simulated.
+export function radicalPanel(state, { promote = true } = {}) {
+  if (!state.game) return '';
+  const popularity = (state.dataset?.statistics ?? []).find(item => item.subjectId === state.career?.playerId && item.metric === 'popularity')?.value ?? 0;
+  const view = radicalView(state.radical, { week: state.game.week.index, popularity, partySupport: state.game.party?.support ?? null, capital: state.game.resources?.politicalCapital ?? 0, stability: state.parliament?.government?.stability ?? 50 });
+  if (!view) return '';
+  const government = state.parliament?.government;
+  const decides = government?.primeMinister === 'player' || state.presidency?.incumbent?.kind === 'giocatore';
+  const episode = view.episode;
+  const tone = view.pressure >= 80 ? 'bad' : view.hot ? 'warn' : view.pressure >= 45 ? 'warn' : 'good';
+  const last = view.history.at(-1);
+  const phase = episode ? (episode.phase === 'scioperi' ? 'Scioperi generali in corso' : 'Crisi costituzionale: serve una risposta') : null;
+  const answers = view.answers.map(item => `<li><button type="button" class="${decides ? 'secondary-button' : 'ghost-button'}" data-radical-answer="${esc(item.id)}" ${decides ? '' : 'disabled'}>${esc(item.label)}</button><small>${esc(item.detail)} <i>Costo: ${item.cost ? `${item.cost} capitale politico` : 'nessuno'}.</i></small></li>`).join('');
+  return `<section class="radical-panel" data-radical aria-label="Tenuta del sistema"><div class="radical-head"><div><span class="section-kicker">TENUTA DEL SISTEMA · SIMULAZIONE</span><h3>${phase ? esc(phase) : 'Il Paese regge'}</h3></div>${stateBadge(tone === 'bad' ? 'crisi' : tone === 'warn' ? 'rischio' : 'stabile', `pressione ${esc(view.level)}`)}</div>
+    <div class="radical-meters"><div class="gov-glance-cell"><small>Pressione sul sistema</small><strong>${num(view.pressure, 0)}<i>/100</i></strong><span class="gov-bar ${tone}" role="img" aria-label="${Math.round(view.pressure)}/100"><i style="width:${Math.max(0, Math.min(100, view.pressure))}%"></i></span></div><div class="gov-glance-cell"><small>Legittimità delle istituzioni</small><strong>${num(view.legitimacy, 0)}<i>/100</i></strong><span class="gov-bar ${view.legitimacy < 35 ? 'bad' : view.legitimacy < 50 ? 'warn' : 'good'}" role="img" aria-label="${Math.round(view.legitimacy)}/100"><i style="width:${Math.max(0, Math.min(100, view.legitimacy))}%"></i></span></div><div class="gov-glance-cell"><small>Settimane di tensione alta</small><strong>${num(view.hotWeeks, 0)}<i>/${view.rules.hotWeeks}</i></strong></div></div>
+    ${episode?.phase === 'crisi' ? `<p class="parliament-note">${decides ? 'Tocca a te rispondere: ogni strada ha un prezzo e nessuna garantisce il risultato. Se aspetti troppo, la crisi si chiude da sola e quasi mai bene.' : 'La risposta spetta al Presidente del Consiglio o al Presidente della Repubblica: se nessuno risponde, la crisi si chiude da sola.'}</p><ul class="radical-answers">${answers}</ul>` : `<p class="parliament-note">${episode ? 'Gli scioperi stanno mettendo alla prova il governo: se la tensione non cala, si apre la crisi costituzionale.' : 'La pressione sale con il malumore dei cittadini, la sfiducia, la disoccupazione, i prezzi e un governo debole. Un episodio di rottura è raro e dura mesi: non conviene mai cercarlo.'}</p>`}
+    ${promote && view.promote && !episode?.phase?.startsWith('crisi') ? `<details class="radical-promote" data-radical-promote-box><summary>Promuovere un cambio radicale (scelta tua)</summary><p class="parliament-note">Una strada non violenta e istituzionale: mobilitazione civile, un fronte politico e una fase costituente. Non è mai un vantaggio garantito: se fallisce perdi capitale politico, reputazione e popolarità; se riesce il Paese entra in una transizione lunga e incerta, e un cambio di regime lascia anni di instabilità.</p><ul class="radical-checks">${view.promote.checks.map(item => `<li class="${item.ok ? 'is-ok' : 'is-no'}"><span aria-hidden="true">${item.ok ? '✓' : '✗'}</span> <strong>${esc(item.label)}</strong> <small>${esc(item.detail)}</small></li>`).join('')}</ul><button type="button" class="secondary-button" data-radical-promote ${view.promote.available ? '' : 'disabled'}>Promuovi il cambio radicale <small>costa ${view.promote.rules.capital} capitale politico</small></button></details>` : ''}
+    ${promote ? '<button type="button" class="text-link" data-nav="rivoluzione">Apri la pagina Rivoluzione</button>' : ''}${last ? `<small class="radical-last">Ultimo episodio: ${esc(last.text)}</small>` : ''}</section>`;
 }
 export function accordPanel(state) {
   const parliament = state.parliament;
@@ -395,7 +517,7 @@ export function governmentDesk(state, extras = {}) {
     ${govSectionOpen('provvedimenti', 'Disegni di legge, decreti, revisione della spesa e tavoli con le parti sociali.')}    <div class="pm-grid">${government.status === 'active' ? reviewPanel(state, government) : `<p class="parliament-note" data-review-locked role="status">${glyph('alert', 14)} La revisione della spesa si decide con un governo pienamente in carica: oggi il governo è in crisi (il motore la rifiuterebbe).</p>`}${tablePanel(state, government)}</div>
     ${pmFold('gov-measure', 'law', 'Nuovo provvedimento del governo', `disegno di legge ${PARLIAMENT_TIME_COSTS.governmentBill} giorni · ${GOVERNMENT_CAPITAL_COSTS.governmentBill} cap. · decreto ${PARLIAMENT_TIME_COSTS.decree} giorni · ${GOVERNMENT_CAPITAL_COSTS.decree} cap. · decreti in attesa ${decrees.length}/2`, `<p class="parliament-note">Disegno di legge: segue l’iter completo alle Camere (almeno 5 settimane). Decreto-legge: in vigore subito, solo con un’emergenza aperta${emergencies.length || issues.length ? ` (oggi: ${[...new Set([...emergencies, ...issues])].slice(0, 5).map(esc).join(', ')})` : ' (oggi nessuna)'}, da convertire entro 60 giorni o decade. Decreti in attesa: ${decrees.length}/2.</p><form data-policy-form data-policy-mode="government" class="policy-form"><label>Titolo<input name="title" maxlength="90" placeholder="Lascia vuoto per usare il nome dello strumento" /></label>${policyFields({ area: program?.priorities?.[0] ?? 'sanita' })}<div data-policy-preview>${policyPreview(society, measureDesign({ area: program?.priorities?.[0] ?? 'sanita' }))}</div><div class="policy-submit"><button class="primary-button" type="submit" name="submitKind" value="bill">Disegno di legge del governo · 2 giorni · 3 cap.</button><button class="secondary-button" type="submit" name="submitKind" value="decree">Decreto-legge · 2 giorni · 5 cap.</button></div></form>`)}
     ${extras.dossier ?? ''}${govSectionClose}
-    ${govSectionOpen('bilancio', 'La legge di bilancio, i margini di spesa e i fondi europei.')}    ${pmFold('gov-budget', 'money', `Legge di bilancio ${year}`, (government.budgetYear ?? 0) >= year ? 'approvata' : budgetLaw ? 'all’esame delle Camere' : `da presentare entro il 31 dicembre · ${PARLIAMENT_TIME_COSTS.budget} giorni · ${GOVERNMENT_CAPITAL_COSTS.budget} cap.`, `${budgetStatus}${!budgetLaw && (government.budgetYear ?? 0) < year ? `<form data-budget-form class="budget-form">${budgetFields({})}<div data-budget-preview>${budgetPreview(society, {}, parliament)}</div><button class="primary-button" type="submit">Presenta la manovra · 2 giorni · 4 cap.</button><small class="parliament-note">Senza approvazione entro il 31 dicembre scatta l’esercizio provvisorio: spesa congelata, spread in aumento, stabilità in calo.</small></form>` : ''}`)}
+    ${govSectionOpen('bilancio', 'La legge di bilancio, i margini di spesa e i fondi europei.')}    ${pmFold('gov-budget', 'money', `Legge di bilancio ${year}`, (government.budgetYear ?? 0) >= year ? 'approvata' : budgetLaw ? 'all’esame delle Camere' : `da presentare entro il 31 dicembre · ${PARLIAMENT_TIME_COSTS.budget} giorni · ${GOVERNMENT_CAPITAL_COSTS.budget} cap.`, `${budgetStatus}${!budgetLaw && (government.budgetYear ?? 0) < year ? `<form data-budget-form class="budget-form">${budgetFields({})}<div data-budget-preview>${budgetPreview(society, {}, parliament)}</div><button class="primary-button cta-hero" type="submit">Presenta la manovra · 2 giorni · 4 cap.</button><small class="parliament-note">Senza approvazione entro il 31 dicembre scatta l’esercizio provvisorio: spesa congelata, spread in aumento, stabilità in calo.</small></form>` : ''}`)}
     ${euPanel(state)}${govSectionClose}
     ${govSectionOpen('avanzamento', 'Le opere in corso e ciò che rischia di fermarsi.')}${projectsPanel(state)}${govSectionClose}
   </section>`;
@@ -428,7 +550,16 @@ export function lawContent(law, parliament, state) {
     premier && law.origin === 'governo' && ['amendments', 'final-vote'].includes(law.stage) && !law.confidence ? `<button class="secondary-button" data-law-confidence="${esc(law.id)}">Poni la questione di fiducia · 4 cap.</button>` : '',
     open && law.stage !== 'proposal' && law.kind !== 'decreto' ? `<button class="text-link" data-law-withdraw="${esc(law.id)}">Ritira la proposta</button>` : ''
   ].filter(Boolean).join('');
-  return `<div class="law-content">${content}<div class="law-status-line">${status}</div>${demands ? `<div class="law-demands">${demands}</div>` : ''}${edits}${extra ? `<div class="law-extra">${extra}</div>` : ''}</div>`;
+  // «Cosa cambierebbe»: before the vote, what the measure does in practice (the same projection the Government desk uses: cost, cover, deficit, who gains and who loses, regions), and what the two outcomes mean.
+  let changes = '';
+  if (open && spec && policy && state.society && law.kind !== 'manovra') {
+    try {
+      const preview = policyPreview(state.society, policy);
+      const area = spec.label.toLowerCase();
+      changes = preview ? `<details class="law-changes" data-law-changes open><summary><strong>Cosa cambierebbe</strong> <small>effetti concreti prima del voto</small></summary>${preview}<div class="law-outcomes"><p><b>Se viene approvata:</b> entra in vigore e produce gli effetti qui sopra, a regime nelle settimane indicate; il costo pesa sul bilancio e sul deficit.</p><p><b>Se viene bocciata o decade:</b> non cambia nulla per i cittadini; il problema in materia di ${esc(area)} resta com’è e la questione può tornare in Parlamento più avanti.</p></div></details>` : '';
+    } catch { changes = ''; }
+  }
+  return `<div class="law-content">${content}${changes}<div class="law-status-line">${status}</div>${demands ? `<div class="law-demands">${demands}</div>` : ''}${edits}${extra ? `<div class="law-extra">${extra}</div>` : ''}</div>`;
 }
 
 // ---------- the country: areas, security, accounts ----------

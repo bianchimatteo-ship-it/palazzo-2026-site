@@ -1,6 +1,6 @@
-import { SUPPORTERS, TRANSFERS, TREASURY_OPERATIONS, TREASURY_OPERATIONS_KEPT } from '../data/simulation/finance-rules.js?v=20261117-3';
-import { treasuryBook } from './organization-engine.js?v=20261117-3';
-import { BUDGET_LINES, DEBT_CRISIS_THRESHOLD, DEBT_WEEKLY_INTEREST, ELECTION_FUND_MATCH, FINANCE_CATEGORIES, FINANCE_SHOCKS, HISTORY_WEEKS, INVESTMENTS, LEDGER_SIZE, RESERVE, RESERVE_BEFORE_REPAYING, ROLE_COST_SHARE } from '../data/simulation/finance-rules.js?v=20261117-3';
+import { SUPPORTERS, TRANSFERS, TREASURY_OPERATIONS, TREASURY_OPERATIONS_KEPT } from '../data/simulation/finance-rules.js?v=20261207-2';
+import { treasuryBook } from './organization-engine.js?v=20261207-2';
+import { BUDGET_LINES, DEBT_CRISIS_THRESHOLD, DEBT_WEEKLY_INTEREST, ELECTION_FUND_MATCH, FINANCE_CATEGORIES, FINANCE_SHOCKS, HISTORY_WEEKS, INVESTMENTS, LEDGER_SIZE, RESERVE, RESERVE_BEFORE_REPAYING, ROLE_COST_SHARE } from '../data/simulation/finance-rules.js?v=20261207-2';
 
 const SIM = 'simulation';
 const blankPeriod = () => ({ income: 0, expense: 0, byCategory: {} });
@@ -227,6 +227,50 @@ export function financeOutlook(game) {
 }
 export { BUDGET_LINES, FINANCE_CATEGORIES, INVESTMENTS, RESERVE, TREASURY_OPERATIONS };
 
+// ---------- the forecast and the advice (what the page shows to help the player: all from the real state of the money) ----------
+const expectedOf = (spec, notoriety = 30) => {
+  const factor = spec.scale === 'notoriety' ? 0.5 + Math.max(0, notoriety) / 60 : 1;
+  const key = spec.outcomes.some(item => item.income) ? 'income' : 'members';
+  const value = spec.outcomes.reduce((sum, item) => sum + item.chance * ((item[key]?.[0] ?? 0) + (item[key]?.[1] ?? 0)) / 2, 0) * factor;
+  return Math.round(key === 'members' ? value * (spec.incomePerMember ?? 0) : value);
+};
+// The next weeks: the cash if nothing changes (the average week of income and expense) plus what the operations in progress are expected to bring when they fall due. `weeks` points, the first is now.
+export function financeForecast(game, weeks = 12, { notoriety = 30 } = {}) {
+  const finance = game.finance ?? createFinance();
+  const outlook = financeOutlook(game);
+  const week0 = game.week?.index ?? 1;
+  let balance = game.resources?.funds ?? 0;
+  const points = [{ week: week0, balance, expected: 0 }];
+  for (let i = 1; i <= weeks; i++) {
+    const week = week0 + i;
+    const due = (finance.operations ?? []).filter(item => item.status === 'in-corso' && item.dueWeek === week).reduce((sum, item) => sum + expectedOf(treasuryOperation(item.opId) ?? { outcomes: [] }, notoriety), 0);
+    balance += outlook.net + due;
+    points.push({ week, balance: Math.round(balance), expected: due });
+  }
+  return { points, net: outlook.net, runway: outlook.runway, floor: Math.min(...points.map(item => item.balance)) };
+}
+// Suggestions from the real numbers: the runway, the reserve, the debt and its interest, the heaviest recurring costs, the activities that could pay for themselves.
+export function financeAdvice(game, { notoriety = 30, limit = 6 } = {}) {
+  const finance = game.finance ?? createFinance();
+  const outlook = financeOutlook(game);
+  const funds = game.resources?.funds ?? 0;
+  const out = [];
+  const forecast = financeForecast(game, 12, { notoriety });
+  if (finance.debt > 0) out.push({ kind: 'debito', tone: 'warn', text: `Hai un debito di ${Math.round(finance.debt)} € che costa circa ${Math.round(finance.debt * DEBT_WEEKLY_INTEREST)} € a settimana di interessi: riducilo prima di aprire nuove spese ricorrenti.` });
+  if (outlook.net < 0 && outlook.runway !== null) out.push({ kind: 'cassa', tone: 'warn', text: `Spendi in media ${Math.abs(outlook.net)} € a settimana più di quanto incassi: la cassa (con la riserva) regge circa ${outlook.runway} settimane. Alleggerisci una voce ricorrente o avvia un’attività che incassa.` });
+  else if (forecast.floor < 0) out.push({ kind: 'cassa', tone: 'warn', text: `Se non cambia nulla, tra ${forecast.points.findIndex(item => item.balance < 0)} settimane la cassa va sotto zero.` });
+  if ((finance.reserve ?? 0) < RESERVE.min && funds >= RESERVE.deposits[0] * 2) out.push({ kind: 'riserva', tone: 'info', text: `La riserva è a ${Math.round(finance.reserve ?? 0)} € (minimo consigliato ${RESERVE.min} €): un deposito di ${RESERVE.deposits[0]} € assorbe gli imprevisti senza finire in debito.` });
+  const heavy = BUDGET_LINES.map(line => ({ line, cost: line.levels[finance.budget?.[line.id] ?? 0]?.cost ?? 0 })).filter(item => item.cost > 0).sort((a, b) => b.cost - a.cost)[0];
+  if (heavy && outlook.income > 0 && heavy.cost > outlook.income * 0.35) out.push({ kind: 'spese', tone: 'info', text: `«${heavy.line.label}» pesa ${heavy.cost} € a settimana, più di un terzo delle entrate medie (${outlook.income} €): scendere di un livello libera risorse.` });
+  const running = new Set((finance.operations ?? []).filter(item => item.status === 'in-corso').map(item => item.opId));
+  const options = TREASURY_OPERATIONS.filter(spec => !running.has(spec.id) && !operationProblem(game, spec, { notoriety }) && spec.cost.funds <= funds * 0.5)
+    .map(spec => ({ spec, expected: expectedOf(spec, notoriety) })).filter(item => item.expected > item.spec.cost.funds * 1.2).sort((a, b) => (b.expected - b.spec.cost.funds) - (a.expected - a.spec.cost.funds));
+  if (options[0]) out.push({ kind: 'attivita', tone: 'good', text: `«${options[0].spec.label}» costa ${options[0].spec.cost.funds} € e in media ne porta circa ${options[0].expected} € (esito entro ${options[0].spec.weeks} settimane, non garantito).`, id: options[0].spec.id });
+  if (outlook.net > 150 && funds > 3000 && !(finance.assets ?? []).length) out.push({ kind: 'investimento', tone: 'good', text: `Incassi più di quanto spendi (${outlook.net} € a settimana): un investimento duraturo (sede, piattaforma, attrezzature) dà un ritorno nel tempo.` });
+  if (!out.length) out.push({ kind: 'ok', tone: 'good', text: 'I conti sono in ordine: cassa, riserva e debiti non richiedono interventi.' });
+  return out.slice(0, limit);
+}
+
 // ---------- treasury operations: cost now, outcome later, benefit not guaranteed ----------
 export const treasuryOperation = id => TREASURY_OPERATIONS.find(item => item.id === id) ?? null;
 // The range of what an operation can bring, for the screen that asks the player (the outcome itself is drawn only when it falls due).
@@ -236,17 +280,26 @@ export function operationRange(spec, notoriety = 30) {
   const low = Math.round(Math.min(...spec.outcomes.map(item => item[key][0])) * factor), high = Math.round(Math.max(...spec.outcomes.map(item => item[key][1])) * factor);
   return { key, low, high };
 }
+// What an operation can do to the standing (the best outcome), for the screen: `{ notoriety: 2, popularity: 0.6 }`.
+export function operationStanding(spec) {
+  const best = {};
+  for (const outcome of spec.outcomes) for (const [key, value] of Object.entries({ ...(outcome.tone !== 'warn' ? spec.effects?.stats ?? {} : {}), ...(outcome.stats ?? {}) })) if (value > (best[key] ?? 0)) best[key] = value;
+  return best;
+}
 // Why an operation cannot be started now (null when it can): it needs a party, or an indemnity below the limit that is compatible with the work it stands for.
-export function operationProblem(game, spec) {
+export function operationProblem(game, spec, { notoriety = null } = {}) {
   if (spec.requiresParty && !game.party?.org) return 'Serve un partito: questa operazione è del partito.';
+  // the requirements of the newer activities: how well known the politician is, an asset that must be owned
+  if (Number.isFinite(spec.requires?.notoriety) && Number.isFinite(notoriety) && notoriety < spec.requires.notoriety) return `Serve una notorietà di almeno ${spec.requires.notoriety} (oggi ${Math.round(notoriety)}): ti devono conoscere perché funzioni.`;
+  if (spec.requires?.asset && !owns(game.finance, spec.requires.asset)) return `Serve prima: ${INVESTMENTS.find(item => item.id === spec.requires.asset)?.label ?? spec.requires.asset}.`;
   if (Number.isFinite(spec.maxIndemnity) && (game.finance?.indemnity ?? 0) > spec.maxIndemnity) return `Non è compatibile con l’indennità della tua carica attuale (oltre ${spec.maxIndemnity} € a settimana).`;
   return null;
 }
 // Starts it: the player pays (the caller charges days and funds), the operation is recorded as in progress with the week it falls due.
-export function beginOperation(game, id, { week, date }) {
+export function beginOperation(game, id, { week, date, notoriety = null }) {
   const spec = treasuryOperation(id);
   if (!spec) throw new Error('Operazione di tesoreria non riconosciuta.');
-  const problem = operationProblem(game, spec);
+  const problem = operationProblem(game, spec, { notoriety });
   if (problem) throw new Error(problem);
   game.finance ??= createFinance({ week, date, funds: game.resources.funds });
   game.finance.operations ??= [];
@@ -271,7 +324,8 @@ export function settleOperations(game, { week, date, rand, notoriety = 30 }) {
     let income = outcome.income ? within(outcome.income) : 0;
     const members = outcome.members ? within(outcome.members) : 0;
     let text = `${spec.label}: ${outcome.label.toLowerCase()}`;
-    if (income) { book(game, income, 'donazioni', `${spec.label}: incasso`, date); text += `, incassati ${income} € (spesi ${entry.cost} €)`; }
+    if (income) { book(game, income, spec.incomeCategory ?? 'donazioni', `${spec.label}: incasso`, date); text += `, incassati ${income} € (spesi ${entry.cost} €)`; }
+    else if (outcome.income) text += ` (spesi ${entry.cost} €, nessun incasso)`;
     if (members) text += `, ${members} nuovi iscritti`;
     let extraCost = 0;
     if (spec.risk && rand() < spec.risk.chance) {
@@ -281,6 +335,8 @@ export function settleOperations(game, { week, date, rand, notoriety = 30 }) {
       text += ` · ${spec.risk.label}${extraCost ? ` (−${extraCost} €)` : ''}`;
     }
     if (outcome.tone !== 'warn') for (const [key, value] of Object.entries(spec.effects?.stats ?? {})) effects.stats[key] = Math.round(((effects.stats[key] ?? 0) + value) * 100) / 100;
+    // what this outcome did to the standing (a campaign that takes off is worth more than one that does not)
+    for (const [key, value] of Object.entries(outcome.stats ?? {})) effects.stats[key] = Math.round(((effects.stats[key] ?? 0) + value) * 100) / 100;
     if (spec.effects?.party) effects.party += spec.effects.party;
     entry.status = 'concluso';
     entry.result = { week, outcome: outcome.label, tone: outcome.tone, income, members, extraCost, net: income - entry.cost - extraCost, text };

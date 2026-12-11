@@ -18,6 +18,10 @@ import { inflateSync } from 'node:zlib';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
 const release = args.includes('--release');
+// --test-internal (with --release): the TEST build for Internal Testing (POLITICANDO_TEST_BUILD=1, POLITICANDO_TEST_VERSION_CODE=N). It MUST declare the Worker of TEST and be named as a test; a store build must not.
+const testInternal = args.includes('--test-internal');
+const TEST_WORKER = 'https://politicando-test.bianchimatteo657.workers.dev';
+if (testInternal && !release) { console.error('--test-internal si usa solo con --release'); process.exit(2); }
 const previousIndex = args.indexOf('--previous-version-code');
 const previousCode = Number(previousIndex >= 0 ? args[previousIndex + 1] : process.env.POLITICANDO_PREVIOUS_VERSION_CODE ?? 0) || 0;
 const text = path => readFile(join(root, path), 'utf8');
@@ -28,19 +32,23 @@ const gradle = await text('android/app/build.gradle');
 const capacitor = JSON.parse(await text('capacitor.config.json'));
 const buildInfo = JSON.parse(await text('www/build-info.json'));
 const applicationId = /applicationId\s+"([^"]+)"/.exec(gradle)?.[1];
-const versionCode = Number(/versionCode\s+(\d+)/.exec(gradle)?.[1]);
-const versionName = /versionName\s+"([^"]+)"/.exec(gradle)?.[1];
+const gradleVersionCode = Number(/versionCode\s+(\d+)/.exec(gradle)?.[1]);
+const gradleVersionName = /versionName\s+"([^"]+)"/.exec(gradle)?.[1];
+const versionCode = testInternal ? Number(process.env.POLITICANDO_TEST_VERSION_CODE) : gradleVersionCode;
+const versionName = testInternal ? `${gradleVersionName}-test` : gradleVersionName;
 assert.equal(applicationId, capacitor.appId, 'applicationId coincide con l’appId di Capacitor.');
-assert.equal(applicationId, buildInfo.appId, 'applicationId coincide con quello di www/build-info.json.');
+assert.equal(applicationId, buildInfo.appIds?.android, 'applicationId coincide con l’identità Android di www/build-info.json (appIds.android).');
+assert.notEqual(applicationId, buildInfo.appIds?.ios, 'L’identità Android non coincide con quella iOS.');
 assert.match(String(await text('android/app/src/main/res/values/strings.xml')), new RegExp(`<string name="package_name">${applicationId.replaceAll('.', '\\.')}</string>`), 'Il nome del pacchetto nelle risorse è quello dell’app.');
 assert.ok(Number.isInteger(versionCode) && versionCode >= 1, `versionCode è un intero positivo (letto: ${versionCode}).`);
-assert.match(versionName ?? '', /^\d+\.\d+(\.\d+)?$/, `versionName è un numero di versione (letto: ${versionName}).`);
+assert.match(versionName ?? '', testInternal ? /^\d+\.\d+(\.\d+)?-test$/ : /^\d+\.\d+(\.\d+)?$/, `versionName è un numero di versione (letto: ${versionName}).`);
+if (testInternal) { assert.ok(process.env.POLITICANDO_TEST_BUILD === '1', 'POLITICANDO_TEST_BUILD=1 serve per la build TEST.'); assert.ok(previousCode > 0, 'La build TEST richiede --previous-version-code N (il versionCode più alto già su Google Play).'); assert.ok(versionCode > gradleVersionCode, `Il versionCode TEST (${versionCode}) supera quello di produzione del progetto (${gradleVersionCode}).`); assert.ok(/isTestBuild/.test(gradle) && /Politicando TEST/.test(gradle) && /politicando-build/.test(gradle), 'build.gradle: blocco TEST e protezioni presenti.'); assert.ok(/\$\{appLabel\}/.test(await text('android/app/src/main/AndroidManifest.xml')) && /\$\{activityLabel\}/.test(await text('android/app/src/main/AndroidManifest.xml')), 'Il manifest usa i segnaposto del nome (TEST).'); }
 if (previousCode) assert.ok(versionCode > previousCode, `versionCode (${versionCode}) deve superare quello già su Google Play (${previousCode}).`);
 else notes.push(`versionCode ${versionCode} / versionName ${versionName}: confronto con Google Play non fatto (indica --previous-version-code N)`);
 const gradleSdk = await text('android/variables.gradle');
 assert.ok(Number(/targetSdkVersion = (\d+)/.exec(gradleSdk)?.[1]) >= 35, 'targetSdk almeno 35 (requisito di Google Play).');
 const manifest = await text('android/app/src/main/AndroidManifest.xml');
-assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map(match => match[1]), ['android.permission.INTERNET'], 'L’unico permesso è INTERNET.');
+assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map(match => match[1]).sort(), ['com.android.vending.BILLING', 'android.permission.INTERNET'].sort(), 'I permessi dichiarati sono solo INTERNET e com.android.vending.BILLING (Google Play Billing, richiesto da Play Console).');
 
 // ---------- 2. signing ----------
 assert.ok(/gradle\.taskGraph\.whenReady/.test(gradle) && /throw new GradleException/.test(gradle) && /Release/.test(gradle.slice(gradle.indexOf('whenReady'))), 'build.gradle: una build release senza chiave valida fallisce (guardia presente).');
@@ -122,9 +130,19 @@ for (const [name, factor] of Object.entries(densities)) {
 // ---------- 4. www and the copy inside the Android project ----------
 const wwwIndex = await text('www/index.html');
 // a build for the store reads and writes Production: it never carries the address of a Test Worker (POLITICANDO_API_ORIGIN is for Test builds only)
-if (/name="politicando-api-origin"/.test(wwwIndex)) {
+if (testInternal) {
+  assert.ok(wwwIndex.includes(`<meta name="politicando-api-origin" content="${TEST_WORKER}">`), 'www/index.html dichiara esattamente il Worker TEST.');
+  assert.ok(wwwIndex.includes('<meta name="politicando-build" content="test-internal">'), 'www/index.html è marcato test-internal.');
+  assert.ok(new RegExp(`connect-src [^;"]*${TEST_WORKER.replaceAll('.', '\\.')}`).test(wwwIndex), 'La CSP della build TEST ammette il Worker TEST.');
+  assert.ok(!/name="politicando-local-test"/.test(wwwIndex), 'Nessun tag di prova locale.');
+  notes.push('build TEST per Internal Testing: legge e scrive il Worker TEST, non va mai distribuita in Produzione');
+} else if (/name="politicando-api-origin"/.test(wwwIndex)) {
   if (release) assert.fail('www/index.html dichiara il Worker di Test (politicando-api-origin): una build per lo store legge e scrive la Produzione. Ricostruisci www senza POLITICANDO_API_ORIGIN.');
   notes.push('www/index.html dichiara un Worker di Test (build di collaudo): non va usata per lo store');
+}
+if (/name="politicando-local-test"/.test(wwwIndex)) {
+  if (release) assert.fail('www/index.html è una build di prova LOCALE (politicando-local-test, Worker su localhost:8787): una build per lo store non la può contenere. Ricostruisci www senza POLITICANDO_LOCAL_API.');
+  notes.push('www/index.html è una build di prova locale (localhost:8787): non va usata per lo store');
 }
 const stamp = /main\.js\?v=([\w-]+)/.exec(await text('index.html'))?.[1];
 assert.ok(stamp && wwwIndex.includes(`?v=${stamp}`), 'www/index.html ha lo stesso timbro di versione dei sorgenti.');

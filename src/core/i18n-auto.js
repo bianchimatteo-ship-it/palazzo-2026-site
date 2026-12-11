@@ -46,25 +46,33 @@ export function fillTemplate(english, values) {
 }
 // A template is worth asking when its Italian wording (without the tokens) is real text: lowercase words, Italian function words.
 export function looksTranslatable(template) {
-  if (typeof template !== 'string' || template.length < 4 || template.length > 400) return false;
+  if (typeof template !== 'string' || template.length < 3 || template.length > 400) return false;
   const bare = template.replace(TOKEN, ' ').trim();
   if (/\d|@|:\/\/|www\./i.test(bare)) return false;
   if (!/\p{L}{3}/u.test(bare) || !/\p{Ll}/u.test(bare)) return false;
   // dates and weekdays are written in English by the page itself (i18n.js): nothing to ask
   if (bare.replace(/[^\p{L}\s]/gu, ' ').split(/\s+/).filter(Boolean).every(word => CALENDAR.has(word.toLowerCase()))) return false;
-  return ITALIAN.test(bare);
+  if (ITALIAN.test(bare)) return true;
+  // A short title or a single word (a heading, a label, a button): it has no function word to recognise it by, but it is Italian when every word is made of letters and ends like an Italian word (a vowel or an accent):
+  // «Territorio», «Rivoluzione», «Iscritti», «Più». English loanwords that end in a consonant («Partner», «Team») are left as they are.
+  const words = bare.split(/\s+/).filter(Boolean);
+  // two or more words that all start with a capital are a name («Giorgia Meloni», «Reggio Emilia»), not a title
+  if ((words.length > 1 || /⟦/.test(template)) && words.every(word => /^\p{Lu}/u.test(word))) return false;
+  return words.length <= 4 && words.every(word => /^[\p{L}'’-]+$/u.test(word) && /[aeiouàèéìòù]$/iu.test(word));
 }
 
-export function createAutoTranslator({ fetchImpl = (...args) => globalThis.fetch(...args), storage = (() => { try { return globalThis.localStorage; } catch { return null; } })(), endpoint = '/api/translate', base = '', onTranslated = () => {}, names = null, now = () => Date.now(), setTimer = setTimeout } = {}) {
+// `target`: the language asked for ('en' keeps the historic cache key; fr, es and ru have a cache of their own on the device, one per language).
+export function createAutoTranslator({ target = 'en', fetchImpl = (...args) => globalThis.fetch(...args), storage = (() => { try { return globalThis.localStorage; } catch { return null; } })(), endpoint = '/api/translate', base = '', onTranslated = () => {}, names = null, now = () => Date.now(), setTimer = setTimeout } = {}) {
+  const key = target === 'en' ? KEY : `${KEY}.${target}`;
   let cache = new Map();
-  try { storage?.removeItem?.(OLD_KEY); const stored = JSON.parse(storage?.getItem(KEY) ?? '{}'); if (stored && typeof stored === 'object') cache = new Map(Object.entries(stored)); } catch { /* an empty cache */ }
+  try { storage?.removeItem?.(OLD_KEY); const stored = JSON.parse(storage?.getItem(key) ?? '{}'); if (stored && typeof stored === 'object') cache = new Map(Object.entries(stored)); } catch { /* an empty cache */ }
   const pending = new Set(), asked = new Map(); // asked: template → time of the last failed attempt (Infinity: never again in this session)
-  let timer = null, running = false, lastFlush = 0, pausedUntil = 0;
+  let timer = null, running = false, lastFlush = 0, pausedUntil = 0, probed = false;
   let state = { configured: null, reason: null, needs: [], requests: 0, translated: 0, failures: 0, paused: false };
   const persist = () => {
     try {
       if (cache.size > MAX_CACHE) cache = new Map([...cache].slice(-MAX_CACHE));
-      storage?.setItem(KEY, JSON.stringify(Object.fromEntries(cache)));
+      storage?.setItem(key, JSON.stringify(Object.fromEntries(cache)));
     } catch { /* storage full or blocked: the cache of this session still works */ }
   };
   const known = () => { try { registerProperNames(names?.()); } catch { /* optional */ } return [...properNames]; };
@@ -81,7 +89,7 @@ export function createAutoTranslator({ fetchImpl = (...args) => globalThis.fetch
     if (!templates.length) return;
     running = true; lastFlush = now();
     try {
-      const response = await fetchImpl(`${base}${endpoint}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texts: templates }) });
+      const response = await fetchImpl(`${base}${endpoint}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(target === 'en' ? { texts: templates } : { texts: templates, target }) });
       state.requests++;
       const data = await response.json().catch(() => ({}));
       if (response.status === 503 && data.configured === false) { state = { ...state, configured: false, reason: 'Traduzione automatica non configurata sul server: i testi nuovi restano in italiano.', needs: data.needs ?? [] }; for (const t of templates) asked.set(t, Infinity); pending.clear(); return; }
@@ -121,9 +129,12 @@ export function createAutoTranslator({ fetchImpl = (...args) => globalThis.fetch
     status: () => ({ ...state, cached: cache.size, pending: pending.size }),
     // The state of the service on the server (does not translate anything and costs nothing).
     async probe() {
-      try { const data = await (await fetchImpl(`${base}${endpoint}/status`)).json(); state = { ...state, configured: Boolean(data.configured), needs: data.needs ?? [], reason: data.configured ? null : 'Traduzione automatica non configurata sul server.' }; } catch { state = { ...state, reason: 'Rete non disponibile.' }; }
+      try { const data = await (await fetchImpl(`${base}${endpoint}/status`)).json(); state = { ...state, configured: Boolean(data.configured), primary: Boolean(data.configured && data.englishPrimary && target === 'en'), needs: data.needs ?? [], reason: data.configured ? null : 'Traduzione automatica non configurata sul server.' }; } catch { state = { ...state, reason: 'Rete non disponibile.' }; }
       return state;
     },
+    // English first by DeepL (the Worker's TRANSLATE_EN_PRIMARY): known after one free status call, made once; the screen is translated again when it says yes.
+    primary: () => state.primary === true,
+    ensureProbed() { if (probed || target !== 'en') return; probed = true; this.probe().then(() => { if (state.primary) onTranslated(0); }); },
     size: () => cache.size,
     pairs: () => [...cache]
   };

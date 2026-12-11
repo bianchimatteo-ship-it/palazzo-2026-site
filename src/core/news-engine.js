@@ -1,10 +1,11 @@
 // Simulated newsroom: headlines tied to what happens in the career, written with different structures
 // (fact, question, number, local angle, quote-like, analysis) and never the same template twice in a row.
 // Headlines speak of the player's own character and of the simulated world: no statement is put in the mouth of real people.
-import { ARTICLE_CATEGORIES, KICKERS, NEWSROOM_OUTLETS, NEWS_RULES as RULES, OUTLET_STYLE, RADIO_PROGRAMMES, RADIO_RULES, STORY_KINDS } from '../data/simulation/news-rules.js?v=20261117-3';
-import { WORLD_EVENTS } from '../data/simulation/polling-rules.js?v=20261117-3';
-import { ACTIVITY_KINDS, ACTIVITY_RESULT, message, topicEnglish } from '../data/news-messages.js?v=20261117-3';
-import { rememberPairs } from './i18n.js?v=20261117-3';
+import { ARTICLE_CATEGORIES, KICKERS, NEWSROOM_OUTLETS, NEWS_RULES as RULES, OUTLET_STYLE, RADIO_PROGRAMMES, RADIO_RULES, STORY_KINDS } from '../data/simulation/news-rules.js?v=20261211-2';
+import { WORLD_EVENTS } from '../data/simulation/polling-rules.js?v=20261211-2';
+import { ACTIVITY_KINDS, ACTIVITY_RESULT, message, topicEnglish } from '../data/news-messages.js?v=20261211-2';
+import { rememberPairs } from './i18n.js?v=20261211-2';
+import { factFitsForm } from './game-modes.js?v=20261211-2';
 const RECENT = 18;
 // A template not used recently; when every template of the kind has been used, the least recently used one.
 const pick = (list, seed, recent) => {
@@ -491,7 +492,8 @@ export function newsroomWeek(societyIn, ctx) {
   const fresh = collectFacts(media, ctx).filter(item => !media.seen.includes(item.key)), waiting = media.pending.filter(item => item?.key && (item.week ?? 0) >= ctx.week - RULES.backlogWeeks && !media.seen.includes(item.key) && !fresh.some(other => other.key === item.key));
   // A total order, also for facts with the same key (the same week, the same importance): what is written first never depends on the order they were collected in.
   const order = (a, b) => b.importance - a.importance || (a.week ?? 0) - (b.week ?? 0) || compareText(a.key, b.key) || compareText(a.kind, b.kind) || compareText(a.text, b.text) || compareText(JSON.stringify(a.data ?? null), JSON.stringify(b.data ?? null));
-  const ranked = [...fresh, ...waiting].sort(order).filter((item, index, list) => list.findIndex(other => other.key === item.key) === index);
+  const ranked = [...fresh, ...waiting].sort(order).filter((item, index, list) => list.findIndex(other => other.key === item.key) === index && factFitsForm(item, ctx.regimeForm ?? null));
+  // (factFitsForm: under a form without Parliament, Government, free parties or competitive elections those facts are not told, game-modes.js)
   for (const fact of ranked.slice(0, 6)) publishFact(media, fact, ctx);
   media.pending = ranked.slice(6, 6 + RULES.backlogKept);
   const history = ctx.parliament?.history ?? [];

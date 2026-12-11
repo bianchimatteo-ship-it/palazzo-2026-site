@@ -1,4 +1,4 @@
-import { createTier } from './tiered-storage.js?v=20261117-3';
+import { createTier } from './tiered-storage.js?v=20261207-2';
 const STORAGE_KEY = 'palazzo-2026.career.v1';
 const BACKUP_KEY = `${STORAGE_KEY}.backup`;
 const HISTORY_KEY = `${STORAGE_KEY}.history`;
@@ -8,7 +8,12 @@ const LOCK_TTL = 5000;
 // Manual save slots live beside the running game: an index plus one entry per slot.
 const SLOT_INDEX = 'politicando.slots.v1';
 const SLOT_PREFIX = 'politicando.slot.';
-export const MAX_SLOTS = 5;
+export const MAX_SLOTS = 5;   // the FREE limit of manual slots
+// Archive Plus (data/billing-catalog.js: +5 manual local slots) raises the limit; the app tells where the bonus comes from (setSlotBonus). Without it, or after a refund, the limit is the free one: saves above it
+// are never removed or hidden, only NEW manual slots are refused.
+let slotBonus = () => 0;
+export const setSlotBonus = fn => { slotBonus = typeof fn === 'function' ? fn : () => 0; };
+export const slotLimit = () => MAX_SLOTS + Math.max(0, Math.floor(Number(slotBonus()) || 0));
 // The copies the game makes by itself before another career takes the place of the running one («Copia automatica prima di cambiare partita») do not use the player's five slots: they have an
 // allowance of their own, one per career. When it is full the oldest automatic copy gives its place to the new one and goes to the safety copies (it can be restored from there): a save made by
 // the player is never touched, and a career can always be loaded.
@@ -28,7 +33,24 @@ const localStorage = tier.facade;
 // done by the main thread in the middle of a click. Inside ONE save the same text is parsed once (`parseScope`: raw text → parsed value; it exists only for the duration of the save, is never handed out
 // and nothing here mutates what it holds), so a click that saves costs a fraction of what it did — the checks are the same, only repeated parses are gone.
 let parseScope = null;
-const parseOnce = raw => { if (!parseScope) return JSON.parse(raw); if (parseScope.has(raw)) return parseScope.get(raw); const value = JSON.parse(raw); if (raw.length > 2048) parseScope.set(raw, value); return value; };
+// The documents that do NOT change from one save to the next (the history of recoveries, the slots, the older backup) are the heaviest to parse: the parsed values of the last saves are kept (`kept`, newest first, at most
+// KEEP_CHARS characters of text in all) and reused by the next save, which only reads them. Used only inside a save (never handed out), so nothing outside can change what it holds.
+const KEEP_CHARS = 16_000_000;
+const kept = new Map();
+let keptChars = 0;
+const keep = (raw, value) => {
+  kept.delete(raw); kept.set(raw, value); keptChars += raw.length;
+  for (const [oldRaw] of kept) { if (keptChars <= KEEP_CHARS) break; kept.delete(oldRaw); keptChars -= oldRaw.length; }
+};
+const parseOnce = raw => {
+  if (!parseScope) return JSON.parse(raw);
+  if (parseScope.has(raw)) return parseScope.get(raw);
+  let value;
+  if (raw.length > 2048 && kept.has(raw)) value = kept.get(raw);
+  else { value = JSON.parse(raw); if (raw.length > 2048) keep(raw, value); }
+  if (raw.length > 2048) { parseScope.set(raw, value); if (textScope && value && typeof value === 'object') textScope.set(value, raw); }   // what was parsed from a text is that text (written by JSON.stringify): no need to write it again to compare
+  return value;
+};
 const readJson = key => { try { const raw = localStorage.getItem(key); return raw ? parseOnce(raw) : null; } catch { return null; } };
 const readRawJson = raw => { try { return raw ? parseOnce(raw) : null; } catch { return null; } };
 const careerIdOf = state => String(state?.career?.id ?? state?.saveMeta?.careerId ?? '');
@@ -53,7 +75,16 @@ const unwrap = (value, source) => {
   const payload = wrapper ? (typeof wrapper.payload === 'string' ? readRawJson(wrapper.payload) : wrapper.payload) : value;
   return isSave(payload) ? { state: payload, source, savedAt: wrapper?.savedAt ?? null } : null;
 };
-const payloadText = value => typeof value === 'string' ? value : JSON.stringify(value);
+// The text of a value is the same text each time it is asked inside ONE save (the same state object is compared with the backup, with the main copy, with the history, the written copy...): it is written once per object
+// (`textScope`, like `parseScope` it lives only for the duration of the save and nothing in a save mutates the objects it holds).
+let textScope = null;
+const payloadText = value => {
+  if (typeof value === 'string') return value;
+  if (!textScope || !value || typeof value !== 'object') return JSON.stringify(value);
+  let text = textScope.get(value);
+  if (text === undefined) { text = JSON.stringify(value); textScope.set(value, text); }
+  return text;
+};
 const samePayload = (left, right) => payloadText(left) === payloadText(right);
 function allSaveCandidates() {
   const candidates = [];
@@ -193,14 +224,31 @@ function backupLocked(payload, reason) {
   catch { archiveSnapshot(rawPayload, reason, entry.savedAt); return false; }
   // The copy that the new backup replaces goes to the history of recoveries — but a save is a click: rewriting the whole history (hundreds of kilobytes, compressed and pruned) on every click made each one wait
   // about a second on a phone. The backup itself is renewed at every save; the history keeps an older version at most once in a while (`ARCHIVE_EVERY_MS`), always the first one of a session.
-  if (previous && !samePayload(previous.state, incoming) && historyDue()) archiveSnapshot(previous.state, 'backup-precedente', previous.savedAt ?? undefined);
+  if (previous && !samePayload(previous.state, incoming) && historyDue()) deferArchive(payloadText(previous.state), previous.savedAt ?? undefined);
   return true;
+}
+// The history is written compressed (hundreds of kilobytes through a JavaScript compressor: on a phone it was the largest part of the first «Chiudi settimana» after a pause). It is a recovery aid, never needed
+// to finish the click: when the app gives a scheduler (the page does, after the paint) the entry is written a moment later, under the write lock of its own; without one (tests, scripts) it is written at once, as always.
+// The pending entries are written at once when the page is hidden or closed (`flushArchives`).
+let archiveScheduler = null;
+const pendingArchives = [];
+export const setArchiveScheduler = scheduler => { archiveScheduler = typeof scheduler === 'function' ? scheduler : null; };
+export function flushArchives() {
+  while (pendingArchives.length) {
+    const item = pendingArchives.shift();
+    try { withWriteLock(() => archiveSnapshot(item.text, 'backup-precedente', item.savedAt)); } catch { /* a recovery aid: the backup itself is already written */ }
+  }
+}
+function deferArchive(text, savedAt) {
+  if (!archiveScheduler) { archiveSnapshot(text, 'backup-precedente', savedAt); return; }
+  pendingArchives.push({ text, savedAt });
+  if (pendingArchives.length === 1) { try { archiveScheduler(flushArchives); } catch { flushArchives(); } }
 }
 const ARCHIVE_EVERY_MS = 90000;
 let lastArchiveAt = 0;
 const historyDue = () => { const now = Date.now(); if (now - lastArchiveAt < ARCHIVE_EVERY_MS) return false; lastArchiveAt = now; return true; };
-function nextRevision(state) {
-  return allSaveCandidates().filter(item => careerIdOf(item.state) === careerIdOf(state)).reduce((max, item) => Math.max(max, revisionOf(item.state)), revisionOf(state)) + 1;
+function nextRevision(state, candidates = allSaveCandidates()) {
+  return candidates.filter(item => careerIdOf(item.state) === careerIdOf(state)).reduce((max, item) => Math.max(max, revisionOf(item.state)), revisionOf(state)) + 1;
 }
 // Every key of the browser's storage that holds a slot, listed or not (a storage that cannot list its keys is read through the slot index: its slots are saves of the career like any other, and a copy of the career that has gone further must be found).
 const canScan = () => typeof localStorage.key === 'function' && Number.isFinite(localStorage.length);
@@ -218,7 +266,7 @@ function repairSlotsUnlocked() {
   const exists = slotsPresent();
   const kept = listed.filter(entry => exists(entry.id));
   const lost = slotKeys().map(key => key.slice(SLOT_PREFIX.length)).filter(id => !kept.some(entry => entry.id === id));
-  const found = lost.map(id => ({ id, savedAt: new Date().toISOString(), ...metaOf(readJson(SLOT_PREFIX + id)) })).slice(0, Math.max(0, MAX_SLOTS - kept.length));
+  const found = lost.map(id => ({ id, savedAt: new Date().toISOString(), ...metaOf(readJson(SLOT_PREFIX + id)) })).slice(0, Math.max(0, slotLimit() - kept.length));
   if (kept.length === listed.length && !found.length) return false;
   writeWithHistoryPrune(SLOT_INDEX, JSON.stringify([...kept, ...found]));
   return true;
@@ -310,8 +358,8 @@ export const storage = {
   },
   save(state) {
     if (!isSave(state)) throw new Error('La carriera non è valida e non può essere salvata.');
-    const outerScope = parseScope;
-    parseScope = outerScope ?? new Map();
+    const outerScope = parseScope, outerText = textScope;
+    parseScope = outerScope ?? new Map(); textScope = outerText ?? new WeakMap();
     try { return withWriteLock(assertOwner => {
       const careerId = careerIdOf(state);
       const candidates = allSaveCandidates();
@@ -328,9 +376,10 @@ export const storage = {
         archiveSnapshot(state, 'conflitto-carriera-diversa');
         throw new Error('La carriera persistita è cambiata in un’altra scheda; ricaricala prima di salvare.');
       }
-      const revision = Math.max(nextRevision(state), baseRevision + 1);
+      const revision = Math.max(nextRevision(state, candidates), baseRevision + 1);   // (the candidates read a moment ago, under the same lock: not read and parsed a second time)
       const savedState = { ...state, saveMeta: { ...(state.saveMeta ?? {}), careerId, revision, switchFromCareerId: null, switchIntent: null } };
       const raw = JSON.stringify(savedState);
+      textScope.set(savedState, raw);
       if (current && !samePayload(current.state, savedState) && !coveredByAnotherSave(current.state, 'main')) {
         // Backup/history are recovery aids, never a prerequisite for the main save.
         backupLocked(current.state, current.state.version < (savedState.version ?? 0) ? `aggiornamento-v${current.state.version ?? 0}-v${savedState.version ?? 0}` : 'versione-precedente');
@@ -347,7 +396,7 @@ export const storage = {
       // `durable`: the copy is already safe (in localStorage). Otherwise it lives in memory until IndexedDB confirms: `confirm` resolves true when it has, false when it could not take it.
       const safety = tier.durability(STORAGE_KEY);
       return { savedAt: new Date().toISOString(), state: savedState, revision, durable: safety.durable, confirm: safety.confirm };
-    }); } finally { parseScope = outerScope; }
+    }); } finally { parseScope = outerScope; textScope = outerText; }
   },
   // A save that cannot be restored is copied aside so a later autosave never erases it. True only when the copy is really there: whoever
   // is about to replace a save checks it first.
@@ -413,7 +462,7 @@ export const storage = {
         // an automatic copy: its own allowance; full → the oldest automatic copy gives its place (its content is archived below, before it is replaced)
         const automatics = slots.filter(entry => entry.autoPreserve).sort((a, b) => String(a.savedAt).localeCompare(String(b.savedAt)));
         if (automatics.length >= MAX_AUTO_SLOTS) { slotId = automatics[0].id; known = true; }
-      } else if (!known && slots.filter(entry => !entry.autoPreserve).length >= MAX_SLOTS) throw new Error(`Puoi conservare al massimo ${MAX_SLOTS} salvataggi: eliminane uno.`);
+      } else if (!known && slots.filter(entry => !entry.autoPreserve).length >= slotLimit()) throw new Error(`Puoi conservare al massimo ${slotLimit()} salvataggi: eliminane uno.`);
       const savedAt = new Date().toISOString();
       const key = SLOT_PREFIX + slotId;
       let payload;

@@ -111,7 +111,10 @@ let after;
   assert.ok(status.patti.met && status.patti.mode === 'any', 'Rispettare un impegno dichiarato soddisfa «Chi mantiene i patti»');
   // Il registro delle decisioni: scelte e deleghe.
   const item = s.game.inbox.find(entry => entry.choices.length);
-  if (item) { store.resolveAgendaItem(item.id, item.choices[0].id); s = store.getState(); assert.ok(s.game.record.decisions.made >= 1 && s.game.record.choices[`${item.templateId}.${item.choices[0].id}`] >= 1, 'Le decisioni prese entrano nel registro, con la scelta'); }
+  // (after the cost review the light activities leave the week without days: a decision that needs a day waits for the next week)
+  if (item && s.game.week.ap < 1) { store.advance(7); s = store.getState(); }
+  const open = item && s.game.inbox.find(entry => entry.id === item.id);
+  if (open) { store.resolveAgendaItem(item.id, item.choices[0].id); s = store.getState(); assert.ok(s.game.record.decisions.made >= 1 && s.game.record.choices[`${item.templateId}.${item.choices[0].id}`] >= 1, 'Le decisioni prese entrano nel registro, con la scelta'); }
   store.advance(7); s = store.getState();
   assert.ok(s.game.record.decisions.delegated >= 0);
   assert.ok(s.game.objectives.patti, 'E alla chiusura della settimana l’obiettivo è registrato');

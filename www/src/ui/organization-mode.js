@@ -1,12 +1,13 @@
 // The party as an organisation, and the real parliamentarians the career deals with.
-import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261117-3';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261117-3';
-import { contactStance } from '../core/contacts-engine.js?v=20261117-3';
-import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261117-3';
-import { artTile, glyph } from './visuals.js?v=20261117-3';
-import { illustration } from './illustrations.js?v=20261117-3';
+import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261207-2';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261207-2';
+import { contactStance } from '../core/contacts-engine.js?v=20261207-2';
+import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261207-2';
+import { artTile, glyph } from './visuals.js?v=20261207-2';
+import { illustration } from './illustrations.js?v=20261207-2';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { esc, euro, levelState, lineChart, meter, num, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261117-3';
+import { ringRow, ringTone } from './rings.js?v=20261207-2';
+import { esc, euro, levelState, lineChart, meter, num, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261207-2';
 
 const TREND_LABELS = { crescita: 'In crescita', calo: 'In calo', stabile: 'Stabile' };
 
@@ -48,6 +49,7 @@ function membershipCard(state, org, party) {
   </section>`;
 }
 
+const band = (id, number, title, hint) => `<div class="org-band" data-org-band="${id}"><span class="org-band-no">${number}</span><div><strong>${title}</strong><small>${hint}</small></div></div>`;
 export function renderOrganizationPanel(state) {
   const game = state.game;
   const party = game?.party;
@@ -60,18 +62,20 @@ export function renderOrganizationPanel(state) {
   const sections = [...org.sections].sort((a, b) => b.members - a.members);
   const history = (org.membersHistory ?? []).slice(-26);
   const selections = Object.values(org.selections ?? {}).slice(-4).reverse();
+  const vitality = sections.length ? sections.reduce((sum, item) => sum + item.vitality * item.members, 0) / Math.max(1, org.members) : null;
   const organs = ORGANS.map(item => `<li class="${item.level === organ.level ? 'current' : item.level < organ.level ? 'done' : ''}"><span>${esc(item.label)}</span><small>${esc(item.scope)}</small></li>`).join('');
   return `<section class="party-org">
-    ${illustration('piazza', 'org-art')}<div class="home-section-heading"><div><span class="section-kicker">IL PARTITO COME ORGANIZZAZIONE · SIMULAZIONE</span><h2>Siedi in: ${esc(organ.label)}</h2><p class="section-subtitle">${esc(organ.detail)}</p></div>${stateBadge(cohesionState, `Coesione ${num(org.cohesion, 0)} · ${cohesionLabel}`)}</div>
+    ${illustration('piazza', 'org-art')}<div class="home-section-heading"><div><span class="section-kicker">IL PARTITO COME ORGANIZZAZIONE · SIMULAZIONE</span><h2>Siedi in: ${esc(organ.label)}</h2><p class="section-subtitle">${esc(organ.detail)}</p></div>${stateBadge(cohesionState, cohesionLabel)}</div>
+    ${band('riepilogo', '1', 'Riepilogo', 'come sta il partito oggi')}
+    ${ringRow([{ value: org.cohesion, label: 'Coesione', tone: ringTone(org.cohesion, { good: 65, bad: 45 }) }, { value: org.discipline, label: 'Disciplina', sub: 'personale', tone: ringTone(org.discipline, { good: 60, bad: 35 }) }, Number.isFinite(vitality) ? { value: vitality, label: 'Vitalità', sub: 'sezioni', tone: ringTone(vitality, { good: 60, bad: 25 }) } : null, Number.isFinite(party.support) ? { value: party.support, label: 'Sostegno', sub: 'interno', tone: ringTone(party.support) } : null], { label: 'Stato del partito' })}
     <div class="org-kpis">
       <div class="k-members"><small>ISCRITTI</small><strong>${num(org.members, 0)}</strong>${stateBadge(growthState, `${TREND_LABELS[growthState]} ${org.growth ? `${signed(org.growth)}%` : ''}`.trim())}</div>
       <div class="k-militants"><small>MILITANTI ATTIVI</small><strong>${num(org.militants, 0)}</strong><span>${num(org.members ? org.militants / org.members * 100 : 0, 0)}% degli iscritti</span></div>
       <div class="k-cadres"><small>DIRIGENTI</small><strong>${num(org.cadres, 0)}</strong><span>negli organi</span></div>
       <div class="k-sections"><small>SEZIONI</small><strong>${org.sections.length}</strong><span>${org.founder ? 'sezioni territoriali' : 'federazioni regionali'}</span></div>
-      <div class="k-discipline"><small>DISCIPLINA PERSONALE</small><strong>${num(org.discipline, 0)}</strong>${meter(org.discipline, org.discipline < 35 ? 'danger' : '')}</div>
       <div class="k-treasury"><small>TESORERIA</small><strong>${euro(org.treasury.balance)}</strong><span>${esc(treasuryOutlook(org).statusLabel)}</span></div>
     </div>
-    ${membershipCard(state, org, party)}
+    ${band('struttura', '2', 'Struttura', 'organi, congresso, selezioni e crescita degli iscritti')}
     <div class="org-grid">
       <div><div class="home-section-heading"><div><span class="section-kicker">ORGANI INTERNI</span></div></div><ol class="organ-ladder">${organs}</ol>
         <div class="org-agenda"><div>${glyph('crown', 18)}<span><strong>${org.founder ? 'Guidi il partito da fondatore' : weeksToCongress > 0 ? `Congresso ordinario tra ${weeks(weeksToCongress)}` : 'Congresso in corso'}</strong><small>${org.congress.history?.[0] ? `Ultimo congresso: vince ${esc(org.congress.history[0].winner)}${org.congress.history[0].backed ? ' (la tua area)' : ''}` : 'Il congresso elegge la guida e ridisegna gli organi.'}</small></span></div>
@@ -79,7 +83,10 @@ export function renderOrganizationPanel(state) {
       </div>
       <div><div class="home-section-heading"><div><span class="section-kicker">ISCRITTI NEL TEMPO</span></div></div>${lineChart({ series: [{ label: 'Iscritti', color: SERIES[0], values: history.map(item => item.members), emphasis: true }], labels: history.map(item => `S${item.week}`), tips: history.map(item => `Settimana ${item.week}`), digits: 0, height: 180, ariaLabel: 'Iscritti al partito per settimana' })}</div>
     </div>
+    ${band('decisioni', '3', 'Decisioni', 'tesseramento e conflitti da gestire')}
+    ${membershipCard(state, org, party)}
     ${org.conflicts.length ? `<div class="home-section-heading"><div><span class="section-kicker">CONFLITTI APERTI</span></div></div><div class="conflict-list">${org.conflicts.map(conflict => `<div class="conflict-row">${stateBadge(conflict.intensity >= 70 ? 'crisi' : 'rischio', conflict.intensity >= 70 ? 'Scontro aperto' : 'Tensione')}<span>${esc(conflict.title)}</span>${meter(conflict.intensity, conflict.intensity >= 70 ? 'danger' : 'gold')}</div>`).join('')}</div>` : ''}
+    ${band('attivita', '4', 'Sezioni e territorio', 'dove il partito è presente e quanto è vivo')}
     <div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'SEZIONI TERRITORIALI' : 'FEDERAZIONI REGIONALI'}</span></div></div>
     <div class="section-grid">${sections.slice(0, 12).map(section => `<div class="section-tile ${section.region === game.place.region ? 'is-home' : ''}" data-tip="${esc(`${section.label}: ${num(section.members, 0)} iscritti · vitalità ${section.vitality}`)}" tabindex="0"><strong>${esc(section.region)}</strong><small>${num(section.members, 0)} iscritti</small>${meter(section.vitality, section.vitality < 25 ? 'danger' : section.vitality >= 60 ? 'good' : '')}</div>`).join('')}</div>
     ${sections.length > 12 ? `<p class="parliament-note">e altre ${sections.length - 12} federazioni.</p>` : ''}

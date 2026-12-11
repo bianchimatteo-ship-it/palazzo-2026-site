@@ -4,10 +4,11 @@
 // Pure functions on plain data: the store gives them the calendar, the people and the state of the game, and keeps what they return.
 // Everything made here is simulation: the territories and the dates come from the real calendar of the votes, the candidates and the results are
 // simulated (a real politician stays real, his candidacy is not); a new figure is a person of the simulation, never a real one.
-import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261117-3';
-import { RACE_LEVELS, RACE_ROLES, RACE_RULES } from '../data/simulation/race-rules.js?v=20261117-3';
-import { advanceDays, nextMunicipalVote, nextProvincialVote, nextRegionalVote } from './time.js?v=20261117-3';
-import { advanceCampaign, campaignObservatory, createCampaign, decideCampaignEvent, performCampaignActivity, setExpectation } from './campaign-engine.js?v=20261117-3';
+import { identityOf, isPlaceholderName } from './identity.js?v=20261207-2';
+import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261207-2';
+import { RACE_LEVELS, RACE_ROLES, RACE_RULES } from '../data/simulation/race-rules.js?v=20261207-2';
+import { advanceDays, nextMunicipalVote, nextProvincialVote, nextRegionalVote } from './time.js?v=20261207-2';
+import { advanceCampaign, campaignObservatory, createCampaign, decideCampaignEvent, performCampaignActivity, setExpectation } from './campaign-engine.js?v=20261207-2';
 
 const SIM = 'simulation';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -148,16 +149,104 @@ export function rootingOf({ race, from = {}, committee = 0, standing = null } = 
       : sameKey(from.region, place.region);
   const sameRegion = sameKey(from.region, place.region);
   const base = exact ? rules.local : sameRegion ? rules.region : rules.outside;
-  const network = rules.committee * (clamp(Number(committee) || 0, 0, 100) - rules.committeePivot) / (100 - rules.committeePivot);
+  // a strong network lifts whoever comes from the place more than a stranger (and a weak one hurts him more); the rule stays one: rooting, from the place and the committees
+  const reach = exact ? 1.3 : sameRegion ? 1 : 0.7;
+  const network = reach * rules.committee * (clamp(Number(committee) || 0, 0, 100) - rules.committeePivot) / (100 - rules.committeePivot);
   const personal = exact && Number.isFinite(standing) ? clamp((standing - 50) / 22, -1.6, 2.2) : 0;
   return { points: round(clamp(base + network + personal, rules.floor, rules.cap)), exact: Boolean(exact), region: sameRegion, network: round(network) };
 }
 // What a candidate brings to the campaign, by kind (the stats the campaign-engine reads for the player's candidacy).
 export function profileStats(kind, extra = {}) {
   const profile = RACE_RULES.profiles[kind] ?? RACE_RULES.profiles.simulation;
-  return { popularity: profile.popularity, reputation: profile.reputation, consensus: 4, experience: profile.experience + (extra.experience ?? 0), influence: profile.influence + (extra.influence ?? 0), notoriety: profile.notoriety + (extra.notoriety ?? 0) };
+  return { popularity: profile.popularity + (extra.popularity ?? 0), reputation: profile.reputation + (extra.reputation ?? 0), consensus: 4, experience: profile.experience + (extra.experience ?? 0), influence: profile.influence + (extra.influence ?? 0), notoriety: profile.notoriety + (extra.notoriety ?? 0) };
 }
+// ---------- the profile of a candidate (the roster the leader compares) ----------
+// What the leader reads on the card of each person he could field: simulated values from 0 to 100, ALWAYS the same for the same person in the same race (they come from a seed made of the race, the kind and the
+// person, never from the clock), plus strengths, weaknesses and a controversy where there is one. What is VERIFIED is only what the data of the game say (the name, the party, the region; for a real politician his record):
+// every number here is the game's simulation and says so (`verified` lists the facts that come from the data, `simulated: true` the rest). The player is the one person whose numbers are his own statistics.
+// `fit` (the aptitude for THIS race) is a weighted mean of the ones that count in a vote, and it is what reaches the campaign: the candidate chosen brings the stats of his kind moved by his profile.
+export const PROFILE_FIELDS = Object.freeze(['experience', 'popularity', 'reputation', 'influence', 'rooting', 'organisation', 'charisma', 'loyalty', 'ambition', 'potential']);
+export const PROFILE_LABELS = Object.freeze({ experience: 'Esperienza', popularity: 'Popolarità', reputation: 'Reputazione', influence: 'Influenza', rooting: 'Radicamento', organisation: 'Capacità organizzative', charisma: 'Carisma', loyalty: 'Affidabilità e fedeltà', ambition: 'Ambizione', potential: 'Potenziale' });
+const FIT_WEIGHTS = Object.freeze({ rooting: 0.22, popularity: 0.16, experience: 0.13, reputation: 0.12, organisation: 0.1, charisma: 0.1, influence: 0.07, loyalty: 0.1 });
+const CONTROVERSIES = Object.freeze(['una polemica passata su una spesa', 'dichiarazioni sopra le righe in un’intervista', 'uno scontro pubblico con un’altra corrente', 'una vecchia vicenda di conflitto di interessi (simulata)', 'rapporti discussi con un gruppo di pressione locale']);
+// What the election weighs most (the weights of `fit` move with the type of vote, never all in the same way): a village vote is won on roots and contacts, a national one on name, experience and influence.
+const FIT_BY_SCOPE = Object.freeze({
+  local: { ...FIT_WEIGHTS, rooting: 0.3, popularity: 0.14, experience: 0.09, influence: 0.04, organisation: 0.11, charisma: 0.1, reputation: 0.1, loyalty: 0.12 },
+  regional: { ...FIT_WEIGHTS },
+  national: { ...FIT_WEIGHTS, rooting: 0.12, popularity: 0.19, experience: 0.16, influence: 0.13, charisma: 0.12, reputation: 0.12, organisation: 0.08, loyalty: 0.08 }
+});
+export const scopeOfRace = race => ['comunale', 'provinciale'].includes(race?.level) ? 'local' : race?.level === 'regionale' ? 'regional' : 'national';
+// The quality of the roster a party can attract. `party`: { popularity, organisation, territory, resources } all 0–100 (the standing of the party in the polls, the strength of its organisation, the roots of its committees where the race is held,
+// its funds). It moves the MEAN of the pool, progressively and never to the point of excluding anyone: a weak party has fewer strong names but still some (a share of the pool is "a talent" whatever the party), a strong one attracts
+// better ones; the territory favours those who come from the place; the type of vote decides how much the party counts (a national vote draws on the party's name, a village one far less).
+export function rosterQuality(party = null, race = null) {
+  if (!party) return { shift: 0, talent: 0.1, local: 0, scope: scopeOfRace(race), known: false };
+  const at = key => clamp(Number.isFinite(Number(party[key])) ? Number(party[key]) : 50, 0, 100);
+  const scope = scopeOfRace(race), weight = { local: 0.6, regional: 0.85, national: 1.1 }[scope];
+  const shift = clamp(((at('popularity') - 50) * 0.26 + (at('organisation') - 50) * 0.16 + (at('resources') - 50) * 0.1) * weight, -16, 16);
+  return { shift: round(shift), talent: clamp(0.1 + (at('popularity') - 50) / 400, 0.08, 0.22), local: round(clamp((at('territory') - 40) / 8, -2, 7)), scope, known: true };
+}
+// What a person who already stood for the party has become: each race held adds experience and a little name, more where the potential is high (the growth that the roster shows the next time).
+export const careerTrack = (items = [], personId) => {
+  const held = items.filter(race => race.candidacy?.personId === personId && race.status === 'held' && race.result);
+  return { races: held.length, wins: held.filter(race => race.result.won).length };
+};
+const growthOf = (track, potential) => track && track.races ? Math.round(track.races * (1.5 + (potential - 40) / 25) + track.wins * 2) : 0;
+const unit = (seed, salt) => (hash(`${seed}|${salt}`) % 10007) / 10006;
+const clamp100 = value => Math.max(0, Math.min(100, Math.round(value)));
+export function candidateProfile(option, { race = null, stats = null, training = 0, party = null, track = null } = {}) {
+  const seed = `${race?.id ?? 'gara'}|${option.kind}|${option.id ?? option.personId ?? 'nuova'}`;
+  const base = { player: 56, cadre: 46, politician: 56, simulation: 38 }[option.kind] ?? 45;
+  const spread = { player: 0, cadre: 26, politician: 30, simulation: 22 }[option.kind] ?? 24;
+  const draw = (field, shift = 0) => clamp100(base + shift + (unit(seed, field) - 0.5) * spread);
+  const rooting = clamp100(50 + (option.rooting?.points ?? 0) * 17);
+  const values = { rooting };
+  if (option.kind === 'player' && stats) {
+    // the player's own statistics (the same numbers the campaign reads), the rest from what the game knows of him
+    values.experience = clamp100(stats.experience ?? 40); values.popularity = clamp100(stats.popularity ?? 45); values.reputation = clamp100(stats.reputation ?? 50); values.influence = clamp100(stats.influence ?? 35);
+    values.organisation = clamp100(((stats.experience ?? 40) + (stats.influence ?? 35)) / 2 + 8); values.charisma = clamp100(((stats.popularity ?? 45) + (stats.notoriety ?? 40)) / 2); values.loyalty = 78; values.ambition = 62; values.potential = clamp100(60 + ((stats.popularity ?? 45) - 45) / 4);
+  } else {
+    const kindShift = { experience: option.kind === 'politician' ? 4 : option.kind === 'simulation' ? -14 : -6, influence: option.kind === 'politician' ? 4 : option.kind === 'simulation' ? -22 : -14, organisation: option.kind === 'cadre' ? 10 : option.kind === 'simulation' ? -6 : 0 };
+    // the party draws a better (or poorer) pool; a talent turns up in any pool, so a weak party's roster is limited, not made only of weak names
+    const quality = rosterQuality(party, race);
+    const talent = unit(seed, 'talento') < quality.talent ? 18 : 0;
+    for (const field of PROFILE_FIELDS) if (field !== 'rooting') values[field] = draw(field, (kindShift[field] ?? 0) + (['loyalty', 'ambition', 'potential'].includes(field) ? talent / 2 : quality.shift + talent));
+    // different people, not clones: ambition and loyalty pull apart (the ambitious are less loyal), the potential is independent of what the person is today
+    values.ambition = clamp100(values.ambition + (50 - values.loyalty) / 5);
+    if (track?.races) { const grown = growthOf(track, values.potential); values.experience = clamp100(values.experience + grown); values.popularity = clamp100(values.popularity + Math.round(grown / 2)); values.potential = clamp100(values.potential - track.races * 2); }
+    // the people closest to the territory are better known there
+    values.popularity = clamp100(values.popularity + (rooting - 50) / 6);
+  }
+  // the training of the candidates (an operation of the party treasury) prepares the cadres and the new figures the party fields — not the player, not the people already in Parliament
+  const trained = training > 0 && (option.kind === 'cadre' || option.kind === 'simulation');
+  if (trained) for (const field of ['organisation', 'reputation', 'charisma', 'experience']) values[field] = clamp100(values[field] + training);
+  const weights = FIT_BY_SCOPE[scopeOfRace(race)] ?? FIT_WEIGHTS;
+  const fit = clamp100(Object.entries(weights).reduce((sum, [field, weight]) => sum + (values[field] ?? 50) * weight, 0));
+  const ranked = Object.keys(FIT_WEIGHTS).sort((a, b) => values[b] - values[a]);
+  const strengths = ranked.filter(field => values[field] >= 58).slice(0, 2).map(field => PROFILE_LABELS[field]);
+  const weaknesses = ranked.slice().reverse().filter(field => values[field] <= 45).slice(0, 2).map(field => PROFILE_LABELS[field]);
+  const controversy = option.kind !== 'player' && unit(seed, 'controversia') < (option.kind === 'simulation' ? 0.12 : 0.28) ? CONTROVERSIES[hash(`${seed}|quale`) % CONTROVERSIES.length] : null;
+  const verified = option.kind === 'politician' && option.source !== 'simulation' ? ['nome', 'partito', 'regione'] : option.kind === 'player' ? ['nome'] : [];
+  return { ...values, fit: clamp100(fit - (controversy ? 4 : 0)), strengths, weaknesses, controversy, verified, simulated: true, ...(trained ? { trained: training } : {}) };
+}
+// What the profile adds to (or takes from) the stats of the kind: a person above 50 lifts the campaign, one below holds it back, in steps small enough that no one wins a race alone.
+export const profileExtra = profile => profile && typeof profile === 'object' ? {
+  popularity: Math.round((profile.popularity - 50) / 5), reputation: Math.round((profile.reputation - 50) / 6), experience: Math.round((profile.experience - 50) / 4), influence: Math.round((profile.influence - 50) / 5), notoriety: Math.round(((profile.charisma ?? 50) - 50) / 6)
+} : {};
 
+// What the stats of the person do beyond the campaign stats above (experience, popularity, reputation, influence and charisma already move the campaign through `profileExtra`):
+//   organisation → the organisation of his campaign team (a bonus on the resources of the campaign);
+//   loyalty and ambition → the life of the party when the vote is over: the loyal who win strengthen cohesion, the ambitious who lose (or lack loyalty) sow tension;
+//   potential → what he becomes: every race held raises his experience and name (careerTrack) more when it is high.
+export const profileOrganisation = profile => profile && typeof profile === 'object' ? Math.round(((profile.organisation ?? 50) - 50) / 4) : 0;
+export function internalEffect(profile, { won = false, mandate = false } = {}) {
+  if (!profile || typeof profile !== 'object') return { cohesion: 0, note: null };
+  const loyalty = profile.loyalty ?? 50, ambition = profile.ambition ?? 50;
+  const cohesion = won ? Math.round((loyalty - 55) / 25) - (ambition > 80 ? 1 : 0)
+    : mandate ? 0 : -(Math.round(Math.max(0, ambition - 55) / 12) + Math.round(Math.max(0, 50 - loyalty) / 20));
+  const note = !cohesion ? null : cohesion > 0 ? 'Un candidato leale rinsalda il partito' : won ? 'L’ambizione del candidato eletto agita le correnti' : 'La delusione di un candidato ambizioso incrina la coesione';
+  return { cohesion: Math.max(-4, Math.min(3, cohesion)), note };
+}
 // ---------- the candidates ----------
 // The people the leader can field in a race, by kind, with what each one would be there (rooting) and whether he is available (the reason when he is not).
 // from: where the player comes from ({ region, municipality, municipalityCode, provinceCode }); committee: the strength (0–100) of the committees of the party where
@@ -166,7 +255,7 @@ export function profileStats(kind, extra = {}) {
 //   cadres: [{ id, label, region, municipality?, provinceCode?, committeeStrength }]   the local leaders of the party (staff)
 //   politicians: [{ id, label, region, source }]   people the game already knows of the party: the real parliamentarians of its groups and the figures of the simulation
 //   simulation: a new person of the simulation, made for the race
-export function candidateOptions({ race, items = [], today, player = null, cadres = [], politicians = [], homeVotes = [], from = {}, committee = 0, standing = null } = {}) {
+export function candidateOptions({ race, items = [], today, player = null, cadres = [], politicians = [], homeVotes = [], from = {}, committee = 0, standing = null, playerStats = null, training = 0, party = null } = {}) {
   const busy = personId => personBusy(items, race, personId);
   const strength = typeof committee === 'function' ? committee(race) : committee;
   const rooted = person => rootingOf({ race, from: person, committee: strength, standing: person.isPlayer ? standing : null });
@@ -181,7 +270,14 @@ export function candidateOptions({ race, items = [], today, player = null, cadre
   const top = ranked.slice(0, RACE_RULES.maxPoliticians);
   const chosen = race.candidacy?.kind === 'politician' ? ranked.find(item => item.id === race.candidacy.personId) : null;
   out.politicians = chosen && !top.includes(chosen) ? [...top, chosen] : top;
-  out.simulation = { kind: 'simulation', id: null, label: `Nuova figura simulata · ${race.territory.name}`, source: 'simulation', rooting: rooted({ region: race.territory.region, municipality: race.territory.kind === 'comune' ? race.territory.name : null, provinceCode: race.territory.provinceCode }), available: true, reason: null };
+  out.simulation = { kind: 'simulation', id: null, label: identityOf(`gara|${race.id}|candidato`, { region: race.territory.region ?? null }).displayName, source: 'simulation', rooting: rooted({ region: race.territory.region, municipality: race.territory.kind === 'comune' ? race.territory.name : null, provinceCode: race.territory.provinceCode }), available: true, reason: null };
+  // every person comes with the profile the leader compares (simulated values, deterministic: see candidateProfile)
+  if (out.player) out.player.profile = candidateProfile(out.player, { race, stats: playerStats });
+  const partyStrength = party ? { ...party, territory: strength } : null;
+  out.quality = rosterQuality(partyStrength, race);
+  out.quality.party = partyStrength;
+  for (const list of [out.cadres, out.politicians]) for (const item of list) item.profile = candidateProfile(item, { race, training, party: partyStrength, track: careerTrack(items, item.personId ?? item.id) });
+  out.simulation.profile = candidateProfile(out.simulation, { race, training, party: partyStrength });
   return out;
 }
 // A person stands in one race at a time: another race of the party with the same person whose campaign overlaps (from the opening of the candidacies to the vote) makes him busy. No
@@ -229,7 +325,7 @@ export function chooseCandidate(items, raceId, choice, ctx) {
     race.candidacy = null; race.status = 'planned';
     return { items: next, person: null };
   }
-  const options = candidateOptions({ race, items: next, today: ctx.today, player: ctx.player ? { id: ctx.career.playerId, label: ctx.career.playerLabel, block: ctx.playerBlock?.(race) ?? null } : null, cadres: ctx.cadres, politicians: ctx.politicians, homeVotes: ctx.homeVotes, from: ctx.from, committee: ctx.committee, standing: ctx.standing });
+  const options = candidateOptions({ race, items: next, today: ctx.today, player: ctx.player ? { id: ctx.career.playerId, label: ctx.career.playerLabel, block: ctx.playerBlock?.(race) ?? null } : null, cadres: ctx.cadres, politicians: ctx.politicians, homeVotes: ctx.homeVotes, from: ctx.from, playerStats: ctx.playerStats ?? null, training: ctx.training ?? 0, committee: ctx.committee, standing: ctx.standing, party: ctx.party ?? null });
   // (the cadres are people of the party that the game already has: they become persons of the simulation the first time one of them is fielded)
   let chosen = null, person = null;
   if (choice.kind === 'player') {
@@ -253,13 +349,13 @@ export function chooseCandidate(items, raceId, choice, ctx) {
   } else if (choice.kind === 'simulation') {
     const id = idOfSimulation(ctx.career.id, race.id);
     const already = (ctx.people ?? []).find(item => item.id === id);
-    const ordinal = (ctx.people ?? []).filter(item => item.source === SIM && item.region === race.territory.region && /^Candidato simulato/.test(item.displayName ?? '')).length + 1;
-    const label = already?.displayName ?? `Candidato simulato n. ${ordinal} · ${race.territory.name}`;
+    const identity = identityOf(`gara|${race.id}|candidato`, { region: race.territory.region ?? null });
+    const label = already?.displayName && !isPlaceholderName(already.displayName) ? already.displayName : identity.displayName;
     person = already ? null : simulatedPerson({ id, label, region: race.territory.region, municipality: race.territory.kind === 'comune' ? race.territory.name : null, partyId: ctx.career.partyId, date: ctx.today });
     chosen = { ...options.simulation, label, id, personId: id, personRef: { collection: 'politicians', id, source: SIM } };
   } else throw new Error('Scelta non riconosciuta.');
   const from = choice.kind === 'player' ? ctx.from : choice.kind === 'simulation' ? { region: race.territory.region, municipality: race.territory.kind === 'comune' ? race.territory.name : null, provinceCode: race.territory.provinceCode } : { region: chosen.region ?? null, municipality: chosen.municipality ?? null, municipalityCode: chosen.municipalityCode ?? null, provinceCode: chosen.provinceCode ?? null };
-  race.candidacy = { kind: chosen.kind, personId: chosen.personId, personRef: chosen.personRef, ...(chosen.cadreId ? { cadreId: chosen.cadreId } : {}), label: chosen.label, partyId: ctx.career.partyId, forceId: ctx.career.forceId ?? ctx.career.partyId, partyLabel: ctx.career.partyLabel ?? null, role: chosen.role ?? RACE_ROLES[race.level], source: chosen.source, rooting: chosen.rooting.points, from, confirmedAt: ctx.today };
+  race.candidacy = { kind: chosen.kind, personId: chosen.personId, personRef: chosen.personRef, ...(chosen.cadreId ? { cadreId: chosen.cadreId } : {}), label: chosen.label, partyId: ctx.career.partyId, forceId: ctx.career.forceId ?? ctx.career.partyId, partyLabel: ctx.career.partyLabel ?? null, role: chosen.role ?? RACE_ROLES[race.level], source: chosen.source, rooting: chosen.rooting.points, ...(chosen.profile ? { profile: chosen.profile } : {}), from, confirmedAt: ctx.today };
   race.status = 'confirmed';
   stamp(`Candidatura confermata: ${chosen.label}${chosen.kind === 'player' ? ' (te stesso: campagna giocabile)' : ''}`);
   return { items: next, person };

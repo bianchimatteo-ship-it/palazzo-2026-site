@@ -1,0 +1,482 @@
+[
+ {
+  "it": "cassa comune del partito",
+  "en": "common treasury of the party"
+ },
+ {
+  "it": "Cassa nel tempo",
+  "en": "Cash over time"
+ },
+ {
+  "it": "Cassa per # settimane",
+  "en": "Cash for # weeks"
+ },
+ {
+  "it": "Categorie produttive",
+  "en": "Productive categories"
+ },
+ {
+  "it": "Categorie produttive -#",
+  "en": "Productive categories -#"
+ },
+ {
+  "it": "Categorie produttive · #",
+  "en": "Productive categories · #"
+ },
+ {
+  "it": "Catene di eventi, conseguenze in arrivo e bilancio della settimana.",
+  "en": "Chains of events, incoming consequences and balance of the week."
+ },
+ {
+  "it": "CAUSE ED EFFETTI",
+  "en": "CAUSES AND EFFECTS"
+ },
+ {
+  "it": "Cena di raccolta fondi",
+  "en": "Fundraising dinner"
+ },
+ {
+  "it": "Cene e contributi tracciati: risorse per le prossime settimane.",
+  "en": "Tracked dinners and contributions: resources for the coming weeks."
+ },
+ {
+  "it": "Cene, contatti con i sostenitori, appelli: il ricavo non è garantito e può restare sotto la spesa. Sono monete di gioco, mai denaro vero.",
+  "en": "Dinners, contacts with supporters, appeals: the takings are not guaranteed and may fall below the cost. They are game coins, never real money."
+ },
+ {
+  "it": "Centrale elettorale",
+  "en": "Electoral hub"
+ },
+ {
+  "it": "CENTRALE ELETTORALE · SIMULAZIONE",
+  "en": "ELECTORAL HUB · SIMULATION"
+ },
+ {
+  "it": "Centrodestra",
+  "en": "Centre-right"
+ },
+ {
+  "it": "Centrodestra #",
+  "en": "Centre-right #"
+ },
+ {
+  "it": "Centrodestra # · Centrosinistra #",
+  "en": "Centre-right # · Centre-left #"
+ },
+ {
+  "it": "Centrodestra # · Südtiroler Volkspartei (SVP) - PATT # · Centrosinistra #",
+  "en": "Centre-right # · Südtiroler Volkspartei (SVP) - PATT # · Centre-left #"
+ },
+ {
+  "it": "centrodestra #%, centrosinistra #%, centro #% (risultato simulato; la data segue il calendario reale).",
+  "en": "centre-right #%, centre-left #%, centre #% (simulated result; the date follows the real calendar)."
+ },
+ {
+  "it": "Centrodestra davanti a",
+  "en": "Centre-right ahead of"
+ },
+ {
+  "it": "Centrodestra: #",
+  "en": "Centre-right: #"
+ },
+ {
+  "it": "Centrosinistra",
+  "en": "Centre-left"
+ },
+ {
+  "it": "Centrosinistra #",
+  "en": "Centre-left #"
+ },
+ {
+  "it": "Centrosinistra # · Centrodestra #",
+  "en": "Centre-left # · Centre-right #"
+ },
+ {
+  "it": "Centrosinistra avanti di # punti su Centrodestra",
+  "en": "Centre-left ahead by # points over Centre-right"
+ },
+ {
+  "it": "Centrosinistra davanti a",
+  "en": "Centre-left ahead of"
+ },
+ {
+  "it": "Centrosinistra: #",
+  "en": "Centre-left: #"
+ },
+ {
+  "it": "Cerca nella Camera",
+  "en": "Search the Chamber"
+ },
+ {
+  "it": "Cerca nella guida",
+  "en": "Search the guide"
+ },
+ {
+  "it": "Cerca per titolo, numero o tema",
+  "en": "Search by title, number or topic"
+ },
+ {
+  "it": "Cerca tra gli atti reali",
+  "en": "Search the real acts"
+ },
+ {
+  "it": "Cerca un argomento (es. sondaggi, fondi, ballottaggio)…",
+  "en": "Search a topic (e.g. polls, funds, runoff)…"
+ },
+ {
+  "it": "Cerca un partito o movimento",
+  "en": "Search a party or movement"
+ },
+ {
+  "it": "Cerca una pagina",
+  "en": "Search a page"
+ },
+ {
+  "it": "Cerca una pagina…",
+  "en": "Search a page…"
+ },
+ {
+  "it": "Cerca una persona",
+  "en": "Search a person"
+ },
+ {
+  "it": "Cercare nuovi elettori",
+  "en": "Seeking new voters"
+ },
+ {
+  "it": "Che cosa conta ora",
+  "en": "What matters now"
+ },
+ {
+  "it": "Che cosa conta ora per i cittadini",
+  "en": "What matters now to citizens"
+ },
+ {
+  "it": "Che cosa farebbe ogni quota",
+  "en": "What each amount would do"
+ },
+ {
+  "it": "Che cosa manca, e perché",
+  "en": "What is missing, and why"
+ },
+ {
+  "it": "Che cosa misura",
+  "en": "What it measures"
+ },
+ {
+  "it": "Che cosa muove gli iscritti",
+  "en": "What moves the members"
+ },
+ {
+  "it": "Che cosa pensano dei provvedimenti in vigore",
+  "en": "What they think of the measures in force"
+ },
+ {
+  "it": "CHI CI GUADAGNA",
+  "en": "WHO GAINS"
+ },
+ {
+  "it": "CHI CI PERDE",
+  "en": "WHO LOSES"
+ },
+ {
+  "it": "CHI CI VIVE · SIMULAZIONE",
+  "en": "WHO LIVES THERE · SIMULATION"
+ },
+ {
+  "it": "chi confermerebbe oggi lo stesso voto",
+  "en": "who would confirm the same vote today"
+ },
+ {
+  "it": "Chi conta per te",
+  "en": "Who matters to you"
+ },
+ {
+  "it": "Chi corre con chi",
+  "en": "Who runs with whom"
+ },
+ {
+  "it": "Chi entra e chi esce",
+  "en": "Who comes in and who goes out"
+ },
+ {
+  "it": "Chi favorire",
+  "en": "Whom to favour"
+ },
+ {
+  "it": "Chi governa non può fare campagna contro sé stesso.",
+  "en": "Those who govern cannot campaign against themselves."
+ },
+ {
+  "it": "Chi guadagna da chi",
+  "en": "Who gains from whom"
+ },
+ {
+  "it": "Chi guida il partito è un candidato più forte ovunque: le liste, le alleanze e le candidature passano da te.",
+  "en": "Whoever leads the party is a stronger candidate everywhere: lists, alliances and candidacies go through you."
+ },
+ {
+  "it": "Chi ha governato ha un nome che pesa anche in Parlamento.",
+  "en": "Whoever has governed has a name that carries weight in Parliament too."
+ },
+ {
+  "it": "Chi ha ricucito il partito viene chiamato nelle trattative interne: più peso nelle sfide per gli incarichi.",
+  "en": "Whoever has mended the party is called into internal negotiations: more weight in contests for posts."
+ },
+ {
+  "it": "Chi ha un incarico in commissione ha più peso nelle sfide per i ruoli parlamentari.",
+  "en": "Whoever holds a committee post has more weight in contests for parliamentary roles."
+ },
+ {
+  "it": "Chi ha un incarico interno pesa di più nelle sfide per i livelli successivi.",
+  "en": "Whoever holds an internal post weighs more in contests for the next levels."
+ },
+ {
+  "it": "Chi ha una reputazione solida è un candidato più credibile per il partito e per gli elettori.",
+  "en": "Whoever has a solid reputation is a more credible candidate for the party and for voters."
+ },
+ {
+  "it": "Chi li ha seguiti",
+  "en": "Who followed them"
+ },
+ {
+  "it": "Chi mantiene i patti",
+  "en": "Who keeps their pacts"
+ },
+ {
+  "it": "Chi porta quanto",
+  "en": "Who brings how much"
+ },
+ {
+  "it": "Chi sale e chi scende",
+  "en": "Who is rising and who is falling"
+ },
+ {
+  "it": "Chi sei, da dove parti, con quale partito e con quali regole: cinque passaggi, dal più importante al dettaglio.",
+  "en": "Who you are, where you start, with which party and under which rules: five steps, from the most important to the detail."
+ },
+ {
+  "it": "Chi sono gli elettori",
+  "en": "Who the voters are"
+ },
+ {
+  "it": "Chi sono i cittadini e cosa chiedono",
+  "en": "Who the citizens are and what they ask for"
+ },
+ {
+  "it": "Chi sta dove",
+  "en": "Who stands where"
+ },
+ {
+  "it": "Chi è stato confermato ha anzianità e radici: più peso nelle promozioni e nelle candidature.",
+  "en": "Those who were re-elected have seniority and roots: more weight in promotions and candidacies."
+ },
+ {
+  "it": "chiedendolo al Presidente del Consiglio",
+  "en": "by asking the Prime Minister"
+ },
+ {
+  "it": "Chiedere un ministero al Presidente del Consiglio",
+  "en": "Ask the Prime Minister for a ministry"
+ },
+ {
+  "it": "Chiedi il ministero",
+  "en": "Ask for the ministry"
+ },
+ {
+  "it": "Chiedi più risorse per quegli uffici",
+  "en": "Ask for more resources for those offices"
+ },
+ {
+  "it": "Chiedi un incarico di governo",
+  "en": "Ask for a government post"
+ },
+ {
+  "it": "Chiedi un’audizione in commissione",
+  "en": "Ask for a hearing in committee"
+ },
+ {
+  "it": "Chiude un contrasto con un accordo esplicito.",
+  "en": "Ends a dispute with an explicit agreement."
+ },
+ {
+  "it": "Chiudi",
+  "en": "Close"
+ },
+ {
+  "it": "Chiudi il tutorial (potrai riprenderlo da «Come giocare»)",
+  "en": "Close the tutorial (you can resume it from “How to play”)"
+ },
+ {
+  "it": "Chiudi la settimana",
+  "en": "Close the week"
+ },
+ {
+  "it": "Chiudi settimana",
+  "en": "Close week"
+ },
+ {
+  "it": "Chiudi: Account e salvataggi online",
+  "en": "Close: Account and online saves"
+ },
+ {
+  "it": "Chiudi: Carica partita",
+  "en": "Close: Load game"
+ },
+ {
+  "it": "Chiudi: Come giocare",
+  "en": "Close: How to play"
+ },
+ {
+  "it": "Chiudi: Hall of Fame",
+  "en": "Close: Hall of Fame"
+ },
+ {
+  "it": "Chiudi: Impostazioni",
+  "en": "Close: Settings"
+ },
+ {
+  "it": "Chiusura della campagna",
+  "en": "Close of the campaign"
+ },
+ {
+  "it": "Chiusure d’esercizio",
+  "en": "Year-end closings"
+ },
+ {
+  "it": "Ciclo nazionale",
+  "en": "National cycle"
+ },
+ {
+  "it": "Cinquant’anni compiuti",
+  "en": "Fifty years completed"
+ },
+ {
+  "it": "Circolo locale",
+  "en": "Local branch"
+ },
+ {
+  "it": "Cittadini a regime",
+  "en": "Citizens at full effect"
+ },
+ {
+  "it": "Cittadini e territori",
+  "en": "Citizens and territories"
+ },
+ {
+  "it": "Cittadini ed economia",
+  "en": "Citizens and economy"
+ },
+ {
+  "it": "Cittadini, territori ed economia si muovono ogni settimana, con o senza di te: leggi, crisi, media e scelte del governo cambiano i numeri qui sotto.",
+  "en": "Citizens, territories and the economy move every week, with or without you: laws, crises, media and government choices change the numbers below."
+ },
+ {
+  "it": "CLASSIFICA DELLE REGIONI",
+  "en": "RANKING OF THE REGIONS"
+ },
+ {
+  "it": "Clima nel Paese",
+  "en": "Climate in the country"
+ },
+ {
+  "it": "Clima stabile",
+  "en": "Stable climate"
+ },
+ {
+  "it": "Coalizione / lista elettorale",
+  "en": "Coalition / electoral list"
+ },
+ {
+  "it": "Coalizione Azione",
+  "en": "Azione coalition"
+ },
+ {
+  "it": "Coalizione Azione: #",
+  "en": "Azione coalition: #"
+ },
+ {
+  "it": "Coalizione elettorale",
+  "en": "Electoral coalition"
+ },
+ {
+  "it": "Coalizione guidata da Partito Democratico",
+  "en": "Coalition led by Partito Democratico"
+ },
+ {
+  "it": "Coalizione guidata da Partito Democratico · coalizione elettorale",
+  "en": "Coalition led by Partito Democratico · electoral coalition"
+ },
+ {
+  "it": "Coalizione guidata da Partito Democratico: #% (da # a #)",
+  "en": "Coalition led by Partito Democratico: #% (from # to #)"
+ },
+ {
+  "it": "Coalizioni",
+  "en": "Coalitions"
+ },
+ {
+  "it": "COALIZIONI E INTESE · SIMULAZIONE",
+  "en": "COALITIONS AND UNDERSTANDINGS · SIMULATION"
+ },
+ {
+  "it": "COALIZIONI · STIMA DI OGGI · SIMULAZIONE",
+  "en": "COALITIONS · TODAY'S ESTIMATE · SIMULATION"
+ },
+ {
+  "it": "Coesione",
+  "en": "Cohesion"
+ },
+ {
+  "it": "Coesione # · Nella media",
+  "en": "Cohesion # · About average"
+ },
+ {
+  "it": "Coesione (sim.)",
+  "en": "Cohesion (sim.)"
+ },
+ {
+  "it": "Coesione +# · Sostegno nel partito +#",
+  "en": "Cohesion +# · Support in the party +#"
+ },
+ {
+  "it": "Coesione +# · Tensioni interne -# · Sostegno nel partito +#",
+  "en": "Cohesion +# · Internal tensions -# · Support in the party +#"
+ },
+ {
+  "it": "Coesione del gruppo",
+  "en": "Group cohesion"
+ },
+ {
+  "it": "Coesione del partito",
+  "en": "Party cohesion"
+ },
+ {
+  "it": "coesione, disciplina e malcontento delle aree",
+  "en": "cohesion, discipline and discontent of the areas"
+ },
+ {
+  "it": "Collega di gruppo",
+  "en": "Group colleague"
+ },
+ {
+  "it": "Collegi del comune scelto nella creazione del politico (codice ISTAT #). Candidandoti nell’uninominale corri qui come candidato della tua coalizione.",
+  "en": "Constituencies of the municipality chosen when creating the politician (ISTAT code #). By running in the single-member constituency you run here as your coalition's candidate."
+ },
+ {
+  "it": "COLLEGI IN BILICO · PROIEZIONE SIMULATA",
+  "en": "CLOSE CONSTITUENCIES · SIMULATED PROJECTION"
+ },
+ {
+  "it": "Collegi vinti",
+  "en": "Constituencies won"
+ },
+ {
+  "it": "Collegi, circoscrizioni, seggi e risultati # sono dati reali (Eligendo); il voto, le coalizioni, i seggi e i governi della partita sono simulati.",
+  "en": "Constituencies, districts, seats and results # are real data (Eligendo); the vote, coalitions, seats and governments of the game are simulated."
+ },
+ {
+  "it": "Collegio uninominale",
+  "en": "Single-member constituency"
+ }
+]

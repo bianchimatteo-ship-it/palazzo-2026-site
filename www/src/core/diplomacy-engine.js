@@ -5,7 +5,7 @@
 //
 // Who can do what: the Prime Minister (the player when he leads the Government, otherwise the simulated one) negotiates, goes to the summits and answers the crises; the President of the Republic
 // receives, ratifies (or delays, or refuses) the treaties and holds state visits; anyone else follows. Everything here is pure: the store passes the state and gets it back with the effects.
-import { DATA_SOURCES } from '../data/schema.js?v=20261117-3';
+import { DATA_SOURCES } from '../data/schema.js?v=20261207-2';
 
 const SIM = DATA_SOURCES.SIMULATION;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -23,7 +23,18 @@ export const COUNTRIES = Object.freeze([
   { id: 'turchia', label: 'Turchia', bloc: 'partner', base: 44, interests: ['migrazioni', 'energia', 'difesa'] },
   { id: 'cina', label: 'Cina', bloc: 'partner', base: 42, interests: ['commercio', 'industria'] },
   { id: 'libia', label: 'Libia', bloc: 'vicino', base: 40, interests: ['energia', 'migrazioni'] },
-  { id: 'egitto', label: 'Egitto', bloc: 'vicino', base: 46, interests: ['energia', 'sicurezza'] }
+  { id: 'egitto', label: 'Egitto', bloc: 'vicino', base: 46, interests: ['energia', 'sicurezza'] },
+  // added with the second wave of countries (a save from before gets them backfilled by `normalize`, deterministically)
+  { id: 'grecia', label: 'Grecia', bloc: 'ue', base: 58, interests: ['migrazioni', 'difesa', 'energia'] },
+  { id: 'paesi-bassi', label: 'Paesi Bassi', bloc: 'ue', base: 56, interests: ['commercio', 'finanze'] },
+  { id: 'svezia', label: 'Svezia', bloc: 'ue', base: 54, interests: ['energia', 'industria', 'difesa'] },
+  { id: 'canada', label: 'Canada', bloc: 'alleato', base: 60, interests: ['energia', 'commercio'] },
+  { id: 'giappone', label: 'Giappone', bloc: 'alleato', base: 59, interests: ['industria', 'commercio', 'finanze'] },
+  { id: 'india', label: 'India', bloc: 'partner', base: 47, interests: ['commercio', 'industria', 'energia'] },
+  { id: 'brasile', label: 'Brasile', bloc: 'partner', base: 50, interests: ['commercio', 'energia', 'industria'] },
+  { id: 'emirati-arabi', label: 'Emirati Arabi Uniti', bloc: 'partner', base: 48, interests: ['energia', 'finanze'] },
+  { id: 'algeria', label: 'Algeria', bloc: 'vicino', base: 50, interests: ['energia', 'migrazioni', 'sicurezza'] },
+  { id: 'tunisia', label: 'Tunisia', bloc: 'vicino', base: 45, interests: ['migrazioni', 'sicurezza', 'commercio'] }
 ]);
 export const BLOC_LABELS = Object.freeze({ ue: 'Unione europea', alleato: 'Alleato', partner: 'Partner', vicino: 'Vicinato del Mediterraneo' });
 const COUNTRY_BY_ID = Object.freeze(Object.fromEntries(COUNTRIES.map(item => [item.id, item])));
@@ -50,11 +61,18 @@ export const STANCES = Object.freeze({ concedi: { label: 'Concedi', detail: 'Spo
 export const DIPLOMACY_RULES = Object.freeze({ rounds: 3, needed: 60, capital: 2, crisisChance: 0.03, summitEvery: 13, ratifyWeeks: 4, drift: 0.15, source: SIM });
 
 // ---------- state ----------
+// The starting relations of a country: deterministic from the seed of the game (base of the country ± a few points), no tension, no history. These are simulated relations, not real ones.
+const freshCountry = (item, seed) => ({ relation: clamp(item.base + Math.round((unit(`${seed}|${item.id}|rel`) - 0.5) * 8), 10, 90), trust: 50 + Math.round((unit(`${seed}|${item.id}|trust`) - 0.5) * 10), tension: 0, history: [], lastContact: null });
 export function createDiplomacy({ date, week = 0, seed = '' } = {}) {
-  const countries = Object.fromEntries(COUNTRIES.map(item => [item.id, { relation: clamp(item.base + Math.round((unit(`${seed}|${item.id}|rel`) - 0.5) * 8), 10, 90), trust: 50 + Math.round((unit(`${seed}|${item.id}|trust`) - 0.5) * 10), tension: 0, history: [], lastContact: null }]));
+  const countries = Object.fromEntries(COUNTRIES.map(item => [item.id, freshCountry(item, seed)]));
   return { version: 1, source: SIM, createdAt: date, week, countries, eu: { standing: 55, conditionality: 0 }, treaties: [], negotiations: [], summits: [], crises: [], log: [] };
 }
-const normalize = diplomacy => diplomacy && diplomacy.version === 1 ? diplomacy : null;
+// A save from before more countries existed: the missing ones are added with deterministic starting relations (the date the diplomacy was created stands for the seed), nothing else changes.
+const normalize = diplomacy => {
+  if (!diplomacy || diplomacy.version !== 1) return null;
+  const missing = COUNTRIES.filter(item => !diplomacy.countries?.[item.id]);
+  return missing.length ? { ...diplomacy, countries: { ...diplomacy.countries, ...Object.fromEntries(missing.map(item => [item.id, freshCountry(item, `${diplomacy.createdAt ?? ''}|aggiunto`)])) } } : diplomacy;
+};
 // (the log keeps its last 40 lines: its length stops growing, so the id carries a counter that never repeats within the log)
 const note = (diplomacy, date, text, kind = 'diplomazia') => {
   const used = new Set(diplomacy.log.map(item => item.id));

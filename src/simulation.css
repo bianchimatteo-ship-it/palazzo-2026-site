@@ -520,3 +520,19 @@
 @media (max-width: 900px) { .fee-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fee-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .org-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .fee-options { grid-template-columns: minmax(0, 1fr); } }
 .fee-members { font-size: 12.5px; font-weight: 650; } .fee-members.up { color: #7fd1a0; } .fee-members.down { color: #f0907f; }
+
+/* ---- Finanze: i colori dicono che cosa è il denaro (entrate verde, uscite rosso, investimenti blu, debiti arancio, riserve viola); le attività sono raggruppate per famiglia ---- */
+.fin-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.fin-tile { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--tile, #888); background: color-mix(in srgb, var(--tile, #888) 12%, transparent); min-width: 0; }
+.fin-tile.is-income { --tile: #4fb287; } .fin-tile.is-expense { --tile: #e0675a; } .fin-tile.is-invest { --tile: #5b9bd5; } .fin-tile.is-debt { --tile: #e0a03d; } .fin-tile.is-reserve { --tile: #9a85e0; }
+.fin-tile-ico { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--tile); border: 1.5px solid var(--tile); }
+.fin-tile small { display: block; font-size: 11.5px; opacity: .8; } .fin-tile strong { display: block; font: 800 17px/1.2 var(--font-head, system-ui); } .fin-tile em { display: block; font-style: normal; font-size: 11.5px; opacity: .75; }
+.fin-advice { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } .fin-advice li { padding: 10px 12px; border-radius: 10px; border-left: 4px solid #888; background: rgba(255,255,255,.05); font-size: 13.5px; line-height: 1.45; }
+.fin-advice li.is-warn { border-left-color: #e0675a; } .fin-advice li.is-good { border-left-color: #4fb287; } .fin-advice li.is-info { border-left-color: #5b9bd5; }
+.op-groups { display: grid; gap: 18px; } .op-group { --grp: #8fb0bb; }
+.op-group[data-op-group="tesseramento"] { --grp: #d06aa1; } .op-group[data-op-group="territorio"] { --grp: #4fb287; } .op-group[data-op-group="sostenitori"] { --grp: #e0a03d; } .op-group[data-op-group="editoria"] { --grp: #9a85e0; } .op-group[data-op-group="comunicazione"] { --grp: #5b9bd5; } .op-group[data-op-group="contributi"] { --grp: #e0675a; } .op-group[data-op-group="lavoro"] { --grp: #8fb0bb; }
+.op-group[data-op-group="inv-struttura"] { --grp: #5b9bd5; } .op-group[data-op-group="inv-strumenti"] { --grp: #3db5c4; } .op-group[data-op-group="inv-personale"] { --grp: #d06aa1; } .op-group[data-op-group="inv-organizzazione"] { --grp: #9a85e0; } .op-group[data-op-group="inv-altro"] { --grp: #8fb0bb; }
+.op-group-title { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 800 14px/1.2 var(--font-head, system-ui); } .op-group-title i { width: 10px; height: 22px; border-radius: 4px; background: var(--grp); } .op-group-title small { opacity: .6; font-weight: 600; }
+.op-group .invest-card { border-left: 4px solid var(--grp); }
+.op-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 4px; padding: 0; list-style: none; } .op-chips li { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.05); } .op-chips b { font-weight: 800; }
+.op-chips .is-cost { border-color: rgba(224,103,90,.6); } .op-chips .is-gain { border-color: rgba(79,178,135,.7); } .op-chips .is-pol { border-color: rgba(91,155,213,.7); } .op-chips .is-risk { border-color: rgba(224,160,61,.7); } .op-chips .is-req { border-style: dashed; }

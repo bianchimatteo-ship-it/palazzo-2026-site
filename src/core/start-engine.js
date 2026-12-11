@@ -8,8 +8,9 @@
 // so nothing here imports the career engine. Everything is simulated; no real person or organisation is described.
 import {
   DEBT_KINDS, ENEMY_LABELS, LEVER_BY_ID, LEVER_EFFECTS, SHADOW_LABELS, START_BUDGET, START_EXCLUSIONS, START_LEVEL_MAX, START_LEVERS, START_PACE, START_PROFILES
-} from '../data/simulation/start-rules.js?v=20261117-3';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261117-3';
+} from '../data/simulation/start-rules.js?v=20261211-2';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261211-2';
+import { identityOf } from './identity.js?v=20261211-2';
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -206,9 +207,9 @@ export function startInit(game, plan, api) {
     const kind = kinds[(kindStart + index) % kinds.length];
     const spec = DEBT_KINDS[kind];
     api.changeRelation(game, spec.relation, 5);
-    return { id: `debito-${index + 1}`, kind, creditor: spec.label, favor: spec.favor, relation: spec.relation, due: START_PACE.firstDebt + index * START_PACE.debtSpacing + (hash(`${seed}|debito|${index}`) % 4), deferred: 0, severity: 1, status: 'aperto', source: SIM };
+    return { id: `debito-${index + 1}`, kind, creditor: ['finanziatore', 'capocorrente'].includes(kind) ? `${identityOf(`${seed}|creditore|${index}`).displayName}, ${spec.label.replace(/ \(figura simulata\)$/, '')}` : spec.label, favor: spec.favor, relation: spec.relation, due: START_PACE.firstDebt + index * START_PACE.debtSpacing + (hash(`${seed}|debito|${index}`) % 4), deferred: 0, severity: 1, status: 'aperto', source: SIM };
   });
-  const enemies = Array.from({ length: L('nemici') }, (_, index) => ({ id: `nemico-${index + 1}`, label: ENEMY_LABELS[(hash(`${seed}|nemici`) + index) % ENEMY_LABELS.length], nextAttack: START_PACE.firstEnemyAttack + index * 10 + (hash(`${seed}|nemico|${index}`) % 6), attacks: 0, calmUntil: null, origin: 'partenza', source: SIM }));
+  const enemies = Array.from({ length: L('nemici') }, (_, index) => ({ id: `nemico-${index + 1}`, label: `${identityOf(`${seed}|nemico|${index}`).displayName}, ${ENEMY_LABELS[(hash(`${seed}|nemici`) + index) % ENEMY_LABELS.length].replace(/ \(figura simulata\)$/, '')}`, nextAttack: START_PACE.firstEnemyAttack + index * 10 + (hash(`${seed}|nemico|${index}`) % 6), attacks: 0, calmUntil: null, origin: 'partenza', source: SIM }));
   const shadows = Array.from({ length: L('precedenti') }, (_, index) => ({ id: `ombra-${index + 1}`, label: SHADOW_LABELS[(hash(`${seed}|ombre`) + index) % SHADOW_LABELS.length], surfaceWeek: START_PACE.firstShadow + index * START_PACE.shadowSpacing + (hash(`${seed}|ombra|${index}`) % 10), state: 'dormiente', source: SIM }));
   if (shadows.length) api.remember(game, { date, kind: 'scandalo', text: 'Una vicenda del passato pesa sul tuo nome', weight: round2(0.8 * Math.min(2, shadows.length)) });
   if (L('esperienza') >= 2) api.remember(game, { date, kind: 'vittoria-elettorale', text: 'Anni di lavoro e di risultati alle spalle', weight: round2(0.6 * L('esperienza') / 2) });
@@ -377,7 +378,7 @@ export function startSpecial(game, special, item, choice, api) {
   const params = item.params ?? {};
   const betray = (debt, text) => {
     debt.status = 'tradito'; debt.closedWeek = week;
-    start.enemies.push({ id: `nemico-${debt.id}`, label: `${debt.creditor.replace(/ \(figura simulata\)$/, '')} (ex creditore, figura simulata)`, nextAttack: week + 8, attacks: 0, calmUntil: null, origin: 'debito', source: SIM });
+    start.enemies.push({ id: `nemico-${debt.id}`, label: `${debt.creditor.replace(/ \(figura simulata\)$/, '')} (ex creditore)`, nextAttack: week + 8, attacks: 0, calmUntil: null, origin: 'debito', source: SIM });
     start.history.push({ week, text, source: SIM });
   };
   if (special.startsWith('start-debt-')) {

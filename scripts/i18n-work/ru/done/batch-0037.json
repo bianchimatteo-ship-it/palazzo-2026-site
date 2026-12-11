@@ -1,0 +1,482 @@
+[
+ {
+  "it": "La tua candidatura non è in corsa.",
+  "en": "Your candidacy is not in the race."
+ },
+ {
+  "it": "Le squadre si fermano {} giorni e recuperano.",
+  "en": "The teams stop for {} days and recover."
+ },
+ {
+  "it": "L’accordo tra le altre candidature non è sotto il tuo controllo.",
+  "en": "The agreement between the other candidacies is not under your control."
+ },
+ {
+  "it": "L’alleanza non si può più fare.",
+  "en": "The alliance can no longer be made."
+ },
+ {
+  "it": "Mantieni il programma",
+  "en": "Keep the programme"
+ },
+ {
+  "it": "Mantieni la posizione",
+  "en": "Keep the position"
+ },
+ {
+  "it": "Media degli istituti",
+  "en": "Average of the pollsters"
+ },
+ {
+  "it": "Negli ultimi cinque giorni non si cambia strategia.",
+  "en": "In the last five days the strategy is not changed."
+ },
+ {
+  "it": "Negozia un compromesso",
+  "en": "Negotiate a compromise"
+ },
+ {
+  "it": "Non alimentare la polemica",
+  "en": "Do not feed the controversy"
+ },
+ {
+  "it": "Non ci sono abbastanza giorni prima del voto per questa attività.",
+  "en": "There are not enough days before the vote for this activity."
+ },
+ {
+  "it": "Non ci sono avversari da contrastare.",
+  "en": "There are no opponents to counter."
+ },
+ {
+  "it": "Non ci sono avversari da mettere a confronto.",
+  "en": "There are no opponents to compare."
+ },
+ {
+  "it": "Non ci sono candidati esclusi con cui apparentarsi.",
+  "en": "There are no excluded candidates to ally with."
+ },
+ {
+  "it": "Non ci sono candidature con cui trattare.",
+  "en": "There are no candidacies to negotiate with."
+ },
+ {
+  "it": "Non ci sono candidature disponibili per un nuovo accordo.",
+  "en": "There are no candidacies available for a new agreement."
+ },
+ {
+  "it": "Non ci sono finalisti da sostenere.",
+  "en": "There are no finalists to back."
+ },
+ {
+  "it": "Non c’è una lista su cui trattare.",
+  "en": "There is no list to negotiate on."
+ },
+ {
+  "it": "Non disponibile ora.",
+  "en": "Not available now."
+ },
+ {
+  "it": "Non previsto alle {}.",
+  "en": "Not scheduled at {}."
+ },
+ {
+  "it": "Non sei in lista.",
+  "en": "You are not on the list."
+ },
+ {
+  "it": "Non spostare il programma",
+  "en": "Do not move the programme"
+ },
+ {
+  "it": "Obiettivo non raggiunto.",
+  "en": "Objective not reached."
+ },
+ {
+  "it": "Polemica dopo: {}",
+  "en": "Controversy afterwards: {}"
+ },
+ {
+  "it": "Posto migliore in lista: ora al numero {}. Chi ha ceduto ({}) si aspetta qualcosa in cambio.",
+  "en": "Better place on the list: now number {}. The one who gave way ({}) expects something in return."
+ },
+ {
+  "it": "Prima devi ottenere la candidatura del partito.",
+  "en": "First you must obtain the party's candidacy."
+ },
+ {
+  "it": "Proiezione del ballottaggio",
+  "en": "Runoff projection"
+ },
+ {
+  "it": "Proteggi le risorse",
+  "en": "Protect resources"
+ },
+ {
+  "it": "Protesta durante un evento pubblico",
+  "en": "Protest during a public event"
+ },
+ {
+  "it": "Pubblica una rettifica",
+  "en": "Publish a correction"
+ },
+ {
+  "it": "Qualche manifesto strappato e una polemica sui costi.",
+  "en": "A few torn posters and a controversy over costs."
+ },
+ {
+  "it": "Qualcuno ripesca vecchie dichiarazioni: il video diventa una polemica.",
+  "en": "Someone digs up old statements: the video becomes a controversy."
+ },
+ {
+  "it": "Questa candidatura non passa per una lista.",
+  "en": "This candidacy does not go through a list."
+ },
+ {
+  "it": "Questa strategia si sceglie {}.",
+  "en": "This strategy is chosen {}."
+ },
+ {
+  "it": "Resti indipendente: la tua scelta viene apprezzata.",
+  "en": "You stay independent: your choice is appreciated."
+ },
+ {
+  "it": "Riduce il ritmo per conservare risorse e influenza.",
+  "en": "Slows down to preserve resources and influence."
+ },
+ {
+  "it": "Rifiuta e concentra il lavoro sul territorio",
+  "en": "Refuse and concentrate the work on the territory"
+ },
+ {
+  "it": "Rimanda dopo le elezioni",
+  "en": "Postpone until after the elections"
+ },
+ {
+  "it": "Riorganizza la squadra",
+  "en": "Reorganise the team"
+ },
+ {
+  "it": "Risorse insufficienti per questa attività.",
+  "en": "Insufficient resources for this activity."
+ },
+ {
+  "it": "Rispondi con una visita locale",
+  "en": "Respond with a local visit"
+ },
+ {
+  "it": "Rispondi nel merito",
+  "en": "Respond on the merits"
+ },
+ {
+  "it": "Scegli il tema su cui puntare.",
+  "en": "Choose the theme to focus on."
+ },
+ {
+  "it": "Scelta non valida per questo evento.",
+  "en": "Invalid choice for this event."
+ },
+ {
+  "it": "Scontro tra {} e {}: {}.",
+  "en": "Clash between {} and {}: {}."
+ },
+ {
+  "it": "Sei nella maggioranza uscente: ne condividi i risultati.",
+  "en": "You are in the outgoing majority: you share its results."
+ },
+ {
+  "it": "Serve un partito alle spalle.",
+  "en": "You need a party behind you."
+ },
+ {
+  "it": "Serve una reputazione di almeno 45.",
+  "en": "A reputation of at least 45 is needed."
+ },
+ {
+  "it": "Servono almeno 3 punti di capitale politico.",
+  "en": "At least 3 points of political capital are needed."
+ },
+ {
+  "it": "Si è ritirata e sostiene la tua candidatura.",
+  "en": "Has withdrawn and backs your candidacy."
+ },
+ {
+  "it": "Si è ritirata e sostiene {}.",
+  "en": "Has withdrawn and backs {}."
+ },
+ {
+  "it": "Solo chi governa può rivendicare dei risultati.",
+  "en": "Only those who govern can claim results."
+ },
+ {
+  "it": "Solo chi è fuori dal ballottaggio indica per chi votare.",
+  "en": "Only those outside the runoff say whom to vote for."
+ },
+ {
+  "it": "Sondaggio di campagna · ballottaggio",
+  "en": "Campaign poll · runoff"
+ },
+ {
+  "it": "Sondaggio di campagna · primo turno",
+  "en": "Campaign poll · first round"
+ },
+ {
+  "it": "Strategia non riconosciuta.",
+  "en": "Strategy not recognised."
+ },
+ {
+  "it": "Tensione nel coordinamento del partito",
+  "en": "Tension in the party coordination"
+ },
+ {
+  "it": "Tipo di elezione non valido.",
+  "en": "Invalid type of election."
+ },
+ {
+  "it": "Tra i due turni gli accordi sono apparentamenti con i candidati esclusi.",
+  "en": "Between the two rounds the agreements are alliances with the excluded candidates."
+ },
+ {
+  "it": "Un avversario attacca la tua proposta",
+  "en": "An opponent attacks your proposal"
+ },
+ {
+  "it": "Un avversario cambia priorità",
+  "en": "An opponent changes priorities"
+ },
+ {
+  "it": "Un nome vicino ai dirigenti è stato escluso dalla lista per far posto a una scelta tua.",
+  "en": "A name close to the leaders was left off the list to make room for a choice of yours."
+ },
+ {
+  "it": "Un passaggio della comunicazione è stato contestato. Puoi chiarire il contesto o lasciare che la discussione si esaurisca.",
+  "en": "A passage of the communication was challenged. You can clarify the context or let the discussion run out."
+ },
+ {
+  "it": "Un sostegno che torna: {}",
+  "en": "A support that returns: {}"
+ },
+ {
+  "it": "Un sostegno inatteso: {}",
+  "en": "An unexpected support: {}"
+ },
+ {
+  "it": "Una candidatura rivale annuncia un evento nell’area dove la tua presenza è più debole. Puoi spostare parte del programma.",
+  "en": "A rival candidacy announces an event in the area where your presence is weakest. You can shift part of the programme."
+ },
+ {
+  "it": "Una candidatura rivale contesta pubblicamente una tua scelta. Rispondere può attirare attenzione e comporta un rischio reputazionale.",
+  "en": "A rival candidacy publicly challenges one of your choices. Responding may draw attention and carries a reputational risk."
+ },
+ {
+  "it": "Una dichiarazione fa discutere",
+  "en": "A statement causes discussion"
+ },
+ {
+  "it": "Una finestra mediatica",
+  "en": "A media window"
+ },
+ {
+  "it": "Una parte del coordinamento chiede garanzie sulla lista. Un compromesso può rafforzare la candidatura interna, ma usa capitale politico.",
+  "en": "Part of the coordination asks for guarantees on the list. A compromise can strengthen the internal candidacy, but uses political capital."
+ },
+ {
+  "it": "Una redazione locale propone un approfondimento. La maggiore esposizione può allargare il pubblico e aumentare le critiche.",
+  "en": "A local newsroom proposes an in-depth piece. Greater exposure can widen the audience and increase criticism."
+ },
+ {
+  "it": "Una rete civica chiede un confronto pubblico nell’area. La risposta può rafforzare il legame locale o sottrarre risorse ad altre priorità.",
+  "en": "A civic network asks for a public debate in the area. The answer can strengthen the local bond or take resources from other priorities."
+ },
+ {
+  "it": "Vi conoscete dalle campagne precedenti e vi fidate l’uno dell’altro. Propone di correre insieme: una parte dei suoi elettori seguirà l’intesa, ma la tua lista pesa meno.",
+  "en": "You know each other from previous campaigns and trust one another. They propose running together: part of their voters will follow the understanding, but your list weighs less."
+ },
+ {
+  "it": "costruzione di alleanze",
+  "en": "alliance building"
+ },
+ {
+  "it": "difesa del vantaggio",
+  "en": "defence of the lead"
+ },
+ {
+  "it": "i dirigenti non gradiscono",
+  "en": "the leaders do not like it"
+ },
+ {
+  "it": "la candidatura di {}",
+  "en": "the candidacy of {}"
+ },
+ {
+  "it": "non sei tra i finalisti: la proiezione riguarda gli altri due",
+  "en": "you are not among the finalists: the projection concerns the other two"
+ },
+ {
+  "it": "presidio dei territori deboli",
+  "en": "coverage of the weak territories"
+ },
+ {
+  "it": "qualche critica di parte",
+  "en": "some partisan criticism"
+ },
+ {
+  "it": "quota tra tutte le candidature del primo turno, base simulata sul territorio",
+  "en": "share among all the first-round candidacies, simulated base on the territory"
+ },
+ {
+  "it": "ricorda un tradimento",
+  "en": "recalls a betrayal"
+ },
+ {
+  "it": "testa a testa tra i due finalisti, dopo i trasferimenti di voto",
+  "en": "neck and neck between the two finalists, after the vote transfers"
+ },
+ {
+  "it": "un debito con i dirigenti",
+  "en": "a debt to the leaders"
+ },
+ {
+  "it": "un debito con la dirigenza",
+  "en": "a debt to the leadership"
+ },
+ {
+  "it": "un impegno scritto sul programma",
+  "en": "a written commitment on the programme"
+ },
+ {
+  "it": "un impegno sul programma",
+  "en": "a commitment on the programme"
+ },
+ {
+  "it": "una vicinanza che la stampa noterà",
+  "en": "a closeness that the press will notice"
+ },
+ {
+  "it": "{} allo stremo: {} {} e il gruppo perde esperienza.",
+  "en": "{} exhausted: {} {} and the group loses experience."
+ },
+ {
+  "it": "{} dichiara il proprio sostegno alla tua candidatura.",
+  "en": "{} declares its support for your candidacy."
+ },
+ {
+  "it": "{} non si apparenta con te: pretende più di quanto tu possa dare.",
+  "en": "{} does not ally with you: it demands more than you can give."
+ },
+ {
+  "it": "{} non ti sostiene e il no finisce sui giornali locali.",
+  "en": "{} does not back you and the no ends up in the local papers."
+ },
+ {
+  "it": "{} propone di sostenerti perché {}. Il sostegno porta voti dove {}, ma chiede {}.{}",
+  "en": "{} proposes to back you because {}. The support brings votes where {}, but asks for {}.{}"
+ },
+ {
+  "it": "{} propone un accordo",
+  "en": "{} proposes an agreement"
+ },
+ {
+  "it": "{} si apparenta con {}.",
+  "en": "{} allies with {}."
+ },
+ {
+  "it": "{}: inizia una campagna di {} giorni nello scenario simulato.",
+  "en": "{}: a campaign of {} days begins in the simulated scenario."
+ },
+ {
+  "it": "{}: un debito politico da onorare.",
+  "en": "{}: a political debt to honour."
+ },
+ {
+  "it": "{}: un impegno scritto sul programma.",
+  "en": "{}: a written commitment on the programme."
+ },
+ {
+  "it": "È già la strategia della campagna.",
+  "en": "It is already the strategy of the campaign."
+ },
+ {
+  "it": "Accordo con la direzione: sostegno interno {}.",
+  "en": "Agreement with the leadership: internal support {}."
+ },
+ {
+  "it": "Area interna non disponibile.",
+  "en": "Internal area not available."
+ },
+ {
+  "it": "Attività non riconosciuta.",
+  "en": "Activity not recognised."
+ },
+ {
+  "it": "Avviata: esito alla settimana {}.",
+  "en": "Started: outcome in week {}."
+ },
+ {
+  "it": "Avvii contatti con le forze più vicine per una lista comune.",
+  "en": "You start contacts with the closest forces for a joint list."
+ },
+ {
+  "it": "Azione non disponibile.",
+  "en": "Action not available."
+ },
+ {
+  "it": "Caduta di reputazione",
+  "en": "Fall in reputation"
+ },
+ {
+  "it": "Cambio di nome",
+  "en": "Change of name"
+ },
+ {
+  "it": "Cambio di partito",
+  "en": "Change of party"
+ },
+ {
+  "it": "Candidature chiuse senza di te: {}.",
+  "en": "Candidacies closed without you: {}."
+ },
+ {
+  "it": "Cantieri più veloci per {} settimane",
+  "en": "Faster building sites for {} weeks"
+ },
+ {
+  "it": "Comitato di {}",
+  "en": "Committee of {}"
+ },
+ {
+  "it": "Comitato non trovato.",
+  "en": "Committee not found."
+ },
+ {
+  "it": "Comunicazione e formazione del partito sospese.",
+  "en": "Party communication and training suspended."
+ },
+ {
+  "it": "Contesa interna per {}",
+  "en": "Internal contest for {}"
+ },
+ {
+  "it": "Contributo degli eletti",
+  "en": "Contribution of the elected"
+ },
+ {
+  "it": "Convochi un congresso anticipato",
+  "en": "You call an early congress"
+ },
+ {
+  "it": "Copre gli imprevisti e il debito prima che pesino sulla cassa.",
+  "en": "Covers the unforeseen and the debt before they weigh on the cash."
+ },
+ {
+  "it": "Corrente non disponibile.",
+  "en": "Faction not available."
+ },
+ {
+  "it": "Costo {} € e {} {}; l’esito arriva alla settimana {} e non è garantito.",
+  "en": "Cost €{} and {} {}; the outcome arrives in week {} and is not guaranteed."
+ },
+ {
+  "it": "Crisi di governo",
+  "en": "Government crisis"
+ }
+]

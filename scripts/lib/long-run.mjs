@@ -10,7 +10,7 @@
 //   roundtrip: at every checkpoint the save is exported and imported again by another process (the run is not touched) and compared with the state of the run (the result is in the checkpoint).
 import { createHash, webcrypto } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -136,7 +136,15 @@ const STATE_SCHEMA = 1;
 const CAMPAIGN_ROLE = { politiche: 'deputato', europee: null, regionale: null, comunale: null };
 // One week of play with the same rules for every seed: each open decision takes a choice drawn from the seed; when
 // the candidacies open, the player runs (most of the times) and campaigns until the vote; then the week advances.
-export function playWeek({ store, db, decide }) {
+// The party confirms the candidacy, for fixtures whose subject is the vote and not the internal selection: since the update of 24 November 2026 a candidacy the party does not confirm closes the
+// campaign there and then (no vote, no result), so a fixture that needs a result settles the selection first, as the party would on a favourable decision.
+export function approveNomination(store) {
+  const campaign = store.getState().campaign;
+  if (campaign?.nomination?.status === 'pending') { campaign.nomination.status = 'approved'; if (campaign.candidacy) campaign.candidacy.listPosition = campaign.nomination.listPosition; }
+  store.loadGame(JSON.parse(store.exportSave()));
+  return store.getState().campaign;
+}
+export function playWeek({ store, db, decide, approve = false }) {
   const state = store.getState();
   for (const item of [...(state.game?.inbox ?? [])]) {
     const choices = item.choices ?? [];
@@ -151,6 +159,7 @@ export function playWeek({ store, db, decide }) {
       try { store.startCampaign({ electionType: open.type, ...(CAMPAIGN_ROLE[open.type] ? { role: CAMPAIGN_ROLE[open.type] } : {}), objective: 'seat' }, db.parties, { politicians: db.politicians, groups: db.parliamentaryGroups }); } catch { /* not allowed: the week goes on */ }
     }
   }
+  if (approve && store.getState().campaign?.nomination?.status === 'pending') approveNomination(store);   // for fixtures whose subject is the vote (see approveNomination)
   const campaign = store.getState().campaign;
   if (campaign?.status === 'active') {
     for (const event of [...(campaign.pendingEvents ?? [])]) { try { store.decideCampaignEvent(event.id, event.choices[Math.floor(decide() * event.choices.length)].id); } catch { /* already decided */ } }
@@ -177,6 +186,8 @@ export function health(state) {
     size: JSON.stringify(state).length,
     elections: (game.elections ?? []).filter(item => item.status === 'held').length,
     upcoming: (game.elections ?? []).filter(item => ['upcoming', 'open', 'running'].includes(item.status)).map(item => `${item.type}:${item.electionDate}`),
+    // the votes the country still has to hold, whatever the player does: «missed» is the player's candidacy (window closed without running), not the vote — it is held on its date all the same
+    scheduled: (game.elections ?? []).filter(item => item.status !== 'held' && item.electionDate >= state.clock.currentDate).map(item => `${item.type}:${item.electionDate}`),
     campaigns: (state.career.electionHistory ?? []).length,
     legislature: state.national?.legislature?.number ?? null,
     government: state.parliament?.government ? `${state.parliament.government.status}` : null,
@@ -277,6 +288,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     // Weeks in a row without a Government in office (fallen, or none): a crisis must end.
     activity.withoutGovernment = !state.parliament?.government || state.parliament.government.status === 'fallen' ? activity.withoutGovernment + 1 : 0;
     activity.longestWithoutGovernment = Math.max(activity.longestWithoutGovernment, activity.withoutGovernment);
+    // Diagnostic only (LONG_RUN_TRACE_GOV=<file>): every week without a Government in office, with the state of the formation, to find out why a vacuum lasts.
+    if (process.env.LONG_RUN_TRACE_GOV && activity.withoutGovernment > 0) { const f = state.national?.formation; appendFileSync(process.env.LONG_RUN_TRACE_GOV, `${seed} sett.${index} ${state.clock?.currentDate ?? ''} vuoto ${activity.withoutGovernment} governo ${state.parliament?.government?.status ?? 'nessuno'} formazione ${f?.phase ?? '-'} scelta ${f?.presidentChoice ?? '-'} esplorativo ${f?.exploratory ?? '-'} tentativi ${f?.attempts ?? '-'} consultazioni-fino ${f?.consultationsEnd ?? '-'} scadenza ${f?.deadline ?? '-'} ultimo-passo ${(f?.steps ?? []).at(-1)?.text?.slice(0, 90) ?? '-'}\n`); }
     const poll = state.world?.polls?.at(-1);
     if (poll && poll.id !== activity.lastPollWeek) { activity.polls++; activity.lastPollWeek = poll.id; }
     if (week % checkEvery === 0 || marks.has(week)) {

@@ -3,7 +3,7 @@
 //   - a committee without a leader of its own is listed apart with its level and territory; recruiting names a leader (cost paid once), puts him in the right list, updates the committee;
 //   - no duplicates (a second recruit on the same committee is refused), nothing on dissolved committees or on the ones the player leads, a replacement is a new person;
 //   - names and ids survive a save and a reload, a save from before the names gets them (the same ones every time), and the next weeks do not change them;
-//   - in the page: names first, the «Personaggio simulato» badge, filters by level and territory, the recruit button, no horizontal scroll from 320 to 1280 px.
+//   - in the page: names first, the (no «simulato» tag on a person), filters by level and territory, the recruit button, no horizontal scroll from 320 to 1280 px.
 import assert from 'node:assert/strict';
 
 // The long-run harness stands in for the browser (fetch, storage): the page part needs the real fetch back.
@@ -59,8 +59,28 @@ for (const [level, region] of [['comunale', 'Toscana'], ['provinciale', 'Lombard
     // the state of the career before
     const g0 = store.getState().game;
     const funds0 = g0.resources.funds, ap0 = g0.week.ap, count0 = g0.party.org.cadres ?? 0;
-    store.partyCadreAction({ action: 'recluta', committeeId: committee.id });
+    // no automatic hire: without a choice from the shortlist nothing happens and nothing is paid
+    assert.throws(() => store.partyCadreAction({ action: 'recluta', committeeId: committee.id }), /Scegli un candidato dalla rosa/, `${label}: il reclutamento con un clic è sparito: serve scegliere dalla rosa.`);
+    assert.equal(store.getState().game.resources.funds, funds0, `${label}: il rifiuto non addebita nulla.`);
+    // the shortlist: 3-5 candidates with distinct profiles, stable across drawings and reloads, no equal names, coherent with the committee
+    const roster = store.cadreRoster(committee.id);
+    assert.ok(roster.candidates.length >= 3 && roster.candidates.length <= 5, `${label}: la rosa ha da tre a cinque candidati (${roster.candidates.length}).`);
+    assert.deepEqual(store.cadreRoster(committee.id), roster, `${label}: la rosa è la stessa a ogni lettura.`);
+    store.loadGame(JSON.parse(store.exportSave()));
+    assert.deepEqual(store.cadreRoster(committee.id).candidates.map(item => item.id + item.person.displayName), roster.candidates.map(item => item.id + item.person.displayName), `${label}: dopo il ricaricamento i candidati sono gli stessi.`);
+    assert.equal(new Set(roster.candidates.map(item => item.person.displayName)).size, roster.candidates.length, `${label}: nessun nome duplicato nella rosa.`);
+    assert.equal(roster.committee.level, targetLevel, `${label}: la rosa è del livello del comitato.`);
+    for (const key of ['competence', 'organization', 'ambition', 'loyalty', 'grievance', 'rootedness', 'influence']) assert.ok(roster.candidates.every(item => Number.isFinite(item[key])) && new Set(roster.candidates.map(item => item[key])).size > 1, `${label}: ogni candidato ha ${key} e i valori differiscono.`);
+    assert.ok(roster.candidates.every(item => item.preferredRole && item.pros && item.cons && item.interest), `${label}: ruolo preferito, punti di forza e debolezze.`);
+    const ambitious = [...roster.candidates].sort((a, b) => b.ambition - a.ambition)[0], loyal = [...roster.candidates].sort((a, b) => b.loyalty - a.loyalty)[0];
+    assert.ok(ambitious.id !== loyal.id || roster.candidates.length === 1, `${label}: il più ambizioso non è il più leale: scelte con conseguenze.`);
+    assert.throws(() => store.partyCadreAction({ action: 'recluta', committeeId: committee.id, candidateId: 'candidato-inventato' }), /Scegli un candidato/, `${label}: un candidato che non è in rosa è rifiutato.`);
+    const chosen = ambitious;
+    store.partyCadreAction({ action: 'recluta', committeeId: committee.id, candidateId: chosen.id });
     const g1 = store.getState().game;
+    assert.equal(g1.party.life.cadres.find(item => item.committeeId === committee.id).ambition, chosen.ambition, `${label}: il dirigente reclutato ha i valori del candidato scelto (ambizione ${chosen.ambition}).`);
+    assert.equal(g1.party.life.cadres.find(item => item.committeeId === committee.id).person.displayName, chosen.person.displayName, `${label}: è proprio la persona scelta.`);
+    assert.notDeepEqual(store.cadreRoster(committee.id).candidates.map(item => item.id), roster.candidates.map(item => item.id), `${label}: dopo la scelta la rosa cambia (nuovo ciclo).`);
     overview = lifeOverview(g1);
     const hired = overview.cadres.find(item => item.committeeId === committee.id);
     assert.ok(hired, `${label}: ${committee.name}: il dirigente compare nella lista.`);
@@ -74,7 +94,7 @@ for (const [level, region] of [['comunale', 'Toscana'], ['provinciale', 'Lombard
     assert.equal(ap0 - g1.week.ap, 1, `${label}: un giorno.`);
     assert.equal((g1.party.org.cadres ?? 0) - count0, 1, `${label}: il contatore dei quadri sale di uno.`);
     assert.equal(overview.cadres.filter(item => item.committeeId === committee.id).length, 1, `${label}: nessun duplicato.`);
-    assert.throws(() => store.partyCadreAction({ action: 'recluta', committeeId: committee.id }), /già un dirigente/, `${label}: un secondo reclutamento è rifiutato.`);
+    assert.throws(() => store.partyCadreAction({ action: 'recluta', committeeId: committee.id, candidateId: store.cadreRoster(committee.id).candidates[0].id }), /già un dirigente/, `${label}: un secondo reclutamento è rifiutato.`);
     assert.equal(g1.resources.funds, store.getState().game.resources.funds, `${label}: il rifiuto non addebita nulla.`);
     // a save and a reload keep him; the next weeks too
     const saved = store.exportSave();
@@ -86,7 +106,10 @@ for (const [level, region] of [['comunale', 'Toscana'], ['provinciale', 'Lombard
     assert.equal(later.length, 1, `${label}: dopo tre settimane ancora uno.`);
     assert.deepEqual([later[0].personId, later[0].personName], [hired.personId, hired.personName], `${label}: nulla cambia da solo.`);
     // a replacement is another person; the old one is gone from the lists
-    store.partyCadreAction({ action: 'sostituisci', cadreId: later[0].id });
+    assert.throws(() => store.partyCadreAction({ action: 'sostituisci', cadreId: later[0].id }), /Scegli un candidato dalla rosa/, `${label}: neanche la sostituzione è automatica.`);
+    const successors = store.cadreRoster(committee.id);
+    assert.equal(successors.holder?.id, later[0].id, `${label}: la rosa dei successori sa chi è in carica.`);
+    store.partyCadreAction({ action: 'sostituisci', cadreId: later[0].id, candidateId: successors.candidates[1].id });
     const replaced = lifeOverview(store.getState().game).cadres.find(item => item.committeeId === committee.id);
     assert.notEqual(replaced.personId, hired.personId, `${label}: ${committee.name}: il sostituto è un’altra persona.`);
     assert.ok(twoWords(replaced.personName) && replaced.personName !== hired.personName, `${label}: il sostituto ha un altro nome.`);
@@ -95,11 +118,11 @@ for (const [level, region] of [['comunale', 'Toscana'], ['provinciale', 'Lombard
   // ----- refusals -----
   const free = lifeOverview(store.getState().game).committees.find(item => !item.player && item.cadreId);
   edit(store, save => { const found = save.game.party.org.committees.find(item => item.id === free.id); const gone = new Set(save.game.party.life.cadres.filter(item => item.committeeId === free.id).map(item => item.id)); save.game.party.life.cadres = save.game.party.life.cadres.filter(item => item.committeeId !== free.id); save.game.party.life.requests = save.game.party.life.requests.filter(item => !(item.from === 'cadre' && gone.has(item.refId))); found.status = 'dissoluzione'; });
-  assert.throws(() => store.partyCadreAction({ action: 'recluta', committeeId: free.id }), /comitato attivo/, `${label}: niente incarichi su un comitato sciolto.`);
+  assert.throws(() => store.partyCadreAction({ action: 'recluta', committeeId: free.id, candidateId: 'x' }), /comitato attivo/, `${label}: niente incarichi su un comitato sciolto.`);
   assert.ok(!lifeOverview(store.getState().game).committees.some(item => item.id === free.id), `${label}: il comitato sciolto non è più nell’elenco.`);
-  assert.throws(() => store.partyCadreAction({ action: 'recluta', committeeId: 'comitato-che-non-esiste' }), /comitato attivo/, `${label}: un comitato che non esiste è rifiutato.`);
+  assert.throws(() => store.partyCadreAction({ action: 'recluta', committeeId: 'comitato-che-non-esiste', candidateId: 'x' }), /comitato attivo/, `${label}: un comitato che non esiste è rifiutato.`);
   const mine = store.getState().game.party.org.committees.find(item => item.leader?.player);
-  if (mine) assert.throws(() => store.partyCadreAction({ action: 'recluta', committeeId: mine.id }), /lo guidi già tu/, `${label}: niente reclutamento dove guidi tu.`);
+  if (mine) assert.throws(() => store.partyCadreAction({ action: 'recluta', committeeId: mine.id, candidateId: 'x' }), /lo guidi già tu/, `${label}: niente reclutamento dove guidi tu.`);
 
   // ----- a save from before the names: each leader gets a person, the same one every time -----
   const plain = JSON.parse(store.exportSave());
@@ -133,7 +156,7 @@ else await withBrowser(async browser => {
   await waitFor(() => evaluate(`Boolean(document.querySelector('.pl-cadre'))`), 20000);
   const page = await evaluate(`(() => ({ names: [...document.querySelectorAll('.pl-cadre .pl-person-name')].map(el => el.textContent.trim()), badges: [...document.querySelectorAll('.pl-cadre')].filter(el => /Personaggio simulato/.test(el.textContent)).length, cards: document.querySelectorAll('.pl-cadre').length, vacancies: document.querySelectorAll('.pl-vacant').length, levels: [...document.querySelectorAll('.pl-level')].map(el => el.dataset.level), filters: Boolean(document.querySelector('[data-view-filter-select="cadreLevel"]') && document.querySelector('[data-view-filter-text="cadreQuery"]')) }))()`);
   assert.ok(page.cards >= 3 && page.names.filter(name => name !== 'Tu').every(twoWords), `Nomi e cognomi nella pagina: ${page.names.join(', ')}`);
-  assert.ok(page.badges >= page.cards - 1, 'Il badge «Personaggio simulato» è su ogni dirigente.');
+  assert.equal(page.badges, 0, 'Nessun dirigente è etichettato «Personaggio simulato»: la natura simulata è dichiarata nel contesto generale.');
   assert.ok(page.vacancies > 0 && page.filters, 'Comitati senza responsabile e filtri nella pagina.');
   // filter by level, then by territory
   await evaluate(`(() => { const select = document.querySelector('[data-view-filter-select="cadreLevel"]'); select.value = 'comune'; select.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
@@ -166,19 +189,29 @@ else await withBrowser(async browser => {
   const beforeHire = await here(), stateBefore = await cadreState();
   assert.equal(await evaluate(`document.querySelectorAll('.pl-vacant [data-life-cadre="recluta"][aria-haspopup]').length`), 0, 'Il pulsante Recluta non apre alcun menu.');
   await evaluate(`document.querySelector('.pl-vacant [data-life-cadre="recluta"][data-committee-id="${target.committee}"]').click(), true`);
+  // one click opens the shortlist; nothing is hired or paid until a candidate is chosen
+  await waitFor(() => evaluate(`document.querySelectorAll('.cadre-roster [data-cadre-candidate]').length >= 3`), 15000);
+  const rosterInfo = await evaluate(`({ cards: document.querySelectorAll('.cadre-roster [data-cadre-candidate]').length, bars: document.querySelectorAll('.cadre-roster .cr-bars > div').length, names: [...document.querySelectorAll('.cadre-roster .cr-card h3')].map(h => h.textContent), compare: Boolean(document.querySelector('.cadre-roster .cr-compare')), over: document.querySelector('.cadre-roster .cr-sheet').scrollWidth > document.querySelector('.cadre-roster .cr-sheet').clientWidth + 1 })`);
+  assert.ok(rosterInfo.cards >= 3 && rosterInfo.bars >= rosterInfo.cards * 7 && new Set(rosterInfo.names).size === rosterInfo.cards && rosterInfo.compare && !rosterInfo.over, `La rosa mostra schede con sette valori, nomi diversi e il confronto, senza scorrimento laterale (${JSON.stringify(rosterInfo)}).`);
+  assert.equal((await cadreState()).cadres, stateBefore.cadres, 'Aprire la rosa non assume nessuno.');
+  await evaluate(`document.querySelector('.cadre-roster [data-cadre-cancel]').click(), true`); await pause(300);
+  assert.equal((await cadreState()).cadres, stateBefore.cadres, 'Chiudere la rosa non assume nessuno e non costa nulla.');
+  await evaluate(`document.querySelector('.pl-vacant [data-life-cadre="recluta"][data-committee-id="${target.committee}"]').click(), true`);
+  await waitFor(() => evaluate(`document.querySelectorAll('.cadre-roster [data-cadre-choose]').length >= 3`), 15000);
+  await evaluate(`document.querySelectorAll('.cadre-roster [data-cadre-choose]')[1].click(), true`);
   await waitFor(() => evaluate(`Boolean(document.querySelector('.pl-cadre[data-cadre="quadro-${target.committee}"]'))`), 15000);
   const afterHire = await here(), stateAfter = await cadreState();
-  assert.equal(stateAfter.cadres, stateBefore.cadres + 1, 'Un solo clic assume subito un solo dirigente.');
+  assert.equal(stateAfter.cadres, stateBefore.cadres + 1, 'Scegliendo un candidato si assume un solo dirigente.');
   assert.ok(stateAfter.funds === null || stateAfter.funds < stateBefore.funds, 'Il costo viene addebitato (una volta).');
   assert.equal(afterHire.menus, 0, 'Nessun menu o conferma dopo il reclutamento.');
-  assert.equal(afterHire.dialogs, beforeHire.dialogs, 'Nessuna finestra nuova dopo il reclutamento.');
+  assert.equal(afterHire.dialogs, beforeHire.dialogs, 'La rosa si chiude dopo la scelta.');
   assert.deepEqual({ ...afterHire, scroll: 0 }, { ...beforeHire, scroll: 0 }, 'Pagina, scheda, filtro e sezioni aperte restano gli stessi.');
   assert.ok(Math.abs(afterHire.scroll - beforeHire.scroll) <= 4, `La posizione di scorrimento resta (${beforeHire.scroll} → ${afterHire.scroll}).`);
   await evaluate(`(() => { const select = document.querySelector('[data-view-filter-select="cadreLevel"]'); select.value = ''; select.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
   await pause(400);
   targetBefore.committee = target.committee; targetBefore.name = target.name;
   const hired = await evaluate(`(() => { const card = document.querySelector('.pl-cadre[data-cadre="quadro-${targetBefore.committee}"]'); return { name: card.querySelector('.pl-person-name').textContent, committee: card.querySelector('.pl-committee-line').textContent, simulated: /Personaggio simulato/.test(card.textContent), stillVacant: Boolean(document.querySelector('.pl-vacant[data-committee="${targetBefore.committee}"]')) }; })()`);
-  assert.ok(twoWords(hired.name) && hired.simulated && !hired.stillVacant && hired.committee.includes(targetBefore.name), `Il responsabile reclutato compare con il suo nome: ${JSON.stringify(hired)}`);
+  assert.ok(twoWords(hired.name) && !hired.stillVacant && hired.committee.includes(targetBefore.name), `Il responsabile reclutato compare con il suo nome: ${JSON.stringify(hired)}`);
   // reload: the same person
   await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); store.save(); return true; })()`);
   await openCareer(browser);

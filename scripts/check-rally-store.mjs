@@ -1,4 +1,5 @@
 // The rally, the guest spots and the vote in the game (store): the weekly rally costs its days and money ONCE (also when the player leaves in the middle), it can be done once a week, the scene
+import { WEEKLY_ACTIVITIES } from '../src/data/simulation/career-rules.js';
 // is saved and resumed on the same beat, the quick way is the same engine, the speeches go into the memory of the rallies, a public pledge makes a promise, the campaign rally goes through the
 // activity `rally`, a guest spot is the studio or the quick way with one verdict, and the vote at the polling station opens before the election night and decides nothing.
 import assert from 'node:assert/strict';
@@ -81,14 +82,14 @@ if (store.getState().scene.status === 'active') {
 store.advance(7);
 const apTalk = ap(), notoriety = stat('notoriety');
 store.startTalkShowScene({ source: 'attivita', quick: true });
-assert.equal(store.getState().scene, null); assert.equal(ap(), apTalk - 2, 'L’ospitata costa i suoi giorni una volta.');
+assert.equal(store.getState().scene, null); assert.equal(ap(), apTalk - (WEEKLY_ACTIVITIES.find(item => item.id === 'talk').cost.ap ?? 0), 'L’ospitata costa i suoi giorni una volta.');
 assert.ok(stat('notoriety') > notoriety - 0.01);
 store.advance(7);
 const studio = store.startTalkShowScene({ source: 'attivita' });
 assert.equal(studio.kind, 'talkshow'); assert.equal(studio.nodeId, 'preparazione');
 const apStudio = ap();
 store.sceneAbandon();
-assert.equal(ap(), apStudio - 2, 'Anche lasciando lo studio a metà il costo è pagato una volta.');
+assert.equal(ap(), apStudio - (WEEKLY_ACTIVITIES.find(item => item.id === 'talk').cost.ap ?? 0), 'Anche lasciando lo studio a metà il costo è pagato una volta.');
 
 // ---- the campaign rally goes through the activity `rally`
 store.advance(7);

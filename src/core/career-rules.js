@@ -1,9 +1,10 @@
-import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel } from '../data/regions.js?v=20261117-3';
-import { isSelectableParty } from '../data/schema.js?v=20261117-3';
-import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261117-3';
-import { startAgeProblems, startProblems } from './start-engine.js?v=20261117-3';
-import { presidentialEligibility } from './presidency-engine.js?v=20261117-3';
-import { avatarProblems } from './avatar.js?v=20261117-3';
+import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel } from '../data/regions.js?v=20261211-2';
+import { isSelectableParty } from '../data/schema.js?v=20261211-2';
+import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261211-2';
+import { startAgeProblems, startProblems } from './start-engine.js?v=20261211-2';
+import { presidentialEligibility } from './presidency-engine.js?v=20261211-2';
+import { avatarProblems } from './avatar.js?v=20261211-2';
+import { modeProblems } from './game-modes.js?v=20261211-2';
 
 // The gender of the character: man or woman. A value of an older career (not specified, non-binary…) is brought to one of the two when the career is loaded, keeping the original in `legacyGender`.
 export const GENDERS = Object.freeze(['uomo', 'donna']);
@@ -110,5 +111,5 @@ export function validateCareerStep(draft, step, selectableParties, parliamentary
 }
 
 export function validateNewCareerDraft(draft, selectableParties, parliamentaryGroups = [], territory = null) {
-  return Array.from({ length: CAREER_STEPS }, (_, index) => index + 1).flatMap(step => validateCareerStep(draft, step, selectableParties, parliamentaryGroups, territory));
+  return [...modeProblems(draft), ...Array.from({ length: CAREER_STEPS }, (_, index) => index + 1).flatMap(step => validateCareerStep(draft, step, selectableParties, parliamentaryGroups, territory))];
 }

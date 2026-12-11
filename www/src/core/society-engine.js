@@ -1,16 +1,17 @@
-import { uniqueId } from './ids.js?v=20261117-3';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261117-3';
-import { INDICATORS, ISSUE_THRESHOLD, ISSUE_TOPICS, MEDIA_OUTLETS, REAL_TOPIC_AREAS, SCENARIO_EXECUTIVE, SEGMENTS } from '../data/simulation/society-rules.js?v=20261117-3';
-import { SOCIAL_TABLE, SPENDING_REVIEW } from '../data/simulation/policy-rules.js?v=20261117-3';
-import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, EU_PROCEDURE_WEEKS, FINANCING, INSTRUMENT_KINDS, INTENSITY, MACRO_AREAS, POLICY_AREAS, SPREAD_BASE, TERRITORIAL_TARGETS, areaOf, macroAreaOf } from '../data/simulation/policy-rules.js?v=20261117-3';
-import { BUDGET_SECTORS, FISCAL_LEVERS } from '../data/simulation/project-rules.js?v=20261117-3';
-import { euWeek, openCallWeek, projectsOf, projectsWeek } from './project-engine.js?v=20261117-3';
+import { jsonClone } from './json-clone.js?v=20261207-2';
+import { uniqueId } from './ids.js?v=20261207-2';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261207-2';
+import { INDICATORS, ISSUE_THRESHOLD, ISSUE_TOPICS, MEDIA_OUTLETS, REAL_TOPIC_AREAS, SCENARIO_EXECUTIVE, SEGMENTS } from '../data/simulation/society-rules.js?v=20261207-2';
+import { SOCIAL_TABLE, SPENDING_REVIEW } from '../data/simulation/policy-rules.js?v=20261207-2';
+import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, EU_PROCEDURE_WEEKS, FINANCING, INSTRUMENT_KINDS, INTENSITY, MACRO_AREAS, POLICY_AREAS, SPREAD_BASE, TERRITORIAL_TARGETS, areaOf, macroAreaOf } from '../data/simulation/policy-rules.js?v=20261207-2';
+import { BUDGET_SECTORS, FISCAL_LEVERS } from '../data/simulation/project-rules.js?v=20261207-2';
+import { euWeek, openCallWeek, projectsOf, projectsWeek } from './project-engine.js?v=20261207-2';
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 const round2 = value => Math.round(value * 100) / 100;
-const copy = value => value == null ? value : JSON.parse(JSON.stringify(value));
+const copy = value => value == null ? value : jsonClone(value);
 const hash = value => [...String(value)].reduce((n, char) => (n * 31 + char.charCodeAt(0)) >>> 0, 2166136261) || 1;
 const HISTORY = 104;
 const INDICATOR_IDS = INDICATORS.map(item => item.id);
@@ -354,7 +355,7 @@ export function applyMeasure(input, design, { title, origin = 'giocatore', date,
   for (const [key, delta] of Object.entries(impact.economy)) society.economy[key] = round2(society.economy[key] + delta);
   society.economy.deficit = round2(society.economy.deficit + impact.deficit);
   const finance = society.publicFinance;
-  finance.headroom = round1(clamp(finance.headroom - impact.marginUse, 0, 100));
+  { const before = finance.headroom; finance.headroom = round1(clamp(finance.headroom - impact.marginUse, 0, 100)); noteHeadroom(society, before, [['misura', `Misura: ${title}`, -impact.marginUse]], week); }
   finance.committed = round1((finance.committed ?? 0) + impact.cost);
   finance.spread = round1((finance.spread ?? SPREAD_BASE) + impact.deficit * 18);
   if (impact.design.financing === 'ue') finance.euFundsUsed = round1((finance.euFundsUsed ?? 0) + impact.cost);
@@ -381,6 +382,18 @@ export function applyLawToSociety(input, { category, compromiseLevel = 0, title,
   if (!design) return { society: copy(input), summary: null };
   if (!policy) design.financing = 'deficit';
   return applyMeasure(input, design, { title, origin, date, week, lawId, factor });
+}
+// A law repealed (by a bill or by referendum): its ongoing effects stop — what was still to happen is cancelled — but what already happened stays (no undoing, no mood penalty): the history is kept.
+// `share` = the part of the ongoing effects that stops (1 for a total repeal, a part for a partial one). Returns the society, with the count of the effects stopped in `society.lastRepeal`.
+export function repealMeasure(input, title, share = 1) {
+  const society = copy(input);
+  const summary = society.lawsApplied.find(item => item.title === title);
+  const own = society.effects.filter(effect => effect.cause === title || effect.cause === `${title} (fine del sostegno)`);
+  const stopped = own.slice(0, Math.ceil(own.length * clamp(share, 0, 1)));
+  society.effects = society.effects.filter(effect => !stopped.includes(effect));
+  if (summary) { summary.repealed = true; summary.repealShare = share; }
+  society.lastRepeal = { title, stopped: stopped.length, kept: own.length - stopped.length };
+  return society;
 }
 // A decree not converted in time: what has not happened yet is cancelled and part of the rest is undone.
 export function revokeMeasure(input, title, share = 0.6) {
@@ -471,7 +484,7 @@ export function applyBudgetPlan(input, plan = {}, { date, week, title = 'Legge d
   finance.sectors = impact.sectors;
   finance.budget = { year: Number(String(date ?? '').slice(0, 4)) || null, allocations: impact.allocations, sectors: impact.sectors, levers: impact.levers, taxes: impact.taxes, approvedWeek: week, source: SIM };
   finance.stance = Object.fromEntries(['taxes', ...Object.keys(impact.levers)].map(key => [key, round2(clamp((finance.stance?.[key] ?? 0) * 0.85 + (key === 'taxes' ? impact.taxes : impact.levers[key]), -6, 6))]));
-  finance.headroom = impact.headroomAfter;
+  { const before = finance.headroom; finance.headroom = impact.headroomAfter; noteHeadroom(society, before, [['spesa', `${title}: spesa netta`, -impact.spending * 3], ['gettito', `${title}: gettito`, impact.revenue * 24], ['anno', `${title}: nuovo anno`, 8]], week); }
   society.economy.deficit = round2(clamp(society.economy.deficit + impact.deficit, 0, 12));
   society.economy.growth = round2(society.economy.growth + impact.economy.growth);
   society.economy.inflation = round2(clamp(society.economy.inflation + impact.economy.inflation, -1, 9));
@@ -488,6 +501,75 @@ export function applyBudgetPlan(input, plan = {}, { date, week, title = 'Legge d
   society.lawsApplied = [{ title, category: 'Finanze pubbliche', area: 'finanze', origin: 'governo', week, date, cost: round1(impact.spending * 3), covered: true, pleased: impact.winners, displeased: impact.losers, winners: impact.winners.map(id => ({ id, label: segmentLabel(id), reason: 'più risorse o meno oneri nel bilancio' })), losers: impact.losers.map(id => ({ id, label: segmentLabel(id), reason: 'tagli o più oneri nel bilancio' })), topRegions: [], budget: { allocations: impact.allocations, sectors: impact.sectors, levers: impact.levers, taxes: impact.taxes }, source: SIM }, ...society.lawsApplied].slice(0, 40);
   return society;
 }
+// ---------- the fiscal margin (headroom): what moves it, written down ----------
+// The margin (0–100, «spazio per nuove misure e opere») is NOT the party treasury and NOT the player's personal finances: it is the room of the public budget. It starts at 60 (createSociety), a normal year's
+// room is 55 and it refills toward it by 2.5% of the gap each week, plus 0.1 for each point of growth, minus 0.4 for each point of deficit above 4%, minus a drag when the spread is over 170 (spread − 170, over 450).
+// A measure commits some of it (`marginUse`: it must be covered, i.e. the margin must be at least that, share by the way it is financed: deficit 100%, cuts 25%, Europe 30%, evasion recovery 45%); the budget law moves
+// it by −3 per unit of net spending and +24 per unit of revenue, +8 for the new year. None of that changes here: the arithmetic is the old one, and each movement is now kept (`publicFinance.ledger`, the last 40 changes)
+// with its reason, so the screen can say why the margin moved and how much each measure used or gave back. The parts of a movement add up to the real change (a clamp at 0 or 100 is a part of its own).
+function noteHeadroom(society, before, parts, week = society.week ?? 0) {
+  const finance = society.publicFinance;
+  const real = round2(finance.headroom - before);
+  const sum = parts.reduce((total, part) => total + part[2], 0);
+  const entries = parts.filter(part => Math.abs(part[2]) >= 0.005).map(([key, label, delta]) => ({ key, label, delta: round2(delta) }));
+  if (Math.abs(real - sum) >= 0.06) entries.push({ key: 'limite', label: 'Limite del margine (0–100) e arrotondamenti', delta: round2(real - sum) });
+  if (!entries.length) return;
+  const ledger = finance.ledger ?? [];
+  for (const entry of entries) {
+    const same = ledger.find(item => item.week === week && item.key === entry.key && item.label === entry.label);
+    if (same) same.delta = round2(same.delta + entry.delta); else ledger.push({ week, ...entry });
+  }
+  finance.ledger = ledger.slice(-40);
+}
+// ---------- what the public-finance screens read (no new formulas: the numbers below ARE the ones the engine uses, named) ----------
+// The margin: the value, what is committed, the deficit and the spread that bear on it, the movements of the last weeks with their reasons, and what the coming week will do to it on its own.
+export const MARGIN_DOCS = Object.freeze({ initial: 60, normal: 55, refill: 0.025, growth: 0.1, deficitAbove: 4, deficitRate: 0.4, spreadAbove: 170, spreadDivisor: 450, perSpending: 3, perRevenue: 24, newYear: 8, shareByFinancing: Object.freeze({ deficit: 1, tagli: 0.25, ue: 0.3, evasione: 0.45 }) });
+export function marginReport(society) {
+  const finance = society?.publicFinance;
+  if (!finance) return null;
+  const D = MARGIN_DOCS, economy = society.economy ?? {};
+  const pull = (D.normal - finance.headroom) * D.refill, growthPart = (economy.growth ?? 0) * D.growth, deficitPart = -Math.max(0, (economy.deficit ?? 0) - D.deficitAbove) * D.deficitRate, drag = -Math.max(0, (finance.spread ?? SPREAD_BASE) - D.spreadAbove) / D.spreadDivisor;
+  const next = [['Ritorno verso un margine normale', pull], ['Crescita dell’economia', growthPart], ['Deficit sopra il 4%', deficitPart], ['Spread alto sui titoli di Stato', drag]].map(([label, delta]) => ({ label, delta: round2(delta) })).filter(item => Math.abs(item.delta) >= 0.005);
+  const ledger = [...(finance.ledger ?? [])].reverse();
+  return { value: round1(finance.headroom), committed: round1(finance.committed ?? 0), deficit: round2(economy.deficit ?? 0), spread: round1(finance.spread ?? SPREAD_BASE), debt: round1(economy.debt ?? 0), euStatus: finance.euStatus ?? 'regolare', euLimit: EU_DEFICIT_LIMIT, ledger, next, nextTotal: round2(next.reduce((sum, item) => sum + item.delta, 0)), docs: D };
+}
+// The fight against evasion as the budget law has it (the lever «Controlli e sanzioni», level 0–3) and as laws use it (financing «Recupero dell’evasione»): what a level yields, costs and risks. The same numbers
+// that budgetImpact / applyBudgetPlan use, set out: revenue 0.1 of deficit per level, margin +24 per unit of revenue, growth −0.015, the businesses −0.6 and the weak +0.3 in mood, justice +0.4 over eight weeks, a
+// 40% chance that the recovery falls short (and then the deficit rises by 0.03 per level), six weeks to take effect. A law financed this way uses 45% of the margin its cost needs (a deficit uses all of it).
+export function evasionReport(society, level = 1) {
+  const L = clamp(Math.round(Number(level) || 0), 0, 3);
+  const shortfall = round2(1 - FINANCING.evasione.uncertain);
+  const revenue = round2(L * 0.1), shortfallCost = round2(L * 0.03);
+  return {
+    level: L, label: FISCAL_LEVERS.find(item => item.id === 'sanzioni')?.label ?? 'Controlli e sanzioni',
+    revenue, marginGain: round1(revenue * MARGIN_DOCS.perRevenue), shortfallChance: shortfall, shortfallCost, expectedDeficit: round2(-revenue + shortfall * shortfallCost),
+    growth: round2(-0.015 * L), moods: { imprese: round2(-0.6 * L), fragili: round2(0.3 * L) }, justice: round2(0.4 * L), phaseInWeeks: INSTRUMENT_KINDS.controlli.phaseIn, adminCostFactor: INSTRUMENT_KINDS.controlli.costFactor, controversy: INSTRUMENT_KINDS.controlli.controversy,
+    lawFinancingShare: MARGIN_DOCS.shareByFinancing.evasione, deficitAfter: round2((society?.economy?.deficit ?? 3) - revenue + shortfall * shortfallCost)
+  };
+}
+// ---------- trust in the institutions: every change goes through here ----------
+// Trust (0–100) moves for named reasons and every reason is kept: the week's drift (the citizens' satisfaction, the stability of the Government, the pull back toward the mean, a European procedure) and the shocks (a
+// scandal, a budget without a law, a deficit that grows). A shock that LOWERS it counts less the lower trust already is (a country that has little left to lose does not lose it at the same speed: the
+// resilience goes from 1 at 48 down to 0.35), and all the shocks of ONE week together cannot take more than `weeklyDownCap` points: consequences stay, but proportionate and readable, not a collapse in a few
+// weeks. The pull toward the mean is stronger when trust is low (it recovers a little faster from the bottom). What happened in each week is in `trustHistory` (the last 16 weeks), with its reasons.
+export const TRUST_RULES = Object.freeze({ floor: 5, ceiling: 95, mean: 48, resilienceFrom: 10, resilienceSpan: 38, minResilience: 0.35, weeklyDownCap: 6, reversion: 0.02, reversionLow: 0.035, lowBelow: 40, kept: 16 });
+function adjustTrust(society, delta, label, key = 'shock') {
+  if (!Number.isFinite(delta) || delta === 0) return 0;
+  const week = society.week ?? 0;
+  let applied = delta;
+  if (delta < 0) {
+    applied = delta * clamp((society.trust - TRUST_RULES.resilienceFrom) / TRUST_RULES.resilienceSpan, TRUST_RULES.minResilience, 1);
+    if (society.trustWeek?.week !== week) society.trustWeek = { week, down: 0 };
+    const room = Math.max(0, TRUST_RULES.weeklyDownCap - society.trustWeek.down);
+    applied = -Math.min(-applied, room);
+    society.trustWeek.down = round2(society.trustWeek.down - applied);
+  }
+  const before = society.trust;
+  society.trust = round1(clamp(society.trust + applied, TRUST_RULES.floor, TRUST_RULES.ceiling));
+  const real = round2(society.trust - before);
+  if (real !== 0) society.trustParts = [...(society.trustParts ?? []), { key, label, delta: real, asked: round2(delta) }];
+  return real;
+}
 // Year without an approved budget: spending frozen month by month, markets nervous.
 export function provisionalBudget(input) {
   const society = normalizeSociety(copy(input));
@@ -495,7 +577,7 @@ export function provisionalBudget(input) {
   society.publicFinance.sectors = Object.fromEntries(BUDGET_SECTORS.map(sector => [sector.id, 0]));
   society.publicFinance.spread = round1((society.publicFinance.spread ?? SPREAD_BASE) + 35);
   society.publicFinance.budget = { ...(society.publicFinance.budget ?? {}), provisional: true, source: SIM };
-  society.trust = round1(clamp(society.trust - 3, 5, 95));
+  adjustTrust(society, -3, 'Anno senza legge di bilancio', 'bilancio');
   refresh(society);
   return society;
 }
@@ -512,7 +594,7 @@ export function mediaEvent(input, { outletId, tone = 0, intensity = 1, headline,
   return society;
 }
 // A shock in the news: fear rises faster than crime itself; an area or region can take the hit too.
-export function societyShock(input, { perceived = 0, crime = 0, region = null, indicator = null, delta = 0, area = null, areaDelta = 0, growth = 0, inflation = 0, headroom = 0, trust = 0 } = {}) {
+export function societyShock(input, { perceived = 0, crime = 0, region = null, indicator = null, delta = 0, area = null, areaDelta = 0, growth = 0, inflation = 0, headroom = 0, trust = 0, trustLabel = 'Fatti di cronaca' } = {}) {
   const society = normalizeSociety(copy(input));
   society.security.perceived = round1(clamp(society.security.perceived + perceived));
   society.security.crime = round1(clamp(society.security.crime + crime));
@@ -523,8 +605,8 @@ export function societyShock(input, { perceived = 0, crime = 0, region = null, i
   if (area && areaDelta && society.areas[area]) society.areas[area].value = round1(clamp(society.areas[area].value + areaDelta));
   society.economy.growth = round2(society.economy.growth + growth);
   society.economy.inflation = round2(society.economy.inflation + inflation);
-  society.publicFinance.headroom = round1(clamp(society.publicFinance.headroom + headroom));
-  society.trust = round1(clamp(society.trust + trust, 5, 95));
+  { const before = society.publicFinance.headroom; society.publicFinance.headroom = round1(clamp(society.publicFinance.headroom + headroom)); noteHeadroom(society, before, [['cronaca', trustLabel === 'Fatti di cronaca' ? 'Fatti di cronaca' : trustLabel, headroom]]); }
+  adjustTrust(society, trust, trustLabel, 'cronaca');
   refresh(society);
   return society;
 }
@@ -565,7 +647,7 @@ function financeWeek(society, stability) {
   const economy = society.economy;
   const target = SPREAD_BASE + Math.max(0, economy.deficit - EU_DEFICIT_LIMIT) * 55 + Math.max(0, economy.debt - 130) * 1.6 + (50 - stability) * 0.9 + (finance.euStatus === 'procedura' ? 45 : 0) + (finance.budget?.provisional ? 25 : 0);
   finance.spread = round1(clamp(finance.spread + (target - finance.spread) * 0.12 + (draw(society) - 0.5) * 8, 40, 700));
-  finance.headroom = round1(clamp(finance.headroom - Math.max(0, finance.spread - 170) / 450, 0, 100));
+  { const before = finance.headroom, drag = Math.max(0, finance.spread - 170) / 450; finance.headroom = round1(clamp(finance.headroom - drag, 0, 100)); noteHeadroom(society, before, [['spread', 'Spread alto sui titoli di Stato', -drag]]); }
   if (economy.deficit > EU_DEFICIT_LIMIT) finance.euWeeks = (finance.euWeeks ?? 0) + 1;
   else finance.euWeeks = Math.max(0, (finance.euWeeks ?? 0) - 1);
   const before = finance.euStatus;
@@ -608,7 +690,7 @@ export function advanceSociety(input, { date, week, government = null, notoriety
     for (const key of Object.keys(stance)) stance[key] = round2(stance[key] * 0.995);
   }
   // The fiscal margin refills slowly toward a normal year's room, never beyond: money is not infinite.
-  society.publicFinance.headroom = round1(clamp(society.publicFinance.headroom + (55 - society.publicFinance.headroom) * 0.025 + economy.growth * 0.1 - Math.max(0, economy.deficit - 4) * 0.4, 0, 100));
+  { const before = society.publicFinance.headroom, pull = (55 - before) * 0.025, growthPart = economy.growth * 0.1, deficitPart = -Math.max(0, economy.deficit - 4) * 0.4; society.publicFinance.headroom = round1(clamp(before + pull + growthPart + deficitPart, 0, 100)); noteHeadroom(society, before, [['ritorno', 'Ritorno verso un margine normale', pull], ['crescita', 'Crescita dell’economia', growthPart], ['deficit', 'Deficit sopra il 4%', deficitPart]], week); }
   const euChange = financeWeek(society, stability);
   if (euChange === 'richiamo') lines.push('Bruxelles richiama l’Italia sul deficit.');
   if (euChange === 'procedura') lines.push('Si apre una procedura europea per deficit eccessivo: lo spread sale.');
@@ -645,8 +727,22 @@ export function advanceSociety(input, { date, week, government = null, notoriety
   if (society.publicFinance.eu) alerts.push(...euWeek(society, { week }));
   const before = society.satisfaction;
   refresh(society);
-  const trustDrift = (society.satisfaction - before) * 0.3 + (government ? (stability - 50) / 400 : 0) + (48 - society.trust) * 0.02 - (society.publicFinance.euStatus === 'procedura' ? 0.1 : 0);
-  society.trust = round1(clamp(society.trust + trustDrift, 5, 95));
+  // the drift of the week, in parts (each one named, so the screen can say why trust moved): the satisfaction of the citizens, the stability of the Government, the pull toward the mean (stronger from the bottom), a European procedure
+  const driftParts = [
+    ['soddisfazione', 'Soddisfazione dei cittadini', (society.satisfaction - before) * 0.3],
+    ['stabilita', 'Stabilità del governo', government ? (stability - 50) / 400 : 0],
+    ['media', 'Ritorno verso la media', (TRUST_RULES.mean - society.trust) * (society.trust < TRUST_RULES.lowBelow ? TRUST_RULES.reversionLow : TRUST_RULES.reversion)],
+    ['procedura', 'Procedura europea per deficit', society.publicFinance.euStatus === 'procedura' ? -0.1 : 0]
+  ];
+  const trustBefore = society.trust;
+  const shocksOfTheWeek = society.trustParts ?? [];
+  const trustDrift = driftParts.reduce((sum, item) => sum + item[2], 0);
+  society.trust = round1(clamp(society.trust + trustDrift, TRUST_RULES.floor, TRUST_RULES.ceiling));
+  const weekParts = [...shocksOfTheWeek, ...driftParts.filter(item => Math.abs(item[2]) >= 0.005).map(([key, label, delta]) => ({ key, label, delta: round2(delta) }))];
+  const from = society.trustMark ?? round1(trustBefore - shocksOfTheWeek.reduce((sum, item) => sum + item.delta, 0));
+  society.trustHistory = [...(society.trustHistory ?? []), { week, from, to: society.trust, delta: round2(society.trust - from), parts: weekParts }].slice(-TRUST_RULES.kept);
+  society.trustMark = society.trust;
+  society.trustParts = [];
   for (const segment of society.segments) segment.trust = round1(clamp(segment.trust + trustDrift * 0.8 + (draw(society) - 0.5) * 0.4, 5, 95));
   for (const region of Object.values(society.regions)) region.trust = round1(clamp(region.trust + trustDrift * 0.8 + (region.satisfaction - 50) * 0.004, 5, 95));
   // Media attention fades without new exposure; sentiment slowly returns to neutral.
@@ -765,15 +861,15 @@ export function publicBudgetChoice(input, kind) {
   const society = copy(input);
   const mood = (id, delta) => { const segment = society.segments.find(item => item.id === id); if (segment) segment.mood = round1(clamp((segment.mood ?? 0) + delta, -15, 15)); };
   if (kind === 'public-cuts') {
-    society.publicFinance.headroom = round1(clamp(society.publicFinance.headroom + 12));
+    { const before = society.publicFinance.headroom; society.publicFinance.headroom = round1(clamp(before + 12)); noteHeadroom(society, before, [['scelta', 'Scelta di bilancio: tagli ai servizi', 12]]); }
     for (const region of Object.values(society.regions)) { region.indicators.servizi = round1(clamp(region.indicators.servizi - 1.5)); region.indicators.sanita = round1(clamp(region.indicators.sanita - 1)); }
     mood('fragili', -3); mood('anziani', -2);
   } else if (kind === 'public-deficit') {
-    society.publicFinance.headroom = round1(clamp(society.publicFinance.headroom + 10));
+    { const before = society.publicFinance.headroom; society.publicFinance.headroom = round1(clamp(before + 10)); noteHeadroom(society, before, [['scelta', 'Scelta di bilancio: più deficit', 10]]); }
     society.economy.deficit = round1(society.economy.deficit + 0.5);
-    society.trust = round1(clamp(society.trust - 1.5, 5, 95));
+    adjustTrust(society, -1.5, 'Deficit pubblico in aumento', 'bilancio');
   } else if (kind === 'public-taxes') {
-    society.publicFinance.headroom = round1(clamp(society.publicFinance.headroom + 9));
+    { const before = society.publicFinance.headroom; society.publicFinance.headroom = round1(clamp(before + 9)); noteHeadroom(society, before, [['scelta', 'Scelta di bilancio: più imposte', 9]]); }
     society.economy.growth = round2(society.economy.growth - 0.1);
     mood('imprese', -3); mood('famiglie', -1.5);
   }
@@ -791,7 +887,7 @@ export function applySpendingReview(input, { level, protect = null, date, week }
   const finance = society.publicFinance;
   const before = { deficit: society.economy.deficit, headroom: finance.headroom, spread: finance.spread };
   society.economy.deficit = round2(clamp(society.economy.deficit + spec.deficit, 0, 12));
-  finance.headroom = round1(clamp(finance.headroom + spec.headroom));
+  { const before = finance.headroom; finance.headroom = round1(clamp(finance.headroom + spec.headroom)); noteHeadroom(society, before, [['revisione', 'Revisione della spesa', spec.headroom]], week); }
   finance.spread = round1(Math.max(40, (finance.spread ?? SPREAD_BASE) + spec.spread));
   const spared = new Set(protect ? Object.keys(AREA_BY_ID[protect].regional ?? {}) : []);
   const hit = SPENDING_REVIEW.indicators.filter(id => !spared.has(id));
@@ -801,7 +897,7 @@ export function applySpendingReview(input, { level, protect = null, date, week }
     const weight = SPENDING_REVIEW.moodWeights[segment.id] ?? 1;
     segment.mood = round1(clamp((segment.mood ?? 0) - spec.mood * weight * (protectedPleased.has(segment.id) ? 0.5 : 1), -15, 15));
   }
-  society.trust = round1(clamp(society.trust - spec.trust, 5, 95));
+  adjustTrust(society, -spec.trust, 'Revisione della spesa', 'bilancio');
   refresh(society);
   const summary = { level, protect, deficit: round2(society.economy.deficit - before.deficit), headroom: round1(finance.headroom - before.headroom), spread: round1(finance.spread - before.spread), indicators: hit, week, date };
   return { society, summary };
@@ -819,9 +915,9 @@ export function applySocialTable(input, { segmentId, areaId = null, incentive = 
   const segment = society.segments.find(item => item.id === segmentId);
   const moodGain = incentive ? SOCIAL_TABLE.moodIncentive : SOCIAL_TABLE.mood;
   if (segment) segment.mood = round1(clamp((segment.mood ?? 0) + moodGain, -15, 15));
-  if (incentive) { finance.headroom = round1(clamp(finance.headroom - SOCIAL_TABLE.headroomCost)); society.economy.deficit = round2(clamp(society.economy.deficit + SOCIAL_TABLE.deficitIncentive, 0, 12)); }
+  if (incentive) { { const before = finance.headroom; finance.headroom = round1(clamp(finance.headroom - SOCIAL_TABLE.headroomCost)); noteHeadroom(society, before, [['tavolo', 'Incentivo al tavolo con le parti sociali', -SOCIAL_TABLE.headroomCost]], week); } society.economy.deficit = round2(clamp(society.economy.deficit + SOCIAL_TABLE.deficitIncentive, 0, 12)); }
   if (area) pushEffect(society, { area: area.id, perWeek: round2((incentive ? SOCIAL_TABLE.areaPushIncentive : SOCIAL_TABLE.areaPush) / SOCIAL_TABLE.areaWeeks), remaining: SOCIAL_TABLE.areaWeeks, cause: `Tavolo con ${segmentSpec.label.toLowerCase()}` });
-  society.trust = round1(clamp(society.trust + SOCIAL_TABLE.trust, 5, 95));
+  adjustTrust(society, SOCIAL_TABLE.trust, 'Tavolo con le parti sociali', 'sociale');
   refresh(society);
   return { society, summary: { segmentId, areaId, incentive, mood: moodGain, headroom: incentive ? -SOCIAL_TABLE.headroomCost : 0, week, date } };
 }

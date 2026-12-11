@@ -24,7 +24,7 @@ export const AMENDMENT_CAPITAL_COST = 2;
 // Political capital spent by the Government's big moves.
 export const GOVERNMENT_CAPITAL_COSTS = Object.freeze({ cabinet: 1, governmentBill: 3, decree: 5, budget: 4, program: 2, summit: 3, reshuffle: 4, confidenceOnLaw: 4, project: 3, projectFunding: 1, projectStop: 2, euApply: 2, euReport: 1, dossierFund: 1, dossierDraft: 2, dossierPostpone: 1, dossierWithdraw: 1, spendingReview: 3, socialTable: 2 });
 
-export const WEEKLY_ACTIVITIES = Object.freeze([
+const BASE_ACTIVITIES = [
   { id: 'ascolto', category: 'territorio', label: 'Giro di ascolto', detail: 'Mercati, quartieri e sedi di associazione: presenza costante, poco rischio.', cost: { ap: 1, funds: 150 }, effects: { stats: { popularity: 1.4, consensus: 0.3, notoriety: 0.4 }, relations: { civic: 2 } }, risk: { chance: 0.06, label: 'Una contestazione rovina l’incontro', effects: { stats: { popularity: -1 } } } },
   { id: 'associazioni', category: 'territorio', scene: 'attivita', sceneKey: 'associazioni', button: 'Partecipa', quickButton: 'Simula', label: 'Rete con associazioni e comitati', detail: 'Costruisce fiducia duratura con chi organizza il territorio.', cost: { ap: 2, funds: 250 }, effects: { stats: { consensus: 0.6, reputation: 0.8 }, relations: { civic: 6 } }, risk: { chance: 0.1, label: 'Un comitato ti accusa di fare passerella', effects: { relations: { civic: -4 }, stats: { reputation: -0.5 } } } },
   { id: 'cittadini', category: 'territorio', scene: 'attivita', sceneKey: 'associazioni', button: 'Partecipa', quickButton: 'Simula', target: 'segment', label: 'Incontra un gruppo di cittadini', detail: 'Giovani, famiglie, pensionati, imprese o chi fa fatica: ognuno ha priorità diverse e ricorda chi lo ascolta.', cost: { ap: 1, funds: 100 }, effects: { stats: { popularity: 0.8, consensus: 0.2 } }, society: { segment: 2.5 }, risk: { chance: 0.12, label: 'Ti rinfacciano promesse non mantenute', effects: { stats: { reputation: -0.8 } } } },
@@ -68,6 +68,11 @@ export const WEEKLY_ACTIVITIES = Object.freeze([
   { id: 'mediazione', category: 'relazioni', target: 'character', label: 'Mediazione politica', detail: 'Chiude un contrasto con un accordo esplicito.', cost: { ap: 2, capital: 3 }, effects: { relations: { target: 11 }, stats: { influence: 1 } } },
   { id: 'raccolta', category: 'risorse', label: 'Raccolta fondi', detail: 'Cene e contributi tracciati: risorse per le prossime settimane.', cost: { ap: 1 }, effects: { funds: 1200 }, risk: { chance: 0.15, label: 'Polemica sui finanziatori', effects: { stats: { reputation: -1.5 } } } },
   { id: 'crowdfunding', category: 'risorse', label: 'Raccolta fondi online', detail: 'Piccole donazioni dai sostenitori: più sei popolare, più raccogli; se nessuno risponde, la notizia gira.', cost: { ap: 1, funds: 80 }, effects: { fundsFrom: { stat: 'popularity', factor: 22, min: 150 } }, risk: { chance: 0.12, label: 'Pochi donatori: la raccolta diventa un caso', effects: { stats: { notoriety: 0.5, reputation: -1 } } } },
+  { id: 'volontariato', category: 'territorio', weekly: 1, label: 'Giornata di volontariato', detail: 'Un turno al banco alimentare o con la protezione civile, senza telecamere: la comunità se ne ricorda.', cost: { ap: 1 }, effects: { stats: { popularity: 0.8, reputation: 0.8 }, relations: { civic: 4 } }, society: { homeTrust: 1 }, risk: { chance: 0.12, label: 'Qualcuno parla di passerella', effects: { stats: { reputation: -1 } } } },
+  { id: 'diretta-domande', category: 'media', requires: sit => (sit.stats?.notoriety ?? 0) >= 10, requiresLabel: 'Serve un po’ di notorietà (almeno 10).', label: 'Diretta con le domande dei cittadini', detail: 'Un’ora in diretta, domande non filtrate: se rispondi nel merito guadagni credibilità, un passo falso resta online.', cost: { ap: 1 }, effects: { stats: { notoriety: 1, popularity: 0.6, experience: 0.4 } }, risk: { chance: 0.2, label: 'Una risposta sbagliata gira sui social', effects: { stats: { reputation: -1.5, notoriety: 0.5 } } }, media: { outlet: 'stampa-locale', tone: 1 } },
+  // 25/11/2026: the fourth new activity — a visit to a workplace in trouble: the workers and the management, separately; open to everybody, it builds relations with unions and firms, but going only for the cameras is noticed
+  { id: 'visita-azienda', category: 'territorio', weekly: 1, label: 'Visita a un’azienda in difficoltà', detail: 'Mezza giornata in un’azienda del territorio che rischia tagli: parli con la proprietà e con i lavoratori, separatamente, e capisci che cosa chiedono alle istituzioni.', cost: { ap: 1 }, effects: { stats: { experience: 0.8, popularity: 0.5 }, relations: { unions: 3, business: 2 } }, risk: { chance: 0.15, label: 'Il sindacato ti accusa di aver ascoltato solo la proprietà', effects: { stats: { reputation: -1 }, relations: { unions: -2 } } } },
+  { id: 'studio-bilancio', category: 'risorse', requires: sit => Boolean(sit.role?.local || sit.role?.regional || sit.role?.provincial || sit.seat), requiresLabel: 'Serve un seggio o un incarico in un ente: il bilancio si studia dove lo si vota.', label: 'Studio del bilancio con gli uffici', detail: 'Due giorni sui conti con i tecnici: sai dove sono le risorse e dove i rischi, e arrivi preparato ai voti sul bilancio.', cost: { ap: 2 }, effects: { stats: { experience: 2, influence: 0.6 }, capital: 1 } },
   { id: 'dossier', category: 'risorse', label: 'Studio dei dossier', detail: 'Esperienza e un po’ di capitale politico.', cost: { ap: 1 }, effects: { stats: { experience: 1.4 }, capital: 1 } },
   { id: 'preparazione', category: 'elezioni', label: 'Prepara la candidatura', detail: 'Programma, sondaggi interni e contatti: aumenta la preparazione elettorale.', cost: { ap: 2, funds: 400 }, effects: { prep: 10, party: { support: 1 } } },
   { id: 'squadra', category: 'elezioni', label: 'Costruisci la squadra elettorale', detail: 'Volontari e coordinatori pronti per la campagna.', cost: { ap: 2, funds: 700 }, effects: { prep: 8, relations: { civic: 3 } } },
@@ -93,8 +98,155 @@ export const WEEKLY_ACTIVITIES = Object.freeze([
   { id: 'relazione-commissione-ue', category: 'parlamento', weekly: 1, requires: sit => sit.role.europarl, requiresLabel: 'Serve un mandato nel Parlamento europeo.', label: 'Relazione in commissione europea', detail: 'Lavori a un testo in commissione con relatori ombra di altri gruppi: se regge arriva in plenaria, se no te lo riscrivono.', cost: { ap: 2, capital: 1 }, effects: { stats: { influence: 1, reputation: 0.8 }, standing: { institutional: 0.8 }, sector: { istituzioni: 0.5 }, permanent: { relazioniUE: 1 } }, risk: { chance: 0.15, label: 'Il tuo testo viene riscritto dal relatore ombra', effects: { stats: { influence: -0.8 } } }, later: { weeks: 10, chance: 0.5, label: 'La relazione arriva in plenaria', hint: 'Il testo potrebbe arrivare al voto della plenaria', effects: { stats: { reputation: 1.5, notoriety: 1 } } } },
   { id: 'intergruppo-europeo', category: 'relazioni', weekly: 1, requires: sit => sit.role.europarl, requiresLabel: 'Serve un mandato nel Parlamento europeo.', label: 'Intergruppo europeo', detail: 'Eurodeputati di più gruppi e Paesi sullo stesso tema: una rete che serve quando i voti si decidono in corridoio.', cost: { ap: 1, capital: 1 }, effects: { stats: { influence: 0.6 }, standing: { institutional: 0.5 }, groups: { coalition: 1 }, permanent: { intergruppi: 1 } }, risk: { chance: 0.1, label: 'Un collega usa la tua idea come bandiera propria', effects: { stats: { notoriety: -0.5 } } } },
   { id: 'bando-europeo-territorio', category: 'territorio', weekly: 1, requires: sit => sit.role.europarl, requiresLabel: 'Serve un mandato nel Parlamento europeo.', label: 'Bando europeo per il territorio', detail: 'Aiuti un ente del tuo territorio a preparare una candidatura ai fondi europei: i tempi sono lunghi e la valutazione tecnica non è sotto il tuo controllo.', cost: { ap: 2, funds: 200 }, effects: { relations: { civic: 4, business: 3 }, stats: { popularity: 0.8, reputation: 0.6 }, permanent: { bandiUE: 1 } }, risk: { chance: 0.2, label: 'La candidatura non supera la valutazione tecnica', effects: { stats: { reputation: -0.8 } } }, later: { weeks: 12, chance: 0.45, label: 'Il bando viene finanziato', hint: 'La candidatura potrebbe essere finanziata a mesi di distanza', effects: { stats: { popularity: 1.5, reputation: 1 }, relations: { civic: 3 } } } },
-  { id: 'delegazione-bruxelles', category: 'relazioni', weekly: 1, requires: sit => sit.role.europarl, requiresLabel: 'Serve un mandato nel Parlamento europeo.', label: 'Delegazione del territorio a Bruxelles', detail: 'Amministratori e associazioni del tuo territorio in visita al Parlamento europeo: ti fanno da vetrina in patria.', cost: { ap: 1, funds: 150 }, effects: { relations: { civic: 3, media: 1 }, stats: { notoriety: 0.6, popularity: 0.4 } }, risk: { chance: 0.08, label: 'La visita viene letta come una gita a spese pubbliche', effects: { stats: { reputation: -0.6 } } } }
-]);
+  { id: 'delegazione-bruxelles', category: 'relazioni', weekly: 1, requires: sit => sit.role.europarl, requiresLabel: 'Serve un mandato nel Parlamento europeo.', label: 'Delegazione del territorio a Bruxelles', detail: 'Amministratori e associazioni del tuo territorio in visita al Parlamento europeo: ti fanno da vetrina in patria.', cost: { ap: 1, funds: 150 }, effects: { relations: { civic: 3, media: 1 }, stats: { notoriety: 0.6, popularity: 0.4 } }, risk: { chance: 0.08, label: 'La visita viene letta come una gita a spese pubbliche', effects: { stats: { reputation: -0.6 } } } },
+  // Activities of the offices that had none of their own (the council, the municipal executive, the Region, the Province, the ministry, the group): each one belongs to a role (see ACTIVITY_META) and appears only to who holds it.
+  { id: 'commissione-consiliare', category: 'parlamento', label: 'Lavoro nelle commissioni consiliari', detail: 'Studi gli atti e segui le audizioni delle commissioni del consiglio: competenza e peso dentro l’assemblea.', cost: { ap: 1 }, effects: { stats: { experience: 1, reputation: 0.6 }, relations: { civic: 1 } } },
+  { id: 'mozione-consiliare', category: 'parlamento', label: 'Interrogazione o mozione in consiglio', detail: 'Porti in aula un problema del territorio con un atto formale: visibilità e un impegno scritto.', cost: { ap: 1 }, effects: { stats: { notoriety: 0.8, reputation: 0.6, experience: 0.6 }, relations: { civic: 1.5 } }, risk: { chance: 0.08, label: 'La maggioranza ti accusa di strumentalizzare', effects: { stats: { reputation: -0.8 } } } },
+  { id: 'controllo-servizi-comunali', category: 'territorio', label: 'Controllo dei servizi comunali', detail: 'Verifichi rifiuti, trasporti locali, scuole e uffici: porti i problemi veri davanti agli uffici.', cost: { ap: 1 }, effects: { stats: { reputation: 0.8, popularity: 0.8 }, relations: { civic: 2 } } },
+  { id: 'incontro-quartieri', category: 'territorio', label: 'Incontro con i quartieri', detail: 'Assemblea con i comitati di quartiere: raccogli richieste concrete e ti fai conoscere.', cost: { ap: 1, funds: 80 }, effects: { stats: { popularity: 1.2, consensus: 0.4 }, relations: { civic: 2.5 } } },
+  { id: 'consultazione-popolazione', category: 'territorio', label: 'Consultazione della popolazione', detail: 'Assemblee pubbliche e questionari sulle scelte del Comune: più fiducia, ma le promesse restano.', cost: { ap: 2, funds: 150 }, effects: { stats: { popularity: 1.8, consensus: 0.8, reputation: 0.6 }, relations: { civic: 3.5 } }, risk: { chance: 0.1, label: 'Emergono richieste che non puoi soddisfare', effects: { stats: { popularity: -0.8 } } } },
+  { id: 'seduta-consiglio-provinciale', category: 'parlamento', label: 'Consiglio provinciale', detail: 'Interventi e voti su strade, scuole superiori e programmazione della Provincia.', cost: { ap: 1 }, effects: { stats: { experience: 1, reputation: 0.6, influence: 0.4 } } },
+  { id: 'seduta-consiglio-regionale', category: 'parlamento', label: 'Consiglio e commissioni regionali', detail: 'Sanità, trasporti e investimenti: seguire le commissioni regionali dà competenza e peso.', cost: { ap: 1 }, effects: { stats: { experience: 1.2, influence: 0.6, reputation: 0.4 } } },
+  { id: 'riunione-gruppo', category: 'parlamento', label: 'Riunione del gruppo parlamentare', detail: 'Si decide la linea del gruppo su voti ed emendamenti: pesi e ruoli si giocano qui.', cost: { ap: 1 }, effects: { stats: { influence: 0.8, experience: 0.6 }, group: { support: 2 } } },
+  { id: 'gestione-ministero', category: 'parlamento', label: 'Gestione del ministero', detail: 'Riunioni con il gabinetto e con i direttori generali: i dossier del ministero avanzano.', cost: { ap: 2 }, effects: { stats: { influence: 1, reputation: 0.8, experience: 1.4 } } },
+  { id: 'incontro-dirigenti', category: 'relazioni', label: 'Incontro con dirigenti e tecnici', detail: 'Uffici, enti vigilati e tecnici: attuare le politiche richiede di sapere dove si inceppano.', cost: { ap: 1 }, effects: { stats: { reputation: 0.8, experience: 1 }, relations: { business: 1.5 } } },
+  { id: 'plenaria-europea', category: 'parlamento', label: 'Sessione plenaria', detail: 'Voti, interventi e rapporti con i gruppi e le delegazioni degli altri Paesi.', cost: { ap: 2 }, effects: { stats: { experience: 1.4, influence: 0.8, notoriety: 0.4 } } },
+  { id: 'organizza-impegni', category: 'risorse', label: 'Organizzazione degli impegni', detail: 'Rimetti in ordine agenda, collaboratori e priorità: la settimana rende di più.', cost: { ap: 1 }, effects: { prep: 2, stats: { experience: 0.4 } }, weekly: 1 },
+  // The activities of the alternative scenarios (the regime is the setting of the career): each belongs to a form of State and is NOT in the catalogue of the classic modes. `effects.regime` moves the meters of the regime.
+  { id: 'udienza-sovrano', category: 'relazioni', label: 'Udienza dal Sovrano', detail: 'Sei ricevuto a Corte: porti un dossier, ascolti il Sovrano e ti giochi la fiducia dei consiglieri della Corona.', cost: { ap: 1, capital: 1 }, effects: { stats: { influence: 1, reputation: 0.4 }, regime: { legitimacy: 1 } }, risk: { chance: 0.12, label: 'Un consigliere di corte ti fa sembrare un intrigante', effects: { stats: { reputation: -0.8 }, regime: { stability: -1 } } } },
+  { id: 'cerimonia-di-corte', category: 'media', label: 'Cerimonia di corte', detail: 'Una cerimonia pubblica con la famiglia reale: la Corona si mostra e tu con lei, tra decoro e distanza dai cittadini.', cost: { ap: 1 }, effects: { stats: { notoriety: 1.2, popularity: 0.3 }, regime: { legitimacy: 1.2, dissent: 0.4 } } },
+  { id: 'consiglio-della-corona', category: 'parlamento', label: 'Consiglio della Corona', detail: 'Il Sovrano riunisce i consiglieri: nomine, decreti e successione si decidono qui, e conta chi parla per primo.', cost: { ap: 2, capital: 1 }, effects: { stats: { influence: 1.4, experience: 1 }, regime: { stability: 1.5, loyalty: 1 } } },
+  { id: 'rapporto-apparato', category: 'relazioni', label: 'Rapporto con l’apparato', detail: 'Incontri riservati con i vertici di forze armate, polizia e amministrazione: la fedeltà si coltiva, o si compra.', cost: { ap: 1, capital: 1 }, effects: { stats: { influence: 1.2 }, regime: { loyalty: 2, resentment: 0.5 } }, risk: { chance: 0.15, label: 'Un ufficiale racconta troppo e la voce corre', effects: { regime: { loyalty: -1.5 }, stats: { reputation: -0.6 } } } },
+  { id: 'comizio-di-regime', category: 'media', label: 'Adunata o comizio del regime', detail: 'Una piazza organizzata, parole d’ordine e bandiere: il consenso si mette in scena e il silenzio degli altri pesa.', cost: { ap: 1 }, effects: { stats: { popularity: 0.6, notoriety: 1 }, regime: { legitimacy: 1.5, dissent: 0.6, repression: 0.4 } } },
+  { id: 'tavolo-opposizione-tollerata', category: 'relazioni', label: 'Contatto con l’opposizione tollerata', detail: 'Un incontro discreto con chi il regime tollera: ascoltare allenta la tensione, ma qualcuno ti accuserà di debolezza.', cost: { ap: 1, capital: 1 }, effects: { stats: { reputation: 0.6, influence: 0.6 }, regime: { dissent: -1.5, opposition: -0.6, loyalty: -0.4 } } },
+  { id: 'sondaggio-clima', category: 'media', label: 'Rapporto riservato sul clima del Paese', detail: 'Gli uffici ti portano il polso vero del Paese, non quello dei giornali: sai dove cresce il dissenso e dove regge la lealtà.', cost: { ap: 1 }, effects: { stats: { experience: 1.2, influence: 0.5 }, regime: { resentment: -0.8 } } },
+  { id: 'contatto-ufficiali', category: 'relazioni', label: 'Sondaggio tra gli ufficiali', detail: 'In una repubblica sotto pressione sondi i comandi: chi è fedele alle istituzioni, chi aspetta, chi trama.', cost: { ap: 1, capital: 1 }, effects: { stats: { influence: 1, experience: 0.8 }, regime: { loyalty: 1, opposition: -0.4 } }, risk: { chance: 0.18, label: 'Il contatto trapela e viene letto come un’ingerenza', effects: { stats: { reputation: -1 }, regime: { stability: -1.5 } } } },
+  { id: 'garanti-costituzione', category: 'relazioni', label: 'Incontro con i garanti della Costituzione', detail: 'Giuristi, magistrati e istituzioni di garanzia: la legalità è il tuo scudo quando la piazza e i comandi spingono.', cost: { ap: 1, capital: 1 }, effects: { stats: { reputation: 1, influence: 0.8 }, regime: { legitimacy: 1.5, stability: 0.8 } } },
+  { id: 'appello-alla-piazza', category: 'media', label: 'Appello alla piazza e al Paese', detail: 'Parli ai cittadini sopra le teste dei palazzi: la piazza risponde, ma la tensione sale per tutti.', cost: { ap: 1 }, effects: { stats: { popularity: 1, notoriety: 1.2 }, regime: { dissent: 0.8, legitimacy: 0.6, stability: -0.6 } } },
+]
+
+// ---------- who an activity is for ----------
+// ONE classification of the roles and of what each office can do (the capabilities), used by the weekly activities, the agenda, the situation events and the staff. An activity names the capabilities it belongs to
+// (`caps`: any one is enough; none = an activity of everybody). What is not for the player's offices is NOT in his catalogue at all; what is for them but blocked (a requirement, a week, funds) is shown with the reason.
+// Capabilities: municipal, council, mayor, assessor, head (the head of a Comune/Province/Region), provincial, regional, parliament, group-leader, minister, premier, europarl, president, party, party-exec, party-regional, party-national, secretary.
+export const ROLE_CAPABILITIES = Object.freeze({
+  'consigliere-comunale': ['municipal', 'council'], 'capogruppo-consiliare': ['municipal', 'council', 'council-lead'], 'assessore-comunale': ['municipal', 'assessor'], sindaco: ['municipal', 'mayor', 'head'],
+  'consigliere-provinciale': ['provincial', 'council'], 'assessore-provinciale': ['provincial', 'assessor'], 'presidente-provincia': ['provincial', 'head'],
+  'consigliere-regionale': ['regional', 'council'], 'assessore-regionale': ['regional', 'assessor'], 'presidente-regione': ['regional', 'head'],
+  deputato: ['parliament'], senatore: ['parliament'], capogruppo: ['parliament', 'group-leader'], eurodeputato: ['europarl'],
+  sottosegretario: ['government'], ministro: ['government', 'minister'], vicepremier: ['government', 'minister', 'deputy-premier'], premier: ['government', 'minister', 'premier'],
+  segretario: ['party', 'party-exec', 'party-regional', 'party-national', 'secretary'], 'presidente-repubblica': ['president']
+});
+// WHO AN EVENT IS FOR (the same classification as the activities, one place): events whose own condition (`when`) is not enough to keep them to the right office. The list is the capabilities
+// of ROLE_CAPABILITIES, any-of; an event not named here is for whoever its own condition lets in (a seat, a council, a party role, a territory, a degree of fame). The agenda, the draws, the
+// queued follow-ups and the invitations all ask `eventRelevant` (career-engine): a councillor does not get what belongs to the national Government, and the other way round.
+const NATIONAL = ['parliament', 'government', 'minister', 'premier', 'europarl', 'party-national'];
+const TERRITORIAL_HEADS = ['head', 'regional', 'provincial'];
+export const EVENT_CAPS = Object.freeze({
+  // national matters (the Government, the Houses, the budget, Europe)
+  'crisi-energetica': [...NATIONAL, ...TERRITORIAL_HEADS], 'ondata-sbarchi': [...NATIONAL, ...TERRITORIAL_HEADS, 'mayor'], 'attacco-informatico': [...NATIONAL, ...TERRITORIAL_HEADS, 'mayor'],
+  'vertice-maggioranza': NATIONAL, 'rimpasto-voci': NATIONAL, 'decreto-contestato': NATIONAL, 'governo-cala': NATIONAL, 'lettera-europa': [...NATIONAL, 'secretary'],
+  'banca-territorio': [...NATIONAL, ...TERRITORIAL_HEADS, 'mayor', 'assessor'], 'costo-vita': [...NATIONAL, ...TERRITORIAL_HEADS, 'mayor', 'assessor', 'council', 'party'],
+  'tensione-maggioranza': NATIONAL, 'franchi-tiratori': NATIONAL, 'tiratore-sospetto': NATIONAL,
+  // the party: its organs belong to those who have a party role
+  'donatore-partito': ['party-exec', 'secretary'], 'scuola-quadri': ['party-exec', 'secretary'], 'direzione-convocata': ['party-national', 'secretary'],
+  'tavolo-coalizione': ['secretary'], 'responsabili-liste': ['secretary'], 'corteggiamento-poli': ['secretary'], 'fronda-parlamentari': ['secretary'], 'sfiducia-interna': ['secretary'],
+  // the national media and the opportunities that suppose a national profile are decided by fame, not by office (their own condition): nothing to add
+  // local matters: only those who answer for a territory
+  'consiglio-turbolento': ['council'], 'ambulanti-protesta': ['municipal'], 'festa-patronale': ['municipal'], 'giunta-spaccata': ['mayor'], 'ordinanza-tar': ['mayor'],
+  'delega-sotto-attacco': ['assessor'], 'delega-risultato': ['assessor'], 'bilancio-comunale': ['municipal'], 'inchiesta-appalti': ['mayor', 'regional', 'head']
+});
+// Events of the free democratic competition (elections, polls, currents, the parliamentary game) that do not exist in the regimes that abolished it: not drawn there.
+const NO_COMPETITION_EVENTS = ['monarchia-assoluta', 'dittatura', 'regime-autoritario', 'giunta-militare'];
+const EVENT_NOT_IN_LIST = ['elezioni-alleanze', 'candidato-civico', 'civico-in-lista', 'sondaggio-riservato', 'concorrente-interno', 'appello-al-voto', 'volontari-bussano', 'responsabili-liste', 'correnti-liste', 'corteggiamento-poli', 'sotto-soglia', 'exploit-sondaggi', 'crollo-sondaggi', 'tessere-record', 'tessere-gonfiate', 'cena-corrente', 'question-time', 'pranzo-capogruppo', 'lobby-incontro', 'lobby-richiesta', 'petizione-aula', 'audizioni', 'emendamento-notturno', 'emendamento-sociale', 'commissione-inchiesta', 'ostruzionismo', 'fiducia-dissenso', 'franchi-tiratori', 'tensione-maggioranza', 'decreto', 'contromanovra', 'corteggiamento', 'fiducia-territorio', 'vertice-maggioranza', 'governo-cala', 'tiratore-sospetto', 'frattura-alleanza', 'patto-competenze'];
+export const EVENT_NOT_IN_FORMS = Object.freeze(Object.fromEntries(EVENT_NOT_IN_LIST.map(id => [id, NO_COMPETITION_EVENTS])));
+export const ROLE_LABELS = Object.freeze({
+  'regime-monarchy': 'Una monarchia', 'regime-authoritarian': 'Un regime autoritario', 'regime-crisis': 'Una repubblica in crisi',
+  member: 'Iscritto a un partito', founder: 'Fondatore di un partito', 'party-exec': 'Dirigente di partito', secretary: 'Segretario di partito', council: 'Consigliere', municipal: 'Amministratore comunale', mayor: 'Sindaco', assessor: 'Assessore',
+  provincial: 'Amministratore provinciale', regional: 'Amministratore regionale', parliament: 'Parlamentare', 'group-leader': 'Capogruppo', minister: 'Ministro', premier: 'Presidente del Consiglio', europarl: 'Deputato europeo', president: 'Presidente della Repubblica', head: 'Sindaco o presidente di Provincia o Regione', 'party-regional': 'Dirigente regionale o nazionale di partito', 'party-national': 'Dirigente nazionale di partito', party: 'Iscritto a un partito'
+});
+const ACTIVITY_CAPS = Object.freeze({
+  sopralluogo: ['municipal', 'provincial', 'regional'], 'riunione-giunta': ['head'], 'gestione-servizi': ['head'], 'controllo-delega': ['assessor'], 'coordina-progetti': ['assessor'],
+  'incontro-sindaci': ['provincial'], 'verifica-strade-scuole': ['provincial'], 'tavolo-regionale': ['regional'], 'confronto-territori': ['regional'], 'associazioni-imprese': ['municipal', 'provincial', 'regional'],
+  'ispezione-cantiere': ['council'], 'proposta-alternativa': ['council'], 'negoziazione-locale': ['council'], 'contestazione-pubblica': ['council'],
+  riunione: ['party'], corrente: ['party'], leadership: ['party'], dissenso: ['party'], tesseramento: ['party'], contributo: ['party'], sezione: ['party-exec'], formazione: ['party-exec'],
+  'campagna-partito': ['party-regional'], 'mediazione-correnti': ['party-regional'], disciplina: ['party-national'], 'selezione-candidati': ['secretary'],
+  aula: ['parliament'], interrogazione: ['parliament'], diplomazia: ['parliament'], 'audizione-commissione': ['parliament'], 'question-time': ['parliament'], 'vertice-maggioranza': ['parliament', 'minister', 'premier'],
+  'studio-bilancio': ['municipal', 'provincial', 'regional', 'parliament'], 'tour-regione': ['party', 'parliament', 'regional', 'europarl'], 'incontro-amministratori': ['parliament', 'regional', 'europarl'],
+  'consiglio-ministri': ['premier'], 'cabina-regia-opere': ['premier'], 'tavolo-parti-sociali': ['premier'], 'conferenza-stampa-governo': ['premier'], 'verifica-programma': ['premier'],
+  'relazione-commissione-ue': ['europarl'], 'intergruppo-europeo': ['europarl'], 'bando-europeo-territorio': ['europarl'], 'delegazione-bruxelles': ['europarl'], 'plenaria-europea': ['europarl'],
+  'commissione-consiliare': ['council'], 'mozione-consiliare': ['council'], 'controllo-servizi-comunali': ['municipal'], 'incontro-quartieri': ['municipal'], 'consultazione-popolazione': ['mayor'],
+  // the alternative scenarios: the form of State the career lives in (not for the classic modes)
+  'udienza-sovrano': ['regime-monarchy'], 'cerimonia-di-corte': ['regime-monarchy'], 'consiglio-della-corona': ['regime-monarchy'],
+  'rapporto-apparato': ['regime-authoritarian'], 'comizio-di-regime': ['regime-authoritarian'], 'tavolo-opposizione-tollerata': ['regime-authoritarian', 'regime-monarchy'], 'sondaggio-clima': ['regime-authoritarian', 'regime-monarchy'],
+  'contatto-ufficiali': ['regime-crisis'], 'garanti-costituzione': ['regime-crisis'], 'appello-alla-piazza': ['regime-crisis', 'regime-authoritarian'],
+  'seduta-consiglio-provinciale': ['provincial'], 'seduta-consiglio-regionale': ['regional'], 'riunione-gruppo': ['parliament'], 'gestione-ministero': ['minister'], 'incontro-dirigenti': ['minister', 'head', 'assessor']
+});
+// the level of the institution the activity belongs to (for the catalogue and the tests): none = every level
+const LEVEL_OF_CAP = Object.freeze({ municipal: 'comunale', council: null, mayor: 'comunale', assessor: null, head: null, provincial: 'provinciale', regional: 'regionale', parliament: 'nazionale', 'group-leader': 'nazionale', minister: 'nazionale', premier: 'nazionale', europarl: 'europeo', president: 'nazionale' });
+// Activities of the free democratic competition that make no sense where there is no competition: not in the catalogue of the alternative regimes that abolished it (the form of State of the career).
+const NO_COMPETITION = ['monarchia-assoluta', 'dittatura', 'regime-autoritario', 'giunta-militare'];
+const NOT_IN_FORMS = Object.freeze({
+  'campagna-partito': NO_COMPETITION, 'selezione-candidati': NO_COMPETITION, tesseramento: ['monarchia-assoluta', 'dittatura'], corrente: ['monarchia-assoluta', 'dittatura'], leadership: ['monarchia-assoluta', 'dittatura'],
+  'mediazione-correnti': ['monarchia-assoluta', 'dittatura'], 'question-time': ['monarchia-assoluta', 'dittatura'], interrogazione: ['monarchia-assoluta', 'dittatura'], 'vertice-maggioranza': ['monarchia-assoluta', 'dittatura'],
+  'conferenza-stampa-governo': ['dittatura'], 'tavolo-parti-sociali': ['dittatura', 'monarchia-assoluta']
+});
+// The cost review (December 2026): every activity pays with the resource it really uses. Days for what takes real time (campaigns, tours, long meetings, complex
+// institutional work); funds for a real expense (events, travel, advertising, staff); political capital only for negotiations, concessions, appointments and the exercise
+// of power, never as a tax on representation (talking with citizens, meeting associations, answering the press). What only reads or organises is free, with a weekly
+// limit where the world has one (the dossiers of the week, the report of the week): free never means repeatable for an unlimited reward.
+export const COST_REVIEW = Object.freeze({
+  ascolto: { cost: { ap: 1, funds: 50 } },
+  associazioni: { cost: { ap: 1, funds: 100 } },
+  cittadini: { cost: { ap: 1 } },
+  progetto: { cost: { ap: 3, funds: 800, capital: 1 } },
+  'gestione-servizi': { cost: { ap: 1 } },
+  'incontro-sindaci': { cost: { ap: 1 } },
+  'proposta-alternativa': { cost: { ap: 2 } },
+  intervista: { cost: { ap: 1 } },
+  talk: { cost: { ap: 1, funds: 80 }, weekly: 1 },
+  conferenza: { cost: { ap: 1, funds: 120 } },
+  leadership: { cost: { ap: 1, capital: 1 } },
+  interrogazione: { cost: { ap: 1 } },
+  incontro: { cost: { ap: 1, funds: 60 } },
+  'incontro-parlamentare': { cost: { ap: 1 } },
+  'diretta-domande': { cost: {}, weekly: 1, light: true },
+  dossier: { cost: {}, weekly: 1, light: true },
+  'organizza-impegni': { cost: {}, weekly: 1, light: true },
+  'incontro-amministratori': { cost: { ap: 1 } },
+  'question-time': { cost: { ap: 1 } },
+  'audizione-commissione': { cost: { ap: 1 } },
+  'replica-polemica': { cost: {}, light: true },
+  'consiglio-ministri': { cost: { ap: 1 } },
+  'conferenza-stampa-governo': { cost: { ap: 1 } },
+  'verifica-programma': { cost: {}, weekly: 1, light: true },
+  'relazione-commissione-ue': { cost: { ap: 2 } },
+  'intergruppo-europeo': { cost: { ap: 1 } },
+  'riunione-gruppo': { cost: {}, weekly: 1, light: true },
+  'udienza-sovrano': { cost: { ap: 1 } },
+  'rapporto-apparato': { cost: { ap: 1 } },
+  'tavolo-opposizione-tollerata': { cost: { ap: 1 } },
+  'sondaggio-clima': { cost: {}, weekly: 1, light: true },
+  'garanti-costituzione': { cost: { ap: 1 } }
+});
+// What kind of commitment an activity is, from what it costs: free (nothing), light (free, at most once a week), time, money, influence (a combination is possible).
+export const costClassOf = cost => {
+  const kinds = [cost?.ap ? 'tempo' : null, cost?.funds || cost?.treasury ? 'spesa' : null, cost?.capital ? 'influenza' : null].filter(Boolean);
+  return kinds.length ? kinds : ['gratuita'];
+};
+// What a role does not do even where the form of State has the activity: the Sovereign does not ask himself for an audience, the head of the regime does not sound out
+// the officers against himself, an opponent does not hold the rallies of the regime.
+const NOT_FOR_ROLES = Object.freeze({
+  'udienza-sovrano': ['sovrano'], 'cerimonia-di-corte': ['oppositore'], 'consiglio-della-corona': ['oppositore', 'dirigente'],
+  'comizio-di-regime': ['oppositore'], 'rapporto-apparato': ['oppositore'], 'contatto-ufficiali': ['capo-stato'], 'tavolo-opposizione-tollerata': ['oppositore']
+});
+export const WEEKLY_ACTIVITIES = Object.freeze(BASE_ACTIVITIES.map(activity => {
+  const caps = ACTIVITY_CAPS[activity.id] ?? [];
+  const levels = [...new Set(caps.map(cap => LEVEL_OF_CAP[cap]).filter(Boolean))];
+  const review = COST_REVIEW[activity.id];
+  const reviewed = review ? { ...activity, cost: Object.freeze({ ...review.cost }), ...(review.weekly ? { weekly: review.weekly } : {}) } : activity;
+  return Object.freeze({ ...reviewed, meta: Object.freeze({ caps: Object.freeze(caps), levels: Object.freeze(levels), common: caps.length === 0, notIn: Object.freeze(NOT_IN_FORMS[activity.id] ?? []), costClass: Object.freeze(costClassOf(reviewed.cost)), light: Boolean(review?.light), notForRoles: Object.freeze(NOT_FOR_ROLES[activity.id] ?? []) }) });
+}));
 
 export const RELATION_TEMPLATES = Object.freeze([
   { id: 'leadership', label: 'Leadership del partito', kind: 'Partito', requires: 'member', base: 50 },
@@ -266,6 +418,23 @@ export const CAREER_EVENTS = Object.freeze([
     { id: 'piazza', label: 'Vai in piazza ad ascoltare', cost: { ap: 1 }, effects: { stats: { popularity: 3 }, relations: { civic: 5 } }, risk: { chance: 0.25, label: 'Vieni contestato davanti alle telecamere', effects: { stats: { popularity: -2, notoriety: 1 } } } },
     { id: 'dichiarazione', label: 'Rilascia una dichiarazione', effects: { stats: { notoriety: 1, popularity: -0.5 } } },
     { id: 'ignora', label: 'Non intervenire', effects: { stats: { popularity: -1.5 }, relations: { civic: -3 } }, later: { weeks: 3, chance: 0.5, hint: 'La protesta potrebbe allargarsi', label: 'La protesta si allarga a tutto il quartiere', effects: { stats: { popularity: -2 }, relations: { civic: -3 } } } }] },
+  { id: 'profilo-falso', family: 'reputazione-online', category: 'media', cooldown: 30, weight: 1.2, when: sit => known(sit, 20), title: 'Un profilo falso a tuo nome', body: 'Sui social compare un account con la tua foto e il tuo nome: pubblica frasi che non hai mai detto e qualcuno ci crede.', defaultChoice: 'ignora', choices: [
+    { id: 'denuncia', label: 'Denuncia alla Polizia Postale e avvisa chi ti segue', cost: { ap: 1 }, effects: { stats: { reputation: 0.5 } }, later: { weeks: 2, chance: 0.8, hint: 'La piattaforma potrebbe chiudere il profilo', label: 'Il profilo falso viene chiuso', effects: { stats: { reputation: 1 } } } },
+    { id: 'smentita', label: 'Smentisci con un post', effects: { stats: { notoriety: 0.5 } }, risk: { chance: 0.3, label: 'La smentita rilancia le frasi false', effects: { stats: { reputation: -1 } } } },
+    { id: 'ignora', label: 'Lascia perdere', effects: {}, later: { weeks: 3, chance: 0.6, hint: 'Il profilo potrebbe continuare a pubblicare', label: 'Una frase del profilo falso finisce su un giornale', effects: { stats: { reputation: -2 } } } }] },
+  { id: 'fuori-onda', family: 'reputazione-online', category: 'media', cooldown: 26, weight: 1, when: sit => known(sit, 30), title: 'Un tuo fuori onda circola online', body: 'Dopo un’intervista, a microfoni che credevi spenti, hai commentato duramente un collega: la registrazione gira.', defaultChoice: 'minimizza', choices: [
+    { id: 'scuse', label: 'Chiedi scusa al collega, pubblicamente', effects: { stats: { reputation: 1, notoriety: 0.5 }, relations: { rival: 2 } } },
+    { id: 'rivendica', label: 'Rivendica: «Dico in privato quello che penso in pubblico»', effects: { stats: { notoriety: 1.5, reputation: -1 }, relations: { rival: -4 } } },
+    { id: 'minimizza', label: 'Minimizza: «Una battuta fuori contesto»', effects: { stats: { reputation: -0.5 } }, later: { weeks: 2, chance: 0.4, hint: 'La storia potrebbe tornare in un talk show', label: 'Il fuori onda torna in un talk show', effects: { stats: { reputation: -1, notoriety: 1 } } } }] },
+  // 25/11/2026: the fourth new event — the night closure of an emergency room: a decision of the health authority that the player can only fight, negotiate or accept (local, provincial, regional offices and members of Parliament)
+  { id: 'pronto-soccorso-notte', family: 'sanita', category: 'territorio', cooldown: 30, weight: 1, when: sit => Boolean(sit.role.local || sit.role.regional || sit.role.provincial || sit.seat), title: 'Il pronto soccorso chiude di notte', body: 'L’azienda sanitaria annuncia che il pronto soccorso dell’ospedale del territorio resterà chiuso di notte per mancanza di medici: i sindaci della zona chiedono una presa di posizione.', defaultChoice: 'mobilita', choices: [
+    { id: 'mobilita', label: 'Sostieni la raccolta di firme dei cittadini', effects: { relations: { civic: 3 }, stats: { popularity: 0.8 } }, risk: { chance: 0.25, label: 'La Regione ti accusa di fare propaganda', effects: { relations: { leadership: -1 } } } },
+    { id: 'tratta', label: 'Apri una trattativa con l’azienda sanitaria e la Regione', cost: { ap: 1 }, effects: { stats: { experience: 0.6 } }, later: { weeks: 3, chance: 0.5, hint: 'La trattativa potrebbe salvare le notti', label: 'Il pronto soccorso resta aperto di notte con medici a gettone', effects: { stats: { popularity: 2, reputation: 1 }, relations: { civic: 3 } } } },
+    { id: 'accetta', label: 'Accetta il piano e chiedi più ambulanze', effects: { stats: { reputation: 0.3 }, relations: { civic: -3 } } }] },
+  { id: 'patrocinio-conteso', family: 'ordinanza', category: 'territorio', cooldown: 24, weight: 1.1, when: sit => Boolean(sit.role.local || sit.role.regional || sit.role.provincial), title: 'Un patrocinio che divide', body: 'Un’associazione chiede il patrocinio dell’ente per una manifestazione sponsorizzata da un’azienda al centro di una vertenza: in consiglio c’è chi annuncia un’interrogazione.', defaultChoice: 'nega', choices: [
+    { id: 'concedi', label: 'Sostieni il patrocinio', effects: { relations: { civic: 3 } }, risk: { chance: 0.35, label: 'I lavoratori in vertenza protestano', effects: { stats: { popularity: -1.5 } } } },
+    { id: 'nega', label: 'Opponiti al patrocinio', effects: { relations: { civic: -2 }, stats: { reputation: 0.8 } } },
+    { id: 'condizioni', label: 'Chiedi di cambiare lo sponsor', cost: { ap: 1 }, effects: { stats: { reputation: 0.5 } }, later: { weeks: 2, chance: 0.6, hint: 'L’associazione potrebbe accettare', label: 'L’associazione cambia sponsor: la manifestazione si fa', effects: { relations: { civic: 3 }, stats: { popularity: 1 } } } }] },
   { id: 'collaboratore', family: 'inchiesta', category: 'scandalo', cooldown: 20, weight: 2, when: ctx => ctx.stats.notoriety >= 25, title: 'Un collaboratore finisce sotto inchiesta', body: 'Scandalo simulato: un membro del tuo staff è indagato per una consulenza.', defaultChoice: 'silenzio', choices: [
     { id: 'distanze', label: 'Prendi subito le distanze', effects: { stats: { reputation: -1 }, relations: { leadership: 2 } } },
     { id: 'difendi', label: 'Difendilo pubblicamente', outcomes: [

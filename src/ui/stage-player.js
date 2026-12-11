@@ -3,7 +3,7 @@
 // arrive, the ballot travels from the desk to the hand and into the urn. It is made with the Web Animations API on the SVG groups, so that every animation can be paused, resumed or finished at once
 // (skip) and the end of the passage is known. Complete motion plays everything; reduced or off motion (and the system preference) show the final pose at once. A beat already played (saved in the
 // scene: stageSeen) is never played again: a scene resumed shows the poses of the beat and nothing moves again.
-import { CAMERAS, GESTURES, cameraTransform, depthScale, gestureAngles } from './stage-art.js?v=20261117-3';
+import { CAMERAS, GESTURES, cameraTransform, depthScale, gestureAngles } from './stage-art.js?v=20261211-2';
 
 const SPEED = 118;            // units of the stage per second when walking
 const state = { anims: [], paused: false, key: null, timer: null, timers: new Set(), finished: true, listeners: new Set() };
@@ -28,6 +28,8 @@ export function stageSkip() { for (const anim of state.anims) { try { anim.finis
 export function stagePause() { for (const anim of state.anims) { try { anim.pause(); } catch { /* */ } } state.paused = true; }
 export function stageResume() { for (const anim of state.anims) { try { anim.play(); } catch { /* */ } } state.paused = false; }
 export const stageIsPaused = () => state.paused;
+// The speed of the Director player: the running animations follow it (1 = normal).
+export function stageRate(rate) { for (const anim of state.anims) { try { anim.updatePlaybackRate(rate); } catch { /* gone */ } } }
 
 function readPose(node) {
   return { x: Number(node.dataset.x), y: Number(node.dataset.y), s: Number(node.dataset.s), posture: node.dataset.posture, gesture: node.dataset.gesture || null, visible: node.dataset.visible === '1', facing: Number(node.dataset.facing) || 1, path: (() => { try { return JSON.parse(node.dataset.path || '[]'); } catch { return []; } })() };

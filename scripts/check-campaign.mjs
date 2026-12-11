@@ -156,7 +156,7 @@ store.startCampaign({electionType:'politiche',role:'deputato',objective:'build'}
 let campaign=store.getState().campaign;
 const activeHtml=renderCampaignPage(store.getState(),references,()=>null);
 assert.ok(activeHtml.includes('data-campaign-activity="rally"'));
-assert.ok(activeHtml.includes('Candidatura interna simulata'));
+const internal=store.getState().campaign.internalCandidates;assert.ok(internal.length>0&&internal.every(item=>item.displayName&&!/simulat/i.test(item.displayName)&&item.displayName.includes(' ')),'Le candidature interne hanno nome e cognome, non un segnaposto.');assert.ok(internal.every(item=>activeHtml.includes(item.displayName)));
 // The weight of an area: a small positive weight keeps its decimals (never «0% del peso»); the values underneath are not touched.
 {
   const probe=structuredClone(store.getState());

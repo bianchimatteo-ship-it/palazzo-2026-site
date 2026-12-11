@@ -23,7 +23,7 @@ store.setRealReference({ twoPerThousand: db().twoPerThousand, parties: db().part
 const base = society.createSociety({ seedText: 'governo', date: '2026-09-28' });
 assert.ok(rules.POLICY_AREAS.length >= 30, 'Almeno trenta temi politici.');
 for (const area of rules.POLICY_AREAS) {
-  assert.ok(area.national && area.problem && area.portfolio && Object.keys(area.instruments).length === 4, `${area.label}: indicatore, problema, ministero e strumenti`);
+  assert.ok(area.national && area.problem && area.portfolio && Object.keys(rules.INSTRUMENT_KINDS).every(kind => kind in area.instruments) && Object.keys(area.instruments).length === Object.keys(rules.INSTRUMENT_KINDS).length, `${area.label}: indicatore, problema, ministero e tutti gli strumenti (${Object.keys(rules.INSTRUMENT_KINDS).length})`);
   assert.ok(Number.isFinite(society.areaValue(base, area.id)), `${area.label}: indicatore misurabile`);
   for (const instrument of Object.keys(rules.INSTRUMENT_KINDS)) {
     const p = society.projectMeasure(base, { area: area.id, instrument, intensity: 2, financing: 'deficit' });

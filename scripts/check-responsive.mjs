@@ -89,6 +89,7 @@ try {
       const box = el.getBoundingClientRect();
       if (!box.width || !box.height) continue;
       if ((box.right > vw + 1 || box.left < -1) && style.position !== 'fixed' && !scrolls(el)) issues.push({ kind: 'fuori schermo', el: describe(el), detail: Math.round(box.left) + '…' + Math.round(box.right) + ' su ' + vw });
+      if (el.matches('.topbar-title > strong, .topbar-title > span:not(.topbar-brands)') && vw >= 1100) continue;   // on a computer the bar is one row and a long title is cut with an ellipsis on purpose
       const text = el.textContent.trim();
       if (!text || el.tagName === 'SELECT' || el.tagName === 'OPTION') continue;
       if (/(hidden|clip)/.test(style.overflowX + style.overflowY) && (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2)) issues.push({ kind: 'nascosto', el: describe(el), detail: text.slice(0, 50) });
@@ -120,12 +121,12 @@ try {
     ['resoconto settimanale', 'document.querySelector(".topbar [data-action=advance], [data-action=advance]")?.click(); await new Promise(resolve => setTimeout(resolve, 500)); document.querySelector("[data-confirm=ok]")?.click()', 'document.querySelector("[data-report-close]")?.click()', '.report-modal'],
     ['nuova carriera', 'document.querySelector("[data-nav=impostazioni]")?.click(); await new Promise(resolve => setTimeout(resolve, 600)); document.querySelector("[data-action=new-career]")?.click(); await new Promise(resolve => setTimeout(resolve, 600)); document.querySelector("[data-menu-action=start-local]")?.click()', 'document.querySelector("[data-wizard-action=cancel]")?.click(); await new Promise(resolve => setTimeout(resolve, 400)); document.querySelector("[data-menu=continua]")?.click()', '.career-wizard']
   ];
-  const widths = [[320, 640, true, 'telefono 320'], [360, 800, true, 'telefono 360'], [375, 812, true, 'telefono'], [390, 844, true, 'telefono 390'], [430, 932, true, 'telefono 430'], [768, 1024, true, 'tablet'], [1024, 768, false, 'desktop 1024'], [1280, 800, false, 'desktop'], [1440, 900, false, 'desktop 1440'], [812, 375, true, 'telefono in orizzontale']];
+  const widths = [[320, 640, true, 'telefono 320'], [360, 800, true, 'telefono 360'], [375, 812, true, 'telefono'], [390, 844, true, 'telefono 390'], [412, 915, true, 'telefono 412'], [430, 932, true, 'telefono 430'], [768, 1024, true, 'tablet'], [1024, 768, false, 'desktop 1024'], [1280, 800, false, 'desktop'], [1440, 900, false, 'desktop 1440'], [1920, 1080, false, 'desktop 1920'], [812, 375, true, 'telefono in orizzontale']];
   const report = [];
   const opened = new Set();
   const missing = new Set();
   let checked = 0;
-  for (const [width, height, mobile, label] of widths) {
+  for (const [width, height, mobile, label] of widths.filter(item => !process.env.RESPONSIVE_ONLY || item[3] === process.env.RESPONSIVE_ONLY)) {
     await viewport(width, height, mobile);
     await pause(250);
     for (const view of views) {
@@ -182,38 +183,60 @@ try {
     store.save();
     return true;
   })()`);
-  const institutionViews = [['panoramica'], ['territori']];
-  for (const [width, height, mobile, label] of widths) {
+  const institutionViews = [['panoramica'], ['territori'], ['paese']];
+  for (const [width, height, mobile, label] of widths.filter(item => !process.env.RESPONSIVE_ONLY || item[3] === process.env.RESPONSIVE_ONLY)) {
     await viewport(width, height, mobile);
     await pause(250);
     for (const view of institutionViews) {
       await open(view);
       const openDrawers = () => evaluate(`(async () => { for (const drawer of document.querySelectorAll('.local-giunta, .bill-archive, .local-roster-list')) drawer.open = true; await new Promise(resolve => setTimeout(resolve, 250)); return true; })()`);
+      if (view[0] === 'paese') {
+        // «Cittadini e paese»: the four levels of the data of the citizens, each audited (no mandate management here).
+        const levels = await evaluate(`[...document.querySelectorAll('.terr-levels [data-territory-level]')].map(button => button.dataset.territoryLevel)`);
+        if (levels.join() !== 'comune,provincia,regione,nazionale') report.push(`${label} · paese: i livelli mostrati sono ${levels.join(', ') || 'nessuno'} invece di Comune, Provincia, Regione e Quadro nazionale`);
+        for (const level of levels) {
+          await evaluate(`document.querySelector('.terr-levels [data-territory-level="${level}"]')?.click(), true`); await pause(400);
+          for (const issue of await evaluate(audit)) report.push(`${label} · paese · ${level} · ${issue.kind}: ${issue.el} (${issue.detail})`);
+          checked++;
+        }
+        continue;
+      }
       if (view[0] === 'territori') {
-        // Territori shows one mandate at a time (a selector) and one section at a time: each of the two mandates is picked, and each of its sections is opened and audited.
+        // «Le mie amministrazioni» has one tab for each mandate held (the Comune, Europa): each is picked and audited, and so is each of its sections.
         const pick = async selector => { await evaluate(`document.querySelector(${JSON.stringify(selector)})?.click(), true`); await pause(300); };
-        const kinds = await evaluate(`[...document.querySelectorAll('.local-institutions .local-jump [data-local-inst]')].map(button => button.dataset.localInst)`);
-        // the selector buttons carry the id of each institution (it starts with its kind)
-        if (kinds.length !== 2 || !kinds.some(id => id.startsWith('comune')) || !kinds.some(id => id.startsWith('europa'))) report.push(`${label} · territori: il selettore dei mandati mostra ${kinds.join(', ') || 'nessun mandato'} invece di Comune ed Europa`);
-        for (const kind of kinds) {
-          await pick(`.local-institutions [data-local-inst="${kind}"]`);
-          const sections = await evaluate(`[...document.querySelectorAll('.local-institutions .local-tabs [data-local-section]')].map(button => button.dataset.localSection)`);
-          if (!sections.includes('panoramica') || sections.length < 3) report.push(`${label} · territori · ${kind}: sezioni mostrate: ${sections.join(', ') || 'nessuna'}`);
-          for (const section of sections) {
-            await pick(`.local-institutions [data-local-section="${section}"]`);
-            const where = `${label} · territori · ${kind} · ${section}`;
-            const cards = await evaluate(`[...document.querySelectorAll('.local-institutions [id^=istituzione-]')].map(card => ({ id: card.id, level: card.dataset.level, own: card.dataset.institutionId }))`);
-            if (cards.length !== 1 || (cards[0].level !== kind && cards[0].own !== kind) || cards[0].id !== `istituzione-${cards[0].own}`) report.push(`${where}: schede mostrate ${cards.map(card => card.id).join(', ') || 'nessuna'} invece dell’istituzione ${kind} (con il proprio id)`);
-            if (section === 'panoramica') {
-              // The seats of this institution are drawn, and a seat picked (its card is drawn and audited too).
-              if ((await evaluate('document.querySelectorAll(".local-institutions .hemi-svg").length')) !== 1) report.push(`${where}: i seggi dell'istituzione non sono disegnati`);
-              await evaluate(`(async () => { if (!document.querySelector('.local-seat-card')) document.querySelector('.local-institutions [data-local-seat]')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise(resolve => setTimeout(resolve, 300)); return true; })()`);
-              if (!(await evaluate('Boolean(document.querySelector(".local-seat-card"))'))) report.push(`${where}: la scheda del seggio non si apre`);
+        const levels = await evaluate(`[...document.querySelectorAll('.terr-levels [data-territory-level]')].map(button => button.dataset.territoryLevel)`);
+        if (!levels.includes('comune') || !levels.includes('europa') || levels.some(level => !['comune', 'provincia', 'regione', 'europa'].includes(level))) report.push(`${label} · territori: il selettore dei mandati mostra ${levels.join(', ') || 'nessun mandato'} invece di Comune ed Europa`);
+        for (const level of levels) {
+          await pick(`.terr-levels [data-territory-level="${level}"]`);
+          // (the institutions of a level are drawn by a view that loads a moment after the click)
+          for (let wait = 0; wait < 25 && !(await evaluate('Boolean(document.querySelector(".local-institutions"))')); wait++) await pause(200);
+          await openDrawers();
+          for (const issue of await evaluate(audit)) report.push(`${label} · territori · ${level} · ${issue.kind}: ${issue.el} (${issue.detail})`);
+          checked++;
+          // (one institution in the level: its card is there with no selector; two or more: the selector buttons carry their ids)
+          const kinds = await evaluate(`[...new Set([...[...document.querySelectorAll('.local-institutions [data-local-inst]')].map(button => button.dataset.localInst), ...[...document.querySelectorAll('[id^=istituzione-]')].map(card => card.dataset.institutionId ?? card.id.replace(/^istituzione-/, ''))])].filter(Boolean)`);
+          if (level === 'comune' && !kinds.some(id => id.startsWith('comune'))) report.push(`${label} · territori · comune: manca il Comune tra i mandati (${kinds.join(', ') || 'nessuno'})`);
+          if (level === 'europa' && !kinds.some(id => id.startsWith('europa'))) report.push(`${label} · territori · europa: manca Europa tra i mandati (${kinds.join(', ') || 'nessuno'})`);
+          for (const kind of kinds) {
+            if (await evaluate(`Boolean(document.querySelector('.local-institutions [data-local-inst="${kind}"]'))`)) await pick(`.local-institutions [data-local-inst="${kind}"]`);
+            const sections = await evaluate(`[...document.querySelectorAll('.local-institutions .local-tabs [data-local-section]')].map(button => button.dataset.localSection)`);
+            if (!sections.includes('panoramica') || sections.length < 3) report.push(`${label} · territori · ${kind}: sezioni mostrate: ${sections.join(', ') || 'nessuna'}`);
+            for (const section of sections) {
+              await pick(`.local-institutions [data-local-section="${section}"]`);
+              const where = `${label} · territori · ${kind} · ${section}`;
+              const cards = await evaluate(`[...document.querySelectorAll('.local-institutions [id^=istituzione-]')].map(card => ({ id: card.id, level: card.dataset.level, own: card.dataset.institutionId }))`);
+              if (cards.length !== 1 || (cards[0].level !== kind && cards[0].own !== kind) || cards[0].id !== `istituzione-${cards[0].own}`) report.push(`${where}: schede mostrate ${cards.map(card => card.id).join(', ') || 'nessuna'} invece dell’istituzione ${kind} (con il proprio id)`);
+              if (section === 'panoramica') {
+                // The seats of this institution are drawn, and a seat picked (its card is drawn and audited too).
+                if ((await evaluate('document.querySelectorAll(".local-institutions .hemi-svg").length')) !== 1) report.push(`${where}: i seggi dell'istituzione non sono disegnati`);
+                await evaluate(`(async () => { if (!document.querySelector('.local-seat-card')) document.querySelector('.local-institutions [data-local-seat]')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise(resolve => setTimeout(resolve, 300)); return true; })()`);
+                if (!(await evaluate('Boolean(document.querySelector(".local-seat-card"))'))) report.push(`${where}: la scheda del seggio non si apre`);
+              }
+              await openDrawers();
+              const issues = await evaluate(audit);
+              checked++;
+              for (const issue of issues) report.push(`${where} · ${issue.kind}: ${issue.el} (${issue.detail})`);
             }
-            await openDrawers();
-            const issues = await evaluate(audit);
-            checked++;
-            for (const issue of issues) report.push(`${where} · ${issue.kind}: ${issue.el} (${issue.detail})`);
           }
         }
         continue;
@@ -247,7 +270,7 @@ try {
     return races.length;
   })()`);
   if (!(raced > 0)) report.push('Candidatura: nessuna corsa territoriale in calendario per il segretario');
-  for (const [width, height, mobile, label] of widths) {
+  for (const [width, height, mobile, label] of widths.filter(item => !process.env.RESPONSIVE_ONLY || item[3] === process.env.RESPONSIVE_ONLY)) {
     await viewport(width, height, mobile);
     await pause(250);
     await open(['elezioni', 'elezioni', 'candidatura']);
@@ -259,7 +282,7 @@ try {
   }
   if (missing.size) report.push(`finestre non aperte durante il controllo: ${[...missing].join(', ')}`);
   // The public pages (privacy, terms, account deletion): readable and without horizontal scroll at every width.
-  for (const [width, height, mobile, label] of widths) {
+  for (const [width, height, mobile, label] of widths.filter(item => !process.env.RESPONSIVE_ONLY || item[3] === process.env.RESPONSIVE_ONLY)) {
     await viewport(width, height, mobile);
     for (const path of ['privacy.html', 'termini.html', 'elimina-account.html', 'privacy-en.html', 'terms-en.html', 'delete-account-en.html']) {
       await send('Page.navigate', { url: base + path });
@@ -274,7 +297,7 @@ try {
   }
   if (report.length) {
     exitCode = 1;
-    console.error(`Controllo responsive: ${report.length} problemi su ${checked} schermate.\n- ${report.slice(0, 80).join('\n- ')}${report.length > 80 ? `\n… e altri ${report.length - 80}` : ''}`);
+    console.error(`Controllo responsive: ${report.length} problemi su ${checked} schermate.\n- ${report.slice(0, process.env.RESPONSIVE_ALL ? report.length : 80).join('\n- ')}${!process.env.RESPONSIVE_ALL && report.length > 80 ? `\n… e altri ${report.length - 80} (RESPONSIVE_ALL=1 li elenca tutti)` : ''}`);
   } else console.log(`Responsive verificato con Chrome: ${checked} schermate (${views.length} viste, Home e Territori con Comune e Parlamento europeo del giocatore (a Territori un mandato alla volta, con tutte le sue sezioni), Candidatura da segretario con le corse territoriali, seggi di Comune e Parlamento europeo con un punto per persona e ${opened.size} finestre: ${[...opened].join(', ')} × telefono 320, 375, 390 e 430 px, tablet 768 px, desktop 1024 e 1280 px; Home con approfondimenti aperti, azione principale nella prima schermata) senza scorrimento orizzontale, elementi fuori schermo, contenuti nascosti da overflow o testi troncati.`);
   socket.close();
 } catch (error) {

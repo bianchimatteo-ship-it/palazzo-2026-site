@@ -1,0 +1,7 @@
+-- In-app purchases (Google Play Billing): purchases (only the SHA-256 of the token), entitlements, funds credit ledger (one row per purchase, delivered once) and Google Play notifications. Additive only. Same text as BILLING_SCHEMA in worker-billing.js.
+CREATE TABLE IF NOT EXISTS purchases (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, product_id TEXT NOT NULL, kind TEXT NOT NULL, store TEXT NOT NULL DEFAULT 'google', order_id TEXT, state TEXT NOT NULL, acknowledged INTEGER NOT NULL DEFAULT 0, consumed INTEGER NOT NULL DEFAULT 0, expires_at INTEGER, auto_renewing INTEGER, base_plan TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS purchases_user ON purchases (user_id, product_id);
+CREATE TABLE IF NOT EXISTS entitlements (user_id TEXT NOT NULL, entitlement TEXT NOT NULL, active INTEGER NOT NULL, source_token_hash TEXT, expires_at INTEGER, state TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, entitlement));
+CREATE TABLE IF NOT EXISTS credit_ledger (ledger_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, product_id TEXT NOT NULL, amount INTEGER NOT NULL, state TEXT NOT NULL, career_id TEXT, device_id TEXT, created_at TEXT NOT NULL, delivered_at TEXT, refunded_at TEXT);
+CREATE INDEX IF NOT EXISTS credit_ledger_user ON credit_ledger (user_id, state);
+CREATE TABLE IF NOT EXISTS billing_events (message_id TEXT PRIMARY KEY, received_at TEXT NOT NULL, kind TEXT, token_hash TEXT, result TEXT);

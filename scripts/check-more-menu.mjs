@@ -8,7 +8,7 @@ if (!chromeAvailable) { console.log('Menu «Altro» saltato: Chrome non trovato 
 const problems = [];
 const check = (condition, message) => { if (!condition) problems.push(message); };
 // the groups are the sections of the sidebar of the computer, in its order, then Profilo and Impostazioni (a section with one page is a direct button, not an accordion)
-const GROUPS = { panoramica: ['panoramica'], carriera: ['carriera', 'calendario', 'eventi'], partito: ['partito', 'finanze', 'partiti-lista'], elezioni: ['elezioni'], sondaggi: ['sondaggi'], istituzioni: ['parlamento', 'governo', 'quirinale', 'leggi'], territori: ['territori'], informazione: ['notizie', 'archivio', 'politici'], profilo: ['profilo'], impostazioni: ['impostazioni'] };
+const GROUPS = { panoramica: ['panoramica'], carriera: ['carriera', 'calendario', 'eventi'], partito: ['partito', 'finanze', 'partiti-lista'], elezioni: ['elezioni'], sondaggi: ['sondaggi'], istituzioni: ['parlamento', 'governo', 'quirinale', 'leggi'], paese: ['territori', 'paese', 'rivoluzione'], diplomazia: ['diplomazia'], informazione: ['notizie', 'archivio', 'politici'], profilo: ['profilo'], impostazioni: ['impostazioni'] };
 const WIDTHS = [[320, 640], [360, 740], [375, 812], [390, 844], [430, 932]];
 
 await withBrowser(async browser => {
@@ -124,7 +124,7 @@ await withBrowser(async browser => {
   await tap('[data-mobile-more]', { scroll: false });
   const phoneMenu = await evaluate(`[...document.querySelectorAll('[data-sheet-group]')].map(g => ({ label: g.querySelector('strong').textContent.trim(), pages: [...g.querySelectorAll('[data-nav]')].map(b => [b.textContent.trim(), b.dataset.nav]) }))`);
   check(JSON.stringify(phoneMenu) === JSON.stringify(desktopMenu), `Menu mobile e menu PC coincidono (nomi, pagine, ordine).\nPC: ${JSON.stringify(desktopMenu)}\nMobile: ${JSON.stringify(phoneMenu)}`);
-  check(phoneMenu.length === 10 && new Set(phoneMenu.flatMap(g => g.pages.map(page => page.join('|')))).size === phoneMenu.flatMap(g => g.pages).length, 'Nessuna voce duplicata nel menu mobile.');
+  check(phoneMenu.length === 11 && new Set(phoneMenu.flatMap(g => g.pages.map(page => page.join('|')))).size === phoneMenu.flatMap(g => g.pages).length, 'Nessuna voce duplicata nel menu mobile.');
   // colours and icons: every group has its own hue and an icon
   const looks = await evaluate(`[...document.querySelectorAll('[data-sheet-group]')].map(g => [g.dataset.sheetGroup, getComputedStyle(g).getPropertyValue('--hue').trim(), Boolean(g.querySelector('.sheet-group-icon svg'))])`);
   check(new Set(looks.map(item => item[1])).size === looks.length && looks.every(item => item[2]), `Ogni sezione ha un colore e un’icona propri (${JSON.stringify(looks)}).`);

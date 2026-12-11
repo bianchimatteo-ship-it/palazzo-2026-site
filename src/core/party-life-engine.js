@@ -4,17 +4,18 @@
 // rebuilding of a party in opposition. Everything lives in game.party.life and is simulated: no real person or
 // real organisation is described. The career engine owns the calendar and hands in the helpers it already has
 // (memory, relations, diary) through `api`, so nothing here imports the career engine.
-import { closeConflicts, reopenConflicts } from './organization-engine.js?v=20261117-3';
-import { announceOutcome, celebrate } from './celebration.js?v=20261117-3';
-import { uniqueId } from './ids.js?v=20261117-3';
+import { identityOf } from './identity.js?v=20261211-2';
+import { closeConflicts, reopenConflicts } from './organization-engine.js?v=20261211-2';
+import { announceOutcome, celebrate } from './celebration.js?v=20261211-2';
+import { uniqueId } from './ids.js?v=20261211-2';
 import {
   ACTOR_PERSONAS, CADRE_ACTIONS, CADRE_INTERESTS, CONGRESS_ACTIONS, CONGRESS_DELEGATES, CONGRESS_PHASES, EMERGING_AREAS, PACT_KINDS, PERSONAS_BY_CURRENT, PERSONA_FALLBACK,
   REBUILD_FOCUS, REBUILD_WEEKS, REQUEST_KINDS, SPLIT_RULES
-} from '../data/simulation/party-life-rules.js?v=20261117-3';
-import { CURRENT_AREAS, CURRENT_LINES, PARTY_LINES } from '../data/simulation/career-rules.js?v=20261117-3';
-import { LEADER_RULES } from '../data/simulation/committee-rules.js?v=20261117-3';
-import { leaderKeyOf, leaderStance, territorialControl } from './committee-engine.js?v=20261117-3';
-import { italianSeatName } from './seat-roster.js?v=20261117-3';
+} from '../data/simulation/party-life-rules.js?v=20261211-2';
+import { CURRENT_AREAS, CURRENT_LINES, PARTY_LINES } from '../data/simulation/career-rules.js?v=20261211-2';
+import { LEADER_RULES } from '../data/simulation/committee-rules.js?v=20261211-2';
+import { leaderKeyOf, leaderStance, territorialControl } from './committee-engine.js?v=20261211-2';
+import { italianSeatName } from './seat-roster.js?v=20261211-2';
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -75,7 +76,7 @@ function makeActor(current, index, seed, week) {
   const persona = pool[(seed + index * 7) % pool.length];
   const spec = ACTOR_PERSONAS[persona];
   return {
-    id: current.id, persona, leaderLabel: `${cap(spec.label)} · ${current.label} (figura simulata)`, priority: spec.priority,
+    id: current.id, persona, leaderLabel: `${identityOf(`corrente|${current.id}|${spec.id ?? spec.label}`).displayName} · ${current.label}`, priority: spec.priority,
     line: current.line ?? CURRENT_LINES[current.id] ?? 'autonoma', areas: current.areas ?? CURRENT_AREAS[current.id] ?? [],
     ambition: spec.ambition, patience: spec.patience, temper: spec.temper, loyalty: 55, grievance: 20, momentum: 0,
     nextActWeek: week + 4 + (hash(`${seed}|${current.id}`) % 6), lastActWeek: null, lastGrantWeek: null, granted: 0, refused: 0, stance: 'neutrale', source: SIM
@@ -160,7 +161,7 @@ function syncCadres(game, life, week) {
     const seed = hash(`${committee.id}|${game.seed ?? 1}`);
     life.cadres.push({
       id: `quadro-${committee.id}`, committeeId: committee.id, region: committee.region, level: committee.level, name: committee.name,
-      label: committee.leader?.player ? 'Tu' : committee.leader?.label ?? 'Dirigente locale (figura simulata)', currentId: committee.leader?.currentId ?? null, player: Boolean(committee.leader?.player),
+      label: committee.leader?.player ? 'Tu' : committee.leader?.label ?? identityOf(`${committee.id}|responsabile`, { region: committee.region }).displayName, currentId: committee.leader?.currentId ?? null, player: Boolean(committee.leader?.player),
       interest: INTERESTS[seed % INTERESTS.length], ambition: 35 + (seed >>> 3) % 55, loyalty: committee.loyalty ?? 55, grievance: committee.leader?.player ? 5 : 20 + (seed >>> 5) % 20,
       status: 'attivo', sinceWeek: week, lastActWeek: null, nextActWeek: week + 6 + (seed >>> 7) % 8, source: SIM
     });
@@ -280,7 +281,51 @@ function tickCadres(game, life, api, week, rand, lines) {
   return raises;
 }
 // The player works with a local leader: meet, promote, replace, recruit.
-export function cadreAction(game, api, { action, cadreId = null, committeeId = null, week, rand }) {
+// ---------- the shortlist of candidates for a local leader (instead of an automatic hire) ----------
+// Four candidates, each with a profile of his own and real management consequences: the very competent one is also ambitious and less loyal; the loyal one is reliable but less incisive; the rooted one knows
+// every neighbourhood but works by habit; the young one has energy and little experience. The shortlist is a pure function of the game's seed, the committee and its `round` (kept in the save, raised
+// when someone is chosen): the same candidates at every drawing, after a reload or a reopening, never two equal names, and coherent with the level and the territory of the committee.
+const CADRE_ROLES = Object.freeze(['Segretario locale', 'Coordinatore del tesseramento', 'Tesoriere', 'Responsabile dell’organizzazione', 'Portavoce', 'Responsabile degli enti locali']);
+const ARCHETYPES = Object.freeze([
+  { id: 'tecnico', label: 'Il tecnico', competence: [72, 92], organization: [68, 90], ambition: [20, 46], loyalty: [55, 76], grievance: [8, 24], rooted: [34, 60], pros: 'Competente e metodico: i conti e le procedure funzionano', cons: 'Poco carismatico, conosce poco il territorio' },
+  { id: 'ambizioso', label: 'L’ambizioso', competence: [68, 90], organization: [55, 78], ambition: [76, 96], loyalty: [30, 52], grievance: [26, 46], rooted: [50, 76], pros: 'Brillante e molto competente: porta risultati rapidi', cons: 'Ambizione alta e lealtà bassa: può diventare un rivale' },
+  { id: 'fedelissimo', label: 'Il fedelissimo', competence: [44, 64], organization: [48, 68], ambition: [14, 36], loyalty: [82, 97], grievance: [4, 14], rooted: [46, 70], pros: 'Affidabile e leale: non crea problemi alla linea del partito', cons: 'Poco incisivo: la struttura cresce lentamente' },
+  { id: 'radicato', label: 'Il radicato', competence: [50, 70], organization: [60, 82], ambition: [34, 56], loyalty: [60, 80], grievance: [10, 26], rooted: [82, 97], pros: 'Conosce ogni quartiere e ogni associazione', cons: 'Lavora per abitudine: poca innovazione e poca digitalizzazione' },
+  { id: 'giovane', label: 'Il giovane promettente', competence: [40, 62], organization: [40, 60], ambition: [62, 86], loyalty: [54, 76], grievance: [14, 30], rooted: [28, 54], pros: 'Energia, social e nuove idee: attira volontari', cons: 'Inesperto: può sbagliare e chiedere presto di più' },
+  { id: 'veterano', label: 'Il veterano', competence: [60, 78], organization: [58, 76], ambition: [24, 46], loyalty: [44, 66], grievance: [30, 52], rooted: [70, 92], pros: 'Esperienza e una rete di contatti consolidata', cons: 'Malcontento: si sente trascurato e può voltare le spalle' }
+]);
+const within = (range, text) => Math.round(range[0] + (range[1] - range[0]) * ((hash(text) % 1000) / 999));
+export function cadreRoster(game, committeeId, { size = 4 } = {}) {
+  const org = game.party?.org;
+  const committee = (org?.committees ?? []).find(item => item.id === committeeId && item.status !== 'dissoluzione');
+  if (!committee) return null;
+  const life = game.party?.life ?? {};
+  const round = life.rosters?.[committee.id]?.round ?? 0;
+  const seed = `${game.seed ?? 1}|${committee.id}|rosa|${round}`;
+  const order = [...ARCHETYPES].sort((a, b) => hash(`${seed}|${a.id}`) - hash(`${seed}|${b.id}`)).slice(0, size);
+  const taken = new Set((life.cadres ?? []).filter(item => item.status !== 'uscito' && item.person).map(item => item.person.displayName));
+  const territoryBonus = committee.level === 'comune' ? 6 : committee.level === 'regione' ? -6 : 0;
+  const candidates = order.map((kind, index) => {
+    const key = `${seed}|${kind.id}`;
+    let name = null;
+    for (let salt = 0; salt < 80 && !name; salt++) { const attempt = italianSeatName(`${key}|nome|${salt}`); if (!taken.has(attempt.displayName)) name = attempt; }
+    name ??= italianSeatName(`${key}|nome|x`);
+    taken.add(name.displayName);
+    const rooted = Math.max(5, Math.min(100, within(kind.rooted, `${key}|r`) + territoryBonus));
+    const competence = within(kind.competence, `${key}|c`), organization = within(kind.organization, `${key}|o`), ambition = within(kind.ambition, `${key}|a`);
+    return { id: `cand-${slugOf(committee.id)}-${round}-${index}`, archetype: kind.id, label: kind.label, person: { id: `persona-quadro-${slugOf(committee.id)}-${hash(key).toString(36)}`, firstName: name.firstName, lastName: name.lastName, displayName: name.displayName, source: SIM, simulated: true },
+      competence, organization, ambition, loyalty: within(kind.loyalty, `${key}|l`), grievance: within(kind.grievance, `${key}|g`), rootedness: rooted, influence: Math.round(rooted * 0.5 + competence * 0.3 + ambition * 0.2),
+      interest: INTERESTS[hash(`${key}|i`) % INTERESTS.length], preferredRole: CADRE_ROLES[hash(`${key}|ruolo`) % CADRE_ROLES.length], pros: kind.pros, cons: kind.cons, age: 27 + hash(`${key}|age`) % 36 };
+  });
+  const holder = (life.cadres ?? []).find(item => item.committeeId === committee.id && item.status !== 'uscito' && !item.player) ?? null;
+  return { committeeId: committee.id, committee: { id: committee.id, name: committee.name, level: committee.level, region: committee.region }, round, candidates, holder: holder ? { id: holder.id, name: cadreName(holder) } : null };
+}
+function applyCandidate(cadre, candidate, committee) {
+  Object.assign(cadre, { interest: candidate.interest, ambition: candidate.ambition, loyalty: candidate.loyalty, grievance: candidate.grievance, competence: candidate.competence, organizationSkill: candidate.organization, rootedness: candidate.rootedness, influence: candidate.influence, preferredRole: candidate.preferredRole, archetype: candidate.archetype, strengths: candidate.pros, weaknesses: candidate.cons, recruitedBy: 'player', status: 'attivo', promise: null });
+  cadre.person = { ...candidate.person }; cadre.label = candidate.person.displayName;
+  committee.leader = { ...(committee.leader ?? {}), label: candidate.person.displayName, currentId: null, player: false, person: { id: candidate.person.id, displayName: candidate.person.displayName } };
+}
+export function cadreAction(game, api, { action, cadreId = null, committeeId = null, candidateId = null, week, rand }) {
   const org = game.party?.org;
   const life = normalizeLife(game.party, { seed: game.seed ?? 1, week });
   if (!CADRE_ACTIONS[action]) throw new Error('Azione non disponibile.');
@@ -289,18 +334,26 @@ export function cadreAction(game, api, { action, cadreId = null, committeeId = n
     if (!committee) throw new Error('Scegli un comitato attivo.');
     if (committee.leader?.player) throw new Error('Questo comitato lo guidi già tu.');
     if (life.cadres.some(item => item.committeeId === committee.id && item.status !== 'uscito' && !item.player)) throw new Error('Il comitato ha già un dirigente: puoi incontrarlo o sostituirlo.');
+    // No automatic hire: the player chooses one of the candidates of the shortlist
+    const roster = cadreRoster(game, committee.id);
+    const candidate = roster?.candidates.find(item => item.id === candidateId);
+    if (!candidate) throw new Error('Scegli un candidato dalla rosa: il reclutamento non è automatico.');
     const seed = hash(`${committee.id}|recluta|${week}`);
     // A leader who left earlier leaves his record: the new one takes the place without a second row with the same id.
     life.cadres = life.cadres.filter(item => !(item.committeeId === committee.id && item.status === 'uscito'));
-    life.cadres.push({ id: `quadro-${committee.id}`, committeeId: committee.id, region: committee.region, level: committee.level, name: committee.name, label: 'Dirigente reclutato da te (figura simulata)', currentId: null, player: false, interest: INTERESTS[seed % INTERESTS.length], ambition: 40 + seed % 40, loyalty: 72, grievance: 8, status: 'attivo', sinceWeek: week, lastActWeek: null, nextActWeek: week + 12, recruitedBy: 'player', source: SIM });
-    committee.leader = { label: 'Dirigente reclutato da te (figura simulata)', currentId: null, player: false, since: week };
+    life.cadres.push({ id: `quadro-${committee.id}`, committeeId: committee.id, region: committee.region, level: committee.level, name: committee.name, label: identityOf(`${committee.id}|reclutato`, { region: committee.region }).displayName, currentId: null, player: false, interest: INTERESTS[seed % INTERESTS.length], ambition: 40 + seed % 40, loyalty: 72, grievance: 8, status: 'attivo', sinceWeek: week, lastActWeek: null, nextActWeek: week + 12, recruitedBy: 'player', source: SIM });
+    committee.leader = { label: identityOf(`${committee.id}|reclutato`, { region: committee.region }).displayName, currentId: null, player: false, since: week };
     life.cadres.at(-1).leaderKey = leaderKeyOf(committee);
-    life.cadres.at(-1).recruitedBy = 'player';
-    const person = seatPerson(life, life.cadres.at(-1), committee, game.seed ?? 1, `recluta|${week}`, week);
-    committee.loyalty = Math.round(clamp(Math.max(committee.loyalty, 70)));
+    const hired = life.cadres.at(-1);
+    applyCandidate(hired, candidate, committee);
+    hired.leaderKey = leaderKeyOf(committee);
+    const person = hired.person;
+    life.rosters = { ...(life.rosters ?? {}), [committee.id]: { round: roster.round + 1 } };
+    committee.loyalty = Math.round(clamp(Math.max(committee.loyalty, 48 + candidate.loyalty * 0.3)));
+    committee.organization = Math.round(clamp((committee.organization ?? 40) + (candidate.organization - 60) / 8));
     org.cadres = (org.cadres ?? 0) + 1;
     note(life, week, 'quadro', `Reclutato un dirigente per ${committee.name}`);
-    return [`${committee.name}: ${person.displayName} è il nuovo dirigente, fedeltà 72`];
+    return [`${committee.name}: ${person.displayName} (${candidate.label.toLowerCase()}) è il nuovo dirigente · competenza ${candidate.competence}, ambizione ${candidate.ambition}, fedeltà ${candidate.loyalty}`];
   }
   const cadre = life.cadres.find(item => item.id === cadreId && item.status !== 'uscito');
   if (!cadre) throw new Error('Dirigente non disponibile.');
@@ -322,18 +375,21 @@ export function cadreAction(game, api, { action, cadreId = null, committeeId = n
     lines.push(`${committee.name}: dirigente promosso, fedeltà ${cadre.loyalty}; gli altri quadri si sentono scavalcati`);
   } else if (action === 'sostituisci') {
     const outgoing = cadre.currentId ? life.actors[cadre.currentId] : null;
+    const roster = cadreRoster(game, committee.id);
+    const candidate = roster?.candidates.find(item => item.id === candidateId);
+    if (!candidate) throw new Error('Scegli un candidato dalla rosa: la sostituzione non è automatica.');
     // A new man, chosen by the player: his own interests and ambition, no promise of the one he replaces.
     const seed = hash(`${committee.id}|sostituisci|${week}|${game.seed ?? 1}`);
-    cadre.label = 'Dirigente scelto da te (figura simulata)'; cadre.currentId = null; cadre.loyalty = 72; cadre.grievance = 10; cadre.recruitedBy = 'player';
-    cadre.interest = INTERESTS[seed % INTERESTS.length]; cadre.ambition = 35 + (seed >>> 3) % 55; cadre.promise = null; cadre.status = 'attivo';
     const outgoingName = cadreName(cadre);
-    committee.leader = { label: cadre.label, currentId: null, player: false, since: week };
+    cadre.currentId = null;
+    applyCandidate(cadre, candidate, committee);
     cadre.leaderKey = leaderKeyOf(committee);
-    const successor = seatPerson(life, cadre, committee, game.seed ?? 1, `sostituisci|${week}`, week);
-    committee.loyalty = Math.round(clamp(Math.max(committee.loyalty, 70)));
-    committee.organization = Math.round(clamp(committee.organization - 4));
+    const successor = cadre.person;
+    life.rosters = { ...(life.rosters ?? {}), [committee.id]: { round: roster.round + 1 } };
+    committee.loyalty = Math.round(clamp(Math.max(committee.loyalty, 48 + candidate.loyalty * 0.3)));
+    committee.organization = Math.round(clamp(committee.organization - 4 + (candidate.organization - 60) / 8));
     if (outgoing) { outgoing.grievance = Math.round(clamp(outgoing.grievance + 8)); outgoing.loyalty = Math.round(clamp(outgoing.loyalty - 5)); api.changeRelation(game, outgoing.id, -3); lines.push(`${outgoing.leaderLabel}: non gradisce il cambio`); }
-    lines.push(`${committee.name}: ${successor.displayName} al posto di ${outgoingName}, organizzazione −4`);
+    lines.push(`${committee.name}: ${successor.displayName} (${candidate.label.toLowerCase()}) al posto di ${outgoingName} · competenza ${candidate.competence}, fedeltà ${candidate.loyalty}`);
   }
   note(life, week, 'quadro', `${CADRE_ACTIONS[action].label}: ${committee.name}`);
   return lines;
@@ -393,7 +449,7 @@ function cadreLeaves(game, life, api, cadre, week, date) {
   committee.members = Math.max(3, committee.members - lost); committee.activists = Math.max(0, committee.activists - activists);
   committee.organization = Math.round(clamp(committee.organization - 14));
   const rival = Object.values(life.actors).filter(item => item.id !== cadre.currentId).sort((a, b) => b.grievance - a.grievance)[0];
-  committee.leader = { label: `${rival ? rival.leaderLabel.split(' · ')[1]?.replace(' (figura simulata)', '') ?? 'un’altra area' : 'un’altra area'} (figura simulata)`, currentId: rival?.id ?? null, player: false, since: week };
+  committee.leader = { label: identityOf(`${committee.id}|area|${week}`, { region: committee.region }).displayName, currentId: rival?.id ?? null, player: false, since: week };
   committee.loyalty = Math.round(clamp(committee.loyalty - 22));
   const section = org.sections.find(item => item.region === committee.region);
   if (section && committee.level === 'regione') section.members = Math.max(5, section.members - lost);
@@ -491,8 +547,12 @@ function buildRequest(kind, context) {
 function openRequest(life, game, { kind, from, refId, week, rand, api, cadre = null, committee = null, external = null, actor = null }) {
   const party = game.party;
   const current = from === 'actor' ? currentsOf(party).find(item => item.id === refId) : null;
+  // pacing: no ordinary request the week after another (ultimatums and outside offers exempt)
+  const paced = kind !== 'ultimatum' && from !== 'external';
+  if (paced && week - (life.lastRequestWeek ?? -99) < 2) return null;
   const built = buildRequest(kind, { game, party, life, actor: from === 'actor' ? life.actors[refId] : actor, current, week, date: api.date, cadre, committee, external });
   if (!built) return null;
+  if (paced) life.lastRequestWeek = week;
   life.counters.requests += 1;
   const request = { id: uniqueId(life.requests, `richiesta-${week}-${life.counters.requests}`), kind, from, refId, ...built, counter: null, stage: 'aperta', week, delays: 0, source: SIM };
   life.requests.push(request);
@@ -948,6 +1008,7 @@ function formAlliances(party, life, congress, rand, week) {
   if (bloc > ruling.strength * 0.95 && rand() < 0.55 && rel(others[0]) + rel(others[1]) >= 80) { congress.alliances.push({ ids: [others[0].id, others[1].id], week, origin: 'sfidanti' }); congress.notes.push({ week, phase: 'alleanze', text: `${others[0].label} e ${others[1].label} presentano una mozione comune contro ${ruling.label}.` }); }
   else { const partner = [...others].sort((a, b) => (life.actors[b.id].loyalty - life.actors[a.id].loyalty))[0]; congress.alliances.push({ ids: [ruling.id, partner.id], week, origin: 'maggioranza' }); congress.notes.push({ week, phase: 'alleanze', text: `${ruling.label} cerca l’intesa con ${partner.label}.` }); }
 }
+export const NO_CONGRESS_FORMS = Object.freeze(['monarchia-assoluta', 'dittatura', 'giunta-militare']);
 function tickCongress(game, life, api, week, date, rand, lines, raises) {
   const party = game.party;
   if (party.affiliation === 'founder' || currentsOf(party).length < 2) { life.congress = null; return; }
@@ -1338,7 +1399,9 @@ export function advanceLife(game, api, { week, date, rand, env = {} }) {
     if (request) { life.lastMergerWeek = week; lines.push(`Proposta di fusione da ${external.label}`); }
   }
   tickPacts(game, life, api, week, date, rand, lines, raises);
-  tickCongress(game, life, api, week, date, rand, lines, raises);
+  // Where the regime abolished the free competition (absolute monarchy, dictatorship, military junta) no party holds an open congress: the date is pushed on, nothing is voted.
+  if (NO_CONGRESS_FORMS.includes(env?.regime && !env.regime.ended ? env.regime.form : null)) { life.congress = null; if (game.party?.org?.congress && game.party.org.congress.nextWeek - week <= SCHEDULE_LEAD) game.party.org.congress.nextWeek = week + 52; }
+  else tickCongress(game, life, api, week, date, rand, lines, raises);
   tickSplits(game, life, api, week, date, rand, lines, raises, env);
   tickEmergence(game, life, api, week, date, rand, lines);
   life.vitals = computeVitals(party, life);

@@ -13,6 +13,18 @@ import { ALLOWED_ITALIAN } from './i18n-allowlist.mjs';
 import { bookPairs, realProperNames } from './i18n-detect.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
+// The simulated people of the game get names from the generators (core/identity.js, core/seat-roster.js, core/campaign-engine.js): «Daniela Villa» is a person, not the Italian word «villa».
+// Only whole names «first last» are taken out (a first name of a list with a surname of a list), so a lone «villa» in a sentence still counts as Italian.
+export function generatedPersonNames() {
+  const read = file => { try { return readFileSync(join(root, 'src/core', file), 'utf8'); } catch { return ''; } };
+  const list = (source, name) => { const m = source.match(new RegExp(`const ${name} = (?:Object\\.freeze\\()?\\[([^\\]]*)\\]`)); return m ? [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]) : []; };
+  const identity = read('identity.js'), seats = read('seat-roster.js'), campaign = read('campaign-engine.js');
+  const regional = (identity.match(/const IT_REGIONAL = \{([\s\S]*?)\n\};/)?.[1] ?? '').match(/\[[^\]]*\]/g)?.flatMap(group => [...group.matchAll(/'([^']+)'/g)].map(x => x[1])) ?? [];
+  const firsts = [...list(identity, 'IT_M'), ...list(identity, 'IT_F'), ...list(seats, 'FIRST_NAMES'), ...list(campaign, 'FIRST_NAMES')];
+  const lasts = [...list(identity, 'IT_L'), ...regional, ...list(seats, 'LAST_NAMES'), ...list(campaign, 'SURNAMES')];
+  const out = new Set(); for (const first of new Set(firsts)) for (const last of new Set(lasts)) out.add(`${first} ${last}`);
+  return [...out];
+}
 export const STOPWORDS = new Set(`il lo gli del dello della dei degli delle al allo alla ai agli alle dal dallo dalla dai dagli dalle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle col coi
 per con che non sono sei siamo siete hai abbiamo avete hanno era erano sarà saranno sarebbe essere avere fare fatto puoi possono vuoi vuole voglio devi deve devono tuo tua tuoi suo sua suoi sue nostro nostra nostri nostre
 vostro vostra questo questa questi queste quello quella quelli quelle come dove quando perché perche cosa chi quale quali anche ancora già sempre mai più meno molto poco troppo tutto tutti tutte ogni altro altra altri altre
@@ -54,7 +66,7 @@ export function createIndependentDetector({ extraNames = [] } = {}) {
   const harvest = source => { for (const m of source.matchAll(/(['"`])((?:\\.|(?!\1)[^\\\n]){6,200})\1/g)) { const text = m[2]; if (/[àèéìòù]/i.test(text) || words(text).some(w => STOPWORDS.has(w) && !STOP_EXCEPTIONS.has(w))) for (const w of words(text)) italian.add(w); } };
   walk(join(root, 'src'));
   for (const [it] of pairs) for (const w of words(it)) italian.add(w);
-  const names = realProperNames(extraNames);
+  const names = realProperNames([...extraNames, ...generatedPersonNames()]);
   const lexicon = new Set([...italian].filter(w => w.length >= 3 && !english.has(w)));
   // words of the lexicon that are ordinary English too (a loanword, a name) never flag
   const ENGLISH_OK = new Set('idea slogan slogans accuse indicate parole medico voucher rush era asl rail serve emerge mon tue wed thu fri sat sun pie vda lom taa ven fvg lig emr tos umb mar laz abr mol cam pug bas cal sic sar app mail email online offline login logout account password username web wifi sms pdf zip png json url http https api ios android google apple instagram facebook youtube tiktok radio sport welfare budget leader dossier summit premier team staff social media video audio file smartphone pop rock jazz menu bar hub meme blog chat link'.split(' '));

@@ -5,14 +5,17 @@
 //     the phrase book (src/data/i18n/en-*.js): exact phrases, phrases with numbers (`#`) or free parts (`{}`), and the numbers, currency and dates in English form.
 //     Proper names (people, parties, places, official denominations) are never in the phrase book: they stay as they are. A phrase that is not in the book stays Italian, never wrong.
 // Nothing here touches a career: the language is a view of the same data.
-import { saveSetting } from './settings.js?v=20261117-3';
+import { saveSetting, isLanguageAvailable } from './settings.js?v=20261207-2';
 
-export const LANGUAGES = Object.freeze([['it', 'Italiano', 'it-IT'], ['en', 'English', 'en-GB']]);
+// Italian is the language of the game. English has a reviewed phrase book (src/data/i18n/en-*.js) plus the automatic translator. French, Spanish and Russian have NO reviewed phrase book yet: they are produced
+// on request by the automatic translator (DeepL, through the Worker only), kept on the device per language, and what is not yet translated (or when the service is off or offline) stays in Italian.
+export const LANGUAGES = Object.freeze([['it', 'Italiano', 'it-IT'], ['en', 'English', 'en-GB'], ['fr', 'Français', 'fr-FR'], ['es', 'Español', 'es-ES'], ['ru', 'Русский', 'ru-RU']]);
+export const AUTO_ONLY_LANGUAGES = Object.freeze(['fr', 'es', 'ru']);
 const SETTINGS_KEY = 'politicando.settings.v1';
 const KNOWN = new Set(LANGUAGES.map(([id]) => id));
 
 function readStored() {
-  try { const value = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')?.language; return KNOWN.has(value) ? value : 'it'; } catch { return 'it'; }
+  try { const value = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')?.language; return KNOWN.has(value) && isLanguageAvailable(value) ? value : 'it'; } catch { return 'it'; }
 }
 let language = readStored();
 const listeners = new Set();
@@ -305,10 +308,14 @@ function translatePiece(text, depth = 0, level = 0) {
   return text;
 }
 // The automatic translator (src/core/i18n-auto.js): installed by the page, absent in the tests of the engine.
-let auto = null;
+const autos = new Map();
 let watched = null;
-export function setAutoTranslator(translator) { auto = translator; cache.clear(); }
-export const autoStatus = () => auto?.status?.() ?? { configured: null, reason: 'Traduzione automatica non attiva.', needs: [] };
+// the translator of each language (the page installs one per language: the cache of the device and the key of the server are per target)
+export function setAutoTranslator(translator, lang = 'en') { autos.set(lang, translator); cache.clear(); }
+const autoNow = () => autos.get(language) ?? null;
+// is anything to be translated on the screen: English needs its phrase book first, the others only the automatic translator
+const translating = () => language !== 'it' && (language !== 'en' || Boolean(book));
+export const autoStatus = () => autoNow()?.status?.() ?? { configured: null, reason: 'Traduzione automatica non attiva.', needs: [] };
 // New translations arrived: the screen is translated again from the Italian sources it remembers.
 export function retranslate() { cache.clear(); const body = watched?.ownerDocument?.body ?? null; if (body) translateTree(body); else if (watched) translateTree(watched); }
 // ---- what is still Italian in a text that was (partly) translated ----
@@ -340,18 +347,43 @@ export function residualItalian(text) {
 }
 // The translation of one Italian text (a node, an attribute); the original is returned when nothing is known.
 const OFFICIAL_ACT = /\b(decreto|decreto-legge|legislativo|ratifica ed esecuzione|disposizioni (?:per|in materia)|conversione in legge|delega al governo|istituzione del|modifiche (?:al|alla|agli))\b/i;
+// French, Spanish, Russian: the text is asked to the automatic translator as an anonymous template (names, numbers and dates stay on the device); until it answers, or when it cannot, the Italian stays.
+function translateOther(text) {
+  const lead = text.match(/^\s*/)[0], trail = text.match(/\s*$/)[0];
+  const core = text.trim();
+  const translator = autoNow();
+  if (!translator) return text;
+  const known = translator.lookup(core);
+  if (typeof known === 'string') return lead + known + trail;
+  translator.request(core);
+  return text;
+}
 export function translateText(text) {
-  if (language !== 'en' || !book || typeof text !== 'string' || !text.trim()) return text;
+  if (language === 'it' || typeof text !== 'string' || !text.trim()) return text;
+  if (language !== 'en') return translateOther(text);
+  if (!book) return text;
   const lead = text.match(/^\s*/)[0], trail = text.match(/\s*$/)[0];
   const core = text.trim();
   let out = cache.get(core);
   if (out === undefined) {
     let translated = written.get(core) ?? translatePiece(core);
+    // A paragraph made of several sentences, some in the phrase book and one with an unusual combination of numbers: the sentences are translated one by one (each one is a phrase of the book), then joined again.
+    if (translated !== undefined && residualItalian(englishDates(englishNumbers(translated))) !== null && /[.!?]\s+[A-ZÀ-Ù“«]/.test(core)) {
+      const parts = core.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ù“«])/);
+      if (parts.length > 1) { const each = parts.map(part => written.get(part) ?? translatePiece(part)); if (residualItalian(englishDates(englishNumbers(each.join(' ')))) === null) translated = each.join(' '); }
+    }
     // Not in the phrase book, or only in part («Programma: fino a quattro priorità» → «PROGRAMME: fino a quattro priorità»): the automatic translator (server provider, persistent cache) is asked for the
     // WHOLE text as an anonymous template; until it answers the text stays as it is (retranslate() clears this memory when answers arrive).
-    if (auto && (translated === core || residualItalian(englishDates(englishNumbers(translated))) !== null)) {
-      const known = auto.lookup(core);
-      if (typeof known === 'string') translated = known; else auto.request(core);
+    // Gaps: the text is not in the phrase book, or only in part: the automatic translator is asked for the whole text.
+    // DeepL as the PRIMARY English: when the Worker says so (TRANSLATE_EN_PRIMARY=1, the owner's decision: it spends the quota), every text is asked and DeepL's answer is the one shown once it has arrived;
+    // until then, when the service is off, offline or over its limit, the reviewed phrase book keeps the screen in English.
+    if (autoNow()) {
+      autoNow().ensureProbed?.();
+      const gap = translated === core || residualItalian(englishDates(englishNumbers(translated))) !== null;
+      if (gap || autoNow().primary?.()) {
+        const known = autoNow().lookup(core);
+        if (typeof known === 'string') translated = known; else autoNow().request(core);
+      }
     }
     // the title of an act of Parliament that is not in the phrase book is an official name: it stays whole in Italian (no English month or number inside it)
     out = translated === core && OFFICIAL_ACT.test(core) ? core : englishDates(englishNumbers(translated));
@@ -409,7 +441,7 @@ function translateNode(node) {
   for (const child of node.childNodes) translateNode(child);
 }
 export function translateTree(root) {
-  if (language !== 'en' || !book || !root) return;
+  if (!translating() || !root) return;
   working = true;
   try { translateNode(root); } finally { working = false; }
 }
@@ -429,7 +461,7 @@ function refreshOutside() {
   try {
     for (const child of body.children) {
       if (child === watched || child.contains?.(watched) || SKIP.has(child.tagName)) continue;
-      if (language === 'en' && book) translateNode(child); else restoreNode(child);
+      if (translating()) translateNode(child); else restoreNode(child);
     }
   } finally { working = false; }
 }
@@ -438,7 +470,7 @@ let observer = null, outsideObserver = null;
 export function watchTree(root) {
   observer?.disconnect(); outsideObserver?.disconnect();
   observer = null; outsideObserver = null; watched = root;
-  if (language !== 'en' || !book || typeof MutationObserver === 'undefined') return;
+  if (!translating() || typeof MutationObserver === 'undefined') return;
   translateTree(root);
   observer = new MutationObserver(records => {
     if (working) return;
@@ -478,18 +510,18 @@ export function watchTree(root) {
 let loading = null;
 export function loadBook() {
   if (book?.loaded) return Promise.resolve(book);
-  loading ??= import('../data/i18n/index.js?v=20261117-3').then(module => { module.install(installBook); book.loaded = true; return book; });
+  loading ??= import('../data/i18n/index.js?v=20261207-2').then(module => { module.install(installBook); book.loaded = true; return book; });
   return loading;
 }
 // The title of the page (the tab) is read by people and by assistive technology: it follows the language like the rest (the Italian one is kept to go back to).
 let titleSource = null;
-function applyTitle() { try { if (typeof document === 'undefined') return; titleSource ??= document.title; document.title = language === 'en' && book ? translateText(titleSource) : titleSource; } catch { /* no document */ } }
+function applyTitle() { try { if (typeof document === 'undefined') return; titleSource ??= document.title; document.title = translating() ? translateText(titleSource) : titleSource; } catch { /* no document */ } }
 // At start: English needs its book before the first render, so the module waits for it (top level await); Italian loads nothing.
 if (language === 'en') await loadBook().catch(() => { language = 'it'; apply(); });
 applyTitle();
 
 export async function setLanguage(next, { scope = null } = {}) {
-  if (!KNOWN.has(next) || next === language) return language;
+  if (!KNOWN.has(next) || !isLanguageAvailable(next) || next === language) return language;
   if (next === 'en') await loadBook();
   language = next;
   cache.clear();

@@ -1,11 +1,11 @@
 // The plan of the week: the operations the player collects (activities, committee and local-leader actions, treasury operations) and does together, after seeing what they cost and what is
 // left. The tray shows the list with the days, funds and capital each one takes from the one before, names the step that cannot be done and why, and nothing runs until the player confirms.
-import { WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261117-3';
-import { CADRE_ACTIONS } from '../data/simulation/party-life-rules.js?v=20261117-3';
-import { TREASURY_OPERATIONS } from '../data/simulation/finance-rules.js?v=20261117-3';
-import { COMMITTEE_ACTIONS } from '../core/committee-engine.js?v=20261117-3';
-import { esc, euro } from './sections-kit.js?v=20261117-3';
-import { glyph } from './visuals.js?v=20261117-3';
+import { WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261211-2';
+import { CADRE_ACTIONS } from '../data/simulation/party-life-rules.js?v=20261211-2';
+import { TREASURY_OPERATIONS } from '../data/simulation/finance-rules.js?v=20261211-2';
+import { COMMITTEE_ACTIONS } from '../core/committee-engine.js?v=20261211-2';
+import { esc, euro } from './sections-kit.js?v=20261211-2';
+import { glyph } from './visuals.js?v=20261211-2';
 
 export const PLAN_MAX = 12;
 // The identity of an operation (the target of an activity is not part of it: the same activity is the same step).
@@ -18,7 +18,7 @@ export function planOpLabel(state, op) {
   if (op.kind === 'cadre') { const cadre = (state.game?.party?.life?.cadres ?? []).find(item => item.id === op.cadreId); return `${(CADRE_ACTIONS[op.action]?.label ?? op.action).replace(' il dirigente', '')}${cadre ? ` · ${cadre.name}` : ''}`; }
   return TREASURY_OPERATIONS.find(item => item.id === op.id)?.label ?? op.id;
 }
-export const costText = cost => [cost.ap ? `${cost.ap} ${cost.ap === 1 ? 'giorno' : 'giorni'}` : '', cost.funds ? euro(cost.funds) : '', cost.capital ? `${cost.capital} cap.` : '', cost.treasury ? `${euro(cost.treasury)} dalla tesoreria` : ''].filter(Boolean).join(' · ') || 'nessun costo';
+export const costText = cost => [cost.ap ? `${cost.ap} ${cost.ap === 1 ? 'giorno' : 'giorni'}` : '', cost.funds ? euro(cost.funds) : '', cost.capital ? `${cost.capital} cap.` : '', cost.treasury ? `${euro(cost.treasury)} dalla tesoreria` : ''].filter(Boolean).join(' · ') || 'Gratuita';
 
 export function renderPlanTray(state, plan, preview) {
   if (!plan.length) return '';

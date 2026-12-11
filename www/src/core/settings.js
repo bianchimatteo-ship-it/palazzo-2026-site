@@ -1,9 +1,14 @@
 // Player preferences, kept apart from the career save: they survive new games and loads.
 const SETTINGS_KEY = 'politicando.settings.v1';
 
+// The languages a player can choose today. French, Spanish and Russian are announced («In arrivo») and kept in the code and in the phrase books for a future activation: set them here to open them again.
+export const AVAILABLE_LANGUAGES = Object.freeze(['it', 'en']);
+export const isLanguageAvailable = id => AVAILABLE_LANGUAGES.includes(id);
 export const SETTINGS_SCHEMA = Object.freeze({
   // the language of the interface: a preference of the browser, apart from every career (see core/i18n.js)
-  language: { label: 'Lingua', options: [['it', 'Italiano'], ['en', 'English']], default: 'it' },
+  language: { label: 'Lingua', options: [['it', 'Italiano'], ['en', 'English'], ['fr', 'Français'], ['es', 'Español'], ['ru', 'Русский']], default: 'it' },
+  // Shown in Settings only while the Christmas theme is on (core/season.js); on by default; the choice is kept with the other preferences (it survives restarts and new careers).
+  xmasSnow: { label: 'Neve natalizia', options: [['on', 'Attiva'], ['off', 'Disattivata']], default: 'on', hint: { on: 'La neve cade piano dietro i contenuti.', off: 'Niente neve; luci e decorazioni natalizie restano.' } },
   sound: { label: 'Effetti sonori', options: [['on', 'Attivi'], ['off', 'Disattivati']], default: 'on' },
   volume: { label: 'Volume', options: [['30', 'Basso'], ['60', 'Medio'], ['100', 'Alto']], default: '60' },
   // Two independent preferences (never one for both): the motion of the interface (texts, panels, notices, counters, decorative effects) is OFF by default; the motion of the game scenes (rallies,
@@ -21,6 +26,7 @@ export const SETTINGS_SCHEMA = Object.freeze({
   weeklyReport: { label: 'Resoconto a fine settimana', options: [['on', 'Mostra'], ['off', 'Non mostrare']], default: 'on' },
   autosave: { label: 'Salvataggio automatico', options: [['action', 'Dopo ogni azione'], ['week', 'A fine settimana'], ['manual', 'Solo manuale']], default: 'action' },
   weeksPerTurn: { label: 'Velocità della simulazione', options: [['1', '1 settimana per turno'], ['2', '2 settimane per turno'], ['4', '4 settimane per turno']], default: '1' },
+  advanceMode: { label: 'Avanzamento di più settimane', options: [['decisioni', 'Fermati per le decisioni importanti'], ['delega', 'Delega tutto allo staff']], default: 'decisioni', hint: { decisioni: 'Lo staff vota secondo l’impostazione qui sotto; fiducia, bilancio, le tue proposte, le decisioni urgenti, la campagna e la Notte Elettorale fermano l’avanzamento, con il motivo e le settimane trascorse.', delega: 'Lo staff decide anche fiducia, bilancio e le tue proposte (tue proposte: a favore; le altre: linea del tuo gruppo), le questioni aperte prendono l’esito predefinito e la Notte Elettorale non si gioca. Ogni voto dello staff va nel diario. Si ferma solo se un voto non ha una linea da seguire.' } },
   staffVotes: { label: 'Votazioni delegate allo staff', options: [['ferma', 'Mi fermo e voto io'], ['linea', 'Lo staff segue la linea del gruppo'], ['astensione', 'Lo staff si astiene']], default: 'ferma', hint: { ferma: 'Quando delegi lo staff, l’avanzamento si ferma a ogni votazione in cui hai un seggio.', linea: 'Delegando lo staff, le votazioni non essenziali seguono la linea del tuo gruppo; fiducia, leggi tue e bilancio ti fermano sempre.', astensione: 'Delegando lo staff, le votazioni non essenziali si chiudono con un’astensione; fiducia, leggi tue e bilancio ti fermano sempre.' } },
   textSize: { label: 'Dimensione del testo', options: [['100', 'Normale'], ['112', 'Grande'], ['125', 'Molto grande']], default: '100' },
   contrast: { label: 'Contrasto', options: [['normal', 'Normale'], ['high', 'Alto']], default: 'normal' },
@@ -42,6 +48,7 @@ export function loadSettings(scope = null) {
   for (const [key, spec] of Object.entries(SETTINGS_SCHEMA)) {
     if (spec.scoped && validFor(spec, own?.[key])) settings[key] = own[key];
     else if (validFor(spec, saved[key])) settings[key] = saved[key];
+    if (key === 'language' && !isLanguageAvailable(settings.language)) settings.language = 'it';   // a language saved before it was announced only: back to Italian, no error
   }
   // A choice made before the two preferences existed (the single `motion` key, written only when the player chose it) is kept for both, until they are separated; an automatic default is never taken for a choice.
   const old = saved.motion;
@@ -53,6 +60,7 @@ export function loadSettings(scope = null) {
 }
 export function saveSetting(key, value, scope = null) {
   const spec = SETTINGS_SCHEMA[key];
+  if (key === 'language' && !isLanguageAvailable(value)) throw new Error('Lingua non ancora disponibile.');
   if (!spec || !validFor(spec, value)) throw new Error('Impostazione non valida.');
   try {
     if (spec.scoped && scope) {

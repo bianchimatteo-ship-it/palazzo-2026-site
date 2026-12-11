@@ -21,12 +21,35 @@ src/data/real/database.json
 .assetsignore
 worker.js
 migrations
+billing-verifier
 # Not part of the web game: the mobile (Capacitor) build copy and the native projects (iOS and Android: hidden files, gradle wrappers, native sources), and the working notes.
 www
 ios
 android
+plugins
 docs
 capacitor.config.json
 worker-translate.js
+worker-billing.js
 wrangler.test.jsonc
 portal
+
+# Never published as files: local configurations and secrets (the TEST deploy once uploaded wrangler.test.local.jsonc), and the password gate of the test site.
+wrangler.test.local.jsonc
+wrangler.*.local.jsonc
+wrangler.local.jsonc
+*.local.jsonc
+*.local.json
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.keystore
+*.jks
+worker-test-access.js
+worker-testlab.js
+worker-constants.js
+app-identity.json

@@ -34,6 +34,41 @@ export const normalizeShape = value => {
 };
 const IDS = Object.fromEntries(AVATAR_FIELDS.map(field => [field, new Set(AVATAR_OPTIONS[field].map(item => item.id))]));
 
+// ---------- purchasable cosmetics (NEW items only: every option above stays free) ----------
+// Two optional traits, kept like `shape`: an avatar made before them has none and is drawn exactly as always (they are not in AVATAR_FIELDS, so no old avatar becomes invalid). `nessuno` is the free default.
+// The entitlement that unlocks each trait is the one of src/data/billing-catalog.js; whether it is owned is asked through the gate set by the app (setPremiumGate): until it is set (tests, older code) everything is shown.
+// Seven optional traits: the first three belong to the Presidential Wardrobe, the others to the Political Accessories. Each one has FREE options (usable by everybody: `free: true`, and `nessuno`) and paid ones.
+export const PREMIUM_FIELDS = Object.freeze(['outfit', 'trousers', 'shoes', 'accessory', 'wrist', 'earring', 'piercing', 'headwear']);
+export const PREMIUM_ENTITLEMENT = Object.freeze({ outfit: 'wardrobe_presidential', trousers: 'wardrobe_presidential', shoes: 'wardrobe_presidential', accessory: 'accessories', wrist: 'accessories', earring: 'accessories', piercing: 'accessories', headwear: 'accessories' });
+export const PREMIUM_LABELS = Object.freeze({ outfit: 'Abiti e giacche', trousers: 'Pantaloni', shoes: 'Scarpe', accessory: 'Accessori istituzionali', wrist: 'Accessori da polso', earring: 'Orecchini', piercing: 'Piercing', headwear: 'Copricapi e corone' });
+// which product sells a group of traits (shop titles)
+// the names of the two packs (shop titles, and the pack an item belongs to)
+export const PREMIUM_PACK_TITLES = Object.freeze({ wardrobe_presidential: 'Guardaroba Presidenziale', accessories: 'Accessori Politici' });
+export const PREMIUM_PACKS = Object.freeze({ wardrobe_presidential: ['outfit', 'trousers', 'shoes'], accessories: ['accessory', 'wrist', 'earring', 'piercing', 'headwear'] });
+export const PREMIUM_OPTIONS = Object.freeze({
+  outfit: Object.freeze([option('nessuno', 'Giacca standard'), option('doppiopetto', 'Doppiopetto istituzionale', { color: '#1b2a4a' }), option('gessato', 'Completo gessato', { color: '#2b3140' }), option('presidenziale', 'Abito presidenziale', { color: '#10303f' }), option('cerimonia', 'Tight di cerimonia', { color: '#25262c' }), option('fascia', 'Giacca con fascia tricolore', { color: '#20344f' }), option('smoking', 'Smoking con revers in raso', { color: '#16171c' }), option('diplomatico', 'Completo diplomatico', { color: '#3a3f4a' }), option('chiaro', 'Abito istituzionale chiaro', { color: '#d8ccb4' }), option('giacca-presidenziale', 'Giacca presidenziale con spalline', { color: '#142a4a' }), option('sartoriale', 'Giacca sartoriale bordeaux', { color: '#5e1f2b' }), option('alta-uniforme', 'Alta uniforme militare', { color: '#2e3b2c' }), option('manto-sovrano', 'Manto sovrano con ermellino', { color: '#6b1426' }), option('abito-di-corte', 'Abito di corte da sovrana', { color: '#e8dcc2' })]),
+  accessory: Object.freeze([option('nessuno', 'Nessun accessorio'), option('spilla-semplice', 'Spilla semplice', { free: true }), option('cravatta-grigia', 'Cravatta grigia', { free: true }), option('spilla-tricolore', 'Spilla tricolore'), option('spilla-stella', 'Spilla con stella'), option('medaglia-merito', 'Medaglia al merito'), option('cravatta-regimental', 'Cravatta regimental'), option('cravatta-oro', 'Cravatta in seta oro'), option('pochette', 'Pochette da taschino'), option('spilla-europea', 'Spilla europea'), option('distintivo-camera', 'Distintivo istituzionale'), option('ordine-cavaliere', 'Ordine al merito con nastro'), option('cravatta-bordeaux', 'Cravatta bordeaux'), option('cravatta-pois', 'Cravatta blu a pois'), option('pochette-tricolore', 'Pochette tricolore')]),
+  trousers: Object.freeze([option('nessuno', 'Come la giacca'), option('classici-grigi', 'Classici grigi', { free: true, color: '#5b606b' }), option('classici-neri', 'Classici neri', { free: true, color: '#1b1c21' }), option('blu-notte', 'Blu notte', { free: true, color: '#1a2a4a' }), option('beige', 'Beige', { free: true, color: '#b9a888' }),
+    option('gessato', 'Gessati antracite', { color: '#2b3140' }), option('galles', 'Principe di Galles', { color: '#6a6f78' }), option('cerimonia', 'Rigati da cerimonia', { color: '#6b6e75' }), option('smoking', 'Smoking con banda in raso', { color: '#16171c' }), option('lino', 'Lino chiaro', { color: '#d6cdb4' }), option('sartoriali', 'Sartoriali bordeaux', { color: '#4a1f2a' })]),
+  shoes: Object.freeze([option('nessuno', 'Scarpe scure'), option('classiche-nere', 'Classiche nere', { free: true, color: '#15110f' }), option('marroni', 'Marroni', { free: true, color: '#5a3a24' }), option('mocassini', 'Mocassini neri', { free: true, color: '#1c1714' }),
+    option('oxford-lucide', 'Oxford lucide', { color: '#0d0b0a' }), option('stringate-bordeaux', 'Stringate bordeaux', { color: '#5e1f2b' }), option('derby-cuoio', 'Derby in cuoio', { color: '#8a5a32' }), option('vernice', 'Vernice da cerimonia', { color: '#08080a' }), option('bicolore', 'Bicolore', { color: '#d9cfb8' }), option('camoscio', 'Camoscio blu', { color: '#2e4a78' })]),
+  wrist: Object.freeze([option('nessuno', 'Nessun accessorio'), option('orologio-classico', 'Orologio classico', { free: true }), option('filo-nero', 'Braccialetto di filo', { free: true }), option('orologio-oro', 'Orologio in oro'), option('cronografo', 'Cronografo'), option('bracciale-argento', 'Bracciale in argento'), option('bracciale-tricolore', 'Bracciale tricolore')]),
+  earring: Object.freeze([option('nessuno', 'Nessun orecchino'), option('borchia-oro', 'Borchia dorata', { free: true }), option('cerchio-piccolo', 'Cerchio piccolo', { free: true }), option('perla', 'Perla'), option('goccia', 'Pendente a goccia'), option('cerchio-grande', 'Cerchio in oro'), option('croce-argento', 'Croce in argento')]),
+  piercing: Object.freeze([option('nessuno', 'Nessun piercing'), option('naso-brillante', 'Brillantino al naso', { free: true }), option('helix', 'Anello all’orecchio', { free: true }), option('setto', 'Anello al setto'), option('sopracciglio', 'Barretta al sopracciglio'), option('labbro', 'Anello al labbro'), option('naso-anello', 'Anello alla narice')]),
+  // the headwear (added after the other traits: an avatar saved before has none and is drawn as always). Shown on the head in every drawing; the scenes and the ceremonies put a crown, a cap or a
+  // ceremonial hat on the people who hold that role (ui/country-scene-view.js), never changing the avatar the player saved.
+  headwear: Object.freeze([option('nessuno', 'Nessun copricapo'), option('coppola', 'Coppola', { free: true }), option('berretto-lana', 'Berretto di lana', { free: true }), option('borsalino', 'Borsalino'), option('cilindro', 'Cilindro da cerimonia'), option('cappellino', 'Cappellino da cerimonia'), option('berretto-ufficiale', 'Berretto da ufficiale'), option('basco', 'Basco militare'), option('feluca', 'Feluca da cerimonia'), option('diadema', 'Diadema'), option('corona', 'Corona reale')])
+});
+const PREMIUM_IDS = Object.fromEntries(PREMIUM_FIELDS.map(field => [field, new Set(PREMIUM_OPTIONS[field].map(item => item.id))]));
+let premiumGate = () => true;
+export const setPremiumGate = fn => { premiumGate = typeof fn === 'function' ? fn : () => true; };
+export const premiumAllowed = field => PREMIUM_ENTITLEMENT[field] ? Boolean(premiumGate(PREMIUM_ENTITLEMENT[field])) : true;
+// The free options of a trait (and `nessuno`) are always usable; the others need the entitlement of the pack.
+export const isFreeItem = (field, id) => id === 'nessuno' || Boolean(PREMIUM_OPTIONS[field]?.find(item => item.id === id)?.free);
+export const premiumItemAllowed = (field, id) => isFreeItem(field, id) || premiumAllowed(field);
+// The paid options of a trait (what the shop sells).
+export const paidItems = field => PREMIUM_OPTIONS[field].filter(item => !isFreeItem(field, item.id));
+
 // What a new character starts with (the avatar is not derived from the gender: both are chosen on their own).
 export const DEFAULT_AVATAR = Object.freeze({ face: 'maschile', skin: 'chiara', hair: 'castano', hairstyle: 'corto', beard: 'nessuna', glasses: 'nessuno', jacket: 'blu', eyes: 'marroni', expression: 'serena', moustache: 'nessuno' });
 
@@ -50,23 +85,63 @@ export const isValidAvatar = value => Boolean(value) && typeof value === 'object
 export const normalizeAvatar = (value, fallback = DEFAULT_AVATAR) => {
   const base = Object.fromEntries(AVATAR_FIELDS.map(field => [field, value && IDS[field].has(value[field]) ? value[field] : fallback[field]]));
   const shape = normalizeShape(value?.shape);
-  return shape ? { ...base, shape } : base;
+  const premium = Object.fromEntries(PREMIUM_FIELDS.filter(field => value && PREMIUM_IDS[field].has(value[field]) && value[field] !== 'nessuno').map(field => [field, value[field]]));
+  const full = { ...base, ...premium };
+  return shape ? { ...full, shape } : full;
 };
 // The avatar to show for a politician record: its own (an avatar saved before the new traits keeps what it had; a trait that no longer exists, such as the old neutral face, and a missing one
 // take the stable default of the character), or the stable default of a career made before avatars.
-// A random look: every trait is drawn from its own options with the generator given (Math.random in the wizard, a seeded one in the tests). The face (masculine or feminine) is drawn too; beard and moustache
-// are drawn for the masculine face only (a choice of this generator, not a rule of the drawings), glasses one time in four. The proportions of the face stay as they are (the sliders are the player's own choice).
-export function randomAvatar(rand = Math.random, { keepShape = null } = {}) {
+// A random look: EVERY visible trait is drawn again with the generator given (Math.random in the wizard and the editor, a seeded one in the tests): face (masculine or feminine), skin, eyes, expression, hair
+// colour and style, beard, moustache, glasses, jacket, the six proportions of the face and the optional traits (outfit, trousers, shoes, sash-like accessory, wrist, earring, piercing). Nothing of the
+// old look is kept (`keepShape` is still accepted for a caller that wants the proportions left alone, but no screen asks for it). The optional traits are drawn ONLY among the options usable now: the free
+// ones and, for a pack the player owns, its paid ones (`premiumItemAllowed`, through the gate the app sets): a paid item that is not owned is never given. Beard and moustache are drawn for the masculine face
+// only (a choice of this generator, not a rule of the drawings), glasses one time in four.
+// `gender` (the one chosen in the wizard: 'uomo' / 'donna', also 'maschile' / 'femminile'): the face follows it, the other traits stay random; with another or no value the face is drawn too.
+const FACE_OF_GENDER = Object.freeze({ uomo: 'maschile', maschile: 'maschile', donna: 'femminile', femminile: 'femminile' });
+// how often each optional trait is drawn when it is available (earrings and piercings are drawn less often for a masculine face)
+const ROLE_HEADWEAR = new Set(['corona', 'diadema', 'feluca', 'berretto-ufficiale', 'basco']);
+const PREMIUM_ODDS = Object.freeze({ outfit: [0.7, 0.7], trousers: [0.8, 0.8], shoes: [0.8, 0.8], accessory: [0.5, 0.5], wrist: [0.35, 0.35], earring: [0.12, 0.4], piercing: [0.06, 0.2], headwear: [0.05, 0.05] });
+export function randomAvatar(rand = Math.random, { keepShape = null, gender = null } = {}) {
   const pick = field => AVATAR_OPTIONS[field][Math.min(AVATAR_OPTIONS[field].length - 1, Math.floor(rand() * AVATAR_OPTIONS[field].length))].id;
-  const face = pick('face');
+  const drawn = pick('face');
+  const face = FACE_OF_GENDER[String(gender ?? '').toLowerCase()] ?? drawn;
   const masculine = face === 'maschile';
   const beard = masculine && rand() < 0.4 ? pick('beard') : 'nessuna';
   const moustache = masculine && beard === 'nessuna' && rand() < 0.2 ? pick('moustache') : 'nessuno';
   const glasses = rand() < 0.25 ? AVATAR_OPTIONS.glasses[1 + Math.floor(rand() * (AVATAR_OPTIONS.glasses.length - 1))].id : 'nessuno';
-  const out = { face, skin: pick('skin'), hair: pick('hair'), hairstyle: pick('hairstyle'), beard, glasses, jacket: pick('jacket'), eyes: pick('eyes'), expression: pick('expression'), moustache };
-  return normalizeAvatar(keepShape ? { ...out, shape: keepShape } : out);
+  const hairstyle = pick('hairstyle');
+  // a receding hairline is a masculine style: for a feminine face the next style of the list is taken (the variety stays)
+  const hairs = AVATAR_OPTIONS.hairstyle, hairstyleId = face === 'femminile' && hairstyle === 'stempiato' ? hairs[(hairs.findIndex(item => item.id === hairstyle) + 1) % hairs.length].id : hairstyle;
+  const out = { face, skin: pick('skin'), hair: pick('hair'), hairstyle: hairstyleId, beard, glasses, jacket: pick('jacket'), eyes: pick('eyes'), expression: pick('expression'), moustache };
+  // the optional traits: drawn among what can be worn now (free options, plus the paid ones of an owned pack)
+  for (const field of PREMIUM_FIELDS) {
+    // (a random look may wear an everyday hat, never a crown, a diadem or a military cap: those belong to a role, a ceremony or the player's own choice)
+    const usable = PREMIUM_OPTIONS[field].filter(item => item.id !== 'nessuno' && !ROLE_HEADWEAR.has(item.id) && premiumItemAllowed(field, item.id));
+    const odds = PREMIUM_ODDS[field][masculine ? 0 : 1];
+    if (usable.length && rand() < odds) out[field] = usable[Math.min(usable.length - 1, Math.floor(rand() * usable.length))].id;
+  }
+  // the proportions: each one drawn from -SHAPE_LIMIT to SHAPE_LIMIT (a mild draw: most are small), so a random look is a new face, not only new colours
+  const shape = keepShape ?? Object.fromEntries(SHAPE_FIELDS.map(field => [field, Math.round((rand() + rand() + rand() - 1.5) * 2 * SHAPE_LIMIT / 1.5 * 0.9)]));
+  return normalizeAvatar({ ...out, shape });
 }
-export const avatarOf = player => player ? (player.avatar && typeof player.avatar === 'object' && !Array.isArray(player.avatar) ? normalizeAvatar(player.avatar, defaultAvatarFor(player.id)) : defaultAvatarFor(player.id)) : { ...DEFAULT_AVATAR };
+// The look of a person of a given gender: the face follows the gender, and what the drawings give only to a masculine face (a beard, a moustache, the receding hairline) is taken off a feminine one;
+// everything else the player or the game chose (skin, hair and its colour, eyes, glasses, jacket, expression, proportions) stays as it is. With no gender known the avatar stays as it is: no feature is
+// attributed to a person whose gender the data do not give.
+export function avatarForGender(value, gender) {
+  const face = FACE_OF_GENDER[String(gender ?? '').toLowerCase()] ?? null;
+  const avatar = normalizeAvatar(value);
+  if (!face) return avatar;
+  const out = { ...avatar, face };
+  if (face === 'femminile') {
+    out.beard = 'nessuna'; out.moustache = 'nessuno';
+    if (out.hairstyle === 'stempiato') { const hairs = AVATAR_OPTIONS.hairstyle; out.hairstyle = hairs[(hairs.findIndex(item => item.id === 'stempiato') + 1) % hairs.length].id; }
+  }
+  return out;
+}
+// The gender a record states (the player's choice in the wizard, the data of a simulated person): the explicit field only; a real politician whose verified data give no gender has none here.
+export const statedGender = person => person?.legacyGender ? null : FACE_OF_GENDER[String(person?.gender ?? '').toLowerCase()] ?? null;
+// The avatar of a politician record: its own, or the stable default of the character; the base follows the gender the record states.
+export const avatarOf = player => player ? avatarForGender(player.avatar && typeof player.avatar === 'object' && !Array.isArray(player.avatar) ? normalizeAvatar(player.avatar, defaultAvatarFor(player.id)) : defaultAvatarFor(player.id), statedGender(player)) : { ...DEFAULT_AVATAR };
 // A value given with a wrong trait is refused; a missing trait is not a problem (it is completed with the default one).
 const shapeOk = value => value?.shape == null || (typeof value.shape === 'object' && !Array.isArray(value.shape) && Object.keys(value.shape).every(key => SHAPE_FIELDS.includes(key) && Number.isInteger(value.shape[key]) && Math.abs(value.shape[key]) <= SHAPE_LIMIT));
 export const avatarProblems = value => value == null || (typeof value === 'object' && !Array.isArray(value) && AVATAR_FIELDS.every(field => !(field in value) || IDS[field].has(value[field])) && shapeOk(value)) ? [] : ['Scegli un aspetto valido per l’avatar.'];
@@ -153,7 +228,9 @@ Un contadino della zona
 Un artigiano con la bottega in difficoltà`)
 });
 // The gender a role asks for: 'maschile' | 'femminile' | null (anyone). A role the table does not know is anyone's.
-export const roleGender = label => ROLE_GENDER[String(label ?? '').trim()] ?? null;
+const EXTRA_ROLE_GENDER = new Map();
+export const registerRoleGenders = map => { for (const [label, gender] of Object.entries(map)) EXTRA_ROLE_GENDER.set(label, gender); };
+export const roleGender = label => { const text = String(label ?? '').trim(); return ROLE_GENDER[text] ?? EXTRA_ROLE_GENDER.get(text) ?? (/^(Il|Lo|Uno)\s|^Un\s/.test(text) ? M : /^(La|Una)\s|^Un’/.test(text) ? F : null); };
 
 // Names to fall back on when the pool of a scene has no one of the gender the role asks for: complete names, each with its gender.
 export const EXTRA_NAMES = Object.freeze({
