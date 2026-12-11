@@ -2,7 +2,7 @@
 // without a majority, an economic crisis, a party split, a change of leadership, an institutional crisis or (alternative scenarios) a regime in transition. Each situation is the SAME set of
 // engine changes the Test Lab presets apply (core/test-lab.js): one source, so the wizard and the lab never drift apart. Applied once, when the career is created, and written in the
 // career's memory; the career is NOT marked as a lab career (no state.lab), because these are choices of the creator, open to every player.
-import { labCommand } from './test-lab.js?v=20261210-1';
+import { labCommand } from './test-lab.js?v=20261211-2';
 
 export const START_SITUATIONS = Object.freeze([
   { id: 'ordinaria', label: 'Situazione ordinaria', text: 'Il Paese com’è oggi: Governo, Parlamento e sondaggi reali, nessuna crisi aperta.', families: ['classica', 'alternativa'], preset: null },
@@ -22,7 +22,7 @@ export const situationsOf = family => START_SITUATIONS.filter(item => item.famil
 export const MAX_START_WEEKS = 52;
 export function startDateProblem(date, today) {
   if (!date || date === today) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T12:00:00Z`))) return 'Scrivi una data di inizio valida.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T12:00:00Z`)) || new Date(`${date}T12:00:00Z`).toISOString().slice(0, 10) !== date) return 'Scrivi una data di inizio valida (quel giorno non esiste in quel mese).';
   const days = Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000);
   if (days < 0) return `La carriera non può iniziare prima del ${today}: i dati reali partono da quel giorno.`;
   if (days > MAX_START_WEEKS * 7) return 'La data di inizio può essere al massimo un anno dopo i dati reali.';

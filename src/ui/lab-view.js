@@ -1,9 +1,9 @@
 // The control centre of the Test Lab (private TEST site only: shown when the Worker says «allowed»). It is drawn from the COMMANDS of core/test-lab.js: one panel per command with the current values,
 // typed fields (number with its range, choice among the options, bounded text, date) and an «Applica» button; categories, a search box, undo of the last change and the log of the changes. Every control
 // calls the store (store.labRun), which validates, calls the real engines and logs; the scenarios live on the server (account-sync labItems…).
-import { esc } from './charts.js?v=20261210-1';
-import { modeProfile } from '../core/game-modes.js?v=20261210-1';
-import { LAB_CATEGORIES } from '../core/test-lab.js?v=20261210-1';
+import { esc } from './charts.js?v=20261211-2';
+import { modeProfile } from '../core/game-modes.js?v=20261211-2';
+import { LAB_CATEGORIES } from '../core/test-lab.js?v=20261211-2';
 
 // The filter survives a redraw (the page is redrawn after every change).
 export const labFilter = { cat: 'all', q: '' };

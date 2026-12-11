@@ -1,0 +1,482 @@
+[
+ {
+  "it": "{} contesta la linea del partito",
+  "en": "{} contests the party line"
+ },
+ {
+  "it": "{} e {} preparano un accordo congressuale.",
+  "en": "{} and {} prepare a congress agreement."
+ },
+ {
+  "it": "È già la quota in vigore.",
+  "en": "It is already the fee in force."
+ },
+ {
+  "it": "Accordo di governo firmato: {} impegni con scadenze e criteri verificabili.",
+  "en": "Government agreement signed: {} commitments with verifiable deadlines and criteria."
+ },
+ {
+  "it": "Accordo di governo: {} impegni verso gli alleati, con scadenze e criteri verificabili.",
+  "en": "Government agreement: {} commitments towards the allies, with verifiable deadlines and criteria."
+ },
+ {
+  "it": "All’avvio della carriera è in carica un governo (simulazione) sostenuto da {}: maggioranza ricostruita dai gruppi dei componenti del governo reale «{}». Non ne fai parte.",
+  "en": "At the start of the career a government (simulation) is in office supported by {}: majority rebuilt from the groups of the members of the real government «{}». You are not part of it."
+ },
+ {
+  "it": "Almeno {} settimane di mandato (dal {}).",
+  "en": "At least {} weeks of mandate (from {})."
+ },
+ {
+  "it": "Assegnato il ministero {} al gruppo {} nello scenario.",
+  "en": "The {} ministry assigned to the {} group in the scenario."
+ },
+ {
+  "it": "Avviato un negoziato con {}: chiede di {}.",
+  "en": "A negotiation with {} has started: it asks to {}."
+ },
+ {
+  "it": "Camera non valida per il mandato.",
+  "en": "Chamber not valid for the mandate."
+ },
+ {
+  "it": "Capitale politico insufficiente per un accordo.",
+  "en": "Insufficient political capital for an agreement."
+ },
+ {
+  "it": "Capitale politico insufficiente per un nuovo compromesso.",
+  "en": "Insufficient political capital for a new compromise."
+ },
+ {
+  "it": "Ci sono già {} decreti in attesa di conversione: il Parlamento non ne può esaminare altri.",
+  "en": "There are already {} decrees awaiting conversion: Parliament cannot examine others."
+ },
+ {
+  "it": "Concessione a {}: {} entro il {}.",
+  "en": "Concession to {}: {} by {}."
+ },
+ {
+  "it": "C’è già un governo o una trattativa aperta: rinegozia la coalizione esistente.",
+  "en": "There is already a government or an open negotiation: renegotiate the existing coalition."
+ },
+ {
+  "it": "Descrivi la proposta con almeno 12 caratteri.",
+  "en": "Describe the proposal with at least 12 characters."
+ },
+ {
+  "it": "Fai già parte di questo gruppo nello scenario.",
+  "en": "You are already part of this group in the scenario."
+ },
+ {
+  "it": "Forma un governo prima di distribuire gli incarichi.",
+  "en": "Form a government before handing out posts."
+ },
+ {
+  "it": "Guidi già il governo: gestisci la maggioranza dalla sezione Governo.",
+  "en": "You already lead the government: manage the majority from the Government section."
+ },
+ {
+  "it": "Guidi il governo: assegna tu stesso gli incarichi.",
+  "en": "You lead the government: assign the posts yourself."
+ },
+ {
+  "it": "Guidi il governo: per lasciarlo apri una crisi o dimettiti.",
+  "en": "You lead the government: to leave it, open a crisis or resign."
+ },
+ {
+  "it": "Hai chiesto un incarico da poco: riprova dal {}.",
+  "en": "You asked for a post recently: try again from {}."
+ },
+ {
+  "it": "Hai già raggiunto l’incarico più alto disponibile in questa fase del gioco.",
+  "en": "You have already reached the highest post available at this stage of the game."
+ },
+ {
+  "it": "Hai già un incarico di governo in questo esecutivo.",
+  "en": "You already hold a government post in this cabinet."
+ },
+ {
+  "it": "Hai già un incarico di governo.",
+  "en": "You already hold a government post."
+ },
+ {
+  "it": "Hai scelto {} priorità: il massimo è {}. Scegli quale rimuovere ({}): il programma non viene salvato finché non ne restano {} o meno.",
+  "en": "You chose {} priorities: the maximum is {}. Choose which to remove ({}): the programme is not saved until {} or fewer remain."
+ },
+ {
+  "it": "Il Presidente del Consiglio (simulato) non ti affida il ministero {}{}.",
+  "en": "The (simulated) Prime Minister does not give you the ministry of {}{}."
+ },
+ {
+  "it": "Il Presidente del Consiglio (simulato) ti affida il ministero {}{}.",
+  "en": "The (simulated) Prime Minister gives you the ministry of {}{}."
+ },
+ {
+  "it": "Il Presidente del Consiglio (simulato) torna alle Camere e chiede la fiducia.",
+  "en": "The (simulated) Prime Minister goes back to the Chambers and asks for confidence."
+ },
+ {
+  "it": "Il compromesso è disponibile nella fase emendamenti.",
+  "en": "The compromise is available in the amendment phase."
+ },
+ {
+  "it": "Il contenuto si modifica in commissione o nella fase degli emendamenti.",
+  "en": "The content is changed in committee or in the amendment phase."
+ },
+ {
+  "it": "Il decreto-legge “{}” decade: non è stato convertito in tempo.",
+  "en": "The decree-law “{}” lapses: it was not converted in time."
+ },
+ {
+  "it": "Il gruppo del Presidente del Consiglio non lascia il proprio governo: per metterlo in discussione apri una crisi.",
+  "en": "The Prime Minister's group does not leave its own government: to challenge it, open a crisis."
+ },
+ {
+  "it": "Il gruppo ha già promesso sostegno.",
+  "en": "The group has already promised support."
+ },
+ {
+  "it": "Il gruppo non ti indica come {}: ottieni solo il ruolo di segretario di commissione.",
+  "en": "The group does not name you as {}: you only get the role of committee secretary."
+ },
+ {
+  "it": "Il gruppo rinvia la scelta per l’incarico di {}: se ne riparlerà.",
+  "en": "The group postpones the choice for the post of {}: it will be discussed again."
+ },
+ {
+  "it": "Il gruppo è già coinvolto nella trattativa.",
+  "en": "The group is already involved in the negotiation."
+ },
+ {
+  "it": "Il ministero va a un gruppo della maggioranza.",
+  "en": "The ministry goes to a majority group."
+ },
+ {
+  "it": "Il ministero {}",
+  "en": "The ministry of {}"
+ },
+ {
+  "it": "Il ministero è già di quel gruppo.",
+  "en": "The ministry already belongs to that group."
+ },
+ {
+  "it": "Il ministero è vacante: assegnalo direttamente.",
+  "en": "The ministry is vacant: assign it directly."
+ },
+ {
+  "it": "Il programma è stato fissato da poco: si può rivedere dal {}.",
+  "en": "The programme was set recently: it can be reviewed from {}."
+ },
+ {
+  "it": "Il rimpasto si fa con un governo in carica.",
+  "en": "A reshuffle is done with a government in office."
+ },
+ {
+  "it": "Il titolo deve contenere almeno 5 caratteri.",
+  "en": "The title must contain at least 5 characters."
+ },
+ {
+  "it": "Il tuo gruppo non fa parte della maggioranza.",
+  "en": "Your group is not part of the majority."
+ },
+ {
+  "it": "Il tuo gruppo sostiene già il governo.",
+  "en": "Your group already supports the government."
+ },
+ {
+  "it": "Il tuo gruppo sostiene già la proposta.",
+  "en": "Your group already supports the proposal."
+ },
+ {
+  "it": "Il vertice di maggioranza serve a un governo in carica.",
+  "en": "The majority summit is for a government in office."
+ },
+ {
+  "it": "Incarico di governo simulato",
+  "en": "Simulated government post"
+ },
+ {
+  "it": "La coalizione deve includere almeno un gruppo alla Camera e uno al Senato: la fiducia si vota in entrambe.",
+  "en": "The coalition must include at least one group in the Chamber and one in the Senate: confidence is voted in both."
+ },
+ {
+  "it": "La competizione interna ha una finestra di {} giorni: consolida prima il tuo sostegno.",
+  "en": "The internal competition has a window of {} days: first consolidate your support."
+ },
+ {
+  "it": "La fiducia si pone su un testo del governo arrivato al voto.",
+  "en": "Confidence is put on a government text that has reached the vote."
+ },
+ {
+  "it": "La fiducia è già stata posta su questo testo.",
+  "en": "Confidence has already been put on this text."
+ },
+ {
+  "it": "La legge di bilancio si modifica sulle voci di spesa.",
+  "en": "The budget law is amended on the spending items."
+ },
+ {
+  "it": "La maggioranza non accetta il sostegno di {}: nessun accordo sul programma.",
+  "en": "The majority does not accept {}'s support: no agreement on the programme."
+ },
+ {
+  "it": "La maggioranza si sfalda: il governo deve tornare a chiedere la fiducia.",
+  "en": "The majority crumbles: the government must go back and ask for confidence."
+ },
+ {
+  "it": "La maggioranza simulata ha ottenuto la fiducia in entrambe le Camere.",
+  "en": "The simulated majority obtained confidence in both Chambers."
+ },
+ {
+  "it": "La maggioranza simulata non ha ottenuto la fiducia in entrambe le Camere.",
+  "en": "The simulated majority did not obtain confidence in both Chambers."
+ },
+ {
+  "it": "La proposta ha già raggiunto il massimo livello di compromesso.",
+  "en": "The proposal has already reached the maximum level of compromise."
+ },
+ {
+  "it": "La proposta non è disponibile.",
+  "en": "The proposal is not available."
+ },
+ {
+  "it": "La proposta non è più disponibile.",
+  "en": "The proposal is no longer available."
+ },
+ {
+  "it": "La proposta non è ritirabile.",
+  "en": "The proposal cannot be withdrawn."
+ },
+ {
+  "it": "La proposta “{}” è stata respinta nella prima votazione simulata.",
+  "en": "The proposal “{}” was rejected in the first simulated vote."
+ },
+ {
+  "it": "La questione di fiducia la pone un governo in carica.",
+  "en": "The question of confidence is put by a government in office."
+ },
+ {
+  "it": "La revisione della spesa si decide con un governo in carica.",
+  "en": "The spending review is decided with a government in office."
+ },
+ {
+  "it": "La trattativa è disponibile durante gli emendamenti o prima della votazione finale.",
+  "en": "The negotiation is available during the amendments or before the final vote."
+ },
+ {
+  "it": "Lasciato {} per {}: gli incarichi di gruppo si interrompono.",
+  "en": "Left {} for {}: group posts are interrupted."
+ },
+ {
+  "it": "Le concessioni le fa chi guida il governo.",
+  "en": "Concessions are made by whoever leads the government."
+ },
+ {
+  "it": "Legge o decreto della maggioranza in materia, approvato o in vigore entro la scadenza.",
+  "en": "Law or decree of the majority on the matter, approved or in force by the deadline."
+ },
+ {
+  "it": "Nessuna legge o decreto della maggioranza in contrasto finché dura l’accordo.",
+  "en": "No law or decree of the majority in conflict while the agreement lasts."
+ },
+ {
+  "it": "Nessuno dei gruppi scelti accetta di trattare.",
+  "en": "None of the chosen groups agrees to negotiate."
+ },
+ {
+  "it": "Non c’è un governo da rinegoziare.",
+  "en": "There is no government to renegotiate."
+ },
+ {
+  "it": "Non c’è una richiesta aperta da questo gruppo.",
+  "en": "There is no open request from this group."
+ },
+ {
+  "it": "Non c’è una trattativa aperta sul programma di governo.",
+  "en": "There is no open negotiation on the government programme."
+ },
+ {
+  "it": "Non c’è una trattativa di governo aperta.",
+  "en": "There is no open government negotiation."
+ },
+ {
+  "it": "Non hai ancora i requisiti: {}",
+  "en": "You do not yet meet the requirements: {}"
+ },
+ {
+  "it": "Non è prevista una votazione di fiducia in questa fase.",
+  "en": "No confidence vote is scheduled at this stage."
+ },
+ {
+  "it": "Non è prevista una votazione di fiducia.",
+  "en": "No confidence vote is scheduled."
+ },
+ {
+  "it": "Ottenuto un impegno simulato di sostegno da {}.",
+  "en": "A simulated commitment of support obtained from {}."
+ },
+ {
+  "it": "Per guidare una trattativa di governo serve un seggio e un gruppo di riferimento.",
+  "en": "To lead a government negotiation you need a seat and a reference group."
+ },
+ {
+  "it": "Per presentare una legge serve un percorso parlamentare e un gruppo di riferimento.",
+  "en": "To present a law you need a parliamentary path and a reference group."
+ },
+ {
+  "it": "Priorità non riconosciuta: {}.",
+  "en": "Priority not recognised: {}."
+ },
+ {
+  "it": "Puoi entrare nel governo solo se il tuo gruppo fa parte della maggioranza.",
+  "en": "You can enter the government only if your group is part of the majority."
+ },
+ {
+  "it": "Questa azione non è disponibile nella fase corrente.",
+  "en": "This action is not available in the current phase."
+ },
+ {
+  "it": "Questa richiesta ha già una risposta.",
+  "en": "This request already has an answer."
+ },
+ {
+  "it": "Rifiutano la trattativa: {}. {}",
+  "en": "They refuse the negotiation: {}. {}"
+ },
+ {
+  "it": "Rimpasto del Presidente del Consiglio (simulato)",
+  "en": "Reshuffle by the (simulated) Prime Minister"
+ },
+ {
+  "it": "Rimpasto: il ministero {} passa da {} a {}.",
+  "en": "Reshuffle: the ministry of {} passes from {} to {}."
+ },
+ {
+  "it": "Scegli almeno un gruppo per aprire la trattativa.",
+  "en": "Choose at least one group to open the negotiation."
+ },
+ {
+  "it": "Scegli un gruppo della Camera che sta esaminando la proposta.",
+  "en": "Choose a group of the Chamber that is examining the proposal."
+ },
+ {
+  "it": "Scegli un gruppo della Camera o del Senato del tuo percorso.",
+  "en": "Choose a group of the Chamber or the Senate of your path."
+ },
+ {
+  "it": "Scegli un gruppo esterno alla coalizione.",
+  "en": "Choose a group outside the coalition."
+ },
+ {
+  "it": "Scegli un gruppo parlamentare prima di candidarti a un incarico interno.",
+  "en": "Choose a parliamentary group before running for an internal post."
+ },
+ {
+  "it": "Scegli un indirizzo politico.",
+  "en": "Choose a political direction."
+ },
+ {
+  "it": "Scegli un ministero disponibile.",
+  "en": "Choose an available ministry."
+ },
+ {
+  "it": "Scegli un ministero.",
+  "en": "Choose a ministry."
+ },
+ {
+  "it": "Scegli un tema valido.",
+  "en": "Choose a valid subject."
+ },
+ {
+  "it": "Scelto il gruppo parlamentare di riferimento",
+  "en": "Reference parliamentary group chosen"
+ },
+ {
+  "it": "Segretario di commissione",
+  "en": "Committee secretary"
+ },
+ {
+  "it": "Serve un accordo in vigore e un alleato da accontentare.",
+  "en": "An agreement in force and an ally to satisfy are needed."
+ },
+ {
+  "it": "Serve un governo in carica per aprire una crisi.",
+  "en": "A government in office is needed to open a crisis."
+ },
+ {
+  "it": "Serve un governo in carica.",
+  "en": "A government in office is needed."
+ },
+ {
+  "it": "Serve un mandato parlamentare attivo per aprire una crisi.",
+  "en": "An active parliamentary mandate is needed to open a crisis."
+ },
+ {
+  "it": "Serve un mandato parlamentare attivo per entrare nel governo.",
+  "en": "An active parliamentary mandate is needed to join the government."
+ },
+ {
+  "it": "Serve un mandato parlamentare attivo per far avanzare la proposta.",
+  "en": "An active parliamentary mandate is needed to advance the proposal."
+ },
+ {
+  "it": "Serve un mandato parlamentare attivo per modificare la proposta.",
+  "en": "An active parliamentary mandate is needed to change the proposal."
+ },
+ {
+  "it": "Serve un mandato parlamentare attivo per negoziare.",
+  "en": "An active parliamentary mandate is needed to negotiate."
+ },
+ {
+  "it": "Serve un mandato parlamentare attivo per presentare emendamenti.",
+  "en": "An active parliamentary mandate is needed to table amendments."
+ },
+ {
+  "it": "Serve un mandato parlamentare attivo per rinegoziare la coalizione.",
+  "en": "An active parliamentary mandate is needed to renegotiate the coalition."
+ },
+ {
+  "it": "Serve un mandato parlamentare attivo per trattare con gli altri gruppi.",
+  "en": "An active parliamentary mandate is needed to negotiate with the other groups."
+ },
+ {
+  "it": "Servono 3 punti di capitale politico.",
+  "en": "3 points of political capital are needed."
+ },
+ {
+  "it": "Servono 5 punti di capitale politico per trattare il sostegno.",
+  "en": "5 points of political capital are needed to negotiate support."
+ },
+ {
+  "it": "Servono ancora {} {} per {}{}.",
+  "en": "{} {} more are needed for {}{}."
+ },
+ {
+  "it": "Servono {} punti di capitale politico per affrontare la competizione interna.",
+  "en": "{} points of political capital are needed to face the internal competition."
+ },
+ {
+  "it": "Si apre una crisi politica nello scenario; il governo deve verificare la propria fiducia.",
+  "en": "A political crisis opens in the scenario; the government must verify its confidence."
+ },
+ {
+  "it": "Sostegno nel gruppo almeno {} (ora {}).",
+  "en": "Support in the group at least {} (now {})."
+ },
+ {
+  "it": "Sulla proposta è stata posta la fiducia: il testo non si può più emendare.",
+  "en": "Confidence has been put on the proposal: the text can no longer be amended."
+ },
+ {
+  "it": "Trattativa sul programma di governo: gli alleati avanzano {} richieste (misure, ministeri, linee rosse).",
+  "en": "Negotiation on the government programme: the allies put forward {} requests (measures, ministries, red lines)."
+ },
+ {
+  "it": "Troppi decreti ravvicinati: il prossimo è possibile dal {}.",
+  "en": "Too many decrees close together: the next is possible from {}."
+ },
+ {
+  "it": "Un decreto-legge lo adotta solo un governo nella pienezza dei poteri.",
+  "en": "A decree-law is adopted only by a government with full powers."
+ }
+]

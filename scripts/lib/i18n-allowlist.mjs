@@ -1,5 +1,6 @@
 // The Italian that is allowed to stay in the English interface, each with the reason (nothing else is: check-i18n fails on any other Italian text of the English screens). A pattern is matched against the whole text.
 export const ALLOWED_ITALIAN = [
+  { pattern: /^alt:[a-z]+(?:-[a-z]+)*$/, reason: 'Chiave interna di una modalità alternativa (core/mode-briefs.js, «alt:<scenario>»): identificativo, mai mostrato al giocatore.' },
   { pattern: /\bHouse of (Valtara|Montereale|Aurisina|Belmonte-Orsini)\b/, reason: 'Nome di una casa regnante inventata: nome proprio, resta intero.' },
   { pattern: /\bschool bus\b/i, reason: '«bus» è una parola inglese: il testo è già in inglese.' },
   { pattern: /^Azione-Popolari europeisti$/, reason: 'Denominazione ufficiale di un gruppo parlamentare: dato reale, resta intera.' },

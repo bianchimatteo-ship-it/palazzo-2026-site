@@ -208,17 +208,58 @@ export const CINEMATICS = Object.freeze({
   successione: { title: 'Successione', frames: ['Il palazzo annuncia la notizia con un comunicato di poche righe.', 'Le guardie cambiano davanti al portone.', '{name} assume la guida del Paese.'] },
   giuramento: { title: 'Giuramento del Governo', frames: ['Il Salone delle Feste del Quirinale.', 'Uno alla volta, i ministri leggono la formula.', '{name} giura nelle mani del Presidente della Repubblica.'] },
   'giuramento-corona': { title: 'Giuramento del Governo', frames: ['La sala del trono del palazzo reale.', 'Uno alla volta, i ministri leggono la formula davanti alla corte.', '{name} giura nelle mani del Sovrano.'] },
+  'colpo-di-stato': { title: 'Colpo di Stato', frames: ['Nella notte i blindati circondano il palazzo del governo.', 'All’alba la radio di Stato legge un proclama dei militari.', '{name} guida la giunta: {other} è deposto.'] },
+  transizione: { title: 'La transizione', frames: ['La giunta firma il decreto che convoca le elezioni.', 'I partiti tornano nelle piazze, i prigionieri politici escono.', '{name} accompagna il Paese verso istituzioni libere.'] },
   insediamento: { title: 'Insediamento del Presidente', frames: ['Le Camere riunite in seduta comune.', 'Il giuramento sulla Costituzione, poi il messaggio al Paese.', '{name} è il Presidente della Repubblica.'] }
 });
-export const cinematicOf = (kind, name, date) => CINEMATICS[kind] ? { id: `${kind}|${date}|${hashOf(name)}`, kind, title: CINEMATICS[kind].title, frames: CINEMATICS[kind].frames.map(text => text.replace('{name}', name)), date } : null;
+// cast: who is on the stage of the ceremony — the protagonist (name, title, `player` when it is the player) and who officiates or loses the power (name, title); stored with the shot, so
+// a cinematic seen later shows the people of that day. A shot saved before the cast simply has none (the view draws its emblem).
+export const cinematicOf = (kind, name, date, { cast = null, other = '' } = {}) => CINEMATICS[kind] ? { id: `${kind}|${date}|${hashOf(name)}`, kind, title: CINEMATICS[kind].title, frames: CINEMATICS[kind].frames.map(text => text.replace('{name}', name).replace('{other}', other || 'il vecchio capo')), date, ...(cast ? { cast } : {}) } : null;
+const castMember = (id, name, title, extra = {}) => ({ id: `cine-${hashOf(`${id}|${name}`)}`, name: String(name ?? ''), title, ...extra });
 // what changed this week that deserves a cinematic (before → after)
 export function cinematicsBetween(before, after, date) {
   const out = [];
-  const headBefore = before?.regime?.head?.name, headAfter = after?.regime?.head?.name;
-  if (headAfter && headBefore && headAfter !== headBefore) out.push(cinematicOf(/monarchia/.test(after.regime.form ?? '') ? 'incoronazione' : 'successione', headAfter, date));
+  const regimeBefore = before?.regime, regimeAfter = after?.regime;
+  const headBefore = regimeBefore?.head?.name, headAfter = regimeAfter?.head?.name;
+  const playerName = [after?.career?.firstName, after?.career?.lastName].filter(Boolean).join(' ') || 'Il nuovo Presidente del Consiglio';
+  const formChanged = regimeBefore?.form && regimeAfter?.form && regimeBefore.form !== regimeAfter.form;
+  // a coup that took the power (the form became a junta) and a junta that hands it back are not a «succession»: they have their own ceremony
+  if (formChanged && regimeAfter.form === 'giunta-militare' && headAfter) out.push(cinematicOf('colpo-di-stato', headAfter, date, { other: headBefore, cast: [castMember('golpe', headAfter, regimeAfter.head.title ?? 'Capo della giunta', { uniform: 'militare', player: Boolean(regimeAfter.head.player), ...(/^(Gen\.|Generale)\s/.test(headAfter) ? { gender: 'uomo' } : {}) }), castMember('deposto', headBefore ?? '', regimeBefore.head?.title ?? 'Capo deposto', { player: Boolean(regimeBefore.head?.player), crown: /monarchia/.test(regimeBefore.form ?? '') })] }));
+  else if (formChanged && regimeAfter.form === 'transizione-democratica') out.push(cinematicOf('transizione', headAfter ?? headBefore ?? 'La giunta', date, { cast: [castMember('transizione', headAfter ?? headBefore ?? '', regimeAfter.head?.title ?? 'Capo della giunta', { uniform: regimeBefore.form === 'giunta-militare' ? 'militare' : null }), castMember('popolo', playerName, 'Tu', { player: true })] }));
+  else if (headAfter && headBefore && headAfter !== headBefore) {
+    const crown = /monarchia/.test(regimeAfter.form ?? '');
+    out.push(cinematicOf(crown ? 'incoronazione' : 'successione', headAfter, date, { cast: [castMember('capo', headAfter, regimeAfter.head.title ?? (crown ? 'Sovrano' : 'Capo dello Stato'), { crown, player: Boolean(regimeAfter.head.player) }), castMember('officiante', crown ? 'Arcivescovo' : (headBefore ?? ''), crown ? 'Officia il rito' : 'Il predecessore')] }));
+  }
   const govBefore = before?.parliament?.government, govAfter = after?.parliament?.government;
-  if (govAfter && ['active'].includes(govAfter.status) && (govAfter.id ?? govAfter.formedAt) !== (govBefore?.id ?? govBefore?.formedAt) && govAfter.primeMinister === 'player') out.push(cinematicOf(/monarchia/.test(after.regime?.form ?? '') ? 'giuramento-corona' : 'giuramento', after.career?.firstName ? `${after.career.firstName} ${after.career.lastName ?? ''}`.trim() : 'Il nuovo Presidente del Consiglio', date));
+  if (govAfter && ['active'].includes(govAfter.status) && (govAfter.id ?? govAfter.formedAt) !== (govBefore?.id ?? govBefore?.formedAt) && govAfter.primeMinister === 'player') {
+    const crown = /monarchia/.test(regimeAfter?.form ?? '');
+    const officiant = crown ? castMember('sovrano', regimeAfter?.head?.name ?? 'Il Sovrano', regimeAfter?.head?.title ?? 'Sovrano', { crown: true }) : castMember('quirinale', after?.presidency?.incumbent?.name ?? 'Il Presidente della Repubblica', 'Presidente della Repubblica');
+    out.push(cinematicOf(crown ? 'giuramento-corona' : 'giuramento', playerName, date, { cast: [castMember('premier', playerName, 'Presidente del Consiglio', { player: true }), officiant] }));
+  }
   const presBefore = before?.presidency?.incumbent, presAfter = after?.presidency?.incumbent;
-  if (presAfter && presAfter.kind === 'giocatore' && presBefore?.kind !== 'giocatore') out.push(cinematicOf('insediamento', presAfter.name ?? 'Il nuovo Presidente', date));
+  if (presAfter && presAfter.kind === 'giocatore' && presBefore?.kind !== 'giocatore') out.push(cinematicOf('insediamento', presAfter.name ?? 'Il nuovo Presidente', date, { cast: [castMember('presidente', presAfter.name ?? 'Il nuovo Presidente', 'Presidente della Repubblica', { player: true }), castMember('camera', 'Presidente della Camera', 'Presiede la seduta comune')] }));
   return out.filter(Boolean);
+}
+// The people of a country scene: who the player faces, with a name, a title and the place, stable for that scene (its kind, week and group), so a scene resumed keeps its faces.
+// The regime scenes put the real head of the regime (or the plotting general) in front of the player; the civic ones a person of the group, the committee or the square.
+const FIRST = { m: ['Marco', 'Paolo', 'Stefano', 'Andrea', 'Luca', 'Giorgio', 'Roberto'], f: ['Anna', 'Chiara', 'Francesca', 'Laura', 'Silvia', 'Elena', 'Giulia'] };
+const LAST = ['Ferrari', 'Galli', 'Rinaldi', 'Moretti', 'Fabbri', 'Bernardi', 'Colombo', 'Testa', 'Sartori', 'Marini', 'Leone', 'Pellegrini'];
+export function sceneCounterpart(scene, { regime = null } = {}) {
+  if (!scene) return null;
+  const h = hashOf(`${scene.kind}|${scene.week}|${scene.group ?? ''}`);
+  const female = h % 2 === 0;
+  const name = `${(female ? FIRST.f : FIRST.m)[h % 7]} ${LAST[(h >>> 4) % LAST.length]}`;
+  const person = (title, place, extra = {}) => ({ id: `cs-${scene.kind}-${h}`, name, gender: female ? 'donna' : 'uomo', title, place, ...extra });
+  const head = regime?.head && !regime.ended ? regime.head : null;
+  const headPerson = (place, extra = {}) => ({ id: `cs-capo-${hashOf(head.name)}`, name: head.name, title: head.title ?? 'Capo dello Stato', place, crown: /monarchia/.test(regime.form ?? ''), uniform: regime.form === 'giunta-militare' ? 'militare' : null, ...(/^(Gen\.|Generale)\s/.test(head.name) ? { gender: 'uomo' } : {}), ...extra });
+  switch (scene.kind) {
+    case 'udienza': return person(female ? 'Presidente della commissione' : 'Presidente della commissione', 'Aula della commissione');
+    case 'incontro-gruppo': return person(`Portavoce · ${scene.groupLabel ?? 'gruppo sociale'}`, `Sede · ${scene.groupLabel ?? 'gruppo sociale'}`);
+    case 'assemblea': return person(female ? 'Moderatrice dell’assemblea' : 'Moderatore dell’assemblea', 'Piazza del municipio');
+    case 'golpe': return regime?.coup?.leader ? { id: `cs-golpe-${hashOf(regime.coup.leader)}`, name: regime.coup.leader, gender: 'uomo', title: 'Capo dei congiurati', place: 'Palazzo del governo · notte', uniform: 'militare' } : person('Ufficiale dei congiurati', 'Palazzo del governo · notte', { uniform: 'militare' });
+    case 'piazza': return person(female ? 'Portavoce dei manifestanti' : 'Portavoce dei manifestanti', 'Piazza centrale della capitale');
+    case 'trattativa': return head && !head.player ? headPerson('Una sala riservata') : person(female ? 'Leader dell’opposizione' : 'Leader dell’opposizione', 'Una sala riservata');
+    case 'crisi-palazzo': return head && !head.player ? headPerson('Palazzo del potere') : person(female ? 'Capo di gabinetto' : 'Capo di gabinetto', 'Palazzo del potere');
+    default: return person('Interlocutore', 'Sala');
+  }
 }

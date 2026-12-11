@@ -1,0 +1,482 @@
+[
+ {
+  "it": "Serve un seggio in un gruppo della maggioranza",
+  "en": "A seat in a majority group is needed"
+ },
+ {
+  "it": "Sindaco di Siena",
+  "en": "Mayor of Siena"
+ },
+ {
+  "it": "Vicepresidente del Consiglio e ministro",
+  "en": "Deputy Prime Minister and minister"
+ },
+ {
+  "it": "Fondi di partenza {}",
+  "en": "Starting funds {}"
+ },
+ {
+  "it": "Influenza di settore",
+  "en": "Sector influence"
+ },
+ {
+  "it": "Parte da {}: il seggio da {} pesa nel partito",
+  "en": "Starts from {}: the seat of {} weighs in the party"
+ },
+ {
+  "it": "Sezione del tuo territorio {} ({})",
+  "en": "Branch of your territory {} ({})"
+ },
+ {
+  "it": "Una persona siede su un solo seggio.",
+  "en": "A person sits in only one seat."
+ },
+ {
+  "it": "Impostazione non valida.",
+  "en": "Invalid setting."
+ },
+ {
+  "it": "Il governo in carica",
+  "en": "The government in office"
+ },
+ {
+  "it": "Legge di bilancio",
+  "en": "Budget law"
+ },
+ {
+  "it": "Non c’è margine di bilancio per mettere qualcosa sul tavolo: servono almeno 6 punti di margine.",
+  "en": "There is no budget margin to put anything on the table: at least 6 points of margin are needed."
+ },
+ {
+  "it": "Scegli con chi sedersi al tavolo.",
+  "en": "Choose whom to sit at the table with."
+ },
+ {
+  "it": "Si apre una procedura europea per deficit eccessivo: lo spread sale.",
+  "en": "A European excessive-deficit procedure opens: the spread rises."
+ },
+ {
+  "it": "Tagli per finanziare {}",
+  "en": "Cuts to fund {}"
+ },
+ {
+  "it": "beneficia di {}",
+  "en": "benefits from {}"
+ },
+ {
+  "it": "paga la copertura: {}",
+  "en": "pays for the coverage: {}"
+ },
+ {
+  "it": "paga o perde con {}",
+  "en": "pays or loses with {}"
+ },
+ {
+  "it": "perde con i tagli a {}",
+  "en": "loses with the cuts to {}"
+ },
+ {
+  "it": "più risorse o meno oneri nel bilancio",
+  "en": "more resources or fewer burdens in the budget"
+ },
+ {
+  "it": "procedura europea per deficit eccessivo",
+  "en": "European excessive deficit procedure"
+ },
+ {
+  "it": "si sente escluso dal beneficio",
+  "en": "feels excluded from the benefit"
+ },
+ {
+  "it": "tagli o più oneri nel bilancio",
+  "en": "cuts or more burdens in the budget"
+ },
+ {
+  "it": "{} (fine del sostegno)",
+  "en": "{} (end of support)"
+ },
+ {
+  "it": "{} adotta un provvedimento su {}.",
+  "en": "{} adopts a measure on {}."
+ },
+ {
+  "it": "{} rinvia un provvedimento su {}: mancano le coperture.",
+  "en": "{} postpones a measure on {}: the funding is missing."
+ },
+ {
+  "it": "Colloquio con {} andato male: il malcontento sale a {}.",
+  "en": "Talk with {} went badly: discontent rises to {}."
+ },
+ {
+  "it": "Colloquio con {}: malcontento {}, lealtà {}.",
+  "en": "Talk with {}: discontent {}, loyalty {}."
+ },
+ {
+  "it": "Competenze insufficienti: {} {}/100, ne servono {} (si costruiscono con il bilancio, i comitati e la formazione).",
+  "en": "Insufficient skills: {} {}/100, {} needed (they are built with the budget, the committees and training)."
+ },
+ {
+  "it": "Comunicati e presenza sui social: più notorietà e un rapporto migliore con le redazioni.",
+  "en": "Press releases and social media presence: more notoriety and a better relationship with the newsrooms."
+ },
+ {
+  "it": "Il bersaglio scelto non è più disponibile.",
+  "en": "The chosen target is no longer available."
+ },
+ {
+  "it": "Il budget settimanale minimo per questo incarico è {} €.",
+  "en": "The minimum weekly budget for this assignment is €{}."
+ },
+ {
+  "it": "Il budget settimanale non può superare 2.000 €.",
+  "en": "The weekly budget cannot exceed €2,000."
+ },
+ {
+  "it": "Il dossier non è pronto: si rimanda.",
+  "en": "The dossier is not ready: it is postponed."
+ },
+ {
+  "it": "Il tetto deve coprire quanto già speso ({} €) e almeno un’altra settimana.",
+  "en": "The ceiling must cover what has already been spent (€{}) and at least one more week."
+ },
+ {
+  "it": "Il tetto di spesa deve coprire almeno una settimana di budget.",
+  "en": "The spending ceiling must cover at least one week of budget."
+ },
+ {
+  "it": "Il tetto di spesa non può superare 20.000 €.",
+  "en": "The spending ceiling cannot exceed €20,000."
+ },
+ {
+  "it": "Il tetto di spesa è esaurito: alzalo per riprendere.",
+  "en": "The spending ceiling is used up: raise it to resume."
+ },
+ {
+  "it": "Incarico non riconosciuto: lo staff non può occuparsene.",
+  "en": "Assignment not recognised: the staff cannot handle it."
+ },
+ {
+  "it": "Incarico non trovato.",
+  "en": "Assignment not found."
+ },
+ {
+  "it": "Lo staff ha già {} {} su {}: concludine o annullane uno.",
+  "en": "The staff already has {} {} on {}: finish or cancel one."
+ },
+ {
+  "it": "Nessun risultato: la settimana di raccolta non ha portato nulla.",
+  "en": "No result: the week of fundraising brought nothing."
+ },
+ {
+  "it": "Presidio di mercati e associazioni: popolarità in crescita.",
+  "en": "Coverage of markets and associations: popularity rising."
+ },
+ {
+  "it": "Questo incarico non si può più modificare.",
+  "en": "This assignment can no longer be changed."
+ },
+ {
+  "it": "Stato non valido.",
+  "en": "Invalid state."
+ },
+ {
+  "it": "Un incarico allo staff parte solo con la tua approvazione.",
+  "en": "An assignment to the staff starts only with your approval."
+ },
+ {
+  "it": "Una battuta fuori posto fa discutere.",
+  "en": "An ill-judged remark causes discussion."
+ },
+ {
+  "it": "obiettivo non raggiunto",
+  "en": "objective not reached"
+ },
+ {
+  "it": "sospeso: il tetto di spesa ({} €) è esaurito. Alzalo per riprendere.",
+  "en": "suspended: the spending ceiling (€{}) is used up. Raise it to resume."
+ },
+ {
+  "it": "{}: i volontari non rispondono, resta solo la stanchezza.",
+  "en": "{}: the volunteers do not respond, only fatigue remains."
+ },
+ {
+  "it": "Anni di lavoro e di risultati alle spalle",
+  "en": "Years of work and results behind you"
+ },
+ {
+  "it": "Anzianità +{} e un peso in più nelle promozioni ({} punti)",
+  "en": "Seniority +{} and extra weight in promotions ({} points)"
+ },
+ {
+  "it": "Aspettative alte: il risultato atteso sale di {}",
+  "en": "High expectations: the expected result rises by {}"
+ },
+ {
+  "it": "Coesione {}, {}, congresso fra {} settimane; più peso nelle sfide interne finché dura la crisi",
+  "en": "Cohesion {}, {}, congress in {} weeks; more weight in internal challenges while the crisis lasts"
+ },
+ {
+  "it": "Da iscritto: sostegno interno {}; candidature più difficili ({}); fascino sugli elettori in campagna ({}); la condizione si scioglie man mano che ti integri",
+  "en": "As a member: internal support {}; candidacies harder ({}); appeal to voters in campaign ({}); the condition fades as you integrate"
+ },
+ {
+  "it": "Fondi di partenza +{}%; la prima campagna parte con più mezzi",
+  "en": "Starting funds +{}%; the first campaign starts with more means"
+ },
+ {
+  "it": "Gli scontri si sono chiusi e la coesione è tornata sopra 55: la leadership non è più contendibile come prima.",
+  "en": "The clashes have ended and cohesion is back above 55: the leadership is no longer contestable as before."
+ },
+ {
+  "it": "Hai già rimandato {} {}: la pazienza sta per finire.",
+  "en": "You have already postponed {} {}: patience is running out."
+ },
+ {
+  "it": "Hai provato a tenere insieme le due aree.",
+  "en": "You tried to hold the two areas together."
+ },
+ {
+  "it": "Il creditore aspetterà fino alla settimana {}.",
+  "en": "The creditor will wait until week {}."
+ },
+ {
+  "it": "Il creditore tradito diventa un nemico.",
+  "en": "The betrayed creditor becomes an enemy."
+ },
+ {
+  "it": "Il debito è saldato: il creditore è soddisfatto.",
+  "en": "The debt is settled: the creditor is satisfied."
+ },
+ {
+  "it": "Il livello di equilibrio dei rapporti si sposta con la partenza: tornano lì, non al valore di sempre",
+  "en": "The balance level of the relationships shifts with the start: they return there, not to the usual value"
+ },
+ {
+  "it": "Il partito si ricompone",
+  "en": "The party closes ranks"
+ },
+ {
+  "it": "Il partito si è ricomposto dopo la spaccatura",
+  "en": "The party closed ranks after the split"
+ },
+ {
+  "it": "Il partito si è ricomposto dopo la spaccatura.",
+  "en": "The party closed ranks after the split."
+ },
+ {
+  "it": "Il passato riemerso ({}) è stato affrontato",
+  "en": "The resurfaced past ({}) has been faced"
+ },
+ {
+  "it": "Il punteggio dello scenario è in rosso di {} punti: togli qualche vantaggio o aggiungi una zavorra.",
+  "en": "The scenario score is {} points in the red: remove some advantages or add a drag."
+ },
+ {
+  "it": "Il risultato atteso alle elezioni sale di {} punti; se la popolarità resta sotto le attese perdi sostegno nel partito",
+  "en": "The expected result at the elections rises by {} points; if popularity stays below expectations you lose support in the party"
+ },
+ {
+  "it": "Le aspettative si abbassano di un livello.",
+  "en": "Expectations come down a level."
+ },
+ {
+  "it": "Meno outsider di prima",
+  "en": "Less of an outsider than before"
+ },
+ {
+  "it": "Meno outsider di prima: ti stai integrando",
+  "en": "Less of an outsider than before: you are integrating"
+ },
+ {
+  "it": "Meno outsider: gli appoggi crescono, la freschezza cala",
+  "en": "Less of an outsider: backing grows, freshness fades"
+ },
+ {
+  "it": "Non sei più un outsider",
+  "en": "You are no longer an outsider"
+ },
+ {
+  "it": "Non sei più un outsider.",
+  "en": "You are no longer an outsider."
+ },
+ {
+  "it": "Non sei più un outsider: sei ormai parte dell’establishment",
+  "en": "You are no longer an outsider: you are now part of the establishment"
+ },
+ {
+  "it": "Parte da {}: anni di lavoro nel partito",
+  "en": "Starts from {}: years of work in the party"
+ },
+ {
+  "it": "Partito diviso: la leadership è contendibile",
+  "en": "Divided party: the leadership is contestable"
+ },
+ {
+  "it": "Più peso nel territorio ({}), {} volontari in più in campagna, sezione più viva",
+  "en": "More weight in the territory ({}), {} more volunteers in campaign, livelier branch"
+ },
+ {
+  "it": "Più resti nei palazzi, più pesi, ma meno sei visto come una novità: il fascino sugli elettori cala e gli appoggi nel partito crescono.",
+  "en": "The longer you stay in the palaces, the more you weigh, but the less you are seen as something new: appeal to voters falls and backing in the party grows."
+ },
+ {
+  "it": "Protettore nel partito: candidature {}",
+  "en": "Protector in the party: candidacies {}"
+ },
+ {
+  "it": "Punto di partenza: {}, con l’eredità di {}",
+  "en": "Starting point: {}, with the legacy of {}"
+ },
+ {
+  "it": "Resti un outsider.",
+  "en": "You remain an outsider."
+ },
+ {
+  "it": "Rifiuti di onorare un debito: nasce un nemico",
+  "en": "You refuse to honour a debt: an enemy is born"
+ },
+ {
+  "it": "Scegli come iniziare la carriera.",
+  "en": "Choose how to start the career."
+ },
+ {
+  "it": "Sei meno outsider di prima.",
+  "en": "You are less of an outsider than before."
+ },
+ {
+  "it": "Ti sei schierato: l’altra area non lo dimenticherà.",
+  "en": "You took sides: the other area will not forget it."
+ },
+ {
+  "it": "Troppi rinvii: il creditore perde la pazienza e diventa un tuo nemico.",
+  "en": "Too many postponements: the creditor loses patience and becomes an enemy of yours."
+ },
+ {
+  "it": "Un creditore perde la pazienza e diventa un nemico",
+  "en": "A creditor loses patience and becomes an enemy"
+ },
+ {
+  "it": "Un creditore politico ha perso la pazienza: i favori promessi non sono mai arrivati",
+  "en": "A political creditor has lost patience: the promised favours never arrived"
+ },
+ {
+  "it": "Una carriera alle spalle: il tuo nome pesa",
+  "en": "A career behind you: your name carries weight"
+ },
+ {
+  "it": "Una vicenda del passato pesa sul tuo nome",
+  "en": "An episode from the past weighs on your name"
+ },
+ {
+  "it": "Una vicenda del passato tornerà a galla",
+  "en": "An episode from the past will resurface"
+ },
+ {
+  "it": "non sei più un outsider",
+  "en": "you are no longer an outsider"
+ },
+ {
+  "it": "ricomposto alla settimana {}",
+  "en": "closed ranks in week {}"
+ },
+ {
+  "it": "sulla guida del partito",
+  "en": "on the party leadership"
+ },
+ {
+  "it": "{} vicende del passato torneranno a galla",
+  "en": "{} episodes from the past will resurface"
+ },
+ {
+  "it": "{} {} che attaccano a intervalli: servono risposte",
+  "en": "{} {} that attack at intervals: answers are needed"
+ },
+ {
+  "it": "{} {} con favori da restituire: scadenze, richieste e, se resti senza risposta, un nemico",
+  "en": "{} {} with favours to return: deadlines, requests and, if left unanswered, an enemy"
+ },
+ {
+  "it": "È il momento di restituire il favore.",
+  "en": "It is time to return the favour."
+ },
+ {
+  "it": "La carriera non è valida e non può essere salvata nello slot.",
+  "en": "The career is not valid and cannot be saved in the slot."
+ },
+ {
+  "it": "La carriera non è valida e non può essere salvata.",
+  "en": "The career is not valid and cannot be saved."
+ },
+ {
+  "it": "La carriera persistita è cambiata in un’altra scheda: ricaricala prima di azzerare il salvataggio.",
+  "en": "The persisted career changed in another tab: reload it before resetting the save."
+ },
+ {
+  "it": "La carriera persistita è cambiata in un’altra scheda; ricaricala prima di salvare.",
+  "en": "The persisted career changed in another tab; reload it before saving."
+ },
+ {
+  "it": "La partita non si può salvare nello slot.",
+  "en": "The game cannot be saved in the slot."
+ },
+ {
+  "it": "La partita è più recente di questa scheda: ricaricala prima di azzerare il salvataggio.",
+  "en": "The game is more recent than this tab: reload it before resetting the save."
+ },
+ {
+  "it": "Questa copia non è più disponibile o non è leggibile.",
+  "en": "This copy is no longer available or cannot be read."
+ },
+ {
+  "it": "Salvataggio non trovato o non leggibile.",
+  "en": "Save not found or not readable."
+ },
+ {
+  "it": "Salvataggio obsoleto rifiutato: la carriera {} ha già una versione più avanzata.",
+  "en": "Obsolete save refused: the career {} already has a more advanced version."
+ },
+ {
+  "it": "Scrittura concorrente rilevata: il salvataggio persistito non coincide con questa versione.",
+  "en": "Concurrent write detected: the persisted save does not match this version."
+ },
+ {
+  "it": "Spazio del browser esaurito: il salvataggio nello slot non è stato registrato.",
+  "en": "Browser space exhausted: the save in the slot was not recorded."
+ },
+ {
+  "it": "Spazio del browser esaurito: la Hall of Fame non è stata aggiornata.",
+  "en": "Browser space exhausted: the Hall of Fame was not updated."
+ },
+ {
+  "it": "Spazio del browser esaurito: {}.",
+  "en": "Browser space exhausted: {}."
+ },
+ {
+  "it": ", con {} settimane di ritardo",
+  "en": ", with {} weeks of delay"
+ },
+ {
+  "it": ", {} settimane di ritardo",
+  "en": ", {} weeks of delay"
+ },
+ {
+  "it": ". Risultato simulato sulla mappa reale del 2022.",
+  "en": ". Simulated result on the real 2022 map."
+ },
+ {
+  "it": "Accordo sul Quirinale",
+  "en": "Agreement on the Quirinale"
+ },
+ {
+  "it": "Affluenza {} · soglia del {}%",
+  "en": "Turnout {} · threshold of {}%"
+ },
+ {
+  "it": "Al via la campagna per le politiche",
+  "en": "The campaign for the general election starts"
+ },
+ {
+  "it": "Alle consultazioni il tuo partito annuncia che resterà all’opposizione.",
+  "en": "At the consultations your party announces it will stay in opposition."
+ }
+]

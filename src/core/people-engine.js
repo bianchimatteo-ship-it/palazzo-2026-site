@@ -2,7 +2,7 @@
 // he works towards week after week, a bond with the player, a grievance, and a MEMORY of what the player did to him (a favour, a refusal, a betrayal): what he remembers decides what he does. They get
 // promoted, change side, retire and are replaced; the player can listen to, back, ask a favour of, hold back or confront each of them (political capital, a pause of weeks). The same people compose the lists of
 // the party for an election (composeList). Everything here is simulated: real politicians stay read-only data; these are the invented people of the game. No multiplayer.
-import { identityOf } from './identity.js?v=20261210-1';
+import { identityOf } from './identity.js?v=20261211-2';
 
 export const ROLES = Object.freeze({
   collega: 'Collega', rivale: 'Rivale', mentore: 'Mentore', alleato: 'Alleato', dirigente: 'Dirigente di partito'

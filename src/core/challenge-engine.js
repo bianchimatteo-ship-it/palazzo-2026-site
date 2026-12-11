@@ -3,7 +3,8 @@
 // the one thing they lack, the comparison with the day the challenge was accepted (baseline) and a hard end. Pure and deterministic: no random numbers, nothing leaves the game state
 // (game.challenge = the one open, game.challengesDone = the verdicts). The store applies the starting condition and the reward; the weekly tick calls tickChallenge.
 // Everything is simulated; no challenge describes a real person or organisation.
-import { measureValue, objectiveAvailable, recordOf } from './objective-engine.js?v=20261210-1';
+import { measureValue, objectiveAvailable, recordOf } from './objective-engine.js?v=20261211-2';
+import { promiseKept } from './commitments.js?v=20261211-2';
 
 const round1 = value => Math.round(value * 10) / 10;
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -55,7 +56,8 @@ export const CHALLENGES = Object.freeze([
 ]);
 export const CHALLENGE_BY_ID = Object.freeze(Object.fromEntries(CHALLENGES.map(spec => [spec.id, spec])));
 
-const kept = game => (game?.promises ?? []).filter(item => item.status === 'mantenuta' || item.status === 'parzialmente-mantenuta').length;
+// every kind of promise (programme and territory) through the registry's own reading, so a kept promise counts wherever it was made
+const kept = game => (game?.promises ?? []).filter(item => promiseKept(item, game?.week?.index ?? 0)).length;
 const broken = game => (game?.promises ?? []).filter(item => item.status === 'non-mantenuta').length;
 const lawsOf = ctx => (ctx.parliament?.laws ?? []).filter(law => law.stage === 'approved' && !law.sponsor).length;
 const activitiesOf = (game, categories) => categories.reduce((sum, category) => sum + (recordOf(game).activities[category] ?? 0), 0);

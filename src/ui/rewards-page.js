@@ -1,10 +1,11 @@
-// «Ricompense»: the daily reward, the time played, the rewarded videos and what was received. It shows only what the player is meant to know: nothing about how long the effect of a video lasts or where it
-// comes from (that is not told anywhere in the game).
-import { AD_REWARD, COMMUNITY_PLATFORM, DAILY_REWARD, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261210-1';
-import { t } from '../core/i18n.js?v=20261210-1';
-import { glyph } from './visuals.js?v=20261210-1';
-import { esc } from './charts.js?v=20261210-1';
-import { fundsOffer } from './funds-ad.js?v=20261210-1';
+// «Ricompense»: the daily reward, the time played, the rewarded videos and what was received. A video says what it gives and when: +points on the next national polls (three of them, one a week),
+// counted only when really added; a video waiting (no party yet, no room on the poll) says so. Where the points come from is not told (no donors anywhere in the game).
+import { AD_REWARD, COMMUNITY_PLATFORM, DAILY_REWARD, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261211-2';
+import { t } from '../core/i18n.js?v=20261211-2';
+import { glyph } from './visuals.js?v=20261211-2';
+import { esc } from './charts.js?v=20261211-2';
+import { fundsOffer } from './funds-ad.js?v=20261211-2';
+import { adExpiredView, adTransfersView } from '../core/world-engine.js?v=20261211-2';
 // euros with the thousands point also for four digits (toLocaleString('it-IT') writes 1500): the amounts here are 500 and 1.500
 const euro = value => `${String(Math.round(Number(value) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
 
@@ -51,6 +52,19 @@ export function renderRewardNotice(notice, total = 1) {
 }
 
 // snapshot: what the rewards service gives (see rewards-service.js).
+// the videos still at work: what the next poll will add, and the ones waiting with the reason
+function adStatus(state) {
+  const list = adTransfersView(state?.world);
+  if (!list.length && !(state?.world?.adExpired ?? []).length) return '';
+  const active = list.filter(item => !item.waiting), waiting = list.filter(item => item.waiting);
+  const next = active.reduce((sum, item) => sum + item.amount, 0);
+  const rows = [];
+  if (active.length) rows.push(`<li><b>+${points(Math.round(next * 100) / 100)} punti</b> nel prossimo sondaggio nazionale · ${active.length === 1 ? '1 video attivo' : `${active.length} video attivi`}, ${active.map(item => `${item.pollsLeft} ${item.pollsLeft === 1 ? 'sondaggio rimasto' : 'sondaggi rimasti'}`).join(', ')}</li>`);
+  const WAIT = { 'senza-partito': 'il bonus vale per il tuo partito: sarà applicato al primo sondaggio dopo che ne farai parte', 'forma-di-stato': 'sotto questa forma di Stato non ci sono partiti liberi nei sondaggi: sarà applicato se la forma cambierà', 'senza-spazio': 'il sondaggio non aveva margine: sarà applicato al prossimo, senza perdere nulla' };
+  for (const item of waiting) rows.push(`<li><b>In attesa</b> · ${WAIT[item.waiting] ?? WAIT['senza-spazio']}${item.waiting !== 'senza-spazio' && item.weeksLeft != null ? ` (resta valido ancora ${item.weeksLeft} ${item.weeksLeft === 1 ? 'settimana' : 'settimane'})` : ''}</li>`);
+  for (const item of adExpiredView(state?.world).slice(0, 3)) rows.push(`<li class="is-expired"><b>Chiuso</b> · un vantaggio è rimasto in attesa per ${AD_REWARD.maxWaitWeeks} settimane senza poter essere applicato${item.applied ? ` (applicato in ${item.applied} ${item.applied === 1 ? 'sondaggio' : 'sondaggi'} prima)` : ''}</li>`);
+  return `<ul class="reward-ad-status" data-reward-ad-status>${rows.join('')}</ul>`;
+}
 export function renderRewardsPage(state, snapshot = null) {
   const game = state.game;
   if (!game || !snapshot) return '<p class="quiet-copy">Le ricompense si attivano con la carriera.</p>';
@@ -85,7 +99,7 @@ export function renderRewardsPage(state, snapshot = null) {
       ${card('blue', 'LA TUA CARRIERA', 'Tempo di gioco', `${block(PLAY_REWARDS.capital, play.capital, 'capital', 'Prossimo capitale politico')}${block(PLAY_REWARDS.preparation, play.preparation, 'preparation', 'Prossima preparazione elettorale')}<p class="quiet-copy">Il tempo si somma tra una sessione e l’altra e non si perde. Capitale e preparazione non superano mai 100: se sei già al massimo il premio si ferma lì e lo storico lo dice.</p>${lost?.ms > 0 ? `<p class="quiet-copy" data-reward-lost>${esc(durationText(lost.ms))} di gioco non è stato possibile registrare sul tuo account: il premio locale resta.</p>` : ''}`)}
       ${communities}
       ${(offer => offer ? card('gold', 'VIDEO PREMIATO · FONDI', '1.000 € di fondi personali', offer) : '')(fundsOffer('ricompense'))}
-      ${ads.code === 'not-configured' ? '' : card('violet', 'VIDEO PREMIATI', 'Ricompense pubblicitarie', `<p>Guarda un video fino alla fine: il tuo partito guadagna +${points(AD_REWARD.points)} punti nei sondaggi nazionali. I vantaggi di più video si sommano.</p><button type="button" class="primary-button" data-reward-video data-ads-state="${esc(ads.available ? 'ready' : ads.code ?? 'not-configured')}" ${ads.available ? '' : 'disabled aria-disabled="true"'}>Guarda il video</button>${ads.available ? '' : `<p class="quiet-copy" data-reward-video-note data-ads-state="${esc(ads.code ?? 'not-configured')}">${esc(ads.reason ?? 'Nessun video disponibile in questo momento.')}</p>`}`)}
+      ${ads.code === 'not-configured' ? '' : card('violet', 'VIDEO PREMIATI', 'Ricompense pubblicitarie', `<p>Guarda un video fino alla fine: il tuo partito riceve +${points(AD_REWARD.points)} punti in ciascuno dei prossimi ${AD_REWARD.polls} sondaggi nazionali (uno ogni settimana, dal prossimo). Il consenso di base del partito non cambia; i vantaggi di più video si sommano.</p>${adStatus(state)}<button type="button" class="primary-button" data-reward-video data-ads-state="${esc(ads.available ? 'ready' : ads.code ?? 'not-configured')}" ${ads.available ? '' : 'disabled aria-disabled="true"'}>Guarda il video</button>${ads.available ? '' : `<p class="quiet-copy" data-reward-video-note data-ads-state="${esc(ads.code ?? 'not-configured')}">${esc(ads.reason ?? 'Nessun video disponibile in questo momento.')}</p>`}`)}
     </div>
     <section class="reward-card is-neutral reward-history-card"><header class="reward-card-head"><span class="section-kicker">STORICO</span><h2>Che cosa hai ricevuto</h2></header>${rows}</section>
   </div>`;

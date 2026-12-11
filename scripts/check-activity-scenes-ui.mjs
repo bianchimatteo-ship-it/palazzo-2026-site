@@ -3,6 +3,9 @@
 // applied ONCE; «Simula» applies it with no scene; each room is drawn with three people with a full name and role; at 390 and 1440 px the stage is whole and nothing scrolls sideways.
 import assert from 'node:assert/strict';
 import { chromeAvailable, createCareerInPage, openCareer, withBrowser } from './lib/browser.mjs';
+import { COST_REVIEW } from '../src/data/simulation/career-rules.js';
+// the price of «Rete con associazioni» after the cost review of December 2026 (the store charges exactly this, once)
+const ASSOC_FUNDS = COST_REVIEW.associazioni.cost.funds;
 
 if (!chromeAvailable) { console.log('Scene delle attività nel browser saltate: Chrome non trovato.'); process.exit(0); }
 await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, errors, version }) => {
@@ -42,7 +45,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   await wait(() => evaluate('!document.querySelector(".scene")'), 15000);
   const done = await snap();
   assert.equal(done.scene, null); assert.equal(done.week, before.week, 'La settimana non è avanzata.'); assert.equal(done.date, before.date);
-  assert.equal(before.funds - done.funds, 250, 'Il costo di «Rete con associazioni» è applicato una volta sola (250).');
+  assert.equal(before.funds - done.funds, ASSOC_FUNDS, `Il costo di «Rete con associazioni» è applicato una volta sola (${ASSOC_FUNDS}).`);
 
   // ---- «Simula»: the same activity, no scene
   await evaluate(`location.hash = '#panoramica'; true`); await pause(900);

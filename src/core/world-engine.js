@@ -1,13 +1,13 @@
-import { jsonClone } from './json-clone.js?v=20261210-1';
-import { uniqueId } from './ids.js?v=20261210-1';
-import { identityOf } from './identity.js?v=20261210-1';
-import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261210-1';
-import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261210-1';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261210-1';
-import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261210-1';
-import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261210-1';
-import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261210-1';
-import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261210-1';
+import { jsonClone } from './json-clone.js?v=20261211-2';
+import { uniqueId } from './ids.js?v=20261211-2';
+import { identityOf } from './identity.js?v=20261211-2';
+import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261211-2';
+import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261211-2';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261211-2';
+import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261211-2';
+import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261211-2';
+import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261211-2';
+import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261211-2';
 export { houseEffect };
 
 // The political world: real parties whose poll figures, strategies, alliances and reactions are simulated.
@@ -573,23 +573,35 @@ function adPick(world, key, list) {
   h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; h = (h ^ (h >>> 16)) >>> 0;
   return list[Math.min(list.length - 1, Math.floor(h / 4294967296 * list.length))];
 }
+// Who gives the bonus on these rows: one force (or «Altri») that can give the whole amount, the one already chosen when it still can; when no single one can, the amount is shared among the
+// components with room above their minimum, largest first. null when the whole amount cannot be found: the transfer then waits (never applied in part, never consumed without being applied).
+function adPlan(world, results, amount, player, preferred, key) {
+  const donors = adDonors(results, amount, player, world);
+  if (donors.length) return [{ donorId: preferred && donors.includes(preferred) ? preferred : adPick(world, key, donors), amount }];
+  const listed = round2(results.reduce((sum, row) => sum + row.share, 0));
+  const room = [...results.filter(row => row.partyId !== player && world.parties.some(party => party.id === row.partyId && party.active)).map(row => ({ donorId: row.partyId, room: round2(row.share - AD_REWARD.minShare) })),
+    { donorId: 'altri', room: round2(100 - listed - AD_REWARD.minOthers) }].filter(item => item.room > 0).sort((a, b) => b.room - a.room || String(a.donorId).localeCompare(String(b.donorId)));
+  const plan = []; let left = amount;
+  for (const item of room) { if (left <= 1e-9) break; const take = round2(Math.min(left, item.room)); if (take > 0) { plan.push({ donorId: item.donorId, amount: take }); left = round2(left - take); } }
+  return left <= 1e-9 ? plan : null;
+}
+// A completed video always becomes a transfer (an id is paid once): with no party yet, or no room on the last poll, it is recorded and waits; it is applied to the next polls that can take it.
 export function addAdTransfer(input, { id }) {
   const world = copy(input);
   const player = playerParty(world);
   world.adTransfers ??= []; world.adClaims ??= [];
   if (!id) return { world: input, transfer: null, reason: 'senza-id' };
   if (world.adClaims.includes(id)) return { world: input, transfer: null, reason: 'duplicato' };
-  if (!player) return { world: input, transfer: null, reason: 'senza-partito' };
   const rows = latestPoll(world)?.results ?? [];
-  const donors = adDonors(rows, AD_REWARD.points, player.id, world);
-  const donorId = donors.length ? adPick(world, `${id}|${world.week}`, donors) : null;
-  const transfer = { id, partyId: player.id, donorId, amount: AD_REWARD.points, polls: AD_REWARD.polls, createdWeek: world.week };
+  const plan = player ? adPlan(world, rows, AD_REWARD.points, player.id, null, `${id}|${world.week}`) : null;
+  const donorId = plan?.length === 1 ? plan[0].donorId : null;
+  const transfer = { id, partyId: player?.id ?? null, donorId, amount: AD_REWARD.points, polls: AD_REWARD.polls, applied: 0, createdWeek: world.week, ...(player ? {} : { waiting: 'senza-partito' }) };
   world.adTransfers.push(transfer);
   world.adClaims = [...world.adClaims, id].slice(-AD_REWARD.keep);
   return { world, transfer: { ...transfer } };
 }
 // Applies every active transfer to the rows of the poll that is being published (the beneficiary follows the player's party if it changed; a donor that is gone, has merged or can no longer give is
-// replaced by another at random; with nobody able to give, the poll is published as it is and the transfer still counts one of its polls).
+// replaced; when no single component can give, the amount is shared). A poll counts for a transfer ONLY when the bonus was really added to it: with no party or no room the transfer waits.
 function applyAdTransfers(world, results, previous = null, reference = null) {
   const list = world.adTransfers ?? [];
   const applied = [];
@@ -597,19 +609,25 @@ function applyAdTransfers(world, results, previous = null, reference = null) {
   const player = world.playerPartyId ?? playerParty(world)?.id ?? null;
   const row = id => results.find(item => item.partyId === id);
   for (const transfer of list) {
-    const beneficiary = player ? row(player) : null;
-    if (beneficiary && player) {
-      const donors = adDonors(results, transfer.amount, player, world);
-      const donorId = transfer.donorId && donors.includes(transfer.donorId) ? transfer.donorId : donors.length ? adPick(world, `${transfer.id}|${world.week}|${world.polls?.length ?? 0}`, donors) : null;
-      if (donorId) {
-        beneficiary.share = round2(beneficiary.share + transfer.amount); if (Number.isFinite(beneficiary.delta)) beneficiary.delta = round2(beneficiary.delta + transfer.amount);
-        const donor = donorId === 'altri' ? null : row(donorId);
-        if (donor) { donor.share = round2(donor.share - transfer.amount); if (Number.isFinite(donor.delta)) donor.delta = round2(donor.delta - transfer.amount); }
-        transfer.donorId = donorId; transfer.partyId = player;
-        applied.push({ partyId: player, donorId: donor ? donorId : null, amount: transfer.amount });
-      }
+    // world.adHold (set by the store): the form of State has no free parties, so the poll of the player's party is not a real contest; the advantage waits like a player without a party
+    const beneficiary = player && !world.adHold ? row(player) : null;
+    const plan = beneficiary ? adPlan(world, results, transfer.amount, player, transfer.donorId, `${transfer.id}|${world.week}|${world.polls?.length ?? 0}`) : null;
+    if (!plan) {
+      transfer.waiting = world.adHold ? 'forma-di-stato' : beneficiary ? 'senza-spazio' : 'senza-partito';
+      transfer.waitingSince ??= world.week ?? 0;
+      // never blocked for ever: after maxWaitWeeks of waiting the advantage is closed (the page of the rewards says which and why)
+      if ((world.week ?? 0) - transfer.waitingSince >= AD_REWARD.maxWaitWeeks) { transfer.polls = 0; world.adExpired = [...(world.adExpired ?? []), { id: transfer.id, week: world.week ?? 0, reason: transfer.waiting, applied: transfer.applied ?? 0 }].slice(-20); }
+      continue;
     }
-    transfer.polls -= 1;
+    delete transfer.waitingSince;
+    beneficiary.share = round2(beneficiary.share + transfer.amount); if (Number.isFinite(beneficiary.delta)) beneficiary.delta = round2(beneficiary.delta + transfer.amount);
+    for (const part of plan) {
+      const donor = part.donorId === 'altri' ? null : row(part.donorId);
+      if (donor) { donor.share = round2(donor.share - part.amount); if (Number.isFinite(donor.delta)) donor.delta = round2(donor.delta - part.amount); }
+      applied.push({ partyId: player, donorId: donor ? part.donorId : null, amount: part.amount });
+    }
+    transfer.donorId = plan.length === 1 ? plan[0].donorId : transfer.donorId; transfer.partyId = player; delete transfer.waiting;
+    transfer.polls -= 1; transfer.applied = (transfer.applied ?? 0) + 1;
   }
   world.adTransfers = list.filter(item => item.polls > 0);
   // The change from the previous published poll is what the player reads: with the shift in either poll it is recomputed against the published figures (the same rounding as the reading).
@@ -618,6 +636,14 @@ function applyAdTransfers(world, results, previous = null, reference = null) {
     for (const row of results) { const was = previous.find(item => item.partyId === row.partyId)?.share; if (Number.isFinite(was) && (touched.has(row.partyId) || (reference && reference !== previous))) row.delta = touched.has(row.partyId) ? round2(row.share - was) : round1(row.share - was); }
   }
   return applied;
+}
+// The rewarded videos still working on the polls, for the page of the rewards: how many polls each still has, and why one waits.
+export function adTransfersView(world) {
+  return (world?.adTransfers ?? []).map(item => ({ id: item.id, amount: item.amount, pollsLeft: item.polls, applied: item.applied ?? (AD_REWARD.polls - item.polls), waiting: item.waiting ?? null, weeksLeft: item.waiting ? Math.max(0, AD_REWARD.maxWaitWeeks - ((world.week ?? 0) - (item.waitingSince ?? world.week ?? 0))) : null }));
+}
+// The advantages closed after waiting too long (the most recent first), for the page of the rewards.
+export function adExpiredView(world) {
+  return [...(world?.adExpired ?? [])].reverse();
 }
 // What a force stands for in the polls' segments: its agenda, or the priorities of its camp while it has none yet.
 function agendaOf(party) {

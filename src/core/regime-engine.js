@@ -4,8 +4,8 @@
 // is not taken is taken by the staff after a few weeks (the default option), so the game never stops. A form of State can change (a constitution is granted, a coup succeeds, the order
 // is restored, a referendum ends the Crown): every change is written in `transitions` and in the log. Nothing here is decoration: every meter moves the society, the stability of the
 // Government or the next episode.
-import { SCENARIOS, FORMS, REGIME_ROLES, defaultRegimeRole, regimeRoleCaps } from './game-modes.js?v=20261210-1';
-import { priceOf, priceProblem, priceText } from './price.js?v=20261210-1';
+import { SCENARIOS, FORMS, REGIME_ROLES, defaultRegimeRole, regimeRoleCaps } from './game-modes.js?v=20261211-2';
+import { priceOf, priceProblem, priceText } from './price.js?v=20261211-2';
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round = value => Math.round(value * 10) / 10;
@@ -237,6 +237,17 @@ export function advanceRegime(regime, { date, week, rand, society = {} } = {}) {
     } else if (next.republicanism > 74 && m().dissent > 52 && rand() < 0.1) { next = { ...next, pending: { kind: 'referendum', week } }; emit('Il movimento repubblicano chiede un referendum istituzionale.'); }
     else if (form === 'monarchia-assoluta' && m().dissent > 62 && rand() < 0.08) { next = { ...next, pending: { kind: 'costituzione', week } }; emit('La corte discute se concedere una Costituzione.'); }
     else if (week % 52 === 0 && rand() < 0.9) { next = withMeters({ ...next, head: { ...next.head, approval: clamp(next.head.approval + 2) } }, { legitimacy: 1.2 }); next = sceneOf(next, 'discorso', date, 'Il discorso del Sovrano alla Nazione'); emit('Il Sovrano pronuncia il discorso di fine anno alla Nazione.', next.lastScene); }
+  }
+  // ---- a plot against the Crown: in the absolute monarchy it is born from a disloyal army (as in the authoritarian forms); in both monarchies a plot already in motion (a starting
+  // situation, a Test Lab preset) is resolved after five weeks: the generals take power (junta, the Sovereign deposed, the heir out of the line) or fail (the Crown comes out stronger,
+  // and in the absolute monarchy harder). Before this a plot in a monarchy stayed «in corso» for ever.
+  if (monarchic(form) && !event && next.coup) {
+    if (form === 'monarchia-assoluta' && m().loyalty < 32 && next.coup.stage !== 'plotting' && rand() < 0.03) { next = { ...next, coup: { stage: 'plotting', week, support: 30 + rand() * 12, leader: `Generale ${pick(LEADERS, rand)}` } }; emit('Nell’esercito si parla di una congiura contro la Corona.'); }
+    else if (next.coup.stage === 'plotting' && week - (next.coup.week ?? week) >= 5 && !next.pending) {
+      const success = rand() * 100 < next.coup.support * (form === 'monarchia-assoluta' ? 0.6 : 0.45) + (100 - m().loyalty) * 0.3;
+      if (success) { const old = next.head; next = setForm({ ...next, head: { name: String(next.coup.leader ?? 'Generale').replace('Gen. ', ''), title: 'Capo della giunta', age: 55, health: 80, approval: 40 }, heir: null, coup: { stage: 'resolved', week, support: 0, leader: null }, phase: 'transizione', juntaSince: week }, 'giunta-militare', date, 'Colpo di Stato contro la Corona'); next = withMeters(next, { legitimacy: -14, stability: -10, loyalty: 8, repression: 12, dissent: 8 }); next = sceneOf(next, 'colpo-di-stato', date, `Colpo di Stato: ${old.name} è deposto`); emit(`Colpo di Stato contro la Corona: ${old.name} è deposto, governa una giunta militare.`, next.lastScene); fx = addFx(fx, { trust: -5, stability: -6, governmentCrisis: true }); }
+      else { next = withMeters({ ...next, coup: { stage: 'resolved', week, support: 0, leader: null } }, form === 'monarchia-assoluta' ? { loyalty: 6, repression: 10, resentment: 5, stability: 4 } : { legitimacy: 6, stability: 8, loyalty: 6 }); next = sceneOf(next, 'ripristino', date, 'La congiura contro la Corona è fallita'); emit(form === 'monarchia-assoluta' ? 'La congiura contro la Corona fallisce: arresti a corte e nell’esercito.' : 'La congiura fallisce: Corona, Parlamento e Governo restano al loro posto.', next.lastScene); }
+    }
   }
   // ---- authoritarian forms (also the junta)
   if (authoritarian(form) && !event) {

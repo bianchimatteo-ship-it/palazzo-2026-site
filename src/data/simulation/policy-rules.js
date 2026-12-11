@@ -2,7 +2,7 @@
 // All values are game mechanics (source: simulation); none of them describes a real statistic or a real law.
 
 // Macro-areas of the ISTAT territorial breakdown (real classification of the regions).
-import { EXTRA_TITLES } from './policy-titles.js?v=20261210-1';
+import { EXTRA_TITLES } from './policy-titles.js?v=20261211-2';
 export const MACRO_AREAS = Object.freeze({
   'nord-ovest': { label: 'Nord-ovest', regions: ['Piemonte', 'Valle d’Aosta', 'Lombardia', 'Liguria'] },
   'nord-est': { label: 'Nord-est', regions: ['Trentino-Alto Adige', 'Veneto', 'Friuli-Venezia Giulia', 'Emilia-Romagna'] },

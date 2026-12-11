@@ -1,6 +1,6 @@
 // The avatar of the player, drawn as one local SVG from the chosen traits: no library, no request, no remote image. The same renderer draws it in the wizard (live preview), in the profile, in the
 // headquarters and in the Parliament, so that the player is the same face everywhere. The input is always cleaned first (an unknown value falls back to the default).
-import { AVATAR_FIELDS, AVATAR_OPTIONS, PREMIUM_OPTIONS, SHAPE_FIELDS, avatarOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261210-1';
+import { AVATAR_FIELDS, AVATAR_OPTIONS, PREMIUM_OPTIONS, SHAPE_FIELDS, avatarOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261211-2';
 
 const colorOf = (field, id) => AVATAR_OPTIONS[field].find(item => item.id === id)?.color ?? '#888888';
 // A colour made lighter (amount > 0) or darker (amount < 0).
@@ -77,6 +77,10 @@ function outfitLayer(kind, uid) {
   if (kind === 'chiaro') return `${base}${lapels(c, '#f3eadb')}<path d="M50 90.4L60 104L70 90.4L66 88.6L60 95L54 88.6Z" fill="#cdd9e6"/>${tie('#6b4a2f')}${buttons([51, 69], [108, 116], '#8a6a43')}<path d="M44 106L44 124M76 106L76 124" stroke="${shade(c, -0.1)}" stroke-width=".8" opacity=".6"/>`;
   if (kind === 'giacca-presidenziale') return `${base}<path d="M49 91L60 104L71 91" stroke="${GOLD}" stroke-width="1.6" fill="none"/><path d="M52 91L60 100L68 91L66 88.8L60 94L54 88.8Z" fill="#f4efe4"/><path d="M16 105L31 95.6L35 100L20 110Z" fill="${GOLD}"/><path d="M104 105L89 95.6L85 100L100 110Z" fill="${GOLD}"/><path d="M19 106.6L31 99M101 106.6L89 99" stroke="${shade(GOLD, -0.35)}" stroke-width=".7"/>${buttons([49, 71], [106, 112, 118])}<path d="M60 104V124" stroke="${shade(c, 0.2)}" stroke-width=".8"/>`;
   if (kind === 'sartoriale') return `${base}<path d="M49 91L60 121L43 124L35 101Z" fill="#17120f"/><path d="M71 91L60 121L77 124L85 101Z" fill="#17120f"/><path d="M49 91L35 101M71 91L85 101" stroke="${shade(c, 0.25)}" stroke-width="1"/>${SHIRT}${buttons([60], [112], '#17120f')}<path d="M52 109L68 109" stroke="${shade(c, 0.15)}" stroke-width=".6" opacity=".6"/>`;
+  // the ceremonial outfits: the military full dress (red collar, gold buttons, epaulettes and two ribbons), the sovereign's mantle (crimson, ermine collar, gold chain), the court gown of a queen (ivory, blue sash of an order, brooch)
+  if (kind === 'alta-uniforme') return `${base}<path d="M50 90.4L60 101L70 90.4L66 88.6L60 94L54 88.6Z" fill="#a3262f"/><path d="M60 101V124" stroke="${shade(c, -0.35)}" stroke-width="1"/>${buttons([56, 64], [106, 112, 118])}<path d="M16 105L31 95.6L35 100L20 110Z" fill="${GOLD}"/><path d="M104 105L89 95.6L85 100L100 110Z" fill="${GOLD}"/><path d="M17 108L19 113M21 106L23 111M25 103.6L27 108.6M103 108L101 113M99 106L97 111M95 103.6L93 108.6" stroke="${GOLD}" stroke-width="1"/><rect x="68" y="104" width="5" height="3" fill="#2f6fb4"/><rect x="73.4" y="104" width="5" height="3" fill="#c23b32"/><rect x="68" y="107.4" width="5" height="3" fill="#2f9462"/><rect x="73.4" y="107.4" width="5" height="3" fill="${GOLD}"/>`;
+  if (kind === 'manto-sovrano') return `${base}${SHIRT}<path d="M12 112Q24 96 49 91L60 104L71 91Q96 96 108 112L108 118Q90 100 71 97L60 109L49 97Q30 100 12 118Z" fill="#f4efe4"/>${[[22, 108], [32, 101], [44, 97], [76, 97], [88, 101], [98, 108], [60, 108]].map(([x, y]) => `<path d="M${x} ${y - 1.6}L${x + 1} ${y + 1.6}L${x - 1} ${y + 1.6}Z" fill="#17181c"/>`).join('')}<path d="M44 104Q60 116 76 104" stroke="${GOLD}" stroke-width="1.6" fill="none" stroke-dasharray="2 1.2"/><circle cx="60" cy="113" r="2.6" fill="${GOLD}"/>`;
+  if (kind === 'abito-di-corte') return `<clipPath id="${uid}-bd"><path d="${BODY_PATH}"/></clipPath>${base}<path d="M49 91Q60 100 71 91" stroke="#cdbf9f" stroke-width="1.4" fill="none"/><g clip-path="url(#${uid}-bd)"><path d="M30 96L96 124L84 124L22 100Z" fill="#2b4f9a"/><path d="M30 96L96 124" stroke="#f4efe4" stroke-width=".8"/></g><circle cx="80" cy="114" r="3.2" fill="${GOLD}"/><circle cx="80" cy="114" r="1.4" fill="#c23b32"/><circle cx="60" cy="97" r="1.6" fill="#f4efe4" stroke="#cdbf9f" stroke-width=".5"/>`;
   return '';
 }
 function accessoryLayer(kind) {
@@ -173,10 +177,11 @@ export function avatarSvg(input, { size = 96, label = 'Avatar del tuo politico',
   const a = normalizeAvatar(input);
   const code = AVATAR_FIELDS.map(field => a[field]);
   const shapeCode = a.shape ? SHAPE_FIELDS.map(field => a.shape[field]).join(',') : '';
-  const premiumCode = [a.outfit, a.accessory, a.trousers, a.shoes, a.wrist, a.earring, a.piercing].map(value => value ?? '').join('.').replace(/^\.+$/, '').replace(/\.+$/, '');
+  const premiumCode = [a.outfit, a.accessory, a.trousers, a.shoes, a.wrist, a.earring, a.piercing, a.headwear].map(value => value ?? '').join('.').replace(/^\.+$/, '').replace(/\.+$/, '');
   const uid = `av${code.map(value => value.slice(0, 3)).join('')}${premiumCode.replace(/[^a-z]/g, '')}${shapeCode.replace(/[^0-9]/g, m => m === '-' ? 'n' : '')}${size}${focus ? 'f' : ''}`;
   const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
-  const view = crop ?? (focus ? '18 8 84 84' : '0 0 120 120');
+  // (a hat or a crown rises above the face: the focused crop moves up to keep it whole)
+  const view = crop ?? (focus ? (a.headwear && (preview || premiumItemAllowed('headwear', a.headwear)) ? '14 0 92 92' : '18 8 84 84') : '0 0 120 120');
   const parts = avatarParts(a, uid, { preview });
   return `<svg class="avatar-svg ${esc(className)}" xmlns="http://www.w3.org/2000/svg" viewBox="${view}" width="${size}" height="${size}" ${a11y} data-avatar="${esc(code.join('.'))}${shapeCode ? esc(`.${shapeCode}`) : ''}${premiumCode ? esc(`.${premiumCode}`) : ''}">`
     + parts.defs
@@ -193,7 +198,7 @@ export function avatarSvg(input, { size = 96, label = 'Avatar del tuo politico',
 export function avatarSignature(input) {
   const a = normalizeAvatar(input);
   const shapeCode = a.shape ? SHAPE_FIELDS.map(field => a.shape[field]).join(',') : '';
-  const premiumCode = [a.outfit, a.accessory, a.trousers, a.shoes, a.wrist, a.earring, a.piercing].map(value => value ?? '').join('.').replace(/^\.+$/, '').replace(/\.+$/, '');
+  const premiumCode = [a.outfit, a.accessory, a.trousers, a.shoes, a.wrist, a.earring, a.piercing, a.headwear].map(value => value ?? '').join('.').replace(/^\.+$/, '').replace(/\.+$/, '');
   return `${AVATAR_FIELDS.map(field => a[field]).join('.')}${shapeCode ? `.${shapeCode}` : ''}${premiumCode ? `.${premiumCode}` : ''}`;
 }
 // ---------- ears and face: earrings and piercings (core/avatar.js `earring`, `piercing`; the free ones are usable by everybody) ----------
@@ -303,6 +308,20 @@ export function wristSvg(a, x, { preview = false } = {}) {
   if (id === 'bracciale-tricolore') { const wd = (w - 1.2) / 3; return `<rect x="${x + 1}" y="${y - 3.6}" width="${w - .6}" height="7.2" rx="1.6" fill="#17181c"/>` + [['#2f9462', 0], ['#f3efe4', 1], ['#cf4a3a', 2]].map(([f, k]) => `<rect x="${(x + 1.6 + k * wd).toFixed(2)}" y="${y - 3}" width="${wd.toFixed(2)}" height="6" fill="${f}"/>`).join('') + Array.from({ length: 9 }, (_, k) => `<path d="M${x + 1.6 + k * 2} ${y - 3}L${x + 2.4 + k * 2} ${y + 3}" stroke="#000" stroke-width=".3" opacity=".22"/>`).join('') + `<circle cx="${x + w - 1.6}" cy="${y}" r="1.4" fill="#c9a24a" stroke="#8e6f26" stroke-width=".4"/>`; }
   return '';
 }
+// The headwear on the head (the units of the head: crown of the skull at y = 24, temples at x = 39 and 81): drawn over the hair and the glasses.
+export function headwearSvg(id) {
+  if (id === 'coppola') return `<path d="M38 37Q38 20 60 19Q81 20 82 33Z" fill="#6b5a45"/><path d="M56 33Q76 29 92 36Q78 41 58 38Z" fill="#54462f"/><path d="M40 33Q60 28 80 31" stroke="#857158" stroke-width="1" fill="none"/>`;
+  if (id === 'berretto-lana') return `<path d="M38 38Q37 13 60 13Q83 13 82 38Z" fill="#8a2f2f"/><rect x="37" y="31" width="46" height="8" rx="3" fill="#6f2323"/>${[44, 50, 56, 62, 68, 74].map(x => `<path d="M${x} 32V38" stroke="#5a1c1c" stroke-width=".8"/>`).join('')}<circle cx="60" cy="11" r="5" fill="#e8e2d0"/>`;
+  if (id === 'borsalino') return `<ellipse cx="60" cy="33" rx="29" ry="5.4" fill="#2e2826"/><path d="M44 32L46 15Q60 9 74 15L76 32Z" fill="#3a3330"/><path d="M53 12Q60 17 67 12" stroke="#2a2422" stroke-width="1.4" fill="none"/><rect x="44.6" y="26" width="30.8" height="5" fill="#141110"/>`;
+  if (id === 'cilindro') return `<ellipse cx="60" cy="33" rx="25" ry="4.6" fill="#0f0f11"/><rect x="46" y="4" width="28" height="29" rx="2" fill="#18181b"/><ellipse cx="60" cy="4.4" rx="14" ry="2.6" fill="#26262b"/><rect x="46" y="25" width="28" height="5" fill="#3a3d47"/>`;
+  if (id === 'cappellino') return `<ellipse cx="68" cy="27" rx="14" ry="4.4" fill="#1f3a63"/><rect x="55" y="19" width="26" height="8" rx="3" fill="#2b4f9a"/><ellipse cx="68" cy="19" rx="13" ry="3.6" fill="#3a63b4"/><path d="M80 20Q90 8 86 2" stroke="#e8e2d0" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+  if (id === 'berretto-ufficiale') return `<path d="M36 30Q38 16 60 15Q82 16 84 30L80 35H40Z" fill="#3b4a35"/><rect x="40" y="29" width="40" height="6" fill="#1f261c"/><path d="M40 29H80" stroke="${GOLD}" stroke-width="1"/><path d="M40 35Q60 43 80 35L79 38Q60 46 41 38Z" fill="#111214"/><circle cx="60" cy="23" r="3.6" fill="${GOLD}"/><path d="M57 23H63M60 20V26" stroke="#8e6f26" stroke-width=".8"/>`;
+  if (id === 'basco') return `<path d="M35 34Q34 17 62 16Q90 17 87 30Q80 37 35 37Z" fill="#7a1f2b"/><path d="M37 35Q60 31 86 32" stroke="#5a1520" stroke-width="2" fill="none"/><circle cx="46" cy="28" r="3.4" fill="${GOLD}"/>`;
+  if (id === 'feluca') return `<path d="M26 33Q60 2 94 33Q60 25 26 33Z" fill="#141416"/><path d="M26 33Q60 25 94 33" stroke="${GOLD}" stroke-width="1.4" fill="none"/><circle cx="60" cy="20" r="4.4" fill="#2f9462"/><circle cx="60" cy="20" r="3" fill="#f4efe4"/><circle cx="60" cy="20" r="1.6" fill="#cf4a3a"/>`;
+  if (id === 'diadema') return `<path d="M43 31Q60 19 77 31L75 34Q60 24 45 34Z" fill="${GOLD}" stroke="#8e6f26" stroke-width=".5"/><path d="M52 25L54 20L56 24M58 23L60 16L62 23M64 24L66 20L68 25" fill="${GOLD}" stroke="#8e6f26" stroke-width=".5"/><circle cx="60" cy="22" r="1.6" fill="#9fc3ff"/><circle cx="53.6" cy="25.6" r="1" fill="#f4efe4"/><circle cx="66.4" cy="25.6" r="1" fill="#f4efe4"/>`;
+  if (id === 'corona') return `<path d="M42 35V19L50 26L55 15L60 22L65 15L70 26L78 19V35Z" fill="${GOLD}" stroke="#8e6f26" stroke-width=".7"/><rect x="41" y="30" width="38" height="6" rx="1.4" fill="#c79f45" stroke="#8e6f26" stroke-width=".6"/><circle cx="50" cy="33" r="1.6" fill="#c23b32"/><circle cx="60" cy="33" r="1.8" fill="#2b4f9a"/><circle cx="70" cy="33" r="1.6" fill="#2f9462"/><path d="M60 22V9M56.5 12.5H63.5" stroke="${GOLD}" stroke-width="2"/>`;
+  return '';
+}
 // the front of the jacket below the bust (the torso of the stage): the lapels carry on, the pockets, the hem and what is special about each outfit
 export function torsoSvg(a, jacket, { preview = false } = {}) {
   const id = usable(a, 'outfit', preview) ? a.outfit : null;
@@ -322,6 +341,9 @@ export function torsoSvg(a, jacket, { preview = false } = {}) {
   if (id === 'diplomatico') return base + `<path d="M-18 -167L0 -112 18 -167Z" fill="#7a8190"/><path d="M-18 -167L0 -112 18 -167" stroke="#a2a9b8" stroke-width=".8" fill="none"/>` + vee(shade(jacket, -.4), 1.4) + dot(0, -146, '#d7dae2') + dot(0, -130, '#d7dae2') + flaps + `<path d="M26 -138Q34 -134 36 -142" stroke="#d9bb6a" stroke-width=".9" fill="none"/>` + hip;
   if (id === 'chiaro') return base + seam + vee(shade(jacket, -.2), 1.4) + dot(-12, -140, '#8a6a43') + dot(-12, -120, '#8a6a43') + `<path d="M-40 -126H-22M22 -126H40" stroke="${shade(jacket, -.25)}" stroke-width="2" stroke-linecap="round"/>` + hip;
   if (id === 'giacca-presidenziale') return base + seam + vee('#d9bb6a', 1.2) + [-152, -138, -124, -110].map(y => dot(-20, y) + dot(20, y)).join('') + `<path d="M-48 -167L-44 -104M48 -167L44 -104" stroke="#d9bb6a" stroke-width="1.1" opacity=".8"/>` + flaps + hip;
+  if (id === 'alta-uniforme') return base + `<path d="M0 -167V-106" stroke="${shade(jacket, -.4)}" stroke-width="1.2"/>` + [-156, -142, -128, -114].map(y => dot(-8, y) + dot(8, y)).join('') + `<path d="M-44 -108H44" stroke="#a3262f" stroke-width="4"/><path d="M-44 -110H44" stroke="#d9bb6a" stroke-width="1"/>` + `<rect x="18" y="-160" width="7" height="4" fill="#2f6fb4"/><rect x="25" y="-160" width="7" height="4" fill="#c23b32"/><rect x="18" y="-156" width="7" height="4" fill="#2f9462"/><rect x="25" y="-156" width="7" height="4" fill="#d9bb6a"/>`;
+  if (id === 'manto-sovrano') return base + `<path d="M-48 -167L-60 -96 60 -96 48 -167Z" fill="${jacket}" opacity=".96"/><path d="M-60 -96H60" stroke="#f4efe4" stroke-width="7"/>` + [-50, -30, -10, 10, 30, 50].map(x => `<path d="M${x} -98L${x + 1.4} -94L${x - 1.4} -94Z" fill="#17181c"/>`).join('') + `<path d="M-18 -167L0 -128 18 -167" fill="none" stroke="#d9bb6a" stroke-width="1.6"/>` + dot(0, -128);
+  if (id === 'abito-di-corte') return `<path d="M-48 -167L-44 -108Q-74 -40 -70 -6H70Q74 -40 44 -108L48 -167Z" fill="${jacket}"/><path d="M-44 -108H44" stroke="${shade(jacket, -.2)}" stroke-width="2"/><path d="M-30 -100Q-40 -50 -36 -8M0 -104V-8M30 -100Q40 -50 36 -8" stroke="${shade(jacket, -.12)}" stroke-width="1.2" fill="none" opacity=".7"/><path d="M-70 -8H70" stroke="#c9a24a" stroke-width="2"/><path d="M-46 -166L40 -100" stroke="#2b4f9a" stroke-width="9"/><path d="M-46 -166L40 -100" stroke="#f4efe4" stroke-width=".8" opacity=".8"/>` + dot(34, -108, '#d9bb6a');
   if (id === 'sartoriale') return base + `<path d="M-48 -167L-26 -110M48 -167L26 -110" stroke="#17120f" stroke-width="5"/><path d="M-18 -167L0 -126 18 -167" fill="none" stroke="#17120f" stroke-width="2"/>` + dot(0, -128, '#17120f') + flaps + hip;
   return base;
 }
@@ -357,6 +379,7 @@ export function avatarParts(input, uid, { expression = null, preview = false } =
     + `<g fill="${hair}">${front}</g>`
     + headItems(a, preview)
     + glasses(a.glasses, u)
+    + (usable(a, 'headwear', preview) ? headwearSvg(a.headwear) : '')
     + `${u ? '</g>' : ''}</g>`;
   return { defs, figure, avatar: a };
 }

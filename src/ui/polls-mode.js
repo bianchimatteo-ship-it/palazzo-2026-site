@@ -1,9 +1,9 @@
-import { campaignScope } from '../core/campaign-engine.js?v=20261210-1';
-import { allianceKind, allianceOf, isSurveyed, latestPoll, PRESENCE_LABELS, PRESENCE_RULES, presenceOverview, STRATEGIES } from '../core/world-engine.js?v=20261210-1';
-import { formatDate } from '../core/time.js?v=20261210-1';
-import { artTile, emblem, glyph, inkOn } from './visuals.js?v=20261210-1';
-import { distinctSeries, sparkline } from './charts.js?v=20261210-1';
-import { documentedProgramOf, programTexts } from '../data/party-program-values.js?v=20261210-1';
+import { campaignScope } from '../core/campaign-engine.js?v=20261211-2';
+import { allianceKind, allianceOf, isSurveyed, latestPoll, PRESENCE_LABELS, PRESENCE_RULES, presenceOverview, STRATEGIES } from '../core/world-engine.js?v=20261211-2';
+import { formatDate } from '../core/time.js?v=20261211-2';
+import { artTile, emblem, glyph, inkOn } from './visuals.js?v=20261211-2';
+import { distinctSeries, sparkline } from './charts.js?v=20261211-2';
+import { documentedProgramOf, programTexts } from '../data/party-program-values.js?v=20261211-2';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pctFormats = new Map();
@@ -637,4 +637,4 @@ export function renderBarometerPanel(state) {
 }
 
 // the tooltips of the charts live in chart-tips.js (loaded with the first screen); re-exported here for the pages and tests that import them from this module
-export { attachChartInteractions, hideChartTip, isChartTipVisible } from './chart-tips.js?v=20261210-1';
+export { attachChartInteractions, hideChartTip, isChartTipVisible } from './chart-tips.js?v=20261211-2';

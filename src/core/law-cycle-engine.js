@@ -2,8 +2,8 @@
 // the RESULTS: a verdict (it worked, it half worked, it did not) measured against what the country looked like on the day of the vote. On the way the decrees can stall and the administration can slow the
 // law down: the player (when the law is his or his Government's) can press the ministries, review the text or wait. Everything is simulated; the effect on trust and satisfaction is small and comes only at the end.
 // No multiplayer.
-import { priceOf, priceProblem, priceText } from './price.js?v=20261210-1';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261210-1';
+import { priceOf, priceProblem, priceText } from './price.js?v=20261211-2';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261211-2';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 

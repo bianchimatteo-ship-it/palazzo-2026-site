@@ -2,7 +2,7 @@
 // reads what happened (a law judged, a rival with a grudge, a regime that loses its footing, a government in crisis) and returns the effects on the OTHER systems
 // plus one line per chain («La legge X non ha funzionato → sondaggi del partito −0,5, stabilità del Governo −2»), kept in state.links so the player reads why a number
 // moved. Pure function of the state: no randomness, nothing hidden; the store applies the patch.
-import { INDICATORS } from '../data/simulation/society-rules.js?v=20261210-1';
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261211-2';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 const signed = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${String(Math.abs(round1(value))).replace('.', ',')}`;

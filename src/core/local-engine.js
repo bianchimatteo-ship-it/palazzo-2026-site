@@ -1,4 +1,4 @@
-import { identityOf } from './identity.js?v=20261210-1';
+import { identityOf } from './identity.js?v=20261211-2';
 // The institutions where a local or European career is played: the consiglio comunale with its giunta and mayor, the
 // consiglio regionale with its giunta and president, the European Parliament with its political groups. Each has
 // groups of majority and opposition, an executive that proposes acts (deliberations, regional laws, the budget; the
@@ -6,19 +6,19 @@ import { identityOf } from './identity.js?v=20261210-1';
 // deadline, votes with individual dissent, and a player who proposes, votes, negotiates or governs. A council that loses
 // its majority is dissolved and votes early. Everything is simulation; the European groups start from their real size
 // at the constitutive session of 2024 (europarl), then evolve in the game.
-import { uniqueId } from './ids.js?v=20261210-1';
-import { DATA_SOURCES } from '../data/schema.js?v=20261210-1';
-import { AREA_BY_ID, CAMP_PRIORITIES, INTENSITY } from '../data/simulation/policy-rules.js?v=20261210-1';
-import { regionShareOf } from './territory-share.js?v=20261210-1';
-import { ACT_TYPES, AREA_BREADTH, AREA_LEANS, CITY_INDICATORS, CITY_SHARE_OF_REGION, PROVINCE_SHARE_OF_REGION, actTitle, actTypeOf, legalNumber, naturalType, neededYes, regionalWeights, proposableTypes, serviceIndicatorOf, serviceIndicatorsOf, typeFitsArea } from '../data/simulation/local-acts.js?v=20261210-1';
-import { activeWorks, advanceWorks, applyWorkActivity, availableWorkTypes, cofinRequest, emptyWorksRecord, executiveWorkChoice, planWork, startWork, workGap, worksOf } from './local-works-engine.js?v=20261210-1';
-import { WORK_RULES } from '../data/simulation/local-works.js?v=20261210-1';
-import { DELEGA_RULES, PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261210-1';
-import { cohesiveShare } from './parliament-engine.js?v=20261210-1';
-import { groupLine, seededRandom, splitGroupVote } from './vote-engine.js?v=20261210-1';
-import { advanceDays } from './time.js?v=20261210-1';
-import { INCUMBENCY_RULES } from '../data/simulation/campaign-rules.js?v=20261210-1';
-import { lifeWeek, objectiveScore, startLife } from './local-life-engine.js?v=20261210-1';
+import { uniqueId } from './ids.js?v=20261211-2';
+import { DATA_SOURCES } from '../data/schema.js?v=20261211-2';
+import { AREA_BY_ID, CAMP_PRIORITIES, INTENSITY } from '../data/simulation/policy-rules.js?v=20261211-2';
+import { regionShareOf } from './territory-share.js?v=20261211-2';
+import { ACT_TYPES, AREA_BREADTH, AREA_LEANS, CITY_INDICATORS, CITY_SHARE_OF_REGION, PROVINCE_SHARE_OF_REGION, actTitle, actTypeOf, legalNumber, naturalType, neededYes, regionalWeights, proposableTypes, serviceIndicatorOf, serviceIndicatorsOf, typeFitsArea } from '../data/simulation/local-acts.js?v=20261211-2';
+import { activeWorks, advanceWorks, applyWorkActivity, availableWorkTypes, cofinRequest, emptyWorksRecord, executiveWorkChoice, planWork, startWork, workGap, worksOf } from './local-works-engine.js?v=20261211-2';
+import { WORK_RULES } from '../data/simulation/local-works.js?v=20261211-2';
+import { DELEGA_RULES, PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261211-2';
+import { cohesiveShare } from './parliament-engine.js?v=20261211-2';
+import { groupLine, seededRandom, splitGroupVote } from './vote-engine.js?v=20261211-2';
+import { advanceDays } from './time.js?v=20261211-2';
+import { INCUMBENCY_RULES } from '../data/simulation/campaign-rules.js?v=20261211-2';
+import { lifeWeek, objectiveScore, startLife } from './local-life-engine.js?v=20261211-2';
 
 const SIM = DATA_SOURCES.SIMULATION;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));

@@ -2,7 +2,7 @@
 // and falls with rest; neglected family and exhausted health cost reputation and influence week after week; life events arrive (a birth, a relative who is ill, an anniversary, a health scare) and ask for a
 // choice. Time for the family costs days of the week. It is OFF by default, can be switched on and off at any time, changes nothing while off, is saved with the career and never touches the real persons: it is
 // all simulated. No multiplayer.
-import { priceText } from './price.js?v=20261210-1';
+import { priceText } from './price.js?v=20261211-2';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 

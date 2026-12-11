@@ -151,3 +151,41 @@ Movimento (gerarchia: leggero e veloce nell'interfaccia, articolato negli eventi
 - **Interfaccia** (`src/ui/motion-kit.js`, un solo modulo, nessun duplicato): anelli che si riempiono, numeri che contano, barre che crescono, una volta per pagina e settimana, ~0,7 s; entrate dei pannelli con l'animazione `rise` già esistente; feedback alla pressione dei pulsanti; barre della bilancia e radar con animazione CSS. Solo con «Animazioni dell'interfaccia: Complete»; con «Ridotte», «Disattivate» o `prefers-reduced-motion` non si muove nulla e il markup ha già i valori finali. Verificato da `check:ui-motion` (parziale a metà, valori esatti alla fine, nessun frame residuo, cambio pagina, i tre modi). Nota: il valore predefinito di «Animazioni dell'interfaccia» nel gioco è **Disattivate**, già prima di questo ciclo: l'utente deve attivare «Complete».
 - **Scene** (esistenti, riusate): comizi, proteste, dibattiti, conferenze stampa, votazioni in Aula, crisi di Governo, notte elettorale; **nuove** per l'Alternativa: incoronazione, successione, discorso dal balcone, colpo di Stato, ripristino dell'ordine, transizione (Director Mode e pulsante «Rivedi la scena»). Per le nuove meccaniche civiche il pulsante «Anteprima della scena» apre le scene di protesta o dibattito esistenti.
 - **Non fatto:** transizioni animate tra pagine oltre a `rise`; animazioni di sondaggi/elezioni/risultati oltre a quelle già presenti (notte elettorale) e agli anelli/numeri animati; nessuna scena dedicata al livello civico (si riusano modelli esistenti).
+
+## Sesto ciclo (11 dicembre 2026): «Final Consolidation & Quality Master Pass»
+
+| Area | Stato | Verifica |
+|---|---|---|
+| Video premiati | Completato: idempotenza, trasferimenti in attesa mai consumati senza accredito, offerta solo dove applicabile (non in monarchia assoluta/dittatura/senza partito), chiusura dopo 26 settimane d’attesa | `check-rewards`, `check-rewards-page`, `check-ads-states` |
+| Promesse territoriali | Completato: registro con id stabili | `check-promise-registry` |
+| Forme di Stato | Completato: niente candidature senza elezioni libere; fascia in alto e Ordinamento coerenti con la forma | `check-start-situations`, Chrome 1280/390 |
+| Wizard | Completato: data (preset, controllo date impossibili), scenario, dieci situazioni, riepilogo | `qa-wizard-alt`, `qa-wizard-steps`, `check-new-game-flow` |
+| Avatar | Completato: 10 copricapi, 3 abiti cerimoniali, compatibilità dei vecchi avatar, premium solo nei pacchetti esistenti | `check-avatar`, `check-billing-client`, Chrome |
+| Scene e cinematiche | Completato: protagonisti con avatar, nome, titolo, luogo, gesti; colpo di Stato e transizione; movimento ridotto rispettato | `check-country-scenes`, `check-scene-identity`, `check-stage-ui` |
+| Restyling | Completato per Governo, Persone e liste, Vita personale, Attuazione, Ordinamento, Test Lab; barre «adesso» compatte su telefono | Chrome 320–1440, `check-government-layout`, `check-test-lab-ui` |
+| Grafici | Osservatorio: «Intenzioni e risultati»; Governo: ministeri per partito; barre «adesso» con grafico nelle sezioni principali | Chrome, prova con dati di carriera reali |
+| Bilanciamento | Report 1/5/10/20 anni; nessun parametro cambiato | vedi sotto |
+| FR/ES/RU | Pipeline locale; FR 5.470, ES 5.470, RU 5.108 su 30.779; non abilitate; riprendere da FR/ES `batch-0049`, RU `batch-0046` | `check-i18n-coverage` |
+
+**Bilanciamento — segnali con la loro causa (nessuna modifica senza prova prima/dopo):**
+- *Notorietà satura e reputazione in calo nel giocatore attivo* (12–23 dopo 5–10 anni contro 53–64 del passivo). Misurato su un anno attivo (stesso seme): le attività non tolgono mai reputazione negli effetti nominali; la perdita viene dai rischi espliciti ripetuti ogni settimana — talk show −36 in un anno (rischio 30 % × −3, nessun guadagno di reputazione), diretta con domande −10,5, social −5,4, visita in azienda −5 — mentre la notorietà è già a 100 dal primo anno e i talk non danno più nulla. Proposta (da validare con prima/dopo sugli stessi semi): rendimento decrescente della notorietà oltre 90 o un guadagno di reputazione nei talk riusciti.
+- *Il passivo progredisce comunque* (sindaco o consigliere regionale a 20 anni, 15 «vittorie» su 20): il conteggio include gli obiettivi minimi raggiunti, non solo i mandati; da leggere con la colonna dei mandati personali prima di intervenire.
+
+**Report completo a 20 anni** (`node scripts/report-consensus-balance.mjs --years 20`, 11 carriere × passivo/attivo, valori misurati anche a 0, 1, 5 e 10 anni; quota del partito %, popolarità, reputazione, fiducia del Paese):
+
+| Carriera | Passivo quota/pop./rep./fid. | Attivo quota/pop./rep./fid. |
+|---|---|---|
+| Comunale | 9,4 / 61 / 61 / 40 | 11 / 74 / 23 / 45 |
+| Provinciale | 9,5 / 62 / 53 / 51 | 14,2 / 74 / 35 / 53 |
+| Regionale | 8 / 58 / 25 / 41 | 11,9 / 78 / 30 / 47 |
+| Deputato | 3,3 / 63 / 13 / 48 | 13,1 / 79 / 33 / 48 |
+| Senatore | 3,6 / 42 / 48 / 53 | 13 / 76 / 15 / 50 |
+| Europeo | 5,1 / 59 / 61 / 42 | 16,1 / 77 / 18 / 46 |
+| Monarchia costituzionale (sovrano) | 6,9 / 59 / 60 / 62 | 20,6 / 78 / 29 / 62 |
+| Monarchia assoluta (sovrano) | 5,6 / 66 / 57 / 6 | 9,3 / 80 / 15 / 5 |
+| Dittatura (oppositore) | 5,8 / 66 / 27 / 11 | 11,4 / 77 / 22 / 7 |
+| Regime autoritario (dirigente) | 6 / 59 / 48 / 79 | 13,4 / 76 / 16 / 87 |
+| Crisi di regime (capo dello Stato) | 4,3 / 66 / 36 / 11 | 11 / 74 / 15 / 14 |
+
+Letture, senza modifiche ai parametri: (1) giocare paga in quota e popolarità in tutte le carriere e forme; (2) la reputazione dell’attivo scende ovunque (15–35) per i rischi delle attività mediatiche ripetute — stesso segnale e stessa proposta del punto sopra, da validare prima/dopo; (3) sotto monarchia assoluta, dittatura e crisi di regime la fiducia del Paese crolla (5–14) a prescindere dal giocatore: è l’effetto voluto delle forme senza libertà, ma va osservato perché nessuna azione del giocatore la riporta su; (4) il regime autoritario tiene la fiducia alta (79–87), coerente con la propaganda del modello. Nessun parametro cambiato in questo ciclo.
+- *Azioni deboli nelle Politiche* (`check-poll-election-consistency`, 100 simulazioni per tipo): la campagna attiva sposta la proiezione nazionale di +0,13 punti (14 coppie su 24 positive) e il voto di −0,26; nelle comunali/regionali/europee +0,3/+1,6. Proposta da validare con prima/dopo sugli stessi semi: peso delle attività di campagna nelle liste nazionali proporzionale alla notorietà del candidato.

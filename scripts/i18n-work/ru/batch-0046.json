@@ -1,0 +1,482 @@
+[
+ {
+  "it": "Questa azione non è disponibile nella fase corrente.",
+  "en": "This action is not available in the current phase."
+ },
+ {
+  "it": "Un ministro del gruppo in carica a quel dicastero entro la scadenza.",
+  "en": "A minister of the group in office at that department by the deadline."
+ },
+ {
+  "it": "Un provvedimento della maggioranza su {}",
+  "en": "A measure of the majority on {}"
+ },
+ {
+  "it": "Un vertice ogni tre settimane al massimo: gli alleati non tornano al tavolo così presto.",
+  "en": "One summit every three weeks at most: the allies do not come back to the table so soon."
+ },
+ {
+  "it": "Una concessione ogni dodici settimane per alleato: l’ultima è ancora in corso.",
+  "en": "One concession every twelve weeks per ally: the last is still in progress."
+ },
+ {
+  "it": "Una linea rossa non si ridimensiona: la si accetta o la si respinge.",
+  "en": "A red line is not scaled down: it is accepted or rejected."
+ },
+ {
+  "it": "Una revisione della spesa ogni {} settimane: ancora {}.",
+  "en": "A spending review every {} weeks: {} still to go."
+ },
+ {
+  "it": "Vertice di maggioranza: gli alleati firmano un documento comune.",
+  "en": "Majority summit: the allies sign a joint document."
+ },
+ {
+  "it": "accise più alte, che rifiuta",
+  "en": "higher excise duties, which it refuses"
+ },
+ {
+  "it": "cambiare la copertura ({} invece di {})",
+  "en": "change the coverage ({} instead of {})"
+ },
+ {
+  "it": "esce dalla maggioranza dopo una richiesta ignorata",
+  "en": "leaves the majority after an ignored request"
+ },
+ {
+  "it": "estendere la misura a tutto il Paese",
+  "en": "extend the measure to the whole country"
+ },
+ {
+  "it": "il governo non ottiene la fiducia",
+  "en": "the government does not obtain confidence"
+ },
+ {
+  "it": "il governo è finito",
+  "en": "the government is over"
+ },
+ {
+  "it": "il ministero {}",
+  "en": "the ministry of {}"
+ },
+ {
+  "it": "la fase degli emendamenti",
+  "en": "the amendment phase"
+ },
+ {
+  "it": "la legge di bilancio",
+  "en": "the budget law"
+ },
+ {
+  "it": "la presentazione",
+  "en": "the presentation"
+ },
+ {
+  "it": "la trasmissione",
+  "en": "the broadcast"
+ },
+ {
+  "it": "nessuna questione di suo interesse",
+  "en": "no issue of interest to it"
+ },
+ {
+  "it": "più risorse per {}",
+  "en": "more resources for {}"
+ },
+ {
+  "it": "più spesa per {}, che non gradisce",
+  "en": "more spending on {}, which it dislikes"
+ },
+ {
+  "it": "più tasse, che rifiuta",
+  "en": "more taxes, which it refuses"
+ },
+ {
+  "it": "ridurre la portata della misura",
+  "en": "reduce the scope of the measure"
+ },
+ {
+  "it": "ritira il sostegno al governo",
+  "en": "withdraws support from the government"
+ },
+ {
+  "it": "un altro governo",
+  "en": "another government"
+ },
+ {
+  "it": "un provvedimento su {}",
+  "en": "a measure on {}"
+ },
+ {
+  "it": "un testo più prudente",
+  "en": "a more cautious text"
+ },
+ {
+  "it": "voci di spesa riviste",
+  "en": "spending items revised"
+ },
+ {
+  "it": "{} chiede {} entro il {}, altrimenti rimette in discussione il sostegno.",
+  "en": "{} asks for {} by {}, otherwise it puts its support back in question."
+ },
+ {
+  "it": "{} entra nella maggioranza con un sostegno esterno al governo (simulazione).",
+  "en": "{} joins the majority with external support to the government (simulation)."
+ },
+ {
+  "it": "{} esce dalla maggioranza: il governo deve verificare la fiducia.",
+  "en": "{} leaves the majority: the government must verify confidence."
+ },
+ {
+  "it": "{} rifiuta di trattare: i rapporti sono troppo tesi.",
+  "en": "{} refuses to negotiate: relations are too tense."
+ },
+ {
+  "it": "{} risorse per {}, una sua priorità",
+  "en": "{} resources for {}, one of its priorities"
+ },
+ {
+  "it": "{} ritira il sostegno esterno al governo.",
+  "en": "{} withdraws external support from the government."
+ },
+ {
+  "it": "{} {}: il governo deve verificare la fiducia.",
+  "en": "{} {}: the government must verify confidence."
+ },
+ {
+  "it": "{}: avvio dello scenario parlamentare con {}.",
+  "en": "{}: start of the parliamentary scenario with {}."
+ },
+ {
+  "it": "{}: la maggioranza non ha più i numeri {} e il governo deve verificare la fiducia.",
+  "en": "{}: the majority no longer has the numbers {} and the government must verify confidence."
+ },
+ {
+  "it": "{}: mandato avviato con {} nello scenario.",
+  "en": "{}: mandate started with {} in the scenario."
+ },
+ {
+  "it": "{}: mandato ottenuto nello scenario. Scegli il gruppo di riferimento.",
+  "en": "{}: mandate obtained in the scenario. Choose the reference group."
+ },
+ {
+  "it": "{}: seggio confermato, il mandato prosegue nello scenario.",
+  "en": "{}: seat confirmed, the mandate continues in the scenario."
+ },
+ {
+  "it": "{}: {}. Le proposte ancora in esame decadono.",
+  "en": "{}: {}. Proposals still under examination lapse."
+ },
+ {
+  "it": "È il tuo governo: la fiducia la chiedi tu.",
+  "en": "It is your government: you are the one who asks for confidence."
+ },
+ {
+  "it": "“{}” è stata assegnata alla commissione.",
+  "en": "“{}” was assigned to the committee."
+ },
+ {
+  "it": "Accetti la fusione con {}",
+  "en": "You accept the merger with {}"
+ },
+ {
+  "it": "Accordo con {}: {}",
+  "en": "Agreement with {}: {}"
+ },
+ {
+  "it": "Accordo non più in vigore.",
+  "en": "Agreement no longer in force."
+ },
+ {
+  "it": "Accordo: {}% dei posti sicuri a {}",
+  "en": "Agreement: {}% of the safe seats to {}"
+ },
+ {
+  "it": "Appoggi la mozione comune: le due aree sommano i delegati",
+  "en": "You back the joint motion: the two areas add up their delegates"
+ },
+ {
+  "it": "Avviato il piano di ricostruzione: {}",
+  "en": "Rebuilding plan started: {}"
+ },
+ {
+  "it": "Campagna in {}: {} pesa di più tra i delegati della federazione",
+  "en": "Campaign in {}: {} weighs more among the federation's delegates"
+ },
+ {
+  "it": "Candidatura promessa al responsabile di {} e mai arrivata",
+  "en": "Candidacy promised to the head of {} and never delivered"
+ },
+ {
+  "it": "Candidatura promessa al responsabile di {}: nelle liste",
+  "en": "Candidacy promised to the head of {}: on the lists"
+ },
+ {
+  "it": "Congresso al fotofinish: lo scontro interno resta acceso",
+  "en": "Photo-finish congress: the internal clash stays hot"
+ },
+ {
+  "it": "Depositi la mozione: il testo è debole, non porta delegati e le altre aree si irrigidiscono",
+  "en": "You file the motion: the text is weak, brings no delegates and the other areas harden"
+ },
+ {
+  "it": "Depositi la mozione: {} guadagna circa {}% dei delegati",
+  "en": "You file the motion: {} gains about {}% of the delegates"
+ },
+ {
+  "it": "Dirigente non disponibile.",
+  "en": "Official not available."
+ },
+ {
+  "it": "Fondi non versati a {}: cassa vuota",
+  "en": "Funds not paid to {}: cash empty"
+ },
+ {
+  "it": "Giro delle federazioni: {} arriva al congresso più preparata",
+  "en": "Tour of the federations: {} arrives at the congress better prepared"
+ },
+ {
+  "it": "Gli assicuri il tuo sostegno nelle selezioni: il dirigente lo ricorderà",
+  "en": "You assure them your support in the selections: the official will remember it"
+ },
+ {
+  "it": "Hai già depositato la tua mozione.",
+  "en": "You have already filed your motion."
+ },
+ {
+  "it": "Hai già un’intesa con tutte le altre aree.",
+  "en": "You already have an understanding with all the other areas."
+ },
+ {
+  "it": "Hai già un’intesa con {}.",
+  "en": "You already have an understanding with {}."
+ },
+ {
+  "it": "Hai sostenuto {}: ha vinto.",
+  "en": "You backed {}: they won."
+ },
+ {
+  "it": "Hai sostenuto {}: non ha vinto.",
+  "en": "You backed {}: they did not win."
+ },
+ {
+  "it": "Il comitato ha già un dirigente: puoi incontrarlo o sostituirlo.",
+  "en": "The committee already has an official: you can meet them or replace them."
+ },
+ {
+  "it": "Il dirigente del comitato di {} vuole decidere da solo su sede, volontari e candidati locali. Dargli mano libera rafforza la lealtà ma la coesione ne soffre.",
+  "en": "The head of the committee of {} wants to decide alone on the office, volunteers and local candidates. Giving them a free hand strengthens loyalty but cohesion suffers."
+ },
+ {
+  "it": "Il dirigente di {} ha lasciato il partito",
+  "en": "The head of {} has left the party"
+ },
+ {
+  "it": "Il giro delle federazioni ha fatto rumore: il vantaggio è dimezzato.",
+  "en": "The tour of the federations made noise: the advantage is halved."
+ },
+ {
+  "it": "Il giro delle federazioni per questo congresso è già stato fatto.",
+  "en": "The tour of the federations for this congress has already been done."
+ },
+ {
+  "it": "In {} la mossa è vista come un’invasione: il vantaggio si dimezza e il responsabile del comitato perde fiducia in te",
+  "en": "In {} the move is seen as an invasion: the advantage is halved and the committee head loses trust in you"
+ },
+ {
+  "it": "La mozione del segretario in pectore è debole: nessuno la prende sul serio.",
+  "en": "The motion of the secretary-designate is weak: nobody takes it seriously."
+ },
+ {
+  "it": "La trasferta ha fatto rumore: {} si sente scavalcata",
+  "en": "The trip made noise: {} feels bypassed"
+ },
+ {
+  "it": "La tua area ha già un’alleanza.",
+  "en": "Your area already has an alliance."
+ },
+ {
+  "it": "La tua linea perde: vince {}",
+  "en": "Your line loses: {} wins"
+ },
+ {
+  "it": "La tua linea vince con il {}% dei delegati.",
+  "en": "Your line wins with {}% of the delegates."
+ },
+ {
+  "it": "La tua linea vince il congresso",
+  "en": "Your line wins the congress"
+ },
+ {
+  "it": "La tua segreteria",
+  "en": "Your secretariat"
+ },
+ {
+  "it": "Linea vincente: {} con il {}% dei delegati",
+  "en": "Winning line: {} with {}% of the delegates"
+ },
+ {
+  "it": "Liste: il responsabile di {} è candidato, come promesso",
+  "en": "Lists: the head of {} is a candidate, as promised"
+ },
+ {
+  "it": "Liste: il {}% dei posti sicuri va a {}",
+  "en": "Lists: {}% of the safe seats go to {}"
+ },
+ {
+  "it": "L’accordo «{}» scade tra {} settimane. {} chiede di rinnovarlo{}. Senza rinnovo, l’area perde ciò che ha ottenuto.",
+  "en": "The agreement «{}» expires in {} weeks. {} asks to renew it{}. Without renewal, the area loses what it obtained."
+ },
+ {
+  "it": "L’area ha già un’alleanza: non resta altro da tessere per ora.",
+  "en": "The area already has an alliance: nothing more to weave for now."
+ },
+ {
+  "it": "L’hai già fatto per questo congresso.",
+  "en": "You have already done it for this congress."
+ },
+ {
+  "it": "Mano libera sul territorio: più lealtà, meno disciplina",
+  "en": "Free hand in the territory: more loyalty, less discipline"
+ },
+ {
+  "it": "Margine sul secondo: {} punti",
+  "en": "Margin over the second: {} points"
+ },
+ {
+  "it": "Mezzi a un comitato",
+  "en": "Resources for a committee"
+ },
+ {
+  "it": "Nasce una nuova area interna: {}",
+  "en": "A new internal area is born: {}"
+ },
+ {
+  "it": "Nasce una nuova area interna: {} ({}%)",
+  "en": "A new internal area is born: {} ({}%)"
+ },
+ {
+  "it": "Piano di ricostruzione non riconosciuto.",
+  "en": "Rebuilding plan not recognised."
+ },
+ {
+  "it": "Piano di ricostruzione: {}",
+  "en": "Rebuilding plan: {}"
+ },
+ {
+  "it": "Promessa di candidatura: il dirigente la ricorderà",
+  "en": "Promise of candidacy: the official will remember it"
+ },
+ {
+  "it": "Proposta di fusione da {}",
+  "en": "Merger proposal from {}"
+ },
+ {
+  "it": "Questo comitato lo guidi già tu.",
+  "en": "You already lead this committee."
+ },
+ {
+  "it": "Reclutato un dirigente per {}",
+  "en": "An official recruited for {}"
+ },
+ {
+  "it": "Ricostruzione del partito conclusa: {}",
+  "en": "Party rebuilding concluded: {}"
+ },
+ {
+  "it": "Scegli un comitato attivo.",
+  "en": "Choose an active committee."
+ },
+ {
+  "it": "Sottoscrizioni della ricostruzione",
+  "en": "Rebuilding subscriptions"
+ },
+ {
+  "it": "Tesoreria vuota: i fondi a {} non arrivano",
+  "en": "Treasury empty: funds to {} do not arrive"
+ },
+ {
+  "it": "Tessere in blocco a {}: il caso finisce sui giornali",
+  "en": "Block memberships to {}: the case ends up in the papers"
+ },
+ {
+  "it": "Tregua: lo scontro si raffredda",
+  "en": "Truce: the clash cools"
+ },
+ {
+  "it": "Un congresso al fotofinish: {} contro il resto",
+  "en": "A photo-finish congress: {} against the rest"
+ },
+ {
+  "it": "Un piano di ricostruzione è già in corso.",
+  "en": "A rebuilding plan is already under way."
+ },
+ {
+  "it": "appoggia la mozione comune",
+  "en": "backs the joint motion"
+ },
+ {
+  "it": "fondi il partito con {}",
+  "en": "merge the party with {}"
+ },
+ {
+  "it": "mano libera sul territorio",
+  "en": "free hand in the territory"
+ },
+ {
+  "it": "promettigli il tuo sostegno",
+  "en": "promise them your support"
+ },
+ {
+  "it": "promettigli una candidatura",
+  "en": "promise them a candidacy"
+ },
+ {
+  "it": "rinnova per {} settimane",
+  "en": "renew for {} weeks"
+ },
+ {
+  "it": "schierati con {}",
+  "en": "side with {}"
+ },
+ {
+  "it": "tregua di quattro mesi",
+  "en": "four-month truce"
+ },
+ {
+  "it": "un seggio in più negli organi",
+  "en": "one more seat on the bodies"
+ },
+ {
+  "it": "{} ({} % nei sondaggi, rapporti {}) propone di unire liste e organizzazione con {}. Gli iscritti, i comitati e la cassa si sommano; ma la nuova area cambia gli equilibri e la coesione ne risente.",
+  "en": "{} ({} % in the polls, relations {}) proposes to merge lists and organisation with {}. Members, committees and cash add up; but the new area changes the balance and cohesion suffers."
+ },
+ {
+  "it": "{} abbassa la pretesa: {}% dei posti sicuri al posto del {}%.",
+  "en": "{} lowers its demand: {}% of the safe seats instead of {}%."
+ },
+ {
+  "it": "{} chiede fondi per le sue federazioni",
+  "en": "{} asks for funds for its federations"
+ },
+ {
+  "it": "{} chiede un seggio in più negli organi",
+  "en": "{} asks for one more seat on the bodies"
+ },
+ {
+  "it": "{} chiede un tema nel programma",
+  "en": "{} asks for a theme in the programme"
+ },
+ {
+  "it": "{} e {} arrivano al congresso con un’intesa già pronta.",
+  "en": "{} and {} arrive at the congress with an understanding already prepared."
+ },
+ {
+  "it": "{} e {} presentano una mozione comune contro {}.",
+  "en": "{} and {} file a joint motion against {}."
+ },
+ {
+  "it": "{} e {} si accordano: corrono insieme.",
+  "en": "{} and {} agree: they run together."
+ }
+]

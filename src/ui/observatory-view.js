@@ -4,21 +4,21 @@
 // of the campaign (renderCampaignObservatory): what `campaignObservatory()` reads from a valid campaign, and nothing when there is none.
 // Everything here is read from what the game has saved (the world, its observatory, the campaign) and measures the simulation: no number on these
 // pages gives a bonus, and the real parties stay real (their candidates, voters and readings are simulated, source: simulation).
-import { latestPoll, observatoryReport } from '../core/world-engine.js?v=20261210-1';
-import { campaignObservatory } from '../core/campaign-engine.js?v=20261210-1';
-import { coalitionScenario } from '../core/poll-observatory.js?v=20261210-1';
-import { POLL_EXTENSIONS } from '../data/simulation/polling-rules.js?v=20261210-1';
-import { observatorySociety } from '../core/society-engine.js?v=20261210-1';
-import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261210-1';
-import { formatDate } from '../core/time.js?v=20261210-1';
-import { lineChart, SERIES } from './charts.js?v=20261210-1';
-import { emblem, glyph, partyMarkText } from './visuals.js?v=20261210-1';
-import { arrow, bar, card, empty, esc, kpi, num, table } from './sections-kit.js?v=20261210-1';
-import { alliancesList, alliancesOverview, barometer, pollAdOffer, myCoalitionPanel, chronicle, dataTable, forcesGrid, partyIndex, pct, pollPanel, presencePanel, shortDate, signed, strategyList } from './polls-mode.js?v=20261210-1';
-import { heatmap, italyMap, MACRO_AREAS, partyBars, provenance, regionAbbreviation, regionBars, regionsOfArea, TERRITORY_MEASURES } from './territory-charts.js?v=20261210-1';
-import { forceRegionalVote2022 } from '../core/regional-vote.js?v=20261210-1';
-import { STATUS_TEXT as PROGRAM_STATUS } from '../data/party-programs.js?v=20261210-1'; void PROGRAM_STATUS;
-import { provenance as programProvenance } from './program-provenance.js?v=20261210-1'; void programProvenance;   // the texts of the programmes (summaries, documents): loaded with the alliances page, registered for the panels of polls-mode.js
+import { latestPoll, observatoryReport } from '../core/world-engine.js?v=20261211-2';
+import { campaignObservatory } from '../core/campaign-engine.js?v=20261211-2';
+import { coalitionScenario } from '../core/poll-observatory.js?v=20261211-2';
+import { POLL_EXTENSIONS } from '../data/simulation/polling-rules.js?v=20261211-2';
+import { observatorySociety } from '../core/society-engine.js?v=20261211-2';
+import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261211-2';
+import { formatDate } from '../core/time.js?v=20261211-2';
+import { lineChart, SERIES } from './charts.js?v=20261211-2';
+import { emblem, glyph, partyMarkText } from './visuals.js?v=20261211-2';
+import { arrow, bar, card, empty, esc, kpi, num, table } from './sections-kit.js?v=20261211-2';
+import { alliancesList, alliancesOverview, barometer, pollAdOffer, myCoalitionPanel, chronicle, dataTable, forcesGrid, partyIndex, pct, pollPanel, presencePanel, shortDate, signed, strategyList } from './polls-mode.js?v=20261211-2';
+import { heatmap, italyMap, MACRO_AREAS, partyBars, provenance, regionAbbreviation, regionBars, regionsOfArea, TERRITORY_MEASURES } from './territory-charts.js?v=20261211-2';
+import { forceRegionalVote2022 } from '../core/regional-vote.js?v=20261211-2';
+import { STATUS_TEXT as PROGRAM_STATUS } from '../data/party-programs.js?v=20261211-2'; void PROGRAM_STATUS;
+import { provenance as programProvenance } from './program-provenance.js?v=20261211-2'; void programProvenance;   // the texts of the programmes (summaries, documents): loaded with the alliances page, registered for the panels of polls-mode.js
 
 export const OBSERVATORY_VIEWS = Object.freeze([['quadro', 'Quadro'], ['istituti', 'Istituti'], ['segmenti', 'Segmenti e temi'], ['territori', 'Territori'], ['forze', 'Partiti e trattative'], ['candidati', 'Candidati e rivali'], ['flussi', 'Indecisi e flussi'], ['gradimento', 'Gradimento e leggi'], ['scenari', 'Scenari e coalizioni'], ['alleanze', 'Quadro delle alleanze']]);
 // The page has two areas, told apart at the first sight: the surveys of the parties and the alliances and coalitions; their ten views are gathered in them (as a second row of tabs).
@@ -181,8 +181,30 @@ function quadro(ctx) {
     ${coalitionBlock(ctx)}
     ${pollPanel('TREND', 'Come cambiano i consensi', `${periodChips(ctx)}${averageTrend(ctx)}`)}
     ${pollPanel('PRINCIPALI MOVIMENTI', 'Chi sale e chi scende', moversBlock(ctx))}
+    ${pollPanel('INTENZIONI E RISULTATI · SIMULAZIONE', 'Che cosa dicevano i sondaggi, che cosa è uscito dalle urne', intentionsVsResults(ctx))}
     ${pollPanel('IN EVIDENZA', 'Dove si muovono i consensi', highlights(ctx))}
     ${pollPanel('CRONACA POLITICA', 'Cosa muove i sondaggi', chronicle(world, 6))}${media}${dataTable(world, index)}`;
+}
+
+// ---------- intentions and results ----------
+// The elections the player's party really ran in this career (career.electionHistory, simulated results) set against the last published national poll before each vote:
+// two bars per election (intention, result), the gap written beside. Nothing is invented: an election without a percentage or a poll before it is left out.
+const monthYear = date => formatDate(date, { month: 'short', year: 'numeric' });
+function intentionsVsResults(ctx) {
+  const { state, world, player } = ctx;
+  const history = (state.career?.electionHistory ?? []).filter(item => Number.isFinite(item.percent) && !item.excluded && item.date);
+  const partyId = world?.playerPartyId ?? player?.id ?? null;
+  const rows = partyId ? history.map(item => {
+    const before = [...(world.polls ?? [])].filter(poll => poll.date && poll.date <= item.date && !poll.internal).at(-1);
+    const intention = before?.results?.find(row => row.partyId === partyId)?.share;
+    return Number.isFinite(intention) ? { label: item.electionLabel ?? item.electionType, date: item.date, intention, result: item.percent } : null;
+  }).filter(Boolean).slice(-6) : [];
+  if (!rows.length) return '<p class="quiet-copy">Il confronto compare dopo il primo voto della carriera con un risultato del tuo partito: l’ultima intenzione di voto nazionale prima del voto accanto al risultato ottenuto.</p>';
+  const max = Math.max(5, ...rows.flatMap(row => [row.intention, row.result])) * 1.1;
+  return `<figure class="ivr-chart"><figcaption><b>Ultimo sondaggio nazionale prima del voto e risultato del tuo partito</b><small>${rows.length} ${rows.length === 1 ? 'elezione' : 'elezioni'} · ${esc(rows.length === 1 ? monthYear(rows[0].date) : `${monthYear(rows[0].date)} – ${monthYear(rows.at(-1).date)}`)} · valori in %</small></figcaption>
+    <ul class="ivr-legend"><li><i class="is-poll"></i>Intenzione di voto (ultimo sondaggio)</li><li><i class="is-result"></i>Risultato</li></ul>
+    <ol>${rows.map(row => `<li><span><b>${esc(row.label)}</b><small>${esc(monthYear(row.date))}</small></span><div class="ivr-bars"><i class="is-poll" style="--w:${(row.intention / max * 100).toFixed(1)}%"><em>${pct(row.intention)}</em></i><i class="is-result" style="--w:${(row.result / max * 100).toFixed(1)}%"><em>${pct(row.result)}</em></i></div><b class="${row.result >= row.intention ? 'is-up' : 'is-down'}">${signed(Math.round((row.result - row.intention) * 10) / 10)}</b></li>`).join('')}</ol>
+    <p class="poll-footnote">Il sondaggio nazionale misura il partito in tutto il Paese; il risultato è quello della tua corsa (comunale, regionale, politica…): la differenza dice anche quanto conta il territorio.</p></figure>`;
 }
 
 // ---------- the institutes ----------

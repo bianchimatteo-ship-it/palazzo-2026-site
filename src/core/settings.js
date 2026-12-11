@@ -47,7 +47,8 @@ function legacyMotion() {
   try {
     const mark = localStorage.getItem(MOTION_MARK);
     if (mark === 'off' || mark === 'full') return mark;
-    const known = [SETTINGS_KEY, 'politicando.hall.v1', 'palazzo-2026.career.v1'];
+    // a saved career is found through the storage prefix below (only core/storage.js names the career key: check-harness)
+    const known = [SETTINGS_KEY, 'politicando.hall.v1'];
     const names = typeof localStorage.length === 'number' && typeof localStorage.key === 'function' ? Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)) : [];
     const existing = known.some(key => localStorage.getItem(key) != null) || names.some(key => String(key).startsWith('palazzo-2026.'));
     const decided = existing ? 'off' : 'full';

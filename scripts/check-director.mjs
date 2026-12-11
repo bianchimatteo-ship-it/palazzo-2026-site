@@ -3,7 +3,7 @@
 // no timer or animation behind when closed; the clean view hides every technical panel; reduced and off motion still show the scene.
 import assert from 'node:assert/strict';
 import { CEREMONY_ROOMS, LIMITS, ROOM_IDS, SPOTS, TEMPLATES, beatBefore, beatScene, normalizeSequence, posesAt, sequenceDuration, sequenceForRegimeScene, sequenceFromTemplate, sequenceProblems } from '../src/core/director.js';
-import { stageOf } from '../src/core/stage-script.js?v=20261210-1';
+import { stageOf } from '../src/core/stage-script.js?v=20261211-2';
 import { chromeAvailable, createCareerInPage, openCareer, withBrowser } from './lib/browser.mjs';
 
 const checks = [];

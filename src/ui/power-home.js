@@ -2,7 +2,7 @@
 // what waits for a decision, what they can do now (with the real price), what is going wrong and what is about to happen. The panel in the middle changes with the role:
 // the Crown (succession, court, appointments) for a Sovereign, the position at court for a councillor or an heir, the apparatus for the head of a regime, the network
 // for an opponent, and an operations room during a crisis. Actions first, then the data that explains them.
-import { glyph } from './visuals.js?v=20261210-1';
+import { glyph } from './visuals.js?v=20261211-2';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const clamp = value => Math.max(0, Math.min(100, Math.round(Number(value) || 0)));

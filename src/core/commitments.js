@@ -3,10 +3,11 @@
 //   · the commitments made in the encounters (game.pending with `commitment`)    → source «incontro»; the settled ones live in game.commitmentLog
 //   · the requests of citizens taken in charge (game.requests)                    → source «richiesta»
 //   · the commitments of the councils the player belongs to (inst.commitments)    → source «ente»
+//   · the promises made on a local crisis (game.promises, kind «territorio»)     → source «territorio» (verdict: territorialVerdict, below)
 // and the VERIFICATION of the ones the player can keep by his own action: a commitment is kept only if the game holds the evidence of what was done (an act presented, a decision of the executive, a meeting held),
 // never because time passed or a die was cast. The pure functions here take the state; the store passes `verifyCommitment` to the weekly engine.
-import { COMMITMENT_TYPES } from './powers-rules.js?v=20261210-1';
-import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261210-1';
+import { COMMITMENT_TYPES } from './powers-rules.js?v=20261211-2';
+import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261211-2';
 
 export const COMMITMENT_STATES = Object.freeze({
   aperto: { label: 'In corso', tone: 'neutral' },
@@ -17,7 +18,7 @@ export const COMMITMENT_STATES = Object.freeze({
   ritirata: { label: 'Ritirato', tone: 'neutral' },
   'non-mantenuta': { label: 'Non mantenuto', tone: 'bad' }
 });
-export const COMMITMENT_SOURCES = Object.freeze({ programma: 'Programma', incontro: 'Incontro o attività', richiesta: 'Richiesta di cittadini', ente: 'Ente locale', alleato: 'Alleati' });
+export const COMMITMENT_SOURCES = Object.freeze({ programma: 'Programma', territorio: 'Promessa sul territorio', incontro: 'Incontro o attività', richiesta: 'Richiesta di cittadini', ente: 'Ente locale', alleato: 'Alleati' });
 
 const SETTLED = Object.freeze(['mantenuta', 'parziale', 'non-mantenuta', 'modificata', 'ritirata']);
 const PROMISE_MAP = Object.freeze({ mantenuta: 'mantenuta', 'parzialmente-mantenuta': 'parziale', 'non-mantenuta': 'non-mantenuta', modificata: 'modificata', ritardata: 'ritardata', ritirata: 'ritirata' });
@@ -80,6 +81,41 @@ export function verifyCommitment(state, item, week = state.game?.week?.index ?? 
 // The function the store hands to the weekly engine (career-engine: env.verifyCommitment).
 export const commitmentVerifier = state => (item, week) => verifyCommitment(state, item, week);
 
+// ---------- the promises made on a local crisis (kind «territorio») ----------
+// One map from the indicator of a territory to the policy area of the laws and of the local acts: the promise is matched by stable ids, never by comparing labels.
+export const INDICATOR_AREA = Object.freeze({ economia: 'economia', occupazione: 'lavoro', servizi: 'welfare', sanita: 'sanita', istruzione: 'scuola', infrastrutture: 'infrastrutture', trasporti: 'trasporti', sicurezza: 'sicurezza', ambiente: 'ambiente' });
+// Old saves wrote these promises without a kind: indicator + region + an open/kept/broken status are enough to recognise them.
+export const isTerritorialPromise = promise => Boolean(promise) && (promise.kind === 'territorio' || (!promise.kind && promise.indicator && promise.region && ['open', 'kept', 'partial', 'broken'].includes(promise.status)));
+export const territorialArea = promise => promise?.area ?? INDICATOR_AREA[promise?.indicator] ?? null;
+export const TERRITORIAL_RULES = Object.freeze({ kept: 3, partial: 1 });
+// The verdict on a territorial promise, from what really happened since it was made: a law in force on the same area (kept), the indicator of that territory up by 3 points (kept), a decision of a
+// local executive the player belongs to on that area (kept), a proposal of the player on that area or the indicator up by at least 1 (partial). `proof` says which. Before the deadline only a kept
+// verdict settles it (early completion); at the deadline partial and broken settle too.
+export function territorialVerdict(promise, { society = null, evidence = [], week = 0 } = {}) {
+  const area = territorialArea(promise);
+  const law = (society?.lawsApplied ?? []).find(item => (item.week ?? 0) >= (promise.madeWeek ?? 0) && (item.area ? item.area === area : item.category === promise.topic));
+  const now = society?.regions?.[promise.region]?.indicators?.[promise.indicator];
+  const gain = Number.isFinite(now) && Number.isFinite(promise.baseline) ? Math.round((now - promise.baseline) * 10) / 10 : null;
+  const decided = evidence.find(item => item.kind === 'decisione' && item.adopted && item.area === area);
+  const proposed = evidence.find(item => (item.kind === 'atto' || item.kind === 'decisione') && item.area === area);
+  const due = week >= (promise.dueWeek ?? Infinity);
+  let verdict = null;
+  if (law) verdict = { state: 'mantenuta', proof: `Legge in vigore sul tema: «${law.title}»${law.date ? ` (${law.date})` : ''}.` };
+  else if (gain !== null && gain >= TERRITORIAL_RULES.kept) verdict = { state: 'mantenuta', proof: `Indicatore in ${promise.region}: da ${promise.baseline} a ${Math.round(now * 10) / 10}.` };
+  else if (decided) verdict = { state: 'mantenuta', proof: `Decisione adottata: «${decided.label}» (${decided.where}).` };
+  else if (due && proposed) verdict = { state: 'parziale', proof: `Hai presentato «${proposed.label}», ma il risultato non è arrivato.` };
+  else if (due && gain !== null && gain >= TERRITORIAL_RULES.partial) verdict = { state: 'parziale', proof: `Indicatore in lieve ripresa: da ${promise.baseline} a ${Math.round(now * 10) / 10}.` };
+  else if (due) verdict = { state: 'non-mantenuta', proof: gain === null ? 'Nessuna legge, decisione o miglioramento misurato sul tema.' : `Nessuna legge o decisione sul tema; indicatore ${gain >= 0 ? 'fermo' : 'in calo'} (da ${promise.baseline} a ${Math.round(now * 10) / 10}).` };
+  return verdict ? { ...verdict, area } : null;
+}
+const TERRITORIAL_STATUS = Object.freeze({ kept: 'mantenuta', partial: 'parziale', broken: 'non-mantenuta' });
+// The state of any promise in the words of the registry (programma and territorio alike): what the summaries, the challenges and the record count.
+export function promiseState(promise, week = 0) {
+  if (isTerritorialPromise(promise)) return TERRITORIAL_STATUS[promise.status] ?? (week > (promise.dueWeek ?? Infinity) ? 'ritardata' : 'aperto');
+  return PROMISE_MAP[promise.status] ?? (weeksLeft(promise.dueWeek, week) < 0 ? 'ritardata' : 'aperto');
+}
+export const promiseKept = (promise, week) => ['mantenuta', 'parziale'].includes(promiseState(promise, week));
+
 // ---------- the registry ----------
 const make = fields => ({ territory: null, recipient: null, role: null, area: null, areaLabel: null, resources: null, next: null, history: [], outcome: null, progress: null, dueWeek: null, madeWeek: null, ...fields });
 
@@ -96,6 +132,17 @@ export function commitmentRegistry(state) {
       state: settled ? PROMISE_MAP[promise.status] ?? 'non-mantenuta' : weeksLeft(promise.dueWeek, week) < 0 ? 'ritardata' : 'aperto', madeWeek: promise.madeWeek ?? null, dueWeek: promise.dueWeek ?? null,
       progress: Number.isFinite(promise.progress) ? promise.progress : null, next: settled ? null : 'Apri il Programma e usa lo strumento della promessa.', go: { page: 'programma' },
       outcome: settled ? promise.settledNote ?? null : null, history: (promise.history ?? []).slice(-6)
+    }));
+  }
+  for (const promise of (game.promises ?? []).filter(isTerritorialPromise)) {
+    const state_ = promiseState(promise, week);
+    const settled = SETTLED.includes(state_);
+    const area = territorialArea(promise);
+    out.push(make({
+      id: `territorio:${promise.id}`, source: 'territorio', title: `${promise.label ?? `Migliorare ${String(promise.topic ?? promise.indicator ?? 'la situazione').toLowerCase()}`} in ${promise.region}`, description: promise.text ?? `Promessa fatta davanti a una crisi locale: il risultato si misura sull’indicatore del territorio (partenza ${promise.baseline ?? '—'}).`,
+      type: 'realizzazione', area, areaLabel: areaLabel(area), territory: promise.region ?? null, recipient: 'Cittadini del territorio', state: state_, madeWeek: promise.madeWeek ?? null, dueWeek: promise.dueWeek ?? null,
+      next: settled ? null : 'Una legge, una decisione dell’ente o un miglioramento di 3 punti dell’indicatore la mantengono, anche prima della scadenza.', go: { page: 'territori' },
+      outcome: settled ? promise.proof ?? null : null, history: (promise.history ?? []).slice(-6)
     }));
   }
   for (const item of game.pending ?? []) {

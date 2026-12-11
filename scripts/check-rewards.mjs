@@ -18,6 +18,7 @@ const { createRewardedAds, REWARDED_ADS_OFF } = await module('src/data/repositor
 const { createRewardsService } = await module('src/ui/rewards-service.js');
 const { renderRewardsPage } = await module('src/ui/rewards-page.js');
 const rules = await module('src/data/simulation/reward-rules.js');
+const { AD_REWARD } = rules;
 const W = await module('src/core/world-engine.js');
 const lines = [];
 const MIN = 60000;
@@ -336,11 +337,45 @@ const total = poll => Math.round((poll.results.reduce((sum, row) => sum + row.sh
   const control = structuredClone(world); control.adTransfers = [];
   const { polls } = weekly(world, 3, 5), free = weekly(control, 3, 5).polls;
   polls.forEach((poll, index) => { assert.equal(Math.round((shareOf(poll, 'io') - shareOf(free[index], 'io')) * 100) / 100, 0.15, 'Un donatore che sparisce viene sostituito: il bonus c’è lo stesso.'); assert.ok(Math.abs(total(poll) - 100) <= 0.1 + 1e-9); assert.ok(poll.results.every(row => row.share >= 0)); });
-  // nobody can give: the poll is published as it is, the count goes on and ends
+  // no single force can give the whole amount: it is shared among the components with room, the bonus is complete, the minimums hold
   const tight = structuredClone(warm); tight.polls.at(-1).results.forEach(row => { if (row.partyId !== 'io') row.share = 0.3; });
   const none = W.addAdTransfer(tight, { id: 'completamento-stretto' });
-  assert.ok(none.transfer);
-  lines.push('donatore scomparso sostituito in silenzio, nessuna violazione dei minimi');
+  assert.ok(none.transfer && none.transfer.polls === 3, 'Anche senza un donatore unico il video ha il suo record.');
+  // a poll that cannot take the bonus does not consume it: the transfer waits (never lost) and is applied in full afterwards, exactly three times
+  {
+    let w = W.addAdTransfer(warm, { id: 'completamento-in-attesa' }).world;
+    const savedParty = w.playerPartyId; const player = w.parties.find(item => item.id === savedParty);
+    const holdParty = structuredClone(w); holdParty.parties = holdParty.parties.map(item => item.id === savedParty ? { ...item, isPlayer: false } : item); holdParty.playerPartyId = null;
+    // without the player's party the transfer is not consumed
+    const freeAdv = weekly(holdParty, 2, 5).world ?? null;
+    const waiting = (freeAdv ?? holdParty).adTransfers?.find(item => item.id === 'completamento-in-attesa');
+    // and once the party is back the same video pays its three polls in full
+    if (freeAdv) { const back = structuredClone(freeAdv); back.parties = back.parties.map(item => item.id === savedParty ? { ...item, isPlayer: true } : item); back.playerPartyId = savedParty; const after = weekly(back, 4, 7); assert.equal(after.world.adTransfers.filter(item => item.id === 'completamento-in-attesa').length, 0, 'Applicato tre volte e poi chiuso.'); }
+    if (freeAdv) assert.ok(waiting && waiting.polls === 3 && waiting.waiting, 'Senza partito il video resta in attesa: nessun sondaggio consumato.');
+    assert.ok(player, 'partito del giocatore presente');
+    const view = W.adTransfersView(w); assert.equal(view.length, 1); assert.equal(view[0].pollsLeft, 3);
+  }
+  // a store claim with no party: recorded, waiting, never refused
+  {
+    const orphan = structuredClone(warm); orphan.playerPartyId = null; orphan.parties = orphan.parties.map(item => item.id === 'io' ? { ...item, isPlayer: false } : item);
+    const kept = W.addAdTransfer(orphan, { id: 'senza-partito-1' });
+    assert.ok(kept.transfer && kept.transfer.waiting === 'senza-partito', 'Senza partito il video non va perso: resta in attesa.');
+  }
+  // never blocked for ever: a transfer that cannot apply waits at most AD_REWARD.maxWaitWeeks, then it is closed (and listed as closed); a form of State without free parties holds it
+  {
+    const orphan = structuredClone(warm); orphan.playerPartyId = null; orphan.parties = orphan.parties.map(item => item.id === 'io' ? { ...item, isPlayer: false } : item);
+    const held = W.addAdTransfer(orphan, { id: 'attesa-lunga' }).world;
+    const later = weekly(held, AD_REWARD.maxWaitWeeks + 2, 9).world;
+    assert.ok(!(later.adTransfers ?? []).some(item => item.id === 'attesa-lunga'), 'Un vantaggio che non può applicarsi non resta in attesa per sempre.');
+    assert.ok((later.adExpired ?? []).some(item => item.id === 'attesa-lunga' && item.reason === 'senza-partito'), 'Chiuso e registrato con il motivo.');
+    const regime = structuredClone(warm); regime.adHold = 'forma-di-stato';
+    const frozen = W.addAdTransfer(regime, { id: 'forma' }).world;
+    const two = weekly(frozen, 2, 11).world;
+    const kept = two.adTransfers.find(item => item.id === 'forma');
+    assert.ok(kept && kept.polls === AD_REWARD.polls && kept.waiting === 'forma-di-stato', 'Sotto una forma senza partiti liberi il vantaggio aspetta, nessun sondaggio consumato.');
+    assert.equal(W.adTransfersView(two).find(item => item.id === 'forma').weeksLeft, AD_REWARD.maxWaitWeeks - 1, 'La pagina sa quanto resta valido.');
+  }
+  lines.push('donatore scomparso sostituito in silenzio, quota ripartita quando nessuno può cedere tutto, video in attesa senza partito o senza margine (mai consumato senza accredito), nessuna violazione dei minimi');
 }
 
 // ---------- 9. the provider: only a real completion pays, once ----------
@@ -394,11 +429,29 @@ const total = poll => Math.round((poll.results.reduce((sum, row) => sum + row.sh
   assert.ok(/Ricompensa giornaliera/.test(html) && /\+500 €/.test(html) && /Tempo di gioco/.test(html) && /Storico/.test(html) && !/Ricompense pubblicitarie/.test(html), 'Le sezioni (senza provider pubblicitario non c’è la scheda dei video).');
   assert.ok(/data-reward-bar="daily"/.test(html) && /data-reward-bar="capital"/.test(html) && /data-reward-bar="preparation"/.test(html), 'Gli avanzamenti.');
   assert.ok(!/data-reward-video/.test(html), 'Senza provider pubblicitario non c’è nessun pulsante del video.');
-  assert.ok(!/donator|cede|ceduto|scadenza|scade|durata|settimane|redistribu/i.test(html.replace(/Il giorno cambia[^<]*/, '')), 'Nessuna indicazione di durata o donatori.');
+  assert.ok(!/donator|cede|ceduto|redistribu/i.test(html.replace(/Il giorno cambia[^<]*/, '')), 'Nessuna indicazione dei donatori.');
+  // with a provider: the card says what a video gives and when, and the videos at work (applied ones and waiting ones)
+  const withAds = renderRewardsPage(store.getState(), { ...snapshot, history: R.rewardHistory(game()), ads: { available: true, code: 'ready' } });
+  assert.ok(/prossimi 3 sondaggi nazionali/.test(withAds) && /consenso di base del partito non cambia/.test(withAds) && !/donator|cede|ceduto|redistribu/i.test(withAds), 'Il video dice che cosa dà e quando (prossimi tre sondaggi nazionali, consenso di base invariato), mai da chi.');
+  if ((store.getState().world.adTransfers ?? []).length) assert.ok(/data-reward-ad-status/.test(withAds) && /nel prossimo sondaggio nazionale|In attesa/.test(withAds), 'I video ancora attivi sono elencati.');
   assert.ok(/Fondi personali/.test(html) && /Ricompensa giornaliera/.test(html), 'Lo storico dice tipo, importo e risorsa.');
   assert.ok(/non alla tesoreria del partito/.test(html));
-  lines.push('pagina Ricompense: sezioni, avanzamenti, video spento con il motivo, storico, nulla su durata o donatori');
+  lines.push('pagina Ricompense: sezioni, avanzamenti, video spento con il motivo, storico, che cosa dà un video e quando, video attivi o in attesa, nulla sui donatori');
 }
 
+// the store offers the video only when it can apply: an absolute monarchy and a dictatorship (no free parties) say why; a classic career with its party can watch it
+{
+  const ok = await startCareer({ seed: 'video-classica', level: 'deputato', fast: true });
+  assert.equal(ok.store.adRewardBlock(), null, 'Carriera classica con partito: il video si può guardare.');
+  for (const scenario of ['monarchia-assoluta', 'dittatura']) {
+    const alt = await startCareer({ seed: `video-${scenario}`, level: 'deputato', fast: true, draft: { gameMode: 'sandbox', modeFamily: 'alternativa', scenario } });
+    assert.match(alt.store.adRewardBlock() ?? '', /non ci sono partiti liberi/, `${scenario}: il video dei sondaggi non è offerto`);
+    alt.store.advance(7);
+    assert.equal(alt.store.getState().world.adHold, 'forma-di-stato', `${scenario}: i vantaggi restano sospesi, non consumati`);
+  }
+  const free = await startCareer({ seed: 'video-monarchia-cost', level: 'deputato', fast: true, draft: { gameMode: 'sandbox', modeFamily: 'alternativa', scenario: 'monarchia-costituzionale' } });
+  assert.equal(free.store.adRewardBlock(), null, 'Monarchia costituzionale (partiti liberi): il video si può guardare.');
+  lines.push('video offerto solo dove può applicarsi (non in monarchia assoluta e dittatura, sì in monarchia costituzionale), vantaggi sospesi sotto forme senza partiti, chiusi dopo ' + AD_REWARD.maxWaitWeeks + ' settimane di attesa');
+}
 console.log(`Ricompense: ${lines.join('; ')}.`);
 process.exit(0);

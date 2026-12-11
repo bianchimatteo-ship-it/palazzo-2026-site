@@ -1,8 +1,8 @@
 // Two pages on the civic layer, each composed for what it is for. «Società e istituzioni» is a council room: the dispatch that waits for an answer, the map of the pressure groups (who is for you, who is against,
 // how strong), the wellbeing radar, and three dossiers that do not look alike (the counter of the administration, the front page of the media, the scales of justice). The «Cruscotto delle conseguenze» is a terminal:
 // one chart of the indicators you already know, a column of tickers with how they moved, and the ledger of what moved them. Nothing here computes: it draws civicView / the logs.
-import { ringTone } from './rings.js?v=20261210-1';
-import { esc, lineChart } from './charts.js?v=20261210-1';
+import { ringTone } from './rings.js?v=20261211-2';
+import { esc, lineChart } from './charts.js?v=20261211-2';
 
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
 const bar = (value, extra = '') => `<span class="rg-bar" role="img" aria-label="${Math.round(value)} su 100"><i data-grow style="width:${clamp(value)}%"></i></span>${extra}`;

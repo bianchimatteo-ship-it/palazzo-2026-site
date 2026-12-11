@@ -10,7 +10,7 @@
 // Who can act: the Prime Minister (player at the head of the Government) does everything; a member of Parliament or of the Government can push a transposition through the European
 // delegation law; anyone else follows. Under a form without a free Parliament (absolute monarchy, dictatorship, junta) the Union suspends the programmes and the dialogue is frozen.
 // Pure: the store passes the state and gets back the new one with its effects.
-import { COUNTRIES } from './diplomacy-engine.js?v=20261210-1';
+import { COUNTRIES } from './diplomacy-engine.js?v=20261211-2';
 
 const clamp = (value, low = 0, high = 100) => Math.max(low, Math.min(high, value));
 const r1 = value => Math.round(value * 10) / 10;

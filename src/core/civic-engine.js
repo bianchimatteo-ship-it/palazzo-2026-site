@@ -7,7 +7,7 @@
 //   wellbeing      — a territorial wellbeing index inspired by the ISTAT «Benessere equo e sostenibile» (BES) domains; it follows the economy, the services and the environment
 //   participation  — how much citizens take part (assemblies, petitions, civic activity): it feeds trust and the turnout
 // Everything is deterministic from the seed it is given (seededRandom of the career and the date), additive for the saves that exist (state.civic is created at the first advance), and bounded: meters 0–100.
-import { priceOf, priceProblem, priceText } from './price.js?v=20261210-1';
+import { priceOf, priceProblem, priceText } from './price.js?v=20261211-2';
 export const CIVIC_VERSION = 1;
 export const DECISION_DEADLINE_WEEKS = 4;
 const clamp = (value, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Number.isFinite(value) ? value : lo));

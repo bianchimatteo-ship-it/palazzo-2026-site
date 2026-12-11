@@ -34,7 +34,7 @@ const s = store.getState();
 s.game.rivalRegistry = [rec('rv1', 'aggressivo', [{ type: 'attack', weight: 2, count: 2, date: '2026-01-01' }], { initiative: 1 })];
 assert.equal(store.rivalsView().length, 1);
 let item = null;
-for (let w = 0; w < 120 && !item; w++) { store.advance(7); item = store.getState().game.inbox.find(i => /^rivale-/.test(i.templateId)); }
+for (let w = 0; w < 120 && !item; w++) { store.advance(7); item = store.getState().game.inbox.find(i => i.templateId in RIVAL_SITUATIONS); }   // a move of the rival-life engine (the daily «rivale-sgambetto» of the party is another event)
 assert.ok(item, 'La mossa del rivale arriva in agenda.');
 assert.ok(store.getState().game.rivalLife.last.rv1 > 0);
 const choice = item.choices.find(c => c.id !== item.defaultChoice) ?? item.choices[0];

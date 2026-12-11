@@ -1,9 +1,9 @@
 // The page of the regime (alternative scenarios), composed as a palace: the seal with the form of State and who holds the power, the balance of powers (legitimacy against dissent, the apparatus against the
 // opposition, stability against resentment), the institutions as an organisation chart under the head, the decision the regime asks for as a dispatch, the coup that matures, the changes of regime and the log.
 // Everything shown comes from core/regime-engine.js (regimeView); the buttons only call the store.
-import { ringTone } from './rings.js?v=20261210-1';
-import { esc } from './charts.js?v=20261210-1';
-import { modeProfile } from '../core/game-modes.js?v=20261210-1';
+import { ringTone } from './rings.js?v=20261211-2';
+import { esc } from './charts.js?v=20261211-2';
+import { FORM_INSTITUTIONS, modeProfile } from '../core/game-modes.js?v=20261211-2';
 
 const tone = item => ringTone(item.value, { invert: item.good === 'low', good: item.good === 'low' ? 45 : 60, bad: item.good === 'low' ? 65 : 35 });
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
@@ -11,6 +11,13 @@ const bar = value => `<span class="rg-bar" role="img" aria-label="${Math.round(v
 // The balance: the two forces pull from the centre, each towards its side; the longer arm is the one that prevails.
 const DUELS = Object.freeze([['legitimacy', 'dissent'], ['loyalty', 'opposition'], ['stability', 'resentment']]);
 const duel = (a, b) => `<li class="rg-duel" data-pair="${esc(a.id)}-${esc(b.id)}"><span class="rg-duel-name">${esc(a.label)}</span><div class="rg-duel-track" role="img" aria-label="${esc(a.label)} ${a.value}, ${esc(b.label)} ${b.value}"><i class="rg-arm is-left" style="width:${clamp(a.value) / 2}%"></i><i class="rg-arm is-right" style="width:${clamp(b.value) / 2}%"></i></div><span class="rg-duel-name is-right">${esc(b.label)}</span><b class="rg-duel-num">${a.value}</b><b class="rg-duel-num is-right">${b.value}</b></li>`;
+// What the form of State in force allows (the same table the engine obeys: core/game-modes.js FORM_INSTITUTIONS): an assembly, a government, free parties, free elections.
+const FORM_RULES = [['parliament', 'Parlamento', 'le Camere votano le leggi', 'nessuna assemblea elettiva'], ['government', 'Governo', 'un esecutivo con fiducia', 'decide il vertice'], ['parties', 'Partiti liberi', 'si fondano e competono', 'nessun partito libero'], ['elections', 'Elezioni', 'si vota e ci si candida', 'nessuna elezione libera']];
+function formRules(form) {
+  const rules = FORM_INSTITUTIONS[form];
+  if (!rules) return '';
+  return `<ul class="rg-rules" aria-label="Che cosa permette questa forma di Stato">${FORM_RULES.map(([id, label, yes, no]) => `<li class="${rules[id] ? 'is-yes' : 'is-no'}"><i aria-hidden="true">${rules[id] ? '✓' : '✕'}</i><b>${label}</b><small>${rules[id] ? yes : no}</small></li>`).join('')}</ul>`;
+}
 export function renderRegimePage(state, view) {
   if (!state?.game) return '<section class="hq-panel"><p class="quiet-copy">Crea una carriera per vedere il regime.</p></section>';
   if (!view) return '<section class="hq-panel"><p class="quiet-copy">Questa carriera appartiene alla famiglia Classica: non ha un regime alternativo.</p></section>';
@@ -87,5 +94,5 @@ export function renderRegimePage(state, view) {
   }).join('');
   const topDecision = lensKey === 'crisi' ? '' : (view.decision ? decision : '');
   const topCoup = lensKey === 'crisi' ? '' : (view.coup ? coup : '');
-  return `<section class="rg-page" data-regime-form="${esc(state.regime?.form ?? '')}" data-regime-lens="${esc(lensKey)}"><header class="rg-palace"><div class="rg-crest" aria-hidden="true"><b>${esc((view.head?.name ?? view.form).slice(0, 1))}</b></div><div class="rg-palace-body"><span class="section-kicker">${esc(profile.familyLabel.toUpperCase())} · ${esc(view.scenario ?? '')}</span><h2>${esc(view.form)}</h2><p>${head}</p></div>${lensKey === 'crisi' ? '' : replay}</header>${ended}${topDecision}${topCoup}<div class="rg-dossiers">${dossiers}</div>${hints}</section>`;
+  return `<section class="rg-page" data-regime-form="${esc(state.regime?.form ?? '')}" data-regime-lens="${esc(lensKey)}"><header class="rg-palace"><div class="rg-crest" aria-hidden="true"><b>${esc((view.head?.name ?? view.form).slice(0, 1))}</b></div><div class="rg-palace-body"><span class="section-kicker">${esc(profile.familyLabel.toUpperCase())} · ${esc(view.scenario ?? '')}</span><h2>${esc(view.form)}</h2><p>${head}</p></div>${lensKey === 'crisi' ? '' : replay}</header>${formRules(state.regime?.form)}${ended}${topDecision}${topCoup}<div class="rg-dossiers">${dossiers}</div>${hints}</section>`;
 }

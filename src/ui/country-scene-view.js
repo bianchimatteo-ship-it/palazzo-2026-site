@@ -1,7 +1,10 @@
 // The scenes of the country (core/civic-scenes.js) on screen: the launcher on the Società and Regime pages, the scene itself as a dialog over the page (a stage drawn in SVG,
 // with a crowd that moves when the scene motion is on), and the cinematics (coronation, succession, oath, inauguration) as a sequence of frames that appear one after the
 // other by CSS alone — «Salta» closes it at any moment; with the motion off or prefers-reduced-motion every frame is simply there. Nothing here computes: it draws the views.
-import { esc } from './charts.js?v=20261210-1';
+import { esc } from './charts.js?v=20261211-2';
+import { actorSvg } from './stage-art.js?v=20261211-2';
+import { avatarParts } from './avatar-svg.js?v=20261211-2';
+import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261211-2';
 
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const TOPS = ['#2f6f5a', '#8a3b3b', '#2d4a7a', '#c9a24a', '#5a4a7a', '#e8e2d0', '#3b3f46', '#b5563a', '#4a7a8a', '#6e8f4a'];
@@ -18,13 +21,57 @@ function crowd(scene, n) {
     const h = hash(`${scene.title}|${i}`);
     const row = i % 3, x = 20 + ((h % 600) + i * 37) % 600, y = 262 + row * 30 + (h % 9);
     const s = 0.8 + row * 0.15;
-    people.push(`<g data-y="${y}" class="cs-person" style="--d:${(h % 900) / 1000}s" transform="translate(${x} ${y}) scale(${s.toFixed(2)})"><rect x="-9" y="0" width="18" height="34" rx="8" fill="${TOPS[h % TOPS.length]}"/><circle cx="0" cy="-8" r="8" fill="${SKIN[(h >> 4) % SKIN.length]}"/>${h % 5 === 0 ? `<rect x="6" y="-30" width="2" height="30" fill="#6a5a40"/><rect x="-10" y="-44" width="34" height="18" rx="2" fill="#fff6dc"/>` : ''}</g>`);
+    people.push(`<g data-y="${y}" class="cs-person" style="--d:${(h % 900) / 1000}s" transform="translate(${x} ${y}) scale(${s.toFixed(2)})"><rect x="-9" y="0" width="18" height="34" rx="8" fill="${TOPS[h % TOPS.length]}"/><circle cx="0" cy="-8" r="8" fill="${SKIN[(h >>> 4) % SKIN.length]}"/>${h % 5 === 0 ? `<rect x="6" y="-30" width="2" height="30" fill="#6a5a40"/><rect x="-10" y="-44" width="34" height="18" rx="2" fill="#fff6dc"/>` : ''}</g>`);
   }
   return people.sort((a, b) => Number(a.match(/data-y="(\d+)/)[1]) - Number(b.match(/data-y="(\d+)/)[1])).join('');
 }
+// ---------- the people on the stage ----------
+// A person of the scene (core/civic-scenes.js sceneCounterpart, store scenePlayer): the same figure as in the other scenes (stage-art.js actorSvg, built on the avatar), dressed for the role it
+// holds in THIS scene — a crown or a diadem for a sovereign, the full dress and the peaked cap for an officer or a junta — without touching the avatar the player saved.
+function dressed(member) {
+  const gender = genderOf(member);
+  const own = member.avatar ? normalizeAvatar(member.avatar) : { ...defaultAvatarFor(member.id), ...(gender ? { face: gender } : {}) };
+  if (member.crown) return { ...own, headwear: own.face === 'femminile' ? 'diadema' : 'corona', outfit: own.face === 'femminile' ? 'abito-di-corte' : 'manto-sovrano' };
+  if (member.uniform === 'militare') return { ...own, headwear: 'berretto-ufficiale', outfit: 'alta-uniforme' };
+  return own;
+}
+function figure(member, pose, uid, { speaking = false, expression = null } = {}) {
+  const avatar = dressed(member);
+  return avatarParts(avatar, uid, { preview: true }).defs + actorSvg({ ...member, role: member.player ? 'giocatore' : 'ospite', avatar }, { visible: true, posture: 'stand', ...pose }, uid, { speaking, expression, preview: true });
+}
+// the name and the title under a person, and the place in the corner: the scene says WHO is there and WHERE
+function nameTag(member, x, accent) {
+  const name = String(member.name ?? ''), title = String(member.title ?? '');
+  const w = Math.max(140, Math.min(290, Math.max(name.length * 9.6, title.length * 7.2) + 26));
+  return `<g class="cs-tag"><rect x="${x - w / 2}" y="290" width="${w}" height="56" rx="7" fill="#101614" opacity=".88" stroke="${accent}" stroke-width="1.2"/><rect x="${x - w / 2}" y="290" width="5" height="56" rx="2" fill="${accent}"/><text x="${x}" y="313" text-anchor="middle" font-size="18" font-weight="800" fill="#f3efe4">${esc(name)}</text><text x="${x}" y="335" text-anchor="middle" font-size="13.5" fill="#d9bd7e">${esc(title)}</text></g>`;
+}
+const placeTag = text => text ? `<g class="cs-place"><rect x="12" y="12" width="${Math.min(420, String(text).length * 9 + 40)}" height="32" rx="16" fill="#101614" opacity=".82"/><circle cx="29" cy="28" r="5" fill="#c9a24a"/><text x="42" y="33" font-size="15" font-weight="700" fill="#f3efe4">${esc(text)}</text></g>` : '';
+// the gestures follow the moment of the scene: the player speaks and the other listens, objects or presses; at the end they shake hands (or part, after a breaking choice)
+const SCENE_GESTURES = [['sottolinea', 'ascolta'], ['apre', 'dissenso'], ['indica', 'pensa'], ['palmi', 'interrompe']];
 function stage(view) {
-  const n = Math.max(3, view.crowd ?? 6);
-  return `<svg class="cs-stage" viewBox="0 0 640 360" role="img" aria-label="${esc(view.title)}">${BACKDROP[view.setting] ?? BACKDROP.sala}<g class="cs-podium"><rect x="250" y="228" width="140" height="22" rx="3" fill="#5a4636"/><rect x="250" y="226" width="140" height="4" fill="#c9a24a"/></g><g class="cs-speaker"><rect x="309" y="190" width="22" height="38" rx="9" fill="#1f2a24"/><circle cx="320" cy="181" r="9" fill="#ebbf98"/><path d="M311 178 q9 -10 18 0" fill="#3a2a1e"/><rect x="314" y="204" width="12" height="20" fill="#c9a24a" opacity=".9"/></g><g class="cs-crowd">${crowd(view, n)}</g></svg>`;
+  const n = Math.max(3, Math.min(18, view.crowd ?? 6));
+  const cast = view.cast;
+  if (!cast?.player || !cast?.other) return `<svg class="cs-stage" viewBox="0 0 640 360" role="img" aria-label="${esc(view.title)}">${BACKDROP[view.setting] ?? BACKDROP.sala}<g class="cs-crowd">${crowd(view, n)}</g></svg>`;
+  const [mine, theirs] = view.done ? ['stretta', 'stretta'] : SCENE_GESTURES[view.beat % SCENE_GESTURES.length];
+  const uid = `cs${hash(`${view.title}|${cast.other.id}`) % 99999}`;
+  const label = `${view.title}: ${cast.player.name} (${cast.player.title}) e ${cast.other.name} (${cast.other.title}) · ${cast.other.place ?? ''}`;
+  return `<svg class="cs-stage" viewBox="0 0 640 360" role="img" aria-label="${esc(label)}">${BACKDROP[view.setting] ?? BACKDROP.sala}<g class="cs-crowd" opacity=".75">${crowd(view, n)}</g>`
+    + `<g class="cs-cast">${figure(cast.player, { x: view.done ? 262 : 200, y: 300, s: 0.84, facing: 1, gesture: mine }, `${uid}p`, { speaking: !view.done })}${figure(cast.other, { x: view.done ? 378 : 440, y: 300, s: 0.84, facing: -1, gesture: theirs }, `${uid}o`, { expression: view.done ? null : theirs === 'dissenso' ? 'seria' : null })}</g>`
+    + nameTag(cast.player, 170, '#2f9462') + nameTag(cast.other, 470, '#c8473b') + placeTag(cast.other.place) + `</svg>`;
+}
+// The stage of a ceremony: the place of the rite, the protagonist in the middle with the gesture of the rite, who officiates (or who lost the power) beside them; frames and «Salta» as always.
+const CINE_SET = { incoronazione: 'palazzo', successione: 'palazzo', 'giuramento-corona': 'palazzo', giuramento: 'sala', insediamento: 'commissione', 'colpo-di-stato': 'palazzo', transizione: 'piazza' };
+const CINE_PLACE = { incoronazione: 'Cattedrale della capitale', successione: 'Palazzo reale', 'giuramento-corona': 'Sala del trono', giuramento: 'Quirinale · Salone delle Feste', insediamento: 'Montecitorio · seduta comune', 'colpo-di-stato': 'Palazzo del governo · all’alba', transizione: 'Piazza della capitale' };
+const CINE_GESTURES = { incoronazione: ['petto', 'porge'], successione: ['saluta', 'ascolta'], 'giuramento-corona': ['saluta', 'ascolta'], giuramento: ['saluta', 'ascolta'], insediamento: ['saluta', 'applaude'], 'colpo-di-stato': ['indica', 'dissenso'], transizione: ['apre', 'applaude'] };
+function cineStage(shot) {
+  const [lead, second] = shot.cast;
+  const uid = `cn${hash(shot.id) % 99999}`;
+  const [g1, g2] = CINE_GESTURES[shot.kind] ?? ['saluta', 'ascolta'];
+  const night = shot.kind === 'colpo-di-stato' ? '<rect width="640" height="360" fill="#061226" opacity=".38"/>' : '';
+  const label = `${shot.title}: ${lead.name} (${lead.title})${second ? `, ${second.name} (${second.title})` : ''} · ${CINE_PLACE[shot.kind] ?? ''}`;
+  return `<svg class="cs-stage cine-stage" viewBox="0 0 640 360" role="img" aria-label="${esc(label)}">${BACKDROP[CINE_SET[shot.kind]] ?? BACKDROP.palazzo}${night}<g class="cs-crowd" opacity=".6">${crowd({ title: shot.id }, 10)}</g>`
+    + `<g class="cs-cast cine-cast">${second ? figure(second, { x: 430, y: 300, s: 0.8, facing: -1, gesture: g2 }, `${uid}b`) : ''}${figure(lead, { x: 250, y: 300, s: 0.9, facing: 1, gesture: g1 }, `${uid}a`, { speaking: true })}</g>`
+    + nameTag(lead, 200, '#c9a24a') + (second ? nameTag(second, 470, '#5a6b7d') : '') + placeTag(CINE_PLACE[shot.kind]) + `</svg>`;
 }
 
 export function renderCountrySceneLauncher(list, { kicker = 'SCENE', title = 'Vivi la scena' } = {}) {
@@ -44,5 +91,5 @@ export function renderCountryScene(view) {
 export function renderCinematic(shot) {
   if (!shot) return '';
   const n = shot.frames.length;
-  return `<div class="cine-overlay" role="dialog" aria-modal="true" aria-labelledby="cine-title" style="--frames:${n}"><div class="cine-panel"><span class="section-kicker">CERIMONIA</span><h2 id="cine-title" class="cine-title">${esc(shot.title)}</h2><div class="cine-emblem" aria-hidden="true"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="54" fill="none" stroke="#c9a24a" stroke-width="3"/><circle cx="60" cy="60" r="44" fill="none" stroke="#c9a24a" stroke-width="1" opacity=".5"/><path d="M34 74 L40 46 L52 62 L60 40 L68 62 L80 46 L86 74 Z" fill="#c9a24a"/><rect x="34" y="76" width="52" height="8" fill="#c9a24a"/></svg></div><ol class="cine-frames">${shot.frames.map((text, i) => `<li style="--i:${i}">${esc(text)}</li>`).join('')}</ol><div class="cine-actions"><button type="button" class="ghost-button" data-cinematic-done="salta">Salta</button><button type="button" class="primary-button cine-continue" data-cinematic-done="continua">Continua</button></div></div></div>`;
+  return `<div class="cine-overlay" role="dialog" aria-modal="true" aria-labelledby="cine-title" style="--frames:${n}"><div class="cine-panel"><span class="section-kicker">CERIMONIA</span><h2 id="cine-title" class="cine-title">${esc(shot.title)}</h2>${shot.cast?.length ? cineStage(shot) : `<div class="cine-emblem" aria-hidden="true"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="54" fill="none" stroke="#c9a24a" stroke-width="3"/><circle cx="60" cy="60" r="44" fill="none" stroke="#c9a24a" stroke-width="1" opacity=".5"/><path d="M34 74 L40 46 L52 62 L60 40 L68 62 L80 46 L86 74 Z" fill="#c9a24a"/><rect x="34" y="76" width="52" height="8" fill="#c9a24a"/></svg></div>`}<ol class="cine-frames">${shot.frames.map((text, i) => `<li style="--i:${i}">${esc(text)}</li>`).join('')}</ol><div class="cine-actions"><button type="button" class="ghost-button" data-cinematic-done="salta">Salta</button><button type="button" class="primary-button cine-continue" data-cinematic-done="continua">Continua</button></div></div></div>`;
 }

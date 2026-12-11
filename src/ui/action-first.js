@@ -3,10 +3,11 @@
 // something useful (the trend of the party, the calendar of the votes, the Chamber by groups, the stability of the Government, the money, the services of the region, the tone of
 // the press). The heroes stay as they are. Every chart is an SVG with its own width and height (it reads well even without the stylesheet) and a text for screen readers.
 // Identity: anthracite, dark green, gold, a thread of tricolour. Nothing here computes the game: it reads the state.
-import { esc } from './charts.js?v=20261210-1';
-import { governingGroupIds } from '../core/parliament-engine.js?v=20261210-1';
-import { INDICATORS } from '../data/simulation/society-rules.js?v=20261210-1';
+import { esc } from './charts.js?v=20261211-2';
+import { governingGroupIds } from '../core/parliament-engine.js?v=20261211-2';
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261211-2';
 
+// the tracks and the baseline are structure (class grid / data-no-contrast: not marks for check-chart-contrast); the bars, the line, the dial and the points are the marks
 const GOLD = '#c9a24a', GREEN = '#3f7a5a', RED = '#c0584c', INK = '#b9beb8', GRID = '#2b302d';
 const fmt = value => String(Math.round(value * 10) / 10).replace('.', ',');
 const go = (nav, label, note) => ({ nav, label, note });
@@ -17,12 +18,12 @@ function sparkline(points, { label, unit = '%', w = 320, h = 120 } = {}) {
   const x = i => 10 + (i / (points.length - 1)) * (w - 20), y = v => h - 18 - ((v - min) / Math.max(0.1, max - min)) * (h - 34);
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
   const last = points.at(-1), first = points[0], delta = last.v - first.v;
-  return `<figure class="af-chart"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}: da ${fmt(first.v)}${unit} a ${fmt(last.v)}${unit}"><line x1="10" x2="${w - 10}" y1="${h - 18}" y2="${h - 18}" stroke="${GRID}"/><path d="${path} L${x(points.length - 1).toFixed(1)} ${h - 18} L10 ${h - 18} Z" fill="${GOLD}" opacity=".12"/><path d="${path}" fill="none" stroke="${GOLD}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${x(points.length - 1).toFixed(1)}" cy="${y(last.v).toFixed(1)}" r="4" fill="${GOLD}"/><text x="${w - 10}" y="14" text-anchor="end" font-size="13" fill="#f2e4b8" font-weight="700">${fmt(last.v)}${unit}</text><text x="10" y="14" font-size="11" fill="${delta >= 0 ? GREEN : RED}">${delta >= 0 ? '+' : '−'}${fmt(Math.abs(delta))} in ${points.length} rilevazioni</text><text x="10" y="${h - 4}" font-size="10" fill="${INK}">${esc(first.l ?? '')}</text><text x="${w - 10}" y="${h - 4}" font-size="10" fill="${INK}" text-anchor="end">${esc(last.l ?? '')}</text></svg><figcaption>${esc(label)}</figcaption></figure>`;
+  return `<figure class="af-chart"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}: da ${fmt(first.v)}${unit} a ${fmt(last.v)}${unit}"><line class="grid" x1="10" x2="${w - 10}" y1="${h - 18}" y2="${h - 18}" stroke="${GRID}"/><path d="${path} L${x(points.length - 1).toFixed(1)} ${h - 18} L10 ${h - 18} Z" fill="rgba(201,162,74,.12)"/><path d="${path}" fill="none" stroke="${GOLD}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${x(points.length - 1).toFixed(1)}" cy="${y(last.v).toFixed(1)}" r="4" fill="${GOLD}"/><text x="${w - 10}" y="14" text-anchor="end" font-size="13" fill="#f2e4b8" font-weight="700">${fmt(last.v)}${unit}</text><text x="10" y="14" font-size="11" fill="${delta >= 0 ? GREEN : RED}">${delta >= 0 ? '+' : '−'}${fmt(Math.abs(delta))} in ${points.length} rilevazioni</text><text x="10" y="${h - 4}" font-size="10" fill="${INK}">${esc(first.l ?? '')}</text><text x="${w - 10}" y="${h - 4}" font-size="10" fill="${INK}" text-anchor="end">${esc(last.l ?? '')}</text></svg><figcaption>${esc(label)}</figcaption></figure>`;
 }
 function bars(rows, { label, max = 100, w = 320, unit = '', tone = null } = {}) {
   if (!rows.length) return '';
   const h = 10 + rows.length * 34;
-  return `<figure class="af-chart"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}">${rows.map((r, i) => { const y = 4 + i * 34, bw = Math.max(2, (Math.abs(r.v) / max) * (w - 60)); return `<text x="0" y="${y + 11}" font-size="11" fill="${INK}">${esc(String(r.l))}</text><rect x="0" y="${y + 16}" width="${w - 60}" height="12" rx="6" fill="${GRID}"/><rect x="0" y="${y + 16}" width="${bw.toFixed(1)}" height="12" rx="6" fill="${r.c ?? (tone ? tone(r.v) : GOLD)}"/><text x="${w}" y="${y + 26}" font-size="11" fill="#e9e4d6" text-anchor="end">${fmt(r.v)}${unit}</text>`; }).join('')}</svg><figcaption>${esc(label)}</figcaption></figure>`;
+  return `<figure class="af-chart"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}">${rows.map((r, i) => { const y = 4 + i * 34, bw = Math.max(2, (Math.abs(r.v) / max) * (w - 60)); return `<text x="0" y="${y + 11}" font-size="11" fill="${INK}">${esc(String(r.l))}</text><rect data-no-contrast x="0" y="${y + 16}" width="${w - 60}" height="12" rx="6" fill="${GRID}"/><rect x="0" y="${y + 16}" width="${bw.toFixed(1)}" height="12" rx="6" fill="${r.c ?? (tone ? tone(r.v) : GOLD)}"/><text x="${w}" y="${y + 26}" font-size="11" fill="#e9e4d6" text-anchor="end">${fmt(r.v)}${unit}</text>`; }).join('')}</svg><figcaption>${esc(label)}</figcaption></figure>`;
 }
 function seatBar(groups, { label, governing = new Set(), w = 320 } = {}) {
   const total = groups.reduce((s, g) => s + g.seats, 0);
@@ -36,7 +37,7 @@ function seatBar(groups, { label, governing = new Set(), w = 320 } = {}) {
 function gauge(value, { label, w = 220 } = {}) {
   const v = Math.max(0, Math.min(100, value ?? 0)), a = Math.PI * (1 - v / 100), cx = w / 2, r = 80;
   const color = v < 30 ? RED : v < 55 ? GOLD : GREEN;
-  return `<figure class="af-chart"><svg viewBox="0 0 ${w} 120" width="${w}" height="120" role="img" aria-label="${esc(label)}: ${Math.round(v)} su 100"><path d="M${cx - r} 100 A${r} ${r} 0 0 1 ${cx + r} 100" fill="none" stroke="${GRID}" stroke-width="14" stroke-linecap="round"/><path d="M${cx - r} 100 A${r} ${r} 0 0 1 ${(cx + r * Math.cos(a)).toFixed(1)} ${(100 - r * Math.sin(a)).toFixed(1)}" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round"/><text x="${cx}" y="92" text-anchor="middle" font-size="26" font-weight="700" fill="#f2e4b8">${Math.round(v)}</text><text x="${cx}" y="114" text-anchor="middle" font-size="11" fill="${INK}">${esc(label)}</text></svg></figure>`;
+  return `<figure class="af-chart is-gauge"><svg viewBox="0 0 ${w} 108" width="${w}" height="108" role="img" aria-label="${esc(label)}: ${Math.round(v)} su 100"><path d="M${cx - r} 100 A${r} ${r} 0 0 1 ${cx + r} 100" data-no-contrast fill="none" stroke="${GRID}" stroke-width="14" stroke-linecap="round"/><path d="M${cx - r} 100 A${r} ${r} 0 0 1 ${(cx + r * Math.cos(a)).toFixed(1)} ${(100 - r * Math.sin(a)).toFixed(1)}" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round"/><text x="${cx}" y="92" text-anchor="middle" font-size="26" font-weight="700" fill="#f2e4b8">${Math.round(v)}</text></svg><figcaption>${esc(label)}</figcaption></figure>`;
 }
 
 const weeksTo = (date, today) => Math.round((Date.parse(date) - Date.parse(today)) / (7 * 864e5));

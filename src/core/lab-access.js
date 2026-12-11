@@ -1,6 +1,6 @@
 // What THIS browser knows about the Test Lab: only what the Worker said for the signed-in session (worker-testlab.js). Nothing here grants anything — the server refuses every lab route and every
 // production save that carries the lab mark — it only decides whether the panels are drawn. On the public site the answer is always «not enabled».
-import { currentAccount, labStatus } from '../data/repositories/account-sync.js?v=20261210-1';
+import { currentAccount, labStatus } from '../data/repositories/account-sync.js?v=20261211-2';
 let access = { enabled: false, allowed: false, user: null, reason: null, checkedFor: null };
 const listeners = new Set();
 export const labAccess = () => access;

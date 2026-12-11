@@ -1,11 +1,11 @@
 // The shop («Negozio») and the Ad-Free offer: pure rendering from a snapshot of the billing service (data/repositories/billing-service.js). Prices are the ones Google Play returned (formattedPrice, localized):
 // none is written here, and a product Google Play did not return shows «Disponibile prossimamente» with the button disabled. Nothing is invented: no discount, no previous price, no timer.
-import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261210-1';
-import { PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, PREMIUM_ENTITLEMENT, DEFAULT_AVATAR, isFreeItem, paidItems } from '../core/avatar.js?v=20261210-1';
-import { avatarSvg } from './avatar-svg.js?v=20261210-1';
-import { avatarFullSvg } from './stage-art.js?v=20261210-1';
-import { glyph } from './visuals.js?v=20261210-1';
-import { esc } from './charts.js?v=20261210-1';
+import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261211-2';
+import { PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, PREMIUM_ENTITLEMENT, DEFAULT_AVATAR, isFreeItem, paidItems } from '../core/avatar.js?v=20261211-2';
+import { avatarSvg } from './avatar-svg.js?v=20261211-2';
+import { avatarFullSvg } from './stage-art.js?v=20261211-2';
+import { glyph } from './visuals.js?v=20261211-2';
+import { esc } from './charts.js?v=20261211-2';
 
 export const SHOP_TABS = Object.freeze([['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'wallet'], ['archivio', 'Archivio', 'book'], ['personalizzazione', 'Personalizzazione', 'user'], ['acquisti', 'I miei acquisti', 'trophy']]);
 // the product recommended in each category (a choice of the game, not a claim about savings)
@@ -112,13 +112,13 @@ const SHOWCASE = Object.freeze({
   accessories: { outfit: 'doppiopetto', accessory: 'medaglia-merito', wrist: 'orologio-oro', earring: 'perla', piercing: 'helix' }
 });
 const PACK = Object.freeze({
-  wardrobe_presidential: { id: 'politicando_wardrobe_presidential', title: 'Guardaroba Presidenziale', text: 'Giacche, pantaloni e scarpe premium, coordinati tra loro: dal doppiopetto istituzionale allo smoking, dalle scarpe oxford a quelle di vernice da cerimonia.', how: ['Tocca un pezzo per vederlo subito indosso: puoi provarlo prima di acquistare', 'Dopo l’acquisto lo scegli dall’editor dell’avatar', 'Cambia solo l’aspetto: gli abiti, i pantaloni e le scarpe gratuiti restano gratuiti'], duration: ['Acquisto permanente: resta tuo', 'Lo ritrovi con «Ripristina acquisti»'] },
-  accessories: { id: 'politicando_accessories', title: 'Accessori Politici', text: 'Spille, medaglie, cravatte e pochette, più orologi e bracciali da polso, orecchini e piercing per completare lo stile del tuo politico.', how: ['Tocca un accessorio per vederlo subito indosso: puoi provarlo prima di acquistare', 'Dopo l’acquisto lo scegli dall’editor dell’avatar', 'Cambia solo l’aspetto: gli accessori gratuiti restano gratuiti'], duration: ['Acquisto permanente: resta tuo', 'Lo ritrovi con «Ripristina acquisti»'] }
+  wardrobe_presidential: { id: 'politicando_wardrobe_presidential', title: 'Guardaroba Presidenziale', text: 'Giacche, pantaloni e scarpe premium, coordinati tra loro: dal doppiopetto istituzionale allo smoking, dalle scarpe oxford a quelle di vernice da cerimonia, fino all’alta uniforme militare, al manto del sovrano e all’abito di corte della sovrana.', how: ['Tocca un pezzo per vederlo subito indosso: puoi provarlo prima di acquistare', 'Dopo l’acquisto lo scegli dall’editor dell’avatar', 'Cambia solo l’aspetto: gli abiti, i pantaloni e le scarpe gratuiti restano gratuiti'], duration: ['Acquisto permanente: resta tuo', 'Lo ritrovi con «Ripristina acquisti»'] },
+  accessories: { id: 'politicando_accessories', title: 'Accessori Politici', text: 'Spille, medaglie, cravatte e pochette, più orologi e bracciali da polso, orecchini e piercing, cappelli, berretti militari, feluche, diademi e corone per completare lo stile del tuo politico.', how: ['Tocca un accessorio per vederlo subito indosso: puoi provarlo prima di acquistare', 'Dopo l’acquisto lo scegli dall’editor dell’avatar', 'Cambia solo l’aspetto: gli accessori gratuiti restano gratuiti'], duration: ['Acquisto permanente: resta tuo', 'Lo ritrovi con «Ripristina acquisti»'] }
 });
 const FULL_CROP = Object.freeze({ trousers: '-62 -124 124 134', shoes: '-62 -28 124 36', wrist: '-78 -140 72 56' });
 const thumb = (look, field, id) => (FULL_CROP[field]
   ? avatarFullSvg({ ...look, [field]: id }, { size: 64, label: '', preview: true, crop: FULL_CROP[field] })
-  : avatarSvg({ ...look, [field]: id }, { size: 64, label: '', focus: true, preview: true, crop: field === 'accessory' ? '24 78 72 46' : field === 'outfit' ? '12 34 96 90' : field === 'earring' ? '22 36 76 50' : field === 'piercing' ? '26 30 68 56' : null }));
+  : avatarSvg({ ...look, [field]: id }, { size: 64, label: '', focus: true, preview: true, crop: field === 'accessory' ? '24 78 72 46' : field === 'outfit' ? '12 34 96 90' : field === 'earring' ? '22 36 76 50' : field === 'piercing' ? '26 30 68 56' : field === 'headwear' ? '22 0 76 52' : null }));
 // the four states of a piece: free (everybody), premium and owned (the pack is bought), premium and still to unlock
 const LOCK = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7" rx="1.8" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const CHECK = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" focusable="false"><path d="M3 8.4l3.2 3.2L13 4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -188,7 +188,7 @@ function purchasesSection(snap) {
     ad?.active && ['shield', 'Ad-Free', adDetail(ad, sub), 'Abbonamento'],
     e.archive_plus?.active && ['book', 'Archivio Plus', '10 slot manuali', 'Permanente'],
     e.wardrobe_presidential?.active && ['user', 'Guardaroba Presidenziale', 'Abiti, pantaloni e scarpe sbloccati nell’editor dell’avatar', 'Permanente'],
-    e.accessories?.active && ['trophy', 'Accessori Politici', 'Accessori, orologi, orecchini e piercing sbloccati nell’editor dell’avatar', 'Permanente'],
+    e.accessories?.active && ['trophy', 'Accessori Politici', 'Accessori, orologi, orecchini, piercing e copricapi sbloccati nell’editor dell’avatar', 'Permanente'],
     bought > 0 && ['wallet', 'Pacchetti di fondi', bought === 1 ? '1 acquisto registrato' : `${bought} acquisti registrati`, 'Fondi']
   ].filter(Boolean);
   const stores = snap.store === 'apple' ? 'App Store' : 'Google Play';

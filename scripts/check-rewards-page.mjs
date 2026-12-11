@@ -32,7 +32,7 @@ await withBrowser(async ({ evaluate, send, goto, waitFor: wait, pause, errors, v
   for (const part of ['Ricompensa giornaliera', '+500 €', 'Tempo di gioco', 'Che cosa hai ricevuto', 'Prossimo capitale politico', 'Prossima preparazione elettorale']) assert.ok(page.includes(part), `La pagina mostra «${part}».`);
   assert.equal(await evaluate(`Boolean(document.querySelector('[data-reward-video]'))`), false, 'Senza un provider pubblicitario (web, iOS) non c’è nessun pulsante «Guarda il video».');
   assert.ok(!page.includes('Ricompense pubblicitarie') && !page.includes('Guarda il video'), 'Né la scheda dei video premiati.');
-  assert.ok(!/donator|scadenza|scade|durata|settimane/i.test(page.replace(/Il giorno cambia[^\n]*/, '')), 'Nessuna indicazione di durata o donatori.');
+  assert.ok(!/donator|redistribu/i.test(page.replace(/Il giorno cambia[^\n]*/, '')), 'Nessuna indicazione dei donatori.');
   assert.equal(await inPage(`return (store.getState().world?.adTransfers ?? []).length;`), 0, 'Un clic sul pulsante spento non dà nulla.');
 
   // ---------- the clock counts in the foreground, not otherwise ----------

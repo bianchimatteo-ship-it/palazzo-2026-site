@@ -14,7 +14,7 @@ const { startCareer } = await import('./lib/long-run.mjs');
 const build = (await readFile(new URL('../index.html', import.meta.url), 'utf8')).match(/main\.js\?v=([^"']+)/)?.[1];
 const v = build ? `?v=${build}` : '?';
 const A = await import(`../src/core/avatar.js${v}`);
-const { avatarSvg } = await import(`../src/ui/avatar-svg.js${v}`);
+const { avatarSvg, avatarSignature } = await import(`../src/ui/avatar-svg.js${v}`);
 const { WIZARD_CHECKS, WIZARD_VIEWS, CAREER_STEPS, GENDERS, normalizeGender, validateCareerStep, validateWizardStep } = await import(`../src/core/career-rules.js${v}`);
 const { makeCareerDraft, renderCareerWizard, WIZARD_STEPS } = await import(`../src/ui/career-wizard.js${v}`);
 const realisticDraft = (...args) => ({ ...makeCareerDraft(...args), gameMode: 'realistica' });   // (the mode is chosen before the six steps)
@@ -309,10 +309,22 @@ const view = d => renderCareerWizard(store.getState(), { ...realisticDraft('2026
 const first = view({ step: 1 });
 assert.ok(first.includes('Identità e avatar') && first.includes('data-avatar-editor') && first.includes('data-avatar-preview') && first.includes('PASSAGGIO 01 <i>/</i> 06'), 'La prima schermata ha l’editor e l’anteprima.');
 for (const field of A.AVATAR_FIELDS) for (const item of A.AVATAR_OPTIONS[field]) assert.ok(first.includes(`data-avatar-field="${field}" data-avatar-value="${item.id}"`), `Scelta disponibile: ${field}/${item.id}.`);
-assert.equal((first.match(/data-avatar-value="[a-z]+" aria-pressed="true"/g) ?? []).length, 17, 'Per ogni tratto una scelta è attiva (dieci gratuiti più i sette dei capi e accessori, «nessuno» finché non scegli).');
+assert.equal((first.match(/data-avatar-value="[a-z]+" aria-pressed="true"/g) ?? []).length, A.AVATAR_FIELDS.length + A.PREMIUM_FIELDS.length, 'Per ogni tratto una scelta è attiva (dieci gratuiti più gli otto dei capi, accessori e copricapi, «nessuno» finché non scegli).');
 // every choice has its sample: a colour for the colours, a small preview of the avatar for the shapes; the active one is marked
 const minis = (first.match(/class="avatar-choice is-mini/g) ?? []).length, swatches = (first.match(/class="avatar-choice is-swatch/g) ?? []).length;
-assert.deepEqual([minis, swatches], [2 + 3 + 19 + 8 + 9 + 3 + 68, 5 + 5 + 5 + 8], 'Anteprime per le forme (44 più 68 di capi e accessori) e campioni per i colori (23): nessuna scelta è solo testo.');
+// (the premium options are counted from the catalogue, every one of them: a new piece added to a pack must have its picture in the editor, never a text button)
+const premiumOptions = A.PREMIUM_FIELDS.reduce((sum, field) => sum + A.PREMIUM_OPTIONS[field].length, 0);
+assert.equal(premiumOptions, 82, 'Il catalogo dei capi e accessori: 68 pezzi di prima, più 3 abiti cerimoniali e 11 scelte di copricapo.');
+assert.deepEqual([minis, swatches], [2 + 3 + 19 + 8 + 9 + 3 + premiumOptions, 5 + 5 + 5 + 8], 'Anteprime per le forme (44 più una per ogni capo, accessorio e copricapo) e campioni per i colori (23): nessuna scelta è solo testo.');
+for (const field of A.PREMIUM_FIELDS) for (const item of A.PREMIUM_OPTIONS[field]) assert.ok(first.includes(`data-avatar-field="${field}" data-avatar-value="${item.id}"`), `${field}/${item.id}: nell’editor, con la sua anteprima.`);
+{ // the headwear: each choice a different picture, the hat inside the thumbnail (crop raised over the head), the signature of the avatar changes with it, an old avatar keeps its signature
+  const hats = A.PREMIUM_OPTIONS.headwear.map(item => avatarSvg({ ...base, headwear: item.id }, { size: 56, focus: true, preview: true, label: '' }));
+  assert.equal(new Set(hats).size, hats.length, 'Ogni copricapo ha la sua anteprima.');
+  assert.ok(hats.slice(1).every(svg => svg.includes('viewBox="14 0 92 92"')) && hats[0].includes('viewBox="18 8 84 84"'), 'L’anteprima di un copricapo lo mostra intero.');
+  assert.equal(avatarSignature(base), Object.values(base).join('.'), 'Un vecchio avatar mantiene la sua firma.');
+  assert.ok(avatarSignature({ ...base, headwear: 'corona' }).endsWith('.corona') && avatarSignature({ ...base, headwear: 'corona' }) !== avatarSignature({ ...base, headwear: 'borsalino' }), 'La firma distingue i copricapi.');
+  for (const id of ['alta-uniforme', 'manto-sovrano', 'abito-di-corte']) assert.notEqual(avatarSvg({ ...base, outfit: id }, { preview: true }), avatarSvg({ ...base, outfit: 'doppiopetto' }, { preview: true }), `${id}: disegnato.`);
+}
 assert.ok(A.AVATAR_GROUPS.every(field => first.includes(`data-avatar-group="${field}"`)), 'Un gruppo per ogni campo, nell’ordine dell’editor.');
 const miniOf = (html, field, value) => html.match(new RegExp(`<button type="button" class="avatar-choice is-mini[^"]*" data-avatar-field="${field}" data-avatar-value="${value}"[^>]*>(<svg.*?</svg>)`))?.[1];
 for (const field of ['face', 'expression', 'hairstyle', 'beard', 'moustache', 'glasses']) {
@@ -401,9 +413,9 @@ await withBrowser(async browser => {
   assert.ok(!/non.?binari|preferisco non|neutro|altro/i.test(await (await t.text('[data-avatar-editor]')) + (await evaluate(`document.querySelector('select[name="gender"]').innerText`))), 'Nessuna opzione non binaria, neutra o «altro» nella schermata.');
   // the samples: a small preview for each shape (cropped on the head), a colour for each colour; the active one is framed
   const samples = await evaluate(`(() => { const minis = [...document.querySelectorAll('.avatar-choice.is-mini')]; const swatches = [...document.querySelectorAll('.avatar-choice.is-swatch')]; const box = el => el.getBoundingClientRect(); return { minis: minis.length, swatches: swatches.length, miniSvg: minis.every(el => el.querySelector('svg') && box(el.querySelector('svg')).width >= 48), miniLabels: minis.every(el => el.querySelector('span')?.textContent.trim()), colours: swatches.every(el => /^#/.test(el.style.getPropertyValue('--sw').trim()) || el.getAttribute('style')?.includes('--sw')), touch: [...minis, ...swatches].every(el => box(el).width >= 40 && box(el).height >= 40), tick: getComputedStyle(document.querySelector('.avatar-choice.is-mini.selected'), '::after').content, selected: document.querySelectorAll('.avatar-choice.selected').length }; })()`);
-  assert.deepEqual([samples.minis, samples.swatches], [112, 23], 'Anteprime e campioni per ogni scelta.');
+  assert.deepEqual([samples.minis, samples.swatches], [44 + premiumOptions, 23], 'Anteprime e campioni per ogni scelta (nel browser come nella pagina generata).');
   assert.ok(samples.miniSvg && samples.miniLabels && samples.colours && samples.touch, 'Ogni scelta è riconoscibile (anteprima o colore, con nome) e si tocca bene.');
-  assert.ok(/✓/.test(samples.tick) && samples.selected === 17, 'La scelta attiva di ogni gruppo è evidenziata.');
+  assert.ok(/✓/.test(samples.tick) && samples.selected === A.AVATAR_FIELDS.length + A.PREMIUM_FIELDS.length, 'La scelta attiva di ogni gruppo è evidenziata.');
   // the picture of the Palace is behind the editor only: blurred, covering, with a dark veil; the avatar and the controls are not blurred
   const look = await evaluate(`(() => {
     const editor = document.querySelector('[data-avatar-editor]');
