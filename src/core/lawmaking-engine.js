@@ -5,12 +5,12 @@
 // it needs or puts the question of confidence; the bills of the opposition often never reach the floor. The player sits
 // in one Chamber: speaks, amends and casts a personal vote on every bill there — and the vote has consequences.
 // Everything here is simulation (source: simulation); the groups of the real XIX legislature keep their real reference.
-import { DATA_SOURCES } from '../data/schema.js?v=20261213-1';
-import { AREA_BY_ID, DECREE_RULES, FINANCING, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261213-1';
-import { statuteBlock, statutesOf, amendLawPolicy, campOfAxis, cohesiveShare, confidenceBallotMissing, directiveOf, governingGroupIds, groupDirectiveEffect, groupProfile, parliamentInternals, playerSeatedOn } from './parliament-engine.js?v=20261213-1';
-import { projectMeasure } from './society-engine.js?v=20261213-1';
-import { openLocalFloors, playerVotesIn } from './local-engine.js?v=20261213-1';
-import { absentOf, groupLine, seededRandom, spreadAbsent, splitGroupVote } from './vote-engine.js?v=20261213-1';
+import { DATA_SOURCES } from '../data/schema.js?v=20261214-20';
+import { AREA_BY_ID, DECREE_RULES, FINANCING, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261214-20';
+import { statuteBlock, statutesOf, amendLawPolicy, campOfAxis, cohesiveShare, confidenceBallotMissing, directiveOf, governingGroupIds, groupDirectiveEffect, groupProfile, parliamentInternals, playerSeatedOn } from './parliament-engine.js?v=20261214-20';
+import { projectMeasure } from './society-engine.js?v=20261214-20';
+import { openLocalFloors, playerVotesIn } from './local-engine.js?v=20261214-20';
+import { absentOf, groupLine, seededRandom, spreadAbsent, splitGroupVote } from './vote-engine.js?v=20261214-20';
 
 const { getGroup, allGroups, record, replaceLaw, demandFor, contentAffinity, setRelation } = parliamentInternals;
 const SIM = DATA_SOURCES.SIMULATION;
@@ -516,7 +516,14 @@ export function registerStatutes(input, date) {
   const laws = (input.laws ?? []).map(law => {
     if (law.stage !== 'approved' || law.registered) return law;
     if (law.policy?.repeals) statutes = statutes.map(item => item.id === law.policy.repeals ? { ...item, status: 'abrogata', repealedAt: date, repealedBy: law.title } : item);
-    else if (law.policy?.amends) statutes = statutes.map(item => item.id === law.policy.amends ? { ...item, amendedAt: date, amendments: [...(item.amendments ?? []), { date, title: law.title, text: law.summary }] } : item);
+    else if (law.policy?.amends) statutes = statutes.map(item => {
+      if (item.id !== law.policy.amends) return item;
+      // The approved amendment REPLACES the effects of the statute in force (same area and instrument, new content): the register keeps one row for the law, with its new policy, and the history of
+      // what it said before (`before`) so that nothing is lost and nothing is duplicated.
+      const { amends, repeals, ...changed } = law.policy ?? {};
+      const before = Object.fromEntries(Object.keys(changed).filter(key => JSON.stringify(item.policy?.[key]) !== JSON.stringify(changed[key])).map(key => [key, item.policy?.[key] ?? null]));
+      return { ...item, amendedAt: date, policy: { ...(item.policy ?? {}), ...changed }, amendments: [...(item.amendments ?? []), { date, title: law.title, text: law.summary, lawId: law.id, before, after: Object.fromEntries(Object.keys(before).map(key => [key, changed[key] ?? null])) }] };
+    });
     else statutes.push({ id: `statuto-${law.id}`, lawId: law.id, number: statutes.length + 1, title: law.title, summary: String(law.summary ?? '').slice(0, 320), area: law.policy?.area ?? null, instrument: law.policy?.instrument ?? null, kind: law.kind, origin: law.sponsor?.label ?? law.origin ?? 'Parlamento', approvedAt: date, legislature: input.legislature?.number ?? null, status: 'vigente', blockable: law.kind === 'ddl', policy: law.policy ?? null, amendments: [], source: SIM });
     return { ...law, registered: true };
   });

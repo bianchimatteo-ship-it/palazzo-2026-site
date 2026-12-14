@@ -1,5 +1,5 @@
-import { OBSERVATORY_RULES as RULES, POLL_EXTENSIONS as EXT, POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261207-2';
-import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261207-2';
+import { OBSERVATORY_RULES as RULES, POLL_EXTENSIONS as EXT, POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261214-20';
+import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261214-20';
 
 // The poll observatory: what each simulated institute measures week after week, the average of the institutes, the segments
 // of the electorate, the flows between the forces and the insights drawn from them.
@@ -337,6 +337,22 @@ export function observatoryView(world, { forces = [], society = null, regional =
   const scenarioForces = shares.map(force => ({ id: force.id, label: force.label, abbreviation: force.abbreviation ?? null, share: force.share, axis: force.axis, isPlayer: force.isPlayer, color: force.color, spread: latestAverage?.spread?.[force.id] ?? 0.4 })).filter(force => force.share > 0);
   const extras = { approval: obs.approval, regionalHistory: obs.regional, laws: obs.laws, scenarioForces, scenarios: defaultScenarios(world, scenarioForces, ties) };
   return { ...extras, institutes, average, latestAverage, previousAverage: average.at(-2) ?? null, segments: support, insights, flows: flowRows, secondChoice: second, loyalty, themes, trend: Object.fromEntries(shares.map(force => [force.id, trend(force.id)])), labelOf, weeks: average.length };
+}
+
+// ---------- the potential of a result ----------
+// Where a force could end if things went well or badly, from what the observatory already knows: the FLOOR is the share of those who would confirm their choice (loyalty); the CEILING adds the
+// voters other forces could lose and who would pick this one as second choice, and a part of the undecided in proportion to the force's weight. It is a reading of the simulation, not a poll.
+export function resultPotential(report, { undecided = 0 } = {}) {
+  const forces = report?.forces ?? [];
+  const average = report?.latestAverage?.rows ?? [];
+  const share = id => average.find(row => row.partyId === id)?.share ?? forces.find(force => force.id === id)?.share ?? 0;
+  const total = forces.reduce((sum, force) => sum + share(force.id), 0) || 1;
+  return forces.map(force => {
+    const now = share(force.id), loyal = (report.loyalty?.[force.id] ?? 80) / 100;
+    const inflow = forces.filter(other => other.id !== force.id).reduce((sum, other) => sum + share(other.id) * (1 - (report.loyalty?.[other.id] ?? 80) / 100) * ((report.secondChoice?.[other.id] ?? []).find(row => row.id === force.id)?.share ?? 0) / 100, 0);
+    const pool = Math.max(0, undecided) * 0.5 * now / total;
+    return { id: force.id, share: round1(now), floor: round1(now * loyal), ceiling: round1(now + inflow + pool), gain: round1(inflow + pool), risk: round1(now * (1 - loyal)) };
+  }).sort((a, b) => b.share - a.share);
 }
 
 // ---------- approval, regions, laws, coalitions ----------

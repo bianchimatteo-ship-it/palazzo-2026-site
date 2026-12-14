@@ -1,12 +1,12 @@
 // ACTION FIRST: the eight main pages of the career (Partito, Elezioni and Campagna, Parlamento, Governo, Finanze, Territorio, Media) open, right under their hero, with a
 // command bar: on the left what the player can do NOW from that page (two to four moves, each one a real destination of the game), on the right ONE chart that says
-// something useful (the trend of the party, the calendar of the votes, the Chamber by groups, the stability of the Government, the money, the services of the region, the tone of
+// something useful (the trend of the party, the calendar of the votes, the bills by phase, the promises of the Government, the money, the services of the region, the tone of
 // the press). The heroes stay as they are. Every chart is an SVG with its own width and height (it reads well even without the stylesheet) and a text for screen readers.
 // Identity: anthracite, dark green, gold, a thread of tricolour. Nothing here computes the game: it reads the state.
-import { esc } from './charts.js?v=20261213-1';
-import { governingGroupIds } from '../core/parliament-engine.js?v=20261213-1';
-import { INDICATORS } from '../data/simulation/society-rules.js?v=20261213-1';
-import { formAllows } from '../core/game-modes.js?v=20261213-1';
+import { esc } from './charts.js?v=20261214-20';
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261214-20';
+import { formAllows } from '../core/game-modes.js?v=20261214-20';
+import { promisesOf } from '../core/program-engine.js?v=20261214-20';
 
 // the tracks and the baseline are structure (class grid / data-no-contrast: not marks for check-chart-contrast); the bars, the line, the dial and the points are the marks
 const GOLD = '#c9a24a', GREEN = '#3f7a5a', RED = '#c0584c', INK = '#b9beb8', GRID = '#2b302d';
@@ -25,20 +25,6 @@ function bars(rows, { label, max = 100, w = 320, unit = '', tone = null } = {}) 
   if (!rows.length) return '';
   const h = 10 + rows.length * 34;
   return `<figure class="af-chart"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}">${rows.map((r, i) => { const y = 4 + i * 34, bw = Math.max(2, (Math.abs(r.v) / max) * (w - 60)); return `<text x="0" y="${y + 11}" font-size="11" fill="${INK}">${esc(String(r.l))}</text><rect data-no-contrast x="0" y="${y + 16}" width="${w - 60}" height="12" rx="6" fill="${GRID}"/><rect x="0" y="${y + 16}" width="${bw.toFixed(1)}" height="12" rx="6" fill="${r.c ?? (tone ? tone(r.v) : GOLD)}"/><text x="${w}" y="${y + 26}" font-size="11" fill="#e9e4d6" text-anchor="end">${fmt(r.v)}${unit}</text>`; }).join('')}</svg><figcaption>${esc(label)}</figcaption></figure>`;
-}
-function seatBar(groups, { label, governing = new Set(), w = 320 } = {}) {
-  const total = groups.reduce((s, g) => s + g.seats, 0);
-  if (!total) return '';
-  let x = 0;
-  const palette = ['#6fa8dc', '#b07fd0', '#5fae7e', '#d98b5f', '#8fb0bb', '#d0c36f', '#9a8f7a'];
-  const parts = groups.map((g, i) => { const width = (g.seats / total) * w; const part = `<rect x="${x.toFixed(1)}" y="20" width="${Math.max(0.5, width - 1).toFixed(1)}" height="34" fill="${governing.has(g.id) ? GOLD : palette[i % palette.length]}" opacity="${governing.has(g.id) ? 1 : 0.75}"><title>${esc(g.name)}: ${g.seats}</title></rect>`; x += width; return part; }).join('');
-  const gov = groups.filter(g => governing.has(g.id)).reduce((s, g) => s + g.seats, 0), need = Math.floor(total / 2) + 1;
-  return `<figure class="af-chart"><svg viewBox="0 0 ${w} 84" width="${w}" height="84" role="img" aria-label="${esc(label)}: maggioranza ${gov} seggi su ${total}, ne servono ${need}"><text x="0" y="13" font-size="12" fill="#f2e4b8" font-weight="700">Maggioranza ${gov} / ${total}</text><text x="${w}" y="13" font-size="11" fill="${gov >= need ? GREEN : RED}" text-anchor="end">${gov >= need ? `+${gov - need} sopra la soglia` : `${need - gov} sotto la soglia`}</text>${parts}<line x1="${(need / total * w).toFixed(1)}" x2="${(need / total * w).toFixed(1)}" y1="16" y2="58" stroke="#fff" stroke-dasharray="3 2"/><text x="${(need / total * w).toFixed(1)}" y="72" font-size="10" fill="${INK}" text-anchor="middle">soglia ${need}</text></svg><figcaption>${esc(label)} (oro: gruppi di governo)</figcaption></figure>`;
-}
-function gauge(value, { label, w = 220 } = {}) {
-  const v = Math.max(0, Math.min(100, value ?? 0)), a = Math.PI * (1 - v / 100), cx = w / 2, r = 80;
-  const color = v < 30 ? RED : v < 55 ? GOLD : GREEN;
-  return `<figure class="af-chart is-gauge"><svg viewBox="0 0 ${w} 108" width="${w}" height="108" role="img" aria-label="${esc(label)}: ${Math.round(v)} su 100"><path d="M${cx - r} 100 A${r} ${r} 0 0 1 ${cx + r} 100" data-no-contrast fill="none" stroke="${GRID}" stroke-width="14" stroke-linecap="round"/><path d="M${cx - r} 100 A${r} ${r} 0 0 1 ${(cx + r * Math.cos(a)).toFixed(1)} ${(100 - r * Math.sin(a)).toFixed(1)}" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="round"/><text x="${cx}" y="92" text-anchor="middle" font-size="26" font-weight="700" fill="#f2e4b8">${Math.round(v)}</text></svg><figcaption>${esc(label)}</figcaption></figure>`;
 }
 
 const weeksTo = (date, today) => Math.round((Date.parse(date) - Date.parse(today)) / (7 * 864e5));
@@ -63,14 +49,20 @@ export function actionFirstModel(state, pageId, { campaign = false } = {}) {
   const regimeChart = label => bars([{ l: 'Legittimità', v: meters.legitimacy ?? 0, c: GREEN }, { l: 'Stabilità', v: meters.stability ?? 0, c: GREEN }, { l: 'Fedeltà dell’apparato', v: meters.loyalty ?? 0, c: GOLD }, { l: 'Dissenso', v: meters.dissent ?? 0, c: RED }], { label, max: 100 });
   if (pageId === 'parlamento' && form && !formAllows(form, 'parliament')) return { title: 'Il regime, adesso', actions: [go('regime', 'Leggi l’equilibrio dei poteri', 'legittimità, dissenso e apparati'), go('persone', 'Le organizzazioni del regime', 'fedeltà, ambizioni e rancori'), go('governo', 'Governo e apparati', 'chi esegue e chi rallenta')], chart: regimeChart('Chi regge il regime, adesso') };
   if (pageId === 'governo' && form && !formAllows(form, 'government')) return { title: 'Il governo del regime, adesso', actions: [go('regime', 'Decidi sul regime', 'decisioni, repressione e aperture'), go('persone', 'Chi guida gli apparati', 'sorveglianza, promozioni, allontanamenti'), go('diplomazia', 'Rapporti con l’estero', 'riconoscimento, sanzioni e isolamento')], chart: regimeChart('La tenuta del regime') };
+  // «adesso» is an operating summary, never a second copy of the dashboard: the Chamber by groups and the stability of the Government are drawn further down their pages (composition, majority, approval),
+  // so here the Parliament shows the WORK waiting on the floor (the bills by phase, the votes still to decide) and the Government shows the PROMISES it has to keep (kept, in progress, late).
   if (pageId === 'parlamento') {
-    const groups = (state.parliament?.chambers?.camera?.groups ?? []).map(g => ({ id: g.groupId, name: g.officialName ?? g.groupId, seats: g.simulatedSeats ?? 0 })).sort((a, b) => b.seats - a.seats);
-    const governing = new Set(state.parliament ? [...governingGroupIds(state.parliament)] : []);
-    return { title: 'Il Parlamento, adesso', actions: [go('attuazione', 'Segui le leggi dopo il voto', 'decreti, attuazione, risultati'), go('governo', 'Guarda il Governo e la sua maggioranza', 'stabilità e ministri'), go('persone', 'Chi del tuo gruppo vota contro', 'il rancore si vede nei voti')], chart: seatBar(groups, { label: 'La Camera per gruppi', governing }) };
+    const open = (state.parliament?.laws ?? []).filter(law => !['approved', 'rejected', 'lapsed'].includes(law.stage));
+    const phase = (...ids) => open.filter(law => ids.includes(law.stage)).length;
+    const waiting = open.filter(law => law.stage === 'final-vote' && !law.pendingPlayerVote).length;
+    const rows = [{ l: 'In commissione', v: phase('proposal', 'commission'), c: INK }, { l: 'Emendamenti', v: phase('amendments'), c: GOLD }, { l: 'Voto finale', v: phase('final-vote', 'floor'), c: GREEN }, { l: 'Decreti in conversione', v: open.filter(law => law.kind === 'decreto').length, c: RED }];
+    return { title: 'Il Parlamento, adesso', actions: [go('parlamento', waiting ? `${waiting} ${waiting === 1 ? 'voto' : 'voti'} da decidere` : 'Nessun voto in attesa', 'le leggi arrivano al voto finale'), go('attuazione', 'Segui le leggi dopo il voto', 'decreti, attuazione, risultati'), go('persone', 'Chi del tuo gruppo vota contro', 'il rancore si vede nei voti')], chart: bars(rows, { label: 'Leggi aperte per fase (numero)', max: Math.max(1, ...rows.map(r => r.v)) }) };
   }
   if (pageId === 'governo') {
-    const gov = state.parliament?.government;
-    return { title: 'Il Governo, adesso', actions: [go('attuazione', 'Spingi le leggi del tuo Governo', 'ministeri, risorse, risultati'), go('diplomazia', 'Bruxelles: fondi, direttive, procedure', 'tranche e infrazioni'), go('finanze', 'Guarda i conti', 'deficit e spread')], chart: gov ? gauge(gov.stability ?? 50, { label: `Stabilità del Governo${gov.name ? ` · ${gov.name}` : ''}` }) : '<p class="af-empty">Nessun Governo in carica.</p>' };
+    const promises = promisesOf(state.game), count = (...ids) => promises.filter(item => ids.includes(item.status)).length;
+    const kept = count('mantenuta', 'parzialmente-mantenuta'), failed = count('non-mantenuta'), late = count('ritardata'), running = promises.length - kept - failed - count('modificata', 'ritirata');
+    const rows = [{ l: 'Mantenute', v: kept, c: GREEN }, { l: 'In corso', v: Math.max(0, running - late), c: GOLD }, { l: 'In ritardo', v: late, c: RED }, { l: 'Non mantenute', v: failed, c: RED }];
+    return { title: 'Il Governo, adesso', actions: [go('attuazione', 'Spingi le leggi del tuo Governo', 'ministeri, risorse, risultati'), go('diplomazia', 'Bruxelles: fondi, direttive, procedure', 'tranche e infrazioni'), go('finanze', 'Guarda i conti', 'deficit e spread')], chart: promises.length ? bars(rows, { label: `Promesse del programma (${promises.length})`, max: Math.max(1, ...rows.map(r => r.v)) }) : '<p class="af-empty">Nessuna promessa di programma da verificare.</p>' };
   }
   if (pageId === 'finanze') {
     const pf = state.society?.publicFinance ?? {}, res = state.game.resources ?? {};

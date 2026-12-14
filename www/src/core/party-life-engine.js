@@ -4,18 +4,18 @@
 // rebuilding of a party in opposition. Everything lives in game.party.life and is simulated: no real person or
 // real organisation is described. The career engine owns the calendar and hands in the helpers it already has
 // (memory, relations, diary) through `api`, so nothing here imports the career engine.
-import { identityOf } from './identity.js?v=20261207-2';
-import { closeConflicts, reopenConflicts } from './organization-engine.js?v=20261207-2';
-import { announceOutcome, celebrate } from './celebration.js?v=20261207-2';
-import { uniqueId } from './ids.js?v=20261207-2';
+import { identityOf } from './identity.js?v=20261214-20';
+import { closeConflicts, reopenConflicts } from './organization-engine.js?v=20261214-20';
+import { announceOutcome, celebrate } from './celebration.js?v=20261214-20';
+import { uniqueId } from './ids.js?v=20261214-20';
 import {
   ACTOR_PERSONAS, CADRE_ACTIONS, CADRE_INTERESTS, CONGRESS_ACTIONS, CONGRESS_DELEGATES, CONGRESS_PHASES, EMERGING_AREAS, PACT_KINDS, PERSONAS_BY_CURRENT, PERSONA_FALLBACK,
   REBUILD_FOCUS, REBUILD_WEEKS, REQUEST_KINDS, SPLIT_RULES
-} from '../data/simulation/party-life-rules.js?v=20261207-2';
-import { CURRENT_AREAS, CURRENT_LINES, PARTY_LINES } from '../data/simulation/career-rules.js?v=20261207-2';
-import { LEADER_RULES } from '../data/simulation/committee-rules.js?v=20261207-2';
-import { leaderKeyOf, leaderStance, territorialControl } from './committee-engine.js?v=20261207-2';
-import { italianSeatName } from './seat-roster.js?v=20261207-2';
+} from '../data/simulation/party-life-rules.js?v=20261214-20';
+import { CURRENT_AREAS, CURRENT_LINES, PARTY_LINES } from '../data/simulation/career-rules.js?v=20261214-20';
+import { LEADER_RULES } from '../data/simulation/committee-rules.js?v=20261214-20';
+import { leaderKeyOf, leaderStance, territorialControl } from './committee-engine.js?v=20261214-20';
+import { italianSeatName } from './seat-roster.js?v=20261214-20';
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -1008,6 +1008,7 @@ function formAlliances(party, life, congress, rand, week) {
   if (bloc > ruling.strength * 0.95 && rand() < 0.55 && rel(others[0]) + rel(others[1]) >= 80) { congress.alliances.push({ ids: [others[0].id, others[1].id], week, origin: 'sfidanti' }); congress.notes.push({ week, phase: 'alleanze', text: `${others[0].label} e ${others[1].label} presentano una mozione comune contro ${ruling.label}.` }); }
   else { const partner = [...others].sort((a, b) => (life.actors[b.id].loyalty - life.actors[a.id].loyalty))[0]; congress.alliances.push({ ids: [ruling.id, partner.id], week, origin: 'maggioranza' }); congress.notes.push({ week, phase: 'alleanze', text: `${ruling.label} cerca l’intesa con ${partner.label}.` }); }
 }
+export const NO_CONGRESS_FORMS = Object.freeze(['monarchia-assoluta', 'dittatura', 'giunta-militare']);
 function tickCongress(game, life, api, week, date, rand, lines, raises) {
   const party = game.party;
   if (party.affiliation === 'founder' || currentsOf(party).length < 2) { life.congress = null; return; }
@@ -1398,7 +1399,9 @@ export function advanceLife(game, api, { week, date, rand, env = {} }) {
     if (request) { life.lastMergerWeek = week; lines.push(`Proposta di fusione da ${external.label}`); }
   }
   tickPacts(game, life, api, week, date, rand, lines, raises);
-  tickCongress(game, life, api, week, date, rand, lines, raises);
+  // Where the regime abolished the free competition (absolute monarchy, dictatorship, military junta) no party holds an open congress: the date is pushed on, nothing is voted.
+  if (NO_CONGRESS_FORMS.includes(env?.regime && !env.regime.ended ? env.regime.form : null)) { life.congress = null; if (game.party?.org?.congress && game.party.org.congress.nextWeek - week <= SCHEDULE_LEAD) game.party.org.congress.nextWeek = week + 52; }
+  else tickCongress(game, life, api, week, date, rand, lines, raises);
   tickSplits(game, life, api, week, date, rand, lines, raises, env);
   tickEmergence(game, life, api, week, date, rand, lines);
   life.vitals = computeVitals(party, life);

@@ -1,4 +1,4 @@
-import { PARTY_OPS, PARTY_OP_GROUPS, PARTY_OP_GROUPS_EN, partyOpEn } from '../simulation/party-ops-rules.js?v=20261207-2';
+import { PARTY_OPS, PARTY_OP_GROUPS, PARTY_OP_GROUPS_EN, partyOpEn } from '../simulation/party-ops-rules.js?v=20261214-20';
 // English phrase book for the life of a mandate (core/local-life-engine.js, data/simulation/local-life.js, ui/local-life-view.js, ui/protest-scene.js), the new finance activities (data/simulation/finance-rules.js,
 // ui/finance-mode.js), the per-election coalition board (ui/polls-mode.js) and the new texts of the shop. Same format: [Italian as shown, English]; `#` a number, `{}` a free part.
 const sizes = [['Presidio', 'Picket'], ['Sit-in', 'Sit-in'], ['Corteo', 'March'], ['Grande manifestazione', 'Large demonstration']];
@@ -476,7 +476,7 @@ export const PHRASES = [
   ["te, come guida dell’esecutivo", "you, as head of the executive"], ["il tuo assessorato", "your portfolio"], ["l’esecutivo", "the executive"], ["Slogan", "Slogans"],
   ["Il servizio è appena sceso sotto la soglia di tolleranza", "The service has just fallen below the tolerance threshold"], ["Il servizio è sceso di # punti in poche settimane", "The service has fallen by # points in a few weeks"], ["Il servizio resta sotto la soglia da # settimane", "The service has been below the threshold for # weeks"],
   ["Le aliquote sono al livello massimo da # settimane", "The rates have been at the maximum for # weeks"], ["Hai appena aumentato tributi e tariffe", "You have just raised taxes and fees"], ["Il cantiere ha superato le # settimane di ritardo", "The building site has passed # weeks of delay"], ["La scadenza di un impegno preso è passata senza risultati", "The deadline of a commitment made has passed without results"],
-  ["{}: #/# (soglia di tolleranza #)", "{1}: #/# (tolerance threshold #)"], ["Otto settimane fa era #/#", "Eight weeks ago it was #/#"], ["Aliquote locali al livello massimo", "Local rates at the maximum"], ["Da # settimane", "For # weeks"], ["Impegno non rispettato: {}", "Commitment not kept: {1}"], ["Decisione: {}", "Decision: {1}"],
+  ["{}: #/# (soglia di tolleranza #)", "{1}: {2}/{3} (tolerance threshold {4})"], ["Otto settimane fa era #/#", "Eight weeks ago it was #/#"], ["Aliquote locali al livello massimo", "Local rates at the maximum"], ["Da # settimane", "For # weeks"], ["Impegno non rispettato: {}", "Commitment not kept: {1}"], ["Decisione: {}", "Decision: {1}"],
   ["{}: # settimane di ritardo", "{1}: # weeks of delay"], ["Tensione # su #", "Tension # out of #"],
   // ---- the sections of the institution ----
   ["Decisioni", "Decisions"], ["Rimodula", "Adjust"],

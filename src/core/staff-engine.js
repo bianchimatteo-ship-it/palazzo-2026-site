@@ -2,9 +2,10 @@
 // state of a career (the caller passes a copy): nothing is applied that the player did not approve, and what the staff does has true effects — on the committees, on the local leaders, on the
 // funds (through book()), and on the stats and the preparation the career applies like any other effect. Reports are kept for every week of work.
 // The skill of the staff is not a number of its own: it is read from what the player has built (the budget lines, the committees and their strength, the stats).
-import { book } from './finance-engine.js?v=20261213-1';
-import { committeeStrength } from './committee-engine.js?v=20261213-1';
-import { MANDATE_STATUS, NON_DELEGABLE, STAFF_DURATIONS, STAFF_MAX_MANDATES, STAFF_REPORTS_KEPT, STAFF_SKILLS, STAFF_TASKS, STAFF_TASK_BY_ID } from '../data/simulation/staff-rules.js?v=20261213-1';
+import { book } from './finance-engine.js?v=20261214-20';
+import { POSITIONS, appointmentBonus } from './people-engine.js?v=20261214-20';
+import { committeeStrength } from './committee-engine.js?v=20261214-20';
+import { MANDATE_STATUS, NON_DELEGABLE, STAFF_DURATIONS, STAFF_MAX_MANDATES, STAFF_REPORTS_KEPT, STAFF_SKILLS, STAFF_TASKS, STAFF_TASK_BY_ID } from '../data/simulation/staff-rules.js?v=20261214-20';
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -30,6 +31,8 @@ export function staffSkills(game, stats = {}) {
     tesoreria: 16 + 14 * level(game, 'raccolta') + 8 * level(game, 'personale') + 6 * level(game, 'digitale') + 0.1 * (stats.reputation ?? 40),
     analisi: 18 + 8 * level(game, 'formazione') + 6 * level(game, 'digitale') + 6 * level(game, 'personale') + 0.2 * (stats.experience ?? 30) + (assets.has('archivio-dati') ? 10 : 0)
   };
+  // the people the player has named to head a function (people-engine POSITIONS, `game.appointments`): their fit with the post moves the matching skill of the staff, up or down
+  for (const position of POSITIONS) { const held = game.appointments?.[position.id]; if (held && position.staff && raw[position.staff] != null) raw[position.staff] += appointmentBonus(held.fit ?? 50); }
   return Object.fromEntries(Object.entries(raw).map(([id, value]) => [id, Math.round(clamp(value))]));
 }
 // How many mandates can be open at once: one for a party's own organisation, one more for every level of the staff budget.

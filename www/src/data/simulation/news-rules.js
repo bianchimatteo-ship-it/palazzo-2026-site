@@ -31,6 +31,7 @@ export const KICKERS = Object.freeze({
 });
 export const ARTICLE_CATEGORIES = Object.freeze([
   { id: 'politica', label: 'Politica', icon: 'news' },
+  { id: 'regime', label: 'Palazzo e potere', icon: 'crown' },
   { id: 'governo', label: 'Governo', icon: 'ministry' },
   { id: 'parlamento', label: 'Parlamento', icon: 'dome' },
   { id: 'economia', label: 'Economia', icon: 'chart' },

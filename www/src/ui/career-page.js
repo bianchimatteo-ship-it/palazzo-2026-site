@@ -1,20 +1,20 @@
 // CARRIERA — the path and the progression: four tracks (institutions, party, Parliament, Government), the odds of
 // every next step with the factors that decide them, offices and powers, the timeline and the goals.
-import { careerOverview } from '../core/career-overview.js?v=20261207-2';
-import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261207-2';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261207-2';
-import { careerLevelLabel } from '../data/regions.js?v=20261207-2';
-import { formatDate } from '../core/time.js?v=20261207-2';
-import { startOverview } from '../core/start-engine.js?v=20261207-2';
-import { renderCommitmentAgenda } from './commitments-view.js?v=20261207-2';
-import { commitmentAgenda } from '../core/commitments.js?v=20261207-2';
-import { renderGoals } from './goals-view.js?v=20261207-2';
-import { renderChallenges } from './challenge-view.js?v=20261207-2';
-import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261207-2';
-import { glyph, officeIcon } from './visuals.js?v=20261207-2';
-import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261207-2';
-import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261207-2';
-import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261207-2';
+import { careerOverview } from '../core/career-overview.js?v=20261214-20';
+import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261214-20';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261214-20';
+import { careerLevelLabel } from '../data/regions.js?v=20261214-20';
+import { formatDate } from '../core/time.js?v=20261214-20';
+import { startOverview } from '../core/start-engine.js?v=20261214-20';
+import { renderCommitmentAgenda } from './commitments-view.js?v=20261214-20';
+import { commitmentAgenda } from '../core/commitments.js?v=20261214-20';
+import { renderGoals } from './goals-view.js?v=20261214-20';
+import { renderChallenges } from './challenge-view.js?v=20261214-20';
+import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261214-20';
+import { glyph, officeIcon } from './visuals.js?v=20261214-20';
+import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261214-20';
+import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261214-20';
+import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261214-20';
 
 export const CAREER_TABS = Object.freeze([['percorso', 'Percorso'], ['progressione', 'Progressione'], ['incarichi', 'Incarichi e poteri'], ['impegni', 'Impegni'], ['cronologia', 'Cronologia'], ['obiettivi', 'Obiettivi']]);
 const STAT_ORDER = ['popularity', 'reputation', 'influence', 'experience', 'notoriety'];
@@ -56,6 +56,24 @@ function trackCard(track) {
     ${track.problems?.length > 1 ? `<ul class="cp-problems">${track.problems.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}
     <div class="sx-actions">${actionButton(track.action, ['party-contest', 'parliament-contest'].includes(track.action?.type) ? track.blocker : null)}${track.blocker && !(track.problems?.length > 1) ? `<em class="cp-blocker">${esc(track.blocker)}</em>` : ''}</div>
   </article>`;
+}
+
+// The goal that is closest and what stands in its way: the track with the best odds (or, failing that, the first one with a next step), its weakest factors and its blockers, read from the odds and never invented.
+function nextGoalStrip(overview) {
+  const candidates = overview.tracks.filter(track => track.next);
+  if (!candidates.length) return '';
+  const best = [...candidates].sort((a, b) => (b.odds?.chance ?? -1) - (a.odds?.chance ?? -1))[0];
+  const weak = [...(best.odds?.factors ?? [])].sort((a, b) => a.value - b.value).slice(0, 3);
+  const obstacles = [...(best.problems ?? []), ...(best.blocker && !(best.problems ?? []).includes(best.blocker) ? [best.blocker] : [])].slice(0, 3);
+  const chance = best.odds ? pctOf(best.odds.chance) : null;
+  return `<section class="cp-goal" aria-label="Il prossimo traguardo"><div class="cp-goal-main"><span class="section-kicker">IL PROSSIMO TRAGUARDO · ${esc(best.label.toUpperCase())}</span><h3>${esc(best.next.title)}</h3><p>${esc(best.next.when)}</p>${chance ? `<div class="cp-odds tone-${chanceTone(best.odds.chance)}"><strong>${chance}</strong><span>probabilità stimata</span>${bar(best.odds.chance * 100, chanceTone(best.odds.chance))}</div>` : ''}</div><div class="cp-goal-side"><h4>Che cosa pesa di meno</h4>${weak.length ? `<ul class="cp-weak">${weak.map(item => `<li><span>${esc(item.label)}</span>${bar(item.value, item.value >= 60 ? 'good' : item.value < 40 ? 'bad' : '')}<b>${num(item.value, 0)}</b></li>`).join('')}</ul>` : '<p class="sx-note">I fattori si calcolano quando il passo è a portata.</p>'}<h4>Che cosa lo ostacola</h4>${obstacles.length ? `<ul class="cp-problems">${obstacles.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : '<p class="sx-note">Nessun ostacolo formale in questo momento.</p>'}</div></section>`;
+}
+
+// The last milestones of the career on a line, newest first, from the same timeline of the «Cronologia» tab (nothing written twice).
+function recentMilestones(state) {
+  const items = [...(state.game?.timeline ?? [])].map((item, index) => ({ item, index })).sort((a, b) => String(b.item.date ?? '').localeCompare(String(a.item.date ?? '')) || b.index - a.index).slice(0, 5).map(entry => entry.item);
+  if (!items.length) return '';
+  return `<section class="cp-recent" aria-label="Ultime tappe"><div class="cp-recent-head"><span class="section-kicker">ULTIME TAPPE</span><button type="button" class="text-link" data-section-tab="carriera" data-section-tab-value="cronologia">Tutta la cronologia ${arrow}</button></div><ol>${items.map(item => `<li class="tone-${esc(item.tone ?? 'neutral')}"><time>${esc(formatDate(item.date))}</time><strong>${esc(item.title)}</strong></li>`).join('')}</ol></section>`;
 }
 
 // Where the career started and the chapter it is in.
@@ -179,7 +197,7 @@ export function renderCareerPage(state, { tab = null, timelineFilter = 'tutto', 
   const counts = { progressione: overview.tracks.filter(track => track.odds && !track.blocker).length || '', cronologia: (state.game.timeline ?? []).length || '', impegni: commitmentAgenda(state).open.length || '' };
   let body = '';
   if (active === 'percorso') {
-    body = `<div class="cp-tracks">${overview.tracks.map(trackCard).join('')}</div>
+    body = `${nextGoalStrip(overview)}${recentMilestones(state)}<div class="cp-tracks">${overview.tracks.map(trackCard).join('')}</div>
       <div class="sx-grid two">${card({ kicker: 'PUNTO DI PARTENZA', title: 'Da dove sei partito', body: origin(state, player) })}${card({ kicker: 'TENTATIVI RECENTI', title: 'Promozioni tentate', body: contestsTable(overview.contests.slice(0, 5)), action: overview.contests.length ? `<button class="text-link" data-section-tab="carriera" data-section-tab-value="progressione">Tutti ${arrow}</button>` : '' })}</div>
       ${card({ kicker: state.game.status === 'ended' ? 'CARRIERA CONCLUSA' : 'FINE DELLA CARRIERA', title: 'Eredità politica', body: renderRetirement(state) })}`;
   } else if (active === 'progressione') {

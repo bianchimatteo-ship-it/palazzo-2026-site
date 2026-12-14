@@ -1,45 +1,45 @@
-import { renderConsequencesSummary } from './civic-view.js?v=20261213-1';
-import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261213-1';
-import { renderPowerHome } from './power-home.js?v=20261213-1';
-import { ringRow, ringTone } from './rings.js?v=20261213-1';
-import { invitedShows } from '../core/scene-engine.js?v=20261213-1';
-import { voteCatalog } from '../core/vote-engine.js?v=20261213-1';
-import { openVotesOf } from '../core/lawmaking-engine.js?v=20261213-1';
-import { floorBand } from './floor-view.js?v=20261213-1';
-import { endedHeadline } from './hall-view.js?v=20261213-1';
-import { activityFor, activityProblem, activityRelevant, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261213-1';
-import { playerRoles } from '../core/roles.js?v=20261213-1';
-import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261213-1';
-import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261213-1';
-import { AREA_BY_ID, AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261213-1';
-import { memoryBalance, MEMORY_KINDS } from '../core/career-engine.js?v=20261213-1';
-import { careerLevelLabel } from '../data/regions.js?v=20261213-1';
-import { advanceDays, formatDate } from '../core/time.js?v=20261213-1';
-import { renderBarometerPanel } from './polls-mode.js?v=20261213-1';
-import { PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261213-1';
-import { politicalCrisis } from '../core/presidency-engine.js?v=20261213-1';
-import { candidacyAccess } from './campaign-mode.js?v=20261213-1';
-import { artTile, CATEGORY_VISUALS, EVENT_ICONS, glyph, officeIcon } from './visuals.js?v=20261213-1';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261213-1';
-import { societyMood } from '../core/society-engine.js?v=20261213-1';
-import { financeOutlook } from '../core/finance-engine.js?v=20261213-1';
-import { isPartyLeader, organOf } from '../core/organization-engine.js?v=20261213-1';
-import { renderCountryCard, renderTerritoryCard } from './society-mode.js?v=20261213-1';
-import { activeInstitutions, institutionLabel } from './local-mode.js?v=20261213-1';
-import { renderFinanceCard } from './finance-mode.js?v=20261213-1';
-import { renderStaffBand } from './staff-view.js?v=20261213-1';
-import { planAddButton } from './plan-view.js?v=20261213-1';
-import { renderContactsPanel, renderPartyCard } from './organization-mode.js?v=20261213-1';
-import { stateBadge, statusChip } from './charts.js?v=20261213-1';
-import { articleHtml, newsMedia, renderNewsroomTabs } from './news-view.js?v=20261213-1';
-import { relevantArticles } from '../core/news-engine.js?v=20261213-1';
-import { identityMark, kindChip } from './party-identity.js?v=20261213-1';
-import { illustration } from './illustrations.js?v=20261213-1';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261213-1';
-import { avatarOf } from '../core/avatar.js?v=20261213-1';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261213-1';
-import { regionPriorities } from '../core/society-engine.js?v=20261213-1';
-import { fundsOffer } from './funds-ad.js?v=20261213-1';
+import { renderConsequencesSummary } from './civic-view.js?v=20261214-20';
+import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261214-20';
+import { renderPowerHome } from './power-home.js?v=20261214-20';
+import { ringRow, ringTone } from './rings.js?v=20261214-20';
+import { invitedShows } from '../core/scene-engine.js?v=20261214-20';
+import { voteCatalog } from '../core/vote-engine.js?v=20261214-20';
+import { openVotesOf } from '../core/lawmaking-engine.js?v=20261214-20';
+import { floorBand } from './floor-view.js?v=20261214-20';
+import { endedHeadline } from './hall-view.js?v=20261214-20';
+import { activityFor, activityProblem, activityRelevant, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261214-20';
+import { playerRoles } from '../core/roles.js?v=20261214-20';
+import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261214-20';
+import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261214-20';
+import { AREA_BY_ID, AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261214-20';
+import { memoryBalance, MEMORY_KINDS } from '../core/career-engine.js?v=20261214-20';
+import { careerLevelLabel } from '../data/regions.js?v=20261214-20';
+import { advanceDays, formatDate } from '../core/time.js?v=20261214-20';
+import { renderBarometerPanel } from './polls-mode.js?v=20261214-20';
+import { PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261214-20';
+import { politicalCrisis } from '../core/presidency-engine.js?v=20261214-20';
+import { candidacyAccess } from './campaign-mode.js?v=20261214-20';
+import { artTile, CATEGORY_VISUALS, EVENT_ICONS, glyph, officeIcon } from './visuals.js?v=20261214-20';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261214-20';
+import { societyMood } from '../core/society-engine.js?v=20261214-20';
+import { financeOutlook } from '../core/finance-engine.js?v=20261214-20';
+import { isPartyLeader, organOf } from '../core/organization-engine.js?v=20261214-20';
+import { renderCountryCard, renderTerritoryCard } from './society-mode.js?v=20261214-20';
+import { activeInstitutions, institutionLabel } from './local-mode.js?v=20261214-20';
+import { renderFinanceCard } from './finance-mode.js?v=20261214-20';
+import { renderStaffBand } from './staff-view.js?v=20261214-20';
+import { planAddButton } from './plan-view.js?v=20261214-20';
+import { renderContactsPanel, renderPartyCard } from './organization-mode.js?v=20261214-20';
+import { stateBadge, statusChip } from './charts.js?v=20261214-20';
+import { articleHtml, newsMedia, renderNewsroomTabs } from './news-view.js?v=20261214-20';
+import { relevantArticles } from '../core/news-engine.js?v=20261214-20';
+import { identityMark, kindChip } from './party-identity.js?v=20261214-20';
+import { illustration } from './illustrations.js?v=20261214-20';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261214-20';
+import { avatarOf } from '../core/avatar.js?v=20261214-20';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261214-20';
+import { regionPriorities } from '../core/society-engine.js?v=20261214-20';
+import { fundsOffer } from './funds-ad.js?v=20261214-20';
 
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -340,6 +340,22 @@ function presidentPlanner(state) {
   const closed = rows.filter(row => row.why);
   return `<div class="hq-note">Sei Presidente della Repubblica: le attività di partito non sono disponibili. Queste sono le attività del Quirinale; i poteri formali (consultazioni, rinvio delle leggi, scioglimento) sono nella sezione Elezioni → Quirinale.</div><div class="hq-planner"><details class="hq-category" data-remember="attivita-quirinale" open><summary><span class="cat-icon">${glyph('dome', 16)}</span><span>Quirinale</span></summary>${open || '<p class="quiet-copy hq-none">Nessuna attività disponibile adesso.</p>'}${closed.length ? `<details class="hq-blocked" data-remember="attivita-bloccate-quirinale"><summary>${glyph('clock', 14)} Non disponibili ora (${closed.length})</summary>${closed.map(row => row.html).join('')}</details>` : ''}</details></div>`;
 }
+// Filters of the weekly activities: availability, the office they belong to, and the aim they serve (read from what they change, never from a label).
+const ACTIVITY_AIMS = Object.freeze([['consenso', 'Consenso'], ['partito', 'Partito'], ['territorio', 'Territorio e rapporti'], ['potere', 'Potere e istituzioni']]);
+function activityAim(activity) {
+  const e = activity.effects ?? {};
+  const aims = new Set();
+  if (e.stats?.popularity || e.stats?.notoriety || e.prep) aims.add('consenso');
+  if (e.org || e.party) aims.add('partito');
+  if (e.local || e.relations || e.groups) aims.add('territorio');
+  if (e.stats?.influence || e.stats?.reputation || e.government || e.standing || e.regime) aims.add('potere');
+  return [...aims];
+}
+function activityFilterBar(state) {
+  const f = state.ui?.activityFilter ?? {};
+  const chip = (kind, id, label, on) => `<button type="button" class="pp-chip${on ? ' is-on' : ''}" data-activity-filter="${kind}|${id}" aria-pressed="${on ? 'true' : 'false'}">${esc(label)}</button>`;
+  return `<div class="hq-filters" role="group" aria-label="Filtri delle attività"><span class="hq-filter-label">Mostra</span>${chip('avail', 'now', 'Disponibili ora', f.avail === 'now')}${chip('role', 'mine', 'Del mio incarico', f.role === 'mine')}<span class="hq-filter-label">Obiettivo</span>${ACTIVITY_AIMS.map(([id, label]) => chip('aim', id, label, f.aim === id)).join('')}${f.avail || f.role || f.aim ? '<button type="button" class="text-link" data-activity-filter="reset|all">Azzera i filtri</button>' : ''}</div>`;
+}
 function planner(state, gc, { openLimit = Infinity } = {}) {
   if (state.game?.flags?.president) return presidentPlanner(state);
   const { ctx, env } = gc;
@@ -359,7 +375,8 @@ function planner(state, gc, { openLimit = Infinity } = {}) {
   let opened = 0;
   const groups = Object.entries(ACTIVITY_CATEGORIES).map(([category, label]) => {
     // The activities of the local offices appear only to those who hold one (the others would see a long list of blocked ones).
-    const entries = WEEKLY_ACTIVITIES.filter(activity => activity.category === category && activityRelevant(activity, sitOf(gc)) && !(activity.local && activityProblem(ctx, env, activity, sitOf(gc)))).map(base => {
+    const filters = state.ui?.activityFilter ?? {};
+    const entries = WEEKLY_ACTIVITIES.filter(activity => activity.category === category && activityRelevant(activity, sitOf(gc)) && !(activity.local && activityProblem(ctx, env, activity, sitOf(gc))) && (!filters.role || activity.requiresLabel) && (!filters.aim || activityAim(activity).includes(filters.aim))).map(base => {
       const activity = activityFor(base, ctx.game);
       const problem = activityProblem(ctx, env, activity, sitOf(gc));
       const target = activity.target && targets[activity.target]?.length ? `<select data-activity-target="${esc(activity.id)}" aria-label="Destinatario">${targets[activity.target].map(([id, text]) => `<option value="${esc(id)}">${esc(text)}</option>`).join('')}</select>` : '';
@@ -367,13 +384,13 @@ function planner(state, gc, { openLimit = Infinity } = {}) {
     });
     // The ones that can be done now come first; the others, with what they ask for, are folded under them (they stay one tap away: they say what to become or wait for).
     const open = entries.filter(entry => !entry.problem).map(entry => entry.html).join('');
-    const closed = entries.filter(entry => entry.problem);
+    const closed = filters.avail === 'now' ? [] : entries.filter(entry => entry.problem);
     const rows = `${category === 'risorse' ? fundsOffer('attivita') : ''}${open || '<p class="quiet-copy hq-none">Nessuna attività disponibile in questa categoria adesso.</p>'}${closed.length ? `<details class="hq-blocked" data-remember="attivita-bloccate-${category}"><summary>${glyph('clock', 14)} Non disponibili ora (${closed.length}) <small>servono un ruolo, una finestra o altri giorni</small></summary>${closed.map(entry => entry.html).join('')}</details>` : ''}`;
     const visual = CATEGORY_VISUALS[category];
     return `<details class="hq-category" data-remember="attivita-${category}" style="--cat:${visual.color}" ${(['territorio', 'media', 'partito'].includes(category) || (category === 'parlamento' && gc.sit.seat) || (category === 'elezioni' && game.elections.some(item => item.status === 'open'))) && opened++ < openLimit ? 'open' : ''}><summary><span class="cat-icon">${glyph(visual.icon, 16)}</span><span>${esc(label)}</span><small>${WEEKLY_ACTIVITIES.filter(activity => activity.category === category && !activityProblem(ctx, env, activity, sitOf(gc))).length} disponibili</small></summary>${rows}</details>`;
   }).join('');
   const campaignNote = state.campaign?.status === 'active' ? '<div class="hq-note">Sei in campagna elettorale: le attività sul territorio e sui media si decidono nella sezione Elezioni. Parlamento e decisioni restano disponibili.</div>' : '';
-  return `${campaignNote}<div class="hq-planner">${groups}</div>`;
+  return `${campaignNote}${activityFilterBar(state)}<div class="hq-planner">${groups}</div>`;
 }
 
 function reportPanel(state) {

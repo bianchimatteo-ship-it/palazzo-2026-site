@@ -2,7 +2,7 @@
 // he works towards week after week, a bond with the player, a grievance, and a MEMORY of what the player did to him (a favour, a refusal, a betrayal): what he remembers decides what he does. They get
 // promoted, change side, retire and are replaced; the player can listen to, back, ask a favour of, hold back or confront each of them (political capital, a pause of weeks). The same people compose the lists of
 // the party for an election (composeList). Everything here is simulated: real politicians stay read-only data; these are the invented people of the game. No multiplayer.
-import { identityOf } from './identity.js?v=20261213-1';
+import { identityOf } from './identity.js?v=20261214-20';
 
 export const ROLES = Object.freeze({
   collega: 'Collega', rivale: 'Rivale', mentore: 'Mentore', alleato: 'Alleato', dirigente: 'Dirigente di partito'
@@ -42,8 +42,112 @@ function makePerson(seed, index, { week, rand, region }) {
   return {
     id: `persona-${seed}-${index}`, name: identity.displayName, gender: identity.gender ?? null, role, ambition, age: 34 + Math.floor(rand() * 34), post: role === 'dirigente' ? 'dirigente del partito' : role === 'mentore' ? 'senatore di lungo corso' : 'esponente locale del partito',
     bond: role === 'alleato' ? 62 : role === 'mentore' ? 70 : role === 'rivale' ? 34 : 50, grievance: role === 'rivale' ? 28 : 6, progress: Math.floor(rand() * 40), popularity: 25 + Math.floor(rand() * 50),
-    status: 'attivo', since: week, memory: [], lastActed: {}, source: 'simulation'
+    status: 'attivo', since: week, memory: [], lastActed: {}, source: 'simulation',
+    ...professionalProfile(`persona-${seed}-${index}`, role)   // (from the id, never from `rand`: the draws of the rest of the roster stay what they were)
   };
+}
+// ---------- the professional profile (Master Upgrade) ----------
+// Seven skills (0–100) plus experience, potential, loyalty and reliability describe what a simulated politician can really do. They are not decoration: `compatibility` weighs them for each position of the
+// party, a named person lends the delegations of the staff (staff-engine, through `game.appointments`) a bonus or a penalty, and the lists of an election weigh the skills that matter for that vote (`listScore`).
+// Saves without the profile get the same one, drawn deterministically from the person's id (`professionOf`), so that nothing changes between two openings of the same save.
+export const SKILLS = Object.freeze({
+  leadership: 'Leadership', organizzazione: 'Organizzazione', comunicazione: 'Comunicazione', territorio: 'Capacità territoriale', amministrazione: 'Competenza amministrativa', parlamento: 'Competenza parlamentare', negoziazione: 'Negoziazione'
+});
+export const SKILL_IDS = Object.freeze(Object.keys(SKILLS));
+const hashOf = text => { let h = 2166136261; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+const unit = (key, n) => ((hashOf(`${key}|${n}`) % 1000) / 1000);
+// what each relationship role of the roster tends to be good at (a bias, never a rule: every draw has its own spread)
+const ROLE_BIAS = Object.freeze({
+  collega: { territorio: 6, parlamento: 4 }, rivale: { leadership: 6, comunicazione: 6 }, mentore: { negoziazione: 10, parlamento: 8, leadership: 6 },
+  alleato: { organizzazione: 6, negoziazione: 5 }, dirigente: { organizzazione: 10, amministrazione: 8, leadership: 4 }
+});
+export function professionalProfile(key, role, rand = null) {
+  const draw = n => rand ? rand() : unit(key, n);
+  const bias = ROLE_BIAS[role] ?? {};
+  const skills = Object.fromEntries(SKILL_IDS.map((id, n) => [id, Math.round(clamp(28 + draw(n) * 52 + (bias[id] ?? 0)))]));
+  const experience = Math.round(clamp(15 + draw(20) * 55 + (role === 'mentore' ? 25 : 0)));
+  const average = SKILL_IDS.reduce((sum, id) => sum + skills[id], 0) / SKILL_IDS.length;
+  return { skills, experience, potential: Math.round(clamp(Math.max(average, 35) + draw(21) * 30 - 6)), loyalty: Math.round(clamp(35 + draw(22) * 50 + (role === 'alleato' ? 8 : role === 'rivale' ? -14 : 0))), reliability: Math.round(clamp(35 + draw(23) * 55)) };
+}
+export const professionOf = person => person?.skills ? person : { ...person, ...professionalProfile(person?.id ?? 'persona', person?.role ?? 'collega') };
+// the positions of the party an appointment can fill: which skills they weigh, what they command in the staff, how much they ask of institutional ties
+export const POSITIONS = Object.freeze([
+  { id: 'organizzazione', label: 'Responsabile organizzazione', weights: { organizzazione: 0.5, leadership: 0.2, territorio: 0.3 }, staff: 'organizzazione', note: 'tiene insieme sezioni, iscritti e comitati' },
+  { id: 'comunicazione', label: 'Responsabile comunicazione', weights: { comunicazione: 0.6, negoziazione: 0.2, leadership: 0.2 }, staff: 'comunicazione', note: 'media, social, linea del partito' },
+  { id: 'tesoriere', label: 'Tesoriere', weights: { amministrazione: 0.6, organizzazione: 0.2, negoziazione: 0.2 }, staff: 'tesoreria', note: 'bilancio, raccolta, rendiconti', trust: 1 },
+  { id: 'territorio', label: 'Coordinatore territoriale', weights: { territorio: 0.55, organizzazione: 0.25, comunicazione: 0.2 }, staff: 'territorio', note: 'federazioni, sezioni, candidati locali' },
+  { id: 'candidature', label: 'Responsabile candidature', weights: { negoziazione: 0.35, territorio: 0.3, organizzazione: 0.2, leadership: 0.15 }, staff: 'analisi', note: 'compone e difende le liste' },
+  { id: 'campagna', label: 'Responsabile della campagna', weights: { comunicazione: 0.35, organizzazione: 0.3, territorio: 0.2, leadership: 0.15 }, staff: 'comunicazione', note: 'regia della campagna elettorale' },
+  { id: 'regionale', label: 'Coordinatore regionale', weights: { territorio: 0.4, leadership: 0.3, comunicazione: 0.15, organizzazione: 0.15 }, staff: null, org: 'cohesion', note: 'tiene unite le federazioni della regione e le sue sezioni' },
+  { id: 'segreteria', label: 'Capo della segreteria', weights: { organizzazione: 0.4, leadership: 0.25, amministrazione: 0.2, negoziazione: 0.15 }, staff: null, org: 'discipline', note: 'agenda, disciplina interna, rapporti con le aree' },
+  { id: 'capogruppo', label: 'Capogruppo', weights: { parlamento: 0.45, negoziazione: 0.3, leadership: 0.25 }, staff: null, note: 'disciplina dei voti e rapporti in Aula' }
+]);
+export const POSITION_BY_ID = Object.freeze(Object.fromEntries(POSITIONS.map(item => [item.id, item])));
+// How well a person fits a position (0–100) and why. The skills decide most of it; then bond and grievance with the player, loyalty and reliability (more for the treasurer), the ambition (someone who wants
+// another post is half-hearted; a rival inside the party is a risk), the pause after a recent task (availability) and experience.
+export function compatibility(personIn, positionId, { week = 0 } = {}) {
+  const person = professionOf(personIn), position = POSITION_BY_ID[positionId];
+  if (!position) return null;
+  const skill = Object.entries(position.weights).reduce((sum, [id, weight]) => sum + person.skills[id] * weight, 0);
+  const trust = (person.loyalty * 0.5 + person.reliability * 0.5 - 50) * (position.trust ? 0.3 : 0.14);
+  const tie = (person.bond - 50) * 0.12 - person.grievance * 0.1;
+  const ambition = person.ambition === 'restare' ? 3 : ['segreteria', 'ministero'].includes(person.ambition) ? -3 : 0;
+  const rival = person.role === 'rivale' ? -6 : 0;
+  const busy = Math.max(0, Object.values(person.lastActed ?? {}).reduce((max, w) => Math.max(max, w - week), 0));
+  const score = Math.round(clamp(skill + trust + tie + ambition + rival + (person.experience - 40) * 0.08 - (busy > 0 ? 4 : 0)));
+  const reasons = [];
+  const best = Object.entries(position.weights).sort((a, b) => b[1] - a[1])[0][0];
+  reasons.push(`${SKILLS[best]} ${person.skills[best]}`);
+  if (person.bond >= 60) reasons.push('buon rapporto con te'); else if (person.bond < 40) reasons.push('rapporto freddo');
+  if (person.grievance >= 40) reasons.push('porta rancore');
+  if (person.role === 'rivale') reasons.push('rivale interno');
+  if (position.trust && person.reliability < 45) reasons.push('poco affidabile per i conti');
+  if (person.ambition !== 'restare' && ['segreteria', 'ministero'].includes(person.ambition)) reasons.push('guarda più in alto');
+  return { personId: person.id, score, reasons, skill: Math.round(skill), loyalty: person.loyalty, reliability: person.reliability };
+}
+export function candidatesFor(people, positionId, { week = 0, take = 5 } = {}) {
+  return (people?.people ?? []).filter(item => item.status === 'attivo').map(item => ({ person: item, ...compatibility(item, positionId, { week }) })).sort((a, b) => b.score - a.score || a.person.name.localeCompare(b.person.name)).slice(0, take);
+}
+// the effect of an appointment on the staff: the fit moves the matching skill of the delegations by −6 … +8 points (staffSkills reads `game.appointments`)
+export const appointmentBonus = fit => Math.round(clamp((fit - 50) * 0.16, -6, 8) * 10) / 10;
+// the lists of an election weigh the skills that matter for that vote; the head of the candidacies adds a little to the whole list
+const LIST_SKILLS = Object.freeze({ comunali: { territorio: 0.5, comunicazione: 0.3, amministrazione: 0.2 }, provinciali: { territorio: 0.4, amministrazione: 0.35, organizzazione: 0.25 }, regionali: { territorio: 0.35, amministrazione: 0.35, comunicazione: 0.3 }, politiche: { comunicazione: 0.35, parlamento: 0.3, leadership: 0.35 }, europee: { comunicazione: 0.35, negoziazione: 0.35, parlamento: 0.3 } });
+export const listScore = (person, electionType) => { const weights = LIST_SKILLS[electionType] ?? LIST_SKILLS.politiche, p = professionOf(person); return round1(Object.entries(weights).reduce((sum, [id, w]) => sum + p.skills[id] * w, 0)); };
+// Every week the people in office practise: the skill that matters most for the position grows a little (never above the potential), the fit is recomputed (a falling bond or a new grudge lowers it), and
+// someone who left politics leaves the post vacant. Returns the roster, the appointments and the lines for the chronicle.
+export function refreshAppointments(people, appointments, { week } = {}) {
+  const lines = []; let roster = people.people; const out = {};
+  for (const [positionId, held] of Object.entries(appointments ?? {})) {
+    const position = POSITION_BY_ID[positionId], person = roster.find(item => item.id === held?.personId);
+    if (!position || !person) continue;
+    if (person.status !== 'attivo') { lines.push(`${held.name ?? 'Il titolare'} lascia l’incarico di ${position.label.toLowerCase()}: il posto è vacante.`); continue; }
+    const main = Object.entries(position.weights).sort((a, b) => b[1] - a[1])[0][0];
+    const profile = professionOf(person);
+    const grown = Math.min(profile.potential, profile.skills[main] + 0.12);
+    roster = roster.map(item => item.id === person.id ? { ...profile, skills: { ...profile.skills, [main]: Math.round(grown * 100) / 100 }, experience: Math.min(100, Math.round((profile.experience + 0.05) * 100) / 100) } : item);
+    out[positionId] = { ...held, fit: compatibility(roster.find(item => item.id === person.id), positionId, { week }).score, name: person.name };
+  }
+  return { people: { ...people, people: roster }, appointments: out, lines };
+}
+// the player names someone (or removes the holder when personId is null): the new one gains trust, the one passed over remembers it
+export function appointInRoster(people, appointments, positionId, personId, { week, date } = {}) {
+  const position = POSITION_BY_ID[positionId];
+  if (!position) throw new Error('Incarico sconosciuto.');
+  const previous = appointments?.[positionId] ?? null;
+  const target = personId ? people.people.find(item => item.id === personId && item.status === 'attivo') : null;
+  if (personId && !target) throw new Error('La persona non è disponibile.');
+  if (target && previous?.personId === target.id) throw new Error('Ricopre già questo incarico.');
+  if (target && Object.entries(appointments ?? {}).some(([id, held]) => id !== positionId && held?.personId === target.id && Object.keys(appointments).length >= 3)) throw new Error('Ha già troppi incarichi: ne affidi uno a qualcun altro.');
+  if (!target && !previous) throw new Error('L’incarico è già vacante.');
+  let roster = people.people.map(item => {
+    if (previous && item.id === previous.personId) return remember({ ...item, bond: clamp(item.bond - 4), grievance: clamp(item.grievance + (target ? 8 : 10)) }, week, date, `Sollevato dall’incarico di ${position.label.toLowerCase()}`, 'bad', 2);
+    if (target && item.id === target.id) return remember({ ...item, bond: clamp(item.bond + 6), grievance: clamp(item.grievance - 4), progress: clamp(item.progress + 3) }, week, date, `Nominato ${position.label.toLowerCase()}`, 'good', 2);
+    return item;
+  });
+  const fit = target ? compatibility(roster.find(item => item.id === target.id), positionId, { week }) : null;
+  const next = { ...(appointments ?? {}) };
+  if (target) next[positionId] = { personId: target.id, name: target.name, fit: fit.score, since: week }; else delete next[positionId];
+  return { people: { ...people, people: roster }, appointments: next, fit, line: target ? `${target.name} è il nuovo ${position.label.toLowerCase()} (compatibilità ${fit.score}).` : `L’incarico di ${position.label.toLowerCase()} è vacante.` };
 }
 export function createPeople({ seed = 'carriera', week = 1, date = null, rand = Math.random, region = null } = {}) {
   const people = [];
@@ -114,11 +218,11 @@ export function actOnPerson(state, personId, actionId, { week, date, capital = 0
   return { state: { ...state, people: state.people.map(item => item.id === personId ? next : item), log: [{ week, date, text: line }, ...(state.log ?? [])].slice(0, 30) }, cost: action.cost, fx: action.fx, line, person: next };
 }
 
-export function peopleView(state, { week = 0 } = {}) {
+export function peopleView(state, { week = 0, appointments = null } = {}) {
   if (!state) return null;
   const rows = state.people.filter(item => item.status === 'attivo').map(person => ({
     id: person.id, name: person.name, role: person.role, roleLabel: ROLES[person.role] ?? person.role, post: person.post, age: Math.floor(person.age), ambition: AMBITIONS[person.ambition]?.label ?? '', progress: Math.round(person.progress),
-    bond: Math.round(person.bond), grievance: Math.round(person.grievance), popularity: Math.round(person.popularity), memory: person.memory.slice(0, 3), actions: personActions(person, week)
+    bond: Math.round(person.bond), grievance: Math.round(person.grievance), popularity: Math.round(person.popularity), memory: person.memory.slice(0, 3), actions: personActions(person, week), profile: (() => { const p = professionOf(person); return { skills: p.skills, experience: p.experience, potential: p.potential, loyalty: p.loyalty, reliability: p.reliability, post: (appointments ? Object.entries(appointments).find(([, holder]) => holder?.personId === person.id)?.[0] : null) ?? null }; })()
   })).sort((a, b) => (b.bond + b.grievance) - (a.bond + a.grievance));
   return { people: rows, retired: state.people.filter(item => item.status === 'ritirato').slice(-4).map(item => ({ id: item.id, name: item.name, post: item.post })), log: (state.log ?? []).slice(0, 6) };
 }
@@ -131,8 +235,10 @@ export function composeList({ people, election, party, size = 8, seed = 'lista',
   const fits = AMBITION_FOR_ELECTION[type] ?? ['seggio'];
   const candidates = (people?.people ?? []).filter(item => item.status === 'attivo' && item.role !== 'mentore').map(item => {
     const fit = fits.includes(item.ambition) ? 18 : item.ambition === 'restare' ? -10 : 0;
-    const score = round1(item.bond * 0.25 + item.popularity * 0.3 + item.progress * 0.2 + fit - item.grievance * 0.15 + (item.role === 'rivale' ? -4 : 0));
-    return { personId: item.id, name: item.name, score, why: fits.includes(item.ambition) ? 'ambizione adatta a questo voto' : item.role === 'rivale' ? 'rivale interno' : 'esponente del partito' };
+    const fitSkills = listScore(item, type);
+    const score = round1(item.bond * 0.2 + item.popularity * 0.25 + item.progress * 0.15 + fit - item.grievance * 0.15 + (item.role === 'rivale' ? -4 : 0) + (fitSkills - 50) * 0.2);
+    const prof = professionOf(item);
+    return { personId: item.id, name: item.name, score, skills: prof.skills, fitSkills, loyalty: prof.loyalty, popularity: Math.round(item.popularity), territory: item.region ?? null, why: fits.includes(item.ambition) ? 'ambizione adatta a questo voto' : item.role === 'rivale' ? 'rivale interno' : 'esponente del partito' };
   });
   const own = party ? round1((party.support ?? 50) * 0.35 + (party.rank ?? 0) * 7 + 12) : 30;
   const all = [...candidates, { personId: 'player', name: playerName, score: own, why: 'peso nel partito', player: true }].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));

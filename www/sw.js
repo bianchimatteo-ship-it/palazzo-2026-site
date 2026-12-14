@@ -1,6 +1,6 @@
 // POLITICANDO 2026 offline cache: network first, so a new build is always picked up online;
 // when the network is missing, the last copy of the page, the code and the real data is used.
-const CACHE = 'politicando-offline-v3';
+const CACHE = 'politicando-offline-v4';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => {

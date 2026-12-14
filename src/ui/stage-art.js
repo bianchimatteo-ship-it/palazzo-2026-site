@@ -2,10 +2,10 @@
 // its person (avatar-svg.js: always the avatar saved for the player, a stable one for the others) plus a body drawn here — torso, two arms with an elbow, two legs — in separate groups, so that the
 // player (ui/stage-player.js) can make them walk, sit, gesture. Every group carries the data the player needs (class, data-*); the poses come from core/stage-script.js. No animation is started here:
 // what is drawn is the FINAL pose of the beat, so with the motion off or reduced, or in a scene resumed, the stage is already right.
-import { avatarColors, avatarParts, avatarSignature, legSvg, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261213-1';
-import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261213-1';
-import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261213-1';
-import { isEnglish, translateText } from '../core/i18n.js?v=20261213-1';
+import { avatarColors, avatarParts, avatarSignature, legSvg, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261214-20';
+import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261214-20';
+import { defaultAvatarFor, genderOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261214-20';
+import { isEnglish, translateText } from '../core/i18n.js?v=20261214-20';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
@@ -36,7 +36,8 @@ export function actorSvg(member, pose, uid, { speaking = false, expression = nul
   // ONE garment: the sleeves are cut from the same cloth as the jacket (the same colour, the same pattern), never a darker shade — a different tone on the arms read as two halves of a suit. The fold at the
   // elbow is a thin line over the cloth, not another colour.
   const trousers = shade(jacket, -0.45), sleeve = jacket, forearm = jacket;
-  const outfitId = parts.avatar.outfit;
+  // the trim of a paid outfit (pinstripes and gold cuffs on the sleeves) is drawn only for what the player owns, exactly like the torso (`usable` in avatar-svg.js); the shop preview shows it
+  const outfitId = parts.avatar.outfit && (preview || premiumItemAllowed('outfit', parts.avatar.outfit)) ? parts.avatar.outfit : null;
   const angles = gestureAngles(pose.gesture, pose.posture);
   const sitting = pose.posture === 'sit';
   const arm = (side, [upper, fore]) => {

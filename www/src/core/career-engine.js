@@ -1,48 +1,50 @@
-import { jsonClone } from './json-clone.js?v=20261207-2';
-import { uniqueId } from './ids.js?v=20261207-2';
-import { advanceDays, formatDate, nextMunicipalVote, nextProvincialVote, nextRegionalVote } from './time.js?v=20261207-2';
-import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261207-2';
-import { CALENDAR_RULES, harmonizeElections, pickRoundDate, settleOpenRounds } from './calendar-planner.js?v=20261207-2';
-import { activeMinisters, governingGroupIds, playerInMajority } from './parliament-engine.js?v=20261207-2';
+import { regimeRoleCaps } from './game-modes.js?v=20261214-20';
+import { jsonClone } from './json-clone.js?v=20261214-20';
+import { uniqueId } from './ids.js?v=20261214-20';
+import { advanceDays, formatDate, nextMunicipalVote, nextProvincialVote, nextRegionalVote } from './time.js?v=20261214-20';
+import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261214-20';
+import { CALENDAR_RULES, harmonizeElections, pickRoundDate, settleOpenRounds } from './calendar-planner.js?v=20261214-20';
+import { activeMinisters, governingGroupIds, playerInMajority } from './parliament-engine.js?v=20261214-20';
 import {
   APPOINTMENTS, CAREER_EVENTS, CURRENT_TEMPLATES, EARLY_ELECTION_AFTER_WEEKS, ELECTION_SCHEDULE,
   FORCED_EVENTS, LEGACY_RIVAL_NAMES, SIMULATED_RIVAL_LABEL, FOUNDER_RANK, LEVEL_FIRST_ELECTION, OFFICE_INCOME, PARTY_RANKS, RELATION_TEMPLATES, STAT_LABELS,
-  AGENDA_CAPS, SITUATION_EVENTS, WEEKLY_ACTION_POINTS, WEEKLY_ACTIVITIES, PARTY_LINES, CURRENT_LINES, PARTY_INVESTMENTS, COMMUNICATION_STYLES, CURRENT_AREAS, ROUND_RULES } from '../data/simulation/career-rules.js?v=20261207-2';
-import { ACTIVITY_FINANCE_CATEGORY } from '../data/simulation/finance-rules.js?v=20261207-2';
-import { ELECTED_CONTRIBUTION, SELECTION_LEAD_DAYS } from '../data/simulation/organization-rules.js?v=20261207-2';
-import { ITALIAN_REGIONS, hasProvincialLevel } from '../data/regions.js?v=20261207-2';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261207-2';
-import { createMandate, setMandateStatus, staffWeek, updateMandate } from './staff-engine.js?v=20261207-2';
-import { beginOperation, book, buyInvestment, contributeToParty, createFinance, depositElectionFund, depositReserve, hasAsset, normalizeFinance, releaseReserve, requestPartyFunds, settleFinanceWeek, settleOperations, settleTransfers, supporterIncome, treasuryOperation } from './finance-engine.js?v=20261207-2';
-import { startPartyOp, settlePartyOps } from './party-treasury-ops.js?v=20261207-2';
-import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261207-2';
-import { identityOf, humanLabel, isPlaceholderName } from './identity.js?v=20261207-2';
-import { addMembers, advanceOrganization, allocateCurrentPortfolios, applyOrgEffects, createOrganization, isPartyLeader, normalizeCurrentProfiles, normalizeOrganization, rememberCurrent, treasuryBook } from './organization-engine.js?v=20261207-2';
-import { advanceContacts, changeContact, contactLabel } from './contacts-engine.js?v=20261207-2';
-import { HARD_CATEGORIES, difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261207-2';
-import { AREA_GROUPS, macroAreaOf } from '../data/simulation/policy-rules.js?v=20261207-2';
-import { advancementOdds, evaluateAdvancement, progressionFactors } from './progression-engine.js?v=20261207-2';
-import { advanceCommittees, applyCommitteeAction, applyLocalEvent, COMMITTEE_ACTIONS, COMMITTEE_LEVELS, COMMITTEE_STATES, committeeActionCost, foundCommittee, leaderStance, scaleOf, territorialControl } from './committee-engine.js?v=20261207-2';
-import { europeanElectionDate, legislatureTerm, LEGISLATURE_RULES, sundayOnOrBefore } from './legislature-engine.js?v=20261207-2';
-import { CADRE_ACTIONS, CONGRESS_ACTIONS, LIFE_MEMORY_KINDS, LIFE_SITUATIONS, SPLINTER_NAMES } from '../data/simulation/party-life-rules.js?v=20261207-2';
-import { DAILY_EVENTS } from '../data/simulation/daily-events.js?v=20261207-2';
-import { eventDay, pickWeighted, reactionRelevance } from './event-engine.js?v=20261207-2';
-import { heldOffices, localOffices } from './office-engine.js?v=20261207-2';
-import { worksSignals } from './local-works-engine.js?v=20261207-2';
-import { SECTOR_GAINS, advanceStanding, applyStandingEffects, createStanding, gainSector, normalizeStanding, sectorValue, standingOf } from './standing-engine.js?v=20261207-2';
-import { EVENT_SECTORS } from '../data/simulation/standing-rules.js?v=20261207-2';
-import { affiliationOf, scenarioCapitalGain, scenarioGrowth, scenarioInit, scenarioOf } from './scenario-engine.js?v=20261207-2';
-import { PRESIDENCY_SITUATIONS } from '../data/simulation/presidency-rules.js?v=20261207-2';
-import { START_SITUATIONS } from '../data/simulation/start-rules.js?v=20261207-2';
-import { AMBITION_BROKEN, AMBITION_COST, AMBITION_KEPT, OBJECTIVE_BY_ID, OBJECTIVE_SITUATIONS } from '../data/simulation/objective-rules.js?v=20261207-2';
-import { ambitionProblem, bump, bumpAmbition, bumpDecision, expiredAmbitions, isClassicObjective, objectiveBase, objectiveStatus } from './objective-engine.js?v=20261207-2';
-import { advanceStart, hasStart, startBase, startFundsFactor, startInit, startSpecial } from './start-engine.js?v=20261207-2';
-import { advanceLife, breakPact, cadreAction, cadreDecision, congressActionsOf, congressWork, createLife, honourCadrePromises, honourListPacts, lapseAnswer, lifeOverview, normalizeLife, resolveCongress, respondRequest, startRebuild } from './party-life-engine.js?v=20261207-2';
-import { enterNewParty, foundParty, mergeParties, OP_COSTS, partyOpsAvailability, renameParty, splitOff } from './party-ops-engine.js?v=20261207-2';
+  AGENDA_CAPS, EVENT_CAPS, EVENT_NOT_IN_FORMS, ROLE_CAPABILITIES, ROLE_LABELS, SITUATION_EVENTS, WEEKLY_ACTION_POINTS, WEEKLY_ACTIVITIES, PARTY_LINES, CURRENT_LINES, PARTY_INVESTMENTS, COMMUNICATION_STYLES, CURRENT_AREAS, ROUND_RULES } from '../data/simulation/career-rules.js?v=20261214-20';
+import { ACTIVITY_FINANCE_CATEGORY } from '../data/simulation/finance-rules.js?v=20261214-20';
+import { ELECTED_CONTRIBUTION, SELECTION_LEAD_DAYS } from '../data/simulation/organization-rules.js?v=20261214-20';
+import { ITALIAN_REGIONS, hasProvincialLevel } from '../data/regions.js?v=20261214-20';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261214-20';
+import { createMandate, setMandateStatus, staffWeek, updateMandate } from './staff-engine.js?v=20261214-20';
+import { beginOperation, book, buyInvestment, contributeToParty, createFinance, depositElectionFund, depositReserve, hasAsset, normalizeFinance, releaseReserve, requestPartyFunds, settleFinanceWeek, settleOperations, settleTransfers, supporterIncome, treasuryOperation } from './finance-engine.js?v=20261214-20';
+import { startPartyOp, settlePartyOps } from './party-treasury-ops.js?v=20261214-20';
+import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261214-20';
+import { identityOf, humanLabel, isPlaceholderName } from './identity.js?v=20261214-20';
+import { addMembers, advanceOrganization, allocateCurrentPortfolios, applyOrgEffects, createOrganization, isPartyLeader, normalizeCurrentProfiles, normalizeOrganization, rememberCurrent, treasuryBook } from './organization-engine.js?v=20261214-20';
+import { advanceContacts, changeContact, contactLabel } from './contacts-engine.js?v=20261214-20';
+import { HARD_CATEGORIES, difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261214-20';
+import { AREA_GROUPS, macroAreaOf } from '../data/simulation/policy-rules.js?v=20261214-20';
+import { advancementOdds, evaluateAdvancement, progressionFactors } from './progression-engine.js?v=20261214-20';
+import { advanceCommittees, applyCommitteeAction, applyLocalEvent, COMMITTEE_ACTIONS, COMMITTEE_LEVELS, COMMITTEE_STATES, committeeActionCost, foundCommittee, leaderStance, scaleOf, territorialControl } from './committee-engine.js?v=20261214-20';
+import { europeanElectionDate, legislatureTerm, LEGISLATURE_RULES, sundayOnOrBefore } from './legislature-engine.js?v=20261214-20';
+import { CADRE_ACTIONS, CONGRESS_ACTIONS, LIFE_MEMORY_KINDS, LIFE_SITUATIONS, SPLINTER_NAMES } from '../data/simulation/party-life-rules.js?v=20261214-20';
+import { DAILY_EVENTS } from '../data/simulation/daily-events.js?v=20261214-20';
+import { eventDay, pickWeighted, reactionRelevance } from './event-engine.js?v=20261214-20';
+import { heldOffices, localOffices } from './office-engine.js?v=20261214-20';
+import { worksSignals } from './local-works-engine.js?v=20261214-20';
+import { SECTOR_GAINS, advanceStanding, applyStandingEffects, createStanding, gainSector, normalizeStanding, sectorValue, standingOf } from './standing-engine.js?v=20261214-20';
+import { EVENT_SECTORS } from '../data/simulation/standing-rules.js?v=20261214-20';
+import { affiliationOf, scenarioCapitalGain, scenarioGrowth, scenarioInit, scenarioOf } from './scenario-engine.js?v=20261214-20';
+import { PRESIDENCY_SITUATIONS } from '../data/simulation/presidency-rules.js?v=20261214-20';
+import { START_SITUATIONS } from '../data/simulation/start-rules.js?v=20261214-20';
+import { AMBITION_BROKEN, AMBITION_COST, AMBITION_KEPT, OBJECTIVE_BY_ID, OBJECTIVE_SITUATIONS } from '../data/simulation/objective-rules.js?v=20261214-20';
+import { ambitionProblem, bump, bumpAmbition, bumpDecision, expiredAmbitions, isClassicObjective, objectiveBase, objectiveStatus } from './objective-engine.js?v=20261214-20';
+import { advanceStart, hasStart, startBase, startFundsFactor, startInit, startSpecial } from './start-engine.js?v=20261214-20';
+import { advanceLife, breakPact, cadreAction, cadreDecision, congressActionsOf, congressWork, createLife, honourCadrePromises, honourListPacts, lapseAnswer, lifeOverview, normalizeLife, resolveCongress, respondRequest, startRebuild } from './party-life-engine.js?v=20261214-20';
+import { enterNewParty, foundParty, mergeParties, OP_COSTS, partyOpsAvailability, renameParty, splitOff } from './party-ops-engine.js?v=20261214-20';
 // The decisions of the party's internal life join the situation events; the daily events join the procedural ones.
-import { RIVAL_SITUATIONS } from '../data/simulation/rival-life-rules.js?v=20261207-2';
+import { RIVAL_SITUATIONS } from '../data/simulation/rival-life-rules.js?v=20261214-20';
+import { REGIME_EVENTS } from '../data/simulation/regime-events.js?v=20261214-20';
 const SITUATIONS = { ...RIVAL_SITUATIONS, ...SITUATION_EVENTS, ...LIFE_SITUATIONS, ...PRESIDENCY_SITUATIONS, ...START_SITUATIONS, ...OBJECTIVE_SITUATIONS };
-const EVENT_POOL = [...CAREER_EVENTS, ...DAILY_EVENTS];
+const EVENT_POOL = [...CAREER_EVENTS, ...DAILY_EVENTS, ...REGIME_EVENTS];
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -126,7 +128,7 @@ export function situation(ctx, env = {}) {
     macroArea: macroAreaOf(region), south: ['sud', 'isole'].includes(macroAreaOf(region)), north: ['nord-ovest', 'nord-est'].includes(macroAreaOf(region)),
     partyShare: share, partySmall: share !== null && share < 4, partyBig: share !== null && share >= 15, pollDelta: env.pollDelta ?? 0, pollTrend: env.pollTrend ?? 0,
     partyAxis: env.signals?.partyAxis ?? null, difficulty: difficultyId(ctx.game.difficulty),
-    game: ctx.game, stats: ctx.stats, seat, governing,
+    game: ctx.game, stats: ctx.stats, seat, governing, regimeForm: env.regime && !env.regime.ended ? env.regime.form : null, regimeRole: env.regime && !env.regime.ended ? (env.regime.playerRole ?? 'legacy') : null, modeFamily: env.career?.modeFamily ?? null,
     inMajority: seat && playerInMajority(parliament),
     minister: (governing && activeMinisters(parliament.government).some(item => item.playerAppointed)) || Boolean(ctx.game.flags?.scenarioOffice),
     party: Boolean(ctx.game.party), member: ctx.game.party?.affiliation === 'member', founder: ctx.game.party?.affiliation === 'founder',
@@ -224,6 +226,18 @@ export function scheduleEarlyLocalElection(input, type, date) {
   if (electionDate >= entry.electionDate) return input;
   delete entry.calendarConflict;
   Object.assign(entry, { ...makeElection(type, advanceDays(electionDate, -ELECTION_MODELS[type].campaignDays), game.place, true), id: entry.id, electionDate, baseDate: electionDate, earliest: type === 'comunale' && earliest < `${year}-04-15` ? `${year}-04-15` : earliest, calendar: entry.calendar ?? 'simulato', early: true });
+  return game;
+}
+// An upcoming vote moved to a chosen date (the Test Lab, TEST site only): the entry is rebuilt as the engine builds any vote — the candidacy window opens `campaignDays` before the vote, which cannot be earlier than today.
+export function rescheduleElection(input, electionId, electionDate, today) {
+  const game = copy(input);
+  const entry = game.elections.find(item => item.id === electionId && item.status === 'upcoming');
+  if (!entry) throw new Error('Questa elezione non è in programma.');
+  const model = ELECTION_MODELS[entry.type];
+  const earliest = advanceDays(today, model.campaignDays + 1);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(electionDate)) || electionDate < earliest) throw new Error(`La data deve essere dal ${earliest} in poi (la campagna dura ${model.campaignDays} giorni).`);
+  delete entry.calendarConflict;
+  Object.assign(entry, { ...makeElection(entry.type, advanceDays(electionDate, -model.campaignDays), game.place, true), id: entry.id, label: entry.label, electionDate, baseDate: electionDate, earliest, calendar: entry.calendar ?? 'simulato', early: true });
   return game;
 }
 // Upcoming local votes of a career moved to the calendar of its place (a save made before the calendar existed).
@@ -451,6 +465,7 @@ function applyEffects(ctx, effects = {}, targetId = null, lines = [], params = {
     lines.push(`Fondi +${amount} €`);
   }
   if (effects.funds) { book(game, effects.funds, effects.funds > 0 ? 'donazioni' : 'altro', params.fundsLabel ?? null, params.date ?? null); lines.push(`Fondi ${effects.funds > 0 ? '+' : '−'}${Math.abs(effects.funds)} €`); }
+  if (effects.regime) { (ctx.regimeShifts ??= []).push(effects.regime); for (const [key, value] of Object.entries(effects.regime)) if (value) lines.push(`Regime · ${REGIME_LABELS[key] ?? key} ${signed(value)}`); }
   if (effects.capital) { game.resources.politicalCapital = clamp(game.resources.politicalCapital + effects.capital); lines.push(`Capitale politico ${signed(effects.capital)}`); }
   if (effects.prep) { game.prep = clamp(game.prep + effects.prep); lines.push(`Preparazione elettorale ${signed(effects.prep)}`); }
   for (const [key, delta] of Object.entries(effects.permanent ?? {})) {
@@ -591,10 +606,68 @@ export function spendTime(game, ap) {
 // What an activity is for the one who founded the party (`asFounder`: another label, text, effects or risk): a founder leads the party, so there is no outside leadership to meet.
 // It is a variant of the activity, never a membership: rank, promotions and congresses of the founder are not touched.
 export const activityFor = (activity, game) => activity?.asFounder && game?.party?.affiliation === 'founder' ? { ...activity, ...activity.asFounder } : activity;
+// What the player's offices allow (the capabilities of the central classification, ROLE_CAPABILITIES in career-rules): the union of the offices held, of the party standing and, for old saves that carry only the plain role
+// flags, of those flags. Several offices give the union of what each one allows; nothing is read from the text of a title.
+export function capabilitiesOf(sit) {
+  const caps = new Set();
+  for (const id of sit.held ?? []) for (const cap of ROLE_CAPABILITIES[id] ?? []) caps.add(cap);
+  const role = sit.role ?? {};
+  // the fallback of the saves made before the offices were canonical
+  if (role.local) { caps.add('municipal'); caps.add('council'); }
+  if (role.mayor) { caps.add('mayor'); caps.add('head'); }
+  if (role.assessor) caps.add('assessor');
+  if (role.head) caps.add('head');
+  if (role.regional) { caps.add('regional'); caps.add('council'); }
+  if (role.provincial) { caps.add('provincial'); caps.add('council'); }
+  if (role.parliamentarian || sit.seat) caps.add('parliament');
+  if (role.groupLeader) caps.add('group-leader');
+  if (sit.minister) { caps.add('minister'); caps.add('government'); }
+  if (sit.premier) { caps.add('premier'); caps.add('minister'); caps.add('government'); }
+  if (role.europarl) caps.add('europarl');
+  if (sit.party) caps.add('party');
+  const rank = sit.game?.party?.rank ?? 0, founder = sit.founder;
+  if (founder || rank >= 1) caps.add('party-exec');
+  if (founder || rank >= 2) caps.add('party-regional');
+  if (founder || rank >= 3) caps.add('party-national');
+  if (sit.secretary) { caps.add('secretary'); caps.add('party-exec'); caps.add('party-regional'); caps.add('party-national'); }
+  if (sit.president) caps.add('president');
+  // the form of State of an alternative career is a setting of its own: what only exists there (and, in activityRelevant, what does not exist there)
+  const form = sit.regimeForm;
+  if (form) {
+    if (['monarchia-costituzionale', 'monarchia-assoluta'].includes(form)) caps.add('regime-monarchy');
+    if (['dittatura', 'regime-autoritario', 'giunta-militare'].includes(form)) caps.add('regime-authoritarian');
+    if (['repubblica-in-crisi'].includes(form)) caps.add('regime-crisis');
+    for (const cap of regimeRoleCaps(sit.regimeRole ?? 'legacy')) caps.add(cap);
+  }
+  return caps;
+}
+// The roles of the player, in words (for the catalogue and the tests): from the offices actually held.
+export const rolesOfSituation = sit => [...new Set([...(sit.held ?? []).map(id => ROLE_LABELS[id] ?? id)])];
+// Is the activity FOR this player? An activity of everybody (no capability named) always is; the others only if one of the player's capabilities is among theirs. Not relevant = not in the catalogue.
+export function activityRelevant(activity, sit) {
+  if (sit.regimeForm && (activity.meta?.notIn ?? []).includes(sit.regimeForm)) return false;
+  if (sit.regimeRole && (activity.meta?.notForRoles ?? []).includes(sit.regimeRole)) return false;
+  const caps = activity.meta?.caps ?? [];
+  if (!caps.length) return true;
+  const mine = capabilitiesOf(sit);
+  return caps.some(cap => mine.has(cap));
+}
+// Is the event (or the invitation) FOR this player? One central answer for the agenda, the draws, the queued follow-ups and the notices: the classification EVENT_CAPS (career-rules) read against the capabilities
+// of the offices held, never the text of a title. An event with no entry is for whoever its own condition lets in. The President of the Republic has his own catalogue (`forPresident`).
+export function eventRelevant(template, sit) {
+  if (!template) return true;
+  if (sit.regimeForm && (EVENT_NOT_IN_FORMS[template.id] ?? []).includes(sit.regimeForm)) return false;
+  const caps = EVENT_CAPS[template.id];
+  if (!caps?.length) return true;
+  const mine = capabilitiesOf(sit);
+  return caps.some(cap => mine.has(cap));
+}
 // `sit`: the situation of the player when the caller already worked it out for the SAME ctx and env (the Home asks about every activity: it is computed once per drawing, not once per activity).
 export function activityProblem(ctx, env, activity, sit = situation(ctx, env)) {
   if (ctx.game.status === 'ended') return 'La carriera è conclusa.';
   if (sit.president) return 'Da Presidente della Repubblica non fai attività di parte: usa le attività del Quirinale (sezione Elezioni → Quirinale).';
+  // an activity of another office is not hidden by a reason: it does not belong to the player at all (the catalogue leaves it out and a forced call is refused)
+  if (!activityRelevant(activity, sit)) return `Non è un’attività del tuo ruolo: serve ${[...new Set((activity.meta?.caps ?? []).map(cap => ROLE_LABELS[cap] ?? cap))].join(' o ')}.${meets(activity.requires, sit) ? '' : ` ${(sit.founder && activity.founderBlock) || requirementReason[activity.requires] || activity.requiresLabel || ''}`.trimEnd()}`;
   if (sit.campaignActive && activity.category !== 'parlamento') return 'In campagna: usa le attività della sezione Elezioni.';
   if (!meets(activity.requires, sit)) return (sit.founder && activity.founderBlock) || requirementReason[activity.requires] || activity.requiresLabel || 'Non disponibile ora.';
   // An activity with a weekly cap cannot be repeated for the same reward: the count restarts with the week.
@@ -605,7 +678,8 @@ export function activityProblem(ctx, env, activity, sit = situation(ctx, env)) {
 // (below -3) pays the risk, a good one never does. The costs are the same, paid once.
 // Every positive effect of the activity follows the verdict: stats, relations, party and group support, organisation, contacts, groups, government, preparation and what the activity does to the
 // institution (`local`: the whole intended effect, a pressure that falls is as intended as a stability that rises). Negative numbers are costs and stay what they are; funds and the treasury are never scaled.
-const SCALED_KEYS = ['stats', 'relations', 'contacts', 'groups', 'party', 'group', 'government', 'org'];
+const SCALED_KEYS = ['stats', 'relations', 'contacts', 'groups', 'party', 'group', 'government', 'org', 'regime'];
+const REGIME_LABELS = { legitimacy: 'legittimità', stability: 'stabilità', loyalty: 'fedeltà dell’apparato', dissent: 'dissenso', opposition: 'opposizione', repression: 'repressione', resentment: 'risentimento' };
 const scaleUp = (value, factor) => Number.isFinite(value) && value > 0 ? Math.round(value * factor * 100) / 100 : value;
 // The verdict of a scene (`edge`, from −6 to +6) as the factor of what the activity gives: a good verdict (3 and over) gives more than the plain activity (up to 1.8×), an intermediate one is proportional (from 0 to
 // the plain effect), and a bad one (under −3: the public reacted badly) gives NO benefit at all and turns the gains into a loss (down to −0.8×): the animation, the reaction, the verdict and the numbers tell the same thing.
@@ -648,9 +722,16 @@ export function performActivity(input, env, activityId, targetId = null, options
   let tone = 'good';
   // An external press office halves the risks of media exposure.
   const riskChance = activity.risk ? activity.risk.chance * (activity.category === 'media' && hasAsset(ctx.game.finance, 'ufficio-stampa', ctx.game.week.index) ? 0.5 : 1) : 0;
-  if (activity.risk && (factor ? options.sceneEdge < -3 : draw(ctx.game) < riskChance)) {
+  // One controversy per activity and per week: a second post in the same week does not start a second polemic (the first one is still going on), and what a polemic costs in reputation shrinks as the
+  // reputation gets low (measured: six posts a week took the reputation from 54 to 13 in half a year while the popularity went up: no one loses credibility without a floor).
+  const spent = ctx.game.week.riskHits?.[activity.id] ?? 0;
+  const dueRisk = activity.risk && (factor ? options.sceneEdge < -3 : (spent < 1 && draw(ctx.game) < riskChance));
+  if (dueRisk) {
     lines.push(activity.risk.label);
-    applyEffects(ctx, activity.risk.effects, targetId, lines, { date: env.currentDate });
+    const reputation = ctx.stats.reputation ?? 50, lost = activity.risk.effects?.stats?.reputation;
+    const softened = Number.isFinite(lost) && lost < 0 ? { ...activity.risk.effects, stats: { ...activity.risk.effects.stats, reputation: round2(lost * Math.max(0.4, Math.min(1, reputation / 50))) } } : activity.risk.effects;
+    ctx.game.week.riskHits = { ...(ctx.game.week.riskHits ?? {}), [activity.id]: spent + 1 };
+    applyEffects(ctx, softened, targetId, lines, { date: env.currentDate });
     tone = 'bad';
   } else if (factor !== null && options.sceneEdge < -3) {
     // a scene that went badly is told as such even when the activity has no named risk: the diary, the toast and the numbers say the same
@@ -858,9 +939,15 @@ function fillInbox(ctx, env, lines, specials = []) {
   // The President of the Republic has no appointments of a politician: the Quirinale raises its own decisions.
   // (what the Quirinale raises is decided by the store; the quiet days of the office, the letters, the ceremonies and the news that concern only the President, are drawn here from their own catalogue)
   if (sit.president) { game.lastAppointmentIds = []; game.eventQueue = []; drawEvents(ctx, env, sit, eventParams(ctx), lines, specials); return; }
+  // an event or an invitation of an office the player no longer holds is closed with the reason on record (the decisions of the situation and the urgent ones are never dropped here)
+  const gone = game.inbox.filter(item => ['evento', 'appuntamento'].includes(item.kind) && !eventRelevant(templateFor(item), sit));
+  if (gone.length) {
+    game.inbox = game.inbox.filter(item => !gone.includes(item));
+    game.archivedEvents = [...(game.archivedEvents ?? []), ...gone.map(item => ({ id: item.id, templateId: item.templateId, title: item.title, raisedWeek: item.week ?? null, closedWeek: game.week?.index ?? null, date: null, reason: 'Non riguarda più gli incarichi che ricopri.', source: SIM }))];
+  }
   const params = eventParams(ctx);
   const recent = game.lastAppointmentIds ?? [];
-  const appointments = APPOINTMENTS.filter(item => meets(item.when, sit) && !recent.includes(item.id));
+  const appointments = APPOINTMENTS.filter(item => meets(item.when, sit) && eventRelevant(item, sit) && !recent.includes(item.id));
   const picked = [];
   for (let count = 0; count < AGENDA_CAPS.appointments && appointments.length; count++) {
     // Not every week brings an invitation: the appointment comes with some chance, not by calendar.
@@ -874,7 +961,7 @@ function fillInbox(ctx, env, lines, specials = []) {
   for (const queued of (game.eventQueue ?? []).filter(entry => entry.dueWeek <= game.week.index)) {
     const template = EVENT_POOL.find(entry => entry.id === queued.id);
     const since = game.week.index - ((game.eventHistory ?? {})[queued.id] ?? -999);
-    if (template && since >= Math.min(template.cooldown ?? 8, 4) && meets(template.when, sit) && !game.inbox.some(item => item.templateId === template.id)) { const chained = raiseEvent(ctx, template, { ...eventParamsFor(template, ctx, env), ...(queued.params ?? {}) }, specials, lines); if (chained) chained.chain = true; }
+    if (template && since >= Math.min(template.cooldown ?? 8, 4) && meets(template.when, sit) && eventRelevant(template, sit) && !game.inbox.some(item => item.templateId === template.id)) { const chained = raiseEvent(ctx, template, { ...eventParamsFor(template, ctx, env), ...(queued.params ?? {}) }, specials, lines); if (chained) chained.chain = true; }
   }
   game.eventQueue = (game.eventQueue ?? []).filter(entry => entry.dueWeek > game.week.index);
   drawEvents(ctx, env, sit, params, lines, specials);
@@ -904,7 +991,7 @@ function drawEvents(ctx, env, sit, params, lines, specials) {
   // The last week each family of events was raised (kept apart from the short list of recent events).
   const recentFamilies = new Map(Object.entries(game.eventFamilies ?? {}));
   const now = game.week.index;
-  const eligible = EVENT_POOL.filter(item => item.weight > 0 && item.id !== game.lastEventId && Boolean(item.forPresident) === Boolean(sit.president) && meets(item.when, sit)
+  const eligible = EVENT_POOL.filter(item => item.weight > 0 && item.id !== game.lastEventId && Boolean(item.forPresident) === Boolean(sit.president) && meets(item.when, sit) && eventRelevant(item, sit)
     && now - (history[item.id] ?? -999) >= (item.cooldown ?? 8)
     && !(item.unique && history[item.id] !== undefined)
     && !(item.exclusive && openExclusive.has(item.exclusive))

@@ -93,6 +93,9 @@ Proiezioni dell'ultima ora = risultato ufficiale; le due notti (primo turno e ba
 
 **Limiti dichiarati.** La striscia delle notizie non ha ancora i sondaggi nazionali (solo tema, promesse, fatti, programma dell'avversario). L'Aula non ha un adattatore per i voti segreti delle istituzioni locali (nel gioco sono palesi). I cursori dell'avatar non cambiano la forma «squadrata/arrotondata» del volto oltre larghezza e mento. Il Presidente dell'assemblea è sempre un ruolo senza nome. Nessuna prova su dispositivo Android; il deploy non è verificabile da questo ambiente.
 
+## Master Upgrade (14 dicembre 2026)
+Dettaglio, prove e limiti in `docs/qa/master-upgrade-2026-12.md`: 12 attività e 6 decisioni nuove, competenze e incarichi delle persone (9 incarichi, due che muovono coesione e disciplina), filtri delle attività, Percorso (prossimo traguardo, ultime tappe), Attuazione (riepilogo per fase), Sondaggi «Per tipo di voto», Vita personale (equilibrio), confronto regione/Paese, strato unico di pulsanti e micro-movimenti, proposta di modifica/abrogazione completata, correzione avatar sulle maniche.
+
 ## Consolidamento finale — sei nuove scene, mobile, colori (nota di lavoro)
 
 Fatto in questa tornata (repository cloud, ramo `main`; **nessun AAB** generato: il container non ha keystore, Android SDK né Mac):

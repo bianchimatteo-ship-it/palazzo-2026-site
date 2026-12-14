@@ -16,7 +16,9 @@ export const PLAY_REWARDS = Object.freeze({
 export const AD_REWARD_DEFAULT_POINTS = 0.15, AD_REWARD_MAX_POINTS = 0.5;
 let adPoints = AD_REWARD_DEFAULT_POINTS;
 export const setAdRewardPoints = value => { const n = Number(value); adPoints = Number.isFinite(n) && n >= 0 && n <= AD_REWARD_MAX_POINTS ? Math.round(n * 100) / 100 : AD_REWARD_DEFAULT_POINTS; return adPoints; };
-export const AD_REWARD = Object.freeze({ get points() { return adPoints; }, polls: 3, minShare: 0.2, minOthers: 0.5, keep: 120 });
+// maxWaitWeeks: a video whose advantage cannot be applied (the player left every party, the form of State has no free parties) waits at most this long, then it is closed and the page says so:
+// nothing stays blocked for ever (and the video is not offered at all while it could not apply).
+export const AD_REWARD = Object.freeze({ get points() { return adPoints; }, polls: 3, minShare: 0.2, minOthers: 0.5, keep: 120, maxWaitWeeks: 26 });
 // The clock: a tick is counted in full only when it is no longer than this (a longer gap means the page was frozen or the machine asleep), and a tab holds the lease for a few seconds at a time; an account sends the time counted to the Worker every syncEveryMs.
 export const PLAY_CLOCK = Object.freeze({ tickMs: 1000, maxGapMs: 3000, leaseMs: 8000, syncEveryMs: 15000 });
 export const REWARD_HISTORY_SIZE = 60;

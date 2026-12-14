@@ -1,20 +1,23 @@
-import { residentsText } from '../core/municipal-rules.js?v=20261207-2';
-import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261207-2';
-import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261207-2';
-import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261207-2';
-import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261207-2';
-import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261207-2';
-import { AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed } from '../core/avatar.js?v=20261207-2';
-import { avatarSvg } from './avatar-svg.js?v=20261207-2';
-import { avatarFullSvg } from './stage-art.js?v=20261207-2';
-import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261207-2';
-import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261207-2';
-import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261207-2';
-import { startStep, startSummary } from './start-wizard.js?v=20261207-2';
-import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261207-2';
-import { normalizeStart } from '../core/start-engine.js?v=20261207-2';
-import { legacyBanner } from './hall-view.js?v=20261207-2';
-import { formatDate } from '../core/time.js?v=20261207-2';
+import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261214-20';
+import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261214-20';
+import { residentsText } from '../core/municipal-rules.js?v=20261214-20';
+import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261214-20';
+import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261214-20';
+import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261214-20';
+import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261214-20';
+import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261214-20';
+import { AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed } from '../core/avatar.js?v=20261214-20';
+import { avatarSvg } from './avatar-svg.js?v=20261214-20';
+import { avatarFullSvg } from './stage-art.js?v=20261214-20';
+import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261214-20';
+import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261214-20';
+import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261214-20';
+import { startStep, startSummary } from './start-wizard.js?v=20261214-20';
+import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261214-20';
+import { normalizeStart } from '../core/start-engine.js?v=20261214-20';
+import { legacyBanner } from './hall-view.js?v=20261214-20';
+import { formatDate } from '../core/time.js?v=20261214-20';
+import { situationsOf, startSituation } from '../core/start-situations.js?v=20261214-20';
 
 const POSITIONS = ['estrema sinistra', 'sinistra', 'centro-sinistra', 'centro', 'centro-destra', 'destra', 'estrema destra'];
 
@@ -28,17 +31,15 @@ const iconPaths = {
 };
 // The six screens of a new career, from the essential to the detail: who you are (with the avatar), the territory you start from, the career path, the party (or none), the advanced
 // settings (difficulty and starting conditions) and the summary. Each screen runs the checks it gathers (career-rules: WIZARD_CHECKS, which keeps its own numbering).
-export const WIZARD_STEPS = Object.freeze([
-  ['Identità', 'Identità e avatar', 'person'], ['Territorio', 'Territorio e partenza', 'pin'], ['Carriera', 'Scegli la tua carriera', 'route'], ['Partito', 'Scegli l’appartenenza', 'party'],
-  ['Avanzate', 'Impostazioni avanzate', 'gauge'], ['Riepilogo', 'Riepilogo e avvio', 'summary']
-]);
+import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf } from '../core/wizard-path.js?v=20261214-20';
+export { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf };
 const LAST_STEP = WIZARD_STEPS.length;
 const ico = (name, size) => icon(iconPaths[name], size);
 const val = (draft, field) => esc(draft[field] ?? '');
 
 export function makeCareerDraft(currentDate, parties = [], hall = []) {
   return {
-    step: 1, gameMode: null, errors: [], firstName: '', lastName: '', birthDate: '', gender: 'uomo', avatar: { ...DEFAULT_AVATAR }, previousProfession: '', startingRole: null, startingOffice: null,
+    step: 1, gameMode: null, family: null, modeFamily: null, scenario: null, errors: [], firstName: '', lastName: '', birthDate: '', gender: 'uomo', avatar: { ...DEFAULT_AVATAR }, previousProfession: '', startingRole: null, startingOffice: null,
     region: '', territorialUnit: '', municipality: '', municipalityCode: '', municipalityQuery: '', municipalityLimit: 40,
     initialLevel: 'comunale', parliamentStartMode: 'real-context', parliamentaryGroupId: '', groupQuery: '',
     partyMode: 'independent', partyId: parties.find(isSelectableParty)?.id ?? '',
@@ -63,17 +64,33 @@ const MODE_FACTS = Object.freeze({
   realistica: { tag: 'Consigliata', level: 'Difficoltà: impegnativa', dots: 3, perks: ['Requisiti e vincoli del sistema italiano', 'Carriera passo dopo passo, dal territorio', 'Ogni candidatura va conquistata'] },
   sandbox: { tag: 'Più libera', level: 'Difficoltà: accessibile', dots: 1, perks: ['Ti candidi a qualunque elezione', 'Ideale per esplorare il gioco', 'Restano le incompatibilità tra cariche'] }
 });
+// In an alternative scenario the player chooses WHO they are: the sovereign, the heir, a member of the court, the head of the regime, an officer, an opponent...
+// The choice decides the offices, the powers and the first page of the career (the regime never creates a separate sovereign when the player wears the crown).
+function roleChooser(picked, draft) {
+  const scenario = picked?.id?.startsWith('alt:') ? picked.id.slice(4) : null;
+  if (!scenario) return '';
+  const roles = rolesOfScenario(scenario);
+  const chosen = roles.some(item => item.id === draft.regimeRole) ? draft.regimeRole : defaultRegimeRole(scenario);
+  return `<section class="wizard-roles" aria-labelledby="wizard-roles-title"><h3 id="wizard-roles-title">Chi sei in questo scenario</h3><div class="wizard-role-grid" role="radiogroup" aria-labelledby="wizard-roles-title">${roles.map(role => `<button type="button" role="radio" class="wizard-role${role.id === chosen ? ' selected' : ''}" aria-checked="${role.id === chosen}" data-wizard-role="${esc(role.id)}"><strong>${esc(role.label)}</strong><small>${esc(role.text)}</small></button>`).join('')}</div></section>`;
+}
 function renderModeGate(draft) {
-  const cards = GAME_MODE_CARDS.map(([id, label, text, note]) => {
-    const facts = MODE_FACTS[id];
-    const on = draft.gameMode === id;
-    return `<button type="button" class="wizard-mode-card ${on ? 'selected' : ''}" data-wizard-mode="${id}" aria-pressed="${on}"><span class="mode-top"><span class="mode-tag">${facts.tag}</span><span class="mode-level" aria-label="${facts.level}">${[1, 2, 3].map(n => `<i class="${n <= facts.dots ? 'on' : ''}"></i>`).join('')}<em>${facts.level}</em></span></span><strong>${label}</strong><span class="mode-text">${text}</span><ul class="mode-perks">${facts.perks.map(perk => `<li>${perk}</li>`).join('')}</ul><small>${note}</small><span class="mode-pick">${on ? 'Selezionata' : 'Scegli questa modalità'}</span></button>`;
-  }).join('');
+  const factsOf = card => card.tag ? card : MODE_FACTS[card.id];
+  const cardHtml = card => {
+    const facts = factsOf(card);
+    const on = draft.pick === card.id;
+    return `<button type="button" class="wizard-mode-card ${on ? 'selected' : ''}" data-wizard-mode="${esc(card.id)}" aria-pressed="${on}"><span class="mode-top"><span class="mode-tag">${esc(facts.tag)}</span><span class="mode-level" aria-label="${esc(facts.level)}">${[1, 2, 3].map(n => `<i class="${n <= facts.dots ? 'on' : ''}"></i>`).join('')}<em>${esc(facts.level)}</em></span></span><strong>${esc(card.label)}</strong><span class="mode-text">${esc(card.text)}</span><ul class="mode-perks">${facts.perks.map(perk => `<li>${esc(perk)}</li>`).join('')}</ul><small>${esc(card.note)}</small><span class="mode-pick">${on ? 'Selezionata' : 'Scegli questa modalità'}</span></button>`;
+  };
+  // One screen, two families: the cards of each family under its own heading (the classic republic first, then the alternative scenarios).
+  const familyBlock = item => `<section class="wizard-family" data-family-card="${item.id}" aria-labelledby="family-${item.id}"><header class="wizard-family-head"><span class="mode-tag">${esc(item.tagline)}</span><h2 id="family-${item.id}">${esc(item.label)}</h2><p>${esc(item.text)}</p></header><div class="wizard-mode-cards${item.id === 'alternativa' ? ' is-scenarios' : ''}" role="group" aria-label="${esc(item.label)}">${cardsOf(item.id).map(cardHtml).join('')}</div></section>`;
+  // The dossier of the mode picked: read before the career is created (what it is, where it starts, institutions, roles, mechanics, goals, rules, what is NOT available).
+  const picked = [...Object.values(FAMILIES).flatMap(item => cardsOf(item.id))].find(card => card.id === draft.pick);
+  const brief = picked ? BRIEFS[picked.id] : null;
+  const dossier = brief ? `<section class="wizard-dossier" data-dossier="${esc(picked.id)}" aria-labelledby="dossier-title" tabindex="-1"><header><span class="mode-tag">SCHEDA</span><h2 id="dossier-title">${esc(picked.label)}</h2><p>${esc(brief.represents)}</p></header><div class="wizard-dossier-grid">${BRIEF_SECTIONS.filter(([key]) => key !== 'represents').map(([key, title]) => `<article class="dossier-block${key === 'not' ? ' is-not' : ''}"><h3>${esc(title)}</h3>${Array.isArray(brief[key]) ? `<ul>${brief[key].map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : `<p>${esc(brief[key])}</p>`}</article>`).join('')}</div>${roleChooser(picked, draft)}<button type="button" class="wizard-begin" data-wizard-begin>Crea la carriera: ${esc(picked.label)}<span aria-hidden="true">→</span></button></section>` : `<p class="wizard-dossier-hint" role="status">Scegli una famiglia e uno scenario: qui leggerai la scheda completa prima di creare la carriera.</p>`;
   return `<div class="wizard-backdrop" data-wizard-backdrop><section class="career-wizard wizard-mode-gate" data-step="0" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
-    <aside class="wizard-aside"><div class="wizard-brand"><img class="brand-logo wizard-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="88px" width="88" height="88" alt="POLITICANDO 2026" decoding="async" /></div><span class="wizard-aside-label">NUOVA CARRIERA</span><h2>Una storia<br/>da scrivere.</h2><p>Prima di cominciare scegli come giocare: i sei passaggi che seguono sono gli stessi in entrambe le modalità.</p></aside>
-    <div class="wizard-main"><header class="wizard-header"><div><span class="wizard-kicker">PRIMA DI COMINCIARE</span><h1 id="wizard-title">Come vuoi giocare?</h1><p>La modalità si sceglie ora e resta con questa carriera. Le elezioni sono le stesse: cambia l’accesso alle candidature.</p></div><button class="wizard-x" type="button" aria-label="Annulla nuova carriera" data-wizard-action="cancel">×</button></header>
-      <div class="wizard-body">${legacyBanner(draft)}<div class="wizard-mode-cards" role="group" aria-label="Modalità di gioco">${cards}</div></div>
-      <footer class="wizard-footer"><button type="button" class="wizard-cancel" data-wizard-action="cancel">Annulla</button><span class="wizard-footer-note">Non potrai cambiare la modalità di una carriera già iniziata.</span></footer>
+    <aside class="wizard-aside"><div class="wizard-brand"><img class="brand-logo wizard-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="88px" width="88" height="88" alt="POLITICANDO 2026" decoding="async" /></div><span class="wizard-aside-label">NUOVA CARRIERA</span><h2>Una storia<br/>da scrivere.</h2><p>Prima di cominciare scegli come giocare: una carriera classica ha sei passaggi (territorio, percorso e partito compresi); uno scenario alternativo quattro, perché è la carica a decidere il resto.</p></aside>
+    <div class="wizard-main"><header class="wizard-header"><div><span class="wizard-kicker">PRIMA DI COMINCIARE</span><h1 id="wizard-title">Come vuoi giocare?</h1><p>Tre passi: la famiglia, lo scenario, la scheda con le regole. Poi crei la carriera. La scelta resta con questa carriera.</p></div><button class="wizard-x" type="button" aria-label="Annulla nuova carriera" data-wizard-action="cancel">×</button></header>
+      <div class="wizard-body">${legacyBanner(draft)}${Object.values(FAMILIES).map(familyBlock).join('')}${dossier}</div>
+      <footer class="wizard-footer"><button type="button" class="wizard-cancel" data-wizard-action="cancel">Annulla</button>${picked ? `<span class="wizard-footer-pick"><small>Scelta</small><b>${esc(picked.label)}</b><button type="button" class="text-link" data-wizard-dossier>Leggi la scheda</button></span><button type="button" class="primary-button" data-wizard-begin>Continua ${ico('arrow', 16)}</button>` : '<span class="wizard-footer-note">Scegli una modalità: la scheda con regole, istituzioni e cariche compare sotto. Non potrai cambiarla dopo.</span>'}</footer>
     </div>
   </section></div>`;
 }
@@ -93,12 +110,15 @@ export function birthField(d, today) {
 }
 export function renderCareerWizard(state, draft, realParties = [], logoFor = () => null, parliamentaryGroups = [], partyLeaderships = [], politicalFigures = [], realPoliticians = [], territory = null, data = null, pollView = null) {
   if (!draft.gameMode) return renderModeGate(draft);
-  const steps = WIZARD_STEPS;
+  const steps = wizardStepsOf(draft);
+  const LAST_STEP = steps.length;
+  const alt = draft.modeFamily === 'alternativa';
   const level = CAREER_LEVELS[draft.initialLevel];
   const parties = [...state.dataset.parties.filter(isSelectableParty), ...realParties.filter(isSelectableParty)];
-  const activeStep = steps[draft.step - 1];
+  const activeStep = steps[draft.step - 1] ?? steps[0];
+  const view = activeStep[3];
   const place = chosenPlace(draft, territory);
-  const body = draft.step === 1 ? profileStep(state, draft) : draft.step === 2 ? startingPoint(draft, territory) : draft.step === 3 ? careerStep(draft, place, parliamentaryGroups, realPoliticians) : draft.step === 4 ? partyStep(draft, parties, logoFor, parliamentaryGroups, partyLeaderships, politicalFigures) : draft.step === 5 ? advancedStep(draft, pollView) : summaryStep(draft, parties, level, parliamentaryGroups, place, pollView);
+  const body = view === 1 ? profileStep(state, draft) : view === 'scenario' ? scenarioStep(draft, parties) : view === 2 ? startingPoint(draft, territory) : view === 3 ? careerStep(draft, place, parliamentaryGroups, realPoliticians) : view === 4 ? partyStep(draft, parties, logoFor, parliamentaryGroups, partyLeaderships, politicalFigures) : view === 5 ? advancedStep(draft, pollView) : alt ? altSummaryStep(draft, parties) : summaryStep(draft, parties, level, parliamentaryGroups, place, pollView);
   // «Annulla» is there at every step (and the × in the header): it always goes back to the initial menu, without creating or loading anything.
   const backButton = `${draft.step > 1 ? `<button type="button" class="secondary-button wizard-back" data-wizard-action="back">${ico('back', 16)} Indietro</button>` : ''}<button type="button" class="wizard-cancel" data-wizard-action="cancel">Annulla</button>`;
   const actionButton = draft.step === LAST_STEP
@@ -110,15 +130,17 @@ export function renderCareerWizard(state, draft, realParties = [], logoFor = () 
   // Real data that did not arrive (parties, groups, people): the wizard goes on with the rest and offers a new attempt.
   const dataBox = data?.failed?.length ? `<div class="wizard-data-alert" role="alert"><span>Non è stato possibile caricare: ${esc(data.failed.join(', '))}. Le scelte che ne dipendono restano vuote finché i dati non arrivano.</span><button type="button" class="secondary-button" data-wizard-retry-data>Riprova</button></div>` : '';
   return `<div class="wizard-backdrop" data-wizard-backdrop><section class="career-wizard" data-step="${draft.step}" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
-    <aside class="wizard-aside"><div class="wizard-brand"><img class="brand-logo wizard-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="88px" width="88" height="88" alt="POLITICANDO 2026" decoding="async" /></div><span class="wizard-aside-label">NUOVA CARRIERA</span><h2>Una storia<br/>da scrivere.</h2><p>Chi sei, da dove parti, quale carriera scegli, con quale partito e con quali regole: sei passaggi, dal più importante al dettaglio.</p><div class="wizard-steps">${steps.map((s, i) => `<div class="wizard-step ${draft.step === i + 1 ? 'current' : ''} ${draft.step > i + 1 ? 'complete' : ''}"><span class="wizard-step-icon">${draft.step > i + 1 ? '✓' : ico(s[2], 16)}</span><span><small>PASSAGGIO ${String(i + 1).padStart(2, '0')}</small><strong>${s[0]}</strong></span></div>`).join('')}</div><div class="wizard-aside-foot"><span class="live-dot"></span><span>Il salvataggio avviene solo quando inizi la carriera.</span></div></aside>
-    <div class="wizard-main"><header class="wizard-header"><div><div class="wizard-progress" role="progressbar" aria-label="Avanzamento" aria-valuemin="1" aria-valuemax="${LAST_STEP}" aria-valuenow="${draft.step}">${steps.map((_, i) => `<i class="${draft.step > i + 1 ? 'done' : draft.step === i + 1 ? 'current' : ''}"></i>`).join('')}</div><ol class="wizard-chips" aria-label="Passaggi della nuova carriera">${steps.map((st, i) => `<li class="${draft.step > i + 1 ? 'done' : draft.step === i + 1 ? 'current' : ''}" ${draft.step === i + 1 ? 'aria-current="step"' : ''}><span>${draft.step > i + 1 ? '✓' : i + 1}</span><b>${st[0]}</b></li>`).join('')}</ol><span class="wizard-kicker">PASSAGGIO ${String(draft.step).padStart(2, '0')} <i>/</i> ${String(LAST_STEP).padStart(2, '0')}</span><h1 id="wizard-title">${activeStep[1]}</h1><p>${stepIntro(draft.step)}</p></div><button class="wizard-x" type="button" aria-label="Annulla nuova carriera" data-wizard-action="cancel">×</button></header>
+    <aside class="wizard-aside"><div class="wizard-brand"><img class="brand-logo wizard-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="88px" width="88" height="88" alt="POLITICANDO 2026" decoding="async" /></div><span class="wizard-aside-label">NUOVA CARRIERA</span><h2>Una storia<br/>da scrivere.</h2><p>${alt ? 'Chi sei, quale carica ricopri nello scenario, quando e in quale situazione entri in scena: quattro passaggi.' : 'Chi sei, da dove parti, quale carriera scegli, con quale partito e con quali regole: sei passaggi, dal più importante al dettaglio.'}</p><div class="wizard-steps">${steps.map((s, i) => `<div class="wizard-step ${draft.step === i + 1 ? 'current' : ''} ${draft.step > i + 1 ? 'complete' : ''}"><span class="wizard-step-icon">${draft.step > i + 1 ? '✓' : ico(s[2], 16)}</span><span><small>PASSAGGIO ${String(i + 1).padStart(2, '0')}</small><strong>${s[0]}</strong></span></div>`).join('')}</div><div class="wizard-aside-foot"><span class="live-dot"></span><span>Il salvataggio avviene solo quando inizi la carriera.</span></div></aside>
+    <div class="wizard-main"><header class="wizard-header"><div><div class="wizard-progress" role="progressbar" aria-label="Avanzamento" aria-valuemin="1" aria-valuemax="${LAST_STEP}" aria-valuenow="${draft.step}">${steps.map((_, i) => `<i class="${draft.step > i + 1 ? 'done' : draft.step === i + 1 ? 'current' : ''}"></i>`).join('')}</div><ol class="wizard-chips" aria-label="Passaggi della nuova carriera">${steps.map((st, i) => `<li class="${draft.step > i + 1 ? 'done' : draft.step === i + 1 ? 'current' : ''}" ${draft.step === i + 1 ? 'aria-current="step"' : ''}><span>${draft.step > i + 1 ? '✓' : i + 1}</span><b>${st[0]}</b></li>`).join('')}</ol><span class="wizard-kicker">PASSAGGIO ${String(draft.step).padStart(2, '0')} <i>/</i> ${String(LAST_STEP).padStart(2, '0')}</span><h1 id="wizard-title">${activeStep[1]}</h1><p>${stepIntro(view, alt)}</p></div><button class="wizard-x" type="button" aria-label="Annulla nuova carriera" data-wizard-action="cancel">×</button></header>
       <div class="wizard-body">${legacyBanner(draft)}${errorBox}${dataBox}${body}</div>
-      <footer class="wizard-footer">${backButton}<span class="wizard-footer-note">${draft.step < LAST_STEP ? 'Puoi tornare indietro e modificare ogni scelta.' : `Avvio della carriera il ${esc(draft.currentDate ?? state.clock.currentDate)}.`}</span>${actionButton}</footer>
+      <footer class="wizard-footer">${backButton}<span class="wizard-footer-note">${draft.step < LAST_STEP ? 'Puoi tornare indietro e modificare ogni scelta.' : `Avvio della carriera il ${esc(fmtDay(draft.currentDate ?? state.clock.currentDate))}.`}</span>${actionButton}</footer>
     </div>
   </section></div>`;
 }
 
-function stepIntro(step) {
+function stepIntro(step, alt = false) {
+  if (step === 'scenario') return 'La carica che ricopri decide poteri, mosse e prima pagina della carriera. Scegli anche in quale situazione trovi il Paese: la data di inizio è una sola per tutti.';
+  if (alt && step === 6) return 'Controlla le scelte: nello scenario alternativo territorio, candidatura e livello amministrativo non servono, li decide la carica.';
   return [
     'Il tuo politico: nome, data di nascita, genere, il lavoro che facevi prima e il suo volto. I dati servono solo a questa carriera.',
     'Il territorio da cui parti: regione, provincia o città metropolitana e comune (elenco ufficiale ISTAT aggiornato al 21 febbraio 2026).',
@@ -156,7 +178,9 @@ function careerStep(d, place, parliamentaryGroups, realPoliticians) {
 // Screen 5: difficulty (three cards, one chosen) and the starting conditions, shut under their current choice.
 function advancedStep(d, pollView) {
   const start = START_PROFILES[normalizeStart(d.start).profile];
-  return difficultyStep(d) + pollStep(d, pollView) + more(d, 'start', 'Condizioni di partenza', `${esc(start?.label ?? 'Ordinaria')} · outsider, debiti, partito diviso, carriera consolidata o scenario tuo`, startStep(d));
+  if (d.modeFamily === 'alternativa') return difficultyStep(d) + more(d, 'start', 'Condizioni di partenza', `${esc(start?.label ?? 'Ordinaria')} · outsider, debiti, carriera consolidata o scenario tuo`, startStep(d));
+  const situation = startSituation(d.situation);
+  return difficultyStep(d) + more(d, 'situation', 'Situazione di partenza', `${esc(situation.label)}${` · dal ${esc(fmtDay(d.currentDate))}`}`, situationBlock(d, 'classica'), Boolean(d.situation && d.situation !== 'ordinaria')) + pollStep(d, pollView) + more(d, 'start', 'Condizioni di partenza', `${esc(start?.label ?? 'Ordinaria')} · outsider, debiti, partito diviso, carriera consolidata o scenario tuo`, startStep(d));
 }
 function whereStep(d, territory) {
   const regionSelect = `<label>Regione<select name="region" data-wizard-region><option value="">Scegli la regione</option>${ITALIAN_REGIONS.map(region => `<option value="${esc(region)}" ${d.region === region ? 'selected' : ''}>${esc(region)}</option>`).join('')}</select></label>`;
@@ -478,6 +502,55 @@ function logoBuilder(d, allowUpload = true) {
   const upload = mode === 'upload' ? '<label class="wizard-full-field logo-admin-upload">File PNG, JPEG o WebP (resta su questo dispositivo, nel tuo catalogo dei loghi)<input type="file" accept="image/png,image/jpeg,image/webp" data-wizard-logo-upload /></label>' + (d.partyLogoError ? '<small class="menu-error">' + esc(d.partyLogoError) + '</small>' : '') + '<div class="wizard-full-field" data-logo-editor-slot></div>' : '';
   return '<section class="wizard-section wizard-logo-section" aria-label="Logo del partito"><div class="policy-heading"><strong>Logo del partito</strong><small>Anteprima e strumenti per crearlo o caricarlo.</small></div><div class="wizard-logo-builder"><div class="wizard-logo-preview" data-wizard-logo-preview>' + (preview ? '<img src="' + esc(preview) + '" alt="Anteprima del logo" />' : '<span>Logo</span>') + '</div><div class="wizard-logo-controls"><div class="segmented" role="group" aria-label="Tipo di logo">' + modes + '</div><div class="wizard-form-grid">' + builder + url + upload + '</div><small>I simboli disponibili sono segni grafici generici, diversi dagli emblemi dei partiti esistenti. Il logo è un dato dell’utente.</small></div></div></section>';
 }
+// The situation the country is in on day one and the date the career enters the scene (core/start-situations.js): cards with a radio each, and a date within a year of the real data.
+function situationBlock(d, family) {
+  const chosen = startSituation(d.situation).id;
+  const today = d.currentDate ?? '';
+  const list = situationsOf(family);
+  return `<fieldset class="wizard-situations" data-wizard-situations><legend>In quale situazione trovi il Paese</legend><div class="wizard-situation-grid">${list.map(item => `<label class="wizard-situation"><input type="radio" name="situation" value="${esc(item.id)}"${item.id === chosen ? ' checked' : ''} /><strong>${esc(item.label)}</strong><small>${esc(item.text)}</small></label>`).join('')}</div></fieldset>
+    ${startDateField(d, today)}`;
+}
+// The start date is ONE for every mode and every role: the day of the real data (store.startDate(), the official time source of the game, never the clock of the computer). It is shown, never chosen:
+// no quick choices, no day/month/year selects. (A save made with an earlier «requestedDate» keeps it: nothing here touches a career that already exists.)
+const fmtDay = iso => { const [y, m, dd] = String(iso).split('-').map(Number); return y ? `${dd} ${MONTHS[m - 1]} ${y}` : ''; };
+function startDateField(d, today) {
+  if (!today) return '';
+  return `<section class="wizard-start-date wz-date" data-start-date aria-label="Data di inizio"><span class="section-kicker">DATA DI INIZIO</span><p class="wz-date-fixed"><b>${esc(fmtDay(today))}</b></p>
+    <input type="hidden" name="startDate" value="${esc(today)}" />
+    <p class="wz-date-note" data-start-note>Si parte dai dati reali di questo giorno, uguale per tutte le modalità e per tutti i ruoli: è la data del mondo reale su cui si fonda la simulazione, non quella del tuo computer. Da qui il tempo scorre una settimana alla volta.</p></section>`;
+}
+// What each capability of an office lets the player do, in words (core/game-modes.js REGIME_ROLES caps): the powers shown with the office before the career starts.
+const CAP_POWERS = Object.freeze({ 'regime-head': 'Decreti e decisioni del regime', 'regime-heir': 'Successione e consenso a corte', 'regime-court': 'Consiglio e intrighi di corte', 'regime-party': 'Partito di regime e propaganda', 'regime-apparatus': 'Apparato e sicurezza', 'regime-institutions': 'Parlamento e leggi', 'regime-officer': 'Comandi militari', 'regime-opposition': 'Opposizione, piazza e alleanze' });
+// The head of the screen «Scenario»: the scenario named, where it starts, the office picked with its powers, the institutions and the goals, side by side (one look, before the choices).
+function scenarioHero(d, brief) {
+  const role = rolesOfScenario(d.scenario).find(item => item.id === d.regimeRole) ?? rolesOfScenario(d.scenario)[0];
+  const picked = Object.values(FAMILIES).flatMap(item => cardsOf(item.id)).find(card => card.id === `alt:${d.scenario}`);
+  const list = items => `<ul>${(items ?? []).slice(0, 4).map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
+  return `<section class="wz-scen-hero"><header><span class="mode-tag">SCENARIO</span><h3>${esc(picked?.label ?? d.scenario)}</h3><p>${esc(brief?.represents ?? '')}</p></header><div class="wz-scen-grid">
+    <article class="wz-scen-start"><h4>Da dove si parte</h4><p>${esc(brief?.start ?? '')}</p></article>
+    <article class="wz-scen-role"><h4>La tua carica</h4><strong>${esc(role?.label ?? '')}</strong><p>${esc(role?.text ?? '')}</p><div class="wz-powers">${(role?.caps ?? []).map(cap => CAP_POWERS[cap]).filter(Boolean).map(text => `<span>${esc(text)}</span>`).join('')}</div></article>
+    <article><h4>Istituzioni</h4>${list(brief?.institutions)}</article>
+    <article><h4>Obiettivi</h4>${list(brief?.goals)}</article></div></section>`;
+}
+// Screen «Scenario» of an alternative career: the office held, the institutions of the scenario, an optional party (only for the roles that do politics in a party), the situation and the date.
+function scenarioStep(d, parties) {
+  const scenario = d.scenario;
+  const brief = BRIEFS[`alt:${scenario}`];
+  const roles = roleChooser({ id: `alt:${scenario}` }, d);
+  const institutions = brief?.institutions?.length ? `<section class="wizard-block"><header class="wizard-block-head"><span>ISTITUZIONI</span><strong>Quelle che esistono in questo scenario</strong></header><ul class="wizard-inst">${brief.institutions.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>` : '';
+  const party = PARTY_ROLES.includes(d.regimeRole) ? block('PARTITO', 'Facoltativo: il partito in cui fai politica', `<label>Partito<select name="altParty"><option value="">Nessun partito (indipendente)</option>${parties.filter(item => item.source === DATA_SOURCES.REAL).slice(0, 40).map(item => `<option value="${esc(item.id)}"${d.altParty === item.id ? ' selected' : ''}>${esc(item.officialName ?? item.name)}</option>`).join('')}</select></label><small class="wizard-hint">Nessuna candidatura da preparare ora: le elezioni del regime arrivano con il suo calendario.</small>`) : '';
+  return scenarioHero(d, brief) + roles + party + block('QUANDO E COME', 'Situazione di partenza e data comune', situationBlock(d, 'alternativa'));
+}
+// The summary of an alternative career: identity, scenario and office, institutions, situation and date, difficulty, party (if any).
+function altSummaryStep(d, parties) {
+  const role = rolesOfScenario(d.scenario).find(item => item.id === d.regimeRole) ?? rolesOfScenario(d.scenario)[0];
+  const situation = startSituation(d.situation);
+  const setting = DIFFICULTIES[d.difficulty] ?? DIFFICULTIES.normale;
+  const party = d.altParty ? parties.find(item => item.id === d.altParty) : null;
+  const section = (kicker, title, text, goto) => `<section class="summary-section"><div class="summary-section-heading"><div><span>${kicker}</span><strong>${esc(title)}</strong></div>${goto ? `<button type="button" data-wizard-goto="${goto}">Modifica</button>` : ''}</div>${text ? `<small>${esc(text)}</small>` : ''}</section>`;
+  const identity = `<section class="summary-section summary-identity"><div class="summary-avatar">${avatarSvg(d.avatar, { size: 64, label: 'Avatar del tuo politico' })}</div><div class="summary-section-heading"><div><span>01 · IDENTITÀ</span><strong>${esc([d.firstName, d.lastName].filter(Boolean).join(' ') || 'Nome da inserire')}</strong></div><button type="button" data-wizard-goto="1">Modifica</button></div><small>${esc(d.previousProfession || '')}</small></section>`;
+  return `<div class="summary-sheet"><p class="summary-mode"><span>MODALITÀ DI GIOCO</span> <strong>${esc(modeProfile(d).label)}</strong></p>${identity}${section('02 · CARICA', role?.label ?? '', role?.text ?? '', 2)}${section('02 · SITUAZIONE', situation.label, `${situation.text} Inizio: ${d.startDate && d.startDate !== d.currentDate ? fmtDay(d.startDate) : `${fmtDay(d.currentDate)} (dati reali)`}.`, 2)}${party ? section('02 · PARTITO', party.officialName ?? party.name, 'Fai politica dentro il partito, sotto le regole dello scenario.', 2) : ''}${section('03 · DIFFICOLTÀ', setting.label, setting.short, 3)}${section('TERRITORIO', 'Deciso dallo scenario', 'Nessun comune, nessuna candidatura e nessun livello amministrativo da scegliere: la carriera vive nelle istituzioni dello scenario.', 0)}</div>`;
+}
 function summaryStep(d, parties, level, parliamentaryGroups, place = null, pollView = null) {
   const party = d.partyMode === 'existing' ? parties.find(p => p.id === d.partyId) : null;
   const parliamentaryGroup = parliamentaryGroups.find(group => group.id === d.parliamentaryGroupId);
@@ -508,7 +581,7 @@ function summaryStep(d, parties, level, parliamentaryGroups, place = null, pollV
   const affiliation = '<section class="summary-section"><div class="summary-section-heading"><div><span>04 · APPARTENENZA</span><strong>' + esc(partySummary) + '</strong></div><button type="button" data-wizard-goto="4">Modifica</button></div>' + (party?.source === DATA_SOURCES.REAL && party.sourceUrl ? '<a class="catalog-source" href="' + esc(party.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Fonte del partito ↗</a>' : '') + (d.partyMode === 'new' ? '<small>' + esc(d.partyOrientation) + ' · ' + esc(d.partyPosition ?? 'centro') + ' · Colore <i class="summary-color" style="--party:' + esc(d.partyColor) + '"></i></small>' : '') + '</section>';
   const initialStatus = directPresident ? 'Presidente della Repubblica · nessun seggio personale' : externalPremier ? 'Presidente del Consiglio · esterno al Parlamento' : chamber ? 'componente del gruppo nello scenario' : 'carriera territoriale in avvio';
   const identity = '<section class="summary-section summary-identity"><div class="summary-avatar">' + avatarSvg(d.avatar, { size: 64, label: 'Avatar del tuo politico' }) + '</div><div class="summary-section-heading"><div><span>01 · IDENTITÀ</span><strong>' + esc([d.firstName, d.lastName].filter(Boolean).join(' ') || 'Nome da inserire') + '</strong></div><button type="button" data-wizard-goto="1">Modifica</button></div><small>' + esc([d.birthDate, d.previousProfession].filter(Boolean).join(' · ') || 'Data di nascita e professione da inserire') + '</small></section>';
-  const modeLine = '<p class="summary-mode"><span>MODALITÀ DI GIOCO</span> <strong>' + (d.gameMode === 'sandbox' ? 'Modalità libera' : 'Realistica') + '</strong></p>';
+  const modeLine = '<p class="summary-mode"><span>MODALITÀ DI GIOCO</span> <strong>' + esc(modeProfile(d).label) + '</strong></p>';
   return '<div class="summary-sheet">' + modeLine + identity + where + '<section class="summary-section"><div class="summary-section-heading"><div><span>03 · PERCORSO ISTITUZIONALE</span><strong>' + esc(pathLabel) + '</strong></div><button type="button" data-wizard-goto="3">Modifica</button></div><small>' + esc(territorySummary) + '</small></section>' + scenario + parliamentary + affiliation + position + '<section class="summary-section"><div class="summary-section-heading"><div><span>STATISTICHE INIZIALI</span><strong>Valori di gioco simulati · base bilanciata per percorso</strong></div></div><div class="summary-stat-grid">' + metrics.map(([label, value]) => '<span><small>' + label + '</small><strong>' + value + '<i>/100</i></strong></span>').join('') + '</div><small>Posizione iniziale: ' + initialStatus + ' · situazione politica non garantita.</small></section>' + difficulty + pollSummary + startSummary(d) + '<div class="summary-disclaimer">Il giocatore è un personaggio creato da te. I valori, la posizione e gli eventi di questa carriera sono simulati. Le fonti istituzionali restano in sola lettura.</div></div>';
 }
 // for the tests of the start (scripts/check-starting-member.mjs)

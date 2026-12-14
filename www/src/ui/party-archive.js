@@ -1,6 +1,6 @@
-import { realDatabase } from '../data/repositories/real-data.js?v=20261207-2';
-import { BASIS_LABELS, ENTITY_KIND_LABELS, POLITICAL_POSITIONS, electedOnListsOf, entityKind, linkedPoliticians, politicianAffiliation } from '../data/repositories/party-links.js?v=20261207-2';
-import { personMark } from './visuals.js?v=20261207-2';
+import { realDatabase } from '../data/repositories/real-data.js?v=20261214-20';
+import { BASIS_LABELS, ENTITY_KIND_LABELS, POLITICAL_POSITIONS, electedOnListsOf, entityKind, linkedPoliticians, politicianAffiliation } from '../data/repositories/party-links.js?v=20261214-20';
+import { personMark } from './visuals.js?v=20261214-20';
 
 const KIND_LABELS = ENTITY_KIND_LABELS;
 const kindOf = entityKind;

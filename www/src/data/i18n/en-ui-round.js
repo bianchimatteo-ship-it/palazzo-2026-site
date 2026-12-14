@@ -1177,5 +1177,8 @@ export const PHRASES = [
   ["Con chi", "With whom"],
   ["Elaborazione della settimana…", "Working out the week…"],
   ["Ripristino non riuscito: non abbiamo avuto conferma dal server. Riprova tra poco: non perdi nulla.", "Restore failed: the server did not confirm it. Try again shortly: you lose nothing."],
-  ["Alcuni acquisti sono stati ripristinati, altri non ancora confermati dal server. Riprova tra poco.", "Some purchases were restored, others are not yet confirmed by the server. Try again shortly."]
+  ["Alcuni acquisti sono stati ripristinati, altri non ancora confermati dal server. Riprova tra poco.", "Some purchases were restored, others are not yet confirmed by the server. Try again shortly."],
+  // the manual after the cost review of December 2026 (core/price.js, COST_REVIEW)
+  ["Un giro di ascolto costa 1 giorno e 50 €; un comizio in piazza 2 giorni e 600 €; un tour in un’altra regione 3 giorni, 900 € e 1 di capitale. Alcune attività si possono fare una sola volta a settimana.", "A listening tour costs 1 day and €50; a rally in the square 2 days and €600; a tour in another region 3 days, €900 and 1 capital. Some activities can be done only once a week."],
+  ["Esempi: intervista 1 giorno; talk show 1 giorno e 80 €; campagna social 1 giorno e 120 €; riunione di partito 1 giorno; sezione da aprire o rilanciare 2 giorni, 600 € e 2 di capitale.", "Examples: interview 1 day; talk show 1 day and €80; social campaign 1 day and €120; party meeting 1 day; opening or relaunching a branch 2 days, €600 and 2 capital."]
 ];

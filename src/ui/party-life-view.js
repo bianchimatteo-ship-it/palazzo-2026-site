@@ -1,18 +1,19 @@
 // VITA INTERNA — the people behind the currents, what they ask, the agreements, the congress, the local leaders, the
 // rebuilding of the party and the way it is founded, merged or renamed. All simulated: no real person appears here.
-import { costProblem, lifeOverview, partyOpsAvailability } from '../core/career-engine.js?v=20261213-1';
-import { mergeCandidates } from '../core/world-engine.js?v=20261213-1';
-import { OP_COSTS } from '../core/party-ops-engine.js?v=20261213-1';
-import { CADRE_ACTIONS, REBUILD_FOCUS, RENAME_STYLES } from '../data/simulation/party-life-rules.js?v=20261213-1';
-import { PARTY_LINES } from '../data/simulation/career-rules.js?v=20261213-1';
-import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261213-1';
-import { badge, bar, card, empty, esc, euro, foldPanel, num, weeksLabel } from './sections-kit.js?v=20261213-1';
-import { glyph, territoryTile, territoryVisual } from './visuals.js?v=20261213-1';
-import { planAddButton } from './plan-view.js?v=20261213-1';
-import { renderNewPartyFields } from './career-wizard.js?v=20261213-1';
-import { LOGO_SHAPES, LOGO_SYMBOLS, LOGO_SECONDARY_PALETTE } from './party-logo.js?v=20261213-1';
-import { NAME_MODES } from '../core/merger-identity.js?v=20261213-1';
-import { DISSOLVE_COST, dissolutionPlan, mergerCases } from '../core/merger-dissolution.js?v=20261213-1';
+import { costProblem, lifeOverview, partyOpsAvailability } from '../core/career-engine.js?v=20261214-20';
+import { mergeCandidates } from '../core/world-engine.js?v=20261214-20';
+import { OP_COSTS } from '../core/party-ops-engine.js?v=20261214-20';
+import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261214-20';
+import { CADRE_ACTIONS, REBUILD_FOCUS, RENAME_STYLES } from '../data/simulation/party-life-rules.js?v=20261214-20';
+import { PARTY_LINES } from '../data/simulation/career-rules.js?v=20261214-20';
+import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261214-20';
+import { badge, bar, card, empty, esc, euro, foldPanel, num, weeksLabel } from './sections-kit.js?v=20261214-20';
+import { glyph, territoryTile, territoryVisual } from './visuals.js?v=20261214-20';
+import { planAddButton } from './plan-view.js?v=20261214-20';
+import { renderNewPartyFields } from './career-wizard.js?v=20261214-20';
+import { LOGO_SHAPES, LOGO_SYMBOLS, LOGO_SECONDARY_PALETTE } from './party-logo.js?v=20261214-20';
+import { NAME_MODES } from '../core/merger-identity.js?v=20261214-20';
+import { DISSOLVE_COST, dissolutionPlan, mergerCases } from '../core/merger-dissolution.js?v=20261214-20';
 
 const STANCE = { alleata: ['good', 'Alleata'], neutrale: ['neutral', 'Neutrale'], ostile: ['bad', 'Ostile'] };
 const PACT_STATUS = { attivo: ['good', 'In vigore'], scaduto: ['neutral', 'Scaduto'], rotto: ['bad', 'Rotto'], rinnovato: ['good', 'Rinnovato'] };
@@ -218,6 +219,14 @@ function urgentStrip(view) {
   return items.length ? `<ul class="pl-alerts" role="status" aria-label="Avvisi del partito">${items.map(([tone, text]) => `<li class="tone-${tone}">${esc(text)}</li>`).join('')}</ul>` : '';
 }
 
+// The functions of the party and who holds them: read from the appointments of the career (the same ones named in People and lists), with the compatibility of each holder and a way to the page where they are changed.
+function positionsCard(state) {
+  const held = state.game?.appointments ?? {};
+  if (!state.people) return '<p class="quiet-copy">Le persone del partito compaiono con la prima settimana di gioco.</p>';
+  const rows = PEOPLE_POSITIONS.map(position => { const holder = held[position.id]; return `<li class="${holder ? 'is-held' : 'is-vacant'}"><span><strong>${esc(position.label)}</strong><small>${esc(position.note)}</small></span><span>${holder ? `<b>${esc(holder.name)}</b> ${bar(holder.fit ?? 0, (holder.fit ?? 0) >= 60 ? 'good' : (holder.fit ?? 0) < 45 ? 'bad' : '')}<small>compatibilità ${num(holder.fit ?? 0, 0)} su 100</small>` : '<em>Vacante</em>'}</span></li>`; }).join('');
+  return `<ul class="pl-positions">${rows}</ul><button type="button" class="secondary-button" data-nav="persone">Nomina o cambia i titolari</button>`;
+}
+
 export function renderPartyLife(state, filters = {}) {
   const game = state.game;
   const party = game?.party;
@@ -236,6 +245,7 @@ export function renderPartyLife(state, filters = {}) {
     foldPanel({ id: 'vita-aree', tone: 'azzurro', icon: 'users', title: 'Aree e correnti', summary: `${view.currents.length} ${view.currents.length === 1 ? 'area' : 'aree'}${lead ? ` · più forte: ${esc(lead.label)}` : ''}`, body: areasCard(view, party) }),
     foldPanel({ id: 'vita-accordi', tone: 'oro', icon: 'link', title: 'Accordi', summary: `${activePacts} in vigore`, body: pactsCard(view) }),
     foldPanel({ id: 'vita-congresso', tone: 'viola', icon: 'ballot', title: 'Congresso', summary: view.congress ? `${esc(view.congress.phaseLabel)} · voto tra ${esc(weeksLabel(view.congress.weeksLeft))}` : party.affiliation === 'founder' ? 'nessun congresso' : `prossimo: settimana ${esc(view.nextCongressWeek ?? '—')}`, body: congressCard(view, party, state) }),
+    foldPanel({ id: 'vita-incarichi', tone: 'azzurro', icon: 'users', title: 'Incarichi del partito', summary: `${Object.keys(state.game?.appointments ?? {}).length} su ${PEOPLE_POSITIONS.length} assegnati`, body: positionsCard(state) }),
     foldPanel({ id: 'vita-quadri', tone: 'verde', icon: 'comitato', title: 'Quadri e comitati', summary: `${view.cadres.length} ${view.cadres.length === 1 ? 'dirigente' : 'dirigenti'} · ${vacant} ${vacant === 1 ? 'comitato vacante' : 'comitati vacanti'}`, body: cadresCard(view, party, filters) }),
     rebuild ? foldPanel({ id: 'vita-ricostruzione', tone: 'arancio', icon: 'route', title: 'Ricostruzione organizzativa', summary: view.rebuild ? `${esc(view.rebuild.label)} · ${view.rebuild.progress}%` : 'piano disponibile', body: rebuild }) : '',
     foldPanel({ id: 'vita-operazioni', tone: 'rosa', icon: 'split', title: 'Operazioni sul partito', summary: 'fondazione, fusione, nome', open: 'closed', body: opsCard(state, view, party, neighbours, ops) }),
