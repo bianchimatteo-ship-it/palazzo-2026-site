@@ -2,8 +2,8 @@
 // the RESULTS: a verdict (it worked, it half worked, it did not) measured against what the country looked like on the day of the vote. On the way the decrees can stall and the administration can slow the
 // law down: the player (when the law is his or his Government's) can press the ministries, review the text or wait. Everything is simulated; the effect on trust and satisfaction is small and comes only at the end.
 // No multiplayer.
-import { priceOf, priceProblem, priceText } from './price.js?v=20261211-2';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261211-2';
+import { priceOf, priceProblem, priceText } from './price.js?v=20261213-1';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261213-1';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 
@@ -115,11 +115,31 @@ export function actOnLaw(cycle, lawId, actionId, { week, date, capital = 0, ap =
   return { cycle: { ...cycle, items: cycle.items.map(entry => entry.lawId === lawId ? next : entry) }, cost: action.cost, price: priceOf(action), line: `“${item.title}”: ${action.text}` };
 }
 
-export function lawCycleView(cycle, { capital = 0, ap = Infinity, week = null } = {}) {
+// What the pipeline of a law shows besides the stage: the deadline of the stage, how far the administration has got on the ground, what it has cost, what is in the way, what the country shows
+// of it and the promise it keeps (the promises of the career on the same area: the verdict of the promise is the one of promises).
+const FOCUS_LABEL = Object.freeze({ unemployment: 'disoccupazione', headroom: 'margine di bilancio', satisfaction: 'soddisfazione dei cittadini', trust: 'fiducia nelle istituzioni' });
+export function pipelineOf(item, { week = null, promises = [] } = {}) {
+  const span = Math.max(1, (item.due ?? 0) - (item.stageSince ?? 0));
+  const elapsed = week == null ? 0 : clamp(week - (item.stageSince ?? week), 0, span);
+  // «coverage»: the share of offices and territories that apply the law — nothing before the implementation, the path of the stage during it, everything at the results
+  const coverage = item.stage === 'risultati' ? 100 : item.stage === 'attuazione' ? Math.round(elapsed / span * 100) : 0;
+  const obstacles = [];
+  if (item.issue === 'decreti-fermi') obstacles.push('I decreti attuativi sono fermi nei ministeri.');
+  if (!item.outcome && item.efficacy < 0.45) obstacles.push('L’efficacia attesa è bassa: l’amministrazione rallenta o il testo è debole.');
+  if (!item.outcome && (item.efficacy ?? 0) >= 0.45 && !item.issue && item.stage === 'decreti' && week != null && week > (item.due ?? 0)) obstacles.push('I decreti sono in ritardo sul calendario.');
+  const effects = item.outcome ? { verdict: item.outcome.verdict, measured: item.outcome.measured, focus: FOCUS_LABEL[item.outcome.focus] ?? item.outcome.focus, score: item.outcome.score } : null;
+  const linked = promises.find(promise => promise.area && promise.area === item.area && !['modificata', 'ritirata'].includes(promise.status)) ?? null;
+  return {
+    weeksLeft: item.outcome || week == null ? null : Math.max(0, (item.due ?? 0) - week), coverage, obstacles, effects, cost: round1(item.spent ?? 0),
+    promise: linked ? { id: linked.id, label: linked.label, status: linked.status, verdict: linked.verdict ?? null, progress: linked.progress ?? 0 } : null
+  };
+}
+export function lawCycleView(cycle, { capital = 0, ap = Infinity, week = null, promises = [] } = {}) {
   if (!cycle) return { items: [], done: [] };
   const rows = cycle.items.map(item => ({
     lawId: item.lawId, title: item.title, category: item.category, player: item.player, owner: item.owner ?? (item.player ? 'tua' : 'parlamento'), ownerLabel: OWNER_LABELS[item.owner ?? (item.player ? 'tua' : 'parlamento')], ministry: item.ministry ?? null, spent: item.spent ?? 0, stage: item.stage, stageLabel: STAGES[item.stage].label, step: STAGE_ORDER.indexOf(item.stage) + 1, steps: STAGE_ORDER.length, issue: item.issue, efficacy: Math.round(item.efficacy * 100),
-    due: item.due, outcome: item.outcome, log: item.log.slice(0, 3), actions: lawCycleActions(item, { capital, ap, week })
+    due: item.due, outcome: item.outcome, log: item.log.slice(0, 3), actions: lawCycleActions(item, { capital, ap, week }),
+    ...pipelineOf(item, { week, promises })
   }));
   return { items: rows.filter(item => !item.outcome), done: rows.filter(item => item.outcome).reverse() };
 }

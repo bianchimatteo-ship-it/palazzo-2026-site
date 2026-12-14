@@ -469,7 +469,14 @@
     "check:regime": "node scripts/check-regime.mjs",
     "check:director": "node scripts/check-director.mjs",
     "check:test-lab": "node scripts/check-test-lab.mjs && node scripts/check-test-lab-ui.mjs",
-    "check:evolution-i18n": "node scripts/check-evolution-i18n.mjs"
+    "check:evolution-i18n": "node scripts/check-evolution-i18n.mjs",
+    "check:term-continuity": "node scripts/check-term-continuity.mjs",
+    "check:promise-verdict": "node scripts/check-promise-verdict.mjs",
+    "check:mode-matrix": "node scripts/check-mode-matrix.mjs",
+    "check:law-pipeline": "node scripts/check-law-pipeline.mjs",
+    "check:honest-charts": "node scripts/check-honest-charts.mjs",
+    "check:layout-matrix": "node scripts/check-layout-matrix.mjs",
+    "check:avatar-headwear": "node scripts/check-avatar-headwear.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",

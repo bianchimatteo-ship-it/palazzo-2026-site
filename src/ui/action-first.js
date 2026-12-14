@@ -3,9 +3,10 @@
 // something useful (the trend of the party, the calendar of the votes, the Chamber by groups, the stability of the Government, the money, the services of the region, the tone of
 // the press). The heroes stay as they are. Every chart is an SVG with its own width and height (it reads well even without the stylesheet) and a text for screen readers.
 // Identity: anthracite, dark green, gold, a thread of tricolour. Nothing here computes the game: it reads the state.
-import { esc } from './charts.js?v=20261211-2';
-import { governingGroupIds } from '../core/parliament-engine.js?v=20261211-2';
-import { INDICATORS } from '../data/simulation/society-rules.js?v=20261211-2';
+import { esc } from './charts.js?v=20261213-1';
+import { governingGroupIds } from '../core/parliament-engine.js?v=20261213-1';
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261213-1';
+import { formAllows } from '../core/game-modes.js?v=20261213-1';
 
 // the tracks and the baseline are structure (class grid / data-no-contrast: not marks for check-chart-contrast); the bars, the line, the dial and the points are the marks
 const GOLD = '#c9a24a', GREEN = '#3f7a5a', RED = '#c0584c', INK = '#b9beb8', GRID = '#2b302d';
@@ -56,6 +57,12 @@ export function actionFirstModel(state, pageId, { campaign = false } = {}) {
     const chart = c ? bars([{ l: 'Giorni passati', v: c.day ?? 0, c: GREEN }, { l: 'Giorni rimasti', v: Math.max(0, (c.totalDays ?? 0) - (c.day ?? 0)), c: GOLD }], { label: 'La campagna in corso', max: Math.max(1, c.totalDays ?? 1), unit: ' gg' }) : bars(rows, { label: 'Settimane al voto', max: Math.max(1, ...rows.map(r => r.v)), unit: ' sett.', tone: v => v <= 8 ? RED : v <= 26 ? GOLD : GREEN });
     return { title: c ? 'La campagna, adesso' : 'Le elezioni, adesso', actions: [c ? go('elezioni', 'Scegli la mossa di campagna di oggi', `giorno ${c.day} di ${c.totalDays}`) : go('elezioni', 'Scegli dove candidarti', next[0] ? `${next[0].label ?? next[0].type}: tra ${Math.max(0, weeksTo(next[0].electionDate, today))} settimane` : 'nessun voto in calendario'), go('persone', 'Componi la lista', 'l’ordine dei nomi pesa sul risultato'), go('notizie', 'Misura il clima', 'sondaggi e notizie')], chart };
   }
+  // A form of State without the Parliament or the Government of a republic has its own «now»: the balance of the regime and the pages that really exist there.
+  const form = state.regime && !state.regime.ended ? state.regime.form : null;
+  const meters = state.regime?.meters ?? {};
+  const regimeChart = label => bars([{ l: 'Legittimità', v: meters.legitimacy ?? 0, c: GREEN }, { l: 'Stabilità', v: meters.stability ?? 0, c: GREEN }, { l: 'Fedeltà dell’apparato', v: meters.loyalty ?? 0, c: GOLD }, { l: 'Dissenso', v: meters.dissent ?? 0, c: RED }], { label, max: 100 });
+  if (pageId === 'parlamento' && form && !formAllows(form, 'parliament')) return { title: 'Il regime, adesso', actions: [go('regime', 'Leggi l’equilibrio dei poteri', 'legittimità, dissenso e apparati'), go('persone', 'Le organizzazioni del regime', 'fedeltà, ambizioni e rancori'), go('governo', 'Governo e apparati', 'chi esegue e chi rallenta')], chart: regimeChart('Chi regge il regime, adesso') };
+  if (pageId === 'governo' && form && !formAllows(form, 'government')) return { title: 'Il governo del regime, adesso', actions: [go('regime', 'Decidi sul regime', 'decisioni, repressione e aperture'), go('persone', 'Chi guida gli apparati', 'sorveglianza, promozioni, allontanamenti'), go('diplomazia', 'Rapporti con l’estero', 'riconoscimento, sanzioni e isolamento')], chart: regimeChart('La tenuta del regime') };
   if (pageId === 'parlamento') {
     const groups = (state.parliament?.chambers?.camera?.groups ?? []).map(g => ({ id: g.groupId, name: g.officialName ?? g.groupId, seats: g.simulatedSeats ?? 0 })).sort((a, b) => b.seats - a.seats);
     const governing = new Set(state.parliament ? [...governingGroupIds(state.parliament)] : []);
@@ -67,7 +74,7 @@ export function actionFirstModel(state, pageId, { campaign = false } = {}) {
   }
   if (pageId === 'finanze') {
     const pf = state.society?.publicFinance ?? {}, res = state.game.resources ?? {};
-    return { title: 'Le risorse, adesso', actions: [go('ricompense', 'Ricompense e sblocchi', 'cosa hai guadagnato'), go('diplomazia', 'Fondi europei', 'tranche e condizioni'), go('persone', 'Vita personale e costi', 'il tempo e il denaro di casa')], chart: bars([{ l: 'Capitale politico', v: res.politicalCapital ?? 0, c: GOLD }, { l: 'Margine di bilancio', v: pf.headroom ?? 0, c: GREEN }, { l: 'Spread (÷4)', v: (pf.spread ?? 0) / 4, c: (pf.spread ?? 0) > 250 ? RED : '#8fb0bb' }], { label: `Fondi ${new Intl.NumberFormat('it-IT').format(res.funds ?? 0)} € · capitale, margine dei conti, spread`, max: 100 }) };
+    return { title: 'Le risorse, adesso', actions: [go('ricompense', 'Ricompense e sblocchi', 'cosa hai guadagnato'), go('diplomazia', 'Fondi europei', 'tranche e condizioni'), go('vita', 'Vita personale e costi', 'il tempo e il denaro di casa')], chart: bars([{ l: 'Capitale politico', v: res.politicalCapital ?? 0, c: GOLD }, { l: 'Margine di bilancio', v: pf.headroom ?? 0, c: GREEN }, { l: 'Spread (÷4)', v: (pf.spread ?? 0) / 4, c: (pf.spread ?? 0) > 250 ? RED : '#8fb0bb' }], { label: `Fondi ${new Intl.NumberFormat('it-IT').format(res.funds ?? 0)} € · capitale, margine dei conti, spread`, max: 100 }) };
   }
   if (pageId === 'risultati') {
     const region = state.game.place?.region, ind = region ? state.society?.regions?.[region]?.indicators : null;

@@ -9,9 +9,9 @@
 //   - the programme of the Government (government.program.priorities, dossier-engine.js settles it) is derived from the promises of the player and the programme of the party, so the
 //     Government does what was promised, not something else.
 // Everything here is pure: the store applies the effects (reputation, popularity, partners, memory, news) once, when a promise is settled.
-import { AREA_BY_ID, INSTRUMENT_KINDS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261211-2';
-import { LAW_PROGRESS } from '../data/simulation/dossier-rules.js?v=20261211-2';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261211-2';
+import { AREA_BY_ID, INSTRUMENT_KINDS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261213-1';
+import { LAW_PROGRESS } from '../data/simulation/dossier-rules.js?v=20261213-1';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261213-1';
 
 export const PROMISE_STATES = Object.freeze({
   'non-avviata': { label: 'Non avviata', tone: 'neutral' },
@@ -49,6 +49,15 @@ export function promiseFeasibility(power = null, { scope = 'candidato' } = {}) {
   if (seat) return { available: ['proposta', 'sostegno'], default: 'proposta', difficulty: independent && !allies ? 3 : 2, label: independent && !allies ? 'Opposizione, indipendente e senza alleati' : 'Sei all’opposizione', detail: independent && !allies ? 'Puoi presentare una proposta o sostenere chi la porta avanti, non garantirne il risultato (senza alleati non hai neppure i numeri per farla discutere).' : 'Puoi presentare una proposta o sostenere chi la porta avanti, non garantirne il risultato.' };
   return { available: ['sostegno'], default: 'sostegno', difficulty: 3, label: 'Nessun incarico istituzionale', detail: 'Senza un seggio o un esecutivo puoi solo fare campagna e sostenere chi ha il potere di decidere.' };
 }
+// What is promised, told apart: the MEASURE (to pass the law or the act and see it in force) or the RESULT (that the indicator of the area really improves). A promise is judged by what it says:
+// «misura» is kept when the pertinent measure is in force, whatever the indicator does afterwards (the result is then only observed and told); «risultato» also needs the improvement.
+// Promises made before the distinction took the one that fits the instrument: the ones of regulatory and legal kind (reform, rules, controls) promise the measure, the ones that spend, the result.
+export const PLEDGE_KINDS = Object.freeze({
+  misura: { label: 'La misura', detail: 'Mi impegno ad approvare la legge o l’atto e a farlo entrare in vigore. Il risultato lo osservo, ma non è la promessa.' },
+  risultato: { label: 'Il risultato', detail: 'Mi impegno a un miglioramento misurabile dell’indicatore: la legge da sola non basta.' }
+});
+const LEGAL_INSTRUMENTS = Object.freeze(['riforma', 'regole', 'controlli']);
+export const pledgeOf = promise => PLEDGE_KINDS[promise?.pledge] ? promise.pledge : LEGAL_INSTRUMENTS.includes(promise?.instrument) ? 'misura' : 'risultato';
 export const PROMISE_RULES = Object.freeze({ capacity: 4, grace: 12, improvement: 1.5, maxDue: 260, minDue: 8 });
 // Priority of a promise: the voters weigh a promise the player put first more, kept or broken (credibility and what settling it gives).
 export const PRIORITIES = Object.freeze({ alta: { label: 'Priorità alta', weight: 1.35 }, media: { label: 'Priorità media', weight: 1 }, bassa: { label: 'Priorità bassa', weight: 0.75 } });
@@ -121,7 +130,7 @@ function conflictsOf(list) {
 }
 
 // ---------- making, changing, withdrawing ----------
-export function makePromise(game, { area, scope = 'candidato', instrument = 'investimento', ambition = 'media', dueWeeks = null, region = null, campaignId = null, source = null, priority = 'media', commitment = null } = {}, { week, date, society = null, reputation = 50, power = null } = {}) {
+export function makePromise(game, { area, scope = 'candidato', instrument = 'investimento', ambition = 'media', dueWeeks = null, region = null, campaignId = null, source = null, priority = 'media', commitment = null, pledge = null } = {}, { week, date, society = null, reputation = 50, power = null } = {}) {
   const spec = AREA_BY_ID[area];
   if (!spec) throw new Error('Scegli un’area politica per la promessa.');
   if (!PROMISE_SCOPES[scope]) throw new Error('Scegli in nome di chi prendi l’impegno.');
@@ -136,13 +145,14 @@ export function makePromise(game, { area, scope = 'candidato', instrument = 'inv
   if (commitment !== null && !feasibility.available.includes(commitment)) throw new Error(`Con il tuo ruolo non puoi prometterne la ${COMMITMENT_KINDS[commitment].label.toLowerCase()}: ${feasibility.detail}`);
   if (commitment === null && power && scope === 'governo' && !feasibility.available.includes('realizzazione')) throw new Error(feasibility.detail);
   const kind = commitment ?? (power ? feasibility.default : 'realizzazione');
+  if (pledge !== null && !PLEDGE_KINDS[pledge]) throw new Error('Scegli se prometti la misura o il risultato.');
   const quote = promiseQuote({ area, instrument, ambition });
   const due = clamp(Math.round(dueWeeks ?? quote.weeks), PROMISE_RULES.minDue, PROMISE_RULES.maxDue);
   const item = {
     id: `promessa-prog-${week}-${area}-${scope}`, kind: 'programma', scope, area, label: spec.label, instrument, ambition, region,
-    problem: spec.problem ?? null, objective: `${spec.national}: ${AMBITIONS[ambition].goal}`, intervention: `${INSTRUMENT_KINDS[instrument].label} in ${spec.label.toLowerCase()}`,
+    problem: spec.problem ?? null, objective: (pledge ?? (LEGAL_INSTRUMENTS.includes(instrument) ? 'misura' : 'risultato')) === 'misura' ? `${INSTRUMENT_KINDS[instrument].label} in vigore su ${spec.label.toLowerCase()}` : `${spec.national}: ${AMBITIONS[ambition].goal}`, intervention: `${INSTRUMENT_KINDS[instrument].label} in ${spec.label.toLowerCase()}`,
     cost: quote.cost, madeWeek: week, madeDate: date, dueWeek: week + due, baseline: areaIndicator(society, area, region), status: 'non-avviata', progress: 0, impediments: [], history: [{ week, date, text: 'Promessa fatta.' }],
-    commitment: kind, feasibility: { label: feasibility.label, difficulty: feasibility.difficulty }, modified: 0, announced: [], campaignId, sourceRef: source, priority: ['alta', 'media', 'bassa'].includes(priority) ? priority : 'media', backedBy: [], source: 'simulation'
+    pledge: pledge ?? (LEGAL_INSTRUMENTS.includes(instrument) ? 'misura' : 'risultato'), commitment: kind, feasibility: { label: feasibility.label, difficulty: feasibility.difficulty }, modified: 0, announced: [], campaignId, sourceRef: source, priority: ['alta', 'media', 'bassa'].includes(priority) ? priority : 'media', backedBy: [], source: 'simulation'
   };
   const quality = credibility({ promises: [...(game?.promises ?? []), item] }, { society, reputation });
   item.credibility = quality.score;
@@ -263,9 +273,12 @@ export function evaluatePromise(promise, { week, date, society = null, parliamen
   const bill = bestBill(parliament, promise);
   const backed = backedBill(parliament, promise);
   const commitment = promise.commitment ?? 'realizzazione';
-  const progress = applied.length ? 100 : Math.min(90, Math.max(bill?.value ?? 0, offTarget.length ? 35 : 0));
+  const pledge = pledgeOf(promise);
   const now = areaIndicator(society, promise.area, promise.region);
   const improved = promise.baseline === null || now === null ? true : now >= promise.baseline + PROMISE_RULES.improvement * (AMBITIONS[promise.ambition]?.lasting ?? 1);
+  // The percentage is the path of what was promised: for a measure it is complete when the law is in force; for a result, the law in force is three quarters of the way, the rest is the result itself.
+  const resultAwaited = applied.length && pledge === 'risultato' && commitment !== 'proposta' && commitment !== 'sostegno' && !improved;
+  const progress = applied.length ? (resultAwaited ? 75 : 100) : Math.min(90, Math.max(bill?.value ?? 0, offTarget.length ? 35 : 0));
   const impediments = [];
   const elapsed = week - promise.madeWeek, span = Math.max(1, promise.dueWeek - promise.madeWeek);
   if (!bill && !applied.length && elapsed > span / 3) impediments.push('Nessun provvedimento presentato: la promessa non è diventata un testo.');
@@ -283,13 +296,26 @@ export function evaluatePromise(promise, { week, date, society = null, parliamen
   // A support is kept by a favourable vote (or a bill of one's own) on a pertinent text; a player without a seat cannot vote: for him the measure coming into force is the evidence.
   else if (commitment === 'sostegno' && (backed || (applied.length && power && !power.seat))) { status = 'mantenuta'; outcome = backed ? 'sostegno dato con il voto' : 'misura in vigore con il tuo sostegno politico'; }
   else if (commitment === 'sostegno' && applied.length && week >= promise.dueWeek) { status = 'non-mantenuta'; outcome = 'misura in vigore ma senza il tuo sostegno'; }
-  else if (applied.length && commitment !== 'proposta' && commitment !== 'sostegno' && improved) { status = 'mantenuta'; outcome = 'mantenuta'; }
+  else if (applied.length && commitment !== 'proposta' && commitment !== 'sostegno' && (pledge === 'misura' || improved)) { status = 'mantenuta'; outcome = pledge === 'misura' ? 'misura in vigore' : 'mantenuta'; }
   else if (applied.length && week >= promise.dueWeek) { status = 'parzialmente-mantenuta'; outcome = 'misura in vigore, obiettivo non raggiunto'; }
   else if (week < promise.dueWeek) status = progress > 0 ? 'in-corso' : 'non-avviata';
   else if (week < promise.dueWeek + PROMISE_RULES.grace) status = 'ritardata';
   else if (progress >= 60) { status = 'parzialmente-mantenuta'; outcome = 'provvedimento avanzato ma non concluso'; }
   else { status = 'non-mantenuta'; outcome = 'scaduta senza un provvedimento'; }
-  return { status, progress, impediments, evidence, outcome, indicator: now };
+  // The stages of the path and the reason of the verdict, for the screen (never invented: each one is read from the bills and the laws of the game).
+  const passed = Boolean(applied.length) || Boolean(bill && ['approved', 'law', 'signed', 'promulgated', 'in-force'].includes(bill.law?.stage));
+  const stages = [
+    { id: 'presentazione', label: 'Provvedimento presentato', done: Boolean(bill || applied.length || ownBill(parliament, promise)) },
+    { id: 'approvazione', label: 'Legge approvata', done: passed },
+    { id: 'vigore', label: 'In vigore', done: Boolean(applied.length) },
+    { id: 'attuazione', label: 'Attuazione sul territorio', done: Boolean(applied.length) && (commitment === 'proposta' || commitment === 'sostegno' || pledge === 'misura' || improved || now !== null) },
+    ...(pledge === 'risultato' && commitment !== 'proposta' && commitment !== 'sostegno' ? [{ id: 'risultato', label: now !== null && promise.baseline !== null ? `Risultato misurato (${promise.baseline} → ${now})` : 'Risultato misurato', done: Boolean(applied.length) && improved }] : [])
+  ];
+  const weeksLeft = Math.max(0, promise.dueWeek - week);
+  const verdict = PROMISE_SETTLED.includes(status) ? `${PROMISE_STATES[status].label}${outcome ? `: ${outcome}` : ''}.`
+    : resultAwaited ? `La misura è in vigore (${progress}% del percorso), ma hai promesso il risultato: il verdetto arriva quando l’indicatore migliora o alla scadenza (${weeksLeft} settimane).`
+    : applied.length ? 'La misura è in vigore.' : `Il verdetto non c’è ancora: restano ${weeksLeft} settimane e nessuna misura pertinente è in vigore.`;
+  return { status, progress, impediments, evidence, outcome, indicator: now, pledge, stages, verdict, meaning: pledge === 'misura' ? 'Percorso della misura promessa: presentazione, approvazione, entrata in vigore.' : 'Percorso del risultato promesso: la misura è tre quarti, il miglioramento dell’indicatore il resto.' };
 }
 
 // Effects of a promise settled, applied once by the store: reputation, popularity, the party, the allies, the voters of the area and the memory/news lines.
@@ -311,7 +337,7 @@ export function tickPromises(game, ctx) {
   for (const promise of list) {
     if (promise.kind !== 'programma' || !open(promise)) { updated.push(promise); continue; }
     const result = evaluatePromise(promise, ctx);
-    let next = { ...promise, progress: result.progress, impediments: result.impediments, evidence: result.evidence };
+    let next = { ...promise, progress: result.progress, impediments: result.impediments, evidence: result.evidence, pledge: result.pledge, stages: result.stages, verdict: result.verdict, meaning: result.meaning };
     if (result.status !== promise.status) {
       next.status = result.status;
       next.history = [...(promise.history ?? []), { week: ctx.week, date: ctx.date, text: `Stato: ${PROMISE_STATES[result.status].label.toLowerCase()}.` }, ...(result.outcome ? [{ week: ctx.week, date: ctx.date, text: `Esito: ${result.outcome}.` }] : [])].slice(-12);

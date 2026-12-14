@@ -247,3 +247,12 @@ Dettaglio e verifiche in `docs/qa/evoluzione-2026-12.md` («Sesto ciclo»), aree
 - **Regressione completa:** 444 controlli; 406 superati al primo passaggio, 20 corretti (difetti veri, senza abbassare soglie), 4 superati da soli (carico), 5 preesistenti documentati (`check-campaign-depth`, `check-leaders`, `check-weekly-variety`, `check-poll-election-consistency`, `check-load`), 9 di ambiente/produzione/rilascio. Long run 7 carriere × 30 anni superata. Timbro 20261211-2.
 - **Da fare (prossimo ciclo):** FR/ES/RU restano al 1 % (lotti salvati e riprendibili in `scripts/i18n-work/`, nessuna lingua abilitata); proposte di bilanciamento (rischi delle attività mediatiche, azioni nazionali deboli) da validare prima/dopo.
 - **Non verificato:** telefono reale (solo emulazione Chrome); build native (escluse); checkpoint intermedio consegnato con commit, push e un solo deploy TEST; produzione intatta.
+
+### Settimo ciclo (13 dicembre 2026): «Master consolidamento, gameplay, modalità e restyling»
+Dettaglio e verifiche in `docs/qa/evoluzione-2026-12.md` («Settimo ciclo»), aperti in `docs/roadmap-evoluzione-non-multiplayer.md`, piano traduzioni in `docs/piano-traduzioni-fr-es-ru.md`.
+- **Completati e testati:** continuità dei mandati, promesse a stadi, matrice modalità-ruoli-schermate con organizzazioni dei regimi, data di partenza unica, guide e Diplomazia per ruolo, restyling delle pagine principali, percorso operativo del Paese, grafici onesti, Potenziale di risultato, copricapi ancorati, 220 pagine × 10 larghezze senza difetti di layout.
+- **Bilanciamento:** una polemica per attività mediatica a settimana e pavimento della reputazione (prova: 54 → 13 prima, 54 → 31 dopo in 26 settimane con sei post a settimana); Politiche deboli misurate (+0,13 punti) e lasciate come decisione di progetto.
+- **FR/ES/RU:** nessuna lingua abilitata; checkpoint intatti (FR/ES 5.470, RU 5.108 su 31.178); piano economico pronto, nessun lancio.
+- **Non verificato:** telefono reale (solo emulazione Chrome); build native escluse; produzione intatta.
+
+**Stato finale del settimo ciclo (13 dicembre 2026):** lavoro nel worktree, nessun commit, push o deploy. Regressione finale e correzioni in `docs/qa/evoluzione-2026-12.md` («regressione finale e stato»). Aperti: `census-i18n` (preesistente, 37 incompleti/2 mancanti), controlli preesistenti e d’ambiente elencati lì. FR/ES/RU: solo piano (`docs/piano-traduzioni-fr-es-ru.md`), lingue disabilitate.

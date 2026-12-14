@@ -189,3 +189,15 @@ Movimento (gerarchia: leggero e veloce nell'interfaccia, articolato negli eventi
 
 Letture, senza modifiche ai parametri: (1) giocare paga in quota e popolarità in tutte le carriere e forme; (2) la reputazione dell’attivo scende ovunque (15–35) per i rischi delle attività mediatiche ripetute — stesso segnale e stessa proposta del punto sopra, da validare prima/dopo; (3) sotto monarchia assoluta, dittatura e crisi di regime la fiducia del Paese crolla (5–14) a prescindere dal giocatore: è l’effetto voluto delle forme senza libertà, ma va osservato perché nessuna azione del giocatore la riporta su; (4) il regime autoritario tiene la fiducia alta (79–87), coerente con la propaganda del modello. Nessun parametro cambiato in questo ciclo.
 - *Azioni deboli nelle Politiche* (`check-poll-election-consistency`, 100 simulazioni per tipo): la campagna attiva sposta la proiezione nazionale di +0,13 punti (14 coppie su 24 positive) e il voto di −0,26; nelle comunali/regionali/europee +0,3/+1,6. Proposta da validare con prima/dopo sugli stessi semi: peso delle attività di campagna nelle liste nazionali proporzionale alla notorietà del candidato.
+
+## Settimo ciclo (13 dicembre 2026): consolidamento, modalità e restyling
+
+Completato in questo ciclo (dettaglio in `docs/qa/evoluzione-2026-12.md`, «Settimo ciclo»): continuità amministrativa dei mandati, promesse con stadi e verdetto sul testo originale, matrice Modalità → Forma di Stato → Ruolo → Poteri → Istituzioni → Organizzazioni → Attività → Schermate con organizzazioni vive nei regimi, data di partenza unica, Diplomazia/UE e guide per ruolo, restyling di Vita personale, Persone, Attuazione e Regime, percorso operativo del Paese, grafici storici onesti, «Potenziale di risultato» nei Sondaggi, copricapi ancorati al cranio, matrice di layout a dieci larghezze, rischi delle attività mediatiche con un tetto per settimana e un pavimento della reputazione.
+
+**Aperto, in ordine di priorità**
+1. *Azioni deboli nelle Politiche* (`check-poll-election-consistency`): +0,13 punti sulla lista nazionale per un candidato semplice; serve decidere il peso del singolo candidato (non un ritocco di `IMPACT_SCALE`, provato e inefficace).
+2. *`check-load`*: 216 moduli all’avvio (massimo 185; 207 già prima del ciclo); caricamento differito delle pagine di modalità alternative e delle viste rare.
+3. *`check-campaign-depth` intermittente* e *`check-weekly-variety`*: il seme degli eventi non è fissato dal test; la richiesta del partito ancora aperta riaffiora per progetto.
+4. *`check-leaders`*: movimento del controllo del territorio in 150 settimane con la nuova sequenza casuale.
+5. *Traduzioni FR/ES/RU*: piano in `docs/piano-traduzioni-fr-es-ru.md`; lancio solo con approvazione di motore e spesa.
+6. *Scene e cinematiche*: qualità già coperta dai controlli esistenti (`check-country-scenes`, `check-activity-scenes`, `check-election-night-*`); nessuna nuova scena in questo ciclo.

@@ -1,8 +1,8 @@
 // Shared building blocks for the simulation screens: numbers, state badges, meters and charts.
 // Charts follow the same rules as the polls page: thin marks, one axis, legend + direct labels,
 // hover tooltips through data-trend / data-tip, text in ink rather than in the series colour.
-import { glyph } from './visuals.js?v=20261211-2';
-import { accentAsGraphic } from './party-identity.js?v=20261211-2';
+import { glyph } from './visuals.js?v=20261213-1';
+import { accentAsGraphic } from './party-identity.js?v=20261213-1';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // number formats built once (a new one for each call made a redraw of the polls page slow)
@@ -135,6 +135,11 @@ export function lineChart({ series: input, labels, tips = labels, unit = '', min
   if (length < 2) return '<p class="quiet-copy">Il grafico compare dalla seconda settimana: chiudi la settimana per vedere l’andamento.</p>';
   const values = series.flatMap(item => item.values.filter(Number.isFinite));
   if (!values.length) return '<p class="quiet-copy">Nessun dato disponibile per questo grafico.</p>';
+  // A history is drawn only with at least two real observations: with one, the chart would invent a trend; the current value is said instead.
+  if (!series.some(item => item.values.filter(Number.isFinite).length >= 2)) {
+    const now = series.map(item => ({ label: item.label ?? '', value: item.values.filter(Number.isFinite).at(-1) })).filter(item => Number.isFinite(item.value));
+    return `<p class="quiet-copy chart-one-point" role="status">Una sola osservazione finora${now.length ? `: ${now.slice(0, 3).map(item => `${esc(item.label)} ${Number(item.value).toFixed(digits)}${esc(unit)}`.trim()).join(' · ')}` : ''}. Lo storico compare dalla seconda.</p>`;
+  }
   const low = min ?? Math.floor(Math.min(...values) - 2);
   const high = max ?? Math.ceil(Math.max(...values) + 2);
   const step = niceStep((high - low || 1) / 5);

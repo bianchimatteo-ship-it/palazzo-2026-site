@@ -2,7 +2,7 @@
 import { withBrowser, createCareerInPage, openCareer } from './lib/browser.mjs';
 const [out = '.', list = 'finanze', width = '1280', scenario = '', role = ''] = process.argv.slice(2);
 await withBrowser(async page => {
-  await createCareerInPage(page, { level: 'deputato', weeks: 6, draft: scenario ? { gameMode: 'sandbox', modeFamily: 'alternativa', scenario, regimeRole: role || undefined } : {} });
+  await createCareerInPage(page, { level: 'deputato', weeks: 6, draft: scenario ? { gameMode: 'sandbox', modeFamily: 'alternativa', scenario, regimeRole: role || undefined, partyMode: 'independent', partyId: '' } : {} });
   await page.viewport(Number(width), 900);
   await openCareer(page);
   for (const id of list.split(',')) {

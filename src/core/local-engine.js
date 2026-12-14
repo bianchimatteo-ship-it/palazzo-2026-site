@@ -1,4 +1,4 @@
-import { identityOf } from './identity.js?v=20261211-2';
+import { identityOf } from './identity.js?v=20261213-1';
 // The institutions where a local or European career is played: the consiglio comunale with its giunta and mayor, the
 // consiglio regionale with its giunta and president, the European Parliament with its political groups. Each has
 // groups of majority and opposition, an executive that proposes acts (deliberations, regional laws, the budget; the
@@ -6,19 +6,19 @@ import { identityOf } from './identity.js?v=20261211-2';
 // deadline, votes with individual dissent, and a player who proposes, votes, negotiates or governs. A council that loses
 // its majority is dissolved and votes early. Everything is simulation; the European groups start from their real size
 // at the constitutive session of 2024 (europarl), then evolve in the game.
-import { uniqueId } from './ids.js?v=20261211-2';
-import { DATA_SOURCES } from '../data/schema.js?v=20261211-2';
-import { AREA_BY_ID, CAMP_PRIORITIES, INTENSITY } from '../data/simulation/policy-rules.js?v=20261211-2';
-import { regionShareOf } from './territory-share.js?v=20261211-2';
-import { ACT_TYPES, AREA_BREADTH, AREA_LEANS, CITY_INDICATORS, CITY_SHARE_OF_REGION, PROVINCE_SHARE_OF_REGION, actTitle, actTypeOf, legalNumber, naturalType, neededYes, regionalWeights, proposableTypes, serviceIndicatorOf, serviceIndicatorsOf, typeFitsArea } from '../data/simulation/local-acts.js?v=20261211-2';
-import { activeWorks, advanceWorks, applyWorkActivity, availableWorkTypes, cofinRequest, emptyWorksRecord, executiveWorkChoice, planWork, startWork, workGap, worksOf } from './local-works-engine.js?v=20261211-2';
-import { WORK_RULES } from '../data/simulation/local-works.js?v=20261211-2';
-import { DELEGA_RULES, PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261211-2';
-import { cohesiveShare } from './parliament-engine.js?v=20261211-2';
-import { groupLine, seededRandom, splitGroupVote } from './vote-engine.js?v=20261211-2';
-import { advanceDays } from './time.js?v=20261211-2';
-import { INCUMBENCY_RULES } from '../data/simulation/campaign-rules.js?v=20261211-2';
-import { lifeWeek, objectiveScore, startLife } from './local-life-engine.js?v=20261211-2';
+import { uniqueId } from './ids.js?v=20261213-1';
+import { DATA_SOURCES } from '../data/schema.js?v=20261213-1';
+import { AREA_BY_ID, CAMP_PRIORITIES, INTENSITY } from '../data/simulation/policy-rules.js?v=20261213-1';
+import { regionShareOf } from './territory-share.js?v=20261213-1';
+import { ACT_TYPES, AREA_BREADTH, AREA_LEANS, CITY_INDICATORS, CITY_SHARE_OF_REGION, PROVINCE_SHARE_OF_REGION, actTitle, actTypeOf, legalNumber, naturalType, neededYes, regionalWeights, proposableTypes, serviceIndicatorOf, serviceIndicatorsOf, typeFitsArea } from '../data/simulation/local-acts.js?v=20261213-1';
+import { activeWorks, advanceWorks, applyWorkActivity, availableWorkTypes, cofinRequest, emptyWorksRecord, executiveWorkChoice, planWork, startWork, workGap, worksOf } from './local-works-engine.js?v=20261213-1';
+import { WORK_RULES } from '../data/simulation/local-works.js?v=20261213-1';
+import { DELEGA_RULES, PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261213-1';
+import { cohesiveShare } from './parliament-engine.js?v=20261213-1';
+import { groupLine, seededRandom, splitGroupVote } from './vote-engine.js?v=20261213-1';
+import { advanceDays } from './time.js?v=20261213-1';
+import { INCUMBENCY_RULES } from '../data/simulation/campaign-rules.js?v=20261213-1';
+import { lifeWeek, objectiveScore, startLife } from './local-life-engine.js?v=20261213-1';
 
 const SIM = DATA_SOURCES.SIMULATION;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -117,6 +117,32 @@ export function createInstitution(spec) {
   };
   // The life of the mandate (core/local-life-engine.js): satisfaction, income, objectives, protests; a region completes its starting point at the first week (it needs the territory).
   return startLife(created, { date: spec.date });
+}
+// The territory outlives the legislature: when the same place gets a new term (a re-election, another list in office, a return to power), what the territory has is kept and only what belongs to the
+// term is renewed. Kept: the services, the budget (margin, tax, failures), the effects and the acts in force, the works under way and their record, the co-financing, the debt, the income and the history of
+// the satisfaction. Renewed: the councils and the executive (the new one), the majority and the opposition, the mandate (dates, objectives, the counters of the term), the pressure. The promises are the
+// leader's: they pass on only when the same leader (the player) keeps the executive, and only the ones still open; the ones already judged stay with the term that made them (`archive`).
+// Nothing is counted twice: what passes to the new term is taken away from the old one (`carriedTo`), so a work, a debt or an effect exists once. Pure function, never mutates.
+export function carryOverTerm(prev, next) {
+  if (!prev || !next || prev.kind === 'europa' || next.kind === 'europa' || prev.kind !== next.kind || next.carriedFrom) return { prev, next };
+  const sameLeader = prev.executive?.leader === 'player' && next.executive?.leader === 'player';
+  const open = (prev.commitments ?? []).filter(item => item.status === 'aperto');
+  const judged = (prev.commitments ?? []).filter(item => item.status !== 'aperto');
+  const life = prev.life ? (old => ({ ...old, satStart: old.sat ?? old.satStart ?? null, counters: {}, objectives: [], lastObjectiveAt: null, cooldowns: {}, oppo: { ...(old.oppo ?? {}), feed: [], lastAt: null }, taxSince: old.taxSince ?? null }))(prev.life) : next.life;
+  const indicators = prev.indicators ?? next.indicators;
+  const termNo = (prev.termNo ?? 1) + 1;
+  const carried = {
+    ...next,
+    ...(indicators ? { indicators, baseline: { ...(next.baseline ?? {}), services: servicesOf(indicators) } } : {}),
+    budget: { ...next.budget, margin: prev.budget?.margin ?? next.budget?.margin, localTax: prev.budget?.localTax ?? next.budget?.localTax, failures: prev.budget?.failures ?? 0 },
+    effects: [...(prev.effects ?? [])], works: [...(prev.works ?? [])], worksArchive: [...(prev.worksArchive ?? [])], cofin: [...(prev.cofin ?? [])], worksRecord: { ...(prev.worksRecord ?? next.worksRecord) },
+    acts: (prev.acts ?? []).slice(-20), archive: [...(prev.archive ?? []), ...(sameLeader ? [] : open), ...judged].slice(-40),
+    commitments: sameLeader ? open : [],
+    ...(life ? { life } : {}), termNo, carriedFrom: prev.id,
+    history: [...(prev.history ?? []).slice(-30), { date: next.since, text: `${INSTITUTIONS[next.kind]?.label ?? 'Amministrazione'}: nuovo mandato nello stesso territorio (${termNo}º): bilancio, servizi, opere e impegni in corso restano; cambiano ${next.executive?.leader === 'player' && prev.executive?.leader !== 'player' ? 'la guida (tu)' : 'maggioranza, giunta e programma'}.` }]
+  };
+  const closed = { ...prev, works: [], cofin: [], effects: [], carriedTo: next.id };
+  return { prev: closed, next: carried };
 }
 // The city's services at the start of the term: close to the region's (territory, when known), each city a little
 // different.
@@ -399,19 +425,21 @@ export function countVote(others, choice = null, rule = null) {
 // What an archived act keeps of its vote: the totals, the outcome, the majority it needed and the player's vote.
 // A term that has ended keeps its record (who, where, when, how it went, the last of its acts, works and history) but not the whole working papers of the mandate: they only served the weeks of the term. Without
 // this the closed terms grew the save for ever (about 100 KB each, one more every few years of a long career). Idempotent; an active institution is returned as it is.
-const CLOSED_KEEP = Object.freeze({ acts: 6, archive: 8, implementations: 6, works: 4, worksArchive: 6, commitments: 4, history: 12 });
-const CLOSED_LIFE_KEEP = Object.freeze({ snaps: 6, decisions: 6, causes: 6, objectiveLog: 8 });
+const CLOSED_KEEP = Object.freeze({ acts: 4, archive: 5, implementations: 3, works: 4, worksArchive: 6, commitments: 3, history: 8 });
+const CLOSED_LIFE_KEEP = Object.freeze({ snaps: 6, decisions: 6, causes: 6, objectiveLog: 8, objectives: 8 });
 export function compactClosedInstitution(inst) {
   if (!inst || inst.status === 'active') return inst;
   let changed = false;
   const tail = (list, n) => { if (Array.isArray(list) && list.length > n) { changed = true; return list.slice(-n); } return list; };
   const next = { ...inst };
   for (const [key, n] of Object.entries(CLOSED_KEEP)) if (key in next) next[key] = tail(next[key], n);
+  // The works register counts the archived works it lists: when the archive is cut the count follows (the totals of the term, started/completed/final cost, stay as they are).
+  if (next.worksRecord && Array.isArray(next.worksArchive) && (next.worksRecord.archived ?? 0) !== next.worksArchive.length) { next.worksRecord = { ...next.worksRecord, archived: next.worksArchive.length }; changed = true; }
   if (next.life && typeof next.life === 'object') {
     const life = { ...next.life };
     for (const [key, n] of Object.entries(CLOSED_LIFE_KEEP)) if (key in life) life[key] = tail(life[key], n);
-    if (life.protests && typeof life.protests === 'object') { const protests = { ...life.protests, history: tail(life.protests.history, 6) }; if ((protests.active ?? []).length) { protests.active = []; changed = true; } life.protests = protests; }
-    if (life.oppo && typeof life.oppo === 'object' && Array.isArray(life.oppo.feed)) life.oppo = { ...life.oppo, feed: tail(life.oppo.feed, 4) };
+    if (life.protests && typeof life.protests === 'object') { const protests = { ...life.protests, history: tail(life.protests.history, 3) }; if ((protests.active ?? []).length) { protests.active = []; changed = true; } life.protests = protests; }
+    if (life.oppo && typeof life.oppo === 'object' && Array.isArray(life.oppo.feed)) life.oppo = { ...life.oppo, feed: tail(life.oppo.feed, 4), ...(Array.isArray(life.oppo.history) ? { history: tail(life.oppo.history, 3) } : {}) };
     next.life = life;
   }
   return changed ? next : inst;

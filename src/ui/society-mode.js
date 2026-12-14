@@ -1,16 +1,16 @@
 // Country, territories, citizens and media: the simulated society as the player sees it.
-import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261211-2';
-import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261211-2';
-import { illustration } from './illustrations.js?v=20261211-2';
-import { artTile, contrastRatio, glyph } from './visuals.js?v=20261211-2';
+import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261213-1';
+import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261213-1';
+import { illustration } from './illustrations.js?v=20261213-1';
+import { artTile, contrastRatio, glyph } from './visuals.js?v=20261213-1';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261211-2';
-import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261211-2';
-import { renderInstitutions } from './local-mode.js?v=20261211-2';
-import { kpiStrip } from './local-life-view.js?v=20261211-2';
-import { dashboardOf } from '../core/local-life-engine.js?v=20261211-2';
-import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261211-2';
-import { ringRow } from './rings.js?v=20261211-2';
+import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261213-1';
+import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261213-1';
+import { renderInstitutions } from './local-mode.js?v=20261213-1';
+import { kpiStrip } from './local-life-view.js?v=20261213-1';
+import { dashboardOf } from '../core/local-life-engine.js?v=20261213-1';
+import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261213-1';
+import { ringRow } from './rings.js?v=20261213-1';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({
@@ -155,6 +155,35 @@ function hierarchyLine(state) {
   const chips = [['comune', place.municipality], ['provincia', place.provinceName], ['regione', place.region]].filter(([, name]) => name).map(([id, name]) => `<button type="button" class="terr-chip" data-territory-level="${id}"><small>${id === 'comune' ? 'Comune' : id === 'provincia' ? 'Provincia' : 'Regione'}</small><b>${esc(name)}</b></button>`).join('<span class="terr-arrow" aria-hidden="true">›</span>');
   return chips ? `<div class="terr-hierarchy" aria-label="Gerarchia territoriale">${chips}</div>` : '';
 }
+// The operational path of a level: Problem → Competence → Action → Cost → Consequence → Result. Each step says something true about THIS level now (the weakest indicator, who answers, what the player can do from here,
+// what it costs, where the effect shows, where the verdict is read); the data is the simulated one, and the step of the problem says so.
+const COMPETENT = Object.freeze({ comune: 'Consiglio e giunta comunale', provincia: 'Consiglio e presidente della Provincia', regione: 'Consiglio e giunta regionale', nazionale: 'Governo e Parlamento' });
+function pathStrip(level, state) {
+  const mine = (state.local?.institutions ?? []).filter(item => item.status === 'active' && item.kind === KIND_OF[level]);
+  const region = state.game?.place?.region;
+  let problem = null;
+  if ((level === 'comune' || level === 'provincia') && mine[0]) {
+    const weak = [...dashboardOf(mine[0], { date: state.clock?.currentDate ?? null, capital: 0 }).domains].sort((a, b) => a.now - b.now)[0];
+    if (weak) problem = `${weak.label}: ${Math.round(weak.now)}/100`;
+  } else if (level === 'nazionale' && state.society?.regions) {
+    const national = nationalIndicators(state.society), id = Object.keys(national).sort((a, b) => national[a] - national[b])[0];
+    if (id) problem = `${INDICATORS.find(item => item.id === id)?.label ?? id}: ${Math.round(national[id])}/100`;
+  } else if (level === 'regione' && region && state.society?.regions?.[region]) {
+    const top = regionPriorities(state.society, region, 1)[0];
+    if (top) problem = `${top.label}: ${Math.round(state.society.regions[region].indicators[top.id])}/100`;
+  }
+  const holds = mine.length > 0 || (level === 'nazionale' && Boolean(state.parliament?.player?.chamber));
+  const act = mine.length ? `<button type="button" class="pp-link" data-nav="territori">Le mie amministrazioni</button>` : level === 'nazionale' ? `<button type="button" class="pp-link" data-nav="governo">Governo e leggi</button>` : `<button type="button" class="pp-link" data-nav="societa">Convoca un’assemblea pubblica</button>`;
+  const steps = [
+    ['Problema', problem ? `${esc(problem)} (dato simulato, il più basso)` : 'nessuna misura ancora per questo livello'],
+    ['Competenza', `${esc(COMPETENT[level])}${holds ? ' · qui hai un mandato' : ' · qui non hai un mandato'}`],
+    ['Che cosa fai', act],
+    ['Costo', 'capitale politico e giorni, scritti su ogni pulsante'],
+    ['Conseguenza', 'gli indicatori si muovono alla chiusura della settimana'],
+    ['Risultato', '<button type="button" class="pp-link" data-nav="attuazione">Verdetti di leggi e promesse</button>']
+  ];
+  return `<ol class="terr-path" data-territory-path aria-label="Dal problema al risultato">${steps.map(([title, body], index) => `<li><span class="tp-n" aria-hidden="true">${index + 1}</span><b>${esc(title)}</b><small>${body}</small></li>`).join('')}</ol>`;
+}
 function levelHeader(level, state) {
   const [, label] = LEVELS.find(([id]) => id === level);
   const info = COMPETENCES[level];
@@ -212,7 +241,7 @@ export function renderTerritoriesPage(state, ui = {}) {
   // the level at first: the one of the mandate the player holds (the lowest), else the region
   const first = ['comune', 'provincia', 'regione', 'europa'].map(kind => kind === 'europa' ? 'nazionale' : kind).find(id => mine.has(KIND_OF[id])) ?? 'regione';
   const level = LEVELS.some(([id]) => id === ui.level) ? ui.level : first;
-  return `${countryStrip(state)}<div class="society-page terr-page" data-territory-level-now="${level}">${hierarchyLine(state)}${levelNav(level, state)}${levelHeader(level, state)}<div class="terr-body" role="tabpanel">${levelSection(level, state, ui)}</div></div>`;
+  return `${countryStrip(state)}<div class="society-page terr-page" data-territory-level-now="${level}">${hierarchyLine(state)}${levelNav(level, state)}${levelHeader(level, state)}${pathStrip(level, state)}<div class="terr-body" role="tabpanel">${levelSection(level, state, ui)}</div></div>`;
 }
 
 // ---------- the page «Le mie amministrazioni e incarichi»: only the entities the player really holds a mandate in ----------

@@ -14,9 +14,12 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   const dismiss = () => evaluate(`document.querySelector('[data-news-popup-close]')?.click(); true`);
   const sidebar = () => evaluate(`(() => { const open = [...document.querySelectorAll('.nav-section.is-open')].map(el => el.querySelector('.nav-item')?.getAttribute('aria-label')); const subs = [...document.querySelectorAll('.nav-section.is-open .nav-sub-item')].map(el => ({ label: el.textContent.trim(), on: el.classList.contains('active') })); return { open, subs }; })()`);
   let institutionsEntries = null, countryEntries = null;
+  // An absolute monarchy has no Parliament that votes laws: those pages are not in the menu (core/mode-matrix.js), they are reached by address and explain themselves (check-mode-matrix).
+  const noParliament = new Set(['leggi', 'attuazione', 'iniziative', 'referendum', 'partito', 'partiti-lista']);
   for (const [section, pages] of Object.entries(PAGES)) for (const page of pages) {
+    if (noParliament.has(page)) { await run(`store.navigate(${JSON.stringify(page)}); return true;`); await dismiss(); await pause(120); assert.ok(!(await sidebar()).subs.some(item => /^(Leggi|Attuazione|Iniziative|Referendum|Partito|Partiti)$/.test(item.label)), `${page}: sotto la monarchia assoluta non è tra le voci del menu`); continue; }
     await run(`store.navigate(${JSON.stringify(page)}); return true;`); await dismiss(); await pause(120);
-    const side = await sidebar(); const label = section[0].toUpperCase() + section.slice(1);
+    const side = await sidebar(); const label = section === 'partito' ? 'Organizzazioni' : section[0].toUpperCase() + section.slice(1);
     assert.deepEqual(side.open, [label], `${page}: la destinazione aperta è ${label}`);
     if (side.subs.length) {
       assert.equal(new Set(side.subs.map(item => item.label)).size, side.subs.length, `${page}: nessuna voce duplicata`);
@@ -25,7 +28,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
     if (section === 'istituzioni') { institutionsEntries ??= side.subs.map(item => item.label); assert.deepEqual(side.subs.map(item => item.label), institutionsEntries, `${page}: le voci di Istituzioni restano le stesse`); }
     if (section === 'paese') { countryEntries ??= side.subs.map(item => item.label); assert.deepEqual(side.subs.map(item => item.label), countryEntries, `${page}: le voci di Paese restano le stesse`); }
   }
-  assert.ok(['Assemblee consultive', 'Ministri del Sovrano', 'Corona e Corte', 'Leggi', 'Iniziative', 'Referendum'].every(label => institutionsEntries.includes(label)) && !institutionsEntries.includes('Cruscotto delle conseguenze') && !institutionsEntries.includes('Diplomazia'), `Istituzioni elenca assemblee, governo, capo dello Stato, leggi e procedure con i nomi della monarchia assoluta: ${institutionsEntries}`);
+  assert.ok(['Assemblee consultive', 'Ministri del Sovrano', 'Corona e Corte'].every(label => institutionsEntries.includes(label)) && !institutionsEntries.some(label => /^(Leggi|Iniziative|Referendum)$/.test(label)) && !institutionsEntries.includes('Cruscotto delle conseguenze') && !institutionsEntries.includes('Diplomazia'), `Istituzioni elenca assemblee, governo, capo dello Stato, leggi e procedure con i nomi della monarchia assoluta: ${institutionsEntries}`);
   assert.ok(['Società e istituzioni', 'Territori e amministrazioni', 'Ordinamento', 'Rivoluzione e transizione'].every(label => countryEntries.some(entry => entry.includes(label))), `Paese raccoglie società, territori, ordinamento e transizione: ${countryEntries}`);
   // the top bar is the original one: the title of the page (as written, not in capitals), no second line of introduction added, nothing wider than the screen
   for (const [w, h, mobile] of [[1920, 1000, false], [1440, 900, false], [1280, 800, false], [1180, 800, false], [1100, 800, false], [1024, 800, false], [768, 1000, false], [390, 844, true], [320, 700, true]]) {
@@ -70,6 +73,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
       if (pages.length < 2) continue;
       await run(`store.navigate(${JSON.stringify(pages[0])}); return true;`); await dismiss(); await pause(100);
       for (const page of pages.slice(1)) {
+        if (noParliament.has(page)) continue;
         const clicked = await evaluate(`(() => { const scope = 'nav.section-subnav'; const el = document.querySelector(scope + ' [data-nav="${page}"]'); if (!el) return false; el.click(); return true; })()`);
         assert.ok(clicked, `${w}px ${section}: la voce «${page}» è nel ${mobile ? 'selettore' : 'menu laterale'}`);
         await pause(150); await dismiss();
@@ -80,7 +84,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
         reached++;
       }
     }
-    assert.ok(reached >= 17, `${w}px: sottopagine raggiunte (${reached})`);
+    assert.ok(reached >= 11, `${w}px: sottopagine raggiunte (${reached})`);
   }
   // phones: the sheet «Altro» opens the group of the page
   await viewport(390, 844, true); await pause(250);

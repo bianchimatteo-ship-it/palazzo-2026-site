@@ -25,7 +25,7 @@ const clean = (html, where) => { const text = html.replace(/data-[a-z-]+="[^"]*"
 assert.deepEqual(OBSERVATORY_AREAS.map(([id]) => id), ['partiti', 'alleanze'], 'Due aree.');
 assert.deepEqual(OBSERVATORY_AREAS.map(([, label]) => label), ['Sondaggi dei partiti', 'Alleanze e coalizioni']);
 const inAreas = OBSERVATORY_AREAS.flatMap(([, , views]) => views);
-assert.equal(OBSERVATORY_VIEWS.length, 10, 'Le nove viste dell’osservatorio ci sono ancora, più il quadro delle alleanze.');
+assert.equal(OBSERVATORY_VIEWS.length, 11, 'Le nove viste dell’osservatorio ci sono ancora, più il quadro delle alleanze e il potenziale di risultato.');
 assert.deepEqual([...inAreas].sort(), OBSERVATORY_VIEWS.map(([id]) => id).sort(), 'Ogni vista sta in una sola area, nessuna è persa.');
 for (const [view] of OBSERVATORY_VIEWS) {
   const html = page(view);

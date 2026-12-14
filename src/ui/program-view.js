@@ -1,14 +1,14 @@
 // The programme and the promises (program-engine.js): what the party proposes, what the player promised, how credible it is, how each promise is going against what the game really did,
 // the commitments of the coalition, and what the rivals promise. Every button here calls the store (makePromise, modifyPromise, withdrawPromise, announcePromise): nothing is decorative.
-import { AMBITIONS, COMMITMENT_KINDS, PROMISE_SCOPES, PROMISE_SETTLED, PROMISE_STATES, promiseLine } from '../core/program-engine.js?v=20261211-2';
-import { AREA_BY_ID, INSTRUMENT_KINDS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261211-2';
-import { badge, bar, card, empty, esc, kpi, num } from './sections-kit.js?v=20261211-2';
-import { glyph, inkOn } from './visuals.js?v=20261211-2';
-import { partyIdentity } from './party-identity.js?v=20261211-2';
-import { allianceOf } from '../core/world-engine.js?v=20261211-2';
-import { PRIORITIES, REVISION_REASONS } from '../core/program-engine.js?v=20261211-2';
-import { FINANCING, TERRITORIES, DEADLINES } from '../core/program-proposals.js?v=20261211-2';
-import { guidedFields } from './program-guide.js?v=20261211-2';
+import { AMBITIONS, COMMITMENT_KINDS, PROMISE_SCOPES, PROMISE_SETTLED, PROMISE_STATES, promiseLine } from '../core/program-engine.js?v=20261213-1';
+import { AREA_BY_ID, INSTRUMENT_KINDS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261213-1';
+import { badge, bar, card, empty, esc, kpi, num } from './sections-kit.js?v=20261213-1';
+import { glyph, inkOn } from './visuals.js?v=20261213-1';
+import { partyIdentity } from './party-identity.js?v=20261213-1';
+import { allianceOf } from '../core/world-engine.js?v=20261213-1';
+import { PLEDGE_KINDS, PRIORITIES, REVISION_REASONS } from '../core/program-engine.js?v=20261213-1';
+import { FINANCING, TERRITORIES, DEADLINES } from '../core/program-proposals.js?v=20261213-1';
+import { guidedFields } from './program-guide.js?v=20261213-1';
 
 const TONE = { neutral: 'neutral', info: 'info', good: 'good', warning: 'warning', bad: 'bad' };
 const stateChip = status => { const spec = PROMISE_STATES[status] ?? PROMISE_STATES['non-avviata']; return badge(spec.label, TONE[spec.tone] ?? 'neutral'); };
@@ -57,6 +57,8 @@ function makeForm(view, { premier, hasAccord }) {
     <label>In nome di chi<select name="scope">${options(scopes.map(([id, spec]) => [id, spec.label]), 'candidato')}</select></label>
     <label>Con quale strumento<select name="instrument">${options(INSTRUMENT_OPTIONS, 'investimento')}</select></label>
     <label>Quanto ambiziosa<select name="ambition">${options(AMBITION_OPTIONS, 'media')}</select></label>
+    <label>Che cosa prometti<select name="pledge">${options([['', 'Secondo lo strumento (consigliato)'], ...Object.entries(PLEDGE_KINDS).map(([id, spec]) => [id, spec.label])], '')}</select></label>
+    <p class="sx-note">${Object.values(PLEDGE_KINDS).map(spec => `<b>${esc(spec.label)}</b><span aria-hidden="true">: </span><span>${esc(spec.detail)}</span>`).join(' ')}</p>
     ${commitmentField(view)}
     <button type="submit" class="primary-button">${glyph('target', 16)} Registra la promessa</button>
   </form>
@@ -79,6 +81,15 @@ function agendaBlock(promise, agenda) {
     ${agenda.blocked ? `<div><dt>Perché è ferma</dt><dd>${esc(agenda.blocked)}</dd></div>` : ''}
     <div><dt>Prossima azione</dt><dd>${esc(agenda.next.text)}</dd></div></dl>
     <button type="button" class="secondary-button" data-ask-open="${esc(agenda.next.nav)}"${agenda.next.tab ? ` data-ask-tab="${esc(agenda.next.tab)}"` : ''}>Apri la schermata utile</button></div>`;
+}
+// The path of a promise, stage by stage, and what the percentage stands for: what is done, what is missing, why the verdict is (or is not yet) there.
+function stagesBlock(promise, settled) {
+  const stages = promise.stages ?? [];
+  if (!stages.length) return '';
+  const missing = stages.filter(stage => !stage.done);
+  return `<div class="pp-stages" data-promise-stages="${esc(promise.id)}"><ol class="pp-steps">${stages.map(stage => `<li class="${stage.done ? 'is-done' : ''}"><span aria-hidden="true">${stage.done ? '✓' : '○'}</span> ${esc(stage.label)}</li>`).join('')}</ol>
+    <p class="pp-verdict"><b>Che cosa indica la percentuale</b> ${esc(promise.meaning ?? '')}${!settled && missing.length ? ` <b>Manca</b> ${esc(missing.map(stage => stage.label.toLowerCase()).join(', '))}.` : ''}</p>
+    <p class="pp-verdict"><b>Verdetto</b> ${esc(promise.verdict ?? 'Non ancora valutata.')}</p></div>`;
 }
 function promiseCard(promise, { campaign, allies = [], agenda = null }) {
   const settled = PROMISE_SETTLED.includes(promise.status);
@@ -118,6 +129,7 @@ function promiseCard(promise, { campaign, allies = [], agenda = null }) {
       <div class="pp-meter"><span><b>Avanzamento effettivo</b><em>${num(promise.progress ?? 0, 0)}%</em></span>${bar(promise.progress ?? 0, progressTone)}</div>
       <div class="pp-meter"><span><b>Tempo</b><em class="is-${timeTone}">${esc(timeLabel)}</em></span>${bar(settled ? 100 : elapsed, timeTone === 'good' ? 'good' : timeTone)}</div>
     </div>
+    ${stagesBlock(promise, settled)}
     <p class="pp-evidence ${evidenceOk ? 'is-ok' : ''}"><b>Evidenza</b> ${esc(promise.evidence ?? 'Nessun atto collegato.')}</p>
     ${!settled && promise.impediments?.length ? `<div class="pp-obstacles"><b>Ostacoli</b><ul class="program-impediments">${promise.impediments.map(line => `<li>${esc(line)}</li>`).join('')}</ul></div>` : '<p class="pp-obstacles is-none"><b>Ostacoli</b> nessuno al momento.</p>'}
     ${agendaBlock(promise, agenda)}

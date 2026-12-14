@@ -1,7 +1,8 @@
 // The guided tutorial: thirteen short steps, optional, that follow the player through the real pages of the game. It is a card, not a mode: it costs no action points,
 // no money and no time, never touches the career, and remembers only where the player stopped (this browser's preference, not part of the saved game).
 // Skip it, close it and resume it later from “Come giocare”, or start it again from the first step.
-import { glyph } from './visuals.js?v=20261211-2';
+import { glyph } from './visuals.js?v=20261213-1';
+import { formAllows } from '../core/game-modes.js?v=20261213-1';
 
 export const TUTORIAL_KEY = 'politicando.tutorial.v1';
 // Each step teaches ONE thing: id, icon, the page that opens when the step starts, title, the goal of the step (what the player will understand), what it is, what it costs, what comes next, and an
@@ -54,8 +55,21 @@ const ALTERNATIVE_TASKS = Object.freeze({
   societa: { page: 'societa', prompt: 'Dal menu Paese apri «Società e istituzioni».', where: 'Nel menu laterale (o in Altro, sul telefono), sezione Paese.', target: '.page-wrap [data-nav="societa"]', done: ui => ui.page === 'societa', result: 'Ecco la società civile: gruppi, amministrazione, media e giustizia, con le situazioni aperte.' },
   colpo: { page: 'regime', prompt: 'Apri la pagina «Ordinamento» e leggi la decisione o la mossa disponibile.', where: 'Nel menu laterale (o in Altro, sul telefono), sezione Paese.', target: '.page-wrap [data-nav="regime"]', done: ui => ui.page === 'regime', result: 'Qui si vedono le decisioni con la scadenza e, in una crisi, la congiura in corso.' }
 });
-export const tutorialStepsOf = state => state?.career?.modeFamily === 'alternativa' ? Object.freeze(TUTORIAL_STEPS.map(step => ALTERNATIVE_STEPS[step.id] ?? step)) : TUTORIAL_STEPS;
-export const tutorialTaskFor = stepId => TUTORIAL_TASKS[stepId] ?? ALTERNATIVE_TASKS[stepId] ?? null;
+// Under a form of State with no free parties (a dictatorship, an absolute monarchy, a junta, an authoritarian regime) the steps that talk about parties, polls and Parliament give way to what really exists:
+// the organisations of the regime, the powers of the role, the summit and the apparatus, and the foreign relations. Same number of steps, so the progress of a saved tutorial still means something.
+const REGIME_ONLY_STEPS = Object.freeze({
+  partito: { id: 'organizzazioni', icon: 'users', page: 'persone', title: 'Le organizzazioni del regime', goal: 'Capire che sotto questo ordinamento al posto dei partiti ci sono corte, apparato, sicurezza e opposizione, ciascuno con le sue persone.', what: 'Nel menu Organizzazioni trovi le organizzazioni di potere con i loro uomini: ognuno ha un’ambizione, una fedeltà verso di te, un rancore e una memoria di ciò che hai fatto. Che cosa puoi fare con loro dipende dal tuo ruolo: il vertice promuove e allontana, un erede cerca appoggi in segreto, un oppositore può solo ascoltare e reclutare.', cost: 'Ascoltare è gratis; promuovere, ricompensare o far sorvegliare costano capitale politico e hanno una pausa di settimane.', next: 'Chi viene trascurato o umiliato accumula rancore e, se conta abbastanza, si volta contro di te.', example: s => `Alla settimana ${s.week} hai ${s.days} giorni: le persone intorno a te cambiano anche se non fai nulla.` },
+  sondaggi: { id: 'poteri-ruolo', icon: 'flag', page: 'diplomazia', title: 'Rapporti con l’estero e poteri del tuo ruolo', goal: 'Sapere che cosa il tuo ruolo permette in politica estera, e che cosa no.', what: 'In Diplomazia vedi i Paesi, i trattati e le crisi. Solo il vertice del regime tratta e risponde alle crisi; chi gli sta intorno consiglia; un oppositore osserva. Senza un Parlamento libero l’Unione europea congela il dialogo e i fondi.', cost: 'Leggere non costa nulla; ogni mossa del vertice costa capitale politico.', next: 'L’isolamento si paga in fondi e in legittimità.', example: s => `Alla settimana ${s.week} puoi controllare chi ti riconosce e chi ti isola.` },
+  istituzioni: { id: 'vertice', icon: 'dome', page: 'quirinale', title: 'Il vertice e gli apparati', goal: 'Capire chi comanda, chi esegue e come cambia il potere: successioni, congiure, transizioni.', what: 'Sotto Istituzioni trovi il vertice, il governo degli apparati e, se esiste, l’assemblea. Non c’è un Parlamento che vota le leggi: decide chi ha il potere, finché le armi e l’apparato restano leali. Una successione, un colpo di Stato o una transizione cambiano la forma di Stato, i ruoli e le organizzazioni subito. Si vince restando in carica e legittimi, o portando a termine la transizione; si perde con la caduta o l’esilio.', cost: 'Consultare non costa nulla; le decisioni costano capitale politico.', next: 'Se nessuno decide, scatta la scelta più passiva.', example: s => `Alla settimana ${s.week} il regime aspetta le tue mosse.` }
+});
+const REGIME_ONLY_TASKS = Object.freeze({
+  organizzazioni: { page: 'persone', prompt: 'Apri «Organizzazioni» dal menu e guarda un’organizzazione.', where: 'Nel menu laterale (o in Altro, sul telefono).', target: '.main-nav [data-nav="persone"], .page-wrap [data-nav="persone"]', done: ui => ui.page === 'persone', result: 'Ecco le organizzazioni del regime: ogni persona ha ambizione, fedeltà e rancore. Non è passato un giorno.' },
+  'poteri-ruolo': { page: 'diplomazia', prompt: 'Apri la pagina «Diplomazia».', where: 'Nel menu laterale (o in Altro, sul telefono).', target: '.main-nav [data-nav="diplomazia"], .page-wrap [data-nav="diplomazia"]', done: ui => ui.page === 'diplomazia', result: 'Ecco la Diplomazia: in alto «Cosa puoi fare» dice che cosa permette il tuo ruolo.' },
+  vertice: { page: 'quirinale', prompt: 'Da Istituzioni apri la pagina del vertice.', where: 'Nella barra delle Istituzioni, in alto nella pagina.', target: '.page-wrap [data-nav="quirinale"]', done: ui => ui.page === 'quirinale', result: 'Ecco il vertice: i poteri del tuo ruolo e la tenuta del regime.' }
+});
+const regimeOnlyOf = state => Boolean(state?.career?.modeFamily === 'alternativa' && state.regime && !state.regime.ended && !formAllows(state.regime.form, 'parties'));
+export const tutorialStepsOf = state => state?.career?.modeFamily === 'alternativa' ? Object.freeze(TUTORIAL_STEPS.map(step => (regimeOnlyOf(state) && REGIME_ONLY_STEPS[step.id]) || ALTERNATIVE_STEPS[step.id] || step)) : TUTORIAL_STEPS;
+export const tutorialTaskFor = stepId => TUTORIAL_TASKS[stepId] ?? ALTERNATIVE_TASKS[stepId] ?? REGIME_ONLY_TASKS[stepId] ?? null;
 export const tutorialTaskOf = stepId => tutorialTaskFor(stepId);
 export const tutorialTaskDone = (stepId, ui = {}) => { const task = tutorialTaskFor(stepId); try { return Boolean(task?.done(ui)); } catch { return false; } };
 

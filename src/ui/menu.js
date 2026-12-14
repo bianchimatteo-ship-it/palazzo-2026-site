@@ -4,22 +4,23 @@ const NOT_KNOWN = 'Non lo so: nel gioco non trovo una funzione che risponda a qu
 const NOT_KNOWN_EN = 'I do not know: I cannot find a feature in the game that answers this. Try other words (candidacy, alliance, promise, staff, polls, laws, referendum…) or open the manual below.';
 const CLARIFY = 'Non ho capito bene: intendevi una di queste funzioni?', CLARIFY_EN = 'I did not quite get that: did you mean one of these?';
 const AMBIGUOUS = 'La domanda può riguardare due funzioni: ecco entrambe.', AMBIGUOUS_EN = 'The question can be about two features: here are both.';
-import { renderTutorialInvite } from './tutorial.js?v=20261211-2';
-import { activeSeason } from '../core/season.js?v=20261211-2';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261211-2';
-import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261211-2';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261211-2';
-import { formatDate } from '../core/time.js?v=20261211-2';
-import { illustration } from './illustrations.js?v=20261211-2';
-import { glyph } from './visuals.js?v=20261211-2';
-import { avatarSvg } from './avatar-svg.js?v=20261211-2';
-import { identityMark, identityVars } from './party-identity.js?v=20261211-2';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261211-2';
-import { hallView } from './hall-view.js?v=20261211-2';
-import { renderLogoCatalog } from './logo-catalog.js?v=20261211-2';
-import { esc, signed } from './charts.js?v=20261211-2';
-import { renderWeeklyPaper } from './weekly-paper.js?v=20261211-2';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261211-2';
+import { renderTutorialInvite } from './tutorial.js?v=20261213-1';
+import { pageAvailability } from '../core/mode-matrix.js?v=20261213-1';
+import { activeSeason } from '../core/season.js?v=20261213-1';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261213-1';
+import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261213-1';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261213-1';
+import { formatDate } from '../core/time.js?v=20261213-1';
+import { illustration } from './illustrations.js?v=20261213-1';
+import { glyph } from './visuals.js?v=20261213-1';
+import { avatarSvg } from './avatar-svg.js?v=20261213-1';
+import { identityMark, identityVars } from './party-identity.js?v=20261213-1';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261213-1';
+import { hallView } from './hall-view.js?v=20261213-1';
+import { renderLogoCatalog } from './logo-catalog.js?v=20261213-1';
+import { esc, signed } from './charts.js?v=20261213-1';
+import { renderWeeklyPaper } from './weekly-paper.js?v=20261213-1';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261213-1';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -280,15 +281,25 @@ function askBox(ask) {
   const chips = result ? '' : `<div class="ask-chips" data-ask-chips>${ASK_EXAMPLES.map(text => `<button type="button" class="ask-chip" data-ask-example="${esc(text)}">${esc(text)}</button>`).join('')}</div>`;
   return `<section class="ask-game" data-ask-game><header class="ask-head"><span class="ask-mark" aria-hidden="true">${glyph('book', 20)}</span><div><h3 class="guide-section-title">Chiedi al gioco <span class="beta-tag" title="Funzione in prova: le risposte possono non coprire ogni caso" aria-label="Versione beta">BETA</span></h3><p class="quiet-copy">Risponde con le regole del gioco, senza collegarsi a nulla: non modifica la tua partita.</p></div></header><form class="ask-form" data-ask-form><label class="visually-hidden" for="ask-input">La tua domanda</label><input id="ask-input" name="question" type="search" autocomplete="off" maxlength="160" placeholder="Per esempio: come mi candido? come invito un partito?" value="${esc(result?.question ?? '')}" /><button type="submit" class="primary-button">Chiedi</button></form>${chips}${note}${answer}</section>`;
 }
-function guideView(menu = {}) {
+// «Il tuo ruolo»: the guide of the mode and the role in play, from the same matrix as the screens (goal, powers, institutions, activities, what changes, how it ends).
+function modeGuideBlock(guide) {
+  if (!guide) return '';
+  const list = items => items.length ? `<ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : '';
+  return `<section class="guide-role" data-guide-role aria-labelledby="guide-role-title"><span class="section-kicker">LA TUA MODALITÀ</span><h3 class="guide-section-title" id="guide-role-title">${esc(guide.label)}${guide.role ? ` · ${esc(guide.role)}` : ''}</h3>
+    <dl class="guide-role-grid"><div><dt>Obiettivo</dt><dd>${esc(guide.goal)}</dd></div><div><dt>Che cosa puoi fare</dt><dd>${guide.powers.length ? list(guide.powers) : 'Nessun potere formale: osservi, organizzi, rischi.'}</dd></div>
+    <div><dt>Istituzioni</dt><dd>Ci sono: ${esc(guide.has.join(', ') || 'nessuna delle istituzioni di una repubblica')}. Mancano: ${esc(guide.lacks.join(', ') || 'nessuna')}.${guide.organisations.length ? ` Al loro posto: ${esc(guide.organisations.join(', '))}.` : ''}</dd></div>
+    <div><dt>Attività</dt><dd>${esc(guide.activities)}</dd></div><div><dt>Che cosa cambia</dt><dd>${esc(guide.change)}</dd></div><div><dt>Vittoria e sconfitta</dt><dd>${esc(guide.win)} ${esc(guide.lose)}</dd></div></dl></section>`;
+}
+function guideView(menu = {}, context = {}) {
   // the manual is loaded when the guide is first opened (lazy-views.js): until it arrives, the loading block
   // (the essential rules and the paths are drawn at once; only the cards of the manual wait for their module)
   const book = guideManual() ?? { GUIDE_FUNCTIONS: [], GUIDE_SCENARIOS: [], loading: true };
+  const paths = GUIDE_PATHS.filter(([, , , pages]) => pages.every(([page]) => pageAvailability(context.guideForm ?? null, page).ok));
   const { GUIDE_FUNCTIONS, GUIDE_SCENARIOS } = book;
   const manual = manualCards(HOW_TO.length, book);
   if (book.loading) { manual.functions = [LOADING_HTML]; manual.scenarios = []; }
   const titles = [...HOW_TO.map(([title]) => title), ...GUIDE_FUNCTIONS.map(item => item.title), ...GUIDE_SCENARIOS.map(item => item.title)];
-  return `<h2>Come giocare</h2><p class="section-subtitle">Le regole essenziali, il manuale di ogni funzione e gli scenari guidati, con un esempio per ciascuna.</p>${renderTutorialInvite()}${askBox(menu.ask)}<h3 class="guide-section-title">Percorsi</h3><div class="guide-paths" data-guide-paths>${GUIDE_PATHS.map(([title, glyph, text, pages]) => `<article class="guide-path" data-guide-path><b>${esc(title)}</b><p>${esc(text)}</p><p>${pages.map(([page, label]) => `<button type="button" class="go-button" ${guideTarget(page)}><span>${esc(label)}</span><i class="go-arrow" aria-hidden="true"></i></button>`).join(' ')}</p></article>`).join('')}</div><label class="guide-search"><span class="visually-hidden">Cerca nella guida</span><input type="search" data-guide-search placeholder="Cerca un argomento (es. sondaggi, fondi, ballottaggio, dimissioni)…" autocomplete="off" /></label><p class="sheet-empty" data-guide-empty hidden>Nessun argomento corrisponde.</p><nav class="guide-index" aria-label="Sezioni della guida">${titles.map((title, index) => `<a href="#guida-${index}" data-guide-jump="guida-${index}" data-guide-index="${index}">${esc(title)}</a>`).join('')}</nav><h3 class="guide-section-title">Le regole essenziali</h3><div class="guide-grid">${HOW_TO.map(([title, icon, text, example], index) => `<article class="guide-card" id="guida-${index}" data-guide-card="${index}">${guideFold(icon, title, teaserOf(text), `<p>${esc(text)}</p>${example ? `<p class="guide-example"><b>Esempio</b> ${esc(example)}</p>` : ''}`)}</article>`).join('')}</div><h3 class="guide-section-title">Il manuale delle funzioni</h3><div class="guide-grid">${manual.functions.join('')}</div><h3 class="guide-section-title">Scenari guidati</h3><div class="guide-grid">${manual.scenarios.join('')}</div>`;
+  return `<h2>Come giocare</h2><p class="section-subtitle">Le regole essenziali, il manuale di ogni funzione e gli scenari guidati, con un esempio per ciascuna.</p>${modeGuideBlock(context.modeGuide)}${renderTutorialInvite()}${askBox(menu.ask)}<h3 class="guide-section-title">Percorsi</h3><div class="guide-paths" data-guide-paths>${paths.map(([title, glyph, text, pages]) => `<article class="guide-path" data-guide-path><b>${esc(title)}</b><p>${esc(text)}</p><p>${pages.map(([page, label]) => `<button type="button" class="go-button" ${guideTarget(page)}><span>${esc(label)}</span><i class="go-arrow" aria-hidden="true"></i></button>`).join(' ')}</p></article>`).join('')}</div><label class="guide-search"><span class="visually-hidden">Cerca nella guida</span><input type="search" data-guide-search placeholder="Cerca un argomento (es. sondaggi, fondi, ballottaggio, dimissioni)…" autocomplete="off" /></label><p class="sheet-empty" data-guide-empty hidden>Nessun argomento corrisponde.</p><nav class="guide-index" aria-label="Sezioni della guida">${titles.map((title, index) => `<a href="#guida-${index}" data-guide-jump="guida-${index}" data-guide-index="${index}">${esc(title)}</a>`).join('')}</nav><h3 class="guide-section-title">Le regole essenziali</h3><div class="guide-grid">${HOW_TO.map(([title, icon, text, example], index) => `<article class="guide-card" id="guida-${index}" data-guide-card="${index}">${guideFold(icon, title, teaserOf(text), `<p>${esc(text)}</p>${example ? `<p class="guide-example"><b>Esempio</b> ${esc(example)}</p>` : ''}`)}</article>`).join('')}</div><h3 class="guide-section-title">Il manuale delle funzioni</h3><div class="guide-grid">${manual.functions.join('')}</div><h3 class="guide-section-title">Scenari guidati</h3><div class="guide-grid">${manual.scenarios.join('')}</div>`;
 }
 // First opening without an account: the account first, then the first career.
 function welcomeView(account = {}, menu = {}) {
@@ -370,7 +381,7 @@ export function renderMainMenu(menu, context) {
   const home = `<span class="section-kicker">POLITICANDO 2026</span><h2>La politica italiana, settimana dopo settimana</h2><p class="section-subtitle">Un gestionale di carriera in un mondo politico vivo: partiti, parlamentari, governo e leggi reali; tutto ciò che accade in partita è simulazione dichiarata.</p>
     ${facts.length ? `<div class="menu-facts">${facts.map(([value, label]) => `<div><strong>${esc(value)}</strong><span>${esc(label)}</span></div>`).join('')}</div>` : ''}
     <ul class="menu-points"><li>${glyph('clock', 18)}<span><strong>Una settimana alla volta</strong> sei giorni da spendere, poi il mondo va avanti.</span></li><li>${glyph('route', 18)}<span><strong>Sei percorsi</strong> ${esc(Object.values(CAREER_LEVELS).map(level => level.shortLabel).join(', '))}.</span></li><li>${glyph('flag', 18)}<span><strong>Il tuo partito</strong> uno reale, uno fondato da te o nessuno: il gioco ne prende logo e colori.</span></li><li>${glyph('shield', 18)}<span><strong>Reale e simulato, sempre distinti</strong> i dati istituzionali sono verificati, il resto è dichiarato simulazione.</span></li></ul>`;
-  const side = menu.view === 'benvenuto' ? welcomeView(context.account, menu) : menu.view === 'tour' ? tourView(menu.tourStep) : menu.view === 'carica' ? loadView(context) : menu.view === 'account' ? accountView(context.account) : menu.view === 'guida' ? guideView(menu) : menu.view === 'hall' ? hallView(context.hall, { identityOf: context.hallIdentity }) : menu.view === 'loghi' ? renderLogoCatalog(context.logos ?? {}) : menu.view === 'impostazioni' ? settingsView(settings, context) : home;
+  const side = menu.view === 'benvenuto' ? welcomeView(context.account, menu) : menu.view === 'tour' ? tourView(menu.tourStep) : menu.view === 'carica' ? loadView(context) : menu.view === 'account' ? accountView(context.account) : menu.view === 'guida' ? guideView(menu, context) : menu.view === 'hall' ? hallView(context.hall, { identityOf: context.hallIdentity }) : menu.view === 'loghi' ? renderLogoCatalog(context.logos ?? {}) : menu.view === 'impostazioni' ? settingsView(settings, context) : home;
   const popup = menu.view !== 'home' ? menuPopup(menu.view, side) : '';
   const group = ([title, items]) => `<nav class="menu-group" aria-label="${esc(title)}"><h2 class="menu-group-title">${esc(title)}</h2><div class="menu-list">${items.map(([id, icon, label, detail]) => `<button class="menu-item ${menu.view === id ? 'active' : ''}" data-menu="${id}">${glyph(icon, 18)}<span><strong>${esc(label)}</strong><small>${esc(detail)}</small></span></button>`).join('')}</div></nav>`;
   return `<div class="main-menu ${hasCareer ? 'has-career' : ''}">

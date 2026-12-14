@@ -8,7 +8,7 @@ export const WIZARD_STEPS = Object.freeze([
 // An ALTERNATIVE career has no territory, no candidacy and no administrative level to choose (the scenario gives them): who you are, the office you hold in the scenario with the
 // date and the situation you start in, the advanced settings and the summary. A step is [short, title, icon, view]: the view is the screen drawn (and checked).
 const CLASSIC_STEPS = Object.freeze(WIZARD_STEPS.map((step, index) => [...step, index + 1]));
-const ALT_STEPS = Object.freeze([['Identità', 'Identità e avatar', 'person', 1], ['Scenario', 'Carica, data e situazione', 'route', 'scenario'], ['Avanzate', 'Impostazioni avanzate', 'gauge', 5], ['Riepilogo', 'Riepilogo e avvio', 'summary', 6]]);
+const ALT_STEPS = Object.freeze([['Identità', 'Identità e avatar', 'person', 1], ['Scenario', 'Carica e situazione', 'route', 'scenario'], ['Avanzate', 'Impostazioni avanzate', 'gauge', 5], ['Riepilogo', 'Riepilogo e avvio', 'summary', 6]]);
 export const wizardStepsOf = draft => draft?.modeFamily === 'alternativa' ? ALT_STEPS : CLASSIC_STEPS;
 // the roles of an alternative scenario that do politics in a party (the others hold no party card)
 export const PARTY_ROLES = Object.freeze(['dirigente', 'parlamentare', 'dirigente-regime']);

@@ -113,3 +113,77 @@ Rieseguiti da soli dopo le correzioni e **superati**: `check-soak`, `check-i18n`
 
 **Ultime correzioni dopo la regressione.** (1) Barra laterale: sotto una forma senza partiti liberi la scheda mostra la forma e il ruolo («Monarchia assoluta · Sovrano») e apre la pagina del regime, non più il partito (verificato in Chrome; carriera ordinaria invariata; `check-party-identity`, `check-game-mode-ui`, `check-mode-immersion`, `check-navigation`, `check-regime`, `check-game-families` superati). (2) `set-build-version.mjs` non aggiornava gli import senza `from` (`import './ceremony-art.js?v=…'` era rimasto a 20261207-2 e bloccava la build www e la build locale): corretto, timbro unico **20261211-2**; `check-build-stamp`, `check-director`, `check-capacitor`, `check-local-test-mode` superati. `check-android` resta «atteso»: confronta la cartella `www` versionata, che si rigenera solo con una build nativa (esclusa da questo ciclo). (3) `check-evolution-i18n`: un italiano residuo comparso una volta su quattro esecuzioni (testi casuali) non si è riprodotto nelle tre successive.
 
+
+## Settimo ciclo (13 dicembre 2026): «Master consolidamento, gameplay, modalità e restyling»
+
+Build `20261213-1`. Solo sito di prova; produzione, segreti, prezzi, acquisti e annunci non toccati.
+
+**Realizzato e verificato** (controlli nuovi in `scripts/`: `check-term-continuity`, `check-promise-verdict`, `check-mode-matrix`, `check-law-pipeline`, `check-honest-charts`, `check-layout-matrix`, `check-avatar-headwear`):
+- **Continuità amministrativa (P0).** Rielezione, cambio di partito o coalizione, amministratore diverso, ritorno non consecutivo e cambio di livello conservano bilancio, servizi, opere, contratti, leggi e impegni di Comuni, Province e Regioni senza duplicazioni; i salvataggi vecchi si caricano (`carryOverTerm`).
+- **Promesse (P0).** Approvazione, entrata in vigore, attuazione, risultato e verdetto distinti e letti sul testo originale; la schermata dice che cosa significa la percentuale, cosa è fatto e cosa manca, scadenza e settimane residue, ostacoli ed effetti; nessun adempimento per una legge dello stesso tema, nessun fallimento prima della scadenza, effetti applicati una sola volta (caso «22 settimane, 100 %» incluso).
+- **Matrice unica Modalità → Forma di Stato → Ruolo → Poteri → Istituzioni → Organizzazioni → Attività → Schermate** (`core/mode-matrix.js`, `core/regime-people.js`): voci di menu e pagine presenti solo dove la forma le prevede (nessun Parlamento in monarchia assoluta, nessun partito libero in dittatura), con la pagina alternativa spiegata; organizzazioni con guida, persone, influenza, lealtà, ambizioni, rancori, risorse e memoria; i ruoli si aggiornano subito dopo successione, scissione, golpe e transizione; le carriere classiche non sono contaminate.
+- **Diplomazia e UE per ruolo; «Come giocare» e tutorial per modalità e ruolo.**
+- **Data di partenza unica:** nessuna scelta manuale; la data è mostrata come informazione dalla fonte ufficiale del tempo (`realStartDate`), non dall’orologio del computer; i salvataggi con `requestedDate` restano leggibili.
+- **Identità grafica e mobile:** KPI nell’intestazione, azioni con nome, prezzo e disponibilità in elementi separati, bersagli di tocco ≥ 36 px, testi mai spezzati lettera per lettera. Matrice di layout (`check-layout-matrix`): **220 pagine × 10 larghezze** (320, 360, 375, 390, 430, 768, 820, 1024, 1280, 1440), nessuno scorrimento laterale, nessun testo tagliato; schermate salvate e riviste.
+- **Pagine:** Vita personale (nome, costo, durata, disponibilità e motivo separati), Persone espandibili per modalità, Attuazione come pipeline delle leggi, Ordinamento/Regime con una sola intestazione compatta.
+- **Paese:** percorso operativo Problema → Competenza → Azione → Costo → Conseguenza → Risultato per ogni livello, con competenze separate (nazionale, regionale, comunale) e dati ufficiali distinti dai simulati; grafici storici solo con almeno due osservazioni reali (`check-honest-charts`).
+- **Sondaggi:** nuova vista «Potenziale di risultato» (dal minimo, la lealtà degli elettori, al tetto, seconde scelte e indecisi), solo da dati del simulatore e dichiarata stima, non previsione. La Notte elettorale conserva la separazione exit poll / proiezioni / parziali / finale (controlli esistenti superati).
+- **Avatar:** i copricapi sono ancorati al cranio (cappellino rifatto: galleggiava sopra la testa); controllo automatico `check-avatar-headwear` su tutte le dieci voci; pacchetti `accessories` e `wardrobe_presidential`, SKU, prezzi e acquisti invariati.
+- **Bilanciamento (misurato prima di modificare).** Con sei post a settimana la reputazione scendeva da 54 a 13 in 26 settimane mentre la popolarità saliva a 74: il rischio «polemica» del post si ripeteva a ogni uso. Ora una polemica per attività e per settimana, e la perdita di reputazione si attenua quando la reputazione è bassa: la stessa prova arriva a 31 e si stabilizza; intervista e ascolto restano invariati. Video premiati: verificati (premio una sola volta per conferma, nessun doppio accredito, stato visibile; controlli `check-rewards*`, `check-funds-ad`, `check-ads-*`).
+- **Traduzioni FR/ES/RU:** discrepanza chiarita e piano economico in `docs/piano-traduzioni-fr-es-ru.md`. Checkpoint intatti (FR/ES 5.470, RU 5.108 su 31.178), nessuna lingua abilitata, nessuna chiamata a servizi a pagamento.
+
+**Controlli che fallivano all’inizio del ciclo (5) e loro classificazione** (confrontati con il commit di riferimento `1f398caa` in un worktree separato; nessuna soglia abbassata):
+| Controllo | Esito | Nota |
+|---|---|---|
+| `check-campaign-depth` | preesistente, intermittente | Fallisce anche su `1f398caa` (4 volte su 5): il prezzo della sconfitta c’è (dirigenza −4), ma un evento casuale della settimana del voto alza i sindacati oltre la tolleranza di +1. Il seme dell’evento dipende dallo stato della carriera, non da `Math.random`/orologio: servono una modifica del motore del seme o una tolleranza dichiarata, decisione di progetto. |
+| `check-leaders` | preesistente | Identico su `1f398caa` («il controllo si muove nel tempo»). |
+| `check-weekly-variety` | preesistente, di progetto | La stessa richiesta del partito ancora aperta riaffiora per progetto (`surfaceRequests`): 2 ripetizioni su `1f398caa`, 1 ora. |
+| `check-load` | preesistente | 207 moduli su `1f398caa`, 216 ora (+9 moduli nuovi del ciclo) contro 185: serve il caricamento differito di pagine di modalità, non una soglia più alta. |
+| `check-poll-election-consistency` | al limite | Politiche: la campagna attiva sposta la proiezione di +0,13 punti, 14 coppie positive su 24 (soglia 15). Provate due leve (`IMPACT_SCALE`, `ELASTICITY`): l’esito oscilla 14↔15 per rumore del seme, quindi non è una correzione e sono state annullate. Da decidere con una revisione del peso del singolo candidato sulla lista nazionale. |
+
+**Non verificato:** telefono reale (solo emulazione Chrome); build native; produzione intatta.
+
+### Settimo ciclo — regressione finale e stato (13 dicembre 2026, nulla ancora in commit)
+
+**Implementato / testato / verificato visivamente (tre cose distinte).**
+- *Implementato* (nel worktree, non in commit): continuità amministrativa, verdetto delle promesse, matrice modalità→schermate, pipeline delle leggi, grafici onesti, matrice di layout, copricapi dell’avatar, vista «Potenziale di risultato», percorso Paese, bilanciamento del rischio delle attività, compattazione dei mandati chiusi, nuove coppie inglesi, piano economico FR/ES/RU.
+- *Testato* (controlli automatici Node o Chrome headless, tutti ripetuti da soli dopo i falsi negativi da carico): vedi elenco sotto.
+- *Verificato visivamente*: solo con Chrome headless a 10 larghezze (`check-layout-matrix`, 220 pagine) e con le schermate in `scratchpad`; **nessuna prova su telefono fisico**, nessuna build nativa.
+
+**Bilanciamento.** Misurato prima di modificare (reputazione 54→13 in 26 settimane con sei post a settimana): ora una sola polemica per attività e settimana, perdita attenuata dalla reputazione. Nessuna soglia dei controlli abbassata. Le due leve alternative (`IMPACT_SCALE`, `ELASTICITY`) sono state provate e **scartate** (esito oscillante per rumore del seme).
+
+**Rewarded (solo verifica, nessuna modifica commerciale).** Superati `check-rewards` (premi esatti a 30/60/90/120 minuti, limiti, importo registrato), `check-rewards-sync` (due dispositivi, +500 € una sola volta), `check-rewards-page`, `check-welcome-reward-ui` (+2.500 €, una sola volta, anche dopo il riavvio) e i controlli ads (`killswitch`, `mrec`, `states`). Configurazione pubblicitaria, prodotti, prezzi e segreti non toccati. `check-welcome-reward` (configurazione di rilascio) resta fuori: dipende da file dell’utente.
+
+**Correzioni fatte in questa fase (trovate dalla regressione).**
+- `check-long-run` (30 anni, 7 carriere): sul commit `c9b1555e` passa, sul lavoro attuale aveva 6 problemi (stato 3975 KB sopra il limite di 4.000.000 byte, registro opere ≠ archivio, 32 settimane senza governo). Cause: i mandati chiusi tenevano troppe carte di lavoro e l’archivio opere tagliato non aggiornava il contatore. Ora la compattazione (`compactClosedInstitution`) taglia anche obiettivi, storico proteste e opposizione e riallinea `worksRecord.archived`. **Soglia invariata**; esito finale: superato, 30 anni a 3487–3607 KB.
+- `check-i18n`: il testo «Mi impegno a un miglioramento…» era concatenato con «: » nello stesso nodo; separato in elementi propri.
+- Inglese: coppie aggiunte per regioni, province, comuni, proteste e obiettivi del mandato; «Mozione»; «(sim.)».
+- `check-government-layout`: la pagina Leggi a 390 px misurava 3676–4995 px a seconda del carico (limite 4500, invariato); superato 3 volte su 3 da solo. Considerato instabile sotto carico, non risolto strutturalmente.
+
+**Esito della regressione (rieseguiti da soli, uno alla volta):** superati `check-i18n`, `check-i18n-offline`, `check-evolution-i18n`, `check-i18n-pages`, `check-i18n-audit`, `check-language-live` (135 schermate), `check-language-flow`, `check-responsive` (996 schermate, 830 s), `check-layout-matrix`, `check-calendar-years`, `check-long-run`, `check-initiatives-ui`, `check-campaign-goto-ui`, `check-election-night-engine`, `check-soak`, `check-program-ui`, controlli locali e rewarded sopra.
+
+**Ancora non superati (documentati, nessuna soglia toccata):**
+- `census-i18n`: fallisce **anche sul commit di riferimento** (99 testi generati incompleti e 9 mancanti); ora 37 incompleti e 2 mancanti. Resta lavoro di traduzione dei testi generati (soprattutto opere pubbliche, proteste e richieste dell’opposizione).
+- `check-campaign-depth` (intermittente), `check-leaders`, `check-weekly-variety`, `check-load` (216 moduli contro 185), `check-poll-election-consistency` (politiche al limite): preesistenti, vedi tabella sopra.
+- Ambiente: `check-android` (cartella `www` non rigenerata di proposito), `check-assets`, `check-inmobi-native` (file Xcode dell’utente), `check-welcome-reward`, `check-publication`/`check-published-site` (produzione, non toccata).
+
+**Da fare prima di un commit:** `package.json` — le sette nuove righe di script sono in `scratchpad/package.new.json` e non ancora nel file; il file contiene già la dipendenza `@anthropic-ai/sdk` dell’utente, da non includere. Non committare `wrangler.jsonc`, `project.pbxproj`, `.swiftpm`, `package-lock.json` e le schermate modificate in `docs/qa/screenshots/final/`.
+
+### Settimo ciclo — chiusura (14 dicembre 2026)
+
+**Chiuso rispetto alla sezione precedente.**
+- `census-i18n` **superato** (0 incompleti, 0 mancanti su 8.613 modelli di testo generati; soglie invariate). Aggiunte coppie inglesi per opere pubbliche in ritardo, verifiche dell’opposizione, proteste e cantieri (comune, provincia, regione, virgolette «» e “”), accordi di coalizione, nuovo volto civico e coesione («#/# (sim.) · fragile/solida/in crisi»). Il campo tecnico `leaderKey` (chiave interna, mai mostrata) è stato aggiunto all’elenco dei campi non testuali del censimento accanto a `id`, `seed`, `partyId`.
+- Pagina **Leggi a 390 px**: la causa strutturale era il numero di proposte mostrate per volta (`BILL_PAGE` = 6 schede da ~480 px: 2.100–5.300 px a seconda della partita, limite 4.500 invariato). Ora tre schede per volta con «Mostra altre» già presente; 12 esecuzioni su 12 superate.
+- `check-long-run`, `check-responsive` (996 schermate), `check-layout-matrix`, `check-language-live`, `check-i18n*`, `check-soak`, salvataggi/compatibilità (`check-saves`, `check-harness`, `check-invariants`), rewarded e annunci: superati dopo le ultime modifiche (registro in `scratchpad`, serie `final3`/`final4`/`f5`).
+- `package.json`: aggiunti soltanto gli script `check:term-continuity`, `check:promise-verdict`, `check:mode-matrix`, `check:law-pipeline`, `check:honest-charts`, `check:layout-matrix`, `check:avatar-headwear`. Nessuna dipendenza aggiunta.
+
+**Classificazione dei controlli ancora rossi o instabili (con prova).**
+| Controllo | Classe | Prova |
+|---|---|---|
+| `check-observatory` | intermittente, **preesistente** | 2 su 30 sul commit `c9b1555e`, 3 su 30 ora (stesso errore, «forze reali nell’osservatorio»); ogni tanto fallisce anche da solo. Nessuna correzione: il codice non è nostro in questo ciclo. |
+| `check-campaign-depth` | intermittente, preesistente | passa ora; falliva 4 volte su 5 su `1f398caa`. |
+| `check-leaders` | preesistente | l’indice di controllo del territorio varia solo tra 47 e 50 (4 valori distinti, richiesti >5); identico su `1f398caa`. |
+| `check-weekly-variety` | preesistente, conflitto di progetto | `surfaceRequests` ripresenta ogni settimana le richieste del partito ancora aperte («fino a scadenza»): è il comportamento descritto nel codice, in contrasto con «nessun evento uguale in due settimane». |
+| `check-load` | preesistente | 216 moduli all’avvio contro 185 (207 su `1f398caa`); serve il caricamento differito, non una soglia più alta. |
+| `check-poll-election-consistency` | al limite, preesistente | politiche: 14 coppie positive su 24 (soglia 15); le due leve provate oscillano per rumore del seme. |
+| ambiente | non applicabili | `check-android`, `check-assets`, `check-inmobi-native`, `check-welcome-reward`, `check-publication`, `check-published-site`. |

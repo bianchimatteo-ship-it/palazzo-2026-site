@@ -4,26 +4,26 @@
 // of the campaign (renderCampaignObservatory): what `campaignObservatory()` reads from a valid campaign, and nothing when there is none.
 // Everything here is read from what the game has saved (the world, its observatory, the campaign) and measures the simulation: no number on these
 // pages gives a bonus, and the real parties stay real (their candidates, voters and readings are simulated, source: simulation).
-import { latestPoll, observatoryReport } from '../core/world-engine.js?v=20261211-2';
-import { campaignObservatory } from '../core/campaign-engine.js?v=20261211-2';
-import { coalitionScenario } from '../core/poll-observatory.js?v=20261211-2';
-import { POLL_EXTENSIONS } from '../data/simulation/polling-rules.js?v=20261211-2';
-import { observatorySociety } from '../core/society-engine.js?v=20261211-2';
-import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261211-2';
-import { formatDate } from '../core/time.js?v=20261211-2';
-import { lineChart, SERIES } from './charts.js?v=20261211-2';
-import { emblem, glyph, partyMarkText } from './visuals.js?v=20261211-2';
-import { arrow, bar, card, empty, esc, kpi, num, table } from './sections-kit.js?v=20261211-2';
-import { alliancesList, alliancesOverview, barometer, pollAdOffer, myCoalitionPanel, chronicle, dataTable, forcesGrid, partyIndex, pct, pollPanel, presencePanel, shortDate, signed, strategyList } from './polls-mode.js?v=20261211-2';
-import { heatmap, italyMap, MACRO_AREAS, partyBars, provenance, regionAbbreviation, regionBars, regionsOfArea, TERRITORY_MEASURES } from './territory-charts.js?v=20261211-2';
-import { forceRegionalVote2022 } from '../core/regional-vote.js?v=20261211-2';
-import { STATUS_TEXT as PROGRAM_STATUS } from '../data/party-programs.js?v=20261211-2'; void PROGRAM_STATUS;
-import { provenance as programProvenance } from './program-provenance.js?v=20261211-2'; void programProvenance;   // the texts of the programmes (summaries, documents): loaded with the alliances page, registered for the panels of polls-mode.js
+import { latestPoll, observatoryReport } from '../core/world-engine.js?v=20261213-1';
+import { campaignObservatory } from '../core/campaign-engine.js?v=20261213-1';
+import { coalitionScenario, resultPotential } from '../core/poll-observatory.js?v=20261213-1';
+import { POLL_EXTENSIONS } from '../data/simulation/polling-rules.js?v=20261213-1';
+import { observatorySociety } from '../core/society-engine.js?v=20261213-1';
+import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261213-1';
+import { formatDate } from '../core/time.js?v=20261213-1';
+import { lineChart, SERIES } from './charts.js?v=20261213-1';
+import { emblem, glyph, partyMarkText } from './visuals.js?v=20261213-1';
+import { arrow, bar, card, empty, esc, kpi, num, table } from './sections-kit.js?v=20261213-1';
+import { alliancesList, alliancesOverview, barometer, pollAdOffer, myCoalitionPanel, chronicle, dataTable, forcesGrid, partyIndex, pct, pollPanel, presencePanel, shortDate, signed, strategyList } from './polls-mode.js?v=20261213-1';
+import { heatmap, italyMap, MACRO_AREAS, partyBars, provenance, regionAbbreviation, regionBars, regionsOfArea, TERRITORY_MEASURES } from './territory-charts.js?v=20261213-1';
+import { forceRegionalVote2022 } from '../core/regional-vote.js?v=20261213-1';
+import { STATUS_TEXT as PROGRAM_STATUS } from '../data/party-programs.js?v=20261213-1'; void PROGRAM_STATUS;
+import { provenance as programProvenance } from './program-provenance.js?v=20261213-1'; void programProvenance;   // the texts of the programmes (summaries, documents): loaded with the alliances page, registered for the panels of polls-mode.js
 
-export const OBSERVATORY_VIEWS = Object.freeze([['quadro', 'Quadro'], ['istituti', 'Istituti'], ['segmenti', 'Segmenti e temi'], ['territori', 'Territori'], ['forze', 'Partiti e trattative'], ['candidati', 'Candidati e rivali'], ['flussi', 'Indecisi e flussi'], ['gradimento', 'Gradimento e leggi'], ['scenari', 'Scenari e coalizioni'], ['alleanze', 'Quadro delle alleanze']]);
+export const OBSERVATORY_VIEWS = Object.freeze([['quadro', 'Quadro'], ['istituti', 'Istituti'], ['segmenti', 'Segmenti e temi'], ['territori', 'Territori'], ['forze', 'Partiti e trattative'], ['candidati', 'Candidati e rivali'], ['flussi', 'Indecisi e flussi'], ['potenziale', 'Potenziale di risultato'], ['gradimento', 'Gradimento e leggi'], ['scenari', 'Scenari e coalizioni'], ['alleanze', 'Quadro delle alleanze']]);
 // The page has two areas, told apart at the first sight: the surveys of the parties and the alliances and coalitions; their ten views are gathered in them (as a second row of tabs).
 export const OBSERVATORY_AREAS = Object.freeze([
-  ['partiti', 'Sondaggi dei partiti', ['quadro', 'istituti', 'territori', 'segmenti', 'candidati', 'flussi', 'gradimento']],
+  ['partiti', 'Sondaggi dei partiti', ['quadro', 'istituti', 'territori', 'segmenti', 'candidati', 'flussi', 'potenziale', 'gradimento']],
   ['alleanze', 'Alleanze e coalizioni', ['alleanze', 'forze', 'scenari']]
 ]);
 const VIEW_LABELS = Object.freeze(Object.fromEntries(OBSERVATORY_VIEWS));
@@ -528,6 +528,21 @@ function flussi(ctx) {
     <div class="poll-grid">${pollPanel('SECONDA SCELTA', force ? `Dove andrebbero gli elettori di ${esc(shortOf(force))}` : 'Seconda scelta', `${forceChips(ctx)}${secondList}`)}${pollPanel('FEDELTÀ DEL VOTO', 'Quanto sono solidi i consensi', loyalty)}</div>`;
 }
 
+// The potential of a result: for each force the range between the votes it would keep and the votes it could reach, with the reasons (the loyalty of its voters, those who would arrive from the others, the undecided).
+function potenziale(ctx) {
+  const { report, world, force } = ctx;
+  const rows = resultPotential(report, { undecided: world.polls.at(-1)?.undecided ?? 0 }).slice(0, 10);
+  const byId = new Map(report.forces.map(item => [item.id, item]));
+  const top = Math.max(...rows.map(row => row.ceiling), 1);
+  const list = rows.map(row => { const f = byId.get(row.id); return `<li class="obs-potential${force?.id === row.id ? ' is-player' : ''}" data-potential="${esc(row.id)}"><span class="obs-pot-name">${forceCell(f, ctx.logo, f.isPlayer ? 'Il tuo partito' : '')}</span>
+    <span class="obs-range" role="img" aria-label="${esc(`${shortOf(f)}: oggi ${num(row.share, 1)}%, da ${num(row.floor, 1)}% a ${num(row.ceiling, 1)}%`)}"><i class="obs-range-band" style="left:${(row.floor / top * 100).toFixed(1)}%;width:${(Math.max(0.2, row.ceiling - row.floor) / top * 100).toFixed(1)}%"></i><i class="obs-range-now" style="left:${(row.share / top * 100).toFixed(1)}%"></i></span>
+    <span class="obs-pot-nums"><b>${num(row.share, 1)}%</b><small>da ${num(row.floor, 1)}% a ${num(row.ceiling, 1)}%</small></span></li>`; }).join('');
+  const mine = force ? rows.find(row => row.id === force.id) : null;
+  const kpis = mine ? [kpi({ label: 'Voti che conservi', value: pct(mine.floor, 1), note: `${num(mine.risk, 1)} punti a rischio se la fiducia cala` }), kpi({ label: 'Potenziale di crescita', value: `+${num(mine.gain, 1)}`, note: 'da seconda scelta e indecisi', tone: 'good' }), kpi({ label: 'Tetto realistico', value: pct(mine.ceiling, 1), note: 'non è una previsione' })].join('') : '';
+  return `${kpis ? card({ body: `<div class="sx-kpis obs-kpis">${kpis}</div>` }) : ''}
+    ${pollPanel('POTENZIALE · SIMULAZIONE', 'Fin dove può arrivare ciascuno', `<ul class="obs-potentials">${list}</ul><p class="poll-footnote">La banda va dai voti che conserverebbe (la lealtà dei suoi elettori) a quelli che potrebbe raggiungere (chi lascerebbe gli altri e sceglierebbe questa forza come seconda scelta, più una parte degli indecisi). È una stima del simulatore, non un sondaggio e non una previsione.</p>`)}`;
+}
+
 // ---------- approval and laws ----------
 // Three different things, kept apart: the voting intentions (who people would vote for), the approval (how they judge the Government and the leader, whoever they vote for) and the
 // results (what the ballot boxes said). Approval of a single law is a fourth reading, on one measure.
@@ -597,7 +612,7 @@ function scenari(ctx) {
 
 // The race of a campaign is followed in Elezioni → Sondaggi e avversari (campaignObservatory); here the same readings are the general picture of the candidates and the rivals.
 const candidatesView = ctx => `${card({ kicker: 'COMPETIZIONE ATTIVA', title: 'La corsa della campagna è in Elezioni', body: '<p class="sx-note">Candidati, rivali, territori strategici, attese e conseguenze della campagna in corso si guidano in <button type="button" class="text-link" data-section-tab="elezioni" data-section-tab-value="avversari">Elezioni → Sondaggi e avversari</button>. Qui sotto la stessa lettura, come quadro generale.</p>' })}${candidates(ctx)}`;
-const VIEW_RENDERERS = { quadro, istituti: institutes, segmenti: segmentsView, territori: territories, forze: forces, candidati: candidatesView, flussi, gradimento, scenari, alleanze: alliances };
+const VIEW_RENDERERS = { quadro, istituti: institutes, segmenti: segmentsView, territori: territories, forze: forces, candidati: candidatesView, flussi, potenziale, gradimento, scenari, alleanze: alliances };
 // Five areas as tabs; the views of the area in which the player is, as a second row. The value of an area tab is the view being read when the player is already there.
 const areaOf = view => OBSERVATORY_AREAS.find(([, , views]) => views.includes(view)) ?? OBSERVATORY_AREAS[0];
 const viewTabs = active => {
