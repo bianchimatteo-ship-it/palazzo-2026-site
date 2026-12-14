@@ -2,17 +2,17 @@
 
 Stato: **piano pronto, nessun lancio massivo**. Francese, spagnolo e russo restano **disattivati** (si abilitano solo quando `scripts/check-i18n-coverage.mjs` dice «completa»). Nessuna chiave letta, nessuna chiamata a servizi a pagamento in questo ciclo.
 
-## 1. Stato reale (misurato sul repository, 13 dicembre 2026)
+## 1. Stato reale (misurato sul repository, 14 dicembre 2026)
 
 | Lingua | Frasi nel libro | Frasi canoniche | Mancanti | Caratteri italiani da tradurre |
 |---|---|---|---|---|
-| Francese | 5.470 | 31.178 | 25.708 | 1.291.016 |
-| Spagnolo | 5.470 | 31.178 | 25.708 | 1.291.016 |
-| Russo | 5.108 | 31.178 | 26.070 | 1.308.315 |
+| Francese | 5.470 (17,5 %) | 31.255 | 25.785 | ≈ 1,29 M (dato del 13 dicembre, +77 frasi non ricalcolate) |
+| Spagnolo | 5.470 (17,5 %) | 31.255 | 25.785 | ≈ 1,29 M (idem) |
+| Russo | 5.108 (16,3 %) | 31.255 | 26.147 | ≈ 1,31 M (idem) |
 
-Fonte: `node scripts/i18n-batches.mjs status` e un conteggio sui libri `src/data/i18n/en-*.js` (le frasi canoniche sono quelle dei libri inglesi, ciascuna una sola volta; erano 30.779 a inizio ciclo, +399 perché i nuovi testi di gioco hanno la loro coppia inglese).
+Fonte: `node scripts/i18n-batches.mjs status` e un conteggio sui libri `src/data/i18n/en-*.js` (le frasi canoniche sono quelle dei libri inglesi, ciascuna una sola volta; erano 30.779 a inizio ciclo e 31.178 il 13 dicembre; +476 in totale perché i nuovi testi di gioco hanno la loro coppia inglese).
 
-**Discrepanza chiarita.** L’archivio precedente (FR 5.470, ES 5.470, RU 5.108) è esatto: sono le frasi già dentro `fr|es|ru-ui-book.js`. Il «310 per lingua su 30.471» dell’ultimo rapporto non corrisponde a nessun conteggio del repository: è compatibile con l’ultimo segmento lavorato, non con il totale. **Fa fede il repository**; i checkpoint (`scripts/i18n-work/<lingua>/`: ripresa FR/ES `batch-0049`, RU `batch-0046`, 1 frase russa da rifare in `rejected.json`) sono intatti e non sono stati toccati.
+**Discrepanza chiarita.** L’archivio precedente (FR 5.470, ES 5.470, RU 5.108) è esatto: sono le frasi già dentro `fr|es|ru-ui-book.js`. Il «310 per lingua su 30.471» dell’ultimo rapporto non corrisponde a nessun conteggio del repository: è compatibile con l’ultimo segmento lavorato, non con il totale. Le percentuali del sesto ciclo (17,8 / 17,8 / 16,6 %) erano su 30.779 frasi: storiche. L'inglese a zero mancanti (`census-i18n`) riguarda solo l'inglese e **non** significa FR/ES/RU completi. **Fa fede il repository**; i checkpoint (`scripts/i18n-work/<lingua>/`: ripresa FR/ES `batch-0049`, RU `batch-0046`, 1 frase russa da rifare in `rejected.json`) sono intatti e non sono stati toccati.
 
 ## 2. Dove si risparmia
 

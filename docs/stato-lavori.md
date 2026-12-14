@@ -255,4 +255,66 @@ Dettaglio e verifiche in `docs/qa/evoluzione-2026-12.md` («Settimo ciclo»), ap
 - **FR/ES/RU:** nessuna lingua abilitata; checkpoint intatti (FR/ES 5.470, RU 5.108 su 31.178); piano economico pronto, nessun lancio.
 - **Non verificato:** telefono reale (solo emulazione Chrome); build native escluse; produzione intatta.
 
-**Stato finale del settimo ciclo (13 dicembre 2026):** lavoro nel worktree, nessun commit, push o deploy. Regressione finale e correzioni in `docs/qa/evoluzione-2026-12.md` («regressione finale e stato»). Aperti: `census-i18n` (preesistente, 37 incompleti/2 mancanti), controlli preesistenti e d’ambiente elencati lì. FR/ES/RU: solo piano (`docs/piano-traduzioni-fr-es-ru.md`), lingue disabilitate.
+**Stato finale del settimo ciclo (13 dicembre 2026) — superato dalla chiusura del 14 dicembre.** Il testo originale («nessun commit, push o deploy», `census-i18n` con 37 incompleti e 2 mancanti) descriveva il worktree del 13 dicembre ed è stato sostituito dalla sezione seguente: `census-i18n` è a zero, il lavoro è in commit `79f27586`, pubblicato con push e deployato su TEST.
+
+
+## Stato consolidato del progetto (14 dicembre 2026)
+
+Fonte unica per chi riprende il lavoro. Dettaglio dei test in `docs/qa/evoluzione-2026-12.md`, aperto/futuro in `docs/roadmap-evoluzione-non-multiplayer.md`, traduzioni in `docs/piano-traduzioni-fr-es-ru.md`. Si distingue sempre *implementato* (nel codice), *testato* (controlli automatici Node/Chrome headless) e *verificato a schermo* (solo emulazione Chrome; **nessun telefono fisico, nessuna build nativa**).
+
+### Cronologia dei commit e dei deploy (ramo `feature/inmobi-integrazione`)
+| Data | Commit | Contenuto | Deploy TEST |
+|---|---|---|---|
+| 9 dic | `c33b39ef`, `cc3b4bdb`, `23f2f2fe` | famiglie Classica/Alternativa, motore dei regimi, Director Mode, Test Lab; livello civico, Cruscotto, movimento; soglia dimensione long-run 4,5 MB | non registrato nei documenti |
+| 10 dic | `c45667cb`, `5946a32b`, `ca8d32a0`, `1f398caa` | correttivo di navigazione, Società e Regime, ruoli coerenti, persone e liste, ciclo delle leggi, vita personale, costi unificati, Home del potere, Paese e Diplomazia, `links-engine` | non registrato nei documenti |
+| 11 dic | `b5ea74ec`, `c9b1555e` | Master Evolution (politici dei partiti, UE, leggi e ministeri, scene del Paese, wizard condizionale, situazioni di partenza); consolidamento, ricompense, avatar, forme di Stato, pipeline FR/ES/RU, timbro `20261211-2` | un deploy TEST per il checkpoint (Version ID non registrato) |
+| 14 dic | `79f27586` | settimo ciclo (vedi sotto) | **Version ID `5d6e58dd-faf3-449e-8109-0f58543e200f`** (`politicando-test`); dall'esterno il sito risponde 401 «Accesso riservato» (password non inserita): il contenuto online non è stato ispezionato |
+Produzione: mai toccata in questi cicli. `origin/feature/inmobi-integrazione` coincide con `79f27586` (0 commit avanti/indietro). Restano non committati, per scelta: `wrangler.jsonc`, `ios/App/App.xcodeproj/project.pbxproj`, `plugins/*/.swiftpm/`, `package-lock.json`, la dipendenza `@anthropic-ai/sdk` in `package.json` (dell'utente) e le schermate modificate in `docs/qa/screenshots/final/`.
+
+### Funzionalità implementate e verificate (per area)
+- **Avatar.** 10 copricapi (coppola, berretto di lana, borsalino, cilindro, cappellino, berretto da ufficiale, basco, feluca, diadema, corona) e 3 abiti cerimoniali (alta uniforme, manto del sovrano, abito di corte), in busto e in scena. Corretti: probabilità mancante per il campo `headwear` (crash), firma `data-avatar`/uid che ignorava il copricapo (avatar diversi con la stessa firma; i vecchi avatar mantengono la firma), testi italiani nell'editor inglese. Nel settimo ciclo i copricapi sono ancorati al cranio (il cappellino galleggiava) con `check-avatar-headwear` su tutte le voci. Diritti premium: gli articoli restano nei pacchetti esistenti (`accessories`, `wardrobe_presidential`); SKU, prezzi e acquisti invariati.
+- **Scene e cerimonie.** Sette scene del Paese e cinematiche con protagonisti riconoscibili (avatar, nome, titolo, luogo, gesto per fase), genere, sovrano con corona e manto, generale in uniforme, comparse; cinematiche di colpo di Stato e transizione; saltabili; `prefers-reduced-motion` rispettato; corretta la folla con `fill="undefined"` (preesistente); colori dei volti coerenti con l'avatar. Test: `check-country-scenes`, `check-scene-identity`, `check-stage-ui`.
+- **Forme di Stato.** Monarchie assolute, dittature e giunte: nessuna campagna «Politiche» né candidatura senza elezioni libere (guardia nello store, scheda «Nessuna elezione libera», fascia in alto con ruolo e forma), ruoli coerenti dopo successione, scissione, golpe e transizione, chip del regime nella barra laterale quando la forma non ammette partiti liberi. Matrice unica Modalità → Forma → Ruolo → Poteri → Istituzioni → Organizzazioni → Attività → Schermate (`core/mode-matrix.js`, `core/regime-people.js`, `check-mode-matrix`).
+- **Ricompense video.** Offerte solo quando il premio è applicabile (partito attivo e forma con partiti liberi; altrimenti pulsante spento con il motivo), idempotenti (premio una sola volta, nessun doppio accredito), vantaggi in attesa chiusi dopo 26 settimane con avviso. `check-rewards`, `-sync`, `-page`, `check-welcome-reward-ui`, `check-ads-*` superati; nessuna modifica a configurazione pubblicitaria o commerciale.
+- **Governo.** 23 righe di ministri diventate griglia compatta con grafico «Ministeri per partito» (nomi lunghi a capo, nessun troncamento), distribuzione per partito, barra «adesso» con didascalia intera; responsive 320–1440 (`check-government-layout`, `check-responsive`). Pagina Leggi a 390 px: tre proposte per volta (`BILL_PAGE` = 3).
+- **Persone e liste, Vita personale, Attuazione.** Schede in griglia a due colonne, azioni bloccate in riga «Non ora» con motivo; Vita personale con stato spento e quattro dimensioni, nome/costo/durata/disponibilità separati; Attuazione come pipeline delle leggi con le quattro fasi spiegate.
+- **Test Lab e modalità di verifica locale.** Solo sito di prova (`TEST_LAB_ENABLED` solo in configurazione TEST, permessi verificati dal server, dati separati, produzione rifiuta stati marcati `lab`), 65 comandi con console e annulla, situazioni pronte, scenari personalizzati, Director da 23 scene; ricerca e categorie rifatte per telefono.
+- **Osservatorio.** Grafico «Intenzioni e risultati» (ultimo sondaggio nazionale prima del voto contro il risultato del partito, valori reali) e vista «Potenziale di risultato» nei Sondaggi (stima, non previsione). Grafici storici solo con almeno due osservazioni reali (`check-honest-charts`).
+- **Continuità amministrativa e promesse (settimo ciclo).** Bilancio, servizi, opere, contratti, leggi e impegni conservati attraverso rielezione, cambio di partito/coalizione, ritorno non consecutivo e cambio di livello (`carryOverTerm`); promesse con stadi distinti, verdetto sul testo originale, effetti applicati una sola volta (`check-term-continuity`, `check-promise-verdict`).
+- **Altro individuato nella cronologia:** livello civico e Cruscotto delle conseguenze; politici degli altri partiti; Unione europea gestita; leggi legate a ministeri e risorse; catene di causa ed effetto (`links-engine`); prezzo unico con «Gratuita» (`price.js`, `check-economy`); wizard condizionale con dieci situazioni di partenza; data di partenza unica dalla fonte ufficiale del tempo; Paese con percorso Problema → Competenza → Azione → Costo → Conseguenza → Risultato; Diplomazia e UE per ruolo; tutorial e «Come giocare» per modalità e ruolo.
+
+### Miglioramenti grafici e UX completati
+Barra superiore e sottopagine su una riga scorrevole; barre «adesso» con grafici; KPI nell'intestazione; bersagli di tocco ≥ 36 px; nessun testo spezzato lettera per lettera; matrice di layout `check-layout-matrix` (220 pagine × 10 larghezze: 320, 360, 375, 390, 430, 768, 820, 1024, 1280, 1440) senza scorrimento laterale né testo tagliato; barra superiore corretta con testo ingrandito 1,3 (sforava di 40 px a 1280); testi sotto 12 px corretti. Solo emulazione Chrome.
+
+### Gameplay e bilanciamento
+- Misura prima di modificare: con sei post a settimana la reputazione scendeva da 54 a 13 in 26 settimane. Ora **una polemica per attività e per settimana** e perdita di reputazione attenuata quando è bassa (stessa prova: 54 → 31, si stabilizza); intervista e ascolto invariati.
+- Report comparativo `report:consensus-balance` (1/5/10/20 anni, 11 carriere × passivo/attivo, classiche e alternative): giocare paga in quota e popolarità in tutte le carriere; sotto monarchia assoluta, dittatura e crisi di regime la fiducia del Paese resta bassa (5–14) per costruzione.
+- Politiche deboli (+0,13 punti sulla proiezione): misurate e **lasciate come decisione di progetto**; le leve `IMPACT_SCALE` e `ELASTICITY` sono state provate e scartate (esito 14↔15 per rumore del seme). Nessun parametro validato modificato senza prova.
+
+### Correzioni tecniche e infrastrutturali
+- `compactClosedInstitution` (`core/local-engine.js`): i mandati locali chiusi tengono meno carte di lavoro (atti 4, archivio 5, attuazioni 3, opere 4, archivio opere 6, impegni 3, storico 8, obiettivi 8, proteste 3, opposizione 4/3) e `worksRecord.archived` segue l'archivio; il salvataggio a 30 anni resta sotto il limite di 4.000.000 byte (3487–3607 KB); soglia invariata.
+- **`version:build`** (`scripts/set-build-version.mjs`): timbrava solo gli import con `from`; gli import senza `from` (`import './ceremony-art.js?v=…'`) restavano alla versione vecchia e bloccavano la build www e la locale. Corretto: timbro unico per tutti gli import; `check-build-stamp`, `check-director`, `check-capacitor` ripassati (timbro `20261211-2`, poi `20261213-1`).
+- Manuale e prezzi: il manuale mostrava i prezzi di prima della revisione dei costi (ascolto 150 €, talk show 2 giorni e 200 €); testi e traduzioni allineati ai valori reali, il test legge il prezzo come il gioco lo scrive. Nessun prezzo commerciale, SKU o acquisto in-app modificato.
+- Test aggiornati per difetti veri (non indeboliti): `check-avatar`, `check-cabinet`, `check-rewards`, `check-start-situations`, `check-start`, `check-territory-nav`, `check-government`, `check-chart-contrast`, `check-harness` (dettaglio in QA).
+- `package.json`: sette nuovi script (`check:term-continuity`, `:promise-verdict`, `:mode-matrix`, `:law-pipeline`, `:honest-charts`, `:layout-matrix`, `:avatar-headwear`), nessuna dipendenza.
+
+### Traduzioni (stato reale al 14 dicembre 2026)
+Inglese: **100 %** (31.255 frasi canoniche) e `census-i18n` a zero (0 incompleti, 0 mancanti su 8.613 modelli di testo generato). Questo **non** equivale al completamento di FR/ES/RU:
+| Lingua | Frasi nel libro | Su 31.255 | Mancanti | Stato |
+|---|---|---|---|---|
+| Francese | 5.470 | 17,5 % | 25.785 | non abilitata |
+| Spagnolo | 5.470 | 17,5 % | 25.785 | non abilitata |
+| Russo | 5.108 | 16,3 % | 26.147 | non abilitata |
+Pipeline locale `scripts/i18n-batches.mjs` (lotti in `scripts/i18n-work/<lingua>/`, ripresa FR/ES `batch-0049`, RU `batch-0046`); le percentuali «17,8 / 17,8 / 16,6 %» del sesto ciclo erano calcolate su 30.779 frasi e vanno lette come storiche. Il totale cresce con le coppie inglesi aggiunte (+77 nel settimo ciclo). Il selettore offre solo italiano e inglese; FR/ES/RU sono «In arrivo».
+
+### Test superati (regressione dopo le ultime modifiche, rieseguiti da soli per evitare falsi negativi da carico)
+`census-i18n`, `check-i18n`, `-offline`, `check-evolution-i18n`, `check-i18n-pages`, `check-i18n-audit`, `check-language-live` (135 schermate), `check-soak`, `check-responsive` (996 schermate), `check-layout-matrix` (220 pagine × 10 larghezze), `check-government-layout` (12/12), `check-parliament-page`, `check-group-directive-ui`, `check-saves`, `check-harness`, `check-invariants`, `check-simulation`, `check-long-run` (7 carriere × 30 anni), `check-calendar-years`, rewarded e annunci, i sette controlli nuovi. I numeri della regressione del sesto ciclo (444 controlli, 406 al primo passaggio) sono **storici** e non descrivono lo stato attuale.
+
+### Test falliti, intermittenti o preesistenti
+`check-observatory` (intermittente, 2/30 sul riferimento e 3/30 ora), `check-campaign-depth` (intermittente), `check-leaders`, `check-weekly-variety`, `check-load` (216 moduli contro 185), `check-poll-election-consistency` (14/24, soglia 15): tutti preesistenti al ciclo, soglie intatte, prove nella tabella di QA. Non applicabili in questo ambiente: `check-android`, `check-assets`, `check-inmobi-native`, `check-welcome-reward`, `check-publication`, `check-published-site`.
+
+### Attività ancora aperte
+1. Peso del singolo candidato nelle Politiche (`check-poll-election-consistency`). 2. Caricamento differito delle pagine di modalità (`check-load`). 3. Seme degli eventi nei test intermittenti (`check-campaign-depth`, `check-observatory`) e conflitto `surfaceRequests`/`check-weekly-variety`. 4. Movimento del controllo del territorio (`check-leaders`). 5. Verifica del contenuto del sito TEST (richiede la password, che non va inserita da automatismi). 6. Prova su telefono fisico.
+
+### Attività future non implementate
+Traduzione FR/ES/RU (richiede decisione su motore e spesa, vedi piano), creazione/modifica di partiti e politici nel Test Lab, scene nuove oltre quelle esistenti, qualsiasi funzione multiplayer (esclusa), build native e pubblicazione sugli store (fuori ambito), pubblicazione in produzione.

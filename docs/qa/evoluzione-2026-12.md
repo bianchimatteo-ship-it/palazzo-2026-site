@@ -143,7 +143,7 @@ Build `20261213-1`. Solo sito di prova; produzione, segreti, prezzi, acquisti e 
 
 **Non verificato:** telefono reale (solo emulazione Chrome); build native; produzione intatta.
 
-### Settimo ciclo — regressione finale e stato (13 dicembre 2026, nulla ancora in commit)
+### Settimo ciclo — regressione finale e stato (13 dicembre 2026; storico: superato dalla chiusura del 14 dicembre, il lavoro è ora in commit `79f27586`)
 
 **Implementato / testato / verificato visivamente (tre cose distinte).**
 - *Implementato* (nel worktree, non in commit): continuità amministrativa, verdetto delle promesse, matrice modalità→schermate, pipeline delle leggi, grafici onesti, matrice di layout, copricapi dell’avatar, vista «Potenziale di risultato», percorso Paese, bilanciamento del rischio delle attività, compattazione dei mandati chiusi, nuove coppie inglesi, piano economico FR/ES/RU.
@@ -163,7 +163,7 @@ Build `20261213-1`. Solo sito di prova; produzione, segreti, prezzi, acquisti e 
 **Esito della regressione (rieseguiti da soli, uno alla volta):** superati `check-i18n`, `check-i18n-offline`, `check-evolution-i18n`, `check-i18n-pages`, `check-i18n-audit`, `check-language-live` (135 schermate), `check-language-flow`, `check-responsive` (996 schermate, 830 s), `check-layout-matrix`, `check-calendar-years`, `check-long-run`, `check-initiatives-ui`, `check-campaign-goto-ui`, `check-election-night-engine`, `check-soak`, `check-program-ui`, controlli locali e rewarded sopra.
 
 **Ancora non superati (documentati, nessuna soglia toccata):**
-- `census-i18n`: fallisce **anche sul commit di riferimento** (99 testi generati incompleti e 9 mancanti); ora 37 incompleti e 2 mancanti. Resta lavoro di traduzione dei testi generati (soprattutto opere pubbliche, proteste e richieste dell’opposizione).
+- `census-i18n`: fallisce **anche sul commit di riferimento** (99 testi generati incompleti e 9 mancanti); il 13 dicembre erano 37 incompleti e 2 mancanti (poi portati a zero, vedi «chiusura»). Restava lavoro di traduzione dei testi generati (soprattutto opere pubbliche, proteste e richieste dell’opposizione).
 - `check-campaign-depth` (intermittente), `check-leaders`, `check-weekly-variety`, `check-load` (216 moduli contro 185), `check-poll-election-consistency` (politiche al limite): preesistenti, vedi tabella sopra.
 - Ambiente: `check-android` (cartella `www` non rigenerata di proposito), `check-assets`, `check-inmobi-native` (file Xcode dell’utente), `check-welcome-reward`, `check-publication`/`check-published-site` (produzione, non toccata).
 
@@ -187,3 +187,9 @@ Build `20261213-1`. Solo sito di prova; produzione, segreti, prezzi, acquisti e 
 | `check-load` | preesistente | 216 moduli all’avvio contro 185 (207 su `1f398caa`); serve il caricamento differito, non una soglia più alta. |
 | `check-poll-election-consistency` | al limite, preesistente | politiche: 14 coppie positive su 24 (soglia 15); le due leve provate oscillano per rumore del seme. |
 | ambiente | non applicabili | `check-android`, `check-assets`, `check-inmobi-native`, `check-welcome-reward`, `check-publication`, `check-published-site`. |
+
+### Stato dei test e dei deploy dopo la chiusura (14 dicembre 2026)
+- **Numeri attuali** = quelli della sezione «chiusura» qui sopra. Le cifre della regressione del sesto ciclo (444 controlli, 406 al primo passaggio, 38 falliti) e quelle del 13 dicembre (37 incompleti) sono **storiche**.
+- **Commit e deploy.** `79f27586` pubblicato con push (`c9b1555e..79f27586`, nessun force) e deployato solo su TEST, Version ID `5d6e58dd-faf3-449e-8109-0f58543e200f`. Verifica dall'esterno: 401 «Accesso riservato» su ogni URL, quindi il worker è attivo dietro la password; il contenuto non è stato ispezionato perché la password non va inserita. Produzione non toccata.
+- **Processi di prova.** A fine ciclo erano rimasti 24 `node server.mjs` orfani (server di prova di questa cartella, alcuni di giorni prima) e due cicli `until grep` di attesa: chiusi il 14 dicembre dopo aver verificato PID, cartella di lavoro (questo progetto) e assenza di test in corso; nessun log, risultato o checkpoint cancellato.
+- **Traduzioni (misura reale):** FR 5.470 e ES 5.470 su 31.255 (17,5 %), RU 5.108 (16,3 %); inglese 100 %; nessuna lingua abilitata.

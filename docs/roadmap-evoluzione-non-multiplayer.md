@@ -201,3 +201,11 @@ Completato in questo ciclo (dettaglio in `docs/qa/evoluzione-2026-12.md`, «Sett
 4. *`check-leaders`*: movimento del controllo del territorio in 150 settimane con la nuova sequenza casuale.
 5. *Traduzioni FR/ES/RU*: piano in `docs/piano-traduzioni-fr-es-ru.md`; lancio solo con approvazione di motore e spesa.
 6. *Scene e cinematiche*: qualità già coperta dai controlli esistenti (`check-country-scenes`, `check-activity-scenes`, `check-election-night-*`); nessuna nuova scena in questo ciclo.
+
+## Stato consolidato (14 dicembre 2026)
+
+Allineato a `docs/stato-lavori.md` («Stato consolidato del progetto») e al codice in `79f27586` (TEST, Version ID `5d6e58dd-faf3-449e-8109-0f58543e200f`).
+
+- **Completato e verificato** (codice + controlli automatici + Chrome headless): avatar con copricapi e abiti, scene del Paese e cinematiche, forme di Stato senza elezioni libere, ricompense video applicabili e idempotenti, Governo a griglia, Persone e liste, Vita personale, Attuazione, Test Lab, Osservatorio «Intenzioni e risultati», continuità amministrativa, verdetto delle promesse, matrice modalità-schermate, rischio delle attività mediatiche, compattazione dei mandati chiusi, `version:build` corretto, inglese a zero mancanti.
+- **Aperto:** peso del candidato nelle Politiche; caricamento differito (`check-load`); seme degli eventi nei test intermittenti; `check-leaders`; `check-weekly-variety`; ispezione del contenuto del sito TEST; prova su telefono fisico.
+- **Futuro, non implementato:** FR/ES/RU (non abilitate: FR/ES 17,5 %, RU 16,3 % su 31.255 frasi; l'inglese a zero mancanti non le riguarda); creazione di partiti e politici nel Test Lab; nuove scene; multiplayer (escluso); build native, store e produzione (fuori ambito).
