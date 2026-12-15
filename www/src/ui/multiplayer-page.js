@@ -1,0 +1,394 @@
+// MULTIPLAYER — «Partito contro partito». One element, <politicando-multiplayer>, that lives in the main menu and in the Carriera section. It keeps its own state (module level), talks to the Worker through
+// core/mp-client.js and draws only what the server tells it: the browser never computes a result, a share or a seat. Plans are private until the player locks the turn.
+import { mpCall, mpAvailable, mpSignedIn } from '../core/mp-client.js?v=20261215-9';
+import { avatarSvg } from './avatar-svg.js?v=20261215-9';
+import { randomAvatar } from '../core/avatar.js?v=20261215-9';
+import { esc, euro, num, sectionHero, kpi, badge, empty } from './sections-kit.js?v=20261215-9';
+
+const STAT = { consensus: 'Consenso', popularity: 'Popolarità', reputation: 'Reputazione', notoriety: 'Notorietà', influence: 'Influenza', experience: 'Esperienza' };
+const CATEGORY = { territorio: 'Territorio', media: 'Media', partito: 'Partito', relazioni: 'Relazioni', risorse: 'Risorse', elezioni: 'Preparazione elettorale', parlamento: 'Istituzioni' };
+const STATUS = { lobby: 'In attesa del secondo giocatore', ready: 'Da confermare', running: 'In corso', finished: 'Conclusa', abandoned: 'Annullata' };
+const ORG = { members: 'iscritti', militants: 'militanti', cohesion: 'coesione', discipline: 'disciplina', communication: 'comunicazione', conflicts: 'tensioni', treasury: 'tesoreria', section: 'nuova sezione' };
+const DEAL_STATUS = { proposta: 'In attesa', accettata: 'In vigore', rifiutata: 'Rifiutata', controproposta: 'Controproposta', ritirata: 'Ritirata', scaduta: 'Scaduta', revocata: 'Revocata', conclusa: 'Conclusa' };
+
+const S = {
+  view: 'home', rules: null, matches: [], open: [], match: null, tab: 'turno', busy: '', error: '', notice: '', plan: null, planKey: '', planErrors: [], saved: '',
+  form: null, joinCode: '', waitSince: {}, waitChoice: {}, listAt: 0, deal: { type: 'alleanza', weeks: 4, give: [], take: [], reform: '', payment: 0 }, expanded: {}
+};
+let hosts = new Set(), timer = null, tick = null, saveTimer = null, loading = null;
+
+const newForm = () => ({
+  scenario: 'comunale', objective: 'vincere-elezioni', mode: 'deadline', weeks: 6, turnHours: 24, timeout: 'forfeit', reform: 'sanita-territoriale', opponent: 'ai', aiLevel: 'medio', waitSeconds: 45,
+  party: { name: '', abbr: '', color: '#2e6b3a' }, leader: { firstName: '', lastName: '', gender: 'donna', avatar: randomAvatar(Math.random, { gender: 'femminile' }) }, profile: 'organizzatore', priorities: ['lavoro', 'sanita', 'economia'], staff: ['portavoce', 'tesoriere'], lean: 0
+});
+S.form = newForm();
+
+// ---------- helpers ----------
+const pct = value => `${num(value, 1)}%`;
+const turnLabel = h => h === 1 ? '1 ora' : h < 24 ? `${h} ore` : h === 24 ? '1 giorno' : `${h / 24} giorni`;
+const hoursLeft = iso => { if (!iso) return null; const ms = Date.parse(iso) - Date.now(); return ms; };
+function countdown(iso) {
+  const ms = hoursLeft(iso); if (ms === null) return '—';
+  if (ms <= 0) return 'scaduto';
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), s = Math.floor(ms % 60000 / 1000);
+  return h >= 24 ? `${Math.floor(h / 24)} g ${h % 24} h` : h > 0 ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min ${String(s).padStart(2, '0')} s`;
+}
+function effectText(effects = {}) {
+  const parts = [];
+  for (const [k, v] of Object.entries(effects.stats ?? {})) parts.push(`${STAT[k] ?? k} ${v > 0 ? '+' : ''}${num(v, 1)}`);
+  if (effects.prep) parts.push(`Preparazione +${num(effects.prep, 1)}`);
+  if (effects.funds) parts.push(`Fondi +${euro(effects.funds)}`);
+  if (effects.fundsFrom) parts.push('Fondi dalla popolarità');
+  if (effects.capital) parts.push(`Capitale +${effects.capital}`);
+  if (effects.party?.support) parts.push(`Quota +${num(effects.party.support * 0.3, 1)} pt`);
+  for (const [k, v] of Object.entries(effects.org ?? {})) parts.push(typeof v === 'number' && v !== 1 ? `${ORG[k] ?? k} ${v > 0 ? '+' : ''}${num(v, 2)}` : (ORG[k] ?? k));
+  if (effects.relations) parts.push('rete di contatti');
+  if (effects.world) parts.push('clima nazionale');
+  return parts.join(' · ') || '—';
+}
+const costChips = (cost, scaleNote = '') => [cost.ap ? `<span class="mp-chip" title="Punti azione">${cost.ap} PA</span>` : '', cost.funds ? `<span class="mp-chip" title="Fondi personali">${euro(cost.funds)}</span>` : '', cost.treasury ? `<span class="mp-chip" title="Tesoreria del partito">${euro(cost.treasury)} tes.</span>` : '', cost.capital ? `<span class="mp-chip" title="Capitale politico">${cost.capital} cap.</span>` : ''].join('') + scaleNote || '<span class="mp-chip">gratis</span>';
+const partyMark = (party, size = 40) => `<span class="mp-mark" style="--mp-color:${esc(party.color ?? '#2e6b3a')}">${party.leader?.avatar ? avatarSvg(party.leader.avatar, { size, label: '', focus: true, crop: '12 34 96 90' }) : `<b>${esc(party.abbr ?? '?')}</b>`}</span>`;
+const bar = (value, max, color) => `<span class="mp-bar" role="img" aria-label="${num(value, 1)}"><i style="width:${Math.max(1, Math.min(100, value / max * 100))}%;background:${esc(color)}"></i></span>`;
+const fold = (id, title, body, { open = false, meta = '' } = {}) => `<details class="mp-fold" data-mp-fold="${esc(id)}"${(S.expanded[id] ?? open) ? ' open' : ''}><summary><strong>${esc(title)}</strong>${meta ? `<small>${meta}</small>` : ''}</summary><div class="mp-fold-body">${body}</div></details>`;
+
+// ---------- data ----------
+async function loadRules() { if (!S.rules) S.rules = (await mpCall('GET', '/rules')).rules; return S.rules; }
+async function refreshLists() { const [m, o] = await Promise.all([mpCall('GET', '/matches'), mpCall('GET', '/open').catch(() => ({ matches: [] }))]); S.matches = m.matches; S.open = o.matches; S.listAt = Date.now(); }
+async function openMatch(id, { quiet = false } = {}) {
+  const data = await mpCall('GET', `/matches/${id}`);
+  adopt(data.match, quiet);
+  return data.match;
+}
+function adopt(match, quiet = false) {
+  const sig = x => x ? `${x.id}|${x.revision}|${x.status}|${x.week}|${x.turn?.opponentConfirmed}|${x.turn?.confirmed}|${x.extension?.status}|${x.game?.negotiations?.length}|${x.game?.negotiations?.map(n => n.status).join('')}|${x.players?.length}|${x.players?.map(p => p.startConfirmed).join('')}` : '';
+  const changed = sig(S.match) !== sig(match);
+  const weekChanged = !S.match || S.match.id !== match.id || S.match.week !== match.week;
+  S.match = match;
+  if (weekChanged || !S.plan) { S.plan = match.turn?.draft && match.turn.draft.activities ? match.turn.draft : emptyPlan(); S.planKey = `${match.id}:${match.week}`; S.planErrors = []; }
+  if (match.status === 'lobby' && !S.waitSince[match.id]) S.waitSince[match.id] = Date.now();
+  if (!quiet || changed) draw();
+}
+const emptyPlan = () => ({ activities: [], respond: null, focus: null, slate: {}, appoint: null, contrast: null, court: [], reform: false, fee: null });
+async function guarded(label, fn) {
+  if (S.busy) return;
+  S.busy = label; S.error = ''; draw();
+  try { await fn(); } catch (error) { S.error = error.message; if (error.code === 'login') S.view = 'home'; if (error.data?.errors?.length > 1) S.error = `${error.message} (${error.data.errors.slice(1, 3).join(' ')})`; } finally { S.busy = ''; draw(); }
+}
+
+// ---------- the plan of the week (local cost; the server checks everything again) ----------
+function planCost(match, plan) {
+  const options = match.options; const total = { ap: 0, funds: 0, treasury: 0, capital: 0 };
+  if (!options) return total;
+  const add = c => { for (const k of Object.keys(total)) total[k] += c?.[k] ?? 0; };
+  for (const item of plan.activities) add(options.activities.find(a => a.id === item.id)?.cost);
+  if (plan.respond && options.event) add(options.event.responses.find(r => r.id === plan.respond.responseId)?.cost);
+  for (const [tid, id] of Object.entries(plan.slate)) { const pick = options.slate[tid]?.find(c => c.id === id); if (pick && match.game.me.slate[tid]?.id !== pick.id) total.treasury += pick.cost; }
+  if (plan.appoint && match.game.me.staff[plan.appoint.role]?.id !== plan.appoint.candidateId) { total.treasury += options.staffCost.treasury; total.capital += options.staffCost.capital; }
+  if (plan.contrast) { total.ap += 1; total.treasury += options.contrastCost; }
+  total.ap += plan.court.length; total.capital += plan.court.length;
+  if (plan.reform) { total.ap += 2; total.capital += 3; }
+  return total;
+}
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  S.saved = 'Salvataggio della bozza…';
+  saveTimer = setTimeout(async () => {
+    const match = S.match; if (!match || match.status !== 'running' || match.turn.confirmed) return;
+    try { const data = await mpCall('PUT', `/matches/${match.id}/turn`, { week: match.week, decisions: S.plan }, { key: null }); S.planErrors = data.valid ? [] : data.errors; S.saved = 'Bozza salvata sul server: l’avversario non la vede.'; }
+    catch (error) { S.saved = ''; S.planErrors = [error.message]; }
+    updateDock();
+  }, 900);
+}
+function mutatePlan(fn) { fn(S.plan); S.planErrors = []; scheduleSave(); draw(); }
+
+// ---------- views ----------
+function hubView() {
+  const live = S.matches.filter(m => ['lobby', 'ready', 'running'].includes(m.status));
+  const done = S.matches.filter(m => ['finished', 'abandoned'].includes(m.status));
+  const matchCard = m => {
+    const me = m.players.find(p => p.seat === m.seat); const rival = m.players.find(p => p.seat !== m.seat);
+    const text = m.status === 'running' ? `Settimana ${m.week}/${m.config.weeks}` : STATUS[m.status];
+    return `<article class="mp-match" data-status="${esc(m.status)}"><div><strong>${esc(me?.name ?? 'Tu')} contro ${esc(rival?.name ?? 'in attesa…')}</strong><small>${esc(m.config.scenario)} · ${m.mode === 'ai' ? 'contro l’AI' : 'tra giocatori'} · ${esc(text)}${m.status === 'finished' ? ` · ${m.winner === m.seat ? 'vittoria' : 'sconfitta'}` : ''}</small></div><button class="secondary-button" data-mp-open="${esc(m.id)}">${m.status === 'finished' ? 'Risultato' : 'Apri'}</button></article>`;
+  };
+  return `${sectionHero({ kicker: 'MULTIPLAYER · PARTITO CONTRO PARTITO', title: 'Due partiti, uno scenario, un solo traguardo', lead: 'Guida il tuo partito nella stessa simulazione dell’avversario: stessi eventi, stesse elezioni, decisioni private fino al blocco del turno e risoluzione simultanea sul server.', icon: 'users', actions: `<button class="primary-button" data-mp-new="ai">Sfida l’intelligenza artificiale</button><button class="secondary-button" data-mp-new="human">Crea una partita privata</button>` })}
+  <div class="mp-grid">
+    <section class="sx-card mp-card"><span class="section-kicker">UNISCITI</span><h3>Hai un codice d’invito?</h3><form class="mp-inline" data-mp-join-form><input name="code" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="14" placeholder="XXXXX-XXXXX" value="${esc(S.joinCode)}" aria-label="Codice d’invito" /><button class="primary-button" type="submit"${S.busy ? ' disabled' : ''}>Unisciti</button></form><small class="mp-note">Il codice vale 48 ore e si usa una volta sola.</small></section>
+    <section class="sx-card mp-card"><span class="section-kicker">AVVERSARI</span><h3>Cerca un avversario umano</h3><p class="mp-note">Crea una partita aperta: chi la trova può unirsi. Se nessuno arriva potrai scegliere tu se aspettare o sfidare l’AI.</p><button class="secondary-button" data-mp-new="open">Cerca avversari</button>${S.open.length ? `<ul class="mp-list">${S.open.map(o => `<li><span><strong>${esc(o.party ?? o.owner)}</strong><small>${esc(o.config.scenario)} · ${o.config.weeks} sett. · ${esc(o.owner)}</small></span><button class="secondary-button" data-mp-join-open="${esc(o.id)}">Entra</button></li>`).join('')}</ul>` : '<small class="mp-note">Nessuna partita aperta in questo momento.</small>'}</section>
+  </div>
+  <section class="sx-card mp-card"><span class="section-kicker">PARTITE IN CORSO</span><h3>Le tue sfide</h3>${live.length ? live.map(matchCard).join('') : empty('Nessuna partita in corso. Sfida l’AI per cominciare subito.')}</section>
+  <section class="sx-card mp-card"><span class="section-kicker">STORICO</span><h3>Risultati</h3>${done.length ? done.map(matchCard).join('') : empty('Le partite concluse compariranno qui.')}</section>
+  <p class="mp-note">Le partite multiplayer hanno salvataggi separati dalla carriera: non toccano le tue partite. Le ricompense con video sono disattivate in ogni sfida, così nessuno parte avvantaggiato.</p>`;
+}
+
+function setupView() {
+  const rules = S.rules; const f = S.form;
+  const objectives = rules.objectives.filter(o => o.scenarios.includes(f.scenario));
+  if (!objectives.some(o => o.id === f.objective)) f.objective = objectives[0].id;
+  const choice = (name, items, current, render) => `<div class="mp-choices" role="radiogroup">${items.map(item => `<button type="button" class="mp-choice${item.id === current || item === current ? ' active' : ''}" role="radio" aria-checked="${item.id === current || item === current}" data-mp-set="${name}" data-value="${esc(item.id ?? item)}">${render(item)}</button>`).join('')}</div>`;
+  const scenario = rules.scenarios.find(s => s.id === f.scenario);
+  const themeButtons = Object.entries(rules.themes).map(([id, label]) => `<button type="button" class="mp-chip-btn${f.priorities.includes(id) ? ' active' : ''}" data-mp-priority="${id}" aria-pressed="${f.priorities.includes(id)}">${esc(label)}</button>`).join('');
+  const staffButtons = rules.staff.map(s => `<button type="button" class="mp-chip-btn${f.staff.includes(s.id) ? ' active' : ''}" data-mp-staff="${s.id}" aria-pressed="${f.staff.includes(s.id)}" title="${esc(s.detail)}">${esc(s.label)}</button>`).join('');
+  const opponent = `<div class="mp-choices">${[['ai', 'Sfida l’AI', 'Si comincia subito.'], ['human', 'Partita privata', 'Invita un amico con un codice.'], ['open', 'Cerca avversari', 'Partita aperta ad altri giocatori.']].map(([id, label, detail]) => `<button type="button" class="mp-choice${f.opponent === id ? ' active' : ''}" data-mp-set="opponent" data-value="${id}"><strong>${label}</strong><small>${detail}</small></button>`).join('')}</div>`;
+  const ai = f.opponent === 'ai' ? `<div class="mp-field"><span>Livello dell’AI</span>${choice('aiLevel', rules.aiLevels, f.aiLevel, l => `<strong>${esc(l.label)}</strong><small>${esc(l.detail)}</small>`)}<small class="mp-note">I livelli cambiano la qualità delle decisioni, mai le risorse: l’AI ha gli stessi mezzi tuoi.</small></div>` : '';
+  const wait = f.opponent === 'open' ? `<label class="mp-field"><span>Attesa prima di proporti l’AI</span><select data-mp-field="waitSeconds">${[15, 45, 90, 180].map(v => `<option value="${v}"${f.waitSeconds === v ? ' selected' : ''}>${v} secondi</option>`).join('')}</select><small class="mp-note">Passato il tempo sceglierai tu: continuare ad aspettare o sfidare l’AI. Nessuna sostituzione automatica.</small></label>` : '';
+  const joining = f.opponent === 'join';
+  const head = joining ? '' : `${fold('s-opp', '1 · Avversario', opponent + ai + wait, { open: true })}
+  ${fold('s-scen', '2 · Scenario', choice('scenario', rules.scenarios, f.scenario, s => `<strong>${esc(s.label)}</strong><small>${esc(s.detail)}</small>`) + `<p class="mp-note">${scenario.seats} seggi · ${scenario.territories.length} ${esc(scenario.unit)} · soglia ${scenario.threshold}%${scenario.bonus ? ` · premio di maggioranza ${Math.round(scenario.bonus * 100)}%` : ''}</p>`, { open: true })}
+  ${fold('s-obj', '3 · Obiettivo e modalità', choice('objective', objectives, f.objective, o => `<strong>${esc(o.label)}</strong><small>${esc(o.detail)}</small>`) + (f.objective === 'riforma' ? `<label class="mp-field"><span>Riforma</span><select data-mp-field="reform">${rules.reforms.map(r => `<option value="${r.id}"${f.reform === r.id ? ' selected' : ''}>${esc(r.label)}</option>`).join('')}</select></label>` : '') + choice('mode', rules.modes, f.mode, m => `<strong>${esc(m.label)}</strong><small>${esc(m.detail)}</small>`), { open: true })}
+  ${fold('s-time', '4 · Durata e tempi', `<div class="mp-field"><span>Durata</span>${choice('weeks', rules.durations.map(d => ({ id: d, label: `${d} settimane` })), f.weeks, d => `<strong>${d.label}</strong>`)}</div><div class="mp-field"><span>Tempo per ogni turno</span>${choice('turnHours', rules.turnHours.map(h => ({ id: h, label: h === 1 ? '1 ora (partita lampo)' : turnLabel(h) })), f.turnHours, d => `<strong>${d.label}</strong>`)}</div><div class="mp-field"><span>Se il turno non viene confermato</span>${choice('timeout', rules.timeouts, f.timeout, t => `<strong>${esc(t.label)}</strong><small>${esc(t.detail)}</small>`)}</div><p class="mp-note">Una proroga di ${rules.extensionHours} ore a testa, da concordare con l’avversario.</p>`)}`;
+  return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Multiplayer</button></div>
+  ${sectionHero({ kicker: 'NUOVA SFIDA', title: joining ? 'Entra nella sfida' : f.opponent === 'ai' ? 'Sfida l’intelligenza artificiale' : f.opponent === 'open' ? 'Cerca un avversario' : 'Crea una partita privata', lead: joining ? 'Crea il tuo partito: le regole sono quelle scelte da chi ti ha invitato, le vedrai prima di cominciare.' : 'Scegli lo scenario, l’obiettivo e le regole. Poi crea il tuo partito: l’avversario si troverà nelle tue stesse condizioni.', icon: 'flag' })}
+  ${head}
+  ${fold('s-party', '5 · Il tuo partito e il tuo politico', `<div class="mp-two"><label class="mp-field"><span>Nome del partito</span><input data-mp-field="party.name" maxlength="40" value="${esc(f.party.name)}" placeholder="Es. Patto Civico" /></label><label class="mp-field"><span>Sigla</span><input data-mp-field="party.abbr" maxlength="6" value="${esc(f.party.abbr)}" placeholder="PC" /></label><label class="mp-field"><span>Colore</span><input type="color" data-mp-field="party.color" value="${esc(f.party.color)}" /></label></div><div class="mp-two"><label class="mp-field"><span>Nome del leader</span><input data-mp-field="leader.firstName" maxlength="24" value="${esc(f.leader.firstName)}" /></label><label class="mp-field"><span>Cognome</span><input data-mp-field="leader.lastName" maxlength="24" value="${esc(f.leader.lastName)}" /></label><label class="mp-field"><span>Genere</span><select data-mp-field="leader.gender"><option value="donna"${f.leader.gender === 'donna' ? ' selected' : ''}>Donna</option><option value="uomo"${f.leader.gender === 'uomo' ? ' selected' : ''}>Uomo</option></select></label></div><div class="mp-avatar-pick">${avatarSvg(f.leader.avatar, { size: 84, label: 'Il tuo politico', focus: true, crop: '12 34 96 90' })}<button type="button" class="secondary-button" data-mp-avatar>Genera un altro volto</button></div>`, { open: true })}
+  ${fold('s-prog', '6 · Programma e squadra', `<div class="mp-field"><span>Tre priorità del programma (${f.priorities.length}/3)</span><div class="mp-chips">${themeButtons}</div></div><div class="mp-field"><span>Profilo del leader</span>${choice('profile', rules.profiles, f.profile, p => `<strong>${esc(p.label)}</strong><small>${esc(p.detail)}</small>`)}</div><div class="mp-field"><span>Due collaboratori iniziali (${f.staff.length}/${rules.staffFree})</span><div class="mp-chips">${staffButtons}</div></div><label class="mp-field"><span>Posizione politica: ${f.lean < -0.3 ? 'sinistra' : f.lean > 0.3 ? 'destra' : 'centro'} (${num(f.lean, 1)})</span><input type="range" min="-1" max="1" step="0.1" value="${f.lean}" data-mp-field="lean" /></label><p class="mp-note">Conta nelle trattative con i partiti già presenti e nelle alleanze di governo.</p>`)}
+  <div class="mp-dock"><p class="mp-note">${esc(S.error)}</p><button class="primary-button" data-mp-create${S.busy ? ' disabled' : ''}>${S.busy === 'create' ? 'Creazione…' : joining ? 'Entra nella partita' : f.opponent === 'ai' ? 'Crea e sfida l’AI' : 'Crea la partita'}</button></div>`;
+}
+
+function lobbyView(m) {
+  const me = m.players.find(p => p.seat === m.me); const rival = m.players.find(p => p.seat !== m.me);
+  const cfg = m.config;
+  const since = S.waitSince[m.id] ?? Date.now(); const waited = Math.floor((Date.now() - since) / 1000);
+  const limit = (JSON.parse(localStorage.getItem('politicando.mp.wait') || '{}')[m.id]) ?? 45;
+  const searching = m.status === 'lobby' && m.visibility === 'open';
+  const offerAi = m.status === 'lobby' && m.owner && waited >= limit && !S.waitChoice[m.id];
+  const link = S.codeInfo?.[m.id];
+  const codeBlock = m.status === 'lobby' && m.owner ? `<div class="mp-code"><span class="section-kicker">CODICE D’INVITO</span>${link?.code ? `<strong data-mp-code>${esc(link.code)}</strong><small>Scade ${esc(new Date(link.codeExpires).toLocaleString('it-IT'))}. Si usa una volta sola.</small><div class="mp-actions"><button class="secondary-button" data-mp-copy="${esc(link.code)}">Copia il codice</button><button class="secondary-button" data-mp-copy="${esc(link.link)}">Copia il collegamento</button></div>` : `<small>Il codice si mostra una volta sola quando viene creato. Genera un nuovo invito per vederne un altro.</small>`}<button class="secondary-button" data-mp-invite>Genera un nuovo invito</button></div>` : '';
+  const search = searching ? `<div class="mp-wait"><span class="mp-spinner" aria-hidden="true"></span><div><strong>Cerco un avversario…</strong><small>In attesa da ${waited} secondi.</small></div></div>` : (m.status === 'lobby' ? `<div class="mp-wait"><span class="mp-spinner" aria-hidden="true"></span><div><strong>In attesa del secondo giocatore</strong><small>Condividi il codice: la partita comincia quando entrambi confermate le regole.</small></div></div>` : '');
+  const aiOffer = offerAi ? `<div class="mp-offer" role="alert"><strong>Nessun avversario è ancora entrato</strong><p>Puoi continuare ad aspettare un giocatore reale oppure iniziare subito contro l’intelligenza artificiale. La scelta è tua: non cambia nulla da solo.</p><div class="mp-actions"><button class="secondary-button" data-mp-keep-waiting="${esc(m.id)}">Continua ad aspettare</button><div class="mp-ai-pick"><select data-mp-ai-level aria-label="Livello dell’AI">${S.rules.aiLevels.map(l => `<option value="${l.id}"${l.id === 'medio' ? ' selected' : ''}>${esc(l.label)}</option>`).join('')}</select><button class="primary-button" data-mp-to-ai="${esc(m.id)}">Sfida l’AI</button></div></div></div>` : '';
+  const ready = m.status === 'ready' ? `<div class="mp-confirm"><h3>Regole della partita</h3>${rulesSummary(m)}<p class="mp-note">${me.startConfirmed ? 'Hai confermato.' : 'Controlla le regole: ogni giocatore deve confermarle prima dell’inizio.'} ${rival?.startConfirmed ? `${esc(rival.name)} ha confermato.` : `${esc(rival?.name ?? 'L’avversario')} non ha ancora confermato.`}</p><button class="primary-button" data-mp-start="${esc(m.id)}"${me.startConfirmed || S.busy ? ' disabled' : ''}>${me.startConfirmed ? 'In attesa dell’avversario…' : 'Confermo le regole e comincio'}</button></div>` : '';
+  return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Multiplayer</button></div>
+  ${sectionHero({ kicker: `MULTIPLAYER · ${cfg.scenario.toUpperCase()}`, title: m.status === 'ready' ? 'Si comincia: conferma le regole' : 'Sala d’attesa', lead: 'La partita comincia quando entrambi i giocatori hanno confermato le regole.', icon: 'users' })}
+  <section class="sx-card mp-card">${search}${aiOffer}${codeBlock}${ready}${m.status === 'lobby' ? `<div class="mp-actions"><button class="ghost-button danger" data-mp-abandon="${esc(m.id)}">Annulla la partita</button></div>` : ''}</section>
+  ${m.status === 'ready' ? '' : `<section class="sx-card mp-card"><h3>Regole</h3>${rulesSummary(m)}</section>`}`;
+}
+function rulesSummary(m) {
+  const c = m.config; const r = S.rules;
+  const sc = r.scenarios.find(s => s.id === c.scenario); const ob = r.objectives.find(o => o.id === c.objective); const mo = r.modes.find(x => x.id === c.mode);
+  return `<ul class="mp-rules"><li><b>Scenario</b> ${esc(sc?.label)} — ${sc?.seats} seggi</li><li><b>Obiettivo</b> ${esc(ob?.label)}${c.reform ? ` («${esc(r.reforms.find(x => x.id === c.reform)?.label ?? '')}»)` : ''}</li><li><b>Modalità</b> ${esc(mo?.label)} — ${c.weeks} settimane</li><li><b>Turno</b> ${turnLabel(c.turnHours)}; ${esc(r.timeouts.find(t => t.id === c.timeout)?.label ?? '')}</li><li><b>Spareggio</b> ${esc(S.match?.game?.tiebreaks?.join(' → ') ?? 'valore dell’obiettivo → voti → seggi → reputazione → sorteggio con seme pubblicato')}</li><li><b>Ricompense con video</b> disattivate in questa sfida</li></ul>`;
+}
+
+// ---------- the match ----------
+function matchView(m) {
+  const g = m.game; const you = m.me; const foe = you === 'A' ? 'B' : 'A';
+  const mine = g.parties[you], theirs = g.parties[foe];
+  const poll = g.poll.latest; const me = g.status_by_seat[you], rival = g.status_by_seat[foe];
+  const weeksLeft = g.weeks - g.week + 1;
+  const next = g.electionWeek ? (g.week <= g.electionWeek ? `Elezioni alla settimana ${g.electionWeek}` : 'Elezioni svolte') : (g.nextEvent ? `Settimana ${g.nextEvent.week}: ${g.nextEvent.label}` : 'Nessun evento in vista');
+  const tabs = [['turno', 'Turno'], ['classifica', 'Classifica'], ['trattative', `Trattative${m.game.negotiations.some(n => n.status === 'proposta' && n.to === you) ? ' •' : ''}`], ['partito', 'Il tuo partito'], ['cronaca', 'Cronaca']];
+  const finished = m.status === 'finished';
+  return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Multiplayer</button></div>
+  ${sectionHero({ kicker: `MULTIPLAYER · ${g.scenario.label.toUpperCase()}`, title: `${mine.name} contro ${theirs.name}`, lead: `${g.objective.label}. ${g.mode.label}: ${g.config.weeks} settimane.`, icon: 'flag', kpis: [
+    { label: 'Settimana', value: `${Math.min(g.week, g.weeks)}/${g.weeks}`, note: finished ? 'conclusa' : `${weeksLeft} da giocare`, bar: Math.min(100, g.week / g.weeks * 100) },
+    { label: 'Tempo del turno', value: `<span data-mp-countdown="${esc(m.deadline ?? '')}">${esc(countdown(m.deadline))}</span>`, note: m.turn.confirmed ? 'turno bloccato' : 'scadenza' },
+    { label: mine.abbr, value: pct(poll[you]), note: `${g.seats[you] ?? 0} seggi (proiezione)`, tone: poll[you] >= poll[foe] ? 'good' : 'warn' },
+    { label: theirs.abbr, value: pct(poll[foe]), note: `${g.seats[foe] ?? 0} seggi (proiezione)`, tone: poll[foe] > poll[you] ? 'bad' : '' }
+  ] })}
+  ${finished ? resultView(m) : `<div class="mp-next"><span>${badge(m.turn.confirmed ? 'Turno bloccato' : 'Da pianificare', m.turn.confirmed ? 'good' : 'warn')}</span><span>${esc(next)}</span><span>${m.turn.opponentConfirmed ? `${esc(theirs.name)} ha confermato` : `${esc(theirs.name)} sta ancora decidendo`}</span></div>`}
+  <nav class="sx-tabs mp-tabs" role="tablist" aria-label="Sezioni della partita">${tabs.map(([id, label]) => `<button type="button" role="tab" class="sx-tab${S.tab === id ? ' active' : ''}" data-mp-tab="${id}" aria-selected="${S.tab === id}">${esc(label)}</button>`).join('')}</nav>
+  ${S.tab === 'turno' ? turnView(m) : S.tab === 'classifica' ? standingView(m, me, rival) : S.tab === 'trattative' ? dealsView(m) : S.tab === 'partito' ? partyView(m) : chronicleView(m)}`;
+}
+
+function resultView(m) {
+  const g = m.game; const w = g.winner; const won = w.seat === m.me;
+  return `<section class="sx-card mp-result tone-${won ? 'good' : 'bad'}"><span class="section-kicker">${won ? 'VITTORIA' : 'SCONFITTA'}</span><h3>${esc(g.parties[w.seat].name)} vince la sfida</h3><p>${w.reason === 'obiettivo' ? 'Ha raggiunto l’obiettivo.' : w.reason === 'scadenza' ? 'Alla scadenza ha il risultato migliore.' : w.reason === 'forfait' ? 'L’avversario ha perso per forfait.' : 'L’avversario ha abbandonato.'} ${esc(w.objective ?? '')}${w.tiebreak ? ` Criterio decisivo: ${esc(w.tiebreak.toLowerCase())}.` : ''}</p><small class="mp-note">Seme della partita (pubblico ora che è conclusa): ${esc(m.seed ?? '')}. Con il seme e i piani registrati la partita si può ricostruire.</small><div class="mp-actions"><button class="primary-button" data-mp-new="ai">Rivincita contro l’AI</button><button class="secondary-button" data-mp-view="home">Torna al multiplayer</button></div></section>`;
+}
+
+function turnView(m) {
+  const g = m.game; const o = m.options;
+  if (m.status === 'finished') return `<section class="sx-card mp-card"><h3>Partita conclusa</h3>${standingBody(m)}</section>`;
+  if (m.turn.confirmed) return `<section class="sx-card mp-card"><span class="section-kicker">TURNO BLOCCATO</span><h3>Hai confermato la settimana ${m.week}</h3><p>Le tue mosse sono sigillate: l’avversario non le vede. La settimana si chiude quando anche ${esc(g.parties[m.me === 'A' ? 'B' : 'A'].name)} conferma${m.config.timeout === 'forfeit' ? '' : ' o scade il tempo'}.</p><div class="mp-wait"><span class="mp-spinner" aria-hidden="true"></span><div><strong>In attesa dell’avversario</strong><small>Tempo rimasto: <span data-mp-countdown="${esc(m.deadline ?? '')}">${esc(countdown(m.deadline))}</span></small></div></div>${extensionBlock(m)}${g.myReport ? `<h4>Il tuo rapporto della settimana ${g.myReport.week}</h4><ul class="mp-lines">${g.myReport.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</section>`;
+  const plan = S.plan; const cost = planCost(m, plan); const res = g.me.res;
+  const over = cost.ap > 6 || cost.funds > res.funds || cost.treasury > res.treasury || cost.capital > res.capital;
+  const sections = [];
+  if (o.event) sections.push(fold('t-event', `Evento della settimana: ${o.event.label}`, `<p>${esc(o.event.detail)}</p><p class="mp-note">Colpisce: ${esc(o.event.territories.map(id => g.territories.find(t => t.id === id)?.label).join(', '))}. È lo stesso per entrambi i partiti.</p><div class="mp-choices"><button type="button" class="mp-choice${!plan.respond ? ' active' : ''}" data-mp-respond=""><strong>Non rispondere</strong><small>Nessun costo.</small></button>${o.event.responses.map(r => `<button type="button" class="mp-choice${plan.respond?.responseId === r.id ? ' active' : ''}" data-mp-respond="${esc(r.id)}"><strong>${esc(r.label)}</strong><small>${effectText({ stats: r.stats })}</small><span class="mp-costs">${costChips(r.cost)}</span></button>`).join('')}</div>`, { open: true, meta: plan.respond ? 'risposta scelta' : 'da decidere' }));
+  const byCat = {}; for (const a of o.activities) (byCat[a.category] ??= []).push(a);
+  const uses = id => plan.activities.filter(x => x.id === id).length;
+  const actRow = a => { const u = uses(a.id); const full = a.weekly && u >= a.weekly; return `<li class="mp-act${u ? ' picked' : ''}"><div><strong>${esc(a.label)}</strong><small>${esc(effectText(a.effects))}</small>${a.risk ? `<small class="mp-risk">Rischio ${Math.round(a.risk.chance * 100)}%: ${esc(a.risk.label)}</small>` : ''}<span class="mp-costs">${costChips(a.cost)}${a.weekly ? `<span class="mp-chip dim">max ${a.weekly}/sett.</span>` : ''}</span></div><div class="mp-act-btns">${u ? `<button class="ghost-button" data-mp-del="${esc(a.id)}" aria-label="Togli ${esc(a.label)}">−</button><b>${u}</b>` : ''}<button class="secondary-button" data-mp-add="${esc(a.id)}"${full ? ' disabled' : ''} aria-label="Aggiungi ${esc(a.label)}">+</button></div></li>`; };
+  sections.push(fold('t-act', 'Attività della settimana', `<p class="mp-note">Hai 6 punti azione. Costi e limiti sono quelli della carriera.</p>${Object.entries(byCat).map(([cat, list]) => fold(`c-${cat}`, CATEGORY[cat] ?? cat, `<ul class="mp-acts">${list.map(actRow).join('')}</ul>`, { meta: `${list.length} attività${list.some(a => uses(a.id)) ? ` · ${list.reduce((s, a) => s + uses(a.id), 0)} scelte` : ''}` })).join('')}`, { open: true, meta: `${plan.activities.length} scelte` }));
+  sections.push(fold('t-camp', 'Campagna e territori', `<label class="mp-field"><span>Dove concentri la campagna</span><select data-mp-focus="territory"><option value="">Nessuna zona in particolare</option>${g.territories.map(t => `<option value="${t.id}"${plan.focus?.territory === t.id ? ' selected' : ''}>${esc(t.label)} — tuo ${pct(g.poll.territorial?.[t.id]?.[m.me] ?? 0)}, avversario ${pct(g.poll.territorial?.[t.id]?.[m.me === 'A' ? 'B' : 'A'] ?? 0)}</option>`).join('')}</select></label><label class="mp-field"><span>Tema</span><select data-mp-focus="theme"><option value="">Nessuno</option>${Object.entries(S.rules.themes).map(([id, label]) => `<option value="${id}"${plan.focus?.theme === id ? ' selected' : ''}>${esc(label)}${g.me.priorities.includes(id) ? ' (tua priorità)' : ''}</option>`).join('')}</select></label><label class="mp-field"><span>Campagna di contrasto contro ${esc(g.parties[m.me === 'A' ? 'B' : 'A'].name)}</span><select data-mp-contrast><option value="">Nessuna</option>${g.territories.map(t => `<option value="${t.id}"${plan.contrast?.territory === t.id ? ' selected' : ''}>${esc(t.label)}</option>`).join('')}</select><small class="mp-note">1 punto azione e ${euro(o.contrastCost)} dalla tesoreria. Se l’avversario ha più reputazione può ritorcersi contro di te. Si saprà a fine settimana.</small></label>`, { meta: plan.focus?.territory ? 'mirata' : 'generale' }));
+  sections.push(fold('t-court', 'Partiti presenti: avvicinamenti', `<p class="mp-note">Maggioranze e riforme dipendono anche dai partiti già in Parlamento. Ogni contatto costa 1 punto azione e 1 di capitale e si somma ai contatti precedenti: vince chi è più vicino.</p><ul class="mp-list">${o.courting.map(c => `<li><span><strong>${esc(c.name)}</strong><small>vicinanza tua ${num(c.closeness, 1)} · ${c.lean < -0.3 ? 'sinistra' : c.lean > 0.3 ? 'destra' : 'centro'}</small></span><button type="button" class="${plan.court.includes(c.id) ? 'primary-button' : 'secondary-button'}" data-mp-court="${esc(c.id)}" aria-pressed="${plan.court.includes(c.id)}">${plan.court.includes(c.id) ? 'Contatto scelto' : 'Avvicina'}</button></li>`).join('')}</ul>`, { meta: plan.court.length ? `${plan.court.length} scelti` : '' }));
+  sections.push(fold('t-list', 'Candidati e liste', `<p class="mp-note">Un candidato forte rende di più nel suo territorio. Cambiarlo costa dalla tesoreria.</p>${g.territories.map(t => `<label class="mp-field"><span>${esc(t.label)}</span><select data-mp-slate="${t.id}">${o.slate[t.id].map(c => { const cur = (plan.slate[t.id] ?? g.me.slate[t.id].id) === c.id; return `<option value="${c.id}"${cur ? ' selected' : ''}>${esc(c.name)} — forza ${c.strength}, ${esc(c.type)}${c.cost && g.me.slate[t.id].id !== c.id ? ` — ${euro(c.cost)}` : ''}</option>`; }).join('')}</select></label>`).join('')}`, {}));
+  sections.push(fold('t-staff', 'Dirigenti e collaboratori', `<p class="mp-note">Una nomina costa ${euro(o.staffCost.treasury)} dalla tesoreria e ${o.staffCost.capital} di capitale; l’effetto dipende dalla competenza della persona.</p>${S.rules.staff.map(s => `<label class="mp-field"><span>${esc(s.label)} — ${esc(s.detail)}</span><select data-mp-appoint="${s.id}"><option value="">${g.me.staff[s.id] ? `Resta ${esc(g.me.staff[s.id].name)} (${Math.round(g.me.staff[s.id].quality * 100)}%)` : 'Vacante'}</option>${o.staff[s.id].filter(c => c.id !== g.me.staff[s.id]?.id).map(c => `<option value="${c.id}"${plan.appoint?.candidateId === c.id ? ' selected' : ''}>${esc(c.name)} — competenza ${Math.round(c.quality * 100)}%</option>`).join('')}</select></label>`).join('')}`, { meta: Object.keys(g.me.staff).length + ' incarichi' }));
+  sections.push(fold('t-fee', 'Quota di iscrizione', `<label class="mp-field"><span>Quota annua: <b data-mp-feeval>${plan.fee ?? g.me.org.fee} €</b></span><input type="range" min="10" max="100" step="5" value="${plan.fee ?? g.me.org.fee}" data-mp-fee /></label><p class="mp-note">Una quota più alta porta più entrate ma allontana iscritti; una più bassa ne attira.</p>`, {}));
+  if (o.reformOpen) sections.push(fold('t-ref', 'Riforma', `<p>Presenta «${esc(g.objective.reform?.label ?? '')}» in assemblea (2 punti azione, 3 di capitale). Passa se i voti favorevoli superano la metà dei seggi.</p><button type="button" class="${plan.reform ? 'primary-button' : 'secondary-button'}" data-mp-reform aria-pressed="${plan.reform}">${plan.reform ? 'Riforma in programma' : 'Presenta la riforma'}</button>`, { open: true }));
+  return `<section class="sx-card mp-card mp-planner">${sections.join('')}</section>
+  <div class="mp-dock" data-mp-dock><div class="mp-dock-sum"><span class="${cost.ap > 6 ? 'bad' : ''}"><b data-mp-c="ap">${cost.ap}</b>/6 PA</span><span class="${cost.funds > res.funds ? 'bad' : ''}"><b>${euro(cost.funds)}</b> / ${euro(res.funds)}</span><span class="${cost.treasury > res.treasury ? 'bad' : ''}"><b>${euro(cost.treasury)}</b> tes. / ${euro(res.treasury)}</span><span class="${cost.capital > res.capital ? 'bad' : ''}"><b>${cost.capital}</b>/${num(res.capital, 1)} cap.</span></div><small class="mp-note" data-mp-dock-note>${esc(S.planErrors[0] ?? S.saved)}</small><button class="primary-button" data-mp-confirm${over || S.busy ? ' disabled' : ''}>${S.busy === 'turn' ? 'Invio…' : 'Blocca il turno'}</button></div>`;
+}
+function updateDock() { for (const host of hosts) { const note = host.querySelector('[data-mp-dock-note]'); if (note) note.textContent = S.planErrors[0] ?? S.saved; } }
+function extensionBlock(m) {
+  const e = m.extension; const used = m.game.me.extensionUsed;
+  if (e?.status === 'pending') return e.seat === m.me ? '<p class="mp-note">Hai chiesto una proroga: attendi la risposta.</p>' : `<div class="mp-offer"><strong>L’avversario chiede una proroga di 24 ore</strong><div class="mp-actions"><button class="primary-button" data-mp-ext="accept">Concedi</button><button class="secondary-button" data-mp-ext="decline">Rifiuta</button></div></div>`;
+  return used ? '' : `<div class="mp-actions"><button class="ghost-button" data-mp-ext="request">Chiedi una proroga di 24 ore</button></div>`;
+}
+
+function standingBody(m) {
+  const g = m.game; const poll = g.poll.latest; const seats = g.seats;
+  const rows = [{ id: 'A', name: g.parties.A.name, color: g.parties.A.color, you: m.me === 'A' }, { id: 'B', name: g.parties.B.name, color: g.parties.B.color, you: m.me === 'B' }, ...g.ai.map(a => ({ id: a.id, name: a.name, color: a.color }))].sort((a, b) => (poll[b.id] ?? 0) - (poll[a.id] ?? 0));
+  const max = Math.max(...rows.map(r => poll[r.id] ?? 0), 1);
+  const hist = g.poll.history.filter(h => h.week >= 0);
+  const spark = id => { const pts = hist.map(h => h.shares[id] ?? 0); if (pts.length < 2) return ''; const lo = Math.min(...pts), hi = Math.max(...pts, lo + 0.5); return `<svg class="mp-spark" viewBox="0 0 60 18" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="${pts.map((v, i) => `${i / (pts.length - 1) * 58 + 1},${16 - (v - lo) / (hi - lo) * 14}`).join(' ')}"/></svg>`; };
+  const src = g.election ? 'Risultato delle elezioni' : 'Sondaggio pubblicato (con margine d’errore di circa ±1,5 punti) e proiezione in seggi';
+  return `<p class="mp-note">${esc(src)}. I dati sono simulazione: la partenza dei partiti già presenti usa l’ultimo sondaggio nazionale reale del gioco.</p><ul class="mp-table">${rows.map(r => `<li class="${r.you ? 'you' : ''}"><span class="mp-name"><i style="background:${esc(r.color)}"></i>${esc(r.name)}${r.you ? ' (tu)' : ''}</span>${bar(poll[r.id] ?? 0, max, r.color)}<b>${pct(poll[r.id] ?? 0)}</b><span class="mp-seats">${seats[r.id] ?? 0} seggi</span><span class="mp-spark-wrap">${spark(r.id)}</span></li>`).join('')}</ul>`;
+}
+function standingView(m, me, rival) {
+  const g = m.game; const foe = m.me === 'A' ? 'B' : 'A';
+  const prog = (s, party) => `<div class="mp-prog"><strong>${esc(party.name)}</strong>${bar(s.target ? Math.min(s.value, s.target) : s.value, s.target ?? 100, party.color)}<small>${esc(s.detail)}</small>${s.reached ? badge('Obiettivo raggiunto', 'good') : ''}</div>`;
+  const territory = g.territories.map(t => { const row = g.poll.territorial?.[t.id] ?? {}; const a = row[m.me] ?? 0, b = row[foe] ?? 0; return `<li><span>${esc(t.label)}</span><span class="mp-heat" style="--a:${Math.min(1, a / 20)};--b:${Math.min(1, b / 20)}"><i class="a" style="background:${esc(g.parties[m.me].color)}">${pct(a)}</i><i class="b" style="background:${esc(g.parties[foe].color)}">${pct(b)}</i></span><small>${g.territories.find(x => x.id === t.id).seats} seggi</small></li>`; }).join('');
+  return `<section class="sx-card mp-card"><span class="section-kicker">STATO DELLA COMPETIZIONE</span><h3>${esc(g.objective.label)}</h3>${prog(me, g.parties[m.me])}${prog(rival, g.parties[foe])}<p class="mp-note">${esc(g.objective.detail)}</p></section>
+  <section class="sx-card mp-card"><span class="section-kicker">CONSENSO E SEGGI</span><h3>Sondaggio nazionale</h3>${standingBody(m)}</section>
+  ${fold('k-ter', `Sondaggi per ${g.scenario.unit}`, `<ul class="mp-terr">${territory}</ul><p class="mp-note">Colonna a sinistra: il tuo partito; a destra: l’avversario. Il peso di ogni territorio è nei seggi.</p>`, { open: false })}
+  ${g.election ? fold('k-el', 'Risultato delle elezioni', `<p>Elezioni alla settimana ${g.election.week}.</p><ul class="mp-table">${Object.entries(g.election.seats).sort((a, b) => b[1] - a[1]).map(([id, seats]) => `<li><span class="mp-name">${esc(id === 'A' || id === 'B' ? g.parties[id].name : g.ai.find(a => a.id === id)?.name ?? id)}</span><b>${seats} seggi</b><span>${pct(g.election.national[id] ?? 0)}</span></li>`).join('')}</ul>`, { open: true }) : ''}`;
+}
+
+function dealsView(m) {
+  const g = m.game; const foe = m.me === 'A' ? 'B' : 'A'; const D = S.deal; const rules = S.rules;
+  const spec = rules.dealTypes.find(d => d.id === D.type);
+  const list = [...g.negotiations].reverse().map(n => {
+    const mineP = n.from === m.me; const t = n.terms;
+    const terms = [`${rules.dealTypes.find(d => d.id === n.type)?.label}`, t.weeks ? `${t.weeks} settimane` : '', t.give?.length ? `${g.parties[n.from].name} non presenta la lista in: ${t.give.map(id => g.territories.find(x => x.id === id)?.label).join(', ')}` : '', t.take?.length ? `${g.parties[n.from === 'A' ? 'B' : 'A'].name} non presenta la lista in: ${t.take.map(id => g.territories.find(x => x.id === id)?.label).join(', ')}` : '', t.reform ? `riforma: ${rules.reforms.find(r => r.id === t.reform)?.label}` : '', t.payment ? `compenso ${euro(t.payment)}` : ''].filter(Boolean).join(' · ');
+    const live = n.status === 'proposta';
+    const acts = live && !mineP ? `<button class="primary-button" data-mp-deal="${n.id}" data-act="accetta">Accetta</button><button class="secondary-button" data-mp-deal="${n.id}" data-act="rifiuta">Rifiuta</button><button class="ghost-button" data-mp-deal="${n.id}" data-act="controproposta">Controproponi con i termini del modulo</button>` : live ? `<button class="ghost-button" data-mp-deal="${n.id}" data-act="ritira">Ritira</button>` : n.status === 'accettata' ? `<button class="secondary-button danger" data-mp-revoke="${n.id}">Ritira il sostegno</button>` : '';
+    return `<li class="mp-deal" data-status="${esc(n.status)}"><div><strong>${mineP ? 'Tu → ' + esc(g.parties[foe].name) : esc(g.parties[n.from].name) + ' → te'}</strong>${badge(DEAL_STATUS[n.status] ?? n.status, n.status === 'accettata' ? 'good' : n.status === 'proposta' ? 'warn' : 'neutral')}<small>${esc(terms)}</small><small>${n.history.map(h => `sett. ${h.week}: ${esc(h.action)}`).join(' · ')}</small></div><div class="mp-actions">${acts}</div></li>`;
+  }).join('');
+  const territories = (key) => g.territories.map(t => `<label class="mp-check"><input type="checkbox" data-mp-deal-t="${key}" value="${t.id}"${D[key].includes(t.id) ? ' checked' : ''} />${esc(t.label)}</label>`).join('');
+  const form = `<section class="sx-card mp-card"><span class="section-kicker">NUOVA PROPOSTA A ${esc(g.parties[foe].name.toUpperCase())}</span><h3>Trattativa</h3><label class="mp-field"><span>Tipo di accordo</span><select data-mp-deal-type>${rules.dealTypes.map(d => `<option value="${d.id}"${D.type === d.id ? ' selected' : ''}>${esc(d.label)}</option>`).join('')}</select></label><p class="mp-note">${esc(spec.detail)}</p>${spec.needsWeeks ? `<label class="mp-field"><span>Durata: <b>${D.weeks}</b> settimane</span><input type="range" min="1" max="${Math.min(20, g.weeks)}" value="${D.weeks}" data-mp-deal-weeks /></label>` : ''}${spec.needsTerritories ? `<div class="mp-field"><span>Tu lasci la lista in:</span><div class="mp-checks">${territories('give')}</div></div><div class="mp-field"><span>L’avversario lascia la lista in:</span><div class="mp-checks">${territories('take')}</div></div>` : ''}${spec.needsReform ? `<label class="mp-field"><span>Riforma</span><select data-mp-deal-reform>${rules.reforms.map(r => `<option value="${r.id}"${(D.reform || g.objective.reform?.id) === r.id ? ' selected' : ''}>${esc(r.label)}</option>`).join('')}</select></label>` : ''}<label class="mp-field"><span>Compenso dalla tua tesoreria (€)</span><input type="number" min="0" step="100" value="${D.payment}" data-mp-deal-pay /></label><p class="mp-note">Costo in capitale politico: ${({ alleanza: 1, sostegno: 2, governo: 2, voto: 1 })[D.type]} (1 anche per chi accetta). Un accordo si ritira in qualsiasi momento, ma costa reputazione (−${rules.dealLimits.breakReputation}) e capitale (−${rules.dealLimits.breakCapital}).</p><button class="primary-button" data-mp-deal-send${S.busy ? ' disabled' : ''}>Invia la proposta</button></section>`;
+  return `${m.status === 'running' ? form : ''}<section class="sx-card mp-card"><span class="section-kicker">STORICO</span><h3>Trattative e accordi</h3>${list ? `<ul class="mp-deals">${list}</ul>` : empty('Nessuna trattativa finora.')}</section>`;
+}
+
+function partyView(m) {
+  const me = m.game.me; const o = me.org;
+  return `<section class="sx-card mp-card"><div class="mp-party-head">${partyMark(me, 56)}<div><span class="section-kicker">${esc(me.abbr)}</span><h3>${esc(me.name)}</h3><small>${esc(me.leader.firstName)} ${esc(me.leader.lastName)} · programma: ${me.priorities.map(p => esc(S.rules.themes[p])).join(', ')}</small></div></div>
+  <div class="sx-kpis mp-kpis">${[kpi({ label: 'Fondi personali', value: euro(me.res.funds) }), kpi({ label: 'Tesoreria', value: euro(me.res.treasury), tone: me.res.treasury < 0 ? 'bad' : '' }), kpi({ label: 'Capitale politico', value: num(me.res.capital, 1) }), kpi({ label: 'Preparazione', value: `${num(me.res.prep, 0)}/100`, bar: me.res.prep }), kpi({ label: 'Iscritti', value: num(o.members, 0) }), kpi({ label: 'Militanti', value: num(o.militants, 0) }), kpi({ label: 'Sezioni', value: String(o.sections) }), kpi({ label: 'Coesione', value: `${num(o.cohesion, 0)}`, bar: o.cohesion }), kpi({ label: 'Disciplina', value: `${num(o.discipline, 0)}`, bar: o.discipline }), kpi({ label: 'Comunicazione', value: `${num(o.communication, 0)}`, bar: o.communication })].join('')}</div></section>
+  ${fold('p-stats', 'Il leader', `<ul class="mp-table">${Object.entries(me.stats).map(([k, v]) => `<li><span class="mp-name">${esc(STAT[k])}</span>${bar(v, 100, '#c4a66a')}<b>${num(v, 1)}</b></li>`).join('')}</ul>`, { open: true })}
+  ${fold('p-staff', 'Dirigenti e collaboratori', `<ul class="mp-list">${Object.entries(me.staff).map(([role, p]) => `<li><span><strong>${esc(p.name)}</strong><small>${esc(S.rules.staff.find(s => s.id === role)?.label)} · competenza ${Math.round(p.quality * 100)}%</small></span></li>`).join('') || '<li>Nessun incarico assegnato.</li>'}</ul>`)}
+  ${fold('p-slate', 'Candidati e liste', `<ul class="mp-list">${Object.entries(me.slate).map(([tid, c]) => `<li><span><strong>${esc(c.name)}</strong><small>${esc(m.game.territories.find(t => t.id === tid)?.label)} · forza ${c.strength} · ${esc(c.type)}</small></span></li>`).join('')}</ul>`)}`;
+}
+function chronicleView(m) {
+  const g = m.game;
+  const my = g.myReport ? `<h4>Il tuo rapporto (settimana ${g.myReport.week}) — privato</h4><ul class="mp-lines">${g.myReport.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '';
+  return `<section class="sx-card mp-card"><span class="section-kicker">CRONACA PUBBLICA</span><h3>Che cosa è successo</h3>${my}<ul class="mp-lines public">${[...g.log].reverse().map(l => `<li><b>${l.week ? `Sett. ${l.week}` : 'Inizio'}</b> ${esc(l.text)}</li>`).join('')}</ul></section>`;
+}
+
+// ---------- the element ----------
+function body() {
+  if (!mpAvailable()) return `<section class="sx-card mp-card"><h3>Multiplayer</h3><p>Il multiplayer funziona sul sito pubblicato, con un account. Da questa copia locale non è raggiungibile.</p></section>`;
+  if (!mpSignedIn()) return `<section class="sx-card mp-card"><span class="section-kicker">MULTIPLAYER</span><h3>Serve un account</h3><p>Le sfide si giocano con il tuo account, così nessuno può muovere al posto tuo. Accedi o registrati dal menu «Account e salvataggi online».</p></section>`;
+  if (S.status === 'off') return `<section class="sx-card mp-card"><span class="section-kicker">MULTIPLAYER</span><h3>Non ancora attivo</h3><p>Il multiplayer non è attivo su questo sito: è in prova sul sito di test.</p></section>`;
+  if (!S.rules) return `<section class="sx-card mp-card"><p>Carico il multiplayer…</p></section>`;
+  const m = S.match;
+  if (S.view === 'setup') return setupView();
+  if (S.view === 'match' && m) return m.game && ['running', 'finished'].includes(m.status) ? matchView(m) : lobbyView(m);
+  return hubView();
+}
+function draw() {
+  const html = `<div class="mp-root">${S.error ? `<p class="mp-error" role="alert">${esc(S.error)}</p>` : ''}${S.notice ? `<p class="mp-notice" role="status">${esc(S.notice)}</p>` : ''}${body()}</div>`;
+  for (const host of hosts) { if (host.__html !== html) { const y = host.closest('.menu-popup-body, .page-wrap')?.scrollTop; host.innerHTML = html; host.__html = html; if (y) { const box = host.closest('.menu-popup-body, .page-wrap'); if (box) box.scrollTop = y; } } }
+}
+async function boot() {
+  if (loading) return loading;
+  loading = (async () => {
+    try {
+      const { mpStatus } = await import('../core/mp-client.js?v=20261215-9');
+      const status = await mpStatus();
+      S.status = status.enabled ? 'on' : 'off';
+      if (status.enabled && mpSignedIn()) { await loadRules(); await refreshLists(); }
+    } catch (error) { S.error = error.message; }
+    loading = null; draw();
+  })();
+  return loading;
+}
+function poll() {
+  clearInterval(timer);
+  timer = setInterval(async () => {
+    if (document.hidden || !hosts.size || S.busy) return;
+    try {
+      if (S.view === 'match' && S.match && ['lobby', 'ready', 'running'].includes(S.match.status)) { const before = S.match; const m = await openMatch(S.match.id, { quiet: true }); if (m.status === 'lobby' && S.match.id === before.id) draw(); }
+      else if (S.view === 'home' && Date.now() - S.listAt > 12000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
+    } catch { /* offline: try again at the next beat */ }
+  }, 6000);
+  clearInterval(tick);
+  tick = setInterval(() => { for (const host of hosts) { host.querySelectorAll('[data-mp-countdown]').forEach(node => { node.textContent = countdown(node.dataset.mpCountdown); }); } if (S.match?.status === 'lobby') { const limit = JSON.parse(localStorage.getItem('politicando.mp.wait') || '{}')[S.match.id] ?? 45; if (Math.floor((Date.now() - (S.waitSince[S.match.id] ?? Date.now())) / 1000) === limit) draw(); } }, 1000);
+}
+const setPath = (obj, path, value) => { const keys = path.split('.'); let o = obj; while (keys.length > 1) o = o[keys.shift()]; o[keys[0]] = value; };
+
+async function onClick(event) {
+  const t = event.target.closest('[data-mp-view],[data-mp-new],[data-mp-open],[data-mp-set],[data-mp-priority],[data-mp-staff],[data-mp-avatar],[data-mp-create],[data-mp-tab],[data-mp-add],[data-mp-del],[data-mp-respond],[data-mp-court],[data-mp-confirm],[data-mp-reform],[data-mp-start],[data-mp-abandon],[data-mp-invite],[data-mp-copy],[data-mp-keep-waiting],[data-mp-to-ai],[data-mp-join-open],[data-mp-ext],[data-mp-deal],[data-mp-revoke],[data-mp-deal-send]');
+  if (!t) return;
+  const d = t.dataset; const m = S.match;
+  if (d.mpView) { S.view = d.mpView; S.error = ''; if (d.mpView === 'home') { S.match = null; await guarded('', refreshLists); } draw(); return; }
+  if (d.mpNew !== undefined) { await guarded('rules', loadRules); S.form = newForm(); S.form.opponent = d.mpNew; S.view = 'setup'; draw(); return; }
+  if (d.mpOpen) { await guarded('open', async () => { await openMatch(d.mpOpen); S.view = 'match'; S.tab = 'turno'; }); return; }
+  if (d.mpSet) { const v = d.value; S.form[d.mpSet] = ['weeks', 'turnHours'].includes(d.mpSet) ? Number(v) : v; S.expanded = { ...S.expanded }; draw(); return; }
+  if (d.mpPriority) { const list = S.form.priorities; const i = list.indexOf(d.mpPriority); if (i >= 0) list.splice(i, 1); else if (list.length < 3) list.push(d.mpPriority); draw(); return; }
+  if (d.mpStaff) { const list = S.form.staff; const i = list.indexOf(d.mpStaff); if (i >= 0) list.splice(i, 1); else if (list.length < S.rules.staffFree) list.push(d.mpStaff); draw(); return; }
+  if (d.mpAvatar !== undefined) { S.form.leader.avatar = randomAvatar(Math.random, { gender: S.form.leader.gender === 'uomo' ? 'maschile' : 'femminile' }); draw(); return; }
+  if (d.mpCreate !== undefined) return guarded('create', createMatch);
+  if (d.mpTab) { S.tab = d.mpTab; draw(); return; }
+  if (d.mpAdd) return mutatePlan(p => { p.activities.push({ id: d.mpAdd }); });
+  if (d.mpDel) return mutatePlan(p => { const i = p.activities.map(x => x.id).lastIndexOf(d.mpDel); if (i >= 0) p.activities.splice(i, 1); });
+  if (d.mpRespond !== undefined) return mutatePlan(p => { p.respond = d.mpRespond ? { eventId: m.options.event.id, responseId: d.mpRespond } : null; });
+  if (d.mpCourt) return mutatePlan(p => { const i = p.court.indexOf(d.mpCourt); if (i >= 0) p.court.splice(i, 1); else if (p.court.length < 2) p.court.push(d.mpCourt); });
+  if (d.mpReform !== undefined) return mutatePlan(p => { p.reform = !p.reform; });
+  if (d.mpConfirm !== undefined) return guarded('turn', async () => { clearTimeout(saveTimer); const r = await mpCall('POST', `/matches/${m.id}/turn/confirm`, { week: m.week, decisions: S.plan }, { key: `turn-${m.id}-${m.week}` }); S.plan = null; adopt(r.match); S.notice = ''; });
+  if (d.mpStart) return guarded('start', async () => { adopt((await mpCall('POST', `/matches/${d.mpStart}/confirm-start`, {})).match); });
+  if (d.mpAbandon) { if (!confirm('Vuoi davvero lasciare questa partita? Se è in corso, la perdi.')) return; return guarded('abandon', async () => { adopt((await mpCall('POST', `/matches/${d.mpAbandon}/abandon`, {})).match); }); }
+  if (d.mpInvite !== undefined) return guarded('invite', async () => { const r = await mpCall('POST', `/matches/${m.id}/invite`, {}); (S.codeInfo ??= {})[m.id] = r; });
+  if (d.mpCopy) { try { await navigator.clipboard.writeText(d.mpCopy); S.notice = 'Copiato negli appunti.'; } catch { S.notice = 'Copia non riuscita: selezionalo e copialo a mano.'; } draw(); setTimeout(() => { S.notice = ''; draw(); }, 2500); return; }
+  if (d.mpKeepWaiting) { S.waitChoice[d.mpKeepWaiting] = 'wait'; const store = JSON.parse(localStorage.getItem('politicando.mp.wait') || '{}'); store[d.mpKeepWaiting] = 99999; localStorage.setItem('politicando.mp.wait', JSON.stringify(store)); draw(); return; }
+  if (d.mpToAi) return guarded('ai', async () => { const level = event.target.closest('.mp-ai-pick')?.querySelector('[data-mp-ai-level]')?.value ?? 'medio'; adopt((await mpCall('POST', `/matches/${d.mpToAi}/ai`, { level })).match); });
+  if (d.mpJoinOpen) { await guarded('rules', loadRules); S.form = newForm(); S.pendingJoin = d.mpJoinOpen; S.view = 'joinsetup'; return openJoinSetup(); }
+  if (d.mpExt) return guarded('ext', async () => { adopt((await mpCall('POST', `/matches/${m.id}/extension`, { action: d.mpExt })).match); });
+  if (d.mpDeal) return guarded('deal', async () => { const D = S.deal; const counter = d.act === 'controproposta' ? { type: D.type, terms: dealTerms() } : undefined; adopt((await mpCall('POST', `/matches/${m.id}/negotiations/${d.mpDeal}`, { action: d.act, counter })).match); });
+  if (d.mpRevoke) { if (!confirm('Ritirare il sostegno costa reputazione e capitale politico. Procedere?')) return; return guarded('deal', async () => { adopt((await mpCall('POST', `/matches/${m.id}/deals/${d.mpRevoke}/revoke`, {})).match); }); }
+  if (d.mpDealSend !== undefined) return guarded('deal', async () => { adopt((await mpCall('POST', `/matches/${m.id}/negotiations`, { type: S.deal.type, terms: dealTerms() })).match); S.notice = 'Proposta inviata.'; setTimeout(() => { S.notice = ''; draw(); }, 2500); });
+}
+const dealTerms = () => { const D = S.deal; return { weeks: D.weeks, give: D.give, take: D.take, reform: D.reform || S.match?.game?.objective?.reform?.id || S.rules.reforms[0].id, payment: Number(D.payment) || 0 }; };
+function openJoinSetup() { S.view = 'setup'; S.form.opponent = 'join'; draw(); }
+async function createMatch() {
+  const f = S.form;
+  const player = { party: f.party, leader: f.leader, profile: f.profile, priorities: f.priorities, staff: f.staff, lean: f.lean };
+  if (f.opponent === 'join') {
+    const body = { player };
+    const r = S.pendingJoin ? await mpCall('POST', `/matches/${S.pendingJoin}/join`, body) : await mpCall('POST', '/join', { code: S.joinCode, ...body });
+    await openMatch(r.id); S.view = 'match'; return;
+  }
+  const config = { scenario: f.scenario, objective: f.objective, mode: f.mode, weeks: f.weeks, turnHours: f.turnHours, timeout: f.timeout, reform: f.reform, aiLevel: f.aiLevel };
+  const r = await mpCall('POST', '/matches', { config, player, mode: f.opponent === 'ai' ? 'ai' : 'human', visibility: f.opponent === 'open' ? 'open' : 'private', aiLevel: f.aiLevel });
+  if (r.code) (S.codeInfo ??= {})[r.id] = r;
+  const store = JSON.parse(localStorage.getItem('politicando.mp.wait') || '{}'); store[r.id] = f.waitSeconds; localStorage.setItem('politicando.mp.wait', JSON.stringify(store));
+  await openMatch(r.id); S.view = 'match'; S.tab = 'turno'; await refreshLists();
+}
+function onInput(event) {
+  const t = event.target;
+  if (t.matches('[data-mp-field]')) { const path = t.dataset.mpField; let v = t.type === 'range' ? Number(t.value) : t.value; if (path === 'lean') { S.form.lean = v; return; } if (path === 'weeks') v = Number(v); if (path === 'waitSeconds') v = Number(v); if (path.includes('.')) setPath(S.form, path, v); else S.form[path] = v; if (event.type === 'change' && ['leader.gender'].includes(path)) draw(); return; }
+  if (t.matches('[data-mp-focus]')) return mutatePlan(p => { p.focus = { ...(p.focus ?? { territory: '', theme: '' }), [t.dataset.mpFocus]: t.value }; if (!p.focus.territory) p.focus = null; });
+  if (t.matches('[data-mp-contrast]')) return mutatePlan(p => { p.contrast = t.value ? { territory: t.value } : null; });
+  if (t.matches('[data-mp-slate]')) return mutatePlan(p => { if (t.value === S.match.game.me.slate[t.dataset.mpSlate].id) delete p.slate[t.dataset.mpSlate]; else p.slate[t.dataset.mpSlate] = t.value; });
+  if (t.matches('[data-mp-appoint]')) return mutatePlan(p => { p.appoint = t.value ? { role: t.dataset.mpAppoint, candidateId: t.value } : null; });
+  if (t.matches('[data-mp-fee]')) { S.plan.fee = Number(t.value); const label = t.closest('.mp-field')?.querySelector('[data-mp-feeval]'); if (label) label.textContent = `${t.value} €`; if (event.type === 'change') { scheduleSave(); } return; }
+  if (t.matches('[data-mp-deal-type]')) { S.deal.type = t.value; draw(); return; }
+  if (t.matches('[data-mp-deal-weeks]')) { S.deal.weeks = Number(t.value); t.closest('.mp-field').querySelector('b').textContent = t.value; return; }
+  if (t.matches('[data-mp-deal-pay]')) { S.deal.payment = t.value; return; }
+  if (t.matches('[data-mp-deal-reform]')) { S.deal.reform = t.value; return; }
+  if (t.matches('[data-mp-deal-t]')) { const key = t.dataset.mpDealT; const list = S.deal[key]; const i = list.indexOf(t.value); if (t.checked && i < 0) list.push(t.value); if (!t.checked && i >= 0) list.splice(i, 1); const other = key === 'give' ? 'take' : 'give'; S.deal[other] = S.deal[other].filter(x => !S.deal[key].includes(x)); draw(); return; }
+  if (t.matches('[data-mp-fold-none]')) return;
+}
+async function onSubmit(event) {
+  const form = event.target.closest('[data-mp-join-form]'); if (!form) return;
+  event.preventDefault(); S.joinCode = String(new FormData(form).get('code') ?? '').toUpperCase();
+  await guarded('join', async () => { await loadRules(); S.form = newForm(); S.form.opponent = 'join'; S.pendingJoin = null; S.view = 'setup'; });
+}
+function onToggle(event) { const d = event.target.closest?.('[data-mp-fold]'); if (d) S.expanded[d.dataset.mpFold] = d.open; }
+
+class PoliticandoMultiplayer extends HTMLElement {
+  connectedCallback() {
+    hosts.add(this); this.classList.add('mp-host');
+    this.addEventListener('click', onClick); this.addEventListener('input', onInput); this.addEventListener('change', onInput); this.addEventListener('submit', onSubmit); this.addEventListener('toggle', onToggle, true);
+    this.__html = null; draw(); poll(); if (!S.rules || S.status === undefined) boot(); else if (mpSignedIn() && S.status === 'on' && Date.now() - S.listAt > 5000) refreshLists().then(draw).catch(() => {});
+    const link = new URLSearchParams(location.search).get('multiplayer'); if (link && !S.joinCode) { S.joinCode = link.toUpperCase(); draw(); }
+  }
+  disconnectedCallback() { hosts.delete(this); this.removeEventListener('click', onClick); this.removeEventListener('input', onInput); this.removeEventListener('change', onInput); this.removeEventListener('submit', onSubmit); this.removeEventListener('toggle', onToggle, true); if (!hosts.size) { clearInterval(timer); clearInterval(tick); } }
+}
+if (!customElements.get('politicando-multiplayer')) customElements.define('politicando-multiplayer', PoliticandoMultiplayer);
+export const multiplayerHtml = () => '<politicando-multiplayer></politicando-multiplayer>';
+export const __mpState = S;

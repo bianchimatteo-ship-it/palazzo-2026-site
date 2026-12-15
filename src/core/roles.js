@@ -1,14 +1,14 @@
 // Roles and powers: what the player may do depends on the offices actually held.
 // Every power listed here is checked again by the store before the action runs.
-import { activeMinisters, playerInMajority } from './parliament-engine.js?v=20261215-8';
-import { heldOffices, hasPower, institutionOffice, officeDetails, officeLabel } from './office-engine.js?v=20261215-8';
-import { bandOfMunicipality, residentsOfUnit } from './municipal-rules.js?v=20261215-8';
-import { OFFICES, POWERS } from '../data/simulation/office-rules.js?v=20261215-8';
-import { isSecretary } from './career-engine.js?v=20261215-8';
-import { EP_ROLES, committeeById } from './local-engine.js?v=20261215-8';
-import { PRESIDENCY_RULES } from '../data/simulation/presidency-rules.js?v=20261215-8';
-import { presidentialEligibility, whiteSemester } from './presidency-engine.js?v=20261215-8';
-import { END_KINDS } from './legacy-engine.js?v=20261215-8';
+import { activeMinisters, playerInMajority } from './parliament-engine.js?v=20261215-9';
+import { heldOffices, hasPower, institutionOffice, officeDetails, officeLabel } from './office-engine.js?v=20261215-9';
+import { bandOfMunicipality, residentsOfUnit } from './municipal-rules.js?v=20261215-9';
+import { OFFICES, POWERS } from '../data/simulation/office-rules.js?v=20261215-9';
+import { isSecretary } from './career-engine.js?v=20261215-9';
+import { EP_ROLES, committeeById } from './local-engine.js?v=20261215-9';
+import { PRESIDENCY_RULES } from '../data/simulation/presidency-rules.js?v=20261215-9';
+import { presidentialEligibility, whiteSemester } from './presidency-engine.js?v=20261215-9';
+import { END_KINDS } from './legacy-engine.js?v=20261215-9';
 
 const governing = parliament => ['active', 'crisis'].includes(parliament?.government?.status);
 export const isPrimeMinister = parliament => governing(parliament) && parliament.government.primeMinister === 'player';
@@ -143,3 +143,6 @@ export function playerRoles(state) {
   const offices = held.map(id => ({ id, label: OFFICES[id]?.label ?? id, scope: OFFICES[id]?.scope ?? null, powers: (OFFICES[id]?.powers ?? []).map(power => POWERS[power]?.label ?? power), duties: OFFICES[id]?.duties ?? [], risks: OFFICES[id]?.risks ?? [] }));
   return { roles, powers, secretary, seat, minister, primeMinister: isPrimeMinister(parliament), president, exPresident, held, offices };
 }
+
+// The ladder of the roles inside a party (from the member to the secretary) and the powers it holds: core/party-roles.js. The store checks them again before every action.
+export { PARTY_ROLE_LADDER, PARTY_POWERS, canPartyAct, partyRoleOf } from './party-roles.js?v=20261215-9';

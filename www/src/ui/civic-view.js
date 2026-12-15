@@ -1,8 +1,8 @@
 // Two pages on the civic layer, each composed for what it is for. «Società e istituzioni» is a council room: the dispatch that waits for an answer, the map of the pressure groups (who is for you, who is against,
 // how strong), the wellbeing radar, and three dossiers that do not look alike (the counter of the administration, the front page of the media, the scales of justice). The «Cruscotto delle conseguenze» is a terminal:
 // one chart of the indicators you already know, a column of tickers with how they moved, and the ledger of what moved them. Nothing here computes: it draws civicView / the logs.
-import { ringTone } from './rings.js?v=20261215-8';
-import { esc, lineChart } from './charts.js?v=20261215-8';
+import { ringTone } from './rings.js?v=20261215-9';
+import { esc, lineChart } from './charts.js?v=20261215-9';
 
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
 const bar = (value, extra = '') => `<span class="rg-bar" role="img" aria-label="${Math.round(value)} su 100"><i data-grow style="width:${clamp(value)}%"></i></span>${extra}`;
@@ -127,13 +127,19 @@ export function renderConsequencesSummary(state, civic) {
   if (!moved.length && !decisions.length && !results.length && !chains.length) return '<p class="quiet-copy">Le conseguenze delle tue decisioni compariranno qui dopo la prima settimana di gioco.</p>';
   const kpi = item => `<li class="cv-sum-kpi" data-sign="${item.delta === null ? 'flat' : item.delta > 0.05 ? 'up' : item.delta < -0.05 ? 'down' : 'flat'}"><span>${esc(item.label)}</span><b>${Math.round(item.value)}</b>${item.delta === null ? '' : `<i>${sign(item.delta)} in una settimana</i>`}</li>`;
   const feed = list => `<ol class="cv-feed">${list.map(item => `<li data-tone="${esc(item.tone ?? 'neutral')}"><time>${esc(item.date ?? '')}</time><span>${esc(item.text)}</span></li>`).join('')}</ol>`;
-  return `<div class="cv-summary" data-cv-summary>
-    <section data-cv-sum-week><span class="section-kicker">COSA È CAMBIATO NELL’ULTIMA SETTIMANA</span><ul class="cv-sum-kpis">${moved.map(kpi).join('')}</ul></section>
+  // ONE compact report: the three moves of the week always visible, with a one-line reading of why; everything behind them (causes, decisions, groups and territories, chains, verified results) in one expandable block.
+  const headline = why.length ? `${why[0].delta > 0 ? 'Spinta principale in positivo' : 'Spinta principale in negativo'}: ${why[0].label}.` : 'Nessuna spinta rilevante nelle ultime settimane.';
+  const detailCount = why.length + decisions.length + involved.length + results.length + chains.length;
+  return `<div class="cv-summary cv-report" data-cv-summary>
+    <section data-cv-sum-week><span class="section-kicker">RAPPORTO DELLA SETTIMANA</span><ul class="cv-sum-kpis">${moved.map(kpi).join('')}</ul><p class="cv-report-line">${esc(headline)}</p></section>
+    <details class="cv-report-more" data-cv-report-more><summary>Perché, decisioni, gruppi e territori <small>${detailCount} voci</small></summary>
+    <div class="cv-report-body">
     <section data-cv-sum-why><span class="section-kicker">PERCHÉ CAMBIANO FIDUCIA E SODDISFAZIONE</span>${why.length ? `<ul class="cv-why">${why.map(item => `<li data-sign="${item.delta > 0 ? 'up' : 'down'}"><span>${esc(item.label)}</span><b>${sign(item.delta)}</b><i style="width:${Math.min(100, Math.abs(item.delta) * 12)}%"></i></li>`).join('')}</ul>` : '<p class="quiet-copy">Nessuna spinta rilevante nelle ultime settimane.</p>'}</section>
     ${chainHtml}
     <section data-cv-sum-decisions><span class="section-kicker">LE DECISIONI CHE HANNO PRODOTTO GLI EFFETTI</span>${decisions.length ? feed(decisions) : '<p class="quiet-copy">Nessuna decisione registrata finora.</p>'}</section>
     <section data-cv-sum-involved><span class="section-kicker">GRUPPI E TERRITORI COINVOLTI</span><div class="cv-chips">${involved.map(item => `<span class="cv-chip" data-mood="${esc(item.mood)}"><b>${esc(item.label)}</b> ${esc(item.note)}</span>`).join('') || '<span class="quiet-copy">Nessun gruppo o territorio in tensione.</span>'}</div></section>
     <section data-cv-sum-results><span class="section-kicker">RISULTATI VERIFICATI</span>${results.length ? feed(results) : '<p class="quiet-copy">Gli esiti compariranno qui quando una decisione, una protesta o una crisi si chiude.</p>'}</section>
+    </div></details>
     <p class="cv-sum-more"><button type="button" class="secondary-button" data-nav="societa" data-scroll="conseguenze">Approfondisci in Società e istituzioni</button></p>
   </div>`;
 }

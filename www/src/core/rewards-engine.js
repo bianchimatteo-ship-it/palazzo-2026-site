@@ -1,6 +1,6 @@
 // What this module does and why: docs/architettura-ricompense.md (§ rewards-engine.js).
-import { AD_REWARD, COMMUNITY_REWARD, DAILY_REWARD, PLAY_REWARDS, REWARD_HISTORY_SIZE, REWARD_TIMEZONE } from '../data/simulation/reward-rules.js?v=20261215-8';
-import { book } from './finance-engine.js?v=20261215-8';
+import { AD_REWARD, COMMUNITY_REWARD, DAILY_REWARD, PLAY_REWARDS, REWARD_HISTORY_SIZE, REWARD_TIMEZONE } from '../data/simulation/reward-rules.js?v=20261215-9';
+import { book } from './finance-engine.js?v=20261215-9';
 
 const SIM = 'simulation';
 const MINUTE = 60000;
@@ -26,6 +26,8 @@ export function normalizeRewards(input) {
     community: Array.isArray(value.community) ? value.community.filter(item => typeof item === 'string').slice(-40) : [],
     ads: Array.isArray(value.ads) ? value.ads.filter(item => typeof item === 'string').slice(-AD_REWARD.keep) : [],
     funds: Array.isArray(value.funds) ? value.funds.filter(item => typeof item === 'string').slice(-200) : [],
+    // the completion ids of the videos of the party treasury and of the electoral preparation (core/funds-credit.js): one claim for each id
+    extra: Array.isArray(value.extra) ? value.extra.filter(item => typeof item === 'string').slice(-400) : [],
     // the ledger ids of the funds bought in the shop (a list of its own, longer than the one of the videos: a purchase must never be applied twice)
     purchases: Array.isArray(value.purchases) ? value.purchases.filter(item => typeof item === 'string').slice(-1000) : [],
     history: Array.isArray(value.history) ? value.history.filter(item => item && typeof item.id === 'string').slice(0, REWARD_HISTORY_SIZE) : []

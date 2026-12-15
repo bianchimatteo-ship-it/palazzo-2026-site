@@ -1,23 +1,23 @@
-import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261215-8';
-import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261215-8';
-import { residentsText } from '../core/municipal-rules.js?v=20261215-8';
-import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261215-8';
-import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261215-8';
-import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261215-8';
-import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261215-8';
-import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261215-8';
-import { AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed } from '../core/avatar.js?v=20261215-8';
-import { avatarSvg } from './avatar-svg.js?v=20261215-8';
-import { avatarFullSvg } from './stage-art.js?v=20261215-8';
-import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261215-8';
-import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261215-8';
-import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261215-8';
-import { startStep, startSummary } from './start-wizard.js?v=20261215-8';
-import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261215-8';
-import { normalizeStart } from '../core/start-engine.js?v=20261215-8';
-import { legacyBanner } from './hall-view.js?v=20261215-8';
-import { formatDate } from '../core/time.js?v=20261215-8';
-import { situationsOf, startSituation } from '../core/start-situations.js?v=20261215-8';
+import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261215-9';
+import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261215-9';
+import { residentsText } from '../core/municipal-rules.js?v=20261215-9';
+import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261215-9';
+import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261215-9';
+import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261215-9';
+import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261215-9';
+import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261215-9';
+import { AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed } from '../core/avatar.js?v=20261215-9';
+import { avatarSvg } from './avatar-svg.js?v=20261215-9';
+import { avatarFullSvg } from './stage-art.js?v=20261215-9';
+import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261215-9';
+import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261215-9';
+import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261215-9';
+import { startStep, startSummary } from './start-wizard.js?v=20261215-9';
+import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261215-9';
+import { normalizeStart } from '../core/start-engine.js?v=20261215-9';
+import { legacyBanner } from './hall-view.js?v=20261215-9';
+import { formatDate } from '../core/time.js?v=20261215-9';
+import { situationsOf, startSituation } from '../core/start-situations.js?v=20261215-9';
 
 const POSITIONS = ['estrema sinistra', 'sinistra', 'centro-sinistra', 'centro', 'centro-destra', 'destra', 'estrema destra'];
 
@@ -31,7 +31,7 @@ const iconPaths = {
 };
 // The six screens of a new career, from the essential to the detail: who you are (with the avatar), the territory you start from, the career path, the party (or none), the advanced
 // settings (difficulty and starting conditions) and the summary. Each screen runs the checks it gathers (career-rules: WIZARD_CHECKS, which keeps its own numbering).
-import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf } from '../core/wizard-path.js?v=20261215-8';
+import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf } from '../core/wizard-path.js?v=20261215-9';
 export { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf };
 const LAST_STEP = WIZARD_STEPS.length;
 const ico = (name, size) => icon(iconPaths[name], size);
@@ -288,16 +288,16 @@ export function avatarEditor(d, photo = null) {
   // Purchasable cosmetics (Guardaroba Presidenziale, Accessori politici): only NEW items. Owned: chosen like any other trait. Not owned: the item is shown, locked, and leads to the shop (nothing free is ever locked).
   // Clothes and accessories: every trait has FREE options (usable by everybody) and paid ones (the Presidential Wardrobe: jackets, trousers, shoes; the Political Accessories: accessories, wrist, earrings, piercings).
   // Trousers, shoes and the wrist are seen on the whole figure (cropped on the part they change); the others on the bust. A paid item the player does not own is shown, locked, and leads to the shop.
-  const FULL_CROP = { trousers: '-62 -124 124 134', shoes: '-62 -28 124 36', wrist: '-78 -140 72 56' };
+  // Every preview shows WHAT IS CHOSEN, on the part of the figure it changes: the suits and jackets on the whole figure, the trousers on the legs, the shoes on the feet, the accessory on the chest, the wrist on the hand, earrings,
+  // piercings and headwear on the head (close up). A face-only crop hid every one of them. The previews follow the figure of the editor (same avatar, same look).
+  const FULL_CROP = { outfit: '-62 -300 124 306', accessory: '-52 -232 104 92', trousers: '-62 -124 124 134', shoes: '-62 -28 124 36', wrist: '-78 -140 72 56', earring: '-32 -286 64 64', piercing: '-32 -286 64 64', headwear: '-42 -314 84 84' };
   const premiumGroups = PREMIUM_FIELDS.map(field => {
     const owned = premiumAllowed(field);
     const choices = PREMIUM_OPTIONS[field].map(item => {
       const on = (avatar[field] ?? 'nessuno') === item.id;
       const free = isFreeItem(field, item.id);
       const look = { ...avatar, [field]: item.id };
-      const picture = FULL_CROP[field]
-        ? avatarFullSvg(look, { size: 56, label: '', preview: true, crop: FULL_CROP[field], className: 'avatar-mini' })
-        : avatarSvg(look, { size: 56, label: '', focus: true, preview: true, className: 'avatar-mini' });
+      const picture = avatarFullSvg(look, { size: field === 'outfit' ? 110 : 64, label: '', preview: true, crop: FULL_CROP[field], className: `avatar-mini is-${field}` });
       const inner = `${picture}<span>${esc(item.label)}</span>`;
       return free || owned
         ? `<button type="button" class="avatar-choice is-mini ${on ? 'selected' : ''}" data-avatar-field="${field}" data-avatar-value="${item.id}" aria-pressed="${on}" title="${esc(item.label)}" aria-label="${esc(item.label)}">${inner}</button>`

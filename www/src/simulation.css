@@ -536,3 +536,55 @@
 .op-group .invest-card { border-left: 4px solid var(--grp); }
 .op-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 4px; padding: 0; list-style: none; } .op-chips li { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.05); } .op-chips b { font-weight: 800; }
 .op-chips .is-cost { border-color: rgba(224,103,90,.6); } .op-chips .is-gain { border-color: rgba(79,178,135,.7); } .op-chips .is-pol { border-color: rgba(91,155,213,.7); } .op-chips .is-risk { border-color: rgba(224,160,61,.7); } .op-chips .is-req { border-style: dashed; }
+
+/* Tesseramento: campagne, iscritti e sezioni (organization-mode.js membershipOpsPanel). Schede scure, oro come accento, nessun overflow: le griglie vanno a capo. */
+.membership-ops{display:grid;gap:12px;margin-top:14px}
+.mc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px}
+.mc-card{display:grid;gap:7px;align-content:start;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2)}
+.mc-card header{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.mc-card p{margin:0;font-size:.84rem;color:var(--ink-2)}
+.mc-cost{color:var(--gold-light);font-weight:700;white-space:nowrap}
+.mc-effects{margin:0;padding-left:16px;font-size:.8rem;display:grid;gap:2px}
+.mc-risk,.mc-why{color:var(--ink-3);font-size:.76rem}.mc-card.is-closed{opacity:.82}
+.mc-running{list-style:none;margin:0;padding:0;display:grid;gap:6px}.mc-running li{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-left:3px solid var(--gold);background:rgba(196,166,106,.08);border-radius:8px;font-size:.84rem}
+.mc-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}.mc-flow>div{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.mc-flow strong{font-size:1.15rem}
+.mc-sections,.mc-log{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:.84rem}
+.mc-sections li{display:grid;grid-template-columns:minmax(90px,1.2fr) minmax(60px,2fr) auto auto;gap:8px;align-items:center}
+.mc-bar{display:block;height:8px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden}.mc-bar i{display:block;height:100%;background:var(--gold)}
+@media (max-width:560px){.mc-sections li{grid-template-columns:1fr auto}.mc-sections li .mc-bar{grid-column:1/-1;order:3}.mc-sections li small{display:none}}
+
+/* Ruoli di partito e dirigenti territoriali (organization-mode.js officialsPanel). */
+.officials-panel{display:grid;gap:12px;margin-top:14px}
+.of-ladder{list-style:none;margin:0;padding:0;display:grid;gap:4px;counter-reset:rung}
+.of-ladder>li{padding:7px 10px;border:1px solid var(--line);border-radius:9px;font-size:.84rem;color:var(--ink-3)}
+.of-ladder>li.is-done{color:var(--ink-2)}.of-ladder>li.is-current{border-color:var(--gold);background:rgba(196,166,106,.1);color:var(--ink)}
+.of-ladder ul{margin:5px 0 0;padding-left:16px;font-size:.8rem;color:var(--ink-2)}
+.of-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px}
+.of-card{display:grid;gap:8px;align-content:start;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2)}.of-card.is-locked{opacity:.8}
+.of-card header{display:grid;gap:2px}.of-card header small,.of-why{color:var(--ink-3);font-size:.76rem;margin:0}
+.of-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.of-pick label{display:grid;gap:3px;font-size:.78rem;color:var(--ink-2)}.of-pick select{min-height:40px;border-radius:9px;border:1px solid var(--line-strong);background:var(--panel);color:var(--ink);padding:6px 8px;font:inherit;width:100%}
+.of-cands{list-style:none;margin:0;padding:0;display:grid;gap:7px}.of-cands li{display:grid;grid-template-columns:1fr 60px auto auto;gap:8px;align-items:center;font-size:.82rem}.of-cands li span:first-child{display:grid;min-width:0}.of-cands small{color:var(--ink-3)}
+.of-fit{display:block;height:8px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden}.of-fit i{display:block;height:100%;background:var(--gold)}
+.of-holders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}.of-section h5{margin:0 0 4px}.of-section ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:.82rem}.of-section li{display:grid;gap:1px}
+@media (max-width:560px){.of-cands li{grid-template-columns:1fr auto;grid-template-areas:"who score" "bar bar" "act act"}.of-cands li>span:first-child{grid-area:who}.of-cands li>.of-fit{grid-area:bar}.of-cands li>b{grid-area:score}.of-cands li>button{grid-area:act;min-height:40px}}
+
+.eh-cand-notes{display:grid;gap:3px;margin-top:6px}.eh-cand-notes small{color:var(--warn,#d9a441);font-size:.74rem;line-height:1.3}
+
+/* Rapporto della settimana: un solo blocco compatto, con il dettaglio in un pannello che si apre (civic-view.js). */
+.cv-report-line{margin:6px 0 0;color:var(--ink-2);font-size:.86rem}
+.cv-report-more{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2)}
+.cv-report-more>summary{cursor:pointer;list-style:none;padding:10px 14px;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700}
+.cv-report-more>summary::-webkit-details-marker{display:none}.cv-report-more>summary::after{content:'▾';color:var(--gold)}.cv-report-more[open]>summary::after{content:'▴'}
+.cv-report-more>summary small{color:var(--ink-3);font-weight:500;margin-left:auto}
+.cv-report-body{display:grid;gap:14px;padding:4px 14px 14px}
+.cv-report>.cv-report-more,.cv-report>.cv-sum-more,.cv-report>.cv-chains,.cv-report>[data-cv-sum-week]{grid-column:1/-1}
+.cv-report-body{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+
+/* Categorie delle attività settimanali: nome, descrizione breve, numero, obiettivo, giorni, costi, rischio (game-mode.js categoryBrief). */
+.hq-category>summary .cat-name{display:grid;gap:1px;min-width:0}.hq-category>summary .cat-name em{font-style:normal;color:var(--ink-3);font-size:.76rem;font-weight:400}
+.hq-cat-brief{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px 12px;margin:2px 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+.hq-cat-brief>div{display:grid;gap:1px;min-width:0}.hq-cat-brief dt{font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}.hq-cat-brief dd{margin:0;font-size:.82rem;color:var(--ink)}
+
+/* Home: attività consigliate in evidenza, catalogo completo chiuso (game-mode.js planner). */
+.hq-recommended{display:grid;gap:8px;margin-bottom:10px}.hq-reco-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.hq-reco-head small{color:var(--ink-3)}
+.hq-full-catalog{border:1px solid var(--line);border-radius:12px;background:var(--panel-2)}.hq-full-catalog>summary{cursor:pointer;list-style:none;min-height:44px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700}
+.hq-full-catalog>summary::-webkit-details-marker{display:none}.hq-full-catalog>summary::after{content:'▾';color:var(--gold)}.hq-full-catalog[open]>summary::after{content:'▴'}.hq-full-catalog>summary small{margin-left:auto;color:var(--ink-3);font-weight:500}.hq-full-catalog>.hq-filters,.hq-full-catalog>.hq-planner{margin:0 12px 12px}

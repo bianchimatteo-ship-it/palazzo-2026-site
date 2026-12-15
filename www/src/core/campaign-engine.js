@@ -1,13 +1,13 @@
-import { advanceDays } from './time.js?v=20261215-8';
-import { genderOf } from './avatar.js?v=20261215-8';
-import { identityOf } from './identity.js?v=20261215-8';
-import { difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261215-8';
-import { CAMPAIGN_ACTIVITIES, CAMPAIGN_AUDIENCE, CAMPAIGN_EVENTS, CAMPAIGN_PHASES, CAMPAIGN_POLL_RULES, CAMPAIGN_STRATEGIES, CREW_RULES, CREW_TEAMS, DEBATE_TOPICS, ELECTION_MODELS, ENDORSEMENT_KINDS, ENDORSEMENT_RULES, EUROPEAN_THRESHOLD, INCUMBENCY_RULES, LIST_RULES, RIVAL_PERSISTENCE, RUNOFF_RULES, TOPIC_AREA, phaseOf } from '../data/simulation/campaign-rules.js?v=20261215-8';
-import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261215-8';
-import { aggregateShares, listVote, mateForce, runFinalElection, runFirstRound, voteScale } from './election-engine.js?v=20261215-8';
-import { ITALIAN_REGIONS, regionIdOf } from '../data/regions.js?v=20261215-8';
-import { CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261215-8';
-import { averageOf, flowsOf, hash as pollHash, readInstitute, secondChoice, segmentSupport, stanceOf, themesOf } from './poll-observatory.js?v=20261215-8';
+import { advanceDays } from './time.js?v=20261215-9';
+import { genderOf } from './avatar.js?v=20261215-9';
+import { identityOf } from './identity.js?v=20261215-9';
+import { difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261215-9';
+import { CAMPAIGN_ACTIVITIES, CAMPAIGN_AUDIENCE, CAMPAIGN_EVENTS, CAMPAIGN_PHASES, CAMPAIGN_POLL_RULES, CAMPAIGN_STRATEGIES, CREW_RULES, CREW_TEAMS, DEBATE_TOPICS, ELECTION_MODELS, ENDORSEMENT_KINDS, ENDORSEMENT_RULES, EUROPEAN_THRESHOLD, INCUMBENCY_RULES, LIST_RULES, RIVAL_PERSISTENCE, RUNOFF_RULES, TOPIC_AREA, phaseOf } from '../data/simulation/campaign-rules.js?v=20261215-9';
+import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261215-9';
+import { aggregateShares, listVote, mateForce, runFinalElection, runFirstRound, voteScale } from './election-engine.js?v=20261215-9';
+import { ITALIAN_REGIONS, regionIdOf } from '../data/regions.js?v=20261215-9';
+import { CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261215-9';
+import { averageOf, flowsOf, hash as pollHash, readInstitute, secondChoice, segmentSupport, stanceOf, themesOf } from './poll-observatory.js?v=20261215-9';
 
 const SOURCE = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.min(max, Math.max(min, value));
@@ -1416,6 +1416,9 @@ function electionDay(campaign, round_ = 'primo-turno') {
     const total = Object.values(shares).reduce((sum, value) => sum + Number(value), 0) || 1;
     for (const id of Object.keys(shares)) shares[id] = round(Number(shares[id]) * 100 / total);
   }
+  // what the territories add to the shifts once the day is applied (every area takes the shift with its own weight and the shares are brought back to 100): kept as a fourth cause of the player's shift, so that the whole move between the
+  // closing projection and the result can be explained
+  if (shiftParts && player) { const after = round(weightedShare(campaign, player.id)); shiftParts.territorial = round(after - before[player.id] - (shifts[player.id] ?? 0)); }
   campaign.electionDays = [...(campaign.electionDays ?? []), { round:round_, projection:before, shifts, shiftParts, mobilization:round(player && mobilization[player.id] !== undefined ? mobilization[player.id] : 0), mobilizationByCandidate:mobilization, turnout:turnout.value, turnoutParts:turnout.parts, source:SOURCE }];
 }
 // ---------- endorsements: who backs the player, why, at what price, and what is remembered ----------

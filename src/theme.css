@@ -1880,3 +1880,7 @@ html[data-ui-motion="off"] .pl-found-toggle { transition: none; }
 
 /* TEST build for Internal Testing (src/ui/app.js sets data-build="test"): a small fixed label, never present in a store build. */
 html[data-build="test"] body::after { content: "TEST · Worker di prova"; position: fixed; left: 6px; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); z-index: 2147483000; padding: 2px 8px; border-radius: 999px; background: #b00020; color: #fff; font: 700 10px/1.4 system-ui, sans-serif; letter-spacing: .04em; pointer-events: none; opacity: .92; }
+
+/* Pulsanti dorati uniformi: «Obiettivi» (Tutti gli obiettivi) ha lo stesso oro pieno e opaco di «Continua» (.menu-continue): stesso bordo, stessa tinta, nessuna trasparenza o lucido. Il verde speciale resta solo di «Nuova partita». */
+.hqc-goal .text-link[data-section-tab-value="obiettivi"], .page-wrap .text-link[data-section-tab-value="obiettivi"] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--party-accent-line, rgba(196,166,106,.6)); background: color-mix(in srgb, var(--party-accent, #c4a66a) 22%, #15110c); color: var(--ink); font-weight: 800; text-decoration: none; box-shadow: 0 0 0 1px rgba(0,0,0,.2); background-image: none; transition: border-color .15s ease, background-color .15s ease; }
+.hqc-goal .text-link[data-section-tab-value="obiettivi"]:hover { border-color: var(--party-accent, var(--accent)); }

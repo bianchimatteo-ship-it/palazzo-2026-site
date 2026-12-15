@@ -1,10 +1,10 @@
 // What this module does and why: docs/architettura-ricompense.md (§ rewards-service.js).
-import { createPlayClock, createStorageLease } from '../core/play-clock.js?v=20261215-8';
-import { normalizeRewards, playProgress, romeDay, rewardHistory } from '../core/rewards-engine.js?v=20261215-8';
-import { COMMUNITY_REWARD, DAILY_REWARD, PLAY_CLOCK, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261215-8';
-import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261215-8';
-import { setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261215-8';
-import { createRewardedAds } from '../data/repositories/ads-rewarded.js?v=20261215-8';
+import { createPlayClock, createStorageLease } from '../core/play-clock.js?v=20261215-9';
+import { normalizeRewards, playProgress, romeDay, rewardHistory } from '../core/rewards-engine.js?v=20261215-9';
+import { COMMUNITY_REWARD, DAILY_REWARD, PLAY_CLOCK, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261215-9';
+import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261215-9';
+import { setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261215-9';
+import { createRewardedAds } from '../data/repositories/ads-rewarded.js?v=20261215-9';
 
 const RETRY_MS = 30000;
 const BLOCK_KINDS = { capitale: PLAY_REWARDS.capital.everyMinutes, preparazione: PLAY_REWARDS.preparation.everyMinutes };
@@ -30,8 +30,11 @@ export function createRewardsService({ store, journal = rewardsJournal, username
   const grantAd = async (id, kind = 'sondaggi') => {
     // The server always validates: an account claims with its session, a guest with the id of its device (the Worker books both once for each completion id, applies the daily limit of the poll bonus and
     // answers with the points in force). Without an answer (offline, refused) nothing is credited. `claimGuestAd` is absent only in tests of the engine without a server — never for the personal funds.
+    // The treasury and the preparation can be refused here (no party, preparation at 100, the daily limit): checked BEFORE the Worker books the completion, so that a booked completion is never lost.
+    const extra = kind === 'tesoreria' || kind === 'preparazione';
+    if (extra) { const status = await store.adExtraStatus(kind); if (!status.ok) return { ok: false, reason: status.reason === 'limite' ? 'limite' : 'non-applicabile' }; }
     const answer = await serverClaim(id, kind);
-    if (kind === 'fondi' && !answer) return { ok: false, reason: 'rete' };
+    if ((kind === 'fondi' || extra) && !answer) return { ok: false, reason: 'rete' };
     if (answer) {
       if (answer.failed) return { ok: false, reason: answer.reason };
       if (answer.duplicate) return { ok: false, reason: 'duplicato' };
@@ -39,6 +42,8 @@ export function createRewardsService({ store, journal = rewardsJournal, username
       if (answer.reward !== undefined && answer.reward !== kind) return { ok: false, reason: 'rifiutato' };   // the Worker booked another kind: nothing is credited here
       if (kind === 'sondaggi' && answer.points !== undefined) setAdRewardPoints(answer.points);
     }
+    if (kind === 'tesoreria') return store.claimTreasuryAdReward(id);
+    if (kind === 'preparazione') return store.claimPrepAdReward(id);
     if (kind === 'fondi') return store.claimFundsAdReward(id);   // 1.000 € to the personal funds of the career (core/funds-credit.js)
     const out = store.claimAdReward(id);
     if (out?.ok) onAdCompleted();
@@ -47,7 +52,7 @@ export function createRewardsService({ store, journal = rewardsJournal, username
   const rewardedAds = createRewardedAds({ ...ads, grant: grantAd });
   // ui/funds-ad.js: the offer of the personal funds on the same video (Android, where the native Appodeal bridge is there), loaded on demand
   let funds = null;
-  const fundsAds = () => ads.native ? (funds ??= import('./funds-ad.js?v=20261215-8').then(m => m.createFundsAds({ store, rewarded: rewardedAds, onChange: emit }))) : Promise.resolve(null);
+  const fundsAds = () => ads.native ? (funds ??= import('./funds-ad.js?v=20261215-9').then(m => m.createFundsAds({ store, rewarded: rewardedAds, onChange: emit }))) : Promise.resolve(null);
   const scope = () => journal.scope(username());
   const playing = () => Boolean(store.hasCareer?.() && store.getState().game && store.getState().game.status !== 'ended' && (env.playing ? env.playing() : true));
   const emit = () => { for (const fn of listeners) { try { fn(); } catch { /* a listener must not stop the clock */ } } };

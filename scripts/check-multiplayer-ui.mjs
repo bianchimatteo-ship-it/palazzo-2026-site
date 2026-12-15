@@ -1,0 +1,99 @@
+// The multiplayer screens in a real browser, against the REAL server code (scripts/mp-dev-server.mjs: worker-multiplayer.js on an in-memory D1 stand-in): a full match against the AI played through the buttons,
+// a match between two accounts (the second one through the API, the first one through the screen), the privacy of the plan, the deal, the result, and the layout at 320/390/820/1280 px (no sideways overflow, no JS error).
+// Screenshots go to docs/qa/screenshots/multiplayer/. Usage: node scripts/check-multiplayer-ui.mjs [--no-shots]
+import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+import { chromeAvailable, withBrowser, pause, waitFor } from './lib/browser.mjs';
+if (!chromeAvailable) { console.log('Chrome non disponibile: controllo dell’interfaccia multiplayer saltato.'); process.exit(0); }
+const shots = !process.argv.includes('--no-shots');
+const out = new URL('../docs/qa/screenshots/multiplayer/', import.meta.url).pathname;
+if (shots) await mkdir(out, { recursive: true });
+const port = 8800 + Math.floor(Math.random() * 90);
+const server = spawn(process.execPath, ['--no-warnings', 'scripts/mp-dev-server.mjs', String(port)], { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' });
+let passed = 0; const failures = [];
+const ok = (cond, label) => { if (cond) passed++; else failures.push(label); };
+try {
+  await waitFor(() => fetch(`http://127.0.0.1:${port}/api/mp/status`).then(r => r.ok));
+  await withBrowser(async ({ evaluate, send, viewport, goto, screenshot, errors, base }) => {
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('politicando.account.v1', JSON.stringify({ username: 'giulia', token: 'giulia' })); } catch {}` });
+    const shot = async name => { if (shots) await screenshot(`${out}${name}.png`); };
+    const widths = [1280, 820, 390, 320];
+    const overflow = () => evaluate(`(() => { const e = document.querySelector('.mp-root'); if (!e) return -1; const box = e.closest('.menu-popup-body, .menu-popup, .modal-body') ?? document.documentElement; return Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth, e.scrollWidth - e.clientWidth); })()`);
+    const click = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; el.click(); return true; })()`);
+    const text = () => evaluate(`document.querySelector('politicando-multiplayer')?.innerText ?? ''`);
+    const set = (sel, value) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const call = (who, method, path, body) => evaluate(`fetch('/api/mp${path}', { method: ${JSON.stringify(method)}, headers: { 'content-type': 'application/json', authorization: 'Bearer ${who}', 'idempotency-key': Math.random().toString(36) }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(r => r.json())`);
+    const measure = async name => { for (const w of widths) { await viewport(w, 900, w < 800); await pause(250); const o = await overflow(); ok(o <= 1, `${name}: scorrimento orizzontale a ${w} px (${o})`); if (w === 1280 || w === 390) await shot(`${name}-${w}`); } await viewport(1280, 900, false); await pause(200); };
+    await goto(); await pause(1500);
+    ok(await click('[data-menu="multiplayer"]'), 'la voce Multiplayer è nel menu');
+    await waitFor(() => text().then(t => /Due partiti/.test(t)));
+    ok(/Sfida l’intelligenza artificiale/.test(await text()) && /Hai un codice d’invito/.test(await text()), 'hub: sfida AI e codice');
+    await measure('hub');
+
+    // --- full match against the AI, through the buttons
+    await click('[data-mp-new="ai"]'); await pause(600);
+    await set('[data-mp-field="party.name"]', 'Patto Civico'); await set('[data-mp-field="party.abbr"]', 'PC'); await set('[data-mp-field="leader.firstName"]', 'Giulia'); await set('[data-mp-field="leader.lastName"]', 'Ferri');
+    await click('[data-mp-priority="economia"]'); await click('[data-mp-priority="ambiente"]');
+    await measure('nuova-sfida');
+    await click('[data-mp-create]'); await waitFor(() => text().then(t => /conferma le regole/.test(t)));
+    await measure('regole-ai');
+    await click('[data-mp-start]'); await waitFor(() => text().then(t => /Blocca il turno/.test(t)));
+    ok(/Evento della settimana/.test(await text()) && /Attività della settimana/.test(await text()), 'turno: evento e attività');
+    await measure('turno');
+    // the start strip is always there
+    const strip = await text();
+    ok(/SETTIMANA/i.test(strip) && /TEMPO DEL TURNO/i.test(strip) && /seggi/.test(strip) && /Elezioni alla settimana/.test(strip), 'la barra di partenza mostra settimana, tempo, quote, seggi, prossimo evento');
+    for (let week = 1; week <= 6; week++) {
+      await evaluate(`(async () => { const sleep = ms => new Promise(r => setTimeout(r, ms)); let n = 0; for (const b of document.querySelectorAll('[data-mp-add]:not([disabled])')) { if (n >= 2) break; b.click(); n++; await sleep(120); } })()`);
+      await pause(1300);
+      if (week === 1) { await click('[data-mp-tab="classifica"]'); await pause(300); await measure('classifica'); await click('[data-mp-tab="partito"]'); await pause(300); await measure('partito'); await click('[data-mp-tab="trattative"]'); await pause(300); await measure('trattative'); await click('[data-mp-tab="turno"]'); await pause(300); }
+      const clicked = await click('[data-mp-confirm]'); ok(clicked, `settimana ${week}: pulsante Blocca il turno`);
+      if (!clicked) break;
+      await pause(2200);
+    }
+    ok(/Rivincita contro l’AI/.test(await text()), 'la partita contro l’AI arriva al risultato');
+    await measure('risultato');
+    await click('[data-mp-tab="cronaca"]'); await pause(300);
+    ok(/CRONACA PUBBLICA/i.test(await text()), 'cronaca pubblica');
+
+    // --- match between two accounts: giulia through the screen, marco through the API
+    await click('[data-mp-view="home"]'); await pause(1200);
+    await click('[data-mp-new="human"]'); await pause(600);
+    await set('[data-mp-field="party.name"]', 'Alleanza Verde Nord'); await set('[data-mp-field="party.abbr"]', 'AVN'); await set('[data-mp-field="leader.firstName"]', 'Giulia'); await set('[data-mp-field="leader.lastName"]', 'Ferri');
+    await click('[data-mp-set="mode"][data-value="race"]'); await click('[data-mp-set="scenario"][data-value="regionale"]');
+    await click('[data-mp-create]'); await waitFor(() => text().then(t => /CODICE D’INVITO/.test(t))).catch(async error => { console.error('lobby:', (await text()).slice(0, 600)); throw error; });
+    const code = await evaluate(`document.querySelector('[data-mp-code]').innerText`);
+    ok(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/.test(code), 'codice d’invito nel formato atteso');
+    await measure('lobby');
+    const bad = await call('marco', 'POST', '/join', { code: 'AAAAA-AAAAA', player: {} }); ok(bad.error, 'un codice sbagliato è rifiutato');
+    const joined = await call('marco', 'POST', '/join', { code, player: { party: { name: 'Lista Civica Padana', abbr: 'LCP', color: '#8a3b2e' }, leader: { firstName: 'Marco', lastName: 'Rossi', gender: 'uomo', avatar: null }, profile: 'comunicatore', priorities: ['economia', 'sicurezza', 'fisco'], staff: ['portavoce', 'tesoriere'], lean: 0.4 } });
+    ok(joined.ok && joined.id, 'il secondo giocatore entra con il codice');
+    const reused = await call('ugo', 'POST', '/join', { code, player: {} }); ok(reused.error, 'il codice si usa una volta sola');
+    await waitFor(() => text().then(t => /conferma le regole/.test(t)), 20000);
+    await click('[data-mp-start]'); await pause(1200);
+    await call('marco', 'POST', `/matches/${joined.id}/confirm-start`, {});
+    await waitFor(() => text().then(t => /Blocca il turno/.test(t)), 20000);
+    const view = await call('marco', 'GET', `/matches/${joined.id}`);
+    const act = view.match.options.activities.find(a => a.cost.ap === 1 && !a.cost.funds && !a.cost.capital && !a.cost.treasury);
+    await call('marco', 'POST', `/matches/${joined.id}/turn/confirm`, { week: 1, decisions: { activities: [{ id: act.id }] } });
+    // the plan of marco must never reach giulia
+    const giuliaView = await call('giulia', 'GET', `/matches/${joined.id}`);
+    ok(!JSON.stringify(giuliaView).includes(act.id + '"') || !JSON.stringify(giuliaView.match.game?.rival ?? {}).includes(act.id), 'il piano dell’avversario non è visibile prima della risoluzione');
+    ok(giuliaView.match.turn.opponentConfirmed === true && !('seed' in giuliaView.match && giuliaView.match.seed), 'si sa solo che l’avversario ha confermato; il seme resta segreto');
+    // a deal, accepted through the screen
+    const terr = view.match.game.territories;
+    const dp = await call('marco', 'POST', `/matches/${joined.id}/negotiations`, { type: 'alleanza', terms: { weeks: 4, give: [terr[0].id], take: [terr[1].id], payment: 0 } }); ok(dp.ok !== false && !dp.error, 'proposta di alleanza');
+    await waitFor(() => click('[data-mp-tab="trattative"]').then(() => text()).then(t => /Accetta/.test(t)), 20000);
+    await measure('trattative-proposta');
+    await click('[data-mp-deal][data-act="accetta"]'); await pause(1800);
+    ok(/In vigore/.test(await text()), 'l’accordo accettato è in vigore');
+    await click('[data-mp-tab="turno"]'); await pause(300);
+    await click('[data-mp-add]:not([disabled])'); await pause(1300);
+    await click('[data-mp-confirm]'); await waitFor(() => text().then(t => /2\/6/.test(t)), 20000);
+    ok(/2\/6/.test(await text()), 'la settimana si chiude una volta sola e si passa alla seconda');
+    await measure('settimana-2');
+    ok(errors.length === 0, `nessun errore JavaScript (${errors.slice(0, 2).join(' | ')})`);
+  }, { serverPort: port, language: 'it' });
+} finally { server.kill('SIGKILL'); }
+if (failures.length) { console.error('Multiplayer (interfaccia): FALLITO\n- ' + failures.join('\n- ')); process.exit(1); }
+console.log(`Multiplayer (interfaccia) verificato: ${passed} controlli superati.`);

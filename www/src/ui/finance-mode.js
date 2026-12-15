@@ -1,19 +1,19 @@
 // Money of the career and of the party: balance, flows, budget, reports and sustainability.
-import { donut } from './chart-kit.js?v=20261215-8';
-import { BUDGET_LINES, FINANCE_CATEGORIES, financeAdvice, financeForecast, financeOutlook, hasAsset, INVESTMENTS, operationProblem, operationRange, operationStanding, partyRequestRules, RESERVE, TREASURY_OPERATIONS } from '../core/finance-engine.js?v=20261215-8';
-import { INVESTMENT_GROUPS, INVESTMENT_GROUP_OF, OPERATION_GROUPS, OPERATION_GROUP_OF, TRANSFERS } from '../data/simulation/finance-rules.js?v=20261215-8';
-import { costProblem } from '../core/career-engine.js?v=20261215-8';
-import { costText, planAddButton } from './plan-view.js?v=20261215-8';
-import { isPartyLeader, PARTY_PRIORITIES, TREASURY_LABELS, treasuryOutlook } from '../core/organization-engine.js?v=20261215-8';
-import { artTile, glyph } from './visuals.js?v=20261215-8';
-import { illustration } from './illustrations.js?v=20261215-8';
-import { foldPanel } from './sections-kit.js?v=20261215-8';
-import { breakdown, esc, euro, EXPENSE_COLOR, flowChart, INCOME_COLOR, lineChart, num, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261215-8';
-import { fundsOffer } from './funds-ad.js?v=20261215-8';
-import { rememberPairs } from '../core/i18n.js?v=20261215-8';
-import { PARTY_OP_GROUPS, PARTY_OPS } from '../data/simulation/party-ops-rules.js?v=20261215-8';
-import { partyOpProblem, partyOpRange } from '../core/party-treasury-ops.js?v=20261215-8';
-import { ring } from './rings.js?v=20261215-8';
+import { donut } from './chart-kit.js?v=20261215-9';
+import { BUDGET_LINES, FINANCE_CATEGORIES, financeAdvice, financeForecast, financeOutlook, hasAsset, INVESTMENTS, operationProblem, operationRange, operationStanding, partyRequestRules, RESERVE, TREASURY_OPERATIONS } from '../core/finance-engine.js?v=20261215-9';
+import { INVESTMENT_GROUPS, INVESTMENT_GROUP_OF, OPERATION_GROUPS, OPERATION_GROUP_OF, TRANSFERS } from '../data/simulation/finance-rules.js?v=20261215-9';
+import { costProblem } from '../core/career-engine.js?v=20261215-9';
+import { costText, planAddButton } from './plan-view.js?v=20261215-9';
+import { isPartyLeader, PARTY_PRIORITIES, TREASURY_LABELS, treasuryOutlook } from '../core/organization-engine.js?v=20261215-9';
+import { artTile, glyph } from './visuals.js?v=20261215-9';
+import { illustration } from './illustrations.js?v=20261215-9';
+import { foldPanel } from './sections-kit.js?v=20261215-9';
+import { breakdown, esc, euro, EXPENSE_COLOR, flowChart, INCOME_COLOR, lineChart, num, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261215-9';
+import { fundsOffer, rewardOffer } from './funds-ad.js?v=20261215-9';
+import { rememberPairs } from '../core/i18n.js?v=20261215-9';
+import { PARTY_OP_GROUPS, PARTY_OPS } from '../data/simulation/party-ops-rules.js?v=20261215-9';
+import { partyOpProblem, partyOpRange } from '../core/party-treasury-ops.js?v=20261215-9';
+import { ring } from './rings.js?v=20261215-9';
 
 const STATUS_KIND = { solida: 'solida', calo: 'calo', rischio: 'rischio', crisi: 'crisi' };
 
@@ -262,6 +262,7 @@ export function renderTreasuryPanel(state) {
   const rows = categoryRows(last?.byCategory ?? org.treasury.yearTotals.byCategory, TREASURY_LABELS);
   const priorities = PARTY_PRIORITIES.map(priority => `<article class="budget-line"><header><div><strong>${esc(priority.label)}</strong><small>${esc(priority.detail)}</small></div></header><div class="segmented" role="group" aria-label="${esc(priority.label)}">${['Minima', 'Ordinaria', 'Prioritaria'].map((label, index) => `<button class="${org.priorities[priority.id] === index ? 'active' : ''}" data-party-priority="${esc(priority.id)}" data-party-priority-level="${index}" aria-pressed="${org.priorities[priority.id] === index}" ${leader ? '' : 'disabled'}>${label}</button>`).join('')}</div></article>`).join('');
   return `<section class="hq-panel treasury-panel"><div class="home-section-heading"><div><span class="section-kicker">TESORERIA DEL PARTITO · STIMA DI GIOCO</span><h2>Come si muove la tesoreria</h2></div>${stateBadge(STATUS_KIND[outlook.status], outlook.statusLabel)}</div>
+    ${rewardOffer('tesoreria', 'tesoreria', state.game)}
     <div class="society-grid"><div>${lineChart({ series: [{ label: 'Tesoreria', color: SERIES[0], values: history.map(item => item.balance), emphasis: true }], labels: history.map(item => `S${item.week}`), tips: history.map(item => `Settimana ${item.week}`), unit: ' €', digits: 0, height: 190, ariaLabel: 'Tesoreria del partito per settimana' })}<p class="parliament-note">Risultato medio ${signed(outlook.net, 0)} € a settimana. Entrate: quote degli iscritti, 2×1000 stimato dai sondaggi, contributi degli eletti. Uscite: sezioni, personale, comunicazione, formazione e campagne.</p></div>
     <div><div class="split-breakdown"><div><small>ENTRATE ${last ? esc(last.year) : 'DELL’ANNO'}</small>${rows.income.length ? breakdown(rows.income, { format: euro }) : '<p class="quiet-copy">—</p>'}</div><div><small>USCITE</small>${rows.expense.length ? breakdown(rows.expense, { format: euro }) : '<p class="quiet-copy">—</p>'}</div></div></div></div>
     <div class="home-section-heading"><div><span class="section-kicker">PRIORITÀ DI BILANCIO</span><h3>${leader ? 'Le decide la direzione: tu ne fai parte' : 'Le decide la direzione nazionale'}</h3></div></div><div class="budget-list">${priorities}</div>${partyOpsPanel(state.game)}</section>`;

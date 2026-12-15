@@ -1,0 +1,29 @@
+// A LOCAL stand-in of the TEST site for looking at the multiplayer screens and for end-to-end checks: static files + the REAL handler of worker-multiplayer.js on an in-memory SQLite D1 stand-in.
+// Accounts are fake on purpose (the bearer token IS the user name) and exist only here. Usage: node scripts/mp-dev-server.mjs [port]
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { createD1 } from './lib/mp-harness.mjs';
+import { handleMultiplayer } from '../worker-multiplayer.js';
+const port = Number(process.argv[2] || 8790);
+const root = new URL('../', import.meta.url).pathname;
+const db = createD1();
+const env = { ACCOUNTS: db, MULTIPLAYER_ENABLED: '1' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const json = (request, body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const accountOf = async (_db, request) => { const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, ''); return token ? { id: `u-${token}`, username: token } : null; };
+createServer(async (req, res) => {
+  const url = new URL(req.url, `http://localhost:${port}`);
+  try {
+    if (url.pathname.startsWith('/api/mp/')) {
+      const chunks = []; for await (const c of req) chunks.push(c);
+      const request = new Request(url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) });
+      const response = await handleMultiplayer(request, env, url, { json, accountOf, ensureSchema: async () => {} });
+      res.writeHead(response.status, Object.fromEntries(response.headers)); res.end(Buffer.from(await response.arrayBuffer())); return;
+    }
+    if (url.pathname.startsWith('/api/')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(url.pathname === '/api/account/status' ? { ok: true, service: 'accounts', features: [], email: false } : { ok: false })); return; }
+    let path = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, ''); if (path.endsWith('/')) path += 'index.html';
+    const file = join(root, path); await stat(file);
+    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }); res.end(await readFile(file));
+  } catch { res.writeHead(404); res.end('not found'); }
+}).listen(port, '127.0.0.1', () => console.log(`mp dev server on http://127.0.0.1:${port}`));

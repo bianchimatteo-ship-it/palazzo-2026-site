@@ -1,15 +1,18 @@
 // The party as an organisation, and the real parliamentarians the career deals with.
-import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261215-8';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261215-8';
-import { contactStance } from '../core/contacts-engine.js?v=20261215-8';
-import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261215-8';
-import { artTile, glyph } from './visuals.js?v=20261215-8';
-import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261215-8';
-import { donut, stackedBar } from './chart-kit.js?v=20261215-8';
-import { illustration } from './illustrations.js?v=20261215-8';
+import { rewardOffer } from './funds-ad.js?v=20261215-9';
+import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261215-9';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261215-9';
+import { contactStance } from '../core/contacts-engine.js?v=20261215-9';
+import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261215-9';
+import { artTile, glyph } from './visuals.js?v=20261215-9';
+import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261215-9';
+import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261215-9';
+import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261215-9';
+import { donut, stackedBar } from './chart-kit.js?v=20261215-9';
+import { illustration } from './illustrations.js?v=20261215-9';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { ringRow, ringTone } from './rings.js?v=20261215-8';
-import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261215-8';
+import { ringRow, ringTone } from './rings.js?v=20261215-9';
+import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261215-9';
 
 const TREND_LABELS = { crescita: 'In crescita', calo: 'In calo', stabile: 'Stabile' };
 
@@ -51,6 +54,61 @@ function membershipCard(state, org, party) {
   </section>`;
 }
 
+// Tesseramento: the campaigns the leadership can run (cost from the treasury, duration, effects told before and the risk), the ones running, who the members are (a simulation) and what moves them.
+function membershipOpsPanel(state, org, party) {
+  const week = state.game.week.index, leader = isPartyLeader(party), membership = membershipOf(org);
+  const running = activeCampaigns(org, week);
+  const preview = MEMBERSHIP_CAMPAIGNS.map(item => campaignPreview(org, item.id, { week }));
+  const groups = [...new Set(preview.map(item => item.group))];
+  const card = item => `<article class="mc-card${item.ok ? '' : ' is-closed'}" data-campaign="${esc(item.id)}"><header><strong>${esc(item.label)}</strong><span class="mc-cost">${euro(item.cost)}</span></header><p>${esc(item.detail)}</p>
+    <ul class="mc-effects">${item.effects.map(text => `<li>${esc(text)}</li>`).join('')}</ul><small class="mc-risk">Rischio: ${esc(item.risk)}</small>
+    <button type="button" class="secondary-button" data-membership-campaign="${esc(item.id)}" ${item.ok && leader ? '' : 'disabled aria-disabled="true"'}>Avvia per ${item.weeks} settimane</button>
+    ${!leader ? '<small class="mc-why">Le decide la direzione nazionale.</small>' : item.blocked ? `<small class="mc-why">${esc(item.blocked)}</small>` : ''}</article>`;
+  const seg = membershipSegments(org, { collected: membership.weekly?.collected ?? 1 });
+  const segBar = seg.members ? stackedBar([{ label: 'Militanti attivi', value: seg.segments[0].value, color: '#6FAE8A' }, { label: 'Iscritti attivi', value: seg.segments[1].value, color: '#C4A66A' }, { label: 'Iscritti dormienti', value: seg.segments[2].value, color: '#8B8F96' }], { label: 'Chi sono gli iscritti (stima di gioco)' }) : '';
+  const runningList = running.length ? `<ul class="mc-running">${running.map(item => { const spec = MEMBERSHIP_CAMPAIGNS.find(entry => entry.id === item.id); return `<li><strong>${esc(spec.label)}</strong><span>finisce alla settimana ${item.untilWeek} (${weeks(item.untilWeek - week + 1)})</span></li>`; }).join('')}</ul>` : '<p class="parliament-note">Nessuna campagna in corso: ogni campagna parte subito e costa dalla tesoreria.</p>';
+  const log = (membership.campaignLog ?? []).slice(0, 5).map(item => `<li>S${item.week} · ${esc(MEMBERSHIP_CAMPAIGNS.find(entry => entry.id === item.id)?.label ?? item.id)} · ${euro(item.cost)}</li>`).join('');
+  const weekly = membership.weekly;
+  const churn = weekly ? `<div class="mc-flow"><div><small>ADESIONI (ULTIMA SETTIMANA)</small><strong>${num(weekly.joins, 0)}</strong></div><div><small>ABBANDONI</small><strong>${num(weekly.leaves, 0)}</strong></div><div><small>RICAMBIO</small><strong>${org.members ? num(weekly.leaves / org.members * 100, 2) : 0}%</strong><span>a settimana</span></div><div><small>MILITANTI</small><strong>${num(org.militants, 0)}</strong><span>${num(org.members ? org.militants / org.members * 100 : 0, 0)}% degli iscritti</span></div></div>` : '';
+  const sectionRows = [...org.sections].sort((a, b) => b.vitality - a.vitality).slice(0, 6).map(sec => `<li><span>${esc(sec.label)}</span><span class="mc-bar" role="img" aria-label="vitalità ${Math.round(sec.vitality)}"><i style="width:${Math.max(4, sec.vitality)}%"></i></span><b>${Math.round(sec.vitality)}</b><small>${num(sec.members, 0)} iscritti</small></li>`).join('');
+  return `<section class="membership-ops" data-membership-ops aria-label="Campagne e movimento degli iscritti">
+    <div class="home-section-heading"><div><span class="section-kicker">CAMPAGNE DI TESSERAMENTO · SIMULAZIONE</span><h3>Far crescere e tenere gli iscritti</h3><p class="section-subtitle">Ogni campagna ha un costo dalla tesoreria (${euro(org.treasury.balance)} disponibili), una durata e effetti che si vedono settimana per settimana. Fino a 3 insieme.</p></div></div>
+    <h4 class="fee-heading">In corso</h4>${runningList}
+    ${groups.map(group => `<h4 class="fee-heading">${esc(group)}</h4><div class="mc-grid">${preview.filter(item => item.group === group).map(card).join('')}</div>`).join('')}
+    <h4 class="fee-heading">Chi sono gli iscritti</h4>${segBar}<p class="parliament-note">${num(seg.payers, 0)} versano la quota, ${num(seg.exempt, 0)} no (esenti o in ritardo). Stima di gioco: non è una statistica di nessun partito reale.</p>
+    ${churn}
+    ${sectionRows ? `<h4 class="fee-heading">Attività delle sezioni</h4><ul class="mc-sections">${sectionRows}</ul>` : ''}
+    ${log ? `<h4 class="fee-heading">Campagne recenti</h4><ul class="mc-log">${log}</ul>` : ''}
+  </section>`;
+}
+
+// The role of the player in the party (the ladder from member to secretary, with what each step allows) and the territorial officials: who holds each post of each federation, and the candidates for it.
+// The store checks the authority again; the page only shows what is possible and what it costs before the player confirms.
+function officialsPanel(state) {
+  const roleView = partyRoleViewOf(state), view = officialsViewOf(state);
+  if (!roleView || !view) return '';
+  const ladder = PARTY_ROLE_LADDER.map(step => `<li class="${step.id === roleView.role.id ? 'is-current' : step.order < roleView.role.order ? 'is-done' : ''}"><strong>${esc(step.label)}</strong>${step.id === roleView.role.id ? `<ul>${step.functions.map(text => `<li>${esc(text)}</li>`).join('')}</ul>` : ''}</li>`).join('');
+  const tiers = view.tiers.map(tier => {
+    const direct = view.procedures.nomina, vote = view.procedures.voto;
+    const costDirect = `${euro(tier.cost.treasury)} + ${tier.cost.capital + direct.capitalExtra} cap.`, costVote = `${euro(Math.round(tier.cost.treasury * vote.treasuryFactor))} + ${tier.cost.capital + vote.capitalExtra} cap.`;
+    const sectionOptions = view.sections.map(section => `<option value="${esc(section.id)}">${esc(section.label)} (vitalità ${Math.round(section.vitality)})</option>`).join('');
+    const indexOptions = Array.from({ length: tier.slots }, (_, index) => `<option value="${index}">Posto ${index + 1}</option>`).join('');
+    const rows = tier.candidates.slice(0, 4).map(c => `<li><span><strong>${esc(c.name)}</strong><small>${esc(c.role)} · ${esc(c.reasons.slice(0, 2).join(' · '))}</small></span><span class="of-fit" role="img" aria-label="compatibilità ${c.fit}/100"><i style="width:${c.fit}%"></i></span><b>${c.fit}</b><button type="button" class="secondary-button" data-official-appoint="${esc(c.personId)}" ${tier.power.ok ? '' : 'disabled aria-disabled="true"'}>Nomina</button></li>`).join('');
+    return `<article class="of-card ${tier.power.ok ? '' : 'is-locked'}" data-official-tier="${esc(tier.tier)}"><header><strong>${esc(tier.label)}</strong><small>Nomina diretta ${costDirect} · voto della sezione ${costVote}</small></header>
+      ${tier.power.ok ? '' : `<p class="of-why">${esc(tier.power.reason)}</p>`}
+      <div class="of-pick"><label>Federazione<select data-official-section>${sectionOptions}</select></label>${tier.slots > 1 ? `<label>Posto<select data-official-index>${indexOptions}</select></label>` : ''}</div>
+      <ul class="of-cands">${rows || '<li>Nessun candidato disponibile.</li>'}</ul>
+      <button type="button" class="secondary-button" data-official-vote ${tier.power.ok ? '' : 'disabled aria-disabled="true"'}>Fai votare gli iscritti tra i primi tre</button></article>`;
+  }).join('');
+  const holders = view.sections.map(section => { const posts = section.posts.filter(post => post.holder).map(post => `<li><span>${esc(post.holder.name)}</span><small>${esc(view.tiers.find(t => t.tier === post.tier)?.label ?? post.tier)} · dal ${post.holder.since ? `sett. ${post.holder.since}` : '—'} · compat. ${post.holder.fit}</small><button type="button" class="ghost-button" data-official-revoke="${esc(post.slot)}" aria-label="Togli ${esc(post.holder.name)}">Togli</button></li>`).join(''); return posts ? `<div class="of-section"><h5>${esc(section.label)}</h5><ul>${posts}</ul></div>` : ''; }).join('');
+  return `<section class="officials-panel" data-officials aria-label="Ruolo nel partito e dirigenti territoriali">
+    <div class="home-section-heading"><div><span class="section-kicker">I TUOI RUOLI E I DIRIGENTI DEL TERRITORIO · SIMULAZIONE</span><h3>Dal tesseramento alla segreteria</h3><p class="section-subtitle">Oggi sei: <strong>${esc(roleView.role.label)}</strong>. Cosa puoi fare dipende dal ruolo; capitale politico e tesoreria: ${num(view.capital, 1)} cap. · ${euro(view.treasury)}.</p></div></div>
+    <ol class="of-ladder">${ladder}</ol>
+    <div class="of-grid">${tiers}</div>
+    ${holders ? `<h4 class="fee-heading">Chi è in carica</h4><div class="of-holders">${holders}</div>` : ''}
+  </section>`;
+}
+
 const band = (id, number, title, hint) => `<div class="org-band" data-org-band="${id}"><span class="org-band-no">${number}</span><div><strong>${title}</strong><small>${hint}</small></div></div>`;
 export function renderOrganizationPanel(state) {
   const game = state.game;
@@ -77,6 +135,7 @@ export function renderOrganizationPanel(state) {
       <div class="k-sections"><small>SEZIONI</small><strong>${org.sections.length}</strong><span>${org.founder ? 'sezioni territoriali' : 'federazioni regionali'}</span></div>
       <div class="k-treasury"><small>TESORERIA</small><strong>${euro(org.treasury.balance)}</strong><span>${esc(treasuryOutlook(org).statusLabel)}</span></div>
     </div>
+    ${rewardOffer('tesoreria', 'organizzazione', game)}
     ${band('struttura', '2', 'Struttura', 'organi, congresso, selezioni e crescita degli iscritti')}
     <div class="org-grid">
       <div><div class="home-section-heading"><div><span class="section-kicker">ORGANI INTERNI</span></div></div><ol class="organ-ladder">${organs}</ol>
@@ -85,11 +144,14 @@ export function renderOrganizationPanel(state) {
       </div>
       <div><div class="home-section-heading"><div><span class="section-kicker">ISCRITTI NEL TEMPO</span></div></div>${lineChart({ series: [{ label: 'Iscritti', color: SERIES[0], values: history.map(item => item.members), emphasis: true }], labels: history.map(item => `S${item.week}`), tips: history.map(item => `Settimana ${item.week}`), digits: 0, height: 180, ariaLabel: 'Iscritti al partito per settimana' })}</div>
     </div>
-    ${staffingBand(state, org, sections)}
-    ${band('decisioni', '4', 'Decisioni', 'tesseramento e conflitti da gestire')}
+    ${band('tesseramento', '3', 'Tesseramento', 'quota, campagne, rinnovi, militanti e abbandoni')}
     ${membershipCard(state, org, party)}
+    ${membershipOpsPanel(state, org, party)}
+    ${staffingBand(state, org, sections)}
+    ${officialsPanel(state)}
+    ${band('decisioni', '5', 'Decisioni e conflitti', 'tensioni interne da gestire')}
     ${org.conflicts.length ? `<div class="home-section-heading"><div><span class="section-kicker">CONFLITTI APERTI</span></div></div><div class="conflict-list">${org.conflicts.map(conflict => `<div class="conflict-row">${stateBadge(conflict.intensity >= 70 ? 'crisi' : 'rischio', conflict.intensity >= 70 ? 'Scontro aperto' : 'Tensione')}<span>${esc(conflict.title)}</span>${meter(conflict.intensity, conflict.intensity >= 70 ? 'danger' : 'gold')}</div>`).join('')}</div>` : ''}
-    ${band('attivita', '5', 'Sezioni e territorio', 'dove il partito è presente e quanto è vivo')}
+    ${band('attivita', '6', 'Sezioni e territorio', 'dove il partito è presente e quanto è vivo')}
     <div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'SEZIONI TERRITORIALI' : 'FEDERAZIONI REGIONALI'}</span></div></div>
     <div class="section-grid">${sections.slice(0, 12).map(section => `<div class="section-tile ${section.region === game.place.region ? 'is-home' : ''}" data-tip="${esc(`${section.label}: ${num(section.members, 0)} iscritti · vitalità ${section.vitality}`)}" tabindex="0"><strong>${esc(section.region)}</strong><small>${num(section.members, 0)} iscritti</small>${meter(section.vitality, section.vitality < 25 ? 'danger' : section.vitality >= 60 ? 'good' : '')}</div>`).join('')}</div>
     ${sections.length > 12 ? `<p class="parliament-note">e altre ${sections.length - 12} federazioni.</p>` : ''}
@@ -107,7 +169,7 @@ function staffingBand(state, org, sections) {
   const posts = PEOPLE_POSITIONS.map(position => { const holder = held[position.id]; const fit = holder?.fit ?? 0; return `<li class="${holder ? 'is-held' : 'is-vacant'}"><span><strong>${esc(position.label)}</strong><small>${esc(position.note)}</small></span><span class="org-post-who">${holder ? `<b>${esc(holder.name)}</b>${meter(fit, fit >= 60 ? 'good' : fit < 45 ? 'danger' : '')}<small>compatibilità ${fit}</small>` : '<em>Vacante</em>'}</span></li>`; }).join('');
   const strong = sections.filter(item => item.vitality >= 60).length, weak = sections.filter(item => item.vitality < 40).length, mid = Math.max(0, sections.length - strong - weak);
   const bars = sections.length ? stackedBar([{ label: 'Vive', value: strong, color: '#6FAE8A' }, { label: 'In affanno', value: mid, color: '#C4A66A' }, { label: 'Spenta', value: weak, color: '#C4574A' }], { label: 'Vitalità delle sezioni', height: 16, unit: '' }) : '';
-  return `${band('segreteria', '3', 'Segreteria e incarichi', 'chi guida le funzioni del partito')}
+  return `${band('segreteria', '4', 'Segreteria e incarichi', 'chi guida le funzioni del partito')}
     <div class="org-staff"><div class="org-staff-kpis"><div><small>INCARICHI COPERTI</small><strong>${filled}/${PEOPLE_POSITIONS.length}</strong></div><div><small>COMPATIBILITÀ MEDIA</small><strong>${avg ?? '—'}</strong></div><div><small>SEZIONI VIVE</small><strong>${strong}/${sections.length}</strong></div></div>
       <ul class="pl-positions org-posts">${posts}</ul>${bars ? `<div class="org-staff-sections"><h4>Come stanno le sezioni</h4>${bars}</div>` : ''}
       <button type="button" class="secondary-button" data-nav="persone">Nomina o cambia i titolari in Persone e liste</button></div>`;

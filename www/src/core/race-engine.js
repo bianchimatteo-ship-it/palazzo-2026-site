@@ -4,11 +4,11 @@
 // Pure functions on plain data: the store gives them the calendar, the people and the state of the game, and keeps what they return.
 // Everything made here is simulation: the territories and the dates come from the real calendar of the votes, the candidates and the results are
 // simulated (a real politician stays real, his candidacy is not); a new figure is a person of the simulation, never a real one.
-import { identityOf, isPlaceholderName } from './identity.js?v=20261215-8';
-import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261215-8';
-import { RACE_LEVELS, RACE_ROLES, RACE_RULES } from '../data/simulation/race-rules.js?v=20261215-8';
-import { advanceDays, nextMunicipalVote, nextProvincialVote, nextRegionalVote } from './time.js?v=20261215-8';
-import { advanceCampaign, campaignObservatory, createCampaign, decideCampaignEvent, performCampaignActivity, setExpectation } from './campaign-engine.js?v=20261215-8';
+import { identityOf, isPlaceholderName } from './identity.js?v=20261215-9';
+import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261215-9';
+import { RACE_LEVELS, RACE_ROLES, RACE_RULES } from '../data/simulation/race-rules.js?v=20261215-9';
+import { advanceDays, nextMunicipalVote, nextProvincialVote, nextRegionalVote } from './time.js?v=20261215-9';
+import { advanceCampaign, campaignObservatory, createCampaign, decideCampaignEvent, performCampaignActivity, setExpectation } from './campaign-engine.js?v=20261215-9';
 
 const SIM = 'simulation';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -255,7 +255,7 @@ export function internalEffect(profile, { won = false, mandate = false } = {}) {
 //   cadres: [{ id, label, region, municipality?, provinceCode?, committeeStrength }]   the local leaders of the party (staff)
 //   politicians: [{ id, label, region, source }]   people the game already knows of the party: the real parliamentarians of its groups and the figures of the simulation
 //   simulation: a new person of the simulation, made for the race
-export function candidateOptions({ race, items = [], today, player = null, cadres = [], politicians = [], homeVotes = [], from = {}, committee = 0, standing = null, playerStats = null, training = 0, party = null } = {}) {
+export function candidateOptions({ race, items = [], today, player = null, cadres = [], politicians = [], homeVotes = [], from = {}, committee = 0, standing = null, playerStats = null, training = 0, party = null, lapsesOf = null } = {}) {
   const busy = personId => personBusy(items, race, personId);
   const strength = typeof committee === 'function' ? committee(race) : committee;
   const rooted = person => rootingOf({ race, from: person, committee: strength, standing: person.isPlayer ? standing : null });
@@ -265,7 +265,7 @@ export function candidateOptions({ race, items = [], today, player = null, cadre
     out.player = { kind: 'player', id: player.id, label: player.label, source: 'user', rooting: rooted({ ...from, isPlayer: true }), available: !player.block && !spacing, reason: spacing ?? player.block ?? null };
   }
   out.cadres = cadres.filter(item => item.id && item.status !== 'uscito' && !item.player).map(item => ({ kind: 'cadre', id: item.id, personId: item.personId ?? null, personName: item.personName ?? null, label: item.label, source: 'simulation', region: item.region ?? null, municipality: item.municipality ?? null, municipalityCode: item.municipalityCode ?? null, provinceCode: item.provinceCode ?? null, rooting: rooted(item), available: !busy(item.personId ?? item.id), reason: busy(item.personId ?? item.id) }));
-  const known = politicians.filter(item => item.id).map(item => ({ kind: 'politician', id: item.id, label: item.label, source: item.source ?? 'real', region: item.region ?? null, rooting: rooted(item), available: !busy(item.id), reason: busy(item.id) }));
+  const known = politicians.filter(item => item.id).map(item => ({ kind: 'politician', id: item.id, label: item.label, source: item.source ?? 'real', region: item.region ?? null, rooting: rooted(item), available: !busy(item.id), reason: busy(item.id), notes: lapsesOf ? lapsesOf(item, race) : [] }));
   const ranked = known.sort((a, b) => b.rooting.points - a.rooting.points || String(a.label).localeCompare(String(b.label), 'it'));
   const top = ranked.slice(0, RACE_RULES.maxPoliticians);
   const chosen = race.candidacy?.kind === 'politician' ? ranked.find(item => item.id === race.candidacy.personId) : null;

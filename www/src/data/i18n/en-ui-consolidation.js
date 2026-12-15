@@ -1,6 +1,16 @@
 // English phrase book of the sixth cycle (Final Consolidation): the rewarded videos that never get lost, the territorial promises in the registry, the wizard (date, scenario head,
 // footer), the coup in the monarchies, the people of the scenes and of the ceremonies, the new headwear and ceremonial outfits of the avatar. [Italian as shown, English]; `#` a number, `{}` a free part.
 export const PHRASES = [
+  // ---- sesto giro: Home (attività consigliate, categorie, rapporto), multiplayer ----
+  ["Attività consigliate", "Recommended activities"], ["Consigliate adesso", "Recommended now"], ["le # che rendono di più con i giorni che hai", "the # that pay off most with the days you have"],
+  ["Catalogo completo delle attività", "Full catalogue of activities"], ["# attività in # categorie", "# activities in # categories"], ["# disponibili su #", "# available out of #"], ["# con rischio alto", "# with a high risk"],
+  ["Incontri e presenza sul territorio", "Meetings and presence on the ground"], ["Interviste, social e presenza pubblica", "Interviews, social media and public presence"], ["Organizzazione, quadri e tesseramento", "Organisation, cadres and membership"],
+  ["Lavoro in Aula e nelle commissioni", "Work in the Chamber and in committees"], ["Alleati, contatti e rapporti", "Allies, contacts and relations"], ["Fondi e raccolte", "Funds and fundraising"], ["Preparazione delle campagne", "Campaign preparation"],
+  ["Popolarità e radicamento locale", "Popularity and local roots"], ["Notorietà e consenso", "Name recognition and support"], ["Un partito più forte e unito", "A stronger, more united party"], ["Influenza e leggi", "Influence and laws"],
+  ["Rapporti e sostegni", "Relations and support"], ["Risorse per agire", "Resources to act"], ["Arrivare pronti al voto", "Arriving ready for the vote"],
+  ["RAPPORTO DELLA SETTIMANA", "WEEKLY REPORT"], ["Perché, decisioni, gruppi e territori", "Why, decisions, groups and territories"], ["# voci", "# items"],
+  ["Spinta principale in positivo: {}.", "Main push, positive: {1}."], ["Spinta principale in negativo: {}.", "Main push, negative: {1}."], ["Nessuna spinta rilevante nelle ultime settimane.", "No relevant push in the last weeks."],
+  ["Partito contro partito: sfida un amico o l’AI", "Head-to-head: challenge a friend or the computer"],
   // ---- avatar: headwear and ceremonial outfits ----
   ["Copricapi e corone", "Headwear and crowns"], ["Nessun copricapo", "No headwear"], ["Coppola", "Flat cap"], ["Berretto di lana", "Wool beanie"], ["Borsalino", "Fedora"],
   ["Cilindro da cerimonia", "Ceremonial top hat"], ["Cappellino da cerimonia", "Ceremonial pillbox hat"], ["Berretto da ufficiale", "Officer’s peaked cap"], ["Basco militare", "Military beret"],

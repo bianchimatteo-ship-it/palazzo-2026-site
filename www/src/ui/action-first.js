@@ -3,10 +3,10 @@
 // something useful (the trend of the party, the calendar of the votes, the bills by phase, the promises of the Government, the money, the services of the region, the tone of
 // the press). The heroes stay as they are. Every chart is an SVG with its own width and height (it reads well even without the stylesheet) and a text for screen readers.
 // Identity: anthracite, dark green, gold, a thread of tricolour. Nothing here computes the game: it reads the state.
-import { esc } from './charts.js?v=20261215-8';
-import { INDICATORS } from '../data/simulation/society-rules.js?v=20261215-8';
-import { formAllows } from '../core/game-modes.js?v=20261215-8';
-import { promisesOf } from '../core/program-engine.js?v=20261215-8';
+import { esc } from './charts.js?v=20261215-9';
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261215-9';
+import { formAllows } from '../core/game-modes.js?v=20261215-9';
+import { promisesOf } from '../core/program-engine.js?v=20261215-9';
 
 // the tracks and the baseline are structure (class grid / data-no-contrast: not marks for check-chart-contrast); the bars, the line, the dial and the points are the marks
 const GOLD = '#C4A66A', GREEN = '#3f7a5a', RED = '#c0584c', INK = '#b9beb8', GRID = '#2b302d';
@@ -64,10 +64,6 @@ export function actionFirstModel(state, pageId, { campaign = false } = {}) {
     const rows = [{ l: 'Mantenute', v: kept, c: GREEN }, { l: 'In corso', v: Math.max(0, running - late), c: GOLD }, { l: 'In ritardo', v: late, c: RED }, { l: 'Non mantenute', v: failed, c: RED }];
     return { title: 'Il Governo, adesso', actions: [go('attuazione', 'Spingi le leggi del tuo Governo', 'ministeri, risorse, risultati'), go('diplomazia', 'Bruxelles: fondi, direttive, procedure', 'tranche e infrazioni'), go('finanze', 'Guarda i conti', 'deficit e spread')], chart: promises.length ? bars(rows, { label: `Promesse del programma (${promises.length})`, max: Math.max(1, ...rows.map(r => r.v)) }) : '<p class="af-empty">Nessuna promessa di programma da verificare.</p>' };
   }
-  if (pageId === 'finanze') {
-    const pf = state.society?.publicFinance ?? {}, res = state.game.resources ?? {};
-    return { title: 'Le risorse, adesso', actions: [go('ricompense', 'Ricompense e sblocchi', 'cosa hai guadagnato'), go('diplomazia', 'Fondi europei', 'tranche e condizioni'), go('vita', 'Vita personale e costi', 'il tempo e il denaro di casa')], chart: bars([{ l: 'Capitale politico', v: res.politicalCapital ?? 0, c: GOLD }, { l: 'Margine di bilancio', v: pf.headroom ?? 0, c: GREEN }, { l: 'Spread (scala 0–500)', v: Math.min(100, (pf.spread ?? 0) / 5), d: `${fmt(pf.spread ?? 0)} pb`, c: (pf.spread ?? 0) > 250 ? RED : '#8fb0bb' }], { label: `Fondi ${new Intl.NumberFormat('it-IT').format(res.funds ?? 0)} € · capitale, margine dei conti, spread`, max: 100 }) };
-  }
   if (pageId === 'risultati') {
     const region = state.game.place?.region, ind = region ? state.society?.regions?.[region]?.indicators : null;
     const rows = ind ? Object.entries(ind).sort((a, b) => a[1] - b[1]).slice(0, 6).map(([id, v]) => ({ l: INDICATORS.find(item => item.id === id)?.label ?? id, v })) : [];
@@ -79,7 +75,7 @@ export function actionFirstModel(state, pageId, { campaign = false } = {}) {
   }
   return null;
 }
-export const ACTION_FIRST_PAGES = Object.freeze(['partito', 'elezioni', 'parlamento', 'governo', 'finanze', 'risultati', 'notizie']);
+export const ACTION_FIRST_PAGES = Object.freeze(['partito', 'elezioni', 'parlamento', 'governo', 'risultati', 'notizie']);
 export function renderActionFirst(state, pageId) {
   const model = ACTION_FIRST_PAGES.includes(pageId) ? actionFirstModel(state, pageId) : null;
   if (!model) return '';

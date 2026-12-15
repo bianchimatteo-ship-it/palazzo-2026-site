@@ -225,8 +225,8 @@ try {
     const app = await readFile(new URL('../src/ui/app.js', import.meta.url), 'utf8'), offer = await readFile(new URL('../src/ui/funds-ad.js', import.meta.url), 'utf8');
     const polls = await readFile(new URL('../src/ui/polls-mode.js', import.meta.url), 'utf8'), page = await readFile(new URL('../src/ui/rewards-page.js', import.meta.url), 'utf8');
     assert.match(app, /closest\('\[data-reward-video\]'\)\)\s*\{[\s\S]{0,400}ads\.watch\('sondaggi'\)/, 'Pulsante del bonus sondaggi → tipo «sondaggi».');
-    assert.match(app, /closest\('\[data-funds-ad\]'\)\) \{ rewardsApi\?\.funds\(\)\.then\(f => f\?\.watch\(\)\)/, 'Pulsante dei fondi → offerta dei fondi.');
-    assert.match(offer, /rewarded\.watch\('fondi'\)/, 'L’offerta dei fondi chiede il tipo «fondi».');
+    assert.match(app, /closest\('\[data-funds-ad\]'\)\) \{ rewardsApi\?\.funds\(\)\.then\(f => f\?\.watch\(event\.target\.closest\('\[data-reward-kind\]'\)\?\.dataset\.rewardKind \|\| 'fondi'\)\)/, 'Pulsante dei fondi → offerta dei fondi (senza tipo: fondi personali).');
+    assert.match(offer, /async watch\(kind = 'fondi'\)/, 'Senza tipo, l’offerta chiede «fondi».'); assert.match(offer, /rewarded\.watch\(kind\)/, 'L’offerta passa il tipo scelto dal pulsante.');
     assert.equal((app.match(/\.watch\(/g) ?? []).length, 2, 'Nell’app solo due avvii di video: uno per tipo.');
     for (const [name, text] of [['polls-mode.js', polls], ['rewards-page.js', page]]) assert.ok(text.includes('data-reward-video') && !/data-reward-video[^>]*data-funds-ad|data-funds-ad[^>]*data-reward-video/.test(text), `${name}: il pulsante del bonus sondaggi non porta l’attributo dei fondi.`);
     assert.ok(!/data-reward-video/.test(offer), 'L’offerta dei fondi non usa il pulsante del bonus sondaggi.');

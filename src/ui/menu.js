@@ -4,23 +4,23 @@ const NOT_KNOWN = 'Non lo so: nel gioco non trovo una funzione che risponda a qu
 const NOT_KNOWN_EN = 'I do not know: I cannot find a feature in the game that answers this. Try other words (candidacy, alliance, promise, staff, polls, laws, referendum…) or open the manual below.';
 const CLARIFY = 'Non ho capito bene: intendevi una di queste funzioni?', CLARIFY_EN = 'I did not quite get that: did you mean one of these?';
 const AMBIGUOUS = 'La domanda può riguardare due funzioni: ecco entrambe.', AMBIGUOUS_EN = 'The question can be about two features: here are both.';
-import { renderTutorialInvite } from './tutorial.js?v=20261215-8';
-import { pageAvailability } from '../core/mode-matrix.js?v=20261215-8';
-import { activeSeason } from '../core/season.js?v=20261215-8';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261215-8';
-import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261215-8';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261215-8';
-import { formatDate } from '../core/time.js?v=20261215-8';
-import { illustration } from './illustrations.js?v=20261215-8';
-import { glyph } from './visuals.js?v=20261215-8';
-import { avatarSvg } from './avatar-svg.js?v=20261215-8';
-import { identityMark, identityVars } from './party-identity.js?v=20261215-8';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261215-8';
-import { hallView } from './hall-view.js?v=20261215-8';
-import { renderLogoCatalog } from './logo-catalog.js?v=20261215-8';
-import { esc, signed } from './charts.js?v=20261215-8';
-import { renderWeeklyPaper } from './weekly-paper.js?v=20261215-8';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261215-8';
+import { renderTutorialInvite } from './tutorial.js?v=20261215-9';
+import { pageAvailability } from '../core/mode-matrix.js?v=20261215-9';
+import { activeSeason } from '../core/season.js?v=20261215-9';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261215-9';
+import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261215-9';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261215-9';
+import { formatDate } from '../core/time.js?v=20261215-9';
+import { illustration } from './illustrations.js?v=20261215-9';
+import { glyph } from './visuals.js?v=20261215-9';
+import { avatarSvg } from './avatar-svg.js?v=20261215-9';
+import { identityMark, identityVars } from './party-identity.js?v=20261215-9';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261215-9';
+import { hallView } from './hall-view.js?v=20261215-9';
+import { renderLogoCatalog } from './logo-catalog.js?v=20261215-9';
+import { esc, signed } from './charts.js?v=20261215-9';
+import { renderWeeklyPaper } from './weekly-paper.js?v=20261215-9';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261215-9';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -30,7 +30,8 @@ const MENU_GROUPS = [
     ['carica', 'book', 'Carica partita', 'Slot, file esportati e importati'],
     ['hall', 'crown', 'Hall of Fame', 'Le carriere concluse e la loro eredità'],
     ['loghi', 'flag', 'Loghi dei partiti', 'Il tuo catalogo personale, sul dispositivo'],
-    ['account', 'users', 'Account e salvataggi online', 'Ritrova le carriere su ogni dispositivo']
+    ['account', 'users', 'Account e salvataggi online', 'Ritrova le carriere su ogni dispositivo'],
+    ['multiplayer', 'users', 'Multiplayer', 'Partito contro partito: sfida un amico o l’AI']
   ]],
   ['Aiuto e opzioni', [
     ['guida', 'target', 'Come giocare', 'Obiettivo, tempo, decisioni, elezioni'],
@@ -346,7 +347,7 @@ export function settingsView(settings, { error = '', account = null, adsPrivacy 
 
 // Everything the main menu opens (saves, Hall of Fame, account, guide, settings, the first-run steps) is a dialog over the homepage, never a panel added under it. It closes with the
 // close button, «Annulla», Escape or a click on the backdrop (app.js); nothing behind it can be reached while it is open.
-const POPUP_TITLES = { carica: 'Carica partita', hall: 'Hall of Fame', loghi: 'Loghi dei partiti', account: 'Account e salvataggi online', guida: 'Come giocare', impostazioni: 'Impostazioni', benvenuto: 'Benvenuto', tour: 'Primo avvio' };
+const POPUP_TITLES = { carica: 'Carica partita', hall: 'Hall of Fame', multiplayer: 'Multiplayer', loghi: 'Loghi dei partiti', account: 'Account e salvataggi online', guida: 'Come giocare', impostazioni: 'Impostazioni', benvenuto: 'Benvenuto', tour: 'Primo avvio' };
 function menuPopup(view, content) {
   const title = POPUP_TITLES[view] ?? 'POLITICANDO 2026';
   return `<div class="modal-backdrop report-backdrop menu-popup-backdrop" data-menu-close data-menu-popup="${esc(view)}"><section class="report-modal menu-popup" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -381,7 +382,7 @@ export function renderMainMenu(menu, context) {
   const home = `<span class="section-kicker">POLITICANDO 2026</span><h2>La politica italiana, settimana dopo settimana</h2><p class="section-subtitle">Un gestionale di carriera in un mondo politico vivo: partiti, parlamentari, governo e leggi reali; tutto ciò che accade in partita è simulazione dichiarata.</p>
     ${facts.length ? `<div class="menu-facts">${facts.map(([value, label]) => `<div><strong>${esc(value)}</strong><span>${esc(label)}</span></div>`).join('')}</div>` : ''}
     <ul class="menu-points"><li>${glyph('clock', 18)}<span><strong>Una settimana alla volta</strong> sei giorni da spendere, poi il mondo va avanti.</span></li><li>${glyph('route', 18)}<span><strong>Sei percorsi</strong> ${esc(Object.values(CAREER_LEVELS).map(level => level.shortLabel).join(', '))}.</span></li><li>${glyph('flag', 18)}<span><strong>Il tuo partito</strong> uno reale, uno fondato da te o nessuno: il gioco ne prende logo e colori.</span></li><li>${glyph('shield', 18)}<span><strong>Reale e simulato, sempre distinti</strong> i dati istituzionali sono verificati, il resto è dichiarato simulazione.</span></li></ul>`;
-  const side = menu.view === 'benvenuto' ? welcomeView(context.account, menu) : menu.view === 'tour' ? tourView(menu.tourStep) : menu.view === 'carica' ? loadView(context) : menu.view === 'account' ? accountView(context.account) : menu.view === 'guida' ? guideView(menu, context) : menu.view === 'hall' ? hallView(context.hall, { identityOf: context.hallIdentity }) : menu.view === 'loghi' ? renderLogoCatalog(context.logos ?? {}) : menu.view === 'impostazioni' ? settingsView(settings, context) : home;
+  const side = menu.view === 'benvenuto' ? welcomeView(context.account, menu) : menu.view === 'tour' ? tourView(menu.tourStep) : menu.view === 'carica' ? loadView(context) : menu.view === 'account' ? accountView(context.account) : menu.view === 'guida' ? guideView(menu, context) : menu.view === 'hall' ? hallView(context.hall, { identityOf: context.hallIdentity }) : menu.view === 'loghi' ? renderLogoCatalog(context.logos ?? {}) : menu.view === 'multiplayer' ? '<politicando-multiplayer></politicando-multiplayer>' : menu.view === 'impostazioni' ? settingsView(settings, context) : home;
   const popup = menu.view !== 'home' ? menuPopup(menu.view, side) : '';
   const group = ([title, items]) => `<nav class="menu-group" aria-label="${esc(title)}"><h2 class="menu-group-title">${esc(title)}</h2><div class="menu-list">${items.map(([id, icon, label, detail]) => `<button class="menu-item ${menu.view === id ? 'active' : ''}" data-menu="${id}">${glyph(icon, 18)}<span><strong>${esc(label)}</strong><small>${esc(detail)}</small></span></button>`).join('')}</div></nav>`;
   return `<div class="main-menu ${hasCareer ? 'has-career' : ''}">

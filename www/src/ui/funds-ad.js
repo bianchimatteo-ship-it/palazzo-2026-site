@@ -4,7 +4,8 @@
 //   · Credited only on the SDK's own completion (onRewardedVideoFinished, in the native bridge), after the Worker has booked the completion id once for the account (or the device of a guest) — an id
 //     booked as a poll bonus is refused here and the other way round; never on a close, a failure, a timeout or a missing answer. 1.000 € to the personal funds of the career, never to the party's treasury.
 //   · No daily limit, no total limit, no cooldown of the game: one video at a time (the shared busy guard and the native one), as many as the ad network gives.
-import { esc } from './sections-kit.js?v=20261215-8';
+import { esc } from './sections-kit.js?v=20261215-9';
+import { adExtraState, AD_TREASURY, AD_PREP } from '../data/simulation/funds-ad-rules.js?v=20261215-9';
 
 export const FUNDS_MESSAGES = Object.freeze({
   completed: 'Video completato: 1.000 € accreditati ai tuoi fondi personali.',
@@ -14,6 +15,11 @@ export const FUNDS_MESSAGES = Object.freeze({
   duplicate: 'Questo video era già stato accreditato: nessun doppio accredito.',
   busy: 'Un video è già in corso.',
   career: 'Apri una carriera per ricevere i fondi.'
+});
+// The messages of the two newer rewards (the treasury of the party, the electoral preparation).
+export const EXTRA_MESSAGES = Object.freeze({
+  tesoreria: { completed: 'Video completato: 1.200 € accreditati alla tesoreria del partito.', limite: 'Hai già preso i 3 video di oggi per la tesoreria: tornano domani.', 'non-applicabile': 'La tesoreria del partito non è disponibile: serve un partito.' },
+  preparazione: { completed: 'Video completato: +4 di preparazione elettorale.', limite: 'Hai già preso i 3 video di oggi per la preparazione: tornano domani.', 'non-applicabile': 'La preparazione elettorale è già al massimo.' }
 });
 // The states the ways in show: ready, loading (no video yet), off (not this platform or ads not active), watching (a video of either reward is on screen).
 export const FUNDS_STATES = Object.freeze({
@@ -36,6 +42,21 @@ export function fundsOffer(where = 'card') {
   return `<div class="funds-ad" data-funds-offer="${esc(where)}" data-funds-state="${esc(status.code)}"><div class="funds-ad-copy">${where === 'ricompense' ? '' : '<strong>1.000 € di fondi personali</strong>'}<small>Guarda un video pubblicitario e ricevi 1.000 € nella tua carriera</small></div><span class="badge badge-${status.available ? 'good' : 'neutral'}" data-funds-label>${esc(status.label)}</span><button type="button" class="primary-button" data-funds-ad="${esc(where)}" ${status.available ? '' : 'disabled aria-disabled="true"'}>GUARDA IL VIDEO</button>${status.last ? `<small class="funds-ad-last" role="status">${esc(status.last.message)}</small>` : ''}</div>`;
 }
 
+// The offers of the treasury and of the preparation: what they give, how many a day, and when they are available again. `game` is the career in the store; the Worker enforces the same limits.
+const EXTRA_COPY = {
+  tesoreria: { title: `${AD_TREASURY.amount.toLocaleString('it-IT')} € alla tesoreria del partito`, text: `Guarda un video: ${AD_TREASURY.amount.toLocaleString('it-IT')} € vanno alla cassa del partito (non ai tuoi fondi), fino a ${AD_TREASURY.dailyMax} al giorno`, why: { 'senza-partito': 'Serve un partito con una tesoreria', limite: 'Limite di oggi raggiunto: disponibile di nuovo domani' } },
+  preparazione: { title: `+${AD_PREP.amount} preparazione elettorale`, text: `Guarda un video: +${AD_PREP.amount} di preparazione per le campagne (massimo 100), fino a ${AD_PREP.dailyMax} al giorno`, why: { 'al-massimo': 'Preparazione già al massimo', limite: 'Limite di oggi raggiunto: disponibile di nuovo domani' } }
+};
+export function rewardOffer(kind, where, game) {
+  if (kind === 'fondi') return fundsOffer(where);
+  const status = fundsStatus(), copy = EXTRA_COPY[kind];
+  if (!status || status.code === 'not-configured' || !copy) return '';
+  const rule = adExtraState(game, kind);
+  const label = !rule.ok && copy.why[rule.reason] ? copy.why[rule.reason] : status.label;
+  const available = status.available && rule.ok;
+  return `<div class="funds-ad is-${esc(kind)}" data-funds-offer="${esc(where)}" data-reward-offer="${esc(kind)}" data-funds-state="${esc(rule.ok ? status.code : rule.reason)}"><div class="funds-ad-copy"><strong>${esc(copy.title)}</strong><small>${esc(copy.text)}</small><small>Oggi: ${rule.used} di ${rule.max}</small></div><span class="badge badge-${available ? 'good' : 'neutral'}" data-funds-label>${esc(label)}</span><button type="button" class="primary-button" data-funds-ad="${esc(where)}" data-reward-kind="${esc(kind)}" ${available ? '' : 'disabled aria-disabled="true"'}>GUARDA IL VIDEO</button>${status.last?.kind === kind ? `<small class="funds-ad-last" role="status">${esc(status.last.message)}</small>` : ''}</div>`;
+}
+
 // `rewarded`: the one rewarded service of the session (createRewardedAds of rewards-service.js), shared with the poll bonus.
 export function createFundsAds({ store, rewarded, onChange = () => {} }) {
   let state = { code: 'checking' }, last = null;
@@ -50,14 +71,16 @@ export function createFundsAds({ store, rewarded, onChange = () => {} }) {
       onChange(); return service.status();
     },
     // Shows one video for the personal funds; resolves with { status, message }. Several in a row are fine: each completed video is 1.000 €.
-    async watch() {
+    async watch(kind = 'fondi') {
       if (watching()) return { status: 'busy', message: FUNDS_MESSAGES.busy };
       if (!store.getState().game || !store.getState().career?.id) return { status: 'career', message: FUNDS_MESSAGES.career };
-      const pending = rewarded.watch('fondi');
+      const pending = rewarded.watch(kind);
       onChange();   // the busy state is taken at once: every way in shows «Video in corso…»
       let out;
       try { out = await pending; } catch { out = { status: 'failed' }; }
-      last = { status: out.status, message: FUNDS_MESSAGES[out.status] ?? FUNDS_MESSAGES.failed, at: Date.now() };
+      const extra = EXTRA_MESSAGES[kind];
+      const message = extra ? (out.status === 'completed' ? extra.completed : out.reason && extra[out.reason] ? extra[out.reason] : FUNDS_MESSAGES[out.status] ?? FUNDS_MESSAGES.failed) : FUNDS_MESSAGES[out.status] ?? FUNDS_MESSAGES.failed;
+      last = { status: out.status, kind, message, at: Date.now() };
       await service.refresh();
       return last;
     }

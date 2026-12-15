@@ -1,11 +1,11 @@
 // «Ricompense»: the daily reward, the time played, the rewarded videos and what was received. A video says what it gives and when: +points on the next national polls (three of them, one a week),
 // counted only when really added; a video waiting (no party yet, no room on the poll) says so. Where the points come from is not told (no donors anywhere in the game).
-import { AD_REWARD, COMMUNITY_PLATFORM, DAILY_REWARD, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261215-8';
-import { t } from '../core/i18n.js?v=20261215-8';
-import { glyph } from './visuals.js?v=20261215-8';
-import { esc } from './charts.js?v=20261215-8';
-import { fundsOffer } from './funds-ad.js?v=20261215-8';
-import { adExpiredView, adTransfersView } from '../core/world-engine.js?v=20261215-8';
+import { AD_REWARD, COMMUNITY_PLATFORM, DAILY_REWARD, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261215-9';
+import { t } from '../core/i18n.js?v=20261215-9';
+import { glyph } from './visuals.js?v=20261215-9';
+import { esc } from './charts.js?v=20261215-9';
+import { fundsOffer } from './funds-ad.js?v=20261215-9';
+import { adExpiredView, adTransfersView } from '../core/world-engine.js?v=20261215-9';
 // euros with the thousands point also for four digits (toLocaleString('it-IT') writes 1500): the amounts here are 500 and 1.500
 const euro = value => `${String(Math.round(Number(value) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
 
@@ -18,9 +18,9 @@ const DAILY_STATE = {
 const COMMUNITY_STATE = {
   idle: ['Da riscuotere', 'warn'], visited: ['Pronta da riscuotere', 'warn'], claiming: ['In attesa di conferma', 'warn'], pending: ['In attesa di conferma', 'warn'], owed: ['In attesa di accredito', 'warn'], claimed: ['Riscossa', 'good'], 'claimed-elsewhere': ['Già riscossa da questo account', 'good']
 };
-const KIND_LABEL = { giornaliera: 'Ricompensa giornaliera', capitale: 'Tempo di gioco · 30 minuti', preparazione: 'Tempo di gioco · 60 minuti', video: 'Video premiato', community: 'Community Instagram' };
-const KIND_TONE = { giornaliera: 'gold', capitale: 'blue', preparazione: 'blue', video: 'violet', community: 'rose' };
-const isFunds = entry => entry.resource === 'Fondi personali';
+const KIND_LABEL = { 'video-fondi': 'Video premiato · fondi personali', 'video-tesoreria': 'Video premiato · tesoreria del partito', 'video-preparazione': 'Video premiato · preparazione elettorale', 'acquisto-fondi': 'Acquisto · fondi personali', giornaliera: 'Ricompensa giornaliera', capitale: 'Tempo di gioco · 30 minuti', preparazione: 'Tempo di gioco · 60 minuti', video: 'Video premiato', community: 'Community Instagram' };
+const KIND_TONE = { 'video-fondi': 'violet', 'video-tesoreria': 'violet', 'video-preparazione': 'violet', giornaliera: 'gold', capitale: 'blue', preparazione: 'blue', video: 'violet', community: 'rose' };
+const isFunds = entry => entry.resource === 'Fondi personali' || entry.resource === 'Tesoreria del partito';
 const points = value => String(Number(value)).replace('.', ',');
 const amountText = entry => entry.kind === 'video' ? `+${points(entry.amount ?? AD_REWARD.points)} punti` : entry.amount ? `+${isFunds(entry) ? euro(entry.amount) : entry.amount}` : '0 (già al massimo)';
 const bar = (fraction, key, label) => `<div class="reward-bar" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(fraction * 100)}" data-reward-bar="${key}"><i style="width:${Math.max(0, Math.min(100, fraction * 100)).toFixed(1)}%"></i></div>`;

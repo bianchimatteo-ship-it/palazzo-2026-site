@@ -1,24 +1,25 @@
 // The electoral centre: next vote, calendar, context, candidacy, campaign, polls and rivals, results and history.
-import { renderProgram } from './program-view.js?v=20261215-8';
-import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261215-8';
-import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261215-8';
-import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261215-8';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261215-8';
-import { formatDate } from '../core/time.js?v=20261215-8';
-import { PROFILE_LABELS } from '../core/race-engine.js?v=20261215-8';
-import { societyMood } from '../core/society-engine.js?v=20261215-8';
-import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261215-8';
-import { politicalPhase } from './game-mode.js?v=20261215-8';
-import { lineChart, SERIES } from './charts.js?v=20261215-8';
-import { glyph } from './visuals.js?v=20261215-8';
-import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel } from './sections-kit.js?v=20261215-8';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261215-8';
-import { renderNationalView } from './national-view.js?v=20261215-8';
-import { renderQuirinale } from './presidency-view.js?v=20261215-8';
-import { renderCampaignObservatory } from './observatory-view.js?v=20261215-8';
-import { renderActionFirst } from './action-first.js?v=20261215-8';
-import { donut } from './chart-kit.js?v=20261215-8';
-import { FORMS, formAllows, formOf } from '../core/game-modes.js?v=20261215-8';
+import { renderProgram } from './program-view.js?v=20261215-9';
+import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261215-9';
+import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261215-9';
+import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261215-9';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261215-9';
+import { formatDate } from '../core/time.js?v=20261215-9';
+import { PROFILE_LABELS } from '../core/race-engine.js?v=20261215-9';
+import { societyMood } from '../core/society-engine.js?v=20261215-9';
+import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261215-9';
+import { rewardOffer } from './funds-ad.js?v=20261215-9';
+import { politicalPhase } from './game-mode.js?v=20261215-9';
+import { lineChart, SERIES } from './charts.js?v=20261215-9';
+import { glyph } from './visuals.js?v=20261215-9';
+import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel } from './sections-kit.js?v=20261215-9';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261215-9';
+import { renderNationalView } from './national-view.js?v=20261215-9';
+import { renderQuirinale } from './presidency-view.js?v=20261215-9';
+import { renderCampaignObservatory } from './observatory-view.js?v=20261215-9';
+import { renderActionFirst } from './action-first.js?v=20261215-9';
+import { donut } from './chart-kit.js?v=20261215-9';
+import { FORMS, formAllows, formOf } from '../core/game-modes.js?v=20261215-9';
 export { renderElectionReport };
 
 export const ELECTION_TABS = Object.freeze([['panoramica', 'Panoramica'], ['nazionali', 'Nazionali'], ['quirinale', 'Quirinale'], ['candidatura', 'Candidatura'], ['campagna', 'Campagna'], ['programma', 'Programma'], ['avversari', 'Sondaggi e avversari'], ['risultati', 'Risultati'], ['storico', 'Storico']]);
@@ -183,7 +184,7 @@ function candidateCard(race, option, current) {
     <span class="eh-cand-head"><span class="eh-cand-avatar" aria-hidden="true">${esc(initials(option.label))}</span><span class="eh-cand-name"><strong>${esc(option.label)}</strong><small>${esc(KIND_LABELS[option.kind] ?? '')}${option.region ? ` · ${esc(option.region)}` : ''}</small></span><span class="eh-cand-fit tone-${fitTone(profile.fit)}" title="Idoneità per questa corsa (valore simulato)"><b>${profile.fit}</b><small>idoneità</small></span></span>
     <ul class="eh-cand-stats">${CARD_FIELDS.map(stat).join('')}</ul>
     <span class="eh-cand-tags">${tags || '<span class="eh-tag">Nessun punto di forza o debolezza marcato</span>'}</span>
-    <span class="eh-cand-foot"><em class="eh-cand-state is-${option.available ? (on ? 'on' : 'ok') : 'off'}">${esc(state)}</em><small>${profile.verified.length ? `Dati verificati: ${esc(profile.verified.join(', '))} · valori simulati` : 'Valori simulati'}</small>${option.available ? '' : `<small class="eh-cand-why">${esc(option.reason ?? '')}</small>`}</span></button></li>`;
+    ${option.notes?.length ? `<span class="eh-cand-notes">${option.notes.map(note => `<small>${esc(note)}</small>`).join('')}</span>` : ''}<span class="eh-cand-foot"><em class="eh-cand-state is-${option.available ? (on ? 'on' : 'ok') : 'off'}">${esc(state)}</em><small>${profile.verified.length ? `Dati verificati: ${esc(profile.verified.join(', '))} · valori simulati` : 'Valori simulati'}</small>${option.available ? '' : `<small class="eh-cand-why">${esc(option.reason ?? '')}</small>`}</span></button></li>`;
 }
 // What the party draws to its roster (popularity, organisation, funds, roots here and the type of vote): a short reading above the cards, nothing invented
 function qualityLine(quality) {
@@ -338,7 +339,7 @@ export function renderElectionsHub(state, { parties = [], logoFor = () => null, 
   // a form of State without free elections (absolute monarchy, dictatorship, junta): the page says it and offers no candidacy (the store refuses it too)
   else if (active === 'candidatura' && !formAllows(formOf(state), 'elections')) body = card({ kicker: 'FORMA DI STATO', title: 'Nessuna elezione libera', body: `<p class="sx-note">Sotto la forma «${esc(FORMS[formOf(state)]?.label ?? formOf(state))}» non si vota per i seggi: il potere si conquista a corte, nell’apparato, nelle piazze o con una transizione. Le candidature torneranno se la forma di Stato cambierà.</p><button type="button" class="secondary-button" data-nav="regime">Vai al Regime</button>` });
   else if (active === 'candidatura') body = candidacy(state, { races: { races: state.races?.items ?? [], archive: state.races?.archive ?? [], raceOptions: races.raceOptions } });
-  else if (active === 'campagna') body = `<div class="eh-campaign">${renderCampaignPage(state, parties, logoFor, campaignPicks)}</div>`;
+  else if (active === 'campagna') body = `<div class="eh-campaign">${rewardOffer('preparazione', 'elezioni', state.game)}${renderCampaignPage(state, parties, logoFor, campaignPicks)}</div>`;
   else if (active === 'programma') body = renderProgram(state, program ?? { promises: [], accord: [], partyAreas: [], credibility: { score: 68, live: 0, kept: 0, broken: 0, cost: 0, room: 20, notes: [] }, suggestion: [], campaign: null });
   else if (active === 'avversari') body = renderCampaignObservatory(state, polls);
   else if (active === 'risultati') body = renderElectionReport(state.career.lastElectionReport, { place: mandatePlace(state, state.career.lastElectionReport) });
