@@ -3,7 +3,7 @@
 // arrive, the ballot travels from the desk to the hand and into the urn. It is made with the Web Animations API on the SVG groups, so that every animation can be paused, resumed or finished at once
 // (skip) and the end of the passage is known. Complete motion plays everything; reduced or off motion (and the system preference) show the final pose at once. A beat already played (saved in the
 // scene: stageSeen) is never played again: a scene resumed shows the poses of the beat and nothing moves again.
-import { CAMERAS, GESTURES, cameraTransform, depthScale, gestureAngles } from './stage-art.js?v=20261215-5';
+import { CAMERAS, GESTURES, cameraTransform, depthScale, gestureAngles } from './stage-art.js?v=20261215-7';
 
 const SPEED = 118;
 const WALK_EASE = 'cubic-bezier(.3,.05,.7,.95)';   // a step starts and ends softly; the actor and what he carries share it            // units of the stage per second when walking
@@ -165,6 +165,12 @@ export function playStage(root, { motion = 'off', seen = false, autoplay = false
   // the crowd: a burst of reaction when it changes
   const crowd = el(root, '.st-crowd');
   if (crowd && before?.crowd && before.crowd !== data.crowd) { crowd.classList.add('is-burst'); later(() => crowd.classList.remove('is-burst'), 1900); }
+  // a reaction shot: when the room breaks into applause or boos the camera gives a short punch-in on the picture, as a director would cut to the reaction (finite, tracked with the ambient motion, cleaned with it)
+  if (cameraGroup && before?.crowd && before.crowd !== data.crowd && (data.crowd === 'cheer' || data.crowd === 'boo')) {
+    const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(cameraGroup.style.transform || '');
+    const sc = m ? Number(m[3]) : 1, cx = m ? (320 - Number(m[1])) / sc : 320, cy = m ? (180 - Number(m[2])) / sc : 180;
+    if (sc > 0) try { state.ambient.push(cameraGroup.animate([{ transform: 'translate(0px,0px) scale(1)' }, { transform: `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px) scale(${data.crowd === 'boo' ? 1.07 : 1.05}) translate(${(-cx).toFixed(1)}px,${(-cy).toFixed(1)}px)`, offset: 0.35 }, { transform: 'translate(0px,0px) scale(1)' }], { duration: 1100, delay: longest, easing: 'ease-in-out', composite: 'add', fill: 'none' })); } catch { /* no Web Animations: no punch-in */ }
+  }
   const finite = state.anims.filter(anim => { const t = anim.effect?.getComputedTiming?.(); return t && Number.isFinite(t.endTime); });
   Promise.all(finite.map(anim => anim.finished.catch(() => 'cancelled'))).then(results => { if (state.key !== key || results.includes('cancelled')) return; finishUp(); });
   if (!finite.length) finishUp();

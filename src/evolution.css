@@ -952,7 +952,7 @@ html[data-ui-motion="full"] svg.sparkline polyline{animation:mu-line-in .7s ease
 html[data-ui-motion="full"] details[open]>:not(summary){animation:mu-open .32s cubic-bezier(.2,.8,.2,1) both}
 @keyframes mu-open{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 /* the answer of an action: a card that has just changed pulses once; the new row of a list slides in */
-html[data-ui-motion="full"] .is-just-done,html[data-ui-motion="full"] .is-new{animation:mu-pulse .7s ease-out both}
+html[data-ui-motion="full"] .is-just-done,html[data-ui-motion="full"] .is-new:not(.night-item){animation:mu-pulse .7s ease-out both}
 @keyframes mu-pulse{0%{transform:scale(.985);box-shadow:0 0 0 0 rgba(196,166,106,.45)}60%{transform:scale(1.006);box-shadow:0 0 0 10px rgba(196,166,106,0)}100%{transform:none;box-shadow:0 0 0 0 rgba(196,166,106,0)}}
 /* numbers and meters settle when a page opens */
 html[data-ui-motion="full"] .page-wrap.is-entering .hqc-resource strong,html[data-ui-motion="full"] .page-wrap.is-entering .pp-dash-kpi b,html[data-ui-motion="full"] .page-wrap.is-entering .sx-kpi strong{animation:mu-num .5s cubic-bezier(.2,.8,.2,1) .12s both}
@@ -1015,3 +1015,11 @@ html[data-ui-motion="full"] .tab-active,html[data-ui-motion="full"] [aria-select
 @keyframes mu-drawer-in{from{transform:translateY(12px)}to{transform:none}}
 @keyframes mu-nudge{40%{transform:translateX(2px)}70%{transform:translateX(-1px)}}
 @media (prefers-reduced-motion:reduce){.modal-backdrop,.profile-modal-backdrop,.report-modal,.profile-modal,.wr-panel,.shop-sheet,.summary-sheet,.hqc-drawer,.aula-live,.scene-take{animation:none!important}}
+.pp-overview{display:grid;gap:14px;margin:0 0 22px;padding:16px;border:1px solid rgba(196,166,106,.18);border-radius:14px;background:linear-gradient(180deg,rgba(29,30,26,.96),rgba(23,25,21,.96))}
+.pp-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}.pp-kpi{display:grid;gap:2px;padding:10px 12px;border-radius:10px;background:var(--panel-3);border-top:2px solid var(--gold)}.pp-kpi small{color:var(--ink-3,#A9AB9C);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.pp-kpi strong{font-size:26px;color:var(--gold-light)}.pp-kpi span{font-size:12.5px;color:var(--ink-2)}
+.pp-overview-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px;align-items:start}.pp-overview-charts figure{margin:0;display:grid;gap:8px;justify-items:center;min-width:0}.pp-overview-charts figcaption{font-weight:700;color:var(--gold-light);font-size:13px}
+.pp-best{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--panel-3);border-left:3px solid var(--gold)}.pp-best>span:first-child{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--gold-light);flex-basis:100%}.pp-best .pp-gauge{flex:1 1 60px;min-width:60px}.pp-best .secondary-button{margin-left:auto;min-height:36px;padding:6px 12px;font-size:13px}
+.org-split{align-items:center;gap:18px 32px;flex-wrap:wrap}.org-split .breakdown{flex:1 1 260px;min-width:0}
+.cp-double{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:center}@media (max-width:820px){.cp-double{grid-template-columns:minmax(0,1fr)}}
+.cp-share{display:flex;justify-content:center;padding:4px 0}
+.pp-overview-charts .kit-stack{width:100%;justify-self:stretch}.pp-overview-charts .kit-bar{width:100%}

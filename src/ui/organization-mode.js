@@ -1,15 +1,15 @@
 // The party as an organisation, and the real parliamentarians the career deals with.
-import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261215-5';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261215-5';
-import { contactStance } from '../core/contacts-engine.js?v=20261215-5';
-import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261215-5';
-import { artTile, glyph } from './visuals.js?v=20261215-5';
-import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261215-5';
-import { donut, stackedBar } from './chart-kit.js?v=20261215-5';
-import { illustration } from './illustrations.js?v=20261215-5';
+import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261215-7';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261215-7';
+import { contactStance } from '../core/contacts-engine.js?v=20261215-7';
+import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261215-7';
+import { artTile, glyph } from './visuals.js?v=20261215-7';
+import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261215-7';
+import { donut, stackedBar } from './chart-kit.js?v=20261215-7';
+import { illustration } from './illustrations.js?v=20261215-7';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { ringRow, ringTone } from './rings.js?v=20261215-5';
-import { esc, euro, levelState, lineChart, meter, num, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261215-5';
+import { ringRow, ringTone } from './rings.js?v=20261215-7';
+import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261215-7';
 
 const TREND_LABELS = { crescita: 'In crescita', calo: 'In calo', stabile: 'Stabile' };
 
@@ -93,7 +93,7 @@ export function renderOrganizationPanel(state) {
     <div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'SEZIONI TERRITORIALI' : 'FEDERAZIONI REGIONALI'}</span></div></div>
     <div class="section-grid">${sections.slice(0, 12).map(section => `<div class="section-tile ${section.region === game.place.region ? 'is-home' : ''}" data-tip="${esc(`${section.label}: ${num(section.members, 0)} iscritti · vitalità ${section.vitality}`)}" tabindex="0"><strong>${esc(section.region)}</strong><small>${num(section.members, 0)} iscritti</small>${meter(section.vitality, section.vitality < 25 ? 'danger' : section.vitality >= 60 ? 'good' : '')}</div>`).join('')}</div>
     ${sections.length > 12 ? `<p class="parliament-note">e altre ${sections.length - 12} federazioni.</p>` : ''}
-    ${sections.length >= 3 ? `<div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'ISCRITTI PER SEZIONE · SIMULAZIONE' : 'ISCRITTI PER FEDERAZIONE · SIMULAZIONE'}</span></div></div><div class="org-split">${donut([...sections.slice(0, 6).map(section => ({ label: section.region ?? section.label, value: section.members })), ...(sections.length > 6 ? [{ label: 'Altre', value: sections.slice(6).reduce((sum, section) => sum + section.members, 0) }] : [])], { size: 170, thickness: 22, label: 'Iscritti per federazione', center: { value: num(org.members, 0), label: 'iscritti' }, unit: '' })}</div>` : ''}
+    ${sections.length >= 3 ? `<div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'ISCRITTI PER SEZIONE · SIMULAZIONE' : 'ISCRITTI PER FEDERAZIONE · SIMULAZIONE'}</span></div></div><div class="org-split">${donut([...sections.slice(0, 6).map(section => ({ label: section.region ?? section.label, value: section.members })), ...(sections.length > 6 ? [{ label: 'Altre', value: sections.slice(6).reduce((sum, section) => sum + section.members, 0) }] : [])], { size: 170, thickness: 22, label: 'Iscritti per federazione', center: { value: num(org.members, 0), label: 'iscritti' }, unit: '' })}${breakdown([...sections].sort((x, y) => y.vitality - x.vitality).slice(0, 8).map(section => ({ label: section.region ?? section.label, value: section.vitality, color: rampColor(section.vitality, 20, 90) })), { max: 100, format: value => `${num(value, 0)}/100` })}</div>` : ''}
     <p class="parliament-note">Iscritti, sezioni, organi, conflitti e tesoreria sono una simulazione di gioco anche quando il partito è reale: non descrivono l’organizzazione effettiva del partito.</p>
   </section>`;
 }

@@ -1,23 +1,23 @@
 // CARRIERA — the path and the progression: four tracks (institutions, party, Parliament, Government), the odds of
 // every next step with the factors that decide them, offices and powers, the timeline and the goals.
-import { careerOverview } from '../core/career-overview.js?v=20261215-5';
-import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261215-5';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261215-5';
-import { careerLevelLabel } from '../data/regions.js?v=20261215-5';
-import { formatDate } from '../core/time.js?v=20261215-5';
-import { startOverview } from '../core/start-engine.js?v=20261215-5';
-import { renderCommitmentAgenda } from './commitments-view.js?v=20261215-5';
-import { commitmentAgenda } from '../core/commitments.js?v=20261215-5';
-import { renderGoals } from './goals-view.js?v=20261215-5';
-import { renderChallenges } from './challenge-view.js?v=20261215-5';
-import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261215-5';
-import { glyph, officeIcon } from './visuals.js?v=20261215-5';
-import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261215-5';
-import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261215-5';
-import { donut, radar } from './chart-kit.js?v=20261215-5';
-import { objectiveProgress } from '../core/career-engine.js?v=20261215-5';
-import { gameContext } from './game-mode.js?v=20261215-5';
-import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261215-5';
+import { careerOverview } from '../core/career-overview.js?v=20261215-7';
+import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261215-7';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261215-7';
+import { careerLevelLabel } from '../data/regions.js?v=20261215-7';
+import { formatDate } from '../core/time.js?v=20261215-7';
+import { startOverview } from '../core/start-engine.js?v=20261215-7';
+import { renderCommitmentAgenda } from './commitments-view.js?v=20261215-7';
+import { commitmentAgenda } from '../core/commitments.js?v=20261215-7';
+import { renderGoals } from './goals-view.js?v=20261215-7';
+import { renderChallenges } from './challenge-view.js?v=20261215-7';
+import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261215-7';
+import { glyph, officeIcon } from './visuals.js?v=20261215-7';
+import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261215-7';
+import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261215-7';
+import { donut, radar } from './chart-kit.js?v=20261215-7';
+import { objectiveProgress } from '../core/career-engine.js?v=20261215-7';
+import { gameContext } from './game-mode.js?v=20261215-7';
+import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261215-7';
 
 export const CAREER_TABS = Object.freeze([['percorso', 'Percorso'], ['progressione', 'Progressione'], ['incarichi', 'Incarichi e poteri'], ['impegni', 'Impegni'], ['cronologia', 'Cronologia'], ['obiettivi', 'Obiettivi']]);
 const STAT_ORDER = ['popularity', 'reputation', 'influence', 'experience', 'notoriety'];
@@ -216,6 +216,22 @@ function officeTimeline(state, player) {
   const rows = offices.slice(-6).map(item => { const a = Date.parse(item.startDate), b = item.endDate ? Date.parse(item.endDate) : now; return `<li><span title="${esc(item.title)}">${esc(item.title)}</span><div class="cp-gantt-track"><i class="${item.endDate ? '' : 'is-now'}" style="left:${((a - t0) / span * 100).toFixed(2)}%;width:${Math.max(2, (b - a) / span * 100).toFixed(2)}%"></i></div></li>`; }).join('');
   return `<ul class="cp-gantt" role="img" aria-label="Durata degli incarichi">${rows}</ul><div class="cp-gantt-axis"><small>${esc(formatDate(offices[0].startDate, { month: 'short', year: 'numeric' }))}</small><small>oggi</small></div>`;
 }
+// Incarichi: the time spent in each kind of office (a ring of days, from the start of each office to its end or today).
+function officeShare(state, player) {
+  const offices = state.dataset.offices.filter(item => item.politicianId === player?.id && item.startDate);
+  const now = Date.parse(state.clock?.currentDate ?? new Date().toISOString().slice(0, 10));
+  const by = new Map();
+  for (const item of offices) { const days = Math.max(1, Math.round(((item.endDate ? Date.parse(item.endDate) : now) - Date.parse(item.startDate)) / 86400000)); const label = String(item.title ?? item.level).replace(/\s*\(.*\)\s*$/, ''); by.set(label, (by.get(label) ?? 0) + days); }
+  const parts = [...by].map(([label, value]) => ({ label, value }));
+  return parts.length ? donut(parts, { size: 150, thickness: 20, unit: ' g', label: 'Giorni passati in ogni tipo di incarico', center: { value: String(parts.length), label: parts.length === 1 ? 'tipo' : 'tipi' } }) : '';
+}
+// Cronologia: the career by kind of milestone.
+function timelineKinds(state) {
+  const by = new Map();
+  for (const item of state.game.timeline ?? []) by.set(item.kind ?? 'altro', (by.get(item.kind ?? 'altro') ?? 0) + 1);
+  const parts = [...by].map(([label, value]) => ({ label: label.charAt(0).toUpperCase() + label.slice(1), value }));
+  return parts.length ? donut(parts, { size: 150, thickness: 20, unit: '', label: 'Tappe della carriera per tipo', center: { value: String(parts.reduce((sum, item) => sum + item.value, 0)), label: 'tappe' } }) : '';
+}
 // Impegni: what is open, late, kept and broken, as a ring.
 function commitmentRing(state) {
   const agenda = commitmentAgenda(state);
@@ -260,11 +276,11 @@ export function renderCareerPage(state, { tab = null, timelineFilter = 'tutto', 
       ${blocked.length ? card({ kicker: 'NON ANCORA A PORTATA', title: 'Cosa manca', body: `<ul class="cp-blocked">${blocked.map(track => `<li><span class="cp-track-icon">${glyph(track.icon, 16)}</span><span><strong>${esc(track.label)}: ${esc(track.next.title)}</strong><small>${esc(track.problems?.length ? track.problems.join(' ') : track.blocker ?? track.requirement)}</small></span>${actionButton(track.action, null, false)}</li>`).join('')}</ul>` }) : ''}
       ${card({ kicker: 'STORICO DEI TENTATIVI · SIMULAZIONE', title: `${overview.contests.length} ${overview.contests.length === 1 ? 'tentativo' : 'tentativi'}`, body: contestsTable(overview.contests) })}`;
   } else if (active === 'incarichi') {
-    body = `${intro('INCARICHI E POTERI', 'Che cosa hai ricoperto e per quanto', 'Gli incarichi in corso con i poteri che danno, e la scala di quelli passati sulla stessa linea del tempo.', officeTimeline(state, player))}<div class="sx-grid two">${card({ kicker: 'INCARICHI', title: 'Cosa ricopri', body: officesCard(state, player) })}${card({ kicker: 'RUOLI E POTERI', title: 'Cosa puoi fare adesso', body: renderRolesPanel(state) })}</div>${state.game.status === 'ended' ? '' : card({ kicker: 'DIMISSIONI', title: 'Lascia un incarico', body: resignationsPanel(state) })}`;
+    body = `${intro('INCARICHI E POTERI', 'Che cosa hai ricoperto e per quanto', 'Gli incarichi in corso con i poteri che danno, e la scala di quelli passati sulla stessa linea del tempo.', officeTimeline(state, player))}${officeShare(state, player) ? card({ kicker: 'TEMPO', title: 'Dove hai passato il tempo', body: `<div class="cp-share">${officeShare(state, player)}</div>` }) : ''}<div class="sx-grid two">${card({ kicker: 'INCARICHI', title: 'Cosa ricopri', body: officesCard(state, player) })}${card({ kicker: 'RUOLI E POTERI', title: 'Cosa puoi fare adesso', body: renderRolesPanel(state) })}</div>${state.game.status === 'ended' ? '' : card({ kicker: 'DIMISSIONI', title: 'Lascia un incarico', body: resignationsPanel(state) })}`;
   } else if (active === 'impegni') {
     body = `${intro('IMPEGNI', 'Ciò che hai promesso e a chi', 'Incontri, alleati e programma: ogni impegno ha una scadenza e qualcuno che aspetta. Gli impegni mancati si ricordano.', commitmentRing(state))}${renderCommitmentAgenda(state)}`;
   } else if (active === 'cronologia') {
-    body = `${intro('CRONOLOGIA', 'La storia della tua carriera', 'Ogni tappa, settimana dopo settimana. L’andamento mensile dice quando la carriera ha accelerato e quando ha inciampato.', monthlyPulse(state))}<div class="cp-two-col">${card({ kicker: 'CRONOLOGIA · SIMULAZIONE', title: 'La tua carriera, tappa per tappa', body: renderCareerTimeline(state, timelineFilter), className: 'career-timeline-panel' })}${card({ kicker: 'MEMORIA POLITICA', title: 'Quello che non si dimentica', body: renderMemoryPanel(state) })}</div>`;
+    body = `${intro('CRONOLOGIA', 'La storia della tua carriera', 'Ogni tappa, settimana dopo settimana. L’andamento mensile dice quando la carriera ha accelerato e quando ha inciampato.', monthlyPulse(state))}${timelineKinds(state) ? card({ kicker: 'TAPPE', title: 'Di che cosa è fatta la carriera', body: `<div class="cp-share">${timelineKinds(state)}</div>` }) : ''}<div class="cp-two-col">${card({ kicker: 'CRONOLOGIA · SIMULAZIONE', title: 'La tua carriera, tappa per tappa', body: renderCareerTimeline(state, timelineFilter), className: 'career-timeline-panel' })}${card({ kicker: 'MEMORIA POLITICA', title: 'Quello che non si dimentica', body: renderMemoryPanel(state) })}</div>`;
   } else {
     body = `${intro('OBIETTIVI', 'Dove vuoi arrivare', 'Gli obiettivi misurano ciò che fai, non ciò che dichiari: ognuno paga qualcosa e ne sblocca altri.', goalsRing(state))}${renderChallenges(challenges)}${renderGoals(state)}${card({ kicker: 'PERCHÉ È CAMBIATO', title: 'Da dove vengono i tuoi numeri', body: renderWhyPanel(state) })}`;
   }

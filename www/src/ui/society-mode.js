@@ -1,17 +1,17 @@
 // Country, territories, citizens and media: the simulated society as the player sees it.
-import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261215-5';
-import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261215-5';
-import { illustration } from './illustrations.js?v=20261215-5';
-import { radar } from './chart-kit.js?v=20261215-5';
-import { artTile, contrastRatio, glyph } from './visuals.js?v=20261215-5';
+import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261215-7';
+import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261215-7';
+import { illustration } from './illustrations.js?v=20261215-7';
+import { radar, rangeChart } from './chart-kit.js?v=20261215-7';
+import { artTile, contrastRatio, glyph } from './visuals.js?v=20261215-7';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261215-5';
-import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261215-5';
-import { renderInstitutions } from './local-mode.js?v=20261215-5';
-import { kpiStrip } from './local-life-view.js?v=20261215-5';
-import { dashboardOf } from '../core/local-life-engine.js?v=20261215-5';
-import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261215-5';
-import { ringRow } from './rings.js?v=20261215-5';
+import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261215-7';
+import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261215-7';
+import { renderInstitutions } from './local-mode.js?v=20261215-7';
+import { kpiStrip } from './local-life-view.js?v=20261215-7';
+import { dashboardOf } from '../core/local-life-engine.js?v=20261215-7';
+import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261215-7';
+import { ringRow } from './rings.js?v=20261215-7';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({
@@ -215,6 +215,26 @@ function levelHeader(level, state) {
 }
 // The country page does not manage a mandate: it points to the page of the administrations the player holds.
 const adminLink = inst => `<p class="terr-admin-link" data-admin-link>Qui leggi i dati dei cittadini e del territorio. Per governare o fare opposizione in ${esc(inst.name)} apri <button type="button" class="secondary-button" data-nav="territori" data-scroll="istituzione-${esc(inst.id)}">Le mie amministrazioni</button>.</p>`;
+// Comune and provincia: where the territory of the player stands against the other regions and against the country, indicator by indicator. The values are the simulation's own (never real statistics);
+// a local unit has no indicators of its own, so the comparison is made at the level of its region and says so.
+function territoryVsCountry(state, level) {
+  const society = state.society, home = state.game?.place?.region;
+  const own = society?.regions?.[home]?.indicators;
+  if (!own) return '';
+  const names = Object.keys(society.regions);
+  const rows = INDICATORS.slice(0, 7).map(item => {
+    const values = names.map(name => society.regions[name].indicators?.[item.id]).filter(Number.isFinite);
+    if (!values.length || !Number.isFinite(own[item.id])) return null;
+    return { label: item.label, low: Math.min(...values), high: Math.max(...values), mid: own[item.id] };
+  }).filter(Boolean);
+  if (!rows.length) return '';
+  return `<section class="hq-panel"><div class="home-section-heading"><div><span class="section-kicker">CONFRONTO · SIMULATO</span><h2>Dove si colloca la tua regione</h2></div></div>${rangeChart(rows, { label: 'La tua regione rispetto al minimo e al massimo delle regioni', min: 0, max: 100, digits: 0 })}<p class="poll-footnote"><span>${level === 'comune' ? 'Il punto è la tua regione, la barra va dalla regione più debole alla più forte. Valori simulati da 0 a 100, non statistiche reali: il singolo comune non ha indicatori propri.' : 'Il punto è la tua regione, la barra va dalla regione più debole alla più forte. Valori simulati da 0 a 100, non statistiche reali: la singola provincia non ha indicatori propri.'}</span></p></section>`;
+}
+// The services of the local mandate, from the start of the mandate to today.
+function mandateRange(board) {
+  const rows = board.domains.map(item => ({ label: item.label, low: Math.min(item.now, item.now - item.delta), high: Math.max(item.now, item.now - item.delta), mid: item.now }));
+  return rangeChart(rows, { label: 'Servizi: dall’inizio del mandato a oggi', min: 0, max: 100, digits: 0 });
+}
 function levelSection(level, state, ui, { admin = false } = {}) {
   const kind = KIND_OF[level];
   const mine = (state.local?.institutions ?? []).filter(item => item.status === 'active' && item.kind === kind);
@@ -223,13 +243,13 @@ function levelSection(level, state, ui, { admin = false } = {}) {
   if (level === 'comune' || level === 'provincia') {
     if (!mine.length) {
       const home = state.game?.place ?? {};
-      return `${panel(`${level === 'comune' ? 'COMUNE' : 'PROVINCIA'} · NESSUN MANDATO`, level === 'comune' ? `Non amministri ${home.municipality ? `il comune di ${esc(home.municipality)}` : 'un comune'}` : `Non amministri ${home.provinceName ? `la provincia di ${esc(home.provinceName)}` : 'una provincia'}`, `<p class="quiet-copy">Qui compaiono i servizi, i problemi, le opere, le decisioni e il cruscotto del mandato quando sei ${level === 'comune' ? 'consigliere, assessore o sindaco' : 'consigliere provinciale o presidente della provincia'}. ${level === 'provincia' ? 'La Provincia è un ente di area vasta: strade, scuole superiori e ambiente, senza tributi di peso. ' : ''}Il contesto della tua regione è nella sezione «Regione».</p><button type="button" class="secondary-button" data-territory-level="regione">Vai alla Regione</button>`)}`;
+      return `${panel(`${level === 'comune' ? 'COMUNE' : 'PROVINCIA'} · NESSUN MANDATO`, level === 'comune' ? `Non amministri ${home.municipality ? `il comune di ${esc(home.municipality)}` : 'un comune'}` : `Non amministri ${home.provinceName ? `la provincia di ${esc(home.provinceName)}` : 'una provincia'}`, `<p class="quiet-copy">Qui compaiono i servizi, i problemi, le opere, le decisioni e il cruscotto del mandato quando sei ${level === 'comune' ? 'consigliere, assessore o sindaco' : 'consigliere provinciale o presidente della provincia'}. ${level === 'provincia' ? 'La Provincia è un ente di area vasta: strade, scuole superiori e ambiente, senza tributi di peso. ' : ''}Il contesto della tua regione è nella sezione «Regione».</p><button type="button" class="secondary-button" data-territory-level="regione">Vai alla Regione</button>`)}${territoryVsCountry(state, level)}`;
     }
     const inst = mine[0];
     const board = dashboardOf(inst, { date: state.clock?.currentDate ?? null, capital: state.game?.resources?.politicalCapital ?? 0 });
     const weak = [...board.domains].sort((a, b) => a.now - b.now).slice(0, 3);
     const problems = weak.filter(item => item.now < 55).map(item => `<li><b>${esc(item.label)}</b>: ${Math.round(item.now)}/100 (${item.delta > 0 ? '+' : ''}${item.delta} dall’inizio)</li>`).join('');
-    return `${admin ? kpiStrip(inst, state) : ''}${panel('PROBLEMI DEL TERRITORIO · SIMULATI', 'Dove i cittadini soffrono di più', problems ? `<ul class="local-commitments">${problems}</ul>` : '<p class="quiet-copy">Nessun servizio sotto la soglia di tolleranza.</p>')}${admin ? renderInstitutions(scoped, ui) : adminLink(inst)}`;
+    return `${admin ? kpiStrip(inst, state) : ''}${panel('PROBLEMI DEL TERRITORIO · SIMULATI', 'Dove i cittadini soffrono di più', problems ? `<ul class="local-commitments">${problems}</ul>` : '<p class="quiet-copy">Nessun servizio sotto la soglia di tolleranza.</p>')}${panel('SERVIZI · SIMULATI', 'Come sono cambiati dall’inizio del mandato', mandateRange(board))}${territoryVsCountry(state, level)}${admin ? renderInstitutions(scoped, ui) : adminLink(inst)}`;
   }
   if (level === 'regione') return `${mine.length ? (admin ? renderInstitutions(scoped, ui) : adminLink(mine[0])) : ''}${nationalAndRegionalBlocks(state, ui, { part: 'regione' })}`;
   return `${nationalAndRegionalBlocks(state, ui, { part: 'nazionale' })}`;

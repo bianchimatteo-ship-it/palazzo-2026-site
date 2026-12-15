@@ -308,3 +308,26 @@ html[data-scene-motion="full"] .cs-person:nth-child(4n+1) { animation-duration: 
 @keyframes cs-tag-in { from { translate: 0 8px; } to { translate: 0 0; } }
 html[data-scene-motion="reduced"] .cs-stage, html[data-scene-motion="reduced"] .cs-cast > g, html[data-scene-motion="reduced"] .cs-tag { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cs-stage, .cs-cast > g, .cs-tag { animation: none !important; } }
+
+/* Master Upgrade · quarto giro · scene del Paese: la camera segue chi ha la parola, il testo del momento entra in sequenza, la sala reagisce all'esito */
+html[data-scene-motion="full"] .cs-stage { --z: 1.035; --o: 50% 70%; transform-origin: var(--o); animation: cs-shot 7s cubic-bezier(.25,.1,.25,1) both; }
+html[data-scene-motion="full"] .cs-stage[data-shot="left"] { --z: 1.16; --o: 30% 74%; }
+html[data-scene-motion="full"] .cs-stage[data-shot="right"] { --z: 1.16; --o: 70% 74%; }
+html[data-scene-motion="full"] .cs-stage[data-shot="two"] { --z: 1.08; --o: 50% 78%; }
+html[data-scene-motion="full"] .cs-stage.is-done { --z: 1; }
+@keyframes cs-shot { from { transform: scale(1); } to { transform: scale(var(--z)); } }
+html[data-scene-motion="full"] .cs-stage.is-done .cs-crowd { animation: cs-cheer .46s ease-in-out 3 .2s both; }
+@keyframes cs-cheer { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+html[data-scene-motion="full"] .cs-panel .cs-q { animation: cs-text-in .5s ease-out .15s both; }
+html[data-scene-motion="full"] .cs-panel .cs-last { animation: cs-text-in .5s ease-out .05s both; }
+html[data-scene-motion="full"] .cs-panel .cs-choice { animation: cs-text-in .45s ease-out both; }
+html[data-scene-motion="full"] .cs-panel .cs-choice:nth-child(1) { animation-delay: .35s; }
+html[data-scene-motion="full"] .cs-panel .cs-choice:nth-child(2) { animation-delay: .5s; }
+html[data-scene-motion="full"] .cs-panel .cs-choice:nth-child(3) { animation-delay: .65s; }
+html[data-scene-motion="full"] .cs-panel .cs-outcome li { animation: cs-text-in .5s ease-out both; }
+html[data-scene-motion="full"] .cs-panel .cs-outcome li:nth-child(2) { animation-delay: .25s; }
+html[data-scene-motion="full"] .cs-panel .cs-outcome li:nth-child(3) { animation-delay: .5s; }
+html[data-scene-motion="full"] .cs-panel .cs-outcome li:nth-child(n+4) { animation-delay: .7s; }
+@keyframes cs-text-in { from { translate: 0 8px; } to { translate: 0 0; } }
+html[data-scene-motion="reduced"] .cs-stage, html[data-scene-motion="reduced"] .cs-crowd, html[data-scene-motion="reduced"] .cs-panel .cs-q, html[data-scene-motion="reduced"] .cs-panel .cs-last, html[data-scene-motion="reduced"] .cs-panel .cs-choice, html[data-scene-motion="reduced"] .cs-panel .cs-outcome li { animation: none; }
+@media (prefers-reduced-motion: reduce) { .cs-stage, .cs-crowd, .cs-panel .cs-q, .cs-panel .cs-last, .cs-panel .cs-choice, .cs-panel .cs-outcome li { animation: none !important; } }

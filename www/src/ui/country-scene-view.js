@@ -1,10 +1,10 @@
 // The scenes of the country (core/civic-scenes.js) on screen: the launcher on the Società and Regime pages, the scene itself as a dialog over the page (a stage drawn in SVG,
 // with a crowd that moves when the scene motion is on), and the cinematics (coronation, succession, oath, inauguration) as a sequence of frames that appear one after the
 // other by CSS alone — «Salta» closes it at any moment; with the motion off or prefers-reduced-motion every frame is simply there. Nothing here computes: it draws the views.
-import { esc } from './charts.js?v=20261215-5';
-import { actorSvg } from './stage-art.js?v=20261215-5';
-import { avatarParts } from './avatar-svg.js?v=20261215-5';
-import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261215-5';
+import { esc } from './charts.js?v=20261215-7';
+import { actorSvg } from './stage-art.js?v=20261215-7';
+import { avatarParts } from './avatar-svg.js?v=20261215-7';
+import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261215-7';
 
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const TOPS = ['#2f6f5a', '#8a3b3b', '#2d4a7a', '#c9a24a', '#5a4a7a', '#e8e2d0', '#46433B', '#b5563a', '#4a7a8a', '#6e8f4a'];
@@ -48,6 +48,8 @@ function nameTag(member, x, accent) {
 const placeTag = text => text ? `<g class="cs-place"><rect x="12" y="12" width="${Math.min(420, String(text).length * 9 + 40)}" height="32" rx="16" fill="#101614" opacity=".82"/><circle cx="29" cy="28" r="5" fill="#c9a24a"/><text x="42" y="33" font-size="15" font-weight="700" fill="#f3efe4">${esc(text)}</text></g>` : '';
 // the gestures follow the moment of the scene: the player speaks and the other listens, objects or presses; at the end they shake hands (or part, after a breaking choice)
 const SCENE_GESTURES = [['sottolinea', 'ascolta'], ['apre', 'dissenso'], ['indica', 'pensa'], ['palmi', 'interrompe']];
+// the camera follows who has the word: wide on the room, then on the player who speaks, on the other who answers, on both for the press; the outcome pulls back to the wide shot
+const SCENE_SHOTS = ['wide', 'left', 'right', 'two'];
 function stage(view) {
   const n = Math.max(3, Math.min(18, view.crowd ?? 6));
   const cast = view.cast;
@@ -55,7 +57,8 @@ function stage(view) {
   const [mine, theirs] = view.done ? ['stretta', 'stretta'] : SCENE_GESTURES[view.beat % SCENE_GESTURES.length];
   const uid = `cs${hash(`${view.title}|${cast.other.id}`) % 99999}`;
   const label = `${view.title}: ${cast.player.name} (${cast.player.title}) e ${cast.other.name} (${cast.other.title}) · ${cast.other.place ?? ''}`;
-  return `<svg class="cs-stage" viewBox="0 0 640 360" role="img" aria-label="${esc(label)}">${BACKDROP[view.setting] ?? BACKDROP.sala}<g class="cs-crowd" opacity=".75">${crowd(view, n)}</g>`
+  const shot = view.done ? 'wide' : SCENE_SHOTS[view.beat % SCENE_SHOTS.length];
+  return `<svg class="cs-stage${view.done ? ' is-done' : ''}" data-shot="${shot}" viewBox="0 0 640 360" role="img" aria-label="${esc(label)}">${BACKDROP[view.setting] ?? BACKDROP.sala}<g class="cs-crowd" opacity=".75">${crowd(view, n)}</g>`
     + `<g class="cs-cast">${figure(cast.player, { x: view.done ? 262 : 200, y: 300, s: 0.84, facing: 1, gesture: mine }, `${uid}p`, { speaking: !view.done })}${figure(cast.other, { x: view.done ? 378 : 440, y: 300, s: 0.84, facing: -1, gesture: theirs }, `${uid}o`, { expression: view.done ? null : theirs === 'dissenso' ? 'seria' : null })}</g>`
     + nameTag(cast.player, 170, '#2f9462') + nameTag(cast.other, 470, '#c8473b') + placeTag(cast.other.place) + `</svg>`;
 }

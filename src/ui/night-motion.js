@@ -2,7 +2,7 @@
 // the rows of the ranking glide to their new place (a overtake is highlighted), the squares of the counted units pop one after the other, the new news slides in. It is done with the Web
 // Animations API after each draw, from what the previous draw left in memory, so the page itself stays a plain, complete picture: with the motion off or reduced (or the system preference) the
 // numbers and bars are simply the new ones. Nothing here computes anything: the values are the ones the night engine gave.
-import { motionAllows } from './stage-player.js?v=20261215-5';
+import { motionAllows } from './stage-player.js?v=20261215-7';
 
 const memory = { key: null, rows: new Map(), order: [], units: 0, feed: new Set(), counts: new Map(), bars: new Map() };
 const locale = () => (document.documentElement.lang === 'en' ? 'en-GB' : 'it-IT');
@@ -38,6 +38,11 @@ export function playNightMotion(root, { motion = 'off', key = '' } = {}) {
     }
     memory.rows.set(id, { width, top });
   });
+  // a new leader: the first row gets a gold flash and a short lift, so the overtake at the top is not missed
+  const leaderChanged = play && memory.order.length && order[0] && memory.order[0] !== order[0];
+  if (leaderChanged && rows[0]) animate(rows[0], [{ boxShadow: '0 0 0 0 rgba(240,214,138,.75)' }, { boxShadow: '0 0 0 10px rgba(240,214,138,0)' }], { duration: 1400, easing: 'ease-out', fill: 'backwards' });
+  // the first draw of a night: the ranking comes in row after row, like the graphics of a studio, instead of being just there
+  if (!same && motionAllows(motion)) rows.forEach((item, index) => animate(item, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 520, delay: Math.min(index, 8) * 70, easing: 'ease-out', fill: 'backwards' }));
   memory.order = order;
   // the numbers
   for (const node of root.querySelectorAll('[data-count]')) {
