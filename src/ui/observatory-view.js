@@ -4,21 +4,22 @@
 // of the campaign (renderCampaignObservatory): what `campaignObservatory()` reads from a valid campaign, and nothing when there is none.
 // Everything here is read from what the game has saved (the world, its observatory, the campaign) and measures the simulation: no number on these
 // pages gives a bonus, and the real parties stay real (their candidates, voters and readings are simulated, source: simulation).
-import { latestPoll, observatoryReport } from '../core/world-engine.js?v=20261214-20';
-import { campaignObservatory } from '../core/campaign-engine.js?v=20261214-20';
-import { coalitionScenario, resultPotential } from '../core/poll-observatory.js?v=20261214-20';
-import { POLL_EXTENSIONS } from '../data/simulation/polling-rules.js?v=20261214-20';
-import { observatorySociety } from '../core/society-engine.js?v=20261214-20';
-import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261214-20';
-import { formatDate } from '../core/time.js?v=20261214-20';
-import { lineChart, SERIES } from './charts.js?v=20261214-20';
-import { emblem, glyph, partyMarkText } from './visuals.js?v=20261214-20';
-import { arrow, bar, card, empty, esc, kpi, num, table } from './sections-kit.js?v=20261214-20';
-import { alliancesList, alliancesOverview, barometer, pollAdOffer, myCoalitionPanel, chronicle, dataTable, forcesGrid, partyIndex, pct, pollPanel, presencePanel, shortDate, signed, strategyList } from './polls-mode.js?v=20261214-20';
-import { heatmap, italyMap, MACRO_AREAS, partyBars, provenance, regionAbbreviation, regionBars, regionsOfArea, TERRITORY_MEASURES } from './territory-charts.js?v=20261214-20';
-import { forceRegionalVote2022 } from '../core/regional-vote.js?v=20261214-20';
-import { STATUS_TEXT as PROGRAM_STATUS } from '../data/party-programs.js?v=20261214-20'; void PROGRAM_STATUS;
-import { provenance as programProvenance } from './program-provenance.js?v=20261214-20'; void programProvenance;   // the texts of the programmes (summaries, documents): loaded with the alliances page, registered for the panels of polls-mode.js
+import { latestPoll, observatoryReport } from '../core/world-engine.js?v=20261215-1';
+import { campaignObservatory } from '../core/campaign-engine.js?v=20261215-1';
+import { coalitionScenario, resultPotential } from '../core/poll-observatory.js?v=20261215-1';
+import { POLL_EXTENSIONS } from '../data/simulation/polling-rules.js?v=20261215-1';
+import { observatorySociety } from '../core/society-engine.js?v=20261215-1';
+import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261215-1';
+import { formatDate } from '../core/time.js?v=20261215-1';
+import { lineChart, SERIES } from './charts.js?v=20261215-1';
+import { emblem, glyph, partyMarkText } from './visuals.js?v=20261215-1';
+import { arrow, bar, card, empty, esc, kpi, num, table } from './sections-kit.js?v=20261215-1';
+import { alliancesList, alliancesOverview, barometer, pollAdOffer, myCoalitionPanel, chronicle, dataTable, forcesGrid, partyIndex, pct, pollPanel, presencePanel, shortDate, signed, strategyList } from './polls-mode.js?v=20261215-1';
+import { heatmap, italyMap, MACRO_AREAS, partyBars, provenance, regionAbbreviation, regionBars, regionsOfArea, TERRITORY_MEASURES } from './territory-charts.js?v=20261215-1';
+import { renderVoteTypes } from './vote-types-view.js?v=20261215-1';
+import { forceRegionalVote2022 } from '../core/regional-vote.js?v=20261215-1';
+import { STATUS_TEXT as PROGRAM_STATUS } from '../data/party-programs.js?v=20261215-1'; void PROGRAM_STATUS;
+import { provenance as programProvenance } from './program-provenance.js?v=20261215-1'; void programProvenance;   // the texts of the programmes (summaries, documents): loaded with the alliances page, registered for the panels of polls-mode.js
 
 export const OBSERVATORY_VIEWS = Object.freeze([['quadro', 'Quadro'], ['tipi', 'Per tipo di voto'], ['istituti', 'Istituti'], ['segmenti', 'Segmenti e temi'], ['territori', 'Territori'], ['forze', 'Partiti e trattative'], ['candidati', 'Candidati e rivali'], ['flussi', 'Indecisi e flussi'], ['potenziale', 'Potenziale di risultato'], ['gradimento', 'Gradimento e leggi'], ['scenari', 'Scenari e coalizioni'], ['alleanze', 'Quadro delle alleanze']]);
 // The page has two areas, told apart at the first sight: the surveys of the parties and the alliances and coalitions; their ten views are gathered in them (as a second row of tabs).
@@ -613,50 +614,8 @@ function scenari(ctx) {
 // The race of a campaign is followed in Elezioni → Sondaggi e avversari (campaignObservatory); here the same readings are the general picture of the candidates and the rivals.
 const candidatesView = ctx => `${card({ kicker: 'COMPETIZIONE ATTIVA', title: 'La corsa della campagna è in Elezioni', body: '<p class="sx-note">Candidati, rivali, territori strategici, attese e conseguenze della campagna in corso si guidano in <button type="button" class="text-link" data-section-tab="elezioni" data-section-tab-value="avversari">Elezioni → Sondaggi e avversari</button>. Qui sotto la stessa lettura, come quadro generale.</p>' })}${candidates(ctx)}`;
 
-// ---------- one reading per kind of vote ----------
-// For each election of the calendar, what the observatory can honestly say about THAT vote, in four layers that are never mixed: the reading (real when the last poll is a published one,
-// otherwise simulated), the projection of the campaign (only while that race is on), the result of the last vote of the career, and the method (institute, sample, margin, undecided, turnout).
-// A kind of vote with no reading of its own says so instead of borrowing the national one.
-const VOTE_KINDS = Object.freeze({
-  politiche: { label: 'Elezioni politiche', scope: 'nazionale', own: 'Intenzioni di voto nazionali' },
-  europee: { label: 'Elezioni europee', scope: 'nazionale', own: 'Intenzioni di voto nazionali (proporzionale, voto europeo)' },
-  regionale: { label: 'Elezioni regionali', scope: 'regionale', own: 'Lettura della tua regione' },
-  provinciale: { label: 'Elezioni provinciali', scope: 'secondo livello', own: null },
-  comunale: { label: 'Elezioni comunali', scope: 'comunale', own: 'Lettura del tuo comune' }
-});
-function marginOf(sample) { return Number.isFinite(sample) && sample > 0 ? 1.96 * Math.sqrt(0.25 / sample) * 100 : null; }
-function pollTypes(ctx) {
-  const { state, world, poll, player } = ctx;
-  const elections = state.game?.elections ?? [];
-  const history = (state.career?.electionHistory ?? []).filter(item => Number.isFinite(item.percent) && !item.excluded);
-  const campaign = state.campaign && state.campaign.status !== 'idle' ? state.campaign : null;
-  const race = campaign ? ctx.race() : null;
-  const real = Boolean(poll?.real) || poll?.source === 'real';
-  const turnout = state.society?.participation;
-  const partyId = world?.playerPartyId ?? player?.id ?? null;
-  const cards = Object.entries(VOTE_KINDS).map(([type, kind]) => {
-    const election = elections.find(item => item.type === type) ?? null;
-    const last = [...history].reverse().find(item => item.electionType === type) ?? null;
-    const national = kind.scope === 'nazionale';
-    const ownShare = type === 'regionale' ? poll?.regionalHome : type === 'comunale' ? poll?.local : null;
-    const sp = text => `<span>${esc(text)}</span>`;
-    const pieces = national && poll ? [sp(poll.institute ?? 'Media degli istituti'), poll.sample ? `<span>${num(poll.sample, 0)} interviste</span>` : sp('campione non registrato'), marginOf(poll.sample) ? `<span>margine ±${num(marginOf(poll.sample), 1)} punti</span>` : '', Number.isFinite(poll.undecided) ? `<span>indecisi ${num(poll.undecided, 0)}%</span>` : '', Number.isFinite(turnout) ? `<span>partecipazione stimata ${num(turnout, 0)}%</span>` : ''].filter(Boolean) : [];
-    const reading = national
-      ? `<dl class="obs-layer is-${real ? 'real' : 'sim'}"><dt><span class="obs-tag">${real ? 'REALE' : 'SIMULATO'}</span><span>${esc(kind.own)}</span></dt><dd class="obs-parts">${pieces.length ? pieces.join('') : sp('nessuna rilevazione')}</dd></dl>`
-      : kind.own && Number.isFinite(ownShare)
-        ? `<dl class="obs-layer is-sim"><dt><span class="obs-tag">SIMULATO</span><span>${esc(kind.own)}</span></dt><dd class="obs-parts"><span>Il tuo partito ${num(ownShare, 1)}%</span>${sp('lettura locale dell’istituto, non il dato nazionale')}${Number.isFinite(turnout) ? `<span>partecipazione stimata ${num(turnout, 0)}%</span>` : ''}</dd></dl>`
-        : `<dl class="obs-layer is-none"><dt><span class="obs-tag">NESSUNA</span><span>${esc(kind.own ?? 'Voto di secondo livello')}</span></dt><dd>${kind.own ? 'Nessuna lettura locale è disponibile in questo momento: il sondaggio nazionale non misura questo voto.' : 'Votano consiglieri e amministratori, non i cittadini: gli istituti non lo misurano. Contano i rapporti con i consiglieri.'}</dd></dl>`;
-    const raceHere = race && campaign.electionType === type ? race.rows.slice(0, 3) : null;
-    const projection = raceHere?.length
-      ? `<dl class="obs-layer is-proj"><dt><span class="obs-tag">PROIEZIONE</span><span>Corsa in atto</span></dt><dd class="obs-parts">${raceHere.map(row => `<span>${esc(row.label)} ${num(row.poll ?? row.projection, 1)}%</span>`).join('')}</dd></dl>`
-      : '<dl class="obs-layer is-none"><dt><span class="obs-tag">PROIEZIONE</span><span>Corsa in atto</span></dt><dd>Nessuna campagna aperta per questo voto.</dd></dl>';
-    const result = last
-      ? `<dl class="obs-layer is-result"><dt><span class="obs-tag">RISULTATO</span><span>Ultimo voto della carriera</span></dt><dd class="obs-parts"><span>${esc(last.electionLabel ?? kind.label)}</span>${last.date ? `<span>${esc(monthYear(last.date))}</span>` : ''}<span>${num(last.percent, 1)}% (simulato)</span></dd></dl>`
-      : '<dl class="obs-layer is-none"><dt><span class="obs-tag">RISULTATO</span><span>Ultimo voto della carriera</span></dt><dd>Nessun voto ancora con un tuo risultato.</dd></dl>';
-    return `<article class="obs-type" data-vote-kind="${esc(type)}"><header><h3>${esc(kind.label)}</h3><small>${election ? `<span>${esc(election.label)}</span> <span>${esc(formatDate(election.electionDate))}</span>` : '<span>non in calendario</span>'}</small></header>${reading}${projection}${result}</article>`;
-  }).join('');
-  return `${pollPanel('PER TIPO DI VOTO', 'Che cosa dicono i sondaggi su ciascun voto', `<div class="obs-types">${cards}</div><p class="poll-footnote"><span>Quattro livelli sempre separati:</span> <b>reale</b> <span>(un sondaggio pubblicato),</span> <b>simulato</b> <span>(gli istituti del gioco),</span> <b>proiezione</b> <span>(la corsa in atto) e</span> <b>risultato</b> <span>(un voto già svolto nella tua carriera). Un voto senza lettura propria non prende in prestito il dato nazionale.</span></p>`)}`;
-}
+// ---------- one reading per kind of vote (vote-types-view.js: the five kinds of vote, each with its own numbers) ----------
+const pollTypes = renderVoteTypes;
 
 const VIEW_RENDERERS = { quadro, tipi: pollTypes, istituti: institutes, segmenti: segmentsView, territori: territories, forze: forces, candidati: candidatesView, flussi, potenziale, gradimento, scenari, alleanze: alliances };
 // Five areas as tabs; the views of the area in which the player is, as a second row. The value of an area tab is the view being read when the player is already there.

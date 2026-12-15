@@ -1,13 +1,15 @@
 // The party as an organisation, and the real parliamentarians the career deals with.
-import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261214-20';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261214-20';
-import { contactStance } from '../core/contacts-engine.js?v=20261214-20';
-import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261214-20';
-import { artTile, glyph } from './visuals.js?v=20261214-20';
-import { illustration } from './illustrations.js?v=20261214-20';
+import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261215-1';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261215-1';
+import { contactStance } from '../core/contacts-engine.js?v=20261215-1';
+import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261215-1';
+import { artTile, glyph } from './visuals.js?v=20261215-1';
+import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261215-1';
+import { stackedBar } from './chart-kit.js?v=20261215-1';
+import { illustration } from './illustrations.js?v=20261215-1';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { ringRow, ringTone } from './rings.js?v=20261214-20';
-import { esc, euro, levelState, lineChart, meter, num, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261214-20';
+import { ringRow, ringTone } from './rings.js?v=20261215-1';
+import { esc, euro, levelState, lineChart, meter, num, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261215-1';
 
 const TREND_LABELS = { crescita: 'In crescita', calo: 'In calo', stabile: 'Stabile' };
 
@@ -83,15 +85,31 @@ export function renderOrganizationPanel(state) {
       </div>
       <div><div class="home-section-heading"><div><span class="section-kicker">ISCRITTI NEL TEMPO</span></div></div>${lineChart({ series: [{ label: 'Iscritti', color: SERIES[0], values: history.map(item => item.members), emphasis: true }], labels: history.map(item => `S${item.week}`), tips: history.map(item => `Settimana ${item.week}`), digits: 0, height: 180, ariaLabel: 'Iscritti al partito per settimana' })}</div>
     </div>
-    ${band('decisioni', '3', 'Decisioni', 'tesseramento e conflitti da gestire')}
+    ${staffingBand(state, org, sections)}
+    ${band('decisioni', '4', 'Decisioni', 'tesseramento e conflitti da gestire')}
     ${membershipCard(state, org, party)}
     ${org.conflicts.length ? `<div class="home-section-heading"><div><span class="section-kicker">CONFLITTI APERTI</span></div></div><div class="conflict-list">${org.conflicts.map(conflict => `<div class="conflict-row">${stateBadge(conflict.intensity >= 70 ? 'crisi' : 'rischio', conflict.intensity >= 70 ? 'Scontro aperto' : 'Tensione')}<span>${esc(conflict.title)}</span>${meter(conflict.intensity, conflict.intensity >= 70 ? 'danger' : 'gold')}</div>`).join('')}</div>` : ''}
-    ${band('attivita', '4', 'Sezioni e territorio', 'dove il partito è presente e quanto è vivo')}
+    ${band('attivita', '5', 'Sezioni e territorio', 'dove il partito è presente e quanto è vivo')}
     <div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'SEZIONI TERRITORIALI' : 'FEDERAZIONI REGIONALI'}</span></div></div>
     <div class="section-grid">${sections.slice(0, 12).map(section => `<div class="section-tile ${section.region === game.place.region ? 'is-home' : ''}" data-tip="${esc(`${section.label}: ${num(section.members, 0)} iscritti · vitalità ${section.vitality}`)}" tabindex="0"><strong>${esc(section.region)}</strong><small>${num(section.members, 0)} iscritti</small>${meter(section.vitality, section.vitality < 25 ? 'danger' : section.vitality >= 60 ? 'good' : '')}</div>`).join('')}</div>
     ${sections.length > 12 ? `<p class="parliament-note">e altre ${sections.length - 12} federazioni.</p>` : ''}
     <p class="parliament-note">Iscritti, sezioni, organi, conflitti e tesoreria sono una simulazione di gioco anche quando il partito è reale: non descrivono l’organizzazione effettiva del partito.</p>
   </section>`;
+}
+
+// The secretariat and the committees as they are staffed today: who holds each post, how well they fit, what is vacant, and where the sections are strongest or weakest.
+function staffingBand(state, org, sections) {
+  const held = state.game?.appointments ?? {};
+  const filled = PEOPLE_POSITIONS.filter(position => held[position.id]).length;
+  const fits = PEOPLE_POSITIONS.map(position => held[position.id]?.fit).filter(Number.isFinite);
+  const avg = fits.length ? Math.round(fits.reduce((a, b) => a + b, 0) / fits.length) : null;
+  const posts = PEOPLE_POSITIONS.map(position => { const holder = held[position.id]; const fit = holder?.fit ?? 0; return `<li class="${holder ? 'is-held' : 'is-vacant'}"><span><strong>${esc(position.label)}</strong><small>${esc(position.note)}</small></span><span class="org-post-who">${holder ? `<b>${esc(holder.name)}</b>${meter(fit, fit >= 60 ? 'good' : fit < 45 ? 'danger' : '')}<small>compatibilità ${fit}</small>` : '<em>Vacante</em>'}</span></li>`; }).join('');
+  const strong = sections.filter(item => item.vitality >= 60).length, weak = sections.filter(item => item.vitality < 40).length, mid = Math.max(0, sections.length - strong - weak);
+  const bars = sections.length ? stackedBar([{ label: 'Vive', value: strong, color: '#6FAE8A' }, { label: 'In affanno', value: mid, color: '#C9A24A' }, { label: 'Spenta', value: weak, color: '#C4574A' }], { label: 'Vitalità delle sezioni', height: 16, unit: '' }) : '';
+  return `${band('segreteria', '3', 'Segreteria e incarichi', 'chi guida le funzioni del partito')}
+    <div class="org-staff"><div class="org-staff-kpis"><div><small>INCARICHI COPERTI</small><strong>${filled}/${PEOPLE_POSITIONS.length}</strong></div><div><small>COMPATIBILITÀ MEDIA</small><strong>${avg ?? '—'}</strong></div><div><small>SEZIONI VIVE</small><strong>${strong}/${sections.length}</strong></div></div>
+      <ul class="pl-positions org-posts">${posts}</ul>${bars ? `<div class="org-staff-sections"><h4>Come stanno le sezioni</h4>${bars}</div>` : ''}
+      <button type="button" class="secondary-button" data-nav="persone">Nomina o cambia i titolari in Persone e liste</button></div>`;
 }
 
 export function renderPartyCard(state) {

@@ -2,7 +2,7 @@
 // he works towards week after week, a bond with the player, a grievance, and a MEMORY of what the player did to him (a favour, a refusal, a betrayal): what he remembers decides what he does. They get
 // promoted, change side, retire and are replaced; the player can listen to, back, ask a favour of, hold back or confront each of them (political capital, a pause of weeks). The same people compose the lists of
 // the party for an election (composeList). Everything here is simulated: real politicians stay read-only data; these are the invented people of the game. No multiplayer.
-import { identityOf } from './identity.js?v=20261214-20';
+import { identityOf } from './identity.js?v=20261215-1';
 
 export const ROLES = Object.freeze({
   collega: 'Collega', rivale: 'Rivale', mentore: 'Mentore', alleato: 'Alleato', dirigente: 'Dirigente di partito'
@@ -130,6 +130,9 @@ export function refreshAppointments(people, appointments, { week } = {}) {
   return { people: { ...people, people: roster }, appointments: out, lines };
 }
 // the player names someone (or removes the holder when personId is null): the new one gains trust, the one passed over remembers it
+// The limit is PER PERSON (how many OTHER positions this one already holds), never the number of appointments the party has made.
+export const MAX_POSITIONS_PER_PERSON = 2;
+export const heldBy = (appointments, personId, exceptPositionId = null) => Object.entries(appointments ?? {}).filter(([id, held]) => id !== exceptPositionId && held?.personId === personId).length;
 export function appointInRoster(people, appointments, positionId, personId, { week, date } = {}) {
   const position = POSITION_BY_ID[positionId];
   if (!position) throw new Error('Incarico sconosciuto.');
@@ -137,7 +140,7 @@ export function appointInRoster(people, appointments, positionId, personId, { we
   const target = personId ? people.people.find(item => item.id === personId && item.status === 'attivo') : null;
   if (personId && !target) throw new Error('La persona non è disponibile.');
   if (target && previous?.personId === target.id) throw new Error('Ricopre già questo incarico.');
-  if (target && Object.entries(appointments ?? {}).some(([id, held]) => id !== positionId && held?.personId === target.id && Object.keys(appointments).length >= 3)) throw new Error('Ha già troppi incarichi: ne affidi uno a qualcun altro.');
+  if (target && heldBy(appointments, target.id, positionId) >= MAX_POSITIONS_PER_PERSON) throw new Error('Ha già troppi incarichi: ne affidi uno a qualcun altro.');
   if (!target && !previous) throw new Error('L’incarico è già vacante.');
   let roster = people.people.map(item => {
     if (previous && item.id === previous.personId) return remember({ ...item, bond: clamp(item.bond - 4), grievance: clamp(item.grievance + (target ? 8 : 10)) }, week, date, `Sollevato dall’incarico di ${position.label.toLowerCase()}`, 'bad', 2);

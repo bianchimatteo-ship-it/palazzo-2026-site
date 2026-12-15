@@ -53,7 +53,15 @@ export const FORM_INSTITUTIONS = Object.freeze({
   'ordine-ripristinato': { parliament: true, government: true, parties: true, elections: true },
   'transizione-democratica': { parliament: true, government: true, parties: true, elections: true }
 });
-export const formAllows = (form, what) => !form || (FORM_INSTITUTIONS[form]?.[what] ?? true);
+// Fail closed: an unknown form, or an unknown institution, is NOT assumed to work like the republic. No form at all (a classic career, a regime that ended) is the republic; a few
+// spellings used by old saves are read as the form they meant, so a legacy career keeps its institutions.
+export const LEGACY_FORMS = Object.freeze({ 'repubblica-parlamentare': 'repubblica', parlamentare: 'repubblica', monarchia: 'monarchia-costituzionale', 'monarchia-parlamentare': 'monarchia-costituzionale', autoritario: 'regime-autoritario', militare: 'giunta-militare' });
+export const knownForm = form => FORM_INSTITUTIONS[form] ? form : (LEGACY_FORMS[form] ?? null);
+export const formAllows = (form, what) => {
+  if (!form) return true;
+  const known = knownForm(form);
+  return known ? FORM_INSTITUTIONS[known][what] === true : false;
+};
 // the form in force in a state (null for a classic career or a regime that ended: then everything republican is real)
 export const formOf = state => state?.regime && !state.regime.ended ? state.regime.form : null;
 // Is a news fact compatible with the form? (category and kind of the fact, from news-engine)

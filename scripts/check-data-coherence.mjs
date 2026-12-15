@@ -50,7 +50,15 @@ const check = (condition, text) => { if (!condition) findings.push(text); };
 {
   const cycle = store.lawCycleView?.();
   const laws = new Map((get().parliament?.laws ?? []).map(law => [law.id, law]));
-  for (const item of cycle?.items ?? []) { const law = laws.get(item.lawId); if (law) check(['approved', 'enacted', 'in-force', 'promulgated', 'vigente'].includes(law.stage) || item.step >= 1, `Leggi: «${item.title}» è nel ciclo ma lo stato è ${law.stage}.`); }
+  const statutes = new Set((get().parliament?.statutes ?? []).map(item => item.id));
+  for (const item of cycle?.items ?? []) {
+    const law = laws.get(item.lawId);
+    // a law is in the cycle only if it is in the register and approved, or already a statute; the phase never makes it valid
+    check(Boolean(law) || statutes.has(item.lawId), `Leggi: «${item.title}» è nel ciclo ma non è nel registro né tra le leggi vigenti.`);
+    if (law) check(['approved', 'enacted', 'in-force', 'promulgated', 'vigente'].includes(law.stage), `Leggi: «${item.title}» è nel ciclo ma lo stato è ${law.stage}.`);
+    check(item.step >= 1 && item.step <= 4, `Leggi: «${item.title}» ha una fase fuori dalle quattro (${item.step}).`);
+    check(item.efficacy >= 0 && item.efficacy <= 100 && item.coverage >= 0 && item.coverage <= 100, `Attuazione: «${item.title}» ha efficacia o copertura fuori da 0–100.`);
+  }
 }
 // society: the national mean of each indicator sits inside the range of the regions
 {
@@ -60,5 +68,26 @@ const check = (condition, text) => { if (!condition) findings.push(text); };
     if (values.length) check(value >= Math.min(...values) - 0.5 && value <= Math.max(...values) + 0.5, `Paese: la media nazionale di ${id} (${value}) è fuori dall’intervallo delle regioni.`);
   }
 }
+// positions: nobody holds more than the allowed number of posts, and every holder is a person of the roster
+{
+  const { MAX_POSITIONS_PER_PERSON } = await import(`../src/core/people-engine.js?v=${build}`);
+  const held = Object.values(get().game.appointments ?? {}), counts = new Map();
+  for (const item of held) counts.set(item.personId, (counts.get(item.personId) ?? 0) + 1);
+  for (const [id, count] of counts) check(count <= MAX_POSITIONS_PER_PERSON, `Incarichi: ${id} ha ${count} incarichi (massimo ${MAX_POSITIONS_PER_PERSON}).`);
+  const roster = new Set(store.peopleView().people.map(person => person.id));
+  for (const item of held) check(roster.has(item.personId), `Incarichi: il titolare ${item.personId} non è tra le persone del partito.`);
+}
+// personal life: the old saves (version 1 and 2) are brought to the current shape, the people and the calendar stay in range, and the meters agree with the gauges
+{
+  const { createPersonal, deepenPersonal, personalView } = await import(`../src/core/personal-engine.js?v=${build}`);
+  for (const old of [{ ...createPersonal({ week: 1, date: '2026-01-05' }), version: 1, people: undefined, calendar: undefined }, { ...createPersonal({ week: 1, date: '2026-01-05' }), version: 2, people: undefined, calendar: undefined, later: undefined }]) {
+    const migrated = deepenPersonal({ ...old, enabled: true }, 'coerenza');
+    check(Array.isArray(migrated.people) && Array.isArray(migrated.calendar) && Array.isArray(migrated.later), 'Vita personale: un salvataggio vecchio non viene portato alla forma attuale.');
+    const view = personalView({ ...migrated, enabled: true }, { week: 2 });
+    for (const person of view.people ?? []) check(person.bond >= 0 && person.bond <= 100, `Vita personale: il legame di ${person.name} è fuori da 0–100.`);
+    for (const item of view.calendar ?? []) check(item.weeksLeft >= 0, 'Vita personale: un impegno del calendario è già passato.');
+    for (const meter of view.meters ?? []) check(meter.value >= 0 && meter.value <= 100, `Vita personale: ${meter.id} fuori da 0–100.`);
+  }
+}
 assert.deepEqual(findings, [], `Coerenza dei dati tra le pagine:\n  - ${findings.join('\n  - ')}`);
-console.log('Coerenza dei dati: incarichi (stato = vista = pagina Persone), sondaggi (somme e primo partito), seggi delle Camere, ciclo delle leggi, media nazionale dentro l’intervallo delle regioni.');
+console.log("Coerenza dei dati: incarichi (stato = vista = pagina Persone, massimo per persona), sondaggi, seggi delle Camere, ciclo delle leggi (registro, fasi, efficacia), vita personale (salvataggi vecchi, legami, calendario), media nazionale.");

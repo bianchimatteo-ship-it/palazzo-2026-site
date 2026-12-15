@@ -1,20 +1,23 @@
 // CARRIERA — the path and the progression: four tracks (institutions, party, Parliament, Government), the odds of
 // every next step with the factors that decide them, offices and powers, the timeline and the goals.
-import { careerOverview } from '../core/career-overview.js?v=20261214-20';
-import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261214-20';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261214-20';
-import { careerLevelLabel } from '../data/regions.js?v=20261214-20';
-import { formatDate } from '../core/time.js?v=20261214-20';
-import { startOverview } from '../core/start-engine.js?v=20261214-20';
-import { renderCommitmentAgenda } from './commitments-view.js?v=20261214-20';
-import { commitmentAgenda } from '../core/commitments.js?v=20261214-20';
-import { renderGoals } from './goals-view.js?v=20261214-20';
-import { renderChallenges } from './challenge-view.js?v=20261214-20';
-import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261214-20';
-import { glyph, officeIcon } from './visuals.js?v=20261214-20';
-import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261214-20';
-import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261214-20';
-import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261214-20';
+import { careerOverview } from '../core/career-overview.js?v=20261215-1';
+import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261215-1';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261215-1';
+import { careerLevelLabel } from '../data/regions.js?v=20261215-1';
+import { formatDate } from '../core/time.js?v=20261215-1';
+import { startOverview } from '../core/start-engine.js?v=20261215-1';
+import { renderCommitmentAgenda } from './commitments-view.js?v=20261215-1';
+import { commitmentAgenda } from '../core/commitments.js?v=20261215-1';
+import { renderGoals } from './goals-view.js?v=20261215-1';
+import { renderChallenges } from './challenge-view.js?v=20261215-1';
+import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261215-1';
+import { glyph, officeIcon } from './visuals.js?v=20261215-1';
+import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261215-1';
+import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261215-1';
+import { donut, radar } from './chart-kit.js?v=20261215-1';
+import { objectiveProgress } from '../core/career-engine.js?v=20261215-1';
+import { gameContext } from './game-mode.js?v=20261215-1';
+import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261215-1';
 
 export const CAREER_TABS = Object.freeze([['percorso', 'Percorso'], ['progressione', 'Progressione'], ['incarichi', 'Incarichi e poteri'], ['impegni', 'Impegni'], ['cronologia', 'Cronologia'], ['obiettivi', 'Obiettivi']]);
 const STAT_ORDER = ['popularity', 'reputation', 'influence', 'experience', 'notoriety'];
@@ -189,6 +192,55 @@ function hero(state, player, overview) {
   });
 }
 
+
+// ---------- one opening panel for each of the six sections: what the section is for, and ONE picture of it (nothing the hero or another section already says) ----------
+const intro = (kicker, title, text, visual) => `<section class="cp-intro" aria-label="${esc(title)}"><div class="cp-intro-text"><span class="section-kicker">${esc(kicker)}</span><h3>${esc(title)}</h3><p>${esc(text)}</p></div><div class="cp-intro-visual">${visual}</div></section>`;
+const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+// Percorso: the four roads, each one a rail with the step reached out of the steps it has.
+function roadsMap(overview) {
+  const rails = overview.tracks.map(track => { const done = track.steps.filter(step => step.done || step.current).length, total = track.steps.length || 1; return `<li><span><b>${esc(track.label)}</b><small>${esc(track.position)}</small></span>${bar(done / total * 100, track.odds && track.odds.chance >= 0.5 ? 'good' : '')}<em>${done}/${total}</em></li>`; }).join('');
+  return `<ul class="cp-rails">${rails}</ul>`;
+}
+// Progressione: the odds of each road, side by side, and the four reputations on a polygon.
+function oddsPicture(overview) {
+  const rows = overview.tracks.filter(track => track.odds).sort((a, b) => b.odds.chance - a.odds.chance);
+  const reps = overview.standing ? REPUTATION_IDS.map(id => ({ label: REPUTATIONS[id].label.replace(/^Reputazione /i, ''), value: overview.standing.reputation[id]?.value })).filter(item => Number.isFinite(item.value)) : [];
+  const bars = rows.length ? `<ul class="cp-oddsbars">${rows.map(track => `<li><span>${esc(track.label)}</span>${bar(track.odds.chance * 100, chanceTone(track.odds.chance))}<b>${pctOf(track.odds.chance)}</b></li>`).join('')}</ul>` : '<p class="quiet-copy">Nessun percorso è a portata: sotto trovi che cosa manca.</p>';
+  return `${bars}${reps.length >= 3 ? radar(reps, { size: 210, label: 'Come ti vedono' }) : ''}`;
+}
+// Incarichi: when each office was held, on one time scale.
+function officeTimeline(state, player) {
+  const offices = state.dataset.offices.filter(item => item.politicianId === player?.id && item.startDate).sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)));
+  if (!offices.length) return '<p class="quiet-copy">Nessun incarico ricoperto: la scala compare con il primo.</p>';
+  const now = Date.parse(state.clock?.currentDate ?? new Date().toISOString().slice(0, 10)), t0 = Math.min(...offices.map(item => Date.parse(item.startDate))), span = Math.max(1, now - t0);
+  const rows = offices.slice(-6).map(item => { const a = Date.parse(item.startDate), b = item.endDate ? Date.parse(item.endDate) : now; return `<li><span title="${esc(item.title)}">${esc(item.title)}</span><div class="cp-gantt-track"><i class="${item.endDate ? '' : 'is-now'}" style="left:${((a - t0) / span * 100).toFixed(2)}%;width:${Math.max(2, (b - a) / span * 100).toFixed(2)}%"></i></div></li>`; }).join('');
+  return `<ul class="cp-gantt" role="img" aria-label="Durata degli incarichi">${rows}</ul><div class="cp-gantt-axis"><small>${esc(formatDate(offices[0].startDate, { month: 'short', year: 'numeric' }))}</small><small>oggi</small></div>`;
+}
+// Impegni: what is open, late, kept and broken, as a ring.
+function commitmentRing(state) {
+  const agenda = commitmentAgenda(state);
+  const closed = agenda.closed ?? [], count = kind => closed.filter(item => item.state === kind).length;
+  const parts = [{ label: 'Aperti nei tempi', value: Math.max(0, agenda.open.length - agenda.late), color: '#4A9DB8' }, { label: 'In ritardo', value: agenda.late, color: '#D0805F' }, { label: 'Mantenuti', value: count('mantenuta') + count('parziale'), color: '#6FAE8A' }, { label: 'Non mantenuti', value: closed.length - count('mantenuta') - count('parziale'), color: '#8a5a52' }];
+  return parts.some(item => item.value > 0) ? donut(parts, { size: 150, thickness: 20, unit: '', label: 'Stato degli impegni', center: { value: String(agenda.open.length), label: 'aperti' } }) : '<p class="quiet-copy">Nessun impegno ancora: nascono dagli incontri, dalle alleanze e dalle promesse.</p>';
+}
+// Cronologia: what the career did month by month, good and bad news in two colours.
+function monthlyPulse(state) {
+  const items = (state.game.timeline ?? []).filter(item => item.date);
+  if (!items.length) return '<p class="quiet-copy">La cronologia si riempie con le prime settimane.</p>';
+  const by = new Map();
+  for (const item of items) { const key = String(item.date).slice(0, 7); const entry = by.get(key) ?? { good: 0, bad: 0, other: 0 }; entry[item.tone === 'good' ? 'good' : item.tone === 'bad' ? 'bad' : 'other'] += 1; by.set(key, entry); }
+  const months = [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-12), max = Math.max(...months.map(([, v]) => v.good + v.bad + v.other), 1);
+  return `<div class="cp-pulse" role="img" aria-label="Tappe della carriera per mese">${months.map(([key, v]) => `<div class="cp-pulse-col" title="${esc(`${v.good} buone, ${v.bad} cattive, ${v.other} altre`)}"><span class="cp-pulse-stack" style="height:${((v.good + v.bad + v.other) / max * 100).toFixed(1)}%"><i class="bad" style="flex:${v.bad}"></i><i class="other" style="flex:${v.other}"></i><i class="good" style="flex:${v.good}"></i></span><small>${MONTHS[Number(key.slice(5)) - 1]}</small></div>`).join('')}</div><p class="cp-pulse-key"><i class="good"></i> buone <i class="other"></i> neutre <i class="bad"></i> cattive</p>`;
+}
+// Obiettivi: reached, on the way and not yet started.
+function goalsRing(state) {
+  const gc = gameContext(state);
+  const items = objectiveProgress(gc.ctx, gc.env).filter(item => item.available);
+  if (!items.length) return '<p class="quiet-copy">Nessun obiettivo disponibile in questo momento.</p>';
+  const done = items.filter(item => item.done).length, started = items.filter(item => !item.done && (item.ratio ?? 0) > 0).length;
+  return donut([{ label: 'Raggiunti', value: done, color: '#6FAE8A' }, { label: 'In corso', value: started, color: '#C9A24A' }, { label: 'Da cominciare', value: items.length - done - started, color: '#4a5560' }], { size: 150, thickness: 20, unit: '', label: 'Obiettivi', center: { value: `${done}/${items.length}`, label: 'raggiunti' } });
+}
+
 export function renderCareerPage(state, { tab = null, timelineFilter = 'tutto', challenges = null } = {}) {
   const player = state.dataset?.politicians?.find(item => item.id === state.career?.playerId) ?? null;
   if (!state.game || !player) return empty('Crea il tuo politico per iniziare il percorso.', '<button class="primary-button" data-action="new-career">Crea il tuo politico</button>');
@@ -197,24 +249,24 @@ export function renderCareerPage(state, { tab = null, timelineFilter = 'tutto', 
   const counts = { progressione: overview.tracks.filter(track => track.odds && !track.blocker).length || '', cronologia: (state.game.timeline ?? []).length || '', impegni: commitmentAgenda(state).open.length || '' };
   let body = '';
   if (active === 'percorso') {
-    body = `${nextGoalStrip(overview)}${recentMilestones(state)}<div class="cp-tracks">${overview.tracks.map(trackCard).join('')}</div>
+    body = `${intro('PERCORSO', 'Le strade che puoi percorrere', 'Quattro strade parallele: istituzioni elette, partito, Parlamento e Governo. Qui vedi dove sei su ciascuna e che cosa viene dopo.', roadsMap(overview))}${nextGoalStrip(overview)}${recentMilestones(state)}<div class="cp-tracks">${overview.tracks.map(trackCard).join('')}</div>
       <div class="sx-grid two">${card({ kicker: 'PUNTO DI PARTENZA', title: 'Da dove sei partito', body: origin(state, player) })}${card({ kicker: 'TENTATIVI RECENTI', title: 'Promozioni tentate', body: contestsTable(overview.contests.slice(0, 5)), action: overview.contests.length ? `<button class="text-link" data-section-tab="carriera" data-section-tab-value="progressione">Tutti ${arrow}</button>` : '' })}</div>
       ${card({ kicker: state.game.status === 'ended' ? 'CARRIERA CONCLUSA' : 'FINE DELLA CARRIERA', title: 'Eredità politica', body: renderRetirement(state) })}`;
   } else if (active === 'progressione') {
     const withOdds = overview.tracks.filter(track => track.odds);
     const blocked = overview.tracks.filter(track => !track.odds && track.next);
-    body = `${card({ kicker: 'PROFILO POLITICO · SIMULAZIONE', title: 'Come ti vedono', body: renderStandingPanel(overview.standing) })}<div class="sx-card cp-explainer"><span class="section-kicker">COME FUNZIONA</span><p>Nessun incarico arriva da solo. Ogni tentativo pesa <b>consenso, reputazione, esperienza, influenza, risultati elettorali, rapporti interni, forza della tua area, salute del partito, territorio, risorse e momento politico</b>. Superare la soglia rende la promozione probabile, mai certa: puoi ottenere l’incarico, uno minore, un rinvio, perdere contro un altro nome o, se sei molto sotto, perdere quello che hai.</p></div>
+    body = `${intro('PROGRESSIONE', 'Quanto è probabile il prossimo passo', 'Nessun incarico arriva da solo: confronta le probabilità delle strade e guarda da quali reputazioni dipendono.', oddsPicture(overview))}${card({ kicker: 'PROFILO POLITICO · SIMULAZIONE', title: 'Come ti vedono', body: renderStandingPanel(overview.standing) })}<div class="sx-card cp-explainer"><span class="section-kicker">COME FUNZIONA</span><p>Nessun incarico arriva da solo. Ogni tentativo pesa <b>consenso, reputazione, esperienza, influenza, risultati elettorali, rapporti interni, forza della tua area, salute del partito, territorio, risorse e momento politico</b>. Superare la soglia rende la promozione probabile, mai certa: puoi ottenere l’incarico, uno minore, un rinvio, perdere contro un altro nome o, se sei molto sotto, perdere quello che hai.</p></div>
       ${withOdds.length ? `<div class="sx-grid two">${withOdds.map(renderOddsCard).join('')}</div>` : ''}
       ${blocked.length ? card({ kicker: 'NON ANCORA A PORTATA', title: 'Cosa manca', body: `<ul class="cp-blocked">${blocked.map(track => `<li><span class="cp-track-icon">${glyph(track.icon, 16)}</span><span><strong>${esc(track.label)}: ${esc(track.next.title)}</strong><small>${esc(track.problems?.length ? track.problems.join(' ') : track.blocker ?? track.requirement)}</small></span>${actionButton(track.action, null, false)}</li>`).join('')}</ul>` }) : ''}
       ${card({ kicker: 'STORICO DEI TENTATIVI · SIMULAZIONE', title: `${overview.contests.length} ${overview.contests.length === 1 ? 'tentativo' : 'tentativi'}`, body: contestsTable(overview.contests) })}`;
   } else if (active === 'incarichi') {
-    body = `<div class="sx-grid two">${card({ kicker: 'INCARICHI', title: 'Cosa ricopri', body: officesCard(state, player) })}${card({ kicker: 'RUOLI E POTERI', title: 'Cosa puoi fare adesso', body: renderRolesPanel(state) })}</div>${state.game.status === 'ended' ? '' : card({ kicker: 'DIMISSIONI', title: 'Lascia un incarico', body: resignationsPanel(state) })}`;
+    body = `${intro('INCARICHI E POTERI', 'Che cosa hai ricoperto e per quanto', 'Gli incarichi in corso con i poteri che danno, e la scala di quelli passati sulla stessa linea del tempo.', officeTimeline(state, player))}<div class="sx-grid two">${card({ kicker: 'INCARICHI', title: 'Cosa ricopri', body: officesCard(state, player) })}${card({ kicker: 'RUOLI E POTERI', title: 'Cosa puoi fare adesso', body: renderRolesPanel(state) })}</div>${state.game.status === 'ended' ? '' : card({ kicker: 'DIMISSIONI', title: 'Lascia un incarico', body: resignationsPanel(state) })}`;
   } else if (active === 'impegni') {
-    body = renderCommitmentAgenda(state);
+    body = `${intro('IMPEGNI', 'Ciò che hai promesso e a chi', 'Incontri, alleati e programma: ogni impegno ha una scadenza e qualcuno che aspetta. Gli impegni mancati si ricordano.', commitmentRing(state))}${renderCommitmentAgenda(state)}`;
   } else if (active === 'cronologia') {
-    body = `<div class="cp-two-col">${card({ kicker: 'CRONOLOGIA · SIMULAZIONE', title: 'La tua carriera, tappa per tappa', body: renderCareerTimeline(state, timelineFilter), className: 'career-timeline-panel' })}${card({ kicker: 'MEMORIA POLITICA', title: 'Quello che non si dimentica', body: renderMemoryPanel(state) })}</div>`;
+    body = `${intro('CRONOLOGIA', 'La storia della tua carriera', 'Ogni tappa, settimana dopo settimana. L’andamento mensile dice quando la carriera ha accelerato e quando ha inciampato.', monthlyPulse(state))}<div class="cp-two-col">${card({ kicker: 'CRONOLOGIA · SIMULAZIONE', title: 'La tua carriera, tappa per tappa', body: renderCareerTimeline(state, timelineFilter), className: 'career-timeline-panel' })}${card({ kicker: 'MEMORIA POLITICA', title: 'Quello che non si dimentica', body: renderMemoryPanel(state) })}</div>`;
   } else {
-    body = `${renderChallenges(challenges)}${renderGoals(state)}${card({ kicker: 'PERCHÉ È CAMBIATO', title: 'Da dove vengono i tuoi numeri', body: renderWhyPanel(state) })}`;
+    body = `${intro('OBIETTIVI', 'Dove vuoi arrivare', 'Gli obiettivi misurano ciò che fai, non ciò che dichiari: ognuno paga qualcosa e ne sblocca altri.', goalsRing(state))}${renderChallenges(challenges)}${renderGoals(state)}${card({ kicker: 'PERCHÉ È CAMBIATO', title: 'Da dove vengono i tuoi numeri', body: renderWhyPanel(state) })}`;
   }
   return `<div class="career-page">${hero(state, player, overview)}${sectionTabs('carriera', CAREER_TABS.map(([id, label]) => [id, label, counts[id]]), active)}<div class="sx-body" role="tabpanel">${body}</div></div>`;
 }

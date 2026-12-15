@@ -1,16 +1,17 @@
 // Country, territories, citizens and media: the simulated society as the player sees it.
-import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261214-20';
-import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261214-20';
-import { illustration } from './illustrations.js?v=20261214-20';
-import { artTile, contrastRatio, glyph } from './visuals.js?v=20261214-20';
+import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261215-1';
+import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261215-1';
+import { illustration } from './illustrations.js?v=20261215-1';
+import { radar } from './chart-kit.js?v=20261215-1';
+import { artTile, contrastRatio, glyph } from './visuals.js?v=20261215-1';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261214-20';
-import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261214-20';
-import { renderInstitutions } from './local-mode.js?v=20261214-20';
-import { kpiStrip } from './local-life-view.js?v=20261214-20';
-import { dashboardOf } from '../core/local-life-engine.js?v=20261214-20';
-import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261214-20';
-import { ringRow } from './rings.js?v=20261214-20';
+import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261215-1';
+import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261215-1';
+import { renderInstitutions } from './local-mode.js?v=20261215-1';
+import { kpiStrip } from './local-life-view.js?v=20261215-1';
+import { dashboardOf } from '../core/local-life-engine.js?v=20261215-1';
+import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261215-1';
+import { ringRow } from './rings.js?v=20261215-1';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({
@@ -85,6 +86,8 @@ function regionDetail(society, name, home, deputies = null) {
     ${region.demography ? `<div class="demography"><small>CHI CI VIVE · SIMULAZIONE</small><div class="demography-bar">${SEGMENTS.map((segment, index) => `<i style="flex:${region.demography[segment.id]};background:${SERIES[index]}" data-tip="${esc(`${segment.label}: ${num(region.demography[segment.id], 1)}%`)}" tabindex="0"></i>`).join('')}</div><div class="demography-legend">${SEGMENTS.map((segment, index) => `<span><i style="background:${SERIES[index]}"></i>${esc(SHORT_SEGMENTS[segment.id] ?? segment.label)} ${num(region.demography[segment.id], 0)}%</span>`).join('')}</div></div>` : ''}
     <div class="indicator-list">${bars}</div>
     ${standingHtml}
+    <div class="region-radar"><small>LA FORMA DELLA REGIONE · SIMULAZIONE</small>${radar(standing.map(item => ({ label: item.label, value: item.value, compare: item.value - item.gap })), { size: 300, label: region.name, compareLabel: 'Media nazionale' })}</div>
+    <p class="prov-strip"><span class="obs-tag is-reale">Dato reale</span> <span>deputati in carica e ripartizione per regioni</span> <span class="obs-tag is-simulato">Simulazione</span> <span>indicatori, problemi e andamento</span> <span class="obs-tag is-stima">Percezione</span> <span>soddisfazione, fiducia e priorità dei cittadini simulati</span></p>
     ${issues.length ? `<div class="issue-list">${issues.map(issue => `<div class="issue-row">${stateBadge(issue.severity >= 6 ? 'crisi' : 'rischio', issue.severity >= 6 ? 'Crisi' : 'A rischio')}<span>${esc(indicatorLabel(issue.indicator))}: sotto la soglia di guardia</span></div>`).join('')}</div>` : ''}
     ${incoming.length ? `<div class="incoming"><small>EFFETTI IN ARRIVO DALLE LEGGI</small>${incoming.slice(0, 5).map(item => `<div>${glyph('law', 14)}<span>${esc(indicatorLabel(item.indicator))} ${signed(item.total)} in ${weeks(item.weeks)} · ${esc(item.cause)}</span></div>`).join('')}</div>` : '<p class="quiet-copy">Nessuna legge in fase di attuazione in questa regione.</p>'}
   </article>`;

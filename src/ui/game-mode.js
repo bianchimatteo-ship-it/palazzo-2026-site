@@ -1,45 +1,45 @@
-import { renderConsequencesSummary } from './civic-view.js?v=20261214-20';
-import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261214-20';
-import { renderPowerHome } from './power-home.js?v=20261214-20';
-import { ringRow, ringTone } from './rings.js?v=20261214-20';
-import { invitedShows } from '../core/scene-engine.js?v=20261214-20';
-import { voteCatalog } from '../core/vote-engine.js?v=20261214-20';
-import { openVotesOf } from '../core/lawmaking-engine.js?v=20261214-20';
-import { floorBand } from './floor-view.js?v=20261214-20';
-import { endedHeadline } from './hall-view.js?v=20261214-20';
-import { activityFor, activityProblem, activityRelevant, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261214-20';
-import { playerRoles } from '../core/roles.js?v=20261214-20';
-import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261214-20';
-import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261214-20';
-import { AREA_BY_ID, AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261214-20';
-import { memoryBalance, MEMORY_KINDS } from '../core/career-engine.js?v=20261214-20';
-import { careerLevelLabel } from '../data/regions.js?v=20261214-20';
-import { advanceDays, formatDate } from '../core/time.js?v=20261214-20';
-import { renderBarometerPanel } from './polls-mode.js?v=20261214-20';
-import { PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261214-20';
-import { politicalCrisis } from '../core/presidency-engine.js?v=20261214-20';
-import { candidacyAccess } from './campaign-mode.js?v=20261214-20';
-import { artTile, CATEGORY_VISUALS, EVENT_ICONS, glyph, officeIcon } from './visuals.js?v=20261214-20';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261214-20';
-import { societyMood } from '../core/society-engine.js?v=20261214-20';
-import { financeOutlook } from '../core/finance-engine.js?v=20261214-20';
-import { isPartyLeader, organOf } from '../core/organization-engine.js?v=20261214-20';
-import { renderCountryCard, renderTerritoryCard } from './society-mode.js?v=20261214-20';
-import { activeInstitutions, institutionLabel } from './local-mode.js?v=20261214-20';
-import { renderFinanceCard } from './finance-mode.js?v=20261214-20';
-import { renderStaffBand } from './staff-view.js?v=20261214-20';
-import { planAddButton } from './plan-view.js?v=20261214-20';
-import { renderContactsPanel, renderPartyCard } from './organization-mode.js?v=20261214-20';
-import { stateBadge, statusChip } from './charts.js?v=20261214-20';
-import { articleHtml, newsMedia, renderNewsroomTabs } from './news-view.js?v=20261214-20';
-import { relevantArticles } from '../core/news-engine.js?v=20261214-20';
-import { identityMark, kindChip } from './party-identity.js?v=20261214-20';
-import { illustration } from './illustrations.js?v=20261214-20';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261214-20';
-import { avatarOf } from '../core/avatar.js?v=20261214-20';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261214-20';
-import { regionPriorities } from '../core/society-engine.js?v=20261214-20';
-import { fundsOffer } from './funds-ad.js?v=20261214-20';
+import { renderConsequencesSummary } from './civic-view.js?v=20261215-1';
+import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261215-1';
+import { renderPowerHome } from './power-home.js?v=20261215-1';
+import { ringRow, ringTone } from './rings.js?v=20261215-1';
+import { invitedShows } from '../core/scene-engine.js?v=20261215-1';
+import { voteCatalog } from '../core/vote-engine.js?v=20261215-1';
+import { openVotesOf } from '../core/lawmaking-engine.js?v=20261215-1';
+import { floorBand } from './floor-view.js?v=20261215-1';
+import { endedHeadline } from './hall-view.js?v=20261215-1';
+import { activityFor, activityForMyRole, activityProblem, activityRelevant, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261215-1';
+import { playerRoles } from '../core/roles.js?v=20261215-1';
+import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261215-1';
+import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261215-1';
+import { AREA_BY_ID, AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261215-1';
+import { memoryBalance, MEMORY_KINDS } from '../core/career-engine.js?v=20261215-1';
+import { careerLevelLabel } from '../data/regions.js?v=20261215-1';
+import { advanceDays, formatDate } from '../core/time.js?v=20261215-1';
+import { renderBarometerPanel } from './polls-mode.js?v=20261215-1';
+import { PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261215-1';
+import { politicalCrisis } from '../core/presidency-engine.js?v=20261215-1';
+import { candidacyAccess } from './campaign-mode.js?v=20261215-1';
+import { artTile, CATEGORY_VISUALS, EVENT_ICONS, glyph, officeIcon } from './visuals.js?v=20261215-1';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261215-1';
+import { societyMood } from '../core/society-engine.js?v=20261215-1';
+import { financeOutlook } from '../core/finance-engine.js?v=20261215-1';
+import { isPartyLeader, organOf } from '../core/organization-engine.js?v=20261215-1';
+import { renderCountryCard, renderTerritoryCard } from './society-mode.js?v=20261215-1';
+import { activeInstitutions, institutionLabel } from './local-mode.js?v=20261215-1';
+import { renderFinanceCard } from './finance-mode.js?v=20261215-1';
+import { renderStaffBand } from './staff-view.js?v=20261215-1';
+import { planAddButton } from './plan-view.js?v=20261215-1';
+import { renderContactsPanel, renderPartyCard } from './organization-mode.js?v=20261215-1';
+import { stateBadge, statusChip } from './charts.js?v=20261215-1';
+import { articleHtml, newsMedia, renderNewsroomTabs } from './news-view.js?v=20261215-1';
+import { relevantArticles } from '../core/news-engine.js?v=20261215-1';
+import { identityMark, kindChip } from './party-identity.js?v=20261215-1';
+import { illustration } from './illustrations.js?v=20261215-1';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261215-1';
+import { avatarOf } from '../core/avatar.js?v=20261215-1';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261215-1';
+import { regionPriorities } from '../core/society-engine.js?v=20261215-1';
+import { fundsOffer } from './funds-ad.js?v=20261215-1';
 
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -376,7 +376,7 @@ function planner(state, gc, { openLimit = Infinity } = {}) {
   const groups = Object.entries(ACTIVITY_CATEGORIES).map(([category, label]) => {
     // The activities of the local offices appear only to those who hold one (the others would see a long list of blocked ones).
     const filters = state.ui?.activityFilter ?? {};
-    const entries = WEEKLY_ACTIVITIES.filter(activity => activity.category === category && activityRelevant(activity, sitOf(gc)) && !(activity.local && activityProblem(ctx, env, activity, sitOf(gc))) && (!filters.role || activity.requiresLabel) && (!filters.aim || activityAim(activity).includes(filters.aim))).map(base => {
+    const entries = WEEKLY_ACTIVITIES.filter(activity => activity.category === category && activityRelevant(activity, sitOf(gc)) && !(activity.local && activityProblem(ctx, env, activity, sitOf(gc))) && (!filters.role || activityForMyRole(activity, sitOf(gc))) && (!filters.aim || activityAim(activity).includes(filters.aim))).map(base => {
       const activity = activityFor(base, ctx.game);
       const problem = activityProblem(ctx, env, activity, sitOf(gc));
       const target = activity.target && targets[activity.target]?.length ? `<select data-activity-target="${esc(activity.id)}" aria-label="Destinatario">${targets[activity.target].map(([id, text]) => `<option value="${esc(id)}">${esc(text)}</option>`).join('')}</select>` : '';
@@ -551,7 +551,7 @@ export function renderRolesPanel(state) {
   // What each office held asks of the player and what it risks (office-rules): the same word, “consigliere” or “assessore”, is not the same job in a comune, a province and a region.
   const sheets = offices.filter(office => office.duties.length || office.risks.length).map(office => `<details class="office-sheet"><summary>${esc(office.label)}</summary><div class="office-sheet-body">${office.duties.length ? `<strong>Cosa comporta</strong><ul>${office.duties.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}${office.risks.length ? `<strong>Rischi</strong><ul>${office.risks.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}</div></details>`).join('');
   return `<div class="role-chips">${roles.map(([id, label]) => `<span class="role-chip role-${esc(id)}">${glyph(ROLE_ICONS[id] ?? 'user', 14)}${esc(label)}</span>`).join('')}</div>
-    <ul class="power-list">${powers.map(power => `<li class="${power.enabled ? 'on' : 'off'}">${glyph(power.enabled ? 'shield' : 'clock', 14)}<span><strong>${esc(power.label)}</strong>${power.enabled ? '' : `<small>${esc(power.reason)}</small>`}</span></li>`).join('')}</ul>${sheets ? `<div class="office-sheets">${sheets}</div>` : ''}`;
+    ${(() => { const item = power => `<li class="${power.enabled ? 'on' : 'off'}">${glyph(power.enabled ? 'shield' : 'clock', 14)}<span><strong>${esc(power.label)}</strong>${power.enabled ? '' : `<small>${esc(power.reason)}</small>`}</span></li>`; const on = powers.filter(power => power.enabled), off = powers.filter(power => !power.enabled); return `<ul class="power-list">${on.map(item).join('') || '<li class="off"><span><strong>Nessun potere speciale ancora</strong></span></li>'}</ul>${off.length ? `<details class="power-locked"><summary>Poteri non ancora a portata (${off.length})</summary><ul class="power-list">${off.map(item).join('')}</ul></details>` : ''}`; })()}${sheets ? `<div class="office-sheets">${sheets}</div>` : ''}`;
 }
 
 // Why the indicators moved: the attributed causes of this week and of the last one.

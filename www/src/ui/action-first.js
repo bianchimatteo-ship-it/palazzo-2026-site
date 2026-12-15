@@ -3,10 +3,10 @@
 // something useful (the trend of the party, the calendar of the votes, the bills by phase, the promises of the Government, the money, the services of the region, the tone of
 // the press). The heroes stay as they are. Every chart is an SVG with its own width and height (it reads well even without the stylesheet) and a text for screen readers.
 // Identity: anthracite, dark green, gold, a thread of tricolour. Nothing here computes the game: it reads the state.
-import { esc } from './charts.js?v=20261214-20';
-import { INDICATORS } from '../data/simulation/society-rules.js?v=20261214-20';
-import { formAllows } from '../core/game-modes.js?v=20261214-20';
-import { promisesOf } from '../core/program-engine.js?v=20261214-20';
+import { esc } from './charts.js?v=20261215-1';
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261215-1';
+import { formAllows } from '../core/game-modes.js?v=20261215-1';
+import { promisesOf } from '../core/program-engine.js?v=20261215-1';
 
 // the tracks and the baseline are structure (class grid / data-no-contrast: not marks for check-chart-contrast); the bars, the line, the dial and the points are the marks
 const GOLD = '#c9a24a', GREEN = '#3f7a5a', RED = '#c0584c', INK = '#b9beb8', GRID = '#2b302d';
@@ -24,7 +24,7 @@ function sparkline(points, { label, unit = '%', w = 320, h = 120 } = {}) {
 function bars(rows, { label, max = 100, w = 320, unit = '', tone = null } = {}) {
   if (!rows.length) return '';
   const h = 10 + rows.length * 34;
-  return `<figure class="af-chart"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}">${rows.map((r, i) => { const y = 4 + i * 34, bw = Math.max(2, (Math.abs(r.v) / max) * (w - 60)); return `<text x="0" y="${y + 11}" font-size="11" fill="${INK}">${esc(String(r.l))}</text><rect data-no-contrast x="0" y="${y + 16}" width="${w - 60}" height="12" rx="6" fill="${GRID}"/><rect x="0" y="${y + 16}" width="${bw.toFixed(1)}" height="12" rx="6" fill="${r.c ?? (tone ? tone(r.v) : GOLD)}"/><text x="${w}" y="${y + 26}" font-size="11" fill="#e9e4d6" text-anchor="end">${fmt(r.v)}${unit}</text>`; }).join('')}</svg><figcaption>${esc(label)}</figcaption></figure>`;
+  return `<figure class="af-chart"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}">${rows.map((r, i) => { const y = 4 + i * 34, bw = Math.max(2, Math.min(1, Math.abs(r.v) / max) * (w - 60)); return `<text x="0" y="${y + 11}" font-size="11" fill="${INK}">${esc(String(r.l))}</text><rect data-no-contrast x="0" y="${y + 16}" width="${w - 60}" height="12" rx="6" fill="${GRID}"/><rect x="0" y="${y + 16}" width="${bw.toFixed(1)}" height="12" rx="6" fill="${r.c ?? (tone ? tone(r.v) : GOLD)}"/><text x="${w}" y="${y + 26}" font-size="11" fill="#e9e4d6" text-anchor="end">${r.d ?? `${fmt(r.v)}${unit}`}</text>`; }).join('')}</svg><figcaption>${esc(label)}</figcaption></figure>`;
 }
 
 const weeksTo = (date, today) => Math.round((Date.parse(date) - Date.parse(today)) / (7 * 864e5));
@@ -66,7 +66,7 @@ export function actionFirstModel(state, pageId, { campaign = false } = {}) {
   }
   if (pageId === 'finanze') {
     const pf = state.society?.publicFinance ?? {}, res = state.game.resources ?? {};
-    return { title: 'Le risorse, adesso', actions: [go('ricompense', 'Ricompense e sblocchi', 'cosa hai guadagnato'), go('diplomazia', 'Fondi europei', 'tranche e condizioni'), go('vita', 'Vita personale e costi', 'il tempo e il denaro di casa')], chart: bars([{ l: 'Capitale politico', v: res.politicalCapital ?? 0, c: GOLD }, { l: 'Margine di bilancio', v: pf.headroom ?? 0, c: GREEN }, { l: 'Spread (÷4)', v: (pf.spread ?? 0) / 4, c: (pf.spread ?? 0) > 250 ? RED : '#8fb0bb' }], { label: `Fondi ${new Intl.NumberFormat('it-IT').format(res.funds ?? 0)} € · capitale, margine dei conti, spread`, max: 100 }) };
+    return { title: 'Le risorse, adesso', actions: [go('ricompense', 'Ricompense e sblocchi', 'cosa hai guadagnato'), go('diplomazia', 'Fondi europei', 'tranche e condizioni'), go('vita', 'Vita personale e costi', 'il tempo e il denaro di casa')], chart: bars([{ l: 'Capitale politico', v: res.politicalCapital ?? 0, c: GOLD }, { l: 'Margine di bilancio', v: pf.headroom ?? 0, c: GREEN }, { l: 'Spread (scala 0–500)', v: Math.min(100, (pf.spread ?? 0) / 5), d: `${fmt(pf.spread ?? 0)} pb`, c: (pf.spread ?? 0) > 250 ? RED : '#8fb0bb' }], { label: `Fondi ${new Intl.NumberFormat('it-IT').format(res.funds ?? 0)} € · capitale, margine dei conti, spread`, max: 100 }) };
   }
   if (pageId === 'risultati') {
     const region = state.game.place?.region, ind = region ? state.society?.regions?.[region]?.indicators : null;

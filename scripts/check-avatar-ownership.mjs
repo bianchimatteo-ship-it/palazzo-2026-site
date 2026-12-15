@@ -49,5 +49,22 @@ for (const field of PREMIUM_FIELDS) {
   assert.equal(strip(avatarFullSvg(look, { size: 200, preview: true })), fullOwned.replace(/fig\d+/g, 'figN'), `${field}/${paid.id}: anteprima della figura intera uguale a quella con il possesso.`);
   setPremiumGate(() => true);
 }
+// 3. every paid option of every field (not just the first): the thumbnail of the editor and the shop draws it (differs from the empty look), is well-formed, and without ownership the worn figure never shows it
+let optionsChecked = 0;
+for (const field of PREMIUM_FIELDS) {
+  const clean = strip(avatarFullSvg({ ...base, [field]: 'nessuno' }, { size: 120 }));
+  for (const item of PREMIUM_OPTIONS[field].filter(entry => entry.id !== 'nessuno' && !isFreeItem(field, entry.id))) {
+    const look = { ...base, [field]: item.id };
+    setPremiumGate(() => false);
+    const preview = strip(avatarFullSvg(look, { size: 120, preview: true })), worn = strip(avatarFullSvg(look, { size: 120 })), bust = avatarSvg(look, { size: 64, preview: true });
+    setPremiumGate(() => true);
+    assert.ok(!/NaN|undefined|\[object/.test(preview + bust), `${field}/${item.id}: la miniatura è ben formata.`);
+    assert.ok(preview.startsWith('<svg') && bust.startsWith('<svg'), `${field}/${item.id}: la miniatura è un SVG.`);
+    assert.notEqual(preview, clean, `${field}/${item.id}: la miniatura dell’editor mostra l’articolo.`);
+    assert.equal(worn, clean, `${field}/${item.id}: senza possesso la figura indossata non lo mostra.`);
+    optionsChecked++;
+  }
+}
+assert.ok(optionsChecked >= 16, `Controllate le miniature di ${optionsChecked} articoli a pagamento.`);
 setPremiumGate(() => true);
 console.log(`Avatar e possesso: otto campi premium validati, nessun dettaglio non posseduto nel busto né nella figura intera (maniche comprese), anteprime con tutto (${PREMIUM_FIELDS.map(f => PREMIUM_ENTITLEMENT[f]).filter((v, i, a) => a.indexOf(v) === i).join(', ')}).`);

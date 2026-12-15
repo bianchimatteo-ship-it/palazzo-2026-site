@@ -252,3 +252,19 @@ html[data-scene-motion="off"] .rm-live, html[data-scene-motion="off"] .rm-live.r
 html[data-scene-motion="off"] .scene-choice { transition: none !important; }
 html[data-scene-motion="reduced"] .scene-said, html[data-scene-motion="reduced"] .scene-result, html[data-scene-motion="reduced"] .scene-why, html[data-scene-motion="reduced"] .scene-facts { animation: none !important; }   /* reduced: the lines simply appear */
 html[data-scene-motion="reduced"] .rm-live, html[data-scene-motion="reduced"] .rm-live.rm-flash { animation: none !important; }
+
+/* Master Upgrade II — each place has its own light and its own slow life (only transform/opacity; off with the motion switch and with reduced motion) */
+.scene-stage { position: relative; overflow: hidden; border-radius: 14px; }
+.scene-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .0; mix-blend-mode: soft-light; }
+.scene-stage:has(svg[data-setting="piazza"])::after { background: linear-gradient(180deg, rgba(255,196,120,.5), rgba(255,196,120,0) 55%); opacity: .55; }
+.scene-stage:has(svg[data-setting="studio-televisivo"])::after { background: radial-gradient(70% 60% at 50% 0%, rgba(120,170,255,.5), rgba(120,170,255,0) 70%); opacity: .6; }
+.scene-stage:has(svg[data-setting="seggio"])::after { background: linear-gradient(90deg, rgba(240,235,210,.4), rgba(240,235,210,0)); opacity: .5; }
+.scene-stage:has(svg[data-setting="commissione"])::after, .scene-stage:has(svg[data-setting="sala"])::after, .scene-stage:has(svg[data-setting="palazzo"])::after { background: radial-gradient(80% 70% at 50% 0%, rgba(232,205,138,.5), rgba(232,205,138,0) 70%); opacity: .5; }
+.scene-stage:has(svg[data-setting="regia"])::after { background: linear-gradient(0deg, rgba(201,162,74,.35), rgba(201,162,74,0) 50%); opacity: .5; }
+html[data-scene-motion="full"] .scene-stage::after { animation: mu-light 9s ease-in-out infinite alternate; }
+html[data-scene-motion="full"] .scene-stage:has(svg[data-setting="piazza"])::after { animation-duration: 14s; }
+html[data-scene-motion="full"] .scene-stage:has(svg[data-setting="studio-televisivo"])::after { animation-duration: 6s; }
+@keyframes mu-light { from { opacity: .35; transform: translateX(-2%); } to { opacity: .7; transform: translateX(2%); } }
+html[data-scene-motion="full"] .scene-stage { animation: mu-stage-in .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes mu-stage-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .scene-stage::after, .scene-stage { animation: none !important; } }

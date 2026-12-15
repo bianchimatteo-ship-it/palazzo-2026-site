@@ -1,11 +1,11 @@
 // «Ricompense»: the daily reward, the time played, the rewarded videos and what was received. A video says what it gives and when: +points on the next national polls (three of them, one a week),
 // counted only when really added; a video waiting (no party yet, no room on the poll) says so. Where the points come from is not told (no donors anywhere in the game).
-import { AD_REWARD, COMMUNITY_PLATFORM, DAILY_REWARD, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261214-20';
-import { t } from '../core/i18n.js?v=20261214-20';
-import { glyph } from './visuals.js?v=20261214-20';
-import { esc } from './charts.js?v=20261214-20';
-import { fundsOffer } from './funds-ad.js?v=20261214-20';
-import { adExpiredView, adTransfersView } from '../core/world-engine.js?v=20261214-20';
+import { AD_REWARD, COMMUNITY_PLATFORM, DAILY_REWARD, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261215-1';
+import { t } from '../core/i18n.js?v=20261215-1';
+import { glyph } from './visuals.js?v=20261215-1';
+import { esc } from './charts.js?v=20261215-1';
+import { fundsOffer } from './funds-ad.js?v=20261215-1';
+import { adExpiredView, adTransfersView } from '../core/world-engine.js?v=20261215-1';
 // euros with the thousands point also for four digits (toLocaleString('it-IT') writes 1500): the amounts here are 500 and 1.500
 const euro = value => `${String(Math.round(Number(value) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
 

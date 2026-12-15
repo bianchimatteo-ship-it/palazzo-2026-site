@@ -1,10 +1,10 @@
 // The scenes of the country (core/civic-scenes.js) on screen: the launcher on the Società and Regime pages, the scene itself as a dialog over the page (a stage drawn in SVG,
 // with a crowd that moves when the scene motion is on), and the cinematics (coronation, succession, oath, inauguration) as a sequence of frames that appear one after the
 // other by CSS alone — «Salta» closes it at any moment; with the motion off or prefers-reduced-motion every frame is simply there. Nothing here computes: it draws the views.
-import { esc } from './charts.js?v=20261214-20';
-import { actorSvg } from './stage-art.js?v=20261214-20';
-import { avatarParts } from './avatar-svg.js?v=20261214-20';
-import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261214-20';
+import { esc } from './charts.js?v=20261215-1';
+import { actorSvg } from './stage-art.js?v=20261215-1';
+import { avatarParts } from './avatar-svg.js?v=20261215-1';
+import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261215-1';
 
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const TOPS = ['#2f6f5a', '#8a3b3b', '#2d4a7a', '#c9a24a', '#5a4a7a', '#e8e2d0', '#3b3f46', '#b5563a', '#4a7a8a', '#6e8f4a'];
