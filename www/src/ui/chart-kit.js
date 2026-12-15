@@ -24,7 +24,7 @@ export function donut(parts, { size = 168, thickness = 22, label = 'Composizione
     return arc;
   }).join('');
   const hole = center ? `<text x="${c}" y="${c - 2}" text-anchor="middle" class="kit-center-value" font-size="${Math.round(size / 6.2)}" font-weight="750" fill="currentColor">${esc(center.value)}</text><text x="${c}" y="${c + size / 9}" text-anchor="middle" class="kit-center-label" font-size="${Math.max(10, Math.round(size / 15))}" fill="currentColor" opacity=".7">${esc(center.label ?? '')}</text>` : '';
-  const legend = `<ul class="kit-legend">${rows.map((item, index) => `<li><i style="background:${colorAt(item, index)}"></i><span>${esc(item.label)}</span><b>${fmt(item.value)}${unit}</b></li>`).join('')}</ul>`;
+  const legend = `<ul class="kit-legend">${rows.map((item, index) => `<li tabindex="0"><i style="background:${colorAt(item, index)}"></i><span>${esc(item.label)}</span><b>${fmt(item.value)}${unit}</b></li>`).join('')}</ul>`;
   return `<figure class="kit-donut"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${esc(label)}"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="${thickness}" data-no-contrast/>${arcs}${hole}</svg>${legend}</figure>`;
 }
 
@@ -34,7 +34,7 @@ export function stackedBar(parts, { label = 'Composizione', height = 16, unit = 
   const total = rows.reduce((sum, item) => sum + Number(item.value), 0);
   if (!total) return '<p class="quiet-copy">Nessun dato da rappresentare.</p>';
   const cells = rows.map((item, index) => `<i class="kit-seg" style="flex:${(Number(item.value) / total * 100).toFixed(3)} 1 0;background:${colorAt(item, index)};--i:${index}" title="${esc(item.label)}: ${fmt(item.value)}${unit}"></i>`).join('');
-  const legend = showLegend ? `<ul class="kit-legend kit-legend-inline">${rows.map((item, index) => `<li><i style="background:${colorAt(item, index)}"></i><span>${esc(item.label)}</span><b>${fmt(item.value)}${unit}</b></li>`).join('')}</ul>` : '';
+  const legend = showLegend ? `<ul class="kit-legend kit-legend-inline">${rows.map((item, index) => `<li tabindex="0"><i style="background:${colorAt(item, index)}"></i><span>${esc(item.label)}</span><b>${fmt(item.value)}${unit}</b></li>`).join('')}</ul>` : '';
   return `<figure class="kit-stack"><div class="kit-bar" role="img" aria-label="${esc(label)}" style="height:${height}px">${cells}</div>${legend}</figure>`;
 }
 

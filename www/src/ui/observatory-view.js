@@ -4,22 +4,23 @@
 // of the campaign (renderCampaignObservatory): what `campaignObservatory()` reads from a valid campaign, and nothing when there is none.
 // Everything here is read from what the game has saved (the world, its observatory, the campaign) and measures the simulation: no number on these
 // pages gives a bonus, and the real parties stay real (their candidates, voters and readings are simulated, source: simulation).
-import { latestPoll, observatoryReport } from '../core/world-engine.js?v=20261215-3';
-import { campaignObservatory } from '../core/campaign-engine.js?v=20261215-3';
-import { coalitionScenario, resultPotential } from '../core/poll-observatory.js?v=20261215-3';
-import { POLL_EXTENSIONS } from '../data/simulation/polling-rules.js?v=20261215-3';
-import { observatorySociety } from '../core/society-engine.js?v=20261215-3';
-import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261215-3';
-import { formatDate } from '../core/time.js?v=20261215-3';
-import { lineChart, SERIES } from './charts.js?v=20261215-3';
-import { emblem, glyph, partyMarkText } from './visuals.js?v=20261215-3';
-import { arrow, bar, card, empty, esc, kpi, num, table } from './sections-kit.js?v=20261215-3';
-import { alliancesList, alliancesOverview, barometer, pollAdOffer, myCoalitionPanel, chronicle, dataTable, forcesGrid, partyIndex, pct, pollPanel, presencePanel, shortDate, signed, strategyList } from './polls-mode.js?v=20261215-3';
-import { heatmap, italyMap, MACRO_AREAS, partyBars, provenance, regionAbbreviation, regionBars, regionsOfArea, TERRITORY_MEASURES } from './territory-charts.js?v=20261215-3';
-import { renderVoteTypes } from './vote-types-view.js?v=20261215-3';
-import { forceRegionalVote2022 } from '../core/regional-vote.js?v=20261215-3';
-import { STATUS_TEXT as PROGRAM_STATUS } from '../data/party-programs.js?v=20261215-3'; void PROGRAM_STATUS;
-import { provenance as programProvenance } from './program-provenance.js?v=20261215-3'; void programProvenance;   // the texts of the programmes (summaries, documents): loaded with the alliances page, registered for the panels of polls-mode.js
+import { latestPoll, observatoryReport } from '../core/world-engine.js?v=20261215-5';
+import { campaignObservatory } from '../core/campaign-engine.js?v=20261215-5';
+import { coalitionScenario, resultPotential } from '../core/poll-observatory.js?v=20261215-5';
+import { POLL_EXTENSIONS } from '../data/simulation/polling-rules.js?v=20261215-5';
+import { observatorySociety } from '../core/society-engine.js?v=20261215-5';
+import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261215-5';
+import { formatDate } from '../core/time.js?v=20261215-5';
+import { breakdown, lineChart, SERIES } from './charts.js?v=20261215-5';
+import { emblem, glyph, partyMarkText } from './visuals.js?v=20261215-5';
+import { arrow, bar, card, empty, esc, kpi, num, table } from './sections-kit.js?v=20261215-5';
+import { alliancesList, alliancesOverview, barometer, pollAdOffer, myCoalitionPanel, chronicle, dataTable, forcesGrid, partyIndex, pct, pollPanel, presencePanel, shortDate, signed, strategyList } from './polls-mode.js?v=20261215-5';
+import { heatmap, italyMap, MACRO_AREAS, partyBars, provenance, regionAbbreviation, regionBars, regionsOfArea, TERRITORY_MEASURES } from './territory-charts.js?v=20261215-5';
+import { renderVoteTypes } from './vote-types-view.js?v=20261215-5';
+import { donut, stackedBar } from './chart-kit.js?v=20261215-5';
+import { forceRegionalVote2022 } from '../core/regional-vote.js?v=20261215-5';
+import { STATUS_TEXT as PROGRAM_STATUS } from '../data/party-programs.js?v=20261215-5'; void PROGRAM_STATUS;
+import { provenance as programProvenance } from './program-provenance.js?v=20261215-5'; void programProvenance;   // the texts of the programmes (summaries, documents): loaded with the alliances page, registered for the panels of polls-mode.js
 
 export const OBSERVATORY_VIEWS = Object.freeze([['quadro', 'Quadro'], ['tipi', 'Per tipo di voto'], ['istituti', 'Istituti'], ['segmenti', 'Segmenti e temi'], ['territori', 'Territori'], ['forze', 'Partiti e trattative'], ['candidati', 'Candidati e rivali'], ['flussi', 'Indecisi e flussi'], ['potenziale', 'Potenziale di risultato'], ['gradimento', 'Gradimento e leggi'], ['scenari', 'Scenari e coalizioni'], ['alleanze', 'Quadro delle alleanze']]);
 // The page has two areas, told apart at the first sight: the surveys of the parties and the alliances and coalitions; their ten views are gathered in them (as a second row of tabs).
@@ -72,6 +73,14 @@ const readingOf = (institute, partyId) => institute.latest?.rows.find(row => row
 const readList = rows => `<div class="obs-reads-wrap"><ul class="obs-reads">${rows.map(row => `<li class="obs-read ${row.player ? 'is-player' : ''}">${row.cell}<span class="obs-read-value"><b>${row.value}</b>${row.bar === undefined ? '' : bar(row.bar, row.tone ?? (row.player ? 'good' : ''), row.max ?? 100)}</span><span class="obs-read-meta">${(row.meta ?? []).map(([label, text]) => `<span><small>${esc(label)}</small>${text}</span>`).join('')}</span></li>`).join('')}</ul></div>`;
 
 // ---------- the average of the institutes ----------
+// The national average as one bar: how the whole electorate splits among the first forces (the colour of each party, the rest together).
+function averageStack(ctx) {
+  const rows = (ctx.report?.latestAverage?.rows ?? []).filter(row => ctx.byId[row.partyId]).sort((a, b) => b.share - a.share);
+  if (rows.length < 3) return '';
+  const top = rows.slice(0, 8).map(row => ({ label: ctx.byId[row.partyId].label ?? ctx.byId[row.partyId].name ?? row.partyId, value: row.share, color: ctx.byId[row.partyId].color ?? undefined }));
+  const rest = rows.slice(8).reduce((sum, row) => sum + row.share, 0);
+  return stackedBar(rest > 0.05 ? [...top, { label: 'Altre forze', value: rest, color: '#5A5C52' }] : top, { label: 'Come si divide l’elettorato nella media dei sondaggi', unit: '%', height: 22 });
+}
 function averageBlock(ctx, { limit = Infinity } = {}) {
   const { report } = ctx;
   const average = report?.latestAverage;
@@ -294,7 +303,10 @@ function segmentsView(ctx) {
   const { themeList, bySegment } = themeBlocks(ctx);
   const list = report.insights[force?.id] ?? [];
   const insights = force ? `<ul class="obs-list">${list.map(item => `<li class="obs-insight obs-${esc(item.kind)}"><span><strong>${esc(INSIGHT_LABELS[item.kind] ?? item.kind)}</strong> · ${esc(item.text.replace(/^(forte tra|debole tra|in crescita tra|forte in|bacino contendibile:|area da recuperare:)\s*/i, ''))}<small>${esc(item.detail)}</small></span></li>`).join('') || '<li class="obs-muted">Nessun segnale netto: la forza è vicina alla sua media in tutti i segmenti.</li>'}</ul>` : '';
-  return `${pollPanel('SEGMENTI · SIMULAZIONE', 'Chi sono gli elettori', `${table([['name', 'Segmento'], ['share', 'Quota', 'num'], ['satisfaction', 'Soddisfazione', 'num'], ['participation', 'Partecipazione', 'num'], ['trust', 'Fiducia', 'num'], ['undecided', 'Indecisi', 'num']], segmentRows)}<p class="poll-footnote">Sono i segmenti aggregati della società simulata (età e condizione), mai persone reali. La partecipazione è la quota che dice di andare a votare. Genere, titolo di studio, dimensione del comune e nuovi elettori non sono simulati: l’osservatorio non li inventa.</p>`)}
+  const segDonut = donut(seg.segments.map(item => ({ label: item.label, value: item.share })), { size: 160, thickness: 22, label: 'Quota di ogni segmento nell’elettorato simulato', center: { value: String(seg.segments.length), label: 'segmenti' }, unit: '%' });
+  const segUndecided = breakdown(seg.segments.map(item => ({ label: item.label, value: item.undecided, color: '#D2BC85' })), { max: Math.max(40, ...seg.segments.map(item => item.undecided)), format: value => `${num(value, 0)}%` });
+  const segCharts = `<div class="obs-seg-charts"><figure>${segDonut}<figcaption>Quota dei segmenti</figcaption></figure><figure class="obs-seg-bars">${segUndecided}<figcaption>Indecisi in ogni segmento</figcaption></figure></div>`;
+  return `${pollPanel('SEGMENTI · SIMULAZIONE', 'Chi sono gli elettori', `${segCharts}${table([['name', 'Segmento'], ['share', 'Quota', 'num'], ['satisfaction', 'Soddisfazione', 'num'], ['participation', 'Partecipazione', 'num'], ['trust', 'Fiducia', 'num'], ['undecided', 'Indecisi', 'num']], segmentRows)}<p class="poll-footnote">Sono i segmenti aggregati della società simulata (età e condizione), mai persone reali. La partecipazione è la quota che dice di andare a votare. Genere, titolo di studio, dimensione del comune e nuovi elettori non sono simulati: l’osservatorio non li inventa.</p>`)}
     ${pollPanel('SOSTEGNO PER SEGMENTO', 'Dove ogni forza è più forte', `${table(columns, heatRows, { className: 'obs-heat-table' })}<p class="poll-footnote">Verde: sopra la media della forza; rosso: sotto. Un segmento pesa quanto la sua quota: la media dei segmenti è il dato nazionale.</p>`)}
     <div class="poll-grid">${pollPanel('LETTURE', force ? `${esc(force.label)}: punti di forza e di debolezza` : 'Letture', `${forceChips(ctx)}${insights}`)}${pollPanel('TEMI', 'Che cosa conta ora', `${themeList}${bySegment}<p class="poll-footnote">Un tema pesa di più dove l’area è in difficoltà e dove interessa a più segmenti. Le priorità dei segmenti cambiano con lo stato del Paese.</p>`)}</div>`;
 }
@@ -490,7 +502,7 @@ function candidates(ctx) {
   const race = campaign && campaign.status !== 'idle' ? ctx.race() : null;
   if (!race || !race.rows.length) {
     return `${card({ kicker: 'CORSA · SIMULAZIONE', title: 'Nessuna campagna in corso', body: '<p class="sx-note">Gli avversari diretti si conoscono all’avvio della campagna: in un voto politico o europeo sono le forze che davvero si presentano, in uno locale cambiano da territorio a territorio. Intanto, le forze nazionali:</p>' })}
-      ${pollPanel('FORZE NAZIONALI', 'La media dei sondaggi', averageBlock(ctx))}`;
+      ${pollPanel('FORZE NAZIONALI', 'La media dei sondaggi', averageStack(ctx) + averageBlock(ctx))}`;
   }
   const phase = campaign.status === 'active' ? (campaign.stage === 'ballottaggio' ? 'Ballottaggio in corso: i sondaggi chiedono il testa a testa' : 'Campagna in corso') : 'Corsa conclusa';
   const trendPoints = race.average;

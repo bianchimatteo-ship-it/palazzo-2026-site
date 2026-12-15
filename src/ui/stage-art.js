@@ -2,10 +2,10 @@
 // its person (avatar-svg.js: always the avatar saved for the player, a stable one for the others) plus a body drawn here — torso, two arms with an elbow, two legs — in separate groups, so that the
 // player (ui/stage-player.js) can make them walk, sit, gesture. Every group carries the data the player needs (class, data-*); the poses come from core/stage-script.js. No animation is started here:
 // what is drawn is the FINAL pose of the beat, so with the motion off or reduced, or in a scene resumed, the stage is already right.
-import { avatarColors, avatarParts, avatarSignature, legSvg, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261215-3';
-import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261215-3';
-import { defaultAvatarFor, genderOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261215-3';
-import { isEnglish, translateText } from '../core/i18n.js?v=20261215-3';
+import { avatarColors, avatarParts, avatarSignature, legSvg, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261215-5';
+import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261215-5';
+import { defaultAvatarFor, genderOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261215-5';
+import { isEnglish, translateText } from '../core/i18n.js?v=20261215-5';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
@@ -91,8 +91,8 @@ function fitBoardText(text, cx, top, w, h, ink, maxSize = 10) {
 // ---------- the crowd ----------
 // Heads and shoulders seen from behind, in rows (the camera is behind the crowd, the stage in front of it), with raised arms, flags and signs. Deterministic from the seed.
 function crowdSvg(seed, rows, { color = '#9c2f39', signs = [], flags = [], x0 = 20, x1 = 620, aisle = null, split = false, abbr = '', partyFull = '' } = {}) {
-  const hairs = ['#2b2118', '#3a2a1c', '#5a4632', '#8a7355', '#20262e', '#b9b2a4', '#6a3a24'];
-  const tops = ['#27414a', '#3d3a52', '#4a3b34', '#1f3a33', '#53424a', '#2f3b52'];
+  const hairs = ['#2b2118', '#3a2a1c', '#5a4632', '#8a7355', '#2A2824', '#b9b2a4', '#6a3a24'];
+  const tops = ['#27414a', '#4C4840', '#4a3b34', '#1f3a33', '#53424a', '#46433B'];
   const rowHtml = [];
   rows.forEach(([y, scale, count], row) => {
     let html = '';
@@ -153,14 +153,14 @@ export function plate(x, y, w, text, { fill = '#d9bd7e', ink = '#1d1a12' } = {})
 const FORMAT_LOOK = {
   faccia: { wall: ['#0e2236', '#081523'], floor: ['#16222c', '#080d12'], glow: '#ffe9b0', title: 'FACCIA A FACCIA' },
   talk: { wall: ['#2a1633', '#150a1c'], floor: ['#2a1d22', '#0f0a0c'], glow: '#ffc88a', title: 'IN STUDIO' },
-  intervista: { wall: ['#16293b', '#0b1722'], floor: ['#1d2a33', '#0a1116'], glow: '#d6ecff', title: 'IN DIRETTA' }
+  intervista: { wall: ['#16293b', '#0b1722'], floor: ['#2B2925', '#0a1116'], glow: '#d6ecff', title: 'IN DIRETTA' }
 };
 const formatKey = scene => scene.format ?? (scene.kind === 'talkshow' ? 'talk' : 'faccia');
 // a line of text that always fits its place whole: compressed (never cut) when it is longer than the room it has
 const fitted = (text, x, y, size, room, attrs = '') => { const natural = text.length * size * 0.74; return `<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" letter-spacing=".6" ${attrs}${natural > room ? ` textLength="${room}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(text)}</text>`; };
-function rigLights(xs) { return `<g class="st-rig"><rect x="-200" y="0" width="1040" height="10" fill="#0a0f14"/>${xs.map((x, i) => `<g class="st-light" style="--d:${i * 380}ms"><rect x="${x - 7}" y="8" width="14" height="10" rx="2" fill="#222a32"/><path d="M${x - 5} 18L${x - 28} 80H${x + 28}L${x + 5} 18Z" fill="#fff4cc" opacity=".05"/></g>`).join('')}</g>`; }
+function rigLights(xs) { return `<g class="st-rig"><rect x="-200" y="0" width="1040" height="10" fill="#0a0f14"/>${xs.map((x, i) => `<g class="st-light" style="--d:${i * 380}ms"><rect x="${x - 7}" y="8" width="14" height="10" rx="2" fill="#2D2B27"/><path d="M${x - 5} 18L${x - 28} 80H${x + 28}L${x + 5} 18Z" fill="#fff4cc" opacity=".05"/></g>`).join('')}</g>`; }
 function studioFloor(uid, look, pools) { return `<defs>${sky(`${uid}-wall`, ...look.wall)}${sky(`${uid}-floor`, ...look.floor)}<radialGradient id="${uid}-pool" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${look.glow}" stop-opacity=".42"/><stop offset="1" stop-color="${look.glow}" stop-opacity="0"/></radialGradient></defs><rect x="-200" y="-100" width="1040" height="400" fill="url(#${uid}-wall)"/><rect x="-200" y="196" width="1040" height="260" fill="url(#${uid}-floor)"/>${pools.map(([x, y, rx]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${rx * 0.23}" fill="url(#${uid}-pool)"/>`).join('')}`; }
-function cameraRig(x, tally, flip = false) { return `<g class="st-camera" style="transform:translate(${x}px,338px)${flip ? ' scaleX(-1)' : ''}"><rect x="-22" y="-26" width="44" height="30" rx="5" fill="#1b232b"/><rect x="-16" y="-34" width="32" height="12" rx="3" fill="#2c3944"/><circle cx="0" cy="-12" r="9" fill="#0b0f13" stroke="#5c6b78" stroke-width="2"/><circle class="st-tally${tally ? ' is-on' : ''}" cx="16" cy="-30" r="3" fill="#d42e2e"/><rect x="-3" y="4" width="6" height="14" fill="#38444f"/></g>`; }
+function cameraRig(x, tally, flip = false) { return `<g class="st-camera" style="transform:translate(${x}px,338px)${flip ? ' scaleX(-1)' : ''}"><rect x="-22" y="-26" width="44" height="30" rx="5" fill="#1b232b"/><rect x="-16" y="-34" width="32" height="12" rx="3" fill="#3C3A34"/><circle cx="0" cy="-12" r="9" fill="#0b0f13" stroke="#726E62" stroke-width="2"/><circle class="st-tally${tally ? ' is-on' : ''}" cx="16" cy="-30" r="3" fill="#d42e2e"/><rect x="-3" y="4" width="6" height="14" fill="#49463E"/></g>`; }
 const screenWall = (x, y, w, h, uid, label, count) => `<g class="st-screens">${Array.from({ length: count }, (_, i) => { const cw = (w - (count - 1) * 4) / count, cx = x + i * (cw + 4); return `<rect x="${cx}" y="${y}" width="${cw}" height="${h}" rx="3" fill="${i % 2 ? '#1d5470' : '#173f55'}" stroke="#58a3c4" stroke-width="1.2"/><rect class="st-led" style="--d:${i * 700}ms" x="${cx}" y="${y}" width="${cw / 3}" height="${h}" rx="3" fill="#9fdcf0" opacity=".14"/>`; }).join('')}</g>`;
 
 function studioFaccia(scene, uid, crowd) {
@@ -179,11 +179,11 @@ function studioFaccia(scene, uid, crowd) {
     const fontSize = lines.length === 1 ? size : 10.4;
     return rows.map(([text, y]) => `<text class="st-lectern-name" x="${x}" y="${y}" text-anchor="middle" font-size="${fontSize}" font-weight="800" letter-spacing=".3" fill="#fff" stroke="#0b1218" stroke-width="2.2" paint-order="stroke" stroke-linejoin="round"${text.length * fontSize * 0.62 > room ? ` textLength="${room}" lengthAdjust="spacingAndGlyphs"` : ''}>${esc(text)}</text>`).join('');
   };
-  const lectern = (x, color, name) => `<g class="st-desk"><rect x="${x - 78}" y="248" width="156" height="52" rx="5" fill="#26333f"/><rect x="${x - 78}" y="248" width="156" height="6" rx="3" fill="#8fb4c6"/><rect x="${x - 70}" y="262" width="140" height="28" rx="3" fill="${color}" opacity=".9"/>${plate(x, name)}</g>`;
+  const lectern = (x, color, name) => `<g class="st-desk"><rect x="${x - 78}" y="248" width="156" height="52" rx="5" fill="#37342E"/><rect x="${x - 78}" y="248" width="156" height="6" rx="3" fill="#8fb4c6"/><rect x="${x - 70}" y="262" width="140" height="28" rx="3" fill="${color}" opacity=".9"/>${plate(x, name)}</g>`;
   const back = `${studioFloor(uid, FORMAT_LOOK.faccia, [[128, 300, 150], [512, 300, 150], [320, 270, 120]])}${screenWall(70, 26, 500, 84, uid, '', 3)}`
     + `<text x="320" y="58" text-anchor="middle" font-size="19" font-weight="900" letter-spacing="3" fill="#f0d68a">${esc(scene.show?.name ? scene.show.name.toUpperCase() : 'FACCIA A FACCIA')}</text><text x="320" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#cfe7f1">${esc(scene.topic.label)}</text>`
     + `<path d="M0 196H640" stroke="#58a3c4" stroke-opacity=".25"/>${rigLights([40, 150, 260, 380, 490, 600])}`;
-  const front = `${lectern(128, '#2f6fa8', members[0]?.name)}${lectern(512, '#c05a2c', members[1]?.name)}<g class="st-desk"><rect x="${320 - 52}" y="230" width="104" height="44" rx="5" fill="#33414d"/><rect x="${320 - 52}" y="230" width="104" height="5" rx="2.5" fill="#d9bd7e"/></g>${cameraRig(46, true)}${cameraRig(594, false, true)}`;
+  const front = `${lectern(128, '#2f6fa8', members[0]?.name)}${lectern(512, '#c05a2c', members[1]?.name)}<g class="st-desk"><rect x="${320 - 52}" y="230" width="104" height="44" rx="5" fill="#45423B"/><rect x="${320 - 52}" y="230" width="104" height="5" rx="2.5" fill="#d9bd7e"/></g>${cameraRig(46, true)}${cameraRig(594, false, true)}`;
   const audience = `<g class="st-crowd is-${crowd}" data-crowd>${crowdSvg(`${scene.seed}|aud`, [[236, 0.34, 28], [226, 0.3, 30]], { x0: 14, x1: 626 })}</g>`;
   return { back, front, audience };
 }
@@ -284,9 +284,9 @@ export function squareSvg(scene, stage, node, uid, identity) {
   // the speaker walks along an aisle of the crowd (nobody stands in it); a row is drawn behind or in front of him by where his feet are
   const crowd = crowdSvg(scene.seed, [[262, 0.52, 18], [276, 0.64, 20], [291, 0.78, 20], [307, 0.92, 18]], { color, abbr: identity?.mark ?? identity?.abbreviation ?? scene.party.abbreviation ?? partyName, partyFull: partyName, aisle: [196, 282], split: true, signs: [], flags: [{ x: 108, kind: 'tricolore' }, { x: 150, kind: 'partito' }, { x: 176, kind: 'tricolore', y: 296 }, ...(stage.protest ? [] : [{ x: 540, kind: 'partito' }, { x: 600, kind: 'tricolore' }, { x: 500, kind: 'tricolore', y: 296 }])] });
   const actors = [...scene.cast].filter(item => item.role === 'giocatore').map((member, index) => actorSvg(member, stage.poses[member.id], `${uid}a${index}`, { speaking: node.speaker === member.id, expression: node.speaker === member.id ? node.expression : null })).join('');
-  const lamps = [70, 190, 450, 570].map((x, i) => `<g><rect x="${x - 1.5}" y="150" width="3" height="104" fill="#2a2f36"/><circle class="st-bulb" style="--d:${i * 300}ms" cx="${x}" cy="148" r="5" fill="#ffe6a6"/></g>`).join('');
+  const lamps = [70, 190, 450, 570].map((x, i) => `<g><rect x="${x - 1.5}" y="150" width="3" height="104" fill="#34322C"/><circle class="st-bulb" style="--d:${i * 300}ms" cx="${x}" cy="148" r="5" fill="#ffe6a6"/></g>`).join('');
   const bulbs = Array.from({ length: 22 }, (_, i) => `<circle class="st-bulb" style="--d:${i * 140}ms" cx="${i * 30 - 10}" cy="${40 + Math.sin(i * 0.9) * 8 + 10}" r="2.6" fill="#ffd978"/>`).join('');
-  const windows = (x0, w, rows, cols) => Array.from({ length: rows * cols }, (_, i) => `<rect x="${x0 + 12 + (i % cols) * (w - 24) / cols}" y="${74 + Math.floor(i / cols) * 34}" width="12" height="18" rx="2" fill="${unit(`${scene.seed}|w${x0}${i}`) < 0.55 ? '#f3d58a' : '#314054'}" opacity=".9"/>`).join('');
+  const windows = (x0, w, rows, cols) => Array.from({ length: rows * cols }, (_, i) => `<rect x="${x0 + 12 + (i % cols) * (w - 24) / cols}" y="${74 + Math.floor(i / cols) * 34}" width="12" height="18" rx="2" fill="${unit(`${scene.seed}|w${x0}${i}`) < 0.55 ? '#f3d58a' : '#48453D'}" opacity=".9"/>`).join('');
   const spots = [236, 330, 424].map((x, i) => `<g class="st-spot" style="--d:${i * 450}ms"><path d="M${x} 168L${x - 46} 232H${x + 46}Z" fill="#fff2c4" opacity=".1"/><circle cx="${x}" cy="166" r="5" fill="#fff6d8"/></g>`).join('');
   const protest = stage.protest ? protestSvg(scene.seed, scene.protest?.reason?.group ?? scene.protest?.reason?.label ?? 'protesta', scene.protest?.reason?.group ?? '', scene.protest?.reason?.slogans ?? []) : '';
   return { body: `<defs>${sky(`${uid}-sky`, '#1a2a4a', '#e0a06a')}${sky(`${uid}-ground`, '#5a5148', '#2c2823')}</defs>`
@@ -295,10 +295,10 @@ export function squareSvg(scene, stage, node, uid, identity) {
     + `<rect x="196" y="76" width="248" height="112" fill="#6b5e52"/><rect x="196" y="76" width="248" height="10" fill="#4c4238"/>${[212, 244, 276, 308, 340, 372, 404].map(x => `<path d="M${x} 188V126a12 12 0 0 1 24 0V188Z" fill="#2a2420"/>`).join('')}<rect x="308" y="34" width="24" height="44" fill="#5b4f45"/><circle cx="320" cy="52" r="8" fill="#efe3c4"/><path d="M320 52V46M320 52H325" stroke="#2a2420" stroke-width="1.4"/><path d="M308 34H332L320 18Z" fill="#7a3c33"/><rect x="319" y="2" width="2" height="18" fill="#c8c0a8"/><path class="cm-cloth" d="M321 2h18v7h-18Z" fill="#fff"/></g>`
     + `<rect x="-200" y="212" width="1040" height="200" fill="url(#${uid}-ground)"/>${Array.from({ length: 9 }, (_, i) => `<path d="M${-60 + i * 90} 360L${160 + i * 40} 214" stroke="#000" stroke-opacity=".12" stroke-width="1"/>`).join('')}`
     + `<g class="st-bulbs">${bulbs}</g>${lamps}`
-    + `<g class="st-palco"><rect x="170" y="196" width="300" height="46" fill="#2c2f38"/><rect x="170" y="196" width="300" height="6" fill="#8d96a6"/><rect x="170" y="232" width="300" height="12" fill="${color}"/><rect x="236" y="152" width="168" height="6" fill="#1a1d23"/><rect x="236" y="152" width="4" height="46" fill="#1a1d23"/><rect x="400" y="152" width="4" height="46" fill="#1a1d23"/>`
+    + `<g class="st-palco"><rect x="170" y="196" width="300" height="46" fill="#36342E"/><rect x="170" y="196" width="300" height="6" fill="#A29D91"/><rect x="170" y="232" width="300" height="12" fill="${color}"/><rect x="236" y="152" width="168" height="6" fill="#1a1d23"/><rect x="236" y="152" width="4" height="46" fill="#1a1d23"/><rect x="400" y="152" width="4" height="46" fill="#1a1d23"/>`
     + `<g class="st-backdrop" data-backdrop><rect x="206" y="46" width="228" height="76" rx="4" fill="${color}" stroke="${ink === '#ffffff' ? 'rgba(255,255,255,.55)' : 'rgba(20,24,22,.55)'}" stroke-width="1.2"/>${logoMark(identity, 246, 84, 40, uid)}${backdropText(me.name, partyName, ink)}</g>`
     + `<g class="st-speaker"><rect x="176" y="164" width="22" height="32" rx="3" fill="#111"/><circle cx="187" cy="174" r="5" fill="#333"/><circle cx="187" cy="187" r="7" fill="#333"/></g><g class="st-speaker"><rect x="442" y="164" width="22" height="32" rx="3" fill="#111"/><circle cx="453" cy="174" r="5" fill="#333"/><circle cx="453" cy="187" r="7" fill="#333"/></g>${spots}`
-    + `<path d="M232 244H262V250H232Z" fill="#4b4f5a"/><path d="M226 250H268V256H226Z" fill="#4b4f5a"/>`
+    + `<path d="M232 244H262V250H232Z" fill="#59554C"/><path d="M226 250H268V256H226Z" fill="#59554C"/>`
     + `<g class="st-mic"><rect x="329" y="170" width="2.4" height="52" fill="#1a1d23"/><ellipse cx="330" cy="168" rx="4" ry="6" fill="#222"/><path d="M322 222H338" stroke="#1a1d23" stroke-width="3"/></g></g>`
     + `${crowd.rows.filter(row => row.y <= playerY).map(row => `<g class="st-crowd is-${stage.crowd}" data-crowd>${row.html}</g>`).join('')}`
     + `${protest}<g class="st-actors">${actors}</g>`
@@ -331,7 +331,7 @@ function stationSvgBase(scene, stage, node, uid) {
     + `<g class="st-room"><rect x="60" y="40" width="120" height="86" fill="#9fc4d8" stroke="#6d5d3e" stroke-width="5"/><path d="M120 40V126M60 83H180" stroke="#6d5d3e" stroke-width="3"/><rect x="212" y="46" width="216" height="44" rx="3" fill="#f5f0e2" stroke="#8f8573"/><text x="320" y="64" text-anchor="middle" font-size="13" font-weight="900" fill="#1f3a56">SEGGIO ELETTORALE</text>${fitted(String(scene.place.label ?? '').toUpperCase(), 320, 81, 10, 190, 'fill="#5b5547" font-weight="800"')}`
     + `<rect x="560" y="70" width="64" height="132" fill="#7a5f3f"/><rect x="566" y="78" width="52" height="124" fill="#5b452d"/><rect x="560" y="60" width="64" height="12" fill="#3d7a4b"/><rect x="592" y="60" width="32" height="12" fill="#b8353d"/><text x="592" y="104" text-anchor="middle" font-size="9" font-weight="800" fill="#e8d9b8">USCITA</text></g>`
     + `<g class="st-actors st-back">${behind}</g><g class="st-desk"><rect x="222" y="250" width="196" height="58" rx="4" fill="#7c5e3d"/><rect x="222" y="250" width="196" height="8" rx="3" fill="#a07f57"/><rect x="236" y="260" width="38" height="22" fill="#f1ecdd" stroke="#8f8573"/><rect x="288" y="260" width="38" height="22" fill="#f1ecdd" stroke="#8f8573"/></g>`
-    + `<g class="st-urn" style="transform:translate(160px,306px)"><rect x="-40" y="-70" width="80" height="70" rx="4" fill="#cfe1ea" fill-opacity=".55" stroke="#5f7b8a" stroke-width="3"/><rect x="-18" y="-76" width="36" height="8" rx="2" fill="#223645"/><rect x="-34" y="-30" width="68" height="30" fill="#f4efe0" opacity=".7"/></g>`
+    + `<g class="st-urn" style="transform:translate(160px,306px)"><rect x="-40" y="-70" width="80" height="70" rx="4" fill="#cfe1ea" fill-opacity=".55" stroke="#7E796B" stroke-width="3"/><rect x="-18" y="-76" width="36" height="8" rx="2" fill="#223645"/><rect x="-34" y="-30" width="68" height="30" fill="#f4efe0" opacity=".7"/></g>`
     + `<g class="st-booth" data-booth="${closed ? 'closed' : 'open'}" style="transform:translate(474px,300px)"><rect x="-58" y="-172" width="116" height="172" fill="#e6dec9" stroke="#8f8573" stroke-width="3"/><rect x="-58" y="-184" width="116" height="14" fill="#2c4f78"/><text x="0" y="-173.5" text-anchor="middle" font-size="9" font-weight="900" fill="#fff">CABINA</text><rect x="-48" y="-92" width="96" height="10" fill="#7c5e3d"/>`
     + `<g class="st-pencil"><rect x="-4" y="-104" width="3" height="20" fill="#b8353d"/></g></g>`
     + `<g class="st-actors">${front}</g>`

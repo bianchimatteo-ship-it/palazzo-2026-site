@@ -276,7 +276,7 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
 .invest-actions em { color: var(--bad-ink); font-size: 12px; font-style: normal; }
 
 /* ---------- LA POLITICA 24: the paper, the radio, the news cards ---------- */
-.lp24-masthead { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid #2c4a54; border-radius: 12px; background: linear-gradient(135deg, #0f2f3a, #13242b); color: #f4efe2; }
+.lp24-masthead { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid #8EC3D6; border-radius: 12px; background: linear-gradient(135deg, #0f2f3a, #13242b); color: #f4efe2; }
 .lp24-masthead .lp24-logo { flex: none; width: 92px; height: auto; }
 .lp24-masthead h2 { margin: 2px 0; color: #f4efe2; font-size: 22px; letter-spacing: .05em; }
 .lp24-masthead p { margin: 0; color: #cfd8d3; font-size: 13px; }
@@ -470,7 +470,7 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
 
 
 /* ---------- the editorial band above the top bar: it owns the safe area (status bar, notch) and turns it into a discreet line of context. Same dark surface as the bar (one continuous top), a fine gold hairline, serif italic text, one slow pulsing dot. ---------- */
-.top-band { z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; box-sizing: border-box; height: calc(var(--safe-top, 0px) + 28px); padding: var(--safe-top, 0px) 46px 0; background: rgba(12, 18, 16, .86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--muted, #9aa3b2); font: italic 400 12.5px/1 var(--font-display, Georgia, serif); letter-spacing: .02em; border-bottom: 0; position: relative; }
+.top-band { z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; box-sizing: border-box; height: calc(var(--safe-top, 0px) + 28px); padding: var(--safe-top, 0px) 46px 0; background: rgba(12, 18, 16, .86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--muted, #ADA99F); font: italic 400 12.5px/1 var(--font-display, Georgia, serif); letter-spacing: .02em; border-bottom: 0; position: relative; }
 .top-band::after { content: ""; position: absolute; left: 46px; right: 46px; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(214, 178, 94, .45) 18%, rgba(214, 178, 94, .45) 82%, transparent); }
 .top-band span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 28px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .top-band-left { color: var(--ink-hi, #e9edf5); opacity: .8; flex: 1 1 auto; display: block !important; line-height: 28px; }

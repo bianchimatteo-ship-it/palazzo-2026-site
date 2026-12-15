@@ -1,8 +1,8 @@
 // Three pages on what lives around the player, each drawn for what it is: «Persone e liste» is the party's roster (cards with ambition track, bond, grievance and memory; the lists composed for an election as a
 // numbered ballot); «Attuazione delle leggi» is a pipeline board (each law on its four stations, from promulgation to the verdict); «Vita personale» is a quiet home page (optional: a switch, four gauges, the evening
 // choices and the life events). Nothing here computes: it draws peopleView / lawCycleView / personalView.
-import { esc } from './charts.js?v=20261215-3';
-import { radar, stackedBar } from './chart-kit.js?v=20261215-3';
+import { esc } from './charts.js?v=20261215-5';
+import { radar, stackedBar } from './chart-kit.js?v=20261215-5';
 
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
 const gauge = (value, tone = '') => `<span class="pp-gauge ${tone}" role="img" aria-label="${Math.round(value)}/100"><i data-grow style="width:${clamp(value)}%"></i></span>`;

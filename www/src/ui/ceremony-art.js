@@ -1,8 +1,8 @@
 // The stage of the sequences (core/director.js): the rooms of the Director Mode and of the ceremonies of the regimes. The rooms of the game (room-art.js) are drawn by the game; the four of the
 // alternative scenarios — throne room, balcony, barracks, palace — are drawn here in the same SVG language (same stage 640 x 360, same figures, same palette: anthracite, deep green, gold, white,
 // a tricolour detail). Nothing here decides anything: it draws the poses that core/director.js gives.
-import { actorSvg, crowdSvg, registerStageSetting } from './stage-art.js?v=20261215-3';
-import { hasRoom, roomBackdrop, roomFront } from './room-art.js?v=20261215-3';
+import { actorSvg, crowdSvg, registerStageSetting } from './stage-art.js?v=20261215-5';
+import { hasRoom, roomBackdrop, roomFront } from './room-art.js?v=20261215-5';
 
 const R = (x, y, w, h, fill, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${extra ? ` ${extra}` : ''}/>`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -14,7 +14,7 @@ const ROOMS = {
     + `<g>${R(248, 90, 144, 124, '#7a1f2c')}${R(240, 84, 160, 10, '#b09a5a')}${R(268, 150, 104, 64, '#3b1218')}${R(288, 176, 64, 38, '#b09a5a')}${R(276, 120, 88, 8, '#b09a5a')}</g>`
     + `<g>${R(300, 60, 40, 18, '#b09a5a')}<path d="M300 60l8-14l12 10l12-10l8 14z" fill="#d4b95a"/></g>${tricolour(300, 200)}`,
   balcone: () => `<defs><linearGradient id="bal-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d4a5a"/><stop offset="1" stop-color="#e0b27a"/></linearGradient></defs>${R(-200, -100, 1040, 330, 'url(#bal-sky)')}`
-    + `${[0, 1, 2, 3, 4, 5, 6].map(i => R(-20 + i * 100, 130 + (i % 3) * 14, 70, 90, '#3a4a52', 'opacity=".55"')).join('')}`
+    + `${[0, 1, 2, 3, 4, 5, 6].map(i => R(-20 + i * 100, 130 + (i % 3) * 14, 70, 90, '#4C4840', 'opacity=".55"')).join('')}`
     + `${R(-200, 214, 1040, 200, '#6a5a48')}${R(-200, 205, 1040, 10, '#8a7a62')}${R(60, 150, 520, 60, '#cfc3a2')}${R(60, 150, 520, 8, '#b09a5a')}`
     + `${[100, 190, 280, 370, 460, 550].map(x => R(x, 158, 10, 50, '#b8ab88')).join('')}`
     + `<g>${R(250, 40, 140, 86, '#d8cfb4', 'opacity=".9"')}${R(260, 50, 120, 66, '#2a3a34')}${tricolour(305, 100)}</g>`,

@@ -1,13 +1,13 @@
 // The scenes of the country (core/civic-scenes.js) on screen: the launcher on the Società and Regime pages, the scene itself as a dialog over the page (a stage drawn in SVG,
 // with a crowd that moves when the scene motion is on), and the cinematics (coronation, succession, oath, inauguration) as a sequence of frames that appear one after the
 // other by CSS alone — «Salta» closes it at any moment; with the motion off or prefers-reduced-motion every frame is simply there. Nothing here computes: it draws the views.
-import { esc } from './charts.js?v=20261215-3';
-import { actorSvg } from './stage-art.js?v=20261215-3';
-import { avatarParts } from './avatar-svg.js?v=20261215-3';
-import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261215-3';
+import { esc } from './charts.js?v=20261215-5';
+import { actorSvg } from './stage-art.js?v=20261215-5';
+import { avatarParts } from './avatar-svg.js?v=20261215-5';
+import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261215-5';
 
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
-const TOPS = ['#2f6f5a', '#8a3b3b', '#2d4a7a', '#c9a24a', '#5a4a7a', '#e8e2d0', '#3b3f46', '#b5563a', '#4a7a8a', '#6e8f4a'];
+const TOPS = ['#2f6f5a', '#8a3b3b', '#2d4a7a', '#c9a24a', '#5a4a7a', '#e8e2d0', '#46433B', '#b5563a', '#4a7a8a', '#6e8f4a'];
 const SKIN = ['#f6d9c1', '#ebbf98', '#cf9c6c', '#a26b43', '#6d4429'];
 const BACKDROP = {
   piazza: '<rect width="640" height="220" fill="#7fa9c4"/><rect y="70" width="640" height="150" fill="#c9b89a"/><g fill="#a8977a">' + Array.from({ length: 9 }, (_, i) => `<rect x="${30 + i * 68}" y="96" width="34" height="56" rx="17"/>`).join('') + '</g><rect x="250" y="40" width="140" height="40" fill="#b9a888"/><rect x="300" y="18" width="40" height="30" fill="#b9a888"/><rect y="220" width="640" height="140" fill="#8c8170"/>',
@@ -71,7 +71,7 @@ function cineStage(shot) {
   const label = `${shot.title}: ${lead.name} (${lead.title})${second ? `, ${second.name} (${second.title})` : ''} · ${CINE_PLACE[shot.kind] ?? ''}`;
   return `<svg class="cs-stage cine-stage" viewBox="0 0 640 360" role="img" aria-label="${esc(label)}">${BACKDROP[CINE_SET[shot.kind]] ?? BACKDROP.palazzo}${night}<g class="cs-crowd" opacity=".6">${crowd({ title: shot.id }, 10)}</g>`
     + `<g class="cs-cast cine-cast">${second ? figure(second, { x: 430, y: 300, s: 0.8, facing: -1, gesture: g2 }, `${uid}b`) : ''}${figure(lead, { x: 250, y: 300, s: 0.9, facing: 1, gesture: g1 }, `${uid}a`, { speaking: true })}</g>`
-    + nameTag(lead, 200, '#c9a24a') + (second ? nameTag(second, 470, '#5a6b7d') : '') + placeTag(CINE_PLACE[shot.kind]) + `</svg>`;
+    + nameTag(lead, 200, '#c9a24a') + (second ? nameTag(second, 470, '#746F63') : '') + placeTag(CINE_PLACE[shot.kind]) + `</svg>`;
 }
 
 export function renderCountrySceneLauncher(list, { kicker = 'SCENE', title = 'Vivi la scena' } = {}) {

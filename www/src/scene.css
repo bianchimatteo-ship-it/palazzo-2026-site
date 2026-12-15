@@ -294,3 +294,17 @@ html[data-scene-motion="full"] .scene-stage .st-svg { animation: mu-cut .7s cubi
 @keyframes mu-cut { from { opacity: .0; transform: scale(1.025); } to { opacity: 1; transform: none; } }
 html[data-scene-motion="off"] .st-breath, html[data-scene-motion="reduced"] .st-breath, html[data-scene-motion="off"] .st-lean, html[data-scene-motion="reduced"] .st-lean, html[data-scene-motion="off"] .scene-stage::before, html[data-scene-motion="reduced"] .scene-stage::before { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .st-breath, .st-lean, .st-shadow, .st-actor .av-head, .scene-stage::before, .scene-stage .st-svg { animation: none !important; } }
+
+/* Master Upgrade III · scene del Paese (comizi, Aula, palazzo): lenta spinta di camera, attori con stacco d'ingresso a turno, folla che non si muove tutta insieme */
+html[data-scene-motion="full"] .cs-stage { transform-origin: 50% 70%; animation: cs-push 16s cubic-bezier(.3,.1,.3,1) both; }
+html[data-scene-motion="full"] .cs-cast > g:first-child { animation: cs-enter-l .7s cubic-bezier(.2,.8,.2,1) both; }
+html[data-scene-motion="full"] .cs-cast > g:nth-child(2) { animation: cs-enter-r .7s cubic-bezier(.2,.8,.2,1) .18s both; }
+html[data-scene-motion="full"] .cs-tag { animation: cs-tag-in .5s ease-out .5s both; }
+html[data-scene-motion="full"] .cs-person:nth-child(3n) { animation-duration: 2.1s; }
+html[data-scene-motion="full"] .cs-person:nth-child(4n+1) { animation-duration: 1.3s; }
+@keyframes cs-push { from { transform: scale(1); } to { transform: scale(1.035); } }
+@keyframes cs-enter-l { from { translate: -26px 0; } to { translate: 0 0; } }
+@keyframes cs-enter-r { from { translate: 26px 0; } to { translate: 0 0; } }
+@keyframes cs-tag-in { from { translate: 0 8px; } to { translate: 0 0; } }
+html[data-scene-motion="reduced"] .cs-stage, html[data-scene-motion="reduced"] .cs-cast > g, html[data-scene-motion="reduced"] .cs-tag { animation: none; }
+@media (prefers-reduced-motion: reduce) { .cs-stage, .cs-cast > g, .cs-tag { animation: none !important; } }

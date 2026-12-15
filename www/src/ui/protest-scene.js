@@ -2,22 +2,22 @@
 // road and its site, the industrial area, the transport hub — drawn in SVG from the record of the protest (its cause, its heat, its size, its slogans) and animated with CSS. Nothing is the same twice: the
 // crowd (its size, its people, its signs, its banner), the framing, the weather and the setting come from the seed of the protest, so two protests of the same cause do not look alike.
 // The motion follows the player's setting (html[data-scene-motion]: full / reduced / off, see protest.css): with the motion off the scene is simply the final picture.
-import { esc } from './charts.js?v=20261215-3';
-import { PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261215-3';
+import { esc } from './charts.js?v=20261215-5';
+import { PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261215-5';
 
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const unit = text => hash(text) / 4294967296;
 const pick = (list, text) => list[hash(text) % list.length];
 const SKIN = ['#f6d9c1', '#ebbf98', '#cf9c6c', '#a26b43', '#6d4429'];
 const HAIR = ['#17110f', '#5a3a24', '#d9ac5c', '#a4421f', '#aeb0b4', '#2b2118'];
-const TOPS = ['#2f6f5a', '#8a3b3b', '#2d4a7a', '#c9a24a', '#5a4a7a', '#e8e2d0', '#3b3f46', '#b5563a', '#4a7a8a', '#6e8f4a'];
-const LEGS = ['#26303f', '#3a3a3a', '#4a3b2a', '#1f2c3d', '#55504a'];
+const TOPS = ['#2f6f5a', '#8a3b3b', '#2d4a7a', '#c9a24a', '#5a4a7a', '#e8e2d0', '#46433B', '#b5563a', '#4a7a8a', '#6e8f4a'];
+const LEGS = ['#37342E', '#3a3a3a', '#4a3b2a', '#1f2c3d', '#55504a'];
 const SIGN_FILL = ['#fff6dc', '#f3efe4', '#ffe9a8', '#dff0e4', '#f7d4cf'];
 
 // ---------- the settings (backgrounds), 640 x 360, the ground starts at y = 215 ----------
 const sky = (weather, id) => {
-  const top = { sereno: '#7fb5d8', nuvoloso: '#8d9aa4', sera: '#e3a46b', pioggia: '#6d7a86' }[weather];
-  const bottom = { sereno: '#d8ecf3', nuvoloso: '#c9d0d3', sera: '#f6d9a8', pioggia: '#a7b2ba' }[weather];
+  const top = { sereno: '#7fb5d8', nuvoloso: '#A19C90', sera: '#e3a46b', pioggia: '#837E70' }[weather];
+  const bottom = { sereno: '#d8ecf3', nuvoloso: '#c9d0d3', sera: '#f6d9a8', pioggia: '#B7B3AA' }[weather];
   const cloud = (x, y, s) => `<g class="pr-cloud" style="--cx:${(x % 3 + 1) * 14}px"><ellipse cx="${x}" cy="${y}" rx="${46 * s}" ry="${12 * s}" fill="#fff" opacity="${weather === 'sereno' ? .55 : .8}"/><ellipse cx="${x + 24 * s}" cy="${y - 6 * s}" rx="${30 * s}" ry="${10 * s}" fill="#fff" opacity="${weather === 'sereno' ? .55 : .8}"/></g>`;
   return `<defs><linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><rect width="640" height="230" fill="url(#${id}-sky)"/>${cloud(90, 44, 1)}${cloud(380, 30, 1.2)}${cloud(560, 70, .8)}${weather === 'sera' ? '<circle cx="520" cy="150" r="30" fill="#f7b267" opacity=".85"/>' : ''}`;
 };
@@ -32,7 +32,7 @@ const BACKGROUNDS = {
     <circle cx="320" cy="68" r="12" fill="#fbf8ee" stroke="#8e7440" stroke-width="2"/><path d="M320 68V60M320 68L326 71" stroke="#2b2118" stroke-width="1.6" stroke-linecap="round"/>
     ${flag(196, 58, 0)}${flag(404, 58, 1)}${[0, 1, 2, 3, 4, 5].map(k => `<rect x="${206 + k * 40}" y="124" width="10" height="92" fill="#f2e9d0"/>`).join('')}
     <rect x="300" y="162" width="40" height="54" rx="3" fill="#5a3a24"/><rect x="190" y="206" width="260" height="10" fill="#a99c84"/><rect x="180" y="214" width="280" height="8" fill="#9d9078"/>
-    ${windowGrid(222, 130, 2, 1, 14, 22, 18, 0, '#7d9db0', 4, id)}${windowGrid(372, 130, 2, 1, 14, 22, 18, 0, '#7d9db0', 4, id)}${tree(60, 224, 1.1)}${tree(590, 226, 1.2)}
+    ${windowGrid(222, 130, 2, 1, 14, 22, 18, 0, '#9F9A8E', 4, id)}${windowGrid(372, 130, 2, 1, 14, 22, 18, 0, '#9F9A8E', 4, id)}${tree(60, 224, 1.1)}${tree(590, 226, 1.2)}
     <rect x="148" y="150" width="3" height="66" fill="#4a4a4a"/><circle cx="149.5" cy="148" r="5" fill="#f0cf85"/><rect x="490" y="150" width="3" height="66" fill="#4a4a4a"/><circle cx="491.5" cy="148" r="5" fill="#f0cf85"/>`,
   ospedale: id => `${ground('#a9b0a4', '#8a9185')}
     <rect x="150" y="66" width="340" height="150" fill="#eef0ee"/><rect x="150" y="60" width="340" height="9" fill="#cfd5d2"/>${windowGrid(168, 82, 8, 4, 28, 20, 40, 32, '#9fc2d8', 6, id)}
@@ -48,14 +48,14 @@ const BACKGROUNDS = {
     <g stroke="#6b6256" stroke-width="2">${Array.from({ length: 40 }, (_, k) => `<path d="M${20 + k * 15.5} 202V224"/>`).join('')}<path d="M20 208H640M20 220H640"/></g>${tree(70, 224, 1)}${tree(560, 224, 1.2)}`,
   strada: id => `${ground('#8a8f78', '#72765f')}
     <g opacity=".55"><rect x="0" y="150" width="640" height="66" fill="#8aa57a"/>${[40, 140, 460, 560].map((x, k) => `<rect x="${x}" y="${132 + (k % 2) * 10}" width="64" height="${84 - (k % 2) * 10}" fill="#c7b89a"/>`).join('')}</g>
-    <path d="M300 200L340 200L640 360L0 360Z" fill="#4a4d52"/><path d="M320 204L320 360" stroke="#f0cf85" stroke-width="3" stroke-dasharray="14 12"/><path d="M0 360L300 200" stroke="#f3efe4" stroke-width="2" opacity=".6"/><path d="M640 360L340 200" stroke="#f3efe4" stroke-width="2" opacity=".6"/>
-    ${[[250, 268, 22, 8], [400, 300, 30, 10], [340, 252, 16, 6], [200, 330, 36, 12]].map(([x, y, w, h]) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="#2f3135"/><ellipse cx="${x}" cy="${y - 1}" rx="${w * .7}" ry="${h * .6}" fill="#1f2125"/>`).join('')}
+    <path d="M300 200L340 200L640 360L0 360Z" fill="#545148"/><path d="M320 204L320 360" stroke="#f0cf85" stroke-width="3" stroke-dasharray="14 12"/><path d="M0 360L300 200" stroke="#f3efe4" stroke-width="2" opacity=".6"/><path d="M640 360L340 200" stroke="#f3efe4" stroke-width="2" opacity=".6"/>
+    ${[[250, 268, 22, 8], [400, 300, 30, 10], [340, 252, 16, 6], [200, 330, 36, 12]].map(([x, y, w, h]) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="#36342E"/><ellipse cx="${x}" cy="${y - 1}" rx="${w * .7}" ry="${h * .6}" fill="#1f2125"/>`).join('')}
     <g>${[0, 1, 2, 3].map(k => `<g transform="translate(${70 + k * 34} ${232 + k * 4})"><rect x="0" y="0" width="30" height="8" fill="#e8742a"/><rect x="0" y="0" width="7.5" height="8" fill="#fff"/><rect x="15" y="0" width="7.5" height="8" fill="#fff"/><rect x="2" y="8" width="2" height="12" fill="#6b6256"/><rect x="26" y="8" width="2" height="12" fill="#6b6256"/></g>`).join('')}</g>
     ${[480, 520, 560].map((x, k) => `<path d="M${x} ${236 + k * 5}l8-18l8 18z" fill="#e8742a"/><rect x="${x + 6}" y="${236 + k * 5}" width="4" height="4" fill="#fff"/>`).join('')}
     <g class="pr-dig"><rect x="470" y="168" width="64" height="30" rx="3" fill="#e0a63a"/><rect x="476" y="152" width="26" height="18" rx="2" fill="#9fc2d8"/><g class="pr-arm"><path d="M470 176L430 150L408 186" stroke="#c28a24" stroke-width="7" fill="none" stroke-linejoin="round"/><path d="M404 186l14 4l-8 12z" fill="#6b6256"/></g><rect x="466" y="198" width="72" height="12" rx="6" fill="#2b2b2b"/></g>
     <path d="M70 205l14-26l14 26z" fill="#fff" stroke="#cf4a3a" stroke-width="3"/><text x="84" y="202" text-anchor="middle" font-size="12" font-weight="800" fill="#2b2118" font-family="sans-serif">!</text><rect x="83" y="205" width="2" height="22" fill="#6b6256"/>`,
   industria: id => `${ground('#9a9d92', '#7c7f74')}
-    <g><path d="M60 190V130L110 150V130L160 150V130L210 150V130L260 150V190Z" fill="#a9a59a"/><rect x="60" y="150" width="200" height="66" fill="#bdb8ab"/><rect x="290" y="120" width="150" height="96" fill="#a9a59a"/><path d="M290 120L440 120L440 108L290 108Z" fill="#8c887e"/>${windowGrid(76, 162, 5, 1, 24, 18, 36, 0, '#6f8aa0', 3, id)}</g>
+    <g><path d="M60 190V130L110 150V130L160 150V130L210 150V130L260 150V190Z" fill="#a9a59a"/><rect x="60" y="150" width="200" height="66" fill="#bdb8ab"/><rect x="290" y="120" width="150" height="96" fill="#a9a59a"/><path d="M290 120L440 120L440 108L290 108Z" fill="#8c887e"/>${windowGrid(76, 162, 5, 1, 24, 18, 36, 0, '#918C7E', 3, id)}</g>
     <rect x="460" y="40" width="24" height="176" fill="#cf4a3a"/>${[0, 1, 2].map(k => `<rect x="460" y="${52 + k * 38}" width="24" height="12" fill="#f3efe4"/>`).join('')}<rect x="516" y="70" width="22" height="146" fill="#cf4a3a"/>${[0, 1].map(k => `<rect x="516" y="${82 + k * 38}" width="22" height="11" fill="#f3efe4"/>`).join('')}
     ${[0, 1, 2, 3].map(k => `<circle class="pr-smoke" style="--sd:${k * .9}s" cx="${472 + (k % 2) * 6}" cy="38" r="${14 + k * 2}" fill="#b8b8b4" opacity=".7"/>`).join('')}${[0, 1, 2].map(k => `<circle class="pr-smoke" style="--sd:${k * 1.1 + .4}s" cx="527" cy="64" r="${12 + k * 2}" fill="#c9c9c4" opacity=".65"/>`).join('')}
     <g><rect x="300" y="170" width="44" height="46" fill="#cf4a3a"/><rect x="346" y="170" width="44" height="46" fill="#2f6f9a"/><rect x="392" y="170" width="44" height="46" fill="#e0a63a"/></g>

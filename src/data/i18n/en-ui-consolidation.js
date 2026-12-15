@@ -925,5 +925,11 @@ export const PHRASES = [
   ["ISCRITTI PER FEDERAZIONE · SIMULAZIONE", "MEMBERS BY FEDERATION · SIMULATION"],
   ["Iscritti per federazione", "Members by federation"],
   ["Altre", "Others"],
-  ["iscritti", "members"]
+  ["iscritti", "members"],
+  ["Quota di ogni segmento nell’elettorato simulato", "Share of each segment in the simulated electorate"],
+  ["segmenti", "segments"],
+  ["Quota dei segmenti", "Share of the segments"],
+  ["Indecisi in ogni segmento", "Undecided in each segment"],
+  ["Come si divide l’elettorato nella media dei sondaggi", "How the electorate splits in the average of the polls"],
+  ["Altre forze", "Other forces"]
 ];
