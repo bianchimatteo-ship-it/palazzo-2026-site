@@ -1,6 +1,6 @@
 // Weekly career gameplay. Every value, character and event below is simulation
 // content: no real person, party position or result is asserted here.
-import { ACTIVITY_DEPTH } from './activity-depth.js?v=20261215-7';
+import { ACTIVITY_DEPTH, ACTIVITY_LIMITS } from './activity-depth.js?v=20261215-8';
 export const WEEKLY_ACTION_POINTS = 6;
 export const BASE_WEEKLY_INCOME = 250;
 
@@ -265,7 +265,7 @@ export const WEEKLY_ACTIVITIES = Object.freeze(BASE_ACTIVITIES.map(activity => {
   const levels = [...new Set(caps.map(cap => LEVEL_OF_CAP[cap]).filter(Boolean))];
   const review = COST_REVIEW[activity.id];
   const reviewed = review ? { ...activity, cost: Object.freeze({ ...review.cost }), ...(review.weekly ? { weekly: review.weekly } : {}) } : activity;
-  return Object.freeze({ ...reviewed, ...(ACTIVITY_DEPTH[activity.id] ?? {}), meta: Object.freeze({ caps: Object.freeze(caps), levels: Object.freeze(levels), common: caps.length === 0, notIn: Object.freeze(NOT_IN_FORMS[activity.id] ?? []), costClass: Object.freeze(costClassOf(reviewed.cost)), light: Boolean(review?.light), notForRoles: Object.freeze(NOT_FOR_ROLES[activity.id] ?? []) }) });
+  return Object.freeze({ ...reviewed, ...(ACTIVITY_DEPTH[activity.id] ?? {}), ...(ACTIVITY_LIMITS[activity.id] && !reviewed.weekly ? { weekly: ACTIVITY_LIMITS[activity.id] } : {}), meta: Object.freeze({ caps: Object.freeze(caps), levels: Object.freeze(levels), common: caps.length === 0, notIn: Object.freeze(NOT_IN_FORMS[activity.id] ?? []), costClass: Object.freeze(costClassOf(reviewed.cost)), light: Boolean(review?.light), notForRoles: Object.freeze(NOT_FOR_ROLES[activity.id] ?? []) }) });
 }));
 
 export const RELATION_TEMPLATES = Object.freeze([

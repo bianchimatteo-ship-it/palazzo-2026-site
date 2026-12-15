@@ -1,26 +1,27 @@
-import { activeMinisters, canManageParliament, CHAMBERS, CONTEST_COST, CONTEST_WINDOW_DAYS, GOVERNMENT_POST_REQUIREMENTS, governingGroupIds, governmentPostProblems, groupDirectiveEffect, MINISTERIAL_PORTFOLIOS, nextParliamentaryRole, parliamentGroupFacts, playerInMajority } from '../core/parliament-engine.js?v=20261215-7';
-import { amendmentOdds, forecastVote, LAW_SPONSORS, openVotesOf, PLAYER_VOTE_CHOICES, statuteContent } from '../core/lawmaking-engine.js?v=20261215-7';
-import { formatDate } from '../core/time.js?v=20261215-7';
-import { isEnglish } from '../core/i18n.js?v=20261215-7';
-import { floorOffer } from './floor-view.js?v=20261215-7';
-import { competenceIn } from '../core/standing-engine.js?v=20261215-7';
-import { heldOfficesOf } from '../core/roles.js?v=20261215-7';
-import { AREA_BY_ID, FINANCING, GOVERNMENT_LINES, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261215-7';
+import { activeMinisters, canManageParliament, CHAMBERS, CONTEST_COST, CONTEST_WINDOW_DAYS, GOVERNMENT_POST_REQUIREMENTS, governingGroupIds, governmentPostProblems, groupDirectiveEffect, MINISTERIAL_PORTFOLIOS, nextParliamentaryRole, parliamentGroupFacts, playerInMajority } from '../core/parliament-engine.js?v=20261215-8';
+import { amendmentOdds, forecastVote, LAW_SPONSORS, openVotesOf, PLAYER_VOTE_CHOICES, statuteContent } from '../core/lawmaking-engine.js?v=20261215-8';
+import { formatDate } from '../core/time.js?v=20261215-8';
+import { isEnglish } from '../core/i18n.js?v=20261215-8';
+import { floorOffer } from './floor-view.js?v=20261215-8';
+import { competenceIn } from '../core/standing-engine.js?v=20261215-8';
+import { heldOfficesOf } from '../core/roles.js?v=20261215-8';
+import { AREA_BY_ID, FINANCING, GOVERNMENT_LINES, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261215-8';
 const GOVERNMENT_LINE_LABELS = Object.fromEntries(Object.entries(GOVERNMENT_LINES).map(([id, item]) => [id, item.label]));
-import { AMENDMENT_CAPITAL_COST, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261215-7';
-import { DATA_SOURCES } from '../data/schema.js?v=20261215-7';
-import { careerOverview } from '../core/career-overview.js?v=20261215-7';
-import { voteSummary } from '../core/vote-engine.js?v=20261215-7';
-import { artTile, glyph, LAW_ICONS } from './visuals.js?v=20261215-7';
-import { measureDesign, projectLaw } from '../core/society-engine.js?v=20261215-7';
-import { dossierPanel } from './dossier-view.js?v=20261215-7';
-import { ministryPanel } from './ministry-view.js?v=20261215-7';
-import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, radicalPanel, renderRevolutionPage, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261215-7';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261215-7';
-import { avatarOf } from '../core/avatar.js?v=20261215-7';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261215-7';
-import { legislatureLabel } from '../core/legislature-engine.js?v=20261215-7';
-import { chamberBalance, chambersStrip, lawsStrip } from './fm-strips.js?v=20261215-7';
+import { AMENDMENT_CAPITAL_COST, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261215-8';
+import { DATA_SOURCES } from '../data/schema.js?v=20261215-8';
+import { careerOverview } from '../core/career-overview.js?v=20261215-8';
+import { voteSummary } from '../core/vote-engine.js?v=20261215-8';
+import { artTile, glyph, LAW_ICONS } from './visuals.js?v=20261215-8';
+import { measureDesign, projectLaw } from '../core/society-engine.js?v=20261215-8';
+import { dossierPanel } from './dossier-view.js?v=20261215-8';
+import { ministryPanel } from './ministry-view.js?v=20261215-8';
+import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, radicalPanel, renderRevolutionPage, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261215-8';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261215-8';
+import { avatarOf } from '../core/avatar.js?v=20261215-8';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261215-8';
+import { legislatureLabel } from '../core/legislature-engine.js?v=20261215-8';
+import { chamberBalance, chambersStrip, lawsStrip } from './fm-strips.js?v=20261215-8';
+import { donut, stackedBar } from './chart-kit.js?v=20261215-8';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const icon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -447,11 +448,24 @@ function statutesBoard(parliament, canAct, society = null) {
   }).join('');
   return '<section class="law-board statute-board">' + head + '<ul class="statute-list">' + rows + '</ul>' + (list.length > 30 ? '<p class="quiet-copy">Le ' + (list.length - 30) + ' leggi più vecchie restano nell’archivio storico.</p>' : '') + '</section>';
 }
+// The legislative activity in pictures: who is carrying the open bills, where they are on the way, and how the closed ones ended (all simulated).
+function legislativeCharts(parliament) {
+  const all = parliament.laws ?? [], archive = parliament.lawArchive ?? [];
+  const governing = new Set(governingGroupIds(parliament));
+  const open = all.filter(law => !CLOSED_STAGES.includes(law.stage));
+  const closed = [...all.filter(law => CLOSED_STAGES.includes(law.stage)), ...archive.filter(law => CLOSED_STAGES.includes(law.stage))];
+  if (!open.length && !closed.length) return '';
+  const sides = [['governo', 'Governo', '#C4A66A'], ['maggioranza', 'Maggioranza', '#6FAE8A'], ['opposizione', 'Opposizione', '#8EC3D6'], ['commissione', 'Commissioni', '#B86F52']].map(([id, label, color]) => ({ label, color, value: open.filter(law => billSide(law, governing) === id).length }));
+  const steps = BILL_STEPS.map(([id, label], index) => ({ label, color: ['#8EC3D6', '#6F8F78', '#C4A66A', '#D2BC85', '#6FAE8A'][index], value: open.filter(law => law.stage === id).length }));
+  const ends = [['approved', 'Approvate', '#6FAE8A'], ['rejected', 'Respinte', '#B86F52'], ['lapsed', 'Decadute o arenate', '#8A8C7F']].map(([id, label, color]) => ({ label, color, value: closed.filter(law => law.stage === id).length }));
+  const box = (title, body) => `<figure class="law-chart"><figcaption>${title}</figcaption>${body}</figure>`;
+  return `<section class="law-charts" aria-label="L’attività legislativa nei grafici">${open.length ? box('Chi porta avanti le proposte', donut(sides, { size: 150, thickness: 20, unit: '', label: 'Proposte aperte per proponente', center: { value: String(open.length), label: 'aperte' } })) : ''}${open.length ? box('A che punto sono', stackedBar(steps, { label: 'Proposte aperte per fase', unit: '', height: 18 })) : ''}${closed.length ? box('Come sono finite', donut(ends, { size: 150, thickness: 20, unit: '', label: 'Esito delle proposte concluse', center: { value: String(closed.length), label: 'concluse' } })) : ''}</section>`;
+}
 function lawsView(parliament, extras = {}) {
   const playerCanAct = canManageParliament(parliament);
   const proposals = [...(parliament.laws ?? [])].filter(law => !law.auto).reverse().map(law => lawCard(law, parliament, extras.society, extras.state)).join('');
   const form = '<form class="law-proposal-form" data-law-proposal-form><div class="law-form-grid"><section class="pf-step law-title-step" data-pf-step="titolo"><h4 class="pf-title">' + glyph('book', 15) + '<span>Titolo e descrizione</span><small>come si chiama e che cosa cambia</small></h4><label class="law-title-field">Titolo<input name="title" required minlength="5" maxlength="90" placeholder="Dai un nome alla proposta" /></label><label class="law-summary-field">Contenuto<textarea name="summary" required minlength="12" maxlength="800" rows="3" placeholder="Quale cambiamento vuoi introdurre?"></textarea></label></section><div class="law-policy-field">' + policyFields({ area: 'sanita' }) + '</div><section class="pf-step law-effects-step" data-pf-step="effetti"><h4 class="pf-title">' + glyph('chart', 15) + '<span>Costi, tempi, effetti e rischi</span><small>la simulazione prima del voto</small></h4><div class="law-policy-preview" data-policy-preview>' + (extras.society ? policyPreview(extras.society, measureDesign({ area: 'sanita' })) : '') + '</div></section><input type="hidden" name="realReference" value="" /><p class="law-real-draft" data-law-real-draft hidden></p></div><button class="primary-button cta-hero" type="submit" ' + (!playerCanAct ? 'disabled' : '') + '>Presenta la legge · ' + whole(PARLIAMENT_TIME_COSTS.proposeLaw) + ' giorno ' + icon + '</button><p>Le proposte attraversano commissione, emendamenti, prima votazione, seconda Camera e voto finale. Ogni esito è simulato.</p></form>';
-  return '<div class="parliament-mode laws-mode"><section class="parliament-mode-hero is-compact"><div><p>Governo, maggioranza, opposizione e commissioni legiferano ogni settimana; le tue proposte le porti avanti tu.</p></div>' + dataMarker(DATA_SOURCES.SIMULATION, 'LEGISLAZIONE DELLA PARTITA') + '</section>' + accessNote(parliament) + lawLegend() + fold('leggi-nuova', 'NUOVA INIZIATIVA · SIMULAZIONE', 'Scrivi una proposta', whole(PARLIAMENT_TIME_COSTS.proposeLaw) + ' giorno · anteprima di costi ed effetti', form, false) + fold('leggi-mie', 'LE TUE INIZIATIVE · SIMULAZIONE', 'Proposte e votazioni', (parliament.laws ?? []).filter(law => !law.auto).length + ' iniziative', '<section class="law-board">' + (proposals || '<p class="quiet-copy">Non hai ancora presentato una proposta.</p>') + '</section>') + fold('leggi-proposte', 'PARLAMENTO DELLA PARTITA · SIMULAZIONE', 'Proposte di governo, gruppi e commissioni', '', statutesBoard(parliament, canManageParliament(parliament), extras.society ?? null) + billsBoard(parliament, extras)) + (extras.realLaws ? fold('leggi-reali', 'XIX LEGISLATURA · DATI REALI VERIFICATI', 'Leggi e disegni di legge reali', 'Senato — dati aperti', '<section class="law-board real-law-board">' + extras.realLaws + '</section>', false) : '') + fold('leggi-cronologia', 'CRONOLOGIA · SIMULAZIONE', 'Decisioni a Palazzo', '', timeline(parliament, true), false) + '</div>';
+  return '<div class="parliament-mode laws-mode"><section class="parliament-mode-hero is-compact"><div><p>Governo, maggioranza, opposizione e commissioni legiferano ogni settimana; le tue proposte le porti avanti tu.</p></div>' + dataMarker(DATA_SOURCES.SIMULATION, 'LEGISLAZIONE DELLA PARTITA') + '</section>' + accessNote(parliament) + legislativeCharts(parliament) + lawLegend() + fold('leggi-nuova', 'NUOVA INIZIATIVA · SIMULAZIONE', 'Scrivi una proposta', whole(PARLIAMENT_TIME_COSTS.proposeLaw) + ' giorno · anteprima di costi ed effetti', form, false) + fold('leggi-mie', 'LE TUE INIZIATIVE · SIMULAZIONE', 'Proposte e votazioni', (parliament.laws ?? []).filter(law => !law.auto).length + ' iniziative', '<section class="law-board">' + (proposals || '<p class="quiet-copy">Non hai ancora presentato una proposta.</p>') + '</section>') + fold('leggi-proposte', 'PARLAMENTO DELLA PARTITA · SIMULAZIONE', 'Proposte di governo, gruppi e commissioni', '', statutesBoard(parliament, canManageParliament(parliament), extras.society ?? null) + billsBoard(parliament, extras)) + (extras.realLaws ? fold('leggi-reali', 'XIX LEGISLATURA · DATI REALI VERIFICATI', 'Leggi e disegni di legge reali', 'Senato — dati aperti', '<section class="law-board real-law-board">' + extras.realLaws + '</section>', false) : '') + fold('leggi-cronologia', 'CRONOLOGIA · SIMULAZIONE', 'Decisioni a Palazzo', '', timeline(parliament, true), false) + '</div>';
 }
 
 export function renderParliamentPage(page, state, options = {}) {

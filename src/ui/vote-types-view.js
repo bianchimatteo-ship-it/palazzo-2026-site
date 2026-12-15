@@ -1,14 +1,14 @@
 // Sondaggi → «Per tipo di voto»: one reading for each kind of vote (politiche, europee, regionali, provinciali, comunali), each with its own numbers (src/core/vote-types.js) and
 // never the national reading dressed as a local one. Every block says what it is: REALE (a published poll or a real result), SIMULATO (the institutes of the game), STIMA (the model
 // reads a vote the institutes do not measure) or PROIEZIONE (what a count would give), and a block with no data says so instead of a zero.
-import { localShares } from '../core/world-engine.js?v=20261215-7';
-import { allocateSeats, VOTE_TYPE_ORDER, VOTE_TYPES, voteTypeModel } from '../core/vote-types.js?v=20261215-7';
-import { formatDate } from '../core/time.js?v=20261215-7';
-import { lineChart } from './charts.js?v=20261215-7';
-import { donut, rangeChart, stackedBar } from './chart-kit.js?v=20261215-7';
-import { bar, esc, kpi, num, signed } from './sections-kit.js?v=20261215-7';
-import { heatmap, regionAbbreviation } from './territory-charts.js?v=20261215-7';
-import { pollPanel } from './polls-mode.js?v=20261215-7';
+import { localShares } from '../core/world-engine.js?v=20261215-8';
+import { allocateSeats, VOTE_TYPE_ORDER, VOTE_TYPES, voteTypeModel } from '../core/vote-types.js?v=20261215-8';
+import { formatDate } from '../core/time.js?v=20261215-8';
+import { lineChart } from './charts.js?v=20261215-8';
+import { donut, rangeChart, stackedBar } from './chart-kit.js?v=20261215-8';
+import { bar, esc, kpi, num, signed } from './sections-kit.js?v=20261215-8';
+import { heatmap, regionAbbreviation } from './territory-charts.js?v=20261215-8';
+import { pollPanel } from './polls-mode.js?v=20261215-8';
 
 const TAG = Object.freeze({ reale: 'REALE', simulato: 'SIMULATO', stima: 'STIMA', proiezione: 'PROIEZIONE', utente: 'TUO' });
 const tag = kind => `<span class="obs-tag is-${esc(kind)}">${TAG[kind] ?? esc(kind)}</span>`;

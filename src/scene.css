@@ -331,3 +331,27 @@ html[data-scene-motion="full"] .cs-panel .cs-outcome li:nth-child(n+4) { animati
 @keyframes cs-text-in { from { translate: 0 8px; } to { translate: 0 0; } }
 html[data-scene-motion="reduced"] .cs-stage, html[data-scene-motion="reduced"] .cs-crowd, html[data-scene-motion="reduced"] .cs-panel .cs-q, html[data-scene-motion="reduced"] .cs-panel .cs-last, html[data-scene-motion="reduced"] .cs-panel .cs-choice, html[data-scene-motion="reduced"] .cs-panel .cs-outcome li { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cs-stage, .cs-crowd, .cs-panel .cs-q, .cs-panel .cs-last, .cs-panel .cs-choice, .cs-panel .cs-outcome li { animation: none !important; } }
+
+/* Quinto giro · linguaggio del corpo: il gesto non è una posa ferma. Chi saluta agita l'avambraccio, chi applaude batte le mani, chi stringe la mano la scuote, chi dissente scuote la testa, chi
+   è sorpreso arretra; chi parla accompagna le parole con l'avambraccio. Solo con movimento «Completo»; tutto è finito (poche ripetizioni) e legato a `rotate`/`translate`, che si sommano alla posa. */
+html[data-scene-motion="full"] .st-actor[data-gesture="saluta"] .st-arm-r .st-fore { animation: st-wave .55s ease-in-out 5 alternate; }
+html[data-scene-motion="full"] .st-actor[data-gesture="applaude"] .st-arm-l .st-fore { animation: st-clap-l .32s ease-in-out 10 alternate; }
+html[data-scene-motion="full"] .st-actor[data-gesture="applaude"] .st-arm-r .st-fore { animation: st-clap-r .32s ease-in-out 10 alternate; }
+html[data-scene-motion="full"] .st-actor[data-gesture="stretta"] .st-arm-r { animation: st-shake .38s ease-in-out 4 alternate; }
+html[data-scene-motion="full"] .st-actor[data-gesture="dissenso"] .av-head, html[data-scene-motion="full"] .st-actor[data-gesture="scuote"] .av-head { animation: st-headshake .42s ease-in-out 4 alternate; transform-box: fill-box; transform-origin: 50% 90%; }
+html[data-scene-motion="full"] .st-actor[data-gesture="sorpresa"] .st-body { animation: st-startle .6s cubic-bezier(.2,.8,.2,1) 1 both; }
+html[data-scene-motion="full"] .st-actor[data-gesture="pugno"] .st-arm-r { animation: st-pump .5s ease-in-out 4 alternate; }
+html[data-scene-motion="full"] .st-actor[data-gesture="chiama"] .st-fore, html[data-scene-motion="full"] .st-actor[data-gesture="orologio"] .st-arm-l .st-fore { animation: st-wave 1.1s ease-in-out 2 alternate; }
+html[data-scene-motion="full"] .st-actor.is-speaking:not([data-gesture="saluta"]):not([data-gesture="applaude"]):not([data-gesture="stretta"]) .st-arm-r .st-fore { animation: st-emphasis 1.15s ease-in-out 4 alternate; }
+html[data-scene-motion="full"] .st-actor.is-speaking:not([data-gesture="riposo"]) .st-arm-l { animation: st-counter 1.6s ease-in-out 3 alternate; }
+@keyframes st-wave { from { rotate: -14deg; } to { rotate: 16deg; } }
+@keyframes st-clap-l { from { rotate: -9deg; } to { rotate: 12deg; } }
+@keyframes st-clap-r { from { rotate: 9deg; } to { rotate: -12deg; } }
+@keyframes st-shake { from { rotate: -4deg; } to { rotate: 5deg; } }
+@keyframes st-headshake { from { rotate: -5deg; } to { rotate: 5deg; } }
+@keyframes st-startle { 0% { translate: 0 0; } 35% { translate: -5px -6px; } 100% { translate: 0 0; } }
+@keyframes st-pump { from { rotate: 0deg; } to { rotate: -9deg; } }
+@keyframes st-emphasis { from { rotate: -5deg; } to { rotate: 9deg; } }
+@keyframes st-counter { from { rotate: 0deg; } to { rotate: 4deg; } }
+html[data-scene-motion="reduced"] .st-actor .st-arm, html[data-scene-motion="reduced"] .st-actor .st-fore { animation: none; }
+@media (prefers-reduced-motion: reduce) { .st-actor .st-arm, .st-actor .st-fore, .st-actor .st-body { animation: none !important; } }

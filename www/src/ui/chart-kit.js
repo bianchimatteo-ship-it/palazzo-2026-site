@@ -23,7 +23,7 @@ export function donut(parts, { size = 168, thickness = 22, label = 'Composizione
     offset += share * length;
     return arc;
   }).join('');
-  const hole = center ? `<text x="${c}" y="${c - 2}" text-anchor="middle" class="kit-center-value" font-size="${Math.round(size / 6.2)}" font-weight="750" fill="currentColor">${esc(center.value)}</text><text x="${c}" y="${c + size / 9}" text-anchor="middle" class="kit-center-label" font-size="${Math.max(10, Math.round(size / 15))}" fill="currentColor" opacity=".7">${esc(center.label ?? '')}</text>` : '';
+  const hole = center ? `<text x="${c}" y="${c - 2}" text-anchor="middle" class="kit-center-value" font-size="${Math.round(size / 6.2)}" font-weight="750" fill="currentColor">${esc(center.value)}</text><text x="${c}" y="${c + size / 9}" text-anchor="middle" class="kit-center-label" font-size="${Math.max(12, Math.round(size / 15))}" fill="currentColor" opacity=".7">${esc(center.label ?? '')}</text>` : '';
   const legend = `<ul class="kit-legend">${rows.map((item, index) => `<li tabindex="0"><i style="background:${colorAt(item, index)}"></i><span>${esc(item.label)}</span><b>${fmt(item.value)}${unit}</b></li>`).join('')}</ul>`;
   return `<figure class="kit-donut"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${esc(label)}"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="${thickness}" data-no-contrast/>${arcs}${hole}</svg>${legend}</figure>`;
 }

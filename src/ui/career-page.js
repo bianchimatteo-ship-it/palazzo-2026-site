@@ -1,23 +1,23 @@
 // CARRIERA — the path and the progression: four tracks (institutions, party, Parliament, Government), the odds of
 // every next step with the factors that decide them, offices and powers, the timeline and the goals.
-import { careerOverview } from '../core/career-overview.js?v=20261215-7';
-import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261215-7';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261215-7';
-import { careerLevelLabel } from '../data/regions.js?v=20261215-7';
-import { formatDate } from '../core/time.js?v=20261215-7';
-import { startOverview } from '../core/start-engine.js?v=20261215-7';
-import { renderCommitmentAgenda } from './commitments-view.js?v=20261215-7';
-import { commitmentAgenda } from '../core/commitments.js?v=20261215-7';
-import { renderGoals } from './goals-view.js?v=20261215-7';
-import { renderChallenges } from './challenge-view.js?v=20261215-7';
-import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261215-7';
-import { glyph, officeIcon } from './visuals.js?v=20261215-7';
-import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261215-7';
-import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261215-7';
-import { donut, radar } from './chart-kit.js?v=20261215-7';
-import { objectiveProgress } from '../core/career-engine.js?v=20261215-7';
-import { gameContext } from './game-mode.js?v=20261215-7';
-import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261215-7';
+import { careerOverview } from '../core/career-overview.js?v=20261215-8';
+import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261215-8';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261215-8';
+import { careerLevelLabel } from '../data/regions.js?v=20261215-8';
+import { formatDate } from '../core/time.js?v=20261215-8';
+import { startOverview } from '../core/start-engine.js?v=20261215-8';
+import { renderCommitmentAgenda } from './commitments-view.js?v=20261215-8';
+import { commitmentAgenda } from '../core/commitments.js?v=20261215-8';
+import { renderGoals } from './goals-view.js?v=20261215-8';
+import { renderChallenges } from './challenge-view.js?v=20261215-8';
+import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261215-8';
+import { glyph, officeIcon } from './visuals.js?v=20261215-8';
+import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261215-8';
+import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261215-8';
+import { donut, radar } from './chart-kit.js?v=20261215-8';
+import { objectiveProgress } from '../core/career-engine.js?v=20261215-8';
+import { gameContext } from './game-mode.js?v=20261215-8';
+import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261215-8';
 
 export const CAREER_TABS = Object.freeze([['percorso', 'Percorso'], ['progressione', 'Progressione'], ['incarichi', 'Incarichi e poteri'], ['impegni', 'Impegni'], ['cronologia', 'Cronologia'], ['obiettivi', 'Obiettivi']]);
 const STAT_ORDER = ['popularity', 'reputation', 'influence', 'experience', 'notoriety'];
@@ -109,10 +109,12 @@ function startConditions(state) {
 }
 
 function factorTable(odds) {
-  const rows = odds.factors.map(item => ({ label: `<strong>${esc(item.label)}</strong>`, value: `<span class="cp-factor">${num(item.value, 0)}${bar(item.value, item.value >= 60 ? 'good' : item.value < 40 ? 'bad' : '')}</span>`, weight: `${Math.round(item.weight * 100)}%`, contribution: num(item.contribution, 1) }));
-  const moment = (odds.moment ?? []).map(item => ({ label: `<span>${esc(item.label)}</span>`, value: '—', weight: 'momento', contribution: `<span class="tone-${item.value >= 0 ? 'good' : 'bad'}">${signed(item.value, 0)}</span>` }));
-  if (odds.bonus) moment.push({ label: '<span>Proposta della segreteria</span>', value: '—', weight: 'bonus', contribution: `<span class="tone-good">${signed(odds.bonus, 0)}</span>` });
-  return table([['label', 'Fattore'], ['value', 'Valore (0–100)'], ['weight', 'Peso', 'num'], ['contribution', 'Punti', 'num']], [...rows, ...moment]);
+  // a compact list instead of one card per factor: name and value bar on the left, weight and points on the right, the moment and the bonus below the line
+  const row = (name, bodyHtml, weight, points) => `<li><span class="cpf-name"><strong>${name}</strong>${bodyHtml}</span><span class="cpf-w">${weight}</span><span class="cpf-p">${points}</span></li>`;
+  const rows = odds.factors.map(item => row(esc(item.label), `<span class="cp-factor"><b>${num(item.value, 0)}</b>${bar(item.value, item.value >= 60 ? 'good' : item.value < 40 ? 'bad' : '')}</span>`, `${Math.round(item.weight * 100)}%`, num(item.contribution, 1)));
+  const moment = (odds.moment ?? []).map(item => row(esc(item.label), '', 'momento', `<span class="tone-${item.value >= 0 ? 'good' : 'bad'}">${signed(item.value, 0)}</span>`));
+  if (odds.bonus) moment.push(row('Proposta della segreteria', '', 'bonus', `<span class="tone-good">${signed(odds.bonus, 0)}</span>`));
+  return `<div class="cp-factors" role="table" aria-label="Fattori della probabilità"><div class="cpf-head" role="row"><span>Fattore e valore (0–100)</span><span>Peso</span><span>Punti</span></div><ul>${rows.join('')}${moment.length ? `<li class="cpf-sep" aria-hidden="true"></li>${moment.join('')}` : ''}</ul></div>`;
 }
 
 export function renderOddsCard(track) {

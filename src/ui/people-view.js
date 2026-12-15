@@ -1,8 +1,11 @@
 // Three pages on what lives around the player, each drawn for what it is: «Persone e liste» is the party's roster (cards with ambition track, bond, grievance and memory; the lists composed for an election as a
 // numbered ballot); «Attuazione delle leggi» is a pipeline board (each law on its four stations, from promulgation to the verdict); «Vita personale» is a quiet home page (optional: a switch, four gauges, the evening
 // choices and the life events). Nothing here computes: it draws peopleView / lawCycleView / personalView.
-import { esc } from './charts.js?v=20261215-7';
-import { donut, radar, stackedBar } from './chart-kit.js?v=20261215-7';
+import { esc } from './charts.js?v=20261215-8';
+import { donut, radar, rangeChart, stackedBar } from './chart-kit.js?v=20261215-8';
+import { LAW_CYCLE_ACTIONS, STAGES } from '../core/law-cycle-engine.js?v=20261215-8';
+import { priceOf, priceText } from '../core/price.js?v=20261215-8';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261215-8';
 
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
 const gauge = (value, tone = '') => `<span class="pp-gauge ${tone}" role="img" aria-label="${Math.round(value)}/100"><i data-grow style="width:${clamp(value)}%"></i></span>`;
@@ -117,6 +120,67 @@ function implementationDashboard(view) {
     <div class="pp-table-wrap"><table class="pp-table pp-dash-table"><thead><tr><th scope="col">Legge</th><th scope="col">Responsabile</th><th scope="col">Fase</th><th scope="col" class="num">Scadenza</th><th scope="col">Progresso</th><th scope="col" class="num">Costo</th><th scope="col">Ostacoli e promessa</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
+
+// ---------- Attuazione: the operations room (always full: with no law in implementation it still shows the pipeline, the times, who answers, the tools and what is coming from Parliament) ----------
+const PHASES = [
+  { id: 'promulgazione', label: 'Promulgazione', who: 'Capo dello Stato', does: 'Firma e pubblicazione della legge.', can: 'Niente da fare: si attende.' },
+  { id: 'decreti', label: 'Decreti', who: 'Ministero competente', does: 'I ministeri scrivono le norme attuative.', can: 'Sollecita i ministeri, sblocca i decreti fermi, rivedi il testo.' },
+  { id: 'attuazione', label: 'Attuazione', who: 'Amministrazione e territori', does: 'Uffici e territori applicano la legge.', can: 'Rivedi il testo con gli uffici.' },
+  { id: 'risultati', label: 'Risultati', who: 'Dati del Paese', does: 'Si misura se la legge ha funzionato.', can: 'Leggi il verdetto.' }
+];
+const PARLIAMENT_STAGE = { proposal: 'Presentata', commission: 'In commissione', amendments: 'Emendamenti in corso', 'final-vote': 'Verso il voto finale' };
+const weeksText = n => n === 0 ? '<span>questa settimana</span>' : `<b>${n}</b> <span>${n === 1 ? 'settimana' : 'settimane'}</span>`;
+function pipelineBoard(view) {
+  const lane = (phase, index) => {
+    const here = index === 3 ? view.done : view.items.filter(item => item.step === index + 1);
+    const span = STAGES[phase.id]?.weeks ?? [0, 0];
+    const chips = here.slice(0, 5).map(item => `<li class="${item.issue || item.obstacles?.length ? 'is-late' : ''}${item.outcome ? ` is-${esc(item.outcome.verdict)}` : ''}"><b>${esc(item.title)}</b><small>${item.player ? '<span>Tua</span>' : `<span>${esc(item.category)}</span>`}${item.weeksLeft != null ? ` <i aria-hidden="true">·</i> ${weeksText(item.weeksLeft)}` : ''}</small></li>`).join('');
+    return `<li class="pp-lane" data-lane="${esc(phase.id)}"><header><span class="pp-lane-n">${index + 1}</span><h3>${esc(phase.label)}</h3><b class="pp-lane-count">${here.length}</b></header>
+      <p class="pp-lane-who"><span>Responsabile</span> ${esc(phase.who)}</p><p class="pp-lane-does">${esc(phase.does)}</p>${span[1] ? `<p class="pp-lane-time"><span>Tempi tipici</span> <b>${span[0]}–${span[1]}</b> <span>settimane</span></p>` : ''}
+      ${chips ? `<ul class="pp-lane-list">${chips}</ul>${here.length > 5 ? `<p class="pp-quiet"><b>+${here.length - 5}</b> <span>altre</span></p>` : ''}` : '<p class="pp-lane-empty">Nessuna legge in questa fase.</p>'}<p class="pp-lane-can"><span>Che cosa puoi fare</span> ${esc(phase.can)}</p></li>`;
+  };
+  return `<ol class="pp-lanes" aria-label="Le leggi sulle quattro fasi">${PHASES.map(lane).join('')}</ol>`;
+}
+function phaseTimes() {
+  const rows = PHASES.filter(phase => STAGES[phase.id]?.weeks?.[1]).map(phase => ({ label: phase.label, low: STAGES[phase.id].weeks[0], high: STAGES[phase.id].weeks[1], mid: (STAGES[phase.id].weeks[0] + STAGES[phase.id].weeks[1]) / 2 }));
+  return rangeChart(rows, { label: 'Quanto dura ogni fase, in settimane', min: 0, max: 16, digits: 0, unit: '' });
+}
+function deadlinesPanel(view) {
+  const rows = [...view.items].sort((a, b) => (b.issue || b.obstacles?.length ? 1 : 0) - (a.issue || a.obstacles?.length ? 1 : 0) || (a.weeksLeft ?? 99) - (b.weeksLeft ?? 99)).map(item => {
+    const late = item.issue || item.obstacles?.length;
+    return `<tr class="${late ? 'is-late' : ''}"><th scope="row"><b>${esc(item.title)}</b><small>${esc(item.ministry ?? item.category)}</small></th><td>${esc(item.stageLabel.split(' · ')[0])}</td><td class="num">${item.weeksLeft != null ? weeksText(item.weeksLeft) : '—'}</td><td>${late ? `<span class="pp-state is-late">In ritardo</span><small>${esc(item.obstacles?.[0] ?? '')}</small>` : '<span class="pp-state">Regolare</span>'}</td></tr>`;
+  }).join('');
+  if (!rows) return `<div class="pp-two"><div><p class="pp-quiet">Nessuna scadenza in calendario. La prima compare quando il Parlamento approva una legge e questa viene promulgata: da quel giorno ogni fase ha un termine e un responsabile.</p><p class="pp-quiet">Un ritardo compare qui quando i decreti restano fermi nei ministeri, quando i tempi saltano o quando l’efficacia attesa scende sotto la soglia.</p></div><div>${phaseTimes()}</div></div>`;
+  return `<div class="pp-table-wrap"><table class="pp-table pp-dash-table"><thead><tr><th scope="col">Legge</th><th scope="col">Fase</th><th scope="col" class="num">Prossimo termine</th><th scope="col">Stato</th></tr></thead><tbody>${rows}</tbody></table></div>${phaseTimes()}`;
+}
+function ministriesPanel(view) {
+  const by = new Map();
+  for (const item of view.items) { const key = item.ministry ?? 'Da assegnare'; const row = by.get(key) ?? { n: 0, late: 0, eff: 0 }; row.n += 1; row.late += item.issue || item.obstacles?.length ? 1 : 0; row.eff += item.efficacy ?? 0; by.set(key, row); }
+  const rows = [...by].sort((a, b) => b[1].late - a[1].late || b[1].n - a[1].n).map(([name, row]) => `<tr class="${row.late ? 'is-late' : ''}"><th scope="row">${esc(name)}</th><td class="num">${row.n}</td><td class="num">${row.late}</td><td>${gauge(row.eff / row.n, 'is-progress')}<b>${Math.round(row.eff / row.n)}%</b></td></tr>`).join('');
+  const map = new Map(); for (const area of POLICY_AREAS) if (area.portfolio) (map.get(area.portfolio) ?? map.set(area.portfolio, []).get(area.portfolio)).push(area.label);
+  const who = `<details class="pp-more"><summary>Chi risponde di che cosa</summary><dl class="pp-facts pp-owner-map">${[...map].map(([ministry, areas]) => `<div><dt>${esc(ministry)}</dt><dd>${areas.map(esc).join(', ')}</dd></div>`).join('')}</dl></details>`;
+  return `${rows ? `<div class="pp-table-wrap"><table class="pp-table pp-dash-table"><thead><tr><th scope="col">Ministero</th><th scope="col" class="num">Leggi</th><th scope="col" class="num">In ritardo</th><th scope="col">Efficacia media attesa</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="pp-quiet">Nessun ministero ha ancora una legge da attuare: il responsabile di ogni legge è il ministero del suo settore.</p>'}${who}`;
+}
+function parliamentPipeline(state) {
+  const laws = (state?.parliament?.laws ?? []).filter(law => PARLIAMENT_STAGE[law.stage ?? law.status]);
+  if (!laws.length) return '<p class="pp-quiet">Nessun testo in corso in Parlamento: quando ne viene presentato uno lo trovi qui, con la fase in cui si trova, prima che arrivi all’attuazione.</p><button type="button" class="pp-act" data-nav="leggi">Vai alle leggi in Parlamento</button>';
+  const rows = laws.slice(0, 8).map(law => `<tr><th scope="row"><b>${esc(law.title)}</b><small>${esc(law.category ?? '')}</small></th><td>${esc(PARLIAMENT_STAGE[law.stage ?? law.status])}</td><td>${esc(law.sponsor?.label ?? '—')}</td></tr>`).join('');
+  return `<div class="pp-table-wrap"><table class="pp-table pp-dash-table"><thead><tr><th scope="col">Testo</th><th scope="col">Fase in Parlamento</th><th scope="col">Presentato da</th></tr></thead><tbody>${rows}</tbody></table></div><button type="button" class="pp-act" data-nav="leggi">Vai alle leggi in Parlamento</button>`;
+}
+function toolsPanel() {
+  const when = { sollecita: 'Solo mentre i decreti sono in corso.', sblocca: 'Solo se i decreti sono fermi.', revisione: 'Solo prima dei risultati.' };
+  const rows = LAW_CYCLE_ACTIONS.map(action => `<tr><th scope="row">${esc(action.label)}</th><td>${esc(priceText(priceOf(action)))}</td><td>${esc(when[action.id] ?? '')}</td></tr>`).join('');
+  return `<div class="pp-table-wrap"><table class="pp-table pp-dash-table"><thead><tr><th scope="col">Intervento</th><th scope="col">Costo</th><th scope="col">Quando</th></tr></thead><tbody>${rows}</tbody></table></div><p class="pp-quiet">Valgono per le leggi tue o del tuo Governo, una volta a settimana per legge.</p>`;
+}
+function verdictsPanel(view) {
+  const counts = [['riuscita', 'Ha funzionato', '#6FAE8A'], ['mista', 'Risultati misti', '#C4A66A'], ['fallita', 'Non ha funzionato', '#B86F52']].map(([id, label, color]) => ({ label, color, value: view.done.filter(item => item.outcome.verdict === id).length }));
+  const verdictText = verdict => verdict === 'riuscita' ? 'Ha funzionato' : verdict === 'mista' ? 'Risultati misti' : 'Non ha funzionato';
+  const list = view.done.length ? `<ul class="pp-verdicts">${view.done.map(item => `<li class="is-${esc(item.outcome.verdict)}"><b>${esc(item.title)}</b><span>${verdictText(item.outcome.verdict)}</span><small>Punteggio ${item.outcome.score}</small></li>`).join('')}</ul>` : '';
+  const chart = view.done.length ? donut(counts, { size: 150, thickness: 20, label: 'Verdetti delle leggi', unit: '', center: { value: String(view.done.length), label: 'leggi' } }) : '';
+  const guide = `<ul class="pp-verdict-guide"><li class="is-riuscita"><b>Ha funzionato</b><span>L’indicatore della legge è migliorato rispetto al giorno del voto.</span></li><li class="is-mista"><b>Risultati misti</b><span>Qualcosa è migliorato, qualcosa no.</span></li><li class="is-fallita"><b>Non ha funzionato</b><span>L’indicatore non si è mosso o è peggiorato.</span></li></ul>`;
+  return `${view.done.length ? `<div class="pp-two"><div>${chart}</div><div>${list}</div></div>` : '<p class="pp-quiet">Nessun verdetto ancora: arriva a fine attuazione, misurando l’indicatore della legge rispetto al giorno del voto.</p>'}${guide}`;
+}
+
 export function renderLawCyclePage(state, view) {
   // first the laws of the player and of the player's Government (they can act on them), then the others
   view = { ...view, items: [...view.items].sort((a, b) => Number(b.player) - Number(a.player)) };
@@ -130,7 +194,15 @@ export function renderLawCyclePage(state, view) {
     ${item.log.length ? `<details class="pp-more"><summary>Che cosa è successo</summary><ul class="pp-memory">${item.log.map(entry => `<li>${esc(entry.text)}</li>`).join('')}</ul></details>` : ''}
     ${actionBlock('data-lawcycle-act', item.lawId, item.actions)}</article>`).join('') : `<div class="pp-law-empty"><ol class="pp-track is-guide" aria-label="Il percorso di una legge dopo il voto">${[['Promulgazione', 'il Capo dello Stato firma'], ['Decreti', 'i ministeri scrivono le norme attuative'], ['Attuazione', 'uffici e territori la applicano'], ['Risultati', 'il Paese misura se funziona']].map(([label, hint]) => `<li><i></i><span>${label}</span><small>${hint}</small></li>`).join('')}</ol><p class="pp-quiet">Nessuna legge in attuazione: quando il Parlamento ne approva una, la segui qui fase per fase fino ai risultati.</p><button type="button" class="pp-act" data-nav="leggi">Vai alle leggi in Parlamento</button></div>`;
   const done = view.done.length ? `<ul class="pp-verdicts">${view.done.map(item => `<li class="is-${esc(item.outcome.verdict)}"><b>${esc(item.title)}</b><span>${item.outcome.verdict === 'riuscita' ? 'Ha funzionato' : item.outcome.verdict === 'mista' ? 'Risultati misti' : 'Non ha funzionato'}</span><small>Punteggio ${item.outcome.score}</small></li>`).join('')}</ul>` : '<p class="pp-quiet">Nessun verdetto ancora.</p>';
-  return `<div class="pp-page"><section><span class="section-kicker">DALL’APPROVAZIONE AI RISULTATI</span><h2>Leggi in attuazione</h2>${implementationDashboard(view)}<div class="pp-grid pp-laws">${board}</div></section><section><span class="section-kicker">VERDETTI</span><h2>Che cosa hanno prodotto</h2>${done}</section></div>`;
+  const panel = (kicker, title, body, id) => `<section class="pp-section" aria-labelledby="${id}"><div class="pp-section-head"><span class="section-kicker">${kicker}</span><h2 id="${id}">${title}</h2></div>${body}</section>`;
+  const cards = view.items.length ? `<section class="pp-section" aria-labelledby="pp-imp-cards"><div class="pp-section-head"><span class="section-kicker">LE SCHEDE</span><h2 id="pp-imp-cards">Ogni legge, passo dopo passo</h2></div><div class="pp-grid pp-laws">${board}</div></section>` : '';
+  return `<div class="pp-page">${panel('DALL’APPROVAZIONE AI RISULTATI', 'Leggi in attuazione', `${implementationDashboard(view)}${pipelineBoard(view)}`, 'pp-imp-pipe')}
+  ${panel('CALENDARIO', 'Scadenze e ritardi', deadlinesPanel(view), 'pp-imp-dead')}
+  ${panel('RESPONSABILI', 'Chi risponde di ogni legge', ministriesPanel(view), 'pp-imp-min')}
+  ${panel('IN ARRIVO', 'Che cosa sta per arrivare dal Parlamento', parliamentPipeline(state), 'pp-imp-parl')}
+  ${panel('STRUMENTI', 'Come si interviene', toolsPanel(), 'pp-imp-tools')}
+  ${cards}
+  ${panel('VERDETTI', 'Che cosa hanno prodotto', verdictsPanel(view), 'pp-imp-verd')}</div>`;
 }
 
 // An evening choice as a card whose parts never run into one another: the name, then cost, duration and availability each with its own label, and the reason when it is not possible.

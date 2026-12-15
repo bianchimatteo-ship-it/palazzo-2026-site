@@ -2,10 +2,10 @@
 // its person (avatar-svg.js: always the avatar saved for the player, a stable one for the others) plus a body drawn here — torso, two arms with an elbow, two legs — in separate groups, so that the
 // player (ui/stage-player.js) can make them walk, sit, gesture. Every group carries the data the player needs (class, data-*); the poses come from core/stage-script.js. No animation is started here:
 // what is drawn is the FINAL pose of the beat, so with the motion off or reduced, or in a scene resumed, the stage is already right.
-import { avatarColors, avatarParts, avatarSignature, legSvg, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261215-7';
-import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261215-7';
-import { defaultAvatarFor, genderOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261215-7';
-import { isEnglish, translateText } from '../core/i18n.js?v=20261215-7';
+import { avatarColors, avatarParts, avatarSignature, legSvg, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261215-8';
+import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261215-8';
+import { defaultAvatarFor, genderOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261215-8';
+import { isEnglish, translateText } from '../core/i18n.js?v=20261215-8';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
@@ -18,7 +18,12 @@ export const GESTURES = Object.freeze({
   piega: { l: [24, 76], r: [-24, -76] }, inserisce: { l: [6, 4], r: [-62, -24] }, applaude: { l: [16, 78], r: [-16, -78] }, sedutoRiposo: { l: [16, 56], r: [-16, -56] },
   // the gestures added for the variety of the scenes: surprise, hesitation, disagreement, taking notes, a handshake, an interruption, both palms up, a hand on the chest
   sorpresa: { l: [48, 30], r: [-48, -30] }, esita: { l: [6, 4], r: [-36, -112] }, dissenso: { l: [26, 62], r: [-26, -62] }, appunti: { l: [30, 84], r: [-22, -74] }, stretta: { l: [6, 4], r: [-64, -8] },
-  interrompe: { l: [6, 4], r: [-118, -6] }, palmi: { l: [34, 40], r: [-34, -40] }, petto: { l: [6, 4], r: [-36, -122] }, scuote: { l: [16, 50], r: [-16, -50] }
+  interrompe: { l: [6, 4], r: [-118, -6] }, palmi: { l: [34, 40], r: [-34, -40] }, petto: { l: [6, 4], r: [-36, -122] }, scuote: { l: [16, 50], r: [-16, -50] },
+  // the gestures of the scenes that had none (they stood at rest): welcoming, asking, presenting someone, attacking a point
+  accoglie: { l: [24, 14], r: [-80, -16] }, domanda: { l: [6, 4], r: [-70, -62] }, presenta: { l: [6, 4], r: [-92, -12] }, attacca: { l: [18, 40], r: [-98, -4] },
+  // the body language added in the fifth round: arms folded, fist raised, looking at the watch, hand at the ear, inviting in, thanking with both hands on the chest, counting, hands forward (a pat, an embrace)
+  incrocia: { l: [34, 118], r: [-34, -118] }, pugno: { l: [6, 4], r: [-132, -64] }, orologio: { l: [32, 120], r: [-8, -6] }, chiama: { l: [6, 4], r: [-150, -130] },
+  invita: { l: [6, 4], r: [-94, -18] }, ringrazia: { l: [34, 112], r: [-34, -112] }, conta: { l: [30, 90], r: [-60, -90] }, avanti: { l: [62, 16], r: [-62, -16] }
 });
 export const gestureAngles = (name, posture) => GESTURES[name] ?? (posture === 'sit' ? GESTURES.sedutoRiposo : GESTURES.riposo);
 
@@ -52,7 +57,7 @@ export function actorSvg(member, pose, uid, { speaking = false, expression = nul
   };
   const leg = side => legSvg(worn, side, trousers, { preview });
   const seat = sitting ? 'translateY(30px)' : 'none';
-  return `<g class="st-actor role-${esc(member.role)}${speaking ? ' is-speaking' : ''}" data-actor="${esc(member.id)}" data-avatar="${esc(Object.values(parts.avatar).join('.'))}" data-x="${pose.x}" data-y="${pose.y}" data-s="${pose.s}" data-posture="${pose.posture}" data-gesture="${esc(pose.gesture ?? '')}" data-visible="${pose.visible ? 1 : 0}" data-facing="${pose.facing}" data-path="${esc(JSON.stringify(pose.path ?? []))}" style="transform:translate(${pose.x}px,${pose.y}px) scale(${pose.s});${pose.visible ? '' : 'opacity:0'}">`
+  return `<g class="st-actor role-${esc(member.role)}${speaking ? ' is-speaking' : ''}" data-gesture="${esc(pose.gesture ?? 'riposo')}" data-actor="${esc(member.id)}" data-avatar="${esc(Object.values(parts.avatar).join('.'))}" data-x="${pose.x}" data-y="${pose.y}" data-s="${pose.s}" data-posture="${pose.posture}" data-gesture="${esc(pose.gesture ?? '')}" data-visible="${pose.visible ? 1 : 0}" data-facing="${pose.facing}" data-path="${esc(JSON.stringify(pose.path ?? []))}" style="transform:translate(${pose.x}px,${pose.y}px) scale(${pose.s});${pose.visible ? '' : 'opacity:0'}">`
     + `<ellipse class="st-shadow" cx="0" cy="0" rx="52" ry="10" fill="#000" opacity=".28"/>`
     + `<g class="st-flip" style="transform:scaleX(${pose.facing})"><g class="st-body" style="transform:${seat}">`
     + `${leg('l')}${leg('r')}`

@@ -10,7 +10,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, send, screensho
   const S = body => evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); ${body} })()`);
   const motion = async value => { await evaluate(`localStorage.setItem('politicando.settings.v1', JSON.stringify({ newsPopup: 'off', language: 'it', weeklyReport: 'off', sceneMotion: ${JSON.stringify(value)} })); true`); };
   const start = async (activity) => {
-    await S(`try { store.sceneAbandon(); } catch {} store.getState().game.week.ap = 6; try { await store.startActivityScene(${JSON.stringify(activity)}, {}); } catch (e) { return e.message; } return true;`);
+    await S(`try { store.sceneAbandon(); } catch {} store.getState().game.week.ap = 6; store.getState().game.week.activityUses = {}; try { await store.startActivityScene(${JSON.stringify(activity)}, {}); } catch (e) { return e.message; } return true;`);
     await wait(() => evaluate('Boolean(document.querySelector(".scene[data-scene-kind=attivita] .st-svg"))'), 15000); await pause(1200);
   };
   const probe = () => evaluate(`(() => { const live = [...document.querySelectorAll('.rm-live')]; const said = document.querySelector('.scene-said'); return { setting: document.documentElement.dataset.sceneMotion, live: live.length, running: live.filter(el => getComputedStyle(el).animationName !== 'none').length, entrance: said ? getComputedStyle(said).animationName : null, ambience: document.querySelector('[data-ambience]')?.dataset.ambience ?? null, actors: document.querySelectorAll('.st-actor').length }; })()`);

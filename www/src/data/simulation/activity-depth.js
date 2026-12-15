@@ -40,3 +40,14 @@ export const ACTIVITY_DEPTH = Object.freeze({
   "consiglio-della-corona": Object.freeze({ risk: { chance: 0.1, label: "Una frase riservata arriva alla stampa", effects: {"stats": {"reputation": -1}} } }),
   "consultazione-territoriale": Object.freeze({ risk: { chance: 0.12, label: "La consultazione scontenta chi non è stato invitato", effects: {"relations": {"civic": -2}} } }),
 });
+
+// How many times a week an activity can be done (balance review, fifth round). Before this an activity without a limit could be repeated up to the six working days: six fund-raisers a week were
+// 7,200 € for six days of work, six regional council sessions were six sessions in the same week. Resources and institutional sessions are once a week; the others twice at most when they are
+// free of money; what already had a limit keeps it. Costs, requirements, roles and levels are not changed here.
+export const ACTIVITY_LIMITS = Object.freeze({
+  raccolta: 1, crowdfunding: 1,
+  'seduta-consiglio-provinciale': 1, 'seduta-consiglio-regionale': 1, 'plenaria-europea': 1, 'riunione-giunta': 1, 'riunione-direttivo': 1, 'commissione-consiliare': 1, 'udienza-sovrano': 1, 'cerimonia-di-corte': 1, 'consiglio-della-corona': 1,
+  sezione: 1, formazione: 1, 'campagna-partito': 1, squadra: 1, preparazione: 2, 'consultazione-popolazione': 1, 'consultazione-territoriale': 1,
+  dissenso: 1, 'contestazione-pubblica': 1, 'appello-alla-piazza': 1, 'comizio-di-regime': 1, 'incontro-sindaci': 1, 'garanti-costituzione': 1,
+  intervista: 2, social: 2, 'incontro-quartieri': 2, 'mozione-consiliare': 1, 'rapporto-apparato': 1
+});

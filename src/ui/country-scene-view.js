@@ -1,10 +1,10 @@
 // The scenes of the country (core/civic-scenes.js) on screen: the launcher on the Società and Regime pages, the scene itself as a dialog over the page (a stage drawn in SVG,
 // with a crowd that moves when the scene motion is on), and the cinematics (coronation, succession, oath, inauguration) as a sequence of frames that appear one after the
 // other by CSS alone — «Salta» closes it at any moment; with the motion off or prefers-reduced-motion every frame is simply there. Nothing here computes: it draws the views.
-import { esc } from './charts.js?v=20261215-7';
-import { actorSvg } from './stage-art.js?v=20261215-7';
-import { avatarParts } from './avatar-svg.js?v=20261215-7';
-import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261215-7';
+import { esc } from './charts.js?v=20261215-8';
+import { actorSvg } from './stage-art.js?v=20261215-8';
+import { avatarParts } from './avatar-svg.js?v=20261215-8';
+import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261215-8';
 
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const TOPS = ['#2f6f5a', '#8a3b3b', '#2d4a7a', '#c9a24a', '#5a4a7a', '#e8e2d0', '#46433B', '#b5563a', '#4a7a8a', '#6e8f4a'];
@@ -47,7 +47,7 @@ function nameTag(member, x, accent) {
 }
 const placeTag = text => text ? `<g class="cs-place"><rect x="12" y="12" width="${Math.min(420, String(text).length * 9 + 40)}" height="32" rx="16" fill="#101614" opacity=".82"/><circle cx="29" cy="28" r="5" fill="#c9a24a"/><text x="42" y="33" font-size="15" font-weight="700" fill="#f3efe4">${esc(text)}</text></g>` : '';
 // the gestures follow the moment of the scene: the player speaks and the other listens, objects or presses; at the end they shake hands (or part, after a breaking choice)
-const SCENE_GESTURES = [['sottolinea', 'ascolta'], ['apre', 'dissenso'], ['indica', 'pensa'], ['palmi', 'interrompe']];
+const SCENE_GESTURES = [['presenta', 'ascolta'], ['sottolinea', 'incrocia'], ['apre', 'dissenso'], ['indica', 'orologio'], ['invita', 'pensa'], ['palmi', 'interrompe'], ['pugno', 'scuote']];
 // the camera follows who has the word: wide on the room, then on the player who speaks, on the other who answers, on both for the press; the outcome pulls back to the wide shot
 const SCENE_SHOTS = ['wide', 'left', 'right', 'two'];
 function stage(view) {

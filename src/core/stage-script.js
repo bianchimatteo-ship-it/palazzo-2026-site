@@ -5,15 +5,19 @@
 //
 // Coordinates: the stage is 640 x 360 units; `x` is the centre of the figure, `y` the line of its feet (the lower, the nearer to the camera); `s` the scale of the figure (nearer = bigger).
 
-import { formatOf } from './studio-lines.js?v=20261215-7';
+import { formatOf } from './studio-lines.js?v=20261215-8';
 
 export const STAGE_W = 640, STAGE_H = 360;
 export const depthScale = y => Math.max(0.2, Math.min(0.72, 0.3 + (y - 170) / 190 * 0.34));
 // A character never makes the same gesture for the same kind of beat: one is picked, by the seed of the scene and the beat, among the ones that suit the moment (speaking, listening, reacting).
 const hashOf = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
 // more gestures in the repertoire (an interruption, a shake of the hands, a hesitation): the same speaker does not repeat the same three moves
-export const SPEAK_GESTURES = ['sottolinea', 'apre', 'indica', 'palmi', 'petto', 'sottolinea', 'pensa', 'scuote', 'interrompe', 'esita'];
-export const LISTEN_GESTURES = ['ascolta', 'appunti', 'esita', 'ascolta', 'dissenso', 'sorpresa', 'pensa', 'palmi'];
+export const SPEAK_GESTURES = ['sottolinea', 'apre', 'indica', 'palmi', 'petto', 'sottolinea', 'pensa', 'scuote', 'interrompe', 'esita', 'invita', 'conta', 'pugno', 'presenta'];
+export const LISTEN_GESTURES = ['ascolta', 'appunti', 'esita', 'ascolta', 'dissenso', 'sorpresa', 'pensa', 'palmi', 'incrocia', 'orologio'];
+// whoever listens reacts to the room: a cold audience and a tense moment give crossed arms, a glance at the watch, a shake of the head; a warm one a hand on the heart and notes. Deterministic like the rest.
+const COLD_LISTEN = ['incrocia', 'dissenso', 'orologio', 'scuote', 'esita'];
+const WARM_LISTEN = ['ascolta', 'appunti', 'petto', 'ascolta', 'pensa'];
+export const listenGesture = (scene, nodeId, who, mood) => pickGesture(scene, nodeId, who, Number.isFinite(mood) && mood < 45 ? COLD_LISTEN : Number.isFinite(mood) && mood >= 60 ? WARM_LISTEN : LISTEN_GESTURES);
 export const pickGesture = (scene, nodeId, who, list) => list[hashOf(`${scene.seed ?? scene.id}|${nodeId}|${who}`) % list.length];
 export const stagePose = (x, y, extra = {}) => pose(x, y, extra);
 const pose = (x, y, extra = {}) => ({ x, y, s: depthScale(y), facing: 1, posture: 'stand', gesture: null, visible: true, ...extra });
@@ -38,7 +42,7 @@ function studioPoses(scene, nodeId, node) {
   for (const member of scene.cast) {
     const seat = seats[member.role] ?? seats.rivale, door = doors[member.role] ?? doors.rivale;
     const speaking = node?.speaker === member.id;
-    const gesture = speaking ? (node.gesture && node.gesture !== 'sottolinea' ? node.gesture : pickGesture(scene, nodeId, member.id, SPEAK_GESTURES)) : (node?.speaker && at >= 3 ? pickGesture(scene, nodeId, member.id, LISTEN_GESTURES) : null);
+    const gesture = speaking ? (node.gesture && node.gesture !== 'sottolinea' ? node.gesture : pickGesture(scene, nodeId, member.id, SPEAK_GESTURES)) : (node?.speaker && at >= 3 ? listenGesture(scene, nodeId, member.id, scene.audience?.mood) : null);
     if (member.role === 'conduttore') out[member.id] = pose(seat.x, seat.y, { posture: seat.posture, gesture: nodeId === 'esito' ? 'saluta' : gesture, facing: seat.facing });
     else if (nodeId === 'invito' || nodeId === 'preparazione') out[member.id] = member.role === 'giocatore' && nodeId === 'preparazione' ? pose(format === 'faccia' ? 150 : 520, 300, { gesture: 'pensa', facing: format === 'faccia' ? 1 : -1 }) : away(door.x, door.y);
     else if (nodeId === 'esito') out[member.id] = format === 'faccia' ? pose(member.role === 'giocatore' ? 90 : 550, 300, { gesture: 'saluta', posture: 'stand' }) : pose(seat.x, seat.y, { gesture: 'saluta', posture: 'stand', facing: seat.facing });
