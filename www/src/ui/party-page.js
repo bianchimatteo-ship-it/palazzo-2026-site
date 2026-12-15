@@ -1,21 +1,22 @@
 // PARTITO — the organisation seen from inside: identity, the player's role and odds, internal areas, members and
 // sections, the secretary's desk and the history. The real party stays a reference; everything inside is simulated.
-import { careerOverview } from '../core/career-overview.js?v=20261215-1';
-import { organOf, treasuryOutlook } from '../core/organization-engine.js?v=20261215-1';
-import { playerRoles } from '../core/roles.js?v=20261215-1';
-import { currentObjectiveLabel } from '../data/simulation/career-rules.js?v=20261215-1';
-import { formatDate } from '../core/time.js?v=20261215-1';
-import { lineChart, SERIES } from './charts.js?v=20261215-1';
-import { glyph } from './visuals.js?v=20261215-1';
-import { renderPartyPosition, renderSecretaryDesk } from './game-mode.js?v=20261215-1';
-import { renderOrganizationPanel } from './organization-mode.js?v=20261215-1';
-import { renderOddsCard } from './career-page.js?v=20261215-1';
-import { renderCommitteesPanel } from './committees-view.js?v=20261215-1';
-import { renderPartyLife } from './party-life-view.js?v=20261215-1';
-import { partyOpsAvailability } from '../core/career-engine.js?v=20261215-1';
-import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261215-1';
-import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261215-1';
-import { renderActionFirst } from './action-first.js?v=20261215-1';
+import { careerOverview } from '../core/career-overview.js?v=20261215-3';
+import { organOf, treasuryOutlook } from '../core/organization-engine.js?v=20261215-3';
+import { playerRoles } from '../core/roles.js?v=20261215-3';
+import { currentObjectiveLabel } from '../data/simulation/career-rules.js?v=20261215-3';
+import { formatDate } from '../core/time.js?v=20261215-3';
+import { lineChart, SERIES } from './charts.js?v=20261215-3';
+import { glyph } from './visuals.js?v=20261215-3';
+import { renderPartyPosition, renderSecretaryDesk } from './game-mode.js?v=20261215-3';
+import { renderOrganizationPanel } from './organization-mode.js?v=20261215-3';
+import { renderOddsCard } from './career-page.js?v=20261215-3';
+import { renderCommitteesPanel } from './committees-view.js?v=20261215-3';
+import { renderPartyLife } from './party-life-view.js?v=20261215-3';
+import { partyOpsAvailability } from '../core/career-engine.js?v=20261215-3';
+import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261215-3';
+import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261215-3';
+import { renderActionFirst } from './action-first.js?v=20261215-3';
+import { donut } from './chart-kit.js?v=20261215-3';
 
 const SOURCE_LABELS = { real: 'Dato reale verificato', user: 'Creato da te', simulation: 'Simulazione' };
 const partyName = party => party?.officialName ?? party?.name ?? 'Partito';
@@ -47,7 +48,9 @@ function identity(party, record, logoFor) {
 
 function currentsCard(party) {
   const rows = [...(party.currents ?? [])].sort((a, b) => b.strength - a.strength).map(current => { const request = current.profile?.requests?.at(-1); return `<li class="${party.alignedCurrentId === current.id ? 'is-mine' : ''}"><span><strong>${esc(current.label)}</strong><small>${party.leaderCurrentId === current.id ? 'guida il partito · ' : ''}rapporto con te ${num(current.value ?? current.relation, 0)}/100</small><small>${esc(current.profile?.objective ? currentObjectiveLabel(current.profile.objective) : 'Obiettivo in definizione')} · ${esc(current.lastAction ?? 'Iniziativa non ancora registrata')}${request?.status === 'open' ? ` · richiesta: ${esc(request.title)}` : ''}</small></span><b>${num(current.strength, 1)}%</b>${bar(current.strength, party.alignedCurrentId === current.id ? 'good' : '')}</li>`; }).join('');
-  return `<ul class="pp-currents">${rows}</ul>${party.alignedCurrentId ? '' : '<p class="sx-note">Non sei schierato: al congresso e nelle nomine chi resta neutrale conta meno.</p>'}<div class="sx-actions"><button class="secondary-button" data-section-tab="partito" data-section-tab-value="ruoli">Schierati o cambia area ${arrow}</button></div>`;
+  const weights = [...(party.currents ?? [])].sort((x, y) => y.strength - x.strength).map(current => ({ label: current.label, value: Math.max(0, Number(current.strength) || 0) }));
+  const chart = weights.length > 1 ? `<div class="pp-currents-chart">${donut(weights, { size: 150, thickness: 20, label: 'Peso delle aree nel partito', center: { value: String(weights.length), label: 'aree' }, unit: '%' })}</div>` : '';
+  return `${chart}<ul class="pp-currents">${rows}</ul>${party.alignedCurrentId ? '' : '<p class="sx-note">Non sei schierato: al congresso e nelle nomine chi resta neutrale conta meno.</p>'}<div class="sx-actions"><button class="secondary-button" data-section-tab="partito" data-section-tab-value="ruoli">Schierati o cambia area ${arrow}</button></div>`;
 }
 
 function alerts(state) {
@@ -94,7 +97,12 @@ function historyTab(state) {
   ].sort((a, b) => (b.week ?? 0) - (a.week ?? 0)).slice(0, 30);
   const table1 = table([['when', 'Quando'], ['kind', 'Tipo'], ['text', 'Cosa è successo']], rows.map(row => ({ _class: '', when: row.date ? esc(formatDate(row.date, { day: 'numeric', month: 'short', year: 'numeric' })) : `S${row.week}`, kind: badge(row.kind, row.tone === 'good' ? 'good' : row.tone === 'bad' ? 'bad' : 'neutral'), text: esc(row.text) })), { empty: 'La storia del partito si scriverà con nomine, congressi e sfide interne.' });
   const past = (game.pastParties ?? []).map(item => ({ label: `<strong>${esc(item.label)}</strong>`, rank: esc(item.rankTitle ?? '—'), left: `S${item.leftAtWeek}`, reason: esc(item.reason ?? '') }));
-  return `${card({ kicker: 'STORICO · SIMULAZIONE', title: 'La tua vita nel partito', body: table1 })}${past.length ? card({ kicker: 'PARTITI LASCIATI', title: 'Da dove vieni', body: table([['label', 'Partito'], ['rank', 'Ruolo'], ['left', 'Uscita'], ['reason', 'Motivo']], past) }) : ''}`;
+  const kinds = ['Incarico', 'Proposta', 'Sfida interna', 'Congresso', 'Diario'].map(kind => ({ label: kind, value: rows.filter(row => row.kind === kind).length })).filter(item => item.value > 0);
+  const poll = pollOf(state);
+  const pollValues = poll?.history?.filter(value => value !== null) ?? [];
+  const trend = pollValues.length > 2 ? lineChart({ series: [{ label: poll.force.label, color: SERIES[1], values: poll.history, emphasis: true }], labels: poll.history.map((_, index) => `${index + 1}`), unit: '%', height: 150, ariaLabel: 'Andamento nei sondaggi' }) : '<p class="quiet-copy">Il grafico compare dopo alcune rilevazioni.</p>';
+  const summary = `<div class="pp-cols pp-history-top"><div>${card({ kicker: 'COSA È SUCCESSO', title: 'Per tipo di evento', body: kinds.length ? donut(kinds, { size: 150, thickness: 20, label: 'Eventi del partito per tipo', center: { value: String(rows.length), label: 'eventi' }, unit: '' }) : '<p class="quiet-copy">Ancora nessun evento.</p>' })}</div><div>${card({ kicker: 'NEL PAESE · SIMULAZIONE', title: 'Il partito nel tempo', body: trend })}</div></div>`;
+  return `${summary}${card({ kicker: 'STORICO · SIMULAZIONE', title: 'La tua vita nel partito', body: table1 })}${past.length ? card({ kicker: 'PARTITI LASCIATI', title: 'Da dove vieni', body: table([['label', 'Partito'], ['rank', 'Ruolo'], ['left', 'Uscita'], ['reason', 'Motivo']], past) }) : ''}`;
 }
 
 function hero(state, record, logoFor, track) {
@@ -154,7 +162,7 @@ export function renderPartyPage(state, { tab = null, record = null, logoFor = ()
   const track = careerOverview(state).tracks.find(item => item.id === 'partito');
   let body = '';
   if (!party) body = `${independentPaths(state)}<div id="fonda-partito">${renderPartyLife(state, filters)}</div><div id="aderisci-partito">${renderPartyPosition(state, { parties: selectable })}</div><p class="sx-note">Il partito reale resta un riferimento: la tua posizione interna, le correnti e l’organizzazione sono simulate.</p>`;
-  else if (active === 'panoramica') body = `${alerts(state)}<div class="sx-grid two">${card({ kicker: 'IDENTITÀ', title: partyName(record) || party.label, body: identity(party, record, logoFor) })}${card({ kicker: 'LA TUA POSIZIONE · SIMULAZIONE', title: party.rankTitle, body: positionCard(state, track) })}</div><div class="sx-grid two">${card({ kicker: 'EQUILIBRI INTERNI · SIMULATI', title: 'Le aree del partito', body: currentsCard(party) })}${card({ kicker: 'NEL PAESE', title: 'Il partito nei sondaggi', body: countryCard(state) })}</div>${membershipCard(state, leavePreview)}`;
+  else if (active === 'panoramica') body = `${alerts(state)}<div class="pp-cols"><div>${card({ kicker: 'IDENTITÀ', title: partyName(record) || party.label, body: identity(party, record, logoFor) })}${card({ kicker: 'EQUILIBRI INTERNI · SIMULATI', title: 'Le aree del partito', body: currentsCard(party) })}</div><div>${card({ kicker: 'LA TUA POSIZIONE · SIMULAZIONE', title: party.rankTitle, body: positionCard(state, track) })}${card({ kicker: 'NEL PAESE', title: 'Il partito nei sondaggi', body: countryCard(state) })}</div></div>${membershipCard(state, leavePreview)}`;
   else if (active === 'ruoli') body = `${track?.odds ? renderOddsCard(track) : ''}${renderPartyPosition(state, { parties: selectable, withSecretary: false })}`;
   else if (active === 'vita') body = renderPartyLife(state, filters);
   else if (active === 'organizzazione') body = party.org ? `<section class="sx-card pp-org">${renderOrganizationPanel(state)}</section>` : '<p class="sx-empty">Organizzazione non disponibile.</p>';

@@ -1,8 +1,8 @@
 // Shared building blocks for the simulation screens: numbers, state badges, meters and charts.
 // Charts follow the same rules as the polls page: thin marks, one axis, legend + direct labels,
 // hover tooltips through data-trend / data-tip, text in ink rather than in the series colour.
-import { glyph } from './visuals.js?v=20261215-1';
-import { accentAsGraphic } from './party-identity.js?v=20261215-1';
+import { glyph } from './visuals.js?v=20261215-3';
+import { accentAsGraphic } from './party-identity.js?v=20261215-3';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // number formats built once (a new one for each call made a redraw of the polls page slow)
@@ -13,7 +13,7 @@ export const euro = value => `${format(0, 0).format(Math.round(Number(value) || 
 export const signed = (value, digits = 1) => `${value > 0 ? '+' : value < 0 ? '−' : '±'}${format(0, digits).format(Math.abs(Number(value) || 0))}`;
 
 // Validated categorical slots (same order as the polls) and a single-hue sequential ramp.
-export const SERIES = Object.freeze(['#4A9DB8', '#C4A66A', '#D0805F', '#6FAE8A', '#8E86D8', '#D98BA6', '#B9C2A0', '#7FB8D6']);
+export const SERIES = Object.freeze(['#8EC3D6', '#C4A66A', '#D0805F', '#6FAE8A', '#6F8F78', '#E3A58C', '#B9C2A0', '#D2BC85']);
 export const INCOME_COLOR = '#4C8F6B';
 export const EXPENSE_COLOR = '#C4684B';
 // Sequential ramp for the dark surface: low values recede toward the background, high values light up.

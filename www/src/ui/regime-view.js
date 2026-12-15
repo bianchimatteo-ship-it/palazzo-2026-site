@@ -1,9 +1,9 @@
 // The page of the regime (alternative scenarios), composed as a palace: the seal with the form of State and who holds the power, the balance of powers (legitimacy against dissent, the apparatus against the
 // opposition, stability against resentment), the institutions as an organisation chart under the head, the decision the regime asks for as a dispatch, the coup that matures, the changes of regime and the log.
 // Everything shown comes from core/regime-engine.js (regimeView); the buttons only call the store.
-import { ringTone } from './rings.js?v=20261215-1';
-import { esc } from './charts.js?v=20261215-1';
-import { FORM_INSTITUTIONS, modeProfile } from '../core/game-modes.js?v=20261215-1';
+import { ringTone } from './rings.js?v=20261215-3';
+import { esc } from './charts.js?v=20261215-3';
+import { FORM_INSTITUTIONS, modeProfile } from '../core/game-modes.js?v=20261215-3';
 
 const tone = item => ringTone(item.value, { invert: item.good === 'low', good: item.good === 'low' ? 45 : 60, bad: item.good === 'low' ? 65 : 35 });
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));

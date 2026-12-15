@@ -1,17 +1,17 @@
 // Country, territories, citizens and media: the simulated society as the player sees it.
-import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261215-1';
-import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261215-1';
-import { illustration } from './illustrations.js?v=20261215-1';
-import { radar } from './chart-kit.js?v=20261215-1';
-import { artTile, contrastRatio, glyph } from './visuals.js?v=20261215-1';
+import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261215-3';
+import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261215-3';
+import { illustration } from './illustrations.js?v=20261215-3';
+import { radar } from './chart-kit.js?v=20261215-3';
+import { artTile, contrastRatio, glyph } from './visuals.js?v=20261215-3';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261215-1';
-import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261215-1';
-import { renderInstitutions } from './local-mode.js?v=20261215-1';
-import { kpiStrip } from './local-life-view.js?v=20261215-1';
-import { dashboardOf } from '../core/local-life-engine.js?v=20261215-1';
-import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261215-1';
-import { ringRow } from './rings.js?v=20261215-1';
+import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261215-3';
+import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261215-3';
+import { renderInstitutions } from './local-mode.js?v=20261215-3';
+import { kpiStrip } from './local-life-view.js?v=20261215-3';
+import { dashboardOf } from '../core/local-life-engine.js?v=20261215-3';
+import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261215-3';
+import { ringRow } from './rings.js?v=20261215-3';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({
@@ -108,6 +108,15 @@ function lawsApplied(society) {
   return `<div class="measure-list">${rows.map(item => `<article class="measure-row">${artTile(item.origin === 'esecutivo' ? 'ministry' : 'law', item.covered ? '#4C8F6B' : '#C4574A', 'sm')}<div><strong>${esc(item.title)}</strong><small>${item.origin === 'esecutivo' ? 'Esecutivo di scenario' : 'Legge approvata in Parlamento'} · settimana ${item.week} · ${esc(item.category)}</small><span>${item.covered ? 'Coperture trovate' : 'Coperture insufficienti: effetti ridotti'} · costo ${num(item.cost, 1)} punti di margine · più effetti in ${item.topRegions.map(region => esc(region.name)).join(', ')}</span>${item.pleased.length || item.displeased.length ? `<em>${item.pleased.length ? `Soddisfatti: ${item.pleased.map(segment).join(', ')}` : ''}${item.displeased.length ? ` · Scontenti: ${item.displeased.map(segment).join(', ')}` : ''}</em>` : ''}</div></article>`).join('')}</div>`;
 }
 
+// Region × indicator heat table (simulated data): every cell is the 0–100 indicator of the region, coloured on the same ramp as the national bars; the player's region is marked.
+function regionHeat(society, home, selected) {
+  const cols = INDICATORS.slice(0, 7);
+  const names = Object.keys(society.regions).sort((a, b) => a.localeCompare(b));
+  if (!names.length) return '<p class="quiet-copy">La tabella si riempie con il quadro regionale.</p>';
+  const head = cols.map(item => `<th scope="col" class="num" title="${esc(item.label)}">${esc(item.label.length > 11 ? `${item.label.slice(0, 10)}…` : item.label)}</th>`).join('');
+  const rows = names.map(name => `<tr class="${name === home ? 'is-home' : ''}${name === selected ? ' is-selected' : ''}"><th scope="row">${esc(name)}</th>${cols.map(item => { const value = society.regions[name].indicators?.[item.id]; return Number.isFinite(value) ? `<td class="num" style="background:${rampColor(value, 25, 85)};color:${value >= 52 ? '#10231B' : '#F2EFE4'}">${num(value, 0)}</td>` : '<td class="num">—</td>'; }).join('')}</tr>`).join('');
+  return `<div class="rh-wrap" role="region" aria-label="Indicatori per regione, scorri per vedere tutte le regioni" tabindex="0"><table class="rh"><thead><tr><th scope="col">Regione</th>${head}</tr></thead><tbody>${rows}</tbody></table></div><p class="poll-footnote"><span>Valori da 0 a 100, interamente simulati. Chiaro = indicatore migliore.</span>${home ? ' <span>La tua regione è evidenziata.</span>' : ''}</p>`;
+}
 function nationalAndRegionalBlocks(state, ui = {}, { part = 'tutto' } = {}) {
   const society = state.society;
   if (!society) return `${renderInstitutions(state, ui)}<p class="quiet-copy">La simulazione del Paese si attiva alla prossima settimana.</p>`;
@@ -128,7 +137,8 @@ function nationalAndRegionalBlocks(state, ui = {}, { part = 'tutto' } = {}) {
   const mapHtml = `    <div class="society-grid">
       ${panel('MAPPA DEI TERRITORI · SIMULATA', 'L’Italia regione per regione', `<div class="measure-picker" role="group" aria-label="Indicatore della mappa">${MAP_MEASURES.map(item => `<button class="chip-button ${item.id === measure ? 'active' : ''}" data-territory-measure="${esc(item.id)}">${esc(item.label)}</button>`).join('')}</div>${territoryMap(society, { measure, selected, home })}<p class="poll-footnote">Scegli una regione per il dettaglio. Il segnale rosso indica un problema aperto; il bordo dorato la tua regione.</p>`, '', 'map-panel')}
       ${panel('DETTAGLIO', 'Indicatori, problemi, effetti', regionDetail(society, selected, home, ui.deputies?.[selected] ?? null))}
-    </div>`;
+    </div>
+    ${panel('CONFRONTO TRA REGIONI · SIMULATO', 'Le regioni a confronto, indicatore per indicatore', regionHeat(society, home, selected))}`;
   const restHtml = `    <div class="society-grid">
       ${panel('ANDAMENTO', 'Come stanno i cittadini', lineChart({ series: [{ label: 'Soddisfazione', short: 'Soddisf.', color: SERIES[0], values: historyOf(society, 'satisfaction'), emphasis: true }, { label: 'Fiducia', color: SERIES[1], values: historyOf(society, 'trust') }, { label: 'Partecipazione', short: 'Partecip.', color: SERIES[2], values: historyOf(society, 'participation') }], labels, tips: society.history.slice(-26).map(item => `Settimana ${item.week}`), ariaLabel: 'Soddisfazione, fiducia e partecipazione nelle ultime settimane' }))}
       ${panel('MARGINE DI BILANCIO · PERCHÉ CAMBIA', 'Quanto spazio resta e cosa lo ha mosso', marginPanel(society))}

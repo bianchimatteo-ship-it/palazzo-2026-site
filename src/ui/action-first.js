@@ -3,13 +3,13 @@
 // something useful (the trend of the party, the calendar of the votes, the bills by phase, the promises of the Government, the money, the services of the region, the tone of
 // the press). The heroes stay as they are. Every chart is an SVG with its own width and height (it reads well even without the stylesheet) and a text for screen readers.
 // Identity: anthracite, dark green, gold, a thread of tricolour. Nothing here computes the game: it reads the state.
-import { esc } from './charts.js?v=20261215-1';
-import { INDICATORS } from '../data/simulation/society-rules.js?v=20261215-1';
-import { formAllows } from '../core/game-modes.js?v=20261215-1';
-import { promisesOf } from '../core/program-engine.js?v=20261215-1';
+import { esc } from './charts.js?v=20261215-3';
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261215-3';
+import { formAllows } from '../core/game-modes.js?v=20261215-3';
+import { promisesOf } from '../core/program-engine.js?v=20261215-3';
 
 // the tracks and the baseline are structure (class grid / data-no-contrast: not marks for check-chart-contrast); the bars, the line, the dial and the points are the marks
-const GOLD = '#c9a24a', GREEN = '#3f7a5a', RED = '#c0584c', INK = '#b9beb8', GRID = '#2b302d';
+const GOLD = '#C4A66A', GREEN = '#3f7a5a', RED = '#c0584c', INK = '#b9beb8', GRID = '#2b302d';
 const fmt = value => String(Math.round(value * 10) / 10).replace('.', ',');
 const go = (nav, label, note) => ({ nav, label, note });
 

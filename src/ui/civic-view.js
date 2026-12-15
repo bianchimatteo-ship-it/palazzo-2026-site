@@ -1,8 +1,8 @@
 // Two pages on the civic layer, each composed for what it is for. «Società e istituzioni» is a council room: the dispatch that waits for an answer, the map of the pressure groups (who is for you, who is against,
 // how strong), the wellbeing radar, and three dossiers that do not look alike (the counter of the administration, the front page of the media, the scales of justice). The «Cruscotto delle conseguenze» is a terminal:
 // one chart of the indicators you already know, a column of tickers with how they moved, and the ledger of what moved them. Nothing here computes: it draws civicView / the logs.
-import { ringTone } from './rings.js?v=20261215-1';
-import { esc, lineChart } from './charts.js?v=20261215-1';
+import { ringTone } from './rings.js?v=20261215-3';
+import { esc, lineChart } from './charts.js?v=20261215-3';
 
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
 const bar = (value, extra = '') => `<span class="rg-bar" role="img" aria-label="${Math.round(value)} su 100"><i data-grow style="width:${clamp(value)}%"></i></span>${extra}`;
@@ -90,7 +90,7 @@ export function renderConsequencesPage(state, civic, regimeLog = []) {
   const now = history.at(-1) ?? [0, society.trust ?? 50, society.satisfaction ?? 50, 50];
   const series = col => history.map(row => row[col]);
   const kpis = [
-    { id: 'trust', label: 'Fiducia nelle istituzioni', value: society.trust ?? now[1], col: 1, color: '#4A9DB8' }, { id: 'satisfaction', label: 'Soddisfazione dei cittadini', value: society.satisfaction ?? now[2], col: 2, color: '#C4A66A' },
+    { id: 'trust', label: 'Fiducia nelle istituzioni', value: society.trust ?? now[1], col: 1, color: '#8EC3D6' }, { id: 'satisfaction', label: 'Soddisfazione dei cittadini', value: society.satisfaction ?? now[2], col: 2, color: '#C4A66A' },
     { id: 'wellbeing', label: 'Benessere (BES)', value: now[3], col: 3, color: '#6FAE8A' }
   ].filter(item => Number.isFinite(item.value));
   const chart = lineChart({ series: kpis.map(item => ({ label: item.label, color: item.color, values: series(item.col), emphasis: item.id === 'trust' })), labels: history.map(row => String(row[0])), tips: history.map(row => `Settimana ${row[0]}`), min: 0, max: 100, height: 260, ariaLabel: 'Andamento degli indicatori della società', digits: 0, right: 40 });

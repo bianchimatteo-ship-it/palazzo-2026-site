@@ -7,7 +7,7 @@
 // (transform / opacity only). They draw what they are given: no chart invents a number, and a missing value is a gap, not a zero.
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmt = (value, digits = 1) => Number.isFinite(Number(value)) ? Number(value).toLocaleString('it-IT', { maximumFractionDigits: digits, minimumFractionDigits: 0 }) : '—';
-export const KIT_COLORS = Object.freeze(['#C9A24A', '#4A9DB8', '#6FAE8A', '#D0805F', '#8E86D8', '#D98BA6', '#B9C2A0', '#7FB8D6']);
+export const KIT_COLORS = Object.freeze(['#C4A66A', '#8EC3D6', '#6FAE8A', '#B86F52', '#6F8F78', '#E3A58C', '#B5BDA9', '#D2BC85']);
 const colorAt = (item, index) => item.color ?? KIT_COLORS[index % KIT_COLORS.length];
 
 // parts: [{ label, value, color? }]. `center`: { value, label } written in the hole. The parts are drawn in the order given, clockwise from the top.
@@ -63,7 +63,7 @@ export function radar(axes, { size = 240, label = 'Profilo', compareLabel = '' }
   const ring = level => `<polygon data-no-contrast points="${list.map((_, i) => point(i, level).map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="rgba(255,255,255,${level === 100 ? .16 : .08})"/>`;
   const spokes = list.map((_, i) => { const [px, py] = point(i, 100); return `<line data-no-contrast x1="${c}" y1="${c}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="rgba(255,255,255,.08)"/>`; }).join('');
   const poly = (key, cls, stroke, fill) => list.every(item => Number.isFinite(item[key])) ? `<polygon class="${cls}" points="${list.map((item, i) => point(i, item[key]).map(v => v.toFixed(1)).join(',')).join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/>` : '';
-  const dots = list.map((item, i) => { const [px, py] = point(i, item.value); return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.2" fill="#C9A24A"><title>${fmt(item.value, 0)}</title></circle>`; }).join('');
+  const dots = list.map((item, i) => { const [px, py] = point(i, item.value); return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.2" fill="#C4A66A"><title>${fmt(item.value, 0)}</title></circle>`; }).join('');
   const names = list.map((item, i) => { const [px, py] = point(i, 118); const anchor = Math.abs(px - c) < 6 ? 'middle' : px > c ? 'start' : 'end'; return `<text x="${px.toFixed(1)}" y="${(py + 4).toFixed(1)}" font-size="11" text-anchor="${anchor}" fill="currentColor" opacity=".85">${esc(item.label)}</text>`; }).join('');
-  return `<figure class="kit-radar"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${esc(label)}">${[25, 50, 75, 100].map(ring).join('')}${spokes}${poly('compare', 'kit-poly-compare', '#4A9DB8', 'rgba(74,157,184,.12)')}${poly('value', 'kit-poly', '#C9A24A', 'rgba(201,162,74,.24)')}${dots}${names}</svg>${compareLabel ? `<figcaption><i class="kit-key kit-key-main"></i> ${esc(label)} <i class="kit-key kit-key-compare"></i> ${esc(compareLabel)}</figcaption>` : ''}</figure>`;
+  return `<figure class="kit-radar"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${esc(label)}">${[25, 50, 75, 100].map(ring).join('')}${spokes}${poly('compare', 'kit-poly-compare', '#8EC3D6', 'rgba(74,157,184,.12)')}${poly('value', 'kit-poly', '#C4A66A', 'rgba(201,162,74,.24)')}${dots}${names}</svg>${compareLabel ? `<figcaption><i class="kit-key kit-key-main"></i> ${esc(label)} <i class="kit-key kit-key-compare"></i> ${esc(compareLabel)}</figcaption>` : ''}</figure>`;
 }

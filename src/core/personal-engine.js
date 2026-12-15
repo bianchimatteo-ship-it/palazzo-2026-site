@@ -2,7 +2,7 @@
 // and falls with rest; neglected family and exhausted health cost reputation and influence week after week; life events arrive (a birth, a relative who is ill, an anniversary, a health scare) and ask for a
 // choice. Time for the family costs days of the week. It is OFF by default, can be switched on and off at any time, changes nothing while off, is saved with the career and never touches the real persons: it is
 // all simulated. No multiplayer.
-import { priceText } from './price.js?v=20261215-1';
+import { priceText } from './price.js?v=20261215-3';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 
@@ -59,6 +59,11 @@ export const PERSONAL_ACTIONS = Object.freeze([
   { id: 'figli', label: 'La recita a scuola dei figli', ap: 0, weekly: 1, pause: 6, text: 'Eri in prima fila alla recita: se lo ricorderanno.', apply: p => ({ ...p, family: p.family + 10, stress: p.stress - 3 }), needs: p => p.children ? null : 'Non hai figli.' },
   { id: 'amico-stampa', label: 'Un caffè con chi scrive per il giornale', ap: 0, weekly: 1, pause: 4, text: 'Un caffè fuori dai taccuini con chi scrive per il giornale.', apply: p => ({ ...p, friends: p.friends + 4, friendsList: (p.friendsList ?? []).map(f => f.kind === 'giornalista' ? { ...f, bond: clamp(f.bond + 8) } : f) }), career: { notoriety: 0.2 }, needs: p => (p.friendsList ?? []).some(f => f.kind === 'giornalista') ? null : 'Nessun amico nella stampa.' },
   { id: 'cura', label: 'Le cure per la pressione', ap: 0, funds: 80, pause: 4, text: 'Hai seguito le cure: i valori migliorano.', apply: p => ({ ...p, health: p.health + 6, condition: p.condition ? { ...p.condition, treated: (p.condition.treated ?? 0) + 1 } : null }), needs: p => p.condition ? null : 'Nessuna condizione da curare.' },
+  { id: 'terapia', label: 'Un colloquio con una psicologa', ap: 0, funds: 90, pause: 3, text: 'Hai parlato con una psicologa: la testa è più leggera.', apply: p => ({ ...p, stress: p.stress - 11, health: p.health + 2 }), needs: p => p.stress >= 35 ? null : 'Non ne hai bisogno adesso: lo stress è basso.' },
+  { id: 'corsa', label: 'Una corsa all’alba', ap: 0, weekly: 1, text: 'Una corsa prima che il telefono suoni.', apply: p => ({ ...p, health: p.health + 3, stress: p.stress - 5 }) },
+  { id: 'genitori', label: 'Una domenica dai genitori', ap: 0, weekly: 1, pause: 2, text: 'Una domenica a tavola con i tuoi genitori.', apply: p => ({ ...p, family: p.family + 7, stress: p.stress - 3 }) },
+  { id: 'coppia', label: 'Una cena in due', ap: 0, weekly: 1, funds: 70, pause: 2, text: 'Una cena in due, senza telefoni sul tavolo.', apply: p => ({ ...p, family: p.family + 4, stress: p.stress - 5, partner: { ...p.partner, bond: p.partner.has ? clamp(p.partner.bond + 7) : p.partner.bond } }), needs: p => p.partner.has ? null : 'Non hai un partner.' },
+  { id: 'calcetto', label: 'Una partita a calcetto con gli amici', ap: 0, weekly: 1, text: 'Una partita a calcetto: sudati, stanchi e leggeri.', apply: p => ({ ...p, friends: p.friends + 6, health: p.health + 2, stress: p.stress - 3 }) },
   { id: 'vacanza', label: 'Tre giorni di vacanza', ap: 2, funds: 400, pause: 8, text: 'Tre giorni lontano da tutto.', apply: p => ({ ...p, health: p.health + 6, stress: p.stress - 25, family: p.family + 8, partner: { ...p.partner, bond: p.partner.has ? clamp(p.partner.bond + 6) : p.partner.bond } }) }
 ]);
 
@@ -86,6 +91,24 @@ const EVENTS = Object.freeze([
   { id: 'soffiata', when: p => (p.friendsList ?? []).some(f => f.kind === 'giornalista' && f.bond >= 65), title: 'Una soffiata dal giornale', body: 'Chi scrive per il quotidiano ti avvisa: domani esce un pezzo sul tuo partito. Puoi prepararti, o chiedergli di aspettare.', choices: [
     { id: 'preparati', label: 'Ti prepari e rispondi per primo', apply: p => ({ ...p, stress: p.stress + 2 }), career: { reputation: 0.4, notoriety: 0.3 } },
     { id: 'blocca', label: 'Chiedi di non pubblicare', apply: p => ({ ...p, friendsList: p.friendsList.map(f => f.kind === 'giornalista' ? { ...f, bond: clamp(f.bond - 25) } : f), friends: p.friends - 6 }), career: { reputation: -0.3 } }] },
+  { id: 'maestra', when: p => (p.children ?? 0) > 0, title: 'Il colloquio con la maestra', body: 'La maestra chiede di parlarti: tuo figlio è distratto da qualche settimana. Il colloquio cade in una giornata piena.', choices: [
+    { id: 'vai', label: 'Ci vai di persona', apply: p => ({ ...p, family: p.family + 6, stress: p.stress + 2 }), career: { influence: -0.1 } },
+    { id: 'delega', label: 'Mandi l’altro genitore', apply: p => ({ ...p, family: p.family - 4 }), career: {}, later: { weeks: 4, text: 'A scuola tuo figlio è ancora giù: avrebbe voluto te al colloquio.', meters: { family: -5 }, who: 'figlio-1', bond: -5 } }] },
+  { id: 'insonnia', when: p => p.stress >= 50, title: 'Notti in bianco', body: 'Da giorni dormi poco: alle tre del mattino rileggi le carte della settimana. Così non può durare.', choices: [
+    { id: 'medico', label: 'Ne parli con il medico', apply: p => ({ ...p, health: p.health + 3, stress: p.stress - 8 }), career: {}, funds: -90 },
+    { id: 'caffe', label: 'Un altro caffè e avanti', apply: p => ({ ...p, health: p.health - 4, stress: p.stress + 4 }), career: { influence: 0.2 }, later: { weeks: 3, text: 'La stanchezza si presenta tutta insieme: una giornata persa.', meters: { health: -4 }, career: { influence: -0.3 } } }] },
+  { id: 'amico-difficolta', when: p => (p.friendsList ?? []).some(f => f.bond >= 40), title: 'Un amico è in difficoltà', body: 'Chi ti conosce da una vita ha perso il lavoro e non sa a chi dirlo: lo dice a te.', choices: [
+    { id: 'aiuti', label: 'Gli dai una mano', apply: p => ({ ...p, friends: p.friends + 8, stress: p.stress + 3, friendsList: (p.friendsList ?? []).map(f => f.kind === 'scuola' ? { ...f, bond: clamp(f.bond + 10) } : f) }), career: { reputation: 0.2 }, funds: -300 },
+    { id: 'non-puoi', label: 'Non è il momento', apply: p => ({ ...p, friends: p.friends - 6, friendsList: (p.friendsList ?? []).map(f => f.kind === 'scuola' ? { ...f, bond: clamp(f.bond - 12) } : f) }), career: {} }] },
+  { id: 'litigio', when: p => p.partner.has && p.partner.bond < 55, title: 'Una sera di tensioni', body: 'Le assenze di queste settimane vengono fuori: la discussione parte da una sciocchezza e arriva al punto.', choices: [
+    { id: 'parli', label: 'Ne parli fino in fondo', apply: p => ({ ...p, partner: { ...p.partner, bond: clamp(p.partner.bond + 9) }, stress: p.stress - 3 }), career: {} },
+    { id: 'eviti', label: 'Eviti il discorso', apply: p => ({ ...p, partner: { ...p.partner, bond: clamp(p.partner.bond - 8) }, family: p.family - 4 }), career: {}, later: { weeks: 5, text: 'Il silenzio in casa pesa: nessuno dei due riapre il discorso.', meters: { family: -4, stress: 4 }, who: 'partner', bond: -4 } }] },
+  { id: 'famiglia-stampa', when: p => p.partner.has || (p.children ?? 0) > 0, title: 'I giornali cercano la tua famiglia', body: 'Un settimanale chiede una foto di famiglia per un servizio sulla tua vita fuori dal Palazzo.', choices: [
+    { id: 'proteggi', label: 'Dici di no, la famiglia resta fuori', apply: p => ({ ...p, family: p.family + 5 }), career: { notoriety: -0.2 } },
+    { id: 'mostri', label: 'Accetti il servizio', apply: p => ({ ...p, family: p.family - 6, stress: p.stress + 3 }), career: { notoriety: 0.6, popularity: 0.3 }, later: { weeks: 6, text: 'La foto di famiglia torna nei commenti: a casa non l’hanno presa bene.', meters: { family: -3 }, career: { reputation: -0.2 } } }] },
+  { id: 'corsa-amici', when: p => p.health < 75, title: 'Un invito a correre', body: 'Un gruppo di amici corre ogni sabato mattina al parco e ti chiede di unirti: ti farebbe bene, ma il sabato è l’unico giorno libero.', choices: [
+    { id: 'accetti', label: 'Ci vai', apply: p => ({ ...p, health: p.health + 5, friends: p.friends + 5, stress: p.stress - 4 }), career: {} },
+    { id: 'rifiuti', label: 'Il sabato è per le carte', apply: p => ({ ...p, friends: p.friends - 3 }), career: { influence: 0.2 } }] },
   { id: 'esaurimento', when: p => (p.burnoutWeeks ?? 0) >= 3, title: 'Sei allo stremo', body: 'Da settimane dormi poco e male; chi ti sta vicino te lo dice chiaramente. Il medico parla di esaurimento.', choices: [
     { id: 'fermati', label: 'Due settimane di stop', apply: p => ({ ...p, stress: p.stress - 35, health: p.health + 8, burnoutWeeks: 0, family: p.family + 6 }), career: { influence: -1, notoriety: -0.5 } },
     { id: 'stringi', label: 'Stringi i denti', apply: p => ({ ...p, health: p.health - 12, burnoutWeeks: 0 }), career: { reputation: -0.3 } }] }
@@ -194,7 +217,8 @@ function advanceLife(p, { week, lines, fx }) {
 // what an action does to the people it touches, and the commitments it satisfies
 const TOUCHES = Object.freeze({
   telefonata: { who: ['partner', 'genitore'], bond: 3 }, famiglia: { who: ['partner', 'figlio'], bond: 5, kinds: ['anniversario'] }, figli: { who: ['figlio'], bond: 8, kinds: ['recita', 'compleanno'] },
-  amici: { who: ['amico'], bond: 5, kinds: ['compleanno'] }, vacanza: { who: ['partner', 'figlio'], bond: 6, kinds: ['anniversario'] }, visita: { who: ['genitore'], bond: 2, kinds: ['controllo'] }
+  amici: { who: ['amico'], bond: 5, kinds: ['compleanno'] }, vacanza: { who: ['partner', 'figlio'], bond: 6, kinds: ['anniversario'] }, visita: { who: ['genitore'], bond: 2, kinds: ['controllo'] },
+  genitori: { who: ['genitore'], bond: 7, kinds: ['compleanno', 'controllo'] }, coppia: { who: ['partner'], bond: 5, kinds: ['anniversario'] }, calcetto: { who: ['amico'], bond: 4 }
 });
 function touch(p, actionId, week) {
   const rule = TOUCHES[actionId];

@@ -2,10 +2,10 @@
 // its person (avatar-svg.js: always the avatar saved for the player, a stable one for the others) plus a body drawn here — torso, two arms with an elbow, two legs — in separate groups, so that the
 // player (ui/stage-player.js) can make them walk, sit, gesture. Every group carries the data the player needs (class, data-*); the poses come from core/stage-script.js. No animation is started here:
 // what is drawn is the FINAL pose of the beat, so with the motion off or reduced, or in a scene resumed, the stage is already right.
-import { avatarColors, avatarParts, avatarSignature, legSvg, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261215-1';
-import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261215-1';
-import { defaultAvatarFor, genderOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261215-1';
-import { isEnglish, translateText } from '../core/i18n.js?v=20261215-1';
+import { avatarColors, avatarParts, avatarSignature, legSvg, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261215-3';
+import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261215-3';
+import { defaultAvatarFor, genderOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261215-3';
+import { isEnglish, translateText } from '../core/i18n.js?v=20261215-3';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
@@ -56,11 +56,12 @@ export function actorSvg(member, pose, uid, { speaking = false, expression = nul
     + `<ellipse class="st-shadow" cx="0" cy="0" rx="52" ry="10" fill="#000" opacity=".28"/>`
     + `<g class="st-flip" style="transform:scaleX(${pose.facing})"><g class="st-body" style="transform:${seat}">`
     + `${leg('l')}${leg('r')}`
+    + `<g class="st-lean"><g class="st-breath">`
     + torsoSvg(worn, jacket, { preview })
     + `<g class="st-avatar" transform="translate(-60 -291)">${parts.figure}</g>`
     + (member.role === 'giocatore' && photoFace ? photoHead(uid) : '')
     + arm('l', angles.l) + arm('r', angles.r)
-    + `</g></g></g>`;
+    + `</g></g></g></g></g>`;
 }
 const defsOf = parts => parts.map(part => part.defs).join('');
 // The WHOLE figure of an avatar on its own (the editor of the avatar, the shop's showcase): the same drawing as in the scenes, standing, in a small SVG of its own. The ordinary screens (home, profile,

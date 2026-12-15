@@ -1,18 +1,19 @@
 // Money of the career and of the party: balance, flows, budget, reports and sustainability.
-import { BUDGET_LINES, FINANCE_CATEGORIES, financeAdvice, financeForecast, financeOutlook, hasAsset, INVESTMENTS, operationProblem, operationRange, operationStanding, partyRequestRules, RESERVE, TREASURY_OPERATIONS } from '../core/finance-engine.js?v=20261215-1';
-import { INVESTMENT_GROUPS, INVESTMENT_GROUP_OF, OPERATION_GROUPS, OPERATION_GROUP_OF, TRANSFERS } from '../data/simulation/finance-rules.js?v=20261215-1';
-import { costProblem } from '../core/career-engine.js?v=20261215-1';
-import { costText, planAddButton } from './plan-view.js?v=20261215-1';
-import { isPartyLeader, PARTY_PRIORITIES, TREASURY_LABELS, treasuryOutlook } from '../core/organization-engine.js?v=20261215-1';
-import { artTile, glyph } from './visuals.js?v=20261215-1';
-import { illustration } from './illustrations.js?v=20261215-1';
-import { foldPanel } from './sections-kit.js?v=20261215-1';
-import { breakdown, esc, euro, EXPENSE_COLOR, flowChart, INCOME_COLOR, lineChart, num, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261215-1';
-import { fundsOffer } from './funds-ad.js?v=20261215-1';
-import { rememberPairs } from '../core/i18n.js?v=20261215-1';
-import { PARTY_OP_GROUPS, PARTY_OPS } from '../data/simulation/party-ops-rules.js?v=20261215-1';
-import { partyOpProblem, partyOpRange } from '../core/party-treasury-ops.js?v=20261215-1';
-import { ring } from './rings.js?v=20261215-1';
+import { donut } from './chart-kit.js?v=20261215-3';
+import { BUDGET_LINES, FINANCE_CATEGORIES, financeAdvice, financeForecast, financeOutlook, hasAsset, INVESTMENTS, operationProblem, operationRange, operationStanding, partyRequestRules, RESERVE, TREASURY_OPERATIONS } from '../core/finance-engine.js?v=20261215-3';
+import { INVESTMENT_GROUPS, INVESTMENT_GROUP_OF, OPERATION_GROUPS, OPERATION_GROUP_OF, TRANSFERS } from '../data/simulation/finance-rules.js?v=20261215-3';
+import { costProblem } from '../core/career-engine.js?v=20261215-3';
+import { costText, planAddButton } from './plan-view.js?v=20261215-3';
+import { isPartyLeader, PARTY_PRIORITIES, TREASURY_LABELS, treasuryOutlook } from '../core/organization-engine.js?v=20261215-3';
+import { artTile, glyph } from './visuals.js?v=20261215-3';
+import { illustration } from './illustrations.js?v=20261215-3';
+import { foldPanel } from './sections-kit.js?v=20261215-3';
+import { breakdown, esc, euro, EXPENSE_COLOR, flowChart, INCOME_COLOR, lineChart, num, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261215-3';
+import { fundsOffer } from './funds-ad.js?v=20261215-3';
+import { rememberPairs } from '../core/i18n.js?v=20261215-3';
+import { PARTY_OP_GROUPS, PARTY_OPS } from '../data/simulation/party-ops-rules.js?v=20261215-3';
+import { partyOpProblem, partyOpRange } from '../core/party-treasury-ops.js?v=20261215-3';
+import { ring } from './rings.js?v=20261215-3';
 
 const STATUS_KIND = { solida: 'solida', calo: 'calo', rischio: 'rischio', crisi: 'crisi' };
 
@@ -209,7 +210,7 @@ export function renderFinancePage(state) {
     ${foldPanel({ id: 'fin-entrate-uscite', tone: 'oro', icon: 'scales', title: 'Entrate e uscite', summary: 'Budget settimanale e ripartizione della spesa', body: `${panel('BILANCIO SETTIMANALE', 'Le tue spese ricorrenti', budgetControls(game) + '<p class="parliament-note">Le scelte valgono dalla prossima chiusura di settimana. Se la cassa non basta, la differenza diventa debito; oltre 2.500 € scatta una crisi finanziaria.</p>', `<span class="hq-count">${euro(outlook.recurring)}/sett.</span>`)}
       <div class="society-grid">
         ${panel('RIPARTIZIONE DEL BUDGET', 'Come si divide la spesa settimanale', allocationPanel(game))}
-        ${panel(`ANNO ${esc(finance.year ?? '')}`, 'Da dove arrivano e dove vanno', `<div class="split-breakdown"><div><small>ENTRATE</small>${year.income.length ? breakdown(year.income, { format: euro }) : '<p class="quiet-copy">—</p>'}</div><div><small>USCITE</small>${year.expense.length ? breakdown(year.expense, { format: euro }) : '<p class="quiet-copy">—</p>'}</div></div>`)}
+        ${panel(`ANNO ${esc(finance.year ?? '')}`, 'Da dove arrivano e dove vanno', `<div class="split-breakdown"><div><small>ENTRATE</small>${year.income.length ? donut(year.income.map(({ label, value }) => ({ label, value })), { size: 150, thickness: 20, label: 'Entrate dell’anno per categoria', center: { value: euro(year.income.reduce((sum, row) => sum + row.value, 0)), label: 'entrate' }, unit: '' }) + breakdown(year.income, { format: euro }) : '<p class="quiet-copy">—</p>'}</div><div><small>USCITE</small>${year.expense.length ? donut(year.expense.map(({ label, value }) => ({ label, value })), { size: 150, thickness: 20, label: 'Uscite dell’anno per categoria', center: { value: euro(year.expense.reduce((sum, row) => sum + row.value, 0)), label: 'uscite' }, unit: '' }) + breakdown(year.expense, { format: euro }) : '<p class="quiet-copy">—</p>'}</div></div>`)}
       </div>` })}
     ${foldPanel({ id: 'fin-investimenti', tone: 'verde', icon: 'briefcase', title: 'Investimenti e patrimonio', summary: 'Cosa possiedi e dove investire', body: panel('INVESTIMENTI E PATRIMONIO', 'Cosa possiedi e dove investire', investmentsPanel(game, outlook)) })}
     ${foldPanel({ id: 'fin-raccolte', tone: 'azzurro', icon: 'ballot', title: 'Raccolte fondi ed eventi', summary: 'Operazioni con un costo oggi e un esito domani', body: panel('RACCOLTE FONDI ED EVENTI', 'Operazioni con un costo oggi e un esito domani', operationsPanel(game, state)) })}

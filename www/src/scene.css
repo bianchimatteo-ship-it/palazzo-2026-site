@@ -268,3 +268,29 @@ html[data-scene-motion="full"] .scene-stage:has(svg[data-setting="studio-televis
 html[data-scene-motion="full"] .scene-stage { animation: mu-stage-in .5s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes mu-stage-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .scene-stage::after, .scene-stage { animation: none !important; } }
+
+/* Master Upgrade III — the people of the scenes breathe, lean towards who speaks, sway while they walk, listen with the head; the shadow follows the step.
+   Transform/opacity only, finite (the endless ones are the ambience only), off with the scene-motion switch and with reduced motion. */
+.st-lean, .st-breath { transform-box: fill-box; transform-origin: 50% 100%; }
+html[data-scene-motion="full"] .st-actor .st-breath { animation: st-breathe 4.2s ease-in-out 10; animation-delay: var(--bd, 0ms); }
+html[data-scene-motion="full"] .st-actor.is-speaking .st-lean { animation: st-lean-in 2.4s ease-in-out 3 alternate; }
+html[data-scene-motion="full"] .st-actor.is-walking .st-lean { animation: st-sway .52s ease-in-out infinite alternate; }
+html[data-scene-motion="full"] .st-actor.is-walking .st-shadow { animation: st-shadow-step .52s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+html[data-scene-motion="full"] .st-actor:not(.is-speaking) .av-head { animation: st-listen 5.4s ease-in-out 3; animation-delay: var(--ld, 900ms); transform-box: fill-box; transform-origin: 50% 90%; }
+html[data-scene-motion="full"] .st-actor:nth-child(2n) { --bd: 700ms; --ld: 1700ms; } html[data-scene-motion="full"] .st-actor:nth-child(3n) { --bd: 1300ms; --ld: 2600ms; }
+@keyframes st-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.011); } }
+@keyframes st-lean-in { from { transform: rotate(0deg); } to { transform: rotate(-2.4deg); } }
+@keyframes st-sway { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
+@keyframes st-shadow-step { from { transform: scaleX(.92); opacity: .22; } to { transform: scaleX(1.06); opacity: .3; } }
+@keyframes st-listen { 0%, 12%, 100% { transform: rotate(0deg); } 30%, 46% { transform: rotate(-3.4deg); } 64%, 80% { transform: rotate(2.2deg); } }
+/* indoor rooms: dust in the light; the square: a warm drift of the evening; the studio: the on-air glow breathes */
+.scene-stage::before { content: ""; position: absolute; inset: -10% -10% -10% -10%; pointer-events: none; opacity: 0; z-index: 1;
+  background: radial-gradient(circle at 12% 30%, rgba(255,240,200,.55) 0 1.4px, transparent 2px), radial-gradient(circle at 38% 62%, rgba(255,240,200,.45) 0 1.2px, transparent 2px), radial-gradient(circle at 64% 24%, rgba(255,240,200,.5) 0 1.6px, transparent 2px), radial-gradient(circle at 82% 70%, rgba(255,240,200,.4) 0 1.2px, transparent 2px), radial-gradient(circle at 52% 44%, rgba(255,240,200,.35) 0 1px, transparent 2px); }
+html[data-scene-motion="full"] .scene-stage:has(svg[data-setting="commissione"])::before, html[data-scene-motion="full"] .scene-stage:has(svg[data-setting="sala"])::before, html[data-scene-motion="full"] .scene-stage:has(svg[data-setting="palazzo"])::before, html[data-scene-motion="full"] .scene-stage:has(svg[data-setting="regia"])::before { opacity: .8; animation: mu-dust 16s linear infinite; }
+html[data-scene-motion="full"] .scene-stage:has(svg[data-setting="seggio"])::before { opacity: .6; animation: mu-dust 22s linear infinite reverse; }
+@keyframes mu-dust { from { transform: translate3d(0, 2%, 0); } to { transform: translate3d(-3%, -4%, 0); } }
+/* the shot enters like a cut: a light sweep crosses it once (the first frame of a new beat) */
+html[data-scene-motion="full"] .scene-stage .st-svg { animation: mu-cut .7s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes mu-cut { from { opacity: .0; transform: scale(1.025); } to { opacity: 1; transform: none; } }
+html[data-scene-motion="off"] .st-breath, html[data-scene-motion="reduced"] .st-breath, html[data-scene-motion="off"] .st-lean, html[data-scene-motion="reduced"] .st-lean, html[data-scene-motion="off"] .scene-stage::before, html[data-scene-motion="reduced"] .scene-stage::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .st-breath, .st-lean, .st-shadow, .st-actor .av-head, .scene-stage::before, .scene-stage .st-svg { animation: none !important; } }

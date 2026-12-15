@@ -1,23 +1,23 @@
 // CARRIERA — the path and the progression: four tracks (institutions, party, Parliament, Government), the odds of
 // every next step with the factors that decide them, offices and powers, the timeline and the goals.
-import { careerOverview } from '../core/career-overview.js?v=20261215-1';
-import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261215-1';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261215-1';
-import { careerLevelLabel } from '../data/regions.js?v=20261215-1';
-import { formatDate } from '../core/time.js?v=20261215-1';
-import { startOverview } from '../core/start-engine.js?v=20261215-1';
-import { renderCommitmentAgenda } from './commitments-view.js?v=20261215-1';
-import { commitmentAgenda } from '../core/commitments.js?v=20261215-1';
-import { renderGoals } from './goals-view.js?v=20261215-1';
-import { renderChallenges } from './challenge-view.js?v=20261215-1';
-import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261215-1';
-import { glyph, officeIcon } from './visuals.js?v=20261215-1';
-import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261215-1';
-import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261215-1';
-import { donut, radar } from './chart-kit.js?v=20261215-1';
-import { objectiveProgress } from '../core/career-engine.js?v=20261215-1';
-import { gameContext } from './game-mode.js?v=20261215-1';
-import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261215-1';
+import { careerOverview } from '../core/career-overview.js?v=20261215-3';
+import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261215-3';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261215-3';
+import { careerLevelLabel } from '../data/regions.js?v=20261215-3';
+import { formatDate } from '../core/time.js?v=20261215-3';
+import { startOverview } from '../core/start-engine.js?v=20261215-3';
+import { renderCommitmentAgenda } from './commitments-view.js?v=20261215-3';
+import { commitmentAgenda } from '../core/commitments.js?v=20261215-3';
+import { renderGoals } from './goals-view.js?v=20261215-3';
+import { renderChallenges } from './challenge-view.js?v=20261215-3';
+import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261215-3';
+import { glyph, officeIcon } from './visuals.js?v=20261215-3';
+import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261215-3';
+import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261215-3';
+import { donut, radar } from './chart-kit.js?v=20261215-3';
+import { objectiveProgress } from '../core/career-engine.js?v=20261215-3';
+import { gameContext } from './game-mode.js?v=20261215-3';
+import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261215-3';
 
 export const CAREER_TABS = Object.freeze([['percorso', 'Percorso'], ['progressione', 'Progressione'], ['incarichi', 'Incarichi e poteri'], ['impegni', 'Impegni'], ['cronologia', 'Cronologia'], ['obiettivi', 'Obiettivi']]);
 const STAT_ORDER = ['popularity', 'reputation', 'influence', 'experience', 'notoriety'];
@@ -220,7 +220,7 @@ function officeTimeline(state, player) {
 function commitmentRing(state) {
   const agenda = commitmentAgenda(state);
   const closed = agenda.closed ?? [], count = kind => closed.filter(item => item.state === kind).length;
-  const parts = [{ label: 'Aperti nei tempi', value: Math.max(0, agenda.open.length - agenda.late), color: '#4A9DB8' }, { label: 'In ritardo', value: agenda.late, color: '#D0805F' }, { label: 'Mantenuti', value: count('mantenuta') + count('parziale'), color: '#6FAE8A' }, { label: 'Non mantenuti', value: closed.length - count('mantenuta') - count('parziale'), color: '#8a5a52' }];
+  const parts = [{ label: 'Aperti nei tempi', value: Math.max(0, agenda.open.length - agenda.late), color: '#8EC3D6' }, { label: 'In ritardo', value: agenda.late, color: '#B86F52' }, { label: 'Mantenuti', value: count('mantenuta') + count('parziale'), color: '#6FAE8A' }, { label: 'Non mantenuti', value: closed.length - count('mantenuta') - count('parziale'), color: '#8a5a52' }];
   return parts.some(item => item.value > 0) ? donut(parts, { size: 150, thickness: 20, unit: '', label: 'Stato degli impegni', center: { value: String(agenda.open.length), label: 'aperti' } }) : '<p class="quiet-copy">Nessun impegno ancora: nascono dagli incontri, dalle alleanze e dalle promesse.</p>';
 }
 // Cronologia: what the career did month by month, good and bad news in two colours.
@@ -238,7 +238,7 @@ function goalsRing(state) {
   const items = objectiveProgress(gc.ctx, gc.env).filter(item => item.available);
   if (!items.length) return '<p class="quiet-copy">Nessun obiettivo disponibile in questo momento.</p>';
   const done = items.filter(item => item.done).length, started = items.filter(item => !item.done && (item.ratio ?? 0) > 0).length;
-  return donut([{ label: 'Raggiunti', value: done, color: '#6FAE8A' }, { label: 'In corso', value: started, color: '#C9A24A' }, { label: 'Da cominciare', value: items.length - done - started, color: '#4a5560' }], { size: 150, thickness: 20, unit: '', label: 'Obiettivi', center: { value: `${done}/${items.length}`, label: 'raggiunti' } });
+  return donut([{ label: 'Raggiunti', value: done, color: '#6FAE8A' }, { label: 'In corso', value: started, color: '#C4A66A' }, { label: 'Da cominciare', value: items.length - done - started, color: '#4a5560' }], { size: 150, thickness: 20, unit: '', label: 'Obiettivi', center: { value: `${done}/${items.length}`, label: 'raggiunti' } });
 }
 
 export function renderCareerPage(state, { tab = null, timelineFilter = 'tutto', challenges = null } = {}) {

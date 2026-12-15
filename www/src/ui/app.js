@@ -1,119 +1,120 @@
-import { watchSeason } from '../core/season.js?v=20261215-1';
-import { isEnglish, onLanguageChange, retranslate, setAutoTranslator, setLanguage, watchTree } from '../core/i18n.js?v=20261215-1';
-import { createAutoTranslator } from '../core/i18n-auto.js?v=20261215-1';
-import { pendingCelebration, pendingOutcome } from '../core/celebration.js?v=20261215-1';
-import { isFloorOpen } from './floor-view.js?v=20261215-1';
-import { isAulaOpen } from './aula-state.js?v=20261215-1';
-import { fullDate, formatDate } from '../core/time.js?v=20261215-1';
-import { referenceGovernmentSpec } from '../data/repositories/government-reference.js?v=20261215-1';
-import * as accountApi from '../data/repositories/account-sync.js?v=20261215-1';
-import { hideCareers } from '../data/repositories/career-visibility.js?v=20261215-1';
-import { accountApiBase, commitRevision, isNativeApp, currentAccount, deleteAccount, probeAccountService, deleteCloudSave, downloadSave, listCloudSaves, login, logout, register, slotForCareer } from '../data/repositories/account-sync.js?v=20261215-1';
-import { createSyncEngine } from '../data/repositories/sync-queue.js?v=20261215-1';
-import { setPartyLogoResolver } from './person-marks.js?v=20261215-1';
-import { DATA_SOURCES, isSelectableParty } from '../data/schema.js?v=20261215-1';
-import { isRealCollectionLoaded, loadRealCollections, optionalDocumentStatus, loadRealCollectionsSettled, pristineRecord, realDataFailures, realDatabase, refreshAdminOverrides } from '../data/repositories/real-data.js?v=20261215-1';
-import { addAdminParty, addRoleOverride, clearAdminArchive, exportAdminArchive, importAdminArchive, loadSharedArchive, removeRoleOverride, resetRecordOverride, saveRecordOverride, setRecordField, setRecordHidden } from '../data/repositories/admin-store.js?v=20261215-1';
-import { renderAdminPanel } from './lazy-views.js?v=20261215-1';
-import { fetchAdminStats, saveStoreInstalls, closeSharedSession, hasSharedSession, isAdminVerified, openSharedSession, rotateSharedCredential, publishSharedArchive, publishCatalogLogo, refreshSharedArchive, removeCatalogLogo, sharedApiUrl, sharedLogoUrl, sharedSyncStatus, verifySharedSession } from '../data/repositories/admin-sync.js?v=20261215-1';
+import { radar } from './chart-kit.js?v=20261215-3';
+import { watchSeason } from '../core/season.js?v=20261215-3';
+import { isEnglish, onLanguageChange, retranslate, setAutoTranslator, setLanguage, watchTree } from '../core/i18n.js?v=20261215-3';
+import { createAutoTranslator } from '../core/i18n-auto.js?v=20261215-3';
+import { pendingCelebration, pendingOutcome } from '../core/celebration.js?v=20261215-3';
+import { isFloorOpen } from './floor-view.js?v=20261215-3';
+import { isAulaOpen } from './aula-state.js?v=20261215-3';
+import { fullDate, formatDate } from '../core/time.js?v=20261215-3';
+import { referenceGovernmentSpec } from '../data/repositories/government-reference.js?v=20261215-3';
+import * as accountApi from '../data/repositories/account-sync.js?v=20261215-3';
+import { hideCareers } from '../data/repositories/career-visibility.js?v=20261215-3';
+import { accountApiBase, commitRevision, isNativeApp, currentAccount, deleteAccount, probeAccountService, deleteCloudSave, downloadSave, listCloudSaves, login, logout, register, slotForCareer } from '../data/repositories/account-sync.js?v=20261215-3';
+import { createSyncEngine } from '../data/repositories/sync-queue.js?v=20261215-3';
+import { setPartyLogoResolver } from './person-marks.js?v=20261215-3';
+import { DATA_SOURCES, isSelectableParty } from '../data/schema.js?v=20261215-3';
+import { isRealCollectionLoaded, loadRealCollections, optionalDocumentStatus, loadRealCollectionsSettled, pristineRecord, realDataFailures, realDatabase, refreshAdminOverrides } from '../data/repositories/real-data.js?v=20261215-3';
+import { addAdminParty, addRoleOverride, clearAdminArchive, exportAdminArchive, importAdminArchive, loadSharedArchive, removeRoleOverride, resetRecordOverride, saveRecordOverride, setRecordField, setRecordHidden } from '../data/repositories/admin-store.js?v=20261215-3';
+import { renderAdminPanel } from './lazy-views.js?v=20261215-3';
+import { fetchAdminStats, saveStoreInstalls, closeSharedSession, hasSharedSession, isAdminVerified, openSharedSession, rotateSharedCredential, publishSharedArchive, publishCatalogLogo, refreshSharedArchive, removeCatalogLogo, sharedApiUrl, sharedLogoUrl, sharedSyncStatus, verifySharedSession } from '../data/repositories/admin-sync.js?v=20261215-3';
 // TEST build for Internal Testing (declared only by build-www with POLITICANDO_API_ORIGIN): a permanent label, so that nobody takes it for the store app. A store build never has the tag.
 if (globalThis.document?.querySelector?.('meta[name="politicando-build"][content="test-internal"]')) document.documentElement.dataset.build = 'test';
-const logoSyncApi = () => import('../data/repositories/logo-sync.js?v=20261215-1');
+const logoSyncApi = () => import('../data/repositories/logo-sync.js?v=20261215-3');
 // the logo archive (zip import/export) is loaded the first time it is used
-const logoArchiveApi = () => import('../data/repositories/logo-archive.js?v=20261215-1');
-import { claimLegacyLogo, deleteLogo, discardLegacyLogo, importGuestLogo, importLogoFromUrl, listGuestLogos, listLegacyLogos, listLogoInfos, loadLogos, logoInfo, logosArePersistent, migrateLegacyLogos, onLogosChange, prepareLogo, releaseLegacyPreviews, resolveLogo, saveLogo } from '../data/repositories/personal-logos.js?v=20261215-1';
-import { PARTY_LINK_COLLECTIONS, forceKind, isCoalitionList, politicalForces } from '../data/repositories/party-links.js?v=20261215-1';
-import { prefetchViews, renderScene, setLazyRender } from './lazy-views.js?v=20261215-1';
-import { playNightMotion } from './night-motion.js?v=20261215-1';
-import { playStage, stageIsPaused, stagePause, stageResume, stageSkip } from './stage-player.js?v=20261215-1';
-import { renderDiplomacy, renderInitiatives, renderReferendums, renderTerritoryPage, renderProtestOverlay, pendingProtest } from './lazy-views.js?v=20261215-1';
-import { renderElectionNight } from './lazy-views.js?v=20261215-1';
-import { userPartyLogo, partyLogoDataUrl } from './party-logo.js?v=20261215-1';
-import { resolveMergerIdentity } from '../core/merger-identity.js?v=20261215-1';
-import { validateWizardStep } from '../core/career-rules.js?v=20261215-1';
-import { startDateProblem } from '../core/start-situations.js?v=20261215-1';
-import { altCareerDefaults, wizardStepsOf } from '../core/wizard-path.js?v=20261215-1';
-import { parseBirth, parseTyped } from '../core/birth-date.js?v=20261215-1';
-const askApi = () => import('../core/ask-game.js?v=20261215-1');
-import { avatarForGender, avatarOf, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261215-1';
-import { WELCOME_PROMO, buildInfoFromUserAgent, markCredited as markWelcomeCredited, welcomeEntry } from '../core/welcome-reward.js?v=20261215-1';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261215-1';
-import { avatarFullSvg } from './stage-art.js?v=20261215-1';
-import { photoAvatarOf, removePhotoAvatar, savePhotoAvatar } from '../core/photo-avatar-store.js?v=20261215-1';
-import { renderElectionsHub } from './lazy-views.js?v=20261215-1';
-import { renderQuirinale } from './lazy-views.js?v=20261215-1';
-import { renderCareerPage } from './lazy-views.js?v=20261215-1';
-import { renderPartyPage } from './lazy-views.js?v=20261215-1';
-import { renderAgendaPage } from './lazy-views.js?v=20261215-1';
-import { HEMICYCLE_DEFAULTS, renderHemicycle } from './lazy-views.js?v=20261215-1';
-import { renderFeaturedMembers } from './lazy-views.js?v=20261215-1';
-import { drawLogoEditor, exportLogo, measureBackground, panFromDrag, renderLogoEditor } from './logo-editor-view.js?v=20261215-1';
-import { createEditorState } from '../core/logo-editor.js?v=20261215-1';
-import { renderParliamentPage } from './lazy-views.js?v=20261215-1';
-import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261215-1';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261215-1';
-import { chooseStart } from '../core/start-engine.js?v=20261215-1';
-import { renderHeadquarters, renderNewsroom } from './lazy-views.js?v=20261215-1';
-import { newsMedia, newsPopupHtml, popupItem } from './news-view.js?v=20261215-1';
-import { articleScript, bulletinScript, onVoiceChange, onVoicesChange, speakLines, stopVoice, syncVoiceDom, voiceStatus, voiceTarget } from './radio-voice.js?v=20261215-1';
-import { ARCHIVE_COLLECTIONS, renderArchiveBody, renderArchiveHub } from './lazy-views.js?v=20261215-1';
-import { playerRoles } from '../core/roles.js?v=20261215-1';
-import { accordWarning, budgetPreview, designFromForm, planFromForm, policyFields, policyPreview, projectPreview, rangeText, requestFromForm } from './policy-mode.js?v=20261215-1';
-import { areaOf } from '../data/simulation/policy-rules.js?v=20261215-1';
-import { renderObservatory } from './lazy-views.js?v=20261215-1';
-import { glyph } from './visuals.js?v=20261215-1';
-import { identityVars, partyChip, partyIdentity, topbarParty } from './party-identity.js?v=20261215-1';
-import { renderMediaPanel, renderTerritoriesPage, renderAdministrationsPage, renderRevolutionPage } from './lazy-views.js?v=20261215-1';
-import { renderFinancePage } from './lazy-views.js?v=20261215-1';
-import { PLAN_MAX, planConfirmLines, planKey, renderPlanTray } from './plan-view.js?v=20261215-1';
-import { STAFF_TASK_BY_ID } from '../data/simulation/staff-rules.js?v=20261215-1';
-import { renderContactsPanel } from './lazy-views.js?v=20261215-1';
-import { renderRealLaws } from './lazy-views.js?v=20261215-1';
-import { realLawArea } from '../core/society-engine.js?v=20261215-1';
-import { canManageParliament } from '../core/parliament-engine.js?v=20261215-1';
-import { renderConfirmDialog, renderMainMenu, renderWeeklyReport, settingsView, supportContact, TOUR_STEPS } from './menu.js?v=20261215-1';
-import { setForceColorOverrides } from './political-colors.js?v=20261215-1';
-import { renderTutorialCard, tutorialAction, tutorialContext, tutorialState, tutorialStepsOf, TUTORIAL_STEPS } from './tutorial.js?v=20261215-1';
-import { storage as localStorageApi } from '../core/storage.js?v=20261215-1';
-import { loadSettings, resetSettings, saveSetting } from '../core/settings.js?v=20261215-1';
-import { playSound } from './sound.js?v=20261215-1';
-import { resolveInstitution } from './lazy-views.js?v=20261215-1';
-import { createRewardsService } from './rewards-service.js?v=20261215-1';
-import { createAppodealAdapter } from '../data/repositories/appodeal-adapter.js?v=20261215-1';
-import { resolveAppodeal, APPODEAL_MODE, APPODEAL_BANNER_PAGES, APPODEAL_BANNER, APPODEAL_MREC, APPODEAL_MREC_PAGES, IOS_APPODEAL_ENABLED } from '../data/ads-config.js?v=20261215-1';
-import { AD_REWARD, setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261215-1';
-import { createAdsManager, interruptible } from '../data/repositories/ads-manager.js?v=20261215-1';
-import { entitlements } from '../core/entitlements.js?v=20261215-1';
-import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261215-1';
-import { createBillingService } from '../data/repositories/billing-service.js?v=20261215-1';
-import { createShop } from './shop-controller.js?v=20261215-1';
-import { createDirector } from './director-controller.js?v=20261215-1';
-import { renderRegimePage } from './regime-view.js?v=20261215-1';
-import { renderCivicPage, renderConsequencesPage } from './civic-view.js?v=20261215-1';
-import { renderLawCyclePage, renderLifePage, renderPeoplePage } from './people-view.js?v=20261215-1';
-import { playUiMotion } from './motion-kit.js?v=20261215-1';
-import { renderCinematic, renderCountryScene, renderCountrySceneLauncher } from './country-scene-view.js?v=20261215-1';
+const logoArchiveApi = () => import('../data/repositories/logo-archive.js?v=20261215-3');
+import { claimLegacyLogo, deleteLogo, discardLegacyLogo, importGuestLogo, importLogoFromUrl, listGuestLogos, listLegacyLogos, listLogoInfos, loadLogos, logoInfo, logosArePersistent, migrateLegacyLogos, onLogosChange, prepareLogo, releaseLegacyPreviews, resolveLogo, saveLogo } from '../data/repositories/personal-logos.js?v=20261215-3';
+import { PARTY_LINK_COLLECTIONS, forceKind, isCoalitionList, politicalForces } from '../data/repositories/party-links.js?v=20261215-3';
+import { prefetchViews, renderScene, setLazyRender } from './lazy-views.js?v=20261215-3';
+import { playNightMotion } from './night-motion.js?v=20261215-3';
+import { playStage, stageIsPaused, stagePause, stageResume, stageSkip } from './stage-player.js?v=20261215-3';
+import { renderDiplomacy, renderInitiatives, renderReferendums, renderTerritoryPage, renderProtestOverlay, pendingProtest } from './lazy-views.js?v=20261215-3';
+import { renderElectionNight } from './lazy-views.js?v=20261215-3';
+import { userPartyLogo, partyLogoDataUrl } from './party-logo.js?v=20261215-3';
+import { resolveMergerIdentity } from '../core/merger-identity.js?v=20261215-3';
+import { validateWizardStep } from '../core/career-rules.js?v=20261215-3';
+import { startDateProblem } from '../core/start-situations.js?v=20261215-3';
+import { altCareerDefaults, wizardStepsOf } from '../core/wizard-path.js?v=20261215-3';
+import { parseBirth, parseTyped } from '../core/birth-date.js?v=20261215-3';
+const askApi = () => import('../core/ask-game.js?v=20261215-3');
+import { avatarForGender, avatarOf, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261215-3';
+import { WELCOME_PROMO, buildInfoFromUserAgent, markCredited as markWelcomeCredited, welcomeEntry } from '../core/welcome-reward.js?v=20261215-3';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261215-3';
+import { avatarFullSvg } from './stage-art.js?v=20261215-3';
+import { photoAvatarOf, removePhotoAvatar, savePhotoAvatar } from '../core/photo-avatar-store.js?v=20261215-3';
+import { renderElectionsHub } from './lazy-views.js?v=20261215-3';
+import { renderQuirinale } from './lazy-views.js?v=20261215-3';
+import { renderCareerPage } from './lazy-views.js?v=20261215-3';
+import { renderPartyPage } from './lazy-views.js?v=20261215-3';
+import { renderAgendaPage } from './lazy-views.js?v=20261215-3';
+import { HEMICYCLE_DEFAULTS, renderHemicycle } from './lazy-views.js?v=20261215-3';
+import { renderFeaturedMembers } from './lazy-views.js?v=20261215-3';
+import { drawLogoEditor, exportLogo, measureBackground, panFromDrag, renderLogoEditor } from './logo-editor-view.js?v=20261215-3';
+import { createEditorState } from '../core/logo-editor.js?v=20261215-3';
+import { renderParliamentPage } from './lazy-views.js?v=20261215-3';
+import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261215-3';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261215-3';
+import { chooseStart } from '../core/start-engine.js?v=20261215-3';
+import { renderHeadquarters, renderNewsroom } from './lazy-views.js?v=20261215-3';
+import { newsMedia, newsPopupHtml, popupItem } from './news-view.js?v=20261215-3';
+import { articleScript, bulletinScript, onVoiceChange, onVoicesChange, speakLines, stopVoice, syncVoiceDom, voiceStatus, voiceTarget } from './radio-voice.js?v=20261215-3';
+import { ARCHIVE_COLLECTIONS, renderArchiveBody, renderArchiveHub } from './lazy-views.js?v=20261215-3';
+import { playerRoles } from '../core/roles.js?v=20261215-3';
+import { accordWarning, budgetPreview, designFromForm, planFromForm, policyFields, policyPreview, projectPreview, rangeText, requestFromForm } from './policy-mode.js?v=20261215-3';
+import { areaOf } from '../data/simulation/policy-rules.js?v=20261215-3';
+import { renderObservatory } from './lazy-views.js?v=20261215-3';
+import { glyph } from './visuals.js?v=20261215-3';
+import { identityVars, partyChip, partyIdentity, topbarParty } from './party-identity.js?v=20261215-3';
+import { renderMediaPanel, renderTerritoriesPage, renderAdministrationsPage, renderRevolutionPage } from './lazy-views.js?v=20261215-3';
+import { renderFinancePage } from './lazy-views.js?v=20261215-3';
+import { PLAN_MAX, planConfirmLines, planKey, renderPlanTray } from './plan-view.js?v=20261215-3';
+import { STAFF_TASK_BY_ID } from '../data/simulation/staff-rules.js?v=20261215-3';
+import { renderContactsPanel } from './lazy-views.js?v=20261215-3';
+import { renderRealLaws } from './lazy-views.js?v=20261215-3';
+import { realLawArea } from '../core/society-engine.js?v=20261215-3';
+import { canManageParliament } from '../core/parliament-engine.js?v=20261215-3';
+import { renderConfirmDialog, renderMainMenu, renderWeeklyReport, settingsView, supportContact, TOUR_STEPS } from './menu.js?v=20261215-3';
+import { setForceColorOverrides } from './political-colors.js?v=20261215-3';
+import { renderTutorialCard, tutorialAction, tutorialContext, tutorialState, tutorialStepsOf, TUTORIAL_STEPS } from './tutorial.js?v=20261215-3';
+import { storage as localStorageApi } from '../core/storage.js?v=20261215-3';
+import { loadSettings, resetSettings, saveSetting } from '../core/settings.js?v=20261215-3';
+import { playSound } from './sound.js?v=20261215-3';
+import { resolveInstitution } from './lazy-views.js?v=20261215-3';
+import { createRewardsService } from './rewards-service.js?v=20261215-3';
+import { createAppodealAdapter } from '../data/repositories/appodeal-adapter.js?v=20261215-3';
+import { resolveAppodeal, APPODEAL_MODE, APPODEAL_BANNER_PAGES, APPODEAL_BANNER, APPODEAL_MREC, APPODEAL_MREC_PAGES, IOS_APPODEAL_ENABLED } from '../data/ads-config.js?v=20261215-3';
+import { AD_REWARD, setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261215-3';
+import { createAdsManager, interruptible } from '../data/repositories/ads-manager.js?v=20261215-3';
+import { entitlements } from '../core/entitlements.js?v=20261215-3';
+import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261215-3';
+import { createBillingService } from '../data/repositories/billing-service.js?v=20261215-3';
+import { createShop } from './shop-controller.js?v=20261215-3';
+import { createDirector } from './director-controller.js?v=20261215-3';
+import { renderRegimePage } from './regime-view.js?v=20261215-3';
+import { renderCivicPage, renderConsequencesPage } from './civic-view.js?v=20261215-3';
+import { renderLawCyclePage, renderLifePage, renderPeoplePage } from './people-view.js?v=20261215-3';
+import { playUiMotion } from './motion-kit.js?v=20261215-3';
+import { renderCinematic, renderCountryScene, renderCountrySceneLauncher } from './country-scene-view.js?v=20261215-3';
 let enteredPage = null;
-import { renderActionFirst } from './action-first.js?v=20261215-1';
-import { sequenceForRegimeScene } from '../core/director.js?v=20261215-1';
-import { FINANCE_TEXT, modeGuideOf, pageAvailability, partySectionLabel, peoplePageText, peopleMode } from '../core/mode-matrix.js?v=20261215-1';
-import { renderRegimeInstitution, renderRegimePeople } from './regime-people-view.js?v=20261215-1';
-import { FORMS as STATE_FORMS, REGIME_ROLES, careerFieldsOf, defaultRegimeRole, formAllows as stateFormAllows, formOf as stateFormOf, regimeRoleOf, rolesOfScenario } from '../core/game-modes.js?v=20261215-1';
+import { renderActionFirst } from './action-first.js?v=20261215-3';
+import { sequenceForRegimeScene } from '../core/director.js?v=20261215-3';
+import { FINANCE_TEXT, modeGuideOf, pageAvailability, partySectionLabel, peoplePageText, peopleMode } from '../core/mode-matrix.js?v=20261215-3';
+import { renderRegimeInstitution, renderRegimePeople } from './regime-people-view.js?v=20261215-3';
+import { FORMS as STATE_FORMS, REGIME_ROLES, careerFieldsOf, defaultRegimeRole, formAllows as stateFormAllows, formOf as stateFormOf, regimeRoleOf, rolesOfScenario } from '../core/game-modes.js?v=20261215-3';
 // the office an alternative career really holds (the Sovereign, the head of the regime, a court councillor...), shown where the classic career shows its party rank
 // The video of the polls is offered only when its advantage can really apply to this career (store.adRewardBlock): otherwise the button is off and says why. The provider stays the same.
 const withAdBlock = (store, snapshot) => { if (!snapshot?.ads || snapshot.ads.code === 'not-configured') return snapshot; const block = store.adRewardBlock?.(); return block ? { ...snapshot, ads: { ...snapshot.ads, available: false, code: 'not-applicable', reason: block } } : snapshot; };
 const regimeRoleTitle = state => { const role = state.regime && !state.regime.ended ? state.regime.playerRole : null; const spec = REGIME_ROLES[role]; return !spec || role === 'dirigente' ? null : spec.head ? state.regime.head?.title ?? spec.label : spec.label; };
-import { labAccess, refreshLabAccess, onLabAccess } from '../core/lab-access.js?v=20261215-1';
-import { applyLabFilter, labFilter, renderLabPage } from './lab-view.js?v=20261215-1';
-import { labItems, labPutItem, labGetItem, labDeleteItem } from '../data/repositories/account-sync.js?v=20261215-1';
-import { sequenceFromTemplate } from '../core/director.js?v=20261215-1';
-import { setPremiumGate } from '../core/avatar.js?v=20261215-1';
-import { setSlotBonus, setArchiveScheduler, flushArchives } from '../core/storage.js?v=20261215-1';
-import { createReviewPrompt } from '../data/repositories/review-prompt.js?v=20261215-1';
-import { watchErrors, diagnosticText, clearDiagnostics } from '../core/diagnostics.js?v=20261215-1';
-import { PROFESSIONS, chosenPlace, loadView, pollScenarioOf, removePartyCriterion, renderCareerWizard, togglePartyOrientation, wizardLogoPreview } from './lazy-views.js?v=20261215-1';
-import { attachChartInteractions, hideChartTip } from './chart-tips.js?v=20261215-1';
-import { patchRewardsPage, renderPartyArchive, renderPartyProfile, renderPoliticianArchive, renderPoliticianProfile, renderRewardNotice, renderRewardsPage } from './lazy-views.js?v=20261215-1';
+import { labAccess, refreshLabAccess, onLabAccess } from '../core/lab-access.js?v=20261215-3';
+import { applyLabFilter, labFilter, renderLabPage } from './lab-view.js?v=20261215-3';
+import { labItems, labPutItem, labGetItem, labDeleteItem } from '../data/repositories/account-sync.js?v=20261215-3';
+import { sequenceFromTemplate } from '../core/director.js?v=20261215-3';
+import { setPremiumGate } from '../core/avatar.js?v=20261215-3';
+import { setSlotBonus, setArchiveScheduler, flushArchives } from '../core/storage.js?v=20261215-3';
+import { createReviewPrompt } from '../data/repositories/review-prompt.js?v=20261215-3';
+import { watchErrors, diagnosticText, clearDiagnostics } from '../core/diagnostics.js?v=20261215-3';
+import { PROFESSIONS, chosenPlace, loadView, pollScenarioOf, removePartyCriterion, renderCareerWizard, togglePartyOrientation, wizardLogoPreview } from './lazy-views.js?v=20261215-3';
+import { attachChartInteractions, hideChartTip } from './chart-tips.js?v=20261215-3';
+import { patchRewardsPage, renderPartyArchive, renderPartyProfile, renderPoliticianArchive, renderPoliticianProfile, renderRewardNotice, renderRewardsPage } from './lazy-views.js?v=20261215-3';
 
 // The destinations of the game, by theme. On computers the sidebar lists the eight and opens the pages of the current one; on phones the
 // bar below keeps Home · Elezioni · Sondaggi · Istituzioni one tap away and “Altro” gathers everything else (the same pages, nothing twice).
@@ -1770,7 +1771,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           // the manager of a committee is chosen from the shortlist, like every local leader
           const roster = store.cadreRoster(data.committeeId);
           if (!roster) throw new Error('Comitato non disponibile.');
-          const { openCadreRoster } = await import('./cadre-roster.js?v=20261215-1');
+          const { openCadreRoster } = await import('./cadre-roster.js?v=20261215-3');
           const picked = await openCadreRoster(roster, { replace: Boolean(roster.holder) });
           if (!picked) return;
           store.committeeAction('responsabile', { committeeId: data.committeeId, candidateId: picked });
@@ -1946,7 +1947,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         const committeeId = data.lifeCadre === 'recluta' ? data.committeeId : (store.getState().game?.party?.life?.cadres ?? []).find(item => item.id === data.cadreId)?.committeeId;
         const roster = committeeId ? store.cadreRoster(committeeId) : null;
         if (!roster) { store.getState().ui.toast = 'Comitato non disponibile.'; render(store.getState(), store.getLastSaved()); return; }
-        const { openCadreRoster } = await import('./cadre-roster.js?v=20261215-1');
+        const { openCadreRoster } = await import('./cadre-roster.js?v=20261215-3');
         const picked = await openCadreRoster(roster, { replace: data.lifeCadre === 'sostituisci', cost: data.lifeCadre === 'recluta' ? '1 giorno · 200 €' : '1 giorno · 2 cap.' });
         if (!picked) return;
         try { store.partyCadreAction({ action: data.lifeCadre, cadreId: data.cadreId ?? null, committeeId: data.lifeCadre === 'recluta' ? committeeId : null, candidateId: picked }); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; }
@@ -2274,7 +2275,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (!vote) throw new Error('Questa votazione non è più aperta.');
         const mode = floorControl.dataset.floorMode === 'diretta' && !vote.deferred ? 'diretta' : 'simulata';
         store.setFloorMode(voteId, mode);
-        const [floor, aulaModule] = await Promise.all([import('./floor-view.js?v=20261215-1'), import('./aula-view.js?v=20261215-1')]);
+        const [floor, aulaModule] = await Promise.all([import('./floor-view.js?v=20261215-3'), import('./aula-view.js?v=20261215-3')]);
         // Before the floor overlay opens, never after: it cannot be tracked by adBlocked() until openFloor() below has actually set it current.
         await adMob.hideBanner?.();
         const motion = document.documentElement.dataset.sceneMotion ?? settings.sceneMotion;
@@ -2303,7 +2304,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const aulaControl = event.target.closest('[data-aula-open],[data-aula-local]');
     if (aulaControl) {
       try {
-        const module = await import('./aula-view.js?v=20261215-1');
+        const module = await import('./aula-view.js?v=20261215-3');
         // Same as the floor overlay above: hidden before openAula() opens it, since isAulaOpen() cannot see it yet.
         await adMob.hideBanner?.();
         let aula = null;
@@ -2318,7 +2319,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         // Live only while the vote is the one Home offers (decided, held in the last two weeks, not followed yet): it plays seat by seat, resumes where it was left and is marked seen at the end.
         // Any other (one already followed, an older one, the history of the votes) opens on the official result, clearly marked as concluded: no animation, nothing saved, nothing applied.
         const voteKey = aulaControl.dataset.aulaOpen ? aulaControl.dataset.aulaOpen : `local:${aulaControl.dataset.aulaLocal}`;
-        const { liveVoteOffer } = await import('./game-mode.js?v=20261215-1');
+        const { liveVoteOffer } = await import('./game-mode.js?v=20261215-3');
         const live = liveVoteOffer(store.getState())?.id === voteKey;
         const left = store.getState().game?.flags?.aulaProgress;
         const start = live && left?.voteId === voteKey ? left.shown : 0;
@@ -2819,7 +2820,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       if (photoPick) {
         syncWizardDraft();
         // the photo is read on the device and becomes the CHOICES of the avatar (ui/photo-avatar.js); the reduced photo stays in the draft (memory only) until the career is created
-        const answer = photoPick.matches('[data-avatar-photo]') ? await (await import('./photo-avatar.js?v=20261215-1')).openPhotoAvatar({ avatar: wizard.avatar, gender: wizard.gender, source: wizard.photoSource ?? null }) : { removeSource: true };
+        const answer = photoPick.matches('[data-avatar-photo]') ? await (await import('./photo-avatar.js?v=20261215-3')).openPhotoAvatar({ avatar: wizard.avatar, gender: wizard.gender, source: wizard.photoSource ?? null }) : { removeSource: true };
         if (!wizard) return;
         if (answer?.avatar) { wizard.avatar = answer.avatar; wizard.errors = []; }
         if (answer?.removeSource) wizard.photoSource = null; else if (answer?.source) wizard.photoSource = answer.source;
@@ -3006,17 +3007,17 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       // the full editor (every trait, clothes and accessories the player may use) in a dialog; the photo is an alternative that opens from it
       const player = store.getState().dataset?.politicians?.find(item => item.id === store.getState().career?.playerId);
       if (!player) return;
-      const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261215-1');
+      const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261215-3');
       const answer = await openAvatarEditorDialog({ avatar: avatarOf(player), gender: player.gender ?? null });
       if (answer?.avatar) { try { store.setPlayerAvatar(answer.avatar); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); }
       else if (answer?.shop) shop.open(answer.shop, { product: answer.product ?? null });
-      else if (answer?.photo) { const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261215-1'); const photo = await openPhotoAvatar({ avatar: answer.photo, gender: player.gender ?? null, source: photoAvatarOf(player.id) }); if (photo) { try { store.setPlayerAvatar(photo.avatar); if (photo.removeSource) removePhotoAvatar(player.id); else if (photo.source) savePhotoAvatar(player.id, photo.source); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); } }
+      else if (answer?.photo) { const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261215-3'); const photo = await openPhotoAvatar({ avatar: answer.photo, gender: player.gender ?? null, source: photoAvatarOf(player.id) }); if (photo) { try { store.setPlayerAvatar(photo.avatar); if (photo.removeSource) removePhotoAvatar(player.id); else if (photo.source) savePhotoAvatar(player.id, photo.source); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); } }
     }
     else if (action === 'photo-avatar') {
       // edit the avatar of the character: the saved choices, and the photo this device kept (ui/photo-avatar.js, core/photo-avatar-store.js); only the choices go into the career
       const player = store.getState().dataset?.politicians?.find(item => item.id === store.getState().career?.playerId);
       if (!player) return;
-      const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261215-1');
+      const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261215-3');
       const answer = await openPhotoAvatar({ avatar: avatarOf(player), gender: player.gender ?? null, source: photoAvatarOf(player.id) });
       if (!answer) return;
       try {
@@ -3029,7 +3030,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     }
     else if (action === 'date-picker') {
       // the calendar of the top bar only picks the day: the advance is the one below (same confirmation, same engine)
-      const { openDateJump } = await import('./date-jump.js?v=20261215-1');
+      const { openDateJump } = await import('./date-jump.js?v=20261215-3');
       const target = await openDateJump(store.getState(), { initial: views.filters.advanceDate || null });
       if (target) { views.filters.advanceDate = target; confirmAdvanceTo(target); }
     }
@@ -3403,6 +3404,13 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   }, true);
   // The proportion sliders of the avatar: the draft follows the slider and the preview is redrawn in place (the focus stays on the slider).
   root.addEventListener('input', event => {
+    const box = event.target.closest?.('[data-people-search]');
+    if (!box) return;
+    const query = box.value.trim().toLowerCase();
+    store.getState().ui.peopleSearch = box.value;
+    for (const row of root.querySelectorAll('tr[data-person-row]')) row.hidden = Boolean(query) && !row.dataset.personRow.includes(query);
+  });
+  root.addEventListener('input', event => {
     const labSearch = event.target.closest?.('[data-lab-search]');
     if (labSearch) { labFilter.q = labSearch.value; applyLabFilter(root); return; }
     const slider = event.target.closest?.('[data-avatar-shape]');
@@ -3511,7 +3519,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (field.matches('[data-wizard-municipality-search]')) { wizard.municipalityLimit = 40; deferFocusRender('[data-wizard-municipality-search]'); }
   });
   // The guided fields of the programme editor (ui/program-guide.js, loaded with the page of the programme): the choices of an area fill the fields, which stay editable.
-  const guided = (event, handler) => { if (event.target.closest?.('[data-proposal-form],[data-proposal-edit-form]')) import('./program-guide.js?v=20261215-1').then(guide => guide[handler](event, store)).catch(() => {}); };
+  const guided = (event, handler) => { if (event.target.closest?.('[data-proposal-form],[data-proposal-edit-form]')) import('./program-guide.js?v=20261215-3').then(guide => guide[handler](event, store)).catch(() => {}); };
   root.addEventListener('input', event => guided(event, 'onGuideEvent'));
   root.addEventListener('focusin', event => guided(event, 'onGuideFocus'));
   const restoreIniDraft = async (topicId, draft) => {
@@ -3854,7 +3862,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (reviewCard || !reviewPrompt.due({ quiet: quietNow(), weeks: store.getState().game?.week?.index ?? 0 }) || !reviewPrompt.markShown()) return;   // recorded as shown BEFORE the card appears
     let watch = null;
     reviewCard = { setQuiet() {} };   // (a placeholder while the card module arrives: only one invitation at a time)
-    import('./review-card.js?v=20261215-1').then(({ mountReviewCard }) => {
+    import('./review-card.js?v=20261215-3').then(({ mountReviewCard }) => {
       reviewCard = mountReviewCard({ url: reviewPrompt.url, platform: reviewPrompt.platform(), onAnswer: answer => { reviewPrompt.markAnswered(answer); clearInterval(watch); reviewCard = null; } });
       // the card is only there in a quiet moment: it hides while a scene, a vote, the night, a dialog or a menu is on and comes back after (it never blocks the game)
       watch = setInterval(() => reviewCard?.setQuiet(quietNow()), 800);
@@ -3873,7 +3881,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     store.markPromisesReminded();
     let watch = null;
     reminderCard = { setQuiet() {} };
-    import('./promise-reminder.js?v=20261215-1').then(({ mountReminderCard }) => {
+    import('./promise-reminder.js?v=20261215-3').then(({ mountReminderCard }) => {
       reminderCard = mountReminderCard({ items, onAnswer: answer => { clearInterval(watch); reminderCard = null; if (answer === 'open') { const hub = items.every(item => item.source === 'impegno') ? ['carriera', 'impegni'] : ['elezioni', 'programma']; views.tabs[hub[0]] = { value: hub[1], context: sectionContext(hub[0], store.getState()) }; saveViews(); setHash(hub[0]); ensurePageData(hub[0]).finally(() => render(store.getState(), store.getLastSaved())); } } });   // the real Programme tab of the Elections hub (it used to open the hub on whatever tab was current)
       watch = setInterval(() => reminderCard?.setQuiet(quietNow()), 800);
     }).catch(() => { reminderCard = null; });
@@ -3904,7 +3912,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (!store.hasCareer() || wizard || s.night || s.scene || menu.open || pendingConfirm || document.querySelector('.welcome-reward')) return;
         const user = account.user?.username ?? null;
         if (user) {
-          const { ACCOUNT_REWARD, accountStep, settleAccountAnswer } = await import('../core/welcome-account.js?v=20261215-1');
+          const { ACCOUNT_REWARD, accountStep, settleAccountAnswer } = await import('../core/welcome-account.js?v=20261215-3');
           const step = accountStep({ key: entry.key, user });
           const answer = await accountApi.claimCommunityReward(ACCOUNT_REWARD, s.career?.id ?? null, entry.key.split('|')[1]).catch(() => null);
           const verdict = settleAccountAnswer({ key: entry.key, answer, guestKey: step.action === 'bind' ? step.guestKey : null, user });
@@ -4164,6 +4172,7 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
   const regimeOnly = state.game && state.regime && !state.regime.ended && ['quirinale', 'governo', 'parlamento'].includes(state.ui.activePage) && !stateFormAllows(stateFormOf(state), 'parliament') && !stateFormAllows(stateFormOf(state), 'government');
   const override = !gate.ok ? `<section class="hq-panel rg-unavailable" data-page-unavailable="${esc(state.ui.activePage)}"><span class="section-kicker">FORMA DI STATO</span><h2>Questa pagina non esiste sotto questo ordinamento</h2><p>${esc(gate.why)}</p><p>Quello che c’è al suo posto: <b>${esc(gate.insteadLabel)}</b>.</p><button type="button" class="primary-button" data-nav="${esc(gate.instead)}">Apri ${esc(gate.insteadLabel)}</button></section>` : regimeOnly ? renderRegimeInstitution(state, state.ui.activePage, options.regimeView?.() ?? null, options.regimeOrgsView?.() ?? null) : null;
   const personalStats = state.dataset.statistics.filter(item => item.subjectId === player?.id);
+  const profileRadar = (() => { const items = [['popularity', 'Popolarità'], ['reputation', 'Reputazione'], ['consensus', 'Consenso'], ['experience', 'Esperienza'], ['influence', 'Influenza'], ['notoriety', 'Notorietà']].map(([metric, label]) => { const record = personalStats.find(item => item.metric === metric) ?? (metric === 'consensus' ? state.dataset.statistics.find(item => item.metric === metric && item.subjectId === party?.id) : null); return { label, value: Math.max(0, Math.min(100, Number(record?.value) || 0)) }; }); return items.some(item => item.value > 0) ? radar(items, { label: 'Profilo del politico', size: 250 }) : ''; })();
   const profileMetrics = [['popularity', 'Popolarità'], ['reputation', 'Reputazione'], ['consensus', 'Consenso'], ['experience', 'Esperienza'], ['influence', 'Influenza'], ['notoriety', 'Notorietà']].map(([metric, label]) => { const record = personalStats.find(item => item.metric === metric) ?? (metric === 'consensus' ? state.dataset.statistics.find(item => item.metric === metric && item.subjectId === party?.id) : null); return `<div><span>${label}</span><strong>${record ? `${String(record.value).replace('.', ',')}${record.unit === '%' ? '%' : ''}${record.unit === '%' ? '' : '<small> / 100</small>'}` : '—'}</strong></div>`; }).join('');
   const catalogStatus = { loading: catalog.loadingPage === state.ui.activePage, error: catalog.errors[state.ui.activePage] ?? '' };
   const listContents = {
@@ -4197,7 +4206,7 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
     elezioni: renderElectionsHub(state, { parties: options.parties ?? [], logoFor: options.logoFor, tab: options.tabFor?.('elezioni', state), national: options.nationalOverview, geography: options.electoralGeography?.() ?? null, nationalView: options.views?.filters?.nazionali, nationalMap: { boundaries: realDatabase.italyBoundaries ?? null, status: optionalDocumentStatus('italyBoundaries'), scope: options.views?.filters?.mapScope, group: options.views?.filters?.mapGroup, party: options.views?.filters?.mapParty, selected: options.views?.filters?.mapSel, terr: options.views?.filters?.terr, municipalities: realDatabase.municipalities ?? [] }, campaignPicks: options.campaignPicks, program: options.programView?.() ?? null, presidency: options.presidencyView, polls: observatoryOptions(state, options), races: { raceOptions: options.raceOptions } }),
     partito: state.game ? renderPartyPage(state, { leavePreview: options.leavePreview?.() ?? null, filters: options.views?.filters ?? {}, tab: options.tabFor?.('partito', state), record: party, logoFor: options.logoFor, selectable: options.selectable ?? [], territory: { units: realDatabase.territorialUnits ?? [], municipalities: isRealCollectionLoaded('municipalities') ? realDatabase.municipalities : null, home: options.homePlace?.() ?? {}, filter: options.views?.filters?.comitati ?? 'tutti', region: options.views?.filters?.['comitati-regione'] ?? '', found: { region: options.views?.filters?.['found-region'], unit: options.views?.filters?.['found-unit'], municipality: options.views?.filters?.['found-municipality'] } } }) : `<div class="feature-card party-detail-card"><span class="feature-icon">◇</span><div class="eyebrow">${party ? 'AFFILIAZIONE ATTUALE' : 'PROFILO INDIPENDENTE'}</div><div class="party-detail-heading">${party && options.logoFor?.(party) ? `<img src="${esc(options.logoFor(party))}" alt="${esc(party.logoAlt || `Logo di ${party.officialName || party.name}`)}" />` : ''}<h2>${party ? esc(party.officialName || party.name) : 'Nessuna affiliazione'}</h2></div><p>${party ? esc(party.source === DATA_SOURCES.REAL ? party.factualDescription || 'Descrizione non disponibile nelle fonti consultate.' : party.description || 'Partito pronto a essere configurato.') : 'Sei indipendente. Qui sotto puoi aderire a un partito oppure continuare senza affiliazione.'}</p><div class="party-detail-meta">${party ? `<span class="source-pill">${sourceLabel(party.source)}${party.source === DATA_SOURCES.REAL ? ' verificato' : ''}</span>${party.abbreviation ? `<span>${esc(party.abbreviation)}</span>` : ''}${party.orientation ? `<span><small>ORIENTAMENTO</small><strong>${esc(party.orientation)}</strong></span>` : ''}${party.status ? `<span>${esc(party.status)}</span>` : ''}` : '<span class="source-pill">Nessuna affiliazione</span>'}</div>${party?.source === DATA_SOURCES.REAL && party.sourceUrl ? `<a class="catalog-source" href="${esc(party.sourceUrl)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale ↗</a>` : ''}${party?.policyPositions ? `<div class="policy-summary">${[['economia','Economia'],['welfare','Welfare'],['ambiente','Ambiente'],['europa','Europa']].map(([key,label]) => `<span><small>${label}</small><strong>${Number(party.policyPositions[key] ?? 3)} <i>/ 5</i></strong><b><i style="width:${Number(party.policyPositions[key] ?? 3)*20}%"></i></b></span>`).join('')}</div>` : ''}</div>`,
     carriera: renderCareerPage(state, { tab: options.tabFor?.('carriera', state), timelineFilter: options.views?.timelineFilter, challenges: state.game ? options.challengeView?.() ?? null : null }),
-    profilo: `<div class="profile-page"><section class="profile-page-lead"><div class="hero-avatar has-avatar">${player ? playerPortrait(player, { size: 96, label: 'Avatar di ' + player.displayName }) : 'P'}</div><div class="profile-photo-actions"><button type="button" class="secondary-button compact" data-action="avatar-editor">Modifica avatar</button><button type="button" class="ghost-button compact" data-action="photo-avatar">Crea da una foto</button></div><div><span class="section-kicker">IL TUO POLITICO</span><h2>${player ? esc(player.displayName) : 'Nessun profilo creato'}</h2><p>${player ? `${esc(player.previousProfession)} · residente a ${esc(player.municipality)}, ${esc(player.region)}` : 'Crea una carriera per definire il tuo profilo.'}</p></div>${player ? '' : '<button class="primary-button" data-action="new-career">Nuova carriera ' + icon('arrow', 16) + '</button>'}</section><div class="profile-page-facts"><div><span>INCARICO</span><strong>${player?.roleId && state.dataset.offices.some(item => item.id === player.roleId) ? esc(officeLabel(state.dataset.offices.find(item => item.id === player.roleId))) : 'Da assegnare'}</strong></div><div><span>TERRITORIO</span><strong>${esc(state.dataset.territories.find(item => item.id === player?.territoryId)?.name ?? player?.region ?? 'Italia')}</strong></div><div><span>PARTITO</span><strong>${party ? esc(partyName(party)) : 'Indipendente'}</strong></div></div><section class="profile-metrics"><h3>Statistiche</h3>${profileMetrics}</section><button class="text-link" data-nav="politici">Esplora i profili politici ${icon('arrow', 16)}</button></div>`,
+    profilo: `<div class="profile-page"><section class="profile-page-lead"><div class="hero-avatar has-avatar">${player ? playerPortrait(player, { size: 96, label: 'Avatar di ' + player.displayName }) : 'P'}</div><div class="profile-photo-actions"><button type="button" class="secondary-button compact" data-action="avatar-editor">Modifica avatar</button><button type="button" class="ghost-button compact" data-action="photo-avatar">Crea da una foto</button></div><div><span class="section-kicker">IL TUO POLITICO</span><h2>${player ? esc(player.displayName) : 'Nessun profilo creato'}</h2><p>${player ? `${esc(player.previousProfession)} · residente a ${esc(player.municipality)}, ${esc(player.region)}` : 'Crea una carriera per definire il tuo profilo.'}</p></div>${player ? '' : '<button class="primary-button" data-action="new-career">Nuova carriera ' + icon('arrow', 16) + '</button>'}</section><div class="profile-page-facts"><div><span>INCARICO</span><strong>${player?.roleId && state.dataset.offices.some(item => item.id === player.roleId) ? esc(officeLabel(state.dataset.offices.find(item => item.id === player.roleId))) : 'Da assegnare'}</strong></div><div><span>TERRITORIO</span><strong>${esc(state.dataset.territories.find(item => item.id === player?.territoryId)?.name ?? player?.region ?? 'Italia')}</strong></div><div><span>PARTITO</span><strong>${party ? esc(partyName(party)) : 'Indipendente'}</strong></div></div><section class="profile-metrics"><h3>Statistiche</h3><div class="profile-metrics-body"><div class="profile-metrics-list">${profileMetrics}</div><div class="profile-radar">${profileRadar}</div></div></section><button class="text-link" data-nav="politici">Esplora i profili politici ${icon('arrow', 16)}</button></div>`,
     notizie: `<section class="hq-panel news-page">${renderNewsroom(state, options.views?.newsFilter, options.views ?? {})}</section>`,
     eventi: `<div class="agenda-list">${events.map(e => `<div class="agenda-row"><div class="agenda-date"><strong>${formatDate(e.date, { day: '2-digit' })}</strong><span>${formatDate(e.date, { month: 'short' })}</span></div><div class="agenda-row-text"><span class="event-tag">${esc(e.category)}</span><strong>${esc(e.title)}</strong><small>${esc(e.status)}</small></div><span class="source-pill">${sourceLabel(e.source)}</span></div>`).join('') || '<div class="empty-state">Nessun evento in programma.</div>'}</div>`,
     impostazioni: `<section class="hq-panel settings-panel">${settingsView(options.settings, { account: options.account, adsPrivacy: Boolean(options.adsPrivacy?.()) })}</section><div class="settings-grid"><article class="panel settings-card"><div class="eyebrow">PARTITA</div><h3>Salvataggi e partite</h3><p>${esc(options.lastSaved ?? '')}. Dal menu principale carichi, esporti o importi le partite; qui puoi salvare subito.</p><div class="setting-actions"><button class="secondary-button" data-action="save">Salva adesso ${icon('save', 16)}</button><button class="secondary-button" data-menu-action="save-slot">Salva in uno slot</button><button class="secondary-button" data-action="menu">Menu principale ${icon('menu', 15)}</button></div></article><article class="panel settings-card"><div class="eyebrow">ACCOUNT</div><h3>${options.account?.user ? `Connesso come ${esc(options.account.user.username)}` : 'Salvataggi online'}</h3><p>${options.account?.user ? `La carriera si salva anche online dopo ogni salvataggio${options.account.lastSync ? ` (ultima sincronizzazione ${esc(new Date(options.account.lastSync).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }))})` : ''}: la ritrovi su qualsiasi dispositivo.` : 'Crea un account o accedi per ritrovare le tue carriere su qualsiasi dispositivo. Il browser continua a conservarne una copia.'}</p>${options.account?.conflict ? '<p class="menu-error">Su un altro dispositivo c’è una versione più recente: scegli quale tenere.</p>' : ''}<button class="secondary-button" data-action="account">${options.account?.user ? 'Gestisci l’account' : 'Accedi o registrati'} ${icon('arrow',15)}</button></article><article class="panel settings-card"><div class="eyebrow">DATI DI GIOCO</div><h3>Reale, simulazione, utente</h3><p>I dataset reali sono separati dalla partita e non vengono mai modificati. Le schede reali mostrano fonte, verifica e data di riferimento; i dati non disponibili restano vuoti.</p><span class="source-pill">${(realDatabase.manifest?.collections?.parties ?? 0) + (realDatabase.manifest?.collections?.politicalMovements ?? 0)} organizzazioni · ${realDatabase.manifest?.collections?.politicians ?? 0} parlamentari</span></article>${isAdminVerified() ? `<article class="panel settings-card"><div class="eyebrow">ASSET DEI PARTITI</div><h3>Gestione loghi</h3><p>Carica un file o incolla l’indirizzo di un’immagine: il logo resta salvato in questo browser, separato dai loghi ufficiali verificati.</p><button class="secondary-button" data-action="logo-admin">Apri gestione loghi ${icon('arrow',15)}</button></article><article class="panel settings-card"><div class="eyebrow">AREA RISERVATA</div><h3>Amministrazione dei dati</h3><p>Correggi nomi, sigle, descrizioni, loghi, collegamenti e incarichi di partiti e politici. Le modifiche restano in un archivio separato e non toccano il dataset reale.</p><button class="secondary-button" data-nav="amministrazione">Apri l’area amministrativa ${icon('arrow',15)}</button></article>` : ''}<article class="panel settings-card danger-card"><div class="eyebrow">NUOVA PARTITA</div><h3>Ricomincia da capo</h3><p>Crea un nuovo politico. La partita in corso viene conservata in uno slot di salvataggio.</p><button class="secondary-button" data-action="new-career">Nuova partita</button></article></div>`,

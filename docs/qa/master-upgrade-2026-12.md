@@ -1,4 +1,4 @@
-# Master Upgrade — dicembre 2026 (secondo passaggio completo)
+# Master Upgrade — dicembre 2026 (secondo passaggio completo + completamento)
 
 Stato: lavoro del secondo prompt «COMPLETE MASTER UPGRADE» sopra il primo passaggio (commit `a78e05e2`). Pubblicazione: solo TEST (con Test Lab), mai produzione. Il messaggio conteneva «push e deploy su TEST» nell'intestazione e «non fare commit, push o deploy» al punto 0: è stata seguita l'intestazione, come nel giro precedente.
 
@@ -65,17 +65,49 @@ Il report registra per ogni vista pagina, scheda realmente mostrata, titolo, scr
 - Errori JS in tutte le viste: nessuno.
 - Le cartelle `prima/` e `dopo/` del primo passaggio restano per storico.
 
-## 6. Test (passata finale dopo `version:build`, timbro `20261215-1`; ogni esito è un'esecuzione reale)
-- **Passati (42)**: `check-build-stamp`, `check-data-coherence` (esteso), `check-people-life`, `check-people-stats`, `check-master-decisions` (nuovo), `check-avatar-ownership` (esteso a tutti gli articoli premium), `check-avatar`, `check-saves`, `check-old-saves-votes`, `check-statutes`, `check-laws`, `check-game-mode`, `check-game-mode-ui`, `check-events`, `check-daily-events`, `check-ui-motion`, `check-scene-motion`, `check-observatory` (marcatori aggiornati alla nuova vista), `check-observatory-ext`, `check-observatory-page`, `check-party-life`, `check-staff`, `check-role-activities`, `check-activity-audit`, `check-activity-i18n`, `check-i18n`, `check-i18n-offline`, `check-i18n-pages`, `check-i18n-release`, `check-i18n-languages`, `check-evolution-i18n`, `check-chart-contrast`, `check-parliament-page`, `check-government-layout`, `check-local-life`, `check-initiatives-ui`, `check-button-contrast`, `check-button-palette`, `check-territory-ui`, `check-polls-sections`, `check-qa-ui`, `check-home-mobile` (scaduto una volta con due flussi di test in parallelo, passato da solo).
-- **Fallito (1)**: `check-weekly-variety` — **preesistente**: fallisce identico su HEAD pulito (`richiesta-partito` ripetuta due settimane di fila); non toccato, soglia invariata.
-- Durante il lavoro sono stati trovati e corretti: contrasto del pulsante primario oro (grafico dentro il pulsante misurato sul fondo scuro: aggiunto `background-color` oro oltre al gradiente), stringhe inglesi mancanti (censimento offline, tour delle pagine in inglese), due scroll orizzontali nuovi a 320 px.
-- **Non eseguiti** in questa passata: `check-responsive` (supera i 600 s anche su HEAD), i restanti ~380 script `check-*` della suite completa `check:all`, la verifica autenticata del sito TEST (richiede la password), i dispositivi fisici.
+## 6. Completamento (terzo passaggio, richiesta «Completamento Master Upgrade»)
+**Palette e pulsanti**
+- Ripristinata la palette originale di `src/styles.css`: oro `#C4A66A` / `#E3D2A8` / `#D2BC85` / `#8E7440` (niente più giallo acceso `#c9a24a`), verde istituzionale, antracite caldo (`--panel`, `--panel-2`, `--panel-3`). Alias `--mu-*` ora puntano ai token originali; sostituiti i colori scritti a mano in evoluzione, grafici (`SERIES`, `KIT_COLORS`), badge, bordi, categorie delle sezioni e toni dei pannelli ripiegabili (rosa/azzurro/viola/turchese/corallo, ora in gamma calda).
+- Gerarchia dei pulsanti: azione principale = oro originale (scuro su oro); azione di pagina (eroe) = stile «Nuova partita» (verde istituzionale, bordo oro, linea tricolore); secondari = verde scuro con contorno oro; fantasma = testo oro chiaro; distruttivi = rosso. Stati hover/disabilitato misurati: corretto un hover che lasciava testo chiaro su oro (1,86:1) e i pulsanti disabilitati ora restano leggibili.
 
-## 7. Non fatto / limiti (dichiarati)
-- **Camere / Governo**: duplicati non rimossi in questo giro (il banner «In carica», la scheda «Governo in carica all'avvio» e i KPI della panoramica ripetono in parte gradimento e presidenza). Il ciclo delle leggi è corretto nei dati e nel test, ma la ristrutturazione grafica delle due pagine non è stata fatta.
-- **Territori**: demografia estesa (natalità, migrazioni, reddito, imprese) non aggiunta: il motore sociale non ha queste serie e non si inventano dati. Fatti: radar contro la media, legenda delle fonti.
-- **Animazioni delle scene**: aggiunti luce d'ambiente per luogo e ingresso; nuove gestualità/camere per attività non scritte (le 100 attività hanno già scena).
-- **Home / Partito / Elezioni / Avatar**: ricevono lo strato visivo globale (pulsanti, schede, tabelle) ma non una ristrutturazione dedicata.
+**Pagine completate in questo giro**
+- **Home**: KPI con linea d’accento, attività e decisioni su colonne (decisioni a griglia di 2, categorie aperte a 2–3 colonne da 1500 px).
+- **Partito**: Panoramica a due colonne; ciclo delle correnti con ciambella dei pesi; Storico con ciambella per tipo di evento e andamento nei sondaggi.
+- **Elezioni › Storico**: ciambella dei mandati e andamento della quota. (Una ciambella delle forze nazionali nello stato «nessuna campagna» è stata provata e **tolta**: il test `check-observatory` impone che senza campagna non compaia alcuna percentuale.)
+- **Profilo**: radar delle metriche accanto all’elenco; editor avatar: schede e miniature più leggibili (il layout mobile a due colonne è quello originale e non è stato toccato).
+- **Camere e Governo**: tolti i duplicati (gradimento e stabilità nell’eroe, cella «Gradimento nei sondaggi» del riepilogo, cronologia ripetuta nel Governo, nome del governo ripetuto); intestazioni rinominate («Coalizione e ministri», «Gruppi e seggi»).
+- **Persone e liste**: ricerca per nome o ruolo nella tabella dell’organico (filtro immediato, senza ridisegnare la pagina).
+- **Organizzazione**: ciambella degli iscritti per federazione/sezione.
+- **Territori**: tabella a calore regione × indicatore (dati simulati, dichiarati), con la regione del giocatore evidenziata.
+- **Finanze**: ciambelle di entrate e uscite dell’anno per categoria, accanto alle barre.
+- **Vita personale (motore)**: 5 nuove azioni (colloquio con una psicologa, corsa all’alba, domenica dai genitori, cena in due, calcetto con gli amici) con costi, pause, requisiti e legami; 6 nuovi eventi (maestra, insonnia, amico in difficoltà, litigio, famiglia sui giornali, invito a correre) con conseguenze ritardate; tutti con effetti reali e tradotti. Nuovo test `check-personal-depth`.
+
+**Animazioni** (`stage-art.js`, `stage-player.js`, `scene.css`, `evolution.css`)
+- Personaggi: respiro, inclinazione verso chi parla, ondeggiamento e ombra che segue il passo, ascoltatori con leggera inclinazione del capo; camminata con curva di accelerazione naturale.
+- Camera: dopo lo spostamento, lenta avanzata (zoom 4 % in 7 s) non bloccante, messa in pausa/ripresa e annullata alla chiusura della scena.
+- Ambiente: pulviscolo luminoso nelle scene al chiuso, «stacco» d’ingresso della scena.
+- Interfaccia: grafici a linea che si disegnano, pulsazione sugli elementi nuovi/completati, apertura dei pannelli, numeri dei KPI, ingresso di pagina.
+- Rispettati Complete/Ridotte/Disattivate e `prefers-reduced-motion`; animazioni a durata finita (nessun ciclo infinito su elementi nascosti).
+- Corretto un errore preesistente: `check-director` falliva su HEAD (`scene.audience` indefinito).
+
+**Gameplay / QA già aperti**
+- `check-weekly-variety` (falliva su HEAD): la prima comparsa di una richiesta del partito aspetta una settimana se un’altra è appena arrivata (gli ultimatum passano); ora **passa**.
+
+## 7. Test (passata sul timbro `20261215-2`; ogni esito è un’esecuzione reale)
+- **Passati (50, in due code parallele più due da soli)**: `check-build-stamp`, `check-data-coherence`, `check-people-life`, `check-personal-depth` (nuovo), `check-people-stats`, `check-master-decisions`, `check-avatar-ownership`, `check-avatar`, `check-avatar-sync`, `check-saves`, `check-old-saves-votes`, `check-statutes`, `check-laws`, `check-game-mode`, `check-game-mode-ui`, `check-events`, `check-daily-events`, `check-ui-motion`, `check-scene-motion`, `check-scene-camera`, `check-activity-scenes-ui`, `check-director`, `check-observatory-ext`, `check-observatory-page`, `check-party-life`, `check-party-life-layout`, `check-staff`, `check-role-activities`, `check-activity-audit`, `check-activity-i18n`, `check-weekly-variety`, `check-i18n-offline`, `check-evolution-i18n`, `check-i18n-pages`, `check-i18n-release`, `check-i18n-languages`, `check-i18n` (da solo), `check-chart-contrast`, `check-parliament-page`, `check-government-layout`, `check-local-life`, `check-initiatives-ui`, `check-button-contrast`, `check-button-palette`, `check-territory-ui`, `check-polls-sections`, `check-qa-ui`, `check-election-ui`, `check-home-mobile` (da solo).
+- **`check-observatory`**: instabile (condizione casuale «il giocatore e le forze reali sono tutte nell’osservatorio», nota anche su HEAD). Nella passata ha fallito una volta per un difetto **mio** (la ciambella nello stato senza campagna, poi tolta) e dopo la correzione ha passato 2 volte su 2; in un rilancio intermedio ha mostrato l’instabilità nota.
+- Dopo l’ultima correzione (rimozione della ciambella e nuovo timbro) sono stati rieseguiti solo `check-observatory`, `check-observatory-page` e `check-i18n-offline`; il resto della passata è precedente a quella modifica (che tocca soltanto `observatory-view.js`).
+- **Non eseguiti**: `check-responsive` (supera i 600 s anche su HEAD), i restanti ~330 script della suite completa `check:all`, la verifica autenticata del sito TEST (richiede la password), i dispositivi fisici.
+
+## 8. Screenshot prima/dopo
+- `docs/qa/master-upgrade-2026-12/prima-completa/` — HEAD `cc767623`: 68 viste × 320/390/820/1280 + `report.json`.
+- `docs/qa/master-upgrade-2026-12/dopo-completa/` — lavoro corrente, stesso script: 271 immagini + `report.json`. Scatto a schermo (parte alta della vista); le sezioni più basse (grafici di Storico, tabella a calore dei Territori, ecc.) sono state verificate a parte con scatti a pagina intera durante il lavoro.
+- Scroll orizzontale: solo `elezioni › programma` a 320 px (preesistente, presente anche in «prima»). Errori JS: nessuno. Pagine quasi vuote: nessuna.
+
+## 9. Non fatto / limiti (dichiarati)
+- **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6; **non** una ristrutturazione completa di ogni sottopagina. Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
+- **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Confronto comunale/provinciale con dati propri non aggiunto.
+- **Animazioni**: non ho riscritto le scene del Paese (`country-scene-view.js`) né `night-motion.js`; le migliorie riguardano il palcoscenico delle attività, le camere e l’interfaccia. Nessuna misura di prestazioni su telefono reale.
+- **Attività e decisioni**: filtro «Del mio incarico» già corretto nel giro precedente; non ho riscritto condizioni, costi e rischi di tutte le 100 attività.
 - **Vita personale**: bilanciamento dei legami con giocatore negligente da rivedere (scendono a «Distante» in modo deciso).
-- `check-weekly-variety` fallisce anche su HEAD pulito; `check-observatory` è instabile (~1 su 8, anche su HEAD); `check-responsive` supera i 600 s: soglie non toccate.
-- Verifica autenticata del sito TEST (password) e dispositivi fisici: non eseguite da me.
+- Scatti a schermo intero e dispositivi fisici: non eseguiti da me; verifica autenticata del TEST: da eseguire a cura dell’utente (`verify:test-deploy`).

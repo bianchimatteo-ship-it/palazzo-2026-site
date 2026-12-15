@@ -4,18 +4,18 @@
 // rebuilding of a party in opposition. Everything lives in game.party.life and is simulated: no real person or
 // real organisation is described. The career engine owns the calendar and hands in the helpers it already has
 // (memory, relations, diary) through `api`, so nothing here imports the career engine.
-import { identityOf } from './identity.js?v=20261215-1';
-import { closeConflicts, reopenConflicts } from './organization-engine.js?v=20261215-1';
-import { announceOutcome, celebrate } from './celebration.js?v=20261215-1';
-import { uniqueId } from './ids.js?v=20261215-1';
+import { identityOf } from './identity.js?v=20261215-3';
+import { closeConflicts, reopenConflicts } from './organization-engine.js?v=20261215-3';
+import { announceOutcome, celebrate } from './celebration.js?v=20261215-3';
+import { uniqueId } from './ids.js?v=20261215-3';
 import {
   ACTOR_PERSONAS, CADRE_ACTIONS, CADRE_INTERESTS, CONGRESS_ACTIONS, CONGRESS_DELEGATES, CONGRESS_PHASES, EMERGING_AREAS, PACT_KINDS, PERSONAS_BY_CURRENT, PERSONA_FALLBACK,
   REBUILD_FOCUS, REBUILD_WEEKS, REQUEST_KINDS, SPLIT_RULES
-} from '../data/simulation/party-life-rules.js?v=20261215-1';
-import { CURRENT_AREAS, CURRENT_LINES, PARTY_LINES } from '../data/simulation/career-rules.js?v=20261215-1';
-import { LEADER_RULES } from '../data/simulation/committee-rules.js?v=20261215-1';
-import { leaderKeyOf, leaderStance, territorialControl } from './committee-engine.js?v=20261215-1';
-import { italianSeatName } from './seat-roster.js?v=20261215-1';
+} from '../data/simulation/party-life-rules.js?v=20261215-3';
+import { CURRENT_AREAS, CURRENT_LINES, PARTY_LINES } from '../data/simulation/career-rules.js?v=20261215-3';
+import { LEADER_RULES } from '../data/simulation/committee-rules.js?v=20261215-3';
+import { leaderKeyOf, leaderStance, territorialControl } from './committee-engine.js?v=20261215-3';
+import { italianSeatName } from './seat-roster.js?v=20261215-3';
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -631,6 +631,9 @@ function tickActors(game, life, api, week, date, rand, lines) {
 function surfaceRequests(life, game, week, raises) {
   for (const request of life.requests.filter(item => OPEN.includes(item.stage))) {
     if (game.inbox.some(item => item.params?.requestId === request.id)) continue;
+    // a request reaching the desk for the first time waits a week if another one has just arrived (ultimatums go through): the desk never gets the same kind of request two weeks running
+    if (!request.surfaced && request.kind !== 'ultimatum') { if (week - (life.lastSurfaceWeek ?? -99) < 2) continue; life.lastSurfaceWeek = week; }
+    request.surfaced = true;
     const template = request.kind === 'ultimatum' ? 'ultimatum-partito' : request.counter ? 'controfferta-partito' : 'richiesta-partito';
     raises.push({ id: template, params: requestParams(request), urgent: Boolean(request.urgent) });
   }

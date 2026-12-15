@@ -3,16 +3,17 @@
 // arrive, the ballot travels from the desk to the hand and into the urn. It is made with the Web Animations API on the SVG groups, so that every animation can be paused, resumed or finished at once
 // (skip) and the end of the passage is known. Complete motion plays everything; reduced or off motion (and the system preference) show the final pose at once. A beat already played (saved in the
 // scene: stageSeen) is never played again: a scene resumed shows the poses of the beat and nothing moves again.
-import { CAMERAS, GESTURES, cameraTransform, depthScale, gestureAngles } from './stage-art.js?v=20261215-1';
+import { CAMERAS, GESTURES, cameraTransform, depthScale, gestureAngles } from './stage-art.js?v=20261215-3';
 
-const SPEED = 118;            // units of the stage per second when walking
-const state = { anims: [], paused: false, key: null, timer: null, timers: new Set(), finished: true, listeners: new Set() };
+const SPEED = 118;
+const WALK_EASE = 'cubic-bezier(.3,.05,.7,.95)';   // a step starts and ends softly; the actor and what he carries share it            // units of the stage per second when walking
+const state = { anims: [], ambient: [], paused: false, key: null, timer: null, timers: new Set(), finished: true, listeners: new Set() };
 // Every timer of a beat is kept, so that a new beat (or a scene that ends) cancels them: nothing of the old beat goes on after it.
 const later = (fn, ms) => { const id = setTimeout(() => { state.timers.delete(id); fn(); }, ms); state.timers.add(id); return id; };
 // What is still alive of the stage (for the checks): running animations, those that never end, the timers.
 export const stageStats = () => ({ running: state.anims.filter(a => a.playState === 'running').length, endless: state.anims.filter(a => { const t = a.effect?.getComputedTiming?.(); return t && !Number.isFinite(t.endTime); }).length, timers: state.timers.size });
 // Ends the stage at once: animations cancelled, timers cleared (used when the beat changes, the scene ends or the page is left).
-export function stageStop() { for (const anim of state.anims) { try { anim.cancel(); } catch { /* gone */ } } state.anims = []; for (const id of state.timers) clearTimeout(id); state.timers.clear(); clearTimeout(state.timer); state.finished = true; state.paused = false; }
+export function stageStop() { for (const anim of [...state.anims, ...state.ambient]) { try { anim.cancel(); } catch { /* gone */ } } state.anims = []; state.ambient = []; for (const id of state.timers) clearTimeout(id); state.timers.clear(); clearTimeout(state.timer); state.finished = true; state.paused = false; }
 
 const prefersReduced = () => { try { return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false; } catch { return false; } };
 export const motionAllows = motion => motion === 'full' && !prefersReduced();
@@ -25,8 +26,8 @@ const transformAt = (p, flip = 1) => `translate(${p.x}px,${p.y}px) scale(${depth
 
 export const stagePlaying = () => !state.finished && state.anims.some(anim => anim.playState === 'running' || anim.playState === 'paused');
 export function stageSkip() { for (const anim of state.anims) { try { anim.finish(); } catch { /* already over */ } } state.paused = false; }
-export function stagePause() { for (const anim of state.anims) { try { anim.pause(); } catch { /* */ } } state.paused = true; }
-export function stageResume() { for (const anim of state.anims) { try { anim.play(); } catch { /* */ } } state.paused = false; }
+export function stagePause() { for (const anim of [...state.anims, ...state.ambient]) { try { anim.pause(); } catch { /* */ } } state.paused = true; }
+export function stageResume() { for (const anim of [...state.anims, ...state.ambient]) { try { anim.play(); } catch { /* */ } } state.paused = false; }
 export const stageIsPaused = () => state.paused;
 // The speed of the Director player: the running animations follow it (1 = normal).
 export function stageRate(rate) { for (const anim of state.anims) { try { anim.updatePlaybackRate(rate); } catch { /* gone */ } } }
@@ -47,7 +48,7 @@ function walkAnimations(root, actor, from, to) {
   const duration = Math.max(600, Math.min(7000, total / SPEED * 1000));
   const frames = points.map((p, i) => ({ offset: total ? cum[i] / total : i / (points.length - 1), transform: transformAt(p) }));
   frames[0].offset = 0; frames[frames.length - 1].offset = 1;
-  animate(actor, frames, { duration, easing: 'linear' });
+  animate(actor, frames, { duration, easing: WALK_EASE });
   actor.classList.add('is-walking');
   // the swing of the legs and arms and the bob of the body, for as long as the walk lasts
   const cycle = 520;
@@ -117,7 +118,7 @@ export function playStage(root, { motion = 'off', seen = false, autoplay = false
     // the ballot follows the hand
     if (walk.points && root.querySelector('.st-ballot')?.dataset.ballot === 'hand') {
       const ballot = root.querySelector('.st-ballot'), frames = walk.points.map((p, i) => { const h = handOf({ ...to, x: p.x, y: p.y, s: depthScale(p.y) }); return { offset: walk.total ? walk.cum[i] / walk.total : i / (walk.points.length - 1), transform: `translate(${h.x}px,${h.y}px)` }; });
-      animate(ballot, frames, { duration: walk.duration, easing: 'linear' });
+      animate(ballot, frames, { duration: walk.duration, easing: WALK_EASE });
     }
   }
   // the ballot from the desk to the hand, folded, into the urn
@@ -152,6 +153,14 @@ export function playStage(root, { motion = 'off', seen = false, autoplay = false
       const f = fx => `translate(${(320 - 1.25 * fx).toFixed(1)}px,${(180 - 1.25 * 190).toFixed(1)}px) scale(1.25)`;
       animate(cameraGroup, [{ transform: f(130) }, { transform: f(510) }, { transform: target }], { duration: 4200, easing: 'ease-in-out', offset: undefined }); longest = Math.max(longest, 4200);
     } else if (before?.camera && before.camera !== data.camera) { animate(cameraGroup, [{ transform: cam(before.camera) }, { transform: target }], { duration: 1300, easing: 'ease-in-out' }); longest = Math.max(longest, 1300); }
+  }
+  // the camera never stands perfectly still: after the move it keeps pushing in, slowly, on the point it frames (finite; scaled about the focus so the picture stays centred)
+  if (cameraGroup && data.camera !== 'follow' && data.camera !== 'panorama') {
+    const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(cameraGroup.style.transform || '');
+    if (m && Number(m[3]) > 0) {
+      const sc = Number(m[3]), cx = (320 - Number(m[1])) / sc, cy = (180 - Number(m[2])) / sc;
+      try { state.ambient.push(cameraGroup.animate([{ transform: 'translate(0px,0px) scale(1)' }, { transform: `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px) scale(1.04) translate(${(-cx).toFixed(1)}px,${(-cy).toFixed(1)}px)` }], { duration: 7000, delay: longest, easing: 'ease-in-out', composite: 'add', fill: 'forwards' })); } catch { /* no camera drift */ }
+    }
   }
   // the crowd: a burst of reaction when it changes
   const crowd = el(root, '.st-crowd');

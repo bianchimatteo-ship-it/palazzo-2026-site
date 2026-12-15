@@ -1150,10 +1150,10 @@ html.platform-ios body select:not([multiple]), html.platform-ios body input:not(
 @media (max-width: 760px) { .logo-legacy-item { grid-template-columns: 44px minmax(0, 1fr); } .logo-legacy-item button { grid-column: 1 / -1; } }
 
 /* The four indicators of the Home: one accent each (days, funds, political capital, support), on top of the card and on its label */
-.hqc-resources .hqc-resource:nth-child(1) { --ind: #6ea8ff; }
-.hqc-resources .hqc-resource:nth-child(2) { --ind: #5fd39a; }
-.hqc-resources .hqc-resource:nth-child(3) { --ind: #e7c98f; }
-.hqc-resources .hqc-resource:nth-child(4) { --ind: #c79bff; }
+.hqc-resources .hqc-resource:nth-child(1) { --ind: var(--teal-light); }
+.hqc-resources .hqc-resource:nth-child(2) { --ind: var(--good-ink); }
+.hqc-resources .hqc-resource:nth-child(3) { --ind: var(--gold-light); }
+.hqc-resources .hqc-resource:nth-child(4) { --ind: var(--terracotta-light); }
 .hqc-resources .hqc-resource-link { border-top: 3px solid var(--ind, var(--line)); }
 .hqc-resources .hqc-resource small { color: var(--ind, var(--muted)); }
 .hqc-resources .hqc-resource .hq-dots i.on { background: var(--ind); }

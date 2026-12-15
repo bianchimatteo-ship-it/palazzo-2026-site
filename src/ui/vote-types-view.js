@@ -1,14 +1,14 @@
 // Sondaggi → «Per tipo di voto»: one reading for each kind of vote (politiche, europee, regionali, provinciali, comunali), each with its own numbers (src/core/vote-types.js) and
 // never the national reading dressed as a local one. Every block says what it is: REALE (a published poll or a real result), SIMULATO (the institutes of the game), STIMA (the model
 // reads a vote the institutes do not measure) or PROIEZIONE (what a count would give), and a block with no data says so instead of a zero.
-import { localShares } from '../core/world-engine.js?v=20261215-1';
-import { allocateSeats, VOTE_TYPE_ORDER, VOTE_TYPES, voteTypeModel } from '../core/vote-types.js?v=20261215-1';
-import { formatDate } from '../core/time.js?v=20261215-1';
-import { lineChart } from './charts.js?v=20261215-1';
-import { donut, rangeChart, stackedBar } from './chart-kit.js?v=20261215-1';
-import { bar, esc, kpi, num, signed } from './sections-kit.js?v=20261215-1';
-import { heatmap, regionAbbreviation } from './territory-charts.js?v=20261215-1';
-import { pollPanel } from './polls-mode.js?v=20261215-1';
+import { localShares } from '../core/world-engine.js?v=20261215-3';
+import { allocateSeats, VOTE_TYPE_ORDER, VOTE_TYPES, voteTypeModel } from '../core/vote-types.js?v=20261215-3';
+import { formatDate } from '../core/time.js?v=20261215-3';
+import { lineChart } from './charts.js?v=20261215-3';
+import { donut, rangeChart, stackedBar } from './chart-kit.js?v=20261215-3';
+import { bar, esc, kpi, num, signed } from './sections-kit.js?v=20261215-3';
+import { heatmap, regionAbbreviation } from './territory-charts.js?v=20261215-3';
+import { pollPanel } from './polls-mode.js?v=20261215-3';
 
 const TAG = Object.freeze({ reale: 'REALE', simulato: 'SIMULATO', stima: 'STIMA', proiezione: 'PROIEZIONE', utente: 'TUO' });
 const tag = kind => `<span class="obs-tag is-${esc(kind)}">${TAG[kind] ?? esc(kind)}</span>`;
@@ -51,7 +51,7 @@ function institutesBlock(model) {
 function turnoutBlock(model) {
   const voters = model.turnout.value, undecided = Math.min(model.undecided, voters), decided = Math.max(0, voters - undecided);
   const compare = Number.isFinite(model.turnout.previous) ? `<li><span>Affluenza di riferimento</span><b>${num(model.turnout.previous, 1)}%</b>${tag('reale')}</li>` : '';
-  return `<div class="vt-two">${donut([{ label: 'Voterebbe e sa chi', value: decided, color: '#6FAE8A' }, { label: 'Voterebbe ma indeciso', value: undecided, color: '#C9A24A' }, { label: 'Non voterebbe', value: model.turnout.abstention, color: '#4a5560' }], { size: 176, label: 'Partecipazione, indecisi e astensione', center: { value: `${num(voters, 0)}%`, label: 'affluenza' } })}<ul class="vt-facts"><li><span>Affluenza stimata</span><b>${num(voters, 1)}%</b>${tag(model.spec.kind === 'stima' ? 'stima' : 'simulato')}</li><li><span>Indecisi</span><b>${num(model.undecided, 0)}%</b>${tag('simulato')}</li><li><span>Astensione</span><b>${num(model.turnout.abstention, 1)}%</b></li>${compare}</ul></div><p class="poll-footnote">${esc(model.turnout.note)}</p>`;
+  return `<div class="vt-two">${donut([{ label: 'Voterebbe e sa chi', value: decided, color: '#6FAE8A' }, { label: 'Voterebbe ma indeciso', value: undecided, color: '#C4A66A' }, { label: 'Non voterebbe', value: model.turnout.abstention, color: '#4a5560' }], { size: 176, label: 'Partecipazione, indecisi e astensione', center: { value: `${num(voters, 0)}%`, label: 'affluenza' } })}<ul class="vt-facts"><li><span>Affluenza stimata</span><b>${num(voters, 1)}%</b>${tag(model.spec.kind === 'stima' ? 'stima' : 'simulato')}</li><li><span>Indecisi</span><b>${num(model.undecided, 0)}%</b>${tag('simulato')}</li><li><span>Astensione</span><b>${num(model.turnout.abstention, 1)}%</b></li>${compare}</ul></div><p class="poll-footnote">${esc(model.turnout.note)}</p>`;
 }
 
 function territoryBlock(model, state) {
@@ -82,7 +82,7 @@ function projectionBlock(model) {
     const below = p.belowThreshold?.length ? `<p class="vt-note">Sotto la soglia del ${p.threshold}%: ${p.belowThreshold.map(row => `${esc(row.short)} (${bracket(row.share)})`).join(', ')}.</p>` : '';
     return `${tag('proiezione')}${stackedBar(parts, { label: 'Seggi per forza', unit: ' seggi', height: 20 })}${premium}${below}<p class="poll-footnote"><span>${esc(p.label)}:</span> <b>${p.seats}</b> <span>${esc(model.spec.seatsLabel)}</span>. <span>È una proiezione delle intenzioni di voto con ripartizione dei resti più alti: non è un risultato e non tiene conto dei collegi uninominali.</span></p>`;
   }
-  const blocs = p.blocs.map(item => ({ label: item.label, value: item.share, color: item.bloc === 'sinistra' ? '#d0805f' : item.bloc === 'destra' ? '#4A9DB8' : item.bloc === 'player' ? '#C9A24A' : '#B9C2A0' }));
+  const blocs = p.blocs.map(item => ({ label: item.label, value: item.share, color: item.bloc === 'sinistra' ? '#B86F52' : item.bloc === 'destra' ? '#8EC3D6' : item.bloc === 'player' ? '#C4A66A' : '#B5BDA9' }));
   return `${tag('proiezione')}${stackedBar(blocs, { label: p.label, unit: '%', height: 20 })}<p class="vt-note">${esc(p.note)}</p>`;
 }
 

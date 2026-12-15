@@ -1523,8 +1523,8 @@ details.accord-panel.pm-fold { padding: 0; }
 
 /* ---------- pannelli a tendina (Finanze, Vita interna): titolo, icona e riepilogo sempre visibili ---------- */
 .fold-panel { margin: 0 0 14px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 10px; background: var(--panel, rgba(255,255,255,.03)); min-width: 0; --fold-hue: var(--party-accent, #c4a66a); }
-.fold-panel[data-tone="verde"] { --fold-hue: #5fb58a; } .fold-panel[data-tone="oro"] { --fold-hue: #c4a66a; } .fold-panel[data-tone="rosa"] { --fold-hue: #d06aa1; } .fold-panel[data-tone="azzurro"] { --fold-hue: #5b9bd5; }
-.fold-panel[data-tone="viola"] { --fold-hue: #9a85e0; } .fold-panel[data-tone="corallo"] { --fold-hue: #e0675a; } .fold-panel[data-tone="turchese"] { --fold-hue: #3db5c4; } .fold-panel[data-tone="arancio"] { --fold-hue: #ee8446; }
+.fold-panel[data-tone="verde"] { --fold-hue: #5fb58a; } .fold-panel[data-tone="oro"] { --fold-hue: #c4a66a; } .fold-panel[data-tone="rosa"] { --fold-hue: #D9A98B; } .fold-panel[data-tone="azzurro"] { --fold-hue: #8EC3D6; }
+.fold-panel[data-tone="viola"] { --fold-hue: #B8A98F; } .fold-panel[data-tone="corallo"] { --fold-hue: #D98572; } .fold-panel[data-tone="turchese"] { --fold-hue: #7FB5B0; } .fold-panel[data-tone="arancio"] { --fold-hue: #ee8446; }
 .fold-head { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 10px 14px; cursor: pointer; list-style: none; border-radius: 10px; }
 .fold-head::-webkit-details-marker { display: none; }
 .fold-head:focus-visible { outline: 2px solid var(--fold-hue); outline-offset: -2px; }
@@ -1637,9 +1637,9 @@ details.accord-panel.pm-fold { padding: 0; }
 
 /* ---------- Carriera e Agenda: un colore per famiglia (sempre accompagnato da icona e nome), priorità riconoscibili ---------- */
 :root {
-  --cat-elezioni: #e0675a; --cat-candidature: #e8a23d; --cat-partito: #d06aa1; --cat-istituzioni: #3db5c4;
+  --cat-elezioni: #e0675a; --cat-candidature: #e8a23d; --cat-partito: #D9A98B; --cat-istituzioni: #8EC3D6;
   --cat-decisioni: #9a85e0; --cat-impegni: #c4a66a; --cat-risorse: #5fb58a; --cat-tutto: #c4a66a; --cat-urgente: #ff7a6b;
-  --trk-istituzioni: #3db5c4; --trk-partito: #d06aa1; --trk-parlamento: #5b9bd5; --trk-governo: #c4a66a;
+  --trk-istituzioni: #8EC3D6; --trk-partito: #D9A98B; --trk-parlamento: #9DC3A8; --trk-governo: #c4a66a;
 }
 [data-cat] { --c: var(--cat-tutto); }
 [data-cat="elezioni"] { --c: var(--cat-elezioni); } [data-cat="candidature"] { --c: var(--cat-candidature); } [data-cat="partito"] { --c: var(--cat-partito); }

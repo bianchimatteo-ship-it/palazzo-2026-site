@@ -1,23 +1,24 @@
 // The electoral centre: next vote, calendar, context, candidacy, campaign, polls and rivals, results and history.
-import { renderProgram } from './program-view.js?v=20261215-1';
-import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261215-1';
-import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261215-1';
-import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261215-1';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261215-1';
-import { formatDate } from '../core/time.js?v=20261215-1';
-import { PROFILE_LABELS } from '../core/race-engine.js?v=20261215-1';
-import { societyMood } from '../core/society-engine.js?v=20261215-1';
-import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261215-1';
-import { politicalPhase } from './game-mode.js?v=20261215-1';
-import { lineChart, SERIES } from './charts.js?v=20261215-1';
-import { glyph } from './visuals.js?v=20261215-1';
-import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel } from './sections-kit.js?v=20261215-1';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261215-1';
-import { renderNationalView } from './national-view.js?v=20261215-1';
-import { renderQuirinale } from './presidency-view.js?v=20261215-1';
-import { renderCampaignObservatory } from './observatory-view.js?v=20261215-1';
-import { renderActionFirst } from './action-first.js?v=20261215-1';
-import { FORMS, formAllows, formOf } from '../core/game-modes.js?v=20261215-1';
+import { renderProgram } from './program-view.js?v=20261215-3';
+import { isSecretary, upcomingElections, upcomingRounds } from '../core/career-engine.js?v=20261215-3';
+import { campaignScope, campaignSummary, strategyOf } from '../core/campaign-engine.js?v=20261215-3';
+import { CAMPAIGN_PHASES, ELECTION_MODELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261215-3';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261215-3';
+import { formatDate } from '../core/time.js?v=20261215-3';
+import { PROFILE_LABELS } from '../core/race-engine.js?v=20261215-3';
+import { societyMood } from '../core/society-engine.js?v=20261215-3';
+import { candidacyAccess, renderCampaignPage } from './campaign-mode.js?v=20261215-3';
+import { politicalPhase } from './game-mode.js?v=20261215-3';
+import { lineChart, SERIES } from './charts.js?v=20261215-3';
+import { glyph } from './visuals.js?v=20261215-3';
+import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel } from './sections-kit.js?v=20261215-3';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261215-3';
+import { renderNationalView } from './national-view.js?v=20261215-3';
+import { renderQuirinale } from './presidency-view.js?v=20261215-3';
+import { renderCampaignObservatory } from './observatory-view.js?v=20261215-3';
+import { renderActionFirst } from './action-first.js?v=20261215-3';
+import { donut } from './chart-kit.js?v=20261215-3';
+import { FORMS, formAllows, formOf } from '../core/game-modes.js?v=20261215-3';
 export { renderElectionReport };
 
 export const ELECTION_TABS = Object.freeze([['panoramica', 'Panoramica'], ['nazionali', 'Nazionali'], ['quirinale', 'Quirinale'], ['candidatura', 'Candidatura'], ['campagna', 'Campagna'], ['programma', 'Programma'], ['avversari', 'Sondaggi e avversari'], ['risultati', 'Risultati'], ['storico', 'Storico']]);
@@ -319,7 +320,11 @@ function history(state) {
   const entries = [...(state.career.electionHistory ?? [])].reverse();
   const rows = entries.map(item => ({ date: esc(formatDate(item.date)), type: esc(item.electionLabel ?? item.electionType), share: pct(item.percent), position: item.position ? `${item.position}ª` : '—', outcome: `${badge(item.outcomeLabel ?? (item.personalMandate ? 'Mandato' : 'Nessun mandato'), item.personalMandate ? 'good' : 'bad')}`, expectation: item.expectation === 'sopra' ? '<span class="tone-good">sopra</span>' : item.expectation === 'sotto' ? '<span class="tone-bad">sotto</span>' : item.expectation ? 'in linea' : '—', seats: num(item.seats, 0) }));
   const wins = entries.filter(item => item.personalMandate).length;
-  return card({ kicker: 'STORICO ELETTORALE · SIMULAZIONE', title: `${entries.length} ${entries.length === 1 ? 'elezione' : 'elezioni'} · ${wins} con mandato`, body: table([['date', 'Data'], ['type', 'Elezione'], ['share', '%', 'num'], ['position', 'Pos.', 'num'], ['outcome', 'Esito'], ['expectation', 'Attese'], ['seats', 'Seggi lista', 'num']], rows, { empty: 'Nessuna elezione ancora disputata.' }) });
+  const outcomes = [{ label: 'Con mandato', value: wins, color: '#6FAE8A' }, { label: 'Senza mandato', value: entries.length - wins, color: '#B86F52' }];
+  const shares = [...entries].reverse().map(item => Number(item.percent)).filter(Number.isFinite);
+  const trend = shares.length > 1 ? lineChart({ series: [{ label: 'Quota ottenuta', color: SERIES[1], values: shares, emphasis: true }], labels: [...entries].reverse().map(item => String(item.date ?? '').slice(0, 4)), unit: '%', height: 150, ariaLabel: 'Quota ottenuta nelle elezioni' }) : '';
+  const charts = entries.length ? `<div class="pp-cols pp-history-top"><div>${card({ kicker: 'ESITI', title: 'Mandati ottenuti', body: donut(outcomes, { size: 150, thickness: 20, label: 'Elezioni con e senza mandato', center: { value: String(entries.length), label: entries.length === 1 ? 'elezione' : 'elezioni' }, unit: '' }) })}</div><div>${card({ kicker: 'ANDAMENTO · SIMULAZIONE', title: 'La tua quota nel tempo', body: trend || '<p class="quiet-copy">Il grafico compare dalla seconda elezione.</p>' })}</div></div>` : '';
+  return charts + card({ kicker: 'STORICO ELETTORALE · SIMULAZIONE', title: `${entries.length} ${entries.length === 1 ? 'elezione' : 'elezioni'} · ${wins} con mandato`, body: table([['date', 'Data'], ['type', 'Elezione'], ['share', '%', 'num'], ['position', 'Pos.', 'num'], ['outcome', 'Esito'], ['expectation', 'Attese'], ['seats', 'Seggi lista', 'num']], rows, { empty: 'Nessuna elezione ancora disputata.' }) });
 }
 
 export function renderElectionsHub(state, { parties = [], logoFor = () => null, tab = null, national = null, geography = null, nationalView = null, nationalMap = null, campaignPicks = {}, program = null, presidency = null, polls = {}, races = {} } = {}) {

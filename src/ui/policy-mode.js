@@ -1,18 +1,18 @@
 // Public policy in the interface: designing a measure, its projected bill, the Government's desk,
 // the budget law and the state of the country's policy areas, security and accounts.
-import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261215-1';
-import { createRadical, movementView, OUTCOMES, radicalView } from '../core/radical-change.js?v=20261215-1';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261215-1';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261215-1';
-import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261215-1';
-import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261215-1';
-import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261215-1';
-import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261215-1';
-import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261215-1';
-import { glyph } from './visuals.js?v=20261215-1';
-import { ring, ringRow, ringTone } from './rings.js?v=20261215-1';
-import { renderCabinetLife } from './cabinet-life-view.js?v=20261215-1';
-import { esc, stateBadge } from './charts.js?v=20261215-1';
+import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, FINANCING, GOVERNMENT_LINES, INSTRUMENT_KINDS, INTENSITY, MINISTRIES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, TERRITORIAL_TARGETS } from '../data/simulation/policy-rules.js?v=20261215-3';
+import { createRadical, movementView, OUTCOMES, radicalView } from '../core/radical-change.js?v=20261215-3';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261215-3';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261215-3';
+import { areaTable, budgetImpact, evasionReport, MARGIN_DOCS, measureDesign, normalizeBudgetPlan, projectMeasure } from '../core/society-engine.js?v=20261215-3';
+import { BUDGET_SECTORS, EU_CALLS, FISCAL_LEVERS, PROJECT_RULES, PROJECT_TYPES } from '../data/simulation/project-rules.js?v=20261215-3';
+import { callRequirement, euView, isActive, projectQuote, projectView } from '../core/project-engine.js?v=20261215-3';
+import { accordCriterion, accordKindLabel, activeMinisters, budgetReactions, groupProfile, partnerSatisfaction, stageWait } from '../core/parliament-engine.js?v=20261215-3';
+import { GOVERNMENT_CAPITAL_COSTS, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261215-3';
+import { glyph } from './visuals.js?v=20261215-3';
+import { ring, ringRow, ringTone } from './rings.js?v=20261215-3';
+import { renderCabinetLife } from './cabinet-life-view.js?v=20261215-3';
+import { esc, stateBadge } from './charts.js?v=20261215-3';
 
 const numFormats = new Map();
 const num = (value, digits = 1) => { let nf = numFormats.get(digits); if (!nf) { nf = new Intl.NumberFormat('it-IT', { maximumFractionDigits: digits }); numFormats.set(digits, nf); } return nf.format(Number(value ?? 0)); };
@@ -277,7 +277,6 @@ export function governmentGlance(state) {
   const parliament = state.parliament, government = parliament?.government;
   if (!government || !['active', 'crisis', 'awaiting-confidence'].includes(government.status)) return '';
   const premier = government.primeMinister === 'player';
-  const approval = state.world?.polls?.at(-1)?.government?.approval ?? null;
   const mood = partnerSatisfaction(parliament);
   const stability = Number(government.stability ?? 0);
   const stabilityKind = government.status === 'crisis' || stability < 35 ? 'crisi' : stability < 50 ? 'rischio' : 'stabile';
@@ -295,7 +294,6 @@ export function governmentGlance(state) {
   const cells = [
     cell('Presidenza del Consiglio', premier ? 'Sei tu' : 'Governo guidato da altri', side ? stateBadge(side[0], side[1]) : stateBadge('solida', premier ? 'guida il governo' : 'osservi dall’esterno')),
     cell('Stabilità', `${num(stability, 0)}<i>/100</i>`, stateBadge(stabilityKind, stabilityKind === 'crisi' ? 'in crisi' : stabilityKind === 'rischio' ? 'a rischio' : 'stabile'), bar(stability, stabilityKind === 'crisi' ? 'bad' : stabilityKind === 'rischio' ? 'warn' : 'good')),
-    approval === null ? '' : cell('Gradimento nei sondaggi', `${String(approval).replace('.', ',')}%`, '', bar(approval, approval < 35 ? 'bad' : approval < 45 ? 'warn' : 'good')),
     mood === null || mood === undefined ? '' : cell('Maggioranza', `${num(mood, 0)}<i>/100</i>`, stateBadge(satisfactionKind(mood), `alleati ${satisfactionWord(mood)}`), bar(mood, mood < 35 ? 'bad' : mood < 50 ? 'warn' : 'good')),
     commitments.length ? cell('Accordo di coalizione', `${count('mantenuto')} mantenuti · ${count('aperto')} aperti`, late ? stateBadge('rischio', `${late} in ritardo o traditi`) : stateBadge('stabile', 'nessun ritardo'), bar(count('mantenuto') / commitments.length * 100, late ? 'warn' : 'good')) : '',
     cell('Agenda', government.program?.line ? esc(GOVERNMENT_LINES[government.program.line]?.label ?? '—') : premier ? 'da definire' : '—', premier && !government.program ? stateBadge('rischio', 'fissa il programma') : ''),
