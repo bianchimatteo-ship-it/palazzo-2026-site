@@ -271,6 +271,17 @@ assert.ok(store.getState().society.media.coverage.some(item => /dissidenti|espul
 store.getState().game.party.org.treasury.balance = 50000;
 await click({ secretary: 'investment', secretaryValue: 'scuola-politica' });
 assert.ok(store.getState().game.party.org.investments.some(item => item.id === 'scuola-politica'), 'Investimento del partito avviato');
+// the rest of the secretary's controls: programme, communication style, and the agenda / register of the decisions
+{
+  const desk = await goto('partito');
+  for (const text of ['data-secretary-agenda', 'Puoi decidere ora', 'Registro delle decisioni', 'data-remember="segreteria-organi"', 'data-remember="segreteria-programma"', 'data-remember="segreteria-investimenti"']) assert.ok(desk.includes(text), `Segreteria: manca ${text}`);
+  assert.ok(/Linea politica<\/strong><small>decisa alla settimana/.test(desk), 'Il registro mostra la linea cambiata');
+  store.setPartyProgram(['lavoro', 'sanita']);
+  assert.deepEqual([...store.getState().game.party.program.areas].sort(), ['lavoro', 'sanita'], 'Il programma del partito si approva');
+  assert.throws(() => store.setPartyProgram(['economia', 'ambiente']), /settiman/, 'Il programma ha un intervallo minimo, spiegato');
+  const style = Object.keys((await import('../src/data/simulation/career-rules.js')).COMMUNICATION_STYLES ?? {}).find(id => id !== store.getState().game.party.communication);
+  if (style) { store.setCommunication(style); assert.equal(store.getState().game.party.communication, style, 'Lo stile di comunicazione cambia'); }
+}
 store.advance(7);
 
 // ---------- 5. Prime Minister: a different phase of the career, powers through Government and Parliament ----------

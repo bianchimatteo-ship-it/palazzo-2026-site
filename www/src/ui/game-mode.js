@@ -1,45 +1,45 @@
-import { renderConsequencesSummary } from './civic-view.js?v=20261216-3';
-import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261216-3';
-import { renderPowerHome } from './power-home.js?v=20261216-3';
-import { ringRow, ringTone } from './rings.js?v=20261216-3';
-import { invitedShows } from '../core/scene-engine.js?v=20261216-3';
-import { voteCatalog } from '../core/vote-engine.js?v=20261216-3';
-import { openVotesOf } from '../core/lawmaking-engine.js?v=20261216-3';
-import { floorBand } from './floor-view.js?v=20261216-3';
-import { endedHeadline } from './hall-view.js?v=20261216-3';
-import { activityFor, activityForMyRole, activityProblem, activityRelevant, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261216-3';
-import { playerRoles } from '../core/roles.js?v=20261216-3';
-import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261216-3';
-import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261216-3';
-import { AREA_BY_ID, AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261216-3';
-import { memoryBalance, MEMORY_KINDS } from '../core/career-engine.js?v=20261216-3';
-import { careerLevelLabel } from '../data/regions.js?v=20261216-3';
-import { advanceDays, formatDate } from '../core/time.js?v=20261216-3';
-import { renderBarometerPanel } from './polls-mode.js?v=20261216-3';
-import { PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261216-3';
-import { politicalCrisis } from '../core/presidency-engine.js?v=20261216-3';
-import { candidacyAccess } from './campaign-mode.js?v=20261216-3';
-import { artTile, CATEGORY_VISUALS, EVENT_ICONS, glyph, officeIcon } from './visuals.js?v=20261216-3';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261216-3';
-import { societyMood } from '../core/society-engine.js?v=20261216-3';
-import { financeOutlook } from '../core/finance-engine.js?v=20261216-3';
-import { isPartyLeader, organOf } from '../core/organization-engine.js?v=20261216-3';
-import { renderCountryCard, renderTerritoryCard } from './society-mode.js?v=20261216-3';
-import { activeInstitutions, institutionLabel } from './local-mode.js?v=20261216-3';
-import { renderFinanceCard } from './finance-mode.js?v=20261216-3';
-import { renderStaffBand } from './staff-view.js?v=20261216-3';
-import { planAddButton } from './plan-view.js?v=20261216-3';
-import { renderContactsPanel, renderPartyCard } from './organization-mode.js?v=20261216-3';
-import { stateBadge, statusChip } from './charts.js?v=20261216-3';
-import { articleHtml, newsMedia, renderNewsroomTabs } from './news-view.js?v=20261216-3';
-import { relevantArticles } from '../core/news-engine.js?v=20261216-3';
-import { identityMark, kindChip } from './party-identity.js?v=20261216-3';
-import { illustration } from './illustrations.js?v=20261216-3';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261216-3';
-import { avatarOf } from '../core/avatar.js?v=20261216-3';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261216-3';
-import { regionPriorities } from '../core/society-engine.js?v=20261216-3';
-import { fundsOffer } from './funds-ad.js?v=20261216-3';
+import { renderConsequencesSummary } from './civic-view.js?v=20261216-4';
+import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261216-4';
+import { renderPowerHome } from './power-home.js?v=20261216-4';
+import { ringRow, ringTone } from './rings.js?v=20261216-4';
+import { invitedShows } from '../core/scene-engine.js?v=20261216-4';
+import { voteCatalog } from '../core/vote-engine.js?v=20261216-4';
+import { openVotesOf } from '../core/lawmaking-engine.js?v=20261216-4';
+import { floorBand } from './floor-view.js?v=20261216-4';
+import { endedHeadline } from './hall-view.js?v=20261216-4';
+import { activityFor, activityForMyRole, activityProblem, activityRelevant, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261216-4';
+import { playerRoles } from '../core/roles.js?v=20261216-4';
+import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261216-4';
+import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261216-4';
+import { AREA_BY_ID, AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261216-4';
+import { memoryBalance, MEMORY_KINDS } from '../core/career-engine.js?v=20261216-4';
+import { careerLevelLabel } from '../data/regions.js?v=20261216-4';
+import { advanceDays, formatDate } from '../core/time.js?v=20261216-4';
+import { renderBarometerPanel } from './polls-mode.js?v=20261216-4';
+import { PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261216-4';
+import { politicalCrisis } from '../core/presidency-engine.js?v=20261216-4';
+import { candidacyAccess } from './campaign-mode.js?v=20261216-4';
+import { artTile, CATEGORY_VISUALS, EVENT_ICONS, glyph, officeIcon } from './visuals.js?v=20261216-4';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261216-4';
+import { societyMood } from '../core/society-engine.js?v=20261216-4';
+import { financeOutlook } from '../core/finance-engine.js?v=20261216-4';
+import { isPartyLeader, organOf } from '../core/organization-engine.js?v=20261216-4';
+import { renderCountryCard, renderTerritoryCard } from './society-mode.js?v=20261216-4';
+import { activeInstitutions, institutionLabel } from './local-mode.js?v=20261216-4';
+import { renderFinanceCard } from './finance-mode.js?v=20261216-4';
+import { renderStaffBand } from './staff-view.js?v=20261216-4';
+import { planAddButton } from './plan-view.js?v=20261216-4';
+import { renderContactsPanel, renderPartyCard } from './organization-mode.js?v=20261216-4';
+import { stateBadge, statusChip } from './charts.js?v=20261216-4';
+import { articleHtml, newsMedia, renderNewsroomTabs } from './news-view.js?v=20261216-4';
+import { relevantArticles } from '../core/news-engine.js?v=20261216-4';
+import { identityMark, kindChip } from './party-identity.js?v=20261216-4';
+import { illustration } from './illustrations.js?v=20261216-4';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261216-4';
+import { avatarOf } from '../core/avatar.js?v=20261216-4';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261216-4';
+import { regionPriorities } from '../core/society-engine.js?v=20261216-4';
+import { fundsOffer } from './funds-ad.js?v=20261216-4';
 
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -352,10 +352,11 @@ function activityAim(activity) {
   if (e.stats?.influence || e.stats?.reputation || e.government || e.standing || e.regime) aims.add('potere');
   return [...aims];
 }
-function activityFilterBar(state) {
+function activityFilterBar(state, groups = []) {
   const f = state.ui?.activityFilter ?? {};
-  const chip = (kind, id, label, on) => `<button type="button" class="pp-chip${on ? ' is-on' : ''}" data-activity-filter="${kind}|${id}" aria-pressed="${on ? 'true' : 'false'}">${esc(label)}</button>`;
-  return `<div class="hq-filters" role="group" aria-label="Filtri delle attività"><span class="hq-filter-label">Mostra</span>${chip('avail', 'now', 'Disponibili ora', f.avail === 'now')}${chip('role', 'mine', 'Del mio incarico', f.role === 'mine')}<span class="hq-filter-label">Obiettivo</span>${ACTIVITY_AIMS.map(([id, label]) => chip('aim', id, label, f.aim === id)).join('')}${f.avail || f.role || f.aim ? '<button type="button" class="text-link" data-activity-filter="reset|all">Azzera i filtri</button>' : ''}</div>`;
+  const sel = (kind, label, options, value) => `<label class="hq-select"><span>${esc(label)}</span><select data-activity-filter-select="${kind}" aria-label="${esc(label)}">${options.map(([id, text]) => `<option value="${esc(id)}"${(value ?? '') === id ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+  const categories = [['', 'Tutte le categorie'], ...Object.entries(ACTIVITY_CATEGORIES)];
+  return `<div class="hq-filters" role="group" aria-label="Filtri delle attività">${sel('avail', 'Mostra', [['', 'Tutte'], ['now', 'Disponibili ora']], f.avail)}${sel('role', 'Incarico', [['', 'Tutti'], ['mine', 'Del mio incarico']], f.role)}${sel('aim', 'Obiettivo', [['', 'Qualsiasi'], ...ACTIVITY_AIMS], f.aim)}${sel('cat', 'Categoria', categories, f.cat)}${f.avail || f.role || f.aim || f.cat ? '<button type="button" class="text-link" data-activity-filter="reset|all">Azzera i filtri</button>' : ''}</div>`;
 }
 // What each group of weekly activities is for, in one line, and the figures that tell the player what to expect from it before opening it (computed from the real catalog: how many, the days and the money they ask, the risks).
 const CATEGORY_BRIEF = Object.freeze({
@@ -383,6 +384,69 @@ function activityScore(activity) {
   const gain = leafSum(activity.effects), cost = activity.cost ?? {};
   return gain - (activity.risk?.chance ?? 0) * 3 - (cost.ap ?? 0) * 0.4 - (cost.funds ?? 0) / 2000 - (cost.capital ?? 0) * 0.8 - (cost.treasury ?? 0) / 2000;
 }
+// Recommendations: what the player needs now (low stats, an election coming, empty cash, a divided party, a hostile press, an open problem in the region, the next goal), against what each
+// activity changes, what it costs in days/money/capital, its risk and how often it was already done this week. Returns the best few with one sentence on why.
+const NEED_TEXT = Object.freeze({
+  consenso: 'Il consenso è la tua priorità', elezioni: 'Si avvicina il voto', risorse: 'La cassa è bassa', partito: 'Il partito ha bisogno di attenzione', territorio: 'Il territorio chiede presenza',
+  potere: 'Serve più peso nelle istituzioni', media: 'La stampa è ostile'
+});
+function needsOf(state, gc) {
+  const game = state.game, stats = gc.stats ?? {}, needs = {}, why = {};
+  const bump = (key, value, text) => { if (value > (needs[key] ?? 0)) { needs[key] = value; why[key] = text; } };
+  const low = (value, text, key) => { if (Number.isFinite(value) && value < 55) bump(key, (55 - value) / 25, text); };
+  low(stats.popularity, `Popolarità a ${num(stats.popularity ?? 0, 0)}`, 'consenso');
+  low(stats.notoriety, `Notorietà a ${num(stats.notoriety ?? 0, 0)}`, 'consenso');
+  low(stats.influence, `Influenza a ${num(stats.influence ?? 0, 0)}`, 'potere');
+  low(stats.reputation, `Reputazione a ${num(stats.reputation ?? 0, 0)}`, 'potere');
+  const election = upcomingElections(game).find(item => item.status === 'open' || item.status === 'running' || (item.status === 'upcoming' && weeksUntil(state.clock.currentDate, item.windowOpensAt) <= 8));
+  if (election) { const wk = election.status === 'upcoming' ? weeksUntil(state.clock.currentDate, election.windowOpensAt) : 0; bump('elezioni', 1.2 - wk * 0.05, election.status === 'upcoming' ? `${election.label} tra ${wk} settimane` : `${election.label}: candidature aperte`); }
+  const funds = game.resources?.funds ?? 0;
+  if (funds < 4000) bump('risorse', (4000 - funds) / 4000 + .3, `Cassa a ${euro(funds)}`);
+  const party = game.party;
+  if (party?.affiliation === 'member' && party.support < 50) bump('partito', (50 - party.support) / 25 + .2, `Sostegno interno a ${num(party.support, 0)}`);
+  if (party?.org && party.org.cohesion < 50) bump('partito', (50 - party.org.cohesion) / 25 + .2, `Coesione del partito a ${num(party.org.cohesion, 0)}`);
+  const congress = party?.org && !party.org.founder ? party.org.congress.nextWeek - game.week.index : null;
+  if (congress !== null && congress >= 0 && congress <= 6) bump('partito', 1, `Congresso tra ${congress} settimane`);
+  if ((state.society?.media?.sentiment ?? 0) < -10) bump('media', .9, 'La stampa ti è ostile');
+  const region = game.place?.region;
+  if (state.society?.issues?.some(item => item.region === region)) bump('territorio', .8, `Problema aperto in ${region}`);
+  if (state.parliament?.player && (state.parliament.laws ?? []).some(item => !['approved', 'rejected', 'lapsed'].includes(item.stage))) bump('potere', .6, 'Una legge è in Aula');
+  return { needs, why };
+}
+function activityNeedKeys(activity) {
+  const keys = new Set(activityAim(activity));
+  if (activity.category === 'media') keys.add('media'), keys.add('consenso');
+  if (activity.category === 'elezioni') keys.add('elezioni');
+  if (activity.category === 'risorse') keys.add('risorse');
+  if (activity.category === 'partito') keys.add('partito');
+  if (activity.category === 'territorio') keys.add('territorio');
+  if (activity.category === 'parlamento') keys.add('potere');
+  return [...keys];
+}
+function recommend(state, gc, pool, limit = 4) {
+  const game = state.game, ap = game.week?.ap ?? 0, { needs, why } = needsOf(state, gc);
+  const funds = game.resources?.funds ?? 0;
+  const scored = pool.map(entry => {
+    const activity = entry.activity, cost = activity.cost ?? {};
+    if ((cost.ap ?? 0) > ap) return null;
+    const keys = activityNeedKeys(activity);
+    let fit = 0, topKey = null;
+    for (const key of keys) { const need = needs[key] ?? 0; if (need > fit) { fit = need; topKey = key; } }
+    const gain = Math.min(6, Math.max(0, leafSum(activity.effects)));
+    const used = game.week?.activityUses?.[activity.id] ?? 0;
+    const affordable = (cost.funds ?? 0) <= Math.max(0, funds) ? 0 : 1;
+    const score = (fit * 6 + 0.35 * gain) - (activity.risk?.chance ?? 0) * 3 - (cost.ap ?? 0) * 0.35 - (cost.funds ?? 0) / 3000 - (cost.capital ?? 0) * 0.6 - used * 3 - affordable * 4 + (activity.later ? 0.2 : 0);
+    const reason = topKey ? `${why[topKey] ?? NEED_TEXT[topKey]}: ci lavora direttamente.` : `Rende bene con ${cost.ap ?? 0} ${(cost.ap ?? 0) === 1 ? 'giorno' : 'giorni'}${activity.risk ? ' e un rischio contenuto' : ' e senza rischi rilevanti'}.`;
+    return { ...entry, score, reason, topKey };
+  }).filter(Boolean).sort((a, b) => b.score - a.score || a.activity.label.localeCompare(b.activity.label, 'it'));
+  // one per need at first, so the four suggestions do not all say the same thing
+  const out = [], seen = new Set();
+  for (const item of scored) { if (out.length >= limit) break; const key = item.topKey ?? item.activity.category; if (seen.has(key)) continue; seen.add(key); out.push(item); }
+  for (const item of scored) { if (out.length >= limit) break; if (!out.includes(item)) out.push(item); }
+  return out;
+}
+const AIM_ICONS = Object.freeze({ consenso: 'users', partito: 'flag', territorio: 'pin', potere: 'dome' });
+const activityIcon = activity => AIM_ICONS[activityAim(activity)[0]] && activity.category !== 'media' && activity.category !== 'risorse' ? AIM_ICONS[activityAim(activity)[0]] : (CATEGORY_VISUALS[activity.category]?.icon ?? 'target');
 function planner(state, gc, { openLimit = Infinity } = {}) {
   if (state.game?.flags?.president) return presidentPlanner(state);
   const { ctx, env } = gc;
@@ -400,30 +464,35 @@ function planner(state, gc, { openLimit = Infinity } = {}) {
     segment: SEGMENTS.map(segment => [segment.id, `${segment.label} · soddisfazione ${num(state.society?.segments.find(item => item.id === segment.id)?.satisfaction ?? 50, 0)}`])
   };
   let opened = 0;
-  const pool = [];
-  const groups = Object.entries(ACTIVITY_CATEGORIES).map(([category, label]) => {
+  let pool = [];
+  const buildGroups = exclude => { opened = 0; if (!exclude) pool = []; return Object.entries(ACTIVITY_CATEGORIES).filter(([category]) => !(state.ui?.activityFilter?.cat) || state.ui.activityFilter.cat === category).map(([category, label]) => {
     // The activities of the local offices appear only to those who hold one (the others would see a long list of blocked ones).
     const filters = state.ui?.activityFilter ?? {};
     const entries = WEEKLY_ACTIVITIES.filter(activity => activity.category === category && activityRelevant(activity, sitOf(gc)) && !(activity.local && activityProblem(ctx, env, activity, sitOf(gc))) && (!filters.role || activityForMyRole(activity, sitOf(gc))) && (!filters.aim || activityAim(activity).includes(filters.aim))).map(base => {
       const activity = activityFor(base, ctx.game);
       const problem = activityProblem(ctx, env, activity, sitOf(gc));
       const target = activity.target && targets[activity.target]?.length ? `<select data-activity-target="${esc(activity.id)}" aria-label="Destinatario">${targets[activity.target].map(([id, text]) => `<option value="${esc(id)}">${esc(text)}</option>`).join('')}</select>` : '';
-      return { problem, activity, html: `<div class="hq-activity ${problem ? 'is-blocked' : ''}"><div class="hq-activity-copy"><strong>${esc(activity.label)}</strong><small>${esc(activity.detail)}</small><span><b>Effetti</b> ${esc(describeEffects(activity.effects) || 'vedi descrizione')}</span>${activity.requiresLabel ? `<span class="hq-req"><b>Serve</b> ${esc(activity.requiresLabel)}${activity.weekly === 1 ? ' Una volta a settimana.' : ''}</span>` : activity.weekly === 1 ? '<span class="hq-req"><b>Serve</b> Una volta a settimana.</span>' : ''}${activity.risk || activity.later ? `<span class="hq-risk"><b>Rischio</b> ${activity.risk ? `${Math.round(activity.risk.chance * 100)}%: ${esc(activity.risk.label.toLowerCase())}` : ''}${activity.later ? `${activity.risk ? ' · ' : ''}${esc((activity.later.hint ?? activity.later.label ?? 'conseguenze in arrivo').toLowerCase())}` : ''}</span>` : ''}</div><div class="hq-cost">${costChips(activity.cost)}</div><div class="hq-activity-action">${target}${activity.scene ? `<button class="primary-button${activity.scene === 'attivita' ? ' scene-take' : ''}" data-scene-start-kind="${esc(activity.scene)}"${activity.scene === 'attivita' ? ` data-scene-activity="${esc(activity.id)}"` : ''} ${problem ? 'disabled' : ''}>${esc(activity.button)}</button>` : ''}<button class="secondary-button" data-game-activity="${esc(activity.id)}" ${problem ? 'disabled' : ''}${activity.scene ? ' data-quick-scene' : ''}>${activity.scene ? esc(activity.quickButton) : 'Fai'}</button>${problem ? '' : planAddButton({ kind: 'activity', id: activity.id })}${problem ? `<em>${esc(problem)}</em>` : ''}</div></div>` };
+      const detailBlock = `<details class="hq-more"><summary>Dettagli</summary><small>${esc(activity.detail)}</small><span><b>Effetti</b> ${esc(describeEffects(activity.effects) || 'vedi descrizione')}</span>${activity.requiresLabel ? `<span class="hq-req"><b>Serve</b> ${esc(activity.requiresLabel)}${activity.weekly === 1 ? ' Una volta a settimana.' : ''}</span>` : activity.weekly === 1 ? '<span class="hq-req"><b>Serve</b> Una volta a settimana.</span>' : ''}${activity.risk || activity.later ? `<span class="hq-risk"><b>Rischio</b> ${activity.risk ? `${Math.round(activity.risk.chance * 100)}%: ${esc(activity.risk.label.toLowerCase())}` : ''}${activity.later ? `${activity.risk ? ' · ' : ''}${esc((activity.later.hint ?? activity.later.label ?? 'conseguenze in arrivo').toLowerCase())}` : ''}</span>` : ''}</details>`;
+      const effectLine = esc((describeEffects(activity.effects) || '').split(' · ').slice(0, 2).join(' · '));
+      const riskChip = activity.risk ? `<i class="hq-chip-risk" title="Rischio ${Math.round(activity.risk.chance * 100)}%">${glyph('alert', 12)} ${Math.round(activity.risk.chance * 100)}%</i>` : '';
+      return { problem, activity, html: `<div class="hq-activity ${problem ? 'is-blocked' : ''}" data-activity-row="${esc(activity.id)}"><div class="hq-activity-copy"><strong><span class="hq-act-icon" aria-hidden="true">${glyph(activityIcon(activity), 15)}</span>${esc(activity.label)}</strong>${effectLine ? `<small class="hq-effect-line">${effectLine}</small>` : ''}${detailBlock}</div><div class="hq-cost">${costChips(activity.cost)}${riskChip}</div><div class="hq-activity-action">${target}${activity.scene ? `<button class="primary-button${activity.scene === 'attivita' ? ' scene-take' : ''}" data-scene-start-kind="${esc(activity.scene)}"${activity.scene === 'attivita' ? ` data-scene-activity="${esc(activity.id)}"` : ''} ${problem ? 'disabled' : ''}>${esc(activity.button)}</button>` : ''}<button class="secondary-button" data-game-activity="${esc(activity.id)}" ${problem ? 'disabled' : ''}${activity.scene ? ' data-quick-scene' : ''}>${activity.scene ? esc(activity.quickButton) : 'Fai'}</button>${problem ? '' : planAddButton({ kind: 'activity', id: activity.id })}${problem ? `<em>${esc(problem)}</em>` : ''}</div></div>` };
     });
     // The ones that can be done now come first; the others, with what they ask for, are folded under them (they stay one tap away: they say what to become or wait for).
-    pool.push(...entries.filter(entry => !entry.problem));
-    const open = entries.filter(entry => !entry.problem).map(entry => entry.html).join('');
+    if (!exclude) pool.push(...entries.filter(entry => !entry.problem));
+    const open = entries.filter(entry => !entry.problem && !exclude?.has(entry.activity.id)).map(entry => entry.html).join('');
     const closed = filters.avail === 'now' ? [] : entries.filter(entry => entry.problem);
     const rows = `${category === 'risorse' ? fundsOffer('attivita') : ''}${open || '<p class="quiet-copy hq-none">Nessuna attività disponibile in questa categoria adesso.</p>'}${closed.length ? `<details class="hq-blocked" data-remember="attivita-bloccate-${category}"><summary>${glyph('clock', 14)} Non disponibili ora (${closed.length}) <small>servono un ruolo, una finestra o altri giorni</small></summary>${closed.map(entry => entry.html).join('')}</details>` : ''}`;
     const visual = CATEGORY_VISUALS[category];
     return `<details class="hq-category" data-remember="attivita-${category}" style="--cat:${visual.color}" ${(['territorio', 'media', 'partito'].includes(category) || (category === 'parlamento' && gc.sit.seat) || (category === 'elezioni' && game.elections.some(item => item.status === 'open'))) && opened++ < openLimit ? 'open' : ''}><summary><span class="cat-icon">${glyph(visual.icon, 16)}</span><span class="cat-name"><strong>${esc(label)}</strong><em>${esc(CATEGORY_BRIEF[category]?.short ?? '')}</em></span><small>${WEEKLY_ACTIVITIES.filter(activity => activity.category === category && !activityProblem(ctx, env, activity, sitOf(gc))).length} disponibili su ${WEEKLY_ACTIVITIES.filter(activity => activity.category === category).length}</small></summary>${categoryBrief(category)}${rows}</details>`;
-  }).join('');
+  }).join(''); };
+  let groups = buildGroups(null);
   const campaignNote = state.campaign?.status === 'active' ? '<div class="hq-note">Sei in campagna elettorale: le attività sul territorio e sui media si decidono nella sezione Elezioni. Parlamento e decisioni restano disponibili.</div>' : '';
   // On the Home the player sees the few activities that serve him best now (scored from what they change, what they cost and their risk) and the whole catalog one tap away; elsewhere the catalog is open as before.
   if (Number.isFinite(openLimit)) {
-    const recommended = [...pool].map(entry => ({ ...entry, score: activityScore(entry.activity) })).sort((a, b) => b.score - a.score || a.activity.label.localeCompare(b.activity.label, 'it')).slice(0, 4);
+    const recommended = recommend(state, gc, pool);
+    groups = buildGroups(new Set(recommended.map(entry => entry.activity.id)));
     const total = WEEKLY_ACTIVITIES.length;
-    return `${campaignNote}<section class="hq-recommended" data-hq-recommended aria-label="Attività consigliate"><div class="hq-reco-head"><strong>Consigliate adesso</strong><small>le ${recommended.length} che rendono di più con i giorni che hai</small></div>${recommended.map(entry => entry.html).join('') || '<p class="quiet-copy">Nessuna attività disponibile adesso: apri il catalogo per vedere cosa serve.</p>'}</section>
+    return `${campaignNote}<section class="hq-recommended" data-hq-recommended aria-label="Attività consigliate"><div class="hq-reco-head"><strong>Consigliate adesso</strong><small>scelte in base a indicatori, ruolo, elezioni, cassa e giorni che hai</small></div>${recommended.map(entry => entry.html.replace('<div class="hq-activity-copy">', `<div class="hq-activity-copy"><span class="hq-reason">${glyph('target', 12)} ${esc(entry.reason)}</span>`)).join('') || '<p class="quiet-copy">Nessuna attività disponibile adesso: apri il catalogo per vedere cosa serve.</p>'}</section>
       <details class="hq-full-catalog" data-remember="catalogo-attivita"><summary><span>Catalogo completo delle attività</span><small>${total} attività in ${Object.keys(ACTIVITY_CATEGORIES).length} categorie</small></summary>${activityFilterBar(state)}<div class="hq-planner">${groups}</div></details>`;
   }
   return `${campaignNote}${activityFilterBar(state)}<div class="hq-planner">${groups}</div>`;
@@ -872,12 +941,21 @@ function secretaryPanel(state) {
     return `<div class="secretary-investment"><div><strong>${esc(item.label)}</strong><small>${esc(item.effect)}</small><small class="invest-note">${esc(meta)}</small></div>${active ? `<span class="hq-tag">IN CORSO${entry?.untilWeek ? ` · fino alla ${entry.untilWeek}` : ''}</span>` : button(`data-secretary="investment" data-secretary-value="${esc(item.id)}"`, `${euro(item.cost)} dalla tesoreria`, missing || costProblem(game, { treasury: item.cost }))}</div>`;
   }).join('');
   const congressIn = org && !org.founder ? org.congress.nextWeek - week : null;
+  // what can be decided now, what is waiting, and the register of the decisions already taken (the same cooldowns the store checks)
+  const DECISIONS = [['line', 'Linea politica', 8], ['organs', 'Organi e incarichi', 8], ['candidacy', 'Regola delle candidature', 12], ['discipline', 'Disciplina dei parlamentari', 6], ['expel', 'Espulsione dei dissidenti', 16], ['program', 'Programma del partito', 12], ['communication', 'Comunicazione', 6]];
+  const readyNow = DECISIONS.filter(([key, , weeksNeeded]) => !wait(key, weeksNeeded));
+  const waiting = DECISIONS.filter(([key, , weeksNeeded]) => wait(key, weeksNeeded));
+  const taken = DECISIONS.filter(([key]) => party.decisions?.[key] !== undefined).sort((x, y) => party.decisions[y[0]] - party.decisions[x[0]]);
+  const agenda = `<div class="secretary-agenda" data-secretary-agenda><div><span class="pp-label">Puoi decidere ora</span><div class="hq-chips">${readyNow.length ? readyNow.map(([, label]) => `<span class="hq-tag">${esc(label)}</span>`).join('') : '<small>Nessuna decisione strategica disponibile: sono tutte in attesa.</small>'}</div></div>${waiting.length ? `<div><span class="pp-label">In attesa</span><div class="hq-chips">${waiting.map(([key, label, weeksNeeded]) => `<span class="hq-chip" title="${esc(wait(key, weeksNeeded))}">${esc(label)} · ${esc(wait(key, weeksNeeded))}</span>`).join('')}</div></div>` : ''}</div>`;
+  const register = `<details class="pp-fold secretary-register" data-remember="segreteria-registro"><summary>Registro delle decisioni (${taken.length})</summary>${taken.length ? `<ul class="secretary-history">${taken.map(([key, label, weeksNeeded]) => `<li><span><strong>${esc(label)}</strong><small>decisa alla settimana ${party.decisions[key]}</small></span><em>${wait(key, weeksNeeded) ? esc(wait(key, weeksNeeded)) : 'di nuovo possibile'}</em></li>`).join('')}</ul>` : '<p class="parliament-note">Nessuna decisione presa finora in questa legislatura di partito.</p>'}</details>`;
+  const fold = (id, title, hint, inner) => `<details class="pp-fold secretary-fold" data-remember="segreteria-${id}" open><summary>${title}<small>${hint}</small></summary>${inner}</details>`;
   return `<section class="party-position secretary-desk"><div class="home-section-heading"><div><span class="section-kicker">SEGRETERIA NAZIONALE · SIMULAZIONE</span><h2>Le decisioni del segretario</h2></div><span class="hq-tag">${esc(party.rankTitle)}</span></div>
     <p class="parliament-note">Ogni scelta costa giorni, capitale politico o fondi, cambia i rapporti con le aree interne e si ripercuote su sondaggi, iscritti e coesione. Le decisioni strategiche hanno un intervallo minimo prima di poter essere cambiate.</p>
     ${secBand('riepilogo', '1', 'Riepilogo', 'lo stato del partito prima di decidere')}${ringRow([Number.isFinite(party.support) ? { value: party.support, label: 'Sostegno', sub: 'interno', tone: ringTone(party.support) } : null, org && Number.isFinite(org.cohesion) ? { value: org.cohesion, label: 'Coesione', tone: ringTone(org.cohesion, { good: 65, bad: 45 }) } : null, org && Number.isFinite(org.discipline) ? { value: org.discipline, label: 'Disciplina', tone: ringTone(org.discipline, { good: 60, bad: 35 }) } : null, { value: Math.min(100, Math.max(0, Number(game.resources?.politicalCapital ?? 0))), label: 'Capitale', sub: 'politico', display: String(Math.round(game.resources?.politicalCapital ?? 0)), tone: ringTone(Math.min(100, game.resources?.politicalCapital ?? 0), { good: 40, bad: 10 }) }], { label: 'Stato del partito' })}
+    ${agenda}
     ${secBand('strategia', '2', 'Linea politica', 'la decisione strategica: come ti leggono gli altri partiti')}
     <div class="secretary-block"><h3>${glyph('route', 16)} Linea politica</h3><small>1 giorno · 3 capitale · ogni 8 settimane. Gli altri partiti la leggono come la tua strategia; ogni area interna ne preferisce una.</small><div class="line-options">${lines}</div>${wait('line', 8) ? `<em class="decision-block">Linea cambiata di recente: ${esc(wait('line', 8))}</em>` : ''}</div>
-    ${secBand('organi', '3', 'Organi, candidature e disciplina', 'chi guida, chi si candida, quanto è compatto il gruppo')}
+    ${fold('organi', 'Organi, candidature e disciplina', 'chi guida, chi si candida, quanto è compatto il gruppo', `
     <div class="secretary-grid">
       <div class="secretary-block"><h3>${glyph('crown', 16)} Organi e incarichi</h3><small>La scelta indica la guida, ma i portafogli vengono distribuiti considerando peso, lealtà, memoria e richieste delle correnti. 1 giorno · 2 capitale · ogni 8 settimane.</small><div class="secretary-row"><select data-secretary-select="organs">${organs}</select>${button('data-secretary="organs"', 'Assegna', block({ ap: 1, capital: 2 }, 'organs', 8))}</div>${org.currentPortfolios ? `<small>Portafogli: ${Object.entries(org.currentPortfolios.portfolios ?? {}).map(([role, id]) => `${esc(role)} → ${esc(party.currents.find(item => item.id === id)?.label ?? id)}`).join(' · ')}</small>` : ''}</div>
       <div class="secretary-block"><h3>${glyph('ballot', 16)} Candidature</h3><small>${esc(CANDIDACY_RULES[rule].detail)} 2 capitale · ogni 12 settimane.</small><div class="secretary-row"><select data-secretary-select="candidacy">${rules}</select>${button('data-secretary="candidacy"', 'Applica', block({ capital: 2 }, 'candidacy', 12))}</div></div>
@@ -885,15 +963,17 @@ function secretaryPanel(state) {
       <div class="secretary-block"><h3>${glyph('split', 16)} Dissidenti</h3><small>Coesione +10, ma il 2% degli iscritti se ne va, l’area rivale ti è ostile e la stampa ne parla. 4 capitale · ogni 16 settimane.</small>${button('data-secretary="expel"', 'Espelli i dissidenti', block({ capital: 4 }, 'expel', 16))}</div>
       ${congressIn !== null ? `<div class="secretary-block"><h3>${glyph('users', 16)} Congresso</h3><small>Prossimo congresso tra ${weeks(Math.max(0, congressIn))}. Anticiparlo mette subito la tua segreteria al voto degli iscritti. 4 capitale.</small>${button('data-secretary="congress"', 'Convoca un congresso anticipato', congressIn <= 2 ? 'Il congresso è già alle porte' : costProblem(game, { capital: 4 }))}</div>` : ''}
     </div>
-    ${secBand('programma', '4', 'Programma e comunicazione', 'che cosa propone il partito e come lo racconta')}
+    `)}
+    ${fold('programma', 'Programma e comunicazione', 'che cosa propone il partito e come lo racconta', `
     <div class="secretary-grid">
       <form class="secretary-block" data-party-program-form><h3>${glyph('target', 16)} Programma del partito</h3><small>Fino a quattro priorità. Ogni area interna le confronta con i suoi temi (${party.currents.map(current => `${esc(current.label)}: ${(CURRENT_AREAS[current.id] ?? []).map(id => esc(AREA_BY_ID[id]?.label.toLowerCase())).join(', ')}`).join(' · ')}). Governare sui temi del programma tiene unito il partito. 1 giorno · 2 capitale · ogni 12 settimane.</small>
         <div class="program-options">${POLICY_AREAS.map(item => `<label class="agenda-option"><input type="checkbox" name="program" value="${item.id}" ${party.program?.areas?.includes(item.id) ? 'checked' : ''} /><span>${esc(item.label)}</span></label>`).join('')}</div>
         <button class="secondary-button" type="submit" ${wait('program', 12) ? 'disabled' : ''}>Approva il programma</button>${wait('program', 12) ? `<em class="decision-block">Programma cambiato di recente: ${esc(wait('program', 12))}</em>` : ''}</form>
       <div class="secretary-block"><h3>${glyph('megaphone', 16)} Comunicazione</h3><small>Lo stile agisce ogni settimana su reputazione, notorietà e tono della stampa. 1 capitale · ogni 6 settimane.</small><div class="line-options">${Object.entries(COMMUNICATION_STYLES).map(([id, item]) => `<button class="line-option ${party.communication === id ? 'active' : ''}" data-communication="${id}" ${party.communication === id || wait('communication', 6) ? 'disabled' : ''} aria-pressed="${party.communication === id}"><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small></button>`).join('')}</div></div>
     </div>
-    ${org ? secBand('investimenti', '5', 'Investimenti', 'attività operative a carico della tesoreria') : ''}
-    ${org ? `<div class="secretary-block"><h3>${glyph('money', 16)} Investimenti del partito</h3><small>Tesoreria disponibile: ${euro(org.treasury.balance)}.</small><div class="secretary-investments">${investments}</div></div>` : ''}
+    `)}
+    ${org ? fold('investimenti', 'Investimenti', 'attività operative a carico della tesoreria', `<div class="secretary-block"><h3>${glyph('money', 16)} Investimenti del partito</h3><small>Tesoreria disponibile: ${euro(org.treasury.balance)}.</small><div class="secretary-investments">${investments}</div></div>`) : ''}
+    ${register}
     <div class="hq-links"><button class="text-link" data-nav="sondaggi" data-obs-view="alleanze">Alleanze con gli altri partiti ${arrow}</button><button class="text-link" data-nav="finanze">Bilancio e priorità della tesoreria ${arrow}</button><button class="text-link" data-nav="territori">Territori e sezioni ${arrow}</button></div>
   </section>`;
 }

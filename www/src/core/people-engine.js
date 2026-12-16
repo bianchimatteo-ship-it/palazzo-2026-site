@@ -2,7 +2,7 @@
 // he works towards week after week, a bond with the player, a grievance, and a MEMORY of what the player did to him (a favour, a refusal, a betrayal): what he remembers decides what he does. They get
 // promoted, change side, retire and are replaced; the player can listen to, back, ask a favour of, hold back or confront each of them (political capital, a pause of weeks). The same people compose the lists of
 // the party for an election (composeList). Everything here is simulated: real politicians stay read-only data; these are the invented people of the game. No multiplayer.
-import { identityOf } from './identity.js?v=20261216-3';
+import { identityOf } from './identity.js?v=20261216-4';
 
 export const ROLES = Object.freeze({
   collega: 'Collega', rivale: 'Rivale', mentore: 'Mentore', alleato: 'Alleato', dirigente: 'Dirigente di partito'
@@ -224,7 +224,7 @@ export function actOnPerson(state, personId, actionId, { week, date, capital = 0
 export function peopleView(state, { week = 0, appointments = null } = {}) {
   if (!state) return null;
   const rows = state.people.filter(item => item.status === 'attivo').map(person => ({
-    id: person.id, name: person.name, role: person.role, roleLabel: ROLES[person.role] ?? person.role, post: person.post, age: Math.floor(person.age), ambition: AMBITIONS[person.ambition]?.label ?? '', progress: Math.round(person.progress),
+    id: person.id, name: person.name, gender: person.gender ?? null, role: person.role, roleLabel: ROLES[person.role] ?? person.role, post: person.post, age: Math.floor(person.age), ambition: AMBITIONS[person.ambition]?.label ?? '', progress: Math.round(person.progress),
     bond: Math.round(person.bond), grievance: Math.round(person.grievance), popularity: Math.round(person.popularity), memory: person.memory.slice(0, 3), actions: personActions(person, week), profile: (() => { const p = professionOf(person); return { skills: p.skills, experience: p.experience, potential: p.potential, loyalty: p.loyalty, reliability: p.reliability, post: (appointments ? Object.entries(appointments).find(([, holder]) => holder?.personId === person.id)?.[0] : null) ?? null }; })()
   })).sort((a, b) => (b.bond + b.grievance) - (a.bond + a.grievance));
   return { people: rows, retired: state.people.filter(item => item.status === 'ritirato').slice(-4).map(item => ({ id: item.id, name: item.name, post: item.post })), log: (state.log ?? []).slice(0, 6) };

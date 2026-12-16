@@ -36,14 +36,15 @@ try {
     ok(await evaluate(`!!document.querySelector('.mp-screen politicando-multiplayer') && !document.querySelector('.menu-popup, .menu-popup-backdrop, .menu-popup-body, .report-modal, .menu-popup-foot') && !document.querySelector('politicando-multiplayer').closest('.menu-popup, .report-modal, .menu-popup-body')`), 'Multiplayer è una pagina a schermo intero, non contenuta in .menu-popup, .report-modal o .menu-popup-body');
     ok(await evaluate(`(() => { const r = document.querySelector('.mp-screen').getBoundingClientRect(); return r.width >= innerWidth - 1 && r.height >= innerHeight - 1 && !!document.querySelector('.mp-screen-head img') && !![...document.querySelectorAll('.mp-screen-head button')].find(b => /Menu/.test(b.innerText)); })()`), 'schermo intero con intestazione, logo e ritorno al menu');
     ok(!/Annulla/.test(await evaluate(`document.querySelector('.mp-screen').innerText`)), 'nessun «Annulla» modale');
-    ok(/Sfida l’intelligenza artificiale/.test(await text()) && /Hai un codice d’invito/.test(await text()), 'hub: sfida AI e codice');
+    ok(await evaluate(`[...document.querySelectorAll('.mp-modes .mp-mode')].map(b => b.querySelector('strong').innerText).join('|')`) === 'Sfida un amico|Partita rapida|Allenamento', 'hub: esattamente tre ingressi (amico, partita rapida, allenamento)');
+    ok(await evaluate(`!document.querySelector('.mp-more-options').open && /Hai un codice d’invito/.test(document.querySelector('.mp-more-options').textContent)`), 'hub: codice d’invito e partite aperte tra le opzioni ripiegate');
     await measure('hub');
 
     // --- full match against the AI, through the buttons
     await click('[data-mp-new="ai"]'); await pause(600);
-    ok(/Passaggio 1 di 6|PASSAGGIO 1 DI 6/.test(await text()) || await evaluate(`/PASSAGGIO 1 DI 6/.test(document.querySelector('.mp-wizard-head').innerText)`), 'creazione a passaggi con avanzamento'); await measure('nuova-sfida-passo1'); await click('[data-mp-step="4"]'); await pause(250); await measure('nuova-sfida-partito');
+    ok(/Passaggio 1 di 3|PASSAGGIO 1 DI 3/.test(await text()) || await evaluate(`/PASSAGGIO 1 DI 3/.test(document.querySelector('.mp-wizard-head').innerText)`), 'creazione a passaggi con avanzamento'); await measure('nuova-sfida-passo1'); await click('[data-mp-step="1"]'); await pause(250); await measure('nuova-sfida-partito');
     await set('[data-mp-field="party.name"]', 'Patto Civico'); await set('[data-mp-field="party.abbr"]', 'PC'); await set('[data-mp-field="leader.firstName"]', 'Giulia'); await set('[data-mp-field="leader.lastName"]', 'Ferri');
-    await click('[data-mp-step="5"]'); await pause(250); await click('[data-mp-priority="economia"]'); await click('[data-mp-priority="ambiente"]');
+    await click('[data-mp-step="2"]'); await pause(250); await click('[data-mp-priority="economia"]'); await click('[data-mp-priority="ambiente"]');
     await measure('nuova-sfida');
     await click('[data-mp-create]'); await waitFor(() => text().then(t => /conferma le regole/.test(t)));
     await measure('regole-ai');
@@ -73,8 +74,8 @@ try {
     ok(/Momenti decisivi/.test(await text()) && /Risultato registrato/.test(await text()) && /non è più modificabile/.test(await text()), 'risultato: momenti decisivi e registrazione non modificabile');
     ok(await evaluate(`!!document.querySelector('.mp-final [data-mp-rematch]') && !!document.querySelector('.mp-final [data-mp-new]') && !!document.querySelector('.mp-final [data-mp-view="home"]')`), 'risultato: rivincita, nuova sfida e ritorno all’hub');
     await measure('risultato'); await measure('risultato-grafico', '.mp-final .mp-chart'); await measure('risultato-confronto', '.mp-final .mp-compare'); await measure('risultato-azioni', '.mp-final [data-mp-rematch]');
-    await click('[data-mp-rematch]'); await waitFor(() => text().then(t => /PASSAGGIO 6 DI 6/i.test(t))).catch(() => {});
-    ok(await evaluate(`/PASSAGGIO 6 DI 6/i.test(document.querySelector('.mp-wizard-head')?.innerText ?? '') && document.querySelector('[data-mp-field="party.name"]') === null`) && /Patto Civico/.test(await evaluate(`document.querySelector('.mp-summary')?.innerText ?? ''`)), 'rivincita: si apre la creazione già compilata con lo stesso partito e le stesse regole');
+    await click('[data-mp-rematch]'); await waitFor(() => text().then(t => /PASSAGGIO 3 DI 3/i.test(t))).catch(() => {});
+    ok(await evaluate(`/PASSAGGIO 3 DI 3/i.test(document.querySelector('.mp-wizard-head')?.innerText ?? '') && document.querySelector('[data-mp-field="party.name"]') === null`) && /Patto Civico/.test(await evaluate(`document.querySelector('.mp-summary')?.innerText ?? ''`)), 'rivincita: si apre la creazione già compilata con lo stesso partito e le stesse regole');
     await click('[data-mp-view="home"]'); await pause(800); await click('[data-mp-open]'); await pause(1200);
     // the same screens in English: no Italian left, judged by the independent detector (not by the phrase book)
     {
@@ -84,7 +85,7 @@ try {
       await scan('risultato');
       for (const tab of ['classifica', 'trattative', 'partito', 'cronaca', 'turno']) { await click(`[data-mp-tab="${tab}"]`); await pause(500); await scan(tab); }
       await click('[data-mp-view="home"]'); await pause(900); await scan('hub');
-      await click('[data-mp-new="ai"]'); await pause(700); await scan('creazione-1'); await click('[data-mp-step="5"]'); await pause(400); await scan('creazione-6'); await click('[data-mp-view="home"]'); await pause(600);
+      await click('[data-mp-new="ai"]'); await pause(700); await scan('creazione-1'); await click('[data-mp-step="2"]'); await pause(400); await scan('creazione-6'); await click('[data-mp-view="home"]'); await pause(600);
       ok(left.size === 0, `Multiplayer in inglese: nessun italiano residuo (${[...left].map(([t, w]) => `«${t}» ${w}`).join(' | ')})`);
       await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('it')).then(() => true)`); await pause(700);
       await click('[data-mp-open]'); await pause(1200);
@@ -94,10 +95,10 @@ try {
 
     // --- match between two accounts: giulia through the screen, marco through the API
     await click('[data-mp-view="home"]'); await pause(1200);
-    await click('[data-mp-new="human"]'); await pause(600);
-    await click('[data-mp-step="1"]'); await pause(200); await click('[data-mp-set="scenario"][data-value="regionale"]'); await click('[data-mp-step="2"]'); await pause(200); await click('[data-mp-set="mode"][data-value="race"]'); await click('[data-mp-step="4"]'); await pause(200);
+    await click('.mp-more-options > summary'); await pause(200); await click('[data-mp-new="human"]'); await pause(600);
+    await click('[data-mp-set="scenario"][data-value="regionale"]'); await click('[data-mp-set="mode"][data-value="race"]'); await click('[data-mp-step="1"]'); await pause(200);
     await set('[data-mp-field="party.name"]', 'Alleanza Verde Nord'); await set('[data-mp-field="party.abbr"]', 'AVN'); await set('[data-mp-field="leader.firstName"]', 'Giulia'); await set('[data-mp-field="leader.lastName"]', 'Ferri');
-    await click('[data-mp-step="5"]'); await pause(200);
+    await click('[data-mp-step="2"]'); await pause(200);
 
     await click('[data-mp-create]'); await waitFor(() => text().then(t => /CODICE D’INVITO/.test(t))).catch(async error => { console.error('lobby:', (await text()).slice(0, 600)); throw error; });
     const code = await evaluate(`document.querySelector('[data-mp-code]').innerText`);

@@ -156,4 +156,25 @@ assert.ok(!/NaN|undefined|\[object/.test(html), 'Nessun valore rotto');
   assert.equal(none, comuniTotal, 'Ogni comune ha un solo primo partito: la somma dei comuni vinti dai partiti con le liste (e da «Altri») è il totale dei comuni.');
 }
 
+// the territory profile: real figures apart from simulated ones, never invented for a province or a comune
+{
+  const { INDICATORS, SEGMENTS } = await import(`../src/data/simulation/society-rules.js${v}`);
+  const indicators = value => Object.fromEntries(INDICATORS.map(item => [item.id, value]));
+  const demography = Object.fromEntries(SEGMENTS.map(segment => [segment.id, segment.share]));
+  const society = { trust: 48, satisfaction: 50, regions: { Lazio: { name: 'Lazio', weight: 8, trust: 51, satisfaction: 47, indicators: indicators(60), demography }, Lombardia: { name: 'Lombardia', weight: 10, trust: 55, satisfaction: 58, indicators: indicators(70), demography } } };
+  const withSociety = { ...state, society };
+  const at = filters => renderTerritoryPage(withSociety, overview, { geography, municipalities: db().municipalities, filters, swatch, colorOf: () => '#456', labelOf: id => String(id).slice(0, 18) });
+  const country = at({});
+  assert.ok(/data-territory-profile/.test(country) && /Dati reali/.test(country) && /Dati simulati/.test(country) && /ISTAT, popolazione residente 2026/.test(country), 'Italia: profilo con dati reali e simulati separati e fonte con anno');
+  const lazioPage = at({ terr: lazio.code });
+  assert.ok(/Regione Lazio/.test(lazioPage) && /Media nazionale/.test(lazioPage) && /Province/.test(lazioPage), 'Regione: indicatori simulati confrontati con la media nazionale');
+  const romaPage = at({ terr: key });
+  assert.ok(/non cifre inventate per il singolo luogo/.test(romaPage), 'Provincia: dice che mostra il profilo della regione');
+  const realBefore = /Abitanti<\/small><strong>([\d.]+)</.exec(romaPage)?.[1];
+  const society2 = { ...society, regions: { ...society.regions, Lazio: { ...society.regions.Lazio, indicators: indicators(30) } } };
+  const romaAfter = renderTerritoryPage({ ...state, society: society2 }, overview, { geography, municipalities: db().municipalities, filters: { terr: key }, swatch, colorOf: () => '#456', labelOf: id => String(id).slice(0, 18) });
+  assert.equal(/Abitanti<\/small><strong>([\d.]+)</.exec(romaAfter)?.[1], realBefore, 'I dati reali non cambiano quando cambia la simulazione');
+  assert.notEqual(romaAfter, romaPage, 'I dati simulati sì');
+}
+
 console.log('check-territory-page: ok');

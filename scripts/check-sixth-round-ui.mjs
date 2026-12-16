@@ -28,10 +28,17 @@ await withBrowser(async ({ evaluate, goto, waitFor, pause, screenshot, viewport,
     // party organization
     await evaluate(`location.hash = '#partito'; true`); await pause(1200);
     await evaluate(`document.querySelector('[data-section-tab-value="organizzazione"]')?.click(); true`); await pause(1200);
+    // the panel is three tabs (struttura / dirigenti / congresso): the ladder of the roles lives in «Dirigenti e incarichi»
+    const tabsOk = await evaluate(`['struttura', 'dirigenti', 'congresso'].every(id => document.querySelector('[data-org-tab="' + id + '"]'))`);
+    ok(tabsOk, `${width}: Organizzazione in tre schede (struttura, dirigenti, congresso).`);
+    await evaluate(`document.querySelector('[data-org-tab="struttura"]')?.click(); true`); await pause(700);
+    const structureText = await evaluate(`document.body.innerText`);
+    ok(/Tesseramento/.test(structureText), `${width}: la scheda Organizzazione e struttura mostra il Tesseramento.`);
+    await evaluate(`document.querySelector('[data-org-tab="dirigenti"]')?.click(); true`); await pause(900);
     const org = await evaluate(`(() => ({ officials: Boolean(document.querySelector('[data-officials]')), ladder: document.querySelectorAll('.of-ladder > li').length, bands: [...document.querySelectorAll('.org-band h3, .org-band-title, [data-org-band]')].map(e => e.textContent.trim().slice(0, 30)), text: document.body.innerText }))()`);
     ok(org.officials && org.ladder === 7, `${width}: scala dei ruoli di partito e dirigenti territoriali (${org.ladder} gradini).`);
-    ok(/Tesseramento/.test(org.text) && org.text.indexOf('Tesseramento') < org.text.indexOf('Segreteria e incarichi'), `${width}: Tesseramento viene prima di Segreteria e incarichi.`);
-    ok(/Campagne di tesseramento|campagne/i.test(org.text), `${width}: le campagne di tesseramento sono nella pagina.`);
+    ok(/Segreteria e incarichi/.test(org.text) && !/Tesseramento · quota/.test(org.text), `${width}: Segreteria e incarichi sta nella scheda Dirigenti e incarichi.`);
+    ok(/Campagne di tesseramento|campagne/i.test(structureText), `${width}: le campagne di tesseramento sono nella pagina (scheda struttura).`);
     if (shots) { await evaluate(`document.querySelector('[data-officials]')?.scrollIntoView(); true`); await pause(300); await screenshot(`${out}organizzazione-ruoli-${width}.png`); }
     ok(await overflow() <= 1, `${width}: nessuno scorrimento orizzontale in Organizzazione (${await overflow()}).`);
   }

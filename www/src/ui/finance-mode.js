@@ -1,19 +1,19 @@
 // Money of the career and of the party: balance, flows, budget, reports and sustainability.
-import { donut } from './chart-kit.js?v=20261216-3';
-import { BUDGET_LINES, FINANCE_CATEGORIES, financeAdvice, financeForecast, financeOutlook, hasAsset, INVESTMENTS, operationProblem, operationRange, operationStanding, partyRequestRules, RESERVE, TREASURY_OPERATIONS } from '../core/finance-engine.js?v=20261216-3';
-import { INVESTMENT_GROUPS, INVESTMENT_GROUP_OF, OPERATION_GROUPS, OPERATION_GROUP_OF, TRANSFERS } from '../data/simulation/finance-rules.js?v=20261216-3';
-import { costProblem } from '../core/career-engine.js?v=20261216-3';
-import { costText, planAddButton } from './plan-view.js?v=20261216-3';
-import { isPartyLeader, PARTY_PRIORITIES, TREASURY_LABELS, treasuryOutlook } from '../core/organization-engine.js?v=20261216-3';
-import { artTile, glyph } from './visuals.js?v=20261216-3';
-import { illustration } from './illustrations.js?v=20261216-3';
-import { foldPanel } from './sections-kit.js?v=20261216-3';
-import { breakdown, esc, euro, EXPENSE_COLOR, flowChart, INCOME_COLOR, lineChart, num, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261216-3';
-import { fundsOffer, rewardOffer } from './funds-ad.js?v=20261216-3';
-import { rememberPairs } from '../core/i18n.js?v=20261216-3';
-import { PARTY_OP_GROUPS, PARTY_OPS } from '../data/simulation/party-ops-rules.js?v=20261216-3';
-import { partyOpProblem, partyOpRange } from '../core/party-treasury-ops.js?v=20261216-3';
-import { ring } from './rings.js?v=20261216-3';
+import { donut } from './chart-kit.js?v=20261216-4';
+import { BUDGET_LINES, FINANCE_CATEGORIES, financeAdvice, financeForecast, financeOutlook, hasAsset, INVESTMENTS, operationProblem, operationRange, operationStanding, partyRequestRules, RESERVE, TREASURY_OPERATIONS } from '../core/finance-engine.js?v=20261216-4';
+import { INVESTMENT_GROUPS, INVESTMENT_GROUP_OF, OPERATION_GROUPS, OPERATION_GROUP_OF, TRANSFERS } from '../data/simulation/finance-rules.js?v=20261216-4';
+import { costProblem } from '../core/career-engine.js?v=20261216-4';
+import { costText, planAddButton } from './plan-view.js?v=20261216-4';
+import { isPartyLeader, PARTY_PRIORITIES, TREASURY_LABELS, treasuryOutlook } from '../core/organization-engine.js?v=20261216-4';
+import { artTile, glyph } from './visuals.js?v=20261216-4';
+import { illustration } from './illustrations.js?v=20261216-4';
+import { foldPanel } from './sections-kit.js?v=20261216-4';
+import { breakdown, esc, euro, EXPENSE_COLOR, flowChart, INCOME_COLOR, lineChart, num, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261216-4';
+import { fundsOffer, rewardOffer } from './funds-ad.js?v=20261216-4';
+import { rememberPairs } from '../core/i18n.js?v=20261216-4';
+import { PARTY_OP_GROUPS, PARTY_OPS } from '../data/simulation/party-ops-rules.js?v=20261216-4';
+import { partyOpProblem, partyOpRange } from '../core/party-treasury-ops.js?v=20261216-4';
+import { ring } from './rings.js?v=20261216-4';
 
 const STATUS_KIND = { solida: 'solida', calo: 'calo', rischio: 'rischio', crisi: 'crisi' };
 
@@ -201,6 +201,7 @@ export function renderFinancePage(state) {
       </div>
       <div class="finance-kpis"><div><small>Entrate medie</small><strong>${euro(outlook.income)}</strong><span>a settimana</span></div><div><small>Uscite medie</small><strong>${euro(outlook.expense)}</strong><span>a settimana</span></div><div><small>Risultato medio</small><strong class="${outlook.net >= 0 ? 'in' : 'out'}"><span class="fin-arrow" aria-hidden="true">${outlook.net >= 0 ? '▲' : '▼'}</span> ${signed(outlook.net, 0)} €</strong><span>ultime 6 settimane</span></div><div><small>Spese fisse</small><strong>${euro(outlook.recurring)}</strong><span>budget settimanale</span></div><div><small>Debito</small><strong class="${outlook.debt ? 'out' : ''}">${euro(outlook.debt)}</strong><span>${outlook.debt ? 'interessi 1% a settimana' : 'nessun debito'}</span></div></div>
     </section>
+    ${rewardOffer('fondi', 'finanze', state.game)}
     ${fundsRoles(state, game, outlook)}
     ${foldPanel({ id: 'fin-panoramica', tone: 'oro', icon: 'scales', title: 'Panoramica, previsioni e consigli', summary: 'Previsione e consigli per le prossime settimane', open: 'always', body: overviewPanel(game, state, outlook) })}
     ${foldPanel({ id: 'fin-andamento', tone: 'azzurro', icon: 'chart', title: 'Bilancio e andamento', summary: 'Entrate, uscite e saldo nel tempo', body: `<div class="society-grid">

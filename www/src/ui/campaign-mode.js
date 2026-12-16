@@ -1,17 +1,18 @@
-import { PREP_ACTIONS, missingOf, requirementsOf, routeEffects, routesFor } from '../core/candidacy-routes.js?v=20261216-3';
-import { bandDescription, bandOfMunicipality, MUNICIPAL_LEGAL_REFERENCES } from '../core/municipal-rules.js?v=20261216-3';
-import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PHASES, CAMPAIGN_STRATEGIES, DEBATE_TOPICS, ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261216-3';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261216-3';
-import { campaignActivities, campaignMetrics, campaignOpeningNotes, campaignScope, campaignSummary, listStanding, strategyAvailable, strategyFit, strategyOf, strategyStages } from '../core/campaign-engine.js?v=20261216-3';
-import { resultDescription } from '../core/election-engine.js?v=20261216-3';
-import { formatDate } from '../core/time.js?v=20261216-3';
-import { careerLevelLabel } from '../data/regions.js?v=20261216-3';
-import { upcomingElections } from '../core/career-engine.js?v=20261216-3';
-import { candidacyBlock, candidacyLapses, personalCandidacies } from '../core/office-engine.js?v=20261216-3';
-import { candidacyFacts, heldOfficesOf } from '../core/roles.js?v=20261216-3';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261216-3';
-import { glyph } from './visuals.js?v=20261216-3';
-import { ring, ringRow } from './rings.js?v=20261216-3';
+import { PREP_ACTIONS, missingOf, requirementsOf, routeEffects, routesFor } from '../core/candidacy-routes.js?v=20261216-4';
+import { bandDescription, bandOfMunicipality, MUNICIPAL_LEGAL_REFERENCES } from '../core/municipal-rules.js?v=20261216-4';
+import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PHASES, CAMPAIGN_STRATEGIES, DEBATE_TOPICS, ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261216-4';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261216-4';
+import { campaignActivities, campaignMetrics, campaignOpeningNotes, campaignScope, campaignSummary, listStanding, strategyAvailable, strategyFit, strategyOf, strategyStages } from '../core/campaign-engine.js?v=20261216-4';
+import { resultDescription } from '../core/election-engine.js?v=20261216-4';
+import { formatDate } from '../core/time.js?v=20261216-4';
+import { careerLevelLabel } from '../data/regions.js?v=20261216-4';
+import { upcomingElections, CANDIDACY_RULES } from '../core/career-engine.js?v=20261216-4';
+import { SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261216-4';
+import { candidacyBlock, candidacyLapses, personalCandidacies } from '../core/office-engine.js?v=20261216-4';
+import { candidacyFacts, heldOfficesOf } from '../core/roles.js?v=20261216-4';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261216-4';
+import { glyph } from './visuals.js?v=20261216-4';
+import { ring, ringRow } from './rings.js?v=20261216-4';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const roleLabels={sindaco:'Candidatura a sindaco',consigliere:'Candidato in lista per il consiglio',presidente:'Candidato alla presidenza (Regione o Provincia)',deputato:'Candidato alla Camera',senatore:'Candidato al Senato',uninominale:'Collegio uninominale simulato',eurodeputato:'Candidato al Parlamento europeo'};
@@ -57,7 +58,7 @@ export function renderCampaignPage(state,parties=[],logoFor=()=>null,picks={}) {
   const campaign=state.campaign;
   if(!state.career?.playerId)return `<div class="campaign-empty"><p class="campaign-kicker">PREPARA UNA SFIDA</p><h2>Prima crea il tuo politico</h2><p>La carriera serve per definire territorio, partito e punto di partenza.</p><button class="primary-button" data-action="new-career">Crea il politico</button></div>`;
   if(!campaign||campaign.status==='finished')return campaign?.status==='finished'?renderResult(campaign,parties,logoFor,state):renderSetup(state,parties,logoFor,picks);
-  return renderActive(campaign,parties,logoFor,picks);
+  return renderActive(campaign,parties,logoFor,picks,state);
 }
 
 // The strategies that can be chosen in a stage: those of the runoff only between the two rounds.
@@ -97,6 +98,19 @@ function bandNote(state) {
   const info=bandOfMunicipality(place?.municipalityCode??state.career.municipalityCode??state.game?.place?.municipalityCode??null);
   const text=bandDescription(info);
   return `<div class="municipality-band-field" data-municipality-band="${esc(info.band)}" data-municipality-basis="${esc(info.basis)}"><span class="campaign-kicker">DIMENSIONE DEL COMUNE</span><strong>${esc(text.title)}</strong><small>${esc(text.body)}</small><small>${esc(info.label)}${info.provisional?' · provvisoria':''}${info.nearThreshold?' · vicino alla soglia: con la popolazione legale la fascia potrebbe cambiare':''} · ${esc(info.note)}</small><small class="campaign-legal-ref">Riferimenti: ${esc(MUNICIPAL_LEGAL_REFERENCES.law)}. ${esc(MUNICIPAL_LEGAL_REFERENCES.verification)}.</small></div>`;
+}
+// How the party picks who runs, in plain words: the rule the secretary set, and the four ways the nomination is decided (primarie, accordo in direzione, indicazione dell’area, rinuncia) with what each costs and gives.
+const SELECTION_GUIDE = Object.freeze({
+  primarie: ['2 giorni · 400 €', 'La vince chi è più conosciuto e ascoltato: sostegno interno +5 se vinci, −2 se perdi.'],
+  accordo: ['4 capitale politico', 'Dipende dal rapporto con la direzione e dalle elezioni già vinte: sostegno interno fino a +7.'],
+  corrente: ['gratis', 'Funziona se la tua area guida il partito (+4); da minoranza vale poco (+1).'],
+  rinuncia: ['gratis', 'Nessuna candidatura interna: il partito ti sostiene un po’ di più (+1).']
+});
+function selectionGuide(state) {
+  const party = state.game?.party; if (!party) return '';
+  const rule = CANDIDACY_RULES[party.candidacyRule ?? 'segreteria'];
+  const rows = Object.entries(SELECTION_GUIDE).map(([id, [cost, effect]]) => `<li><strong>${esc(SELECTION_METHODS[id])}</strong><small>${esc(cost)}</small><span>${esc(effect)}</span></li>`).join('');
+  return `<details class="campaign-selection-guide" data-remember="camp-selezione" data-selection-guide><summary>Come si sceglie il candidato nel tuo partito</summary><p class="campaign-real-note">Regola del partito: <strong>${esc(rule?.label ?? 'Segreteria')}</strong>. ${esc(rule?.detail ?? '')} Quando si avvicina il voto, nella posta compare «Selezione dei candidati»: lì scegli uno di questi metodi. La regola si cambia dalla Segreteria (Partito).</p><ul class="selection-methods">${rows}</ul></details>`;
 }
 // «Come ti candidi»: for someone with no party, the ways to stand (independent, civic list, movement, alliance), their requirements and the preparation built so far; every button calls the store.
 function routeCard(state, type) {
@@ -238,7 +252,7 @@ function campOverview(campaign,summary,metrics,player) {
   ];
   return `<section class="camp-overview" data-camp-overview aria-label="La campagna in sintesi">${ringRow(items,{size:'md',label:'La campagna in sintesi'})}</section>`;
 }
-function renderActive(campaign,parties,logoFor,picks={}) {
+function renderActive(campaign,parties,logoFor,picks={},state=null) {
   const summary=campaignSummary(campaign);
   const player=campaign.candidates.find(item=>item.isPlayer);
   const party=parties.find(item=>item.id===campaign.partyId);
@@ -288,7 +302,7 @@ function renderActive(campaign,parties,logoFor,picks={}) {
   const history=campaign.history.slice(0,6).map(item=>`<div class="campaign-log-row"><time>G${item.day}</time><div><strong>${esc(item.text)}</strong><small>${esc(formatDate(item.date,{day:'numeric',month:'short'}))} · simulazione</small></div></div>`).join('');
   const activeAlliances=campaign.alliances.filter(item=>item.status==='active').map(alliance=>{const counterpart=campaign.candidates.find(item=>item.id===alliance.partnerCandidateId);const affiliated=parties.find(item=>item.id===counterpart?.partyId);const own=alliance.leaderCandidateId===campaign.playerCandidateId;return `<div class="campaign-alliance-row"><span>↔</span><div><strong>${esc(own?(counterpart?.realReference?.fullName??counterpart?.displayName??(affiliated?partyName(affiliated):'Candidato simulato')):'Accordo fra altre candidature')}</strong><small>${esc(alliance.terms)}${alliance.transfer?` · ${Math.round(alliance.transfer*100)}% dei voti segue l’accordo`:''}</small></div>${own?`<button class="secondary-button" data-campaign-break-alliance="${esc(alliance.id)}">Interrompi</button>`:''}</div>`;}).join('');
   const internalRivals=campaign.internalCandidates.map(item=>`<span>${esc(item.displayName)} · ${number(item.internalSupport)}/10</span>`).join('');
-  const nominationPanel=campaign.nomination.status==='pending'?`<div class="campaign-nomination ${campaign.nomination.incumbent?'is-incumbent':''}"><div><strong>${campaign.nomination.incumbent?'Ricandidatura da negoziare':'Candidatura da ottenere'}</strong><span>${esc(nomination)} La competizione interna può cambiare prima della scadenza; superare la soglia rende la candidatura probabile, non certa.</span></div>${internalRivals?`<div class="campaign-internal-rivals"><small>CONCORRENTI INTERNI SIMULATI</small>${internalRivals}</div>`:''}</div>`:`<div class="campaign-nomination is-approved"><strong>${campaign.nomination.status==='excluded'?'Candidatura esclusa':'Candidatura confermata'}</strong><span>${esc(nomination)}${campaign.nomination.decision?.lowerPlace?` In lista al posto ${campaign.candidacy.listPosition}: meno di quanto speravi.`:''}</span></div>`;
+  const nominationPanel=campaign.nomination.status==='pending'?`<div class="campaign-nomination ${campaign.nomination.incumbent?'is-incumbent':''}"><div><strong>${campaign.nomination.incumbent?'Ricandidatura da negoziare':'Candidatura da ottenere'}</strong><span>${esc(nomination)} La competizione interna può cambiare prima della scadenza; superare la soglia rende la candidatura probabile, non certa.</span></div>${internalRivals?`<div class="campaign-internal-rivals"><small>CONCORRENTI INTERNI SIMULATI</small>${internalRivals}</div>`:''}${state?selectionGuide(state):''}</div>`:`<div class="campaign-nomination is-approved"><strong>${campaign.nomination.status==='excluded'?'Candidatura esclusa':'Candidatura confermata'}</strong><span>${esc(nomination)}${campaign.nomination.decision?.lowerPlace?` In lista al posto ${campaign.candidacy.listPosition}: meno di quanto speravi.`:''}</span></div>`;
   // What the two folded panels say when closed: the strongest and the weakest area; the leading contenders and the player's place. Open, they keep all they had (rows, meters, alliances).
   const byStrength=[...summary.territories].sort((a,b)=>b.consensus-a.consensus);
   const territorySummary=byStrength.length?`Più forte: ${esc(byStrength[0].name)} ${pct(byStrength[0].consensus)}${byStrength.length>1?` · più debole: ${esc(byStrength.at(-1).name)} ${pct(byStrength.at(-1).consensus)}`:''} · ${byStrength.length} ${byStrength.length===1?'area':'aree'}`:'Nessuna area';
@@ -306,7 +320,7 @@ function renderActive(campaign,parties,logoFor,picks={}) {
   <div id="camp-candidatura">${nominationPanel}</div>
   ${strategyPanel(campaign,picks)}
   <section class="campaign-resource-line" id="camp-risorse" aria-label="Risorse della campagna">${resources.map(([label,value])=>`<div><small>${label}</small><strong>${value}</strong></div>`).join('')}</section>
-  <section class="campaign-block campaign-activities" id="camp-attivita"><div class="campaign-section-head"><div><span class="campaign-kicker">DECIDI COME IMPIEGARE LE RISORSE</span><h3>Attività di campagna</h3></div><small>Giorni, denaro, organizzazione e rischio sono limitati; l’effetto dipende da fase, elezione, strategia e ripetizione</small></div><div class="campaign-activity-controls"><label>Territorio<select data-campaign-territory>${territoryOptions}</select></label><label>Tema<select data-campaign-topic>${debateOptions}</select></label>${allyOptions?`<label>${campaign.stage==='ballottaggio'?(player.status==='active'?'Candidato escluso (apparentamento)':'Finalista da sostenere'):'Avversario o possibile alleato'}<select data-campaign-ally>${allyOptions}</select></label>`:''}</div><div class="campaign-activity-groups">${activityGroups}</div></section>
+  <section class="campaign-block campaign-activities" id="camp-attivita"><div class="campaign-section-head"><div><span class="campaign-kicker">DECIDI COME IMPIEGARE LE RISORSE</span><h3>Attività di campagna</h3></div><small>Giorni, denaro, organizzazione e rischio sono limitati; l’effetto dipende da fase, elezione, strategia e ripetizione</small></div><div class="campaign-activity-controls"><label>Territorio<select data-campaign-territory>${territoryOptions}</select></label><label>Tema<select data-campaign-topic>${debateOptions}</select></label>${allyOptions?`<label>${campaign.stage==='ballottaggio'?(player.status==='active'?'Candidato escluso (apparentamento)':'Finalista da sostenere'):'Avversario o possibile alleato'}${allies.length>6?`<input type="search" class="select-search" data-select-search="ally" placeholder="Cerca un candidato…" aria-label="Cerca un candidato" autocomplete="off" />`:''}<select data-campaign-ally>${allyOptions}</select></label>`:''}</div><div class="campaign-activity-groups">${activityGroups}</div></section>
   <section class="campaign-consensus-trend campaign-metrics" id="camp-consenso" aria-label="Le percentuali della campagna e che cosa misurano">
     <div class="campaign-metric" data-metric="consenso-territoriale"><small>CONSENSO TERRITORIALE</small><strong>${pct(metrics.territorialConsensus.value)}</strong>${metricBar(metrics.territorialConsensus.value)}<span>${esc(metrics.territorialConsensus.scope)}.${metrics.stage==='ballottaggio'?' Resta la misura del primo turno: al ballottaggio conta la proiezione.':''}</span></div>
     <div class="campaign-metric" data-metric="sondaggio"><small>${esc((metrics.poll?.label??`SONDAGGIO DI CAMPAGNA · ${metrics.stage==='ballottaggio'?'BALLOTTAGGIO':'PRIMO TURNO'}`).toUpperCase())}</small><strong>${metrics.poll?pct(metrics.poll.share):'—'}</strong>${metricBar(metrics.poll?metrics.poll.share:null)}<span>${metrics.poll?`${metrics.poll.margin!==null?`margine ±${metrics.poll.margin.toFixed(1).replace('.',',')} punti · `:''}${metrics.poll.sample?`${number(metrics.poll.sample)} interviste · `:''}${esc(metrics.poll.institute??'media degli istituti')}${metrics.poll.date?` · ${esc(formatDate(metrics.poll.date))}`:''}`:'Nessun sondaggio per questa fase.'}</span></div>

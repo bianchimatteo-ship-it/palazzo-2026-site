@@ -1,18 +1,18 @@
 // The party as an organisation, and the real parliamentarians the career deals with.
-import { rewardOffer } from './funds-ad.js?v=20261216-3';
-import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261216-3';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261216-3';
-import { contactStance } from '../core/contacts-engine.js?v=20261216-3';
-import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261216-3';
-import { artTile, glyph } from './visuals.js?v=20261216-3';
-import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261216-3';
-import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261216-3';
-import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261216-3';
-import { donut, stackedBar } from './chart-kit.js?v=20261216-3';
-import { illustration } from './illustrations.js?v=20261216-3';
+import { rewardOffer } from './funds-ad.js?v=20261216-4';
+import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261216-4';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261216-4';
+import { contactStance } from '../core/contacts-engine.js?v=20261216-4';
+import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261216-4';
+import { artTile, glyph } from './visuals.js?v=20261216-4';
+import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261216-4';
+import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261216-4';
+import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261216-4';
+import { donut, stackedBar } from './chart-kit.js?v=20261216-4';
+import { illustration } from './illustrations.js?v=20261216-4';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { ringRow, ringTone } from './rings.js?v=20261216-3';
-import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261216-3';
+import { ringRow, ringTone } from './rings.js?v=20261216-4';
+import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261216-4';
 
 const TREND_LABELS = { crescita: 'In crescita', calo: 'In calo', stabile: 'Stabile' };
 
@@ -124,6 +124,31 @@ export function renderOrganizationPanel(state) {
   const selections = Object.values(org.selections ?? {}).slice(-4).reverse();
   const vitality = sections.length ? sections.reduce((sum, item) => sum + item.vitality * item.members, 0) / Math.max(1, org.members) : null;
   const organs = ORGANS.map(item => `<li class="${item.level === organ.level ? 'current' : item.level < organ.level ? 'done' : ''}"><span>${esc(item.label)}</span><small>${esc(item.scope)}</small></li>`).join('');
+  const tab = ['struttura', 'dirigenti', 'congresso'].includes(state.ui?.orgTab) ? state.ui.orgTab : 'struttura';
+  const structureBlock = `    ${band('struttura', '2', 'Struttura', 'organi, congresso, selezioni e crescita degli iscritti')}
+    <div class="org-grid">
+      <div><div class="home-section-heading"><div><span class="section-kicker">ORGANI INTERNI</span></div></div><ol class="organ-ladder">${organs}</ol>
+        <div class="org-agenda"><div>${glyph('crown', 18)}<span><strong>${org.founder ? 'Guidi il partito da fondatore' : weeksToCongress > 0 ? `Congresso ordinario tra ${weeks(weeksToCongress)}` : 'Congresso in corso'}</strong><small>${org.congress.history?.[0] ? `Ultimo congresso: vince ${esc(org.congress.history[0].winner)}${org.congress.history[0].backed ? ' (la tua area)' : ''}` : 'Il congresso elegge la guida e ridisegna gli organi.'}</small></span></div>
+        ${selections.length ? selections.map(item => `<div>${glyph('ballot', 18)}<span><strong>${esc(item.election)}</strong><small>${esc(SELECTION_METHODS[item.method] ?? item.method)} · peso sulla candidatura ${signed(item.bonus, 0)}</small></span></div>`).join('') : `<div>${glyph('ballot', 18)}<span><strong>Selezione dei candidati</strong><small>Si apre tre settimane prima di ogni finestra di candidatura.</small></span></div>`}</div>
+      </div>
+      <div><div class="home-section-heading"><div><span class="section-kicker">ISCRITTI NEL TEMPO</span></div></div>${lineChart({ series: [{ label: 'Iscritti', color: SERIES[0], values: history.map(item => item.members), emphasis: true }], labels: history.map(item => `S${item.week}`), tips: history.map(item => `Settimana ${item.week}`), digits: 0, height: 180, ariaLabel: 'Iscritti al partito per settimana' })}</div>
+    </div>
+    ${band('tesseramento', '3', 'Tesseramento', 'quota, campagne, rinnovi, militanti e abbandoni')}
+    ${membershipCard(state, org, party)}
+    ${membershipOpsPanel(state, org, party)}
+    ${band('decisioni', '5', 'Decisioni e conflitti', 'tensioni interne da gestire')}
+    ${org.conflicts.length ? `<div class="home-section-heading"><div><span class="section-kicker">CONFLITTI APERTI</span></div></div><div class="conflict-list">${org.conflicts.map(conflict => `<div class="conflict-row">${stateBadge(conflict.intensity >= 70 ? 'crisi' : 'rischio', conflict.intensity >= 70 ? 'Scontro aperto' : 'Tensione')}<span>${esc(conflict.title)}</span>${meter(conflict.intensity, conflict.intensity >= 70 ? 'danger' : 'gold')}</div>`).join('')}</div>` : ''}
+    ${band('attivita', '6', 'Sezioni e territorio', 'dove il partito è presente e quanto è vivo')}
+    <div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'SEZIONI TERRITORIALI' : 'FEDERAZIONI REGIONALI'}</span></div></div>
+    <div class="section-grid">${sections.slice(0, 12).map(section => `<div class="section-tile ${section.region === game.place.region ? 'is-home' : ''}" data-tip="${esc(`${section.label}: ${num(section.members, 0)} iscritti · vitalità ${section.vitality}`)}" tabindex="0"><strong>${esc(section.region)}</strong><small>${num(section.members, 0)} iscritti</small>${meter(section.vitality, section.vitality < 25 ? 'danger' : section.vitality >= 60 ? 'good' : '')}</div>`).join('')}</div>
+    ${sections.length > 12 ? `<p class="parliament-note">e altre ${sections.length - 12} federazioni.</p>` : ''}
+    ${sections.length >= 3 ? `<div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'ISCRITTI PER SEZIONE · SIMULAZIONE' : 'ISCRITTI PER FEDERAZIONE · SIMULAZIONE'}</span></div></div><div class="org-split">${donut([...sections.slice(0, 6).map(section => ({ label: section.region ?? section.label, value: section.members })), ...(sections.length > 6 ? [{ label: 'Altre', value: sections.slice(6).reduce((sum, section) => sum + section.members, 0) }] : [])], { size: 170, thickness: 22, label: 'Iscritti per federazione', center: { value: num(org.members, 0), label: 'iscritti' }, unit: '' })}${breakdown([...sections].sort((x, y) => y.vitality - x.vitality).slice(0, 8).map(section => ({ label: section.region ?? section.label, value: section.vitality, color: rampColor(section.vitality, 20, 90) })), { max: 100, format: value => `${num(value, 0)}/100` })}</div>` : ''}
+`;
+  const leadersBlock = `    ${staffingBand(state, org, sections)}
+    ${officialsPanel(state)}
+`;
+  const congressBlock = congressPanel(state, org, weeksToCongress, selections);
+  const tabs = `<nav class="org-tabs" role="tablist" aria-label="Sezioni del partito">${[['struttura', 'Organizzazione e struttura'], ['dirigenti', 'Dirigenti e incarichi'], ['congresso', 'Congresso']].map(([id, label]) => `<button type="button" role="tab" class="org-tab${tab === id ? ' is-on' : ''}" aria-selected="${tab === id}" data-org-tab="${id}">${label}</button>`).join('')}</nav>`;
   return `<section class="party-org">
     ${illustration('piazza', 'org-art')}<div class="home-section-heading"><div><span class="section-kicker">IL PARTITO COME ORGANIZZAZIONE · SIMULAZIONE</span><h2>Siedi in: ${esc(organ.label)}</h2><p class="section-subtitle">${esc(organ.detail)}</p></div>${stateBadge(cohesionState, cohesionLabel)}</div>
     ${band('riepilogo', '1', 'Riepilogo', 'come sta il partito oggi')}
@@ -136,28 +161,31 @@ export function renderOrganizationPanel(state) {
       <div class="k-treasury"><small>TESORERIA</small><strong>${euro(org.treasury.balance)}</strong><span>${esc(treasuryOutlook(org).statusLabel)}</span></div>
     </div>
     ${rewardOffer('tesoreria', 'organizzazione', game)}
-    ${band('struttura', '2', 'Struttura', 'organi, congresso, selezioni e crescita degli iscritti')}
-    <div class="org-grid">
-      <div><div class="home-section-heading"><div><span class="section-kicker">ORGANI INTERNI</span></div></div><ol class="organ-ladder">${organs}</ol>
-        <div class="org-agenda"><div>${glyph('crown', 18)}<span><strong>${org.founder ? 'Guidi il partito da fondatore' : weeksToCongress > 0 ? `Congresso ordinario tra ${weeks(weeksToCongress)}` : 'Congresso in corso'}</strong><small>${org.congress.history?.[0] ? `Ultimo congresso: vince ${esc(org.congress.history[0].winner)}${org.congress.history[0].backed ? ' (la tua area)' : ''}` : 'Il congresso elegge la guida e ridisegna gli organi.'}</small></span></div>
-        ${selections.length ? selections.map(item => `<div>${glyph('ballot', 18)}<span><strong>${esc(item.election)}</strong><small>${esc(SELECTION_METHODS[item.method] ?? item.method)} · peso sulla candidatura ${signed(item.bonus, 0)}</small></span></div>`).join('') : `<div>${glyph('ballot', 18)}<span><strong>Selezione dei candidati</strong><small>Si apre tre settimane prima di ogni finestra di candidatura.</small></span></div>`}</div>
-      </div>
-      <div><div class="home-section-heading"><div><span class="section-kicker">ISCRITTI NEL TEMPO</span></div></div>${lineChart({ series: [{ label: 'Iscritti', color: SERIES[0], values: history.map(item => item.members), emphasis: true }], labels: history.map(item => `S${item.week}`), tips: history.map(item => `Settimana ${item.week}`), digits: 0, height: 180, ariaLabel: 'Iscritti al partito per settimana' })}</div>
-    </div>
-    ${band('tesseramento', '3', 'Tesseramento', 'quota, campagne, rinnovi, militanti e abbandoni')}
-    ${membershipCard(state, org, party)}
-    ${membershipOpsPanel(state, org, party)}
-    ${staffingBand(state, org, sections)}
-    ${officialsPanel(state)}
-    ${band('decisioni', '5', 'Decisioni e conflitti', 'tensioni interne da gestire')}
-    ${org.conflicts.length ? `<div class="home-section-heading"><div><span class="section-kicker">CONFLITTI APERTI</span></div></div><div class="conflict-list">${org.conflicts.map(conflict => `<div class="conflict-row">${stateBadge(conflict.intensity >= 70 ? 'crisi' : 'rischio', conflict.intensity >= 70 ? 'Scontro aperto' : 'Tensione')}<span>${esc(conflict.title)}</span>${meter(conflict.intensity, conflict.intensity >= 70 ? 'danger' : 'gold')}</div>`).join('')}</div>` : ''}
-    ${band('attivita', '6', 'Sezioni e territorio', 'dove il partito è presente e quanto è vivo')}
-    <div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'SEZIONI TERRITORIALI' : 'FEDERAZIONI REGIONALI'}</span></div></div>
-    <div class="section-grid">${sections.slice(0, 12).map(section => `<div class="section-tile ${section.region === game.place.region ? 'is-home' : ''}" data-tip="${esc(`${section.label}: ${num(section.members, 0)} iscritti · vitalità ${section.vitality}`)}" tabindex="0"><strong>${esc(section.region)}</strong><small>${num(section.members, 0)} iscritti</small>${meter(section.vitality, section.vitality < 25 ? 'danger' : section.vitality >= 60 ? 'good' : '')}</div>`).join('')}</div>
-    ${sections.length > 12 ? `<p class="parliament-note">e altre ${sections.length - 12} federazioni.</p>` : ''}
-    ${sections.length >= 3 ? `<div class="home-section-heading"><div><span class="section-kicker">${org.founder ? 'ISCRITTI PER SEZIONE · SIMULAZIONE' : 'ISCRITTI PER FEDERAZIONE · SIMULAZIONE'}</span></div></div><div class="org-split">${donut([...sections.slice(0, 6).map(section => ({ label: section.region ?? section.label, value: section.members })), ...(sections.length > 6 ? [{ label: 'Altre', value: sections.slice(6).reduce((sum, section) => sum + section.members, 0) }] : [])], { size: 170, thickness: 22, label: 'Iscritti per federazione', center: { value: num(org.members, 0), label: 'iscritti' }, unit: '' })}${breakdown([...sections].sort((x, y) => y.vitality - x.vitality).slice(0, 8).map(section => ({ label: section.region ?? section.label, value: section.vitality, color: rampColor(section.vitality, 20, 90) })), { max: 100, format: value => `${num(value, 0)}/100` })}</div>` : ''}
+    ${tabs}
+    ${tab === 'struttura' ? structureBlock : tab === 'dirigenti' ? leadersBlock : congressBlock}
     <p class="parliament-note">Iscritti, sezioni, organi, conflitti e tesoreria sono una simulazione di gioco anche quando il partito è reale: non descrivono l’organizzazione effettiva del partito.</p>
   </section>`;
+}
+
+
+// Congress: the calendar, the currents and how they stand, what each prepares, the history of the votes and the selections of candidates (the methods of the party).
+function congressPanel(state, org, weeksToCongress, selections) {
+  const game = state.game, party = game.party;
+  const currents = party.currents ?? [];
+  const history = org.congress.history ?? [];
+  const next = org.founder ? '<strong>Guidi il partito da fondatore</strong><small>Un partito fondato non ha congressi ordinari: le correnti nascono quando cresce.</small>' : weeksToCongress > 0 ? `<strong>Congresso ordinario tra ${weeks(weeksToCongress)}</strong><small>Settimana ${org.congress.nextWeek}${org.congress.lastWeek != null ? ` · l’ultimo è stato alla settimana ${org.congress.lastWeek}` : ''}</small>` : '<strong>Congresso in corso</strong><small>Il voto si chiude questa settimana.</small>';
+  const rows = currents.map(current => { const prep = org.congress.preparations?.[current.id]; const value = Math.round(current.value ?? current.relation ?? 0); return `<li class="${party.alignedCurrentId === current.id ? 'is-aligned' : ''}"><span><strong>${esc(current.label)}</strong>${party.alignedCurrentId === current.id ? '<em>la tua area</em>' : ''}<small>${esc(prep?.plan?.action ? 'Prepara: ' + String(prep.plan.action).replace(/-/g, ' ') : prep?.objective ? String(prep.objective).replace(/-/g, ' ') : 'nessuna mossa dichiarata')}</small></span>${meter(value, value >= 60 ? 'good' : value < 40 ? 'danger' : '')}<b>${value}</b></li>`; }).join('');
+  const past = history.length ? history.slice(0, 6).map(item => `<li><time>S${item.week}</time><span>Vince <strong>${esc(item.winner)}</strong>${item.backed ? ' · la tua area' : ''}</span></li>`).join('') : '<li class="quiet-copy">Nessun congresso ancora: lo storico comparirà dopo il primo voto.</li>';
+  const sel = selections.length ? selections.map(item => `<li><span><strong>${esc(item.election)}</strong><small>${esc(SELECTION_METHODS[item.method] ?? item.method)} · peso sulla candidatura ${signed(item.bonus, 0)}</small></span></li>`).join('') : '<li class="quiet-copy">Nessuna selezione recente: i metodi (nomina, primarie, voto degli iscritti) si applicano quando si aprono le candidature.</li>';
+  return `${band('congresso', '1', 'Calendario e scadenze', 'quando si vota e che cosa si gioca')}
+    <div class="org-agenda org-agenda-big">${glyph('crown', 22)}<span>${next}</span></div>
+    ${band('correnti', '2', 'Correnti e candidature alla guida', 'peso delle aree prima del voto: chi resta neutrale conta meno')}
+    <ul class="org-currents">${rows || '<li class="quiet-copy">Il partito non ha ancora correnti.</li>'}</ul>
+    <p class="parliament-note">Schierarti, trattare e preparare le mozioni si fa dalla Segreteria (sezione «Il tuo partito»).</p>
+    ${band('procedure', '3', 'Procedure di voto e selezioni', 'come il partito sceglie le candidature')}
+    <ul class="org-selections">${sel}</ul>
+    ${band('storico', '4', 'Storico', 'risultati degli ultimi congressi')}
+    <ul class="org-history">${past}</ul>`;
 }
 
 // The secretariat and the committees as they are staffed today: who holds each post, how well they fit, what is vacant, and where the sections are strongest or weakest.

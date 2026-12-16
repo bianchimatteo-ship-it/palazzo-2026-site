@@ -83,5 +83,11 @@ try {
   { const entry = g().rewards.history.find(e => e.kind === 'video-preparazione'); ok(g().rewards.extra.includes(entry.id), 'L’id è nel salvataggio.'); const again = await store.claimPrepAdReward(entry.id); eq(again.ok, false, 'Lo stesso id non si accredita due volte (salvataggio).'); }
   // the offers: what, how much, how many, when
   { const offer = rewardOffer('preparazione', 'elezioni', g()); ok(/preparazione elettorale/.test(offer) && /fino a 3 al giorno/.test(offer) && /Oggi: /.test(offer), 'L’offerta della preparazione dice cosa, quanto e il limite.'); }
+  // reachability: the Finanze page offers the personal-funds video (once) and the treasury one (once); the four videos of the game each have their own page
+  { const { renderFinancePage } = await import(`../src/ui/finance-mode.js?v=${stamp}`);
+    const html = renderFinancePage(store.getState());
+    ok((html.match(/data-funds-offer="finanze"/g) ?? []).length === 1 && /1\.000 € di fondi personali/.test(html), 'Finanze: il video per i fondi personali c’è, una sola volta.');
+    ok((html.match(/data-reward-offer="tesoreria"/g) ?? []).length <= 1, 'Finanze: l’offerta della tesoreria non è duplicata.');
+    ok(/data-funds-ad/.test(html), 'Finanze: il pulsante «Guarda il video» è presente quando l’offerta è disponibile.'); }
 } finally { await local.close?.(); }
 console.log(`Video premiati (tesoreria e preparazione) verificati: ${checks} controlli superati.`);

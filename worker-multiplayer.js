@@ -25,7 +25,15 @@ export const MULTIPLAYER_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS mp_snapshots (match_id TEXT NOT NULL, week INTEGER NOT NULL, revision INTEGER NOT NULL, state TEXT NOT NULL, hash TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (match_id, week, revision))',
   'CREATE TABLE IF NOT EXISTS mp_negotiations (match_id TEXT NOT NULL, id TEXT NOT NULL, from_seat TEXT NOT NULL, to_seat TEXT NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL, terms TEXT NOT NULL, week INTEGER NOT NULL, history TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (match_id, id))',
   'CREATE TABLE IF NOT EXISTS mp_requests (user_id TEXT NOT NULL, key TEXT NOT NULL, route TEXT NOT NULL, status INTEGER, body TEXT, at TEXT NOT NULL, PRIMARY KEY (user_id, key))',
-  'CREATE TABLE IF NOT EXISTS mp_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)'
+  'CREATE TABLE IF NOT EXISTS mp_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)',
+  // friends and direct challenges (migrations/0015_multiplayer_friends.sql): a request has one row per direction, a friendship one row per pair (user_a < user_b), a challenge is a private lobby with an addressee
+  'CREATE TABLE IF NOT EXISTS mp_friend_requests (from_user TEXT NOT NULL, to_user TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (from_user, to_user), CHECK (from_user <> to_user))',
+  'CREATE INDEX IF NOT EXISTS mp_friend_requests_to ON mp_friend_requests (to_user, status)',
+  'CREATE TABLE IF NOT EXISTS mp_friends (user_a TEXT NOT NULL, user_b TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (user_a, user_b), CHECK (user_a < user_b))',
+  'CREATE INDEX IF NOT EXISTS mp_friends_b ON mp_friends (user_b)',
+  'CREATE TABLE IF NOT EXISTS mp_challenges (id TEXT PRIMARY KEY, match_id TEXT NOT NULL, from_user TEXT NOT NULL, to_user TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, updated_at TEXT NOT NULL, CHECK (from_user <> to_user))',
+  'CREATE INDEX IF NOT EXISTS mp_challenges_to ON mp_challenges (to_user, status)',
+  "CREATE UNIQUE INDEX IF NOT EXISTS mp_challenges_pending ON mp_challenges (from_user, to_user) WHERE status = 'pending'"
 ];
 const enabled = env => String(env?.MULTIPLAYER_ENABLED ?? '') === '1';
 const MATCH_ID = /^[a-z0-9]{12,32}$/;
@@ -256,10 +264,187 @@ async function activeCount(db, userId) {
 }
 const matchSummary = (match, players, userId) => ({ id: match.id, mode: match.mode, status: match.status, week: match.week, config: parse(match.config), seat: seatOf(players, userId), players: players.map(publicPlayer), deadline: match.deadline_at, created: match.created_at, finished: match.finished_at, winner: match.winner_seat, visibility: match.visibility });
 
+
+// ---------- friends and direct challenges ----------
+// A friend list that lives on the server (never in the browser): search by username among the existing accounts (nothing else of an account is ever returned), requests with a state, a friendship per pair,
+// and a direct challenge = a private lobby (the same mp_matches / mp_players / engine as every duel) with an addressee, an expiry and an inbox. No presence is published: the Worker has no reliable signal of it.
+const USERNAME = /^[A-Za-z0-9._-]{1,32}$/;
+const CHALLENGE_HOURS = 48, REQUEST_COOLDOWN_HOURS = 24, MAX_PENDING_OUT = 30, MAX_FRIENDS = 200;
+const pairOf = (a, b) => (a < b ? [a, b] : [b, a]);
+const userByName = (db, name) => USERNAME.test(String(name ?? '')) ? db.prepare('SELECT id, username FROM users WHERE lower(username) = lower(?)').bind(String(name)).first() : null;
+const namesOf = async (db, ids) => { const out = new Map(); for (const id of new Set(ids)) { const row = await db.prepare('SELECT username FROM users WHERE id = ?').bind(id).first(); out.set(id, row?.username ?? 'Giocatore'); } return out; };
+const friendsWith = async (db, a, b) => { const [x, y] = pairOf(a, b); return Boolean(await db.prepare('SELECT 1 AS yes FROM mp_friends WHERE user_a = ? AND user_b = ?').bind(x, y).first()); };
+async function sweepChallenges(db, at) {
+  // expired, or whose lobby is gone (abandoned by its owner, already started): the challenge closes and the empty lobby with it
+  const rows = (await db.prepare("SELECT mp_challenges.id, mp_challenges.match_id, mp_challenges.expires_at, mp_matches.status AS match_status FROM mp_challenges LEFT JOIN mp_matches ON mp_matches.id = mp_challenges.match_id WHERE mp_challenges.status = 'pending'").all()).results ?? [];
+  for (const row of rows) {
+    const expired = Date.parse(row.expires_at) < Date.parse(at);
+    if (!expired && row.match_status === 'lobby') continue;
+    await db.prepare("UPDATE mp_challenges SET status = ?, updated_at = ? WHERE id = ? AND status = 'pending'").bind(expired ? 'expired' : 'cancelled', at, row.id).run();
+    if (expired) await db.prepare("UPDATE mp_matches SET status = 'abandoned', updated_at = ?, finished_at = ? WHERE id = ? AND status = 'lobby'").bind(at, at, row.match_id).run();
+  }
+}
+async function friendsOverview(db, userId, at) {
+  await sweepChallenges(db, at);
+  const friendRows = (await db.prepare('SELECT user_a, user_b, since FROM mp_friends WHERE user_a = ? OR user_b = ? ORDER BY since DESC LIMIT 200').bind(userId, userId).all()).results ?? [];
+  const inc = (await db.prepare("SELECT from_user, created_at FROM mp_friend_requests WHERE to_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 50").bind(userId).all()).results ?? [];
+  const out = (await db.prepare("SELECT to_user, created_at FROM mp_friend_requests WHERE from_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 50").bind(userId).all()).results ?? [];
+  const chIn = (await db.prepare("SELECT id, match_id, from_user, created_at, expires_at FROM mp_challenges WHERE to_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 20").bind(userId).all()).results ?? [];
+  const chOut = (await db.prepare("SELECT id, match_id, to_user, created_at, expires_at FROM mp_challenges WHERE from_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 20").bind(userId).all()).results ?? [];
+  const names = await namesOf(db, [...friendRows.flatMap(r => [r.user_a, r.user_b]), ...inc.map(r => r.from_user), ...out.map(r => r.to_user), ...chIn.map(r => r.from_user), ...chOut.map(r => r.to_user)]);
+  const summary = async matchId => { const match = await matchRow(db, matchId); const cfg = parse(match?.config) ?? {}; return { scenario: cfg.scenario ?? null, objective: cfg.objective ?? null, weeks: cfg.weeks ?? null, mode: cfg.mode ?? null }; };
+  const pending = new Set(chOut.map(r => r.to_user));
+  return {
+    friends: friendRows.map(r => { const other = r.user_a === userId ? r.user_b : r.user_a; return { username: names.get(other), since: r.since, challengePending: pending.has(other) }; }),
+    incoming: inc.map(r => ({ username: names.get(r.from_user), at: r.created_at })),
+    outgoing: out.map(r => ({ username: names.get(r.to_user), at: r.created_at })),
+    challenges: {
+      incoming: await Promise.all(chIn.map(async r => ({ id: r.id, from: names.get(r.from_user), at: r.created_at, expires: r.expires_at, config: await summary(r.match_id) }))),
+      outgoing: await Promise.all(chOut.map(async r => ({ id: r.id, to: names.get(r.to_user), matchId: r.match_id, at: r.created_at, expires: r.expires_at, config: await summary(r.match_id) })))
+    },
+    presence: null
+  };
+}
+async function socialRoute({ db, account, path, method, body, url, at, clock }) {
+  if (path === '/api/mp/friends' && method === 'GET') return ok(await friendsOverview(db, account.id, at));
+  if (path === '/api/mp/users' && method === 'GET') {
+    await limit(db, account.id, 'search', 30, 60, clock);
+    const q = String(url.searchParams.get('q') ?? '').trim();
+    if (q.length < 3 || !USERNAME.test(q)) return ok({ users: [], hint: 'Scrivi almeno tre caratteri del nome utente.' });
+    const like = `${q.replace(/[\\%_]/g, c => `\\${c}`)}%`;
+    const rows = (await db.prepare("SELECT id, username FROM users WHERE lower(username) LIKE lower(?) ESCAPE '\\' AND id <> ? ORDER BY username LIMIT 8").bind(like, account.id).all()).results ?? [];
+    const users = [];
+    for (const row of rows) {
+      const friend = await friendsWith(db, account.id, row.id);
+      const sent = await db.prepare("SELECT 1 AS yes FROM mp_friend_requests WHERE from_user = ? AND to_user = ? AND status = 'pending'").bind(account.id, row.id).first();
+      const got = await db.prepare("SELECT 1 AS yes FROM mp_friend_requests WHERE from_user = ? AND to_user = ? AND status = 'pending'").bind(row.id, account.id).first();
+      users.push({ username: row.username, relation: friend ? 'friend' : sent ? 'sent' : got ? 'received' : 'none' });
+    }
+    return ok({ users });
+  }
+  const named = async () => { const user = await userByName(db, body.username); if (!user) fail(404, 'Nessun giocatore con questo nome utente.', { code: 'no-user' }); if (user.id === account.id) fail(422, 'Non puoi scegliere te stesso.', { code: 'self' }); return user; };
+  if (path === '/api/mp/friends/request' && method === 'POST') {
+    await limit(db, account.id, 'friend-request', 20, 3600, clock);
+    const user = await named();
+    if (await friendsWith(db, account.id, user.id)) return ok({ state: 'friends', username: user.username });
+    // the other side already asked: the two requests meet and the friendship is made (once)
+    const reverse = await db.prepare("SELECT status FROM mp_friend_requests WHERE from_user = ? AND to_user = ?").bind(user.id, account.id).first();
+    if (reverse?.status === 'pending') {
+      const [a, b] = pairOf(account.id, user.id);
+      await db.batch([db.prepare("UPDATE mp_friend_requests SET status = 'accepted', updated_at = ? WHERE from_user = ? AND to_user = ? AND status = 'pending'").bind(at, user.id, account.id), db.prepare('INSERT OR IGNORE INTO mp_friends (user_a, user_b, since) VALUES (?, ?, ?)').bind(a, b, at)]);
+      return ok({ state: 'friends', username: user.username });
+    }
+    const mine = await db.prepare('SELECT status, updated_at FROM mp_friend_requests WHERE from_user = ? AND to_user = ?').bind(account.id, user.id).first();
+    if (mine?.status === 'pending') return ok({ state: 'pending', username: user.username });
+    if (mine?.status === 'declined' && Date.parse(at) - Date.parse(mine.updated_at) < REQUEST_COOLDOWN_HOURS * 3600000) fail(429, 'Questa persona ha rifiutato da poco: puoi riprovare domani.', { code: 'cooldown' });
+    const pendingOut = await db.prepare("SELECT COUNT(*) AS n FROM mp_friend_requests WHERE from_user = ? AND status = 'pending'").bind(account.id).first();
+    if ((pendingOut?.n ?? 0) >= MAX_PENDING_OUT) fail(429, 'Hai già troppe richieste in attesa.', { code: 'too-many-requests' });
+    const count = await db.prepare('SELECT COUNT(*) AS n FROM mp_friends WHERE user_a = ? OR user_b = ?').bind(account.id, account.id).first();
+    if ((count?.n ?? 0) >= MAX_FRIENDS) fail(409, `La lista amici è piena (${MAX_FRIENDS}).`, { code: 'friends-full' });
+    await db.prepare("INSERT INTO mp_friend_requests (from_user, to_user, status, created_at, updated_at) VALUES (?, ?, 'pending', ?, ?) ON CONFLICT(from_user, to_user) DO UPDATE SET status = 'pending', updated_at = excluded.updated_at").bind(account.id, user.id, at, at).run();
+    return ok({ state: 'pending', username: user.username }, 201);
+  }
+  if (path === '/api/mp/friends/respond' && method === 'POST') {
+    const user = await named();
+    const row = await db.prepare('SELECT status FROM mp_friend_requests WHERE from_user = ? AND to_user = ?').bind(user.id, account.id).first();
+    if (!row) fail(404, 'Nessuna richiesta da questa persona.', { code: 'no-request' });
+    if (row.status !== 'pending') return ok({ state: row.status === 'accepted' && await friendsWith(db, account.id, user.id) ? 'friends' : row.status, username: user.username });
+    if (body.accept === true) {
+      const [a, b] = pairOf(account.id, user.id);
+      await db.batch([db.prepare("UPDATE mp_friend_requests SET status = 'accepted', updated_at = ? WHERE from_user = ? AND to_user = ? AND status = 'pending'").bind(at, user.id, account.id), db.prepare('INSERT OR IGNORE INTO mp_friends (user_a, user_b, since) VALUES (?, ?, ?)').bind(a, b, at)]);
+      return ok({ state: 'friends', username: user.username });
+    }
+    await db.prepare("UPDATE mp_friend_requests SET status = 'declined', updated_at = ? WHERE from_user = ? AND to_user = ? AND status = 'pending'").bind(at, user.id, account.id).run();
+    return ok({ state: 'declined', username: user.username });
+  }
+  if (path === '/api/mp/friends/cancel' && method === 'POST') {
+    const user = await named();
+    await db.prepare("UPDATE mp_friend_requests SET status = 'cancelled', updated_at = ? WHERE from_user = ? AND to_user = ? AND status = 'pending'").bind(at, account.id, user.id).run();
+    return ok({ state: 'cancelled', username: user.username });
+  }
+  if (path === '/api/mp/friends/remove' && method === 'POST') {
+    const user = await named();
+    const [a, b] = pairOf(account.id, user.id);
+    await db.batch([
+      db.prepare('DELETE FROM mp_friends WHERE user_a = ? AND user_b = ?').bind(a, b),
+      db.prepare("UPDATE mp_friend_requests SET status = 'cancelled', updated_at = ? WHERE ((from_user = ? AND to_user = ?) OR (from_user = ? AND to_user = ?)) AND status = 'pending'").bind(at, account.id, user.id, user.id, account.id),
+      db.prepare("UPDATE mp_challenges SET status = 'cancelled', updated_at = ? WHERE ((from_user = ? AND to_user = ?) OR (from_user = ? AND to_user = ?)) AND status = 'pending'").bind(at, account.id, user.id, user.id, account.id)
+    ]);
+    return ok({ state: 'removed', username: user.username });
+  }
+  const profile = /^\/api\/mp\/users\/([A-Za-z0-9._-]{1,32})\/profile$/.exec(path);
+  if (profile && method === 'GET') {
+    const user = await userByName(db, profile[1]);
+    if (!user || !(await friendsWith(db, account.id, user.id))) fail(404, 'Profilo non disponibile: si vede solo quello degli amici.', { code: 'no-profile' });
+    const rows = (await db.prepare("SELECT mp_players.seat AS seat, mp_matches.winner_seat AS winner, mp_matches.mode AS mode FROM mp_players JOIN mp_matches ON mp_matches.id = mp_players.match_id WHERE mp_players.user_id = ? AND mp_matches.status = 'finished'").bind(user.id).all()).results ?? [];
+    const human = rows.filter(r => r.mode === 'human');
+    const won = human.filter(r => r.winner === r.seat).length;
+    const [a, b] = pairOf(account.id, user.id);
+    const since = (await db.prepare('SELECT since FROM mp_friends WHERE user_a = ? AND user_b = ?').bind(a, b).first())?.since ?? null;
+    const together = (await db.prepare("SELECT COUNT(*) AS n FROM mp_players me JOIN mp_players him ON him.match_id = me.match_id AND him.user_id = ? JOIN mp_matches ON mp_matches.id = me.match_id WHERE me.user_id = ? AND mp_matches.status = 'finished'").bind(user.id, account.id).first())?.n ?? 0;
+    return ok({ profile: { username: user.username, since, played: human.length, won, lost: human.length - won, againstAi: rows.length - human.length, withYou: together } });
+  }
+  if (path === '/api/mp/challenges' && method === 'POST') {
+    await limit(db, account.id, 'challenge', 10, 3600, clock);
+    const user = await named();
+    if (!(await friendsWith(db, account.id, user.id))) fail(403, 'Puoi sfidare solo i tuoi amici: invia prima una richiesta di amicizia.', { code: 'not-friends' });
+    await sweepChallenges(db, at);
+    const dup = await db.prepare("SELECT id, match_id FROM mp_challenges WHERE from_user = ? AND to_user = ? AND status = 'pending'").bind(account.id, user.id).first();
+    if (dup) fail(409, 'Hai già una sfida in attesa con questo amico: annullala o aspetta la risposta.', { code: 'pending', id: dup.id, matchId: dup.match_id });
+    if (await activeCount(db, account.id) >= MAX_ACTIVE) fail(409, `Hai già ${MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
+    const cfg = normalizeConfig(body.config);
+    if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
+    const me = normalizePlayer(body.player, account.username);
+    if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
+    const matchId = randomHex(8), challengeId = randomHex(8), seed = randomHex(16);
+    try {
+      await db.batch([
+        db.prepare('INSERT INTO mp_matches (id, owner_id, mode, status, visibility, config, seed, week, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)').bind(matchId, account.id, 'human', 'lobby', 'private', JSON.stringify(cfg.config), seed, at, at),
+        db.prepare('INSERT INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)').bind(matchId, 'A', account.id, 'human', account.username, JSON.stringify({ ...me.player, kind: 'human' }), at, at),
+        db.prepare("INSERT INTO mp_challenges (id, match_id, from_user, to_user, status, created_at, expires_at, updated_at) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)").bind(challengeId, matchId, account.id, user.id, at, plus(at, CHALLENGE_HOURS), at)
+      ]);
+    } catch (error) { fail(409, 'Hai già una sfida in attesa con questo amico.', { code: 'pending' }); }
+    return ok({ id: matchId, challengeId, to: user.username, expires: plus(at, CHALLENGE_HOURS) }, 201);
+  }
+  const ch = /^\/api\/mp\/challenges\/([a-z0-9]+)\/(respond|cancel)$/.exec(path);
+  if (ch && method === 'POST') {
+    await sweepChallenges(db, at);
+    const row = await db.prepare('SELECT * FROM mp_challenges WHERE id = ?').bind(ch[1]).first();
+    const mineAsTarget = row?.to_user === account.id, mineAsSender = row?.from_user === account.id;
+    if (!row || !(mineAsTarget || mineAsSender)) fail(404, 'Sfida non trovata.', { code: 'no-challenge' });
+    if (ch[2] === 'cancel') {
+      if (!mineAsSender) fail(403, 'Solo chi ha lanciato la sfida può annullarla.');
+      if (row.status === 'pending') { await db.batch([db.prepare("UPDATE mp_challenges SET status = 'cancelled', updated_at = ? WHERE id = ? AND status = 'pending'").bind(at, row.id), db.prepare("UPDATE mp_matches SET status = 'abandoned', updated_at = ?, finished_at = ? WHERE id = ? AND status = 'lobby'").bind(at, at, row.match_id)]); }
+      return ok({ state: row.status === 'pending' ? 'cancelled' : row.status });
+    }
+    if (!mineAsTarget) fail(403, 'Solo l’amico sfidato può rispondere.');
+    if (row.status !== 'pending') return ok({ state: row.status, id: row.status === 'accepted' ? row.match_id : null });
+    if (body.accept !== true) {
+      await db.batch([db.prepare("UPDATE mp_challenges SET status = 'declined', updated_at = ? WHERE id = ? AND status = 'pending'").bind(at, row.id), db.prepare("UPDATE mp_matches SET status = 'abandoned', updated_at = ?, finished_at = ? WHERE id = ? AND status = 'lobby'").bind(at, at, row.match_id)]);
+      return ok({ state: 'declined' });
+    }
+    if (await activeCount(db, account.id) >= MAX_ACTIVE) fail(409, `Hai già ${MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
+    const me = normalizePlayer(body.player, account.username);
+    if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
+    const match = await matchRow(db, row.match_id);
+    if (!match || match.status !== 'lobby') fail(409, 'La sfida non è più disponibile.', { code: 'closed' });
+    const claimed = await db.prepare("UPDATE mp_challenges SET status = 'accepted', updated_at = ? WHERE id = ? AND status = 'pending'").bind(at, row.id).run();
+    if (!claimed?.meta?.changes) return ok({ state: 'accepted', id: row.match_id });
+    const taken = await db.prepare('INSERT OR IGNORE INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)').bind(row.match_id, 'B', account.id, 'human', account.username, JSON.stringify({ ...me.player, kind: 'human' }), at, at).run();
+    if (!taken?.meta?.changes) fail(409, 'La sfida è già al completo.', { code: 'full' });
+    await db.prepare("UPDATE mp_matches SET status = 'ready', updated_at = ? WHERE id = ? AND status = 'lobby'").bind(at, row.match_id).run();
+    await db.prepare('INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) VALUES (?, 1, NULL, ?, ?, NULL, ?)').bind(row.match_id, 'lobby', 'L’amico ha accettato la sfida: confermate le regole per cominciare.', at).run();
+    return ok({ state: 'accepted', id: row.match_id });
+  }
+  return null;
+}
+
 async function route(request, env, db, account, url, path, body, clock) {
   const at = nowIso(env, clock);
   const method = request.method;
   if (path === '/api/mp/rules' && method === 'GET') return ok({ rules: publicRules() });
+  const social = await socialRoute({ db, account, path, method, body, url, at, clock });
+  if (social) return social;
   // ----- lists
   if (path === '/api/mp/matches' && method === 'GET') {
     const rows = (await db.prepare('SELECT mp_matches.* FROM mp_matches JOIN mp_players ON mp_players.match_id = mp_matches.id WHERE mp_players.user_id = ? ORDER BY mp_matches.updated_at DESC LIMIT 60').bind(account.id).all()).results ?? [];

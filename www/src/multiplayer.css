@@ -174,3 +174,31 @@ politicando-multiplayer{display:block}
 .mp-final-side dl{display:grid;gap:6px;margin:0}.mp-final-side dl div{display:flex;justify-content:space-between;gap:8px;font-size:.86rem}.mp-final-side dt{color:var(--ink-2)}.mp-final-side dd{margin:0;font-weight:700}
 .mp-final-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0}.mp-final-stats div{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)}.mp-final-stats dt{font-size:.72rem;color:var(--ink-2)}.mp-final-stats dd{margin:2px 0 0;font-weight:700;font-size:1.05rem}
 @media (max-width:640px){.mp-final-sides{grid-template-columns:minmax(0,1fr)}.mp-final-sides .mp-vs-badge{justify-self:center}}
+
+/* Multiplayer: hub with three entries, friends, inbox, advanced options (round 10). Same tokens as the rest of the page; the access buttons stay anthracite. */
+.mp-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.mp-mode{display:grid;gap:4px;align-content:start;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--btn-access-line,rgba(196,166,106,.28));background:var(--btn-access-bg,#1d1f1a);color:var(--btn-access-ink,#f1ede0);cursor:pointer;min-height:112px;font:inherit}
+.mp-mode:hover{background:var(--btn-access-bg-hover,#262922);border-color:var(--btn-access-line-hover,rgba(227,210,168,.6))}
+.mp-mode:focus-visible{outline:2px solid #e3d2a8;outline-offset:2px}
+.mp-mode strong{font-size:1.02rem}
+.mp-mode small{opacity:.78}
+.mp-mode-ico{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:10px;background:rgba(196,166,106,.14);color:#e3d2a8;margin-bottom:4px}
+.mp-inbox{border-color:rgba(196,166,106,.55)}
+.mp-invite-card{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid rgba(255,255,255,.07)}
+.mp-invite-card>div:first-child{display:grid;gap:2px;min-width:0}
+.mp-invite-card small{opacity:.75}
+.mp-more-options>summary{cursor:pointer;display:grid;gap:2px}
+.mp-more-options .mp-grid{margin-top:12px}
+.mp-friends{display:grid;gap:8px;padding:0;list-style:none}
+.mp-friend{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:12px}
+.mp-friend-name{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.mp-friend .mp-actions{display:flex;flex-wrap:wrap;gap:8px}
+.mp-profile{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0 0;flex-basis:100%}
+.mp-profile div{padding:8px;border-radius:10px;background:rgba(255,255,255,.04)}
+.mp-profile dt{font-size:.75rem;opacity:.7}.mp-profile dd{margin:0;font-weight:700}
+.mp-friend-list{display:grid;gap:6px;padding:0;list-style:none}
+.mp-friend-list li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.mp-advanced{margin-top:14px;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px 12px}
+.mp-advanced>summary{cursor:pointer;display:grid;gap:2px}.mp-advanced small{opacity:.7}
+.mp-adv-body{display:grid;gap:10px;margin-top:10px}
+@media (max-width:640px){.mp-modes{grid-template-columns:1fr}.mp-mode{min-height:0}.mp-profile{grid-template-columns:repeat(2,minmax(0,1fr))}}
