@@ -77,7 +77,9 @@ async function loadMatch(db, id, userId, { needSeat = true } = {}) {
   return { match, players, seat };
 }
 const worldOf = match => parse(match.state);
-const publicPlayer = player => ({ seat: player.seat, kind: player.kind, name: player.name, startConfirmed: Boolean(player.start_confirmed), joined: Boolean(player.user_id || player.kind === 'ai'), lastSeen: player.last_seen_at });
+// the identity of the party is public to both players (name, mark, colour, leader); nothing else of the setup is
+const publicIdentity = player => { const setup = parse(player.setup); const party = setup?.party ?? null; return { party: typeof party?.name === 'string' ? party.name.slice(0, 40) : null, abbr: typeof party?.abbr === 'string' ? party.abbr.slice(0, 6) : null, color: typeof party?.color === 'string' && /^#[0-9a-f]{6}$/i.test(party.color) ? party.color : null, leader: [setup?.leader?.firstName, setup?.leader?.lastName].filter(item => typeof item === 'string').join(' ').slice(0, 50) || null }; };
+const publicPlayer = player => ({ seat: player.seat, kind: player.kind, name: player.name, ...publicIdentity(player), startConfirmed: Boolean(player.start_confirmed), joined: Boolean(player.user_id || player.kind === 'ai'), lastSeen: player.last_seen_at });
 
 // The write that every change of the state goes through: the guard on `revision` makes two concurrent writers safe (one wins, the other is told to read again).
 async function commit(db, match, patch, extra = []) {

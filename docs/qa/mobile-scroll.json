@@ -1,0 +1,654 @@
+{
+ "measured": "2026-12-15",
+ "viewport": "390x844",
+ "rows": [
+  {
+   "page": "parlamento",
+   "screens": 11.8,
+   "height": 10000,
+   "open": 1,
+   "closed": 2,
+   "blocks": [
+    {
+     "h": 8954,
+     "t": "Camera dei deputati"
+    },
+    {
+     "h": 1804,
+     "t": "Camera dei deputati"
+    },
+    {
+     "h": 1311,
+     "t": "In Aula questa settimana"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "diplomazia",
+   "screens": 9.3,
+   "height": 7883,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 7254,
+     "t": "Il peso dell’Italia in Europa"
+    },
+    {
+     "h": 3795,
+     "t": "I Paesi"
+    },
+    {
+     "h": 2143,
+     "t": "Bruxelles: fondi, direttive, procedu"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "sondaggi",
+   "screens": 9.2,
+   "height": 7787,
+   "open": 0,
+   "closed": 2,
+   "blocks": [
+    {
+     "h": 7158,
+     "t": "L\nBAROMETRO POLITICO · SETTIMANA 40\n"
+    },
+    {
+     "h": 1390,
+     "t": "Come ti raccontano"
+    },
+    {
+     "h": 1234,
+     "t": "La media degli istituti e le loro ri"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "governo",
+   "screens": 9.1,
+   "height": 7683,
+   "open": 0,
+   "closed": 2,
+   "blocks": [
+    {
+     "h": 6721,
+     "t": "Panoramica e situazione politica"
+    },
+    {
+     "h": 2761,
+     "t": "Coalizione e ministri"
+    },
+    {
+     "h": 1932,
+     "t": "Provvedimenti e attività legislative"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "attuazione",
+   "screens": 8.3,
+   "height": 7019,
+   "open": 0,
+   "closed": 7,
+   "blocks": [
+    {
+     "h": 6321,
+     "t": "Leggi in attuazione"
+    },
+    {
+     "h": 2373,
+     "t": "Leggi in attuazione"
+    },
+    {
+     "h": 1046,
+     "t": "Ogni legge, passo dopo passo"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "archivio",
+   "screens": 7.9,
+   "height": 6705,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 6039,
+     "t": "subpage-content"
+    },
+    {
+     "h": 113,
+     "t": "welcome-row sub-welcome"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "iniziative",
+   "screens": 7.7,
+   "height": 6464,
+   "open": 2,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 5767,
+     "t": "Apri una raccolta firme"
+    },
+    {
+     "h": 3316,
+     "t": "Richieste dei cittadini e delle asso"
+    },
+    {
+     "h": 1330,
+     "t": "Apri una raccolta firme"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "panoramica",
+   "screens": 7.4,
+   "height": 6253,
+   "open": 3,
+   "closed": 37,
+   "blocks": [
+    {
+     "h": 3194,
+     "t": "Dettagli della settimana"
+    },
+    {
+     "h": 2578,
+     "t": ""
+    },
+    {
+     "h": 2028,
+     "t": "DOVE SEI\nConsenso, relazioni, carich"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "carriera",
+   "screens": 7.2,
+   "height": 6098,
+   "open": 0,
+   "closed": 1,
+   "blocks": [
+    {
+     "h": 5545,
+     "t": "Prova Verifica"
+    },
+    {
+     "h": 676,
+     "t": "Prova Verifica"
+    },
+    {
+     "h": 513,
+     "t": "Eredità politica"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "impostazioni",
+   "screens": 6.8,
+   "height": 5779,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 5164,
+     "t": "Impostazioni"
+    },
+    {
+     "h": 4095,
+     "t": "Impostazioni"
+    },
+    {
+     "h": 1081,
+     "t": "INTERFACCIA"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "societa",
+   "screens": 6.5,
+   "height": 5515,
+   "open": 0,
+   "closed": 1,
+   "blocks": [
+    {
+     "h": 4818,
+     "t": "Audizioni, incontri, assemblee"
+    },
+    {
+     "h": 4086,
+     "t": "cv-room"
+    },
+    {
+     "h": 1065,
+     "t": "cv-terminal"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "cruscotto",
+   "screens": 6.5,
+   "height": 5515,
+   "open": 0,
+   "closed": 1,
+   "blocks": [
+    {
+     "h": 4818,
+     "t": "Audizioni, incontri, assemblee"
+    },
+    {
+     "h": 4086,
+     "t": "cv-room"
+    },
+    {
+     "h": 1065,
+     "t": "cv-terminal"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "persone",
+   "screens": 6.5,
+   "height": 5482,
+   "open": 0,
+   "closed": 28,
+   "blocks": [
+    {
+     "h": 4785,
+     "t": "Come il partito compone le liste"
+    },
+    {
+     "h": 1149,
+     "t": "Chi fa che cosa"
+    },
+    {
+     "h": 1127,
+     "t": "Persone con una storia"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "paese",
+   "screens": 6.2,
+   "height": 5264,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 4597,
+     "t": "La regione: competenze, dati e manda"
+    },
+    {
+     "h": 1645,
+     "t": "Indicatori, problemi, effetti"
+    },
+    {
+     "h": 948,
+     "t": "L’Italia regione per regione"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "leggi",
+   "screens": 5.3,
+   "height": 4471,
+   "open": 4,
+   "closed": 14,
+   "blocks": [
+    {
+     "h": 5365,
+     "t": "law-board real-law-board"
+    },
+    {
+     "h": 3804,
+     "t": "NUOVA INIZIATIVA · SIMULAZIONE\nScriv"
+    },
+    {
+     "h": 2218,
+     "t": "PARLAMENTO DELLA PARTITA · SIMULAZIO"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "referendum",
+   "screens": 5.3,
+   "height": 4470,
+   "open": 1,
+   "closed": 1,
+   "blocks": [
+    {
+     "h": 3773,
+     "t": "Le tue procedure"
+    },
+    {
+     "h": 2339,
+     "t": "Revisione costituzionale"
+    },
+    {
+     "h": 827,
+     "t": "Proponi una revisione della Costituz"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "elezioni",
+   "screens": 5.1,
+   "height": 4303,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 3750,
+     "t": "Prossimo voto: Elezioni politiche"
+    },
+    {
+     "h": 1062,
+     "t": "Quando si vota"
+    },
+    {
+     "h": 627,
+     "t": "Come si assegnano i seggi"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "finanze",
+   "screens": 4.7,
+   "height": 3925,
+   "open": 1,
+   "closed": 8,
+   "blocks": [
+    {
+     "h": 9008,
+     "t": ""
+    },
+    {
+     "h": 4039,
+     "t": ""
+    },
+    {
+     "h": 3258,
+     "t": "46.767 € in cassa"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "partito",
+   "screens": 4.3,
+   "height": 3600,
+   "open": 0,
+   "closed": 1,
+   "blocks": [
+    {
+     "h": 3046,
+     "t": "Lega per Salvini Premier"
+    },
+    {
+     "h": 647,
+     "t": "Le aree del partito"
+    },
+    {
+     "h": 525,
+     "t": "Lega per Salvini Premier"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "notizie",
+   "screens": 3.9,
+   "height": 3309,
+   "open": 0,
+   "closed": 3,
+   "blocks": [
+    {
+     "h": 2255,
+     "t": "Fratelli d’Italia cambia strategia: "
+    },
+    {
+     "h": 2255,
+     "t": "Fratelli d’Italia cambia strategia: "
+    },
+    {
+     "h": 358,
+     "t": "af-bar"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "calendario",
+   "screens": 3.6,
+   "height": 3020,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 2466,
+     "t": "Dal 2 agosto al 8 agosto 2027"
+    },
+    {
+     "h": 569,
+     "t": "Decisioni in agenda"
+    },
+    {
+     "h": 561,
+     "t": "Bilancio della settimana chiusa"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "politici",
+   "screens": 2.7,
+   "height": 2267,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 1616,
+     "t": "subpage-content"
+    },
+    {
+     "h": 98,
+     "t": "welcome-row sub-welcome"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "risultati",
+   "screens": 2.6,
+   "height": 2178,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 1038,
+     "t": "Ancora nessun voto politico"
+    },
+    {
+     "h": 428,
+     "t": "af-bar"
+    },
+    {
+     "h": 305,
+     "t": "Dati reali, simulati e stime"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "quirinale",
+   "screens": 2.4,
+   "height": 1992,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 1294,
+     "t": "Il Presidente della Repubblica"
+    },
+    {
+     "h": 559,
+     "t": "L’elezione del Presidente"
+    },
+    {
+     "h": 376,
+     "t": "Il Presidente della Repubblica"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "profilo",
+   "screens": 1.7,
+   "height": 1435,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 821,
+     "t": "Prova Verifica"
+    },
+    {
+     "h": 269,
+     "t": "Prova Verifica"
+    },
+    {
+     "h": 261,
+     "t": "Statistiche"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "territori",
+   "screens": 1.4,
+   "height": 1218,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 551,
+     "t": "Non hai ancora un incarico in un ent"
+    },
+    {
+     "h": 322,
+     "t": "Non hai ancora un incarico in un ent"
+    },
+    {
+     "h": 213,
+     "t": "fm-kpis fm-administrations"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "vita",
+   "screens": 1.4,
+   "height": 1195,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 513,
+     "t": "La vita personale è spenta"
+    },
+    {
+     "h": 513,
+     "t": "La vita personale è spenta"
+    },
+    {
+     "h": 113,
+     "t": "welcome-row sub-welcome"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "multiplayer",
+   "screens": 1.2,
+   "height": 982,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 300,
+     "t": "Serve un account"
+    },
+    {
+     "h": 207,
+     "t": "Serve un account"
+    },
+    {
+     "h": 113,
+     "t": "welcome-row sub-welcome"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "compensi",
+   "screens": 1.2,
+   "height": 982,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 300,
+     "t": "Serve un account"
+    },
+    {
+     "h": 207,
+     "t": "Serve un account"
+    },
+    {
+     "h": 113,
+     "t": "welcome-row sub-welcome"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "eventi",
+   "screens": 1.1,
+   "height": 967,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 300,
+     "t": "subpage-content"
+    },
+    {
+     "h": 98,
+     "t": "welcome-row sub-welcome"
+    }
+   ],
+   "empty": false
+  }
+ ]
+}

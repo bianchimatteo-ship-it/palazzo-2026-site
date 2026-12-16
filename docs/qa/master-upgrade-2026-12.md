@@ -190,6 +190,56 @@ Il report registra per ogni vista pagina, scheda realmente mostrata, titolo, scr
 - Rivedere le ultime 40 attività senza limite settimanale; sottopagine residue di Sondaggi/Leggi/Attuazione/Percorso/Persone.
 - Verifica su dispositivo fisico e screenshot dell’offerta dei video premiati (esistono solo dove c’è il ponte Appodeal nativo).
 
+## 6f. Settimo giro («cruscotti di Cittadini e Territori e parti incomplete»): PASS / FAIL / non eseguito / preesistente
+
+Tutto resta nel working tree (nessun commit, push o deploy in questo giro). Timbro ricostruito: 20261215-10 (`version:build`, portale e www ricostruiti, `build-www --check` e `check-build-stamp` ok).
+
+**Cruscotti (nuovo `src/ui/country-dashboards.js`, `snapshot()` esteso):** sei cruscotti (Conti pubblici, Sicurezza, Temi del Paese, Popolazione, Media nazionale, Fiducia) più una Sintesi, con 6–10 KPI con delta e sparkline, filtri (periodo 3/6/12 mesi/tutto, territorio, gruppo/ordine/«solo sotto soglia», segmento, indicatore), grafici di tipo diverso (linee, soglie, anelli, barre, barre divergenti, istogramma, dispersione, mappa di calore, radar, mappa), confronti temporali (adesso / 13 / 26 / 52 settimane / minimo / massimo) e territoriali (regione contro Italia), tooltip e approfondimenti espandibili che riportano i pannelli originali. Su telefono ogni riquadro è una fisarmonica (aperto il primo). Le nuove serie storiche si riempiono dalle partite nuove: nei salvataggi vecchi i punti mancanti mostrano «—».
+- PASS `check-country-dashboards`: 312 controlli (1280/820/390/320, 7 viste, filtri, persistenza, nessun overflow, nessun NaN).
+- Non eseguito: verifica su dispositivo fisico. Visto a schermo: Conti, Temi, Popolazione, Media, Fiducia; **aperto**: nella Fiducia a 820 px la mappa delle regioni, nel riquadro a mezza larghezza, ha le caselle sovrapposte (componente originale `territoryMap`): va portata a tutta larghezza (`wide`).
+- Un asse del grafico del deficit parte da zero (linee quasi piatte): aggiunto `axisAround` (da ricontrollare a schermo).
+- **Traduzioni inglesi dei testi dei cruscotti: NON ancora aggiunte** (`en-ui-consolidation.js`); `check-i18n-coverage` va rieseguito dopo averle aggiunte (in inglese resteranno frasi italiane finché non lo si fa).
+
+**Sondaggio contro voto (`check-national-poll-campaign-gap`): PASS senza toccare il test** (p90 2,72 ≤ 3,0; prima 3,2). Causa: l'errore del giorno del voto per le liste cresceva con √quota (.3) e produceva scarti di 3,6 punti per una lista al 26%; coefficiente delle liste portato a .22 (persone invariato). Resta un caso estremo (−5,9, FdI europee seme 2) dovuto a un calo reale del mondo di −4,5 punti durante la campagna, non al rumore del giorno: non indagato oltre.
+
+**Limiti settimanali:** le 40 attività senza limite ora ne hanno uno (`ACTIVITY_LIMITS`, `activity-depth.js`); PASS `check-activity-balance` (100/100), `-depth`, `-audit`, `-moves`, `-repetition`, `-variety`.
+
+**Lazy loading: FAIL (parziale).** Moduli all'avvio 223 → 202 (budget 185); byte grezzi ~6,26 MB (budget 5,8) e compressi ~1,56 MB (1,5): ancora fuori budget, soglie non toccate. Fatto: 12 viste (civica, scene, aula, lab, logo, notizie, persone, piano, politiche, regime, regime-persone, giornale) + controller del Director + traduttore automatico caricati al bisogno (`check-lazy-views`, 222 controlli PASS). Opportunità residue (−1/−4 moduli l'una, ~−10 in tutto): chart-kit, aula-state, person-marks, personal-logos, night-motion, stage-player, party-logo, wizard-path, photo-avatar-store, logo-editor. Il vero ostacolo è `core/store.js` (~890 KB + ~30 motori usati in modo sincrono, 714 usi in app.js) e `ui/app.js` (~457 KB): scendere sotto budget richiede di rendere asincroni i motori dello store, intervento non fatto.
+
+**Duello e carriera:** PASS `check-duel-career-coherence` (97), `check-duel-engine` (316), `check-multiplayer-server` (84). Correzioni: l'insuccesso applica l'intero rischio (non solo le statistiche), requisiti minimi rispettati da giocatori e AI, «associazioni-imprese» tolta dal duello (in carriera richiede un ufficio), l'AI non vede più i membri reali dell'avversario, catalogo rigenerato (27 attività).
+
+**Mobile:** nuovo `src/ui/mobile-fold.js` (liste lunghe ripiegate su telefono, «Mostra tutto (#)») e misura `scripts/measure-mobile-scroll.mjs`. Schermi (390×844, 40 settimane), prima → dopo: Persone 14,5 → <11,8, Attuazione 14,4 → 8,3, Parlamento 14,2 → 11,8, Politici 11,1 → <11,8 (ridotto), Diplomazia 10,6 → 9,3, Sondaggi 10,4 → 9,2, Home 8,6 → 7,4. Restano pagine da 7–12 schermi (Parlamento, Diplomazia, Sondaggi, Governo): non risolte del tutto.
+
+**Preesistente:** `check-leaders` («Il controllo si muove nel tempo») rosso già al commit pulito.
+**Regressione completa:** avviata in background (log `runner.log` nella cartella di lavoro); al momento della scrittura erano conclusi con PASS solo i controlli sopra elencati; i controlli su campagne, sondaggi, UI, i18n, pubblicazione e multiplayer-UI **non sono confermati** in questo rapporto.
+
+## 6g. Ottavo e nono giro («Multiplayer Full Experience» e «ultime lacune»): checklist a tre stati
+
+Tutto è nel working tree: **nessun commit, push o deploy** (l'intestazione chiedeva push/deploy su TEST, il testo diceva di non farli; nessuna conferma ricevuta). Timbro costruito: `20261216-3`; `www/` e `portale/` rigenerati e coerenti (`build-www --check`, `check-build-stamp`).
+
+### COMPLETATO E VERIFICATO (eseguito e verificato in questo giro)
+- **Multiplayer come destinazione autonoma** (scheda in Home, schermo intero, hub, creazione a 6 passaggi, lobby, turno, classifica, trattative, risultato): `check-multiplayer-ui` 182 controlli PASS, nessun overflow orizzontale a 1280/1024/820/768/430/390/360/320 senza `overflow-x:hidden`.
+- **Classifica con grafico animato e interattivo** (consenso dei due partiti, modalità quota/scarto, cursore e cursore a scorrimento, momenti decisivi cliccabili, tabella di confronto seggi/obiettivo/reputazione/membri): screenshot `multiplayer/classifica-grafico-*`, `risultato-grafico-*`, `risultato-confronto-*`.
+- **Trattative**: Offre/Chiede, durata/scadenza, conseguenza dalle regole, cronologia, filtri Tutte/In vigore/In attesa/Chiuse, anteprima; accettazione/rifiuto/controproposta con effetti reali coperti da `check-multiplayer-server` (84) e `check-duel-engine` (316).
+- **Schermata finale**: vincitore, motivo, seggi/voti/obiettivo, grafico, momenti decisivi, confronto, accordi, statistiche, «Risultato registrato… non è più modificabile» (partita conclusa = 409 lato server), rivincita (modulo precompilato), nuova sfida, torna all'hub.
+- **Traduzioni inglesi**: sei cruscotti (`check-dashboards-english`: 27.044 testi, 0 con italiano residuo, 1280 e 390), tutte le schermate Multiplayer (scansioni nel test UI), e la pagina Organizzazione (8+98 testi residui trovati da `check-i18n-pages` → 0). `check-i18n-release` e `check-i18n-coverage` (en 100%) PASS.
+- **Mappa Fiducia a tutta larghezza** e asse del deficit: verificati a schermo (`cruscotti/fiducia-820.png`, `conti-1280.png`); corretto il CSS delle tessere (prima sovrapposte).
+- **Coerenza**: `check-country-dashboards` 312, `check-duel-career-coherence` 97, `check-data-coherence`, `check-lazy-views` 222, `check-publication`, `check-ui`, `check-ui-sections` (320–1440), `check-home-mobile`, `check-mobile-start`.
+- **Attività e decisioni**: `check-activity-audit` 100/100 attività con scena, `-depth` (100 schede, 77 con rischio, 32 con conseguenza ritardata), `-balance`, `-moves`, `-repetition`, `-variety`, `-scenes`, `check-director`, `check-campaign-gameplay`.
+- **Funzioni organizzative**: `check-membership`, `-membership-ops`, `check-nomination-exclusion`, `check-candidacy-routes`, `check-candidate-roster`.
+- **Avatar e video premiati**: `check-avatar`, `-avatar-previews`, `-avatar-ownership`, `check-ads-killswitch`, `-ads-states`, `-funds-ad` (nessuna modifica a monetizzazione, SKU, id Appodeal).
+- **Sondaggi/elezioni**: `check-polls`, `check-poll-realism`, `check-elections`, `check-national-poll-campaign-gap`, `check-civic`, `check-sixth-round-ui`.
+
+### PARZIALE: DA COMPLETARE
+- **Moduli all'avvio: 200 contro il limite 185** (`check-load` FAIL; era 202). Ridotti 2 moduli rendendo dinamici `night-motion` e `chart-tips`; ulteriori riduzioni richiedono di spezzare `core/store.js` o i motori (rischio alto, escluso) o impacchettare. Soglie non modificate. Anche byte grezzi/compressi oltre il budget.
+- **Responsive 360/430/768/1024**: misurati e verdi per Multiplayer (8 larghezze), `check-ui-sections` (320–1440) e `check-home-mobile` (320–430); per Sondaggi + sei cruscotti, Persone e liste, Percorso, Leggi, Attuazione, Finanze non ho rifatto una verifica visiva per ogni larghezza in questo giro (solo Fiducia/Conti a 820/1280).
+- **Verifica fisica su dispositivo**: non eseguita (solo Chrome headless).
+
+### NON REALIZZATO / PROBLEMI APERTI
+- `check-campaign-depth`: FAIL **preesistente** (anche su HEAD pulito). Causa: asserzione `relation('unions') <= before.unions + 1` rotta da eventi casuali nella settimana del voto che alzano «Sindacati» fino a +2; instabile (~3 esecuzioni su 4). Non toccato, soglia invariata.
+- `check-leaders` «Il controllo si muove nel tempo»: FAIL **preesistente e deterministico** (confermato anche su `b12a4718` e `610b6341`). Causa: `territorialControl` assume solo 4 valori distinti (47–50) in 150 settimane con la copertura dei comitati limitata della Toscana (serve >5). Non toccato.
+- Pubblicazione su TEST (commit/push/deploy): non eseguita, in attesa di conferma.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).

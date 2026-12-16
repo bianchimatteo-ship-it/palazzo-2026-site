@@ -1,18 +1,18 @@
 // The party as an organisation, and the real parliamentarians the career deals with.
-import { rewardOffer } from './funds-ad.js?v=20261215-9';
-import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261215-9';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261215-9';
-import { contactStance } from '../core/contacts-engine.js?v=20261215-9';
-import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261215-9';
-import { artTile, glyph } from './visuals.js?v=20261215-9';
-import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261215-9';
-import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261215-9';
-import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261215-9';
-import { donut, stackedBar } from './chart-kit.js?v=20261215-9';
-import { illustration } from './illustrations.js?v=20261215-9';
+import { rewardOffer } from './funds-ad.js?v=20261216-3';
+import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261216-3';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261216-3';
+import { contactStance } from '../core/contacts-engine.js?v=20261216-3';
+import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261216-3';
+import { artTile, glyph } from './visuals.js?v=20261216-3';
+import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261216-3';
+import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261216-3';
+import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261216-3';
+import { donut, stackedBar } from './chart-kit.js?v=20261216-3';
+import { illustration } from './illustrations.js?v=20261216-3';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { ringRow, ringTone } from './rings.js?v=20261215-9';
-import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261215-9';
+import { ringRow, ringTone } from './rings.js?v=20261216-3';
+import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261216-3';
 
 const TREND_LABELS = { crescita: 'In crescita', calo: 'In calo', stabile: 'Stabile' };
 

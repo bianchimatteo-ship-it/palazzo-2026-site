@@ -1,17 +1,18 @@
 // Country, territories, citizens and media: the simulated society as the player sees it.
-import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261215-9';
-import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261215-9';
-import { illustration } from './illustrations.js?v=20261215-9';
-import { radar, rangeChart } from './chart-kit.js?v=20261215-9';
-import { artTile, contrastRatio, glyph } from './visuals.js?v=20261215-9';
+import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261216-3';
+import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261216-3';
+import { illustration } from './illustrations.js?v=20261216-3';
+import { radar, rangeChart } from './chart-kit.js?v=20261216-3';
+import { artTile, contrastRatio, glyph } from './visuals.js?v=20261216-3';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261215-9';
-import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261215-9';
-import { renderInstitutions } from './local-mode.js?v=20261215-9';
-import { kpiStrip } from './local-life-view.js?v=20261215-9';
-import { dashboardOf } from '../core/local-life-engine.js?v=20261215-9';
-import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261215-9';
-import { ringRow } from './rings.js?v=20261215-9';
+import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261216-3';
+import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261216-3';
+import { renderInstitutions } from './local-mode.js?v=20261216-3';
+import { kpiStrip } from './local-life-view.js?v=20261216-3';
+import { dashboardOf } from '../core/local-life-engine.js?v=20261216-3';
+import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261216-3';
+import { ringRow } from './rings.js?v=20261216-3';
+import { renderCountryDashboards } from './country-dashboards.js?v=20261216-3';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({
@@ -139,18 +140,8 @@ function nationalAndRegionalBlocks(state, ui = {}, { part = 'tutto' } = {}) {
       ${panel('DETTAGLIO', 'Indicatori, problemi, effetti', regionDetail(society, selected, home, ui.deputies?.[selected] ?? null))}
     </div>
     ${panel('CONFRONTO TRA REGIONI · SIMULATO', 'Le regioni a confronto, indicatore per indicatore', regionHeat(society, home, selected))}`;
-  const restHtml = `    <div class="society-grid">
-      ${panel('ANDAMENTO', 'Come stanno i cittadini', lineChart({ series: [{ label: 'Soddisfazione', short: 'Soddisf.', color: SERIES[0], values: historyOf(society, 'satisfaction'), emphasis: true }, { label: 'Fiducia', color: SERIES[1], values: historyOf(society, 'trust') }, { label: 'Partecipazione', short: 'Partecip.', color: SERIES[2], values: historyOf(society, 'participation') }], labels, tips: society.history.slice(-26).map(item => `Settimana ${item.week}`), ariaLabel: 'Soddisfazione, fiducia e partecipazione nelle ultime settimane' }))}
-      ${panel('MARGINE DI BILANCIO · PERCHÉ CAMBIA', 'Quanto spazio resta e cosa lo ha mosso', marginPanel(society))}
-      ${panel('FIDUCIA · PERCHÉ CAMBIA', 'Cosa ha mosso la fiducia nelle ultime settimane', trustPanel(society))}
-      ${panel('MEDIA NAZIONALE', 'I servizi nel Paese', breakdown(INDICATORS.map(indicator => ({ label: indicator.label, value: national[indicator.id], color: rampColor(national[indicator.id], 25, 85) })), { max: 100, format: value => `${num(value, 0)}/100` }))}
-    </div>
-    ${panel('POPOLAZIONE · SIMULATA', 'Chi sono i cittadini e cosa chiedono', segmentsPanel(society))}
-    ${panel('TEMI DEL PAESE · SIMULATI', 'Trentaquattro temi, ognuno con il suo indicatore', `<div class="areas-grid">${areasPanel(society)}</div><p class="poll-footnote">Ogni tema ha un indicatore, un problema tipico, un ministero responsabile e strumenti di intervento (investimenti, riforme, sostegni, regole) nella sezione Leggi e, per il Presidente del Consiglio, nella sezione Governo.</p>`)}
-    <div class="society-grid">
-      ${panel('SICUREZZA · SIMULATA', 'Criminalità, paura e forze sul territorio', securityPanel(society))}
-      ${panel('CONTI PUBBLICI · SIMULATI', 'Deficit, debito, spread ed Europa', publicFinancePanel(society))}
-    </div>
+  const restHtml = `
+    ${panel('CRUSCOTTI DEL PAESE · SIMULATI', 'Conti pubblici, sicurezza, temi, popolazione, media e fiducia', renderCountryDashboards(state, ui, { marginPanel, trustPanel, publicFinancePanel, securityPanel, segmentsPanel, areasPanel: society => `${areasPanel(society)}<p class="poll-footnote">Ogni tema ha un indicatore, un problema tipico, un ministero responsabile e strumenti di intervento (investimenti, riforme, sostegni, regole) nella sezione Leggi e, per il Presidente del Consiglio, nella sezione Governo.</p>`, nationalBars: society => breakdown(INDICATORS.map(indicator => ({ label: indicator.label, value: national[indicator.id], color: rampColor(national[indicator.id], 25, 85) })), { max: 100, format: value => `${num(value, 0)}/100` }), map: (society, measure, region) => territoryMap(society, { measure, selected: region || null, home }) }), '', 'cd-panel')}
     <div class="society-grid">
       ${panel('LEGGI E PROVVEDIMENTI', 'Cosa arriva sui territori', lawsApplied(society))}
       ${panel(governing ? 'GOVERNO IN CARICA' : 'ESECUTIVO DI SCENARIO', governing ? 'Il governo della simulazione' : esc(executive.label), `<dl class="hq-facts"><div><dt>Gradimento</dt><dd>${num(governing ? state.world?.polls?.at(-1)?.government?.approval : executive.approval, 0)}/100</dd></div><div><dt>Margine di bilancio</dt><dd>${num(society.publicFinance.headroom, 0)}/100 ${meter(society.publicFinance.headroom, society.publicFinance.headroom < 20 ? 'danger' : '')}</dd></div><div><dt>Risorse già impegnate</dt><dd>${num(society.publicFinance.committed, 0)} punti</dd></div></dl><p class="parliament-note">${governing ? 'Il governo formato in Parlamento risponde ai cittadini: la sua stabilità pesa sull’economia e l’umore del Paese pesa sul suo gradimento.' : 'Finché in Parlamento non nasce un governo della simulazione, un esecutivo di scenario interviene ogni sei settimane sul problema più urgente, se i conti lo consentono. Non rappresenta il governo reale.'}</p>`)}

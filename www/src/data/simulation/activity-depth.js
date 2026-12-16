@@ -49,5 +49,16 @@ export const ACTIVITY_LIMITS = Object.freeze({
   'seduta-consiglio-provinciale': 1, 'seduta-consiglio-regionale': 1, 'plenaria-europea': 1, 'riunione-giunta': 1, 'riunione-direttivo': 1, 'commissione-consiliare': 1, 'udienza-sovrano': 1, 'cerimonia-di-corte': 1, 'consiglio-della-corona': 1,
   sezione: 1, formazione: 1, 'campagna-partito': 1, squadra: 1, preparazione: 2, 'consultazione-popolazione': 1, 'consultazione-territoriale': 1,
   dissenso: 1, 'contestazione-pubblica': 1, 'appello-alla-piazza': 1, 'comizio-di-regime': 1, 'incontro-sindaci': 1, 'garanti-costituzione': 1,
-  intervista: 2, social: 2, 'incontro-quartieri': 2, 'mozione-consiliare': 1, 'rapporto-apparato': 1
+  intervista: 2, social: 2, 'incontro-quartieri': 2, 'mozione-consiliare': 1, 'rapporto-apparato': 1,
+  // Seventh round: the 40 activities that still had no limit, one by one. The rule is the same: an activity that is a single piece of work (a project, a session, a negotiation, a press conference, a
+  // meeting of the party, a hearing) is once a week; the ones that are repeated by their nature (listening to citizens, a meeting with a person, a question to the Government, a day on the Floor) are
+  // twice (three for the meeting with a person, whose effect is on that person only); every one keeps the cost, the requirement and the effect it had.
+  ascolto: 2, associazioni: 2, cittadini: 2, progetto: 1, sopralluogo: 2, 'gestione-servizi': 1, 'controllo-delega': 1, 'coordina-progetti': 1, 'verifica-strade-scuole': 1,
+  'ispezione-cantiere': 1, 'controllo-servizi-comunali': 1,
+  'tavolo-regionale': 1, 'confronto-territori': 1, 'associazioni-imprese': 2, 'negoziazione-locale': 1, incontro: 3, 'incontro-parlamentare': 2, mediazione: 1, 'incontro-dirigenti': 1,
+  'tavolo-opposizione-tollerata': 1, 'contatto-ufficiali': 1, 'incontro-gruppi-consiliari': 1, 'incontro-rappresentanti-economici': 2, 'negoziazione-alleati': 1, 'stato-maggiore-emergenza': 1,
+  conferenza: 1,
+  riunione: 1, corrente: 1, leadership: 1, tesseramento: 2, contributo: 1, 'mediazione-correnti': 1, disciplina: 1,
+  aula: 2, interrogazione: 2, diplomazia: 1, 'proposta-alternativa': 1, 'gestione-ministero': 1, 'incontro-vertici-parlamentari': 1,
+  'studio-bilancio': 1
 });

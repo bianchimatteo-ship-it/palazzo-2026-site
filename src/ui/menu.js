@@ -4,23 +4,23 @@ const NOT_KNOWN = 'Non lo so: nel gioco non trovo una funzione che risponda a qu
 const NOT_KNOWN_EN = 'I do not know: I cannot find a feature in the game that answers this. Try other words (candidacy, alliance, promise, staff, polls, laws, referendum…) or open the manual below.';
 const CLARIFY = 'Non ho capito bene: intendevi una di queste funzioni?', CLARIFY_EN = 'I did not quite get that: did you mean one of these?';
 const AMBIGUOUS = 'La domanda può riguardare due funzioni: ecco entrambe.', AMBIGUOUS_EN = 'The question can be about two features: here are both.';
-import { renderTutorialInvite } from './tutorial.js?v=20261215-9';
-import { pageAvailability } from '../core/mode-matrix.js?v=20261215-9';
-import { activeSeason } from '../core/season.js?v=20261215-9';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261215-9';
-import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261215-9';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261215-9';
-import { formatDate } from '../core/time.js?v=20261215-9';
-import { illustration } from './illustrations.js?v=20261215-9';
-import { glyph } from './visuals.js?v=20261215-9';
-import { avatarSvg } from './avatar-svg.js?v=20261215-9';
-import { identityMark, identityVars } from './party-identity.js?v=20261215-9';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261215-9';
-import { hallView } from './hall-view.js?v=20261215-9';
-import { renderLogoCatalog } from './logo-catalog.js?v=20261215-9';
-import { esc, signed } from './charts.js?v=20261215-9';
-import { renderWeeklyPaper } from './weekly-paper.js?v=20261215-9';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261215-9';
+import { renderTutorialInvite } from './tutorial.js?v=20261216-3';
+import { pageAvailability } from '../core/mode-matrix.js?v=20261216-3';
+import { activeSeason } from '../core/season.js?v=20261216-3';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261216-3';
+import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261216-3';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261216-3';
+import { formatDate } from '../core/time.js?v=20261216-3';
+import { illustration } from './illustrations.js?v=20261216-3';
+import { glyph } from './visuals.js?v=20261216-3';
+import { avatarSvg } from './avatar-svg.js?v=20261216-3';
+import { identityMark, identityVars } from './party-identity.js?v=20261216-3';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261216-3';
+import { hallView } from './hall-view.js?v=20261216-3';
+import { renderLogoCatalog } from './logo-catalog.js?v=20261216-3';
+import { esc, signed } from './charts.js?v=20261216-3';
+import { renderWeeklyPaper } from './lazy-views.js?v=20261216-3';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261216-3';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -30,8 +30,7 @@ const MENU_GROUPS = [
     ['carica', 'book', 'Carica partita', 'Slot, file esportati e importati'],
     ['hall', 'crown', 'Hall of Fame', 'Le carriere concluse e la loro eredità'],
     ['loghi', 'flag', 'Loghi dei partiti', 'Il tuo catalogo personale, sul dispositivo'],
-    ['account', 'users', 'Account e salvataggi online', 'Ritrova le carriere su ogni dispositivo'],
-    ['multiplayer', 'users', 'Multiplayer', 'Partito contro partito: sfida un amico o l’AI']
+    ['account', 'users', 'Account e salvataggi online', 'Ritrova le carriere su ogni dispositivo']
   ]],
   ['Aiuto e opzioni', [
     ['guida', 'target', 'Come giocare', 'Obiettivo, tempo, decisioni, elezioni'],
@@ -124,6 +123,15 @@ function languageSwitch(settings) {
 // While the index of the real data and the starting collections are still arriving (`loading`), the card is there but waits: it is not an action yet, and says why.
 function newCareerCard(loading = false) {
   return `<button class="menu-new" data-menu="nuova"${loading ? ' disabled aria-disabled="true" aria-busy="true"' : ''}><span class="menu-new-icon">${glyph('flag', 24)}</span><span class="menu-new-body"><strong>Nuova partita</strong><small>${loading ? 'Carico i dati reali…' : 'Scegli dove partire e crea il tuo politico in sei passaggi.'}</small></span><span class="menu-new-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
+}
+
+// Multiplayer is a destination of its own, beside «Nuova partita» and «Continua»: a card on the opening screen, and a full screen (not a dialog) when it is opened.
+function multiplayerCard() {
+  return `<button type="button" class="menu-multiplayer" data-menu="multiplayer"><span class="menu-mp-icon">${glyph('users', 24)}</span><span class="menu-mp-body"><span class="menu-mp-kicker">MODALITÀ COMPETITIVA</span><strong>Multiplayer · Partito contro partito</strong><small>Sfida un amico oppure l’intelligenza artificiale: stesso scenario, stesse regole, un solo vincitore.</small></span><span class="menu-new-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
+}
+// The full-screen page of the mode: its own header (logo, title, way back to the main menu) and the host of the game (ui/multiplayer-page.js). No backdrop, no dialog, no «Annulla».
+function multiplayerScreen() {
+  return `<div class="mp-screen" data-mp-screen><header class="mp-screen-head"><button type="button" class="secondary-button mp-screen-back" data-menu="multiplayer" aria-label="Torna al menu principale">${glyph('steady', 16)}<span>Menu</span></button><img class="mp-screen-logo" src="icons/logo-politicando-240.webp" width="44" height="44" alt="POLITICANDO 2026" /><div class="mp-screen-title"><span class="section-kicker">PARTITO CONTRO PARTITO</span><h1>Multiplayer</h1></div></header><main class="mp-screen-body"><politicando-multiplayer></politicando-multiplayer></main></div>`;
 }
 
 // The shop, under «Nuova partita» and «Continua»: compact and quieter than both (no price, no offer: only what the shop holds). It opens the shop at its first section.
@@ -377,6 +385,7 @@ export function languageGate(settings = null) {
 }
 export function renderMainMenu(menu, context) {
   if (menu.view === 'lingua') return languageGate(context.settings);
+  if (menu.view === 'multiplayer') return multiplayerScreen();
   const { hasCareer, meta, lastSaved, unsaved, stats, settings, identity } = context;
   const facts = (stats ?? []).filter(([value]) => Number(value) > 0);
   const home = `<span class="section-kicker">POLITICANDO 2026</span><h2>La politica italiana, settimana dopo settimana</h2><p class="section-subtitle">Un gestionale di carriera in un mondo politico vivo: partiti, parlamentari, governo e leggi reali; tutto ciò che accade in partita è simulazione dichiarata.</p>
@@ -393,6 +402,7 @@ export function renderMainMenu(menu, context) {
       <p class="menu-tagline">Una carriera nella politica italiana</p>
       ${newCareerCard(context.loading)}
       ${hasCareer ? continueCard(meta, lastSaved, unsaved, identity, context.gate) : ''}${hasCareer && !context.gate && context.account?.sync ? syncStatusLine(context.account.sync) : ''}
+      ${multiplayerCard()}
       ${shopCard()}
       ${MENU_GROUPS.map(group).join('')}
       ${supportContact('menu-support')}

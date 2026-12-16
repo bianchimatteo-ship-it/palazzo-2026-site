@@ -1,6 +1,8 @@
 // English phrase book of the sixth cycle (Final Consolidation): the rewarded videos that never get lost, the territorial promises in the registry, the wizard (date, scenario head,
 // footer), the coup in the monarchies, the people of the scenes and of the ceremonies, the new headwear and ceremonial outfits of the avatar. [Italian as shown, English]; `#` a number, `{}` a free part.
 export const PHRASES = [
+  // ---- settimo giro: liste lunghe ripiegate sul telefono ----
+  ["Mostra tutto (#)", "Show all (#)"], ["MODALITÀ COMPETITIVA", "COMPETITIVE MODE"], ["Multiplayer · Partito contro partito", "Multiplayer · Party against party"], ["Sfida un amico oppure l’intelligenza artificiale: stesso scenario, stesse regole, un solo vincitore.", "Challenge a friend or the computer opponent: same scenario, same rules, one winner."], ["Mostra meno", "Show less"],
   // ---- sesto giro: Home (attività consigliate, categorie, rapporto), multiplayer ----
   ["Attività consigliate", "Recommended activities"], ["Consigliate adesso", "Recommended now"], ["le # che rendono di più con i giorni che hai", "the # that pay off most with the days you have"],
   ["Catalogo completo delle attività", "Full catalogue of activities"], ["# attività in # categorie", "# activities in # categories"], ["# disponibili su #", "# available out of #"], ["# con rischio alto", "# with a high risk"],

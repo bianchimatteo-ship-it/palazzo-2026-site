@@ -1,13 +1,13 @@
-import { advanceDays } from './time.js?v=20261215-9';
-import { genderOf } from './avatar.js?v=20261215-9';
-import { identityOf } from './identity.js?v=20261215-9';
-import { difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261215-9';
-import { CAMPAIGN_ACTIVITIES, CAMPAIGN_AUDIENCE, CAMPAIGN_EVENTS, CAMPAIGN_PHASES, CAMPAIGN_POLL_RULES, CAMPAIGN_STRATEGIES, CREW_RULES, CREW_TEAMS, DEBATE_TOPICS, ELECTION_MODELS, ENDORSEMENT_KINDS, ENDORSEMENT_RULES, EUROPEAN_THRESHOLD, INCUMBENCY_RULES, LIST_RULES, RIVAL_PERSISTENCE, RUNOFF_RULES, TOPIC_AREA, phaseOf } from '../data/simulation/campaign-rules.js?v=20261215-9';
-import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261215-9';
-import { aggregateShares, listVote, mateForce, runFinalElection, runFirstRound, voteScale } from './election-engine.js?v=20261215-9';
-import { ITALIAN_REGIONS, regionIdOf } from '../data/regions.js?v=20261215-9';
-import { CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261215-9';
-import { averageOf, flowsOf, hash as pollHash, readInstitute, secondChoice, segmentSupport, stanceOf, themesOf } from './poll-observatory.js?v=20261215-9';
+import { advanceDays } from './time.js?v=20261216-3';
+import { genderOf } from './avatar.js?v=20261216-3';
+import { identityOf } from './identity.js?v=20261216-3';
+import { difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261216-3';
+import { CAMPAIGN_ACTIVITIES, CAMPAIGN_AUDIENCE, CAMPAIGN_EVENTS, CAMPAIGN_PHASES, CAMPAIGN_POLL_RULES, CAMPAIGN_STRATEGIES, CREW_RULES, CREW_TEAMS, DEBATE_TOPICS, ELECTION_MODELS, ENDORSEMENT_KINDS, ENDORSEMENT_RULES, EUROPEAN_THRESHOLD, INCUMBENCY_RULES, LIST_RULES, RIVAL_PERSISTENCE, RUNOFF_RULES, TOPIC_AREA, phaseOf } from '../data/simulation/campaign-rules.js?v=20261216-3';
+import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261216-3';
+import { aggregateShares, listVote, mateForce, runFinalElection, runFirstRound, voteScale } from './election-engine.js?v=20261216-3';
+import { ITALIAN_REGIONS, regionIdOf } from '../data/regions.js?v=20261216-3';
+import { CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261216-3';
+import { averageOf, flowsOf, hash as pollHash, readInstitute, secondChoice, segmentSupport, stanceOf, themesOf } from './poll-observatory.js?v=20261216-3';
 
 const SOURCE = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.min(max, Math.max(min, value));
@@ -1404,7 +1404,9 @@ function electionDay(campaign, round_ = 'primo-turno') {
     // (a list of 1% does not swing by half a point on the day: the part of the error that does not depend on the size is much smaller in a vote for lists, and so is the effect of mobilisation)
     const lists = listVote(campaign);
     // the three causes of the shift of the day, kept apart (the part of the player is recorded in the day: late deciders and the error of the projection, the mobilisation against the mean, the pull of the list)
-    const noise = gaussian(campaign) * ((lists ? .12 : .45) + Math.sqrt(share) * .3) * volatility * climate * smallElectorate * .8;
+    // (the error of the day grows with the size of the candidate, but not as fast in a vote for lists as in a vote for persons: a list of 26% is moved by about a point and a half on a very bad day, not by four, since the
+    // national projection already absorbs the late deciders; the coefficient of the national list votes, .22 against .3 of the other votes, is what the 24 idle national campaigns of check-national-poll-campaign-gap measure)
+    const noise = gaussian(campaign) * ((lists ? .12 : .45) + Math.sqrt(share) * (lists && ['politiche', 'europee'].includes(campaign.electionType) ? .22 : .3)) * volatility * climate * smallElectorate * .8;
     const mobilisationPart = (mobilization[candidate.id] - mean) * (lists ? listSize(campaign, candidate.id) : 1);
     const edgePart = candidate.isPlayer ? listEdge(campaign) : 0;
     if (candidate.isPlayer) shiftParts = { sampling: round(noise), mobilisation: round(mobilisationPart), listEdge: round(edgePart) };

@@ -23,7 +23,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": null
+  "weekly": 2,
+  "minStats": null
  },
  {
   "id": "social",
@@ -50,7 +51,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 2
+  "weekly": 2,
+  "minStats": null
  },
  {
   "id": "raccolta",
@@ -72,7 +74,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 1
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "dossier",
@@ -87,7 +90,8 @@ export const DUEL_CATALOG = [
    "capital": 1
   },
   "risk": null,
-  "weekly": 1
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "preparazione",
@@ -113,7 +117,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 2
+  "weekly": 2,
+  "minStats": null
  },
  {
   "id": "comizio-piazza",
@@ -144,7 +149,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 1
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "organizza-impegni",
@@ -159,7 +165,8 @@ export const DUEL_CATALOG = [
    }
   },
   "risk": null,
-  "weekly": 1
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "riunione-direttivo",
@@ -188,7 +195,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 1
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "tesseramento",
@@ -219,7 +227,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": null
+  "weekly": 2,
+  "minStats": null
  },
  {
   "id": "sezione",
@@ -254,7 +263,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 1
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "formazione",
@@ -283,7 +293,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 1
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "contributo",
@@ -316,7 +327,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": null
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "campagna-partito",
@@ -346,7 +358,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 1
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "mediazione-correnti",
@@ -378,7 +391,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": null
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "disciplina",
@@ -407,7 +421,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": null
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "leadership",
@@ -438,7 +453,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": null
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "incontro",
@@ -466,7 +482,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": null
+  "weekly": 3,
+  "minStats": null
  },
  {
   "id": "volontariato",
@@ -494,7 +511,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 1
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "crowdfunding",
@@ -522,7 +540,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 1
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "intervista",
@@ -553,7 +572,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 2
+  "weekly": 2,
+  "minStats": null
  },
  {
   "id": "talk",
@@ -584,7 +604,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 1
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "conferenza",
@@ -612,7 +633,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": null
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "diretta-domande",
@@ -637,7 +659,10 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": 1
+  "weekly": 1,
+  "minStats": {
+   "notoriety": 10
+  }
  },
  {
   "id": "ascolto",
@@ -667,7 +692,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": null
+  "weekly": 2,
+  "minStats": null
  },
  {
   "id": "associazioni",
@@ -699,36 +725,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": null
- },
- {
-  "id": "associazioni-imprese",
-  "category": "relazioni",
-  "label": "Incontro con associazioni e imprese del territorio",
-  "detail": "Categorie, comitati e imprese ti dicono cosa serve: rapporti più solidi e qualche idea per il programma.",
-  "cost": {
-   "ap": 1,
-   "funds": 150
-  },
-  "effects": {
-   "stats": {
-    "reputation": 0.4
-   },
-   "relations": {
-    "civic": 3,
-    "business": 3
-   }
-  },
-  "risk": {
-   "chance": 0.12,
-   "label": "Un’associazione chiede più di quanto puoi dare",
-   "effects": {
-    "relations": {
-     "business": -2
-    }
-   }
-  },
-  "weekly": null
+  "weekly": 2,
+  "minStats": null
  },
  {
   "id": "progetto",
@@ -761,7 +759,8 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": null
+  "weekly": 1,
+  "minStats": null
  },
  {
   "id": "mediazione",
@@ -792,6 +791,7 @@ export const DUEL_CATALOG = [
     }
    }
   },
-  "weekly": null
+  "weekly": 1,
+  "minStats": null
  }
 ];

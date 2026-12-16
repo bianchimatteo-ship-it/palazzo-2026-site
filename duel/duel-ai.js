@@ -1,7 +1,7 @@
 // POLITICANDO 2026 — PARTITO CONTRO PARTITO: the AI opponent. It plays by the SAME rules and the SAME validator as a person: it gets the same action points, funds, treasury and political capital, the same
 // weekly limits and the same public information (the published poll, the public events, the deals). It never reads the other party's private plan or resources: `redactedWorld` replaces everything private
 // of the rival with what is public, and scripts/check-duel-ai.mjs proves that changing the rival's secrets changes nothing. The levels only change the QUALITY of the decisions, never the resources.
-import { CATALOG, SEATS, activityCost, candidatePool, clamp, eventOf, jsonClone, nationalShares, normalizeDecisions, optionsFor, other, prudentDecisions, resolveWeek, rngFor, validateDecisions, blocFor, proposeDeal, respondDeal, normalizeTerms, dealCost, seatsOfPoll, stableHash } from './duel-engine.js';
+import { CATALOG, SEATS, meetsMinStats, activityCost, candidatePool, clamp, eventOf, jsonClone, nationalShares, normalizeDecisions, optionsFor, other, prudentDecisions, resolveWeek, rngFor, validateDecisions, blocFor, proposeDeal, respondDeal, normalizeTerms, dealCost, seatsOfPoll, stableHash } from './duel-engine.js';
 import { SCENARIOS, WEEKLY_AP, DEAL_TYPES, REFORMS } from './duel-rules.js';
 
 const NAMES = ['Nuova Alleanza Civica', 'Primavera Italiana', 'Orizzonte Democratico', 'Patto per il Territorio', 'Italia Concreta', 'Rete dei Comuni'];
@@ -22,7 +22,7 @@ export function redactedWorld(world, seat) {
   const p = w.parties[rival];
   p.stats = { consensus: 40, popularity: 40, notoriety: p.stats.notoriety, reputation: p.stats.reputation, influence: 30, experience: 30 };
   p.res = { funds: scenario.funds, treasury: scenario.treasury, capital: 6, prep: 10 };
-  p.org = { ...p.org, members: Math.round(p.org.members / 10) * 10, militants: p.org.militants0, cohesion: 60, discipline: 55, communication: 40, conflicts: 20 };
+  p.org = { ...p.org, members: p.org.members0, militants: p.org.militants0, cohesion: 60, discipline: 55, communication: 40, conflicts: 20 };
   p.closeness = {}; p.heat = []; p.afflictions = []; p.uses = {}; p.supportBonus = 0;
   for (const t of w.territories) { w.latent[t.id] = { ...w.poll.territorial[t.id] }; }
   w.private = { A: {}, B: {} };
@@ -53,7 +53,7 @@ function planActivities(world, seat, level, rand, reserveAp = 0) {
   const party = world.parties[seat];
   const scale = SCENARIOS[world.config.scenario].scale;
   const left = { funds: party.res.funds, treasury: party.res.treasury, capital: party.res.capital, ap: (level === 'base' ? 4 : WEEKLY_AP) - reserveAp };
-  const ranked = Object.values(CATALOG).map(a => ({ a, v: valueOf(world, party, a, level, rand) })).filter(x => x.v > 0).sort((x, y) => (y.v / Math.max(1, y.a.cost.ap ?? 0)) - (x.v / Math.max(1, x.a.cost.ap ?? 0)));
+  const ranked = Object.values(CATALOG).filter(a => meetsMinStats(party, a)).map(a => ({ a, v: valueOf(world, party, a, level, rand) })).filter(x => x.v > 0).sort((x, y) => (y.v / Math.max(1, y.a.cost.ap ?? 0)) - (x.v / Math.max(1, x.a.cost.ap ?? 0)));
   const chosen = []; const used = {};
   const keepFunds = level === 'base' ? 0 : 150 * scale;
   for (let pass = 0; pass < 3; pass++) {

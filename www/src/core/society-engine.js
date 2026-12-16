@@ -1,11 +1,11 @@
-import { jsonClone } from './json-clone.js?v=20261215-9';
-import { uniqueId } from './ids.js?v=20261215-9';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261215-9';
-import { INDICATORS, ISSUE_THRESHOLD, ISSUE_TOPICS, MEDIA_OUTLETS, REAL_TOPIC_AREAS, SCENARIO_EXECUTIVE, SEGMENTS } from '../data/simulation/society-rules.js?v=20261215-9';
-import { SOCIAL_TABLE, SPENDING_REVIEW } from '../data/simulation/policy-rules.js?v=20261215-9';
-import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, EU_PROCEDURE_WEEKS, FINANCING, INSTRUMENT_KINDS, INTENSITY, MACRO_AREAS, POLICY_AREAS, SPREAD_BASE, TERRITORIAL_TARGETS, areaOf, macroAreaOf } from '../data/simulation/policy-rules.js?v=20261215-9';
-import { BUDGET_SECTORS, FISCAL_LEVERS } from '../data/simulation/project-rules.js?v=20261215-9';
-import { euWeek, openCallWeek, projectsOf, projectsWeek } from './project-engine.js?v=20261215-9';
+import { jsonClone } from './json-clone.js?v=20261216-3';
+import { uniqueId } from './ids.js?v=20261216-3';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261216-3';
+import { INDICATORS, ISSUE_THRESHOLD, ISSUE_TOPICS, MEDIA_OUTLETS, REAL_TOPIC_AREAS, SCENARIO_EXECUTIVE, SEGMENTS } from '../data/simulation/society-rules.js?v=20261216-3';
+import { SOCIAL_TABLE, SPENDING_REVIEW } from '../data/simulation/policy-rules.js?v=20261216-3';
+import { AREA_BY_ID, AREA_GROUPS, BILLION_PER_POINT, EU_DEFICIT_LIMIT, EU_PROCEDURE_WEEKS, FINANCING, INSTRUMENT_KINDS, INTENSITY, MACRO_AREAS, POLICY_AREAS, SPREAD_BASE, TERRITORIAL_TARGETS, areaOf, macroAreaOf } from '../data/simulation/policy-rules.js?v=20261216-3';
+import { BUDGET_SECTORS, FISCAL_LEVERS } from '../data/simulation/project-rules.js?v=20261216-3';
+import { euWeek, openCallWeek, projectsOf, projectsWeek } from './project-engine.js?v=20261216-3';
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -164,7 +164,12 @@ export function normalizeSociety(society) {
   return next;
 }
 function snapshot(society, date) {
-  return { week: society.week, date, satisfaction: society.satisfaction, trust: round1(society.trust), participation: society.participation, growth: society.economy.growth, unemployment: society.economy.unemployment, inflation: society.economy.inflation, deficit: society.economy.deficit, debt: society.economy.debt, headroom: round1(society.publicFinance.headroom), spread: society.publicFinance.spread ?? null, crime: society.security?.crime ?? null, perceived: society.security?.perceived ?? null, visibility: society.media.visibility, sentiment: society.media.sentiment };
+  return { week: society.week, date, satisfaction: society.satisfaction, trust: round1(society.trust), participation: society.participation, growth: society.economy.growth, unemployment: society.economy.unemployment, inflation: society.economy.inflation, deficit: society.economy.deficit, debt: society.economy.debt, headroom: round1(society.publicFinance.headroom), spread: society.publicFinance.spread ?? null, crime: society.security?.crime ?? null, perceived: society.security?.perceived ?? null, visibility: society.media.visibility, sentiment: society.media.sentiment,
+    // what the dashboards of the page «Cittadini e territori» compare over time (older saves simply have fewer points): the rest of the security, the commitment on the budget, the 9 national indicators, the segments and every region
+    capacity: society.security?.capacity ?? null, prevention: society.security?.prevention ?? null, committed: round1(society.publicFinance.committed ?? 0),
+    ind: nationalIndicators(society), areas: Object.fromEntries(areaTable(society).map(row => [row.id, round1(row.value)])),
+    seg: society.segments.map(segment => [round1(segment.satisfaction), round1(segment.trust), round1(segment.participation)]),
+    reg: Object.fromEntries(Object.values(society.regions).map(region => [region.name, [round1(region.satisfaction), round1(region.trust)]])) };
 }
 
 // ---------- issues derived from the concrete situation ----------

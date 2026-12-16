@@ -1,6 +1,6 @@
 // The browser's side of the multiplayer service (worker-multiplayer.js). It sends only PLANS and PROPOSALS: the server holds the state, checks every request and answers with what the player may see.
 // Every writing request carries an Idempotency-Key, so that a retry after a lost answer is never applied twice.
-import { accountApiBase, currentAccount } from '../data/repositories/account-sync.js?v=20261215-9';
+import { accountApiBase, currentAccount } from '../data/repositories/account-sync.js?v=20261216-3';
 
 const newKey = () => `${Date.now().toString(36)}-${Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('')}`;
 export const mpAvailable = () => Boolean(accountApiBase());
