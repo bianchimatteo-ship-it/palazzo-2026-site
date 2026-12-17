@@ -6,6 +6,7 @@ import { handleTranslate } from './worker-translate.js';
 import { handleBilling, BILLING_SCHEMA } from './worker-billing.js';
 import { handleTestLab } from './worker-testlab.js';
 import { handleMultiplayer } from './worker-multiplayer.js';
+import { handlePush, pushSweep, deliverPending, forgetSession, purgeUserPush, cleanupPush } from './worker-push.js';
 import { REWARD_MIGRATION, REWARD_COLUMNS, ACTIVITY_KEEP_DAYS, MAIL_SUBJECTS, RETENTION, PORTAL_PATHS } from './worker-constants.js';
 import { resolveAds, resolveAppodeal, appodealKillSwitch, APPODEAL_MODE, PLATFORMS, IOS_APPODEAL_ENABLED } from './src/data/ads-config.js';
 const ARCHIVE_KEY = 'archivio-condiviso';
@@ -609,6 +610,7 @@ async function deleteAccountData(db, userId) {
   ]);
   // the table of the notices exists only once the retention has run (it never does while it is off): nothing to delete when it is not there
   await db.prepare('DELETE FROM retention_notices WHERE user_id = ?').bind(userId).run().catch(() => null);
+  await purgeUserPush(db, userId);   // devices, preferences and queued notifications (tables that exist only once the push is used)
 }
 
 // ---------- retention of inactive accounts: SWITCHED OFF ----------
@@ -955,6 +957,7 @@ async function handleAccounts(request, env, url) {
   if (!account) return json(request, { error: 'Sessione scaduta o non valida: accedi di nuovo.' }, 401);
   if (path === '/api/account/logout' && request.method === 'POST') {
     await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(account.tokenHash).run();
+    await forgetSession(db, account.tokenHash);   // the phone that signed out stops receiving this account's notifications
     return json(request, { ok: true });
   }
   if (path === '/api/account/me' && request.method === 'GET') {
@@ -1206,12 +1209,21 @@ async function handleCatalogLogo(request, env, url, match) {
   return json(request, { ok: true, ...publicLogoRefs({ [partyId]: index[partyId] })[partyId] });
 }
 
-async function handleApi(request, env) {
+async function handleApi(request, env, ctx = null) {
   const url = new URL(request.url);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...API_SECURITY_HEADERS, ...cors(request) } });
   if (url.pathname === '/api/translate' || url.pathname === '/api/translate/status') return handleTranslate(request, env, json, url, ensureSchema);
   if (url.pathname.startsWith('/api/testlab')) return handleTestLab(request, env, url, { json, accountOf, ensureSchema });
-  if (url.pathname.startsWith('/api/mp/')) return handleMultiplayer(request, env, url, { json, accountOf, ensureSchema });
+  if (url.pathname.startsWith('/api/push/')) return handlePush(request, env, url, { json, accountOf, ensureSchema });
+  if (url.pathname.startsWith('/api/mp/')) {
+    const answer = await handleMultiplayer(request, env, url, { json, accountOf, ensureSchema });
+    // Push notifications (PUSH_ENABLED=1): what this request changed is turned into messages right after the answer; a failure here never touches the answer.
+    if (env.PUSH_ENABLED === '1' && request.method !== 'GET' && answer.status < 400 && env.ACCOUNTS) {
+      const work = pushSweep(env, env.ACCOUNTS).then(() => deliverPending(env, env.ACCOUNTS)).catch(() => null);
+      if (ctx?.waitUntil) ctx.waitUntil(work); else await work;
+    }
+    return answer;
+  }
   if (url.pathname.startsWith('/api/billing')) return handleBilling(request, env, url, { json, accountOf, ensureSchema });
   if (url.pathname.startsWith('/api/account') || url.pathname.startsWith('/api/saves') || url.pathname.startsWith('/api/logos')) return handleAccounts(request, env, url);
   if (!env.ADMIN_ARCHIVE) return json(request, { error: 'Archivio condiviso non configurato.' }, 503);
@@ -1300,10 +1312,10 @@ async function handleApi(request, env) {
   return json(request, { error: 'Richiesta non riconosciuta.' }, 404);
 }
 
-async function serveRequest(request, env) {
+async function serveRequest(request, env, ctx = null) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
-      try { return await handleApi(request, env); }
+      try { return await handleApi(request, env, ctx); }
       catch (error) { return json(request, { error: url.pathname.startsWith('/api/admin') ? 'Errore interno dell’archivio condiviso.' : 'Errore interno del servizio account.' }, 500); }
     }
     // The production Worker serves no game: only the pages of the portal (confirm the e-mail, new password, legal pages, account deletion). The private test site sets GAME_WEB=1 (behind Cloudflare Access) and serves everything.
@@ -1312,16 +1324,16 @@ async function serveRequest(request, env) {
   }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     // Private TEST site only (TEST_ACCESS_ENABLED=1): nothing, API and assets included, is reachable without the password session.
     const gated = await testAccessGate(request, env);
     if (gated) return gated;
-    const answer = await serveRequest(request, env);
+    const answer = await serveRequest(request, env, ctx);
     return env.TEST_ACCESS_ENABLED === '1' ? privateResponse(answer) : answer;
   },
   // Daily (wrangler.jsonc, triggers.crons): expired sessions and old attempts go even when nobody logs in.
   async scheduled(event, env, ctx) {
     if (!env.ACCOUNTS) return;
-    ctx.waitUntil((async () => { await ensureSchema(env.ACCOUNTS); await cleanupExpired(env.ACCOUNTS); await runRetention(env); })());
+    ctx.waitUntil((async () => { await ensureSchema(env.ACCOUNTS); await cleanupExpired(env.ACCOUNTS); await runRetention(env); if (env.PUSH_ENABLED === '1') { try { await cleanupPush(env.ACCOUNTS); await pushSweep(env, env.ACCOUNTS); await deliverPending(env, env.ACCOUNTS); } catch { /* the next run tries again */ } } })());
   }
 };

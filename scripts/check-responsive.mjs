@@ -92,7 +92,18 @@ try {
       if (el.matches('.topbar-title > strong, .topbar-title > span:not(.topbar-brands)') && vw >= 1100) continue;   // on a computer the bar is one row and a long title is cut with an ellipsis on purpose
       const text = el.textContent.trim();
       if (!text || el.tagName === 'SELECT' || el.tagName === 'OPTION') continue;
-      if (/(hidden|clip)/.test(style.overflowX + style.overflowY) && (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2)) issues.push({ kind: 'nascosto', el: describe(el), detail: text.slice(0, 50) });
+      if (/(hidden|clip)/.test(style.overflowX + style.overflowY) && (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2)) {
+        // A long list folded on a phone (ui/mobile-fold.js) is cut on purpose, but only under a contract: the command that opens it follows it, is on the page and says how many items it hides (the real count of the list),
+        // it is a real button that reports its state, and nothing sideways is cut. A list that breaks the contract is still reported.
+        if (el.matches('.fold-list.is-capped')) {
+          const button = el.nextElementSibling;
+          const count = Number(button?.textContent?.match(/[(]([0-9]+)[)]/)?.[1]);
+          const ok = button?.matches('button[data-fold-list]') && button.getBoundingClientRect().height > 0 && getComputedStyle(button).display !== 'none' && button.getAttribute('aria-expanded') === 'false' && count === el.children.length && el.scrollWidth <= el.clientWidth + 2;
+          if (ok) continue;
+          issues.push({ kind: 'lista ripiegata senza comando valido', el: describe(el), detail: text.slice(0, 50) }); continue;
+        }
+        issues.push({ kind: 'nascosto', el: describe(el), detail: text.slice(0, 50) });
+      }
       if (style.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) issues.push({ kind: 'troncato', el: describe(el), detail: text.slice(0, 50) });
     }
     const seen = new Set();

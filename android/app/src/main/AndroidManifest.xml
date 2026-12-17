@@ -4,6 +4,9 @@
     <!-- Google Play Billing: declared explicitly so Play Console recognises the app as a Billing app (Billing Library 9.1.0). -->
     <uses-permission android:name="com.android.vending.BILLING" />
 
+    <!-- Push notifications (Android 13+ asks the permission at runtime, only when the player turns the notifications on in Impostazioni; the system never asks at the first start). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -26,6 +29,11 @@
             </intent-filter>
 
         </activity>
+
+        <!-- Identity of the push notifications when the app is closed: the white monochrome symbol (derived from the official emblem), the gold accent, the default channel. The channels themselves are created by the app. -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_politicando" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notification_accent" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="politicando_news" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

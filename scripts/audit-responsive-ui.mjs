@@ -19,6 +19,9 @@ const chosen = ONLY ? sizes.filter(([w, h]) => ONLY.includes(`${w}x${h}`)) : QUI
 const MEASURE = `(() => {
   const vw = innerWidth, vh = innerHeight;
   const intentional = el => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const s = getComputedStyle(p); if (/(auto|scroll)/.test(s.overflowX) && p.scrollWidth > p.clientWidth + 1) return true; if (/(auto|scroll)/.test(s.overflowX)) return true; } return false; };
+  // an element cut off by an ancestor that clips (overflow hidden/clip) and lies wholly inside the screen cannot be seen beyond the screen, nor widen the page: it is not an overflow (the falling snow of the season is such a layer:
+  // a fixed, clipped, click-through box over the whole page whose flakes drift in and out of it). An ancestor that itself sticks out of the screen does not excuse anything.
+  const clippedInside = el => { for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) { const s = getComputedStyle(p); if (/(hidden|clip)/.test(s.overflowX)) { const q = p.getBoundingClientRect(); if (q.left >= -1 && q.right <= vw + 1) return true; } } return false; };
   const label = el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/).slice(0, 3).join('.') : '');
   const out = [];
   for (const el of document.querySelectorAll('body *')) {
@@ -27,7 +30,7 @@ const MEASURE = `(() => {
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) continue;
     if (s.position === 'fixed' && r.right <= 0) continue;
-    if ((r.right > vw + 1 || r.left < -1) && !intentional(el)) out.push({ el: label(el), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), text: (el.textContent || '').trim().slice(0, 30) });
+    if ((r.right > vw + 1 || r.left < -1) && !intentional(el) && !clippedInside(el)) out.push({ el: label(el), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), text: (el.textContent || '').trim().slice(0, 30) });
   }
   // text cut inside its own box (a button or title that does not adapt): the content is wider than the box and the box clips it
   const clipped = [];

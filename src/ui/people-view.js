@@ -1,13 +1,13 @@
 // Three pages on what lives around the player, each drawn for what it is: «Persone e liste» is the party's roster (cards with ambition track, bond, grievance and memory; the lists composed for an election as a
 // numbered ballot); «Attuazione delle leggi» is a pipeline board (each law on its four stations, from promulgation to the verdict); «Vita personale» is a quiet home page (optional: a switch, four gauges, the evening
 // choices and the life events). Nothing here computes: it draws peopleView / lawCycleView / personalView.
-import { esc } from './charts.js?v=20261216-4';
-import { avatarOf } from '../core/avatar.js?v=20261216-4';
-import { avatarSvg } from './avatar-svg.js?v=20261216-4';
-import { donut, radar, rangeChart, stackedBar } from './chart-kit.js?v=20261216-4';
-import { LAW_CYCLE_ACTIONS, STAGES } from '../core/law-cycle-engine.js?v=20261216-4';
-import { priceOf, priceText } from '../core/price.js?v=20261216-4';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261216-4';
+import { esc } from './charts.js?v=20261217-5';
+import { avatarOf } from '../core/avatar.js?v=20261217-5';
+import { avatarSvg } from './avatar-svg.js?v=20261217-5';
+import { donut, radar, rangeChart, stackedBar } from './chart-kit.js?v=20261217-5';
+import { LAW_CYCLE_ACTIONS, STAGES } from '../core/law-cycle-engine.js?v=20261217-5';
+import { priceOf, priceText } from '../core/price.js?v=20261217-5';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261217-5';
 
 // The face of a person: the avatar system of the game (stable by id, the base follows the stated gender; no gender → the neutral default), never a second engine.
 let GENDERS = new Map();

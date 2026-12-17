@@ -269,6 +269,66 @@ Tutto è nel working tree: **nessun commit, push o deploy** (l'intestazione chie
 - Verifica su dispositivo fisico; `verify:test-deploy` autenticato (a cura dell'utente); controllo `prefers-reduced-motion` dedicato sulle nuove schermate (nessuna nuova animazione introdotta).
 - Avatar nelle liste di dirigenti/iscritti/parlamentari fuori da Persone e liste; selettori ricercabili per le liste di candidati oltre al selettore degli alleati.
 
+## 6i. Prompt 4 («grafica, UX, prestazioni, piattaforme e notifiche push»): PASS / FAIL / non eseguito
+
+Nessun commit, push o deploy. Esiti reali di questa sessione (17/12/2026).
+
+### Fatto
+- **Notifiche push native** (`@capacitor/push-notifications` 8.1.3): client `src/core/push-client.js` (permesso chiesto solo da «Attiva le notifiche», mai al primo avvio), pagina Impostazioni «Notifiche push sul telefono» (stati, categorie, prova, disattiva), instradamento al tocco (`multiplayer`, amici, partita, impostazioni), Worker `worker-push.js` (FCM HTTP v1 per Android, APNs diretto per iOS, coda con deduplica, ritentativi con backoff, token non validi rimossi, limite di frequenza), migrazione `0016_push_notifications.sql` **non applicata a nessun database**. Segreti solo come variabili del Worker (`PUSH_ENABLED`, `FCM_SERVICE_ACCOUNT_JSON`, `APNS_*`), nessuno nel repository. Android: permesso `POST_NOTIFICATIONS`, icona piccola monocromatica derivata dall'emiciclo ufficiale, accento oro, canale `politicando_news`; iOS: inoltro del token APNs in `AppDelegate.swift`. Procedura e lista del titolare: `docs/push-notifications.md`.
+- **Animazioni**: timer delle scene in pausa/ripresa/salto/velocità (`stageStats` include ambiente e timer), Salta chiude le animazioni di sfondo, `resetNightMotion()` al cambio di carriera/notte, `prefers-reduced-motion` interrompe WAAPI/RAF, pausa anche delle animazioni CSS (`is-stage-paused`).
+- **Multiplayer**: i 3 `confirm()` nativi sostituiti dal dialogo del gioco (`confirmAction`).
+- **Dialoghi avatar**: `src/ui/focus-trap.js` (focus iniziale, Tab/Maiusc+Tab trattenuti, sfondo `inert`, Escape, focus restituito); barra azioni mobile; la conferma «Elimina tutti i salvataggi» dice che fine fanno le foto degli avatar e offre di eliminarle (`removeAllPhotoAvatars`).
+- **Audio**: `resume()` atteso, errori gestiti, contesto chiuso ricostruito, vibrazione opzionale (default spenta, solo se disponibile).
+- **Interfaccia**: schede orizzontali con indicatori di scorrimento (dissolvenza ai bordi), manuale con la voce «Notifiche push sul telefono», testo del gruppo «Notifiche» chiarito (messaggi nel gioco).
+- **Inglese**: censimento 0 incompleti, 0 mancanti (9 stringhe dei cruscotti + tutte le altre lacune trovate); `scripts/lib/local-worker.mjs` accetta i parametri numerati `?1` (`check-i18n-languages` e `check-i18n-auto` tornano verdi).
+- **Privacy**: token push in `privacy*.html` e `elimina-account.html`/`delete-account-en.html` (destinatari FCM/APNs solo se attivate), copie `portal/` e `www/` rigenerate. Lista del titolare: `docs/legale-lista-titolare.md`.
+- **Strumenti**: `scripts/capture-views.mjs` (vista richiesta = vista catturata, scrollY/scrollHeight/scrollWidth/scrollLeft, scheda attiva, hash, indicatori), `scripts/check-dialog-focus.mjs`, `check-push-client.mjs`, `check-push-server.mjs`, `check-sound.mjs`; nuove asserzioni in `check-hscroll-menus` e `check-stage-ui`.
+
+### PASS (eseguiti)
+`check-push-server` (66), `check-push-client`, `check-sound`, `check-dialog-focus` (Chrome 390 px: focus, trappola, inerte, Escape, ripristino, barra azioni), `check-guide`, `check-tutorial`, `check-hscroll-menus`, `check-photo-avatar`, `check-avatar`, `check-ui-sections`, `check-button-response`, `check-layout-matrix`, `check-ui`, `check-first-run`, `check-stage-ui`, `check-scene-motion`, `check-director`, `check-ui-motion`, `check-multiplayer-ui`, `check-multiplayer-friends-ui`, `check-home-mobile`, `check-i18n-offline`, `check-i18n-release`, `check-i18n-coverage`, `check-i18n-languages`, `check-i18n-auto`, `check-appodeal`, `check-appodeal-ios`, `check-billing-storekit`, `check-android`, `check-capacitor`, `check-publication`, `check-legal`, `check-assets`, `check-service-worker`, `check-build-stamp`, `check-lazy-views`.
+- `capture-views.mjs` matrice completa: 552 viste (12 larghezze 320–1920 + 3 orizzontali, tutte le pagine e le schede), **0 viste diverse da quella richiesta, 0 scroll orizzontali, 0 strisce scorrevoli senza indicatore, 0 schede selezionate nascoste, 0 errori JS**. Elezioni › Programma a 320 px: nessun overflow.
+
+### FAIL (esito reale, non nascosti)
+- `check-load`: moduli 185 ≤ 185 (budget **non** alzato né abbassato); avvio **6.092.394 byte contro 5.800.000** e brotli ≈1,51 MB contro 1.500.000. Il grosso è `store.js` (≈893 KB con i motori che importa). Chiudere il divario richiede di rendere dinamici motori centrali: rischio troppo alto in questa fase; proposta in §9.
+- `check-responsive` (52 problemi) e `audit-responsive-ui` (1071): `check-responsive` segnala solo `overflow: hidden` delle liste ripiegate su telefono («Mostra tutto», codice già committato in `mobile-fold.js`, non toccato); `audit-responsive-ui` segnala solo i tre strati decorativi `i.far/mid/near` della neve natalizia (`seasonal.css`, attiva a dicembre, `aria-hidden`, fuori contenuto). Non risolti: serve decidere se il test debba escludere queste due decorazioni intenzionali.
+- `check-inmobi-native` riga 68: iOS atteso 1.0.4 (6), nel `project.pbxproj` già modificato dall'utente c'è 1.0.6 (8). Non toccato (lavoro Apple).
+- Già noti: `check-campaign-depth`, `check-leaders`.
+
+### Non eseguito
+- Ricezione reale di una notifica su un telefono Android e su un iPhone: **non verificata** (servono progetto Firebase, chiave APNs, `google-services.json`, capability Push in Xcode, dispositivi). Il sistema è stato provato solo con FCM/APNs/plugin simulati.
+- Riorganizzazione delle pagine lunghe (§2.3), nuovi grafici/KPI (§2.4), verifica con screen reader; nessuna prova su dispositivo fisico; `verify:test-deploy` autenticato.
+- Non toccati: `wrangler.jsonc`, `project.pbxproj`, `package.json`/`package-lock.json` (modificati dall'installazione del plugin: da gestire a mano prima di un commit).
+
+## 6j. Prompt 4, passata di completamento (17/12/2026): PASS / FAIL / non eseguito
+
+Aggiorna e, dove in conflitto, sostituisce §6i. Nessun commit/push/deploy prima della richiesta esplicita dell'utente.
+
+### Fatto in questa passata
+- **Prestazioni** (`check-load`): `tutorial`, `hall-view`, `logo-catalog` e `illustrations` (con i loro 4 consumatori in `menu.js`/`app.js`) caricati in differita dalla facciata `lazy-views.js` (stessa tecnica delle pagine, precaricati in background all'apertura di una carriera). Misura: moduli 185 → 181; byte 6.092.394 → 6.012.877 (−79.517); brotli 1.511.283 → 1.489.790 (**ora sotto 1.500.000**). Soglie invariate.
+- **Responsive**: ogni segnalazione è stata classificata (vedi sotto); i test non escludono più in blocco: `check-responsive` verifica il *contratto* delle liste ripiegate (comando «Mostra tutto (N)» presente, visibile, `aria-expanded`, N uguale agli elementi reali, nessun taglio laterale), `audit-responsive-ui` esclude solo ciò che è tagliato da un antenato che sta interamente nello schermo (la neve natalizia è un livello fisso, ritagliato e non cliccabile).
+- **Pagine lunghe**: nuovo `src/ui/page-outline.js` («In questa pagina» + «Torna su») su telefoni e tablet (≤1100 px) per ogni pagina lunga con almeno tre sezioni reali (Parlamento, Governo, Sondaggi, Attuazione, Iniziative e le altre): non rimuove né sposta nulla, non elenca sezioni ripiegate, accessibile (nav con nome, focus alla sezione). Test: `check-page-outline`.
+- **Accessibilità** (`check-a11y`, 16 pagine a 390 px, 2.132 testi misurati): 0 controlli senza nome, 0 immagini senza alt, 0 dialoghi non a norma, segno di focus visibile ai primi 25 stop di tastiera, nessuno scroll orizzontale con testo al 125%, 0 testi sotto 4,5:1. Correzioni dimostrate: `.obs-tag.is-simulato` (1,57:1 → 8,2:1) e `.obs-tag.is-proiezione` (1,77:1 → 7,2:1) in `evolution.css`; celle della tabella regionale di Paese con testo scelto sul contrasto reale (`inkOn` in `charts.js`; prima 3,07:1).
+- **iOS / `check-inmobi-native`**: l'attesa «1.0.4 (6)» era rimasta indietro (il commit `85fca0c0` ha portato iOS a 1.0.6 build 8: lo conferma `git show HEAD:…/project.pbxproj`). Attesa allineata. Il `project.pbxproj` locale dell'utente ha in più firma manuale, Team e profilo di distribuzione: il test rifiuta giustamente un Team nel repository, quindi in locale resta rosso; `POLITICANDO_PBX_COMMITTED=1` lo esegue sul file come committato (PASS). Il file non è stato toccato.
+- **Push**: `check-push-server` 69 controlli (nuovi: la migrazione `0016` è identica a `PUSH_SCHEMA`, solo additiva, applicabile due volte a un database vuoto); `check-multiplayer-friends-ui` 41 (nuovi: l'apertura dalla notifica porta agli amici, la rotta si consuma una volta, una partita inesistente dà un messaggio chiaro). Prerequisiti esatti per FCM/APNs: `docs/push-notifications.md`.
+- **Sincronizzazione**: `www/` = `android/app/src/main/assets/public` = `ios/App/App/public` (differiscono solo i `cordova*.js` generati da Capacitor); stamp 20261217-5.
+
+### Segnalazioni responsive classificate
+- `check-responsive` (52): tutte `overflow:hidden` di liste ripiegate (`.fold-list.is-capped`) su telefono: **non sono contenuto perso** (tutti gli elementi sono nel DOM, il comando è visibile). Falsi positivi rispetto al difetto, ma il test ora li ammette solo se il comando rispetta il contratto. Risultato dopo la modifica: PASS.
+- `audit-responsive-ui` (1071): 1029 `i.far` + 42 `i.mid` = livelli della neve natalizia (`.xmas-snow`, `position:fixed; inset:0; overflow:hidden; pointer-events:none; aria-hidden`): falsi positivi (nessun scroll orizzontale, confermato da 552 viste). Risultato dopo la modifica: PASS (1014 schermate su 19 viewport).
+
+### PASS (eseguiti dopo le ultime modifiche)
+`check-build-stamp`, `check-lazy-views`, `check-android`, `check-capacitor`, `check-publication`, `check-legal`, `check-assets`, `check-i18n-offline/release/coverage`, `check-country-dashboards`, `check-dashboards-english`, `check-push-server` (69), `check-push-client`, `check-ui`, `check-first-run`, `check-tutorial`, `check-page-outline`, `check-a11y`, `check-hscroll-menus`, `check-home-mobile`, `check-multiplayer-friends-ui` (41), `check-responsive`, `check-layout-matrix`, `check-multiplayer-ui`, `check-scene-motion`, `check-director`, `check-ui-motion`, `check-stage-ui`, `check-photo-avatar`, `check-avatar`, `check-dialog-focus`, `check-guide`, `check-button-response`, `check-sound`, `check-service-worker`, `check-appodeal`, `check-appodeal-ios`, `check-billing-storekit`, `check-i18n-languages`, `check-i18n-auto`; `check-inmobi-native` con `POLITICANDO_PBX_COMMITTED=1` (compilazione Kotlin saltata: Gradle non disponibile).
+
+### FAIL / aperti
+- `check-load`: **byte all'avvio 6.012.877 contro 5.800.000 (−212.877 da recuperare)**; moduli 181/185 e brotli ≈1,49 MB/1,50 MB sono nei limiti. Il peso restante è nel nucleo: `store.js` importa staticamente ≈1,5 MB di motori (world, campaign, career, parliament, local, party-life, legislature…), tutti necessari solo dopo l'apertura di una carriera. Altri candidati di sola interfaccia (billing, rewards, ads-manager, appodeal-adapter: ≈87 KB) non sono stati toccati per non modificare tempi e regole di pubblicità/acquisti. Soluzione di fondo (non fatta, rischio sul nucleo): caricare i motori in `store` con import dinamico al momento di aprire/creare una carriera (`ensureEngines()` asincrono), con le suite dei motori come rete di sicurezza.
+- `check-inmobi-native` locale: rosso per la firma manuale preesistente nel `project.pbxproj` dell'utente (non commitarlo).
+- `check-campaign-depth`, `check-leaders`: già rossi prima.
+
+### Non eseguito / non verificato
+- Ricezione reale di notifiche su Android e iPhone (mancano credenziali FCM/APNs, `google-services.json`, capability Xcode, telefoni): **NON verificata**.
+- Misura mobile con rete e CPU rallentate (`measure-mobile.mjs`) non rieseguita in questa passata: nessun confronto numerico con i 38,9 s/238 richieste/7,7 MB dell'audit.
+- Riorganizzazione per pagina oltre all'indice (riepilogo «situazione/obiettivo/decisioni/azione/risultato» su ogni pagina operativa, KPI/grafici di Archivio e Iniziative): parziale; screen reader reali non provati.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).

@@ -140,7 +140,7 @@ const pluginPkg = JSON.parse(await read('plugins/appodeal-ads/package.json')); a
 const { realpathSync, existsSync } = await import('node:fs'); const root = new URL('../', import.meta.url).pathname;
 assert.ok(existsSync(`${root}node_modules/politicando-appodeal-ads`), 'node_modules/politicando-appodeal-ads manca: esegui «npm install» (senza il link Capacitor non trova il plugin e Gradle non lo include).');
 assert.equal(realpathSync(`${root}node_modules/politicando-appodeal-ads`), realpathSync(`${root}plugins/appodeal-ads`), 'Il link in node_modules punta a plugins/appodeal-ads.');
-const capCfg = JSON.parse(await read('capacitor.config.json')); assert.deepEqual(capCfg.android?.includePlugins, ['politicando-appodeal-ads', 'politicando-billing'], 'capacitor.config.json: Android include il plugin Appodeal e quello degli acquisti (Google Play Billing), nessun altro.');
+const capCfg = JSON.parse(await read('capacitor.config.json')); assert.deepEqual(capCfg.android?.includePlugins, ['politicando-appodeal-ads', 'politicando-billing', '@capacitor/push-notifications'], 'capacitor.config.json: Android include il plugin Appodeal, quello degli acquisti (Google Play Billing) e le notifiche push (@capacitor/push-notifications), nessun altro.');
 const { execFileSync } = await import('node:child_process'); const listing = execFileSync(`${root}node_modules/.bin/cap`, ['ls', 'android'], { cwd: root, encoding: 'utf8', env: { ...process.env, CI: '1' } });
 assert.match(listing, /politicando-appodeal-ads/, 'Capacitor (cap ls android) elenca il plugin Appodeal.'); assert.doesNotMatch(listing, /politicando-inmobi-ads/, 'Capacitor non elenca InMobi per Android.');
 const settings = await read('android/capacitor.settings.gradle');
@@ -148,7 +148,7 @@ assert.match(settings, /include ':politicando-appodeal-ads'/, 'android/capacitor
 assert.match(await read('android/app/capacitor.build.gradle'), /project\(':politicando-appodeal-ads'\)/, 'android/app/capacitor.build.gradle: l’app dipende dal plugin (esegui «npx cap sync android»).');
 assert.match(await read('android/build.gradle'), /artifactory\.appodeal\.com\/appodeal/);
 const manifest = await read('plugins/appodeal-ads/android/src/main/AndroidManifest.xml'); assert.match(manifest, /ACCESS_FINE_LOCATION" tools:node="remove"/); assert.match(manifest, /ACCESS_COARSE_LOCATION" tools:node="remove"/);
-const cap = JSON.parse(await read('capacitor.config.json')); assert.deepEqual(cap.android.includePlugins, ['politicando-appodeal-ads', 'politicando-billing']); assert.deepEqual(cap.ios.includePlugins, ['politicando-appodeal-ads', 'politicando-billing'], 'iOS: lo stesso bridge Appodeal (Swift, plugins/appodeal-ads/ios).');
+const cap = JSON.parse(await read('capacitor.config.json')); assert.deepEqual(cap.android.includePlugins, ['politicando-appodeal-ads', 'politicando-billing', '@capacitor/push-notifications']); assert.deepEqual(cap.ios.includePlugins, ['politicando-appodeal-ads', 'politicando-billing', '@capacitor/push-notifications'], 'iOS: lo stesso bridge Appodeal (Swift, plugins/appodeal-ads/ios).');
 lines.push('sorgenti native: SDK 4.4.0, placement default, consenso prima dell’init, premio solo da onRewardedVideoFinished, nessun dato del giocatore, nessun AdMob/Meta/InMobi, permessi di posizione rimossi, iOS con lo stesso bridge');
 console.log(`Appodeal Android (fake plugin, nessun annuncio mostrato): ${lines.join(' · ')}.`);
 console.log('Non verificato qui: visualizzazione di banner, interstitial e rewarded su dispositivo, form di consenso reale, prima impression nel dashboard.');

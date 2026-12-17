@@ -7,3 +7,6 @@ project(':politicando-appodeal-ads').projectDir = new File('../plugins/appodeal-
 
 include ':politicando-billing'
 project(':politicando-billing').projectDir = new File('../plugins/politicando-billing/android')
+
+include ':capacitor-push-notifications'
+project(':capacitor-push-notifications').projectDir = new File('../node_modules/@capacitor/push-notifications/android')

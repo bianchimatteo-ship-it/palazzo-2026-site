@@ -1,18 +1,18 @@
 // Country, territories, citizens and media: the simulated society as the player sees it.
-import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261216-4';
-import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261216-4';
-import { illustration } from './illustrations.js?v=20261216-4';
-import { radar, rangeChart } from './chart-kit.js?v=20261216-4';
-import { artTile, contrastRatio, glyph } from './visuals.js?v=20261216-4';
+import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261217-5';
+import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261217-5';
+import { illustration } from './illustrations.js?v=20261217-5';
+import { radar, rangeChart } from './chart-kit.js?v=20261217-5';
+import { artTile, contrastRatio, glyph } from './visuals.js?v=20261217-5';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { breakdown, esc, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261216-4';
-import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261216-4';
-import { renderInstitutions } from './local-mode.js?v=20261216-4';
-import { kpiStrip } from './local-life-view.js?v=20261216-4';
-import { dashboardOf } from '../core/local-life-engine.js?v=20261216-4';
-import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261216-4';
-import { ringRow } from './rings.js?v=20261216-4';
-import { renderCountryDashboards } from './country-dashboards.js?v=20261216-4';
+import { breakdown, esc, levelState, lineChart, inkOn, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261217-5';
+import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261217-5';
+import { renderInstitutions } from './local-mode.js?v=20261217-5';
+import { kpiStrip } from './local-life-view.js?v=20261217-5';
+import { dashboardOf } from '../core/local-life-engine.js?v=20261217-5';
+import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261217-5';
+import { ringRow } from './rings.js?v=20261217-5';
+import { renderCountryDashboards } from './country-dashboards.js?v=20261217-5';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({
@@ -115,7 +115,7 @@ function regionHeat(society, home, selected) {
   const names = Object.keys(society.regions).sort((a, b) => a.localeCompare(b));
   if (!names.length) return '<p class="quiet-copy">La tabella si riempie con il quadro regionale.</p>';
   const head = cols.map(item => `<th scope="col" class="num" title="${esc(item.label)}">${esc(item.label.length > 11 ? `${item.label.slice(0, 10)}…` : item.label)}</th>`).join('');
-  const rows = names.map(name => `<tr class="${name === home ? 'is-home' : ''}${name === selected ? ' is-selected' : ''}"><th scope="row">${esc(name)}</th>${cols.map(item => { const value = society.regions[name].indicators?.[item.id]; return Number.isFinite(value) ? `<td class="num" style="background:${rampColor(value, 25, 85)};color:${value >= 52 ? '#10231B' : '#F2EFE4'}">${num(value, 0)}</td>` : '<td class="num">—</td>'; }).join('')}</tr>`).join('');
+  const rows = names.map(name => `<tr class="${name === home ? 'is-home' : ''}${name === selected ? ' is-selected' : ''}"><th scope="row">${esc(name)}</th>${cols.map(item => { const value = society.regions[name].indicators?.[item.id]; return Number.isFinite(value) ? `<td class="num" style="background:${rampColor(value, 25, 85)};color:${inkOn(rampColor(value, 25, 85))}">${num(value, 0)}</td>` : '<td class="num">—</td>'; }).join('')}</tr>`).join('');
   return `<div class="rh-wrap" role="region" aria-label="Indicatori per regione, scorri per vedere tutte le regioni" tabindex="0"><table class="rh"><thead><tr><th scope="col">Regione</th>${head}</tr></thead><tbody>${rows}</tbody></table></div><p class="poll-footnote"><span>Valori da 0 a 100, interamente simulati. Chiaro = indicatore migliore.</span>${home ? ' <span>La tua regione è evidenziata.</span>' : ''}</p>`;
 }
 function nationalAndRegionalBlocks(state, ui = {}, { part = 'tutto' } = {}) {

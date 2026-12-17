@@ -5,10 +5,11 @@
 // character (never read from the photo). What is kept: the avatar (choices only, in the career) and, ON THIS DEVICE ONLY, a reduced copy of the photo with the framing and the corrections, to
 // edit it again later (core/photo-avatar-store.js). Also the editor of an avatar already saved (the profile): it opens on the saved choices and on the kept photo, if any.
 // Loaded only when the editor is opened.
-import { AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, avatarForGender, normalizeAvatar } from '../core/avatar.js?v=20261216-4';
-import { avatarSvg } from './avatar-svg.js?v=20261216-4';
-import { ANALYSIS_SIZE, CONFIDENCE_LABELS, GUIDE, READING_LABELS, analyzeFace } from './photo-traits.js?v=20261216-4';
-import { PHOTO_SOURCE_MAX } from '../core/photo-avatar-store.js?v=20261216-4';
+import { AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, avatarForGender, normalizeAvatar } from '../core/avatar.js?v=20261217-5';
+import { avatarSvg } from './avatar-svg.js?v=20261217-5';
+import { ANALYSIS_SIZE, CONFIDENCE_LABELS, GUIDE, READING_LABELS, analyzeFace } from './photo-traits.js?v=20261217-5';
+import { PHOTO_SOURCE_MAX } from '../core/photo-avatar-store.js?v=20261217-5';
+import { trapFocus } from './focus-trap.js?v=20261217-5';
 
 export const MAX_INPUT_BYTES = 25 * 1024 * 1024;
 export const MAX_PIXELS = 60_000_000;
@@ -103,7 +104,6 @@ export function openPhotoAvatar({ avatar = null, gender = null, source = null } 
   document.querySelector('.photo-avatar')?.remove();
   const root = document.createElement('div');
   root.className = 'photo-avatar';
-  const opener = document.activeElement;
   const ui = { photo: null, frame: { ...DEFAULT_FRAME, ...(source?.settings ?? {}) }, reading: null, manual: new Set(source?.manual ?? []), avatar: avatarForGender(normalizeAvatar(avatar), gender), keep: source?.photo ?? null, dropped: false, busy: false };
   const masculine = ui.avatar.face === 'maschile';
   const genderNote = gender ? `Volto ${masculine ? 'maschile' : 'femminile'}: segue il genere scelto per il personaggio` : `Volto ${masculine ? 'maschile' : 'femminile'}`;
@@ -111,7 +111,7 @@ export function openPhotoAvatar({ avatar = null, gender = null, source = null } 
     const locked = !masculine && (field === 'beard' || field === 'moustache');
     return `<label class="pa-trait" data-pa-trait-box="${field}"><span>${esc(AVATAR_LABELS[field])} <i data-pa-reading="${field}"></i></span><select data-pa-trait="${field}" ${locked ? 'disabled' : ''}>${AVATAR_OPTIONS[field].map(item => `<option value="${esc(item.id)}">${esc(item.label)}</option>`).join('')}</select></label>`;
   }).join('');
-  root.innerHTML = `<div class="pa-panel" role="dialog" aria-modal="true" aria-labelledby="pa-title">
+  root.innerHTML = `<div class="pa-panel" role="dialog" aria-modal="true" aria-labelledby="pa-title" tabindex="-1">
     <header class="pa-head"><small>AVATAR · DA UNA FOTO <em class="beta-tag" data-beta-tag>BETA</em></small><h2 id="pa-title">Il tuo personaggio illustrato</h2><button type="button" class="pa-close" data-pa-close aria-label="Chiudi">×</button></header>
     <p class="pa-privacy">La foto si legge qui, sul dispositivo: nessun invio a server o servizi esterni. Il gioco ne ricava i tratti dell’avatar illustrato (capelli, occhiali, barba, carnagione); una copia ridotta resta solo su questo dispositivo per poterlo modificare, mai nei salvataggi online.</p>
     <div class="pa-sources"><label class="secondary-button pa-pick">Scegli dalla galleria<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" data-pa-file hidden /></label><label class="secondary-button pa-pick">Scatta una foto<input type="file" accept="image/*" capture="user" data-pa-file hidden /></label></div>
@@ -181,9 +181,10 @@ export function openPhotoAvatar({ avatar = null, gender = null, source = null } 
   syncSelects();
   if (source?.photo) canvasOf(source.photo).then(canvas => { if (!root.isConnected) return; ui.keepScale = 1; setPhoto(canvas); }).catch(() => { root.querySelector('[data-pa-empty]').textContent = 'La foto conservata non si legge più: scegline un’altra.'; });
   return new Promise(resolve => {
-    const close = value => { cancelAnimationFrame(pending); root.remove(); document.removeEventListener('keydown', onKey, true); try { opener?.focus?.({ preventScroll: true }); } catch { /* gone */ } resolve(value); };
-    const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); close(null); } };
-    document.addEventListener('keydown', onKey, true);
+    let release = () => {};
+    const close = value => { cancelAnimationFrame(pending); root.remove(); release(); resolve(value); };
+    // focus on the dialog (its title is read), Tab kept inside, Escape = cancel, the page behind inert, focus back to the control that opened it
+    release = trapFocus(root, { onEscape: () => close(null), initial: '.pa-panel', doc: document });
     root.addEventListener('change', async event => {
       const trait = event.target.closest('[data-pa-trait]');
       if (trait) { ui.manual.add(trait.dataset.paTrait); ui.avatar = avatarForGender(normalizeAvatar({ ...ui.avatar, [trait.dataset.paTrait]: trait.value }), gender); paintAvatar(); paintReading(); return; }

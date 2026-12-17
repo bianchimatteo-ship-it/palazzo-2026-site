@@ -5,7 +5,8 @@
   "ios": {
     "includePlugins": [
       "politicando-appodeal-ads",
-      "politicando-billing"
+      "politicando-billing",
+      "@capacitor/push-notifications"
     ]
   },
   "plugins": {
@@ -13,12 +14,16 @@
       "style": "DARK",
       "initialViewportFitValueHint": "cover",
       "insetsHandling": "css"
+    },
+    "PushNotifications": {
+      "presentationOptions": []
     }
   },
   "android": {
     "includePlugins": [
       "politicando-appodeal-ads",
-      "politicando-billing"
+      "politicando-billing",
+      "@capacitor/push-notifications"
     ]
   }
 }

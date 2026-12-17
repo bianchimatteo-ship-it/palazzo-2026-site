@@ -99,7 +99,9 @@ const bindings = new Set([...(wrangler.kv_namespaces ?? []).map(item => item.bin
 // It is a declared binding, not a secret: it must stay active, so this check fails if the block is removed or commented out again.
 // ADS_CONFIG: the owner's optional JSON of the (legacy, paused) InMobi remote configuration, set from the dashboard like a secret, never in the repository; with no value everything stays off (docs/ios-senza-pubblicita.md)
 // APPODEAL_CONFIG: the owner's optional JSON kill switch of Appodeal ({"mode":"off"}, a format with {"enabled":false}), set from the dashboard, never in the repository; with no value nothing is switched off (docs/audit-pubblicita-2026-12-01.md)
-const WORKER_SECRETS = new Set(['ADS_CONFIG', 'APPODEAL_CONFIG', 'ADMIN_SETUP_CODE', 'EMAIL_GATEWAY_SECRET', 'EMAIL_GATEWAY_TIMEOUT_MS', 'EMAIL_SEND', 'LOGO_BUCKET']);
+// PUSH_ENABLED and the FCM / APNs credentials (FCM_SERVICE_ACCOUNT_JSON, APNS_KEY_P8, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC, APNS_ENV): set by the owner in the dashboard per environment, never in the repository; with no value
+// the phone push notifications are off and the Worker says so honestly (docs/push-notifications.md).
+const WORKER_SECRETS = new Set(['PUSH_ENABLED', 'FCM_SERVICE_ACCOUNT_JSON', 'APNS_KEY_P8', 'APNS_KEY_ID', 'APNS_TEAM_ID', 'APNS_TOPIC', 'APNS_ENV', 'ADS_CONFIG', 'APPODEAL_CONFIG', 'ADMIN_SETUP_CODE', 'EMAIL_GATEWAY_SECRET', 'EMAIL_GATEWAY_TIMEOUT_MS', 'EMAIL_SEND', 'LOGO_BUCKET']);
 assert.deepEqual(wrangler.r2_buckets, [{ binding: 'LOGOS', bucket_name: 'politicando-logos' }], 'Il binding R2 dei loghi è dichiarato e attivo in wrangler.jsonc (non commentato).');
 assert.ok(/env\.LOGOS\b/.test(worker), 'Il Worker usa il binding LOGOS.');
 assert.ok(['EMAIL_GATEWAY_URL', 'PUBLIC_BASE_URL', 'ACCOUNT_EMAIL_REQUIRED'].every(name => name in (wrangler.vars ?? {})) && !('EMAIL_GATEWAY_SECRET' in (wrangler.vars ?? {})), 'Le impostazioni dell’email sono dichiarate; il segreto del gateway è un secret, non una variabile.');

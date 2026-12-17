@@ -1,11 +1,12 @@
 // MULTIPLAYER — «Partito contro partito». One element, <politicando-multiplayer>, that lives in the main menu and in the Carriera section. It keeps its own state (module level), talks to the Worker through
 // core/mp-client.js and draws only what the server tells it: the browser never computes a result, a share or a seat. Plans are private until the player locks the turn.
-import { mpCall, mpAvailable, mpSignedIn } from '../core/mp-client.js?v=20261216-4';
-import { avatarSvg } from './avatar-svg.js?v=20261216-4';
-import { randomAvatar } from '../core/avatar.js?v=20261216-4';
-import { esc, euro, num, sectionHero, kpi, badge, empty } from './sections-kit.js?v=20261216-4';
-import { localeOf } from '../core/i18n.js?v=20261216-4';
-import { glyph } from './visuals.js?v=20261216-4';
+import { mpCall, mpAvailable, mpSignedIn } from '../core/mp-client.js?v=20261217-5';
+import { avatarSvg } from './avatar-svg.js?v=20261217-5';
+import { randomAvatar } from '../core/avatar.js?v=20261217-5';
+import { esc, euro, num, sectionHero, kpi, badge, empty } from './sections-kit.js?v=20261217-5';
+import { localeOf } from '../core/i18n.js?v=20261217-5';
+import { glyph } from './visuals.js?v=20261217-5';
+import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261217-5';
 
 const STAT = { consensus: 'Consenso', popularity: 'Popolarità', reputation: 'Reputazione', notoriety: 'Notorietà', influence: 'Influenza', experience: 'Esperienza' };
 const CATEGORY = { territorio: 'Territorio', media: 'Media', partito: 'Partito', relazioni: 'Relazioni', risorse: 'Risorse', elezioni: 'Preparazione elettorale', parlamento: 'Istituzioni' };
@@ -480,16 +481,29 @@ function draw() {
   const html = `<div class="mp-root">${S.error ? `<p class="mp-error" role="alert">${esc(S.error)}</p>` : ''}${S.notice ? `<p class="mp-notice" role="status">${esc(S.notice)}</p>` : ''}${body()}</div>`;
   for (const host of hosts) { if (host.__html !== html) { const y = host.closest('.menu-popup-body, .page-wrap')?.scrollTop; host.innerHTML = html; host.__html = html; if (y) { const box = host.closest('.menu-popup-body, .page-wrap'); if (box) box.scrollTop = y; } } }
 }
+// A tap on a phone notification leads here (core/push-client.js keeps the route until the page is ready): the friends, or the match of the event. A match that is not there any more (finished, left) is
+// not an error: the page stays on the home, with a note.
+async function applyPendingRoute() {
+  if (!hasPendingRoute() || S.status !== 'on' || !mpSignedIn()) return;
+  const target = takePendingRoute();
+  if (!target) return;
+  if (target.view === 'friends') { S.view = 'friends'; S.error = ''; await guarded('', refreshLists); draw(); return; }
+  if (target.view === 'match') {
+    await guarded('open', async () => { await openMatch(target.match); S.view = 'match'; S.tab = 'turno'; });
+    if (S.error) { S.view = 'home'; S.match = null; S.notice = 'La partita della notifica non è più disponibile.'; S.error = ''; }
+    draw();
+  }
+}
 async function boot() {
   if (loading) return loading;
   loading = (async () => {
     try {
-      const { mpStatus } = await import('../core/mp-client.js?v=20261216-4');
+      const { mpStatus } = await import('../core/mp-client.js?v=20261217-5');
       const status = await mpStatus();
       S.status = status.enabled ? 'on' : 'off';
       if (status.enabled && mpSignedIn()) { await loadRules(); await refreshLists(); }
     } catch (error) { S.error = error.message; }
-    loading = null; draw();
+    loading = null; draw(); applyPendingRoute();
   })();
   return loading;
 }
@@ -507,8 +521,22 @@ function poll() {
 }
 const setPath = (obj, path, value) => { const keys = path.split('.'); let o = obj; while (keys.length > 1) o = o[keys.shift()]; o[keys[0]] = value; };
 
+// The confirmation is the game's own dialog (app.js: title, description, «Annulla» always there, focus on the safe button, Escape = cancel, keyboard trap): never the native browser dialog. After it the
+// focus returns to the button that asked, or to the page when the page was drawn again.
+async function confirmAction(opener, spec) {
+  const ask = globalThis.__politicandoConfirm;
+  const key = opener ? Object.keys(opener.dataset)[0] : null, value = key ? opener.dataset[key] : null;
+  if (typeof ask !== 'function') return false;   // no dialog available: nothing destructive happens
+  const answer = await ask({ cancelLabel: 'Annulla', ...spec });
+  const back = () => { const sel = key ? `[data-${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}="${CSS.escape(value)}"]` : null; const target = (sel && [...hosts].map(host => host.querySelector(sel)).find(Boolean)) || [...hosts][0]?.querySelector('button, [href]'); target?.focus?.({ preventScroll: true }); };
+  setTimeout(back, 0);
+  return Boolean(answer?.ok);
+}
+// the attributes of every control of the page (the click handler finds the nearest one)
+const CLICK_ATTRS = ['mp-view', 'mp-challenge', 'mp-profile', 'mp-fr-send', 'mp-fr-accept', 'mp-fr-decline', 'mp-fr-remove', 'mp-fr-cancel', 'mp-ch-accept', 'mp-ch-decline', 'mp-ch-cancel', 'mp-new', 'mp-open', 'mp-set', 'mp-priority', 'mp-staff', 'mp-avatar', 'mp-create', 'mp-step', 'mp-tab', 'mp-add', 'mp-del', 'mp-respond', 'mp-court', 'mp-confirm', 'mp-reform', 'mp-start', 'mp-abandon', 'mp-invite', 'mp-copy', 'mp-keep-waiting', 'mp-to-ai', 'mp-join-open', 'mp-ext', 'mp-deal', 'mp-revoke', 'mp-deal-send', 'mp-chart', 'mp-week', 'mp-rematch', 'mp-dealfilter'];
+const CLICK_TARGETS = CLICK_ATTRS.map(name => `[data-${name}]`).join(',');
 async function onClick(event) {
-  const t = event.target.closest('[data-mp-view],[data-mp-challenge],[data-mp-profile],[data-mp-fr-send],[data-mp-fr-accept],[data-mp-fr-decline],[data-mp-fr-remove],[data-mp-fr-cancel],[data-mp-ch-accept],[data-mp-ch-decline],[data-mp-ch-cancel],[data-mp-new],[data-mp-open],[data-mp-set],[data-mp-priority],[data-mp-staff],[data-mp-avatar],[data-mp-create],[data-mp-step],[data-mp-tab],[data-mp-add],[data-mp-del],[data-mp-respond],[data-mp-court],[data-mp-confirm],[data-mp-reform],[data-mp-start],[data-mp-abandon],[data-mp-invite],[data-mp-copy],[data-mp-keep-waiting],[data-mp-to-ai],[data-mp-join-open],[data-mp-ext],[data-mp-deal],[data-mp-revoke],[data-mp-deal-send],[data-mp-chart],[data-mp-week],[data-mp-rematch],[data-mp-dealfilter]');
+  const t = event.target.closest(CLICK_TARGETS);
   if (!t) return;
   const d = t.dataset; const m = S.match;
   if (d.mpChart) { S.chart.mode = d.mpChart; draw(); return; }
@@ -520,7 +548,7 @@ async function onClick(event) {
   if (d.mpFrAccept) return social('/friends/respond', { username: d.mpFrAccept, accept: true });
   if (d.mpFrDecline) return social('/friends/respond', { username: d.mpFrDecline, accept: false });
   if (d.mpFrCancel) return social('/friends/cancel', { username: d.mpFrCancel });
-  if (d.mpFrRemove) { if (!confirm(`Rimuovere ${d.mpFrRemove} dagli amici? Le sfide in attesa tra voi vengono annullate.`)) return; return social('/friends/remove', { username: d.mpFrRemove }); }
+  if (d.mpFrRemove) { if (!await confirmAction(t, { kicker: 'AMICI', title: `Rimuovere ${d.mpFrRemove} dagli amici?`, body: 'Le sfide in attesa tra voi vengono annullate. Potrete sempre inviare una nuova richiesta.', confirmLabel: 'Rimuovi amico', tone: 'danger' })) return; return social('/friends/remove', { username: d.mpFrRemove }); }
   if (d.mpChAccept) return guarded('rules', async () => { await loadRules(); S.form = newForm(); S.form.opponent = 'join'; S.step = 0; S.pendingChallenge = d.mpChAccept; S.pendingJoin = null; S.view = 'setup'; });
   if (d.mpChDecline) return social(`/challenges/${d.mpChDecline}/respond`, { accept: false });
   if (d.mpChCancel) return social(`/challenges/${d.mpChCancel}/cancel`, {});
@@ -543,7 +571,7 @@ async function onClick(event) {
   if (d.mpReform !== undefined) return mutatePlan(p => { p.reform = !p.reform; });
   if (d.mpConfirm !== undefined) return guarded('turn', async () => { clearTimeout(saveTimer); const r = await mpCall('POST', `/matches/${m.id}/turn/confirm`, { week: m.week, decisions: S.plan }, { key: `turn-${m.id}-${m.week}` }); S.plan = null; adopt(r.match); S.notice = ''; });
   if (d.mpStart) return guarded('start', async () => { adopt((await mpCall('POST', `/matches/${d.mpStart}/confirm-start`, {})).match); });
-  if (d.mpAbandon) { if (!confirm('Vuoi davvero lasciare questa partita? Se è in corso, la perdi.')) return; return guarded('abandon', async () => { adopt((await mpCall('POST', `/matches/${d.mpAbandon}/abandon`, {})).match); }); }
+  if (d.mpAbandon) { if (!await confirmAction(t, { kicker: 'PARTITA', title: 'Lasciare questa partita?', body: 'Se la partita è in corso la perdi, e l’avversario vince a tavolino. La scelta non si può annullare.', confirmLabel: 'Lascia la partita', tone: 'danger' })) return; return guarded('abandon', async () => { adopt((await mpCall('POST', `/matches/${d.mpAbandon}/abandon`, {})).match); }); }
   if (d.mpInvite !== undefined) return guarded('invite', async () => { const r = await mpCall('POST', `/matches/${m.id}/invite`, {}); (S.codeInfo ??= {})[m.id] = r; });
   if (d.mpCopy) { try { await navigator.clipboard.writeText(d.mpCopy); S.notice = 'Copiato negli appunti.'; } catch { S.notice = 'Copia non riuscita: selezionalo e copialo a mano.'; } draw(); setTimeout(() => { S.notice = ''; draw(); }, 2500); return; }
   if (d.mpKeepWaiting) { S.waitChoice[d.mpKeepWaiting] = 'wait'; const store = JSON.parse(localStorage.getItem('politicando.mp.wait') || '{}'); store[d.mpKeepWaiting] = 99999; localStorage.setItem('politicando.mp.wait', JSON.stringify(store)); draw(); return; }
@@ -551,7 +579,7 @@ async function onClick(event) {
   if (d.mpJoinOpen) { await guarded('rules', loadRules); S.form = newForm(); S.pendingJoin = d.mpJoinOpen; S.view = 'joinsetup'; return openJoinSetup(); }
   if (d.mpExt) return guarded('ext', async () => { adopt((await mpCall('POST', `/matches/${m.id}/extension`, { action: d.mpExt })).match); });
   if (d.mpDeal) return guarded('deal', async () => { const D = S.deal; const counter = d.act === 'controproposta' ? { type: D.type, terms: dealTerms() } : undefined; adopt((await mpCall('POST', `/matches/${m.id}/negotiations/${d.mpDeal}`, { action: d.act, counter })).match); });
-  if (d.mpRevoke) { if (!confirm('Ritirare il sostegno costa reputazione e capitale politico. Procedere?')) return; return guarded('deal', async () => { adopt((await mpCall('POST', `/matches/${m.id}/deals/${d.mpRevoke}/revoke`, {})).match); }); }
+  if (d.mpRevoke) { if (!await confirmAction(t, { kicker: 'TRATTATIVA', title: 'Ritirare il sostegno?', body: 'Ritirare il sostegno costa reputazione e capitale politico, e l’accordo si scioglie.', confirmLabel: 'Ritira il sostegno', tone: 'danger' })) return; return guarded('deal', async () => { adopt((await mpCall('POST', `/matches/${m.id}/deals/${d.mpRevoke}/revoke`, {})).match); }); }
   if (d.mpDealSend !== undefined) return guarded('deal', async () => { adopt((await mpCall('POST', `/matches/${m.id}/negotiations`, { type: S.deal.type, terms: dealTerms() })).match); S.notice = 'Proposta inviata.'; setTimeout(() => { S.notice = ''; draw(); }, 2500); });
 }
 const dealTerms = () => { const D = S.deal; return { weeks: D.weeks, give: D.give, take: D.take, reform: D.reform || S.match?.game?.objective?.reform?.id || S.rules.reforms[0].id, payment: Number(D.payment) || 0 }; };
@@ -613,7 +641,7 @@ class PoliticandoMultiplayer extends HTMLElement {
   connectedCallback() {
     hosts.add(this); this.classList.add('mp-host');
     this.addEventListener('click', onClick); this.addEventListener('input', onInput); this.addEventListener('change', onInput); this.addEventListener('submit', onSubmit); this.addEventListener('toggle', onToggle, true); this.addEventListener('pointermove', onPointer); this.addEventListener('click', onPointer);
-    this.__html = null; draw(); poll(); if (!S.rules || S.status === undefined) boot(); else if (mpSignedIn() && S.status === 'on' && Date.now() - S.listAt > 5000) refreshLists().then(draw).catch(() => {});
+    this.__html = null; draw(); poll(); if (!S.rules || S.status === undefined) boot(); else if (mpSignedIn() && S.status === 'on' && Date.now() - S.listAt > 5000) refreshLists().then(() => { draw(); return applyPendingRoute(); }).catch(() => {}); else applyPendingRoute();
     const link = new URLSearchParams(location.search).get('multiplayer'); if (link && !S.joinCode) { S.joinCode = link.toUpperCase(); draw(); }
   }
   disconnectedCallback() { hosts.delete(this); this.removeEventListener('click', onClick); this.removeEventListener('input', onInput); this.removeEventListener('change', onInput); this.removeEventListener('submit', onSubmit); this.removeEventListener('toggle', onToggle, true); this.removeEventListener('pointermove', onPointer); this.removeEventListener('click', onPointer); if (!hosts.size) { clearInterval(timer); clearInterval(tick); } }

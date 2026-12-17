@@ -50,11 +50,14 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.notEqual(cam1, cam2, 'La telecamera segue il personaggio.');
   // pause freezes, resume restarts
   await click('[data-stage-pause]'); const p1 = await rect(player); await pause(500); const p2 = await rect(player);
+  const stats = () => evaluate(`import('/src/ui/stage-player.js?v=${version}').then(m => m.stageStats())`);
+  { const paused = await stats(); assert.equal(paused.paused, true, 'In pausa lo stato della scena lo dice.'); assert.equal(paused.ambientRunning, 0, 'In pausa anche le animazioni di sfondo (telecamera) sono ferme.'); assert.equal(await evaluate(`document.querySelector('.scene')?.classList.contains('is-stage-paused')`), true, 'In pausa la scena ferma anche le animazioni CSS (respiro, luci, folla).'); }
   assert.ok(Math.abs(p1.x - p2.x) < 1.5 && Math.abs(p1.y - p2.y) < 1.5, 'In pausa il personaggio sta fermo.');
   await click('[data-stage-pause]'); await pause(500); const p3 = await rect(player);
   assert.ok(Math.abs(p3.x - p2.x) > 1 || Math.abs(p3.y - p2.y) > 1, 'Alla ripresa riprende a camminare.');
   // skip → the final pose at once, no running transition left
   await click('[data-stage-skip]'); await pause(300);
+  { const done = await stats(); assert.equal(done.paused, false, 'Salta: la scena non resta in pausa.'); assert.equal(done.timers, 0, 'Salta: nessun timer della scena resta in sospeso.'); assert.equal(done.ambientRunning, 0, 'Salta: le animazioni di sfondo finite non girano più.'); assert.equal(await evaluate(`document.querySelector('.scene')?.classList.contains('is-stage-paused')`), false, 'Salta: la pausa CSS è tolta.'); }
   assert.equal(await anims(), 0, 'Salta: nessuna animazione di passaggio rimane.');
   const final = await rect(player);
   assert.ok(final.y < a.y, 'Il giocatore è salito verso il palco (più lontano e più in alto).');

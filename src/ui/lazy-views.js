@@ -2,55 +2,61 @@
 // each page renderer is here a small function with the same name and the same arguments as the real one; the first time it is called the module is imported in the background and the page shows a
 // short «loading» block, then the page is drawn again with the real renderer. When a career is opened the modules are fetched in the background (`prefetchViews`), so that the first visit to a page
 // is almost always instant, and the pages seen are in the cache for when the network is missing. Nothing here decides anything: it only delays the code, never the data.
-import { HEMICYCLE_DEFAULTS } from './hemicycle-defaults.js?v=20261216-4';
-import { ARCHIVE_COLLECTIONS } from './archive-collections.js?v=20261216-4';
+import { HEMICYCLE_DEFAULTS } from './hemicycle-defaults.js?v=20261217-5';
+import { ARCHIVE_COLLECTIONS } from './archive-collections.js?v=20261217-5';
 
 export { HEMICYCLE_DEFAULTS, ARCHIVE_COLLECTIONS };
 
 const LOADERS = {
-  'admin-panel': () => import('./admin-panel.js?v=20261216-4'),
-  'agenda-page': () => import('./agenda-page.js?v=20261216-4'),
-  'archive-hub': () => import('./archive-hub.js?v=20261216-4'),
-  'diplomacy-view': () => import('./diplomacy-view.js?v=20261216-4'),
-  'initiative-mode': () => import('./initiative-mode.js?v=20261216-4'),
-  'referendum-mode': () => import('./referendum-mode.js?v=20261216-4'),
-  'territory-page': () => import('./territory-page.js?v=20261216-4'),
-  'election-night': () => import('./election-night.js?v=20261216-4'),
-  'elections-hub': () => import('./elections-hub.js?v=20261216-4'),
-  'hemicycle-view': () => import('./hemicycle-view.js?v=20261216-4'),
-  'members-view': () => import('./members-view.js?v=20261216-4'),
-  'parliament-mode': () => import('./parliament-mode.js?v=20261216-4'),
-  'party-page': () => import('./party-page.js?v=20261216-4'),
-  'scene-view': () => import('./scene-view.js?v=20261216-4'),
-  'career-page': () => import('./career-page.js?v=20261216-4'),
-  'observatory-view': () => import('./observatory-view.js?v=20261216-4'),
-  'presidency-view': () => import('./presidency-view.js?v=20261216-4'),
-  'real-laws': () => import('./real-laws.js?v=20261216-4'),
-  'game-mode': () => import('./game-mode.js?v=20261216-4'),
-  'finance-mode': () => import('./finance-mode.js?v=20261216-4'),
-  'society-mode': () => import('./society-mode.js?v=20261216-4'),
-  'organization-mode': () => import('./organization-mode.js?v=20261216-4'),
-  'local-mode': () => import('./local-mode.js?v=20261216-4'),
-  'local-life-view': () => import('./local-life-view.js?v=20261216-4'),
-  'party-archive': () => import('./party-archive.js?v=20261216-4'),
-  'politician-archive': () => import('./politician-archive.js?v=20261216-4'),
-  'polls-mode': () => import('./polls-mode.js?v=20261216-4'),
-  'career-wizard': () => import('./career-wizard.js?v=20261216-4'),
-  'rewards-page': () => import('./rewards-page.js?v=20261216-4'),
-  'civic-view': () => import('./civic-view.js?v=20261216-4'),
-  'country-scene-view': () => import('./country-scene-view.js?v=20261216-4'),
-  'floor-view': () => import('./floor-view.js?v=20261216-4'),
-  'lab-view': () => import('./lab-view.js?v=20261216-4'),
-  'logo-editor-view': () => import('./logo-editor-view.js?v=20261216-4'),
-  'news-view': () => import('./news-view.js?v=20261216-4'),
-  'people-view': () => import('./people-view.js?v=20261216-4'),
-  'plan-view': () => import('./plan-view.js?v=20261216-4'),
-  'policy-mode': () => import('./policy-mode.js?v=20261216-4'),
-  'regime-view': () => import('./regime-view.js?v=20261216-4'),
-  'regime-people-view': () => import('./regime-people-view.js?v=20261216-4'),
-  'weekly-paper': () => import('./weekly-paper.js?v=20261216-4'),
+  'action-first': () => import('./action-first.js?v=20261217-5'),
+  'chart-kit': () => import('./chart-kit.js?v=20261217-5'),
+  'admin-panel': () => import('./admin-panel.js?v=20261217-5'),
+  'agenda-page': () => import('./agenda-page.js?v=20261217-5'),
+  'archive-hub': () => import('./archive-hub.js?v=20261217-5'),
+  'diplomacy-view': () => import('./diplomacy-view.js?v=20261217-5'),
+  'initiative-mode': () => import('./initiative-mode.js?v=20261217-5'),
+  'referendum-mode': () => import('./referendum-mode.js?v=20261217-5'),
+  'territory-page': () => import('./territory-page.js?v=20261217-5'),
+  'election-night': () => import('./election-night.js?v=20261217-5'),
+  'elections-hub': () => import('./elections-hub.js?v=20261217-5'),
+  'hemicycle-view': () => import('./hemicycle-view.js?v=20261217-5'),
+  'members-view': () => import('./members-view.js?v=20261217-5'),
+  'parliament-mode': () => import('./parliament-mode.js?v=20261217-5'),
+  'party-page': () => import('./party-page.js?v=20261217-5'),
+  'scene-view': () => import('./scene-view.js?v=20261217-5'),
+  'career-page': () => import('./career-page.js?v=20261217-5'),
+  'observatory-view': () => import('./observatory-view.js?v=20261217-5'),
+  'presidency-view': () => import('./presidency-view.js?v=20261217-5'),
+  'real-laws': () => import('./real-laws.js?v=20261217-5'),
+  'game-mode': () => import('./game-mode.js?v=20261217-5'),
+  'finance-mode': () => import('./finance-mode.js?v=20261217-5'),
+  'society-mode': () => import('./society-mode.js?v=20261217-5'),
+  'organization-mode': () => import('./organization-mode.js?v=20261217-5'),
+  'local-mode': () => import('./local-mode.js?v=20261217-5'),
+  'local-life-view': () => import('./local-life-view.js?v=20261217-5'),
+  'party-archive': () => import('./party-archive.js?v=20261217-5'),
+  'politician-archive': () => import('./politician-archive.js?v=20261217-5'),
+  'polls-mode': () => import('./polls-mode.js?v=20261217-5'),
+  'career-wizard': () => import('./career-wizard.js?v=20261217-5'),
+  'rewards-page': () => import('./rewards-page.js?v=20261217-5'),
+  'civic-view': () => import('./civic-view.js?v=20261217-5'),
+  'country-scene-view': () => import('./country-scene-view.js?v=20261217-5'),
+  'floor-view': () => import('./floor-view.js?v=20261217-5'),
+  'lab-view': () => import('./lab-view.js?v=20261217-5'),
+  'logo-editor-view': () => import('./logo-editor-view.js?v=20261217-5'),
+  'news-view': () => import('./news-view.js?v=20261217-5'),
+  'people-view': () => import('./people-view.js?v=20261217-5'),
+  'plan-view': () => import('./plan-view.js?v=20261217-5'),
+  'policy-mode': () => import('./policy-mode.js?v=20261217-5'),
+  'regime-view': () => import('./regime-view.js?v=20261217-5'),
+  'regime-people-view': () => import('./regime-people-view.js?v=20261217-5'),
+  'weekly-paper': () => import('./weekly-paper.js?v=20261217-5'),
   // the manual of «Come giocare» (data/guide-manual.js): text only, needed when the guide is opened
-  'guide-manual': () => import('../data/guide-manual.js?v=20261216-4')
+  'tutorial': () => import('./tutorial.js?v=20261217-5'),
+  'hall-view': () => import('./hall-view.js?v=20261217-5'),
+  'logo-catalog': () => import('./logo-catalog.js?v=20261217-5'),
+  'illustrations': () => import('./illustrations.js?v=20261217-5'),
+  'guide-manual': () => import('../data/guide-manual.js?v=20261217-5')
 };
 const modules = new Map();
 const pending = new Map();
@@ -92,6 +98,10 @@ const html = (name, fn, fallback = LOADING_HTML) => (...args) => {
 // A helper that is not HTML (it can only be called once the page that uses it has been drawn): the real one when the module is here, otherwise nothing.
 const sync = (name, fn, fallback = null) => (...args) => { const module = modules.get(name); return module ? module[fn](...args) : fallback; };
 
+// the command bar under the hero of the eight main pages: drawn as soon as its module is here (nothing is shown in its place until then)
+export const renderActionFirst = html('action-first', 'renderActionFirst', '');
+// the radar of the profile of a politician (ui/chart-kit.js): drawn when its module is here
+export const radar = html('chart-kit', 'radar', '');
 export const renderAdminPanel = html('admin-panel', 'renderAdminPanel');
 export const renderAgendaPage = html('agenda-page', 'renderAgendaPage');
 export const renderArchiveBody = html('archive-hub', 'renderArchiveBody');
@@ -116,6 +126,9 @@ export const renderCareerWizard = html('career-wizard', 'renderCareerWizard');
 export const wizardLogoPreview = sync('career-wizard', 'wizardLogoPreview', null);
 export const pollScenarioOf = sync('career-wizard', 'pollScenarioOf', null);
 export const removePartyCriterion = sync('career-wizard', 'removePartyCriterion', null);
+// the path of the steps of a career (core/wizard-path.js, imported by the wizard module): only asked while the wizard is on screen, so its module is here
+export const wizardStepsOf = (...args) => modules.get('career-wizard')?.wizardStepsOf?.(...args) ?? [];
+export const altCareerDefaults = sync('career-wizard', 'altCareerDefaults', null);
 export const togglePartyOrientation = sync('career-wizard', 'togglePartyOrientation', null);
 export const chosenPlace = sync('career-wizard', 'chosenPlace', null);
 export const PROFESSIONS = () => modules.get('career-wizard')?.PROFESSIONS ?? [];
@@ -157,6 +170,17 @@ export const renderPlanTray = html('plan-view', 'renderPlanTray', '');
 export const renderRegimePage = html('regime-view', 'renderRegimePage');
 export const renderRegimePeople = html('regime-people-view', 'renderRegimePeople');
 export const renderRegimeInstitution = html('regime-people-view', 'renderRegimeInstitution');
+// The tutorial (its card, its steps and its invitation), the hall of fame, the catalogue of the logos and the illustrations of the menu: needed only once the page that shows them is open.
+// The helpers that work on a tutorial already on screen answer nothing until the module is here (it is, once its card has been drawn).
+export const renderTutorialCard = html('tutorial', 'renderTutorialCard', '');
+export const renderTutorialInvite = html('tutorial', 'renderTutorialInvite', '');
+export const tutorialAction = sync('tutorial', 'tutorialAction', null);
+export const tutorialState = sync('tutorial', 'tutorialState', { status: 'off', step: 0 });
+export const tutorialStepsOf = (...args) => modules.get('tutorial')?.tutorialStepsOf?.(...args) ?? [];
+export const tutorialContext = sync('tutorial', 'tutorialContext', null);
+export const hallView = html('hall-view', 'hallView', '');
+export const renderLogoCatalog = html('logo-catalog', 'renderLogoCatalog');
+export const illustration = html('illustrations', 'illustration', '');
 export const renderWeeklyPaper = html('weekly-paper', 'renderWeeklyPaper', '');
 export const accordWarning = syncOr('policy-mode', 'accordWarning', () => '');
 export const budgetPreview = syncOr('policy-mode', 'budgetPreview', () => '');
@@ -189,7 +213,7 @@ export const pendingProtest = sync('local-life-view', 'pendingProtest', null);
 
 // Fetches every page in the background (when a career is opened), all together, the pages most likely to be asked first leading: the first visit to a page is then almost always instant, and the
 // modules are in the cache of the browser and of the service worker for when the network is missing.
-const ORDER = ['game-mode', 'elections-hub', 'parliament-mode', 'party-page', 'career-page', 'agenda-page', 'observatory-view', 'hemicycle-view', 'scene-view', 'election-night', 'finance-mode', 'society-mode', 'organization-mode', 'local-mode', 'local-life-view', 'diplomacy-view', 'initiative-mode', 'referendum-mode', 'presidency-view', 'archive-hub', 'members-view', 'real-laws', 'admin-panel', 'polls-mode', 'rewards-page', 'party-archive', 'politician-archive', 'career-wizard', 'civic-view', 'people-view', 'regime-view', 'regime-people-view', 'plan-view', 'news-view', 'policy-mode', 'lab-view', 'country-scene-view', 'logo-editor-view', 'floor-view', 'weekly-paper'];
+const ORDER = ['game-mode', 'tutorial', 'elections-hub', 'parliament-mode', 'party-page', 'career-page', 'agenda-page', 'observatory-view', 'hemicycle-view', 'scene-view', 'election-night', 'finance-mode', 'society-mode', 'organization-mode', 'local-mode', 'local-life-view', 'diplomacy-view', 'initiative-mode', 'referendum-mode', 'presidency-view', 'archive-hub', 'members-view', 'real-laws', 'admin-panel', 'polls-mode', 'rewards-page', 'party-archive', 'politician-archive', 'career-wizard', 'civic-view', 'people-view', 'regime-view', 'regime-people-view', 'plan-view', 'news-view', 'policy-mode', 'lab-view', 'country-scene-view', 'logo-editor-view', 'floor-view', 'weekly-paper'];
 let prefetching = null;
 export function prefetchViews() {
   if (prefetching) return prefetching;

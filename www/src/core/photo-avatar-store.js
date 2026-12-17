@@ -29,3 +29,6 @@ export function removePhotoAvatar(playerId, storage = globalThis.localStorage) {
   delete all[String(playerId)];
   write(storage, all);
 }
+// «Elimina tutti i salvataggi» (Impostazioni → Zona pericolosa): the photos of the avatars belong to no save, they live only on this device; the player chooses, in the confirmation, whether they go too.
+export function removeAllPhotoAvatars(storage = globalThis.localStorage) { try { storage?.removeItem(PHOTO_AVATAR_KEY); return true; } catch { return false; } }
+export const hasPhotoAvatars = (storage = globalThis.localStorage) => Object.keys(read(storage)).length > 0;

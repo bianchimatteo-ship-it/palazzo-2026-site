@@ -70,6 +70,16 @@ try {
     await measure('amici-posta-sfida');
     await click(`[data-mp-ch-decline="${ch.data.challengeId}"]`); await pause(1200);
     ok(!/ti sfida/.test(await text()), 'rifiutata: esce dalla posta');
+    // a tap on a notification: the route kept by the app leads to the right page of the Multiplayer (here the friends), once, and an unknown route does nothing
+    await click('[data-mp-view="home"]'); await pause(300);
+    await evaluate(`sessionStorage.setItem('politicando.push.route.v1', 'multiplayer:friends'); true`);
+    await goto(); await pause(1500); await click('.menu-multiplayer[data-menu="multiplayer"]'); await pause(2000);
+    ok(await evaluate(`Boolean(document.querySelector('.mp-friends'))`), 'dalla notifica: si apre la pagina degli amici');
+    ok(await evaluate(`sessionStorage.getItem('politicando.push.route.v1') === null`), 'dalla notifica: la rotta è consumata una volta sola');
+    await click('[data-mp-view="home"]'); await pause(300);
+    await evaluate(`sessionStorage.setItem('politicando.push.route.v1', 'multiplayer:match:0000000000000000'); true`);
+    await goto(); await pause(1500); await click('.menu-multiplayer[data-menu="multiplayer"]'); await pause(2200);
+    ok(/non è più disponibile/.test(await text()), 'dalla notifica: una partita che non esiste dà un messaggio chiaro e non resta bloccata');
     ok(errors.length === 0, `nessun errore JavaScript (${errors.slice(0, 2).join(' | ')})`);
   }, { serverPort: port, language: 'it' });
 } finally { server.kill('SIGKILL'); }

@@ -407,7 +407,21 @@ export const GUIDE_FUNCTIONS = Object.freeze([
     effects: "Ripristinare una versione precedente è sempre possibile dal menu di carica.",
     risks: "Il salvataggio locale resta solo su questo dispositivo: senza account, perdere il dispositivo o cancellare i dati dell’app perde la partita. Online non entrano mai fotografie.",
     mistakes: "Giocare su due dispositivi senza sincronizzare: carica sempre l’ultima versione online prima di continuare.",
-    example: "Cambi dispositivo: accedi, carichi l’ultima versione online e continui." }
+    example: "Cambi dispositivo: accedi, carichi l’ultima versione online e continui." },
+  { id: "notifiche-push",
+    title: "Notifiche push sul telefono",
+    icon: "news",
+    page: "impostazioni",
+    keywords: "notifiche push telefono avvisi amici sfide turni scadenze permesso multiplayer",
+    where: "Impostazioni › Notifiche push sul telefono (solo nell’app installata su Android e iPhone).",
+    how: "Le notifiche push arrivano sul telefono anche a gioco chiuso e riguardano solo ciò che ti tocca: richieste di amicizia, sfide, turno confermato dall’avversario, turno risolto, scadenze e risultati delle partite Multiplayer. Sono diverse dai messaggi nel gioco, che compaiono solo mentre giochi.",
+    use: "1) Accedi con il tuo account. 2) In Impostazioni apri «Notifiche push sul telefono» e premi «Attiva le notifiche»: solo allora il telefono ti chiede il permesso. 3) Scegli le categorie che vuoi ricevere. 4) Con «Invia una notifica di prova» controlli che arrivino. Toccando una notifica si apre la pagina giusta.",
+    needs: "Un account e l’app installata (sul sito non ci sono notifiche push).",
+    costs: "Niente.",
+    effects: "Ricevi un avviso quando un amico o un avversario aspetta una tua mossa, anche se il gioco è chiuso. Puoi spegnere tutto o solo una categoria in qualsiasi momento.",
+    risks: "Se neghi il permesso del telefono le notifiche restano spente: per riceverle devi consentirle dalle impostazioni di sistema. Uscendo dall’account o eliminandolo, il telefono smette di riceverle e il suo codice viene cancellato.",
+    mistakes: "Aspettarsi notifiche senza averle attivate: il gioco non chiede mai il permesso al primo avvio, va acceso da Impostazioni. Dimenticare che ogni telefono si attiva da solo.",
+    example: "Un amico ti sfida mentre il gioco è chiuso: arriva la notifica, la tocchi e si apre la sfida in Multiplayer." }
 ]);
 
 // The guided scenarios: each is a goal with the steps to follow in the game, each step with the page it happens on.

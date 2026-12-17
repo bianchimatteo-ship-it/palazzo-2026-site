@@ -1,9 +1,10 @@
 // The full editor of the avatar from the Profile («Modifica avatar»): the SAME editor of the career creator (ui/career-wizard.js avatarEditor: face and traits, hair, beard, jackets, trousers, shoes, sash and
 // accessories, watches and bracelets, earrings, piercings, proportions) in a dialog, with the whole figure updating at every choice. The pieces the player does not own are shown locked and lead to the shop (they
 // are never applied); the face follows the gender of the character. The photo stays an ALTERNATIVE: a button opens the photo editor on the current choices. Loaded only when the dialog is opened.
-import { avatarEditor } from './career-wizard.js?v=20261216-4';
-import { avatarFullSvg } from './stage-art.js?v=20261216-4';
-import { avatarForGender, normalizeAvatar, randomAvatar, SHAPE_LIMIT } from '../core/avatar.js?v=20261216-4';
+import { avatarEditor } from './career-wizard.js?v=20261217-5';
+import { trapFocus } from './focus-trap.js?v=20261217-5';
+import { avatarFullSvg } from './stage-art.js?v=20261217-5';
+import { avatarForGender, normalizeAvatar, randomAvatar, SHAPE_LIMIT } from '../core/avatar.js?v=20261217-5';
 
 // Resolves with { avatar } (saved), { photo: avatar } (the player asks for the photo editor), { shop: tab } or null (cancelled).
 export function openAvatarEditorDialog({ avatar, gender = null, doc = globalThis.document } = {}) {
@@ -15,9 +16,8 @@ export function openAvatarEditorDialog({ avatar, gender = null, doc = globalThis
     const body = () => avatarEditor({ avatar: current, gender }, null);
     const draw = () => { const scroll = root.querySelector('.avatar-dialog-body')?.scrollTop ?? 0; root.querySelector('.avatar-dialog-body').innerHTML = body(); root.querySelector('.avatar-dialog-body').scrollTop = scroll; };
     root.innerHTML = `<div class="avatar-dialog-sheet"><header><h2>Modifica avatar</h2><button type="button" class="ghost-button" data-avatar-dialog-close aria-label="Chiudi senza salvare">×</button></header><div class="avatar-dialog-body">${body()}</div><footer><button type="button" class="ghost-button" data-avatar-dialog-close>Annulla</button><button type="button" class="primary-button" data-avatar-dialog-save>Salva avatar</button></footer></div>`;
-    const finish = value => { root.remove(); doc.removeEventListener('keydown', onKey, true); resolve(value); };
-    const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); finish(null); } };
-    doc.addEventListener('keydown', onKey, true);
+    let release = () => {};
+    const finish = value => { root.remove(); release(); resolve(value); };
     root.addEventListener('click', event => {
       const t = event.target;
       if (t === root || t.closest('[data-avatar-dialog-close]')) return finish(null);
@@ -38,6 +38,7 @@ export function openAvatarEditorDialog({ avatar, gender = null, doc = globalThis
       const reset = root.querySelector('[data-avatar-shape-reset]'); if (reset) reset.disabled = !current.shape;
     });
     doc.body.append(root);
-    root.querySelector('[data-avatar-dialog-save]')?.focus({ preventScroll: true });
+    // focus inside (on «Salva avatar»), Tab kept inside, Escape = cancel, the page behind inert, focus back to «Modifica avatar» when it closes
+    release = trapFocus(root, { onEscape: () => finish(null), initial: '[data-avatar-dialog-save]', doc });
   });
 }

@@ -355,3 +355,6 @@ html[data-scene-motion="full"] .st-actor.is-speaking:not([data-gesture="riposo"]
 @keyframes st-counter { from { rotate: 0deg; } to { rotate: 4deg; } }
 html[data-scene-motion="reduced"] .st-actor .st-arm, html[data-scene-motion="reduced"] .st-actor .st-fore { animation: none; }
 @media (prefers-reduced-motion: reduce) { .st-actor .st-arm, .st-actor .st-fore, .st-actor .st-body { animation: none !important; } }
+
+/* Pause of the stage (ui/stage-player.js): everything that moves in the picture stands still, the CSS animations of the characters, the crowd and the lights included. */
+.scene.is-stage-paused *, .scene.is-stage-paused *::before, .scene.is-stage-paused *::after { animation-play-state: paused !important; }

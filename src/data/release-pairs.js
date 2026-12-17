@@ -1,12 +1,12 @@
 // English phrase-book pairs of the last release pass (data/i18n/en-ui-8.js reads `ALL_PAIRS`): the guided programme editor, the days of the Quirinale and the rule on the parties, the government room, the live
 // votes of the assemblies, the party headquarters, the TV name plates and the tutorial. Format as in the phrase-book: [Italian as shown, English]; `#` a number, `{}` a free part.
-import { ALL_PAIRS as GUEST_PAIRS } from './activity-scene-guests.js?v=20261216-4';
-import { DEBATE_PAIRS } from './debate-choices.js?v=20261216-4';
-import { APPROACH_PAIRS } from './activity-scene-approaches.js?v=20261216-4';
-import { ALL_PAIRS as MOVE_PAIRS } from './activity-scene-moves.js?v=20261216-4';
-import { ALL_PAIRS as TOPIC_PAIRS } from './activity-scene-topics.js?v=20261216-4';
-import { MORE_PAIRS as INITIATIVE_MORE_PAIRS } from './initiative-drafts-more.js?v=20261216-4';
-import { LAW_TERM_PAIRS } from './law-terms.js?v=20261216-4';
+import { ALL_PAIRS as GUEST_PAIRS } from './activity-scene-guests.js?v=20261217-5';
+import { DEBATE_PAIRS } from './debate-choices.js?v=20261217-5';
+import { APPROACH_PAIRS } from './activity-scene-approaches.js?v=20261217-5';
+import { ALL_PAIRS as MOVE_PAIRS } from './activity-scene-moves.js?v=20261217-5';
+import { ALL_PAIRS as TOPIC_PAIRS } from './activity-scene-topics.js?v=20261217-5';
+import { MORE_PAIRS as INITIATIVE_MORE_PAIRS } from './initiative-drafts-more.js?v=20261217-5';
+import { LAW_TERM_PAIRS } from './law-terms.js?v=20261217-5';
 export const ALL_PAIRS = [
   ...INITIATIVE_MORE_PAIRS,
   ...GUEST_PAIRS,
@@ -3706,4 +3706,16 @@ export const ALL_PAIRS = [
   ["#) Apri Informazione › Notizie e scegli la testata o il tema. #) A inizio settimana leggi il popup che riassume le notizie. #) Per spegnere il popup o regolare le notifiche vai in Impostazioni.", "#) Open Information › News and choose the paper or the topic. #) At the start of the week read the popup that sums up the news. #) To turn the popup off or adjust notifications go to Settings."],
   ["Prima deliberazione ({}): Camera #% · Senato #% (due terzi)", "First deliberation ({1}): Chamber {2}% · Senate {3}% (two thirds)"],
   ["Prima deliberazione ({}): Camera #% (due terzi) · Senato #% (due terzi)", "First deliberation ({1}): Chamber {2}% (two thirds) · Senate {3}% (two thirds)"],
+  // Guide: phone push notifications (data/guide-manual.js)
+  ["Notifiche push sul telefono", "Phone push notifications"],
+  ["notifiche push telefono avvisi amici sfide turni scadenze permesso multiplayer", "notifications push phone alerts friends challenges turns deadlines permission multiplayer"],
+  ["Impostazioni › Notifiche push sul telefono (solo nell’app installata su Android e iPhone).", "Settings › Phone push notifications (only in the app installed on Android and iPhone)."],
+  ["Le notifiche push arrivano sul telefono anche a gioco chiuso e riguardano solo ciò che ti tocca: richieste di amicizia, sfide, turno confermato dall’avversario, turno risolto, scadenze e risultati delle partite Multiplayer. Sono diverse dai messaggi nel gioco, che compaiono solo mentre giochi.", "Push notifications reach your phone even when the game is closed and concern only what is up to you: friend requests, challenges, turn confirmed by the opponent, turn resolved, deadlines and results of Multiplayer matches. They differ from the in-game messages, which appear only while you play."],
+  ["1) Accedi con il tuo account. 2) In Impostazioni apri «Notifiche push sul telefono» e premi «Attiva le notifiche»: solo allora il telefono ti chiede il permesso. 3) Scegli le categorie che vuoi ricevere. 4) Con «Invia una notifica di prova» controlli che arrivino. Toccando una notifica si apre la pagina giusta.", "1) Sign in with your account. 2) In Settings open «Phone push notifications» and press «Turn on notifications»: only then does the phone ask for permission. 3) Choose the categories you want to receive. 4) With «Send a test notification» you check that they arrive. Tapping a notification opens the right page."],
+  ["Un account e l’app installata (sul sito non ci sono notifiche push).", "An account and the installed app (the website has no push notifications)."],
+  ["Ricevi un avviso quando un amico o un avversario aspetta una tua mossa, anche se il gioco è chiuso. Puoi spegnere tutto o solo una categoria in qualsiasi momento.", "You get an alert when a friend or an opponent is waiting for your move, even if the game is closed. You can switch everything off, or just one category, at any time."],
+  ["Se neghi il permesso del telefono le notifiche restano spente: per riceverle devi consentirle dalle impostazioni di sistema. Uscendo dall’account o eliminandolo, il telefono smette di riceverle e il suo codice viene cancellato.", "If you deny the phone permission the notifications stay off: to receive them you must allow them in the system settings. When you sign out or delete the account, the phone stops receiving them and its code is deleted."],
+  ["Aspettarsi notifiche senza averle attivate: il gioco non chiede mai il permesso al primo avvio, va acceso da Impostazioni. Dimenticare che ogni telefono si attiva da solo.", "Expecting notifications without turning them on: the game never asks for permission at first start, it is switched on from Settings. Forgetting that each phone is turned on by itself."],
+  ["Un amico ti sfida mentre il gioco è chiuso: arriva la notifica, la tocchi e si apre la sfida in Multiplayer.", "A friend challenges you while the game is closed: the notification arrives, you tap it and the challenge opens in Multiplayer."],
+  ["#) Accedi con il tuo account. #) In Impostazioni apri «Notifiche push sul telefono» e premi «Attiva le notifiche»: solo allora il telefono ti chiede il permesso. #) Scegli le categorie che vuoi ricevere. #) Con «Invia una notifica di prova» controlli che arrivino. Toccando una notifica si apre la pagina giusta.", "#) Sign in with your account. #) In Settings open «Phone push notifications» and press «Turn on notifications»: only then does the phone ask for permission. #) Choose the categories you want to receive. #) With «Send a test notification» you check that they arrive. Tapping a notification opens the right page."],
 ];

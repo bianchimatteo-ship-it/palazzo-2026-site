@@ -11,6 +11,8 @@ export const SETTINGS_SCHEMA = Object.freeze({
   xmasSnow: { label: 'Neve natalizia', options: [['on', 'Attiva'], ['off', 'Disattivata']], default: 'on', hint: { on: 'La neve cade piano dietro i contenuti.', off: 'Niente neve; luci e decorazioni natalizie restano.' } },
   sound: { label: 'Effetti sonori', options: [['on', 'Attivi'], ['off', 'Disattivati']], default: 'on' },
   volume: { label: 'Volume', options: [['30', 'Basso'], ['60', 'Medio'], ['100', 'Alto']], default: '60' },
+  // A short vibration on the confirmations, the failures and the alerts (only on a phone that can vibrate; off until the player turns it on).
+  haptics: { label: 'Vibrazione', options: [['on', 'Attiva'], ['off', 'Disattivata']], default: 'off', hint: 'Una breve vibrazione per conferme, errori e avvisi, se il telefono la supporta.' },
   // Two independent preferences (never one for both): the motion of the interface (texts, panels, notices, counters, decorative effects) is COMPLETE by default for a NEW player (a player who already used the game and never chose keeps what they had: off — see legacyMotion); the motion of the game scenes (rallies,
   // protests, television, the vote at the polling station, the election night, the Aula and the political scenes) is COMPLETE by default.
   interfaceMotion: { label: 'Animazioni dell’interfaccia', options: [['full', 'Complete'], ['reduced', 'Ridotte'], ['off', 'Disattivate']], default: 'full',

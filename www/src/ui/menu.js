@@ -4,23 +4,19 @@ const NOT_KNOWN = 'Non lo so: nel gioco non trovo una funzione che risponda a qu
 const NOT_KNOWN_EN = 'I do not know: I cannot find a feature in the game that answers this. Try other words (candidacy, alliance, promise, staff, polls, laws, referendum…) or open the manual below.';
 const CLARIFY = 'Non ho capito bene: intendevi una di queste funzioni?', CLARIFY_EN = 'I did not quite get that: did you mean one of these?';
 const AMBIGUOUS = 'La domanda può riguardare due funzioni: ecco entrambe.', AMBIGUOUS_EN = 'The question can be about two features: here are both.';
-import { renderTutorialInvite } from './tutorial.js?v=20261216-4';
-import { pageAvailability } from '../core/mode-matrix.js?v=20261216-4';
-import { activeSeason } from '../core/season.js?v=20261216-4';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261216-4';
-import { guideManual, LOADING_HTML } from './lazy-views.js?v=20261216-4';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261216-4';
-import { formatDate } from '../core/time.js?v=20261216-4';
-import { illustration } from './illustrations.js?v=20261216-4';
-import { glyph } from './visuals.js?v=20261216-4';
-import { avatarSvg } from './avatar-svg.js?v=20261216-4';
-import { identityMark, identityVars } from './party-identity.js?v=20261216-4';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261216-4';
-import { hallView } from './hall-view.js?v=20261216-4';
-import { renderLogoCatalog } from './logo-catalog.js?v=20261216-4';
-import { esc, signed } from './charts.js?v=20261216-4';
-import { renderWeeklyPaper } from './lazy-views.js?v=20261216-4';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261216-4';
+import { pageAvailability } from '../core/mode-matrix.js?v=20261217-5';
+import { activeSeason } from '../core/season.js?v=20261217-5';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261217-5';
+import { guideManual, hallView, illustration, LOADING_HTML, renderLogoCatalog, renderTutorialInvite } from './lazy-views.js?v=20261217-5';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261217-5';
+import { formatDate } from '../core/time.js?v=20261217-5';
+import { glyph } from './visuals.js?v=20261217-5';
+import { avatarSvg } from './avatar-svg.js?v=20261217-5';
+import { identityMark, identityVars } from './party-identity.js?v=20261217-5';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261217-5';
+import { esc, signed } from './charts.js?v=20261217-5';
+import { renderWeeklyPaper } from './lazy-views.js?v=20261217-5';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261217-5';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -342,10 +338,31 @@ export function renderConfirmDialog(pending) {
   </section></div>`;
 }
 
+// ---- Notifiche push del telefono (Impostazioni) ----
+// Two different things, said on the page: the MESSAGES INSIDE THE GAME (the group «Notifiche» above: toasts, weekly report, news popup — they exist only while the game is open) and the PUSH of the phone
+// (this section: the system shows them also when the game is closed). The state comes from src/core/push-client.js through app.js; the token is never shown.
+let pushSnapshotOf = () => null;
+export const setPushSnapshot = provider => { pushSnapshotOf = typeof provider === 'function' ? provider : () => null; };
+const PUSH_INTRO = 'Le notifiche push arrivano sul telefono anche quando il gioco è chiuso, solo per ciò che riguarda te: richieste di amicizia, sfide, turni e risultati delle partite Multiplayer. Non sono promozioni e le puoi spegnere in qualsiasi momento.';
+export function pushSettings(push = pushSnapshotOf()) {
+  const head = `<section class="settings-group" data-settings-group="Notifiche push"><h3>${glyph('alert', 16)} Notifiche push sul telefono</h3>`;
+  const intro = `<p class="parliament-note">${esc(PUSH_INTRO)}</p><p class="parliament-note">I «messaggi nel gioco» del gruppo Notifiche qui sopra sono un’altra cosa: compaiono solo mentre giochi e non usano il telefono.</p>`;
+  if (!push || !push.supported) return `${head}${intro}<p class="setting-hint" role="status" data-push-state="unsupported">Le notifiche push sono disponibili nell’app installata su Android e iPhone. Sul sito vedi soltanto i messaggi nel gioco.</p></section>`;
+  const message = push.message ? `<p class="setting-hint" role="status" data-push-message>${esc(push.message)}</p>` : '';
+  const busy = push.busy ? ' disabled aria-busy="true"' : '';
+  if (!push.signedIn) return `${head}${intro}<p class="setting-hint" role="status" data-push-state="signed-out">Accedi con il tuo account per attivare le notifiche: servono a collegare il telefono ai tuoi amici e alle tue partite.</p><div class="setting-actions"><button class="secondary-button" data-menu="account" data-account-mode="login">Accedi</button></div></section>`;
+  if (push.loaded && !push.available) return `${head}${intro}<p class="setting-hint" role="status" data-push-state="unavailable">Il servizio delle notifiche non è ancora attivo su questo sito: appena lo sarà potrai accenderle da qui.</p>${message}</section>`;
+  if (push.permission === 'denied') return `${head}${intro}<p class="setting-hint" role="status" data-push-state="denied">Le notifiche sono bloccate nelle impostazioni del telefono. Per riceverle apri le impostazioni di sistema, scegli Politicando, poi Notifiche, e consentile; infine torna qui.</p><div class="setting-actions"><button class="secondary-button" data-push-action="refresh"${busy}>Ho cambiato le impostazioni: ricontrolla</button></div>${message}</section>`;
+  if (!push.enabled || push.permission !== 'granted') return `${head}${intro}<p class="setting-hint" role="status" data-push-state="off">Spente su questo telefono. Quando le attivi, il telefono ti chiede il permesso (solo ora, mai prima).</p><div class="setting-actions"><button class="primary-button" data-push-action="enable"${busy}>Attiva le notifiche</button></div>${message}</section>`;
+  const rows = (push.list ?? []).map(item => `<label class="confirm-option" data-push-category="${esc(item.id)}"><input type="checkbox" data-push-category-set="${esc(item.id)}" ${push.categories?.[item.id] === false ? '' : 'checked'}${busy} /> <span><strong>${esc(item.label)}</strong> <small>${esc(item.hint)}</small></span></label>`).join('');
+  return `${head}${intro}<p class="setting-hint" role="status" data-push-state="on">Accese su questo telefono. Scegli quali vuoi ricevere:</p>${push.devices > 1 ? `<p class="setting-hint">${push.devices} dispositivi collegati al tuo account.</p>` : ''}<div class="push-categories">${rows}</div>
+    <div class="setting-actions"><button class="secondary-button" data-push-action="test"${busy}>Invia una notifica di prova</button><button class="secondary-button danger" data-push-action="disable"${busy}>Disattiva su questo telefono</button></div>${message}</section>`;
+}
 export function settingsView(settings, { error = '', account = null, adsPrivacy = false, season = activeSeason() } = {}) {
-  const groups = [['Audio', ['sound', 'volume'], 'megaphone'], ['Interfaccia', ['language', 'interfaceMotion', 'xmasSnow', 'density', 'textSize', 'contrast'], 'globe'], ['Animazioni delle scene', ['sceneMotion'], 'play'], ['Notifiche', ['toasts', 'toastLength', 'weeklyReport', 'newsPopup'], 'alert'], ['Partita', ['autosave', 'weeksPerTurn', 'advanceMode', 'staffVotes'], 'clock']];
+  const groups = [['Audio', ['sound', 'volume', 'haptics'], 'megaphone'], ['Interfaccia', ['language', 'interfaceMotion', 'xmasSnow', 'density', 'textSize', 'contrast'], 'globe'], ['Animazioni delle scene', ['sceneMotion'], 'play'], ['Notifiche', ['toasts', 'toastLength', 'weeklyReport', 'newsPopup'], 'alert'], ['Partita', ['autosave', 'weeksPerTurn', 'advanceMode', 'staffVotes'], 'clock']];
   return `<h2>Impostazioni</h2><p class="section-subtitle">Valgono per tutte le partite in questo browser e si applicano subito; il popup delle notizie settimanali segue l’account con cui hai effettuato l’accesso.</p>
-    ${groups.map(([title, keys, icon]) => `<section class="settings-group" data-settings-group="${esc(title)}"><h3>${glyph(icon, 16)} ${esc(title)}</h3>${keys.filter(key => key !== 'xmasSnow' || season).map(key => { const spec = SETTINGS_SCHEMA[key]; const hint = spec.hint ? `<small class="setting-hint" role="status" data-setting-state="${key}"><b>${esc(spec.options.find(([v]) => v === settings[key])?.[1] ?? '')}.</b> ${esc(spec.hint[settings[key]] ?? '')}${spec.scoped ? ` ${account?.user ? `Vale per l’account «${esc(account.user.username)}».` : 'Vale per questo browser.'}` : ''}</small>` : ''; return `<div class="setting-row ${spec.hint ? 'has-hint' : ''}" data-setting-row="${key}"><span>${esc(spec.label)}</span>${key === 'language' ? langCards(currentLanguage(settings)) : `<div class="segmented" role="group" aria-label="${esc(spec.label)}">${spec.options.map(([value, label]) => `<button data-setting-key="${key}" data-setting-value="${esc(value)}" class="${settings[key] === value ? 'active' : ''}" aria-pressed="${settings[key] === value}"${key === 'language' ? ` lang="${esc(value)}" data-no-translate` : ''}>${esc(label)}</button>`).join('')}</div>`}${hint}</div>`; }).join('')}</section>`).join('')}
+    ${groups.map(([title, keys, icon]) => `<section class="settings-group" data-settings-group="${esc(title)}"><h3>${glyph(icon, 16)} ${esc(title)}</h3>${title === 'Notifiche' ? '<p class="parliament-note">Messaggi che compaiono dentro il gioco mentre giochi. Le notifiche push del telefono si regolano più sotto.</p>' : ''}${keys.filter(key => (key !== 'xmasSnow' || season) && (key !== 'haptics' || typeof globalThis.navigator?.vibrate === 'function')).map(key => { const spec = SETTINGS_SCHEMA[key]; const hint = spec.hint ? `<small class="setting-hint" role="status" data-setting-state="${key}"><b>${esc(spec.options.find(([v]) => v === settings[key])?.[1] ?? '')}.</b> ${esc(spec.hint[settings[key]] ?? '')}${spec.scoped ? ` ${account?.user ? `Vale per l’account «${esc(account.user.username)}».` : 'Vale per questo browser.'}` : ''}</small>` : ''; return `<div class="setting-row ${spec.hint ? 'has-hint' : ''}" data-setting-row="${key}"><span>${esc(spec.label)}</span>${key === 'language' ? langCards(currentLanguage(settings)) : `<div class="segmented" role="group" aria-label="${esc(spec.label)}">${spec.options.map(([value, label]) => `<button data-setting-key="${key}" data-setting-value="${esc(value)}" class="${settings[key] === value ? 'active' : ''}" aria-pressed="${settings[key] === value}"${key === 'language' ? ` lang="${esc(value)}" data-no-translate` : ''}>${esc(label)}</button>`).join('')}</div>`}${hint}</div>`; }).join('')}</section>`).join('')}
+    ${pushSettings()}
     <section class="settings-group" data-settings-group="Dati"><h3>${glyph('book', 16)} Dati di gioco</h3><div class="setting-actions"><button class="secondary-button" data-menu-action="export">Esporta la partita in corso</button><button class="secondary-button" data-menu-action="diag-copy">Copia il registro diagnostico</button><button class="secondary-button" data-menu-action="diag-clear">Svuota il registro diagnostico</button><label class="secondary-button menu-import-inline"><input type="file" accept="application/json,.json" data-menu-import />Importa una partita</label><button class="secondary-button" data-menu-action="reset-settings">Ripristina le impostazioni</button></div><p class="parliament-note">L’archivio dell’amministratore e i loghi personali restano separati e non vengono toccati.</p></section>
     ${adsPrivacy ? `<section class="settings-group" data-settings-group="Pubblicità"><h3>${glyph('shield', 16)} Pubblicità e privacy</h3><p class="parliament-note">Puoi rivedere o cambiare la scelta sui consensi per gli annunci in qualsiasi momento. Non inviamo posizione, data di nascita, genere né dati delle tue partite.</p><div class="setting-actions"><button class="secondary-button" data-menu-action="ads-privacy">Opzioni privacy della pubblicità</button></div></section>` : ''}
     <section class="settings-group" data-settings-group="Supporto"><h3>${glyph('users', 16)} Supporto</h3>${supportContact()}</section>

@@ -48,7 +48,7 @@ else notes.push(`versionCode ${versionCode} / versionName ${versionName}: confro
 const gradleSdk = await text('android/variables.gradle');
 assert.ok(Number(/targetSdkVersion = (\d+)/.exec(gradleSdk)?.[1]) >= 35, 'targetSdk almeno 35 (requisito di Google Play).');
 const manifest = await text('android/app/src/main/AndroidManifest.xml');
-assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map(match => match[1]).sort(), ['com.android.vending.BILLING', 'android.permission.INTERNET'].sort(), 'I permessi dichiarati sono solo INTERNET e com.android.vending.BILLING (Google Play Billing, richiesto da Play Console).');
+assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map(match => match[1]).sort(), ['com.android.vending.BILLING', 'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS'].sort(), 'I permessi dichiarati sono solo INTERNET, com.android.vending.BILLING (Google Play Billing, richiesto da Play Console) e POST_NOTIFICATIONS (le notifiche push, chieste solo quando il giocatore le attiva).');
 
 // ---------- 2. signing ----------
 assert.ok(/gradle\.taskGraph\.whenReady/.test(gradle) && /throw new GradleException/.test(gradle) && /Release/.test(gradle.slice(gradle.indexOf('whenReady'))), 'build.gradle: una build release senza chiave valida fallisce (guardia presente).');

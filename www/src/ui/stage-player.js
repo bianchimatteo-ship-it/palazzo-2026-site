@@ -3,21 +3,26 @@
 // arrive, the ballot travels from the desk to the hand and into the urn. It is made with the Web Animations API on the SVG groups, so that every animation can be paused, resumed or finished at once
 // (skip) and the end of the passage is known. Complete motion plays everything; reduced or off motion (and the system preference) show the final pose at once. A beat already played (saved in the
 // scene: stageSeen) is never played again: a scene resumed shows the poses of the beat and nothing moves again.
-import { CAMERAS, GESTURES, cameraTransform, depthScale, gestureAngles } from './stage-art.js?v=20261216-4';
+import { CAMERAS, GESTURES, cameraTransform, depthScale, gestureAngles } from './stage-art.js?v=20261217-5';
 
 const SPEED = 118;
 const WALK_EASE = 'cubic-bezier(.3,.05,.7,.95)';   // a step starts and ends softly; the actor and what he carries share it            // units of the stage per second when walking
-const state = { anims: [], ambient: [], paused: false, key: null, timer: null, timers: new Set(), finished: true, listeners: new Set() };
-// Every timer of a beat is kept, so that a new beat (or a scene that ends) cancels them: nothing of the old beat goes on after it.
-const later = (fn, ms) => { const id = setTimeout(() => { state.timers.delete(id); fn(); }, ms); state.timers.add(id); return id; };
+const state = { anims: [], ambient: [], paused: false, rate: 1, key: null, timer: null, timers: new Set(), finished: true, listeners: new Set() };
+// Every timer of a beat is kept, so that a new beat (or a scene that ends) cancels them: nothing of the old beat goes on after it. A timer belongs to the animation it tidies up after (the class that comes
+// off when a walk or a burst ends): PAUSE stops it (what is left is remembered), RESUME restarts what was left, the SPEED of the Director scales it, SKIP runs it now.
+const startTimer = entry => { entry.at = performance.now(); entry.id = setTimeout(() => { state.timers.delete(entry); entry.id = null; entry.fn(); }, Math.max(0, entry.left / state.rate)); };
+const later = (fn, ms) => { const entry = { fn, left: ms, id: null, at: 0 }; state.timers.add(entry); if (!state.paused) startTimer(entry); return entry; };
+const freezeTimers = () => { const now = performance.now(); for (const entry of state.timers) if (entry.id !== null) { clearTimeout(entry.id); entry.left = Math.max(0, entry.left - (now - entry.at) * state.rate); entry.id = null; } };
+const thawTimers = () => { for (const entry of state.timers) if (entry.id === null) startTimer(entry); };
 // What is still alive of the stage (for the checks): running animations, those that never end, the timers.
-export const stageStats = () => ({ running: state.anims.filter(a => a.playState === 'running').length, endless: state.anims.filter(a => { const t = a.effect?.getComputedTiming?.(); return t && !Number.isFinite(t.endTime); }).length, timers: state.timers.size });
+export const stageStats = () => ({ ambient: state.ambient.length, ambientRunning: state.ambient.filter(a => a.playState === 'running').length, paused: state.paused, rate: state.rate, running: state.anims.filter(a => a.playState === 'running').length, endless: state.anims.filter(a => { const t = a.effect?.getComputedTiming?.(); return t && !Number.isFinite(t.endTime); }).length, timers: state.timers.size });
 // Ends the stage at once: animations cancelled, timers cleared (used when the beat changes, the scene ends or the page is left).
-export function stageStop() { for (const anim of [...state.anims, ...state.ambient]) { try { anim.cancel(); } catch { /* gone */ } } state.anims = []; state.ambient = []; for (const id of state.timers) clearTimeout(id); state.timers.clear(); clearTimeout(state.timer); state.finished = true; state.paused = false; }
+export function stageStop() { for (const anim of [...state.anims, ...state.ambient]) { try { anim.cancel(); } catch { /* gone */ } } state.anims = []; state.ambient = []; for (const entry of state.timers) if (entry.id !== null) clearTimeout(entry.id); state.timers.clear(); clearTimeout(state.timer); state.finished = true; state.paused = false; markPaused(false); }
 
 const prefersReduced = () => { try { return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false; } catch { return false; } };
 export const motionAllows = motion => motion === 'full' && !prefersReduced();
-const track = anim => { state.anims.push(anim); return anim; };
+const track = anim => { if (state.rate !== 1) { try { anim.updatePlaybackRate(state.rate); } catch { /* gone */ } } state.anims.push(anim); return anim; };
+const trackAmbient = anim => { if (state.rate !== 1) { try { anim.updatePlaybackRate(state.rate); } catch { /* gone */ } } state.ambient.push(anim); return anim; };
 const el = (root, selector) => root.querySelector(selector);
 const animate = (target, keyframes, options) => { try { return target?.animate ? track(target.animate(keyframes, { fill: 'both', ...options })) : null; } catch { return null; } };
 const cam = name => cameraTransform(name);
@@ -25,12 +30,21 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const transformAt = (p, flip = 1) => `translate(${p.x}px,${p.y}px) scale(${depthScale(p.y)})`;
 
 export const stagePlaying = () => !state.finished && state.anims.some(anim => anim.playState === 'running' || anim.playState === 'paused');
-export function stageSkip() { for (const anim of state.anims) { try { anim.finish(); } catch { /* already over */ } } state.paused = false; }
-export function stagePause() { for (const anim of [...state.anims, ...state.ambient]) { try { anim.pause(); } catch { /* */ } } state.paused = true; }
-export function stageResume() { for (const anim of [...state.anims, ...state.ambient]) { try { anim.play(); } catch { /* */ } } state.paused = false; }
+// Skip: the beat arrives at its final pose — the main animations AND the ambient ones (the camera) are finished, and the tidying timers run now, so that nothing is left pending (an endless gesture keeps looping).
+export function stageSkip() {
+  markPaused(false);
+  for (const anim of [...state.anims, ...state.ambient]) { try { anim.finish(); } catch { /* endless, or already over */ } }
+  const pending = [...state.timers]; state.timers.clear();
+  for (const entry of pending) { if (entry.id !== null) clearTimeout(entry.id); try { entry.fn(); } catch { /* the node is gone */ } }
+  state.paused = false;
+}
+// The CSS animations of the picture (breathing, swaying, the lights) stop with the pause too: a class on the scene sets their play-state (src/scene.css).
+const markPaused = on => { try { for (const node of document.querySelectorAll('.scene')) node.classList.toggle('is-stage-paused', on); } catch { /* no document */ } };
+export function stagePause() { markPaused(true); freezeTimers(); for (const anim of [...state.anims, ...state.ambient]) { try { anim.pause(); } catch { /* */ } } state.paused = true; }
+export function stageResume() { markPaused(false); for (const anim of [...state.anims, ...state.ambient]) { try { anim.play(); } catch { /* */ } } state.paused = false; thawTimers(); }
 export const stageIsPaused = () => state.paused;
 // The speed of the Director player: the running animations follow it (1 = normal).
-export function stageRate(rate) { for (const anim of state.anims) { try { anim.updatePlaybackRate(rate); } catch { /* gone */ } } }
+export function stageRate(rate) { freezeTimers(); state.rate = rate > 0 ? rate : 1; for (const anim of [...state.anims, ...state.ambient]) { try { anim.updatePlaybackRate(state.rate); } catch { /* gone */ } } if (!state.paused) thawTimers(); }
 
 function readPose(node) {
   return { x: Number(node.dataset.x), y: Number(node.dataset.y), s: Number(node.dataset.s), posture: node.dataset.posture, gesture: node.dataset.gesture || null, visible: node.dataset.visible === '1', facing: Number(node.dataset.facing) || 1, path: (() => { try { return JSON.parse(node.dataset.path || '[]'); } catch { return []; } })() };
@@ -159,7 +173,7 @@ export function playStage(root, { motion = 'off', seen = false, autoplay = false
     const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(cameraGroup.style.transform || '');
     if (m && Number(m[3]) > 0) {
       const sc = Number(m[3]), cx = (320 - Number(m[1])) / sc, cy = (180 - Number(m[2])) / sc;
-      try { state.ambient.push(cameraGroup.animate([{ transform: 'translate(0px,0px) scale(1)' }, { transform: `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px) scale(1.04) translate(${(-cx).toFixed(1)}px,${(-cy).toFixed(1)}px)` }], { duration: 7000, delay: longest, easing: 'ease-in-out', composite: 'add', fill: 'forwards' })); } catch { /* no camera drift */ }
+      try { trackAmbient(cameraGroup.animate([{ transform: 'translate(0px,0px) scale(1)' }, { transform: `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px) scale(1.04) translate(${(-cx).toFixed(1)}px,${(-cy).toFixed(1)}px)` }], { duration: 7000, delay: longest, easing: 'ease-in-out', composite: 'add', fill: 'forwards' })); } catch { /* no camera drift */ }
     }
   }
   // the crowd: a burst of reaction when it changes
@@ -169,7 +183,7 @@ export function playStage(root, { motion = 'off', seen = false, autoplay = false
   if (cameraGroup && before?.crowd && before.crowd !== data.crowd && (data.crowd === 'cheer' || data.crowd === 'boo')) {
     const m = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)\s*scale\((-?[\d.]+)\)/.exec(cameraGroup.style.transform || '');
     const sc = m ? Number(m[3]) : 1, cx = m ? (320 - Number(m[1])) / sc : 320, cy = m ? (180 - Number(m[2])) / sc : 180;
-    if (sc > 0) try { state.ambient.push(cameraGroup.animate([{ transform: 'translate(0px,0px) scale(1)' }, { transform: `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px) scale(${data.crowd === 'boo' ? 1.07 : 1.05}) translate(${(-cx).toFixed(1)}px,${(-cy).toFixed(1)}px)`, offset: 0.35 }, { transform: 'translate(0px,0px) scale(1)' }], { duration: 1100, delay: longest, easing: 'ease-in-out', composite: 'add', fill: 'none' })); } catch { /* no Web Animations: no punch-in */ }
+    if (sc > 0) try { trackAmbient(cameraGroup.animate([{ transform: 'translate(0px,0px) scale(1)' }, { transform: `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px) scale(${data.crowd === 'boo' ? 1.07 : 1.05}) translate(${(-cx).toFixed(1)}px,${(-cy).toFixed(1)}px)`, offset: 0.35 }, { transform: 'translate(0px,0px) scale(1)' }], { duration: 1100, delay: longest, easing: 'ease-in-out', composite: 'add', fill: 'none' })); } catch { /* no Web Animations: no punch-in */ }
   }
   const finite = state.anims.filter(anim => { const t = anim.effect?.getComputedTiming?.(); return t && Number.isFinite(t.endTime); });
   Promise.all(finite.map(anim => anim.finished.catch(() => 'cancelled'))).then(results => { if (state.key !== key || results.includes('cancelled')) return; finishUp(); });
@@ -177,3 +191,6 @@ export function playStage(root, { motion = 'off', seen = false, autoplay = false
   void longest;
 }
 export { CAMERAS, GESTURES };
+// The system preference «reduce motion» can change while a scene is on: what moves ends at once, WAAPI animations and timers included (the final pose is the picture itself). The player's own setting
+// (Impostazioni → Animazioni delle scene) takes effect at the next draw, which stops the stage first (playStage).
+try { globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.addEventListener?.('change', event => { if (event.matches) stageStop(); }); } catch { /* no media queries */ }
