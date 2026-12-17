@@ -32,7 +32,7 @@ const call = (u, m, p, b) => h.call(u, m, p, b);
   is(h.db.sqlite.prepare('SELECT COUNT(*) n FROM mp_friends').get().n === 1, 'una sola riga di amicizia');
   const fa = await call('anna', 'GET', '/api/mp/friends'); const fb = await call('bruno', 'GET', '/api/mp/friends');
   is(fa.data.friends[0]?.username === 'bruno' && fb.data.friends[0]?.username === 'anna' && fa.data.incoming.length + fa.data.outgoing.length === 0, 'la lista amici è reciproca e le richieste si chiudono');
-  is(fa.data.presence === null && !/online|presence":\{/.test(fa.text), 'nessuna presenza pubblicata (dato non affidabile)');
+  is(Object.values(fa.data.presence).every(item => item.state === 'offline' && item.lastSeen === null), 'senza battito recente nessun amico risulta online (nessuna presenza inventata)');
   const already = await call('anna', 'POST', '/api/mp/friends/request', { username: 'bruno' }); is(already.data.state === 'friends', 'richiedere a un amico: già amici'); }
 
 // crossed requests and refusal

@@ -16,7 +16,7 @@ Stato: **implementato e verificato con simulazioni** (Worker con D1 di prova, pl
 
 ## Categorie
 
-`friend_request` (richieste di amicizia), `challenge` (sfide, inviti, sfida accettata, giocatore entrato), `turn_confirmed` (l'avversario ha confermato il turno), `turn_resolved` (turno risolto, partita iniziata), `deadline` (mancano poche ore alla scadenza), `match_result` (vittoria, sconfitta, fine partita), `game_news` (comunicazioni importanti: solo infrastruttura, nessuna sorgente automatica; mai promozioni).
+`friend_request` (richieste di amicizia), `challenge` (sfide, inviti, sfida accettata o rifiutata, giocatore entrato, inviti ai tornei, rivincita), `turn_confirmed` (l'avversario ha confermato il turno), `turn_resolved` (turno risolto, partita iniziata), `negotiation` (proposta di trattativa e risposta: solo tra due persone, mai contro l'AI; canale Android `politicando_turns`), `deadline` (mancano poche ore alla scadenza), `match_result` (vittoria, sconfitta, fine partita), `game_news` (comunicazioni importanti: solo infrastruttura, nessuna sorgente automatica; mai promozioni).
 
 Canali Android: `politicando_social`, `politicando_turns`, `politicando_results`, `politicando_news`.
 
@@ -29,7 +29,7 @@ Le notifiche sono **derivate da ciò che il Multiplayer già scrive** (eventi e 
 - Il token viaggia verso il Worker con la sessione dell'account (`Authorization: Bearer`), non è mai restituito dalle API, mostrato in pagina o scritto nei log.
 - Più dispositivi per account (massimo 8). Cambio account sullo stesso telefono: il dispositivo passa all'account corrente.
 - Disattivazione, uscita dall'account, eliminazione dell'account, scadenza della sessione e token dichiarato non valido dal provider: il token viene eliminato.
-- Tocco su una notifica: si apre la pagina dell'evento (`multiplayer`, `multiplayer:friends`, `multiplayer:match:<id>`, `impostazioni`); se la sessione è scaduta si passa dall'accesso e la rotta aspetta; la stessa notifica vale una volta sola; rotte estranee al gioco sono ignorate. App aperta: un avviso nel gioco (il sistema non mostra nulla); app in background o chiusa: la notifica di sistema.
+- Tocco su una notifica: si apre la pagina dell'evento (`multiplayer`, `multiplayer:friends`, `multiplayer:tournaments`, `multiplayer:match:<id>`, `impostazioni`); se la sessione è scaduta si passa dall'accesso e la rotta aspetta; la stessa notifica vale una volta sola; rotte estranee al gioco sono ignorate. App aperta: un avviso nel gioco (il sistema non mostra nulla); app in background o chiusa: la notifica di sistema.
 - Con le credenziali assenti il servizio risponde onestamente (`delivered:false`, nessun finto invio).
 
 ## Cosa deve fornire il titolare (nessuna credenziale è nel repository né in questi documenti)

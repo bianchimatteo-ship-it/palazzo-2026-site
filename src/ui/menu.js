@@ -4,19 +4,20 @@ const NOT_KNOWN = 'Non lo so: nel gioco non trovo una funzione che risponda a qu
 const NOT_KNOWN_EN = 'I do not know: I cannot find a feature in the game that answers this. Try other words (candidacy, alliance, promise, staff, polls, laws, referendum…) or open the manual below.';
 const CLARIFY = 'Non ho capito bene: intendevi una di queste funzioni?', CLARIFY_EN = 'I did not quite get that: did you mean one of these?';
 const AMBIGUOUS = 'La domanda può riguardare due funzioni: ecco entrambe.', AMBIGUOUS_EN = 'The question can be about two features: here are both.';
-import { pageAvailability } from '../core/mode-matrix.js?v=20261217-5';
-import { activeSeason } from '../core/season.js?v=20261217-5';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261217-5';
-import { guideManual, hallView, illustration, LOADING_HTML, renderLogoCatalog, renderTutorialInvite } from './lazy-views.js?v=20261217-5';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261217-5';
-import { formatDate } from '../core/time.js?v=20261217-5';
-import { glyph } from './visuals.js?v=20261217-5';
-import { avatarSvg } from './avatar-svg.js?v=20261217-5';
-import { identityMark, identityVars } from './party-identity.js?v=20261217-5';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261217-5';
-import { esc, signed } from './charts.js?v=20261217-5';
-import { renderWeeklyPaper } from './lazy-views.js?v=20261217-5';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261217-5';
+import { pageAvailability } from '../core/mode-matrix.js?v=20261217-10';
+import { activeSeason } from '../core/season.js?v=20261217-10';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261217-10';
+import { menuArt } from './menu-art.js?v=20261217-10';
+import { guideManual, hallView, LOADING_HTML, renderLogoCatalog, renderTutorialInvite } from './lazy-views.js?v=20261217-10';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261217-10';
+import { formatDate } from '../core/time.js?v=20261217-10';
+import { glyph } from './visuals.js?v=20261217-10';
+import { avatarSvg } from './avatar-svg.js?v=20261217-10';
+import { identityMark, identityVars } from './party-identity.js?v=20261217-10';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261217-10';
+import { esc, signed } from './charts.js?v=20261217-10';
+import { renderWeeklyPaper } from './lazy-views.js?v=20261217-10';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261217-10';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -412,7 +413,7 @@ export function renderMainMenu(menu, context) {
   const popup = menu.view !== 'home' ? menuPopup(menu.view, side) : '';
   const group = ([title, items]) => `<nav class="menu-group" aria-label="${esc(title)}"><h2 class="menu-group-title">${esc(title)}</h2><div class="menu-list">${items.map(([id, icon, label, detail]) => `<button class="menu-item ${menu.view === id ? 'active' : ''}" data-menu="${id}">${glyph(icon, 18)}<span><strong>${esc(label)}</strong><small>${esc(detail)}</small></span></button>`).join('')}</div></nav>`;
   return `<div class="main-menu ${hasCareer ? 'has-career' : ''}">
-    ${illustration('palazzo', 'menu-art')}
+    ${menuArt('menu-art')}
     <div class="menu-column"${popup ? ' inert' : ''}>
       ${languageSwitch(settings)}
       <h1 class="menu-brand"><img class="brand-logo menu-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="(max-width:700px) 120px, 200px" width="200" height="200" alt="POLITICANDO 2026" decoding="async" /></h1>

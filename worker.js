@@ -5,7 +5,8 @@ import { testAccessGate, privateResponse } from './worker-test-access.js';
 import { handleTranslate } from './worker-translate.js';
 import { handleBilling, BILLING_SCHEMA } from './worker-billing.js';
 import { handleTestLab } from './worker-testlab.js';
-import { handleMultiplayer } from './worker-multiplayer.js';
+import { handleMultiplayer, ensureMultiplayerSchema, multiplayerEnabled } from './worker-multiplayer.js';
+import { purgeMultiplayerUser, sweepMultiplayer } from './worker-mp-social.js';
 import { handlePush, pushSweep, deliverPending, forgetSession, purgeUserPush, cleanupPush } from './worker-push.js';
 import { REWARD_MIGRATION, REWARD_COLUMNS, ACTIVITY_KEEP_DAYS, MAIL_SUBJECTS, RETENTION, PORTAL_PATHS } from './worker-constants.js';
 import { resolveAds, resolveAppodeal, appodealKillSwitch, APPODEAL_MODE, PLATFORMS, IOS_APPODEAL_ENABLED } from './src/data/ads-config.js';
@@ -610,6 +611,7 @@ async function deleteAccountData(db, userId) {
   ]);
   // the table of the notices exists only once the retention has run (it never does while it is off): nothing to delete when it is not there
   await db.prepare('DELETE FROM retention_notices WHERE user_id = ?').bind(userId).run().catch(() => null);
+  await purgeMultiplayerUser(db, userId, new Date().toISOString());   // multiplayer: matches, plans, events, friends, challenges, ranking, tournaments (shared matches keep the result, with no personal data of the leaver)
   await purgeUserPush(db, userId);   // devices, preferences and queued notifications (tables that exist only once the push is used)
 }
 
@@ -1334,6 +1336,6 @@ export default {
   // Daily (wrangler.jsonc, triggers.crons): expired sessions and old attempts go even when nobody logs in.
   async scheduled(event, env, ctx) {
     if (!env.ACCOUNTS) return;
-    ctx.waitUntil((async () => { await ensureSchema(env.ACCOUNTS); await cleanupExpired(env.ACCOUNTS); await runRetention(env); if (env.PUSH_ENABLED === '1') { try { await cleanupPush(env.ACCOUNTS); await pushSweep(env, env.ACCOUNTS); await deliverPending(env, env.ACCOUNTS); } catch { /* the next run tries again */ } } })());
+    ctx.waitUntil((async () => { await ensureSchema(env.ACCOUNTS); await cleanupExpired(env.ACCOUNTS); await runRetention(env); if (multiplayerEnabled(env)) { try { await ensureMultiplayerSchema(env.ACCOUNTS); await sweepMultiplayer(env.ACCOUNTS, new Date().toISOString(), { force: true }); } catch { /* the next run tries again */ } } if (env.PUSH_ENABLED === '1') { try { await cleanupPush(env.ACCOUNTS); await pushSweep(env, env.ACCOUNTS); await deliverPending(env, env.ACCOUNTS); } catch { /* the next run tries again */ } } })());
   }
 };

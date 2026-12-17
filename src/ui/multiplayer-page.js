@@ -1,12 +1,12 @@
 // MULTIPLAYER — «Partito contro partito». One element, <politicando-multiplayer>, that lives in the main menu and in the Carriera section. It keeps its own state (module level), talks to the Worker through
 // core/mp-client.js and draws only what the server tells it: the browser never computes a result, a share or a seat. Plans are private until the player locks the turn.
-import { mpCall, mpAvailable, mpSignedIn } from '../core/mp-client.js?v=20261217-5';
-import { avatarSvg } from './avatar-svg.js?v=20261217-5';
-import { randomAvatar } from '../core/avatar.js?v=20261217-5';
-import { esc, euro, num, sectionHero, kpi, badge, empty } from './sections-kit.js?v=20261217-5';
-import { localeOf } from '../core/i18n.js?v=20261217-5';
-import { glyph } from './visuals.js?v=20261217-5';
-import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261217-5';
+import { mpCall, mpAvailable, mpSignedIn } from '../core/mp-client.js?v=20261217-10';
+import { avatarSvg } from './avatar-svg.js?v=20261217-10';
+import { randomAvatar } from '../core/avatar.js?v=20261217-10';
+import { esc, euro, num, sectionHero, kpi, badge, empty } from './sections-kit.js?v=20261217-10';
+import { localeOf } from '../core/i18n.js?v=20261217-10';
+import { glyph } from './visuals.js?v=20261217-10';
+import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261217-10';
 
 const STAT = { consensus: 'Consenso', popularity: 'Popolarità', reputation: 'Reputazione', notoriety: 'Notorietà', influence: 'Influenza', experience: 'Esperienza' };
 const CATEGORY = { territorio: 'Territorio', media: 'Media', partito: 'Partito', relazioni: 'Relazioni', risorse: 'Risorse', elezioni: 'Preparazione elettorale', parlamento: 'Istituzioni' };
@@ -17,7 +17,8 @@ const DEAL_STATUS = { proposta: 'In attesa', accettata: 'In vigore', rifiutata: 
 const S = {
   view: 'home', rules: null, matches: [], open: [], match: null, tab: 'turno', busy: '', error: '', notice: '', plan: null, planKey: '', planErrors: [], saved: '',
   form: null, joinCode: '', waitSince: {}, waitChoice: {}, listAt: 0, deal: { type: 'alleanza', weeks: 4, give: [], take: [], reform: '', payment: 0 }, expanded: {}, chart: { mode: 'share' }, dealFilter: 'tutte',
-  friends: null, fsearch: { q: '', users: [], hint: '' }, profiles: {}, challengeId: null
+  friends: null, fsearch: { q: '', users: [], hint: '' }, profiles: {}, challengeId: null,
+  hub: null, queue: null, stats: null, ranking: null, tournaments: null, tournament: null, settings: null, blocks: [], activity: [], quick: [], rematch: null, beatAt: 0, pollAt: 0, tform: { size: 4, name: '' }
 };
 let hosts = new Set(), timer = null, tick = null, saveTimer = null, loading = null;
 
@@ -56,12 +57,25 @@ const partyMark = (party, size = 40) => `<span class="mp-mark" style="--mp-color
 const bar = (value, max, color) => `<span class="mp-bar" role="img" aria-label="${num(value, 1)}"><i style="width:${Math.max(1, Math.min(100, value / max * 100))}%;background:${esc(color)}"></i></span>`;
 const fold = (id, title, body, { open = false, meta = '' } = {}) => `<details class="mp-fold" data-mp-fold="${esc(id)}"${(S.expanded[id] ?? open) ? ' open' : ''}><summary><strong>${esc(title)}</strong>${meta ? `<small>${meta}</small>` : ''}</summary><div class="mp-fold-body">${body}</div></details>`;
 
+const PRESENCE = { online: ['Online', 'good'], 'in-game': ['In partita', 'warn'], unavailable: ['Non disponibile', 'warn'], offline: ['Offline', 'neutral'] };
+const presencePill = (info, name) => { const p = info ?? { state: 'offline' }; const [label, tone] = PRESENCE[p.state] ?? PRESENCE.offline; const seen = p.state === 'offline' && p.lastSeen ? ` · ultimo accesso ${esc(new Date(p.lastSeen).toLocaleString(localeOf(), { dateStyle: 'short', timeStyle: 'short' }))}` : ''; return `<small class="mp-presence tone-${tone}" data-mp-presence="${esc(name)}"><i aria-hidden="true"></i>${label}${seen}</small>`; };
+const HINTS = {
+  'primo-partito': 'Si avanza con campagna nei territori pesanti, media e comunicazione: serve restare in testa nel sondaggio per due settimane di fila.',
+  'vincere-elezioni': 'Contano il consenso e i seggi del giorno delle elezioni: campagna dove i seggi sono più pesanti, candidati forti, preparazione elettorale.',
+  maggioranza: 'Si raggiunge con i seggi propri, gli accordi con l’avversario e gli avvicinamenti ai partiti già presenti, dopo le elezioni.',
+  governo: 'Percorso reale: elezioni, consultazioni, incarico, programma, nomina dei ministri e voto di fiducia. I seggi da soli non bastano.',
+  riforma: 'Dopo le elezioni: voti dei partiti vicini alla riforma, accordi sul voto e capitale politico per presentarla.'
+};
+const END_TEXT = { obiettivo: ['Obiettivo raggiunto', 'good'], scadenza: ['Vittoria ai punti alla scadenza', 'warn'], forfait: ['Vittoria a tavolino (forfait)', 'neutral'], abbandono: ['Vittoria per abbandono', 'neutral'] };
+
 // ---------- data ----------
 async function loadRules() { if (!S.rules) S.rules = (await mpCall('GET', '/rules')).rules; return S.rules; }
-async function refreshLists() { const [m, o, f] = await Promise.all([mpCall('GET', '/matches'), mpCall('GET', '/open').catch(() => ({ matches: [] })), mpCall('GET', '/friends').catch(() => null)]); S.matches = m.matches; S.open = o.matches; S.friends = f; S.listAt = Date.now(); }
+async function refreshLists() { const [m, o, f, h] = await Promise.all([mpCall('GET', '/matches'), mpCall('GET', '/open').catch(() => ({ matches: [] })), mpCall('GET', '/friends').catch(() => null), mpCall('GET', '/hub').catch(() => null)]); S.matches = m.matches; S.open = o.matches; S.friends = f; S.hub = h?.counters ?? f?.counters ?? null; S.listAt = Date.now(); }
+const loadQuick = async id => { try { S.quick = (await mpCall('GET', `/matches/${id}/quick`)).messages; } catch { S.quick = []; } };
 async function openMatch(id, { quiet = false } = {}) {
   const data = await mpCall('GET', `/matches/${id}`);
   adopt(data.match, quiet);
+  if (!quiet && data.match.mode === 'human') loadQuick(data.match.id).then(() => draw());
   return data.match;
 }
 function adopt(match, quiet = false) {
@@ -73,7 +87,7 @@ function adopt(match, quiet = false) {
   if (match.status === 'lobby' && !S.waitSince[match.id]) S.waitSince[match.id] = Date.now();
   if (!quiet || changed) draw();
 }
-const emptyPlan = () => ({ activities: [], respond: null, focus: null, slate: {}, appoint: null, contrast: null, court: [], reform: false, fee: null });
+const emptyPlan = () => ({ activities: [], respond: null, focus: null, slate: {}, appoint: null, contrast: null, court: [], reform: false, fee: null, govt: null });
 async function guarded(label, fn) {
   if (S.busy) return;
   S.busy = label; S.error = ''; draw();
@@ -92,6 +106,7 @@ function planCost(match, plan) {
   if (plan.contrast) { total.ap += 1; total.treasury += options.contrastCost; }
   total.ap += plan.court.length; total.capital += plan.court.length;
   if (plan.reform) { total.ap += 2; total.capital += 3; }
+  const gov = match.game.govt; if (plan.govt && gov) { if (plan.govt.program && !gov.program) { total.ap += gov.limits.program.ap; total.capital += gov.limits.program.capital; } if (plan.govt.nominate) { total.ap += gov.limits.nominate.ap; total.capital += gov.limits.nominate.capital; } }
   return total;
 }
 function scheduleSave() {
@@ -127,12 +142,15 @@ function hubView() {
   const requestCards = (f?.incoming ?? []).map(r => `<article class="mp-invite-card"><div><strong>${esc(r.username)}</strong><small>vuole aggiungerti agli amici</small></div><div class="mp-actions"><button class="primary-button" data-mp-fr-accept="${esc(r.username)}">Accetta</button><button class="secondary-button" data-mp-fr-decline="${esc(r.username)}">Rifiuta</button></div></article>`).join('');
   const inboxBox = inbox ? `<section class="sx-card mp-card mp-inbox" aria-label="Richieste ricevute"><span class="section-kicker">POSTA · ${inbox} ${inbox === 1 ? 'RICHIESTA' : 'RICHIESTE'}</span>${challengeCards}${requestCards}</section>` : '';
   const sentChallenges = (f?.challenges?.outgoing ?? []).map(c => `<article class="mp-invite-card"><div><strong>Sfida inviata a ${esc(c.to)}</strong><small>in attesa di risposta · scade ${esc(countdown(c.expires))}</small></div><div class="mp-actions"><button class="secondary-button" data-mp-open="${esc(c.matchId)}">Apri la lobby</button><button class="ghost-button" data-mp-ch-cancel="${esc(c.id)}">Annulla</button></div></article>`).join('');
-  const modes = `<div class="mp-modes" role="group" aria-label="Come vuoi giocare"><button class="mp-mode" data-mp-view="friends"><span class="mp-mode-ico">${glyph('users', 22)}</span><strong>Sfida un amico</strong><small>${f?.friends?.length ? `${f.friends.length} ${f.friends.length === 1 ? 'amico' : 'amici'} nella tua lista` : 'Aggiungi un amico e invitalo'}</small></button><button class="mp-mode" data-mp-new="open"><span class="mp-mode-ico">${glyph('flag', 22)}</span><strong>Partita rapida</strong><small>Contro un altro giocatore</small></button><button class="mp-mode" data-mp-new="ai"><span class="mp-mode-ico">${glyph('target', 22)}</span><strong>Allenamento</strong><small>Contro l’intelligenza artificiale</small></button></div>`;
-  return `${resumeBox}${inboxBox}${sectionHero({ kicker: 'MULTIPLAYER · PARTITO CONTRO PARTITO', title: 'Due partiti, un solo traguardo', lead: 'Partite brevi: 6 turni (una settimana di gioco ciascuno), decisioni private e risoluzione simultanea sul server. Scegli come giocare.', icon: 'users', actions: '' })}
-  ${modes}${sentChallenges ? `<section class="sx-card mp-card"><span class="section-kicker">SFIDE INVIATE</span>${sentChallenges}</section>` : ''}
+  const modes = `<div class="mp-modes" role="group" aria-label="Come vuoi giocare"><button class="mp-mode" data-mp-view="friends"><span class="mp-mode-ico">${glyph('users', 22)}</span><strong>Sfida un amico</strong><small>${f?.friends?.length ? `${f.friends.length} ${f.friends.length === 1 ? 'amico' : 'amici'} nella tua lista` : 'Aggiungi un amico e invitalo'}</small></button><button class="mp-mode" data-mp-new="queue"><span class="mp-mode-ico">${glyph('flag', 22)}</span><strong>Partita rapida</strong><small>${S.hub?.searching ? `${S.hub.searching} ${S.hub.searching === 1 ? 'giocatore cerca' : 'giocatori cercano'} un avversario` : 'Cerca un altro giocatore'}</small></button><button class="mp-mode" data-mp-new="ai"><span class="mp-mode-ico">${glyph('target', 22)}</span><strong>Allenamento</strong><small>Contro l’intelligenza artificiale</small></button></div>`;
+  const c = S.hub;
+  const counters = c ? `<ul class="mp-counters" aria-label="Novità">${[[c.turnsToPlay, 'turni da giocare'], [c.friendRequests + c.challenges, 'richieste e sfide'], [c.tournamentInvites, 'inviti a tornei']].filter(x => x[0] > 0).map(x => `<li><b>${x[0]}</b> ${x[1]}</li>`).join('')}${c.online > 1 ? `<li class="live"><i aria-hidden="true"></i><b>${c.online}</b> online ora</li>` : ''}${c.searching > 0 ? `<li class="live"><b>${c.searching}</b> in cerca di una partita</li>` : ''}</ul>` : '';
+  const more = `<div class="mp-links" role="group" aria-label="Altre sezioni"><button class="secondary-button" data-mp-view="stats">Statistiche e classifica</button><button class="secondary-button" data-mp-view="tournaments">Tornei${c?.tournamentInvites ? ` (${c.tournamentInvites})` : ''}</button><button class="secondary-button" data-mp-view="settings">Privacy e blocchi</button></div>`;
+  return `${resumeBox}${inboxBox}${sectionHero({ kicker: 'MULTIPLAYER · PARTITO CONTRO PARTITO', title: 'Due partiti, un solo traguardo', lead: 'Partite asincrone da 6, 12 o 20 settimane di gioco: ogni turno ha una scadenza reale (da 1 ora a 7 giorni), le decisioni restano private e il server risolve le due mosse insieme. Non è una partita in diretta: puoi giocare quando vuoi, entro la scadenza.', icon: 'users', actions: '' })}
+  ${counters}${modes}${more}${sentChallenges ? `<section class="sx-card mp-card"><span class="section-kicker">SFIDE INVIATE</span>${sentChallenges}</section>` : ''}
   <details class="sx-card mp-card mp-more-options" data-mp-fold="hub-more"${S.joinCode || S.expanded['hub-more'] ? ' open' : ''}><summary><span class="section-kicker">ALTRE OPZIONI</span><strong>Codice d’invito, partite aperte, partita privata</strong></summary>
   <div class="mp-grid">
-    <section class="mp-card"><h3>Hai un codice d’invito?</h3><form class="mp-inline" data-mp-join-form><input name="code" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="14" placeholder="XXXXX-XXXXX" value="${esc(S.joinCode)}" aria-label="Codice d’invito" /><button class="primary-button" type="submit"${S.busy ? ' disabled' : ''}>Unisciti</button></form><small class="mp-note">Il codice vale 48 ore e si usa una volta sola.</small><button class="secondary-button" data-mp-new="human">Crea una partita privata con codice</button></section>
+    <section class="mp-card"><h3>Hai un codice d’invito?</h3><form class="mp-inline" data-mp-join-form><input name="code" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="14" placeholder="XXXXX-XXXXX" value="${esc(S.joinCode)}" aria-label="Codice d’invito" /><button class="primary-button" type="submit"${S.busy ? ' disabled' : ''}>Unisciti</button></form><small class="mp-note">Il codice vale 48 ore e si usa una volta sola.</small><button class="secondary-button" data-mp-new="human">Crea una partita privata con codice</button><button class="secondary-button" data-mp-new="open">Apri una partita visibile a tutti</button></section>
     <section class="mp-card"><h3>Partite aperte</h3>${S.open.length ? `<ul class="mp-list">${S.open.map(o => `<li><span><strong>${esc(o.party ?? o.owner)}</strong><small>${esc(scenarioLabel(o.config.scenario))} · ${o.config.weeks} settimane · ${esc(o.owner)}</small></span><button class="secondary-button" data-mp-join-open="${esc(o.id)}">Unisciti</button></li>`).join('')}</ul>` : '<p class="mp-note">Nessuna partita aperta in questo momento: usa «Partita rapida» per aprirne una.</p>'}</section>
   </div></details>
   <section class="sx-card mp-card"><span class="section-kicker">PARTITE IN CORSO</span><h3>Le tue sfide</h3>${running.length ? running.map(matchCard).join('') : empty('Nessuna partita in corso. Sfida l’AI per cominciare subito.')}</section>
@@ -147,12 +165,13 @@ function friendsView() {
   const q = S.fsearch;
   const results = q.users.map(u => `<li><span class="mp-friend-name">${esc(u.username)}</span>${u.relation === 'none' ? `<button class="secondary-button" data-mp-fr-send="${esc(u.username)}">Invia richiesta</button>` : `<small class="mp-note">${esc(relationText[u.relation])}</small>`}</li>`).join('');
   const searchBox = `<section class="sx-card mp-card"><span class="section-kicker">CERCA UN GIOCATORE</span><form class="mp-inline" data-mp-fsearch-form><input name="q" autocomplete="off" maxlength="32" placeholder="Nome utente (almeno 3 lettere)" value="${esc(q.q)}" aria-label="Cerca per nome utente" /><button class="primary-button" type="submit">Cerca</button></form>${q.q.length >= 3 ? (results ? `<ul class="mp-list mp-friend-list">${results}</ul>` : '<p class="mp-note">Nessun giocatore con questo nome.</p>') : (q.hint ? `<p class="mp-note">${esc(q.hint)}</p>` : '')}</section>`;
-  const list = f.friends.map(x => `<li class="mp-friend"><span class="mp-friend-name"><strong>${esc(x.username)}</strong>${x.challengePending ? '<small>sfida in attesa</small>' : ''}</span><span class="mp-actions"><button class="primary-button" data-mp-challenge="${esc(x.username)}"${x.challengePending ? ' disabled' : ''}>Sfida</button><button class="secondary-button" data-mp-profile="${esc(x.username)}">Profilo</button><button class="ghost-button" data-mp-fr-remove="${esc(x.username)}" aria-label="Rimuovi ${esc(x.username)} dagli amici">Rimuovi</button></span>${S.profiles[x.username] ? profileBox(S.profiles[x.username]) : ''}</li>`).join('');
+  const list = f.friends.map(x => `<li class="mp-friend"><span class="mp-friend-name"><strong>${esc(x.username)}</strong>${presencePill(f.presence?.[x.username], x.username)}${x.challengePending ? '<small>sfida in attesa</small>' : ''}</span><span class="mp-actions"><button class="primary-button" data-mp-challenge="${esc(x.username)}"${x.challengePending ? ' disabled' : ''}>Sfida</button><button class="secondary-button" data-mp-profile="${esc(x.username)}">Profilo</button><button class="ghost-button" data-mp-fr-remove="${esc(x.username)}" aria-label="Rimuovi ${esc(x.username)} dagli amici">Rimuovi</button><button class="ghost-button" data-mp-report="${esc(x.username)}" aria-label="Segnala o blocca ${esc(x.username)}">Segnala / blocca</button></span>${S.profiles[x.username] ? profileBox(S.profiles[x.username]) : ''}</li>`).join('');
   const pending = f.outgoing.length ? `<p class="mp-note">In attesa di risposta: ${f.outgoing.map(r => `${esc(r.username)} <button class="ghost-button" data-mp-fr-cancel="${esc(r.username)}">annulla</button>`).join(', ')}</p>` : '';
   return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Hub Multiplayer</button></div>
-  ${sectionHero({ kicker: 'SFIDA UN AMICO', title: 'I tuoi amici', lead: 'Cerca un giocatore per nome utente, invia la richiesta e, quando accetta, sfidalo: la partita comincia solo quando entrambi confermate le regole. La presenza online non è mostrata.', icon: 'users', actions: '' })}
+  ${sectionHero({ kicker: 'SFIDA UN AMICO', title: 'I tuoi amici', lead: 'Cerca un giocatore per nome utente, invia la richiesta e, quando accetta, sfidalo: la partita comincia solo quando entrambi confermate le regole. Vedi chi è online solo se la persona lo consente e ha l’app aperta in questo momento.', icon: 'users', actions: '' })}
   ${searchBox}
-  <section class="sx-card mp-card"><span class="section-kicker">AMICI · ${f.friends.length}</span>${list ? `<ul class="mp-list mp-friends">${list}</ul>` : empty('Nessun amico ancora: cerca un nome utente qui sopra.')}${pending}</section>`;
+  <section class="sx-card mp-card"><span class="section-kicker">AMICI · ${f.friends.length}</span>${list ? `<ul class="mp-list mp-friends">${list}</ul>` : empty('Nessun amico ancora: cerca un nome utente qui sopra.')}${pending}</section>
+  ${S.activity.length ? `<section class="sx-card mp-card"><span class="section-kicker">ATTIVITÀ RECENTE DEGLI AMICI</span><ul class="mp-list">${S.activity.map(a => `<li><span><strong>${esc(a.username)}</strong><small>${a.result === 'vittoria' ? 'ha vinto una sfida' : 'ha perso una sfida'}</small>${a.scenario ? `<small>${esc(scenarioLabel(a.scenario))}</small>` : ''}${a.weeks ? `<small>${a.weeks} settimane</small>` : ''}</span></li>`).join('')}</ul><p class="mp-note">Vedi solo ciò che i tuoi amici hanno scelto di mostrare.</p></section>` : ''}`;
 }
 const profileBox = p => `<dl class="mp-profile"><div><dt>Partite tra giocatori</dt><dd>${p.played}</dd></div><div><dt>Vinte</dt><dd>${p.won}</dd></div><div><dt>Perse</dt><dd>${p.lost}</dd></div><div><dt>Giocate con te</dt><dd>${p.withYou}</dd></div></dl>`;
 
@@ -165,16 +184,16 @@ function setupView() {
   const scenario = rules.scenarios.find(s => s.id === f.scenario);
   const themeButtons = Object.entries(rules.themes).map(([id, label]) => `<button type="button" class="mp-chip-btn${f.priorities.includes(id) ? ' active' : ''}" data-mp-priority="${id}" aria-pressed="${f.priorities.includes(id)}">${esc(label)}</button>`).join('');
   const staffButtons = rules.staff.map(s => `<button type="button" class="mp-chip-btn${f.staff.includes(s.id) ? ' active' : ''}" data-mp-staff="${s.id}" aria-pressed="${f.staff.includes(s.id)}" title="${esc(s.detail)}">${esc(s.label)}</button>`).join('');
-  const opponent = f.opponent === 'friend' ? `<p class="mp-note">Sfida diretta a <strong>${esc(S.challengeTo)}</strong>: riceverà l’invito e la partita comincia quando accetta e conferma le regole.</p>` : `<div class="mp-choices">${[['ai', 'Sfida l’AI', 'Si comincia subito.'], ['human', 'Partita privata', 'Invita un amico con un codice.'], ['open', 'Cerca avversari', 'Partita aperta ad altri giocatori.']].map(([id, label, detail]) => `<button type="button" class="mp-choice${f.opponent === id ? ' active' : ''}" data-mp-set="opponent" data-value="${id}"><strong>${label}</strong><small>${detail}</small></button>`).join('')}</div>`;
+  const opponent = f.opponent === 'friend' ? `<p class="mp-note">Sfida diretta a <strong>${esc(S.challengeTo)}</strong>: riceverà l’invito e la partita comincia quando accetta e conferma le regole.</p>` : `<div class="mp-choices">${[['ai', 'Sfida l’AI', 'Si comincia subito. Non conta per la classifica.'], ['queue', 'Partita rapida', 'Ti abbina a un altro giocatore con le stesse regole: partita competitiva.'], ['human', 'Partita privata', 'Invita un amico con un codice: amichevole, senza classifica.'], ['open', 'Partita aperta', 'Visibile agli altri giocatori nella lista: competitiva.']].map(([id, label, detail]) => `<button type="button" class="mp-choice${f.opponent === id ? ' active' : ''}" data-mp-set="opponent" data-value="${id}"><strong>${label}</strong><small>${detail}</small></button>`).join('')}</div>`;
   const ai = f.opponent === 'ai' ? `<div class="mp-field"><span>Livello dell’AI</span>${choice('aiLevel', rules.aiLevels, f.aiLevel, l => `<strong>${esc(l.label)}</strong><small>${esc(l.detail)}</small>`)}<small class="mp-note">I livelli cambiano la qualità delle decisioni, mai le risorse: l’AI ha gli stessi mezzi tuoi.</small></div>` : '';
-  const wait = f.opponent === 'open' ? `<label class="mp-field"><span>Attesa prima di proporti l’AI</span><select data-mp-field="waitSeconds">${[15, 45, 90, 180].map(v => `<option value="${v}"${f.waitSeconds === v ? ' selected' : ''}>${v} secondi</option>`).join('')}</select><small class="mp-note">Passato il tempo sceglierai tu: continuare ad aspettare o sfidare l’AI. Nessuna sostituzione automatica.</small></label>` : '';
-  const joining = f.opponent === 'join';
+  const wait = f.opponent === 'queue' ? `<label class="mp-field"><span>Quanto aspettare prima di valutare l’AI</span><select data-mp-field="waitSeconds">${[15, 45, 90, 180].map(v => `<option value="${v}"${f.waitSeconds === v ? ' selected' : ''}>${v} secondi</option>`).join('')}</select><small class="mp-note">Passato il tempo sceglierai tu: continuare ad aspettare o sfidare l’AI. Nessuna sostituzione automatica.</small></label>` : '';
+  const joining = f.opponent === 'join' || f.opponent === 'tjoin';
   const head = joining ? '' : `${fold('s-opp', '1 · Avversario', opponent + ai + wait, { open: true })}
-  ${fold('s-scen', '2 · Scenario', choice('scenario', rules.scenarios, f.scenario, s => `<strong>${esc(s.label)}</strong><small>${esc(s.detail)}</small>`) + `<p class="mp-note">${scenario.seats} seggi · ${scenario.territories.length} ${esc(scenario.unit)} · soglia ${scenario.threshold}%${scenario.bonus ? ` · premio di maggioranza ${Math.round(scenario.bonus * 100)}%` : ''}</p>`, { open: true })}
-  ${fold('s-obj', '3 · Obiettivo e modalità', choice('objective', objectives, f.objective, o => `<strong>${esc(o.label)}</strong><small>${esc(o.detail)}</small>`) + (f.objective === 'riforma' ? `<label class="mp-field"><span>Riforma</span><select data-mp-field="reform">${rules.reforms.map(r => `<option value="${r.id}"${f.reform === r.id ? ' selected' : ''}>${esc(r.label)}</option>`).join('')}</select></label>` : '') + choice('mode', rules.modes, f.mode, m => `<strong>${esc(m.label)}</strong><small>${esc(m.detail)}</small>`), { open: true })}
+  ${fold('s-scen', '2 · Scenario', choice('scenario', rules.scenarios, f.scenario, s => `<strong>${esc(s.label)}</strong><small>${esc(s.detail)}</small>`) + `<p class="mp-note">${scenario.seats} seggi · ${scenario.territories.length} ${esc(scenario.unit)} · soglia ${scenario.threshold}%${scenario.bonus ? ` · premio di maggioranza ${Math.round(scenario.bonus * 100)}%` : ''}</p><p class="mp-note"><b>Modello semplificato.</b> Gli scenari sono modelli competitivi pensati per il gioco: non riproducono la legge elettorale italiana vigente né i suoi dettagli (collegi, coalizioni, ballottaggi); il premio di maggioranza, dove c’è, è un modello astratto. Servono a rendere confrontabili due partiti con gli stessi mezzi.</p>`, { open: true })}
+  ${fold('s-obj', '3 · Obiettivo e modalità', choice('objective', objectives, f.objective, o => `<strong>${esc(o.label)}</strong><small>${esc(o.detail)}</small>`) + `<p class="mp-note">${esc(HINTS[f.objective] ?? '')}</p>` + (f.objective === 'riforma' ? `<label class="mp-field"><span>Riforma</span><select data-mp-field="reform">${rules.reforms.map(r => `<option value="${r.id}"${f.reform === r.id ? ' selected' : ''}>${esc(r.label)}</option>`).join('')}</select></label>` : '') + choice('mode', rules.modes, f.mode, m => `<strong>${esc(m.label)}</strong><small>${esc(m.detail)}</small>`), { open: true })}
   ${fold('s-time', '4 · Durata e tempi', `<div class="mp-field"><span>Durata</span>${choice('weeks', rules.durations.map(d => ({ id: d, label: `${d} settimane` })), f.weeks, d => `<strong>${d.label}</strong>`)}</div><div class="mp-field"><span>Tempo per ogni turno</span>${choice('turnHours', rules.turnHours.map(h => ({ id: h, label: h === 1 ? '1 ora (partita lampo)' : turnLabel(h) })), f.turnHours, d => `<strong>${d.label}</strong>`)}</div><div class="mp-field"><span>Se il turno non viene confermato</span>${choice('timeout', rules.timeouts, f.timeout, t => `<strong>${esc(t.label)}</strong><small>${esc(t.detail)}</small>`)}</div><p class="mp-note">Una proroga di ${rules.extensionHours} ore a testa, da concordare con l’avversario.</p>`)}`;
   const legacy = `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Multiplayer</button></div>
-  ${sectionHero({ kicker: 'NUOVA SFIDA', title: joining ? 'Entra nella sfida' : f.opponent === 'ai' ? 'Sfida l’intelligenza artificiale' : f.opponent === 'open' ? 'Cerca un avversario' : f.opponent === 'friend' ? `Sfida ${S.challengeTo}` : 'Crea una partita privata', lead: joining ? 'Crea il tuo partito: le regole sono quelle scelte da chi ti ha invitato, le vedrai prima di cominciare.' : 'Scegli lo scenario, l’obiettivo e le regole. Poi crea il tuo partito: l’avversario si troverà nelle tue stesse condizioni.', icon: 'flag' })}
+  ${sectionHero({ kicker: 'NUOVA SFIDA', title: joining ? 'Entra nella sfida' : f.opponent === 'ai' ? 'Sfida l’intelligenza artificiale' : f.opponent === 'queue' ? 'Cerca un avversario' : f.opponent === 'open' ? 'Apri una partita' : f.opponent === 'tournament' ? 'Crea un torneo' : f.opponent === 'tjoin' ? 'Iscriviti al torneo' : f.opponent === 'friend' ? `Sfida ${S.challengeTo}` : 'Crea una partita privata', lead: joining ? 'Crea il tuo partito: le regole sono quelle scelte da chi ti ha invitato, le vedrai prima di cominciare.' : 'Scegli lo scenario, l’obiettivo e le regole. Poi crea il tuo partito: l’avversario si troverà nelle tue stesse condizioni.', icon: 'flag' })}
   ${head}
   ${fold('s-party', '5 · Il tuo partito e il tuo politico', `<div class="mp-two"><label class="mp-field"><span>Nome del partito</span><input data-mp-field="party.name" maxlength="40" value="${esc(f.party.name)}" placeholder="Es. Patto Civico" /></label><label class="mp-field"><span>Sigla</span><input data-mp-field="party.abbr" maxlength="6" value="${esc(f.party.abbr)}" placeholder="PC" /></label><label class="mp-field"><span>Colore</span><input type="color" data-mp-field="party.color" value="${esc(f.party.color)}" /></label></div><div class="mp-two"><label class="mp-field"><span>Nome del leader</span><input data-mp-field="leader.firstName" maxlength="24" value="${esc(f.leader.firstName)}" /></label><label class="mp-field"><span>Cognome</span><input data-mp-field="leader.lastName" maxlength="24" value="${esc(f.leader.lastName)}" /></label><label class="mp-field"><span>Genere</span><select data-mp-field="leader.gender"><option value="donna"${f.leader.gender === 'donna' ? ' selected' : ''}>Donna</option><option value="uomo"${f.leader.gender === 'uomo' ? ' selected' : ''}>Uomo</option></select></label></div><div class="mp-avatar-pick">${avatarSvg(f.leader.avatar, { size: 84, label: 'Il tuo politico', focus: true, crop: '12 34 96 90' })}<button type="button" class="secondary-button" data-mp-avatar>Genera un altro volto</button></div>`, { open: true })}
   ${fold('s-prog', '6 · Programma e squadra', `<div class="mp-field"><span>Tre priorità del programma (${f.priorities.length}/3)</span><div class="mp-chips">${themeButtons}</div></div><div class="mp-field"><span>Profilo del leader</span>${choice('profile', rules.profiles, f.profile, p => `<strong>${esc(p.label)}</strong><small>${esc(p.detail)}</small>`)}</div><div class="mp-field"><span>Due collaboratori iniziali (${f.staff.length}/${rules.staffFree})</span><div class="mp-chips">${staffButtons}</div></div><label class="mp-field"><span>Posizione politica: ${f.lean < -0.3 ? 'sinistra' : f.lean > 0.3 ? 'destra' : 'centro'} (${num(f.lean, 1)})</span><input type="range" min="-1" max="1" step="0.1" value="${f.lean}" data-mp-field="lean" /></label><p class="mp-note">Conta nelle trattative con i partiti già presenti e nelle alleanze di governo.</p>`)}
@@ -193,7 +212,7 @@ function setupView() {
   // the guided procedure: one step at a time, progress and the summary of the choices always visible; the AI challenge can start from the party step
   const last = steps.length - 1; const step = Math.max(0, Math.min(S.step ?? 0, last));
   const partyAt = steps.findIndex(item => item[0] === 's-party');
-  const summary = [['Avversario', joining ? 'Invito ricevuto' : ({ ai: 'Intelligenza artificiale', human: 'Un amico (codice)', open: 'Avversario umano (ricerca)', friend: `Amico: ${S.challengeTo}` }[f.opponent])], ['Scenario', scenario?.label], ['Obiettivo', objectives.find(o => o.id === f.objective)?.label], ['Durata', `${f.weeks} settimane`], ['Il tuo partito', f.party.name || '—'], ['Priorità', f.priorities.length ? f.priorities.map(id => rules.themes[id]).join(', ') : '—']].filter(row => !(joining && ['Scenario', 'Obiettivo', 'Durata'].includes(row[0])));
+  const summary = [['Avversario', joining ? 'Invito ricevuto' : ({ ai: 'Intelligenza artificiale', human: 'Un amico (codice)', queue: 'Partita rapida (abbinamento)', open: 'Partita aperta', friend: `Amico: ${S.challengeTo}`, tournament: 'Torneo', tjoin: 'Torneo (iscrizione)' }[f.opponent])], ['Scenario', scenario?.label], ['Obiettivo', objectives.find(o => o.id === f.objective)?.label], ['Durata', `${f.weeks} settimane`], ['Il tuo partito', f.party.name || '—'], ['Priorità', f.priorities.length ? f.priorities.map(id => rules.themes[id]).join(', ') : '—']].filter(row => !(joining && ['Scenario', 'Obiettivo', 'Durata'].includes(row[0])));
   const stepper = `<ol class="mp-stepper" aria-label="Avanzamento">${steps.map((item, i) => `<li class="${i === step ? 'current' : i < step ? 'done' : ''}"><button type="button" data-mp-step="${i}" aria-current="${i === step}"><b>${i + 1}</b><span>${esc(item[1])}</span></button></li>`).join('')}</ol><div class="mp-progress" role="progressbar" aria-valuemin="1" aria-valuemax="${steps.length}" aria-valuenow="${step + 1}"><i style="width:${Math.round((step + 1) / steps.length * 100)}%"></i></div>`;
   const quick = f.opponent === 'ai' && partyAt > step ? `<button type="button" class="secondary-button" data-mp-step="${partyAt}">Avvio rapido: salta alla scelta del partito</button>` : '';
   const finalStep = step === last;
@@ -202,7 +221,81 @@ function setupView() {
   ${stepper}
   <div class="mp-wizard"><section class="sx-card mp-card mp-step-body">${steps[step][2]}${quick ? `<div class="mp-actions">${quick}</div>` : ''}</section>
   <aside class="sx-card mp-card mp-summary"><span class="section-kicker">RIEPILOGO</span><dl>${summary.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v ?? '—')}</dd></div>`).join('')}</dl></aside></div>
-  <div class="mp-dock mp-wizard-dock"><p class="mp-note">${esc(S.error)}</p><div class="mp-actions">${step > 0 ? `<button type="button" class="secondary-button" data-mp-step="${step - 1}">Indietro</button>` : ''}${finalStep ? `<button class="primary-button" data-mp-create${S.busy ? ' disabled' : ''}>${S.busy === 'create' ? 'Creazione…' : joining ? 'Entra nella partita' : f.opponent === 'ai' ? 'Crea e sfida l’AI' : f.opponent === 'friend' ? 'Invia la sfida' : 'Crea la partita'}</button>` : `<button type="button" class="primary-button" data-mp-step="${step + 1}">Avanti</button>`}</div></div>`;
+  <div class="mp-dock mp-wizard-dock"><p class="mp-note">${esc(S.error)}</p><div class="mp-actions">${step > 0 ? `<button type="button" class="secondary-button" data-mp-step="${step - 1}">Indietro</button>` : ''}${finalStep ? `<button class="primary-button" data-mp-create${S.busy ? ' disabled' : ''}>${S.busy === 'create' ? 'Creazione…' : joining ? 'Entra nella partita' : f.opponent === 'ai' ? 'Crea e sfida l’AI' : f.opponent === 'friend' ? 'Invia la sfida' : f.opponent === 'queue' ? 'Cerca un avversario' : f.opponent === 'tournament' ? 'Crea il torneo' : f.opponent === 'tjoin' ? 'Iscrivimi al torneo' : 'Crea la partita'}</button>` : `<button type="button" class="primary-button" data-mp-step="${step + 1}">Avanti</button>`}</div></div>`;
+}
+
+
+// ---------- quick match (the queue), statistics, tournaments, privacy ----------
+function queueView() {
+  const q = S.queue; const waits = S.rules.social?.queueWaits ?? [15, 45, 90, 180];
+  if (!q) return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Hub Multiplayer</button></div>${empty('Nessuna ricerca in corso.')}`;
+  const waited = q.waited ?? 0; const limit = S.form?.waitSeconds ?? 45; const offer = waited >= limit && !S.queueKeep;
+  const fact = q.compatible > 0 ? `${q.compatible} ${q.compatible === 1 ? 'giocatore sta' : 'giocatori stanno'} cercando con le tue stesse regole.` : q.searching > 1 ? `${q.searching} giocatori cercano una partita, ma con regole diverse dalle tue.` : 'Per ora nessun altro cerca una partita con queste regole.';
+  const cfg = q.config ?? {};
+  return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Hub Multiplayer</button></div>
+  ${sectionHero({ kicker: 'PARTITA RAPIDA', title: 'Cerco un avversario…', lead: 'La ricerca resta attiva finché questa pagina è aperta. Quando un altro giocatore cerca le tue stesse regole, vi abbino e confermate le regole insieme.', icon: 'users' })}
+  <section class="sx-card mp-card"><div class="mp-wait"><span class="mp-spinner" aria-hidden="true"></span><div><strong>In ricerca da ${waited} secondi</strong><small>${esc(fact)}</small></div></div>
+  <ul class="mp-rules"><li><b>Scenario</b> <span>${esc(scenarioLabel(cfg.scenario))}</span></li><li><b>Obiettivo</b> <span>${esc(S.rules.objectives.find(o => o.id === cfg.objective)?.label ?? '')}</span></li><li><b>Durata</b> <span>${cfg.weeks} settimane · turno di ${turnLabel(cfg.turnHours ?? 24)}</span></li><li><b>Classifica</b> <span>conta (partita competitiva)</span></li></ul>
+  <p class="mp-note">Attesa prima di valutare l’AI: ${waits.join(' / ')} secondi, a tua scelta. L’AI non subentra mai da sola.</p>
+  ${offer ? `<div class="mp-offer" role="alert"><strong>Nessun avversario trovato per ora</strong><p>Puoi continuare ad aspettare un giocatore reale oppure giocare subito contro l’AI: una partita di allenamento che non conta per la classifica.</p><div class="mp-actions"><button class="secondary-button" data-mp-queue-wait>Continua ad aspettare</button><div class="mp-ai-pick"><select data-mp-ai-level aria-label="Livello dell’AI">${S.rules.aiLevels.map(l => `<option value="${l.id}"${l.id === 'medio' ? ' selected' : ''}>${esc(l.label)}</option>`).join('')}</select><button class="primary-button" data-mp-queue-ai>Gioca contro l’AI</button></div></div></div>` : ''}
+  <div class="mp-actions"><button class="ghost-button danger" data-mp-queue-cancel>Annulla la ricerca</button></div></section>`;
+}
+function statsView() {
+  const st = S.stats, rk = S.ranking;
+  if (!st || !rk) return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Hub Multiplayer</button></div>${empty('Carico statistiche e classifica…')}`;
+  const you = rk.you;
+  const board = rk.board.length ? `<ol class="mp-board">${rk.board.map(r => `<li class="${r.you ? 'you' : ''}"><b>${r.position}</b><span><strong>${esc(r.username)}</strong><small>${r.won} vinte · ${r.lost} perse${r.reliability != null ? ` · affidabilità ${r.reliability}%` : ''}</small></span><em>${r.rating}</em></li>`).join('')}</ol>` : empty(`La classifica stagionale si apre dopo ${rk.rules.minGames} partite competitive concluse e valide: chi non ne ha ancora, non compare.`);
+  const pers = st.records.fastestWin ? `Vittoria più rapida: ${st.records.fastestWin.weeks} settimane.` : '';
+  const wide = st.records.widestMargin ? ` Margine più ampio: ${num(st.records.widestMargin.gap, 1)} punti.` : '';
+  return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Hub Multiplayer</button></div>
+  ${sectionHero({ kicker: 'STATISTICHE E CLASSIFICA', title: `Stagione ${rk.season}`, lead: rk.rules.text, icon: 'trophy', kpis: [{ label: 'Punteggio', value: String(you.rating), note: you.position ? `posizione ${you.position}` : `ancora ${you.needed} partite per entrare` }, { label: 'Vinte / perse', value: `${st.won} / ${st.lost}`, note: `${st.completed} concluse` }, { label: 'Completamento', value: st.completion == null ? '—' : `${st.completion}%`, note: `${st.started} iniziate` }, { label: 'Affidabilità', value: you.reliability == null ? '—' : `${you.reliability}%`, note: `${st.abandons} abbandoni` }] })}
+  <section class="sx-card mp-card"><span class="section-kicker">CLASSIFICA DELLA STAGIONE</span><h3>I migliori della stagione</h3>${board}<p class="mp-note">Punteggio di partenza ${rk.rules.start}. Contano solo le partite competitive tra due persone concluse; le partite iniziate e lasciate, o giocate sempre con lo stesso avversario, non fanno punti. Niente si compra.</p></section>
+  <section class="sx-card mp-card"><span class="section-kicker">LE TUE STATISTICHE</span><h3>Record personali</h3><dl class="mp-final-stats"><div><dt>Serie di vittorie</dt><dd>${st.bestStreak}</dd></div><div><dt>Partite tra giocatori</dt><dd>${st.humanGames}</dd></div><div><dt>Partite competitive valide</dt><dd>${st.rankedGames}</dd></div></dl><p class="mp-note">${esc(pers)}${esc(wide)} ${esc(st.note)}</p>
+  ${st.opponents.length ? `<h4>Avversari</h4><ul class="mp-list">${st.opponents.map(o => `<li><span><strong>${esc(o.username)}</strong><small>${o.won} vittorie tue · ${o.lost} sconfitte</small></span></li>`).join('')}</ul>` : ''}</section>`;
+}
+function tournamentsView() {
+  const t = S.tournaments; const sizes = S.rules.social?.tournamentSizes ?? [4, 8, 16];
+  const list = t?.tournaments ?? [];
+  const card = x => `<article class="mp-invite-card"><div><strong>${esc(x.name)}</strong><small>${x.size} partecipanti · ${x.status === 'registration' ? `iscrizioni aperte (${x.players}/${x.size})` : x.status === 'running' ? `in corso, turno ${x.round}` : x.status === 'finished' ? `concluso${x.winner ? `: vince ${esc(x.winner)}` : ''}` : 'annullato'}${x.invited ? ' · invitato' : ''}${x.youOut ? ' · eliminato' : ''}</small></div><div class="mp-actions"><button class="${x.invited ? 'primary-button' : 'secondary-button'}" data-mp-tour="${esc(x.id)}">${x.invited ? 'Rispondi all’invito' : 'Apri'}</button></div></article>`;
+  return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Hub Multiplayer</button></div>
+  ${sectionHero({ kicker: 'TORNEI PRIVATI', title: 'Coppe a eliminazione diretta', lead: `Tornei da ${sizes.join(', ')} partecipanti tra amici o con un codice: ogni sfida del tabellone è una partita 1 contro 1 vera, con le stesse regole. Chi non conferma l’inizio entro 48 ore perde a tavolino.`, icon: 'trophy', actions: '' })}
+  <section class="sx-card mp-card"><span class="section-kicker">NUOVO TORNEO</span><div class="mp-choices" role="radiogroup" aria-label="Partecipanti">${sizes.map(n => `<button type="button" class="mp-choice${S.tform.size === n ? ' active' : ''}" role="radio" aria-checked="${S.tform.size === n}" data-mp-tsize="${n}"><strong>${n} partecipanti</strong><small>${Math.log2(n)} turni</small></button>`).join('')}</div><div class="mp-actions"><button class="primary-button" data-mp-new="tournament">Crea il torneo</button></div>
+  <form class="mp-inline" data-mp-tjoin-form><input name="code" inputmode="text" autocapitalize="characters" autocomplete="off" maxlength="14" placeholder="Codice del torneo" aria-label="Codice del torneo" /><button class="secondary-button" type="submit">Iscriviti con un codice</button></form></section>
+  <section class="sx-card mp-card"><span class="section-kicker">I TUOI TORNEI</span>${list.length ? list.map(card).join('') : empty('Nessun torneo ancora. Crea il primo o iscriviti con un codice.')}</section>`;
+}
+function tournamentView() {
+  const t = S.tournament; if (!t) return `<div class="mp-top"><button class="ghost-button" data-mp-view="tournaments">‹ Tornei</button></div>${empty('Torneo non disponibile.')}`;
+  const slot = x => x ? `<span class="${x.out ? 'out' : ''}"><strong>${esc(x.name)}</strong><small>${esc(x.party ?? '')}</small></span>` : '<span class="tbd"><small>da definire</small></span>';
+  const bracket = `<div class="mp-bracket" role="list">${t.rounds.map(r => `<div class="mp-round" role="listitem"><h4>${esc(r.label)}</h4>${r.ties.map(x => `<div class="mp-tie${x.status === 'finished' ? ' done' : ''}">${slot(x.a)}<em>vs</em>${slot(x.b)}${x.winner ? `<small class="mp-note">Avanza ${esc((x.winner === x.a?.slot ? x.a : x.b)?.name ?? '')}</small>` : ''}${x.matchId ? `<button class="primary-button" data-mp-open="${esc(x.matchId)}">Gioca la sfida</button>` : ''}</div>`).join('')}</div>`).join('')}</div>`;
+  const code = S.tournamentCode ? `<div class="mp-code"><span class="section-kicker">CODICE DEL TORNEO</span><strong>${esc(S.tournamentCode)}</strong><small>Mostrato adesso: chi lo ha può iscriversi finché ci sono posti.</small><div class="mp-actions"><button class="secondary-button" data-mp-copy="${esc(S.tournamentCode)}">Copia il codice</button></div></div>` : '';
+  const invite = t.owner && t.status === 'registration' ? `<form class="mp-inline" data-mp-tinvite-form><input name="username" autocomplete="off" maxlength="32" placeholder="Nome utente di un amico" aria-label="Invita un amico" /><button class="secondary-button" type="submit">Invita</button></form>` : '';
+  const join = t.invited && !t.youIn ? `<div class="mp-offer"><strong>Sei stato invitato</strong><p>Crea il tuo partito per iscriverti.</p><div class="mp-actions"><button class="primary-button" data-mp-new="tjoin" data-mp-tid="${esc(t.id)}">Iscriviti</button><button class="secondary-button" data-mp-tdecline="${esc(t.id)}">Rifiuta</button></div></div>` : '';
+  return `<div class="mp-top"><button class="ghost-button" data-mp-view="tournaments">‹ Tornei</button></div>
+  ${sectionHero({ kicker: `TORNEO · ${t.size} PARTECIPANTI`, title: t.name, lead: `${t.status === 'registration' ? `Iscrizioni aperte: ${t.players.length}/${t.size}. Il torneo comincia da solo quando i posti sono pieni.` : t.status === 'running' ? `In corso: turno ${t.round} di ${t.rounds.length}.` : t.status === 'finished' ? `Concluso: vince ${t.winner?.name ?? ''}.` : 'Annullato.'}`, icon: 'trophy', actions: '' })}
+  <section class="sx-card mp-card">${join}${code}${invite}${t.status === 'registration' ? `<ul class="mp-list">${t.players.map(p => `<li><span><strong>${esc(p.name)}${p.you ? ' (tu)' : ''}</strong><small>${esc(p.party ?? '')}</small></span></li>`).join('')}</ul><div class="mp-actions"><button class="ghost-button danger" data-mp-twithdraw="${esc(t.id)}">${t.owner ? 'Annulla il torneo' : 'Ritirati'}</button></div>` : bracket}<p class="mp-note">${esc(t.rules)}</p></section>`;
+}
+function settingsView() {
+  const st = S.settings ?? { presence: 'friends', lastSeen: true, activity: true, ranking: true };
+  const toggle = (key, label, hint, on) => `<label class="mp-switch"><input type="checkbox" data-mp-setting="${key}"${on ? ' checked' : ''} /><span><strong>${esc(label)}</strong><small>${esc(hint)}</small></span></label>`;
+  return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Hub Multiplayer</button></div>
+  ${sectionHero({ kicker: 'PRIVACY E BLOCCHI', title: 'Chi ti vede, chi può sfidarti', lead: 'Decidi che cosa vedono gli altri di te. Niente chat libera: solo messaggi rapidi predefiniti, che si possono sempre ignorare.', icon: 'shield', actions: '' })}
+  <section class="sx-card mp-card"><span class="section-kicker">PRESENZA</span>${toggle('presence', 'Mostra agli amici se sono online', 'Spento: appari sempre offline, senza ultimo accesso.', st.presence === 'friends')}${toggle('lastSeen', 'Mostra l’ultimo accesso', 'Solo agli amici, solo se la presenza è visibile.', st.lastSeen)}${toggle('activity', 'Mostra agli amici i miei ultimi risultati', 'Vittoria o sconfitta e tipo di sfida; mai i dettagli.', st.activity)}${toggle('ranking', 'Compari nella classifica stagionale', 'Spento: giochi comunque, ma non compari nell’elenco.', st.ranking)}</section>
+  <section class="sx-card mp-card"><span class="section-kicker">GIOCATORI BLOCCATI</span>${S.blocks.length ? `<ul class="mp-list">${S.blocks.map(b => `<li><span><strong>${esc(b.username)}</strong></span><button class="secondary-button" data-mp-unblock="${esc(b.username)}">Sblocca</button></li>`).join('')}</ul>` : empty('Nessun giocatore bloccato.')}<p class="mp-note">Un giocatore bloccato non può inviarti richieste, sfide o messaggi, e non vede la tua presenza.</p></section>`;
+}
+function reportView() {
+  const who = S.reportTo; const reasons = S.rules.social?.reportReasons ?? {};
+  return `<div class="mp-top"><button class="ghost-button" data-mp-view="${S.match ? 'match' : 'friends'}">‹ Indietro</button></div>
+  ${sectionHero({ kicker: 'SEGNALA O BLOCCA', title: who, lead: 'Puoi bloccare il giocatore (smette di vederti e di scriverti) e, se serve, segnalarlo. La segnalazione resta riservata.', icon: 'shield', actions: '' })}
+  <section class="sx-card mp-card"><form data-mp-report-form class="mp-form"><label class="mp-field"><span>Motivo</span><select name="reason">${Object.entries(reasons).map(([id, label]) => `<option value="${id}">${esc(label)}</option>`).join('')}</select></label><label class="mp-field"><span>Nota (facoltativa, 200 caratteri)</span><input name="note" maxlength="200" autocomplete="off" /></label><div class="mp-actions"><button class="primary-button" type="submit" name="act" value="report">Segnala e blocca</button><button class="secondary-button" type="submit" name="act" value="block">Solo blocca</button></div></form></section>`;
+}
+function rematchView() {
+  const r = S.rematch; if (!r) return hubView();
+  const cfg = r.config;
+  const change = (name, label, options) => `<div class="mp-field"><span>${label}</span><div class="mp-choices">${options.map(([v, text]) => `<button type="button" class="mp-choice${cfg[name] === v ? ' active' : ''}" data-mp-rm="${name}" data-value="${v}"><strong>${esc(text)}</strong></button>`).join('')}</div></div>`;
+  return `<div class="mp-top"><button class="ghost-button" data-mp-open="${esc(r.id)}">‹ Risultato</button></div>
+  ${sectionHero({ kicker: 'RIVINCITA', title: `Sfida di nuovo ${r.to}`, lead: 'La sfida parte come invito diretto allo stesso giocatore, con le regole della partita appena conclusa. Puoi cambiarle prima di inviarla.', icon: 'flag', actions: '' })}
+  <section class="sx-card mp-card">${change('weeks', 'Durata', S.rules.durations.map(d => [d, `${d} settimane`]))}${change('turnHours', 'Tempo per turno', S.rules.turnHours.map(h => [h, turnLabel(h)]))}<ul class="mp-rules"><li><b>Scenario</b> <span>${esc(scenarioLabel(cfg.scenario))}</span></li><li><b>Obiettivo</b> <span>${esc(S.rules.objectives.find(o => o.id === cfg.objective)?.label ?? '')}</span></li></ul>
+  ${r.unavailable ? `<div class="mp-offer" role="alert"><strong>${esc(r.unavailable)}</strong><p>Non è più possibile giocare la rivincita con questo giocatore: puoi creare una nuova partita privata con le stesse regole.</p><div class="mp-actions"><button class="primary-button" data-mp-new="human">Crea una nuova partita privata</button></div></div>` : `<div class="mp-actions"><button class="primary-button" data-mp-rm-send${S.busy ? ' disabled' : ''}>Invia la sfida</button><button class="ghost-button" data-mp-open="${esc(r.id)}">Annulla</button></div>`}</section>`;
 }
 
 // the two parties face to face: name and mark, leader, colours, confirmation (lobby) or consensus and seats (match)
@@ -324,6 +417,48 @@ function comparisonTable(m) {
   return `<div class="mp-compare" role="table" aria-label="Confronto tra i due partiti"><div class="mp-compare-head" role="row"><span></span><b style="--c:${esc(g.parties[you].color)}">${esc(g.parties[you].abbr)} (tu)</b><b style="--c:${esc(g.parties[foe].color)}">${esc(g.parties[foe].abbr)}</b></div>${rows.map(([k, a, b]) => `<div role="row"><span role="rowheader">${esc(k)}</span><span role="cell">${a}</span><span role="cell">${b}</span></div>`).join('')}</div>`;
 }
 
+
+// the objective of the match, always in front of the player: what it is, where I stand, how far, until when, and which actions move it
+function objectiveBlock(m) {
+  const g = m.game; const you = m.me; const foe = you === 'A' ? 'B' : 'A'; const me = g.status_by_seat[you], rival = g.status_by_seat[foe];
+  const weeksLeft = Math.max(0, g.weeks - g.week + 1);
+  const elect = g.electionWeek && g.week <= g.electionWeek ? `Elezioni alla settimana ${g.electionWeek}` : null;
+  const distance = me.reached ? 'Obiettivo raggiunto.' : me.target ? `Ti mancano ${num(Math.max(0, me.target - me.value), 1)} su ${num(me.target, 0)}.` : 'Il valore si confronta con quello dell’avversario.';
+  const ratio = me.target ? Math.min(100, me.value / me.target * 100) : Math.min(100, Math.max(0, me.value));
+  const gov = g.govt ? govtPath(m) : '';
+  const tie = (g.tiebreaks ?? []).map(x => `<li>${esc(x)}</li>`).join('');
+  return `<section class="sx-card mp-card mp-objective" aria-label="Obiettivo della sfida"><span class="section-kicker">OBIETTIVO DELLA SFIDA</span><h3>${esc(g.objective.label)}</h3><p class="mp-note">${esc(g.objective.detail)}</p>
+  <div class="mp-prog"><strong>${esc(g.parties[you].name)} (tu)</strong>${bar(me.target ? Math.min(me.value, me.target) : me.value, me.target ?? 100, g.parties[you].color)}<small>${esc(me.detail)}</small></div>
+  <ul class="mp-rules"><li><b>Stato</b> <span>${esc(distance)}</span></li><li><b>Avversario</b> <span>${rival.reached ? 'ha raggiunto l’obiettivo' : rival.target ? `${num(rival.value, 1)} su ${num(rival.target, 0)}` : esc(rival.detail ?? '')}</span></li><li><b>Scadenza</b> <span>${m.status === 'finished' ? 'sfida conclusa' : `${weeksLeft} settimane alla fine`}</span>${elect ? ` <span>${esc(elect)}</span>` : ''}</li><li><b>Cosa lo muove</b> <span>${esc(HINTS[g.objective.id ?? m.config.objective] ?? '')}</span></li><li><b>Se nessuno lo raggiunge</b> <span>vince chi alla scadenza ha il risultato migliore. Spareggi, nell’ordine:</span><ol class="mp-tie-order">${tie}</ol></li></ul>${gov}</section>`;
+}
+function govtPath(m) {
+  const g = m.game; const gv = g.govt; const you = m.me;
+  const steps = [['consultazioni', 'Consultazioni'], ['incarico', 'Incarico'], ['programma', 'Programma'], ['nomina', 'Nomina dei ministri'], ['fiducia', 'Voto di fiducia']];
+  const at = gv.phase === 'consultazioni' ? 0 : gv.phase === 'incarico' ? (gv.nominated ? 4 : gv.program ? 3 : 2) : gv.phase === 'formato' ? 5 : -1;
+  const holder = gv.holder ? (gv.holder === you ? 'Tu' : g.parties[gv.holder].name) : null;
+  const done = gv.phase === 'formato' ? 5 : Math.max(0, at);
+  const list = `<ol class="mp-steps" aria-label="Percorso verso il Governo">${steps.map((x, i) => `<li class="${i < done ? 'done' : i === at ? 'current' : ''}"><b>${i + 1}</b><span>${x[1]}</span></li>`).join('')}</ol>`;
+  const text = gv.phase === 'fallito' ? '<p class="mp-note">Nessun Governo ha ottenuto la fiducia: l’obiettivo non è raggiungibile.</p>' : gv.phase === 'formato' ? `<p class="mp-note">Governo in carica.</p>${gv.formed ? `<p class="mp-note">${gv.formed === you ? 'Il Governo è il tuo.' : `Governo di ${esc(g.parties[gv.formed]?.name ?? '')}`}</p>` : ''}` : gv.phase === 'consultazioni' ? '<p class="mp-note">Prima si vota e si fanno le consultazioni: i seggi da soli non bastano.</p>' : `<p class="mp-note">Incarico a ${esc(holder ?? '—')}</p><ul class="mp-lines"><li>${gv.program ? 'programma presentato' : 'programma da presentare'}</li><li>${gv.nominated ? 'ministri nominati' : 'ministri da nominare'}</li><li>Per la fiducia servono ${gv.need} seggi su ${g.scenario.seats}.</li></ul>`;
+  return `<h4>Percorso verso il Governo</h4>${list}${text}`;
+}
+const govtPlanBlock = (m, plan) => {
+  const g = m.game; const gv = g.govt; if (!gv || gv.phase !== 'incarico' || gv.holder !== m.me) return '';
+  const lim = gv.limits; const prog = plan.govt?.program, nom = plan.govt?.nominate;
+  return `<p>Hai l’incarico. Ogni passo costa ${lim.program.ap} punto azione e ${lim.program.capital} di capitale; il voto di fiducia arriva alla chiusura della settimana, se hai i numeri.</p><div class="mp-choices"><button type="button" class="mp-choice${gv.program ? ' done' : prog ? ' active' : ''}" data-mp-govt="program"${gv.program ? ' disabled' : ''} aria-pressed="${Boolean(prog)}"><strong>${gv.program ? 'Programma presentato' : 'Presenta il programma'}</strong></button><button type="button" class="mp-choice${gv.nominated ? ' done' : nom ? ' active' : ''}" data-mp-govt="nominate"${gv.nominated || !(gv.program || prog) ? ' disabled' : ''} aria-pressed="${Boolean(nom)}"><strong>${gv.nominated ? 'Ministri nominati' : 'Nomina i ministri'}</strong><small>${gv.program || prog ? '' : 'prima il programma'}</small></button></div>`;
+};
+// quick messages and reactions instead of a free chat: a short list, rate limited by the server, visible only to the two players
+function quickBlock(m) {
+  if (m.mode !== 'human' || !['ready', 'running'].includes(m.status)) return '';
+  const cat = S.rules.social ?? {}; const msgs = Object.entries(cat.quick ?? {}); const reacts = Object.entries(cat.reactions ?? {});
+  const log = S.quick.slice(-4).map(x => `<li class="${x.mine ? 'mine' : ''}"><b>${x.mine ? 'Tu' : esc(x.from)}</b> ${esc(x.text)}</li>`).join('');
+  return `<section class="sx-card mp-card mp-quick"><span class="section-kicker">MESSAGGI RAPIDI</span>${log ? `<ul class="mp-lines">${log}</ul>` : '<p class="mp-note">Nessun messaggio ancora. Non c’è una chat libera: solo frasi predefinite e reazioni.</p>'}<div class="mp-chips" role="group" aria-label="Messaggi rapidi">${msgs.map(([id, text]) => `<button type="button" class="mp-chip-btn" data-mp-say="${esc(id)}">${esc(text)}</button>`).join('')}</div><div class="mp-chips" role="group" aria-label="Reazioni">${reacts.map(([id, text]) => `<button type="button" class="mp-chip-btn" data-mp-say="${esc(id)}" aria-label="${esc(text)}">${esc(text)}</button>`).join('')}</div><div class="mp-actions"><button class="ghost-button" data-mp-report="${esc(m.players.find(p => p.seat !== m.me)?.name ?? '')}">Segnala o blocca il giocatore</button></div></section>`;
+}
+const planState = m => {
+  if (m.turn.confirmed) return m.turn.opponentConfirmed ? ['Entrambi confermati: la settimana si risolve', 'good'] : ['Confermato · in attesa dell’avversario', 'good'];
+  if (/^Salvataggio/.test(S.saved ?? '')) return ['Bozza in salvataggio…', 'warn'];
+  return S.plan && (S.plan.activities.length || S.plan.respond || S.plan.focus || S.plan.court.length || S.plan.reform || S.plan.govt) ? ['Bozza salvata · non ancora confermata', 'warn'] : ['Nessuna decisione ancora', 'neutral'];
+};
+
 // ---------- the match ----------
 function matchView(m) {
   const g = m.game; const you = m.me; const foe = you === 'A' ? 'B' : 'A';
@@ -341,20 +476,21 @@ function matchView(m) {
     { label: theirs.abbr, value: pct(poll[foe]), note: `${g.seats[foe] ?? 0} seggi (proiezione)`, tone: poll[foe] > poll[you] ? 'bad' : '' }
   ] })}
   ${leadBar(m)}
-  ${finished ? resultView(m) : `<div class="mp-next"><span>${badge(m.turn.confirmed ? 'Turno bloccato' : 'Da pianificare', m.turn.confirmed ? 'good' : 'warn')}</span><span>${esc(next)}</span><span>${m.turn.opponentConfirmed ? `${esc(theirs.name)} ha confermato` : `${esc(theirs.name)} sta ancora decidendo`}</span></div>`}
+  ${finished ? resultView(m) : `${objectiveBlock(m)}<div class="mp-next"><span>${badge(...planState(m))}</span><span>${esc(next)}</span><span>${m.turn.opponentConfirmed ? `${esc(theirs.name)} ha confermato` : `${esc(theirs.name)} sta ancora decidendo`}</span><span class="mp-deadline">Scadenza del turno: <b data-mp-countdown="${esc(m.deadline ?? '')}">${esc(countdown(m.deadline))}</b></span></div>`}
   <nav class="sx-tabs mp-tabs" role="tablist" aria-label="Sezioni della partita">${tabs.map(([id, label]) => `<button type="button" role="tab" class="sx-tab${S.tab === id ? ' active' : ''}" data-mp-tab="${id}" aria-selected="${S.tab === id}">${esc(label)}</button>`).join('')}</nav>
-  ${S.tab === 'turno' ? turnView(m) : S.tab === 'classifica' ? standingView(m, me, rival) : S.tab === 'trattative' ? dealsView(m) : S.tab === 'partito' ? partyView(m) : chronicleView(m)}`;
+  ${S.tab === 'turno' ? turnView(m) + quickBlock(m) : S.tab === 'classifica' ? standingView(m, me, rival) : S.tab === 'trattative' ? dealsView(m) : S.tab === 'partito' ? partyView(m) : chronicleView(m)}`;
 }
 
 function resultView(m) {
   const g = m.game; const w = g.winner; const won = w.seat === m.me; const you = m.me; const foe = you === 'A' ? 'B' : 'A'; const hist = histOf(m); const last = hist[hist.length - 1];
-  const reasons = { obiettivo: 'Ha raggiunto l’obiettivo.', scadenza: 'Alla scadenza ha il risultato migliore.', forfait: 'L’avversario ha perso per forfait.', abbandono: 'L’avversario ha abbandonato.' };
+  const reasons = { obiettivo: 'Ha raggiunto l’obiettivo per primo.', scadenza: 'Nessuno ha raggiunto l’obiettivo: alla scadenza ha il risultato migliore.', forfait: 'L’avversario ha perso per forfait (turni non giocati).', abbandono: 'L’avversario ha lasciato la partita.' };
+  const kind = END_TEXT[w.reason] ?? ['Sfida conclusa', 'neutral'];
   const side = seat => { const p = g.parties[seat]; const st = g.status_by_seat[seat]; const final = g.election ? g.election.national[seat] : last?.shares[seat]; return `<div class="mp-final-side${w.seat === seat ? ' winner' : ''}" style="--c:${esc(p.color)}">${partyMark(p, 52)}<div><strong>${esc(p.name)}${seat === you ? ' (tu)' : ''}</strong><small>${esc(p.leader?.firstName ?? '')} ${esc(p.leader?.lastName ?? '')}</small></div>${w.seat === seat ? badge('Vincitore', 'good') : ''}<dl><div><dt>${g.election ? 'Voti' : 'Consenso'}</dt><dd>${pct(final ?? 0)}</dd></div><div><dt>Seggi</dt><dd>${(g.election ? g.election.seats[seat] : g.seats[seat]) ?? 0}</dd></div><div><dt>Obiettivo</dt><dd>${st.reached ? 'raggiunto' : st.target ? `${num(st.value, 1)} / ${num(st.target, 0)}` : num(st.value, 1)}</dd></div></dl></div>`; };
   const deals = g.negotiations; const signed = deals.filter(n => ['accettata', 'conclusa', 'revocata'].includes(n.status));
   const stats = [['Settimane giocate', `${Math.min(g.week, g.weeks)}/${g.weeks}`], ['Trattative aperte', String(deals.length)], ['Accordi firmati', String(signed.length)], ['Accordi revocati', String(deals.filter(n => n.status === 'revocata').length)], ['Eventi in cronaca', String(g.log.length)]];
   const at = m.finished ? new Date(m.finished).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' }) : '';
   const newCfg = m.mode === 'ai' ? 'Rivincita contro l’AI' : 'Rivincita: invita di nuovo';
-  return `<section class="sx-card mp-result mp-final tone-${won ? 'good' : 'bad'}"><span class="section-kicker">${won ? 'VITTORIA' : 'SCONFITTA'} · SFIDA CONCLUSA</span><h3>${esc(g.parties[w.seat].name)} vince la sfida</h3><p>${esc(reasons[w.reason] ?? '')} ${esc(w.objective ?? '')}${w.tiebreak ? ` Criterio decisivo: ${esc(w.tiebreak.toLowerCase())}.` : ''}</p>
+  return `<section class="sx-card mp-result mp-final tone-${won ? 'good' : 'bad'}"><span class="section-kicker">${won ? 'VITTORIA' : 'SCONFITTA'} · SFIDA CONCLUSA</span><h3>${esc(g.parties[w.seat].name)} vince la sfida</h3><p>${badge(kind[0], kind[1])}</p><p>${esc(reasons[w.reason] ?? '')}</p>${w.objective ? `<p>${esc(w.objective)}</p>` : ''}${w.tiebreak ? `<p>Criterio decisivo: ${esc(w.tiebreak.toLowerCase())}.</p>` : ''}${w.reason === 'scadenza' && !w.tiebreak ? '<p class="mp-note">La sfida non prevede il pareggio: a parità decide l’ordine degli spareggi.</p>' : ''}
     <div class="mp-final-sides">${side(you)}<span class="mp-vs-badge" aria-hidden="true">VS</span>${side(foe)}</div>
     <p class="mp-note"><b>Obiettivo della sfida:</b> ${esc(g.objective.label)}. ${esc(g.objective.detail)}</p>
     <h4>Come si è arrivati qui</h4>${consensusChart(m)}
@@ -383,6 +519,7 @@ function turnView(m) {
   sections.push(fold('t-list', 'Candidati e liste', `<p class="mp-note">Un candidato forte rende di più nel suo territorio. Cambiarlo costa dalla tesoreria.</p>${g.territories.map(t => `<label class="mp-field"><span>${esc(t.label)}</span><select data-mp-slate="${t.id}">${o.slate[t.id].map(c => { const cur = (plan.slate[t.id] ?? g.me.slate[t.id].id) === c.id; return `<option value="${c.id}"${cur ? ' selected' : ''}>${esc(c.name)} — forza ${c.strength}, ${esc(c.type)}${c.cost && g.me.slate[t.id].id !== c.id ? ` — ${euro(c.cost)}` : ''}</option>`; }).join('')}</select></label>`).join('')}`, {}));
   sections.push(fold('t-staff', 'Dirigenti e collaboratori', `<p class="mp-note">Una nomina costa ${euro(o.staffCost.treasury)} dalla tesoreria e ${o.staffCost.capital} di capitale; l’effetto dipende dalla competenza della persona.</p>${S.rules.staff.map(s => `<label class="mp-field"><span>${esc(s.label)} — ${esc(s.detail)}</span><select data-mp-appoint="${s.id}"><option value="">${g.me.staff[s.id] ? `Resta ${esc(g.me.staff[s.id].name)} (${Math.round(g.me.staff[s.id].quality * 100)}%)` : 'Vacante'}</option>${o.staff[s.id].filter(c => c.id !== g.me.staff[s.id]?.id).map(c => `<option value="${c.id}"${plan.appoint?.candidateId === c.id ? ' selected' : ''}>${esc(c.name)} — competenza ${Math.round(c.quality * 100)}%</option>`).join('')}</select></label>`).join('')}`, { meta: Object.keys(g.me.staff).length + ' incarichi' }));
   sections.push(fold('t-fee', 'Quota di iscrizione', `<label class="mp-field"><span>Quota annua: <b data-mp-feeval>${plan.fee ?? g.me.org.fee} €</b></span><input type="range" min="10" max="100" step="5" value="${plan.fee ?? g.me.org.fee}" data-mp-fee /></label><p class="mp-note">Una quota più alta porta più entrate ma allontana iscritti; una più bassa ne attira.</p>`, {}));
+  if (g.govt && g.govt.phase === 'incarico' && g.govt.holder === m.me) sections.push(fold('t-gov', 'Governo: programma e ministri', govtPlanBlock(m, plan), { open: true, meta: plan.govt?.program || plan.govt?.nominate ? 'in programma' : 'da fare' }));
   if (o.reformOpen) sections.push(fold('t-ref', 'Riforma', `<p>Presenta «${esc(g.objective.reform?.label ?? '')}» in assemblea (2 punti azione, 3 di capitale). Passa se i voti favorevoli superano la metà dei seggi.</p><button type="button" class="${plan.reform ? 'primary-button' : 'secondary-button'}" data-mp-reform aria-pressed="${plan.reform}">${plan.reform ? 'Riforma in programma' : 'Presenta la riforma'}</button>`, { open: true }));
   return `<section class="sx-card mp-card mp-planner">${sections.join('')}</section>
   <div class="mp-dock" data-mp-dock><div class="mp-dock-sum"><span class="${cost.ap > 6 ? 'bad' : ''}"><b data-mp-c="ap">${cost.ap}</b>/6 PA</span><span class="${cost.funds > res.funds ? 'bad' : ''}"><b>${euro(cost.funds)}</b> / ${euro(res.funds)}</span><span class="${cost.treasury > res.treasury ? 'bad' : ''}"><b>${euro(cost.treasury)}</b> tes. / ${euro(res.treasury)}</span><span class="${cost.capital > res.capital ? 'bad' : ''}"><b>${cost.capital}</b>/${num(res.capital, 1)} cap.</span></div><small class="mp-note" data-mp-dock-note>${esc(S.planErrors[0] ?? S.saved)}</small><button class="primary-button" data-mp-confirm${over || S.busy ? ' disabled' : ''}>${S.busy === 'turn' ? 'Invio…' : 'Blocca il turno'}</button></div>`;
@@ -401,7 +538,7 @@ function standingBody(m) {
   const hist = g.poll.history.filter(h => h.week >= 0);
   const spark = id => { const pts = hist.map(h => h.shares[id] ?? 0); if (pts.length < 2) return ''; const lo = Math.min(...pts), hi = Math.max(...pts, lo + 0.5); return `<svg class="mp-spark" viewBox="0 0 60 18" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="${pts.map((v, i) => `${i / (pts.length - 1) * 58 + 1},${16 - (v - lo) / (hi - lo) * 14}`).join(' ')}"/></svg>`; };
   const src = g.election ? 'Risultato delle elezioni' : 'Sondaggio pubblicato (con margine d’errore di circa ±1,5 punti) e proiezione in seggi';
-  return `<p class="mp-note">${esc(src)}. I dati sono simulazione: la partenza dei partiti già presenti usa l’ultimo sondaggio nazionale reale del gioco.</p><ul class="mp-table">${rows.map(r => `<li class="${r.you ? 'you' : ''}"><span class="mp-name"><i style="background:${esc(r.color)}"></i>${esc(r.name)}${r.you ? ' (tu)' : ''}</span>${bar(poll[r.id] ?? 0, max, r.color)}<b>${pct(poll[r.id] ?? 0)}</b><span class="mp-seats">${seats[r.id] ?? 0} seggi</span><span class="mp-spark-wrap">${spark(r.id)}</span></li>`).join('')}</ul>`;
+  return `<p class="mp-note">${esc(src)}.</p><p class="mp-note">I partiti già presenti partono dalla supermedia dei sondaggi: è la fotografia di un giorno, non il sondaggio di oggi. Da lì la partita è una simulazione.</p>${g.baseline?.dateLabel ? `<p class="mp-note">Data della fotografia: ${esc(g.baseline.dateLabel)}</p><p class="mp-note">Fonte: ${esc(g.baseline.label)}</p>` : ''}<ul class="mp-table">${rows.map(r => `<li class="${r.you ? 'you' : ''}"><span class="mp-name"><i style="background:${esc(r.color)}"></i>${esc(r.name)}${r.you ? ' (tu)' : ''}</span>${bar(poll[r.id] ?? 0, max, r.color)}<b>${pct(poll[r.id] ?? 0)}</b><span class="mp-seats">${seats[r.id] ?? 0} seggi</span><span class="mp-spark-wrap">${spark(r.id)}</span></li>`).join('')}</ul>`;
 }
 function standingView(m, me, rival) {
   const g = m.game; const foe = m.me === 'A' ? 'B' : 'A';
@@ -473,6 +610,13 @@ function body() {
   if (!S.rules) return `<section class="sx-card mp-card"><p>Carico il multiplayer…</p></section>`;
   const m = S.match;
   if (S.view === 'friends') return friendsView();
+  if (S.view === 'queue') return queueView();
+  if (S.view === 'stats') return statsView();
+  if (S.view === 'tournaments') return tournamentsView();
+  if (S.view === 'tournament') return tournamentView();
+  if (S.view === 'settings') return settingsView();
+  if (S.view === 'report') return reportView();
+  if (S.view === 'rematch') return rematchView();
   if (S.view === 'setup') return setupView();
   if (S.view === 'match' && m) return m.game && ['running', 'finished'].includes(m.status) ? matchView(m) : lobbyView(m);
   return hubView();
@@ -498,7 +642,7 @@ async function boot() {
   if (loading) return loading;
   loading = (async () => {
     try {
-      const { mpStatus } = await import('../core/mp-client.js?v=20261217-5');
+      const { mpStatus } = await import('../core/mp-client.js?v=20261217-10');
       const status = await mpStatus();
       S.status = status.enabled ? 'on' : 'off';
       if (status.enabled && mpSignedIn()) { await loadRules(); await refreshLists(); }
@@ -507,18 +651,38 @@ async function boot() {
   })();
   return loading;
 }
+// The light polling of the page. Everything is paused while the page is hidden (a slow beat of a few minutes keeps the counters fresh), and the presence heartbeat is sent only while the page is open, signed in
+// and on: closing the page lets the presence expire by itself on the server.
+const beat = async () => {
+  if (S.status !== 'on' || !mpSignedIn()) return;
+  const gap = document.hidden ? 180000 : (S.rules?.social?.heartbeatSeconds ?? 45) * 1000;
+  if (Date.now() - S.beatAt < gap - 1000) return;
+  S.beatAt = Date.now();
+  try { const r = await mpCall('POST', '/presence', { state: S.view === 'match' && S.match?.status === 'running' ? 'online' : 'online', matchId: S.view === 'match' && S.match?.status === 'running' ? S.match.id : undefined }, { key: null }); if (r.counters) { S.hub = r.counters; if (S.view === 'home') draw(); } } catch { /* offline: the presence expires, nothing else to do */ }
+};
 function poll() {
   clearInterval(timer);
   timer = setInterval(async () => {
-    if (document.hidden || !hosts.size || S.busy) return;
+    if (!hosts.size || S.busy) return;
+    await beat();
+    if (document.hidden) return;
     try {
-      if (S.view === 'match' && S.match && ['lobby', 'ready', 'running'].includes(S.match.status)) { const before = S.match; const m = await openMatch(S.match.id, { quiet: true }); if (m.status === 'lobby' && S.match.id === before.id) draw(); }
+      if (S.view === 'match' && S.match && ['lobby', 'ready', 'running'].includes(S.match.status)) { const before = S.match; const m = await openMatch(S.match.id, { quiet: true }); if (m.status === 'lobby' && S.match.id === before.id) draw(); if (m.mode === 'human' && Date.now() - S.pollAt > 20000) { S.pollAt = Date.now(); await loadQuick(m.id); draw(); } }
+      else if (S.view === 'queue') {
+        const q = await mpCall('GET', '/queue');
+        if (q.state === 'matched') { S.queue = null; await openMatch(q.id); S.view = 'match'; S.tab = 'turno'; await refreshLists(); S.notice = 'Avversario trovato: controlla le regole e conferma.'; draw(); }
+        else if (q.state === 'searching') { S.queue = q; draw(); }
+        else { S.queue = null; S.view = 'home'; S.notice = q.state === 'expired' ? 'La ricerca è scaduta: nessun avversario è arrivato.' : ''; await refreshLists(); draw(); }
+      }
+      else if (S.view === 'friends' && Date.now() - S.listAt > 20000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
       else if (S.view === 'home' && Date.now() - S.listAt > 12000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
     } catch { /* offline: try again at the next beat */ }
   }, 6000);
   clearInterval(tick);
   tick = setInterval(() => { for (const host of hosts) { host.querySelectorAll('[data-mp-countdown]').forEach(node => { node.textContent = countdown(node.dataset.mpCountdown); }); } if (S.match?.status === 'lobby') { const limit = JSON.parse(localStorage.getItem('politicando.mp.wait') || '{}')[S.match.id] ?? 45; if (Math.floor((Date.now() - (S.waitSince[S.match.id] ?? Date.now())) / 1000) === limit) draw(); } }, 1000);
+  document.removeEventListener('visibilitychange', onVisible); document.addEventListener('visibilitychange', onVisible);
 }
+function onVisible() { if (!document.hidden && hosts.size && S.status === 'on' && mpSignedIn() && !S.busy) { S.beatAt = 0; beat(); if (S.view === 'friends' || S.view === 'home') refreshLists().then(draw).catch(() => {}); } }
 const setPath = (obj, path, value) => { const keys = path.split('.'); let o = obj; while (keys.length > 1) o = o[keys.shift()]; o[keys[0]] = value; };
 
 // The confirmation is the game's own dialog (app.js: title, description, «Annulla» always there, focus on the safe button, Escape = cancel, keyboard trap): never the native browser dialog. After it the
@@ -533,7 +697,7 @@ async function confirmAction(opener, spec) {
   return Boolean(answer?.ok);
 }
 // the attributes of every control of the page (the click handler finds the nearest one)
-const CLICK_ATTRS = ['mp-view', 'mp-challenge', 'mp-profile', 'mp-fr-send', 'mp-fr-accept', 'mp-fr-decline', 'mp-fr-remove', 'mp-fr-cancel', 'mp-ch-accept', 'mp-ch-decline', 'mp-ch-cancel', 'mp-new', 'mp-open', 'mp-set', 'mp-priority', 'mp-staff', 'mp-avatar', 'mp-create', 'mp-step', 'mp-tab', 'mp-add', 'mp-del', 'mp-respond', 'mp-court', 'mp-confirm', 'mp-reform', 'mp-start', 'mp-abandon', 'mp-invite', 'mp-copy', 'mp-keep-waiting', 'mp-to-ai', 'mp-join-open', 'mp-ext', 'mp-deal', 'mp-revoke', 'mp-deal-send', 'mp-chart', 'mp-week', 'mp-rematch', 'mp-dealfilter'];
+const CLICK_ATTRS = ['mp-view', 'mp-challenge', 'mp-profile', 'mp-fr-send', 'mp-fr-accept', 'mp-fr-decline', 'mp-fr-remove', 'mp-fr-cancel', 'mp-ch-accept', 'mp-ch-decline', 'mp-ch-cancel', 'mp-new', 'mp-open', 'mp-set', 'mp-priority', 'mp-staff', 'mp-avatar', 'mp-create', 'mp-step', 'mp-tab', 'mp-add', 'mp-del', 'mp-respond', 'mp-court', 'mp-confirm', 'mp-reform', 'mp-start', 'mp-abandon', 'mp-invite', 'mp-copy', 'mp-keep-waiting', 'mp-to-ai', 'mp-join-open', 'mp-ext', 'mp-deal', 'mp-revoke', 'mp-deal-send', 'mp-chart', 'mp-week', 'mp-rematch', 'mp-dealfilter', 'mp-queue-wait', 'mp-queue-ai', 'mp-queue-cancel', 'mp-tour', 'mp-tsize', 'mp-tdecline', 'mp-twithdraw', 'mp-report', 'mp-unblock', 'mp-rm', 'mp-rm-send', 'mp-say', 'mp-govt', 'mp-tcode'];
 const CLICK_TARGETS = CLICK_ATTRS.map(name => `[data-${name}]`).join(',');
 async function onClick(event) {
   const t = event.target.closest(CLICK_TARGETS);
@@ -552,10 +716,36 @@ async function onClick(event) {
   if (d.mpChAccept) return guarded('rules', async () => { await loadRules(); S.form = newForm(); S.form.opponent = 'join'; S.step = 0; S.pendingChallenge = d.mpChAccept; S.pendingJoin = null; S.view = 'setup'; });
   if (d.mpChDecline) return social(`/challenges/${d.mpChDecline}/respond`, { accept: false });
   if (d.mpChCancel) return social(`/challenges/${d.mpChCancel}/cancel`, {});
+  if (d.mpSay) return guarded('say', async () => { await mpCall('POST', `/matches/${m.id}/say`, { code: d.mpSay }); await loadQuick(m.id); S.notice = 'Messaggio inviato.'; setTimeout(() => { S.notice = ''; draw(); }, 1800); });
+  if (d.mpGovt) return mutatePlan(p => { p.govt = { ...(p.govt ?? {}) }; p.govt[d.mpGovt] = !p.govt[d.mpGovt]; if (d.mpGovt === 'program' && !p.govt.program) p.govt.nominate = false; if (!p.govt.program && !p.govt.nominate) p.govt = null; });
+  if (d.mpQueueWait !== undefined) { S.queueKeep = true; draw(); return; }
+  if (d.mpQueueCancel !== undefined) return guarded('queue', async () => { await mpCall('DELETE', '/queue'); S.queue = null; S.view = 'home'; await refreshLists(); });
+  if (d.mpQueueAi !== undefined) return guarded('queue', async () => { const level = event.target.closest('.mp-ai-pick')?.querySelector('[data-mp-ai-level]')?.value ?? 'medio'; const r = await mpCall('POST', '/queue/ai', { level }); S.queue = null; await openMatch(r.id); S.view = 'match'; S.tab = 'turno'; await refreshLists(); });
+  if (d.mpReport !== undefined) { S.reportTo = d.mpReport; S.view = 'report'; S.error = ''; draw(); return; }
+  if (d.mpUnblock) return guarded('block', async () => { await mpCall('DELETE', `/blocks/${encodeURIComponent(d.mpUnblock)}`); S.blocks = (await mpCall('GET', '/blocks')).blocks ?? []; });
+  if (d.mpTsize) { S.tform.size = Number(d.mpTsize); draw(); return; }
+  if (d.mpTour) return guarded('tour', async () => { S.tournament = (await mpCall('GET', `/tournaments/${d.mpTour}`)).tournament; S.tournamentCode = null; S.view = 'tournament'; });
+  if (d.mpTdecline) return guarded('tour', async () => { await mpCall('POST', `/tournaments/${d.mpTdecline}/decline`, {}); S.tournaments = await mpCall('GET', '/tournaments'); S.view = 'tournaments'; });
+  if (d.mpTwithdraw) { const owner = S.tournament?.owner; if (!await confirmAction(t, { kicker: 'TORNEO', title: owner ? 'Annullare il torneo?' : 'Ritirarti dal torneo?', body: owner ? 'Il torneo viene annullato per tutti i partecipanti e le sfide non iniziate si chiudono.' : 'Se il torneo è in corso perdi la sfida del turno e vieni eliminato.', confirmLabel: owner ? 'Annulla il torneo' : 'Ritirati', tone: 'danger' })) return; return guarded('tour', async () => { await mpCall('POST', `/tournaments/${d.mpTwithdraw}/withdraw`, {}); S.tournaments = await mpCall('GET', '/tournaments'); S.view = 'tournaments'; }); }
+  if (d.mpRm) { const key = d.mpRm; S.rematch.config[key] = Number(d.value); draw(); return; }
+  if (d.mpRmSend !== undefined) return guarded('rematch', async () => {
+    const r = S.rematch;
+    try { const out = await mpCall('POST', `/matches/${r.id}/rematch`, { config: r.config }); await openMatch(out.id); S.view = 'match'; S.tab = 'turno'; S.rematch = null; S.notice = `Sfida inviata a ${out.to}: scade tra 48 ore.`; await refreshLists(); }
+    catch (error) { if (error.code === 'unavailable') { r.unavailable = error.message; } else throw error; }
+  });
   if (d.mpDealfilter) { S.dealFilter = d.mpDealfilter; draw(); return; }
   if (d.mpRematch !== undefined) return guarded('rules', async () => { await loadRules(); rematchForm(m); });
-  if (d.mpView) { S.view = d.mpView; S.error = ''; if (d.mpView === 'friends') await guarded('', refreshLists); if (d.mpView === 'home') { S.match = null; await guarded('', refreshLists); } draw(); return; }
-  if (d.mpNew !== undefined) { await guarded('rules', loadRules); S.pendingChallenge = null; S.form = newForm(); S.form.opponent = d.mpNew; S.step = 0; S.view = 'setup'; draw(); return; }
+  if (d.mpView) {
+    S.view = d.mpView; S.error = '';
+    if (d.mpView === 'friends') { await guarded('', async () => { await refreshLists(); S.activity = (await mpCall('GET', '/friends/activity').catch(() => ({ activity: [] }))).activity ?? []; }); }
+    if (d.mpView === 'home') { S.match = null; S.queue = null; await guarded('', refreshLists); }
+    if (d.mpView === 'stats') { S.stats = null; S.ranking = null; draw(); await guarded('', async () => { [S.stats, S.ranking] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), mpCall('GET', '/ranking').then(r => r.ranking)]); }); }
+    if (d.mpView === 'tournaments') await guarded('', async () => { S.tournaments = await mpCall('GET', '/tournaments'); });
+    if (d.mpView === 'settings') await guarded('', async () => { [S.settings, S.blocks] = await Promise.all([mpCall('GET', '/settings').then(r => r.settings), mpCall('GET', '/blocks').then(r => r.blocks ?? [])]); });
+    if (d.mpView === 'match' && S.match) { /* back from the report page */ }
+    draw(); return;
+  }
+  if (d.mpNew !== undefined) { await guarded('rules', loadRules); S.pendingChallenge = null; S.form = newForm(); S.form.opponent = d.mpNew; S.tournamentJoin = d.mpTid ?? null; S.step = 0; S.view = 'setup'; draw(); return; }
   if (d.mpOpen) { await guarded('open', async () => { await openMatch(d.mpOpen); S.view = 'match'; S.tab = 'turno'; }); return; }
   if (d.mpSet) { const v = d.value; S.form[d.mpSet] = ['weeks', 'turnHours'].includes(d.mpSet) ? Number(v) : v; S.expanded = { ...S.expanded }; draw(); return; }
   if (d.mpPriority) { const list = S.form.priorities; const i = list.indexOf(d.mpPriority); if (i >= 0) list.splice(i, 1); else if (list.length < 3) list.push(d.mpPriority); draw(); return; }
@@ -583,11 +773,14 @@ async function onClick(event) {
   if (d.mpDealSend !== undefined) return guarded('deal', async () => { adopt((await mpCall('POST', `/matches/${m.id}/negotiations`, { type: S.deal.type, terms: dealTerms() })).match); S.notice = 'Proposta inviata.'; setTimeout(() => { S.notice = ''; draw(); }, 2500); });
 }
 const dealTerms = () => { const D = S.deal; return { weeks: D.weeks, give: D.give, take: D.take, reform: D.reform || S.match?.game?.objective?.reform?.id || S.rules.reforms[0].id, payment: Number(D.payment) || 0 }; };
+// The rematch is a direct challenge to the same player, with the rules of the match just played: the sender may change length and turn time before sending. When the opponent is not reachable any more
+// the page says so and offers a new private match (which is not called a rematch).
 function rematchForm(m) {
-  const g = m.game; const me = g.me; const f = newForm(); const c = m.config;
-  Object.assign(f, { scenario: c.scenario, objective: c.objective, mode: c.mode, weeks: c.weeks, turnHours: c.turnHours, timeout: c.timeout, reform: c.reform ?? f.reform, aiLevel: c.aiLevel ?? 'medio', opponent: m.mode === 'ai' ? 'ai' : 'human' });
-  f.party = { name: me.name, abbr: me.abbr, color: me.color }; f.leader = { ...f.leader, ...me.leader }; f.profile = me.profile; f.priorities = [...me.priorities]; f.lean = me.lean ?? f.lean;
-  S.form = f; S.step = 2; S.error = ''; S.view = 'setup'; draw();
+  const rival = m.players.find(p => p.seat !== m.me);
+  if (m.mode === 'ai') { const f = newForm(); const c = m.config; const me = m.game.me; Object.assign(f, { scenario: c.scenario, objective: c.objective, mode: c.mode, weeks: c.weeks, turnHours: c.turnHours, timeout: c.timeout, reform: c.reform ?? f.reform, aiLevel: c.aiLevel ?? 'medio', opponent: 'ai' }); f.party = { name: me.name, abbr: me.abbr, color: me.color }; f.leader = { ...f.leader, ...me.leader }; f.profile = me.profile; f.priorities = [...me.priorities]; f.lean = me.lean ?? f.lean; S.form = f; S.step = 2; S.error = ''; S.view = 'setup'; draw(); return; }
+  const c = m.config;
+  S.rematch = { id: m.id, to: rival?.name ?? 'avversario', config: { scenario: c.scenario, objective: c.objective, mode: c.mode, weeks: c.weeks, turnHours: c.turnHours, timeout: c.timeout, reform: c.reform ?? null }, unavailable: rival?.deleted ? 'L’avversario non è più raggiungibile.' : '' };
+  S.view = 'rematch'; S.error = ''; draw();
 }
 function openJoinSetup() { S.view = 'setup'; S.form.opponent = 'join'; draw(); }
 async function createMatch() {
@@ -602,7 +795,18 @@ async function createMatch() {
     const r = S.pendingJoin ? await mpCall('POST', `/matches/${S.pendingJoin}/join`, body) : await mpCall('POST', '/join', { code: S.joinCode, ...body });
     await openMatch(r.id); S.view = 'match'; return;
   }
+  if (f.opponent === 'tjoin') {
+    const r = S.pendingTournamentCode ? await mpCall('POST', '/tournaments/join', { code: S.pendingTournamentCode, player }) : await mpCall('POST', `/tournaments/${S.tournamentJoin}/accept`, { player }); S.pendingTournamentCode = null; S.tournament = r.tournament; S.tournamentCode = null; S.view = 'tournament'; return;
+  }
   const config = { scenario: f.scenario, objective: f.objective, mode: f.mode, weeks: f.weeks, turnHours: f.turnHours, timeout: f.timeout, reform: f.reform, aiLevel: f.aiLevel };
+  if (f.opponent === 'tournament') {
+    const r = await mpCall('POST', '/tournaments', { size: S.tform.size, config, player }); S.tournament = r.tournament; S.tournamentCode = r.code; S.view = 'tournament'; return;
+  }
+  if (f.opponent === 'queue') {
+    const r = await mpCall('POST', '/queue', { config, player }); S.queueKeep = false; S.form.waitSeconds = f.waitSeconds;
+    if (r.state === 'matched') { await openMatch(r.id); S.view = 'match'; S.tab = 'turno'; await refreshLists(); return; }
+    S.queue = r; S.view = 'queue'; return;
+  }
   if (f.opponent === 'friend') {
     const r = await mpCall('POST', '/challenges', { username: S.challengeTo, config, player });
     S.friends = await mpCall('GET', '/friends').catch(() => S.friends); await openMatch(r.id); S.view = 'match'; S.tab = 'turno'; await refreshLists(); S.notice = `Sfida inviata a ${S.challengeTo}: scade tra 48 ore.`; return;
@@ -626,11 +830,22 @@ function onInput(event) {
   if (t.matches('[data-mp-deal-pay]')) { S.deal.payment = t.value; return; }
   if (t.matches('[data-mp-deal-reform]')) { S.deal.reform = t.value; return; }
   if (t.matches('[data-mp-deal-t]')) { const key = t.dataset.mpDealT; const list = S.deal[key]; const i = list.indexOf(t.value); if (t.checked && i < 0) list.push(t.value); if (!t.checked && i >= 0) list.splice(i, 1); const other = key === 'give' ? 'take' : 'give'; S.deal[other] = S.deal[other].filter(x => !S.deal[key].includes(x)); draw(); return; }
+  if (t.matches('[data-mp-setting]') && event.type === 'change') {
+    const key = t.dataset.mpSetting; const next = { ...(S.settings ?? { presence: 'friends', lastSeen: true, activity: true, ranking: true }) };
+    if (key === 'presence') next.presence = t.checked ? 'friends' : 'nobody'; else next[key] = t.checked;
+    S.settings = next; return guarded('settings', async () => { S.settings = (await mpCall('PUT', '/settings', next)).settings; });
+  }
   if (t.matches('[data-mp-fold-none]')) return;
 }
 async function onSubmit(event) {
   const search = event.target.closest('[data-mp-fsearch-form]');
   if (search) { event.preventDefault(); S.fsearch.q = String(new FormData(search).get('q') ?? '').trim(); return guarded('search', async () => { const r = await mpCall('GET', `/users?q=${encodeURIComponent(S.fsearch.q)}`); S.fsearch.users = r.users; S.fsearch.hint = r.hint ?? ''; }); }
+  const tj = event.target.closest('[data-mp-tjoin-form]');
+  if (tj) { event.preventDefault(); const code = String(new FormData(tj).get('code') ?? '').trim(); if (!code) return; return guarded('tour', async () => { await loadRules(); S.form = newForm(); S.form.opponent = 'tjoin'; S.pendingTournamentCode = code; S.step = 0; S.view = 'setup'; }); }
+  const ti = event.target.closest('[data-mp-tinvite-form]');
+  if (ti) { event.preventDefault(); const username = String(new FormData(ti).get('username') ?? '').trim(); if (!username) return; return guarded('tour', async () => { await mpCall('POST', `/tournaments/${S.tournament.id}/invite`, { username }); S.notice = `Invito inviato a ${username}.`; setTimeout(() => { S.notice = ''; draw(); }, 2500); }); }
+  const rf = event.target.closest('[data-mp-report-form]');
+  if (rf) { event.preventDefault(); const data = new FormData(rf); const act = event.submitter?.value ?? 'report'; return guarded('report', async () => { if (act === 'report') await mpCall('POST', '/reports', { username: S.reportTo, reason: data.get('reason'), note: String(data.get('note') ?? ''), block: true, matchId: S.match?.id }); else await mpCall('POST', '/blocks', { username: S.reportTo }); S.notice = act === 'report' ? 'Segnalazione inviata e giocatore bloccato.' : 'Giocatore bloccato.'; S.view = 'home'; S.match = null; await refreshLists(); setTimeout(() => { S.notice = ''; draw(); }, 3500); }); }
   const form = event.target.closest('[data-mp-join-form]'); if (!form) return;
   event.preventDefault(); S.joinCode = String(new FormData(form).get('code') ?? '').toUpperCase();
   await guarded('join', async () => { await loadRules(); S.form = newForm(); S.form.opponent = 'join'; S.step = 0; S.pendingJoin = null; S.pendingChallenge = null; S.view = 'setup'; });
@@ -644,7 +859,7 @@ class PoliticandoMultiplayer extends HTMLElement {
     this.__html = null; draw(); poll(); if (!S.rules || S.status === undefined) boot(); else if (mpSignedIn() && S.status === 'on' && Date.now() - S.listAt > 5000) refreshLists().then(() => { draw(); return applyPendingRoute(); }).catch(() => {}); else applyPendingRoute();
     const link = new URLSearchParams(location.search).get('multiplayer'); if (link && !S.joinCode) { S.joinCode = link.toUpperCase(); draw(); }
   }
-  disconnectedCallback() { hosts.delete(this); this.removeEventListener('click', onClick); this.removeEventListener('input', onInput); this.removeEventListener('change', onInput); this.removeEventListener('submit', onSubmit); this.removeEventListener('toggle', onToggle, true); this.removeEventListener('pointermove', onPointer); this.removeEventListener('click', onPointer); if (!hosts.size) { clearInterval(timer); clearInterval(tick); } }
+  disconnectedCallback() { hosts.delete(this); this.removeEventListener('click', onClick); this.removeEventListener('input', onInput); this.removeEventListener('change', onInput); this.removeEventListener('submit', onSubmit); this.removeEventListener('toggle', onToggle, true); this.removeEventListener('pointermove', onPointer); this.removeEventListener('click', onPointer); if (!hosts.size) { clearInterval(timer); clearInterval(tick); document.removeEventListener('visibilitychange', onVisible); if (S.status === 'on' && mpSignedIn()) mpCall('DELETE', '/presence', null, { key: null }).catch(() => {}); } }
 }
 if (!customElements.get('politicando-multiplayer')) customElements.define('politicando-multiplayer', PoliticandoMultiplayer);
 export const multiplayerHtml = () => '<politicando-multiplayer></politicando-multiplayer>';

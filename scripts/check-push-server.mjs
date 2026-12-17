@@ -58,7 +58,7 @@ const row = (sql, ...a) => h.db.sqlite.prepare(sql).get(...a);
 const rows = (sql, ...a) => h.db.sqlite.prepare(sql).all(...a);
 
 // ---- status, login, validation ----
-{ const st = await call(null, 'GET', '/api/push/status'); is(st.status === 200 && st.data.enabled === true && st.data.providers.android && st.data.providers.ios && st.data.categories.length === 7, 'stato pubblico: attivo, provider configurati, 7 categorie');
+{ const st = await call(null, 'GET', '/api/push/status'); is(st.status === 200 && st.data.enabled === true && st.data.providers.android && st.data.providers.ios && st.data.categories.length === 8, 'stato pubblico: attivo, provider configurati, 8 categorie');
   is(!/token|private|KEY|svc@/i.test(st.text.replace(/categories/g, '')), 'lo stato pubblico non rivela né chiavi né account di servizio');
   is((await call(null, 'GET', '/api/push/prefs')).status === 401, 'senza accesso: 401');
   const off = createHarness({ enabled: true }); const r = await handlePush(new Request('https://t.local/api/push/prefs', { headers: { authorization: 'Bearer anna' } }), { ACCOUNTS: off.db }, new URL('https://t.local/api/push/prefs'), { json, accountOf, ensureSchema: async () => {} });

@@ -28,22 +28,22 @@ export const AI_LEVELS = Object.freeze({
 // `scale` multiplies the money and the size of the party (the weekly activities keep their ratios).
 export const SCENARIOS = Object.freeze({
   comunale: {
-    id: 'comunale', level: 'comunale', label: 'Elezioni comunali', detail: 'Una città di medie dimensioni: un consiglio, quattro quartieri, il premio di maggioranza al primo partito.',
-    unit: 'quartiere', seats: 32, threshold: 3, bonus: 0.6, bonusFrom: 35, scale: 1, members: 420, treasury: 6000, funds: 3000, turnout: 0.68,
+    id: 'comunale', level: 'comunale', gapScale: 0.8, flatten: 0.72, label: 'Elezioni comunali', detail: 'Una città di medie dimensioni: un consiglio, quattro quartieri, il premio di maggioranza al primo partito.',
+    unit: 'quartiere', seats: 32, threshold: 3, bonus: 0.6, bonusFrom: 18, scale: 1, members: 420, treasury: 6000, funds: 3000, turnout: 0.68,
     territories: [{ id: 'centro', label: 'Centro storico', weight: 0.22 }, { id: 'nord', label: 'Quartieri nord', weight: 0.28 }, { id: 'sud', label: 'Quartieri sud', weight: 0.3 }, { id: 'periferia', label: 'Periferia e frazioni', weight: 0.2 }]
   },
   provinciale: {
-    id: 'provinciale', level: 'provinciale', label: 'Elezioni provinciali', detail: 'Il consiglio di una provincia: cinque zone, nessun premio di maggioranza.',
+    id: 'provinciale', level: 'provinciale', gapScale: 0.9, flatten: 0.78, label: 'Elezioni provinciali', detail: 'Il consiglio di una provincia: cinque zone, nessun premio di maggioranza.',
     unit: 'zona', seats: 24, threshold: 3, bonus: 0, bonusFrom: 0, scale: 1.5, members: 900, treasury: 14000, funds: 4500, turnout: 0.6,
     territories: [{ id: 'capoluogo', label: 'Capoluogo', weight: 0.3 }, { id: 'valli', label: 'Valli', weight: 0.14 }, { id: 'costa', label: 'Costa', weight: 0.2 }, { id: 'pianura', label: 'Pianura', weight: 0.22 }, { id: 'montagna', label: 'Montagna', weight: 0.14 }]
   },
   regionale: {
-    id: 'regionale', level: 'regionale', label: 'Elezioni regionali', detail: 'Il consiglio regionale: sei province, premio di maggioranza alla coalizione più votata.',
-    unit: 'provincia', seats: 50, threshold: 3, bonus: 0.55, bonusFrom: 40, scale: 3, members: 3500, treasury: 55000, funds: 7000, turnout: 0.55,
+    id: 'regionale', level: 'regionale', gapScale: 0.9, flatten: 0.88, label: 'Elezioni regionali', detail: 'Il consiglio regionale: sei province, premio di maggioranza alla coalizione più votata.',
+    unit: 'provincia', seats: 50, threshold: 3, bonus: 0.55, bonusFrom: 22, scale: 3, members: 3500, treasury: 55000, funds: 7000, turnout: 0.55,
     territories: [{ id: 'capoluogo', label: 'Provincia del capoluogo', weight: 0.34 }, { id: 'est', label: 'Province orientali', weight: 0.18 }, { id: 'ovest', label: 'Province occidentali', weight: 0.16 }, { id: 'nord', label: 'Province settentrionali', weight: 0.14 }, { id: 'sud', label: 'Province meridionali', weight: 0.12 }, { id: 'isole', label: 'Aree interne e isole', weight: 0.06 }]
   },
   nazionale: {
-    id: 'nazionale', level: 'nazionale', label: 'Elezioni nazionali', detail: 'La Camera: cinque circoscrizioni, soglia nazionale del 3%, riparto proporzionale.',
+    id: 'nazionale', level: 'nazionale', gapScale: 1, flatten: 1, label: 'Elezioni nazionali', detail: 'La Camera: cinque circoscrizioni, soglia nazionale del 3%, riparto proporzionale.',
     unit: 'circoscrizione', seats: 400, threshold: 3, bonus: 0, bonusFrom: 0, scale: 8, members: 38000, treasury: 480000, funds: 20000, turnout: 0.64,
     territories: [{ id: 'nord-ovest', label: 'Nord-Ovest', weight: 0.27 }, { id: 'nord-est', label: 'Nord-Est', weight: 0.19 }, { id: 'centro', label: 'Centro', weight: 0.2 }, { id: 'sud', label: 'Sud', weight: 0.24 }, { id: 'isole', label: 'Isole', weight: 0.1 }]
   }
@@ -115,3 +115,12 @@ export const DEAL_TYPES = Object.freeze({
 });
 export const DEAL_STATUS = Object.freeze(['proposta', 'accettata', 'rifiutata', 'controproposta', 'ritirata', 'scaduta', 'revocata', 'conclusa']);
 export const DEAL_LIMITS = Object.freeze({ maxOpen: 4, maxWeeks: 20, minWeeks: 1, maxTerritories: 3, proposalTtl: 2, breakReputation: 3, breakCapital: 2 });
+
+// The path to a government (objective «governo», regional and national scenarios): the engine checks every step, a majority of seats is not enough.
+export const GOVT_PHASES = Object.freeze({
+  consultazioni: { id: 'consultazioni', label: 'Consultazioni', detail: 'Il Presidente ascolta i gruppi e verifica quale blocco ha i numeri. Si chiude alla fine della prima settimana dopo il voto.' },
+  incarico: { id: 'incarico', label: 'Incarico', detail: 'Chi ha l’incarico cerca la maggioranza (accordi di governo, sostegno dei partiti più vicini), presenta il programma e nomina il Governo.' },
+  formato: { id: 'formato', label: 'Governo in carica', detail: 'Il Governo ha ottenuto la fiducia.' },
+  fallito: { id: 'fallito', label: 'Nessun Governo', detail: 'Nessun tentativo ha ottenuto la fiducia.' }
+});
+export const GOVT_LIMITS = Object.freeze({ attempts: 2, mandateWeeks: 2, program: { ap: 1, capital: 1 }, nominate: { ap: 1, capital: 1 } });

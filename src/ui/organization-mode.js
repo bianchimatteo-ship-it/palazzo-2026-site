@@ -1,18 +1,18 @@
 // The party as an organisation, and the real parliamentarians the career deals with.
-import { rewardOffer } from './funds-ad.js?v=20261217-5';
-import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261217-5';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261217-5';
-import { contactStance } from '../core/contacts-engine.js?v=20261217-5';
-import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261217-5';
-import { artTile, glyph } from './visuals.js?v=20261217-5';
-import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261217-5';
-import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261217-5';
-import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261217-5';
-import { donut, stackedBar } from './chart-kit.js?v=20261217-5';
-import { illustration } from './illustrations.js?v=20261217-5';
+import { rewardOffer } from './funds-ad.js?v=20261217-10';
+import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261217-10';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261217-10';
+import { contactStance } from '../core/contacts-engine.js?v=20261217-10';
+import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261217-10';
+import { artTile, glyph } from './visuals.js?v=20261217-10';
+import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261217-10';
+import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261217-10';
+import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261217-10';
+import { donut, stackedBar } from './chart-kit.js?v=20261217-10';
+import { illustration } from './illustrations.js?v=20261217-10';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { ringRow, ringTone } from './rings.js?v=20261217-5';
-import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261217-5';
+import { ringRow, ringTone } from './rings.js?v=20261217-10';
+import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261217-10';
 
 const TREND_LABELS = { crescita: 'In crescita', calo: 'In calo', stabile: 'Stabile' };
 
@@ -65,7 +65,7 @@ function membershipOpsPanel(state, org, party) {
     <button type="button" class="secondary-button" data-membership-campaign="${esc(item.id)}" ${item.ok && leader ? '' : 'disabled aria-disabled="true"'}>Avvia per ${item.weeks} settimane</button>
     ${!leader ? '<small class="mc-why">Le decide la direzione nazionale.</small>' : item.blocked ? `<small class="mc-why">${esc(item.blocked)}</small>` : ''}</article>`;
   const seg = membershipSegments(org, { collected: membership.weekly?.collected ?? 1 });
-  const segBar = seg.members ? stackedBar([{ label: 'Militanti attivi', value: seg.segments[0].value, color: '#6FAE8A' }, { label: 'Iscritti attivi', value: seg.segments[1].value, color: '#C4A66A' }, { label: 'Iscritti dormienti', value: seg.segments[2].value, color: '#8B8F96' }], { label: 'Chi sono gli iscritti (stima di gioco)' }) : '';
+  const segBar = seg.members ? stackedBar([{ label: 'Militanti attivi', value: seg.segments[0].value, color: '#6FAE8A' }, { label: 'Iscritti attivi', value: seg.segments[1].value, color: '#C4A66A' }, { label: 'Iscritti dormienti', value: seg.segments[2].value, color: '#8B8F96' }], { label: 'Chi sono gli iscritti (stima di gioco)', unit: '' }) : '';
   const runningList = running.length ? `<ul class="mc-running">${running.map(item => { const spec = MEMBERSHIP_CAMPAIGNS.find(entry => entry.id === item.id); return `<li><strong>${esc(spec.label)}</strong><span>finisce alla settimana ${item.untilWeek} (${weeks(item.untilWeek - week + 1)})</span></li>`; }).join('')}</ul>` : '<p class="parliament-note">Nessuna campagna in corso: ogni campagna parte subito e costa dalla tesoreria.</p>';
   const log = (membership.campaignLog ?? []).slice(0, 5).map(item => `<li>S${item.week} · ${esc(MEMBERSHIP_CAMPAIGNS.find(entry => entry.id === item.id)?.label ?? item.id)} · ${euro(item.cost)}</li>`).join('');
   const weekly = membership.weekly;

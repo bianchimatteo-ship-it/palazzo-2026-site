@@ -202,3 +202,42 @@ politicando-multiplayer{display:block}
 .mp-advanced>summary{cursor:pointer;display:grid;gap:2px}.mp-advanced small{opacity:.7}
 .mp-adv-body{display:grid;gap:10px;margin-top:10px}
 @media (max-width:640px){.mp-modes{grid-template-columns:1fr}.mp-mode{min-height:0}.mp-profile{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* ---- social layer: presence, counters, objective, government path, queue, board, tournaments, privacy ---- */
+.mp-presence{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;color:var(--ink-2)}
+.mp-presence i{width:8px;height:8px;border-radius:50%;background:#6b7078;flex:none}
+.mp-presence.tone-good i{background:#4f8a62;box-shadow:0 0 0 3px rgba(79,138,98,.18)}.mp-presence.tone-warn i{background:#C4A66A}
+.mp-counters{display:flex;flex-wrap:wrap;gap:6px 8px;list-style:none;margin:0 0 12px;padding:0}
+.mp-counters li{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--line-strong);border-radius:999px;background:var(--panel);font-size:.8rem;color:var(--ink-2)}
+.mp-counters li b{color:#C4A66A;font-weight:700}.mp-counters li.live i{width:7px;height:7px;border-radius:50%;background:#4f8a62}
+.mp-links{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.mp-objective{border-left:3px solid #C4A66A}.mp-objective .mp-prog{margin:8px 0}
+.mp-objective .mp-rules li{display:grid;grid-template-columns:minmax(96px,28%) 1fr;gap:4px 10px}
+.mp-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;list-style:none;margin:8px 0;padding:0}
+.mp-steps li{display:grid;justify-items:center;gap:4px;text-align:center;font-size:.72rem;color:var(--ink-2);padding:8px 4px;border:1px solid var(--line-strong);border-radius:10px;background:var(--panel)}
+.mp-steps li b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid var(--line-strong);font-size:.75rem}
+.mp-steps li.done{border-color:#3d6b4c;color:var(--ink)}.mp-steps li.done b{background:#2f5a40;border-color:#3d6b4c;color:#fff}
+.mp-steps li.current{border-color:#C4A66A;color:var(--ink-hi)}.mp-steps li.current b{border-color:#C4A66A;color:#C4A66A}
+.mp-choice.done{opacity:.6}.mp-choice:disabled{cursor:not-allowed;opacity:.55}
+.mp-deadline{font-size:.82rem;color:var(--ink-2)}.mp-deadline b{color:#C4A66A}
+.mp-quick .mp-chips{margin:6px 0}.mp-quick .mp-lines li.mine b{color:#C4A66A}
+.mp-board{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+.mp-board li{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line-strong);border-radius:12px;background:var(--panel)}
+.mp-board li.you{border-color:#C4A66A;background:rgba(196,166,106,.1)}.mp-board li b{color:#C4A66A;text-align:center}.mp-board li small{display:block;color:var(--ink-2)}.mp-board li em{font-style:normal;font-weight:700;color:var(--ink-hi)}
+.mp-bracket{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(210px,1fr);gap:12px;overflow-x:auto;padding-bottom:6px}
+.mp-round{display:grid;gap:10px;align-content:space-around}.mp-round h4{margin:0}
+.mp-tie{display:grid;gap:4px;padding:10px;border:1px solid var(--line-strong);border-radius:12px;background:var(--panel)}.mp-tie.done{opacity:.85}
+.mp-tie>em{font-style:normal;font-size:.7rem;color:var(--ink-2);text-align:center}.mp-tie span.out strong{text-decoration:line-through;opacity:.6}.mp-tie span.tbd small{opacity:.6}
+.mp-invite-card{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line-strong)}.mp-invite-card:first-of-type{border-top:0}.mp-invite-card small{display:block;color:var(--ink-2)}
+.mp-switch{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line-strong);cursor:pointer}.mp-switch:first-of-type{border-top:0}
+.mp-switch input{width:22px;height:22px;accent-color:#C4A66A;flex:none;margin-top:2px}.mp-switch small{display:block;color:var(--ink-2)}
+.mp-form{display:grid;gap:12px}
+@media (max-width:640px){
+  .mp-steps{grid-template-columns:repeat(5,minmax(64px,1fr));overflow-x:auto}
+  .mp-objective .mp-rules li{grid-template-columns:1fr}
+  .mp-root .mp-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;gap:2px;-webkit-overflow-scrolling:touch}
+  .mp-root .mp-tabs .sx-tab{flex:0 0 auto;scroll-snap-align:start;white-space:nowrap}
+  .mp-bracket{grid-auto-columns:minmax(78%,1fr)}
+  .mp-dock{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + 4px)}
+  .mp-planner,.mp-root{scroll-padding-bottom:140px}
+  .mp-root{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+}

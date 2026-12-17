@@ -140,6 +140,13 @@ assert.ok(world.parties.filter(item => !item.isPlayer).every(item => item.refere
 // ---------- 3. every page renders ----------
 const pages = ['panoramica', 'carriera', 'profilo', 'partito', 'territori', 'finanze', 'parlamento', 'governo', 'leggi', 'elezioni', 'calendario', 'sondaggi', 'archivio', 'amministrazione', 'impostazioni'];
 for (const id of pages) { const text = await goto(id); assert.ok(text.length > 1000, `${id} vuota`); assert.ok(clean(text), `${id}: valori non validi`); assert.ok(!/in costruzione|STRUTTURA PRONTA/.test(text), `${id}: segnaposto`); }
+// The long pages open with «In breve»: situation, aim, main decision and result, read from the state (never empty, never an invalid value).
+for (const id of ['parlamento', 'governo', 'sondaggi', 'archivio', 'diplomazia', 'attuazione', 'iniziative']) {
+  const text = await goto(id);
+  const brief = text.match(new RegExp(`<section class="pb-brief" data-page-brief="${id}"[\\s\\S]*?</section>`))?.[0] ?? '';
+  assert.ok(['Situazione', 'Obiettivo', 'Decisione principale', 'Risultato'].every(label => brief.includes(`<dt>${label}</dt>`)), `${id}: in testa c’è «In breve» con le quattro voci.`);
+  assert.ok(!/undefined|NaN|\[object|null/.test(brief) && [...brief.matchAll(/<dd>([^<]*)<\/dd>/g)].every(item => item[1].trim().length > 8), `${id}: «In breve» non ha valori vuoti o non validi.`);
+}
 // The admin area is not reachable by typing its address, and players see no way in.
 const adminPage = await goto('amministrazione');
 assert.ok(adminPage.includes('Area riservata al proprietario') && !adminPage.includes('data-admin-select-party') && !adminPage.includes('Imposta il PIN'), 'L’area amministrativa mostra solo l’accesso del proprietario.');
@@ -222,6 +229,8 @@ assert.ok(home.includes('--party-accent:#3a6ea5'), 'Il colore del partito guida 
 const { partyLogoSvg } = await import('../src/ui/party-logo.js');
 assert.ok(partyLogoSvg({ shape: 'scudo', symbol: 'ponte', primary: '#3a6ea5', secondary: '#f2c14e', text: 'LCN' }).includes('LCN'), 'Il logo si costruisce con forme, simboli, colori e sigla.');
 // Tooltips: one element, removed on every render, route change and when its anchor disappears.
+// (the tooltip module is fetched when the first screen has a career: it may still be on its way)
+for (let waited = 0; waited < 5000 && !bodyChildren.some(element => element.className === 'viz-tip'); waited += 100) await new Promise(resolve => setTimeout(resolve, 100));
 const tip = bodyChildren.find(element => element.className === 'viz-tip');
 assert.ok(tip && bodyChildren.filter(element => element.className === 'viz-tip').length === 1, 'Un solo tooltip nel documento.');
 const anchor = { dataset: { tip: 'Sanità 58/100' }, isConnected: true, closest: selector => selector === '[data-tip]' ? anchor : null };

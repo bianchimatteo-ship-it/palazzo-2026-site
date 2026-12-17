@@ -25,6 +25,7 @@ export const PUSH_CATEGORIES = Object.freeze({
   friend_request: { channel: 'politicando_social', priority: 'high', label: ['Richieste di amicizia', 'Friend requests'] },
   challenge: { channel: 'politicando_social', priority: 'high', label: ['Sfide e inviti', 'Challenges and invitations'] },
   turn_confirmed: { channel: 'politicando_turns', priority: 'high', label: ['Turno confermato dall’avversario', 'Opponent confirmed the turn'] },
+  negotiation: { channel: 'politicando_turns', priority: 'high', label: ['Trattative', 'Negotiations'] },
   turn_resolved: { channel: 'politicando_turns', priority: 'high', label: ['Turno risolto', 'Turn resolved'] },
   deadline: { channel: 'politicando_turns', priority: 'high', label: ['Scadenze di una partita', 'Match deadlines'] },
   match_result: { channel: 'politicando_results', priority: 'normal', label: ['Risultati e fine partita', 'Results and end of a match'] },
@@ -42,12 +43,17 @@ const TEXTS = Object.freeze({
   turn_confirmed: { it: ['Turno confermato', '{name} ha confermato il turno. Tocca a te.'], en: ['Turn confirmed', '{name} confirmed the turn. Your move.'] },
   turn_resolved: { it: ['Settimana risolta', 'La settimana {week} è chiusa: guarda il resoconto.'], en: ['Week resolved', 'Week {week} is closed: see the report.'] },
   deadline: { it: ['Turno in scadenza', 'Restano circa {hours} ore per confermare il turno.'], en: ['Turn deadline', 'About {hours} hours left to confirm the turn.'] },
+  challenge_declined: { it: ['Sfida rifiutata', '{name} ha rifiutato la tua sfida.'], en: ['Challenge declined', '{name} declined your challenge.'] },
+  negotiation_proposal: { it: ['Nuova trattativa', '{name} ti ha fatto una proposta: rispondi prima della scadenza.'], en: ['New negotiation', '{name} sent you a proposal: answer before it expires.'] },
+  negotiation_answer: { it: ['Risposta alla tua proposta', '{name}: {answer}.'], en: ['Reply to your proposal', '{name}: {answer}.'] },
+  tournament_invite: { it: ['Invito a un torneo', '{name} ti ha invitato a un torneo.'], en: ['Tournament invitation', '{name} invited you to a tournament.'] },
+  tournament_round: { it: ['Torneo: sfida pronta', 'La tua sfida del torneo è pronta: confermate le regole.'], en: ['Tournament: match ready', 'Your tournament match is ready: confirm the rules.'] },
   match_won: { it: ['Partita conclusa', 'Hai vinto la partita.'], en: ['Match over', 'You won the match.'] },
   match_lost: { it: ['Partita conclusa', 'La partita è finita: hai perso.'], en: ['Match over', 'The match is over: you lost.'] },
   match_over: { it: ['Partita conclusa', 'La partita è finita: apri il resoconto.'], en: ['Match over', 'The match is over: open the report.'] },
   test: { it: ['Notifica di prova', 'Le notifiche di Politicando 2026 funzionano su questo telefono.'], en: ['Test notification', 'Politicando 2026 notifications work on this phone.'] }
 });
-const CATEGORY_OF = Object.freeze({ challenge_accepted: 'challenge', lobby_joined: 'challenge', match_started: 'turn_resolved', match_won: 'match_result', match_lost: 'match_result', match_over: 'match_result', test: null });
+const CATEGORY_OF = Object.freeze({ challenge_accepted: 'challenge', challenge_declined: 'challenge', negotiation_proposal: 'negotiation', negotiation_answer: 'negotiation', tournament_invite: 'challenge', tournament_round: 'challenge', lobby_joined: 'challenge', match_started: 'turn_resolved', match_won: 'match_result', match_lost: 'match_result', match_over: 'match_result', test: null });
 const ICON = 'ic_stat_politicando';
 const GOLD = '#C4A66A';
 const MAX_DEVICES = 8;
@@ -235,8 +241,9 @@ export async function pushSweep(env, db, { clock } = {}) {
     await q(row.to_user, 'friend_request', { vars: { name: await nameOf(db, row.from_user) }, route: 'multiplayer:friends', dedupe: `fr:${row.from_user}:${row.to_user}:${row.updated_at}` });
   }
   // 2. challenges received, and challenges accepted (for who sent them)
-  for (const row of (await db.prepare('SELECT id, from_user, to_user, status, created_at, updated_at FROM mp_challenges WHERE updated_at >= ? AND status IN (\'pending\', \'accepted\')').bind(since).all()).results ?? []) {
+  for (const row of (await db.prepare('SELECT id, from_user, to_user, status, created_at, updated_at FROM mp_challenges WHERE updated_at >= ? AND status IN (\'pending\', \'accepted\', \'declined\')').bind(since).all()).results ?? []) {
     if (row.status === 'pending') await q(row.to_user, 'challenge', { vars: { name: await nameOf(db, row.from_user) }, route: 'multiplayer:friends', dedupe: `ch:${row.id}` });
+    else if (row.status === 'declined') await q(row.from_user, 'challenge_declined', { vars: { name: await nameOf(db, row.to_user) }, route: 'multiplayer:friends', dedupe: `chd:${row.id}` });
     else await q(row.from_user, 'challenge_accepted', { vars: { name: await nameOf(db, row.to_user) }, route: `multiplayer:match:${(await db.prepare('SELECT match_id FROM mp_challenges WHERE id = ?').bind(row.id).first())?.match_id ?? ''}`, dedupe: `cha:${row.id}` });
   }
   // 3. events since the cursor: somebody joined a lobby, the match began, the match ended
@@ -274,6 +281,22 @@ export async function pushSweep(env, db, { clock } = {}) {
     const mine = await db.prepare('SELECT status FROM mp_turns WHERE match_id = ? AND week = ? AND seat = ?').bind(turn.match_id, turn.week, other.seat).first();
     if (mine?.status === 'confirmed') continue;
     await q(other.user_id, 'turn_confirmed', { vars: { name: await nameOf(db, mover.user_id) }, route: `multiplayer:match:${turn.match_id}`, dedupe: `tc:${turn.match_id}:${turn.week}:${turn.seat}` });
+  }
+  // 5b. negotiations: a proposal for who must answer, the answer for who proposed (only the ones touched in the last two days)
+  if ((await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'mp_negotiations'").first())?.n) {
+    for (const deal of (await db.prepare("SELECT n.match_id, n.id, n.from_seat, n.to_seat, n.status, n.updated_at FROM mp_negotiations n JOIN mp_matches m ON m.id = n.match_id WHERE n.updated_at >= ? AND m.status IN ('running', 'finished') AND n.status IN ('proposta', 'accettata', 'rifiutata', 'controproposta')").bind(since).all()).results ?? []) {
+      const players = await humans(deal.match_id);
+      const from = players.find(item => item.seat === deal.from_seat), to = players.find(item => item.seat === deal.to_seat);
+      if (!from || !to) continue;   // an offer of the AI is never a notification
+      const route = `multiplayer:match:${deal.match_id}`;
+      if (deal.status === 'proposta') await q(to.user_id, 'negotiation_proposal', { vars: { name: await nameOf(db, from.user_id) }, route, dedupe: `np:${deal.match_id}:${deal.id}:${deal.updated_at}` });
+      else await q(from.user_id, 'negotiation_answer', { vars: { name: await nameOf(db, to.user_id), answer: deal.status === 'accettata' ? 'ha accettato' : deal.status === 'rifiutata' ? 'ha rifiutato' : 'ha risposto con una controproposta' }, route, dedupe: `na:${deal.match_id}:${deal.id}:${deal.status}` });
+    }
+  }
+  // 5c. tournaments: an invitation, a tie ready to play
+  if ((await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('mp_tournament_invites', 'mp_tournament_matches')").first())?.n === 2) {
+    for (const row of (await db.prepare("SELECT tournament_id, user_id, from_user, created_at FROM mp_tournament_invites WHERE status = 'pending' AND created_at >= ?").bind(since).all()).results ?? []) await q(row.user_id, 'tournament_invite', { vars: { name: await nameOf(db, row.from_user) }, route: 'multiplayer:tournaments', dedupe: `ti:${row.tournament_id}:${row.user_id}` });
+    for (const tie of (await db.prepare("SELECT t.match_id FROM mp_tournament_matches t JOIN mp_matches m ON m.id = t.match_id WHERE t.status = 'running' AND m.status = 'ready' AND m.created_at >= ?").bind(since).all()).results ?? []) for (const player of await humans(tie.match_id)) await q(player.user_id, 'tournament_round', { route: `multiplayer:match:${tie.match_id}`, dedupe: `tr:${tie.match_id}:${player.user_id}` });
   }
   // 6. a deadline within the next hours, for who has not confirmed
   const horizon = new Date(Date.parse(at) + DEADLINE_HOURS * 3600000).toISOString();

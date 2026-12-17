@@ -8,8 +8,9 @@
 //   · privacy: the plan of a player is kept in mp_turns and never returned to the other one; the true shares, the other party's resources and the seed (while the match is running) never leave the server.
 //   · rebuild: mp_events (the log) and mp_snapshots (the full state after every week) allow the whole match to be reconstructed and checked: scripts/check-multiplayer-server.mjs replays one.
 import {
-  CATALOG, SEATS, createDuel, forfeit, normalizeConfig, normalizePlayer, objectiveStatus, optionsFor, other, prudentDecisions, proposeDeal, resolveWeek, respondDeal, revokeDeal, validateDecisions, viewFor, stableHash
+  CATALOG, SEATS, createDuel, partyClash, forfeit, normalizeConfig, normalizePlayer, objectiveStatus, optionsFor, other, prudentDecisions, proposeDeal, resolveWeek, respondDeal, revokeDeal, validateDecisions, viewFor, stableHash
 } from './duel/duel-engine.js';
+import { HttpError, SOCIAL, QUICK_MESSAGES, QUICK_REACTIONS, REPORT_REASONS, SOCIAL_SCHEMA, socialRoutes, sweepMultiplayer, afterMatchFinished, hubCounters, presenceFor, isBlocked, assertNotBlocked, settingsOf } from './worker-mp-social.js';
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel/duel-ai.js';
 import { AI_LEVELS, DEAL_TYPES, DURATIONS, EXTENSION_HOURS, MISSED_LIMIT, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_FREE, THEMES, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, DEAL_LIMITS } from './duel/duel-rules.js';
 
@@ -35,7 +36,8 @@ export const MULTIPLAYER_SCHEMA = [
   'CREATE INDEX IF NOT EXISTS mp_challenges_to ON mp_challenges (to_user, status)',
   "CREATE UNIQUE INDEX IF NOT EXISTS mp_challenges_pending ON mp_challenges (from_user, to_user) WHERE status = 'pending'"
 ];
-const enabled = env => String(env?.MULTIPLAYER_ENABLED ?? '') === '1';
+export const multiplayerEnabled = env => String(env?.MULTIPLAYER_ENABLED ?? '') === '1';
+const enabled = multiplayerEnabled;
 const MATCH_ID = /^[a-z0-9]{12,32}$/;
 const KEY = /^[A-Za-z0-9._:-]{8,80}$/;
 const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -53,10 +55,10 @@ const plus = (iso, hours) => new Date(Date.parse(iso) + hours * 3600000).toISOSt
 const parse = text => { try { return JSON.parse(text); } catch { return null; } };
 
 let schemaReady = null;
-const ensureMpSchema = db => (schemaReady ??= db.batch(MULTIPLAYER_SCHEMA.map(sql => db.prepare(sql))).catch(error => { schemaReady = null; throw error; }));
+const ensureMpSchema = db => (schemaReady ??= db.batch([...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA].map(sql => db.prepare(sql))).catch(error => { schemaReady = null; throw error; }));
+export const ensureMultiplayerSchema = db => ensureMpSchema(db);
 export const resetMpSchemaCache = () => { schemaReady = null; };
 
-class HttpError extends Error { constructor(status, message, extra = {}) { super(message); this.status = status; this.extra = extra; } }
 const fail = (status, message, extra) => { throw new HttpError(status, message, extra); };
 
 // ---------- rate limits ----------
@@ -171,7 +173,7 @@ async function settleWeeks(env, db, id, clock) {
     const patch = { at, set: { state: JSON.stringify(next), week: next.week, status: finished ? 'finished' : 'running', deadline_at: finished ? null : plus(at, parse(match.config).turnHours), extension: null, winner_seat: next.winner?.seat ?? null, finished_at: finished ? at : null, result: finished ? JSON.stringify({ winner: next.winner, poll: next.poll.national, seats: next.election?.seats ?? null, weeks: match.week }) : null } };
     const written = await commit(db, match, patch, [snapshotStmt(db, id, match.week, patch.set.state, at), ...eventsOut.map(item => eventStmt(db, id, match.week, item.seat, item.kind, item.text, at)), ...dealStmts(db, id, next, at)]);
     if (written === null) continue;   // somebody else closed the week: read again
-    if (finished) return matchRow(db, id);
+    if (finished) { await afterMatchFinished(db, id, at).catch(() => null); return matchRow(db, id); }
   }
   return matchRow(db, id);
 }
@@ -235,6 +237,7 @@ export async function handleMultiplayer(request, env, url, { json, accountOf, en
       if (text) { body = parse(text); if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, 'Richiesta non valida.'); }
     }
     await limit(db, account.id, request.method === 'GET' ? 'read' : 'write', request.method === 'GET' ? 240 : 90, 60, clock);
+    await sweepMultiplayer(db, nowIso(env, clock)).catch(() => null);   // at most every 5 minutes: expiry of lobbies and invitations does not wait for a screen
     const answer = await route(request, env, db, account, url, path, body, clock);
     const status = answer.status ?? 200;
     const text = JSON.stringify(answer.body);
@@ -248,12 +251,17 @@ export async function handleMultiplayer(request, env, url, { json, accountOf, en
   }
 }
 
+// the two parties of a duel must be told apart: same name or same mark as the opponent's is refused with a clear message
+function assertDistinctParty(players, mine) {
+  for (const item of players) { const theirs = parse(item.setup)?.party; if (theirs && partyClash(mine.party.name, mine.party.abbr, [{ name: theirs.name, abbr: theirs.abbr }])) fail(422, 'L’avversario ha già un partito con questo nome o questa sigla: scegline uno diverso.', { code: 'party-clash' }); }
+}
 const ok = (body, status = 200) => ({ body: { ok: true, ...body }, status });
 export function publicRules() {
   return {
     scenarios: Object.values(SCENARIOS).map(item => ({ id: item.id, label: item.label, detail: item.detail, unit: item.unit, seats: item.seats, threshold: item.threshold, bonus: item.bonus, territories: item.territories })),
     objectives: Object.values(OBJECTIVES), modes: Object.values(MODES), durations: DURATIONS, turnHours: TURN_HOURS, timeouts: Object.values(TIMEOUT_RULES), aiLevels: Object.values(AI_LEVELS),
     profiles: Object.values(PROFILES), themes: THEMES, staff: Object.values(STAFF), staffFree: STAFF_FREE, reforms: REFORMS, dealTypes: Object.values(DEAL_TYPES), dealLimits: DEAL_LIMITS, weeklyAp: WEEKLY_AP, missedLimit: MISSED_LIMIT, extensionHours: EXTENSION_HOURS,
+    social: { queueWaits: SOCIAL.queueWaits, heartbeatSeconds: SOCIAL.heartbeatSeconds, tournamentSizes: SOCIAL.tournament.sizes, readyExpireHours: SOCIAL.readyExpireHours, quick: QUICK_MESSAGES, reactions: QUICK_REACTIONS, reportReasons: REPORT_REASONS, rankedMinGames: SOCIAL.rating.rankedMinGames },
     activities: Object.values(CATALOG).map(item => ({ id: item.id, label: item.label, category: item.category })), rewards: { enabled: false, text: 'Le ricompense con video non danno vantaggi nelle sfide: sono disattivate in tutte le partite multiplayer.' }
   };
 }
@@ -281,7 +289,7 @@ async function sweepChallenges(db, at) {
     const expired = Date.parse(row.expires_at) < Date.parse(at);
     if (!expired && row.match_status === 'lobby') continue;
     await db.prepare("UPDATE mp_challenges SET status = ?, updated_at = ? WHERE id = ? AND status = 'pending'").bind(expired ? 'expired' : 'cancelled', at, row.id).run();
-    if (expired) await db.prepare("UPDATE mp_matches SET status = 'abandoned', updated_at = ?, finished_at = ? WHERE id = ? AND status = 'lobby'").bind(at, at, row.match_id).run();
+    if (expired) await db.prepare("UPDATE mp_matches SET status = 'abandoned', updated_at = ?, finished_at = ? WHERE id = ? AND status = 'lobby' AND EXISTS (SELECT 1 FROM mp_challenges WHERE id = ? AND status = 'expired')").bind(at, at, row.match_id, row.id).run();
   }
 }
 async function friendsOverview(db, userId, at) {
@@ -302,7 +310,8 @@ async function friendsOverview(db, userId, at) {
       incoming: await Promise.all(chIn.map(async r => ({ id: r.id, from: names.get(r.from_user), at: r.created_at, expires: r.expires_at, config: await summary(r.match_id) }))),
       outgoing: await Promise.all(chOut.map(async r => ({ id: r.id, to: names.get(r.to_user), matchId: r.match_id, at: r.created_at, expires: r.expires_at, config: await summary(r.match_id) })))
     },
-    presence: null
+    presence: Object.fromEntries(await Promise.all(friendRows.map(async r => { const other = r.user_a === userId ? r.user_b : r.user_a; return [names.get(other), await presenceFor(db, userId, other, at)]; }))),
+    counters: await hubCounters(db, userId, at)
   };
 }
 async function socialRoute({ db, account, path, method, body, url, at, clock }) {
@@ -326,6 +335,7 @@ async function socialRoute({ db, account, path, method, body, url, at, clock }) 
   if (path === '/api/mp/friends/request' && method === 'POST') {
     await limit(db, account.id, 'friend-request', 20, 3600, clock);
     const user = await named();
+    await assertNotBlocked(db, account.id, user.id);
     if (await friendsWith(db, account.id, user.id)) return ok({ state: 'friends', username: user.username });
     // the other side already asked: the two requests meet and the friendship is made (once)
     const reverse = await db.prepare("SELECT status FROM mp_friend_requests WHERE from_user = ? AND to_user = ?").bind(user.id, account.id).first();
@@ -387,6 +397,7 @@ async function socialRoute({ db, account, path, method, body, url, at, clock }) 
   if (path === '/api/mp/challenges' && method === 'POST') {
     await limit(db, account.id, 'challenge', 10, 3600, clock);
     const user = await named();
+    await assertNotBlocked(db, account.id, user.id);
     if (!(await friendsWith(db, account.id, user.id))) fail(403, 'Puoi sfidare solo i tuoi amici: invia prima una richiesta di amicizia.', { code: 'not-friends' });
     await sweepChallenges(db, at);
     const dup = await db.prepare("SELECT id, match_id FROM mp_challenges WHERE from_user = ? AND to_user = ? AND status = 'pending'").bind(account.id, user.id).first();
@@ -412,26 +423,34 @@ async function socialRoute({ db, account, path, method, body, url, at, clock }) 
     const row = await db.prepare('SELECT * FROM mp_challenges WHERE id = ?').bind(ch[1]).first();
     const mineAsTarget = row?.to_user === account.id, mineAsSender = row?.from_user === account.id;
     if (!row || !(mineAsTarget || mineAsSender)) fail(404, 'Sfida non trovata.', { code: 'no-challenge' });
+    // Every transition is ONE guarded update («… WHERE status = 'pending'»): of two simultaneous requests (cancel / accept / decline / expiry) exactly one wins, and the other one is told the REAL state the challenge ended in.
+    const settled = async () => { const now = await db.prepare('SELECT status, match_id FROM mp_challenges WHERE id = ?').bind(row.id).first(); return { state: now?.status ?? 'cancelled', id: now?.status === 'accepted' ? now.match_id : null }; };
+    const closeLobby = state => db.prepare("UPDATE mp_matches SET status = 'abandoned', updated_at = ?, finished_at = ? WHERE id = ? AND status = 'lobby' AND EXISTS (SELECT 1 FROM mp_challenges WHERE id = ? AND status = ?)").bind(at, at, row.match_id, row.id, state);
     if (ch[2] === 'cancel') {
       if (!mineAsSender) fail(403, 'Solo chi ha lanciato la sfida può annullarla.');
-      if (row.status === 'pending') { await db.batch([db.prepare("UPDATE mp_challenges SET status = 'cancelled', updated_at = ? WHERE id = ? AND status = 'pending'").bind(at, row.id), db.prepare("UPDATE mp_matches SET status = 'abandoned', updated_at = ?, finished_at = ? WHERE id = ? AND status = 'lobby'").bind(at, at, row.match_id)]); }
-      return ok({ state: row.status === 'pending' ? 'cancelled' : row.status });
+      if (row.status === 'pending') await db.batch([db.prepare("UPDATE mp_challenges SET status = 'cancelled', updated_at = ? WHERE id = ? AND status = 'pending'").bind(at, row.id), closeLobby('cancelled')]);
+      return ok(await settled());
     }
     if (!mineAsTarget) fail(403, 'Solo l’amico sfidato può rispondere.');
-    if (row.status !== 'pending') return ok({ state: row.status, id: row.status === 'accepted' ? row.match_id : null });
+    if (row.status !== 'pending') return ok(await settled());
     if (body.accept !== true) {
-      await db.batch([db.prepare("UPDATE mp_challenges SET status = 'declined', updated_at = ? WHERE id = ? AND status = 'pending'").bind(at, row.id), db.prepare("UPDATE mp_matches SET status = 'abandoned', updated_at = ?, finished_at = ? WHERE id = ? AND status = 'lobby'").bind(at, at, row.match_id)]);
-      return ok({ state: 'declined' });
+      await db.batch([db.prepare("UPDATE mp_challenges SET status = 'declined', updated_at = ? WHERE id = ? AND status = 'pending'").bind(at, row.id), closeLobby('declined')]);
+      return ok(await settled());
     }
+    if (await isBlocked(db, row.from_user, row.to_user)) fail(403, 'Non puoi interagire con questo giocatore.', { code: 'blocked' });
     if (await activeCount(db, account.id) >= MAX_ACTIVE) fail(409, `Hai già ${MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
     const me = normalizePlayer(body.player, account.username);
     if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     const match = await matchRow(db, row.match_id);
-    if (!match || match.status !== 'lobby') fail(409, 'La sfida non è più disponibile.', { code: 'closed' });
-    const claimed = await db.prepare("UPDATE mp_challenges SET status = 'accepted', updated_at = ? WHERE id = ? AND status = 'pending'").bind(at, row.id).run();
-    if (!claimed?.meta?.changes) return ok({ state: 'accepted', id: row.match_id });
-    const taken = await db.prepare('INSERT OR IGNORE INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)').bind(row.match_id, 'B', account.id, 'human', account.username, JSON.stringify({ ...me.player, kind: 'human' }), at, at).run();
-    if (!taken?.meta?.changes) fail(409, 'La sfida è già al completo.', { code: 'full' });
+    if (!match || match.status !== 'lobby') return ok(await settled());
+    assertDistinctParty(await playersOf(db, row.match_id), me.player);
+    // claim and seat in one batch: the seat is taken only if the claim is the one that won
+    const result = await db.batch([
+      db.prepare("UPDATE mp_challenges SET status = 'accepted', updated_at = ? WHERE id = ? AND status = 'pending' AND EXISTS (SELECT 1 FROM mp_matches WHERE id = ? AND status = 'lobby')").bind(at, row.id, row.match_id),
+      db.prepare("INSERT OR IGNORE INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at, last_seen_at) SELECT ?, ?, ?, ?, ?, ?, 0, ?, ? WHERE EXISTS (SELECT 1 FROM mp_challenges WHERE id = ? AND status = 'accepted' AND to_user = ?)").bind(row.match_id, 'B', account.id, 'human', account.username, JSON.stringify({ ...me.player, kind: 'human' }), at, at, row.id, account.id)
+    ]);
+    if (!result[0]?.meta?.changes) return ok(await settled());   // lost the race (cancelled, declined, expired, or closed): the real state is returned, never «accepted»
+    if (!result[1]?.meta?.changes) fail(409, 'La sfida è già al completo.', { code: 'full' });
     await db.prepare("UPDATE mp_matches SET status = 'ready', updated_at = ? WHERE id = ? AND status = 'lobby'").bind(at, row.match_id).run();
     await db.prepare('INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) VALUES (?, 1, NULL, ?, ?, NULL, ?)').bind(row.match_id, 'lobby', 'L’amico ha accettato la sfida: confermate le regole per cominciare.', at).run();
     return ok({ state: 'accepted', id: row.match_id });
@@ -445,6 +464,8 @@ async function route(request, env, db, account, url, path, body, clock) {
   if (path === '/api/mp/rules' && method === 'GET') return ok({ rules: publicRules() });
   const social = await socialRoute({ db, account, path, method, body, url, at, clock });
   if (social) return social;
+  const extra = await socialRoutes({ db, account, path, method, body, url, at, clock, limit, ok, helpers: { loadMatch, activeCount, MAX_ACTIVE, AI_LEVELS, aiSetup: aiPlayerSetup } });
+  if (extra) return extra;
   // ----- lists
   if (path === '/api/mp/matches' && method === 'GET') {
     const rows = (await db.prepare('SELECT mp_matches.* FROM mp_matches JOIN mp_players ON mp_players.match_id = mp_matches.id WHERE mp_players.user_id = ? ORDER BY mp_matches.updated_at DESC LIMIT 60').bind(account.id).all()).results ?? [];
@@ -468,6 +489,8 @@ async function route(request, env, db, account, url, path, body, clock) {
     if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     const mode = body.mode === 'ai' ? 'ai' : 'human';
     const visibility = mode === 'human' && body.visibility === 'open' ? 'open' : 'private';
+    // friendly (private invitation, challenge, training) or competitive (open lobby, quick match, tournament): only the second one moves the ranking
+    cfg.config.rules = { rewards: false, ranked: mode === 'human' && visibility === 'open' };
     const id = randomHex(8);
     const seed = randomHex(16);
     const statements = [
@@ -477,7 +500,7 @@ async function route(request, env, db, account, url, path, body, clock) {
     let code = null;
     if (mode === 'ai') {
       const level = AI_LEVELS[body.aiLevel] ? body.aiLevel : cfg.config.aiLevel;
-      statements.push(db.prepare('INSERT INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at) VALUES (?, ?, NULL, ?, ?, ?, 1, ?)').bind(id, 'B', 'ai', `AI ${AI_LEVELS[level].label}`, JSON.stringify(aiPlayerSetup(seed, level)), at));
+      statements.push(db.prepare('INSERT INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at) VALUES (?, ?, NULL, ?, ?, ?, 1, ?)').bind(id, 'B', 'ai', `AI ${AI_LEVELS[level].label}`, JSON.stringify(aiPlayerSetup(seed, level, me.player.party)), at));
     } else { code = newCode(); statements.push(db.prepare('INSERT INTO mp_invites (code_hash, match_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(await sha(normCode(code)), id, at, plus(at, INVITE_HOURS))); }
     await db.batch(statements);
     return ok({ id, code, codeExpires: code ? plus(at, INVITE_HOURS) : null, link: code ? `${url.origin}/?multiplayer=${encodeURIComponent(code)}` : null }, 201);
@@ -502,6 +525,7 @@ async function route(request, env, db, account, url, path, body, clock) {
     if (await activeCount(db, account.id) >= MAX_ACTIVE) fail(409, `Hai già ${MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
     const me = normalizePlayer(body.player, account.username);
     if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
+    assertDistinctParty(players, me.player);
     // the seat is taken once: the row has a primary key (match, seat)
     const taken = await db.prepare('INSERT OR IGNORE INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)').bind(id, 'B', account.id, 'human', account.username, JSON.stringify({ ...me.player, kind: 'human' }), at, at).run();
     if (!taken?.meta?.changes) fail(409, 'La partita è già al completo.', { code: 'full' });
@@ -552,7 +576,7 @@ async function route(request, env, db, account, url, path, body, clock) {
     const level = AI_LEVELS[body.level] ? body.level : 'medio';
     const patched = await commit(db, match, { at, set: { mode: 'ai', status: 'ready', visibility: 'private' } }, [eventStmt(db, id, 1, null, 'lobby', `Sfida contro l’AI (${AI_LEVELS[level].label}) scelta dal creatore.`, at)]);
     if (patched === null) fail(409, 'La partita è cambiata: riprova.', { code: 'conflict' });
-    await db.batch([db.prepare('INSERT OR IGNORE INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at) VALUES (?, ?, NULL, ?, ?, ?, 1, ?)').bind(id, 'B', 'ai', `AI ${AI_LEVELS[level].label}`, JSON.stringify(aiPlayerSetup(match.seed, level)), at), db.prepare('DELETE FROM mp_invites WHERE match_id = ?').bind(id)]);
+    await db.batch([db.prepare('INSERT OR IGNORE INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at) VALUES (?, ?, NULL, ?, ?, ?, 1, ?)').bind(id, 'B', 'ai', `AI ${AI_LEVELS[level].label}`, JSON.stringify(aiPlayerSetup(match.seed, level, parse(myPlayers.find(item => item.seat === 'A')?.setup)?.party ?? null)), at), db.prepare('DELETE FROM mp_invites WHERE match_id = ?').bind(id)]);
     return ok({ match: await respond() });
   }
   if (sub === 'confirm-start' && method === 'POST') {
@@ -568,6 +592,7 @@ async function route(request, env, db, account, url, path, body, clock) {
       const world = forfeit(worldOf(match), seat, 'abbandono');
       const patched = await commit(db, match, { at, set: { state: JSON.stringify(world), status: 'finished', finished_at: at, deadline_at: null, winner_seat: world.winner.seat, result: JSON.stringify({ winner: world.winner, poll: world.poll.national, weeks: match.week }) } }, [snapshotStmt(db, id, match.week, JSON.stringify(world), at), eventStmt(db, id, match.week, null, 'fine', world.log[world.log.length - 1].text, at)]);
       if (patched === null) fail(409, 'La partita è cambiata: riprova.', { code: 'conflict' });
+      await afterMatchFinished(db, id, at).catch(() => null);
     } else await db.prepare("UPDATE mp_matches SET status = 'abandoned', updated_at = ?, finished_at = ? WHERE id = ? AND status IN ('lobby','ready')").bind(at, at, id).run();
     return ok({ match: await respond() });
   }

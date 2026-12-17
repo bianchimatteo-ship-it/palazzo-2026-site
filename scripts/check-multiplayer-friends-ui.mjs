@@ -34,7 +34,21 @@ try {
     ok(!/vuole aggiungerti/.test(await text()), 'accettata: esce dalla posta');
     await click('[data-mp-view="friends"]'); await pause(900);
     ok(/AMICI · 1/.test(await text()) && /marco/.test(await text()), 'marco è nella lista amici');
-    ok(!/online|connesso|offline/i.test(await evaluate(`document.querySelector('.mp-friends').innerText`)), 'nessuna presenza online mostrata accanto agli amici');
+    ok(/Offline/.test(await evaluate(`document.querySelector('[data-mp-presence="marco"]')?.innerText ?? ''`)), 'senza battito recente marco risulta offline (presenza reale, non inventata)');
+    ok((await call('marco', 'POST', '/presence', {})).status === 200, 'marco invia il battito di presenza');
+    await click('[data-mp-view="home"]'); await pause(300); await click('[data-mp-view="friends"]'); await pause(900);
+    ok(/Online/.test(await evaluate(`document.querySelector('[data-mp-presence="marco"]')?.innerText ?? ''`)), 'dopo il battito marco compare online agli amici');
+    ok((await call('marco', 'PUT', '/settings', { presence: 'nobody', lastSeen: false, activity: true, ranking: true })).status === 200, 'marco nasconde la presenza');
+    await click('[data-mp-view="home"]'); await pause(300); await click('[data-mp-view="friends"]'); await pause(900);
+    ok(/Offline/.test(await evaluate(`document.querySelector('[data-mp-presence="marco"]')?.innerText ?? ''`)), 'con la presenza nascosta marco risulta offline anche se è connesso');
+    await call('marco', 'PUT', '/settings', { presence: 'friends', lastSeen: true, activity: true, ranking: true });
+    // the mailbox updates by itself (light polling), with the page left alone on the friends screen
+    await click('[data-mp-view="home"]'); await pause(900);
+    ok((await call('paolo', 'GET', '/friends')).status === 200, 'paolo ha un account');
+    ok((await call('paolo', 'POST', '/friends/request', { username: 'giulia' })).status === 201, 'paolo chiede l’amicizia a giulia mentre giulia guarda l’hub');
+    const arrived = await waitFor(async () => /paolo/.test(await text()), 40000).then(() => true, () => false);
+    ok(arrived && /richieste e sfide/.test(await text()), 'la posta e il contatore dell’hub si aggiornano da soli entro 40 secondi, senza toccare nulla');
+    await click('[data-mp-fr-decline="paolo"]'); await pause(800); await click('[data-mp-view="friends"]'); await pause(900);
     // search + request to a second user
     ok((await call('lucia', 'GET', '/friends')).status === 200, 'lucia ha un account');
     await set('[data-mp-fsearch-form] input', 'luc'); await click('[data-mp-fsearch-form] button'); await pause(900);

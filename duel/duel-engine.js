@@ -4,8 +4,7 @@
 import { DUEL_CATALOG } from './catalog.generated.js';
 import { DUEL_BASELINE } from './baseline.generated.js';
 import {
-  AI_LEVELS, BASE_WEEKLY_INCOME, DEAL_LIMITS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP
-} from './duel-rules.js';
+  AI_LEVELS, BASE_WEEKLY_INCOME, DEAL_LIMITS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES } from './duel-rules.js';
 
 export const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 export const r1 = value => Math.round(value * 10) / 10;
@@ -54,6 +53,15 @@ export const electionWeekOf = config => OBJECTIVES[config.objective].phase === '
 
 // ---------- setup of a party ----------
 const cleanText = (value, max, fallback = '') => String(value ?? fallback).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+// A party of the player must not be confused with one of the established parties of the poll (same name, same mark: accents, case, punctuation and spaces do not count).
+const fold = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9+]/g, '');
+export function partyClash(name, abbr, others = []) {
+  for (const item of [...DUEL_BASELINE.parties, ...others]) {
+    if (fold(name) && fold(name) === fold(item.name)) return { field: 'nome', party: item.name };
+    if (fold(abbr) && fold(abbr) === fold(item.abbr)) return { field: 'sigla', party: item.name };
+  }
+  return null;
+}
 export function normalizePlayer(raw = {}, fallbackName = 'Giocatore') {
   const errors = [];
   const name = cleanText(raw.party?.name, 40);
@@ -63,6 +71,8 @@ export function normalizePlayer(raw = {}, fallbackName = 'Giocatore') {
   const profile = PROFILES[raw.profile] ? raw.profile : 'organizzatore';
   const priorities = [...new Set((Array.isArray(raw.priorities) ? raw.priorities : []).filter(item => THEMES[item]))].slice(0, 3);
   if (priorities.length !== 3) errors.push('Il programma deve avere tre priorità diverse.');
+  const clash = partyClash(name, abbr);
+  if (clash) errors.push(`${clash.field === 'nome' ? 'Il nome' : 'La sigla'} «${clash.field === 'nome' ? name : abbr}» è già di un partito del quadro politico (${clash.party}): scegline uno diverso, così nessuno li confonde.`);
   const staff = [...new Set((Array.isArray(raw.staff) ? raw.staff : []).filter(item => STAFF[item]))].slice(0, STAFF_FREE);
   const lean = Math.max(-1, Math.min(1, Number(raw.lean) || 0));
   const leader = { firstName: cleanText(raw.leader?.firstName, 24, fallbackName), lastName: cleanText(raw.leader?.lastName, 24), gender: ['uomo', 'donna'].includes(raw.leader?.gender) ? raw.leader.gender : 'donna', avatar: null };
@@ -99,16 +109,28 @@ export function candidatePool(world, seat, tid) {
 }
 
 // ---------- creation of a duel ----------
+// Points between the strongest established party and each of the two challengers at the start (published in the rules: the objective «primo partito» is a real climb).
+export const START_GAP = Object.freeze({ 6: 6.5, 12: 11, 20: 14 });
+function startShare(flat, aiTotal, others, gap) {
+  const leader = flat.reduce((best, item) => Math.max(best, item.weight), 0);
+  let low = 4, high = 25;
+  for (let i = 0; i < 40; i++) { const mid = (low + high) / 2; const lead = leader / aiTotal * (100 - 2 * mid - others); if (lead - mid > gap) low = mid; else high = mid; }
+  return Math.round((low + high) / 2 * 100) / 100;
+}
 export function createDuel({ seed, config, players }) {
   const scenario = SCENARIOS[config.scenario];
   const seats = allocateSeats(scenario.seats, scenario.territories.map(item => item.weight));
   const territories = scenario.territories.map((item, index) => ({ ...item, seats: seats[index] }));
-  const HUMAN = 8, OTHERS = 4;
-  const aiTotal = DUEL_BASELINE.parties.reduce((sum, item) => sum + item.share, 0);
-  const ai = DUEL_BASELINE.parties.map(item => ({ ...item, share: r2(item.share / aiTotal * (100 - 2 * HUMAN - OTHERS)), appeal: 45, appeal0: 45, closeTo: null }));
+  // The two parties start as challengers: `startShare` fixes their share so that the gap from the strongest established party is the one declared for the duration (a short match starts from a tighter field:
+  // there is no time to climb). The established parties keep the order of the real poll, flattened by `flatten` (local lists are more fragmented than the national ones).
+  const OTHERS = 4;
+  const flat = DUEL_BASELINE.parties.map(item => ({ ...item, weight: item.share ** (scenario.flatten ?? 1) }));
+  const aiTotal = flat.reduce((sum, item) => sum + item.weight, 0);
+  const HUMAN = startShare(flat, aiTotal, OTHERS, (START_GAP[config.weeks] ?? 8) * (scenario.gapScale ?? 1));
+  const ai = flat.map(({ weight, ...item }) => ({ ...item, share: r2(weight / aiTotal * (100 - 2 * HUMAN - OTHERS)), appeal: 45, appeal0: 45, closeTo: null }));
   const world = {
     v: 1, seed, config, week: 1, status: 'running', electionWeek: electionWeekOf(config), territories,
-    parties: {}, ai, latent: {}, base: {}, poll: { history: [], national: {} }, events: [], deals: [], negotiations: [], election: null, post: { attempts: {}, outcome: {} },
+    parties: {}, ai, latent: {}, base: {}, poll: { history: [], national: {} }, events: [], deals: [], negotiations: [], election: null, govt: null, post: { attempts: {}, outcome: {} },
     log: [], reports: [], private: { A: {}, B: {} }, winner: null, baselineSource: DUEL_BASELINE.source
   };
   for (const seat of SEATS) world.parties[seat] = makeParty(world, seat, players[seat], scenario);
@@ -244,7 +266,7 @@ export const activityCost = (world, activity) => ({ ap: activity.cost.ap ?? 0, f
 const respFor = (event, id) => event?.responses?.find(item => item.id === id) ?? null;
 const costOfResponse = (world, response) => ({ ap: response.cost?.ap ?? 0, funds: 0, treasury: Math.round((response.cost?.treasury ?? 0) * scaleOf(world)), capital: response.cost?.capital ?? 0 });
 
-const emptyDecisions = () => ({ activities: [], respond: null, focus: null, slate: {}, appoint: null, contrast: null, court: [], reform: false, fee: null });
+const emptyDecisions = () => ({ activities: [], respond: null, focus: null, slate: {}, appoint: null, contrast: null, court: [], reform: false, govt: null, fee: null });
 export function normalizeDecisions(raw = {}) {
   const out = emptyDecisions();
   out.activities = (Array.isArray(raw.activities) ? raw.activities : []).slice(0, 12).map(item => ({ id: String(item?.id ?? item).slice(0, 40) }));
@@ -255,6 +277,7 @@ export function normalizeDecisions(raw = {}) {
   if (raw.contrast && typeof raw.contrast === 'object') out.contrast = { territory: String(raw.contrast.territory ?? '').slice(0, 40) };
   out.court = [...new Set((Array.isArray(raw.court) ? raw.court : []).map(item => String(item).slice(0, 20)))].slice(0, 2);
   out.reform = raw.reform === true;
+  if (raw.govt && typeof raw.govt === 'object' && (raw.govt.program === true || raw.govt.nominate === true)) out.govt = { program: raw.govt.program === true, nominate: raw.govt.nominate === true };
   out.fee = Number.isFinite(Number(raw.fee)) && raw.fee !== null && raw.fee !== '' ? Math.round(Number(raw.fee)) : null;
   return out;
 }
@@ -303,6 +326,16 @@ export function validateDecisions(world, seat, input) {
   if (d.reform) {
     if (world.config.objective !== 'riforma' || !world.electionWeek || world.week <= world.electionWeek) errors.push('La riforma si può presentare dopo le elezioni, solo se è l’obiettivo della partita.');
     else { total.ap += 2; total.capital += 3; }
+  }
+  if (d.govt) {
+    const g = world.govt;
+    if (!g || g.phase !== 'incarico' || g.holder !== seat) errors.push('Il programma e la nomina del Governo spettano a chi ha ricevuto l’incarico.');
+    else {
+      if (d.govt.nominate && !(g.program || d.govt.program)) errors.push('Prima di nominare il Governo serve presentare il programma.');
+      if (d.govt.program && g.program) errors.push('Il programma è già stato presentato.');
+      if (d.govt.program && !g.program) { total.ap += GOVT_LIMITS.program.ap; total.capital += GOVT_LIMITS.program.capital; }
+      if (d.govt.nominate) { total.ap += GOVT_LIMITS.nominate.ap; total.capital += GOVT_LIMITS.nominate.capital; }
+    }
   }
   if (d.fee !== null && (d.fee < 10 || d.fee > 100)) errors.push('La quota di iscrizione deve stare tra 10 e 100 €.');
   if (total.ap > WEEKLY_AP) errors.push(`Servono ${total.ap} punti azione: ne hai ${WEEKLY_AP}.`);
@@ -546,6 +579,7 @@ export function resolveWeek(input, plans) {
   // election and objective
   if (world.electionWeek === week) runElection(world, report);
   settleReform(world, week, applied, report);
+  settleGovt(world, week, applied, report);
   evaluateWeek(world, week, report);
   for (const seat of SEATS) world.private[seat] = { report: { week, lines: report.private[seat] } };
   world.reports.push({ week, public: report.public, poll: published, event: report.event });
@@ -559,6 +593,7 @@ export function resolveWeek(input, plans) {
 }
 
 // ---------- election, coalitions, reform ----------
+export const SUPPORT_CLOSENESS = 2;   // closeness a party must have with an AI party before its seats count in the bloc
 function blocOf(world, seat, kind = 'election') {
   const seats = world.election?.seats ?? seatsOfPoll(world);
   const week = world.week;
@@ -576,7 +611,7 @@ function blocOf(world, seat, kind = 'election') {
   for (const party of world.ai) {
     const mine = world.parties[seat].closeness[party.id] ?? 0, theirs = world.parties[partner].closeness[party.id] ?? 0;
     const near = Math.abs(party.lean - world.parties[seat].lean) <= 1.1;
-    if (mine >= 3 && near && mine > theirs) { supporters.push(party.id); count += seats[party.id] ?? 0; }
+    if (mine >= SUPPORT_CLOSENESS && near && mine > theirs) { supporters.push(party.id); count += seats[party.id] ?? 0; }
   }
   return { members: [...members], supporters, seats: count, total, majority: count > total / 2 };
 }
@@ -587,6 +622,7 @@ function runElection(world, report) {
   const seats = allocateAssembly(world, shares);
   const national = nationalShares(world, shares);
   const votes = Math.round(100000 * scenario.scale);
+  if (world.config.objective === 'governo') world.govt = { phase: 'consultazioni', since: world.week, holder: null, mandateWeek: null, program: false, nominated: false, attempts: { A: 0, B: 0 }, formed: null, history: [] };
   world.election = { week: world.week, national, seats, turnout: scenario.turnout, votes, byTerritory: Object.fromEntries(world.territories.map(t => [t.id, Object.fromEntries(contenders(world).map(pid => [pid, r1(shares[t.id][pid] ?? 0)]))])) };
   const label = pid => pid === 'A' || pid === 'B' ? world.parties[pid].name : world.ai.find(item => item.id === pid).name;
   const ranking = Object.entries(seats).sort((a, b) => b[1] - a[1] || (national[b[0]] ?? 0) - (national[a[0]] ?? 0));
@@ -609,7 +645,7 @@ function settleReform(world, week, applied, report) {
     }
     for (const ai of world.ai) {
       const mine = party.closeness[ai.id] ?? 0; const theirs = world.parties[partner].closeness[ai.id] ?? 0;
-      if (mine >= 2 && mine >= theirs && Math.abs(ai.lean - reform.lean) <= 0.9) votes += seats[ai.id] ?? 0;
+      if (mine >= 2 && mine >= theirs && Math.abs(ai.lean - reform.lean) <= 1.1) votes += seats[ai.id] ?? 0;
     }
     const passed = votes > total / 2;
     world.post.attempts[seat] = (world.post.attempts[seat] ?? 0) + 1;
@@ -644,13 +680,66 @@ export function objectiveStatus(world, seat) {
     Object.assign(out, { value: bloc.seats, target: Math.floor(total / 2) + 1, reached: Boolean(world.election) && bloc.majority, detail: `Blocco: ${bloc.seats} seggi su ${total} (servono ${Math.floor(total / 2) + 1}).`, bloc });
   } else if (objective.id === 'governo') {
     const bloc = blocOf(world, seat, 'government');
-    const formed = Boolean(world.election) && world.week > world.election.week && bloc.majority;
-    Object.assign(out, { value: bloc.seats, target: Math.floor(total / 2) + 1, reached: formed, detail: `Maggioranza di governo: ${bloc.seats} seggi su ${total}.`, bloc });
+    const g = world.govt;
+    const formed = Boolean(g) && g.phase === 'formato' && g.formed?.seat === seat;
+    Object.assign(out, { value: bloc.seats, target: Math.floor(total / 2) + 1, reached: formed, detail: govtDetail(world, seat, bloc, total), bloc, govt: g ? { phase: g.phase, holder: g.holder } : null });
   } else if (objective.id === 'riforma') {
     const outcome = world.post.outcome[seat];
     Object.assign(out, { value: outcome?.votes ?? 0, target: Math.floor(total / 2) + 1, reached: Boolean(outcome?.passed), detail: outcome ? `Ultimo voto: ${outcome.votes} favorevoli su ${total}.` : 'Riforma non ancora presentata.' });
   }
   return out;
+}
+function govtDetail(world, seat, bloc, total) {
+  const g = world.govt; const need = Math.floor(total / 2) + 1; const me = world.parties[seat].abbr;
+  if (!g) return `Dopo le elezioni: maggioranza di governo ${bloc.seats} seggi su ${need} necessari.`;
+  if (g.phase === 'consultazioni') return `Consultazioni in corso: il tuo blocco ha ${bloc.seats} seggi su ${need} necessari.`;
+  if (g.phase === 'formato') return g.formed.seat === seat ? `Governo ${me} in carica: fiducia con ${g.formed.votes} voti su ${total}.` : `Il Governo è stato formato dall’avversario (${g.formed.votes} voti).`;
+  if (g.phase === 'fallito') return 'Nessun Governo ha ottenuto la fiducia.';
+  const step = g.program ? 'programma presentato, manca la nomina' : 'manca il programma';
+  return g.holder === seat ? `Hai l’incarico: blocco ${bloc.seats} seggi su ${need}; ${step}.` : `L’incarico è dell’avversario; il tuo blocco ha ${bloc.seats} seggi su ${need}.`;
+}
+// Consultations → mandate → programme → nomination → vote of confidence. Every step is an event of the engine: a majority of seats alone never makes a Government.
+function settleGovt(world, week, applied, report) {
+  const g = world.govt;
+  if (!g || ['formato', 'fallito'].includes(g.phase) || week <= g.since) return;
+  const total = SCENARIOS[world.config.scenario].seats; const need = Math.floor(total / 2) + 1;
+  const name = seat => world.parties[seat].name;
+  const say = (kind, text) => { report.public.push({ kind, text }); g.history.push({ week, text }); };
+  if (g.phase === 'consultazioni') {
+    const seats = world.election.seats;
+    const rows = SEATS.map(seat => ({ seat, bloc: blocOf(world, seat, 'government') }));
+    rows.sort((a, b) => b.bloc.seats - a.bloc.seats || (seats[b.seat] ?? 0) - (seats[a.seat] ?? 0) || (world.election.national[b.seat] ?? 0) - (world.election.national[a.seat] ?? 0) || (hash32(`${world.seed}|incarico`) % 2 ? 1 : -1));
+    g.holder = rows[0].seat; g.phase = 'incarico'; g.mandateWeek = week;
+    say('governo', `Consultazioni concluse: il Presidente affida l’incarico a ${name(g.holder)} (blocco di ${rows[0].bloc.seats} seggi su ${total}; ne servono ${need}).`);
+    return;
+  }
+  const holder = g.holder; const plan = applied[holder]?.govt; const party = world.parties[holder];
+  if (plan?.program && !g.program) { party.res.capital -= GOVT_LIMITS.program.capital; g.program = true; say('governo', `${name(holder)} presenta il programma di Governo.`); }
+  if (plan?.nominate && g.program && !g.nominated) { party.res.capital -= GOVT_LIMITS.nominate.capital; g.nominated = true; say('governo', `${name(holder)} scioglie la riserva e nomina i ministri.`); }
+  if (g.nominated) {
+    const bloc = blocOf(world, holder, 'government');
+    const passed = bloc.seats >= need;
+    if (passed) {
+      g.phase = 'formato'; g.formed = { seat: holder, week, votes: bloc.seats, total };
+      say('governo', `Voto di fiducia: ${bloc.seats} favorevoli su ${total} seggi. Il Governo di ${name(holder)} ottiene la fiducia.`);
+    } else {
+      g.attempts[holder] += 1; g.program = false; g.nominated = false;
+      say('governo', `Voto di fiducia: solo ${bloc.seats} favorevoli su ${total} (ne servono ${need}). Il Governo di ${name(holder)} non ottiene la fiducia.`);
+      passMandate(world, week, report, say, name);
+    }
+    return;
+  }
+  if (week - g.mandateWeek + 1 >= GOVT_LIMITS.mandateWeeks + 1) {
+    g.attempts[holder] += 1; g.program = false;
+    say('governo', `L’incarico a ${name(holder)} scade senza che sia stato nominato un Governo.`);
+    passMandate(world, week, report, say, name);
+  }
+}
+function passMandate(world, week, report, say, name) {
+  const g = world.govt; const next = other(g.holder);
+  if (g.attempts[next] < GOVT_LIMITS.attempts && g.attempts[next] <= g.attempts[g.holder]) { g.holder = next; g.mandateWeek = week; say('governo', `Il Presidente affida l’incarico a ${name(next)}.`); }
+  else if (g.attempts[g.holder] < GOVT_LIMITS.attempts) { g.mandateWeek = week; say('governo', `Il Presidente rinnova l’incarico a ${name(g.holder)}.`); }
+  else { g.phase = 'fallito'; say('governo', 'Nessun Governo ha ottenuto la fiducia: il Paese resta senza esecutivo.'); }
 }
 function evaluateWeek(world, week, report) {
   const status = Object.fromEntries(SEATS.map(seat => [seat, objectiveStatus(world, seat)]));
@@ -678,6 +767,11 @@ function decide(world, candidates, status, why, report) {
   world.status = 'finished';
   world.winner = { seat: winner, reason: why, week: world.week, tiebreak, objective: status[winner].detail, values: { A: status.A.value, B: status.B.value } };
   report.public.push({ kind: 'fine', text: `La partita è conclusa: vince ${world.parties[winner].name} (${why === 'obiettivo' ? 'obiettivo raggiunto' : 'miglior risultato alla scadenza'}${tiebreak ? `, spareggio: ${tiebreak.toLowerCase()}` : ''}).` });
+}
+// Where the starting shares of the established parties come from, and how old they are: shown in the standings, never presented as today's poll.
+export function baselineNote(world) {
+  const source = String(world.baselineSource ?? ''); const date = /(\d{4}-\d{2}-\d{2})$/.exec(source)?.[1] ?? null;
+  return { source, date, dateLabel: date ? date.split('-').reverse().join('/') : null, label: 'Supermedia nazionale dei sondaggi (Youtrend/Agi)' };
 }
 export function forfeit(world, loserSeat, why = 'forfait') {
   const w = jsonClone(world);
@@ -803,8 +897,8 @@ export function viewFor(world, seat) {
     objective: { ...OBJECTIVES[world.config.objective], reform: world.config.reform ? REFORMS.find(item => item.id === world.config.reform) : null }, mode: MODES[world.config.mode], electionWeek: world.electionWeek,
     territories: world.territories, parties: { A: publicParty(world, 'A'), B: publicParty(world, 'B') }, me: privateParty(world, seat), ai: world.ai.map(item => ({ id: item.id, name: item.name, abbr: item.abbr, color: item.color, lean: item.lean })),
     poll: { latest: world.poll.national, territorial: world.poll.territorial, history: world.poll.history.slice(-30) }, seats: seatsProjection, election: world.election, post: world.post,
-    event, nextEvent: next ? { id: next.id, label: next.label, week: next.week } : null, status_by_seat: status, deals: world.deals, negotiations: world.negotiations,
-    log: world.log.slice(-30), reports: world.reports.slice(-6), myReport: world.private?.[seat]?.report ?? null, winner: world.winner, tiebreaks: TIEBREAKS, stateHash: stableHash({ w: world.week, s: world.status, p: world.poll.national })
+    event, nextEvent: next ? { id: next.id, label: next.label, week: next.week } : null, status_by_seat: status, deals: world.deals, negotiations: world.negotiations, govt: world.govt ? { ...world.govt, label: GOVT_PHASES[world.govt.phase]?.label, detail: GOVT_PHASES[world.govt.phase]?.detail, limits: GOVT_LIMITS, need: Math.floor(SCENARIOS[world.config.scenario].seats / 2) + 1 } : null,
+    log: world.log.slice(-30), reports: world.reports.slice(-6), myReport: world.private?.[seat]?.report ?? null, winner: world.winner, tiebreaks: TIEBREAKS, baseline: baselineNote(world), stateHash: stableHash({ w: world.week, s: world.status, p: world.poll.national })
   };
 }
 export function optionsFor(world, seat) {

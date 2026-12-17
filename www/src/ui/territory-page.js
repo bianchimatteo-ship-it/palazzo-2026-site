@@ -1,14 +1,14 @@
 // The page «Risultati per territorio»: the last simulated general election of the game read by Region, Province and Comune, with search, filters, pages and a comparison between consultations. It never loads
 // all the 7,894 comuni at once: the hierarchy holds only names and inhabitants, and the votes of the comuni are drawn for ONE province at a time (core/territory-results.js), always adding up to the level above.
 // What is shown is SIMULATED and says so; the only official data are the real 2022 results by Region (the map of the national page) and what the sources document.
-import { addsUp, territoryBreakdown } from '../core/territory-results.js?v=20261217-5';
-import { OTHERS, hierarchyFor, localFor, territoryInputs } from './territory-results-card.js?v=20261217-5';
-import { badge, card, empty, esc, num, pct } from './sections-kit.js?v=20261217-5';
-import { formatDate } from '../core/time.js?v=20261217-5';
-import { ringRow } from './rings.js?v=20261217-5';
-import { territoryPaint } from './national-view.js?v=20261217-5';
-import { nationalIndicators } from '../core/society-engine.js?v=20261217-5';
-import { INDICATORS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261217-5';
+import { addsUp, territoryBreakdown } from '../core/territory-results.js?v=20261217-10';
+import { OTHERS, hierarchyFor, localFor, territoryInputs } from './territory-results-card.js?v=20261217-10';
+import { badge, card, empty, esc, num, pct } from './sections-kit.js?v=20261217-10';
+import { formatDate } from '../core/time.js?v=20261217-10';
+import { ringRow } from './rings.js?v=20261217-10';
+import { territoryPaint } from './national-view.js?v=20261217-10';
+import { nationalIndicators } from '../core/society-engine.js?v=20261217-10';
+import { INDICATORS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261217-10';
 
 export const PAGE_SIZE = 25;
 const SORTS = [['popolazione', 'più abitanti'], ['nome', 'ordine alfabetico'], ['voti', 'più voti simulati']];
@@ -177,13 +177,13 @@ function profileCard(state, breakdown, comuneRow) {
   if (breakdown.level === 'regione') real.push(['Province', num(breakdown.rows.length, 0)]);
   if (comuneRow) real.push([`Peso in ${breakdown.province.name}`, pct(comuneRow.population * 100 / Math.max(1, breakdown.province.population))]);
   const source = region ?? { indicators: national, trust: society.trust, satisfaction: society.satisfaction, demography: null };
-  const bars = INDICATORS.map(item => { const value = source.indicators[item.id]; const gap = region ? value - national[item.id] : null; return `<li><span>${esc(item.label)}</span><span class="tp-bar" role="img" aria-label="${esc(`${item.label} ${num(value, 0)} su 100`)}"><i style="width:${Math.max(1, Math.min(100, value))}%"></i>${region ? `<u style="left:${Math.max(0, Math.min(100, national[item.id]))}%" title="Media nazionale"></u>` : ''}</span><b>${num(value, 0)}</b>${gap === null ? '' : `<small class="${gap >= 0 ? 'up' : 'down'}">${gap >= 0 ? '+' : '−'}${num(Math.abs(gap), 0)}</small>`}</li>`; }).join('');
+  const bars = INDICATORS.map(item => { const value = source.indicators[item.id]; const gap = region ? value - national[item.id] : null; return `<li><span>${esc(item.label)}</span><span class="tp-bar" role="img" aria-label="${esc(`${num(value, 0)} su 100`)}"><i style="width:${Math.max(1, Math.min(100, value))}%"></i>${region ? `<u style="left:${Math.max(0, Math.min(100, national[item.id]))}%" title="Media nazionale"></u>` : ''}</span><b>${num(value, 0)}</b>${gap === null ? '' : `<small class="${gap >= 0 ? 'up' : 'down'}">${gap >= 0 ? '+' : '−'}${num(Math.abs(gap), 0)}</small>`}</li>`; }).join('');
   const groups = region?.demography ? SEGMENTS.map(segment => [segment.label, region.demography[segment.id] ?? segment.share]).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([label, value]) => `<li><span>${esc(label)}</span><span class="tp-bar" role="img" aria-label="${esc(pct(value))}"><i style="width:${Math.min(100, value * 2.5)}%"></i></span><b>${pct(value)}</b></li>`).join('') : '';
   const where = region ? `Regione ${region.name}` : 'Italia (media pesata delle regioni)';
   return card({ kicker: 'PROFILO DEL TERRITORIO', title: parent.name, className: 'tp-profile', body: `<div data-territory-profile>
     <p class="sx-note"><b>Dati reali</b> · ISTAT, popolazione residente 2026 (tabella pubblica derivata, non ancora confrontata con lo ZIP ufficiale): non cambiano mai durante la partita.</p>
     <div class="sx-kpis tp-kpis">${real.map(([label, value]) => `<div class="sx-kpi"><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`).join('')}</div>
-    <p class="sx-note"><b>Dati simulati</b> · ${esc(where)}${breakdown.level !== 'regione' && breakdown.level !== 'italia' ? ': province e comuni mostrano il profilo della loro regione, non cifre inventate per il singolo luogo' : ''}. Cambiano con le tue scelte e con la settimana di gioco; il tratto verticale è la media nazionale.</p>
+    <p class="sx-note"><b>Dati simulati</b> · ${esc(where)}${breakdown.level !== 'regione' && breakdown.level !== 'italia' ? ': province e comuni mostrano il profilo della loro regione, non cifre inventate per il singolo luogo' : ''}. <span>Cambiano con le tue scelte e con la settimana di gioco; il tratto verticale è la media nazionale.</span></p>
     <div class="tp-profile-grid"><div><h4>Indicatori (0–100)</h4><ul class="tp-barlist">${bars}</ul></div><div><h4>Fiducia e clima</h4><div class="sx-kpis tp-kpis"><div class="sx-kpi"><small>Fiducia nelle istituzioni</small><strong>${num(source.trust ?? 0, 0)}</strong></div><div class="sx-kpi"><small>Soddisfazione</small><strong>${num(source.satisfaction ?? 0, 0)}</strong></div></div>${groups ? `<h4>Gruppi più numerosi (simulati)</h4><ul class="tp-barlist">${groups}</ul>` : ''}</div></div></div>` });
 }
 function comuneCard(row, breakdown, ctx) {

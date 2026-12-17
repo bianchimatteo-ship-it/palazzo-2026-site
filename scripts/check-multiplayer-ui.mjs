@@ -77,6 +77,9 @@ try {
     await click('[data-mp-rematch]'); await waitFor(() => text().then(t => /PASSAGGIO 3 DI 3/i.test(t))).catch(() => {});
     ok(await evaluate(`/PASSAGGIO 3 DI 3/i.test(document.querySelector('.mp-wizard-head')?.innerText ?? '') && document.querySelector('[data-mp-field="party.name"]') === null`) && /Patto Civico/.test(await evaluate(`document.querySelector('.mp-summary')?.innerText ?? ''`)), 'rivincita: si apre la creazione già compilata con lo stesso partito e le stesse regole');
     await click('[data-mp-view="home"]'); await pause(800); await click('[data-mp-open]'); await pause(1200);
+    // the new screens of the social layer: no sideways scrolling at any width, and a picture of each
+    for (const view of ['stats', 'tournaments', 'settings']) { await click('[data-mp-view="home"]'); await pause(600); await click(`[data-mp-view="${view}"]`); await pause(1100); ok(await evaluate(`!!document.querySelector('.mp-root')`), `schermata ${view}`); await measure(`sociale-${view}`); }
+    await click('[data-mp-view="home"]'); await pause(800); await click('[data-mp-open]'); await pause(1200);
     // the same screens in English: no Italian left, judged by the independent detector (not by the phrase book)
     {
       const detector = createIndependentDetector(); const left = new Map();
@@ -85,6 +88,7 @@ try {
       await scan('risultato');
       for (const tab of ['classifica', 'trattative', 'partito', 'cronaca', 'turno']) { await click(`[data-mp-tab="${tab}"]`); await pause(500); await scan(tab); }
       await click('[data-mp-view="home"]'); await pause(900); await scan('hub');
+      for (const view of ['stats', 'tournaments', 'settings']) { await click(`[data-mp-view="${view}"]`); await pause(900); await scan(view); await click('[data-mp-view="home"]'); await pause(600); }
       await click('[data-mp-new="ai"]'); await pause(700); await scan('creazione-1'); await click('[data-mp-step="2"]'); await pause(400); await scan('creazione-6'); await click('[data-mp-view="home"]'); await pause(600);
       ok(left.size === 0, `Multiplayer in inglese: nessun italiano residuo (${[...left].map(([t, w]) => `«${t}» ${w}`).join(' | ')})`);
       await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('it')).then(() => true)`); await pause(700);
