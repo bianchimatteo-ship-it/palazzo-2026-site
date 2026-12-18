@@ -341,6 +341,34 @@ Aggiorna e, dove in conflitto, sostituisce §6i. Nessun commit/push/deploy prima
 ### Fase 2 — Master Upgrade Multiplayer
 Vedi `docs/multiplayer-master-upgrade.md` (regole, strato sociale, sicurezza e cancellazione account, push, interfaccia, test, limiti). Esiti reali: `check-multiplayer-integrity` 223, `check-multiplayer-push-events` 15, `check-multiplayer-server`, `check-multiplayer-friends`, `check-push-server`, `check-push-client`, `check-duel-engine`, `check-duel-balance` (200 partite), `check-multiplayer-ui` (210 controlli, 8 larghezze con screenshot, inglese), `check-multiplayer-friends-ui` (48): PASS. Modalità assenza/pausa: **PARZIALE** (proroga 24 h, due turni mancati = sconfitta a tavolino). 2 contro 2, club, spettatore: non implementati.
 
+## 6l. Chiusura Prompt 4 + Multiplayer 2.0 (18/12/2026): PASS / FAIL / BLOCCATO / NON VERIFICATO
+
+### Fase 1 — Prompt 4 (chiusura)
+- **Scorrimento da telefono** (`scripts/measure-mobile-scroll.mjs`, carriera generata, 390×844; prima = `docs/qa/mobile-scroll.json` del 15/12): **Persone 6,5 → 2,8 schermi**, **Sondaggi 9,2 → 6,9**, **Parlamento 11,8 → 8,7**, **Governo 9,1 → 6,4**; Diplomazia 4,3. **Attuazione 8,3 → 11,5: non ridotta** (la carriera generata a ogni misura ha più leggi in corso; nessuna piega nuova su questa pagina). Tecnica: i blocchi secondari si **ripiegano su telefono** (`data-fold-default="desktop"`: su computer restano aperti, la scelta del giocatore è ricordata); nulla è tolto. Pieghe nuove: Persone (incarichi, organico), Sondaggi (movimenti, intenzioni e risultati, in evidenza, cronaca), Parlamento (storico, le due Camere), Governo (elenco dei ministri). Le misure dipendono dalla carriera generata: sono indicative, non confrontabili al pixel.
+- **Avvio** (`measure-mobile.mjs`, CPU 4× più lenta, rete «4G lenta», 2 avvii): pronto in 35,1 s, 196 richieste, 6,9 MB trasferiti. Condizioni volutamente estreme; confronto con la misura precedente NON eseguito in questa sessione.
+- **Correzioni da test**: lista dei ministri a 320 px (colonne che spingevano di lato), testi minimi a 12 px (etichette dell'indice pagina e «In breve»), kicker del Multiplayer sulla schermata iniziale (10,9 → 11,5 px), attesa dei motori lazy nell'helper dei test browser (`scripts/lib/browser.mjs`, `check-campaign-ui`, `check-territory-legibility`), confronto degli ascoltatori per conteggio e non per ordine (`check-campaign-ui`), ordine del menu iniziale con la voce Multiplayer (`check-start-screen`), striscia dell'indice che scorre di lato esclusa dal conteggio «fuori schermo» (`check-government-layout`).
+- **Regressione `check:all`** (355 passaggi, eseguiti in segmenti per i tempi): tutti PASS dopo le correzioni sopra, tranne **non causati da questo lavoro e rossi già sul HEAD pulito**: `check-outcome-popup` (sfondo del popup), `check-qa-ui` (tasto Invio sul barometro), `check-welcome-reward` (versioni Android/iOS locali). Dipendono dall'albero locale e non dal codice: `check-assets` (file `.swiftpm` non tracciati), `check-inmobi-native` (firma manuale in project.pbxproj; con `POLITICANDO_PBX_COMMITTED=1`). Questi cinque vengono riverificati nel worktree pulito del commit.
+- Le altre larghezze (320/360/430/768/1024/1280/1440/1920) e i controlli di motion/a11y/layout sono quelli di `check:all` (vedi sotto).
+- **Non verificabile qui**: ricezione push su telefono reale, lettori di schermo, FPS reali su dispositivo, flussi autenticati sul TEST (la password del sito di prova non si inserisce).
+
+### Fase 2 — Multiplayer 2.0
+Dettagli e architettura in `docs/multiplayer-master-upgrade.md` §7–§8. Esiti reali delle esecuzioni:
+| Controllo | Esito |
+|---|---|
+| `check-mp-tracks` (motore, regole, equilibrio) | PASS 68 |
+| `check-mp-tracks-server` (Worker su D1 di prova: percorsi, live, social, classifica, cancellazione account, concorrenza) | PASS 112 |
+| `check-mp-ranking-sim` (pesi della classifica, anti-farming) | PASS 9 |
+| `check-multiplayer-v2-ui` (browser: creazione, partito esistente, Comune, pannello delle carriere, rivincita, tutti i motivi di risultato, live, classifica, 7 larghezze, inglese, nessun errore JS) | PASS 286 |
+| `check-multiplayer-ui` (prima versione, adeguato: la partita tra due account ora si crea via API con le regole di prima versione) | PASS 211 |
+| `check-multiplayer-server` / `-integrity` / `-friends` / `-friends-ui` | PASS 84 / 223 / 56 / 48 |
+| `check-multiplayer-push-events` (nuovo: carriere personali) | PASS 21 |
+| `check-push-server` / `check-push-client` | PASS 69 / PASS |
+| `check-duel-engine` / `check-duel-balance` / `check-duel-career-coherence` | PASS 316 / 200 / 97 |
+
+Correzioni emerse dai test: il riepilogo pubblico di una sfida non portava gioco e formato (le sfide dirette e la rivincita comparivano come partite di prima versione); il promemoria push di scadenza era duplicato per ogni settimana giocata in una partita asincrona; la ricerca del Comune leggeva un collegamento «live» copiato troppo presto (nessun risultato); le traduzioni inglesi dell'area di pianificazione di una partita in corso mancavano (la scansione della prima versione guardava solo le partite concluse).
+
+**NON VERIFICATO**: notifiche push su telefono reale (FCM/APNs), due telefoni veri in sessione live, tempi reali di ore/giorni (simulati con l'orologio di prova), lettori di schermo, flussi autenticati sul sito TEST.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).

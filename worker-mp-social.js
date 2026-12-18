@@ -7,6 +7,8 @@
 //   · the periodic sweep (expiry of lobbies that never started, of invitations and challenges, retention) and the erasure of an account (purgeMultiplayerUser)
 // Nothing here changes the rules of a duel: the engine of duel/ and the authority of the server stay as they are.
 import { forfeit, normalizeConfig, normalizePlayer, partyClash } from './duel/duel-engine.js';
+import { finishWithWinner as finishTracks } from './worker-mp-tracks.js';
+import { LIVE_LOBBY_MINUTES } from './duel/duel-rules.js';
 
 export class HttpError extends Error { constructor(status, message, extra = {}) { super(message); this.status = status; this.extra = extra; } }
 export const fail = (status, message, extra) => { throw new HttpError(status, message, extra); };
@@ -35,7 +37,9 @@ export const SOCIAL = Object.freeze({
   queueFreshSeconds: 90, queueMaxMinutes: 30, queueWaits: [15, 45, 90, 180],
   readyExpireHours: 36, lobbyExpireHours: 72, inviteGraceDays: 7,
   retention: { snapshotsDays: 30, eventsDays: 120, finishedMatchesDays: 540, requestsDays: 3, challengesDays: 60, tournamentsDays: 540, reportsDays: 365 },
-  rating: { start: 1000, k: 24, abandonPenalty: 10, pairWindowDays: 7, pairMax: 2, minWeeksShare: 1 / 3, rankedMinGames: 3, minReliability: 50 },
+  rating: { start: 1000, k: 24, abandonPenalty: 10, pairWindowDays: 7, pairMax: 2, minWeeksShare: 1 / 3, rankedMinGames: 3, minReliability: 50, activityPerMatch: 3, activityCap: 45, reliabilityWeight: 0.4, pointsWeight: 0.75 },
+  // the seasonal ranking restarts every 60 days (the cycle of the Politicando Pass: one constant, one epoch); the permanent «world» ranking never restarts
+  season: { days: 60, epoch: '2026-12-01T00:00:00.000Z', awards: 3 },
   tournament: { sizes: [4, 8, 16], startByHours: 48, maxActive: 3, inviteDays: 7 }
 });
 export const QUICK_MESSAGES = Object.freeze({
@@ -60,7 +64,13 @@ const USERNAME = /^[A-Za-z0-9._-]{1,32}$/;
 const MATCH_ID = /^[a-z0-9]{12,32}$/;
 const idOf = text => /^[a-z0-9]{8,32}$/.test(String(text ?? '')) ? String(text) : null;
 const tableExists = async (db, name) => Boolean(await db.prepare("SELECT 1 AS one FROM sqlite_master WHERE type = 'table' AND name = ?").bind(name).first());
-export const seasonOf = iso => { const d = new Date(iso); return `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`; };
+export const SEASON_WORLD = 'world';
+const legacySeasonOf = iso => { const d = new Date(iso); return `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`; };
+export const seasonIndex = iso => Math.floor((Date.parse(iso) - Date.parse(SOCIAL.season.epoch)) / (SOCIAL.season.days * 86400000));
+// «S1», «S2»…: 60 days each from the epoch; before the epoch the old quarter name is kept (so the rows of the first version stay readable)
+export const seasonOf = iso => { const index = seasonIndex(iso); return index >= 0 ? `S${index + 1}` : legacySeasonOf(iso); };
+export const SEASON_ID = /^(world|S\d{1,3}|\d{4}-Q[1-4])$/;
+export const seasonRange = id => { const m = /^S(\d{1,3})$/.exec(id); if (!m) return null; const start = Date.parse(SOCIAL.season.epoch) + (Number(m[1]) - 1) * SOCIAL.season.days * 86400000; return { start: new Date(start).toISOString(), end: new Date(start + SOCIAL.season.days * 86400000).toISOString() }; };
 
 // ---------- settings, blocks ----------
 export async function settingsOf(db, userId) {
@@ -104,7 +114,10 @@ export async function hubCounters(db, userId, at) {
   const friendRequests = await n("SELECT COUNT(*) AS n FROM mp_friend_requests WHERE to_user = ? AND status = 'pending'", userId);
   const challenges = await n("SELECT COUNT(*) AS n FROM mp_challenges WHERE to_user = ? AND status = 'pending' AND expires_at > ?", userId, at);
   const tournamentInvites = await n("SELECT COUNT(*) AS n FROM mp_tournament_invites WHERE user_id = ? AND status = 'pending'", userId);
-  const turns = await n("SELECT COUNT(*) AS n FROM mp_players p JOIN mp_matches m ON m.id = p.match_id WHERE p.user_id = ? AND m.status = 'running' AND NOT EXISTS (SELECT 1 FROM mp_turns t WHERE t.match_id = m.id AND t.week = m.week AND t.seat = p.seat AND t.status = 'confirmed')", userId);
+  const shared = await n("SELECT COUNT(*) AS n FROM mp_players p JOIN mp_matches m ON m.id = p.match_id WHERE p.user_id = ? AND m.status = 'running' AND m.config NOT LIKE '%\"resolution\":\"tracks\"%' AND NOT EXISTS (SELECT 1 FROM mp_turns t WHERE t.match_id = m.id AND t.week = m.week AND t.seat = p.seat AND t.status = 'confirmed')", userId);
+  // a match of personal tracks: it is the player's turn as long as his own track is still running and the week of it has no confirmed plan
+  const own = (await tableExists(db, 'mp_tracks')) ? await n("SELECT COUNT(*) AS n FROM mp_players p JOIN mp_matches m ON m.id = p.match_id JOIN mp_tracks k ON k.match_id = m.id AND k.seat = p.seat WHERE p.user_id = ? AND m.status = 'running' AND k.status = 'running' AND NOT EXISTS (SELECT 1 FROM mp_turns t WHERE t.match_id = m.id AND t.week = k.week AND t.seat = k.seat AND t.status = 'confirmed')", userId) : 0;
+  const turns = shared + own;
   return { friendRequests, challenges, tournamentInvites, turnsToPlay: turns, online: await onlineCount(db, at), searching: await searchingCount(db, at) };
 }
 
@@ -123,6 +136,8 @@ export async function afterMatchFinished(db, matchId, at) {
   const config = parse(match.config) ?? {};
   const humans = players.filter(item => item.kind === 'human' && item.user_id);
   const state = parse(match.state);
+  const result = parse(match.result);
+  const tracks = result?.kind === 'tracks';
   const reason = state?.winner?.reason ?? null;
   const loserSeat = match.winner_seat ? (match.winner_seat === 'A' ? 'B' : 'A') : null;
   let outcome = { counted: false, reason: 'not-human' };
@@ -131,33 +146,45 @@ export async function afterMatchFinished(db, matchId, at) {
     const season = seasonOf(match.finished_at ?? at);
     const first = await db.prepare('INSERT OR IGNORE INTO mp_rating_log (match_id, season, a_user, b_user, delta_a, delta_b, counted, reason, at) VALUES (?, ?, ?, ?, 0, 0, 0, ?, ?)').bind(matchId, season, a.user_id, b.user_id, 'in-corso', at).run();
     if (!first?.meta?.changes) return { counted: false, reason: 'already' };
-    const rowA = await ratingRow(db, a.user_id, season, at), rowB = await ratingRow(db, b.user_id, season, at);
-    const quitters = reason === 'abbandono' || reason === 'forfait';
-    // counters (every human match, friendly or competitive)
-    for (const [player, row] of [[a, rowA], [b, rowB]]) {
+    // «inattivita»: the one who never played a week of a match of tracks is a quitter like the one who forfeits
+    const quitters = ['abbandono', 'forfait', 'inattivita'].includes(reason);
+    const scopes = [season, SEASON_WORLD];
+    const rows = {};
+    for (const scope of scopes) for (const player of [a, b]) rows[`${scope}:${player.seat}`] = await ratingRow(db, player.user_id, scope, at);
+    // counters (every human match, friendly or competitive), in the season and in the permanent ranking
+    for (const scope of scopes) for (const player of [a, b]) {
       const quit = quitters && player.seat === loserSeat;
-      await db.prepare('UPDATE mp_ratings SET played = played + 1, won = won + ?, lost = lost + ?, completed = completed + ?, abandoned = abandoned + ?, updated_at = ? WHERE user_id = ? AND season = ?').bind(match.winner_seat === player.seat ? 1 : 0, match.winner_seat && match.winner_seat !== player.seat ? 1 : 0, quit ? 0 : 1, quit ? 1 : 0, at, player.user_id, season).run();
-      void row;
+      await db.prepare('UPDATE mp_ratings SET played = played + 1, won = won + ?, lost = lost + ?, completed = completed + ?, abandoned = abandoned + ?, updated_at = ? WHERE user_id = ? AND season = ?').bind(match.winner_seat === player.seat ? 1 : 0, match.winner_seat && match.winner_seat !== player.seat ? 1 : 0, quit ? 0 : 1, quit ? 1 : 0, at, player.user_id, scope).run();
     }
     let why = null;
     if (!config.rules?.ranked) why = 'amichevole';
     else {
-      const weeksPlayed = Math.max(0, (state?.winner?.week ?? match.week) );
-      const early = quitters && weeksPlayed < Math.max(2, Math.ceil((config.weeks ?? 6) * SOCIAL.rating.minWeeksShare));
+      const weeksNeeded = Math.max(2, Math.ceil((config.weeks ?? 6) * SOCIAL.rating.minWeeksShare));
       const since = plusH(at, -24 * SOCIAL.rating.pairWindowDays);
       const recent = Number((await db.prepare("SELECT COUNT(*) AS n FROM mp_rating_log WHERE counted = 1 AND match_id <> ? AND ((a_user = ? AND b_user = ?) OR (a_user = ? AND b_user = ?)) AND at >= ?").bind(matchId, a.user_id, b.user_id, b.user_id, a.user_id, since).first())?.n ?? 0);
-      if (early) why = 'partita-troppo-breve';
-      else if (recent >= SOCIAL.rating.pairMax) why = 'coppia-ripetuta';
+      if (tracks) {
+        // a match of tracks counts when somebody really reached the goal, or when both tracks went far enough to be compared (the weeks played never decide the winner, but a one-week comparison is noise)
+        const played = { A: result.tracks?.A?.played ?? 0, B: result.tracks?.B?.played ?? 0 };
+        if (reason === 'obiettivo') why = null;
+        else if (reason === 'punti') why = Math.min(played.A, played.B) < weeksNeeded ? 'partita-troppo-breve' : null;
+        else why = Math.max(played.A, played.B) < weeksNeeded ? 'partita-troppo-breve' : null;
+      } else if (quitters && Math.max(0, (state?.winner?.week ?? match.week)) < weeksNeeded) why = 'partita-troppo-breve';
+      if (!why && recent >= SOCIAL.rating.pairMax) why = 'coppia-ripetuta';
     }
     let deltaA = 0, deltaB = 0;
     if (!why) {
-      const ra = Number(rowA.rating), rb = Number(rowB.rating);
-      const scoreA = match.winner_seat === a.seat ? 1 : 0;
-      deltaA = Math.round(SOCIAL.rating.k * (scoreA - expectedScore(ra, rb)));
-      deltaB = -deltaA;
-      if (quitters) { if (a.seat === loserSeat) deltaA -= SOCIAL.rating.abandonPenalty; else deltaB -= SOCIAL.rating.abandonPenalty; }
-      await db.prepare('UPDATE mp_ratings SET rating = rating + ?, ranked = ranked + 1, updated_at = ? WHERE user_id = ? AND season = ?').bind(deltaA, at, a.user_id, season).run();
-      await db.prepare('UPDATE mp_ratings SET rating = rating + ?, ranked = ranked + 1, updated_at = ? WHERE user_id = ? AND season = ?').bind(deltaB, at, b.user_id, season).run();
+      // a win by points at the deadline is a weaker signal than a goal reached: the rating moves by pointsWeight of the usual step
+      const weight = tracks && reason === 'punti' ? SOCIAL.rating.pointsWeight : 1;
+      for (const scope of scopes) {
+        const ra = Number(rows[`${scope}:${a.seat}`].rating), rb = Number(rows[`${scope}:${b.seat}`].rating);
+        const scoreA = match.winner_seat === a.seat ? 1 : 0;
+        let da = Math.round(SOCIAL.rating.k * weight * (scoreA - expectedScore(ra, rb)));
+        let dbb = -da;
+        if (quitters) { if (a.seat === loserSeat) da -= SOCIAL.rating.abandonPenalty; else dbb -= SOCIAL.rating.abandonPenalty; }
+        await db.prepare('UPDATE mp_ratings SET rating = rating + ?, ranked = ranked + 1, updated_at = ? WHERE user_id = ? AND season = ?').bind(da, at, a.user_id, scope).run();
+        await db.prepare('UPDATE mp_ratings SET rating = rating + ?, ranked = ranked + 1, updated_at = ? WHERE user_id = ? AND season = ?').bind(dbb, at, b.user_id, scope).run();
+        if (scope === season) { deltaA = da; deltaB = dbb; }
+      }
     }
     await db.prepare('UPDATE mp_rating_log SET delta_a = ?, delta_b = ?, counted = ?, reason = ? WHERE match_id = ?').bind(deltaA, deltaB, why ? 0 : 1, why ?? 'valida', matchId).run();
     outcome = { counted: !why, reason: why ?? 'valida', deltaA, deltaB };
@@ -166,17 +193,52 @@ export async function afterMatchFinished(db, matchId, at) {
   return outcome;
 }
 
+// The combined score (published): the Elo rating already holds the results and the quality of the opponents; to it are added the effective competitive activity (a few points per valid ranked match, with a
+// ceiling: farming does not pay) and a reliability adjustment (a share of the abandoned matches is taken away). It is computed from the stored counters, never typed by anybody.
+export const scoreOf = row => {
+  const rel = reliabilityOf(row);
+  const activity = Math.min(SOCIAL.rating.activityCap, SOCIAL.rating.activityPerMatch * Number(row?.ranked ?? 0));
+  const adjustment = rel === null ? 0 : -Math.round((100 - rel) * SOCIAL.rating.reliabilityWeight);
+  const rating = Number(row?.rating ?? SOCIAL.rating.start);
+  return { rating, activity, adjustment, score: rating + activity + adjustment };
+};
+const RANKING_TEXT = 'Il punteggio nasce dal risultato delle partite competitive contro un altro giocatore e dalla forza degli avversari battuti (rating), più un piccolo bonus di attività effettiva (con un tetto) e una correzione per l’affidabilità. Non conta quante partite inizi né quanto spendi: le coppie che giocano troppe volte tra loro, le partite troppo brevi e quelle abbandonate subito non fanno punti. La classifica di stagione riparte ogni 60 giorni; quella mondiale non si azzera.';
+async function boardRows(db, season) {
+  const rows = (await db.prepare('SELECT r.user_id, r.rating, r.played, r.won, r.lost, r.completed, r.abandoned, r.ranked, u.username FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ? AND r.ranked >= ? AND COALESCE(s.ranking, 1) = 1 LIMIT 500').bind(season, SOCIAL.rating.rankedMinGames).all()).results ?? [];
+  return rows.filter(row => { const rel = reliabilityOf(row); return rel === null || rel >= SOCIAL.rating.minReliability || row.played < 5; })
+    .map(row => ({ row, ...scoreOf(row) })).sort((x, y) => y.score - x.score || y.row.won - x.row.won || (x.row.user_id < y.row.user_id ? -1 : 1));
+}
 export async function rankingBoard(db, userId, season, at) {
-  const rows = (await db.prepare('SELECT r.user_id, r.rating, r.played, r.won, r.lost, r.completed, r.abandoned, r.ranked, u.username FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ? AND r.ranked >= ? AND COALESCE(s.ranking, 1) = 1 ORDER BY r.rating DESC, r.won DESC, r.user_id LIMIT 100').bind(season, SOCIAL.rating.rankedMinGames).all()).results ?? [];
-  const board = rows.filter(row => { const rel = reliabilityOf(row); return rel === null || rel >= SOCIAL.rating.minReliability || row.played < 5; }).slice(0, 50)
-    .map((row, index) => ({ position: index + 1, username: row.username, rating: row.rating, played: row.played, won: row.won, lost: row.lost, reliability: reliabilityOf(row), you: row.user_id === userId }));
+  const sorted = await boardRows(db, season);
+  const board = sorted.slice(0, 50).map((item, index) => ({ position: index + 1, username: item.row.username, rating: item.rating, score: item.score, played: item.row.played, won: item.row.won, lost: item.row.lost, reliability: reliabilityOf(item.row), you: item.row.user_id === userId }));
   const mine = await db.prepare('SELECT * FROM mp_ratings WHERE user_id = ? AND season = ?').bind(userId, season).first();
-  const position = mine && mine.ranked >= SOCIAL.rating.rankedMinGames ? board.find(item => item.you)?.position ?? null : null;
+  const myIndex = sorted.findIndex(item => item.row.user_id === userId);
+  const position = mine && mine.ranked >= SOCIAL.rating.rankedMinGames && myIndex >= 0 ? myIndex + 1 : null;
+  const parts = scoreOf(mine ?? { rating: SOCIAL.rating.start, ranked: 0 });
+  const range = seasonRange(season);
+  const awards = (await db.prepare('SELECT a.position, a.badge, u.username FROM mp_season_awards a LEFT JOIN users u ON u.id = a.user_id WHERE a.season = ? ORDER BY a.position').bind(season).all().catch(() => ({ results: [] }))).results ?? [];
   return {
-    season, rules: { minGames: SOCIAL.rating.rankedMinGames, start: SOCIAL.rating.start, text: 'Il punteggio cambia solo con il risultato delle partite competitive contro un altro giocatore: non conta quante partite inizi né quanto spendi. Le coppie che giocano troppe volte tra loro e le partite abbandonate subito non fanno punti.' },
-    board, you: mine ? { rating: mine.rating, played: mine.played, won: mine.won, lost: mine.lost, ranked: mine.ranked, reliability: reliabilityOf(mine), position, needed: Math.max(0, SOCIAL.rating.rankedMinGames - mine.ranked) } : { rating: SOCIAL.rating.start, played: 0, won: 0, lost: 0, ranked: 0, reliability: null, position: null, needed: SOCIAL.rating.rankedMinGames },
+    season, scope: season === SEASON_WORLD ? 'world' : 'season', range, daysLeft: range && seasonOf(at) === season ? Math.max(0, Math.ceil((Date.parse(range.end) - Date.parse(at)) / 86400000)) : null,
+    rules: { minGames: SOCIAL.rating.rankedMinGames, start: SOCIAL.rating.start, k: SOCIAL.rating.k, activityPerMatch: SOCIAL.rating.activityPerMatch, activityCap: SOCIAL.rating.activityCap, reliabilityWeight: SOCIAL.rating.reliabilityWeight, pointsWeight: SOCIAL.rating.pointsWeight, seasonDays: SOCIAL.season.days, text: RANKING_TEXT },
+    board, awards,
+    you: mine ? { rating: mine.rating, ...parts, played: mine.played, won: mine.won, lost: mine.lost, ranked: mine.ranked, reliability: reliabilityOf(mine), position, needed: Math.max(0, SOCIAL.rating.rankedMinGames - mine.ranked) } : { rating: SOCIAL.rating.start, ...parts, played: 0, won: 0, lost: 0, ranked: 0, reliability: null, position: null, needed: SOCIAL.rating.rankedMinGames },
     at
   };
+}
+// At the end of a season the first three of the board receive a cosmetic badge (a title shown in the profile): no purchase, no advantage in a match. Once per season, idempotent.
+export async function awardSeasons(db, at) {
+  const current = seasonIndex(at);
+  let given = 0;
+  for (let index = Math.max(0, current - 3); index < current; index++) {
+    const id = `S${index + 1}`;
+    if (await db.prepare('SELECT 1 AS one FROM mp_season_awards WHERE season = ?').bind(id).first()) continue;
+    const top = (await boardRows(db, id)).slice(0, SOCIAL.season.awards);
+    const badges = ['stagione-oro', 'stagione-argento', 'stagione-bronzo'];
+    const marker = db.prepare('INSERT OR IGNORE INTO mp_season_awards (season, position, user_id, rating, badge, at) VALUES (?, ?, ?, ?, ?, ?)');
+    if (!top.length) { await marker.bind(id, 0, '_nobody', 0, 'nessuno', at).run(); continue; }
+    for (let i = 0; i < top.length; i++) { await marker.bind(id, i + 1, top[i].row.user_id, top[i].score, badges[i], at).run(); given++; }
+  }
+  return given;
 }
 
 // The personal statistics: only what the finished matches hold.
@@ -199,10 +261,22 @@ export async function myStats(db, userId) {
   }
   const completed = rows.filter(row => row.status === 'finished').length;
   const season = seasonOf(new Date().toISOString());
-  const rating = await db.prepare('SELECT rating, ranked FROM mp_ratings WHERE user_id = ? AND season = ?').bind(userId, season).first();
+  const rating = await db.prepare('SELECT rating, ranked, played, won, lost, completed, abandoned FROM mp_ratings WHERE user_id = ? AND season = ?').bind(userId, season).first();
+  const world = await db.prepare('SELECT rating, ranked, played, won, lost, completed, abandoned FROM mp_ratings WHERE user_id = ? AND season = ?').bind(userId, SEASON_WORLD).first();
+  const awards = (await db.prepare("SELECT season, position, badge FROM mp_season_awards WHERE user_id = ? ORDER BY season DESC LIMIT 12").bind(userId).all().catch(() => ({ results: [] }))).results ?? [];
+  // the competitive profile: results by game and format, and the last matches with the reason of the result
+  const byGame = {}; const recent = [];
+  for (const row of rows) {
+    if (row.status !== 'finished') continue;
+    const config = parse(row.config) ?? {}; const state = parse(row.state);
+    const key = `${config.game ?? 'classica'}-${config.format ?? 'turni'}`;
+    const entry = byGame[key] ?? { game: config.game ?? null, format: config.format ?? null, played: 0, won: 0 };
+    entry.played++; if (row.winner_seat === row.seat) entry.won++; byGame[key] = entry;
+    if (recent.length < 10) recent.push({ id: row.id, game: config.game ?? null, format: config.format ?? null, scenario: config.scenario ?? null, objective: config.objective ?? null, won: row.winner_seat === row.seat, reason: state?.winner?.reason ?? null, at: row.finished_at });
+  }
   return {
     started, completed, won, lost, abandons, completion: started ? Math.round(completed / started * 100) : null, humanGames, bestStreak, records: { fastestWin: fastest, widestMargin: widest },
-    opponents: [...opponents.values()].filter(item => item.username).sort((x, y) => (y.won + y.lost) - (x.won + x.lost)).slice(0, 10), rating: rating?.rating ?? SOCIAL.rating.start, rankedGames: rating?.ranked ?? 0, season,
+    opponents: [...opponents.values()].filter(item => item.username).sort((x, y) => (y.won + y.lost) - (x.won + x.lost)).slice(0, 10), rating: rating?.rating ?? SOCIAL.rating.start, rankedGames: rating?.ranked ?? 0, season, score: scoreOf(rating ?? { rating: SOCIAL.rating.start, ranked: 0 }), world: { ...scoreOf(world ?? { rating: SOCIAL.rating.start, ranked: 0 }), ranked: world?.ranked ?? 0, played: world?.played ?? 0, won: world?.won ?? 0, lost: world?.lost ?? 0, reliability: reliabilityOf(world) }, reliability: reliabilityOf(rating), awards, byGame: Object.values(byGame), recent,
     note: 'Pareggi: la sfida non prevede il pareggio (a parità di tutto decide un sorteggio deterministico pubblicato a fine partita).'
   };
 }
@@ -414,7 +488,7 @@ export async function socialRoutes(ctx) {
       const cfg = normalizeConfig(body.config); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
       const me = normalizePlayer(body.player, account.username); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
       const config = { ...cfg.config, rules: { rewards: false, ranked: true } };
-      const key = [config.scenario, config.objective, config.mode, config.weeks, config.turnHours, config.timeout, config.reform ?? ''].join('|');
+      const key = [config.scenario, config.objective, config.mode, config.weeks, config.turnHours, config.timeout, config.reform ?? '', config.game ?? '', config.format ?? '', config.asyncHours ?? '', config.liveSeconds ?? ''].join('|');
       await db.prepare('DELETE FROM mp_queue WHERE user_id = ? AND matched_match_id IS NULL').bind(account.id).run();
       await db.prepare('INSERT INTO mp_presence (user_id, state, match_id, seen_at) VALUES (?, \'online\', NULL, ?) ON CONFLICT(user_id) DO UPDATE SET seen_at = excluded.seen_at').bind(account.id, at).run();
       // the oldest fresh entry with the same rules, from somebody who is not blocked either way and whose party cannot be confused with mine
@@ -422,7 +496,7 @@ export async function socialRoutes(ctx) {
       for (const candidate of candidates) {
         if (await isBlocked(db, account.id, candidate.user_id)) continue;
         const theirParty = parse(candidate.setup)?.party;
-        if (theirParty && partyClash(me.player.party.name, me.player.party.abbr, [{ name: theirParty.name, abbr: theirParty.abbr }])) continue;
+        if (config.game !== 'corsa' && theirParty && partyClash(me.player.party.name, me.player.party.abbr, [{ name: theirParty.name, abbr: theirParty.abbr }])) continue;
         const claimed = await db.prepare('UPDATE mp_queue SET matched_match_id = ? WHERE user_id = ? AND matched_match_id IS NULL').bind('pending', candidate.user_id).run();
         if (!claimed?.meta?.changes) continue;
         const matchId = randomHex(8), seed = randomHex(16);
@@ -445,7 +519,10 @@ export async function socialRoutes(ctx) {
     const row = await db.prepare('SELECT * FROM mp_queue WHERE user_id = ? AND matched_match_id IS NULL').bind(account.id).first();
     if (!row) fail(409, 'Non stai cercando un avversario.', { code: 'not-searching' });
     const level = helpers.AI_LEVELS[body.level] ? body.level : 'medio';
-    const config = { ...parse(row.config), aiLevel: level, rules: { rewards: false, ranked: false } };
+    // the training against the AI is a match of the first version (one shared world), never ranked: the choices of game and format of the search do not apply
+    const legacy = normalizeConfig({ ...parse(row.config), v: undefined, game: undefined, format: undefined });
+    if (!legacy.ok) fail(422, legacy.errors[0], { errors: legacy.errors });
+    const config = { ...legacy.config, aiLevel: level, rules: { rewards: false, ranked: false } };
     const matchId = randomHex(8), seed = randomHex(16);
     const setup = parse(row.setup);
     await db.batch([
@@ -460,7 +537,8 @@ export async function socialRoutes(ctx) {
 
   // ----- ranking and statistics
   if (path === '/api/mp/ranking' && get) {
-    const season = /^\d{4}-Q[1-4]$/.test(url.searchParams.get('season') ?? '') ? url.searchParams.get('season') : seasonOf(at);
+    const asked = url.searchParams.get('season') ?? '';
+    const season = SEASON_ID.test(asked) ? asked : seasonOf(at);
     return ok({ ranking: await rankingBoard(db, account.id, season, at) });
   }
   if (path === '/api/mp/stats' && get) return ok({ stats: await myStats(db, account.id) });
@@ -519,7 +597,7 @@ export async function socialRoutes(ctx) {
     const active = Number((await db.prepare("SELECT COUNT(*) AS n FROM mp_tournaments t JOIN mp_tournament_players p ON p.tournament_id = t.id WHERE p.user_id = ? AND t.status IN ('registration','running') AND p.status = 'in'").bind(account.id).first())?.n ?? 0);
     if (active >= SOCIAL.tournament.maxActive) fail(409, `Hai già ${SOCIAL.tournament.maxActive} tornei in corso: concludine uno prima.`, { code: 'too-many' });
     const size = Number(body.size); if (!SOCIAL.tournament.sizes.includes(size)) fail(422, `Un torneo ha ${SOCIAL.tournament.sizes.join(', ')} partecipanti.`, { code: 'size' });
-    const cfg = normalizeConfig(body.config); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
+    const cfg = normalizeConfig({ ...body.config, v: undefined, game: undefined, format: undefined }); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });   // the tournaments keep the rules of the first version
     const me = normalizePlayer(body.player, account.username); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     const name = String(body.name ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || `Torneo di ${account.username}`;
     const id = randomHex(8), seed = randomHex(16), code = newCode();
@@ -596,10 +674,11 @@ export async function sweepMultiplayer(db, at, { force = false } = {}) {
   const last = await db.prepare("SELECT body AS value FROM mp_requests WHERE user_id = '_sweep' AND key = 'last'").first().catch(() => null);
   if (!force && last?.value && secondsBetween(at, last.value) < 300) return { skipped: true };
   await db.prepare("INSERT INTO mp_requests (user_id, key, route, status, body, at) VALUES ('_sweep', 'last', 'sweep', 0, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET body = excluded.body, at = excluded.at").bind(at, at).run().catch(() => null);
-  const out = { lobbies: 0, ready: 0, invites: 0, challenges: 0, queue: 0, walkovers: 0, purged: {} };
+  const out = { lobbies: 0, ready: 0, invites: 0, challenges: 0, queue: 0, walkovers: 0, awards: 0, purged: {} };
+  out.awards = await awardSeasons(db, at).catch(() => 0);
   const R = SOCIAL.retention;
   // 1. lobbies waiting for an opponent too long, matches ready but never confirmed by both: closed, slots freed (an «abandoned» match no longer counts as open), the players told by the match chronicle (and a push)
-  const stale = (await db.prepare("SELECT id, status FROM mp_matches WHERE ((status = 'ready' AND updated_at < ?) OR (status = 'lobby' AND updated_at < ?)) AND id NOT IN (SELECT match_id FROM mp_tournament_matches WHERE match_id IS NOT NULL AND status = 'running') LIMIT 200").bind(plusH(at, -SOCIAL.readyExpireHours), plusH(at, -SOCIAL.lobbyExpireHours)).all()).results ?? [];
+  const stale = (await db.prepare("SELECT id, status FROM mp_matches WHERE ((status = 'ready' AND updated_at < ?) OR (status = 'lobby' AND updated_at < ?) OR (status IN ('ready', 'lobby') AND config LIKE '%\"format\":\"live\"%' AND updated_at < ?)) AND id NOT IN (SELECT match_id FROM mp_tournament_matches WHERE match_id IS NOT NULL AND status = 'running') LIMIT 200").bind(plusH(at, -SOCIAL.readyExpireHours), plusH(at, -SOCIAL.lobbyExpireHours), plusH(at, -LIVE_LOBBY_MINUTES / 60)).all()).results ?? [];
   for (const row of stale) {
     const text = row.status === 'ready' ? 'La partita è scaduta: non è stata confermata da entrambi in tempo.' : 'La partita è scaduta: nessuno si è unito in tempo.';
     const done = await db.batch([
@@ -657,7 +736,7 @@ export async function sweepMultiplayer(db, at, { force = false } = {}) {
 // ---------- erasure of an account ----------
 async function deleteMatchRows(db, matchId) {
   const tables = [];
-  for (const table of ['mp_turns', 'mp_events', 'mp_snapshots', 'mp_negotiations', 'mp_invites', 'mp_challenges', 'mp_quick', 'mp_rating_log', 'mp_players']) if (await tableExists(db, table)) tables.push(table);
+  for (const table of ['mp_turns', 'mp_events', 'mp_snapshots', 'mp_negotiations', 'mp_invites', 'mp_challenges', 'mp_quick', 'mp_rating_log', 'mp_tracks', 'mp_players']) if (await tableExists(db, table)) tables.push(table);
   await db.batch(tables.map(table => db.prepare(`DELETE FROM ${table} WHERE match_id = ?`).bind(matchId)).concat([db.prepare('DELETE FROM mp_matches WHERE id = ?').bind(matchId)]));
 }
 const scrubSetup = text => { const setup = parse(text) ?? {}; return JSON.stringify({ party: { name: 'Partito eliminato', abbr: 'XX', color: setup.party?.color ?? '#555555' }, leader: { firstName: 'Giocatore', lastName: 'eliminato', gender: 'donna', avatar: null }, profile: setup.profile ?? 'organizzatore', priorities: setup.priorities ?? [], staff: [], lean: setup.lean ?? 0 }); };
@@ -671,7 +750,11 @@ export async function purgeMultiplayerUser(db, userId, at) {
     const others = (await db.prepare('SELECT user_id FROM mp_players WHERE match_id = ? AND user_id IS NOT NULL AND user_id <> ?').bind(row.id, userId).all()).results ?? [];
     if (!others.length) { await deleteMatchRows(db, row.id); summary.deleted++; continue; }
     let match = await db.prepare('SELECT * FROM mp_matches WHERE id = ?').bind(row.id).first();
-    if (match.status === 'running') {
+    if (match.status === 'running' && parse(match.config)?.resolution === 'tracks') {
+      // a match of personal tracks: the other player wins by the departure, with the figures of the two tracks as they stand
+      await finishTracks({ matchRow: (d, id) => d.prepare('SELECT * FROM mp_matches WHERE id = ?').bind(id).first(), playersOf: async (d, id) => (await d.prepare('SELECT * FROM mp_players WHERE match_id = ? ORDER BY seat').bind(id).all()).results ?? [], afterMatchFinished }, db, row.id, at, { winner: row.seat === 'A' ? 'B' : 'A', reason: 'abbandono', detail: 'L’avversario ha eliminato il suo account.' });
+      summary.closed++;
+    } else if (match.status === 'running') {
       const world = parse(match.state);
       const closed = forfeit(world, row.seat, 'abbandono');
       closed.winner.objective = 'L’avversario ha eliminato il suo account.';
@@ -712,6 +795,13 @@ export async function purgeMultiplayerUser(db, userId, at) {
       db.prepare("UPDATE mp_negotiations SET terms = json_set(terms, '$.note', '') WHERE match_id = ? AND from_seat = ?").bind(row.id, row.seat),
       db.prepare('DELETE FROM mp_invites WHERE match_id = ?').bind(row.id)
     ]);
+    if (await tableExists(db, 'mp_tracks')) {
+      await db.prepare('DELETE FROM mp_tracks WHERE match_id = ? AND seat = ?').bind(row.id, row.seat).run();
+      // the other track carries the public identity of the party that left (the field wears it): it is replaced by the anonymous one
+      const words = [parse(player?.setup)?.party?.name, player?.name, [parse(player?.setup)?.leader?.firstName, parse(player?.setup)?.leader?.lastName].filter(Boolean).join(' ')].filter(text => text && String(text).length >= 3);
+      const left = await db.prepare('SELECT seat, state FROM mp_tracks WHERE match_id = ?').bind(row.id).all();
+      for (const track of left.results ?? []) { let text = track.state; for (const word of [...new Set(words)].sort((x, y) => y.length - x.length)) text = text.split(word).join('Partito eliminato'); if (text !== track.state) await db.prepare('UPDATE mp_tracks SET state = ? WHERE match_id = ? AND seat = ?').bind(text, row.id, track.seat).run(); }
+    }
     if (await tableExists(db, 'mp_quick')) await db.prepare('DELETE FROM mp_quick WHERE match_id = ? AND seat = ?').bind(row.id, row.seat).run();
     summary.anonymized++;
   }
@@ -726,7 +816,7 @@ export async function purgeMultiplayerUser(db, userId, at) {
   const steps = [
     ['mp_friend_requests', 'from_user = ? OR to_user = ?', 2], ['mp_friends', 'user_a = ? OR user_b = ?', 2], ['mp_challenges', 'from_user = ? OR to_user = ?', 2],
     ['mp_blocks', 'blocker = ? OR blocked = ?', 2], ['mp_reports', 'reporter = ? OR reported = ?', 2], ['mp_settings', 'user_id = ?', 1], ['mp_presence', 'user_id = ?', 1], ['mp_queue', 'user_id = ?', 1],
-    ['mp_ratings', 'user_id = ?', 1], ['mp_requests', 'user_id = ?', 1]
+    ['mp_ratings', 'user_id = ?', 1], ['mp_season_awards', 'user_id = ?', 1], ['mp_requests', 'user_id = ?', 1]
   ];
   for (const [table, where, n] of steps) if (await tableExists(db, table)) await db.prepare(`DELETE FROM ${table} WHERE ${where}`).bind(...Array(n).fill(userId)).run();
   if (await tableExists(db, 'mp_limits')) await db.prepare('DELETE FROM mp_limits WHERE bucket LIKE ?').bind(`${userId}:%`).run();

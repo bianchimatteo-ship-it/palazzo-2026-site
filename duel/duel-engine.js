@@ -4,7 +4,7 @@
 import { DUEL_CATALOG } from './catalog.generated.js';
 import { DUEL_BASELINE } from './baseline.generated.js';
 import {
-  AI_LEVELS, BASE_WEEKLY_INCOME, DEAL_LIMITS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES } from './duel-rules.js';
+  AI_LEVELS, ASYNC_HOURS, BASE_WEEKLY_INCOME, CONFIG_VERSION, CORSA, CORSA_DURATIONS, DEAL_LIMITS, FORMATS, GAMES, LIVE_SECONDS, LIVE_WEEKS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES } from './duel-rules.js';
 
 export const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 export const r1 = value => Math.round(value * 10) / 10;
@@ -33,22 +33,47 @@ const personName = rand => `${FIRST[Math.floor(rand() * FIRST.length)]} ${LAST[M
 // ---------- configuration ----------
 export function normalizeConfig(raw = {}) {
   const errors = [];
-  const scenario = SCENARIOS[raw.scenario] ? raw.scenario : null;
+  // Multiplayer 2.0: a configuration that names a game or a format is of the second version; without them it is a match of the first one (turns, one shared world) and nothing below changes for it.
+  const second = raw.v === CONFIG_VERSION || raw.game !== undefined || raw.format !== undefined;
+  const game = second ? (GAMES[raw.game] ? raw.game : null) : null;
+  const format = second ? (FORMATS[raw.format] ? raw.format : null) : null;
+  if (second && !game) errors.push('Modalità di gioco non valida.');
+  if (second && !format) errors.push('Formato di partita non valido.');
+  // the second version always plays «first to the objective»: the comparison at the deadline is the fallback of that same race, never a different game
+  const input = second ? { ...raw, mode: 'race', ...(game === 'corsa' ? CORSA : {}), ...(format === 'live' ? { weeks: LIVE_WEEKS[game] ?? 6 } : {}) } : raw;
+  const scenario = SCENARIOS[input.scenario] ? input.scenario : null;
   if (!scenario) errors.push('Scenario non valido.');
-  const objective = OBJECTIVES[raw.objective] ? raw.objective : null;
+  const objective = OBJECTIVES[input.objective] ? input.objective : null;
   if (!objective) errors.push('Obiettivo non valido.');
   else if (scenario && !OBJECTIVES[objective].scenarios.includes(scenario)) errors.push('Questo obiettivo non è disponibile per il livello elettorale scelto.');
-  const mode = MODES[raw.mode] ? raw.mode : null;
+  const mode = MODES[input.mode] ? input.mode : null;
   if (!mode) errors.push('Modalità non valida.');
-  const weeks = DURATIONS.includes(Number(raw.weeks)) ? Number(raw.weeks) : null;
-  if (!weeks) errors.push(`La durata deve essere una tra ${DURATIONS.join(', ')} settimane.`);
-  const turnHours = TURN_HOURS.includes(Number(raw.turnHours)) ? Number(raw.turnHours) : 48;
-  const timeout = TIMEOUT_RULES[raw.timeout] ? raw.timeout : 'forfeit';
-  const reform = objective === 'riforma' ? (REFORMS.find(item => item.id === raw.reform)?.id ?? REFORMS[0].id) : null;
-  const aiLevel = AI_LEVELS[raw.aiLevel] ? raw.aiLevel : 'medio';
+  const allowed = game === 'corsa' ? CORSA_DURATIONS : DURATIONS;
+  const weeks = allowed.includes(Number(input.weeks)) ? Number(input.weeks) : null;
+  if (!weeks) errors.push(`La durata deve essere una tra ${allowed.join(', ')} settimane.`);
+  const turnHours = TURN_HOURS.includes(Number(input.turnHours)) ? Number(input.turnHours) : 48;
+  const timeout = TIMEOUT_RULES[input.timeout] ? input.timeout : 'forfeit';
+  const reform = objective === 'riforma' ? (REFORMS.find(item => item.id === input.reform)?.id ?? REFORMS[0].id) : null;
+  const aiLevel = AI_LEVELS[input.aiLevel] ? input.aiLevel : 'medio';
   const config = { scenario, objective, mode, weeks, turnHours, timeout, reform, aiLevel, rules: { rewards: false, ranked: false } };
+  if (second) {
+    // how the two careers are settled: independent «tracks» (every player has his own world and advances alone) or, for a live Partito contro partito, one shared world with a short clock
+    const tracks = format === 'async' || game === 'corsa';
+    Object.assign(config, {
+      v: CONFIG_VERSION, game, format, resolution: tracks ? 'tracks' : 'shared', pace: format === 'async' ? 'free' : tracks ? 'lockstep' : 'turns',
+      asyncHours: format === 'async' ? (ASYNC_HOURS.includes(Number(input.asyncHours)) ? Number(input.asyncHours) : 72) : null,
+      liveSeconds: format === 'live' ? (LIVE_SECONDS.includes(Number(input.liveSeconds)) ? Number(input.liveSeconds) : 90) : null,
+      place: cleanPlace(input.place)
+    });
+  }
   return { ok: errors.length === 0, errors, config };
 }
+// The town the match starts from: a LABEL of the scenario (the numbers of a scenario are the same for everybody, so that the size of a town can never be an advantage).
+const cleanPlace = raw => {
+  const name = cleanText(raw?.name, 48);
+  if (!name) return null;
+  return { name, province: cleanText(raw?.province, 4).toUpperCase().replace(/[^A-Z]/g, '') || null, region: cleanText(raw?.region, 32) || null, code: /^\d{6}$/.test(String(raw?.code ?? '')) ? String(raw.code) : null };
+};
 export const electionWeekOf = config => OBJECTIVES[config.objective].phase === 'poll' ? null : OBJECTIVES[config.objective].phase === 'election' ? config.weeks : Math.max(3, Math.round(config.weeks * 0.5));
 
 // ---------- setup of a party ----------
@@ -64,21 +89,24 @@ export function partyClash(name, abbr, others = []) {
 }
 export function normalizePlayer(raw = {}, fallbackName = 'Giocatore') {
   const errors = [];
-  const name = cleanText(raw.party?.name, 40);
+  // an ESTABLISHED party of the game can be chosen: its name, mark and colour are the real ones; its strength is NOT (every party of a match starts as a challenger with the same numbers, so that nobody
+  // starts ahead because of the party he picked). The same party leaves the field of the established parties of that match.
+  const existing = DUEL_BASELINE.parties.find(item => item.id === raw.party?.baselineId) ?? null;
+  const name = existing ? existing.name : cleanText(raw.party?.name, 40);
   if (name.length < 3) errors.push('Il nome del partito deve avere almeno 3 caratteri.');
-  const abbr = cleanText(raw.party?.abbr, 6).toUpperCase().replace(/[^A-Z0-9+]/g, '') || name.slice(0, 3).toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const color = /^#[0-9a-fA-F]{6}$/.test(raw.party?.color ?? '') ? raw.party.color : '#2e6b3a';
+  const abbr = existing ? existing.abbr : cleanText(raw.party?.abbr, 6).toUpperCase().replace(/[^A-Z0-9+]/g, '') || name.slice(0, 3).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const color = existing ? existing.color : /^#[0-9a-fA-F]{6}$/.test(raw.party?.color ?? '') ? raw.party.color : '#2e6b3a';
   const profile = PROFILES[raw.profile] ? raw.profile : 'organizzatore';
   const priorities = [...new Set((Array.isArray(raw.priorities) ? raw.priorities : []).filter(item => THEMES[item]))].slice(0, 3);
   if (priorities.length !== 3) errors.push('Il programma deve avere tre priorità diverse.');
-  const clash = partyClash(name, abbr);
+  const clash = existing ? null : partyClash(name, abbr);
   if (clash) errors.push(`${clash.field === 'nome' ? 'Il nome' : 'La sigla'} «${clash.field === 'nome' ? name : abbr}» è già di un partito del quadro politico (${clash.party}): scegline uno diverso, così nessuno li confonde.`);
   const staff = [...new Set((Array.isArray(raw.staff) ? raw.staff : []).filter(item => STAFF[item]))].slice(0, STAFF_FREE);
-  const lean = Math.max(-1, Math.min(1, Number(raw.lean) || 0));
+  const lean = existing ? existing.lean : Math.max(-1, Math.min(1, Number(raw.lean) || 0));
   const leader = { firstName: cleanText(raw.leader?.firstName, 24, fallbackName), lastName: cleanText(raw.leader?.lastName, 24), gender: ['uomo', 'donna'].includes(raw.leader?.gender) ? raw.leader.gender : 'donna', avatar: null };
   if (!leader.firstName) errors.push('Serve il nome del leader.');
   try { const text = JSON.stringify(raw.leader?.avatar ?? null); if (text.length <= 4000) leader.avatar = JSON.parse(text); } catch { /* no avatar */ }
-  return { ok: errors.length === 0, errors, player: { party: { name, abbr, color }, leader, profile, priorities, staff, lean } };
+  return { ok: errors.length === 0, errors, player: { party: existing ? { name, abbr, color, baselineId: existing.id } : { name, abbr, color }, leader, profile, priorities, staff, lean } };
 }
 
 function allocateSeats(total, weights) {
@@ -124,7 +152,8 @@ export function createDuel({ seed, config, players }) {
   // The two parties start as challengers: `startShare` fixes their share so that the gap from the strongest established party is the one declared for the duration (a short match starts from a tighter field:
   // there is no time to climb). The established parties keep the order of the real poll, flattened by `flatten` (local lists are more fragmented than the national ones).
   const OTHERS = 4;
-  const flat = DUEL_BASELINE.parties.map(item => ({ ...item, weight: item.share ** (scenario.flatten ?? 1) }));
+  const taken = new Set(SEATS.map(seat => players[seat]?.party?.baselineId).filter(Boolean));
+  const flat = DUEL_BASELINE.parties.filter(item => !taken.has(item.id)).map(item => ({ ...item, weight: item.share ** (scenario.flatten ?? 1) }));
   const aiTotal = flat.reduce((sum, item) => sum + item.weight, 0);
   const HUMAN = startShare(flat, aiTotal, OTHERS, (START_GAP[config.weeks] ?? 8) * (scenario.gapScale ?? 1));
   const ai = flat.map(({ weight, ...item }) => ({ ...item, share: r2(weight / aiTotal * (100 - 2 * HUMAN - OTHERS)), appeal: 45, appeal0: 45, closeTo: null }));
@@ -160,7 +189,7 @@ export function createDuel({ seed, config, players }) {
 function makeParty(world, seat, raw, scenario) {
   const rand = rngFor(world.seed, 'party', seat);
   const party = {
-    seat, kind: raw.kind ?? 'human', name: raw.party.name, abbr: raw.party.abbr, color: raw.party.color, leader: raw.leader, profile: raw.profile, priorities: raw.priorities,
+    seat, kind: raw.kind ?? 'human', name: raw.party.name, abbr: raw.party.abbr, color: raw.party.color, baselineId: raw.party.baselineId ?? null, leader: raw.leader, profile: raw.profile, priorities: raw.priorities,
     lean: r2(raw.lean ?? 0), level: raw.level ?? null,
     stats: { consensus: 40, popularity: 40, notoriety: 35, reputation: 50, influence: 30, experience: 30 },
     res: { funds: scenario.funds, treasury: scenario.treasury, capital: 6, prep: 10 },
@@ -178,7 +207,7 @@ function makeParty(world, seat, raw, scenario) {
 const appealOf = party => 0.3 * party.stats.consensus + 0.3 * party.stats.popularity + 0.2 * party.stats.notoriety + 0.2 * party.stats.reputation;
 
 // ---------- the public events of the weeks ----------
-function scheduleEvents(world) {
+export function scheduleEvents(world) {
   const out = [];
   const pool = [...EVENTS];
   const rand = rngFor(world.seed, 'events');

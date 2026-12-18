@@ -2919,7 +2919,7 @@ html[data-ui-motion="off"] .working-notice i { animation: none; border-top-color
 
 /* The index of a long page («In questa pagina») and its «Torna su»: gold on anthracite like the other tab strips, one row that scrolls sideways on a phone. */
 .page-outline { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 8px 10px; border: 1px solid var(--line, rgba(196,166,106,.28)); border-radius: 12px; background: rgba(255,255,255,.03); }
-.page-outline .po-label { flex: none; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #b9b4a6); }
+.page-outline .po-label { flex: none; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #b9b4a6); }
 .page-outline .po-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px 0; min-width: 0; }
 .page-outline .po-chips::-webkit-scrollbar { display: none; }
 .page-outline .po-chip { flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(196,166,106,.45); background: transparent; color: inherit; font: inherit; font-size: .85rem; white-space: nowrap; cursor: pointer; }

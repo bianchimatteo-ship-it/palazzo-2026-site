@@ -12,6 +12,9 @@ import {
 } from './duel/duel-engine.js';
 import { HttpError, SOCIAL, QUICK_MESSAGES, QUICK_REACTIONS, REPORT_REASONS, SOCIAL_SCHEMA, socialRoutes, sweepMultiplayer, afterMatchFinished, hubCounters, presenceFor, isBlocked, assertNotBlocked, settingsOf } from './worker-mp-social.js';
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel/duel-ai.js';
+import { DUEL_BASELINE } from './duel/baseline.generated.js';
+import { TRACK_SCHEMA, abandon as abandonTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
+import { ASYNC_HOURS, CORSA_DURATIONS, FORMATS, GAMES, GHOST_LEVEL, LIVE_LOBBY_MINUTES, LIVE_PRESENCE_SECONDS, LIVE_SECONDS, LIVE_WEEKS } from './duel/duel-rules.js';
 import { AI_LEVELS, DEAL_TYPES, DURATIONS, EXTENSION_HOURS, MISSED_LIMIT, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_FREE, THEMES, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, DEAL_LIMITS } from './duel/duel-rules.js';
 
 export const MULTIPLAYER_SCHEMA = [
@@ -51,11 +54,12 @@ const randomHex = bytes => hex(crypto.getRandomValues(new Uint8Array(bytes)));
 const newCode = () => { const bytes = crypto.getRandomValues(new Uint8Array(10)); const raw = [...bytes].map(b => CODE_ALPHABET[b % 32]).join(''); return `${raw.slice(0, 5)}-${raw.slice(5)}`; };
 const normCode = text => String(text ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
 const nowIso = (env, clock) => (clock ?? (() => new Date()))().toISOString();
+const turnEnd = (iso, config) => config?.liveSeconds ? new Date(Date.parse(iso) + config.liveSeconds * 1000).toISOString() : plus(iso, config.turnHours);
 const plus = (iso, hours) => new Date(Date.parse(iso) + hours * 3600000).toISOString();
 const parse = text => { try { return JSON.parse(text); } catch { return null; } };
 
 let schemaReady = null;
-const ensureMpSchema = db => (schemaReady ??= db.batch([...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA].map(sql => db.prepare(sql))).catch(error => { schemaReady = null; throw error; }));
+const ensureMpSchema = db => (schemaReady ??= db.batch([...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...TRACK_SCHEMA].map(sql => db.prepare(sql))).catch(error => { schemaReady = null; throw error; }));
 export const ensureMultiplayerSchema = db => ensureMpSchema(db);
 export const resetMpSchemaCache = () => { schemaReady = null; };
 
@@ -86,7 +90,11 @@ async function loadMatch(db, id, userId, { needSeat = true } = {}) {
   if (needSeat && !seat) fail(404, 'Partita non trovata.');   // a stranger cannot even tell the match exists
   return { match, players, seat };
 }
+// a live session starts only when both are really there (a fresh heartbeat of each); a match of the other formats starts as soon as both have confirmed
+const bothPresent = (match, players, at) => parse(match.config)?.format !== 'live' || players.every(item => item.kind === 'ai' || (item.last_seen_at && (Date.parse(at) - Date.parse(item.last_seen_at)) / 1000 <= LIVE_PRESENCE_SECONDS));
 const worldOf = match => parse(match.state);
+// the open turns of a match of tracks: every track is at its own week, so the turns of the current week of each seat are read
+const trackTurns = async (db, id) => (await db.prepare("SELECT t.* FROM mp_turns t JOIN mp_tracks k ON k.match_id = t.match_id AND k.seat = t.seat AND k.week = t.week WHERE t.match_id = ?").bind(id).all()).results ?? [];
 // the identity of the party is public to both players (name, mark, colour, leader); nothing else of the setup is
 const publicIdentity = player => { const setup = parse(player.setup); const party = setup?.party ?? null; return { party: typeof party?.name === 'string' ? party.name.slice(0, 40) : null, abbr: typeof party?.abbr === 'string' ? party.abbr.slice(0, 6) : null, color: typeof party?.color === 'string' && /^#[0-9a-f]{6}$/i.test(party.color) ? party.color : null, leader: [setup?.leader?.firstName, setup?.leader?.lastName].filter(item => typeof item === 'string').join(' ').slice(0, 50) || null }; };
 const publicPlayer = player => ({ seat: player.seat, kind: player.kind, name: player.name, ...publicIdentity(player), startConfirmed: Boolean(player.start_confirmed), joined: Boolean(player.user_id || player.kind === 'ai'), lastSeen: player.last_seen_at });
@@ -127,7 +135,13 @@ function viewOf(match, players, seat, turns, now) {
 }
 
 // ---------- the week ----------
+// one dispatcher: a match of tracks is settled by worker-mp-tracks.js, a match of the first version (and a live Partito contro partito, which shares one world) by the function below
 async function settleWeeks(env, db, id, clock) {
+  const first = await matchRow(db, id);
+  if (first && isTracksMatch(first)) return settleTracks(H, env, db, id, clock);
+  return settleShared(env, db, id, clock);
+}
+async function settleShared(env, db, id, clock) {
   // runs every closed week of a match: both plans in (or the deadline passed, or the AI) → resolution. Up to 30 weeks per call, so that a long silence is caught up in one go.
   for (let guard = 0; guard < 30; guard++) {
     const match = await matchRow(db, id);
@@ -145,7 +159,10 @@ async function settleWeeks(env, db, id, clock) {
       bySeat[seat] = { seat, decisions: JSON.stringify(decisions), status: 'confirmed', auto: 'ai' };
     }
     const overdue = match.deadline_at && Date.parse(at) >= Date.parse(match.deadline_at);
-    const ready = SEATS.every(seat => bySeat[seat]?.status === 'confirmed');
+    // a live session does not wait for somebody who is not there: when the other one has confirmed and this one has no heartbeat for LIVE_PRESENCE_SECONDS, the week closes at once with the automatic turn
+    const live = parse(match.config)?.format === 'live';
+    const gone = seat => live && Boolean(players.find(item => item.seat === seat)?.user_id) && (!players.find(item => item.seat === seat).last_seen_at || (Date.parse(at) - Date.parse(players.find(item => item.seat === seat).last_seen_at)) / 1000 > LIVE_PRESENCE_SECONDS);
+    const ready = SEATS.every(seat => bySeat[seat]?.status === 'confirmed' || (gone(seat) && bySeat[other(seat)]?.status === 'confirmed'));
     if (!ready && !overdue) return match;
     const plans = {}; const autos = [];
     for (const seat of SEATS) {
@@ -170,7 +187,7 @@ async function settleWeeks(env, db, id, clock) {
     // the AI answers the proposals it received and makes its own at the start of the new week
     if (next.status === 'running') { next = aiNegotiate(next, ai); }
     const finished = next.status === 'finished';
-    const patch = { at, set: { state: JSON.stringify(next), week: next.week, status: finished ? 'finished' : 'running', deadline_at: finished ? null : plus(at, parse(match.config).turnHours), extension: null, winner_seat: next.winner?.seat ?? null, finished_at: finished ? at : null, result: finished ? JSON.stringify({ winner: next.winner, poll: next.poll.national, seats: next.election?.seats ?? null, weeks: match.week }) : null } };
+    const patch = { at, set: { state: JSON.stringify(next), week: next.week, status: finished ? 'finished' : 'running', deadline_at: finished ? null : turnEnd(at, parse(match.config)), extension: null, winner_seat: next.winner?.seat ?? null, finished_at: finished ? at : null, result: finished ? JSON.stringify({ winner: next.winner, poll: next.poll.national, seats: next.election?.seats ?? null, weeks: match.week }) : null } };
     const written = await commit(db, match, patch, [snapshotStmt(db, id, match.week, patch.set.state, at), ...eventsOut.map(item => eventStmt(db, id, match.week, item.seat, item.kind, item.text, at)), ...dealStmts(db, id, next, at)]);
     if (written === null) continue;   // somebody else closed the week: read again
     if (finished) { await afterMatchFinished(db, id, at).catch(() => null); return matchRow(db, id); }
@@ -194,16 +211,21 @@ function aiNegotiate(world, ai) {
 async function startMatch(env, db, match, players, clock) {
   const at = nowIso(env, clock);
   const config = parse(match.config);
+  if (isTracksMatch(match)) return startTracks(H, db, match, players, at);
   const setups = Object.fromEntries(players.map(item => [item.seat, parse(item.setup)]));
   const world = createDuel({ seed: match.seed, config, players: setups });
   const aiSeats = Object.fromEntries(players.filter(item => item.kind === 'ai').map(item => [item.seat, parse(item.setup)?.level ?? 'medio']));
   const next = aiNegotiate(world, aiSeats);
-  const patch = { at, set: { state: JSON.stringify(next), status: 'running', week: 1, started_at: at, deadline_at: plus(at, config.turnHours) } };
+  const patch = { at, set: { state: JSON.stringify(next), status: 'running', week: 1, started_at: at, deadline_at: turnEnd(at, config) } };
   const written = await commit(db, match, patch, [snapshotStmt(db, match.id, 0, patch.set.state, at), eventStmt(db, match.id, 1, null, 'inizio', 'La partita comincia: primo turno.', at)]);
   if (written === null) return null;
   return matchRow(db, match.id);
 }
 
+// what the module of the tracks needs from this one (the writes that every change goes through, the readers, the rules of the answers)
+const H = { fail, commit, eventStmt, snapshotStmt, matchRow, playersOf, turnsOf, nowIso, afterMatchFinished, publicPlayer, settleLegacy: (env, db, id, clock) => settleWeeks(env, db, id, clock) };
+// the sweep of the running matches whose clock has passed (called by the cron of the Worker and, at most every 5 minutes, by a request)
+export async function sweepRunningMatches(env, db, at, clock = null) { return sweepRunning(H, env, db, at, clock); }
 // ---------- the API ----------
 export async function handleMultiplayer(request, env, url, { json, accountOf, ensureSchema, clock = null }) {
   const path = url.pathname.replace(/\/+$/, '');
@@ -237,7 +259,7 @@ export async function handleMultiplayer(request, env, url, { json, accountOf, en
       if (text) { body = parse(text); if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, 'Richiesta non valida.'); }
     }
     await limit(db, account.id, request.method === 'GET' ? 'read' : 'write', request.method === 'GET' ? 240 : 90, 60, clock);
-    await sweepMultiplayer(db, nowIso(env, clock)).catch(() => null);   // at most every 5 minutes: expiry of lobbies and invitations does not wait for a screen
+    await sweepMultiplayer(db, nowIso(env, clock)).then(done => done?.skipped ? null : sweepRunning(H, env, db, nowIso(env, clock), clock)).catch(() => null);   // at most every 5 minutes: expiry of lobbies and invitations does not wait for a screen
     const answer = await route(request, env, db, account, url, path, body, clock);
     const status = answer.status ?? 200;
     const text = JSON.stringify(answer.body);
@@ -245,6 +267,7 @@ export async function handleMultiplayer(request, env, url, { json, accountOf, en
     return new Response(text, { status, headers: json(request, {}, 200).headers });
   } catch (error) {
     const status = error instanceof HttpError ? error.status : 500;
+    if (status === 500 && globalThis.process?.env?.MP_DEBUG) console.error(error);
     const body = error instanceof HttpError ? { error: error.message, ...error.extra } : { error: 'Errore interno del multiplayer.' };
     if (routeKey) { try { if (status >= 500) await db.prepare('DELETE FROM mp_requests WHERE user_id = ? AND key = ? AND body IS NULL').bind(account.id, routeKey).run(); else await db.prepare('UPDATE mp_requests SET status = ?, body = ? WHERE user_id = ? AND key = ?').bind(status, JSON.stringify(body), account.id, routeKey).run(); } catch { /* the key stays open */ } }
     return json(request, body, status);
@@ -261,6 +284,7 @@ export function publicRules() {
     scenarios: Object.values(SCENARIOS).map(item => ({ id: item.id, label: item.label, detail: item.detail, unit: item.unit, seats: item.seats, threshold: item.threshold, bonus: item.bonus, territories: item.territories })),
     objectives: Object.values(OBJECTIVES), modes: Object.values(MODES), durations: DURATIONS, turnHours: TURN_HOURS, timeouts: Object.values(TIMEOUT_RULES), aiLevels: Object.values(AI_LEVELS),
     profiles: Object.values(PROFILES), themes: THEMES, staff: Object.values(STAFF), staffFree: STAFF_FREE, reforms: REFORMS, dealTypes: Object.values(DEAL_TYPES), dealLimits: DEAL_LIMITS, weeklyAp: WEEKLY_AP, missedLimit: MISSED_LIMIT, extensionHours: EXTENSION_HOURS,
+    v2: { games: Object.values(GAMES), formats: Object.values(FORMATS), asyncHours: ASYNC_HOURS, liveSeconds: LIVE_SECONDS, liveWeeks: LIVE_WEEKS, corsaDurations: CORSA_DURATIONS, livePresenceSeconds: LIVE_PRESENCE_SECONDS, liveLobbyMinutes: LIVE_LOBBY_MINUTES, fieldLevel: GHOST_LEVEL, baseline: DUEL_BASELINE.parties.map(item => ({ id: item.id, name: item.name, abbr: item.abbr, color: item.color, lean: item.lean })) },
     social: { queueWaits: SOCIAL.queueWaits, heartbeatSeconds: SOCIAL.heartbeatSeconds, tournamentSizes: SOCIAL.tournament.sizes, readyExpireHours: SOCIAL.readyExpireHours, quick: QUICK_MESSAGES, reactions: QUICK_REACTIONS, reportReasons: REPORT_REASONS, rankedMinGames: SOCIAL.rating.rankedMinGames },
     activities: Object.values(CATALOG).map(item => ({ id: item.id, label: item.label, category: item.category })), rewards: { enabled: false, text: 'Le ricompense con video non danno vantaggi nelle sfide: sono disattivate in tutte le partite multiplayer.' }
   };
@@ -300,7 +324,7 @@ async function friendsOverview(db, userId, at) {
   const chIn = (await db.prepare("SELECT id, match_id, from_user, created_at, expires_at FROM mp_challenges WHERE to_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 20").bind(userId).all()).results ?? [];
   const chOut = (await db.prepare("SELECT id, match_id, to_user, created_at, expires_at FROM mp_challenges WHERE from_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 20").bind(userId).all()).results ?? [];
   const names = await namesOf(db, [...friendRows.flatMap(r => [r.user_a, r.user_b]), ...inc.map(r => r.from_user), ...out.map(r => r.to_user), ...chIn.map(r => r.from_user), ...chOut.map(r => r.to_user)]);
-  const summary = async matchId => { const match = await matchRow(db, matchId); const cfg = parse(match?.config) ?? {}; return { scenario: cfg.scenario ?? null, objective: cfg.objective ?? null, weeks: cfg.weeks ?? null, mode: cfg.mode ?? null }; };
+  const summary = async matchId => { const match = await matchRow(db, matchId); const cfg = parse(match?.config) ?? {}; return { scenario: cfg.scenario ?? null, objective: cfg.objective ?? null, weeks: cfg.weeks ?? null, mode: cfg.mode ?? null, ...(cfg.game ? { v: cfg.v, game: cfg.game, format: cfg.format, asyncHours: cfg.asyncHours ?? null, liveSeconds: cfg.liveSeconds ?? null, ...(cfg.place ? { place: cfg.place } : {}) } : {}) }; };   // the public summary of a challenge: the second version adds game and format (rules, never decisions)
   const pending = new Set(chOut.map(r => r.to_user));
   return {
     friends: friendRows.map(r => { const other = r.user_a === userId ? r.user_b : r.user_a; return { username: names.get(other), since: r.since, challengePending: pending.has(other) }; }),
@@ -483,11 +507,13 @@ async function route(request, env, db, account, url, path, body, clock) {
   if (path === '/api/mp/matches' && method === 'POST') {
     await limit(db, account.id, 'create', 12, 3600, clock);
     if (await activeCount(db, account.id) >= MAX_ACTIVE) fail(409, `Hai già ${MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
-    const cfg = normalizeConfig(body.config);
+    const mode = body.mode === 'ai' ? 'ai' : 'human';
+    // the training against the AI is a match of the first version (one shared world, the AI in the other seat); Corsa a Palazzo Chigi and the live format exist only between two people
+    const rawConfig = mode === 'ai' ? { mode: 'deadline', ...body.config, game: undefined, format: undefined, v: undefined } : body.config;
+    const cfg = normalizeConfig(rawConfig);
     if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
     const me = normalizePlayer(body.player, account.username);
     if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
-    const mode = body.mode === 'ai' ? 'ai' : 'human';
     const visibility = mode === 'human' && body.visibility === 'open' ? 'open' : 'private';
     // friendly (private invitation, challenge, training) or competitive (open lobby, quick match, tournament): only the second one moves the ranking
     cfg.config.rules = { rewards: false, ranked: mode === 'human' && visibility === 'open' };
@@ -525,7 +551,7 @@ async function route(request, env, db, account, url, path, body, clock) {
     if (await activeCount(db, account.id) >= MAX_ACTIVE) fail(409, `Hai già ${MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
     const me = normalizePlayer(body.player, account.username);
     if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
-    assertDistinctParty(players, me.player);
+    if (parse(match.config)?.game !== 'corsa') assertDistinctParty(players, me.player);   // in the race to Palazzo Chigi both start from the same party
     // the seat is taken once: the row has a primary key (match, seat)
     const taken = await db.prepare('INSERT OR IGNORE INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)').bind(id, 'B', account.id, 'human', account.username, JSON.stringify({ ...me.player, kind: 'human' }), at, at).run();
     if (!taken?.meta?.changes) fail(409, 'La partita è già al completo.', { code: 'full' });
@@ -540,9 +566,17 @@ async function route(request, env, db, account, url, path, body, clock) {
   const { match: first, players, seat } = await loadMatch(db, id, account.id);
   await db.prepare('UPDATE mp_players SET last_seen_at = ? WHERE match_id = ? AND seat = ?').bind(at, id, seat).run();
   let match = first.status === 'running' ? await settleWeeks(env, db, id, clock) ?? first : first;
+  if (match.status === 'ready' && parse(match.config)?.format === 'live') {
+    const ps = await playersOf(db, id);
+    if (ps.length === 2 && ps.every(item => item.start_confirmed) && bothPresent(match, ps, at)) { await startMatch(env, db, match, ps, clock); match = await matchRow(db, id); }
+  }
   const fresh = async () => { match = await matchRow(db, id); return match; };
   const myPlayers = await playersOf(db, id);
-  const respond = async () => { await fresh(); const ps = await playersOf(db, id); return viewOf(match, ps, seat, match.status === 'running' ? await turnsOf(db, id, match.week) : [], nowIso(env, clock)); };
+  const respond = async () => {
+    await fresh(); const ps = await playersOf(db, id);
+    if (isTracksMatch(match)) return viewTrack(H, match, ps, seat, await tracksOf(db, id), match.status === 'running' ? await trackTurns(db, id) : [], nowIso(env, clock));
+    return viewOf(match, ps, seat, match.status === 'running' ? await turnsOf(db, id, match.week) : [], nowIso(env, clock));
+  };
   void players; void myPlayers;
 
   if (!sub && method === 'GET') return ok({ match: await respond() });
@@ -550,6 +584,12 @@ async function route(request, env, db, account, url, path, body, clock) {
     const since = Math.max(0, Number(url.searchParams.get('since')) || 0);
     const rows = (await db.prepare('SELECT id, week, seat, kind, text, at FROM mp_events WHERE match_id = ? AND id > ? AND (seat IS NULL OR seat = ?) ORDER BY id LIMIT 200').bind(id, since, seat).all()).results ?? [];
     return ok({ events: rows });
+  }
+  if (sub === 'history' && method === 'GET' && isTracksMatch(match)) {
+    const rows = await tracksOf(db, id);
+    const finished = match.status === 'finished';
+    const mine = rows[seat], rival = rows[other(seat)];
+    return ok({ snapshots: [], tracks: { me: JSON.parse(mine?.history ?? '[]'), rival: finished ? JSON.parse(rival?.history ?? '[]') : null }, finished, result: null });
   }
   if (sub === 'history' && method === 'GET') {
     const rows = (await db.prepare('SELECT week, revision, hash, at FROM mp_snapshots WHERE match_id = ? ORDER BY week, revision').bind(id).all()).results ?? [];
@@ -583,11 +623,12 @@ async function route(request, env, db, account, url, path, body, clock) {
     if (!['ready'].includes(match.status)) { if (match.status === 'running') return ok({ match: await respond() }); fail(409, 'La partita non è pronta a cominciare.'); }
     await db.prepare('UPDATE mp_players SET start_confirmed = 1 WHERE match_id = ? AND seat = ?').bind(id, seat).run();
     const ps = await playersOf(db, id);
-    if (ps.length === 2 && ps.every(item => item.start_confirmed)) { const started = await startMatch(env, db, match, ps, clock); void started; }
+    if (ps.length === 2 && ps.every(item => item.start_confirmed) && bothPresent(match, ps, at)) { const started = await startMatch(env, db, match, ps, clock); void started; }
     return ok({ match: await respond() });
   }
   if (sub === 'abandon' && method === 'POST') {
     if (['finished', 'abandoned'].includes(match.status)) return ok({ match: await respond() });
+    if (match.status === 'running' && isTracksMatch(match)) { await abandonTrack(H, db, match, seat, at); return ok({ match: await respond() }); }
     if (match.status === 'running') {
       const world = forfeit(worldOf(match), seat, 'abbandono');
       const patched = await commit(db, match, { at, set: { state: JSON.stringify(world), status: 'finished', finished_at: at, deadline_at: null, winner_seat: world.winner.seat, result: JSON.stringify({ winner: world.winner, poll: world.poll.national, weeks: match.week }) } }, [snapshotStmt(db, id, match.week, JSON.stringify(world), at), eventStmt(db, id, match.week, null, 'fine', world.log[world.log.length - 1].text, at)]);
@@ -597,6 +638,11 @@ async function route(request, env, db, account, url, path, body, clock) {
     return ok({ match: await respond() });
   }
   // ----- the weekly turn
+  if (sub === 'turn' && (method === 'PUT' || method === 'POST') && isTracksMatch(match)) {
+    if (match.status !== 'running') fail(409, 'La partita non è in corso.', { code: 'not-running' });
+    const answer = subId === 'confirm' ? await confirmTrackTurn(H, env, db, match, seat, body, at, clock) : await saveTrackDraft(H, db, match, seat, body, at);
+    return ok({ valid: answer.valid, errors: answer.errors, cost: answer.cost, match: await respond() });
+  }
   if (sub === 'turn' && (method === 'PUT' || method === 'POST')) {
     if (match.status !== 'running') fail(409, 'La partita non è in corso.', { code: 'not-running' });
     const week = Number(body.week);
@@ -617,6 +663,7 @@ async function route(request, env, db, account, url, path, body, clock) {
     }
     return ok({ valid: check.ok, errors: check.errors, cost: check.cost, match: await respond() });
   }
+  if (sub === 'extension' && method === 'POST' && isTracksMatch(match)) { await trackExtension(H, db, match, seat, body.action, at); return ok({ match: await respond() }); }
   if (sub === 'extension' && method === 'POST') {
     if (match.status !== 'running') fail(409, 'La partita non è in corso.');
     const state = parse(match.extension);
@@ -638,6 +685,7 @@ async function route(request, env, db, account, url, path, body, clock) {
     return ok({ match: await respond() });
   }
   // ----- negotiations
+  if (sub === 'negotiations' && method === 'POST' && isTracksMatch(match)) { await trackNegotiate(H, db, match, seat, subId, body, at); return ok({ match: await respond() }); }
   if (sub === 'negotiations' && (method === 'POST')) {
     if (match.status !== 'running') fail(409, 'La partita non è in corso.');
     const world = worldOf(match);
@@ -657,6 +705,7 @@ async function route(request, env, db, account, url, path, body, clock) {
     if (patched === null) fail(409, 'La partita è cambiata: riprova.', { code: 'conflict' });
     return ok({ match: await respond() });
   }
+  if (sub === 'deals' && subAction === 'revoke' && method === 'POST' && isTracksMatch(match)) { await trackRevoke(H, db, match, seat, subId, at); return ok({ match: await respond() }); }
   if (sub === 'deals' && subAction === 'revoke' && method === 'POST') {
     if (match.status !== 'running') fail(409, 'La partita non è in corso.');
     const result = revokeDeal(worldOf(match), seat, subId);

@@ -99,14 +99,13 @@ try {
 
     // --- match between two accounts: giulia through the screen, marco through the API
     await click('[data-mp-view="home"]'); await pause(1200);
-    await click('.mp-more-options > summary'); await pause(200); await click('[data-mp-new="human"]'); await pause(600);
-    await click('[data-mp-set="scenario"][data-value="regionale"]'); await click('[data-mp-set="mode"][data-value="race"]'); await click('[data-mp-step="1"]'); await pause(200);
-    await set('[data-mp-field="party.name"]', 'Alleanza Verde Nord'); await set('[data-mp-field="party.abbr"]', 'AVN'); await set('[data-mp-field="leader.firstName"]', 'Giulia'); await set('[data-mp-field="leader.lastName"]', 'Ferri');
-    await click('[data-mp-step="2"]'); await pause(200);
-
-    await click('[data-mp-create]'); await waitFor(() => text().then(t => /CODICE D’INVITO/.test(t))).catch(async error => { console.error('lobby:', (await text()).slice(0, 600)); throw error; });
-    const code = await evaluate(`document.querySelector('[data-mp-code]').innerText`);
-    ok(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/.test(code), 'codice d’invito nel formato atteso');
+    // the matches created before Multiplayer 2.0 (no game/format in the rules) keep working: giulia opens one made with the first-version rules, through the API, and plays it through the screen
+    const made = await call('giulia', 'POST', '/matches', { mode: 'human', visibility: 'private', config: { scenario: 'regionale', objective: 'vincere-elezioni', mode: 'race', weeks: 6, turnHours: 24, timeout: 'forfeit' }, player: { party: { name: 'Alleanza Verde Nord', abbr: 'AVN', color: '#2e6b3a' }, leader: { firstName: 'Giulia', lastName: 'Ferri', gender: 'donna', avatar: null }, profile: 'organizzatore', priorities: ['lavoro', 'sanita', 'ambiente'], staff: ['portavoce', 'tesoriere'], lean: 0 } });
+    ok(made.ok && made.code && !made.config?.game, 'una partita con le regole della prima versione si crea e resta tale');
+    await click('[data-mp-view="friends"]'); await pause(900); await click('[data-mp-view="home"]'); await pause(1200);
+    await click(`[data-mp-open="${made.id}"]`); await pause(1200);
+    const code = made.code;
+    ok(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/.test(code), 'codice d’invito nel formato atteso'); await waitFor(() => text().then(t => /CODICE D’INVITO/.test(t)), 20000).catch(async e => { console.error('LOBBY:', JSON.stringify(made).slice(0, 300), (await text()).slice(0, 500), JSON.stringify(errors).slice(0, 400)); throw e; });
     await measure('lobby'); await englishOnly('lobby');
     const bad = await call('marco', 'POST', '/join', { code: 'AAAAA-AAAAA', player: {} }); ok(bad.error, 'un codice sbagliato è rifiutato');
     const joined = await call('marco', 'POST', '/join', { code, player: { party: { name: 'Lista Civica Padana', abbr: 'LCP', color: '#8a3b2e' }, leader: { firstName: 'Marco', lastName: 'Rossi', gender: 'uomo', avatar: null }, profile: 'comunicatore', priorities: ['economia', 'sicurezza', 'fisco'], staff: ['portavoce', 'tesoriere'], lean: 0.4 } });

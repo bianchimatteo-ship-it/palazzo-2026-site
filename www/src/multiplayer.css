@@ -102,7 +102,7 @@ politicando-multiplayer{display:block}
 .menu-multiplayer{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;width:100%;text-align:left;padding:14px 16px;border-radius:16px;border:1px solid var(--gold,#c4a66a);background:linear-gradient(180deg,rgba(20,38,31,.96),rgba(15,28,23,.96));color:inherit;cursor:pointer;font:inherit}
 .menu-multiplayer:hover{border-color:#e0c789}.menu-multiplayer:focus-visible{outline:2px solid var(--gold,#c4a66a);outline-offset:2px}
 .menu-mp-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;border:1px solid var(--gold,#c4a66a);color:var(--gold,#c4a66a)}
-.menu-mp-kicker{display:block;font-size:.68rem;letter-spacing:.14em;color:var(--gold,#c4a66a);font-weight:700}.menu-mp-body strong{display:block;font-size:1.02rem}.menu-mp-body small{display:block;opacity:.8;margin-top:2px}
+.menu-mp-kicker{display:block;font-size:.72rem;letter-spacing:.14em;color:var(--gold,#c4a66a);font-weight:700}.menu-mp-body strong{display:block;font-size:1.02rem}.menu-mp-body small{display:block;opacity:.8;margin-top:2px}
 
 /* hub: versus cards, quick resume; wizard; */
 .mp-resume{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin-bottom:14px;border-radius:16px;border:1px solid var(--gold,#c4a66a);background:rgba(196,166,106,.08)}.mp-resume strong{display:block;font-size:1.05rem}.mp-resume small{opacity:.8}
@@ -241,3 +241,28 @@ politicando-multiplayer{display:block}
   .mp-planner,.mp-root{scroll-padding-bottom:140px}
   .mp-root{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
 }
+
+/* MULTIPLAYER 2.0 — the two careers side by side, the final screen with the reason of the result, rankings and competitive profile */
+.mp-race{gap:12px}
+.mp-race-clock{margin:0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;font-size:.88rem}.mp-race-clock span{color:var(--ink-2)}.mp-race-clock b{color:var(--gold-light);font-variant-numeric:tabular-nums}
+.mp-race-tracks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+.mp-track{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel-2);min-width:0}
+.mp-track header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}.mp-track header strong{min-width:0;overflow-wrap:anywhere}
+.mp-track .mp-prog{border:0;padding:0}
+.mp-track-facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}.mp-track-facts div{padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.04);min-width:0}.mp-track-facts dt{font-size:.7rem;color:var(--ink-2)}.mp-track-facts dd{margin:2px 0 0;font-size:.84rem;overflow-wrap:anywhere}
+.mp-bar i{transition:width .6s ease}
+.mp-dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:baseline}
+.mp-tie-order{margin:4px 0;padding-left:20px;display:grid;gap:5px;font-size:.84rem;line-height:1.45}
+.mp-race-result .mp-reasons{margin:4px 0 6px;padding-left:18px}
+.mp-race-result.tone-good{border-color:rgba(98,185,120,.55)}.mp-race-result.tone-bad{border-color:rgba(196,87,74,.5)}
+.mp-evo{margin:0;display:grid;gap:6px}.mp-evo svg{width:100%;height:auto;max-height:180px;color:var(--ink-2)}
+.mp-evo figcaption{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:.8rem;color:var(--ink-2)}.mp-evo figcaption i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.mp-score-parts{margin-bottom:8px}
+.mp-place-hits{margin:6px 0 0}
+@media (prefers-reduced-motion:no-preference){
+  .mp-race-result{animation:mp-rise .5s ease both}.mp-race-result .mp-final-side.winner{animation:mp-glow 1.6s ease .3s 2 both}
+  @keyframes mp-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes mp-glow{0%,100%{box-shadow:0 0 0 1px var(--gold,#c4a66a) inset}50%{box-shadow:0 0 0 1px var(--gold,#c4a66a) inset,0 0 18px rgba(196,166,106,.45)}}
+}
+@media (max-width:420px){.mp-track-facts{grid-template-columns:1fr}}
+.mp-race-result .mp-final-side strong,.mp-race-result .mp-final-side small{display:block}

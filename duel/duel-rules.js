@@ -16,6 +16,26 @@ export const TIMEOUT_RULES = Object.freeze({
   auto: { id: 'auto', label: 'Turno automatico', detail: 'Se il tempo scade, si applica l’ultima bozza salvata (o la linea prudente) e la settimana si chiude.' },
   forfeit: { id: 'forfeit', label: 'Forfait dopo due turni saltati', detail: 'Come il turno automatico; chi salta due turni di fila perde per forfait.' }
 });
+// ---------- Multiplayer 2.0: the two games and the two formats (config.v = 2) ----------
+// `game` is WHAT is played, `format` is HOW. They are new fields of the match configuration: the old `mp_matches.mode` still says who the opponent is (human or ai) and `config.mode` still says how a duel is
+// settled (race or deadline). A configuration without `v` is a match of the first version («turns»: one shared world, one week for both) and keeps working as it always did.
+export const CONFIG_VERSION = 2;
+export const GAMES = Object.freeze({
+  corsa: { id: 'corsa', label: 'Corsa a Palazzo Chigi', detail: 'Due carriere separate partono dallo stesso partito e dalle stesse condizioni: vince chi per primo forma davvero il Governo e ottiene la fiducia.' },
+  partito: { id: 'partito', label: 'Partito contro partito', detail: 'Due partiti si contendono lo stesso scenario politico, con gli stessi eventi pubblici: vince chi raggiunge per primo l’obiettivo scelto.' }
+});
+export const FORMATS = Object.freeze({
+  async: { id: 'async', label: 'Asincrona', detail: 'Ognuno avanza quando vuole, anche se l’altro è offline: il server tiene il tempo della partita. Non si aspetta mai l’altro.' },
+  live: { id: 'live', label: 'Live', detail: 'Sessione breve con entrambi presenti: ogni settimana ha un orologio di pochi secondi e si chiude quando entrambi confermano.' }
+});
+export const ASYNC_HOURS = Object.freeze([24, 72, 168]);      // real time of an asynchronous match: from its start to the deadline of the server
+export const LIVE_SECONDS = Object.freeze([60, 90, 120]);     // clock of every week of a live session
+export const LIVE_WEEKS = Object.freeze({ partito: 6, corsa: 12 });   // a live session is short: 6 weeks (12 for the race to the Government, which is not reachable in less: scripts/check-mp-tracks.mjs), at most 12 × 2 minutes of clock
+export const CORSA_DURATIONS = Object.freeze([12, 20]);
+export const LIVE_LOBBY_MINUTES = 10;                         // a live session that nobody starts in ten minutes is closed
+export const LIVE_PRESENCE_SECONDS = 75;                      // a player without a heartbeat for this long is «not here»: his turn is the automatic one when the clock ends
+export const CORSA = Object.freeze({ scenario: 'nazionale', objective: 'governo', mode: 'race' });
+export const GHOST_LEVEL = 'base';                           // the field that plays the other seat of a personal track: the same for everybody, never chosen
 export const MISSED_LIMIT = 2;
 export const EXTENSION_HOURS = 24;
 export const AI_LEVELS = Object.freeze({

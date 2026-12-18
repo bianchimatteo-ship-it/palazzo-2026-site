@@ -82,7 +82,7 @@ try {
     await waitFor(() => evaluate('Boolean(document.querySelector("[data-section-tab=elezioni][data-section-tab-value=campagna]"))'), 10000, 'scheda Campagna');
     await click('[data-section-tab=elezioni][data-section-tab-value=campagna]');
   };
-  const inStore = body => evaluate(`import('/src/core/store.js?v=' + document.querySelector('script[type=module]').src.split('v=')[1]).then(({ store }) => { ${body} })`);
+  const inStore = body => evaluate(`import('/src/core/late-engines.js?v=' + document.querySelector('script[type=module]').src.split('v=')[1]).then(({ ensureEngines }) => ensureEngines()).then(() => import('/src/core/store.js?v=' + document.querySelector('script[type=module]').src.split('v=')[1])).then(({ store }) => { ${body} })`);
   const listeners = () => evaluate(`(() => { const all = getEventListeners(document.getElementById('app')); return Object.fromEntries(Object.entries(all).map(([type, list]) => [type, list.length])); })()`, true);
 
   await send('Page.enable');
@@ -97,6 +97,7 @@ try {
     localStorage.setItem('politicando.settings.v1', JSON.stringify({ language: 'it' }));
     localStorage.setItem('politicando.onboarding.v1', JSON.stringify({ account: true, tour: 'done', localStart: true }));
     const { store } = await import('/src/core/store.js?v=${version}');
+    await (await import('/src/core/late-engines.js?v=${version}')).ensureEngines();
     const real = await import('/src/data/repositories/real-data.js?v=${version}');
     await real.loadRealDatabase();
     await real.loadRealCollections(['parties', 'politicalMovements', 'parliamentaryGroups']);
@@ -197,7 +198,8 @@ try {
 
   // 7. However many redraws, the page keeps one listener for each kind of event.
   const finalListeners = await listeners();
-  ok(JSON.stringify(finalListeners) === JSON.stringify(initialListeners), `Nessun ascoltatore duplicato dopo i ridisegni (${JSON.stringify(finalListeners)}).`);
+  const sorted = value => JSON.stringify(Object.entries(value ?? {}).sort(([x], [y]) => x < y ? -1 : 1));   // the counts are compared, not the order in which the kinds were first registered
+  ok(sorted(finalListeners) === sorted(initialListeners), `Nessun ascoltatore duplicato dopo i ridisegni (${JSON.stringify(finalListeners)}).`);
 } catch (error) {
   exitCode = 1;
   console.error(`Select della campagna: ${error.message}\nVerificati prima dell’errore:\n- ${checks.join('\n- ')}`);

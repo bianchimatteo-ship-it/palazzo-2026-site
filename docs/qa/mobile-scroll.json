@@ -1,16 +1,38 @@
 {
- "measured": "2026-12-15",
+ "measured": "2026-12-18",
  "viewport": "390x844",
  "rows": [
   {
-   "page": "parlamento",
-   "screens": 11.8,
-   "height": 10000,
-   "open": 1,
-   "closed": 2,
+   "page": "attuazione",
+   "screens": 11.5,
+   "height": 9732,
+   "open": 0,
+   "closed": 6,
    "blocks": [
     {
-     "h": 8954,
+     "h": 9034,
+     "t": "Leggi in attuazione"
+    },
+    {
+     "h": 3382,
+     "t": "Ogni legge, passo dopo passo"
+    },
+    {
+     "h": 2245,
+     "t": "Leggi in attuazione"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "parlamento",
+   "screens": 8.7,
+   "height": 7303,
+   "open": 1,
+   "closed": 5,
+   "blocks": [
+    {
+     "h": 6257,
      "t": "Camera dei deputati"
     },
     {
@@ -18,110 +40,26 @@
      "t": "Camera dei deputati"
     },
     {
-     "h": 1311,
+     "h": 1252,
      "t": "In Aula questa settimana"
     }
    ],
    "empty": false
   },
   {
-   "page": "diplomazia",
-   "screens": 9.3,
-   "height": 7883,
-   "open": 0,
-   "closed": 0,
-   "blocks": [
-    {
-     "h": 7254,
-     "t": "Il peso dell’Italia in Europa"
-    },
-    {
-     "h": 3795,
-     "t": "I Paesi"
-    },
-    {
-     "h": 2143,
-     "t": "Bruxelles: fondi, direttive, procedu"
-    }
-   ],
-   "empty": false
-  },
-  {
-   "page": "sondaggi",
-   "screens": 9.2,
-   "height": 7787,
-   "open": 0,
-   "closed": 2,
-   "blocks": [
-    {
-     "h": 7158,
-     "t": "L\nBAROMETRO POLITICO · SETTIMANA 40\n"
-    },
-    {
-     "h": 1390,
-     "t": "Come ti raccontano"
-    },
-    {
-     "h": 1234,
-     "t": "La media degli istituti e le loro ri"
-    }
-   ],
-   "empty": false
-  },
-  {
-   "page": "governo",
-   "screens": 9.1,
-   "height": 7683,
-   "open": 0,
-   "closed": 2,
-   "blocks": [
-    {
-     "h": 6721,
-     "t": "Panoramica e situazione politica"
-    },
-    {
-     "h": 2761,
-     "t": "Coalizione e ministri"
-    },
-    {
-     "h": 1932,
-     "t": "Provvedimenti e attività legislative"
-    }
-   ],
-   "empty": false
-  },
-  {
-   "page": "attuazione",
-   "screens": 8.3,
-   "height": 7019,
-   "open": 0,
-   "closed": 7,
-   "blocks": [
-    {
-     "h": 6321,
-     "t": "Leggi in attuazione"
-    },
-    {
-     "h": 2373,
-     "t": "Leggi in attuazione"
-    },
-    {
-     "h": 1046,
-     "t": "Ogni legge, passo dopo passo"
-    }
-   ],
-   "empty": false
-  },
-  {
    "page": "archivio",
-   "screens": 7.9,
-   "height": 6705,
+   "screens": 8.3,
+   "height": 7013,
    "open": 0,
    "closed": 0,
    "blocks": [
     {
-     "h": 6039,
+     "h": 6347,
      "t": "subpage-content"
+    },
+    {
+     "h": 290,
+     "t": "pb-brief"
     },
     {
      "h": 113,
@@ -131,58 +69,58 @@
    "empty": false
   },
   {
-   "page": "iniziative",
-   "screens": 7.7,
-   "height": 6464,
-   "open": 2,
-   "closed": 0,
-   "blocks": [
-    {
-     "h": 5767,
-     "t": "Apri una raccolta firme"
-    },
-    {
-     "h": 3316,
-     "t": "Richieste dei cittadini e delle asso"
-    },
-    {
-     "h": 1330,
-     "t": "Apri una raccolta firme"
-    }
-   ],
-   "empty": false
-  },
-  {
    "page": "panoramica",
-   "screens": 7.4,
-   "height": 6253,
+   "screens": 8.2,
+   "height": 6880,
    "open": 3,
-   "closed": 37,
+   "closed": 80,
    "blocks": [
     {
      "h": 3194,
      "t": "Dettagli della settimana"
     },
     {
-     "h": 2578,
-     "t": ""
-    },
-    {
      "h": 2028,
      "t": "DOVE SEI\nConsenso, relazioni, carich"
+    },
+    {
+     "h": 1687,
+     "t": ""
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "impostazioni",
+   "screens": 7.7,
+   "height": 6483,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 5869,
+     "t": "Impostazioni"
+    },
+    {
+     "h": 4643,
+     "t": "Impostazioni"
+    },
+    {
+     "h": 1081,
+     "t": "INTERFACCIA"
     }
    ],
    "empty": false
   },
   {
    "page": "carriera",
-   "screens": 7.2,
-   "height": 6098,
+   "screens": 7.4,
+   "height": 6255,
    "open": 0,
    "closed": 1,
    "blocks": [
     {
-     "h": 5545,
+     "h": 5702,
      "t": "Prova Verifica"
     },
     {
@@ -197,23 +135,45 @@
    "empty": false
   },
   {
-   "page": "impostazioni",
-   "screens": 6.8,
-   "height": 5779,
-   "open": 0,
+   "page": "iniziative",
+   "screens": 7.4,
+   "height": 6279,
+   "open": 2,
    "closed": 0,
    "blocks": [
     {
-     "h": 5164,
-     "t": "Impostazioni"
+     "h": 5582,
+     "t": "Apri una raccolta firme"
     },
     {
-     "h": 4095,
-     "t": "Impostazioni"
+     "h": 2688,
+     "t": "Richieste dei cittadini e delle asso"
     },
     {
-     "h": 1081,
-     "t": "INTERFACCIA"
+     "h": 1330,
+     "t": "Apri una raccolta firme"
+    }
+   ],
+   "empty": false
+  },
+  {
+   "page": "sondaggi",
+   "screens": 6.9,
+   "height": 5852,
+   "open": 0,
+   "closed": 6,
+   "blocks": [
+    {
+     "h": 5223,
+     "t": "L\nBAROMETRO POLITICO · SETTIMANA 40\n"
+    },
+    {
+     "h": 1372,
+     "t": "Come ti raccontano"
+    },
+    {
+     "h": 1234,
+     "t": "La media degli istituti e le loro ri"
     }
    ],
    "empty": false
@@ -221,20 +181,20 @@
   {
    "page": "societa",
    "screens": 6.5,
-   "height": 5515,
+   "height": 5454,
    "open": 0,
    "closed": 1,
    "blocks": [
     {
-     "h": 4818,
+     "h": 4757,
      "t": "Audizioni, incontri, assemblee"
     },
     {
-     "h": 4086,
+     "h": 4025,
      "t": "cv-room"
     },
     {
-     "h": 1065,
+     "h": 974,
      "t": "cv-terminal"
     }
    ],
@@ -243,60 +203,38 @@
   {
    "page": "cruscotto",
    "screens": 6.5,
-   "height": 5515,
+   "height": 5454,
    "open": 0,
    "closed": 1,
    "blocks": [
     {
-     "h": 4818,
+     "h": 4757,
      "t": "Audizioni, incontri, assemblee"
     },
     {
-     "h": 4086,
+     "h": 4025,
      "t": "cv-room"
     },
     {
-     "h": 1065,
+     "h": 974,
      "t": "cv-terminal"
     }
    ],
    "empty": false
   },
   {
-   "page": "persone",
-   "screens": 6.5,
-   "height": 5482,
-   "open": 0,
-   "closed": 28,
-   "blocks": [
-    {
-     "h": 4785,
-     "t": "Come il partito compone le liste"
-    },
-    {
-     "h": 1149,
-     "t": "Chi fa che cosa"
-    },
-    {
-     "h": 1127,
-     "t": "Persone con una storia"
-    }
-   ],
-   "empty": false
-  },
-  {
    "page": "paese",
-   "screens": 6.2,
-   "height": 5264,
+   "screens": 6.4,
+   "height": 5435,
    "open": 0,
    "closed": 0,
    "blocks": [
     {
-     "h": 4597,
+     "h": 4768,
      "t": "La regione: competenze, dati e manda"
     },
     {
-     "h": 1645,
+     "h": 1677,
      "t": "Indicatori, problemi, effetti"
     },
     {
@@ -307,22 +245,44 @@
    "empty": false
   },
   {
+   "page": "governo",
+   "screens": 6.4,
+   "height": 5380,
+   "open": 0,
+   "closed": 1,
+   "blocks": [
+    {
+     "h": 4418,
+     "t": "Maggioranza e rapporti tra partiti"
+    },
+    {
+     "h": 2238,
+     "t": "Serve un nuovo governo."
+    },
+    {
+     "h": 418,
+     "t": "Governo in carica all’avvio"
+    }
+   ],
+   "empty": false
+  },
+  {
    "page": "leggi",
-   "screens": 5.3,
-   "height": 4471,
-   "open": 4,
-   "closed": 14,
+   "screens": 5.8,
+   "height": 4930,
+   "open": 3,
+   "closed": 18,
    "blocks": [
     {
      "h": 5365,
      "t": "law-board real-law-board"
     },
     {
-     "h": 3804,
+     "h": 4263,
      "t": "NUOVA INIZIATIVA · SIMULAZIONE\nScriv"
     },
     {
-     "h": 2218,
+     "h": 2521,
      "t": "PARLAMENTO DELLA PARTITA · SIMULAZIO"
     }
    ],
@@ -330,35 +290,35 @@
   },
   {
    "page": "referendum",
-   "screens": 5.3,
-   "height": 4470,
+   "screens": 5.4,
+   "height": 4532,
    "open": 1,
-   "closed": 1,
+   "closed": 0,
    "blocks": [
     {
-     "h": 3773,
+     "h": 3835,
      "t": "Le tue procedure"
     },
     {
-     "h": 2339,
-     "t": "Revisione costituzionale"
+     "h": 2274,
+     "t": "Referendum abrogativo"
     },
     {
-     "h": 827,
-     "t": "Proponi una revisione della Costituz"
+     "h": 1320,
+     "t": "Chiedi un referendum abrogativo"
     }
    ],
    "empty": false
   },
   {
    "page": "elezioni",
-   "screens": 5.1,
-   "height": 4303,
+   "screens": 5.3,
+   "height": 4459,
    "open": 0,
    "closed": 0,
    "blocks": [
     {
-     "h": 3750,
+     "h": 3906,
      "t": "Prossimo voto: Elezioni politiche"
     },
     {
@@ -373,14 +333,36 @@
    "empty": false
   },
   {
+   "page": "calendario",
+   "screens": 4.9,
+   "height": 4162,
+   "open": 0,
+   "closed": 0,
+   "blocks": [
+    {
+     "h": 3609,
+     "t": "Dal 2 agosto al 8 agosto 2027"
+    },
+    {
+     "h": 1155,
+     "t": "Decisioni in agenda"
+    },
+    {
+     "h": 873,
+     "t": "Bilancio della settimana chiusa"
+    }
+   ],
+   "empty": false
+  },
+  {
    "page": "finanze",
-   "screens": 4.7,
-   "height": 3925,
+   "screens": 4.8,
+   "height": 4081,
    "open": 1,
    "closed": 8,
    "blocks": [
     {
-     "h": 9008,
+     "h": 8970,
      "t": ""
     },
     {
@@ -388,21 +370,21 @@
      "t": ""
     },
     {
-     "h": 3258,
-     "t": "46.767 € in cassa"
+     "h": 3414,
+     "t": "44.759 € in cassa"
     }
    ],
    "empty": false
   },
   {
    "page": "partito",
-   "screens": 4.3,
-   "height": 3600,
+   "screens": 4.5,
+   "height": 3756,
    "open": 0,
    "closed": 1,
    "blocks": [
     {
-     "h": 3046,
+     "h": 3202,
      "t": "Lega per Salvini Premier"
     },
     {
@@ -417,19 +399,41 @@
    "empty": false
   },
   {
+   "page": "diplomazia",
+   "screens": 4.3,
+   "height": 3602,
+   "open": 1,
+   "closed": 10,
+   "blocks": [
+    {
+     "h": 2973,
+     "t": "Il peso dell’Italia in Europa"
+    },
+    {
+     "h": 2216,
+     "t": ""
+    },
+    {
+     "h": 1340,
+     "t": "I Paesi"
+    }
+   ],
+   "empty": false
+  },
+  {
    "page": "notizie",
-   "screens": 3.9,
-   "height": 3309,
+   "screens": 4,
+   "height": 3354,
    "open": 0,
    "closed": 3,
    "blocks": [
     {
-     "h": 2255,
-     "t": "Fratelli d’Italia cambia strategia: "
+     "h": 2300,
+     "t": "Legge di bilancio 2027: opinione pub"
     },
     {
-     "h": 2255,
-     "t": "Fratelli d’Italia cambia strategia: "
+     "h": 2300,
+     "t": "Legge di bilancio 2027: opinione pub"
     },
     {
      "h": 358,
@@ -439,23 +443,23 @@
    "empty": false
   },
   {
-   "page": "calendario",
-   "screens": 3.6,
-   "height": 3020,
-   "open": 0,
-   "closed": 0,
+   "page": "persone",
+   "screens": 2.8,
+   "height": 2360,
+   "open": 1,
+   "closed": 31,
    "blocks": [
     {
-     "h": 2466,
-     "t": "Dal 2 agosto al 8 agosto 2027"
+     "h": 1663,
+     "t": "INCARICHI DEL PARTITO\nChi fa che cos"
     },
     {
-     "h": 569,
-     "t": "Decisioni in agenda"
+     "h": 929,
+     "t": "pp-overview"
     },
     {
-     "h": 561,
-     "t": "Bilancio della settimana chiusa"
+     "h": 374,
+     "t": "pp-next"
     }
    ],
    "empty": false
@@ -591,12 +595,12 @@
   {
    "page": "multiplayer",
    "screens": 1.2,
-   "height": 982,
+   "height": 1009,
    "open": 0,
    "closed": 0,
    "blocks": [
     {
-     "h": 300,
+     "h": 327,
      "t": "Serve un account"
     },
     {
@@ -613,12 +617,12 @@
   {
    "page": "compensi",
    "screens": 1.2,
-   "height": 982,
+   "height": 1009,
    "open": 0,
    "closed": 0,
    "blocks": [
     {
-     "h": 300,
+     "h": 327,
      "t": "Serve un account"
     },
     {

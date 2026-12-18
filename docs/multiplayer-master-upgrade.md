@@ -52,3 +52,80 @@ Struttura invariata (hub, riprendi, sfida un amico, partita rapida, allenamento,
 `check-multiplayer-integrity` (223 controlli: corsa annulla/accetta, scadenze, cancellazione account su tutte le tabelle, presenza e privacy, coda, rivincita, anti-farming, tornei 4/8/16, migrazione 0017) · `check-duel-balance` (200) · `check-multiplayer-push-events` (15) · `check-multiplayer-server`, `check-multiplayer-friends`, `check-multiplayer-ui`, `check-multiplayer-friends-ui` (incl. aggiornamento automatico dell’hub e presenza), `check-push-server`, `check-duel-engine`, `check-duel-career-coherence`.
 
 Limiti noti: nessun pareggio; a 20 settimane alcuni obiettivi (comunale, riforma in assemblee grandi) sono raggiunti quasi sempre in AI contro AI; nessuna prova su dispositivo fisico.
+
+---
+
+## 7. Multiplayer 2.0 (18/12/2026) — nota tecnica scritta PRIMA delle modifiche strutturali
+
+### 7.1 Problema
+Il motore di prima versione (`duel/`) tiene **un solo mondo** con due partiti: le due carriere non sono indipendenti (le azioni dell'uno cambiano i sondaggi dell'altro) e la partita avanza per **settimane comuni** (si chiude solo quando entrambi hanno consegnato il piano o scade il turno). Per «Corsa a Palazzo Chigi» (due carriere separate) e per il formato asincrono (nessuno aspetta l'altro, dati reali diversi tra tempo di gioco e settimane di gioco) serve un mondo **per giocatore**.
+
+### 7.2 Soluzione adottata: percorsi personali («tracks»)
+- Ogni partecipante ha il proprio mondo del motore in `mp_tracks(match_id, seat)` (stato, settimana, `revision`, storico delle metriche per settimana). Dentro quel mondo il partecipante è sempre il seggio interno `A`; l'altro partito è il **«campo»** (seggio `B`, IA di livello `base` – `GHOST_LEVEL`, identico per entrambi i percorsi, senza risorse nascoste: usa `redactedWorld`).
+- **Scenario comparabile.** Stesso `seed` di partita, stessa configurazione normalizzata (stesso scenario, obiettivo, durata). Corsa: stesso partito di partenza (si copia il partito del posto A su B, ciascuno tiene il proprio leader), stessi numeri iniziali, **ma eventi e dadi diversi** per percorso (`world.seed = seed|corsa|posto`, riproducibile). Partito: stesso calendario degli eventi pubblici (`world.seed = seed`), il campo indossa l'identità pubblica (nome, sigla, colore, leader) del rivale, mai le sue scelte private.
+- **Normalizzazione ranked, nessun vantaggio nascosto.** Risorse iniziali, costi, PA settimanali (6) e catalogo sono quelli del motore per entrambi; `normalizePlayer` valida il profilo; il partito esistente (`baselineId`) usa nome/sigla/colore/orientamento reali dal catalogo `DUEL_BASELINE` e viene tolto dal campo dei partiti automatici; nessun acquisto o video premiato agisce sulle partite.
+- **Il server decide.** Il client invia solo piani. Il server valida, applica la settimana con `revision` come guardia di concorrenza (`UPDATE … WHERE revision = ?`), scrive lo storico e chiude la partita. Nessuna vittoria è dichiarabile dal client.
+- **Versione e compatibilità.** `mp_matches.config.v = 2` + `game` (`corsa|partito`) + `format` (`async|live`) + `resolution` (`tracks|shared`) + `pace` (`free|lockstep|turns`). `mp_matches.mode` resta `ai|human` (non riusato). Una configurazione senza `v` è di prima versione e passa dal vecchio percorso, invariato: le partite in corso e quelle concluse non si toccano. L'allenamento contro l'IA resta di prima versione (mondo condiviso, mai classificato).
+- **Migrazione additiva `0018_multiplayer_tracks.sql`**: `mp_tracks`, `mp_season_awards`, indice sulle scadenze. Identica allo schema nel codice (verificato da test), applicabile due volte, solo TEST dopo verifica dell'id del DB.
+
+### 7.3 Formati
+| | Partito contro partito | Corsa a Palazzo Chigi |
+|---|---|---|
+| **Asincrono** | percorsi liberi, scadenza del server (24/72/168 h) | percorsi liberi, scadenza del server |
+| **Live** | mondo condiviso a turni brevi (`pace: turns`, 6 settimane, 60/90/120 s) | percorsi in «lockstep» (`pace: lockstep`, 12 settimane, il turno si chiude quando entrambi confermano o scade l'orologio) |
+
+Asincrono: i tempi reali non sono le settimane di gioco (uno può giocarne 101 e l'altro 12: è solo un principio, non una regola). Live: sessione breve e sincronizzata, presenza con heartbeat (`LIVE_PRESENCE_SECONDS = 75`), lobby che scade in `LIVE_LOBBY_MINUTES = 10`, turno automatico/forfait dopo due turni saltati (regola di prima versione conservata), nessuna chat libera, audio o video. Durata tecnica proposta e misurata in §7.5.
+
+### 7.4 Risoluzione MISTA (async e Corsa)
+1. **Obiettivo raggiunto**: vince subito il primo percorso che raggiunge davvero l'obiettivo (Corsa: Governo formato **e** fiducia ottenuta; mai per numero di seggi). L'aggiornamento è atomico (revisione del percorso + stato `running` della partita).
+2. **Scadenza** (o entrambi i percorsi conclusi): confronto alla **stessa settimana di riferimento** = la più avanzata che *entrambi* hanno giocato. Chi ha corso avanti non guadagna nulla, chi è indietro non perde per questo. Criteri, nell'ordine del motore: valore dell'obiettivo → voti (quota nazionale) → seggi → reputazione → sorteggio deterministico dal seed della partita, **pubblicato** nel risultato (`tiebreakDraw`).
+3. Le settimane giocate **non** sono mai criterio (nemmeno automatico); eccezioni dichiarate: `inattivita` (uno non ha giocato nessuna settimana: vince chi ha giocato), `annullata` (nessuno ha giocato), `forfait`, `abbandono`.
+4. Il risultato porta il **motivo specifico** (`obiettivo|punti|inattivita|annullata|forfait|abbandono`), il criterio che ha deciso, i valori di entrambi e lo storico di entrambi i percorsi.
+
+### 7.5 Verifiche di equilibrio (simulazioni in `scripts/check-mp-tracks.mjs`)
+Campo a livello `medio`: il campo vinceva troppo spesso la corsa al Governo → ridotto a `base`. Durate: il Governo in 6 settimane non è mai raggiunto (0 su 6 simulazioni), in 12 settimane solo con partiti ben impostati, in 20 quasi sempre → **Corsa ammessa solo a 12 e 20 settimane** (live: 12). Partito: tutti gli obiettivi hanno tassi di raggiungimento ragionevoli a 12/20 settimane.
+
+### 7.6 Classifiche
+- **Due classifiche**: *mondiale* (non si azzera) e *stagionale* (60 giorni: `S1`, `S2`…, epoca `2026-12-01`, stessa costante che userà il ciclo del Politicando Pass).
+- **Punteggio combinato**: rating Elo (K 24, partenza 1000 – vittorie e **qualità degli avversari**) + **attività competitiva effettiva** (3 punti per partita classificata valida, tetto 45) + **affidabilità** (−0,4 punti per ogni punto percentuale sotto il 100 % di partite portate a termine). Una vittoria ai punti pesa il 75 % di una per obiettivo. Pubblicato nelle regole (`/api/mp/ranking` → `rules`).
+- **Anti-farming**: contano solo le partite classificate valide: non amichevoli, non contro IA, non troppo brevi (`max(2, ⌈settimane/3⌉)` settimane giocate), coppia ripetuta (2 in 7 giorni), abbandoni subito senza punti; bonus di attività con tetto.
+- **Premi**: i primi 3 della stagione ricevono un **distintivo solo estetico** (nessun vantaggio in partita, nessun acquisto).
+
+### 7.7 Proposte non applicate (decisioni al proprietario)
+- Pausa/assenza: lasciate com'erano (proroga 24 h una volta per giocatore; due turni saltati → forfait se previsto). Proposta separata: pausa programmata per partite asincrone di 168 h.
+- Pareggi: catena di spareggio invariata; si propone di mostrare nel risultato anche i valori che hanno portato al sorteggio (già pubblicati).
+- Pesi della classifica: sono una **proposta** valutata a simulazione; rivedibili con dati reali dopo la prima stagione.
+
+## 8. Multiplayer 2.0: che cosa cambia per chi gioca, interfaccia, verifiche (18/12/2026)
+
+### 8.1 Differenze rispetto alla versione precedente
+| Prima | Ora |
+|---|---|
+| Un solo modo: i due partiti nello **stesso mondo**, un turno alla volta, la settimana si chiude quando entrambi confermano o scade il turno. | Due giochi: **«Partito contro partito»** e **«Corsa a Palazzo Chigi»**; due formati: **asincrono** (ognuno col proprio ritmo, il server tiene la scadenza reale) e **live** (sessione breve con orologio). Ognuno ha il **proprio percorso** (`mp_tracks`); i due si confrontano. |
+| L'attesa dell'altro scandiva il ritmo. | Nell'asincrono non si aspetta mai l'altro: l'avversario può essere offline. Il tempo reale (24 ore / 3 giorni / 7 giorni) non coincide con le settimane di gioco. |
+| Vittoria: obiettivo o scadenza. | **Risoluzione mista**: chi raggiunge per primo l'obiettivo vince subito (Corsa: Governo formato e fiducia ottenuta, non basta avere i seggi); altrimenti, alla scadenza, confronto alla stessa settimana con gli spareggi del motore. Le settimane giocate non decidono mai da sole. |
+| Partito sempre inventato. | Si può scegliere un **partito esistente** (nome, sigla, colore e orientamento dal catalogo; forza uguale per tutti: nessun vantaggio dalla forza reale) o crearne uno; **Comune di partenza** facoltativo come ambientazione (etichetta scelta dall'elenco ISTAT, caricato solo quando si cerca). |
+| Classifica trimestrale. | Classifica **mondiale** (permanente) e **stagionale** (60 giorni), punteggio combinato pubblicato, profilo competitivo (per gioco e formato, ultime partite con il motivo), titoli solo estetici ai primi tre. |
+
+### 8.2 Interfaccia (`src/ui/multiplayer-v2.js` + `src/ui/multiplayer-page.js` + `src/multiplayer.css`)
+- Ingressi rapidi invariati: **«Sfida un amico»**, **«Partita rapida»**, **«Allenamento»** (l'AI solo se scelta esplicitamente; l'allenamento resta di prima versione, mai in classifica). Nella creazione: gioco → formato → scenario/obiettivo (solo Partito) o scenario fisso (Corsa) → scadenza reale o orologio del turno → partito (esistente o nuovo) → programma e squadra. **Opzioni avanzate ripiegate** (come trovare l'avversario).
+- **Pannello «le due carriere»**: avanzamento di entrambi (percentuale verso l'obiettivo, fase del Governo, settimane giocate, ultima attività), scadenza decisa dal server o orologio del turno, avversario collegato/assente (live). Dell'avversario si vede solo l'avanzamento, mai le decisioni.
+- Pulsante **«Gioca la settimana»** (asincrono) al posto di «Blocca il turno» (live e prima versione); nessuna barra «in vantaggio» tra percorsi che non sono la stessa partita.
+- **Schermata finale curata** per ogni motivo (`obiettivo`, `punti` con il criterio decisivo e i valori, sorteggio con il seme pubblico, `inattivita`, `forfait`, `abbandono`, `annullata`): i due giocatori affiancati, grafico dell'andamento dei due percorsi, statistiche, regole di decisione, rivincita con gli stessi gioco e formato, animazioni (solo con movimento ridotto non richiesto).
+- Live: polling a 3 s (6 s altrove), orologio del turno, sala che scade dopo 10 minuti, nessuna proroga.
+- Mobile: verificato a 320/360/390/430/768/1024/1280 px (nessuno scorrimento orizzontale, nessun contenuto tagliato, nessun errore JavaScript), italiano e inglese (rilevatore indipendente).
+
+### 8.3 Proposta di durata del live
+`Partito contro partito`: 6 settimane di gioco, orologio per turno 60/90/120 s → al massimo 12 minuti di orologio. `Corsa a Palazzo Chigi`: 12 settimane (meno non bastano per formare il Governo, vedi §7.5), orologio 60/90/120 s → al massimo 24 minuti. Valori già nel codice (`LIVE_WEEKS`, `LIVE_SECONDS`), non toccano la durata delle partite asincrone né delle partite di prima versione (6/12/20).
+
+### 8.4 Notifiche push
+Gli eventi esistenti valgono anche per le carriere personali (inizio, risultato, trattative, sfide): il promemoria di scadenza è **uno solo per giocatore** per partita asincrona e non parte per chi ha già concluso il proprio percorso (`worker-push.js`, passo 6). La consegna su telefono reale **non è verificata** (nessuna credenziale FCM/APNs, nessun dispositivo).
+
+### 8.5 Verifiche eseguite (esiti reali, vedi `docs/qa/master-upgrade-2026-12.md` §6l)
+Suite nuove: `check-mp-tracks` (motore e regole), `check-mp-tracks-server` (Worker su D1 di prova), `check-mp-ranking-sim` (pesi della classifica), `check-multiplayer-v2-ui` (browser). Suite esistenti rieseguite: integrity, server, friends, friends-ui, push-events, push-client, push-server, duel-engine, duel-balance, duel-career-coherence, multiplayer-ui. Comando unico: `npm run check:multiplayer`.
+
+### 8.6 Limiti dichiarati
+- Nessuna prova con due telefoni reali né con l'avversario realmente offline per ore: i tempi reali sono simulati con l'orologio di prova.
+- Il modello elettorale della Corsa è una **semplificazione competitiva**, non la legge elettorale vigente.
+- 2 contro 2, club e spettatori **non** sono stati realizzati (esclusi dalla richiesta). I video con ricompensa restano disattivati nel Multiplayer.
+- Le traduzioni inglesi dell'area di pianificazione di una partita in corso erano assenti nella versione precedente (la scansione guardava solo le partite concluse): aggiunte ora in `src/data/i18n/en-ui-multiplayer-v2.js`.

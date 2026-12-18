@@ -299,13 +299,19 @@ export async function pushSweep(env, db, { clock } = {}) {
     for (const tie of (await db.prepare("SELECT t.match_id FROM mp_tournament_matches t JOIN mp_matches m ON m.id = t.match_id WHERE t.status = 'running' AND m.status = 'ready' AND m.created_at >= ?").bind(since).all()).results ?? []) for (const player of await humans(tie.match_id)) await q(player.user_id, 'tournament_round', { route: `multiplayer:match:${tie.match_id}`, dedupe: `tr:${tie.match_id}:${player.user_id}` });
   }
   // 6. a deadline within the next hours, for who has not confirmed
+  const tracksReady = Boolean((await db.prepare("SELECT 1 AS one FROM sqlite_master WHERE type = 'table' AND name = 'mp_tracks'").first())?.one);
   const horizon = new Date(Date.parse(at) + DEADLINE_HOURS * 3600000).toISOString();
   for (const match of (await db.prepare('SELECT id, week, deadline_at FROM mp_matches WHERE status = \'running\' AND deadline_at IS NOT NULL AND deadline_at > ? AND deadline_at <= ?').bind(at, horizon).all()).results ?? []) {
+    // Multiplayer 2.0: in a match of personal careers the deadline is the one of the whole match (asynchronous) or of the round (live); a player whose career is already over has nothing left to do and is not
+    // reminded, and an asynchronous match is reminded once per player (the "week" of such a match changes as each one plays at his own pace).
+    const tracks = tracksReady ? (await db.prepare('SELECT seat, status FROM mp_tracks WHERE match_id = ?').bind(match.id).all()).results ?? [] : [];
+    const config = tracks.length ? parse((await db.prepare('SELECT config FROM mp_matches WHERE id = ?').bind(match.id).first())?.config) : null;
     for (const player of await humans(match.id)) {
+      if (tracks.length && tracks.find(item => item.seat === player.seat)?.status !== 'running') continue;
       const turn = await db.prepare('SELECT status FROM mp_turns WHERE match_id = ? AND week = ? AND seat = ?').bind(match.id, match.week, player.seat).first();
-      if (turn?.status === 'confirmed') continue;
+      if (turn?.status === 'confirmed' && config?.pace !== 'free') continue;
       const hours = Math.max(1, Math.round((Date.parse(match.deadline_at) - Date.parse(at)) / 3600000));
-      await q(player.user_id, 'deadline', { vars: { hours }, route: `multiplayer:match:${match.id}`, dedupe: `dl:${match.id}:${match.week}:${player.user_id}` });
+      await q(player.user_id, 'deadline', { vars: { hours }, route: `multiplayer:match:${match.id}`, dedupe: config?.pace === 'free' ? `dl:${match.id}:${player.user_id}` : `dl:${match.id}:${match.week}:${player.user_id}` });
     }
   }
   return { queued };

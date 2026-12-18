@@ -39,7 +39,12 @@ export async function withBrowser(callback, { root = fileURLToPath(new URL('../.
     const evaluate = async expression => { const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text); return result.result.value; };
     const viewport = (width, height, mobile = width < 800) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
     const base = `http://127.0.0.1:${port}/`;
-    const goto = async (path = '') => { await send('Page.navigate', { url: base + path }); await pause(300); };
+    // The heavy engines of a career arrive lazily (core/late-engines.js): main.js waits for them before it mounts a career, but a test that talks to the store straight away (createCareer, advanceTurn…) would race the load, so the
+    // page is given the same wait after every navigation (the same module instance the page uses: same version in the address).
+    const goto = async (path = '') => {
+      await send('Page.navigate', { url: base + path }); await pause(300);
+      await evaluate(`(async () => { const tag = document.querySelector('script[type=module][src*="main.js"]'); const stamp = tag?.src.split('v=')[1]; if (!stamp) return false; const { ensureEngines } = await import('/src/core/late-engines.js?v=' + stamp); await ensureEngines(); return true; })()`).catch(() => {});
+    };
     const screenshot = async file => { const shot = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(file, Buffer.from(shot.data, 'base64')); };
     await send('Page.enable');
     await send('Runtime.enable');
@@ -64,6 +69,7 @@ export async function createCareerInPage({ evaluate, version }, { party = 'party
   await evaluate(`(async () => {
     ${onboarding ? `if (!localStorage.getItem('politicando.settings.v1')) localStorage.setItem('politicando.settings.v1', JSON.stringify({ language: 'it' })); localStorage.setItem('politicando.onboarding.v1', JSON.stringify({ account: true, tour: 'done', localStart: true }));` : ''}
     const { store } = await import('/src/core/store.js?v=${version}');
+    await (await import('/src/core/late-engines.js?v=${version}')).ensureEngines();
     const real = await import('/src/data/repositories/real-data.js?v=${version}');
     await real.loadRealDatabase();
     await real.loadRealCollections(['parties', 'politicalMovements', 'parliamentaryGroups']);

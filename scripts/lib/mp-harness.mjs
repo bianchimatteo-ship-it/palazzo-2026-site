@@ -35,7 +35,7 @@ export function createHarness({ start = '2027-01-10T08:00:00.000Z', enabled = tr
     let data = null; try { data = JSON.parse(text); } catch { /* not json */ }
     return { status: response.status, data, text };
   }
-  return { db, env, call, addUsers, advanceHours: hours => { time += hours * 3600000; }, now: () => new Date(time).toISOString() };
+  return { db, env, call, addUsers, advanceHours: hours => { time += hours * 3600000; }, advanceSeconds: seconds => { time += seconds * 1000; }, now: () => new Date(time).toISOString() };
 }
 export const samplePlayer = (name = 'Partito Uno', extra = {}) => ({ party: { name, abbr: `${name[0]}${name.split(' ').pop().slice(0, 2)}`.toUpperCase(), color: '#2e6b3a' }, leader: { firstName: 'Anna', lastName: 'Rossi', gender: 'donna', avatar: { skin: 2 } }, profile: 'organizzatore', priorities: ['sanita', 'lavoro', 'scuola'], staff: ['portavoce', 'tesoriere'], lean: 0, ...extra });
 export const sampleConfig = (extra = {}) => ({ scenario: 'comunale', objective: 'vincere-elezioni', mode: 'deadline', weeks: 6, turnHours: 24, timeout: 'forfeit', ...extra });

@@ -92,5 +92,23 @@ let matchId = null;
   is(re.status === 201 || (re.status === 409 && re.data?.code === 'not-finished'), 'la rivincita su una partita abbandonata o conclusa risponde in modo definito');
   await pushSweep(h.env, h.db, { clock }); }
 
+// ---- Multiplayer 2.0: matches of personal careers (asynchronous): start and end notices, one deadline reminder per player, nothing for a career that is over ----
+{ const cfg2 = { game: 'partito', format: 'async', scenario: 'nazionale', objective: 'vincere-elezioni', weeks: 6, asyncHours: 24 };
+  const made = await h.call('anna', 'POST', '/api/mp/matches', { mode: 'human', visibility: 'private', config: cfg2, player: samplePlayer('Partito Carriera Anna') });
+  const joined = await h.call('bruno', 'POST', '/api/mp/join', { code: made.data.code, player: samplePlayer('Partito Carriera Bruno', { profile: 'comunicatore' }) });
+  const id = joined.data.id; await h.call('anna', 'POST', `/api/mp/matches/${id}/confirm-start`, {}); await h.call('bruno', 'POST', `/api/mp/matches/${id}/confirm-start`, {});
+  await pushSweep(h.env, h.db, { clock }); await pushSweep(h.env, h.db, { clock });
+  is(outbox(`st:${id}:%`).length === 2, 'carriere personali: all’inizio una notifica per giocatore, senza duplicati');
+  is(rows("SELECT * FROM push_outbox WHERE dedupe_key LIKE ?", `dl:${id}:%`).length === 0, 'carriere personali: nessun promemoria di scadenza a 24 ore dalla fine');
+  h.advanceHours(19); await pushSweep(h.env, h.db, { clock });
+  is(outbox(`dl:${id}:%`).length === 2, 'carriere personali: un promemoria di scadenza a testa quando mancano meno di 6 ore');
+  const week = await h.call('anna', 'GET', `/api/mp/matches/${id}`);
+  h.advanceHours(1); await h.call('anna', 'POST', `/api/mp/matches/${id}/turn/confirm`, { week: week.data.match.week, decisions: { activities: [] } }); await pushSweep(h.env, h.db, { clock }); await pushSweep(h.env, h.db, { clock });
+  is(outbox(`dl:${id}:%`).length === 2, 'carriere personali: giocare una settimana non genera promemoria duplicati (una sola notifica a giocatore per partita)');
+  await h.call('bruno', 'POST', `/api/mp/matches/${id}/abandon`, {}); await pushSweep(h.env, h.db, { clock }); await pushSweep(h.env, h.db, { clock });
+  const ends = outbox(`end:${id}:%`);
+  is(ends.length === 2 && ends.some(item => item.user_id === 'u-anna') && ends.some(item => item.user_id === 'u-bruno'), 'carriere personali: a fine partita una notifica di risultato a ciascuno, una sola');
+  is(ends.every(item => item.category === ends[0].category) && ends[0].category === 'match_result', `carriere personali: il risultato usa la categoria dei risultati (${ends[0]?.category})`); }
+
 console.log(`\nMultiplayer, notifiche push dagli eventi sociali: ${failures.length ? `${failures.length} controlli falliti su ${count}.` : `${count} controlli superati.`}`);
 if (failures.length) process.exit(1);

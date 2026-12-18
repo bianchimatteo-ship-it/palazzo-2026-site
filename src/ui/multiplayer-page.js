@@ -1,12 +1,13 @@
 // MULTIPLAYER — «Partito contro partito». One element, <politicando-multiplayer>, that lives in the main menu and in the Carriera section. It keeps its own state (module level), talks to the Worker through
 // core/mp-client.js and draws only what the server tells it: the browser never computes a result, a share or a seat. Plans are private until the player locks the turn.
-import { mpCall, mpAvailable, mpSignedIn } from '../core/mp-client.js?v=20261217-10';
-import { avatarSvg } from './avatar-svg.js?v=20261217-10';
-import { randomAvatar } from '../core/avatar.js?v=20261217-10';
-import { esc, euro, num, sectionHero, kpi, badge, empty } from './sections-kit.js?v=20261217-10';
-import { localeOf } from '../core/i18n.js?v=20261217-10';
-import { glyph } from './visuals.js?v=20261217-10';
-import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261217-10';
+import { mpCall, mpAvailable, mpSignedIn } from '../core/mp-client.js?v=20261218-2';
+import { avatarSvg } from './avatar-svg.js?v=20261218-2';
+import { randomAvatar } from '../core/avatar.js?v=20261218-2';
+import { esc, euro, num, sectionHero, kpi, badge, empty } from './sections-kit.js?v=20261218-2';
+import { localeOf } from '../core/i18n.js?v=20261218-2';
+import { glyph } from './visuals.js?v=20261218-2';
+import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261218-2';
+import * as v2 from './multiplayer-v2.js?v=20261218-2';
 
 const STAT = { consensus: 'Consenso', popularity: 'Popolarità', reputation: 'Reputazione', notoriety: 'Notorietà', influence: 'Influenza', experience: 'Esperienza' };
 const CATEGORY = { territorio: 'Territorio', media: 'Media', partito: 'Partito', relazioni: 'Relazioni', risorse: 'Risorse', elezioni: 'Preparazione elettorale', parlamento: 'Istituzioni' };
@@ -17,13 +18,14 @@ const DEAL_STATUS = { proposta: 'In attesa', accettata: 'In vigore', rifiutata: 
 const S = {
   view: 'home', rules: null, matches: [], open: [], match: null, tab: 'turno', busy: '', error: '', notice: '', plan: null, planKey: '', planErrors: [], saved: '',
   form: null, joinCode: '', waitSince: {}, waitChoice: {}, listAt: 0, deal: { type: 'alleanza', weeks: 4, give: [], take: [], reform: '', payment: 0 }, expanded: {}, chart: { mode: 'share' }, dealFilter: 'tutte',
-  friends: null, fsearch: { q: '', users: [], hint: '' }, profiles: {}, challengeId: null,
+  rkScope: 'season', placeHits: [], friends: null, fsearch: { q: '', users: [], hint: '' }, profiles: {}, challengeId: null,
   hub: null, queue: null, stats: null, ranking: null, tournaments: null, tournament: null, settings: null, blocks: [], activity: [], quick: [], rematch: null, beatAt: 0, pollAt: 0, tform: { size: 4, name: '' }
 };
-let hosts = new Set(), timer = null, tick = null, saveTimer = null, loading = null;
+let hosts = new Set(), timer = null, tick = null, saveTimer = null, loading = null, placeTimer = null;
 
 const newForm = () => ({
   scenario: 'comunale', objective: 'vincere-elezioni', mode: 'deadline', weeks: 6, turnHours: 24, timeout: 'forfeit', reform: 'sanita-territoriale', opponent: 'ai', aiLevel: 'medio', waitSeconds: 45,
+  game: 'partito', format: 'async', asyncHours: 72, liveSeconds: 90, existing: '', partyMode: 'new', place: null, placeQuery: '',
   party: { name: '', abbr: '', color: '#2e6b3a' }, leader: { firstName: '', lastName: '', gender: 'donna', avatar: randomAvatar(Math.random, { gender: 'femminile' }) }, profile: 'organizzatore', priorities: ['lavoro', 'sanita', 'economia'], staff: ['portavoce', 'tesoriere'], lean: 0
 });
 S.form = newForm();
@@ -130,7 +132,7 @@ function hubView() {
     const text = m.status === 'running' ? `Settimana ${m.week}/${m.config.weeks}` : STATUS[m.status];
     const result = m.status === 'finished' ? (m.winner === m.seat ? 'Vittoria' : 'Sconfitta') : '';
     const side = (p, you) => `<div class="mp-vs-side${you ? ' you' : ''}"><span class="mp-vs-badge" aria-hidden="true">${esc(String(p?.abbr ?? p?.party ?? p?.name ?? '?').slice(0, 3).toUpperCase())}</span><strong>${esc(p?.party ?? p?.name ?? 'In attesa…')}</strong><small>${esc(p?.leader ?? p?.name ?? (you ? 'Tu' : 'avversario'))}</small></div>`;
-    return `<article class="mp-match mp-versus" data-status="${esc(m.status)}">${side(me, true)}<div class="mp-vs-mid"><b>VS</b><span class="mp-status s-${esc(m.status)}">${esc(result || text)}</span></div>${side(rival, false)}<div class="mp-vs-info"><small>${esc(S.rules.scenarios.find(x => x.id === m.config.scenario)?.label ?? m.config.scenario)} · ${esc(S.rules.objectives.find(x => x.id === m.config.objective)?.label ?? '')} · ${m.mode === 'ai' ? 'contro l’AI' : 'tra giocatori'}${result ? '' : ` · ${esc(text)}`}</small><button class="${m.status === 'finished' ? 'secondary-button' : 'primary-button'}" data-mp-open="${esc(m.id)}">${m.status === 'finished' ? 'Risultato' : m.status === 'running' ? 'Riprendi' : 'Apri'}</button></div></article>`;
+    return `<article class="mp-match mp-versus" data-status="${esc(m.status)}">${side(me, true)}<div class="mp-vs-mid"><b>VS</b><span class="mp-status s-${esc(m.status)}">${esc(result || text)}</span></div>${side(rival, false)}<div class="mp-vs-info"><small>${m.config.game ? `${esc(v2.modeLine(m.config, S.rules))} · ${m.config.weeks} settimane` : `${esc(S.rules.scenarios.find(x => x.id === m.config.scenario)?.label ?? m.config.scenario)} · ${esc(S.rules.objectives.find(x => x.id === m.config.objective)?.label ?? '')}`} · ${m.mode === 'ai' ? 'contro l’AI' : 'tra giocatori'}${result ? '' : ` · ${esc(text)}`}</small><button class="${m.status === 'finished' ? 'secondary-button' : 'primary-button'}" data-mp-open="${esc(m.id)}">${m.status === 'finished' ? 'Risultato' : m.status === 'running' ? 'Riprendi' : 'Apri'}</button></div></article>`;
   };
   const matchCard = versus;
   const toConfirm = live.filter(m => m.status === 'ready');
@@ -138,7 +140,7 @@ function hubView() {
   const resume = live.find(m => m.status === 'running') ?? live[0];
   const resumeBox = resume ? `<section class="mp-resume" aria-label="Ripresa rapida"><div><span class="section-kicker">RIPRESA RAPIDA</span><strong>${esc(resume.players.find(p => p.seat === resume.seat)?.party ?? 'Il tuo partito')} vs ${esc(resume.players.find(p => p.seat !== resume.seat)?.party ?? 'in attesa…')}</strong><small>${resume.status === 'running' ? `Settimana ${resume.week}/${resume.config.weeks}` : STATUS[resume.status]}</small></div><button class="primary-button" data-mp-open="${esc(resume.id)}">Torna alla partita</button></section>` : '';
   const f = S.friends, inbox = (f?.incoming?.length ?? 0) + (f?.challenges?.incoming?.length ?? 0);
-  const challengeCards = (f?.challenges?.incoming ?? []).map(c => `<article class="mp-invite-card" data-mp-challenge="${esc(c.id)}"><div><strong>${esc(c.from)} ti sfida</strong><small>${esc(scenarioLabel(c.config.scenario))} · ${c.config.weeks} settimane · scade ${esc(countdown(c.expires))}</small></div><div class="mp-actions"><button class="primary-button" data-mp-ch-accept="${esc(c.id)}">Accetta</button><button class="secondary-button" data-mp-ch-decline="${esc(c.id)}">Rifiuta</button></div></article>`).join('');
+  const challengeCards = (f?.challenges?.incoming ?? []).map(c => `<article class="mp-invite-card" data-mp-challenge="${esc(c.id)}"><div><strong>${esc(c.from)} ti sfida</strong><small>${esc(c.config.game ? v2.modeLine(c.config, S.rules) : scenarioLabel(c.config.scenario))} · ${c.config.weeks} settimane · scade ${esc(countdown(c.expires))}</small></div><div class="mp-actions"><button class="primary-button" data-mp-ch-accept="${esc(c.id)}">Accetta</button><button class="secondary-button" data-mp-ch-decline="${esc(c.id)}">Rifiuta</button></div></article>`).join('');
   const requestCards = (f?.incoming ?? []).map(r => `<article class="mp-invite-card"><div><strong>${esc(r.username)}</strong><small>vuole aggiungerti agli amici</small></div><div class="mp-actions"><button class="primary-button" data-mp-fr-accept="${esc(r.username)}">Accetta</button><button class="secondary-button" data-mp-fr-decline="${esc(r.username)}">Rifiuta</button></div></article>`).join('');
   const inboxBox = inbox ? `<section class="sx-card mp-card mp-inbox" aria-label="Richieste ricevute"><span class="section-kicker">POSTA · ${inbox} ${inbox === 1 ? 'RICHIESTA' : 'RICHIESTE'}</span>${challengeCards}${requestCards}</section>` : '';
   const sentChallenges = (f?.challenges?.outgoing ?? []).map(c => `<article class="mp-invite-card"><div><strong>Sfida inviata a ${esc(c.to)}</strong><small>in attesa di risposta · scade ${esc(countdown(c.expires))}</small></div><div class="mp-actions"><button class="secondary-button" data-mp-open="${esc(c.matchId)}">Apri la lobby</button><button class="ghost-button" data-mp-ch-cancel="${esc(c.id)}">Annulla</button></div></article>`).join('');
@@ -146,7 +148,7 @@ function hubView() {
   const c = S.hub;
   const counters = c ? `<ul class="mp-counters" aria-label="Novità">${[[c.turnsToPlay, 'turni da giocare'], [c.friendRequests + c.challenges, 'richieste e sfide'], [c.tournamentInvites, 'inviti a tornei']].filter(x => x[0] > 0).map(x => `<li><b>${x[0]}</b> ${x[1]}</li>`).join('')}${c.online > 1 ? `<li class="live"><i aria-hidden="true"></i><b>${c.online}</b> online ora</li>` : ''}${c.searching > 0 ? `<li class="live"><b>${c.searching}</b> in cerca di una partita</li>` : ''}</ul>` : '';
   const more = `<div class="mp-links" role="group" aria-label="Altre sezioni"><button class="secondary-button" data-mp-view="stats">Statistiche e classifica</button><button class="secondary-button" data-mp-view="tournaments">Tornei${c?.tournamentInvites ? ` (${c.tournamentInvites})` : ''}</button><button class="secondary-button" data-mp-view="settings">Privacy e blocchi</button></div>`;
-  return `${resumeBox}${inboxBox}${sectionHero({ kicker: 'MULTIPLAYER · PARTITO CONTRO PARTITO', title: 'Due partiti, un solo traguardo', lead: 'Partite asincrone da 6, 12 o 20 settimane di gioco: ogni turno ha una scadenza reale (da 1 ora a 7 giorni), le decisioni restano private e il server risolve le due mosse insieme. Non è una partita in diretta: puoi giocare quando vuoi, entro la scadenza.', icon: 'users', actions: '' })}
+  return `${resumeBox}${inboxBox}${sectionHero({ kicker: 'MULTIPLAYER · PARTITO CONTRO PARTITO', title: 'Due partiti, un solo traguardo', lead: 'Due modi di giocare: «Partito contro partito» e «Corsa a Palazzo Chigi». In formato asincrono ognuno avanza quando vuole entro la scadenza della partita, anche se l’altro è offline; in formato live si gioca una sessione breve insieme. Il tempo reale non coincide con le settimane di gioco: le decisioni restano private e il server controlla tutto.', icon: 'users', actions: '' })}
   ${counters}${modes}${more}${sentChallenges ? `<section class="sx-card mp-card"><span class="section-kicker">SFIDE INVIATE</span>${sentChallenges}</section>` : ''}
   <details class="sx-card mp-card mp-more-options" data-mp-fold="hub-more"${S.joinCode || S.expanded['hub-more'] ? ' open' : ''}><summary><span class="section-kicker">ALTRE OPZIONI</span><strong>Codice d’invito, partite aperte, partita privata</strong></summary>
   <div class="mp-grid">
@@ -188,6 +190,7 @@ function setupView() {
   const ai = f.opponent === 'ai' ? `<div class="mp-field"><span>Livello dell’AI</span>${choice('aiLevel', rules.aiLevels, f.aiLevel, l => `<strong>${esc(l.label)}</strong><small>${esc(l.detail)}</small>`)}<small class="mp-note">I livelli cambiano la qualità delle decisioni, mai le risorse: l’AI ha gli stessi mezzi tuoi.</small></div>` : '';
   const wait = f.opponent === 'queue' ? `<label class="mp-field"><span>Quanto aspettare prima di valutare l’AI</span><select data-mp-field="waitSeconds">${[15, 45, 90, 180].map(v => `<option value="${v}"${f.waitSeconds === v ? ' selected' : ''}>${v} secondi</option>`).join('')}</select><small class="mp-note">Passato il tempo sceglierai tu: continuare ad aspettare o sfidare l’AI. Nessuna sostituzione automatica.</small></label>` : '';
   const joining = f.opponent === 'join' || f.opponent === 'tjoin';
+  const v2on = !joining && ['queue', 'friend', 'human', 'open'].includes(f.opponent);   // the matches between two people have game and format; the training and the tournaments keep the first version
   const head = joining ? '' : `${fold('s-opp', '1 · Avversario', opponent + ai + wait, { open: true })}
   ${fold('s-scen', '2 · Scenario', choice('scenario', rules.scenarios, f.scenario, s => `<strong>${esc(s.label)}</strong><small>${esc(s.detail)}</small>`) + `<p class="mp-note">${scenario.seats} seggi · ${scenario.territories.length} ${esc(scenario.unit)} · soglia ${scenario.threshold}%${scenario.bonus ? ` · premio di maggioranza ${Math.round(scenario.bonus * 100)}%` : ''}</p><p class="mp-note"><b>Modello semplificato.</b> Gli scenari sono modelli competitivi pensati per il gioco: non riproducono la legge elettorale italiana vigente né i suoi dettagli (collegi, coalizioni, ballottaggi); il premio di maggioranza, dove c’è, è un modello astratto. Servono a rendere confrontabili due partiti con gli stessi mezzi.</p>`, { open: true })}
   ${fold('s-obj', '3 · Obiettivo e modalità', choice('objective', objectives, f.objective, o => `<strong>${esc(o.label)}</strong><small>${esc(o.detail)}</small>`) + `<p class="mp-note">${esc(HINTS[f.objective] ?? '')}</p>` + (f.objective === 'riforma' ? `<label class="mp-field"><span>Riforma</span><select data-mp-field="reform">${rules.reforms.map(r => `<option value="${r.id}"${f.reform === r.id ? ' selected' : ''}>${esc(r.label)}</option>`).join('')}</select></label>` : '') + choice('mode', rules.modes, f.mode, m => `<strong>${esc(m.label)}</strong><small>${esc(m.detail)}</small>`), { open: true })}
@@ -195,8 +198,8 @@ function setupView() {
   const legacy = `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Multiplayer</button></div>
   ${sectionHero({ kicker: 'NUOVA SFIDA', title: joining ? 'Entra nella sfida' : f.opponent === 'ai' ? 'Sfida l’intelligenza artificiale' : f.opponent === 'queue' ? 'Cerca un avversario' : f.opponent === 'open' ? 'Apri una partita' : f.opponent === 'tournament' ? 'Crea un torneo' : f.opponent === 'tjoin' ? 'Iscriviti al torneo' : f.opponent === 'friend' ? `Sfida ${S.challengeTo}` : 'Crea una partita privata', lead: joining ? 'Crea il tuo partito: le regole sono quelle scelte da chi ti ha invitato, le vedrai prima di cominciare.' : 'Scegli lo scenario, l’obiettivo e le regole. Poi crea il tuo partito: l’avversario si troverà nelle tue stesse condizioni.', icon: 'flag' })}
   ${head}
-  ${fold('s-party', '5 · Il tuo partito e il tuo politico', `<div class="mp-two"><label class="mp-field"><span>Nome del partito</span><input data-mp-field="party.name" maxlength="40" value="${esc(f.party.name)}" placeholder="Es. Patto Civico" /></label><label class="mp-field"><span>Sigla</span><input data-mp-field="party.abbr" maxlength="6" value="${esc(f.party.abbr)}" placeholder="PC" /></label><label class="mp-field"><span>Colore</span><input type="color" data-mp-field="party.color" value="${esc(f.party.color)}" /></label></div><div class="mp-two"><label class="mp-field"><span>Nome del leader</span><input data-mp-field="leader.firstName" maxlength="24" value="${esc(f.leader.firstName)}" /></label><label class="mp-field"><span>Cognome</span><input data-mp-field="leader.lastName" maxlength="24" value="${esc(f.leader.lastName)}" /></label><label class="mp-field"><span>Genere</span><select data-mp-field="leader.gender"><option value="donna"${f.leader.gender === 'donna' ? ' selected' : ''}>Donna</option><option value="uomo"${f.leader.gender === 'uomo' ? ' selected' : ''}>Uomo</option></select></label></div><div class="mp-avatar-pick">${avatarSvg(f.leader.avatar, { size: 84, label: 'Il tuo politico', focus: true, crop: '12 34 96 90' })}<button type="button" class="secondary-button" data-mp-avatar>Genera un altro volto</button></div>`, { open: true })}
-  ${fold('s-prog', '6 · Programma e squadra', `<div class="mp-field"><span>Tre priorità del programma (${f.priorities.length}/3)</span><div class="mp-chips">${themeButtons}</div></div><div class="mp-field"><span>Profilo del leader</span>${choice('profile', rules.profiles, f.profile, p => `<strong>${esc(p.label)}</strong><small>${esc(p.detail)}</small>`)}</div><div class="mp-field"><span>Due collaboratori iniziali (${f.staff.length}/${rules.staffFree})</span><div class="mp-chips">${staffButtons}</div></div><label class="mp-field"><span>Posizione politica: ${f.lean < -0.3 ? 'sinistra' : f.lean > 0.3 ? 'destra' : 'centro'} (${num(f.lean, 1)})</span><input type="range" min="-1" max="1" step="0.1" value="${f.lean}" data-mp-field="lean" /></label><p class="mp-note">Conta nelle trattative con i partiti già presenti e nelle alleanze di governo.</p>`)}
+  ${fold('s-party', '5 · Il tuo partito e il tuo politico', `${f.game === 'corsa' && v2on ? '<p class="mp-note">Nella Corsa a Palazzo Chigi si parte dal partito di chi crea la partita: chi accetta l’invito sceglie soltanto il proprio leader.</p>' : ''}${joining ? '<p class="mp-note">Se la partita è la Corsa a Palazzo Chigi si usa il partito di chi ti ha invitato: per te conta solo il leader.</p>' : ''}${v2.partyChoice(f, rules)}${f.existing ? '' : `<div class="mp-two"><label class="mp-field"><span>Nome del partito</span><input data-mp-field="party.name" maxlength="40" value="${esc(f.party.name)}" placeholder="Es. Patto Civico" /></label><label class="mp-field"><span>Sigla</span><input data-mp-field="party.abbr" maxlength="6" value="${esc(f.party.abbr)}" placeholder="PC" /></label><label class="mp-field"><span>Colore</span><input type="color" data-mp-field="party.color" value="${esc(f.party.color)}" /></label></div>`}<div class="mp-two"><label class="mp-field"><span>Nome del leader</span><input data-mp-field="leader.firstName" maxlength="24" value="${esc(f.leader.firstName)}" /></label><label class="mp-field"><span>Cognome</span><input data-mp-field="leader.lastName" maxlength="24" value="${esc(f.leader.lastName)}" /></label><label class="mp-field"><span>Genere</span><select data-mp-field="leader.gender"><option value="donna"${f.leader.gender === 'donna' ? ' selected' : ''}>Donna</option><option value="uomo"${f.leader.gender === 'uomo' ? ' selected' : ''}>Uomo</option></select></label></div><div class="mp-avatar-pick">${avatarSvg(f.leader.avatar, { size: 84, label: 'Il tuo politico', focus: true, crop: '12 34 96 90' })}<button type="button" class="secondary-button" data-mp-avatar>Genera un altro volto</button></div>`, { open: true })}
+  ${fold('s-prog', '6 · Programma e squadra', `<div class="mp-field"><span>Tre priorità del programma (${f.priorities.length}/3)</span><div class="mp-chips">${themeButtons}</div></div><div class="mp-field"><span>Profilo del leader</span>${choice('profile', rules.profiles, f.profile, p => `<strong>${esc(p.label)}</strong><small>${esc(p.detail)}</small>`)}</div><div class="mp-field"><span>Due collaboratori iniziali (${f.staff.length}/${rules.staffFree})</span><div class="mp-chips">${staffButtons}</div></div>${f.existing ? '<p class="mp-note">L’orientamento politico è quello del partito scelto. Ogni partito parte alla pari: nessuno ha vantaggi per la forza che ha nella realtà.</p>' : `<label class="mp-field"><span>Posizione politica: ${f.lean < -0.3 ? 'sinistra' : f.lean > 0.3 ? 'destra' : 'centro'} (${num(f.lean, 1)})</span><input type="range" min="-1" max="1" step="0.1" value="${f.lean}" data-mp-field="lean" /></label><p class="mp-note">Conta nelle trattative con i partiti già presenti e nelle alleanze di governo.</p>`}`)}
   <div class="mp-dock"><p class="mp-note">${esc(S.error)}</p><button class="primary-button" data-mp-create${S.busy ? ' disabled' : ''}>${S.busy === 'create' ? 'Creazione…' : joining ? 'Entra nella partita' : f.opponent === 'ai' ? 'Crea e sfida l’AI' : 'Crea la partita'}</button></div>`;
 
   void legacy;
@@ -205,14 +208,19 @@ function setupView() {
     const at = id => steps.findIndex(x => x[0] === id);
     const [o, sc, ob, ti] = ['s-opp', 's-scen', 's-obj', 's-time'].map(id => steps[at(id)]);
     const advanced = `<details class="mp-advanced" data-mp-fold="adv-setup"${S.expanded['adv-setup'] ? ' open' : ''}><summary><strong>Opzioni avanzate</strong><small>avversario, durata (${f.weeks} settimane), tempo per turno (${turnLabel(f.turnHours)}), se il turno non viene confermato</small></summary><div class="mp-adv-body"><h4>Avversario</h4>${o[2]}<h4>Durata e tempi</h4>${ti[2]}</div></details>`;
-    const merged = ['s-match', 'Partita', `${sc[2]}<h4>Obiettivo e modalità</h4>${ob[2]}${advanced}`];
+    const objectivesHtml = choice('objective', objectives, f.objective, o => `<strong>${esc(o.label)}</strong><small>${esc(o.detail)}</small>`) + `<p class="mp-note">${esc(HINTS[f.objective] ?? '')}</p>` + (f.objective === 'riforma' ? `<label class="mp-field"><span>Riforma</span><select data-mp-field="reform">${rules.reforms.map(r => `<option value="${r.id}"${f.reform === r.id ? ' selected' : ''}>${esc(r.label)}</option>`).join('')}</select></label>` : '');
+    const humanOpponent = f.opponent === 'friend' ? o[2] : `<div class="mp-choices">${[['queue', 'Partita rapida', 'Ti abbina a un altro giocatore con le stesse regole: partita competitiva.'], ['human', 'Partita privata', 'Invita un amico con un codice: amichevole, senza classifica.'], ['open', 'Partita aperta', 'Visibile agli altri giocatori nella lista: competitiva.']].map(([id, label, detail]) => `<button type="button" class="mp-choice${f.opponent === id ? ' active' : ''}" data-mp-set="opponent" data-value="${id}"><strong>${label}</strong><small>${detail}</small></button>`).join('')}</div>${wait}`;
+    const advancedV2 = `<details class="mp-advanced" data-mp-fold="adv-setup"${S.expanded['adv-setup'] ? ' open' : ''}><summary><strong>Opzioni avanzate</strong><small>come trovare l’avversario${f.opponent === 'queue' ? `, attesa prima di valutare l’AI (${f.waitSeconds} s)` : ''}</small></summary><div class="mp-adv-body"><h4>Avversario</h4>${humanOpponent}</div></details>`;
+    const corsaNote = `<p class="mp-note"><b>Scenario fisso.</b> La Corsa a Palazzo Chigi si gioca sullo scenario nazionale con l’obiettivo «Governo»: elezioni, consultazioni, incarico, programma, ministri e voto di fiducia. I seggi da soli non bastano. Il modello elettorale è una semplificazione competitiva, non la legge elettorale vigente.</p>`;
+    const partitoBody = `<h4>Scenario</h4>${sc[2]}<h4>Obiettivo</h4>${objectivesHtml}${v2.placeBlock(f, S.placeHits, f.scenario)}`;
+    const merged = v2on ? ['s-match', 'Partita', `${v2.gameFormatBlock(f, rules)}${f.game === 'corsa' ? corsaNote : partitoBody}${advancedV2}`] : ['s-match', 'Partita', `${sc[2]}<h4>Obiettivo e modalità</h4>${ob[2]}${advanced}`];
     const keep = steps.filter(x => !['s-opp', 's-scen', 's-obj', 's-time'].includes(x[0]));
     steps.length = 0; steps.push(merged, ...keep);
   }
   // the guided procedure: one step at a time, progress and the summary of the choices always visible; the AI challenge can start from the party step
   const last = steps.length - 1; const step = Math.max(0, Math.min(S.step ?? 0, last));
   const partyAt = steps.findIndex(item => item[0] === 's-party');
-  const summary = [['Avversario', joining ? 'Invito ricevuto' : ({ ai: 'Intelligenza artificiale', human: 'Un amico (codice)', queue: 'Partita rapida (abbinamento)', open: 'Partita aperta', friend: `Amico: ${S.challengeTo}`, tournament: 'Torneo', tjoin: 'Torneo (iscrizione)' }[f.opponent])], ['Scenario', scenario?.label], ['Obiettivo', objectives.find(o => o.id === f.objective)?.label], ['Durata', `${f.weeks} settimane`], ['Il tuo partito', f.party.name || '—'], ['Priorità', f.priorities.length ? f.priorities.map(id => rules.themes[id]).join(', ') : '—']].filter(row => !(joining && ['Scenario', 'Obiettivo', 'Durata'].includes(row[0])));
+  const summary = [...(v2on ? [['Partita', rules.v2.games.find(g => g.id === f.game)?.label], ['Formato', rules.v2.formats.find(x => x.id === f.format)?.label]] : []), ['Avversario', joining ? 'Invito ricevuto' : ({ ai: 'Intelligenza artificiale', human: 'Un amico (codice)', queue: 'Partita rapida (abbinamento)', open: 'Partita aperta', friend: `Amico: ${S.challengeTo}`, tournament: 'Torneo', tjoin: 'Torneo (iscrizione)' }[f.opponent])], ['Scenario', v2on && f.game === 'corsa' ? 'Nazionale' : scenario?.label], ['Obiettivo', v2on && f.game === 'corsa' ? 'Governo' : objectives.find(o => o.id === f.objective)?.label], ['Durata', v2on && f.format === 'live' ? `${rules.v2.liveWeeks[f.game]} settimane (live)` : `${f.weeks} settimane`], ...(v2on && f.place ? [['Comune', f.place.name]] : []), ['Il tuo partito', f.existing ? (rules.v2.baseline.find(x => x.id === f.existing)?.name ?? '—') : (f.party.name || '—')], ['Priorità', f.priorities.length ? f.priorities.map(id => rules.themes[id]).join(', ') : '—']].filter(row => !(joining && ['Scenario', 'Obiettivo', 'Durata'].includes(row[0])));
   const stepper = `<ol class="mp-stepper" aria-label="Avanzamento">${steps.map((item, i) => `<li class="${i === step ? 'current' : i < step ? 'done' : ''}"><button type="button" data-mp-step="${i}" aria-current="${i === step}"><b>${i + 1}</b><span>${esc(item[1])}</span></button></li>`).join('')}</ol><div class="mp-progress" role="progressbar" aria-valuemin="1" aria-valuemax="${steps.length}" aria-valuenow="${step + 1}"><i style="width:${Math.round((step + 1) / steps.length * 100)}%"></i></div>`;
   const quick = f.opponent === 'ai' && partyAt > step ? `<button type="button" class="secondary-button" data-mp-step="${partyAt}">Avvio rapido: salta alla scelta del partito</button>` : '';
   const finalStep = step === last;
@@ -235,7 +243,7 @@ function queueView() {
   return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Hub Multiplayer</button></div>
   ${sectionHero({ kicker: 'PARTITA RAPIDA', title: 'Cerco un avversario…', lead: 'La ricerca resta attiva finché questa pagina è aperta. Quando un altro giocatore cerca le tue stesse regole, vi abbino e confermate le regole insieme.', icon: 'users' })}
   <section class="sx-card mp-card"><div class="mp-wait"><span class="mp-spinner" aria-hidden="true"></span><div><strong>In ricerca da ${waited} secondi</strong><small>${esc(fact)}</small></div></div>
-  <ul class="mp-rules"><li><b>Scenario</b> <span>${esc(scenarioLabel(cfg.scenario))}</span></li><li><b>Obiettivo</b> <span>${esc(S.rules.objectives.find(o => o.id === cfg.objective)?.label ?? '')}</span></li><li><b>Durata</b> <span>${cfg.weeks} settimane · turno di ${turnLabel(cfg.turnHours ?? 24)}</span></li><li><b>Classifica</b> <span>conta (partita competitiva)</span></li></ul>
+  <ul class="mp-rules">${cfg.game ? `<li><b>Partita</b> <span>${esc(v2.modeLine(cfg, S.rules))}</span></li>` : ''}<li><b>Scenario</b> <span>${esc(cfg.game === 'corsa' ? 'Nazionale' : scenarioLabel(cfg.scenario))}</span></li><li><b>Obiettivo</b> <span>${esc(cfg.game === 'corsa' ? 'Governo' : S.rules.objectives.find(o => o.id === cfg.objective)?.label ?? '')}</span></li><li><b>Durata</b> <span>${cfg.format === 'live' ? `${cfg.weeks} settimane · ${esc(v2.secondsLabel(cfg.liveSeconds ?? 90))} per turno` : cfg.game ? `${cfg.weeks} settimane · scadenza ${esc(v2.hoursLabel(cfg.asyncHours ?? 72))}` : `${cfg.weeks} settimane · turno di ${turnLabel(cfg.turnHours ?? 24)}`}</span></li><li><b>Classifica</b> <span>conta (partita competitiva)</span></li></ul>
   <p class="mp-note">Attesa prima di valutare l’AI: ${waits.join(' / ')} secondi, a tua scelta. L’AI non subentra mai da sola.</p>
   ${offer ? `<div class="mp-offer" role="alert"><strong>Nessun avversario trovato per ora</strong><p>Puoi continuare ad aspettare un giocatore reale oppure giocare subito contro l’AI: una partita di allenamento che non conta per la classifica.</p><div class="mp-actions"><button class="secondary-button" data-mp-queue-wait>Continua ad aspettare</button><div class="mp-ai-pick"><select data-mp-ai-level aria-label="Livello dell’AI">${S.rules.aiLevels.map(l => `<option value="${l.id}"${l.id === 'medio' ? ' selected' : ''}>${esc(l.label)}</option>`).join('')}</select><button class="primary-button" data-mp-queue-ai>Gioca contro l’AI</button></div></div></div>` : ''}
   <div class="mp-actions"><button class="ghost-button danger" data-mp-queue-cancel>Annulla la ricerca</button></div></section>`;
@@ -243,14 +251,18 @@ function queueView() {
 function statsView() {
   const st = S.stats, rk = S.ranking;
   if (!st || !rk) return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Hub Multiplayer</button></div>${empty('Carico statistiche e classifica…')}`;
-  const you = rk.you;
-  const board = rk.board.length ? `<ol class="mp-board">${rk.board.map(r => `<li class="${r.you ? 'you' : ''}"><b>${r.position}</b><span><strong>${esc(r.username)}</strong><small>${r.won} vinte · ${r.lost} perse${r.reliability != null ? ` · affidabilità ${r.reliability}%` : ''}</small></span><em>${r.rating}</em></li>`).join('')}</ol>` : empty(`La classifica stagionale si apre dopo ${rk.rules.minGames} partite competitive concluse e valide: chi non ne ha ancora, non compare.`);
+  const you = rk.you; const rules = S.rules;
+  const panels = v2.rankingPanels(st, rk, S.rkScope, rules);
   const pers = st.records.fastestWin ? `Vittoria più rapida: ${st.records.fastestWin.weeks} settimane.` : '';
   const wide = st.records.widestMargin ? ` Margine più ampio: ${num(st.records.widestMargin.gap, 1)} punti.` : '';
+  const title = rk.scope === 'world' ? 'Classifica mondiale' : `Stagione ${String(rk.season).replace(/^S/, '')}`;
+  const awards = panels.mine.length ? `<p class="mp-note"><b>I tuoi titoli:</b> ${panels.mine.map(a => `${esc(a.badge.replace('stagione-', ''))} (${esc(a.season)})`).join(', ')}. Sono solo estetici: non danno vantaggi in partita.</p>` : '';
   return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Hub Multiplayer</button></div>
-  ${sectionHero({ kicker: 'STATISTICHE E CLASSIFICA', title: `Stagione ${rk.season}`, lead: rk.rules.text, icon: 'trophy', kpis: [{ label: 'Punteggio', value: String(you.rating), note: you.position ? `posizione ${you.position}` : `ancora ${you.needed} partite per entrare` }, { label: 'Vinte / perse', value: `${st.won} / ${st.lost}`, note: `${st.completed} concluse` }, { label: 'Completamento', value: st.completion == null ? '—' : `${st.completion}%`, note: `${st.started} iniziate` }, { label: 'Affidabilità', value: you.reliability == null ? '—' : `${you.reliability}%`, note: `${st.abandons} abbandoni` }] })}
-  <section class="sx-card mp-card"><span class="section-kicker">CLASSIFICA DELLA STAGIONE</span><h3>I migliori della stagione</h3>${board}<p class="mp-note">Punteggio di partenza ${rk.rules.start}. Contano solo le partite competitive tra due persone concluse; le partite iniziate e lasciate, o giocate sempre con lo stesso avversario, non fanno punti. Niente si compra.</p></section>
-  <section class="sx-card mp-card"><span class="section-kicker">LE TUE STATISTICHE</span><h3>Record personali</h3><dl class="mp-final-stats"><div><dt>Serie di vittorie</dt><dd>${st.bestStreak}</dd></div><div><dt>Partite tra giocatori</dt><dd>${st.humanGames}</dd></div><div><dt>Partite competitive valide</dt><dd>${st.rankedGames}</dd></div></dl><p class="mp-note">${esc(pers)}${esc(wide)} ${esc(st.note)}</p>
+  ${sectionHero({ kicker: 'STATISTICHE E CLASSIFICA', title, lead: rk.rules.text, icon: 'trophy', kpis: [{ label: 'Punteggio', value: String(you.score), note: you.position ? `posizione ${you.position}` : `ancora ${you.needed} partite per entrare` }, { label: 'Vinte / perse', value: `${st.won} / ${st.lost}`, note: `${st.completed} concluse` }, { label: 'Completamento', value: st.completion == null ? '—' : `${st.completion}%`, note: `${st.started} iniziate` }, { label: 'Affidabilità', value: you.reliability == null ? '—' : `${you.reliability}%`, note: `${st.abandons} abbandoni` }] })}
+  <section class="sx-card mp-card"><span class="section-kicker">CLASSIFICA</span><h3>${rk.scope === 'world' ? 'I migliori di sempre' : 'I migliori della stagione'}</h3>${panels.tabs}${panels.board}${rk.scope === 'season' && rk.range ? `<p class="mp-note">La stagione dura ${rk.rules.seasonDays} giorni${rk.daysLeft != null ? `: ne restano ${rk.daysLeft}` : ''}. Ai primi tre del bilancio finale va un titolo estetico.</p>` : '<p class="mp-note">La classifica mondiale non si azzera mai.</p>'}${panels.awards}</section>
+  <section class="sx-card mp-card"><span class="section-kicker">COME SI CALCOLA</span><h3>Il tuo punteggio</h3>${panels.parts}<details class="mp-fold" data-mp-fold="rk-rules"><summary><strong>Criteri pubblici</strong></summary><div class="mp-fold-body">${v2.rankingRules(rk)}<p class="mp-note">Contano solo le partite competitive tra due persone concluse; le partite amichevoli e contro l’AI non contano. Chi gioca ripetutamente contro lo stesso avversario non guadagna oltre il limite. Niente si compra: nessun vantaggio acquistabile.</p></div></details></section>
+  <section class="sx-card mp-card"><span class="section-kicker">PROFILO COMPETITIVO</span><h3>Come giochi</h3>${awards}<dl class="mp-final-stats"><div><dt>Serie di vittorie</dt><dd>${st.bestStreak}</dd></div><div><dt>Partite tra giocatori</dt><dd>${st.humanGames}</dd></div><div><dt>Partite competitive valide</dt><dd>${st.rankedGames}</dd></div><div><dt>Punteggio mondiale</dt><dd>${st.world?.score ?? '—'}</dd></div></dl><p class="mp-note">${esc(pers)}${esc(wide)} ${esc(st.note)}</p>
+  <h4>Per tipo di partita</h4>${panels.byGame}${panels.recent ? `<h4>Ultime partite</h4>${panels.recent}` : ''}
   ${st.opponents.length ? `<h4>Avversari</h4><ul class="mp-list">${st.opponents.map(o => `<li><span><strong>${esc(o.username)}</strong><small>${o.won} vittorie tue · ${o.lost} sconfitte</small></span></li>`).join('')}</ul>` : ''}</section>`;
 }
 function tournamentsView() {
@@ -294,7 +306,7 @@ function rematchView() {
   const change = (name, label, options) => `<div class="mp-field"><span>${label}</span><div class="mp-choices">${options.map(([v, text]) => `<button type="button" class="mp-choice${cfg[name] === v ? ' active' : ''}" data-mp-rm="${name}" data-value="${v}"><strong>${esc(text)}</strong></button>`).join('')}</div></div>`;
   return `<div class="mp-top"><button class="ghost-button" data-mp-open="${esc(r.id)}">‹ Risultato</button></div>
   ${sectionHero({ kicker: 'RIVINCITA', title: `Sfida di nuovo ${r.to}`, lead: 'La sfida parte come invito diretto allo stesso giocatore, con le regole della partita appena conclusa. Puoi cambiarle prima di inviarla.', icon: 'flag', actions: '' })}
-  <section class="sx-card mp-card">${change('weeks', 'Durata', S.rules.durations.map(d => [d, `${d} settimane`]))}${change('turnHours', 'Tempo per turno', S.rules.turnHours.map(h => [h, turnLabel(h)]))}<ul class="mp-rules"><li><b>Scenario</b> <span>${esc(scenarioLabel(cfg.scenario))}</span></li><li><b>Obiettivo</b> <span>${esc(S.rules.objectives.find(o => o.id === cfg.objective)?.label ?? '')}</span></li></ul>
+  <section class="sx-card mp-card">${cfg.game ? `<p class="mp-note"><b>${esc(v2.modeLine(cfg, S.rules))}</b></p>${cfg.format === 'live' ? change('liveSeconds', 'Tempo per turno', S.rules.v2.liveSeconds.map(x => [x, v2.secondsLabel(x)])) : `${change('weeks', 'Durata', (cfg.game === 'corsa' ? S.rules.v2.corsaDurations : S.rules.durations).map(d => [d, `${d} settimane`]))}${change('asyncHours', 'Scadenza della partita', S.rules.v2.asyncHours.map(h => [h, v2.hoursLabel(h)]))}`}` : `${change('weeks', 'Durata', S.rules.durations.map(d => [d, `${d} settimane`]))}${change('turnHours', 'Tempo per turno', S.rules.turnHours.map(h => [h, turnLabel(h)]))}`}<ul class="mp-rules"><li><b>Scenario</b> <span>${esc(scenarioLabel(cfg.scenario))}</span></li><li><b>Obiettivo</b> <span>${esc(S.rules.objectives.find(o => o.id === cfg.objective)?.label ?? '')}</span></li></ul>
   ${r.unavailable ? `<div class="mp-offer" role="alert"><strong>${esc(r.unavailable)}</strong><p>Non è più possibile giocare la rivincita con questo giocatore: puoi creare una nuova partita privata con le stesse regole.</p><div class="mp-actions"><button class="primary-button" data-mp-new="human">Crea una nuova partita privata</button></div></div>` : `<div class="mp-actions"><button class="primary-button" data-mp-rm-send${S.busy ? ' disabled' : ''}>Invia la sfida</button><button class="ghost-button" data-mp-open="${esc(r.id)}">Annulla</button></div>`}</section>`;
 }
 
@@ -302,7 +314,7 @@ function rematchView() {
 function lobbyFace(m) {
   const me = m.players.find(p => p.seat === m.me); const rival = m.players.find(p => p.seat !== m.me); const cfg = m.config;
   const side = (p, you) => `<div class="mp-face${you ? ' you' : ''}"><span class="mp-vs-badge" ${p?.color ? `style="border-color:${esc(p.color)}"` : ''} aria-hidden="true">${esc(String(p?.abbr ?? p?.party ?? '?').slice(0, 3).toUpperCase())}</span><strong>${esc(p?.party ?? 'Avversario da trovare')}</strong><small>${esc(p?.leader ?? p?.name ?? (you ? 'Tu' : m.mode === 'ai' ? 'Intelligenza artificiale' : 'In attesa…'))}</small>${badge(p?.startConfirmed ? 'Regole confermate' : p ? 'Da confermare' : 'Posto libero', p?.startConfirmed ? 'good' : 'warn')}</div>`;
-  return `<section class="mp-lobby-face" aria-label="I due partiti">${side(me, true)}<div class="mp-vs-mid"><b>VS</b><small>${esc(scenarioLabel(cfg.scenario))} · ${cfg.weeks} settimane</small></div>${side(rival, false)}</section>`;
+  return `<section class="mp-lobby-face" aria-label="I due partiti">${side(me, true)}<div class="mp-vs-mid"><b>VS</b><small>${esc(cfg.game ? v2.modeLine(cfg, S.rules) : scenarioLabel(cfg.scenario))} · ${cfg.weeks} settimane</small></div>${side(rival, false)}</section>`;
 }
 const leaderName = party => [party?.leader?.firstName, party?.leader?.lastName].filter(Boolean).join(' ') || party?.name || '';
 function leadBar(m) {
@@ -318,19 +330,21 @@ function lobbyView(m) {
   const searching = m.status === 'lobby' && m.visibility === 'open';
   const offerAi = m.status === 'lobby' && m.owner && waited >= limit && !S.waitChoice[m.id];
   const link = S.codeInfo?.[m.id];
+  const liveNote = cfg.format === 'live' && ['lobby', 'ready'].includes(m.status) ? `<p class="mp-note"><b>Partita live:</b> comincia solo con entrambi collegati. La sala resta aperta ${S.rules.v2.liveLobbyMinutes} minuti, poi si chiude da sola.</p>` : '';
   const codeBlock = m.status === 'lobby' && m.owner ? `<div class="mp-code"><span class="section-kicker">CODICE D’INVITO</span>${link?.code ? `<strong data-mp-code>${esc(link.code)}</strong><small>Scade ${esc(new Date(link.codeExpires).toLocaleString(localeOf()))}. Si usa una volta sola.</small><div class="mp-actions"><button class="secondary-button" data-mp-copy="${esc(link.code)}">Copia il codice</button><button class="secondary-button" data-mp-copy="${esc(link.link)}">Copia il collegamento</button></div>` : `<small>Il codice si mostra una volta sola quando viene creato. Genera un nuovo invito per vederne un altro.</small>`}<button class="secondary-button" data-mp-invite>Genera un nuovo invito</button></div>` : '';
   const search = searching ? `<div class="mp-wait"><span class="mp-spinner" aria-hidden="true"></span><div><strong>Cerco un avversario…</strong><small>In attesa da ${waited} secondi.</small></div></div>` : (m.status === 'lobby' ? `<div class="mp-wait"><span class="mp-spinner" aria-hidden="true"></span><div><strong>In attesa del secondo giocatore</strong><small>Condividi il codice: la partita comincia quando entrambi confermate le regole.</small></div></div>` : '');
   const aiOffer = offerAi ? `<div class="mp-offer" role="alert"><strong>Nessun avversario è ancora entrato</strong><p>Puoi continuare ad aspettare un giocatore reale oppure iniziare subito contro l’intelligenza artificiale. La scelta è tua: non cambia nulla da solo.</p><div class="mp-actions"><button class="secondary-button" data-mp-keep-waiting="${esc(m.id)}">Continua ad aspettare</button><div class="mp-ai-pick"><select data-mp-ai-level aria-label="Livello dell’AI">${S.rules.aiLevels.map(l => `<option value="${l.id}"${l.id === 'medio' ? ' selected' : ''}>${esc(l.label)}</option>`).join('')}</select><button class="primary-button" data-mp-to-ai="${esc(m.id)}">Sfida l’AI</button></div></div></div>` : '';
   const ready = m.status === 'ready' ? `<div class="mp-confirm"><h3>Regole della partita</h3>${rulesSummary(m)}<p class="mp-note">${me.startConfirmed ? 'Hai confermato.' : 'Controlla le regole: ogni giocatore deve confermarle prima dell’inizio.'} ${rival?.startConfirmed ? `${esc(rival.name)} ha confermato.` : `${esc(rival?.name ?? 'L’avversario')} non ha ancora confermato.`}</p><button class="primary-button" data-mp-start="${esc(m.id)}"${me.startConfirmed || S.busy ? ' disabled' : ''}>${me.startConfirmed ? 'In attesa dell’avversario…' : 'Confermo le regole e comincio'}</button></div>` : '';
   return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Multiplayer</button></div>
-  ${sectionHero({ kicker: `MULTIPLAYER · ${scenarioLabel(cfg.scenario).toUpperCase()}`, title: m.status === 'ready' ? 'Si comincia: conferma le regole' : 'Sala d’attesa', lead: 'La partita comincia quando entrambi i giocatori hanno confermato le regole.', icon: 'users' })}
+  ${sectionHero({ kicker: `MULTIPLAYER · ${cfg.game ? v2.modeLine(cfg, S.rules).toUpperCase() : scenarioLabel(cfg.scenario).toUpperCase()}`, title: m.status === 'ready' ? 'Si comincia: conferma le regole' : 'Sala d’attesa', lead: 'La partita comincia quando entrambi i giocatori hanno confermato le regole.', icon: 'users' })}
   ${lobbyFace(m)}
-  <section class="sx-card mp-card">${search}${aiOffer}${codeBlock}${ready}${m.status === 'lobby' ? `<div class="mp-actions"><button class="ghost-button danger" data-mp-abandon="${esc(m.id)}">Annulla la partita</button></div>` : ''}</section>
+  <section class="sx-card mp-card">${search}${liveNote}${aiOffer}${codeBlock}${ready}${m.status === 'lobby' ? `<div class="mp-actions"><button class="ghost-button danger" data-mp-abandon="${esc(m.id)}">Annulla la partita</button></div>` : ''}</section>
   ${m.status === 'ready' ? '' : `<section class="sx-card mp-card"><h3>Regole</h3>${rulesSummary(m)}</section>`}`;
 }
 function rulesSummary(m) {
   const c = m.config; const r = S.rules;
   const sc = r.scenarios.find(s => s.id === c.scenario); const ob = r.objectives.find(o => o.id === c.objective); const mo = r.modes.find(x => x.id === c.mode);
+  if (c.game) return `<ul class="mp-rules"><li><b>Partita</b> <span>${esc(v2.modeLine(c, r))}</span></li><li><b>Scenario</b> <span>${esc(c.game === 'corsa' ? 'Nazionale' : sc?.label)}</span></li><li><b>Obiettivo</b> <span>${esc(c.game === 'corsa' ? 'Governo e fiducia' : ob?.label)}</span>${c.reform && c.game !== 'corsa' ? ` («<span>${esc(r.reforms.find(x => x.id === c.reform)?.label ?? '')}</span>»)` : ''}</li><li><b>Durata</b> <span>${c.weeks} settimane di gioco</span>; <span>${c.format === 'live' ? `${esc(v2.secondsLabel(c.liveSeconds ?? 90))} per turno` : `scadenza della partita ${esc(v2.hoursLabel(c.asyncHours ?? 72))}`}</span></li>${c.place ? `<li><b>Comune</b> <span>${esc(c.place.name)}</span></li>` : ''}<li><b>Classifica</b> <span>${m.mode === 'ai' ? 'non conta' : c.rules?.ranked === false ? 'partita amichevole: non conta' : 'partita competitiva'}</span></li><li><b>Ricompense con video</b> <span>disattivate in questa sfida</span></li></ul>${v2.criteriaBlock(c)}`;
   return `<ul class="mp-rules"><li><b>Scenario</b> <span>${esc(sc?.label)}</span> — <span>${sc?.seats} seggi</span></li><li><b>Obiettivo</b> <span>${esc(ob?.label)}</span>${c.reform ? ` («<span>${esc(r.reforms.find(x => x.id === c.reform)?.label ?? '')}</span>»)` : ''}</li><li><b>Modalità</b> <span>${esc(mo?.label)}</span> — <span>${c.weeks} settimane</span></li><li><b>Turno</b> <span>${turnLabel(c.turnHours)}</span>; <span>${esc(r.timeouts.find(t => t.id === c.timeout)?.label ?? '')}</span></li><li><b>Spareggio</b> <span>${esc(S.match?.game?.tiebreaks?.join(' → ') ?? 'valore dell’obiettivo → voti → seggi → reputazione → sorteggio con seme pubblicato')}</span></li><li><b>Ricompense con video</b> <span>disattivate in questa sfida</span></li></ul>`;
 }
 
@@ -459,8 +473,33 @@ const planState = m => {
   return S.plan && (S.plan.activities.length || S.plan.respond || S.plan.focus || S.plan.court.length || S.plan.reform || S.plan.govt) ? ['Bozza salvata · non ancora confermata', 'warn'] : ['Nessuna decisione ancora', 'neutral'];
 };
 
-// ---------- the match ----------
+// ---------- the match of two personal tracks (Multiplayer 2.0) ----------
+function raceMatchView(m) {
+  const g = m.game; const finished = m.status === 'finished' || m.status === 'abandoned'; const r = m.race; const rules = S.rules;
+  const me = m.players.find(p => p.seat === 'A'), rival = m.players.find(p => p.seat === 'B');
+  const tabs = [['turno', 'Turno'], ['classifica', 'Il tuo percorso'], ['trattative', `Trattative${g?.negotiations?.some(n => n.status === 'proposta' && n.to === 'A') ? ' •' : ''}`], ['partito', 'Il tuo partito'], ['cronaca', 'Cronaca']];
+  const live = m.config.format === 'live';
+  const over = r?.mine && r.mine.status !== 'running';
+  const hero = sectionHero({ kicker: `${v2.modeLine(m.config, rules).toUpperCase()}`, title: `${me?.party ?? 'Tu'} vs ${rival?.party ?? 'avversario'}`, lead: `${m.config.game === 'corsa' || !g ? 'Governo e fiducia' : g.objective.label}. ${finished ? 'Partita conclusa.' : live ? `Sessione live: ${m.config.weeks} settimane.` : `${m.config.weeks} settimane da giocare con i tuoi tempi.`}`, icon: 'flag', kpis: g ? [
+    { label: 'Settimana', value: `${Math.min(g.week, g.weeks)}/${g.weeks}`, note: finished ? 'conclusa' : over ? 'percorso concluso' : `${g.weeks - g.week + 1} da giocare`, bar: Math.min(100, g.week / g.weeks * 100) },
+    { label: live ? 'Tempo del turno' : 'Scadenza', value: `<span data-mp-countdown="${esc(m.deadline ?? '')}">${esc(countdown(m.deadline))}</span>`, note: live ? (m.turn.confirmed ? 'turno bloccato' : 'tempo del turno') : 'tempo reale' },
+    { label: g.parties.A.abbr, value: pct(g.poll.latest.A), note: `${g.seats.A ?? 0} seggi (proiezione)`, tone: 'good' },
+    { label: 'Obiettivo', value: `${num(r?.mine?.pct ?? 0, 0)}%`, note: r?.mine?.reached ? 'raggiunto' : 'verso l’obiettivo' }
+  ] : [] });
+  const body = finished && m.result?.kind === 'tracks' ? v2.raceResult(m, rules) : `${v2.racePanel(m, rules, countdown)}${over || !g ? '' : objectiveBlock(m)}${over ? `<section class="sx-card mp-card"><span class="section-kicker">PERCORSO CONCLUSO</span><h3>${r.mine.reached ? 'Hai raggiunto l’obiettivo' : 'Il tuo percorso è finito'}</h3><p>${r.mine.reached ? 'Aspettiamo la verifica del server: la partita si chiude da sola.' : 'Hai giocato tutte le settimane: il risultato si decide alla scadenza, confrontando i due percorsi alla stessa settimana.'}</p></section>` : ''}`;
+  const planner = finished || over || !m.options ? '' : `<nav class="sx-tabs mp-tabs" role="tablist" aria-label="Sezioni della partita">${tabs.map(([id, label]) => `<button type="button" role="tab" class="sx-tab${S.tab === id ? ' active' : ''}" data-mp-tab="${id}" aria-selected="${S.tab === id}">${esc(label)}</button>`).join('')}</nav>${S.tab === 'turno' ? turnView(m) + quickBlock(m) : S.tab === 'classifica' ? raceStanding(m) : S.tab === 'trattative' ? dealsView(m) : S.tab === 'partito' ? partyView(m) : chronicleView(m)}`;
+  const after = finished ? quickBlock(m) : over ? `${S.tab === 'cronaca' ? '' : ''}${quickBlock(m)}` : '';
+  return `<div class="mp-top"><button class="ghost-button" data-mp-view="home">‹ Multiplayer</button></div>${hero}${body}${planner}${after}${finished ? '' : `<div class="mp-actions"><button class="ghost-button danger" data-mp-abandon="${esc(m.id)}">Lascia la partita</button></div>`}`;
+}
+// the personal track: the consensus of the participant only (the rival is a simulated field in this view and is not compared)
+function raceStanding(m) {
+  const g = m.game; const hist = histOf(m);
+  const mine = hist.map(h => h.shares.A ?? 0);
+  const note = m.config.game === 'partito' ? 'Nel tuo percorso il partito avversario è simulato con la sua identità pubblica: il confronto vero con l’altro giocatore avviene nel pannello delle due carriere.' : 'Questo è solo il tuo percorso: l’altra carriera ha eventi propri.';
+  return `<section class="sx-card mp-card"><span class="section-kicker">IL TUO PERCORSO</span><h3>${esc(g.parties.A.name)}</h3>${mine.length > 1 ? consensusChart(m) : empty('Il grafico compare dopo la prima settimana giocata.')}<p class="mp-note">${esc(note)}</p>${standingBody(m)}</section>`;
+}
 function matchView(m) {
+  if (m.race || m.result?.kind === 'tracks') return raceMatchView(m);
   const g = m.game; const you = m.me; const foe = you === 'A' ? 'B' : 'A';
   const mine = g.parties[you], theirs = g.parties[foe];
   const poll = g.poll.latest; const me = g.status_by_seat[you], rival = g.status_by_seat[foe];
@@ -505,7 +544,8 @@ function resultView(m) {
 function turnView(m) {
   const g = m.game; const o = m.options;
   if (m.status === 'finished') return `<section class="sx-card mp-card"><h3>Partita conclusa</h3>${standingBody(m)}</section>`;
-  if (m.turn.confirmed) return `<section class="sx-card mp-card"><span class="section-kicker">TURNO BLOCCATO</span><h3>Hai confermato la settimana ${m.week}</h3><p>Le tue mosse sono sigillate: l’avversario non le vede. La settimana si chiude quando anche ${esc(g.parties[m.me === 'A' ? 'B' : 'A'].name)} conferma${m.config.timeout === 'forfeit' ? '' : ' o scade il tempo'}.</p><div class="mp-wait"><span class="mp-spinner" aria-hidden="true"></span><div><strong>In attesa dell’avversario</strong><small>Tempo rimasto: <span data-mp-countdown="${esc(m.deadline ?? '')}">${esc(countdown(m.deadline))}</span></small></div></div>${extensionBlock(m)}${g.myReport ? `<h4>Il tuo rapporto della settimana ${g.myReport.week}</h4><ul class="mp-lines">${g.myReport.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</section>`;
+  if (!o) return `<section class="sx-card mp-card"><h3>Nessuna decisione da prendere</h3><p class="mp-note">Il tuo percorso non ha altre settimane da giocare.</p></section>`;
+  if (m.turn.confirmed) return `<section class="sx-card mp-card"><span class="section-kicker">TURNO BLOCCATO</span><h3>Hai confermato la settimana ${m.week}</h3><p>Le tue mosse sono sigillate: l’avversario non le vede. La settimana si chiude quando anche ${esc(g.parties[m.me === 'A' ? 'B' : 'A'].name)} conferma${m.race ? ' o finisce l’orologio del turno' : m.config.timeout === 'forfeit' ? '' : ' o scade il tempo'}.</p><div class="mp-wait"><span class="mp-spinner" aria-hidden="true"></span><div><strong>In attesa dell’avversario</strong><small>Tempo rimasto: <span data-mp-countdown="${esc(m.deadline ?? '')}">${esc(countdown(m.deadline))}</span></small></div></div>${extensionBlock(m)}${g.myReport ? `<h4>Il tuo rapporto della settimana ${g.myReport.week}</h4><ul class="mp-lines">${g.myReport.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</section>`;
   const plan = S.plan; const cost = planCost(m, plan); const res = g.me.res;
   const over = cost.ap > 6 || cost.funds > res.funds || cost.treasury > res.treasury || cost.capital > res.capital;
   const sections = [];
@@ -522,11 +562,12 @@ function turnView(m) {
   if (g.govt && g.govt.phase === 'incarico' && g.govt.holder === m.me) sections.push(fold('t-gov', 'Governo: programma e ministri', govtPlanBlock(m, plan), { open: true, meta: plan.govt?.program || plan.govt?.nominate ? 'in programma' : 'da fare' }));
   if (o.reformOpen) sections.push(fold('t-ref', 'Riforma', `<p>Presenta «${esc(g.objective.reform?.label ?? '')}» in assemblea (2 punti azione, 3 di capitale). Passa se i voti favorevoli superano la metà dei seggi.</p><button type="button" class="${plan.reform ? 'primary-button' : 'secondary-button'}" data-mp-reform aria-pressed="${plan.reform}">${plan.reform ? 'Riforma in programma' : 'Presenta la riforma'}</button>`, { open: true }));
   return `<section class="sx-card mp-card mp-planner">${sections.join('')}</section>
-  <div class="mp-dock" data-mp-dock><div class="mp-dock-sum"><span class="${cost.ap > 6 ? 'bad' : ''}"><b data-mp-c="ap">${cost.ap}</b>/6 PA</span><span class="${cost.funds > res.funds ? 'bad' : ''}"><b>${euro(cost.funds)}</b> / ${euro(res.funds)}</span><span class="${cost.treasury > res.treasury ? 'bad' : ''}"><b>${euro(cost.treasury)}</b> tes. / ${euro(res.treasury)}</span><span class="${cost.capital > res.capital ? 'bad' : ''}"><b>${cost.capital}</b>/${num(res.capital, 1)} cap.</span></div><small class="mp-note" data-mp-dock-note>${esc(S.planErrors[0] ?? S.saved)}</small><button class="primary-button" data-mp-confirm${over || S.busy ? ' disabled' : ''}>${S.busy === 'turn' ? 'Invio…' : 'Blocca il turno'}</button></div>`;
+  <div class="mp-dock" data-mp-dock><div class="mp-dock-sum"><span class="${cost.ap > 6 ? 'bad' : ''}"><b data-mp-c="ap">${cost.ap}</b>/6 PA</span><span class="${cost.funds > res.funds ? 'bad' : ''}"><b>${euro(cost.funds)}</b> / ${euro(res.funds)}</span><span class="${cost.treasury > res.treasury ? 'bad' : ''}"><b>${euro(cost.treasury)}</b> tes. / ${euro(res.treasury)}</span><span class="${cost.capital > res.capital ? 'bad' : ''}"><b>${cost.capital}</b>/${num(res.capital, 1)} cap.</span></div><small class="mp-note" data-mp-dock-note>${esc(S.planErrors[0] ?? S.saved)}</small><button class="primary-button" data-mp-confirm${over || S.busy ? ' disabled' : ''}>${S.busy === 'turn' ? 'Invio…' : m.race && m.config.format === 'async' ? 'Gioca la settimana' : 'Blocca il turno'}</button></div>`;
 }
 function updateDock() { for (const host of hosts) { const note = host.querySelector('[data-mp-dock-note]'); if (note) note.textContent = S.planErrors[0] ?? S.saved; } }
 function extensionBlock(m) {
-  const e = m.extension; const used = m.game.me.extensionUsed;
+  if (m.race && m.config.format === 'live') return '';
+  const e = m.extension; const used = m.race ? m.race.extensionUsed : m.game.me.extensionUsed;
   if (e?.status === 'pending') return e.seat === m.me ? '<p class="mp-note">Hai chiesto una proroga: attendi la risposta.</p>' : `<div class="mp-offer"><strong>L’avversario chiede una proroga di 24 ore</strong><div class="mp-actions"><button class="primary-button" data-mp-ext="accept">Concedi</button><button class="secondary-button" data-mp-ext="decline">Rifiuta</button></div></div>`;
   return used ? '' : `<div class="mp-actions"><button class="ghost-button" data-mp-ext="request">Chiedi una proroga di 24 ore</button></div>`;
 }
@@ -618,7 +659,7 @@ function body() {
   if (S.view === 'report') return reportView();
   if (S.view === 'rematch') return rematchView();
   if (S.view === 'setup') return setupView();
-  if (S.view === 'match' && m) return m.game && ['running', 'finished'].includes(m.status) ? matchView(m) : lobbyView(m);
+  if (S.view === 'match' && m) return m.result?.kind === 'tracks' || (m.game && ['running', 'finished'].includes(m.status)) ? matchView(m) : lobbyView(m);
   return hubView();
 }
 function draw() {
@@ -642,7 +683,7 @@ async function boot() {
   if (loading) return loading;
   loading = (async () => {
     try {
-      const { mpStatus } = await import('../core/mp-client.js?v=20261217-10');
+      const { mpStatus } = await import('../core/mp-client.js?v=20261218-2');
       const status = await mpStatus();
       S.status = status.enabled ? 'on' : 'off';
       if (status.enabled && mpSignedIn()) { await loadRules(); await refreshLists(); }
@@ -664,6 +705,9 @@ function poll() {
   clearInterval(timer);
   timer = setInterval(async () => {
     if (!hosts.size || S.busy) return;
+    const fast = S.view === 'match' && S.match?.config?.format === 'live' && ['ready', 'running'].includes(S.match.status);   // a live session is polled every 3 s, everything else every 6
+    if (!fast && Date.now() - (S.tickAt ?? 0) < 5500) return;
+    S.tickAt = Date.now();
     await beat();
     if (document.hidden) return;
     try {
@@ -677,7 +721,7 @@ function poll() {
       else if (S.view === 'friends' && Date.now() - S.listAt > 20000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
       else if (S.view === 'home' && Date.now() - S.listAt > 12000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
     } catch { /* offline: try again at the next beat */ }
-  }, 6000);
+  }, 3000);
   clearInterval(tick);
   tick = setInterval(() => { for (const host of hosts) { host.querySelectorAll('[data-mp-countdown]').forEach(node => { node.textContent = countdown(node.dataset.mpCountdown); }); } if (S.match?.status === 'lobby') { const limit = JSON.parse(localStorage.getItem('politicando.mp.wait') || '{}')[S.match.id] ?? 45; if (Math.floor((Date.now() - (S.waitSince[S.match.id] ?? Date.now())) / 1000) === limit) draw(); } }, 1000);
   document.removeEventListener('visibilitychange', onVisible); document.addEventListener('visibilitychange', onVisible);
@@ -697,7 +741,7 @@ async function confirmAction(opener, spec) {
   return Boolean(answer?.ok);
 }
 // the attributes of every control of the page (the click handler finds the nearest one)
-const CLICK_ATTRS = ['mp-view', 'mp-challenge', 'mp-profile', 'mp-fr-send', 'mp-fr-accept', 'mp-fr-decline', 'mp-fr-remove', 'mp-fr-cancel', 'mp-ch-accept', 'mp-ch-decline', 'mp-ch-cancel', 'mp-new', 'mp-open', 'mp-set', 'mp-priority', 'mp-staff', 'mp-avatar', 'mp-create', 'mp-step', 'mp-tab', 'mp-add', 'mp-del', 'mp-respond', 'mp-court', 'mp-confirm', 'mp-reform', 'mp-start', 'mp-abandon', 'mp-invite', 'mp-copy', 'mp-keep-waiting', 'mp-to-ai', 'mp-join-open', 'mp-ext', 'mp-deal', 'mp-revoke', 'mp-deal-send', 'mp-chart', 'mp-week', 'mp-rematch', 'mp-dealfilter', 'mp-queue-wait', 'mp-queue-ai', 'mp-queue-cancel', 'mp-tour', 'mp-tsize', 'mp-tdecline', 'mp-twithdraw', 'mp-report', 'mp-unblock', 'mp-rm', 'mp-rm-send', 'mp-say', 'mp-govt', 'mp-tcode'];
+const CLICK_ATTRS = ['mp-view', 'mp-challenge', 'mp-profile', 'mp-fr-send', 'mp-fr-accept', 'mp-fr-decline', 'mp-fr-remove', 'mp-fr-cancel', 'mp-ch-accept', 'mp-ch-decline', 'mp-ch-cancel', 'mp-new', 'mp-open', 'mp-set', 'mp-priority', 'mp-staff', 'mp-avatar', 'mp-create', 'mp-step', 'mp-tab', 'mp-add', 'mp-del', 'mp-respond', 'mp-court', 'mp-confirm', 'mp-reform', 'mp-start', 'mp-abandon', 'mp-invite', 'mp-copy', 'mp-keep-waiting', 'mp-to-ai', 'mp-join-open', 'mp-ext', 'mp-deal', 'mp-revoke', 'mp-deal-send', 'mp-chart', 'mp-week', 'mp-rematch', 'mp-dealfilter', 'mp-queue-wait', 'mp-queue-ai', 'mp-queue-cancel', 'mp-tour', 'mp-tsize', 'mp-tdecline', 'mp-twithdraw', 'mp-report', 'mp-unblock', 'mp-rm', 'mp-rm-send', 'mp-say', 'mp-govt', 'mp-tcode', 'mp-rk', 'mp-place', 'mp-place-clear'];
 const CLICK_TARGETS = CLICK_ATTRS.map(name => `[data-${name}]`).join(',');
 async function onClick(event) {
   const t = event.target.closest(CLICK_TARGETS);
@@ -739,7 +783,7 @@ async function onClick(event) {
     S.view = d.mpView; S.error = '';
     if (d.mpView === 'friends') { await guarded('', async () => { await refreshLists(); S.activity = (await mpCall('GET', '/friends/activity').catch(() => ({ activity: [] }))).activity ?? []; }); }
     if (d.mpView === 'home') { S.match = null; S.queue = null; await guarded('', refreshLists); }
-    if (d.mpView === 'stats') { S.stats = null; S.ranking = null; draw(); await guarded('', async () => { [S.stats, S.ranking] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), mpCall('GET', '/ranking').then(r => r.ranking)]); }); }
+    if (d.mpView === 'stats') { S.stats = null; S.ranking = null; draw(); await guarded('', async () => { [S.stats, S.ranking] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), mpCall('GET', `/ranking${S.rkScope === 'world' ? '?season=world' : ''}`).then(r => r.ranking)]); }); }
     if (d.mpView === 'tournaments') await guarded('', async () => { S.tournaments = await mpCall('GET', '/tournaments'); });
     if (d.mpView === 'settings') await guarded('', async () => { [S.settings, S.blocks] = await Promise.all([mpCall('GET', '/settings').then(r => r.settings), mpCall('GET', '/blocks').then(r => r.blocks ?? [])]); });
     if (d.mpView === 'match' && S.match) { /* back from the report page */ }
@@ -747,7 +791,17 @@ async function onClick(event) {
   }
   if (d.mpNew !== undefined) { await guarded('rules', loadRules); S.pendingChallenge = null; S.form = newForm(); S.form.opponent = d.mpNew; S.tournamentJoin = d.mpTid ?? null; S.step = 0; S.view = 'setup'; draw(); return; }
   if (d.mpOpen) { await guarded('open', async () => { await openMatch(d.mpOpen); S.view = 'match'; S.tab = 'turno'; }); return; }
-  if (d.mpSet) { const v = d.value; S.form[d.mpSet] = ['weeks', 'turnHours'].includes(d.mpSet) ? Number(v) : v; S.expanded = { ...S.expanded }; draw(); return; }
+  if (d.mpSet) {
+    const v = d.value; const f = S.form;
+    if (d.mpSet === 'partyMode') { f.partyMode = v; if (v === 'new') f.existing = ''; }
+    else f[d.mpSet] = ['weeks', 'turnHours', 'asyncHours', 'liveSeconds'].includes(d.mpSet) ? Number(v) : v;
+    if (f.game === 'corsa' && ![12, 20].includes(f.weeks)) f.weeks = 12;
+    if (d.mpSet === 'game' && f.game === 'partito' && f.format === 'live') f.weeks = 6;
+    S.expanded = { ...S.expanded }; draw(); return;
+  }
+  if (d.mpRk) return guarded('ranking', async () => { S.rkScope = d.mpRk; S.ranking = (await mpCall('GET', `/ranking${d.mpRk === 'world' ? '?season=world' : ''}`)).ranking; });
+  if (d.mpPlaceClear !== undefined) { S.form.place = null; S.form.placeQuery = ''; S.placeHits = []; draw(); return; }
+  if (d.mpPlace) { const hit = S.placeHits.find(item => item.code === d.mpPlace); if (hit) { S.form.place = { name: hit.name, province: hit.province, region: hit.region, code: hit.code }; S.placeHits = []; S.form.placeQuery = ''; draw(); } return; }
   if (d.mpPriority) { const list = S.form.priorities; const i = list.indexOf(d.mpPriority); if (i >= 0) list.splice(i, 1); else if (list.length < 3) list.push(d.mpPriority); draw(); return; }
   if (d.mpStaff) { const list = S.form.staff; const i = list.indexOf(d.mpStaff); if (i >= 0) list.splice(i, 1); else if (list.length < S.rules.staffFree) list.push(d.mpStaff); draw(); return; }
   if (d.mpAvatar !== undefined) { S.form.leader.avatar = randomAvatar(Math.random, { gender: S.form.leader.gender === 'uomo' ? 'maschile' : 'femminile' }); draw(); return; }
@@ -779,13 +833,13 @@ function rematchForm(m) {
   const rival = m.players.find(p => p.seat !== m.me);
   if (m.mode === 'ai') { const f = newForm(); const c = m.config; const me = m.game.me; Object.assign(f, { scenario: c.scenario, objective: c.objective, mode: c.mode, weeks: c.weeks, turnHours: c.turnHours, timeout: c.timeout, reform: c.reform ?? f.reform, aiLevel: c.aiLevel ?? 'medio', opponent: 'ai' }); f.party = { name: me.name, abbr: me.abbr, color: me.color }; f.leader = { ...f.leader, ...me.leader }; f.profile = me.profile; f.priorities = [...me.priorities]; f.lean = me.lean ?? f.lean; S.form = f; S.step = 2; S.error = ''; S.view = 'setup'; draw(); return; }
   const c = m.config;
-  S.rematch = { id: m.id, to: rival?.name ?? 'avversario', config: { scenario: c.scenario, objective: c.objective, mode: c.mode, weeks: c.weeks, turnHours: c.turnHours, timeout: c.timeout, reform: c.reform ?? null }, unavailable: rival?.deleted ? 'L’avversario non è più raggiungibile.' : '' };
+  S.rematch = { id: m.id, to: rival?.name ?? 'avversario', config: { scenario: c.scenario, objective: c.objective, mode: c.mode, weeks: c.weeks, turnHours: c.turnHours, timeout: c.timeout, reform: c.reform ?? null, ...(c.game ? { game: c.game, format: c.format, asyncHours: c.asyncHours, liveSeconds: c.liveSeconds, ...(c.place ? { place: c.place } : {}) } : {}) }, unavailable: rival?.deleted ? 'L’avversario non è più raggiungibile.' : '' };
   S.view = 'rematch'; S.error = ''; draw();
 }
 function openJoinSetup() { S.view = 'setup'; S.form.opponent = 'join'; draw(); }
 async function createMatch() {
   const f = S.form;
-  const player = { party: f.party, leader: f.leader, profile: f.profile, priorities: f.priorities, staff: f.staff, lean: f.lean };
+  const player = { party: f.existing ? { baselineId: f.existing } : f.party, leader: f.leader, profile: f.profile, priorities: f.priorities, staff: f.staff, lean: f.lean };
   if (f.opponent === 'join' && S.pendingChallenge) {
     const r = await mpCall('POST', `/challenges/${S.pendingChallenge}/respond`, { accept: true, player }); S.pendingChallenge = null;
     S.friends = await mpCall('GET', '/friends').catch(() => S.friends); await openMatch(r.id); S.view = 'match'; return;
@@ -798,7 +852,10 @@ async function createMatch() {
   if (f.opponent === 'tjoin') {
     const r = S.pendingTournamentCode ? await mpCall('POST', '/tournaments/join', { code: S.pendingTournamentCode, player }) : await mpCall('POST', `/tournaments/${S.tournamentJoin}/accept`, { player }); S.pendingTournamentCode = null; S.tournament = r.tournament; S.tournamentCode = null; S.view = 'tournament'; return;
   }
-  const config = { scenario: f.scenario, objective: f.objective, mode: f.mode, weeks: f.weeks, turnHours: f.turnHours, timeout: f.timeout, reform: f.reform, aiLevel: f.aiLevel };
+  const second = ['queue', 'friend', 'human', 'open'].includes(f.opponent);
+  const config = second
+    ? { game: f.game, format: f.format, scenario: f.scenario, objective: f.objective, weeks: f.weeks, asyncHours: f.asyncHours, liveSeconds: f.liveSeconds, reform: f.reform, timeout: f.timeout, turnHours: f.turnHours, ...(f.place ? { place: f.place } : {}) }
+    : { scenario: f.scenario, objective: f.objective, mode: f.mode, weeks: f.weeks, turnHours: f.turnHours, timeout: f.timeout, reform: f.reform, aiLevel: f.aiLevel };
   if (f.opponent === 'tournament') {
     const r = await mpCall('POST', '/tournaments', { size: S.tform.size, config, player }); S.tournament = r.tournament; S.tournamentCode = r.code; S.view = 'tournament'; return;
   }
@@ -816,9 +873,25 @@ async function createMatch() {
   const store = JSON.parse(localStorage.getItem('politicando.mp.wait') || '{}'); store[r.id] = f.waitSeconds; localStorage.setItem('politicando.mp.wait', JSON.stringify(store));
   await openMatch(r.id); S.view = 'match'; S.tab = 'turno'; await refreshLists();
 }
+// the Comune of the match: the ISTAT list is loaded only when somebody searches (never with the page); a Comune is only a label of the match, the server does not validate it against any list
+const foldText = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+async function searchPlaces() {
+  const q = foldText(S.form.placeQuery).trim();
+  if (q.length < 3) { S.placeHits = []; draw(); return; }
+  try {
+    const data = await import('../data/repositories/real-data.js?v=20261218-2');
+    await data.loadRealCollections(['municipalities', 'territorialUnits']);
+    const realDatabase = data.realDatabase;   // a live binding: read after the load
+    const units = new Map((realDatabase.territorialUnits ?? []).map(item => [item.code, item]));
+    S.placeHits = (realDatabase.municipalities ?? []).filter(item => foldText(item.name).startsWith(q) || (q.length > 3 && foldText(item.name).includes(q))).slice(0, 8).map(item => { const unit = units.get(item.unit); return { code: item.code, name: item.name, province: unit?.sigla ?? '', region: unit?.region ?? '' }; });
+  } catch { S.placeHits = []; }
+  draw();
+  const input = [...hosts][0]?.querySelector('[data-mp-place-q]'); if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+}
 function onInput(event) {
   const t = event.target;
-  if (t.matches('[data-mp-field]')) { const path = t.dataset.mpField; let v = t.type === 'range' ? Number(t.value) : t.value; if (path === 'lean') { S.form.lean = v; return; } if (path === 'weeks') v = Number(v); if (path === 'waitSeconds') v = Number(v); if (path.includes('.')) setPath(S.form, path, v); else S.form[path] = v; if (event.type === 'change' && ['leader.gender'].includes(path)) draw(); return; }
+  if (t.matches('[data-mp-place-q]')) { S.form.placeQuery = t.value; clearTimeout(placeTimer); placeTimer = setTimeout(searchPlaces, 250); return; }
+  if (t.matches('[data-mp-field]')) { const path = t.dataset.mpField; let v = t.type === 'range' ? Number(t.value) : t.value; if (path === 'lean') { S.form.lean = v; return; } if (path === 'weeks') v = Number(v); if (path === 'waitSeconds') v = Number(v); if (path.includes('.')) setPath(S.form, path, v); else S.form[path] = v; if (event.type === 'change' && ['leader.gender', 'existing'].includes(path)) draw(); return; }
   if (t.matches('[data-mp-focus]')) return mutatePlan(p => { p.focus = { ...(p.focus ?? { territory: '', theme: '' }), [t.dataset.mpFocus]: t.value }; if (!p.focus.territory) p.focus = null; });
   if (t.matches('[data-mp-contrast]')) return mutatePlan(p => { p.contrast = t.value ? { territory: t.value } : null; });
   if (t.matches('[data-mp-slate]')) return mutatePlan(p => { if (t.value === S.match.game.me.slate[t.dataset.mpSlate].id) delete p.slate[t.dataset.mpSlate]; else p.slate[t.dataset.mpSlate] = t.value; });
@@ -864,3 +937,4 @@ class PoliticandoMultiplayer extends HTMLElement {
 if (!customElements.get('politicando-multiplayer')) customElements.define('politicando-multiplayer', PoliticandoMultiplayer);
 export const multiplayerHtml = () => '<politicando-multiplayer></politicando-multiplayer>';
 export const __mpState = S;
+export const __mpDraw = () => draw();   // hook of the checks: draws a state prepared by the test

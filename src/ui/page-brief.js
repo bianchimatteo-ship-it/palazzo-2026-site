@@ -1,8 +1,8 @@
 // «In breve»: the four lines that open the long pages (Parlamento, Governo, Diplomazia, Sondaggi, Attuazione, Archivio, Iniziative): the situation, the aim, the main decision and the result so far.
 // Every figure is read from the state or from the view the page already has: nothing is invented, and a page without data says so in the same four lines instead of staying empty.
-import { esc } from './charts.js?v=20261217-10';
-import { CHAMBERS, governingGroupIds } from '../core/parliament-engine.js?v=20261217-10';
-import { latestPoll } from '../core/world-engine.js?v=20261217-10';
+import { esc } from './charts.js?v=20261218-2';
+import { CHAMBERS, governingGroupIds } from '../core/parliament-engine.js?v=20261218-2';
+import { latestPoll } from '../core/world-engine.js?v=20261218-2';
 
 const OPEN = law => !['approved', 'rejected', 'lapsed'].includes(law.stage);
 const num = value => Math.round(Number(value) || 0).toLocaleString('it-IT');

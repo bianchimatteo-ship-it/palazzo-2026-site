@@ -55,6 +55,7 @@ try {
     localStorage.setItem('politicando.settings.v1', JSON.stringify({ language: 'it' }));
     localStorage.setItem('politicando.onboarding.v1', JSON.stringify({ account: true, tour: 'done', localStart: true }));
     const { store } = await import('/src/core/store.js?v=${version}');
+    await (await import('/src/core/late-engines.js?v=${version}')).ensureEngines();
     const real = await import('/src/data/repositories/real-data.js?v=${version}');
     await real.loadRealDatabase();
     await real.loadRealCollections(['parties', 'politicalMovements', 'parliamentaryGroups']);

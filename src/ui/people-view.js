@@ -1,14 +1,14 @@
 // Three pages on what lives around the player, each drawn for what it is: «Persone e liste» is the party's roster (cards with ambition track, bond, grievance and memory; the lists composed for an election as a
 // numbered ballot); «Attuazione delle leggi» is a pipeline board (each law on its four stations, from promulgation to the verdict); «Vita personale» is a quiet home page (optional: a switch, four gauges, the evening
 // choices and the life events). Nothing here computes: it draws peopleView / lawCycleView / personalView.
-import { esc } from './charts.js?v=20261217-10';
-import { avatarOf } from '../core/avatar.js?v=20261217-10';
-import { avatarSvg } from './avatar-svg.js?v=20261217-10';
-import { donut, radar, rangeChart, stackedBar } from './chart-kit.js?v=20261217-10';
-import { LAW_CYCLE_ACTIONS, STAGES } from '../core/law-cycle-engine.js?v=20261217-10';
-import { priceOf, priceText } from '../core/price.js?v=20261217-10';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261217-10';
-import { renderPageBrief } from './page-brief.js?v=20261217-10';
+import { esc } from './charts.js?v=20261218-2';
+import { avatarOf } from '../core/avatar.js?v=20261218-2';
+import { avatarSvg } from './avatar-svg.js?v=20261218-2';
+import { donut, radar, rangeChart, stackedBar } from './chart-kit.js?v=20261218-2';
+import { LAW_CYCLE_ACTIONS, STAGES } from '../core/law-cycle-engine.js?v=20261218-2';
+import { priceOf, priceText } from '../core/price.js?v=20261218-2';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261218-2';
+import { renderPageBrief } from './page-brief.js?v=20261218-2';
 
 // The face of a person: the avatar system of the game (stable by id, the base follows the stated gender; no gender → the neutral default), never a second engine.
 let GENDERS = new Map();
@@ -53,7 +53,7 @@ function positionsSection(appointments) {
       <section class="pp-next"><span class="pp-label">Candidato selezionato</span>${select}${candidates.map((c, i) => detail(c, i > 0)).join('')}${first ? `<button type="button" class="pp-act" data-appoint-from="${esc(position.id)}"${first.preview?.blocked ? ' disabled aria-disabled="true"' : ''}>${holder ? 'Sostituisci' : 'Nomina'}</button>` : ''}${holder ? `<button type="button" class="pp-act is-quiet" data-appoint="${esc(position.id)}|">Lascia vacante</button>` : ''}</section></div>
       <details class="pp-more"><summary>Confronta tutti i candidati (${position.candidates.length})</summary><ol class="pp-cmp-list">${list}</ol></details></article>`;
   };
-  return `<details class="pp-fold pp-positions" data-remember="persone-incarichi" open><summary><span class="section-kicker">INCARICHI DEL PARTITO</span><h2 id="pp-pos-t">Chi fa che cosa</h2></summary><p class="pp-quiet">La compatibilità pesa le competenze che servono all’incarico, il rapporto con te, lealtà, affidabilità e ambizioni. Chi è nominato lavora per quella funzione e la sua competenza cresce, fino al potenziale.</p><div class="pp-slots">${appointments.positions.map(card).join('')}</div></details>`;
+  return `<details class="pp-fold pp-positions" data-remember="persone-incarichi" data-fold-default="desktop" open><summary><span class="section-kicker">INCARICHI DEL PARTITO</span><h2 id="pp-pos-t">Chi fa che cosa</h2></summary><p class="pp-quiet">La compatibilità pesa le competenze che servono all’incarico, il rapporto con te, lealtà, affidabilità e ambizioni. Chi è nominato lavora per quella funzione e la sua competenza cresce, fino al potenziale.</p><div class="pp-slots">${appointments.positions.map(card).join('')}</div></details>`;
 }
 
 // The roster as a table, the way a squad is read: one row per person, every skill a column, sortable, filterable by role, and two profiles can be set side by side on a radar.
@@ -113,7 +113,7 @@ export function renderPeoplePage(state, view, lists, figures = [], appointments 
   const ballot = (type, list) => `<article class="pp-ballot" data-list="${esc(type)}"><header><h4>Lista ${esc(type)}</h4><p>${list.playerPosition ? `Il tuo posto: ${list.playerPosition}` : 'Non sei in lista'}${list.edited ? ' · modificata dal segretario' : ''}</p></header><ol>${list.entries.map(entry => `<li class="${entry.player ? 'is-player' : ''}"><b>${entry.position}</b>${face(entry.personId, entry.name, 26)}<span>${esc(entry.name)}</span><small>${esc(entry.why)}</small>${list.canEdit ? `<span class="pp-move"><button type="button" class="pp-act" data-list-move="${esc(type)}|${esc(entry.personId)}|su" aria-label="Sposta su ${esc(entry.name)}">↑</button><button type="button" class="pp-act" data-list-move="${esc(type)}|${esc(entry.personId)}|giu" aria-label="Sposta giù ${esc(entry.name)}">↓</button></span>` : ''}</li>`).join('')}</ol></article>`;
   const ballots = Object.entries(lists?.lists ?? {}).map(([type, list]) => ballot(type, { ...list, canEdit: lists.canEdit })).join('');
   return `<div class="pp-page">${peopleOverview(view, appointments)}${positionsSection(appointments)}<details class="pp-fold pp-lists" data-remember="persone-liste" open><summary><span class="section-kicker">LISTE ELETTORALI</span><h2 id="pp-lists-t">Come il partito compone le liste</h2></summary><div class="pp-lists-head"><div><p>Le ambizioni, il legame con la dirigenza, la popolarità e il peso di ciascuno decidono l’ordine; il tuo posto in lista nasce da qui.</p></div><button type="button" class="pp-act is-primary" data-list-compose>Componi la lista per la prossima elezione</button></div>${ballots ? `<div class="pp-ballots">${ballots}</div>` : '<p class="pp-quiet">Nessuna lista ancora composta.</p>'}</details>
-  <details class="pp-fold pp-section" data-remember="persone-organico" open><summary><span class="section-kicker">ORGANICO</span><h2 id="pp-squad-t">Il partito in una tabella</h2></summary><div class="pp-squad"><div class="pp-squad-main">${rosterTable(view.people, { sortKey, filter: state?.ui?.peopleFilter ?? '', compare: state?.ui?.peopleCompare ?? [], positions: appointments?.positions, query: state?.ui?.peopleSearch ?? '' })}</div><aside class="pp-compare" aria-label="Confronto tra profili"><span class="section-kicker">CONFRONTO</span>${comparePanel(view.people, state?.ui?.peopleCompare ?? [])}</aside></div></details>
+  <details class="pp-fold pp-section" data-remember="persone-organico" data-fold-default="desktop" open><summary><span class="section-kicker">ORGANICO</span><h2 id="pp-squad-t">Il partito in una tabella</h2></summary><div class="pp-squad"><div class="pp-squad-main">${rosterTable(view.people, { sortKey, filter: state?.ui?.peopleFilter ?? '', compare: state?.ui?.peopleCompare ?? [], positions: appointments?.positions, query: state?.ui?.peopleSearch ?? '' })}</div><aside class="pp-compare" aria-label="Confronto tra profili"><span class="section-kicker">CONFRONTO</span>${comparePanel(view.people, state?.ui?.peopleCompare ?? [])}</aside></div></details>
   <details class="pp-fold" data-remember="persone-schede"><summary><span class="section-kicker">I POLITICI DEL PARTITO</span><h2 id="pp-roster-t">Persone con una storia</h2></summary>${sorter}<div class="pp-grid">${cards}</div></details>
   ${rivalsSection(figures)}
   ${view.log.length ? `<section><span class="section-kicker">NOVITÀ</span><ul class="pp-log">${view.log.map(item => `<li>${esc(item.text)}</li>`).join('')}</ul></section>` : ''}</div>`;
