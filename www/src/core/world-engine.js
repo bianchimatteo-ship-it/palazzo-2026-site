@@ -1,13 +1,14 @@
-import { jsonClone } from './json-clone.js?v=20261219-4';
-import { uniqueId } from './ids.js?v=20261219-4';
-import { identityOf } from './identity.js?v=20261219-4';
-import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261219-4';
-import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261219-4';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261219-4';
-import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261219-4';
-import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261219-4';
-import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261219-4';
-import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261219-4';
+import { jsonClone } from './json-clone.js?v=20261219-5';
+import { uniqueId } from './ids.js?v=20261219-5';
+import { identityOf } from './identity.js?v=20261219-5';
+import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261219-5';
+import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261219-5';
+import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261219-5';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261219-5';
+import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261219-5';
+import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261219-5';
+import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261219-5';
+import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261219-5';
 export { houseEffect };
 
 // The political world: real parties whose poll figures, strategies, alliances and reactions are simulated.
@@ -2230,14 +2231,66 @@ export const ALLIANCE_OFFICES = Object.freeze({
 const OFFICE_SCOPE = type => ['politiche', 'europee'].includes(type) ? 'nazionale' : 'locale';
 const talkRefusalKey = (allianceId, kind, electionId, partyId) => `talk|${allianceId}|${kind}|${electionId ?? '-'}|${partyId ?? '-'}`;
 const talkMembers = (world, alliance) => alliance.partyIds.map(id => world.parties.find(item => item.id === id && item.active)).filter(Boolean);
-// A partner decides on a request: a probability from its interests, a drawn answer, and the reason it gives when it says no.
-function partnerAnswer(world, partner, player, base, { loses = 1, why = 'la richiesta pesa troppo su di lui' } = {}) {
-  // the ties with the player, the wounds of the past (grudges) and the climate inside the alliance (cohesion) weigh on every answer
-  const tie = (world.ties?.[tieKey(player.id, partner.id)] ?? 0) / 300 + ((world.alliances?.find(item => item.status === 'active' && item.partyIds.includes(partner.id))?.cohesion ?? 60) - 60) / 500;
-  const wound = world.grudges?.[tieKey(player.id, partner.id)] ? -0.15 : 0;
-  const chance = clamp(base + tie + wound, 0.03, 0.92);
-  const yes = draw(world) < chance;
-  return { partyId: partner.id, label: partner.label, chance: Math.round(chance * 100) / 100, yes, why: yes ? null : why, loses };
+// How reliable the player's party has been with a partner: the commitments of the accords they shared, kept or betrayed (closed terms), read by the partner at every new request.
+export function accordRecord(world, partnerId, playerId) {
+  let kept = 0, betrayed = 0;
+  for (const alliance of world.alliances ?? []) {
+    const ids = alliance.partyIds ?? [];
+    if (!ids.includes(partnerId) || !(ids.includes(playerId) || alliance.withPlayer)) continue;
+    for (const term of alliance.terms ?? []) if ([partnerId, playerId].includes(term.partyId)) { if (term.status === 'mantenuto') kept++; else if (term.status === 'tradito') betrayed++; }
+  }
+  return { kept, betrayed };
+}
+// The context of one request: members, weights, the beneficiary, who has to approve it, and for each approver the figures it judges by (negotiation-engine.js decides).
+function talkContext(world, alliance, player, proposal, election) {
+  const kind = proposal?.kind;
+  if (!TALK_KINDS[kind]) throw new Error('Tipo di richiesta non valido.');
+  const members = talkMembers(world, alliance);
+  const others = members.filter(item => item.id !== player.id);
+  if (!others.length) throw new Error('Nell’alleanza non ci sono altri partiti con cui trattare.');
+  const electionId = election?.id ?? proposal.electionId ?? null;
+  const beneficiary = members.find(item => item.id === (proposal.partyId ?? player.id));
+  if (!beneficiary) throw new Error('Il beneficiario non fa parte dell’alleanza.');
+  const shares = trueShares(world);
+  const share = item => shares.get(item.id) ?? item.baseline ?? 0;
+  const total = members.reduce((sum, item) => sum + share(item), 0) || 1;
+  const strongest = [...members].sort((a, b) => share(b) - share(a))[0];
+  const scope = OFFICE_SCOPE(election?.type ?? proposal.type ?? 'politiche');
+  const terms = alliance.terms ?? [];
+  const openHere = item => item.status === 'aperto' && (item.electionId ?? null) === electionId;
+  const takenOffices = () => new Set(terms.filter(item => item.kind === 'incarico' && openHere(item)).map(item => item.office));
+  let office = null, held = 0, slots = 1, row = null, extra = null;
+  if (kind === 'incarico') {
+    office = ALLIANCE_OFFICES[scope].find(item => item.id === proposal.office);
+    if (!office) throw new Error('Incarico non valido.');
+    if (takenOffices().has(office.id)) throw new Error(`«${office.label}» è già stato assegnato in questa trattativa.`);
+    slots = Math.max(1, Math.round(ALLIANCE_OFFICES[scope].length * share(beneficiary) / total));
+    held = terms.filter(item => item.kind === 'incarico' && openHere(item) && item.partyId === beneficiary.id).length;
+  }
+  if (kind === 'collegi') extra = [3, 6, 10].includes(Number(proposal.extra)) ? Number(proposal.extra) : 3;
+  if (kind === 'punto-comune') {
+    const theme = THEME_BY_ID[proposal.theme];
+    if (!theme) throw new Error('Tema non valido.');
+    row = commonProgramOf(world, alliance).find(item => item.id === theme.id);
+    if (row.state === 'concordato') throw new Error(`Sul tema «${theme.label}» c’è già un punto comune.`);
+  }
+  if (kind === 'coordinamento' && !election) throw new Error('Il coordinamento elettorale si concorda per una elezione precisa.');
+  if (kind === 'coordinamento' && terms.some(item => item.kind === 'coordinamento' && openHere(item))) throw new Error('Il coordinamento per questa elezione è già concordato.');
+  const freeOffice = (maxValue, _exclude = null, skip = null) => { const taken = takenOffices(); return ALLIANCE_OFFICES[scope].filter(item => item.value <= maxValue && !taken.has(item.id) && item.id !== skip && item.id !== proposal.office).sort((a, b) => b.value - a.value)[0] ?? null; };
+  const median = themeId => { const values = members.map(item => programPositionOf(world, item, themeId)).filter(Number.isFinite).sort((x, y) => x - y); if (!values.length) return null; const mid = values.length / 2; return round1(values.length % 2 ? values[Math.floor(mid)] : (values[mid - 1] + values[mid]) / 2); };
+  const stakes = stakesOf(election?.type ?? proposal.type ?? 'politiche');
+  // who has to approve: for what favours one force, the others; for the programme and the campaign, every partner; a point already shared needs nobody
+  const approvers = kind === 'punto-comune' && row.state === 'condiviso' ? [] : ['punto-comune', 'coordinamento'].includes(kind) ? others : others.filter(item => item.id !== beneficiary.id);
+  const playerProgram = item => { try { return compareProgram(world, player, item).score; } catch { return null; } };
+  const ctxFor = partner => ({
+    kind, partner, player, beneficiary, strongest, share, total, proposal: { ...proposal, extra }, office, held, slots, row, freeOffice, median, stakes,
+    ties: world.ties?.[tieKey(player.id, partner.id)] ?? 0, relation: Number(partner.playerRelation ?? 0), grudge: world.grudges?.[tieKey(player.id, partner.id)] ?? 0,
+    cohesion: alliance.cohesion ?? 60, compatibility: playerProgram(partner), distance: Math.abs((partner.axis ?? 0) - (player.axis ?? 0)), record: accordRecord(world, partner.id, player.id), leaderId: alliance.leaderId ?? null
+  });
+  const textOf = () => kind === 'guida' ? `${beneficiary.label} guida la lista comune` : kind === 'collegi' ? `${beneficiary.label} ottiene il ${Math.round(share(beneficiary) * 100 / total) + extra}% delle candidature (il suo peso è ${Math.round(share(beneficiary) * 100 / total)}%)` : kind === 'incarico' ? `${beneficiary.label} ottiene: ${office.label}` : kind === 'punto-comune' ? `Punto comune su ${row.label.toLowerCase()}` : `Coordinamento elettorale e territoriale per ${election.label}`;
+  const term = { kind, partyId: kind === 'punto-comune' || kind === 'coordinamento' ? player.id : beneficiary.id, text: textOf(), electionId, ...(election?.type ? { electionType: election.type } : {}), ...(kind === 'collegi' ? { extra } : {}), ...(kind === 'incarico' ? { office: office.id } : {}), ...(kind === 'punto-comune' ? { theme: row.id } : {}) };
+  const key = talkRefusalKey(alliance.id, kind, electionId, kind === 'incarico' ? `${beneficiary.id}:${proposal.office}` : kind === 'punto-comune' ? proposal.theme : beneficiary.id);
+  return { kind, members, others, beneficiary, electionId, approvers, ctxFor, term, key, strongest };
 }
 export function allianceTerms(alliance) { return (alliance?.terms ?? []).filter(item => item.electionId !== undefined || item.kind); }
 export function termOptions(input, allianceId, election = null) {
@@ -2268,81 +2321,164 @@ export function commonProgramOf(world, alliance) {
     return { id: theme.id, label: theme.label, gap: round1(gap), state, values };
   });
 }
+// Before sending: how each partner would answer, with its factors (the same deterministic judgement the request will meet). Nothing changes in the world.
+export function previewTerm(world, allianceId, proposal, date, { election = null } = {}) {
+  const alliance = world.alliances.find(item => item.id === allianceId && item.status === 'active');
+  const player = playerParty(world);
+  if (!alliance || !player || !alliance.partyIds.includes(player.id)) return null;
+  const blocked = election ? coalitionBlock(election, date) : null;
+  try {
+    const ctx = talkContext(world, alliance, player, proposal, election);
+    const round = negotiateTalk(ctx.ctxFor, ctx.approvers);
+    return { kind: ctx.kind, term: ctx.term, beneficiary: { id: ctx.beneficiary.id, label: ctx.beneficiary.label }, approvers: ctx.approvers.map(item => ({ id: item.id, label: item.label })), ...round, cooldown: refusalBlock(world, ctx.key, date), blocked };
+  } catch (error) { return { error: error.message, blocked }; }
+}
+// A term the alliance agreed: written with its election, date, deadline (the vote) and its state, and what it does at once (the leadership changes, the common point is settled, the campaign is shared).
+function sealTerm(world, alliance, members, player, term, date, election) {
+  alliance.terms.push({ ...term, id: `${alliance.id}|${term.kind}|${alliance.terms.length + 1}|${date}`, date, status: 'aperto', evidence: null, due: election?.electionDate ?? null, ...(election?.label ? { electionLabel: election.label } : {}) });
+  if (term.kind === 'guida') { const lead = members.find(item => item.id === term.partyId); alliance.leaderId = term.partyId; if (alliance.partyIds.length >= 3 && lead) alliance.label = ledName(alliance, lead.label); }
+  if (term.kind === 'punto-comune') {
+    for (const a of members) for (const b of members) if (a.id < b.id) { const gap = Math.abs((programPositionOf(world, a, term.theme) ?? NaN) - (programPositionOf(world, b, term.theme) ?? NaN)); if (gap >= 2) world.compromises = { ...(world.compromises ?? {}), [`${programPairKey(a.id, b.id)}|${term.theme}`]: { date, theme: term.theme } }; }
+    world.compromises = { ...(world.compromises ?? {}), [`${[...alliance.partyIds].sort().join('+')}|${term.theme}`]: { date, theme: term.theme } };
+  }
+  return alliance.terms.at(-1);
+}
+function logNegotiation(alliance, entry) { alliance.negotiations = [entry, ...(alliance.negotiations ?? [])].slice(0, NEGOTIATION_RULES.logSize); return entry; }
 export function proposeTerm(input, allianceId, proposal, date, { election = null } = {}) {
   const world = copy(input);
   const alliance = world.alliances.find(item => item.id === allianceId && item.status === 'active');
   const player = playerParty(world);
   if (!alliance || !player || !alliance.partyIds.includes(player.id)) throw new Error('Puoi trattare solo dentro la tua alleanza.');
   if (!Array.isArray(alliance.terms)) alliance.terms = [];
-  const kind = proposal?.kind;
-  const members = talkMembers(world, alliance);
-  const others = members.filter(item => item.id !== player.id);
-  if (!others.length) throw new Error('Nell’alleanza non ci sono altri partiti con cui trattare.');
-  const electionId = election?.id ?? proposal.electionId ?? null;
   if (election) { const closed = coalitionBlock(election, date); if (closed) throw new Error(closed.replace('le coalizioni', 'le trattative').replace('Le coalizioni', 'Le trattative')); }
-  const beneficiary = members.find(item => item.id === (proposal.partyId ?? player.id));
-  if (!beneficiary) throw new Error('Il beneficiario non fa parte dell’alleanza.');
-  const key = talkRefusalKey(alliance.id, kind, electionId, kind === 'incarico' ? `${beneficiary.id}:${proposal.office}` : kind === 'punto-comune' ? proposal.theme : beneficiary.id);
+  const ctx = talkContext(world, alliance, player, proposal, election);
+  const { kind, members, others, beneficiary, term, key } = ctx;
   const cooldown = refusalBlock(world, key, date);
   if (cooldown) throw new Error(`Richiesta già respinta: ${cooldown}`);
-  const shares = trueShares(world);
-  const share = item => shares.get(item.id) ?? item.baseline ?? 0;
-  const total = members.reduce((sum, item) => sum + share(item), 0) || 1;
-  const strongest = [...members].sort((a, b) => share(b) - share(a))[0];
-  let term, answers = [], cohesionGain = 0;
-  if (kind === 'guida') {
-    if (alliance.partyIds.length < 3 && alliance.kind !== 'coalizione' && !election) { /* an alliance of two also has a lead for the vote */ }
-    term = { kind: 'guida', partyId: beneficiary.id, text: `${beneficiary.label} guida la lista comune`, electionId };
-    for (const partner of others.filter(item => item.id !== beneficiary.id)) {
-      const ratio = share(beneficiary) / Math.max(0.1, share(partner));
-      const base = partner.id === strongest.id && beneficiary.id !== strongest.id ? (ratio >= 0.75 ? 0.35 : 0.08) : ratio >= 1 ? 0.8 : ratio >= 0.6 ? 0.5 : 0.25;
-      answers.push(partnerAnswer(world, partner, player, base, { why: partner.id === strongest.id && beneficiary.id !== strongest.id ? `${partner.label} è il partito più forte e rivendica la guida` : `${beneficiary.label} pesa meno di ${partner.label}: non lo accetta come capofila` }));
-    }
-  } else if (kind === 'collegi') {
-    const extra = [3, 6, 10].includes(Number(proposal.extra)) ? Number(proposal.extra) : 3;
-    term = { kind: 'collegi', partyId: beneficiary.id, extra, text: `${beneficiary.label} ottiene il ${Math.round(share(beneficiary) * 100 / total) + extra}% delle candidature (il suo peso è ${Math.round(share(beneficiary) * 100 / total)}%)`, electionId };
-    for (const partner of others.filter(item => item.id !== beneficiary.id)) answers.push(partnerAnswer(world, partner, player, 0.82 - extra * 0.045, { why: `cedere ${extra} punti di candidature a ${beneficiary.label} è troppo per ${partner.label}` }));
-  } else if (kind === 'incarico') {
-    const scope = OFFICE_SCOPE(election?.type ?? proposal.type ?? 'politiche');
-    const office = ALLIANCE_OFFICES[scope].find(item => item.id === proposal.office);
-    if (!office) throw new Error('Incarico non valido.');
-    if (alliance.terms.some(item => item.kind === 'incarico' && item.status === 'aperto' && item.office === office.id && (item.electionId ?? null) === electionId)) throw new Error(`«${office.label}» è già stato assegnato in questa trattativa.`);
-    const slots = Math.max(1, Math.round(ALLIANCE_OFFICES[scope].length * share(beneficiary) / total));
-    const held = alliance.terms.filter(item => item.kind === 'incarico' && item.status === 'aperto' && item.partyId === beneficiary.id && (item.electionId ?? null) === electionId).length;
-    term = { kind: 'incarico', partyId: beneficiary.id, office: office.id, text: `${beneficiary.label} ottiene: ${office.label}`, electionId };
-    for (const partner of others.filter(item => item.id !== beneficiary.id)) answers.push(partnerAnswer(world, partner, player, 0.9 - office.value * 0.13 - Math.max(0, held + 1 - slots) * 0.3, { why: held + 1 > slots ? `${beneficiary.label} ha già più incarichi di quanti ne giustifichi il suo peso` : `${partner.label} vuole «${office.label}» per sé` }));
-  } else if (kind === 'punto-comune') {
-    const theme = THEME_BY_ID[proposal.theme];
-    if (!theme) throw new Error('Tema non valido.');
-    const row = commonProgramOf(world, alliance).find(item => item.id === theme.id);
-    if (row.state === 'concordato') throw new Error(`Sul tema «${theme.label}» c’è già un punto comune.`);
-    if (row.state === 'condiviso') { term = { kind: 'punto-comune', partyId: player.id, theme: theme.id, text: `Punto comune su ${theme.label.toLowerCase()}`, electionId }; }
-    else {
-      term = { kind: 'punto-comune', partyId: player.id, theme: theme.id, text: `Punto comune su ${theme.label.toLowerCase()}`, electionId };
-      for (const partner of others) answers.push(partnerAnswer(world, partner, player, row.state === 'in conflitto' ? 0.22 : 0.72 - row.gap * 0.1, { why: `su ${theme.label.toLowerCase()} le posizioni distano ${row.gap} punti` }));
-    }
-  } else throw new Error('Tipo di richiesta non valido.');
-  const refusing = answers.filter(item => !item.yes);
-  const accepted = refusing.length === 0;
+  if ((alliance.negotiations ?? []).some(item => item.status === 'controproposta' && item.key === key)) throw new Error('Su questa richiesta c’è già una controproposta in attesa della tua risposta.');
+  const round = negotiateTalk(ctx.ctxFor, ctx.approvers);
+  const { answers, outcome } = round;
+  const refusing = answers.filter(item => item.stance === 'rifiuta');
+  const accepted = outcome === 'accettata';
+  let sealed = null, cohesionGain = 0;
+  const expires = (() => { const until = addDays(date, NEGOTIATION_RULES.counterDays); const close = election ? coalitionDeadline(election) : null; return close && close < until ? close : until; })();
+  const entry = { id: `neg|${alliance.id}|${(alliance.negotiations ?? []).length + 1}|${date}|${kind}`, key, kind, electionId: ctx.electionId, electionLabel: election?.label ?? null, proposerId: player.id, beneficiaryId: beneficiary.id, request: term, date, expires: outcome === 'controproposta' ? expires : null, status: outcome, answers: answers.map(item => ({ partyId: item.partyId, label: item.label, score: item.score, stance: item.stance, why: item.why, factors: item.factors })), counter: round.counter, termIds: [], log: [{ date, text: `Proposta: ${term.text}` }] };
   if (accepted) {
-    alliance.terms.push({ ...term, id: `${alliance.id}|${kind}|${alliance.terms.length + 1}|${date}`, date, status: 'aperto', evidence: null, due: election?.electionDate ?? null });
-    if (kind === 'guida') { alliance.leaderId = beneficiary.id; if (alliance.partyIds.length >= 3) alliance.label = ledName(alliance, beneficiary.label); }
-    if (kind === 'punto-comune') {
-      for (const a of members) for (const b of members) if (a.id < b.id) { const gap = Math.abs((programPositionOf(world, a, term.theme) ?? NaN) - (programPositionOf(world, b, term.theme) ?? NaN)); if (gap >= 2) world.compromises = { ...(world.compromises ?? {}), [`${programPairKey(a.id, b.id)}|${term.theme}`]: { date, theme: term.theme } }; }
-      world.compromises = { ...(world.compromises ?? {}), [`${[...alliance.partyIds].sort().join('+')}|${term.theme}`]: { date, theme: term.theme } };
-    }
-    cohesionGain = kind === 'punto-comune' ? 3 : -1;
-    for (const partner of others.filter(item => item.id !== beneficiary.id)) world.ties[tieKey(beneficiary.id, partner.id)] = round1(clamp((world.ties[tieKey(beneficiary.id, partner.id)] ?? 0) - 1.5, -100, 100));
+    sealed = sealTerm(world, alliance, members, player, term, date, election);
+    entry.termIds.push(sealed.id);
+    entry.log.push({ date, text: answers.length ? `Accettata da ${answers.map(item => item.label).join(', ')}` : 'Accettata: il tema era già condiviso' });
+    cohesionGain = kind === 'punto-comune' ? 3 : kind === 'coordinamento' ? 2 : -1;
+    if (CONCEDES(kind)) for (const partner of others.filter(item => item.id !== beneficiary.id)) world.ties[tieKey(beneficiary.id, partner.id)] = round1(clamp((world.ties[tieKey(beneficiary.id, partner.id)] ?? 0) - 1.5, -100, 100));
+  } else if (outcome === 'controproposta') {
+    entry.log.push({ date, text: `Controproposta di ${round.counter.byLabel}: ${round.counter.text}` });
   } else {
     for (const item of refusing) world.ties[tieKey(player.id, item.partyId)] = round1(clamp((world.ties[tieKey(player.id, item.partyId)] ?? 0) - 3, -100, 100));
     cohesionGain = -2;
     recordRefusal(world, key, date, refusing.map(item => item.why).join('; '));
+    entry.log.push({ date, text: `Respinta: ${refusing.map(item => `${item.label}: ${item.why}`).join('; ')}` });
   }
+  logNegotiation(alliance, entry);
   alliance.cohesion = clamp(Math.round((alliance.cohesion ?? 60) + cohesionGain), 0, 100);
-  const text = accepted ? `Accordo: ${term.text}` : `Richiesta respinta (${term.text}): ${refusing.map(item => `${item.label}: ${item.why}`).join('; ')}`;
+  const text = accepted ? `Accordo: ${term.text}` : outcome === 'controproposta' ? `Controproposta su «${term.text}»: ${round.counter.text}` : `Richiesta respinta (${term.text}): ${refusing.map(item => `${item.label}: ${item.why}`).join('; ')}`;
   alliance.history = [...(alliance.history ?? []), { date, text }].slice(-12);
-  logEvent(world, date, { kind: accepted ? 'alleanza' : 'rottura', icon: accepted ? 'link' : 'unlink', scope: 'nazionale', title: accepted ? `${alliance.label}: ${term.text}` : `${alliance.label}: richiesta respinta`, body: `${text} (simulazione).`, tone: accepted ? 'good' : 'bad', partyId: player.id });
-  return { world, accepted, term: accepted ? alliance.terms.at(-1) : term, answers, reasons: refusing.map(item => item.why), retryAfter: accepted ? null : world.refusals?.[key]?.until ?? null };
+  logEvent(world, date, { kind: accepted ? 'alleanza' : outcome === 'controproposta' ? 'alleanza' : 'rottura', icon: accepted ? 'link' : outcome === 'controproposta' ? 'law' : 'unlink', scope: 'nazionale', title: accepted ? `${alliance.label}: ${term.text}` : outcome === 'controproposta' ? `${alliance.label}: controproposta` : `${alliance.label}: richiesta respinta`, body: `${text} (simulazione).`, tone: accepted ? 'good' : outcome === 'controproposta' ? 'neutral' : 'bad', partyId: player.id });
+  return { world, accepted, countered: outcome === 'controproposta', outcome, negotiation: entry, counter: round.counter, term: accepted ? sealed : term, answers, reasons: outcome === 'controproposta' ? [round.counter.text] : refusing.map(item => item.why), retryAfter: outcome === 'respinta' ? world.refusals?.[key]?.until ?? null : null };
+}
+const CONCEDES = kind => kind === 'guida' || kind === 'collegi' || kind === 'incarico';
+// The player answers a counter-proposal: accepting it writes its terms (and the concession it asked: a position moved, an office given), refusing it closes the negotiation (the partner remembers it).
+// A counter-proposal not answered by its deadline (seven days, never beyond the closing of the lists) expires: expireNegotiations.
+export function answerCounter(input, allianceId, negotiationId, accept, date, { election = null } = {}) {
+  const world = copy(input);
+  const alliance = world.alliances.find(item => item.id === allianceId && item.status === 'active');
+  const player = playerParty(world);
+  const entry = alliance?.negotiations?.find(item => item.id === negotiationId);
+  if (!alliance || !player || !entry) throw new Error('Trattativa non trovata.');
+  if (entry.status !== 'controproposta') throw new Error('Questa trattativa è già chiusa.');
+  if ((entry.expires && date > entry.expires) || (election && coalitionBlock(election, date))) { entry.status = 'scaduta'; entry.log.push({ date, text: 'Scaduta: la controproposta non è più sul tavolo' }); throw new Error('La controproposta è scaduta.'); }
+  const counter = entry.counter;
+  const by = world.parties.find(item => item.id === counter.by);
+  const members = talkMembers(world, alliance);
+  if (accept) {
+    for (const term of counter.terms) {
+      if (term.kind === 'incarico' && alliance.terms.some(item => item.kind === 'incarico' && item.status === 'aperto' && item.office === term.office && (item.electionId ?? null) === entry.electionId)) continue;
+      const sealed = sealTerm(world, alliance, members, player, { ...term, electionId: entry.electionId, ...(election?.type ? { electionType: election.type } : {}), counterOf: entry.id }, date, election);
+      entry.termIds.push(sealed.id);
+    }
+    if (counter.move) {
+      world.programPositions = { ...(world.programPositions ?? {}), [player.id]: { ...(world.programPositions?.[player.id] ?? {}), [counter.move.themeId]: counter.move.value } };
+      addEffect(world, { partyId: player.id, delta: -0.2, remaining: 3, cause: 'compromesso', label: 'Compromesso sul programma comune' });
+    }
+    if (by) world.ties[tieKey(player.id, by.id)] = round1(clamp((world.ties[tieKey(player.id, by.id)] ?? 0) + 1.5, -100, 100));
+    alliance.cohesion = clamp(Math.round((alliance.cohesion ?? 60) + 1), 0, 100);
+    entry.status = 'conclusa'; entry.closedAt = date;
+    entry.log.push({ date, text: `Controproposta accettata: ${counter.terms.map(item => item.text).join(' · ')}` });
+    alliance.history = [...(alliance.history ?? []), { date, text: `Accordo dopo una controproposta di ${counter.byLabel}: ${counter.terms.map(item => item.text).join(' · ')}` }].slice(-12);
+  } else {
+    if (by) world.ties[tieKey(player.id, by.id)] = round1(clamp((world.ties[tieKey(player.id, by.id)] ?? 0) - 2, -100, 100));
+    recordRefusal(world, entry.key, date, `controproposta di ${counter.byLabel} respinta`);
+    entry.status = 'respinta'; entry.closedAt = date;
+    entry.log.push({ date, text: `Controproposta di ${counter.byLabel} respinta dal tuo partito` });
+    alliance.history = [...(alliance.history ?? []), { date, text: `Respinta la controproposta di ${counter.byLabel} («${entry.request.text}»)` }].slice(-12);
+  }
+  logEvent(world, date, { kind: 'alleanza', icon: accept ? 'link' : 'unlink', scope: 'nazionale', title: `${alliance.label}: controproposta ${accept ? 'accettata' : 'respinta'}`, body: `${counter.text} (simulazione).`, tone: accept ? 'good' : 'neutral', partyId: player.id });
+  return { world, accepted: Boolean(accept), negotiation: entry };
+}
+// The counter-proposals nobody answered in time expire (their deadline, or the closing of the lists of their election): the partner that made it cools a little.
+export function expireNegotiations(input, date, elections = []) {
+  let world = input, changed = false;
+  for (const alliance of input.alliances ?? []) for (const entry of alliance.negotiations ?? []) {
+    if (entry.status !== 'controproposta') continue;
+    const election = elections.find(item => item.id === entry.electionId);
+    const closed = election ? coalitionBlock(election, date) : null;
+    if (!(entry.expires && date > entry.expires) && !closed) continue;
+    if (!changed) { world = copy(input); changed = true; }
+    const own = world.alliances.find(item => item.id === alliance.id);
+    const mine = own.negotiations.find(item => item.id === entry.id);
+    mine.status = 'scaduta'; mine.closedAt = date; mine.log.push({ date, text: closed ? 'Scaduta: le liste sono state depositate' : 'Scaduta: nessuna risposta entro il termine' });
+    const player = playerParty(world);
+    if (player && mine.counter?.by) world.ties[tieKey(player.id, mine.counter.by)] = round1(clamp((world.ties[tieKey(player.id, mine.counter.by)] ?? 0) - 1, -100, 100));
+    own.history = [...(own.history ?? []), { date, text: `Scaduta la controproposta di ${mine.counter?.byLabel ?? 'un partner'} su «${mine.request.text}»` }].slice(-12);
+  }
+  return world;
+}
+// The commitments of an election other than the general one are checked when that vote has passed, against the coalition really registered for it: kept if the beneficiary ran in it (with the
+// leadership, for a leadership term), betrayed if the coalition was withdrawn or left the beneficiary out, lapsed if no coalition was formed. (The general election checks its own at the vote: settleElectoralTerms.)
+export function settleDueTerms(input, { elections = [], date }) {
+  let world = input, changed = false;
+  const settled = [];
+  for (const alliance of input.alliances ?? []) {
+    for (const term of alliance.terms ?? []) {
+      if (term.status !== 'aperto' || !term.electionId) continue;
+      const election = elections.find(item => item.id === term.electionId);
+      const past = election ? (election.status === 'held' || (election.electionDate && election.electionDate < date)) : (term.due && term.due < date);
+      if (!past) continue;
+      if (!changed) { world = copy(input); changed = true; }
+      const own = world.alliances.find(item => item.id === alliance.id);
+      const mine = own.terms.find(item => item.id === term.id) ?? own.terms.find(item => item === term);
+      const records = (own.coalitions ?? []).filter(item => item.electionId === term.electionId);
+      const approved = [...records].reverse().find(item => item.status === 'approvata') ?? null;
+      const withdrawn = !approved && records.some(item => item.status === 'ritirata');
+      const runners = approved ? (approved.members?.length ? approved.members : own.partyIds) : [];
+      let outcome = 'decaduto';
+      if (approved && runners.length > 1) outcome = !runners.includes(mine.partyId) ? 'tradito' : mine.kind === 'guida' ? (own.leaderId === mine.partyId ? 'mantenuto' : 'tradito') : 'mantenuto';
+      else if (withdrawn) outcome = 'tradito';
+      mine.status = outcome; mine.closedAt = date; mine.evidence = { registered: Boolean(approved), withdrawn, members: runners };
+      const player = playerParty(world);
+      const promisor = own.leaderId && own.leaderId !== mine.partyId ? own.leaderId : own.partyIds.find(id => id !== mine.partyId) ?? null;
+      const text = `${own.label}: ${outcome === 'mantenuto' ? 'mantenuto' : outcome === 'tradito' ? 'non rispettato' : 'decaduto'} l’impegno «${mine.text}»${election ? ` (${election.label})` : ''}.`;
+      if (outcome !== 'decaduto') { own.cohesion = clamp((own.cohesion ?? 60) + (outcome === 'mantenuto' ? 3 : -8), 0, 100); if (promisor) applyAccordOutcome(world, { fromPartyId: promisor, toPartyId: mine.partyId, outcome, weight: 1, text }, date); }
+      else own.cohesion = clamp((own.cohesion ?? 60) - 1, 0, 100);
+      own.history = [...(own.history ?? []), { date, text }].slice(-12);
+      settled.push({ term: mine, outcome, allianceId: own.id, promisorId: promisor, playerInvolved: Boolean(player && (mine.partyId === player.id || promisor === player.id)), text });
+    }
+  }
+  return { world, settled };
+}
+// The register of the negotiations of the player's alliance, newest first, with the terms each produced and their state now.
+export function negotiationsOf(world, allianceId) {
+  const alliance = world?.alliances?.find(item => item.id === allianceId);
+  if (!alliance) return [];
+  return (alliance.negotiations ?? []).map(entry => ({ ...entry, terms: entry.termIds.map(id => alliance.terms?.find(term => term.id === id)).filter(Boolean).map(term => ({ id: term.id, text: term.text, status: term.status, due: term.due ?? null })) }));
 }
 // The terms of an alliance a UI shows: open, kept, betrayed.
 export const termsOfAlliance = alliance => (alliance?.terms ?? []).map(item => ({ ...item }));
@@ -2439,11 +2575,13 @@ function applyAccordOutcome(world, { fromPartyId, toPartyId, outcome, weight = 1
 // At the general election the terms the player's party obtained entering a coalition are read against what really happened: the veto (the target is not in the coalition), the leadership
 // (the party leads it), the programme (the area is on the agenda of the leader), the candidacies (more districts than its weight gives). quotas: { [partyId]: { base, boosted } } of the Camera.
 // Kept or betrayed, the ties between the forces, the cohesion of the alliance and the grudges move.
-export function settleElectoralTerms(input, { coalitions = [], quotas = {}, date }) {
+export function settleElectoralTerms(input, { coalitions = [], quotas = {}, date, election = null }) {
   const world = copy(input);
   const settled = [];
-  for (const alliance of world.alliances.filter(item => item.status !== 'merged' && (item.terms ?? []).some(term => term.status === 'aperto'))) {
-    for (const term of alliance.terms.filter(item => item.status === 'aperto')) {
+  // with the vote known, only its own commitments (and the old ones written without an election) are checked here: those of a municipal or regional vote wait for theirs (settleDueTerms)
+  const ofThisVote = term => !election || !term.electionId || term.electionId === election.id;
+  for (const alliance of world.alliances.filter(item => item.status !== 'merged' && (item.terms ?? []).some(term => term.status === 'aperto' && ofThisVote(term)))) {
+    for (const term of alliance.terms.filter(item => item.status === 'aperto' && ofThisVote(item))) {
       const coalition = coalitions.find(item => item.partyIds.includes(term.partyId));
       let outcome = 'decaduto', evidence = {};
       if (coalition) {
@@ -2453,6 +2591,7 @@ export function settleElectoralTerms(input, { coalitions = [], quotas = {}, date
         else if (term.kind === 'punto-comune') { outcome = coalition.partyIds.length > 1 && coalition.partyIds.includes(term.partyId) ? 'mantenuto' : 'tradito'; evidence = { theme: term.theme }; }
         else if (term.kind === 'incarico') { outcome = coalition.partyIds.includes(term.partyId) && coalition.partyIds.length > 1 ? 'mantenuto' : 'tradito'; evidence = { office: term.office }; }
         else if (term.kind === 'collegi') { const q = quotas[term.partyId]; outcome = q && q.boosted > q.base ? 'mantenuto' : 'tradito'; evidence = q ?? {}; }
+        else if (term.kind === 'coordinamento') { outcome = coalition.partyIds.length > 1 && coalition.partyIds.includes(term.partyId) ? 'mantenuto' : 'tradito'; evidence = { members: coalition.partyIds }; }
       }
       term.status = outcome; term.closedAt = date; term.evidence = evidence;
       if (!coalition) { settled.push({ term, outcome, allianceId: alliance.id, withPartyIds: [] }); continue; }
@@ -2468,6 +2607,7 @@ export function settleElectoralTerms(input, { coalitions = [], quotas = {}, date
 
 // Polls and allies shape the opening of a campaign.
 // region: the region of a race that is not the one of the player (a regional, provincial or municipal race elsewhere reads the polls of that region).
+export const COORDINATION_BOOST = 1.25;
 export function campaignPollBonus(world, electionType, stats = {}, relations = [], { region = null } = {}) {
   if (!world) return { bonus: 0, share: null, allies: 0 };
   const player = playerParty(world);
@@ -2483,8 +2623,10 @@ export function campaignPollBonus(world, electionType, stats = {}, relations = [
   const allies = alliance ? alliance.partyIds.filter(id => id !== player.id).reduce((sum, id) => sum + (shares.find(row => row.partyId === id)?.share ?? 0), 0) : 0;
   // `partyTerm` is what the weight of the party in the polls gives, `alliesTerm` what its allies add: a campaign that already starts from the weight of the party (an anchor in the polls, the pull of the party
   // on its candidate) takes only the second (store.startCampaign), so that the same weight is not counted twice.
-  const partyTerm = (share - 6) * 0.2, alliesTerm = allies * 0.08;
-  return { bonus: round2(clamp(partyTerm + alliesTerm, -2, 4)), share: round1(share), allies: round1(allies), partyTerm: round2(partyTerm), alliesTerm: round2(alliesTerm) };
+  // a campaign coordinated with the allies for a vote of this kind (an open «coordinamento» term of the alliance) makes their votes count a quarter more
+  const coordinated = Boolean(alliance && (alliance.terms ?? []).some(term => term.kind === 'coordinamento' && term.status === 'aperto' && (!term.electionType || String(term.electionType).slice(0, 6) === String(electionType).slice(0, 6) || (term.electionType === 'politiche' && electionType === 'politica'))));
+  const partyTerm = (share - 6) * 0.2, alliesTerm = allies * 0.08 * (coordinated ? COORDINATION_BOOST : 1);
+  return { bonus: round2(clamp(partyTerm + alliesTerm, -2, 4)), share: round1(share), allies: round1(allies), partyTerm: round2(partyTerm), alliesTerm: round2(alliesTerm), coordinated };
 }
 export { STRATEGIES };
 

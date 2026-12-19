@@ -1,9 +1,9 @@
-import { campaignScope } from '../core/campaign-engine.js?v=20261219-4';
-import { allianceKind, allianceOf, isSurveyed, latestPoll, PRESENCE_LABELS, PRESENCE_RULES, presenceOverview, STRATEGIES } from '../core/world-engine.js?v=20261219-4';
-import { formatDate } from '../core/time.js?v=20261219-4';
-import { artTile, emblem, glyph, inkOn } from './visuals.js?v=20261219-4';
-import { distinctSeries, sparkline } from './charts.js?v=20261219-4';
-import { documentedProgramOf, programTexts } from '../data/party-program-values.js?v=20261219-4';
+import { campaignScope } from '../core/campaign-engine.js?v=20261219-5';
+import { allianceKind, allianceOf, isSurveyed, latestPoll, PRESENCE_LABELS, PRESENCE_RULES, presenceOverview, STRATEGIES } from '../core/world-engine.js?v=20261219-5';
+import { formatDate } from '../core/time.js?v=20261219-5';
+import { artTile, emblem, glyph, inkOn } from './visuals.js?v=20261219-5';
+import { distinctSeries, sparkline } from './charts.js?v=20261219-5';
+import { COALITION_STATES, coalitionStateOf, compositionSection, electionFacts, electionKpis, overviewSection, programSection, registerSection, talksSection } from './alliance-panels.js?v=20261219-5';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pctFormats = new Map();
@@ -253,48 +253,6 @@ function invitePanel(party, options) {
   const merge = impact.partners.length ? (impact.mergeBlock ? `<li data-invite-merge-block><b>Fusione delle intere alleanze:</b> non disponibile. ${esc(impact.mergeBlock)}</li>` : `<li><b>Proponi la fusione delle intere alleanze:</b> ${names(impact.partners)} ${plural ? 'devono acconsentire uno per uno; chi rifiuta resta nell’accordo originale.' : 'deve acconsentire; se rifiuta resta nell’accordo originale.'} Con la fusione passano composizione, leadership, rapporti, condizioni, storico e registrazioni dell’accordo. Le elezioni concluse non cambiano; le approvazioni per elezioni ancora aperte vanno riverificate.</li>`) : '';
   return `<div class="invite-choice" data-invite-choice><p class="quiet-copy"><b>${esc(party.label)}</b> fa già parte di un altro accordo. Come vuoi invitarlo?</p><ul class="invite-preview">${partners}${stays}${merge}</ul><div class="setting-actions"><button class="secondary-button" data-world-invite="${esc(party.id)}" data-invite-mode="individual">Invita soltanto questo partito ${cost}</button>${impact.partners.length ? `<button class="secondary-button" data-world-invite="${esc(party.id)}" data-invite-mode="merge"${impact.mergeBlock ? ' disabled aria-disabled="true"' : ''}>Proponi la fusione delle intere alleanze ${cost}</button>` : ''}</div>${retry}</div>`;
 }
-// Where a position comes from and the documents of a party: drawn by ui/program-provenance.js, which arrives with the alliances page (observatory-view.js) — nothing before the texts are loaded.
-const provenanceUi = () => programTexts()?.ui ?? null;
-const provenance = (source, value) => provenanceUi()?.provenance(source, value) ?? '';
-function programPanel(members, options, secretary) {
-  if (!options.programAnalysis) return '';
-  const partners = members.filter(member => !member.isPlayer);
-  const blocks = partners.map(member => {
-    const analysis = options.programAnalysis(member.id);
-    if (!analysis) return '';
-    const rows = analysis.rows.map(row => `<tr class="level-${esc(row.level)}" data-program-theme="${esc(row.id)}"><th scope="row">${esc(row.label)}</th><td>${esc(row.aText)}</td><td>${esc(row.bText)}${provenance(row.bSource, row.b)}</td><td><span class="badge ${row.level === 'incompatibile' ? 'badge-bad' : ''}">${esc(LEVEL_LABEL[row.level] ?? row.level)}</span>${secretary && !options.windowClosed && (row.level === 'incompatibile' || row.level === 'conflitto') ? ` <button type="button" class="secondary-button compact" data-world-compromise="${esc(member.id)}|${esc(row.id)}">Cerca un compromesso · 1 giorno · 3 cap.</button>` : ''}</td></tr>`).join('');
-    const documented = documentedProgramOf(member);
-    const english = typeof document !== 'undefined' && document.documentElement.lang === 'en';
-    // what the party's documents are: their status (documented, partly, being drafted, no positions), the documents with kind and date, and the topics beyond the ten themes
-    const docNote = provenanceUi()?.docNote(member, documented) ?? '';
-    return `<details class="coalition-program" data-coalition-program="${esc(member.id)}"${analysis.hard.length ? ' open' : ''}><summary>Programma con ${esc(member.label)} · compatibilità ${Math.round(analysis.score * 100)}%${analysis.hard.length ? ` · <b class="bad-ink">${analysis.hard.length} incompatibilità da negoziare</b>` : ''}</summary>
-      <div class="table-scroll"><table class="program-table"><thead><tr><th>Tema</th><th>Tu</th><th>${esc(member.label)}</th><th>Esito</th></tr></thead><tbody>${rows}</tbody></table></div>
-      ${provenanceUi()?.coverage(analysis.documented ?? 0) ?? ''}${docNote}</details>`;
-  }).join('');
-  return blocks ? `<h4>Programma comune</h4>${blocks}` : '';
-}
-// The elections the alliance can be registered as a coalition for: explicit approval, one election at a time, until the lists are filed.
-// The talks inside the alliance, one block for each election that is still open: leadership, candidacies, offices and the common programme, each with its own button (store.proposeAllianceTerm).
-function talksPanel(alliance, options, secretary) {
-  const elections = (options.coalitionElections?.() ?? []).filter(item => !item.block);
-  if (!elections.length || !options.allianceTalkOptions || alliance.partyIds.length < 2) return '';
-  const blocks = elections.map(election => {
-    const talk = options.allianceTalkOptions(election.id);
-    if (!talk) return '';
-    const member = talk.members.map(item => `<option value="${esc(item.id)}">${esc(item.label)} · ${item.fair}% del peso</option>`).join('');
-    const office = talk.offices.filter(item => !item.taken).map(item => `<option value="${esc(item.id)}">${esc(item.label)}</option>`).join('');
-    const btn = (kind, label) => secretary ? `<button type="button" class="secondary-button compact" data-world-term="${kind}" data-term-election="${esc(election.id)}">${label} · 1 giorno · 2 cap.</button>` : '';
-    const rows = talk.themes.map(row => `<tr data-talk-theme="${esc(row.id)}"><td>${esc(row.label)}</td><td>${esc(row.state)}</td><td>${row.state === 'concordato' ? '' : secretary ? `<button type="button" class="ghost-button compact" data-world-term="punto-comune" data-term-election="${esc(election.id)}" data-term-theme="${esc(row.id)}">Proponi punto comune</button>` : ''}</td></tr>`).join('');
-    const open = talk.open.length ? `<ul class="talk-terms">${talk.open.map(term => `<li>${esc(term.text)}</li>`).join('')}</ul>` : '<p class="quiet-copy">Nessun accordo ancora concordato per questa elezione.</p>';
-    return `<details class="alliance-talk" data-alliance-talk="${esc(election.id)}"><summary><strong>${esc(election.label)}</strong> <small>trattative fino al ${esc(formatDate(election.deadline))}</small></summary>
-      <div class="talk-open"><h5>Concordato</h5>${open}</div>
-      <div class="talk-form" data-term-form><h5>Capolista</h5><label>Chi guida la lista comune<select data-term-party>${member}</select></label>${btn('guida', 'Proponi come capolista')}</div>
-      <div class="talk-form" data-term-form><h5>Candidature</h5><label>Per quale partito<select data-term-party>${member}</select></label><label>Punti di candidature oltre il suo peso<select data-term-extra><option value="3">+3 punti</option><option value="6">+6 punti</option><option value="10">+10 punti</option></select></label>${btn('collegi', 'Chiedi più candidature')}</div>
-      <div class="talk-form" data-term-form><h5>Incarichi</h5><label>Per quale partito<select data-term-party>${member}</select></label><label>Incarico<select data-term-office>${office}</select></label>${btn('incarico', 'Chiedi l’incarico')}</div>
-      <div class="talk-form"><h5>Programma comune</h5><table class="program-table"><thead><tr><th>Tema</th><th>Stato</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
-  }).join('');
-  return `<h4>Trattative nell’alleanza</h4><p class="quiet-copy">Chiedi ai partner capolista, candidature, incarichi e punti del programma: ognuno risponde secondo il suo peso e i rapporti. Gli accordi diventano impegni, verificati al voto. Dopo il deposito delle liste non si tratta più.</p>${blocks}`;
-}
 // What was asked and how it ended: the requests received (the ones waiting first), those sent, and the history.
 function requestsPanel(options) {
   const view = options.allianceRequests?.();
@@ -331,14 +289,16 @@ const kindOfElection = item => (ELECTION_KINDS.find(([, , types]) => types.inclu
 function coalitionPicker(item, options) {
   const list = options.coalitionCandidates?.(item.id) ?? [];
   if (!list.length) return `<button type="button" class="secondary-button compact" data-world-register="${esc(item.id)}">Presenta come coalizione · 1 giorno · 4 cap.</button>`;
-  const rows = list.map(party => `<li><label><input type="checkbox" data-coalition-pick="${esc(item.id)}" value="${esc(party.id)}"${party.chosen ? ' checked' : ''}> <b>${esc(party.abbreviation)}</b> <small>${party.share === null ? '' : `${Number(party.share).toFixed(1).replace('.', ',')}% · `}${party.inAlliance ? 'nell’alleanza' : 'fuori dall’alleanza'} · rapporti ${party.relation > 0 ? '+' : ''}${party.relation}${party.clash ? ` · distanza su ${esc(String(party.clash).toLowerCase())}` : ''}</small></label></li>`).join('');
+  const relTone = value => value >= 10 ? 'good' : value <= -10 ? 'bad' : '';
+  const rows = list.map(party => `<li data-coal-party="${esc(party.id)}" data-coal-search="${esc(`${party.label} ${party.abbreviation}`.toLowerCase())}"><label><input type="checkbox" data-coalition-pick="${esc(item.id)}" value="${esc(party.id)}"${party.chosen ? ' checked' : ''}>${emblem({ label: party.label, abbreviation: party.abbreviation, color: party.color, logo: options.logo?.(party.id) }, 'sm')}<span class="coal-pick-main"><b>${esc(party.label)}</b><small>${esc(party.abbreviation)}${party.position ? ` · ${esc(party.position)}` : ''}</small></span><span class="coal-pick-stats"><span title="Peso nell’ultimo sondaggio">${party.share === null ? 'non rilevato' : pct(party.share)}</span><span class="relation-chip ${relTone(party.relation)}" title="Rapporto con te">${party.relation > 0 ? '+' : ''}${party.relation}</span>${party.compat === null || party.compat === undefined ? '' : `<span title="Compatibilità programmatica con te">${Math.round(party.compat * 100)}%</span>`}</span><span class="coal-pick-note">${party.inAlliance ? '<i class="is-in">nell’alleanza</i>' : party.otherAlliance ? `<i class="is-other">in «${esc(party.otherAlliance)}»</i>` : '<i>libero</i>'}${party.clash ? ` <i class="is-clash">distanza su ${esc(String(party.clash).toLowerCase())}</i>` : ''}</span></label></li>`).join('');
   const filter = list.length > 8 ? `<label class="coal-filter"><span>Cerca tra i ${list.length} partiti ammissibili</span><input type="search" data-coalition-filter="${esc(item.id)}" placeholder="Nome o sigla" autocomplete="off"></label>` : '';
-  return `<h5>Scegli i partiti di questa coalizione</h5>${filter}<ul class="coal-pick" data-coal-pick-list="${esc(item.id)}">${rows}</ul><button type="button" class="secondary-button compact" data-world-register="${esc(item.id)}">Presenta questa coalizione · 1 giorno · 4 cap.</button><small class="force-strategy">Ogni elezione ha la sua composizione: puoi presentare partner diversi alle comunali, alle provinciali e alle altre. Ogni partito risponde in base al programma e ai rapporti.</small>`;
+  return `<h5>Scegli i partiti di questa coalizione <small>${list.length} ammissibili · peso, rapporto con te e compatibilità</small></h5>${filter}<ul class="coal-pick" data-coal-pick-list="${esc(item.id)}">${rows}</ul><button type="button" class="primary-button compact" data-world-register="${esc(item.id)}">Presenta questa coalizione · 1 giorno · 4 cap.</button><small class="force-strategy">Ogni elezione ha la sua composizione: un partito può essere alleato in una tornata e correre da solo in un’altra. Ogni partito approva o rifiuta in base al programma e ai rapporti; senza tutte le approvazioni la coalizione non esiste.</small>`;
 }
-function electionBoard(alliance, options, { members, weight, cohesion, secretary }) {
+function electionBoard(alliance, options, { members, cohesion, secretary, index, poll, analyses, negotiations }) {
   const list = options.coalitionElections?.() ?? [];
-  const labelOf = id => members.find(member => member.id === id)?.label ?? id;
+  const labelOf = id => index[id]?.label ?? members.find(member => member.id === id)?.label ?? id;
   const history = alliance.history ?? [];
+  const terms = alliance.terms ?? [];
   const cards = ELECTION_KINDS.map(([id, title]) => {
     const items = list.filter(item => kindOfElection(item) === id);
     const state = items.some(item => item.registered?.status === 'approvata') ? ['Coalizione registrata', 'good'] : items.some(item => !item.block) ? ['Da registrare', 'warn'] : items.length ? ['Liste depositate', 'bad'] : ['Nessuna elezione in vista', 'off'];
@@ -346,17 +306,20 @@ function electionBoard(alliance, options, { members, weight, cohesion, secretary
       const reg = item.registered;
       const talk = options.allianceTalkOptions?.(item.id) ?? null;
       const agreed = talk ? talk.themes.filter(row => row.state === 'concordato').length : 0, total = talk?.themes?.length ?? 0;
-      const open = talk?.open ?? [];
-      const approving = reg?.status === 'approvata' ? (reg.members ?? alliance.partyIds).map(labelOf) : [];
-      const shares = talk?.members?.length ? `<ul class="coal-shares" aria-label="Quota di candidature in base al peso">${talk.members.map(member => `<li><span>${esc(member.label)}</span><b class="hq-bar"><i style="width:${Math.max(4, Math.min(100, member.fair))}%"></i></b><small>${member.fair}%</small></li>`).join('')}</ul>` : '';
+      const facts = electionFacts(item, { members, index, poll, analyses, talk, negotiations, logo: options.logo, alliance });
+      const stateId = coalitionStateOf(item, { secretary, negotiations, terms });
+      const [stateText, stateTone] = COALITION_STATES[stateId];
+      const proposed = (options.coalitionCandidates?.(item.id) ?? []).filter(party => party.chosen).map(party => party.id);
+      const approvals = reg?.status === 'approvata' ? (reg.approvals ?? (reg.members ?? alliance.partyIds).map(pid => ({ id: pid, label: labelOf(pid), approved: true }))) : reg?.status === 'respinta' ? (reg.approvals ?? []) : [];
       const past = history.filter(entry => entry.text.includes(item.label)).slice(-3).map(entry => `<li>${esc(entry.text)}</li>`).join('');
-      return `<article class="coal-election" data-coal-election="${esc(item.id)}" data-coalition-election="${esc(item.id)}"><header><strong>${esc(item.label)}</strong><small>voto del ${esc(formatDate(item.electionDate))} · adesioni fino al ${esc(item.deadline ? formatDate(item.deadline) : '—')}</small></header>
-        <p class="coal-state tone-${reg?.status === 'approvata' ? 'good' : reg?.status === 'respinta' ? 'bad' : item.block ? 'off' : 'warn'}"${reg?.status === 'approvata' ? ' data-coalition-state="registrata"' : ''}>${reg?.status === 'approvata' ? 'Coalizione registrata: i partiti hanno approvato per questa elezione.' : reg?.status === 'respinta' ? `Non approvata: ${esc(reg.reasons?.[0] ?? '')}.` : item.block ? esc(item.block) : 'Ancora da registrare: l’alleanza non è automaticamente una coalizione elettorale.'}</p>
-        <dl class="hq-facts"><div><dt>Partiti che approvano</dt><dd>${approving.length ? approving.map(esc).join(', ') : 'nessuna approvazione ancora'}</dd></div><div><dt>Peso elettorale</dt><dd>${esc(weightLine(weight))}</dd></div><div><dt>Coesione</dt><dd>${cohesion}/100</dd></div><div><dt>Programma comune</dt><dd>${total ? `${agreed} temi su ${total} concordati` : 'non ancora rilevato'}${open.length ? ` · ${open.length} ${open.length === 1 ? 'accordo' : 'accordi'} aperti` : ''}</dd></div></dl>
-        ${shares ? `<h5>Distribuzione di candidati e liste (quota in base al peso)</h5>${shares}` : ''}
-        ${open.length ? `<h5>Accordi e compromessi per questa elezione</h5><ul class="talk-terms">${open.map(term => `<li>${esc(term.text)}</li>`).join('')}</ul>` : ''}
+      const crest = (reg?.status === 'approvata' ? (reg.members?.length ? reg.members : alliance.partyIds) : [...new Set([...alliance.partyIds, ...proposed])]).map(pid => index[pid]).filter(Boolean);
+      return `<article class="coal-election" data-coal-election="${esc(item.id)}" data-coalition-election="${esc(item.id)}" data-coal-status="${esc(stateId)}"><header><div class="coal-crest">${crest.slice(0, 6).map(party => emblem({ label: party.label, abbreviation: party.abbreviation, color: party.color, logo: options.logo?.(party.id) }, 'sm')).join('')}</div><div><strong>${esc(item.label)}</strong><small>voto del ${esc(formatDate(item.electionDate))} · adesioni fino al ${esc(item.deadline ? formatDate(item.deadline) : '—')}</small></div><span class="al-chip al-tone-${stateTone}" data-coal-state-chip>${esc(stateText)}</span></header>
+        <p class="coal-state tone-${reg?.status === 'approvata' ? 'good' : reg?.status === 'respinta' ? 'bad' : item.block ? 'off' : 'warn'}"${reg?.status === 'approvata' ? ' data-coalition-state="registrata"' : ''}>${reg?.status === 'approvata' ? (item.block ? 'Coalizione registrata e liste depositate: la composizione resta questa fino al voto.' : 'Coalizione registrata: i partiti hanno approvato per questa elezione.') : reg?.status === 'respinta' ? `Non approvata: ${esc(reg.reasons?.[0] ?? '')}.` : item.block ? esc(item.block) : !secretary ? esc(ROLE_REASON) : 'Ancora da registrare: l’alleanza non è automaticamente una coalizione elettorale.'}</p>
+        <dl class="hq-facts"><div><dt>Guida e capolista</dt><dd>${facts.leader ? `${esc(facts.leader.label)}${talk?.open?.some(term => term.kind === 'guida') ? ' (concordata per questa elezione)' : ' (capofila dell’alleanza)'}` : '—'}</dd></div><div><dt>Partiti proposti</dt><dd>${proposed.length ? esc(proposed.map(labelOf).join(', ')) : 'nessuno'}</dd></div><div><dt>Partiti confermati</dt><dd>${reg?.status === 'approvata' ? esc((reg.members?.length ? reg.members : alliance.partyIds).map(labelOf).join(', ')) : 'nessuna conferma ancora'}</dd></div><div><dt>Programma comune</dt><dd>${total ? `${agreed} temi su ${total} concordati` : 'non ancora rilevato'}</dd></div><div><dt>Trattative</dt><dd>${facts.concluded} concluse · ${facts.open} in attesa di risposta</dd></div></dl>
+        ${electionKpis(facts, cohesion)}
+        ${approvals.length ? `<h5>Approvazioni dei partecipanti</h5><ul class="coal-members">${approvals.map(entry => `<li class="${entry.approved === false ? 'is-no' : 'is-ok'}"><b>${esc(entry.label ?? labelOf(entry.id))}</b> <small>${entry.approved === false ? 'non approva' : 'approva'}${reg?.custom ? (entry.inAlliance === false ? ' · fuori dall’alleanza' : '') : ''}</small></li>`).join('')}</ul>` : ''}
         ${past ? `<h5>Storico di questa elezione</h5><ul class="coalition-history">${past}</ul>` : ''}
-        ${reg?.status === 'approvata' ? `<h5>Composizione registrata</h5><ul class="coal-members">${(reg.approvals ?? (reg.members ?? []).map(id => ({ id, label: labelOf(id), approved: true }))).map(entry => `<li class="${entry.approved === false ? 'is-no' : 'is-ok'}"><b>${esc(entry.label ?? labelOf(entry.id))}</b> <small>${entry.approved === false ? 'non approva' : 'approva'}${reg.custom ? (entry.inAlliance === false ? ' · fuori dall’alleanza' : '') : ''}</small></li>`).join('')}</ul>${item.block ? '<small class="force-strategy">Liste depositate: la composizione resta congelata fino al voto.</small>' : secretary ? `<button type="button" class="ghost-button compact" data-world-withdraw="${esc(item.id)}">Ritira la coalizione per questa elezione</button>` : ''}`
+        ${reg?.status === 'approvata' ? (item.block ? '<small class="force-strategy">Liste depositate: la composizione resta congelata fino al voto.</small>' : secretary ? `<button type="button" class="ghost-button compact" data-world-withdraw="${esc(item.id)}">Ritira la coalizione per questa elezione</button>` : '')
           : item.block ? '' : secretary ? coalitionPicker(item, options) : `<small class="force-strategy">${esc(ROLE_REASON)}</small>`}</article>`;
     }).join('') : '<p class="quiet-copy">Nessuna elezione di questo tipo ancora in calendario: le coalizioni si formano solo per una elezione precisa.</p>';
     return `<details class="coal-kind" data-coal-kind="${esc(id)}"${items.some(item => !item.block) ? ' open' : ''}><summary><strong>${esc(title)}</strong><span class="coal-chip tone-${state[1]}">${esc(state[0])}</span><small>${items.length} ${items.length === 1 ? 'elezione' : 'elezioni'}</small></summary><div class="coal-kind-body">${body}</div></details>`;
@@ -376,14 +339,13 @@ export function myCoalitionPanel(state, world, index, poll, options = {}) {
   const kindInfo = allianceKind(world, alliance);
   const coalition = kindInfo.kind === 'coalizione';
   const leader = index[alliance.leaderId] ?? [...members].sort((a, b) => (b.baseline ?? 0) - (a.baseline ?? 0))[0] ?? null;
-  const shareOf = id => poll?.results?.find(row => row.partyId === id)?.share ?? null;
-  const measured = members.filter(member => shareOf(member.id) !== null);
-  const total = measured.reduce((sum, member) => sum + shareOf(member.id), 0);
-  const rows = members.map(member => `<li data-coalition-member="${esc(member.id)}"><strong>${esc(member.label)}</strong>${member.id === leader?.id ? ' <span class="badge badge-kind">Capofila</span>' : ''}${member.isPlayer ? ' <span class="badge">Tu</span>' : ''}<small>${shareOf(member.id) === null ? '<span>non nell’ultima rilevazione</span>' : pct(shareOf(member.id))}${member.position ? ` · ${esc(member.position)}` : ''}</small>${member.isPlayer || !Number.isFinite(Number(member.playerRelation)) ? '' : ` <span class="relation-chip ${member.playerRelation >= 10 ? 'good' : member.playerRelation <= -10 ? 'bad' : ''}" data-coalition-relation>Rapporto con te: ${esc(relationLabel(member.playerRelation))} · ${member.playerRelation > 0 ? '+' : ''}${Math.round(member.playerRelation)}</span>`}</li>`).join('');
-  const terms = (alliance.terms ?? []).slice(-6).map(term => `<li><span>${esc(term.text)}</span>${term.status ? ` <span>— ${esc({ aperto: 'in sospeso fino al voto', mantenuto: 'mantenuto', tradito: 'non rispettato', decaduto: 'decaduto' }[term.status] ?? term.status)}</span>` : ''}</li>`).join('');
-  const history = (alliance.history ?? []).slice(-5).map(item => `<li>${esc(item.text)}</li>`).join('');
+  const history = (alliance.history ?? []).slice(-6).map(item => `<li>${esc(item.text)}</li>`).join('');
   const cohesion = Math.max(0, Math.min(100, Math.round(alliance.cohesion)));
   const state_ = cohesion < 25 ? 'in crisi' : cohesion < 40 ? 'fragile' : 'solida';
+  const logo = options.logo;
+  // the programme of the player against each partner (the engine's comparison, computed once for every section), and the register of the talks
+  const analyses = Object.fromEntries(members.filter(member => !member.isPlayer).map(member => [member.id, options.programAnalysis?.(member.id) ?? null]).filter(([, value]) => value));
+  const negotiations = options.allianceNegotiations?.() ?? [];
   // what is registered for a specific election (the lists filed) may differ from the political accord
   const registered = state.national?.campaign?.coalitions?.find(item => item.partyIds.includes(player.id)) ?? null;
   const filed = Boolean(state.national?.campaign?.fixed);
@@ -402,35 +364,35 @@ export function myCoalitionPanel(state, world, index, poll, options = {}) {
     ? `<button type="button" class="secondary-button" data-world-break="${esc(alliance.id)}">Esci dall’accordo${alliance.partyIds.length >= 3 ? ' (gli altri restano insieme)' : ''}</button>${options.windowClosed ? '<small class="force-strategy">Le liste sono depositate: puoi uscire, ma la composizione registrata per il voto resta quella.</small>' : ''}`
     : `<button type="button" class="secondary-button" disabled aria-disabled="true" data-world-break-disabled title="${esc(ROLE_REASON)}">Esci dall’accordo</button><small class="force-strategy" data-leave-reason>${esc(ROLE_REASON)}</small>`;
   const weight = allianceWeight(alliance, index, poll);
-  const kindBadge = `<span class="badge badge-kind" data-coalition-kind="${esc(kindInfo.kind)}">${coalition ? 'Coalizione elettorale' : 'Alleanza politica'}</span>`;
-  const memberFold = allianceFold('composizione', 'users', 'Composizione e peso', `${members.length} partiti · ${weight.total === null ? 'peso non rilevato' : `insieme ${pct(weight.total)}`}`, `${weightBar(weight, index)}<ul class="coalition-members">${rows}</ul><p class="quiet-copy">${esc(weightLine(weight))}</p>`, true);
-  const cohesionFold = allianceFold('coesione', 'heart', 'Coesione e rapporti', `${cohesion}/100 · ${esc(state_)}`, `<p><span>Coesione:</span> <b class="hq-bar ${cohesion < 30 ? 'danger' : ''}"><i style="width:${cohesion}%"></i></b> <small><span>${cohesion}/100 (sim.) ·</span> <span data-coalition-state>${esc(state_)}</span></small></p>${cohesion < 40 ? '<p class="parliament-note" data-coalition-crisis>La coesione è bassa: se scende sotto 25 la coalizione perde il membro più distante (anche il tuo partito, che esce da solo) o, se siete in due, l’intesa si rompe.</p>' : ''}`, cohesion < 40);
-  const programHtml = programPanel(members, options, secretary);
-  const programFold = allianceFold('programma', 'book', 'Compatibilità programmatica', 'tema per tema, con ogni partner', programHtml);
-  const talksHtml = `${talksPanel(alliance, options, secretary)}${requestsPanel(options)}${terms ? `<h4>Condizioni e accordi</h4><ul class="coalition-terms">${terms}</ul>` : '<p class="quiet-copy">Nessuna condizione particolare è stata concordata.</p>'}`;
-  const talksFold = allianceFold('trattative', 'law', 'Trattative e accordi', terms ? 'condizioni concordate e trattative aperte' : 'nessuna condizione concordata', talksHtml);
+  const terms = alliance.terms ?? [];
+  const overview = overviewSection({ alliance, members, leader, weight, cohesion, kindInfo, coalition, analyses, logo, negotiations, terms });
+  const memberFold = allianceFold('composizione', 'users', 'B · Composizione e rapporti', `${members.length} partiti · ${weight.total === null ? 'peso non rilevato' : `insieme ${pct(weight.total)}`} · coesione ${cohesion}/100 (${esc(state_)})`, `${compositionSection({ members, leader, weight, analyses, logo, realLeader: options.realLeader, negotiations })}${cohesion < 40 ? '<p class="parliament-note" data-coalition-crisis>La coesione è bassa: se scende sotto 25 la coalizione perde il membro più distante (anche il tuo partito, che esce da solo) o, se siete in due, l’intesa si rompe.</p>' : ''}`, true);
+  const programHtml = programSection({ members, analyses, logo, secretary, windowClosed: options.windowClosed });
+  const hardCount = Object.values(analyses).reduce((sum, item) => sum + item.hard.length, 0);
+  const programFold = allianceFold('programma', 'book', 'C · Programma comune', `dieci temi a confronto${hardCount ? ` · ${hardCount} incompatibilità da negoziare` : ''}`, programHtml);
+  const pending = negotiations.filter(item => item.status === 'controproposta').length;
+  const talksHtml = talksSection({ alliance, members, options, secretary, logo, analyses, negotiations });
+  const talksFold = allianceFold('trattative', 'law', 'Trattative per elezione', pending ? `${pending} controproposte da decidere` : 'tavolo per ogni elezione · proposte, risposte, controproposte', talksHtml || '<p class="quiet-copy">Nessuna elezione aperta alle trattative.</p>', pending > 0);
+  const registerFold = allianceFold('registro', 'sections', 'Registro delle trattative', `${negotiations.length} ${negotiations.length === 1 ? 'trattativa' : 'trattative'} · condizioni permanenti a parte`, `${registerSection({ alliance, negotiations })}${requestsPanel(options)}`);
   const activitiesHtml = activitiesPanel(alliance, members, options, secretary);
   const activitiesFold = allianceFold('attivita', 'flag', 'Attività comuni', 'cose da fare insieme agli alleati', activitiesHtml);
-  // ONE block for the elections (it replaces «Elezioni, una per una» + «Registrazione per le elezioni», which showed the same states twice): a card for each election with its date, deadline,
-  // parties, approvals, state and the main action.
-  const registrationHtml = `<p class="quiet-copy">L’alleanza è un accordo politico permanente; la coalizione è un’altra cosa: si registra per una singola elezione, con l’approvazione esplicita di ogni partito e fino al deposito delle liste. Dopo, la composizione non cambia.</p>${registeredHtml}${electionBoard(alliance, options, { members, weight, cohesion, secretary })}`;
-  const registrationFold = allianceFold('registrazione', 'ballot', 'Coalizioni per elezione', registered ? 'coalizione registrata' : 'una scheda per ogni tornata', registrationHtml, true);
+  // ONE block for the elections: a card for each election with its date, deadline, parties, approvals, state and the main action.
+  const registrationHtml = `<p class="quiet-copy">L’alleanza è un accordo politico permanente; la coalizione è un’altra cosa: si registra per una singola elezione, con l’approvazione esplicita di ogni partito e fino al deposito delle liste. Dopo, la composizione non cambia.</p>${registeredHtml}${electionBoard(alliance, options, { members, cohesion, secretary, index, poll, analyses, negotiations })}`;
+  const registrationFold = allianceFold('registrazione', 'ballot', 'Coalizioni per elezione', registered ? 'coalizione registrata' : 'una scheda per ogni elezione', registrationHtml, true);
   const ruptureFold = allianceFold('rotture', 'alert', 'Risultati e conseguenze', 'accordi mantenuti o traditi, rotture e storia dell’alleanza', `${history ? `<ul class="coalition-history">${history}</ul>` : '<p class="quiet-copy">Nessun evento registrato.</p>'}<p class="quiet-copy">Uscire dall’accordo peggiora i rapporti con gli alleati; se la coesione scende sotto 25 la coalizione perde il membro più distante. Dopo il deposito delle liste la composizione registrata per il voto non cambia.</p>`);
   const canText = options.windowClosed ? 'le intese sono ferme fino al voto (inviti e uscite riprendono dopo).' : !secretary ? 'solo il segretario del partito invita o esce dall’accordo; tu puoi migliorare i rapporti con le tue attività.' : `${choices.length ? `invitare uno dei ${choices.length} partiti liberi` : 'nessun partito libero da invitare'} · uscire dall’accordo${alliance.partyIds.length >= 3 ? ' (gli altri restano insieme)' : ' (l’intesa si scioglie)'}.`;
-  // A summary card first (name, kind, the three numbers that matter), then the commands one under the other; everything else is a closed fold.
-  const tile = (label, value, tone = '') => `<div class="alliance-tile ${tone}"><small>${esc(label)}</small><strong>${value}</strong></div>`;
-  const summary = `<div class="alliance-summary" data-alliance-summary>
-      <div class="alliance-summary-head"><div class="alliance-summary-title"><span class="section-kicker alliance-kicker">${coalition ? 'La mia coalizione' : 'La mia alleanza'}</span><h3>${esc(alliance.label)}</h3></div>${kindBadge}</div>
-      <div class="alliance-tiles">${tile('Partiti', String(members.length))}${tile('Peso nei sondaggi', weight.total === null ? '—' : esc(pct(weight.total)))}${tile('Coesione', `${cohesion}<small>/100</small>`, cohesion < 25 ? 'is-bad' : cohesion < 40 ? 'is-warn' : 'is-good')}${leader ? tile('Guida', esc(leader.abbreviation ?? leader.label)) : ''}</div>
-      ${weight.measured.length && !weight.complete ? '<p class="quiet-copy">Peso calcolato solo sui partiti rilevati.</p>' : ''}
-      <p class="quiet-copy" data-kind-note>${esc(kindInfo.label)}${coalition ? '' : '. Diventa una coalizione solo se tutti la approvano per una elezione precisa, prima del deposito delle liste.'}</p>
-    </div>`;
+  const group = (n, title, note) => `<h3 class="al-group"><span>${n}</span>${esc(title)}<small>${esc(note)}</small></h3>`;
   return `<section class="my-coalition" data-my-coalition="${esc(alliance.id)}">
     ${reportHtml}
-    ${summary}
+    ${overview}
     <p class="coalition-can" data-coalition-can><strong>Cosa puoi fare ora:</strong> ${esc(canText)}</p>
     <div class="coalition-actions">${invite}${leave}</div>
-    <div class="alliance-folds">${memberFold}${cohesionFold}${programFold}${talksFold}${activitiesFold}${registrationFold}${ruptureFold}</div></section>`;
+    <div class="alliance-folds">
+      ${group(1, 'Alleanza politica', 'l’accordo permanente fra i partiti')}${memberFold}${programFold}
+      ${group(2, 'Coalizione elettorale', 'la composizione approvata per ogni singola elezione')}${registrationFold}
+      ${group(3, 'Lista comune e trattative', 'guida, candidature, incarichi e programma per ogni elezione')}${talksFold}${registerFold}
+      ${group(4, 'Altre funzioni', 'attività comuni, risultati e rotture')}${activitiesFold}${ruptureFold}
+    </div></section>`;
 }
 
 
@@ -515,7 +477,7 @@ export function forcesGrid(state, world, poll, index, logo, realLeader, secretar
     </article>`;
   }).join('');
   const note = player && !secretary ? '<p class="parliament-note">Alleanze e rotture le decide il segretario del partito: da iscritto o dirigente puoi solo influenzare i rapporti con le tue attività.</p>' : '';
-  return `${note}${player && !options.withoutCoalition ? myCoalitionPanel(state, world, index, poll, { secretary, windowClosed: options.windowClosed, allyKinds: options.allyKinds, allyActivities: options.allyActivities, allyOdds: options.allyOdds, funds: options.funds, capital: options.capital, inviteOdds: options.inviteOdds, programAnalysis: options.programAnalysis, allianceTalkOptions: options.allianceTalkOptions, allianceRequests: options.allianceRequests, coalitionElections: options.coalitionElections, coalitionCandidates: options.coalitionCandidates, refusedUntil: options.refusedUntil, inviteBlock: options.inviteBlock, inviteImpact: options.inviteImpact }) : ''}<div class="force-grid">${rows}</div>`;
+  return `${note}${player && !options.withoutCoalition ? myCoalitionPanel(state, world, index, poll, { logo, realLeader, previewTerm: options.previewTerm, allianceNegotiations: options.allianceNegotiations, secretary, windowClosed: options.windowClosed, allyKinds: options.allyKinds, allyActivities: options.allyActivities, allyOdds: options.allyOdds, funds: options.funds, capital: options.capital, inviteOdds: options.inviteOdds, programAnalysis: options.programAnalysis, allianceTalkOptions: options.allianceTalkOptions, allianceRequests: options.allianceRequests, coalitionElections: options.coalitionElections, coalitionCandidates: options.coalitionCandidates, refusedUntil: options.refusedUntil, inviteBlock: options.inviteBlock, inviteImpact: options.inviteImpact }) : ''}<div class="force-grid">${rows}</div>`;
 }
 
 // The reason of a way out of the polls, with the figures that decided it: the SIMULATED consensus (what the thresholds read), the weeks it was held, the state it was in and for how long, and
@@ -604,7 +566,7 @@ export function renderPollsPage(state, options = {}) {
       ${panel('TERRITORIO', 'Il tuo partito regione per regione', regionalMap(world, poll))}
       ${panel('CRONACA POLITICA', 'Cosa muove i sondaggi', chronicle(world, 6))}
     </div>
-    ${panel('PARTITI REALI · COMPORTAMENTI SIMULATI', 'Le forze in campo', forcesGrid(state, world, poll, index, logo, options.realLeader, options.secretary, { allianceOdds: options.allianceOdds, inviteOdds: options.inviteOdds, programAnalysis: options.programAnalysis, allianceTalkOptions: options.allianceTalkOptions, allianceRequests: options.allianceRequests, coalitionElections: options.coalitionElections, coalitionCandidates: options.coalitionCandidates, refusedUntil: options.refusedUntil, inviteBlock: options.inviteBlock, inviteImpact: options.inviteImpact, allianceBlock: options.allianceBlock, allyKinds: options.allyKinds, allyActivities: options.allyActivities, allyOdds: options.allyOdds, funds: options.funds, capital: options.capital }))}
+    ${panel('PARTITI REALI · COMPORTAMENTI SIMULATI', 'Le forze in campo', forcesGrid(state, world, poll, index, logo, options.realLeader, options.secretary, { allianceOdds: options.allianceOdds, inviteOdds: options.inviteOdds, programAnalysis: options.programAnalysis, allianceTalkOptions: options.allianceTalkOptions, previewTerm: options.previewTerm, allianceNegotiations: options.allianceNegotiations, allianceRequests: options.allianceRequests, coalitionElections: options.coalitionElections, coalitionCandidates: options.coalitionCandidates, refusedUntil: options.refusedUntil, inviteBlock: options.inviteBlock, inviteImpact: options.inviteImpact, allianceBlock: options.allianceBlock, allyKinds: options.allyKinds, allyActivities: options.allyActivities, allyOdds: options.allyOdds, funds: options.funds, capital: options.capital }))}
     ${panel('PRESENZA NEI SONDAGGI · SIMULAZIONE', 'Chi entra e chi esce', presencePanel(world))}
     <div class="poll-grid">
       ${panel('ALLEANZE · SIMULATE', 'Intese e rotture', alliances)}
@@ -627,4 +589,4 @@ export function renderBarometerPanel(state) {
 }
 
 // the tooltips of the charts live in chart-tips.js (loaded with the first screen); re-exported here for the pages and tests that import them from this module
-export { attachChartInteractions, hideChartTip, isChartTipVisible } from './chart-tips.js?v=20261219-4';
+export { attachChartInteractions, hideChartTip, isChartTipVisible } from './chart-tips.js?v=20261219-5';

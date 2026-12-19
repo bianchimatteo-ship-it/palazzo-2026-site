@@ -1,13 +1,13 @@
 // MULTIPLAYER — «Partito contro partito». One element, <politicando-multiplayer>, that lives in the main menu and in the Carriera section. It keeps its own state (module level), talks to the Worker through
 // core/mp-client.js and draws only what the server tells it: the browser never computes a result, a share or a seat. Plans are private until the player locks the turn.
-import { mpCall, mpAvailable, mpSignedIn } from '../core/mp-client.js?v=20261219-4';
-import { avatarSvg } from './avatar-svg.js?v=20261219-4';
-import { randomAvatar } from '../core/avatar.js?v=20261219-4';
-import { esc, euro, num, sectionHero, kpi, badge, empty } from './sections-kit.js?v=20261219-4';
-import { localeOf } from '../core/i18n.js?v=20261219-4';
-import { glyph } from './visuals.js?v=20261219-4';
-import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261219-4';
-import * as v2 from './multiplayer-v2.js?v=20261219-4';
+import { mpCall, mpAvailable, mpSignedIn } from '../core/mp-client.js?v=20261219-5';
+import { avatarSvg } from './avatar-svg.js?v=20261219-5';
+import { randomAvatar } from '../core/avatar.js?v=20261219-5';
+import { esc, euro, num, sectionHero, kpi, badge, empty } from './sections-kit.js?v=20261219-5';
+import { localeOf } from '../core/i18n.js?v=20261219-5';
+import { glyph } from './visuals.js?v=20261219-5';
+import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261219-5';
+import * as v2 from './multiplayer-v2.js?v=20261219-5';
 
 const STAT = { consensus: 'Consenso', popularity: 'Popolarità', reputation: 'Reputazione', notoriety: 'Notorietà', influence: 'Influenza', experience: 'Esperienza' };
 const CATEGORY = { territorio: 'Territorio', media: 'Media', partito: 'Partito', relazioni: 'Relazioni', risorse: 'Risorse', elezioni: 'Preparazione elettorale', parlamento: 'Istituzioni' };
@@ -701,7 +701,7 @@ async function boot() {
   if (loading) return loading;
   loading = (async () => {
     try {
-      const { mpStatus } = await import('../core/mp-client.js?v=20261219-4');
+      const { mpStatus } = await import('../core/mp-client.js?v=20261219-5');
       const status = await mpStatus();
       S.status = status.enabled ? 'on' : 'off';
       if (status.enabled && mpSignedIn()) { await loadRules(); await refreshLists(); }
@@ -824,15 +824,15 @@ async function onClick(event) {
   if (d.mpStaff) { const list = S.form.staff; const i = list.indexOf(d.mpStaff); if (i >= 0) list.splice(i, 1); else if (list.length < S.rules.staffFree) list.push(d.mpStaff); draw(); return; }
   if (d.mpAvatarEdit !== undefined) {
     const f = S.form; const gender = f.leader.gender === 'uomo' ? 'maschile' : 'femminile';
-    const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261219-4');
+    const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261219-5');
     const answer = await openAvatarEditorDialog({ avatar: f.leader.avatar, gender });
-    if (answer?.photo) { const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261219-4'); const photo = await openPhotoAvatar({ avatar: answer.photo, gender, source: null }); if (photo?.avatar) f.leader.avatar = photo.avatar; }
+    if (answer?.photo) { const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261219-5'); const photo = await openPhotoAvatar({ avatar: answer.photo, gender, source: null }); if (photo?.avatar) f.leader.avatar = photo.avatar; }
     else if (answer?.avatar) f.leader.avatar = answer.avatar;
     draw(); return;
   }
   if (d.mpAvatarPhoto !== undefined) {
     const f = S.form; const gender = f.leader.gender === 'uomo' ? 'maschile' : 'femminile';
-    const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261219-4');
+    const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261219-5');
     const photo = await openPhotoAvatar({ avatar: f.leader.avatar, gender, source: null });
     if (photo?.avatar) f.leader.avatar = photo.avatar;
     draw(); return;
@@ -918,7 +918,7 @@ async function searchCatalog() {
   const q = foldText(S.catQuery).trim();
   S.catLoading = true;
   try {
-    const data = await import('../data/repositories/real-data.js?v=20261219-4');
+    const data = await import('../data/repositories/real-data.js?v=20261219-5');
     await data.loadRealCollections(['parties', 'politicalMovements']);
     const rows = [...(data.realDatabase.parties ?? []), ...(data.realDatabase.politicalMovements ?? [])].filter(item => item.source === 'real' && item.verified === true && !item.sameEntityAs && !item.adminHidden);
     S.catHits = rows.filter(item => !q || foldText(item.officialName).includes(q)).slice(0, 12).map(item => ({ id: item.id, name: item.officialName.slice(0, 60), abbr: (item.abbreviation || abbrOf(item.officialName)).slice(0, 6), color: /^#[0-9a-f]{6}$/i.test(item.color ?? '') ? item.color : colorOf(item.id), position: item.politicalPosition ?? '', lean: POSITION_LEAN[item.politicalPosition] ?? 0 }));
@@ -932,7 +932,7 @@ async function searchPlaces() {
   const q = foldText(S.form.placeQuery).trim();
   if (q.length < 3) { S.placeHits = []; draw(); return; }
   try {
-    const data = await import('../data/repositories/real-data.js?v=20261219-4');
+    const data = await import('../data/repositories/real-data.js?v=20261219-5');
     await data.loadRealCollections(['municipalities', 'territorialUnits']);
     const realDatabase = data.realDatabase;   // a live binding: read after the load
     const units = new Map((realDatabase.territorialUnits ?? []).map(item => [item.code, item]));

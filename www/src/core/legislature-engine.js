@@ -3,18 +3,18 @@
 // Chambers and their groups, the formation of the Government. Everything that happens is simulation: the real data are
 // the geography, the seats and the 2022 results the vote starts from; parties, coalitions, votes and seats of the game
 // are estimates of the game and never presented as real results.
-import { jsonClone } from './json-clone.js?v=20261219-4';
-import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rules.js?v=20261219-4';
-import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261219-4';
-import { actualTurnout } from './electorate.js?v=20261219-4';
-import { uniqueId } from './ids.js?v=20261219-4';
-import { identityOf } from './identity.js?v=20261219-4';
-import { advanceDays, formatDate } from './time.js?v=20261219-4';
-import { axisOf, nationalShares } from './world-engine.js?v=20261219-4';
-import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261219-4';
-import { archiveGovernment, confidenceBallotMissing, voteGovernmentConfidence } from './parliament-engine.js?v=20261219-4';
-import { seededRandom } from './vote-engine.js?v=20261219-4';
-import { EUROPEAN_CONSTITUENCIES } from '../data/simulation/campaign-rules.js?v=20261219-4';
+import { jsonClone } from './json-clone.js?v=20261219-5';
+import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rules.js?v=20261219-5';
+import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261219-5';
+import { actualTurnout } from './electorate.js?v=20261219-5';
+import { uniqueId } from './ids.js?v=20261219-5';
+import { identityOf } from './identity.js?v=20261219-5';
+import { advanceDays, formatDate } from './time.js?v=20261219-5';
+import { axisOf, nationalShares } from './world-engine.js?v=20261219-5';
+import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261219-5';
+import { archiveGovernment, confidenceBallotMissing, voteGovernmentConfidence } from './parliament-engine.js?v=20261219-5';
+import { seededRandom } from './vote-engine.js?v=20261219-5';
+import { EUROPEAN_CONSTITUENCIES } from '../data/simulation/campaign-rules.js?v=20261219-5';
 
 const SIM = 'simulation';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -166,7 +166,8 @@ export function buildCoalitions(world, { playerChoice = null, election = null } 
   const inPlay = new Set(forces.map(force => force.id));
   const worldCoalitions = (world.alliances ?? []).filter(item => electoral(item) && item.partyIds.filter(id => inPlay.has(id)).length >= 2).map(item => item.partyIds.filter(id => inPlay.has(id) && !(forces.find(force => force.id === id)?.isPlayer && playerChoice)));
   // What the allies granted the player's party entering a coalition counts at the vote: the leadership it was given, a larger share of the candidacies.
-  const grants = (world.alliances ?? []).filter(item => electoral(item)).flatMap(item => (item.terms ?? []).filter(term => term.status === 'aperto'));
+  // (only the commitments of THIS vote, when it is known: a share of candidacies agreed for a municipal vote does not move the districts of the general election)
+  const grants = (world.alliances ?? []).filter(item => electoral(item)).flatMap(item => (item.terms ?? []).filter(term => term.status === 'aperto' && (!election || !term.electionId || term.electionId === election.id)));
   const grantedLead = members => grants.find(term => term.kind === 'guida' && members.includes(term.partyId) && inPlay.has(term.partyId))?.partyId ?? null;
   for (const members of worldCoalitions) {
     const lead = grantedLead(members);

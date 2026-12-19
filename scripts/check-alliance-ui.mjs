@@ -41,7 +41,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, send, screensho
   assert.equal(await evaluate(`document.querySelector('[data-ally-start="conferenza"]').disabled`), true, 'La stessa attività non si può avviare due volte.');
   assert.ok(await evaluate(`/In corso/.test(document.querySelector('[data-ally-activities]').textContent)`), 'La lista mostra l’attività in corso.');
   // the programme theme by theme
-  assert.ok(await evaluate(`document.querySelectorAll('[data-coalition-program] tr[data-program-theme]').length === 10`), 'Il programma ha dieci temi.');
+  assert.ok(await evaluate(`document.querySelectorAll('[data-coalition-program] [data-program-theme]').length === 10`), 'Il programma ha dieci temi.');
   assert.match(panel, /Programma comune/);
   // the coalitions for each election, with the last day
   assert.ok(await evaluate(`Boolean(document.querySelector('[data-coalition-election="${info.election}"]')) && /adesioni fino al/.test(document.querySelector('[data-coalition-election="${info.election}"]').innerText)`), 'Ogni elezione ha la sua scadenza.');
@@ -61,7 +61,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, send, screensho
   const capitalBeforeTalk = await S(`return store.getState().game.resources.politicalCapital;`);
   await evaluate(`document.querySelector('[data-alliance-talk="${info.election}"]').open = true; (document.querySelector('[data-alliance-talk="${info.election}"] [data-world-term="collegi"]')).click(); true`); await pause(1200);
   assert.equal(await S(`return store.getState().game.resources.politicalCapital;`), capitalBeforeTalk - 2, 'Una trattativa costa 2 punti di capitale.');
-  assert.match(await evaluate(`document.querySelector('.toast')?.innerText ?? ''`), /Accordo:|Richiesta respinta/, 'L’esito della trattativa è detto in parole.');
+  assert.match(await evaluate(`document.querySelector('.toast')?.innerText ?? ''`), /Accordo:|Richiesta respinta|Controproposta/, 'L’esito della trattativa è detto in parole.');
   assert.ok(await S(`const a = store.getState().world.alliances.find(x => x.withPlayer && x.status === 'active'); return (a.terms ?? []).length > 0 || Object.keys(store.getState().world.refusals ?? {}).some(k => k.startsWith('talk|'));`), 'La trattativa lascia un impegno o un rifiuto registrato.');
   // the registration of the alliance as a coalition for the election
   await open();

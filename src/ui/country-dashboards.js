@@ -3,12 +3,12 @@
 // across the territories (a region against Italy and against the others), filters (period, region, group, sort, measure), tooltips on every mark and expandable details that keep the older panels whole.
 // Everything here is SIMULATED (the engine of the society: core/society-engine.js); only the division into regions and its weights are real references. Nothing is invented on the page: a series that an older save does
 // not have shows fewer points and says so.
-import { INDICATORS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261219-4';
-import { AREA_GROUPS, EU_DEFICIT_LIMIT } from '../data/simulation/policy-rules.js?v=20261219-4';
-import { areaTable, marginReport, nationalIndicators, regionPriorities } from '../core/society-engine.js?v=20261219-4';
-import { donut, radar, rangeChart, stackedBar } from './chart-kit.js?v=20261219-4';
-import { esc, levelState, lineChart, num, rampColor, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261219-4';
-import { ring, ringRow } from './rings.js?v=20261219-4';
+import { INDICATORS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261219-5';
+import { AREA_GROUPS, EU_DEFICIT_LIMIT } from '../data/simulation/policy-rules.js?v=20261219-5';
+import { areaTable, marginReport, nationalIndicators, regionPriorities } from '../core/society-engine.js?v=20261219-5';
+import { donut, radar, rangeChart, stackedBar } from './chart-kit.js?v=20261219-5';
+import { esc, levelState, lineChart, num, rampColor, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261219-5';
+import { ring, ringRow } from './rings.js?v=20261219-5';
 
 export const DASH_VIEWS = Object.freeze([['sintesi', 'Sintesi'], ['conti', 'Conti pubblici'], ['sicurezza', 'Sicurezza'], ['temi', 'Temi del Paese'], ['popolazione', 'Popolazione'], ['media', 'Media nazionale'], ['fiducia', 'Fiducia']]);
 export const DASH_PERIODS = Object.freeze([[13, '3 mesi'], [26, '6 mesi'], [52, '1 anno'], [104, 'Tutto']]);

@@ -30,7 +30,8 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, scree
   assert.deepEqual(subs, ['Quadro delle alleanze', 'Partiti e trattative', 'Scenari e coalizioni'], 'Le viste dell’area alleanze.');
   // the accordions of the player's alliance
   const folds = await evaluate(`[...document.querySelectorAll('[data-my-coalition] [data-alliance-fold]')].map(d => d.dataset.allianceFold)`);
-  for (const id of ['composizione', 'coesione', 'trattative', 'registrazione', 'rotture']) assert.ok(folds.includes(id), `Accordion «${id}» presente.`);
+  for (const id of ['composizione', 'programma', 'trattative', 'registrazione', 'rotture']) assert.ok(folds.includes(id), `Accordion «${id}» presente.`);
+  assert.ok(await evaluate(`/Coesione/i.test(document.querySelector('[data-my-coalition] [data-alliance-overview-kpis], [data-my-coalition] .al-kpis')?.innerText ?? '')`), 'La coesione è nella panoramica dell’alleanza (indicatore e andamento).');
   assert.ok(await evaluate(`document.querySelectorAll('[data-my-coalition] .alliance-fold > summary').length >= 5 && [...document.querySelectorAll('[data-my-coalition] .alliance-fold > summary')].every(s => s.getBoundingClientRect().height >= 44)`), 'Le intestazioni degli accordion sono comode da toccare (44 px).');
   await evaluate(`document.querySelector('[data-my-coalition] [data-alliance-fold=composizione] summary').click(); true`); await pause(200);
   const isOpen = await evaluate(`document.querySelector('[data-my-coalition] [data-alliance-fold=composizione]').open`);

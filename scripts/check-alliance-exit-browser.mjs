@@ -44,7 +44,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, errors, version
   assert.equal(await count('.force-card [data-coalition-member], .force-card [data-world-break]'), 0, 'Nessuna ripetizione sulle schede dei membri.');
   assert.equal(await count('[data-world-break]'), 1, 'Un solo comando di uscita.');
   assert.ok(await has('[data-my-coalition] [data-world-invite-selected]') && await has('[data-my-coalition] [data-invite-select]'), 'Nel pannello c’è anche l’invito.');
-  assert.match(await text('[data-my-coalition]'), /Capofila/); assert.match(await text('[data-my-coalition]'), /Coesione/);
+  assert.match(await text('[data-my-coalition]'), /Capofila/i); assert.match(await text('[data-my-coalition]'), /Coesione/i);
 
   // ---------- the confirmation, with the consequences; «Annulla» changes nothing ----------
   await click('[data-world-break]');
