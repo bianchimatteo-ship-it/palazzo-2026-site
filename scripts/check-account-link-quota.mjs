@@ -62,4 +62,31 @@ engine.enqueue(saved.get('quota-c'), { explicit: true });
 await engine.flush({ manual: true });
 ok(['synced', 'conflict'].includes(engine.status('quota-c').state), `Con lo spazio libero la coda va avanti (${engine.status('quota-c').state}).`);
 
+// 6. scollegamento e «solo locale»: dichiarati riusciti solo se il browser li ha registrati
+account.setLink(state('quota-u'), 9, { slot: account.slotForCareer('quota-u') });
+full = true;
+assert.throws(() => account.unlinkCareer('quota-u'), error => error.code === 'unlink-unsaved'); passed++;
+ok(account.linkOf('quota-u')?.revision === 9, 'Con l’archivio pieno lo scollegamento non avviene e non è dichiarato.');
+full = false;
+ok(account.unlinkCareer('quota-u') === true && !account.linkRecord('quota-u'), 'Con lo spazio libero lo scollegamento è registrato e verificato.');
+const blockLocal = { on: false };
+const realSet = globalThis.localStorage.setItem;
+globalThis.localStorage.setItem = (key, value) => { if (blockLocal.on && String(key).includes('local-use')) throw Object.assign(new Error('QuotaExceededError'), { name: 'QuotaExceededError' }); realSet(key, value); };
+account.useLocally('quota-l');
+blockLocal.on = true;
+assert.throws(() => account.stopUsingLocally('quota-l'), error => error.code === 'local-use-unsaved'); passed++;
+ok(account.usedLocally('quota-l'), 'Se il browser non registra la modifica la carriera resta «solo locale» (nessun falso successo).');
+blockLocal.on = false;
+ok(account.stopUsingLocally('quota-l') === true && !account.usedLocally('quota-l'), 'Con lo spazio libero la scelta viene annullata davvero.');
+globalThis.localStorage.setItem = realSet;
+// eliminazione online con collegamento locale non rimovibile: il risultato dice entrambe le cose
+const del = state('quota-d');
+const up = await account.uploadSave(account.slotForCareer('quota-d'), del, { create: true });
+ok(account.linkOf('quota-d'), 'Copia online creata e collegata.');
+{
+  full = true;
+  await assert.rejects(account.deleteCloudSave(account.slotForCareer('quota-d')), error => error.deleted === true && error.code === 'unlink-unsaved'); passed++;
+  full = false;
+}
+
 console.log(`Collegamento account con archivio pieno: ${passed} controlli superati.`);

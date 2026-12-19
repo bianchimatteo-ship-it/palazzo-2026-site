@@ -1,4 +1,5 @@
 import { mountApp } from './ui/app.js?v=20261219-5';
+import { hydrateSession } from './data/repositories/session-vault.js?v=20261219-5';
 import { refreshSharedArchive } from './data/repositories/admin-sync.js?v=20261219-5';
 import { isNativeApp } from './data/repositories/account-sync.js?v=20261219-5';
 import { store } from './core/store.js?v=20261219-5';
@@ -134,7 +135,9 @@ try {
   window.__politicandoBooted = true;   // the start-up guard (boot-guard.js) stops watching: the screen is mounted
 } catch (error) { bootError(error); throw error; }
 }
-if (store.hasCareer()) enginesLoading.then(mountTheApp, error => { boot.error = error; bootError(error); }); else mountTheApp();
+// The session of the account is read from the native vault (Keychain/Keystore) before the interface asks who is signed in: one call to the app, nothing on the web.
+const sessionReady = hydrateSession().catch(() => 'local');
+if (store.hasCareer()) Promise.all([enginesLoading, sessionReady]).then(mountTheApp, error => { boot.error = error; bootError(error); }); else sessionReady.then(mountTheApp);
 
 let touched = false;
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = true; }, { once: true, capture: true });

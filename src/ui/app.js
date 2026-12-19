@@ -99,6 +99,7 @@ const stageArtApi = lazyModule(() => import('./stage-art.js?v=20261219-5'));
 const radioVoiceApi = lazyModule(() => import('./radio-voice.js?v=20261219-5'));
 const logoEditorCoreApi = lazyModule(() => import('../core/logo-editor.js?v=20261219-5'));
 const photoStoreApi = lazyModule(() => import('../core/photo-avatar-store.js?v=20261219-5'));
+const careerArchiveApi = lazyModule(() => import('../data/repositories/career-archive.js?v=20261219-5'));
 const diagnosticsApi = lazyModule(() => import('../core/diagnostics.js?v=20261219-5'));
 // The helpers that only a played screen needs (chart tooltips, the party logos on people, the error log) are fetched once the first screen has settled: at once with a saved career (its screens use them),
 // a few seconds after the menu otherwise (check-load keeps what is downloaded at start equal to the announced graph).
@@ -326,13 +327,15 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // is not enough: the service is asked (probeAccount) before it is offered as available.
   const account = { user: currentAccount(), saves: [], message: '', error: '', busy: false, lastSync: null, conflict: null, conflicts: [], status: accountApiBase() ? (currentAccount() ? 'available' : 'checking') : 'none', currentSlot: null, history: null, info: null, service: { email: false, emailRequired: false }, reset: null };
   Object.defineProperty(account, 'available', { enumerable: true, get: () => account.status === 'available' });
+  // A session that this phone could not take up (restore of a backup on another device, data of the app copied): said once, the player signs in again.
+  if (!account.user && accountApi.vaultIssue() === 'session-missing') account.message = `La sessione dell’account ${accountApi.rememberedUsername() ? `«${accountApi.rememberedUsername()}» ` : ''}non è stata ripristinata su questo dispositivo: accedi di nuovo. Le carriere salvate qui restano.`;
   const setAccountStatus = status => { account.status = status; account.unreachable = status === 'unreachable'; };
   const probeAccount = async () => {
     if (account.status === 'none') return;
     setAccountStatus('checking');
     const details = {};
     setAccountStatus(await probeAccountService({ details }));
-    if (account.status === 'available') { account.service = { email: details.email === true, emailRequired: details.emailRequired === true }; accountApi.flushRevocations().catch(() => {}); }
+    if (account.status === 'available') { account.service = { email: details.email === true, emailRequired: details.emailRequired === true }; accountApi.flushRevocations().catch(() => {}); if (account.user) accountApi.renewSession().then(result => { if (result?.renewed) account.user = currentAccount(); }).catch(() => {}); }
     // Unreachable at the first opening: the player is not kept on the account screen, the local start is offered.
     render(store.getState(), store.getLastSaved());
   };
@@ -414,7 +417,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     }
     const careerId = state.career.id, owner = accountApi.ownerOf(careerId);
     if (owner && owner !== account.user.username) { if (!silent) account.error = `Questa carriera è collegata all’account «${owner}»: scegli prima se associarla a «${account.user.username}».`; return false; }
-    if (explicit) accountApi.stopUsingLocally(careerId);
+    if (explicit) { try { accountApi.stopUsingLocally(careerId); } catch (error) { if (!silent) account.error = error.message; return false; } }
     else if (accountApi.usedLocally(careerId)) return false;
     account.currentSlot = slotForCareer(careerId);
     if (explicit) setDeclined(careerId, false);
@@ -1267,6 +1270,16 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   addEventListener('online', () => { if (account.user) runLogoSync(); });
   // Export and import of the whole catalog (logo-archive.js): one zip out, one zip in with a review first; what is imported is uploaded by the usual synchronisation.
   const logoArchive = logoCatalog.archive;
+  // A binary file (the complete archive of a career): shared by the system sheet in the app and on Android, downloaded by the browser elsewhere.
+  const shareOrDownload = (blob, fileName) => {
+    const native = Boolean(globalThis.Capacitor?.isNativePlatform?.());
+    try {
+      const file = typeof File === 'function' ? new File([blob], fileName, { type: blob.type || 'application/zip' }) : null;
+      if (file && navigator.canShare?.({ files: [file] }) && (native || /Android/i.test(navigator.userAgent))) { navigator.share({ files: [file], title: fileName }).catch(error => { if (error?.name !== 'AbortError') store.getState().ui.toast = 'Il dispositivo non ha potuto condividere l’archivio.'; }); return; }
+    } catch { /* falls back to the download */ }
+    if (native) throw new Error('questo dispositivo non permette di salvare file dal gioco: usa «Esporta su file» (testo copiabile).');
+    downloadFile(blob, fileName);
+  };
   const downloadFile = (blob, fileName) => { const href = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = href; link.download = fileName; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(href), 4000); };
   const exportAllLogos = async () => {
     Object.assign(logoArchive, { busy: 'export', error: '', notice: '' }); redrawLogos();
@@ -1590,6 +1603,17 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (data.menuAction === 'save-slot') { assertAvailable(careerIdNow()); store.saveToSlot(); playSound('success'); }
         else if (data.menuAction === 'ads-privacy') { adMob.showPrivacyOptions().catch(() => {}); }
         else if (data.menuAction === 'export') { assertAvailable(careerIdNow()); download(store.exportSave(), `politicando-partita-${new Date().toISOString().slice(0, 10)}.json`); }
+        else if (data.menuAction === 'export-archive') {
+          assertAvailable(careerIdNow());
+          const button = menuTarget; if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+          try {
+            const made = await (await careerArchiveApi()).exportCareerArchive({ store, photos: await photoStoreApi() });
+            shareOrDownload(made.blob, made.fileName);
+            const parts = made.manifest.files.map(file => file.kind === 'save' ? 'partita' : file.kind === 'logos' ? `${file.count} loghi` : 'foto dell’avatar');
+            menu.error = ''; store.getState().ui.toast = `Archivio completo esportato: ${parts.join(', ')}.${made.notes.length ? ` ${made.notes.join(' ')}` : ''}`;
+          } catch (error) { menu.error = `Archivio non esportato: ${error.message}`; }
+          finally { if (button) { button.disabled = false; button.removeAttribute('aria-busy'); } }
+        }
         else if (data.menuAction === 'diag-copy') { const text = (await diagnosticsApi()).diagnosticText(); try { await navigator.clipboard.writeText(text); menu.error = ''; store.getState().ui.toast = 'Registro diagnostico copiato negli appunti.'; } catch { store.getState().ui.toast = 'Copia non riuscita: il registro è nello spazio di archiviazione locale (politicando.diag.v1).'; } }
         else if (data.menuAction === 'diag-clear') { (await diagnosticsApi()).clearDiagnostics(); store.getState().ui.toast = 'Registro diagnostico svuotato.'; }
         else if (data.menuAction === 'reset-settings') { confirmThen({ title: 'Ripristinare le impostazioni?', body: 'Audio, animazioni, testo, contrasto, notifiche, velocità della simulazione e salvataggio automatico tornano ai valori iniziali. Le partite e i salvataggi non vengono toccati.', confirmLabel: 'Ripristina' }, () => { settings = resetSettings(settingsScope()); applySettings(); }); return; }
@@ -1632,7 +1656,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           if (store.hasCareer() && store.hasUnsavedChanges()) { confirmThen({ title: 'Caricare la carriera online?', body: 'La partita in corso ha modifiche non salvate: verrà salvata in uno slot prima di caricare la carriera dal tuo account.', confirmLabel: 'Carica' }, load); return; }
           await load();
         }
-        else if (data.cloudDelete) { confirmThen({ title: 'Eliminare la copia online?', body: 'Questa carriera verrà eliminata dall’archivio del tuo account. La copia nel browser resta e la versione eliminata si può recuperare dalle versioni precedenti.', confirmLabel: 'Elimina online', tone: 'danger' }, async () => { await deleteCloudSave(data.cloudDelete); await refreshCloud(); }); return; }
+        else if (data.cloudDelete) { confirmThen({ title: 'Eliminare la copia online?', body: 'Questa carriera verrà eliminata dall’archivio del tuo account. La copia nel browser resta e la versione eliminata si può recuperare dalle versioni precedenti.', confirmLabel: 'Elimina online', tone: 'danger' }, async () => { try { await deleteCloudSave(data.cloudDelete); account.error = ''; account.message = 'Copia online eliminata e carriera scollegata da questo dispositivo.'; } catch (error) { if (!error.deleted) throw error; account.message = ''; account.error = error.message; } await refreshCloud(); }); return; }
         // The conflicts: the online copy is the one the account holds; the copy of this browser is the one saved here. Nothing is replaced without a choice.
         else if (data.conflict === 'download') {
           const item = account.conflicts.find(entry => entry.careerId === data.conflictCareer) ?? account.conflict;
@@ -3906,6 +3930,30 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (field.matches('[data-menu-import]')) {
       const file = field.files?.[0]; if (!file) return;
       field.value = '';
+      // The complete archive (.zip): checked whole (manifest, checksums, save, logos, photo) and shown before anything is replaced.
+      let head = null;
+      try { head = new Uint8Array(await file.slice(0, 4).arrayBuffer()); } catch { head = null; }
+      if (head && head[0] === 0x50 && head[1] === 0x4b) {
+        let analysis;
+        const archives = await careerArchiveApi(), photos = await photoStoreApi();
+        try { analysis = await archives.analyzeCareerArchive(file, { validPhoto: photos.validPhoto }); }
+        catch (error) { menu.error = `${error.message} La partita in corso non è stata toccata.`; render(store.getState(), store.getLastSaved()); return; }
+        if (!analysis.ok) { menu.error = `Archivio rifiutato: ${analysis.errors.slice(0, 3).join(' ')} La partita in corso non è stata toccata.`; render(store.getState(), store.getLastSaved()); return; }
+        const c = analysis.career ?? {};
+        const details = [`Carriera: ${c.name || '—'}${c.player ? ` · ${c.player}` : ''}`, `Data di gioco: ${c.gameDate ?? '—'} · settimana ${c.week ?? '—'}`, `Loghi: ${analysis.logos ? `${analysis.logos.counts.new} nuovi, ${analysis.logos.counts.same} già presenti` : 'nessuno nell’archivio'}`, `Foto dell’avatar: ${analysis.photo ? 'sì (resta solo su questo dispositivo)' : 'no'}`, ...analysis.warnings, ...(store.hasCareer() && store.hasUnsavedChanges() ? ['La partita in corso ha modifiche non salvate: verrà salvata in uno slot prima dell’importazione.'] : [])];
+        confirmThen({ title: 'Importare questo archivio?', body: `«${file.name}» è stato controllato per intero (file, dimensioni e SHA-256). ${store.hasCareer() ? 'La carriera dell’archivio sostituirà quella in corso, che resta nei salvataggi.' : ''}`, details, confirmLabel: 'Importa' }, async () => {
+          try {
+            if (!enginesReady()) await loadEngines();
+            await store.preserveCurrent();
+            const report = await archives.applyCareerArchive(analysis, { store, photos });
+            menu.open = false; menu.error = ''; playSound('success');
+            store.getState().ui.toast = `Archivio importato${report.logos.imported ? ` con ${report.logos.imported} loghi` : ''}${report.photo ? ' e la foto dell’avatar' : ''}.${report.problems.length ? ` ${report.problems.join(' ')}` : ''}`;
+            if (report.logos.imported) refreshLogoScope?.();
+            await enterHome();
+          } catch (error) { menu.error = `${error.message} La partita in corso non è stata toccata.`; render(store.getState(), store.getLastSaved()); }
+        });
+        return;
+      }
       let text;
       try { text = await file.text(); } catch { menu.error = 'Il file non si può leggere: scegli di nuovo il salvataggio JSON. La partita in corso non è stata toccata.'; render(store.getState(), store.getLastSaved()); return; }
       if (!String(text).trim()) { menu.error = 'Il file è vuoto: scegli un salvataggio esportato dal gioco. La partita in corso non è stata toccata.'; render(store.getState(), store.getLastSaved()); return; }

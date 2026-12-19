@@ -438,6 +438,43 @@ Fase 2 (Multiplayer)
 
 **Screenshot** (locali, non committati): `docs/qa/screenshots/prompt5/{before,after}/` — panoramica, programma comune, trattative e controproposte, coalizioni per elezione, scenari e costruttore, persone e tabella; dopo a 320/360/390/430/768/1024/1280/1920 in italiano, 390/1280 in inglese. Riviste a vista 320, 390, 1280 (IT) e 390/1280 (EN). Overflow orizzontale misurato solo su Persone (nessuno); focus e lettori di schermo non verificati con strumenti dedicati.
 
+## 6p. Fase 1 dell'incarico unico (20/12/2026): sessione sicura, archivio completo, scollegamento verificato — PASS / FAIL / BLOCCATO / NON VERIFICATO
+
+Base di partenza: `070f5025`, il TEST `c5f57148` e l'audit ZIP47 §3. Login, registrazione, recupero, cancellazione e sincronizzazione non sono stati riaperti.
+
+**P1-1 Token.** Prima il token stava nel `localStorage` del WebView insieme alla carriera. Ora:
+- `src/data/repositories/session-vault.js` è l'unica fonte di verità.
+- Nuovo plugin locale `plugins/secure-session` (`PoliticandoSecureSession`), senza dipendenze di terzi:
+  - iOS: Keychain «this device only»;
+  - Android: AES-256-GCM con chiave nell'Android Keystore e file escluso da backup e trasferimento (`res/xml/*`).
+- Web/PWA: resta il browser. È un limite dichiarato: la pagina non ha uno spazio della piattaforma a cui accedere.
+- La migrazione rilegge il valore prima di togliere il token dal WebView; se il deposito rifiuta, ripiega su `local-fallback`, che è dichiarato.
+- Rotazione con `POST /api/account/session/renew` (Worker): oltre 7 giorni arriva un token nuovo, il vecchio dà 401 e le notifiche push seguono la nuova sessione.
+- Casi gestiti: ripristino su un altro telefono (sessione assente, «accedi di nuovo»), reinstallazione iOS (Keychain orfano dimenticato), logout offline (revoche nel deposito), cambio account, 401, sessione non conservabile (chiusa anche sul server).
+- Registrazione: `capacitor.config.json` (`includePlugins`), `npx cap update` → `CapApp-SPM/Package.swift`, `capacitor.settings.gradle`, `app/capacitor.build.gradle`. Il `project.pbxproj` non è stato toccato.
+
+**P1-2 Archivio completo.** `src/data/repositories/career-archive.js` produce uno zip con:
+- `manifest.json`: `politicando-carriera` v1, schema, file con byte e SHA-256;
+- `carriera.json`;
+- `loghi.zip`: archivio di loghi standard, solo i partiti presenti nella carriera;
+- `foto-avatar.json`.
+
+L'importazione valida tutto prima di scrivere, mostra un'anteprima e rifiuta archivi alterati, incompleti, duplicati, estranei o futuri. Il JSON legacy è accettato. Menu: «Archivio completo (.zip)» e «Esporta l'archivio completo»; l'importazione accetta `.json` e `.zip`.
+
+**P1-3 Unlink.** `unlinkCareer()` e `stopUsingLocally()` verificano la scrittura e altrimenti lanciano un errore. Effetti sui chiamanti:
+- `syncCareer` mostra l'errore e non va online;
+- l'eliminazione online dice separatamente «eliminata online» e «collegamento locale non rimosso».
+
+**P2-1 Account (visuale).** Screenshot a 390/1280 di Account, Carica e Dati di gioco in `docs/qa/screenshots/fase1/`, locali. Unico intervento: stessa altezza per «Inizia senza account» e «Riprova». Nessuna regressione visiva rilevata.
+
+**P1-4 Dispositivi fisici: NON VERIFICATO.** Nessun telefono collegato. La checklist ripetibile (10 casi) è in `docs/account-multi-device.md`.
+
+**Test.**
+- Nuovi, entrambi PASS: `check:session-vault` (34 verifiche) e `check:career-archive` (32 verifiche, roundtrip export → import → confronto dello stato).
+- `check:account-link-quota` esteso, PASS (21 verifiche: unlink, solo locale, eliminazione online).
+- PASS anche: accounts, saves, sync-queue, account-isolation, export-import, save-resilience, logout-careers, account-deletion, account-recovery, security, logo-sync, logo-archive, avatar-sync, email-gateway, tiered-storage, rewards-sync.
+- Compilazione: Android `:politicando-secure-session:compileDebugJavaWithJavac` PASS; iOS `xcodebuild -scheme CapApp-SPM` (simulatore generico, pacchetto SPM con il plugin) BUILD SUCCEEDED. App completa su dispositivo: NON VERIFICATO.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).

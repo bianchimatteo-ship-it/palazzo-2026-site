@@ -128,6 +128,7 @@ async function replaceCredential(env, newPin) {
 // compare-and-swap in a single D1 batch, and the version it replaces is first copied to the history (save_history). There is no `force`: replacing the online version on purpose is a different,
 // explicit operation (POST /api/saves/:slot/restore) that names the revision the player saw, keeps the replaced version and gives a new, higher revision.
 const ACCOUNT_SESSION_DAYS = 30;
+const SESSION_RENEW_DAYS = 7;
 const MAX_SAVE_CHARS = 1_900_000;
 const MAX_UNPACKED_CHARS = 14_000_000;
 const MAX_SAVES = 12;
@@ -961,6 +962,18 @@ async function handleAccounts(request, env, url) {
     await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(account.tokenHash).run();
     await forgetSession(db, account.tokenHash);   // the phone that signed out stops receiving this account's notifications
     return json(request, { ok: true });
+  }
+  // Rotation of the session: a session older than SESSION_RENEW_DAYS is exchanged for a new one (new token, 30 days from now) and the old one stops working at once.
+  // A younger session is left as it is ({ renewed: false }). The phone's notifications follow the new session (push_devices.session_hash), nothing else changes.
+  if (path === '/api/account/session/renew' && request.method === 'POST') {
+    const row = await db.prepare('SELECT created_at AS createdAt FROM sessions WHERE token_hash = ?').bind(account.tokenHash).first();
+    const age = Date.now() - Date.parse(row?.createdAt ?? '');
+    if (!Number.isFinite(age) || age < SESSION_RENEW_DAYS * 86_400_000) return json(request, { renewed: false, username: account.username });
+    const token = await openSession(db, account.id);
+    const fresh = await sha256(token);
+    await db.prepare('UPDATE push_devices SET session_hash = ? WHERE session_hash = ?').bind(fresh, account.tokenHash).run().catch(() => null);
+    await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(account.tokenHash).run();
+    return json(request, { renewed: true, username: account.username, token, expiresInDays: ACCOUNT_SESSION_DAYS });
   }
   if (path === '/api/account/me' && request.method === 'GET') {
     const count = await db.prepare('SELECT COUNT(*) AS saves FROM saves WHERE user_id = ?').bind(account.id).first();
