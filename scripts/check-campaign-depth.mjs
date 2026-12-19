@@ -490,6 +490,13 @@ const toRunoff = (seedId, values) => { let c = splitField(approved(make('comunal
   const relation = (id, game) => game.relations.find(item => item.id === id).value;
   const before = { unions: relation('unions', state.game), leadership: relation('leadership', state.game) };
   campaign.day = campaign.totalDays - 1;
+  // Twin run: the same week is played once WITHOUT the debts (control) and once as it is. Relations also move by themselves in that week (events, drift towards the middle), so the price of the
+  // defeat is read as the difference between the two runs, which is exactly what the debts add.
+  const snapshot = JSON.parse(JSON.stringify(store.getState()));
+  { const live = store.getState().campaign; live.endorsements.given = []; live.obligations = []; }
+  store.advance(1);
+  const control = { unions: relation('unions', store.getState().game), leadership: relation('leadership', store.getState().game) };
+  store.loadGame(JSON.parse(JSON.stringify(snapshot)), 'twin', { exact: true });
   store.advance(1);
   state = store.getState();
   assert.equal(state.campaign.status, 'finished'); assert.ok(!state.campaign.result.personalMandate);
@@ -502,7 +509,10 @@ const toRunoff = (seedId, values) => { let c = splitField(approved(make('comunal
     const { campaignDebts } = await import(`../src/core/campaign-engine.js${v}`);
     const debts = campaignDebts(state.campaign, { won: false }).relations;
     assert.ok(debts.unions < 0 && debts.leadership < 0, `Una sconfitta fa pagare gli impegni presi: i sindacati e la dirigenza ne escono più freddi (${JSON.stringify(debts)}).`);
-    assert.ok(relation('leadership', state.game) < before.leadership && relation('unions', state.game) <= before.unions + 1, 'Nel gioco il prezzo della sconfitta si vede (la dirigenza) e non è cancellato (i sindacati).');
+    assert.ok(relation('leadership', state.game) < before.leadership, 'Nel gioco il prezzo della sconfitta si vede (la dirigenza).');
+    // (the weekly tick rounds the relations: a half point of debt can be swallowed by the rounding, so the price is never read as better than the control, and the exact amount is the one of campaignDebts above)
+    assert.ok(relation('unions', state.game) <= control.unions, `Nel gioco il prezzo della sconfitta non è cancellato: i sindacati non escono più caldi della stessa settimana senza debiti (${relation('unions', state.game)} contro ${control.unions}).`);
+    assert.ok(relation('leadership', state.game) <= control.leadership, 'La dirigenza non esce meglio della stessa settimana senza debiti.');
   }
   const diary = state.game.log.find(item => item.id === `diario-voto-${state.campaign.id}`);
   assert.ok(diary && diary.lines.some(line => /rivali ricordano/.test(line)) && diary.lines.some(line => /Sostegni ricevuti/.test(line)), `Il diario del voto racconta cosa resta (${JSON.stringify(diary?.lines)}).`);

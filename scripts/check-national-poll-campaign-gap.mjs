@@ -167,7 +167,8 @@ for (const item of all) {
   assert.ok(Math.abs(item.result - (item.closing + item.shift)) <= Math.max(1.6, 0.1 * item.result), `${item.seed}: il risultato è la proiezione di chiusura più lo scarto del giorno (${r2(item.result)} contro ${r2(item.closing)} + ${r2(item.shift)}).`);
   if (Math.abs(gap) > margin) {
     assert.ok(item.shiftParts, `${item.seed}: lo scarto del giorno ha le sue tre cause.`);
-    const accounted = Math.abs(item.opening.projection - item.published) + Math.abs(item.closing - item.opening.projection) + Math.abs(item.shift);
+    // the causes: the opening against the last poll, the campaign (closing against opening), the shift of the day and what the territories add to it once the day is applied (recorded with the day)
+    const accounted = Math.abs(item.opening.projection - item.published) + Math.abs(item.closing - item.opening.projection) + Math.abs(item.shift) + Math.abs(item.shiftParts.territorial ?? 0);
     assert.ok(accounted >= Math.abs(gap) - 1.2, `${item.seed}: lo scostamento di ${r2(gap)} punti oltre il margine di ${margin} è spiegato da cause tracciate (${r2(accounted)}).`);
   }
 }

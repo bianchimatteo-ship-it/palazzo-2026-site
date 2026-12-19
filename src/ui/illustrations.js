@@ -1,16 +1,9 @@
 // Inline line-art scenes for the game's main screens. Drawn here, no external image is loaded;
 // the accent follows the player's party colour through currentColor and CSS variables.
+import { PALAZZO } from './menu-art.js?v=20261219-2';
 const SCENES = Object.freeze({
   // A palazzo facade with colonnade, pediment and flag: the seat of power.
-  palazzo: `<path class="ill-ground" d="M0 150h320"/>
-    <path class="ill-soft" d="M40 150V96h240v54"/>
-    <path d="M30 96h260M36 88h248M160 34 44 84h232z"/>
-    <path class="ill-accent-fill" d="M160 44 72 82h176z"/>
-    <path d="M56 96v50M80 96v50M104 96v50M128 96v50M192 96v50M216 96v50M240 96v50M264 96v50"/>
-    <path d="M144 150v-34a16 16 0 0 1 32 0v34"/>
-    <path d="M24 146h272M18 150h284"/>
-    <path d="M160 34V8"/><path class="ill-accent-fill" d="M160 8h26l-6 7 6 7h-26z"/>
-    <circle class="ill-accent" cx="160" cy="64" r="7"/>`,
+  palazzo: PALAZZO,
   // A hill town: towers, a dome and houses, for territories and citizens.
   borgo: `<path class="ill-ground" d="M0 150c60-18 120-24 160-22s110 10 160 22"/>
     <path class="ill-soft" d="M18 150v-38h34v38M58 150v-52h26v52M232 150v-44h30v44M268 150v-30h34v30"/>

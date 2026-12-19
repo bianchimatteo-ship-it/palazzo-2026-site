@@ -14,7 +14,7 @@ const bodyChildren = [];
 const windowListeners = {};
 globalThis.addEventListener = (type, fn) => { (windowListeners[type] ??= []).push(fn); };
 globalThis.__testVoter = true;   // (a script that plays weeks through the store has a voter that casts the player's ballot: a person in the game always votes on the open vote)
-globalThis.document = { baseURI: 'http://localhost/', activeElement: null, documentElement: html, createElement: () => ({ style: {}, dataset: {}, hidden: false, children: [], replaceChildren(...items) { this.children = items; }, append() {} }), createTextNode: text => text, body: { append: element => bodyChildren.push(element) } };
+globalThis.document = { baseURI: 'http://localhost/', activeElement: null, documentElement: html, createElement: () => ({ style: {}, dataset: {}, hidden: false, children: [], replaceChildren(...items) { this.children = items; }, append() {}, setAttribute() {}, remove() {}, classList: { add() {}, remove() {}, toggle() {} } }), createTextNode: text => text, body: { append: element => bodyChildren.push(element) } };
 globalThis.indexedDB = undefined;
 // Sensitive actions use the game's own confirmation dialog, never the browser's confirm().
 globalThis.confirm = () => { throw new Error('Il gioco non deve usare il confirm() del browser.'); };
@@ -77,9 +77,10 @@ for (const key of ['sound', 'volume', 'interfaceMotion', 'sceneMotion', 'toasts'
 // Two independent motion preferences: the interface is OFF by default, the game scenes are COMPLETE by default (nothing saved = defaults, never written as a choice); a saved choice is kept.
 const indexHtml = await readFile(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
 assert.match(indexHtml, /<html[^>]*\sdata-ui-motion="off"[^>]*\sdata-scene-motion="full"/, 'index.html parte con interfaccia ferma e scene animate.');
-assert.equal(loadSettings().interfaceMotion, 'off', 'Senza preferenza salvata le animazioni dell’interfaccia sono disattivate.');
+assert.equal(loadSettings().interfaceMotion, 'full', 'Senza preferenza salvata, per un giocatore nuovo, le animazioni dell’interfaccia sono complete.');
+{ const keep = localStorage.getItem('politicando.motion-default.v1'); localStorage.removeItem('politicando.motion-default.v1'); localStorage.setItem('palazzo-2026.career.v1', '{}'); assert.equal(loadSettings().interfaceMotion, 'off', 'Un giocatore che aveva già una carriera e non ha mai scelto mantiene le animazioni disattivate.'); localStorage.removeItem('palazzo-2026.career.v1'); localStorage.removeItem('politicando.motion-default.v1'); if (keep) localStorage.setItem('politicando.motion-default.v1', keep); }
 assert.equal(loadSettings().sceneMotion, 'full', 'Senza preferenza salvata le animazioni delle scene sono complete.');
-assert.equal(html.dataset.uiMotion, 'off'); assert.equal(html.dataset.sceneMotion, 'full');
+assert.equal(html.dataset.uiMotion, 'full'); assert.equal(html.dataset.sceneMotion, 'full');
 assert.ok(!('motion' in loadSettings()), 'Non esiste più una preferenza unica ambigua.');
 const stored = JSON.parse(localStorage.getItem('politicando.settings.v1'));
 assert.equal(stored.interfaceMotion, undefined); assert.equal(stored.sceneMotion, undefined);
@@ -110,7 +111,7 @@ assert.ok(!(await click({ confirm: 'cancel' })).includes('confirm-dialog'), 'Ann
 assert.equal(loadSettings().sceneMotion, 'reduced', 'Annullando non cambia nulla.');
 await click({ menuAction: 'reset-settings' });
 await click({ confirm: 'ok' });
-assert.equal(loadSettings().interfaceMotion, 'off', 'Ripristinando: interfaccia ferma.'); assert.equal(loadSettings().sceneMotion, 'full', 'Ripristinando: scene animate.');
+assert.equal(loadSettings().interfaceMotion, 'full', 'Ripristinando: interfaccia animata (nuovo predefinito).'); assert.equal(loadSettings().sceneMotion, 'full', 'Ripristinando: scene animate.');
 assert.ok((await click({ menu: 'carica' })).includes('Nessuna carriera attiva negli slot'));
 // Account: sign in or sign up from the menu; the career is then kept online too.
 menuHtml = await click({ menu: 'account' });
@@ -139,6 +140,11 @@ assert.ok(world.parties.filter(item => !item.isPlayer).every(item => item.refere
 // ---------- 3. every page renders ----------
 const pages = ['panoramica', 'carriera', 'profilo', 'partito', 'territori', 'finanze', 'parlamento', 'governo', 'leggi', 'elezioni', 'calendario', 'sondaggi', 'archivio', 'amministrazione', 'impostazioni'];
 for (const id of pages) { const text = await goto(id); assert.ok(text.length > 1000, `${id} vuota`); assert.ok(clean(text), `${id}: valori non validi`); assert.ok(!/in costruzione|STRUTTURA PRONTA/.test(text), `${id}: segnaposto`); }
+// «In breve» is gone: no page opens with the four-line brief and no empty gap is left in its place.
+for (const id of ['parlamento', 'governo', 'sondaggi', 'archivio', 'diplomazia', 'attuazione', 'iniziative']) {
+  const text = await goto(id);
+  assert.ok(!text.includes('pb-brief') && !text.includes('data-page-brief') && !/IN BREVE/.test(text), `${id}: «In breve» non c’è più.`);
+}
 // The admin area is not reachable by typing its address, and players see no way in.
 const adminPage = await goto('amministrazione');
 assert.ok(adminPage.includes('Area riservata al proprietario') && !adminPage.includes('data-admin-select-party') && !adminPage.includes('Imposta il PIN'), 'L’area amministrativa mostra solo l’accesso del proprietario.');
@@ -177,7 +183,7 @@ assert.ok(home.includes('class="mobile-tabbar"') && (tabbar.match(/class="mobile
 assert.deepEqual([...tabbar.matchAll(/class="mobile-tab [^"]*" data-nav="([^"]+)"/g)].map(match => match[1]), ['panoramica', 'elezioni', 'sondaggi', 'parlamento'], 'Home · Elezioni · Sondaggi · Istituzioni a portata di tocco.');
 const sidebar = home.slice(home.indexOf('class="main-nav"'), home.indexOf('class="sidebar-bottom"'));
 const destinations = [...sidebar.matchAll(/<button class="nav-item [^"]*" data-nav="([^"]+)" aria-label="([^"]+)"/g)].map(match => [match[1], match[2]]);
-assert.deepEqual(destinations, [['panoramica', 'Panoramica'], ['carriera', 'Carriera'], ['partito', 'Partito'], ['elezioni', 'Elezioni'], ['sondaggi', 'Sondaggi'], ['parlamento', 'Istituzioni'], ['territori', 'Territori'], ['notizie', 'Informazione']], 'Barra laterale: le otto destinazioni, in questo ordine.');
+assert.deepEqual(destinations, [['panoramica', 'Panoramica'], ['carriera', 'Carriera'], ['partito', 'Partito'], ['elezioni', 'Elezioni'], ['sondaggi', 'Sondaggi'], ['parlamento', 'Istituzioni'], ['societa', 'Paese'], ['diplomazia', 'Diplomazia'], ['notizie', 'Informazione']], 'Barra laterale: le nove destinazioni (Paese e Diplomazia comprese), in questo ordine.');
 assert.ok(!sidebar.includes('nav-group-label'), 'Nessun gruppo “Altro” in più: ogni pagina è sotto la sua destinazione.');
 // A destination with several pages opens them as a menu under it; the other destinations stay shut.
 assert.ok(sidebar.includes('class="nav-sub"') === false, 'La Panoramica non apre nessun menu secondario.');
@@ -207,7 +213,7 @@ assert.ok((home.match(/class="hqc-drawer /g) ?? []).length >= 9 && home.includes
 {
   const sheetStart = home.indexOf('data-mobile-sheet hidden'), sheet = home.slice(sheetStart, home.indexOf('mobile-sheet-status', sheetStart));
   const groups = [...sheet.matchAll(/data-sheet-group="([a-z]+)"/g)].map(match => match[1]);
-  assert.ok(sheet.length > 0 && home.includes('data-mobile-sheet hidden') && groups.join() === 'panoramica,carriera,partito,elezioni,sondaggi,istituzioni,territori,informazione,profilo,impostazioni' && new Set(groups).size === 10, `Il pannello “Altro” ha le sezioni della barra laterale del PC nello stesso ordine, senza doppioni (${groups.join(',')}).`);
+  assert.ok(sheet.length > 0 && home.includes('data-mobile-sheet hidden') && groups.join() === 'panoramica,carriera,partito,elezioni,sondaggi,istituzioni,paese,diplomazia,informazione,profilo,impostazioni' && new Set(groups).size === 11, `Il pannello “Altro” ha le sezioni della barra laterale del PC nello stesso ordine, senza doppioni (${groups.join(',')}).`);
   const ids = ['panoramica', 'calendario', 'eventi', 'carriera', 'partito', 'finanze', 'partiti-lista', 'parlamento', 'governo', 'quirinale', 'leggi', 'elezioni', 'sondaggi', 'territori', 'notizie', 'archivio', 'politici', 'profilo', 'impostazioni'];
   assert.ok(ids.every(id => sheet.split(`data-nav="${id}"`).length - 1 === 1), 'Il pannello “Altro” raggiunge tutte le pagine, ciascuna una sola volta.');
   assert.ok(sheet.includes('data-sheet-search') && !/<details class="sheet-group"[^>]* open>/.test(sheet.replace(/<details class="sheet-group" data-sec="[a-z]+" data-sheet-group="[a-z]+" data-remember="sheet-[a-z]+" open>/, '')), 'Con la ricerca e al più una categoria aperta.');
@@ -221,6 +227,8 @@ assert.ok(home.includes('--party-accent:#3a6ea5'), 'Il colore del partito guida 
 const { partyLogoSvg } = await import('../src/ui/party-logo.js');
 assert.ok(partyLogoSvg({ shape: 'scudo', symbol: 'ponte', primary: '#3a6ea5', secondary: '#f2c14e', text: 'LCN' }).includes('LCN'), 'Il logo si costruisce con forme, simboli, colori e sigla.');
 // Tooltips: one element, removed on every render, route change and when its anchor disappears.
+// (the tooltip module is fetched when the first screen has a career: it may still be on its way)
+for (let waited = 0; waited < 5000 && !bodyChildren.some(element => element.className === 'viz-tip'); waited += 100) await new Promise(resolve => setTimeout(resolve, 100));
 const tip = bodyChildren.find(element => element.className === 'viz-tip');
 assert.ok(tip && bodyChildren.filter(element => element.className === 'viz-tip').length === 1, 'Un solo tooltip nel documento.');
 const anchor = { dataset: { tip: 'Sanità 58/100' }, isConnected: true, closest: selector => selector === '[data-tip]' ? anchor : null };
@@ -270,6 +278,17 @@ assert.ok(store.getState().society.media.coverage.some(item => /dissidenti|espul
 store.getState().game.party.org.treasury.balance = 50000;
 await click({ secretary: 'investment', secretaryValue: 'scuola-politica' });
 assert.ok(store.getState().game.party.org.investments.some(item => item.id === 'scuola-politica'), 'Investimento del partito avviato');
+// the rest of the secretary's controls: programme, communication style, and the agenda / register of the decisions
+{
+  const desk = await goto('partito');
+  for (const text of ['data-secretary-agenda', 'Puoi decidere ora', 'Registro delle decisioni', 'data-remember="segreteria-organi"', 'data-remember="segreteria-programma"', 'data-remember="segreteria-investimenti"']) assert.ok(desk.includes(text), `Segreteria: manca ${text}`);
+  assert.ok(/Linea politica<\/strong><small>decisa alla settimana/.test(desk), 'Il registro mostra la linea cambiata');
+  store.setPartyProgram(['lavoro', 'sanita']);
+  assert.deepEqual([...store.getState().game.party.program.areas].sort(), ['lavoro', 'sanita'], 'Il programma del partito si approva');
+  assert.throws(() => store.setPartyProgram(['economia', 'ambiente']), /settiman/, 'Il programma ha un intervallo minimo, spiegato');
+  const style = Object.keys((await import('../src/data/simulation/career-rules.js')).COMMUNICATION_STYLES ?? {}).find(id => id !== store.getState().game.party.communication);
+  if (style) { store.setCommunication(style); assert.equal(store.getState().game.party.communication, style, 'Lo stile di comunicazione cambia'); }
+}
 store.advance(7);
 
 // ---------- 5. Prime Minister: a different phase of the career, powers through Government and Parliament ----------
@@ -320,7 +339,7 @@ let week = store.getState().game.week.index;
 page = await click({ action: 'advance' });
 assert.ok(store.getState().game.week.index > week, 'Chiudi settimana fa avanzare il tempo');
 assert.ok(!page.includes('confirm-dialog'), 'Una sola settimana non chiede conferma.');
-assert.ok(page.includes('report-modal') && page.includes('Com’è andata la settimana'), 'Resoconto di fine settimana');
+assert.ok(page.includes('report-modal') && page.includes('weekly-paper') && page.includes('paper-masthead'), 'Resoconto di fine settimana (la rassegna stampa)');
 assert.ok(!(await click({ reportClose: '' })).includes('report-modal'));
 await click({ settingKey: 'weeksPerTurn', settingValue: '2' });
 for (const item of store.getState().game.inbox) item.kind = 'normale';
@@ -361,7 +380,7 @@ await pickDate(advanceDays(dayBefore, -3));
 assert.ok(!(await click({ action: 'advance-to-date' })).includes('confirm-dialog') && store.getState().clock.currentDate === dayBefore, 'Una data passata non si avanza.');
 await pickDate(advanceDays(dayBefore, 30));
 page = await click({ action: 'advance-to-date' });
-assert.ok(page.includes('confirm-dialog') && page.includes('Avanzare fino al') && page.includes('circa 5 settimane') && page.includes('Delega allo staff le decisioni che compaiono') && page.includes('decisione urgente'), 'Il salto a una data chiede conferma, dice quanto tempo passa e offre la delega allo staff.');
+assert.ok(page.includes('confirm-dialog') && page.includes('Avanzare fino al') && /Passeranno \d+ settiman[ae]( e \d+ giorn[oi])?/.test(page) && page.includes('Delega allo staff le decisioni che compaiono') && page.includes('decisione urgente'), 'Il salto a una data chiede conferma, dice quanto tempo passa e offre la delega allo staff.');
 await click({ confirm: 'cancel' });
 assert.equal(store.getState().clock.currentDate, dayBefore, 'Annullando la data non è cambiata.');
 await click({ action: 'advance-to-date' });
@@ -489,10 +508,11 @@ assert.ok(!page.includes('data-world-alliance') && page.includes('Alleanze e rot
   const europe = store.getState().local.institutions.find(item => item.status === 'active' && item.kind === 'europa');
   assert.ok(home.includes(`data-scroll="istituzione-${europe.id}"`), 'La Home porta anche al Parlamento europeo');
   page = await goto('territori');
-  page = await click({ localInst: europe.id });
+  page = await click({ territoryLevel: 'europa' });   // (Territori = «Le mie amministrazioni»: one tab for each mandate held; the European Parliament is one of them)
   assert.ok(page.includes(`id="istituzione-${europe.id}"`) && page.includes('Le tue commissioni') && page.includes('data-ep-role') && page.includes('data-ep-committee-form') && clean(page), 'Territori: Parlamento europeo con le sue commissioni');
   const seats = store.getState().local.institutions.filter(item => item.status === 'active');
-  if (seats.length > 1) assert.ok(seats.every(item => page.includes(`data-local-inst="${item.id}"`)), 'Con più istituzioni, un selettore dei mandati in cima alla pagina');
+  if (seats.length > 1) assert.ok(seats.every(seat => page.includes(`data-territory-level="${seat.kind}"`)), 'Con più istituzioni, un livello per ogni mandato in cima alla pagina «Le mie amministrazioni»');
+  { const country = await goto('paese'); assert.ok(['comune', 'provincia', 'regione', 'nazionale'].every(level => country.includes(`data-territory-level="${level}"`)) && !country.includes('data-ep-committee-form'), 'Cittadini e paese: i quattro livelli dei dati e nessuna gestione del mandato'); page = await goto('territori'); page = await click({ territoryLevel: 'europa' }); }
   const seat = store.getState().local.institutions.find(item => item.kind === 'europa' && item.status === 'active');
   await click({ epRole: '', instId: seat.id });
   assert.match(store.getState().ui.toast ?? '', /più lavoro in commissione/, 'Senza lavoro in commissione niente incarichi: il gioco lo spiega');
@@ -550,7 +570,7 @@ assert.ok(!page.includes('data-world-alliance') && page.includes('Alleanze e rot
     const apBefore = JSON.stringify(store.getState().game.resources);
     store.chooseRaceCandidate(firstRace.id, { kind: 'simulation' }, { politicians: realData.realDatabase.politicians ?? [], groups: realData.realDatabase.parliamentaryGroups ?? [] });
     const chosen = await click({ sectionTab: 'elezioni', sectionTabValue: 'candidatura' });
-    assert.ok(chosen.includes('Candidato scelto') && chosen.includes('Figura simulata') && chosen.includes('radicamento') && clean(chosen), 'Scelto il candidato, la corsa lo mostra con il suo radicamento.');
+    assert.ok(chosen.includes('Candidato scelto') && chosen.includes('Nuovo candidato') && chosen.includes('radicamento') && clean(chosen), 'Scelto il candidato, la corsa lo mostra con il suo radicamento.');
     assert.equal(store.getState().clock.currentDate, dayBefore, 'Scegliere il candidato non fa passare i giorni.');
     assert.equal(JSON.stringify(store.getState().game.resources), apBefore, 'Né consuma punti azione o risorse.');
   }

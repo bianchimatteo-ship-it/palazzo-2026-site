@@ -39,3 +39,23 @@
 ## Controlli
 
 `npm run check:i18n-auto` (provider simulato: payload HTTP reale senza alcun dato, ripristino locale, cache, offline, limiti giornaliero/mensile/per richiesta/per indirizzo, 30 richieste simultanee, duplicati, errori e blocco, contatore guasto, origini Android, pagina in Chrome con profilo desktop e Android), `npm run check:i18n` (ogni schermata, popup, passaggio, tooltip e ARIA), `npm run check:i18n-census` (ogni stringa italiana del codice). Nessun controllo chiama DeepL.
+
+## Le cinque lingue (it, en, fr, es, ru) — aggiornamento del 5/12/2026
+
+* **Lingua di partenza: italiano.** Lingue di arrivo: `en`, `fr`, `es`, `ru`. Il Worker accetta solo queste (`target` nel corpo di `POST /api/translate`; senza `target` è inglese, per compatibilità). Codici DeepL: `EN-GB`, `FR`, `ES`, `RU`. Una lingua diversa: 400, nessuna chiamata. `GET /api/translate/status` elenca le lingue e la versione del glossario.
+* **Inglese**: dizionario rivisto (`src/data/i18n/en-ui-*.js`) + traduzione automatica per ciò che manca, come prima. Le chiavi di cache storiche non cambiano.
+* **Francese, spagnolo, russo**: **nessun dizionario rivisto**. Le schermate si traducono solo a richiesta con DeepL (modelli anonimi, come per l’inglese), una cache per lingua sul dispositivo (`politicando.i18n.auto.v2.<lingua>`) e una cache KV per lingua nel Worker; ciò che non è ancora tradotto, o quando il servizio è spento, senza rete o oltre il limite, resta in **italiano**. Con i limiti di 10.000 caratteri al giorno e 100.000 al mese la copertura di queste lingue cresce nel tempo, non subito: va dichiarata come tale.
+* **Cache e glossario**: la chiave KV delle lingue diverse dall’inglese contiene la lingua e la versione del glossario (`g1`): un glossario nuovo non serve traduzioni vecchie. Il glossario di DeepL (oggetto sull’account) **non è stato creato**: richiede l’account del titolare; fino ad allora i nomi propri, i partiti, i luoghi, le sigle e i numeri restano sul dispositivo e non vengono tradotti.
+* **Cosa non parte mai**: nomi di persone, partiti e luoghi, numeri, date, domande libere e qualsiasi dato personale (invariato: `anonymize`/`sendable`). «Chiedi al gioco» non usa DeepL: risponde in locale (oggi in italiano e inglese; le altre lingue ricevono la risposta italiana finché non c’è un dizionario rivisto).
+* **Configurazione TEST** (`wrangler.test.jsonc`): `TRANSLATE_PROVIDER=deepl` e gli stessi limiti di produzione come variabili non segrete; la chiave `TRANSLATE_API_KEY` resta un secret del Worker (non nel repository).
+* **Controlli**: `npm run check:i18n-languages` (provider finto: codici, cache per lingua, limiti invariati, nessun dato personale, passaggio tra le lingue con ripiego in italiano) oltre a `check:i18n-auto`.
+* **Prova reale con una frase controllata**: non eseguita in questo giro — richiede la sessione autorizzata del Worker TEST e la chiave DeepL già caricata, che non si leggono né si stampano qui. Procedura per il titolare: da una sessione autorizzata sul Worker TEST, `POST /api/translate` con `{"texts":["Il governo è caduto"],"target":"fr"}` (poi `es`, `ru`, `en`): 4 richieste, circa 80 caratteri in tutto.
+
+## Inglese con DeepL per primo (opzionale, `TRANSLATE_EN_PRIMARY`)
+Per impostazione predefinita l'inglese usa il dizionario rivisto (offline, gratuito) e chiede a DeepL solo ciò che il dizionario non conosce. Con la variabile **non segreta** `TRANSLATE_EN_PRIMARY="1"` sul Worker, il Worker lo dichiara in `GET /api/translate/status` (`englishPrimary: true`, solo se il servizio è configurato) e la pagina:
+* chiede a DeepL **ogni** testo italiano (sempre come modello anonimo: nessun nome, numero o dato di carriera);
+* mostra la risposta di DeepL appena arriva (cache sul dispositivo e in KV: ogni modello costa una sola volta);
+* finché DeepL non risponde, o se è spento, offline, non configurato o a quota esaurita, mostra l'inglese del dizionario: la schermata non resta mai in italiano e non c'è mai un errore visibile.
+
+**Costo**: tradurre tutto il gioco consuma molti più caratteri dei limiti predefiniti (10.000 al giorno, 100.000 al mese, 20 richieste al minuto per indirizzo): a quota esaurita il servizio si ferma e subentra il dizionario, quindi l'inglese sarebbe un misto. Prima di attivarla alza `TRANSLATE_DAILY_CHARS`, `TRANSLATE_MONTHLY_CHARS` e `TRANSLATE_RATE_PER_MIN` in funzione del tuo piano DeepL. La variabile non è impostata né in `wrangler.jsonc` né in `wrangler.test.jsonc`: l'attivazione è una tua decisione.
+Prova: `scripts/check-i18n-offline.mjs` (4b: DeepL mostrato quando è primario, dizionario finché non risponde) e `scripts/check-i18n-auto.mjs` (stato del Worker e client).

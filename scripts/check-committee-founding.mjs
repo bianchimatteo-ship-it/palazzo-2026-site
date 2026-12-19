@@ -187,7 +187,9 @@ assert.ok(!/undefined|NaN|\[object Object\]/.test(html.replace(/data-[a-z-]+="[^
   const overview = lifeOverview(game2, { currentDate: '2027-01-11' }) ?? null;
   // recruiting (from the committee's own button or from the internal life) is one operation with one cost
   const fundsAfterFound = game2.resources.funds;
-  const hired = committeeAction({ game: game2, stats: { ...STATS }, parliament: null }, env, 'responsabile', { committeeId: founded.id });
+  assert.throws(() => committeeAction({ game: game2, stats: { ...STATS }, parliament: null }, env, 'responsabile', { committeeId: founded.id }), /Scegli un candidato dalla rosa/, 'Il responsabile non si assume con un clic: si sceglie dalla rosa');
+  const candidates = (await import(`../src/core/party-life-engine.js${v}`)).cadreRoster(game2, founded.id).candidates;
+  const hired = committeeAction({ game: game2, stats: { ...STATS }, parliament: null }, env, 'responsabile', { committeeId: founded.id, candidateId: candidates[0].id });
   const hiredCommittee = hired.ctx.game.party.org.committees.find(item => item.id === founded.id);
   const cadre = hired.ctx.game.party.life.cadres.find(item => item.committeeId === founded.id && item.status !== 'uscito');
   assert.ok(cadre && cadre.person && hiredCommittee.leader.person?.id === cadre.person.id && !hiredCommittee.leader.vacant, 'Un solo responsabile: la stessa persona nel comitato e nella Vita interna');

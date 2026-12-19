@@ -45,7 +45,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
     await evaluate(`document.querySelector('.menu-popup-foot [data-menu-close]')?.click(); true`); await pause(300);
     await evaluate(`document.querySelector('[data-menu="nuova"]:not([disabled])').click(); true`); await wait(() => evaluate('Boolean(document.querySelector(".wizard-mode-gate"))')); await pause(400);
     record('wizard/modalita', await evaluate(COLLECT));
-    await evaluate(`document.querySelector('[data-wizard-mode="sandbox"]').click(); true`); await wait(() => evaluate('Boolean(document.querySelector(".career-wizard [name=firstName]"))')); await pause(400);
+    await evaluate(`document.querySelector('[data-wizard-mode="sandbox"]').click(); document.querySelector('[data-wizard-begin]')?.click(); true`); await wait(() => evaluate('Boolean(document.querySelector(".career-wizard [name=firstName]"))')); await pause(400);
     const setField = (selector, value, event = 'input') => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event(${JSON.stringify(event)}, { bubbles: true })); return true; })()`);
     const options = async name => { for (const sel of await evaluate(`[...document.querySelectorAll('.career-wizard select')].map(s => [s.name || s.dataset.wizardRegion || '', [...s.options].map(o => o.textContent.replace(/\\s+/g, ' ').trim())])`)) record(`wizard/${name}/select:${sel[0]}`, sel[1]); };
     const nextStep = async () => { await evaluate(`document.querySelector('.wizard-footer [data-wizard-action="next"]').click(); true`); await pause(500); };

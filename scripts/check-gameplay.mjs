@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { WEEKLY_ACTIVITIES } from '../src/data/simulation/career-rules.js';
 
 const KEY = 'palazzo-2026.career.v1';
 const localStore = new Map();
@@ -56,7 +57,7 @@ const popularity = stat(state, 'popularity');
 store.performWeeklyActivity('ascolto');
 state = store.getState();
 assert.equal(state.game.week.ap, 5);
-assert.equal(state.game.resources.funds, funds - 150);
+assert.equal(state.game.resources.funds, funds - (WEEKLY_ACTIVITIES.find(item => item.id === 'ascolto').cost.funds ?? 0), 'l’ascolto costa i fondi dichiarati (revisione dei costi)');
 assert.ok(stat(state, 'popularity') !== popularity);
 assert.ok(state.game.log[0].title.includes('Giro di ascolto'));
 store.performWeeklyActivity('riunione');

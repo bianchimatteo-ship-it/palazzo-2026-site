@@ -1,0 +1,482 @@
+[
+ {
+  "it": "Scegli un colore valido.",
+  "en": "Choose a valid colour."
+ },
+ {
+  "it": "Scegli un gruppo reale della {} per lo scenario.",
+  "en": "Choose a real group of the {} for the scenario."
+ },
+ {
+  "it": "Scegli un orientamento generale.",
+  "en": "Choose a general orientation."
+ },
+ {
+  "it": "Scegli un percorso iniziale.",
+  "en": "Choose a starting path."
+ },
+ {
+  "it": "Scegli un punto di partenza valido.",
+  "en": "Choose a valid starting point."
+ },
+ {
+  "it": "Scegli una difficoltà.",
+  "en": "Choose a difficulty."
+ },
+ {
+  "it": "Scegli una posizione nel partito valida.",
+  "en": "Choose a valid position in the party."
+ },
+ {
+  "it": "Seleziona il genere.",
+  "en": "Select the gender."
+ },
+ {
+  "it": "Seleziona un partito reale verificato oppure fondane uno tuo.",
+  "en": "Select a verified real party or found one of your own."
+ },
+ {
+  "it": "Una carriera indipendente non può avere una posizione di partito.",
+  "en": "An independent career cannot have a party position."
+ },
+ {
+  "it": "Appena nato: pochi iscritti, una sede provvisoria, tutto da costruire.",
+  "en": "Newly born: few members, a temporary office, everything to build."
+ },
+ {
+  "it": "Chiude la sede: mancano i fondi",
+  "en": "Closes the office: funds are lacking"
+ },
+ {
+  "it": "Ci sei stato da poco: torna tra qualche settimana.",
+  "en": "You were there recently: come back in a few weeks."
+ },
+ {
+  "it": "Commissaria il comitato",
+  "en": "Place the committee under administration"
+ },
+ {
+  "it": "Commissariato: il controllo torna alla segreteria",
+  "en": "Placed under administration: control returns to the secretariat"
+ },
+ {
+  "it": "Esiste già il comitato di {}.",
+  "en": "The committee of {} already exists."
+ },
+ {
+  "it": "Fonda il comitato",
+  "en": "Found the committee"
+ },
+ {
+  "it": "I volontari sono stati formati da poco.",
+  "en": "The volunteers were trained recently."
+ },
+ {
+  "it": "Il comitato di {} non segue la linea del partito",
+  "en": "The committee of {} does not follow the party line"
+ },
+ {
+  "it": "Il comitato non esiste più.",
+  "en": "The committee no longer exists."
+ },
+ {
+  "it": "Il comitato si è sciolto: si può rifondare.",
+  "en": "The committee has dissolved: it can be re-founded."
+ },
+ {
+  "it": "Il comitato si è sciolto: va rifondato.",
+  "en": "The committee has dissolved: it must be re-founded."
+ },
+ {
+  "it": "Iscritti in calo, divisioni o poca attività: rischia di sgretolarsi.",
+  "en": "Members falling, divisions or little activity: it risks crumbling."
+ },
+ {
+  "it": "La campagna di tesseramento è già in corso.",
+  "en": "The membership drive is already under way."
+ },
+ {
+  "it": "La sede è già di proprietà.",
+  "en": "The office is already owned."
+ },
+ {
+  "it": "Raccolta fondi dei comitati",
+  "en": "Committees' fundraising"
+ },
+ {
+  "it": "Rifondato dopo lo scioglimento",
+  "en": "Re-founded after the dissolution"
+ },
+ {
+  "it": "Sconfitta elettorale nel territorio",
+  "en": "Electoral defeat in the territory"
+ },
+ {
+  "it": "Scontro con la linea nazionale",
+  "en": "Clash with the national line"
+ },
+ {
+  "it": "Sedi dei comitati",
+  "en": "Committee offices"
+ },
+ {
+  "it": "Si commissaria solo un comitato in crisi o fuori controllo.",
+  "en": "Only a committee in crisis or out of control is placed under administration."
+ },
+ {
+  "it": "Si scioglie il comitato regionale {}",
+  "en": "The regional committee {} is dissolved"
+ },
+ {
+  "it": "Solo chi guida il partito può concedere autonomia.",
+  "en": "Only the party leader can grant autonomy."
+ },
+ {
+  "it": "Solo chi guida il partito: riprendi il controllo, ma la coesione cala.",
+  "en": "Only the party leader: you retake control, but cohesion falls."
+ },
+ {
+  "it": "Una raccolta fondi c’è già stata da poco.",
+  "en": "A fundraiser has already been held recently."
+ },
+ {
+  "it": "Una sede, i primi iscritti: parte dalla fondazione.",
+  "en": "An office, the first members: it starts from the founding."
+ },
+ {
+  "it": "Un’iniziativa c’è già stata da poco: aspetta qualche settimana.",
+  "en": "An initiative has already been held recently: wait a few weeks."
+ },
+ {
+  "it": "Vittoria elettorale nel territorio",
+  "en": "Electoral victory in the territory"
+ },
+ {
+  "it": "della tua area ({})",
+  "en": "of your area ({})"
+ },
+ {
+  "it": "gli ultimi iscritti se ne vanno",
+  "en": "the last members are leaving"
+ },
+ {
+  "it": "il comitato si riprende",
+  "en": "the committee recovers"
+ },
+ {
+  "it": "la federazione regionale ha chiuso",
+  "en": "the regional federation has closed"
+ },
+ {
+  "it": "non è mai decollato",
+  "en": "it never took off"
+ },
+ {
+  "it": "scontro finale, il comitato si scioglie",
+  "en": "final clash, the committee dissolves"
+ },
+ {
+  "it": "torna a lavorare con te",
+  "en": "goes back to working with you"
+ },
+ {
+  "it": "un nome scelto da te o senza area",
+  "en": "a name chosen by you or without a faction"
+ },
+ {
+  "it": "{} prende il comitato",
+  "en": "{} takes over the committee"
+ },
+ {
+  "it": "{}: +{} iscritti, tesseramento aperto fino alla settimana {}",
+  "en": "{}: +{} members, membership drive open until week {}"
+ },
+ {
+  "it": "{}: attività finanziate fino alla settimana {}",
+  "en": "{}: activities funded until week {}"
+ },
+ {
+  "it": "{}: ci pensa il responsabile locale, più autonomia e un po’ di consenso",
+  "en": "{}: the local officer takes care of it, more autonomy and a little consensus"
+ },
+ {
+  "it": "{}: i volontari migliori passano alla concorrenza",
+  "en": "{}: the best volunteers go over to the competition"
+ },
+ {
+  "it": "{}: il caso pesa su iscritti e consenso",
+  "en": "{}: the case weighs on members and consensus"
+ },
+ {
+  "it": "{}: il caso si sgonfia, il responsabile ti è grato",
+  "en": "{}: the case deflates, the officer is grateful to you"
+ },
+ {
+  "it": "{}: il comitato si distanzia dalla linea del partito",
+  "en": "{}: the committee distances itself from the party line"
+ },
+ {
+  "it": "{}: intesa con le realtà del territorio, più autonomia e radicamento",
+  "en": "{}: understanding with local groups, more autonomy and roots"
+ },
+ {
+  "it": "{}: la difesa non convince, il caso si allarga",
+  "en": "{}: the defence does not convince, the case widens"
+ },
+ {
+  "it": "{}: qualità dei volontari {}, stanchezza {}",
+  "en": "{}: volunteer quality {}, fatigue {}"
+ },
+ {
+  "it": "{}: senza fondi il comitato perde la sede",
+  "en": "{}: without funds the committee loses its office"
+ },
+ {
+  "it": "{}: tesseramento rilanciato per contendere i volontari",
+  "en": "{}: membership drive relaunched to compete for volunteers"
+ },
+ {
+  "it": "difendere il territorio",
+  "en": "defend the territory"
+ },
+ {
+  "it": "influenzare il programma",
+  "en": "influence the programme"
+ },
+ {
+  "it": "ottenere un incarico",
+  "en": "obtain a post"
+ },
+ {
+  "it": "rafforzare il gruppo",
+  "en": "strengthen the group"
+ },
+ {
+  "it": "Bilancio del programma di governo: {} priorità su {} attuate ({}%){}.",
+  "en": "Balance sheet of the government programme: {} priorities out of {} delivered ({}%){}."
+ },
+ {
+  "it": "Disegno di legge del governo preparato dal ministro {} ({}); copertura: {}.",
+  "en": "Government bill prepared by minister {} ({}); coverage: {}."
+ },
+ {
+  "it": "Disegno di legge: {}",
+  "en": "Bill: {}"
+ },
+ {
+  "it": "Il Governo concede più tempo al ministro {}: {}.",
+  "en": "The Government gives minister {} more time: {}."
+ },
+ {
+  "it": "Il disegno di legge serve a una riforma.",
+  "en": "The bill is for a reform."
+ },
+ {
+  "it": "Il dossier non è aperto.",
+  "en": "The dossier is not open."
+ },
+ {
+  "it": "Il dossier è già stato finanziato.",
+  "en": "The dossier has already been funded."
+ },
+ {
+  "it": "Il dossier è già stato rinviato una volta.",
+  "en": "The dossier has already been postponed once."
+ },
+ {
+  "it": "Il margine di bilancio ({}) non basta: ne servono almeno {}.",
+  "en": "The budget margin ({}) is not enough: at least {} are needed."
+ },
+ {
+  "it": "Il ministro ha già preparato il testo.",
+  "en": "The minister has already prepared the text."
+ },
+ {
+  "it": "Il ministro {} chiede più tempo: {} slitta al {} (fatto il {}%).",
+  "en": "Minister {} asks for more time: {} slips to {} ({}% done)."
+ },
+ {
+  "it": "Il ministro {} prende in carico un dossier: {}, da chiudere entro il {}.",
+  "en": "Minister {} takes on a dossier: {}, to be closed by {}."
+ },
+ {
+  "it": "La maggioranza era troppo stretta per portare avanti il dossier.",
+  "en": "The majority was too narrow to carry the dossier forward."
+ },
+ {
+  "it": "La responsabilità è del ministro: il dossier non ha avuto la guida che serviva.",
+  "en": "The responsibility lies with the minister: the dossier did not get the guidance it needed."
+ },
+ {
+  "it": "Le circostanze, più che il ministro, hanno frenato il dossier.",
+  "en": "Circumstances, more than the minister, held the dossier back."
+ },
+ {
+  "it": "Per presentare un disegno di legge serve un mandato parlamentare attivo.",
+  "en": "To present a bill you need an active parliamentary mandate."
+ },
+ {
+  "it": "Settore non misurabile.",
+  "en": "Sector not measurable."
+ },
+ {
+  "it": "Solo un settore in difficoltà si finanzia: una riforma si porta in Parlamento.",
+  "en": "Only a sector in difficulty is funded: a reform is taken to Parliament."
+ },
+ {
+  "it": "Eletto grazie alla coalizione: i voti degli alleati hanno portato {} seggi.",
+  "en": "Elected thanks to the coalition: the allies' votes brought {} seats."
+ },
+ {
+  "it": "Hai conquistato un mandato. La lista collegata ha ottenuto {} seggi.",
+  "en": "You won a mandate. The linked list obtained {} seats."
+ },
+ {
+  "it": "Hai vinto al ballottaggio: il secondo turno ha ribaltato o confermato il primo.",
+  "en": "You won the runoff: the second round overturned or confirmed the first."
+ },
+ {
+  "it": "Hai vinto il collegio uninominale.",
+  "en": "You won the single-member constituency."
+ },
+ {
+  "it": "I sindaci e i consiglieri comunali ti hanno eletto Presidente della Provincia.",
+  "en": "The mayors and municipal councillors elected you President of the Province."
+ },
+ {
+  "it": "Il collegio è andato a un avversario, ma la posizione nella lista proporzionale ti porta comunque in Parlamento.",
+  "en": "The constituency went to an opponent, but your position on the proportional list still takes you to Parliament."
+ },
+ {
+  "it": "In linea con le attese",
+  "en": "In line with expectations"
+ },
+ {
+  "it": "La lista ha ottenuto seggi, ma non abbastanza nella tua circoscrizione per la tua posizione in lista ({}).",
+  "en": "The list obtained seats, but not enough in your constituency for your position on the list ({})."
+ },
+ {
+  "it": "La lista ha ottenuto {} seggi, ma le preferenze non bastano per entrare.",
+  "en": "The list obtained {} seats, but the preference votes are not enough to get in."
+ },
+ {
+  "it": "La lista ha ottenuto {} seggi, ma le preferenze ti lasciano primo dei non eletti.",
+  "en": "The list obtained {} seats, but the preference votes leave you first of those not elected."
+ },
+ {
+  "it": "La lista resta sotto la soglia di sbarramento ({}%): nessun seggio.",
+  "en": "The list stays below the electoral threshold ({}%): no seats."
+ },
+ {
+  "it": "La lista è arrivata prima, ma la tua posizione non è risultata utile per un seggio.",
+  "en": "The list came first, but your position did not turn out to be useful for a seat."
+ },
+ {
+  "it": "La tua candidatura alla presidenza è arrivata prima.",
+  "en": "Your candidacy for the presidency came first."
+ },
+ {
+  "it": "La tua lista ha vinto il voto degli amministratori della provincia.",
+  "en": "Your list won the vote of the province's administrators."
+ },
+ {
+  "it": "La vittoria è andata a {}.",
+  "en": "The victory went to {}."
+ },
+ {
+  "it": "La vittoria è andata a {}: entri in consiglio all’opposizione.",
+  "en": "The victory went to {}: you enter the council in opposition."
+ },
+ {
+  "it": "Non eri in corsa: il partito non ti ha candidato.",
+  "en": "You were not in the race: the party did not nominate you."
+ },
+ {
+  "it": "Sopra le attese",
+  "en": "Above expectations"
+ },
+ {
+  "it": "Sotto le attese",
+  "en": "Below expectations"
+ },
+ {
+  "it": "Dati demografici non disponibili: percentuali su una scala di 100.000 schede, non sono elettori",
+  "en": "Demographic data not available: percentages on a scale of 100,000 ballots, they are not voters"
+ },
+ {
+  "it": "Voto di secondo livello: voti ponderati di sindaci e consiglieri comunali, su una scala di 100.000; non sono elettori né abitanti",
+  "en": "Second-level vote: weighted votes of mayors and municipal councillors, on a scale of 100,000; they are neither voters nor inhabitants"
+ },
+ {
+  "it": "elettorato simulato: {}% dei residenti (assunzione del gioco, non il numero degli iscritti)",
+  "en": "simulated electorate: {}% of residents (an assumption of the game, not the number of registered voters)"
+ },
+ {
+  "it": "{}: la somma dei voti di lista non coincide con i voti sulla scala",
+  "en": "{}: the sum of the list votes does not match the votes on the scale"
+ },
+ {
+  "it": "{}: la somma dei voti di lista {} non coincide con i voti validi {}",
+  "en": "{}: the sum of the list votes {} does not match the valid votes {}"
+ },
+ {
+  "it": "{}: {} non è un intero non negativo ({})",
+  "en": "{}: {} is not a non-negative integer ({})"
+ },
+ {
+  "it": "Accantonamento nel fondo elettorale",
+  "en": "Set aside in the electoral fund"
+ },
+ {
+  "it": "Accantonamento nella riserva di emergenza",
+  "en": "Set aside in the emergency reserve"
+ },
+ {
+  "it": "Hai già ricevuto fondi di recente: la prossima richiesta tra {} {}.",
+  "en": "You already received funds recently: the next request in {} {}."
+ },
+ {
+  "it": "Hai già una richiesta in attesa di risposta.",
+  "en": "You already have a request awaiting an answer."
+ },
+ {
+  "it": "Indica una cifra da accantonare.",
+  "en": "Enter an amount to set aside."
+ },
+ {
+  "it": "Interessi sul debito",
+  "en": "Interest on the debt"
+ },
+ {
+  "it": "La direzione ha respinto la richiesta: la cassa serve ad altro in questo momento.",
+  "en": "The leadership rejected the request: the cash is needed for something else at this moment."
+ },
+ {
+  "it": "La direzione risponde alla chiusura della settimana.",
+  "en": "The leadership answers at the end of the week."
+ },
+ {
+  "it": "La riserva non può superare {} €.",
+  "en": "The reserve cannot exceed €{}."
+ },
+ {
+  "it": "La riserva è vuota.",
+  "en": "The reserve is empty."
+ },
+ {
+  "it": "La tesoreria non ha più il margine necessario: nessun fondo è stato spostato.",
+  "en": "The treasury no longer has the necessary margin: no funds were moved."
+ },
+ {
+  "it": "Livello di spesa non valido.",
+  "en": "Invalid spending level."
+ },
+ {
+  "it": "Non hai questa cifra in cassa.",
+  "en": "You do not have this amount in cash."
+ },
+ {
+  "it": "Non è compatibile con l’indennità della tua carica attuale (oltre {} € a settimana).",
+  "en": "It is not compatible with the allowance of your current office (over €{} a week)."
+ }
+]

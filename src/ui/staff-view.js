@@ -1,9 +1,9 @@
 // The staff in the Home: what it is working on (mandates with progress, budget spent and the last report), what it can be asked to do (with the skill each task needs and why one cannot be
 // given), and what is never delegated. Every control is a real action of the store: give, change, suspend, resume, cancel. Nothing starts without the player's confirmation.
-import { STAFF_DURATIONS, STAFF_SKILLS } from '../data/simulation/staff-rules.js?v=20261117-3';
-import { delegableNotes, mandateQuality, staffTargets, staffView, taskProblem } from '../core/staff-engine.js?v=20261117-3';
-import { badge, bar, esc, euro, num } from './sections-kit.js?v=20261117-3';
-import { artTile, glyph } from './visuals.js?v=20261117-3';
+import { STAFF_DURATIONS, STAFF_SKILLS } from '../data/simulation/staff-rules.js?v=20261219-2';
+import { delegableNotes, mandateQuality, staffTargets, staffView, taskProblem } from '../core/staff-engine.js?v=20261219-2';
+import { badge, bar, esc, euro, num } from './sections-kit.js?v=20261219-2';
+import { artTile, glyph } from './visuals.js?v=20261219-2';
 
 const STATUS_TONE = { attivo: 'good', sospeso: 'warn', concluso: 'neutral', annullato: 'neutral' };
 const targetLabel = (game, mandate) => mandate.target ? (staffTargets(game, mandate.task).find(([id]) => id === mandate.target)?.[1] ?? 'bersaglio non più disponibile') : 'dove serve di più';
@@ -43,7 +43,7 @@ function taskCard(state, task, view, stats) {
     <label>Budget a settimana (€)<input type="number" name="weeklyBudget" min="${task.minWeeklyBudget}" max="2000" step="10" value="${task.minWeeklyBudget + 30}" required /></label>
     <label>Tetto di spesa (€)<input type="number" name="budgetMax" min="${task.minWeeklyBudget}" max="20000" step="1" value="${(task.minWeeklyBudget + 30) * 4}" required /></label>
     <label>Obiettivo (${esc(task.unit)})<input type="number" name="objective" min="1" value="${task.objective}" required /></label>
-    <button type="submit" class="primary-button">Rivedi e affida</button></form>`;
+    <button type="submit" class="secondary-button">Rivedi e affida</button></form>`;
   return `<article class="staff-task ${problem ? 'is-blocked' : ''}">
     <header>${artTile(task.icon, problem ? '#8c988b' : 'var(--party-accent)', 'sm')}<div><strong>${esc(task.label)}</strong><small>${esc(task.detail)}</small></div></header>
     <p class="sx-note"><b>Serve</b> ${esc(STAFF_SKILLS[task.skill])} ${skill}/100 (almeno ${task.minSkill}) · da ${euro(task.minWeeklyBudget)} a settimana</p>

@@ -5,14 +5,19 @@
 //
 // Coordinates: the stage is 640 x 360 units; `x` is the centre of the figure, `y` the line of its feet (the lower, the nearer to the camera); `s` the scale of the figure (nearer = bigger).
 
-import { formatOf } from './studio-lines.js?v=20261117-3';
+import { formatOf } from './studio-lines.js?v=20261219-2';
 
 export const STAGE_W = 640, STAGE_H = 360;
 export const depthScale = y => Math.max(0.2, Math.min(0.72, 0.3 + (y - 170) / 190 * 0.34));
 // A character never makes the same gesture for the same kind of beat: one is picked, by the seed of the scene and the beat, among the ones that suit the moment (speaking, listening, reacting).
 const hashOf = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
-export const SPEAK_GESTURES = ['sottolinea', 'apre', 'indica', 'palmi', 'petto', 'sottolinea', 'pensa'];
-export const LISTEN_GESTURES = ['ascolta', 'appunti', 'esita', 'ascolta', 'dissenso', 'sorpresa'];
+// more gestures in the repertoire (an interruption, a shake of the hands, a hesitation): the same speaker does not repeat the same three moves
+export const SPEAK_GESTURES = ['sottolinea', 'apre', 'indica', 'palmi', 'petto', 'sottolinea', 'pensa', 'scuote', 'interrompe', 'esita', 'invita', 'conta', 'pugno', 'presenta'];
+export const LISTEN_GESTURES = ['ascolta', 'appunti', 'esita', 'ascolta', 'dissenso', 'sorpresa', 'pensa', 'palmi', 'incrocia', 'orologio'];
+// whoever listens reacts to the room: a cold audience and a tense moment give crossed arms, a glance at the watch, a shake of the head; a warm one a hand on the heart and notes. Deterministic like the rest.
+const COLD_LISTEN = ['incrocia', 'dissenso', 'orologio', 'scuote', 'esita'];
+const WARM_LISTEN = ['ascolta', 'appunti', 'petto', 'ascolta', 'pensa'];
+export const listenGesture = (scene, nodeId, who, mood) => pickGesture(scene, nodeId, who, Number.isFinite(mood) && mood < 45 ? COLD_LISTEN : Number.isFinite(mood) && mood >= 60 ? WARM_LISTEN : LISTEN_GESTURES);
 export const pickGesture = (scene, nodeId, who, list) => list[hashOf(`${scene.seed ?? scene.id}|${nodeId}|${who}`) % list.length];
 export const stagePose = (x, y, extra = {}) => pose(x, y, extra);
 const pose = (x, y, extra = {}) => ({ x, y, s: depthScale(y), facing: 1, posture: 'stand', gesture: null, visible: true, ...extra });
@@ -37,7 +42,7 @@ function studioPoses(scene, nodeId, node) {
   for (const member of scene.cast) {
     const seat = seats[member.role] ?? seats.rivale, door = doors[member.role] ?? doors.rivale;
     const speaking = node?.speaker === member.id;
-    const gesture = speaking ? (node.gesture && node.gesture !== 'sottolinea' ? node.gesture : pickGesture(scene, nodeId, member.id, SPEAK_GESTURES)) : (node?.speaker && at >= 3 ? pickGesture(scene, nodeId, member.id, LISTEN_GESTURES) : null);
+    const gesture = speaking ? (node.gesture && node.gesture !== 'sottolinea' ? node.gesture : pickGesture(scene, nodeId, member.id, SPEAK_GESTURES)) : (node?.speaker && at >= 3 ? listenGesture(scene, nodeId, member.id, scene.audience?.mood) : null);
     if (member.role === 'conduttore') out[member.id] = pose(seat.x, seat.y, { posture: seat.posture, gesture: nodeId === 'esito' ? 'saluta' : gesture, facing: seat.facing });
     else if (nodeId === 'invito' || nodeId === 'preparazione') out[member.id] = member.role === 'giocatore' && nodeId === 'preparazione' ? pose(format === 'faccia' ? 150 : 520, 300, { gesture: 'pensa', facing: format === 'faccia' ? 1 : -1 }) : away(door.x, door.y);
     else if (nodeId === 'esito') out[member.id] = format === 'faccia' ? pose(member.role === 'giocatore' ? 90 : 550, 300, { gesture: 'saluta', posture: 'stand' }) : pose(seat.x, seat.y, { gesture: 'saluta', posture: 'stand', facing: seat.facing });
@@ -48,7 +53,7 @@ function studioPoses(scene, nodeId, node) {
 }
 const studioCrowd = (scene, node) => {
   if (formatOf(scene) === 'intervista') return 'quiet';
-  if (!node?.audience) return scene.audience.mood >= 60 ? 'warm' : 'quiet';
+  if (!node?.audience) return (scene.audience?.mood ?? 0) >= 60 ? 'warm' : 'quiet';
   const mood = scene.audience.mood;
   return mood >= 58 ? 'applause' : mood < 45 ? 'boo' : 'mixed';
 };
@@ -104,11 +109,16 @@ const VOTE_POSES = {
   uscita: { x: 620, y: 252, path: [{ x: 300, y: 330 }, { x: 560, y: 300 }, { x: 640, y: 256 }], gesture: 'saluta', prop: 'none', booth: 'open', exit: true }
 };
 export const VOTE_ORDER = Object.freeze(Object.keys(VOTE_POSES));
+// The second sequence is the first one mirrored (door, booth and urn change side, everybody faces the other way): same beats, same secrecy, another room and another walk.
+const flipX = x => 640 - x;
 function votePoses(scene, nodeId) {
   const me = scene.cast.find(item => item.role === 'giocatore');
   const spec = VOTE_POSES[nodeId] ?? VOTE_POSES.uscita;
-  const out = { [me.id]: pose(spec.x, spec.y, { path: spec.path, gesture: spec.gesture, visible: !spec.hidden, exit: spec.exit, facing: spec.facing ?? 1 }) };
-  for (const member of scene.cast.filter(item => item.role === 'scrutatore')) out[member.id] = pose(member.x, member.y, { posture: 'sit', facing: member.x > 310 ? -1 : 1, gesture: nodeId === 'banco' ? 'porge' : null });
+  const b = scene.variant === 'b';
+  const place = (x, path, facing) => b ? { x: flipX(x), path: path?.map(point => ({ ...point, x: flipX(point.x) })), facing: -facing } : { x, path, facing };
+  const mine = place(spec.x, spec.path, spec.facing ?? 1);
+  const out = { [me.id]: pose(mine.x, spec.y, { path: mine.path, gesture: spec.gesture, visible: !spec.hidden, exit: spec.exit, facing: mine.facing }) };
+  for (const member of scene.cast.filter(item => item.role === 'scrutatore')) { const at = place(member.x, null, member.x > 310 ? -1 : 1); out[member.id] = pose(at.x, member.y, { posture: b ? 'stand' : 'sit', facing: at.facing, gesture: nodeId === 'banco' ? 'porge' : null }); }
   return out;
 }
 
@@ -120,7 +130,7 @@ export function stageOf(scene, node) {
   const nodeId = scene.nodeId;
   if (SCRIPTS[scene.setting]) return SCRIPTS[scene.setting](scene, node);
   if (scene.setting === 'piazza') return { setting: 'piazza', poses: rallyPoses(scene, nodeId, node), camera: RALLY_CAMERA[nodeId] ?? 'stage', crowd: rallyCrowd(scene, nodeId, node), props: {}, protest: Boolean(scene.protest?.arrived) };
-  if (scene.setting === 'seggio') { const spec = VOTE_POSES[nodeId] ?? VOTE_POSES.uscita; return { setting: 'seggio', poses: votePoses(scene, nodeId), camera: nodeId === 'cabina' || nodeId === 'voto' || nodeId === 'piega' ? 'booth' : nodeId === 'urna' ? 'urn' : 'wide', crowd: 'quiet', props: { ballot: spec.prop ?? 'none', booth: spec.booth ?? 'open' } }; }
+  if (scene.setting === 'seggio') { const spec = VOTE_POSES[nodeId] ?? VOTE_POSES.uscita; return { setting: 'seggio', poses: votePoses(scene, nodeId), camera: (nodeId === 'cabina' || nodeId === 'voto' || nodeId === 'piega' ? 'booth' : nodeId === 'urna' ? 'urn' : 'wide') + (scene.variant === 'b' && nodeId !== 'ingresso' && nodeId !== 'banco' && nodeId !== 'esce' && nodeId !== 'uscita' ? '-b' : ''), crowd: 'quiet', props: { ballot: spec.prop ?? 'none', booth: spec.booth ?? 'open' }, variant: scene.variant ?? 'a' }; }
   return { setting: scene.setting, poses: studioPoses(scene, nodeId, node), camera: studioCamera(scene, node), crowd: studioCrowd(scene, node), props: {} };
 }
 // The beat before this one (to animate the passage), or null for the first.

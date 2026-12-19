@@ -13,6 +13,7 @@ const PATHS = Object.freeze({
   dome: 'M3 21h18 M5 21v-8 M19 21v-8 M9 21v-8 M15 21v-8 M4 13h16 M6 13a6 6 0 0 1 12 0 M12 4v3',
   ministry: 'M3 21h18 M4 10h16 M12 3 3 8h18z M6 10v9 M10 10v9 M14 10v9 M18 10v9',
   crown: 'M3 18h18 M4 18 3 7l5 4 4-6 4 6 5-4-1 11',
+  bag: 'M5 8h14l-1 12H6z M9 8V6a3 3 0 0 1 6 0v2',
   star: 'm12 3 2.6 5.6 6 .7-4.5 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.4 9.3l6-.7z',
   flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
   chart: 'M4 19V5 M4 19h17 M8 15l4-4 3 2 5-6',

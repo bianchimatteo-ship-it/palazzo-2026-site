@@ -1,17 +1,23 @@
 // Main menu, how-to-play, settings, save slots and the end-of-week report.
-import { renderTutorialInvite } from './tutorial.js?v=20261117-3';
-import { SETTINGS_SCHEMA } from '../core/settings.js?v=20261117-3';
-import { GUIDE_FUNCTIONS, GUIDE_SCENARIOS } from '../data/guide-manual.js?v=20261117-3';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261117-3';
-import { formatDate } from '../core/time.js?v=20261117-3';
-import { illustration } from './illustrations.js?v=20261117-3';
-import { glyph } from './visuals.js?v=20261117-3';
-import { identityMark, identityVars } from './party-identity.js?v=20261117-3';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261117-3';
-import { hallView } from './hall-view.js?v=20261117-3';
-import { renderLogoCatalog } from './logo-catalog.js?v=20261117-3';
-import { esc, signed } from './charts.js?v=20261117-3';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261117-3';
+// the three notices of the assistant (the same texts as core/ask-game.js, which is loaded only when a question is asked)
+const NOT_KNOWN = 'Non lo so: nel gioco non trovo una funzione che risponda a questa domanda. Prova con altre parole (candidatura, alleanza, promessa, staff, sondaggi, leggi, referendum…) oppure apri il manuale qui sotto.';
+const NOT_KNOWN_EN = 'I do not know: I cannot find a feature in the game that answers this. Try other words (candidacy, alliance, promise, staff, polls, laws, referendum…) or open the manual below.';
+const CLARIFY = 'Non ho capito bene: intendevi una di queste funzioni?', CLARIFY_EN = 'I did not quite get that: did you mean one of these?';
+const AMBIGUOUS = 'La domanda può riguardare due funzioni: ecco entrambe.', AMBIGUOUS_EN = 'The question can be about two features: here are both.';
+import { pageAvailability } from '../core/mode-matrix.js?v=20261219-2';
+import { activeSeason } from '../core/season.js?v=20261219-2';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261219-2';
+import { menuArt } from './menu-art.js?v=20261219-2';
+import { guideManual, hallView, LOADING_HTML, renderLogoCatalog, renderTutorialInvite } from './lazy-views.js?v=20261219-2';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261219-2';
+import { formatDate } from '../core/time.js?v=20261219-2';
+import { glyph } from './visuals.js?v=20261219-2';
+import { avatarSvg } from './avatar-svg.js?v=20261219-2';
+import { identityMark, identityVars } from './party-identity.js?v=20261219-2';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261219-2';
+import { esc, signed } from './charts.js?v=20261219-2';
+import { renderWeeklyPaper } from './lazy-views.js?v=20261219-2';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261219-2';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -30,6 +36,14 @@ const MENU_GROUPS = [
 ];
 
 // How to play: short sections, each with a concrete example.
+// Practical paths: where to start for each goal, step by step, each one a real page. They only open pages (no day, money or capital is spent).
+const GUIDE_PATHS = [
+  ['Primi passi', 'flag', 'Guarda la Home, apri l’Agenda e scegli l’attività della settimana: poi chiudi la settimana.', [['panoramica', 'Home'], ['calendario', 'Agenda']]],
+  ['Gestire il partito', 'users', 'Vedi correnti e dirigenti nella vita interna, poi affida un incarico allo staff e approvalo tu.', [['partito', 'Partito']]],
+  ['Preparare una campagna', 'megaphone', 'Controlla i sondaggi, scegli le alleanze e, dopo il voto, guarda i risultati per territorio.', [['sondaggi', 'Sondaggi'], ['elezioni', 'Centrale elettorale']]],
+  ['Elezioni e risultati', 'ballot', 'Candidati, fai campagna e segui la notte elettorale; poi scendi da Regione a Comune.', [['elezioni', 'Elezioni'], ['risultati', 'Risultati per territorio']]],
+  ['Istituzioni e referendum', 'dome', 'Segui le leggi in Parlamento, promuovi un’iniziativa o un referendum, e controlla i costi in Finanze.', [['referendum', 'Referendum'], ['finanze', 'Finanze']]]
+];
 const HOW_TO = [
   ['L’obiettivo', 'route', 'Costruisci una carriera nella politica italiana, dal consiglio comunale fino alla guida di un partito o del governo. Non c’è un finale unico: conta dove arrivi, quanto resisti e cosa lasci al Paese. Quando vuoi puoi lasciare la politica o andare in pensione: la carriera entra nella Hall of Fame con la sua eredità politica, che una nuova carriera può raccogliere.', 'Parti consigliere a Siena, diventi segretario regionale, poi candidato alle politiche.'],
   ['Iniziare una partita', 'flag', 'Dal menu: Nuova partita. Scegli dove iniziare (Regione e Comune dall’elenco ISTAT), il percorso (comunale, provinciale, regionale, deputato, senatore o eurodeputato), il partito (indipendente, un partito reale o uno fondato da te), la difficoltà, il sondaggio iniziale (Realistico: la Supermedia reale; Casuale: un quadro dei partiti inventato da un seme, sempre lo stesso con lo stesso seme; Personalizzato: le percentuali le scrivi tu e quel che resta è «Altri») e come cominci (un inizio ordinario, da outsider, con debiti politici, in un partito già diviso, con una carriera già consolidata o con uno scenario tutto tuo, ed eventualmente con l’eredità di una carriera conclusa); per ultimo crei il tuo politico. Le condizioni di partenza non sono etichette: cambiano rapporti, risorse e promozioni e producono decisioni per tutta la partita.', 'Comune di Bari, percorso comunale, iscritto a un partito reale, difficoltà Normale, partenza da outsider.'],
@@ -82,16 +96,44 @@ function continueCard(meta, lastSaved, unsaved, identity, gate = null) {
   const style = identity ? ` style="${esc(identityVars(identity))}"` : '';
   return `<button class="menu-continue ${ended ? 'is-ended' : ''}" data-menu="continua"${style}>${mark}<span class="menu-continue-body"><span class="menu-continue-kicker">${glyph('route', 16)} ${ended ? 'CARRIERA CONCLUSA' : 'CONTINUA LA PARTITA'}</span><strong>${esc(meta.player)}</strong><span class="menu-continue-role">${esc(meta.role ?? 'Senza incarico')} · <b>${esc(meta.party)}</b></span><small>Settimana ${meta.week} · ${esc(formatDate(meta.gameDate))} · ${esc(unsaved ? 'modifiche non salvate' : lastSaved)}</small></span><span class="menu-continue-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
 }
+// The five languages, each named in its own language with its flag; the active one is a card with a border, a tinted background and a visible check (same markup in the first-run gate, the quick menu and Settings).
+const LANGS = [['it', '🇮🇹', 'Italiano'], ['en', '🇬🇧', 'English'], ['fr', '🇫🇷', 'Français'], ['es', '🇪🇸', 'Español'], ['ru', '🇷🇺', 'Русский']];
+// «In arrivo» in each language, for the languages that are announced and not yet open
+const SOON = { it: 'In arrivo', en: 'Coming soon', fr: 'Bientôt disponible', es: 'Próximamente', ru: 'Скоро' };
+const soonTag = id => `<span class="lang-soon" lang="${id}">${SOON[id]}</span>`;
+const currentLanguage = settings => LANGS.some(([id]) => id === settings?.language && isLanguageAvailable(id)) ? settings.language : 'it';
+const langCheck = '<span class="lang-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
+const langCards = current => `<div class="lang-cards" role="group" aria-label="Lingua / Language" data-no-translate>${LANGS.map(([id, flag, label]) => isLanguageAvailable(id)
+  ? `<button type="button" class="lang-card${current === id ? ' is-active active' : ''}" data-setting-key="language" data-setting-value="${id}" aria-pressed="${current === id}" lang="${id}"><span class="lang-flag" aria-hidden="true">${flag}</span><span class="lang-name">${label}</span>${current === id ? langCheck : ''}</button>`
+  : `<button type="button" class="lang-card is-soon" disabled aria-disabled="true" tabindex="-1" lang="${id}"><span class="lang-flag" aria-hidden="true">${flag}</span><span class="lang-name">${label}</span>${soonTag(id)}</button>`).join('')}</div>`;
 // The language of the interface, visible before any career is started: Italian is the default; the choice is kept in this browser, apart from every save.
 function languageSwitch(settings) {
-  const current = settings?.language ?? 'it';
-  const options = [['it', '🇮🇹', 'Italiano'], ['en', '🇬🇧', 'English']];
-  return `<div class="menu-lang" role="group" aria-label="Lingua / Language" data-no-translate>${options.map(([id, flag, label]) => `<button type="button" class="${current === id ? 'active' : ''}" data-setting-key="language" data-setting-value="${id}" aria-pressed="${current === id}" lang="${id}"><span class="menu-lang-flag" aria-hidden="true">${flag}</span><span class="menu-lang-label">${label}</span>${current === id ? '<span class="menu-lang-check" aria-hidden="true">✓</span>' : ''}</button>`).join('')}</div>`;
+  const known = LANGS;
+  const current = currentLanguage(settings);
+  const [, flag, name] = known.find(([id]) => id === current);
+  const chevron = '<svg class="menu-lang-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  return `<details class="menu-lang menu-lang-dd" data-no-translate data-language-menu><summary aria-label="Lingua / Language: ${esc(name)}"><span class="menu-lang-flag" aria-hidden="true">${flag}</span><span class="menu-lang-label" lang="${current}">${name}</span>${chevron}</summary><div class="menu-lang-list" role="group" aria-label="Lingua / Language">${known.map(([id, f, label]) => isLanguageAvailable(id)
+  ? `<button type="button" class="${current === id ? 'active is-active' : ''}" data-setting-key="language" data-setting-value="${id}" aria-pressed="${current === id}" lang="${id}"><span class="menu-lang-flag" aria-hidden="true">${f}</span><span class="menu-lang-label">${label}</span>${current === id ? langCheck : ''}</button>`
+  : `<button type="button" class="is-soon" disabled aria-disabled="true" tabindex="-1" lang="${id}"><span class="menu-lang-flag" aria-hidden="true">${f}</span><span class="menu-lang-label">${label}</span>${soonTag(id)}</button>`).join('')}</div></details>`;
 }
 // Starting a career: the main action of the screen, with what it leads to (all of it chosen in the new-game steps).
 // While the index of the real data and the starting collections are still arriving (`loading`), the card is there but waits: it is not an action yet, and says why.
 function newCareerCard(loading = false) {
   return `<button class="menu-new" data-menu="nuova"${loading ? ' disabled aria-disabled="true" aria-busy="true"' : ''}><span class="menu-new-icon">${glyph('flag', 24)}</span><span class="menu-new-body"><strong>Nuova partita</strong><small>${loading ? 'Carico i dati reali…' : 'Scegli dove partire e crea il tuo politico in sei passaggi.'}</small></span><span class="menu-new-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
+}
+
+// Multiplayer is a destination of its own, beside «Nuova partita» and «Continua»: a card on the opening screen, and a full screen (not a dialog) when it is opened.
+function multiplayerCard() {
+  return `<button type="button" class="menu-multiplayer" data-menu="multiplayer"><span class="menu-mp-icon">${glyph('users', 24)}</span><span class="menu-mp-body"><span class="menu-mp-kicker">MODALITÀ COMPETITIVA</span><strong>Multiplayer · Partito contro partito</strong><small>Sfida un amico oppure l’intelligenza artificiale: stesso scenario, stesse regole, un solo vincitore.</small></span><span class="menu-new-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
+}
+// The full-screen page of the mode: its own header (logo, title, way back to the main menu) and the host of the game (ui/multiplayer-page.js). No backdrop, no dialog, no «Annulla».
+function multiplayerScreen() {
+  return `<div class="mp-screen" data-mp-screen><header class="mp-screen-head"><button type="button" class="secondary-button mp-screen-back" data-menu="multiplayer" aria-label="Torna al menu principale">${glyph('steady', 16)}<span>Menu</span></button><img class="mp-screen-logo" src="icons/logo-politicando-240.webp" width="44" height="44" alt="POLITICANDO 2026" /><div class="mp-screen-title"><span class="section-kicker">PARTITO CONTRO PARTITO</span><h1>Multiplayer</h1></div></header><main class="mp-screen-body"><politicando-multiplayer></politicando-multiplayer></main></div>`;
+}
+
+// The shop, under «Nuova partita» and «Continua»: compact and quieter than both (no price, no offer: only what the shop holds). It opens the shop at its first section.
+function shopCard() {
+  return `<button type="button" class="menu-shop" data-menu="negozio"><span class="menu-shop-icon">${glyph('bag', 20)}</span><span class="menu-shop-body"><strong>Negozio Politicando</strong><small>Ad-Free, fondi, Archivio Plus e personalizzazione dell’avatar.</small></span><span class="menu-shop-preview" aria-hidden="true">${avatarSvg({ face: 'maschile', skin: 'chiara', hair: 'castano', hairstyle: 'corto', beard: 'nessuna', glasses: 'nessuno', jacket: 'blu', eyes: 'marroni', expression: 'serena', moustache: 'nessuno', outfit: 'presidenziale', accessory: 'spilla-tricolore' }, { size: 44, label: '', focus: true, preview: true, crop: '12 34 96 90' })}</span><span class="menu-shop-go" aria-hidden="true">${glyph('steady', 20)}</span></button>`;
 }
 
 // Why the game kept a copy aside, in words.
@@ -198,11 +240,11 @@ function accountView(account = {}) {
     </div>${legalLinks()}`;
   const rows = (account.saves ?? []).map(save => `<article class="slot-row ${save.slot === account.currentSlot ? 'is-current' : ''}"><div><strong>${esc(save.name || save.meta?.player || 'Carriera')}</strong><span>${esc(save.meta?.role ?? 'Senza incarico')} · ${esc(save.meta?.party ?? '')}${save.meta?.difficulty ? ` · ${esc(save.meta.difficulty)}` : ''}</span><small>Settimana ${esc(save.meta?.week ?? '—')} · ${esc(save.meta?.gameDate ? formatDate(save.meta.gameDate) : '')} · online dal ${esc(when(save.updatedAt))} · revisione ${esc(save.revision)}</small></div><button class="primary-button" data-cloud-load="${esc(save.slot)}">Carica</button><button class="secondary-button" data-history-open="${esc(save.slot)}" aria-expanded="${account.history?.slot === save.slot}">Versioni precedenti</button><button class="icon-text-button" data-cloud-delete="${esc(save.slot)}" aria-label="Elimina online ${esc(save.name || 'carriera')}">${glyph('alert', 15)} Elimina</button></article>${historyList(account, save.slot)}`).join('');
   const conflicts = (account.conflicts ?? (account.conflict ? [account.conflict] : [])).map(conflictCard).join('');
-  return `<h2>Account e salvataggi online</h2><p class="section-subtitle">Connesso come <strong>${esc(account.user.username)}</strong>. Ogni salvataggio nel browser viene messo in coda e sincronizzato quando è possibile${account.lastSync ? ` · ultima sincronizzazione ${esc(when(account.lastSync))}` : ''}.</p>
+  return `<h2>Account e salvataggi online</h2><p class="section-subtitle">Connesso come <strong>${esc(account.user.username)}</strong>. Le carriere collegate a questo account vengono sincronizzate quando è possibile; quelle solo su questo dispositivo restano qui finché non le porti online${account.lastSync ? ` · ultima sincronizzazione ${esc(when(account.lastSync))}` : ''}.</p>
     ${note}<section class="acct-section" data-acct="sync"><h3 class="acct-h">${glyph('globe', 16)} Sincronizzazione</h3>${syncStatusLine(account.sync)}${conflicts}${conflicts ? '' : isolationCard(account.sync)}
     <div class="setting-actions"><button class="primary-button" data-account-action="sync" ${account.busy ? 'disabled' : ''}>${account.busy === 'sync' ? 'Sincronizzazione…' : 'Salva ora online'}</button><button class="secondary-button" data-account-action="refresh">Aggiorna elenco</button><button class="secondary-button" data-account-action="logout">Esci</button></div>
     </section>
-    <section class="acct-section" data-acct="saves"><h3 class="acct-h">${glyph('book', 16)} Salvataggi online</h3><div class="slot-list">${rows || '<p class="quiet-copy">Nessuna carriera salvata online: la carriera in corso comparirà qui quando la colleghi a questo account.</p>'}</div></section>
+    <section class="acct-section" data-acct="saves"><h3 class="acct-h">${glyph('book', 16)} Salvataggi online</h3><div class="slot-list">${rows || '<p class="quiet-copy">Nessuna carriera online su questo account. Le nuove carriere create dopo l’accesso vengono salvate online da sole; una carriera già presente qui si porta online con «Salva ora online».</p>'}</div></section>
     <section class="acct-section" data-acct="email"><h3 class="acct-h">${glyph('users', 16)} Email e recupero della password</h3>${emailSection(account)}</section>
     <section class="acct-section acct-danger" data-acct="danger"><h3 class="acct-h">${glyph('alert', 16)} Zona pericolosa</h3><details class="account-delete" data-remember="account-delete"><summary>Elimina il mio account</summary>
       <p class="parliament-note">Vengono eliminati subito l’account, le carriere salvate online con le loro versioni precedenti, l’email e le sessioni aperte. Non si può annullare. Le partite salvate in questo browser restano sul dispositivo: si eliminano dal menu Carica partita.</p>
@@ -212,23 +254,58 @@ function accountView(account = {}) {
 
 // The manual: one card per function (how it works, how to use it, requirements, costs, consequences, example, and a link to the page) and the guided scenarios (steps with links). Every card takes part
 // in the search of the guide (data-guide-card) and in the index (data-guide-index).
-const GUIDE_PARTS = [['how', 'Come funziona'], ['use', 'Come si usa'], ['needs', 'Requisiti'], ['costs', 'Costi'], ['effects', 'Conseguenze'], ['example', 'Esempio']];
+const GUIDE_PARTS = [['where', 'Dove si trova'], ['how', 'Come funziona'], ['use', 'Come si usa'], ['needs', 'Requisiti'], ['costs', 'Costi'], ['effects', 'Conseguenze'], ['risks', 'Vantaggi e rischi'], ['mistakes', 'Errori comuni'], ['example', 'Esempio']];
+// A card of the guide that opens on demand (less scrolling on a phone): the summary is the title and the first sentence; the details are inside. The cards stay `data-guide-card` for the search and the index.
+const teaserOf = text => String(text ?? '');   // the summary shows the whole sentence, cut to two lines by the style (so the translation of the text stays whole); the open card shows it in full below
+const guideFold = (icon, title, teaser, body) => `<details class="guide-fold" data-guide-fold><summary>${glyph(icon, 20)}<span class="guide-sum"><strong>${esc(title)}</strong>${teaser ? `<small>${esc(teaser)}</small>` : ''}</span></summary><div class="guide-body">${body}</div></details>`;
 const guideTarget = page => `data-nav="${esc(page)}" data-guide-close`;
-function manualCards(offset) {
+function manualCards(offset, { GUIDE_FUNCTIONS, GUIDE_SCENARIOS }) {
   const functions = GUIDE_FUNCTIONS.map((item, i) => {
     const index = offset + i;
-    return `<article class="guide-card guide-manual" id="guida-${index}" data-guide-card="${index}" data-guide-kind="funzione" data-guide-topic="${esc(item.id)}" data-guide-keywords="${esc(item.keywords ?? '')}">${glyph(item.icon, 20)}<div><strong>${esc(item.title)}</strong><dl class="guide-parts">${GUIDE_PARTS.map(([key, label]) => `<div><dt>${esc(label)}</dt><dd>${esc(item[key])}</dd></div>`).join('')}</dl><p><button type="button" class="go-button" ${guideTarget(item.page)}><span>Apri la pagina</span><i class="go-arrow" aria-hidden="true"></i></button></p></div></article>`;
+    return `<article class="guide-card guide-manual" id="guida-${index}" data-guide-card="${index}" data-guide-kind="funzione" data-guide-topic="${esc(item.id)}" data-guide-keywords="${esc(item.keywords ?? '')}">${guideFold(item.icon, item.title, teaserOf(item.how), `<dl class="guide-parts">${GUIDE_PARTS.filter(([key]) => item[key]).map(([key, label]) => `<div><dt>${esc(label)}</dt><dd>${esc(item[key])}</dd></div>`).join('')}</dl><p><button type="button" class="go-button" ${guideTarget(item.page)}><span>Apri la pagina</span><i class="go-arrow" aria-hidden="true"></i></button></p>`)}</article>`;
   });
   const scenarios = GUIDE_SCENARIOS.map((item, i) => {
     const index = offset + GUIDE_FUNCTIONS.length + i;
-    return `<article class="guide-card guide-scenario" id="guida-${index}" data-guide-card="${index}" data-guide-kind="scenario" data-guide-topic="${esc(item.id)}">${glyph(item.icon, 20)}<div><strong>${esc(item.title)}</strong><p>${esc(item.goal)}</p><ol class="guide-steps">${item.steps.map(([text, page]) => `<li><span>${esc(text)}</span> <button type="button" class="go-button" ${guideTarget(page)} aria-label="Vai: ${esc(text)}"><span>Vai</span><i class="go-arrow" aria-hidden="true"></i></button></li>`).join('')}</ol></div></article>`;
+    return `<article class="guide-card guide-scenario" id="guida-${index}" data-guide-card="${index}" data-guide-kind="scenario" data-guide-topic="${esc(item.id)}">${guideFold(item.icon, item.title, item.goal, `<p>${esc(item.goal)}</p><ol class="guide-steps">${item.steps.map(([text, page]) => `<li><span>${esc(text)}</span> <button type="button" class="go-button" ${guideTarget(page)} aria-label="Vai: ${esc(text)}"><span>Vai</span><i class="go-arrow" aria-hidden="true"></i></button></li>`).join('')}</ol>`)}</article>`;
   });
   return { functions, scenarios };
 }
-function guideView() {
-  const manual = manualCards(HOW_TO.length);
+// «Chiedi al gioco»: a question in plain words, answered by the local assistant (core/ask-game.js) with steps, requirements, cost and a button that opens the right page. Nothing is sent anywhere.
+const ASK_EXAMPLES = ['Come mi candido?', 'Come aumento i fondi?', 'Come funzionano 4 settimane?', 'Come lascio il partito?'];
+function askBox(ask) {
+  const result = ask?.result;
+  const en = result?.lang === 'en';
+  const label = (it, en_) => (en ? en_ : it);
+  const answerCard = topic => `<article class="ask-answer" data-ask-answer="${esc(topic.id)}"><h4>${esc(topic.title)}</h4><ol class="ask-steps">${topic.steps.map(step => `<li>${esc(step)}</li>`).join('')}</ol><div class="ask-facts"><div><small>${label('Che cosa serve', 'What you need')}</small><span>${esc(topic.needs)}</span></div><div><small>${label('Costo', 'Cost')}</small><span>${esc(topic.cost)}</span></div></div>${topic.nav ? `<button type="button" class="primary-button ask-open" data-ask-open="${esc(topic.nav)}"${topic.tab ? ` data-ask-tab="${esc(topic.tab)}"` : ''}>${label('Apri la schermata', 'Open the screen')}</button>` : ''}</article>`;
+  let answer = '';
+  if (result) {
+    if (result.known) answer = `${result.ambiguous ? `<p class="parliament-note" data-ask-ambiguous>${esc(en ? AMBIGUOUS_EN : AMBIGUOUS)}</p>` : ''}${result.answers.map(answerCard).join('')}`;
+    else if (result.clarify?.length) answer = `<p class="parliament-note" data-ask-clarify>${esc(en ? CLARIFY_EN : CLARIFY)}</p><div class="ask-suggest">${result.clarify.map(topic => `<button type="button" class="secondary-button" data-ask-pick="${esc(topic.id)}">${esc(topic.title)}</button>`).join('')}</div>`;
+    else answer = `<p class="parliament-note" data-ask-unknown>${esc(en ? NOT_KNOWN_EN : NOT_KNOWN)}</p>`;
+  }
+  const note = ask?.note ? `<p class="parliament-note" role="status" data-ask-note>${esc(ask.note)}</p>` : '';
+  const chips = result ? '' : `<div class="ask-chips" data-ask-chips>${ASK_EXAMPLES.map(text => `<button type="button" class="ask-chip" data-ask-example="${esc(text)}">${esc(text)}</button>`).join('')}</div>`;
+  return `<section class="ask-game" data-ask-game><header class="ask-head"><span class="ask-mark" aria-hidden="true">${glyph('book', 20)}</span><div><h3 class="guide-section-title">Chiedi al gioco <span class="beta-tag" title="Funzione in prova: le risposte possono non coprire ogni caso" aria-label="Versione beta">BETA</span></h3><p class="quiet-copy">Risponde con le regole del gioco, senza collegarsi a nulla: non modifica la tua partita.</p></div></header><form class="ask-form" data-ask-form><label class="visually-hidden" for="ask-input">La tua domanda</label><input id="ask-input" name="question" type="search" autocomplete="off" maxlength="160" placeholder="Per esempio: come mi candido? come invito un partito?" value="${esc(result?.question ?? '')}" /><button type="submit" class="primary-button">Chiedi</button></form>${chips}${note}${answer}</section>`;
+}
+// «Il tuo ruolo»: the guide of the mode and the role in play, from the same matrix as the screens (goal, powers, institutions, activities, what changes, how it ends).
+function modeGuideBlock(guide) {
+  if (!guide) return '';
+  const list = items => items.length ? `<ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : '';
+  return `<section class="guide-role" data-guide-role aria-labelledby="guide-role-title"><span class="section-kicker">LA TUA MODALITÀ</span><h3 class="guide-section-title" id="guide-role-title">${esc(guide.label)}${guide.role ? ` · ${esc(guide.role)}` : ''}</h3>
+    <dl class="guide-role-grid"><div><dt>Obiettivo</dt><dd>${esc(guide.goal)}</dd></div><div><dt>Che cosa puoi fare</dt><dd>${guide.powers.length ? list(guide.powers) : 'Nessun potere formale: osservi, organizzi, rischi.'}</dd></div>
+    <div><dt>Istituzioni</dt><dd>Ci sono: ${esc(guide.has.join(', ') || 'nessuna delle istituzioni di una repubblica')}. Mancano: ${esc(guide.lacks.join(', ') || 'nessuna')}.${guide.organisations.length ? ` Al loro posto: ${esc(guide.organisations.join(', '))}.` : ''}</dd></div>
+    <div><dt>Attività</dt><dd>${esc(guide.activities)}</dd></div><div><dt>Che cosa cambia</dt><dd>${esc(guide.change)}</dd></div><div><dt>Vittoria e sconfitta</dt><dd>${esc(guide.win)} ${esc(guide.lose)}</dd></div></dl></section>`;
+}
+function guideView(menu = {}, context = {}) {
+  // the manual is loaded when the guide is first opened (lazy-views.js): until it arrives, the loading block
+  // (the essential rules and the paths are drawn at once; only the cards of the manual wait for their module)
+  const book = guideManual() ?? { GUIDE_FUNCTIONS: [], GUIDE_SCENARIOS: [], loading: true };
+  const paths = GUIDE_PATHS.filter(([, , , pages]) => pages.every(([page]) => pageAvailability(context.guideForm ?? null, page).ok));
+  const { GUIDE_FUNCTIONS, GUIDE_SCENARIOS } = book;
+  const manual = manualCards(HOW_TO.length, book);
+  if (book.loading) { manual.functions = [LOADING_HTML]; manual.scenarios = []; }
   const titles = [...HOW_TO.map(([title]) => title), ...GUIDE_FUNCTIONS.map(item => item.title), ...GUIDE_SCENARIOS.map(item => item.title)];
-  return `<h2>Come giocare</h2><p class="section-subtitle">Le regole essenziali, il manuale di ogni funzione e gli scenari guidati, con un esempio per ciascuna.</p>${renderTutorialInvite()}<label class="guide-search"><span class="visually-hidden">Cerca nella guida</span><input type="search" data-guide-search placeholder="Cerca un argomento (es. sondaggi, fondi, ballottaggio, dimissioni)…" autocomplete="off" /></label><p class="sheet-empty" data-guide-empty hidden>Nessun argomento corrisponde.</p><nav class="guide-index" aria-label="Sezioni della guida">${titles.map((title, index) => `<a href="#guida-${index}" data-guide-jump="guida-${index}" data-guide-index="${index}">${esc(title)}</a>`).join('')}</nav><h3 class="guide-section-title">Le regole essenziali</h3><div class="guide-grid">${HOW_TO.map(([title, icon, text, example], index) => `<article class="guide-card" id="guida-${index}" data-guide-card="${index}">${glyph(icon, 20)}<div><strong>${esc(title)}</strong><p>${esc(text)}</p>${example ? `<p class="guide-example"><b>Esempio</b> ${esc(example)}</p>` : ''}</div></article>`).join('')}</div><h3 class="guide-section-title">Il manuale delle funzioni</h3><div class="guide-grid">${manual.functions.join('')}</div><h3 class="guide-section-title">Scenari guidati</h3><div class="guide-grid">${manual.scenarios.join('')}</div>`;
+  return `<h2>Come giocare</h2><p class="section-subtitle">Le regole essenziali, il manuale di ogni funzione e gli scenari guidati, con un esempio per ciascuna.</p>${modeGuideBlock(context.modeGuide)}${renderTutorialInvite()}${askBox(menu.ask)}<h3 class="guide-section-title">Percorsi</h3><div class="guide-paths" data-guide-paths>${paths.map(([title, glyph, text, pages]) => `<article class="guide-path" data-guide-path><b>${esc(title)}</b><p>${esc(text)}</p><p>${pages.map(([page, label]) => `<button type="button" class="go-button" ${guideTarget(page)}><span>${esc(label)}</span><i class="go-arrow" aria-hidden="true"></i></button>`).join(' ')}</p></article>`).join('')}</div><label class="guide-search"><span class="visually-hidden">Cerca nella guida</span><input type="search" data-guide-search placeholder="Cerca un argomento (es. sondaggi, fondi, ballottaggio, dimissioni)…" autocomplete="off" /></label><p class="sheet-empty" data-guide-empty hidden>Nessun argomento corrisponde.</p><nav class="guide-index" aria-label="Sezioni della guida">${titles.map((title, index) => `<a href="#guida-${index}" data-guide-jump="guida-${index}" data-guide-index="${index}">${esc(title)}</a>`).join('')}</nav><h3 class="guide-section-title">Le regole essenziali</h3><div class="guide-grid">${HOW_TO.map(([title, icon, text, example], index) => `<article class="guide-card" id="guida-${index}" data-guide-card="${index}">${guideFold(icon, title, teaserOf(text), `<p>${esc(text)}</p>${example ? `<p class="guide-example"><b>Esempio</b> ${esc(example)}</p>` : ''}`)}</article>`).join('')}</div><h3 class="guide-section-title">Il manuale delle funzioni</h3><div class="guide-grid">${manual.functions.join('')}</div><h3 class="guide-section-title">Scenari guidati</h3><div class="guide-grid">${manual.scenarios.join('')}</div>`;
 }
 // First opening without an account: the account first, then the first career.
 function welcomeView(account = {}, menu = {}) {
@@ -262,11 +339,33 @@ export function renderConfirmDialog(pending) {
   </section></div>`;
 }
 
-export function settingsView(settings, { error = '', account = null } = {}) {
-  const groups = [['Audio', ['sound', 'volume'], 'megaphone'], ['Interfaccia', ['language', 'interfaceMotion', 'density', 'textSize', 'contrast'], 'globe'], ['Animazioni delle scene', ['sceneMotion'], 'play'], ['Notifiche', ['toasts', 'toastLength', 'weeklyReport', 'newsPopup'], 'alert'], ['Partita', ['autosave', 'weeksPerTurn', 'staffVotes'], 'clock']];
+// ---- Notifiche push del telefono (Impostazioni) ----
+// Two different things, said on the page: the MESSAGES INSIDE THE GAME (the group «Notifiche» above: toasts, weekly report, news popup — they exist only while the game is open) and the PUSH of the phone
+// (this section: the system shows them also when the game is closed). The state comes from src/core/push-client.js through app.js; the token is never shown.
+let pushSnapshotOf = () => null;
+export const setPushSnapshot = provider => { pushSnapshotOf = typeof provider === 'function' ? provider : () => null; };
+const PUSH_INTRO = 'Le notifiche push arrivano sul telefono anche quando il gioco è chiuso, solo per ciò che riguarda te: richieste di amicizia, sfide, turni e risultati delle partite Multiplayer. Non sono promozioni e le puoi spegnere in qualsiasi momento.';
+export function pushSettings(push = pushSnapshotOf()) {
+  const head = `<section class="settings-group" data-settings-group="Notifiche push"><h3>${glyph('alert', 16)} Notifiche push sul telefono</h3>`;
+  const intro = `<p class="parliament-note">${esc(PUSH_INTRO)}</p><p class="parliament-note">I «messaggi nel gioco» del gruppo Notifiche qui sopra sono un’altra cosa: compaiono solo mentre giochi e non usano il telefono.</p>`;
+  if (!push || !push.supported) return `${head}${intro}<p class="setting-hint" role="status" data-push-state="unsupported">Le notifiche push sono disponibili nell’app installata su Android e iPhone. Sul sito vedi soltanto i messaggi nel gioco.</p></section>`;
+  const message = push.message ? `<p class="setting-hint" role="status" data-push-message>${esc(push.message)}</p>` : '';
+  const busy = push.busy ? ' disabled aria-busy="true"' : '';
+  if (!push.signedIn) return `${head}${intro}<p class="setting-hint" role="status" data-push-state="signed-out">Accedi con il tuo account per attivare le notifiche: servono a collegare il telefono ai tuoi amici e alle tue partite.</p><div class="setting-actions"><button class="secondary-button" data-menu="account" data-account-mode="login">Accedi</button></div></section>`;
+  if (push.loaded && !push.available) return `${head}${intro}<p class="setting-hint" role="status" data-push-state="unavailable">Il servizio delle notifiche non è ancora attivo su questo sito: appena lo sarà potrai accenderle da qui.</p>${message}</section>`;
+  if (push.permission === 'denied') return `${head}${intro}<p class="setting-hint" role="status" data-push-state="denied">Le notifiche sono bloccate nelle impostazioni del telefono. Per riceverle apri le impostazioni di sistema, scegli Politicando, poi Notifiche, e consentile; infine torna qui.</p><div class="setting-actions"><button class="secondary-button" data-push-action="refresh"${busy}>Ho cambiato le impostazioni: ricontrolla</button></div>${message}</section>`;
+  if (!push.enabled || push.permission !== 'granted') return `${head}${intro}<p class="setting-hint" role="status" data-push-state="off">Spente su questo telefono. Quando le attivi, il telefono ti chiede il permesso (solo ora, mai prima).</p><div class="setting-actions"><button class="primary-button" data-push-action="enable"${busy}>Attiva le notifiche</button></div>${message}</section>`;
+  const rows = (push.list ?? []).map(item => `<label class="confirm-option" data-push-category="${esc(item.id)}"><input type="checkbox" data-push-category-set="${esc(item.id)}" ${push.categories?.[item.id] === false ? '' : 'checked'}${busy} /> <span><strong>${esc(item.label)}</strong> <small>${esc(item.hint)}</small></span></label>`).join('');
+  return `${head}${intro}<p class="setting-hint" role="status" data-push-state="on">Accese su questo telefono. Scegli quali vuoi ricevere:</p>${push.devices > 1 ? `<p class="setting-hint">${push.devices} dispositivi collegati al tuo account.</p>` : ''}<div class="push-categories">${rows}</div>
+    <div class="setting-actions"><button class="secondary-button" data-push-action="test"${busy}>Invia una notifica di prova</button><button class="secondary-button danger" data-push-action="disable"${busy}>Disattiva su questo telefono</button></div>${message}</section>`;
+}
+export function settingsView(settings, { error = '', account = null, adsPrivacy = false, season = activeSeason() } = {}) {
+  const groups = [['Audio', ['sound', 'volume', 'haptics'], 'megaphone'], ['Interfaccia', ['language', 'interfaceMotion', 'xmasSnow', 'density', 'textSize', 'contrast'], 'globe'], ['Animazioni delle scene', ['sceneMotion'], 'play'], ['Notifiche', ['toasts', 'toastLength', 'weeklyReport', 'newsPopup'], 'alert'], ['Partita', ['autosave', 'weeksPerTurn', 'advanceMode', 'staffVotes'], 'clock']];
   return `<h2>Impostazioni</h2><p class="section-subtitle">Valgono per tutte le partite in questo browser e si applicano subito; il popup delle notizie settimanali segue l’account con cui hai effettuato l’accesso.</p>
-    ${groups.map(([title, keys, icon]) => `<section class="settings-group" data-settings-group="${esc(title)}"><h3>${glyph(icon, 16)} ${esc(title)}</h3>${keys.map(key => { const spec = SETTINGS_SCHEMA[key]; const hint = spec.hint ? `<small class="setting-hint" role="status" data-setting-state="${key}"><b>${esc(spec.options.find(([v]) => v === settings[key])?.[1] ?? '')}.</b> ${esc(spec.hint[settings[key]] ?? '')}${spec.scoped ? ` ${account?.user ? `Vale per l’account «${esc(account.user.username)}».` : 'Vale per questo browser.'}` : ''}</small>` : ''; return `<div class="setting-row ${spec.hint ? 'has-hint' : ''}" data-setting-row="${key}"><span>${esc(spec.label)}</span><div class="segmented" role="group" aria-label="${esc(spec.label)}">${spec.options.map(([value, label]) => `<button data-setting-key="${key}" data-setting-value="${esc(value)}" class="${settings[key] === value ? 'active' : ''}" aria-pressed="${settings[key] === value}"${key === 'language' ? ` lang="${esc(value)}" data-no-translate` : ''}>${esc(label)}</button>`).join('')}</div>${hint}</div>`; }).join('')}</section>`).join('')}
+    ${groups.map(([title, keys, icon]) => `<section class="settings-group" data-settings-group="${esc(title)}"><h3>${glyph(icon, 16)} ${esc(title)}</h3>${title === 'Notifiche' ? '<p class="parliament-note">Messaggi che compaiono dentro il gioco mentre giochi. Le notifiche push del telefono si regolano più sotto.</p>' : ''}${keys.filter(key => (key !== 'xmasSnow' || season) && (key !== 'haptics' || typeof globalThis.navigator?.vibrate === 'function')).map(key => { const spec = SETTINGS_SCHEMA[key]; const hint = spec.hint ? `<small class="setting-hint" role="status" data-setting-state="${key}"><b>${esc(spec.options.find(([v]) => v === settings[key])?.[1] ?? '')}.</b> ${esc(spec.hint[settings[key]] ?? '')}${spec.scoped ? ` ${account?.user ? `Vale per l’account «${esc(account.user.username)}».` : 'Vale per questo browser.'}` : ''}</small>` : ''; return `<div class="setting-row ${spec.hint ? 'has-hint' : ''}" data-setting-row="${key}"><span>${esc(spec.label)}</span>${key === 'language' ? langCards(currentLanguage(settings)) : `<div class="segmented" role="group" aria-label="${esc(spec.label)}">${spec.options.map(([value, label]) => `<button data-setting-key="${key}" data-setting-value="${esc(value)}" class="${settings[key] === value ? 'active' : ''}" aria-pressed="${settings[key] === value}"${key === 'language' ? ` lang="${esc(value)}" data-no-translate` : ''}>${esc(label)}</button>`).join('')}</div>`}${hint}</div>`; }).join('')}</section>`).join('')}
+    ${pushSettings()}
     <section class="settings-group" data-settings-group="Dati"><h3>${glyph('book', 16)} Dati di gioco</h3><div class="setting-actions"><button class="secondary-button" data-menu-action="export">Esporta la partita in corso</button><button class="secondary-button" data-menu-action="diag-copy">Copia il registro diagnostico</button><button class="secondary-button" data-menu-action="diag-clear">Svuota il registro diagnostico</button><label class="secondary-button menu-import-inline"><input type="file" accept="application/json,.json" data-menu-import />Importa una partita</label><button class="secondary-button" data-menu-action="reset-settings">Ripristina le impostazioni</button></div><p class="parliament-note">L’archivio dell’amministratore e i loghi personali restano separati e non vengono toccati.</p></section>
+    ${adsPrivacy ? `<section class="settings-group" data-settings-group="Pubblicità"><h3>${glyph('shield', 16)} Pubblicità e privacy</h3><p class="parliament-note">Puoi rivedere o cambiare la scelta sui consensi per gli annunci in qualsiasi momento. Non inviamo posizione, data di nascita, genere né dati delle tue partite.</p><div class="setting-actions"><button class="secondary-button" data-menu-action="ads-privacy">Opzioni privacy della pubblicità</button></div></section>` : ''}
     <section class="settings-group" data-settings-group="Supporto"><h3>${glyph('users', 16)} Supporto</h3>${supportContact()}</section>
     <section class="settings-group settings-danger" data-settings-group="Pericolo"><h3>${glyph('alert', 16)} Zona pericolosa</h3><p class="parliament-note">Queste azioni sono definitive e chiedono una conferma.</p><div class="setting-actions"><button class="secondary-button danger" data-menu-action="clear-saves">Elimina tutti i salvataggi</button></div></section>
     ${error ? `<p class="menu-error" role="alert">${esc(error)}</p>` : ''}`;
@@ -274,7 +373,7 @@ export function settingsView(settings, { error = '', account = null } = {}) {
 
 // Everything the main menu opens (saves, Hall of Fame, account, guide, settings, the first-run steps) is a dialog over the homepage, never a panel added under it. It closes with the
 // close button, «Annulla», Escape or a click on the backdrop (app.js); nothing behind it can be reached while it is open.
-const POPUP_TITLES = { carica: 'Carica partita', hall: 'Hall of Fame', loghi: 'Loghi dei partiti', account: 'Account e salvataggi online', guida: 'Come giocare', impostazioni: 'Impostazioni', benvenuto: 'Benvenuto', tour: 'Primo avvio' };
+const POPUP_TITLES = { carica: 'Carica partita', hall: 'Hall of Fame', multiplayer: 'Multiplayer', loghi: 'Loghi dei partiti', account: 'Account e salvataggi online', guida: 'Come giocare', impostazioni: 'Impostazioni', benvenuto: 'Benvenuto', tour: 'Primo avvio' };
 function menuPopup(view, content) {
   const title = POPUP_TITLES[view] ?? 'POLITICANDO 2026';
   return `<div class="modal-backdrop report-backdrop menu-popup-backdrop" data-menu-close data-menu-popup="${esc(view)}"><section class="report-modal menu-popup" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -286,38 +385,43 @@ function menuPopup(view, content) {
 
 // The very first screen of a first installation: the language, in both languages so that everybody understands it, before any account screen. Italian and English are the two buttons; nothing is
 // translated here (data-no-translate) because both texts are always shown. The choice is kept in the settings of the browser (politicando.settings.v1) and the selector stays on the home.
-export function languageGate() {
+const gateButton = (id, flag, name, current) => `<button type="button" class="language-gate-button${current === id ? ' is-active' : ''}" data-language-choice="${id}" lang="${id}" aria-pressed="${current === id}"><span class="language-gate-flag" aria-hidden="true">${flag}</span><span class="language-gate-name">${name}</span>${current === id ? langCheck : ''}</button>`;
+export function languageGate(settings = null) {
+  const current = settings?.language && isLanguageAvailable(settings.language) ? settings.language : null;
   return `<div class="language-gate" role="dialog" aria-modal="true" aria-labelledby="language-gate-title" data-no-translate>
     <div class="language-gate-card">
       <img class="language-gate-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="(max-width:700px) 150px, 200px" width="200" height="200" alt="POLITICANDO 2026" decoding="async" />
       <span class="language-gate-rule" aria-hidden="true"></span>
       <h1 id="language-gate-title">Scegli la lingua<span> / </span><em>Choose your language</em></h1>
       <div class="language-gate-buttons">
-        <button type="button" class="language-gate-button" data-language-choice="it" lang="it"><span class="language-gate-flag" aria-hidden="true">🇮🇹</span><span class="language-gate-name">Italiano</span></button>
-        <button type="button" class="language-gate-button" data-language-choice="en" lang="en"><span class="language-gate-flag" aria-hidden="true">🇬🇧</span><span class="language-gate-name">English</span></button>
+        ${gateButton('it', '🇮🇹', 'Italiano', current)}
+        ${gateButton('en', '🇬🇧', 'English', current)}
       </div>
       <p class="language-gate-hint">Seleziona una lingua per continuare<span> / </span><em>Select a language to continue</em></p>
     </div>
   </div>`;
 }
 export function renderMainMenu(menu, context) {
-  if (menu.view === 'lingua') return languageGate();
+  if (menu.view === 'lingua') return languageGate(context.settings);
+  if (menu.view === 'multiplayer') return multiplayerScreen();
   const { hasCareer, meta, lastSaved, unsaved, stats, settings, identity } = context;
   const facts = (stats ?? []).filter(([value]) => Number(value) > 0);
   const home = `<span class="section-kicker">POLITICANDO 2026</span><h2>La politica italiana, settimana dopo settimana</h2><p class="section-subtitle">Un gestionale di carriera in un mondo politico vivo: partiti, parlamentari, governo e leggi reali; tutto ciò che accade in partita è simulazione dichiarata.</p>
     ${facts.length ? `<div class="menu-facts">${facts.map(([value, label]) => `<div><strong>${esc(value)}</strong><span>${esc(label)}</span></div>`).join('')}</div>` : ''}
     <ul class="menu-points"><li>${glyph('clock', 18)}<span><strong>Una settimana alla volta</strong> sei giorni da spendere, poi il mondo va avanti.</span></li><li>${glyph('route', 18)}<span><strong>Sei percorsi</strong> ${esc(Object.values(CAREER_LEVELS).map(level => level.shortLabel).join(', '))}.</span></li><li>${glyph('flag', 18)}<span><strong>Il tuo partito</strong> uno reale, uno fondato da te o nessuno: il gioco ne prende logo e colori.</span></li><li>${glyph('shield', 18)}<span><strong>Reale e simulato, sempre distinti</strong> i dati istituzionali sono verificati, il resto è dichiarato simulazione.</span></li></ul>`;
-  const side = menu.view === 'benvenuto' ? welcomeView(context.account, menu) : menu.view === 'tour' ? tourView(menu.tourStep) : menu.view === 'carica' ? loadView(context) : menu.view === 'account' ? accountView(context.account) : menu.view === 'guida' ? guideView() : menu.view === 'hall' ? hallView(context.hall, { identityOf: context.hallIdentity }) : menu.view === 'loghi' ? renderLogoCatalog(context.logos ?? {}) : menu.view === 'impostazioni' ? settingsView(settings, context) : home;
+  const side = menu.view === 'benvenuto' ? welcomeView(context.account, menu) : menu.view === 'tour' ? tourView(menu.tourStep) : menu.view === 'carica' ? loadView(context) : menu.view === 'account' ? accountView(context.account) : menu.view === 'guida' ? guideView(menu, context) : menu.view === 'hall' ? hallView(context.hall, { identityOf: context.hallIdentity }) : menu.view === 'loghi' ? renderLogoCatalog(context.logos ?? {}) : menu.view === 'multiplayer' ? '<politicando-multiplayer></politicando-multiplayer>' : menu.view === 'impostazioni' ? settingsView(settings, context) : home;
   const popup = menu.view !== 'home' ? menuPopup(menu.view, side) : '';
   const group = ([title, items]) => `<nav class="menu-group" aria-label="${esc(title)}"><h2 class="menu-group-title">${esc(title)}</h2><div class="menu-list">${items.map(([id, icon, label, detail]) => `<button class="menu-item ${menu.view === id ? 'active' : ''}" data-menu="${id}">${glyph(icon, 18)}<span><strong>${esc(label)}</strong><small>${esc(detail)}</small></span></button>`).join('')}</div></nav>`;
   return `<div class="main-menu ${hasCareer ? 'has-career' : ''}">
-    ${illustration('palazzo', 'menu-art')}
+    ${menuArt('menu-art')}
     <div class="menu-column"${popup ? ' inert' : ''}>
       ${languageSwitch(settings)}
       <h1 class="menu-brand"><img class="brand-logo menu-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="(max-width:700px) 120px, 200px" width="200" height="200" alt="POLITICANDO 2026" decoding="async" /></h1>
       <p class="menu-tagline">Una carriera nella politica italiana</p>
       ${newCareerCard(context.loading)}
       ${hasCareer ? continueCard(meta, lastSaved, unsaved, identity, context.gate) : ''}${hasCareer && !context.gate && context.account?.sync ? syncStatusLine(context.account.sync) : ''}
+      ${multiplayerCard()}
+      ${shopCard()}
       ${MENU_GROUPS.map(group).join('')}
       ${supportContact('menu-support')}
       <p class="menu-footnote">Dati reali verificati · simulazione dichiarata · ${context.account?.user ? `salvataggi online come ${esc(context.account.user.username)}` : 'salvataggi nel browser, online con un account'}</p>
@@ -337,19 +441,9 @@ export function renderWeeklyReport(state) {
   const reasons = metric => why.filter(entry => entry.metric === metric).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 3);
   const cards = metrics.map(([metric, delta]) => `<article class="report-metric ${delta > 0 ? 'up' : 'down'}"><header><span>${esc(STAT_LABELS[metric])}</span><strong>${signed(delta)}</strong></header>${reasons(metric).map(entry => `<small>${esc(entry.source)} <b>${signed(entry.delta)}</b></small>`).join('') || '<small>Effetto combinato della settimana</small>'}</article>`).join('');
   const urgent = game.inbox.filter(item => ['urgente', 'situazione'].includes(item.kind)).length;
-  const player = state.world?.parties?.find(item => item.isPlayer);
-  const poll = state.world?.polls?.at(-1);
-  const row = player ? poll?.results?.find(item => item.partyId === player.id) : null;
-  const consensus = row && poll.week >= report.week ? `<article class="report-metric ${row.delta >= 0 ? 'up' : 'down'} report-consensus"><header><span>Consenso di ${esc(player.label)}</span><strong>${signed(row.delta)}</strong></header>${(poll.why ?? []).slice(0, 4).map(entry => `<small>${esc(entry.label)} <b>${signed(entry.delta)}</b></small>`).join('') || '<small>Variazione dentro il margine d’errore</small>'}</article>` : '';
-  // the lines of the week told by kind (the money, what the diary decided without the player, what asks for a decision): the text is the same, the kind only gives the line its mark
-  const kindOfLine = line => /^(Entrate|Bilancio|Spesa|Fondi)/i.test(line) ? 'money' : /^Senza una tua decisione/i.test(line) ? 'auto' : /^Nuova decisione|^Urgente/i.test(line) ? 'ask' : 'plain';
-  const lines = report.lines.slice(0, 8);
-  return `<div class="modal-backdrop report-backdrop" data-report-close><section class="report-modal weekly-report" role="dialog" aria-modal="true" aria-labelledby="report-title">
-    <header class="weekly-head"><span class="section-kicker">RESOCONTO · SETTIMANA ${report.week}</span><h2 id="report-title">Com’è andata la settimana</h2></header>
-    <div class="weekly-body" tabindex="0">
-      ${cards || consensus ? `<div class="report-metrics">${consensus}${cards}</div>` : '<p class="quiet-copy">Settimana stabile: nessun indicatore personale si è mosso.</p>'}
-      ${lines.length ? `<h3 class="weekly-sub">I fatti della settimana</h3><ul class="report-lines weekly-lines">${lines.map(line => { const tagged = /^(Senza una tua decisione|Nuova decisione): (.*)$/s.exec(line); return `<li class="weekly-line weekly-${kindOfLine(line)}">${tagged ? `<span class="weekly-tag">${esc(tagged[1])}</span> <span>${esc(tagged[2])}</span>` : esc(line)}</li>`; }).join('')}</ul>` : ''}
-    </div>
+  // the weekly report is a newspaper: front page, the party and the career, the offices the player really holds (src/ui/weekly-paper.js)
+  return `<div class="modal-backdrop report-backdrop" data-report-close><section class="report-modal weekly-report weekly-paper" role="dialog" aria-modal="true" aria-labelledby="report-title">
+    ${renderWeeklyPaper(state, { metricsHtml: cards })}
     ${state.ui?.advanceNote ? `<p class="weekly-advance-note" data-advance-note>${esc(state.ui.advanceNote)}</p>` : ''}
     <footer class="weekly-foot"><span>${game.inbox.length} decisioni in agenda${urgent ? ` · ${urgent} urgenti` : ''}</span><button class="primary-button" data-report-close>Continua</button></footer>
   </section></div>`;

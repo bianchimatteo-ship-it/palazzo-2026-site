@@ -1,0 +1,7 @@
+-- Multiplayer 2.0 (worker-mp-tracks.js): personal tracks (mp_tracks: one independent career per player in a match of the second version), cosmetic season awards (mp_season_awards) and an index for the deadlines of the running matches.
+-- ADDITIVE ONLY: new mp_* objects with IF NOT EXISTS; the matches of the first version, their turns, snapshots, ratings and statistics are not touched and keep working.
+-- The Worker creates these objects lazily (and only when MULTIPLAYER_ENABLED=1); this file documents the schema and can be applied to the TEST database after checking that its id is not the Production one.
+-- Versioning: mp_matches.config.v = 2 marks a match of the second version (game: corsa|partito, format: async|live, resolution: tracks|shared); a config without v is the first version.
+CREATE TABLE IF NOT EXISTS mp_tracks (match_id TEXT NOT NULL, seat TEXT NOT NULL, week INTEGER NOT NULL DEFAULT 1, state TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'running', played INTEGER NOT NULL DEFAULT 0, history TEXT NOT NULL DEFAULT '[]', ext_used INTEGER NOT NULL DEFAULT 0, reached_at TEXT, last_play_at TEXT, started_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (match_id, seat));
+CREATE TABLE IF NOT EXISTS mp_season_awards (season TEXT NOT NULL, position INTEGER NOT NULL, user_id TEXT NOT NULL, rating INTEGER NOT NULL, badge TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (season, position));
+CREATE INDEX IF NOT EXISTS mp_matches_deadline ON mp_matches (status, deadline_at);

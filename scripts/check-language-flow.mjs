@@ -26,7 +26,7 @@ async function flow(language, { account }) {
     assert.ok(await has('.language-gate'), `${language}: la prima schermata è la scelta della lingua.`);
     const gate = await evaluate(`(() => { const gate = document.querySelector('.language-gate'); return { text: gate.innerText, buttons: [...gate.querySelectorAll('button')].map(button => button.dataset.languageChoice + ':' + button.innerText.replace(/\\s+/g, ' ').trim()), logoLoaded: (() => { const img = gate.querySelector('img'); return Boolean(img && img.complete && img.naturalWidth > 0); })(), others: document.querySelectorAll('[data-menu], [data-account-form], .menu-new').length }; })()`);
     for (const phrase of ['Scegli la lingua', 'Choose your language', 'Seleziona una lingua per continuare', 'Select a language to continue']) assert.ok(gate.text.includes(phrase), `${language}: la schermata dice «${phrase}».`);
-    assert.deepEqual(gate.buttons.map(item => item.replace(/\s+/g, ' ')), ['it:🇮🇹 Italiano', 'en:🇬🇧 English'], `${language}: due pulsanti, Italiano e English.`);
+    assert.deepEqual(gate.buttons.map(item => item.replace(/\s+/g, ' ')), ['it:🇮🇹 Italiano', 'en:🇬🇧 English'], `${language}: all’avvio solo Italiano e English.`);
     assert.ok(gate.logoLoaded, `${language}: il logo di POLITICANDO 2026 è caricato.`);
     assert.equal(gate.others, 0, `${language}: nessun menu né schermata di account prima della lingua.`);
     assert.equal(await stored(), null, `${language}: finché non sceglie nulla viene salvato.`);
@@ -56,7 +56,7 @@ async function flow(language, { account }) {
       await pause(700);
       const home = await evaluate(`({ popup: Boolean(document.querySelector('.menu-popup-backdrop')), tour: /COME FUNZIONA|HOW IT WORKS/i.test(document.body.innerText), wizard: Boolean(document.querySelector('.career-wizard')), text: document.body.innerText, selector: document.querySelectorAll('.menu-lang button').length })`);
       assert.ok(!home.popup && !home.tour && !home.wizard, `${language}: dopo l’account c’è la home, senza tour, popup o passaggi in più.`);
-      assert.equal(home.selector, 2, `${language}: il selettore Italiano/English è sulla home.`);
+      assert.equal(home.selector, 5, `${language}: il selettore a cinque lingue è sulla home.`);
       assert.ok(english ? /week after week/i.test(home.text) && !/settimana dopo settimana/.test(home.text) : /settimana dopo settimana/.test(home.text), `${language}: la home è nella lingua scelta.`);
     }
 

@@ -18,12 +18,23 @@ export function createStandIns() {
     async list({ prefix = '' } = {}) { return { keys: [...kvData.keys()].filter(name => name.startsWith(prefix)).map(name => ({ name })) }; }
   };
   const sqlite = new DatabaseSync(':memory:');
-  const statement = (sql, params = []) => ({
-    bind: (...values) => statement(sql, values),
-    first: async () => sqlite.prepare(sql).get(...params) ?? null,
-    all: async () => ({ results: sqlite.prepare(sql).all(...params) }),
-    run: async () => ({ success: true, meta: sqlite.prepare(sql).run(...params) })
-  });
+  // D1 accepts numbered parameters (?1, ?2, the same one used twice); node:sqlite binds anonymous values in order, so a statement written with numbers is turned into plain «?» with its values
+  // repeated in the order they appear: the same meaning, nothing about the Worker changes (it is the stand-in that learns the dialect, the Worker is not at fault).
+  const numbered = (sql, params) => {
+    if (!/\?\d/.test(sql)) return [sql, params];
+    const values = [];
+    const plain = sql.replace(/\?(\d+)/g, (_, n) => { values.push(params[Number(n) - 1]); return '?'; });
+    return [plain, values];
+  };
+  const statement = (sql, params = []) => {
+    const prepared = () => numbered(sql, params);
+    return {
+      bind: (...values) => statement(sql, values),
+      first: async () => { const [text, values] = prepared(); return sqlite.prepare(text).get(...values) ?? null; },
+      all: async () => { const [text, values] = prepared(); return { results: sqlite.prepare(text).all(...values) }; },
+      run: async () => { const [text, values] = prepared(); return { success: true, meta: sqlite.prepare(text).run(...values) }; }
+    };
+  };
   const d1 = { prepare: sql => statement(sql), batch: async list => Promise.all(list.map(item => item.run())), exec: async sql => sqlite.exec(sql) };
   // R2 stand-in (a Map of key → bytes) with the interface the Worker uses: put, get, delete, list by prefix with a cursor. `fail` lets a test make the bucket fail the next calls (an outage).
   const r2Data = new Map();

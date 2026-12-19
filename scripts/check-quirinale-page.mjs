@@ -56,9 +56,10 @@ await withBrowser(async browser => {
   assert.ok(phoneEntry, 'Sul telefono la voce Quirinale è raggiungibile dalle Istituzioni.');
   assert.ok(await click('[data-nav="quirinale"]'), 'Si apre anche dal telefono.');
   await waitFor(() => evaluate(`document.body.textContent.includes('IL QUIRINALE')`), 15000);
-  const phone = await evaluate(`({ overflow: document.documentElement.scrollWidth - window.innerWidth, title: (document.querySelector('.page-wrap h1')?.textContent ?? '').trim().replace(/\\.$/, ''), wide: [...document.querySelectorAll('.page-wrap *')].filter(item => item.getBoundingClientRect().right > window.innerWidth + 1 && getComputedStyle(item).position !== 'fixed' && !item.closest('.sx-table-wrap, .table-scroll, [data-scroll-x], pre')).length })`);
+  const phone = await evaluate(`({ overflow: document.documentElement.scrollWidth - window.innerWidth, title: (document.querySelector('.page-wrap h1')?.textContent ?? '').trim().replace(/\\.$/, ''), wide: [...document.querySelectorAll('.page-wrap *')].filter(item => item.getBoundingClientRect().right > window.innerWidth + 1 && getComputedStyle(item).position !== 'fixed' && !item.closest('.sx-table-wrap, .table-scroll, [data-scroll-x], pre, .section-subnav')).length })`);
   assert.equal(phone.title, 'Quirinale');
   assert.ok(phone.overflow <= 1, `A 390 px nessuno scroll orizzontale (${phone.overflow}).`);
+  // the row of the sub-pages scrolls sideways by design (one line, overflow-x: auto, since 5946a32b): its tabs are inside a scroll box, not out of the screen
   assert.equal(phone.wide, 0, 'Nessun elemento esce dallo schermo.');
   assert.deepEqual(errors, [], `Errori in pagina: ${errors.slice(0, 2).join(' | ')}`);
   console.log('Sezione Quirinale verificata in Chrome: voce nel menu tra Governo e Leggi, pagina con titolo e indirizzo propri (anche aprendo direttamente #quirinale), stesso contenuto di prima, la scheda della Centrale elettorale rimanda alla sezione, raggiungibile dal telefono a 390 px senza scroll orizzontale.');

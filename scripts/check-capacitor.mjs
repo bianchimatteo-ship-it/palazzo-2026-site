@@ -23,7 +23,9 @@ try {
   assert.equal(result.status, 0, `La build riesce.\n${result.stderr}`);
   assert.match(result.stdout, /costruita: \d+ file/);
   const info = JSON.parse(await readFile(join(out, 'build-info.json'), 'utf8'));
-  assert.equal(info.appId, JSON.parse(await readFile(join(ROOT, 'capacitor.config.json'), 'utf8')).appId, 'build-info porta l’identificativo dell’app.');
+  const identity = JSON.parse(await readFile(join(ROOT, 'app-identity.json'), 'utf8'));
+  assert.deepEqual(info.appIds, { android: identity.android.applicationId, ios: identity.ios.bundleId }, 'build-info porta i due identificativi, separati (Android e iOS).');
+  assert.equal(info.appIds.android, JSON.parse(await readFile(join(ROOT, 'capacitor.config.json'), 'utf8')).appId, 'L’appId di capacitor.config.json è quello Android.');
   assert.match(info.buildStamp, /^\d{8}-\d+$/);
   assert.ok(info.files > 150 && info.bytes < 40e6, `Dimensione plausibile (${info.files} file, ${info.bytes} byte).`);
   assert.equal(JSON.stringify(info).includes('builtAt'), false, 'Nessuna data nella build: è ripetibile.');
@@ -53,7 +55,8 @@ try {
       'sw.js': '//', 'favicon.ico': 'x', 'favicon.svg': '<svg/>', 'site.webmanifest': '{"icons":[{"src":"./icons/i.png"}]}', 'privacy.html': '<p/>', 'termini.html': '<p/>', 'elimina-account.html': '<p/>', 'privacy-en.html': '<p/>', 'terms-en.html': '<p/>', 'delete-account-en.html': '<p/>',
       'icons/i.png': 'x', 'src/a.css': 'body{}', 'src/main.js': "import './b.js?v=20260101-1';\n", 'src/b.js': 'export const b = 1;\n', 'src/legal.css': '', 'src/legal/delete-account.js': '', 'src/fonts/LICENSES.txt': 'OFL',
       'capacitor.config.json': JSON.stringify({ appId: 'it.prova.app', appName: 'Prova', webDir: 'www' }),
-      'ios/App/App.xcodeproj/project.pbxproj': 'PRODUCT_BUNDLE_IDENTIFIER = it.prova.app;'
+      'app-identity.json': JSON.stringify({ android: { applicationId: 'it.prova.app' }, ios: { bundleId: 'it.prova.ios' } }),
+      'ios/App/App.xcodeproj/project.pbxproj': 'PRODUCT_BUNDLE_IDENTIFIER = it.prova.ios;'
     };
     await tweak(files);
     for (const [path, data] of Object.entries(files)) { if (data === null) continue; await mkdir(join(dir, path, '..'), { recursive: true }); await writeFile(join(dir, path), data); }
@@ -89,9 +92,22 @@ try {
   const config = JSON.parse(await readFile(join(ROOT, 'capacitor.config.json'), 'utf8'));
   assert.equal(config.webDir, 'www');
   const pbx = await readFile(join(ROOT, 'ios/App/App.xcodeproj/project.pbxproj'), 'utf8');
-  assert.ok([...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].every(match => match[1].trim() === config.appId), 'Stesso identificativo in Capacitor e nel progetto iOS.');
+  assert.ok([...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].every(match => match[1].trim() === identity.ios.bundleId) && config.appId === identity.android.applicationId && config.appId !== identity.ios.bundleId, 'Il progetto iOS ha il Bundle ID iOS, Capacitor (comune) l’appId Android: sono diversi.');
   const plist = await readFile(join(ROOT, 'ios/App/App/Info.plist'), 'utf8');
-  assert.equal(/UsageDescription/.test(plist), false, 'Nessun permesso richiesto sull’iPhone (nessuna descrizione d’uso: il gioco non usa fotocamera, microfono, posizione, contatti).');
+  // Since 24 November 2026 the avatar can be made from a photo (on the device only): the camera and the photo library are the ONLY uses described, asked by iOS only when the player picks a photo;
+  // never microphone, position, contacts, calendar. Since the Appodeal advertising of iOS 1.0.4 the App Tracking Transparency description is the third and last one (ATT is asked once, after the consent).
+  const usages = [...plist.matchAll(/<key>(NS\w+UsageDescription)<\/key>/g)].map(match => match[1]).sort();
+  assert.deepEqual(usages, ['NSCameraUsageDescription', 'NSPhotoLibraryUsageDescription', 'NSUserTrackingUsageDescription'], `Sull’iPhone si descrivono solo fotocamera e libreria foto (avatar da foto) e il tracciamento pubblicitario (ATT), nient’altro: ${usages.join(', ')}.`);
+  assert.ok(!/NSLocation\w*UsageDescription|NSCalendars\w*UsageDescription|GADApplicationIdentifier/.test(plist), 'Nessun permesso di posizione o calendario e nessun identificativo AdMob: Appodeal non li richiede qui.');
+  const skan = JSON.parse(await readFile(join(ROOT, 'ios/ads-config/appodeal-skadnetwork-ids.json'), 'utf8')), aak = JSON.parse(await readFile(join(ROOT, 'ios/ads-config/appodeal-adattributionkit-ids.json'), 'utf8'));
+  const listed = (key, item) => { const at = plist.indexOf(`<key>${key}</key>`); assert.ok(at >= 0, `Info.plist: ${key}`); const block = plist.slice(at, plist.indexOf('</array>', at)); return [...block.matchAll(new RegExp(`<key>${item}</key>\\s*<string>([^<]+)</string>`, 'g'))].map(match => match[1]); };
+  assert.deepEqual(listed('SKAdNetworkItems', 'SKAdNetworkIdentifier'), skan, 'SKAdNetworkItems: esattamente gli identificativi ufficiali di Appodeal (nessuno inventato, nessun array vuoto).');
+  assert.deepEqual(listed('AdAttributionKitItems', 'AdAttributionKitIdentifier'), aak, 'AdAttributionKitItems: esattamente gli identificativi ufficiali di Appodeal.');
+  assert.ok(skan.length >= 100 && new Set(skan).size === skan.length && skan.every(id => /^[a-z0-9]+\.skadnetwork$/.test(id)) && aak.every(id => /^[a-z0-9]+\.adattributionkit$/.test(id)), 'Gli identificativi hanno il formato ufficiale e non sono ripetuti.');
+  assert.ok(/<key>NSAppTransportSecurity<\/key>\s*<dict>\s*<key>NSAllowsArbitraryLoads<\/key>\s*<true\/>/.test(plist), 'ATS: NSAllowsArbitraryLoads come richiede la documentazione di Appodeal (le pagine del gioco restano limitate dalla CSP).');
+  assert.ok(/OTHER_LDFLAGS = \(\s*"\$\(inherited\)",\s*"-ObjC",\s*\);/.test(pbx) && (pbx.match(/"-ObjC"/g) ?? []).length === 2, 'Flag di linker -ObjC in Debug e Release (richiesto da Appodeal con Swift Package Manager).');
+  assert.ok(!/Podfile/.test(await readFile(join(ROOT, 'ios/App/CapApp-SPM/Package.swift'), 'utf8')) && !(await present('ios/App/Podfile')), 'Nessun CocoaPods.');
+  assert.ok(/<key>NSCameraUsageDescription<\/key>\s*<string>[^<]*(avatar)[^<]*<\/string>/i.test(plist) && /<key>NSPhotoLibraryUsageDescription<\/key>\s*<string>[^<]*(avatar)[^<]*<\/string>/i.test(plist), 'Le descrizioni dicono a cosa serve: l’avatar.');
   assert.equal(/UIBackgroundModes/.test(plist), false, 'Nessuna modalità in background.');
   // ---------- 3b. iOS: universal app (iPhone portrait, iPad every orientation), real icon and splash, privacy manifest, safe area ----------
   const { createHash } = await import('node:crypto');
@@ -103,7 +119,10 @@ try {
   assert.ok([...pbx.matchAll(/TARGETED_DEVICE_FAMILY = "([^"]+)"/g)].every(match => match[1] === '1,2'), 'App universale iPhone e iPad.');
   assert.ok(/CODE_SIGN_STYLE = Automatic/.test(pbx) && !/DEVELOPMENT_TEAM = \w/.test(pbx), 'Firma automatica e nessun team nel repository (lo sceglie il titolare dell’account Apple).');
   const manifest = await readFile(join(ROOT, 'ios/App/App/PrivacyInfo.xcprivacy'), 'utf8');
-  assert.ok(/<key>NSPrivacyTracking<\/key>\s*<false\/>/.test(manifest) && /<key>NSPrivacyTrackingDomains<\/key>\s*<array\/>/.test(manifest), 'Privacy manifest: nessun tracciamento.');
+  const trackingDomains = [...(manifest.match(/<key>NSPrivacyTrackingDomains<\/key>\s*<array>([\s\S]*?)<\/array>/)?.[1] ?? '').matchAll(/<string>([^<]+)<\/string>/g)].map(m => m[1]);
+  assert.ok(/<key>NSPrivacyTracking<\/key>\s*<true\/>/.test(manifest) && JSON.stringify(trackingDomains) === JSON.stringify(['c.appbaqend.com', 's3-w.us-east-1.amazonaws.com']), 'Privacy manifest: tracciamento dichiarato (Appodeal, con ATT) con esattamente i due domini osservati nel traffico (mai l’elenco vuoto, mai le immagini delle creatività né reti non osservate).');
+  for (const type of ['DeviceID', 'AdvertisingData', 'ProductInteraction', 'PerformanceData', 'OtherDataTypes']) assert.ok(manifest.includes(`NSPrivacyCollectedDataType${type}</string>`), `Privacy manifest: ${type} dichiarato (dati dell’SDK Appodeal).`);
+  assert.ok(!/CoarseLocation|PreciseLocation|PurchaseHistory/.test(manifest), 'Privacy manifest: nessuna posizione né acquisti (l’app non li richiede né li passa all’SDK).');
   assert.ok(pbx.includes('PrivacyInfo.xcprivacy in Resources'), 'Il privacy manifest è nelle risorse dell’app.');
   const iconPath = join(ROOT, 'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'), icon = await readFile(iconPath);
   assert.equal(icon.readUInt32BE(16), 1024, 'Icona iOS 1024 px.'); assert.equal(icon.readUInt32BE(20), 1024); assert.notEqual(icon[25], 6, 'Icona iOS senza canale alfa (Apple la rifiuta con trasparenza).');
@@ -114,7 +133,9 @@ try {
   const webIndex = await readFile(join(ROOT, 'index.html'), 'utf8');
   assert.ok(/name="viewport"[^>]*viewport-fit=cover/.test(webIndex), 'viewport-fit=cover (area sicura su iPhone con notch e Dynamic Island).');
   const themeCss = await readFile(join(ROOT, 'src/theme.css'), 'utf8');
-  assert.ok(/html\.platform-ios body \{[^}]*env\(safe-area-inset-top/.test(themeCss), 'Area sicura superiore solo su iOS (classe platform-ios).');
+  const homeCss = await readFile(join(ROOT, 'src/home.css'), 'utf8');
+  assert.ok(/:root \{[^}]*--safe-top: env\(safe-area-inset-top/.test(themeCss) && /\.top-band \{[^}]*var\(--safe-top/.test(homeCss), 'Area sicura superiore su tutte le piattaforme (iOS e Android edge-to-edge): --safe-top assorbito dalla fascia sopra la barra.');
+  assert.ok(!/html\.platform-ios body \{[^}]*padding-top/.test(themeCss), 'Nessun padding-top solo-iOS sul body (sarebbe doppio con la fascia).');
   const pkg = JSON.parse(await readFile(join(ROOT, 'package.json'), 'utf8'));
   const hasAndroid = Boolean(pkg.dependencies?.['@capacitor/android']);
   console.log(`Stato piattaforme: iOS ${pbx.length ? 'presente' : 'assente'} (target ${[...new Set([...pbx.matchAll(/IPHONEOS_DEPLOYMENT_TARGET = ([\d.]+);/g)].map(match => match[1]))].join(', ')}, versione ${[...new Set([...pbx.matchAll(/MARKETING_VERSION = ([\d.]+);/g)].map(match => match[1]))].join(', ')}, build ${[...new Set([...pbx.matchAll(/CURRENT_PROJECT_VERSION = (\d+);/g)].map(match => match[1]))].join(', ')}); Android ${hasAndroid ? 'presente' : 'NON PRESENTE'}.`);

@@ -1,8 +1,8 @@
 // Shared building blocks for the simulation screens: numbers, state badges, meters and charts.
 // Charts follow the same rules as the polls page: thin marks, one axis, legend + direct labels,
 // hover tooltips through data-trend / data-tip, text in ink rather than in the series colour.
-import { glyph } from './visuals.js?v=20261117-3';
-import { accentAsGraphic } from './party-identity.js?v=20261117-3';
+import { glyph } from './visuals.js?v=20261219-2';
+import { accentAsGraphic } from './party-identity.js?v=20261219-2';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // number formats built once (a new one for each call made a redraw of the polls page slow)
@@ -13,12 +13,20 @@ export const euro = value => `${format(0, 0).format(Math.round(Number(value) || 
 export const signed = (value, digits = 1) => `${value > 0 ? '+' : value < 0 ? '−' : '±'}${format(0, digits).format(Math.abs(Number(value) || 0))}`;
 
 // Validated categorical slots (same order as the polls) and a single-hue sequential ramp.
-export const SERIES = Object.freeze(['#4A9DB8', '#C4A66A', '#D0805F', '#6FAE8A', '#8E86D8', '#D98BA6', '#B9C2A0', '#7FB8D6']);
+export const SERIES = Object.freeze(['#8EC3D6', '#C4A66A', '#D0805F', '#6FAE8A', '#6F8F78', '#E3A58C', '#B9C2A0', '#D2BC85']);
 export const INCOME_COLOR = '#4C8F6B';
 export const EXPENSE_COLOR = '#C4684B';
 // Sequential ramp for the dark surface: low values recede toward the background, high values light up.
 export const GREEN_RAMP = Object.freeze(['#1e382a', '#2c503d', '#3a674f', '#487f61', '#569574', '#6aa786', '#82b499', '#9ac2ac', '#b1cfbf', '#c9ddd2', '#e0ebe5']);
 export const rampColor = (value, min = 0, max = 100) => GREEN_RAMP[Math.max(0, Math.min(GREEN_RAMP.length - 1, Math.round((value - min) / ((max - min) || 1) * (GREEN_RAMP.length - 1))))];
+// The text colour that reads best on a ramp colour (near-black ink or white ink, whichever has the higher contrast with that very cell): a heat table must stay readable in the middle of its ramp too.
+export const inkOn = hex => {
+  const n = parseInt(String(hex).replace('#', '').padEnd(6, '0').slice(0, 6), 16);
+  const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  const dark = 0.0030, light = 1;   // luminance of #050B08 and of white: in the middle of the ramp only the extremes reach 4.5:1
+  return (L + 0.05) / (dark + 0.05) >= (light + 0.05) / (L + 0.05) ? '#050B08' : '#FFFFFF';
+};
 
 // Visual states shared by every system: growth, decline, risk, crisis, stable.
 const STATE_ICONS = { crescita: 'trendUp', calo: 'trendDown', rischio: 'alert', crisi: 'alert', stabile: 'steady', solida: 'shield', maggioranza: 'users', opposizione: 'flag' };
@@ -135,6 +143,11 @@ export function lineChart({ series: input, labels, tips = labels, unit = '', min
   if (length < 2) return '<p class="quiet-copy">Il grafico compare dalla seconda settimana: chiudi la settimana per vedere l’andamento.</p>';
   const values = series.flatMap(item => item.values.filter(Number.isFinite));
   if (!values.length) return '<p class="quiet-copy">Nessun dato disponibile per questo grafico.</p>';
+  // A history is drawn only with at least two real observations: with one, the chart would invent a trend; the current value is said instead.
+  if (!series.some(item => item.values.filter(Number.isFinite).length >= 2)) {
+    const now = series.map(item => ({ label: item.label ?? '', value: item.values.filter(Number.isFinite).at(-1) })).filter(item => Number.isFinite(item.value));
+    return `<p class="quiet-copy chart-one-point" role="status">Una sola osservazione finora${now.length ? `: ${now.slice(0, 3).map(item => `${esc(item.label)} ${Number(item.value).toFixed(digits)}${esc(unit)}`.trim()).join(' · ')}` : ''}. Lo storico compare dalla seconda.</p>`;
+  }
   const low = min ?? Math.floor(Math.min(...values) - 2);
   const high = max ?? Math.ceil(Math.max(...values) + 2);
   const step = niceStep((high - low || 1) / 5);

@@ -3,6 +3,27 @@
   "appName": "Politicando 2026",
   "webDir": "www",
   "ios": {
-    "includePlugins": []
+    "includePlugins": [
+      "politicando-appodeal-ads",
+      "politicando-billing",
+      "@capacitor/push-notifications"
+    ]
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover",
+      "insetsHandling": "css"
+    },
+    "PushNotifications": {
+      "presentationOptions": []
+    }
+  },
+  "android": {
+    "includePlugins": [
+      "politicando-appodeal-ads",
+      "politicando-billing",
+      "@capacitor/push-notifications"
+    ]
   }
 }

@@ -25,7 +25,8 @@ const waitFor = async (check, timeout = 20000, what = 'condizione') => { const s
 const server = spawn(process.execPath, ['server.mjs'], { cwd: root, env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore' });
 const profile = await mkdtemp(join(tmpdir(), 'politicando-campagna-'));
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${DEBUG}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--hide-scrollbars', '--mute-audio', '--no-proxy-server', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])], { stdio: 'ignore' });
-const cleanup = async () => { chrome.kill('SIGKILL'); server.kill('SIGKILL'); await pause(200); await rm(profile, { recursive: true, force: true }).catch(() => {}); };
+let finished = false;   // set when the check itself closes the browser: only an unexpected close is a crash
+const cleanup = async () => { finished = true; chrome.kill('SIGKILL'); server.kill('SIGKILL'); await pause(200); await rm(profile, { recursive: true, force: true }).catch(() => {}); };
 
 const checks = [];
 const ok = (condition, message) => { if (!condition) throw new Error(message); checks.push(message); };
@@ -39,7 +40,7 @@ try {
   const pending = new Map();
   const send = (method, params = {}) => new Promise((resolve, reject) => { const key = ++id; pending.set(key, { resolve, reject }); socket.send(JSON.stringify({ id: key, method, params })); });
   // A Chrome that dies (crash) must fail the check at once instead of leaving every pending call waiting for ever.
-  socket.onclose = () => { console.error('Chrome si è chiuso durante il controllo (crash del browser): controllo NON eseguito.'); chrome.kill('SIGKILL'); server.kill('SIGKILL'); process.exit(2); };
+  socket.onclose = () => { if (finished) return; console.error('Chrome si è chiuso durante il controllo (crash del browser): controllo NON eseguito.'); chrome.kill('SIGKILL'); server.kill('SIGKILL'); process.exit(2); };
   socket.onmessage = message => { const data = JSON.parse(message.data); if (data.id && pending.has(data.id)) { const { resolve, reject } = pending.get(data.id); pending.delete(data.id); data.error ? reject(new Error(data.error.message)) : resolve(data.result); } };
   const evaluate = async (expression, commandLine = false) => { const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, includeCommandLineAPI: commandLine }); if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text); return result.result.value; };
   const q = selector => JSON.stringify(selector);
@@ -81,7 +82,7 @@ try {
     await waitFor(() => evaluate('Boolean(document.querySelector("[data-section-tab=elezioni][data-section-tab-value=campagna]"))'), 10000, 'scheda Campagna');
     await click('[data-section-tab=elezioni][data-section-tab-value=campagna]');
   };
-  const inStore = body => evaluate(`import('/src/core/store.js?v=' + document.querySelector('script[type=module]').src.split('v=')[1]).then(({ store }) => { ${body} })`);
+  const inStore = body => evaluate(`import('/src/core/late-engines.js?v=' + document.querySelector('script[type=module]').src.split('v=')[1]).then(({ ensureEngines }) => ensureEngines()).then(() => import('/src/core/store.js?v=' + document.querySelector('script[type=module]').src.split('v=')[1])).then(({ store }) => { ${body} })`);
   const listeners = () => evaluate(`(() => { const all = getEventListeners(document.getElementById('app')); return Object.fromEntries(Object.entries(all).map(([type, list]) => [type, list.length])); })()`, true);
 
   await send('Page.enable');
@@ -96,6 +97,7 @@ try {
     localStorage.setItem('politicando.settings.v1', JSON.stringify({ language: 'it' }));
     localStorage.setItem('politicando.onboarding.v1', JSON.stringify({ account: true, tour: 'done', localStart: true }));
     const { store } = await import('/src/core/store.js?v=${version}');
+    await (await import('/src/core/late-engines.js?v=${version}')).ensureEngines();
     const real = await import('/src/data/repositories/real-data.js?v=${version}');
     await real.loadRealDatabase();
     await real.loadRealCollections(['parties', 'politicalMovements', 'parliamentaryGroups']);
@@ -196,7 +198,8 @@ try {
 
   // 7. However many redraws, the page keeps one listener for each kind of event.
   const finalListeners = await listeners();
-  ok(JSON.stringify(finalListeners) === JSON.stringify(initialListeners), `Nessun ascoltatore duplicato dopo i ridisegni (${JSON.stringify(finalListeners)}).`);
+  const sorted = value => JSON.stringify(Object.entries(value ?? {}).sort(([x], [y]) => x < y ? -1 : 1));   // the counts are compared, not the order in which the kinds were first registered
+  ok(sorted(finalListeners) === sorted(initialListeners), `Nessun ascoltatore duplicato dopo i ridisegni (${JSON.stringify(finalListeners)}).`);
 } catch (error) {
   exitCode = 1;
   console.error(`Select della campagna: ${error.message}\nVerificati prima dell’errore:\n- ${checks.join('\n- ')}`);

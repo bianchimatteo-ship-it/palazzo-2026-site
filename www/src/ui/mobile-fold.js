@@ -1,0 +1,43 @@
+// Less scrolling on a phone: the long lists of cards (people of the party, deputies' groups, ministers, institutes, countries, laws, the catalogue of politicians…) are one column of cards each, and a page of them is ten or
+// fourteen screens high. On a phone (≤600px) a list taller than a screen and a half is shown for the first screen and a bit, with a «Mostra tutto» button under it that opens it for good (remembered while the
+// page stays the same); the whole list is always in the page (a search, a check or a screen reader finds every card), only the height of the box is limited. On a computer nothing changes.
+// It runs after every drawing of the page, from app.js, and only on a phone: the module is not part of the first screen.
+const LISTS = '.pp-grid, .catalog-list, .obs-bars, .cabinet-grid, .contact-grid, .parliament-group-list, .dp-countries, .eu-grid, .law-board, .minister-list';
+const open = new Set();   // lists the player has opened, by page and place in the page
+let wired = false;
+const label = (list, count) => `Mostra tutto (${count})`;
+export const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
+
+export function foldLongLists(root, page = '') {
+  if (!isPhone() || !root?.querySelectorAll) return 0;
+  const view = globalThis.innerHeight || 800, limit = Math.round(view * 1.1), threshold = Math.round(view * 1.5);
+  if (!wired) {
+    wired = true;
+    root.addEventListener('click', event => {
+      const button = event.target.closest?.('[data-fold-list]');
+      if (!button) return;
+      const list = button.previousElementSibling;
+      const now = list.classList.toggle('is-capped');
+      if (now) open.delete(button.dataset.foldList); else open.add(button.dataset.foldList);
+      button.textContent = now ? button.dataset.foldAll : 'Mostra meno';
+      button.setAttribute('aria-expanded', String(!now));
+      if (now) list.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+    });
+  }
+  let folded = 0;
+  root.querySelectorAll('.page-wrap').forEach(wrap => {
+    [...wrap.querySelectorAll(LISTS)].forEach((list, index) => {
+      if (list.closest('[data-fold-list-host]') || list.nextElementSibling?.matches?.('[data-fold-list]')) return;
+      if (list.children.length < 6 || list.getBoundingClientRect().height < threshold) return;
+      const key = `${page}|${index}|${list.className}`;
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'fold-list-button'; button.dataset.foldList = key; button.dataset.foldAll = label(list, list.children.length);
+      const capped = !open.has(key);
+      list.classList.add('fold-list'); list.style.setProperty('--fold-limit', `${limit}px`);
+      list.classList.toggle('is-capped', capped);
+      button.textContent = capped ? button.dataset.foldAll : 'Mostra meno'; button.setAttribute('aria-expanded', String(!capped));
+      list.after(button); folded++;
+    });
+  });
+  return folded;
+}

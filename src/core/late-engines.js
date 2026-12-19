@@ -1,0 +1,80 @@
+// The heavy engines of a career (the newsroom, the regime of the ALTERNATIVA family, the interactive scenes, the referendums) are not part of the first download: the store reaches them
+// through this facade, and the game loads them once with ensureEngines() before it mounts a saved career, and before any screen that starts or loads one (main.js waits for it together with the
+// real data). Same names, same behaviour as the engines: only the moment the code arrives changes.
+//   · concurrent callers share one load; after a failure the next call tries again (the module that failed to load is requested again under a retry stamp);
+//   · in a Node script (the test suites, no page) the module waits for them while it evaluates, so a script can import the store and use it at once.
+const LOADERS = {
+  news: () => import('./news-engine.js?v=20261219-2'),
+  regime: () => import('./regime-engine.js?v=20261219-2'),
+  scene: () => import('./scene-engine.js?v=20261219-2'),
+  referendum: () => import('./referendum-engine.js?v=20261219-2')
+};
+const FILES = { news: './news-engine.js', regime: './regime-engine.js', scene: './scene-engine.js', referendum: './referendum-engine.js' };
+const loaded = {};
+let pending = null;
+let attempts = 0;
+
+export const enginesReady = () => Object.keys(LOADERS).every(key => loaded[key]);
+
+export function ensureEngines() {
+  if (enginesReady()) return Promise.resolve();
+  if (!pending) {
+    const retry = attempts++ ? `&retry=${attempts}` : '';
+    pending = Promise.all(Object.keys(LOADERS).filter(key => !loaded[key]).map(async key => {
+      loaded[key] = retry ? await import(/* @vite-ignore */ `${FILES[key]}?v=${stamp()}${retry}`) : await LOADERS[key]();
+    })).then(() => undefined, error => { pending = null; throw error; });
+  }
+  return pending;
+}
+
+function stamp() { try { return new URL(import.meta.url).searchParams.get('v') ?? ''; } catch { return ''; } }
+
+function need(key) {
+  if (loaded[key]) return loaded[key];
+  throw new Error('I motori della carriera non sono ancora stati caricati: attendi la fine del caricamento.');
+}
+// Node (scripts and tests, with or without a fake DOM): the engines are ready before the store evaluates; the browser skips this line and main.js waits for ensureEngines() instead.
+if (typeof process !== 'undefined' && process.versions?.node && !process.versions.electron) await ensureEngines();
+
+export const late = {
+  news: () => need('news'),
+  regime: () => need('regime'),
+  scene: () => need('scene'),
+  referendum: () => need('referendum')
+};
+const call = (key, name) => (...args) => need(key)[name](...args);
+
+export const activityArticle = call('news', 'activityArticle');
+export const composeHeadline = call('news', 'composeHeadline');
+export const markHomeSeen = call('news', 'markHomeSeen');
+export const newsroomWeek = call('news', 'newsroomWeek');
+export const weeklyNews = call('news', 'weeklyNews');
+export const weeklyPopup = call('news', 'weeklyPopup');
+
+export const actRegime = call('regime', 'actRegime');
+export const advanceRegime = call('regime', 'advanceRegime');
+export const createRegime = call('regime', 'createRegime');
+export const decideRegime = call('regime', 'decideRegime');
+export const regimeView = call('regime', 'regimeView');
+
+export const abandonKindScene = call('scene', 'abandonKindScene');
+export const autoPlay = call('scene', 'autoPlay');
+export const chooseInScene = call('scene', 'chooseInScene');
+export const createDebateScene = call('scene', 'createDebateScene');
+export const createRallyScene = call('scene', 'createRallyScene');
+export const createTalkShowScene = call('scene', 'createTalkShowScene');
+export const createVoteScene = call('scene', 'createVoteScene');
+export const invitedShows = call('scene', 'invitedShows');
+export const sceneEffects = call('scene', 'sceneEffects');
+export const showFor = call('scene', 'showFor');
+export const withStats = call('scene', 'withStats');
+
+export const advanceReferendum = call('referendum', 'advanceReferendum');
+export const askCouncils = call('referendum', 'askCouncils');
+export const campaignAction = call('referendum', 'campaignAction');
+export const createAbrogative = call('referendum', 'createAbrogative');
+export const eligibility = call('referendum', 'eligibility');
+export const fileRequest = call('referendum', 'fileRequest');
+export const isActive = call('referendum', 'isActive');
+export const maybeRevision = call('referendum', 'maybeRevision');
+export const requestConstitutional = call('referendum', 'requestConstitutional');

@@ -131,7 +131,8 @@ for (const { options, checkpoints: reports } of results) {
     check(Math.abs(health.week - weeksByDate) <= 2, `${label}: settimana ${health.week} ma il calendario è alla ${weeksByDate}`);
     check(health.week >= Math.round(report.years * 52.18) - 2, `${label}: settimana ${health.week}, meno di ${report.years} anni di gioco`);
     check(health.elections >= Math.floor(report.years * 0.6), `${label}: solo ${health.elections} elezioni svolte`);
-    for (const type of ['politiche', 'europee']) check(health.upcoming.some(item => item.startsWith(`${type}:`)), `${label}: nessuna elezione ${type} in calendario`);
+    // the calendar of the country (health.scheduled): a general or European vote the player does not run in («missed») is still in the calendar and held on its date; only a vote really absent fails
+    for (const type of ['politiche', 'europee']) check((health.scheduled ?? health.upcoming).some(item => item.startsWith(`${type}:`)), `${label}: nessuna elezione ${type} in calendario`);
     check(health.legislature >= 19 + Math.floor(report.years / 5.5), `${label}: legislatura ${health.legislature} (le politiche non si rinnovano)`);
     // 3. Government, budgets, parties and polls stay coherent.
     // A Government in office or being formed; a crisis never lasts forever.
@@ -143,6 +144,7 @@ for (const { options, checkpoints: reports } of results) {
     check(health.parties >= 6 && health.parties <= 45, `${label}: ${health.parties} forze nel mondo politico`);
     check(health.pollDate && health.pollDate >= new Date(Date.parse(health.date) - 21 * 86400000).toISOString().slice(0, 10), `${label}: ultimo sondaggio del ${health.pollDate} (oggi ${health.date})`);
     // 4. Laws and events keep working; the state stays within what the browser can store.
+    // 4.0 MB stays (a raise to 4.5 MB made on 09/12/2026 was withdrawn: the cause was the closed terms of the local institutions, each keeping ~100 KB of working papers for ever; compactClosedInstitution in core/local-engine.js now keeps their record and the tail of their acts, works and history: a 30-year Senate career went from 4.1 to 3.6 MB).
     // 3.5 → 4.0 MB (17/11/2026): the save is written to IndexedDB (quota far above this), the old figure was a cautious bound; a thirty-year career now carries the life of the cabinet, the requests and the promises (about +10 %), after the ended Governments were made small and the parliamentary chronicle capped at 700 entries (−300 KB)
     check(health.size < 4_000_000, `${label}: stato di ${Math.round(health.size / 1024)} KB (troppo per il salvataggio nel browser)`);
     if (previous) {

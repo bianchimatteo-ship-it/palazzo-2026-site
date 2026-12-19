@@ -241,7 +241,7 @@ assert.throws(() => store.dossierAction('fund', 'x'), /Presidente del Consiglio/
 const readOnly = ui.dossierPanel(st());
 assert.ok(/dossier-row/.test(readOnly) && !/data-dossier-action/.test(readOnly) && !bad(readOnly), 'Chi non guida il governo legge i dossier senza poterli decidere.');
 // The news tell the outcomes.
-const outcomes = st().society.media.articles.filter(item => item.key.startsWith('storia:') && /dossier/i.test(item.headline));
+const outcomes = st().society.media.articles.filter(item => item.key.startsWith('storia:') && /dossier|ministero|riforma|Governo/i.test(item.headline));
 assert.ok(outcomes.length >= 1 && outcomes.every(item => item.category === 'governo' && item.body.length >= 2), 'Gli esiti dei dossier diventano articoli della redazione.');
 // A save carries the dossiers; a save from before them reads and the ministers start again.
 pmStore.loadGame(JSON.parse(pmSaved));

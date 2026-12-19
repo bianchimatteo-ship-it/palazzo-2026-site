@@ -20,7 +20,7 @@ export async function withBrowser(callback, { root = fileURLToPath(new URL('../.
   const server = serverPort ? { kill() {} } : spawn(process.execPath, ['server.mjs'], { cwd: root, env: { ...process.env, PORT: String(port) }, stdio: 'ignore' });
   const profile = await mkdtemp(join(tmpdir(), 'politicando-browser-'));
   // Chrome refuses to start its sandbox as root (containers, CI): there it runs without it.
-  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--hide-scrollbars', '--mute-audio', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-features=OptimizationHints,MediaRouter', '--disable-extensions', '--hide-scrollbars', '--mute-audio', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore' });
   const cleanup = async () => { chrome.kill('SIGKILL'); server.kill('SIGKILL'); await pause(200); await rm(profile, { recursive: true, force: true }).catch(() => {}); };
   try {
     await waitFor(() => fetch(`http://127.0.0.1:${port}/index.html`).then(response => response.ok));
@@ -39,7 +39,12 @@ export async function withBrowser(callback, { root = fileURLToPath(new URL('../.
     const evaluate = async expression => { const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text); return result.result.value; };
     const viewport = (width, height, mobile = width < 800) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
     const base = `http://127.0.0.1:${port}/`;
-    const goto = async (path = '') => { await send('Page.navigate', { url: base + path }); await pause(300); };
+    // The heavy engines of a career arrive lazily (core/late-engines.js): main.js waits for them before it mounts a career, but a test that talks to the store straight away (createCareer, advanceTurn…) would race the load, so the
+    // page is given the same wait after every navigation (the same module instance the page uses: same version in the address).
+    const goto = async (path = '') => {
+      await send('Page.navigate', { url: base + path }); await pause(300);
+      await evaluate(`(async () => { const tag = document.querySelector('script[type=module][src*="main.js"]'); const stamp = tag?.src.split('v=')[1]; if (!stamp) return false; const { ensureEngines } = await import('/src/core/late-engines.js?v=' + stamp); await ensureEngines(); return true; })()`).catch(() => {});
+    };
     const screenshot = async file => { const shot = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(file, Buffer.from(shot.data, 'base64')); };
     await send('Page.enable');
     await send('Runtime.enable');
@@ -60,10 +65,11 @@ export async function withBrowser(callback, { root = fileURLToPath(new URL('../.
 
 // A career created through the game's own store, in the page: `party` and `group` of the database (Lega in the Camera by default), a level and some weeks on.
 // The browser then opens on the main menu: `openCareer` presses "Continua".
-export async function createCareerInPage({ evaluate, version }, { party = 'party-registro-p1-2017-41-ir', group = 'cam-xix-03', level = 'deputato', weeks = 0, name = ['Prova', 'Verifica'], region = 'Toscana', onboarding = true, extra = '' } = {}) {
+export async function createCareerInPage({ evaluate, version }, { party = 'party-registro-p1-2017-41-ir', group = 'cam-xix-03', level = 'deputato', weeks = 0, name = ['Prova', 'Verifica'], region = 'Toscana', onboarding = true, extra = '', draft = {} } = {}) {
   await evaluate(`(async () => {
     ${onboarding ? `if (!localStorage.getItem('politicando.settings.v1')) localStorage.setItem('politicando.settings.v1', JSON.stringify({ language: 'it' })); localStorage.setItem('politicando.onboarding.v1', JSON.stringify({ account: true, tour: 'done', localStart: true }));` : ''}
     const { store } = await import('/src/core/store.js?v=${version}');
+    await (await import('/src/core/late-engines.js?v=${version}')).ensureEngines();
     const real = await import('/src/data/repositories/real-data.js?v=${version}');
     await real.loadRealDatabase();
     await real.loadRealCollections(['parties', 'politicalMovements', 'parliamentaryGroups']);
@@ -73,7 +79,7 @@ export async function createCareerInPage({ evaluate, version }, { party = 'party
     await waitUntil(() => ['government', 'politicians', 'parliamentaryGroups', 'localElections', 'electoralGeography'].every(name => real.isRealCollectionLoaded(name)));
     await new Promise(resolve => setTimeout(resolve, 400));
     const party = real.realDatabase.parties.find(item => item.id === ${JSON.stringify(party)});
-    store.createCareer({ firstName: ${JSON.stringify(name[0])}, lastName: ${JSON.stringify(name[1])}, birthDate: '1980-05-05', gender: 'donna', region: ${JSON.stringify(region)}, municipality: 'Siena', municipalityCode: '052032', provinceCode: '052', provinceName: 'Siena', provinceType: 'Provincia', previousProfession: 'Insegnante', initialLevel: ${JSON.stringify(level)}, partyMode: 'existing', partyId: party.id, parliamentStartMode: 'real-context', parliamentaryGroupId: ${JSON.stringify(group)}, policyPositions: { economia: 3, welfare: 3, ambiente: 3, europa: 3 } }, real.realDatabase.parties, real.realDatabase.parliamentaryGroups);
+    store.createCareer({ firstName: ${JSON.stringify(name[0])}, lastName: ${JSON.stringify(name[1])}, birthDate: '1980-05-05', gender: 'donna', region: ${JSON.stringify(region)}, municipality: 'Siena', municipalityCode: '052032', provinceCode: '052', provinceName: 'Siena', provinceType: 'Provincia', previousProfession: 'Insegnante', initialLevel: ${JSON.stringify(level)}, partyMode: 'existing', partyId: party.id, parliamentStartMode: 'real-context', parliamentaryGroupId: ${JSON.stringify(group)}, policyPositions: { economia: 3, welfare: 3, ambiente: 3, europa: 3 }, ...${JSON.stringify(draft)} }, real.realDatabase.parties, real.realDatabase.parliamentaryGroups);
     for (let i = 0; i < ${weeks}; i++) store.advanceTurn(1);
     ${extra}
     return true;

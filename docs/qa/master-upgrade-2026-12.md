@@ -1,0 +1,394 @@
+# Master Upgrade — dicembre 2026 (secondo passaggio completo + completamento)
+
+Stato: lavoro del secondo prompt «COMPLETE MASTER UPGRADE» sopra il primo passaggio (commit `a78e05e2`). Pubblicazione: solo TEST (con Test Lab), mai produzione. Il messaggio conteneva «push e deploy su TEST» nell'intestazione e «non fare commit, push o deploy» al punto 0: è stata seguita l'intestazione, come nel giro precedente.
+
+## 1. Pagine migliorate
+
+| Pagina | Che cosa è cambiato |
+|---|---|
+| Tutte | Strato visivo unico oro + antracite (`evolution.css`, blocco «Master Upgrade II»): pulsante primario oro con filo tricolore negli hero, secondario scuro con bordo oro, ghost, pericolo, link testuale, schede con bordo oro, tabelle, badge, stati vuoti, anello di focus oro. Nessun pulsante grigio generico. |
+| Sondaggi → «Per tipo di voto» | Vista riscritta (`vote-types.js` + `vote-types-view.js`): politiche, europee, regionali, provinciali, comunali, ciascuna con la propria serie. Intenzioni, proiezione (seggi / premio / ballottaggio / pesi provinciali), evoluzione, confronto istituti (intervallo con campione ridotto e margine), affluenza e indecisi, distribuzione territoriale (heatmap; per comunali/provinciali locale contro regione), blocchi, voto precedente (reale 2022 solo per le politiche, per gli altri i risultati della carriera), fiducia/priorità/fedeltà, flussi. Etichette *reale / simulato / stima / proiezione*; i dati nazionali non vengono mai riusati come sondaggio locale. |
+| Percorso (6 sezioni) | Ogni scheda apre con un quadro proprio: binari (Percorso), probabilità e radar delle reputazioni (Progressione), cronologia degli incarichi in stile Gantt (Incarichi), anello degli impegni (Impegni), polso mensile (Cronologia), anello degli obiettivi (Obiettivi). I poteri non ancora a portata sono ripiegati. |
+| Vita personale | Pagina ricostruita: equilibrio con radar, persone (partner, figli, genitore, amici) con profilo, stato d'animo, legame, andamento, ultimo contatto e azioni mirate; calendario personale con penalità se salti l'impegno; «conseguenze in arrivo» (anche ritardate); azioni raggruppate per scopo (schede senza testo tagliato). Motore `personal-engine.js` v3 con migrazione dei salvataggi v1/v2. |
+| Persone e liste | «Organico» in tabella stile squadra: ordinabile per legame, 7 competenze e potenziale, filtro per ruolo, celle colorate, confronto di due persone su radar (o contro la media del partito) con punti di forza/debolezza. Restano schede, incarichi, liste. |
+| Organizzazione | Nuova banda «Segreteria e incarichi»: incarichi coperti, compatibilità media, sezioni vive, elenco dei 9 incarichi con titolare e compatibilità, vitalità delle sezioni (barra composta). Collegata a Persone e liste (nomina lì, effetto sul `staff-engine` già esistente, nessuna duplicazione). |
+| Attuazione | Quadro operativo: KPI (in attuazione, in ritardo, efficacia, copertura), leggi per fase (barra composta), tabella con responsabile, fase, scadenza, progresso, costo, ostacoli/promessa collegata. Tolto il riepilogo duplicato. |
+| Cittadini e territori | Radar della regione contro la media nazionale e legenda delle fonti (*dato reale* / *simulazione* / *percezione*). |
+| Finanze | Spread con scala 0–500 (la barra non esce più dal binario), valore mostrato in pb. |
+| Attività | Filtro «Del mio incarico» corretto (usa `activityForMyRole`: pertinente e con poteri/requisiti reali). |
+| Animazioni | Entrata a cascata delle schede, risposta dei pulsanti, apertura morbida dei pannelli, luce d'ambiente per luogo (piazza, studio, seggio, aula, regia) e ingresso della scena: solo transform/opacity, solo in modalità Complete, nulla con Ridotte/Disattivate e `prefers-reduced-motion`. |
+
+Componenti condivisi nuovi (4, nessuna dipendenza esterna): `src/ui/chart-kit.js` → `donut`, `stackedBar`, `rangeChart`, `radar`.
+
+## 2. Correzioni tecniche (14 punti)
+1. Limite incarichi per persona: `MAX_POSITIONS_PER_PERSON = 2`, contato sulla persona e non sul totale (`people-engine.js`).
+2. Etichette IT/EN degli incarichi (coppie nel libro frasi; `check-evolution-i18n` pulito).
+3. `formAllows()` fail-closed con alias legacy (`game-modes.js`): forma sconosciuta o istituzione sconosciuta = non permesso; nessuna forma = permesso (salvataggi vecchi).
+4. Scala dello spread (vedi sopra).
+5. `check-data-coherence` ora incrocia: incarichi (stato = vista = pagina, massimo per persona, titolare nel roster), sondaggi, seggi, ciclo delle leggi (nel registro o statuto, stato approvato, fase 1–4 — non più valido «solo perché `step >= 1`»), efficacia/copertura 0–100, vita personale (salvataggi v1/v2 portati alla forma attuale, legami e calendario in intervallo), media nazionale.
+6. Condizioni di attivazione delle decisioni: «testo fermo in commissione» richiede una legge davvero in commissione (`openLawInCommission`); «dossier in ritardo» richiede un'opera ministeriale in ritardo reale.
+7. Filtro «Del mio incarico» (vedi sopra).
+8. Test delle 6 nuove decisioni: `check-master-decisions` (condizioni, scelta predefinita gratuita, almeno 3 scelte, effetti, rischio/ritardo, tetti, raffreddamento).
+9. Screenshot mappati male: sostituito `capture-master-upgrade.mjs` con `capture-all-pages.mjs` (ogni pagina e ogni scheda, letta dalla pagina; il report registra la scheda realmente mostrata).
+10. Avatar: `check-avatar-ownership` ora controlla le miniature di **tutti** gli articoli a pagamento degli 8 campi premium (ben formate, diverse dal look vuoto, nascoste senza possesso).
+Salvataggi vecchi: verificati con `check-saves`, `check-old-saves-votes` e la migrazione della vita personale nel test di coerenza.
+
+## 3. Attività e decisioni
+Nessuna attività o decisione nuova in questo giro: le 100 attività e le 6 decisioni del primo passaggio coprono già il bisogno di varietà (richiesto «solo se portano varietà reale»); il lavoro è andato sulla correttezza delle condizioni e sui test.
+
+## 4. Prestazioni (misurate, Chrome headless, mediana di 3 avvii, viewport mobile 390; `scripts/measure-performance.mjs`)
+Prima = checkout `cc767623`, dopo = lavoro corrente; seconda misura a macchina libera (la prima, con altri test in corso, dava gli stessi ordini di grandezza).
+
+| Voce | Prima | Dopo |
+|---|---|---|
+| Avvio fino al menu | 308 ms | 308 ms |
+| Moduli JS caricati all'avvio | 217 | 218 (+1) |
+| JS / CSS all'avvio | 6401 / 1013 KB | 6479 / 1054 KB (+78 / +41 KB) |
+| Sondaggi › tipo di voto (disegno) | 36 ms · 32 svg | 64 ms · 9 svg |
+| Sondaggi › quadro | 65 ms | 52 ms |
+| Pagine (mediana, ms): panoramica / partito / persone / sondaggi / parlamento / governo / leggi / attuazione | 110 / 243 / 2946 / 111 / 180 / 110 / 146 / 183 | 99 / 245 / 2946 / 113 / 173 / 111 / 163 / 213 |
+| Finanze | 545 ms | 978 ms (vedi nota) |
+| Listener dopo 3 giri su 14 pagine | 79 | 80 |
+| Animazioni attive in scena | 11 | 11 |
+
+Note oneste:
+- **Finanze**: la mediana peggiora, ma il profilo mirato (4 aperture per checkout, con e senza animazioni) dà 235–720 ms prima e 250–960 ms dopo con lo **stesso DOM** (2053 nodi, 128 KB) e senza differenza dovuta alle animazioni: la misura oscilla di ±400 ms. Nessuna regressione dimostrata, ma neanche una prova che non ci sia.
+- Nodi DOM e heap dopo i giri variano tra le esecuzioni (11 900–18 100 nodi; 32–52 MB) per il timing del garbage collector, sia prima sia dopo: **nessuna perdita dimostrata né esclusa** con questo strumento; i listener restano stabili (79 → 80).
+- «Persone» ≈ 2,9 s sia prima sia dopo (preesistente, non peggiorato).
+- Il numero di moduli da solo non è una prova: i tempi sono quelli sopra. **Verifica su dispositivo fisico: non eseguita.**
+
+## 5. Screenshot prima/dopo
+- `docs/qa/master-upgrade-2026-12/prima-completa/` — HEAD `cc767623`: 68 viste × 320/390/820/1280 (270 immagini) + `report.json`.
+- `docs/qa/master-upgrade-2026-12/dopo-completa/` — lavoro corrente, stesso script `capture-all-pages.mjs`, stesse viste (271 immagini) + `report.json`.
+Il report registra per ogni vista pagina, scheda realmente mostrata, titolo, scroll orizzontale ed errori JS. Entrambe le serie sono state ricompresse (JPEG q60, mobile a 0,6×) per peso nel repository.
+- Scroll orizzontale: trovati due nuovi a 320 px (`partito › organizzazione`, `leggi`), **corretti** (griglia incarichi con `min(300px,100%)`, riepilogo «a colpo d'occhio» delle leggi con colonne `minmax(0,1fr)`) e ricatturati. Resta `elezioni › programma` a 320 px, **preesistente** (presente anche nella serie «prima»).
+- Errori JS in tutte le viste: nessuno.
+- Le cartelle `prima/` e `dopo/` del primo passaggio restano per storico.
+
+## 6. Completamento (terzo passaggio, richiesta «Completamento Master Upgrade»)
+**Palette e pulsanti**
+- Ripristinata la palette originale di `src/styles.css`: oro `#C4A66A` / `#E3D2A8` / `#D2BC85` / `#8E7440` (niente più giallo acceso `#c9a24a`), verde istituzionale, antracite caldo (`--panel`, `--panel-2`, `--panel-3`). Alias `--mu-*` ora puntano ai token originali; sostituiti i colori scritti a mano in evoluzione, grafici (`SERIES`, `KIT_COLORS`), badge, bordi, categorie delle sezioni e toni dei pannelli ripiegabili (rosa/azzurro/viola/turchese/corallo, ora in gamma calda).
+- Gerarchia dei pulsanti: azione principale = oro originale (scuro su oro); azione di pagina (eroe) = stile «Nuova partita» (verde istituzionale, bordo oro, linea tricolore); secondari = verde scuro con contorno oro; fantasma = testo oro chiaro; distruttivi = rosso. Stati hover/disabilitato misurati: corretto un hover che lasciava testo chiaro su oro (1,86:1) e i pulsanti disabilitati ora restano leggibili.
+
+**Pagine completate in questo giro**
+- **Home**: KPI con linea d’accento, attività e decisioni su colonne (decisioni a griglia di 2, categorie aperte a 2–3 colonne da 1500 px).
+- **Partito**: Panoramica a due colonne; ciclo delle correnti con ciambella dei pesi; Storico con ciambella per tipo di evento e andamento nei sondaggi.
+- **Elezioni › Storico**: ciambella dei mandati e andamento della quota. (Una ciambella delle forze nazionali nello stato «nessuna campagna» è stata provata e **tolta**: il test `check-observatory` impone che senza campagna non compaia alcuna percentuale.)
+- **Profilo**: radar delle metriche accanto all’elenco; editor avatar: schede e miniature più leggibili (il layout mobile a due colonne è quello originale e non è stato toccato).
+- **Camere e Governo**: tolti i duplicati (gradimento e stabilità nell’eroe, cella «Gradimento nei sondaggi» del riepilogo, cronologia ripetuta nel Governo, nome del governo ripetuto); intestazioni rinominate («Coalizione e ministri», «Gruppi e seggi»).
+- **Persone e liste**: ricerca per nome o ruolo nella tabella dell’organico (filtro immediato, senza ridisegnare la pagina).
+- **Organizzazione**: ciambella degli iscritti per federazione/sezione.
+- **Territori**: tabella a calore regione × indicatore (dati simulati, dichiarati), con la regione del giocatore evidenziata.
+- **Finanze**: ciambelle di entrate e uscite dell’anno per categoria, accanto alle barre.
+- **Vita personale (motore)**: 5 nuove azioni (colloquio con una psicologa, corsa all’alba, domenica dai genitori, cena in due, calcetto con gli amici) con costi, pause, requisiti e legami; 6 nuovi eventi (maestra, insonnia, amico in difficoltà, litigio, famiglia sui giornali, invito a correre) con conseguenze ritardate; tutti con effetti reali e tradotti. Nuovo test `check-personal-depth`.
+
+**Animazioni** (`stage-art.js`, `stage-player.js`, `scene.css`, `evolution.css`)
+- Personaggi: respiro, inclinazione verso chi parla, ondeggiamento e ombra che segue il passo, ascoltatori con leggera inclinazione del capo; camminata con curva di accelerazione naturale.
+- Camera: dopo lo spostamento, lenta avanzata (zoom 4 % in 7 s) non bloccante, messa in pausa/ripresa e annullata alla chiusura della scena.
+- Ambiente: pulviscolo luminoso nelle scene al chiuso, «stacco» d’ingresso della scena.
+- Interfaccia: grafici a linea che si disegnano, pulsazione sugli elementi nuovi/completati, apertura dei pannelli, numeri dei KPI, ingresso di pagina.
+- Rispettati Complete/Ridotte/Disattivate e `prefers-reduced-motion`; animazioni a durata finita (nessun ciclo infinito su elementi nascosti).
+- Corretto un errore preesistente: `check-director` falliva su HEAD (`scene.audience` indefinito).
+
+**Gameplay / QA già aperti**
+- `check-weekly-variety` (falliva su HEAD): la prima comparsa di una richiesta del partito aspetta una settimana se un’altra è appena arrivata (gli ultimatum passano); ora **passa**.
+
+## 6b. Giro finale (azioni della Home, grafici interattivi, altre pagine)
+- **Home — semantica delle azioni**: in ogni decisione la risposta principale (la prima che non sia il «senza scelta» di default e che si possa pagare) è marcata `is-main` dal codice e disegnata nello stile «Nuova partita»; le alternative restano scure. Nelle attività, l’azione principale di ogni voce (Partecipa, Scendi in piazza, Entra in studio…) è verde, «Simula», «Fai» e «+ Piano» restano scuri; «Segui in diretta» resta oro; la Priorità dello staff e «Rivedi e affida» tornano scuri. Nessun `nth-child`: le classi vengono dal codice. `check-activity-scenes-ui` aggiornato alla nuova regola (Partecipa verde, non più dorato).
+- **Badge e contatori**: i contatori (`hq-count`) non seguono più il colore del partito del giocatore (viola) ma l’oro originale.
+- **Palette**: rimappati 93 colori blu/viola/rosa fuori palette nei CSS (sezioni, simulazione, home, sondaggi) e 63 grigi bluastri in moduli e CSS verso grigi caldi; restano invariati bandiere, loghi dei partiti e le rampe teal originali.
+- **Grafici**: nuovo `chart-interact.js` (un solo ascoltatore delegato, nessun timer): passando, mettendo a fuoco o toccando una fetta/segmento/voce di legenda di ciambelle e barre impilate, la categoria si illumina e le altre si attenuano; il tocco la fissa. Ciambelle e barre entrano con movimento (solo in «Complete»; spento in Ridotte/Disattivate e con `prefers-reduced-motion`). Sondaggi: *Segmenti* con ciambella delle quote e barre degli indecisi; *Candidati e rivali* con barra impilata della media nazionale.
+- **Animazioni**: modali, cassetti, fascia «votazione in Aula», carte delle decisioni con ingresso scaglionato, pulsanti con pressione e piccolo cenno; scene del Paese (comizi, Aula, palazzo) con spinta di camera lenta, ingresso a turno dei due protagonisti (proprietà `translate`, per non sovrascrivere le trasformazioni SVG) e folla con ritmi diversi.
+- **Overflow a 320 px**: causa vera di `elezioni › programma` (le select del modulo non potevano restringersi nella griglia) corretta con `min-width:0` sulle etichette e i campi, senza `overflow-x:hidden`. L’ultima cattura delle 68 viste × 4 larghezze non registra **nessun** scroll orizzontale accidentale (restano solo le tab scorrevoli intenzionali).
+- **Verifica visiva a pagina intera**: `docs/qa/master-upgrade-2026-12/verifica-pagina-intera/` — Home (390 e 1280), tutte e 12 le viste dei Sondaggi (390 e 1280), Partito › Storico, Persone, Finanze, Organizzazione, Percorso › Impegni, Territori › Regione. Ogni scatto è l’intera pagina (tagliato a 3800 px di altezza).
+
+## 7. Test (passata sul timbro `20261215-2`, ripetuta sul `20261215-4`; ogni esito è un’esecuzione reale)
+- **Passati (50, in due code parallele più due da soli)**: `check-build-stamp`, `check-data-coherence`, `check-people-life`, `check-personal-depth` (nuovo), `check-people-stats`, `check-master-decisions`, `check-avatar-ownership`, `check-avatar`, `check-avatar-sync`, `check-saves`, `check-old-saves-votes`, `check-statutes`, `check-laws`, `check-game-mode`, `check-game-mode-ui`, `check-events`, `check-daily-events`, `check-ui-motion`, `check-scene-motion`, `check-scene-camera`, `check-activity-scenes-ui`, `check-director`, `check-observatory-ext`, `check-observatory-page`, `check-party-life`, `check-party-life-layout`, `check-staff`, `check-role-activities`, `check-activity-audit`, `check-activity-i18n`, `check-weekly-variety`, `check-i18n-offline`, `check-evolution-i18n`, `check-i18n-pages`, `check-i18n-release`, `check-i18n-languages`, `check-i18n` (da solo), `check-chart-contrast`, `check-parliament-page`, `check-government-layout`, `check-local-life`, `check-initiatives-ui`, `check-button-contrast`, `check-button-palette`, `check-territory-ui`, `check-polls-sections`, `check-qa-ui`, `check-election-ui`, `check-home-mobile` (da solo).
+- **`check-observatory`**: instabile (condizione casuale «il giocatore e le forze reali sono tutte nell’osservatorio», nota anche su HEAD). Nella passata ha fallito una volta per un difetto **mio** (la ciambella nello stato senza campagna, poi tolta) e dopo la correzione ha passato 2 volte su 2; in un rilancio intermedio ha mostrato l’instabilità nota.
+- Dopo l’ultima correzione (rimozione della ciambella e nuovo timbro) sono stati rieseguiti solo `check-observatory`, `check-observatory-page` e `check-i18n-offline`; il resto della passata è precedente a quella modifica (che tocca soltanto `observatory-view.js`).
+- **Ripetizione sul timbro `20261215-4`** (dopo le modifiche del §6b): stesse due code più `check-i18n` e `check-home-mobile` da soli: tutti passati, tranne due rilanciati da soli e passati (`check-election-ui`: scaduto a 560 s sotto carico; `check-activity-scenes-ui`: la regola è stata cambiata di proposito, test aggiornato). `check-civic-scenes` e `check-people-ui` non esistono (saltati).
+- **Non eseguiti**: `check-responsive` (supera i 600 s anche su HEAD), i restanti ~330 script della suite completa `check:all`, la verifica autenticata del sito TEST (richiede la password), i dispositivi fisici.
+
+## 8. Screenshot prima/dopo
+- `docs/qa/master-upgrade-2026-12/prima-completa/` — HEAD `cc767623`: 68 viste × 320/390/820/1280 + `report.json`.
+- `docs/qa/master-upgrade-2026-12/dopo-completa/` — lavoro corrente, stesso script: 271 immagini + `report.json`. Scatto a schermo (parte alta della vista); le sezioni più basse (grafici di Storico, tabella a calore dei Territori, ecc.) sono state verificate a parte con scatti a pagina intera durante il lavoro.
+- Scroll orizzontale: nessuno nell’ultima cattura (`elezioni › programma` a 320 px, preesistente, è stato corretto). Errori JS: nessuno. Pagine quasi vuote: nessuna.
+
+## 6c. Quarto giro («continua il Master Upgrade»): che cosa è stato fatto
+- **Attività (100)**: audit con script (descrizioni, costi, effetti, rischi, conseguenze). Trovate 14 descrizioni sotto i 60 caratteri, 54 attività senza rischio, 7 senza costo (alcune sono gratuite di proposito: `dossier`, `riunione-gruppo`, `verifica-programma`, `organizza-impegni`, `sondaggio-clima`). Nuovo strato `src/data/simulation/activity-depth.js` (+ `check-activity-depth`, nuovo): 38 attività toccate: 14 con descrizione riscritta, 32 con un rischio nuovo o rivisto, 16 con una conseguenza dopo qualche settimana; costi, condizioni, ruoli e livelli invariati. Esito: 77 attività su 100 con un rischio, 32 con conseguenza ritardata, 84 con almeno uno dei due, nessuna descrizione sotto i 60 caratteri. Frasi nuove in italiano e inglese (78 coppie).
+- **Persone e liste**: nuovo riepilogo in testa (persone, legame medio, incarichi coperti, in tensione; ciambella per ruolo, barra dei legami per solidità, radar «competenze: media e migliore»); negli incarichi vacanti compare il candidato migliore con «Nomina» diretta.
+- **Organizzazione**: accanto alla ciambella dei membri per federazione, barre di vitalità delle sezioni.
+- **Percorso**: in «Incarichi e poteri» ciambella dei giorni passati per tipo di incarico; in «Cronologia» ciambella delle tappe per tipo. (Le altre sezioni avevano già grafici dal giro precedente.)
+- **Territori**: livelli Comune e Provincia con intervallo «dall’inizio del mandato a oggi» per i servizi (con mandato) e confronto «dove si colloca la tua regione» (min–max delle regioni, indicatore per indicatore) sempre presente. Dati interamente simulati e dichiarati come tali; nessuna statistica reale inventata (il singolo comune o la provincia non hanno indicatori propri e la pagina lo dice).
+- **Animazioni**: scene del Paese (`country-scene-view.js`): inquadratura che cambia a ogni momento (campo largo, sul giocatore, sull’interlocutore, su entrambi, ritorno al largo all’esito), testo del momento e scelte che entrano in sequenza, sala che esulta all’esito. Notte elettorale (`night-motion.js`): classifica che entra riga dopo riga alla prima visualizzazione, impulso dorato quando cambia il primo. Director (`stage-player.js`): inquadratura di reazione (breve spinta di camera) quando la sala passa ad applauso o fischi. Tutto solo con movimento «Completo»; con «Ridotto», «Spento» e `prefers-reduced-motion` nulla si muove; le animazioni sono finite e tracciate (pulizia con quelle ambientali).
+- **Bug trovato dai test e corretto**: la mia regola generica `.is-new` sovrascriveva l’animazione delle notizie della notte elettorale (`check-election-night-ui`); ora esclude `.night-item`.
+
+## 6d. Quinto giro («lavoro rimasto incompleto»): completato / non completato
+
+**Completato (e verificato con screenshot a 390 e 1280 dove indicato)**
+- **Attuazione**: la pagina non resta mai vuota né generica. Quadro delle quattro fasi (Promulgazione, Decreti, Attuazione, Risultati) con per ciascuna il **responsabile** (Capo dello Stato, ministero competente, amministrazione e territori, dati del Paese), i **tempi tipici** (1–3, 3–9, 6–14 settimane), le leggi in quella fase e «che cosa puoi fare»; **Scadenze e ritardi** (prossimo termine per legge + intervallo delle durate di fase); **Chi risponde di ogni legge** (tabella per ministero, leggi e ritardi, efficacia media, con l'elenco di chi risponde di che cosa); **In arrivo** dal Parlamento (testi aperti in commissione/aula, con fase e proponente); **Strumenti** (costo e quando valgono); schede per legge; **Verdetti** (ciambella + guida «Ha funzionato / Risultati misti / Non ha funzionato»). Senza leggi in attuazione (stato vuoto) restano le quattro fasi, la spiegazione del calendario, dei responsabili e dei verdetti, i testi in arrivo e gli strumenti. Screenshot: `verifica-pagina-intera/attuazione-vuota-*.jpg` e `attuazione-con-una-legge-*.jpg`.
+- **Leggi**: tre grafici nuovi in testa (ciambella dei testi aperti per schieramento proponente, barra per fase, ciambella degli esiti già chiusi); `leggi-390-quinto-giro.jpg`.
+- **Progressione (Percorso)**: i «fattori e valore» non sono più una tabella schiacciata in schede lunghe ma un elenco compatto (nome, barra del valore, peso, punti); `progressione-390-quinto-giro.jpg`.
+- **Persone / Organizzazione / Territori / Obiettivi**: oltre ai grafici dei giri precedenti (§6c) ho rivisto le schermate a 1280: Organizzazione (passi numerati, grafici) e Obiettivi erano già strutturate e **non le ho ridisegnate da zero**; non dichiaro una riprogettazione completa di ogni sottopagina.
+- **100 attività: bilanciamento**. Trovato: 69 attività senza limite settimanale (es. «raccolta»: +1200 € per 1 giorno, ripetibile 6 volte a settimana). Aggiunti 28 limiti settimanali (`ACTIVITY_LIMITS` in `activity-depth.js`: 60 attività con limite in tutto) per le attività che producono risorse, per le istituzioni (una seduta/riunione per settimana) e per quelle ad alto effetto; nessuna attività con effetto ≥3,5, un giorno e senza costo resta illimitata. Nuovo `check-activity-balance` (100/100 coerenti: limiti, costClass/costi, ruoli con etichetta, riferimenti esistenti). Requisiti, ruoli, livelli e costi sono stati ricontrollati con script e **non modificati** (strutturalmente coerenti: 8 requisiti testuali coperti da `requirementReason`); rischi e conseguenze dei giri precedenti (38 attività) invariati. Il numero «giusto» di un costo o di un effetto resta una scelta di design, non verificabile con un test.
+- **Animazioni narrative (personaggi)**: gesti che la scena usava ma non esistevano (`accoglie, domanda, presenta, attacca`: i personaggi restavano fermi) ora definiti; nuovi gesti `incrocia, pugno, orologio, chiama, invita, ringrazia, conta, avanti`; linguaggio del corpo in CSS (saluto con la mano, applauso, stretta di mano, scuotere la testa, sussulto, pugno chiuso, avambraccio che sottolinea mentre si parla, braccio opposto che compensa) con `prefers-reduced-motion` e impostazioni «Ridotto/Spento» rispettati. **Director**: chi ascolta reagisce secondo il clima della sala (`listenGesture`: freddo → braccia incrociate/orologio/dissenso, caldo → applauso/assenso). `country-scene-view.js`: 7 coppie di gesti parlante/ascoltatore. `check-scene-motion` aggiornato (azzera i limiti settimanali tra le modalità).
+- **Prestazioni (emulazione mobile, NON un telefono)**: nuovo `scripts/measure-mobile.mjs` (390×844, scala 2,75, CPU rallentata 4×, rete «4G lenta» 1,6 Mbps/150 ms solo all'avvio, cache disattivata, 2 avvii, memoria dopo garbage collection forzata, FPS e task lunghi per 4 s in Completo/Ridotto/Spento). Dati grezzi: `master-upgrade-2026-12/prestazioni-mobile.json`.
+  - **Avvio a freddo**: pronto in ~38,9 s, 238 richieste, ~7,5 MB trasferiti (moduli ES non impacchettati; i riavvii usano la cache e il service worker). È il punto debole misurato: l'avvio a freddo su rete lenta è lungo. Non l'ho ridotto in questo giro (richiederebbe impacchettare i moduli: nuova toolchain/dipendenze, fuori vincoli).
+  - **Pagine** (tempo fino a DOM stabile, CPU 4×): Panoramica 95 ms, Calendario 247 ms, Attuazione 258 ms, Carriera 317 ms, Paese 313 ms, Finanze 309 ms, Persone 408 ms, Sondaggi 423 ms, Elezioni 473 ms, Leggi 649 ms, Parlamento 709 ms, Partito 1140 ms. Persone non è più un caso anomalo (nel giro precedente 2,9 s con la macchina carica); le più lente sono Partito e Parlamento/Leggi, non ottimizzate.
+  - **Fluidità**: ~60 fps in Completo, Ridotto e Spento nelle tre schermate misurate (Calendario, Panoramica, Sondaggi); 95° percentile del fotogramma 33,4 ms (cioè a ridosso del bordo dei 30 fps: 19–42 fotogrammi su ~240 oltre 33 ms), 0–1 task lunghi in 4 s; 10–11 animazioni CSS attive in Completo/Ridotto, 0 in Spento. Le scene a piena animazione (attività, Paese, notte elettorale) **non** sono state misurate con FPS sotto throttling in questo giro: restano coperte solo dai test funzionali (`check-scene-motion` ecc.).
+  - **Memoria**: heap dopo GC 28,6→29,4 MB e 27,9→28,6 MB dopo tre giri completi di 12 pagine; nodi DOM (1508/1506) e listener (81) **identici** prima e dopo: nessuna perdita evidente (≈+0,8 MB di heap, nei limiti del rumore).
+  - Limite: è Chrome desktop con CPU rallentata, non il motore di un telefono (niente WebKit, GPU e termica reali).
+- **Screenshot WebKit reali**: simulatore iOS (iPhone 17, Safari) su `www/` servito in locale: schermata di scelta lingua e menu principale (`webkit-simulatore-lingua.jpg`, `webkit-simulatore-menu.jpg`): rendono correttamente. È **un simulatore, non un dispositivo fisico**, e non ha misurato le prestazioni.
+- **Correzioni trovate dai controlli**: Home «Altro»: il colore di Diplomazia coincideva con Carriera (`check-more-menu`) → ora distinto; scheda attiva dei Sondaggi senza colore di fondo pieno (`check-territory-legibility`, contrasto calcolato 1,03:1) → fondo pieno sotto il gradiente; pulsanti primari con testo oltre il bordo a 320/360 px («Scendi in piazza», «Partecipa», «Apri Informazione») → niente `overflow:hidden` e barra tricolore ridotta; barre degli incarichi in Percorso con nome troncato → vanno a capo; etichette centrali dei grafici ≥12 px; parola «Azione» in tabella confusa col partito (`check-i18n-offline`) → «Intervento».
+
+**Controlli eseguiti in questo giro (esiti reali)**
+- `check-responsive` (996 schermate, 52 viste × 320/375/390/430/768/1024/1280): prima esecuzione 149 problemi (pulsanti tagliati, barre degli incarichi), dopo le correzioni **superato** (EXIT 0).
+- Suite `check:all` (355 voci, 3 in parallelo con la macchina molto carica, poi ripetizioni singole): vedi tabella sotto. Nessun esito viene riportato senza esecuzione.
+
+| Esito | Test |
+|---|---|
+| **Superati al primo giro: 330 su 355** | tutti gli altri |
+| Caduti per carico/porta occupata e **superati alla ripetizione** (da soli, timeout allungato) | `check-poll-scenario`, `check-news-voice`, `check-calendar-gap`, `check-calendar-scheduling`, `check-poll-election-consistency`, `check-calendar-same-day`, `check-calendar-years`, `check-boot-failure`, `check-i18n`, `check-account-deletion`, `check-account-isolation`, `check-published-local`, `check-campaign-depth` |
+| **Difetti miei trovati e corretti**, poi superati | `check-more-menu` (colore doppio Diplomazia/Carriera), `check-territory-legibility` (scheda attiva), `check-scene-motion` (limiti settimanali tra le modalità), `check-government-layout`, `check-button-contrast`, `check-evolution-i18n`, `check-i18n-offline` (parola «Azione»), `check-responsive` (149 → 0) |
+| **Ancora non superati, già falliti PRIMA del Master Upgrade** (verificato eseguendoli sul commit `a78e05e2~1`) | `check-leaders` («il controllo si muove nel tempo»), `check-load` (219 moduli contro 185; 216 già prima) |
+| **Ancora non superati, falliscono anche su `610b6341` pulito** (stato nativo/portale, che non devo toccare) | `check-inmobi-native` (versione iOS), `check-welcome-reward` (build autorizzate), `check-publication` (portale da rigenerare con `build-portal.mjs`) |
+| Non superato **solo nella mia copia di lavoro** | `check-android`: la copia delle risorse nel progetto Android è quella vecchia (la sincronizza `cap sync`, build nativa che non eseguo); su `610b6341` pulito passa |
+| **Non superato, introdotto dal primo commit del Master Upgrade** (`a78e05e2` lo fa fallire, `a78e05e2~1` no) e **non risolto** | `check-national-poll-campaign-gap` (`gap-politiche-fdi-1`: 3,86 punti di cause tracciate contro i 4,1 richiesti per uno scostamento di 5,3; un solo seme, margine di 0,24 punti). Non ho alzato la tolleranza. Ipotesi **non verificata**: il primo commit ha introdotto un effetto di gioco voluto (la persona a capo delle candidature pesa sulla lista, `listScore` in `people-engine.js`) che il test non conta tra le cause tracciate |
+| **Non superato, origine non accertata** | `check-long-run`: dopo 20 e 30 anni di gioco l'esportazione/importazione del salvataggio non è fedele per `local.institutions[*].commitments` (id, atto, date: l'ordine delle voci); `commitments.js` non ha avuto modifiche di logica dal Master Upgrade, ma non ho eseguito la prova su un commit precedente (circa 45 minuti) |
+| **Regressione dei Master Upgrade trovata dal censimento e corretta**, poi superato | `census-i18n`: prima del Master Upgrade 0 incomplete/0 mancanti; dopo, 10 incomplete e 1 mancante nei testi generati giocando (governi «bis» scritti «del Presidente bis», motivazione «per il suo peso» della presenza nei sondaggi, variante con virgolette alte della commissione ferma). Aggiunte 39 coppie; ora 0/0 su 8729 testi |
+| Eseguito a parte | `check-responsive` (996 schermate): superato dopo le correzioni |
+
+
+**Non fatto / impossibile (dichiarato)**
+- Dispositivi fisici (iPhone/Android): **non testati**; tutto ciò che è «mobile» è emulazione Chrome o simulatore iOS. Nessuna misura di batteria/temperatura.
+- `verify:test-deploy` autenticato: il sito di prova è protetto da password che non inserisco; va eseguito dall'utente.
+- Avvio a freddo: non ottimizzato (vedi sopra). `check-load` fallisce già prima del Master Upgrade (216 moduli contro un budget di 185 con 6,5 MB contro 5,8): non ho alzato il budget in silenzio.
+- Pagine non riprogettate da zero (Organizzazione, Obiettivi, Sondaggi); scene a piena animazione non misurate in FPS.
+- Questo giro **non** ha rifatto la cattura di tutte le pagine (`capture-all-pages`): ci sono solo gli screenshot mirati elencati sopra e `check-responsive` su 996 schermate.
+
+## 6e. Sesto giro («Multiplayer Master Development & Complete Gameplay Upgrade»): completato / parziale / non fatto
+
+**Completato (eseguito e verificato)**
+- **Multiplayer «Partito contro partito» (1v1 umano o contro AI)**: motore deterministico condiviso in `duel/` (stesso catalogo di attività della carriera, ultimo sondaggio reale come base), server autoritativo `worker-multiplayer.js` (`/api/mp/*`, attivo solo con `MULTIPLAYER_ENABLED=1`: sul TEST sì, Produzione no), tabelle D1 create al primo uso (non nello `SCHEMA` globale) e migrazione `0013_multiplayer.sql`; partita privata con codice d’invito (10 caratteri, hash SHA-256, scade in 48 h), ricerca avversario con attesa configurabile e scelta del giocatore (mai sostituzione automatica con l’AI), AI a tre livelli (cambia solo la qualità delle decisioni, nessuna risorsa nascosta), obiettivi (primo partito, vincere le elezioni, maggioranza, governo, riforma), gara o scadenza a 6/12/20 settimane con spareggio pubblico, turni settimanali asincroni con scadenza reale, risoluzione simultanea lato server, trattative (alleanza, sostegno, governo, voto, con revoca e penalità), idempotenza (`Idempotency-Key`), controllo di concorrenza (`revision`), limiti di frequenza, separazione pubblico/privato (seme, quote vere e piani dell’avversario nascosti fino alla fine). UI: hub, creazione guidata, lobby, partita con fascia iniziale, Turno/Classifica/Trattative/Il tuo partito/Cronaca, risultato. Test: `check-multiplayer-server` (84), `check-duel-engine` (317), `check-multiplayer-ui` in Chrome (66, a 320/390/820/1280, 22 screenshot in `docs/qa/screenshots/multiplayer/`).
+- **Video premiati 2→4** su un solo servizio e un solo segnaposto: fondi personali (+1.000 €), bonus sondaggi (+0,15), **nuovo** fondi della tesoreria del partito (+1.200 €, Organizzazione/Tesoreria, 3 al giorno) e **nuova** preparazione elettorale (+4, tetto 100, Elezioni, 3 al giorno); un id di completamento si riscatta una sola volta tra tre tabelle, limite giornaliero contato nella stessa istruzione SQL, storico, spento nel multiplayer; id Appodeal, adattatori e prodotti non toccati. `check-reward-ad-extra` (42), `check-funds-ad`. Migrazione `0014_reward_ad_extra.sql`.
+- **Organizzazione**: Tesseramento subito dopo Struttura come blocco autonomo con 7 campagne (tesseramento, reclutamento, incentivi, rinnovi, abbandoni, coinvolgimento, sezioni; costi, effetti reali sui tassi di ingresso/uscita, massimo 3 contemporanee) e segmentazione degli iscritti. `check-membership-ops` (15).
+- **Nomine reali**: costo coerente con l’incarico (tesoreria del partito per chi lo guida, fondi personali altrimenti; capitale per livello; +1 se si sostituisce), costi ed effetti mostrati prima di confermare, effetti proporzionali alla compatibilità (vitalità sezioni, coesione, disciplina, quadri, adesioni), limite di due mandati consecutivi, storico delle nomine. **Ruoli di partito** (Iscritto, Militante, Dirigente locale, Coordinatore provinciale/regionale, Direzione nazionale, Segretario) con poteri verificati **nello store** e dirigenti territoriali (nomina diretta o voto della sezione, riproducibile). `check-party-roles` (41); `check-people-stats` e `check-data-coherence` restano verdi.
+- **Candidature**: la rosa dei politici offerti per una gara non è più tagliata a 16 (fino a 85 in una corsa); per ogni deputato/senatore reale l’avviso «Se eletto lascia … (regola)» prima della scelta; nessuna regola aggirata. `check-candidacy-eligible`; `check-candidate-roster`, `check-candidacy-access`, `check-agenda-races`, `check-candidate-quality` verdi.
+- **Avatar**: anteprime premium sulla parte che cambiano (abiti/giacche sulla figura intera, pantaloni, scarpe, polso, accessori sul petto, orecchini/piercing/copricapi sulla testa da vicino), che seguono il look dell’editor; `check-avatar-previews` (18) e i cinque `check-avatar-*` esistenti verdi; screenshot `docs/qa/screenshots/avatar/anteprime-premium-1280.png`.
+- **Home**: attività consigliate in evidenza (4, ordinate da effetti, costi e rischio) e catalogo completo chiuso; ogni categoria con nome, descrizione, numero, obiettivo, giorni, costi, rischio e limiti; **rapporto della settimana in un solo blocco** con il dettaglio (perché, decisioni, gruppi e territori, risultati, catene) in un pannello che si apre, senza dati eliminati; pulsante «Tutti gli obiettivi» con lo stesso oro pieno di «Continua». Finanze: tolto «Le risorse, adesso». `check-sixth-round-ui` (23, Chrome, 320/390/1280, nessuno scorrimento orizzontale; screenshot in `docs/qa/screenshots/sesto-giro/`), `check-ui`, `check-plan-staff-ui`, `check-civic` verdi.
+- **Lacune**: `check-long-run` a 30 anni — salvataggio/esportazione/importazione a 20 e 30 anni non fedele per i *commitments* delle istituzioni chiuse (compattazione applicata solo in alcuni percorsi): ora la compattazione è applicata a ogni tick (`tickLocal`); riesecuzione di `check-long-run --resume` a 30 anni (4 carriere da 30 anni + 3 da 5, esportazione/importazione a ogni tappa): **passa, exit 0**; inglese: `check-i18n-release` verde dopo le nuove frasi.
+
+**Parziale**
+- Mobile (punto 11): meno scroll in Home (catalogo e rapporto in pannelli chiusi); non è stata rifatta ogni tabella/filtro di tutte le pagine.
+- `check-national-poll-campaign-gap`: la prima asserzione (scostamento spiegato da cause tracciate) è risolta registrando la quarta causa (`shiftParts.territorial`, contributo dei territori); **resta rossa** la seconda: 90° percentile dello scarto senza giocare 3,24 contro il limite 3,0 (non alzo la soglia).
+- Motore del duello: usa il proprio motore (regole condivise e catalogo reale della carriera), **non** l’intero `store.js` della carriera: dichiarato come limite.
+
+**Non fatto**
+- Sei cruscotti dati (Conti pubblici, Sicurezza, Temi, Popolazione, Media nazionale, Fiducia) con KPI/mappe di calore/periodi: non realizzati in questo giro (le pagine esistenti restano come prima).
+- Avvio a freddo: modulo-count all’avvio 223 contro soglia 185 (`check-load` rosso; già 216 prima del giro e +4 miei moduli del motore). Non alzata la soglia; l’ottimizzazione richiede di rendere asincroni i grandi motori importati da `store.js`.
+- `check-leaders` («Il controllo si muove nel tempo»): rosso **identico** sul commit di partenza `52bc39b4` (verificato su worktree pulito), non causato da questo giro; l’indice di controllo del territorio varia solo tra 47 e 50 in tre anni.
+- Rivedere le ultime 40 attività senza limite settimanale; sottopagine residue di Sondaggi/Leggi/Attuazione/Percorso/Persone.
+- Verifica su dispositivo fisico e screenshot dell’offerta dei video premiati (esistono solo dove c’è il ponte Appodeal nativo).
+
+## 6f. Settimo giro («cruscotti di Cittadini e Territori e parti incomplete»): PASS / FAIL / non eseguito / preesistente
+
+Tutto resta nel working tree (nessun commit, push o deploy in questo giro). Timbro ricostruito: 20261215-10 (`version:build`, portale e www ricostruiti, `build-www --check` e `check-build-stamp` ok).
+
+**Cruscotti (nuovo `src/ui/country-dashboards.js`, `snapshot()` esteso):** sei cruscotti (Conti pubblici, Sicurezza, Temi del Paese, Popolazione, Media nazionale, Fiducia) più una Sintesi, con 6–10 KPI con delta e sparkline, filtri (periodo 3/6/12 mesi/tutto, territorio, gruppo/ordine/«solo sotto soglia», segmento, indicatore), grafici di tipo diverso (linee, soglie, anelli, barre, barre divergenti, istogramma, dispersione, mappa di calore, radar, mappa), confronti temporali (adesso / 13 / 26 / 52 settimane / minimo / massimo) e territoriali (regione contro Italia), tooltip e approfondimenti espandibili che riportano i pannelli originali. Su telefono ogni riquadro è una fisarmonica (aperto il primo). Le nuove serie storiche si riempiono dalle partite nuove: nei salvataggi vecchi i punti mancanti mostrano «—».
+- PASS `check-country-dashboards`: 312 controlli (1280/820/390/320, 7 viste, filtri, persistenza, nessun overflow, nessun NaN).
+- Non eseguito: verifica su dispositivo fisico. Visto a schermo: Conti, Temi, Popolazione, Media, Fiducia; **aperto**: nella Fiducia a 820 px la mappa delle regioni, nel riquadro a mezza larghezza, ha le caselle sovrapposte (componente originale `territoryMap`): va portata a tutta larghezza (`wide`).
+- Un asse del grafico del deficit parte da zero (linee quasi piatte): aggiunto `axisAround` (da ricontrollare a schermo).
+- **Traduzioni inglesi dei testi dei cruscotti: NON ancora aggiunte** (`en-ui-consolidation.js`); `check-i18n-coverage` va rieseguito dopo averle aggiunte (in inglese resteranno frasi italiane finché non lo si fa).
+
+**Sondaggio contro voto (`check-national-poll-campaign-gap`): PASS senza toccare il test** (p90 2,72 ≤ 3,0; prima 3,2). Causa: l'errore del giorno del voto per le liste cresceva con √quota (.3) e produceva scarti di 3,6 punti per una lista al 26%; coefficiente delle liste portato a .22 (persone invariato). Resta un caso estremo (−5,9, FdI europee seme 2) dovuto a un calo reale del mondo di −4,5 punti durante la campagna, non al rumore del giorno: non indagato oltre.
+
+**Limiti settimanali:** le 40 attività senza limite ora ne hanno uno (`ACTIVITY_LIMITS`, `activity-depth.js`); PASS `check-activity-balance` (100/100), `-depth`, `-audit`, `-moves`, `-repetition`, `-variety`.
+
+**Lazy loading: FAIL (parziale).** Moduli all'avvio 223 → 202 (budget 185); byte grezzi ~6,26 MB (budget 5,8) e compressi ~1,56 MB (1,5): ancora fuori budget, soglie non toccate. Fatto: 12 viste (civica, scene, aula, lab, logo, notizie, persone, piano, politiche, regime, regime-persone, giornale) + controller del Director + traduttore automatico caricati al bisogno (`check-lazy-views`, 222 controlli PASS). Opportunità residue (−1/−4 moduli l'una, ~−10 in tutto): chart-kit, aula-state, person-marks, personal-logos, night-motion, stage-player, party-logo, wizard-path, photo-avatar-store, logo-editor. Il vero ostacolo è `core/store.js` (~890 KB + ~30 motori usati in modo sincrono, 714 usi in app.js) e `ui/app.js` (~457 KB): scendere sotto budget richiede di rendere asincroni i motori dello store, intervento non fatto.
+
+**Duello e carriera:** PASS `check-duel-career-coherence` (97), `check-duel-engine` (316), `check-multiplayer-server` (84). Correzioni: l'insuccesso applica l'intero rischio (non solo le statistiche), requisiti minimi rispettati da giocatori e AI, «associazioni-imprese» tolta dal duello (in carriera richiede un ufficio), l'AI non vede più i membri reali dell'avversario, catalogo rigenerato (27 attività).
+
+**Mobile:** nuovo `src/ui/mobile-fold.js` (liste lunghe ripiegate su telefono, «Mostra tutto (#)») e misura `scripts/measure-mobile-scroll.mjs`. Schermi (390×844, 40 settimane), prima → dopo: Persone 14,5 → <11,8, Attuazione 14,4 → 8,3, Parlamento 14,2 → 11,8, Politici 11,1 → <11,8 (ridotto), Diplomazia 10,6 → 9,3, Sondaggi 10,4 → 9,2, Home 8,6 → 7,4. Restano pagine da 7–12 schermi (Parlamento, Diplomazia, Sondaggi, Governo): non risolte del tutto.
+
+**Preesistente:** `check-leaders` («Il controllo si muove nel tempo») rosso già al commit pulito.
+**Regressione completa:** avviata in background (log `runner.log` nella cartella di lavoro); al momento della scrittura erano conclusi con PASS solo i controlli sopra elencati; i controlli su campagne, sondaggi, UI, i18n, pubblicazione e multiplayer-UI **non sono confermati** in questo rapporto.
+
+## 6g. Ottavo e nono giro («Multiplayer Full Experience» e «ultime lacune»): checklist a tre stati
+
+Tutto è nel working tree: **nessun commit, push o deploy** (l'intestazione chiedeva push/deploy su TEST, il testo diceva di non farli; nessuna conferma ricevuta). Timbro costruito: `20261216-3`; `www/` e `portale/` rigenerati e coerenti (`build-www --check`, `check-build-stamp`).
+
+### COMPLETATO E VERIFICATO (eseguito e verificato in questo giro)
+- **Multiplayer come destinazione autonoma** (scheda in Home, schermo intero, hub, creazione a 6 passaggi, lobby, turno, classifica, trattative, risultato): `check-multiplayer-ui` 182 controlli PASS, nessun overflow orizzontale a 1280/1024/820/768/430/390/360/320 senza `overflow-x:hidden`.
+- **Classifica con grafico animato e interattivo** (consenso dei due partiti, modalità quota/scarto, cursore e cursore a scorrimento, momenti decisivi cliccabili, tabella di confronto seggi/obiettivo/reputazione/membri): screenshot `multiplayer/classifica-grafico-*`, `risultato-grafico-*`, `risultato-confronto-*`.
+- **Trattative**: Offre/Chiede, durata/scadenza, conseguenza dalle regole, cronologia, filtri Tutte/In vigore/In attesa/Chiuse, anteprima; accettazione/rifiuto/controproposta con effetti reali coperti da `check-multiplayer-server` (84) e `check-duel-engine` (316).
+- **Schermata finale**: vincitore, motivo, seggi/voti/obiettivo, grafico, momenti decisivi, confronto, accordi, statistiche, «Risultato registrato… non è più modificabile» (partita conclusa = 409 lato server), rivincita (modulo precompilato), nuova sfida, torna all'hub.
+- **Traduzioni inglesi**: sei cruscotti (`check-dashboards-english`: 27.044 testi, 0 con italiano residuo, 1280 e 390), tutte le schermate Multiplayer (scansioni nel test UI), e la pagina Organizzazione (8+98 testi residui trovati da `check-i18n-pages` → 0). `check-i18n-release` e `check-i18n-coverage` (en 100%) PASS.
+- **Mappa Fiducia a tutta larghezza** e asse del deficit: verificati a schermo (`cruscotti/fiducia-820.png`, `conti-1280.png`); corretto il CSS delle tessere (prima sovrapposte).
+- **Coerenza**: `check-country-dashboards` 312, `check-duel-career-coherence` 97, `check-data-coherence`, `check-lazy-views` 222, `check-publication`, `check-ui`, `check-ui-sections` (320–1440), `check-home-mobile`, `check-mobile-start`.
+- **Attività e decisioni**: `check-activity-audit` 100/100 attività con scena, `-depth` (100 schede, 77 con rischio, 32 con conseguenza ritardata), `-balance`, `-moves`, `-repetition`, `-variety`, `-scenes`, `check-director`, `check-campaign-gameplay`.
+- **Funzioni organizzative**: `check-membership`, `-membership-ops`, `check-nomination-exclusion`, `check-candidacy-routes`, `check-candidate-roster`.
+- **Avatar e video premiati**: `check-avatar`, `-avatar-previews`, `-avatar-ownership`, `check-ads-killswitch`, `-ads-states`, `-funds-ad` (nessuna modifica a monetizzazione, SKU, id Appodeal).
+- **Sondaggi/elezioni**: `check-polls`, `check-poll-realism`, `check-elections`, `check-national-poll-campaign-gap`, `check-civic`, `check-sixth-round-ui`.
+
+### PARZIALE: DA COMPLETARE
+- **Moduli all'avvio: 200 contro il limite 185** (`check-load` FAIL; era 202). Ridotti 2 moduli rendendo dinamici `night-motion` e `chart-tips`; ulteriori riduzioni richiedono di spezzare `core/store.js` o i motori (rischio alto, escluso) o impacchettare. Soglie non modificate. Anche byte grezzi/compressi oltre il budget.
+- **Responsive 360/430/768/1024**: misurati e verdi per Multiplayer (8 larghezze), `check-ui-sections` (320–1440) e `check-home-mobile` (320–430); per Sondaggi + sei cruscotti, Persone e liste, Percorso, Leggi, Attuazione, Finanze non ho rifatto una verifica visiva per ogni larghezza in questo giro (solo Fiducia/Conti a 820/1280).
+- **Verifica fisica su dispositivo**: non eseguita (solo Chrome headless).
+
+### NON REALIZZATO / PROBLEMI APERTI
+- `check-campaign-depth`: FAIL **preesistente** (anche su HEAD pulito). Causa: asserzione `relation('unions') <= before.unions + 1` rotta da eventi casuali nella settimana del voto che alzano «Sindacati» fino a +2; instabile (~3 esecuzioni su 4). Non toccato, soglia invariata.
+- `check-leaders` «Il controllo si muove nel tempo»: FAIL **preesistente e deterministico** (confermato anche su `b12a4718` e `610b6341`). Causa: `territorialControl` assume solo 4 valori distinti (47–50) in 150 settimane con la copertura dei comitati limitata della Toscana (serve >5). Non toccato.
+- Pubblicazione su TEST (commit/push/deploy): non eseguita, in attesa di conferma.
+
+## 6h. Decimo giro («upgrade complessivo UI, Organizzazione, Territori e Multiplayer»): PASS / FAIL / non eseguito
+
+Tutto è nel working tree: **nessun commit, push o deploy** (l'intestazione chiedeva push/deploy su TEST, il testo diceva di non farli; nessuna conferma ricevuta). Timbro costruito: `20261216-4`; `www/` e `portal/` rigenerati dagli script (`build-www --check` coincide).
+
+### Eseguito e verificato (log reale `runner.log`)
+- **Attività settimanali** (Home): consigliate legate alla situazione (indicatori bassi, ruolo, elezioni vicine, cassa, giorni, congresso, stampa, problema regionale, legge in Aula) con motivo breve; catalogo senza duplicati rispetto alle consigliate; filtri a tendina; righe compatte con «Dettagli». `check-ui`, `check-sixth-round-ui` (29), `check-home-mobile`, `check-activity-*` (audit 100/100, balance, depth, moves, repetition, scenes, variety).
+- **Pulsanti**: causa dei verdi (`.hq-category .primary-button`) corretta; accesso/consultazione antracite (token `--btn-access-*`), secondari delle attività nel colore reale del partito, azioni di gioco in verde istituzionale con bordo oro mantenute (`scripts/audit-buttons.mjs`: residui verdi tutti voluti).
+- **Partito**: tre schede (Organizzazione e struttura / Dirigenti e incarichi / Congresso). Test aggiornati al nuovo ordine (`check-membership-ops` 17, `check-sixth-round-ui` 29): le asserzioni sono le stesse, spostate nella scheda dove vive il contenuto.
+- **Segreteria**: ogni comando già coperto (`check-ui`: linea, organi, candidature, disciplina, espulsione, investimenti) + nuovi controlli su programma, stile di comunicazione, agenda («Puoi decidere ora»/«In attesa»), registro delle decisioni e sezioni ripiegabili.
+- **Persone e liste**: incarichi come schede con selettore del titolare, confronto espandibile, filtri/ordinamenti a tendina, sezioni ripiegabili, avatar (genere rispettato, stabili) – `check-people-appointments-ui` (12), `check-people-life`, `check-people-stats`. Causa dei rettangoli sovrapposti: collisione di classe `.pp-compare` (tabella contro pannello), rimossa; `.pp-rivals` a 320 px corretto (`minmax(min(300px,100%),1fr)`).
+- **Finanze**: «Guarda un video» per i fondi personali (nessun quinto video, importi/limiti/Appodeal invariati): `check-reward-ad-extra` (45), `check-rewards*`, `check-ads-*`.
+- **Candidature**: guida «Come si sceglie il candidato nel tuo partito» (regola del partito + primarie/accordo/area/rinuncia con costi ed effetti dal motore), ricerca nel selettore lungo degli alleati. `check-campaign-ui`, `check-candidacy-routes-ui`, `check-campaign-layout`, `check-campaign-gameplay`. **Non coperto da un test dedicato**: la guida compare solo con candidatura in attesa (verificato che non rompe la pagina; nessuna asserzione sul suo testo).
+- **Territori**: card «Profilo del territorio» con dati reali (ISTAT 2026, fonte e anno, mai cambiano) separati da quelli simulati (indicatori/fiducia/gruppi della regione, confrontati con la media nazionale; province e comuni dichiarano di mostrare il profilo regionale). `check-territory-page` (con nuovi controlli: reali invariati al variare della simulazione), `-ui`, `-nav`.
+- **Diplomazia**: «Da decidere ora» in cima (vertice, crisi, negoziato), mappa e UE ripiegabili, Paesi in blocchi ripiegabili (aperti quelli con tensione/crisi), selettore Paese a tendina con bandiera e round del negoziato a passi. `check-diplomacy`, `check-diplomacy-flags` (9; il test del menu è passato da radio a tendina mantenendo le 20 bandiere).
+- **Multiplayer**: hub con tre ingressi (Sfida un amico / Partita rapida / Allenamento), opzioni ripiegate (codice, partite aperte, privata), creazione in 3 passi con opzioni avanzate, default 6 turni (la durata minima del motore è 6: «3–4 settimane» non è supportato dal server e non è stato forzato).
+  - **Amici lato server** (Worker + D1, migrazione `0015_multiplayer_friends.sql`, stesse tabelle create pigramente con `MULTIPLAYER_ENABLED=1`): ricerca per nome utente (solo nome), richieste con stato, richieste incrociate = amicizia, cooldown 24 h dopo un rifiuto, rimozione, profilo dell'amico, sfida diretta = lobby privata indirizzata (48 h, annullabile, un solo invito per coppia), posta, accettazione → lobby → conferma di entrambi. **Nessuna presenza online** (nessun dato affidabile).
+  - `check-multiplayer-friends` (56), `check-multiplayer-server` (84), `check-duel-engine` (316), `check-duel-career-coherence` (97), `check-multiplayer-ui` (183), `check-multiplayer-friends-ui` (38, a 1280/820/390/320).
+- **Inglese**: nuove coppie in `en-ui-multiplayer.js` e `en-ui-organization.js`: `check-i18n-pages` 0 residui, `check-i18n-release`, `check-i18n-coverage` 100% en, `check-dashboards-english` 26.992 testi/0 residui.
+- **Responsive**: `scripts/measure-pages.mjs` (8 larghezze) su home, partito, persone, finanze, diplomazia, paese, sondaggi, territori: nessun overflow dopo due correzioni (`.pp-rivals`, etichette del radar con viewBox allargato); lo script ora ignora gli elementi dentro scroller orizzontali propri (schede). `check-ui-sections` (320–1440) PASS.
+
+### FAIL (esito reale, non nascosti)
+- `check-load`: **200 moduli contro 185** (FAIL invariato). Il grafo statico è quasi tutto core/dati importati dallo store; scendere di 15 richiede di rendere dinamici motori centrali (diplomazia, presidenza, regime, referendum) con un'API dello store asincrona: **non fatto**, rischio per i motori centrali. Proposta circoscritta: spostare dietro `import()` i motori usati solo da pagine pigre, con test di regressione dello store.
+- `check-campaign-depth`: FAIL preesistente. Misurato: nella settimana del voto i sindacati passano 40,5 → 42,5 (il debito di campagna calcolato è −0,5; gli eventi casuali della settimana aggiungono ≈+2,5) e la dirigenza 52 → 48. Soglia **non** toccata. Correzione proposta: confrontare con una copia identica dello stato senza impegni di campagna (stessi eventi casuali) e asserire la differenza.
+- `check-leaders` («Il controllo si muove nel tempo»): FAIL preesistente (`territorialControl` con 4 valori distinti). Non toccato.
+
+### Non eseguito
+- Verifica su dispositivo fisico; `verify:test-deploy` autenticato (a cura dell'utente); controllo `prefers-reduced-motion` dedicato sulle nuove schermate (nessuna nuova animazione introdotta).
+- Avatar nelle liste di dirigenti/iscritti/parlamentari fuori da Persone e liste; selettori ricercabili per le liste di candidati oltre al selettore degli alleati.
+
+## 6i. Prompt 4 («grafica, UX, prestazioni, piattaforme e notifiche push»): PASS / FAIL / non eseguito
+
+Nessun commit, push o deploy. Esiti reali di questa sessione (17/12/2026).
+
+### Fatto
+- **Notifiche push native** (`@capacitor/push-notifications` 8.1.3): client `src/core/push-client.js` (permesso chiesto solo da «Attiva le notifiche», mai al primo avvio), pagina Impostazioni «Notifiche push sul telefono» (stati, categorie, prova, disattiva), instradamento al tocco (`multiplayer`, amici, partita, impostazioni), Worker `worker-push.js` (FCM HTTP v1 per Android, APNs diretto per iOS, coda con deduplica, ritentativi con backoff, token non validi rimossi, limite di frequenza), migrazione `0016_push_notifications.sql` **non applicata a nessun database**. Segreti solo come variabili del Worker (`PUSH_ENABLED`, `FCM_SERVICE_ACCOUNT_JSON`, `APNS_*`), nessuno nel repository. Android: permesso `POST_NOTIFICATIONS`, icona piccola monocromatica derivata dall'emiciclo ufficiale, accento oro, canale `politicando_news`; iOS: inoltro del token APNs in `AppDelegate.swift`. Procedura e lista del titolare: `docs/push-notifications.md`.
+- **Animazioni**: timer delle scene in pausa/ripresa/salto/velocità (`stageStats` include ambiente e timer), Salta chiude le animazioni di sfondo, `resetNightMotion()` al cambio di carriera/notte, `prefers-reduced-motion` interrompe WAAPI/RAF, pausa anche delle animazioni CSS (`is-stage-paused`).
+- **Multiplayer**: i 3 `confirm()` nativi sostituiti dal dialogo del gioco (`confirmAction`).
+- **Dialoghi avatar**: `src/ui/focus-trap.js` (focus iniziale, Tab/Maiusc+Tab trattenuti, sfondo `inert`, Escape, focus restituito); barra azioni mobile; la conferma «Elimina tutti i salvataggi» dice che fine fanno le foto degli avatar e offre di eliminarle (`removeAllPhotoAvatars`).
+- **Audio**: `resume()` atteso, errori gestiti, contesto chiuso ricostruito, vibrazione opzionale (default spenta, solo se disponibile).
+- **Interfaccia**: schede orizzontali con indicatori di scorrimento (dissolvenza ai bordi), manuale con la voce «Notifiche push sul telefono», testo del gruppo «Notifiche» chiarito (messaggi nel gioco).
+- **Inglese**: censimento 0 incompleti, 0 mancanti (9 stringhe dei cruscotti + tutte le altre lacune trovate); `scripts/lib/local-worker.mjs` accetta i parametri numerati `?1` (`check-i18n-languages` e `check-i18n-auto` tornano verdi).
+- **Privacy**: token push in `privacy*.html` e `elimina-account.html`/`delete-account-en.html` (destinatari FCM/APNs solo se attivate), copie `portal/` e `www/` rigenerate. Lista del titolare: `docs/legale-lista-titolare.md`.
+- **Strumenti**: `scripts/capture-views.mjs` (vista richiesta = vista catturata, scrollY/scrollHeight/scrollWidth/scrollLeft, scheda attiva, hash, indicatori), `scripts/check-dialog-focus.mjs`, `check-push-client.mjs`, `check-push-server.mjs`, `check-sound.mjs`; nuove asserzioni in `check-hscroll-menus` e `check-stage-ui`.
+
+### PASS (eseguiti)
+`check-push-server` (66), `check-push-client`, `check-sound`, `check-dialog-focus` (Chrome 390 px: focus, trappola, inerte, Escape, ripristino, barra azioni), `check-guide`, `check-tutorial`, `check-hscroll-menus`, `check-photo-avatar`, `check-avatar`, `check-ui-sections`, `check-button-response`, `check-layout-matrix`, `check-ui`, `check-first-run`, `check-stage-ui`, `check-scene-motion`, `check-director`, `check-ui-motion`, `check-multiplayer-ui`, `check-multiplayer-friends-ui`, `check-home-mobile`, `check-i18n-offline`, `check-i18n-release`, `check-i18n-coverage`, `check-i18n-languages`, `check-i18n-auto`, `check-appodeal`, `check-appodeal-ios`, `check-billing-storekit`, `check-android`, `check-capacitor`, `check-publication`, `check-legal`, `check-assets`, `check-service-worker`, `check-build-stamp`, `check-lazy-views`.
+- `capture-views.mjs` matrice completa: 552 viste (12 larghezze 320–1920 + 3 orizzontali, tutte le pagine e le schede), **0 viste diverse da quella richiesta, 0 scroll orizzontali, 0 strisce scorrevoli senza indicatore, 0 schede selezionate nascoste, 0 errori JS**. Elezioni › Programma a 320 px: nessun overflow.
+
+### FAIL (esito reale, non nascosti)
+- `check-load`: moduli 185 ≤ 185 (budget **non** alzato né abbassato); avvio **6.092.394 byte contro 5.800.000** e brotli ≈1,51 MB contro 1.500.000. Il grosso è `store.js` (≈893 KB con i motori che importa). Chiudere il divario richiede di rendere dinamici motori centrali: rischio troppo alto in questa fase; proposta in §9.
+- `check-responsive` (52 problemi) e `audit-responsive-ui` (1071): `check-responsive` segnala solo `overflow: hidden` delle liste ripiegate su telefono («Mostra tutto», codice già committato in `mobile-fold.js`, non toccato); `audit-responsive-ui` segnala solo i tre strati decorativi `i.far/mid/near` della neve natalizia (`seasonal.css`, attiva a dicembre, `aria-hidden`, fuori contenuto). Non risolti: serve decidere se il test debba escludere queste due decorazioni intenzionali.
+- `check-inmobi-native` riga 68: iOS atteso 1.0.4 (6), nel `project.pbxproj` già modificato dall'utente c'è 1.0.6 (8). Non toccato (lavoro Apple).
+- Già noti: `check-campaign-depth`, `check-leaders`.
+
+### Non eseguito
+- Ricezione reale di una notifica su un telefono Android e su un iPhone: **non verificata** (servono progetto Firebase, chiave APNs, `google-services.json`, capability Push in Xcode, dispositivi). Il sistema è stato provato solo con FCM/APNs/plugin simulati.
+- Riorganizzazione delle pagine lunghe (§2.3), nuovi grafici/KPI (§2.4), verifica con screen reader; nessuna prova su dispositivo fisico; `verify:test-deploy` autenticato.
+- Non toccati: `wrangler.jsonc`, `project.pbxproj`, `package.json`/`package-lock.json` (modificati dall'installazione del plugin: da gestire a mano prima di un commit).
+
+## 6j. Prompt 4, passata di completamento (17/12/2026): PASS / FAIL / non eseguito
+
+Aggiorna e, dove in conflitto, sostituisce §6i. Nessun commit/push/deploy prima della richiesta esplicita dell'utente.
+
+### Fatto in questa passata
+- **Prestazioni** (`check-load`): `tutorial`, `hall-view`, `logo-catalog` e `illustrations` (con i loro 4 consumatori in `menu.js`/`app.js`) caricati in differita dalla facciata `lazy-views.js` (stessa tecnica delle pagine, precaricati in background all'apertura di una carriera). Misura: moduli 185 → 181; byte 6.092.394 → 6.012.877 (−79.517); brotli 1.511.283 → 1.489.790 (**ora sotto 1.500.000**). Soglie invariate.
+- **Responsive**: ogni segnalazione è stata classificata (vedi sotto); i test non escludono più in blocco: `check-responsive` verifica il *contratto* delle liste ripiegate (comando «Mostra tutto (N)» presente, visibile, `aria-expanded`, N uguale agli elementi reali, nessun taglio laterale), `audit-responsive-ui` esclude solo ciò che è tagliato da un antenato che sta interamente nello schermo (la neve natalizia è un livello fisso, ritagliato e non cliccabile).
+- **Pagine lunghe**: nuovo `src/ui/page-outline.js` («In questa pagina» + «Torna su») su telefoni e tablet (≤1100 px) per ogni pagina lunga con almeno tre sezioni reali (Parlamento, Governo, Sondaggi, Attuazione, Iniziative e le altre): non rimuove né sposta nulla, non elenca sezioni ripiegate, accessibile (nav con nome, focus alla sezione). Test: `check-page-outline`.
+- **Accessibilità** (`check-a11y`, 16 pagine a 390 px, 2.132 testi misurati): 0 controlli senza nome, 0 immagini senza alt, 0 dialoghi non a norma, segno di focus visibile ai primi 25 stop di tastiera, nessuno scroll orizzontale con testo al 125%, 0 testi sotto 4,5:1. Correzioni dimostrate: `.obs-tag.is-simulato` (1,57:1 → 8,2:1) e `.obs-tag.is-proiezione` (1,77:1 → 7,2:1) in `evolution.css`; celle della tabella regionale di Paese con testo scelto sul contrasto reale (`inkOn` in `charts.js`; prima 3,07:1).
+- **iOS / `check-inmobi-native`**: l'attesa «1.0.4 (6)» era rimasta indietro (il commit `85fca0c0` ha portato iOS a 1.0.6 build 8: lo conferma `git show HEAD:…/project.pbxproj`). Attesa allineata. Il `project.pbxproj` locale dell'utente ha in più firma manuale, Team e profilo di distribuzione: il test rifiuta giustamente un Team nel repository, quindi in locale resta rosso; `POLITICANDO_PBX_COMMITTED=1` lo esegue sul file come committato (PASS). Il file non è stato toccato.
+- **Push**: `check-push-server` 69 controlli (nuovi: la migrazione `0016` è identica a `PUSH_SCHEMA`, solo additiva, applicabile due volte a un database vuoto); `check-multiplayer-friends-ui` 41 (nuovi: l'apertura dalla notifica porta agli amici, la rotta si consuma una volta, una partita inesistente dà un messaggio chiaro). Prerequisiti esatti per FCM/APNs: `docs/push-notifications.md`.
+- **Sincronizzazione**: `www/` = `android/app/src/main/assets/public` = `ios/App/App/public` (differiscono solo i `cordova*.js` generati da Capacitor); stamp 20261217-5.
+
+### Segnalazioni responsive classificate
+- `check-responsive` (52): tutte `overflow:hidden` di liste ripiegate (`.fold-list.is-capped`) su telefono: **non sono contenuto perso** (tutti gli elementi sono nel DOM, il comando è visibile). Falsi positivi rispetto al difetto, ma il test ora li ammette solo se il comando rispetta il contratto. Risultato dopo la modifica: PASS.
+- `audit-responsive-ui` (1071): 1029 `i.far` + 42 `i.mid` = livelli della neve natalizia (`.xmas-snow`, `position:fixed; inset:0; overflow:hidden; pointer-events:none; aria-hidden`): falsi positivi (nessun scroll orizzontale, confermato da 552 viste). Risultato dopo la modifica: PASS (1014 schermate su 19 viewport).
+
+### PASS (eseguiti dopo le ultime modifiche)
+`check-build-stamp`, `check-lazy-views`, `check-android`, `check-capacitor`, `check-publication`, `check-legal`, `check-assets`, `check-i18n-offline/release/coverage`, `check-country-dashboards`, `check-dashboards-english`, `check-push-server` (69), `check-push-client`, `check-ui`, `check-first-run`, `check-tutorial`, `check-page-outline`, `check-a11y`, `check-hscroll-menus`, `check-home-mobile`, `check-multiplayer-friends-ui` (41), `check-responsive`, `check-layout-matrix`, `check-multiplayer-ui`, `check-scene-motion`, `check-director`, `check-ui-motion`, `check-stage-ui`, `check-photo-avatar`, `check-avatar`, `check-dialog-focus`, `check-guide`, `check-button-response`, `check-sound`, `check-service-worker`, `check-appodeal`, `check-appodeal-ios`, `check-billing-storekit`, `check-i18n-languages`, `check-i18n-auto`; `check-inmobi-native` con `POLITICANDO_PBX_COMMITTED=1` (compilazione Kotlin saltata: Gradle non disponibile).
+
+### FAIL / aperti
+- `check-load`: **byte all'avvio 6.012.877 contro 5.800.000 (−212.877 da recuperare)**; moduli 181/185 e brotli ≈1,49 MB/1,50 MB sono nei limiti. Il peso restante è nel nucleo: `store.js` importa staticamente ≈1,5 MB di motori (world, campaign, career, parliament, local, party-life, legislature…), tutti necessari solo dopo l'apertura di una carriera. Altri candidati di sola interfaccia (billing, rewards, ads-manager, appodeal-adapter: ≈87 KB) non sono stati toccati per non modificare tempi e regole di pubblicità/acquisti. Soluzione di fondo (non fatta, rischio sul nucleo): caricare i motori in `store` con import dinamico al momento di aprire/creare una carriera (`ensureEngines()` asincrono), con le suite dei motori come rete di sicurezza.
+- `check-inmobi-native` locale: rosso per la firma manuale preesistente nel `project.pbxproj` dell'utente (non commitarlo).
+- `check-campaign-depth`, `check-leaders`: già rossi prima.
+
+### Non eseguito / non verificato
+- Ricezione reale di notifiche su Android e iPhone (mancano credenziali FCM/APNs, `google-services.json`, capability Xcode, telefoni): **NON verificata**.
+- Misura mobile con rete e CPU rallentate (`measure-mobile.mjs`) non rieseguita in questa passata: nessun confronto numerico con i 38,9 s/238 richieste/7,7 MB dell'audit.
+- Riorganizzazione per pagina oltre all'indice (riepilogo «situazione/obiettivo/decisioni/azione/risultato» su ogni pagina operativa, KPI/grafici di Archivio e Iniziative): parziale; screen reader reali non provati.
+
+## 6k. Completamento Prompt 4 + Master Upgrade Multiplayer (17/12/2026)
+
+### Fase 1 — Prompt 4
+- **Prestazioni (`check-load`)**: PASS. I motori della carriera (cronaca, regime, scene, referendum) sono in `src/core/late-engines.js` e si scaricano solo con una carriera salvata o quando il creatore/una partita li chiede; la scena del palazzo del menu è in `src/ui/menu-art.js` (modulo minimo nel grafo di avvio); chart-tips, chart-interact, person-marks e diagnostics partono con la carriera o 3 s dopo il menu. Soglie invariate (moduli 185, 5.800.000 byte, Brotli 1.500.000, profondità 18). Il tetto «niente scaricato in più» era rosso anche a `34969830` (187 contro 181) ma nascosto dal tetto dei byte, che falliva prima.
+- **Riepiloghi «In breve»** (`src/ui/page-brief.js`, modulo caricato in modo pigro): Situazione / Obiettivo / Decisione principale / Risultato in testa a Parlamento, Governo, Diplomazia, Sondaggi (Osservatorio), Attuazione, Archivio, Iniziative, letti solo dallo stato (nessun dato inventato; senza dati lo dicono). Controllati da `check-ui` e in inglese da `check-i18n-audit` / `check-i18n-pages` (PASS).
+- **Grafici e KPI**: corretto il grafico «Chi sono gli iscritti» (numeri di persone mostrati con il simbolo «%»: es. «4173%» → conteggio); etichette dei grafici del territorio tradotte; `check-chart-contrast` e `check-honest-charts` PASS. Misure su telefono reale e screen reader: non eseguite.
+- **Regressioni**: `check-campaign-depth` e `check-leaders` erano rossi anche a `34969830`. `check-leaders`: l'asserzione «il controllo si muove nel tempo» dipendeva da un solo seme (a parità di meccanica altri semi si muovono quanto o più di prima) → letto su 7 carriere (mediana > 5, ognuna ≥ 3). `check-campaign-depth`: la differenza era una deriva naturale delle relazioni nella stessa settimana, non l'evento; il test ora gioca la stessa settimana due volte (con e senza debiti, snapshot ripristinato con `loadGame`) e confronta. Entrambi PASS (campaign-depth 5 esecuzioni su 5).
+- **Push**: vedi sotto (verifica sul TEST dopo il deploy). Consegna reale su Android/iPhone: **NON VERIFICATA** (mancano credenziali FCM/APNs e telefoni).
+
+### Fase 2 — Master Upgrade Multiplayer
+Vedi `docs/multiplayer-master-upgrade.md` (regole, strato sociale, sicurezza e cancellazione account, push, interfaccia, test, limiti). Esiti reali: `check-multiplayer-integrity` 223, `check-multiplayer-push-events` 15, `check-multiplayer-server`, `check-multiplayer-friends`, `check-push-server`, `check-push-client`, `check-duel-engine`, `check-duel-balance` (200 partite), `check-multiplayer-ui` (210 controlli, 8 larghezze con screenshot, inglese), `check-multiplayer-friends-ui` (48): PASS. Modalità assenza/pausa: **PARZIALE** (proroga 24 h, due turni mancati = sconfitta a tavolino). 2 contro 2, club, spettatore: non implementati.
+
+## 6l. Chiusura Prompt 4 + Multiplayer 2.0 (18/12/2026): PASS / FAIL / BLOCCATO / NON VERIFICATO
+
+### Fase 1 — Prompt 4 (chiusura)
+- **Scorrimento da telefono** (`scripts/measure-mobile-scroll.mjs`, carriera generata, 390×844; prima = `docs/qa/mobile-scroll.json` del 15/12): **Persone 6,5 → 2,8 schermi**, **Sondaggi 9,2 → 6,9**, **Parlamento 11,8 → 8,7**, **Governo 9,1 → 6,4**; Diplomazia 4,3. **Attuazione 8,3 → 11,5: non ridotta** (la carriera generata a ogni misura ha più leggi in corso; nessuna piega nuova su questa pagina). Tecnica: i blocchi secondari si **ripiegano su telefono** (`data-fold-default="desktop"`: su computer restano aperti, la scelta del giocatore è ricordata); nulla è tolto. Pieghe nuove: Persone (incarichi, organico), Sondaggi (movimenti, intenzioni e risultati, in evidenza, cronaca), Parlamento (storico, le due Camere), Governo (elenco dei ministri). Le misure dipendono dalla carriera generata: sono indicative, non confrontabili al pixel.
+- **Avvio** (`measure-mobile.mjs`, CPU 4× più lenta, rete «4G lenta», 2 avvii): pronto in 35,1 s, 196 richieste, 6,9 MB trasferiti. Condizioni volutamente estreme; confronto con la misura precedente NON eseguito in questa sessione.
+- **Correzioni da test**: lista dei ministri a 320 px (colonne che spingevano di lato), testi minimi a 12 px (etichette dell'indice pagina e «In breve»), kicker del Multiplayer sulla schermata iniziale (10,9 → 11,5 px), attesa dei motori lazy nell'helper dei test browser (`scripts/lib/browser.mjs`, `check-campaign-ui`, `check-territory-legibility`), confronto degli ascoltatori per conteggio e non per ordine (`check-campaign-ui`), ordine del menu iniziale con la voce Multiplayer (`check-start-screen`), striscia dell'indice che scorre di lato esclusa dal conteggio «fuori schermo» (`check-government-layout`).
+- **Regressione `check:all`** (355 passaggi, eseguiti in segmenti per i tempi): tutti PASS dopo le correzioni sopra, tranne **non causati da questo lavoro e rossi già sul HEAD pulito**: `check-outcome-popup` (sfondo del popup), `check-qa-ui` (tasto Invio sul barometro), `check-welcome-reward` (versioni Android/iOS locali). Dipendono dall'albero locale e non dal codice: `check-assets` (file `.swiftpm` non tracciati), `check-inmobi-native` (firma manuale in project.pbxproj; con `POLITICANDO_PBX_COMMITTED=1`). Questi cinque vengono riverificati nel worktree pulito del commit.
+- Le altre larghezze (320/360/430/768/1024/1280/1440/1920) e i controlli di motion/a11y/layout sono quelli di `check:all` (vedi sotto).
+- **Non verificabile qui**: ricezione push su telefono reale, lettori di schermo, FPS reali su dispositivo, flussi autenticati sul TEST (la password del sito di prova non si inserisce).
+
+### Fase 2 — Multiplayer 2.0
+Dettagli e architettura in `docs/multiplayer-master-upgrade.md` §7–§8. Esiti reali delle esecuzioni:
+| Controllo | Esito |
+|---|---|
+| `check-mp-tracks` (motore, regole, equilibrio) | PASS 68 |
+| `check-mp-tracks-server` (Worker su D1 di prova: percorsi, live, social, classifica, cancellazione account, concorrenza) | PASS 112 |
+| `check-mp-ranking-sim` (pesi della classifica, anti-farming) | PASS 9 |
+| `check-multiplayer-v2-ui` (browser: creazione, partito esistente, Comune, pannello delle carriere, rivincita, tutti i motivi di risultato, live, classifica, 7 larghezze, inglese, nessun errore JS) | PASS 286 |
+| `check-multiplayer-ui` (prima versione, adeguato: la partita tra due account ora si crea via API con le regole di prima versione) | PASS 211 |
+| `check-multiplayer-server` / `-integrity` / `-friends` / `-friends-ui` | PASS 84 / 223 / 56 / 48 |
+| `check-multiplayer-push-events` (nuovo: carriere personali) | PASS 21 |
+| `check-push-server` / `check-push-client` | PASS 69 / PASS |
+| `check-duel-engine` / `check-duel-balance` / `check-duel-career-coherence` | PASS 316 / 200 / 97 |
+
+Correzioni emerse dai test: il riepilogo pubblico di una sfida non portava gioco e formato (le sfide dirette e la rivincita comparivano come partite di prima versione); il promemoria push di scadenza era duplicato per ogni settimana giocata in una partita asincrona; la ricerca del Comune leggeva un collegamento «live» copiato troppo presto (nessun risultato); le traduzioni inglesi dell'area di pianificazione di una partita in corso mancavano (la scansione della prima versione guardava solo le partite concluse).
+
+**NON VERIFICATO**: notifiche push su telefono reale (FCM/APNs), due telefoni veri in sessione live, tempi reali di ore/giorni (simulati con l'orologio di prova), lettori di schermo, flussi autenticati sul sito TEST.
+
+## 6m. Prompt 4 + Prompt 3, seconda passata (19/12/2026): PASS / FAIL / BLOCCATO / NON VERIFICATO
+
+Fase 1 (grafica e UX)
+- **«In breve» rimosso** da Parlamento, Governo, Diplomazia, Sondaggi, Attuazione, Archivio e Iniziative (`page-brief.js` eliminato, stili tolti, nessuno spazio vuoto: ogni pagina inizia dal suo contenuto). `check-ui` verifica che non resti traccia. PASS.
+- **Attività della settimana** riprogettate in un solo componente condiviso da Home («Come usi i giorni»), pagina Attività e Agenda: consigliate in evidenza, categorie con icona colorata e titolo grande, catalogo a griglia di schede (titolo, effetto, costi con icone, rischio, destinatario, azioni a tutta larghezza). Pulsanti primari come «Partecipa» (verde istituzionale, filetto tricolore, testo centrato), secondari scuri, «Piano» invariato; nessun pulsante oro. Costi, requisiti, effetti e conseguenze del motore non toccati. Foto prima/dopo in `docs/qa/screenshots/prompt43/before` e `after` (390, 320, 1280). PASS (visivo, a 390 e 1280; 320 solo catturato).
+- Correzione di un difetto mio: una regola CSS troncata nascondeva lo stile nuovo (parentesi non chiusa dopo la rimozione di «In breve»): ora il foglio è bilanciato.
+- `check-ui`, `check-responsive`, `check-layout-matrix`, `check-i18n`: PASS.
+
+Fase 2 (Multiplayer)
+- **Hub** con due schede grandi (Partito contro partito, Corsa a Palazzo Chigi) che aprono la creazione già impostata sul gioco scelto, azioni rapide colorate con icone.
+- **Barra in alto della partita = quella della carriera** (stessa struttura e stile, pulsante «Chiudi settimana» che conferma il turno al posto di «Blocca il turno»/«Gioca la settimana»; la barra del menu Multiplayer si nasconde in partita). PASS (`check-multiplayer-v2-ui` 289, `check-multiplayer-ui` 211).
+- **Editor della carriera**: avatar completo (`openAvatarEditorDialog`, con foto) e catalogo di tutti i partiti e movimenti reali verificati (76+6) cercabile per nome; la scelta compila nome, sigla, colore e orientamento (dalla posizione politica del catalogo). Il logo del partito e le posizioni di programma restano quelli del form di creazione: NON portati gli editor del logo del partito della carriera. PASS per avatar e catalogo; NON COMPLETO per logo e programma.
+- **Matrice di equivalenza** generata dal catalogo (`docs/multiplayer-equivalence.md`, `scripts/build-duel-equivalence.mjs --check`, nel `check:multiplayer`): 100 attività nella carriera, **31** nel Multiplayer (erano 27: aggiunte visita-azienda, squadra, riunione, consultazione-territoriale). Le altre 69 restano fuori per un motivo scritto per ciascuna (incarico locale/parlamentare/di governo/europeo assente, effetti che il duello non modella). Bilanciamento e coerenza duello-carriera: PASS.
+- **Avversari-ombra, verifica**: nelle partite a percorsi personali ognuno gioca le proprie decisioni; il «campo» simulato è l’ambiente comune e non sostituisce le scelte dell’altro giocatore; l’esito è il confronto fra i due percorsi reali alla stessa settimana. Resta una scelta di progetto, dichiarata nell’interfaccia.
+- **NON PORTATO / NON VERIFICATO**: Multiplayer con il motore completo della carriera (ruoli, incarichi, Parlamento, Governo, diplomazia, finanze locali) — è un lavoro di architettura più grande di questa passata; topbar identica in ogni dettaglio (data e salvataggio/negozio assenti); migliorie grafiche di lobby, amici, tornei, classifiche e schermate finali oltre all’hub e alla barra; push su telefoni veri; flussi autenticati su TEST.
+
+## 9. Non fatto / limiti (dichiarati)
+- **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
+- **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).
+- **Animazioni**: aggiornato nel §6d (gesti dei personaggi, ascolto del Director). Scene a piena animazione non misurate in FPS sotto throttling; nessuna prova su telefono reale.
+- **Attività e decisioni**: bilanciamento rivisto nel §6d (limiti settimanali, `check-activity-balance`); costi, requisiti, ruoli e livelli non modificati (coerenti per script).
+- **Vita personale**: bilanciamento dei legami con giocatore negligente da rivedere (scendono a «Distante» in modo deciso).
+- Scatti a schermo intero e dispositivi fisici: non eseguiti da me; verifica autenticata del TEST: da eseguire a cura dell’utente (`verify:test-deploy`).

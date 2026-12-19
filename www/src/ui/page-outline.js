@@ -1,0 +1,47 @@
+// A long page on a phone or a tablet gets a small index under its title («In questa pagina»: the sections of the page as buttons that jump to them) and a «Torna su» at its end. Nothing is removed
+// or moved: the index is added after the page is drawn, from the headings that are really on the page, and only when the page is long and has at least three sections; folded parts (<details>) and
+// anything inside a dialog are never listed. A page that is short, or one with few sections, is left exactly as it was. On a computer (wider than 1100 px) nothing is added.
+const MAX_CHIPS = 8;
+const MIN_SECTIONS = 3;
+let wired = false;
+export const outlineApplies = () => typeof matchMedia === 'function' && matchMedia('(max-width: 1100px)').matches;
+const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim();
+const shorten = text => (text.length > 26 ? `${text.slice(0, 25).trimEnd()}…` : text);
+
+export function sectionsOf(content) {
+  const visible = el => el.getClientRects().length > 0 && !el.closest('details:not([open]), [hidden], [aria-hidden="true"], dialog, [role="dialog"], .page-outline');
+  const heads = [...content.querySelectorAll('h2, h3')].filter(visible).map(el => ({ el, tag: el.tagName, text: clean(el.textContent) })).filter(item => item.text.length >= 3);
+  const main = heads.filter(item => item.tag === 'H2');
+  const pick = (main.length >= MIN_SECTIONS ? main : heads);
+  const seen = new Set();
+  return pick.filter(item => { if (seen.has(item.text)) return false; seen.add(item.text); return true; }).slice(0, MAX_CHIPS);
+}
+
+export function addPageOutline(root, { minScreens = 1.6 } = {}) {
+  const wrap = root?.querySelector?.('.page-wrap');
+  const content = wrap?.querySelector(':scope > .subpage-content');
+  if (!content || content.querySelector('[data-page-outline]') || !outlineApplies()) return 0;
+  if (content.scrollHeight < (globalThis.innerHeight || 800) * minScreens) return 0;
+  const sections = sectionsOf(content);
+  if (sections.length < MIN_SECTIONS) return 0;
+  const page = wrap.dataset?.page ?? 'pagina';
+  sections.forEach((item, index) => { if (!item.el.id) item.el.id = `po-${page}-${index}`; item.el.setAttribute('tabindex', '-1'); item.el.classList.add('po-target'); });
+  const nav = document.createElement('nav');
+  nav.className = 'page-outline'; nav.dataset.pageOutline = ''; nav.setAttribute('aria-label', 'In questa pagina');
+  nav.innerHTML = `<span class="po-label">In questa pagina</span><div class="po-chips">${sections.map(item => `<button type="button" class="po-chip" data-outline-target="${item.el.id}" title="${clean(item.text).replace(/"/g, '&quot;')}">${shorten(item.text).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</button>`).join('')}</div>`;
+  // under the page's own tabs when they are the first thing of the page (a strip that is a direct child), otherwise first
+  const strip = content.querySelector(':scope > .gov-nav, :scope > .section-tabs, :scope > .sx-tabs');
+  if (strip) strip.after(nav); else content.prepend(nav);
+  const top = document.createElement('p');
+  top.className = 'page-outline-top'; top.innerHTML = '<button type="button" class="ghost-button" data-outline-top>Torna su</button>';
+  content.append(top);
+  if (!wired) {
+    wired = true;
+    root.addEventListener('click', event => {
+      const chip = event.target.closest?.('[data-outline-target]');
+      if (chip) { const target = root.querySelector(`#${CSS.escape(chip.dataset.outlineTarget)}`); if (target) { target.scrollIntoView({ block: 'start', behavior: 'auto' }); target.focus({ preventScroll: true }); } return; }
+      if (event.target.closest?.('[data-outline-top]')) { globalThis.scrollTo?.({ top: 0, behavior: 'auto' }); root.querySelector('.page-wrap h1')?.focus?.({ preventScroll: true }); }
+    });
+  }
+  return sections.length;
+}

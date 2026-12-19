@@ -26,7 +26,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   await click('[data-promise-form] button[type="submit"]'); await pause(500);
   assert.equal(await S('return store.programView().promises.length;'), 1, 'La promessa è nello store.');
   t = await evaluate('document.querySelector(".program-page").innerText');
-  assert.match(t, /Scuola/); assert.match(t, /Non avviata/); assert.match(t, /Intervento/); assert.match(t, /Obiettivo/); assert.match(t, /Costo ~/);
+  assert.match(t, /Scuola/); assert.match(t, /Non avviata/); assert.match(t, /che cosa hai promesso/i); assert.match(t, /risultato atteso/i); assert.match(t, /Costo stimato ~/); assert.match(t, /avanzamento effettivo/i); assert.match(t, /evidenza/i); assert.match(t, /ostacoli/i);
   // the same again: refused, still one
   await setSelect('[data-promise-form] [name="area"]', 'scuola');
   await click('[data-promise-form] button[type="submit"]'); await pause(400);

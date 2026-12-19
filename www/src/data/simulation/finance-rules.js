@@ -66,7 +66,19 @@ export const BUDGET_LINES = Object.freeze([
   { id: 'logistica', label: 'Mezzi e logistica', icon: 'pin', category: 'territorio', ramp: 4, levels: [
     { cost: 0, label: 'Si arrangia chi può', effect: 'Nessun mezzo organizzato.' },
     { cost: 80, label: 'Mezzi in comodato', effect: 'Più presenza sul territorio con meno spese per le attività: volontari +1 nelle campagne.', weekly: { volunteers: 1, stats: { popularity: 0.15 } } },
-    { cost: 210, label: 'Mezzi propri e logistica', effect: 'Eventi e mobilitazione senza intoppi: popolarità +0,3, volontari +3 e organizzazione +2 nelle campagne.', weekly: { volunteers: 3, organization: 2, stats: { popularity: 0.3 }, risk: { chance: 0.008, label: 'Un guasto ai mezzi blocca un evento', cost: 350 } } }] }
+    { cost: 210, label: 'Mezzi propri e logistica', effect: 'Eventi e mobilitazione senza intoppi: popolarità +0,3, volontari +3 e organizzazione +2 nelle campagne.', weekly: { volunteers: 3, organization: 2, stats: { popularity: 0.3 }, risk: { chance: 0.008, label: 'Un guasto ai mezzi blocca un evento', cost: 350 } } }] },
+  { id: 'eventi', label: 'Eventi ricorrenti sul territorio', icon: 'megaphone', category: 'eventi', ramp: 6, levels: [
+    { cost: 0, label: 'Nessun calendario', effect: 'Solo gli eventi che scegli tu.' },
+    { cost: 200, label: 'Un appuntamento al mese', effect: 'Un incontro pubblico fisso: popolarità +0,25 e notorietà +0,2 a settimana.', weekly: { stats: { popularity: 0.25, notoriety: 0.2 } } },
+    { cost: 480, label: 'Calendario fitto', effect: 'Più incontri ogni mese: popolarità +0,5, notorietà +0,4 e volontari +1; ogni tanto un evento va male.', weekly: { volunteers: 1, stats: { popularity: 0.5, notoriety: 0.4 }, risk: { chance: 0.01, label: 'Un evento va male e costa più del previsto', cost: 250, stats: { popularity: -0.3 } } } }] },
+  { id: 'consulenze', label: 'Consulenze legali e contabili', icon: 'scales', category: 'relazioni', ramp: 4, levels: [
+    { cost: 0, label: 'Fai da te', effect: 'Nessun supporto professionale: i conti e i contratti li controlli tu.' },
+    { cost: 120, label: 'Consulente a chiamata', effect: 'Conti in ordine e contratti letti da un professionista: reputazione +0,08 a settimana.', weekly: { stats: { reputation: 0.08 } } },
+    { cost: 300, label: 'Studio di fiducia', effect: 'Un legale e un commercialista seguono tutto: reputazione +0,15 e sostegno nel partito +0,05 a settimana.', weekly: { party: 0.05, stats: { reputation: 0.15 } } }] },
+  { id: 'volontari', label: 'Coordinamento e rimborsi dei volontari', icon: 'users', category: 'territorio', ramp: 6, levels: [
+    { cost: 0, label: 'Spontaneo', effect: 'I volontari vengono quando possono.' },
+    { cost: 100, label: 'Rimborsi e un referente', effect: 'Un referente e il rimborso delle spese vive: volontari +1 a settimana.', weekly: { volunteers: 1 } },
+    { cost: 260, label: 'Coordinamento stabile', effect: 'Turni, formazione e riconoscimenti: volontari +3 e organizzazione +1 a settimana.', weekly: { volunteers: 3, organization: 1 } }] },
 ]);
 
 // Investments: some become lasting assets that cost to keep (upkeep), return something every week, lose value (decay) and
@@ -81,7 +93,14 @@ export const INVESTMENTS = Object.freeze([
   { id: 'scouting', label: 'Scouting e formazione dei candidati', icon: 'ballot', cost: 2600, value: 0, upkeep: 25, weeks: 52, weekly: { selection: 0.35, party: 0.15, organization: 1 }, effect: 'Candidati preparati e liste più forti: peso nelle candidature +0,35 e +1 organizzazione nelle campagne per un anno; 25 € a settimana.' },
   { id: 'media-locali', label: 'Presenza sui media locali (un anno)', icon: 'megaphone', cost: 2200, value: 0, upkeep: 30, weeks: 52, weekly: { relations: { media: 0.3 }, stats: { popularity: 0.2, notoriety: 0.1 } }, effect: 'Rubrica fissa, radio e testate del territorio: redazioni +0,3, popolarità +0,2 e notorietà +0,1 a settimana per un anno; 30 € a settimana.' },
   { id: 'sondaggio', label: 'Sondaggio riservato sul territorio', icon: 'chart', cost: 1500, value: 0, repeatable: true, effect: 'Sai dove concentrarti: preparazione elettorale +8 e capitale politico +2.' },
-  { id: 'ufficio-stampa', label: 'Ufficio stampa esterno (un anno)', icon: 'news', cost: 3200, value: 0, weeks: 52, effect: 'Per 52 settimane i rischi delle attività sui media si dimezzano e le redazioni +0,5 a settimana.' }
+  { id: 'ufficio-stampa', label: 'Ufficio stampa esterno (un anno)', icon: 'news', cost: 3200, value: 0, weeks: 52, effect: 'Per 52 settimane i rischi delle attività sui media si dimezzano e le redazioni +0,5 a settimana.' },
+  { id: 'sede-secondaria', label: 'Seconda sede sul territorio', icon: 'town', group: 'struttura', cost: 4800, value: 3200, upkeep: 70, decay: 0.004, requires: 'sede-propria', weekly: { prep: 0.8, party: 0.15, volunteers: 1 }, effect: 'Un secondo presidio in un’altra zona: preparazione +0,8, sostegno nel partito +0,15 e un volontario in più a settimana.' },
+  { id: 'sala-conferenze', label: 'Sala per conferenze e incontri', icon: 'megaphone', group: 'struttura', cost: 3600, value: 2800, upkeep: 45, decay: 0.005, requires: 'sede-propria', weekly: { prep: 0.5, donations: 40 }, effect: 'Si possono ospitare incontri a pagamento e corsi: preparazione +0,5 e circa 40 € a settimana di offerte.' },
+  { id: 'attrezzature-eventi', label: 'Attrezzature per eventi (palco, audio, gazebo)', icon: 'pin', group: 'strumenti', cost: 1800, value: 900, upkeep: 12, decay: 0.01, weekly: { volunteers: 1, stats: { popularity: 0.1 } }, risk: { chance: 0.006, label: 'Un guasto alle attrezzature blocca un evento', cost: 300 }, effect: 'Eventi più curati con meno affitti: un volontario in più e popolarità +0,1 a settimana.' },
+  { id: 'studio-video', label: 'Studio per video e podcast', icon: 'mic', group: 'strumenti', cost: 2400, value: 1400, upkeep: 25, decay: 0.008, requires: 'piattaforma', weekly: { stats: { notoriety: 0.25 } }, effect: 'Contenuti tuoi, senza dipendere dai media: notorietà +0,25 a settimana. Serve la piattaforma per i contatti.' },
+  { id: 'gestionale-tesseramento', label: 'Gestionale per tesseramento e rinnovi', icon: 'ballot', group: 'strumenti', cost: 1400, value: 600, upkeep: 12, decay: 0.006, requires: 'piattaforma', weekly: { donations: 30, recruit: 0.0006 }, effect: 'Quote e rinnovi sempre sotto controllo: circa 30 € a settimana in più e qualche iscritto in più.' },
+  { id: 'responsabile-organizzazione', label: 'Responsabile dell’organizzazione (un anno)', icon: 'users', group: 'personale', cost: 3000, value: 0, upkeep: 55, weeks: 52, weekly: { organization: 1.5, party: 0.15, volunteers: 1 }, effect: 'Una persona che tiene insieme sezioni, volontari e calendario: organizzazione +1,5, volontari +1 e sostegno nel partito +0,15 a settimana per un anno.' },
+  { id: 'consulente-fiscale', label: 'Consulente fiscale e legale (un anno)', icon: 'scales', group: 'organizzazione', cost: 1600, value: 0, upkeep: 20, weeks: 52, weekly: { stats: { reputation: 0.05 } }, effect: 'Conti trasparenti e meno rischi di contestazioni: reputazione +0,05 a settimana per un anno.' }
 ]);
 // A reserve is not spent: it absorbs the unexpected, so that a bad week does not become a debt.
 export const RESERVE = Object.freeze({ min: 200, deposits: [500, 1000, 2500], cap: 12000 });
@@ -90,7 +109,10 @@ export const FINANCE_SHOCKS = Object.freeze([
   { id: 'spese-legali', label: 'Spese legali', chance: 0.007, risky: ({ game }) => (game.flags?.opaqueFunding ? 0.02 : 0) + ((game.memory ?? []).slice(0, 12).some(item => item.kind === 'scandalo') ? 0.006 : 0), cost: [250, 900], effects: { stats: { reputation: -0.4 } }, text: 'Una causa e le spese del legale: si paga anche quando si ha ragione.' },
   { id: 'imprevisto-personale', label: 'Imprevisto personale', chance: 0.006, cost: [150, 600], effects: {}, text: 'Una spesa urgente fuori dalla politica: capita.' },
   { id: 'donatore-ritira', label: 'Un sostenitore ritira il contributo', chance: 0.005, when: ({ game }) => (game.finance?.budget?.raccolta ?? 0) > 0, cost: [120, 450], effects: { stats: { notoriety: -0.2 } }, text: 'Un donatore importante si sfila: l’entrata prevista non arriva.' },
-  { id: 'danno-sede', label: 'Danni alla sede', chance: 0.005, when: ({ game }) => (game.finance?.budget?.sede ?? 0) > 0, cost: [200, 800], effects: {}, text: 'Un danno alla sede: riparazioni e qualche giorno di lavoro perso.' }
+  { id: 'danno-sede', label: 'Danni alla sede', chance: 0.005, when: ({ game }) => (game.finance?.budget?.sede ?? 0) > 0, cost: [200, 800], effects: {}, text: 'Un danno alla sede: riparazioni e qualche giorno di lavoro perso.' },
+  { id: 'guasto-attrezzature', label: 'Guasto alle attrezzature', chance: 0.005, when: ({ game }) => (game.finance?.assets ?? []).some(asset => ['attrezzature-eventi', 'mezzi', 'studio-video'].includes(asset.id)), cost: [150, 600], effects: {}, text: 'Un guasto a un mezzo o a un’attrezzatura: riparazione urgente.' },
+  { id: 'ritardo-rimborsi', label: 'Ritardo nei rimborsi del partito', chance: 0.004, when: ({ game }) => Boolean(game.party?.org), cost: [100, 350], effects: { stats: { reputation: -0.1 } }, text: 'Un rimborso arriva in ritardo e anticipi tu le spese: capita.' },
+  { id: 'adeguamento-normativo', label: 'Adeguamento a una nuova norma', chance: 0.004, cost: [200, 700], effects: {}, text: 'Una nuova norma su dati, trasparenza o sicurezza costringe a una spesa straordinaria.' }
 ]);
 // A role costs: the higher the office, the more it takes to represent it (guests, staff, security).
 export const ROLE_COST_SHARE = 0.2;
@@ -160,6 +182,64 @@ export const TREASURY_OPERATIONS = Object.freeze([
   { id: 'consulenza-professionale', label: 'Lavoro professionale (consulenze, incarichi)', icon: 'wallet', category: 'professione', cost: { ap: 1, funds: 100 }, weeks: 1, requiresParty: false, maxIndemnity: 450,
     detail: 'Nelle prime fasi della carriera il lavoro di prima porta ancora un reddito: un giorno di lavoro, un compenso che cambia da una settimana all’altra e non è garantito. Con l’indennità di un incarico alto non è più compatibile.',
     outcomes: [{ chance: 0.25, label: 'Settimana scarica', tone: 'warn', income: [60, 180] }, { chance: 0.6, label: 'Incarico regolare', tone: 'good', income: [220, 480] }, { chance: 0.15, label: 'Incarico ben pagato', tone: 'good', income: [520, 820] }],
-    effects: { stats: {} }, risk: null }
+    effects: { stats: {} }, risk: null },
+  // ---- more activities of the politician and of the party: each one has a cost, a time, requirements, a chance, an economic and a political result (some outcomes move the standing, not the money), and risks ----
+  { id: 'rinnovo-tessere', label: 'Campagna di rinnovo delle iscrizioni', icon: 'users', group: 'tesseramento', category: 'partito', cost: { ap: 1, funds: 150 }, weeks: 3, requiresParty: true,
+    detail: 'Telefonate, promemoria e un incontro con gli iscritti: chi rinnova versa la quota, una parte lascia. Il risultato dipende da quanto il partito è vivo.',
+    outcomes: [{ chance: 0.25, label: 'Molti non rinnovano', tone: 'warn', income: [80, 250] }, { chance: 0.5, label: 'Rinnovi nella media', tone: 'good', income: [350, 800] }, { chance: 0.25, label: 'Rinnovi oltre le attese', tone: 'good', income: [850, 1500], stats: { notoriety: 0.1 } }],
+    effects: { party: 0.15 }, risk: null },
+  { id: 'gazebo-territorio', label: 'Gazebo e assemblee sul territorio', icon: 'pin', group: 'territorio', category: 'eventi', cost: { ap: 2, funds: 280 }, weeks: 3, requiresParty: false,
+    detail: 'Due fine settimana tra le piazze con banchetti, raccolta di firme e ascolto: poche entrate, soprattutto popolarità e notorietà locale.',
+    outcomes: [{ chance: 0.25, label: 'Poche persone', tone: 'warn', income: [40, 160] }, { chance: 0.5, label: 'Buona partecipazione', tone: 'good', income: [200, 600], stats: { popularity: 0.4 } }, { chance: 0.25, label: 'Piazze piene', tone: 'good', income: [500, 900], stats: { popularity: 0.9, notoriety: 0.4 } }],
+    effects: { stats: { notoriety: 0.3 } }, risk: { chance: 0.08, label: 'Maltempo e permessi in ritardo: costi in più', cost: 120, stats: {} } },
+  { id: 'incontro-sostenitori', label: 'Incontro con i sostenitori', icon: 'users', group: 'sostenitori', category: 'eventi', cost: { ap: 1, funds: 120 }, weeks: 2, requiresParty: false, requires: { notoriety: 15 },
+    detail: 'Un incontro riservato a chi ti sostiene: si presentano i risultati, si chiede una mano. Le offerte dipendono da quanto sei conosciuto e da come hai lavorato.',
+    outcomes: [{ chance: 0.25, label: 'Serata tiepida', tone: 'warn', income: [60, 220] }, { chance: 0.5, label: 'Buone offerte', tone: 'good', income: [300, 800] }, { chance: 0.25, label: 'Sostenitori generosi', tone: 'good', income: [800, 1500], stats: { reputation: 0.2 } }],
+    effects: { stats: { reputation: 0.1 } }, scale: 'notoriety', risk: null },
+  { id: 'colazione-imprese', label: 'Colazione con le imprese del territorio', icon: 'wallet', group: 'sostenitori', category: 'eventi', cost: { ap: 1, funds: 200 }, weeks: 3, requiresParty: false, requires: { notoriety: 25 },
+    detail: 'Un incontro con imprenditori e associazioni di categoria: possibili contributi, ma l’opinione pubblica guarda ai legami che nascono.',
+    outcomes: [{ chance: 0.3, label: 'Nessun impegno concreto', tone: 'warn', income: [0, 200] }, { chance: 0.5, label: 'Contributi ragionevoli', tone: 'good', income: [450, 1100] }, { chance: 0.2, label: 'Appoggio importante', tone: 'good', income: [1200, 2400], stats: { notoriety: 0.3 } }],
+    effects: { stats: {} }, scale: 'notoriety', risk: { chance: 0.1, label: 'Si parla di conflitto di interessi', stats: { reputation: -0.6 } } },
+  { id: 'campagna-social', label: 'Campagna di comunicazione sui social', icon: 'megaphone', group: 'comunicazione', category: 'comunicazione', cost: { ap: 1, funds: 450 }, weeks: 4, requiresParty: false,
+    detail: 'Una campagna a pagamento con video e messaggi mirati: non rende in denaro, serve a farsi conoscere. L’effetto varia molto da una campagna all’altra.',
+    outcomes: [{ chance: 0.3, label: 'Messaggio che non decolla', tone: 'warn', income: [0, 0], stats: { notoriety: 0.2 } }, { chance: 0.5, label: 'Buona diffusione', tone: 'good', income: [0, 120], stats: { notoriety: 1, popularity: 0.3 } }, { chance: 0.2, label: 'Campagna virale', tone: 'good', income: [60, 300], stats: { notoriety: 2, popularity: 0.6 } }],
+    effects: { stats: {} }, risk: { chance: 0.06, label: 'Una polemica sul tono della campagna', stats: { reputation: -0.5 } } },
+  { id: 'video-podcast', label: 'Serie di video e podcast', icon: 'mic', group: 'comunicazione', category: 'comunicazione', cost: { ap: 2, funds: 600 }, weeks: 6, requiresParty: false, scale: 'notoriety',
+    detail: 'Una serie di puntate sul territorio: costa tempo e denaro, costruisce un pubblico stabile; qualche inserzionista locale e qualche offerta.',
+    outcomes: [{ chance: 0.3, label: 'Pubblico ristretto', tone: 'warn', income: [0, 150], stats: { notoriety: 0.2 } }, { chance: 0.5, label: 'Un pubblico fedele', tone: 'good', income: [250, 800], stats: { notoriety: 0.8, reputation: 0.2 } }, { chance: 0.2, label: 'Serie molto seguita', tone: 'good', income: [900, 1900], stats: { notoriety: 1.6, reputation: 0.3 } }],
+    effects: { stats: {} }, risk: { chance: 0.05, label: 'Una frase estrapolata dal contesto', stats: { reputation: -0.5 } } },
+  { id: 'newsletter-donatori', label: 'Newsletter ai sostenitori con appello', icon: 'news', group: 'comunicazione', category: 'comunicazione', cost: { ap: 1, funds: 90 }, weeks: 2, requiresParty: false, scale: 'notoriety', requires: { asset: 'piattaforma' },
+    detail: 'Un messaggio ben scritto a chi ti segue, con un appello a sostenere un’iniziativa. Serve la piattaforma per i contatti.',
+    outcomes: [{ chance: 0.3, label: 'Risposta debole', tone: 'warn', income: [30, 150] }, { chance: 0.5, label: 'Risposta discreta', tone: 'good', income: [200, 500] }, { chance: 0.2, label: 'Risposta ottima', tone: 'good', income: [550, 1100] }],
+    effects: { stats: { notoriety: 0.1 } }, risk: null },
+  { id: 'opuscolo-territorio', label: 'Opuscolo sul territorio', icon: 'book', group: 'editoria', category: 'comunicazione', cost: { ap: 1, funds: 220 }, weeks: 3, requiresParty: false,
+    detail: 'Un fascicolo che spiega i problemi del territorio e le proposte: distribuito a mano, poco venduto, molto letto da chi conta.',
+    outcomes: [{ chance: 0.3, label: 'Poche copie lette', tone: 'warn', income: [0, 150] }, { chance: 0.5, label: 'Discreta diffusione', tone: 'good', income: [150, 450], stats: { reputation: 0.2 } }, { chance: 0.2, label: 'Citato dai giornali', tone: 'good', income: [500, 900], stats: { reputation: 0.4, notoriety: 0.5 } }],
+    effects: { stats: { notoriety: 0.2 } }, risk: null },
+  { id: 'corso-amministrazione', label: 'Corso a pagamento sull’amministrazione locale', icon: 'book', group: 'editoria', category: 'eventi', cost: { ap: 2, funds: 300 }, weeks: 4, requiresParty: false, requires: { notoriety: 30 },
+    detail: 'Una serie di lezioni per amministratori e cittadini: un compenso se hai credibilità, reputazione se funziona; non è garantito.',
+    outcomes: [{ chance: 0.3, label: 'Poche iscrizioni', tone: 'warn', income: [100, 350] }, { chance: 0.5, label: 'Corso pieno', tone: 'good', income: [600, 1300], stats: { reputation: 0.3 } }, { chance: 0.2, label: 'Lista d’attesa', tone: 'good', income: [1400, 2400], stats: { reputation: 0.5, notoriety: 0.4 } }],
+    effects: { stats: {} }, scale: 'notoriety', risk: null },
+  { id: 'festa-quartiere', label: 'Festa di quartiere', icon: 'megaphone', group: 'territorio', category: 'eventi', cost: { ap: 2, funds: 450 }, weeks: 3, requiresParty: false,
+    detail: 'Musica, cibo e giochi per le famiglie: un’iniziativa sul territorio che costa e rende in simpatia, con qualche incasso dagli stand.',
+    outcomes: [{ chance: 0.25, label: 'Pochi presenti', tone: 'warn', income: [100, 350] }, { chance: 0.5, label: 'Quartiere in festa', tone: 'good', income: [500, 1000], stats: { popularity: 0.5 } }, { chance: 0.25, label: 'Festa memorabile', tone: 'good', income: [1100, 1900], stats: { popularity: 1, notoriety: 0.4 } }],
+    effects: { stats: {} }, risk: { chance: 0.1, label: 'Maltempo e costi di sicurezza in più', cost: 200, stats: {} } },
+  { id: 'sponsor-locale', label: 'Sponsorizzazione di un evento da imprese locali', icon: 'wallet', group: 'contributi', category: 'eventi', cost: { ap: 1, funds: 100 }, weeks: 4, requiresParty: false, requires: { notoriety: 35 },
+    detail: 'Alcune aziende del territorio finanziano un tuo evento in cambio di visibilità: condizioni da rispettare e un occhio dell’opinione pubblica.',
+    outcomes: [{ chance: 0.3, label: 'Una sola azienda aderisce', tone: 'warn', income: [200, 600] }, { chance: 0.5, label: 'Sponsor adeguati', tone: 'good', income: [800, 1800] }, { chance: 0.2, label: 'Sponsorizzazione ricca', tone: 'good', income: [2000, 3500] }],
+    effects: { stats: { notoriety: 0.3 } }, scale: 'notoriety', risk: { chance: 0.12, label: 'Si parla dei legami con gli sponsor', stats: { reputation: -0.8 } } },
+  { id: 'contributo-civico', label: 'Contributo per iniziative civiche (simulato)', icon: 'ballot', group: 'contributi', category: 'eventi', cost: { ap: 2, funds: 350 }, weeks: 8, requiresParty: false, requires: { notoriety: 20 },
+    detail: 'Un bando pubblico simulato per un progetto civico: serve un progetto scritto bene (costa subito), l’esito arriva dopo due mesi, il contributo copre solo una parte e va rendicontato.',
+    outcomes: [{ chance: 0.35, label: 'Domanda respinta', tone: 'warn', income: [0, 0] }, { chance: 0.4, label: 'Contributo parziale', tone: 'good', income: [1200, 2200], stats: { reputation: 0.2 } }, { chance: 0.25, label: 'Contributo pieno', tone: 'good', income: [2800, 4500], stats: { reputation: 0.4, notoriety: 0.3 } }],
+    effects: { stats: {} }, risk: { chance: 0.2, label: 'Rendicontazione onerosa: costi amministrativi in più', cost: 400, stats: {} } },
+  { id: 'contributo-sede', label: 'Contributo per la sede (simulato)', icon: 'town', group: 'contributi', category: 'sede', cost: { ap: 1, funds: 200 }, weeks: 6, requiresParty: false, requires: { asset: 'sede-propria' },
+    detail: 'Un contributo per adeguare e aprire la sede alla cittadinanza: possibile solo se la sede è tua; condizioni rigide e esito incerto.',
+    outcomes: [{ chance: 0.4, label: 'Domanda respinta', tone: 'warn', income: [0, 0] }, { chance: 0.4, label: 'Contributo parziale', tone: 'good', income: [600, 1200] }, { chance: 0.2, label: 'Contributo pieno', tone: 'good', income: [1400, 2600], stats: { reputation: 0.2 } }],
+    effects: { stats: {} }, risk: { chance: 0.15, label: 'Controlli e documenti: costi in più', cost: 250, stats: {} } },
 ]);
-export const TREASURY_OPERATIONS_KEPT = 24;
+export const TREASURY_OPERATIONS_KEPT = 40;
+// The families of the activities (the screen colours and orders them by it): the old ones have their own, the new ones carry it.
+export const OPERATION_GROUPS = Object.freeze({ tesseramento: 'Tesseramento e rinnovi', territorio: 'Eventi e iniziative sul territorio', sostenitori: 'Sostenitori e raccolte fondi', editoria: 'Pubblicazioni, conferenze e formazione', comunicazione: 'Comunicazione e iniziative digitali', contributi: 'Contributi e finanziamenti (simulati)', lavoro: 'Lavoro e compensi' });
+export const OPERATION_GROUP_OF = Object.freeze({ 'cena-raccolta': 'sostenitori', 'campagna-adesioni': 'tesseramento', 'evento-partito': 'territorio', 'raccolta-online': 'comunicazione', crowdfunding: 'comunicazione', 'presentazione-libro': 'editoria', 'conferenza-retribuita': 'editoria', 'collaborazione-editoriale': 'editoria', 'consulenza-professionale': 'lavoro' });
+export const INVESTMENT_GROUP_OF = Object.freeze({ piattaforma: 'strumenti', 'piattaforma-pro': 'strumenti', 'sede-propria': 'struttura', 'sede-ampliata': 'struttura', mezzi: 'strumenti', 'archivio-dati': 'organizzazione', scouting: 'organizzazione', 'media-locali': 'strumenti', sondaggio: 'organizzazione', 'ufficio-stampa': 'personale' });
+export const INVESTMENT_GROUPS = Object.freeze({ struttura: 'Sedi e strutture', strumenti: 'Strumenti e tecnologie', personale: 'Personale', organizzazione: 'Organizzazione e consulenze', altro: 'Altri investimenti' });

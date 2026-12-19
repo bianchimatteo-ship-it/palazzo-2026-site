@@ -36,7 +36,8 @@ const NEW = ['tour-regione', 'comizio-piazza', 'incontro-amministratori', 'selez
     const where = activity.id;
     assert.ok(activity.category in ACTIVITY_CATEGORIES, `${where}: categoria ${activity.category}.`);
     assert.ok(activity.label?.length >= 8 && activity.detail?.length >= 30, `${where}: titolo e descrizione.`);
-    assert.ok(Number(activity.cost?.ap) >= 1 || Number(activity.cost?.funds) > 0 || Number(activity.cost?.capital) > 0, `${where}: costa qualcosa (giorni, fondi o capitale).`);
+    // costs and balance: a light activity may be free, but only once a week (the limit is the price); every other activity costs days, funds or capital
+    assert.ok(Number(activity.cost?.ap) >= 1 || Number(activity.cost?.funds) > 0 || Number(activity.cost?.capital) > 0 || (activity.meta?.light && Number(activity.weekly) === 1), `${where}: costa qualcosa (giorni, fondi o capitale) o è leggera e gratuita una volta a settimana.`);
     assert.ok(Object.values(activity.cost).every(value => Number.isFinite(value) && value >= 0), `${where}: costi validi.`);
     checkEffects(activity.effects, where); checkEffects(activity.risk?.effects, `${where} (rischio)`);
     if (activity.risk) assert.ok(activity.risk.chance > 0 && activity.risk.chance < 1 && activity.risk.label, `${where}: rischio con probabilità e testo.`);
@@ -52,7 +53,7 @@ const NEW = ['tour-regione', 'comizio-piazza', 'incontro-amministratori', 'selez
     const activity = WEEKLY_ACTIVITIES.find(item => item.id === id);
     assert.ok(activity, `${id} è nel catalogo.`);
     assert.equal(activity.weekly, 1, `${id}: una volta a settimana.`);
-    assert.ok(activity.cost.ap >= 1, `${id}: costa almeno un giorno.`);
+    assert.ok(activity.cost.ap >= 1 || activity.meta?.light, `${id}: costa almeno un giorno, o è leggera (gratuita una volta a settimana).`);
     assert.ok(Object.keys(activity.effects ?? {}).length >= 2, `${id}: effetti reali.`);
     assert.ok(id === 'corso-politiche' || activity.risk || activity.later || activity.scene, `${id}: può andare male o ha un seguito.`);
     assert.ok(id === 'corso-politiche' || id === 'audizione-commissione' || activity.requires, `${id}: ha un requisito di ruolo, partito, luogo o calendario.`);
