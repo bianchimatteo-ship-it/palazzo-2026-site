@@ -67,6 +67,15 @@ try {
     await click('[data-mp-set="game"][data-value="partito"]'); await click('[data-mp-set="opponent"][data-value="human"]').catch(() => {});
     await click('.mp-advanced > summary'); await pause(200); await click('[data-mp-set="opponent"][data-value="human"]'); await pause(300);
     await click('[data-mp-step="1"]'); await pause(300);
+    // the editors of the career: the complete avatar editor (and the photo one) and the whole catalog of real parties
+    ok(await evaluate(`!!document.querySelector('[data-mp-avatar-edit]') && !!document.querySelector('[data-mp-avatar-photo]')`), 'avatar: i pulsanti dell’editor completo e della fotografia ci sono');
+    await click('[data-mp-avatar-edit]'); await waitFor(() => evaluate(`!!document.querySelector('.avatar-dialog [data-avatar-dialog-save]')`), 15000);
+    ok(await evaluate(`document.querySelectorAll('.avatar-dialog .avatar-dialog-body *').length > 40`), 'avatar: si apre l’editor completo della carriera');
+    await click('[data-avatar-dialog-close]'); await pause(300);
+    await click('[data-mp-set="partyMode"][data-value="catalog"]'); await pause(300);
+    await set('[data-mp-cat-q]', 'partito'); await waitFor(() => evaluate(`document.querySelectorAll('[data-mp-cat-pick]').length > 0`), 20000);
+    const picked = await evaluate(`(() => { const b = document.querySelector('[data-mp-cat-pick]'); const name = b.closest('li').querySelector('strong').innerText; b.click(); return name; })()`); await pause(400);
+    ok(await evaluate(`(document.querySelector('[data-mp-field="party.name"]')?.value ?? '') === ${JSON.stringify(picked)}`), 'catalogo: scegliere un partito reale ne compila nome, sigla e colore');
     await click('[data-mp-set="partyMode"][data-value="existing"]'); await pause(300);
     const baseline = await evaluate(`import('/src/ui/multiplayer-page.js?v=${version}').then(m => m.__mpState.rules.v2.baseline[0].id)`);
     await set('[data-mp-field="existing"]', baseline); await pause(300);
@@ -86,7 +95,7 @@ try {
     await waitFor(() => text().then(t => /conferma le regole/.test(t)), 20000);
     ok(/Partito contro partito/.test(await text()) && /scadenza della partita/i.test(await text()), 'regole: gioco, formato e scadenza reale');
     await click('[data-mp-start]'); await pause(1000); await call('marco', 'POST', `/matches/${joined.id}/confirm-start`, {});
-    await waitFor(() => text().then(t => /Gioca la settimana/.test(t)), 25000).catch(async e => { console.error('PARTITA:', (await text()).slice(0, 700), JSON.stringify(errors).slice(0, 300)); throw e; });
+    await waitFor(() => text().then(t => /Chiudi settimana/.test(t)), 25000).catch(async e => { console.error('PARTITA:', (await text()).slice(0, 700), JSON.stringify(errors).slice(0, 300)); throw e; });
     ok(await evaluate(`!!document.querySelector('.mp-race') && document.querySelectorAll('.mp-track').length === 2`), 'partita: pannello delle due carriere');
     ok(!/Blocca il turno/.test(await text()), 'asincrona: nessun «Blocca il turno», si gioca la settimana');
     ok(await evaluate(`!document.querySelector('.mp-lead')`), 'asincrona: nessuna barra «in vantaggio» fra partiti che non giocano la stessa partita');

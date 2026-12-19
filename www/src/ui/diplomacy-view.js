@@ -1,12 +1,11 @@
 // Diplomacy and the European Union (diplomacy-engine.js): the standing in the Union, the summit that asks for a line, the crises that wait for an answer, the negotiation at the table, the treaties
 // (the President ratifies them), and the countries with their relations as a history of trust and tension. Every button calls the store (diplomacyAction): nothing is decorative.
-import { BLOC_LABELS, CRISIS_ANSWERS, CRISIS_KINDS, STANCES, SUMMIT_STANCES, TREATY_TYPES, COUNTRIES, DIPLOMACY_RULES, diplomacyView } from '../core/diplomacy-engine.js?v=20261218-2';
-import { badge, card, empty, esc, kpi, kpiStrip } from './sections-kit.js?v=20261218-2';
-import { glyph } from './visuals.js?v=20261218-2';
-import { flag } from './flags.js?v=20261218-2';
-import { EU_RULES, INFRINGEMENT_STAGES, euView } from '../core/eu-engine.js?v=20261218-2';
-import { formAllows, formOf, regimeRoleCaps, regimeRoleOf } from '../core/game-modes.js?v=20261218-2';
-import { renderPageBrief } from './page-brief.js?v=20261218-2';
+import { BLOC_LABELS, CRISIS_ANSWERS, CRISIS_KINDS, STANCES, SUMMIT_STANCES, TREATY_TYPES, COUNTRIES, DIPLOMACY_RULES, diplomacyView } from '../core/diplomacy-engine.js?v=20261219-2';
+import { badge, card, empty, esc, kpi, kpiStrip } from './sections-kit.js?v=20261219-2';
+import { glyph } from './visuals.js?v=20261219-2';
+import { flag } from './flags.js?v=20261219-2';
+import { EU_RULES, INFRINGEMENT_STAGES, euView } from '../core/eu-engine.js?v=20261219-2';
+import { formAllows, formOf, regimeRoleCaps, regimeRoleOf } from '../core/game-modes.js?v=20261219-2';
 
 const meter = (value, tone = '') => `<b class="dp-meter ${tone}" role="img" aria-label="${esc(String(Math.round(value ?? 0)))}"><i style="width:${Math.max(0, Math.min(100, Number(value) || 0))}%"></i></b>`;
 const act = (kind, args, label, tone = 'ghost-button') => `<button type="button" class="${tone}" data-diplomacy-kind="${esc(kind)}" data-diplomacy-args="${esc(args.join('|'))}">${esc(label)}</button>`;
@@ -60,7 +59,7 @@ function euSection(state) {
 }
 export function renderDiplomacy(state) {
   const body = renderDiplomacyBody(state);
-  return state.game ? renderPageBrief('diplomazia', state, diplomacyView(state.diplomacy)) + body : body;
+  return body;
 }
 function renderDiplomacyBody(state) {
   if (!state.game) return empty('Crea prima un politico per seguire la politica estera.', '<button class="primary-button" data-action="new-career">Crea il politico</button>');

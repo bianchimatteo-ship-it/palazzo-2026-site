@@ -1,11 +1,11 @@
 // In-game archive of the real data: every tab reads the verified snapshot and never the simulation.
-import { realDatabase } from '../data/repositories/real-data.js?v=20261218-2';
-import { renderPartyArchive } from './party-archive.js?v=20261218-2';
-import { renderPoliticianArchive } from './politician-archive.js?v=20261218-2';
-import { renderRealLaws } from './real-laws.js?v=20261218-2';
-import { glyph, personMark } from './visuals.js?v=20261218-2';
-import { PARTY_LINK_COLLECTIONS, politicianAffiliation } from '../data/repositories/party-links.js?v=20261218-2';
-import { esc } from './charts.js?v=20261218-2';
+import { realDatabase } from '../data/repositories/real-data.js?v=20261219-2';
+import { renderPartyArchive } from './party-archive.js?v=20261219-2';
+import { renderPoliticianArchive } from './politician-archive.js?v=20261219-2';
+import { renderRealLaws } from './real-laws.js?v=20261219-2';
+import { glyph, personMark } from './visuals.js?v=20261219-2';
+import { PARTY_LINK_COLLECTIONS, politicianAffiliation } from '../data/repositories/party-links.js?v=20261219-2';
+import { esc } from './charts.js?v=20261219-2';
 
 export const ARCHIVE_TABS = Object.freeze([
   ['partiti', 'flag', 'Partiti e movimenti'],
@@ -16,8 +16,7 @@ export const ARCHIVE_TABS = Object.freeze([
   ['leggi', 'law', 'Leggi e atti'],
   ['territori', 'map', 'Territori']
 ]);
-import { ARCHIVE_COLLECTIONS } from './archive-collections.js?v=20261218-2';
-import { renderPageBrief } from './page-brief.js?v=20261218-2';
+import { ARCHIVE_COLLECTIONS } from './archive-collections.js?v=20261219-2';
 export { ARCHIVE_COLLECTIONS };
 
 const number = value => Number(value).toLocaleString('it-IT');
@@ -77,6 +76,5 @@ export function renderArchiveHub(archive, options = {}) {
   if (status.error) return `${tabs}<div class="catalog-state catalog-state-error" role="alert"><strong>Archivio non disponibile</strong><span>${esc(status.error)}</span><button type="button" data-action="retry-database">Riprova</button></div>`;
   if (status.loading) return `${tabs}<div class="catalog-state" role="status"><span class="catalog-spinner" aria-hidden="true"></span><strong>Carico i dati reali…</strong></div>`;
   const manifest = realDatabase.manifest ?? {};
-  const brief = renderPageBrief('archivio', {}, { manifest, tabLabel: ARCHIVE_TABS.find(([id]) => id === tab)?.[2] });
-  return `${brief}${tabs}<div class="archive-body" data-catalog-body>${renderArchiveBody(archive, options)}</div><p class="catalog-footnote">Snapshot dei dati reali del ${esc(manifest.snapshotDate ?? '—')} · ${number(manifest.collections?.politicians ?? 0)} parlamentari · ${number((manifest.collections?.parties ?? 0) + (manifest.collections?.politicalMovements ?? 0))} organizzazioni · ${number(manifest.collections?.laws ?? 0)} atti. Nessun dato di questa pagina viene modificato dal gioco.</p>`;
+  return `${tabs}<div class="archive-body" data-catalog-body>${renderArchiveBody(archive, options)}</div><p class="catalog-footnote">Snapshot dei dati reali del ${esc(manifest.snapshotDate ?? '—')} · ${number(manifest.collections?.politicians ?? 0)} parlamentari · ${number((manifest.collections?.parties ?? 0) + (manifest.collections?.politicalMovements ?? 0))} organizzazioni · ${number(manifest.collections?.laws ?? 0)} atti. Nessun dato di questa pagina viene modificato dal gioco.</p>`;
 }

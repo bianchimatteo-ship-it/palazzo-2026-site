@@ -48,7 +48,7 @@ try {
     await measure('nuova-sfida');
     await click('[data-mp-create]'); await waitFor(() => text().then(t => /conferma le regole/.test(t)));
     await measure('regole-ai');
-    await click('[data-mp-start]'); await waitFor(() => text().then(t => /Blocca il turno/.test(t)));
+    await click('[data-mp-start]'); await waitFor(() => text().then(t => /Chiudi settimana/.test(t)));
     ok(/Evento della settimana/.test(await text()) && /Attività della settimana/.test(await text()), 'turno: evento e attività');
     await measure('turno');
     // the start strip is always there
@@ -65,7 +65,7 @@ try {
         await click('[data-mp-chart="gap"]'); await pause(250); ok(await evaluate(`document.querySelector('[data-mp-chart-box]').dataset.mode === 'gap' && /Distacco|vantaggio|indietro|Parità/.test(document.querySelector('[data-mp-readout]').innerText)`), 'classifica: vista del distacco');
         await click('[data-mp-chart="share"]'); ok(/I due partiti a confronto/.test(await text()) && /Seggi/.test(await text()), 'classifica: confronto tra i due partiti');
         await measure('classifica-grafico', '.mp-chart'); await click('[data-mp-tab="turno"]'); await pause(300); }
-      const clicked = await click('[data-mp-confirm]'); ok(clicked, `settimana ${week}: pulsante Blocca il turno`);
+      const clicked = await click('[data-mp-confirm]'); ok(clicked, `settimana ${week}: pulsante Chiudi settimana`);
       if (!clicked) break;
       await pause(2200);
     }
@@ -114,7 +114,7 @@ try {
     await waitFor(() => text().then(t => /conferma le regole/.test(t)), 20000);
     await click('[data-mp-start]'); await pause(1200);
     await call('marco', 'POST', `/matches/${joined.id}/confirm-start`, {});
-    await waitFor(() => text().then(t => /Blocca il turno/.test(t)), 20000);
+    await waitFor(() => text().then(t => /Chiudi settimana/.test(t)), 20000);
     const view = await call('marco', 'GET', `/matches/${joined.id}`);
     const act = view.match.options.activities.find(a => a.cost.ap === 1 && !a.cost.funds && !a.cost.capital && !a.cost.treasury);
     await call('marco', 'POST', `/matches/${joined.id}/turn/confirm`, { week: 1, decisions: { activities: [{ id: act.id }] } });

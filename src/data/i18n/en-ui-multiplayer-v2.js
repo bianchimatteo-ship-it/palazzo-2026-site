@@ -136,4 +136,20 @@ const PLANNER = [
 ];
 const DEC = DECIDING.map(([it, en]) => [`Ha deciso ${it}: # contro #.`, `The deciding factor was ${en}: # against #.`]);
 const DECIDING_PARTS = DECIDING;
-export const PHRASES = [...GAMES, ...DECIDING_PARTS, ["o finisce l’orologio del turno", "or the turn clock runs out"], ...CREATE, ...RACE, ...RESULT, ...RANK, ...DEC, ...COMBOS, ...PLANNER];
+const HUB = [
+  ["Le due modalità", "The two game modes"], ["Scegli come sfidarti", "Choose how to compete"],
+  ["Asincrono: avanzi quando vuoi entro la scadenza. Live: una sessione breve insieme. Le decisioni restano private e il server controlla tutto.", "Asynchronous: you play when you like before the deadline. Live: a short session together. Decisions stay private and the server checks everything."],
+  ["Due partiti, uno scenario comparabile, lo stesso traguardo: vince chi lo raggiunge meglio. Scegli un partito reale o crealo, e il tuo Comune.", "Two parties, a comparable scenario, the same goal: whoever reaches it best wins. Pick a real party or create one, and your Municipality."],
+  ["Stesso partito e stesse condizioni, due carriere indipendenti. Vince chi forma davvero il Governo e ottiene la fiducia.", "Same party and same conditions, two independent careers. Whoever really forms the Government and wins the confidence vote, wins."],
+  ["Asincrono o live", "Asynchronous or live"], ["Classifica", "Ranking"], ["Governo e fiducia", "Government and confidence"], ["Gioca", "Play"],
+  ["MULTIPLAYER · DUE PARTITI, UN SOLO TRAGUARDO", "MULTIPLAYER · TWO PARTIES, ONE GOAL"],
+  ["Torna al Multiplayer", "Back to Multiplayer"], ["Settimana di gioco", "Game week"], ["In attesa dell’avversario", "Waiting for the opponent"], ["Invio…", "Sending…"],
+  ["# giorni", "# days"], ["#/6 giorni", "#/6 days"],
+  ["Volto casuale", "Random face"], ["Personalizza l’avatar", "Customise the avatar"], ["Da fotografia", "From a photo"],
+  ["Tutti i partiti reali", "All the real parties"], ["I sette maggiori", "The seven largest"], ["Un nuovo partito", "A new party"],
+  ["Nome, sigla, colore e orientamento li scegli tu.", "You choose the name, abbreviation, colour and orientation."],
+  ["Partiti e movimenti registrati: cerca per nome.", "Registered parties and movements: search by name."],
+  ["Partiti presenti oggi in Parlamento, con i loro valori.", "Parties in Parliament today, with their values."],
+  ["Cerca fra i partiti reali", "Search the real parties"], ["Cerca un partito reale", "Search for a real party"], ["Es. Partito, Movimento, Lista…", "E.g. Party, Movement, List…"], ["Carico il catalogo…", "Loading the catalogue…"], ["orientamento non indicato", "orientation not stated"], ["Scegli", "Choose"]
+];
+export const PHRASES = [...HUB, ...GAMES, ...DECIDING_PARTS, ["o finisce l’orologio del turno", "or the turn clock runs out"], ...CREATE, ...RACE, ...RESULT, ...RANK, ...DEC, ...COMBOS, ...PLANNER];

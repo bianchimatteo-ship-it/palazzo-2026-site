@@ -1161,11 +1161,98 @@ body :is(.secondary-button.hq-close-week,.secondary-button.tr-go,.secondary-butt
 .dp-form select{width:100%;max-width:420px}
 
 /* «In breve»: situazione, obiettivo, decisione principale e risultato in testa alle pagine lunghe */
-.pb-brief{position:relative;margin:0 0 18px;padding:14px 16px 14px 20px;border-radius:18px;border:1px solid color-mix(in srgb,var(--gold) 28%,var(--line));background:linear-gradient(135deg,#171c19,#101412)}
-.pb-brief::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:18px 0 0 18px;background:linear-gradient(#2f8f4e 0 33%,#f1efe6 33% 66%,#c8423b 66%)}
-.pb-brief dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 18px;margin:8px 0 0}
-.pb-brief dl>div{min-width:0}
-.pb-brief dt{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:#C4A66A}
-.pb-brief dd{margin:3px 0 0;font-size:.93rem;line-height:1.4;overflow-wrap:anywhere}
-@media (max-width:1000px){.pb-brief dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:560px){.pb-brief dl{grid-template-columns:1fr}}
+/* Attività della settimana · schede ordinate: consigliate in evidenza, categorie con descrizione, catalogo a griglia.
+   Una scheda per attività: titolo e rischio, effetto, costi leggibili (giorni, fondi, capitale), poi destinatario e azioni a tutta larghezza.
+   Stesse varianti di pulsante di prima (accesso scuro, accento del partito, verde istituzionale per «Partecipa»): cambiano solo proporzioni e spazi. */
+.hq-planner{gap:12px}
+.hq-category{border-radius:16px;border:1px solid var(--line);border-left:3px solid var(--cat,var(--gold-dim));background:linear-gradient(180deg,var(--panel-2),var(--panel));overflow:hidden}
+.hq-category>summary{padding:14px 16px;gap:12px;min-height:56px}
+.hq-category>summary .cat-icon{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--cat,#9fb0a2) 18%,transparent);color:var(--cat,var(--gold-light))}
+.hq-category>summary .cat-name{display:grid;gap:2px;min-width:0;flex:1}
+.hq-category>summary .cat-name strong{font-size:1rem;color:var(--ink)}
+.hq-category>summary .cat-name em{font-style:normal;font-size:.82rem;color:var(--ink-3);line-height:1.35}
+.hq-category>summary small{white-space:nowrap}
+.hq-category .hq-cat-brief{margin:0 16px 4px;padding:10px 12px;border-radius:12px;background:var(--panel-3);gap:8px 16px}
+.hq-category .hq-cat-brief dt{font-size:.72rem}.hq-category .hq-cat-brief dd{font-size:.85rem;overflow-wrap:anywhere}
+.hq-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;padding:12px 16px 16px;align-items:stretch}
+.hq-rows>:not(.hq-activity){grid-column:1/-1}
+.hq-activity{display:flex;flex-direction:column;gap:12px;align-items:stretch;padding:14px;border:1px solid var(--line);border-top:1px solid var(--line);border-radius:14px;background:var(--panel-2)}
+.hq-activity.is-blocked{background:transparent;border-style:dashed}
+.hq-activity-copy{gap:6px;flex:1 1 auto}
+.hq-activity-copy>strong{display:flex;align-items:center;gap:10px;font-size:.98rem;line-height:1.3;color:var(--ink);overflow-wrap:anywhere}
+.hq-activity-copy .hq-act-icon{flex:none;margin:0;width:30px;height:30px;border-radius:9px}
+.hq-activity-copy .hq-effect-line{font-size:.85rem;line-height:1.45;color:var(--gold-soft,#d9c58f)}
+.hq-activity-copy .hq-reason{font-size:.78rem;margin:0 0 2px}
+.hq-activity .hq-cost{display:flex;flex-wrap:wrap;gap:6px}
+.hq-activity .hq-cost>span{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel-3);color:var(--ink-2);font-size:.8rem;line-height:1.2}
+.hq-activity .hq-cost>span i{display:inline-grid;color:var(--gold-light)}
+.hq-activity .hq-cost>span.is-free{color:#9fd0a8}
+.hq-activity .hq-cost .hq-chip-risk{margin-left:auto;font-style:normal;color:var(--bad-ink,#e0a03d);border-color:color-mix(in srgb,var(--bad-ink,#e0a03d) 35%,var(--line))}
+.hq-activity .hq-activity-action{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;justify-items:stretch}
+.hq-activity .hq-activity-action select{flex:1 1 100%;max-width:none;width:100%;height:42px;padding:0 10px;border-radius:10px;font-size:.85rem}
+.hq-activity .hq-activity-action :is(button){flex:1 1 0;min-width:96px;min-height:42px;height:auto;padding:8px 14px;border-radius:10px;line-height:1.2;text-align:center}
+.hq-activity .hq-activity-action .plan-add{flex:0 0 auto;min-width:84px}
+.hq-activity .hq-activity-action em{flex:1 1 100%;font-size:.8rem;line-height:1.4;color:var(--bad-ink,#e0a03d)}
+.hq-activity .hq-more>summary{min-height:34px;padding:0 12px;display:inline-flex;align-items:center}
+.hq-recommended{gap:12px;margin-bottom:16px;padding:16px;border:1px solid color-mix(in srgb,var(--gold) 30%,var(--line));border-radius:18px;background:linear-gradient(180deg,#171b18,#111513)}
+.hq-recommended .hq-reco-head{display:grid;gap:2px;margin-bottom:2px}.hq-recommended .hq-reco-head strong{font-size:1.05rem}.hq-recommended .hq-reco-head small{font-size:.82rem;color:var(--ink-3)}
+.hq-recommended{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.hq-recommended>.hq-reco-head,.hq-recommended>.quiet-copy{grid-column:1/-1}
+.hq-full-catalog>summary{padding:14px 16px;min-height:52px;border-radius:14px}
+.hq-filters{gap:10px 12px;padding:12px 0}
+.hq-filters .hq-select{min-width:min(100%,150px);flex:1 1 150px}.hq-filters select{width:100%;min-height:42px}
+.hq-blocked{margin:0}.hq-blocked>summary{min-height:44px;padding:8px 4px}
+@media (max-width:560px){
+  .hq-category>summary{padding:12px 14px}.hq-category>summary small{display:none}
+  .hq-category .hq-cat-brief{margin-inline:12px}
+  .hq-rows{padding:10px 12px 14px;gap:10px}
+  .hq-recommended{padding:12px}
+  .hq-activity{padding:12px}
+  .hq-activity .hq-activity-action :is(button){min-width:0}
+}
+
+/* Attività · secondo passaggio: titoli più grandi, colore di categoria, nessun pulsante oro.
+   Verde istituzionale per le azioni vere (Fai, Partecipa, Chiudi la settimana), antracite per Piano e Dettagli, accento del partito per Simula. */
+:root{--act-green-a:#23593b;--act-green-b:#173f29;--act-green-line:rgba(120,190,150,.5)}
+.hq-category>summary{padding:16px 18px;min-height:72px;background:linear-gradient(90deg,color-mix(in srgb,var(--cat,#9fb0a2) 16%,transparent),transparent 70%)}
+.hq-category>summary .cat-icon{width:46px;height:46px;border-radius:14px;background:color-mix(in srgb,var(--cat,#9fb0a2) 30%,#121512);color:#fff;border:1px solid color-mix(in srgb,var(--cat,#9fb0a2) 55%,transparent)}
+.hq-category>summary .cat-icon svg{width:24px;height:24px}
+.hq-category>summary .cat-name strong{font-size:1.3rem;letter-spacing:-.005em;font-weight:700}
+.hq-category>summary .cat-name em{font-size:.9rem}
+.hq-category>summary small{padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--cat,#9fb0a2) 18%,transparent);color:var(--ink-2);font-size:.8rem}
+.hq-activity{position:relative;border-top:3px solid var(--cat,var(--gold-dim));background:linear-gradient(180deg,color-mix(in srgb,var(--cat,#9fb0a2) 7%,var(--panel-2)),var(--panel-2))}
+.hq-activity-copy>strong{font-size:1.1rem;font-weight:700}
+.hq-activity-copy .hq-act-icon{width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--cat,#9fb0a2) 28%,#121512);color:#fff;border:1px solid color-mix(in srgb,var(--cat,#9fb0a2) 50%,transparent)}
+.hq-activity-copy .hq-act-icon svg{width:20px;height:20px}
+.hq-activity-copy .hq-effect-line{display:inline-flex;flex-wrap:wrap;gap:4px 10px;font-size:.88rem;color:#a9d9b4;font-weight:600}
+.hq-activity .hq-cost>span{font-size:.82rem}
+.hq-activity .hq-cost>span i{color:var(--cat,var(--gold-light))}
+.hq-recommended{border-color:color-mix(in srgb,#5fae80 40%,var(--line));background:linear-gradient(180deg,#14201a,#101512)}
+.hq-recommended .hq-reco-head strong{font-size:1.3rem}
+.hq-recommended .hq-reco-head strong::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:50%;background:linear-gradient(90deg,#2f8f4e 0 33%,#f1efe6 33% 66%,#c8423b 66%)}
+.hq-full-catalog>summary{font-size:1.1rem}
+body .hq-activity .hq-activity-action .plan-add{background:var(--btn-access-bg,#1d1f1a);border:1px solid var(--btn-access-line,rgba(196,166,106,.28));color:var(--btn-access-ink,#f1ede0)}
+body .hq-activity .hq-activity-action :is(button):hover:not(:disabled){filter:brightness(1.12)}
+body .hq-activity .hq-activity-action :is(button):disabled{opacity:.5;filter:none}
+@media (max-width:560px){
+  .hq-category>summary .cat-icon{width:40px;height:40px}.hq-category>summary .cat-name strong{font-size:1.15rem}
+  .hq-activity-copy>strong{font-size:1.05rem}
+}
+body .hq-activity .hq-activity-action :is(button){display:inline-flex;align-items:center;justify-content:center}
+body :is(.hq-category,.hq-recommended,.hq-full-catalog) .hq-activity :is(.hq-more>summary,.secondary-button[data-game-activity][data-quick-scene]){background:#1b2420;border:1px solid rgba(150,185,170,.4);color:#dbe7df}
+body :is(.hq-category,.hq-recommended,.hq-full-catalog) .hq-activity :is(.hq-more>summary,.secondary-button[data-game-activity][data-quick-scene]):hover{background:#233029;border-color:rgba(170,205,190,.65)}
+/* Pulsanti primari delle attività = «Partecipa» (verde istituzionale, bordo oro tenue, filetto tricolore), testo centrato; secondari scuri; «Piano» invariato. */
+body .hq-activity .hq-activity-action :is(.primary-button,.scene-take,.secondary-button[data-game-activity]:not([data-quick-scene])):not(:disabled){position:relative;overflow:visible;color:#f8f5ec;background-color:#10372a;background-image:radial-gradient(110% 150% at 0% 0%,rgba(240,207,133,.15),rgba(240,207,133,0) 58%),linear-gradient(135deg,#1a5a40 0%,#10372a 52%,#0a2219 100%);border:1.5px solid rgba(240,207,133,.62);box-shadow:0 8px 20px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.1)}
+body .hq-activity .hq-activity-action :is(.primary-button,.scene-take,.secondary-button[data-game-activity]:not([data-quick-scene])):not(:disabled)::before{content:"";position:absolute;inset:0 8px auto 8px;height:3px;border-radius:0 0 3px 3px;background:var(--mu-trico);pointer-events:none}
+body .hq-activity .hq-activity-action :is(.primary-button,.scene-take,.secondary-button[data-game-activity]:not([data-quick-scene])):not(:disabled):hover{color:#fff;background-color:#12402f;border-color:#f0cf85;background-image:radial-gradient(110% 150% at 0% 0%,rgba(240,207,133,.2),rgba(240,207,133,0) 58%),linear-gradient(135deg,#1f6a4a 0%,#12402f 52%,#0a2219 100%)}
+body .hq-activity .hq-activity-action :is(.primary-button,.scene-take,.secondary-button[data-game-activity]:not([data-quick-scene])){text-align:center;justify-content:center;text-transform:uppercase;letter-spacing:.05em;font-weight:800;font-size:.8rem}
+body .hq-activity .hq-activity-action .secondary-button[data-quick-scene],body .hq-activity .hq-more>summary{background:var(--btn-access-bg,#1d1f1a);border:1px solid var(--btn-access-line,rgba(196,166,106,.28));color:var(--btn-access-ink,#f1ede0);font-weight:700}
+/* più aria tra le parti della scheda */
+.hq-activity{gap:16px;padding:16px}
+.hq-activity-copy{gap:10px}
+.hq-activity .hq-more{margin-top:2px}
+.hq-activity .hq-activity-action{gap:10px;margin-top:2px}
+.hq-activity .hq-cost{gap:8px;align-items:center}
+.hq-rows{gap:16px}
+body .ag-week .primary-button{background-color:#10372a}
+

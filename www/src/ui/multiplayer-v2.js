@@ -1,7 +1,7 @@
 // MULTIPLAYER 2.0 — the screens of the second version, as plain builders used by multiplayer-page.js: the choice of game and format, the existing parties, the Comune, the race panel of a match of personal
 // tracks (the two careers side by side), the final screen with the reason of the result, the rankings (world and season) and the competitive profile. The browser draws what the server says: progress,
 // weeks, values and reasons all come from the Worker (worker-mp-tracks.js); nothing here computes a result.
-import { esc, num, badge } from './sections-kit.js?v=20261218-2';
+import { esc, num, badge } from './sections-kit.js?v=20261219-2';
 
 const DECIDING = ['il valore dell’obiettivo', 'i voti (quota nazionale)', 'i seggi', 'la reputazione', 'il sorteggio deterministico'];
 export const isRace = m => Boolean(m?.race);
@@ -43,12 +43,16 @@ export function criteriaBlock(config) {
   return `<ol class="mp-tie-order"><li>${corsa ? 'Vince subito chi forma davvero il Governo e ottiene la fiducia: i seggi da soli non bastano.' : 'Vince subito chi raggiunge per primo l’obiettivo scelto.'}</li><li>Se nessuno ci riesce entro la scadenza, il server confronta i due percorsi alla stessa settimana, la più avanzata che entrambi hanno giocato.</li><li>Criteri, nell’ordine: valore dell’obiettivo, voti, seggi, reputazione; a parità assoluta decide un sorteggio dal seme della partita, pubblicato a fine partita.</li><li>Le settimane giocate non decidono mai da sole: chi ha giocato più settimane non vince per questo.</li></ol>`;
 }
 // an existing party, or a new one
-export function partyChoice(f, rules) {
+export function partyChoice(f, rules, cat = {}) {
   const list = rules.v2.baseline;
   const chosen = list.find(item => item.id === f.existing);
-  const mode = pick('partyMode', [{ id: 'new' }, { id: 'existing' }], f.existing ? 'existing' : 'new', item => `<strong>${item.id === 'new' ? 'Un nuovo partito' : 'Un partito esistente'}</strong><small>${item.id === 'new' ? 'Nome, sigla e colore li scegli tu.' : 'Nome, sigla, colore e orientamento reali dal catalogo.'}</small>`);
-  const select = f.existing || f.partyMode === 'existing' ? `<label class="mp-field"><span>Partito</span><select data-mp-field="existing">${chosen ? '' : '<option value="">Scegli un partito…</option>'}${list.map(item => `<option value="${esc(item.id)}"${item.id === f.existing ? ' selected' : ''}>${esc(item.name)} (${esc(item.abbr)})</option>`).join('')}</select></label>${chosen ? `<p class="mp-note"><i class="mp-dot" style="background:${esc(chosen.color)}"></i> ${esc(chosen.name)}: l’orientamento è quello del partito reale. Il leader lo scegli tu.</p>` : ''}` : '';
-  return `<div class="mp-field"><span>Il partito</span>${mode}</div>${select}`;
+  const mode = f.existing ? 'baseline' : f.partyMode === 'catalog' ? 'catalog' : f.partyMode === 'existing' ? 'baseline' : 'new';
+  const modes = pick('partyMode', [{ id: 'new' }, { id: 'catalog' }, { id: 'existing' }], mode, item => `<strong>${item.id === 'new' ? 'Un nuovo partito' : item.id === 'catalog' ? 'Tutti i partiti reali' : 'I sette maggiori'}</strong><small>${item.id === 'new' ? 'Nome, sigla, colore e orientamento li scegli tu.' : item.id === 'catalog' ? 'Partiti e movimenti registrati: cerca per nome.' : 'Partiti presenti oggi in Parlamento, con i loro valori.'}</small>`);
+  const select = mode === 'baseline' ? `<label class="mp-field"><span>Partito</span><select data-mp-field="existing">${chosen ? '' : '<option value="">Scegli un partito…</option>'}${list.map(item => `<option value="${esc(item.id)}"${item.id === f.existing ? ' selected' : ''}>${esc(item.name)} (${esc(item.abbr)})</option>`).join('')}</select></label>${chosen ? `<p class="mp-note"><i class="mp-dot" style="background:${esc(chosen.color)}"></i> ${esc(chosen.name)}: l’orientamento è quello del partito reale. Il leader lo scegli tu.</p>` : ''}` : '';
+  const hits = (cat.hits ?? []).map(item => `<li><span class="mp-cat-name"><i class="mp-dot" style="background:${esc(item.color)}"></i><span><strong>${esc(item.name)}</strong><small>${esc(item.position || 'orientamento non indicato')}</small></span></span><button type="button" class="secondary-button" data-mp-cat-pick="${esc(item.id)}">Scegli</button></li>`).join('');
+  const picked = f.catalogParty ? `<p class="mp-note"><i class="mp-dot" style="background:${esc(f.party.color)}"></i> <b>${esc(f.party.name)}</b> (${esc(f.party.abbr)}) · ${esc(f.catalogParty.position || 'orientamento non indicato')}. Programma e priorità li scegli tu; il leader è il tuo.</p>` : '';
+  const catalog = mode === 'catalog' ? `<div class="mp-field"><span>Cerca fra i partiti reali</span><input data-mp-cat-q maxlength="40" autocomplete="off" placeholder="Es. Partito, Movimento, Lista…" value="${esc(cat.query ?? '')}" aria-label="Cerca un partito reale" />${picked}<ul class="mp-list mp-cat-hits" data-mp-cat-hits>${hits || (cat.loading ? '<li class="mp-note">Carico il catalogo…</li>' : '')}</ul></div>` : '';
+  return `<div class="mp-field"><span>Il partito</span>${modes}</div>${select}${catalog}`;
 }
 // the Comune of the match: a label chosen from the ISTAT list (loaded only when the field is used)
 export function placeBlock(f, hits, scenario) {

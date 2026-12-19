@@ -310,7 +310,7 @@
     "check:start-situations": "node scripts/check-start-situations.mjs",
     "check:country-scenes": "node scripts/check-country-scenes.mjs",
     "report:consensus-balance": "node scripts/report-consensus-balance.mjs",
-    "check:multiplayer": "node scripts/check-multiplayer-server.mjs && node scripts/check-multiplayer-integrity.mjs && node scripts/check-multiplayer-friends.mjs && node scripts/check-multiplayer-push-events.mjs && node scripts/check-mp-tracks.mjs && node scripts/check-mp-tracks-server.mjs && node scripts/check-mp-ranking-sim.mjs && node scripts/check-duel-engine.mjs && node scripts/check-duel-balance.mjs && node scripts/check-duel-career-coherence.mjs && node scripts/check-push-server.mjs",
+    "check:multiplayer": "node scripts/build-duel-catalog.mjs --check && node scripts/build-duel-equivalence.mjs --check && node scripts/check-multiplayer-server.mjs && node scripts/check-multiplayer-integrity.mjs && node scripts/check-multiplayer-friends.mjs && node scripts/check-multiplayer-push-events.mjs && node scripts/check-mp-tracks.mjs && node scripts/check-mp-tracks-server.mjs && node scripts/check-mp-ranking-sim.mjs && node scripts/check-duel-engine.mjs && node scripts/check-duel-balance.mjs && node scripts/check-duel-career-coherence.mjs && node scripts/check-push-server.mjs",
     "check:multiplayer-ui": "node scripts/check-multiplayer-ui.mjs --no-shots && node scripts/check-multiplayer-friends-ui.mjs && node scripts/check-multiplayer-v2-ui.mjs --no-shots",
     "version:build": "node scripts/set-build-version.mjs",
     "cf:dev": "npx --yes wrangler@4 dev",

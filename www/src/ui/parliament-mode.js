@@ -1,29 +1,28 @@
-import { activeMinisters, canManageParliament, CHAMBERS, CONTEST_COST, CONTEST_WINDOW_DAYS, GOVERNMENT_POST_REQUIREMENTS, governingGroupIds, governmentPostProblems, groupDirectiveEffect, MINISTERIAL_PORTFOLIOS, nextParliamentaryRole, parliamentGroupFacts, playerInMajority } from '../core/parliament-engine.js?v=20261218-2';
-import { amendmentOdds, forecastVote, LAW_SPONSORS, openVotesOf, PLAYER_VOTE_CHOICES, statuteContent } from '../core/lawmaking-engine.js?v=20261218-2';
-import { formatDate } from '../core/time.js?v=20261218-2';
-import { isEnglish } from '../core/i18n.js?v=20261218-2';
-import { foldPanel } from './sections-kit.js?v=20261218-2';
-import { floorOffer } from './floor-view.js?v=20261218-2';
-import { competenceIn } from '../core/standing-engine.js?v=20261218-2';
-import { heldOfficesOf } from '../core/roles.js?v=20261218-2';
-import { AREA_BY_ID, FINANCING, GOVERNMENT_LINES, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261218-2';
+import { activeMinisters, canManageParliament, CHAMBERS, CONTEST_COST, CONTEST_WINDOW_DAYS, GOVERNMENT_POST_REQUIREMENTS, governingGroupIds, governmentPostProblems, groupDirectiveEffect, MINISTERIAL_PORTFOLIOS, nextParliamentaryRole, parliamentGroupFacts, playerInMajority } from '../core/parliament-engine.js?v=20261219-2';
+import { amendmentOdds, forecastVote, LAW_SPONSORS, openVotesOf, PLAYER_VOTE_CHOICES, statuteContent } from '../core/lawmaking-engine.js?v=20261219-2';
+import { formatDate } from '../core/time.js?v=20261219-2';
+import { isEnglish } from '../core/i18n.js?v=20261219-2';
+import { foldPanel } from './sections-kit.js?v=20261219-2';
+import { floorOffer } from './floor-view.js?v=20261219-2';
+import { competenceIn } from '../core/standing-engine.js?v=20261219-2';
+import { heldOfficesOf } from '../core/roles.js?v=20261219-2';
+import { AREA_BY_ID, FINANCING, GOVERNMENT_LINES, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261219-2';
 const GOVERNMENT_LINE_LABELS = Object.fromEntries(Object.entries(GOVERNMENT_LINES).map(([id, item]) => [id, item.label]));
-import { AMENDMENT_CAPITAL_COST, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261218-2';
-import { DATA_SOURCES } from '../data/schema.js?v=20261218-2';
-import { careerOverview } from '../core/career-overview.js?v=20261218-2';
-import { voteSummary } from '../core/vote-engine.js?v=20261218-2';
-import { artTile, glyph, LAW_ICONS } from './visuals.js?v=20261218-2';
-import { measureDesign, projectLaw } from '../core/society-engine.js?v=20261218-2';
-import { dossierPanel } from './dossier-view.js?v=20261218-2';
-import { ministryPanel } from './ministry-view.js?v=20261218-2';
-import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, radicalPanel, renderRevolutionPage, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261218-2';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261218-2';
-import { avatarOf } from '../core/avatar.js?v=20261218-2';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261218-2';
-import { legislatureLabel } from '../core/legislature-engine.js?v=20261218-2';
-import { chamberBalance, chambersStrip, lawsStrip } from './fm-strips.js?v=20261218-2';
-import { renderPageBrief } from './page-brief.js?v=20261218-2';
-import { donut, stackedBar } from './chart-kit.js?v=20261218-2';
+import { AMENDMENT_CAPITAL_COST, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261219-2';
+import { DATA_SOURCES } from '../data/schema.js?v=20261219-2';
+import { careerOverview } from '../core/career-overview.js?v=20261219-2';
+import { voteSummary } from '../core/vote-engine.js?v=20261219-2';
+import { artTile, glyph, LAW_ICONS } from './visuals.js?v=20261219-2';
+import { measureDesign, projectLaw } from '../core/society-engine.js?v=20261219-2';
+import { dossierPanel } from './dossier-view.js?v=20261219-2';
+import { ministryPanel } from './ministry-view.js?v=20261219-2';
+import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, radicalPanel, renderRevolutionPage, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261219-2';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261219-2';
+import { avatarOf } from '../core/avatar.js?v=20261219-2';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261219-2';
+import { legislatureLabel } from '../core/legislature-engine.js?v=20261219-2';
+import { chamberBalance, chambersStrip, lawsStrip } from './fm-strips.js?v=20261219-2';
+import { donut, stackedBar } from './chart-kit.js?v=20261219-2';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const icon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -478,7 +477,7 @@ function lawsView(parliament, extras = {}) {
 
 export function renderParliamentPage(page, state, options = {}) {
   const body = renderParliamentBody(page, state, options);
-  return ['parlamento', 'governo'].includes(page) && state.parliament ? renderPageBrief(page, state) + body : body;
+  return body;
 }
 function renderParliamentBody(page, state, options = {}) {
   const parliament = state.parliament;

@@ -4,7 +4,7 @@
 import { writeFile, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { WEEKLY_ACTIVITIES } from '../src/data/simulation/career-rules.js';
-export const DUEL_ACTIVITY_IDS = ['cittadini', 'social', 'raccolta', 'dossier', 'preparazione', 'comizio-piazza', 'organizza-impegni', 'riunione-direttivo', 'tesseramento', 'sezione', 'formazione', 'contributo', 'campagna-partito', 'mediazione-correnti', 'disciplina', 'leadership', 'incontro', 'volontariato', 'crowdfunding', 'intervista', 'talk', 'conferenza', 'diretta-domande', 'ascolto', 'associazioni', 'progetto', 'mediazione'];
+export const DUEL_ACTIVITY_IDS = ['cittadini', 'social', 'raccolta', 'dossier', 'preparazione', 'comizio-piazza', 'organizza-impegni', 'riunione-direttivo', 'tesseramento', 'sezione', 'formazione', 'contributo', 'campagna-partito', 'mediazione-correnti', 'disciplina', 'leadership', 'incontro', 'volontariato', 'crowdfunding', 'intervista', 'talk', 'conferenza', 'diretta-domande', 'ascolto', 'associazioni', 'progetto', 'mediazione', 'visita-azienda', 'squadra', 'riunione', 'consultazione-territoriale'];
 const EFFECTS = ['stats', 'funds', 'capital', 'org', 'prep', 'party', 'world', 'relations', 'fundsFrom'];
 const COSTS = ['ap', 'funds', 'capital', 'treasury'];
 // What the career asks of the person for an activity, seen from a duel: the leader of a party (founder, secretary, no public office, no seat). An activity whose condition this person cannot meet in the career

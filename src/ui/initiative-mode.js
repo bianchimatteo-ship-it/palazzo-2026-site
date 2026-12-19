@@ -1,14 +1,13 @@
 // The page «Iniziative»: popular initiatives (50,000 signatures, art. 71) and signatures for a referendum (500,000, art. 75), kept apart from the bills of the members of Parliament («Leggi»).
 // Every button calls the store (startInitiative, organizeInitiative, depositInitiative, withdrawInitiative): nothing is decorative.
-import { INITIATIVE_KINDS, CHANNELS, PARLIAMENTARY_NOTE, SETUP_COST, ESTIMATED_VALID_SHARE, PARLIAMENT_STAGES, overview } from '../core/initiative-engine.js?v=20261218-2';
-import { phaseOf } from '../core/citizen-requests-engine.js?v=20261218-2';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261218-2';
-import { badge, card, empty, esc, foldPanel, kpi } from './sections-kit.js?v=20261218-2';
-import { glyph } from './visuals.js?v=20261218-2';
-import { topicsFor, topicById, draftOf } from '../data/initiative-drafts.js?v=20261218-2';
-import { formatDate } from '../core/time.js?v=20261218-2';
-import { initiativesStrip } from './fm-strips.js?v=20261218-2';
-import { renderPageBrief } from './page-brief.js?v=20261218-2';
+import { INITIATIVE_KINDS, CHANNELS, PARLIAMENTARY_NOTE, SETUP_COST, ESTIMATED_VALID_SHARE, PARLIAMENT_STAGES, overview } from '../core/initiative-engine.js?v=20261219-2';
+import { phaseOf } from '../core/citizen-requests-engine.js?v=20261219-2';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261219-2';
+import { badge, card, empty, esc, foldPanel, kpi } from './sections-kit.js?v=20261219-2';
+import { glyph } from './visuals.js?v=20261219-2';
+import { topicsFor, topicById, draftOf } from '../data/initiative-drafts.js?v=20261219-2';
+import { formatDate } from '../core/time.js?v=20261219-2';
+import { initiativesStrip } from './fm-strips.js?v=20261219-2';
 
 const number = value => Math.round(Number(value) || 0).toLocaleString('it-IT');
 const STATUS = {
@@ -108,7 +107,7 @@ function requestsOf(state, actionsFor) {
 }
 export function renderInitiatives(state, ctxFor = null, requestActions = null) {
   const ready = state.game ? (state.game.initiatives ?? []).filter(item => item.status === 'raccolta' && overview(item, ctxFor ? ctxFor(item) : null).ready).length : 0;
-  return (state.game ? renderPageBrief('iniziative', state, { ready }) : '') + initiativesStrip(state) + renderInitiativesBody(state, ctxFor, requestActions);
+  return initiativesStrip(state) + renderInitiativesBody(state, ctxFor, requestActions);
 }
 function renderInitiativesBody(state, ctxFor = null, requestActions = null) {
   if (!state.game) return empty('Crea prima un politico per promuovere un’iniziativa.', '<button class="primary-button" data-action="new-career">Crea il politico</button>');

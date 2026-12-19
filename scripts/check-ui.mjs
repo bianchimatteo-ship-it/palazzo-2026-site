@@ -140,12 +140,10 @@ assert.ok(world.parties.filter(item => !item.isPlayer).every(item => item.refere
 // ---------- 3. every page renders ----------
 const pages = ['panoramica', 'carriera', 'profilo', 'partito', 'territori', 'finanze', 'parlamento', 'governo', 'leggi', 'elezioni', 'calendario', 'sondaggi', 'archivio', 'amministrazione', 'impostazioni'];
 for (const id of pages) { const text = await goto(id); assert.ok(text.length > 1000, `${id} vuota`); assert.ok(clean(text), `${id}: valori non validi`); assert.ok(!/in costruzione|STRUTTURA PRONTA/.test(text), `${id}: segnaposto`); }
-// The long pages open with «In breve»: situation, aim, main decision and result, read from the state (never empty, never an invalid value).
+// «In breve» is gone: no page opens with the four-line brief and no empty gap is left in its place.
 for (const id of ['parlamento', 'governo', 'sondaggi', 'archivio', 'diplomazia', 'attuazione', 'iniziative']) {
   const text = await goto(id);
-  const brief = text.match(new RegExp(`<section class="pb-brief" data-page-brief="${id}"[\\s\\S]*?</section>`))?.[0] ?? '';
-  assert.ok(['Situazione', 'Obiettivo', 'Decisione principale', 'Risultato'].every(label => brief.includes(`<dt>${label}</dt>`)), `${id}: in testa c’è «In breve» con le quattro voci.`);
-  assert.ok(!/undefined|NaN|\[object|null/.test(brief) && [...brief.matchAll(/<dd>([^<]*)<\/dd>/g)].every(item => item[1].trim().length > 8), `${id}: «In breve» non ha valori vuoti o non validi.`);
+  assert.ok(!text.includes('pb-brief') && !text.includes('data-page-brief') && !/IN BREVE/.test(text), `${id}: «In breve» non c’è più.`);
 }
 // The admin area is not reachable by typing its address, and players see no way in.
 const adminPage = await goto('amministrazione');

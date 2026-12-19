@@ -793,5 +793,128 @@ export const DUEL_CATALOG = [
   },
   "weekly": 1,
   "minStats": null
+ },
+ {
+  "id": "visita-azienda",
+  "category": "territorio",
+  "label": "Visita a un’azienda in difficoltà",
+  "detail": "Mezza giornata in un’azienda del territorio che rischia tagli: parli con la proprietà e con i lavoratori, separatamente, e capisci che cosa chiedono alle istituzioni.",
+  "cost": {
+   "ap": 1
+  },
+  "effects": {
+   "stats": {
+    "experience": 0.8,
+    "popularity": 0.5
+   },
+   "relations": {
+    "unions": 3,
+    "business": 2
+   }
+  },
+  "risk": {
+   "chance": 0.15,
+   "label": "Il sindacato ti accusa di aver ascoltato solo la proprietà",
+   "effects": {
+    "stats": {
+     "reputation": -1
+    },
+    "relations": {
+     "unions": -2
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null
+ },
+ {
+  "id": "squadra",
+  "category": "elezioni",
+  "label": "Costruisci la squadra elettorale",
+  "detail": "Volontari e coordinatori pronti per la campagna: senza una squadra le settimane del voto si perdono.",
+  "cost": {
+   "ap": 2,
+   "funds": 700
+  },
+  "effects": {
+   "prep": 8,
+   "relations": {
+    "civic": 3
+   }
+  },
+  "risk": {
+   "chance": 0.1,
+   "label": "Un coordinatore si sfila all’ultimo",
+   "effects": {
+    "stats": {
+     "popularity": -0.3
+    },
+    "relations": {
+     "civic": -1
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null
+ },
+ {
+  "id": "riunione",
+  "category": "partito",
+  "label": "Riunione di partito",
+  "detail": "Presenza negli organismi: il sostegno interno si costruisce qui.",
+  "cost": {
+   "ap": 1
+  },
+  "effects": {
+   "party": {
+    "support": 3
+   },
+   "relations": {
+    "leadership": 2
+   }
+  },
+  "risk": {
+   "chance": 0.1,
+   "label": "La riunione si trasforma in una resa dei conti",
+   "effects": {
+    "party": {
+     "support": -1.5
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null
+ },
+ {
+  "id": "consultazione-territoriale",
+  "category": "territorio",
+  "label": "Consultazione territoriale",
+  "detail": "Sezioni, amministratori e comitati di una provincia espongono i problemi del territorio: più popolarità, rete più unita, rapporto con i cittadini.",
+  "cost": {
+   "ap": 2,
+   "funds": 100
+  },
+  "effects": {
+   "stats": {
+    "popularity": 0.8
+   },
+   "org": {
+    "cohesion": 1
+   },
+   "relations": {
+    "civic": 2
+   }
+  },
+  "risk": {
+   "chance": 0.12,
+   "label": "La consultazione scontenta chi non è stato invitato",
+   "effects": {
+    "relations": {
+     "civic": -2
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null
  }
 ];
