@@ -492,7 +492,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // A game downloaded from the account takes the place of the running one: the link to the online version follows only now, from the game that really is running.
   const adoptCloud = (slot, remote, toast) => {
     const loaded = store.loadGame(remote.state, toast);
-    commitRevision(slot, remote.revision, loaded);
+    // the game is running, but if the browser could not record the link the screen must say so (no «sincronizzato» that is not true)
+    try { commitRevision(slot, remote.revision, loaded); } catch (error) { account.error = error.message; }
     setDeclined(loaded.career.id, false);
     return loaded;
   };
@@ -3459,6 +3460,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   }, true);
   // The proportion sliders of the avatar: the draft follows the slider and the preview is redrawn in place (the focus stays on the slider).
   // «Cerca…» above a long selector: the options are filtered by what is typed (all kept in memory, the selected one stays if it still matches)
+  root.addEventListener('input', event => {
+    const field = event.target?.closest?.('[data-coalition-filter]');
+    if (!field) return;
+    const needle = field.value.trim().toLowerCase();
+    for (const row of root.querySelectorAll(`[data-coal-pick-list="${CSS.escape(field.dataset.coalitionFilter)}"] li`)) row.hidden = Boolean(needle) && !row.textContent.toLowerCase().includes(needle);
+  });
   root.addEventListener('input', event => {
     const box = event.target.closest?.('[data-select-search]');
     if (!box) return;

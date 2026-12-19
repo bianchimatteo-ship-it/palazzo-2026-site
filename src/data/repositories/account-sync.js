@@ -24,7 +24,8 @@ export const USERNAME_RULE = /^[a-z0-9][a-z0-9._-]{2,23}$/;
 const encoder = new TextEncoder();
 
 const read = key => { try { return JSON.parse(globalThis.localStorage?.getItem(key) ?? 'null'); } catch { return null; } };
-const write = (key, value) => { try { if (value === null) globalThis.localStorage?.removeItem(key); else globalThis.localStorage?.setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ } };
+// Returns true only if the browser really kept the value (a full or blocked storage throws: the caller must not report a success it does not have).
+const write = (key, value) => { try { if (value === null) globalThis.localStorage?.removeItem(key); else globalThis.localStorage?.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
 
 // Where the API lives: on the Worker (and its local preview) it is the same site; GitHub Pages uses the Worker.
 // The installed app (Capacitor) runs on its own origin (capacitor://localhost, https://localhost): the account service is always the published Worker.
@@ -91,6 +92,7 @@ export function compareProgress(left, right) {
 // The link of a career to the online copy: which account holds it, the server revision this device has, and the copy (local revision, progress) that revision corresponds to.
 const links = () => { const value = read(LINKS_KEY); return value?.links && typeof value.links === 'object' ? value.links : {}; };
 const writeLinks = next => write(LINKS_KEY, { version: 2, links: next });
+const unsaved = revision => Object.assign(new Error('Salvato online, ma questo dispositivo non ha potuto registrare il collegamento (spazio del browser esaurito o bloccato): libera spazio e riprova.'), { code: 'link-unsaved', revision, local: true });
 export const linkRecord = careerId => links()[String(careerId)] ?? null;
 // Only a link of the account that is signed in counts: a career linked to another account is not this account's.
 export function linkOf(careerId, username = currentAccount()?.username) {
@@ -102,7 +104,14 @@ export const ownerOf = careerId => linkRecord(careerId)?.username ?? null;
 export function setLink(state, revision, { slot = slotForCareer(careerIdOf(state)), username = currentAccount()?.username } = {}) {
   if (!Number.isFinite(revision) || !username || !careerIdOf(state)) return null;
   const record = { username: normalizeUsername(username), slot, revision, localRevision: localRevisionOf(state), progress: progressOf(state), syncedAt: new Date().toISOString() };
-  writeLinks({ ...links(), [careerIdOf(state)]: record });
+  // the link counts only if the browser kept it: a failed write (quota, blocked storage) is no link at all
+  if (!writeLinks({ ...links(), [careerIdOf(state)]: record })) return null;
+  return linkRecord(careerIdOf(state))?.revision === revision ? record : null;
+}
+// Same as setLink, for who has already got the server's answer: a link that could not be saved is an error to show, never a success.
+export function setLinkOrFail(state, revision, options) {
+  const record = setLink(state, revision, options);
+  if (!record) throw unsaved(revision);
   return record;
 }
 // «Use it locally»: the player chose to go on with a career that is linked to an account that is not signed in (or to another one) on this device only. Nothing is deleted and the link stays (it
@@ -130,7 +139,7 @@ export function unlinkCareer(careerId) { const next = { ...links() }; delete nex
 // The revision this device holds for a slot of the signed-in account, only if a copy was really linked to it (the old per-slot numbers prove nothing).
 export const knownRevision = slot => linkBySlot(slot)?.revision ?? null;
 // The revision of a downloaded game once it really replaced the running one: it moves only then.
-export const commitRevision = (slot, revision, state) => { if (state) setLink(state, revision, { slot }); };
+export const commitRevision = (slot, revision, state) => { if (state) setLinkOrFail(state, revision, { slot }); };
 // Does this copy descend from the version that was synced? 'ok', 'older' (it is behind what was synced, or it is an earlier save of the same career), 'unlinked' (no proof of where it comes from).
 export function descends(state, link) {
   if (!link) return 'unlinked';
@@ -297,7 +306,7 @@ export async function uploadSave(slot, state, { name = null, meta = {}, create =
   } else if (!create) throw refusal('unlinked', 'Questa copia non è collegata alla carriera online: scegli come riconciliarla.');
   const packed = await pack(state);
   const body = await call(`/api/saves/${encodeURIComponent(slot)}`, { method: 'PUT', body: { ...packed, name, meta, baseRevision, origin: { localRevision: localRevisionOf(state) } } });
-  setLink(state, body.revision, { slot });
+  setLinkOrFail(state, body.revision, { slot });
   return body;
 }
 // The player's explicit choice to replace the online version with the copy of this device. It names the revision the player saw; the replaced version is kept by the server (history) and the
@@ -307,7 +316,7 @@ export async function restoreSave(slot, state, { expectedRevision, name = null, 
   if (slotForCareer(careerIdOf(state)) !== slot) throw refusal('slot-mismatch', 'La carriera non corrisponde allo slot online.', 400);
   const packed = await pack(state);
   const body = await call(`/api/saves/${encodeURIComponent(slot)}/restore`, { method: 'POST', body: { ...packed, name, meta, expectedRevision } });
-  setLink(state, body.revision, { slot });
+  setLinkOrFail(state, body.revision, { slot });
   return body;
 }
 // A version of the history becomes the online one again (the server keeps the one it replaces). The game of the player changes only when the caller downloads it afterwards.

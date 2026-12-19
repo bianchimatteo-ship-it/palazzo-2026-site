@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 6–11 (Auto Backup): le carriere locali (archivio del WebView) restano nel backup; sono esclusi gli identificativi di dispositivo e i dati degli SDK pubblicitari, che non devono passare a un altro telefono. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="com.inmobi.sdk.xml" />
+    <exclude domain="sharedpref" path="IABTCF.xml" />
+    <exclude domain="sharedpref" path="APPODEAL.xml" />
+    <exclude domain="sharedpref" path="appodeal.xml" />
+    <exclude domain="database" path="inmobi" />
+    <exclude domain="file" path="appodeal" />
+    <exclude domain="cache" path="." />
+</full-backup-content>

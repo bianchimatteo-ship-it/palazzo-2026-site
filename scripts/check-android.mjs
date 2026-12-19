@@ -48,6 +48,11 @@ else notes.push(`versionCode ${versionCode} / versionName ${versionName}: confro
 const gradleSdk = await text('android/variables.gradle');
 assert.ok(Number(/targetSdkVersion = (\d+)/.exec(gradleSdk)?.[1]) >= 35, 'targetSdk almeno 35 (requisito di Google Play).');
 const manifest = await text('android/app/src/main/AndroidManifest.xml');
+// Backup: Auto Backup resta attivo (le carriere locali devono sopravvivere al ripristino), ma con regole esplicite che escludono gli identificativi degli SDK pubblicitari.
+if (/android:allowBackup="true"/.test(manifest)) {
+  assert.ok(/android:fullBackupContent="@xml\/backup_rules"/.test(manifest) && /android:dataExtractionRules="@xml\/data_extraction_rules"/.test(manifest), 'allowBackup=true richiede backup_rules.xml e data_extraction_rules.xml (Android 6–11 e 12+).');
+  for (const file of ['backup_rules.xml', 'data_extraction_rules.xml']) assert.ok(/<exclude domain="sharedpref"/.test(await text(`android/app/src/main/res/xml/${file}`)), `${file} non esclude gli identificativi degli SDK.`);
+}
 assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map(match => match[1]).sort(), ['com.android.vending.BILLING', 'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS'].sort(), 'I permessi dichiarati sono solo INTERNET, com.android.vending.BILLING (Google Play Billing, richiesto da Play Console) e POST_NOTIFICATIONS (le notifiche push, chieste solo quando il giocatore le attiva).');
 
 // ---------- 2. signing ----------
