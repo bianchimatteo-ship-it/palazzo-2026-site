@@ -147,8 +147,9 @@ const liveRecords = async scope => (await logoStore.all(scope).catch(() => [])).
 
 // ---------- export ----------
 // Every logo of the catalog in use, in one zip. Returns { blob, fileName, count, skipped }. Nothing is changed.
-export async function exportLogosZip({ scope = scopeNow(), now = new Date() } = {}) {
-  const records = (await liveRecords(scope)).sort((a, b) => String(a.partyId).localeCompare(String(b.partyId)));
+// `only` (a Set of party ids): the logos of those parties alone (the complete archive of a career carries the logos its parties use, core of career-archive.js).
+export async function exportLogosZip({ scope = scopeNow(), now = new Date(), only = null } = {}) {
+  const records = (await liveRecords(scope)).filter(record => !only || only.has(String(record.partyId))).sort((a, b) => String(a.partyId).localeCompare(String(b.partyId)));
   if (!records.length) throw fail('Non ci sono loghi da esportare: aggiungine almeno uno al catalogo.', 'empty');
   const files = [], logos = [], skipped = [];
   for (const [index, record] of records.entries()) {
