@@ -1,7 +1,7 @@
 // MULTIPLAYER 2.0 — the screens of the second version, as plain builders used by multiplayer-page.js: the choice of game and format, the existing parties, the Comune, the race panel of a match of personal
 // tracks (the two careers side by side), the final screen with the reason of the result, the rankings (world and season) and the competitive profile. The browser draws what the server says: progress,
 // weeks, values and reasons all come from the Worker (worker-mp-tracks.js); nothing here computes a result.
-import { esc, num, badge } from './sections-kit.js?v=20261219-2';
+import { esc, num, badge } from './sections-kit.js?v=20261219-4';
 
 const DECIDING = ['il valore dell’obiettivo', 'i voti (quota nazionale)', 'i seggi', 'la reputazione', 'il sorteggio deterministico'];
 export const isRace = m => Boolean(m?.race);

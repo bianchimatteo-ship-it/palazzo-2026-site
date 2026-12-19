@@ -28,3 +28,8 @@ Piattaforma nativa **emulata** (non un telefono Android né Google Play Games pe
 ## Limiti noti
 - Acquisti reali (Billing Production): flag `BILLING_PURCHASES_ENABLED="false"` e nessuna credenziale Play sul Worker di Produzione. Attività separata, non verificata.
 - Il versionCode su Play va controllato in Play Console prima del caricamento.
+
+## Collegamento veritiero e backup (19/12/2026)
+- **Archivio pieno o bloccato.** Il collegamento di una carriera all'account (`setLink()` in `src/data/repositories/account-sync.js`) vale solo se il browser lo ha davvero scritto e riletto. Prima un errore di quota veniva ignorato e l'app dichiarava un collegamento che non esisteva; ora `uploadSave`, `restoreSave`, `downloadSave` e la coda mostrano un errore con la causa («Salvato online, ma questo dispositivo non ha potuto registrare il collegamento…») e non segnano «sincronizzato». Test: `npm run check:account-link-quota` (13 controlli).
+- **Android.** `allowBackup` resta attivo (le carriere locali devono sopravvivere al ripristino) con regole esplicite (`backup_rules.xml` per Android 6–11, `data_extraction_rules.xml` per Android 12+) che escludono identificativi e dati degli SDK pubblicitari. **Limite dichiarato:** il token di sessione vive nell'archivio del WebView, insieme alle carriere locali: non si può escludere da solo senza perdere le carriere. La mitigazione è la scadenza delle sessioni (30 giorni) e la chiusura delle sessioni al cambio password. Un token migrato in un backup non è provato come sfruttabile né escluso: **NON VERIFICATO** senza un ripristino su dispositivo fisico. Keystore Android e Keychain iOS non sono usati per i token (il gioco non ha un archivio sicuro nativo): lavoro futuro, da approvare.
+

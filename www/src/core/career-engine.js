@@ -1,48 +1,49 @@
-import { regimeRoleCaps } from './game-modes.js?v=20261219-2';
-import { jsonClone } from './json-clone.js?v=20261219-2';
-import { uniqueId } from './ids.js?v=20261219-2';
-import { advanceDays, formatDate, nextMunicipalVote, nextProvincialVote, nextRegionalVote } from './time.js?v=20261219-2';
-import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261219-2';
-import { CALENDAR_RULES, harmonizeElections, pickRoundDate, settleOpenRounds } from './calendar-planner.js?v=20261219-2';
-import { activeMinisters, governingGroupIds, playerInMajority } from './parliament-engine.js?v=20261219-2';
+import { regimeRoleCaps } from './game-modes.js?v=20261219-4';
+import { jsonClone } from './json-clone.js?v=20261219-4';
+import { openPrimaries, resolvePrimaries, primariesEffects, primariesAction } from './primaries-engine.js?v=20261219-4';
+import { uniqueId } from './ids.js?v=20261219-4';
+import { advanceDays, formatDate, nextMunicipalVote, nextProvincialVote, nextRegionalVote } from './time.js?v=20261219-4';
+import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261219-4';
+import { CALENDAR_RULES, harmonizeElections, pickRoundDate, settleOpenRounds } from './calendar-planner.js?v=20261219-4';
+import { activeMinisters, governingGroupIds, playerInMajority } from './parliament-engine.js?v=20261219-4';
 import {
   APPOINTMENTS, CAREER_EVENTS, CURRENT_TEMPLATES, EARLY_ELECTION_AFTER_WEEKS, ELECTION_SCHEDULE,
   FORCED_EVENTS, LEGACY_RIVAL_NAMES, SIMULATED_RIVAL_LABEL, FOUNDER_RANK, LEVEL_FIRST_ELECTION, OFFICE_INCOME, PARTY_RANKS, RELATION_TEMPLATES, STAT_LABELS,
-  AGENDA_CAPS, EVENT_CAPS, EVENT_NOT_IN_FORMS, ROLE_CAPABILITIES, ROLE_LABELS, SITUATION_EVENTS, WEEKLY_ACTION_POINTS, WEEKLY_ACTIVITIES, PARTY_LINES, CURRENT_LINES, PARTY_INVESTMENTS, COMMUNICATION_STYLES, CURRENT_AREAS, ROUND_RULES } from '../data/simulation/career-rules.js?v=20261219-2';
-import { ACTIVITY_FINANCE_CATEGORY } from '../data/simulation/finance-rules.js?v=20261219-2';
-import { ELECTED_CONTRIBUTION, SELECTION_LEAD_DAYS } from '../data/simulation/organization-rules.js?v=20261219-2';
-import { ITALIAN_REGIONS, hasProvincialLevel } from '../data/regions.js?v=20261219-2';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261219-2';
-import { createMandate, setMandateStatus, staffWeek, updateMandate } from './staff-engine.js?v=20261219-2';
-import { beginOperation, book, buyInvestment, contributeToParty, createFinance, depositElectionFund, depositReserve, hasAsset, normalizeFinance, releaseReserve, requestPartyFunds, settleFinanceWeek, settleOperations, settleTransfers, supporterIncome, treasuryOperation } from './finance-engine.js?v=20261219-2';
-import { startPartyOp, settlePartyOps } from './party-treasury-ops.js?v=20261219-2';
-import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261219-2';
-import { identityOf, humanLabel, isPlaceholderName } from './identity.js?v=20261219-2';
-import { addMembers, advanceOrganization, allocateCurrentPortfolios, applyOrgEffects, createOrganization, isPartyLeader, normalizeCurrentProfiles, normalizeOrganization, rememberCurrent, treasuryBook } from './organization-engine.js?v=20261219-2';
-import { advanceContacts, changeContact, contactLabel } from './contacts-engine.js?v=20261219-2';
-import { HARD_CATEGORIES, difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261219-2';
-import { AREA_GROUPS, macroAreaOf } from '../data/simulation/policy-rules.js?v=20261219-2';
-import { advancementOdds, evaluateAdvancement, progressionFactors } from './progression-engine.js?v=20261219-2';
-import { advanceCommittees, applyCommitteeAction, applyLocalEvent, COMMITTEE_ACTIONS, COMMITTEE_LEVELS, COMMITTEE_STATES, committeeActionCost, foundCommittee, leaderStance, scaleOf, territorialControl } from './committee-engine.js?v=20261219-2';
-import { europeanElectionDate, legislatureTerm, LEGISLATURE_RULES, sundayOnOrBefore } from './legislature-engine.js?v=20261219-2';
-import { CADRE_ACTIONS, CONGRESS_ACTIONS, LIFE_MEMORY_KINDS, LIFE_SITUATIONS, SPLINTER_NAMES } from '../data/simulation/party-life-rules.js?v=20261219-2';
-import { DAILY_EVENTS } from '../data/simulation/daily-events.js?v=20261219-2';
-import { eventDay, pickWeighted, reactionRelevance } from './event-engine.js?v=20261219-2';
-import { heldOffices, localOffices } from './office-engine.js?v=20261219-2';
-import { worksSignals } from './local-works-engine.js?v=20261219-2';
-import { SECTOR_GAINS, advanceStanding, applyStandingEffects, createStanding, gainSector, normalizeStanding, sectorValue, standingOf } from './standing-engine.js?v=20261219-2';
-import { EVENT_SECTORS } from '../data/simulation/standing-rules.js?v=20261219-2';
-import { affiliationOf, scenarioCapitalGain, scenarioGrowth, scenarioInit, scenarioOf } from './scenario-engine.js?v=20261219-2';
-import { PRESIDENCY_SITUATIONS } from '../data/simulation/presidency-rules.js?v=20261219-2';
-import { START_SITUATIONS } from '../data/simulation/start-rules.js?v=20261219-2';
-import { AMBITION_BROKEN, AMBITION_COST, AMBITION_KEPT, OBJECTIVE_BY_ID, OBJECTIVE_SITUATIONS } from '../data/simulation/objective-rules.js?v=20261219-2';
-import { ambitionProblem, bump, bumpAmbition, bumpDecision, expiredAmbitions, isClassicObjective, objectiveBase, objectiveStatus } from './objective-engine.js?v=20261219-2';
-import { advanceStart, hasStart, startBase, startFundsFactor, startInit, startSpecial } from './start-engine.js?v=20261219-2';
-import { advanceLife, breakPact, cadreAction, cadreDecision, congressActionsOf, congressWork, createLife, honourCadrePromises, honourListPacts, lapseAnswer, lifeOverview, normalizeLife, resolveCongress, respondRequest, startRebuild } from './party-life-engine.js?v=20261219-2';
-import { enterNewParty, foundParty, mergeParties, OP_COSTS, partyOpsAvailability, renameParty, splitOff } from './party-ops-engine.js?v=20261219-2';
+  AGENDA_CAPS, EVENT_CAPS, EVENT_NOT_IN_FORMS, ROLE_CAPABILITIES, ROLE_LABELS, SITUATION_EVENTS, WEEKLY_ACTION_POINTS, WEEKLY_ACTIVITIES, PARTY_LINES, CURRENT_LINES, PARTY_INVESTMENTS, COMMUNICATION_STYLES, CURRENT_AREAS, ROUND_RULES } from '../data/simulation/career-rules.js?v=20261219-4';
+import { ACTIVITY_FINANCE_CATEGORY } from '../data/simulation/finance-rules.js?v=20261219-4';
+import { ELECTED_CONTRIBUTION, SELECTION_LEAD_DAYS } from '../data/simulation/organization-rules.js?v=20261219-4';
+import { ITALIAN_REGIONS, hasProvincialLevel } from '../data/regions.js?v=20261219-4';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261219-4';
+import { createMandate, setMandateStatus, staffWeek, updateMandate } from './staff-engine.js?v=20261219-4';
+import { beginOperation, book, buyInvestment, contributeToParty, createFinance, depositElectionFund, depositReserve, hasAsset, normalizeFinance, releaseReserve, requestPartyFunds, settleFinanceWeek, settleOperations, settleTransfers, supporterIncome, treasuryOperation } from './finance-engine.js?v=20261219-4';
+import { startPartyOp, settlePartyOps } from './party-treasury-ops.js?v=20261219-4';
+import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261219-4';
+import { identityOf, humanLabel, isPlaceholderName } from './identity.js?v=20261219-4';
+import { addMembers, advanceOrganization, allocateCurrentPortfolios, applyOrgEffects, createOrganization, isPartyLeader, normalizeCurrentProfiles, normalizeOrganization, rememberCurrent, treasuryBook } from './organization-engine.js?v=20261219-4';
+import { advanceContacts, changeContact, contactLabel } from './contacts-engine.js?v=20261219-4';
+import { HARD_CATEGORIES, difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261219-4';
+import { AREA_GROUPS, macroAreaOf } from '../data/simulation/policy-rules.js?v=20261219-4';
+import { advancementOdds, evaluateAdvancement, progressionFactors } from './progression-engine.js?v=20261219-4';
+import { advanceCommittees, applyCommitteeAction, applyLocalEvent, COMMITTEE_ACTIONS, COMMITTEE_LEVELS, COMMITTEE_STATES, committeeActionCost, foundCommittee, leaderStance, scaleOf, territorialControl } from './committee-engine.js?v=20261219-4';
+import { europeanElectionDate, legislatureTerm, LEGISLATURE_RULES, sundayOnOrBefore } from './legislature-engine.js?v=20261219-4';
+import { CADRE_ACTIONS, CONGRESS_ACTIONS, LIFE_MEMORY_KINDS, LIFE_SITUATIONS, SPLINTER_NAMES } from '../data/simulation/party-life-rules.js?v=20261219-4';
+import { DAILY_EVENTS } from '../data/simulation/daily-events.js?v=20261219-4';
+import { eventDay, pickWeighted, reactionRelevance } from './event-engine.js?v=20261219-4';
+import { heldOffices, localOffices } from './office-engine.js?v=20261219-4';
+import { worksSignals } from './local-works-engine.js?v=20261219-4';
+import { SECTOR_GAINS, advanceStanding, applyStandingEffects, createStanding, gainSector, normalizeStanding, sectorValue, standingOf } from './standing-engine.js?v=20261219-4';
+import { EVENT_SECTORS } from '../data/simulation/standing-rules.js?v=20261219-4';
+import { affiliationOf, scenarioCapitalGain, scenarioGrowth, scenarioInit, scenarioOf } from './scenario-engine.js?v=20261219-4';
+import { PRESIDENCY_SITUATIONS } from '../data/simulation/presidency-rules.js?v=20261219-4';
+import { START_SITUATIONS } from '../data/simulation/start-rules.js?v=20261219-4';
+import { AMBITION_BROKEN, AMBITION_COST, AMBITION_KEPT, OBJECTIVE_BY_ID, OBJECTIVE_SITUATIONS } from '../data/simulation/objective-rules.js?v=20261219-4';
+import { ambitionProblem, bump, bumpAmbition, bumpDecision, expiredAmbitions, isClassicObjective, objectiveBase, objectiveStatus } from './objective-engine.js?v=20261219-4';
+import { advanceStart, hasStart, startBase, startFundsFactor, startInit, startSpecial } from './start-engine.js?v=20261219-4';
+import { advanceLife, breakPact, cadreAction, cadreDecision, congressActionsOf, congressWork, createLife, honourCadrePromises, honourListPacts, lapseAnswer, lifeOverview, normalizeLife, resolveCongress, respondRequest, startRebuild } from './party-life-engine.js?v=20261219-4';
+import { enterNewParty, foundParty, mergeParties, OP_COSTS, partyOpsAvailability, renameParty, splitOff } from './party-ops-engine.js?v=20261219-4';
 // The decisions of the party's internal life join the situation events; the daily events join the procedural ones.
-import { RIVAL_SITUATIONS } from '../data/simulation/rival-life-rules.js?v=20261219-2';
-import { REGIME_EVENTS } from '../data/simulation/regime-events.js?v=20261219-2';
+import { RIVAL_SITUATIONS } from '../data/simulation/rival-life-rules.js?v=20261219-4';
+import { REGIME_EVENTS } from '../data/simulation/regime-events.js?v=20261219-4';
 const SITUATIONS = { ...RIVAL_SITUATIONS, ...SITUATION_EVENTS, ...LIFE_SITUATIONS, ...PRESIDENCY_SITUATIONS, ...START_SITUATIONS, ...OBJECTIVE_SITUATIONS };
 const EVENT_POOL = [...CAREER_EVENTS, ...DAILY_EVENTS, ...REGIME_EVENTS];
 
@@ -1526,10 +1527,24 @@ function decideSelection(ctx, method, item, lines) {
   const relation = id => relationValue(game, id) ?? 50;
   let bonus = 0;
   if (method === 'primarie') {
-    const chance = clamp(0.3 + ((ctx.stats.popularity ?? 40) - 40) / 100 + (relation('civic') - 45) / 200, 0.1, 0.85);
-    const won = draw(game) < chance;
-    bonus = won ? 5 : -2;
-    lines.push(won ? 'Vinci le primarie: la candidatura è tua di diritto.' : 'Le primarie premiano un altro nome: parti in salita.');
+    // A real internal contest: candidates, two weeks of internal campaign, turnout, vote, runoff if needed, proclamation (src/core/primaries-engine.js). The nomination bonus arrives with the result.
+    const week = game.week.index;
+    const timeline = game.timeline ?? [];
+    const opened = openPrimaries({
+      seed: game.seed ?? 1, week, electionId: item.params.electionId, election: item.params.election, level: item.params.level ?? 'comunale',
+      party: game.party, org, relation, prep: 20 + Math.round(((ctx.stats.popularity ?? 40) - 40) / 4),
+      recentActivities: Math.min(4, timeline.filter(entry => (entry.week ?? -99) >= week - 4).length),
+      player: { name: 'Tu', popularity: ctx.stats.popularity ?? 40, reputation: ctx.stats.reputation ?? 50, influence: ctx.stats.influence ?? 30 }
+    });
+    if (!opened.eligible.ok) {
+      bonus = -2;
+      lines.push(`Non raggiungi i sostegni richiesti per correre alle primarie (${opened.eligible.signatures} tra gli iscritti): resti fuori e parti in salita.`);
+    } else {
+      org.primaries = { ...org.primaries, [item.params.electionId]: opened };
+      lines.push(`Si aprono le primarie per ${item.params.election}: ${opened.candidates.length} candidati, due settimane di campagna interna, voto alla settimana ${opened.voteWeek}.`);
+      org.selections = { ...org.selections, [item.params.electionId]: { method, bonus: 0, pending: true, week, election: item.params.election, source: SIM } };
+      return;
+    }
   } else if (method === 'accordo') {
     // A record of elections won makes the leadership more willing to give a good place on the list.
     const wins = (game.timeline ?? []).filter(entry => entry.kind === 'elezione' && entry.tone === 'good').length;
@@ -1544,6 +1559,23 @@ function decideSelection(ctx, method, item, lines) {
   // A sponsor in the party (an area that backs the player's candidacy) weighs on the nomination.
   if (org.sponsor && org.sponsor.until >= game.week.index && game.party.alignedCurrentId === org.sponsor.currentId) { bonus += org.sponsor.bonus; lines.push(`Il padrino interno pesa sulla candidatura: +${org.sponsor.bonus}`); }
   org.selections = { ...org.selections, [item.params.electionId]: { method, bonus, week: game.week.index, election: item.params.election, source: SIM } };
+}
+// The counting of the primaries that reached their day: result, effects on the nomination and on the party, memory.
+function settlePrimaries(ctx, week, date) {
+  const game = ctx.game, org = game.party?.org, lines = [];
+  for (const [electionId, primaries] of Object.entries(org?.primaries ?? {})) {
+    if (primaries.status !== 'campagna' || primaries.voteWeek > week) continue;
+    const result = resolvePrimaries(primaries, { members: org.members ?? 0, cohesion: org.cohesion ?? 50, mobilization: Math.min(100, (org.militants ?? 0) / Math.max(1, org.members ?? 1) * 100 * 4) });
+    const effect = primariesEffects(result);
+    org.selections = { ...org.selections, [electionId]: { method: 'primarie', bonus: effect.bonus, week, election: primaries.election, winner: result.winnerName, source: SIM } };
+    org.cohesion = Math.round(clamp((org.cohesion ?? 50) + effect.cohesion));
+    org.members = Math.max(0, Math.round((org.members ?? 0) * (1 + effect.members / 100)));
+    if (!result.playerWon && effect.relationWinner) changeRelation(game, result.winnerId, effect.relationWinner);
+    lines.push(`Primarie per ${primaries.election}: ${result.playerWon ? 'vinci' : `vince ${result.winnerName}`}${result.runoff ? ' al ballottaggio' : ''}.`, ...result.reasons.slice(2));
+    recordCurrentDecision(game, 'primarie', `Primarie per ${primaries.election}: ${result.playerWon ? 'vittoria' : 'sconfitta'}`, { weight: 1.2 });
+    addLog(game, date, 'partito', `Primarie per ${primaries.election}`, [result.playerWon ? 'Candidatura assegnata a te.' : `Candidatura a ${result.winnerName}.`, ...result.reasons], result.playerWon ? 'good' : 'neutral');
+  }
+  return lines;
 }
 // A merger accepted from a request happens in the career now; the world and the Parliament follow in the store.
 function settleMergers(ctx, env, specials) {
@@ -1822,6 +1854,19 @@ export function setCandidacyRule(input, env, rule) {
   if (rule === 'territori') for (const section of party.org.sections) section.vitality = Math.round(clamp(section.vitality + 5));
   recordCurrentDecision(ctx.game, 'regola-candidature', `Regola candidature: ${CANDIDACY_RULES[rule].label}`, { weight: 1.2 });
   addLog(ctx.game, env.currentDate, 'partito', `Nuova regola per le candidature: ${CANDIDACY_RULES[rule].label}`, lines, 'neutral');
+  return { ctx };
+}
+// A move of the internal campaign of open primaries: it costs what it says (funds from the party treasury, political capital) and raises the player's preparation / the turnout.
+export function primariesCampaign(input, env, electionId, kind) {
+  const ctx = start(input);
+  const game = ctx.game;
+  const primaries = game.party?.org?.primaries?.[electionId];
+  if (!primaries) throw new Error('Non ci sono primarie aperte per questa elezione.');
+  const out = primariesAction(primaries, kind, { funds: game.resources.funds ?? 0, politicalCapital: game.resources.politicalCapital ?? 0, week: game.week.index });
+  if (!out.ok) throw new Error(out.reason);
+  if (out.cost.funds) book(game, -out.cost.funds, 'partito', `Primarie: ${out.label.toLowerCase()}`, env.currentDate);
+  if (out.cost.politicalCapital) game.resources.politicalCapital = Math.max(0, (game.resources.politicalCapital ?? 0) - out.cost.politicalCapital);
+  addLog(game, env.currentDate, 'partito', `Primarie: ${out.label}`, [`Preparazione +${out.gain}.`], 'neutral');
   return { ctx };
 }
 export function callEarlyCongress(input, env) {
@@ -2518,6 +2563,8 @@ function weeklySystems(ctx, env, date, closing, lines, specials) {
       const rival = [...party.currents].filter(current => current.id !== party.alignedCurrentId && (current.value ?? current.relation ?? 50) < 35).sort((a, b) => b.strength - a.strength)[0];
       if (rival && draw(game) < 0.15) { game.flags.currentChallengeWeek = closing; raiseSituation(ctx, 'sfida-corrente', { currentA: rival.label, currentAId: rival.id, rank: party.rankTitle.toLowerCase() }); }
     }
+    // Primaries whose day of the vote has come are counted now.
+    if (party.org?.primaries) lines.push(...settlePrimaries(ctx, closing, date));
     // Candidate selection opens a few weeks before each candidacy window.
     if (party.affiliation === 'member') {
       const soon = game.elections.find(entry => ['upcoming', 'open'].includes(entry.status) && !party.org.selections?.[entry.id] && entry.windowOpensAt <= advanceDays(date, SELECTION_LEAD_DAYS) && date <= entry.windowClosesAt);

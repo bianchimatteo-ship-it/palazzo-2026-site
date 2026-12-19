@@ -26,3 +26,8 @@ Aggiornata il 17/12/2026 (Master Upgrade, Prompt 4). Nessun dato è stato invent
 ## Non obbligatori (per completezza)
 
 `conservazione-inattivi`, `verifica-identita-richieste`, `legge-foro`, `ricompense-social-policy`, `statistiche-aggregate`: restano «mancanti», senza effetto sul controllo di rilascio.
+
+## Verifica del 19/12/2026 (Prompt 1 + Prompt 2)
+
+Nessuna voce cambia stato: le informazioni riservate al titolare (indirizzo, DPA Cloudflare e fornitori, età minima e mercati, licenze di marchi/stemmi/foto, provider email, qualifica del trader e obblighi DSA, classificazione per età degli store, rappresentanza legale, scheda «Sicurezza dei dati»/App Privacy per Appodeal) restano **da fornire** e non bloccano gli interventi tecnici. Nessun dato è stato inventato. Dal punto di vista tecnico: la cancellazione dell'account (D1, R2, sessioni, push, Multiplayer) è verificata da `check:account-deletion` (PASS); il backup Android resta attivo per le carriere locali, con regole esplicite che escludono gli identificativi degli SDK pubblicitari (`android/app/src/main/res/xml/backup_rules.xml`, `data_extraction_rules.xml`): la scheda «Sicurezza dei dati» deve dichiarare che i dati dell'app possono essere inclusi nel backup di Google.
+

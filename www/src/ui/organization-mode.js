@@ -1,18 +1,19 @@
 // The party as an organisation, and the real parliamentarians the career deals with.
-import { rewardOffer } from './funds-ad.js?v=20261219-2';
-import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261219-2';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261219-2';
-import { contactStance } from '../core/contacts-engine.js?v=20261219-2';
-import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261219-2';
-import { artTile, glyph } from './visuals.js?v=20261219-2';
-import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261219-2';
-import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261219-2';
-import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261219-2';
-import { donut, stackedBar } from './chart-kit.js?v=20261219-2';
-import { illustration } from './illustrations.js?v=20261219-2';
+import { rewardOffer } from './funds-ad.js?v=20261219-4';
+import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261219-4';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261219-4';
+import { contactStance } from '../core/contacts-engine.js?v=20261219-4';
+import { PRIMARIES_RULES } from '../core/primaries-engine.js?v=20261219-4';
+import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261219-4';
+import { artTile, glyph } from './visuals.js?v=20261219-4';
+import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261219-4';
+import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261219-4';
+import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261219-4';
+import { donut, stackedBar } from './chart-kit.js?v=20261219-4';
+import { illustration } from './illustrations.js?v=20261219-4';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { ringRow, ringTone } from './rings.js?v=20261219-2';
-import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261219-2';
+import { ringRow, ringTone } from './rings.js?v=20261219-4';
+import { breakdown, esc, euro, levelState, lineChart, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState } from './charts.js?v=20261219-4';
 
 const TREND_LABELS = { crescita: 'In crescita', calo: 'In calo', stabile: 'Stabile' };
 
@@ -169,6 +170,33 @@ export function renderOrganizationPanel(state) {
 
 
 // Congress: the calendar, the currents and how they stand, what each prepares, the history of the votes and the selections of candidates (the methods of the party).
+// The primaries of the party, one card for each election: candidates with their strengths and weaknesses, the internal campaign moves (with their costs) while it lasts, and the result once counted.
+function primariesBlock(state, org) {
+  const list = Object.values(org.primaries ?? {}).sort((a, b) => (b.openedWeek ?? 0) - (a.openedWeek ?? 0)).slice(0, 4);
+  if (!list.length) return '<p class="quiet-copy" data-primaries-none>Nessuna primaria in corso. Quando il partito sceglie i candidati puoi chiedere le primarie: candidati, campagna interna, voto e ballottaggio, con le regole di gioco del partito (non la normativa elettorale vigente).</p>';
+  const week = state.game.week.index;
+  const funds = state.game.resources.funds ?? 0, capital = state.game.resources.politicalCapital ?? 0;
+  return list.map(primaries => {
+    const mine = primaries.candidates.find(item => item.isPlayer);
+    const cards = primaries.candidates.map(item => `<li class="${item.isPlayer ? 'is-aligned' : ''}"><span><strong>${esc(item.name)}</strong>${item.isPlayer ? '' : ' <small>(simulato)</small>'}<small>${esc(item.label)} · punti di forza: ${esc(item.profile.strengths.join(', '))} · debolezza: ${esc(item.profile.weaknesses.join(', '))}</small></span><span>${Math.round(Object.values(item.factors).reduce((a, b) => a + b, 0) / 5)}</span></li>`).join('');
+    const result = primaries.result;
+    let body;
+    if (result) {
+      const rounds = result.rounds.map(round => `<li><strong>${round.round === 1 ? 'Primo turno' : 'Ballottaggio'}</strong><small>affluenza ${String(round.turnoutPct).replace('.', ',')}% · ${round.voters.toLocaleString('it-IT')} votanti</small><span>${round.results.map(row => `${esc(row.name)} ${String(row.share).replace('.', ',')}%`).join(' · ')}</span></li>`).join('');
+      body = `<p class="org-agenda"><span><strong>${result.playerWon ? 'Hai vinto le primarie' : `Ha vinto ${esc(result.winnerName)}`}</strong><small>${esc(result.reasons.join(' '))}</small></span></p><ul class="org-selections">${rounds}</ul>`;
+    } else {
+      const left = Math.max(0, primaries.voteWeek - week);
+      const moves = Object.entries(PRIMARIES_RULES.actions).map(([id, action]) => {
+        const done = primaries.actions.some(entry => entry.kind === id && entry.week === week);
+        const why = done ? 'Già fatto questa settimana' : funds < action.cost.funds ? `Servono ${action.cost.funds} €` : capital < action.cost.politicalCapital ? `Servono ${action.cost.politicalCapital} di capitale politico` : '';
+        const cost = [action.cost.funds ? `${action.cost.funds} €` : '', action.cost.politicalCapital ? `${action.cost.politicalCapital} cap.` : ''].filter(Boolean).join(' · ') || 'gratis';
+        return `<li><span><strong>${esc(action.label)}</strong><small>${esc(action.hint)} · ${esc(cost)}</small></span><button type="button" class="secondary-button compact" data-primaries-action="${esc(primaries.id)}|${esc(id)}" ${why ? 'disabled aria-disabled="true"' : ''}>${why ? esc(why) : 'Fallo'}</button></li>`;
+      }).join('');
+      body = `<p class="org-agenda"><span><strong>Campagna interna: ${left > 0 ? `il voto è tra ${weeks(left)}` : 'si vota questa settimana'}</strong><small>Preparazione ${Math.round(mine?.factors.preparation ?? 0)} · chi vince ottiene la candidatura; se nessuno supera il 50% c’è il ballottaggio.</small></span></p><ul class="org-selections" data-primaries-moves>${moves}</ul>`;
+    }
+    return `<section class="org-primaries" data-primaries="${esc(primaries.id)}" data-primaries-status="${esc(primaries.status)}"><h4>Primarie per ${esc(primaries.election)} <small>${primaries.status === 'campagna' ? 'in corso' : 'concluse'}</small></h4><ul class="org-currents">${cards}</ul>${body}</section>`;
+  }).join('');
+}
 function congressPanel(state, org, weeksToCongress, selections) {
   const game = state.game, party = game.party;
   const currents = party.currents ?? [];
@@ -183,6 +211,7 @@ function congressPanel(state, org, weeksToCongress, selections) {
     <ul class="org-currents">${rows || '<li class="quiet-copy">Il partito non ha ancora correnti.</li>'}</ul>
     <p class="parliament-note">Schierarti, trattare e preparare le mozioni si fa dalla Segreteria (sezione «Il tuo partito»).</p>
     ${band('procedure', '3', 'Procedure di voto e selezioni', 'come il partito sceglie le candidature')}
+    ${primariesBlock(state, org)}
     <ul class="org-selections">${sel}</ul>
     ${band('storico', '4', 'Storico', 'risultati degli ultimi congressi')}
     <ul class="org-history">${past}</ul>`;

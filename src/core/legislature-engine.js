@@ -3,18 +3,18 @@
 // Chambers and their groups, the formation of the Government. Everything that happens is simulation: the real data are
 // the geography, the seats and the 2022 results the vote starts from; parties, coalitions, votes and seats of the game
 // are estimates of the game and never presented as real results.
-import { jsonClone } from './json-clone.js?v=20261219-2';
-import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rules.js?v=20261219-2';
-import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261219-2';
-import { actualTurnout } from './electorate.js?v=20261219-2';
-import { uniqueId } from './ids.js?v=20261219-2';
-import { identityOf } from './identity.js?v=20261219-2';
-import { advanceDays, formatDate } from './time.js?v=20261219-2';
-import { axisOf, nationalShares } from './world-engine.js?v=20261219-2';
-import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261219-2';
-import { archiveGovernment, confidenceBallotMissing, voteGovernmentConfidence } from './parliament-engine.js?v=20261219-2';
-import { seededRandom } from './vote-engine.js?v=20261219-2';
-import { EUROPEAN_CONSTITUENCIES } from '../data/simulation/campaign-rules.js?v=20261219-2';
+import { jsonClone } from './json-clone.js?v=20261219-4';
+import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rules.js?v=20261219-4';
+import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261219-4';
+import { actualTurnout } from './electorate.js?v=20261219-4';
+import { uniqueId } from './ids.js?v=20261219-4';
+import { identityOf } from './identity.js?v=20261219-4';
+import { advanceDays, formatDate } from './time.js?v=20261219-4';
+import { axisOf, nationalShares } from './world-engine.js?v=20261219-4';
+import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261219-4';
+import { archiveGovernment, confidenceBallotMissing, voteGovernmentConfidence } from './parliament-engine.js?v=20261219-4';
+import { seededRandom } from './vote-engine.js?v=20261219-4';
+import { EUROPEAN_CONSTITUENCIES } from '../data/simulation/campaign-rules.js?v=20261219-4';
 
 const SIM = 'simulation';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -861,10 +861,13 @@ export function majorityAfterVote(parliament, result, world = null, { exclude = 
     const partners = blocs.filter(bloc => bloc !== lead && !bloc.partyIds.some(id => blockedParty(id) && !lead.partyIds.includes(id) && !winnerMembers.has(id))).map(bloc => ({ bloc, value: affinity(lead, bloc) })).filter(item => item.value > -1.2).sort((a, b) => b.value - a.value || weightOf(b.bloc) - weightOf(a.bloc));
     const partyIds = [...lead.partyIds];
     const support = [];
-    for (const { bloc } of partners) {
+    for (const { bloc, value } of partners) {
       if (marginOf([...partyIds, ...support]) >= 0) break;
-      // A force far from the leader gives its votes from outside, without ministers.
-      (Math.abs(axis(bloc.leaderId) - axis(lead.leaderId)) >= 2 ? support : partyIds).push(...bloc.partyIds.filter(id => !partyIds.includes(id) && !support.includes(id)));
+      const far = Math.abs(axis(bloc.leaderId) - axis(lead.leaderId)) >= 2;
+      // A force far from the leader gives its votes from outside, without ministers, ONLY if the relations compensate the distance (a positive affinity: ties and no grudges):
+      // without an agreement or exceptional conditions the distant force stays in opposition (or abstains), and the majority simply fails.
+      if (far && value < 0) continue;
+      (far ? support : partyIds).push(...bloc.partyIds.filter(id => !partyIds.includes(id) && !support.includes(id)));
     }
     if (marginOf([...partyIds, ...support]) < 0) return;
     const widened = widen(partyIds, axis(lead.leaderId), byCloseness(axis(lead.leaderId), bloc => [...partyIds, ...support].some(id => bloc.partyIds.includes(id))));
@@ -875,7 +878,7 @@ export function majorityAfterVote(parliament, result, world = null, { exclude = 
   const [first, second] = ranked;
   if (first && second && ![...first.partyIds, ...second.partyIds].some(id => blockedParty(id) && !winnerMembers.has(id)) && Math.abs(axis(first.leaderId) - axis(second.leaderId)) <= 3 && marginOf([...first.partyIds, ...second.partyIds]) >= 0) candidates.push({ ...majority('grande-coalizione', first.leaderId, [...first.partyIds, ...second.partyIds], 'Grande coalizione'), weight: 0.35 * (crisis ? 1.4 : 1) });
   // The last resort: a technical Prime Minister backed by every force but the far ends.
-  const broad = blocs.filter(bloc => Math.abs(axis(bloc.leaderId)) < 3).flatMap(bloc => bloc.partyIds).filter(id => !blockedParty(id) || winnerMembers.has(id));
+  const broad = [...new Set(blocs.filter(bloc => Math.abs(axis(bloc.leaderId)) < 3).flatMap(bloc => bloc.partyIds).filter(id => !blockedParty(id) || winnerMembers.has(id)))];
   if (broad.length && marginOf(broad) >= 0) candidates.push({ ...majority('governo-del-presidente', null, broad, 'Governo del Presidente'), weight: candidates.length ? 0.25 * (crisis ? 1.5 : 1) : 1 });
   if (!candidates.length) return null;
   const total = candidates.reduce((sum, item) => sum + item.weight, 0);
@@ -895,7 +898,17 @@ export function majorityAfterVote(parliament, result, world = null, { exclude = 
     picked.supportPartyIds = [...new Set([...(picked.supportPartyIds ?? []), ...outside])];
     picked.groupIds = groupsOfParties(parliament, [...picked.partyIds, ...picked.supportPartyIds]);
   }
-  return { ...picked, alternatives: candidates.length, chance: Math.round(weight / total * 100) / 100, options };
+  // The stance of every force towards this majority, said explicitly (and the same on every run with the same state and seed): in the coalition with ministers, outside support without ministers,
+  // or opposition. A vote for one law, the first confidence and a lasting support are different things: none of them is deduced from another.
+  const inside = new Set(picked.partyIds), outsideSet = new Set(picked.supportPartyIds ?? []);
+  const leaderAxis = axis(picked.leaderId ?? picked.partyIds[0]);
+  const declarations = [...new Set(blocs.flatMap(bloc => bloc.partyIds))].map(id => {
+    if (inside.has(id)) return { partyId: id, stance: 'coalizione', reason: 'Fa parte della maggioranza e ha ministri.' };
+    if (outsideSet.has(id)) return { partyId: id, stance: 'sostegno-esterno', reason: 'Vota la fiducia senza ministri: rapporti e affinità compensano la distanza.' };
+    const gap = Math.abs(axis(id) - leaderAxis);
+    return { partyId: id, stance: 'opposizione', reason: gap >= 2 ? 'Distante dal programma della maggioranza e senza accordi: resta all’opposizione.' : 'Non è stata chiamata a far parte della maggioranza: resta all’opposizione.' };
+  });
+  return { ...picked, declarations, alternatives: candidates.length, chance: Math.round(weight / total * 100) / 100, options };
 }
 // The Chambers as they are now, read as the result of a vote (seats of every force in each Chamber): the consultations
 // of a crisis in a legislature not born from a vote of the game start from here.

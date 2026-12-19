@@ -692,3 +692,14 @@
 /* the explanation of an invitation (who is involved, what stays, the merge) takes the whole row, never the second narrow column */
 .coalition-actions [data-invite-for], .coalition-actions .invite-choice { grid-column:1 / -1; }
 @media (min-width:900px) { .coalition-actions { align-items:start; } .coalition-actions > .secondary-button[data-world-break] { grid-column:2; grid-row:1; } }
+
+/* Coalizioni per elezione: un solo blocco, schede ariose, selettore con ricerca */
+.coal-filter { display: grid; gap: 6px; margin: 8px 0 10px; font-size: 13px; }
+.coal-filter input { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(196,166,106,.34); background: var(--btn-access-bg, #1b1814); color: inherit; font: inherit; }
+.coal-pick { max-height: 340px; overflow: auto; padding-right: 4px; }
+.coal-pick li { padding: 8px 0; border-bottom: 1px solid rgba(196,166,106,.14); } .coal-pick li[hidden] { display: none; }
+.coal-board .coal-election { display: grid; gap: 12px; padding: 16px; margin: 12px 0; border-radius: 10px; border: 1px solid rgba(196,166,106,.26); background: rgba(255,255,255,.02); }
+.coal-board .coal-election > header { display: grid; gap: 4px; }
+.coal-board .coal-election > header strong { font-size: 1.05rem; }
+.coal-board .coal-election button { margin-top: 4px; }
+@media (max-width: 560px) { .coal-board .coal-election { padding: 14px; } .coal-board .coal-election button { width: 100%; } }
