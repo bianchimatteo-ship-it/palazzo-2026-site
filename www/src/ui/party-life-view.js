@@ -110,18 +110,39 @@ function congressCard(view, party, state) {
   const congress = view.congress;
   const lastRows = view.lastCongress ? `<h4>Ultimo congresso (settimana ${view.lastCongress.week})</h4><ul class="pl-rank">${view.lastCongress.ranked.map(row => `<li data-area="${esc(row.id)}" style="--area:${areaIdentity(row.id).color}" class="${row.id === view.lastCongress.winnerId ? 'is-lead' : ''}"><span>${areaMark(row.id)}${esc(row.label)}</span>${bar(row.pct, row.id === view.lastCongress.winnerId ? 'good' : '')}<b>${num(row.pct, 1)}%</b></li>`).join('')}</ul>` : '';
   if (!congress) return card({ className: 'pl-cat-congresso', kicker: 'CONGRESSO', title: party.affiliation === 'founder' ? 'Guidi il partito da fondatore: nessun congresso' : `Prossimo congresso: settimana ${view.nextCongressWeek ?? '—'}`, body: `<p class="sx-note">${party.affiliation === 'founder' ? 'Un partito appena fondato non ha congressi: li avrà quando sarà cresciuto.' : 'La stagione congressuale si apre circa otto mesi prima del voto: forza delle aree → preparazione → delegati → alleanze → trattative → mozioni → voto.'}</p>${lastRows}` });
-  const phases = congress.schedule.map(item => `<li class="${item.id === congress.phase ? 'current' : congress.schedule.findIndex(entry => entry.id === item.id) < congress.schedule.findIndex(entry => entry.id === congress.phase) ? 'done' : ''}"><span>${esc(item.label)}</span><small>sett. ${item.startWeek}</small></li>`).join('');
+  const phaseIndex = congress.schedule.findIndex(entry => entry.id === congress.phase);
+  const week = state?.game?.week?.index ?? 0;
+  const nextStart = congress.schedule[phaseIndex + 1]?.startWeek ?? null;
+  // 1. timeline: the seven phases with their start week; the current one says how long it still lasts (same component as the primaries: .pr-timeline)
+  const phases = congress.schedule.map((item, index) => { const current = item.id === congress.phase; const done = index < phaseIndex; return `<li class="${current ? 'current is-current' : done ? 'done is-done' : ''}" data-step="${esc(item.id)}"${current ? ' aria-current="step"' : ''}><span class="pr-dot" aria-hidden="true"></span><strong>${esc(item.label)}</strong><small>${current && nextStart != null ? `fino a sett. ${nextStart - 1}` : `sett. ${item.startWeek}`}</small></li>`; }).join('');
   const delegates = congress.delegates ? view.currents.map(item => { const n = congress.delegates.byCurrent[item.id] ?? 0; return `<li data-area="${esc(item.id)}" style="--area:${areaIdentity(item.id).color}" class="${item.aligned ? 'is-mine' : ''}"><span>${areaMark(item.id)}${esc(item.label)}</span>${bar(n, item.aligned ? 'good' : '', congress.delegates.total)}<b>${n}</b></li>`; }).join('') : '';
   const projection = congress.projection?.ranked?.map(row => `<li data-area="${esc(row.id ?? '')}" style="--area:${areaIdentity(row.id).color}" class="${row === congress.projection.winner ? 'is-lead' : ''}"><span>${areaMark(row.id)}${esc(row.label)}</span>${bar(row.pct, row === congress.projection.winner ? 'good' : '')}<b>${num(row.pct, 1)}%</b></li>`).join('') ?? '';
-  return card({ kicker: 'CONGRESSO · FORZA → PREPARAZIONE → DELEGATI → ALLEANZE → TRATTATIVE → MOZIONI → VOTO', title: `${congress.phaseLabel} · voto tra ${weeksLabel(congress.weeksLeft)}`, body: `<p>${esc(congress.phaseDetail ?? '')}</p><ol class="organ-ladder pl-phases">${phases}</ol>
+  const mine = view.currents.find(item => item.aligned);
+  const myProjection = congress.projection?.ranked?.find(row => row.id === mine?.id);
+  const leader = congress.projection?.winner;
+  const available = party.alignedCurrentId ? (congress.actions ?? []).filter(action => action.available && !action.reason && !costProblem(state.game, action.cost)).length : 0;
+  const kpis = `<div class="al-kpis pl-kpis" data-congress-kpis>
+    <div class="al-kpi is-warn"><span>Fase</span><strong>${esc(congress.phaseLabel)}</strong><small>${phaseIndex + 1} di ${congress.schedule.length}</small></div>
+    <div class="al-kpi"><span>Voto</span><strong>${weeksLabel(congress.weeksLeft)}</strong><small>${congress.schedule.at(-1)?.startWeek != null ? `settimana ${congress.schedule.at(-1).startWeek}` : ''}</small></div>
+    <div class="al-kpi"><span>Delegati</span><strong>${congress.delegates?.total ?? '—'}</strong><small>${congress.delegates ? `${congress.delegates.player ?? 0} legati a te` : 'eletti nella fase «Delegati»'}</small></div>
+    <div class="al-kpi ${leader && mine && leader.id === mine.id ? 'is-good' : ''}"><span>Se si votasse oggi</span><strong>${leader ? esc(leader.label) : '—'}</strong><small>${myProjection ? `la tua area ${num(myProjection.pct, 1)}%` : mine ? 'la tua area non è stimata' : 'non sei schierato'}</small></div>
+    <div class="al-kpi"><span>Azioni possibili ora</span><strong>${available}</strong><small>${(congress.actions ?? []).length} previste in questa stagione</small></div>
+  </div>`;
+  const history = (state?.game?.party?.org?.congress?.history ?? []).slice(0, 6);
+  const past = history.length > 1 ? `<details class="pl-congress-history" data-congress-history><summary>Storico dei congressi (${history.length})</summary><ul class="pl-notes">${history.map(item => `<li><small>sett. ${item.week}</small> vince <b>${esc(item.winner)}</b>${item.backed ? ' · con la tua area' : ''}</li>`).join('')}</ul></details>` : '';
+  return card({ className: 'pl-cat-congresso pl-congress', kicker: 'Congresso · sette fasi fino al voto', title: `${congress.phaseLabel} · voto tra ${weeksLabel(congress.weeksLeft)}`, body: `<ol class="pr-timeline pl-phases" data-congress-timeline aria-label="Fasi del congresso">${phases}</ol>
+    <p class="pl-phase-detail">${esc(congress.phaseDetail ?? '')}</p>
+    ${kpis}
+    <h4 class="pl-congress-h">1 · Delegati e aree</h4>
     <ul class="pl-area-legend" aria-label="Le aree del partito">${view.currents.map(item => `<li style="--area:${areaIdentity(item.id).color}">${areaMark(item.id)}<span>${esc(item.label)}</span></li>`).join('')}</ul>
-    <div class="sx-grid two"><div><h4>Delegati (${congress.delegates?.total ?? '—'}${congress.delegates?.player ? ` · ${congress.delegates.player} legati a te` : ''})</h4><ul class="pl-rank">${delegates}</ul></div><div><h4>Se si votasse oggi</h4><ul class="pl-rank">${projection || '<li>Stima non disponibile.</li>'}</ul></div></div>
-    ${congress.alliances.length ? `<h4>Alleanze di mozioni</h4><ul class="pl-notes">${congress.alliances.map(al => `<li>${esc(al.labels.join(' + '))} <small>(${esc(al.origin)})</small></li>`).join('')}</ul>` : ''}
+    <div class="sx-grid two"><div><h4>Delegati (${congress.delegates?.total ?? '—'}${congress.delegates?.player ? ` · ${congress.delegates.player} legati a te` : ''})</h4><ul class="pl-rank">${delegates || '<li class="quiet-copy">I delegati si eleggono nella fase «Elezione dei delegati».</li>'}</ul></div><div><h4>Se si votasse oggi</h4><ul class="pl-rank">${projection || '<li>Stima non disponibile.</li>'}</ul></div></div>
+    <h4 class="pl-congress-h">2 · Alleanze, trattative e mozioni</h4>
+    ${congress.alliances.length ? `<ul class="pl-notes">${congress.alliances.map(al => `<li>${esc(al.labels.join(' + '))} <small>(${esc(al.origin)})</small></li>`).join('')}</ul>` : '<p class="sx-note">Nessuna alleanza di mozioni finora: si formano nelle fasi «Alleanze» e «Trattative».</p>'}
     ${congress.notes.length ? `<ul class="pl-notes">${congress.notes.map(item => `<li><small>sett. ${item.week}</small> ${esc(item.text)}</li>`).join('')}</ul>` : ''}
+    <h4 class="pl-congress-h">3 · Che cosa puoi fare</h4>
     ${congressWork(view, congress, party, state)}
-    <p class="sx-note">I delegati nascono dalle federazioni: contano gli iscritti, la vitalità, chi guida il comitato e quanto l’area si è mobilitata. Le tue scelte passate (comitati, fondi, accordi, schieramenti) cambiano i numeri.</p>${lastRows}` });
+    <p class="sx-note">I delegati nascono dalle federazioni: contano gli iscritti, la vitalità, chi guida il comitato e quanto l’area si è mobilitata. Le tue scelte passate (comitati, fondi, accordi, schieramenti) cambiano i numeri.</p>${lastRows ? `<h4 class="pl-congress-h">4 · Storico</h4>${lastRows}` : ''}${past}` });
 }
-
 // The local leaders: people (first and last name, a «simulated person» badge) apart from the committees they lead. Filters by level and territory; every committee without a leader of its own
 // has its own row with the button to recruit one. The committee keeps its name; the leader keeps his.
 const LEVELS = ['regione', 'provincia', 'comune'];

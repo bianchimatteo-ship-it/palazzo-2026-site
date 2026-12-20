@@ -56,7 +56,9 @@ const LOADERS = {
   'hall-view': () => import('./hall-view.js?v=20261219-5'),
   'logo-catalog': () => import('./logo-catalog.js?v=20261219-5'),
   'illustrations': () => import('./illustrations.js?v=20261219-5'),
-  'guide-manual': () => import('../data/guide-manual.js?v=20261219-5')
+  'guide-manual': () => import('../data/guide-manual.js?v=20261219-5'),
+  // «Come giocare» (rules, paths, manual in chapters, «Chiedi al gioco»): drawn when the guide is opened
+  'guide-view': () => import('./guide-view.js?v=20261219-5')
 };
 const modules = new Map();
 const pending = new Map();
@@ -96,6 +98,7 @@ const html = (name, fn, fallback = LOADING_HTML) => (...args) => {
   return fallback;
 };
 // A helper that is not HTML (it can only be called once the page that uses it has been drawn): the real one when the module is here, otherwise nothing.
+export const renderGuideView = html('guide-view', 'renderGuideView');
 const sync = (name, fn, fallback = null) => (...args) => { const module = modules.get(name); return module ? module[fn](...args) : fallback; };
 
 // the command bar under the hero of the eight main pages: drawn as soon as its module is here (nothing is shown in its place until then)

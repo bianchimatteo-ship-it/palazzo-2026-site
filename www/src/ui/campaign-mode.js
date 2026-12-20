@@ -8,6 +8,8 @@ import { formatDate } from '../core/time.js?v=20261219-5';
 import { careerLevelLabel } from '../data/regions.js?v=20261219-5';
 import { upcomingElections, CANDIDACY_RULES } from '../core/career-engine.js?v=20261219-5';
 import { SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261219-5';
+import { SITUATION_EVENTS } from '../data/simulation/career-rules.js?v=20261219-5';
+import { selectionGuideRows } from '../core/primaries-view.js?v=20261219-5';
 import { candidacyBlock, candidacyLapses, personalCandidacies } from '../core/office-engine.js?v=20261219-5';
 import { candidacyFacts, heldOfficesOf } from '../core/roles.js?v=20261219-5';
 import { mandatePlace, renderElectionReport } from './election-report.js?v=20261219-5';
@@ -100,12 +102,8 @@ function bandNote(state) {
   return `<div class="municipality-band-field" data-municipality-band="${esc(info.band)}" data-municipality-basis="${esc(info.basis)}"><span class="campaign-kicker">DIMENSIONE DEL COMUNE</span><strong>${esc(text.title)}</strong><small>${esc(text.body)}</small><small>${esc(info.label)}${info.provisional?' · provvisoria':''}${info.nearThreshold?' · vicino alla soglia: con la popolazione legale la fascia potrebbe cambiare':''} · ${esc(info.note)}</small><small class="campaign-legal-ref">Riferimenti: ${esc(MUNICIPAL_LEGAL_REFERENCES.law)}. ${esc(MUNICIPAL_LEGAL_REFERENCES.verification)}.</small></div>`;
 }
 // How the party picks who runs, in plain words: the rule the secretary set, and the four ways the nomination is decided (primarie, accordo in direzione, indicazione dell’area, rinuncia) with what each costs and gives.
-const SELECTION_GUIDE = Object.freeze({
-  primarie: ['2 giorni · 400 €', 'La vince chi è più conosciuto e ascoltato: sostegno interno +5 se vinci, −2 se perdi.'],
-  accordo: ['4 capitale politico', 'Dipende dal rapporto con la direzione e dalle elezioni già vinte: sostegno interno fino a +7.'],
-  corrente: ['gratis', 'Funziona se la tua area guida il partito (+4); da minoranza vale poco (+1).'],
-  rinuncia: ['gratis', 'Nessuna candidatura interna: il partito ti sostiene un po’ di più (+1).']
-});
+// The guide is built from the same rules the engine applies: the cost of each choice (career-rules.js, «selezione-candidati») and the rules of the primaries (primaries-engine.js).
+const SELECTION_GUIDE = Object.freeze(selectionGuideRows(SITUATION_EVENTS['selezione-candidati']?.choices ?? []));
 function selectionGuide(state) {
   const party = state.game?.party; if (!party) return '';
   const rule = CANDIDACY_RULES[party.candidacyRule ?? 'segreteria'];

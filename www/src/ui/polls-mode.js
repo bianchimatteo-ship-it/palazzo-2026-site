@@ -136,7 +136,10 @@ export function nationalBars(world, poll, index, logo) {
   return `<div class="poll-bars">${rows.map(bar).join('')}${othersRow}${outside}</div>${moves}${watch}<p class="poll-footnote">${footnote}</p>`;
 }
 
-const shortLabel = item => item.abbreviation || (String(item.label).length > 14 ? `${String(item.label).slice(0, 13)}…` : item.label);
+// A coalition named after its leading force is shown as «<leader> e alleati» (translated whole), never cut to a half sentence like «Alleanza guidata da…» (P2-ALL-5).
+const LED_LABEL = /^(?:Coalizione|Alleanza) guidata da (.+)$/;
+const cut = text => (String(text).length > 14 ? `${String(text).slice(0, 13)}…` : String(text));
+const shortLabel = item => { if (item.abbreviation) return item.abbreviation; const led = LED_LABEL.exec(String(item.label ?? '')); return led ? `${cut(led[1])} e alleati` : cut(item.label); };
 export function trendChart(world, index) {
   const polls = world.polls.slice(-16);
   if (polls.length < 2) return '<p class="quiet-copy">Il trend compare dal secondo sondaggio: chiudi la settimana per la prossima rilevazione.</p>';

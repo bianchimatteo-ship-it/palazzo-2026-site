@@ -109,15 +109,21 @@ export function counterOf(ctx, answer) {
   return null;
 }
 
-// The whole round: every approver judged separately, the counter-proposal of the most demanding one when nobody refuses, and the outcome.
+// The whole round: every approver judged separately, one counter-proposal per hesitating partner when nobody refuses (the most demanding first), and the outcome.
 // outcome: accettata (all accept) | controproposta (nobody refuses, someone counter-proposes and has a counter) | respinta.
 export function negotiate(ctxFor, approvers) {
   const answers = approvers.map(partner => { const ctx = ctxFor(partner); const answer = judge(ctx); if (answer.stance === 'controproposta') { const counter = counterOf(ctx, answer); if (counter) answer.counter = counter; else answer.stance = 'rifiuta'; } return answer; });
   const refusing = answers.filter(item => item.stance === 'rifiuta');
   const countering = answers.filter(item => item.stance === 'controproposta').sort((a, b) => a.score - b.score);
   const outcome = refusing.length ? 'respinta' : countering.length ? 'controproposta' : 'accettata';
-  return { answers, outcome, counter: outcome === 'controproposta' ? countering[0].counter : null, reasons: refusing.map(item => item.why) };
+  // every partner that counter-proposes keeps its own counter-proposal (terms, reason, concession, score): the player answers each one; none is accepted on behalf of another (P2-ALL-2)
+  const counters = outcome === 'controproposta' ? countering.map(item => ({ ...item.counter, score: item.score, why: item.why ?? null, status: 'in-attesa' })) : [];
+  return { answers, outcome, counter: counters[0] ?? null, counters, reasons: refusing.map(item => item.why) };
 }
 
-export const NEGOTIATION_STATUS = Object.freeze({ controproposta: 'Controproposta in attesa', accettata: 'Accettata', conclusa: 'Conclusa con controproposta', respinta: 'Respinta', scaduta: 'Scaduta' });
-export const TERM_STATUS = Object.freeze({ aperto: 'In sospeso fino al voto', mantenuto: 'Mantenuto', tradito: 'Non rispettato', decaduto: 'Decaduto', rinviato: 'Rinviato' });
+export const NEGOTIATION_STATUS = Object.freeze({ controproposta: 'Controproposta da valutare', accettata: 'Accettata', conclusa: 'Conclusa con controproposta', respinta: 'Respinta', scaduta: 'Scaduta' });
+export const COUNTER_STATUS = Object.freeze({ 'in-attesa': 'Da valutare', accettata: 'Accettata', respinta: 'Respinta', decaduta: 'Decaduta', scaduta: 'Scaduta' });
+export const TERM_STATUS = Object.freeze({ aperto: 'Accordo attivo · verifica al voto', 'nomina-attesa': 'Promesso · attende la nomina', mantenuto: 'Mantenuto', tradito: 'Non rispettato', decaduto: 'Decaduto', rinviato: 'Rinviato' });
+// The states of an accord seen from the coalition of one election, kept apart (P2-ALL-4): a request waiting for answers, a counter-proposal to weigh, an accord accepted and active until the vote,
+// refused, expired, kept, betrayed, lapsed.
+export const ACCORD_STATES = Object.freeze({ 'proposta-in-attesa': ['Proposta in attesa', 'warn'], 'controproposta-da-valutare': ['Controproposta da valutare', 'warn'], 'accordo-attivo': ['Accordo accettato · impegno attivo', 'good'], respinto: ['Respinto', 'bad'], scaduto: ['Scaduto', 'off'], mantenuto: ['Mantenuto', 'good'], tradito: ['Tradito', 'bad'], decaduto: ['Decaduto', 'off'] });

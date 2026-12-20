@@ -6,7 +6,7 @@ import { districtRows } from '../core/legislature-engine.js?v=20261219-5';
 import { territoryResultsCard } from './territory-results-card.js?v=20261219-5';
 import { formatDate } from '../core/time.js?v=20261219-5';
 import { ALLIANCE_COLORS, NEUTRAL_COLOR, coalitionColor, forceColor } from './political-colors.js?v=20261219-5';
-import { glyph } from './visuals.js?v=20261219-5';
+import { emblem, glyph } from './visuals.js?v=20261219-5';
 import { arrow, badge, bar, card, esc, euro, kpi, kpiStrip, num, pct, table } from './sections-kit.js?v=20261219-5';
 import { toneEdge } from '../data/party-brand.js?v=20261219-5';
 import { ABSENT_COLOR, MAP_SCOPES, NO_DATA_COLOR, PRESENCE_NOTE, PROVINCE_INDICATOR_NOTE, italyMapInfo, italyMapSvg, italyMapTable, territoryTallies } from './italy-map.js?v=20261219-5';
@@ -53,6 +53,17 @@ const groupSwitch = (group, mode) => mode === '2022'
   : `<div class="nv-map-switch" role="group" aria-label="Raggruppa i collegi per">${MAP_GROUPS.map(([id, text]) => `<button type="button" class="${group === id ? 'active' : ''}" data-view-filter="mapGroup" data-view-filter-value="${id}" aria-pressed="${group === id}">${esc(text)}</button>`).join('')}</div>`;
 const edgeClass = color => { const edge = toneEdge(color); return edge ? ` edge-${edge}` : ''; };
 const swatch = color => `<i class="nv-swatch${edgeClass(color)}" style="background:${esc(color)}"></i>`;
+// The identity of a party on the page: its archived or official logo when there is one, otherwise its abbreviation on its colour (never colour alone). A coalition shows its leader's mark.
+// `MARKS` is set by renderNationalView from the catalogue and the logo resolver of the app; without them every mark falls back to abbreviation and colour.
+let MARKS = { logoFor: () => null, byId: new Map() };
+const markOf = (id, { label = null, color = null, overview = null } = {}) => {
+  const force = overview?.forces?.forces?.find(item => item.id === id) ?? null;
+  const party = MARKS.byId.get(id) ?? force ?? { id, label: label ?? id };
+  let logo = null; try { logo = MARKS.logoFor(party) ?? null; } catch { logo = null; }
+  return `<span class="nv-mark" data-party-mark="${esc(id ?? '')}" data-mark-kind="${logo ? 'logo' : 'sigla'}">${emblem({ label: party.label ?? label ?? id, abbreviation: party.abbreviation ?? force?.abbreviation ?? null, color: color ?? party.color ?? force?.color ?? null, logo }, 'sm')}</span>`;
+};
+const coalitionLeader = (overview, id) => (overview?.coalitions ?? []).find(item => item.id === id)?.leaderId ?? null;
+const blocMark = (overview, id, color) => { const leader = coalitionLeader(overview, id); return leader ? `${swatch(color)}${markOf(leader, { overview })}` : markOf(id, { color, overview }); };
 
 // ---------- calendar ----------
 function calendarCard(overview) {
@@ -91,9 +102,9 @@ function coalitionsCard(overview) {
   const rows = coalitions.map(coalition => {
     const members = coalition.partyIds.map(id => byId.get(id)).filter(Boolean);
     const share = members.reduce((sum, force) => sum + force.share, 0);
-    return `<li class="nv-coalition"><header>${swatch(colors.of(coalition.id))}<strong>${esc(coalition.label)}</strong><b>${pct(share)}</b></header>${bar(share, '', 60)}<p>${members.map(force => `<span class="${force.id === playerPartyId ? 'is-player' : ''}">${esc(force.abbreviation || force.label)} ${pct(force.share)}${force.id === coalition.leaderId ? ' · guida' : ''}</span>`).join('')}</p></li>`;
+    return `<li class="nv-coalition"><header>${swatch(colors.of(coalition.id))}<strong>${esc(coalition.label)}</strong><b>${pct(share)}</b></header>${bar(share, '', 60)}<p>${members.map(force => `<span class="${force.id === playerPartyId ? 'is-player' : ''}">${markOf(force.id, { overview })}${esc(force.abbreviation || force.label)} ${pct(force.share)}${force.id === coalition.leaderId ? ' · guida' : ''}</span>`).join('')}</p></li>`;
   }).join('');
-  const alone = forces.forces.filter(force => !inCoalition.has(force.id)).map(force => `<span class="${force.id === playerPartyId ? 'is-player' : ''}">${esc(force.abbreviation || force.label)} ${pct(force.share)}</span>`).join('');
+  const alone = forces.forces.filter(force => !inCoalition.has(force.id)).map(force => `<span class="${force.id === playerPartyId ? 'is-player' : ''}">${markOf(force.id, { overview })}${esc(force.abbreviation || force.label)} ${pct(force.share)}</span>`).join('');
   const choice = campaign?.playerChoice === 'alone' ? 'Il tuo partito corre da solo.' : campaign?.playerChoice ? `Il tuo partito corre in ${esc(coalitions.find(item => item.id === campaign.playerChoice)?.label ?? 'coalizione')}.` : '';
   let controls = '';
   if (campaign && !campaign.fixed && secretary && playerPartyId) {
@@ -127,8 +138,21 @@ function seatsBlock(result, chamber, overview, colors) {
   const blocs = [...data.coalitions.map(row => ({ id: row.id, seats: row.seats, uni: row.uni, prop: row.prop, estero: row.estero, share: row.share })), ...data.parties.filter(row => !row.coalitionId).map(row => ({ id: row.id, seats: row.seats, uni: row.uni, prop: row.prop, estero: row.estero, share: row.share }))].filter(row => row.seats > 0).sort((a, b) => b.seats - a.seats);
   const total = data.total || 1;
   const strip = `<div class="nv-seatbar" role="img" aria-label="${esc(`${chamber === 'camera' ? 'Camera' : 'Senato'}: ${blocs.map(row => `${label(row.id)} ${row.seats}`).join(', ')}; maggioranza ${data.majority}`)}">${blocs.map(row => `<i class="${edgeClass(colors.of(row.id)).trim()}" style="width:${row.seats / total * 100}%;background:${colors.of(row.id)}" title="${esc(`${label(row.id)}: ${row.seats}`)}"></i>`).join('')}<b style="left:${data.majority / total * 100}%" title="Maggioranza ${data.majority}"></b></div>`;
-  const rows = blocs.map(row => `<li class="${row.seats >= data.majority ? 'is-majority' : ''}"><span>${swatch(colors.of(row.id))}<strong>${esc(label(row.id))}</strong><small>${pct(row.share)} · collegi ${num(row.uni, 0)} · proporzionale ${num(row.prop, 0)}${row.estero ? ` · estero ${num(row.estero, 0)}` : ''}${row.seats >= data.majority ? ' · maggioranza' : ''}</small></span><b>${num(row.seats, 0)}</b></li>`).join('');
-  return `<div class="nv-chamber"><h4>${chamber === 'camera' ? 'Camera dei deputati' : 'Senato della Repubblica'} <small>${num(total, 0)} seggi · maggioranza ${num(data.majority, 0)}</small></h4>${strip}<ul class="nv-seats">${rows}</ul></div>`;
+  // votes and seats side by side: how far the system rewards or penalises each bloc (seat share minus vote share)
+  const rows = blocs.map(row => `<li class="${row.seats >= data.majority ? 'is-majority' : ''}" data-seat-row="${esc(row.id)}"><span>${blocMark(overview, row.id, colors.of(row.id))}<strong>${esc(label(row.id))}</strong><small>${pct(row.share)} · collegi ${num(row.uni, 0)} · proporzionale ${num(row.prop, 0)}${row.estero ? ` · estero ${num(row.estero, 0)}` : ''}${row.seats >= data.majority ? ' · maggioranza' : ''}</small></span><b>${num(row.seats, 0)}</b></li>`).join('');
+  const votesSeats = blocs.filter(row => row.share >= 1 || row.seats > 0).map(row => { const seatPct = row.seats * 100 / total; const gap = seatPct - row.share; return `<li><span>${esc(label(row.id))}</span><span class="nv-vs-bars" role="img" aria-label="${esc(`Voti ${pct(row.share)}, seggi ${pct(seatPct)}`)}"><i class="nv-vs-votes" style="width:${Math.min(100, row.share).toFixed(1)}%"></i><i class="nv-vs-seats" style="width:${Math.min(100, seatPct).toFixed(1)}%;background:${esc(colors.of(row.id))}"></i></span><b class="${gap >= 0 ? 'is-up' : 'is-down'}">${gap >= 0 ? '+' : '−'}${num(Math.abs(gap), 1)}</b></li>`; }).join('');
+  const vs = votesSeats ? `<details class="nv-votes-seats" data-votes-seats="${chamber}"><summary>Voti e seggi a confronto</summary><p class="sx-note">Barra chiara: quota di voti · barra colorata: quota di seggi · numero: punti di seggi in più o in meno rispetto ai voti (collegi e soglie).</p><ul>${votesSeats}</ul></details>` : '';
+  return `<div class="nv-chamber"><h4>${chamber === 'camera' ? 'Camera dei deputati' : 'Senato della Repubblica'} <small>${num(total, 0)} seggi · maggioranza ${num(data.majority, 0)}</small></h4>${strip}<ul class="nv-seats">${rows}</ul>${vs}</div>`;
+}
+// How votes become seats in the game (the rules of the mixed system the projection applies), short with the detail on demand.
+function seatSystem(overview) {
+  const cam = overview.geography?.camera?.collegi ?? 147, sen = overview.geography?.senato?.collegi ?? 74;
+  return `<details class="nv-system" data-seat-system><summary>Come i voti diventano seggi</summary><ol>
+    <li><b>Collegi uninominali</b> <span>${num(cam, 0)} alla Camera e ${num(sen, 0)} al Senato. In ciascuno vince il candidato più votato (della coalizione o della lista che lo sostiene).</span></li>
+    <li><b>Quota proporzionale</b> <span>Gli altri seggi (esclusi quelli dell’estero) si ripartiscono tra le liste in proporzione ai voti, su base nazionale per la Camera e regionale per il Senato.</span></li>
+    <li><b>Soglie</b> <span>Una lista entra nel riparto con almeno il 3 per cento dei voti validi; una coalizione con almeno il 10 per cento. I voti delle liste in coalizione sotto l’1 per cento non vengono contati per la coalizione.</span></li>
+    <li><b>Nessun premio di maggioranza</b> <span>La maggioranza nasce dai collegi vinti più la quota proporzionale. Per questo una coalizione può avere più seggi che voti (vedi «Voti e seggi a confronto»).</span></li>
+  </ol><p class="sx-note">Regole del gioco ispirate alla legge elettorale in vigore; la proiezione è una simulazione sui sondaggi della partita.</p></details>`;
 }
 function projectionCard(overview) {
   const projection = overview.projection;
@@ -137,7 +161,7 @@ function projectionCard(overview) {
   const label = labelOf(overview, projection);
   const outcome = projection.winner ? `${label(projection.winner)} avrebbe la maggioranza in entrambe le Camere` : `Nessuna maggioranza: primo ${label(projection.largest)}`;
   const model = projection.model === 'geografia-2022' ? `Proiezione dai sondaggi simulati di oggi sui ${num(overview.geography.camera?.collegi ?? 147, 0)} + ${num(overview.geography.senato?.collegi ?? 74, 0)} collegi uninominali reali del 2022, con le soglie e il riparto proporzionale.` : 'Mappa elettorale del 2022 non ancora caricata: proiezione semplificata (stesse soglie, seggi in proporzione).';
-  return card({ fold: { id: 'nv-proiezione', icon: 'chart', start: 'closed' }, kicker: 'SE SI VOTASSE OGGI · PROIEZIONE SIMULATA', title: outcome, body: `${seatsBlock(projection, 'camera', overview, colors)}${seatsBlock(projection, 'senato', overview, colors)}<p class="sx-note">${esc(model)} Il giorno del voto indecisi, affluenza e sorprese locali spostano il risultato.</p>` });
+  return card({ fold: { id: 'nv-proiezione', icon: 'chart', start: 'closed' }, kicker: 'SE SI VOTASSE OGGI · PROIEZIONE SIMULATA', title: outcome, body: `${seatsBlock(projection, 'camera', overview, colors)}${seatsBlock(projection, 'senato', overview, colors)}<p class="sx-note">${esc(model)} Il giorno del voto indecisi, affluenza e sorprese locali spostano il risultato.</p>${seatSystem(overview)}` });
 }
 function homeCard(overview) {
   const projection = overview.projection;
@@ -195,7 +219,8 @@ function mapCard(overview, geography, view, group = 'schieramenti', party = '') 
   const filterRows = result ? ['camera', 'senato'].map(chamber => districtRows(result, chamber, geography)) : [];
   const partyBox = result ? partyFilter(filterRows, label, party, mode) : '';
   const switcher = `<div class="nv-map-switch" role="group" aria-label="Cosa mostra la mappa">${NATIONAL_MAP_VIEWS.filter(([id]) => id !== 'voto' || last).filter(([id]) => id !== 'proiezione' || overview.projection).map(([id, text]) => `<button type="button" class="${mode === id ? 'active' : ''}" data-view-filter="nazionali" data-view-filter-value="${id}" aria-pressed="${mode === id}">${esc(text)}</button>`).join('')}</div>`;
-  const legendHtml = `<ul class="nv-legend">${[...legend.values()].map(([name, color]) => `<li>${swatch(color)}<span>${esc(name)}</span></li>`).join('')}${mode !== '2022' ? '<li><i class="nv-swatch is-close"></i><span>Margine sotto 4 punti</span></li>' : ''}</ul>`;
+  const modeNote = `<p class="nv-map-mode" data-map-mode="${esc(mode)}">${badge(mode === '2022' ? 'DATO REALE' : 'SIMULAZIONE', mode === '2022' ? 'good' : 'warn')} Stai guardando: <b>${esc(NATIONAL_MAP_VIEWS.find(([id]) => id === mode)?.[1] ?? mode)}</b>${mode === 'voto' && last ? ` del ${esc(shortDay(last.date))}` : ''}.</p>`;
+  const legendHtml = `${modeNote}<ul class="nv-legend">${[...legend.values()].map(([name, color]) => `<li>${swatch(color)}<span>${esc(name)}</span></li>`).join('')}${mode !== '2022' ? '<li><i class="nv-swatch is-close"></i><span>Margine sotto 4 punti</span></li>' : ''}</ul>`;
   const kicker = mode === '2022' ? 'MAPPA DEI COLLEGI · VINCITORI 2022 · DATO REALE' : mode === 'voto' ? `MAPPA DEI COLLEGI · VOTO DEL ${shortDay(last.date).toUpperCase()} · SIMULAZIONE` : 'MAPPA DEI COLLEGI · PROIEZIONE · SIMULAZIONE';
   return card({ fold: { id: 'nv-mappa-collegi', icon: 'map', start: 'closed' }, kicker, title: 'I collegi uninominali regione per regione', body: `${switcher}${groupSwitch(group, mode)}${partyBox}${legendHtml}<div class="nv-map-grid">${chambers}</div><p class="sx-note">Ogni quadrato è un collegio uninominale reale del 2022, nell’ordine ufficiale per regione (non è una carta geografica). Passa il puntatore per il nome del collegio. ${mode === '2022' ? 'Vincitori e alleanze: dati ufficiali Eligendo; in Trentino-Alto Adige il Senato 2022 non è nella copia dei dati.' : 'Vincitori simulati dal gioco.'}</p>` });
 }
@@ -266,7 +291,7 @@ function lastVoteCard(overview, state) {
   if (!last) return '';
   const colors = palette(overview, last);
   const label = labelOf(overview, last);
-  const lists = last.national.filter(row => row.share >= 1 || row.isPlayer).map(row => ({ _class: row.isPlayer ? 'is-player' : '', name: `${swatch(colors.of(row.coalitionId ?? row.id))} <strong>${esc(row.label)}</strong>${row.coalitionId ? `<small>${esc(label(row.coalitionId))}</small>` : '<small>da sola</small>'}`, share: pct(row.share), camera: num(last.camera.parties.find(item => item.id === row.id)?.seats ?? 0, 0), senato: num(last.senato.parties.find(item => item.id === row.id)?.seats ?? 0, 0) }));
+  const lists = last.national.filter(row => row.share >= 1 || row.isPlayer).map(row => ({ _class: row.isPlayer ? 'is-player' : '', name: `${swatch(colors.of(row.coalitionId ?? row.id))}${markOf(row.id, { label: row.label, overview })} <strong>${esc(row.label)}</strong>${row.coalitionId ? `<small>${esc(label(row.coalitionId))}</small>` : '<small>da sola</small>'}`, share: pct(row.share), camera: num(last.camera.parties.find(item => item.id === row.id)?.seats ?? 0, 0), senato: num(last.senato.parties.find(item => item.id === row.id)?.seats ?? 0, 0) }));
   const player = last.player;
   const own = player ? `<p class="sx-note">${glyph(player.mandate ? 'trophy' : 'alert', 14)} La tua candidatura (${player.chamber === 'senato' ? 'Senato' : 'Camera'}): ${esc(player.mandate ? 'eletto' : 'non eletto')}${player.district ? ` · collegio ${esc(player.district.name)}, ${num(player.district.share)}%` : ''}${player.constituency?.name ? ` · lista in ${esc(player.constituency.name)}: ${num(player.constituency.seats, 0)} seggi` : ''}.</p>` : '';
   const outcome = last.winner ? `Vince ${label(last.winner)}` : `Nessuna maggioranza · primo ${label(last.largest)}`;
@@ -291,7 +316,7 @@ function formationCard(overview, state) {
 function europeanCard(overview) {
   const last = overview.national.lastEuropee;
   if (!last) return '';
-  const rows = last.national.filter(row => row.share >= 1 || row.isPlayer).map(row => `<li class="${row.isPlayer ? 'is-majority' : ''}"><span><strong>${esc(row.label)}</strong><small>${pct(row.share)} · ${row.share >= last.threshold ? 'sopra la soglia' : 'sotto la soglia: nessun seggio'}${row.isPlayer ? ' · il tuo partito' : ''}</small></span><b>${num(row.seats, 0)}</b></li>`).join('');
+  const rows = last.national.filter(row => row.share >= 1 || row.isPlayer).map(row => `<li class="${row.isPlayer ? 'is-majority' : ''}"><span>${markOf(row.id, { label: row.label, overview })}<strong>${esc(row.label)}</strong><small>${pct(row.share)} · ${row.share >= last.threshold ? 'sopra la soglia' : 'sotto la soglia: nessun seggio'}${row.isPlayer ? ' · il tuo partito' : ''}</small></span><b>${num(row.seats, 0)}</b></li>`).join('');
   return card({ fold: { id: 'nv-europee', icon: 'globe', start: 'closed' }, kicker: `ELEZIONI EUROPEE DEL ${shortDay(last.date).toUpperCase()} · RISULTATO SIMULATO`, title: `${num(last.seats, 0)} seggi · affluenza ${pct(last.turnout)}`, body: `<ul class="nv-seats">${rows}</ul><p class="sx-note">Soglia nazionale del 4% (dato reale); riparto nazionale e circoscrizioni simulati.</p>` });
 }
 function historyCard(overview) {
@@ -299,7 +324,15 @@ function historyCard(overview) {
   const log = (overview.national.history ?? []).slice(0, 12);
   if (!votes.length && !log.length) return '';
   const rows = votes.map(vote => `<li><time>${esc(shortDay(vote.date))}</time><span><b>${vote.type === 'europee' ? 'Europee' : 'Politiche'}</b> · ${esc(vote.type === 'europee' ? vote.lists.slice(0, 3).map(item => `${item.label} ${num(item.seats, 0)}`).join(' · ') : vote.winnerLabel ? `vince ${vote.winnerLabel}` : 'nessuna maggioranza')} · affluenza ${pct(vote.turnout)}</span></li>`).join('');
-  return card({ fold: { id: 'nv-storia', icon: 'book', start: 'closed' }, kicker: 'STORIA NAZIONALE DELLA PARTITA · SIMULAZIONE', title: votes.length ? `${num(votes.length, 0)} ${votes.length === 1 ? 'voto nazionale' : 'voti nazionali'}` : 'Ancora nessun voto nazionale', body: `${rows ? `<ol class="nv-log">${rows}</ol>` : ''}${log.length ? `<details class="nv-more"><summary>Cronaca del ciclo nazionale</summary><ol class="nv-log">${log.map(item => `<li><time>${esc(shortDay(item.date))}</time><span>${esc(item.text)}</span></li>`).join('')}</ol></details>` : ''}` });
+  // the comparison between general elections of this game: only the votes really held (never an invented series); with fewer than two, it says so
+  const politiche = votes.filter(vote => vote.type === 'politiche').slice(0, 4);
+  const playerId = overview.playerPartyId;
+  const tracked = [...new Set([playerId, ...politiche.flatMap(vote => (vote.lists ?? []).slice(0, 3).map(item => item.id))].filter(Boolean))].slice(0, 5);
+  const compare = politiche.length >= 2 ? `<div class="nv-compare" data-national-compare><h4>Confronto tra le politiche della partita</h4><div class="nv-compare-scroll"><table class="nv-compare-table"><thead><tr><th scope="col">Lista</th>${politiche.map(vote => `<th scope="col">${esc(shortDay(vote.date))}</th>`).join('')}</tr></thead><tbody>
+    <tr><th scope="row">Affluenza</th>${politiche.map(vote => `<td>${pct(vote.turnout)}</td>`).join('')}</tr>
+    ${tracked.map(id => { const name = politiche.flatMap(vote => vote.lists ?? []).find(item => item.id === id)?.label ?? id; return `<tr class="${id === playerId ? 'is-player' : ''}"><th scope="row">${markOf(id, { label: name, overview })}${esc(name)}</th>${politiche.map(vote => { const row = (vote.lists ?? []).find(item => item.id === id); return `<td>${row ? `${pct(row.share)}<small>${num(row.seats, 0)} seggi</small>` : '—'}</td>`; }).join('')}</tr>`; }).join('')}
+    </tbody></table></div><p class="sx-note">Colonne dalla più recente; «—»: lista non tra le prime dodici di quel voto. Solo voti simulati di questa partita.</p></div>` : `<p class="sx-note" data-national-compare-none>Storico non disponibile: il confronto tra elezioni compare dopo almeno due elezioni politiche giocate in questa partita (nessuna serie inventata).</p>`;
+  return card({ fold: { id: 'nv-storia', icon: 'book', start: 'closed' }, kicker: 'STORIA NAZIONALE DELLA PARTITA · SIMULAZIONE', title: votes.length ? `${num(votes.length, 0)} ${votes.length === 1 ? 'voto nazionale' : 'voti nazionali'}` : 'Ancora nessun voto nazionale', body: `${rows ? `<ol class="nv-log">${rows}</ol>` : ''}${compare}${log.length ? `<details class="nv-more"><summary>Cronaca del ciclo nazionale</summary><ol class="nv-log">${log.map(item => `<li><time>${esc(shortDay(item.date))}</time><span>${esc(item.text)}</span></li>`).join('')}</ol></details>` : ''}` });
 }
 function sourcesCard(overview) {
   const geography = overview.geography;
@@ -310,8 +343,9 @@ function sourcesCard(overview) {
 
 // What the territory page needs to paint the lists of the last simulated vote: swatch, colour and label of every list.
 export const territoryPaint = overview => ({ swatch, colorOf: id => palette(overview, overview.national.lastPolitiche).of(id), labelOf: labelOf(overview, overview.national.lastPolitiche) });
-export function renderNationalView(state, overview, { geography = null, view = null, map = null } = {}) {
+export function renderNationalView(state, overview, { geography = null, view = null, map = null, logoFor = null, parties = [] } = {}) {
   if (!overview) return '<p class="sx-empty">Ciclo nazionale non disponibile.</p>';
+  MARKS = { logoFor: typeof logoFor === 'function' ? logoFor : () => null, byId: new Map([...(parties ?? []), ...(state?.world?.parties ?? [])].filter(item => item?.id).map(item => [item.id, item])) };
   const formationActive = overview.national.formation && !['completata'].includes(overview.national.formation.phase);
   return `<div class="national-view">
     <div class="sx-grid two">${calendarCard(overview)}${coalitionsCard(overview)}</div>

@@ -7,6 +7,10 @@
 // (transform / opacity only). They draw what they are given: no chart invents a number, and a missing value is a gap, not a zero.
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmt = (value, digits = 1) => Number.isFinite(Number(value)) ? Number(value).toLocaleString('it-IT', { maximumFractionDigits: digits, minimumFractionDigits: 0 }) : '—';
+// A row label of 20 characters at most, never a half sentence: «Coalizione guidata da X» becomes «X e alleati» (translated whole), with only the name shortened (P2-ALL-5).
+const RANGE_LED = /^(?:Coalizione|Alleanza) guidata da (.+)$/;
+const clip = (text, max) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+const rangeLabel = label => { const text = String(label ?? ''); const led = RANGE_LED.exec(text); return led ? `${clip(led[1], 10)} e alleati` : clip(text, 20); };
 export const KIT_COLORS = Object.freeze(['#C4A66A', '#8EC3D6', '#6FAE8A', '#B86F52', '#6F8F78', '#E3A58C', '#B5BDA9', '#D2BC85']);
 const colorAt = (item, index) => item.color ?? KIT_COLORS[index % KIT_COLORS.length];
 
@@ -49,7 +53,7 @@ export function rangeChart(rows, { label = 'Confronto', unit = '', min = null, m
   const body = valid.map((item, index) => {
     const y = top + index * rowH + rowH / 2, color = colorAt(item, index);
     const mid = Number.isFinite(item.mid) ? `<circle cx="${x(item.mid).toFixed(1)}" cy="${y}" r="5" fill="#0f1411" stroke="${color}" stroke-width="2.2"><title>${fmt(item.mid, digits)}${unit}</title></circle>` : '';
-    return `<g class="kit-range-row"><text x="${left - 8}" y="${y + 4}" font-size="11.5" text-anchor="end" fill="currentColor">${esc(String(item.label).slice(0, 20))}</text><line class="kit-range" x1="${x(item.low).toFixed(1)}" x2="${x(item.high).toFixed(1)}" y1="${y}" y2="${y}" stroke="${color}" stroke-width="7" stroke-linecap="round" opacity=".55" style="--i:${index}"><title>${fmt(item.low, digits)}–${fmt(item.high, digits)}${unit}</title></line>${mid}<text x="${width - right + 8}" y="${y + 4}" font-size="11" fill="currentColor" opacity=".85">${fmt(item.mid ?? (item.low + item.high) / 2, digits)}${unit}</text></g>`;
+    return `<g class="kit-range-row"><text x="${left - 8}" y="${y + 4}" font-size="11.5" text-anchor="end" fill="currentColor">${esc(rangeLabel(item.label))}</text><line class="kit-range" x1="${x(item.low).toFixed(1)}" x2="${x(item.high).toFixed(1)}" y1="${y}" y2="${y}" stroke="${color}" stroke-width="7" stroke-linecap="round" opacity=".55" style="--i:${index}"><title>${fmt(item.low, digits)}–${fmt(item.high, digits)}${unit}</title></line>${mid}<text x="${width - right + 8}" y="${y + 4}" font-size="11" fill="currentColor" opacity=".85">${fmt(item.mid ?? (item.low + item.high) / 2, digits)}${unit}</text></g>`;
   }).join('');
   return `<figure class="kit-range-chart"><svg viewBox="0 0 ${width} ${h}" width="${width}" height="${h}" role="img" aria-label="${esc(label)}">${grid}${body}</svg></figure>`;
 }
