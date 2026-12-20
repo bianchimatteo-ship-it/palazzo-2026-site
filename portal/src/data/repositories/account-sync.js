@@ -11,14 +11,14 @@
 // goes online only if it descends from that: an older copy with the same name does not inherit the newest revision. Without that proof (a copy that was never linked, a record written by
 // the old protocol) nothing is uploaded automatically: the player reconciles first.
 import { hiddenOwner, releaseCareersOf } from './career-visibility.js?v=20261219-5';
+import { sessionAccount, storeSession, replaceToken, clearSession, pendingRevocations, setPendingRevocations, vaultMode, vaultIssue, hydrateSession, rememberedUsername } from './session-vault.js?v=20261219-5';
+export { hydrateSession, vaultMode, vaultIssue, rememberedUsername };
 const PRODUCTION_ORIGIN = 'https://palazzo-2026-site.bianchimatteo657.workers.dev';
-const ACCOUNT_KEY = 'politicando.account.v1';
 // The old record (revision per slot and per account, with no provenance): never trusted again to authorize an upload; kept only so that nothing is erased.
 const REVISIONS_KEY = 'politicando.account.revisions.v1';
 const LINKS_KEY = 'politicando.sync.links.v2';
 const LOCAL_USE_KEY = 'politicando.sync.local-use.v1';
 // Sessions that could not be ended on the server at logout (offline): ended at the next occasion.
-const REVOKE_KEY = 'politicando.account.revoke.v1';
 export const PASSWORD_MIN = 8;
 export const USERNAME_RULE = /^[a-z0-9][a-z0-9._-]{2,23}$/;
 const encoder = new TextEncoder();
@@ -72,7 +72,8 @@ export async function probeAccountService({ timeout = 5000, details = null } = {
   } catch { return 'unreachable'; }
   finally { clearTimeout(timer); }
 }
-export const currentAccount = () => { const value = read(ACCOUNT_KEY); return value?.username && value?.token ? value : null; };
+// The session is kept by session-vault.js (native Keychain/Keystore in the app, browser storage on the web): one source of truth.
+export const currentAccount = () => sessionAccount();
 export const normalizeUsername = value => String(value ?? '').trim().toLowerCase();
 export const slotForCareer = careerId => `c-${String(careerId ?? 'carriera').toLowerCase().replace(/[^a-z0-9]/g, '')}`.slice(0, 40);
 
@@ -123,7 +124,12 @@ export function useLocally(careerId) {
   // the choice counts only if the browser kept it
   if (!usedLocally(careerId)) throw new Error('Il browser non ha registrato la scelta (spazio esaurito?): la carriera non è stata segnata come solo locale.');
 }
-export function stopUsingLocally(careerId) { const next = { ...localUse() }; delete next[String(careerId)]; write(LOCAL_USE_KEY, { version: 1, careers: next }); }
+// The choice is undone only if the browser really kept it: otherwise nothing is reported as done (the career stays «only local» and the caller says why).
+export function stopUsingLocally(careerId) {
+  const next = { ...localUse() }; delete next[String(careerId)];
+  if (!write(LOCAL_USE_KEY, { version: 1, careers: next }) || usedLocally(careerId)) throw Object.assign(new Error('Il browser non ha registrato la modifica (spazio esaurito o bloccato): la carriera resta solo locale. Libera spazio e riprova.'), { code: 'local-use-unsaved' });
+  return true;
+}
 // Is this career's link a question for the player now? A career linked to an account is normal to continue only for that account (signed in), or after the choice «use it locally».
 // Returns null (nothing to ask: an anonymous career, the owner is signed in, already used locally) or { owner, signedIn }.
 export function careerGate(careerId, username = currentAccount()?.username ?? null) {
@@ -135,7 +141,12 @@ export function careerGate(careerId, username = currentAccount()?.username ?? nu
   if (username && owner === normalizeUsername(username)) return null;
   return { owner, signedIn: username ? normalizeUsername(username) : null };
 }
-export function unlinkCareer(careerId) { const next = { ...links() }; delete next[String(careerId)]; writeLinks(next); }
+// The link is gone only when the browser kept the new list and it no longer has the career: «scollegata» is never said on a failed write.
+export function unlinkCareer(careerId) {
+  const next = { ...links() }; delete next[String(careerId)];
+  if (!writeLinks(next) || linkRecord(careerId)) throw Object.assign(new Error('Il browser non ha registrato lo scollegamento (spazio esaurito o bloccato): la carriera risulta ancora collegata. Libera spazio e riprova.'), { code: 'unlink-unsaved' });
+  return true;
+}
 // The revision this device holds for a slot of the signed-in account, only if a copy was really linked to it (the old per-slot numbers prove nothing).
 export const knownRevision = slot => linkBySlot(slot)?.revision ?? null;
 // The revision of a downloaded game once it really replaced the running one: it moves only then.
@@ -170,7 +181,7 @@ async function call(path, { method = 'GET', body = null, auth = true, timeout = 
   try {
     const response = await fetch(base + path, { method, signal: controller.signal, headers: { 'content-type': 'application/json', ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) }, body: body === null ? undefined : JSON.stringify(body) });
     const data = await response.json().catch(() => ({}));
-    if (response.status === 401 && auth && !token) { write(ACCOUNT_KEY, null); sessionEnded('session-expired'); }
+    if (response.status === 401 && auth && !token) { clearSession(); sessionEnded('session-expired'); }
     if (!response.ok) throw Object.assign(new Error(data.error || `Servizio account non raggiungibile (${response.status}).`), { status: response.status, data });
     return data;
   } catch (error) {
@@ -183,44 +194,65 @@ function checkCredentials(username, password) {
   if (!USERNAME_RULE.test(normalizeUsername(username))) throw new Error('Nome utente: da 3 a 24 caratteri tra lettere minuscole, numeri, punto, trattino e trattino basso.');
   if (String(password ?? '').length < PASSWORD_MIN) throw new Error(`La password deve avere almeno ${PASSWORD_MIN} caratteri.`);
 }
-const startSession = body => write(ACCOUNT_KEY, { username: body.username, token: body.token, since: new Date().toISOString() });
+// The session counts only if this device really kept it: otherwise it is ended on the server at once and the player is told.
+async function startSession(body) {
+  if (await storeSession(body.username, body.token)) return;
+  try { await call('/api/account/logout', { method: 'POST', token: body.token }); } catch { /* it expires by itself */ }
+  throw Object.assign(new Error('Accesso riuscito, ma questo dispositivo non ha potuto conservare la sessione (spazio esaurito o bloccato): libera spazio e riprova.'), { code: 'session-unsaved' });
+}
+// Rotation: a session older than a week is exchanged for a new one when the service answers (the old token stops working). Never blocks: a failure leaves the session as it is.
+export async function renewSession() {
+  const account = currentAccount();
+  if (!account) return { renewed: false };
+  const age = Date.now() - Date.parse(account.since ?? '');
+  if (Number.isFinite(age) && age < 6 * 86_400_000) return { renewed: false, young: true };
+  try {
+    const body = await call('/api/account/session/renew', { method: 'POST' });
+    if (body?.renewed && body.token && body.username === account.username) {
+      if (await replaceToken(account.username, body.token)) return { renewed: true };
+      // the new token could not be kept: the old one no longer works, so the session is over (said, not hidden)
+      clearSession(); sessionEnded('session-expired'); return { renewed: false, lost: true };
+    }
+    return { renewed: false };
+  } catch (error) { return { renewed: false, error: error.code ?? error.status ?? 'error' }; }
+}
 export async function register(username, password, { email = '' } = {}) {
   checkCredentials(username, password);
   const mail = String(email ?? '').trim();
   const body = await call('/api/account/register', { method: 'POST', auth: false, body: { username: normalizeUsername(username), proof: await passwordProof(username, password), ...(mail ? { email: mail } : {}) } });
-  startSession(body);
+  await startSession(body);
   return body;
 }
 export async function login(username, password) {
   checkCredentials(username, password);
   const body = await call('/api/account/login', { method: 'POST', auth: false, body: { username: normalizeUsername(username), proof: await passwordProof(username, password) } });
-  startSession(body);
+  await startSession(body);
   return body;
 }
 // Ends the session here at once (nothing of the account is used from this moment) and on the server when it can be reached; if it cannot, the session is remembered and ended later.
 // What is saved in this browser is not touched: the careers stay, only the account is gone.
 export async function logout() {
   const account = currentAccount();
-  write(ACCOUNT_KEY, null);
+  clearSession();
   sessionEnded('logout');
   if (!account) return { ended: false };
   try { await call('/api/account/logout', { method: 'POST', token: account.token }); return { ended: true, server: true }; }
   catch (error) {
     if (error.status === 401) return { ended: true, server: true };
-    write(REVOKE_KEY, [...(read(REVOKE_KEY) ?? []), account.token].slice(-5));
+    await setPendingRevocations([...pendingRevocations(), account.token]);
     return { ended: true, server: false };
   }
 }
 // Sessions whose end could not reach the server: tried again whenever the service answers.
 export async function flushRevocations() {
-  const pending = read(REVOKE_KEY) ?? [];
+  const pending = pendingRevocations();
   if (!pending.length) return 0;
   const left = [];
   for (const token of pending) {
     try { await call('/api/account/logout', { method: 'POST', token }); }
     catch (error) { if (error.status !== 401) left.push(token); }
   }
-  write(REVOKE_KEY, left.length ? left : null);
+  await setPendingRevocations(left);
   return pending.length - left.length;
 }
 // Deletes the account and everything kept online for it (saves, sessions). The password is proved again and the word ELIMINA typed; what stays on this device (the saves of
@@ -231,13 +263,13 @@ export async function deleteAccount(password, confirm) {
   if (String(password ?? '').length < PASSWORD_MIN) throw new Error(`Inserisci la password dell’account (almeno ${PASSWORD_MIN} caratteri).`);
   if (String(confirm ?? '').trim() !== 'ELIMINA') throw new Error('Per confermare scrivi ELIMINA.');
   const body = await call('/api/account', { method: 'DELETE', body: { proof: await passwordProof(account.username, password), confirm: 'ELIMINA' } });
-  write(ACCOUNT_KEY, null); write(REVISIONS_KEY, null); forgetLinksOf(account.username); releaseCareersOf(account.username);
+  clearSession(); write(REVISIONS_KEY, null); forgetLinksOf(account.username); releaseCareersOf(account.username);
   sessionEnded('deleted');
   return body;
 }
 // After the account of `username` was deleted elsewhere (the public deletion page): this browser forgets its session if it was the same account.
 export function forgetAccountIf(username) {
-  if (currentAccount()?.username === normalizeUsername(username)) { write(ACCOUNT_KEY, null); write(REVISIONS_KEY, null); forgetLinksOf(username); releaseCareersOf(username); sessionEnded('deleted'); return true; }
+  if (currentAccount()?.username === normalizeUsername(username)) { clearSession(); write(REVISIONS_KEY, null); forgetLinksOf(username); releaseCareersOf(username); sessionEnded('deleted'); return true; }
   return false;
 }
 export const accountInfo = () => call('/api/account/me');
@@ -337,7 +369,10 @@ export async function downloadSave(slot, { commit = true } = {}) {
 export async function deleteCloudSave(slot) {
   await call(`/api/saves/${encodeURIComponent(slot)}`, { method: 'DELETE' });
   const link = linkBySlot(slot);
-  if (link) unlinkCareer(link.careerId);
+  if (!link) return { deleted: true, unlinked: false };
+  try { unlinkCareer(link.careerId); }
+  catch (error) { throw Object.assign(new Error(`Il salvataggio online è stato eliminato, ma ${error.message.charAt(0).toLowerCase()}${error.message.slice(1)}`), { code: 'unlink-unsaved', deleted: true }); }
+  return { deleted: true, unlinked: true };
 }
 // The blocks of 30/60 minutes of a career, confirmed to the Worker: { claims: [{ kind, n }] } → results [{ kind, n, status: 'first' | 'recorded' | 'short' | 'invalid' }].
 export const claimRewardBlocks = body => call('/api/account/rewards/blocks', { method: 'POST', body });
