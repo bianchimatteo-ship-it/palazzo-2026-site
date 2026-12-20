@@ -1294,6 +1294,7 @@ body .ag-week .primary-button{background-color:#10372a}
 .pr-card header > div { min-width:0; } .pr-card header strong { display:block; overflow-wrap:anywhere; } .pr-card header small { display:block; color:var(--muted); font-size:.76rem; overflow-wrap:anywhere; }
 .pr-chips { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:6px; }
 .pr-crest { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; font-weight:700; font-size:.82rem; letter-spacing:.02em; color:var(--ink, #f3ead7); background:#2a2b27; border:1px solid var(--line-strong, rgba(196,166,106,.35)); }
+.pr-crest.has-portrait { width:46px; height:46px; overflow:hidden; padding:0; } .pr-crest.has-portrait svg { width:100%; height:100%; display:block; }
 .pr-card.is-player .pr-crest { background:rgba(196,166,106,.22); border-color:var(--gold, #C4A66A); }
 .pr-strength { display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:6px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
 .pr-strength span { font-size:.72rem; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); } .pr-strength strong { font-size:1.3rem; font-variant-numeric:tabular-nums; } .pr-strength small { font-size:.75rem; color:var(--muted); margin-left:2px; }

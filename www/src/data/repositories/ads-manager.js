@@ -50,7 +50,7 @@ export function createAdsManager({ adapter, autoAdsSuppressed = () => false, ban
     try {
       const value = await Promise.race([Promise.resolve().then(() => fn.apply(adapter, args)), new Promise((_, reject) => { id = setTimer(() => reject(new Error('timeout')), bannerOpTimeoutMs); })]);
       return { ok: true, value };
-    } catch { return { ok: false, value: undefined }; } finally { if (id !== undefined) { try { clearTimer(id); } catch { /* ignored */ } } }
+    } catch (error) { if (error?.message === 'timeout') { try { adapter?.noteMetric?.(fn === adapter.showBanner ? 'banner' : fn === adapter.prepareMrec ? 'mrec' : 'other', 'lost'); } catch { /* no metrics */ } } return { ok: false, value: undefined }; } finally { if (id !== undefined) { try { clearTimer(id); } catch { /* ignored */ } } }
   };
   const ended = t => { clearExpiry(); bannerShown = false; bannerEndedAt = t; write({ bannerOpenAt: null, bannerEndedAt: t }); };
   // Hides it. The session is over either way (the cooldown starts now); when the adapter reports a failure the banner may still be on screen, so a retry is owed.
@@ -107,25 +107,43 @@ export function createAdsManager({ adapter, autoAdsSuppressed = () => false, ban
   // when the page changes, a moment that must not be interrupted begins, Ad-Free is on, or its maximum stay is over. Limits: it comes `delayMs` after the page opened, never less than `minGapMs` after the previous
   // one, at most `perDay` a day, one request per session. `slot` = { open(): Promise<rect|null>, rect(): rect|null, close() }; rect = { x, y, width, height, visible }.
   const mrecRules = () => (typeof mrecPolicy === 'function' ? mrecPolicy() : mrecPolicy);
-  const mrec = { state: 'idle', page: null, since: 0, shownAt: 0, endedAt: clampPast(memory.mrecEndedAt, boot), failedAt: 0, busy: false, slot: null };
-  const endMrec = async t => {
+  // Lifecycle (idle → ready → shown): the ad is first PREPARED (the provider answers or not), then the space is opened and the view waits there, and only when the space is completely on screen is the view
+  // shown. Nothing is counted before that: the viewing time, the daily count and the pause after it start at the first moment the rectangle is really visible, and the time counts only while it is visible (a
+  // rectangle scrolled out of view stops the clock). A page left before it was ever visible leaves no trace (no count, no pause). A late answer of the provider (after the timeout) is picked up by the next
+  // check (`loadedLater` lifts the pause); a view that disappeared natively ends the session; a request still open when the page is left is cancelled.
+  const mrec = { state: 'idle', page: null, since: 0, shownAt: 0, visibleSince: 0, visibleMs: 0, endedAt: clampPast(memory.mrecEndedAt, boot), failedAt: 0, busy: false, slot: null, pending: false };
+  const resetMrec = async (t, { counted = false } = {}) => {
     const slot = mrec.slot; mrec.slot = null;
-    await call(adapter.hideMrec);
+    if (mrec.state !== 'idle' || mrec.pending) await call(adapter.hideMrec);
     try { slot?.close?.(); } catch { /* the page is gone */ }
-    Object.assign(mrec, { state: 'idle', since: 0, shownAt: 0, endedAt: t, page: null });
-    write({ mrecEndedAt: t });
+    Object.assign(mrec, { state: 'idle', since: 0, shownAt: 0, visibleSince: 0, visibleMs: 0, page: null, pending: false, ...(counted ? { endedAt: t } : {}) });
+    if (counted) write({ mrecEndedAt: t });
+  };
+  const startMrecView = async (slot, rect) => {
+    const shown = await call(adapter.showMrec, rect);
+    if (!(shown.ok && shown.value === true)) { mrec.failedAt = now(); await resetMrec(now()); return false; }
+    const at = now(), today = dayOf(at);
+    Object.assign(mrec, { state: 'shown', shownAt: at, visibleSince: at, visibleMs: 0, slot, failedAt: 0 });
+    write({ mrecDay: today, mrecToday: (memory.mrecDay === today ? memory.mrecToday ?? 0 : 0) + 1 });   // counted when it is really on screen, not when it was prepared
+    return true;
   };
   const syncMrecNow = async ({ page, blocked = false, slot = null } = {}) => {
     const t = now(), rules = mrecRules();
     const on = Boolean(slot && formatOn('mrec') && !autoAdsSuppressed() && page && mrecPages.includes(page) && !blocked);
-    if (mrec.state === 'shown') {
-      const rect = on && page === mrec.page && t - mrec.shownAt < rules.maxSessionMs ? mrec.slot?.rect?.() ?? slot.rect?.() : null;
-      if (!rect) { await endMrec(t); return false; }
+    if (mrec.state === 'shown' || mrec.state === 'ready') {
+      const counted = mrec.state === 'shown';
+      const rect = on && page === mrec.page ? slot.rect?.() ?? mrec.slot?.rect?.() : null;
+      if (!rect) { await resetMrec(t, { counted }); return false; }
       mrec.slot = slot;   // (the page may have been drawn again: the new slot is the one that follows the view)
-      await call(adapter.moveMrec, rect);
+      if (!counted) return rect.visible ? startMrecView(slot, rect) : false;   // ready: waits, free of any count, until the space is completely on screen
+      if (rect.visible) { if (!mrec.visibleSince) mrec.visibleSince = t; } else if (mrec.visibleSince) { mrec.visibleMs += t - mrec.visibleSince; mrec.visibleSince = 0; }
+      const seen = mrec.visibleMs + (mrec.visibleSince ? t - mrec.visibleSince : 0);
+      if (seen >= rules.maxSessionMs || t - mrec.shownAt >= rules.maxSessionMs * 5) { await resetMrec(t, { counted: true }); return false; }   // the stay is over (visible time), or it has been parked far too long
+      const moved = await call(adapter.moveMrec, rect);
+      if (moved.ok && moved.value === false) { await resetMrec(t, { counted: true }); return false; }   // the native view is gone (the provider refused it, the activity was recreated): the session ends
       return true;
     }
-    if (!on) { mrec.since = 0; return false; }
+    if (!on) { mrec.since = 0; if (mrec.pending) { mrec.pending = false; await call(adapter.hideMrec); } return false; }   // a request still open on a page that was left is cancelled
     if (mrec.page !== page || !mrec.since) { mrec.page = page; mrec.since = t; }
     if (mrec.busy || t - mrec.since < rules.delayMs) return false;
     if (mrec.endedAt && t - mrec.endedAt < rules.minGapMs) return false;
@@ -133,16 +151,14 @@ export function createAdsManager({ adapter, autoAdsSuppressed = () => false, ban
     if ((memory.mrecDay === dayOf(t) ? memory.mrecToday ?? 0 : 0) >= rules.perDay) return false;
     mrec.busy = true;
     try {
+      mrec.pending = true;
       const prepared = await call(adapter.prepareMrec);
+      if (mrec.page !== page) return false;   // the page changed while the provider was answering: the next check cancels the request
       if (!(prepared.ok && prepared.value === true)) { mrec.failedAt = now(); return false; }   // nothing loaded: the space is never opened (no empty box)
       const rect = await slot.open();
-      if (!rect) { mrec.failedAt = now(); try { slot.close?.(); } catch { /* ignored */ } return false; }
-      const shown = await call(adapter.showMrec, rect);
-      if (!(shown.ok && shown.value === true)) { mrec.failedAt = now(); try { slot.close?.(); } catch { /* ignored */ } await call(adapter.hideMrec); return false; }
-      Object.assign(mrec, { state: 'shown', shownAt: now(), slot, failedAt: 0 });
-      const today = dayOf(now());
-      write({ mrecDay: today, mrecToday: (memory.mrecDay === today ? memory.mrecToday ?? 0 : 0) + 1 });
-      return true;
+      if (!rect) { mrec.failedAt = now(); mrec.pending = false; try { slot.close?.(); } catch { /* ignored */ } await call(adapter.hideMrec); return false; }
+      Object.assign(mrec, { state: 'ready', slot, pending: false });
+      return rect.visible ? await startMrecView(slot, rect) : false;
     } finally { mrec.busy = false; }
   };
   let mrecChain = Promise.resolve(false);

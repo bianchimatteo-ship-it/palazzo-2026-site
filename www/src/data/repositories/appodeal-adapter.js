@@ -8,9 +8,38 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
   const usable = () => Boolean(plugin && ids.enabled && ids.appKey);
   const on = format => usable() && ids[format]?.enabled === true;
 
-  // Consent first, then the SDK. Idempotent: the same promise is returned; a failure is remembered as «not ready» and never thrown at the game. A new configuration starts over.
-  const start = () => initPromise ??= (async () => {
+  // Local counters, per day and per format, never sent anywhere and never carrying anything about the player: how many times a format was asked for, how it ended (shown, no-fill, timeout, refused, error, skipped
+  // because something was already in flight or the SDK was not ready) and how many requests were lost (no answer within the bound). They are the base for fill rate and display rate: shown / answered.
+  // The revenue (eCPM) is NOT measured here: it lives in the dashboards of the networks.
+  const METRICS_KEY = 'politicando.ads.metrics.v1';
+  const dayKey = () => new Date().toISOString().slice(0, 10);
+  const readMetrics = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(METRICS_KEY) ?? 'null'); return value && typeof value === 'object' && value.days && typeof value.days === 'object' ? value : { days: {} }; } catch { return { days: {} }; } };
+  let metricsMemory = null, metricsFlush = null;
+  const bump = (format, key) => {
+    try {
+      metricsMemory ??= readMetrics();
+      const day = (metricsMemory.days[dayKey()] ??= {});
+      const row = (day[format] ??= {});
+      row[key] = (row[key] ?? 0) + 1;
+      const keep = Object.keys(metricsMemory.days).sort().slice(-14); for (const k of Object.keys(metricsMemory.days)) if (!keep.includes(k)) delete metricsMemory.days[k];
+      metricsFlush ??= setTimeout(() => { metricsFlush = null; try { globalThis.localStorage?.setItem(METRICS_KEY, JSON.stringify(metricsMemory)); } catch { /* no storage: the counters live while the app is open */ } }, 2000);
+      metricsFlush?.unref?.();
+    } catch { /* a counter never breaks the ads */ }
+  };
+  const rates = row => { const asked = row.asked ?? 0, shown = row.shown ?? 0, lost = row.lost ?? 0, skipped = row.skipped ?? 0; const answered = asked - skipped - lost; return { asked, shown, answered, fillRate: answered > 0 ? Math.round(shown / answered * 1000) / 10 : null, noFill: row.noFill ?? 0, timeout: row.timeout ?? 0, lost, errors: row.error ?? 0, refused: row.refused ?? 0, skipped }; };
+  const metrics = () => { metricsMemory ??= readMetrics(); const today = metricsMemory.days[dayKey()] ?? {}; const total = {}; for (const day of Object.values(metricsMemory.days)) for (const [format, row] of Object.entries(day)) { const sum = total[format] ??= {}; for (const [key, value] of Object.entries(row)) sum[key] = (sum[key] ?? 0) + value; } return { today: Object.fromEntries(Object.entries(today).map(([format, row]) => [format, rates(row)])), last14days: Object.fromEntries(Object.entries(total).map(([format, row]) => [format, rates(row)])), initAttempts: attempts }; };
+  // how a native answer ends, in one word
+  const outcomeOf = (out, shown) => (shown ? 'shown' : out?.code === 'no-fill' ? 'noFill' : out?.code === 'timeout' ? 'timeout' : out?.code === 'refused' ? 'refused' : out?.code === 'loading' || out?.code === 'not-initialized' || out?.code === 'not-ready' || out?.code === 'hidden' ? 'skipped' : out?.code ? 'error' : 'noFill');
+  // Consent first, then the SDK. Idempotent: the same promise is returned. A SUCCESS is kept for the session. A failure that may be transient (the consent information could not be fetched: status UNKNOWN; the SDK
+  // refused or failed to start; the plugin threw) is NOT kept forever: the next call after a growing pause (30 s, 1, 2, 5, 10 min, at most 8 tries a session) starts again, so a phone that opened the app without
+  // network, or a slow first start, does not lose the ads for the whole session. A refusal of the player (consent required and not given) and a missing configuration are never retried by themselves: the
+  // privacy options (or a new configuration) start again.
+  const RETRY_PAUSES = [30_000, 60_000, 120_000, 300_000, 600_000];
+  let attempts = 0, failedAt = 0, lastFailure = null;
+  const transient = out => out && out.ok === false && !(out.code === 'no-consent' && consent.status !== 'UNKNOWN') && out.code !== 'not-configured';
+  const begin = () => (async () => {
     if (!usable()) return { ok: false, code: 'not-configured' };
+    attempts++;
     try {
       const info = await plugin.requestConsent?.({ appKey: ids.appKey, testMode: ids.testing });
       consent = { canRequestAds: info?.canRequestAds === true, status: info?.status ?? 'UNKNOWN', privacyOptions: info?.privacyOptionsRequired === true };
@@ -18,7 +47,11 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
       const init = await plugin.initialize({ appKey: ids.appKey, testMode: ids.testing });
       return init?.ok === false ? { ok: false, code: init.code ?? 'error' } : { ok: true };
     } catch { return { ok: false, code: 'error' }; }
-  })();
+  })().then(out => { if (out.ok) { failedAt = 0; lastFailure = null; } else { failedAt = Date.now(); lastFailure = out.code; bump('init', out.code === 'no-consent' ? 'noConsent' : 'error'); } return out; });
+  const start = () => {
+    if (initPromise && failedAt && transient(lastFailure && { ok: false, code: lastFailure }) && attempts < 8 && Date.now() - failedAt >= RETRY_PAUSES[Math.min(attempts - 1, RETRY_PAUSES.length - 1)]) { initPromise = null; trace(`avvio ripetuto (tentativo ${attempts + 1}, motivo precedente: ${lastFailure})`); }
+    return initPromise ??= begin();
+  };
   const isReady = async () => (await start()).ok === true;
 
   async function load(format) {
@@ -93,23 +126,28 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
   return {
     get ids() { return ids; }, rewardedProvider, consent: () => ({ ...consent }), provider: 'appodeal',
     // A new configuration arrived: the formats follow it; a change of key or of test mode re-initialises.
-    setConfig(next) { const changed = (next?.appKey ?? null) !== (ids.appKey ?? null) || next?.testing !== ids.testing; ids = next ?? resolveAppodeal(null, 'off'); if (changed) { initPromise = null; ready.clear(); } if (!ids.banner?.enabled && bannerShown) this.hideBanner().catch(() => {}); },
+    setConfig(next) { const changed = (next?.appKey ?? null) !== (ids.appKey ?? null) || next?.testing !== ids.testing; ids = next ?? resolveAppodeal(null, 'off'); if (changed) { initPromise = null; attempts = 0; failedAt = 0; ready.clear(); } if (!ids.banner?.enabled && bannerShown) this.hideBanner().catch(() => {}); },
     // Why the ads are not there: 'not-configured' (off, no plugin, no key), 'no-consent', 'error', or ok when the SDK is started.
     async status() { if (!usable()) return { ok: false, code: 'not-configured' }; return start(); },
     start, warmUp, preload, onAdLoaded(fn) { loadedListeners.add(fn); return () => loadedListeners.delete(fn); },
     async showBanner({ margin = 0 } = {}) {
       if (bannerShown || !on('banner') || !(await isReady())) return false;
-      try { const out = await plugin.showBanner({ margin }); bannerShown = out?.shown === true; return bannerShown; } catch { return false; }
+      bump('banner', 'asked');
+      try { const out = await plugin.showBanner({ margin }); bannerShown = out?.shown === true; bump('banner', outcomeOf(out, bannerShown)); return bannerShown; } catch { bump('banner', 'error'); return false; }
     },
     // true when there is nothing (left) to hide, false when the native hide failed: the banner may still be up, so it stays «shown» and the manager retries. Never throws (callers just await it).
     async hideBanner() { if (!bannerShown) return true; bannerShown = false; try { await plugin.hideBanner(); return true; } catch { bannerShown = true; return false; } },
     isBannerShown: () => bannerShown,
     // MREC (300 x 250): `prepareMrec` asks the provider to load one and says whether it has an ad; `showMrec(rect)` puts the native view exactly on the space the page opened for it; `moveMrec(rect)` follows
     // the page (scroll, resize; `visible: false` hides it while the space is not fully on screen); `hideMrec` takes it away. Nothing is shown unless the provider returned an ad.
-    async prepareMrec() { if (!on('mrec') || !(await isReady())) return false; try { return (await plugin.prepareMrec?.())?.ready === true; } catch { return false; } },
-    async showMrec(rect) { if (!on('mrec')) return false; try { return (await plugin.showMrec?.(rect))?.shown === true; } catch { return false; } },
-    async moveMrec(rect) { try { await plugin.moveMrec?.(rect); return true; } catch { return false; } },
+    async prepareMrec() { if (!on('mrec') || !(await isReady())) return false; bump('mrec', 'asked'); try { const out = await plugin.prepareMrec?.(); const ok = out?.ready === true; bump('mrec', ok ? 'loaded' : outcomeOf(out, false)); return ok; } catch { bump('mrec', 'error'); return false; } },
+    async showMrec(rect) { if (!on('mrec')) return false; try { const out = await plugin.showMrec?.(rect); const shown = out?.shown === true; bump('mrec', shown ? 'shown' : 'refused'); return shown; } catch { bump('mrec', 'error'); return false; } },
+    // false = the native view is gone (the provider refused it, the Activity was recreated) or the bridge failed: the manager ends the session
+    async moveMrec(rect) { try { const out = await plugin.moveMrec?.(rect); return out?.gone !== true; } catch { return false; } },
     async hideMrec() { try { await plugin.hideMrec?.(); return true; } catch { return false; } },
+    metrics, noteMetric: (format, key) => bump(format, key),
+    // one line with the counters of today for logcat (tag PolitAppodeal): the real fill and display rate of this install, with no network and no personal data
+    traceMetrics() { try { trace(`metriche ${dayKey()}: ${JSON.stringify(metrics().today)}`); } catch { /* no plugin */ } },
     // a line for logcat (tag PolitAppodeal): why the game does or does not ask for an ad; never throws, never waits
     trace,
     async showInterstitial() {
@@ -126,7 +164,7 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
           const before = consent.canRequestAds;
           consent = { canRequestAds: info.canRequestAds === true, status: info.status ?? consent.status, privacyOptions: info.privacyOptionsRequired === true };
           if (before && !consent.canRequestAds) { await this.hideBanner(); ready.clear(); initPromise = null; }
-          else if (!before && consent.canRequestAds) { initPromise = null; if (usable()) start().catch(() => {}); }
+          else if (!before && consent.canRequestAds) { initPromise = null; attempts = 0; failedAt = 0; if (usable()) start().catch(() => {}); }
         }
         return true;
       } catch { return false; }
