@@ -555,6 +555,10 @@ const AVATARPHOTO = [
 ];
 const OUTLINE = [
   ["In questa pagina", "On this page"],
-  ["Torna su", "Back to top"]
+  ["Torna su", "Back to top"],
+  // P3: connection and synchronisation in the top bar of a match, catalogue party rejected by the server
+  ["Connessione…", "Connecting…"], ["Servizio lento", "Slow service"], ["Servizio in errore", "Service error"],
+  ["Ultima risposta del server alle #:#", "Last server reply at #:#"], ["Nessuna risposta ancora", "No reply yet"],
+  ["Il partito scelto non è nel registro dei partiti del gioco: cercalo di nuovo nel catalogo o crea un partito tuo.", "The chosen party is not in the game’s party register: search the catalogue again or create your own party."]
 ];
 export const PHRASES = [...RULES, ...SOCIAL, ...EVENTS.length ? eventPairs : [], ...SCREEN, ...OUTLINE,  ...AVATARPHOTO, ...HAPTICS, ...CENSUS8, ...CENSUS7, ...CENSUS6, ...CENSUS5, ...CENSUS4, ...CENSUS3, ...PUSH, ...DASHBOARDS, ...CENSUS, ...CENSUS2];
