@@ -138,4 +138,35 @@ await logos.saveLogo(ownParty, prepared(png(5, 5, 250)), { fileName: 'nuovo.png'
 const a7 = await archive.analyzeCareerArchive(zipBytes, { validPhoto: photos.validPhoto });
 ok(a7.ok && a7.logos.counts.conflict === 1 && a7.warnings.some(text => /resta quello attuale/.test(text)), 'Logo diverso già presente: conflitto dichiarato, resta quello attuale.');
 
+// ---------- 6. validazione completa: dimensioni obbligatorie, hash, tipo, schema, nomi doppi, partita non apribile ----------
+const sealed = (mutateManifest, mutateFiles = list => list) => {
+  const list = mutateFiles([...entries].filter(([name]) => name !== 'manifest.json').map(([name, bytes]) => ({ name, bytes })));
+  const manifest = JSON.parse(new TextDecoder().decode(entries.get('manifest.json')));
+  return logoArchive.zipStore([{ name: 'manifest.json', bytes: new TextEncoder().encode(JSON.stringify(mutateManifest(manifest))) }, ...list]);
+};
+const noSize = await archive.analyzeCareerArchive(sealed(m => ({ ...m, files: m.files.map(f => f.name === 'carriera.json' ? { name: f.name, kind: f.kind, sha256: f.sha256 } : f) })));
+ok(!noSize.ok && noSize.errors.some(text => /non indica la dimensione/.test(text)), 'Dimensione mancante nel manifest: archivio rifiutato (non verificabile).');
+const badHash = await archive.analyzeCareerArchive(sealed(m => ({ ...m, files: m.files.map(f => f.name === 'carriera.json' ? { ...f, sha256: 'xyz' } : f) })));
+ok(!badHash.ok && badHash.errors.some(text => /SHA-256 valido/.test(text)), 'Hash mancante o malformato: archivio rifiutato.');
+const wrongKind = await archive.analyzeCareerArchive(sealed(m => ({ ...m, files: m.files.map(f => f.name === 'carriera.json' ? { ...f, kind: 'logos' } : f) })));
+ok(!wrongKind.ok && wrongKind.errors.some(text => /tipo dichiarato/.test(text)), 'Tipo incoerente con il nome del file: rifiutato.');
+const wrongSchema = await archive.analyzeCareerArchive(sealed(m => ({ ...m, career: { ...m.career, schema: (m.career.schema ?? 1) + 7 } })));
+ok(!wrongSchema.ok && wrongSchema.errors.some(text => /schema/i.test(text)), 'Schema del manifest diverso da quello della partita: rifiutato.');
+const dupCase = await archive.analyzeCareerArchive(sealed(m => m, list => [...list, { name: 'Carriera.json', bytes: new TextEncoder().encode('{}') }]));
+ok(!dupCase.ok && dupCase.errors.length > 0, 'Nome doppio con maiuscole diverse: rifiutato.');
+const refused = await archive.analyzeCareerArchive(zipBytes, { validPhoto: photos.validPhoto, validSave: () => false });
+ok(!refused.ok && refused.errors.some(text => /sappia aprire/.test(text)) && refused.saveText === null, 'Partita che il gioco non sa aprire: archivio rifiutato in analisi.');
+// applicazione: se il gioco rifiuta la partita non si scrive nulla (né loghi né foto) e la carriera in corso resta quella
+const freshAnalysis = await archive.analyzeCareerArchive(zipBytes, { validPhoto: photos.validPhoto });
+const brokenStore = { canImport: () => true, importGame: () => { throw new Error('rifiutata'); } };
+const logosBefore = (await logos.logoStore.all(logos.scopeNow())).length;
+await rejects(archive.applyCareerArchive(freshAnalysis, { store: brokenStore, photos }), /rifiutata/, 'Se il gioco rifiuta la partita l’applicazione si ferma.');
+ok((await logos.logoStore.all(logos.scopeNow())).length === logosBefore && same(), 'Nessun logo scritto e carriera in corso intatta dopo l’applicazione fallita.');
+await rejects(archive.applyCareerArchive(freshAnalysis, { store: { canImport: () => false, importGame: () => { throw new Error('non deve arrivare qui'); } }, photos }), /non si può aprire/, 'Con la verifica del gioco negativa non si tocca nulla.');
+// compatibilità: un archivio esportato dalla versione attuale resta importabile con la verifica reale del gioco
+const compat = await archive.analyzeCareerArchive(zipBytes, { validPhoto: photos.validPhoto, validSave: save => store.canImport(save) });
+ok(compat.ok && compat.errors.length === 0, 'Archivio valido: accettato anche con la verifica del gioco.');
+const legacyChecked = await archive.analyzeCareerArchive(new TextEncoder().encode(careerBefore), { validSave: save => store.canImport(save) });
+ok(legacyChecked.ok && legacyChecked.legacy, 'Il vecchio .json resta importabile con la verifica del gioco.');
+
 console.log(`check-career-archive: PASS (${passed} verifiche)`);

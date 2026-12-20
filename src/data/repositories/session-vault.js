@@ -11,6 +11,10 @@ const REVOKE_KEY = 'politicando.account.revoke.v1';
 const PLUGIN = 'PoliticandoSecureSession';
 const memory = { token: null, revoke: null, mode: null, hydrated: false, issue: null };
 
+// Every write to the vault goes through one queue: a logout followed at once by a login (or a renewal that answers late) can never interleave and leave the old token where the new one belongs.
+let chain = Promise.resolve();
+const serial = job => { const run = chain.then(job, job); chain = run.then(() => {}, () => {}); return run; };
+const sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const readLocal = key => { try { return JSON.parse(globalThis.localStorage?.getItem(key) ?? 'null'); } catch { return null; } };
 const writeLocal = (key, value) => { try { if (value === null) globalThis.localStorage?.removeItem(key); else globalThis.localStorage?.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
 const plugin = () => {
@@ -67,7 +71,7 @@ export function sessionAccount() {
 export const rememberedUsername = () => readLocal(ACCOUNT_KEY)?.username ?? null;
 
 // Opens a session. True only if it was really kept (vault read back, or the WebView storage accepted it).
-export async function storeSession(username, token) {
+export const storeSession = (username, token) => serial(async () => {
   const since = new Date().toISOString();
   if (vaultMode() === 'secure') {
     if (await vaultSet('session', JSON.stringify({ username, token }))) {
@@ -79,37 +83,54 @@ export async function storeSession(username, token) {
     return writeLocal(ACCOUNT_KEY, { username, token, since, vault: 'local-fallback' });
   }
   return writeLocal(ACCOUNT_KEY, { username, token, since, vault: 'local' });
-}
-// The same session with a new token (rotation): the name and the place do not change.
-export async function replaceToken(username, token) {
+});
+// The same session with a new token (rotation): the name and the place do not change. `expectedToken` is the token the renewal was asked with: if the session in use is no longer
+// that one (logout, a new login, another account in the meantime) the answer is late and belongs to a session that is gone: nothing is written and the result says so ('stale').
+export const replaceToken = (username, token, expectedToken = undefined) => serial(async () => {
   const record = readLocal(ACCOUNT_KEY);
-  if (!record?.username || record.username !== username) return false;
-  if (vaultMode() === 'secure' && record.vault === 'secure') {
+  if (!record?.username || record.username !== username) return expectedToken === undefined ? false : 'stale';
+  const secure = vaultMode() === 'secure' && record.vault === 'secure';
+  const current = secure ? memory.token : record.token;
+  if (expectedToken !== undefined && current !== expectedToken) return 'stale';
+  if (secure) {
     if (!(await vaultSet('session', JSON.stringify({ username, token })))) return false;
     memory.token = token;
     return writeLocal(ACCOUNT_KEY, { ...record, since: new Date().toISOString() });
   }
   return writeLocal(ACCOUNT_KEY, { ...record, token, since: new Date().toISOString() });
-}
-// Ends the session on this device (logout, account deleted, session refused by the server). The memory is cleared at once; the vault is emptied as well.
-export function clearSession() {
+});
+// True when `token` is the one of the session in use right now.
+export const isCurrentToken = token => !!token && sessionAccount()?.token === token;
+// Ends the session on this device (logout, account deleted, session refused by the server). The memory is cleared at once; the vault is emptied as well (in the queue, so a login that
+// follows is never undone by it). With `onlyToken` it ends the session only if that is still the one in use: a late 401 of an old request must not close the new session.
+export function clearSession(onlyToken = undefined) {
+  if (onlyToken !== undefined && !isCurrentToken(onlyToken)) return false;
   memory.token = null;
   const done = writeLocal(ACCOUNT_KEY, null);
-  if (vaultMode() === 'secure') vaultRemove('session').catch(() => {});
+  if (vaultMode() === 'secure') serial(() => (sessionAccount() ? null : vaultRemove('session'))).catch(() => {});
   return done;
 }
 
-// Tokens whose end did not reach the server (offline at logout): at most five, in the vault when there is one.
-export const pendingRevocations = () => vaultMode() === 'secure' ? [...(memory.revoke ?? [])] : (readLocal(REVOKE_KEY) ?? []);
-export async function setPendingRevocations(list) {
-  const next = Array.isArray(list) && list.length ? list.slice(-5) : [];
+// Tokens whose end did not reach the server (offline at logout): at most five, in the vault when there is one. Where the vault refuses, the list is kept in the WebView (it is only
+// a list of sessions to end: better there than lost) and moved into the vault at the next start; the answer is true only if some durable place really kept it.
+const TAIL = 5;
+const merged = (...lists) => { const out = []; for (const list of lists) for (const token of Array.isArray(list) ? list : []) if (typeof token === 'string' && token && !out.includes(token)) out.push(token); return out.slice(-TAIL); };
+export const pendingRevocations = () => vaultMode() === 'secure' ? merged(memory.revoke, readLocal(REVOKE_KEY)) : merged(readLocal(REVOKE_KEY));
+async function persistRevocations(next) {
   if (vaultMode() === 'secure') {
     memory.revoke = next;
-    if (next.length) await vaultSet('revoke', JSON.stringify(next)); else await vaultRemove('revoke');
-    return true;
+    const kept = next.length ? await vaultSet('revoke', JSON.stringify(next)) : await vaultRemove('revoke');
+    if (kept) { writeLocal(REVOKE_KEY, null); return true; }
+    if (next.length) return writeLocal(REVOKE_KEY, next);
+    writeLocal(REVOKE_KEY, null); return false;
   }
   return writeLocal(REVOKE_KEY, next.length ? next : null);
 }
+// One token more to end. True only if it was durably kept.
+export const addPendingRevocation = token => serial(async () => persistRevocations(merged(pendingRevocations(), [token])));
+// Takes the tokens that were ended out of the list, leaving any added in the meantime.
+export const removePendingRevocations = tokens => serial(async () => { const gone = new Set(tokens); const next = pendingRevocations().filter(token => !gone.has(token)); return sameList(next, pendingRevocations()) ? true : persistRevocations(next); });
+export const setPendingRevocations = list => serial(async () => persistRevocations(merged(list)));
 
 // for the tests (Node): forget what was read
 export const __resetVaultForTests = () => { memory.token = null; memory.revoke = null; memory.mode = null; memory.hydrated = false; memory.issue = null; };

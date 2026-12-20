@@ -4972,6 +4972,10 @@ export const store = {
     if (!isRestorableSave(saved)) throw new Error('Il file non contiene una partita di POLITICANDO 2026.');
     return restoreOlderOrSame(saved, toast);
   },
+  // True when this payload (text or object) is a save that importGame can open: checked without touching anything.
+  canImport(payload) {
+    try { const saved = typeof payload === 'string' ? JSON.parse(payload) : payload; return Boolean(isRestorableSave(saved) && !isFutureSave(saved) && typeof saved.career.id === 'string' && saved.career.id); } catch { return false; }
+  },
   exportSave() { return JSON.stringify({ ...state, exportedAt: new Date().toISOString(), exportedBy: 'POLITICANDO 2026' }); },
   // The thank-you reward of the update (core/welcome-reward.js): 2,500 € to the funds of the career, once, with its entry in the books and the flag of the promotion, in one state change. Returns
   // null (nothing changes) without a career or when this career already had it.

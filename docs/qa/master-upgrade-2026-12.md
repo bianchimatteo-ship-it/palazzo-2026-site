@@ -646,6 +646,20 @@ Esiti delle suite (albero di lavoro):
 
 **Deploy:** solo TEST: Worker `politicando-test`, versione 8e50bff1-a7c4-471c-bb56-d9c8b0f16e57, dal commit ac87b26a con il laboratorio e il Multiplayer attivi. La verifica funzionale dopo il deploy è NON VERIFICATO: il sito di prova è protetto da password e risponde 401.
 
+## 6t. ZIP49 — Prompt 1 (20/12/2026): chiusura account e salvataggi — PASS / FAIL / BLOCCATO / NON VERIFICATO
+
+Baseline: HEAD feeb9919 (nessun ZIP49 sul disco: si parte dal ramo, che contiene già le fasi 1–3 dell'incarico precedente). Solo TEST, nessuna carriera toccata.
+
+**Correzioni** (`session-vault.js`, `account-sync.js`, `career-archive.js`, `store.js`, `app.js`)
+- Coda delle revoche offline: un errore di scrittura nel deposito sicuro non è più un successo. Se il deposito rifiuta, la lista resta nel browser (dichiarato, passa nel deposito al riavvio); se anche il browser rifiuta, `logout()` risponde `queued:false`. Aggiunta/rimozione sono atomiche (`addPendingRevocation`, `removePendingRevocations`): una revoca aggiunta mentre la coda si svuota non si perde.
+- Concorrenza: tutte le scritture del deposito passano da una coda unica (un logout seguito da un login non può più cancellare il token nuovo); un 401 tardivo chiude solo la sessione con cui la richiesta era partita; un rinnovo che risponde dopo logout/nuovo accesso non sovrascrive la sessione nuova (esito `stale`, il token emesso viene chiuso sul server); un solo rinnovo e un solo svuotamento alla volta; di due accessi sovrapposti conta l'ultimo (`superseded`).
+- Backup (archivio di carriera): dimensione e SHA-256 obbligatori per ogni file, tipo coerente con il nome, schema del manifest coerente con la partita, nomi doppi anche con maiuscole diverse, numero di loghi dichiarato, partita verificata con `store.canImport` già in analisi; l'applicazione si ferma prima di scrivere loghi o foto se il gioco rifiuta la partita. Vecchi `.json` e archivi già esportati restano importabili.
+
+**Test**
+- PASS `check-session-vault` (49 verifiche, 13 nuove sulla concorrenza), `check-career-archive` (43, 12 nuove), `check-accounts`, `check-account-deletion`, `check-account-isolation`, `check-account-link-quota`, `check-account-recovery`, `check-logo-archive`, `check-i18n-offline`, `check-i18n-audit`, censimento i18n (0 incomplete, 0 mancanti), `check:publication`.
+- NON VERIFICATO: login/logout/offline/reinstallazione/cambio account/ripristino su Android e iOS reali (nessun dispositivo collegato: `adb devices` vuoto; il Simulatore iOS non prova il Keychain reale né il sito di prova protetto da password). La logica è provata con un deposito nativo simulato dello stesso contratto.
+- Problemi preesistenti: nessuno nuovo rilevato in questa fase.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).

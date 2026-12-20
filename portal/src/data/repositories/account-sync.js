@@ -11,7 +11,7 @@
 // goes online only if it descends from that: an older copy with the same name does not inherit the newest revision. Without that proof (a copy that was never linked, a record written by
 // the old protocol) nothing is uploaded automatically: the player reconciles first.
 import { hiddenOwner, releaseCareersOf } from './career-visibility.js?v=20261219-5';
-import { sessionAccount, storeSession, replaceToken, clearSession, pendingRevocations, setPendingRevocations, vaultMode, vaultIssue, hydrateSession, rememberedUsername } from './session-vault.js?v=20261219-5';
+import { sessionAccount, storeSession, replaceToken, clearSession, pendingRevocations, addPendingRevocation, removePendingRevocations, vaultMode, vaultIssue, hydrateSession, rememberedUsername } from './session-vault.js?v=20261219-5';
 export { hydrateSession, vaultMode, vaultIssue, rememberedUsername };
 const PRODUCTION_ORIGIN = 'https://palazzo-2026-site.bianchimatteo657.workers.dev';
 // The old record (revision per slot and per account, with no provenance): never trusted again to authorize an upload; kept only so that nothing is erased.
@@ -181,7 +181,8 @@ async function call(path, { method = 'GET', body = null, auth = true, timeout = 
   try {
     const response = await fetch(base + path, { method, signal: controller.signal, headers: { 'content-type': 'application/json', ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) }, body: body === null ? undefined : JSON.stringify(body) });
     const data = await response.json().catch(() => ({}));
-    if (response.status === 401 && auth && !token) { clearSession(); sessionEnded('session-expired'); }
+    // a late 401 belongs to the session the request was made with: if that one is no longer in use (logout, a new login) the new session is left alone
+    if (response.status === 401 && auth && !token && clearSession(bearer)) sessionEnded('session-expired');
     if (!response.ok) throw Object.assign(new Error(data.error || `Servizio account non raggiungibile (${response.status}).`), { status: response.status, data });
     return data;
   } catch (error) {
@@ -195,65 +196,80 @@ function checkCredentials(username, password) {
   if (String(password ?? '').length < PASSWORD_MIN) throw new Error(`La password deve avere almeno ${PASSWORD_MIN} caratteri.`);
 }
 // The session counts only if this device really kept it: otherwise it is ended on the server at once and the player is told.
-async function startSession(body) {
-  if (await storeSession(body.username, body.token)) return;
-  try { await call('/api/account/logout', { method: 'POST', token: body.token }); } catch { /* it expires by itself */ }
+// Only the last intent counts: a login that answers after a logout or after a newer login is ended on the server and never opens a session.
+let intent = 0;
+const endOnServer = async token => { try { await call('/api/account/logout', { method: 'POST', token }); } catch { /* it expires by itself */ } };
+async function startSession(body, mine) {
+  if (mine !== intent) { await endOnServer(body.token); throw Object.assign(new Error('Accesso annullato: nel frattempo hai eseguito un’altra operazione sull’account.'), { code: 'superseded' }); }
+  if (await storeSession(body.username, body.token)) { if (mine === intent) return; await endOnServer(body.token); clearSession(body.token); throw Object.assign(new Error('Accesso annullato: nel frattempo hai eseguito un’altra operazione sull’account.'), { code: 'superseded' }); }
+  await endOnServer(body.token);
   throw Object.assign(new Error('Accesso riuscito, ma questo dispositivo non ha potuto conservare la sessione (spazio esaurito o bloccato): libera spazio e riprova.'), { code: 'session-unsaved' });
 }
 // Rotation: a session older than a week is exchanged for a new one when the service answers (the old token stops working). Never blocks: a failure leaves the session as it is.
-export async function renewSession() {
+let renewing = null;
+export function renewSession() { return renewing ??= renewOnce().finally(() => { renewing = null; }); }
+async function renewOnce() {
   const account = currentAccount();
   if (!account) return { renewed: false };
   const age = Date.now() - Date.parse(account.since ?? '');
   if (Number.isFinite(age) && age < 6 * 86_400_000) return { renewed: false, young: true };
   try {
-    const body = await call('/api/account/session/renew', { method: 'POST' });
+    const body = await call('/api/account/session/renew', { method: 'POST', token: account.token });
     if (body?.renewed && body.token && body.username === account.username) {
-      if (await replaceToken(account.username, body.token)) return { renewed: true };
+      const kept = await replaceToken(account.username, body.token, account.token);
+      if (kept === true) return { renewed: true };
+      // the answer is late: the session it was asked for is gone (logout, new login). The token it brought belongs to nobody: ended, and the session in use is left alone
+      if (kept === 'stale') { await endOnServer(body.token); return { renewed: false, stale: true }; }
       // the new token could not be kept: the old one no longer works, so the session is over (said, not hidden)
-      clearSession(); sessionEnded('session-expired'); return { renewed: false, lost: true };
+      if (clearSession(account.token)) sessionEnded('session-expired');
+      return { renewed: false, lost: true };
     }
     return { renewed: false };
-  } catch (error) { return { renewed: false, error: error.code ?? error.status ?? 'error' }; }
+  } catch (error) { if (error.status === 401 && clearSession(account.token)) sessionEnded('session-expired'); return { renewed: false, error: error.code ?? error.status ?? 'error' }; }
 }
 export async function register(username, password, { email = '' } = {}) {
   checkCredentials(username, password);
+  const mine = ++intent;
   const mail = String(email ?? '').trim();
   const body = await call('/api/account/register', { method: 'POST', auth: false, body: { username: normalizeUsername(username), proof: await passwordProof(username, password), ...(mail ? { email: mail } : {}) } });
-  await startSession(body);
+  await startSession(body, mine);
   return body;
 }
 export async function login(username, password) {
   checkCredentials(username, password);
+  const mine = ++intent;
   const body = await call('/api/account/login', { method: 'POST', auth: false, body: { username: normalizeUsername(username), proof: await passwordProof(username, password) } });
-  await startSession(body);
+  await startSession(body, mine);
   return body;
 }
 // Ends the session here at once (nothing of the account is used from this moment) and on the server when it can be reached; if it cannot, the session is remembered and ended later.
 // What is saved in this browser is not touched: the careers stay, only the account is gone.
 export async function logout() {
   const account = currentAccount();
+  intent++;
   clearSession();
   sessionEnded('logout');
   if (!account) return { ended: false };
   try { await call('/api/account/logout', { method: 'POST', token: account.token }); return { ended: true, server: true }; }
   catch (error) {
     if (error.status === 401) return { ended: true, server: true };
-    await setPendingRevocations([...pendingRevocations(), account.token]);
-    return { ended: true, server: false };
+    // `queued` is true only if the token to end was durably kept (vault, or the browser where the vault refuses): a failed write is not a success
+    return { ended: true, server: false, queued: await addPendingRevocation(account.token) };
   }
 }
-// Sessions whose end could not reach the server: tried again whenever the service answers.
-export async function flushRevocations() {
+// Sessions whose end could not reach the server: tried again whenever the service answers. One run at a time; what is added while it runs is kept.
+let flushing = null;
+export function flushRevocations() { return flushing ??= flushOnce().finally(() => { flushing = null; }); }
+async function flushOnce() {
   const pending = pendingRevocations();
   if (!pending.length) return 0;
-  const left = [];
+  const done = [];
   for (const token of pending) {
-    try { await call('/api/account/logout', { method: 'POST', token }); }
-    catch (error) { if (error.status !== 401) left.push(token); }
+    try { await call('/api/account/logout', { method: 'POST', token }); done.push(token); }
+    catch (error) { if (error.status === 401) done.push(token); }
   }
-  await setPendingRevocations(left);
-  return pending.length - left.length;
+  if (done.length) await removePendingRevocations(done);
+  return done.length;
 }
 // Deletes the account and everything kept online for it (saves, sessions). The password is proved again and the word ELIMINA typed; what stays on this device (the saves of
 // the browser) is not touched. Nothing is forgotten locally unless the server confirmed the deletion.
@@ -263,7 +279,7 @@ export async function deleteAccount(password, confirm) {
   if (String(password ?? '').length < PASSWORD_MIN) throw new Error(`Inserisci la password dell’account (almeno ${PASSWORD_MIN} caratteri).`);
   if (String(confirm ?? '').trim() !== 'ELIMINA') throw new Error('Per confermare scrivi ELIMINA.');
   const body = await call('/api/account', { method: 'DELETE', body: { proof: await passwordProof(account.username, password), confirm: 'ELIMINA' } });
-  clearSession(); write(REVISIONS_KEY, null); forgetLinksOf(account.username); releaseCareersOf(account.username);
+  clearSession(account.token); write(REVISIONS_KEY, null); forgetLinksOf(account.username); releaseCareersOf(account.username);
   sessionEnded('deleted');
   return body;
 }

@@ -3941,7 +3941,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       if (head && head[0] === 0x50 && head[1] === 0x4b) {
         let analysis;
         const archives = await careerArchiveApi(), photos = await photoStoreApi();
-        try { analysis = await archives.analyzeCareerArchive(file, { validPhoto: photos.validPhoto }); }
+        try { analysis = await archives.analyzeCareerArchive(file, { validPhoto: photos.validPhoto, validSave: save => store.canImport(save) }); }
         catch (error) { menu.error = `${error.message} La partita in corso non è stata toccata.`; render(store.getState(), store.getLastSaved()); return; }
         if (!analysis.ok) { menu.error = `Archivio rifiutato: ${analysis.errors.slice(0, 3).join(' ')} La partita in corso non è stata toccata.`; render(store.getState(), store.getLastSaved()); return; }
         const c = analysis.career ?? {};
