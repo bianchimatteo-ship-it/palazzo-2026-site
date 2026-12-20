@@ -310,9 +310,9 @@ politicando-multiplayer{display:block}
 .mp-game-body{display:grid;gap:10px;min-width:0}.mp-game-body strong{font-size:1.35rem;line-height:1.2}.mp-game-body small{font-size:.92rem;line-height:1.5;color:var(--ink-2)}
 .mp-game-tags{display:flex;flex-wrap:wrap;gap:8px}.mp-game-tags i{display:inline-flex;align-items:center;gap:6px;font-style:normal;font-size:.78rem;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink-2)}
 .mp-game-go{grid-column:1/-1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;font-size:.85rem;color:#f8f5ec;background-color:#10372a;background-image:linear-gradient(135deg,#1a5a40,#10372a 52%,#0a2219);border:1.5px solid rgba(240,207,133,.62)}
-.mp-modes{gap:16px;margin:16px 0}
+.mp-modes{gap:16px;margin:16px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 .mp-mode{position:relative;padding:18px 18px 18px;border-radius:16px;min-height:118px;gap:6px;border-color:color-mix(in srgb,var(--mpm,#C4A66A) 40%,var(--line))}
-.mp-mode:nth-child(1){--mpm:#5a8fd0}.mp-mode:nth-child(2){--mpm:#4f9a6a}.mp-mode:nth-child(3){--mpm:#b78a3c}
+.mp-mode:nth-child(1){--mpm:#5a8fd0}.mp-mode:nth-child(2){--mpm:#b78a3c}.mp-mode:nth-child(3){--mpm:#4f9a6a}.mp-mode:nth-child(4){--mpm:#c4a66a}.mp-mode:nth-child(5){--mpm:#8a7fd0}
 .mp-mode-ico{width:44px;height:44px;border-radius:13px;background:color-mix(in srgb,var(--mpm,#C4A66A) 26%,#121512);border:1px solid color-mix(in srgb,var(--mpm,#C4A66A) 50%,transparent);color:#fff;margin-bottom:8px}
 .mp-mode strong{font-size:1.12rem}
 .mp-links{gap:12px;margin:16px 0}.mp-links .secondary-button{min-height:48px;padding:0 20px}
@@ -347,3 +347,5 @@ politicando-multiplayer{display:block}
 /* P3: lobby, the state of each seat wraps inside its pill on narrow screens */
 .mp-face .sx-badge { height:auto; min-height:24px; padding:3px 9px; white-space:normal; line-height:1.2; overflow-wrap:normal; word-break:normal; justify-content:center; }
 @media (max-width:600px) { .mp-lobby-face { grid-template-columns:minmax(0,1fr) minmax(0,76px) minmax(0,1fr); } .mp-face .sx-badge { font-size:11px; padding:3px 7px; } }
+
+.mp-friend-id{display:flex;align-items:center;gap:10px;min-width:0}.mp-friend-badge{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;font-style:normal;font-weight:700;font-size:.8rem;letter-spacing:.03em;color:#f3ead7;background:hsl(var(--h,40) 32% 24%);border:1px solid hsl(var(--h,40) 40% 46%)}
