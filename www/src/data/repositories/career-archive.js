@@ -17,6 +17,7 @@ const SAVE = 'carriera.json';
 const LOGOS = 'loghi.zip';
 const PHOTO = 'foto-avatar.json';
 const KNOWN = new Set([MANIFEST, SAVE, LOGOS, PHOTO]);
+const KINDS = Object.freeze({ [SAVE]: 'save', [LOGOS]: 'logos', [PHOTO]: 'photo' });
 const LIMITS = Object.freeze({ maxEntries: 8, maxEntryBytes: 90 * 1024 * 1024, maxTotalBytes: 120 * 1024 * 1024, maxArchiveBytes: 120 * 1024 * 1024 });
 const fail = (message, code = 'career-archive') => Object.assign(new Error(message), { code });
 const encoder = new TextEncoder();
@@ -69,7 +70,7 @@ export async function exportCareerArchive({ store, photos = null, withLogos = tr
 
 // ---------- import, step 1: analysis (nothing is written) ----------
 const isZip = bytes => bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
-export async function analyzeCareerArchive(file, { validPhoto = () => true } = {}) {
+export async function analyzeCareerArchive(file, { validPhoto = () => true, validSave = looksLikeSave } = {}) {
   let bytes;
   try { bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer()); } catch { throw fail('Non riesco a leggere il file scelto.'); }
   if (!bytes.length) throw fail('Il file è vuoto: scegli un salvataggio esportato dal gioco.');
@@ -78,7 +79,7 @@ export async function analyzeCareerArchive(file, { validPhoto = () => true } = {
   if (!isZip(bytes)) {
     let save;
     try { save = JSON.parse(decoder.decode(bytes)); } catch { throw fail('Il file non è un salvataggio leggibile (né un archivio .zip né un file .json del gioco).'); }
-    if (!looksLikeSave(save)) throw fail('Il file non contiene una partita di POLITICANDO 2026.');
+    if (!looksLikeSave(save) || !validSave(save)) throw fail('Il file non contiene una partita di POLITICANDO 2026.');
     warnings.push('Salvataggio semplice (.json): contiene la partita, non i loghi né la foto dell’avatar.');
     return { ok: true, legacy: true, version: 0, career: summaryOf(save), saveText: decoder.decode(bytes), logos: null, photo: null, errors, warnings };
   }
@@ -95,30 +96,40 @@ export async function analyzeCareerArchive(file, { validPhoto = () => true } = {
     const name = typeof item?.name === 'string' ? item.name : '';
     if (!KNOWN.has(name) || name === MANIFEST) { errors.push(`Il manifest elenca un file sconosciuto («${name || '?'}»).`); continue; }
     if (listed.has(name)) { errors.push(`Il manifest elenca due volte «${name}».`); continue; }
+    // dimension and checksum are required for every file (an entry without them could not be verified); the kind, when present, must be the one of the name
+    if (!Number.isInteger(item.bytes) || item.bytes < 0) { errors.push(`Il manifest non indica la dimensione di «${name}»: archivio non verificabile.`); continue; }
+    if (typeof item.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(item.sha256)) { errors.push(`Il manifest non indica un controllo SHA-256 valido per «${name}»: archivio non verificabile.`); continue; }
+    if (item.kind !== undefined && item.kind !== KINDS[name]) { errors.push(`Il tipo dichiarato per «${name}» non corrisponde al file: archivio non coerente.`); continue; }
     listed.set(name, item);
   }
+  // the same name written in two ways (Carriera.json / carriera.json) is a duplicate on the systems that ignore the case
+  const folded = new Set();
+  for (const name of entries.keys()) { const key = name.toLowerCase(); if (folded.has(key)) errors.push(`L’archivio contiene due file con lo stesso nome («${name}»).`); folded.add(key); }
   for (const name of entries.keys()) if (name !== MANIFEST && !listed.has(name)) errors.push(`L’archivio contiene un file non elencato nel manifest («${name}»).`);
   for (const [name, item] of listed) {
     const data = entries.get(name);
     if (!data) { errors.push(`Manca il file «${name}» elencato nel manifest: archivio incompleto.`); continue; }
-    if (Number.isFinite(item.bytes) && item.bytes !== data.length) { errors.push(`Il file «${name}» non ha la dimensione indicata nel manifest.`); continue; }
-    if (typeof item.sha256 !== 'string' || item.sha256 !== await sha256Hex(data)) errors.push(`Il file «${name}» non corrisponde al suo controllo (SHA-256): archivio alterato o danneggiato.`);
+    if (item.bytes !== data.length) { errors.push(`Il file «${name}» non ha la dimensione indicata nel manifest.`); continue; }
+    if (item.sha256 !== await sha256Hex(data)) errors.push(`Il file «${name}» non corrisponde al suo controllo (SHA-256): archivio alterato o danneggiato.`);
   }
   if (!listed.has(SAVE)) errors.push('L’archivio non contiene la partita (carriera.json).');
   let save = null, saveText = null;
   if (listed.has(SAVE) && entries.has(SAVE)) {
     saveText = decoder.decode(entries.get(SAVE));
     try { save = JSON.parse(saveText); } catch { errors.push('La partita dell’archivio non si legge: file danneggiato.'); }
-    if (save && !looksLikeSave(save)) { errors.push('Il file carriera.json non contiene una partita di POLITICANDO 2026.'); save = null; }
+    if (save && (!looksLikeSave(save) || !validSave(save))) { errors.push('Il file della partita dell’archivio non contiene una partita di POLITICANDO 2026 che il gioco sappia aprire.'); save = null; }
   }
   const career = save ? summaryOf(save) : (manifest.career ?? null);
   if (save && manifest.career?.careerId && manifest.career.careerId !== String(save.career.id)) errors.push('Il manifest descrive una carriera diversa da quella contenuta: archivio non coerente.');
+  if (save && Number.isFinite(manifest.career?.schema) && Number.isFinite(save.version) && manifest.career.schema !== save.version) errors.push('Lo schema indicato nel manifest non è quello della partita contenuta: archivio non coerente.');
   // logos: the standard analysis of a logo archive (nothing written)
   let logos = null;
   if (listed.has(LOGOS) && entries.has(LOGOS) && !errors.length) {
     try {
       const analysis = await analyzeLogoArchive(entries.get(LOGOS));
       logos = { analysis, counts: analysis.counts };
+      const declared = listed.get(LOGOS)?.count;
+      if (Number.isInteger(declared) && analysis.counts.total !== declared) warnings.push('Il numero di loghi nell’archivio non è quello dichiarato nel manifest: vengono importati solo quelli verificati.');
       if (analysis.counts.invalid) warnings.push(`${analysis.counts.invalid} loghi dell’archivio non sono validi e non verranno importati.`);
       if (analysis.counts.conflict) warnings.push(`${analysis.counts.conflict} partiti hanno già un logo diverso su questo dispositivo: resta quello attuale.`);
     } catch (error) { warnings.push(`I loghi non si possono importare: ${error.message}`); }
@@ -140,6 +151,8 @@ export async function analyzeCareerArchive(file, { validPhoto = () => true } = {
 // store.importGame (and preserveCurrent, done by the caller first) is the only way the save goes in. photos: photo-avatar-store.js.
 export async function applyCareerArchive(analysis, { store, photos = null } = {}) {
   if (!analysis?.ok || !analysis.saveText) throw fail('L’archivio non è valido: nessuna modifica è stata fatta.');
+  // the save goes in first and alone: if the game refuses it nothing else is written (no logo, no photo) and the career in progress is exactly as it was
+  if (typeof store.canImport === 'function' && !store.canImport(analysis.saveText)) throw fail('La partita dell’archivio non si può aprire: nessuna modifica è stata fatta.');
   store.importGame(analysis.saveText, 'Carriera importata dall’archivio');
   const report = { career: true, logos: { imported: 0, failed: 0 }, photo: false, problems: [] };
   if (analysis.logos?.analysis) {

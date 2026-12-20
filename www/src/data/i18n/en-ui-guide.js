@@ -260,5 +260,10 @@ export const PHRASES = [
   ["Candidato di area del centrosinistra, eletto Presidente (figura simulata)", "Candidate from the centre-left area, elected President (simulated figure)"],
   ["Candidato di area del centrodestra, eletto Presidente (figura simulata)", "Candidate from the centre-right area, elected President (simulated figure)"],
   ["Candidato di area del centrosinistra (figura simulata) esce dalla corsa: non ha i voti.", "Candidate from the centre-left area (simulated figure) drops out of the race: lacks the votes."],
-  ["Candidato di area del centrodestra (figura simulata) esce dalla corsa: non ha i voti.", "Candidate from the centre-right area (simulated figure) drops out of the race: lacks the votes."]
+  ["Candidato di area del centrodestra (figura simulata) esce dalla corsa: non ha i voti.", "Candidate from the centre-right area (simulated figure) drops out of the race: lacks the votes."],
+  ["Accesso annullato: nel frattempo hai eseguito un’altra operazione sull’account.", "Sign-in cancelled: in the meantime you did something else on the account."],
+  ["Il file della partita dell’archivio non contiene una partita di POLITICANDO # che il gioco sappia aprire.", "The game file of the archive does not hold a POLITICANDO # game that the game can open."],
+  ["La partita dell’archivio non si può aprire: nessuna modifica è stata fatta.", "The game in the archive cannot be opened: nothing was changed."],
+  ["Lo schema indicato nel manifest non è quello della partita contenuta: archivio non coerente.", "The schema in the manifest is not the one of the game it contains: inconsistent archive."],
+  ["Il numero di loghi nell’archivio non è quello dichiarato nel manifest: vengono importati solo quelli verificati.", "The number of logos in the archive is not the one declared in the manifest: only the verified ones are imported."]
 ];
