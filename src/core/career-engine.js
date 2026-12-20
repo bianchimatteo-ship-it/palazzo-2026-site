@@ -1,6 +1,6 @@
 import { regimeRoleCaps } from './game-modes.js?v=20261219-5';
 import { jsonClone } from './json-clone.js?v=20261219-5';
-import { openPrimaries, resolvePrimaries, primariesEffects, primariesAction } from './primaries-engine.js?v=20261219-5';
+import { openPrimaries, resolvePrimaries, primariesEffects, primariesAction, PRIMARIES_RULES } from './primaries-engine.js?v=20261219-5';
 import { uniqueId } from './ids.js?v=20261219-5';
 import { advanceDays, formatDate, nextMunicipalVote, nextProvincialVote, nextRegionalVote } from './time.js?v=20261219-5';
 import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261219-5';
@@ -1534,14 +1534,18 @@ function decideSelection(ctx, method, item, lines) {
       seed: game.seed ?? 1, week, electionId: item.params.electionId, election: item.params.election, level: item.params.level ?? 'comunale',
       party: game.party, org, relation, prep: 20 + Math.round(((ctx.stats.popularity ?? 40) - 40) / 4),
       recentActivities: Math.min(4, timeline.filter(entry => (entry.week ?? -99) >= week - 4).length),
+      // iscritti con la tessera da meno di una settimana: non possono firmare (org.membersLastWeek è la fotografia della chiusura precedente)
+      recentMembers: Number.isFinite(org.membersLastWeek) ? Math.max(0, (org.members ?? 0) - org.membersLastWeek) : 0,
       player: { name: 'Tu', popularity: ctx.stats.popularity ?? 40, reputation: ctx.stats.reputation ?? 50, influence: ctx.stats.influence ?? 30 }
     });
-    if (!opened.eligible.ok) {
-      bonus = -2;
-      lines.push(`Non raggiungi i sostegni richiesti per correre alle primarie (${opened.eligible.signatures} tra gli iscritti): resti fuori e parti in salita.`);
+    const e = opened.eligible;
+    const count = `${e.valid} sostegni validi (${e.collected} raccolti, ${e.invalid} annullati) su ${e.signatures} richiesti, tra ${e.eligibleMembers} iscritti con la tessera da almeno una settimana`;
+    if (!e.ok) {
+      bonus = PRIMARIES_RULES.effects.loss;
+      lines.push(`Raccolta dei sostegni per le primarie: ${count}. Non basta per correre: resti fuori e parti in salita (${bonus}).`);
     } else {
       org.primaries = { ...org.primaries, [item.params.electionId]: opened };
-      lines.push(`Si aprono le primarie per ${item.params.election}: ${opened.candidates.length} candidati, due settimane di campagna interna, voto alla settimana ${opened.voteWeek}.`);
+      lines.push(`Raccolta dei sostegni: ${count}.`, `Si aprono le primarie per ${item.params.election}: ${opened.candidates.length} ${opened.candidates.length === 1 ? 'candidato' : 'candidati'}${opened.excluded.length ? ` (${opened.excluded.length} ${opened.excluded.length === 1 ? 'escluso' : 'esclusi'} per sostegni insufficienti)` : ''}, ${PRIMARIES_RULES.campaignWeeks} settimane di campagna interna, voto alla settimana ${opened.voteWeek}.`);
       org.selections = { ...org.selections, [item.params.electionId]: { method, bonus: 0, pending: true, week, election: item.params.election, source: SIM } };
       return;
     }
@@ -1857,16 +1861,16 @@ export function setCandidacyRule(input, env, rule) {
   return { ctx };
 }
 // A move of the internal campaign of open primaries: it costs what it says (funds from the party treasury, political capital) and raises the player's preparation / the turnout.
-export function primariesCampaign(input, env, electionId, kind) {
+export function primariesCampaign(input, env, electionId, kind, targetId = null) {
   const ctx = start(input);
   const game = ctx.game;
   const primaries = game.party?.org?.primaries?.[electionId];
   if (!primaries) throw new Error('Non ci sono primarie aperte per questa elezione.');
-  const out = primariesAction(primaries, kind, { funds: game.resources.funds ?? 0, politicalCapital: game.resources.politicalCapital ?? 0, week: game.week.index });
+  const out = primariesAction(primaries, kind, { funds: game.resources.funds ?? 0, politicalCapital: game.resources.politicalCapital ?? 0, week: game.week.index, targetId });
   if (!out.ok) throw new Error(out.reason);
   if (out.cost.funds) book(game, -out.cost.funds, 'partito', `Primarie: ${out.label.toLowerCase()}`, env.currentDate);
   if (out.cost.politicalCapital) game.resources.politicalCapital = Math.max(0, (game.resources.politicalCapital ?? 0) - out.cost.politicalCapital);
-  addLog(game, env.currentDate, 'partito', `Primarie: ${out.label}`, [`Preparazione +${out.gain}.`], 'neutral');
+  addLog(game, env.currentDate, 'partito', `Primarie: ${out.label}`, [`Preparazione +${out.gain}.`, ...(out.target ? [`Appoggio di ${out.target}.`] : [])], 'neutral');
   return { ctx };
 }
 export function callEarlyCongress(input, env) {
@@ -2565,6 +2569,8 @@ function weeklySystems(ctx, env, date, closing, lines, specials) {
     }
     // Primaries whose day of the vote has come are counted now.
     if (party.org?.primaries) lines.push(...settlePrimaries(ctx, closing, date));
+    // fotografia degli iscritti a fine settimana: chi si iscrive dopo non firma per le primarie della settimana seguente
+    if (party.org && Number.isFinite(party.org.members)) party.org.membersLastWeek = party.org.members;
     // Candidate selection opens a few weeks before each candidacy window.
     if (party.affiliation === 'member') {
       const soon = game.elections.find(entry => ['upcoming', 'open'].includes(entry.status) && !party.org.selections?.[entry.id] && entry.windowOpensAt <= advanceDays(date, SELECTION_LEAD_DAYS) && date <= entry.windowClosesAt);

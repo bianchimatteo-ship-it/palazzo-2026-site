@@ -71,7 +71,7 @@ import { candidacyBlock, candidacyLapses, candidacyRecord, incompatibleWith, ins
 import { actTypeOf } from '../data/simulation/local-acts.js?v=20261219-5';
 import { SECTOR_GAINS, competenceIn, gainSector, sectorFloors, standingFactors } from './standing-engine.js?v=20261219-5';
 import { AREA_BY_ID, areasOfPortfolio, BILLION_PER_POINT, BUDGET_SESSION, GOVERNMENT_LINES, POLICY_AREAS, SOCIAL_TABLE, SPENDING_REVIEW, areaOf } from '../data/simulation/policy-rules.js?v=20261219-5';
-import { negotiateCompromise as negotiateCompromiseOn, registerCoalition as registerCoalitionOn, withdrawCoalition as withdrawCoalitionOn, programAnalysis as programAnalysisOf, proposeTerm as proposeTermOn, termOptions as termOptionsOf, requestsView as requestsViewOf, refusedUntil, previewTerm as previewTermOn, answerCounter as answerCounterOn, expireNegotiations, settleDueTerms, negotiationsOf } from './world-engine.js?v=20261219-5';
+import { negotiateCompromise as negotiateCompromiseOn, registerCoalition as registerCoalitionOn, withdrawCoalition as withdrawCoalitionOn, programAnalysis as programAnalysisOf, proposeTerm as proposeTermOn, termOptions as termOptionsOf, requestsView as requestsViewOf, refusedUntil, previewTerm as previewTermOn, answerCounter as answerCounterOn, expireNegotiations, settleDueTerms, settleOfficeTerms, negotiationsOf } from './world-engine.js?v=20261219-5';
 import { migrateElectionVotes } from './result-migration.js?v=20261219-5';
 import { positionOf as programPositionOf, THEMES as PROGRAM_THEMES, coalitionBlock, coalitionDeadline, coalitionMembersFor, isElectoralFor, registrationFor } from './alliance-rules.js?v=20261219-5';
 import { addAdTransfer, opinionEffect, recordAccordOutcome, settleElectoralTerms, allianceBlock, allianceOf, inviteBlock, inviteImpact, inviteOdds, inviteToAlliance, playerAlliance, electionRoster, forceProfiles, mergeCandidates, mergeIntoPlayerForce, renamePlayerForce, setPlayerAgenda, splitPlayerForce, localShares, regionalShares, withRegionalLeans, withLocalCalendar, joinCoalition, acceptAlliance, addWorldEffects, advanceWorld, alignWorldToVote, allianceOdds, applyWorldSignals, axisOf, breakAlliance, campaignPollBonus, createWorld, isLegacyWorld, normalizeWorld, proposeAlliance, setGoverningForces, setPlayerParty, withCanonicalForces, withLatentForces, withPartyIdentities, withPositions } from './world-engine.js?v=20261219-5';
@@ -140,6 +140,14 @@ let unsaved = false;
 let saveFailure = null;
 let saveSeq = 0;
 let saveLock = isFutureSave(storedState) ? futureProblem(storedState.version) : null;
+// The appointments of the Government in office, as the accords on offices read them: each minister's portfolio with the party of its group (both Chambers).
+function governmentAppointments(parliament) {
+  const government = parliament?.government;
+  if (!government?.id) return null;
+  const groups = ['camera', 'senato'].flatMap(chamber => parliament.chambers?.[chamber]?.groups ?? []);
+  const partyOf = groupId => groups.find(group => group.groupId === groupId)?.partyId ?? null;
+  return { id: government.id, proposedAt: government.proposedAt ?? null, majorityPartyIds: government.majorityPartyIds ?? [], ministers: (government.ministers ?? []).map(item => ({ portfolio: item.portfolio, partyId: partyOf(item.groupId), label: item.appointeeLabel ?? item.groupName ?? null, endedAt: item.endedAt ?? null })) };
+}
 function hydrateState(saved) {
   if (!saved) return makeDemoState();
   if (!isRestorableSave(saved)) {
@@ -2275,7 +2283,10 @@ function tickWorld(s, date, report) {
   const remembered = s.game ? memoryBalance(s.game).net : 0;
   const signalled = Math.abs(remembered) >= 0.5 && out.world.playerPartyId ? applyWorldSignals(out.world, [{ type: 'memory', delta: round2(clampTo(remembered * 0.02, -0.25, 0.12)) }], date) : out.world;
   // The talks of the week: the counter-proposals not answered in time expire, and the commitments of an election that has passed are checked against the coalition registered for it.
-  const dueTerms = settleDueTerms(expireNegotiations(signalled, date, s.game?.elections ?? []), { elections: s.game?.elections ?? [], date });
+  const dueTermsRaw = settleDueTerms(expireNegotiations(signalled, date, s.game?.elections ?? []), { elections: s.game?.elections ?? [], date });
+  // the promised offices are checked against the real appointments of the Government (portfolio → group → party), not against the coalition alone
+  const officeTerms = settleOfficeTerms(dueTermsRaw.world, { date, government: governmentAppointments(s.parliament) });
+  const dueTerms = { world: officeTerms.world, settled: [...dueTermsRaw.settled, ...officeTerms.settled.map(item => ({ ...item, playerInvolved: Boolean(officeTerms.world.playerPartyId && (item.term.partyId === officeTerms.world.playerPartyId || item.promisorId === officeTerms.world.playerPartyId)) }))] };
   const world = dueTerms.world;
   // the weekly cohesion of the player's alliance, for the trend on its page (a reading of the simulation, the last 16 weeks)
   { const own = world.playerPartyId ? (world.alliances ?? []).find(item => item.status === 'active' && item.partyIds.includes(world.playerPartyId)) : null; if (own) own.cohesionTrend = [...(own.cohesionTrend ?? []).filter(item => item.week !== report.week), { week: report.week, value: Math.round(own.cohesion ?? 60) }].slice(-16); }
@@ -6466,7 +6477,7 @@ export const store = {
   setCommunication(style) { return commitGame(setCommunication(this.gameInput(), gameEnv(state), style), 'Stile di comunicazione aggiornato'); },
   setPartyLine(line) { return commitGame(setPartyLine(this.gameInput(), gameEnv(state), line), 'Nuova linea del partito'); },
   assignOrgans(currentId) { return commitGame(assignOrgans(this.gameInput(), gameEnv(state), currentId), 'Organi del partito riassegnati'); },
-  primariesCampaign(electionId, kind) { return commitGame(primariesCampaign(this.gameInput(), gameEnv(state), electionId, kind), 'Campagna interna delle primarie'); },
+  primariesCampaign(electionId, kind, targetId = null) { return commitGame(primariesCampaign(this.gameInput(), gameEnv(state), electionId, kind, targetId), 'Campagna interna delle primarie'); },
   setCandidacyRule(rule) { return commitGame(setCandidacyRule(this.gameInput(), gameEnv(state), rule), 'Regola per le candidature aggiornata'); },
   callEarlyCongress() { return commitGame(callEarlyCongress(this.gameInput(), gameEnv(state)), 'Congresso anticipato convocato'); },
   partyTreasuryOperation(id) { return commitGame(partyTreasuryOp(this.gameInput(), gameEnv(state), id), 'Operazione della tesoreria avviata'); },
@@ -6898,7 +6909,7 @@ export const store = {
     return previewTermOn(state.world, own.id, { ...proposal, electionId }, state.clock.currentDate, { election });
   },
   // The answer of the player to a counter-proposal of a partner: no further cost (the request already paid its day and its capital).
-  answerAllianceCounter(negotiationId, accept) {
+  answerAllianceCounter(negotiationId, accept, by = null) {
     if (!state.game?.party) throw new Error('Serve un partito per trattare.');
     requireSecretary();
     const own = state.world && allianceOf(state.world, state.world.parties.find(item => item.isPlayer)?.id);
@@ -6906,9 +6917,9 @@ export const store = {
     const entry = (own.negotiations ?? []).find(item => item.id === negotiationId);
     const election = (state.game.elections ?? []).find(item => item.id === entry?.electionId) ?? null;
     let result;
-    try { result = answerCounterOn(state.world, own.id, negotiationId, Boolean(accept), state.clock.currentDate, { election }); }
+    try { result = answerCounterOn(state.world, own.id, negotiationId, Boolean(accept), state.clock.currentDate, { election, by }); }
     catch (error) { if (/scaduta/.test(error.message)) { state = { ...state, world: expireNegotiations(state.world, state.clock.currentDate, state.game.elections ?? []) }; persist(); emit(); } throw error; }
-    state = { ...state, world: result.world, ui: { ...state.ui, toast: accept ? 'Controproposta accettata: l’accordo è registrato' : 'Controproposta respinta' } };
+    state = { ...state, world: result.world, ui: { ...state.ui, toast: !accept ? 'Controproposta respinta' : result.concluded ? 'Controproposta accettata: l’accordo è registrato' : 'Controproposta accettata: rispondi anche agli altri partner' } };
     persist(); emit();
     return result;
   },

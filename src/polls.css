@@ -845,3 +845,8 @@
 .sc-summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; } .sc-summary p { margin:0; }
 .sc-lead { max-width:320px; margin-bottom:10px; }
 @media (max-width: 600px) { .sc-rows li { grid-template-columns:auto minmax(0,1fr) auto; } .sc-rows .sc-bars { grid-column:2 / 4; grid-row:2; } .sc-pick { grid-template-columns:minmax(0,1fr); max-height:300px; } }
+/* Controproposte per partner (P2-ALL-2) */
+.al-counter-list { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:8px; }
+.al-counter-row { display:grid; gap:4px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:rgba(0,0,0,.14); }
+.al-counter-row header { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; } .al-counter-row header small { color:var(--gold-light, #d9c48f); font-size:.74rem; }
+.al-counter-row p { margin:0; overflow-wrap:anywhere; }

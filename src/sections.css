@@ -2928,3 +2928,46 @@ html[data-ui-motion="off"] .working-notice i { animation: none; border-top-color
 .page-outline-top { margin: 18px 0 0; text-align: center; }
 @media (max-width: 480px) { .page-outline { flex-direction: column; align-items: stretch; gap: 6px; } }
 @media (min-width: 1101px) { .page-outline, .page-outline-top { display: none; } }
+/* Nazionali (Fase 2.6): marchi dei partiti, voti e seggi, sistema elettorale, confronto tra elezioni, modalità della mappa, controlli compatti su telefono */
+.nv-mark { display:inline-flex; flex:none; margin-right:5px; vertical-align:middle; }
+.nv-mark .emblem-sm { width:20px; height:20px; font-size:.56rem; }
+.nv-coalition p .nv-mark .emblem-sm { width:16px; height:16px; font-size:.5rem; }
+.nv-votes-seats, .nv-system { margin-top:10px; border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:rgba(0,0,0,.12); }
+.nv-votes-seats summary, .nv-system summary { cursor:pointer; min-height:40px; display:flex; align-items:center; font-weight:600; font-size:.86rem; }
+.nv-votes-seats ul { list-style:none; margin:4px 0 0; padding:0; display:grid; gap:6px; }
+.nv-votes-seats li { display:grid; grid-template-columns:minmax(0, 9em) minmax(60px, 1fr) 3.4em; gap:8px; align-items:center; font-size:.78rem; }
+.nv-vs-bars { display:grid; gap:2px; } .nv-vs-bars i { display:block; height:6px; border-radius:999px; }
+.nv-vs-votes { background:rgba(255,255,255,.28); } .nv-vs-seats { opacity:.95; }
+.nv-votes-seats b { text-align:right; font-variant-numeric:tabular-nums; } .nv-votes-seats b.is-up { color:#9fd2b3; } .nv-votes-seats b.is-down { color:#e3a58b; }
+.nv-system ol { margin:6px 0; padding-left:1.2em; display:grid; gap:6px; font-size:.82rem; line-height:1.45; }
+.nv-compare h4 { margin:12px 0 6px; font-size:.9rem; }
+.nv-compare-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.nv-compare-table { width:100%; border-collapse:collapse; font-size:.8rem; font-variant-numeric:tabular-nums; }
+.nv-compare-table th, .nv-compare-table td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+.nv-compare-table th[scope="row"] { text-align:left; display:flex; align-items:center; gap:2px; white-space:normal; }
+.nv-compare-table td small { display:block; color:var(--muted); font-size:.7rem; }
+.nv-compare-table tr.is-player th, .nv-compare-table tr.is-player td { color:var(--gold-light, #d9c48f); }
+.nv-map-mode { margin:8px 0 4px; font-size:.82rem; display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+@media (max-width:520px) {
+  .nv-map-switch { display:flex; flex-wrap:wrap; gap:6px; }
+  .nv-map-switch button { flex:1 1 calc(50% - 6px); min-height:40px; font-size:.78rem; padding:6px 8px; }
+  .nv-votes-seats li { grid-template-columns:minmax(0,1fr) 3.4em; } .nv-votes-seats li .nv-vs-bars { grid-column:1 / -1; grid-row:2; }
+}
+/* Risultati per territorio (Fase 2.7): filtri compatti con i filtri attivi visibili, distacco tra i primi due, marchi */
+.tp-filters { border:1px solid var(--line); border-radius:10px; padding:4px 10px 8px; background:rgba(0,0,0,.1); }
+.tp-filters > summary { cursor:pointer; min-height:44px; display:flex; align-items:center; font-weight:650; }
+.tp-active { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 8px; font-size:.82rem; }
+.tp-active > span:first-child { color:var(--muted); }
+.tp-active .link-button { min-height:36px; }
+.tp-margin { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0 0 10px; font-size:.86rem; }
+@media (min-width:821px) { .tp-filters:not([open]) > summary::after { content:' — tocca per aprire'; color:var(--muted); font-weight:400; margin-left:6px; } }
+
+/* «Come giocare» in 14 chapters (Fase 2.9) */
+.guide-chapters { margin: 12px 0 18px; padding: 12px 14px; border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: 12px; background: var(--surface-2, rgba(0,0,0,.02)); }
+.guide-chapters ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px 14px; }
+.guide-chapters a { display: flex; gap: 8px; align-items: baseline; min-height: 32px; padding: 4px 0; text-decoration: none; color: inherit; }
+.guide-chapters a b, .guide-chapter-n { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 999px; background: var(--accent, #1f4e8c); color: #fff; font-size: 12px; font-weight: 700; flex: none; }
+.guide-chapter { scroll-margin-top: 80px; }
+.guide-chapter .guide-section-title { display: flex; gap: 10px; align-items: center; }
+@media (max-width: 520px) { .guide-chapters ol { grid-template-columns: 1fr; } }
+.nv-system li b { display: block; }

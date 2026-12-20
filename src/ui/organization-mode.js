@@ -3,7 +3,7 @@ import { rewardOffer } from './funds-ad.js?v=20261219-5';
 import { ORGANS, feeEffects, isPartyLeader, membershipOf, organOf, projectMembers, treasuryOutlook } from '../core/organization-engine.js?v=20261219-5';
 import { affiliationOf, markForPerson } from './person-marks.js?v=20261219-5';
 import { contactStance } from '../core/contacts-engine.js?v=20261219-5';
-import { PRIMARIES_RULES } from '../core/primaries-engine.js?v=20261219-5';
+import { primariesPanel } from './primaries-panel.js?v=20261219-5';
 import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261219-5';
 import { artTile, glyph } from './visuals.js?v=20261219-5';
 import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261219-5';
@@ -173,29 +173,8 @@ export function renderOrganizationPanel(state) {
 // The primaries of the party, one card for each election: candidates with their strengths and weaknesses, the internal campaign moves (with their costs) while it lasts, and the result once counted.
 function primariesBlock(state, org) {
   const list = Object.values(org.primaries ?? {}).sort((a, b) => (b.openedWeek ?? 0) - (a.openedWeek ?? 0)).slice(0, 4);
-  if (!list.length) return '<p class="quiet-copy" data-primaries-none>Nessuna primaria in corso. Quando il partito sceglie i candidati puoi chiedere le primarie: candidati, campagna interna, voto e ballottaggio, con le regole di gioco del partito (non la normativa elettorale vigente).</p>';
-  const week = state.game.week.index;
-  const funds = state.game.resources.funds ?? 0, capital = state.game.resources.politicalCapital ?? 0;
-  return list.map(primaries => {
-    const mine = primaries.candidates.find(item => item.isPlayer);
-    const cards = primaries.candidates.map(item => `<li class="${item.isPlayer ? 'is-aligned' : ''}"><span><strong>${esc(item.name)}</strong>${item.isPlayer ? '' : ' <small>(simulato)</small>'}<small>${esc(item.label)} · punti di forza: ${esc(item.profile.strengths.join(', '))} · debolezza: ${esc(item.profile.weaknesses.join(', '))}</small></span><span>${Math.round(Object.values(item.factors).reduce((a, b) => a + b, 0) / 5)}</span></li>`).join('');
-    const result = primaries.result;
-    let body;
-    if (result) {
-      const rounds = result.rounds.map(round => `<li><strong>${round.round === 1 ? 'Primo turno' : 'Ballottaggio'}</strong><small>affluenza ${String(round.turnoutPct).replace('.', ',')}% · ${round.voters.toLocaleString('it-IT')} votanti</small><span>${round.results.map(row => `${esc(row.name)} ${String(row.share).replace('.', ',')}%`).join(' · ')}</span></li>`).join('');
-      body = `<p class="org-agenda"><span><strong>${result.playerWon ? 'Hai vinto le primarie' : `Ha vinto ${esc(result.winnerName)}`}</strong><small>${esc(result.reasons.join(' '))}</small></span></p><ul class="org-selections">${rounds}</ul>`;
-    } else {
-      const left = Math.max(0, primaries.voteWeek - week);
-      const moves = Object.entries(PRIMARIES_RULES.actions).map(([id, action]) => {
-        const done = primaries.actions.some(entry => entry.kind === id && entry.week === week);
-        const why = done ? 'Già fatto questa settimana' : funds < action.cost.funds ? `Servono ${action.cost.funds} €` : capital < action.cost.politicalCapital ? `Servono ${action.cost.politicalCapital} di capitale politico` : '';
-        const cost = [action.cost.funds ? `${action.cost.funds} €` : '', action.cost.politicalCapital ? `${action.cost.politicalCapital} cap.` : ''].filter(Boolean).join(' · ') || 'gratis';
-        return `<li><span><strong>${esc(action.label)}</strong><small>${esc(action.hint)} · ${esc(cost)}</small></span><button type="button" class="secondary-button compact" data-primaries-action="${esc(primaries.id)}|${esc(id)}" ${why ? 'disabled aria-disabled="true"' : ''}>${why ? esc(why) : 'Fallo'}</button></li>`;
-      }).join('');
-      body = `<p class="org-agenda"><span><strong>Campagna interna: ${left > 0 ? `il voto è tra ${weeks(left)}` : 'si vota questa settimana'}</strong><small>Preparazione ${Math.round(mine?.factors.preparation ?? 0)} · chi vince ottiene la candidatura; se nessuno supera il 50% c’è il ballottaggio.</small></span></p><ul class="org-selections" data-primaries-moves>${moves}</ul>`;
-    }
-    return `<section class="org-primaries" data-primaries="${esc(primaries.id)}" data-primaries-status="${esc(primaries.status)}"><h4>Primarie per ${esc(primaries.election)} <small>${primaries.status === 'campagna' ? 'in corso' : 'concluse'}</small></h4><ul class="org-currents">${cards}</ul>${body}</section>`;
-  }).join('');
+  if (!list.length) return '<p class="quiet-copy" data-primaries-none>Nessuna primaria in corso. Quando il partito sceglie i candidati puoi chiedere le primarie: sostegni tra gli iscritti, candidati, campagna interna, voto e ballottaggio, con le regole di gioco del partito (non la normativa elettorale vigente).</p>';
+  return list.map(primaries => primariesPanel(state, primaries)).join('');
 }
 function congressPanel(state, org, weeksToCongress, selections) {
   const game = state.game, party = game.party;

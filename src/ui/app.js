@@ -1507,7 +1507,10 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   settled().then(diagnosticsApi).then(({ watchErrors }) => watchErrors(() => { if (!store.getState().ui) return; store.getState().ui.toast = 'Qualcosa non ha funzionato: l’azione non è stata completata. Puoi riprovare; il dettaglio è nel registro diagnostico (Impostazioni).'; render(store.getState(), store.getLastSaved()); })).catch(() => {});
   // A second tap on the same consequential button within a moment is the same tap twice (a nervous thumb, a double click): it is dropped, so a week is never closed twice nor a campaign started twice. Registered first (capture),
   // before the handlers below see the click. Only the actions that change the career are covered, the steppers and the tabs keep taking every tap.
-  const SINGLE_TAP = '[data-action="advance"],[data-action="campaign-start"],[data-action="advance-to-date"],[data-confirm="ok"],[data-report-close],[data-review-open]';
+  // Actions with economic or political effects (Fase 2.8): a double tap runs them once. They are drawn again after the first tap, so the second tap is recognised by what it does (its data-* attributes), not by the element.
+  const EFFECT_TAP = '[data-world-term],[data-counter-answer],[data-primaries-action],[data-national-coalition],[data-world-register],[data-world-withdraw],[data-life-merge],[data-life-dissolve],[data-life-request],[data-membership-apply],[data-membership-campaign],[data-menu-action="save-slot"],[data-action="save"]';
+  const SINGLE_TAP = `[data-action="advance"],[data-action="campaign-start"],[data-action="advance-to-date"],[data-confirm="ok"],[data-report-close],[data-review-open],${EFFECT_TAP}`;
+  const tapKey = el => el.matches('[data-action="advance"]') ? 'advance' : el.matches(EFFECT_TAP) ? el.getAttributeNames().filter(name => name.startsWith('data-')).map(name => `${name}=${el.getAttribute(name)}`).join('&') : el;
   let lastTap = { el: null, at: 0 };
   // A small notice that something is being worked out (it is on <body>, so a redraw of the page does not remove it); the caller removes it.
   const showWorking = text => {
@@ -1524,8 +1527,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (!el) return;
     const now = performance.now();
     // the advance buttons are drawn again after every advance: the second tap of a double click lands on a NEW element, so they are the same tap by what they do, not by which element they are
-    const key = el.matches('[data-action="advance"]') ? 'advance' : el;
-    if (lastTap.el === key && now - lastTap.at < 450) { event.stopImmediatePropagation(); event.preventDefault(); return; }
+    const key = tapKey(el);
+    if (lastTap.el === key && now - lastTap.at < (typeof key === 'string' && key !== 'advance' ? 700 : 450)) { event.stopImmediatePropagation(); event.preventDefault(); return; }
     lastTap = { el: key, at: now };
   }, true);
   root.addEventListener('click', async event => {
@@ -2191,7 +2194,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const appointBtn = event.target.closest('[data-appoint]');
     if (appointBtn) { const [position, person] = appointBtn.dataset.appoint.split('|'); doStore(() => store.appoint(position, person || null)); return; }
     const primariesBtn = event.target.closest('[data-primaries-action]');
-    if (primariesBtn) { const [electionId, kind] = primariesBtn.dataset.primariesAction.split('|'); doStore(() => store.primariesCampaign(electionId, kind)); return; }
+    if (primariesBtn) { if (primariesBtn.disabled || primariesBtn.getAttribute('aria-busy') === 'true') return; primariesBtn.setAttribute('aria-busy', 'true'); const [electionId, kind] = primariesBtn.dataset.primariesAction.split('|'); const target = kind === 'endorsement' ? primariesBtn.closest('[data-primaries]')?.querySelector('[data-primaries-target]')?.value || null : null; doStore(() => store.primariesCampaign(electionId, kind, target)); return; }
     const orgTab = event.target.closest('[data-org-tab]');
     if (orgTab) { store.getState().ui.orgTab = orgTab.dataset.orgTab; const keep = window.scrollY; render(store.getState(), store.getLastSaved()); window.scrollTo(0, keep); return; }
     const actFilter = event.target.closest('[data-activity-filter]');
@@ -2776,8 +2779,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // the answer to a counter-proposal of a partner (accept or refuse): no further cost
     const counterAnswer = event.target.closest('[data-counter-answer]')?.dataset.counterAnswer;
     if (counterAnswer) {
-      const [negotiationId, answer] = counterAnswer.split('|');
-      try { store.answerAllianceCounter(negotiationId, answer === 'si'); playSound('confirm'); }
+      const [negotiationId, answer, by] = counterAnswer.split('|');
+      try { store.answerAllianceCounter(negotiationId, answer === 'si', by || null); playSound('confirm'); }
       catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
       return;
     }
@@ -3560,6 +3563,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         const link = root.querySelector(`[data-guide-index="${card.dataset.guideCard}"]`);
         if (link) link.hidden = !match;
       }
+      // a chapter with nothing found is hidden with its index entry (the 14 chapters of Fase 2.9)
+      for (const chapter of root.querySelectorAll('[data-guide-chapter]')) { const any = [...chapter.querySelectorAll('[data-guide-card]')].some(card => !card.hidden); chapter.hidden = !any; const link = root.querySelector(`[data-guide-chapter-link="${chapter.dataset.guideChapter}"]`); if (link) link.closest('li').hidden = !any; }
       const empty = root.querySelector('[data-guide-empty]'); if (empty) empty.hidden = Boolean(shown);
       return;
     }
@@ -4417,7 +4422,7 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
     parlamento: renderParliamentPage('parlamento', state, { party, player, status: catalogStatus, politicians: realDatabase.politicians ?? [], hemicycle: state.parliament ? renderHemicycle(state, { politicians: realDatabase.politicians ?? [], db: realDatabase, view: options.views?.hemicycle, logoFor: options.logoFor }) : '', featured: state.parliament ? renderFeaturedMembers(state, realDatabase, options.views?.hemicycle) : '' }) + `<section class="hq-panel contacts-panel"><div class="home-section-heading"><div><span class="section-kicker">${state.parliament?.legislature?.reference === 'simulation' ? 'PARLAMENTARI DELLA XIX LEGISLATURA (REALE) · RAPPORTI SIMULATI' : 'PARLAMENTARI REALI · RAPPORTI SIMULATI'}</span><h2>${state.parliament?.legislature?.reference === 'simulation' ? 'I tuoi contatti della legislatura reale' : 'I tuoi interlocutori in Parlamento'}</h2></div></div>${state.parliament?.legislature?.reference === 'simulation' ? '<p class="sx-note">Dopo il voto della partita le Camere sono simulate: queste persone reali non vi siedono e non intervengono sulle tue proposte; restano contatti politici con i dati della XIX legislatura.</p>' : ''}${renderContactsPanel(state)}</section>`,
     quirinale: state.game ? renderQuirinale(state, options.presidencyView?.() ?? null) : '',
     diplomazia: renderDiplomacy(state),
-    risultati: renderTerritoryPage(state, options.nationalOverview?.() ?? null, { geography: options.electoralGeography?.() ?? null, municipalities: realDatabase.municipalities ?? [], filters: options.views?.filters ?? {} }),
+    risultati: renderTerritoryPage(state, options.nationalOverview?.() ?? null, { geography: options.electoralGeography?.() ?? null, municipalities: realDatabase.municipalities ?? [], filters: options.views?.filters ?? {}, logoFor: options.logoFor, parties: options.parties ?? [] }),
     // the full ledger of the consequences (chart, tickers, causes) is the last dossier of this page; the summary is in the Home
     societa: `${renderCivicPage(state, options.civicView?.() ?? null)}${renderCountrySceneLauncher((options.countryScenes?.() ?? []).filter(item => item.family === 'civica'), { kicker: 'SCENE CIVICHE', title: 'Audizioni, incontri, assemblee' })}<section id="conseguenze" class="cv-detail-wrap"><details class="cv-detail" data-remember="societa-conseguenze"><summary><span class="section-kicker">REGISTRO DELLE CONSEGUENZE</span> Andamento, cause e decisioni che hanno mosso fiducia e soddisfazione</summary>${renderConsequencesPage(state, state.civic ?? null, state.regime?.log ?? [])}</details></section>`,
     cruscotto: renderConsequencesPage(state, state.civic ?? null, state.regime?.log ?? []),

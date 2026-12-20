@@ -30,6 +30,8 @@ const reseed = (world, n) => { const copy = structuredClone(world); copy.rngStat
 const until = (fn, tries = 80) => { for (let n = 0; n < tries; n++) { const out = fn(n); if (out) return out; } throw new Error('Nessun esito utile nelle prove.'); };
 const three = until(n => { const w = reseed(W.createWorld({ seedText: 'regole', date: DATE, place: { region: 'Lazio' }, playerParty: { id: 'io', label: 'Il mio partito', position: 'centro-destra', founder: true }, forces, realPoll }), n); const out = W.proposeAlliance(w, 'fdi', { date: DATE, partySupport: 80, influence: 80 }); if (!out.success) return null; const out2 = W.inviteToAlliance(reseed(out.world, n + 5), 'lega', { date: DATE, partySupport: 80, influence: 80 }); return out2.success ? out2.world : null; });
 const A = W.playerAlliance(three).id;
+// with one counter-proposal per partner (P2-ALL-2) the player accepts each one: the accord is written only when every partner has agreed
+const acceptAll = (world, allianceId, negotiationId, date, opts) => { let out = { world }; for (;;) { const entry = world.alliances.find(a => a.id === allianceId).negotiations.find(n => n.id === negotiationId); const next = (entry.counters ?? [entry.counter]).find(c => (c.status ?? 'in-attesa') === 'in-attesa'); if (!next || entry.status !== 'controproposta') return out; out = W.answerCounter(world, allianceId, negotiationId, true, date, { ...opts, by: next.by }); world = out.world; } };
 const propose = (world, proposal, election = politiche, date = DATE) => W.proposeTerm(world, A, { ...proposal, electionId: election.id }, date, { election });
 const preview = (world, proposal, election = politiche, date = DATE) => W.previewTerm(world, A, { ...proposal, electionId: election.id }, date, { election });
 const groups = [];
@@ -78,7 +80,7 @@ const ok = (cond, message) => { assert.ok(cond, message); checks++; };
   ok(!al.terms.some(t => t.kind === 'collegi' && t.electionId === politiche.id), '4. Finché non rispondi, nessun impegno è scritto.');
   ok(al.negotiations[0].status === 'controproposta' && al.negotiations[0].expires === day(DATE, 7), '4. La controproposta resta sul tavolo sette giorni.');
   assert.throws(() => propose(out.world, { kind: 'collegi', partyId: 'io', extra: 10 }), /controproposta in attesa/); checks++;
-  const yes = W.answerCounter(out.world, A, al.negotiations[0].id, true, day(DATE, 2), { election: politiche });
+  const yes = acceptAll(out.world, A, al.negotiations[0].id, day(DATE, 2), { election: politiche });
   const after = W.playerAlliance(yes.world);
   const term = after.terms.find(t => t.kind === 'collegi' && t.electionId === politiche.id);
   ok(term && term.extra === 6 && term.status === 'aperto' && term.electionId === politiche.id && term.due === politiche.electionDate, '4. Accettata: l’impegno è di +6, con elezione e scadenza.');
@@ -104,7 +106,7 @@ const ok = (cond, message) => { assert.ok(cond, message); checks++; };
   ok(W.expireNegotiations(out.world, day(DATE, 7), [politiche]) === out.world, '5. Entro il termine non scade.');
   const expired = W.expireNegotiations(out.world, day(DATE, 8), [politiche]);
   ok(W.playerAlliance(expired).negotiations[0].status === 'scaduta', '5. Dopo il termine la controproposta scade.');
-  assert.throws(() => W.answerCounter(out.world, A, id, true, day(DATE, 9), { election: politiche }), /scaduta/); checks++;
+  assert.throws(() => acceptAll(out.world, A, id, day(DATE, 9), { election: politiche }), /scaduta/); checks++;
   groups.push('scadenza');
 }
 // 6. a programme point negotiated on the median: accepting moves the position of the player's party and costs a little in the polls
@@ -115,7 +117,7 @@ const ok = (cond, message) => { assert.ok(cond, message); checks++; };
   ok(row.state === 'da negoziare' && row.gap === 3, '6. Ambiente: posizioni distanti 3 punti, da negoziare.');
   const out = propose(tense, { kind: 'punto-comune', theme: 'ambiente' });
   ok(out.countered && out.counter.move?.themeId === 'ambiente' && out.counter.move.value === 1, '6. La controproposta chiede la posizione mediana dei membri.');
-  const yes = W.answerCounter(out.world, A, W.playerAlliance(out.world).negotiations[0].id, true, DATE, { election: politiche });
+  const yes = acceptAll(out.world, A, W.playerAlliance(out.world).negotiations[0].id, DATE, { election: politiche });
   ok(yes.world.programPositions.io.ambiente === 1, '6. Accettata: la posizione del tuo partito si sposta davvero.');
   ok(yes.world.effects.some(e => e.cause === 'compromesso' && e.partyId === 'io'), '6. Una parte degli elettori non segue: effetto sui sondaggi.');
   ok(W.commonProgramOf(yes.world, W.playerAlliance(yes.world)).find(r => r.id === 'ambiente').state === 'concordato', '6. Il tema diventa concordato nel programma comune.');
@@ -158,7 +160,11 @@ const ok = (cond, message) => { assert.ok(cond, message); checks++; };
   const reg = W.registerCoalition(local.world, A, regionale, '2027-02-10');
   ok(reg.approved, '9. Coalizione registrata per le regionali.');
   const kept = W.settleDueTerms(reg.world, { elections: [held], date: day(regionale.electionDate, 3) });
-  ok(kept.settled[0].outcome === 'mantenuto' && W.playerAlliance(kept.world).cohesion > W.playerAlliance(reg.world).cohesion, '9. Con la coalizione registrata l’impegno è mantenuto e la coesione sale.');
+  // P2-ALL-3: an office is not kept by the coalition alone; the regional giunta does not record the party of each assessore, so it waits for the appointment and then lapses, with the reason
+  const waiting = W.playerAlliance(kept.world).terms.find(t => t.electionId === regionale.id);
+  ok(!kept.settled.length && waiting.status === 'nomina-attesa' && waiting.evidence.scope === 'locale', '9. Con la coalizione registrata l’incarico non è dichiarato mantenuto: attende la nomina.');
+  const lapsedOffice = W.settleOfficeTerms(kept.world, { date: day(regionale.electionDate, 7 * 9), government: null });
+  ok(lapsedOffice.settled[0]?.outcome === 'decaduto' && /non è verificabile/.test(lapsedOffice.settled[0].term.evidence.reason), '9. Senza una nomina verificabile l’incarico locale decade con il motivo (mai «mantenuto»).');
   const pulled = W.withdrawCoalition(reg.world, A, regionale, '2027-02-20');
   const betrayed = W.settleDueTerms(pulled.world, { elections: [held], date: day(regionale.electionDate, 3) });
   ok(betrayed.settled[0].outcome === 'tradito' && W.playerAlliance(betrayed.world).cohesion < W.playerAlliance(pulled.world).cohesion, '9. Coalizione ritirata: l’impegno è tradito, la coesione scende.');
@@ -171,12 +177,76 @@ const ok = (cond, message) => { assert.ok(cond, message); checks++; };
   const out = propose(three, { kind: 'collegi', partyId: 'io', extra: 10 });
   const saved = JSON.parse(JSON.stringify(out.world));
   ok(W.negotiationsOf(saved, A)[0].status === 'controproposta' && W.negotiationsOf(saved, A)[0].answers.length === 2, '10. Il registro sopravvive al salvataggio.');
-  const yes = W.answerCounter(saved, A, saved.alliances.find(a => a.id === A).negotiations[0].id, true, DATE, { election: politiche });
+  const yes = acceptAll(saved, A, saved.alliances.find(a => a.id === A).negotiations[0].id, DATE, { election: politiche });
   ok(W.playerAlliance(yes.world).terms.some(t => t.kind === 'collegi' && t.electionId === politiche.id), '10. E si risponde anche dopo il caricamento.');
   assert.throws(() => propose(three, { kind: 'guida', partyId: 'fdi' }, politiche, day('2027-08-22', 1)), /si sono chiuse/); checks++;
   const late = propose(three, { kind: 'collegi', partyId: 'io', extra: 10 }, politiche, '2027-08-20');
   ok(late.negotiation.expires === '2027-08-22', '10. Vicino al deposito la controproposta scade con le liste.');
   ok(Object.keys(N.TALK_KINDS).length === 5 && Object.values(N.TALK_KINDS).every(k => k.effect && k.approvers), '10. Ogni tipo di trattativa dichiara l’effetto e chi approva.');
   groups.push('persistenza e termine delle liste');
+}
+// 11. ZIP47 defects (audit P2-ALL-1…5)
+{
+  const P = await import(`../src/ui/alliance-panels.js${v}`);
+  // P2-ALL-1: the leadership agreed for the regional vote is checked on the regional coalition, even after a later accord moved the alliance's banner for the municipal vote
+  const w1 = structuredClone(three);
+  const al1 = W.playerAlliance(w1);
+  al1.terms = [...(al1.terms ?? []), { id: 't-guida-reg', kind: 'guida', partyId: 'io', electionId: regionale.id, status: 'aperto', text: 'Il mio partito guida la coalizione delle regionali', date: DATE, due: regionale.electionDate }];
+  al1.leaders = { [regionale.id]: 'io' };
+  const reg1 = W.registerCoalition(w1, A, regionale, '2027-02-10');
+  ok(reg1.approved && W.playerAlliance(reg1.world).coalitions.find(c => c.electionId === regionale.id).leaderId === 'io', 'P2-ALL-1. La coalizione delle regionali registra il proprio capofila.');
+  const moved = structuredClone(reg1.world);
+  const al1b = W.playerAlliance(moved);
+  al1b.leaderId = 'fdi'; al1b.leaders = { ...al1b.leaders, [comunale.id]: 'fdi' };
+  const due1 = W.settleDueTerms(moved, { elections: [{ ...regionale, status: 'held' }], date: day(regionale.electionDate, 3) });
+  const guida = due1.settled.find(item => item.term.id === 't-guida-reg');
+  ok(guida?.outcome === 'mantenuto' && guida.term.evidence.leaderId === 'io', 'P2-ALL-1. Un accordo di guida per le comunali non fa risultare tradito quello delle regionali.');
+  const lost = structuredClone(reg1.world);
+  W.playerAlliance(lost).coalitions.find(c => c.electionId === regionale.id).leaderId = 'fdi';
+  ok(W.settleDueTerms(lost, { elections: [{ ...regionale, status: 'held' }], date: day(regionale.electionDate, 3) }).settled.find(item => item.term.id === 't-guida-reg')?.outcome === 'tradito', 'P2-ALL-1. Se la coalizione di quella elezione ha un altro capofila, l’impegno è tradito.');
+  // P2-ALL-2: one counter-proposal per partner, each answered; nothing accepted implicitly; a contradiction is refused
+  const twoCounters = () => {
+    const w = structuredClone(three);
+    const al = W.playerAlliance(w);
+    al.negotiations = [{ id: 'neg-2', key: 'k-2', kind: 'incarico', electionId: politiche.id, electionLabel: politiche.label, proposerId: 'io', beneficiaryId: 'io', request: { kind: 'incarico', partyId: 'io', office: 'economia', text: 'Il mio partito ottiene: Ministero dell’Economia' }, date: DATE, expires: day(DATE, 7), status: 'controproposta', answers: [{ partyId: 'fdi', label: 'Destra A', stance: 'controproposta', score: 0.4 }, { partyId: 'lega', label: 'Destra C', stance: 'controproposta', score: 0.45 }],
+      counter: null, counters: [
+        { by: 'fdi', byLabel: 'Destra A', terms: [{ kind: 'incarico', partyId: 'io', office: 'lavoro', text: 'Il mio partito ottiene: Ministero del Lavoro' }], text: 'Destra A accetta il Lavoro.', concession: 'Rinunci all’Economia.', status: 'in-attesa' },
+        { by: 'lega', byLabel: 'Destra C', terms: [{ kind: 'incarico', partyId: 'lega', office: 'cultura', text: 'Destra C ottiene: Ministero della Cultura' }], text: 'Destra C chiede la Cultura.', concession: 'Cedi la Cultura.', status: 'in-attesa' }
+      ], termIds: [], log: [] }];
+    al.negotiations[0].counter = al.negotiations[0].counters[0];
+    return w;
+  };
+  const w2 = twoCounters();
+  assert.throws(() => W.answerCounter(w2, A, 'neg-2', true, day(DATE, 1), { election: politiche }), /rispondi a ciascuno/); checks++;
+  const first = W.answerCounter(w2, A, 'neg-2', true, day(DATE, 1), { election: politiche, by: 'fdi' });
+  const mid = W.playerAlliance(first.world).negotiations[0];
+  ok(!first.concluded && mid.status === 'controproposta' && mid.termIds.length === 0 && mid.counters[1].recheck === true, 'P2-ALL-2. Accettata una controproposta, l’accordo attende il consenso dell’altro partner (nessun impegno scritto).');
+  const second = W.answerCounter(first.world, A, 'neg-2', true, day(DATE, 2), { election: politiche, by: 'lega' });
+  const done = W.playerAlliance(second.world);
+  ok(second.concluded && done.negotiations[0].status === 'conclusa' && ['lavoro', 'cultura'].every(office => done.terms.some(t => t.kind === 'incarico' && t.office === office && t.counterOf === 'neg-2')), 'P2-ALL-2. Con il consenso di tutti si scrivono le condizioni di ciascun partner.');
+  const refused = W.answerCounter(twoCounters(), A, 'neg-2', false, day(DATE, 1), { election: politiche, by: 'lega' });
+  const rn = W.playerAlliance(refused.world).negotiations[0];
+  ok(rn.status === 'respinta' && rn.counters.find(c => c.by === 'lega').status === 'respinta' && rn.counters.find(c => c.by === 'fdi').status === 'decaduta', 'P2-ALL-2. Respingerne una chiude la trattativa: le altre decadono, ciascuna con il suo stato.');
+  const clashing = twoCounters();
+  W.playerAlliance(clashing).negotiations[0].counters[1].terms = [{ kind: 'incarico', partyId: 'lega', office: 'lavoro', text: 'Destra C ottiene: Ministero del Lavoro' }];
+  const c1 = W.answerCounter(clashing, A, 'neg-2', true, day(DATE, 1), { election: politiche, by: 'fdi' });
+  assert.throws(() => W.answerCounter(c1.world, A, 'neg-2', true, day(DATE, 2), { election: politiche, by: 'lega' }), /contraddice/); checks++;
+  const real = propose(three, { kind: 'collegi', partyId: 'io', extra: 10 });
+  ok(real.negotiation.counters.length === real.answers.filter(a => a.stance === 'controproposta').length && real.negotiation.counters.every(c => c.status === 'in-attesa' && c.by && c.concession), 'P2-ALL-2. Nel motore ogni partner che esita lascia la sua controproposta nel registro.');
+  // P2-ALL-4: an accepted accord is an active commitment, not an open negotiation
+  ok(P.coalitionStateOf({ id: politiche.id }, { secretary: true, negotiations: [], terms: [{ electionId: politiche.id, status: 'aperto' }] }) === 'accordo-attivo', 'P2-ALL-4. Un accordo accettato non è «Trattativa aperta».');
+  ok(P.coalitionStateOf({ id: politiche.id }, { secretary: true, negotiations: [{ electionId: politiche.id, status: 'controproposta' }], terms: [] }) === 'controproposta-da-valutare', 'P2-ALL-4. Una controproposta in attesa è «da valutare».');
+  const states = [
+    [{ status: 'controproposta' }, [], 'controproposta-da-valutare'], [{ status: 'respinta' }, [], 'respinto'], [{ status: 'scaduta' }, [], 'scaduto'],
+    [{ status: 'accettata', termIds: ['a'] }, [{ id: 'a', status: 'aperto' }], 'accordo-attivo'], [{ status: 'conclusa', termIds: ['a'] }, [{ id: 'a', status: 'nomina-attesa' }], 'accordo-attivo'],
+    [{ status: 'accettata', termIds: ['a'] }, [{ id: 'a', status: 'mantenuto' }], 'mantenuto'], [{ status: 'accettata', termIds: ['a'] }, [{ id: 'a', status: 'tradito' }], 'tradito'], [{ status: 'accettata', termIds: ['a'] }, [{ id: 'a', status: 'decaduto' }], 'decaduto']
+  ];
+  ok(states.every(([entry, terms, want]) => P.accordStateOf(entry, terms) === want) && Object.keys(P.ACCORD_STATES).length === 8, 'P2-ALL-4. Otto stati distinti: in attesa, da valutare, attivo, respinto, scaduto, mantenuto, tradito, decaduto.');
+  // P2-ALL-5: the coalition label of the scenario chart is never cut to «…guidata da…» and is translated whole
+  const pollsSource = fs.readFileSync(new URL('../src/ui/polls-mode.js', import.meta.url), 'utf8');
+  ok(/e alleati/.test(pollsSource) && /LED_LABEL/.test(pollsSource), 'P2-ALL-5. Le coalizioni «guidate da» hanno un’etichetta breve completa.');
+  const prompt5 = (await import(`../src/data/i18n/en-ui-prompt5.js${v}`)).PHRASES;
+  ok(prompt5.some(([it, en]) => it === '{} e alleati' && en === '{1} and allies'), 'P2-ALL-5. L’etichetta breve ha la sua traduzione inglese.');
+  groups.push('difetti ZIP47: capofila per elezione, controproposte per partner, nomine reali, stati distinti, etichetta EN');
 }
 console.log(`Trattative verificate: ${checks} controlli in ${groups.length} gruppi · ${groups.join(' · ')}.`);

@@ -2,7 +2,7 @@
 // D the negotiating table of each election (requests, partners' answers, counter-proposals, the register), E the coalition of each election. Everything is read from the engine
 // (world-engine.js, negotiation-engine.js, alliance-rules.js): this module decides nothing and invents no figure; a missing reading is said, never counted as zero.
 import { THEME_BY_ID } from '../core/alliance-rules.js?v=20261219-5';
-import { NEGOTIATION_STATUS, TALK_KINDS, TERM_STATUS } from '../core/negotiation-engine.js?v=20261219-5';
+import { ACCORD_STATES, COUNTER_STATUS, NEGOTIATION_STATUS, TALK_KINDS, TERM_STATUS } from '../core/negotiation-engine.js?v=20261219-5';
 import { formatDate } from '../core/time.js?v=20261219-5';
 import { donut, stackedBar } from './chart-kit.js?v=20261219-5';
 import { sparkline } from './charts.js?v=20261219-5';
@@ -25,7 +25,7 @@ const LEVEL_RANK = { 'non-rilevato': 0, accordo: 1, compromesso: 1, differenza: 
 const STANCE = { accetta: ['Accetta', 'good'], controproposta: ['Controproposta', 'warn'], rifiuta: ['Rifiuta', 'bad'] };
 const OUTCOME = { accettata: ['Sarebbe accettata', 'good'], controproposta: ['Arriverebbe una controproposta', 'warn'], respinta: ['Sarebbe respinta', 'bad'] };
 const STATUS_TONE = { controproposta: 'warn', accettata: 'good', conclusa: 'good', respinta: 'bad', scaduta: 'off' };
-const TERM_TONE = { aperto: 'warn', mantenuto: 'good', tradito: 'bad', decaduto: 'off', rinviato: 'off' };
+const TERM_TONE = { aperto: 'good', 'nomina-attesa': 'warn', mantenuto: 'good', tradito: 'bad', decaduto: 'off', rinviato: 'off' };
 const provenanceUi = () => programTexts()?.ui ?? null;
 
 // ---------- A. overview ----------
@@ -142,9 +142,20 @@ function requestCard(kind, election, talk, preview, secretary, fields) {
 }
 function counterCard(entry, secretary) {
   const answers = entry.answers.map(answer => `${answer.label}: ${(STANCE[answer.stance] ?? [answer.stance])[0].toLowerCase()}`).join(' · ');
-  return `<article class="al-counter" data-counter="${esc(entry.id)}"><header>${chip('Controproposta', 'warn')}<strong>${esc(entry.counter.byLabel)}</strong><small>sul tavolo fino al ${esc(formatDate(entry.expires))}</small></header>
-    <p><span>Avevi chiesto:</span> <em>${esc(entry.request.text)}</em></p><p><span>Propone:</span> <strong>${esc(entry.counter.text)}</strong></p><p class="quiet-copy">Concessione: ${esc(entry.counter.concession)} · Risposte: ${esc(answers)}</p>
-    ${secretary ? `<div class="al-actions"><button type="button" class="primary-button compact" data-counter-answer="${esc(entry.id)}|si">Accetta la controproposta</button><button type="button" class="ghost-button compact" data-counter-answer="${esc(entry.id)}|no">Respingi</button></div><small class="force-strategy">Rispondere non costa altro capitale: la richiesta lo ha già pagato. Se non rispondi entro il termine, scade.</small>` : ''}</article>`;
+  // one counter-proposal per partner, each with its own answer (P2-ALL-2); a negotiation saved before shows its single one
+  const counters = entry.counters?.length ? entry.counters : entry.counter ? [{ ...entry.counter, status: 'in-attesa' }] : [];
+  const many = counters.length > 1;
+  const rows = counters.map(counter => {
+    const open = counter.status === 'in-attesa';
+    const tone = counter.status === 'accettata' ? 'good' : open ? 'warn' : counter.status === 'respinta' ? 'bad' : 'off';
+    const buttons = secretary && open ? `<div class="al-actions"><button type="button" class="primary-button compact" data-counter-answer="${esc(entry.id)}|si|${esc(counter.by)}">${many ? `Accetta (${esc(counter.byLabel)})` : 'Accetta la controproposta'}</button><button type="button" class="ghost-button compact" data-counter-answer="${esc(entry.id)}|no|${esc(counter.by)}">Respingi</button></div>` : '';
+    return `<li class="al-counter-row" data-counter-by="${esc(counter.by)}" data-counter-status="${esc(counter.status)}"><header>${chip(COUNTER_STATUS[counter.status] ?? counter.status, tone)}<strong>${esc(counter.byLabel)}</strong>${counter.recheck && open ? '<small>condizioni cambiate: serve di nuovo il suo consenso</small>' : ''}</header>
+      <p><span>Propone:</span> <strong>${esc(counter.text)}</strong></p><p class="quiet-copy">Concessione: ${esc(counter.concession ?? '—')}${counter.why ? ` · Motivo: ${esc(counter.why)}` : ''}</p>${buttons}</li>`;
+  }).join('');
+  return `<article class="al-counter" data-counter="${esc(entry.id)}"><header>${chip(many ? `${counters.length} controproposte` : 'Controproposta', 'warn')}<strong>${esc(counters.map(item => item.byLabel).join(', '))}</strong><small>sul tavolo fino al ${esc(formatDate(entry.expires))}</small></header>
+    <p><span>Avevi chiesto:</span> <em>${esc(entry.request.text)}</em></p><p class="quiet-copy">Risposte: ${esc(answers)}</p>
+    <ul class="al-counter-list">${rows}</ul>
+    ${secretary ? `<small class="force-strategy">${many ? 'L’accordo si chiude solo quando hai accettato le condizioni di ogni partner; respingerne una chiude la trattativa. ' : ''}Rispondere non costa altro capitale: la richiesta lo ha già pagato. Se non rispondi entro il termine, scade.</small>` : ''}</article>`;
 }
 export function talksSection({ alliance, members, options, secretary, logo, analyses, negotiations }) {
   const elections = (options.coalitionElections?.() ?? []).filter(item => !item.block);
@@ -182,7 +193,7 @@ export function talksSection({ alliance, members, options, secretary, logo, anal
 // The register: every negotiation, open first, with its answers, its chronology and the commitments it produced (and their state now). Permanent conditions of the alliance apart from those of an election.
 export function registerSection({ alliance, negotiations }) {
   const groups = [['controproposta', 'Aperte (controproposte in attesa)'], ['accettata', 'Accettate'], ['conclusa', 'Concluse con una controproposta'], ['respinta', 'Respinte'], ['scaduta', 'Scadute']];
-  const item = entry => `<li class="al-log al-tone-${STATUS_TONE[entry.status] ?? 'neutral'}" data-negotiation="${esc(entry.id)}" data-negotiation-status="${esc(entry.status)}"><header>${chip(NEGOTIATION_STATUS[entry.status] ?? entry.status, STATUS_TONE[entry.status] ?? 'neutral')}<strong>${esc(TALK_KINDS[entry.kind]?.label ?? entry.kind)}</strong><small>${esc(entry.electionLabel ?? 'condizione dell’alleanza')} · ${esc(formatDate(entry.date))}</small></header><p>${esc(entry.request.text)}</p>${entry.terms?.length ? `<ul class="al-terms">${entry.terms.map(term => `<li>${chip(TERM_STATUS[term.status] ?? term.status, TERM_TONE[term.status] ?? 'neutral')}<span>${esc(term.text)}</span>${term.due ? `<small>verifica al voto del ${esc(formatDate(term.due))}</small>` : ''}</li>`).join('')}</ul>` : ''}<details><summary>Risposte e cronologia</summary><ul class="al-answers">${entry.answers.map(answer => `<li><b>${esc(answer.label)}</b> ${chip((STANCE[answer.stance] ?? [answer.stance])[0], (STANCE[answer.stance] ?? [0, 'neutral'])[1])} <small>${Math.round(answer.score * 100)}/100 · ${esc(answer.why)}</small></li>`).join('')}</ul><ol class="al-chrono">${entry.log.map(line => `<li><small>${esc(formatDate(line.date))}</small> ${esc(line.text)}</li>`).join('')}</ol></details></li>`;
+  const item = entry => `<li class="al-log al-tone-${STATUS_TONE[entry.status] ?? 'neutral'}" data-negotiation="${esc(entry.id)}" data-negotiation-status="${esc(entry.status)}" data-accord-state="${esc(accordStateOf(entry, entry.terms ?? []) ?? '')}"><header>${(() => { const state = ACCORD_STATES[accordStateOf(entry, entry.terms ?? [])] ?? [NEGOTIATION_STATUS[entry.status] ?? entry.status, STATUS_TONE[entry.status] ?? 'neutral']; return chip(state[0], state[1]); })()}<strong>${esc(TALK_KINDS[entry.kind]?.label ?? entry.kind)}</strong><small>${esc(entry.electionLabel ?? 'condizione dell’alleanza')} · ${esc(formatDate(entry.date))}</small></header><p>${esc(entry.request.text)}</p>${entry.terms?.length ? `<ul class="al-terms">${entry.terms.map(term => `<li>${chip(TERM_STATUS[term.status] ?? term.status, TERM_TONE[term.status] ?? 'neutral')}<span>${esc(term.text)}</span>${term.status === 'nomina-attesa' ? `<small>verifica: nomina ${term.evidence?.portfolio ? `al ministero ${esc(term.evidence.portfolio)}` : 'nella giunta'}</small>` : term.evidence?.reason ? `<small>${esc(term.evidence.reason)}</small>` : term.due ? `<small>verifica al voto del ${esc(formatDate(term.due))}</small>` : ''}</li>`).join('')}</ul>` : ''}<details><summary>Risposte e cronologia</summary><ul class="al-answers">${entry.answers.map(answer => `<li><b>${esc(answer.label)}</b> ${chip((STANCE[answer.stance] ?? [answer.stance])[0], (STANCE[answer.stance] ?? [0, 'neutral'])[1])} <small>${Math.round(answer.score * 100)}/100 · ${esc(answer.why)}</small></li>`).join('')}</ul><ol class="al-chrono">${entry.log.map(line => `<li><small>${esc(formatDate(line.date))}</small> ${esc(line.text)}</li>`).join('')}</ol></details></li>`;
   const blocks = groups.map(([status, title]) => { const list = negotiations.filter(entry => entry.status === status); return list.length ? `<h5>${esc(title)} · ${list.length}</h5><ul class="al-logs">${list.slice(0, 8).map(item).join('')}</ul>` : ''; }).join('');
   const permanent = (alliance.terms ?? []).filter(term => !term.electionId);
   const permanentHtml = permanent.length ? `<h5>Condizioni permanenti dell’alleanza</h5><ul class="al-terms coalition-terms">${permanent.slice(-6).map(term => `<li>${term.status ? chip(TERM_STATUS[term.status] ?? term.status, TERM_TONE[term.status] ?? 'neutral') : ''}<span>${esc(term.text)}</span></li>`).join('')}</ul>` : '<p class="quiet-copy">Nessuna condizione permanente: gli accordi del registro valgono per una singola elezione.</p>';
@@ -190,14 +201,16 @@ export function registerSection({ alliance, negotiations }) {
 }
 
 // ---------- E. the coalition of each election: state, composition, weight, leadership, candidacies, approvals ----------
-export const COALITION_STATES = Object.freeze({ 'da-preparare': ['Da preparare', 'neutral'], 'trattativa-aperta': ['Trattativa aperta', 'warn'], approvata: ['Approvata', 'good'], respinta: ['Respinta', 'bad'], scaduta: ['Scaduta', 'off'], depositata: ['Depositata', 'good'], bloccata: ['Bloccata', 'off'] });
+export const COALITION_STATES = Object.freeze({ 'da-preparare': ['Da preparare', 'neutral'], 'controproposta-da-valutare': ['Controproposta da valutare', 'warn'], 'accordo-attivo': ['Accordi attivi · da approvare', 'warn'], 'trattativa-aperta': ['Trattativa aperta', 'warn'], approvata: ['Approvata', 'good'], respinta: ['Respinta', 'bad'], scaduta: ['Scaduta', 'off'], depositata: ['Depositata', 'good'], bloccata: ['Bloccata', 'off'] });
 export function coalitionStateOf(item, { secretary, negotiations = [], terms = [] }) {
   const reg = item.registered;
   if (item.block) return reg?.status === 'approvata' ? 'depositata' : 'scaduta';
   if (reg?.status === 'approvata') return 'approvata';
   if (reg?.status === 'respinta') return 'respinta';
   if (!secretary) return 'bloccata';
-  if (negotiations.some(entry => entry.electionId === item.id && entry.status === 'controproposta') || terms.some(term => term.electionId === item.id && term.status === 'aperto')) return 'trattativa-aperta';
+  // a counter-proposal waiting for the player is a negotiation still open; an accepted accord (term «aperto») is an active commitment, not an open negotiation (P2-ALL-4)
+  if (negotiations.some(entry => entry.electionId === item.id && entry.status === 'controproposta')) return 'controproposta-da-valutare';
+  if (terms.some(term => term.electionId === item.id && term.status === 'aperto')) return 'accordo-attivo';
   return 'da-preparare';
 }
 export function electionFacts(item, { members, index, poll, analyses, talk, negotiations, logo, alliance }) {
@@ -226,3 +239,18 @@ export function electionKpis(facts, cohesion) {
     ${quota ? `<h5>Ripartizione delle candidature <small>quota in base al peso più i punti concordati</small></h5>${quota}` : ''}
     ${facts.issues.length ? `<h5>Criticità</h5><ul class="al-issues">${facts.issues.map(text => `<li>${glyph('alert', 13)} ${esc(text)}</li>`).join('')}</ul>` : ''}`;
 }
+
+// The state of one accord (a negotiation and the terms it produced), with the labels of ACCORD_STATES: never «open» for an accord already accepted.
+export function accordStateOf(entry, terms = []) {
+  if (!entry) return null;
+  if (entry.status === 'controproposta') return 'controproposta-da-valutare';
+  if (entry.status === 'respinta') return 'respinto';
+  if (entry.status === 'scaduta') return 'scaduto';
+  const own = terms.filter(term => (entry.termIds ?? []).includes(term.id));
+  if (!own.length) return entry.status === 'accettata' || entry.status === 'conclusa' ? 'accordo-attivo' : 'proposta-in-attesa';
+  if (own.some(term => term.status === 'tradito')) return 'tradito';
+  if (own.some(term => term.status === 'aperto' || term.status === 'nomina-attesa')) return 'accordo-attivo';
+  if (own.every(term => term.status === 'mantenuto')) return 'mantenuto';
+  return 'decaduto';
+}
+export { ACCORD_STATES };

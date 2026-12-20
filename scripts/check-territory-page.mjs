@@ -177,4 +177,16 @@ assert.ok(!/NaN|undefined|\[object/.test(html), 'Nessun valore rotto');
   assert.notEqual(romaAfter, romaPage, 'I dati simulati sì');
 }
 
+// Fase 2.7: marks with fallback, the gap between the first two lists (same data as the bars), compact filters with the active ones visible and a clear button
+{
+  const lead = Object.entries(territoryInputs(last, geography).totals).filter(([id]) => id !== 'altri' && id !== '__altri').sort((a, b) => b[1] - a[1])[0][0];
+  const withLogo = renderTerritoryPage(state, overview, { geography, municipalities: db().municipalities, filters: {}, swatch, colorOf: () => '#456', labelOf: id => String(id).slice(0, 18), logoFor: party => (party?.id === lead ? 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22/%3E' : null) });
+  assert.ok(new RegExp(`data-party-mark="${lead}" data-mark-kind="logo"`).test(withLogo) && /data-mark-kind="sigla"/.test(withLogo), 'Territorio: logo dove c’è, sigla e colore altrimenti.');
+  assert.ok(/data-territory-margin/.test(withLogo) && /di distacco su/.test(withLogo), 'Territorio: distacco tra i primi due.');
+  assert.ok(/<details class="tp-filters" data-territory-filters open>/.test(withLogo) && !/data-territory-active/.test(withLogo), 'Senza filtri il pannello dei filtri è aperto e non ci sono filtri attivi.');
+  const region = hierarchy[0];
+  const filtered = page({ terr: region.code, terrQ: 'ro' });
+  assert.ok(/data-territory-active/.test(filtered) && filtered.includes(region.name) && /Cancella i filtri/.test(filtered) && /<summary>Filtri \(2\)<\/summary>/.test(filtered), 'Con filtri: chip dei filtri attivi, conteggio e pulsante per cancellarli.');
+}
+
 console.log('check-territory-page: ok');

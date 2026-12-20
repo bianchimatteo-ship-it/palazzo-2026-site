@@ -14,10 +14,15 @@ export const PRIMARIES_RULES = Object.freeze({
   maxTurnout: 38,
   jitterPoints: 4,
   campaignWeeks: 2,
+  // Sostegni alla candidatura (requisito per CORRERE, distinto dalla vittoria): 1 ogni 200 iscritti, tra 5 e 60; firmano solo gli iscritti con la tessera da almeno una settimana,
+  // ciascuno per un solo candidato. La raccolta è simulata (il gioco non ha un registro nominativo degli iscritti) ma deterministica e tracciata: firme raccolte, annullate, valide.
+  signatures: Object.freeze({ perMembers: 200, min: 5, max: 60, minTenureWeeks: 1, baseReach: 0.04, reachPerConsensus: 0.22, invalidMin: 0.03, invalidSpread: 0.05 }),
+  // Il costo per CHIEDERE le primarie è quello della scelta «Chiedi le primarie» (career-rules.js, selezione-candidati); qui gli effetti del risultato, letti anche dalla guida.
+  effects: Object.freeze({ winBase: 5, winMarginMax: 3, lossRunoffClose: -1, lossRunoffCloseShare: 45, loss: -2, renounce: 1 }),
   actions: Object.freeze({
     incontri: { label: 'Incontri con gli iscritti', cost: { politicalCapital: 0, funds: 120 }, prep: 5, turnout: 2, hint: 'Girare le sezioni: preparazione e partecipazione.' },
     dibattito: { label: 'Dibattito tra i candidati', cost: { politicalCapital: 2, funds: 0 }, prep: 6, turnout: 3, hint: 'Un confronto pubblico: pesa la qualità del candidato.' },
-    endorsement: { label: 'Cerca un endorsement', cost: { politicalCapital: 3, funds: 0 }, prep: 4, turnout: 0, hint: 'Un appoggio dell’area più forte: vale quanto il rapporto con quell’area.' },
+    endorsement: { label: 'Cerca un endorsement', cost: { politicalCapital: 3, funds: 0 }, prep: 4, turnout: 0, hint: 'L’appoggio di un’area rivale (la più forte se non ne scegli una): vale quanto il rapporto con quell’area, servono almeno 45.' },
     mobilitazione: { label: 'Mobilita i tuoi iscritti', cost: { politicalCapital: 0, funds: 250 }, prep: 2, turnout: 5, hint: 'Porta più gente ai gazebo: aumenta l’affluenza.' }
   })
 });
@@ -40,7 +45,9 @@ export function openPrimaries(context) {
   const rivals = currents.filter(current => current.id !== aligned).slice(0, PRIMARIES_RULES.maxRivals);
   const members = Math.max(0, num(org.members, 0));
   // Requisiti di partecipazione nel modello di gioco: tessera da almeno una settimana e sostegni raccolti tra gli iscritti (1 ogni 200, tra 5 e 60).
-  const signatures = Math.round(clamp(members / 200, 5, 60));
+  const S = PRIMARIES_RULES.signatures;
+  const signatures = Math.round(clamp(members / S.perMembers, S.min, S.max));
+  const eligibleMembers = Math.max(0, Math.round(members - Math.max(0, num(context.recentMembers, 0))));
   const mine = currents.find(current => current.id === aligned) ?? null;
   const supportOf = Math.round(num(party.support, 50));
   const base = {
@@ -65,8 +72,21 @@ export function openPrimaries(context) {
     };
     return { id: current.id, name: `Candidato di ${current.label}`, currentId: current.id, label: current.label, isPlayer: false, simulated: true, profile: { strengths: [], weaknesses: [] }, factors };
   })];
+  // La raccolta dei sostegni: ogni candidato raggiunge una quota degli iscritti eleggibili che cresce con il consenso interno; una firma per iscritto (se la somma supera
+  // gli eleggibili le raccolte sono ridotte in proporzione); una piccola quota è annullata alla verifica (tessera troppo recente, firma doppia). Chi non raggiunge la soglia non corre.
+  const gross = candidates.map(candidate => Math.min(eligibleMembers, Math.round(eligibleMembers * clamp(S.baseReach + candidate.factors.consensus / 100 * S.reachPerConsensus, 0, 1))));
+  const total = gross.reduce((sum, value) => sum + value, 0);
+  const scale = total > eligibleMembers && total > 0 ? eligibleMembers / total : 1;
+  candidates.forEach((candidate, index) => {
+    const collected = Math.floor(gross[index] * scale);
+    const rate = S.invalidMin + (hash(`${seed}|${electionId}|${candidate.id}|firme`) % 1000) / 1000 * S.invalidSpread;
+    const invalid = Math.round(collected * rate);
+    candidate.signatures = { required: signatures, collected, invalid, valid: collected - invalid, ok: collected - invalid >= signatures };
+  });
+  const excluded = candidates.filter(candidate => !candidate.isPlayer && !candidate.signatures.ok).map(candidate => ({ id: candidate.id, name: candidate.name, label: candidate.label, valid: candidate.signatures.valid, reason: `${candidate.signatures.valid} sostegni validi su ${signatures} richiesti` }));
+  const running = candidates.filter(candidate => candidate.isPlayer || candidate.signatures.ok);
   const names = { consensus: 'consenso interno', preparation: 'preparazione', quality: 'qualità del candidato', activity: 'attività recenti', relations: 'rapporti con le aree' };
-  for (const candidate of candidates) {
+  for (const candidate of running) {
     const ranked = Object.entries(candidate.factors).sort((a, b) => b[1] - a[1]);
     candidate.profile.strengths = ranked.slice(0, 2).map(([key]) => names[key]);
     candidate.profile.weaknesses = ranked.slice(-1).map(([key]) => names[key]);
@@ -74,9 +94,9 @@ export function openPrimaries(context) {
   return {
     version: 1, source: 'simulazione', id: electionId, election, level, status: 'campagna',
     openedWeek: week, voteWeek: week + PRIMARIES_RULES.campaignWeeks, seed,
-    rules: { signatures, runoff: true, runoffThreshold: PRIMARIES_RULES.runoffThreshold, eligibility: 'Iscritto al partito, con i sostegni richiesti tra gli iscritti.' },
-    eligible: { ok: members >= signatures, signatures, members },
-    candidates, actions: [], prep: num(context.prep, 20), turnoutBoost: 0, result: null
+    rules: { signatures, runoff: true, runoffThreshold: PRIMARIES_RULES.runoffThreshold, campaignWeeks: PRIMARIES_RULES.campaignWeeks, minTenureWeeks: S.minTenureWeeks, eligibility: 'Iscritto al partito da almeno una settimana, con i sostegni validi richiesti tra gli iscritti (una firma per iscritto).' },
+    eligible: { ok: running.some(candidate => candidate.isPlayer && candidate.signatures.ok), signatures, members, eligibleMembers, collected: base.signatures.collected, invalid: base.signatures.invalid, valid: base.signatures.valid, simulated: true, checkedWeek: week },
+    candidates: running, excluded, actions: [], prep: num(context.prep, 20), turnoutBoost: 0, spent: { funds: 0, politicalCapital: 0 }, result: null
   };
 }
 
@@ -91,19 +111,25 @@ export function primariesAction(primaries, kind, { funds = 0, politicalCapital =
   if (politicalCapital < action.cost.politicalCapital) return { ok: false, reason: `Servono ${action.cost.politicalCapital} di capitale politico.` };
   const me = primaries.candidates.find(candidate => candidate.isPlayer);
   let gain = action.prep;
+  let target = null;
   if (kind === 'endorsement') {
-    const strongest = [...primaries.candidates].filter(c => !c.isPlayer).sort((a, b) => b.factors.consensus - a.factors.consensus)[0];
-    // Un appoggio vale quanto i rapporti: senza buoni rapporti con l'area più forte l'endorsement non arriva.
-    if (!strongest || me.factors.relations < 45) return { ok: false, reason: 'I rapporti con l’area più forte non bastano per un appoggio (servono almeno 45).', cost: { funds: 0, politicalCapital: 0 } };
-    gain = Math.round(action.prep + (me.factors.relations - 45) / 8);
-    if (strongest) strongest.factors.consensus = clamp(strongest.factors.consensus - 3);
+    const rivals = primaries.candidates.filter(c => !c.isPlayer);
+    // l'area scelta dal giocatore (targetId) se è in gara; altrimenti la più forte
+    target = rivals.find(c => c.id === targetId) ?? [...rivals].sort((a, b) => b.factors.consensus - a.factors.consensus)[0] ?? null;
+    if (!target) return { ok: false, reason: 'Non ci sono aree rivali in gara a cui chiedere un appoggio.' };
+    // Un appoggio vale quanto i rapporti con QUELL'area: senza buoni rapporti l'endorsement non arriva.
+    const bond = Number.isFinite(target.factors.relations) ? target.factors.relations : 50;
+    if (bond < 45) return { ok: false, reason: `I rapporti con ${target.label} non bastano per un appoggio (${Math.round(bond)}, servono almeno 45).`, cost: { funds: 0, politicalCapital: 0 } };
+    gain = Math.round(action.prep + (bond - 45) / 8);
+    target.factors.consensus = clamp(target.factors.consensus - 3);
   }
   me.factors.preparation = clamp(me.factors.preparation + gain);
   me.factors.activity = clamp(me.factors.activity + 6);
   primaries.prep = me.factors.preparation;
   primaries.turnoutBoost += action.turnout;
-  primaries.actions.push({ kind, week, gain, target: targetId });
-  return { ok: true, cost: { ...action.cost }, gain, label: action.label };
+  primaries.actions.push({ kind, week, gain, target: target?.id ?? null, targetLabel: target?.label ?? null, cost: { ...action.cost } });
+  primaries.spent = { funds: (primaries.spent?.funds ?? 0) + action.cost.funds, politicalCapital: (primaries.spent?.politicalCapital ?? 0) + action.cost.politicalCapital };
+  return { ok: true, cost: { ...action.cost }, gain, label: action.label, target: target?.label ?? null };
 }
 
 // Il voto: affluenza, voti per candidato, eventuale ballottaggio, proclamazione. Deterministico.
@@ -157,11 +183,13 @@ export function resolvePrimaries(primaries, { members = 0, cohesion = 50, mobili
 
 // Effetto sul partito, dichiarato e limitato (stessa scala del metodo «primarie» di prima: +5 / −2 sulla candidatura).
 export function primariesEffects(result) {
-  const margin = result.playerWon ? Math.min(3, Math.max(0, (result.playerShare - 50) / 10)) : 0;
+  const E = PRIMARIES_RULES.effects;
+  const margin = result.playerWon ? Math.min(E.winMarginMax, Math.max(0, (result.playerShare - 50) / 10)) : 0;
   return {
-    bonus: result.playerWon ? Math.round(5 + margin) : result.runoff && result.playerShare >= 45 ? -1 : -2,
+    bonus: result.playerWon ? Math.round(E.winBase + margin) : result.runoff && result.playerShare >= E.lossRunoffCloseShare ? E.lossRunoffClose : E.loss,
     cohesion: result.playerWon ? 1 : result.runoff ? -2 : -1,
     members: result.runoff ? 1 : 0,
     relationWinner: result.playerWon ? 0 : 3
   };
 }
+

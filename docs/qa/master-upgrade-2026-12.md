@@ -475,6 +475,81 @@ L'importazione valida tutto prima di scrivere, mostra un'anteprima e rifiuta arc
 - PASS anche: accounts, saves, sync-queue, account-isolation, export-import, save-resilience, logout-careers, account-deletion, account-recovery, security, logo-sync, logo-archive, avatar-sync, email-gateway, tiered-storage, rewards-sync.
 - Compilazione: Android `:politicando-secure-session:compileDebugJavaWithJavac` PASS; iOS `xcodebuild -scheme CapApp-SPM` (simulatore generico, pacchetto SPM con il plugin) BUILD SUCCEEDED. App completa su dispositivo: NON VERIFICATO.
 
+## 6q. Fase 2 dell'incarico unico (20/12/2026): primarie, congressi, alleanze, filtri, Nazionali, Territorio, latenza, guida, matrice istituzionale — PASS / FAIL / BLOCCATO / NON VERIFICATO
+
+Base: Fase 1 (`8a7af893`) e l'audit ZIP47 §4.1–4.10. I motori dei congressi non sono stati riscritti.
+
+**2.1 Primarie.**
+- Sostegni validi: 1 iscritto ogni 200, tra 5 e 60, solo tessere con almeno una settimana; una quota viene annullata.
+- La guida ai candidati è costruita dalle regole (`PRIMARIES_RULES`).
+- Il ritiro è onesto. Nella settimana del voto i pulsanti si disattivano con il motivo (`primariesActionBlock`).
+- L'endorsement ha un'area bersaglio scelta dal giocatore.
+- Nuova interfaccia `src/ui/primaries-panel.js`: timeline, KPI, schede dei candidati con i fattori, mosse con costo ed effetto, risultati per turno.
+- Test: `check-primaries` (40) PASS, `check-primaries-rules` (nuovo, 38) PASS.
+
+**2.2 Congressi.** Nuovo aspetto con la timeline delle 7 fasi e i KPI (fase, voto, delegati, «Se si votasse oggi», azioni possibili ora), sezioni numerate e storico. `check-congress`, `check-congress-ui`, `check-party-life`, `check-party-life-layout` PASS.
+
+**2.3 Alleanze (P2-ALL-1…5).**
+- Una controproposta per ogni partner esitante, con una risposta ciascuna; la risposta contraddittoria viene rifiutata.
+- La guida è legata all'elezione (`leaders[electionId]`).
+- Gli incarichi promessi restano `nomina-attesa` finché la nomina non è verificata (`settleOfficeTerms`): mantenuto, tradito o decaduto. Un incarico locale non verificabile decade e non viene dichiarato mantenuto (limite dichiarato).
+- 8 stati dell'accordo. «X e alleati» al posto delle etichette tagliate, anche nei grafici a righe (`chart-kit`).
+- `check-alliance-negotiation` (71) e `check-alliance-rules` PASS, con i test 9 e 13 aggiornati: prima certificavano il difetto.
+
+**2.4/2.5 Filtri.**
+- `check-country-dashboards` (312) e `check-dashboards-english` (27.392 testi, 0 in italiano) sono ora in `check:all`.
+- Inventario globale `check-filter-inventory`: 17 attributi, 23 chiavi, 62 verifiche. Scrive `docs/qa/filter-inventory.md`.
+
+**2.6 Nazionali.**
+- Loghi con ripiego sulla sigla, voti e seggi a confronto, «Come i voti diventano seggi», legenda «Stai guardando».
+- Storico solo con almeno 2 politiche giocate, mai serie inventate.
+- `check-national-page` (nuovo, 62 verifiche, 48 combinazioni di filtri) PASS.
+
+**2.7 Territorio.**
+- Loghi, margine tra primo e secondo, filtri raccolti con chip attive e «Cancella i filtri» su mobile.
+- Profilo di `comuneWins` (7.894 comuni), prima chiamata su tutta Italia:
+  - Node: mediana 87,8 ms, p95 118,8 ms;
+  - Chrome CPU 1×: 111,8 / 125,3 ms;
+  - Chrome CPU 4×: 286,6 / 318,7 ms;
+  - con la cache: 0 ms.
+- Decisione: nessuna ottimizzazione. `probe-comune-wins --check` vigila su cache < 5 ms e p95 a 4× ≤ 1 s.
+
+**2.8 Latenza, doppio invio, spaziatura.** `scripts/measure-action-matrix.mjs`, 5 prove per azione, Chrome headless 390 px. Sotto: mediana / p95 del primo frame dopo il clic, in ms. Dati in `docs/qa/action-latency.json`.
+
+| Azione | Categoria | CPU 1× | CPU 4× | Attività lunghe 4× (mediana) |
+|---|---|---|---|---|
+| Tab Home | navigazione | 59 / 68 | 160 / 249 | 126 |
+| Tab Elezioni | navigazione | 78 / 149 | 256 / 292 | 195 |
+| Tab Sondaggi | navigazione | 78 / 105 | 256 / 265 | 217 |
+| Tab Istituzioni | navigazione | 96 / 115 | 371 / 424 | 274 |
+| Menu | pannelli | 42 / 49 | 57 / 81 | 0 |
+| Calendario (data in alto) | pannelli | 44 / 47 | 37 / 40 | 0 |
+| Elezioni → Nazionali | navigazione | 74 / 722 | 230 / 249 | 178 |
+| Nazionali: vincitori 2022 | filtri | 41 / 46 | 36 / 46 | 0 |
+| Nazionali: proiezione | filtri | 40 / 47 | 43 / 46 | 0 |
+| Salva | gioco | 83 / 128 | 244 / 674 | 198 |
+- Tutte le azioni misurate restano sotto 0,75 s anche a CPU 4×.
+- L'unico p95 alto a 1× («Elezioni → Nazionali», 722 ms) è il primo caricamento del modulo lazy; la mediana è 74 ms.
+- Doppio invio: la guardia centrale del doppio tocco ora copre 13 azioni con effetti economici o politici (`EFFECT_TAP`). Il secondo tocco viene riconosciuto dagli attributi anche se il pulsante è stato ridisegnato. `check-double-submit` (nuovo) PASS e `check-button-response` PASS.
+- `.dj-month`/`.dj-nav`: spaziatura 12 px e bersagli da 44×44.
+- `check-load` non cresce: codice all'avvio 5.860.106 byte contro i 5.863.381 di HEAD, cioè 3,3 KB in meno, con gli stessi 179 moduli. Per riuscirci:
+  - «Come giocare» (regole, percorsi, manuale in capitoli, «Chiedi al gioco») è ora un modulo caricato su richiesta, `src/ui/guide-view.js`;
+  - gli aiuti solo-interfaccia delle primarie sono in `src/core/primaries-view.js`.
+  Resta oltre la soglia di 5,8 MB come già su HEAD: FAIL preesistente, soglia non toccata.
+
+**2.9 «Come giocare».**
+- 14 capitoli con indice e ricerca: la ricerca nasconde i capitoli senza risultati.
+- 8 voci nuove del manuale: primarie, congressi, trattative, cruscotti, diplomazia, modalità alternative, Multiplayer, negozio. I numeri sono letti dai motori.
+- Inglese completo (`en-ui-guide.js`). Il tutorial a 13 passi è invariato.
+- `check-guide` esteso, PASS.
+
+**2.10 Matrice di coerenza istituzionale.**
+- `check-institutional-matrix` (nuovo, 551 verifiche) incrocia incarico, capacità, potere, attività, eventi, dialogo e forma di Stato dai motori veri. Scrive `docs/qa/institutional-matrix.md`.
+- Difetto trovato e corretto: il sottosegretario non aveva attività proprie. Ora partecipa al vertice di maggioranza e all'incontro con i dirigenti del ministero.
+- Suite di ruolo PASS: role-events, role-activities, powers, mode-matrix, regime.
+
+**i18n.** `check-i18n` PASS: 56.811 testi, 0 in italiano. 36 testi nuovi tradotti.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).

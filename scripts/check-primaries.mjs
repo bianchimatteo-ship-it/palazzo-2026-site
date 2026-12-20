@@ -92,8 +92,8 @@ const { renderOrganizationPanel } = await import('../src/ui/organization-mode.js
   const state = store.getState(); state.ui = { ...(state.ui ?? {}), orgTab: 'congresso' };
   const html = renderOrganizationPanel(state);
   ok(html.includes(`data-primaries="${opened.id}"`) && html.includes('data-primaries-moves'), 'La pagina Partito → Congresso mostra le primarie con le mosse della campagna interna.');
-  ok((html.match(/\(simulato\)/g) ?? []).length === opened.candidates.length - 1, 'Gli sfidanti sono dichiarati simulati.');
-  ok(/Servono \d+ €|Fallo/.test(html), 'Ogni mossa mostra il costo o il motivo del blocco.');
+  ok((html.match(/<span class="al-chip">Simulato<\/span>/g) ?? []).length === opened.candidates.length - 1, 'Gli sfidanti sono dichiarati simulati.');
+  ok((html.match(/Costo: /g) ?? []).length === Object.keys(PRIMARIES_RULES.actions).length && /data-primaries-action=[^>]*>(Fai|Non disponibile)</.test(html), 'Ogni mossa mostra costo ed effetto, e il pulsante è attivo o dichiarato non disponibile.');
 }
 // una mossa di campagna interna con costi veri
 const fundsBefore = store.getState().game.resources.funds;

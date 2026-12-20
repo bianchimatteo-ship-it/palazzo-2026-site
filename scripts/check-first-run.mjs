@@ -204,6 +204,8 @@ await reloaded.click({ wizardAction: 'cancel' });
 page = await game.click({ wizardAction: 'cancel' });
 assert.ok(page.includes('main-menu') && !page.includes('career-wizard'), 'Chiudendo la procedura si torna al menu.');
 page = await game.click({ menu: 'guida' });
+// «Come giocare» is a module loaded when the guide opens (lazy-views: guide-view, so that check-load does not grow): once it has arrived the guide is closed and opened again (the stub root of this test does not take the redraw that follows a load)
+{ const lazy = await import(`../src/ui/lazy-views.js${v}`); for (let i = 0; i < 40 && !lazy.lazyLoaded('guide-view'); i++) await new Promise(resolve => setTimeout(resolve, 50)); await game.click({ menu: 'guida' }); page = await game.click({ menu: 'guida' }); }
 const sections = ['L’obiettivo', 'Iniziare una partita', 'Il tempo', 'Attività e decisioni', 'Attività della settimana: Partecipa o Simula', 'Il programma elettorale guidato', 'Le votazioni in Aula, in diretta', 'Ruoli e poteri', 'Il Quirinale', 'Obiettivi, Hall of Fame ed eredità', 'Partito', 'Parlamento, governo e leggi', 'Eventi', 'Consenso, sondaggi e media', 'Cittadini e territori', 'Finanze', 'Elezioni', 'Dati reali e simulazione', 'Salvataggi, account e sincronizzazione', 'Cosa cambia nel tempo', 'Difficoltà'];
 for (const title of sections) assert.ok(page.includes(`<strong>${title}</strong>`), `Come giocare: manca la sezione «${title}».`);
 assert.equal((page.match(/class="guide-card"/g) ?? []).length, sections.length);

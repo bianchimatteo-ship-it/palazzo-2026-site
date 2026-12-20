@@ -6,6 +6,7 @@ import { OTHERS, hierarchyFor, localFor, territoryInputs } from './territory-res
 import { badge, card, empty, esc, num, pct } from './sections-kit.js?v=20261219-5';
 import { formatDate } from '../core/time.js?v=20261219-5';
 import { ringRow } from './rings.js?v=20261219-5';
+import { emblem } from './visuals.js?v=20261219-5';
 import { territoryPaint } from './national-view.js?v=20261219-5';
 import { nationalIndicators } from '../core/society-engine.js?v=20261219-5';
 import { INDICATORS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261219-5';
@@ -62,13 +63,15 @@ function controls({ hierarchy, regionCode, provinceCode, q, sort, partyId, parti
   const region = hierarchy.find(item => item.code === regionCode);
   const provinces = region ? region.provinces.map(item => `<option value="${esc(item.code)}"${item.code === provinceCode ? ' selected' : ''}>${esc(item.name)}</option>`).join('') : '';
   const partyOptions = parties.map(item => `<option value="${esc(item.id)}"${item.id === partyId ? ' selected' : ''}>${esc(item.label)}</option>`).join('');
-  return `<form class="tp-controls" data-territory-form role="search">
+  const active = [regionCode ? region?.name : null, provinceCode ? region?.provinces.find(item => item.code === provinceCode)?.name : null, partyId ? parties.find(item => item.id === partyId)?.label : null, q ? `«${q}»` : null].filter(Boolean);
+  const chips = active.length ? `<p class="tp-active" data-territory-active><span>Filtri attivi:</span>${active.map(text => `<span class="al-chip">${esc(text)}</span>`).join('')}<button type="button" class="link-button" data-territory-reset>Cancella i filtri</button></p>` : '';
+  return `${chips}<details class="tp-filters" data-territory-filters${active.length ? '' : ' open'}><summary>Filtri${active.length ? ` (${active.length})` : ''}</summary><form class="tp-controls" data-territory-form role="search">
     <label class="tp-search">Cerca un comune<input type="search" name="q" value="${esc(q)}" placeholder="Nome del comune (almeno 2 lettere)" autocomplete="off" data-territory-search></label>
     <label>Regione<select name="region" data-territory-region><option value="">Tutta Italia</option>${regions}</select></label>
     <label>Provincia<select name="province" data-territory-province${region ? '' : ' disabled'}><option value="">Tutte</option>${provinces}</select></label>
     <label>Partito<select name="party" data-territory-party><option value="">Nessun filtro</option>${partyOptions}</select></label>
     <label>Ordina per<select name="sort" data-territory-sort>${SORTS.map(([id, label]) => `<option value="${id}"${id === sort ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
-    <button type="submit" class="primary-button">Cerca</button><button type="button" class="secondary-button" data-territory-reset>Azzera</button></form>`;
+    <button type="submit" class="primary-button">Cerca</button><button type="button" class="secondary-button" data-territory-reset>Azzera</button></form></details>`;
 }
 function searchResults(found, q, selected = '') {
   if (!q || norm(q).length < 2) return '';
@@ -84,8 +87,11 @@ const crumbs = (breakdown, comune = null) => {
 function summaryCard(breakdown, ctx) {
   const parent = breakdown.province ?? breakdown.region ?? breakdown.italy;
   const lead = topOf(parent, 5);
-  const bars = lead.map(item => `<li><span class="nv-lead">${ctx.swatch(ctx.colorOf(item.id))}<span>${esc(item.id === OTHERS ? 'Altri partiti' : ctx.labelOf(item.id))}</span></span><span class="tp-bar" role="img" aria-label="${esc(pct(item.share))}"><i style="width:${Math.min(100, item.share * 2)}%;background:${esc(ctx.colorOf(item.id))}"></i></span><b>${pct(item.share)}</b></li>`).join('');
-  return card({ kicker: 'SINTESI', title: parent.name, body: `<div class="sx-kpis tp-kpis"><div class="sx-kpi"><small>Abitanti</small><strong>${num(parent.population, 0)}</strong></div><div class="sx-kpi"><small>Voti validi simulati</small><strong>${num(parent.valid, 0)}</strong></div><div class="sx-kpi"><small>${breakdown.level === 'provincia' ? 'Comuni' : breakdown.level === 'regione' ? 'Province' : 'Regioni'}</small><strong>${num(breakdown.rows.length, 0)}</strong></div></div>${ringRow(lead.slice(0, 3).map(item => ({ value: item.share, display: pct(item.share), label: item.id === OTHERS ? 'Altri partiti' : ctx.labelOf(item.id), color: ctx.colorOf(item.id), tone: 'neutral', title: 'Quota dei voti validi simulati' })), { size: 'md', label: 'Le tre liste più votate' })}<ul class="tp-leads" data-territory-summary>${bars}</ul>` });
+  const bars = lead.map(item => `<li><span class="nv-lead">${ctx.swatch(ctx.colorOf(item.id))}${ctx.mark(item.id)}<span>${esc(item.id === OTHERS ? 'Altri partiti' : ctx.labelOf(item.id))}</span></span><span class="tp-bar" role="img" aria-label="${esc(pct(item.share))}"><i style="width:${Math.min(100, item.share * 2)}%;background:${esc(ctx.colorOf(item.id))}"></i></span><b>${pct(item.share)}</b></li>`).join('');
+  // the gap between the first two lists, from the same data as the bars (the parties only, «Altri» excluded)
+  const parties = lead.filter(item => item.id !== OTHERS);
+  const margin = parties.length >= 2 ? parties[0].share - parties[1].share : null;
+  return card({ kicker: 'SINTESI', title: parent.name, body: `${margin !== null ? `<p class="tp-margin" data-territory-margin>${ctx.mark(parties[0].id)}<b>${esc(ctx.labelOf(parties[0].id))}</b> primo con <b>${pct(margin)}</b> di distacco su ${esc(ctx.labelOf(parties[1].id))}</p>` : ''}<div class="sx-kpis tp-kpis"><div class="sx-kpi"><small>Abitanti</small><strong>${num(parent.population, 0)}</strong></div><div class="sx-kpi"><small>Voti validi simulati</small><strong>${num(parent.valid, 0)}</strong></div><div class="sx-kpi"><small>${breakdown.level === 'provincia' ? 'Comuni' : breakdown.level === 'regione' ? 'Province' : 'Regioni'}</small><strong>${num(breakdown.rows.length, 0)}</strong></div></div>${ringRow(lead.slice(0, 3).map(item => ({ value: item.share, display: pct(item.share), label: item.id === OTHERS ? 'Altri partiti' : ctx.labelOf(item.id), color: ctx.colorOf(item.id), tone: 'neutral', title: 'Quota dei voti validi simulati' })), { size: 'md', label: 'Le tre liste più votate' })}<ul class="tp-leads" data-territory-summary>${bars}</ul>` });
 }
 function tableCard(breakdown, ctx, { page, sort }) {
   const level = breakdown.level;
@@ -191,7 +197,7 @@ function comuneCard(row, breakdown, ctx) {
   const ranked = Object.entries(row.votes).sort((a, b) => b[1] - a[1]);
   const first = ranked[0], second = ranked[1];
   const rank = [...breakdown.rows].sort((a, b) => b.population - a.population).findIndex(item => item.code === row.code) + 1;
-  const bars = ranked.slice(0, 8).map(([id, votes]) => `<li><span class="nv-lead">${ctx.swatch(ctx.colorOf(id))}<span>${esc(id === OTHERS ? 'Altri partiti' : ctx.labelOf(id))}</span></span><span class="tp-bar" role="img" aria-label="${esc(pct(row.valid ? votes * 100 / row.valid : 0))}"><i style="width:${Math.max(1, Math.min(100, row.valid ? votes * 100 / row.valid : 0))}%;background:${esc(ctx.colorOf(id))}"></i></span><b>${pct(row.valid ? votes * 100 / row.valid : 0)}</b><small>${num(votes, 0)} voti</small></li>`).join('');
+  const bars = ranked.slice(0, 8).map(([id, votes]) => `<li><span class="nv-lead">${ctx.swatch(ctx.colorOf(id))}${ctx.mark(id)}<span>${esc(id === OTHERS ? 'Altri partiti' : ctx.labelOf(id))}</span></span><span class="tp-bar" role="img" aria-label="${esc(pct(row.valid ? votes * 100 / row.valid : 0))}"><i style="width:${Math.max(1, Math.min(100, row.valid ? votes * 100 / row.valid : 0))}%;background:${esc(ctx.colorOf(id))}"></i></span><b>${pct(row.valid ? votes * 100 / row.valid : 0)}</b><small>${num(votes, 0)} voti</small></li>`).join('');
   return card({ kicker: 'COMUNE SELEZIONATO · RISULTATO SIMULATO', title: `${row.name} (${breakdown.province.name})`, className: 'tp-comune', body: `<div data-territory-comune="${esc(row.code)}"><div class="sx-kpis tp-kpis"><div class="sx-kpi"><small>Abitanti (ISTAT)</small><strong>${num(row.population, 0)}</strong></div><div class="sx-kpi"><small>Voti validi simulati</small><strong>${num(row.valid, 0)}</strong></div><div class="sx-kpi"><small>Primo partito</small><strong>${esc(first ? (first[0] === OTHERS ? 'Altri partiti' : ctx.labelOf(first[0])) : '—')}</strong></div><div class="sx-kpi"><small>Scarto sul secondo</small><strong>${row.valid && first && second ? pct((first[1] - second[1]) * 100 / row.valid) : '—'}</strong></div></div><ul class="tp-leads" data-territory-comune-votes>${bars}</ul><p class="quiet-copy">${rank}º comune della provincia per abitanti su ${breakdown.rows.length}. I voti sono simulati: i dati ufficiali non esistono per il singolo comune.</p></div>` });
 }
 function pagerOf(key, at, pages, total) {
@@ -206,7 +212,7 @@ function winsCard({ partyId, label, result, scopeName, page, sort, ctx }) {
   const body = result.wins.length ? `<div class="sx-table-wrap"><table class="sx-table tp-table" data-territory-wins-table><thead><tr><th scope="col">Comune</th><th scope="col">Provincia</th><th scope="col">Regione</th><th scope="col" class="num">Abitanti</th><th scope="col" class="num">Quota</th><th scope="col" class="num">Scarto sul secondo</th></tr></thead><tbody>${list}</tbody></table></div>${pagerOf('terrWinPage', at, pages, result.wins.length)}` : `<p class="sx-empty" data-territory-wins-none>${esc(label)} non risulta prima in nessun comune di ${esc(scopeName)} nel voto simulato.</p>`;
   return card({ kicker: 'PARTITO · COMUNI VINTI · RISULTATO SIMULATO', title: `${label}: primo in ${num(result.wins.length, 0)} comuni su ${num(result.total, 0)} (${scopeName})`, className: 'tp-wins', body: `<div data-territory-wins="${esc(partyId)}" data-territory-wins-count="${result.wins.length}">${body}</div>` });
 }
-export function renderTerritoryPage(state, overview, { geography = null, municipalities = [], filters = {}, swatch = null, colorOf = null, labelOf = null } = {}) {
+export function renderTerritoryPage(state, overview, { geography = null, municipalities = [], filters = {}, swatch = null, colorOf = null, labelOf = null, logoFor = null, parties: catalog = [] } = {}) {
   if (!state.game) return empty('Crea prima un politico per vedere i risultati per territorio.', '<button class="primary-button" data-action="new-career">Crea il politico</button>');
   const last = overview?.national?.lastPolitiche ?? null;
   const hierarchy = hierarchyFor(municipalities);
@@ -222,7 +228,10 @@ export function renderTerritoryPage(state, overview, { geography = null, municip
   const local = localFor({ overview, last, state, hierarchy });
   const breakdown = territoryBreakdown({ totals, hierarchy, seed: `${last.id ?? last.date}|territorio`, regionLean: lean, regionCode: regionCode || null, provinceCode: provinceCode || null, local });
   const ids = Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id]) => id);
-  const ctx = { swatch, colorOf, labelOf: id => id === OTHERS ? 'Altri' : labelOf(id), columns: ids };
+  // the identity of a list: its logo when the app has one, otherwise its abbreviation on its colour (the «Altri» bucket has none)
+  const byId = new Map([...(catalog ?? []), ...(state.world?.parties ?? [])].filter(item => item?.id).map(item => [item.id, item]));
+  const mark = id => { if (id === OTHERS) return ''; const party = byId.get(id) ?? { id, label: labelOf(id) }; let logo = null; try { logo = typeof logoFor === 'function' ? logoFor(party) : null; } catch { logo = null; } return `<span class="nv-mark" data-party-mark="${esc(id)}" data-mark-kind="${logo ? 'logo' : 'sigla'}">${emblem({ label: party.label ?? labelOf(id), abbreviation: party.abbreviation ?? null, color: colorOf(id), logo }, 'sm')}</span>`; };
+  const ctx = { swatch, colorOf, labelOf: id => id === OTHERS ? 'Altri' : labelOf(id), columns: ids, mark };
   const found = searchComuni(hierarchy, q);
   const comuni = hierarchy.reduce((sum, region) => sum + region.provinces.reduce((acc, province) => acc + province.comuni.length, 0), 0);
   // the lists the player can pick: every list of the national vote (never a list the simulation did not draw)

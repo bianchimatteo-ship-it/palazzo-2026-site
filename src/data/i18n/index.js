@@ -24,7 +24,8 @@ import { PHRASES as uiPrompt5 } from './en-ui-prompt5.js?v=20261219-5';
 import { PHRASES as uiFolds } from './en-ui-folds.js?v=20261219-5';
 import { PHRASES as uiOrganization } from './en-ui-organization.js?v=20261219-5';
 import { PHRASES as uiGameplay } from './en-ui-gameplay.js?v=20261219-5';
+import { PHRASES as uiGuide } from './en-ui-guide.js?v=20261219-5';
 
 export function install(installBook) {
-  installBook([...ui1, ...ui2, ...ui3, ...ui4, ...ui5, ...ui6, ...ui7, ...ui8, ...uiShop, ...uiLife, ...uiRound, ...uiEvolution, ...uiBriefs, ...uiCivic, ...uiMaster, ...uiConsolidation, ...uiDashboards, ...uiMultiplayer, ...uiMultiplayerV2, ...uiPrompt12, ...uiPrompt5, ...uiFolds, ...uiOrganization, ...uiGameplay], KEYS);
+  installBook([...ui1, ...ui2, ...ui3, ...ui4, ...ui5, ...ui6, ...ui7, ...ui8, ...uiShop, ...uiLife, ...uiRound, ...uiEvolution, ...uiBriefs, ...uiCivic, ...uiMaster, ...uiConsolidation, ...uiDashboards, ...uiMultiplayer, ...uiMultiplayerV2, ...uiPrompt12, ...uiPrompt5, ...uiFolds, ...uiOrganization, ...uiGameplay, ...uiGuide], KEYS);
 }
