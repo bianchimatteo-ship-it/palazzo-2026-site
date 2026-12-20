@@ -604,6 +604,48 @@ Esiti delle suite (albero di lavoro):
 - FAIL preesistente: `check-load`, 5.859.264 byte, come nella Fase 2 (nessuna crescita).
 - Una prima esecuzione di `check-multiplayer-ui` è scaduta in attesa della sala d'attesa, per il carico della macchina; la riesecuzione è PASS.
 
+## 6s. Regressione finale dell'incarico unico (20/12/2026) — PASS / FAIL / BLOCCATO / NON VERIFICATO
+
+**Come.**
+- `check:all` completo (con `check:multiplayer` e `check:multiplayer-ui`) in 3 corsie su un worktree pulito a d05c1e08, 20 minuti al massimo per passo.
+- Ogni passo rosso o scaduto è stato rilanciato da solo. Quelli ancora rossi sono stati eseguiti anche sulla baseline 070f5025 (ZIP47). Nessuna soglia abbassata.
+
+**Esito della prima passata.** 350 passi PASS, 18 FAIL, 3 TIMEOUT.
+
+**FAIL nuovi, corretti** (commit «Regressione finale», verificati su un worktree pulito):
+- `census-i18n`, `check-i18n-offline`, `check-i18n-audit`:
+  - 60 frasi senza inglese, tra primarie, congressi, alleanze, Nazionali, Territorio, archivio della carriera, logo del Multiplayer e candidati al Quirinale;
+  - le frasi della guida avevano i numeri scritti per esteso e non per `#`.
+  - Ora: censimento 0 incomplete e 0 mancanti (codice e 8.699 testi generati giocando), audit inglese PASS, offline PASS, `check-i18n` PASS.
+- `check:publication`: il portale non era rigenerato dopo la Fase 1 e non conteneva `session-vault.js`, che `account-sync.js` importa. Ora il file è copiato e servito (`PORTAL_PATHS`). PASS.
+- `check-inmobi-native`: l'elenco dei plugin nativi non comprendeva `politicando-secure-session`, il deposito sicuro della sessione della Fase 1. Elenco aggiornato; InMobi resta in pausa. Nessun cambio a pubblicità o acquisti. PASS.
+
+**FAIL preesistenti** (rossi anche sulla baseline 070f5025):
+- `check-campaign-ui`: tre ascoltatori «change».
+- `check-pci-program-ui`: «dieci temi nel confronto».
+- `check-observatory`: manca «IN EVIDENZA».
+- `check-outcome-popup`: «Sfondo scuro e sfocato su tutta la pagina».
+- `check-load`: 5.859.264 byte all'avvio contro un massimo di 5.800.000. La baseline ne ha 5.845.875, quindi l'incarico ha aggiunto circa 13 KB; la soglia non è stata toccata.
+- `check-welcome-reward`: le build del progetto risultano autorizzate.
+- `check:app-identity`: manca `ios/App/App/capacitor.config.json`, un file locale non versionato. È un problema dell'ambiente.
+
+**Instabili, preesistenti:**
+- `check-laws`: la misura del salvataggio cambia con la data dell'esecuzione. Sulla baseline: 1.474 KB, 1.627 KB (FAIL), poi 993, 887 e 899 KB. Su HEAD: 1.511 KB (FAIL), poi 886, 928 e 927 KB.
+- `check-qa-ui`: un FAIL sotto carico, poi 2 PASS da solo su HEAD.
+
+**Scaduti sotto carico, PASS da soli:**
+- `check-load-game`, `check-more-menu`, `check-quirinale-page`, `check-avatar`.
+- `check-admin-e2e`: porta occupata da un'altra corsia, poi avvio di Chrome scaduto. PASS sul worktree pulito.
+
+**Altri esiti:**
+- `check-calendar-years`: TIMEOUT a 20 minuti su HEAD e anche sulla baseline; si ferma a lungo nella parte 4. Preesistente; esito NON VERIFICATO.
+- `check-long-run`: TIMEOUT a 20 minuti, ma non bloccato (settimana 1.417 su 1.565). Rilanciato da solo con 45 minuti: PASS in 1.281 s.
+- `check-assets` nell'albero principale: FAIL per file nascosti non versionati dell'utente (`.swiftpm`); PASS sul worktree pulito.
+
+**Verifica del commit di correzione** (worktree pulito): PASS per `check:publication`, `check-inmobi-native`, `check-assets`, `check-i18n`, `check-i18n-offline`, `check-lazy-views`, `check-admin-e2e`, `check-ui`, `check-multiplayer-ui`.
+
+**Deploy:** solo TEST: Worker `politicando-test`, versione 8e50bff1-a7c4-471c-bb56-d9c8b0f16e57, dal commit ac87b26a con il laboratorio e il Multiplayer attivi. La verifica funzionale dopo il deploy è NON VERIFICATO: il sito di prova è protetto da password e risponde 401.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).
