@@ -37,7 +37,7 @@ try {
     ok(await click('.menu-multiplayer[data-menu="multiplayer"]'), 'ingresso Multiplayer');
     await waitFor(() => text().then(t => /Due partiti/.test(t)));
     ok(/Corsa a Palazzo Chigi/.test(await text()), 'hub: presenta i due modi di giocare');
-    ok(await evaluate(`[...document.querySelectorAll('.mp-modes .mp-mode strong')].map(b => b.innerText).join('|')`) === 'Sfida un amico|Partita rapida|Allenamento', 'hub: ingressi rapidi «Sfida un amico» e «Partita rapida» conservati');
+    ok(await evaluate(`[...document.querySelectorAll('.mp-modes .mp-mode strong')].map(b => b.innerText).join('|')`) === 'Amici|Allenamento con l’AI|Inviti e codici|Tornei|Classifiche e storico', 'hub: sezioni secondarie senza doppioni; l’abbinamento rapido resta nelle due carte di gioco');
     await measure('v2-hub');
 
     // --- the creation: game, format, times, existing party, Comune. Nothing is the AI unless chosen.

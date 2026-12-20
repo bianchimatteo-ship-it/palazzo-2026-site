@@ -27,7 +27,7 @@ try {
     ok((await call('marco', 'GET', '/friends')).status === 200, 'marco ha un account');
     ok((await call('marco', 'POST', '/friends/request', { username: 'giulia' })).status === 201, 'marco chiede l’amicizia a giulia');
     await click('[data-mp-view="home"]'); await pause(200); await goto(); await pause(1500); await click('.menu-multiplayer[data-menu="multiplayer"]'); await pause(1500);
-    ok(await evaluate(`[...document.querySelectorAll('.mp-modes .mp-mode')].length === 3`), 'hub: tre ingressi');
+    ok(await evaluate(`[...document.querySelectorAll('.mp-modes .mp-mode')].length === 5`), 'hub: cinque sezioni secondarie');
     ok(/POSTA/.test(await text()) && /marco/.test(await text()), 'hub: la richiesta ricevuta compare nella posta');
     await measure('amici-hub-posta');
     await click('[data-mp-fr-accept="marco"]'); await pause(1200);
