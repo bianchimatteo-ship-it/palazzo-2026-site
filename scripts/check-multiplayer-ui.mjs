@@ -44,6 +44,10 @@ try {
     await click('[data-mp-new="ai"]'); await pause(600);
     ok(/Passaggio 1 di 3|PASSAGGIO 1 DI 3/.test(await text()) || await evaluate(`/PASSAGGIO 1 DI 3/.test(document.querySelector('.mp-wizard-head').innerText)`), 'creazione a passaggi con avanzamento'); await measure('nuova-sfida-passo1'); await click('[data-mp-step="1"]'); await pause(250); await measure('nuova-sfida-partito');
     await set('[data-mp-field="party.name"]', 'Patto Civico'); await set('[data-mp-field="party.abbr"]', 'PC'); await set('[data-mp-field="leader.firstName"]', 'Giulia'); await set('[data-mp-field="leader.lastName"]', 'Ferri');
+    // P3: the logo of the party is built with the career's shapes and symbols, with its preview
+    await set('[data-mp-field="party.logo.shape"]', 'scudo'); await pause(200); await click('[data-mp-logo-ink="#ffffff"]'); await pause(200);
+    ok(await evaluate(`(() => { const svg = document.querySelector('.mp-logo-preview svg'); return !!svg && /M60 6 106 22/.test(svg.innerHTML) && /#ffffff/i.test(svg.innerHTML) && document.querySelectorAll('[data-mp-field="party.logo.symbol"] option').length >= 10; })()`), 'logo del partito: forme, simboli e anteprima della carriera');
+    await measure('nuova-sfida-logo', '.mp-logo-pick');
     await click('[data-mp-step="2"]'); await pause(250); await click('[data-mp-priority="economia"]'); await click('[data-mp-priority="ambiente"]');
     await measure('nuova-sfida');
     await click('[data-mp-create]'); await waitFor(() => text().then(t => /conferma le regole/.test(t)));
@@ -51,6 +55,7 @@ try {
     await click('[data-mp-start]'); await waitFor(() => text().then(t => /Chiudi settimana/.test(t)));
     ok(/Evento della settimana/.test(await text()) && /Attività della settimana/.test(await text()), 'turno: evento e attività');
     await measure('turno');
+    ok(await evaluate(`!!document.querySelector('.mp-topbar .mp-mark.has-logo svg') && /Online/.test(document.querySelector('[data-mp-sync]')?.innerText ?? '') && /Nessuna decisione|Bozza/.test(document.querySelector('[data-mp-sync]')?.innerText ?? '')`), 'barra della partita: logo del partito, connessione e stato della settimana');
     // the start strip is always there
     const strip = await text();
     ok(/SETTIMANA/i.test(strip) && /TEMPO DEL TURNO/i.test(strip) && /seggi/.test(strip) && /Elezioni alla settimana/.test(strip), 'la barra di partenza mostra settimana, tempo, quote, seggi, prossimo evento');
@@ -73,6 +78,8 @@ try {
     ok(await evaluate(`!!document.querySelector('.mp-final .mp-chart-svg') && !!document.querySelector('.mp-final .mp-compare') && !!document.querySelector('.mp-final .mp-final-stats')`), 'risultato: grafico, confronto e statistiche');
     ok(/Momenti decisivi/.test(await text()) && /Risultato registrato/.test(await text()) && /non è più modificabile/.test(await text()), 'risultato: momenti decisivi e registrazione non modificabile');
     ok(await evaluate(`!!document.querySelector('.mp-final [data-mp-rematch]') && !!document.querySelector('.mp-final [data-mp-new]') && !!document.querySelector('.mp-final [data-mp-view="home"]')`), 'risultato: rivincita, nuova sfida e ritorno all’hub');
+    await measure('risultato-partiti', '.mp-final-sides');
+    for (const w of [390, 1280]) { await viewport(w, 900, w < 800); await pause(250); ok(await evaluate(`[...document.querySelectorAll('.mp-final-side')].every(side => { const mark = side.querySelector('.mp-mark').getBoundingClientRect(); const name = side.querySelector('strong').getBoundingClientRect(), leader = side.querySelector('small').getBoundingClientRect(); return mark.width <= 60 && Math.abs(mark.width - mark.height) < 2 && leader.top >= name.bottom - 1; })`), `fine partita a ${w} px: marchio quadrato e leader sotto il nome del partito`); }
     await measure('risultato'); await measure('risultato-grafico', '.mp-final .mp-chart'); await measure('risultato-confronto', '.mp-final .mp-compare'); await measure('risultato-azioni', '.mp-final [data-mp-rematch]');
     await click('[data-mp-rematch]'); await waitFor(() => text().then(t => /PASSAGGIO 3 DI 3/i.test(t))).catch(() => {});
     ok(await evaluate(`/PASSAGGIO 3 DI 3/i.test(document.querySelector('.mp-wizard-head')?.innerText ?? '') && document.querySelector('[data-mp-field="party.name"]') === null`) && /Patto Civico/.test(await evaluate(`document.querySelector('.mp-summary')?.innerText ?? ''`)), 'rivincita: si apre la creazione già compilata con lo stesso partito e le stesse regole');
@@ -106,7 +113,9 @@ try {
     await click(`[data-mp-open="${made.id}"]`); await pause(1200);
     const code = made.code;
     ok(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/.test(code), 'codice d’invito nel formato atteso'); await waitFor(() => text().then(t => /CODICE D’INVITO/.test(t)), 20000).catch(async e => { console.error('LOBBY:', JSON.stringify(made).slice(0, 300), (await text()).slice(0, 500), JSON.stringify(errors).slice(0, 400)); throw e; });
-    await measure('lobby'); await englishOnly('lobby');
+    await measure('lobby');
+    for (const w of [320, 390]) { await viewport(w, 900, true); await pause(250); ok(await evaluate(`[...document.querySelectorAll('.mp-face .sx-badge')].every(b => { if (b.scrollWidth > b.clientWidth + 1) return false; const r = document.createRange(); r.selectNodeContents(b); const lines = [...r.getClientRects()].length; return lines <= b.textContent.trim().split(/\\s+/).length; })`), `sala d’attesa a ${w} px: lo stato dei posti resta dentro la sua etichetta e va a capo solo tra le parole`); }
+    await englishOnly('lobby');
     const bad = await call('marco', 'POST', '/join', { code: 'AAAAA-AAAAA', player: {} }); ok(bad.error, 'un codice sbagliato è rifiutato');
     const joined = await call('marco', 'POST', '/join', { code, player: { party: { name: 'Lista Civica Padana', abbr: 'LCP', color: '#8a3b2e' }, leader: { firstName: 'Marco', lastName: 'Rossi', gender: 'uomo', avatar: null }, profile: 'comunicatore', priorities: ['economia', 'sicurezza', 'fisco'], staff: ['portavoce', 'tesoriere'], lean: 0.4 } });
     ok(joined.ok && joined.id, 'il secondo giocatore entra con il codice');

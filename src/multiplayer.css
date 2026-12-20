@@ -321,3 +321,29 @@ politicando-multiplayer{display:block}
 .mp-screen:has(.mp-topbar){grid-template-rows:1fr}
 .mp-screen-body:has(.mp-topbar){padding-top:0}
 .mp-wrap>.mp-topbar{margin:0;border-radius:0}
+/* P3: connection and synchronisation of a match in the top bar */
+.mp-sync { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; font-weight:600; line-height:1.2; }
+.mp-sync > span { display:inline-flex; align-items:center; gap:5px; min-height:28px; padding:0 9px; border-radius:4px; background:rgba(255,255,255,.08); color:inherit; white-space:nowrap; }
+.mp-sync-link i { width:8px; height:8px; border-radius:50%; background:#9aa39a; }
+.mp-sync-link.good i { background:#2f9462; } .mp-sync-link.warn i { background:#d8a43a; } .mp-sync-link.bad i { background:#cf4a3a; }
+.mp-sync-state.good { box-shadow:inset 0 0 0 1px rgba(47,148,98,.55); } .mp-sync-state.warn { box-shadow:inset 0 0 0 1px rgba(216,164,58,.55); }
+@media (max-width: 1180px) { .mp-sync-state, .mp-sync-due { display:none !important; } }
+@media (max-width: 520px) { .mp-sync-link { font-size:0; gap:0; padding:0 9px !important; } .mp-sync-link i { width:10px; height:10px; } }
+/* P3: the logo of a party of one's own, built like in the career */
+.mp-logo-pick { display:grid; grid-template-columns:96px minmax(0,1fr); gap:14px; align-items:start; margin:6px 0 10px; }
+.mp-logo-preview svg { width:96px; height:96px; display:block; }
+.mp-logo-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; min-width:0; }
+.mp-logo-fields .mp-note { grid-column:1/-1; }
+.mp-logo-inks { display:flex; flex-wrap:wrap; gap:6px; }
+.mp-logo-ink { width:28px; height:28px; border-radius:50%; border:2px solid rgba(255,255,255,.25); background:var(--ink); cursor:pointer; padding:0; }
+.mp-logo-ink.active { border-color:#f0cf85; box-shadow:0 0 0 2px rgba(240,207,133,.35); }
+.mp-mark.has-logo svg { width:100%; height:100%; display:block; }
+@media (max-width: 420px) { .mp-logo-pick { grid-template-columns:1fr; } .mp-logo-preview svg { width:72px; height:72px; } }
+/* P3: end screen of a match, the mark keeps its square and the leader goes under the party */
+.mp-final-side > .mp-mark { justify-self:start; width:52px; height:52px; }
+.mp-final-side strong, .mp-final-side small { display:block; }
+.mp-final-side > .sx-badge { justify-self:start; }
+.mp-mark.has-logo { border:0; background:transparent; border-radius:0; }
+/* P3: lobby, the state of each seat wraps inside its pill on narrow screens */
+.mp-face .sx-badge { height:auto; min-height:24px; padding:3px 9px; white-space:normal; line-height:1.2; overflow-wrap:normal; word-break:normal; justify-content:center; }
+@media (max-width:600px) { .mp-lobby-face { grid-template-columns:minmax(0,1fr) minmax(0,76px) minmax(0,1fr); } .mp-face .sx-badge { font-size:11px; padding:3px 7px; } }

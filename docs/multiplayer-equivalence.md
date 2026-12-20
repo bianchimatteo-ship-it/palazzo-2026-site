@@ -24,105 +24,107 @@ Attività della settimana: 100 nella carriera, 31 nel Multiplayer. La differenza
 
 ## Le 100 attività
 
-| Attività | Categoria | Nel Multiplayer | Motivo / equivalenza |
+Condivisa: 30 · Adattata: 1 · Non applicabile: 62 · Non ancora supportata: 7.
+
+| Attività | Categoria | Stato nel Multiplayer | Motivo / equivalenza |
 |---|---|---|---|
-| ascolto | Territorio | sì | costi, effetti, rischio e limite identici alla carriera |
-| associazioni | Territorio | sì | costi, effetti, rischio e limite identici alla carriera |
-| cittadini | Territorio | sì | costi, effetti, rischio e limite identici alla carriera |
-| progetto | Territorio | sì | costi, effetti, rischio e limite identici alla carriera |
-| sopralluogo | Territorio | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| riunione-giunta | Territorio | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| gestione-servizi | Territorio | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| controllo-delega | Territorio | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| coordina-progetti | Territorio | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| incontro-sindaci | Relazioni | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| verifica-strade-scuole | Territorio | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| tavolo-regionale | Relazioni | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| confronto-territori | Relazioni | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| associazioni-imprese | Relazioni | no | serve un incarico locale (il capo partito del Multiplayer non ne ha) |
-| ispezione-cantiere | Territorio | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| proposta-alternativa | Parlamento | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| negoziazione-locale | Relazioni | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| contestazione-pubblica | Media | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| social | Media | sì | costi, effetti, rischio e limite identici alla carriera |
-| intervista | Media | sì | costi, effetti, rischio e limite identici alla carriera |
-| talk | Media | sì | costi, effetti, rischio e limite identici alla carriera |
-| conferenza | Media | sì | costi, effetti, rischio e limite identici alla carriera |
-| riunione | Partito | sì | costi, effetti, rischio e limite identici alla carriera |
-| corrente | Partito | no | bersaglio «current» non presente nel duello |
-| leadership | Partito | sì | costi, effetti, rischio e limite identici alla carriera |
-| dissenso | Partito | no | è l’attività di un semplice iscritto in dissenso dal vertice: nel Multiplayer chi gioca guida il partito |
-| tesseramento | Partito | sì | costi, effetti, rischio e limite identici alla carriera |
-| sezione | Partito | sì | costi, effetti, rischio e limite identici alla carriera |
-| formazione | Partito | sì | costi, effetti, rischio e limite identici alla carriera |
-| contributo | Partito | sì | costi, effetti, rischio e limite identici alla carriera |
-| campagna-partito | Partito | sì | costi, effetti, rischio e limite identici alla carriera |
-| mediazione-correnti | Partito | sì | costi, effetti, rischio e limite identici alla carriera |
-| disciplina | Partito | sì | costi, effetti, rischio e limite identici alla carriera |
-| aula | Parlamento | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: group |
-| interrogazione | Parlamento | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: government |
-| diplomazia | Parlamento | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: groups |
-| incontro | Relazioni | sì | costi, effetti, rischio e limite identici alla carriera |
-| incontro-parlamentare | Relazioni | no | effetti non modellati dal duello: contacts |
-| mediazione | Relazioni | sì | costi, effetti, rischio e limite identici alla carriera |
-| raccolta | Risorse | sì | costi, effetti, rischio e limite identici alla carriera |
-| crowdfunding | Risorse | sì | costi, effetti, rischio e limite identici alla carriera |
-| volontariato | Territorio | sì | costi, effetti, rischio e limite identici alla carriera |
-| diretta-domande | Media | sì | costi, effetti, rischio e limite identici alla carriera |
-| visita-azienda | Territorio | sì | costi, effetti, rischio e limite identici alla carriera |
-| studio-bilancio | Risorse | no | serve un incarico locale (il capo partito del Multiplayer non ne ha) |
-| dossier | Risorse | sì | costi, effetti, rischio e limite identici alla carriera |
-| preparazione | Preparazione elettorale | sì | costi, effetti, rischio e limite identici alla carriera |
-| squadra | Preparazione elettorale | sì | costi, effetti, rischio e limite identici alla carriera |
-| tour-regione | Territorio | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: standing |
-| comizio-piazza | Territorio | sì | costi, effetti, rischio e limite identici alla carriera |
-| incontro-amministratori | Relazioni | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: standing |
-| selezione-candidati | Partito | no | effetti non modellati dal duello: standing |
-| vertice-maggioranza | Parlamento | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: groups, government, standing |
-| question-time | Parlamento | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: group, government |
-| audizione-commissione | Parlamento | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: group, standing, sector |
-| replica-polemica | Media | no | effetti non modellati dal duello: standing |
-| corso-politiche | Risorse | no | effetti non modellati dal duello: sector, standing |
-| consiglio-ministri | Parlamento | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: government, groups, standing, permanent |
-| cabina-regia-opere | Territorio | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing, sector, permanent |
-| tavolo-parti-sociali | Relazioni | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing, permanent |
-| conferenza-stampa-governo | Media | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer |
-| verifica-programma | Parlamento | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: groups, government, standing |
-| relazione-commissione-ue | Parlamento | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing, sector, permanent |
-| intergruppo-europeo | Relazioni | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing, groups, permanent |
-| bando-europeo-territorio | Territorio | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: permanent |
-| delegazione-bruxelles | Relazioni | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer |
-| commissione-consiliare | Parlamento | no | serve un incarico locale (consigliere) |
-| mozione-consiliare | Parlamento | no | serve un incarico locale (consigliere) |
-| controllo-servizi-comunali | Territorio | no | serve un incarico locale (assessore o sindaco) |
-| incontro-quartieri | Territorio | no | serve un incarico locale (assessore o sindaco) |
-| consultazione-popolazione | Territorio | no | serve un incarico locale (sindaco o assessore) |
-| seduta-consiglio-provinciale | Parlamento | no | serve un incarico provinciale |
-| seduta-consiglio-regionale | Parlamento | no | serve un incarico regionale |
-| riunione-gruppo | Parlamento | no | effetti non modellati dal duello: group |
-| gestione-ministero | Parlamento | no | serve un incarico di ministro |
-| incontro-dirigenti | Relazioni | no | serve un incarico di amministrazione (ministro o assessore) |
-| plenaria-europea | Parlamento | no | serve un incarico di europarlamentare |
-| organizza-impegni | Risorse | sì | costi, effetti, rischio e limite identici alla carriera |
-| udienza-sovrano | Relazioni | no | effetti non modellati dal duello: regime |
-| cerimonia-di-corte | Media | no | effetti non modellati dal duello: regime |
-| consiglio-della-corona | Parlamento | no | effetti non modellati dal duello: regime |
-| rapporto-apparato | Relazioni | no | effetti non modellati dal duello: regime |
-| comizio-di-regime | Media | no | effetti non modellati dal duello: regime |
-| tavolo-opposizione-tollerata | Relazioni | no | effetti non modellati dal duello: regime |
-| sondaggio-clima | Media | no | effetti non modellati dal duello: regime |
-| contatto-ufficiali | Relazioni | no | effetti non modellati dal duello: regime |
-| garanti-costituzione | Relazioni | no | effetti non modellati dal duello: regime |
-| appello-alla-piazza | Media | no | effetti non modellati dal duello: regime |
-| incontro-gruppi-consiliari | Relazioni | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| verifica-obiettivi-amministrativi | Territorio | no | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| incontro-rappresentanti-economici | Relazioni | no | serve un incarico locale (il capo partito del Multiplayer non ne ha) |
-| riunione-direttivo | Partito | sì | costi, effetti, rischio e limite identici alla carriera |
-| assegnazione-responsabilita | Partito | no | effetti non modellati dal duello: standing |
-| negoziazione-alleati | Relazioni | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing |
-| pianificazione-campagna | Partito | no | richiede una elezione in calendario (nel duello l’elezione è una sola, alla fine) |
-| incontro-vertici-parlamentari | Parlamento | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing |
-| consultazione-territoriale | Territorio | sì | costi, effetti, rischio e limite identici alla carriera |
-| cabina-di-crisi | Parlamento | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: government |
-| consultazioni-istituzionali | Relazioni | no | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing |
-| stato-maggiore-emergenza | Relazioni | no | effetti non modellati dal duello: regime |
+| ascolto | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| associazioni | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| cittadini | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| progetto | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| sopralluogo | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| riunione-giunta | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| gestione-servizi | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| controllo-delega | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| coordina-progetti | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| incontro-sindaci | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| verifica-strade-scuole | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| tavolo-regionale | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| confronto-territori | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| associazioni-imprese | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha) |
+| ispezione-cantiere | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| proposta-alternativa | Parlamento | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| negoziazione-locale | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| contestazione-pubblica | Media | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| social | Media | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| intervista | Media | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| talk | Media | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| conferenza | Media | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| riunione | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| corrente | Partito | Non ancora supportata | bersaglio «current» non presente nel duello |
+| leadership | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| dissenso | Partito | Non applicabile | è l’attività di un semplice iscritto in dissenso dal vertice: nel Multiplayer chi gioca guida il partito |
+| tesseramento | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| sezione | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| formazione | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| contributo | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| campagna-partito | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| mediazione-correnti | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| disciplina | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| aula | Parlamento | Non applicabile | serve un seggio in Parlamento (lavoro di gruppo e d’aula assente nel Multiplayer) |
+| interrogazione | Parlamento | Non applicabile | serve un seggio in Parlamento (lavoro di gruppo e d’aula assente nel Multiplayer) |
+| diplomazia | Parlamento | Non applicabile | serve un seggio in Parlamento (lavoro di gruppo e d’aula assente nel Multiplayer) |
+| incontro | Relazioni | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| incontro-parlamentare | Relazioni | Non ancora supportata | effetti non modellati dal duello: contacts |
+| mediazione | Relazioni | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| raccolta | Risorse | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| crowdfunding | Risorse | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| volontariato | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| diretta-domande | Media | Adattata | costi ed effetti identici; la condizione della carriera viaggia come soglia (notoriety 10) |
+| visita-azienda | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| studio-bilancio | Risorse | Non applicabile | serve un seggio in Parlamento (lavoro di gruppo e d’aula assente nel Multiplayer) |
+| dossier | Risorse | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| preparazione | Preparazione elettorale | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| squadra | Preparazione elettorale | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| tour-regione | Territorio | Non applicabile | serve un seggio in Parlamento (lavoro di gruppo e d’aula assente nel Multiplayer) |
+| comizio-piazza | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| incontro-amministratori | Relazioni | Non applicabile | serve un seggio in Parlamento (lavoro di gruppo e d’aula assente nel Multiplayer) |
+| selezione-candidati | Partito | Non ancora supportata | effetti non modellati dal duello: standing |
+| vertice-maggioranza | Parlamento | Non applicabile | serve un seggio in Parlamento (lavoro di gruppo e d’aula assente nel Multiplayer) |
+| question-time | Parlamento | Non applicabile | serve un seggio in Parlamento (lavoro di gruppo e d’aula assente nel Multiplayer) |
+| audizione-commissione | Parlamento | Non applicabile | serve un seggio in Parlamento (lavoro di gruppo e d’aula assente nel Multiplayer) |
+| replica-polemica | Media | Non ancora supportata | effetti non modellati dal duello: standing |
+| corso-politiche | Risorse | Non ancora supportata | effetti non modellati dal duello: sector, standing |
+| consiglio-ministri | Parlamento | Non applicabile | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: government, groups, standing, permanent |
+| cabina-regia-opere | Territorio | Non applicabile | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing, sector, permanent |
+| tavolo-parti-sociali | Relazioni | Non applicabile | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing, permanent |
+| conferenza-stampa-governo | Media | Non applicabile | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer |
+| verifica-programma | Parlamento | Non applicabile | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: groups, government, standing |
+| relazione-commissione-ue | Parlamento | Non applicabile | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing, sector, permanent |
+| intergruppo-europeo | Relazioni | Non applicabile | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing, groups, permanent |
+| bando-europeo-territorio | Territorio | Non applicabile | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: permanent |
+| delegazione-bruxelles | Relazioni | Non applicabile | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer |
+| commissione-consiliare | Parlamento | Non applicabile | serve un incarico locale (consigliere) |
+| mozione-consiliare | Parlamento | Non applicabile | serve un incarico locale (consigliere) |
+| controllo-servizi-comunali | Territorio | Non applicabile | serve un incarico locale (assessore o sindaco) |
+| incontro-quartieri | Territorio | Non applicabile | serve un incarico locale (assessore o sindaco) |
+| consultazione-popolazione | Territorio | Non applicabile | serve un incarico locale (sindaco o assessore) |
+| seduta-consiglio-provinciale | Parlamento | Non applicabile | serve un incarico provinciale |
+| seduta-consiglio-regionale | Parlamento | Non applicabile | serve un incarico regionale |
+| riunione-gruppo | Parlamento | Non applicabile | serve un seggio in Parlamento (lavoro di gruppo e d’aula assente nel Multiplayer) |
+| gestione-ministero | Parlamento | Non applicabile | serve un incarico di ministro |
+| incontro-dirigenti | Relazioni | Non applicabile | serve un incarico di amministrazione (ministro o assessore) |
+| plenaria-europea | Parlamento | Non applicabile | serve un incarico di europarlamentare |
+| organizza-impegni | Risorse | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| udienza-sovrano | Relazioni | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| cerimonia-di-corte | Media | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| consiglio-della-corona | Parlamento | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| rapporto-apparato | Relazioni | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| comizio-di-regime | Media | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| tavolo-opposizione-tollerata | Relazioni | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| sondaggio-clima | Media | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| contatto-ufficiali | Relazioni | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| garanti-costituzione | Relazioni | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| appello-alla-piazza | Media | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| incontro-gruppi-consiliari | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| verifica-obiettivi-amministrativi | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| incontro-rappresentanti-economici | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha) |
+| riunione-direttivo | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| assegnazione-responsabilita | Partito | Non ancora supportata | effetti non modellati dal duello: standing |
+| negoziazione-alleati | Relazioni | Non applicabile | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing |
+| pianificazione-campagna | Partito | Non ancora supportata | richiede una elezione in calendario (nel duello l’elezione è una sola, alla fine) |
+| incontro-vertici-parlamentari | Parlamento | Non applicabile | serve un seggio in Parlamento (lavoro di gruppo e d’aula assente nel Multiplayer) |
+| consultazione-territoriale | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| cabina-di-crisi | Parlamento | Non applicabile | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: government |
+| consultazioni-istituzionali | Relazioni | Non applicabile | serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer; effetti non modellati dal duello: standing |
+| stato-maggiore-emergenza | Relazioni | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |

@@ -6,7 +6,7 @@
 //   · private tournaments of 4, 8 or 16 friends on the same 1-against-1 engine, with a bracket whose every tie is a real match
 //   · the periodic sweep (expiry of lobbies that never started, of invitations and challenges, retention) and the erasure of an account (purgeMultiplayerUser)
 // Nothing here changes the rules of a duel: the engine of duel/ and the authority of the server stay as they are.
-import { forfeit, normalizeConfig, normalizePlayer, partyClash } from './duel/duel-engine.js';
+import { forfeit, normalizeConfig, normalizePlayer, partiesClash } from './duel/duel-engine.js';
 import { finishWithWinner as finishTracks } from './worker-mp-tracks.js';
 import { LIVE_LOBBY_MINUTES } from './duel/duel-rules.js';
 
@@ -496,7 +496,7 @@ export async function socialRoutes(ctx) {
       for (const candidate of candidates) {
         if (await isBlocked(db, account.id, candidate.user_id)) continue;
         const theirParty = parse(candidate.setup)?.party;
-        if (config.game !== 'corsa' && theirParty && partyClash(me.player.party.name, me.player.party.abbr, [{ name: theirParty.name, abbr: theirParty.abbr }])) continue;
+        if (config.game !== 'corsa' && theirParty && partiesClash(me.player.party, theirParty)) continue;
         const claimed = await db.prepare('UPDATE mp_queue SET matched_match_id = ? WHERE user_id = ? AND matched_match_id IS NULL').bind('pending', candidate.user_id).run();
         if (!claimed?.meta?.changes) continue;
         const matchId = randomHex(8), seed = randomHex(16);
@@ -657,7 +657,7 @@ async function joinTournament(ctx, t, body, viaInvite = false) {
   if (players.length >= t.size) fail(409, 'Il torneo è al completo.', { code: 'full' });
   for (const item of players) if (item.user_id && await isBlocked(db, account.id, item.user_id)) fail(403, BLOCKED_TEXT, { code: 'blocked' });
   const me = normalizePlayer(body.player, account.username); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
-  for (const item of players) { const theirs = parse(item.setup)?.party; if (theirs && partyClash(me.player.party.name, me.player.party.abbr, [{ name: theirs.name, abbr: theirs.abbr }])) fail(422, 'Un altro iscritto ha già un partito con questo nome o questa sigla: scegline uno diverso.', { code: 'party-clash' }); }
+  for (const item of players) { const theirs = parse(item.setup)?.party; if (theirs && partiesClash(me.player.party, theirs)) fail(422, 'Un altro iscritto ha già un partito con questo nome o questa sigla: scegline uno diverso.', { code: 'party-clash' }); }
   const slot = (players.reduce((max, item) => Math.max(max, item.slot), 0)) + 1;
   const inserted = await db.prepare("INSERT OR IGNORE INTO mp_tournament_players (tournament_id, slot, user_id, name, setup, status, joined_at) SELECT ?, ?, ?, ?, ?, 'in', ? WHERE (SELECT COUNT(*) FROM mp_tournament_players WHERE tournament_id = ?) < ?").bind(t.id, slot, account.id, account.username, JSON.stringify(me.player), at, t.id, t.size).run();
   if (!inserted?.meta?.changes) fail(409, 'Il torneo è al completo.', { code: 'full' });

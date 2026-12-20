@@ -550,6 +550,60 @@ Base: Fase 1 (`8a7af893`) e l'audit ZIP47 §4.1–4.10. I motori dei congressi n
 
 **i18n.** `check-i18n` PASS: 56.811 testi, 0 in italiano. 36 testi nuovi tradotti.
 
+**Regressione della Fase 2 in un worktree pulito (commit 3c982597).** 45 suite in due corsie: 44 PASS. 1 FAIL: `check-filter-inventory`, perché `docs/qa/filter-inventory.md` non era stato rigenerato dopo lo spostamento della guida in `guide-view.js`. È stato rigenerato e incluso nel checkpoint; dopo la correzione la suite è PASS.
+
+## 6r. Fase 3 dell'incarico unico (20/12/2026): Multiplayer alla pari con la carriera — PASS / FAIL / BLOCCATO / NON VERIFICATO
+
+**P3-MP-4 · ID del catalogo (difetto corretto).**
+- Prima la pagina scriveva `catalogParty.id`, ma l'ID non arrivava mai al server. Il server riconosceva solo i 7 partiti affermati del campo, quindi un partito reale scelto dal catalogo diventava un nome scritto a mano.
+- Un solo modulo d'identità, `src/data/mp-party-identity.js`, viene usato sia dalla ricerca nella pagina sia dal generatore `scripts/build-duel-party-catalog.mjs`.
+- Il generatore produce `duel/party-catalog.generated.js`: 79 voci, cioè 73 partiti e 6 movimenti, solo quelli reali, verificati, non duplicati e non nascosti. `--check` segnala quando il file si discosta dall'archivio.
+- La pagina invia `catalogId`. `normalizePlayer` accetta l'ID solo se è nel registro e ricostruisce nome, sigla, colore e orientamento dalla propria copia: un nome manomesso dal client viene ignorato. Conserva anche `catalogId`, la fonte (`registro-partiti`) e un'istantanea dei campi identificativi. Un ID sconosciuto viene rifiutato con un messaggio chiaro.
+- Una voce che è un partito affermato (PD, M5S, Futuro Nazionale) gioca come quel partito e lascia il campo degli altri.
+- Una voce con una sigla che si confonderebbe con un partito affermato riceve una sigla più lunga: Forza Nuova diventa «FoNu», per non confondersi con «FN» di Futuro Nazionale.
+- Nessun vantaggio: stessi valori di partenza di un partito personale (verificato su un campione e sui partiti affermati).
+- Recupero: il setup salvato in JSON si rilegge identico e la partita ricostruita coincide.
+- Difetto collaterale corretto: gli ingressi in partita, in coda e nei tornei confrontavano il partito con tutto il campo. Un partito affermato scelto da un giocatore veniva quindi rifiutato. Ora `partiesClash` confronta solo i due partiti, per ID, nome o sigla.
+- `check-mp-party-catalog` (nuovo): PASS, 557 verifiche.
+
+**Riuso degli editor della carriera.**
+- Avatar: già riusato (`avatar-editor-dialog`, `photo-avatar`).
+- Logo del partito: nuovo nel Multiplayer. Usa le stesse forme, gli stessi simboli e la stessa tavolozza del secondo colore della carriera (`party-logo.js`), con anteprima. Il server conserva solo gli identificativi che conosce (`cleanLogo`), nessun logo per i partiti del registro, nessun effetto sui numeri (verificato). Il logo compare nel marchio del partito, nella barra superiore e nella fine partita.
+- Procedura guidata e programma: NON VERIFICATO come riuso completo. Il Multiplayer mantiene la sua procedura a 3 passaggi e le 3 priorità; il programma completo della carriera non è portato.
+
+**Barra superiore della partita.** Stessa struttura della carriera: settimana e giorni, e in più:
+- connessione: Online / Offline / Servizio lento / Servizio in errore, letta dalle risposte reali del servizio (`mpLink` in `mp-client.js`);
+- stato della settimana: nessuna decisione / bozza / confermato;
+- scadenza del turno.
+
+Sotto 1180 px restano solo settimana, giorni e connessione; sotto 520 px la connessione è un punto colorato, con il testo per i lettori di schermo. Confronto visivo in `docs/qa/screenshots/confronto/barra-carriera-multiplayer-1280.png` (locale).
+
+**Schermate.**
+- Fine partita: il marchio era un ovale deformato a tutta larghezza e il nome del leader era attaccato al nome del partito. Corretto: marchio quadrato e leader sotto il nome, con verifica a 390 e 1280 px.
+- Sala d'attesa: lo stato del posto («Da confermare») usciva dalla sua etichetta a 390 px. Corretto: l'etichetta va a capo, con verifica a 320 e 390 px.
+- Amici, tornei (4/8/16 già supportati dal server), classifica e risultati: controllati automaticamente per lo scorrimento orizzontale a 320–1280 px (PASS). A occhio sono stati guardati solo gli screenshot a 390 px: nessun difetto nuovo. Le altre larghezze non sono state controllate a occhio (NON VERIFICATO).
+
+**Matrice delle attività carriera ↔ Multiplayer** (`docs/multiplayer-equivalence.md`, generata dai cataloghi). Ogni attività ha uno stato:
+- Condivisa 30;
+- Adattata 1: «diretta-domande», la soglia di notorietà viaggia come `minStats`;
+- Non applicabile 62: incarichi locali o istituzionali, seggio in Parlamento, regimi alternativi;
+- Non ancora supportata 7: effetti `standing`, `contacts`, `sector`, il bersaglio «corrente», la pianificazione di più elezioni.
+
+`--check` fallisce se un'attività resta senza stato.
+
+**Autorità del server e compatibilità V1.**
+- Il server resta l'unica fonte. I campi nuovi (`catalogId`, `source`, `snapshot`, `logo`) sono facoltativi.
+- Le partite e i setup già salvati senza questi campi si leggono come prima. Nessuna migrazione del database: i campi stanno nel JSON del setup.
+
+**Suite.**
+- `check:multiplayer` e `check:multiplayer-ui` sono ora in coda a `check:all`, una volta sola.
+- `check:multiplayer` include `build-duel-party-catalog --check` e `check-mp-party-catalog`.
+
+Esiti delle suite (albero di lavoro):
+- PASS: `check:multiplayer` (tutte le 15 suite, tra cui server 84, amici 56, motore 320, bilanciamento 200, coerenza 109, catalogo 557), `check-multiplayer-ui` (233, con screenshot), `check-multiplayer-friends-ui`, `check-multiplayer-v2-ui` (289), `check-i18n` (56.955 testi, 0 in italiano), `check-lazy-views`.
+- FAIL preesistente: `check-load`, 5.859.264 byte, come nella Fase 2 (nessuna crescita).
+- Una prima esecuzione di `check-multiplayer-ui` è scaduta in attesa della sala d'attesa, per il carico della macchina; la riesecuzione è PASS.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).

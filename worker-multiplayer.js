@@ -8,7 +8,7 @@
 //   · privacy: the plan of a player is kept in mp_turns and never returned to the other one; the true shares, the other party's resources and the seed (while the match is running) never leave the server.
 //   · rebuild: mp_events (the log) and mp_snapshots (the full state after every week) allow the whole match to be reconstructed and checked: scripts/check-multiplayer-server.mjs replays one.
 import {
-  CATALOG, SEATS, createDuel, partyClash, forfeit, normalizeConfig, normalizePlayer, objectiveStatus, optionsFor, other, prudentDecisions, proposeDeal, resolveWeek, respondDeal, revokeDeal, validateDecisions, viewFor, stableHash
+  CATALOG, SEATS, createDuel, partiesClash, forfeit, normalizeConfig, normalizePlayer, objectiveStatus, optionsFor, other, prudentDecisions, proposeDeal, resolveWeek, respondDeal, revokeDeal, validateDecisions, viewFor, stableHash
 } from './duel/duel-engine.js';
 import { HttpError, SOCIAL, QUICK_MESSAGES, QUICK_REACTIONS, REPORT_REASONS, SOCIAL_SCHEMA, socialRoutes, sweepMultiplayer, afterMatchFinished, hubCounters, presenceFor, isBlocked, assertNotBlocked, settingsOf } from './worker-mp-social.js';
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel/duel-ai.js';
@@ -276,7 +276,7 @@ export async function handleMultiplayer(request, env, url, { json, accountOf, en
 
 // the two parties of a duel must be told apart: same name or same mark as the opponent's is refused with a clear message
 function assertDistinctParty(players, mine) {
-  for (const item of players) { const theirs = parse(item.setup)?.party; if (theirs && partyClash(mine.party.name, mine.party.abbr, [{ name: theirs.name, abbr: theirs.abbr }])) fail(422, 'L’avversario ha già un partito con questo nome o questa sigla: scegline uno diverso.', { code: 'party-clash' }); }
+  for (const item of players) { const theirs = parse(item.setup)?.party; if (theirs && partiesClash(mine.party, theirs)) fail(422, 'L’avversario ha già un partito con questo nome o questa sigla: scegline uno diverso.', { code: 'party-clash' }); }
 }
 const ok = (body, status = 200) => ({ body: { ok: true, ...body }, status });
 export function publicRules() {

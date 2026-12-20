@@ -3,9 +3,15 @@
 // weekly limits) and the same seat-allocation method as election-engine.js (D'Hondt, with the majority bonus), checked against it by scripts/check-duel-engine.mjs.
 import { DUEL_CATALOG } from './catalog.generated.js';
 import { DUEL_BASELINE } from './baseline.generated.js';
+import { DUEL_PARTY_CATALOG, DUEL_PARTY_SOURCE } from './party-catalog.generated.js';
+import { LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS } from '../src/ui/party-logo.js';
 import {
   AI_LEVELS, ASYNC_HOURS, BASE_WEEKLY_INCOME, CONFIG_VERSION, CORSA, CORSA_DURATIONS, DEAL_LIMITS, FORMATS, GAMES, LIVE_SECONDS, LIVE_WEEKS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES } from './duel-rules.js';
 
+// the logo of a party of one's own, built with the shapes, symbols and second colours of the career (src/ui/party-logo.js, the same module): only a look, no effect on any number
+const cleanLogo = raw => raw && LOGO_SHAPES[raw.shape] && LOGO_SYMBOLS[raw.symbol] ? { shape: raw.shape, symbol: raw.symbol, secondary: LOGO_SECONDARY_PALETTE.includes(raw.secondary) ? raw.secondary : LOGO_SECONDARY_PALETTE[0] } : null;
+// the parties and movements of the archive that can be chosen (P3-MP-4), by id
+const PARTY_CATALOG = new Map(DUEL_PARTY_CATALOG.map(item => [item.id, item]));
 export const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 export const r1 = value => Math.round(value * 10) / 10;
 const r2 = value => Math.round(value * 100) / 100;
@@ -80,6 +86,13 @@ export const electionWeekOf = config => OBJECTIVES[config.objective].phase === '
 const cleanText = (value, max, fallback = '') => String(value ?? fallback).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 // A party of the player must not be confused with one of the established parties of the poll (same name, same mark: accents, case, punctuation and spaces do not count).
 const fold = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9+]/g, '');
+// Two parties of the same match told apart (the opponent, another entrant of a tournament, a queue candidate): the same id of the archive or of the field, the same name or the same mark.
+// Only the two parties are compared: an established party chosen by one player is not a clash with the field it leaves (partyClash would always find it there).
+export function partiesClash(mine, theirs) {
+  if (!mine || !theirs) return false;
+  if ((mine.catalogId && mine.catalogId === theirs.catalogId) || (mine.baselineId && mine.baselineId === theirs.baselineId)) return true;
+  return (fold(mine.name) && fold(mine.name) === fold(theirs.name)) || (fold(mine.abbr) && fold(mine.abbr) === fold(theirs.abbr));
+}
 export function partyClash(name, abbr, others = []) {
   for (const item of [...DUEL_BASELINE.parties, ...others]) {
     if (fold(name) && fold(name) === fold(item.name)) return { field: 'nome', party: item.name };
@@ -91,22 +104,27 @@ export function normalizePlayer(raw = {}, fallbackName = 'Giocatore') {
   const errors = [];
   // an ESTABLISHED party of the game can be chosen: its name, mark and colour are the real ones; its strength is NOT (every party of a match starts as a challenger with the same numbers, so that nobody
   // starts ahead because of the party he picked). The same party leaves the field of the established parties of that match.
-  const existing = DUEL_BASELINE.parties.find(item => item.id === raw.party?.baselineId) ?? null;
-  const name = existing ? existing.name : cleanText(raw.party?.name, 40);
+  // a party or movement of the archive (P3-MP-4) is accepted by its stable id only, and its identity is rebuilt from the server's own copy (duel/party-catalog.generated.js): a name
+  // typed by hand never passes for a registered party. Same numbers as any other party: choosing a real one gives no advantage. A record that IS an established party plays as it.
+  const catalogId = typeof raw.party?.catalogId === 'string' ? raw.party.catalogId : null;
+  const catalog = catalogId ? PARTY_CATALOG.get(catalogId) ?? null : null;
+  if (catalogId && !catalog) errors.push('Il partito scelto non è nel registro dei partiti del gioco: cercalo di nuovo nel catalogo o crea un partito tuo.');
+  const existing = DUEL_BASELINE.parties.find(item => item.id === (catalog?.baselineId ?? raw.party?.baselineId)) ?? null;
+  const name = catalog && !existing ? catalog.name : existing ? existing.name : cleanText(raw.party?.name, 40);
   if (name.length < 3) errors.push('Il nome del partito deve avere almeno 3 caratteri.');
-  const abbr = existing ? existing.abbr : cleanText(raw.party?.abbr, 6).toUpperCase().replace(/[^A-Z0-9+]/g, '') || name.slice(0, 3).toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const color = existing ? existing.color : /^#[0-9a-fA-F]{6}$/.test(raw.party?.color ?? '') ? raw.party.color : '#2e6b3a';
+  const abbr = catalog && !existing ? catalog.abbr : existing ? existing.abbr : cleanText(raw.party?.abbr, 6).toUpperCase().replace(/[^A-Z0-9+]/g, '') || name.slice(0, 3).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const color = catalog && !existing ? catalog.color : existing ? existing.color : /^#[0-9a-fA-F]{6}$/.test(raw.party?.color ?? '') ? raw.party.color : '#2e6b3a';
   const profile = PROFILES[raw.profile] ? raw.profile : 'organizzatore';
   const priorities = [...new Set((Array.isArray(raw.priorities) ? raw.priorities : []).filter(item => THEMES[item]))].slice(0, 3);
   if (priorities.length !== 3) errors.push('Il programma deve avere tre priorità diverse.');
-  const clash = existing ? null : partyClash(name, abbr);
+  const clash = existing || catalog ? null : partyClash(name, abbr);
   if (clash) errors.push(`${clash.field === 'nome' ? 'Il nome' : 'La sigla'} «${clash.field === 'nome' ? name : abbr}» è già di un partito del quadro politico (${clash.party}): scegline uno diverso, così nessuno li confonde.`);
   const staff = [...new Set((Array.isArray(raw.staff) ? raw.staff : []).filter(item => STAFF[item]))].slice(0, STAFF_FREE);
-  const lean = existing ? existing.lean : Math.max(-1, Math.min(1, Number(raw.lean) || 0));
+  const lean = existing ? existing.lean : catalog ? catalog.lean : Math.max(-1, Math.min(1, Number(raw.lean) || 0));
   const leader = { firstName: cleanText(raw.leader?.firstName, 24, fallbackName), lastName: cleanText(raw.leader?.lastName, 24), gender: ['uomo', 'donna'].includes(raw.leader?.gender) ? raw.leader.gender : 'donna', avatar: null };
   if (!leader.firstName) errors.push('Serve il nome del leader.');
   try { const text = JSON.stringify(raw.leader?.avatar ?? null); if (text.length <= 4000) leader.avatar = JSON.parse(text); } catch { /* no avatar */ }
-  return { ok: errors.length === 0, errors, player: { party: existing ? { name, abbr, color, baselineId: existing.id } : { name, abbr, color }, leader, profile, priorities, staff, lean } };
+  return { ok: errors.length === 0, errors, player: { party: { name, abbr, color, ...(!existing && !catalog && cleanLogo(raw.party?.logo) ? { logo: cleanLogo(raw.party.logo) } : {}), ...(existing ? { baselineId: existing.id } : {}), ...(catalog ? { catalogId: catalog.id, source: DUEL_PARTY_SOURCE, snapshot: { name: catalog.name, abbr: catalog.abbr, color: catalog.color, kind: catalog.kind, position: catalog.position } } : {}) }, leader, profile, priorities, staff, lean } };
 }
 
 function allocateSeats(total, weights) {
@@ -189,7 +207,7 @@ export function createDuel({ seed, config, players }) {
 function makeParty(world, seat, raw, scenario) {
   const rand = rngFor(world.seed, 'party', seat);
   const party = {
-    seat, kind: raw.kind ?? 'human', name: raw.party.name, abbr: raw.party.abbr, color: raw.party.color, baselineId: raw.party.baselineId ?? null, leader: raw.leader, profile: raw.profile, priorities: raw.priorities,
+    seat, kind: raw.kind ?? 'human', name: raw.party.name, abbr: raw.party.abbr, color: raw.party.color, baselineId: raw.party.baselineId ?? null, catalogId: raw.party.catalogId ?? null, logo: raw.party.logo ?? null, leader: raw.leader, profile: raw.profile, priorities: raw.priorities,
     lean: r2(raw.lean ?? 0), level: raw.level ?? null,
     stats: { consensus: 40, popularity: 40, notoriety: 35, reputation: 50, influence: 30, experience: 30 },
     res: { funds: scenario.funds, treasury: scenario.treasury, capital: 6, prep: 10 },
@@ -910,7 +928,7 @@ function settleDeals(world, week, report) {
 // ---------- the views ----------
 const publicParty = (world, seat) => {
   const p = world.parties[seat];
-  return { seat, kind: p.kind, name: p.name, abbr: p.abbr, color: p.color, leader: p.leader, profile: p.profile, priorities: p.priorities, stats: { reputation: r1(p.stats.reputation), notoriety: r1(p.stats.notoriety) }, org: { members: Math.round(p.org.members / 10) * 10, sections: p.org.sections }, staff: Object.fromEntries(Object.entries(p.staff).map(([role, person]) => [role, { name: person.name }])), slate: Object.fromEntries(Object.entries(p.slate).map(([tid, c]) => [tid, { name: c.name, type: c.type }])), level: p.level, lean: p.lean };
+  return { seat, kind: p.kind, name: p.name, abbr: p.abbr, color: p.color, logo: p.logo ?? null, leader: p.leader, profile: p.profile, priorities: p.priorities, stats: { reputation: r1(p.stats.reputation), notoriety: r1(p.stats.notoriety) }, org: { members: Math.round(p.org.members / 10) * 10, sections: p.org.sections }, staff: Object.fromEntries(Object.entries(p.staff).map(([role, person]) => [role, { name: person.name }])), slate: Object.fromEntries(Object.entries(p.slate).map(([tid, c]) => [tid, { name: c.name, type: c.type }])), level: p.level, lean: p.lean };
 };
 const privateParty = (world, seat) => { const p = world.parties[seat]; return { ...publicParty(world, seat), stats: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, r1(v)])), res: { funds: Math.round(p.res.funds), treasury: Math.round(p.res.treasury), capital: r1(p.res.capital), prep: r1(p.res.prep) }, org: { ...p.org, militants: r1(p.org.militants), members: Math.round(p.org.members) }, slate: p.slate, staff: p.staff, closeness: p.closeness, network: r1(p.network), uses: p.uses }; };
 // What a player may see: everything public (both parties, the published poll, the projection in seats, events, deals, chronicle) and ONLY their own private data. The other plan, the other resources and
