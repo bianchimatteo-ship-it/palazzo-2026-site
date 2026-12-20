@@ -99,4 +99,53 @@ const app = await read('src/ui/app.js'); assert.ok(/mrecPages: APPODEAL_MREC_PAG
   const kt = await read('plugins/appodeal-ads/android/src/main/java/it/matteobianchi/politicando/appodeal/AppodealAdsPlugin.kt');
   assert.ok(/fun preload\(call: PluginCall\)/.test(kt) && /mrecCaching/.test(kt) && /notifyListeners\("adLoaded"/.test(kt) && /no-fill/.test(kt)); ok('native: preload for banner and MREC, one MREC request in flight, adLoaded event');
   const appjs = await read('src/ui/app.js'); assert.ok(/adMob\.warmUp\(\{ auto: !entitlements\.isAdFree\(\) \}\)/.test(appjs)); ok('the app starts the early loading right after the consent, with Ad-Free respected'); }
+
+// ---- MREC lifecycle: nothing counts while the rectangle is not visible; late loads, timeouts, page changes, view removal ----
+{ const mk = (visible = { v: false }) => { const log = []; return { log, visible, open: async () => { log.push('open'); return { x: 10, y: 400, width: 300, height: 250, visible: visible.v }; }, rect: () => ({ x: 10, y: 400, width: 300, height: 250, visible: visible.v }), close: () => { log.push('close'); } }; };
+  // space below the fold: prepared and opened, but NOT shown, NOT counted, no pause
+  { const a = makeAdapter(), vis = { v: false }, slot = mk(vis), m = make(a, { storage: { getItem: () => null, setItem() {} } });
+    await m.syncMrec({ page: 'notizie', slot }); assert.equal(await m.syncMrec({ page: 'notizie', slot }), false);
+    assert.ok(a.calls.includes('prepare') && !a.calls.some(c => c[0] === 'show'), 'ready but out of view: not shown'); assert.equal(m.mrecState().state, 'ready'); assert.equal(m.mrecState().endedAt, 0, 'no pause started'); assert.equal(m.stats().mrecToday ?? 0, 0, 'not counted'); ok('MREC: prepared below the fold it is not shown, not counted, no pause');
+    tick(30_000); vis.v = true; assert.equal(await m.syncMrec({ page: 'notizie', slot }), true); assert.equal(a.calls.filter(c => c[0] === 'show').length, 1); assert.equal(m.stats().mrecToday, 1); ok('MREC: it is shown and counted the moment it is completely on screen');
+    // the clock counts only while visible
+    tick(100_000); vis.v = false; await m.syncMrec({ page: 'notizie', slot }); tick(400_000); await m.syncMrec({ page: 'notizie', slot }); assert.equal(m.mrecState().state, 'shown', 'scrolled out of view the clock stops (parked, not expired)');
+    vis.v = true; tick(10_000); await m.syncMrec({ page: 'notizie', slot }); assert.equal(m.mrecState().state, 'shown'); ok('MREC: scrolled out of view the viewing time does not run');
+    tick(25_000); assert.equal(await m.syncMrec({ page: 'notizie', slot }), false); assert.equal(m.mrecState().state, 'idle'); assert.ok(m.mrecState().endedAt > 0); ok('MREC: the stay ends after 120 s of VISIBLE time and the pause starts then');
+  }
+  // page left before the rectangle was ever visible: no count, no pause, request/space cleaned up
+  { const a = makeAdapter(), slot = mk({ v: false }), m = make(a, { storage: { getItem: () => null, setItem() {} } });
+    await m.syncMrec({ page: 'notizie', slot }); tick(500); assert.equal(await m.syncMrec({ page: 'archivio', slot }), false);
+    assert.ok(a.calls.includes('hide') && slot.log.includes('close')); assert.equal(m.mrecState().endedAt, 0); assert.equal(m.stats().mrecToday ?? 0, 0); ok('MREC: a page left before it was visible leaves no count and no pause');
+    tick(1000); await m.syncMrec({ page: 'archivio', slot }); assert.equal(a.calls.filter(c => c === 'prepare').length, 2, 'the next page can ask at once (no pause was started)'); ok('MREC: so the next reading page can ask at once');
+  }
+  // the native view disappears (refused by the SDK / activity recreated): the session ends
+  { const a = makeAdapter(), vis = { v: true }, slot = mk(vis), m = make(a); a.moveMrec = async rect => { a.calls.push(['move', rect]); return false; };
+    await m.syncMrec({ page: 'notizie', slot }); assert.equal(m.mrecState().state, 'shown'); tick(500); assert.equal(await m.syncMrec({ page: 'notizie', slot }), false); assert.equal(m.mrecState().state, 'idle'); assert.ok(slot.log.includes('close')); ok('MREC: a native view that is gone ends the session and closes the space');
+  }
+  // timeout then late load: no storm, then ready at once when the provider answers
+  { let ready = false; const a = makeAdapter(); a.prepareMrec = async () => { a.calls.push('prepare'); return ready; };
+    const vis = { v: true }, slot = mk(vis), m = make(a); await m.syncMrec({ page: 'notizie', slot }); assert.equal(slot.log.length, 0, 'no empty box while nothing loaded'); tick(5000); await m.syncMrec({ page: 'notizie', slot }); assert.equal(a.calls.filter(c => c === 'prepare').length, 1, 'no request storm'); 
+    ready = true; tick(31_000); assert.equal(await m.syncMrec({ page: 'notizie', slot }), true); ok('MREC: after a timeout the late ad is picked up at the next check, with no empty box before');
+  }
+  // an unanswered request (the bridge never replies) is counted as lost and does not block the page
+  { const counted = []; const a = makeAdapter(); a.noteMetric = (format, key) => counted.push([format, key]); a.prepareMrec = () => new Promise(() => {});
+    const m = createAdsManager({ adapter: a, storage: null, now: () => clock.t, mrecPages: [...cfg.APPODEAL_MREC_PAGES], mrecPolicy: { ...cfg.APPODEAL_MREC }, bannerOpTimeoutMs: 20 }); await m.syncMrec({ page: 'notizie', slot: mk({ v: true }) });
+    assert.deepEqual(counted, [['mrec', 'lost']]); ok('MREC: a request with no answer is counted as lost and the page is not blocked');
+  }
+}
+// ---- adapter: start-up retry with a pause, metrics ----
+{ const { createAppodealAdapter } = await mod('src/data/repositories/appodeal-adapter.js'); const real = Date.now;
+  let consentAnswer = { canRequestAds: false, status: 'UNKNOWN' }, initCalls = 0, consentCalls = 0; const plugin = { requestConsent: async () => { consentCalls++; return consentAnswer; }, initialize: async () => { initCalls++; return { ok: true }; }, showBanner: async () => ({ shown: false, code: 'no-fill' }), prepareMrec: async () => ({ ready: true }), showMrec: async () => ({ shown: true }), moveMrec: async () => ({ gone: true }), addListener() {}, diagnostic: async () => {} };
+  const ads = createAppodealAdapter({ plugin, config: cfg.resolveAppodeal(null, 'test', 'android') });
+  let fakeNow = real(); Date.now = () => fakeNow;
+  try {
+    assert.equal((await ads.start()).ok, false); assert.equal(consentCalls, 1); assert.equal((await ads.start()).ok, false); assert.equal(consentCalls, 1, 'no retry before the pause'); ok('adapter: a failed start is not repeated before the pause');
+    consentAnswer = { canRequestAds: true, status: 'OBTAINED' }; fakeNow += 31_000; assert.equal((await ads.start()).ok, true); assert.equal(consentCalls, 2); assert.equal(initCalls, 1); ok('adapter: a transient failure (consent information not fetched) is retried after 30 s and the ads come back');
+    fakeNow += 10 * 60_000; await ads.start(); assert.equal(consentCalls, 2, 'a success is kept'); ok('adapter: a success is kept for the session');
+    const refused = createAppodealAdapter({ plugin: { ...plugin, requestConsent: async () => { consentCalls++; return { canRequestAds: false, status: 'REQUIRED' }; } }, config: cfg.resolveAppodeal(null, 'test', 'android') }); const before = consentCalls;
+    await refused.start(); fakeNow += 3_600_000; await refused.start(); assert.equal(consentCalls, before + 1, 'a refusal of the player is never asked again by itself'); ok('adapter: a refusal of the player (consent required, not given) is never retried by itself');
+    assert.equal(await ads.showBanner(), false); assert.equal(await ads.prepareMrec(), true); assert.equal(await ads.showMrec({ x: 1, y: 1 }), true); assert.equal(await ads.moveMrec({}), false, 'gone view is reported');
+    const today = ads.metrics().today; assert.equal(today.banner.asked, 1); assert.equal(today.banner.noFill, 1); assert.equal(today.banner.fillRate, 0); assert.equal(today.mrec.asked, 1); assert.equal(today.mrec.shown, 1); ok('adapter: local counters (asked, no-fill, shown) and the fill rate of the day, nothing sent anywhere');
+  } finally { Date.now = real; }
+}
 console.log(`ads mrec: ${n} checks passed`); process.exit(0);   // (the manager keeps its own timers: the process would wait for them)

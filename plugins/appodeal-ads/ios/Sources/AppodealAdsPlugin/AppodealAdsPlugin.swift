@@ -26,6 +26,7 @@ public class AppodealAdsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "showAd", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showBanner", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "hideBanner", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "preload", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "prepareMrec", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showMrec", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "moveMrec", returnType: CAPPluginReturnPromise),
@@ -388,7 +389,12 @@ public class AppodealAdsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     fileprivate func mrecEvent(loaded: Bool, failed: Bool = false) {
         onMain {
-            if loaded { self.mrecLoaded = true; self.finishMrecWait(true) }
+            if loaded {
+                let late = self.mrecCall == nil
+                self.mrecLoaded = true; self.finishMrecWait(true)
+                // an ad that arrives after the timeout: the game is told and asks again at once (same event as Android), the view stays where it is, nearly clear, until the page asks for it or leaves
+                if late { self.notifyListeners("adLoaded", data: ["format": "mrec"]) }
+            }
             else if failed { self.mrecLoaded = false; self.finishMrecWait(false, code: "no-fill") }
         }
     }
@@ -401,11 +407,42 @@ public class AppodealAdsPlugin: CAPPlugin, CAPBridgedPlugin {
         return web.convert(local, to: root.view)
     }
 
+    /// Early loading (parity with Android): the MREC is asked right after consent and start-up, so the first reading page already finds it. One request at a time; answers at once. The banner is loaded by its own
+    /// show (the iOS banner view loads only while it is on screen), so for it nothing is requested here.
+    @objc func preload(_ call: CAPPluginCall) {
+        onMain {
+            guard self.sdkReady else { call.resolve(["requested": false, "loaded": false, "code": "not-initialized"]); return }
+            guard (call.getString("format") ?? "") == "mrec" else { call.resolve(["requested": false, "loaded": false, "code": "unsupported"]); return }
+            if self.mrecLoaded, self.mrecView != nil { call.resolve(["requested": false, "loaded": true]); return }
+            if self.mrecView != nil { call.resolve(["requested": false, "loaded": false]); return }
+            guard let root = self.bridge?.viewController, let view = AppodealMRECView() else { call.resolve(["requested": false, "loaded": false, "code": "no-view"]); return }
+            view.delegate = self
+            view.rootViewController = root
+            view.alpha = 0.01
+            view.isUserInteractionEnabled = false
+            view.frame = CGRect(x: 0, y: root.view.bounds.height - 250 - 40, width: 300, height: 250)
+            root.view.addSubview(view)
+            self.mrecView = view
+            self.mrecLoaded = false
+            self.log("mrec: preload")
+            view.loadAd()
+            call.resolve(["requested": true, "loaded": false])
+        }
+    }
+
     @objc func prepareMrec(_ call: CAPPluginCall) {
         onMain {
             guard self.sdkReady, let root = self.bridge?.viewController else { call.resolve(["ready": false, "code": self.sdkReady ? "no-controller" : "not-initialized"]); return }
             if self.mrecLoaded, self.mrecView != nil { call.resolve(["ready": true]); return }
             if self.mrecCall != nil { call.resolve(["ready": false, "code": "loading"]); return }
+            // a request of an earlier try is still open (the answer came after the timeout): it is waited for again, never restarted
+            if self.mrecView != nil, !self.mrecLoaded {
+                self.mrecCall = call
+                let again = DispatchWorkItem { [weak self] in self?.log("mrec: still nothing loaded"); self?.finishMrecWait(false, code: "timeout") }
+                self.mrecWait = again
+                DispatchQueue.main.asyncAfter(deadline: .now() + K.bannerWait, execute: again)
+                return
+            }
             self.teardownMrec()
             guard let view = AppodealMRECView() else { call.resolve(["ready": false, "code": "no-view"]); return }
             view.delegate = self
@@ -417,7 +454,7 @@ public class AppodealAdsPlugin: CAPPlugin, CAPBridgedPlugin {
             self.mrecView = view
             self.mrecLoaded = false
             self.mrecCall = call
-            let work = DispatchWorkItem { [weak self] in self?.log("mrec: nothing loaded in time"); self?.finishMrecWait(false, code: "timeout"); self?.teardownMrec() }
+            let work = DispatchWorkItem { [weak self] in self?.log("mrec: nothing loaded in time (the request stays open)"); self?.finishMrecWait(false, code: "timeout") }
             self.mrecWait = work
             DispatchQueue.main.asyncAfter(deadline: .now() + K.bannerWait, execute: work)
             self.log("mrec: loadAd")
@@ -439,7 +476,7 @@ public class AppodealAdsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func moveMrec(_ call: CAPPluginCall) {
         onMain {
-            guard let root = self.bridge?.viewController, let view = self.mrecView, self.mrecLoaded else { call.resolve(); return }
+            guard let root = self.bridge?.viewController, let view = self.mrecView, self.mrecLoaded else { call.resolve(["gone": true]); return }
             view.frame = self.mrecFrame(call, root: root)
             let visible = call.getBool("visible") ?? true
             view.alpha = visible ? 1 : 0

@@ -4344,7 +4344,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // session length (APPODEAL_BANNER_MAX_SESSION_MS) even on a static page where nothing else would ever re-render.
   if (adsApp) globalThis.setInterval?.(syncBanner, 5000);
   // Back from the background (the timers of a hidden page can be late or frozen): the maximum length and the cooldown are re-checked at once, not at the next tick.
-  if (adsApp) { globalThis.document?.addEventListener?.('visibilitychange', () => { if (!globalThis.document.hidden) syncBanner(); }); globalThis.addEventListener?.('pageshow', syncBanner); globalThis.addEventListener?.('focus', syncBanner); }
+  if (adsApp) { globalThis.document?.addEventListener?.('visibilitychange', () => { if (globalThis.document.hidden) adMob.traceMetrics?.(); else syncBanner(); }); globalThis.addEventListener?.('pageshow', syncBanner); globalThis.addEventListener?.('focus', syncBanner); }
   // Early loading: as soon as the consent is done and the SDK is up, banner, MREC, interstitial and rewarded are asked — not at the first page that wants one. What is shown, where and how often does not change.
   if (adsApp) { adMob.warmUp({ auto: !entitlements.isAdFree() }).then(() => syncBanner()).catch(() => {}); adMob.onAdLoaded(() => syncBanner()); }
   // The recovery history is written after the paint, not inside the click that closes a week; whatever is still waiting is written when the page is hidden or closed.

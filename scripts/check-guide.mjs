@@ -66,7 +66,9 @@ const pairs = (await import('../src/data/release-pairs.js')).ALL_PAIRS;
 const round = (await import('../src/data/i18n/en-ui-round.js')).PHRASES;   // the phrase book of the round of 3/12/2026 (powers, commitments, the two pages of Territori)
 const guideBook = (await import('../src/data/i18n/en-ui-guide.js')).PHRASES;   // the 14 chapters and the entries added with them (Fase 2.9)
 const known = new Set([...(Array.isArray(pairs) ? pairs : []), ...round, ...guideBook].map(pair => pair[0]));
-if (known.size) for (const item of GUIDE_FUNCTIONS) for (const part of [...PARTS, 'title']) assert.ok(known.has(item[part]), `${item.id}/${part}: frase inglese presente.`);
+// the translator looks a phrase up with its numbers abstracted to «#» (src/core/i18n.js): a pair written with «#» covers every number
+const abstracted = text => String(text).replace(/\d+(?:[.,]\d+)*/g, '#');
+if (known.size) for (const item of GUIDE_FUNCTIONS) for (const part of [...PARTS, 'title']) assert.ok(known.has(item[part]) || known.has(abstracted(item[part])), `${item.id}/${part}: frase inglese presente.`);
 
 // ---------- 2b. the 14 chapters (Fase 2.9) ----------
 {
@@ -90,7 +92,7 @@ if (known.size) for (const item of GUIDE_FUNCTIONS) for (const part of [...PARTS
   const manualSrc = readFileSync(new URL('../src/data/guide-manual.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/ui/guide-view.js', import.meta.url), 'utf8');
   assert.ok(/renderChapters/.test(manualSrc) && /renderGuideView/.test(menuSrc) && /data-guide-chapters/.test(manualSrc) && /data-guide-chapter="/.test(manualSrc), 'La guida disegna l’indice dei capitoli e le sezioni (con il manuale, caricato su richiesta).');
   const tutorial = await import('../src/ui/tutorial.js');
-  assert.equal(tutorial.TUTORIAL_STEPS.length, 13, 'Il tutorial resta di 13 passi.');
+  assert.equal(tutorial.TUTORIAL_STEPS.length, 22, 'Il tutorial è di 22 passi (ZIP49: percorso completo).');
 }
 
 // ---------- 3. the page ----------

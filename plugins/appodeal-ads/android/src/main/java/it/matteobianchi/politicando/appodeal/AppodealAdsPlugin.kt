@@ -400,7 +400,7 @@ class AppodealAdsPlugin : Plugin() {
     fun moveMrec(call: PluginCall) {
         val a = activityOrNull()
         val view = mrecView
-        if (a == null || view == null) { call.resolve(); return }
+        if (a == null || view == null) { call.resolve(obj("gone" to true)); return }   // the view is gone (refused by the SDK, Activity recreated): the game ends the session
         try {
             a.runOnUiThread {
                 try {

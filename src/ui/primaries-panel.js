@@ -4,6 +4,7 @@
 import { PRIMARIES_RULES } from '../core/primaries-engine.js?v=20261219-5';
 import { primariesActionBlock, primariesPhase } from '../core/primaries-view.js?v=20261219-5';
 import { esc } from './charts.js?v=20261219-5';
+import { playerPortrait } from './avatar-svg.js?v=20261219-5';
 
 const FACTORS = [['consensus', 'Consenso interno'], ['preparation', 'Preparazione'], ['quality', 'Qualità'], ['activity', 'Attività recenti'], ['relations', 'Rapporti con le aree']];
 // Stessi pesi del motore (strengthOf): la forza mostrata è quella che entra nel voto, senza lo scarto di giornata.
@@ -27,12 +28,12 @@ function timeline(primaries, week) {
   return `<ol class="pr-timeline" data-primaries-timeline aria-label="Fasi delle primarie">${steps.map(step => `<li class="${step.done ? 'is-done' : ''} ${step.current ? 'is-current' : ''}" data-step="${step.id}"${step.current ? ' aria-current="step"' : ''}><span class="pr-dot" aria-hidden="true"></span><strong>${esc(step.label)}</strong><small>${esc(step.when)}</small></li>`).join('')}</ol>`;
 }
 
-function candidateCard(candidate, { winnerId = null, required = 0 } = {}) {
+function candidateCard(candidate, { winnerId = null, required = 0, player = null } = {}) {
   const sig = candidate.signatures;
   const bars = FACTORS.map(([key, label]) => { const value = Math.round(candidate.factors?.[key] ?? 0); return `<li><span>${esc(label)}</span><span class="pr-bar" role="img" aria-label="${esc(label)}: ${value} su 100"><i style="width:${Math.max(2, Math.min(100, value))}%"></i></span><b>${value}</b></li>`; }).join('');
   const chips = [candidate.isPlayer ? '<span class="al-chip al-tone-warn">Tu</span>' : '<span class="al-chip">Simulato</span>', winnerId === candidate.id ? '<span class="al-chip al-tone-good">Vincitore</span>' : ''].join('');
   return `<article class="pr-card ${candidate.isPlayer ? 'is-player' : ''} ${winnerId === candidate.id ? 'is-winner' : ''}" data-primaries-candidate="${esc(candidate.id)}">
-    <header><span class="pr-crest" aria-hidden="true">${esc(initials(candidate.isPlayer ? candidate.label : candidate.name))}</span><div><strong>${esc(candidate.isPlayer ? 'Tu' : candidate.name)}</strong><small>${esc(candidate.label)}</small></div><span class="pr-chips">${chips}</span></header>
+    <header><span class="pr-crest ${candidate.isPlayer && player ? 'has-portrait' : ''}" aria-hidden="true">${candidate.isPlayer && player ? playerPortrait(player, { size: 44 }) : esc(initials(candidate.isPlayer ? candidate.label : candidate.name))}</span><div><strong>${esc(candidate.isPlayer ? 'Tu' : candidate.name)}</strong><small>${esc(candidate.label)}</small></div><span class="pr-chips">${chips}</span></header>
     <div class="pr-strength"><span>Forza nel voto</span><strong>${strength(candidate)}<small>/100</small></strong></div>
     <ul class="pr-factors">${bars}</ul>
     <p class="pr-profile"><span>Punti di forza: <b>${esc(candidate.profile?.strengths?.join(', ') ?? '—')}</b></span><span>Debolezza: <b>${esc(candidate.profile?.weaknesses?.join(', ') ?? '—')}</b></span></p>
@@ -67,6 +68,7 @@ export function primariesPanel(state, primaries) {
   const week = state.game.week.index;
   const phase = primariesPhase(primaries, week);
   const mine = primaries.candidates.find(item => item.isPlayer);
+  const player = state.dataset?.politicians?.find?.(item => item.id === state.career?.playerId) ?? null;
   const e = primaries.eligible ?? {};
   const left = Math.max(0, primaries.voteWeek - week);
   const spent = primaries.spent ?? (primaries.actions ?? []).reduce((sum, entry) => ({ funds: sum.funds + (PRIMARIES_RULES.actions[entry.kind]?.cost.funds ?? 0), politicalCapital: sum.politicalCapital + (PRIMARIES_RULES.actions[entry.kind]?.cost.politicalCapital ?? 0) }), { funds: 0, politicalCapital: 0 });
@@ -86,7 +88,7 @@ export function primariesPanel(state, primaries) {
     ${timeline(primaries, week)}
     ${kpis}
     <p class="pr-rules">Per correre: ${esc(primaries.rules?.eligibility ?? '')} Per vincere: più del ${PRIMARIES_RULES.runoffThreshold}% dei voti validi, altrimenti ballottaggio tra i primi due. Raccolta dei sostegni simulata ma tracciata (il gioco non ha un registro nominativo degli iscritti).</p>
-    <div class="pr-grid" data-primaries-candidates>${primaries.candidates.map(candidate => candidateCard(candidate, { winnerId: primaries.result?.winnerId ?? null, required: e.signatures })).join('')}</div>
+    <div class="pr-grid" data-primaries-candidates>${primaries.candidates.map(candidate => candidateCard(candidate, { winnerId: primaries.result?.winnerId ?? null, required: e.signatures, player })).join('')}</div>
     ${excluded}
     ${body}
     ${log}

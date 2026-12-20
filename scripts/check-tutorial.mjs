@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 const _build = (await readFile(new URL('../index.html', import.meta.url), 'utf8')).match(/main\.js\?v=([^"']+)/)?.[1];
 const { TUTORIAL_STEPS, TUTORIAL_TASKS } = await import(`../src/ui/tutorial.js?v=${_build}`);
 const N = TUTORIAL_STEPS.length;
-const SHOTS = process.env.TUTORIAL_SHOTS; // optional: a folder where the before/after screenshots are written // the steps of the tutorial (13: the weekly activities and the votes in the Chamber have their own)
+const SHOTS = process.env.TUTORIAL_SHOTS; // optional: a folder where the before/after screenshots are written // the steps of the tutorial (22: the weekly activities and the votes in the Chamber have their own)
 const problems = [];
 const check = (condition, message) => { if (!condition) problems.push(message); };
 
@@ -161,4 +161,4 @@ await withBrowser(async browser => {
   if (errors.length) problems.push(`Errori JavaScript: ${errors.slice(0, 3).join(' | ')}`);
 });
 if (problems.length) { console.error(`Tutorial: ${problems.length} problemi.\n${[...new Set(problems)].slice(0, 40).join('\n')}`); process.exit(1); }
-console.log('Tutorial verificato in Chrome: facoltativo, avviabile da «Come giocare», tredici passi sulle pagine vere con Avanti/Indietro/Salta/Chiudi e progresso, ripresa dopo la chiusura e il ricaricamento, rifacibile, ricerca nella guida, nessun effetto sulla carriera, scheda dentro lo schermo a 375 px.');
+console.log('Tutorial verificato in Chrome: facoltativo, avviabile da «Come giocare», ventidue passi sulle pagine vere con Avanti/Indietro/Salta/Chiudi e progresso, ripresa dopo la chiusura e il ricaricamento, rifacibile, ricerca nella guida, nessun effetto sulla carriera, scheda dentro lo schermo a 375 px.');

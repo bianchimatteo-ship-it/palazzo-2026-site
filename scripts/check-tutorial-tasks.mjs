@@ -9,8 +9,8 @@ const _build = (await readFile(new URL('../index.html', import.meta.url), 'utf8'
 const { TUTORIAL_STEPS, TUTORIAL_TASKS, tutorialTaskDone } = await import(`../src/ui/tutorial.js?v=${_build}`);
 
 // pure rules: a practice is never done by default, and each one needs an action beyond the page the tutorial opens by itself
-const PAGES = ['panoramica', 'carriera', 'calendario', 'finanze', 'partito', 'elezioni', 'sondaggi', 'parlamento', 'governo', 'notizie', 'impostazioni'];
-check(TUTORIAL_STEPS.length === 13, `Tredici passi (${TUTORIAL_STEPS.length}).`);
+const PAGES = ['panoramica', 'carriera', 'calendario', 'finanze', 'partito', 'elezioni', 'sondaggi', 'parlamento', 'governo', 'notizie', 'impostazioni', 'territori', 'leggi', 'diplomazia', 'ricompense', 'multiplayer', 'paese', 'profilo'];
+check(TUTORIAL_STEPS.length === 22, `Ventidue passi (${TUTORIAL_STEPS.length}).`);
 check(new Set(TUTORIAL_STEPS.map(step => step.id)).size === TUTORIAL_STEPS.length, 'Nessun passo ripetuto.');
 check(new Set(TUTORIAL_STEPS.map(step => step.title)).size === TUTORIAL_STEPS.length, 'Nessun titolo ripetuto.');
 for (const step of TUTORIAL_STEPS) {
@@ -76,4 +76,4 @@ await withBrowser(async browser => {
   if (errors.length) problems.push(`Errori JavaScript: ${errors.slice(0, 3).join(' | ')}`);
 });
 if (problems.length) { console.error(`Tutorial pratico: ${problems.length} problemi.\n${[...new Set(problems)].slice(0, 30).join('\n')}`); process.exit(1); }
-console.log('Tutorial pratico verificato: tredici passi, ognuno con la sua prova sulla pagina vera (Home, Agenda, Finanze, Partito, Elezioni, Sondaggi, Istituzioni→Governo, Notizie, Impostazioni), pagina del passo e della prova coerenti, controllo evidenziato, verifica dallo stato reale, risultato spiegato, nessun costo; percorsi nella guida.');
+console.log('Tutorial pratico verificato: ventidue passi, ognuno con la sua prova sulla pagina vera (Home, Agenda, Finanze, Partito, Elezioni, Sondaggi, Istituzioni→Governo, Notizie, Impostazioni), pagina del passo e della prova coerenti, controllo evidenziato, verifica dallo stato reale, risultato spiegato, nessun costo; percorsi nella guida.');
