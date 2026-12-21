@@ -9,7 +9,7 @@ import { glyph } from './visuals.js?v=20261219-5';
 import { avatarSvg } from './avatar-svg.js?v=20261219-5';
 import { identityMark, identityVars } from './party-identity.js?v=20261219-5';
 import { CAREER_LEVELS } from '../data/regions.js?v=20261219-5';
-import { esc, signed } from './charts.js?v=20261219-5';
+import { esc, signed } from './chart-base.js?v=20261219-5';
 import { renderWeeklyPaper } from './lazy-views.js?v=20261219-5';
 import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261219-5';
 

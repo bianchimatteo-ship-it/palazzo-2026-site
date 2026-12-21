@@ -52,3 +52,12 @@ for (let week = 11; week <= 70; week++) {
   if (life.pending) life = decidePersonal(life, PERSONAL_EVENTS.find(item => item.id === life.pending.id).choices[0].id, { week, date: '2027-01-01' }).personal;
 }
 console.log(`Vita personale approfondita: ${PERSONAL_ACTIONS.length} azioni (${done} eseguite su 12 vite), ${PERSONAL_EVENTS.length} eventi (${choices} scelte provate, ${laters} conseguenze ritardate), 60 settimane sotto pressione senza valori fuori scala.`);
+// The bonds over the years (scripts/simulate-personal-bonds.mjs): who is never seen becomes «Distante» slowly, not in a season; who is cared for does not, friends included (their evenings left no trace: the gain was lost
+// the week after); the fractions of the week are kept.
+{
+  const { simulate } = await import('./simulate-personal-bonds.mjs');
+  const alone = simulate('mai nessuno', { lives: 12 }), care = simulate('famiglia e amici ogni due settimane', { lives: 12 });
+  for (const role of ['partner', 'genitore', 'figlio', 'amico']) assert.ok(alone[role].median === null || alone[role].median >= 39, `${role}: senza mai vedersi si diventa «Distante» in mesi, non in settimane (${alone[role].median}ª).`);
+  assert.ok(care.amico.bond[104] >= 55 && care.genitore.bond[104] >= 55 && care.partner.bond[104] >= 55, `Chi viene curato resta vicino (amici ${care.amico.bond[104]}).`);
+  console.log(`Legami nel tempo: da soli «Distante» dalla ${alone.genitore.median}ª settimana (metà dei casi); amici curati a ${care.amico.bond[104]} dopo due anni.`);
+}

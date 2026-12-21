@@ -139,7 +139,7 @@ try {
     await waitFor(() => evaluate(`!!document.querySelector('.top-band [data-mp-countdown]')`), 10000).catch(() => {});
     ok(await evaluate(`!!document.querySelector('.top-band [data-mp-countdown]')`), 'live: orologio del turno visibile');
     ok(!/Chiedi una proroga/.test(await text()), 'live: nessuna proroga');
-    ok(/Governo/.test(await text()) && !/Scadenza della partita \(decisa/.test(await text()), 'live: Corsa al Governo con orologio e non con scadenza reale');
+    ok(/Governo/.test(await text()) && !/Scadenza della partita \(decisa/.test(await text()), `live: Corsa al Governo con orologio e non con scadenza reale · ${(await text()).slice(0, 500).replace(/\s+/g, ' ')}`);
     await measure('v2-live'); await english('live');
     await call('marco', 'POST', `/matches/${lm.id}/abandon`, {});
 

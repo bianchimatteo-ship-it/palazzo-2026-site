@@ -4,7 +4,7 @@
 import { avatarOf } from '../core/avatar.js?v=20261219-5';
 import { avatarSvg } from './avatar-svg.js?v=20261219-5';
 import { donut, radar, stackedBar } from './chart-kit.js?v=20261219-5';
-import { POSITIONS, listStrength } from '../core/people-engine.js?v=20261219-5';
+import { POSITIONS, listStrength, moveOnList, rememberListMove } from '../core/people-engine.js?v=20261219-5';
 import { badge, card, empty, esc, num, sectionHero, sectionTabs, signed } from './sections-kit.js?v=20261219-5';
 import { emblem, glyph } from './visuals.js?v=20261219-5';
 
@@ -64,8 +64,9 @@ function postCard(position) {
 }
 function postsPanel(appointments) {
   if (!appointments?.positions?.length) return empty('Gli incarichi si aprono quando hai un partito.');
-  const log = (appointments.log ?? []).slice(0, 6).map(item => `<li><b>Settimana ${item.week}</b><span>${item.personId ? `${esc(item.name)} → ${esc(POST[item.positionId]?.label ?? item.positionId)}` : `${esc(POST[item.positionId]?.label ?? item.positionId)}: lasciato vacante`}</span><small>${item.effects?.length ? item.effects.map(esc).join(' · ') : 'nessun effetto immediato'}</small></li>`).join('');
-  return `<div class="pp-positions"><p class="ro-lead">La compatibilità pesa le competenze che servono all’incarico, il rapporto con te, lealtà, affidabilità e ambizioni. Prima di confermare leggi costo ed effetti; la competenza di chi è nominato cresce con il lavoro, fino al suo potenziale.</p><div class="pp-slots ro-posts">${appointments.positions.map(postCard).join('')}</div>${log ? card({ kicker: 'DOPO LE NOMINE', title: 'Che cosa è cambiato', body: `<ul class="ro-log">${log}</ul>` }) : ''}</div>`;
+  const log = (appointments.log ?? []).slice(0, 6).map(item => `<li><b>Settimana ${item.week}</b><span>${item.personId ? `${esc(item.name)} → ${esc(POST[item.positionId]?.label ?? item.positionId)}` : `${esc(POST[item.positionId]?.label ?? item.positionId)}: ${item.reason === 'cambio-partito' ? 'chiuso con l’uscita dal partito' : 'lasciato vacante'}`}</span><small>${item.effects?.length ? item.effects.map(esc).join(' · ') : 'nessun effetto immediato'}</small></li>`).join('');
+  const closed = appointments.noParty ? `<p class="sx-note ro-noparty">${esc(appointments.noParty)} Le schede qui sotto restano per confrontare chi sarebbe adatto.</p>` : '';
+  return `<div class="pp-positions">${closed}<p class="ro-lead">La compatibilità pesa le competenze che servono all’incarico, il rapporto con te, lealtà, affidabilità e ambizioni. Prima di confermare leggi costo ed effetti; la competenza di chi è nominato cresce con il lavoro, fino al suo potenziale.</p><div class="pp-slots ro-posts">${appointments.positions.map(postCard).join('')}</div>${log ? card({ kicker: 'DOPO LE NOMINE', title: 'Che cosa è cambiato', body: `<ul class="ro-log">${log}</ul>` }) : ''}</div>`;
 }
 
 // The roster as a table, the way a squad is read: one row per person, every skill a column, sortable, filterable by role, and two profiles can be set side by side on a radar.
@@ -157,9 +158,17 @@ function peoplePanel(view, ui, lists, appointments) {
 
 // ---------- the lists ----------
 const LIST_NAME = { politiche: 'Elezioni politiche', europee: 'Elezioni europee', regionali: 'Elezioni regionali', comunali: 'Elezioni comunali', provinciali: 'Elezioni provinciali' };
+// what one move does, read from the same functions the store uses: cost, who comes down, and the strength of the first four before and after
+function moveSays(list, people, entry, direction) {
+  const other = list.entries[entry.position - 1 + (direction === 'su' ? -1 : 1)];
+  if (!other) return '';
+  const before = listStrength(list, people), after = listStrength(moveOnList(list, entry.personId, direction), rememberListMove(people, list, entry.personId, direction, {}));
+  const down = direction === 'su' ? other : entry;
+  return `Costa 1 di capitale politico. ${down.player ? 'Scendi tu.' : `Scende ${down.name}: legame −5, rancore +9.`} Forza dei primi quattro: da ${signed(before)} a ${signed(after)}.`;
+}
 function ballotCard(type, list, { canEdit, roles, people, mark }) {
   const force = listStrength(list, people), last = list.entries.length;
-  const row = entry => `<li class="ro-cand${entry.player ? ' is-player' : ''}${entry.position === 1 ? ' is-head' : ''}"><b class="ro-n">${entry.position}</b>${entry.player ? `<span class="ro-ghost is-you" aria-hidden="true">${glyph('star', 18)}</span>` : face(entry.personId, 44)}<div class="ro-cand-copy"><strong>${esc(entry.name)}</strong><span class="pp-tags">${entry.position === 1 ? '<i class="pp-tag is-office">Capolista</i>' : ''}${entry.player ? (entry.name === 'Tu' ? '' : '<i class="pp-tag is-list">Tu</i>') : roles.get(entry.personId) ? `<i class="pp-tag">${esc(roles.get(entry.personId))}</i>` : ''}</span><small>${esc(entry.why)}</small></div>${entry.player ? '<span class="ro-cand-m"></span>' : `<dl class="ro-cand-m">${Number.isFinite(entry.fitSkills) ? meter('Adatto al voto', entry.fitSkills, toneOf(entry.fitSkills)) : ''}${Number.isFinite(entry.popularity) ? meter('Popolarità', entry.popularity) : ''}${Number.isFinite(entry.loyalty) ? meter('Lealtà', entry.loyalty) : ''}</dl>`}${canEdit ? `<span class="pp-move"><button type="button" class="icon-button" data-list-move="${esc(type)}|${esc(entry.personId)}|su" aria-label="Sposta su ${esc(entry.name)}"${entry.position === 1 ? ' disabled' : ''}>↑</button><button type="button" class="icon-button" data-list-move="${esc(type)}|${esc(entry.personId)}|giu" aria-label="Sposta giù ${esc(entry.name)}"${entry.position === last ? ' disabled' : ''}>↓</button></span>` : ''}</li>`;
+  const row = entry => `<li class="ro-cand${entry.player ? ' is-player' : ''}${entry.position === 1 ? ' is-head' : ''}"><b class="ro-n">${entry.position}</b>${entry.player ? `<span class="ro-ghost is-you" aria-hidden="true">${glyph('star', 18)}</span>` : face(entry.personId, 44)}<div class="ro-cand-copy"><strong>${esc(entry.name)}</strong><span class="pp-tags">${entry.position === 1 ? '<i class="pp-tag is-office">Capolista</i>' : ''}${entry.player ? (entry.name === 'Tu' ? '' : '<i class="pp-tag is-list">Tu</i>') : roles.get(entry.personId) ? `<i class="pp-tag">${esc(roles.get(entry.personId))}</i>` : ''}</span><small>${esc(entry.why)}</small></div>${entry.player ? '<span class="ro-cand-m"></span>' : `<dl class="ro-cand-m">${Number.isFinite(entry.fitSkills) ? meter('Adatto al voto', entry.fitSkills, toneOf(entry.fitSkills)) : ''}${Number.isFinite(entry.popularity) ? meter('Popolarità', entry.popularity) : ''}${Number.isFinite(entry.loyalty) ? meter('Lealtà', entry.loyalty) : ''}</dl>`}${canEdit ? `<span class="pp-move"><button type="button" class="icon-button" data-list-move="${esc(type)}|${esc(entry.personId)}|su" aria-label="Sposta su ${esc(entry.name)}" title="${esc(moveSays(list, people, entry, 'su'))}"${entry.position === 1 ? ' disabled' : ''}>↑</button><button type="button" class="icon-button" data-list-move="${esc(type)}|${esc(entry.personId)}|giu" aria-label="Sposta giù ${esc(entry.name)}" title="${esc(moveSays(list, people, entry, 'giu'))}"${entry.position === last ? ' disabled' : ''}>↓</button></span>` : ''}</li>`;
   return `<article class="pp-ballot ro-ballot" data-list="${esc(type)}"><header>${mark}<div><span class="section-kicker">LISTA</span><h3>${esc(LIST_NAME[type] ?? type)}</h3></div>${list.edited ? badge('Modificata da te', 'warn') : badge('Proposta del partito', 'neutral')}</header>
     <dl class="ro-facts"><div><dt>Candidati</dt><dd>${last}</dd></div><div><dt>Il tuo posto</dt><dd>${list.playerPosition ? `n. ${list.playerPosition}` : 'fuori'}</dd></div><div><dt>Forza dei primi quattro</dt><dd class="${force > 0 ? 'tone-good' : force < 0 ? 'tone-bad' : ''}">${signed(force)}</dd></div></dl>
     <ol>${list.entries.map(row).join('')}</ol></article>`;

@@ -42,7 +42,7 @@ export function consecutiveTerms(log = [], positionId, personId) {
   return terms;
 }
 // What it would cost and do. `leader`: who pays from the treasury (leads the party); `fit`: the compatibility score of the person (null for removing a holder). Returns { cost, effects, lines, blocked }.
-export function appointmentPreview({ positionId, fit = null, leader = false, hasOrg = false, replacing = false, resources = {}, treasury = 0, log = [], personId = null, week = 0, current = null }) {
+export function appointmentPreview({ positionId, fit = null, leader = false, hasOrg = false, replacing = false, resources = {}, treasury = 0, log = [], personId = null, week = 0, current = null, noParty = false }) {
   const rule = APPOINTMENT_RULES[positionId];
   if (!rule) return null;
   const tier = TIERS[rule.tier];
@@ -54,7 +54,8 @@ export function appointmentPreview({ positionId, fit = null, leader = false, has
   let blocked = null;
   const pool = fromTreasury ? treasury : resources.funds ?? 0;
   if (fit !== null) {
-    if (consecutiveTerms(log, positionId, personId) >= MAX_CONSECUTIVE_TERMS) blocked = `Ha già svolto ${MAX_CONSECUTIVE_TERMS} mandati consecutivi in questo incarico: serve qualcun altro.`;
+    if (noParty) blocked = NO_PARTY_POSTS;
+    else if (consecutiveTerms(log, positionId, personId) >= MAX_CONSECUTIVE_TERMS) blocked = `Ha già svolto ${MAX_CONSECUTIVE_TERMS} mandati consecutivi in questo incarico: serve qualcun altro.`;
     else if (pool < money) blocked = fromTreasury ? 'La tesoreria del partito non basta.' : 'I fondi personali non bastano.';
     else if ((resources.politicalCapital ?? 0) < cost.capital) blocked = `Servono ${cost.capital} punti di capitale politico.`;
   }
@@ -79,3 +80,13 @@ export function applyAppointmentEffects(org, positionId, fit, week = 0) {
   }
   return lines;
 }
+
+// The posts belong to the PARTY: whoever leaves it (resignation, expulsion, secession, foundation of a new one) leaves its posts behind. The people stay around the player, with their skills and memory (no grudge: nobody was
+// removed); each closed post is written in the log, so that the terms already served stay readable. A merger, its dissolution and a new name keep them: it is the same party. Returns the same game when nothing was held.
+export function closePartyPosts(game, date = null) {
+  const held = Object.entries(game?.appointments ?? {});
+  if (!held.length) return game;
+  const closed = held.map(([positionId, item]) => ({ week: game.week?.index ?? 0, date, positionId, personId: null, name: item?.name ?? null, fit: null, cost: { money: 0, capital: 0 }, replaced: item?.name ?? null, reason: 'cambio-partito', effects: [] }));
+  return { ...game, appointments: {}, appointmentLog: [...closed, ...(game.appointmentLog ?? [])].slice(0, 60) };
+}
+export const NO_PARTY_POSTS = 'Gli incarichi sono del partito: aderisci a un partito o fondane uno.';

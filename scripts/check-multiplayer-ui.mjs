@@ -116,7 +116,7 @@ try {
     // the same screens in English: no Italian left, judged by the independent detector (not by the phrase book)
     {
       const detector = createIndependentDetector(); const left = new Map();
-      const scan = async name => { for (const t of new Set(await evaluate(COLLECT))) { const why = detector.reasonOf(t.replace(/Patto Civico|Nuova Alleanza Civica|Primavera Italiana|Orizzonte Democratico|Patto per il Territorio|Italia Concreta|Rete dei Comuni/g, 'Name')); if (why) left.set(t, `${name}: ${why}`); } };
+      const scan = async name => { for (const t of new Set(await evaluate(COLLECT))) { const why = detector.reasonOf(t.replace(NAMES, 'Name')); if (why) left.set(t, `${name}: ${why}`); } };
       await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('en')).then(() => true)`); await pause(900);
       await scan('risultato');
       await page('home'); await pause(800); await scan('hub');

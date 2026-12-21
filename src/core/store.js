@@ -16,10 +16,10 @@ import { advanceNight, answerStatement, createNight, NIGHT_HOURS } from './night
 import { F as FEMALE_FACE, avatarOf, avatarForGender, genderOf, statedGender } from './avatar.js?v=20261219-5';
 import { CAMPAIGN_ACTIVITIES, DEBATE_TOPICS } from '../data/simulation/campaign-rules.js?v=20261219-5';
 import { abandonKindScene, autoPlay, chooseInScene, createDebateScene, createRallyScene, createTalkShowScene, createVoteScene, invitedShows, sceneEffects, showFor, withStats as sceneWithStats } from './late-engines.js?v=20261219-5';
-import { abandonRally } from './rally-scene.js?v=20261219-5';
+import { abandonRally } from './rally-abandon.js?v=20261219-5';
 import { answerRivalMove, rivalPulse, rivalsView } from './rival-life-engine.js?v=20261219-5';
 import { abandonChallenge as abandonChallengeRun, challengeView as challengeViewOf, recordVerdict as recordChallengeVerdict, startChallenge as startChallengeRun, tickChallenge } from './challenge-engine.js?v=20261219-5';
-import { tickerFor } from './studio-lines.js?v=20261219-5';
+import { tickerFor } from './studio-ticker.js?v=20261219-5';
 import { assessProposal, createProposal, placeProposal, linkProposal as linkProposalTo, moveProposals, programPreview as programPreviewOf, proposalContext, proposalCredibility, proposalsOf, removeProposals, setProposalState as setProposalStateOf, updateProposal as updateProposalOf, linkableTo, FINANCING, TERRITORIES, DEADLINES, PROPOSAL_LIMIT } from './program-proposals.js?v=20261219-5';
 import { isSurveyed } from './world-engine.js?v=20261219-5';
 import { PREP_ACTIONS, applyPrepAction, missingOf, newPrep, routeFactor, routesFor } from './candidacy-routes.js?v=20261219-5';
@@ -104,7 +104,7 @@ import { BUDGET_SECTORS, EU_CALLS, PROJECT_TYPES } from '../data/simulation/proj
 import { applyCall, projectQuote, proposeProject, reportCall, setProjectFunding, settleProjectIssue, suspendProject } from './project-engine.js?v=20261219-5';
 import { isPartyLeader, setMembershipFee as applyMembershipFee, treasuryBook } from './organization-engine.js?v=20261219-5';
 import { startCampaign as applyMembershipCampaign } from './membership-ops.js?v=20261219-5';
-import { appointmentPreview, applyAppointmentEffects, TERM_WEEKS } from './appointment-economics.js?v=20261219-5';
+import { appointmentPreview, applyAppointmentEffects, closePartyPosts, NO_PARTY_POSTS, TERM_WEEKS } from './appointment-economics.js?v=20261219-5';
 import { OFFICIAL_TIERS, PROCEDURES, canPartyAct, installOfficial, officialCandidates, officialPreview, officialsOf, officialsViewOf, partyRoleOf, partyRoleViewOf, runSectionVote, slotId } from './party-roles.js?v=20261219-5';
 import { selectContacts, syncContacts } from './contacts-engine.js?v=20261219-5';
 import { POLL_SCENARIOS, fitCustom, normalizePollScenario, scenarioPoll } from './poll-scenario.js?v=20261219-5';
@@ -1549,6 +1549,7 @@ function handleSpecials(s, specials) {
       next = { ...next, world: applyWorldSignals(next.world, [{ type: 'stance', delta: special.delta, title: special.title }], next.clock.currentDate) };
     } else if (special.type === 'party-split') {
       next = applyPartySplit(next, special);
+      if (special.followed) next = { ...next, game: closePartyPosts(next.game, next.clock.currentDate) };
     } else if (special.type === 'party-merge') {
       next = applyPartyMerge(next, special);
     } else if (special.type === 'party-program') {
@@ -1558,7 +1559,7 @@ function handleSpecials(s, specials) {
     } else if (special.type === 'party-left') {
       next = { ...next, world: next.world ? setPlayerParty(next.world, null, next.clock.currentDate) : next.world };
       next = {
-        ...next, career: { ...next.career, partyId: null },
+        ...next, career: { ...next.career, partyId: null }, game: closePartyPosts(next.game, next.clock.currentDate),
         dataset: { ...next.dataset, politicians: next.dataset.politicians.map(item => item.id === player?.id ? { ...item, partyId: null } : item), offices: next.dataset.offices.map(item => item.politicianId === player?.id && item.level === 'partito' && !item.endDate ? { ...item, endDate: next.clock.currentDate, endReason: 'dimissioni' } : item) }
       };
     } else if (special.type === 'resign') {
@@ -4779,7 +4780,7 @@ async function claimExtraAd(kind, id, at) {
 function nominationPreview(positionId, personId, fit) {
   if (!state.game) return null;
   const party = state.game.party, org = party?.org;
-  return appointmentPreview({ positionId, fit, leader: Boolean(org && isPartyLeader(party)), hasOrg: Boolean(org), replacing: Boolean(state.game.appointments?.[positionId]), resources: state.game.resources, treasury: org?.treasury?.balance ?? 0, log: state.game.appointmentLog ?? [], personId, week: state.game.week.index, current: state.game.appointments?.[positionId] ?? null });
+  return appointmentPreview({ positionId, fit, noParty: !party, leader: Boolean(org && isPartyLeader(party)), hasOrg: Boolean(org), replacing: Boolean(state.game.appointments?.[positionId]), resources: state.game.resources, treasury: org?.treasury?.balance ?? 0, log: state.game.appointmentLog ?? [], personId, week: state.game.week.index, current: state.game.appointments?.[positionId] ?? null });
 }
 
 export const store = {
@@ -5452,7 +5453,7 @@ export const store = {
     if (!state.people || !state.game) return null;
     const week = state.game.week.index, held = state.game.appointments ?? {};
     const previewOf = (positionId, personId, fit) => { const preview = nominationPreview(positionId, personId, fit); return preview ? { cost: preview.cost, lines: preview.lines, blocked: preview.blocked, says: preview.says } : null; };
-    return { capital: state.game.resources.politicalCapital, positions: PEOPLE_POSITIONS.map(position => ({ id: position.id, label: position.label, note: position.note, staff: position.staff, holder: held[position.id] ? { ...held[position.id] } : null, candidates: candidatesFor(state.people, position.id, { week, take: 4 }).map(item => ({ personId: item.person.id, name: item.person.name, role: item.person.role, score: item.score, reasons: item.reasons, skills: item.person.skills ?? null, holds: Object.entries(held).find(([, h]) => h?.personId === item.person.id)?.[0] ?? null, preview: previewOf(position.id, item.person.id, item.score) })) })), log: (state.game.appointmentLog ?? []).slice(0, 12) };
+    return { capital: state.game.resources.politicalCapital, noParty: state.game.party ? null : NO_PARTY_POSTS, positions: PEOPLE_POSITIONS.map(position => ({ id: position.id, label: position.label, note: position.note, staff: position.staff, holder: held[position.id] ? { ...held[position.id] } : null, candidates: candidatesFor(state.people, position.id, { week, take: 4 }).map(item => ({ personId: item.person.id, name: item.person.name, role: item.person.role, score: item.score, reasons: item.reasons, skills: item.person.skills ?? null, holds: Object.entries(held).find(([, h]) => h?.personId === item.person.id)?.[0] ?? null, preview: previewOf(position.id, item.person.id, item.score) })) })), log: (state.game.appointmentLog ?? []).slice(0, 12) };
   },
   // names a person to a position (cost: one point of political capital); personId null removes the holder. The person remembers it, the staff of that function changes, the log keeps it
   appoint(positionId, personId) {
@@ -5543,7 +5544,8 @@ export const store = {
     const before = listStrength(list, state.people), after = listStrength(moved, people);
     let world = state.world;
     if (world?.playerPartyId && Math.abs(after - before) >= 0.1) world = addWorldEffects(world, [{ partyId: world.playerPartyId, delta: Math.round((after - before) * 10) / 10, remaining: 4, cause: 'lista' }]);
-    const line = `Nome spostato in lista: ${after >= before ? 'la lista si rafforza' : 'la lista perde forza'} (${after >= before ? '+' : ''}${Math.round((after - before) * 10) / 10} nei sondaggi del partito per alcune settimane).`;
+    const shift = Math.round((after - before) * 10) / 10;
+    const line = shift === 0 ? 'Nome spostato in lista: la forza della lista non cambia.' : `Nome spostato in lista: ${shift > 0 ? 'la lista si rafforza' : 'la lista perde forza'} (${shift > 0 ? '+' : ''}${String(shift).replace('.', ',')} nei sondaggi del partito per quattro settimane).`;
     state = { ...state, game, people, world, links: [{ week: state.game.week.index, date: state.clock.currentDate, source: 'persone', target: 'elezioni', text: line, tone: after >= before ? 'good' : 'bad' }, ...(state.links ?? [])].slice(0, 40), ui: { ...state.ui, toast: line } };
     persist(); emit();
     return game.party.lists[electionType];
@@ -7248,8 +7250,10 @@ export const store = {
     if (!party) return null;
     const lines = [];
     const roles = playerRoles(state);
+    const posts = Object.keys(game.appointments ?? {}).length;
     const internal = roles.secretary ? 'Lasci anche la segreteria: il partito sceglierà un nuovo segretario.' : (party.rank ?? 0) > 0 || party.affiliation === 'founder' ? `Perdi l’incarico interno («${party.rankTitle}») e il sostegno interno costruito finora (${Math.round(party.support ?? 0)}).` : 'Perdi la tessera e il sostegno interno costruito finora.';
     lines.push(internal);
+    if (posts) lines.push(posts === 1 ? 'L’incarico che hai assegnato si chiude: era del partito. Chi lo ricopriva resta tra le persone attorno a te.' : `I ${posts} incarichi che hai assegnato si chiudono: erano del partito. Chi li ricopriva resta tra le persone attorno a te.`);
     if (game.relations?.some(item => item.id === 'leadership')) lines.push('Il rapporto con la leadership del partito si chiude.');
     lines.push('Diventi indipendente: nessuna lista di partito, nessuna candidatura interna, nessuna corrente.');
     const alliance = (state.world?.alliances ?? []).find(item => item.status === 'active' && item.withPlayer);

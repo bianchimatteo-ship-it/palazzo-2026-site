@@ -1,6 +1,6 @@
 // The avatar of the player, drawn as one local SVG from the chosen traits: no library, no request, no remote image. The same renderer draws it in the wizard (live preview), in the profile, in the
 // headquarters and in the Parliament, so that the player is the same face everywhere. The input is always cleaned first (an unknown value falls back to the default).
-import { AVATAR_FIELDS, AVATAR_OPTIONS, PREMIUM_OPTIONS, SHAPE_FIELDS, avatarOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261219-5';
+import { accessoryShows, AVATAR_FIELDS, AVATAR_OPTIONS, PREMIUM_OPTIONS, SHAPE_FIELDS, avatarOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261219-5';
 
 const colorOf = (field, id) => AVATAR_OPTIONS[field].find(item => item.id === id)?.color ?? '#888888';
 // A colour made lighter (amount > 0) or darker (amount < 0).
@@ -37,7 +37,7 @@ const HAIR_FRONT = {
   raccolto: 'M38 50C36 29 48 20 60 20C72 20 84 29 82 50C80 40 73 35 60 34C47 35 40 40 38 50Z',
   stempiato: 'M38 52C37 42 40 35 45 32C43 38 43 45 44 52Z M82 52C83 42 80 35 75 32C77 38 77 45 76 52Z M46 29C52 23 68 23 74 29C68 27 52 27 46 29Z',
   rasato: 'M39.5 46C39 31 49 23 60 23C71 23 81 31 80.5 46C78 36 71 30 60 30C49 30 42 36 39.5 46Z',
-  afro: 'M41 49C41 36 49 30 60 30C71 30 79 36 79 49C76 41 70 37 60 37C50 37 44 41 41 49Z',
+  afro: 'M38.4 51C37.6 34 49 28 60 28C71 28 82.4 34 81.6 51C78 41 70 37 60 37C50 37 42 41 38.4 51Z',
   codino: 'M38 50C36 29 48 20 60 20C72 20 84 29 82 50C80 40 73 35 60 34C47 35 40 40 38 50Z',
   frangia: 'M38 50C36 28 48 18 60 18C72 18 84 28 82 50L80 41C70 37 50 37 40 41Z',
   ondulato: 'M38 52C36 28 50 17 62 18C75 19 85 30 82 52C79 42 74 37 68 40C64 33 58 38 54 35C48 36 42 42 38 52Z',
@@ -54,33 +54,40 @@ const HAIR_FRONT = {
 // ---------- purchasable cosmetics (core/avatar.js PREMIUM_OPTIONS): drawn over / instead of the standard jacket, in the same 120x120 drawing ----------
 const BODY_PATH = `M12 124C12 104 28 95 49 91L60 104L71 91C92 95 108 104 108 124Z`;   // (the check of the drawings reads single-quoted paths: this one is the same body as BODY below)
 const SHIRT = '<path d="M50 90.4L60 104L70 90.4L66 88.6L60 95L54 88.6Z" fill="#f4efe4"/>';
+const SHIRT_V = '<path d="M50 90.4L60 118.6L70 90.4L66 88.6L60 95L54 88.6Z" fill="#f4efe4"/>';   // under the lapels, down to where they close
 const GOLD = '#d9b45f';
 const lapels = (c, trim = null) => `<path d="M49 91L60 119L43 124L35 101Z" fill="${shade(c, -0.28)}"/><path d="M71 91L60 119L77 124L85 101Z" fill="${shade(c, -0.28)}"/>${trim ? `<path d="M49 91L35 101M71 91L85 101" stroke="${trim}" stroke-width="1.2" fill="none"/>` : ''}`;
-const buttons = (cx, ys, fill = GOLD) => ys.map(y => cx.map(x => `<circle cx="${x}" cy="${y}" r="1.35" fill="${fill}"/>`).join('')).join('');
+const buttons = (cx, ys, fill = GOLD) => ys.map(y => cx.map(x => `<circle cx="${x}" cy="${y}" r="1.9" fill="${fill}" stroke="${shade(fill, -0.35)}" stroke-width=".35"/>`).join('')).join('');
 const tie = fill => `<path d="M60 95L63 98L60 114L57 98Z" fill="${fill}"/><path d="M57.8 95.2L62.2 95.2L63 98L57 98Z" fill="${shade(fill, -0.25)}"/>`;
 // The tricolour sash: one continuous band from the left shoulder to the right hip (green, white, red across its width), drawn in the bust (120 box) and continued in the torso of the full figure
 // (stage coordinates) with the same slope, so that the two halves meet at the waist of the bust.
 const sashBands = (x0, y0, w, slope, length) => [['#2f9462', 0], ['#f3efe4', 1], ['#cf4a3a', 2]].map(([fill, k]) => { const a = x0 + k * w, b = a + w, y1 = y0 + length; return `<path d="M${a} ${y0}L${b} ${y0}L${b + slope * length} ${y1}L${a + slope * length} ${y1}Z" fill="${fill}"/>`; }).join('') + `<path d="M${x0} ${y0}L${x0 + slope * length} ${y0 + length}M${x0 + 3 * w} ${y0}L${x0 + 3 * w + slope * length} ${y0 + length}" stroke="#000" stroke-width=".5" opacity=".25"/>`;
-function outfitLayer(kind, uid) {
+// What stands on the chest: the pins on the left lapel, the medal and the pocket square on the right, the ties in the middle. An outfit that already has something there (the sash, the ribbons of a uniform, a brooch) gives way:
+// a pin moves to the free lapel, an ornament of the outfit is not drawn under an accessory, a tie takes the place of the tie of the outfit.
+const isTie = id => /^cravatta-/.test(id ?? ''), onRight = id => /^(medaglia|pochette)/.test(id ?? ''), onLeft = id => Boolean(id) && !isTie(id) && !onRight(id);
+const BLUE_SASH = (x0, y0, length) => `<path d="M${x0} ${y0}H${x0 + 13}L${x0 + 13 + 0.71 * length} ${y0 + length}H${x0 + 0.71 * length}Z" fill="#2b4f9a"/><path d="M${x0 + 2} ${y0}L${x0 + 2 + 0.71 * length} ${y0 + length}M${x0 + 11} ${y0}L${x0 + 11 + 0.71 * length} ${y0 + length}" stroke="#f4efe4" stroke-width=".8" opacity=".85"/>`;
+const ermine = points => points.map(([x, y]) => `<path d="M${x} ${y - 1.6}L${x + 1} ${y + 1.6}L${x - 1} ${y + 1.6}Z" fill="#17181c"/>`).join('');
+function outfitLayer(kind, uid, worn = null) {
+  const ownTie = fill => isTie(worn) ? '' : tie(fill);
   const c = PREMIUM_OPTIONS.outfit.find(item => item.id === kind)?.color ?? '#1b2a4a';
   const base = `<path d="${BODY_PATH}" fill="${c}"/>`;
-  if (kind === 'doppiopetto') return `${base}${lapels(c, '#A5A095')}${SHIRT}${tie('#7a1f2b')}${buttons([51, 69], [108, 116])}<path d="M44 106L44 124M76 106L76 124" stroke="${shade(c, 0.2)}" stroke-width=".8" opacity=".6"/>`;
+  if (kind === 'doppiopetto') return `${base}${SHIRT_V}${ownTie('#7a1f2b')}${lapels(c, '#A5A095')}${buttons([51, 69], [113])}<path d="M74 113V124" stroke="${shade(c, 0.2)}" stroke-width=".9" opacity=".7"/>`;
   if (kind === 'gessato') {
-    const stripes = Array.from({ length: 13 }, (_, i) => `<path d="M${14 + i * 8} 96L${14 + i * 8} 124" stroke="#c9d0dd" stroke-width=".7" opacity=".42"/>`).join('');
-    return `<clipPath id="${uid}-bd"><path d="${BODY_PATH}"/></clipPath>${base}<g clip-path="url(#${uid}-bd)">${stripes}</g>${lapels(c)}${SHIRT}${tie('#3b5d8f')}${buttons([60], [110, 117], '#1a1d25')}`;
+    const stripes = Array.from({ length: 13 }, (_, i) => `<path d="M${12 + i * 8} 90L${12 + i * 8} 124" stroke="#c9d0dd" stroke-width=".7" opacity=".42"/>`).join('');
+    return `<clipPath id="${uid}-bd"><path d="${BODY_PATH}"/></clipPath>${base}<g clip-path="url(#${uid}-bd)">${stripes}</g>${SHIRT_V}${ownTie('#3b5d8f')}${lapels(c)}`;
   }
-  if (kind === 'presidenziale') return `${base}${lapels(c, GOLD)}${SHIRT}${tie('#9fb8d6')}<path d="M44 108H52" stroke="${GOLD}" stroke-width="1.4" stroke-linecap="round"/><circle cx="74" cy="109" r="2.6" fill="${GOLD}"/><path d="M74 106.9L74.7 108.4L76.3 108.6L75.1 109.7L75.4 111.3L74 110.5L72.6 111.3L72.9 109.7L71.7 108.6L73.3 108.4Z" fill="#10303f"/>`;
-  if (kind === 'cerimonia') return `${base}<path d="M50 90.4L60 124L70 90.4L60 104Z" fill="#b9bcc4"/><path d="M49 91L60 119L43 124L35 101Z" fill="${shade(c, -0.3)}"/><path d="M71 91L60 119L77 124L85 101Z" fill="${shade(c, -0.3)}"/>${SHIRT}<path d="M56 96.4L60 99.2L64 96.4L64 101L60 99.8L56 101Z" fill="#d7dae2"/>${buttons([60], [108, 115], '#7B7568')}`;
-  if (kind === 'fascia') return `<clipPath id="${uid}-bd"><path d="${BODY_PATH}"/></clipPath>${base}${lapels(c)}${SHIRT}${tie('#7a1f2b')}<g clip-path="url(#${uid}-bd)">${sashBands(34, 90, 6, 0.71, 36)}</g>`;
-  if (kind === 'smoking') return `${base}<path d="M49 91L60 121L43 124L35 101Z" fill="${shade(c, 0.2)}"/><path d="M71 91L60 121L77 124L85 101Z" fill="${shade(c, 0.2)}"/>${SHIRT}<path d="M60 96.4L54.6 93.6V99.2ZM60 96.4L65.4 93.6V99.2Z" fill="#0b0c10"/><circle cx="60" cy="96.4" r="1.5" fill="#0b0c10"/>${buttons([60], [109, 116], '#0b0c10')}<path d="M44 108L44 124M76 108L76 124" stroke="${shade(c, 0.12)}" stroke-width=".7" opacity=".7"/>`;
-  if (kind === 'diplomatico') return `${base}<path d="M53 93.6L60 123L67 93.6L60 104Z" fill="#8F897B"/>${lapels(c, '#B4B0A6')}${SHIRT}${tie('#8fb0d8')}${buttons([60], [111, 117], '#d7dae2')}<path d="M64 106Q71 111 76 107" stroke="${GOLD}" stroke-width=".9" fill="none"/><circle cx="76" cy="107" r="1.3" fill="${GOLD}"/>`;
-  if (kind === 'chiaro') return `${base}${lapels(c, '#f3eadb')}<path d="M50 90.4L60 104L70 90.4L66 88.6L60 95L54 88.6Z" fill="#cdd9e6"/>${tie('#6b4a2f')}${buttons([51, 69], [108, 116], '#8a6a43')}<path d="M44 106L44 124M76 106L76 124" stroke="${shade(c, -0.1)}" stroke-width=".8" opacity=".6"/>`;
-  if (kind === 'giacca-presidenziale') return `${base}<path d="M49 91L60 104L71 91" stroke="${GOLD}" stroke-width="1.6" fill="none"/><path d="M52 91L60 100L68 91L66 88.8L60 94L54 88.8Z" fill="#f4efe4"/><path d="M16 105L31 95.6L35 100L20 110Z" fill="${GOLD}"/><path d="M104 105L89 95.6L85 100L100 110Z" fill="${GOLD}"/><path d="M19 106.6L31 99M101 106.6L89 99" stroke="${shade(GOLD, -0.35)}" stroke-width=".7"/>${buttons([49, 71], [106, 112, 118])}<path d="M60 104V124" stroke="${shade(c, 0.2)}" stroke-width=".8"/>`;
-  if (kind === 'sartoriale') return `${base}<path d="M49 91L60 121L43 124L35 101Z" fill="#17120f"/><path d="M71 91L60 121L77 124L85 101Z" fill="#17120f"/><path d="M49 91L35 101M71 91L85 101" stroke="${shade(c, 0.25)}" stroke-width="1"/>${SHIRT}${buttons([60], [112], '#17120f')}<path d="M52 109L68 109" stroke="${shade(c, 0.15)}" stroke-width=".6" opacity=".6"/>`;
-  // the ceremonial outfits: the military full dress (red collar, gold buttons, epaulettes and two ribbons), the sovereign's mantle (crimson, ermine collar, gold chain), the court gown of a queen (ivory, blue sash of an order, brooch)
-  if (kind === 'alta-uniforme') return `${base}<path d="M50 90.4L60 101L70 90.4L66 88.6L60 94L54 88.6Z" fill="#a3262f"/><path d="M60 101V124" stroke="${shade(c, -0.35)}" stroke-width="1"/>${buttons([56, 64], [106, 112, 118])}<path d="M16 105L31 95.6L35 100L20 110Z" fill="${GOLD}"/><path d="M104 105L89 95.6L85 100L100 110Z" fill="${GOLD}"/><path d="M17 108L19 113M21 106L23 111M25 103.6L27 108.6M103 108L101 113M99 106L97 111M95 103.6L93 108.6" stroke="${GOLD}" stroke-width="1"/><rect x="68" y="104" width="5" height="3" fill="#2f6fb4"/><rect x="73.4" y="104" width="5" height="3" fill="#c23b32"/><rect x="68" y="107.4" width="5" height="3" fill="#2f9462"/><rect x="73.4" y="107.4" width="5" height="3" fill="${GOLD}"/>`;
-  if (kind === 'manto-sovrano') return `${base}${SHIRT}<path d="M12 112Q24 96 49 91L60 104L71 91Q96 96 108 112L108 118Q90 100 71 97L60 109L49 97Q30 100 12 118Z" fill="#f4efe4"/>${[[22, 108], [32, 101], [44, 97], [76, 97], [88, 101], [98, 108], [60, 108]].map(([x, y]) => `<path d="M${x} ${y - 1.6}L${x + 1} ${y + 1.6}L${x - 1} ${y + 1.6}Z" fill="#17181c"/>`).join('')}<path d="M44 104Q60 116 76 104" stroke="${GOLD}" stroke-width="1.6" fill="none" stroke-dasharray="2 1.2"/><circle cx="60" cy="113" r="2.6" fill="${GOLD}"/>`;
-  if (kind === 'abito-di-corte') return `<clipPath id="${uid}-bd"><path d="${BODY_PATH}"/></clipPath>${base}<path d="M49 91Q60 100 71 91" stroke="#cdbf9f" stroke-width="1.4" fill="none"/><g clip-path="url(#${uid}-bd)"><path d="M30 96L96 124L84 124L22 100Z" fill="#2b4f9a"/><path d="M30 96L96 124" stroke="#f4efe4" stroke-width=".8"/></g><circle cx="80" cy="114" r="3.2" fill="${GOLD}"/><circle cx="80" cy="114" r="1.4" fill="#c23b32"/><circle cx="60" cy="97" r="1.6" fill="#f4efe4" stroke="#cdbf9f" stroke-width=".5"/>`;
+  if (kind === 'presidenziale') return `${base}${SHIRT_V}${ownTie('#9fb8d6')}${lapels(c, GOLD)}${onLeft(worn) ? '' : `<path d="M42 108H49" stroke="${GOLD}" stroke-width="1.4" stroke-linecap="round"/>`}${onRight(worn) ? '' : `<circle cx="75" cy="108" r="2.8" fill="${GOLD}"/><path d="M75 105.9L75.7 107.4L77.3 107.6L76.1 108.7L76.4 110.3L75 109.5L73.6 110.3L73.9 108.7L72.7 107.6L74.3 107.4Z" fill="#10303f"/>`}`;
+  if (kind === 'cerimonia') return `${base}<path d="M50 90.4L54 124H66L70 90.4Z" fill="#b9bcc4"/>${SHIRT}<path d="M49 91L54 124L41 124L35 101Z" fill="${shade(c, -0.3)}"/><path d="M71 91L66 124L79 124L85 101Z" fill="${shade(c, -0.3)}"/>${isTie(worn) ? '' : '<path d="M55 95.6L60 98.6L65 95.6L64 103L60 107L56 103Z" fill="#d7dae2" stroke="#a7abb6" stroke-width=".4"/>'}${buttons([60], [111, 120], '#7B7568')}`;
+  if (kind === 'fascia') return `<clipPath id="${uid}-bd"><path d="${BODY_PATH}"/></clipPath>${base}${SHIRT_V}${ownTie('#7a1f2b')}${lapels(c)}<g clip-path="url(#${uid}-bd)">${sashBands(34, 90, 6, 0.71, 36)}</g>`;
+  if (kind === 'smoking') return `${base}${SHIRT_V}<path d="M49 91L60 119L43 124L35 101Z" fill="${shade(c, 0.2)}"/><path d="M71 91L60 119L77 124L85 101Z" fill="${shade(c, 0.2)}"/>${isTie(worn) ? '' : `<path d="M60 96.4L54 93V99.8ZM60 96.4L66 93V99.8Z" fill="#0b0c10"/><circle cx="60" cy="96.4" r="1.6" fill="#0b0c10"/><circle cx="60" cy="104" r=".8" fill="#0b0c10"/><circle cx="60" cy="110" r=".8" fill="#0b0c10"/>`}`;
+  if (kind === 'diplomatico') return `${base}${SHIRT_V}${ownTie('#8fb0d8')}<path d="M52.6 101L60 119L67.4 101L64 113L60 116L56 113Z" fill="#8F897B"/>${lapels(c, '#B4B0A6')}${onRight(worn) ? '' : `<path d="M66 106Q72 111.6 77 106.6" stroke="${GOLD}" stroke-width=".9" fill="none"/><circle cx="77" cy="106.4" r="1.4" fill="${GOLD}"/>`}`;
+  if (kind === 'chiaro') return `${base}<path d="M50 90.4L60 118.6L70 90.4L66 88.6L60 95L54 88.6Z" fill="#cdd9e6"/>${ownTie('#6b4a2f')}${lapels(c, '#f3eadb')}${buttons([51, 69], [113], '#8a6a43')}<path d="M74 113V124" stroke="${shade(c, -0.2)}" stroke-width=".9" opacity=".7"/>`;
+  if (kind === 'giacca-presidenziale') return `<clipPath id="${uid}-vt"><path d="M52 90L60 101L68 90Z"/></clipPath>${base}<path d="M52 91L60 100L68 91L66 88.8L60 94L54 88.8Z" fill="#f4efe4"/>${isTie(worn) ? `<g clip-path="url(#${uid}-vt)">${accessoryLayer(worn)}</g>` : ''}<path d="M49 91L60 104L71 91" stroke="${GOLD}" stroke-width="1.6" fill="none"/><path d="M16 105L31 95.6L35 100L20 110Z" fill="${GOLD}"/><path d="M104 105L89 95.6L85 100L100 110Z" fill="${GOLD}"/><path d="M19 106.6L31 99M101 106.6L89 99" stroke="${shade(GOLD, -0.35)}" stroke-width=".7"/><path d="M60 104V124" stroke="${shade(c, 0.2)}" stroke-width=".9"/>${buttons([51, 69], [104, 117])}`;
+  if (kind === 'sartoriale') return `${base}${SHIRT_V}<path d="M49 91L60 119L43 124L35 101Z" fill="#17120f"/><path d="M71 91L60 119L77 124L85 101Z" fill="#17120f"/><path d="M49 91L35 101M71 91L85 101" stroke="${shade(c, 0.25)}" stroke-width="1"/>`;
+  // the ceremonial outfits: the military full dress (red collar, gold buttons, epaulettes and ribbons), the sovereign's mantle (crimson, ermine collar and edge, gold chain), the court gown of a queen (ivory, blue sash of an order, brooch)
+  if (kind === 'alta-uniforme') return `${base}<path d="M50 90.4L60 101L70 90.4L66 88.6L60 94L54 88.6Z" fill="#a3262f"/><path d="M60 101V124" stroke="${shade(c, -0.35)}" stroke-width="1"/>${buttons([54, 66], [106, 118])}<path d="M16 105L31 95.6L35 100L20 110Z" fill="${GOLD}"/><path d="M104 105L89 95.6L85 100L100 110Z" fill="${GOLD}"/><path d="M17 108L19 113M21 106L23 111M25 103.6L27 108.6M103 108L101 113M99 106L97 111M95 103.6L93 108.6" stroke="${GOLD}" stroke-width="1"/>${onRight(worn) ? '' : `<rect x="71" y="104" width="5" height="3" fill="#2f6fb4"/><rect x="76.4" y="104" width="5" height="3" fill="#c23b32"/><rect x="71" y="107.4" width="5" height="3" fill="#2f9462"/><rect x="76.4" y="107.4" width="5" height="3" fill="${GOLD}"/>`}`;
+  if (kind === 'manto-sovrano') return `${base}${SHIRT}<path d="M54 104H66V124H54Z" fill="#f4efe4"/><path d="M12 112Q24 96 49 91L60 104L71 91Q96 96 108 112L108 118Q90 100 71 97L60 109L49 97Q30 100 12 118Z" fill="#f4efe4"/>${ermine([[22, 108], [32, 101], [44, 97], [76, 97], [88, 101], [98, 108], [57.4, 120], [62.6, 112]])}<path d="M43 103Q60 117 77 103" stroke="${GOLD}" stroke-width="1.6" fill="none" stroke-dasharray="2 1.2"/><circle cx="60" cy="111.4" r="2.8" fill="${GOLD}" stroke="${shade(GOLD, -0.35)}" stroke-width=".5"/>`;
+  if (kind === 'abito-di-corte') return `<clipPath id="${uid}-bd"><path d="${BODY_PATH}"/></clipPath>${base}<path d="M49 91Q60 102 71 91" stroke="#cdbf9f" stroke-width="1.4" fill="none"/><g clip-path="url(#${uid}-bd)">${BLUE_SASH(34, 90, 36)}</g><circle cx="60" cy="97.4" r="1.6" fill="#f4efe4" stroke="#cdbf9f" stroke-width=".5"/>${onLeft(worn) || onRight(worn) ? '' : `<circle cx="78" cy="107" r="3.2" fill="${GOLD}"/><circle cx="78" cy="107" r="1.4" fill="#c23b32"/>`}`;
   return '';
 }
 function accessoryLayer(kind) {
@@ -88,7 +95,7 @@ function accessoryLayer(kind) {
   if (kind === 'cravatta-grigia') return '<g><path d="M60 95L63 98L60 114L57 98Z" fill="#8D887A"/><path d="M60 98V112" stroke="#B2AEA4" stroke-width=".7"/><path d="M57.8 95.2L62.2 95.2L63 98L57 98Z" fill="#6A655A"/></g>';
   if (kind === 'spilla-tricolore') return '<g><circle cx="45" cy="106" r="3" fill="#f3efe4" stroke="#d9b45f" stroke-width=".8"/><path d="M43 103.4V108.6" stroke="#2f9462" stroke-width="1.7"/><path d="M47 103.4V108.6" stroke="#cf4a3a" stroke-width="1.7"/></g>';
   if (kind === 'spilla-stella') return '<path d="M45 102.6L46.3 105.3L49.2 105.7L47.1 107.7L47.6 110.6L45 109.2L42.4 110.6L42.9 107.7L40.8 105.7L43.7 105.3Z" fill="#e3c06a" stroke="#a9852f" stroke-width=".5"/>';
-  if (kind === 'medaglia-merito') return '<path d="M73 98L79 98L80.5 108L71.5 108Z" fill="#cf4a3a"/><path d="M75 98L77 98L77.6 108L74.4 108Z" fill="#f3efe4"/><circle cx="76" cy="112" r="4" fill="#e3c06a" stroke="#a9852f" stroke-width=".8"/><circle cx="76" cy="112" r="2" fill="none" stroke="#a9852f" stroke-width=".6"/>';
+  if (kind === 'medaglia-merito') return '<path d="M73 94L79 94L80.5 104L71.5 104Z" fill="#cf4a3a"/><path d="M75 94L77 94L77.6 104L74.4 104Z" fill="#f3efe4"/><circle cx="76" cy="107.6" r="4" fill="#e3c06a" stroke="#a9852f" stroke-width=".8"/><circle cx="76" cy="107.6" r="2" fill="none" stroke="#a9852f" stroke-width=".6"/>';
   if (kind === 'cravatta-regimental') return '<g><path d="M60 95L63 98L60 114L57 98Z" fill="#14305a"/><path d="M58 98.6L62.4 96.4M57.6 102L63 99.4M58.2 105.6L62.4 103.6M58.8 109L61.6 107.6" stroke="#cf4a3a" stroke-width="1.1"/><path d="M58.4 101.4L62.8 99M58.4 104.6L61.8 102.8" stroke="#f3efe4" stroke-width=".8"/></g>';
   if (kind === 'cravatta-oro') return '<g><path d="M60 95L63 98L60 114L57 98Z" fill="#c9a23f"/><path d="M60 97V112" stroke="#f1d98c" stroke-width=".8" opacity=".7"/><path d="M57.8 95.2L62.2 95.2L63 98L57 98Z" fill="#a17f26"/></g>';
   if (kind === 'pochette') return '<g><path d="M72 106L80 106L80 108.4L72 108.4Z" fill="#2a3a52" opacity=".5"/><path d="M72.6 105.6L74.4 101.8L76 104.4L77.6 101.4L79.4 105.6Z" fill="#f4efe4" stroke="#cfc6b0" stroke-width=".4"/></g>';
@@ -101,8 +108,14 @@ function accessoryLayer(kind) {
   return '';
 }
 const bodyFor = (a, jacket, uid, preview = false) => {
-  const outfit = a.outfit && (preview || premiumItemAllowed('outfit', a.outfit)) ? outfitLayer(a.outfit, uid) : '';
-  const accessory = a.accessory && (preview || premiumItemAllowed('accessory', a.accessory)) ? accessoryLayer(a.accessory) : '';
+  const kind = a.outfit && (preview || premiumItemAllowed('outfit', a.outfit)) ? a.outfit : null;
+  const worn = a.accessory && (preview || premiumItemAllowed('accessory', a.accessory)) ? a.accessory : null;
+  const neck = kind === 'abito-di-corte' ? `<path d="M49 90.6L60 104.4L71 90.6Z" fill="${shade(colorOf('skin', a.skin), -0.16)}"/>` : '';   // (an open neckline: skin, not the background)
+  const outfit = kind ? outfitLayer(kind, uid, worn) + neck : '';
+  let accessory = worn && accessoryShows(kind, worn) ? accessoryLayer(worn) : '';
+  if (accessory && kind === 'giacca-presidenziale' && isTie(worn)) accessory = '';   // (drawn inside the closed collar)
+  else if (accessory && isTie(worn) && kind && kind !== 'cerimonia') accessory = `<clipPath id="${uid}-tv"><path d="M50 90L60 118.6L70 90Z"/></clipPath><g clip-path="url(#${uid}-tv)">${accessory}</g>`;
+  else if (accessory && onLeft(worn) && ['fascia', 'abito-di-corte'].includes(kind)) accessory = `<g transform="translate(31 0)">${accessory}</g>`;
   return (outfit || BODY(jacket)) + accessory;
 };
 
@@ -134,9 +147,9 @@ function mouth(face, expression, lips, skinShade) {
 }
 // The beard follows the jaw and leaves the upper lip bare: the moustache is its own trait and sits on top, in a slightly darker tone with a light edge so that it reads over any beard.
 function beard(kind, color) {
-  if (kind === 'corta') return `<path d="M40 56C40 74 49 84 60 84C71 84 80 74 80 56C79 69 72 75 60 75C48 75 41 69 40 56Z" fill="${color}" opacity=".78"/>`;
+  if (kind === 'corta') return `<path d="M38.8 54C38.8 74.4 48 84.6 60 84.6C72 84.6 81.2 74.4 81.2 54C80 68 72 75 60 75C48 75 40 68 38.8 54Z" fill="${color}" opacity=".78"/>`;
   if (kind === 'completa') return `<path d="M38.5 52C37 76 48 91 60 91C72 91 83 76 81.5 52C80.5 63 77 67 71 69C66 66.6 54 66.6 49 69C43 67 39.5 63 38.5 52Z" fill="${color}"/>`;
-  if (kind === 'tregiorni') return `<path d="M40 56C40 74 49 84 60 84C71 84 80 74 80 56C79 66 74 70 69 70C65 68 55 68 51 70C46 70 41 66 40 56Z" fill="${color}" opacity=".36"/>`;
+  if (kind === 'tregiorni') return `<path d="M38.8 54C38.8 74.4 48 84.6 60 84.6C72 84.6 81.2 74.4 81.2 54C80 65.4 75 70 69 70C65 68 55 68 51 70C45 70 40 65.4 38.8 54Z" fill="${color}" opacity=".36"/>`;
   if (kind === 'pizzetto') return `<path d="M55 73.6C55.4 71.4 64.6 71.4 65 73.6C66 79 63 85 60 86.4C57 85 54 79 55 73.6Z" fill="${color}"/>`;
   if (kind === 'lunga') return `<path d="M38 52C35.5 78 46 102 60 106C74 102 84.5 78 82 52C80.4 63 77 67.4 71 69C66 66.6 54 66.6 49 69C43 67.4 39.6 63 38 52Z" fill="${color}"/>`;
   if (kind === 'basette') return `<path d="M38.4 49C37.6 59 39 69 42.4 75L45.6 72.6C43.4 66 43 58 43.4 49Z M81.6 49C82.4 59 81 69 77.6 75L74.4 72.6C76.6 66 77 58 76.6 49Z" fill="${color}"/>`;
@@ -150,12 +163,12 @@ const MOUSTACHES = {
   matita: 'M50 67.4Q55 65.8 60 66.6Q65 65.8 70 67.4L70 68.6Q65 67.2 60 67.9Q55 67.2 50 68.6Z',
   spazzola: 'M54.4 66.2Q60 65 65.6 66.2L65.6 69.8Q60 68.8 54.4 69.8Z',
   ferro: 'M50 66.2Q55 64.8 60 65.4Q65 64.8 70 66.2L70 79L66.4 79L66.4 69.6Q60 68.2 53.6 69.6L53.6 79L50 79Z',
-  chevron: 'M46 66.4C52 63.8 58 64.6 60 66.8C62 64.6 68 63.8 74 66.4C73.4 72 71.8 76 70 79.4C68.4 75.4 65.6 71 60 70.4C54.4 71 51.6 75.4 50 79.4C48.2 76 46.6 72 46 66.4Z',
+  chevron: 'M60 64.4C65 63.6 70.4 66 72.8 70.2Q73 72 71 71.8Q65.6 69.4 60 69.8Q54.4 69.4 49 71.8Q47 72 47.2 70.2C49.6 66 55 63.6 60 64.4Z',
   manubrio: 'M50 68.4Q55 65.6 60 66.8Q65 65.6 70 68.4Q74.4 68.4 76.2 63.4Q75.8 70.8 67.4 69.6Q60 68.4 52.6 69.6Q44.2 70.8 43.8 63.4Q45.6 68.4 50 68.4Z'
 };
-function moustache(kind, hair) {
+function moustache(kind, hair, bearded = false) {
   if (!MOUSTACHES[kind]) return '';
-  return `<path d="${MOUSTACHES[kind]}" fill="${shade(hair, -0.3)}" stroke="${shade(hair, 0.38)}" stroke-width=".7" stroke-linejoin="round"/>`;
+  return `<path d="${MOUSTACHES[kind]}" fill="${shade(hair, -0.3)}" stroke="${shade(hair, bearded ? -0.12 : 0.38)}" stroke-width=".7" stroke-linejoin="round"/>`;   // (on a full beard no light edge: it would look like a cut)
 }
 function glasses(kind, u = null) {
   const frame = '#2b2118';
@@ -170,7 +183,7 @@ function glasses(kind, u = null) {
 // The jacket, the collar, the shirt and the tie (the shoulders of the figure).
 const BODY = jacket => `<path d="M12 124C12 104 28 95 49 91L60 104L71 91C92 95 108 104 108 124Z" fill="${jacket}"/>`
   + `<path d="M49 91L60 104L52 91ZM71 91L60 104L68 91Z" fill="${shade(jacket, -0.35)}"/><path d="M50 90.4L60 104L70 90.4L66 88.6L60 95L54 88.6Z" fill="#f4efe4"/><path d="M60 95L63 98L60 112L57 98Z" fill="#c9a25a"/>`
-  + `<path d="M47 91L56 110" stroke="${shade(jacket, 0.18)}" stroke-width="1" fill="none" opacity=".6"/><path d="M73 91L64 110" stroke="${shade(jacket, 0.18)}" stroke-width="1" fill="none" opacity=".6"/>`;
+  + `<path d="M47 91L56 110" stroke="${shade(jacket, 0.18)}" stroke-width="1" fill="none" opacity=".6"/><path d="M73 91L64 110" stroke="${shade(jacket, 0.18)}" stroke-width="1" fill="none" opacity=".6"/><path d="M60 112V124" stroke="${shade(jacket, -0.35)}" stroke-width="1"/>`;
 // The avatar as an SVG string. `size` in pixels (the drawing scales), `label` is the accessible name (empty: decorative). `focus` crops on the head and the shoulders, without the ring: it is what the
 // small previews of the editor show, so that every choice is seen where it matters.
 export function avatarSvg(input, { size = 96, label = 'Avatar del tuo politico', className = '', focus = false, preview = false, crop = null } = {}) {
@@ -215,19 +228,21 @@ function earringSvg(kind, x, y, s = 1) {
   return '';
 }
 // the face piercings: on the nostril, the septum, the brow, the lip and the rim of the ear (the helix is drawn on both ears)
-function piercingSvg(kind) {
+function piercingSvg(kind, earAt = 38.4) {
   const ring = (cx, cy, r, w = .9) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${SILVER_D}" stroke-width="${w + .5}"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${SILVER}" stroke-width="${w}"/>`;
   if (kind === 'naso-brillante') return `<circle cx="62.7" cy="61.4" r="1.25" fill="#eaf1ff" stroke="${SILVER_D}" stroke-width=".4"/><path d="M62.7 59.4V63.4M60.7 61.4H64.7" stroke="#fff" stroke-width=".35" opacity=".8"/>`;
   if (kind === 'naso-anello') return `${ring(62.4, 62, 2, .7)}`;
   if (kind === 'setto') return `<path d="M57.6 62.4C57.4 67.4 62.6 67.4 62.4 62.4" fill="none" stroke="${SILVER_D}" stroke-width="1.3" stroke-linecap="round"/><path d="M57.6 62.4C57.4 67.4 62.6 67.4 62.4 62.4" fill="none" stroke="${SILVER}" stroke-width=".8" stroke-linecap="round"/><circle cx="57.6" cy="62.2" r=".8" fill="${SILVER}"/><circle cx="62.4" cy="62.2" r=".8" fill="${SILVER}"/>`;
   if (kind === 'sopracciglio') return `<path d="M49.6 43.6L53.6 46.4" stroke="${SILVER_D}" stroke-width="1.2" stroke-linecap="round"/><path d="M49.6 43.6L53.6 46.4" stroke="${SILVER}" stroke-width=".7" stroke-linecap="round"/><circle cx="49.4" cy="43.5" r="1.15" fill="${SILVER}" stroke="${SILVER_D}" stroke-width=".35"/><circle cx="53.9" cy="46.6" r="1.15" fill="${SILVER}" stroke="${SILVER_D}" stroke-width=".35"/><circle cx="49" cy="43.1" r=".4" fill="#fff"/>`;
   if (kind === 'labbro') return `<path d="M62.2 73.2A2.4 2.4 0 1 1 61.6 77.4" fill="none" stroke="${SILVER_D}" stroke-width="1.2"/><path d="M62.2 73.2A2.4 2.4 0 1 1 61.6 77.4" fill="none" stroke="${SILVER}" stroke-width=".7"/>`;
-  if (kind === 'helix') return `${ring(39.4, 51.6, 2.1, .7)}${ring(80.6, 51.6, 2.1, .7)}`;
+  if (kind === 'helix') return `${ring(earAt - 2.4, 53, 1.9, .7)}${ring(122.4 - earAt, 53, 1.9, .7)}`;
   return '';
 }
+const earX = face => face === 'femminile' ? 40 : 38.4;   // the ear touches the side of the face (the feminine one is narrower)
 const headItems = (a, preview) => {
-  const ear = a.earring && (preview || premiumItemAllowed('earring', a.earring)) ? earringSvg(a.earring, 38.4, 60.6, 1) + earringSvg(a.earring, 81.6, 60.6, -1) : '';
-  const pierce = a.piercing && (preview || premiumItemAllowed('piercing', a.piercing)) ? piercingSvg(a.piercing) : '';
+  const left = earX(a.face), right = 120 - left;
+  const ear = a.earring && (preview || premiumItemAllowed('earring', a.earring)) ? earringSvg(a.earring, left, 60.6, 1) + earringSvg(a.earring, right, 60.6, -1) : '';
+  const pierce = a.piercing && (preview || premiumItemAllowed('piercing', a.piercing)) ? piercingSvg(a.piercing, left) : '';
   return ear + pierce;
 };
 
@@ -308,15 +323,17 @@ export function wristSvg(a, x, { preview = false } = {}) {
   if (id === 'bracciale-tricolore') { const wd = (w - 1.2) / 3; return `<rect x="${x + 1}" y="${y - 3.6}" width="${w - .6}" height="7.2" rx="1.6" fill="#17181c"/>` + [['#2f9462', 0], ['#f3efe4', 1], ['#cf4a3a', 2]].map(([f, k]) => `<rect x="${(x + 1.6 + k * wd).toFixed(2)}" y="${y - 3}" width="${wd.toFixed(2)}" height="6" fill="${f}"/>`).join('') + Array.from({ length: 9 }, (_, k) => `<path d="M${x + 1.6 + k * 2} ${y - 3}L${x + 2.4 + k * 2} ${y + 3}" stroke="#000" stroke-width=".3" opacity=".22"/>`).join('') + `<circle cx="${x + w - 1.6}" cy="${y}" r="1.4" fill="#c9a24a" stroke="#8e6f26" stroke-width=".4"/>`; }
   return '';
 }
+// Where each hat meets the hair (a diadem rests on the hair and hides nothing; a crown keeps what stands inside it).
+const HAT_EDGE = Object.freeze({ coppola: 31, 'berretto-lana': 33, borsalino: 30, cilindro: 30, cappellino: 33, 'berretto-ufficiale': 31, basco: 32, feluca: 28, corona: 21 });
 // The headwear on the head (the units of the head: crown of the skull at y = 24, temples at x = 39 and 81): drawn over the hair and the glasses.
 export function headwearSvg(id) {
-  if (id === 'coppola') return `<path d="M38 37Q38 20 60 19Q81 20 82 33Z" fill="#6b5a45"/><path d="M56 33Q76 29 92 36Q78 41 58 38Z" fill="#54462f"/><path d="M40 33Q60 28 80 31" stroke="#857158" stroke-width="1" fill="none"/>`;
+  if (id === 'coppola') return `<path d="M35.6 35Q34 19 60 17Q86 19 84.4 35Q60 28 35.6 35Z" fill="#6b5a45"/><path d="M60 17.4V30M46 20Q49 26 48 31.6M74 20Q71 26 72 31.6" stroke="#857158" stroke-width=".9" fill="none" opacity=".7"/><circle cx="60" cy="17.6" r="1.8" fill="#857158"/><path d="M39.6 34Q60 26.4 80.4 34Q81 38.6 60 39.6Q39 38.6 39.6 34Z" fill="#54462f"/>`;
   if (id === 'berretto-lana') return `<path d="M38 38Q37 13 60 13Q83 13 82 38Z" fill="#8a2f2f"/><rect x="37" y="31" width="46" height="8" rx="3" fill="#6f2323"/>${[44, 50, 56, 62, 68, 74].map(x => `<path d="M${x} 32V38" stroke="#5a1c1c" stroke-width=".8"/>`).join('')}<circle cx="60" cy="11" r="5" fill="#e8e2d0"/>`;
   if (id === 'borsalino') return `<ellipse cx="60" cy="33" rx="29" ry="5.4" fill="#2e2826"/><path d="M44 32L46 15Q60 9 74 15L76 32Z" fill="#3a3330"/><path d="M53 12Q60 17 67 12" stroke="#2a2422" stroke-width="1.4" fill="none"/><rect x="44.6" y="26" width="30.8" height="5" fill="#141110"/>`;
   if (id === 'cilindro') return `<ellipse cx="60" cy="33" rx="25" ry="4.6" fill="#0f0f11"/><rect x="46" y="4" width="28" height="29" rx="2" fill="#18181b"/><ellipse cx="60" cy="4.4" rx="14" ry="2.6" fill="#2C2A25"/><rect x="46" y="25" width="28" height="5" fill="#46433B"/>`;
   if (id === 'cappellino') return `<path d="M38 38Q36 17 60 16Q84 17 82 38Q60 33 38 38Z" fill="#2b4f9a"/><path d="M60 17V35" stroke="#1f3a63" stroke-width="1" opacity=".55"/><path d="M49 19Q55 33 53 35M71 19Q65 33 67 35" stroke="#1f3a63" stroke-width=".8" fill="none" opacity=".45"/><circle cx="60" cy="16.6" r="2" fill="#3a63b4"/><path d="M40 37Q60 30 80 37Q78 44 60 45Q42 44 40 37Z" fill="#1f3a63"/><path d="M44 38Q60 33 76 38" stroke="#3a63b4" stroke-width="1" fill="none" opacity=".7"/>`;
   if (id === 'berretto-ufficiale') return `<path d="M36 30Q38 16 60 15Q82 16 84 30L80 35H40Z" fill="#3b4a35"/><rect x="40" y="29" width="40" height="6" fill="#1f261c"/><path d="M40 29H80" stroke="${GOLD}" stroke-width="1"/><path d="M40 35Q60 43 80 35L79 38Q60 46 41 38Z" fill="#111214"/><circle cx="60" cy="23" r="3.6" fill="${GOLD}"/><path d="M57 23H63M60 20V26" stroke="#8e6f26" stroke-width=".8"/>`;
-  if (id === 'basco') return `<path d="M35 34Q34 17 62 16Q90 17 87 30Q80 37 35 37Z" fill="#7a1f2b"/><path d="M37 35Q60 31 86 32" stroke="#5a1520" stroke-width="2" fill="none"/><circle cx="46" cy="28" r="3.4" fill="${GOLD}"/>`;
+  if (id === 'basco') return `<path d="M36.6 35Q34 19 58 16.4Q88 15 91 27Q91 33.6 83.4 35Q60 29 36.6 35Z" fill="#7a1f2b"/><path d="M36.8 35.4Q60 28.6 83.2 35.4L82.6 38Q60 32 37.4 38Z" fill="#4c111b"/><circle cx="47" cy="28.4" r="3.4" fill="${GOLD}" stroke="#8e6f26" stroke-width=".5"/>`;
   if (id === 'feluca') return `<path d="M26 33Q60 2 94 33Q60 25 26 33Z" fill="#141416"/><path d="M26 33Q60 25 94 33" stroke="${GOLD}" stroke-width="1.4" fill="none"/><circle cx="60" cy="20" r="4.4" fill="#2f9462"/><circle cx="60" cy="20" r="3" fill="#f4efe4"/><circle cx="60" cy="20" r="1.6" fill="#cf4a3a"/>`;
   if (id === 'diadema') return `<path d="M43 31Q60 19 77 31L75 34Q60 24 45 34Z" fill="${GOLD}" stroke="#8e6f26" stroke-width=".5"/><path d="M52 25L54 20L56 24M58 23L60 16L62 23M64 24L66 20L68 25" fill="${GOLD}" stroke="#8e6f26" stroke-width=".5"/><circle cx="60" cy="22" r="1.6" fill="#9fc3ff"/><circle cx="53.6" cy="25.6" r="1" fill="#f4efe4"/><circle cx="66.4" cy="25.6" r="1" fill="#f4efe4"/>`;
   if (id === 'corona') return `<path d="M42 35V19L50 26L55 15L60 22L65 15L70 26L78 19V35Z" fill="${GOLD}" stroke="#8e6f26" stroke-width=".7"/><rect x="41" y="30" width="38" height="6" rx="1.4" fill="#c79f45" stroke="#8e6f26" stroke-width=".6"/><circle cx="50" cy="33" r="1.6" fill="#c23b32"/><circle cx="60" cy="33" r="1.8" fill="#2b4f9a"/><circle cx="70" cy="33" r="1.6" fill="#2f9462"/><path d="M60 22V9M56.5 12.5H63.5" stroke="${GOLD}" stroke-width="2"/>`;
@@ -326,25 +343,27 @@ export function headwearSvg(id) {
 export function torsoSvg(a, jacket, { preview = false } = {}) {
   const id = usable(a, 'outfit', preview) ? a.outfit : null;
   const base = `<path d="M-48 -167L-44 -104 44 -104 48 -167Z" fill="${jacket}"/><path d="M-44 -108H44" stroke="${shade(jacket, -0.5)}" stroke-width="5"/>`;
-  const dot = (x, y, f = '#d9bb6a') => `<circle cx="${x}" cy="${y}" r="3" fill="${f}" stroke="${shade(f, -.35)}" stroke-width=".5"/><circle cx="${x - .8}" cy="${y - .8}" r=".8" fill="#fff" opacity=".45"/>`;
-  if (!id) return base;
-  const seam = `<path d="M0 -167V-106" stroke="${shade(jacket, .18)}" stroke-width="1.4" opacity=".6"/>`;
-  const flaps = `<path d="M-40 -124H-22M22 -124H40" stroke="${shade(jacket, -.4)}" stroke-width="2.4" stroke-linecap="round"/><path d="M-40 -122H-22M22 -122H40" stroke="${shade(jacket, .22)}" stroke-width=".7" opacity=".6"/>`;
+  // (the bust ends at y = -167: seams, buttons, stripes and sashes start there with the same x, the same size and the same slope, so that the figure wears one jacket and not two halves)
+  const stud = (x, y, f = '#d9bb6a') => `<circle cx="${x}" cy="${y}" r="1.9" fill="${f}" stroke="${shade(f, -.35)}" stroke-width=".35"/>`;
+  const rows = (xs, ys, f) => ys.map(y => xs.map(x => stud(x, y, f)).join('')).join('');
+  const seam = `<path d="M0 -167V-106" stroke="${shade(jacket, -.35)}" stroke-width="1"/>`;
+  const flaps = `<path d="M-38 -128H-20M20 -128H38" stroke="${shade(jacket, -.4)}" stroke-width="2.4" stroke-linecap="round"/><path d="M-38 -126H-20M20 -126H38" stroke="${shade(jacket, .22)}" stroke-width=".7" opacity=".6"/>`;
   const hip = `<path d="M-44 -104Q0 -99 44 -104" stroke="${shade(jacket, -.5)}" stroke-width="2" fill="none"/>`;
-  const vee = (c, w = 1) => `<path d="M-18 -167L0 -128 18 -167" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`;
-  if (id === 'doppiopetto') return base + `<path d="M-30 -167L-20 -108M30 -167L20 -108" stroke="${shade(jacket, -.35)}" stroke-width="1.2" opacity=".7"/><path d="M-4 -166L-14 -108L-30 -108L-30 -166Z" fill="${shade(jacket, .06)}" opacity=".55"/>` + [-150, -132, -114].map(y => dot(-16, y) + dot(16, y)).join('') + flaps + hip;
-  if (id === 'gessato') return base + [-30, -22, -14, -6, 6, 14, 22, 30].map(x => `<path d="M${x * 1.4} -166L${x * 1.3} -106" stroke="#c9d0dd" stroke-width="1.1" opacity=".45"/>`).join('') + seam + vee(shade(jacket, -.4), 1.6) + dot(0, -130, '#1a1d25') + flaps + hip;
-  if (id === 'presidenziale') return base + seam + vee('#d9bb6a', 1.4) + [-150, -134, -118].map(y => dot(0, y)).join('') + `<path d="M-44 -108H44" stroke="#d9bb6a" stroke-width="2.4"/>` + `<path d="M-40 -126H-24M24 -126H40" stroke="#d9bb6a" stroke-width="1.2" opacity=".8"/>` + hip;
-  if (id === 'cerimonia') return base + `<path d="M-44 -104Q-30 -132 0 -140Q30 -132 44 -104L44 -104L0 -104Z" fill="${shade(jacket, -.22)}"/><path d="M-44 -104Q-30 -132 0 -140" stroke="${shade(jacket, .2)}" stroke-width="1.2" fill="none" opacity=".7"/><path d="M44 -104Q30 -132 0 -140" stroke="${shade(jacket, .2)}" stroke-width="1.2" fill="none" opacity=".7"/><path d="M0 -167V-140" stroke="#b9bcc4" stroke-width="2"/>` + dot(0, -150, '#7B7568') + `<path d="M-14 -167L0 -140 14 -167" fill="#cfd2da" opacity=".9"/>`;
-  if (id === 'fascia') return base + vee(shade(jacket, -.4), 1.4) + `<clipPath id="tsash"><path d="M-48 -167L-44 -104 44 -104 48 -167Z"/></clipPath><g clip-path="url(#tsash)"><g transform="translate(-60 -291)">${sashBands(58.14, 124, 6, 0.71, 70)}</g></g>` + flaps;
-  if (id === 'smoking') return base + `<path d="M-18 -167L0 -118 18 -167L8 -167L0 -140L-8 -167Z" fill="${shade(jacket, .28)}"/><path d="M-18 -167L0 -118 18 -167" stroke="${shade(jacket, .5)}" stroke-width=".8" fill="none" opacity=".7"/>` + `<path d="M-44 -112H44V-104H-44Z" fill="#0b0c10"/><path d="M-44 -112H44" stroke="#46433B" stroke-width=".8"/>` + dot(0, -140, '#0b0c10') + dot(0, -126, '#0b0c10') + hip;
-  if (id === 'diplomatico') return base + `<path d="M-18 -167L0 -112 18 -167Z" fill="#8F897B"/><path d="M-18 -167L0 -112 18 -167" stroke="#B4B0A6" stroke-width=".8" fill="none"/>` + vee(shade(jacket, -.4), 1.4) + dot(0, -146, '#d7dae2') + dot(0, -130, '#d7dae2') + flaps + `<path d="M26 -138Q34 -134 36 -142" stroke="#d9bb6a" stroke-width=".9" fill="none"/>` + hip;
-  if (id === 'chiaro') return base + seam + vee(shade(jacket, -.2), 1.4) + dot(-12, -140, '#8a6a43') + dot(-12, -120, '#8a6a43') + `<path d="M-40 -126H-22M22 -126H40" stroke="${shade(jacket, -.25)}" stroke-width="2" stroke-linecap="round"/>` + hip;
-  if (id === 'giacca-presidenziale') return base + seam + vee('#d9bb6a', 1.2) + [-152, -138, -124, -110].map(y => dot(-20, y) + dot(20, y)).join('') + `<path d="M-48 -167L-44 -104M48 -167L44 -104" stroke="#d9bb6a" stroke-width="1.1" opacity=".8"/>` + flaps + hip;
-  if (id === 'alta-uniforme') return base + `<path d="M0 -167V-106" stroke="${shade(jacket, -.4)}" stroke-width="1.2"/>` + [-156, -142, -128, -114].map(y => dot(-8, y) + dot(8, y)).join('') + `<path d="M-44 -108H44" stroke="#a3262f" stroke-width="4"/><path d="M-44 -110H44" stroke="#d9bb6a" stroke-width="1"/>` + `<rect x="18" y="-160" width="7" height="4" fill="#2f6fb4"/><rect x="25" y="-160" width="7" height="4" fill="#c23b32"/><rect x="18" y="-156" width="7" height="4" fill="#2f9462"/><rect x="25" y="-156" width="7" height="4" fill="#d9bb6a"/>`;
-  if (id === 'manto-sovrano') return base + `<path d="M-48 -167L-60 -96 60 -96 48 -167Z" fill="${jacket}" opacity=".96"/><path d="M-60 -96H60" stroke="#f4efe4" stroke-width="7"/>` + [-50, -30, -10, 10, 30, 50].map(x => `<path d="M${x} -98L${x + 1.4} -94L${x - 1.4} -94Z" fill="#17181c"/>`).join('') + `<path d="M-18 -167L0 -128 18 -167" fill="none" stroke="#d9bb6a" stroke-width="1.6"/>` + dot(0, -128);
-  if (id === 'abito-di-corte') return `<path d="M-48 -167L-44 -108Q-74 -40 -70 -6H70Q74 -40 44 -108L48 -167Z" fill="${jacket}"/><path d="M-44 -108H44" stroke="${shade(jacket, -.2)}" stroke-width="2"/><path d="M-30 -100Q-40 -50 -36 -8M0 -104V-8M30 -100Q40 -50 36 -8" stroke="${shade(jacket, -.12)}" stroke-width="1.2" fill="none" opacity=".7"/><path d="M-70 -8H70" stroke="#c9a24a" stroke-width="2"/><path d="M-46 -166L40 -100" stroke="#2b4f9a" stroke-width="9"/><path d="M-46 -166L40 -100" stroke="#f4efe4" stroke-width=".8" opacity=".8"/>` + dot(34, -108, '#d9bb6a');
-  if (id === 'sartoriale') return base + `<path d="M-48 -167L-26 -110M48 -167L26 -110" stroke="#17120f" stroke-width="5"/><path d="M-18 -167L0 -126 18 -167" fill="none" stroke="#17120f" stroke-width="2"/>` + dot(0, -128, '#17120f') + flaps + hip;
+  const front = `<path d="M14 -167V-106" stroke="${shade(jacket, .2)}" stroke-width=".9" opacity=".7"/>`;
+  if (!id) return base + seam + rows([0], [-160, -142], shade(jacket, -.45)) + flaps;
+  if (id === 'doppiopetto') return base + front + rows([-9, 9], [-158, -138]) + flaps + hip;
+  if (id === 'gessato') return base + Array.from({ length: 11 }, (_, i) => -40 + i * 8).map(x => `<path d="M${x} -167V-106" stroke="#c9d0dd" stroke-width=".7" opacity=".42"/>`).join('') + seam + rows([0], [-160, -142], '#1a1d25') + flaps + hip;
+  if (id === 'presidenziale') return base + seam + rows([0], [-160, -144, -128]) + `<path d="M-38 -128H-20M20 -128H38" stroke="#d9bb6a" stroke-width="1.4" stroke-linecap="round"/><path d="M-44 -108H44" stroke="#d9bb6a" stroke-width="2.4"/>` + hip;
+  if (id === 'cerimonia') return base + `<path d="M-6 -167C-8 -142 -20 -120 -36 -104H36C20 -120 8 -142 6 -167Z" fill="${shade(jacket, -.4)}"/><path d="M-6 -167C-7 -150 -10 -138 -14 -130L0 -122L14 -130C10 -138 7 -150 6 -167Z" fill="#b9bcc4"/><path d="M-6 -167C-8 -142 -20 -120 -36 -104M6 -167C8 -142 20 -120 36 -104" stroke="${shade(jacket, .22)}" stroke-width="1.2" fill="none"/>` + rows([0], [-159, -147, -135], '#7B7568');
+  if (id === 'fascia') return base + seam + rows([0], [-142], shade(jacket, -.45)) + flaps + `<clipPath id="tsash"><path d="M-48 -167L-44 -104 44 -104 48 -167Z"/></clipPath><g clip-path="url(#tsash)"><g transform="translate(-60 -291)">${sashBands(58.14, 124, 6, 0.71, 70)}</g></g>`;
+  if (id === 'smoking') return base + seam + rows([0], [-160], '#0b0c10') + `<path d="M-38 -128H-20M20 -128H38" stroke="${shade(jacket, .3)}" stroke-width="2" stroke-linecap="round"/>` + hip;
+  if (id === 'diplomatico') return base + seam + rows([0], [-160, -142], '#d7dae2') + flaps + hip;
+  if (id === 'chiaro') return base + `<path d="M14 -167V-106" stroke="${shade(jacket, -.2)}" stroke-width=".9" opacity=".7"/>` + rows([-9, 9], [-158, -138], '#8a6a43') + `<path d="M-38 -128H-20M20 -128H38" stroke="${shade(jacket, -.25)}" stroke-width="2" stroke-linecap="round"/>` + hip;
+  if (id === 'giacca-presidenziale') return base + `<path d="M0 -167V-106" stroke="${shade(jacket, .2)}" stroke-width=".9"/>` + rows([-9, 9], [-161, -148, -135, -122]) + `<path d="M-48 -167L-44 -104M48 -167L44 -104" stroke="#d9bb6a" stroke-width="1.1" opacity=".8"/>` + flaps + hip;
+  if (id === 'alta-uniforme') return base + `<path d="M0 -167V-106" stroke="${shade(jacket, -.35)}" stroke-width="1"/>` + rows([-6, 6], [-161, -149, -137, -125]) + `<path d="M-44 -109H44" stroke="#a3262f" stroke-width="5"/><path d="M-44 -112H44" stroke="#d9bb6a" stroke-width="1.2"/><rect x="-5" y="-113" width="10" height="8" rx="1.4" fill="#d9bb6a" stroke="#8e7440" stroke-width=".6"/>` + flaps;
+  if (id === 'manto-sovrano') return `<path d="M-48 -167L-60 -92H60L48 -167Z" fill="${jacket}"/><path d="M-34 -167L-42 -98M34 -167L42 -98" stroke="${shade(jacket, -.3)}" stroke-width="1.4" opacity=".8"/><path d="M-6 -167H6V-96H-6Z" fill="#f4efe4"/><path d="M-60 -95H60" stroke="#f4efe4" stroke-width="8"/>` + ermine([[2.6, -160], [-2.6, -150], [2.6, -140], [-2.6, -130], [2.6, -120], [-2.6, -110], [-50, -95], [-36, -95], [-22, -95], [22, -95], [36, -95], [50, -95]]);
+  if (id === 'abito-di-corte') return `<path d="M-48 -167L-44 -108Q-74 -40 -70 -6H70Q74 -40 44 -108L48 -167Z" fill="${jacket}"/><path d="M-30 -100Q-40 -50 -36 -8M0 -104V-8M30 -100Q40 -50 36 -8" stroke="${shade(jacket, -.12)}" stroke-width="1.2" fill="none" opacity=".7"/><path d="M-70 -8H70" stroke="#c9a24a" stroke-width="2"/><clipPath id="tsashb"><path d="M-48 -167L-44 -106H44L48 -167Z"/></clipPath><g clip-path="url(#tsashb)"><g transform="translate(-60 -291)">${BLUE_SASH(58.14, 124, 64)}</g></g><path d="M-44 -107H44" stroke="${shade(jacket, -.2)}" stroke-width="2"/>` + `<circle cx="38" cy="-110" r="3.4" fill="#d9bb6a" stroke="#8e7440" stroke-width=".5"/>`;
+  if (id === 'sartoriale') return base + seam + rows([0], [-160, -142], '#17120f') + `<path d="M-38 -128H-20M20 -128H38" stroke="#17120f" stroke-width="2.6" stroke-linecap="round"/>` + hip;
   return base;
 }
 // The colours of the avatar for the figure that is drawn around it (skin, hair, jacket). An outfit in use brings its own jacket colour; the trousers and the shoes follow their own traits.
@@ -360,23 +379,26 @@ export function avatarParts(input, uid, { expression = null, preview = false } =
   const back = HAIR_BACK[a.hairstyle] ? (HAIR_BACK[a.hairstyle].startsWith('<') ? HAIR_BACK[a.hairstyle] : `<path d="${HAIR_BACK[a.hairstyle]}"/>`) : '';
   const frontPath = HAIR_FRONT[a.hairstyle];
   const front = frontPath.startsWith('<') ? frontPath : `<path d="${frontPath}" fill-rule="evenodd"${a.hairstyle === 'rasato' ? ' opacity=".6"' : ''}/>`;
+  // Under a hat the hair is pressed: what would come out above its edge (a bun, a crest, the volume of an afro) is not drawn. The lower part of the hair, on the sides and behind, stays as it is.
+  const edge = usable(a, 'headwear', preview) ? HAT_EDGE[a.headwear] : null;
+  const pressed = content => edge && content ? `<g clip-path="url(#${uid}-h)">${content}</g>` : content;
   const lips = a.face === 'femminile' ? '#b4574f' : shade(skin, -0.32);
   const u = unitOf(a.shape);
-  const defs = `<defs><clipPath id="${uid}-c"><circle cx="60" cy="60" r="58"/></clipPath><linearGradient id="${uid}-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3a52"/><stop offset="1" stop-color="#0f1a2b"/></linearGradient></defs>`;
+  const defs = `<defs><clipPath id="${uid}-c"><circle cx="60" cy="60" r="58"/></clipPath><linearGradient id="${uid}-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3a52"/><stop offset="1" stop-color="#0f1a2b"/></linearGradient>${edge ? `<clipPath id="${uid}-h"><path d="M20 124V${edge + 11}Q24 ${edge + 1} 37 ${edge}H83Q96 ${edge + 1} 100 ${edge + 11}V124Z"/></clipPath>` : ''}</defs>`;
   const open = `<ellipse class="av-mouth-open" cx="60" cy="71.4" rx="5.4" ry="3.6" fill="#3a1713" stroke="${lips}" stroke-width="1" opacity="0"/>`;
-  const figure = `<g class="av-body">${wrap(`<g fill="${hair}">${back}</g>`, u && aboutX(u.width))}`
+  const figure = `<g class="av-body">${wrap(pressed(`<g fill="${hair}">${back}</g>`), u && aboutX(u.width))}`
     + `<path d="M53 76h14v22H53z" fill="${skinShade}"/>`
     + bodyFor(a, jacket, uid, preview)
     + `</g><g class="av-head">${u ? `<g transform="${aboutX(u.width)}">` : ''}`
-    + `<circle cx="38.4" cy="56" r="4.4" fill="${skinShade}"/><circle cx="81.6" cy="56" r="4.4" fill="${skinShade}"/>`
+    + `<circle cx="${earX(a.face)}" cy="56" r="4.4" fill="${skinShade}"/><circle cx="${120 - earX(a.face)}" cy="56" r="4.4" fill="${skinShade}"/>`
     + wrap(`<path d="${HEADS[a.face]}" fill="${skin}"/>`, u && `translate(0 24) scale(1 ${u.chin.toFixed(3)}) translate(0 -24)`)
     + `<path d="M60 56L58.4 62.4Q60 63.4 61.6 62.4Z" fill="${skinShade}" opacity=".8"/>`
     + `<g class="av-eyes">${eyes(a.face, hairShade, iris, u)}</g><g class="av-brows">${brows(a.face, a.expression, hair, u)}</g>`
     + wrap(beard(a.beard, hair), u && `translate(0 24) scale(1 ${u.chin.toFixed(3)}) translate(0 -24)`)
     // (the mouth is drawn over the beard: a beard never hides it)
     + wrap(`<g class="av-mouth">${mouth(a.face, a.expression, lips, skinShade)}</g>${open}`, u && aboutX(u.mouth))
-    + moustache(a.moustache, hair)
-    + `<g fill="${hair}">${front}</g>`
+    + moustache(a.moustache, hair, ['completa', 'lunga'].includes(a.beard))
+    + pressed(`<g fill="${hair}">${front}</g>`)
     + headItems(a, preview)
     + glasses(a.glasses, u)
     + (usable(a, 'headwear', preview) ? headwearSvg(a.headwear) : '')

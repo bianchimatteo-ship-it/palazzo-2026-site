@@ -26,6 +26,8 @@ const PARTNER_NAMES = ['Laura', 'Matteo', 'Giovanna', 'Stefano', 'Anna', 'Riccar
 const CHILD_NAMES = ['Sofia', 'Leonardo', 'Aurora', 'Tommaso', 'Ginevra', 'Edoardo'];
 const PARENT_NAMES = ['Franca', 'Gianni', 'Rosa', 'Mario'];
 const seedOf = (p, seed) => { let h = 7; for (const ch of String(seed ?? p.since ?? 'vita')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+// The week moves a bond by fractions of a point: they are kept (rounding every week turned −0.6 into −1 and +0.4 into 0: bonds fell twice as fast as written and never came back). The page shows whole numbers.
+const fine = value => Math.round(value * 100) / 100;
 const moodOf = bond => bond >= 75 ? 'vicino' : bond >= 55 ? 'sereno' : bond >= 35 ? 'teso' : 'distante';
 export const MOOD_LABELS = Object.freeze({ vicino: 'Vicino', sereno: 'Sereno', teso: 'Teso', distante: 'Distante' });
 // version 3: every person of the personal life has a profile (name, relationship, age, bond, mood, a history of the bond, the last time the player was there), the life has a calendar of
@@ -184,10 +186,10 @@ function advanceLife(p, { week, lines, fx }) {
   for (const person of p.people) {
     if (person.role === 'partner') person.bond = Math.round(p.partner?.has ? p.partner.bond : 0);
     else if (person.role === 'amico') person.bond = Math.round(p.friendsList?.find(f => `amico-${f.id}` === person.id)?.bond ?? person.bond);
-    else if (person.role === 'figlio') person.bond = Math.round(clamp(person.bond - 0.25 + (p.family - person.bond) * 0.04));
-    else if (person.role === 'genitore') person.bond = Math.round(clamp(person.bond - 0.15 + (p.family - person.bond) * 0.03));
+    else if (person.role === 'figlio') person.bond = fine(clamp(person.bond - 0.25 + (p.family - person.bond) * 0.04));
+    else if (person.role === 'genitore') person.bond = fine(clamp(person.bond - 0.15 + (p.family - person.bond) * 0.03));
     person.mood = moodOf(person.bond);
-    if (week % 2 === 0) person.history = [...(person.history ?? []), person.bond].slice(-14);
+    if (week % 2 === 0) person.history = [...(person.history ?? []), Math.round(person.bond)].slice(-14);
   }
   if (!p.partner?.has) p.people = p.people.filter(person => person.role !== 'partner');
   // new commitments of the next ten weeks
@@ -224,9 +226,12 @@ function touch(p, actionId, week) {
   const rule = TOUCHES[actionId];
   if (!rule) return p;
   const roles = new Set(rule.who);
-  const people = (p.people ?? []).map(person => roles.has(person.role) || roles.has(person.id) ? { ...person, bond: Math.min(100, person.bond + rule.bond), last: week, mood: moodOf(Math.min(100, person.bond + rule.bond)) } : person);
+  // (the friends' bond lives in friendsList and the partner's in `partner`: the gain is written there too, or the next week would read the old value and the evening together would leave no trace)
+  const friendsList = roles.has('amico') ? (p.friendsList ?? []).map(friend => ({ ...friend, bond: clamp(friend.bond + rule.bond) })) : p.friendsList;
+  const bondOf = person => person.role === 'partner' && p.partner?.has ? Math.max(person.bond, Math.round(p.partner.bond)) : Math.min(100, person.bond + rule.bond);
+  const people = (p.people ?? []).map(person => roles.has(person.role) || roles.has(person.id) ? { ...person, bond: bondOf(person), last: week, mood: moodOf(bondOf(person)) } : person);
   const calendar = (p.calendar ?? []).map(item => !item.done && !item.missed && rule.kinds?.includes(item.kind) && Math.abs(item.due - week) <= 2 && (roles.has(people.find(person => person.id === item.who)?.role) || roles.has(item.who)) ? { ...item, done: true } : item);
-  return { ...p, people, calendar };
+  return { ...p, people, calendar, ...(friendsList ? { friendsList } : {}) };
 }
 
 // when an action can be done again: `weekly` (once per week), `pause` (weeks between two); the uses live in state.uses (id → week of the last one)
@@ -265,7 +270,7 @@ export function personalView(state, { ap = 0, funds = Infinity, week = state?.we
     enabled: state.enabled, partner: state.partner, children: state.children, meters: [['health', 'Salute', round1(state.health), 'high'], ['stress', 'Stress', round1(state.stress), 'low'], ['family', 'Famiglia', round1(state.family), 'high'], ['friends', 'Amici', round1(state.friends), 'high']].map(([id, label, value, good]) => ({ id, label, value: Math.round(value), good })),
     pending: event ? { id: event.id, title: event.title, body: event.body, choices: event.choices.map(item => ({ id: item.id, label: item.label })) } : null,
     friendsList: (state.friendsList ?? []).map(f => ({ name: f.name, label: f.label, bond: Math.round(f.bond) })), childrenAges: (state.childrenAges ?? []).map(age => Math.abs(age)), condition: state.condition ?? null, burnout: (state.burnoutWeeks ?? 0) > 0,
-    people: (state.people ?? []).map(person => ({ id: person.id, name: person.name, role: person.role, label: person.label, note: person.note ?? null, age: person.age ?? null, bond: person.bond, mood: person.mood ?? moodOf(person.bond), moodLabel: MOOD_LABELS[person.mood ?? moodOf(person.bond)], history: person.history ?? [person.bond], trend: (person.history?.length ?? 0) >= 3 ? round1(person.bond - person.history[Math.max(0, person.history.length - 4)]) : 0, lastWeeks: week != null && person.last != null ? Math.max(0, week - person.last) : null })),
+    people: (state.people ?? []).map(person => ({ id: person.id, name: person.name, role: person.role, label: person.label, note: person.note ?? null, age: person.age ?? null, bond: Math.round(person.bond), mood: person.mood ?? moodOf(person.bond), moodLabel: MOOD_LABELS[person.mood ?? moodOf(person.bond)], history: person.history ?? [person.bond], trend: (person.history?.length ?? 0) >= 3 ? round1(person.bond - person.history[Math.max(0, person.history.length - 4)]) : 0, lastWeeks: week != null && person.last != null ? Math.max(0, week - person.last) : null })),
     calendar: (state.calendar ?? []).filter(item => !item.done && !item.missed && (week == null || item.due >= week)).slice(0, 6).map(item => ({ id: item.id, kind: item.kind, title: item.title, who: item.who, whoName: (state.people ?? []).find(person => person.id === item.who)?.name ?? '', weeksLeft: week != null ? item.due - week : null, penalty: COMMITMENTS[item.kind]?.penalty ?? 0 })),
     incoming: (state.later ?? []).map(item => ({ id: item.id, text: item.text, weeksLeft: week != null ? Math.max(0, item.due - week) : null, from: item.from ?? null })).sort((a, b) => (a.weeksLeft ?? 0) - (b.weeksLeft ?? 0)),
     actions: personalActions(state, { ap, funds, week }), log: (state.log ?? []).slice(0, 5)

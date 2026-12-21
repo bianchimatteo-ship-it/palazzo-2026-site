@@ -59,6 +59,9 @@ export const PREMIUM_OPTIONS = Object.freeze({
   // ceremonial hat on the people who hold that role (ui/country-scene-view.js), never changing the avatar the player saved.
   headwear: Object.freeze([option('nessuno', 'Nessun copricapo'), option('coppola', 'Coppola', { free: true }), option('berretto-lana', 'Berretto di lana', { free: true }), option('borsalino', 'Borsalino'), option('cilindro', 'Cilindro da cerimonia'), option('cappellino', 'Cappellino da cerimonia'), option('berretto-ufficiale', 'Berretto da ufficiale'), option('basco', 'Basco militare'), option('feluca', 'Feluca da cerimonia'), option('diadema', 'Diadema'), option('corona', 'Corona reale')])
 });
+// What an outfit leaves room for: a tie needs a shirt with an open collar, a pocket square needs a breast pocket. The choice is kept (it shows again with another outfit) and the editor says why it is not seen now.
+const NO_ROOM = Object.freeze({ 'alta-uniforme': /^cravatta-/, 'manto-sovrano': /^(cravatta|pochette)/, 'abito-di-corte': /^(cravatta|pochette)/ });
+export const accessoryShows = (outfit, accessory) => !NO_ROOM[outfit]?.test(accessory ?? '');
 const PREMIUM_IDS = Object.fromEntries(PREMIUM_FIELDS.map(field => [field, new Set(PREMIUM_OPTIONS[field].map(item => item.id))]));
 let premiumGate = () => true;
 export const setPremiumGate = fn => { premiumGate = typeof fn === 'function' ? fn : () => true; };
