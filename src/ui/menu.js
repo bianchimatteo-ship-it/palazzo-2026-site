@@ -319,7 +319,7 @@ export function renderMainMenu(menu, context) {
       <h1 class="menu-brand"><img class="brand-logo menu-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="(max-width:700px) 120px, 200px" width="200" height="200" alt="POLITICANDO 2026" decoding="async" /></h1>
       <p class="menu-tagline">Una carriera nella politica italiana</p>
       ${newCareerCard(context.loading)}
-      ${hasCareer ? continueCard(meta, lastSaved, unsaved, identity, context.gate) : ''}${hasCareer && !context.gate && context.account?.sync ? syncStatusLine(context.account.sync) : ''}
+      ${!hasCareer && context.protectedCount && !context.account?.user ? `<button class="menu-item menu-protected" type="button" data-menu="account" data-protected-home>${glyph('shield', 18)}<span><strong>Le tue carriere sono al sicuro</strong><small>Accedi con il tuo account per ritrovarle. Nulla è stato eliminato.</small></span></button>` : ''}${hasCareer ? continueCard(meta, lastSaved, unsaved, identity, context.gate) : ''}${hasCareer && !context.gate && context.account?.sync ? syncStatusLine(context.account.sync) : ''}
       ${multiplayerCard()}
       ${shopCard()}
       ${MENU_GROUPS.map(group).join('')}

@@ -161,6 +161,9 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS store_installs (day TEXT NOT NULL, store TEXT NOT NULL, installs INTEGER NOT NULL, source TEXT NOT NULL, recorded_at TEXT NOT NULL, PRIMARY KEY (day, store))',
   'CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)',
   'CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions (expires_at)',
+  // a renewal whose new session has not been used yet: the old one keeps working until then (migrations/0019)
+  'CREATE TABLE IF NOT EXISTS session_renewals (new_hash TEXT PRIMARY KEY, old_hash TEXT NOT NULL, user_id TEXT NOT NULL, at TEXT NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS session_renewals_old ON session_renewals (old_hash)',
   // 0003: what the server knows about the content of each slot (read from the content, not declared), the monotone revision counter and the versions replaced.
   'CREATE TABLE IF NOT EXISTS save_state (user_id TEXT NOT NULL, slot TEXT NOT NULL, career_id TEXT, progress TEXT, last_revision INTEGER NOT NULL, origin TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, slot))',
   'CREATE TABLE IF NOT EXISTS save_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, slot TEXT NOT NULL, revision INTEGER NOT NULL, name TEXT, meta TEXT, data TEXT NOT NULL, encoding TEXT NOT NULL, size INTEGER NOT NULL, progress TEXT, saved_at TEXT NOT NULL, archived_at TEXT NOT NULL, reason TEXT NOT NULL)',
@@ -373,6 +376,7 @@ async function rewardBlocks(db, userId, body) {
 async function cleanupExpired(db, now = Date.now()) {
   const attempts = await db.prepare('DELETE FROM attempts WHERE window_start < ?').bind(now - 86_400_000).run();
   const sessions = await db.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now).run();
+  await db.prepare('DELETE FROM session_renewals WHERE new_hash NOT IN (SELECT token_hash FROM sessions)').run().catch(() => null);
   const tokens = await db.prepare('DELETE FROM email_tokens WHERE expires_at < ? OR used_at IS NOT NULL AND expires_at < ?').bind(now - 86_400_000, now).run();
   // the claims of the daily reward are kept two months (the day is the key, nothing else is needed after it)
   await db.prepare('DELETE FROM reward_claims WHERE day < ?').bind(romeDay(now - 62 * 86_400_000)).run().catch(() => null);
@@ -467,8 +471,15 @@ export async function recordInstalls(db, { day, store, installs, source }, now =
 async function accountOf(db, request) {
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!/^[\da-f]{64}$/.test(token)) return null;
-  const row = await db.prepare('SELECT users.id AS id, users.username AS username, users.created_at AS createdAt, sessions.token_hash AS tokenHash FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?').bind(await sha256(token), Date.now()).first();
-  return row ?? null;
+  const row = await db.prepare('SELECT users.id AS id, users.username AS username, users.created_at AS createdAt, sessions.token_hash AS tokenHash, session_renewals.old_hash AS replaces FROM sessions JOIN users ON users.id = sessions.user_id LEFT JOIN session_renewals ON session_renewals.new_hash = sessions.token_hash WHERE sessions.token_hash = ? AND sessions.expires_at > ?').bind(await sha256(token), Date.now()).first();
+  if (!row) return null;
+  const { replaces, ...account } = row;
+  // the first request made with a renewed session proves that the device has it: only now the old one stops working (its phone notifications follow)
+  if (replaces) await db.batch([
+    db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(replaces),
+    db.prepare('DELETE FROM session_renewals WHERE new_hash = ?').bind(account.tokenHash)
+  ]).then(() => db.prepare('UPDATE push_devices SET session_hash = ? WHERE session_hash = ?').bind(account.tokenHash, replaces).run()).catch(() => null);
+  return account;
 }
 const cleanMeta = meta => {
   const value = meta && typeof meta === 'object' ? meta : {};
@@ -594,6 +605,7 @@ async function deleteAccountData(db, userId) {
     db.prepare('DELETE FROM email_tokens WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM user_emails WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+    db.prepare('DELETE FROM session_renewals WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM activity_days WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM logos WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM reward_claims WHERE user_id = ?').bind(userId),
@@ -959,11 +971,12 @@ async function handleAccounts(request, env, url) {
   if (account) await noteActivity(env, db, account.id);
   if (!account) return json(request, { error: 'Sessione scaduta o non valida: accedi di nuovo.' }, 401);
   if (path === '/api/account/logout' && request.method === 'POST') {
-    await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(account.tokenHash).run();
+    await db.prepare('DELETE FROM sessions WHERE token_hash = ? OR token_hash IN (SELECT new_hash FROM session_renewals WHERE old_hash = ?)').bind(account.tokenHash, account.tokenHash).run();
     await forgetSession(db, account.tokenHash);   // the phone that signed out stops receiving this account's notifications
     return json(request, { ok: true });
   }
-  // Rotation of the session: a session older than SESSION_RENEW_DAYS is exchanged for a new one (new token, 30 days from now) and the old one stops working at once.
+  // Rotation of the session: a session older than SESSION_RENEW_DAYS is exchanged for a new one (new token, 30 days from now). The old one stops working when the new one
+  // is used for the first time (accountOf), not before: an answer lost on the way, or a request that left together with the renewal, must never sign the player out in the middle of a game.
   // A younger session is left as it is ({ renewed: false }). The phone's notifications follow the new session (push_devices.session_hash), nothing else changes.
   if (path === '/api/account/session/renew' && request.method === 'POST') {
     const row = await db.prepare('SELECT created_at AS createdAt FROM sessions WHERE token_hash = ?').bind(account.tokenHash).first();
@@ -971,8 +984,7 @@ async function handleAccounts(request, env, url) {
     if (!Number.isFinite(age) || age < SESSION_RENEW_DAYS * 86_400_000) return json(request, { renewed: false, username: account.username });
     const token = await openSession(db, account.id);
     const fresh = await sha256(token);
-    await db.prepare('UPDATE push_devices SET session_hash = ? WHERE session_hash = ?').bind(fresh, account.tokenHash).run().catch(() => null);
-    await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(account.tokenHash).run();
+    await db.prepare('INSERT INTO session_renewals (new_hash, old_hash, user_id, at) VALUES (?, ?, ?, ?)').bind(fresh, account.tokenHash, account.id, new Date().toISOString()).run();
     return json(request, { renewed: true, username: account.username, token, expiresInDays: ACCOUNT_SESSION_DAYS });
   }
   if (path === '/api/account/me' && request.method === 'GET') {

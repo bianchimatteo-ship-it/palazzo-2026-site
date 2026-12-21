@@ -68,8 +68,9 @@ const renewed = await account.renewSession();
 ok(renewed.renewed === true, 'La sessione di 8 giorni viene ruotata.');
 const fresh = account.currentAccount().token;
 ok(fresh !== webToken && JSON.parse(nativeStore.get('session')).token === fresh, 'Il token nuovo è nel deposito.');
-ok(await statusOf(webToken) === 401, 'Il vecchio token non è più valido sul server.');
+ok(await statusOf(webToken) === 200, 'Finché il token nuovo non è stato usato il vecchio vale ancora (una risposta persa non disconnette nessuno).');
 ok(await statusOf(fresh) === 200, 'Il token nuovo è valido.');
+ok(await statusOf(webToken) === 401, 'Usato il token nuovo, il vecchio non è più valido sul server.');
 ok(!record().token, 'Anche dopo la rotazione il WebView non contiene il token.');
 
 // 5. Logout senza rete: la sessione finisce subito qui, il token da revocare va nel deposito (non nel WebView) e viene revocato al ritorno della rete

@@ -731,6 +731,29 @@ Ambiente: sviluppo locale (Chrome headless contro `mp-dev-server`, Worker su D1 
 
 Solo locale: nessun push, nessun deploy, Production e store non toccati.
 
+### Segnalazione critica: «Ho perso la partita in corso… da un momento all'altro» (22/12/2026)
+
+**Esito.** Nessuna partita viene cancellata. Il codice non contiene cancellazioni di partite aperte: `deleteMatchRows` tocca solo partite concluse da 540 giorni o l'account eliminato dal giocatore. La partita spariva dallo schermo, non si poteva più giocare oppure (solo live) veniva conclusa troppo in fretta. Sei cause, tutte riprodotte con account e partite di prova prima di correggere.
+
+| # | Causa | Impatto | Correzione |
+|---|---|---|---|
+| 1 | **Sessione mai rinnovata.** Il rinnovo partiva solo da `probeAccount`, che all'avvio gira solo per chi NON è collegato. La sessione finiva 30 giorni dopo l'accesso anche giocando ogni giorno; al primo salvataggio online il server rispondeva 401 e il gioco metteva via la carriera aperta | Carriera e Multiplayer, tutti i giocatori con account | `keepSession` in `app.js`: rinnovo all'avvio e a ogni ritorno sulla pagina (sotto i 6 giorni non chiede nulla) |
+| 2 | **Rinnovo fragile.** Il server annullava il vecchio token prima di sapere se il nuovo era arrivato: risposta persa, richiesta contemporanea o memoria piena = disconnessione | Come sopra, latente finché il rinnovo non partiva | Il vecchio token vale fino al primo uso del nuovo (tabella additiva `session_renewals`, migrazione 0019) |
+| 3 | **Partita aperta chiusa al rinnovo.** La pagina Multiplayer riconosceva l'account dal token: token nuovo = «altro account», partita chiusa e pagina vuota senza ricaricamento | V1 e V2 | `mpAccountKey` dal nome dell'account; dopo un vero cambio la pagina si ricarica |
+| 4 | **Turno bloccato.** La chiave `turn-<partita>-<settimana>` conservava anche i rifiuti (piano non valido, troppe richieste) e le richieste interrotte: ogni nuova conferma riceveva lo stesso rifiuto per 3 giorni, fino alla sconfitta per scadenza o forfait | V1, V2 e AI | Si conserva solo ciò che è stato eseguito; una richiesta interrotta riparte dopo 60 s, una volta sola |
+| 5 | **Partita non mostrata.** L'elenco prendeva le 60 più recenti (una in corso poteva restare fuori) e una sola partita illeggibile lo azzerava; un elenco non letto diceva «Nessuna partita in corso» | V1 e V2 | Prima le partite aperte; errore isolato per partita; avviso «sono sul server» con Riprova |
+| 6 | **Live persa in 2 secondi.** Dopo 75 s senza segnale, due conferme dell'avversario chiudevano due turni di fila: forfait immediato | Live V2, entrambi i giochi | Il primo turno saltato si chiude subito (regola dichiarata), il successivo aspetta tutto l'orologio |
+
+**Non è un difetto, ma è una fine reale:** una partita asincrona, anche contro l'AI, si chiude alla scadenza scelta (24, 72 o 168 ore reali); chi rientra dopo la trova tra le concluse, con il risultato.
+
+**Cosa non è dimostrato.** Non ho letto dati di Production: non posso dire quale causa abbia colpito quel giocatore. Nella configurazione del repository `MULTIPLAYER_ENABLED` non c'è, quindi in Production il Multiplayer risulta spento; se giocava lì, la partita era una carriera e la causa 1 è la più probabile. Verifica possibile dal proprietario: data dell'ultimo accesso del giocatore (30 giorni prima). La partita si ritrova accedendo di nuovo con lo stesso account.
+
+**D1 / D2.** Nella configurazione c'è un solo database D1 (`ACCOUNTS`), con una copia separata per TEST; un «D2» non esiste. Ho inteso V1 e V2 come le due versioni delle partite.
+
+**Verifiche.** `check-lost-game` (nuovo, 65): sessione; V1, V2 Partito, V2 Corsa, V1 e V2 contro l'AI, live; turni già salvati, riavvio del servizio, pulizia periodica, ripetizione della stessa conferma. Sul codice precedente fallisce 36 controlli su 56 della parte partite e i controlli della sessione. `check-lost-game-ui` (nuovo, 35, Chrome contro il Worker vero in locale): risposta persa, rete assente, altra schermata, ricaricamento, pagina chiusa e riaperta, rinnovo a partita aperta, sessione davvero finita e rientro. Passano anche `check-session-vault` 50 (una sola asserzione aggiornata: il vecchio token finisce al primo uso del nuovo), `check-accounts`, `check-account-deletion`, `check-account-isolation`, `check-logout-careers`, `check-saves`, `check-save-resilience` e le suite server del Multiplayer. Nessuna partita reale letta o modificata.
+
+**Da sapere per la pubblicazione.** Il Worker va aggiornato prima dell'app: con il Worker vecchio il rinnovo, ora attivo, annullerebbe subito il token precedente. Ho mantenuto la scelta di nascondere le carriere quando la sessione finisce davvero; il menu ora dice che sono al sicuro e come ritrovarle.
+
 **PASS**
 - Pulsanti (`scripts/audit-button-latency.mjs`, nuovo; Chrome, 390 px, CPU 1×): carriera (32 pagine, schede interne e parti ripiegate) e Multiplayer, un esemplare per categoria. Multiplayer: 52 categorie, nessuna senza effetto o coperta, pagina aggiornata p50 4 / p95 43 ms.
 - Causa delle attese in carriera: a ogni ridisegno `subpage` costruiva tutte le pagine, non solo quella aperta. Ora solo quella aperta. A CPU 4×: «Salva carriera» da 264–459 a 91–121 ms; riserva in Finanze da 192–364 a 143–168 ms (gestore del clic).

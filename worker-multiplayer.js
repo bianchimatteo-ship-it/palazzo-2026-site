@@ -13,7 +13,7 @@ import {
 import { HttpError, SOCIAL, QUICK_MESSAGES, QUICK_REACTIONS, REPORT_REASONS, SOCIAL_SCHEMA, socialRoutes, sweepMultiplayer, afterMatchFinished, hubCounters, presenceFor, presenceForMany, namesOfMany, isBlocked, assertNotBlocked, settingsOf } from './worker-mp-social.js';
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel/duel-ai.js';
 import { DUEL_BASELINE } from './duel/baseline.generated.js';
-import { TRACK_SCHEMA, abandon as abandonTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
+import { isAbsent as absentPlayer, TRACK_SCHEMA, abandon as abandonTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
 import { ASYNC_HOURS, CORSA_DURATIONS, FORMATS, GAMES, GHOST_LEVEL, OBJECTIVE_BY_SCENARIO, PARTITO, LIVE_LOBBY_MINUTES, LIVE_PRESENCE_SECONDS, LIVE_SECONDS, LIVE_WEEKS } from './duel/duel-rules.js';
 import { AI_LEVELS, DEAL_TYPES, DURATIONS, EXTENSION_HOURS, MISSED_LIMIT, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_FREE, THEMES, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, DEAL_LIMITS } from './duel/duel-rules.js';
 
@@ -45,6 +45,7 @@ const MATCH_ID = /^[a-z0-9]{12,32}$/;
 const KEY = /^[A-Za-z0-9._:-]{8,80}$/;
 const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const INVITE_HOURS = 48;
+const STALE_REQUEST_SECONDS = 60;
 const MAX_ACTIVE = 5;
 const MAX_BODY = 40_000;
 const enc = new TextEncoder();
@@ -163,9 +164,10 @@ async function settleShared(env, db, id, clock) {
       bySeat[seat] = { seat, decisions: JSON.stringify(decisions), status: 'confirmed', auto: 'ai' };
     }
     const overdue = match.deadline_at && Date.parse(at) >= Date.parse(match.deadline_at);
-    // a live session does not wait for somebody who is not there: when the other one has confirmed and this one has no heartbeat for LIVE_PRESENCE_SECONDS, the week closes at once with the automatic turn
+    // a live session does not wait for somebody who is not there: when the other one has confirmed and this one has no heartbeat for LIVE_PRESENCE_SECONDS, the week closes at once with the automatic turn. Once:
+    // the week after waits for its whole clock, so that who lost the connection has the time to come back (closing at once again and again, two clicks of the other one were a forfeit in two seconds)
     const live = parse(match.config)?.format === 'live';
-    const gone = seat => live && Boolean(players.find(item => item.seat === seat)?.user_id) && (!players.find(item => item.seat === seat).last_seen_at || (Date.parse(at) - Date.parse(players.find(item => item.seat === seat).last_seen_at)) / 1000 > LIVE_PRESENCE_SECONDS);
+    const gone = seat => live && !(world.parties[seat].missed > 0) && absentPlayer(players.find(item => item.seat === seat), at);
     const ready = SEATS.every(seat => bySeat[seat]?.status === 'confirmed' || (gone(seat) && bySeat[other(seat)]?.status === 'confirmed'));
     if (!ready && !overdue) return match;
     const plans = {}; const autos = [];
@@ -252,7 +254,10 @@ export async function handleMultiplayer(request, env, url, { json, accountOf, en
           const old = await db.prepare('SELECT route, status, body FROM mp_requests WHERE user_id = ? AND key = ?').bind(account.id, routeKey).first();
           if (old?.route !== path) return json(request, { error: 'Questa chiave è già stata usata per un’altra richiesta.', code: 'key-reuse' }, 409);
           if (old?.body) return new Response(old.body, { status: old.status ?? 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-idempotent-replay': '1' } });
-          return json(request, { error: 'La stessa richiesta è ancora in elaborazione.', code: 'in-progress' }, 409);
+          // an answer that was never written after a minute belongs to a request cut half way: whoever takes the key over (one only) runs it again, and the guards on the state keep it from counting twice
+          const now = nowIso(env, clock);
+          const taken = await db.prepare('UPDATE mp_requests SET at = ? WHERE user_id = ? AND key = ? AND body IS NULL AND at < ?').bind(now, account.id, routeKey, new Date(Date.parse(now) - STALE_REQUEST_SECONDS * 1000).toISOString()).run();
+          if (!taken?.meta?.changes) return json(request, { error: 'La stessa richiesta è ancora in elaborazione.', code: 'in-progress' }, 409);
         }
       }
     }
@@ -273,7 +278,8 @@ export async function handleMultiplayer(request, env, url, { json, accountOf, en
     const status = error instanceof HttpError ? error.status : 500;
     if (status === 500 && globalThis.process?.env?.MP_DEBUG) console.error(error);
     const body = error instanceof HttpError ? { error: error.message, ...error.extra } : { error: 'Errore interno del multiplayer.' };
-    if (routeKey) { try { if (status >= 500) await db.prepare('DELETE FROM mp_requests WHERE user_id = ? AND key = ? AND body IS NULL').bind(account.id, routeKey).run(); else await db.prepare('UPDATE mp_requests SET status = ?, body = ? WHERE user_id = ? AND key = ?').bind(status, JSON.stringify(body), account.id, routeKey).run(); } catch { /* the key stays open */ } }
+    // only what was DONE is remembered. A refusal (invalid plan, too many requests, state changed) did nothing: kept under the key of the turn it would refuse the corrected plan too, until the match is lost
+    if (routeKey) { try { await db.prepare('DELETE FROM mp_requests WHERE user_id = ? AND key = ? AND body IS NULL').bind(account.id, routeKey).run(); } catch { /* the key stays open */ } }
     return json(request, body, status);
   }
 }
@@ -509,9 +515,10 @@ async function route(request, env, db, account, url, path, body, clock) {
   if (extra) return extra;
   // ----- lists
   if (path === '/api/mp/matches' && method === 'GET') {
-    const rows = (await db.prepare('SELECT mp_matches.* FROM mp_matches JOIN mp_players ON mp_players.match_id = mp_matches.id WHERE mp_players.user_id = ? ORDER BY mp_matches.updated_at DESC LIMIT 60').bind(account.id).all()).results ?? [];
+    const rows = (await db.prepare('SELECT mp_matches.* FROM mp_matches JOIN mp_players ON mp_players.match_id = mp_matches.id WHERE mp_players.user_id = ? ORDER BY CASE WHEN mp_matches.status IN (\'running\', \'ready\', \'lobby\') THEN 0 ELSE 1 END, mp_matches.updated_at DESC LIMIT 60').bind(account.id).all()).results ?? [];
     const out = [];
-    for (const match of rows) { const settled = match.status === 'running' ? await settleWeeks(env, db, match.id, clock) ?? match : match; out.push(matchSummary(settled, await playersOf(db, match.id), account.id)); }
+    // a match that cannot be brought up to date is listed as it is written: it never takes the others off the list
+    for (const match of rows) { const settled = match.status === 'running' ? await settleWeeks(env, db, match.id, clock).catch(() => null) ?? match : match; out.push(matchSummary(settled, await playersOf(db, match.id), account.id)); }
     return ok({ matches: out });
   }
   if (path === '/api/mp/open' && method === 'GET') {

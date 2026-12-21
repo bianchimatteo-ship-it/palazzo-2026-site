@@ -330,12 +330,15 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // A session that this phone could not take up (restore of a backup on another device, data of the app copied): said once, the player signs in again.
   if (!account.user && accountApi.vaultIssue() === 'session-missing') account.message = `La sessione dell’account ${accountApi.rememberedUsername() ? `«${accountApi.rememberedUsername()}» ` : ''}non è stata ripristinata su questo dispositivo: accedi di nuovo. Le carriere salvate qui restano.`;
   const setAccountStatus = status => { account.status = status; account.unreachable = status === 'unreachable'; };
+  // The session of who is signed in is renewed while the game is used (at the start and at every return to the page; a session younger than a week asks nothing): without it, it ended thirty days after the
+  // sign-in even for who plays every day, and the career in progress left the screen in the middle of a week.
+  const keepSession = () => { if (account.user) accountApi.renewSession().then(result => { if (result?.renewed) account.user = currentAccount(); }).catch(() => {}); };
   const probeAccount = async () => {
     if (account.status === 'none') return;
     setAccountStatus('checking');
     const details = {};
     setAccountStatus(await probeAccountService({ details }));
-    if (account.status === 'available') { account.service = { email: details.email === true, emailRequired: details.emailRequired === true }; accountApi.flushRevocations().catch(() => {}); if (account.user) accountApi.renewSession().then(result => { if (result?.renewed) account.user = currentAccount(); }).catch(() => {}); }
+    if (account.status === 'available') { account.service = { email: details.email === true, emailRequired: details.emailRequired === true }; accountApi.flushRevocations().catch(() => {}); keepSession(); }
     // Unreachable at the first opening: the player is not kept on the account screen, the local start is offered.
     render(store.getState(), store.getLastSaved());
   };
@@ -2687,7 +2690,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (data.localSection) { territory.localSection = data.localSection; saveViews(); render(store.getState(), store.getLastSaved()); }
         else if (data.localSeat) { territory.localSeat = territory.localSeat === data.localSeat ? null : data.localSeat; render(store.getState(), store.getLastSaved()); }
         else if (data.territoryMeasure) { territory.measure = data.territoryMeasure; render(store.getState(), store.getLastSaved()); }
-        else if (data.territoryRegion) { territory.region = data.territoryRegion; render(store.getState(), store.getLastSaved()); root.querySelector('.region-detail')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }
+        else if (data.territoryRegion) { territory.region = data.territoryRegion; if (store.getState().ui.activePage !== 'paese') store.navigate('paese'); else render(store.getState(), store.getLastSaved()); root.querySelector('.region-detail')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }
         else if (data.budgetLine) store.setBudget(data.budgetLine, Number(data.budgetLevel));
         else if (data.partyPriority) store.setPartyPriority(data.partyPriority, Number(data.partyPriorityLevel));
         else if (data.membershipFee) store.setMembershipFee(data.membershipFee);
@@ -4252,7 +4255,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   if (!languageChosen() && !usedBefore()) { menu.open = true; menu.view = 'lingua'; render(store.getState(), store.getLastSaved()); root.querySelector?.('[data-language-choice]')?.focus?.(); }
   else if (!account.user && account.status !== 'none' && !onboarding().account && !menu.localStart && menu.open) { menu.view = 'benvenuto'; menu.reveal = true; render(store.getState(), store.getLastSaved()); }
   // The account service is asked once at the opening (players already signed in find out at their first sync).
-  if (account.status === 'checking') probeAccount();
+  if (account.status === 'checking') probeAccount(); else keepSession();
   // Escape closes the confirmation dialog (it means “Annulla”).
   // The row of sub-pages is one scrolling line: arrows/Home/End move between its tabs (the focused tab is brought into view) and the mouse wheel scrolls it sideways when it overflows; touch and trackpad scroll it natively.
   root.addEventListener?.('keydown', event => {
@@ -4291,7 +4294,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // The network is back, the page is shown again, another tab signed in or out: the queue takes up what is written down (always after reading the version online again).
   globalThis.addEventListener?.('online', () => { if (account.user) syncEngine.flush(); });
   // The logos of the account follow the same moments (and one more: a signed-in page that stays open asks again every few minutes, so that what another device changed arrives).
-  globalThis.document?.addEventListener?.('visibilitychange', () => { if (!globalThis.document.hidden && account.user) { syncEngine.resume(); runLogoSync(); } });
+  globalThis.document?.addEventListener?.('visibilitychange', () => { if (!globalThis.document.hidden && account.user) { keepSession(); syncEngine.resume(); runLogoSync(); } });
   const logoPoll = setInterval(() => { if (account.user && !globalThis.document?.hidden && globalThis.navigator?.onLine !== false) runLogoSync(); }, 5 * 60 * 1000);
   logoPoll?.unref?.();
   globalThis.addEventListener?.('storage', event => {

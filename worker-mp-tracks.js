@@ -29,7 +29,7 @@ const historyOf = row => parse(row?.history) ?? [];
 const worldOfRow = row => parse(row.state);
 // the clock of a match: the end of an asynchronous match is a date, the end of a live round is a few seconds from now
 const matchDeadline = (config, at) => config.pace === 'free' ? plusH(at, config.asyncHours ?? 72) : plusS(at, config.liveSeconds ?? 90);
-const isAbsent = (player, at) => Boolean(player?.user_id) && (!player.last_seen_at || (Date.parse(at) - Date.parse(player.last_seen_at)) / 1000 > LIVE_PRESENCE_SECONDS);
+export const isAbsent = (player, at) => Boolean(player?.user_id) && (!player.last_seen_at || (Date.parse(at) - Date.parse(player.last_seen_at)) / 1000 > LIVE_PRESENCE_SECONDS);
 
 // ---------- start ----------
 export async function startTracks(h, db, match, players, at) {
@@ -195,7 +195,8 @@ export async function settleTracks(h, env, db, id, clock) {
     const players = await h.playersOf(db, id);
     const week = Math.min(...running.map(seat => rows[seat].week));
     const turns = Object.fromEntries((await h.turnsOf(db, id, week)).map(item => [item.seat, item]));
-    const absent = running.filter(seat => isAbsent(players.find(item => item.seat === seat), at));
+    // who is not there does not hold up the round, once: the round after waits for its whole clock, so that a lost connection has the time to come back before the second missed turn
+    const absent = running.filter(seat => !(worldOfRow(rows[seat]).parties[PLAYER].missed > 0) && isAbsent(players.find(item => item.seat === seat), at));
     const ready = running.every(seat => turns[seat]?.status === 'confirmed' || absent.includes(seat));
     if (!ready && !overdue) return match;
     const autos = running.filter(seat => turns[seat]?.status !== 'confirmed');

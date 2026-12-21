@@ -18,6 +18,7 @@ function syncAccount() {
   if (mark === accountMark) return;
   accountMark = mark; S.epoch = (S.epoch ?? 0) + 1; mpForget(); loading = null;
   photo = null; Object.assign(S, structuredClone(FRESH), { error: '', notice: '', busy: '', draft: null });
+  if (mark && hosts.size) setTimeout(boot, 0);   // the page of the account that is there now is loaded: it never stays on the empty shape
 }
 
 // a short note that goes away by itself

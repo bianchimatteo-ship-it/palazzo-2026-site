@@ -43,9 +43,10 @@ export async function mpCall(method, path, body = null, options = {}) {
 }
 // Nothing of an account may reach the next one: called at sign-out and at an account change.
 export const mpForget = () => inflight.clear();
-// A short, one-way mark of the signed-in session (never the token): the page compares it to know that the account changed and drops what it keeps in memory.
+// A short, one-way mark of the signed-in ACCOUNT: the page compares it to know that the account changed and drops what it keeps in memory. It is made from the name, never from the token: a session that is
+// renewed (a new token, the same player) is not another account, and must not close the match that is open.
 export const mpUser = () => String(currentAccount()?.username ?? '');
-export const mpAccountKey = () => { const token = String(currentAccount()?.token ?? ''); if (!token) return ''; let h = 5381; for (let i = 0; i < token.length; i++) h = ((h << 5) + h + token.charCodeAt(i)) | 0; return `a${(h >>> 0).toString(36)}`; };
+export const mpAccountKey = () => { const name = mpUser(); if (!name) return ''; let h = 5381; for (let i = 0; i < name.length; i++) h = ((h << 5) + h + name.charCodeAt(i)) | 0; return `a${(h >>> 0).toString(36)}`; };
 // The state of the service, told apart: `on`, `disabled` (the service says it is off), `offline` (no network), `timeout` (no answer in time) or `error` (an answer that is a failure). `enabled` stays what the callers
 // of the first version read; a network problem is no longer taken for a disabled service.
 export async function mpStatus({ timeout = 6000 } = {}) {

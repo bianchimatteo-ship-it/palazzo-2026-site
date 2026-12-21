@@ -122,6 +122,8 @@ export const PHRASES = [
   ["Settimana {} · {} · salvato il {}", "Week {1} · {2} · saved on {3}"],
   ["Carica", "Load"],
   ["salvata il {} · revisione {}", "saved on {1} · revision {2}"],
+  ["Le tue carriere sono al sicuro", "Your careers are safe"],
+  ["Accedi con il tuo account per ritrovarle. Nulla è stato eliminato.", "Sign in with your account to find them again. Nothing has been deleted."],
   ["Le carriere di questo dispositivo compaiono dopo l’accesso con il loro account. Nulla è stato eliminato.", "The careers on this device appear after signing in with their account. Nothing has been deleted."],
   ["{} a un account e non {}: accedi con l’account a cui appartengono. Nulla è stato eliminato.", "{1} to an account and not {2}: sign in with the account they belong to. Nothing has been deleted."],
   ["{} Importa una partita da file", "{1} Import a game from a file"],

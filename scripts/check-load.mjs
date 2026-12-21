@@ -74,7 +74,7 @@ else {
         const entries = performance.getEntriesByType('resource');
         const modules = entries.filter(item => /^\\/src\\/.*\\.js$/.test(new URL(item.name).pathname));
         const failed = entries.filter(item => item.responseStatus >= 400 && !new URL(item.name).pathname.startsWith('/api/')).map(item => item.name + ' ' + item.responseStatus);
-        return { modules: modules.length, failed, requests: entries.length, transfer: entries.reduce((sum, item) => sum + (item.encodedBodySize || 0), 0),
+        return { modules: modules.length, paths: [...new Set(modules.map(item => new URL(item.name).pathname.slice(1)))], failed, requests: entries.length, transfer: entries.reduce((sum, item) => sum + (item.encodedBodySize || 0), 0),
           firstStart: Math.round(Math.min(...modules.map(item => item.startTime))), lastStart: Math.round(Math.max(...modules.map(item => item.startTime))), lastEnd: Math.round(Math.max(...modules.map(item => item.responseEnd))) };
       })()`);
       await send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -87,7 +87,14 @@ else {
     const best = async page => { let top = null; for (let run = 0; run < 3; run++) { const r = await measure(page); if (!top || r.spread < top.spread) top = r; } return top; };
     const withPreload = await best('index.html');
     const without = await best('nopreload.html');
-    for (const result of [withPreload, without]) assert.ok(result.modules >= graph.list.length - 2 && result.modules <= graph.list.length + 2, `Moduli caricati da ${result.page}: ${result.modules} (grafo ${graph.list.length}): niente scaricato in più.`);
+    // what is downloaded on purpose after the menu (core/late-engines.js, asked by main.js) and the guard of the start: named one by one, so that anything else in excess is still a failure
+    const inGraph = new Set(graph.list.map(item => item.path)), late = new Set(['src/boot-guard.js']);
+    for (const entry of [...(await readFile(join(root, 'src/core/late-engines.js'), 'utf8')).matchAll(/import\('\.\/([\w-]+\.js)/g)].map(item => `src/core/${item[1]}`)) for (const item of (await moduleGraph(entry)).list) if (!inGraph.has(item.path)) late.add(item.path);
+    for (const result of [withPreload, without]) {
+      const extra = result.paths.filter(path => !inGraph.has(path) && !late.has(path)), missing = [...inGraph].filter(path => !result.paths.includes(path));
+      assert.deepEqual(extra, [], `${result.page}: niente scaricato oltre al grafo e ai motori rimandati.`);
+      assert.ok(missing.length <= 2, `${result.page}: moduli del grafo non scaricati: ${missing.join(', ')}.`);
+    }
     assert.ok(withPreload.menuMs < 30000, `Il menu compare in ${withPreload.menuMs} ms (limite 30 s con la CPU 4 volte più lenta).`);
     // the point of the announcements: the requests of all the modules leave together instead of one import level after the other (the gap is what a network round trip multiplies by the levels)
     assert.ok(withPreload.spread * 2 <= without.spread, `Con modulepreload le richieste dei moduli partono entro ${withPreload.spread} ms, senza entro ${without.spread} ms: almeno la metà in meno.`);
