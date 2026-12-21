@@ -1024,7 +1024,18 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (pendingConfirm) root.querySelector?.('[data-confirm="cancel"]')?.focus?.();
     // Rings, figures and bars of the page fill once when the page (or the week) changes; never again on a redraw, and only with the interface motion on «Complete».
     // page transition: only when the page changes (never on a redraw of the same page), only with «Complete» motion; CSS skips it under prefers-reduced-motion
-    if (settings.interfaceMotion === 'full' && enteredPage !== state.ui.activePage) { const wrap = root.querySelector('.page-wrap'); if (wrap) { wrap.classList.add('is-entering'); wrap.addEventListener('animationend', () => wrap.classList.remove('is-entering'), { once: true }); } }
+    // ONE entry per real navigation: the class is put on the wrapper only when the active page changed, it leaves when the wrapper's OWN animation ends or is cancelled (an `animationend` of a child, a card or a
+    // seat does not count), and a redraw of the same page (a lazy module, a toast, new data, an inner tab) builds a wrapper without it: nothing plays twice. «Ridotte»: a short fade; «Disattivate»: none.
+    if (settings.interfaceMotion !== 'off' && enteredPage !== state.ui.activePage) {
+      const wrap = root.querySelector('.page-wrap');
+      if (wrap) {
+        wrap.classList.add('is-entering');
+        const finish = event => { if (event && (event.target !== wrap || !/^(mu-page|mu-page-soft)$/.test(event.animationName ?? ''))) return; wrap.classList.remove('is-entering'); wrap.removeEventListener('animationend', finish); wrap.removeEventListener('animationcancel', finish); };
+        wrap.addEventListener('animationend', finish); wrap.addEventListener('animationcancel', finish);
+        // no animation actually runs (system preference, a style that skips it): the class must not stay on the wrapper
+        globalThis.setTimeout?.(() => { if (wrap.isConnected && !wrap.getAnimations?.().length) finish(); }, 120);
+      }
+    }
     enteredPage = state.ui.activePage;
     // a cinematic waiting (coronation, succession, oath, inauguration): played by the Director player (skip and close are there); with the scene motion off the static card stays
     { const shot = store.cinematicView?.(); const dir = globalThis.__politicandoDirector; if (shot && dir && !dir.isOpen() && settings.sceneMotion !== 'off' && !wizard) {

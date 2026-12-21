@@ -27,18 +27,21 @@ export function floorBand(votes, modeOf = () => null) {
   return `<div class="floor-band" data-floor-band data-floor-count="${votes.length}">${votes.map(vote => floorOffer(vote, { mode: modeOf(vote.id) })).join('')}</div>`;
 }
 
+import { trapFocus } from './focus-trap.js?v=20261219-5';
 let current = null, previousFocus = null;
 // Whether the floor-vote overlay is on screen right now (app.js: the ad banner is never shown while it is).
 export function isFloorOpen() { return current !== null; }
 export function closeFloor() {
   if (!current) return;
   for (const id of current.timers) clearTimeout(id);
+  const release = current.release;
   current.root.remove();
-  document.removeEventListener('keydown', onKey, true);
   current = null;
-  try { previousFocus?.focus?.({ preventScroll: true }); } catch { /* the opener may be gone */ }
+  // the page behind is reachable again and the focus returns to the control that opened the sitting (the fallback is the one saved at the opening)
+  if (release) release(); else { try { previousFocus?.focus?.({ preventScroll: true }); } catch { /* the opener may be gone */ } }
 }
-function onKey(event) { if (event.key === 'Escape' && current && current.root.dataset.floorPhase !== 'conteggio') { event.stopPropagation(); const done = current.onClose; closeFloor(); done?.(); } }
+// Escape closes the sitting except while the vote is being counted (the vote is already cast): the shared trap calls this
+function onEscape() { if (current && current.root.dataset.floorPhase !== 'conteggio') { const done = current.onClose; closeFloor(); done?.(); } }
 
 // «presentato dal governo», «dalla commissione», «da Tu…»: the article joins the preposition (a name of the data keeps its own capital).
 const presentedBy = name => /^Il /.test(name) ? `dal ${name.slice(3)}` : /^La /.test(name) ? `dalla ${name.slice(3)}` : /^Governo /.test(name) ? `dal ${name}` : /^Tu\b/.test(name) ? 'da te, primo firmatario' : `da ${name}`;
@@ -81,8 +84,8 @@ export function openFloor(vote, { mode = 'simulata', motion = 'full', cast, aula
     <section class="floor-ballot" data-floor-ballot hidden><h3>IL TUO VOTO</h3><p>Voti di persona: scegli e conferma. L’astensione è un voto espresso, non un’assenza.</p><div class="floor-choices" role="group" aria-label="Il tuo voto">${choices}</div><p class="floor-hint" data-floor-hint>Il tuo gruppo è orientato a votare ${esc(LINE_LABELS[vote.line] ?? vote.line)}: la scelta resta tua.</p><div class="floor-confirm"><button type="button" class="primary-button cta-hero" data-floor-confirm disabled>CONFERMA IL VOTO</button><small data-floor-picked>Nessun voto scelto.</small></div></section>
     <section class="floor-result" data-floor-result hidden></section></div>`;
   document.body.appendChild(root);
-  document.addEventListener('keydown', onKey, true);
   current = { root, timers: [], onClose };
+  current.release = trapFocus(root, { onEscape });   // Tab stays in the window, the page behind is inert; the ballot takes the focus below when it opens
   const said = root.querySelector('.floor-said'), ballot = root.querySelector('[data-floor-ballot]'), confirm = root.querySelector('[data-floor-confirm]'), picked = root.querySelector('[data-floor-picked]');
   const lines = presidentLines(vote);
   const openBallot = () => { ballot.hidden = false; root.dataset.floorPhase = 'voto'; if (vote.intention) pick(vote.intention, true); (root.querySelector('.floor-choice[aria-pressed="true"]') ?? root.querySelector('.floor-choice'))?.focus?.({ preventScroll: true }); };

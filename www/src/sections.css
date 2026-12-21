@@ -2884,7 +2884,7 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .working-notice { position: fixed; z-index: 2000; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 10px 16px; border: 1px solid color-mix(in srgb, var(--accent, #e7c765) 60%, transparent); border-radius: 999px; background: var(--panel, #1d1e1a); color: var(--ink, #fff); font: 700 14px/1.2 'DM Sans', sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.45); pointer-events: none; }
 .working-notice i { width: 14px; height: 14px; border: 2px solid color-mix(in srgb, var(--accent, #e7c765) 35%, transparent); border-top-color: var(--accent, #e7c765); border-radius: 50%; animation: working-spin .8s linear infinite; }
 @keyframes working-spin { to { transform: rotate(360deg); } }
-html[data-ui-motion="off"] .working-notice i { animation: none; border-top-color: var(--accent, #e7c765); border-right-color: var(--accent, #e7c765); }
+html:is([data-ui-motion="off"], [data-ui-motion="reduced"]) .working-notice i { animation: none; border-top-color: var(--accent, #e7c765); border-right-color: var(--accent, #e7c765); }
 @media (prefers-reduced-motion: reduce) { .working-notice i { animation: none; } }
 
 /* Languages announced but not open yet: recognisable, clearly unavailable, not reachable by click, touch or keyboard */

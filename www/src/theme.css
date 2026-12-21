@@ -471,9 +471,9 @@ b.down { color: var(--critical-ink); }
 /* ---------- states & motion ---------- */
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(196,166,106,.45); } 100% { box-shadow: 0 0 0 10px rgba(196,166,106,0); } }
-.page-wrap > *, .menu-panel > * { animation: rise .32s ease-out both; }
+.menu-panel > * { animation: rise .32s ease-out both; }   /* the pages no longer animate every child on every redraw: the entry is `.page-wrap.is-entering` (evolution.css), played once per navigation */
 .advance-button:not(:disabled) { animation: pulse-ring 2.4s ease-out infinite; }
-html[data-ui-motion="reduced"] .page-wrap > *, html[data-ui-motion="reduced"] .menu-panel > * { animation-duration: .12s; }
+html[data-ui-motion="reduced"] .menu-panel > * { animation-duration: .12s; }
 html[data-ui-motion="reduced"] .advance-button { animation: none; }
 /* The interface motion is OFF by default: no movement of panels, texts, notices, counters or decorative effects. The game scenes (stage, Aula, election night, scene windows) have their own preference
    (data-scene-motion) and are left out: the stage, the characters, the flags, the crowd, the studios, the vote and the Aula keep moving. */

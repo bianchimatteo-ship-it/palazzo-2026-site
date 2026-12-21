@@ -20,6 +20,18 @@ export const APPOINTMENT_RULES = Object.freeze({
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 export const fitScale = fit => clamp((fit - 50) / 50, -1, 1);
 const label = key => ({ vitality: 'vitalità delle sezioni', cohesion: 'coesione', discipline: 'disciplina', communication: 'comunicazione', cadres: 'quadri', members: 'nuove adesioni' })[key] ?? key;
+// the effect as the page says it: the members' one is a weekly join rate (a fraction, fading in a few weeks), shown in percentage points; the others are points of the indicator
+const effectText = effect => effect.key === 'members' ? `${effect.label} ${effect.amount >= 0 ? '+' : ''}${(effect.amount * 100).toFixed(2).replace('.', ',')} punti % a settimana, in calo` : `${effect.label} ${effect.amount >= 0 ? '+' : ''}${effect.amount}`;
+// An effect smaller than one point is NOT lost to the rounding of the indicator: the remainder is carried (org.effectCarry, additive field: missing = nothing carried) and added to the next one, so that the
+// sum of the effects booked is exactly the sum announced by the previews.
+function addWhole(org, key, amount, min = 0, max = 100) {
+  const carry = { ...(org.effectCarry ?? {}) };
+  const total = (carry[key] ?? 0) + amount;
+  const before = org[key], next = Math.round(clamp(before + total, min, max)), delta = next - before;
+  carry[key] = Math.round((total - delta) * 1000) / 1000;
+  org.effectCarry = carry; org[key] = next;
+  return delta;
+}
 // How many consecutive terms this person already holds in this position (from the log: nominations of the same person without anyone else in between).
 export function consecutiveTerms(log = [], positionId, personId) {
   let terms = 0;
@@ -38,7 +50,7 @@ export function appointmentPreview({ positionId, fit = null, leader = false, has
   const money = fromTreasury ? tier.treasury : tier.funds;
   const cost = { money, source: fromTreasury ? 'tesoreria del partito' : 'fondi personali', capital: tier.capital + (replacing ? 1 : 0) };
   const scale = fit === null ? 0 : fitScale(fit);
-  const effects = Object.entries(rule.effects).map(([key, value]) => ({ key, label: label(key), amount: Math.round(value * scale * 100) / 100 }));
+  const effects = Object.entries(rule.effects).map(([key, value]) => ({ key, label: label(key), amount: key === 'members' ? Math.round(value * scale * 10000) / 10000 : Math.round(value * scale * 100) / 100 }));
   let blocked = null;
   const pool = fromTreasury ? treasury : resources.funds ?? 0;
   if (fit !== null) {
@@ -47,7 +59,7 @@ export function appointmentPreview({ positionId, fit = null, leader = false, has
     else if ((resources.politicalCapital ?? 0) < cost.capital) blocked = `Servono ${cost.capital} punti di capitale politico.`;
   }
   const expires = current?.since != null ? current.since + TERM_WEEKS : null;
-  const lines = [fit === null ? 'Incarico lasciato vacante: nessun costo, ma si perde il bonus allo staff.' : `${effects.map(effect => `${effect.label} ${effect.amount >= 0 ? '+' : ''}${effect.amount}`).join(' · ')}${scale < 0 ? ' (compatibilità bassa: peggiora)' : scale === 0 ? ' (compatibilità media: nessun effetto)' : ''}`];
+  const lines = [fit === null ? 'Incarico lasciato vacante: nessun costo, ma si perde il bonus allo staff.' : `${effects.map(effectText).join(' · ')}${scale < 0 ? ' (compatibilità bassa: peggiora)' : scale === 0 ? ' (compatibilità media: nessun effetto)' : ''}`];
   return { cost, effects, lines, blocked, fromTreasury, expires, says: rule.says, termWeeks: TERM_WEEKS };
 }
 // Applies the effects to the organization (a copy made by the caller). Returns the lines for the chronicle.
@@ -57,9 +69,9 @@ export function applyAppointmentEffects(org, positionId, fit, week = 0) {
   const scale = fitScale(fit), lines = [];
   for (const [key, value] of Object.entries(rule.effects)) {
     const amount = value * scale;
-    if (key === 'vitality') for (const section of org.sections) section.vitality = Math.round(clamp(section.vitality + amount, 0, 100));
-    else if (key === 'cohesion') org.cohesion = Math.round(clamp(org.cohesion + amount, 0, 100));
-    else if (key === 'discipline') org.discipline = Math.round(clamp(org.discipline + amount, 0, 100));
+    if (key === 'vitality') { const carry = { ...(org.effectCarry ?? {}) }; const total = (carry.vitality ?? 0) + amount; const delta = Math.round(total); carry.vitality = Math.round((total - delta) * 1000) / 1000; org.effectCarry = carry; if (delta) for (const section of org.sections) section.vitality = Math.round(clamp(section.vitality + delta, 0, 100)); }
+    else if (key === 'cohesion') addWhole(org, 'cohesion', amount);
+    else if (key === 'discipline') addWhole(org, 'discipline', amount);
     else if (key === 'cadres') org.cadres = Math.max(0, Math.round(org.cadres + amount));
     else if (key === 'members') org.membership = { ...(org.membership ?? {}), boost: Math.max(0, (org.membership?.boost ?? 0) + amount) };
     else if (key === 'communication' && amount > 0) org.lastCommunicationWeek = week;
