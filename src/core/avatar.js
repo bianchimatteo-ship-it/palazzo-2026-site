@@ -74,8 +74,11 @@ export const DEFAULT_AVATAR = Object.freeze({ face: 'maschile', skin: 'chiara', 
 
 const hashText = value => [...String(value)].reduce((n, char) => (Math.imul(n, 31) + char.charCodeAt(0)) >>> 0, 2166136261) >>> 0;
 // The look of a career that was made before avatars: always the same for the same character (from its id), without beard, moustache or glasses.
+// The people the engine makes come in rows («persona-<career>-0», «-1», …): their ids differ in the last digit only and the plain hash gave twelve neighbours the same face, so for them its bits are mixed.
+// Every other character (the player and the politicians of the database included) keeps the look it always had.
+const mixed = h => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; };
 export function defaultAvatarFor(seed) {
-  const h = hashText(seed ?? 'giocatore');
+  const plain = hashText(seed ?? 'giocatore'), h = /^(?:persona|figura)-/.test(String(seed)) ? mixed(plain) : plain;
   const pick = (field, shift) => AVATAR_OPTIONS[field][((h >>> shift) + (h >>> (shift + 7))) % AVATAR_OPTIONS[field].length].id;
   return { ...DEFAULT_AVATAR, face: pick('face', 1), skin: pick('skin', 3), hair: pick('hair', 5), hairstyle: pick('hairstyle', 9), jacket: pick('jacket', 13) };
 }

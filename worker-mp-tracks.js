@@ -307,7 +307,7 @@ function mirrorResult(result, seat) {
 export function viewTrack(h, match, players, seat, rows, turns, now) {
   const config = parse(match.config);
   const mine = rows[seat], rival = rows[other(seat)];
-  const mePlayer = players.find(item => item.seat === seat), rivalPlayer = players.find(item => item.seat === other(seat));
+  const shown = h.sharedParty(config, players), mePlayer = shown.find(item => item.seat === seat), rivalPlayer = shown.find(item => item.seat === other(seat));
   const world = mine ? worldOfRow(mine) : null;
   const myTurn = turns.find(item => item.seat === seat && item.week === mine?.week);
   const rivalTurn = turns.find(item => item.seat === other(seat) && item.week === mine?.week);
@@ -315,7 +315,7 @@ export function viewTrack(h, match, players, seat, rows, turns, now) {
   const view = world ? viewFor(world, PLAYER) : null;
   if (view) { delete view.config.seed; view.parties = { A: { ...view.parties.A }, B: { ...view.parties.B } }; }
   const live = config.format === 'live';
-  const players2 = [{ ...h.publicPlayer(mePlayer), seat: 'A' }, rivalPlayer ? { ...h.publicPlayer(rivalPlayer), seat: 'B' } : null].filter(Boolean);
+  const players2 = [{ ...h.publicPlayer(mePlayer, true), seat: 'A' }, rivalPlayer ? { ...h.publicPlayer(rivalPlayer, true), seat: 'B' } : null].filter(Boolean);
   const finished = match.status === 'finished' || match.status === 'abandoned';
   return {
     id: match.id, mode: match.mode, status: match.status, visibility: match.visibility, config, week: mine?.week ?? 1, revision: match.revision, serverTime: now, deadline: match.deadline_at,

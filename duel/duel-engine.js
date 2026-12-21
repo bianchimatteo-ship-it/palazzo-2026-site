@@ -6,7 +6,7 @@ import { DUEL_BASELINE } from './baseline.generated.js';
 import { DUEL_PARTY_CATALOG, DUEL_PARTY_SOURCE } from './party-catalog.generated.js';
 import { LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS } from '../src/ui/party-logo.js';
 import {
-  AI_LEVELS, ASYNC_HOURS, BASE_WEEKLY_INCOME, CONFIG_VERSION, CORSA, CORSA_DURATIONS, objectiveFor, DEAL_LIMITS, FORMATS, GAMES, LIVE_SECONDS, LIVE_WEEKS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES } from './duel-rules.js';
+  AI_LEVELS, ASYNC_HOURS, BASE_WEEKLY_INCOME, CONFIG_VERSION, CORSA, PARTITO, CORSA_DURATIONS, objectiveFor, DEAL_LIMITS, FORMATS, GAMES, LIVE_SECONDS, LIVE_WEEKS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES } from './duel-rules.js';
 
 // the logo of a party of one's own, built with the shapes, symbols and second colours of the career (src/ui/party-logo.js, the same module): only a look, no effect on any number
 const cleanLogo = raw => raw && LOGO_SHAPES[raw.shape] && LOGO_SYMBOLS[raw.symbol] ? { shape: raw.shape, symbol: raw.symbol, secondary: LOGO_SECONDARY_PALETTE.includes(raw.secondary) ? raw.secondary : LOGO_SECONDARY_PALETTE[0] } : null;
@@ -46,11 +46,12 @@ export function normalizeConfig(raw = {}) {
   if (second && !game) errors.push('Modalità di gioco non valida.');
   if (second && !format) errors.push('Formato di partita non valido.');
   // the second version always plays «first to the objective»: the comparison at the deadline is the fallback of that same race, never a different game
-  const input = second ? { ...raw, mode: 'race', ...(game === 'corsa' ? CORSA : {}), ...(format === 'live' ? { weeks: LIVE_WEEKS[game] ?? 6 } : {}) } : raw;
+  const canonical = second && game === 'partito' && raw.scenario === undefined;
+  const input = second ? { ...raw, mode: 'race', ...(game === 'corsa' ? CORSA : canonical ? PARTITO : {}), ...(format === 'live' ? { weeks: LIVE_WEEKS[game] ?? 6 } : {}) } : raw;
   const scenario = SCENARIOS[input.scenario] ? input.scenario : null;
   if (!scenario) errors.push('Scenario non valido.');
   // the objective of a NEW match (second version) is the server's decision from game and scenario: whatever the client sent is ignored; a first-version match keeps the objective it asked for
-  const objective = second ? (scenario ? objectiveFor(game, scenario) : null) : (OBJECTIVES[input.objective] ? input.objective : null);
+  const objective = second ? (canonical ? PARTITO.objective : scenario ? objectiveFor(game, scenario) : null) : (OBJECTIVES[input.objective] ? input.objective : null);
   if (!objective) errors.push(second ? 'Obiettivo non determinabile per questo livello elettorale.' : 'Obiettivo non valido.');
   else if (scenario && !OBJECTIVES[objective].scenarios.includes(scenario)) errors.push('Questo obiettivo non è disponibile per il livello elettorale scelto.');
   const mode = MODES[input.mode] ? input.mode : null;
@@ -74,6 +75,13 @@ export function normalizeConfig(raw = {}) {
     });
   }
   return { ok: errors.length === 0, errors, config };
+}
+// The rules of a match that is being CREATED now (invitation, challenge, open match, quick match, training, tournament, rematch). In the second version nobody chooses a scenario, a town or a goal: whatever a
+// client sends for them (an old page still open, a request written by hand) is dropped, and the server gives both players its own. Matches already stored are never passed through here.
+export function newMatchConfig(raw = {}) {
+  if (!(raw?.v === CONFIG_VERSION || raw?.game !== undefined || raw?.format !== undefined)) return normalizeConfig(raw ?? {});
+  const { scenario, objective, place, reform, ...rest } = raw;
+  return normalizeConfig(rest);
 }
 // The town the match starts from: a LABEL of the scenario (the numbers of a scenario are the same for everybody, so that the size of a town can never be an advantage).
 const cleanPlace = raw => {
@@ -104,6 +112,8 @@ export function partyClash(name, abbr, others = []) {
 // The positions of a party (the career's four: economia, welfare, ambiente, europa; 1 = left / 5 = right of the axis, 3 = centre): identity shown in the summary and to the rival, with no effect on the numbers.
 export const POSITION_KEYS = Object.freeze(['economia', 'welfare', 'ambiente', 'europa']);
 const cleanPositions = raw => Object.fromEntries(POSITION_KEYS.map(key => { const value = Math.round(Number(raw?.[key])); return [key, value >= 1 && value <= 5 ? value : 3]; }));
+// The general orientation of a party made by the player (the same list of the career): a label of its identity, no effect on the numbers.
+export const ORIENTATIONS = Object.freeze(['Centrismo civico', 'Progressista', 'Conservatore', 'Liberale', 'Socialdemocratico', 'Ecologista', 'Popolare', 'Autonomista', 'Altro']);
 // `second`: the player of a NEW (second-version) match: three or four priorities and the four positions of the career. A first-version match keeps exactly three priorities and no positions: nothing changes for it.
 export function normalizePlayer(raw = {}, fallbackName = 'Giocatore', { second = false } = {}) {
   const errors = [];
@@ -130,7 +140,7 @@ export function normalizePlayer(raw = {}, fallbackName = 'Giocatore', { second =
   const leader = { firstName: cleanText(raw.leader?.firstName, 24, fallbackName), lastName: cleanText(raw.leader?.lastName, 24), gender: ['uomo', 'donna'].includes(raw.leader?.gender) ? raw.leader.gender : 'donna', avatar: null };
   if (!leader.firstName) errors.push('Serve il nome del leader.');
   try { const text = JSON.stringify(raw.leader?.avatar ?? null); if (text.length <= 4000) leader.avatar = JSON.parse(text); } catch { /* no avatar */ }
-  return { ok: errors.length === 0, errors, player: { party: { name, abbr, color, ...(!existing && !catalog && cleanLogo(raw.party?.logo) ? { logo: cleanLogo(raw.party.logo) } : {}), ...(existing ? { baselineId: existing.id } : {}), ...(catalog ? { catalogId: catalog.id, source: DUEL_PARTY_SOURCE, snapshot: { name: catalog.name, abbr: catalog.abbr, color: catalog.color, kind: catalog.kind, position: catalog.position } } : {}) , ...(second && cleanText(raw.party?.description, 160) ? { description: cleanText(raw.party.description, 160) } : {}) }, leader, profile, priorities, staff, lean, ...(second ? { positions: cleanPositions(raw.positions) } : {}) } };
+  return { ok: errors.length === 0, errors, player: { party: { name, abbr, color, ...(!existing && !catalog && cleanLogo(raw.party?.logo) ? { logo: cleanLogo(raw.party.logo) } : {}), ...(existing ? { baselineId: existing.id } : {}), ...(catalog ? { catalogId: catalog.id, source: DUEL_PARTY_SOURCE, snapshot: { name: catalog.name, abbr: catalog.abbr, color: catalog.color, kind: catalog.kind, position: catalog.position } } : {}) , ...(second && cleanText(raw.party?.description, 160) ? { description: cleanText(raw.party.description, 160) } : {}), ...(second && !existing && !catalog && ORIENTATIONS.includes(raw.party?.orientation) ? { orientation: raw.party.orientation } : {}) }, leader, profile, priorities, staff, lean, ...(second ? { positions: cleanPositions(raw.positions) } : {}) } };
 }
 
 function allocateSeats(total, weights) {
@@ -213,7 +223,7 @@ export function createDuel({ seed, config, players }) {
 function makeParty(world, seat, raw, scenario) {
   const rand = rngFor(world.seed, 'party', seat);
   const party = {
-    seat, kind: raw.kind ?? 'human', name: raw.party.name, abbr: raw.party.abbr, color: raw.party.color, baselineId: raw.party.baselineId ?? null, catalogId: raw.party.catalogId ?? null, logo: raw.party.logo ?? null, leader: raw.leader, profile: raw.profile, priorities: raw.priorities, ...(raw.positions ? { positions: raw.positions } : {}), ...(raw.party.description ? { description: raw.party.description } : {}),
+    seat, kind: raw.kind ?? 'human', name: raw.party.name, abbr: raw.party.abbr, color: raw.party.color, baselineId: raw.party.baselineId ?? null, catalogId: raw.party.catalogId ?? null, logo: raw.party.logo ?? null, leader: raw.leader, profile: raw.profile, priorities: raw.priorities, ...(raw.positions ? { positions: raw.positions } : {}), ...(raw.party.description ? { description: raw.party.description } : {}), ...(raw.party.orientation ? { orientation: raw.party.orientation } : {}),
     lean: r2(raw.lean ?? 0), level: raw.level ?? null,
     stats: { consensus: 40, popularity: 40, notoriety: 35, reputation: 50, influence: 30, experience: 30 },
     res: { funds: scenario.funds, treasury: scenario.treasury, capital: 6, prep: 10 },
@@ -934,7 +944,7 @@ function settleDeals(world, week, report) {
 // ---------- the views ----------
 const publicParty = (world, seat) => {
   const p = world.parties[seat];
-  return { seat, kind: p.kind, name: p.name, abbr: p.abbr, color: p.color, logo: p.logo ?? null, leader: p.leader, profile: p.profile, priorities: p.priorities, ...(p.positions ? { positions: p.positions } : {}), ...(p.description ? { description: p.description } : {}), stats: { reputation: r1(p.stats.reputation), notoriety: r1(p.stats.notoriety) }, org: { members: Math.round(p.org.members / 10) * 10, sections: p.org.sections }, staff: Object.fromEntries(Object.entries(p.staff).map(([role, person]) => [role, { name: person.name }])), slate: Object.fromEntries(Object.entries(p.slate).map(([tid, c]) => [tid, { name: c.name, type: c.type }])), level: p.level, lean: p.lean };
+  return { seat, kind: p.kind, name: p.name, abbr: p.abbr, color: p.color, logo: p.logo ?? null, leader: p.leader, profile: p.profile, priorities: p.priorities, ...(p.positions ? { positions: p.positions } : {}), ...(p.description ? { description: p.description } : {}), ...(p.orientation ? { orientation: p.orientation } : {}), stats: { reputation: r1(p.stats.reputation), notoriety: r1(p.stats.notoriety) }, org: { members: Math.round(p.org.members / 10) * 10, sections: p.org.sections }, staff: Object.fromEntries(Object.entries(p.staff).map(([role, person]) => [role, { name: person.name }])), slate: Object.fromEntries(Object.entries(p.slate).map(([tid, c]) => [tid, { name: c.name, type: c.type }])), level: p.level, lean: p.lean };
 };
 const privateParty = (world, seat) => { const p = world.parties[seat]; return { ...publicParty(world, seat), stats: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, r1(v)])), res: { funds: Math.round(p.res.funds), treasury: Math.round(p.res.treasury), capital: r1(p.res.capital), prep: r1(p.res.prep) }, org: { ...p.org, militants: r1(p.org.militants), members: Math.round(p.org.members) }, slate: p.slate, staff: p.staff, closeness: p.closeness, network: r1(p.network), uses: p.uses }; };
 // What a player may see: everything public (both parties, the published poll, the projection in seats, events, deals, chronicle) and ONLY their own private data. The other plan, the other resources and

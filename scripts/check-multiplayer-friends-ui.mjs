@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { chromeAvailable, withBrowser, pause, waitFor } from './lib/browser.mjs';
+import { wizardDriver } from './lib/mp-wizard-driver.mjs';
 import { CLIPPED_TEXT } from './lib/clipped-text.mjs';
 if (!chromeAvailable) { console.log('Chrome non disponibile: controllo amici saltato.'); process.exit(0); }
 const out = new URL('../docs/qa/screenshots/multiplayer/', import.meta.url).pathname; await mkdir(out, { recursive: true });
@@ -21,6 +22,8 @@ try {
     const overflow = () => evaluate(`Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)`);
     const CLIPPED_TEXT_EXPR = `(${CLIPPED_TEXT})`;   // the real-clipping detector, the same of the responsive audit
     const widths = [1280, 820, 390, 320];
+    const W = wizardDriver(evaluate);
+    const page = view => click(`.mp-shell [data-mp-view="${view}"]`);
     const measure = async name => { for (const w of widths) { await viewport(w, 900, w < 800); await pause(250); const o = await overflow(); ok(o <= 1, `${name}: scorrimento orizzontale a ${w} px (${o})`); const cut = await evaluate(CLIPPED_TEXT_EXPR); ok(cut.clipped.length === 0, `${name}: testo tagliato a ${w} px (${JSON.stringify(cut.clipped.slice(0, 2))})`); if (w === 1280 || w === 390) await screenshot(`${out}${name}-${w}.png`); } await viewport(1280, 900, false); await pause(200); };
     const player = { party: { name: 'Alleanza Marco', abbr: 'AMA', color: '#2e6b3a' }, leader: { firstName: 'Marco', lastName: 'Neri', gender: 'uomo', avatar: { skin: 2 } }, profile: 'organizzatore', priorities: ['sanita', 'lavoro', 'scuola'], staff: ['portavoce', 'tesoriere'], lean: 0 };
     await goto(); await pause(1500);
@@ -28,47 +31,44 @@ try {
     // marco exists as an account (the dev server registers a token on its first request) and writes to giulia
     ok((await call('marco', 'GET', '/friends')).status === 200, 'marco ha un account');
     ok((await call('marco', 'POST', '/friends/request', { username: 'giulia' })).status === 201, 'marco chiede l’amicizia a giulia');
-    await click('[data-mp-view="home"]'); await pause(200); await goto(); await pause(1500); await click('.menu-multiplayer[data-menu="multiplayer"]'); await pause(1500);
-    ok(await evaluate(`[...document.querySelectorAll('.mp-modes .mp-mode')].length === 5`), 'hub: cinque sezioni secondarie');
-    ok(/POSTA/.test(await text()) && /marco/.test(await text()), 'hub: la richiesta ricevuta compare nella posta');
+    await page('home'); await pause(200); await goto(); await pause(1500); await click('.menu-multiplayer[data-menu="multiplayer"]'); await pause(1500);
+    ok(await evaluate(`document.querySelectorAll('.mp-hub .mp-game').length === 2 && !!document.querySelector('.sidebar [data-mp-view="friends"]')`), 'hub: due modalità in primo piano, le sezioni sono nella navigazione');
+    ok(/DA LEGGERE/i.test(await text()) && /marco/.test(await text()), 'hub: la richiesta ricevuta compare fra le cose da leggere');
     await measure('amici-hub-posta');
     await click('[data-mp-fr-accept="marco"]'); await pause(1200);
     ok(!/vuole aggiungerti/.test(await text()), 'accettata: esce dalla posta');
-    await click('[data-mp-view="friends"]'); await pause(900);
-    ok(/AMICI · 1/.test(await text()) && /marco/.test(await text()), 'marco è nella lista amici');
+    await page('friends'); await pause(900);
+    ok(/1 amico/.test(await text()) && /marco/.test(await text()), 'marco è nella lista amici');
     ok(/Offline/.test(await evaluate(`document.querySelector('[data-mp-presence="marco"]')?.innerText ?? ''`)), 'senza battito recente marco risulta offline (presenza reale, non inventata)');
     ok((await call('marco', 'POST', '/presence', {})).status === 200, 'marco invia il battito di presenza');
-    await click('[data-mp-view="home"]'); await pause(300); await click('[data-mp-view="friends"]'); await pause(900);
+    await page('home'); await pause(300); await page('friends'); await pause(900);
     ok(/Online/.test(await evaluate(`document.querySelector('[data-mp-presence="marco"]')?.innerText ?? ''`)), 'dopo il battito marco compare online agli amici');
     ok((await call('marco', 'PUT', '/settings', { presence: 'nobody', lastSeen: false, activity: true, ranking: true })).status === 200, 'marco nasconde la presenza');
-    await click('[data-mp-view="home"]'); await pause(300); await click('[data-mp-view="friends"]'); await pause(900);
+    await page('home'); await pause(300); await page('friends'); await pause(900);
     ok(/Offline/.test(await evaluate(`document.querySelector('[data-mp-presence="marco"]')?.innerText ?? ''`)), 'con la presenza nascosta marco risulta offline anche se è connesso');
     await call('marco', 'PUT', '/settings', { presence: 'friends', lastSeen: true, activity: true, ranking: true });
     // the mailbox updates by itself (light polling), with the page left alone on the friends screen
-    await click('[data-mp-view="home"]'); await pause(900);
+    await page('home'); await pause(900);
     ok((await call('paolo', 'GET', '/friends')).status === 200, 'paolo ha un account');
     ok((await call('paolo', 'POST', '/friends/request', { username: 'giulia' })).status === 201, 'paolo chiede l’amicizia a giulia mentre giulia guarda l’hub');
     const arrived = await waitFor(async () => /paolo/.test(await text()), 40000).then(() => true, () => false);
-    ok(arrived && /richieste e sfide/.test(await text()), 'la posta e il contatore dell’hub si aggiornano da soli entro 40 secondi, senza toccare nulla');
-    await click('[data-mp-fr-decline="paolo"]'); await pause(800); await click('[data-mp-view="friends"]'); await pause(900);
+    ok(arrived && await evaluate(`/1/.test(document.querySelector('.sidebar [data-mp-view="friends"]').innerText)`), 'la posta e il contatore dell’hub si aggiornano da soli entro 40 secondi, senza toccare nulla');
+    await click('[data-mp-fr-decline="paolo"]'); await pause(800); await page('friends'); await pause(900);
     // search + request to a second user
     ok((await call('lucia', 'GET', '/friends')).status === 200, 'lucia ha un account');
     await set('[data-mp-fsearch-form] input', 'luc'); await click('[data-mp-fsearch-form] button'); await pause(900);
     ok(await evaluate(`!!document.querySelector('[data-mp-fr-send="lucia"]')`), 'ricerca per nome utente: trova lucia');
     await click('[data-mp-fr-send="lucia"]'); await pause(900);
-    ok(/Richiesta inviata/.test(await text()) && /In attesa di risposta: lucia/.test(await text()), 'richiesta inviata e visibile come in attesa');
+    ok(/Richiesta inviata/.test(await text()) && /lucia[\s\S]*non ha ancora risposto/.test(await text()), 'richiesta inviata e visibile come in attesa');
     await measure('amici-lista');
     // profile
     await click('[data-mp-profile="marco"]'); await pause(700);
     ok(/Partite tra giocatori/.test(await text()), 'profilo dell’amico: statistiche di gioco');
     // challenge: wizard of 3 steps ending in a private lobby addressed to marco
     await click('[data-mp-challenge="marco"]'); await pause(900);
-    ok(/PASSAGGIO 1 DI 3/i.test(await evaluate(`document.querySelector('.mp-wizard-head').innerText`)), 'sfida diretta: creazione in 3 passi');
-    ok(/Sfida marco|marco/.test(await text()), 'il riepilogo indica l’amico sfidato');
-    await measure('amici-creazione');
-    await click('[data-mp-step="1"]'); await pause(250);
-    await set('[data-mp-field="party.name"]', 'Patto Giulia'); await set('[data-mp-field="party.abbr"]', 'PG'); await set('[data-mp-field="leader.firstName"]', 'Giulia'); await set('[data-mp-field="leader.lastName"]', 'Ferri');
-    await click('[data-mp-step="2"]'); await pause(250);
+    await W.opened(); ok((await W.steps()).join('|') === 'regole|politico|partito|riepilogo', `sfida diretta: l’avversario è già scelto, il percorso parte dalle regole (${(await W.steps()).join('|')})`);
+    await measure('amici-creazione'); await W.next(); await W.leader('Giulia', 'Ferri'); await W.next(); await W.newParty('Patto Giulia', 'PG'); await W.next();
+    ok(await W.step() === 'riepilogo' && /marco/.test(await W.body()), 'il riepilogo indica l’amico sfidato');
     await click('[data-mp-create]'); await pause(1800);
     const marcoInbox = await call('marco', 'GET', '/friends');
     ok(marcoInbox.data.challenges.incoming.length === 1 && marcoInbox.data.challenges.incoming[0].from === 'giulia', 'marco riceve la sfida (server)');
@@ -76,8 +76,8 @@ try {
     // marco accepts through the API: both confirm and the match starts
     const accepted = await call('marco', 'POST', `/challenges/${marcoInbox.data.challenges.incoming[0].id}/respond`, { accept: true, player });
     ok(accepted.status === 200 && accepted.data.state === 'accepted', 'marco accetta: lobby diretta (server)');
-    await click('[data-mp-view="home"]'); await pause(1200);
-    ok(/Regole in attesa di conferma|DA CONFERMARE/i.test(await text()), 'giulia vede la partita da confermare');
+    await page('home'); await pause(1200);
+    ok(/Regole in attesa di conferma|da confermare/i.test(await text()), 'giulia vede la partita da confermare');
     // decline path from the screen: marco challenges giulia, giulia declines with the button
     const ch = await call('marco', 'POST', '/challenges', { username: 'giulia', config: { scenario: 'comunale', objective: 'vincere-elezioni', mode: 'deadline', weeks: 6, turnHours: 24, timeout: 'forfeit' }, player });
     ok(ch.status === 201, 'marco sfida giulia (server)');
@@ -87,12 +87,12 @@ try {
     await click(`[data-mp-ch-decline="${ch.data.challengeId}"]`); await pause(1200);
     ok(!/ti sfida/.test(await text()), 'rifiutata: esce dalla posta');
     // a tap on a notification: the route kept by the app leads to the right page of the Multiplayer (here the friends), once, and an unknown route does nothing
-    await click('[data-mp-view="home"]'); await pause(300);
+    await page('home'); await pause(300);
     await evaluate(`sessionStorage.setItem('politicando.push.route.v1', 'multiplayer:friends'); true`);
     await goto(); await pause(1500); await click('.menu-multiplayer[data-menu="multiplayer"]'); await pause(2000);
-    ok(await evaluate(`Boolean(document.querySelector('.mp-friends'))`), 'dalla notifica: si apre la pagina degli amici');
+    ok(await evaluate(`Boolean(document.querySelector('.mp-friends, [data-mp-fsearch-form]'))`), 'dalla notifica: si apre la pagina degli amici');
     ok(await evaluate(`sessionStorage.getItem('politicando.push.route.v1') === null`), 'dalla notifica: la rotta è consumata una volta sola');
-    await click('[data-mp-view="home"]'); await pause(300);
+    await page('home'); await pause(300);
     await evaluate(`sessionStorage.setItem('politicando.push.route.v1', 'multiplayer:match:0000000000000000'); true`);
     await goto(); await pause(1500); await click('.menu-multiplayer[data-menu="multiplayer"]'); await pause(2200);
     ok(/non è più disponibile/.test(await text()), 'dalla notifica: una partita che non esiste dà un messaggio chiaro e non resta bloccata');

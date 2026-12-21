@@ -22,7 +22,7 @@ export const TIMEOUT_RULES = Object.freeze({
 export const CONFIG_VERSION = 2;
 export const GAMES = Object.freeze({
   corsa: { id: 'corsa', label: 'Corsa a Palazzo Chigi', detail: 'Due carriere separate partono dallo stesso partito e dalle stesse condizioni: vince chi per primo forma davvero il Governo e ottiene la fiducia.' },
-  partito: { id: 'partito', label: 'Partito contro partito', detail: 'Due partiti si contendono lo stesso scenario politico, con gli stessi eventi pubblici: vince chi raggiunge per primo l’obiettivo scelto.' }
+  partito: { id: 'partito', label: 'Partito contro partito', detail: 'Due partiti rivali, le stesse elezioni politiche e gli stessi eventi pubblici: vince chi ottiene più seggi di tutti.' }
 });
 export const FORMATS = Object.freeze({
   async: { id: 'async', label: 'Asincrona', detail: 'Ognuno avanza quando vuole, anche se l’altro è offline: il server tiene il tempo della partita. Non si aspetta mai l’altro.' },
@@ -35,6 +35,9 @@ export const CORSA_DURATIONS = Object.freeze([12, 20]);
 export const LIVE_LOBBY_MINUTES = 10;                         // a live session that nobody starts in ten minutes is closed
 export const LIVE_PRESENCE_SECONDS = 75;                      // a player without a heartbeat for this long is «not here»: his turn is the automatic one when the clock ends
 export const CORSA = Object.freeze({ scenario: 'nazionale', objective: 'governo', mode: 'race' });
+// Partito contro partito has no scenario to choose either: the server gives every NEW match the same field, the national one (the parties of the catalogue are national forces), and the same goal, the
+// elections. No town, no territorial advantage: the numbers are identical for the two players. The goal is reachable in every length (6, 12, 20 weeks), which the confidence vote is not.
+export const PARTITO = Object.freeze({ scenario: 'nazionale', objective: 'vincere-elezioni', mode: 'race' });
 // Multiplayer 2.0: the OBJECTIVE of a new match is decided by the server from the game and the scenario, never taken from the client (the page only shows it). Corsa is always «Formare un governo»; in
 // Partito contro partito the town and the province are won at the polls, the region and the nation are won by governing. Matches of the first version keep the objective they were created with.
 export const OBJECTIVE_BY_SCENARIO = Object.freeze({ comunale: 'vincere-elezioni', provinciale: 'vincere-elezioni', regionale: 'governo', nazionale: 'governo' });

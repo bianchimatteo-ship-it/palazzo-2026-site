@@ -6,7 +6,7 @@
 //   · private tournaments of 4, 8 or 16 friends on the same 1-against-1 engine, with a bracket whose every tie is a real match
 //   · the periodic sweep (expiry of lobbies that never started, of invitations and challenges, retention) and the erasure of an account (purgeMultiplayerUser)
 // Nothing here changes the rules of a duel: the engine of duel/ and the authority of the server stay as they are.
-import { forfeit, normalizeConfig, normalizePlayer, partiesClash } from './duel/duel-engine.js';
+import { forfeit, newMatchConfig, normalizePlayer, partiesClash } from './duel/duel-engine.js';
 import { finishWithWinner as finishTracks } from './worker-mp-tracks.js';
 import { LIVE_LOBBY_MINUTES } from './duel/duel-rules.js';
 
@@ -542,7 +542,7 @@ export async function socialRoutes(ctx) {
     if (method === 'POST') {
       await limit(db, account.id, 'queue', 20, 3600, clock);
       if (await helpers.activeCount(db, account.id) >= helpers.MAX_ACTIVE) fail(409, `Hai già ${helpers.MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
-      const cfg = normalizeConfig(body.config); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
+      const cfg = newMatchConfig(body.config); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
       const me = normalizePlayer(body.player, account.username, { second: Boolean(cfg.config.v) }); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
       const config = { ...cfg.config, rules: { rewards: false, ranked: true } };
       const key = [config.scenario, config.objective, config.mode, config.weeks, config.turnHours, config.timeout, config.reform ?? '', config.game ?? '', config.format ?? '', config.asyncHours ?? '', config.liveSeconds ?? ''].join('|');
@@ -579,7 +579,7 @@ export async function socialRoutes(ctx) {
     // the training against the AI never counts for the ranking. A search of the second version becomes a second-version match at the player's own pace (the AI plays its own track on the server);
     // a search of the first version stays a first-version match (one shared world)
     const stored = parse(row.config);
-    const legacy = normalizeConfig(stored?.v === 2 ? { ...stored, format: 'async', weeks: stored.format === 'live' ? (stored.game === 'corsa' ? 12 : 6) : stored.weeks } : { ...stored, v: undefined, game: undefined, format: undefined });
+    const legacy = newMatchConfig(stored?.v === 2 ? { ...stored, format: 'async', weeks: stored.format === 'live' ? (stored.game === 'corsa' ? 12 : 6) : stored.weeks } : { ...stored, v: undefined, game: undefined, format: undefined });
     if (!legacy.ok) fail(422, legacy.errors[0], { errors: legacy.errors });
     const config = { ...legacy.config, aiLevel: level, rules: { rewards: false, ranked: false } };
     const matchId = randomHex(8), seed = randomHex(16);
@@ -623,7 +623,7 @@ export async function socialRoutes(ctx) {
     const rival = players.find(item => item.seat !== seat);
     const config = { ...parse(match.config), ...(body.config && typeof body.config === 'object' ? body.config : {}) };
     delete config.rules; delete config.tournamentId; delete config.round; delete config.rematchOf;
-    const cfg = normalizeConfig(config); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
+    const cfg = newMatchConfig(config); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
     const reason = !rival?.user_id ? 'L’avversario ha eliminato il suo account.' : await isBlocked(db, account.id, rival.user_id) ? BLOCKED_TEXT : null;
     if (reason) fail(409, `${reason} Non è più possibile giocare la rivincita: puoi creare una nuova partita privata.`, { code: 'unavailable', suggest: 'new-private' });
     const target = rival.user_id;
@@ -657,7 +657,7 @@ export async function socialRoutes(ctx) {
     const size = Number(body.size); if (!SOCIAL.tournament.sizes.includes(size)) fail(422, `Un torneo ha ${SOCIAL.tournament.sizes.join(', ')} partecipanti.`, { code: 'size' });
     // a NEW tournament is a bracket of second-version matches (Partito contro partito, at the players' own pace, with the server deciding the objective); a request that names no game (an old client) stays of the first version
     const wantsSecond = body.config && (body.config.game !== undefined || body.config.v !== undefined);
-    const cfg = normalizeConfig(wantsSecond ? { ...body.config, game: 'partito', format: 'async' } : { ...body.config, v: undefined, game: undefined, format: undefined }); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
+    const cfg = newMatchConfig(wantsSecond ? { ...body.config, game: 'partito', format: 'async' } : { ...body.config, v: undefined, game: undefined, format: undefined }); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
     const me = normalizePlayer(body.player, account.username, { second: Boolean(cfg.config.v) }); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     const name = String(body.name ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || `Torneo di ${account.username}`;
     const id = randomHex(8), seed = randomHex(16), code = newCode();

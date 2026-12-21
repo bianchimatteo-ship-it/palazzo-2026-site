@@ -68,8 +68,8 @@ ok(!normalizePlayer({ ...base, party: { catalogId: 'movement-forza-nuova', logo 
   ok(a.parties.A.logo?.shape === 'scudo' && JSON.stringify({ ...a.parties.A, logo: null }) === JSON.stringify(b.parties.A), 'Il logo resta nella partita e non cambia nessun numero.');
 }
 // the page sends the stable id; editing the name by hand turns the choice into a party of one's own
-const page = await readFile(new URL('../src/ui/multiplayer-page.js', import.meta.url), 'utf8');
-ok(/catalogIdentity/.test(page) && /catalogId: f\.catalogParty\.id/.test(page), 'La pagina usa la stessa identità e invia l’ID del registro.');
-ok(/S\.form\.catalogParty = null; S\.form\.partyMode = 'new'/.test(page), 'Cambiare a mano nome, sigla o colore toglie la scelta del registro.');
+const [parties, wizard] = await Promise.all(['mp-parties.js', 'mp-wizard.js'].map(name => readFile(new URL(`../src/ui/${name}`, import.meta.url), 'utf8')));
+ok(/catalogIdentity/.test(parties) && /catalogId: chosen\.record\.id/.test(wizard), 'Il percorso guidato usa la stessa identità e invia l’ID del registro.');
+ok(!/scenario:|place:|territory|municipality/i.test(wizard.slice(wizard.indexOf('export function configOf'))), 'Il percorso guidato non invia né scenario né Comune.');
 for (const file of ['../worker-multiplayer.js', '../worker-mp-social.js']) ok(!/partyClash\(/.test(await readFile(new URL(file, import.meta.url), 'utf8')), `${file.slice(3)}: gli ingressi confrontano solo i due partiti (partiesClash).`);
 console.log(`check-mp-party-catalog: PASS (${DUEL_PARTY_CATALOG.length} voci, ${checks} verifiche)`);

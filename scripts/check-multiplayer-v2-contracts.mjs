@@ -24,6 +24,15 @@ for (const scenario of ['comunale', 'provinciale', 'regionale', 'nazionale']) {
 is(normalizeConfig({ game: 'corsa', format: 'async', weeks: 12, objective: 'primo-partito', scenario: 'comunale' }).config.objective === 'governo', 'Corsa: sempre «formare un governo», qualunque cosa dica il client');
 { const v1 = normalizeConfig({ scenario: 'comunale', objective: 'maggioranza', mode: 'deadline', weeks: 6 }); is(v1.ok && v1.config.objective === 'maggioranza' && v1.config.v === undefined, 'prima versione: l’obiettivo chiesto resta (nessun cambio retroattivo)'); }
 
+// ---------- scenario and town are nobody's choice: the server gives both players the same ones, whatever a client (an old page, a hand-written request) sends ----------
+{ const h = createHarness(); h.addUsers('anna', 'bruno', 'carla'); const seen = [];
+  for (const extra of [{}, { scenario: 'comunale', place: { name: 'Bergamo', code: '016024' } }, { scenario: 'inventato', objective: 'riforma' }]) {
+    const { scenario, ...bare } = cfg(); const c = await h.call('anna', 'POST', '/api/mp/matches', { config: { ...bare, ...extra }, player: samplePlayer('Partito Anna'), mode: 'human' });
+    is(c.status === 201, 'la partita nasce anche senza scenario'); seen.push(row(h, 'SELECT config FROM mp_matches WHERE id = ?', c.data.id).config); }
+  is(new Set(seen).size === 1 && JSON.parse(seen[0]).scenario === 'nazionale' && JSON.parse(seen[0]).place === null, 'tre richieste diverse, la stessa identica partita: nazionale, senza Comune');
+  const q1 = await h.call('bruno', 'POST', '/api/mp/queue', { config: cfg({ scenario: 'comunale' }), player: samplePlayer('Partito Bruno') }); const q2 = await h.call('carla', 'POST', '/api/mp/queue', { config: cfg({ scenario: 'regionale' }), player: samplePlayer('Partito Carla') });
+  is(q1.status < 300 && q2.data.state === 'matched', 'ricerca: due pagine con scenari diversi si incontrano, perché lo scenario è uno solo'); }
+
 // ---------- the programme: 3-4 priorities and the four positions (second version); exactly 3 in the first ----------
 { const base = samplePlayer('Partito Prova');
   const four = normalizePlayer({ ...base, priorities: ['sanita', 'lavoro', 'scuola', 'ambiente'], positions: { economia: 2, welfare: 5, ambiente: 4, europa: 1 }, party: { ...base.party, description: 'Un partito di prova' } }, 'x', { second: true });
@@ -44,12 +53,12 @@ is(normalizeConfig({ game: 'corsa', format: 'async', weeks: 12, objective: 'prim
   const j = await h.call('bruno', 'POST', '/api/mp/join', { code: c.data.code, player: b });
   is(j.status === 200, 'l’ospite entra con il proprio partito e tre priorità');
   const m = await view(h, 'anna', c.data.id);
-  is(m.config.objective === 'governo' && m.config.v === 2, 'il server ha fissato l’obiettivo della partita regionale (governo), non quello del client (riforma)');
+  is(m.config.objective === 'vincere-elezioni' && m.config.scenario === 'nazionale' && m.config.place === null && m.config.v === 2, 'scenario e obiettivo sono del server (nazionale, vincere le elezioni): quelli chiesti dal client (regionale, riforma) non contano');
   const setups = rows(h, 'SELECT seat, setup FROM mp_players WHERE match_id = ? ORDER BY seat', c.data.id).map(r => JSON.parse(r.setup));
   is(setups[0].priorities.length === 4 && setups[0].positions.welfare === 4 && setups[1].priorities.length === 3 && setups[1].positions.economia === 5, 'il programma resta memorizzato per ciascun giocatore (4+4 e 3+4)');
   await h.call('anna', 'POST', `/api/mp/matches/${c.data.id}/confirm-start`, {}); await h.call('bruno', 'POST', `/api/mp/matches/${c.data.id}/confirm-start`, {});
   const run = await view(h, 'anna', c.data.id);
-  is(run.status === 'running' && run.config.objective === 'governo', 'la partita parte con l’obiettivo del server'); }
+  is(run.status === 'running' && run.config.objective === 'vincere-elezioni', 'la partita parte con l’obiettivo del server'); }
 
 // ---------- training against the AI is second version: the AI plays ITS OWN track on the server ----------
 { const h = createHarness(); h.addUsers('anna'); const ranking0 = rows(h, "SELECT name FROM sqlite_master WHERE name = 'mp_ratings'").length;
@@ -108,7 +117,7 @@ is(normalizeConfig({ game: 'corsa', format: 'async', weeks: 12, objective: 'prim
   const host = samplePlayer('Partito Anna');
   const c = await h.call('anna', 'POST', '/api/mp/matches', { config: cfg({ scenario: 'regionale' }), player: host, mode: 'human' });
   const pv = await h.call('bruno', 'POST', '/api/mp/join/preview', { code: c.data.code });
-  is(pv.status === 200 && pv.data.preview.config.game === 'partito' && pv.data.preview.config.objective === 'governo' && pv.data.preview.config.scenario === 'regionale' && pv.data.preview.config.weeks === 12 && pv.data.preview.inherits === false, 'anteprima: modalità, scenario, obiettivo del server e durata prima di entrare');
+  is(pv.status === 200 && pv.data.preview.config.game === 'partito' && pv.data.preview.config.objective === 'vincere-elezioni' && pv.data.preview.config.scenario === 'nazionale' && pv.data.preview.config.weeks === 12 && pv.data.preview.inherits === false, 'anteprima: modalità, scenario, obiettivo del server e durata prima di entrare');
   is(pv.data.preview.host.party === 'Partito Anna' && !JSON.stringify(pv.data).includes('priorities') && !JSON.stringify(pv.data).includes('staff'), 'anteprima: solo l’identità pubblica dell’host, mai le sue scelte private');
   is(row(h, 'SELECT used_at FROM mp_invites WHERE match_id = ?', c.data.id).used_at === null && rows(h, 'SELECT seat FROM mp_players WHERE match_id = ?', c.data.id).length === 1, 'l’anteprima non consuma il codice né occupa il posto');
   const again = await h.call('carla', 'POST', '/api/mp/join/preview', { code: c.data.code }); is(again.status === 200, 'il codice resta valido per chi lo ha solo visto');

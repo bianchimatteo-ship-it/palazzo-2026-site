@@ -205,7 +205,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   const c = await h.call('anna', 'POST', '/api/mp/matches', { config: cfgPartito({ place: { name: 'Bergamo', province: 'BG', region: 'Lombardia', code: '016024' } }), player: sa, mode: 'human' });
   is(c.status === 201, 'si crea una partita scegliendo un partito esistente');
   const stored = JSON.parse(matchRow(h, c.data.id).config);
-  is(stored.place.name === 'Bergamo' && stored.place.code === '016024', 'il Comune scelto è salvato come etichetta della partita');
+  is(stored.place === null && stored.scenario === 'nazionale', 'il Comune e lo scenario inviati dal client sono ignorati: li assegna il server');
   const j = await h.call('bruno', 'POST', '/api/mp/join', { code: c.data.code, player: { ...pb(), party: { baselineId: real.id } } });
   is(j.status !== 200, 'lo stesso partito esistente non può essere scelto da entrambi in «Partito contro partito»');
   const pub = await view(h, 'anna', c.data.id);

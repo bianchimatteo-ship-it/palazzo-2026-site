@@ -9,7 +9,7 @@ await withBrowser(async ({ evaluate, goto, waitFor, pause, viewport, errors, ver
   await evaluate(`localStorage.setItem('politicando.settings.v1', JSON.stringify({ language: 'it', newsPopup: 'off', sceneMotion: 'off' })); true`);
   await openCareer({ evaluate, goto, waitFor });
   for (const [w, h] of [[1600, 1000], [390, 844]]) {
-    await viewport(w, h); await evaluate(`location.hash = '#persone'; true`); await pause(1200);
+    await viewport(w, h); await evaluate(`location.hash = '#persone'; true`); await pause(1200); await evaluate(`document.querySelector('[data-section-tab="persone"][data-section-tab-value="incarichi"]')?.click(); true`); await pause(600); await evaluate(`document.querySelectorAll('.ro-choose').forEach(d => { d.open = true; }); true`); await pause(200);
     for (let i = 0; i < 4; i++) { await evaluate(`[...document.querySelectorAll('button')].find(b => /^(Chiudi|Continua)$/.test(b.innerText.trim()))?.click(); true`); await pause(250); }
     const info = await evaluate(`(() => { const slots = [...document.querySelectorAll('.pp-slot')]; const W = document.documentElement.clientWidth; return { slots: slots.length, tables: document.querySelectorAll('.pp-positions table').length, selects: document.querySelectorAll('[data-appoint-select]').length, wide: slots.filter(s => s.getBoundingClientRect().right > W + 1).length, over: document.documentElement.scrollWidth - W, overlap: slots.some((s, i) => i && s.getBoundingClientRect().top < slots[i - 1].getBoundingClientRect().bottom - 1) }; })()`);
     ok(info.slots >= 6 && info.selects === info.slots, `${w}: una scheda con selettore per ogni incarico (${info.slots}/${info.selects}).`);

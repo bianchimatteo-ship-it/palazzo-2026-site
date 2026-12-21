@@ -21,7 +21,7 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 export const fitScale = fit => clamp((fit - 50) / 50, -1, 1);
 const label = key => ({ vitality: 'vitalità delle sezioni', cohesion: 'coesione', discipline: 'disciplina', communication: 'comunicazione', cadres: 'quadri', members: 'nuove adesioni' })[key] ?? key;
 // the effect as the page says it: the members' one is a weekly join rate (a fraction, fading in a few weeks), shown in percentage points; the others are points of the indicator
-const effectText = effect => effect.key === 'members' ? `${effect.label} ${effect.amount >= 0 ? '+' : ''}${(effect.amount * 100).toFixed(2).replace('.', ',')} punti % a settimana, in calo` : `${effect.label} ${effect.amount >= 0 ? '+' : ''}${effect.amount}`;
+const effectText = effect => effect.key === 'members' ? `${effect.label} ${effect.amount >= 0 ? '+' : ''}${(effect.amount * 100).toFixed(2).replace('.', ',')} punti % a settimana, in calo` : `${effect.label} ${effect.amount >= 0 ? '+' : ''}${String(effect.amount).replace('.', ',')}`;
 // An effect smaller than one point is NOT lost to the rounding of the indicator: the remainder is carried (org.effectCarry, additive field: missing = nothing carried) and added to the next one, so that the
 // sum of the effects booked is exactly the sum announced by the previews.
 function addWhole(org, key, amount, min = 0, max = 100) {
@@ -75,7 +75,7 @@ export function applyAppointmentEffects(org, positionId, fit, week = 0) {
     else if (key === 'cadres') org.cadres = Math.max(0, Math.round(org.cadres + amount));
     else if (key === 'members') org.membership = { ...(org.membership ?? {}), boost: Math.max(0, (org.membership?.boost ?? 0) + amount) };
     else if (key === 'communication' && amount > 0) org.lastCommunicationWeek = week;
-    lines.push(`${label(key)} ${amount >= 0 ? '+' : ''}${Math.round(amount * 100) / 100}`);
+    lines.push(effectText({ key, label: label(key), amount: key === 'members' ? Math.round(amount * 10000) / 10000 : Math.round(amount * 100) / 100 }));
   }
   return lines;
 }

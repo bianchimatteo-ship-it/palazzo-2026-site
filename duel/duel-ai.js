@@ -14,7 +14,10 @@ export function aiPlayerSetup(seed, level = 'medio', avoid = null) {
   let name = NAMES[start];
   for (let i = 0; i < NAMES.length; i++) { const pick = NAMES[(start + i) % NAMES.length]; const abbr = pick.split(' ').map(w => w[0]).join('').slice(0, 4).toUpperCase(); if (!partyClash(pick, abbr, avoid ? [avoid] : [])) { name = pick; break; } }
   const priorities = [...THEMES].sort(() => rand() - 0.5).slice(0, 3);
-  return { kind: 'ai', level, party: { name, abbr: name.split(' ').map(w => w[0]).join('').slice(0, 4).toUpperCase(), color: '#6b4aa8' }, leader: { firstName: FIRST[Math.floor(rand() * 6)], lastName: LAST[Math.floor(rand() * 6)], gender: rand() < 0.5 ? 'uomo' : 'donna', avatar: null }, profile: ['organizzatore', 'comunicatore', 'negoziatore'][Math.floor(rand() * 3)], priorities, staff: ['portavoce', 'tesoriere'], lean: Math.round((rand() * 1.2 - 0.6) * 100) / 100 };
+  const first = Math.floor(rand() * 6), last = Math.floor(rand() * 6);
+  rand();   // one draw kept in the sequence: the setups of the seeds already played stay the same
+  const leader = { firstName: FIRST[first], lastName: LAST[last], gender: first % 2 ? 'donna' : 'uomo', avatar: null };   // the names of the list alternate: the gender is the one of the name
+  return { kind: 'ai', level, party: { name, abbr: name.split(' ').map(w => w[0]).join('').slice(0, 4).toUpperCase(), color: '#6b4aa8' }, leader, profile: ['organizzatore', 'comunicatore', 'negoziatore'][Math.floor(rand() * 3)], priorities, staff: ['portavoce', 'tesoriere'], lean: Math.round((rand() * 1.2 - 0.6) * 100) / 100 };
 }
 
 // The world as the party `seat` is allowed to know it: its own state in full, the other party's public face and estimates, the published polls instead of the true shares.
