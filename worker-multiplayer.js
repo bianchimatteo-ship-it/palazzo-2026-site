@@ -10,11 +10,11 @@
 import {
   CATALOG, SEATS, createDuel, partiesClash, forfeit, normalizeConfig, normalizePlayer, objectiveStatus, optionsFor, other, prudentDecisions, proposeDeal, resolveWeek, respondDeal, revokeDeal, validateDecisions, viewFor, stableHash
 } from './duel/duel-engine.js';
-import { HttpError, SOCIAL, QUICK_MESSAGES, QUICK_REACTIONS, REPORT_REASONS, SOCIAL_SCHEMA, socialRoutes, sweepMultiplayer, afterMatchFinished, hubCounters, presenceFor, isBlocked, assertNotBlocked, settingsOf } from './worker-mp-social.js';
+import { HttpError, SOCIAL, QUICK_MESSAGES, QUICK_REACTIONS, REPORT_REASONS, SOCIAL_SCHEMA, socialRoutes, sweepMultiplayer, afterMatchFinished, hubCounters, presenceFor, presenceForMany, namesOfMany, isBlocked, assertNotBlocked, settingsOf } from './worker-mp-social.js';
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel/duel-ai.js';
 import { DUEL_BASELINE } from './duel/baseline.generated.js';
 import { TRACK_SCHEMA, abandon as abandonTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
-import { ASYNC_HOURS, CORSA_DURATIONS, FORMATS, GAMES, GHOST_LEVEL, LIVE_LOBBY_MINUTES, LIVE_PRESENCE_SECONDS, LIVE_SECONDS, LIVE_WEEKS } from './duel/duel-rules.js';
+import { ASYNC_HOURS, CORSA_DURATIONS, FORMATS, GAMES, GHOST_LEVEL, OBJECTIVE_BY_SCENARIO, LIVE_LOBBY_MINUTES, LIVE_PRESENCE_SECONDS, LIVE_SECONDS, LIVE_WEEKS } from './duel/duel-rules.js';
 import { AI_LEVELS, DEAL_TYPES, DURATIONS, EXTENSION_HOURS, MISSED_LIMIT, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_FREE, THEMES, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, DEAL_LIMITS } from './duel/duel-rules.js';
 
 export const MULTIPLAYER_SCHEMA = [
@@ -284,7 +284,7 @@ export function publicRules() {
     scenarios: Object.values(SCENARIOS).map(item => ({ id: item.id, label: item.label, detail: item.detail, unit: item.unit, seats: item.seats, threshold: item.threshold, bonus: item.bonus, territories: item.territories })),
     objectives: Object.values(OBJECTIVES), modes: Object.values(MODES), durations: DURATIONS, turnHours: TURN_HOURS, timeouts: Object.values(TIMEOUT_RULES), aiLevels: Object.values(AI_LEVELS),
     profiles: Object.values(PROFILES), themes: THEMES, staff: Object.values(STAFF), staffFree: STAFF_FREE, reforms: REFORMS, dealTypes: Object.values(DEAL_TYPES), dealLimits: DEAL_LIMITS, weeklyAp: WEEKLY_AP, missedLimit: MISSED_LIMIT, extensionHours: EXTENSION_HOURS,
-    v2: { games: Object.values(GAMES), formats: Object.values(FORMATS), asyncHours: ASYNC_HOURS, liveSeconds: LIVE_SECONDS, liveWeeks: LIVE_WEEKS, corsaDurations: CORSA_DURATIONS, livePresenceSeconds: LIVE_PRESENCE_SECONDS, liveLobbyMinutes: LIVE_LOBBY_MINUTES, fieldLevel: GHOST_LEVEL, baseline: DUEL_BASELINE.parties.map(item => ({ id: item.id, name: item.name, abbr: item.abbr, color: item.color, lean: item.lean })) },
+    v2: { objectiveByScenario: OBJECTIVE_BY_SCENARIO, corsaObjective: 'governo', maxPriorities: 4, minPriorities: 3, positions: ['economia', 'welfare', 'ambiente', 'europa'], games: Object.values(GAMES), formats: Object.values(FORMATS), asyncHours: ASYNC_HOURS, liveSeconds: LIVE_SECONDS, liveWeeks: LIVE_WEEKS, corsaDurations: CORSA_DURATIONS, livePresenceSeconds: LIVE_PRESENCE_SECONDS, liveLobbyMinutes: LIVE_LOBBY_MINUTES, fieldLevel: GHOST_LEVEL, baseline: DUEL_BASELINE.parties.map(item => ({ id: item.id, name: item.name, abbr: item.abbr, color: item.color, lean: item.lean })) },
     social: { queueWaits: SOCIAL.queueWaits, heartbeatSeconds: SOCIAL.heartbeatSeconds, tournamentSizes: SOCIAL.tournament.sizes, readyExpireHours: SOCIAL.readyExpireHours, quick: QUICK_MESSAGES, reactions: QUICK_REACTIONS, reportReasons: REPORT_REASONS, rankedMinGames: SOCIAL.rating.rankedMinGames },
     activities: Object.values(CATALOG).map(item => ({ id: item.id, label: item.label, category: item.category })), rewards: { enabled: false, text: 'Le ricompense con video non danno vantaggi nelle sfide: sono disattivate in tutte le partite multiplayer.' }
   };
@@ -304,11 +304,14 @@ const USERNAME = /^[A-Za-z0-9._-]{1,32}$/;
 const CHALLENGE_HOURS = 48, REQUEST_COOLDOWN_HOURS = 24, MAX_PENDING_OUT = 30, MAX_FRIENDS = 200;
 const pairOf = (a, b) => (a < b ? [a, b] : [b, a]);
 const userByName = (db, name) => USERNAME.test(String(name ?? '')) ? db.prepare('SELECT id, username FROM users WHERE lower(username) = lower(?)').bind(String(name)).first() : null;
-const namesOf = async (db, ids) => { const out = new Map(); for (const id of new Set(ids)) { const row = await db.prepare('SELECT username FROM users WHERE id = ?').bind(id).first(); out.set(id, row?.username ?? 'Giocatore'); } return out; };
+const namesOf = async (db, ids) => { const found = await namesOfMany(db, ids); const out = new Map(); for (const id of new Set(ids)) out.set(id, found.get(id) ?? 'Giocatore'); return out; };
 const friendsWith = async (db, a, b) => { const [x, y] = pairOf(a, b); return Boolean(await db.prepare('SELECT 1 AS yes FROM mp_friends WHERE user_a = ? AND user_b = ?').bind(x, y).first()); };
-async function sweepChallenges(db, at) {
+// `userId`: a READ of the friends sweeps only the challenges that player is part of (what he sees is always exact; nobody else's rows are scanned on every read); the writes (and the periodic sweep) go on
+// sweeping all of them. The expiry is also checked by every counter, so a challenge nobody has read yet never counts as open.
+async function sweepChallenges(db, at, userId = null) {
   // expired, or whose lobby is gone (abandoned by its owner, already started): the challenge closes and the empty lobby with it
-  const rows = (await db.prepare("SELECT mp_challenges.id, mp_challenges.match_id, mp_challenges.expires_at, mp_matches.status AS match_status FROM mp_challenges LEFT JOIN mp_matches ON mp_matches.id = mp_challenges.match_id WHERE mp_challenges.status = 'pending'").all()).results ?? [];
+  const base = "SELECT mp_challenges.id, mp_challenges.match_id, mp_challenges.expires_at, mp_matches.status AS match_status FROM mp_challenges LEFT JOIN mp_matches ON mp_matches.id = mp_challenges.match_id WHERE mp_challenges.status = 'pending'";
+  const rows = (userId ? await db.prepare(`${base} AND (mp_challenges.from_user = ? OR mp_challenges.to_user = ?)`).bind(userId, userId).all() : await db.prepare(base).all()).results ?? [];
   for (const row of rows) {
     const expired = Date.parse(row.expires_at) < Date.parse(at);
     if (!expired && row.match_status === 'lobby') continue;
@@ -317,24 +320,34 @@ async function sweepChallenges(db, at) {
   }
 }
 async function friendsOverview(db, userId, at) {
-  await sweepChallenges(db, at);
-  const friendRows = (await db.prepare('SELECT user_a, user_b, since FROM mp_friends WHERE user_a = ? OR user_b = ? ORDER BY since DESC LIMIT 200').bind(userId, userId).all()).results ?? [];
-  const inc = (await db.prepare("SELECT from_user, created_at FROM mp_friend_requests WHERE to_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 50").bind(userId).all()).results ?? [];
-  const out = (await db.prepare("SELECT to_user, created_at FROM mp_friend_requests WHERE from_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 50").bind(userId).all()).results ?? [];
-  const chIn = (await db.prepare("SELECT id, match_id, from_user, created_at, expires_at FROM mp_challenges WHERE to_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 20").bind(userId).all()).results ?? [];
-  const chOut = (await db.prepare("SELECT id, match_id, to_user, created_at, expires_at FROM mp_challenges WHERE from_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 20").bind(userId).all()).results ?? [];
-  const names = await namesOf(db, [...friendRows.flatMap(r => [r.user_a, r.user_b]), ...inc.map(r => r.from_user), ...out.map(r => r.to_user), ...chIn.map(r => r.from_user), ...chOut.map(r => r.to_user)]);
-  const summary = async matchId => { const match = await matchRow(db, matchId); const cfg = parse(match?.config) ?? {}; return { scenario: cfg.scenario ?? null, objective: cfg.objective ?? null, weeks: cfg.weeks ?? null, mode: cfg.mode ?? null, ...(cfg.game ? { v: cfg.v, game: cfg.game, format: cfg.format, asyncHours: cfg.asyncHours ?? null, liveSeconds: cfg.liveSeconds ?? null, ...(cfg.place ? { place: cfg.place } : {}) } : {}) }; };   // the public summary of a challenge: the second version adds game and format (rules, never decisions)
+  await sweepChallenges(db, at, userId);
+  // the five lists are independent: asked together
+  const [friendRows, inc, out, chIn, chOut] = (await Promise.all([
+    db.prepare('SELECT user_a, user_b, since FROM mp_friends WHERE user_a = ? OR user_b = ? ORDER BY since DESC LIMIT 200').bind(userId, userId).all(),
+    db.prepare("SELECT from_user, created_at FROM mp_friend_requests WHERE to_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 50").bind(userId).all(),
+    db.prepare("SELECT to_user, created_at FROM mp_friend_requests WHERE from_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 50").bind(userId).all(),
+    db.prepare("SELECT id, match_id, from_user, created_at, expires_at FROM mp_challenges WHERE to_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 20").bind(userId).all(),
+    db.prepare("SELECT id, match_id, to_user, created_at, expires_at FROM mp_challenges WHERE from_user = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 20").bind(userId).all()
+  ])).map(result => result.results ?? []);
+  const others = friendRows.map(r => (r.user_a === userId ? r.user_b : r.user_a));
+  // names, the configs of the challenged matches and the presence of every friend: one query per kind (in chunks), not one per person
+  const matchIds = [...new Set([...chIn, ...chOut].map(r => r.match_id))];
+  const [names, presence, configs] = await Promise.all([
+    namesOf(db, [...others, ...inc.map(r => r.from_user), ...out.map(r => r.to_user), ...chIn.map(r => r.from_user), ...chOut.map(r => r.to_user)]),
+    presenceForMany(db, userId, others, at),
+    (async () => { const map = new Map(); for (let k = 0; k < matchIds.length; k += 90) { const part = matchIds.slice(k, k + 90); for (const row of (await db.prepare(`SELECT id, config FROM mp_matches WHERE id IN (${part.map(() => '?').join(',')})`).bind(...part).all()).results ?? []) map.set(row.id, parse(row.config) ?? {}); } return map; })()
+  ]);
+  const summary = matchId => { const cfg = configs.get(matchId) ?? {}; return { scenario: cfg.scenario ?? null, objective: cfg.objective ?? null, weeks: cfg.weeks ?? null, mode: cfg.mode ?? null, ...(cfg.game ? { v: cfg.v, game: cfg.game, format: cfg.format, asyncHours: cfg.asyncHours ?? null, liveSeconds: cfg.liveSeconds ?? null, ...(cfg.place ? { place: cfg.place } : {}) } : {}) }; };   // the public summary of a challenge: the second version adds game and format (rules, never decisions)
   const pending = new Set(chOut.map(r => r.to_user));
   return {
-    friends: friendRows.map(r => { const other = r.user_a === userId ? r.user_b : r.user_a; return { username: names.get(other), since: r.since, challengePending: pending.has(other) }; }),
+    friends: others.map((other, index) => ({ username: names.get(other), since: friendRows[index].since, challengePending: pending.has(other) })),
     incoming: inc.map(r => ({ username: names.get(r.from_user), at: r.created_at })),
     outgoing: out.map(r => ({ username: names.get(r.to_user), at: r.created_at })),
     challenges: {
-      incoming: await Promise.all(chIn.map(async r => ({ id: r.id, from: names.get(r.from_user), at: r.created_at, expires: r.expires_at, config: await summary(r.match_id) }))),
-      outgoing: await Promise.all(chOut.map(async r => ({ id: r.id, to: names.get(r.to_user), matchId: r.match_id, at: r.created_at, expires: r.expires_at, config: await summary(r.match_id) })))
+      incoming: chIn.map(r => ({ id: r.id, from: names.get(r.from_user), at: r.created_at, expires: r.expires_at, config: summary(r.match_id) })),
+      outgoing: chOut.map(r => ({ id: r.id, to: names.get(r.to_user), matchId: r.match_id, at: r.created_at, expires: r.expires_at, config: summary(r.match_id) }))
     },
-    presence: Object.fromEntries(await Promise.all(friendRows.map(async r => { const other = r.user_a === userId ? r.user_b : r.user_a; return [names.get(other), await presenceFor(db, userId, other, at)]; }))),
+    presence: Object.fromEntries(others.map(other => [names.get(other), presence.get(other)])),
     counters: await hubCounters(db, userId, at)
   };
 }
@@ -429,7 +442,7 @@ async function socialRoute({ db, account, path, method, body, url, at, clock }) 
     if (await activeCount(db, account.id) >= MAX_ACTIVE) fail(409, `Hai già ${MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
     const cfg = normalizeConfig(body.config);
     if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
-    const me = normalizePlayer(body.player, account.username);
+    const me = normalizePlayer(body.player, account.username, { second: Boolean(cfg.config.v) });
     if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     const matchId = randomHex(8), challengeId = randomHex(8), seed = randomHex(16);
     try {
@@ -463,9 +476,9 @@ async function socialRoute({ db, account, path, method, body, url, at, clock }) 
     }
     if (await isBlocked(db, row.from_user, row.to_user)) fail(403, 'Non puoi interagire con questo giocatore.', { code: 'blocked' });
     if (await activeCount(db, account.id) >= MAX_ACTIVE) fail(409, `Hai già ${MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
-    const me = normalizePlayer(body.player, account.username);
-    if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     const match = await matchRow(db, row.match_id);
+    const me = normalizePlayer(body.player, account.username, { second: Boolean(parse(match?.config)?.v) });
+    if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     if (!match || match.status !== 'lobby') return ok(await settled());
     assertDistinctParty(await playersOf(db, row.match_id), me.player);
     // claim and seat in one batch: the seat is taken only if the claim is the one that won
@@ -508,11 +521,13 @@ async function route(request, env, db, account, url, path, body, clock) {
     await limit(db, account.id, 'create', 12, 3600, clock);
     if (await activeCount(db, account.id) >= MAX_ACTIVE) fail(409, `Hai già ${MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
     const mode = body.mode === 'ai' ? 'ai' : 'human';
-    // the training against the AI is a match of the first version (one shared world, the AI in the other seat); Corsa a Palazzo Chigi and the live format exist only between two people
-    const rawConfig = mode === 'ai' ? { mode: 'deadline', ...body.config, game: undefined, format: undefined, v: undefined } : body.config;
+    // the training against the AI: a NEW match is of the second version (two personal tracks, the second one played by the server at the level chosen here), always at the player's own pace (never live: the AI has
+    // no clock to keep). A request that names no game (an old client) stays a match of the first version, as before.
+    const wantsSecond = mode === 'ai' && body.config && (body.config.game !== undefined || body.config.v !== undefined);
+    const rawConfig = mode === 'ai' ? (wantsSecond ? { ...body.config, format: 'async' } : { mode: 'deadline', ...body.config, game: undefined, format: undefined, v: undefined }) : body.config;
     const cfg = normalizeConfig(rawConfig);
     if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
-    const me = normalizePlayer(body.player, account.username);
+    const me = normalizePlayer(body.player, account.username, { second: Boolean(cfg.config.v) });
     if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     const visibility = mode === 'human' && body.visibility === 'open' ? 'open' : 'private';
     // friendly (private invitation, challenge, training) or competitive (open lobby, quick match, tournament): only the second one moves the ranking
@@ -530,6 +545,35 @@ async function route(request, env, db, account, url, path, body, clock) {
     } else { code = newCode(); statements.push(db.prepare('INSERT INTO mp_invites (code_hash, match_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(await sha(normCode(code)), id, at, plus(at, INVITE_HOURS))); }
     await db.batch(statements);
     return ok({ id, code, codeExpires: code ? plus(at, INVITE_HOURS) : null, link: code ? `${url.origin}/?multiplayer=${encodeURIComponent(code)}` : null }, 201);
+  }
+  // ----- the rules of a match, BEFORE the wizard opens: the one who is invited sees mode, scenario, format, objective, length and the host's party (Corsa) without taking the code (which stays valid) or the seat.
+  // Same checks and same limit as the join itself; only public facts are returned.
+  if (path === '/api/mp/join/preview' && method === 'POST') {
+    await limit(db, account.id, 'join', 8, 60, clock);
+    let id = null, viaChallenge = false;
+    if (body.challengeId) {
+      // a direct challenge addressed to ME: its rules are mine to see before I answer
+      const challenge = await db.prepare("SELECT match_id FROM mp_challenges WHERE id = ? AND to_user = ? AND status = 'pending'").bind(String(body.challengeId).slice(0, 40), account.id).first();
+      if (!challenge) fail(404, 'Questa sfida non c’è più.', { code: 'closed' });
+      id = challenge.match_id; viaChallenge = true;
+    } else if (body.matchId) { id = String(body.matchId); if (!MATCH_ID.test(id)) fail(404, 'Questa partita non accetta nuovi giocatori.', { code: 'closed' }); }
+    else {
+      const code = normCode(body.code);
+      if (code.length !== 10) fail(404, 'Codice non valido o scaduto.', { code: 'invite' });
+      const invite = await db.prepare('SELECT * FROM mp_invites WHERE code_hash = ?').bind(await sha(code)).first();
+      if (!invite || invite.used_at || Date.parse(invite.expires_at) < Date.parse(at)) fail(404, 'Codice non valido o scaduto.', { code: 'invite' });
+      id = invite.match_id;
+    }
+    const match = await matchRow(db, id);
+    if (!match || match.status !== 'lobby' || (body.matchId && !viaChallenge && match.visibility !== 'open')) fail(404, 'Questa partita non accetta nuovi giocatori.', { code: 'closed' });
+    const players = await playersOf(db, id);
+    if (players.some(item => item.user_id === account.id)) fail(409, 'Sei già in questa partita.', { code: 'own' });
+    if (players.length >= 2) fail(409, 'La partita è già al completo.', { code: 'full' });
+    const config = parse(match.config) ?? {};
+    const host = players[0] ? publicPlayer(players[0]) : null;
+    const hostSetup = parse(players[0]?.setup);
+    // in the race to Palazzo Chigi the joiner inherits the host's party: the public face of it is part of the summary; in Partito contro partito the joiner builds his own
+    return ok({ preview: { config: { v: config.v ?? null, game: config.game ?? null, format: config.format ?? null, scenario: config.scenario, objective: config.objective, mode: config.mode, weeks: config.weeks, asyncHours: config.asyncHours ?? null, liveSeconds: config.liveSeconds ?? null, turnHours: config.turnHours ?? null, timeout: config.timeout ?? null, reform: config.reform ?? null, place: config.place ?? null, rules: config.rules ?? null }, host: host ? { name: host.name, party: host.party, abbr: host.abbr, color: host.color, leader: host.leader, ...(config.game === 'corsa' ? { identity: { ...(hostSetup?.party?.baselineId ? { baselineId: hostSetup.party.baselineId } : {}), ...(hostSetup?.party?.catalogId ? { catalogId: hostSetup.party.catalogId } : {}) }, ...(hostSetup?.party?.logo ? { logo: hostSetup.party.logo } : {}) } : {}) } : null, inherits: config.game === 'corsa' } });
   }
   // ----- joining
   if ((path === '/api/mp/join' || /^\/api\/mp\/matches\/[a-z0-9]+\/join$/.test(path)) && method === 'POST') {
@@ -549,7 +593,7 @@ async function route(request, env, db, account, url, path, body, clock) {
     if (players.some(item => item.user_id === account.id)) fail(409, 'Sei già in questa partita.', { code: 'own' });
     if (players.length >= 2) fail(409, 'La partita è già al completo.', { code: 'full' });
     if (await activeCount(db, account.id) >= MAX_ACTIVE) fail(409, `Hai già ${MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
-    const me = normalizePlayer(body.player, account.username);
+    const me = normalizePlayer(body.player, account.username, { second: Boolean(parse(match.config)?.v) });
     if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     if (parse(match.config)?.game !== 'corsa') assertDistinctParty(players, me.player);   // in the race to Palazzo Chigi both start from the same party
     // the seat is taken once: the row has a primary key (match, seat)

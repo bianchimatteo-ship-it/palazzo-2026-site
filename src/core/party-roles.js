@@ -84,8 +84,14 @@ export function installOfficial(org, { tier, sectionId, index = 0, winner, week,
   const spec = OFFICIAL_TIERS[tier], section = org.sections.find(item => item.id === sectionId);
   org.officials = { ...(org.officials ?? {}), [slotId(sectionId, tier, index)]: { personId: winner.personId, name: winner.name, tier, sectionId, index, fit: winner.fit, since: week, procedure } };
   const scale = clamp((winner.fit - 50) / 50, -1, 1);
-  section.vitality = Math.round(clamp(section.vitality + spec.effect.vitality * scale));
-  org.cohesion = Math.round(clamp(org.cohesion + spec.effect.cohesion * scale));
+  // the part of an effect smaller than a point is carried to the next one (org.effectCarry), not rounded away
+  const carry = { ...(org.effectCarry ?? {}) };
+  for (const key of ['vitality', 'cohesion']) {
+    const total = (carry[`official-${key}`] ?? 0) + spec.effect[key] * scale, delta = Math.round(total);
+    carry[`official-${key}`] = Math.round((total - delta) * 1000) / 1000;
+    if (key === 'vitality') section.vitality = Math.round(clamp(section.vitality + delta)); else org.cohesion = Math.round(clamp(org.cohesion + delta));
+  }
+  org.effectCarry = carry;
   org.membership = { ...(org.membership ?? {}), boost: Math.max(0, (org.membership?.boost ?? 0) + spec.effect.members * scale) };
   org.officialLog = [{ week, tier, sectionId, name: winner.name, fit: winner.fit, procedure, cost }, ...(org.officialLog ?? [])].slice(0, 40);
   return `${winner.name} è ${spec.label.toLowerCase()} (${section.label}): ${procedure === 'voto' ? 'eletto dagli iscritti' : 'nominato'}, compatibilità ${winner.fit}.`;

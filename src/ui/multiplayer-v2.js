@@ -24,8 +24,8 @@ export function ago(iso, now = Date.now()) {
 
 // ---------- creation: game, format, times, Comune ----------
 const pick = (name, items, current, render) => `<div class="mp-choices" role="radiogroup">${items.map(item => `<button type="button" class="mp-choice${String(item.id) === String(current) ? ' active' : ''}" role="radio" aria-checked="${String(item.id) === String(current)}" data-mp-set="${name}" data-value="${esc(item.id)}">${render(item)}</button>`).join('')}</div>`;
-export function gameFormatBlock(f, rules) {
-  const v2 = rules.v2; const corsa = f.game === 'corsa'; const live = f.format === 'live';
+export function gameFormatBlock(f, rules, { fixedFormat = false, fixedGame = false } = {}) {
+  const v2 = rules.v2; const corsa = f.game === 'corsa'; const live = f.format === 'live' && !fixedFormat;
   const games = pick('game', v2.games, f.game, g => `<strong>${esc(g.label)}</strong><small>${esc(g.detail)}</small>`);
   const formats = pick('format', v2.formats, f.format, g => `<strong>${esc(g.label)}</strong><small>${esc(g.detail)}</small>`);
   const durations = corsa ? v2.corsaDurations : rules.durations;
@@ -35,7 +35,9 @@ export function gameFormatBlock(f, rules) {
     ? `<div class="mp-field"><span>Tempo per ogni turno</span>${pick('liveSeconds', v2.liveSeconds.map(s => ({ id: s })), f.liveSeconds, s => `<strong>${esc(secondsLabel(s.id))}</strong>`)}</div>`
     : `<div class="mp-field"><span>Scadenza della partita (tempo reale)</span>${pick('asyncHours', v2.asyncHours.map(h => ({ id: h })), f.asyncHours, h => `<strong>${esc(hoursLabel(h.id))}</strong>`)}<small class="mp-note">Il tempo reale non coincide con le settimane di gioco: ognuno avanza quando vuole entro la scadenza, anche se l’altro è offline. Una proroga di 24 ore a testa, da concordare.</small></div>`;
   const rule = f.format === 'live' && corsa ? 'In diretta con la corsa al Governo servono 12 settimane: meno non bastano a formarlo.' : corsa ? 'La corsa al Governo si gioca in 12 o 20 settimane: in 6 il Governo non si raggiunge.' : '';
-  return `<div class="mp-field"><span>Che partita vuoi giocare</span>${games}</div><div class="mp-field"><span>Formato</span>${formats}</div>${length}${clock}${rule ? `<p class="mp-note">${esc(rule)}</p>` : ''}`;
+  const fixedGameNote = `<p class="mp-note"><b>Partito contro partito.</b> I tornei si giocano così: ogni turno del tabellone è una partita con la sua scadenza.</p>`;
+  const fixedFormatNote = `<p class="mp-note">${f.opponent === 'ai' ? 'L’allenamento si gioca ai tuoi tempi: l’AI avanza una settimana ogni volta che ne chiudi una tu, sul server. Non conta per la classifica.' : 'Ogni partita del tabellone si gioca ai tempi dei giocatori, entro la scadenza scelta.'}</p>`;
+  return `${fixedGame ? fixedGameNote : `<div class="mp-field"><span>Che partita vuoi giocare</span>${games}</div>`}${fixedFormat ? fixedFormatNote : `<div class="mp-field"><span>Formato</span>${formats}</div>`}${length}${clock}${rule ? `<p class="mp-note">${esc(rule)}</p>` : ''}`;
 }
 // how the winner is decided, in words (also shown at the end)
 export function criteriaBlock(config) {
@@ -117,7 +119,7 @@ export function raceResult(m, rules) {
   const me = m.players.find(p => p.seat === 'A'), rival = m.players.find(p => p.seat === 'B');
   const color = me?.color ?? '#2e6b3a', rivalColor = rival?.color ?? '#c4a66a';
   const metric = seat => { const t = r.tracks[seat]; const last = t.history.at(-1); const ref = r.compare?.metrics?.[seat]; return { played: t.played, status: t.status, last, ref }; };
-  const side = (seat, p, you, tone) => { const mt = metric(seat); const shown = mt.ref ?? mt.last; return `<div class="mp-final-side${!cancelled && w.seat === seat ? ' winner' : ''}" style="--c:${esc(tone)}"><div><strong>${esc(p?.party ?? 'Giocatore')}${you ? ' (tu)' : ''}</strong><small>${esc(p?.leader ?? '')}</small></div>${!cancelled && w.seat === seat ? badge('Vincitore', 'good') : ''}<dl><div><dt>Settimane giocate</dt><dd>${mt.played}</dd></div><div><dt>Quota nazionale</dt><dd>${shown ? `${num(shown.share, 1)}%` : '—'}</dd></div><div><dt>Seggi</dt><dd>${shown ? shown.seats : '—'}</dd></div><div><dt>Obiettivo</dt><dd>${mt.status === 'reached' ? 'raggiunto' : shown ? num(shown.value, 1) : '—'}</dd></div></dl></div>`; };
+  const side = (seat, p, you, tone) => { const mt = metric(seat); const shown = mt.ref ?? mt.last; return `<div class="mp-final-side${!cancelled && w.seat === seat ? ' winner' : ''}" style="--c:${esc(tone)}"><span class="mp-mark" style="--mp-color:${esc(tone)};width:52px;height:52px" aria-hidden="true"><b>${esc(p?.abbr ?? '?')}</b></span><div><strong>${esc(p?.party ?? 'Giocatore')}${you ? ' (tu)' : ''}</strong><small>${esc(p?.leader ?? '')}</small></div>${!cancelled && w.seat === seat ? badge('Vincitore', 'good') : ''}<dl><div><dt>Settimane giocate</dt><dd>${mt.played}</dd></div><div><dt>Quota nazionale</dt><dd>${shown ? `${num(shown.share, 1)}%` : '—'}</dd></div><div><dt>Seggi</dt><dd>${shown ? shown.seats : '—'}</dd></div><div><dt>Obiettivo</dt><dd>${mt.status === 'reached' ? 'raggiunto' : shown ? num(shown.value, 1) : '—'}</dd></div></dl></div>`; };
   const started = m.started ? Date.parse(m.started) : null, ended = m.finished ? Date.parse(m.finished) : null;
   const real = started && ended ? Math.max(1, Math.round((ended - started) / 3600000)) : null;
   const stats = [['Settimane giocate (tu)', String(r.tracks.A.played)], ['Settimane giocate (avversario)', String(r.tracks.B.played)], ['Tempo reale', real === null ? '—' : real < 48 ? `${real} ore` : `${Math.round(real / 24)} giorni`], ['Formato', formatOf(m.config, rules)?.label ?? '']];

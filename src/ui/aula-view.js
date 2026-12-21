@@ -8,11 +8,12 @@ import { hemicycleLayout } from '../core/hemicycle.js?v=20261219-5';
 import { VOTE_CHOICES } from '../core/vote-engine.js?v=20261219-5';
 import { motionAllows } from './stage-player.js?v=20261219-5';
 import { isAulaOpen, setAulaOpen } from './aula-state.js?v=20261219-5';
+import { trapFocus } from './focus-trap.js?v=20261219-5';
 export { isAulaOpen };
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const COLORS = { ...Object.fromEntries(Object.entries(VOTE_CHOICES).map(([id, spec]) => [id, spec.color])), waiting: '#3a4540' };
-let timer = null, current = null, previousFocus = null;
+let timer = null, current = null, previousFocus = null;   // previousFocus: only a fallback; trapFocus gives the focus back to the control that opened the window
 
 // What a window needs: the seats (position, colour of the group, whose), the choices, the script, the legend of the groups.
 export function parliamentAula(state, { voteId, chamber, politicians = [], db = {} }) {
@@ -75,13 +76,15 @@ function stop() { if (timer) { clearInterval(timer); timer = null; } }
 export function closeAula() {
   try { current?.report?.(true); if (current?.leave) removeEventListener('pagehide', current.leave); } catch { /* leaving is never blocked */ }
   stop();
+  const watch = current?.watch;
+  try { if (watch) (watch.query.removeEventListener ? watch.query.removeEventListener('change', watch.onChange) : watch.query.removeListener?.(watch.onChange)); } catch { /* gone */ }
   const root = document.querySelector('.aula-overlay');
+  const release = current?.release;
   if (root) root.remove();
-  document.removeEventListener('keydown', onKey, true);
   current = null; setAulaOpen(false);
-  try { previousFocus?.focus?.({ preventScroll: true }); } catch { /* the opener may be gone */ }
+  // the page behind is made reachable again and the focus goes back to the control that opened the window (a missing opener: the fallback saved at the opening)
+  if (release) release(); else { try { previousFocus?.focus?.({ preventScroll: true }); } catch { /* the opener may be gone */ } }
 }
-function onKey(event) { if (event.key === 'Escape' && current) { event.stopPropagation(); closeAula(); } }
 
 // Opens the window. `motion`: 'full' plays seat by seat (about six seconds); 'reduced' or 'off', or the system preference, show the final picture at once.
 export function openAula(aula, { motion = 'off', onClose = null, start = 0, onProgress = null, review = false, place = '' } = {}) {
@@ -105,8 +108,9 @@ export function openAula(aula, { motion = 'off', onClose = null, start = 0, onPr
     <ul class="aula-legend">${legend}<li><i style="background:${COLORS.favorevole}"></i><span>Favorevole</span></li><li><i style="background:${COLORS.contrario}"></i><span>Contrario</span></li><li><i style="background:${COLORS.astenuto}"></i><span>Astenuto</span></li>${script.secret ? `<li><i style="background:${COLORS.segreto}"></i><span>Ha votato (voto segreto)</span></li>` : ''}</ul>
     <p class="sx-note">${review ? 'Votazione conclusa: qui si rivede l’esito ufficiale, seggio per seggio, senza cambiarlo.' : 'I voti compaiono seggio per seggio: l’esito si conosce solo quando ha votato l’ultimo seggio.'}</p></div>`;
   document.body.appendChild(root);
-  document.addEventListener('keydown', onKey, true);
   current = { aula, root }; setAulaOpen(true);
+  // focus inside the window, Tab and Shift+Tab contained, the page behind inert, Escape closes (the shared helper of the dialogs of the game; one listener, removed by `release`)
+  current.release = trapFocus(root, { onEscape: () => closeAula(), initial: '[data-aula-skip]' });
   // Resumed from where it was left (the seats shown are the first `start` of the same deterministic order: nothing is drawn again, no vote is recomputed); a finished vote opens on the final picture.
   const total = script.order.length;
   const resumeAt = Math.max(0, Math.min(total, Math.floor(Number(start) || 0)));
@@ -129,6 +133,12 @@ export function openAula(aula, { motion = 'off', onClose = null, start = 0, onPr
     const pause = event.target.closest('[data-aula-pause]');
     if (pause) { paused = !paused; if (paused) report(true); pause.setAttribute('aria-pressed', String(paused)); pause.textContent = paused ? 'Riprendi' : 'Pausa'; }
   });
-  root.querySelector('[data-aula-skip]')?.focus?.({ preventScroll: true });
+  // the system asks for less motion WHILE the count is running: the timer stops, the final picture is shown and the vote is reported once as finished (no orphan timer, no second conclusion)
+  const query = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  if (query && play) {
+    const onChange = event => { if (!(event?.matches ?? query.matches) || !current || current.root !== root || shown >= script.order.length) return; stop(); shown = script.order.length; paint(root, aula, shown); report(true); };
+    if (query.addEventListener) query.addEventListener('change', onChange); else query.addListener?.(onChange);
+    current.watch = { query, onChange };
+  }
   return true;
 }

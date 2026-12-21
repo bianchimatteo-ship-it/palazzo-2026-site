@@ -697,6 +697,36 @@ Eseguita a segmenti (una suite alla volta, mai in parallelo sulle porte condivis
 - **Android/iOS:** NON VERIFICATO. Nessun dispositivo Android collegato, solo simulatori iOS spenti. I plugin Kotlin e Swift sono stati modificati ma non compilati qui.
 - **Deploy:** solo su TEST (worker di prova, flag di prova e Multiplayer attivi) dal commit `94088845`. Nulla in produzione, negli store o nelle configurazioni live.
 
+## 6x. ZIP50 — Prompt 2 + Prompt 3 (21/12/2026): carriera, animazioni, caricamento, Multiplayer 2.0 — PASS / FAIL / BLOCCATO / NON ESEGUITO
+
+Ambiente: sviluppo locale (Chrome headless contro `mp-dev-server`, Worker su D1 in memoria). Nessun deploy, nessuna modifica a Produzione, Ads, billing o dati reali. Baseline: `12149234`.
+
+**Fatto e verificato (PASS)**
+- Movimento unico (`full/reduced/off` + preferenza del sistema, anche a schermata aperta): `check-ui-motion`, `check-page-entry` (nuovo: una sola entrata per navigazione, nessun replay su schede interne).
+- Focus trap in Aula e nelle finestre del voto (`check-dialog-focus`, `check-aula-ui`, `check-aula-live`, `check-floor-vote`, `check-floor-ui`).
+- Audit responsive con rivelatore di testo davvero tagliato (`scripts/lib/clipped-text.mjs`, con controllo positivo): 180 schermate × 5 viewport, più le rotte Multiplayer (`check-multiplayer-friends-ui`, 64).
+- Incarichi: effetti sotto il punto intero accumulati (`org.effectCarry`), anteprima e risultato coerenti; asserzione `|| true` sostituita con confronti prima/dopo (`check-party-roles`, 45). Avatar circolari: `check-circular-avatars` (nuovo, 3 larghezze × 4 pagine). `check-people-appointments-ui`, `check-party-life-layout`, `check-candidate-roster(-ui)` PASS.
+- Multiplayer: obiettivo deciso dal server (valore del client ignorato), programma da 3 a 4 priorità + 4 posizioni + descrizione, regole lette PRIMA dell'ingresso (`POST /api/mp/join/preview`, non consuma il codice), Corsa: partito dell'host e solo il leader dell'ospite; AI e tornei sulla seconda versione (AI sul server, mai davanti all'umano, classifica intatta); le partite V1 restano giocabili. `check-multiplayer-v2-contracts` (54), `check-multiplayer-ui` (253), `check-multiplayer-v2-ui` (328), `check-multiplayer-server` (84), `check-mp-tracks-server`, `check-multiplayer-integrity` (223), `check-duel-engine` (320).
+- Foto dell'avatar: sorgente e inquadratura locali, isolate per account (`check-mp-photo-avatar`, nuovo, 7; `check-photo-avatar` PASS); anteprima del leader a figura intera.
+- Prestazioni (dati sintetici, SQLite in memoria, 200 amici): `/friends` 835 → 26 query (p50 5,48 → 1,8 ms), `/friends/activity` 844 → 16, `/hub` 11 → 5; a 0/10/50 amici `/friends` 34→13, 75→16, 235→17 (`scripts/bench-multiplayer-api.mjs`, `check-multiplayer-social-batch` 407). Client: GET identici in volo uniti, scheletro con `aria-busy`, stati offline/timeout/errore/regole con «Riprova», risposte di un altro account scartate, attività amici caricata a parte.
+- Caricamento iniziale: logo, una sola lingua (quella salvata), righe di fase reali, oro `#C4A66A`, movimento salvato, scheletro corretto (colonna `minmax(0,1fr)`): `check-boot-splash` (nuovo, 28), `check-boot`, `check-boot-failure`. Grafo dei moduli invariato (178).
+- Palette Multiplayer: via blu/rosso/viola, gradienti e bagliori; oro e verde del gioco.
+- i18n: censimento a zero incompleti/mancanti; `check-i18n-offline` PASS.
+
+**Le 7 attività non supportate (valutate una a una, nessuna aggiunta)**: `corrente` (il duello non ha correnti interne), `incontro-parlamentare` (rete di contatti non modellata; coperta da trattative/alleanze), `selezione-candidati` (già nativa: decisione `slate` per territorio), `replica-polemica` (coperta da `respond`/`contrast`), `corso-politiche` (coperta da `formazione`/`dossier`), `assegnazione-responsabilita` (nativa: decisione `appoint`), `pianificazione-campagna` (serve un calendario elettorale; nel duello l'elezione è una sola, alla fine). Le altre 62 restano N/A.
+
+**FAIL noti (preesistenti, soglie non toccate)**
+- `check-load`: 5.875.622 byte contro 5.800.000 (prima 5.872.060: +3,5 kB di questo lavoro, soprattutto dizionario EN); numero di moduli invariato.
+- `check-i18n-audit`: 1 testo («Scena animata… Broken promises», comunale) intermittente, non legato a queste modifiche. `check-laws` e `check-calendar-years` (TIMEOUT) non rieseguiti.
+
+**NON ESEGUITO / non completato (dichiarato)**
+- Riuso dei componenti di `career-wizard.js` nel wizard Multiplayer: NON fatto (il wizard ha ancora i propri campi del partito, ma le stesse priorità, posizioni e logo della carriera).
+- Rosa del partito «solo membri»: verificato che `state.people` contiene già solo persone del partito (rivale = opposizione interna); nessuna modifica. Grafica «GLI ALTRI PARTITI» e ridisegno delle schede «INCARICHI» (titolare, compatibilità, costi, anteprima) già presenti: nessun nuovo ridisegno; grafica e persistenza delle liste elettorali non toccate.
+- Ridisegno sociale completo (hub, inviti e codici, classifiche, tornei, privacy, lobby) con screenshot prima/dopo in IT/EN: solo palette, stati di caricamento e regole d'ingresso; il resto NON ESEGUITO. Screenshot prima/dopo non raccolti sistematicamente.
+- Rivincita V2 con posizioni: l'AI le riporta; la rivincita tra umani riusa le regole (priorità/posizioni non sono rieditabili lì).
+- Misura del tempo del primo guscio (<100 ms) nel browser: NON ESEGUITA. Nessun test su dispositivo reale. `check:all` non rieseguito.
+- Push e deploy su TEST: NON eseguiti (l'incarico dice sia «push e deploy su TEST» sia «nessun deploy, push»).
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).

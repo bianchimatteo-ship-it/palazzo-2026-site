@@ -119,9 +119,11 @@ function bootError(error) {
 
 // The engines of a career (newsroom, regime, scenes, referendums) are a separate download (core/late-engines.js). A saved career starts it now, next to the data, and is mounted when it has arrived
 // (its screens use them at once); the menu without a career is mounted at once and does not download them: the creator of a career, a game and every load of a save ask for them (loadBackground).
+window.__bootPhase?.(store.hasCareer() ? 'career' : 'menu');
 const enginesLoading = store.hasCareer() ? ensureEngines() : null;
 function mountTheApp() {
 try {
+  window.__bootPhase?.('ui');
   app = mountApp(root, store, {
     bootPhase: () => boot.phase,
     // The weekly pop-up of the newsroom looks at the week once: it waits until the data that decides what is relevant (the institutions) has arrived or failed.

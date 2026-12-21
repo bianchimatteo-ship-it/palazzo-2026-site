@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromeAvailable, createCareerInPage, openCareer, withBrowser } from './lib/browser.mjs';
+import { CLIPPED_TEXT, CLIP_FIXTURE, CLIP_FIXTURE_REMOVE } from './lib/clipped-text.mjs';
 if (!chromeAvailable) { console.log('Audit responsive: SKIPPED (Chrome non trovato, imposta CHROME_PATH).'); process.exit(0); }
 const arg = name => process.argv.find(item => item.startsWith(`--${name}=`))?.split('=')[1];
 const SHOTS = arg('shots'), QUICK = process.argv.includes('--quick'), JSON_OUT = process.argv.includes('--json');
@@ -32,15 +33,10 @@ const MEASURE = `(() => {
     if (s.position === 'fixed' && r.right <= 0) continue;
     if ((r.right > vw + 1 || r.left < -1) && !intentional(el) && !clippedInside(el)) out.push({ el: label(el), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), text: (el.textContent || '').trim().slice(0, 30) });
   }
-  // text cut inside its own box (a button or title that does not adapt): the content is wider than the box and the box clips it
-  const clipped = [];
-  for (const el of document.querySelectorAll('button, .primary-button, .secondary-button, h1, h2, h3, [role="tab"], .sx-tab, label')) {
-    const s = getComputedStyle(el); const r = el.getBoundingClientRect();
-    if (s.display === 'none' || r.width < 2 || el.closest('[hidden]')) continue;
-    if (/(hidden|clip)/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 2 && s.textOverflow !== 'ellipsis' && !/nowrap/.test(s.whiteSpace) === false) clipped.push({ el: label(el), sw: el.scrollWidth, cw: el.clientWidth, text: (el.textContent || '').trim().slice(0, 30) });
-  }
+  // text really cut: the shared detector (scripts/lib/clipped-text.mjs)
+  const { clipped, ellipsized } = ${CLIPPED_TEXT};
   const bar = document.querySelector('.mobile-tabbar'); const barVisible = bar && getComputedStyle(bar).display !== 'none';
-  return { vw, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, out: out.slice(0, 8), outCount: out.length, clipped: clipped.slice(0, 5), barTop: barVisible ? Math.round(bar.getBoundingClientRect().top) : null, vh };
+  return { vw, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, out: out.slice(0, 8), outCount: out.length, clipped: clipped.slice(0, 5), clippedCount: clipped.length, ellipsized, barTop: barVisible ? Math.round(bar.getBoundingClientRect().top) : null, vh };
 })()`;
 
 const findings = [];
@@ -48,6 +44,12 @@ await withBrowser(async browser => {
   const { evaluate, send, pause, errors } = browser;
   await createCareerInPage(browser, { weeks: 2 });
   await openCareer(browser); await pause(2500);
+  // positive control: the detector must flag a text cut by overflow (on either axis) and must NOT flag an ellipsis, a scroller or a box that fits; otherwise a green run would prove nothing
+  await evaluate(CLIP_FIXTURE);
+  const probe = await evaluate(`(${CLIPPED_TEXT})`); await evaluate(CLIP_FIXTURE_REMOVE);
+  const flagged = new Set(probe.clipped.map(item => item.el.match(/#?(cf-[a-z-]+)/)?.[1] ?? ''));
+  assert.ok(probe.clipped.some(item => /Un testo molto lungo/.test(item.text)) && probe.clipped.some(item => /Un testo che va a capo/.test(item.text)), 'Il rilevatore di testo tagliato non vede il testo tagliato (controllo positivo).');
+  assert.ok(!probe.clipped.some(item => item.text === 'Corto') && probe.ellipsized >= 1 && probe.clipped.length === 2, `Il rilevatore segnala troppo: ${JSON.stringify(probe.clipped)} (ellissi ${probe.ellipsized}).`); void flagged;
   const dismiss = () => evaluate(`document.querySelectorAll('[data-news-popup-close],[data-outcome-dismiss],[data-report-close],[data-tutorial="close"]').forEach(e => e.click()), true`);
   const device = async (w, h, dpr) => { await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr ?? 1, mobile: w < 800 }); await pause(350); };
   const shot = async name => { if (!SHOTS) return; await mkdir(SHOTS, { recursive: true }); const { data } = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(`${SHOTS}/${name}.png`, Buffer.from(data, 'base64')); };

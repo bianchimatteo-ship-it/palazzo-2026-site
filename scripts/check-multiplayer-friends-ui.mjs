@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { chromeAvailable, withBrowser, pause, waitFor } from './lib/browser.mjs';
+import { CLIPPED_TEXT } from './lib/clipped-text.mjs';
 if (!chromeAvailable) { console.log('Chrome non disponibile: controllo amici saltato.'); process.exit(0); }
 const out = new URL('../docs/qa/screenshots/multiplayer/', import.meta.url).pathname; await mkdir(out, { recursive: true });
 const port = 8800 + Math.floor(Math.random() * 90);
@@ -18,8 +19,9 @@ try {
     const set = (sel, value) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
     const call = (who, method, path, body) => evaluate(`fetch('/api/mp${path}', { method: ${JSON.stringify(method)}, headers: { 'content-type': 'application/json', authorization: 'Bearer ${who}', 'idempotency-key': Math.random().toString(36) }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, data: await r.json().catch(() => ({})) }))`);
     const overflow = () => evaluate(`Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)`);
+    const CLIPPED_TEXT_EXPR = `(${CLIPPED_TEXT})`;   // the real-clipping detector, the same of the responsive audit
     const widths = [1280, 820, 390, 320];
-    const measure = async name => { for (const w of widths) { await viewport(w, 900, w < 800); await pause(250); const o = await overflow(); ok(o <= 1, `${name}: scorrimento orizzontale a ${w} px (${o})`); if (w === 1280 || w === 390) await screenshot(`${out}${name}-${w}.png`); } await viewport(1280, 900, false); await pause(200); };
+    const measure = async name => { for (const w of widths) { await viewport(w, 900, w < 800); await pause(250); const o = await overflow(); ok(o <= 1, `${name}: scorrimento orizzontale a ${w} px (${o})`); const cut = await evaluate(CLIPPED_TEXT_EXPR); ok(cut.clipped.length === 0, `${name}: testo tagliato a ${w} px (${JSON.stringify(cut.clipped.slice(0, 2))})`); if (w === 1280 || w === 390) await screenshot(`${out}${name}-${w}.png`); } await viewport(1280, 900, false); await pause(200); };
     const player = { party: { name: 'Alleanza Marco', abbr: 'AMA', color: '#2e6b3a' }, leader: { firstName: 'Marco', lastName: 'Neri', gender: 'uomo', avatar: { skin: 2 } }, profile: 'organizzatore', priorities: ['sanita', 'lavoro', 'scuola'], staff: ['portavoce', 'tesoriere'], lean: 0 };
     await goto(); await pause(1500);
     ok(await click('.menu-multiplayer[data-menu="multiplayer"]'), 'apertura del Multiplayer'); await pause(1500);

@@ -48,7 +48,9 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   is(bad.status === 422, 'la Corsa a 6 settimane è rifiutata dal server');
   const ai = await h.call('anna', 'POST', '/api/mp/matches', { config: cfgPartito(), player: pa(), mode: 'ai' });
   const aiMatch = ai.data?.id ? matchRow(h, ai.data.id) : null;
-  is(ai.status === 201 && aiMatch && JSON.parse(aiMatch.config).v === undefined, 'l’allenamento contro l’IA resta una partita di prima versione');
+  is(ai.status === 201 && aiMatch && JSON.parse(aiMatch.config).v === 2 && JSON.parse(aiMatch.config).format === 'async' && JSON.parse(aiMatch.config).rules.ranked === false, 'l’allenamento contro l’IA è di seconda versione, ai propri tempi e non classificato');
+  const oldAi = await h.call('anna', 'POST', '/api/mp/matches', { config: { scenario: 'comunale', objective: 'primo-partito', weeks: 6 }, player: pa(), mode: 'ai' });
+  is(oldAi.status === 201 && JSON.parse(matchRow(h, oldAi.data.id).config).v === undefined, 'un client senza gioco né formato resta di prima versione');
 }
 
 // ---------- asynchronous Partito: independent careers ----------
@@ -321,7 +323,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   is(cfg.v === 2 && cfg.game === 'partito' && cfg.rules.ranked === true && cfg.rules.rewards === false, 'la partita rapida è classificata, senza ricompense, di seconda versione');
   const ai = await h.call('bruno', 'POST', '/api/mp/queue/ai', { level: 'medio' });
   const aiCfg = ai.data?.id ? JSON.parse(matchRow(h, ai.data.id).config) : {};
-  is(ai.status === 201 && aiCfg.v === undefined && aiCfg.rules.ranked === false, 'l’IA si sceglie solo dopo l’attesa, è di prima versione e non classificata');
+  is(ai.status === 201 && aiCfg.v === 2 && aiCfg.format === 'async' && aiCfg.rules.ranked === false, 'l’IA si sceglie solo dopo l’attesa, è di seconda versione (ai propri tempi) e non classificata');
   const corsa = await h.call('dario', 'POST', '/api/mp/queue', { config: cfgCorsa(), player: samplePlayer('Partito Dario') });
   const corsa2 = await h.call('elena', 'POST', '/api/mp/queue', { config: cfgCorsa(), player: samplePlayer('Partito Dario') });
   is(corsa.status === 201 && corsa2.data.state === 'matched', 'nella Corsa lo stesso partito non è un conflitto: si parte dallo stesso');

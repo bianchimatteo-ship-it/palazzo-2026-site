@@ -129,7 +129,7 @@ function buildPlan(world, seat, level, rand, variant = 0) {
       const gain = t.weight * (1 + Math.max(0, theirs - mine) * 0.05 + (level === 'difficile' ? (variant % 3) * 0.02 * (rand() - 0.2) : 0));
       if (!pick || gain > pick.gain) pick = { t, gain };
     }
-    const theme = event?.theme && party.priorities.includes(event.theme) ? event.theme : party.priorities[Math.floor(rand() * 3)];
+    const theme = event?.theme && party.priorities.includes(event.theme) ? event.theme : party.priorities[Math.floor(rand() * party.priorities.length)];
     plan.focus = { territory: pick.t.id, theme };
   }
   // contacts with the AI parties that stand closest (the ones that can make a majority)

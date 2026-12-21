@@ -36,11 +36,17 @@ const g = () => store.getState().game; store.advance(12);
 // nomination with a personal cost
 { const view = store.appointmentsView(); const pos = view.positions.find(p => p.id === 'comunicazione'); const cand = pos.candidates[0];
   ok(cand.preview && cand.preview.cost.capital >= 1 && cand.preview.lines.length, 'La vista mostra costo ed effetti prima di confermare.');
-  const funds0 = g().resources.funds, cap0 = g().resources.politicalCapital, cohesion0 = g().party.org.cohesion;
+  const funds0 = g().resources.funds, cap0 = g().resources.politicalCapital, cohesion0 = g().party.org.cohesion, carry0 = g().party.org.effectCarry?.cohesion ?? 0, boost0 = g().party.org.membership?.boost ?? 0, comm0 = g().party.org.lastCommunicationWeek ?? null;
   const out = store.appoint('comunicazione', cand.personId);
   eq(g().resources.funds, funds0 - out.preview.cost.money, 'Costo in fondi personali (non è il leader del partito).'); ok(Math.abs(g().resources.politicalCapital - (cap0 - out.preview.cost.capital)) < 0.01, 'Costo in capitale politico.');
   eq(g().appointmentLog[0].positionId, 'comunicazione', 'Cronologia delle nomine.');
-  eq(g().party.org.cohesion === cohesion0 || true, true, 'Effetti applicati.');
+  // the effects announced by the preview are the ones booked: before/after of the organization, not a decoration (a sub-point effect is carried, not rounded away)
+  { const org = g().party.org, want = out.preview.effects, amount = key => want.find(e => e.key === key)?.amount ?? 0;
+    ok(Math.abs((org.cohesion + (org.effectCarry?.cohesion ?? 0)) - (cohesion0 + carry0) - amount('cohesion')) < 0.02, `Coesione: prima ${cohesion0} (+${carry0}), dopo ${org.cohesion} (+${org.effectCarry?.cohesion ?? 0}), annunciato ${amount('cohesion')}.`);
+    ok(Math.abs(((org.membership?.boost ?? 0) - boost0) - amount('members')) < 0.0002, `Adesioni: la spinta settimanale cresce come annunciato (${amount('members')}).`);
+    if (amount('communication') > 0) ok(org.lastCommunicationWeek === g().week.index, 'Comunicazione: la settimana dell’ultima comunicazione è aggiornata.');
+    ok(want.some(e => e.amount !== 0), 'L’anteprima annuncia almeno un effetto non nullo (compatibilità scelta tra i candidati migliori).');
+    ok(g().appointmentLog[0].effects.length >= 1, 'La cronologia conserva le righe degli effetti.'); void comm0; }
   const second = pos.candidates[1]; const out2 = store.appoint('comunicazione', second.personId); ok(out2.preview.cost.capital > out.preview.cost.capital, 'Sostituire costa di più.');
   eq(g().appointmentLog[0].replaced !== null, true, 'La cronologia ricorda chi è stato sostituito.');
   store.appoint('comunicazione', null); ok(!g().appointments.comunicazione, 'Posto vacante dopo la rimozione.');

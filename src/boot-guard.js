@@ -16,6 +16,28 @@
     it: { title: 'Il gioco non è riuscito a caricarsi', body: 'Un file necessario non è stato scaricato: la connessione può essere assente o instabile. Le tue partite salvate non sono state toccate.', slow: 'Il caricamento sta impiegando troppo tempo. Le tue partite salvate non sono state toccate.', retry: 'Riprova', offline: 'Sei senza connessione: riproverò una volta appena torna disponibile.', back: 'Connessione ripristinata: riprovo…', detail: 'Dettaglio tecnico' },
     en: { title: 'The game could not load', body: 'A required file was not downloaded: the connection may be missing or unstable. Your saved games have not been touched.', slow: 'Loading is taking too long. Your saved games have not been touched.', retry: 'Retry', offline: 'You are offline: I will try once more as soon as the connection is back.', back: 'Connection restored: retrying…', detail: 'Technical detail' }
   };
+  // ---- the splash (index.html): localised from the SAVED language (Italian when there is none: never both languages), with the saved motion preference applied before the first paint, and the phases of the
+  // real start-up announced by main.js (window.__bootPhase): no invented percentages, no waits added for show.
+  var SPLASH = {
+    it: { files: 'Caricamento…', session: 'Apro la sessione…', career: 'Carico la tua carriera…', menu: 'Preparo il menu…', ui: 'Preparo l’interfaccia…' },
+    en: { files: 'Loading…', session: 'Opening the session…', career: 'Loading your career…', menu: 'Preparing the menu…', ui: 'Preparing the interface…' }
+  };
+  function savedSettings() { try { return JSON.parse(localStorage.getItem('politicando.settings.v1') || '{}') || {}; } catch (e) { return {}; } }
+  var saved = savedSettings();
+  var splashLang = saved.language === 'en' ? 'en' : 'it';
+  try {
+    document.documentElement.lang = splashLang;
+    var reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var motion = saved.interfaceMotion === 'off' || saved.interfaceMotion === 'reduced' ? saved.interfaceMotion : (reduce ? 'reduced' : 'full');
+    if (reduce && motion === 'full') motion = 'reduced';
+    document.documentElement.setAttribute('data-ui-motion', motion);
+  } catch (e) { /* the attributes are an improvement, never a requirement */ }
+  window.__bootPhase = function (key) {
+    var note = document.querySelector('.boot-splash [data-boot-note]');
+    var text = SPLASH[splashLang][key];
+    if (note && text) note.textContent = text;
+  };
+  window.__bootPhase('files');
   function language() {
     try { var saved = JSON.parse(localStorage.getItem('politicando.settings.v1') || '{}'); if (saved.language === 'en' || saved.language === 'it') return saved.language; } catch (e) { /* no settings */ }
     return /^it/i.test(navigator.language || '') ? 'it' : 'en';
@@ -43,7 +65,7 @@
     app.innerHTML = '<main class="boot-error" role="alert" style="max-width:640px;margin:12vh auto;padding:28px;font:16px/1.6 system-ui,sans-serif;color:#f1eee4;text-align:left">'
       + '<h1 style="font-size:22px;margin:0 0 12px">' + escape(text.title) + '</h1><p>' + escape(kind === 'timeout' ? text.slow : text.body) + '</p>'
       + '<p data-boot-state style="color:#b9c2b4">' + (navigator.onLine === false ? escape(text.offline) : '') + '</p>'
-      + '<p><button type="button" data-boot-retry style="font:inherit;font-weight:700;padding:10px 18px;border-radius:10px;border:1px solid #c9a84c;background:#c9a84c;color:#1a1507;cursor:pointer">' + escape(text.retry) + '</button></p>'
+      + '<p><button type="button" data-boot-retry style="font:inherit;font-weight:700;padding:10px 18px;border-radius:10px;border:1px solid #C4A66A;background:#C4A66A;color:#1a1507;cursor:pointer">' + escape(text.retry) + '</button></p>'
       + '<details><summary>' + escape(text.detail) + '</summary><pre style="white-space:pre-wrap;word-break:break-all;color:#b9c2b4">' + escape(kind + ': ' + entry.detail + (build ? ' · build ' + build : '')) + '</pre></details></main>';
     var button = app.querySelector('[data-boot-retry]');
     if (button) button.addEventListener('click', function () { location.reload(); });

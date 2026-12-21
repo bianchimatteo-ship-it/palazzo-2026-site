@@ -85,6 +85,58 @@ export async function assertNotBlocked(db, a, b) { if (await isBlocked(db, a, b)
 const userByName = (db, name) => USERNAME.test(String(name ?? '')) ? db.prepare('SELECT id, username FROM users WHERE lower(username) = lower(?)').bind(String(name)).first() : null;
 const nameOf = async (db, id) => (await db.prepare('SELECT username FROM users WHERE id = ?').bind(id).first())?.username ?? null;
 const pairOf = (a, b) => (a < b ? [a, b] : [b, a]);
+// ---------- batched reads (one query per chunk instead of one per friend) ----------
+// D1 accepts at most 100 bound values in a statement: the ids go in chunks of 40 (the blocks query uses them twice). The answers are the same as the single-row helpers above, row for row.
+const CHUNK = 40;
+const chunksOf = (list, size = CHUNK) => { const out = []; for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size)); return out; };
+const marks = list => list.map(() => '?').join(',');
+export async function namesOfMany(db, ids) {
+  const out = new Map(); const unique = [...new Set(ids.filter(Boolean))];
+  for (const part of chunksOf(unique, 90)) for (const row of (await db.prepare(`SELECT id, username FROM users WHERE id IN (${marks(part)})`).bind(...part).all()).results ?? []) out.set(row.id, row.username);
+  return out;
+}
+// who, among `ids`, is blocked with `viewer` in EITHER direction (the same rule as isBlocked)
+export async function blockedAmong(db, viewer, ids) {
+  const out = new Set(); const unique = [...new Set(ids.filter(Boolean))];
+  for (const part of chunksOf(unique)) {
+    const rows = (await db.prepare(`SELECT blocker, blocked FROM mp_blocks WHERE (blocker = ? AND blocked IN (${marks(part)})) OR (blocked = ? AND blocker IN (${marks(part)}))`).bind(viewer, ...part, viewer, ...part).all()).results ?? [];
+    for (const row of rows) out.add(row.blocker === viewer ? row.blocked : row.blocker);
+  }
+  return out;
+}
+export async function settingsOfMany(db, ids) {
+  const out = new Map(); const unique = [...new Set(ids.filter(Boolean))];
+  for (const part of chunksOf(unique, 90)) for (const row of (await db.prepare(`SELECT user_id, presence, last_seen, activity, ranking FROM mp_settings WHERE user_id IN (${marks(part)})`).bind(...part).all()).results ?? []) out.set(row.user_id, { presence: row.presence === 'nobody' ? 'nobody' : 'friends', lastSeen: Boolean(row.last_seen), activity: Boolean(row.activity), ranking: Boolean(row.ranking) });
+  for (const id of unique) if (!out.has(id)) out.set(id, { presence: 'friends', lastSeen: true, activity: true, ranking: true });
+  return out;
+}
+// presenceFor for many people at once: the same three rules (blocked = offline with no last access, «nobody» = offline, only a fresh beat is online)
+export async function presenceForMany(db, viewerId, ids, at, { blocked = null, settings = null } = {}) {
+  const unique = [...new Set(ids.filter(Boolean))];
+  const blockedSet = blocked ?? await blockedAmong(db, viewerId, unique);
+  const settingsMap = settings ?? await settingsOfMany(db, unique);
+  const rows = new Map();
+  for (const part of chunksOf(unique, 90)) for (const row of (await db.prepare(`SELECT user_id, state, match_id, seen_at FROM mp_presence WHERE user_id IN (${marks(part)})`).bind(...part).all()).results ?? []) rows.set(row.user_id, row);
+  const out = new Map();
+  for (const id of unique) {
+    if (blockedSet.has(id)) { out.set(id, { state: 'offline', lastSeen: null }); continue; }
+    const set = settingsMap.get(id), row = rows.get(id);
+    const fresh = Boolean(row) && secondsBetween(at, row.seen_at) <= SOCIAL.presenceFreshSeconds;
+    if (set.presence === 'nobody') out.set(id, { state: 'offline', lastSeen: null });
+    else if (!fresh) out.set(id, { state: 'offline', lastSeen: set.lastSeen && row ? row.seen_at : null });
+    else out.set(id, { state: row.state === 'busy' ? 'unavailable' : row.match_id ? 'in-game' : 'online', lastSeen: null });
+  }
+  return out;
+}
+// the latest finished matches (at most `take`) of each person, in ONE window query per chunk
+export async function recentFinishedOf(db, ids, take = 3) {
+  const out = new Map(); const unique = [...new Set(ids.filter(Boolean))];
+  for (const part of chunksOf(unique, 90)) {
+    const rows = (await db.prepare(`SELECT user_id, winner, seat, at, config FROM (SELECT p.user_id AS user_id, m.winner_seat AS winner, p.seat AS seat, m.finished_at AS at, m.config AS config, ROW_NUMBER() OVER (PARTITION BY p.user_id ORDER BY m.finished_at DESC) AS rn FROM mp_matches m JOIN mp_players p ON p.match_id = m.id WHERE p.user_id IN (${marks(part)}) AND m.status = 'finished') WHERE rn <= ${Number(take) | 0}`).bind(...part).all()).results ?? [];
+    for (const row of rows) (out.get(row.user_id) ?? out.set(row.user_id, []).get(row.user_id)).push(row);
+  }
+  return out;
+}
 
 // ---------- presence ----------
 // What `viewer` may know about `userId`: only a fresh heartbeat counts, and only when the person allowed it. «nobody» looks exactly like offline, with no last access.
@@ -110,15 +162,20 @@ async function searchingCount(db, at, key = null) {
 }
 // The counters of the hub, in one answer: what waits for the player, and the two real numbers of the moment.
 export async function hubCounters(db, userId, at) {
-  const n = async (sql, ...args) => Number((await db.prepare(sql).bind(...args).first())?.n ?? 0);
-  const friendRequests = await n("SELECT COUNT(*) AS n FROM mp_friend_requests WHERE to_user = ? AND status = 'pending'", userId);
-  const challenges = await n("SELECT COUNT(*) AS n FROM mp_challenges WHERE to_user = ? AND status = 'pending' AND expires_at > ?", userId, at);
-  const tournamentInvites = await n("SELECT COUNT(*) AS n FROM mp_tournament_invites WHERE user_id = ? AND status = 'pending'", userId);
-  const shared = await n("SELECT COUNT(*) AS n FROM mp_players p JOIN mp_matches m ON m.id = p.match_id WHERE p.user_id = ? AND m.status = 'running' AND m.config NOT LIKE '%\"resolution\":\"tracks\"%' AND NOT EXISTS (SELECT 1 FROM mp_turns t WHERE t.match_id = m.id AND t.week = m.week AND t.seat = p.seat AND t.status = 'confirmed')", userId);
-  // a match of personal tracks: it is the player's turn as long as his own track is still running and the week of it has no confirmed plan
-  const own = (await tableExists(db, 'mp_tracks')) ? await n("SELECT COUNT(*) AS n FROM mp_players p JOIN mp_matches m ON m.id = p.match_id JOIN mp_tracks k ON k.match_id = m.id AND k.seat = p.seat WHERE p.user_id = ? AND m.status = 'running' AND k.status = 'running' AND NOT EXISTS (SELECT 1 FROM mp_turns t WHERE t.match_id = m.id AND t.week = k.week AND t.seat = k.seat AND t.status = 'confirmed')", userId) : 0;
-  const turns = shared + own;
-  return { friendRequests, challenges, tournamentInvites, turnsToPlay: turns, online: await onlineCount(db, at), searching: await searchingCount(db, at) };
+  // ONE statement with a counting subquery per number (it used to be seven round trips to D1)
+  const own = (await tableExists(db, 'mp_tracks'))
+    ? " + (SELECT COUNT(*) FROM mp_players p JOIN mp_matches m ON m.id = p.match_id JOIN mp_tracks k ON k.match_id = m.id AND k.seat = p.seat WHERE p.user_id = ?1 AND m.status = 'running' AND k.status = 'running' AND NOT EXISTS (SELECT 1 FROM mp_turns t WHERE t.match_id = m.id AND t.week = k.week AND t.seat = p.seat AND t.status = 'confirmed'))"
+    : '';
+  const row = await db.prepare(`SELECT
+    (SELECT COUNT(*) FROM mp_friend_requests WHERE to_user = ?1 AND status = 'pending') AS friendRequests,
+    (SELECT COUNT(*) FROM mp_challenges WHERE to_user = ?1 AND status = 'pending' AND expires_at > ?2) AS challenges,
+    (SELECT COUNT(*) FROM mp_tournament_invites WHERE user_id = ?1 AND status = 'pending') AS tournamentInvites,
+    ((SELECT COUNT(*) FROM mp_players p JOIN mp_matches m ON m.id = p.match_id WHERE p.user_id = ?1 AND m.status = 'running' AND m.config NOT LIKE '%"resolution":"tracks"%' AND NOT EXISTS (SELECT 1 FROM mp_turns t WHERE t.match_id = m.id AND t.week = m.week AND t.seat = p.seat AND t.status = 'confirmed'))${own}) AS turnsToPlay,
+    (SELECT COUNT(*) FROM mp_presence WHERE seen_at >= ?3) AS online,
+    (SELECT COUNT(*) FROM mp_queue WHERE matched_match_id IS NULL AND refreshed_at >= ?4) AS searching`).bind(userId, at, plusS(at, -SOCIAL.presenceFreshSeconds), plusS(at, -SOCIAL.queueFreshSeconds)).first();
+  const n = key => Number(row?.[key] ?? 0);
+  // a match of personal tracks (the second term of turnsToPlay): it is the player's turn while his own track runs and the week has no confirmed plan
+  return { friendRequests: n('friendRequests'), challenges: n('challenges'), tournamentInvites: n('tournamentInvites'), turnsToPlay: n('turnsToPlay'), online: n('online'), searching: n('searching') };
 }
 
 // ---------- ranking ----------
@@ -486,7 +543,7 @@ export async function socialRoutes(ctx) {
       await limit(db, account.id, 'queue', 20, 3600, clock);
       if (await helpers.activeCount(db, account.id) >= helpers.MAX_ACTIVE) fail(409, `Hai già ${helpers.MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
       const cfg = normalizeConfig(body.config); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
-      const me = normalizePlayer(body.player, account.username); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
+      const me = normalizePlayer(body.player, account.username, { second: Boolean(cfg.config.v) }); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
       const config = { ...cfg.config, rules: { rewards: false, ranked: true } };
       const key = [config.scenario, config.objective, config.mode, config.weeks, config.turnHours, config.timeout, config.reform ?? '', config.game ?? '', config.format ?? '', config.asyncHours ?? '', config.liveSeconds ?? ''].join('|');
       await db.prepare('DELETE FROM mp_queue WHERE user_id = ? AND matched_match_id IS NULL').bind(account.id).run();
@@ -519,8 +576,10 @@ export async function socialRoutes(ctx) {
     const row = await db.prepare('SELECT * FROM mp_queue WHERE user_id = ? AND matched_match_id IS NULL').bind(account.id).first();
     if (!row) fail(409, 'Non stai cercando un avversario.', { code: 'not-searching' });
     const level = helpers.AI_LEVELS[body.level] ? body.level : 'medio';
-    // the training against the AI is a match of the first version (one shared world), never ranked: the choices of game and format of the search do not apply
-    const legacy = normalizeConfig({ ...parse(row.config), v: undefined, game: undefined, format: undefined });
+    // the training against the AI never counts for the ranking. A search of the second version becomes a second-version match at the player's own pace (the AI plays its own track on the server);
+    // a search of the first version stays a first-version match (one shared world)
+    const stored = parse(row.config);
+    const legacy = normalizeConfig(stored?.v === 2 ? { ...stored, format: 'async', weeks: stored.format === 'live' ? (stored.game === 'corsa' ? 12 : 6) : stored.weeks } : { ...stored, v: undefined, game: undefined, format: undefined });
     if (!legacy.ok) fail(422, legacy.errors[0], { errors: legacy.errors });
     const config = { ...legacy.config, aiLevel: level, rules: { rewards: false, ranked: false } };
     const matchId = randomHex(8), seed = randomHex(16);
@@ -543,15 +602,14 @@ export async function socialRoutes(ctx) {
   }
   if (path === '/api/mp/stats' && get) return ok({ stats: await myStats(db, account.id) });
   if (path === '/api/mp/friends/activity' && get) {
+    // ONE pass: the friends, their settings and the blocks in bulk, then the latest matches of those who share their activity (window query): the same rules, no query per friend
     const rows = (await db.prepare('SELECT user_a, user_b FROM mp_friends WHERE user_a = ? OR user_b = ?').bind(account.id, account.id).all()).results ?? [];
+    const friends = rows.map(row => (row.user_a === account.id ? row.user_b : row.user_a));
+    const [settings, blocked] = await Promise.all([settingsOfMany(db, friends), blockedAmong(db, account.id, friends)]);
+    const visible = friends.filter(id => settings.get(id).activity && !blocked.has(id));
+    const [recent, names] = await Promise.all([recentFinishedOf(db, visible, 3), namesOfMany(db, visible)]);
     const out = [];
-    for (const row of rows) {
-      const friend = row.user_a === account.id ? row.user_b : row.user_a;
-      const settings = await settingsOf(db, friend);
-      if (!settings.activity || await isBlocked(db, account.id, friend)) continue;
-      const recent = (await db.prepare("SELECT m.winner_seat AS winner, p.seat AS seat, m.finished_at AS at, m.config AS config FROM mp_matches m JOIN mp_players p ON p.match_id = m.id WHERE p.user_id = ? AND m.status = 'finished' ORDER BY m.finished_at DESC LIMIT 3").bind(friend).all()).results ?? [];
-      for (const item of recent) { const cfg = parse(item.config) ?? {}; out.push({ username: await nameOf(db, friend), result: item.winner === item.seat ? 'vittoria' : 'sconfitta', scenario: cfg.scenario ?? null, weeks: cfg.weeks ?? null, at: item.at }); }
-    }
+    for (const friend of visible) for (const item of recent.get(friend) ?? []) { const cfg = parse(item.config) ?? {}; out.push({ username: names.get(friend) ?? null, result: item.winner === item.seat ? 'vittoria' : 'sconfitta', scenario: cfg.scenario ?? null, weeks: cfg.weeks ?? null, at: item.at }); }
     out.sort((x, y) => String(y.at).localeCompare(String(x.at)));
     return ok({ activity: out.slice(0, 15) });
   }
@@ -572,7 +630,7 @@ export async function socialRoutes(ctx) {
     if (await helpers.activeCount(db, account.id) >= helpers.MAX_ACTIVE) fail(409, `Hai già ${helpers.MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
     const dup = await db.prepare("SELECT id, match_id FROM mp_challenges WHERE from_user = ? AND to_user = ? AND status = 'pending'").bind(account.id, target).first();
     if (dup) fail(409, 'Hai già una sfida in attesa con questo giocatore: annullala o aspetta la risposta.', { code: 'pending', id: dup.id, matchId: dup.match_id });
-    const me = normalizePlayer(body.player ?? parse(players.find(item => item.seat === seat)?.setup), account.username); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
+    const me = normalizePlayer(body.player ?? parse(players.find(item => item.seat === seat)?.setup), account.username, { second: Boolean(cfg.config.v) }); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     const matchId = randomHex(8), challengeId = randomHex(8), seed = randomHex(16);
     const stored = { ...cfg.config, rematchOf: match.id };
     try {
@@ -597,8 +655,10 @@ export async function socialRoutes(ctx) {
     const active = Number((await db.prepare("SELECT COUNT(*) AS n FROM mp_tournaments t JOIN mp_tournament_players p ON p.tournament_id = t.id WHERE p.user_id = ? AND t.status IN ('registration','running') AND p.status = 'in'").bind(account.id).first())?.n ?? 0);
     if (active >= SOCIAL.tournament.maxActive) fail(409, `Hai già ${SOCIAL.tournament.maxActive} tornei in corso: concludine uno prima.`, { code: 'too-many' });
     const size = Number(body.size); if (!SOCIAL.tournament.sizes.includes(size)) fail(422, `Un torneo ha ${SOCIAL.tournament.sizes.join(', ')} partecipanti.`, { code: 'size' });
-    const cfg = normalizeConfig({ ...body.config, v: undefined, game: undefined, format: undefined }); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });   // the tournaments keep the rules of the first version
-    const me = normalizePlayer(body.player, account.username); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
+    // a NEW tournament is a bracket of second-version matches (Partito contro partito, at the players' own pace, with the server deciding the objective); a request that names no game (an old client) stays of the first version
+    const wantsSecond = body.config && (body.config.game !== undefined || body.config.v !== undefined);
+    const cfg = normalizeConfig(wantsSecond ? { ...body.config, game: 'partito', format: 'async' } : { ...body.config, v: undefined, game: undefined, format: undefined }); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
+    const me = normalizePlayer(body.player, account.username, { second: Boolean(cfg.config.v) }); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     const name = String(body.name ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || `Torneo di ${account.username}`;
     const id = randomHex(8), seed = randomHex(16), code = newCode();
     await db.batch([
@@ -656,7 +716,7 @@ async function joinTournament(ctx, t, body, viaInvite = false) {
   if (players.some(item => item.user_id === account.id)) fail(409, 'Sei già iscritto a questo torneo.', { code: 'own' });
   if (players.length >= t.size) fail(409, 'Il torneo è al completo.', { code: 'full' });
   for (const item of players) if (item.user_id && await isBlocked(db, account.id, item.user_id)) fail(403, BLOCKED_TEXT, { code: 'blocked' });
-  const me = normalizePlayer(body.player, account.username); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
+  const me = normalizePlayer(body.player, account.username, { second: Boolean(parse(t.config)?.v) }); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
   for (const item of players) { const theirs = parse(item.setup)?.party; if (theirs && partiesClash(me.player.party, theirs)) fail(422, 'Un altro iscritto ha già un partito con questo nome o questa sigla: scegline uno diverso.', { code: 'party-clash' }); }
   const slot = (players.reduce((max, item) => Math.max(max, item.slot), 0)) + 1;
   const inserted = await db.prepare("INSERT OR IGNORE INTO mp_tournament_players (tournament_id, slot, user_id, name, setup, status, joined_at) SELECT ?, ?, ?, ?, ?, 'in', ? WHERE (SELECT COUNT(*) FROM mp_tournament_players WHERE tournament_id = ?) < ?").bind(t.id, slot, account.id, account.username, JSON.stringify(me.player), at, t.id, t.size).run();

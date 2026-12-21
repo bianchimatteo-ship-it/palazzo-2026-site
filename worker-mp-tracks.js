@@ -6,7 +6,7 @@
 //     by `compareTracks` and the result carries the reason. The browser never declares a win, a week or a number.
 import { jsonClone, optionsFor, other, prudentDecisions, proposeDeal, respondDeal, revokeDeal, validateDecisions, viewFor } from './duel/duel-engine.js';
 import { EXTENSION_HOURS, LIVE_PRESENCE_SECONDS, MISSED_LIMIT } from './duel/duel-rules.js';
-import { FIELD, PLAYER, compareTracks, createTrack, fieldNegotiate, stepTrack, trackEnd, trackMetrics, trackProgress, weeksPlayed } from './duel/duel-tracks.js';
+import { FIELD, PLAYER, aiTrackDecisions, compareTracks, createTrack, fieldNegotiate, stepTrack, trackEnd, trackMetrics, trackProgress, weeksPlayed } from './duel/duel-tracks.js';
 
 export const TRACK_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS mp_tracks (match_id TEXT NOT NULL, seat TEXT NOT NULL, week INTEGER NOT NULL DEFAULT 1, state TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT \'running\', played INTEGER NOT NULL DEFAULT 0, history TEXT NOT NULL DEFAULT \'[]\', ext_used INTEGER NOT NULL DEFAULT 0, reached_at TEXT, last_play_at TEXT, started_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (match_id, seat))',
@@ -105,8 +105,34 @@ export async function confirmTurn(h, env, db, match, seat, body, at, clock) {
   const results = await db.batch(stmts);
   if (!results[0]?.meta?.changes) h.fail(409, 'La partita è cambiata o è già conclusa: ricarica.', { code: 'conflict' });
   if (step.end.state === 'reached') await finishWithWinner(h, db, match.id, at, { winner: seat, reason: 'obiettivo', detail: step.end.detail, week: step.end.week });
-  else await settleTracks(h, env, db, match.id, clock);
+  else { await stepAiTrack(h, db, match, at); await settleTracks(h, env, db, match.id, clock); }
   return { valid: true, errors: [], cost: check.cost };
+}
+
+// ---------- the AI seat of a training match ----------
+// A match against the computer (second version) is two personal tracks like any other, but the second one belongs to the server: every time the human closes a week, the AI plays ONE week of its own track
+// (same number of weeks for both, so the comparison at the deadline is fair), decided here at the level chosen in the training. If it reaches the objective first it wins; the human moves first in a round.
+// The result of a training match never touches the ranking (it is never an open match) and the decisions of the AI are never sent to the browser.
+export async function stepAiTrack(h, db, match, at) {
+  const players = await h.playersOf(db, match.id);
+  const ai = players.find(item => item.kind === 'ai');
+  if (!ai) return null;
+  const config = parse(match.config);
+  const row = await rowOf(db, match.id, ai.seat);
+  if (!row || row.status !== 'running') return null;
+  const human = players.find(item => item.kind !== 'ai');
+  const mine = human ? await rowOf(db, match.id, human.seat) : null;
+  if (mine && row.week > mine.week) return null;   // the AI never runs ahead of the human
+  const world = worldOfRow(row);
+  let decisions;
+  try { decisions = aiTrackDecisions(world, parse(ai.setup)?.level ?? config.aiLevel ?? 'medio'); } catch { decisions = prudentDecisions(world, PLAYER); }
+  let step;
+  try { step = stepRow(row, decisions, { config }); } catch { step = stepRow(row, prudentDecisions(world, PLAYER), { config }); }
+  const guard = { sql: "(SELECT status FROM mp_matches WHERE id = ?) = 'running'", args: [match.id] };
+  const result = await trackUpdate(db, row, step, at, guard).run();
+  if (!result?.meta?.changes) return null;
+  if (step.end.state === 'reached') await finishWithWinner(h, db, match.id, at, { winner: ai.seat, reason: 'obiettivo', detail: step.end.detail, week: step.end.week });
+  return step;
 }
 
 // ---------- the end ----------

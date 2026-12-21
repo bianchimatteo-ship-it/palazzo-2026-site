@@ -162,6 +162,49 @@ try {
     const rkTitle = await evaluate(`document.querySelector('politicando-multiplayer .sx-hero h2, politicando-multiplayer h1, politicando-multiplayer h2')?.innerText ?? ''`); ok(/mondiale/i.test(await text()) && await evaluate(`import('/src/ui/multiplayer-page.js?v=${version}').then(m => m.__mpState.ranking.scope)`) === 'world', `classifica mondiale (${rkTitle})`);
     ok(/Criteri pubblici/.test(await text()), 'classifica: criteri pubblici');
     await measure('v2-classifica'); await english('classifica');
+    // --- ZIP50: the objective is the server's, the programme has up to 4 priorities and 4 positions, the rules are read BEFORE joining
+    await click('[data-mp-view="home"]').catch(() => {}); await pause(600);
+    await click('[data-mp-new="human"]'); await pause(700);
+    ok(await evaluate(`!!document.querySelector('.mp-readonly[data-mp-objective]') && !document.querySelector('[data-mp-set="objective"]')`), 'creazione: l’obiettivo è deciso dal server e non è un campo da scegliere');
+    await click('[data-mp-step="1"]'); await set('[data-mp-field="party.name"]', 'Lista Zeta'); await set('[data-mp-field="party.abbr"]', 'LZ'); await set('[data-mp-field="leader.firstName"]', 'Zita'); await set('[data-mp-field="leader.lastName"]', 'Rossi');
+    await click('[data-mp-step="2"]'); await pause(300);
+    for (let i = 0; i < 6; i++) await evaluate(`document.querySelector('[data-mp-priority].active')?.click(); true`); await pause(200);
+    for (const id of ['economia', 'ambiente', 'lavoro', 'sanita', 'scuola']) await click(`[data-mp-priority="${id}"]`);
+    ok(await evaluate(`document.querySelectorAll('[data-mp-priority].active').length === 4 && document.querySelectorAll('[data-mp-position]').length === 4`), 'programma: fino a quattro priorità (la quinta non entra) e le quattro posizioni');
+    await set('[data-mp-position="europa"]', '5'); await set('[data-mp-position="economia"]', '1'); await set('[data-mp-field="party.description"]', 'Un partito di prova');
+    await click('[data-mp-create]'); await waitFor(() => text().then(t => /CODICE D’INVITO/.test(t)), 20000).catch(async e => { console.error('ZCREA:', JSON.stringify((await text()).slice(0, 300)), await evaluate(`import('/src/ui/multiplayer-page.js?v=${version}').then(m => JSON.stringify([m.__mpState.form.priorities, Object.keys(m.__mpState.rules.themes), m.__mpState.form.leader.firstName]))`), JSON.stringify(errors).slice(0, 300)); throw e; });
+    const zcode = await evaluate(`document.querySelector('[data-mp-code]').innerText`);
+    const zpreview = await call('marco', 'POST', '/join/preview', { code: zcode });
+    ok(zpreview.preview?.config?.objective === 'vincere-elezioni' && zpreview.preview.host?.party === 'Lista Zeta', 'anteprima del server: obiettivo e partito dell’host, prima di entrare');
+    const zjoin = await call('marco', 'POST', '/join', { code: zcode, player: player({ name: 'Lista Beta', abbr: 'LBX', color: '#8a3b2e' }, 'Marco', 'Rossi', { priorities: ['lavoro', 'sanita', 'ambiente', 'europa'], positions: { economia: 2, welfare: 4, ambiente: 5, europa: 1 } }) });
+    ok(zjoin.ok && zjoin.id, 'il secondo giocatore entra con quattro priorità e le quattro posizioni');
+    const zv = await pass('giulia', zjoin.id);
+    ok(zv.players?.length === 2 && zv.players.some(p => p.party === 'Lista Zeta'), 'creazione: la partita con quattro priorità e quattro posizioni nasce e il secondo giocatore ci entra (il programma sul server è nelle prove dei contratti)');
+    await click('[data-mp-view="home"]').catch(() => {}); await pause(500);
+    // a guest reads the rules BEFORE the wizard: through the code of an invitation made by marco
+    const mm = await call('marco', 'POST', '/matches', { mode: 'human', visibility: 'private', config: { game: 'partito', format: 'async', scenario: 'regionale', weeks: 12, asyncHours: 72 }, player: player({ name: 'Partito Marco', abbr: 'PMX', color: '#8a3b2e' }, 'Marco', 'Rossi', { priorities: ['lavoro', 'sanita', 'ambiente', 'europa'], positions: { economia: 2, welfare: 4, ambiente: 5, europa: 1 } }) });
+    await evaluate(`(() => { const d = document.querySelector('.mp-more-options'); if (d) d.open = true; return true; })()`);
+    await set('[data-mp-join-form] input[name="code"]', mm.code); await evaluate(`document.querySelector('[data-mp-join-form]').requestSubmit(); true`); await pause(1500);
+    ok(await evaluate(`!!document.querySelector('.mp-rules-list') && /regionali/i.test(document.querySelector('.mp-rules-list').innerText) && /governo/i.test(document.querySelector('.mp-rules-list').innerText) && /Partito Marco/.test(document.querySelector('politicando-multiplayer').innerText)`), 'ingresso: prima del partito si leggono le regole, l’obiettivo del server e il partito di chi invita');
+    if (process.env.V2_DEBUG) console.error('INGRESSO', JSON.stringify((await text()).slice(0, 1200)));
+    await measure('v2-ingresso-regole');
+    await click('[data-mp-step="1"]').catch(() => {}); await pause(300);
+    ok(await evaluate(`!!document.querySelector('[data-mp-field="party.name"]')`), 'partito contro partito: chi entra configura il proprio partito');
+    await click('[data-mp-view="home"]').catch(() => {}); await pause(500);
+    // the race: the party is the host's, only the leader is the guest's
+    const cm = await call('marco', 'POST', '/matches', { mode: 'human', visibility: 'private', config: { game: 'corsa', format: 'async', weeks: 12, asyncHours: 72 }, player: player({ name: 'Aurora Civica', abbr: 'AUC', color: '#2e6b3a' }, 'Marco', 'Rossi') });
+    await click('[data-mp-view="home"]').catch(() => {}); await pause(300);
+    await evaluate(`(() => { const d = document.querySelector('.mp-more-options'); if (d) d.open = true; return true; })()`);
+    await set('[data-mp-join-form] input[name="code"]', cm.code); await evaluate(`document.querySelector('[data-mp-join-form]').requestSubmit(); true`); await pause(1500);
+    ok(await evaluate(`/Aurora Civica/.test(document.querySelector('politicando-multiplayer').innerText) && /governo/i.test(document.querySelector('.mp-rules-list').innerText)`), 'Corsa, ingresso: si vede il partito dell’host e l’obiettivo Governo');
+    await click('[data-mp-step="1"]').catch(() => {}); await pause(300);
+    ok(await evaluate(`!document.querySelector('[data-mp-field="party.name"]') && !!document.querySelector('[data-mp-field="leader.firstName"]') && !document.querySelector('[data-mp-position]')`), 'Corsa, ingresso: nessun campo del partito e nessun programma, solo il proprio leader');
+    await measure('v2-ingresso-corsa');
+    await set('[data-mp-field="leader.firstName"]', 'Giulia'); await set('[data-mp-field="leader.lastName"]', 'Ferri');
+    ok(await click('[data-mp-create]'), 'Corsa, ingresso: si conferma dall’ultimo passaggio, senza programma da compilare'); await waitFor(() => evaluate(`!/Il tuo leader/.test(document.querySelector('.mp-wizard-head')?.innerText ?? 'x')`), 15000).catch(() => {}); await pause(1200);
+    const cv = await pass('giulia', cm.id);
+    ok(cv?.players?.length === 2 && cv.players.filter(p => p.party === 'Aurora Civica').length === 2, `Corsa, ingresso: entrambi i giocatori hanno il partito dell’host (${JSON.stringify(cv?.players?.map(p => p.party))})`);
+    await click('[data-mp-view="home"]').catch(() => {}); await pause(300);
     ok(errors.length === 0, `nessun errore JavaScript (${errors.slice(0, 2).join(' | ')})`);
   }, { serverPort: port, language: 'it' });
 } finally { server.kill('SIGKILL'); }

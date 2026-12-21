@@ -51,11 +51,26 @@ try {
     await click('[data-mp-step="2"]'); await pause(250); await click('[data-mp-priority="economia"]'); await click('[data-mp-priority="ambiente"]');
     await measure('nuova-sfida');
     await click('[data-mp-create]'); await waitFor(() => text().then(t => /conferma le regole/.test(t)));
+    // ZIP50: the training against the computer is a match of the SECOND version at the player's own pace: the objective is the server's (read-only), the rules are read before the start, the AI plays on the server
+    ok(/Partito contro partito · Asincrona/.test(await text()) && /Vincere le elezioni/.test(await text()) && /non conta/.test(await text()), 'allenamento con l’AI: partita di seconda versione, asincrona, obiettivo deciso dal server e fuori classifica');
     await measure('regole-ai');
     await click('[data-mp-start]'); await waitFor(() => text().then(t => /Chiudi settimana/.test(t)));
+    ok(/Come si decide la partita/.test(await text()) && /Scadenza/.test(await text()) && /Non si aspetta l’altro/.test(await text()) && /simulato dal sistema/.test(await text()), 'allenamento: scadenza, percorso proprio e avversario simulato dal sistema, senza attese');
+    await measure('turno-ai-v2');
+    ok(await evaluate(`!!document.querySelector('.mp-topbar .mp-mark.has-logo svg') && /Online/.test(document.querySelector('[data-mp-sync]')?.innerText ?? '') && /Nessuna decisione|Bozza/.test(document.querySelector('[data-mp-sync]')?.innerText ?? '')`), 'barra della partita: logo del partito, connessione e stato della settimana');
+    for (let week = 1; week <= 6; week++) { if (!await click('[data-mp-confirm]')) break; await pause(1800); if (await evaluate(`!!document.querySelector('.mp-race-result')`)) break; }
+    await waitFor(() => evaluate(`!!document.querySelector('.mp-race-result')`), 20000).catch(() => {});
+    ok(await evaluate(`!!document.querySelector('.mp-race-result') && !!document.querySelector('.mp-final-side .mp-mark') && !!document.querySelector('[data-mp-new]')`), 'allenamento: arriva al risultato, con i due partiti e il ritorno alla creazione');
+    await measure('risultato-ai-v2');
+    // the first-version matches (made before Multiplayer 2.0) keep working: one against the AI is created through the API with the old rules and played through the screen
+    await click('[data-mp-view="home"]'); await pause(900);
+    const legacyAi = await call('giulia', 'POST', '/matches', { mode: 'ai', visibility: 'private', config: { scenario: 'comunale', objective: 'vincere-elezioni', mode: 'race', weeks: 6, turnHours: 24, timeout: 'forfeit', aiLevel: 'medio' }, player: { party: { name: 'Patto Civico', abbr: 'PC', color: '#2e6b3a' }, leader: { firstName: 'Giulia', lastName: 'Ferri', gender: 'donna', avatar: null }, profile: 'organizzatore', priorities: ['economia', 'ambiente', 'lavoro'], staff: ['portavoce', 'tesoriere'], lean: 0 } });
+    ok(legacyAi.ok !== false && legacyAi.id && !legacyAi.config?.game, 'una partita contro l’AI con le regole della prima versione si crea e resta tale');
+    await click('[data-mp-view="friends"]'); await pause(700); await click('[data-mp-view="home"]'); await pause(1200);
+    await click(`[data-mp-open="${legacyAi.id}"]`); await waitFor(() => text().then(t => /conferma le regole/.test(t)), 20000);
+    await click('[data-mp-start]'); await waitFor(() => text().then(t => /Chiudi settimana/.test(t)), 20000);
     ok(/Evento della settimana/.test(await text()) && /Attività della settimana/.test(await text()), 'turno: evento e attività');
     await measure('turno');
-    ok(await evaluate(`!!document.querySelector('.mp-topbar .mp-mark.has-logo svg') && /Online/.test(document.querySelector('[data-mp-sync]')?.innerText ?? '') && /Nessuna decisione|Bozza/.test(document.querySelector('[data-mp-sync]')?.innerText ?? '')`), 'barra della partita: logo del partito, connessione e stato della settimana');
     // the start strip is always there
     const strip = await text();
     ok(/SETTIMANA/i.test(strip) && /TEMPO DEL TURNO/i.test(strip) && /seggi/.test(strip) && /Elezioni alla settimana/.test(strip), 'la barra di partenza mostra settimana, tempo, quote, seggi, prossimo evento');

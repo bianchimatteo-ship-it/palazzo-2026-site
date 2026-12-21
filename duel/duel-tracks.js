@@ -38,6 +38,10 @@ export function createTrack({ seed, config, seat, setups }) {
   return world;
 }
 
+// The decisions of an AI seat for ITS OWN track: the track of the AI is a world like any other (the AI is the «player» of it, the ghost field is its rival), decided on the server by the same function the
+// field uses, at the level of the training. Nothing of this ever reaches the browser: the second track of a match against the computer is never simulated on the client.
+export const aiTrackDecisions = (world, level) => aiDecide(world, PLAYER, level);
+
 // One week of the player's track: the field decides from the public state at the start of the week (the same function it always uses), then the engine closes the week.
 export function stepTrack(world, decisions) {
   if (world.status !== 'running') throw new Error('Il tuo percorso è concluso.');

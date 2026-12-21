@@ -12,6 +12,17 @@ const reducedBySystem = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-
 const settle = () => { for (const item of active) item.done(); active = []; };
 export const stopUiMotion = () => { if (frame) caf(frame); frame = 0; settle(); };
 export const uiMotionRunning = () => frame !== 0;
+// The system preference can change WHILE a ring or a counter is running: the animation stops at once, every element is put on its final value (settle) and nothing is left to run. One listener for the
+// whole module, added once; the same helper tells the rest of the interface what the system asks (reducedBySystem) so that no component keeps its own copy of the rule.
+export const systemPrefersReducedMotion = reducedBySystem;
+let watching = false;
+function watchSystemMotion() {
+  if (watching) return; watching = true;
+  const query = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const onChange = event => { if (event?.matches ?? query?.matches) { stopUiMotion(); lastKey = null; } };
+  if (query?.addEventListener) query.addEventListener('change', onChange); else query?.addListener?.(onChange);
+}
+watchSystemMotion();
 
 // `key` identifies what is on screen (page + week): the same key does not play again after a redraw.
 export function playUiMotion(root, { motion = 'off', key = '' } = {}) {
