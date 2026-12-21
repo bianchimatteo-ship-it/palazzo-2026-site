@@ -688,6 +688,15 @@ Baseline: HEAD feeb9919 (nessun ZIP49 sul disco: si parte dal ramo, che contiene
 - Test a due account su TEST autenticato, riconnessione e scadenza dei turni su dispositivi: solo con il server di prova locale (`mp-dev-server`), non con telefoni veri né con il sito di prova protetto da password.
 - Larghezze 320/360/390/430/768/1024/1280: già misurate dalle suite (nessun scorrimento orizzontale); 1920 px non misurato.
 
+## 6w. ZIP49 — Regressione finale (21/12/2026): PASS / FAIL / BLOCCATO / NON VERIFICATO
+
+Eseguita a segmenti (una suite alla volta, mai in parallelo sulle porte condivise) su 38 suite rappresentative di carriera, elezioni, alleanze, territorio, ministeri, attività, avvio, interfaccia, sicurezza, account, sessione, backup, pubblicità, guida e tutorial. **PASS: 34.** Con in più: `census-i18n` 0 incompleti e 0 mancanti, `check-i18n-offline` PASS, `check:publication` PASS dopo la ricostruzione del portale, tutte le suite Multiplayer (7) PASS.
+
+- **FAIL già presenti prima di questo lavoro (non nuovi):** `check-load` (codice all'avvio 5.872.060 byte contro 5.800.000; prima 5.86 MB: la soglia non è stata toccata, il margine in più è circa 12 KB di testi del tutorial e del Multiplayer); `check-laws` (dipende dalla partita generata: «Leggi (Opposizione): manca la previsione del voto»); `check-calendar-years` (TIMEOUT a 900 s alla parte 4).
+- **Intermittenti, senza regressione dimostrata:** `check-simulation` è fallita una volta («Cittadini organizzati reagiscono alle misure») e poi passata 5 volte su 5, anche sul commit precedente a questo lavoro: il motore non è stato toccato. `check-i18n-audit` è fallita una volta per testi casuali dei cartelli di protesta e poi passata due volte.
+- **Android/iOS:** NON VERIFICATO. Nessun dispositivo Android collegato, solo simulatori iOS spenti. I plugin Kotlin e Swift sono stati modificati ma non compilati qui.
+- **Deploy:** solo su TEST (worker di prova, flag di prova e Multiplayer attivi) dal commit `94088845`. Nulla in produzione, negli store o nelle configurazioni live.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).
