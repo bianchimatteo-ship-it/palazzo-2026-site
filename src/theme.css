@@ -41,6 +41,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .eyebrow-line { display: inline-block; width: 38px; height: 3px; margin-left: 10px; vertical-align: middle; border-radius: 2px; background: linear-gradient(90deg, var(--tri-green) 0 33.34%, var(--tri-white) 33.34% 66.67%, var(--tri-red) 66.67% 100%); opacity: .9; }
 h1, h2, h3, h4 { color: var(--ink); }
 .toast { background: var(--panel-3); color: var(--ink); border: 1px solid var(--accent); box-shadow: var(--glow); }
+.toast:not(:has(button, a)) { pointer-events: none; }   /* a short notice only informs: a tap on what it covers for a moment goes through */
 .modal-backdrop, .profile-modal-backdrop, .logo-admin-backdrop { background: rgba(3,6,5,.72); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 .politician-profile, .logo-admin-dialog, .career-wizard { background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong); box-shadow: 0 30px 80px rgba(0,0,0,.6); }
 

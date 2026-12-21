@@ -7,7 +7,7 @@ import { localeOf } from '../core/i18n.js?v=20261219-5';
 import { avatarFullSvg } from './stage-art.js?v=20261219-5';
 import { avatarForGender } from '../core/avatar.js?v=20261219-5';
 import * as v2 from './multiplayer-v2.js?v=20261219-5';
-import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, histOf, pct, planCost, planCount, planOver, planState, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261219-5';
+import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, histOf, pct, planCost, planOver, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261219-5';
 import { arrow, faceOf, matchPages, monogram, partyEmblem } from './mp-shell.js?v=20261219-5';
 
 const CATEGORY = { territorio: 'Territorio', media: 'Media', partito: 'Partito', relazioni: 'Relazioni', risorse: 'Risorse', elezioni: 'Preparazione elettorale', parlamento: 'Istituzioni' };

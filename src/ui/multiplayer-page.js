@@ -51,11 +51,37 @@ function adopt(match, quiet = false) {
   if (match.status === 'lobby' && !S.waitSince[match.id]) S.waitSince[match.id] = Date.now();
   if (!quiet || changed) draw();
 }
-async function guarded(label, fn) {
-  if (S.busy) return;
-  S.busy = label; S.error = ''; draw();
-  try { await fn(); } catch (error) { S.error = error.message; if (error.code === 'login') S.view = 'home'; if (error.data?.errors?.length > 1) S.error = `${error.message} (${error.data.errors.slice(1, 3).join(' ')})`; } finally { S.busy = ''; draw(); }
+// What changes something on the server goes ONE at a time, in the order of the clicks: nothing pressed is lost while the service answers. The same control pressed twice is one operation; the control stays marked as
+// at work (aria-busy, `drawBusy`) until its answer. What only READS the page of a view is `load`, which never holds up a click.
+const inLine = new Map(); let line = Promise.resolve(), pressed = '';
+function guarded(label, fn) {
+  const at = pressed, key = `${label}|${at}`, epoch = S.epoch;
+  if (inLine.has(key)) return inLine.get(key).done;
+  const done = line.then(async () => {
+    if (epoch !== S.epoch) return;
+    S.busy = label; S.error = ''; draw();
+    try { await fn(); } catch (error) { S.error = error.message; if (error.code === 'login') S.view = 'home'; if (error.data?.errors?.length > 1) S.error = `${error.message} (${error.data.errors.slice(1, 3).join(' ')})`; }
+  }).finally(() => { inLine.delete(key); S.busy = ''; draw(); });
+  inLine.set(key, { at, done }); line = done.catch(() => {}); drawBusy();
+  return done;
 }
+// The data of a page: the page is on screen at once, the last page asked for is the one that counts (an answer that comes late never takes the player back, an error of a page left behind is not shown).
+let page = 0;
+async function load(fn) {
+  const mine = ++page, epoch = S.epoch, current = () => mine === page && epoch === S.epoch;
+  S.loading = true; draw();
+  try { await fn(); } catch (error) { if (current()) { S.error = error.message; if (error.code === 'login') S.view = 'home'; } } finally { if (current()) { S.loading = false; draw(); } }
+}
+// The mark of what is at work, on the controls themselves: written after every drawing, taken away when the answer is there.
+function drawBusy() {
+  const at = [...inLine.values()].map(item => item.at).filter(Boolean);
+  for (const host of hosts) {
+    host.toggleAttribute('data-working', at.length > 0 || Boolean(S.loading) || Boolean(S.busy));
+    host.querySelectorAll('[data-mp-working]').forEach(el => { el.removeAttribute('data-mp-working'); el.removeAttribute('aria-busy'); });
+    for (const sel of at) host.querySelectorAll(sel).forEach(el => { const target = el.matches('form') ? el.querySelector('[type=submit],button:not([type=button])') ?? el : el; target.setAttribute('data-mp-working', ''); target.setAttribute('aria-busy', 'true'); });
+  }
+}
+const selectorOf = (el, name) => `[${name}="${CSS.escape(el.getAttribute(name))}"]${el.dataset.act ? `[data-act="${CSS.escape(el.dataset.act)}"]` : ''}`;
 
 function scheduleSave() {
   clearTimeout(saveTimer);
@@ -167,17 +193,23 @@ function body(host) {
 const TITLE = { friends: 'Amici', invites: 'Inviti e codici', queue: 'Ricerca di un avversario', stats: 'Classifiche e storico', tournaments: 'Tornei', tournament: 'Torneo', settings: 'Privacy', report: 'Segnala o blocca', rematch: 'Rivincita' };
 const titleNow = () => { const m = S.view === 'match' ? S.match : null; if (!m) return TITLE[S.view] ?? 'Multiplayer'; const p = playing(); return p ? matchPages(p).find(([id]) => id === S.tab)?.[1] ?? 'Turno' : ['finished', 'abandoned'].includes(m.status) ? 'Risultato' : m.game ? 'Il tuo percorso' : 'Sala d’attesa'; };
 const EXIT = { menu: { label: 'Menu principale', attrs: 'data-menu="multiplayer"' }, career: { label: 'Torna alla carriera', attrs: 'data-nav="panoramica"' } };
+// A finger already down on a button: a drawing that comes from the network waits for the finger to leave, or the button would be replaced under it and the tap would be lost.
+let holding = 0, waiting = false;
+const onHold = () => { holding = Date.now(); };
+const onRelease = () => { holding = 0; if (waiting) setTimeout(() => { if (waiting && !holding) draw(); }, 0); };
 function draw() {
+  if (holding && Date.now() - holding < 700) { if (!waiting) { waiting = true; setTimeout(() => { if (waiting) { holding = 0; draw(); } }, 720); } return; }
+  waiting = false;
   syncAccount();
   for (const host of hosts) {
     const open = S.view === 'setup' && S.draft && wizard && available(), ctx = open ? wizardContext(host) : null;
-    const notes = `${S.error && !open ? `<p class="mp-error" role="alert">${esc(S.error)}</p>` : ''}${S.notice ? `<p class="mp-notice" role="status">${esc(S.notice)}</p>` : ''}`;
+    const notes = `${S.error && !open ? `<p class="mp-error" role="alert"><span>${esc(S.error)}</span><button type="button" data-mp-dismiss aria-label="Chiudi l’avviso">×</button></p>` : ''}${S.notice ? `<p class="mp-notice" role="status">${esc(S.notice)}</p>` : ''}`;
     drawShell(host, { title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? mpUser() : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
     // the final screen is announced with its entry animation ONCE per match; a later redraw of the same result does not replay it
     const result = host.querySelector('.mp-final');
     if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); }
   }
-  wizardTop = false;
+  wizardTop = false; drawBusy();
 }
 
 // A tap on a phone notification leads here (core/push-client.js keeps the route until the page is ready): the friends, or the match of the event. A match that is not there any more (finished, left) is
@@ -186,7 +218,7 @@ async function applyPendingRoute() {
   if (!hasPendingRoute() || S.status !== 'on' || !mpSignedIn()) return;
   const target = takePendingRoute();
   if (!target) return;
-  if (['friends', 'invites'].includes(target.view)) { S.view = target.view; S.error = ''; await guarded('', refreshLists); draw(); return; }
+  if (['friends', 'invites'].includes(target.view)) { S.view = target.view; S.error = ''; await load(refreshLists); return; }
   if (target.view === 'match') {
     await guarded('open', async () => { await openMatch(target.match); S.view = 'match'; S.tab = 'turno'; });
     if (S.error) { S.view = 'home'; S.match = null; S.notice = 'La partita della notifica non è più disponibile.'; S.error = ''; }
@@ -274,13 +306,13 @@ async function goTo(view) {
     // the structure is drawn at ONCE (with what this account already has: stale-while-revalidate, never another account's data); the lists and the activity of the friends load independently of each other
     S.activityState = 'loading'; draw();
     mpCall('GET', '/friends/activity').then(r => { if (S.epoch === epoch) { S.activity = r.activity ?? []; S.activityState = 'ready'; draw(); } }).catch(() => { if (S.epoch === epoch) { S.activityState = 'error'; draw(); } });
-    await guarded('', refreshLists);
+    await load(refreshLists);
   }
-  if (view === 'invites') await guarded('', refreshLists);
-  if (view === 'home') { S.match = null; await guarded('', refreshLists); }
-  if (view === 'stats') { S.stats = null; S.ranking = null; await guarded('', async () => { [S.stats, S.ranking] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), mpCall('GET', `/ranking${S.rkScope === 'world' ? '?season=world' : ''}`).then(r => r.ranking)]); }); }
-  if (view === 'tournaments') await guarded('', async () => { S.tournaments = await mpCall('GET', '/tournaments'); });
-  if (view === 'settings') await guarded('', async () => { [S.settings, S.blocks] = await Promise.all([mpCall('GET', '/settings').then(r => r.settings), mpCall('GET', '/blocks').then(r => r.blocks ?? [])]); });
+  if (view === 'invites') await load(refreshLists);
+  if (view === 'home') { S.match = null; await load(refreshLists); }
+  if (view === 'stats') { S.stats = null; S.ranking = null; await load(async () => { [S.stats, S.ranking] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), mpCall('GET', `/ranking${S.rkScope === 'world' ? '?season=world' : ''}`).then(r => r.ranking)]); }); }
+  if (view === 'tournaments') await load(async () => { S.tournaments = await mpCall('GET', '/tournaments'); });
+  if (view === 'settings') await load(async () => { [S.settings, S.blocks] = await Promise.all([mpCall('GET', '/settings').then(r => r.settings), mpCall('GET', '/blocks').then(r => r.blocks ?? [])]); });
   draw();
 }
 const LEAVE = m => m?.game ? ['Lasciare questa partita?', 'Se la partita è in corso la perdi, e l’avversario vince a tavolino. La scelta non si può annullare.', 'Lascia la partita'] : ['Annullare questa partita?', 'Non è ancora cominciata: si chiude per entrambi e non conta per la classifica.', 'Annulla la partita'];
@@ -293,11 +325,12 @@ const ACTIONS = {
   // play
   mpNew: d => { S.joinPreview = null; S.pendingChallenge = null; S.tournamentJoin = d.mpTid ?? null; return openSetup({ opponent: d.mpNew || null, game: d.mpGame ?? null }); },
   mpChallenge: d => { S.joinPreview = null; S.pendingChallenge = null; return openSetup({ opponent: 'friend', friend: d.mpChallenge }); },
-  mpOpen: d => guarded('open', async () => { await openMatch(d.mpOpen); S.view = 'match'; S.tab = 'turno'; }),
+  mpOpen: d => { const mine = page; return guarded('open', async () => { await openMatch(d.mpOpen); if (mine !== page) { if (S.view !== 'match') S.match = null; return; } S.view = 'match'; S.tab = 'turno'; }); },
   mpJoinOpen: d => joinWith({ matchId: d.mpJoinOpen }, { pendingJoin: d.mpJoinOpen }),
   mpChAccept: d => joinWith({ challengeId: d.mpChAccept }, { pendingChallenge: d.mpChAccept }),
   mpChDecline: d => friendsCall(`/challenges/${d.mpChDecline}/respond`, { accept: false }),
   mpChCancel: d => friendsCall(`/challenges/${d.mpChCancel}/cancel`, {}, refreshLists),
+  mpDismiss: () => { S.error = ''; draw(); },
   mpRetry: () => { S.status = undefined; S.rulesError = ''; S.error = ''; draw(); return boot(); },
   // friends
   mpProfile: d => guarded('profile', async () => { if (S.profiles[d.mpProfile]) delete S.profiles[d.mpProfile]; else S.profiles[d.mpProfile] = (await mpCall('GET', `/users/${encodeURIComponent(d.mpProfile)}/profile`)).profile; }),
@@ -359,7 +392,8 @@ async function onClick(event) {
   if (S.view === 'setup' && S.draft && wizard && event.target.closest('.career-wizard')) { await wizard.handleClick(event, wizardContext(host)); return; }
   if (event.target.matches('[data-r="sheet"]')) { closeSheet(host); return; }   // a tap outside the panel of «Altro»
   const t = event.target.closest(CONTROLS); if (!t) return;
-  return ACTIONS[KEYS.find(key => t.hasAttribute(attr(key)))](t.dataset, t, S.match, host);
+  const key = KEYS.find(name => t.hasAttribute(attr(name))); pressed = selectorOf(t, attr(key));
+  return ACTIONS[key](t.dataset, t, S.match, host);
 }
 function onKey(event) {
   const host = event.currentTarget; if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -383,10 +417,13 @@ function onInput(event) {
   if (t.matches('[data-mp-setting]') && event.type === 'change') {
     const key = t.dataset.mpSetting; const next = { ...(S.settings ?? { presence: 'friends', lastSeen: true, activity: true, ranking: true }) };
     if (key === 'presence') next.presence = t.checked ? 'friends' : 'nobody'; else next[key] = t.checked;
-    S.settings = next; return guarded('settings', async () => { S.settings = (await mpCall('PUT', '/settings', next)).settings; });
+    const before = S.settings; S.settings = next; pressed = `[data-mp-setting="${key}"]`;
+    // a switch that could not be saved goes back to what the server has
+    return guarded(`settings-${JSON.stringify(next)}`, async () => { try { const saved = (await mpCall('PUT', '/settings', next)).settings; if (S.settings === next) S.settings = saved; } catch (error) { if (S.settings === next) S.settings = before; throw error; } });
   }
 }
 async function onSubmit(event) {
+  const form0 = event.target, name = [...form0.attributes].find(item => /^data-mp-.*form$/.test(item.name))?.name; pressed = name ? `[${name}]` : '';
   const search = event.target.closest('[data-mp-fsearch-form]');
   if (search) { event.preventDefault(); S.fsearch.q = String(new FormData(search).get('q') ?? '').trim(); return guarded('search', async () => { const r = await mpCall('GET', `/users?q=${encodeURIComponent(S.fsearch.q)}`); S.fsearch.users = r.users; S.fsearch.hint = r.hint ?? ''; }); }
   const tj = event.target.closest('[data-mp-tjoin-form]');
@@ -401,7 +438,7 @@ async function onSubmit(event) {
 }
 function onToggle(event) { const d = event.target.closest?.('[data-mp-fold]'); if (d) S.expanded[d.dataset.mpFold] = d.open; }
 
-const LISTEN = [['click', onClick], ['keydown', onKey], ['input', onInput], ['change', onInput], ['submit', onSubmit], ['toggle', onToggle, true], ['pointermove', onPointer], ['click', onPointer]];
+const LISTEN = [['click', onClick], ['keydown', onKey], ['input', onInput], ['change', onInput], ['submit', onSubmit], ['toggle', onToggle, true], ['pointermove', onPointer], ['pointerdown', onHold], ['pointerup', onRelease], ['pointercancel', onRelease], ['click', onPointer]];
 class PoliticandoMultiplayer extends HTMLElement {
   connectedCallback() {
     hosts.add(this); this.classList.add('mp-host');

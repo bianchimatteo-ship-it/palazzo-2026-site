@@ -2028,6 +2028,7 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 /* Bugs and proposals: one discreet line, readable, with a comfortable target for the finger (the mail address is a link) */
 .support-contact { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
 .support-contact a { color: var(--accent, var(--text)); text-decoration: underline; text-underline-offset: 2px; display: inline-block; padding: 8px 0; min-height: 24px; }
+.support-contact a:active { opacity: .65; }
 .support-contact a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 3px; }
 .app-foot { margin: 8px auto 0; padding: 4px 16px calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 1180px; text-align: center; }
 .menu-support { text-align: center; margin-top: 16px; }

@@ -15,7 +15,7 @@ export const S = {
 };
 // What the page keeps for ONE account (lists, friends, stats, the open match, the draft…): at an account change (sign-out, another account) all of it is dropped, the in-flight requests are forgotten and the answers
 // still travelling are ignored (S.epoch).
-export const FRESH = { joinPreview: null, rules: null, rulesError: '', matches: [], open: [], match: null, plan: null, planKey: '', friends: null, hub: null, queue: null, stats: null, ranking: null, tournaments: null, tournament: null, tournamentCode: null, settings: null, blocks: [], activity: [], quick: [], rematch: null, profiles: {}, codeInfo: null, listAt: 0, view: 'home', joinCode: '', pendingJoin: null, pendingChallenge: null, status: undefined };
+export const FRESH = { loading: false, joinPreview: null, rules: null, rulesError: '', matches: [], open: [], match: null, plan: null, planKey: '', friends: null, hub: null, queue: null, stats: null, ranking: null, tournaments: null, tournament: null, tournamentCode: null, settings: null, blocks: [], activity: [], quick: [], rematch: null, profiles: {}, codeInfo: null, listAt: 0, view: 'home', joinCode: '', pendingJoin: null, pendingChallenge: null, status: undefined };
 export const emptyPlan = () => ({ activities: [], respond: null, focus: null, slate: {}, appoint: null, contrast: null, court: [], reform: false, fee: null, govt: null });
 
 export const pct = value => `${num(value, 1)}%`;

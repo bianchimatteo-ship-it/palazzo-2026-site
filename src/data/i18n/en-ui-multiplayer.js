@@ -562,6 +562,7 @@ const OUTLINE = [
   ["Il partito scelto non è nel registro dei partiti del gioco: cercalo di nuovo nel catalogo o crea un partito tuo.", "The chosen party is not in the game’s party register: search the catalogue again or create your own party."]
 ];
 const ZIP52 = [
+  ["Chiudi l’avviso", "Dismiss the message"],
   ["Figura intera di {}", "Full figure of {}"], ["Vale fino al {} e si usa una volta sola.", "Valid until {}, can be used only once."],
   ["Deve confermare", "To be confirmed"],
   ["Traguardo", "Goal"],

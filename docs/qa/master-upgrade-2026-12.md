@@ -727,6 +727,30 @@ Ambiente: sviluppo locale (Chrome headless contro `mp-dev-server`, Worker su D1 
 - Misura del tempo del primo guscio (<100 ms) nel browser: NON ESEGUITA. Nessun test su dispositivo reale. `check:all` non rieseguito.
 - Push e deploy su TEST: NON eseguiti (l'incarico dice sia «push e deploy su TEST» sia «nessun deploy, push»).
 
+## 6y. ZIP52 — Prompt 2 residuo + Prompt 3 (21/12/2026): IN LAVORAZIONE — PASS / FAIL / BLOCCATO / NON ESEGUITO
+
+Solo locale: nessun push, nessun deploy, Production e store non toccati.
+
+**PASS**
+- Pulsanti (`scripts/audit-button-latency.mjs`, nuovo; Chrome, 390 px, CPU 1×): carriera (32 pagine, schede interne e parti ripiegate) e Multiplayer, un esemplare per categoria. Multiplayer: 52 categorie, nessuna senza effetto o coperta, pagina aggiornata p50 4 / p95 43 ms.
+- Causa delle attese in carriera: a ogni ridisegno `subpage` costruiva tutte le pagine, non solo quella aperta. Ora solo quella aperta. A CPU 4×: «Salva carriera» da 264–459 a 91–121 ms; riserva in Finanze da 192–364 a 143–168 ms (gestore del clic).
+- Multiplayer con servizio lento, in errore o assente (`scripts/check-mp-requests-ui.mjs`, nuovo, 16): prima un clic durante una richiesta veniva scartato in silenzio. Ora le operazioni vanno in fila, il pulsante è segnato al lavoro, l'errore resta in vista e un interruttore non salvato torna com'era.
+- Legami personali (`scripts/simulate-personal-bonds.mjs`, `check-personal-depth`): le serate con gli amici non lasciavano traccia (12–14 dopo tre anni anche curandoli); ora 98–99. Chi viene trascurato diventa «Distante» a metà dei casi intorno alla 53ª–64ª settimana.
+- Etichetta delle proteste in inglese: 264 combinazioni senza italiano residuo.
+- Peso all'avvio: 5.792.813 byte su 5.800.000 (era 5.882.958), soglia invariata.
+- Server Multiplayer: contratti V2 59, server 84, integrità 223, amici 56, letture sociali 407, motore 320, coerenza 109, push 21, tracce, classifica, catalogo 557.
+
+**FAIL**
+- `check-load`, parte Chrome: 190 moduli contro 179 attesi. Gli 11 in più sono i motori caricati apposta dopo il menu (`core/late-engines.js`). Questa parte prima non veniva raggiunta, perché il test si fermava sul peso.
+- Tessere delle regioni nella mappa della Home (`.map-tile`): il clic non produce alcun effetto. Da correggere.
+
+**TIMEOUT**: `check-duel-balance` fermato a 110 s, senza esito.
+
+**NON ESEGUITO**
+- Audit dei pulsanti a CPU 4×; `check-multiplayer-v2-ui` e `check-multiplayer-ui` dopo le ultime correzioni (ultimo esito: un controllo fallito ciascuno, per etichette del test ora aggiornate); `check-i18n-audit` completo.
+- Difetto grafico di Persone (rettangoli verdi e neri): non riprodotto e non risolto; manca l'immagine `riferimento_grafico_persone_ZIP51.webp`.
+- Screenshot «dopo» del Multiplayer, confronti affiancati e indice; build di `www`.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).

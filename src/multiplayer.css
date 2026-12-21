@@ -14,8 +14,13 @@ politicando-multiplayer{display:block}
 .mp-cols>.sx-card{height:100%}
 .mp-note{margin:0;color:var(--ink-2);font-size:13px;line-height:1.5}
 .mp-error,.mp-notice{margin:0;padding:10px 14px;border-radius:10px;font-size:14px}
-.mp-error{border:1px solid rgba(196,87,74,.65);background:rgba(196,87,74,.12);color:var(--critical-ink,#ffd0c8)}
-.mp-notice{border:1px solid rgba(196,166,106,.4);background:rgba(196,166,106,.1)}
+.mp-error,.mp-notice{position:sticky;top:8px;z-index:4;box-shadow:0 8px 22px rgba(0,0,0,.28)}   /* the answer to a button stays in sight wherever the page is scrolled */
+.mp-error{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}.mp-error button{flex:none;width:32px;height:32px;margin:-5px -6px -5px 0;border:0;border-radius:8px;background:none;color:inherit;font-size:20px;line-height:1}.mp-error button:hover{background:rgba(255,255,255,.08)}
+.mp-host [data-mp-working]{cursor:progress;opacity:.72}
+.mp-host[data-working] .main-area::before{content:"";position:fixed;z-index:60;top:env(safe-area-inset-top,0);left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold,#c4a66a) 40%,var(--gold,#c4a66a) 60%,transparent) 0 0/40% 100% no-repeat;opacity:0;animation:mp-work 1.1s linear .15s infinite}
+@keyframes mp-work{0%{opacity:1;background-position:-60% 0}100%{opacity:1;background-position:160% 0}}
+.mp-error{border:1px solid rgba(196,87,74,.65);background:linear-gradient(rgba(196,87,74,.14),rgba(196,87,74,.14)),var(--panel,#1c1a16);color:var(--critical-ink,#ffd0c8)}
+.mp-notice{border:1px solid rgba(196,166,106,.4);background:linear-gradient(rgba(196,166,106,.12),rgba(196,166,106,.12)),var(--panel,#1c1a16)}
 .mp-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .mp-actions :is(.primary-button,.secondary-button,.ghost-button),.mp-match>button,.mp-list button,.mp-inline button,.mp-ai-pick button,.mp-tie button{height:auto;min-height:42px;margin:0;padding:8px 16px;font-size:13px}
 .mp-root :is(.mp-actions,.mp-match,.mp-friend,.mp-tie,.mp-inline) button{justify-content:center;text-align:center}
@@ -197,6 +202,7 @@ politicando-multiplayer{display:block}
 .mp-sk-bar{height:34px;width:44%}.mp-sk-tile{height:210px}.mp-sk-row{height:58px}
 @keyframes mp-sk{from{opacity:.55}to{opacity:1}}
 /* the preference of motion of the game («Ridotte» / «Disattivate») governs this mode too, not only the one of the system */
+:root:is([data-ui-motion=off],[data-ui-motion=reduced]) .mp-host[data-working] .main-area::before{animation:none;opacity:1;background-size:100% 100%}
 :root:is([data-ui-motion=off],[data-ui-motion=reduced]) :is(.mp-sk-bar,.mp-sk-tile,.mp-sk-row,.mp-spinner,.mp-chart .mp-line,.mp-final,.difficulty-card.is-refused){animation:none}
 :root[data-ui-motion=off] .mp-host :is(.mp-bar i,.mp-choice,.mp-game,.mp-switch input,.mp-switch input::after,.mp-fold>summary::after){transition:none}
 @media (prefers-reduced-motion:reduce){.mp-sk-bar,.mp-sk-tile,.mp-sk-row,.mp-spinner,.difficulty-card.is-refused{animation:none}}
