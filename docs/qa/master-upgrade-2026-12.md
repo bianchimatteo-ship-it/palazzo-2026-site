@@ -796,7 +796,7 @@ Solo locale: nessun push, nessun deploy, Production e store non toccati.
 Etichette usate: PASS, FAIL, BLOCKED, TIMEOUT, NON ESEGUITO. «Simulato» vuol dire motore, Worker e browser locali con negozio, annunci e telefono finti: **non** è una prova su dispositivo o su uno store.
 
 ### 1. Branch, commit, migrazioni, compatibilità
-- Branch `feature/inmobi-integrazione` (PR n. 8 verso `main`, non unita). Commit di partenza `08e07bf6`.
+- Branch `feature/inmobi-integrazione` (PR n. 8 verso `main`, non unita). Commit di partenza `08e07bf6`. Fase 1: `22510898`, `30d48545`, `67968274`. Fase 2: `037d2539`, `0e6a6842`. Fase 3: `e1184d45`, `843cc19c`, `f9c777be`, `227abb31`. Regressione: `7cb7059b`, `a840ab75`, `c2156227`, `df973ccc`, `16c028ca`, `b05a08c9`. Versione finale `20261222-5`.
 - Migrazione unica e additiva: `migrations/0020_reward_center_pass.sql` (deposito premi, traguardi, profilo pubblico, Pass). Non modifica né cancella tabelle esistenti.
 - Carriere, partite, acquisti, crediti, cosmetici, account e salvataggi precedenti restano leggibili. Il Worker accetta ancora le richieste delle versioni dell'app già pubblicate.
 
@@ -909,7 +909,39 @@ Stagione «La vita delle Istituzioni»: 60 giorni, 30 livelli da 100 XP. Dopo il
 - Lo sconto del 10% sulle modalità con il Pass non è promesso: vale solo se applicato davvero dallo store.
 
 ### 13. Esiti
-@@ESITI@@
+**Regressione consolidata** (`check:all` in una copia pulita, 5 prove alla volta): 401 passi, di cui 373 PASS al primo giro, 26 FAIL e 2 TIMEOUT. Tutti riesaminati uno per uno e ripetuti sulla versione corretta (`20261222-3`, e di nuovo su `-4`/`-5` per ciò che è cambiato dopo):
+
+| Causa | Prove | Esito dopo la correzione |
+|---|---|---|
+| Difetto del gioco, corretto | `check-tutorial-tasks` (la scheda del tutorial spariva al passo «Multiplayer»; l'ultimo passo non spiegava la nuova finestra Salva), `check-i18n-offline`, `census-i18n`, `check-i18n-audit`, `check-pci-program-ui` (circa 200 testi senza inglese: regimi, premi, copie online, pagina delle alleanze) | PASS |
+| Prova rimasta indietro rispetto a schermate cambiate di proposito | `check-first-run`, `check-campaign-ui`, `check-observatory`, `check-party-identity`, `check-assets`, `check-scenario-date`, `check-outcome-popup`, `check-billing-client`, `check-filter-inventory`, `check-welcome-reward-ui` | PASS (prova aggiornata alle schermate nuove) |
+| Computer sovraccarico (attese scadute, browser di prova chiuso) | `check-qa-ui`, `check-rally-buttons`, `check-country-dashboards`, `check-banner-layout`, `check-boot-failure`, `check-promise-agenda` | PASS ripetendole |
+| Difetto o costo reale emerso ripetendo | `check-evolution-i18n` (mappa della Diplomazia), `check-i18n` (ricerca delle traduzioni oltre il limite di 8 secondi a computer carico; già lenta alla partenza), `check-account-i18n` (cinque browser insieme) | PASS: circa 45 testi aggiunti; ricerca resa oltre tre volte più veloce, con traduzioni identiche su 79.467 testi confrontati; tre browser per volta |
+| File generato solo dalla preparazione dell'app, assente nella copia | `check-app-identity` | PASS nella cartella principale |
+| Oltre 20 minuti | `check-calendar-years`, `check-long-run` | PASS. Calendario: quattro parti. Lunga durata: quattro carriere da 30 anni e due da 5, eseguite sulla versione `-3`; dopo sono cambiati solo i testi inglesi e la loro ricerca |
+| **FAIL conosciuto, precedente a questo lavoro** | `check-welcome-reward`: le versioni 1.0.18 (20) Android e 1.0.6 (8) iOS non sono nell'elenco della promozione di benvenuto. Decidere se includerle è una scelta commerciale | **FAIL** |
+
+Fuori dalla suite è stato trovato e corretto un altro difetto (`check-program-ui`): la pagina Programma mostrava un codice interno al posto del nome degli avversari. PASS anche `check-challenges-ui`, `check-scene-ui`, `check-mp-requests-ui`, `check-mp-photo-avatar`, `check-lost-game-ui`.
+
+| Ambito | Esito |
+|---|---|
+| Unit e simulazioni del motore | PASS |
+| Worker (account, premi, Pass, profilo, acquisti, Multiplayer) con database locale | PASS |
+| Browser (Chrome), da 320 a 1440 px | PASS |
+| Italiano e inglese | PASS: 166.981 testi percorsi giocando, 8.699 modelli generati, nessuna lacuna |
+| Compilazione Android (debug, `20261222-5`) | PASS; app non avviata su emulatore |
+| Compilazione iOS per Simulatore e avvio su iPhone 17 simulato | PASS (`20261222-5`): benvenuto, menu e Negozio visti da ospite. Pass nascosto, perché l'app usa il servizio Production, che non lo attiva |
+| Telefono Android o iPhone fisico | NON ESEGUITO (nessun dispositivo collegato) |
+| Acquisti sandbox Google Play e App Store | NON ESEGUITO: solo store simulato |
+| Annunci reali Appodeal, dashboard, ricavi | NON ESEGUITO: solo annunci simulati |
+| Prezzi effettivi sugli store | NON VERIFICATO |
+
+**Rischi residui**
+- iOS, scelta precedente a questo lavoro e non modificata: il rettangolo pubblicitario viene caricato in anticipo sullo schermo quasi trasparente (alpha 0,01), e nel Simulatore se ne intravede l'ombra sotto le pagine scure. Va verificato con Appodeal che non sia contato come annuncio visto.
+- Premio per il follow su Instagram **spento**: le [regole di Meta sullo spam](https://transparency.meta.com/policies/community-standards/spam/) vietano di offrire valore in cambio di follow. Il collegamento al profilo resta, senza premio.
+- Pass Premium e Bundle non acquistabili finché il titolare non crea gli SKU.
+- Il completamento dei video è dichiarato dall'app: manca la conferma da server a server di Appodeal. Limiti giornalieri e controlli del Worker riducono il rischio, non lo azzerano.
+- Il controllo Cloudflare «Workers Builds: palazzo-2026-site» fallisce a ogni push, da prima di questo lavoro: la causa si vede solo nella dashboard del titolare.
 
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
