@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const { startCareer, playWeek, seeded } = await import('./lib/long-run.mjs');
 const { mergeCandidates } = await import('../src/core/world-engine.js');
 const { isSelectableParty } = await import('../src/data/schema.js');
-const ui = await import('../src/ui/people-view.js?v=20261222-6');
+const ui = await import('../src/ui/people-view.js?v=20261222-7');
 let checks = 0;
 const ok = (value, message) => { assert.ok(value, message); checks += 1; };
 const bad = text => /undefined|NaN|\[object|Infinity/.test(text.replace(/data-[a-z-]+="[^"]*"/g, ''));
