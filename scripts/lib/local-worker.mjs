@@ -44,10 +44,14 @@ export function createStandIns({ publicNames = true } = {}) {
       bind: (...values) => statement(sql, values),
       first: async () => { const [text, values] = prepared(); return sqlite.prepare(text).get(...values) ?? null; },
       all: async () => { const [text, values] = prepared(); return { results: sqlite.prepare(text).all(...values) }; },
-      run: async () => { const [text, values] = prepared(); if (publicNames && /^CREATE TABLE IF NOT EXISTS (profiles|users) /.test(text)) { const out = sqlite.prepare(text).run(); nameLikeLogin(sqlite); return { success: true, meta: out }; } return { success: true, meta: sqlite.prepare(text).run(...values) }; }
+runNow: () => { const [text, values] = prepared(); const shown = /^\s*SELECT/i.test(text) ? { results: sqlite.prepare(text).all(...values), meta: { changes: 0 } } : null; if (shown) return { success: true, ...shown }; const out = sqlite.prepare(text).run(...values); if (publicNames && /^CREATE TABLE IF NOT EXISTS (profiles|users) /.test(text)) nameLikeLogin(sqlite); return { success: true, meta: out }; },
+      run: async () => statement(sql, params).runNow()
     };
   };
-  const d1 = { prepare: sql => statement(sql), batch: async list => Promise.all(list.map(item => item.run())), exec: async sql => sqlite.exec(sql) };
+  const d1 = { prepare: sql => statement(sql), batch: async list => {   // like D1: one transaction, everything or nothing
+    sqlite.exec('BEGIN');
+    try { const out = list.map(item => item.runNow()); sqlite.exec('COMMIT'); return out; } catch (error) { sqlite.exec('ROLLBACK'); throw error; }
+  }, exec: async sql => sqlite.exec(sql) };
   // R2 stand-in (a Map of key → bytes) with the interface the Worker uses: put, get, delete, list by prefix with a cursor. `fail` lets a test make the bucket fail the next calls (an outage).
   const r2Data = new Map();
   const r2Control = { failPut: 0, failDelete: 0, failList: 0, failGet: 0 };

@@ -6,8 +6,13 @@
 // Every XP is a row with its own id (PRIMARY KEY account + season + event): a reload, an import, a retry, a second device write the same row again and nothing is added.
 //   play:<day>            one row a day, from the valid time the Worker itself has booked (reward_time), never lowered
 //   m:<scope>:<mission>   a mission, once; v:<completion>  a completed video, two a day; t:<achievement>:<tier>; e:<lineage>:<kind>:<n>  the n-th victory, majority, law, term of ONE career, whatever the copies of it
+// ONE SAVE COUNTS ONCE. The missions add up, so an id for each XP row is not enough for them: whatever moves them on (a save, the minutes played) goes through advancePass(), one batch (a transaction of D1) that either applies EVERYTHING
+// of that step (its line in pass_save_events, XP of the results, missions, their prizes) or nothing. Two locks: the line of the ladder (account + season + life of the career + step, and account + season + revision of the save, both UNIQUE) says
+// up to where that life was already counted; the row «_rev» of the missions changes at every step, and a request that read an older one starts again from what is there now. The same revision twice, a retry after a lost answer, an old copy
+// after a new one, two devices together: nothing is added. A save whose step was lost on the way is caught up by the next one, which counts from the last line written.
 // RESIDUAL RISK: careers are played on the device; the Worker reads the copy it holds. The caps (a day, a season, a kind) bound what an edited save could gain, and nothing here touches ratings, matchmaking or the Multiplayer.
 import { configOf, conditionFor, dailyMissions, bonusOf, LEVELS, levelOf, PREMIUM, FREE, rewardAt, roleFamily, SEASON, seasonGoals, seasonNow, weeklyMissions } from './src/data/pass-season.js';
+import { METRICS } from './src/data/achievements.js';
 import { grantStatement, issueStatements, romeDayOf } from './worker-rewards.js';
 
 export const PASS_SCHEMA = [
@@ -17,9 +22,11 @@ export const PASS_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS pass_rights (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, season_id TEXT, source TEXT NOT NULL, state TEXT NOT NULL, starts_at INTEGER, ends_at INTEGER, level_cap INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
   'CREATE INDEX IF NOT EXISTS pass_rights_user ON pass_rights (user_id)',
   'CREATE TABLE IF NOT EXISTS adfree_grants (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, days INTEGER NOT NULL, source TEXT NOT NULL, state TEXT NOT NULL, starts_at INTEGER, ends_at INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
-  'CREATE INDEX IF NOT EXISTS adfree_grants_user ON adfree_grants (user_id)'
+  'CREATE INDEX IF NOT EXISTS adfree_grants_user ON adfree_grants (user_id)',
+  'CREATE TABLE IF NOT EXISTS pass_save_events (user_id TEXT NOT NULL, season_id TEXT NOT NULL, lineage TEXT NOT NULL, step INTEGER NOT NULL, save_ref TEXT NOT NULL, metrics TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (user_id, season_id, lineage, step))',
+  'CREATE UNIQUE INDEX IF NOT EXISTS pass_save_events_ref ON pass_save_events (user_id, season_id, save_ref)'
 ];
-export const PASS_TABLES = ['pass_xp_events', 'pass_missions', 'pass_claims', 'pass_rights', 'adfree_grants'];
+export const PASS_TABLES = ['pass_xp_events', 'pass_missions', 'pass_claims', 'pass_rights', 'adfree_grants', 'pass_save_events'];
 export const passEnabled = env => env?.PASS_ENABLED === '1';
 const DAY = 86_400_000;
 export const currentSeason = (env, now = Date.now()) => seasonNow(now, Number.isFinite(Date.parse(env?.PASS_STARTS_AT)) ? { startsAt: env.PASS_STARTS_AT } : {});
@@ -29,48 +36,54 @@ const iso = now => new Date(now).toISOString();
 // ---------- XP ----------
 // `cap` of a source for the season: what does not fit is not given (the last event gives what is left). One statement: two requests at the same moment cannot pass the cap together.
 const SUM = "COALESCE((SELECT SUM(xp) FROM pass_xp_events WHERE user_id = ? AND season_id = ? AND source = ?), 0)";
-async function addXp(db, userId, season, { id, source, xp, careerId = null, cap = null, now }) {
-  if (!(xp > 0)) return 0;
-  const out = cap === null
-    ? await db.prepare('INSERT OR IGNORE INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(userId, season.id, id, source, xp, romeDayOf(now), careerId, iso(now)).run()
-    : await db.prepare(`INSERT OR IGNORE INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) SELECT ?, ?, ?, ?, MIN(?, ? - ${SUM}), ?, ?, ? WHERE ${SUM} < ?`).bind(userId, season.id, id, source, xp, cap, userId, season.id, source, romeDayOf(now), careerId, iso(now), userId, season.id, source, cap).run();
-  return out?.meta?.changes > 0 ? xp : 0;
-}
+const xpStatement = (db, userId, season, { id, source, xp, careerId = null, cap = null, now }, guard = { sql: '1 = 1', params: [] }) => (cap === null
+  ? db.prepare(`INSERT OR IGNORE INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`).bind(userId, season.id, id, source, xp, romeDayOf(now), careerId, iso(now), ...guard.params)
+  : db.prepare(`INSERT OR IGNORE INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) SELECT ?, ?, ?, ?, MIN(?, ? - ${SUM}), ?, ?, ? WHERE ${SUM} < ? AND ${guard.sql}`).bind(userId, season.id, id, source, xp, cap, userId, season.id, source, romeDayOf(now), careerId, iso(now), userId, season.id, source, cap, ...guard.params));
+const addXp = async (db, userId, season, item) => (item.xp > 0 && (await xpStatement(db, userId, season, item).run())?.meta?.changes > 0 ? item.xp : 0);
 export const xpOf = async (db, userId, seasonId) => Number((await db.prepare('SELECT COALESCE(SUM(xp), 0) AS xp FROM pass_xp_events WHERE user_id = ? AND season_id = ?').bind(userId, seasonId).first())?.xp ?? 0);
 
 // ---------- missions ----------
 // What is open now: the three of the day, the five of the week, the four of the season and, to recover, the OLDEST past week that still has something to give (one at a time: a late start never counts the same action nine times).
 async function openMissions(db, userId, season, cfg, now) {
-  const rows = new Map((await all(db.prepare('SELECT mission_key AS key, progress, completed_at AS at, xp FROM pass_missions WHERE user_id = ? AND season_id = ?').bind(userId, season.id))).map(row => [row.key, row]));
+  const rows = new Map((await all(db.prepare('SELECT mission_key AS key, base, progress, completed_at AS at, xp FROM pass_missions WHERE user_id = ? AND season_id = ?').bind(userId, season.id))).map(row => [row.key, row]));
   const weeks = Array.from({ length: season.week + 1 }, (_, week) => ({ week, list: weeklyMissions(season.id, week) }));
   const paid = list => list.filter(item => rows.get(item.key)?.xp > 0).length;
   const recover = weeks.slice(0, -1).find(item => paid(item.list) < cfg.weeklyMax) ?? null;
   return { rows, daily: dailyMissions(season.id, romeDayOf(now)), weeks, week: weeks.at(-1), recover, goals: seasonGoals() };
 }
-async function applyDeltas(db, userId, season, cfg, deltas, family, now) {
-  if (season.state !== 'in-corso' || !Object.values(deltas).some(value => value > 0)) return;
-  const open = await openMissions(db, userId, season, cfg, now), at = iso(now);
+// What `deltas` would change in the missions, worked out on the rows that were read: progress in thousandths, the missions completed, the prizes still to be given in their day or week. Nothing is written here.
+function missionSteps(open, cfg, deltas, family) {
   const groups = [[open.daily, cfg.daily, cfg.dailyMax], [open.week.list, cfg.weekly, cfg.weeklyMax], ...(open.recover ? [[open.recover.list, cfg.weekly, cfg.weeklyMax]] : []), [open.goals, cfg.goal, open.goals.length]];
+  const now = new Map([...open.rows].map(([key, row]) => [key, { progress: Number(row.progress), done: Boolean(row.at), xp: Number(row.xp) }])), touched = new Map();
   let weekly = 0;
-  const advance = async (list, xp, max) => {
+  const advance = (list, xp, max, gains) => {
     for (const mission of list) {
-      if (open.rows.get(mission.key)?.at) continue;
-      const cond = conditionFor(mission, family), gained = Math.round((deltas[cond.metric] ?? 0) / cond.need * 1000);
-      if (gained <= 0) continue;
-      await db.prepare('INSERT INTO pass_missions (user_id, season_id, mission_key, progress, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id, season_id, mission_key) DO UPDATE SET progress = MIN(1000, pass_missions.progress + excluded.progress), updated_at = excluded.updated_at').bind(userId, season.id, mission.key, Math.min(1000, gained), at).run();
-      // (three thirds are 999: a thousandth is forgiven)
-      const done = await db.prepare('UPDATE pass_missions SET completed_at = ?, progress = 1000 WHERE user_id = ? AND season_id = ? AND mission_key = ? AND progress >= 995 AND completed_at IS NULL').bind(at, userId, season.id, mission.key).run();
-      if (!(done?.meta?.changes > 0)) continue;
-      if (mission.kind === 'settimanale') weekly++;
-      // the prize of the mission, as long as its day or week still has prizes to give: counted and written by one statement
-      const scope = `m:${mission.scope}:`;
-      const paid = await db.prepare('INSERT OR IGNORE INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) SELECT ?, ?, ?, ?, ?, ?, NULL, ? WHERE (SELECT COUNT(*) FROM pass_xp_events WHERE user_id = ? AND season_id = ? AND substr(event_id, 1, ?) = ?) < ?')
-        .bind(userId, season.id, `${scope}${mission.id}`, mission.kind, xp, romeDayOf(now), at, userId, season.id, scope.length, scope, max).run();
-      if (paid?.meta?.changes > 0) await db.prepare('UPDATE pass_missions SET xp = ? WHERE user_id = ? AND season_id = ? AND mission_key = ?').bind(xp, userId, season.id, mission.key).run();
+      const row = now.get(mission.key) ?? { progress: 0, done: false, xp: 0 }; if (row.done) continue;
+      const cond = conditionFor(mission, family), gained = Math.round((gains[cond.metric] ?? 0) / cond.need * 1000); if (gained <= 0) continue;
+      const progress = Math.min(1000, row.progress + gained), done = progress >= 995;   // (three thirds are 999: a thousandth is forgiven)
+      const pays = done && list.filter(item => now.get(item.key)?.xp > 0).length < max;   // the prize of the mission, as long as its day or week still has prizes to give
+      now.set(mission.key, { progress: done ? 1000 : progress, done, xp: pays ? xp : 0 }); touched.set(mission.key, mission); if (done && mission.kind === 'settimanale') weekly++;
     }
   };
-  for (const [list, xp, max] of groups) await advance(list, xp, max);
-  if (weekly) { deltas = { missions: weekly }; await advance(open.goals, cfg.goal, open.goals.length); }
+  for (const [list, xp, max] of groups) advance(list, xp, max, deltas);
+  if (weekly) advance(open.goals, cfg.goal, open.goals.length, { missions: weekly });
+  return [...touched].map(([key, mission]) => ({ mission, key, ...now.get(key) }));
+}
+// The one door that moves the missions on. `plan()` reads what is there now and says what to count ({ deltas, statements: guard => [...] }) or null when there is nothing left to count; it is asked again when another request got there first.
+const guardOf = (userId, seasonId, nonce) => ({ sql: "EXISTS (SELECT 1 FROM pass_missions WHERE user_id = ? AND season_id = ? AND mission_key = '_rev' AND base = ?)", params: [userId, seasonId, nonce] });
+async function advancePass(db, userId, season, cfg, family, now, plan) {
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const open = await openMissions(db, userId, season, cfg, now), rev = open.rows.get('_rev')?.base ?? null, wanted = await plan(open); if (!wanted) return false;
+    const at = iso(now), nonce = crypto.randomUUID(), guard = guardOf(userId, season.id, nonce), statements = [
+      db.prepare("INSERT INTO pass_missions (user_id, season_id, mission_key, base, updated_at) VALUES (?, ?, '_rev', ?, ?) ON CONFLICT(user_id, season_id, mission_key) DO UPDATE SET base = excluded.base, updated_at = excluded.updated_at WHERE pass_missions.base = ?").bind(userId, season.id, nonce, at, rev),
+      ...wanted.statements(guard)];
+    for (const { mission, key, progress, done, xp } of season.state === 'in-corso' ? missionSteps(open, cfg, wanted.deltas, family) : []) {
+      statements.push(db.prepare(`INSERT INTO pass_missions (user_id, season_id, mission_key, progress, completed_at, xp, updated_at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql} ON CONFLICT(user_id, season_id, mission_key) DO UPDATE SET progress = excluded.progress, completed_at = excluded.completed_at, xp = excluded.xp, updated_at = excluded.updated_at`).bind(userId, season.id, key, progress, done ? at : null, xp, at, ...guard.params));
+      if (xp > 0) statements.push(db.prepare(`INSERT OR IGNORE INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) SELECT ?, ?, ?, ?, ?, ?, NULL, ? WHERE ${guard.sql}`).bind(userId, season.id, `m:${mission.scope}:${mission.id}`, mission.kind, xp, romeDayOf(now), at, ...guard.params));
+    }
+    const [first] = await db.batch(statements); if (first?.meta?.changes > 0) return true;
+  }
+  throw new Error('pass-busy');   // nothing was written: the next save counts from the last step
 }
 
 // ---------- the time of play ----------
@@ -84,25 +97,36 @@ export async function syncPlay(db, userId, season, cfg, family, now) {
     const played = Math.floor(Number(day.ms) / 60_000), xp = Math.min(cfg.playCapDay, Math.floor(played / cfg.minutesPerXp)); minutes += Math.min(played, 240);
     if (xp > 0) await db.prepare("INSERT INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) VALUES (?, ?, ?, 'gioco', ?, ?, NULL, ?) ON CONFLICT(user_id, season_id, event_id) DO UPDATE SET xp = excluded.xp, at = excluded.at WHERE excluded.xp > pass_xp_events.xp").bind(userId, season.id, `play:${day.scope.slice(2)}`, xp, day.scope.slice(2), iso(now)).run();
   }
-  // the minutes not yet counted for the missions: the row remembers how many were, and only one request moves it on
-  const seen = await db.prepare("SELECT base FROM pass_missions WHERE user_id = ? AND season_id = ? AND mission_key = '_minuti'").bind(userId, season.id).first(), before = Number(seen?.base ?? 0);
-  if (minutes <= before) return;
-  const moved = seen ? await db.prepare("UPDATE pass_missions SET base = ?, updated_at = ? WHERE user_id = ? AND season_id = ? AND mission_key = '_minuti' AND base = ?").bind(String(minutes), iso(now), userId, season.id, seen.base).run()
-    : await db.prepare("INSERT OR IGNORE INTO pass_missions (user_id, season_id, mission_key, base, updated_at) VALUES (?, ?, '_minuti', ?, ?)").bind(userId, season.id, String(minutes), iso(now)).run();
-  if (moved?.meta?.changes > 0) await applyDeltas(db, userId, season, cfg, { minutes: minutes - before }, family, now);
+  // the minutes not yet counted for the missions: the row remembers how many were, and it moves on together with the missions they advance
+  await advancePass(db, userId, season, cfg, family, now, open => {
+    const before = Number(open.rows.get('_minuti')?.base ?? 0); if (minutes <= before) return null;
+    return { deltas: { minutes: minutes - before }, statements: guard => [db.prepare(`INSERT INTO pass_missions (user_id, season_id, mission_key, base, updated_at) SELECT ?, ?, '_minuti', ?, ? WHERE ${guard.sql} ON CONFLICT(user_id, season_id, mission_key) DO UPDATE SET base = excluded.base, updated_at = excluded.updated_at`).bind(userId, season.id, String(minutes), iso(now), ...guard.params)] };
+  });
 }
 
 // ---------- what a career has really done ----------
 // Called after a career was saved online with what the save proves NOW and what the account already had for that career and all its copies (worker-rewards.js): only the difference counts. A career seen for the first time and already
 // under way (an import, a restored copy) is the starting point, never a gain.
 const EVENTS = Object.freeze([['winsLocal', 'winLocal'], ['winsMid', 'winMid'], ['winsNational', 'winNational'], ['majorities', 'majority'], ['approved', 'law'], ['terms', 'term']]);
+// `out.saveRef` («slot:revision») is the stable name of the save; the line it writes keeps how far that life of the career was counted, whatever copy it came from.
+const count = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
 export async function passAfterSave(env, db, userId, out, now = Date.now()) {
   if (!passEnabled(env) || !out || out.lab || !out.deltas) return;
   const season = currentSeason(env, now), cfg = configOf(env.PASS_CONFIG);
   if (season.state !== 'in-corso') return;
-  const family = roleFamily(out.facts), key = out.lineageKey;
-  for (const [metric, kind] of EVENTS) for (let n = out.known[metric] + 1; n <= Math.min(out.known[metric] + out.deltas[metric], out.known[metric] + 20); n++) await addXp(db, userId, season, { id: `e:${key}:${kind}:${n}`, source: 'risultati', xp: cfg.events[kind], careerId: out.facts.careerId, cap: cfg.eventsMax, now });
-  await applyDeltas(db, userId, season, cfg, out.deltas, family, now);
+  const lineage = out.lineageKey, reached = Object.fromEntries(METRICS.map(key => [key, count(out.known?.[key]) + count(out.deltas[key])])), ref = out.saveRef ?? `${lineage}:${METRICS.map(key => reached[key]).join('.')}`;
+  await advancePass(db, userId, season, cfg, roleFamily(out.facts), now, async () => {
+    const last = await db.prepare('SELECT step, metrics FROM pass_save_events WHERE user_id = ? AND season_id = ? AND lineage = ? ORDER BY step DESC LIMIT 1').bind(userId, season.id, lineage).first();
+    if (await db.prepare('SELECT 1 AS yes FROM pass_save_events WHERE user_id = ? AND season_id = ? AND save_ref = ?').bind(userId, season.id, ref).first()) return null;   // this very revision was counted
+    const base = last ? JSON.parse(last.metrics) : out.known, deltas = Object.fromEntries(METRICS.map(key => [key, Math.max(0, reached[key] - count(base?.[key]))])), step = Number(last?.step ?? 0) + 1;
+    if (last && !Object.values(deltas).some(value => value > 0)) return null;
+    const top = Object.fromEntries(METRICS.map(key => [key, Math.max(reached[key], count(base?.[key]))])), results = [];
+    for (const [metric, kind] of EVENTS) for (let n = count(base?.[metric]) + 1; n <= count(base?.[metric]) + Math.min(deltas[metric], 20); n++) results.push({ id: `e:${lineage}:${kind}:${n}`, source: 'risultati', xp: cfg.events[kind], careerId: out.facts.careerId, cap: cfg.eventsMax, now });
+    return { deltas, statements: guard => [
+      db.prepare(`INSERT INTO pass_save_events (user_id, season_id, lineage, step, save_ref, metrics, at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`).bind(userId, season.id, lineage, step, ref, JSON.stringify(top), iso(now), ...guard.params),
+      ...results.filter(item => item.xp > 0).map(item => xpStatement(db, userId, season, item, guard)),
+      db.prepare(`DELETE FROM pass_save_events WHERE user_id = ? AND season_id = ? AND lineage = ? AND step < ? AND ${guard.sql}`).bind(userId, season.id, lineage, step - 200, ...guard.params)] };
+  });
 }
 // A completed video for XP: the completion was booked by the caller (once, whatever it was for); two a day.
 export async function videoXp(env, db, userId, adId, now = Date.now()) {
