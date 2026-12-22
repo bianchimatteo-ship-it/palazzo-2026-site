@@ -149,7 +149,8 @@ function mainAction(m) {
 function weekHeader(m) {
   const g = m.game, me = mineOf(m), rival = rivalOf(m), goal = goalState(m), date = nextDate(g), party = g.parties[m.me];
   const chip = text => `<span>${esc(text)}</span>`;
-  const bar4 = [['flag', 'TRAGUARDO', g.objective.label, goal.text], ['users', 'AVVERSARIO', rival?.party ?? 'Da trovare', rivalState(m)], ['ballot', 'PROSSIMA DATA', date[0], date[1]]];
+  // (in the race the two run inside the same party: what tells them apart is the person)
+  const bar4 = [['flag', 'TRAGUARDO', g.objective.label, goal.text], ['users', 'AVVERSARIO', (m.config.game === 'corsa' ? rival?.leader : null) ?? rival?.party ?? 'Da trovare', rivalState(m)], ['ballot', 'PROSSIMA DATA', date[0], date[1]]];
   return `<section class="hqc-head" aria-label="La tua situazione"><div class="hqc-who"><div class="hq-identity"><span class="section-kicker">IL TUO POLITICO · SETTIMANA ${g.week}</span><div class="hq-identity-row">${faceOf(me, 64)}${partyEmblem(me, 'lg')}<div><h1>${esc(me?.leader ?? me?.name ?? 'Tu')}</h1><p class="hq-role">${m.config.game === 'corsa' ? 'In corsa per Palazzo Chigi' : 'Alla guida del partito'} <span>·</span> ${esc(party.name)}</p><div class="hq-chips"><div class="hq-chip-group hq-chip-career">${chip(`${pct(g.poll.latest[m.me] ?? 0)} nei sondaggi`)}${chip(`${g.seats[m.me] ?? 0} seggi stimati`)}</div></div></div></div></div>
     <section class="situation-bar">${bar4.map(([icon, k, t, n]) => `<div>${glyph(icon, 16)}<span><small>${k}</small><strong>${esc(t)}</strong><em>${esc(n)}</em></span></div>`).join('')}</section></div>${mainAction(m)}</section>`;
 }

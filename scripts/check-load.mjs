@@ -75,13 +75,15 @@ else {
         const modules = entries.filter(item => /^\\/src\\/.*\\.js$/.test(new URL(item.name).pathname));
         const failed = entries.filter(item => item.responseStatus >= 400 && !new URL(item.name).pathname.startsWith('/api/')).map(item => item.name + ' ' + item.responseStatus);
         return { modules: modules.length, paths: [...new Set(modules.map(item => new URL(item.name).pathname.slice(1)))], failed, requests: entries.length, transfer: entries.reduce((sum, item) => sum + (item.encodedBodySize || 0), 0),
-          firstStart: Math.round(Math.min(...modules.map(item => item.startTime))), lastStart: Math.round(Math.max(...modules.map(item => item.startTime))), lastEnd: Math.round(Math.max(...modules.map(item => item.responseEnd))) };
+          starts: modules.map(item => [new URL(item.name).pathname.slice(1), item.startTime]), lastEnd: Math.round(Math.max(...modules.map(item => item.responseEnd))) };
       })()`);
       await send('Emulation.setCPUThrottlingRate', { rate: 1 });
       assert.deepEqual(errors, [], 'Nessun errore in pagina.');
       // (the account service probe answers 404 on the plain static server of the tests: the game then plays offline, as designed)
       assert.deepEqual(stats.failed, [], 'Nessuna richiesta fallita.');
-      return { page, menuMs, ...stats, spread: stats.lastStart - stats.firstStart };
+      // the gap is that of the modules the page announces (the static graph without main.js, which the script tag asks for on both pages): the engines asked on purpose after the menu leave later by design, on both pages
+      const starts = stats.starts.filter(([path]) => path !== 'src/main.js' && graph.list.some(item => item.path === path)).map(([, at]) => at);
+      return { page, menuMs, ...stats, spread: Math.round(Math.max(...starts) - Math.min(...starts)) };
     }, { serverPort: 8796, language: 'it' });
     // The timings depend on how busy the machine is (other processes, a test suite running beside): every page is measured three times and the best run of each is compared, so that a busy moment of the CPU does not decide the result.
     const best = async page => { let top = null; for (let run = 0; run < 3; run++) { const r = await measure(page); if (!top || r.spread < top.spread) top = r; } return top; };
@@ -98,7 +100,7 @@ else {
     assert.ok(withPreload.menuMs < 30000, `Il menu compare in ${withPreload.menuMs} ms (limite 30 s con la CPU 4 volte più lenta).`);
     // the point of the announcements: the requests of all the modules leave together instead of one import level after the other (the gap is what a network round trip multiplies by the levels)
     assert.ok(withPreload.spread * 2 <= without.spread, `Con modulepreload le richieste dei moduli partono entro ${withPreload.spread} ms, senza entro ${without.spread} ms: almeno la metà in meno.`);
-    summary = ` In Chrome (CPU 4 volte più lenta): menu in ${withPreload.menuMs} ms con modulepreload e ${without.menuMs} ms senza; le ${withPreload.modules} richieste dei moduli partono tutte entro ${withPreload.spread} ms con l’annuncio, entro ${without.spread} ms senza (un livello di import dopo l’altro: a ogni livello si aggiunge un giro di rete); ${withPreload.requests} richieste, ${(withPreload.transfer / 1024).toFixed(0)} KiB non compressi dal server di prova, nessuna fallita.`;
+    summary = ` In Chrome (CPU 4 volte più lenta): menu in ${withPreload.menuMs} ms con modulepreload e ${without.menuMs} ms senza; le richieste dei ${graph.list.length - 1} moduli annunciati partono tutte entro ${withPreload.spread} ms con l’annuncio, entro ${without.spread} ms senza (un livello di import dopo l’altro: a ogni livello si aggiunge un giro di rete); ${withPreload.requests} richieste, ${(withPreload.transfer / 1024).toFixed(0)} KiB non compressi dal server di prova, nessuna fallita.`;
   } finally { await new Promise(resolve => { server.closeAllConnections?.(); server.close(resolve); }); }
 }
 console.log(`Caricamento verificato: ${graph.list.length} moduli all’avvio, ${(graph.total / 1024 / 1024).toFixed(2)} MiB di codice (${(graph.compressed / 1024).toFixed(0)} KiB compressi), catena di import di ${graph.depth + 1} livelli annunciata in blocco con modulepreload (${preloaded.length} link, timbro ${stamp}), dentro il budget (${BUDGET.modules} moduli, ${(BUDGET.raw / 1024 / 1024).toFixed(1)} MiB, ${(BUDGET.compressed / 1024).toFixed(0)} KiB compressi, ${BUDGET.depth + 1} livelli).${summary}`);

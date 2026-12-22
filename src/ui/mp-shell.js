@@ -117,6 +117,8 @@ const put = (region, html, attrs = '') => {
   const where = mark(region), scrolls = [...region.querySelectorAll(SCROLLERS)].map(el => [el.scrollTop, el.scrollLeft]), kept = region.__page === attrs ? typed(region) : [];
   region.innerHTML = html; region.__html = html; region.__page = attrs;
   region.querySelectorAll(SCROLLERS).forEach((el, i) => { const [y, x] = scrolls[i] ?? []; if (y) el.scrollTop = y; if (x) el.scrollLeft = x; });
+  // on a phone the tabs scroll sideways: the one that is open is always in sight
+  for (const strip of region.querySelectorAll('.section-subnav')) { const on = strip.querySelector('.active,[aria-current="page"]'); if (!on || strip.scrollWidth <= strip.clientWidth) continue; const left = on.offsetLeft - strip.offsetLeft; if (left < strip.scrollLeft || left + on.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = left - (strip.clientWidth - on.offsetWidth) / 2; }
   for (const [form, name, value] of kept) { const el = region.querySelector(`form[${form}] [name="${name}"]`); if (el) el.value = value; }
   back(region, where); return true;
 };

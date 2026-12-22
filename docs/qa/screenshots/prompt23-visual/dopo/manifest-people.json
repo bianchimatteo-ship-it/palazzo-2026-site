@@ -1,0 +1,289 @@
+{
+ "persone-1280": {
+  "route": "#persone",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-intero-1280": {
+  "route": "#persone",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-390": {
+  "route": "#persone",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-intero-390": {
+  "route": "#persone",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarichi-1280": {
+  "route": "#persone",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarichi-intero-1280": {
+  "route": "#persone",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarichi-390": {
+  "route": "#persone",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarichi-intero-390": {
+  "route": "#persone",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-liste-1280": {
+  "route": "#persone",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-liste-intero-1280": {
+  "route": "#persone",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-liste-390": {
+  "route": "#persone",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-liste-intero-390": {
+  "route": "#persone",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-altri-1280": {
+  "route": "#persone",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-altri-intero-1280": {
+  "route": "#persone",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-altri-390": {
+  "route": "#persone",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-altri-intero-390": {
+  "route": "#persone",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarico-scelta-1280": {
+  "route": "#persone",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarico-scelta-intero-1280": {
+  "route": "#persone",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarico-scelta-390": {
+  "route": "#persone",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarico-scelta-intero-390": {
+  "route": "#persone",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarico-nominato-1280": {
+  "route": "#persone",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarico-nominato-intero-1280": {
+  "route": "#persone",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarico-nominato-390": {
+  "route": "#persone",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarico-nominato-intero-390": {
+  "route": "#persone",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-320": {
+  "route": "#persone",
+  "viewport": "320×700",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-430": {
+  "route": "#persone",
+  "viewport": "430×932",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-768": {
+  "route": "#persone",
+  "viewport": "768×1024",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-1440": {
+  "route": "#persone",
+  "viewport": "1440×900",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-1600": {
+  "route": "#persone",
+  "viewport": "1600×956",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "vita-partito-1280": {
+  "route": "#partito",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "vita-partito-intero-1280": {
+  "route": "#partito",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "vita-partito-390": {
+  "route": "#partito",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "vita-partito-intero-390": {
+  "route": "#partito",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-1280-en": {
+  "route": "#persone",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "en",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-390-en": {
+  "route": "#persone",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "en",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarichi-1280-en": {
+  "route": "#persone",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "en",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-incarichi-390-en": {
+  "route": "#persone",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "en",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-liste-1280-en": {
+  "route": "#persone",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "en",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-liste-390-en": {
+  "route": "#persone",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "en",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-altri-1280-en": {
+  "route": "#persone",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "en",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ },
+ "persone-altri-390-en": {
+  "route": "#persone",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "en",
+  "data": "carriera sintetica: deputata, 20 settimane",
+  "date": "2026-12-22"
+ }
+}

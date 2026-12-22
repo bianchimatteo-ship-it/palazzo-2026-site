@@ -190,7 +190,8 @@ export function createTier({ real = () => globalThis.localStorage, isBulk = () =
       }
       // Last resort for localStorage: the same save, compressed (it often fits where the plain text does not). It is as safe as any write to localStorage.
       if (!lsOk && ls && text.length > 4096) {
-        try { const packed = compress(text); ls.setItem(key, packed); lsOk = true; sizes.set(key, packed.length); } catch (error) { failure = failure ?? error; }
+        // (the text it stands for is remembered beside it: the next save reads every copy, and unpacking the one just written took up to 300 ms on a slow phone)
+        try { const packed = compress(text); ls.setItem(key, packed); lsOk = true; sizes.set(key, packed.length); decoded.set(key, { raw: packed, text }); } catch (error) { failure = failure ?? error; }
       }
       if (lsOk) { ahead.delete(key); memory.delete(key); }
       else if (status.available || (backend && !exhausted)) {

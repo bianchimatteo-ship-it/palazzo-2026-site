@@ -2690,7 +2690,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (data.localSection) { territory.localSection = data.localSection; saveViews(); render(store.getState(), store.getLastSaved()); }
         else if (data.localSeat) { territory.localSeat = territory.localSeat === data.localSeat ? null : data.localSeat; render(store.getState(), store.getLastSaved()); }
         else if (data.territoryMeasure) { territory.measure = data.territoryMeasure; render(store.getState(), store.getLastSaved()); }
-        else if (data.territoryRegion) { territory.region = data.territoryRegion; if (store.getState().ui.activePage !== 'paese') store.navigate('paese'); else render(store.getState(), store.getLastSaved()); root.querySelector('.region-detail')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }
+        else if (data.territoryRegion) { territory.region = data.territoryRegion; if (store.getState().ui.activePage !== 'paese') { setHash('paese'); await ensurePageData('paese'); } render(store.getState(), store.getLastSaved()); root.querySelector('.region-detail')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }
         else if (data.budgetLine) store.setBudget(data.budgetLine, Number(data.budgetLevel));
         else if (data.partyPriority) store.setPartyPriority(data.partyPriority, Number(data.partyPriorityLevel));
         else if (data.membershipFee) store.setMembershipFee(data.membershipFee);

@@ -152,7 +152,7 @@ function peoplePanel(view, ui, lists, appointments) {
   const filtered = peopleFilters(ordered, ui, { positions: appointments?.positions, lists });
   return `<p class="ro-lead">Le persone con cui lavori ogni settimana: mentore, alleati, colleghi e rivali. Non sono tutti gli iscritti, che trovi nella pagina del partito.</p>${groupData(view.people)}${rosterToolbar(view.people, { sortKey, ui, query: ui.peopleSearch ?? '' })}
     <div class="pp-grid ro-people">${filtered.shown.map(person => personCard(person, filtered)).join('') || '<p class="pp-quiet">Nessuna persona per questi filtri.</p>'}</div>
-    <details class="pp-fold pp-section" data-remember="persone-organico" data-fold-default="desktop" open><summary><span class="section-kicker">CONFRONTO</span><b>Tutti in una tabella</b></summary><div class="pp-squad"><div class="pp-squad-main">${rosterTable(view.people, { sortKey, compare, filtered })}</div><aside class="pp-compare" aria-label="Confronto tra profili">${comparePanel(view.people, compare)}</aside></div></details>
+    <details class="pp-fold pp-section" data-remember="persone-organico" data-fold-default="desktop" open><summary><span class="section-kicker">CONFRONTO</span><b>Tutti in una tabella</b></summary><div class="pp-squad${compare.length ? '' : ' is-alone'}"><div class="pp-squad-main">${rosterTable(view.people, { sortKey, compare, filtered })}</div><aside class="pp-compare" aria-label="Confronto tra profili">${comparePanel(view.people, compare)}</aside></div></details>
     ${view.log.length ? card({ kicker: 'NOVITÀ', title: 'Che cosa è successo', body: `<ul class="pp-log">${view.log.map(item => `<li>${esc(item.text)}</li>`).join('')}</ul>` }) : ''}`;
 }
 

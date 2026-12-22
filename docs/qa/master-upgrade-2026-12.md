@@ -727,7 +727,7 @@ Ambiente: sviluppo locale (Chrome headless contro `mp-dev-server`, Worker su D1 
 - Misura del tempo del primo guscio (<100 ms) nel browser: NON ESEGUITA. Nessun test su dispositivo reale. `check:all` non rieseguito.
 - Push e deploy su TEST: NON eseguiti (l'incarico dice sia «push e deploy su TEST» sia «nessun deploy, push»).
 
-## 6y. ZIP52 — Prompt 2 residuo + Prompt 3 (21/12/2026): IN LAVORAZIONE — PASS / FAIL / BLOCCATO / NON ESEGUITO
+## 6y. ZIP52 — Prompt 2 residuo + Prompt 3 (21–22/12/2026)
 
 Solo locale: nessun push, nessun deploy, Production e store non toccati.
 
@@ -755,24 +755,39 @@ Solo locale: nessun push, nessun deploy, Production e store non toccati.
 **Da sapere per la pubblicazione.** Il Worker va aggiornato prima dell'app: con il Worker vecchio il rinnovo, ora attivo, annullerebbe subito il token precedente. Ho mantenuto la scelta di nascondere le carriere quando la sessione finisce davvero; il menu ora dice che sono al sicuro e come ritrovarle.
 
 **PASS**
-- Pulsanti (`scripts/audit-button-latency.mjs`, nuovo; Chrome, 390 px, CPU 1×): carriera (32 pagine, schede interne e parti ripiegate) e Multiplayer, un esemplare per categoria. Multiplayer: 52 categorie, nessuna senza effetto o coperta, pagina aggiornata p50 4 / p95 43 ms.
-- Causa delle attese in carriera: a ogni ridisegno `subpage` costruiva tutte le pagine, non solo quella aperta. Ora solo quella aperta. A CPU 4×: «Salva carriera» da 264–459 a 91–121 ms; riserva in Finanze da 192–364 a 143–168 ms (gestore del clic).
+- Pulsanti (`scripts/audit-button-latency.mjs`, nuovo; Chrome, 390 px). Nessun controllo senza effetto e nessuno senza stato premuto. Valori in ms:
+
+| Area | CPU | Riscontro alla pressione p50 / p95 | Pagina aggiornata p50 / p95 |
+|---|---|---|---|
+| Multiplayer, 52 categorie | 1× | – | 4 / 43 |
+| Multiplayer, 52 categorie | 4× | 8 / 28 | 8 / 99 |
+| Home della carriera, 24 categorie | 4× | 19 / 53 | 41 / 224 |
+| Altre pagine della carriera, 9 gruppi (prima della correzione dei salvataggi) | 4× | 8–11 / 10–22 | 8–91 / 179–463 |
+
+- Causa 1 delle attese in carriera: a ogni ridisegno `subpage` costruiva tutte le pagine, non solo quella aperta. Ora solo quella aperta.
+- Causa 2: la cronologia di recupero è scritta compressa e il salvataggio seguente la decomprimeva subito (circa 300 ms a 4×). Ora il testo appena compresso resta in memoria (`tiered-storage.js`); le copie salvate sono identiche. A 4×: «Salva carriera» da 461 a 119 ms, «Segna come lette» da 887 a 251, «Scendi in piazza» da 786 a 210. `check-tiered-storage`, `check-saves` e `check-save-resilience` passano.
+- Wizard, carriera e Multiplayer (stessa cornice): 28 testi da 7–10,5 px portati ad almeno 11; il campione del colore del partito si vede (prima era vuoto); «Continua» centrato sul telefono; sesto passo non più tagliato. Restano a 9 px i bollini «Premium» sulle miniature degli avatar.
+- Partita: nella Corsa l'avversario è indicato con il nome (i due corrono nello stesso partito); sul telefono la scheda aperta è sempre in vista.
+- Persone e liste: la tabella usa tutta la larghezza finché nessuno è scelto per il confronto.
 - Multiplayer con servizio lento, in errore o assente (`scripts/check-mp-requests-ui.mjs`, nuovo, 16): prima un clic durante una richiesta veniva scartato in silenzio. Ora le operazioni vanno in fila, il pulsante è segnato al lavoro, l'errore resta in vista e un interruttore non salvato torna com'era.
 - Legami personali (`scripts/simulate-personal-bonds.mjs`, `check-personal-depth`): le serate con gli amici non lasciavano traccia (12–14 dopo tre anni anche curandoli); ora 98–99. Chi viene trascurato diventa «Distante» a metà dei casi intorno alla 53ª–64ª settimana.
 - Etichetta delle proteste in inglese: 264 combinazioni senza italiano residuo.
-- Peso all'avvio: 5.792.813 byte su 5.800.000 (era 5.882.958), soglia invariata.
-- Server Multiplayer: contratti V2 59, server 84, integrità 223, amici 56, letture sociali 407, motore 320, coerenza 109, push 21, tracce, classifica, catalogo 557.
+- `check-load`: 179 moduli, 5,53 MiB, 1.393 KiB compressi; menu in meno di 0,5 s a CPU 4×. Budget invariato. La parte Chrome ora nomina uno per uno i motori caricati apposta dopo il menu e misura la partenza dei soli moduli annunciati: prima contava anche quei motori, su entrambe le pagine a confronto.
+- Tessere delle regioni nella mappa della Home: aprono la regione in Paese, a 1280 e 390 px, e l'indirizzo segue la pagina.
+- `check-duel-balance` 200 (84 s). Server Multiplayer: contratti V2 59, server 84, integrità 223, amici 56, letture sociali 407, motore 320, coerenza 109, push 21, tracce, classifica, catalogo 557.
+- Interfaccia: `check-multiplayer-ui` 236, `check-multiplayer-v2-ui` 367 (creazione, ingresso, ricaricamento, ripresa, rivincita), `check-lost-game-ui` 35, `check-mp-requests-ui` 16, `check-wizard-party-layout` 21, `check-wizard-party-filter`, `check-wizard-logo-sync`, `check-wizard-identity-visual` (8 larghezze), `check-hscroll-menus`, `check-people-membership` 53, `check-people-appointments-ui` 12, `check-button-contrast` 1.535 controlli, `check-app-identity`.
+- Inglese (`check-i18n-audit`, 361 schermate, livelli deputato e comunale): PASS, 0 testi italiani su 15.538 distinti (erano 34: effetti degli incarichi e nome dei candidati).
 
-**FAIL**
-- `check-load`, parte Chrome: 190 moduli contro 179 attesi. Gli 11 in più sono i motori caricati apposta dopo il menu (`core/late-engines.js`). Questa parte prima non veniva raggiunta, perché il test si fermava sul peso.
-- Tessere delle regioni nella mappa della Home (`.map-tile`): il clic non produce alcun effetto. Da correggere.
-
-**TIMEOUT**: `check-duel-balance` fermato a 110 s, senza esito.
+**NON RIPRODOTTO**
+- Difetto grafico di Persone (rettangoli verdi e neri, 1600×956): 9 schermate della versione di partenza e 6 della nuova, DPR 2, neve e luci attive, scorrimento rapido, Chrome con GPU Metal; confronto fra lo scatto immediato e quello a pagina ferma. Nessun riquadro anomalo in entrambe. Non lo dichiaro risolto: manca `riferimento_grafico_persone_ZIP51.webp`. Nessuna modifica «alla cieca» è stata fatta.
 
 **NON ESEGUITO**
-- Audit dei pulsanti a CPU 4×; `check-multiplayer-v2-ui` e `check-multiplayer-ui` dopo le ultime correzioni (ultimo esito: un controllo fallito ciascuno, per etichette del test ora aggiornate); `check-i18n-audit` completo.
-- Difetto grafico di Persone (rettangoli verdi e neri): non riprodotto e non risolto; manca l'immagine `riferimento_grafico_persone_ZIP51.webp`.
-- Screenshot «dopo» del Multiplayer, confronti affiancati e indice; build di `www`.
+- Prove su telefoni reali, Safari e app iOS/Android.
+- Sito TEST e Production: nessun deploy, quindi nessuna verifica lì.
+
+**Da sapere.** `check-wizard-identity-visual` ignora `--no-shots`: eseguendola ho riscritto 8 immagini `docs/qa/screenshots/final/wizard-identita-*.png` che erano modificate e non salvate in git. Le versioni precedenti non sono recuperabili; quelle attuali vengono dalla stessa suite sul codice nuovo. Non sono state committate.
+
+**Schermate.** `docs/qa/screenshots/prompt23-visual/README.md`: indice con percorso, viewport, lingua, dati, data, coppie prima/dopo e confronti carriera/Multiplayer affiancati.
 
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.

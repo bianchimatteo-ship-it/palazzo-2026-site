@@ -393,6 +393,8 @@ const CENSUS7 = [
   ["Nessun altro candidato disponibile.", "No other candidate available."],
   ["Tutti i ruoli", "All roles"],
   ["sezioni più vive e nuove adesioni", "livelier branches and new members"],
+  ["Candidato per {}", "Candidate for {}"],
+  ["nuove adesioni +# punti % a settimana, in calo", "new members +# percentage points a week, fading"], ["nuove adesioni -# punti % a settimana, in calo", "new members -# percentage points a week, fading"],
   ["conti in ordine e quadri più stabili", "accounts in order and steadier cadres"],
   ["liste più condivise", "more widely shared lists"],
   ["regia della campagna e militanza", "campaign direction and activism"],

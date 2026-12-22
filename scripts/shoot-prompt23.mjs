@@ -36,7 +36,9 @@ try {
     mp = js => evaluate(`import('/src/ui/multiplayer-page.js?v=${version}').then(async m => { const S = m.__mpState; ${js}; m.__mpDraw(); return true; })`);
     const top = () => evaluate(`(() => { scrollTo(0, 0); document.querySelectorAll('.wizard-main, .wizard-body').forEach(e => { e.scrollTop = 0; }); return true; })()`);
     const settle = async () => { for (let i = 0; i < 6; i++) { const hit = await evaluate(`(() => { const b = [...document.querySelectorAll('button')].find(b => b.offsetParent && /^(Chiudi|Continua|Ho capito)$/.test(b.innerText.trim())); b?.click(); return Boolean(b); })()`); await pause(hit ? 350 : 60); if (!hit) break; } };
-    const both = async (name, opts) => { for (const w of [1280, 390]) { await size(w); await top(); await pause(80); await shot(name, opts); } await size(1280); };
+    // (a phone draws its own page: the shell is drawn again at the new width, it is not the computer's page made narrower)
+    const redraw = () => evaluate(`Boolean(document.querySelector('.mp-shell'))`).then(on => on ? evaluate(`document.querySelectorAll('.mp-shell [data-r="page"]').forEach(e => { e.__html = null; }), true`).then(() => mp('')) : null);
+    const both = async (name, opts) => { for (const w of [1280, 390]) { await size(w); await redraw(); await top(); await pause(80); await shot(name, opts); } await size(1280); };
     const wide = async name => { await both(name); await size(390); await shot(`${name}-intero`, { full: true }); await size(1280); };
     const player = (party, first, last, extra = {}) => ({ party, leader: { firstName: first, lastName: last, gender: first === 'Marco' ? 'uomo' : 'donna', avatar: randomAvatar(seeded(first), { gender: first === 'Marco' ? 'uomo' : 'donna' }) }, profile: 'organizzatore', priorities: ['lavoro', 'sanita', 'ambiente'], staff: ['portavoce', 'tesoriere'], lean: 0, ...extra });
     const enterMp = async () => { await goto(); await pause(1200); await click('.menu-multiplayer[data-menu="multiplayer"]'); await waitFor(() => evaluate(`Boolean(document.querySelector('.mp-hub'))`)); await pause(500); };

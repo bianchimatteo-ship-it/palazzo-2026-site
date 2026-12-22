@@ -1,0 +1,58 @@
+{
+ "carriera-wizard-identita-1280": {
+  "route": "menu › Nuova partita",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-22"
+ },
+ "carriera-wizard-partito-1280": {
+  "route": "menu › Nuova partita",
+  "viewport": "1280×900",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-22"
+ },
+ "carriera-wizard-partito-intero-1280": {
+  "route": "menu › Nuova partita",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-22"
+ },
+ "carriera-wizard-nuovo-partito-intero-1280": {
+  "route": "menu › Nuova partita",
+  "viewport": "1280×900 (pagina intera)",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-22"
+ },
+ "carriera-wizard-identita-390": {
+  "route": "menu › Nuova partita",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-22"
+ },
+ "carriera-wizard-partito-390": {
+  "route": "menu › Nuova partita",
+  "viewport": "390×844",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-22"
+ },
+ "carriera-wizard-partito-intero-390": {
+  "route": "menu › Nuova partita",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-22"
+ },
+ "carriera-wizard-nuovo-partito-intero-390": {
+  "route": "menu › Nuova partita",
+  "viewport": "390×844 (pagina intera)",
+  "lang": "it",
+  "data": "nuova carriera sintetica",
+  "date": "2026-12-22"
+ }
+}
