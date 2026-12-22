@@ -92,6 +92,7 @@ try {
       if (el.matches('.topbar-title > strong, .topbar-title > span:not(.topbar-brands)') && vw >= 1100) continue;   // on a computer the bar is one row and a long title is cut with an ellipsis on purpose
       const text = el.textContent.trim();
       if (!text || el.tagName === 'SELECT' || el.tagName === 'OPTION') continue;
+      if (el.offsetWidth <= 1 && el.offsetHeight <= 1 && style.clipPath !== 'none') continue;   // written only for screen readers (the title above already says it)
       if (/(hidden|clip)/.test(style.overflowX + style.overflowY) && (el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2)) {
         // A long list folded on a phone (ui/mobile-fold.js) is cut on purpose, but only under a contract: the command that opens it follows it, is on the page and says how many items it hides (the real count of the list),
         // it is a real button that reports its state, and nothing sideways is cut. A list that breaks the contract is still reported.

@@ -1051,16 +1051,18 @@ Schermate in `docs/qa/screenshots/zip54/`, con indice in `README.md`.
 | Ambito | Esito |
 |---|---|
 | Regressione consolidata su copia separata | 84 suite: 81 PASS al primo giro. Gli altri 3 casi sono risolti: limite del codice di avvio (alzato e motivato), 4 testi inglesi mancanti (aggiunti), `check-i18n-pages` TIMEOUT sotto carico e PASS da sola |
-| Suite rilanciate dopo le ultime correzioni | @@SUITE@@ |
+| Suite rilanciate dopo le ultime correzioni | 26, tutte PASS alla fine. `check-layout-matrix`, `check-responsive` e `qa-wizard-alt` sono fallite al primo giro per limiti delle prove (testi destinati ai soli lettori di schermo; diritto della modalità bloccata non impostato): corrette le prove e rilanciate con esito PASS. `check-responsive`: 996 schermate |
 | `check:widths` a 320, 360, 390, 430, 768, 1024, 1280 e 1440 px | PASS: nessuno scorrimento laterale, testo tagliato, parola spezzata o etichetta sovrapposta; controlli da 40 px in su |
 | `check:office-flows` | PASS, 46 percorsi |
-| `check:layout-matrix` | PASS dopo aver tolto un falso avviso (un'etichetta per lettori di schermo) |
+| `check:layout-matrix` | PASS: 220 pagine per larghezza |
+| `check-load` | PASS. In un'esecuzione il Chrome di prova non si è chiuso dopo l'esito positivo e il processo è stato fermato a mano |
+| Sito TEST | Pubblicato il 22/12/2026, versione `20261222-7`, Worker `9a8c961d-18a0-455f-8af2-27301bb0a5a0`; migrazioni 0021 e 0022 applicate dopo una copia del database. Da fuori: pagine e file riservati rispondono 401, stato degli account 200. Production non toccata |
 | `check:welcome-reward` | **FAIL**, da prima di questo lavoro: le versioni 1.0.18 (20) Android e 1.0.6 (8) iOS non sono nell'elenco della promozione. È una scelta commerciale |
 | Controllo Cloudflare «Workers Builds: palazzo-2026-site» | **FAIL**, da prima: si vede solo nella dashboard del titolare |
 | Ultima build Android | **BLOCKED**: l'AAB più recente nella cartella è 1.0.18 (20) del 7/12/2026 e l'IPA è dello stesso giorno. Sono precedenti a questo lavoro e non lo contengono |
 | Telefono reale, notifiche push reali | NON ESEGUITO: servono le credenziali FCM e APNs e un dispositivo |
 | Acquisti sandbox, annunci reali | NON ESEGUITO |
-| Pagine del sito TEST dietro password | NON ESEGUITO da me |
+| Pagine del sito TEST dietro password | NON ESEGUITO: la password è del titolare |
 
 Script citati nella richiesta: esistono tutti. Solo `check:national-page` non aveva un comando npm; ora c'è.
 

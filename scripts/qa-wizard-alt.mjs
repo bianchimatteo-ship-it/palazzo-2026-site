@@ -18,6 +18,8 @@ await withBrowser(async b => {
   const open = async () => {
     await goto(); await evaluate(`localStorage.clear(); localStorage.setItem('politicando.settings.v1', JSON.stringify({ language: 'it' })); localStorage.setItem('politicando.onboarding.v1', JSON.stringify({ account: true, tour: 'done', localStart: true })), true`); await goto();
     await waitFor(() => evaluate('Boolean(document.querySelector("[data-menu=nuova]"))')); await pause(800);
+    // the absolute monarchy and the regime crisis need their right: this visual check brings it (without it: check-mode-access.mjs)
+    await evaluate(`(async () => { const stamp = document.querySelector('script[src*="main.js"]').src.split('?')[1]; (await import('/src/data/mode-access.js?' + stamp)).setModeRights(() => true); return true; })()`);
     await click('[data-menu=nuova]'); await waitFor(() => evaluate('Boolean(document.querySelector("[data-wizard-mode]"))'));
   };
   for (const width of WIDTHS) {
