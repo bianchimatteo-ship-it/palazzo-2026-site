@@ -10,12 +10,12 @@ export const DEAL_STATUS = { proposta: 'In attesa', accettata: 'In vigore', rifi
 export const S = {
   view: 'home', rules: null, matches: [], open: [], match: null, tab: 'turno', busy: '', error: '', notice: '', plan: null, planKey: '', planErrors: [], saved: '',
   draft: null, joinCode: '', waitSince: {}, waitChoice: {}, listAt: 0, deal: { type: 'alleanza', weeks: 4, give: [], take: [], reform: '', payment: 0 }, expanded: {}, chart: { mode: 'share' }, dealFilter: 'tutte',
-  rkScope: 'season', friends: null, fsearch: { q: '', users: [], hint: '' }, profiles: {}, challengeId: null,
+  rkScope: 'season', friends: null, fsearch: { q: '', users: [], hint: '' }, profiles: {}, cards: {}, me: null, challengeId: null,
   aims: {}, epoch: 0, rulesError: '', hub: null, queue: null, stats: null, ranking: null, tournaments: null, tournament: null, settings: null, blocks: [], activity: [], quick: [], rematch: null, beatAt: 0, pollAt: 0, tform: { size: 4, name: '' }, waitSeconds: 45
 };
 // What the page keeps for ONE account (lists, friends, stats, the open match, the draft…): at an account change (sign-out, another account) all of it is dropped, the in-flight requests are forgotten and the answers
 // still travelling are ignored (S.epoch).
-export const FRESH = { loading: false, joinPreview: null, rules: null, rulesError: '', matches: [], open: [], match: null, plan: null, planKey: '', friends: null, hub: null, queue: null, stats: null, ranking: null, tournaments: null, tournament: null, tournamentCode: null, settings: null, blocks: [], activity: [], quick: [], rematch: null, profiles: {}, codeInfo: null, listAt: 0, view: 'home', joinCode: '', pendingJoin: null, pendingChallenge: null, status: undefined };
+export const FRESH = { loading: false, joinPreview: null, rules: null, rulesError: '', matches: [], open: [], match: null, plan: null, planKey: '', friends: null, hub: null, queue: null, stats: null, ranking: null, tournaments: null, tournament: null, tournamentCode: null, settings: null, blocks: [], activity: [], quick: [], rematch: null, profiles: {}, cards: {}, me: null, codeInfo: null, listAt: 0, view: 'home', joinCode: '', pendingJoin: null, pendingChallenge: null, status: undefined };
 export const emptyPlan = () => ({ activities: [], respond: null, focus: null, slate: {}, appoint: null, contrast: null, court: [], reform: false, fee: null, govt: null });
 
 export const pct = value => `${num(value, 1)}%`;

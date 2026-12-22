@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 const v = '?v=20261222-1';
 const core = await import(`../src/core/avatar.js${v}`), art = await import(`../src/ui/avatar-svg.js${v}`), stage = await import(`../src/ui/stage-art.js${v}`), wizard = await import(`../src/ui/career-wizard.js${v}`);
+await art.loadSeasonArt();
 const { AVATAR_OPTIONS, PREMIUM_OPTIONS, PREMIUM_FIELDS, DEFAULT_AVATAR, accessoryShows, normalizeAvatar } = core;
 const ids = field => (AVATAR_OPTIONS[field] ?? PREMIUM_OPTIONS[field]).map(item => item.id);
 let drawings = 0, checks = 0; const ok = (value, message) => { assert.ok(value, message); checks += 1; };

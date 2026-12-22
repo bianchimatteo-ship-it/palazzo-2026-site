@@ -44,6 +44,7 @@ export function createRewardsService({ store, journal = rewardsJournal, username
     const answer = await serverClaim(id, kind, extra);
     if (answer?.reason === 'sospeso') { journal.adPend({ scope: scope(), id, kind, extra, at: new Date(wall()).toISOString(), career: store.getState().career?.id ?? null }); return { ok: false, reason: 'sospeso' }; }
     if (answer?.deposit) { journal.adSettled(id); if (answer.credited) { onAdCompleted(); depositNotice(`video-${id}`, kind); refreshDeposit(); } return answer.credited ? { ok: true, deposit: true } : { ok: false, reason: 'duplicato' }; }
+    if (kind === 'xp' && answer?.ok) { journal.adSettled(id); return answer.credited ? { ok: true } : { ok: false, reason: 'limite' }; }
     if (['raddoppio', 'xp'].includes(kind)) return { ok: false, reason: answer?.reason ?? 'rifiutato' };
     if ((kind === 'fondi' || resource) && !answer) return { ok: false, reason: 'rete' };
     if (answer) {
@@ -257,7 +258,7 @@ export function createRewardsService({ store, journal = rewardsJournal, username
   const service = {
     deposit: depositService, usesDeposit: useDeposit, openDeposit, settlePendingAds, pendingAds: () => journal.adPending?.(scope()) ?? [],
     // The one free prize of the day, doubled by one video (the completion is claimed for that prize: the Worker accepts one).
-    double: ledgerId => rewardedAds.watch('raddoppio', { ledgerId }),
+    double: ledgerId => rewardedAds.watch('raddoppio', { ledgerId }), passVideo: () => rewardedAds.watch('xp'),
     // Starts listening to the credits (notices and block confirmations). start() does it; tests that drive the clock by hand call it themselves.
     listen() { store.setRewardsAuthoritative?.(authoritative()); if (!unlisten) unlisten = store.onRewardCredit?.(onCredit) ?? null; },
     unlisten() { unlisten?.(); unlisten = null; },

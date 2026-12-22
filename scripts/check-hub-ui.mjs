@@ -16,12 +16,13 @@ try {
     const shot = async name => { if (SHOTS) await screenshot(`${OUT}${name}.png`); };
     const until = async (expression, label, tries = 150) => { for (let i = 0; i < tries; i++) { if (await evaluate(expression)) return true; await pause(100); } throw new Error(`Attesa scaduta: ${label}`); };
     const click = selector => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`);
+    const openHub = async () => { await until(`!!document.querySelector('[data-menu="profilo"]')`, 'il menu'); for (let i = 0; i < 20; i++) { await click('[data-menu="profilo"]'); for (let k = 0; k < 15; k++) { if (await evaluate(`!!document.querySelector('.hb-overlay:not([hidden]) .hb-sheet')`)) return; await pause(100); } } throw new Error('Il profilo non si apre'); };
     const text = selector => evaluate(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? ''`);
     const overflow = () => evaluate(`(() => { const body = document.querySelector('.hb-body'); const wide = [...body.querySelectorAll('*')].filter(el => el.offsetParent && !el.closest('svg') && el.getBoundingClientRect().right > body.getBoundingClientRect().right + 1).slice(0, 3).map(el => el.className); return { doc: document.documentElement.scrollWidth - innerWidth, body: body.scrollWidth - body.clientWidth, wide }; })()`);
     const small = () => evaluate(`[...document.querySelectorAll('.hb-overlay button')].filter(el => el.offsetParent && (el.getBoundingClientRect().height < 43.5)).map(el => el.className + el.textContent.trim().slice(0, 20))`);
     await viewport(1280, 900); await goto('');
     // a guest: what the page is and the way in, no prize shown
-    await click('[data-menu="profilo"]'); await until(`document.querySelector('.hb-sheet')`, 'il profilo si apre'); ok(/Accedi o crea un account/.test(await text('.hb-body')), 'Ospite: invito ad accedere.'); await shot('hub-ospite-1280');
+    await openHub(); await until(`document.querySelector('.hb-sheet')`, 'il profilo si apre'); ok(/Accedi o crea un account/.test(await text('.hb-body')), 'Ospite: invito ad accedere.'); await shot('hub-ospite-1280');
     await evaluate(`document.querySelector('.hb-overlay').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); ok(await evaluate(`document.querySelector('.hb-overlay').hidden`), 'Esc chiude.');
     // an account with a career online and prizes of every kind
     await evaluate(`(async () => { const a = await import('/src/data/repositories/account-sync.js?v=${stamp}'); await a.register('hub.prova', 'PasswordDiProva1'); const { store } = await import('/src/core/store.js?v=${stamp}'); store.loadGame(${save}); return true; })()`);
@@ -30,7 +31,7 @@ try {
     await evaluate(`(async () => { const a = await import('/src/data/repositories/account-sync.js?v=${stamp}'); const { store } = await import('/src/core/store.js?v=${stamp}'); const s = JSON.parse(store.exportSave()); await a.uploadSave(a.slotForCareer(s.career.id), s, { create: true }).catch(() => {}); const call = a.accountCall; for (const [i, r] of ['fondi','tesoreria','preparazione','fondi'].entries()) await call('/api/account/rewards/ad', { method: 'POST', body: { id: 'apd-hub-00000000000' + i, platform: 'android', reward: r, deposit: true } }); return true; })()`);
     const { issueVoucher } = await import('../worker-rewards.js');
     await issueVoucher(local.env.ACCOUNTS, uid, { source: 'giornaliera', sourceId: '2026-12-20', payload: { choose: true, options: [{ type: 'funds', amount: 500 }, { type: 'capital', amount: 4 }] } });
-    await goto(''); await pause(800); await click('[data-menu="profilo"]'); await until(`document.querySelectorAll('.hb-voucher').length >= 5`, 'i premi si vedono');
+    await goto(''); await pause(800); await openHub(); await until(`document.querySelector('[data-hub-tab="premi"]')`, 'le sezioni'); await click('[data-hub-tab="premi"]'); await until(`document.querySelectorAll('.hb-voucher').length >= 5`, 'i premi si vedono');
     eq(await evaluate(`document.querySelectorAll('.hb-day').length`), 7, 'La settimana dei premi è visibile.'); eq(await evaluate(`document.querySelectorAll('.hb-career').length`), 1, 'Una carriera da scegliere.');
     await shot('hub-premi-1280');
     // a claim: preview, confirm, credited, the voucher is gone

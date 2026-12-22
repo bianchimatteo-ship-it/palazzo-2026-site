@@ -91,6 +91,7 @@ export function createShop({ service, careerLabel = () => null, openAccount = ()
       if (event.shiftKey && doc.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && doc.activeElement === last) { event.preventDefault(); first.focus(); }
     });
+    doc.defaultView?.addEventListener('politicando:season-art', () => { if (opened && tab === 'pass') draw(); });
     doc.body.append(host);
     service.subscribe(() => draw());
     return host;

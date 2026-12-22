@@ -86,7 +86,7 @@ const withAdBlock = (store, snapshot) => { if (!snapshot?.ads || snapshot.ads.co
 const regimeRoleTitle = state => { const role = state.regime && !state.regime.ended ? state.regime.playerRole : null; const spec = REGIME_ROLES[role]; return !spec || role === 'dirigente' ? null : spec.head ? state.regime.head?.title ?? spec.label : spec.label; };
 import { labAccess, refreshLabAccess, onLabAccess } from '../core/lab-access.js?v=20261222-1';
 import { labItems, labPutItem, labGetItem, labDeleteItem } from '../data/repositories/account-sync.js?v=20261222-1';
-import { setPremiumGate } from '../core/avatar.js?v=20261222-1';
+import { setGrantGate, setPremiumGate } from '../core/avatar.js?v=20261222-1';
 import { setSlotBonus, setArchiveScheduler, flushArchives, slotLimit } from '../core/storage.js?v=20261222-1';
 import { PROFESSIONS, chosenPlace, loadView, pollScenarioOf, removePartyCriterion, renderCareerWizard, togglePartyOrientation, wizardLogoPreview } from './lazy-views.js?v=20261222-1';
 const chartTipsApi = () => import('./chart-tips.js?v=20261222-1');
@@ -469,7 +469,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const scheduleSync = queueAfterSave;
   // The session ended (expired, ended in another tab, logout): nothing of the account is used until a new sign-in; what is saved in this browser stays.
   accountApi.onAccountEnd(reason => {
-    entitlements.clear(); try { billing.refresh(); } catch { /* the shop is not built yet */ }
+    entitlements.clear(); try { localStorage.removeItem('politicando.profile.v1'); } catch { /* nothing kept */ } try { billing.refresh(); } catch { /* the shop is not built yet */ }
     const wasSignedIn = account.user?.username ?? null;
     syncEngine.stop();
     refreshLogoScope();
@@ -4219,6 +4219,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // In-app purchases (Android: Google Play Billing, iOS: StoreKit 2, both through plugins/politicando-billing; the Worker verifies and grants everything). Entitlements are asked in ONE place (core/entitlements.js):
   // Ad-Free switches the automatic ads off (ads-manager), Archive Plus adds 5 manual slots (core/storage.js), the wardrobe and accessories unlock the new avatar items (core/avatar.js).
   setPremiumGate(key => entitlements.has(key));
+  setGrantGate((field, id) => entitlements.hasItem(`avatar-${field}-${id}`), () => entitlements.seasonOn());
+  globalThis.addEventListener?.('politicando:season-art', () => render(store.getState(), store.getLastSaved()));
   setSlotBonus(() => entitlements.slotBonus());
   entitlements.load(currentAccount()?.username ?? null);
   const billing = createBillingService({
@@ -4227,7 +4229,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   });
   const shopCareerLabel = () => { const st = store.getState(); if (!st.game || !st.career?.id) return null; const me = st.dataset?.politicians?.find(item => item.id === st.career.playerId); return me?.name ?? 'questa carriera'; };
   // The shop overlay is a module of its own: fetched the first time it is opened (the facade keeps the calls of the game as they were).
-  const shopOptions = { openHub: tab => hub.open(tab), onToggle: () => syncBanner?.(), service: billing, careerLabel: shopCareerLabel, openAccount: () => { menu.open = true; menu.view = 'account'; account.mode = 'login'; render(store.getState(), store.getLastSaved()); } };
+  const shopOptions = { openHub: tab => hub.open(tab), passView: () => ({ pass: entitlements.seasonOn() }), onToggle: () => syncBanner?.(), service: billing, careerLabel: shopCareerLabel, openAccount: () => { menu.open = true; menu.view = 'account'; account.mode = 'login'; render(store.getState(), store.getLastSaved()); } };
   // «Salva»: the dialog with the name, the note and the place of the save. The save itself, the state of the online copy and the errors are the real ones of the store and of the sync queue.
   const saveNow = work => { renderHold++; try { return work(); } finally { renderHold--; } };
   const loadSaveDialog = lazyModule(() => import('./save-dialog.js?v=20261222-1'));
@@ -4245,11 +4247,11 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   let shopReal = null;
   const loadShop = lazyModule(() => import('./shop-controller.js?v=20261222-1'));
   const shopOf = async () => (shopReal ??= (await loadShop()).createShop(shopOptions));
-  const shop = { open: (...args) => shopOf().then(real => real.open(...args)), close: () => shopReal?.close(), isOpen: () => Boolean(shopReal?.isOpen()), returnAfterLogin: () => { if (shopReal) return shopReal.returnAfterLogin(); try { if (globalThis.sessionStorage?.getItem('politicando.shop.return')) { shopOf().then(real => real.returnAfterLogin()).catch(() => {}); return true; } } catch { /* none */ } return false; } };
+  const shop = { open: (...args) => args[0] === 'pass' ? hub.open('pass') : shopOf().then(real => real.open(...args)), close: () => shopReal?.close(), isOpen: () => Boolean(shopReal?.isOpen()), returnAfterLogin: () => { if (shopReal) return shopReal.returnAfterLogin(); try { if (globalThis.sessionStorage?.getItem('politicando.shop.return')) { shopOf().then(real => real.returnAfterLogin()).catch(() => {}); return true; } } catch { /* none */ } return false; } };
   // The account hub (Reward Center, achievements, profile, Pass): an overlay of its own like the shop, fetched the first time it is opened.
   let hubReal = null;
   const loadHub = lazyModule(() => import('./hub-controller.js?v=20261222-1'));
-  const hub = { open: tab => loadHub().then(m => (hubReal ??= m.createHub({ rewards: () => rewardsApi, api: accountApi.accountCall, store, username: () => account.user?.username ?? null, onToggle: () => syncBanner?.(), openShop: tab => shop.open(tab ?? 'evidenza'), openAccount: shopOptions.openAccount, linkCareer: async () => { const owner = accountApi.ownerOf(careerIdNow()); if (owner && owner !== account.user?.username) { hubReal.close(); shopOptions.openAccount(); return; } store.save(); await syncCareer({ silent: false, explicit: true }); } })).open(tab)), isOpen: () => Boolean(hubReal?.isOpen()), sync: () => hubReal?.sync() };
+  const hub = { open: tab => loadHub().then(m => (hubReal ??= m.createHub({ rewards: () => rewardsApi, onItems: items => entitlements.setItems(account.user?.username ?? null, items), onRights: () => { billing.refresh().catch(() => {}); }, api: accountApi.accountCall, store, username: () => account.user?.username ?? null, onToggle: () => syncBanner?.(), openShop: tab => shop.open(tab ?? 'evidenza'), openAccount: shopOptions.openAccount, linkCareer: async () => { const owner = accountApi.ownerOf(careerIdNow()); if (owner && owner !== account.user?.username) { hubReal.close(); shopOptions.openAccount(); return; } store.save(); await syncCareer({ silent: false, explicit: true }); } })).open(tab)), isOpen: () => Boolean(hubReal?.isOpen()), sync: () => hubReal?.sync() };
   billing.start().catch(() => {});
   // The player of the ceremonies of the regimes (and, on the private TEST site only, the Director Mode studio).
   // The ceremonies and the studio live in their own modules, fetched the first time one is opened (a scene is never part of the first screen). The facade keeps the same calls: `open` waits for the module,

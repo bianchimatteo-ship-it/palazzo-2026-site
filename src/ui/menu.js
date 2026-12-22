@@ -18,7 +18,7 @@ const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'nume
 // careers already made, then the help. Every entry is a real function of the game.
 const MENU_GROUPS = [
   ['Il tuo account', [
-    ['profilo', 'user', 'Profilo e premi', 'Deposito premi, traguardi e oggetti del tuo account']
+    ['profilo', 'user', 'Profilo e premi', 'Nome pubblico, avatar, Pass, premi e traguardi']
   ]],
   ['Le tue carriere', [
     ['carica', 'book', 'Carica partita', 'Sul dispositivo, online o da un file'],

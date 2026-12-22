@@ -14,7 +14,7 @@ const { startCareer } = await import('./lib/long-run.mjs');
 const build = (await readFile(new URL('../index.html', import.meta.url), 'utf8')).match(/main\.js\?v=([^"']+)/)?.[1];
 const v = build ? `?v=${build}` : '?';
 const A = await import(`../src/core/avatar.js${v}`);
-const { avatarSvg, avatarSignature } = await import(`../src/ui/avatar-svg.js${v}`);
+const { avatarSvg, avatarSignature, loadSeasonArt } = await import(`../src/ui/avatar-svg.js${v}`); await loadSeasonArt();
 const { WIZARD_CHECKS, WIZARD_VIEWS, CAREER_STEPS, GENDERS, normalizeGender, validateCareerStep, validateWizardStep } = await import(`../src/core/career-rules.js${v}`);
 const { makeCareerDraft, renderCareerWizard, WIZARD_STEPS } = await import(`../src/ui/career-wizard.js${v}`);
 const realisticDraft = (...args) => ({ ...makeCareerDraft(...args), gameMode: 'realistica' });   // (the mode is chosen before the six steps)
@@ -313,10 +313,10 @@ assert.equal((first.match(/data-avatar-value="[a-z]+" aria-pressed="true"/g) ?? 
 // every choice has its sample: a colour for the colours, a small preview of the avatar for the shapes; the active one is marked
 const minis = (first.match(/class="avatar-choice is-mini/g) ?? []).length, swatches = (first.match(/class="avatar-choice is-swatch/g) ?? []).length;
 // (the premium options are counted from the catalogue, every one of them: a new piece added to a pack must have its picture in the editor, never a text button)
-const premiumOptions = A.PREMIUM_FIELDS.reduce((sum, field) => sum + A.PREMIUM_OPTIONS[field].length, 0);
+const premiumOptions = A.PREMIUM_FIELDS.reduce((sum, field) => sum + A.PREMIUM_OPTIONS[field].filter(item => !item.pass).length, 0);   // (the pieces of the Pass: scripts/check-pass-assets.mjs)
 assert.equal(premiumOptions, 82, 'Il catalogo dei capi e accessori: 68 pezzi di prima, più 3 abiti cerimoniali e 11 scelte di copricapo.');
 assert.deepEqual([minis, swatches], [2 + 3 + 19 + 8 + 9 + 3 + premiumOptions, 5 + 5 + 5 + 8], 'Anteprime per le forme (44 più una per ogni capo, accessorio e copricapo) e campioni per i colori (23): nessuna scelta è solo testo.');
-for (const field of A.PREMIUM_FIELDS) for (const item of A.PREMIUM_OPTIONS[field]) assert.ok(first.includes(`data-avatar-field="${field}" data-avatar-value="${item.id}"`), `${field}/${item.id}: nell’editor, con la sua anteprima.`);
+for (const field of A.PREMIUM_FIELDS) for (const item of A.PREMIUM_OPTIONS[field].filter(option => !option.pass)) assert.ok(first.includes(`data-avatar-field="${field}" data-avatar-value="${item.id}"`), `${field}/${item.id}: nell’editor, con la sua anteprima.`);
 { // the headwear: each choice a different picture, the hat inside the thumbnail (crop raised over the head), the signature of the avatar changes with it, an old avatar keeps its signature
   const hats = A.PREMIUM_OPTIONS.headwear.map(item => avatarSvg({ ...base, headwear: item.id }, { size: 56, focus: true, preview: true, label: '' }));
   assert.equal(new Set(hats).size, hats.length, 'Ogni copricapo ha la sua anteprima.');

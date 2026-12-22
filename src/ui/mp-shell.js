@@ -11,6 +11,7 @@ import { realLogoOf } from './mp-parties.js?v=20261222-1';
 import { mpLink } from '../core/mp-client.js?v=20261222-1';
 import { modeLine } from './multiplayer-v2.js?v=20261222-1';
 import { S, WEEK_DAYS, planCost, planOver, planState, timer } from './mp-state.js?v=20261222-1';
+import { itemInfo, portrait } from './profile-items.js?v=20261222-1';
 
 const line = d => (size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const home = line('<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/>');
@@ -29,6 +30,16 @@ const initials = text => String(text ?? '?').split(/\s+/).map(x => x[0]).join(''
 const hue = name => [...String(name)].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 360, 7);
 // a person the server gives no avatar for (a friend, the computer) is a monogram, never an invented face
 export const monogram = (name, size = 48) => `<span class="mp-mono" style="--h:${hue(name)};--s:${size}px" aria-hidden="true">${esc(initials(name))}</span>`;
+// a PLAYER: the portrait of the public profile when its owner shows it (POST /api/mp/cards, asked once for all the names of a page: multiplayer-page.js), else the monogram; a press opens the profile. `still`: inside another control.
+export const wantedCards = new Set();
+export function playerFace(name, size = 48, { still = false } = {}) {
+  const card = S.cards[name]; if (name && card === undefined) wantedCards.add(name);
+  const picture = card?.open ? portrait(card.avatar, card.frame, { size: Math.round(size * 1.18), preview: true }) : monogram(name, size);
+  return still || !name ? picture : `<button type="button" class="mp-who" data-mp-who="${esc(name)}" aria-label="Apri il profilo di ${esc(name)}">${picture}</button>`;
+}
+// the line under a name: the title and the level of the season
+export const playerNote = name => { const card = S.cards[name]; return card?.open ? `<small class="mp-who-note">${esc([itemInfo(card.title)?.name, card.level != null ? `livello ${card.level}` : ''].filter(Boolean).join(' · '))}</small>` : ''; };
+export const accountLine = p => (S.match?.mode === 'human' && p?.name ? `<span class="mp-person mp-account">${playerFace(p.name, 36)}<span><strong>${esc(p.name)}</strong>${playerNote(p.name)}</span></span>` : '');
 export const faceOf = (p, size = 64) => p?.avatar ? `<div class="hero-avatar has-avatar mp-face-pic" style="--s:${size}px">${avatarSvg(avatarForGender(p.avatar, p.gender), { size, label: '' })}</div>` : monogram(p?.leader ?? p?.name ?? '?', size);
 
 // ---------- the destinations ----------
@@ -46,7 +57,7 @@ export const playing = () => { const m = S.match; return S.view === 'match' && m
 function sidebar(ctx) {
   const m = playing(), at = OWNER[S.view] ?? S.view, news = inbox(), me = S.view === 'match' && S.match ? S.match.players.find(p => p.seat === S.match.me) : null;
   const chip = me ? `<div class="party-identity mp-side-chip" data-kind="partito">${identityMark(identityOf(me))}<span><strong>${esc(me.abbr || me.party)}</strong><small>${esc(me.leader ?? me.name ?? '')}</small></span></div>`
-    : ctx.user ? `<div class="party-identity mp-side-chip" data-kind="indipendente">${monogram(ctx.user, 34)}<span><strong>${esc(ctx.user)}</strong><small>Il tuo account</small></span></div>` : '';
+    : ctx.user ? `<div class="party-identity mp-side-chip" data-kind="indipendente">${playerFace(ctx.user, 34)}<span><strong>${esc(ctx.user)}</strong><small>Il tuo profilo</small></span></div>` : '';
   const match = S.view === 'match' && S.match ? `<div class="nav-section is-open"><button type="button" class="nav-item active" data-mp-tab="turno" aria-current="page"${m ? ' aria-expanded="true"' : ''}>${glyph('target', 19)}<span>La partita</span>${m ? `<i class="nav-caret" aria-hidden="true">${glyph('steady', 14)}</i>` : ''}</button>${m ? `<div class="nav-sub" role="group" aria-label="La partita">${matchPages(m).map(([id, label, , , n]) => `<button type="button" class="nav-sub-item ${S.tab === id ? 'active' : ''}" data-mp-tab="${id}">${esc(label)}${dot(n)}</button>`).join('')}</div>` : ''}</div>` : '';
   const items = PLACES.filter(([id]) => id !== 'settings').map(([id, label, icon]) => `<div class="nav-section"><button type="button" class="nav-item ${at === id ? 'active' : ''}" data-mp-view="${id}" title="${label}" aria-label="${label}" aria-current="${at === id ? 'page' : 'false'}">${glyph(icon, 19)}<span>${label}</span>${at === id ? '' : dot(news[id])}</button></div>`).join('');
   return `<button type="button" class="brand" data-mp-view="home" aria-label="Multiplayer, pagina iniziale"><img class="brand-logo side-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="112px" width="112" height="112" alt="" decoding="async" /></button><div class="brand-subtitle">Due partiti,<br/>un solo traguardo</div>${chip}

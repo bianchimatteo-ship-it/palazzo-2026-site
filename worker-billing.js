@@ -183,6 +183,8 @@ async function entitlementsOf(db, userId, now = Date.now()) {
   if (given?.active && !out.adfree?.active) out.adfree = { active: true, expiresAt: given.expiresAt, state: 'PASS' };
   return out;
 }
+// The pieces of the wardrobe given one by one (the Pass): permanent, account-wide. Only the ones the editor of the avatar must open.
+const grantsOf = async (db, userId) => ((await db.prepare("SELECT item_id AS id FROM cosmetic_grants WHERE user_id = ? AND item_id LIKE 'avatar-%'").bind(userId).all().catch(() => null))?.results ?? []).map(row => row.id);
 async function overview(env, db, userId, now = Date.now(), open = purchasesEnabled(env)) {
   const ref = await accountRef(userId);
   const [credits, delivered, purchases] = await Promise.all([
@@ -190,7 +192,7 @@ async function overview(env, db, userId, now = Date.now(), open = purchasesEnabl
     db.prepare('SELECT ledger_id AS ledgerId, amount, career_id AS careerId FROM credit_ledger WHERE user_id = ? AND state = \'delivered\' AND source = \'iap\' AND career_id IS NOT NULL ORDER BY delivered_at DESC LIMIT 200').bind(userId).all(),
     db.prepare('SELECT product_id AS productId, kind, state, expires_at AS expiresAt, auto_renewing AS autoRenewing, base_plan AS basePlan, created_at AS at FROM purchases WHERE user_id = ? ORDER BY created_at DESC LIMIT 50').bind(userId).all()
   ]);
-  return { ok: true, purchasesEnabled: open, accountRef: ref, appleAccountToken: await appleAccountToken(userId), entitlements: await entitlementsOf(db, userId, now), credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
+  return { ok: true, purchasesEnabled: open, accountRef: ref, appleAccountToken: await appleAccountToken(userId), entitlements: await entitlementsOf(db, userId, now), items: await grantsOf(db, userId), pass: env.PASS_ENABLED === '1', credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
 }
 
 // ---------- RTDN: the OIDC token of the Pub/Sub push subscription ----------

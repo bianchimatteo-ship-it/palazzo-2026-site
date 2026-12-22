@@ -29,7 +29,7 @@ try {
     const W = wizardDriver(evaluate);
     const page = view => click(`.mp-shell [data-mp-view="${view}"]`);
     const measure = async (name, focus) => { for (const w of widths) { await viewport(w, 900, w < 800); await pause(250); const o = await overflow(); ok(o <= 1, `${name}: scorrimento orizzontale a ${w} px (${o})`); if (focus) { await evaluate(`document.querySelector(${JSON.stringify(focus)})?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -150); true`); await pause(350); } await shot(`${name}-${w}`); } await viewport(1280, 900, false); await pause(200); };
-    const NAMES = /Patto Civico|Nuova Alleanza Civica|Primavera Italiana|Orizzonte Democratico|Patto per il Territorio|Italia Concreta|Rete dei Comuni|Marco|Giulia|Bruno|Anna|\bAI\b/g;
+    const NAMES = /Alleanza Verde Nord|Lista Civica Padana|Patto Civico|Nuova Alleanza Civica|Primavera Italiana|Orizzonte Democratico|Patto per il Territorio|Italia Concreta|Rete dei Comuni|Marco|Giulia|Bruno|Anna|\bAI\b/g;
     const detectorEn = createIndependentDetector();
     const englishOnly = async name => { await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('en')).then(() => true)`); await pause(800); const left = []; for (const t of new Set(await evaluate(COLLECT))) { const why = detectorEn.reasonOf(t.replace(NAMES, 'Name')); if (why) left.push(`«${t}» ${why}`); } ok(left.length === 0, `${name} in inglese: nessun italiano residuo (${left.join(' | ')})`); await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('it')).then(() => true)`); await pause(500); };
     await goto(); await pause(1500);

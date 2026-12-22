@@ -2,11 +2,12 @@
 // answers the controls and asks for the drawing; what one sees is in the other modules: the frame of the game (mp-shell.js), the pages of the match (mp-match.js), the social pages (mp-social.js) and the guided path
 // (mp-wizard.js, loaded when it is needed). The browser never computes a result, a share or a seat. Plans are private until the player closes the week.
 import { keepNames } from '../core/i18n.js?v=20261222-1';
-import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget, mpUser } from '../core/mp-client.js?v=20261222-1';
+import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget } from '../core/mp-client.js?v=20261222-1';
+import { accountCall } from '../data/repositories/account-sync.js?v=20261222-1';
 import { esc, sectionHero } from './sections-kit.js?v=20261222-1';
 import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261222-1';
 import { FRESH, S, countdown, dealTerms, emptyPlan, histOf, planState } from './mp-state.js?v=20261222-1';
-import { closeSheet, drawShell, matchPages, openSheet, playing } from './mp-shell.js?v=20261222-1';
+import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards } from './mp-shell.js?v=20261222-1';
 import { matchPage, onPointer, scrubTo } from './mp-match.js?v=20261222-1';
 import * as social from './mp-social.js?v=20261222-1';
 
@@ -201,18 +202,38 @@ const onHold = () => { holding = Date.now(); };
 const onRelease = () => { holding = 0; if (waiting) setTimeout(() => { if (waiting && !holding) draw(); }, 0); };
 function draw() {
   keepNames('match', S.match ? [...(S.match.players ?? []), ...Object.values(S.match.game?.parties ?? {})].flatMap(p => [p.party, p.name, p.leader]) : []);
+  keepNames('giocatori', [S.me?.name, S.reportTo, ...Object.keys(S.cards ?? {}), ...wantedCards].filter(Boolean));
   if (holding && Date.now() - holding < 700) { if (!waiting) { waiting = true; setTimeout(() => { if (waiting) { holding = 0; draw(); } }, 720); } return; }
   waiting = false;
   syncAccount();
   for (const host of hosts) {
     const open = S.view === 'setup' && S.draft && wizard && available(), ctx = open ? wizardContext(host) : null;
     const notes = `${S.error && !open ? `<p class="mp-error" role="alert"><span>${esc(S.error)}</span><button type="button" data-mp-dismiss aria-label="Chiudi l’avviso">×</button></p>` : ''}${S.notice ? `<p class="mp-notice" role="status">${esc(S.notice)}</p>` : ''}`;
-    drawShell(host, { title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? mpUser() : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
+    drawShell(host, { title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? S.me?.name ?? '' : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
     // the final screen is announced with its entry animation ONCE per match; a later redraw of the same result does not replay it
     const result = host.querySelector('.mp-final');
-    if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); }
+    if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261222-1').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
   }
-  wizardTop = false; drawBusy();
+  wizardTop = false; drawBusy(); askCards();
+}
+// The portraits of the players named in what was just drawn: one request for all of them, once for each name (a name that does not answer stays a monogram).
+let askingCards = false;
+async function askCards() {
+  if (askingCards || !wantedCards.size || !mpSignedIn() || S.status !== 'on') return;
+  askingCards = true; const names = [...wantedCards].slice(0, 60), epoch = S.epoch; names.forEach(name => wantedCards.delete(name));
+  try { const { cards } = await mpCall('POST', '/cards', { names }); if (epoch === S.epoch) for (const name of names) S.cards[name] = cards?.[name] ?? null; }
+  catch { if (epoch === S.epoch) for (const name of names) S.cards[name] = null; }
+  askingCards = false; if (epoch === S.epoch && names.some(name => S.cards[name]?.open)) draw();
+}
+// Who the player is for the others: the public name (never the login), whether it was chosen, what is worn.
+async function loadMe() { const epoch = S.epoch; try { const { profile } = await accountCall('/api/account/profile'); if (epoch === S.epoch) S.me = { name: profile.name, named: profile.named, equipped: profile.equipped }; } catch { /* without it the page only lacks the name */ } }
+globalThis.addEventListener?.('politicando:profile', () => { if (!hosts.size || !mpSignedIn()) return; S.cards = {}; loadMe().then(() => draw()); });
+const relationWith = name => { const f = S.friends, is = list => (list ?? []).some(item => item.username === name); return name === S.me?.name ? 'me' : is(f?.friends) ? 'friend' : is(f?.outgoing) ? 'sent' : is(f?.incoming) ? 'received' : 'none'; };
+async function openWho(name) {
+  const { openPlayerSheet } = await import('./player-sheet.js?v=20261222-1');
+  const choice = await openPlayerSheet({ name, relation: relationWith(name), read: () => mpCall('GET', `/users/${encodeURIComponent(name)}/profile`, null, { fresh: true }) });
+  if (choice === 'challenge') return ACTIONS.mpChallenge({ mpChallenge: name }); if (choice === 'report') return ACTIONS.mpReport({ mpReport: name });
+  if (choice === 'add') return friendsCall('/friends/request', { username: name }, async () => { flash('Richiesta inviata.'); });
 }
 
 // A tap on a phone notification leads here (core/push-client.js keeps the route until the page is ready): the friends, or the match of the event. A match that is not there any more (finished, left) is
@@ -241,7 +262,7 @@ async function boot() {
       S.status = status.enabled ? 'on' : 'off'; S.link = status.state ?? (status.enabled ? 'on' : 'disabled');
       if (status.enabled && mpSignedIn()) {
         draw();
-        const [rules] = await Promise.allSettled([loadRules(), refreshLists().catch(error => { S.error = error.message; })]);
+        const [rules] = await Promise.allSettled([loadRules(), refreshLists().catch(error => { S.error = error.message; }), loadMe()]);
         if (rules.status === 'rejected') S.rulesError = rules.reason?.message || 'Non riesco a caricare le regole del multiplayer.';
         else S.rulesError = '';
       } else if (!status.enabled && status.state && status.state !== 'disabled') S.status = status.state;   // offline / timeout / error: not «not active»
@@ -336,6 +357,7 @@ const ACTIONS = {
   mpDismiss: () => { S.error = ''; draw(); },
   mpRetry: () => { S.status = undefined; S.rulesError = ''; S.error = ''; draw(); return boot(); },
   // friends
+  mpWho: d => openWho(d.mpWho),
   mpProfile: d => guarded('profile', async () => { if (S.profiles[d.mpProfile]) delete S.profiles[d.mpProfile]; else S.profiles[d.mpProfile] = (await mpCall('GET', `/users/${encodeURIComponent(d.mpProfile)}/profile`)).profile; }),
   mpFrSend: d => friendsCall('/friends/request', { username: d.mpFrSend }, async () => { S.fsearch.users = (await mpCall('GET', `/users?q=${encodeURIComponent(S.fsearch.q)}`)).users; }),
   mpFrAccept: d => friendsCall('/friends/respond', { username: d.mpFrAccept, accept: true }),

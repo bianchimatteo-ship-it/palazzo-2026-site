@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // the modules import each other with the build stamp (?v=…): the test uses the same URLs, or it would load a second copy of the avatar module with its own premium gate
 const stamp = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/\?v=(\d{8}-\d+)/)[1];
 const { PREMIUM_FIELDS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, setPremiumGate, normalizeAvatar, defaultAvatarFor, isFreeItem } = await import(`../src/core/avatar.js?v=${stamp}`);
-const { avatarSvg } = await import(`../src/ui/avatar-svg.js?v=${stamp}`);
+const { avatarSvg, loadSeasonArt } = await import(`../src/ui/avatar-svg.js?v=${stamp}`); await loadSeasonArt();
 const { avatarFullSvg, actorSvg } = await import(`../src/ui/stage-art.js?v=${stamp}`);
 
 assert.equal(PREMIUM_FIELDS.length, 8, 'Otto campi premium.');

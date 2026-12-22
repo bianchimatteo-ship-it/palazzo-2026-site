@@ -9,7 +9,7 @@ assert.equal(PREMIUM_ENTITLEMENT.outfit, 'wardrobe_presidential', 'Gli abiti res
 await withBrowser(async page => {
   const rows = await page.evaluate(`(async () => {
     const v = document.querySelector('script[type=module]').src.split('v=')[1];
-    const { headwearSvg } = await import('/src/ui/avatar-svg.js?v=' + v);
+    const { headwearSvg, loadSeasonArt } = await import('/src/ui/avatar-svg.js?v=' + v); await loadSeasonArt();
     const out = [];
     for (const id of ${JSON.stringify(hats)}) {
       const holder = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

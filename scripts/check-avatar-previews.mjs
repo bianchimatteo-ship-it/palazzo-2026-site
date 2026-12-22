@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const { avatarFullSvg } = await import('../src/ui/stage-art.js');
+const stamp = (await readFile(new URL('../index.html', import.meta.url), 'utf8')).match(/main\.js\?v=([^"']+)/)[1]; await (await import(`../src/ui/avatar-svg.js?v=${stamp}`)).loadSeasonArt();
 const { PREMIUM_OPTIONS, PREMIUM_FIELDS } = await import('../src/core/avatar.js');
 const wizard = await readFile(new URL('../src/ui/career-wizard.js', import.meta.url), 'utf8');
 let checks = 0; const ok = (v, l) => { assert.ok(v, l); checks++; };

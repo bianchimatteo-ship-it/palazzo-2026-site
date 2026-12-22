@@ -78,7 +78,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
     if (!loggedIn()) { entitlements.clear(); patch({ loggedIn: false, credits: [], deliveries: [], purchases: [], purchasesEnabled: false }); return false; }
     try {
       const overview = await api.billingOverview();
-      entitlements.set(account().username, overview.entitlements);
+      entitlements.set(account().username, overview.entitlements, Date.now(), overview.items ?? null, overview.pass === true);
       patch({ loggedIn: true, purchasesEnabled: overview.purchasesEnabled === true, accountRef: overview.accountRef ?? null, appleAccountToken: overview.appleAccountToken ?? null, credits: overview.credits ?? [], deliveries: overview.deliveries ?? [], purchases: overview.purchases ?? [] });
       return true;
     } catch { patch({ loggedIn: true }); return false; }   // offline: what is cached stays
