@@ -4,7 +4,7 @@
 // can act on them only with the powers his ROLE gives (a sovereign promotes and dismisses, an heir recruits in secret, a court councillor mediates, an opponent only listens and recruits).
 // Everything is simulated and deterministic for a career (seeded names): the same career has the same court. Pure functions on plain data (`regime.orgs`, additive: a save made before it gets its
 // organisations at the first week; a classic career has no regime and so none of this). No multiplayer.
-import { identityOf } from './identity.js?v=20261219-5';
+import { identityOf } from './identity.js?v=20261222-1';
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
