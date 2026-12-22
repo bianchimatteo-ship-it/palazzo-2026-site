@@ -11,7 +11,7 @@ export const S = {
   view: 'home', rules: null, matches: [], open: [], match: null, tab: 'turno', busy: '', error: '', notice: '', plan: null, planKey: '', planErrors: [], saved: '',
   draft: null, joinCode: '', waitSince: {}, waitChoice: {}, listAt: 0, deal: { type: 'alleanza', weeks: 4, give: [], take: [], reform: '', payment: 0 }, expanded: {}, chart: { mode: 'share' }, dealFilter: 'tutte',
   rkScope: 'season', friends: null, fsearch: { q: '', users: [], hint: '' }, profiles: {}, challengeId: null,
-  epoch: 0, rulesError: '', hub: null, queue: null, stats: null, ranking: null, tournaments: null, tournament: null, settings: null, blocks: [], activity: [], quick: [], rematch: null, beatAt: 0, pollAt: 0, tform: { size: 4, name: '' }, waitSeconds: 45
+  aims: {}, epoch: 0, rulesError: '', hub: null, queue: null, stats: null, ranking: null, tournaments: null, tournament: null, settings: null, blocks: [], activity: [], quick: [], rematch: null, beatAt: 0, pollAt: 0, tform: { size: 4, name: '' }, waitSeconds: 45
 };
 // What the page keeps for ONE account (lists, friends, stats, the open match, the draft…): at an account change (sign-out, another account) all of it is dropped, the in-flight requests are forgotten and the answers
 // still travelling are ignored (S.epoch).
@@ -29,7 +29,7 @@ export function countdown(iso) {
   return h >= 24 ? `${Math.floor(h / 24)} g ${h % 24} h` : h > 0 ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min ${String(s).padStart(2, '0')} s`;
 }
 export const timer = iso => `<span data-mp-countdown="${esc(iso ?? '')}">${esc(countdown(iso))}</span>`;
-export function effectText(effects = {}) {
+export function effectText(effects = {}, target = null) {
   const parts = [];
   for (const [k, v] of Object.entries(effects.stats ?? {})) parts.push(`${STAT[k] ?? k} ${v > 0 ? '+' : ''}${num(v, 1)}`);
   if (effects.prep) parts.push(`Preparazione +${num(effects.prep, 1)}`);
@@ -38,7 +38,10 @@ export function effectText(effects = {}) {
   if (effects.capital) parts.push(`Capitale +${effects.capital}`);
   if (effects.party?.support) parts.push(`Quota +${num(effects.party.support * 0.3, 1)} pt`);
   for (const [k, v] of Object.entries(effects.org ?? {})) parts.push(typeof v === 'number' && v !== 1 ? `${ORG[k] ?? k} ${v > 0 ? '+' : ''}${num(v, 2)}` : (ORG[k] ?? k));
-  if (effects.relations) parts.push('rete di contatti');
+  if (target === 'area') parts.push(`area scelta +${effects.relations?.target ?? 0}, altre ${num(effects.relations?.otherCurrents ?? 0, 0)}`);
+  else if (effects.relations) parts.push('rete di contatti');
+  if (target === 'group') parts.push('vicinanza del gruppo');
+  if (target === 'theme') parts.push('competenza sul settore');
   if (effects.world) parts.push('clima nazionale');
   return parts.join(' · ') || '—';
 }

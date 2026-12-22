@@ -81,9 +81,10 @@ is(normalizeConfig({ game: 'corsa', format: 'async', weeks: 12, objective: 'prim
   for (let week = 2; week <= 5; week++) await h.call('anna', 'POST', `/api/mp/matches/${id}/turn/confirm`, { week, decisions: plan() });
   const t5 = rows(h, 'SELECT seat, week FROM mp_tracks WHERE match_id = ? ORDER BY seat', id);
   is(t5[0].week === t5[1].week, 'dopo cinque settimane le due piste sono alla stessa settimana (l’IA non corre avanti né resta indietro)');
-  h.advanceHours(24 * 5); await view(h, 'anna', id);
+  h.advanceHours(73); await view(h, 'anna', id); is(row(h, 'SELECT status FROM mp_matches WHERE id = ?', id).status === 'running', 'un turno saltato in allenamento non chiude la partita');
+  h.advanceHours(73); await view(h, 'anna', id);
   const done = row(h, 'SELECT status, result FROM mp_matches WHERE id = ?', id);
-  is(done.status === 'finished' && JSON.parse(done.result).kind === 'tracks', 'alla scadenza la partita si chiude con il confronto delle due piste');
+  is(done.status === 'finished' && JSON.parse(done.result).kind === 'tracks', 'due turni saltati di fila: la partita si chiude da sola, con le due piste nel risultato');
   const rated = (rows(h, "SELECT name FROM sqlite_master WHERE name = 'mp_ratings'").length ? rows(h, 'SELECT user_id, rating FROM mp_ratings') : []);
   is(rated.every(r => r.rating === 1000) || rated.length === ranking0, 'l’allenamento non muove la classifica'); }
 
@@ -98,7 +99,7 @@ is(normalizeConfig({ game: 'corsa', format: 'async', weeks: 12, objective: 'prim
   const ties = rows(h, "SELECT match_id FROM mp_tournament_matches WHERE tournament_id = ? AND round = 1 AND match_id IS NOT NULL", t.data.id);
   is(ties.length === 2 && ties.every(x => JSON.parse(row(h, 'SELECT config FROM mp_matches WHERE id = ?', x.match_id).config).v === 2), 'primo turno: due partite vere, di seconda versione');
   let guard = 0; const state = () => row(h, 'SELECT status, round FROM mp_tournaments WHERE id = ?', t.data.id);
-  while (state().status === 'running' && guard++ < 6) {
+  while (state().status === 'running' && guard++ < 8) {
     const open = rows(h, "SELECT t.match_id id FROM mp_tournament_matches t JOIN mp_matches m ON m.id = t.match_id WHERE t.tournament_id = ? AND t.status = 'running' AND m.status IN ('ready','running')", t.data.id);
     for (const m of open) {
       const ps = rows(h, 'SELECT user_id FROM mp_players WHERE match_id = ? ORDER BY seat', m.id).map(p => p.user_id.slice(2));

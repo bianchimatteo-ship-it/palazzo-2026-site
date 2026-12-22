@@ -7,6 +7,7 @@
 //               user who switched push on, for a category he left on. History is never replayed: the first sweep only sets the cursors.
 //   · secrets:  FCM_SERVICE_ACCOUNT_JSON (the Firebase service-account key, as one JSON string) and, for iOS, APNS_KEY_P8, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC (the bundle id), APNS_ENV ("production" or
 //               "development"). They are Worker secrets: they are not in the code, in the client, in a public file or in the repository. Without them the notification is kept pending and the status says why.
+import { clocksOf, hasTurnClock } from './worker-mp-tracks.js';
 export const PUSH_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS push_devices (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, device_id TEXT NOT NULL, platform TEXT NOT NULL, token TEXT NOT NULL, token_hash TEXT NOT NULL, session_hash TEXT, locale TEXT NOT NULL DEFAULT \'it\', app_version TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
   'CREATE UNIQUE INDEX IF NOT EXISTS push_devices_token ON push_devices (token_hash)',
@@ -306,12 +307,15 @@ export async function pushSweep(env, db, { clock } = {}) {
     // reminded, and an asynchronous match is reminded once per player (the "week" of such a match changes as each one plays at his own pace).
     const tracks = tracksReady ? (await db.prepare('SELECT seat, status FROM mp_tracks WHERE match_id = ?').bind(match.id).all()).results ?? [] : [];
     const config = tracks.length ? parse((await db.prepare('SELECT config FROM mp_matches WHERE id = ?').bind(match.id).first())?.config) : null;
+    const clocks = tracks.length && hasTurnClock(config) ? await clocksOf(db, match.id, config) : null;   // a clock for every player and every week: each is reminded of his own
     for (const player of await humans(match.id)) {
+      const mine = clocks ? clocks[player.seat] : null;
+      if (clocks && !(mine?.deadline > at && mine.deadline <= horizon)) continue;
       if (tracks.length && tracks.find(item => item.seat === player.seat)?.status !== 'running') continue;
       const turn = await db.prepare('SELECT status FROM mp_turns WHERE match_id = ? AND week = ? AND seat = ?').bind(match.id, match.week, player.seat).first();
       if (turn?.status === 'confirmed' && config?.pace !== 'free') continue;
-      const hours = Math.max(1, Math.round((Date.parse(match.deadline_at) - Date.parse(at)) / 3600000));
-      await q(player.user_id, 'deadline', { vars: { hours }, route: `multiplayer:match:${match.id}`, dedupe: config?.pace === 'free' ? `dl:${match.id}:${player.user_id}` : `dl:${match.id}:${match.week}:${player.user_id}` });
+      const hours = Math.max(1, Math.round((Date.parse(mine?.deadline ?? match.deadline_at) - Date.parse(at)) / 3600000));
+      await q(player.user_id, 'deadline', { vars: { hours }, route: `multiplayer:match:${match.id}`, dedupe: mine ? `dl:${match.id}:${mine.week}:${player.user_id}` : config?.pace === 'free' ? `dl:${match.id}:${player.user_id}` : `dl:${match.id}:${match.week}:${player.user_id}` });
     }
   }
   return { queued };

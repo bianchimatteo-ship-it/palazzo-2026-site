@@ -5,12 +5,20 @@ import { writeFile, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { WEEKLY_ACTIVITIES } from '../src/data/simulation/career-rules.js';
 export const DUEL_ACTIVITY_IDS = ['cittadini', 'social', 'raccolta', 'dossier', 'preparazione', 'comizio-piazza', 'organizza-impegni', 'riunione-direttivo', 'tesseramento', 'sezione', 'formazione', 'contributo', 'campagna-partito', 'mediazione-correnti', 'disciplina', 'leadership', 'incontro', 'volontariato', 'crowdfunding', 'intervista', 'talk', 'conferenza', 'diretta-domande', 'ascolto', 'associazioni', 'progetto', 'mediazione', 'visita-azienda', 'squadra', 'riunione', 'consultazione-territoriale'];
-const EFFECTS = ['stats', 'funds', 'capital', 'org', 'prep', 'party', 'world', 'relations', 'fundsFrom'];
+// The seven activities of the leader of a party that need somebody or something in front (P1): an area of the party, a parliamentary group, a subject. `target` is what the player picks, `needs` the condition of the career
+// restated with what a match really has (the engine enforces both: duel-engine.js activityBlock), `later` the consequence that arrives weeks after, as in the career.
+const GUIDED = {
+  corrente: { target: 'area' }, 'incontro-parlamentare': { target: 'group' }, 'selezione-candidati': { target: 'area', needs: 'lists' }, 'replica-polemica': { needs: 'controversy' },
+  'corso-politiche': { target: 'theme' }, 'assegnazione-responsabilita': { needs: 'staff' }, 'pianificazione-campagna': { needs: 'election' }
+};
+DUEL_ACTIVITY_IDS.push(...Object.keys(GUIDED));
+// `contacts` moves the closeness with a parliamentary group, `sector` the competence on a subject; `standing` (the reputation by circles of the career) has no counterpart in a match and is not shown there.
+const EFFECTS = ['stats', 'funds', 'capital', 'org', 'prep', 'party', 'world', 'relations', 'fundsFrom', 'contacts', 'sector', 'standing'];
 const COSTS = ['ap', 'funds', 'capital', 'treasury'];
 // What the career asks of the person for an activity, seen from a duel: the leader of a party (founder, secretary, no public office, no seat). An activity whose condition this person cannot meet in the career
 // (it needs an administration: «associazioni-imprese») is not in the duel; a condition on a stat (the live interview wants a notoriety of 10) travels with the activity as `minStats` and the engine enforces it.
 // Both are CHECKED against the career's own `requires` here: when the career changes a condition, this file stops (npm run duel:catalog).
-const LEADER = { party: true, member: true, founder: true, secretary: true, president: false, seat: false, governing: false, role: { party: true, 'party-exec': true, secretary: true }, game: { party: { affiliation: 'founder', rank: 3 }, elections: [] }, office: {}, memory: {}, pollTrend: 0, pollDelta: 0, holds: () => false };
+const LEADER = { party: true, member: true, founder: true, secretary: true, president: false, seat: false, governing: false, role: { party: true, 'party-exec': true, secretary: true }, game: { party: { affiliation: 'founder', rank: 3 }, elections: [{ status: 'open' }] }, office: {}, memory: { bad: 1 }, pollTrend: 0, pollDelta: 0, holds: () => false };
 const MIN_STATS = { 'diretta-domande': { notoriety: 10 } };
 const meets = (a, stats) => { if (a.requires === undefined) return true; if (typeof a.requires === 'string') return ['party', 'member'].includes(a.requires); try { return Boolean(a.requires({ ...LEADER, stats })); } catch { return false; } };
 for (const id of DUEL_ACTIVITY_IDS) {
@@ -20,7 +28,7 @@ for (const id of DUEL_ACTIVITY_IDS) {
   if (need && (!meets(a, { notoriety: need.notoriety }) || meets(a, { notoriety: need.notoriety - 1 }))) throw new Error(`«${id}»: la soglia di notorietà del duello (${need.notoriety}) non coincide con quella della carriera.`);
   if (!need && !meets(a, { notoriety: 0 })) throw new Error(`«${id}»: la carriera chiede una soglia di statistica che il duello non dichiara (minStats).`);
 }
-const pick = a => ({ id: a.id, category: a.category, label: a.label, detail: a.detail, cost: a.cost ?? {}, effects: a.effects ?? {}, risk: a.risk ?? null, weekly: a.weekly ?? null, minStats: MIN_STATS[a.id] ?? null });
+const pick = a => ({ id: a.id, category: a.category, label: a.label, detail: a.detail, cost: a.cost ?? {}, effects: a.effects ?? {}, risk: a.risk ?? null, weekly: a.weekly ?? null, minStats: MIN_STATS[a.id] ?? null, ...(GUIDED[a.id] ? { target: GUIDED[a.id].target ?? null, needs: GUIDED[a.id].needs ?? null, later: a.later ?? null } : {}) });
 export const duelCatalog = () => DUEL_ACTIVITY_IDS.map(id => WEEKLY_ACTIVITIES.find(item => item.id === id)).filter(a => a && Object.keys(a.effects ?? {}).every(k => EFFECTS.includes(k)) && Object.keys(a.cost ?? {}).every(k => COSTS.includes(k))).map(pick);
 // The AI parties start from the LAST real national poll of the data set (src/data/real/polls.json): real labels and shares, used as the starting point of a SIMULATION (the duel never presents them as a forecast).
 const LEANS = { 'Fratelli d’Italia': 0.7, 'Partito Democratico': -0.5, 'Movimento 5 Stelle': -0.25, 'Futuro Nazionale': 0.85, 'Forza Italia': 0.4, 'Alleanza Verdi e Sinistra': -0.8, 'Lega': 0.75 };

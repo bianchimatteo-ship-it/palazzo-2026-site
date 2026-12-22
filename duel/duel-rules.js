@@ -6,6 +6,8 @@ export const WEEKLY_AP = 6;                         // WEEKLY_ACTION_POINTS of c
 export const BASE_WEEKLY_INCOME = 250;              // BASE_WEEKLY_INCOME of career-rules.js (personal funds)
 export const SIM = 'simulazione';
 
+// The lengths of a match, in game weeks. Chosen on paired simulations (scripts/sim-mp-durations.mjs, 100 seeds, both games, three skills; docs/qa/master-upgrade-2026-12.md): with 24, 26 or 30 weeks the better player
+// wins less often, the goal is not reached more and the party funds only pile up; without a limit nothing is left to decide after the vote (Partito) or the two attempts to form a Government (Corsa).
 export const DURATIONS = Object.freeze([6, 12, 20]);
 export const MODES = Object.freeze({
   race: { id: 'race', label: 'Corsa all’obiettivo', detail: 'Vince chi raggiunge per primo l’obiettivo. Se nessuno lo raggiunge entro la durata, decide il risultato migliore (criteri qui sotto).' },
@@ -25,10 +27,10 @@ export const GAMES = Object.freeze({
   partito: { id: 'partito', label: 'Partito contro partito', detail: 'Due partiti rivali, le stesse elezioni politiche e gli stessi eventi pubblici: vince chi ottiene più seggi di tutti.' }
 });
 export const FORMATS = Object.freeze({
-  async: { id: 'async', label: 'Asincrona', detail: 'Ognuno avanza quando vuole, anche se l’altro è offline: il server tiene il tempo della partita. Non si aspetta mai l’altro.' },
+  async: { id: 'async', label: 'Asincrona', detail: 'Ognuno avanza quando vuole, anche se l’altro è offline: ogni settimana ha un tempo massimo. Non si aspetta mai l’altro.' },
   live: { id: 'live', label: 'Live', detail: 'Sessione breve con entrambi presenti: ogni settimana ha un orologio di pochi secondi e si chiude quando entrambi confermano.' }
 });
-export const ASYNC_HOURS = Object.freeze([24, 72, 168]);      // real time of an asynchronous match: from its start to the deadline of the server
+export const ASYNC_HOURS = Object.freeze([24, 72, 168]);      // the longest real time a player may take for EACH game week of an asynchronous match (matches created before `clock: 'turn'`: for the whole match)
 export const LIVE_SECONDS = Object.freeze([60, 90, 120]);     // clock of every week of a live session
 export const LIVE_WEEKS = Object.freeze({ partito: 6, corsa: 12 });   // a live session is short: 6 weeks (12 for the race to the Government, which is not reachable in less: scripts/check-mp-tracks.mjs), at most 12 × 2 minutes of clock
 export const CORSA_DURATIONS = Object.freeze([12, 20]);
@@ -91,11 +93,17 @@ export const REFORMS = Object.freeze([
 ]);
 export const TIEBREAKS = Object.freeze(['Valore dell’obiettivo', 'Voti ottenuti alle elezioni (o quota nel sondaggio)', 'Seggi', 'Reputazione', 'Sorteggio deterministico dal seme della partita, pubblicato a fine partita']);
 
+// The inside of a party (the three areas of the career: CURRENT_TEMPLATES) and what the activities with a target ask for. A match created before these existed has no areas: they are read as 50, which changes nothing.
+export const AREAS = Object.freeze({ riformisti: 'Area riformista', territori: 'Area dei territori', movimento: 'Area movimentista' });
+export const TARGET_LABELS = Object.freeze({ area: 'Con quale area', group: 'Con quale gruppo parlamentare', theme: 'Su quale settore' });
+export const LISTS_WEEKS = 8;                      // the lists are open in the last eight weeks before the vote
+export const EXPERTISE_MAX = 6;                    // how much a leader can learn about one subject
 export const THEMES = Object.freeze({ economia: 'Economia', lavoro: 'Lavoro', sanita: 'Sanità', scuola: 'Scuola', ambiente: 'Ambiente', sicurezza: 'Sicurezza', infrastrutture: 'Infrastrutture', fisco: 'Fisco' });
+// Three different leaders, none stronger than the others: the numbers are the ones for which, on the same seeds and with the same skill, no profile beats another more than two times in three (scripts/check-mp-profiles.mjs).
 export const PROFILES = Object.freeze({
-  organizzatore: { id: 'organizzatore', label: 'Organizzatore', detail: 'Cresce il radicamento: più iscritti e militanti.', bonus: { members: 1.12, militants: 1.15 }, malus: { notoriety: 0.94 } },
-  comunicatore: { id: 'comunicatore', label: 'Comunicatore', detail: 'Più notorietà dalle attività sui media.', bonus: { notoriety: 1.15 }, malus: { cohesion: 0.94 } },
-  negoziatore: { id: 'negoziatore', label: 'Negoziatore', detail: 'Più capitale politico e accordi più facili.', bonus: { capital: 1.2, deals: 0.1 }, malus: { prep: 0.94 } }
+  organizzatore: { id: 'organizzatore', label: 'Organizzatore', detail: 'Cresce il radicamento: più iscritti e militanti.', bonus: { members: 1.08, militants: 1.1, popularity: 1.016 }, malus: { prep: 0.97 } },
+  comunicatore: { id: 'comunicatore', label: 'Comunicatore', detail: 'Più notorietà dalle attività sui media.', bonus: { notoriety: 1.03 }, malus: { cohesion: 0.96 } },
+  negoziatore: { id: 'negoziatore', label: 'Negoziatore', detail: 'Più capitale politico e accordi più facili.', bonus: { capital: 1.2, deals: 0.1, reputation: 1.01 }, malus: { prep: 0.97 } }
 });
 export const STAFF = Object.freeze({
   portavoce: { id: 'portavoce', label: 'Portavoce', detail: 'Le attività sui media rendono di più.', effect: { notoriety: 1.12 } },

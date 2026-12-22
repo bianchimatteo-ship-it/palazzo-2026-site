@@ -1,5 +1,5 @@
 // Deterministic simulation of whole duels, shared by the balance checks: two strategies play the same rules and the same validator as the server (worker-multiplayer.js settleWeeks / aiNegotiate).
-import { createDuel, normalizeConfig, objectiveStatus, proposeDeal, prudentDecisions, resolveWeek, respondDeal, rngFor, validateDecisions, SEATS, CATALOG, activityCost, meetsMinStats, normalizeDecisions } from '../../duel/duel-engine.js';
+import { activityBlock, activityTargets, createDuel, normalizeConfig, objectiveStatus, proposeDeal, prudentDecisions, resolveWeek, respondDeal, rngFor, validateDecisions, SEATS, CATALOG, activityCost, meetsMinStats, normalizeDecisions } from '../../duel/duel-engine.js';
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from '../../duel/duel-ai.js';
 import { OBJECTIVES, SCENARIOS, DURATIONS, WEEKLY_AP } from '../../duel/duel-rules.js';
 
@@ -11,9 +11,9 @@ function randomDecisions(world, seat, tag) {
   const ids = Object.keys(CATALOG).sort(() => rand() - 0.5);
   for (const id of ids) {
     const a = CATALOG[id]; const c = activityCost(world, a);
-    if (!meetsMinStats(party, a) || (a.weekly && (used[id] ?? 0) >= a.weekly)) continue;
+    if (activityBlock(world, seat, a) || !meetsMinStats(party, a) || (a.weekly && (used[id] ?? 0) >= a.weekly)) continue;
     if (c.ap > left.ap || c.funds > left.funds || c.treasury > left.treasury - 300 || c.capital > left.capital) continue;
-    plan.activities.push({ id }); used[id] = (used[id] ?? 0) + 1; left.ap -= c.ap; left.funds -= c.funds; left.treasury -= c.treasury; left.capital -= c.capital;
+    const targets = activityTargets(world, seat, a); plan.activities.push(targets ? { id, target: targets[Math.floor(rand() * targets.length)].id } : { id }); used[id] = (used[id] ?? 0) + 1; left.ap -= c.ap; left.funds -= c.funds; left.treasury -= c.treasury; left.capital -= c.capital;
   }
   return plan;
 }

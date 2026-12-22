@@ -66,7 +66,7 @@ try {
     ok(/Partito contro partito · Asincrona/i.test(await text()) && /Vincere le elezioni/.test(await text()) && /non conta/.test(await text()), 'allenamento con l’AI: partita di seconda versione, asincrona, obiettivo deciso dal server e fuori classifica');
     await measure('regole-ai');
     await click('[data-mp-start]'); await waitFor(() => evaluate(`Boolean(document.querySelector('.hqc [data-mp-confirm], .topbar [data-mp-confirm]'))`));
-    ok(/Scadenza/.test(await text()) && await evaluate(`!!document.querySelector('.hqc-head') && !!document.querySelector('.hqc-resources') && !!document.querySelector('.hq-planner .hq-activity')`), 'turno: testata, risorse e attività della Home della carriera');
+    ok(/Tempo per la settimana/i.test(await text()) && await evaluate(`!!document.querySelector('.hqc-head') && !!document.querySelector('.hqc-resources') && !!document.querySelector('.hq-planner .hq-activity')`), 'turno: testata, risorse e attività della Home della carriera');
     await measure('turno-ai-v2');
     ok(await evaluate(`!!document.querySelector('.topbar .emblem svg, .topbar .emblem img, .topbar img') && /Collegato|Offline|connession/i.test(document.querySelector('[data-mp-sync]')?.textContent ?? '')`), 'cornice della partita: marchio del partito e stato della connessione');
     for (let week = 1; week <= 12; week++) { if (await evaluate(`!!document.querySelector('.mp-race-result')`) || !await click('[data-mp-confirm]')) break; await pause(900); if (await evaluate(`Boolean(document.querySelector('[data-confirm="ok"]'))`)) await click('[data-confirm="ok"]'); await waitFor(() => evaluate(`!!document.querySelector('.mp-race-result') || !!document.querySelector('[data-mp-confirm]:not([disabled])')`), 12000).catch(() => {}); }

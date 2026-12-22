@@ -25,6 +25,16 @@ export function ago(iso, now = Date.now()) {
 // ---------- the terms of a match, in words ----------
 export const facts = rows => `<dl class="hqc-facts mp-facts">${rows.filter(Boolean).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v ?? '—')}</dd></div>`).join('')}</dl>`;
 export const goalOf = (config, rules) => rules.objectives.find(item => item.id === (config.objective ?? (config.game === 'corsa' ? rules.v2.corsaObjective : rules.v2.partitoObjective))) ?? null;
+// Two different times, never mixed: the GAME weeks and the REAL time each of them may take. `clock` says what the server counts: a clock for every week (the rule of today) or one date for the whole match (the
+// matches created before it). A choice still in the wizard has no `clock`: it is the rule of today.
+export const turnClock = config => config.format === 'async' && (config.clock ?? (config.v ? 'match' : 'turn')) === 'turn';
+export const weeksOf = (config, rules) => config.format === 'live' ? rules.v2.liveWeeks?.[config.game] ?? config.weeks : config.weeks;
+export function longestOf(config, rules) {
+  const weeks = weeksOf(config, rules);
+  if (config.format === 'live') return `${Math.ceil(weeks * (config.liveSeconds ?? 90) / 60)} minuti (${weeks} × ${config.liveSeconds ?? 90} secondi)`;
+  const days = (config.asyncHours ?? 72) / 24;
+  return `${weeks * days} giorni (${weeks} × ${days})`;
+}
 // ONE function for the host (his choices), the guest (what the server says), the room, the search and the rematch: everybody always reads the same thing
 export function termsOf(config, rules) {
   const live = config.format === 'live';
@@ -32,15 +42,16 @@ export function termsOf(config, rules) {
     ['Modalità', gameOf(config, rules)?.label ?? 'Partita a turni'],
     ['Traguardo', goalOf(config, rules)?.label ?? '—'],
     ['Formato', formatOf(config, rules)?.label ?? 'A turni'],
-    ['Durata', `${live ? rules.v2.liveWeeks?.[config.game] ?? config.weeks : config.weeks} settimane di gioco`],
-    live ? ['Tempo per ogni turno', secondsLabel(config.liveSeconds ?? 90)] : config.asyncHours ? ['Scadenza', hoursLabel(config.asyncHours)] : ['Tempo per ogni turno', hoursLabel(config.turnHours ?? 24)],
+    ['Settimane di gioco', `${weeksOf(config, rules)} settimane`],
+    live ? ['Tempo massimo per turno', secondsLabel(config.liveSeconds ?? 90)] : turnClock(config) ? ['Tempo massimo per turno', `${hoursLabel(config.asyncHours ?? 72)} per ogni settimana`] : config.asyncHours ? ['Scadenza della partita', hoursLabel(config.asyncHours)] : ['Tempo massimo per turno', hoursLabel(config.turnHours ?? 24)],
+    live || turnClock(config) ? ['Durata reale massima', longestOf(config, rules)] : null,
     ['Classifica', config.rules?.ranked ?? config.ranked ? 'Competitiva: conta per la classifica' : 'Amichevole: non conta per la classifica']
-  ];
+  ].filter(Boolean);
 }
 // how the winner is decided, in words (also shown at the end)
 export function criteriaBlock(config) {
   const corsa = config.game === 'corsa';
-  return `<ol class="mp-tie-order"><li>${corsa ? 'Vince subito chi forma davvero il Governo e ottiene la fiducia: i seggi da soli non bastano.' : 'Vince subito chi raggiunge per primo il traguardo: più seggi di tutti alle elezioni.'}</li><li>Se nessuno ci riesce entro la scadenza, si confrontano i due percorsi alla stessa settimana, la più avanzata che entrambi hanno giocato.</li><li>Criteri, nell’ordine: valore del traguardo, voti, seggi, reputazione; a parità assoluta decide un sorteggio dal seme della partita, pubblicato alla fine.</li><li>Le settimane giocate non decidono mai da sole: chi ha giocato più settimane non vince per questo.</li></ol>`;
+  return `<ol class="mp-tie-order"><li>${corsa ? 'Vince subito chi forma davvero il Governo e ottiene la fiducia: i seggi da soli non bastano.' : 'Vince subito chi raggiunge per primo il traguardo: più seggi di tutti alle elezioni.'}</li><li>Se nessuno ci riesce entro la fine, si confrontano i due percorsi alla stessa settimana, la più avanzata che entrambi hanno giocato.</li><li>Criteri, nell’ordine: valore del traguardo, voti, seggi, reputazione; a parità assoluta decide un sorteggio dal seme della partita, pubblicato alla fine.</li><li>Le settimane giocate non decidono mai da sole: chi ha giocato più settimane non vince per questo.</li></ol>`;
 }
 // ---------- the final screen ----------
 function evolution(result, meColor, rivalColor) {
@@ -56,7 +67,7 @@ function reasonLines(m, rules, won, me, rival) {
   const winnerName = w.seat === 'A' ? me?.party : rival?.party; const loserName = w.seat === 'A' ? rival?.party : me?.party;
   if (w.reason === 'obiettivo') lines.push(`${winnerName} ha raggiunto l’obiettivo per primo, alla settimana ${w.week}${r.game === 'corsa' ? ': Governo formato e fiducia ottenuta' : ''}.`);
   else if (w.reason === 'punti') {
-    lines.push(`Alla scadenza nessuno aveva raggiunto l’obiettivo: i due percorsi sono stati confrontati alla settimana ${c.referenceWeek}, la più avanzata giocata da entrambi.`);
+    lines.push(`Alla fine nessuno aveva raggiunto l’obiettivo: i due percorsi sono stati confrontati alla settimana ${c.referenceWeek}, la più avanzata giocata da entrambi.`);
     lines.push(c.deciding < 4 ? `Ha deciso ${DECIDING[c.deciding]}: ${num(c.deciding === 0 ? c.metrics[w.seat].value : c.deciding === 1 ? c.metrics[w.seat].share : c.deciding === 2 ? c.metrics[w.seat].seats : c.metrics[w.seat].rep, 1)} contro ${num(c.deciding === 0 ? c.metrics[w.seat === 'A' ? 'B' : 'A'].value : c.deciding === 1 ? c.metrics[w.seat === 'A' ? 'B' : 'A'].share : c.deciding === 2 ? c.metrics[w.seat === 'A' ? 'B' : 'A'].seats : c.metrics[w.seat === 'A' ? 'B' : 'A'].rep, 1)}.` : 'Parità assoluta su tutti i criteri: ha deciso il sorteggio deterministico dal seme della partita, che è pubblico e si può ricalcolare.');
     lines.push('Le settimane giocate non hanno pesato sul risultato.');
   } else if (w.reason === 'inattivita') lines.push(`${loserName} non ha giocato nessuna settimana entro la scadenza: vince ${winnerName}.`);

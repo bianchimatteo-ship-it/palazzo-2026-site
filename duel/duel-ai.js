@@ -1,7 +1,7 @@
 // POLITICANDO 2026 — PARTITO CONTRO PARTITO: the AI opponent. It plays by the SAME rules and the SAME validator as a person: it gets the same action points, funds, treasury and political capital, the same
 // weekly limits and the same public information (the published poll, the public events, the deals). It never reads the other party's private plan or resources: `redactedWorld` replaces everything private
 // of the rival with what is public, and scripts/check-duel-ai.mjs proves that changing the rival's secrets changes nothing. The levels only change the QUALITY of the decisions, never the resources (every level has the same 6 action points every week: scripts/check-duel-balance.mjs proves it).
-import { partyClash, CATALOG, SEATS, meetsMinStats, activityCost, candidatePool, clamp, eventOf, jsonClone, nationalShares, normalizeDecisions, optionsFor, other, prudentDecisions, resolveWeek, rngFor, validateDecisions, blocFor, proposeDeal, respondDeal, normalizeTerms, dealCost, seatsOfPoll, stableHash } from './duel-engine.js';
+import { partyClash, activityBlock, activityTargets, CATALOG, SEATS, meetsMinStats, activityCost, candidatePool, clamp, eventOf, jsonClone, nationalShares, normalizeDecisions, optionsFor, other, prudentDecisions, resolveWeek, rngFor, validateDecisions, blocFor, proposeDeal, respondDeal, normalizeTerms, dealCost, seatsOfPoll, stableHash } from './duel-engine.js';
 import { SCENARIOS, WEEKLY_AP, DEAL_TYPES, REFORMS, GOVT_LIMITS } from './duel-rules.js';
 
 const NAMES = ['Nuova Alleanza Civica', 'Primavera Italiana', 'Orizzonte Democratico', 'Patto per il Territorio', 'Italia Concreta', 'Rete dei Comuni'];
@@ -30,6 +30,7 @@ export function redactedWorld(world, seat) {
   p.stats = { consensus: 40, popularity: 40, notoriety: p.stats.notoriety, reputation: p.stats.reputation, influence: 30, experience: 30 };
   p.res = { funds: scenario.funds, treasury: scenario.treasury, capital: 6, prep: 10 };
   p.org = { ...p.org, members: p.org.members0, militants: p.org.militants0, cohesion: 60, discipline: 55, communication: 40, conflicts: 20 };
+  p.areas = undefined; p.expertise = undefined; p.pending = undefined; p.setback = undefined;
   p.closeness = {}; p.heat = []; p.afflictions = []; p.uses = {}; p.supportBonus = 0;
   for (const t of w.territories) { w.latent[t.id] = { ...w.poll.territorial[t.id] }; }
   w.private = { A: {}, B: {} };
@@ -50,17 +51,30 @@ function valueOf(world, party, activity, level, rand) {
   const moneyNeed = party.res.treasury < 1500 * scale ? 2 : 1;
   v += ((e.funds ?? 0) + (o.treasury ?? 0)) / scale * 0.0006 * moneyNeed + (e.fundsFrom ? 0.5 : 0);
   v += Object.values(e.relations ?? {}).reduce((s, n) => s + Math.abs(n), 0) * 0.02;
+  // a contact with a group is worth the seats it can bring: much while a majority is missing, little otherwise; a course pays when its subject comes back
+  if (e.contacts) v += level !== 'base' && world.config.objective === 'governo' && !(world.govt && blocFor(world, party.seat, 'government').majority) ? 1.1 : 0.2;
+  if (e.sector) v += 0.35;
+  if (activity.later) v += 0.15;
   const c = activityCost(world, activity);
   v -= (c.funds + c.treasury) / scale * 0.0007 + c.capital * 0.45;
   const noise = level === 'base' ? 1.6 : level === 'medio' ? 0.12 : 0.04;
   return v * (1 + (rand() - 0.5) * 2 * noise);
 }
 
+// Who or what an activity is aimed at: the area that feels most left out, the group that thinks alike and has seats, the subject of the next event or the first priority not learnt yet.
+function aiTarget(world, seat, activity, nth = 0) {
+  const party = world.parties[seat], list = activityTargets(world, seat, activity);
+  if (activity.target === 'area') return [...list].sort((a, b) => a.value - b.value || (a.id < b.id ? -1 : 1))[nth % list.length].id;
+  if (activity.target === 'theme') { const next = eventOf(world, world.week + 1)?.theme; return next && party.priorities.includes(next) ? next : [...party.priorities].sort((a, b) => (party.expertise?.[a] ?? 0) - (party.expertise?.[b] ?? 0))[0]; }
+  const seats = world.election?.seats ?? seatsOfPoll(world), worth = id => { const group = world.ai.find(item => item.id === id), near = 1.2 - Math.min(1.1, Math.abs(group.lean - party.lean)); return near * (seats[id] ?? 0) * ((party.closeness[id] ?? 0) < 3.5 ? 1 : 0.1); };
+  return [...list].sort((a, b) => worth(b.id) - worth(a.id) || (a.id < b.id ? -1 : 1))[nth % list.length].id;
+}
+const GROUP_RESERVE = 5;   // the capital a party keeps for the programme, the ministers and the contacts between leaders before it spends on single meetings
 function planActivities(world, seat, level, rand, reserveAp = 0) {
   const party = world.parties[seat];
   const scale = SCENARIOS[world.config.scenario].scale;
   const left = { funds: party.res.funds, treasury: party.res.treasury, capital: party.res.capital, ap: WEEKLY_AP - reserveAp };
-  const ranked = Object.values(CATALOG).filter(a => meetsMinStats(party, a)).map(a => ({ a, v: valueOf(world, party, a, level, rand) })).filter(x => x.v > 0).sort((x, y) => (y.v / Math.max(1, y.a.cost.ap ?? 0)) - (x.v / Math.max(1, x.a.cost.ap ?? 0)));
+  const ranked = Object.values(CATALOG).filter(a => meetsMinStats(party, a) && !activityBlock(world, seat, a)).map(a => ({ a, v: valueOf(world, party, a, level, rand) })).filter(x => x.v > 0).sort((x, y) => (y.v / Math.max(1, y.a.cost.ap ?? 0)) - (x.v / Math.max(1, x.a.cost.ap ?? 0)));
   const chosen = []; const used = {};
   const keepFunds = level === 'base' ? 0 : 150 * scale;
   for (let pass = 0; pass < 3; pass++) {
@@ -69,8 +83,9 @@ function planActivities(world, seat, level, rand, reserveAp = 0) {
       if (chosen.length >= 10) break;
       if (a.weekly && (used[a.id] ?? 0) >= a.weekly) continue;
       if (!a.weekly && (used[a.id] ?? 0) >= 2 && level !== 'base') continue;
+      if (a.target === 'group' && left.capital - c.capital < GROUP_RESERVE) continue;
       if (c.ap > left.ap || c.funds > left.funds - keepFunds || c.treasury > left.treasury - 300 * scale || c.capital > left.capital - (level === 'base' ? 0 : 1)) continue;
-      chosen.push({ id: a.id }); used[a.id] = (used[a.id] ?? 0) + 1;
+      chosen.push(a.target ? { id: a.id, target: aiTarget(world, seat, a, used[a.id] ?? 0) } : { id: a.id }); used[a.id] = (used[a.id] ?? 0) + 1;
       left.ap -= c.ap; left.funds -= c.funds; left.treasury -= c.treasury; left.capital -= c.capital;
     }
   }

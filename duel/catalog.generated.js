@@ -916,5 +916,313 @@ export const DUEL_CATALOG = [
   },
   "weekly": 1,
   "minStats": null
+ },
+ {
+  "id": "corrente",
+  "category": "partito",
+  "label": "Lavora con una corrente",
+  "detail": "Ti avvicina a un’area interna del partito e ti allontana dalle altre: sostegno oggi, rancori domani.",
+  "cost": {
+   "ap": 2,
+   "capital": 2
+  },
+  "effects": {
+   "party": {
+    "support": 2
+   },
+   "relations": {
+    "target": 7,
+    "otherCurrents": -2
+   }
+  },
+  "risk": {
+   "chance": 0.12,
+   "label": "Le altre aree leggono la mossa come uno schieramento",
+   "effects": {
+    "party": {
+     "support": -1.5
+    },
+    "relations": {
+     "leadership": -2
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": "area",
+  "needs": null,
+  "later": {
+   "weeks": 4,
+   "chance": 0.3,
+   "hint": "Un’altra area potrebbe chiuderti un tavolo",
+   "label": "Un’altra area ti chiude un tavolo",
+   "effects": {
+    "party": {
+     "support": -2
+    }
+   }
+  }
+ },
+ {
+  "id": "incontro-parlamentare",
+  "category": "relazioni",
+  "label": "Incontra un parlamentare",
+  "detail": "Persone reali del Parlamento: il rapporto (simulato) pesa su firme, emendamenti e voti.",
+  "cost": {
+   "ap": 1
+  },
+  "effects": {
+   "contacts": {
+    "target": 8
+   },
+   "stats": {
+    "influence": 0.3
+   }
+  },
+  "risk": {
+   "chance": 0.1,
+   "label": "L’incontro resta formale",
+   "effects": {
+    "contacts": {
+     "target": -3
+    }
+   }
+  },
+  "weekly": 2,
+  "minStats": null,
+  "target": "group",
+  "needs": null,
+  "later": null
+ },
+ {
+  "id": "selezione-candidati",
+  "category": "partito",
+  "label": "Colloqui con i possibili candidati",
+  "detail": "Incontri le aree del partito una per una per le liste che si chiudono: l’area ascoltata si sente riconosciuta, le altre prendono nota.",
+  "cost": {
+   "ap": 2,
+   "capital": 1
+  },
+  "effects": {
+   "relations": {
+    "target": 4,
+    "otherCurrents": -1
+   },
+   "org": {
+    "cohesion": 1.5
+   },
+   "prep": 3,
+   "stats": {
+    "influence": 0.5
+   },
+   "standing": {
+    "internal": 0.6
+   }
+  },
+  "risk": {
+   "chance": 0.15,
+   "label": "Un’area esclusa fa trapelare i veti ai giornali",
+   "effects": {
+    "org": {
+     "conflicts": 8
+    },
+    "party": {
+     "support": -2
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": "area",
+  "needs": "lists",
+  "later": {
+   "weeks": 6,
+   "hint": "La chiusura delle liste dirà se le aree si sentono riconosciute",
+   "label": "La chiusura delle liste",
+   "outcomes": [
+    {
+     "chance": 0.55,
+     "label": "Le liste si chiudono senza strappi",
+     "effects": {
+      "org": {
+       "cohesion": 3
+      },
+      "party": {
+       "support": 2
+      }
+     }
+    },
+    {
+     "chance": 0.45,
+     "label": "Qualche escluso va a lamentarsi con la stampa",
+     "effects": {
+      "org": {
+       "conflicts": 6
+      },
+      "stats": {
+       "reputation": -0.8
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "replica-polemica",
+  "category": "media",
+  "label": "Replica a una polemica",
+  "detail": "Rispondi punto per punto a chi ti attacca, con documenti e un tono fermo: se funziona la polemica si spegne, altrimenti la rilanci.",
+  "cost": {},
+  "effects": {
+   "stats": {
+    "reputation": 1.4,
+    "notoriety": 0.5
+   },
+   "standing": {
+    "media": 0.5
+   }
+  },
+  "risk": {
+   "chance": 0.25,
+   "label": "La replica rilancia la polemica: i titoli sono contro di te",
+   "effects": {
+    "stats": {
+     "reputation": -2,
+     "popularity": -0.8
+    },
+    "standing": {
+     "media": -0.8
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "controversy",
+  "later": {
+   "weeks": 3,
+   "hint": "La polemica potrebbe spegnersi o essere ripresa",
+   "label": "La polemica dopo la replica",
+   "outcomes": [
+    {
+     "chance": 0.55,
+     "label": "La polemica si spegne: i giornali passano ad altro",
+     "effects": {
+      "stats": {
+       "reputation": 1
+      }
+     }
+    },
+    {
+     "chance": 0.45,
+     "label": "Qualcuno la riprende a distanza",
+     "effects": {
+      "stats": {
+       "reputation": -0.8
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "corso-politiche",
+  "category": "risorse",
+  "label": "Corso di politiche pubbliche",
+  "detail": "Due giorni con docenti e funzionari su un settore: competenze vere, che si vedono quando si discute di leggi e bilanci.",
+  "cost": {
+   "ap": 2,
+   "funds": 350
+  },
+  "effects": {
+   "stats": {
+    "experience": 2,
+    "reputation": 0.4
+   },
+   "sector": {
+    "istituzioni": 1.2
+   },
+   "standing": {
+    "institutional": 0.4
+   }
+  },
+  "risk": null,
+  "weekly": 1,
+  "minStats": null,
+  "target": "theme",
+  "needs": null,
+  "later": {
+   "weeks": 5,
+   "chance": 0.5,
+   "hint": "Quanto hai imparato potrebbe emergere in una discussione",
+   "label": "Quanto hai imparato emerge in una discussione",
+   "effects": {
+    "stats": {
+     "reputation": 0.6
+    }
+   }
+  }
+ },
+ {
+  "id": "assegnazione-responsabilita",
+  "category": "partito",
+  "label": "Assegnazione delle responsabilità",
+  "detail": "Distribuisci i compiti tra i dirigenti (organizzazione, comunicazione, tesoreria, territorio): i nomi si scelgono in Persone e liste, qui li impegni davanti al partito.",
+  "cost": {
+   "ap": 1,
+   "capital": 1
+  },
+  "effects": {
+   "org": {
+    "cohesion": 1.5
+   },
+   "party": {
+    "support": 1.5
+   },
+   "standing": {
+    "internal": 0.4
+   }
+  },
+  "risk": null,
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "staff",
+  "later": {
+   "weeks": 6,
+   "chance": 0.45,
+   "hint": "I responsabili avranno i primi risultati",
+   "label": "I nuovi responsabili portano risultati: iscritti in crescita",
+   "effects": {
+    "org": {
+     "members": 1
+    },
+    "party": {
+     "support": 1
+    }
+   }
+  }
+ },
+ {
+  "id": "pianificazione-campagna",
+  "category": "partito",
+  "label": "Pianificazione della campagna",
+  "detail": "Calendario, territori da presidiare e messaggi: la preparazione elettorale sale prima che la campagna cominci.",
+  "cost": {
+   "ap": 1,
+   "funds": 100
+  },
+  "effects": {
+   "prep": 2,
+   "stats": {
+    "notoriety": 0.3
+   }
+  },
+  "risk": null,
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "election",
+  "later": null
  }
 ];

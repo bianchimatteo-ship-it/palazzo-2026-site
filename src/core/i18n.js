@@ -358,7 +358,24 @@ function translateOther(text) {
   translator.request(core);
   return text;
 }
+// The names that a player has written (a party, a politician: «Lista Civica Padana») are never translated, neither alone nor inside a sentence. Whoever shows them says which they are, by group (the career, the match).
+const kept = new Map(); let keptList = [];
+export function keepNames(group, names = []) {
+  const list = [...new Set(names.filter(name => typeof name === 'string' && name.trim().length >= 3).map(name => name.trim()))];
+  if (JSON.stringify(kept.get(group) ?? []) === JSON.stringify(list)) return;
+  kept.set(group, list); keptList = [...new Set([...kept.values()].flat())].sort((a, b) => b.length - a.length); cache.clear();
+}
+const TOKENS = 'ABCDEFGHJK';
 export function translateText(text) {
+  if (language === 'it' || typeof text !== 'string' || !keptList.length) return translateWhole(text);
+  const found = keptList.filter(name => text.includes(name)).slice(0, TOKENS.length);
+  if (!found.length) return translateWhole(text);
+  if (found.some(name => name === text.trim())) return text;
+  // a stand-in that is nobody's word: the sentence is translated around it, then the name comes back
+  let masked = text; found.forEach((name, i) => { masked = masked.replaceAll(name, `Zq${TOKENS[i]}wx`); });
+  return translateWhole(masked).replace(/Zq([A-K])wx/g, (_, letter) => found[TOKENS.indexOf(letter)] ?? '');
+}
+function translateWhole(text) {
   if (language === 'it' || typeof text !== 'string' || !text.trim()) return text;
   if (language !== 'en') return translateOther(text);
   if (!book) return text;

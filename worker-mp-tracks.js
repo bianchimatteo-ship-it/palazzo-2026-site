@@ -27,7 +27,33 @@ export async function tracksOf(db, id) {
 }
 const historyOf = row => parse(row?.history) ?? [];
 const worldOfRow = row => parse(row.state);
-// the clock of a match: the end of an asynchronous match is a date, the end of a live round is a few seconds from now
+// The clock. A live round ends a few seconds from now. An asynchronous match gives every player his own clock for every week (`config.clock === 'turn'`): it starts again each time he closes a week, and whoever lets it
+// run out plays the automatic turn (two in a row: the forfeit declared by the rules). `deadline_at` of the match is the nearest of the two clocks, so that the sweep finds it. A match created before this rule has no
+// `clock`: its deadline is one date for the whole match, and it is still closed by the comparison of the two tracks.
+export const hasTurnClock = config => config?.pace === 'free' && config.clock === 'turn';
+const turnDeadlineOf = (config, row) => {
+  if (!row || row.status !== 'running') return null;
+  const extra = parse(row.state)?.track?.extra;
+  return plusH(row.last_play_at ?? row.started_at, (config.asyncHours ?? 72) + (extra?.week === row.week ? extra.hours : 0));
+};
+// the two clocks of a match without its worlds: for the list of the matches and for the reminders
+export async function clocksOf(db, id, config) {
+  const rows = (await db.prepare("SELECT seat, week, status, last_play_at, started_at, json_extract(state, '$.track.extra') AS extra FROM mp_tracks WHERE match_id = ?").bind(id).all()).results ?? [];
+  return Object.fromEntries(rows.map(row => [row.seat, { week: row.week, status: row.status, deadline: turnDeadlineOf(config, { ...row, state: `{"track":{"extra":${row.extra ?? 'null'}}}` }) }]));
+}
+// what the list of the matches shows of one's own track: his week and his clock (the other one's when his path is over)
+export async function myClock(db, match, seat) {
+  const config = parse(match?.config); if (match?.status !== 'running' || !hasTurnClock(config) || !seat) return {};
+  const clocks = await clocksOf(db, match.id, config);
+  return clocks[seat] ? { week: clocks[seat].week, deadline: clocks[seat].deadline ?? clocks[other(seat)]?.deadline ?? match.deadline_at } : {};
+}
+const nearestClock = (config, rows, kinds = {}) => SEATS.filter(seat => kinds[seat] !== 'ai').map(seat => turnDeadlineOf(config, rows[seat])).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+const aiSeats = players => Object.fromEntries(players.map(item => [item.seat, item.kind]));
+async function refreshClock(h, db, match) {
+  const config = parse(match.config); if (!hasTurnClock(config)) return;
+  const next = nearestClock(config, await tracksOf(db, match.id), aiSeats(await h.playersOf(db, match.id)));
+  if (next) await db.prepare("UPDATE mp_matches SET deadline_at = ? WHERE id = ? AND status = 'running'").bind(next, match.id).run();
+}
 const matchDeadline = (config, at) => config.pace === 'free' ? plusH(at, config.asyncHours ?? 72) : plusS(at, config.liveSeconds ?? 90);
 export const isAbsent = (player, at) => Boolean(player?.user_id) && (!player.last_seen_at || (Date.parse(at) - Date.parse(player.last_seen_at)) / 1000 > LIVE_PRESENCE_SECONDS);
 
@@ -41,7 +67,7 @@ export async function startTracks(h, db, match, players, at) {
   const state = JSON.stringify({ v: 2, tracks: true });
   const patch = { at, set: { state, status: 'running', week: 1, started_at: at, deadline_at: matchDeadline(config, at) } };
   const inserts = SEATS.map(seat => next => db.prepare('INSERT OR IGNORE INTO mp_tracks (match_id, seat, week, state, revision, status, played, history, ext_used, started_at, updated_at) SELECT ?, ?, 1, ?, 1, \'running\', 0, \'[]\', 0, ?, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ?').bind(match.id, seat, JSON.stringify(worlds[seat]), at, at, match.id, next));
-  const written = await h.commit(db, match, patch, [h.snapshotStmt(db, match.id, 0, state, at), h.eventStmt(db, match.id, 1, null, 'inizio', config.format === 'live' ? 'La sessione live comincia: primo turno.' : 'La partita comincia: ognuno avanza con i propri tempi fino alla scadenza.', at), ...inserts]);
+  const written = await h.commit(db, match, patch, [h.snapshotStmt(db, match.id, 0, state, at), h.eventStmt(db, match.id, 1, null, 'inizio', config.format === 'live' ? 'La sessione live comincia: primo turno.' : hasTurnClock(config) ? 'La partita comincia: ognuno avanza con i propri tempi, con un tempo massimo per ogni settimana.' : 'La partita comincia: ognuno avanza con i propri tempi fino alla scadenza.', at), ...inserts]);
   if (written === null) return null;
   return h.matchRow(db, match.id);
 }
@@ -105,7 +131,7 @@ export async function confirmTurn(h, env, db, match, seat, body, at, clock) {
   const results = await db.batch(stmts);
   if (!results[0]?.meta?.changes) h.fail(409, 'La partita è cambiata o è già conclusa: ricarica.', { code: 'conflict' });
   if (step.end.state === 'reached') await finishWithWinner(h, db, match.id, at, { winner: seat, reason: 'obiettivo', detail: step.end.detail, week: step.end.week });
-  else { await stepAiTrack(h, db, match, at); await settleTracks(h, env, db, match.id, clock); }
+  else { await stepAiTrack(h, db, match, at); await refreshClock(h, db, match); await settleTracks(h, env, db, match.id, clock); }
   return { valid: true, errors: [], cost: check.cost };
 }
 
@@ -179,6 +205,23 @@ async function finishByComparison(h, db, id, at, rows) {
   return finishWithWinner(h, db, id, at, outcome);
 }
 
+// The turn nobody confirmed in time: the saved draft if it is valid, else the prudent line. One week, once (the revision of the track guards it), then a new clock starts.
+async function autoTurn(h, db, match, row, config, at) {
+  const saved = (await h.turnsOf(db, match.id, row.week)).find(item => item.seat === row.seat), draft = saved ? parse(saved.decisions) : null, world = worldOfRow(row);
+  const plan = draft && !draft.invalid && validateDecisions(world, PLAYER, draft).ok ? draft : prudentDecisions(world, PLAYER);
+  let step; try { step = stepRow(row, plan, { auto: true, config }); } catch { step = stepRow(row, prudentDecisions(world, PLAYER), { auto: true, config }); }
+  const guard = { sql: "(SELECT status FROM mp_matches WHERE id = ?) = 'running'", args: [match.id] };
+  const results = await db.batch([
+    trackUpdate(db, row, step, at, guard),
+    db.prepare("INSERT INTO mp_turns (match_id, week, seat, decisions, status, auto, key, updated_at) SELECT ?, ?, ?, ?, 'confirmed', 'auto', NULL, ? WHERE EXISTS (SELECT 1 FROM mp_tracks WHERE match_id = ? AND seat = ? AND revision = ?) ON CONFLICT(match_id, week, seat) DO UPDATE SET decisions = excluded.decisions, status = 'confirmed', auto = 'auto', updated_at = excluded.updated_at").bind(match.id, row.week, row.seat, JSON.stringify(plan), at, match.id, row.seat, row.revision + 1),
+    db.prepare('UPDATE mp_matches SET updated_at = ?, week = MAX(week, ?) WHERE id = ?').bind(at, step.world.week, match.id),
+    db.prepare("INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) SELECT ?, ?, ?, 'turno', 'Turno automatico: il tempo del turno è scaduto.', NULL, ? WHERE EXISTS (SELECT 1 FROM mp_tracks WHERE match_id = ? AND seat = ? AND revision = ?)").bind(match.id, row.week, row.seat, at, match.id, row.seat, row.revision + 1),
+    ...eventsOf(h, db, row, step, at, row.week)
+  ]);
+  if (results[0]?.meta?.changes && step.end.state === 'reached') await finishWithWinner(h, db, match.id, at, { winner: row.seat, reason: 'obiettivo', detail: step.end.detail, week: step.end.week });
+  else if (results[0]?.meta?.changes) await stepAiTrack(h, db, match, at);
+}
+
 // ---------- settlement: deadlines, rounds, completion ----------
 export async function settleTracks(h, env, db, id, clock) {
   for (let guard = 0; guard < 20; guard++) {
@@ -190,6 +233,21 @@ export async function settleTracks(h, env, db, id, clock) {
     const running = SEATS.filter(seat => rows[seat]?.status === 'running');
     if (!running.length) return finishByComparison(h, db, id, at, rows);
     const overdue = match.deadline_at && Date.parse(at) >= Date.parse(match.deadline_at);
+    if (hasTurnClock(config)) {
+      const kinds = aiSeats(await h.playersOf(db, id)), late = running.filter(seat => kinds[seat] !== 'ai' && Date.parse(at) >= Date.parse(turnDeadlineOf(config, rows[seat])));
+      if (!late.length) { if (overdue) await refreshClock(h, db, match); return h.matchRow(db, id); }
+      const missed = seat => (worldOfRow(rows[seat]).parties[PLAYER].missed ?? 0) + 1, out = config.timeout === 'forfeit' ? late.filter(seat => missed(seat) >= MISSED_LIMIT) : [];
+      if (out.length === 2) {
+        // both have left: what they really played decides; if nobody ever closed a week the match is void
+        const own = (await db.prepare("SELECT COUNT(*) AS n FROM mp_turns WHERE match_id = ? AND status = 'confirmed' AND auto IS NULL").bind(id).first())?.n ?? 0;
+        return own ? finishByComparison(h, db, id, at, rows) : finishWithWinner(h, db, id, at, { winner: null, reason: 'annullata', detail: 'Nessuno dei due ha giocato: la partita è annullata.' });
+      }
+      if (out.length === 1) return finishWithWinner(h, db, id, at, { winner: other(out[0]), reason: 'forfait', detail: 'Due turni saltati di seguito.' });
+      for (const seat of late) await autoTurn(h, db, match, rows[seat], config, at);
+      await refreshClock(h, db, match);
+      const after = await h.matchRow(db, id); if (after?.status !== 'running') return after;
+      continue;
+    }
     if (config.pace === 'free') { if (overdue) return finishByComparison(h, db, id, at, rows); return match; }
     // live, by rounds: both tracks advance together
     const players = await h.playersOf(db, id);
@@ -282,6 +340,17 @@ export async function extension(h, db, match, seat, action, at) {
   } else if (action === 'accept' || action === 'decline') {
     if (!state || state.status !== 'pending' || state.seat === seat) h.fail(409, 'Nessuna richiesta di proroga da gestire.');
     if (action === 'accept') {
+      if (hasTurnClock(config)) {
+        // the extra day belongs to the week and to the player who asked for it: his clock moves, not the other one
+        const asked = await rowOf(db, match.id, state.seat), world = asked ? worldOfRow(asked) : null;
+        if (!asked || asked.status !== 'running') h.fail(409, 'Il percorso di chi ha chiesto la proroga è concluso.', { code: 'track-over' });
+        world.track.extra = { week: asked.week, hours: EXTENSION_HOURS };
+        const moved = await db.prepare("UPDATE mp_tracks SET state = ?, ext_used = 1, revision = revision + 1, updated_at = ? WHERE match_id = ? AND seat = ? AND revision = ? AND status = 'running'").bind(JSON.stringify(world), at, match.id, state.seat, asked.revision).run();
+        if (!moved?.meta?.changes) h.fail(409, 'La partita è cambiata: riprova.', { code: 'conflict' });
+        const closed = await h.commit(db, await h.matchRow(db, match.id), { at, set: { extension: null } }, [h.eventStmt(db, match.id, asked.week, null, 'turno', `Proroga di ${EXTENSION_HOURS} ore concessa.`, at)]);
+        if (closed === null) await db.prepare('UPDATE mp_matches SET extension = NULL WHERE id = ?').bind(match.id).run();
+        return refreshClock(h, db, match);
+      }
       const written = await h.commit(db, match, { at, set: { extension: null, deadline_at: plusH(match.deadline_at, EXTENSION_HOURS) } }, [h.eventStmt(db, match.id, match.week, null, 'turno', `Proroga di ${EXTENSION_HOURS} ore concessa.`, at)]);
       if (written === null) h.fail(409, 'La partita è cambiata: riprova.', { code: 'conflict' });
       await db.prepare('UPDATE mp_tracks SET ext_used = 1 WHERE match_id = ? AND seat = ?').bind(match.id, state.seat).run();
@@ -319,12 +388,12 @@ export function viewTrack(h, match, players, seat, rows, turns, now) {
   const players2 = [{ ...h.publicPlayer(mePlayer, true), seat: 'A' }, rivalPlayer ? { ...h.publicPlayer(rivalPlayer, true), seat: 'B' } : null].filter(Boolean);
   const finished = match.status === 'finished' || match.status === 'abandoned';
   return {
-    id: match.id, mode: match.mode, status: match.status, visibility: match.visibility, config, week: mine?.week ?? 1, revision: match.revision, serverTime: now, deadline: match.deadline_at,
+    id: match.id, mode: match.mode, status: match.status, visibility: match.visibility, config, week: mine?.week ?? 1, revision: match.revision, serverTime: now, deadline: hasTurnClock(config) ? turnDeadlineOf(config, mine) ?? turnDeadlineOf(config, rival) : match.deadline_at,
     extension: parse(match.extension) ? { ...parse(match.extension), seat: mirrorSeat(parse(match.extension).seat, seat) } : null, me: 'A', owner: match.owner_id === mePlayer?.user_id, players: players2,
     created: match.created_at, started: match.started_at, finished: match.finished_at, winner: mirrorSeat(match.winner_seat, seat), result: mirrorResult(parse(match.result), seat),
     game: view, options: match.status === 'running' && mine?.status === 'running' && world ? optionsFor(world, PLAYER) : null,
     turn: { week: mine?.week ?? 1, confirmed: Boolean(live && myTurn?.status === 'confirmed'), auto: myTurn?.auto ?? null, draft: myTurn ? parse(myTurn.decisions) : null, opponentConfirmed: Boolean(live && rivalTurn?.status === 'confirmed') },
-    race: { game: config.game, format: config.format, pace: config.pace, deadline: match.deadline_at, mine: progressOf(mine), rival: progressOf(rival), rivalPresent: rivalPlayer ? !isAbsent(rivalPlayer, now) : false, field: world ? { name: fieldName(world), ownerLabel: config.game === 'partito' ? 'partito simulato nel tuo percorso' : 'partito del campo' } : null, extensionUsed: Boolean(mine?.ext_used) },
+    race: { game: config.game, format: config.format, pace: config.pace, clock: config.clock ?? (live ? 'turn' : 'match'), deadline: hasTurnClock(config) ? turnDeadlineOf(config, mine) : match.deadline_at, rivalDeadline: hasTurnClock(config) ? turnDeadlineOf(config, rival) : null, mine: progressOf(mine), rival: progressOf(rival), rivalPresent: rivalPlayer ? !isAbsent(rivalPlayer, now) : false, field: world ? { name: fieldName(world), ownerLabel: config.game === 'partito' ? 'partito simulato nel tuo percorso' : 'partito del campo' } : null, extensionUsed: Boolean(mine?.ext_used) },
     seed: finished ? match.seed : undefined
   };
 }

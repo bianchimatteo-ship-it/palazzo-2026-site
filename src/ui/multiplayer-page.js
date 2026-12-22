@@ -1,6 +1,7 @@
 // MULTIPLAYER — the controller of the mode: one element, <politicando-multiplayer>, opened by the main menu and by the Carriera section. It talks to the Worker through core/mp-client.js, keeps the state (mp-state.js),
 // answers the controls and asks for the drawing; what one sees is in the other modules: the frame of the game (mp-shell.js), the pages of the match (mp-match.js), the social pages (mp-social.js) and the guided path
 // (mp-wizard.js, loaded when it is needed). The browser never computes a result, a share or a seat. Plans are private until the player closes the week.
+import { keepNames } from '../core/i18n.js?v=20261222-1';
 import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget, mpUser } from '../core/mp-client.js?v=20261222-1';
 import { esc, sectionHero } from './sections-kit.js?v=20261222-1';
 import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261222-1';
@@ -199,6 +200,7 @@ let holding = 0, waiting = false;
 const onHold = () => { holding = Date.now(); };
 const onRelease = () => { holding = 0; if (waiting) setTimeout(() => { if (waiting && !holding) draw(); }, 0); };
 function draw() {
+  keepNames('match', S.match ? [...(S.match.players ?? []), ...Object.values(S.match.game?.parties ?? {})].flatMap(p => [p.party, p.name, p.leader]) : []);
   if (holding && Date.now() - holding < 700) { if (!waiting) { waiting = true; setTimeout(() => { if (waiting) { holding = 0; draw(); } }, 720); } return; }
   waiting = false;
   syncAccount();
@@ -371,7 +373,7 @@ const ACTIONS = {
   mpExt: (d, t, m) => guarded('ext', async () => { adopt((await post(`/matches/${m.id}/extension`, { action: d.mpExt })).match); }),
   // the week
   mpConfirm: (d, t, m) => guarded('turn', async () => { clearTimeout(saveTimer); const r = await mpCall('POST', `/matches/${m.id}/turn/confirm`, { week: m.week, decisions: S.plan }, { key: `turn-${m.id}-${m.week}` }); S.plan = null; S.saved = ''; S.tab = 'turno'; adopt(r.match); S.notice = ''; }),
-  mpAdd: d => mutatePlan(p => { p.activities.push({ id: d.mpAdd }); }),
+  mpAdd: d => mutatePlan(p => { p.activities.push({ id: d.mpAdd, ...(d.target ? { target: d.target } : {}) }); }),
   mpDel: d => mutatePlan(p => { const i = p.activities.map(x => x.id).lastIndexOf(d.mpDel); if (i >= 0) p.activities.splice(i, 1); }),
   mpRespond: (d, t, m) => mutatePlan(p => { p.respond = d.mpRespond ? { eventId: m.options.event.id, responseId: d.mpRespond } : null; }),
   mpCourt: d => mutatePlan(p => { const i = p.court.indexOf(d.mpCourt); if (i >= 0) p.court.splice(i, 1); else if (p.court.length < 2) p.court.push(d.mpCourt); }),
@@ -406,6 +408,7 @@ function onInput(event) {
   if (S.view === 'setup' && S.draft && wizard && wizard.handleInput(event, wizardContext(event.currentTarget))) return;
   if (t.matches('[data-mp-focus]')) return mutatePlan(p => { p.focus = { ...(p.focus ?? { territory: '', theme: '' }), [t.dataset.mpFocus]: t.value }; if (!p.focus.territory) p.focus = null; });
   if (t.matches('[data-mp-contrast]')) return mutatePlan(p => { p.contrast = t.value ? { territory: t.value } : null; });
+  if (t.matches('[data-mp-aim]')) { S.aims[t.dataset.mpAim] = t.value; const picked = S.plan.activities.findLast(x => x.id === t.dataset.mpAim); return picked ? mutatePlan(() => { picked.target = t.value; }) : draw(); }
   if (t.matches('[data-mp-slate]')) return mutatePlan(p => { if (t.value === S.match.game.me.slate[t.dataset.mpSlate].id) delete p.slate[t.dataset.mpSlate]; else p.slate[t.dataset.mpSlate] = t.value; });
   if (t.matches('[data-mp-appoint]')) return mutatePlan(p => { p.appoint = t.value ? { role: t.dataset.mpAppoint, candidateId: t.value } : null; });
   if (t.matches('[data-mp-scrub]')) { scrubTo(t.closest('[data-mp-chart-box]'), Number(t.value)); return; }

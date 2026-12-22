@@ -12,7 +12,7 @@ const LIVE = ['lobby', 'ready', 'running'];
 const PRESENCE = { online: ['Online', 'good'], 'in-game': ['In partita', 'warn'], unavailable: ['Non disponibile', 'warn'], offline: ['Offline', 'neutral'] };
 const stamp = iso => new Date(iso).toLocaleString(localeOf(), { dateStyle: 'short', timeStyle: 'short' });
 const presencePill = (info, name) => { const p = info ?? { state: 'offline' }, [label, tone] = PRESENCE[p.state] ?? PRESENCE.offline; return `<small class="mp-presence tone-${tone}" data-mp-presence="${esc(name)}"><i aria-hidden="true"></i>${label}${p.state === 'offline' && p.lastSeen ? ` · visto ${esc(stamp(p.lastSeen))}` : ''}</small>`; };
-const termsLine = c => c.game ? `${v2.modeLine(c, S.rules)} · ${c.weeks} settimane` : `${scenarioLabel(c.scenario)} · ${c.weeks} settimane`;
+const termsLine = c => c.game ? `${v2.modeLine(c, S.rules)} · ${c.weeks} settimane${v2.turnClock(c) && c.asyncHours ? ` · ${v2.hoursLabel(c.asyncHours)} a turno` : ''}` : `${scenarioLabel(c.scenario)} · ${c.weeks} settimane`;
 const button = (kind, attrs, label) => `<button type="button" class="${kind}" ${attrs}>${label}</button>`;
 const friendsNow = () => S.friends ?? { friends: [], incoming: [], outgoing: [], challenges: { incoming: [], outgoing: [] }, presence: {} };
 

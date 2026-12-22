@@ -19,12 +19,13 @@ const pa = () => samplePlayer('Partito Anna');
 const pb = () => samplePlayer('Partito Bruno', { profile: 'comunicatore', lean: 0.3 });
 const cfgPartito = (extra = {}) => ({ game: 'partito', format: 'async', scenario: 'comunale', objective: 'primo-partito', weeks: 12, asyncHours: 72, ...extra });
 const cfgCorsa = (extra = {}) => ({ game: 'corsa', format: 'async', weeks: 12, asyncHours: 72, ...extra });
-async function open(h, config, { a = 'anna', b = 'bruno', ranked = false, setupA = pa(), setupB = pb() } = {}) {
+async function open(h, config, { a = 'anna', b = 'bruno', ranked = false, setupA = pa(), setupB = pb(), whole = false } = {}) {
   const c = await h.call(a, 'POST', '/api/mp/matches', { config, player: setupA, mode: 'human' });
   if (c.status !== 201) throw new Error(`create ${c.status} ${c.data?.error}`);
   const j = await h.call(b, 'POST', '/api/mp/join', { code: c.data.code, player: setupB });
   if (j.status !== 200) throw new Error(`join ${j.status} ${j.data?.error}`);
   if (ranked) h.db.sqlite.prepare("UPDATE mp_matches SET config = json_set(config, '$.rules', json('{\"rewards\":false,\"ranked\":true}')) WHERE id = ?").run(c.data.id);
+  if (whole) h.db.sqlite.prepare("UPDATE mp_matches SET config = json_remove(config, '$.clock') WHERE id = ?").run(c.data.id);   // a match created before the clock of the week: one deadline for all of it
   return c.data.id;
 }
 async function start(h, id, { a = 'anna', b = 'bruno' } = {}) {
@@ -100,7 +101,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
 // ---------- the end: deadline, comparison, specific reason ----------
 {
   const h = mk();
-  const id = await open(h, cfgPartito(), { ranked: true });
+  const id = await open(h, cfgPartito(), { whole: true, ranked: true });
   await start(h, id);
   for (let week = 1; week <= 3; week++) await confirm(h, 'anna', id, week);
   for (let week = 1; week <= 3; week++) await confirm(h, 'bruno', id, week, plan({ activities: [{ id: 'ascolto' }, { id: 'intervista' }] }));
@@ -124,7 +125,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
 // ---------- inactivity, cancelled, the weeks do not decide ----------
 {
   const h = mk();
-  const id = await open(h, cfgPartito({ asyncHours: 24 }));
+  const id = await open(h, cfgPartito({ asyncHours: 24 }), { whole: true });
   await start(h, id);
   for (let week = 1; week <= 4; week++) await confirm(h, 'anna', id, week);
   h.advanceHours(25);
@@ -133,11 +134,57 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   const text = h.db.sqlite.prepare("SELECT text FROM mp_events WHERE match_id = ? AND kind = 'fine'").get(id);
   is(/non ha giocato nessuna settimana/.test(text.text), 'la cronaca dice il motivo specifico');
   const h2 = mk();
-  const id2 = await open(h2, cfgPartito({ asyncHours: 24 }));
+  const id2 = await open(h2, cfgPartito({ asyncHours: 24 }), { whole: true });
   await start(h2, id2);
   h2.advanceHours(25);
   const none = await view(h2, 'anna', id2);
   is(none.status === 'abandoned' && none.result.winner.reason === 'annullata' && none.winner === null, 'se nessuno ha giocato la partita è annullata, senza vincitore');
+}
+
+// ---------- the clock of every week (the rule of today) ----------
+{
+  const h = mk();
+  const id = await open(h, cfgPartito({ asyncHours: 24 }), { ranked: true });
+  await start(h, id);
+  const config = JSON.parse(matchRow(h, id).config);
+  is(config.clock === 'turn' && config.asyncHours === 24, 'una partita nuova ha un tempo massimo per ogni settimana');
+  h.advanceHours(20); await confirm(h, 'anna', id, 1);
+  let a = await view(h, 'anna', id), b = await view(h, 'bruno', id);
+  is(Date.parse(a.deadline) - Date.parse(h.now()) === 24 * 3600000, 'chi chiude la settimana riparte con 24 ore piene');
+  is(Date.parse(b.deadline) - Date.parse(h.now()) === 4 * 3600000 && b.week === 1, 'l’altro ha ancora il suo tempo, non quello di chi è avanti');
+  is(matchRow(h, id).deadline_at === b.deadline, 'il server tiene la più vicina delle due scadenze');
+  const list = (await h.call('anna', 'GET', '/api/mp/matches')).data.matches.find(item => item.id === id);
+  is(list.deadline === a.deadline && list.week === 2, 'l’elenco mostra la mia settimana e il mio tempo');
+  h.advanceHours(5); b = await view(h, 'bruno', id);
+  is(b.status === 'running' && b.week === 2 && track(h, id, 'B').played === 1, 'tempo scaduto: la settimana si chiude da sola, una sola volta');
+  is(h.db.sqlite.prepare("SELECT auto FROM mp_turns WHERE match_id = ? AND week = 1 AND seat = 'B'").get(id).auto === 'auto', 'il turno risulta automatico');
+  is(b.game.me.missed === 1, 'chi ha saltato un turno lo sa prima di perdere la partita');
+  await confirm(h, 'bruno', id, 2); b = await view(h, 'bruno', id);
+  is(b.game.me.missed === 0, 'giocare azzera i turni saltati');
+  // the extra day belongs to the week and to the player who asked for it
+  a = await view(h, 'anna', id); const before = b.deadline;
+  await h.call('anna', 'POST', `/api/mp/matches/${id}/extension`, { action: 'request' });
+  is((await h.call('bruno', 'POST', `/api/mp/matches/${id}/extension`, { action: 'accept' })).status === 200, 'la proroga si concede');
+  is(Date.parse((await view(h, 'anna', id)).deadline) - Date.parse(a.deadline) === 24 * 3600000 && (await view(h, 'bruno', id)).deadline === before, 'la proroga sposta solo l’orologio di chi l’ha chiesta');
+  is((await h.call('anna', 'POST', `/api/mp/matches/${id}/extension`, { action: 'request' })).status === 409, 'una proroga a testa');
+  // two weeks missed in a row: the forfeit of the rules, not before
+  h.advanceHours(24.5); is((await view(h, 'anna', id)).status === 'running', 'un turno saltato non è forfait');
+  for (let i = 0; i < 2; i++) { const m = await view(h, 'anna', id); await confirm(h, 'anna', id, m.week); h.advanceHours(13); }
+  await confirm(h, 'anna', id, (await view(h, 'anna', id)).week);
+  const end = await view(h, 'anna', id);
+  is(end.status === 'finished' && end.result.winner.reason === 'forfait' && end.winner === 'A', 'due turni saltati di fila: forfait, vince chi gioca');
+  // nobody plays, then nobody plays any more
+  const h2 = mk(); const id2 = await open(h2, cfgPartito({ asyncHours: 24 })); await start(h2, id2);
+  h2.advanceHours(25); is((await view(h2, 'anna', id2)).status === 'running', 'dopo un turno saltato da entrambi si va avanti'); h2.advanceHours(25);
+  is((await view(h2, 'anna', id2)).status === 'abandoned', 'nessuno ha mai giocato: partita annullata');
+  const h3 = mk(); const id3 = await open(h3, cfgPartito({ asyncHours: 24 })); await start(h3, id3);
+  await confirm(h3, 'anna', id3, 1); await confirm(h3, 'bruno', id3, 1); h3.advanceHours(25); await view(h3, 'anna', id3); h3.advanceHours(25);
+  const both = await view(h3, 'anna', id3);
+  is(both.status === 'finished' && both.result.winner.reason === 'punti', 'se smettono entrambi decide il confronto di quanto hanno giocato');
+  // what the server refuses
+  const h4 = mk();
+  for (const bad of [{ asyncHours: 5 }, { asyncHours: 9999 }, { weeks: 24 }, { weeks: 'infinito' }]) is((await h4.call('anna', 'POST', '/api/mp/matches', { config: cfgPartito(bad), player: pa(), mode: 'human' })).status === 422, `configurazione rifiutata: ${JSON.stringify(bad)}`);
+  is((await h4.call('anna', 'POST', '/api/mp/matches', { config: cfgPartito({ format: 'live', liveSeconds: 7 }), player: pa(), mode: 'human' })).status === 422, 'un orologio live non previsto è rifiutato');
 }
 
 // ---------- the goal: the first to reach it wins at once ----------
@@ -220,7 +267,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   const req = await h.call('anna', 'POST', `/api/mp/matches/${id}/extension`, { action: 'request' });
   is(req.status === 200 && req.data.match.extension.status === 'pending', 'una richiesta di proroga resta in attesa');
   const acc = await h.call('bruno', 'POST', `/api/mp/matches/${id}/extension`, { action: 'accept' });
-  is(acc.status === 200 && Date.parse(acc.data.match.deadline) - Date.parse(h.now()) === 96 * 3600000, 'accettata: la scadenza si sposta di 24 ore');
+  is(acc.status === 200 && Date.parse((await view(h, 'anna', id)).deadline) - Date.parse(h.now()) === 96 * 3600000, 'accettata: il tempo di chi l’ha chiesta si allunga di 24 ore');
   const twice = await h.call('anna', 'POST', `/api/mp/matches/${id}/extension`, { action: 'request' });
   is(twice.status === 409 && twice.data.code === 'used', 'la proroga si usa una volta sola per giocatore');
   const stranger = await h.call('carla', 'GET', `/api/mp/matches/${id}`);
@@ -337,7 +384,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   for (let i = 0; i < 3; i++) {
     const a = ['anna', 'carla', 'elena'][i], b = ['bruno', 'dario', 'fabio'][i];
     for (let round = 0; round < SOCIAL.rating.pairMax + 1; round++) {
-      const id = await open(h, cfgPartito({ asyncHours: 24 }), { a, b, ranked: true, setupA: samplePlayer(`Partito ${a}`), setupB: samplePlayer(`Partito ${b}`, { profile: 'comunicatore' }) });
+      const id = await open(h, cfgPartito({ asyncHours: 24 }), { a, b, whole: true, ranked: true, setupA: samplePlayer(`Partito ${a}`), setupB: samplePlayer(`Partito ${b}`, { profile: 'comunicatore' }) });
       await start(h, id, { a, b });
       for (let week = 1; week <= 4; week++) { await confirm(h, a, id, week); await confirm(h, b, id, week, plan({ activities: [{ id: 'ascolto' }] })); }
       h.advanceHours(25);
@@ -371,7 +418,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
 // ---------- friendly matches and short matches do not count ----------
 {
   const h = mk();
-  const id = await open(h, cfgPartito({ asyncHours: 24 }), { ranked: false });
+  const id = await open(h, cfgPartito({ asyncHours: 24 }), { whole: true, ranked: false });
   await start(h, id);
   for (let week = 1; week <= 4; week++) { await confirm(h, 'anna', id, week); await confirm(h, 'bruno', id, week); }
   h.advanceHours(25);
@@ -379,7 +426,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   const log = h.db.sqlite.prepare('SELECT counted, reason FROM mp_rating_log WHERE match_id = ?').get(id);
   is(log.counted === 0 && log.reason === 'amichevole', 'una partita amichevole non conta per la classifica');
   const h2 = mk();
-  const id2 = await open(h2, cfgPartito({ asyncHours: 24 }), { ranked: true });
+  const id2 = await open(h2, cfgPartito({ asyncHours: 24 }), { whole: true, ranked: true });
   await start(h2, id2);
   await confirm(h2, 'anna', id2, 1); await confirm(h2, 'bruno', id2, 1, plan({ activities: [{ id: 'ascolto' }] }));
   h2.advanceHours(25);

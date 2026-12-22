@@ -76,7 +76,7 @@ export function band() {
   const m = S.view === 'match' ? S.match : null;
   if (!m) { const online = S.hub?.online ?? 0; return [`Multiplayer`, online > 1 ? `<span>${online} giocatori online ora</span>` : S.hub?.searching ? `<span>${S.hub.searching} in cerca di una partita</span>` : `<span>${linkNow()[0]}</span>`]; }
   const left = esc(m.config.game ? modeLine(m.config, S.rules) : S.rules.scenarios.find(x => x.id === m.config.scenario)?.label ?? 'Multiplayer');
-  return [left, over(m) ? '<span>Partita conclusa</span>' : m.deadline ? `<span>${m.config.format === 'live' ? 'Tempo del turno' : 'Scadenza'}</span> <b>${timer(m.deadline)}</b>` : `<span>${linkNow()[0]}</span>`];
+  return [left, over(m) ? '<span>Partita conclusa</span>' : m.deadline ? `<span>${m.config.format === 'live' ? 'Tempo del turno' : m.race?.clock === 'turn' ? m.race.mine?.status === 'running' ? 'Tempo per la settimana' : 'Turno dell’avversario' : 'Scadenza'}</span> <b>${timer(m.deadline)}</b>` : `<span>${linkNow()[0]}</span>`];
 }
 function topbar(ctx) {
   const brand = '<img class="topbar-brand" src="icons/logo-politicando-240.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="96px" width="96" height="96" alt="POLITICANDO 2026" decoding="async" />';
@@ -112,13 +112,16 @@ function back(root, where) {
 }
 // what the player has typed in the small forms (a code, a name to search) is not in the state: it survives the redraw of the same page
 const typed = root => [...root.querySelectorAll('form :is(input,textarea,select)[name]')].filter(el => el.type !== 'checkbox' && el.type !== 'radio' && el.value !== (el.tagName === 'SELECT' ? el.querySelector('option[selected]')?.value ?? el.options[0]?.value : el.defaultValue)).map(el => [el.closest('form').getAttributeNames().find(x => x.startsWith('data-mp-')), el.name, el.value]);
+const showActive = region => { for (const strip of region.querySelectorAll('.section-subnav')) { const on = strip.querySelector('.active,[aria-current="page"]'); if (!on || strip.scrollWidth <= strip.clientWidth) continue; const at = on.getBoundingClientRect(), box = strip.getBoundingClientRect(); if (at.left < box.left || at.right > box.right) strip.scrollLeft += at.left - box.left - (box.width - at.width) / 2; } };
+// the same when the phone is turned or the window changes width
+if (typeof window !== 'undefined') window.addEventListener('resize', () => { const host = document.querySelector('politicando-multiplayer'); if (host) requestAnimationFrame(() => showActive(host)); });
 const put = (region, html, attrs = '') => {
   if (region.__html === html) return false;
   const where = mark(region), scrolls = [...region.querySelectorAll(SCROLLERS)].map(el => [el.scrollTop, el.scrollLeft]), kept = region.__page === attrs ? typed(region) : [];
   region.innerHTML = html; region.__html = html; region.__page = attrs;
   region.querySelectorAll(SCROLLERS).forEach((el, i) => { const [y, x] = scrolls[i] ?? []; if (y) el.scrollTop = y; if (x) el.scrollLeft = x; });
   // on a phone the tabs scroll sideways: the one that is open is always in sight
-  for (const strip of region.querySelectorAll('.section-subnav')) { const on = strip.querySelector('.active,[aria-current="page"]'); if (!on || strip.scrollWidth <= strip.clientWidth) continue; const left = on.offsetLeft - strip.offsetLeft; if (left < strip.scrollLeft || left + on.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = left - (strip.clientWidth - on.offsetWidth) / 2; }
+  showActive(region);
   for (const [form, name, value] of kept) { const el = region.querySelector(`form[${form}] [name="${name}"]`); if (el) el.value = value; }
   back(region, where); return true;
 };

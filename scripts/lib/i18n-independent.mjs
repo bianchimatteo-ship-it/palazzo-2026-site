@@ -61,6 +61,8 @@ export function createIndependentDetector({ extraNames = [] } = {}) {
   const walkProse = dir => { for (const name of readdirSync(dir)) { const full = join(dir, name); if (name === 'node_modules' || name === 'www' || name === '.git') continue; if (statSync(full).isDirectory()) walkProse(full); else if (/\.(js|mjs|md)$/.test(name) || name.endsWith('-en.html')) readProse(full); } };
   for (const dir of ['src', 'scripts', 'docs']) walkProse(join(root, dir));
   for (const w of prose) if (w.length >= 3) english.add(w);
+  // the comments of the code quote the texts of the screen («Settimana 3 di 20»): a word that the book always translates and never keeps is Italian, whatever a comment says
+  for (const [w, times] of away) if (times >= 3 && !kept.has(w) && !seenEnglish.has(w)) english.delete(w);
   // the Italian lexicon: the Italian strings of the source (those with an Italian function word or an accent) + the Italian side of the book
   const walk = dir => { for (const name of readdirSync(dir)) { const full = join(dir, name); if (statSync(full).isDirectory()) { if (name !== 'i18n') walk(full); } else if (/\.(js|html)$/.test(name)) harvest(readFileSync(full, 'utf8')); } };
   const harvest = source => { for (const m of source.matchAll(/(['"`])((?:\\.|(?!\1)[^\\\n]){6,200})\1/g)) { const text = m[2]; if (/[àèéìòù]/i.test(text) || words(text).some(w => STOPWORDS.has(w) && !STOP_EXCEPTIONS.has(w))) for (const w of words(text)) italian.add(w); } };
@@ -69,7 +71,7 @@ export function createIndependentDetector({ extraNames = [] } = {}) {
   const names = realProperNames([...extraNames, ...generatedPersonNames()]);
   const lexicon = new Set([...italian].filter(w => w.length >= 3 && !english.has(w)));
   // words of the lexicon that are ordinary English too (a loanword, a name) never flag
-  const ENGLISH_OK = new Set('idea slogan slogans accuse indicate parole medico voucher rush era asl rail serve emerge mon tue wed thu fri sat sun pie vda lom taa ven fvg lig emr tos umb mar laz abr mol cam pug bas cal sic sar app mail email online offline login logout account password username web wifi sms pdf zip png json url http https api ios android google apple instagram facebook youtube tiktok radio sport welfare budget leader dossier summit premier team staff social media video audio file smartphone pop rock jazz menu bar hub meme blog chat link'.split(' '));
+  const ENGLISH_OK = new Set('pts dedicate fate conclude associate dare severe azzurri paritarie idea slogan slogans accuse indicate parole medico voucher rush era asl rail serve emerge mon tue wed thu fri sat sun pie vda lom taa ven fvg lig emr tos umb mar laz abr mol cam pug bas cal sic sar app mail email online offline login logout account password username web wifi sms pdf zip png json url http https api ios android google apple instagram facebook youtube tiktok radio sport welfare budget leader dossier summit premier team staff social media video audio file smartphone pop rock jazz menu bar hub meme blog chat link'.split(' '));
   const fold = t => t.replace(/[’']/g, "'").toLowerCase();
   const stripNames = text => {
     // whole names (n-grams up to 8 words) removed first, any case

@@ -30,7 +30,7 @@ try {
     const W = wizardDriver(evaluate);
     const page = view => click(`.mp-shell [data-mp-view="${view}"]`);
     const measure = async (name, focus) => { for (const w of widths) { await viewport(w, 900, w < 800); await pause(250); const o = await overflow(); ok(o <= 1, `${name}: scorrimento orizzontale a ${w} px (${o})`); const c = await clipped(); ok(c.length === 0, `${name}: contenuto tagliato a ${w} px (${c.join(', ')})`); if (focus) { await evaluate(`document.querySelector(${JSON.stringify(focus)})?.scrollIntoView({ block: 'start' }); window.scrollBy(0, -150); true`); await pause(300); } await shot(`${name}-${w}`); } await viewport(1280, 900, false); await pause(200); };
-    const NAMES = /Patto Civico|Nuova Alleanza Civica|Primavera Italiana|Orizzonte Democratico|Patto per il Territorio|Italia Concreta|Rete dei Comuni|Aurora Civica|Alleanza Verde Nord|Lista Civica Padana|Giulia|Marco|Ferri|Rossi|\bAI\b/g;
+    const NAMES = /seme-di-prova|Patto Civico|Nuova Alleanza Civica|Primavera Italiana|Orizzonte Democratico|Patto per il Territorio|Italia Concreta|Rete dei Comuni|Aurora Civica|Alleanza Verde Nord|Lista Civica Padana|Giulia|Marco|Ferri|Rossi|\bAI\b/g;
     const detector = createIndependentDetector();
     const english = async name => { await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('en')).then(() => true)`); await pause(800); const left = []; for (const t of new Set(await evaluate(COLLECT))) { const why = detector.reasonOf(t.replace(NAMES, 'Name')); if (why) left.push(`«${t}» ${why}`); } ok(left.length === 0, `${name} in inglese: nessun italiano residuo (${left.join(' | ')})`); await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('it')).then(() => true)`); await pause(500); };
     const player = (party, first, last, extra = {}) => ({ party, leader: { firstName: first, lastName: last, gender: 'donna', avatar: null }, profile: 'organizzatore', priorities: ['lavoro', 'sanita', 'ambiente'], staff: ['portavoce', 'tesoriere'], lean: 0, ...extra });
@@ -80,7 +80,7 @@ try {
     const joined = await call('marco', 'POST', '/join', { code, player: player({ name: 'Lista Civica Padana', abbr: 'LCP', color: '#8a3b2e' }, 'Marco', 'Rossi') });
     ok(joined.ok && joined.id, 'il secondo giocatore entra con il codice');
     await waitFor(() => text().then(t => /conferma le regole/.test(t)), 20000);
-    ok(/Partito contro partito/.test(await text()) && /scadenza/i.test(await text()), 'regole: gioco, formato e scadenza reale');
+    ok(/Partito contro partito/.test(await text()) && /settimane di gioco/i.test(await text()) && /tempo massimo per turno/i.test(await text()) && /durata reale massima/i.test(await text()), 'regole: gioco, settimane di gioco, tempo massimo per turno e durata reale massima');
     await click('[data-mp-start]'); await pause(1000); await call('marco', 'POST', `/matches/${joined.id}/confirm-start`, {});
     await waitFor(() => text().then(t => /Chiudi settimana/.test(t)), 25000).catch(async e => { console.error('PARTITA:', (await text()).slice(0, 700), JSON.stringify(errors).slice(0, 300)); throw e; });
     ok(await evaluate(`!!document.querySelector('.mp-race') && document.querySelectorAll('.mp-track').length === 2`), 'partita: pannello delle due carriere');

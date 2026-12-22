@@ -22,12 +22,15 @@ if (!part) {
 const stamp = (await (await import('node:fs/promises')).readFile(new URL('../index.html', import.meta.url), 'utf8')).match(/main\.js\?v=([^"']+)/)[1];
 const load = path => import(new URL(`../${path}?v=${stamp}`, import.meta.url).href);
 const M = await load('src/core/game-modes.js'); const { playerRoles } = await load('src/core/roles.js'); const { checkInvariants } = await load('src/core/invariants.js'); const { ACTIONS } = await load('src/core/regime-engine.js');
+const { renderHeadquarters } = await load('src/ui/game-mode.js');
 let n = 0; const ok = (value, message) => { assert.ok(value, message); n++; }; const eq = (a, b, message) => { assert.deepEqual(a, b, message); n++; };
 const start = (scenario, regimeRole, seed = `alt-${scenario}-${regimeRole}`) => startCareer({ seed, level: 'deputato', fast: true, draft: { gameMode: 'sandbox', modeFamily: 'alternativa', scenario, regimeRole, altParty: ['dirigente', 'parlamentare'].includes(regimeRole) ? 'party-registro-p1-2017-41-ir' : '' } });
 // what must hold in every week, whatever happened
 function coherent(state, where) {
   const form = M.formOf(state), mode = M.electoralModeOf(form), today = state.clock.currentDate;
   const open = [...state.game.elections, ...(state.game.rounds ?? [])].filter(item => item.status !== 'held');
+  // the first page is drawn in every state the career can be in
+  ok(renderHeadquarters(state, { identity: { kind: 'partito', name: '', logo: null }, expanded: {} }).includes('hqc'), `${where}: la Home si apre`);
   if (mode === 'libere') {
     ok(['politiche', 'europee', 'comunale', 'regionale'].every(type => state.game.elections.some(item => item.type === type)), `${where}: calendario ordinario completo`);
     const ahead = state.game.elections.filter(item => item.status === 'upcoming');

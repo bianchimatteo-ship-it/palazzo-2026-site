@@ -13,8 +13,8 @@ import {
 import { HttpError, SOCIAL, QUICK_MESSAGES, QUICK_REACTIONS, REPORT_REASONS, SOCIAL_SCHEMA, socialRoutes, sweepMultiplayer, afterMatchFinished, hubCounters, presenceFor, presenceForMany, namesOfMany, isBlocked, assertNotBlocked, settingsOf } from './worker-mp-social.js';
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel/duel-ai.js';
 import { DUEL_BASELINE } from './duel/baseline.generated.js';
-import { isAbsent as absentPlayer, TRACK_SCHEMA, abandon as abandonTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
-import { ASYNC_HOURS, CORSA_DURATIONS, FORMATS, GAMES, GHOST_LEVEL, OBJECTIVE_BY_SCENARIO, PARTITO, LIVE_LOBBY_MINUTES, LIVE_PRESENCE_SECONDS, LIVE_SECONDS, LIVE_WEEKS } from './duel/duel-rules.js';
+import { isAbsent as absentPlayer, TRACK_SCHEMA, abandon as abandonTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, myClock, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
+import { AREAS, ASYNC_HOURS, CORSA_DURATIONS, FORMATS, GAMES, GHOST_LEVEL, OBJECTIVE_BY_SCENARIO, PARTITO, LIVE_LOBBY_MINUTES, LIVE_PRESENCE_SECONDS, LIVE_SECONDS, LIVE_WEEKS } from './duel/duel-rules.js';
 import { AI_LEVELS, DEAL_TYPES, DURATIONS, EXTENSION_HOURS, MISSED_LIMIT, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_FREE, THEMES, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, DEAL_LIMITS } from './duel/duel-rules.js';
 
 export const MULTIPLAYER_SCHEMA = [
@@ -293,7 +293,7 @@ export function publicRules() {
   return {
     scenarios: Object.values(SCENARIOS).map(item => ({ id: item.id, label: item.label, detail: item.detail, unit: item.unit, seats: item.seats, threshold: item.threshold, bonus: item.bonus, territories: item.territories })),
     objectives: Object.values(OBJECTIVES), modes: Object.values(MODES), durations: DURATIONS, turnHours: TURN_HOURS, timeouts: Object.values(TIMEOUT_RULES), aiLevels: Object.values(AI_LEVELS),
-    profiles: Object.values(PROFILES), themes: THEMES, staff: Object.values(STAFF), staffFree: STAFF_FREE, reforms: REFORMS, dealTypes: Object.values(DEAL_TYPES), dealLimits: DEAL_LIMITS, weeklyAp: WEEKLY_AP, missedLimit: MISSED_LIMIT, extensionHours: EXTENSION_HOURS,
+    profiles: Object.values(PROFILES), themes: THEMES, areas: AREAS, staff: Object.values(STAFF), staffFree: STAFF_FREE, reforms: REFORMS, dealTypes: Object.values(DEAL_TYPES), dealLimits: DEAL_LIMITS, weeklyAp: WEEKLY_AP, missedLimit: MISSED_LIMIT, extensionHours: EXTENSION_HOURS,
     v2: { objectiveByScenario: OBJECTIVE_BY_SCENARIO, corsaObjective: 'governo', partitoObjective: PARTITO.objective, maxPriorities: 4, minPriorities: 3, positions: ['economia', 'welfare', 'ambiente', 'europa'], games: Object.values(GAMES), formats: Object.values(FORMATS), asyncHours: ASYNC_HOURS, liveSeconds: LIVE_SECONDS, liveWeeks: LIVE_WEEKS, corsaDurations: CORSA_DURATIONS, livePresenceSeconds: LIVE_PRESENCE_SECONDS, liveLobbyMinutes: LIVE_LOBBY_MINUTES, fieldLevel: GHOST_LEVEL, baseline: DUEL_BASELINE.parties.map(item => ({ id: item.id, name: item.name, abbr: item.abbr, color: item.color, lean: item.lean })) },
     social: { queueWaits: SOCIAL.queueWaits, heartbeatSeconds: SOCIAL.heartbeatSeconds, tournamentSizes: SOCIAL.tournament.sizes, readyExpireHours: SOCIAL.readyExpireHours, quick: QUICK_MESSAGES, reactions: QUICK_REACTIONS, reportReasons: REPORT_REASONS, rankedMinGames: SOCIAL.rating.rankedMinGames },
     activities: Object.values(CATALOG).map(item => ({ id: item.id, label: item.label, category: item.category })), rewards: { enabled: false, text: 'Le ricompense con video non danno vantaggi nelle sfide: sono disattivate in tutte le partite multiplayer.' }
@@ -347,7 +347,7 @@ async function friendsOverview(db, userId, at) {
     presenceForMany(db, userId, others, at),
     (async () => { const map = new Map(); for (let k = 0; k < matchIds.length; k += 90) { const part = matchIds.slice(k, k + 90); for (const row of (await db.prepare(`SELECT id, config FROM mp_matches WHERE id IN (${part.map(() => '?').join(',')})`).bind(...part).all()).results ?? []) map.set(row.id, parse(row.config) ?? {}); } return map; })()
   ]);
-  const summary = matchId => { const cfg = configs.get(matchId) ?? {}; return { scenario: cfg.scenario ?? null, objective: cfg.objective ?? null, weeks: cfg.weeks ?? null, mode: cfg.mode ?? null, ...(cfg.game ? { v: cfg.v, game: cfg.game, format: cfg.format, asyncHours: cfg.asyncHours ?? null, liveSeconds: cfg.liveSeconds ?? null, ...(cfg.place ? { place: cfg.place } : {}) } : {}) }; };   // the public summary of a challenge: the second version adds game and format (rules, never decisions)
+  const summary = matchId => { const cfg = configs.get(matchId) ?? {}; return { scenario: cfg.scenario ?? null, objective: cfg.objective ?? null, weeks: cfg.weeks ?? null, mode: cfg.mode ?? null, ...(cfg.game ? { v: cfg.v, game: cfg.game, format: cfg.format, asyncHours: cfg.asyncHours ?? null, clock: cfg.clock ?? null, liveSeconds: cfg.liveSeconds ?? null, ...(cfg.place ? { place: cfg.place } : {}) } : {}) }; };   // the public summary of a challenge: the second version adds game and format (rules, never decisions)
   const pending = new Set(chOut.map(r => r.to_user));
   return {
     friends: others.map((other, index) => ({ username: names.get(other), since: friendRows[index].since, challengePending: pending.has(other) })),
@@ -518,7 +518,7 @@ async function route(request, env, db, account, url, path, body, clock) {
     const rows = (await db.prepare('SELECT mp_matches.* FROM mp_matches JOIN mp_players ON mp_players.match_id = mp_matches.id WHERE mp_players.user_id = ? ORDER BY CASE WHEN mp_matches.status IN (\'running\', \'ready\', \'lobby\') THEN 0 ELSE 1 END, mp_matches.updated_at DESC LIMIT 60').bind(account.id).all()).results ?? [];
     const out = [];
     // a match that cannot be brought up to date is listed as it is written: it never takes the others off the list
-    for (const match of rows) { const settled = match.status === 'running' ? await settleWeeks(env, db, match.id, clock).catch(() => null) ?? match : match; out.push(matchSummary(settled, await playersOf(db, match.id), account.id)); }
+    for (const match of rows) { const settled = match.status === 'running' ? await settleWeeks(env, db, match.id, clock).catch(() => null) ?? match : match; const seats = await playersOf(db, match.id); out.push({ ...matchSummary(settled, seats, account.id), ...await myClock(db, settled, seatOf(seats, account.id)) }); }
     return ok({ matches: out });
   }
   if (path === '/api/mp/open' && method === 'GET') {
@@ -584,7 +584,7 @@ async function route(request, env, db, account, url, path, body, clock) {
     const host = players[0] ? publicPlayer(players[0], true) : null;
     const hostSetup = parse(players[0]?.setup);
     // in the race to Palazzo Chigi the joiner inherits the host's party: the public face of it is part of the summary; in Partito contro partito the joiner builds his own
-    return ok({ preview: { config: { v: config.v ?? null, game: config.game ?? null, format: config.format ?? null, scenario: config.scenario, objective: config.objective, mode: config.mode, weeks: config.weeks, asyncHours: config.asyncHours ?? null, liveSeconds: config.liveSeconds ?? null, turnHours: config.turnHours ?? null, timeout: config.timeout ?? null, reform: config.reform ?? null, place: config.place ?? null, rules: config.rules ?? null }, host: host ? { name: host.name, party: host.party, abbr: host.abbr, color: host.color, leader: host.leader, avatar: host.avatar, gender: host.gender, ref: host.ref, ...(config.game === 'corsa' ? { identity: { ...(hostSetup?.party?.baselineId ? { baselineId: hostSetup.party.baselineId } : {}), ...(hostSetup?.party?.catalogId ? { catalogId: hostSetup.party.catalogId } : {}) }, ...(hostSetup?.party?.logo ? { logo: hostSetup.party.logo } : {}) } : {}) } : null, inherits: config.game === 'corsa' } });
+    return ok({ preview: { config: { v: config.v ?? null, game: config.game ?? null, format: config.format ?? null, scenario: config.scenario, objective: config.objective, mode: config.mode, weeks: config.weeks, asyncHours: config.asyncHours ?? null, clock: config.clock ?? null, liveSeconds: config.liveSeconds ?? null, turnHours: config.turnHours ?? null, timeout: config.timeout ?? null, reform: config.reform ?? null, place: config.place ?? null, rules: config.rules ?? null }, host: host ? { name: host.name, party: host.party, abbr: host.abbr, color: host.color, leader: host.leader, avatar: host.avatar, gender: host.gender, ref: host.ref, ...(config.game === 'corsa' ? { identity: { ...(hostSetup?.party?.baselineId ? { baselineId: hostSetup.party.baselineId } : {}), ...(hostSetup?.party?.catalogId ? { catalogId: hostSetup.party.catalogId } : {}) }, ...(hostSetup?.party?.logo ? { logo: hostSetup.party.logo } : {}) } : {}) } : null, inherits: config.game === 'corsa' } });
   }
   // ----- joining
   if ((path === '/api/mp/join' || /^\/api\/mp\/matches\/[a-z0-9]+\/join$/.test(path)) && method === 'POST') {

@@ -1,6 +1,6 @@
 import { enginesReady, ensureEngines as loadEngines } from '../core/late-engines.js?v=20261222-1';
 import { watchSeason } from '../core/season.js?v=20261222-1';
-import { getLanguage, isEnglish, onLanguageChange, retranslate, setAutoTranslator, setLanguage, watchTree } from '../core/i18n.js?v=20261222-1';
+import { getLanguage, isEnglish, keepNames, onLanguageChange, retranslate, setAutoTranslator, setLanguage, watchTree } from '../core/i18n.js?v=20261222-1';
 import { pendingCelebration, pendingOutcome } from '../core/celebration.js?v=20261222-1';
 import { isAulaOpen } from './aula-state.js?v=20261222-1';
 import { fullDate, formatDate } from '../core/time.js?v=20261222-1';
@@ -631,6 +631,9 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   applySettings();
   watchSeason();   // seasonal theme from the real date (core/season.js), off by itself after 6 January 2027
   // The interface is written in Italian; in English it is translated as it is drawn (core/i18n.js). A change of language redraws the same screen with the same data.
+  // The parties the player has founded or named keep their name, whole, in every sentence.
+  let namedParties = null;
+  store.subscribe(state => { const list = state.dataset?.parties; if (!list || list === namedParties) return; namedParties = list; keepNames('career', list.filter(party => party.source === DATA_SOURCES.USER).map(party => party.officialName ?? party.name)); });
   // What the phrase book does not know is translated by the server (provider and key are there, never here), kept on the device and reused; the names of parties, people and places are protected.
   // one translator per target language (French, Spanish and Russian have no reviewed phrase book: only this service, on request; each has its own cache on the device)
   // The automatic translator (core/i18n-auto.js) is only needed outside Italian: its module is fetched when the language is not Italian, at start or when it changes.
