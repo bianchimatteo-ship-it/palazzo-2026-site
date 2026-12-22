@@ -1,5 +1,5 @@
 // The first minutes of a first installation, in Chrome against the local Worker (isolated stand-ins, nothing real), once in English and once in Italian:
-//   1. the language comes first (both languages on the screen, the logo, two buttons) — before any account screen or menu, and nothing is saved until the player chooses;
+//   1. the language comes first (the five languages on the screen, the logo, one button each) — before any account screen or menu, and nothing is saved until the player chooses;
 //   2. the account screen that already exists, entirely in the chosen language, with the existing registration (nothing of the authentication changes);
 //   3. the home, in that language, with no tour or pop-up in between;
 //   and the language is kept in politicando.settings.v1 (the Italian default too), survives a restart, and the Italiano/English selector on the home changes it later.
@@ -26,7 +26,7 @@ async function flow(language, { account }) {
     assert.ok(await has('.language-gate'), `${language}: la prima schermata è la scelta della lingua.`);
     const gate = await evaluate(`(() => { const gate = document.querySelector('.language-gate'); return { text: gate.innerText, buttons: [...gate.querySelectorAll('button')].map(button => button.dataset.languageChoice + ':' + button.innerText.replace(/\\s+/g, ' ').trim()), logoLoaded: (() => { const img = gate.querySelector('img'); return Boolean(img && img.complete && img.naturalWidth > 0); })(), others: document.querySelectorAll('[data-menu], [data-account-form], .menu-new').length }; })()`);
     for (const phrase of ['Scegli la lingua', 'Choose your language', 'Seleziona una lingua per continuare', 'Select a language to continue']) assert.ok(gate.text.includes(phrase), `${language}: la schermata dice «${phrase}».`);
-    assert.deepEqual(gate.buttons.map(item => item.replace(/\s+/g, ' ')), ['it:🇮🇹 Italiano', 'en:🇬🇧 English'], `${language}: all’avvio solo Italiano e English.`);
+    assert.deepEqual(gate.buttons.map(item => item.replace(/\s+/g, ' ')), ['it:🇮🇹 Italiano', 'en:🇬🇧 English', 'fr:🇫🇷 Français', 'es:🇪🇸 Español', 'ru:🇷🇺 Русский'], `${language}: all’avvio le cinque lingue.`);
     assert.ok(gate.logoLoaded, `${language}: il logo di POLITICANDO 2026 è caricato.`);
     assert.equal(gate.others, 0, `${language}: nessun menu né schermata di account prima della lingua.`);
     assert.equal(await stored(), null, `${language}: finché non sceglie nulla viene salvato.`);

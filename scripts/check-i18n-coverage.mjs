@@ -1,10 +1,13 @@
-// How far each language is from covering the game. Italian is the source; English has a phrase book of pairs [Italian, English]; French, Spanish and Russian are NOT enabled until their books cover the same
-// phrases (and the glossary of src/data/i18n/glossary.js is used). The check fails only for an ENABLED language with gaps: it never lets a language be switched on half done, and it prints the real coverage of the
-// others instead of pretending.
+// How far each language covers the game. Italian is the source; English has the complete phrase book; French, Spanish and Russian have the book of the interface (<lang>-ui-book.js) and the one of the ESSENTIAL SCREENS
+// (essential.js, essential-creator.js), and translate the rest on request: they are enabled only while the essential screens are covered whole — every row in the three languages, none empty, with the same numbers and
+// free parts, one form of address (tu / ты), no Russian text without Cyrillic — and the coverage of the whole game is printed as it is, never presented as complete.
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { AVAILABLE_LANGUAGES } from '../src/core/settings.js';
 import { GLOSSARY, GLOSSARY_LANGS } from '../src/data/i18n/glossary.js';
+import { ESSENTIAL, LANGS, pairsOf } from '../src/data/i18n/essential.js';
+import { CREATOR } from '../src/data/i18n/essential-creator.js';
+import { SETTINGS_SCHEMA } from '../src/core/settings.js';
 
 const dir = new URL('../src/data/i18n/', import.meta.url);
 const books = async prefix => { const pairs = new Map(); for (const file of readdirSync(dir).filter(name => name.startsWith(`${prefix}-ui-`))) { const module = await import(new URL(file, dir)); for (const row of module.PHRASES ?? []) pairs.set(row[0], row[1]); } return pairs; };
@@ -15,11 +18,26 @@ for (const lang of ['fr', 'es', 'ru']) {
   const own = await books(lang);
   const covered = [...english.keys()].filter(key => own.has(key)).length;
   const percent = Math.round(covered / english.size * 1000) / 10;
-  report.push(`${lang}: ${covered}/${english.size} (${percent}%)${AVAILABLE_LANGUAGES.includes(lang) ? ' — ABILITATA' : ' — non abilitata'}`);
-  if (AVAILABLE_LANGUAGES.includes(lang)) assert.equal(covered, english.size, `${lang} è abilitata ma copre solo ${percent}% delle frasi: non si abilita una lingua a metà`);
-  else if (covered < english.size) blocked.push(lang);
+  report.push(`${lang}: ${covered}/${english.size} (${percent}%)${AVAILABLE_LANGUAGES.includes(lang) ? ' — abilitata: schermate essenziali complete, il resto su richiesta' : ' — non abilitata'}`);
+  if (!AVAILABLE_LANGUAGES.includes(lang)) blocked.push(lang);
 }
+// the essential screens: whole, coherent, and with every word of the settings
+const rows = [...ESSENTIAL, ...CREATOR], count = (text, mark) => text.split(mark).length - 1;
+assert.deepEqual([...LANGS], ['it', 'fr', 'es', 'ru']);
+assert.equal(new Set(rows.map(row => row[0])).size, rows.length, 'Nessuna frase ripetuta nelle schermate essenziali');
+for (const row of rows) {
+  assert.ok(row.length === 4 && row.every(cell => String(cell).trim()), `Riga incompleta: ${row[0]}`);
+  for (const mark of ['#', '{}']) assert.ok(row.every(cell => count(cell, mark) === count(row[0], mark)), `Segnaposto diversi: ${row[0]}`);
+  assert.ok(!/(^|[\s’'-])(vous|votre|vos)(?=[\s,.!?]|$)/i.test(row[1]) || /de vous|que l’on/.test(row[1]), `Francese: si dà del tu — ${row[1]}`);
+  assert.ok(!/(^|\s)(usted|ustedes)(?=[\s,.!?]|$)/i.test(row[2]), `Spagnolo: si dà del tu — ${row[2]}`);
+  assert.ok(!/(^|\s)(ваш\p{L}*|вам|вами)(?=[\s,.!?:;]|$)/iu.test(row[3]), `Russo: si dà del tu — ${row[3]}`);
+}
+const written = new Set(rows.map(row => row[0].replace(/\d+/g, '#')));
+const settingTexts = Object.entries(SETTINGS_SCHEMA).filter(([key]) => key !== 'language').flatMap(([, spec]) => [spec.label, ...spec.options.map(option => option[1]), ...(typeof spec.hint === 'string' ? [spec.hint] : Object.values(spec.hint ?? {}))]);
+for (const [key, spec] of Object.entries(SETTINGS_SCHEMA)) if (key !== 'language') for (const [value] of spec.options) assert.ok(spec.hint?.[value], `Impostazione «${spec.label}»: manca che cosa cambia con «${value}»`);
+for (const lang of ['fr', 'es', 'ru']) { const own = new Set([...(await books(lang)).keys(), ...pairsOf(lang).map(pair => pair[0])].map(key => key.replace(/\d+/g, '#'))); const missing = settingTexts.filter(text => !own.has(text.replace(/\d+/g, '#')) && text.length < 230); assert.deepEqual(missing, [], `${lang}: testi delle Impostazioni senza traduzione controllata`); }
+report.push(`schermate essenziali: ${written.size} frasi in fr, es e ru`);
 // the glossary: every row has the five languages, none empty, no duplicated Italian term
 assert.ok(GLOSSARY.every(row => row.length === GLOSSARY_LANGS.length && row.every(cell => String(cell).trim())), 'Il glossario ha le cinque lingue per ogni termine');
 assert.equal(new Set(GLOSSARY.map(row => row[0])).size, GLOSSARY.length, 'Nessun termine italiano ripetuto nel glossario');
-console.log(`Copertura delle lingue — ${report.join(' · ')}. Glossario politico: ${GLOSSARY.length} termini in 5 lingue.${blocked.length ? ` Lingue ancora da completare (non abilitate): ${blocked.join(', ')}.` : ''}`);
+console.log(`Copertura delle lingue — ${report.join(' · ')}. Glossario politico: ${GLOSSARY.length} termini in 5 lingue.${blocked.length ? ` Lingue non abilitate: ${blocked.join(', ')}.` : ''}`);

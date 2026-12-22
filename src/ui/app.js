@@ -1,6 +1,6 @@
 import { enginesReady, ensureEngines as loadEngines } from '../core/late-engines.js?v=20261222-5';
 import { watchSeason } from '../core/season.js?v=20261222-5';
-import { getLanguage, isEnglish, keepNames, onLanguageChange, retranslate, setAutoTranslator, setLanguage, watchTree } from '../core/i18n.js?v=20261222-5';
+import { autoStatus, onMissing, missingTexts, getLanguage, isEnglish, keepNames, onLanguageChange, retranslate, setAutoTranslator, setLanguage, watchTree } from '../core/i18n.js?v=20261222-5';
 import { pendingCelebration, pendingOutcome } from '../core/celebration.js?v=20261222-5';
 import { isAulaOpen } from './aula-state.js?v=20261222-5';
 import { fullDate, formatDate } from '../core/time.js?v=20261222-5';
@@ -62,7 +62,7 @@ import { renderContactsPanel } from './lazy-views.js?v=20261222-5';
 import { renderRealLaws } from './lazy-views.js?v=20261222-5';
 import { realLawArea } from '../core/society-engine.js?v=20261222-5';
 import { canManageParliament } from '../core/parliament-engine.js?v=20261222-5';
-import { renderConfirmDialog, renderMainMenu, renderWeeklyReport, setPushSnapshot, settingsView, supportContact, TOUR_STEPS } from './menu.js?v=20261222-5';
+import { renderConfirmDialog, renderMainMenu, renderWeeklyReport, setPushSnapshot, setTranslationState, settingsView, supportContact, TOUR_STEPS } from './menu.js?v=20261222-5';
 import { setForceColorOverrides } from './political-colors.js?v=20261222-5';
 import { storage as localStorageApi } from '../core/storage.js?v=20261222-5';
 import { loadSettings, resetSettings, saveSetting } from '../core/settings.js?v=20261222-5';
@@ -686,8 +686,14 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     retranslate();
   }, error => { translatorsLoading = null; console.warn('Traduzione automatica non disponibile:', error); });
   if (getLanguage() !== 'it') installTranslators();
+  // What is still in Italian, and why, when the translator cannot answer (no network, limit of the day, service off): one notice, and the same sentence in Settings.
+  let gapUi = null; const readGap = () => gapUi?.gapNotice(getLanguage(), missingTexts(), autoStatus()?.code) ?? null;
+  const tellGap = () => import('../ui/lang-notice.js?v=20261222-5').then(module => { gapUi = module; module.showGapNotice(getLanguage(), readGap()); }, () => {});
+  setTranslationState(readGap);
+  let gapTimer = null; onMissing(() => { clearTimeout(gapTimer); gapTimer = setTimeout(tellGap, 4500); });
+  globalThis.addEventListener?.('online', () => { if (getLanguage() !== 'it') retranslate(); });
   watchTree(root);
-  onLanguageChange(() => { if (getLanguage() !== 'it') installTranslators(); watchTree(root); render(store.getState(), store.getLastSaved()); });
+  onLanguageChange(() => { gapUi?.showGapNotice(getLanguage(), null); if (getLanguage() !== 'it') installTranslators(); watchTree(root); render(store.getState(), store.getLastSaved()); });
   // JSON export. A browser downloads the file; the Android WebView (and Google Play Games on PC) cannot save a blob link, so there the file is offered to the system share sheet when it
   // can, and otherwise the text itself is shown to copy (it can be pasted into a file and imported back). The player is always told what happened: nothing fails silently.
   const showExportText = (text, name, reason) => {
@@ -949,7 +955,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   } catch { /* a scroll position is a convenience */ } };
   // the thank-you reward of the update looks at every redraw for a quiet moment (set below, where the platform is known)
   let welcomeHook = () => {};
-  const render = (state, lastSaved) => { const hSaved = snapshotHScroll(); settings = loadSettings(settingsScope()); setForceColorOverrides(new Map((state.world?.parties ?? []).filter(item => item.brandColor && /^#[\da-f]{6}$/i.test(item.color ?? '')).map(item => [item.id, item.color]))); syncBanner(); renderFrame(state, lastSaved); restoreHScroll(hSaved); paintLogoEditor(); restoreDetails(); restoreFoundForm(); paintMergePreview(); pointTutorialTarget(); markPlanned(); persistViewState(); scrollPending(); settleRadioVoice(); openPendingArticle(); welcomeHook(); };
+  const render = (state, lastSaved) => { if (getLanguage() !== 'it') keepNames('account', [account.user?.username, account.user?.email, account.user?.name, account.user?.displayName]); const hSaved = snapshotHScroll(); settings = loadSettings(settingsScope()); setForceColorOverrides(new Map((state.world?.parties ?? []).filter(item => item.brandColor && /^#[\da-f]{6}$/i.test(item.color ?? '')).map(item => [item.id, item.color]))); syncBanner(); renderFrame(state, lastSaved); restoreHScroll(hSaved); paintLogoEditor(); restoreDetails(); restoreFoundForm(); paintMergePreview(); pointTutorialTarget(); markPlanned(); persistViewState(); scrollPending(); settleRadioVoice(); openPendingArticle(); welcomeHook(); };
   // The six optional scenes of the weekly activities (core/activity-scenes.js, loaded on demand): «Partecipa» opens the animated scene, «Simula» plays it by the best choices with no stage; there is no third button (an activity not chosen is simply left alone).
   // Nothing starts by itself.
   const startActivityScene = async (activityId, quick) => {
@@ -987,6 +993,27 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const what = voice.voiceTarget(); if (what && ![...(root.querySelectorAll?.('[data-voice-target]') ?? [])].some(button => button.dataset.voiceTarget === what)) voice.stopVoice(); voice.syncVoiceDom(root);
   };
   const tutorialCard = state => renderTutorialCard(state, state.ui.activePage, { ...tutorialFacts(state), ui: { filters: views.filters, tabs: views.tabs, newsFilter: views.newsFilter, proof: tutorialProof } });
+  // A window of the menu drawn again (a setting changed, the account or the translator answered late) stays where the reader was: same place, same control in focus, same details open, and a jump to a group still under
+  // way ends where it was going. Another window, or another section of it, starts from its top.
+  const popupKey = body => `${menu.view}|${body.querySelector('h2')?.textContent ?? ''}|${[...body.querySelectorAll('[role="tab"][aria-selected="true"], [aria-current="page"]')].map(item => item.textContent.trim()).join('|')}`;
+  const holdPopup = () => {
+    const body = root.querySelector?.('.menu-popup-body'); if (!body) return null;
+    const focused = body.contains(globalThis.document?.activeElement) && globalThis.document.activeElement !== body ? globalThis.document.activeElement : null;
+    const data = focused ? Object.entries(focused.dataset).filter(([, value]) => value.length < 80).map(([name, value]) => `[data-${name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}="${globalThis.CSS?.escape ? CSS.escape(value) : value}"]`).join('') : '';
+    return { key: popupShown, top: body.scrollTop, focus: data ? focused.tagName.toLowerCase() + data : null, open: [...body.querySelectorAll('details')].map(item => item.open) };
+  };
+  const settlePopup = held => {
+    const body = root.querySelector?.('.menu-popup-body'); popupShown = body ? popupKey(body) : '';   // (read before the page is put in another language)
+    if (!body || !held || popupShown !== held.key) return;
+    const details = [...body.querySelectorAll('details')]; if (details.length === held.open.length) details.forEach((item, at) => { item.open = held.open[at]; });
+    body.scrollTop = held.top;
+    const group = settingsJumping && settingsJumping.until > Date.now() ? [...body.querySelectorAll('[data-settings-group]')].find(item => item.dataset.settingsGroup === settingsJumping.id) : null;
+    if (group) { group.tabIndex = -1; group.scrollIntoView({ block: 'start' }); group.focus({ preventScroll: true }); return; }
+    if (pendingConfirm) return;
+    let target = null; try { target = held.focus ? body.querySelector(held.focus) : null; } catch { /* a value the selector cannot say */ }
+    target?.focus?.({ preventScroll: true });
+  };
+  let settingsJumping = null, popupShown = '';
   const renderFrame = (state, lastSaved) => {
     chartTips?.hideChartTip();
     // The Multiplayer draws the whole frame of the game by itself (ui/mp-shell.js: the same sidebar, bars and containers, with its own destinations), from the menu as well as from the career: here there are only its
@@ -1004,6 +1031,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (!state.night && nightMotionLoaded) nightMotionLoaded.resetNightMotion();
     if (menu.open && !wizard) {
       if (menu.view === 'home') askMpNews();
+      const held = holdPopup();
       root.innerHTML = `<div class="app-shell menu-shell">${saveAlert()}${dataNotice()}${renderMainMenu(menu, menuContext())}${renderConfirmDialog(pendingConfirm)}${toastHtml(state)}</div>`;
       if (pendingConfirm) root.querySelector?.('[data-confirm="cancel"]')?.focus?.();
     else root.querySelector?.('[data-reward-notice-dismiss]')?.focus?.({ preventScroll: true });
@@ -1011,6 +1039,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       // The steps and views open as a dialog over the homepage: nothing to scroll to; the dialog takes the focus.
       if (menu.reveal) menu.reveal = false;
       root.querySelector?.('.menu-popup-body')?.focus?.({ preventScroll: true });
+      settlePopup(held);
       return;
     }
     // The creator of a new career is a screen of its own: the career in progress (menu, topbar, pages) is not drawn behind it, so it can never be taken for the career being opened.
@@ -1646,6 +1675,13 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       const target = root.querySelector?.(`#${guideJump}`);
       const fold = target?.querySelector?.('[data-guide-fold]'); if (fold) fold.open = true;
       target?.scrollIntoView?.({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+      return;
+    }
+    const settingsJump = event.target.closest('[data-settings-jump]');
+    if (settingsJump) {
+      const group = [...(settingsJump.closest('.menu-popup-body, .settings-panel') ?? root).querySelectorAll('[data-settings-group]')].find(item => item.dataset.settingsGroup === settingsJump.dataset.settingsJump);
+      const still = settings.interfaceMotion !== 'full' || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      if (group) { settingsJumping = { id: group.dataset.settingsGroup, until: Date.now() + 1200 }; group.tabIndex = -1; group.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); group.focus({ preventScroll: true }); }
       return;
     }
     let menuTarget =event.target.closest('[data-menu],[data-menu-close],[data-menu-action],[data-slot-load],[data-slot-delete],[data-slot-export],[data-version-restore],[data-version-export],[data-setting-key],[data-report-close],[data-account-action],[data-cloud-load],[data-cloud-delete],[data-conflict],[data-history-open],[data-history-restore]');

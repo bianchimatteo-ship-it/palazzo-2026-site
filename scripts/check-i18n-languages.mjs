@@ -78,10 +78,24 @@ try {
   assert.deepEqual(SETTINGS_SCHEMA.language.options.map(item => item[0]), ['it', 'en', 'fr', 'es', 'ru'], 'Le impostazioni offrono le cinque lingue.');
   const stub = lang => ({ lookup: text => text === 'Il governo è caduto' ? `${lang}: governo` : undefined, request() { stub.asked = (stub.asked ?? 0) + 1; }, status: () => ({ configured: true, reason: null, needs: [] }) });
   for (const lang of ['en', 'fr', 'es', 'ru']) i18n.setAutoTranslator(stub(lang), lang);
-  // fr / es / ru are announced («In arrivo»): the player cannot switch to them (the translators and phrase books stay in the code for a future opening)
-  for (const lang of ['fr', 'es', 'ru']) { await i18n.setLanguage(lang); assert.equal(i18n.getLanguage(), 'it', `${lang}: non ancora disponibile.`); }
+  // every language is real: its own phrase book first, then the translator of that language, Italian when neither knows
+  const seen = { en: 'New game', fr: 'Nouvelle partie', es: 'Nueva partida', ru: 'Новая игра' }, dates = { fr: '1er avril 2027', es: '1 de abril de 2027', ru: '1 апреля 2027' };
+  for (const lang of ['fr', 'es', 'ru']) {
+    await i18n.setLanguage(lang); assert.equal(i18n.getLanguage(), lang); stub.asked = 0;
+    assert.equal(i18n.translateText('Nuova partita'), seen[lang], `${lang}: dal dizionario.`); assert.equal(stub.asked, 0, 'Ciò che è nel dizionario non si chiede.');
+    assert.equal(i18n.translateText('1 aprile 2027'), dates[lang], `${lang}: la data nella sua forma.`);
+    assert.equal(i18n.translateText('Il governo è caduto'), `${lang}: governo`, `${lang}: dalla cache del traduttore.`);
+    assert.equal(i18n.translateText('La valle resta senza strada per tre mesi.'), 'La valle resta senza strada per tre mesi.', 'Senza risposta resta l’italiano, intero.'); assert.equal(stub.asked, 1, 'E si chiede una volta.');
+    i18n.translateText('La valle resta senza strada per tre mesi. Nuova partita'); assert.ok(i18n.translateText('La valle resta senza strada per tre mesi. Nuova partita').endsWith(seen[lang]), 'Frase per frase: mai mezza frase in una lingua e mezza in un’altra.');
+    i18n.keepNames('prova', ['Lista Civica Padana']); assert.match(i18n.translateText('Lista Civica Padana'), /^Lista Civica Padana$/, 'Un nome scritto dal giocatore non si traduce.'); i18n.keepNames('prova', []);
+  }
+  assert.equal(await i18n.setLanguage('fr').then(() => i18n.translateText('Popolarità: 1.250.000')).then(text => /1\u202f250\u202f000/.test(text)), true, 'I numeri seguono la lingua.');
+  // what the screen says when something stays Italian: only with a reason, in the language in use, never while it is simply being translated
+  const { gapNotice } = await import(`../src/ui/lang-notice.js?v=${build}`);
+  assert.equal(gapNotice('fr', 0, 'offline'), null); assert.equal(gapNotice('fr', 3, null), null); assert.equal(gapNotice('it', 3, 'offline'), null);
+  for (const lang of ['en', 'fr', 'es', 'ru']) for (const code of ['offline', 'quota', 'service']) assert.ok(gapNotice(lang, 2, code).text.length > 40, `${lang}/${code}`);
   await i18n.setLanguage('en'); assert.equal(i18n.getLanguage(), 'en');
   await i18n.setLanguage('it'); assert.equal(i18n.translateText('Il governo è caduto'), 'Il governo è caduto', 'Tornando all’italiano il testo è quello originale.');
   await i18n.setLanguage('xx'); assert.equal(i18n.getLanguage(), 'it', 'Una lingua sconosciuta non si imposta.');
 }
-console.log('Cinque lingue: Worker con lingue di arrivo en/fr/es/ru (codici DeepL, cache per lingua e glossario, limiti invariati, nessun dato personale), cache per lingua sul dispositivo e passaggio tra le lingue con ripiego in italiano.');
+console.log('Cinque lingue: Worker con lingue di arrivo en/fr/es/ru (codici DeepL, cache per lingua e glossario, limiti invariati, nessun dato personale), cache per lingua sul dispositivo e dizionario per lingua con date e numeri locali, avviso quando un testo resta in italiano.');

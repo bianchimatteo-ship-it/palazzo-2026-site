@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { withBrowser, createCareerInPage, openCareer, chromeAvailable } from './lib/browser.mjs';
 
 if (!chromeAvailable) { console.log('Modalità di gioco nel browser saltata: Chrome non trovato (imposta CHROME_PATH per eseguirla).'); process.exit(0); }
+const LOCKED = new Set(['alt:monarchia-assoluta', 'alt:crisi-di-regime']);   // the two modes of the Pass: their sheet explains how to unlock them and has no button to begin (check-mode-access.mjs)
 const checks = [];
 for (const language of ['it', 'en']) {
   await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, errors, version }) => {
@@ -28,7 +29,7 @@ for (const language of ['it', 'en']) {
     for (const id of ['realistica', 'sandbox', 'alt:monarchia-costituzionale', 'alt:monarchia-assoluta', 'alt:dittatura', 'alt:regime-autoritario', 'alt:crisi-di-regime']) {
       await evaluate(`document.querySelector('[data-wizard-mode="${id}"]').click(); true`); await pause(80);
       const dossier = await evaluate(`(() => { const d = document.querySelector('[data-dossier]'); return d ? { id: d.dataset.dossier, blocks: d.querySelectorAll('.dossier-block').length, not: d.querySelectorAll('.dossier-block.is-not li').length, begin: Boolean(d.querySelector('[data-wizard-begin]')), selected: document.querySelector('.wizard-mode-card.selected')?.dataset.wizardMode, wizardOpen: Boolean(document.querySelector('.career-wizard [name=firstName]')) } : null; })()`);
-      assert.deepEqual(dossier, { id, blocks: 7, not: dossier?.not, begin: true, selected: id, wizardOpen: false }, `Scheda di ${id}`); assert.ok(dossier.not >= 1, `${id}: dice che cosa NON è disponibile`);
+      assert.deepEqual(dossier, { id, blocks: 7, not: dossier?.not, begin: !LOCKED.has(id), selected: id, wizardOpen: false }, `Scheda di ${id}`); assert.ok(dossier.not >= 1, `${id}: dice che cosa NON è disponibile`);
     }
     // 2. choosing Sandbox opens the SIX steps as they are
     await evaluate(`document.querySelector('[data-wizard-mode="sandbox"]').click(); document.querySelector('[data-wizard-begin]')?.click(); true`);

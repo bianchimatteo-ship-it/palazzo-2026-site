@@ -271,7 +271,7 @@ export const setPushSnapshot = provider => { pushSnapshotOf = typeof provider ==
 const PUSH_INTRO = 'Le notifiche push arrivano sul telefono anche quando il gioco è chiuso, solo per ciò che riguarda te: richieste di amicizia, sfide, turni e risultati delle partite Multiplayer. Non sono promozioni e le puoi spegnere in qualsiasi momento.';
 export function pushSettings(push = pushSnapshotOf()) {
   const head = `<section class="settings-group" data-settings-group="Notifiche push"><h3>${glyph('alert', 16)} Notifiche push sul telefono</h3>`;
-  const intro = `<p class="parliament-note">${esc(PUSH_INTRO)}</p><p class="parliament-note">I «messaggi nel gioco» del gruppo Notifiche qui sopra sono un’altra cosa: compaiono solo mentre giochi e non usano il telefono.</p>`;
+  const intro = `<p class="parliament-note">${esc(PUSH_INTRO)}</p><p class="parliament-note">I «messaggi nel gioco» del gruppo Messaggi e popup qui sopra sono un’altra cosa: compaiono solo mentre giochi e non usano il telefono.</p>`;
   if (!push || !push.supported) return `${head}${intro}<p class="setting-hint" role="status" data-push-state="unsupported">Le notifiche push sono disponibili nell’app installata su Android e iPhone. Sul sito vedi soltanto i messaggi nel gioco.</p></section>`;
   const message = push.message ? `<p class="setting-hint" role="status" data-push-message>${esc(push.message)}</p>` : '';
   const busy = push.busy ? ' disabled aria-busy="true"' : '';
@@ -283,12 +283,47 @@ export function pushSettings(push = pushSnapshotOf()) {
   return `${head}${intro}<p class="setting-hint" role="status" data-push-state="on">Accese su questo telefono. Scegli quali vuoi ricevere:</p>${push.devices > 1 ? `<p class="setting-hint">${push.devices} dispositivi collegati al tuo account.</p>` : ''}<div class="push-categories">${rows}</div>
     <div class="setting-actions"><button class="secondary-button" data-push-action="test"${busy}>Invia una notifica di prova</button><button class="secondary-button danger" data-push-action="disable"${busy}>Disattiva su questo telefono</button></div>${message}</section>`;
 }
+// The settings, by what they change. Every control says what it is set to now, in a sentence, and what that means; the keys and the values are the ones of core/settings.js (nothing a player chose is moved or lost).
+const SETTINGS_GROUPS = [
+  { id: 'Lingua', icon: 'globe', keys: ['language'], intro: 'La lingua di menu, pagine e scene. Partite, nomi e numeri non cambiano.' },
+  { id: 'Accessibilità e movimento', icon: 'user', keys: ['textSize', 'contrast', 'density', 'interfaceMotion', 'xmasSnow'], intro: 'Quanto è grande, chiaro e mosso ciò che leggi.' },
+  { id: 'Scene', icon: 'mic', keys: ['sceneMotion', 'electionNight'], intro: 'I momenti con luoghi e personaggi. Le scelte e gli effetti sono gli stessi con ogni opzione.' },
+  { id: 'Audio e vibrazione', icon: 'megaphone', keys: ['sound', 'volume', 'haptics'] },
+  { id: 'Notifiche', title: 'Messaggi e popup', icon: 'alert', keys: ['toasts', 'toastLength', 'weeklyReport', 'newsPopup'], intro: 'Messaggi che compaiono dentro il gioco mentre giochi. Le notifiche push del telefono si regolano più sotto.' },
+  { id: 'Notifiche push' },
+  { id: 'Simulazione', title: 'Velocità della simulazione', icon: 'clock', keys: ['weeksPerTurn', 'advanceMode', 'staffVotes'], intro: 'Quanto tempo passa a ogni turno e chi decide quando non ti fermi.' },
+  { id: 'Dati', title: 'Salvataggi e dati', icon: 'book', keys: ['autosave'] }
+];
+const optionLabel = (key, value) => SETTINGS_SCHEMA[key].options.find(([option]) => option === value)?.[1] ?? '';
+function settingRow(key, settings, account) {
+  const spec = SETTINGS_SCHEMA[key], value = settings[key], silent = key === 'volume' && settings.sound === 'off', idle = key === 'toastLength' && settings.toasts === 'off';
+  const hint = silent ? 'Gli effetti sonori sono spenti: il volume vale quando li riaccendi.' : idle ? 'I messaggi sono nascosti: la durata vale quando li mostri di nuovo.' : spec.hint?.[value] ?? '';
+  const scope = spec.scoped ? account?.user ? ` Vale per l’account «${esc(account.user.username)}».` : ' Vale per questo browser.' : '';
+  const control = key === 'language' ? langCards(currentLanguage(settings)) : `<div class="segmented" role="group" aria-label="${esc(spec.label)}">${spec.options.map(([option, label]) => `<button data-setting-key="${key}" data-setting-value="${esc(option)}" class="${value === option ? 'active' : ''}" aria-pressed="${value === option}">${esc(label)}</button>`).join('')}</div>`;
+  const state = key === 'language' ? languageState(settings) : `<small class="setting-hint" role="status" data-setting-state="${key}"><b>${esc(optionLabel(key, value))}.</b> ${esc(hint)}${scope}</small>`;
+  return `<div class="setting-row has-hint" data-setting-row="${key}"><span>${esc(spec.label)}</span>${control}${state}</div>`;
+}
+// What the language in use covers, and — when something is still in Italian — why (core/i18n.js; the reasons come from the translation service)
+const LANGUAGE_NOTE = {
+  it: 'La lingua originale del gioco, completa.', en: 'Completa: menu, pagine, notizie e scene.',
+  partial: 'Menu e pagine principali sono tradotti e controllati. I testi più lunghi si traducono quando li apri e restano su questo dispositivo.'
+};
+let translationState = () => null;
+export const setTranslationState = provider => { translationState = typeof provider === 'function' ? provider : () => null; };
+function languageState(settings) {
+  const id = currentLanguage(settings), partial = id !== 'it' && id !== 'en', state = partial ? translationState() : null;
+  return `<small class="setting-hint" role="status" data-setting-state="language"><b>${LANGS.find(([lang]) => lang === id)?.[2]}.</b> ${esc(partial ? LANGUAGE_NOTE.partial : LANGUAGE_NOTE[id])}</small>${state?.text ? `<small class="setting-hint setting-warn" role="status" data-language-gap="${esc(state.id)}">${glyph('alert', 14)} <span>${esc(state.text)}</span></small>` : ''}`;
+}
 export function settingsView(settings, { error = '', account = null, adsPrivacy = false, season = activeSeason() } = {}) {
-  const groups = [['Audio', ['sound', 'volume', 'haptics'], 'megaphone'], ['Interfaccia', ['language', 'interfaceMotion', 'xmasSnow', 'density', 'textSize', 'contrast'], 'globe'], ['Animazioni delle scene', ['sceneMotion'], 'play'], ['Notifiche', ['toasts', 'toastLength', 'weeklyReport', 'newsPopup'], 'alert'], ['Partita', ['autosave', 'weeksPerTurn', 'advanceMode', 'staffVotes'], 'clock']];
+  const shown = key => (key !== 'xmasSnow' || season) && (key !== 'haptics' || typeof globalThis.navigator?.vibrate === 'function');
+  const data = `<div class="setting-actions"><button class="secondary-button" data-menu-action="export">Esporta la partita in corso</button><button class="secondary-button" data-menu-action="export-archive">Esporta l’archivio completo (.zip)</button><label class="secondary-button menu-import-inline"><input type="file" accept="application/json,.json,application/zip,.zip" data-menu-import />Importa una partita o un archivio</label></div>
+    <details class="settings-more" data-settings-more><summary>Strumenti di assistenza</summary><p class="parliament-note">Il registro diagnostico descrive gli ultimi errori del gioco: copialo se l’assistenza te lo chiede.</p><div class="setting-actions"><button class="secondary-button" data-menu-action="diag-copy">Copia il registro diagnostico</button><button class="secondary-button" data-menu-action="diag-clear">Svuota il registro diagnostico</button></div></details>
+    <div class="setting-actions"><button class="secondary-button" data-menu-action="reset-settings">Ripristina le impostazioni</button></div><p class="parliament-note">Riporta ogni scelta di questa pagina al valore iniziale. Partite, archivio dell’amministratore e loghi personali non vengono toccati.</p>`;
+  const group = item => item.id === 'Notifiche push' ? pushSettings() : `<section class="settings-group" data-settings-group="${esc(item.id)}"><h3>${glyph(item.icon, 16)} ${esc(item.title ?? item.id)}</h3>${item.intro ? `<p class="parliament-note">${esc(item.intro)}</p>` : ''}${item.keys.filter(shown).map(key => settingRow(key, settings, account)).join('')}${item.id === 'Dati' ? data : ''}</section>`;
+  const jumps = [...SETTINGS_GROUPS.map(item => [item.id, item.id === 'Notifiche push' ? 'Notifiche del telefono' : item.title ?? item.id])];
   return `<h2>Impostazioni</h2><p class="section-subtitle">Valgono per tutte le partite in questo browser e si applicano subito; il popup delle notizie settimanali segue l’account con cui hai effettuato l’accesso.</p>
-    ${groups.map(([title, keys, icon]) => `<section class="settings-group" data-settings-group="${esc(title)}"><h3>${glyph(icon, 16)} ${esc(title)}</h3>${title === 'Notifiche' ? '<p class="parliament-note">Messaggi che compaiono dentro il gioco mentre giochi. Le notifiche push del telefono si regolano più sotto.</p>' : ''}${keys.filter(key => (key !== 'xmasSnow' || season) && (key !== 'haptics' || typeof globalThis.navigator?.vibrate === 'function')).map(key => { const spec = SETTINGS_SCHEMA[key]; const hint = spec.hint ? `<small class="setting-hint" role="status" data-setting-state="${key}"><b>${esc(spec.options.find(([v]) => v === settings[key])?.[1] ?? '')}.</b> ${esc(spec.hint[settings[key]] ?? '')}${spec.scoped ? ` ${account?.user ? `Vale per l’account «${esc(account.user.username)}».` : 'Vale per questo browser.'}` : ''}</small>` : ''; return `<div class="setting-row ${spec.hint ? 'has-hint' : ''}" data-setting-row="${key}"><span>${esc(spec.label)}</span>${key === 'language' ? langCards(currentLanguage(settings)) : `<div class="segmented" role="group" aria-label="${esc(spec.label)}">${spec.options.map(([value, label]) => `<button data-setting-key="${key}" data-setting-value="${esc(value)}" class="${settings[key] === value ? 'active' : ''}" aria-pressed="${settings[key] === value}"${key === 'language' ? ` lang="${esc(value)}" data-no-translate` : ''}>${esc(label)}</button>`).join('')}</div>`}${hint}</div>`; }).join('')}</section>`).join('')}
-    ${pushSettings()}
-    <section class="settings-group" data-settings-group="Dati"><h3>${glyph('book', 16)} Dati di gioco</h3><div class="setting-actions"><button class="secondary-button" data-menu-action="export">Esporta la partita in corso</button><button class="secondary-button" data-menu-action="export-archive">Esporta l’archivio completo (.zip)</button><button class="secondary-button" data-menu-action="diag-copy">Copia il registro diagnostico</button><button class="secondary-button" data-menu-action="diag-clear">Svuota il registro diagnostico</button><label class="secondary-button menu-import-inline"><input type="file" accept="application/json,.json,application/zip,.zip" data-menu-import />Importa una partita o un archivio</label><button class="secondary-button" data-menu-action="reset-settings">Ripristina le impostazioni</button></div><p class="parliament-note">L’archivio dell’amministratore e i loghi personali restano separati e non vengono toccati.</p></section>
+    <nav class="settings-index" aria-label="Sezioni delle impostazioni">${jumps.map(([id, label]) => `<button type="button" data-settings-jump="${esc(id)}">${esc(label)}</button>`).join('')}</nav>
+    ${SETTINGS_GROUPS.map(group).join('')}
     ${adsPrivacy ? `<section class="settings-group" data-settings-group="Pubblicità"><h3>${glyph('shield', 16)} Pubblicità e privacy</h3><p class="parliament-note">Puoi rivedere o cambiare la scelta sui consensi per gli annunci in qualsiasi momento. Non inviamo posizione, data di nascita, genere né dati delle tue partite.</p><div class="setting-actions"><button class="secondary-button" data-menu-action="ads-privacy">Opzioni privacy della pubblicità</button></div></section>` : ''}
     <section class="settings-group" data-settings-group="Supporto"><h3>${glyph('users', 16)} Supporto</h3>${supportContact()}</section>
     <section class="settings-group settings-danger" data-settings-group="Pericolo"><h3>${glyph('alert', 16)} Zona pericolosa</h3><p class="parliament-note">Queste azioni sono definitive e chiedono una conferma.</p><div class="setting-actions"><button class="secondary-button danger" data-menu-action="clear-saves">Elimina tutti i salvataggi</button></div></section>
@@ -309,7 +344,7 @@ function menuPopup(view, content) {
   </section></div>`;
 }
 
-// The very first screen of a first installation: the language, in both languages so that everybody understands it, before any account screen. Italian and English are the two buttons; nothing is
+// The very first screen of a first installation: the language, in both languages so that everybody understands it, before any account screen. One button for each language, named in that language; nothing is
 // translated here (data-no-translate) because both texts are always shown. The choice is kept in the settings of the browser (politicando.settings.v1) and the selector stays on the home.
 const gateButton = (id, flag, name, current) => `<button type="button" class="language-gate-button${current === id ? ' is-active' : ''}" data-language-choice="${id}" lang="${id}" aria-pressed="${current === id}"><span class="language-gate-flag" aria-hidden="true">${flag}</span><span class="language-gate-name">${name}</span>${current === id ? langCheck : ''}</button>`;
 export function languageGate(settings = null) {
@@ -320,8 +355,7 @@ export function languageGate(settings = null) {
       <span class="language-gate-rule" aria-hidden="true"></span>
       <h1 id="language-gate-title">Scegli la lingua<span> / </span><em>Choose your language</em></h1>
       <div class="language-gate-buttons">
-        ${gateButton('it', '🇮🇹', 'Italiano', current)}
-        ${gateButton('en', '🇬🇧', 'English', current)}
+        ${LANGS.filter(([id]) => isLanguageAvailable(id)).map(([id, flag, name]) => gateButton(id, flag, name, current)).join('')}
       </div>
       <p class="language-gate-hint">Seleziona una lingua per continuare<span> / </span><em>Select a language to continue</em></p>
     </div>

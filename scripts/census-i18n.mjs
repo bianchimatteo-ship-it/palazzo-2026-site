@@ -191,7 +191,7 @@ if (process.env.CENSUS_RUNTIME !== '0') {
   const { startCareer, playWeek } = await import('./lib/long-run.mjs');
   const generated = new Map(), seen = new Map(); // seen: every distinct generated string with its path (CENSUS_CORPUS_OUT saves it, CENSUS_CORPUS_IN replays it without playing the careers again)
   let raw = 0;
-  const SKIP_KEYS = new Set(['dataset', 'id', 'source', 'type', 'kind', 'status', 'icon', 'tone', 'seed', 'currentDate', 'date', 'since', 'territoryId', 'partyId', 'candidateId', 'leaderKey']);
+  const SKIP_KEYS = new Set(['dataset', 'id', 'source', 'type', 'kind', 'status', 'icon', 'tone', 'seed', 'currentDate', 'date', 'since', 'territoryId', 'partyId', 'candidateId', 'leaderKey', 'seen' /* ids of the acts a mandate has already counted */]);
   const collect = (value, path = '', depth = 0) => {
     if (depth > 9) return;
     if (typeof value === 'string') {
