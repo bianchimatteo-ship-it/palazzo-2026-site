@@ -538,7 +538,7 @@ assert.equal(new Set(inst.executive.members.map(item => item.label.split(' · ')
   const inst = s.local?.institutions?.find(item => item.status === 'active' && item.kind === 'comune');
   assert.ok(inst && inst.playerGroupId && inst.groups.some(group => group.id === inst.playerGroupId), 'Una carriera comunale parte con un seggio in consiglio.');
   assert.ok(inst.groups.some(group => group.side === 'maggioranza') && inst.groups.some(group => group.side === 'opposizione'));
-  assert.ok(inst.until, 'Il mandato dura fino alle prossime comunali.');
+  assert.equal(inst.until, s.game.elections.find(item => item.type === 'comunale' && item.status === 'upcoming').electionDate, 'Il mandato dura fino alle prossime comunali: il calendario reale letto dopo l’inizio sposta anche la fine del mandato.');
   store.proposeLocalAct(inst.id, 'casa');
   const proposalId = store.getState().local.institutions.find(item => item.id === inst.id).acts.at(-1).id;
   assert.throws(() => store.proposeLocalAct(inst.id, 'casa'), /già un atto di questo tipo/, 'Lo stesso atto sullo stesso tema non si presenta due volte.');
@@ -561,6 +561,7 @@ assert.equal(new Set(inst.executive.members.map(item => item.label.split(' · ')
   }
   s = store.getState();
   const after = s.local.institutions.find(item => item.id === inst.id);
+  assert.equal(after.status, 'active', 'Nessun voto, nessuna fine del mandato.');
   const voted = [...after.acts, ...after.archive].filter(item => ['approvato', 'respinto'].includes(item.stage));
   assert.ok(voted.length >= 3, `Il consiglio vota nelle settimane della partita (${voted.length} atti).`);
   const proposed = [...after.acts, ...after.archive].find(item => item.id === proposalId);
