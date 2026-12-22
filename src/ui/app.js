@@ -12,7 +12,7 @@ import { createSyncEngine } from '../data/repositories/sync-queue.js?v=20261222-
 import { DATA_SOURCES, isSelectableParty } from '../data/schema.js?v=20261222-5';
 import { isRealCollectionLoaded, loadRealCollections, optionalDocumentStatus, loadRealCollectionsSettled, pristineRecord, realDataFailures, realDatabase, refreshAdminOverrides } from '../data/repositories/real-data.js?v=20261222-5';
 import { addAdminParty, addRoleOverride, clearAdminArchive, exportAdminArchive, importAdminArchive, loadSharedArchive, removeRoleOverride, resetRecordOverride, saveRecordOverride, setRecordField, setRecordHidden } from '../data/repositories/admin-store.js?v=20261222-5';
-import { PLAN_MAX, accordWarning, applyLabFilter, budgetPreview, designFromForm, drawLogoEditor, exportLogo, isFloorOpen, labFilter, measureBackground, newsMedia, newsPopupHtml, panFromDrag, planConfirmLines, planFromForm, planKey, policyFields, policyPreview, popupItem, projectPreview, rangeText, renderCinematic, renderCivicPage, renderConsequencesPage, renderCountryScene, renderCountrySceneLauncher, renderLabPage, renderLawCyclePage, renderLifePage, renderLogoEditor, renderPeoplePage, renderPlanTray, renderRegimeInstitution, renderRegimePage, renderRegimePeople, requestFromForm } from './lazy-views.js?v=20261222-5';
+import { PLAN_MAX, accordWarning, applyLabFilter, budgetPreview, designFromForm, drawLogoEditor, exportLogo, isFloorOpen, labFilter, measureBackground, newsMedia, newsPopupHtml, panFromDrag, planConfirmLines, planFromForm, planKey, policyFields, policyPreview, popupItem, projectPreview, rangeText, renderCinematic, renderCivicPage, renderConsequencesPage, renderCountryScene, renderCountrySceneLauncher, renderOutcome, renderLabPage, renderLawCyclePage, renderLifePage, renderLogoEditor, renderPeoplePage, renderPlanTray, renderRegimeInstitution, renderRegimePage, renderRegimePeople, requestFromForm } from './lazy-views.js?v=20261222-5';
 import { renderAdminPanel } from './lazy-views.js?v=20261222-5';
 import { fetchAdminStats, saveStoreInstalls, closeSharedSession, hasSharedSession, isAdminVerified, openSharedSession, rotateSharedCredential, publishSharedArchive, publishCatalogLogo, refreshSharedArchive, removeCatalogLogo, sharedApiUrl, sharedLogoUrl, sharedSyncStatus, verifySharedSession } from '../data/repositories/admin-sync.js?v=20261222-5';
 // TEST build for Internal Testing (declared only by build-www with POLITICANDO_API_ORIGIN): a permanent label, so that nobody takes it for the store app. A store build never has the tag.
@@ -884,16 +884,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // «new» lasts the few seconds of the effect, not just the first render: a redraw of the page in those seconds (data arriving, the clock) must not take the confetti away.
     if (outcomeDrawn !== pending.id) { outcomeDrawn = pending.id; outcomeDrawnAt = Date.now(); }
     const fresh = Date.now() - outcomeDrawnAt < 6000;
-    const mark = { win: 'trophy', partial: 'scales', loss: 'alert' }[pending.tone] ?? 'scales';
-    const label = { win: 'Vittoria', partial: 'Risultato parziale', loss: 'Sconfitta' }[pending.tone] ?? 'Esito';
-    // The result line (percentage of the votes) is the big number of the card; every other line stays as it is, with the mandate won or missed and the real consequences.
-    const lines = pending.lines ?? [];
-    const statIndex = lines.findIndex(line => /^Risultato:/i.test(line));
-    const stat = statIndex >= 0 ? lines[statIndex].replace(/^Risultato:\s*/i, '') : '';
-    const rest = lines.filter((_, index) => index !== statIndex);
-    // Confetti only for a victory, once (no endless effect), a fixed set so that a redraw does not change it; with reduced motion the style hides it.
-    const confetti = pending.tone === 'win' && fresh ? `<div class="outcome-confetti" aria-hidden="true">${Array.from({ length: 44 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${((i * 53) % 90) / 100}s;--t:${2.6 + ((i * 29) % 14) / 10}s;--r:${(i * 47) % 360}deg;--c:${i % 5}"></i>`).join('')}</div>` : '';
-    return `<div class="outcome-overlay is-${esc(pending.tone)} ${fresh ? 'is-new' : ''}" data-outcome-overlay>${confetti}<aside class="outcome-popup is-${esc(pending.tone)} ${fresh ? 'is-new' : ''}" role="dialog" aria-modal="true" aria-labelledby="outcome-title" aria-describedby="outcome-lines" data-outcome="${esc(pending.id)}" data-outcome-kind="${esc(pending.kind)}" data-outcome-tone="${esc(pending.tone)}"><div class="outcome-medal" aria-hidden="true"><span class="outcome-mark">${glyph(mark, 38)}</span></div><small class="outcome-kicker">${esc(label)} · ${esc(pending.title)}</small><h2 class="outcome-headline" id="outcome-title">${esc(pending.headline)}</h2>${stat ? `<div class="outcome-stat"><b>${esc(stat)}</b><small>risultato</small></div>` : ''}<ul id="outcome-lines">${rest.map(line => `<li>${esc(line)}</li>`).join('')}</ul><div class="outcome-actions"><button type="button" class="primary-button" data-outcome-dismiss="${esc(pending.id)}">Chiudi</button></div></aside></div>`;
+    return renderOutcome(pending, { fresh });
   };
   // The popup of the rewards: one notice at a time, the next after the player dismisses it; it waits while a wizard, the main menu, a confirmation or an outcome card is on screen.
   let shownNotices = '';
@@ -4235,7 +4226,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   });
   const shopCareerLabel = () => { const st = store.getState(); if (!st.game || !st.career?.id) return null; const me = st.dataset?.politicians?.find(item => item.id === st.career.playerId); return me?.name ?? 'questa carriera'; };
   // The shop overlay is a module of its own: fetched the first time it is opened (the facade keeps the calls of the game as they were).
-  const shopOptions = { openHub: tab => hub.open(tab), passView: () => ({ pass: entitlements.seasonOn() }), onToggle: () => syncBanner?.(), service: billing, careerLabel: shopCareerLabel, openAccount: () => { menu.open = true; menu.view = 'account'; account.mode = 'login'; render(store.getState(), store.getLastSaved()); } };
+  const shopOptions = { avatar: () => store.getState().player?.avatar ?? null, openHub: tab => hub.open(tab), passView: () => ({ pass: entitlements.seasonOn() }), onToggle: () => syncBanner?.(), service: billing, careerLabel: shopCareerLabel, openAccount: () => { menu.open = true; menu.view = 'account'; account.mode = 'login'; render(store.getState(), store.getLastSaved()); } };
   // «Salva»: the dialog with the name, the note and the place of the save. The save itself, the state of the online copy and the errors are the real ones of the store and of the sync queue.
   const saveNow = work => { renderHold++; try { return work(); } finally { renderHold--; } };
   const loadSaveDialog = lazyModule(() => import('./save-dialog.js?v=20261222-5'));

@@ -265,7 +265,7 @@
 
 }
 @media (prefers-reduced-motion: reduce) {
-  *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; }
+  :where(*:not(.pv-live *),*::before,*::after) { animation:none!important; } *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; }
 }
 
 /* Verified political reference catalogs */

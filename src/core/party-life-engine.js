@@ -1178,7 +1178,7 @@ function applyCongressOutcome(game, life, api, outcome, { week, date, rand, mode
   {
     const mine = party.currents.find(item => item.id === party.alignedCurrentId) ?? null;
     const tone = !mine ? 'partial' : outcome.playerWon ? 'win' : 'loss';
-    announceOutcome(game, { id: `esito-congresso-${week}`, kind: 'congresso', tone, title: 'Congresso del partito',
+    announceOutcome(game, { id: `esito-congresso-${week}`, kind: 'congresso', tone, verdict: !mine ? 'neutro' : outcome.playerWon ? 'vittoria-piena' : 'sconfitta', data: { rows: [{ label: outcome.winner.label, value: outcome.winner.pct, mine: Boolean(outcome.playerWon) }, { label: 'Seconda linea', value: Math.round((outcome.winner.pct - outcome.margin) * 10) / 10, mine: false }], unit: '%' }, title: 'Congresso del partito',
       headline: !mine ? `Vince ${outcome.winner.label}` : outcome.playerWon ? 'La tua linea vince il congresso' : `La tua linea perde: vince ${outcome.winner.label}`,
       lines: [`Linea vincente: ${outcome.winner.label} con il ${String(outcome.winner.pct).replace('.', ',')}% dei delegati`, `Margine sul secondo: ${String(outcome.margin).replace('.', ',')} punti`,
         mine ? (outcome.playerWon ? `Hai sostenuto ${mine.label}: ha vinto.` : `Hai sostenuto ${mine.label}: non ha vinto.`) : 'Non avevi una linea di riferimento: segui il congresso da fuori.'],

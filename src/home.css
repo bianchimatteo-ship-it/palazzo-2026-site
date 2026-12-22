@@ -351,44 +351,31 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
 .campaign-metrics .campaign-metric span { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
 .campaign-metrics svg { grid-column: 1 / -1; width: 100%; height: 34px; }
 
-/* L'esito ufficiale di un voto o di un congresso: una scheda grande al centro della pagina, su uno sfondo scuro e sfocato. Vittoria: verde elegante con dettagli oro discreti e coriandoli (una volta sola);
-   sconfitta: cremisi, più drammatica, senza coriandoli. Si chiude con il pulsante o con Esc. Con «riduci movimento» nessuna animazione e nessun coriandolo. */
-.outcome-overlay { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 20px; overflow: auto; background: rgba(6, 12, 9, .66); -webkit-backdrop-filter: blur(9px) saturate(.85); backdrop-filter: blur(9px) saturate(.85); }
-.outcome-overlay.is-loss { background: radial-gradient(ellipse at center, rgba(52, 8, 16, .62) 0, rgba(14, 2, 6, .82) 100%); }
-.outcome-overlay.is-win { background: radial-gradient(ellipse at center, rgba(10, 52, 34, .55) 0, rgba(3, 16, 11, .8) 100%); }
-.outcome-popup { --outcome-tone: #5fd29a; --outcome-deep: #0b3d2a; --outcome-mid: #14583e; --outcome-gold: #e6c36b; position: relative; z-index: 1; width: min(94vw, 640px); max-height: min(92vh, 760px); overflow: auto; padding: 34px 34px 28px; display: grid; justify-items: center; gap: 14px; text-align: center; border-radius: 22px; color: #f4f8f4; border: 1px solid color-mix(in srgb, var(--outcome-gold) 55%, transparent); background: radial-gradient(120% 90% at 50% 0%, var(--outcome-mid) 0, var(--outcome-deep) 62%, var(--outcome-base, #07261b) 100%); box-shadow: 0 0 0 1px rgba(255, 255, 255, .06) inset, 0 30px 80px rgba(0, 0, 0, .55), 0 0 60px color-mix(in srgb, var(--outcome-tone) 26%, transparent); }
-.outcome-popup::before { content: ""; position: absolute; inset: 8px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--outcome-gold) 28%, transparent); pointer-events: none; }
-.outcome-popup.is-win { --outcome-tone: #6fe0a6; --outcome-deep: #0a3a29; --outcome-mid: #176148; }
-.outcome-popup.is-partial { --outcome-base: #241a06; --outcome-tone: #f0c75e; --outcome-deep: #3a2c0c; --outcome-mid: #5e4614; --outcome-gold: #f0c75e; }
-.outcome-popup.is-loss { --outcome-base: #1f060c; --outcome-tone: #ff6b7a; --outcome-deep: #3a0b16; --outcome-mid: #6a1424; --outcome-gold: #ff9aa4; border-color: color-mix(in srgb, #ff6b7a 55%, transparent); }
-.outcome-medal { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--outcome-tone) 55%, #fff) 0, var(--outcome-tone) 55%, color-mix(in srgb, var(--outcome-tone) 55%, #000) 100%); box-shadow: 0 0 0 4px color-mix(in srgb, var(--outcome-gold) 60%, transparent), 0 10px 28px rgba(0, 0, 0, .45); }
-.outcome-mark { display: grid; place-items: center; color: #0b1a12; }
-.outcome-popup.is-loss .outcome-mark { color: #2a0610; }
-.outcome-kicker { display: block; color: color-mix(in srgb, var(--outcome-gold) 82%, #fff); font-size: 12.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
-.outcome-headline { margin: 0; font: 800 clamp(26px, 5.2vw, 38px)/1.12 var(--font-head, Manrope, system-ui, sans-serif); color: #fff; text-wrap: balance; }
-.outcome-stat { display: grid; justify-items: center; gap: 0; padding: 8px 26px; border-radius: 14px; background: rgba(0, 0, 0, .22); border: 1px solid color-mix(in srgb, var(--outcome-gold) 30%, transparent); }
-.outcome-stat b { font: 800 clamp(30px, 7vw, 46px)/1.1 var(--font-head, Manrope, system-ui, sans-serif); color: var(--outcome-tone); font-variant-numeric: tabular-nums; }
-.outcome-stat small { color: rgba(255, 255, 255, .7); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; }
-.outcome-popup ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; width: 100%; font-size: 15.5px; line-height: 1.45; color: rgba(255, 255, 255, .9); text-align: left; }
-.outcome-popup li { position: relative; padding: 9px 12px 9px 34px; border-radius: 10px; background: rgba(255, 255, 255, .06); }
-.outcome-popup li::before { content: ""; position: absolute; left: 13px; top: 1.05em; width: 9px; height: 9px; border-radius: 50%; background: var(--outcome-tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--outcome-tone) 25%, transparent); }
-.outcome-actions { display: flex; justify-content: center; width: 100%; margin-top: 4px; }
-.outcome-actions .primary-button { min-width: 170px; min-height: 46px; font-size: 16px; justify-content: center; text-align: center; }
-.outcome-confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.outcome-confetti i { position: absolute; top: -6vh; left: var(--x); width: 9px; height: 15px; border-radius: 2px; opacity: 0; background: #e6c36b; transform: rotate(var(--r)); }
-.outcome-confetti i[style*="--c:1"] { background: #6fe0a6; } .outcome-confetti i[style*="--c:2"] { background: #ffffff; } .outcome-confetti i[style*="--c:3"] { background: #2fa877; } .outcome-confetti i[style*="--c:4"] { background: #f4dd9a; }
+/* The official result of something decisive (ui/outcome-scene.js): warm charcoal, the gold of the game, green and coral only for the result; a scene for each verdict, played once and only with «Animazioni delle scene: Complete».
+   The motion of the interface does not count here (theme.css leaves .outcome-overlay out of its rule): with scenes reduced or off, or less motion asked by the device, the last picture is there at once. */
+.outcome-overlay { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 20px; overflow: auto; background: rgba(14, 12, 10, .76); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+.outcome-popup { --outcome-tone: #d9b878; position: relative; z-index: 1; box-sizing: border-box; width: min(100%, 600px); max-height: min(92vh, 780px); overflow: auto; padding: 30px 30px 26px; display: grid; justify-items: center; gap: 14px; text-align: center; border-radius: 14px; color: #f8f4ea; background: #2f2b26; border: 1px solid rgba(196, 166, 106, .5); box-shadow: 0 28px 70px rgba(0, 0, 0, .55); }
+.outcome-popup::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: var(--outcome-tone); } .outcome-popup.is-win { --outcome-tone: #7fc09c; } .outcome-popup.is-loss { --outcome-tone: #e08a78; } .outcome-popup.is-v-vittoria-piena::before, .outcome-popup.is-v-fiducia::before { background: linear-gradient(90deg, #2f9462 0 33.34%, #f3efe4 33.34% 66.67%, #cf4a3a 66.67%); }
+.outcome-kicker { color: #d9d2c3; font: 600 13.5px/1.4 var(--font-ui); } .outcome-kicker b { color: var(--outcome-tone); font-weight: 700; }
+.outcome-headline { margin: 0; font: 500 clamp(24px, 4.6vw, 34px)/1.14 var(--font-display, Georgia, serif); color: #fff; text-wrap: balance; overflow-wrap: anywhere; }
+.oc-scene { width: 100%; padding: 14px 10px 10px; box-sizing: border-box; border-radius: 10px; background: #221f1b; } .oc-svg, .oc-laurel { display: block; width: 100%; max-width: 420px; margin: 0 auto; height: auto; }
+.oc-n { fill: #f3eee2; font: 700 15px var(--font-head, sans-serif); } .oc-n.is-big { font-size: 26px; } .oc-l { fill: #c9c1b0; font: 500 12px var(--font-ui, sans-serif); } .oc-l.is-mine { fill: #f3eee2; font-weight: 700; } .oc-word { font: 800 14px var(--font-head, sans-serif); letter-spacing: .04em; }
+.outcome-stat b { font: 700 clamp(22px, 5vw, 30px)/1.15 var(--font-head, sans-serif); color: var(--outcome-tone); font-variant-numeric: tabular-nums; }
+.outcome-popup ul { margin: 0; padding: 0; list-style: none; display: grid; width: 100%; font-size: 15px; line-height: 1.45; color: #ece6d8; text-align: left; } .outcome-popup li { padding: 9px 2px; border-top: 1px solid rgba(196, 166, 106, .2); }
+.outcome-actions { display: flex; justify-content: center; width: 100%; margin-top: 4px; } .outcome-actions .cta-hero { min-width: 180px; }
+.outcome-confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; } .outcome-confetti i { position: absolute; top: -6vh; left: var(--x); width: 9px; height: 15px; border-radius: 2px; opacity: 0; background: #d9b878; transform: rotate(var(--r)); }
+.outcome-confetti i[style*="--c:1"] { background: #2f9462; } .outcome-confetti i[style*="--c:2"] { background: #f3efe4; } .outcome-confetti i[style*="--c:3"] { background: #cf4a3a; } .outcome-confetti i[style*="--c:4"] { background: #c4a66a; }
 @media (prefers-reduced-motion: no-preference) {
-  .outcome-overlay.is-new { animation: outcome-fade .3s ease-out both; }
-  .outcome-popup.is-new { animation: outcome-in .5s cubic-bezier(.2, .8, .2, 1) both; }
-  .outcome-popup.is-new.is-loss { animation: outcome-in-loss .6s ease-out both; }
-  .outcome-confetti i { animation: outcome-confetti var(--t, 3s) cubic-bezier(.25, .6, .35, 1) var(--d, 0s) 1 both; }
+  html:not([data-scene-motion="off"]) :is(.outcome-overlay, .outcome-popup).is-fresh { animation: outcome-fade .25s ease-out both; }
+  html[data-scene-motion="full"] .is-fresh .oc-grow { transform-box: fill-box; transform-origin: bottom; animation: oc-grow .8s cubic-bezier(.2,.8,.2,1) var(--d) both; } html[data-scene-motion="full"] .is-fresh :is(.oc-n, .oc-l) { animation: outcome-fade .3s ease-out .7s both; }
+  html[data-scene-motion="full"] .is-fresh .oc-seat { animation: outcome-fade .25s ease-out var(--d) both; } html[data-scene-motion="full"] .is-fresh .oc-seat.is-leaving { animation: oc-leave .9s ease-in-out 1s 1 both; } html[data-scene-motion="full"] .is-fresh .oc-run { stroke-dasharray: 160; animation: oc-run .9s ease-out .5s both; }
+  html[data-scene-motion="full"] .is-fresh .oc-paper { animation: oc-up .5s ease-out both; } html[data-scene-motion="full"] .is-fresh .oc-stamp { transform-box: fill-box; transform-origin: center; animation: oc-stamp .35s cubic-bezier(.5,0,.8,.4) .55s both; } html[data-scene-motion="full"] .is-fresh .oc-chair { animation: oc-up .45s ease-out var(--d) both; } html[data-scene-motion="full"] .is-fresh .oc-chair.is-mine { animation-delay: .6s; }
+  html[data-scene-motion="full"] .is-fresh .oc-beam { transform-origin: 180px 44px; animation: oc-beam 1.8s ease-in-out both; } html[data-scene-motion="full"] .is-fresh .oc-leaf { animation: outcome-fade .3s ease-out var(--d) both; } html[data-scene-motion="full"] .outcome-confetti i { animation: outcome-confetti var(--t, 3s) cubic-bezier(.25, .6, .35, 1) var(--d, 0s) 1 both; }
 }
-@media (prefers-reduced-motion: reduce) { .outcome-confetti { display: none; } }
-@keyframes outcome-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes outcome-in { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes outcome-in-loss { 0% { opacity: 0; transform: translateY(-14px) scale(1.03); } 60% { opacity: 1; transform: translateY(2px) scale(.995); } 100% { opacity: 1; transform: none; } }
+@keyframes outcome-fade { from { opacity: 0; } } @keyframes oc-grow { from { transform: scaleY(0); } } @keyframes oc-run { from { stroke-dashoffset: 160; } to { stroke-dashoffset: 0; } } @keyframes oc-up { from { opacity: 0; transform: translateY(12px); } } @keyframes oc-stamp { from { opacity: 0; transform: scale(1.7); } }
+@keyframes oc-leave { 0% { transform: none; opacity: 1; } 50% { transform: translateY(6px); opacity: .25; } 100% { transform: none; opacity: 1; } } @keyframes oc-beam { 0% { transform: rotate(-9deg); } 35% { transform: rotate(7deg); } 65% { transform: rotate(-3deg); } 100% { transform: none; } }
 @keyframes outcome-confetti { 0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(var(--r)); } 100% { opacity: 0; transform: translate3d(calc((var(--x) - 50%) * .12), 108vh, 0) rotate(calc(var(--r) + 540deg)); } }
-@media (max-width: 700px) { .outcome-overlay { padding: 12px; align-items: center; } .outcome-popup { padding: 26px 18px 20px; width: 100%; max-height: 90vh; } .outcome-medal { width: 72px; height: 72px; } }
+@media (max-width: 700px) { .outcome-overlay { padding: 12px; } .outcome-popup { padding: 24px 16px 18px; max-height: 92vh; } }
 .news-kicker { margin: 0; color: var(--cat, var(--gold-soft)); font: 800 12px var(--font-head, Manrope, sans-serif); letter-spacing: .09em; text-transform: uppercase; }
 
 /* «Il tuo politico»: the chips come in three groups. On a computer they run on as one row; on a phone each group has its own row (party, then career, then group and institution). */

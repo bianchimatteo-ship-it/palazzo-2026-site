@@ -42,6 +42,7 @@ import { advanceStart, hasStart, startBase, startFundsFactor, startInit, startSp
 import { advanceLife, breakPact, cadreAction, cadreDecision, congressActionsOf, congressWork, createLife, honourCadrePromises, honourListPacts, lapseAnswer, lifeOverview, normalizeLife, resolveCongress, respondRequest, startRebuild } from './party-life-engine.js?v=20261222-5';
 import { enterNewParty, foundParty, mergeParties, OP_COSTS, partyOpsAvailability, renameParty, splitOff } from './party-ops-engine.js?v=20261222-5';
 // The decisions of the party's internal life join the situation events; the daily events join the procedural ones.
+import { announceOutcome } from './celebration.js?v=20261222-5';
 import { RIVAL_SITUATIONS } from '../data/simulation/rival-life-rules.js?v=20261222-5';
 import { REGIME_EVENTS } from '../data/simulation/regime-events.js?v=20261222-5';
 const SITUATIONS = { ...RIVAL_SITUATIONS, ...SITUATION_EVENTS, ...LIFE_SITUATIONS, ...PRESIDENCY_SITUATIONS, ...START_SITUATIONS, ...OBJECTIVE_SITUATIONS };
@@ -1613,6 +1614,8 @@ function settlePrimaries(ctx, week, date) {
     org.members = Math.max(0, Math.round((org.members ?? 0) * (1 + effect.members / 100)));
     if (!result.playerWon && effect.relationWinner) changeRelation(game, result.winnerId, effect.relationWinner);
     lines.push(`Primarie per ${primaries.election}: ${result.playerWon ? 'vinci' : `vince ${result.winnerName}`}${result.runoff ? ' al ballottaggio' : ''}.`, ...result.reasons.slice(2));
+    { const last = result.rounds.at(-1), rows = (last?.results ?? []).map(row => ({ label: row.isPlayer || row.id === 'tu' ? 'Tu' : row.name, value: Math.round((row.share ?? 0) * 10) / 10, mine: Boolean(row.isPlayer) || row.id === 'tu' })).slice(0, 4);
+      announceOutcome(game, { id: `esito-primarie-${electionId}`, kind: 'primarie', tone: result.playerWon ? 'win' : 'loss', verdict: result.playerWon ? 'vittoria-piena' : 'sconfitta', title: `Primarie per ${primaries.election}`, headline: result.playerWon ? 'Vinci le primarie' : `Vince ${result.winnerName}`, lines: [...(own => own ? [`Risultato: ${String(Math.round(own.share * 10) / 10).replace('.', ',')}% dei voti`, result.rounds.length > 1 && !last.results.includes(own) ? 'Sei fuori al primo turno: il ballottaggio è tra gli altri due.' : null] : [])(last?.results?.find(row => row.isPlayer) ?? result.rounds[0]?.results?.find(row => row.isPlayer)), result.playerWon ? 'La candidatura è tua.' : 'La candidatura va a chi ha vinto: resti nel partito e puoi sostenere la campagna.', result.reasons.at(-1)].filter(Boolean), date, data: rows.length > 1 ? { rows, unit: '%' } : null }); }
     recordCurrentDecision(game, 'primarie', `Primarie per ${primaries.election}: ${result.playerWon ? 'vittoria' : 'sconfitta'}`, { weight: 1.2 });
     addLog(game, date, 'partito', `Primarie per ${primaries.election}`, [result.playerWon ? 'Candidatura assegnata a te.' : `Candidatura a ${result.winnerName}.`, ...result.reasons], result.playerWon ? 'good' : 'neutral');
   }

@@ -5,12 +5,13 @@ const RETURN_KEY = 'politicando.shop.return';
 const DETAIL_OF = Object.freeze({ politicando_wardrobe_presidential: 'wardrobe_presidential', politicando_accessories: 'accessories', politicando_presidential_bundle: 'bundle' });
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, [tabindex]:not([tabindex="-1"])';
 
-export function createShop({ service, careerLabel = () => null, openAccount = () => {}, openHub = () => {}, passView = () => null, onToggle = () => {}, doc = globalThis.document }) {
+export function createShop({ avatar = () => null, translate = () => {}, service, careerLabel = () => null, openAccount = () => {}, openHub = () => {}, passView = () => null, onToggle = () => {}, doc = globalThis.document }) {
   let host = null, tab = 'evidenza', detail = null, opened = false, lastFocus = null, suppressClick = false;
   const looks = {};   // what the player tried on in the showcases of the packs: { pack: { field: id } }
   const railX = {};   // the horizontal position of every gallery (a new drawing must not send it back to the start)
   const reduced = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-  const view = () => ({ tab, careerLabel: careerLabel(), looks, detail, ...(passView() ?? {}) });
+  let last = null;    // the piece touched last: named beside the figure
+  const view = () => ({ avatar: avatar(), last, tab, careerLabel: careerLabel(), looks, detail, ...(passView() ?? {}) });
   // ---- the galleries: arrows, the fades at the edges and the little bar tell that there is more; the thumbs scroll with the finger, the wheel, the keys and a mouse drag ----
   function railState(railEl) {
     const strip = railEl.querySelector('.shop-thumbs'), bar = railEl.querySelector('.shop-rail-bar i');
@@ -40,6 +41,12 @@ export function createShop({ service, careerLabel = () => null, openAccount = ()
     if (focused) host.querySelector(`[data-shop-tab="${focused}"]`)?.focus({ preventScroll: true });
     if (focusedLook) host.querySelector(`[data-shop-look="${focusedLook}"]`)?.focus({ preventScroll: true });
   };
+  // the sheet of a piece, the same of the profile and the Pass (ui/item-sheet.js): the figure is the player's own, the price is the one the store returned, and trying never gives anything
+  async function openSheet(value) {
+    const [pack, field, id] = value.split(':'), [{ openItemSheet }, { shopItemFacts }] = await Promise.all([import('./item-sheet.js?v=20261222-5'), import('./item-facts.js?v=20261222-5')]); if (!opened) return;
+    const answer = await openItemSheet({ ...shopItemFacts({ pack, field, id }, service, avatar()), translate, doc }); if (!opened || !answer) return;
+    if (answer.startsWith('buy:')) void service.buy(answer.slice(4), null); else if (answer === 'login') { close(); openAccount(); } else if (answer === 'pass') { close(); openHub('pass'); }
+  }
   function ensureHost() {
     if (host) return host;
     host = doc.createElement('div');
@@ -57,7 +64,9 @@ export function createShop({ service, careerLabel = () => null, openAccount = ()
       const go = t.closest('[data-shop-rail-go]');
       if (go) { const strip = go.closest('[data-shop-rail]')?.querySelector('.shop-thumbs'); strip?.scrollBy({ left: Number(go.dataset.shopRailGo) * Math.max(120, strip.clientWidth * 0.8), behavior: reduced() ? 'auto' : 'smooth' }); return; }
       const look = t.closest('[data-shop-look]');
-      if (look) { const [pack, field, id] = look.dataset.shopLook.split(':'); looks[pack] = { ...(looks[pack] ?? {}), [field]: id }; return draw(); }
+      if (look) { const [pack, field, id] = look.dataset.shopLook.split(':'); looks[pack] = { ...(looks[pack] ?? {}), [field]: id }; last = { pack, field }; return draw(); }
+      const sheet = t.closest('[data-shop-sheet]');
+      if (sheet) return void openSheet(sheet.dataset.shopSheet);
       const buy = t.closest('[data-shop-buy]');
       if (buy) return void service.buy(buy.dataset.shopBuy, buy.dataset.shopOffer ?? null);
       const deliver = t.closest('[data-shop-deliver]');

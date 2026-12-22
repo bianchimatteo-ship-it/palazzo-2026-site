@@ -32,6 +32,7 @@ const LOADERS = {
   'finance-mode': () => import('./finance-mode.js?v=20261222-5'),
   'society-mode': () => import('./society-mode.js?v=20261222-5'),
   'organization-mode': () => import('./organization-mode.js?v=20261222-5'),
+  'outcome-scene': () => import('./outcome-scene.js?v=20261222-5'),
   'local-mode': () => import('./local-mode.js?v=20261222-5'),
   'local-life-view': () => import('./local-life-view.js?v=20261222-5'),
   'party-archive': () => import('./party-archive.js?v=20261222-5'),
@@ -151,6 +152,7 @@ export const renderConsequencesPage = html('civic-view', 'renderConsequencesPage
 export const renderCinematic = html('country-scene-view', 'renderCinematic', '');
 export const renderCountryScene = html('country-scene-view', 'renderCountryScene', '');
 export const renderCountrySceneLauncher = html('country-scene-view', 'renderCountrySceneLauncher', '');
+export const renderOutcome = html('outcome-scene', 'renderOutcome', '');
 export const isFloorOpen = sync('floor-view', 'isFloorOpen', false);
 export const renderLabPage = html('lab-view', 'renderLabPage');
 export const applyLabFilter = sync('lab-view', 'applyLabFilter', null);

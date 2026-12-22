@@ -5,7 +5,7 @@ import { renderAchievements } from './hub-achievements.js?v=20261222-5';
 import { renderProfile } from './hub-profile.js?v=20261222-5';
 import { firstSelection, renderPass } from './hub-pass.js?v=20261222-5';
 import { createProfileService, forgetProfile } from './profile-service.js?v=20261222-5';
-import { playEffect } from './profile-items.js?v=20261222-5';
+import { stopPreview } from './preview-player.js?v=20261222-5';
 import { SHOWCASE_MAX } from '../data/cosmetics.js?v=20261222-5';
 import { empty, esc, glyph, loading, loadHubStyle } from './hub-kit.js?v=20261222-5';
 export { forgetProfile };
@@ -84,7 +84,7 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if (t.closest('[data-hub-wear]')) return void me.save({ equipped: { ...me.snapshot().profile.equipped, ...view.tryOn } }, 'Stile aggiornato.').then(out => { if (out.ok) { view.tryOn = null; draw(); } });
     if ((value = data('show')) != null) { const now = view.showcase ?? me.snapshot().profile.showcase; view.showcase = now.includes(value) ? now.filter(id => id !== value) : [...now, value].slice(0, SHOWCASE_MAX); return draw(); }
     if (t.closest('[data-hub-show-save]')) return void me.save({ showcase: view.showcase }, 'Traguardi in vista aggiornati.').then(out => { if (out.ok) { view.showcase = null; draw(); } });
-    if ((value = data('play')) != null) return void playEffect(value, { host: host.querySelector('.hb-sheet'), caption: me.snapshot().profile?.name ?? '', doc }).then(played => { if (!played) me.say('ok', 'Con le animazioni ridotte questo effetto resta fermo.'); });
+    if ((value = data('sheet') ?? data('play')) != null) return void openSheet(value, Boolean(data('play')));
     if (t.closest('[data-hub-avatar]')) return void editAvatar();
     if ((value = data('cell')) != null) { const [track, level] = value.split('|'); view.cell = { track, level: Number(level) }; draw(); host.querySelector('.hb-prize')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
     if ((value = data('pass-claim')) != null) { const [track, level] = value.split('|'); if (value !== 'all' && track !== 'bonus') view.cell = { track, level: Number(level) }; return void me.claim(value === 'all' ? { all: true } : { track, level: Number(level) }).then(out => { if (out.ok) { deposit?.refresh?.().then(draw); } }); }
@@ -95,6 +95,13 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if (t.closest('[data-hub-xp]')) return void rewards()?.passVideo?.().then(out => { me.say(out?.status === 'completed' ? 'ok' : 'warn', out?.status === 'completed' ? 'Video completato: XP aggiunti al Pass.' : out?.reason === 'limite' ? 'Per oggi hai già ricevuto gli XP dei video.' : out?.reason === 'sospeso' ? 'Video completato: gli XP arrivano appena torna la rete.' : 'Il video non è stato completato: nessun XP assegnato.'); return me.refresh(); });
     const link = t.closest('[data-hub-link]'); if (link) { link.disabled = true; link.setAttribute('aria-busy', 'true'); return void linkCareer().then(refresh); }
     if (t.closest('[data-hub-shop]')) { close(); openShop(); }
+  }
+  // the sheet of an object (ui/item-sheet.js): `id`, or «pass|track|level» for a reward of the track with everything it holds
+  async function openSheet(value, play = false) {
+    const [{ openItemSheet }, { itemFacts }] = await Promise.all([import('./item-sheet.js?v=20261222-5'), import('./item-facts.js?v=20261222-5')]); if (!opened) return;
+    const answer = await openItemSheet({ ...itemFacts(value, me.snapshot()), play, translate, doc });
+    if (answer === 'pass') { tab = 'pass'; draw(); } else if (answer === 'profilo') { tab = 'profilo'; draw(); } else if (answer?.startsWith('claim:')) { const [track, level] = answer.slice(6).split('|'); void me.claim({ track, level: Number(level) }).then(out => { if (out.ok) void deposit?.refresh?.().then(draw); }); }
+    else if (answer?.startsWith('wear:')) { const [slot, id] = answer.slice(5).split('|'); void me.save({ equipped: { ...me.snapshot().profile.equipped, [slot]: id } }, 'Stile aggiornato.').then(out => { if (out.ok) { view.tryOn = null; draw(); } }); }
   }
   // the portrait of the profile, in the editor of the game: another avatar, kept with the account, that never touches the one of a career
   async function editAvatar() {
@@ -142,7 +149,7 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     await refresh();
   }
   function close() {
-    if (!opened) return;
+    if (!opened) return; stopPreview();
     opened = false; host.hidden = true; host.innerHTML = ''; view.confirm = null; view.tryOn = null; view.showcase = null; view.editing = false; view.draft = null; view.lane = null; view.cell = null; doc.documentElement.classList.remove('shop-open'); try { onToggle(false); } catch { /* as above */ }
     try { lastFocus?.focus?.({ preventScroll: true }); } catch { /* the opener may be gone */ }
   }
