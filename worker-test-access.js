@@ -8,7 +8,7 @@ export const LOGIN_PATH = '/__test-login';
 export const LOGOUT_PATH = '/__test-logout';
 // Routes open WITHOUT the site password on the private TEST site. Two groups, nothing else (every other path, method or lookalike stays behind the password):
 //  1. Google Pub/Sub (RTDN): POST /api/billing/rtdn. Google cannot log in; the route refuses everything without a valid OIDC token (audience, service account, email_verified, expiry: worker-billing.js verifyPushToken).
-//  2. The TEST build of the Android app (the Internal Testing app declares this Worker as its API): only the account, save-sync and purchase routes it needs, and ONLY when TEST_APP_API_OPEN is exactly "1"
+//  2. The TEST build of the Android app (the Internal Testing app declares this Worker as its API): only the account, save-sync, purchase, reward, profile and Pass routes it needs, and ONLY when TEST_APP_API_OPEN is exactly "1"
 //     (one variable closes them all again). Each of them keeps its own application authentication (account session, ownership checks, rate limits); the site password protects the web pages and the rest.
 // Matching is on the exact method and path (no trailing slash, no case folding, no query tricks: the query is not part of the pathname). OPTIONS (the CORS preflight, which carries no credentials and
 // returns no data) is open only for the paths of group 2.
@@ -18,7 +18,13 @@ export const APP_API_ROUTES = Object.freeze([
   ['GET', '/api/account/status'], ['POST', '/api/account/register'], ['POST', '/api/account/login'], ['POST', '/api/account/logout'], ['GET', '/api/account/me'], ['DELETE', '/api/account'],
   ['GET', '/api/saves'], ['GET', new RegExp(`^/api/saves/${SLOT}$`)], ['PUT', new RegExp(`^/api/saves/${SLOT}$`)], ['DELETE', new RegExp(`^/api/saves/${SLOT}$`)],
   ['GET', new RegExp(`^/api/saves/${SLOT}/history$`)], ['GET', new RegExp(`^/api/saves/${SLOT}/history/[0-9]{1,9}$`)], ['POST', new RegExp(`^/api/saves/${SLOT}/restore$`)],
-  ['GET', '/api/billing/entitlements'], ['POST', '/api/billing/verify'], ['POST', '/api/billing/restore'], ['POST', '/api/billing/credits/ack']
+  ['GET', '/api/billing/entitlements'], ['POST', '/api/billing/verify'], ['POST', '/api/billing/restore'], ['POST', '/api/billing/credits/ack'],
+  // rewards: the time played, its blocks, the daily prize, the videos, the community prizes in use; the deposit and the achievements
+  ['POST', '/api/account/rewards/time'], ['POST', '/api/account/rewards/blocks'], ['POST', '/api/account/rewards/ad'], ['GET', '/api/account/rewards/daily'], ['POST', '/api/account/rewards/daily'],
+  ['GET', /^\/api\/account\/rewards\/community\/(instagram|benvenuto)$/], ['POST', /^\/api\/account\/rewards\/community\/(instagram|benvenuto)$/],
+  ['GET', '/api/account/deposit'], ['GET', '/api/account/deposit/history'], ['POST', '/api/account/deposit/claim'], ['POST', '/api/account/deposit/ack'], ['POST', '/api/account/deposit/release'], ['GET', '/api/account/achievements'],
+  // profile and Pass (pass/test: the simulated purchases, which the Worker answers only with PASS_TEST_PURCHASES="1")
+  ['GET', '/api/account/profile'], ['PUT', '/api/account/profile'], ['GET', '/api/account/pass'], ['POST', '/api/account/pass/claim'], ['POST', '/api/account/pass/test']
 ]);
 const routeMatches = (route, path) => (typeof route === 'string' ? route === path : route.test(path));
 export const isOpenAppRoute = (method, path) => APP_API_ROUTES.some(([m, route]) => m === method && routeMatches(route, path));

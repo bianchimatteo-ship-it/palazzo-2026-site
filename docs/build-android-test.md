@@ -27,11 +27,13 @@ Aperte (metodo e percorso esatti, ognuna con la propria autenticazione applicati
 - `GET /api/account/status`, `POST /api/account/register`, `POST /api/account/login`, `POST /api/account/logout`, `GET /api/account/me`, `DELETE /api/account`
 - `GET /api/saves`, `GET|PUT|DELETE /api/saves/{slot}`, `GET /api/saves/{slot}/history`, `GET /api/saves/{slot}/history/{n}`, `POST /api/saves/{slot}/restore` (`slot` = `[a-z0-9-]{1,40}`)
 - `GET /api/billing/entitlements`, `POST /api/billing/verify`, `POST /api/billing/restore`, `POST /api/billing/credits/ack`
+- premi (dal 22/12/2026): `POST /api/account/rewards/time`, `POST /api/account/rewards/blocks`, `POST /api/account/rewards/ad`, `GET|POST /api/account/rewards/daily`, `GET|POST /api/account/rewards/community/{instagram|benvenuto}`, `GET /api/account/deposit`, `GET /api/account/deposit/history`, `POST /api/account/deposit/claim|ack|release`, `GET /api/account/achievements`
+- profilo e Pass (dal 22/12/2026): `GET|PUT /api/account/profile`, `GET /api/account/pass`, `POST /api/account/pass/claim`, `POST /api/account/pass/test` (acquisti simulati, solo con `PASS_TEST_PURCHASES="1"`)
 - `OPTIONS` (preflight CORS, nessun dato) sui soli percorsi sopra
 - sempre aperta, con verifica OIDC: `POST /api/billing/rtdn`
 
-Restano dietro la password: `/api/admin*`, `/api/translate*`, `/api/logos*`, `/api/account/ads/*`, `/api/account/email*`, recupero e reset password, `/api/account/rewards/*`, `/api/billing/apple/notifications`, ogni pagina e file del sito. Per chiudere tutto: togliere `TEST_APP_API_OPEN` e ridistribuire il solo Worker TEST.
+Restano dietro la password: `/api/admin*`, `/api/translate*`, `/api/logos*`, `/api/account/ads/*`, `/api/account/email*`, recupero e reset password, `/api/mp/*` (Multiplayer), `/api/push/*`, `/api/testlab/*`, `/api/billing/credits/reserve`, `/api/billing/apple/notifications`, ogni pagina e file del sito. Per chiudere tutto: togliere `TEST_APP_API_OPEN` e ridistribuire il solo Worker TEST.
 
-Conseguenze nella build di prova: annunci spenti (la configurazione Appodeal non si legge), niente sincronizzazione dei loghi, recupero password e premi online non disponibili.
+Conseguenze nella build di prova: annunci spenti (la configurazione Appodeal non si legge), niente sincronizzazione dei loghi, recupero password e Multiplayer non disponibili.
 
-Test: `npm run check:test-app-api` (18 controlli: elenco esatto, isolamento tra account, autenticazione delle rotte, limiti di login e registrazione, nessun credito senza risposta di Google) e `scripts/verify-test-verifier-link.mjs` (prova reale Worker TEST → Cloud Run → Google con token inventato).
+Test: `npm run check:test-app-api` (19 controlli: elenco esatto, isolamento tra account, autenticazione delle rotte, limiti di login e registrazione, nessun credito senza risposta di Google) e `scripts/verify-test-verifier-link.mjs` (prova reale Worker TEST → Cloud Run → Google con token inventato).

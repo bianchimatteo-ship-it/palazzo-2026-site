@@ -91,7 +91,7 @@ Come si legge: una distribuzione di produzione riscrive le variabili dichiarate 
 - **Prezzi «diversi da quelli configurati».** Il gioco mostra soltanto `formattedPrice` restituito da Google Play per il Paese e la valuta dell'account tester: se in Play Console il prezzo base è in EUR ma l'account tester è in un altro Paese, Google converte nella valuta locale. Controllare in Play Console → Monetizzazione → Prodotti i prezzi per Paese. Nessun prezzo è scritto nel codice.
 
 ### App Android di prova collegata al Worker TEST (6/12/2026)
-Stato: fatto. Dettagli, rotte aperte e comandi di build in [build-android-test.md](build-android-test.md). In breve: il sito TEST resta dietro la password; con `TEST_APP_API_OPEN="1"` si aprono SOLO le 17 rotte che la build di prova usa (account, salvataggi, Billing) più RTDN con OIDC; la build TEST (`POLITICANDO_TEST_BUILD=1`) ha stesso package e stessa chiave di upload, `versionName` `-test`, nome «Politicando TEST», etichetta rossa nell'app, e non supera `check-android --release` senza `--test-internal`.
+Stato: fatto. Dettagli, rotte aperte e comandi di build in [build-android-test.md](build-android-test.md). In breve: il sito TEST resta dietro la password; con `TEST_APP_API_OPEN="1"` si aprono SOLO le 35 rotte che la build di prova usa (account, salvataggi, Billing, premi, profilo, Pass) più RTDN con OIDC; la build TEST (`POLITICANDO_TEST_BUILD=1`) ha stesso package e stessa chiave di upload, `versionName` `-test`, nome «Politicando TEST», etichetta rossa nell'app, e non supera `check-android --release` senza `--test-internal`.
 
 ## Audit finale del Billing (6/12/2026)
 

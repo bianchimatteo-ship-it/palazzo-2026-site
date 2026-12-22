@@ -1,5 +1,5 @@
 // The TEST site opens ONLY the routes the TEST build of the app needs (worker-test-access.js APP_API_ROUTES), and only with TEST_APP_API_OPEN="1". Real Worker code, in-memory D1 / KV.
-// Checked: the exact list of open and closed routes; the flag closes them all; admin, translate, logos, rewards, ads, e-mail/recovery stay behind the site password; the opened routes keep their OWN
+// Checked: the exact list of open and closed routes; the flag closes them all; admin, translate, logos, ads configuration, Multiplayer, push, Test Lab, e-mail/recovery stay behind the site password; the opened routes keep their OWN
 // authentication (no account session → 401, a foreign or fake token → 401); accounts cannot read, overwrite, delete or restore each other's saves; purchases and rights belong to one account;
 // registration and login are rate limited; login does not reveal whether a user exists; nothing is credited without Google's positive answer.
 import assert from 'node:assert/strict';
@@ -22,21 +22,27 @@ const closedByGate = r => r.status === 401 && r.text === GATE;
 // ---- 1. the exact list
 const OPEN = [['GET', '/api/account/status'], ['POST', '/api/account/register'], ['POST', '/api/account/login'], ['POST', '/api/account/logout'], ['GET', '/api/account/me'], ['DELETE', '/api/account'],
   ['GET', '/api/saves'], ['GET', '/api/saves/c-uno'], ['PUT', '/api/saves/c-uno'], ['DELETE', '/api/saves/c-uno'], ['GET', '/api/saves/c-uno/history'], ['GET', '/api/saves/c-uno/history/3'], ['POST', '/api/saves/c-uno/restore'],
-  ['GET', '/api/billing/entitlements'], ['POST', '/api/billing/verify'], ['POST', '/api/billing/restore'], ['POST', '/api/billing/credits/ack']];
+  ['GET', '/api/billing/entitlements'], ['POST', '/api/billing/verify'], ['POST', '/api/billing/restore'], ['POST', '/api/billing/credits/ack'],
+  ['POST', '/api/account/rewards/time'], ['POST', '/api/account/rewards/blocks'], ['POST', '/api/account/rewards/ad'], ['GET', '/api/account/rewards/daily'], ['POST', '/api/account/rewards/daily'],
+  ['GET', '/api/account/rewards/community/instagram'], ['POST', '/api/account/rewards/community/benvenuto'],
+  ['GET', '/api/account/deposit'], ['GET', '/api/account/deposit/history'], ['POST', '/api/account/deposit/claim'], ['POST', '/api/account/deposit/ack'], ['POST', '/api/account/deposit/release'], ['GET', '/api/account/achievements'],
+  ['GET', '/api/account/profile'], ['PUT', '/api/account/profile'], ['GET', '/api/account/pass'], ['POST', '/api/account/pass/claim'], ['POST', '/api/account/pass/test']];
 assert.equal(APP_API_ROUTES.length, OPEN.length);
 for (const [method, path] of OPEN) { assert.ok(isOpenAppRoute(method, path), `${method} ${path}`); const r = await call(path, { method, raw: ['POST', 'PUT'].includes(method) ? '{}' : null }); assert.ok(!closedByGate(r), `${method} ${path} deve superare il cancello (stato ${r.status})`); }
-ok('the 17 routes of the app pass the site password (and are answered by the Worker)');
+ok('the 35 routes of the app pass the site password (and are answered by the Worker)');
 const CLOSED = [['GET', '/api/admin'], ['PUT', '/api/admin'], ['GET', '/api/admin/session'], ['POST', '/api/admin/session'], ['POST', '/api/admin/credential'], ['GET', '/api/admin/stats'], ['GET', '/api/admin/catalog-logos/x'],
   ['POST', '/api/translate'], ['GET', '/api/translate/status'], ['GET', '/api/logos'], ['PUT', '/api/logos/p1'], ['GET', '/api/ads/config'], ['GET', '/api/account/ads/config'], ['POST', '/api/account/ads/reward'],
   ['POST', '/api/account/email'], ['POST', '/api/account/email/resend'], ['POST', '/api/account/email/verify'], ['POST', '/api/account/recover'], ['POST', '/api/account/reset'], ['POST', '/api/account/reset/check'],
-  ['POST', '/api/account/rewards/time'], ['POST', '/api/account/rewards/blocks'], ['POST', '/api/account/rewards/ad'], ['GET', '/api/account/rewards/daily'], ['POST', '/api/account/rewards/daily'], ['GET', '/api/account/rewards/community/x'],
+  ['GET', '/api/account/rewards/community/x'], ['POST', '/api/account/rewards/community/tiktok'], ['GET', '/api/mp/status'], ['POST', '/api/mp/matches'], ['GET', '/api/push/status'], ['GET', '/api/testlab/status'],
   ['POST', '/api/billing/apple/notifications'],
   ['GET', '/'], ['GET', '/index.html'], ['GET', '/src/main.js'], ['GET', '/sw.js'], ['GET', '/wrangler.test.local.jsonc'], ['GET', '/.dev.vars'], ['GET', '/__test-logout']];
 for (const [method, path] of CLOSED) { const r = await call(path, { method, raw: ['POST', 'PUT'].includes(method) ? '{}' : null }); assert.ok(closedByGate(r) || r.status === 200 && path === '/__test-logout', `${method} ${path} resta chiuso (stato ${r.status})`); }
-ok(`${CLOSED.length} routes stay behind the site password (admin, translate, logos, ads, e-mail and recovery, rewards, Apple, pages and files)`);
+ok(`${CLOSED.length} routes stay behind the site password (admin, translate, logos, ads, e-mail and recovery, Multiplayer, push, Test Lab, Apple, pages and files)`);
 for (const [method, path] of [['GET', '/api/account/register'], ['PUT', '/api/account/login'], ['GET', '/api/billing/verify'], ['POST', '/api/billing/entitlements'], ['HEAD', '/api/account/me'], ['PATCH', '/api/saves/c-uno'],
   ['GET', '/api/account/me/'], ['GET', '/api/account/ME'], ['GET', '/API/account/me'], ['GET', '/api/saves/C-UNO'], ['GET', '/api/saves/c_uno'], ['GET', '/api/saves/c-uno/history/x'], ['GET', '/api/saves/c-uno/history/1/2'], ['POST', '/api/saves/c-uno/restore/'],
-  ['GET', '/api/saves/%2e%2e/admin'], ['GET', '/api/saves/c-uno%2fx'], ['POST', '/api/billing/verify/'], ['POST', '/api/billing/verifyx'], ['GET', '/api/account/me/../admin'], ['GET', `/api/saves/${'a'.repeat(41)}`]]) {
+  ['GET', '/api/saves/%2e%2e/admin'], ['GET', '/api/saves/c-uno%2fx'], ['POST', '/api/billing/verify/'], ['POST', '/api/billing/verifyx'], ['GET', '/api/account/me/../admin'], ['GET', `/api/saves/${'a'.repeat(41)}`],
+  ['DELETE', '/api/account/profile'], ['POST', '/api/account/profile'], ['GET', '/api/account/profile/'], ['GET', '/api/account/profile/altro'], ['POST', '/api/account/pass'], ['GET', '/api/account/pass/claim'], ['POST', '/api/account/pass/claim/'], ['POST', '/api/account/passx'],
+  ['GET', '/api/account/pass/test'], ['POST', '/api/account/deposit'], ['GET', '/api/account/deposit/claim'], ['POST', '/api/account/deposit/x'], ['POST', '/api/account/achievements'], ['GET', '/api/account/rewards/time'], ['POST', '/api/account/rewards/daily/'], ['POST', '/api/account/rewards/community/instagram/x']]) {
   const r = await call(path, { method, raw: ['POST', 'PUT', 'PATCH'].includes(method) ? '{}' : null }); assert.ok(closedByGate(r), `${method} ${path} deve restare chiuso (stato ${r.status}, ${r.text.slice(0, 40)})`);
 }
 ok('wrong method, trailing slash, case, encoded or dotted paths, over-long or malformed slots: all closed');
@@ -57,10 +63,11 @@ local.env.TEST_ACCESS_PASSWORD = ''; assert.equal((await call('/api/account/stat
 
 // ---- 3. the routes keep their own authentication
 let r = await call('/api/account/me'); assert.equal(r.status, 401); assert.ok(!closedByGate(r)); ok('/api/account/me without an account session: 401 from the application, not from the gate');
-for (const [method, path] of [['GET', '/api/saves'], ['GET', '/api/billing/entitlements'], ['DELETE', '/api/account'], ['POST', '/api/billing/verify'], ['POST', '/api/billing/restore'], ['POST', '/api/billing/credits/ack'], ['PUT', '/api/saves/c-uno']]) {
+for (const [method, path] of [['GET', '/api/saves'], ['GET', '/api/billing/entitlements'], ['DELETE', '/api/account'], ['POST', '/api/billing/verify'], ['POST', '/api/billing/restore'], ['POST', '/api/billing/credits/ack'], ['PUT', '/api/saves/c-uno'],
+  ...OPEN.slice(17)]) {
   for (const token of [null, 'inventato', `${'a'.repeat(64)}`]) { const x = await call(path, { method, token, raw: ['POST', 'PUT'].includes(method) ? '{}' : null }); assert.equal(x.status, 401, `${method} ${path} ${token ? 'with a fake token' : 'with no token'} → ${x.status}`); }
 }
-ok('saves, purchases, restore and deletion refuse no token and invented tokens (401)');
+ok('saves, purchases, restore, deletion, rewards, deposit, profile and Pass refuse no token and invented tokens (401)');
 const register = async (username, password, ip) => { const proof = await client.passwordProof(username, password); const x = await call('/api/account/register', { method: 'POST', body: { username, proof }, ip }); assert.equal(x.status, 201, `${username}: ${x.status}`); return x.body.token; };
 const A = await register('prova.a', 'password-di-a', '203.0.113.21'), B = await register('prova.b', 'password-di-b', '203.0.113.22');
 const careerFor = slot => JSON.stringify({ career: { id: slot.replace(/^c-/, ''), electionHistory: [] }, clock: { currentDate: '2026-10-12' }, game: { week: { index: 1, number: 1 } } });
@@ -74,6 +81,17 @@ await call('/api/saves/c-uno', { method: 'DELETE', token: B }); x = await call('
 x = await call('/api/saves/c-uno/history', { token: B }); assert.ok(!JSON.stringify(x.body).includes('"revision":1') || x.status === 200);
 const rowsOf = sql => local.sqlite.prepare(sql).all();
 assert.equal(rowsOf(`SELECT * FROM saves WHERE user_id = (SELECT id FROM users WHERE username = 'prova.a')`).length, 1); ok('in D1 the rows of A are still A’s only');
+// profile, deposit, achievements and Pass: each account sees and changes its own only; the simulated purchases exist only with PASS_TEST_PURCHASES="1"
+{
+  Object.assign(local.env, { PASS_ENABLED: '1', PASS_TEST_PURCHASES: '1', PASS_STARTS_AT: new Date(Date.now() - 86_400_000).toISOString() });
+  for (const token of [A, B]) for (const path of ['/api/account/profile', '/api/account/pass', '/api/account/deposit', '/api/account/deposit/history', '/api/account/achievements', '/api/account/rewards/daily']) assert.equal((await call(path, { token })).status, 200, path);
+  const before = (await call('/api/account/profile', { token: B })).body.profile;
+  assert.equal((await call('/api/account/pass/test', { method: 'POST', token: A, body: { kind: 'stagione' } })).status, 200);
+  assert.equal((await call('/api/account/pass', { token: A })).body.premium.active, true); assert.equal((await call('/api/account/pass', { token: B })).body.premium.active, false);
+  assert.deepEqual((await call('/api/account/profile', { token: B })).body.profile, before);
+  local.env.PASS_TEST_PURCHASES = '0'; assert.equal((await call('/api/account/pass/test', { method: 'POST', token: B, body: { kind: 'stagione' } })).status, 404); assert.equal((await call('/api/account/pass', { token: B })).body.premium.active, false);
+  ok('rewards, profile and Pass answer to a signed-in account, the test Premium of A never reaches B, and without PASS_TEST_PURCHASES there is no simulated purchase');
+}
 // ---- 5. purchases: one account, nothing without Google
 const T = 'tokenTESTTESTTESTTESTTEST-1';
 x = await call('/api/billing/verify', { method: 'POST', token: A, body: { productId: 'politicando_funds_6000', purchaseToken: T } });
