@@ -117,13 +117,21 @@ function judge(scene, style, { topicId, nodeId }) {
   if (topicId === scene.salientTopic) score += 3;
   return { score: Math.round(clamp(score + noise, 5, 95)), why };
 }
+// A reaction already heard in this scene is not said again when the bank has another one for the same moment.
+const freshLine = (scene, who, key, args = []) => {
+  const heard = new Set(scene.history.map(item => item.reactions?.[who]).filter(Boolean)), first = line(scene, key, args); if (![...heard].some(text => sameShape(text, first))) return first;
+  for (let k = 1; k <= 6; k++) { const other = line({ ...scene, seed: `${scene.seed}|${k}` }, key, args); if (![...heard].some(text => sameShape(text, other))) return other; }
+  return first;
+};
+// (the subject changes from one question to the next: two lines are the same when they share their first and last words)
+const sameShape = (a, b) => { const cut = text => { const words = String(text).split(/\s+/); return `${words.slice(0, 4).join(' ')}|${words.slice(-3).join(' ')}`; }; return cut(a) === cut(b); };
 const reactionLines = (scene, style, result, topic) => {
   const rival = cast(scene, 'rivale').name, host = cast(scene, 'conduttore').name;
   const good = result.score >= 62, bad = result.score < 45;
   return {
-    host: line(scene, good ? 'reaction.hostGood' : bad ? 'reaction.hostBad' : 'reaction.hostMid', [host, topic]),
-    rival: line(scene, style === 'attacco' ? (good ? 'reaction.rivalGoodAttack' : 'reaction.rivalBadAttack') : good ? 'reaction.rivalGood' : 'reaction.rivalBad', [rival]),
-    audience: line(scene, good ? 'reaction.audienceGood' : bad ? 'reaction.audienceBad' : 'reaction.audienceMid')
+    host: freshLine(scene, 'host', good ? 'reaction.hostGood' : bad ? 'reaction.hostBad' : 'reaction.hostMid', [host, topic]),
+    rival: freshLine(scene, 'rival', style === 'attacco' ? (good ? 'reaction.rivalGoodAttack' : 'reaction.rivalBadAttack') : good ? 'reaction.rivalGood' : 'reaction.rivalBad', [rival]),
+    audience: freshLine(scene, 'audience', good ? 'reaction.audienceGood' : bad ? 'reaction.audienceBad' : 'reaction.audienceMid')
   };
 };
 
@@ -285,7 +293,7 @@ function chooseDebate(input, choiceId) {
       const score = Math.round(clamp(base + stats(scene).competence * 0.12 + noise, 5, 95));
       scene.scores.push({ node: 'domanda', kind: 'domanda', style: choiceId, score });
       mood((score - 50) / 3.5);
-      log({ ask: choiceId, score, why: [rivalWeak ? 'un avversario in difficoltà' : 'un avversario che regge'], reactions: { host: `${cast(scene, 'conduttore').name}: «Domanda diretta: risponda.»`, rival: score >= 55 ? `${rival.name} esita e cerca le parole.` : `${rival.name}: «Una domanda a effetto, ma la risposta è semplice.»`, audience: score >= 55 ? 'Il pubblico è colpito.' : 'Il pubblico non si lascia convincere.' } });
+      log({ ask: choiceId, score, why: [rivalWeak ? 'un avversario in difficoltà' : 'un avversario che regge'], reactions: { host: score >= 55 ? `${cast(scene, 'conduttore').name}: «La domanda resta sul tavolo. Andiamo avanti.»` : `${cast(scene, 'conduttore').name}: «La risposta c’è. Andiamo avanti.»`, rival: score >= 55 ? `${rival.name} esita e cerca le parole.` : `${rival.name}: «Una domanda a effetto, ma la risposta è semplice.»`, audience: score >= 55 ? 'Il pubblico è colpito.' : 'Il pubblico non si lascia convincere.' } });
     }
     next = NEXT.domanda;
   } else if (scene.nodeId === 'attacco') {

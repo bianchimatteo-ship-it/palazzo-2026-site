@@ -13,7 +13,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, send, screensho
     await S(`try { store.sceneAbandon(); } catch {} store.getState().game.week.ap = 6; store.getState().game.week.activityUses = {}; try { await store.startActivityScene(${JSON.stringify(activity)}, {}); } catch (e) { return e.message; } return true;`);
     await wait(() => evaluate('Boolean(document.querySelector(".scene[data-scene-kind=attivita] .st-svg"))'), 15000); await pause(1200);
   };
-  const probe = () => evaluate(`(() => { const live = [...document.querySelectorAll('.rm-live')]; const said = document.querySelector('.scene-said'); return { setting: document.documentElement.dataset.sceneMotion, live: live.length, running: live.filter(el => getComputedStyle(el).animationName !== 'none').length, entrance: said ? getComputedStyle(said).animationName : null, ambience: document.querySelector('[data-ambience]')?.dataset.ambience ?? null, actors: document.querySelectorAll('.st-actor').length }; })()`);
+  const probe = () => evaluate(`(() => { const live = [...document.querySelectorAll('.rm-live')]; const said = document.querySelector('.sb-beat.is-now'); return { setting: document.documentElement.dataset.sceneMotion, live: live.length, running: live.filter(el => getComputedStyle(el).animationName !== 'none').length, entrance: said ? getComputedStyle(said).animationName : null, ambience: document.querySelector('[data-ambience]')?.dataset.ambience ?? null, actors: document.querySelectorAll('.st-actor').length }; })()`);
   const modes = [['full', false, 'movimento-attivo'], ['reduced', false, 'movimento-ridotto'], ['off', false, 'movimento-disattivato'], ['full', true, 'preferenza-sistema']];
   const results = [];
   for (const [value, system, name] of modes) {

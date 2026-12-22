@@ -70,7 +70,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.equal(await sceneNode(), 'saluto');
   const at = await rect(player);
   await click('[data-scene-choice="caloroso"]'); assert.equal(await sceneNode(), 'tema1');
-  assert.match(await evaluate(`document.querySelector('.scene-dialogue').innerText`), /Hai detto/, 'Si vede la battuta pronunciata.');
+  assert.match(await evaluate(`document.querySelector('.sb-beat.is-now').innerText`), /Hai detto/, 'Si vede la battuta pronunciata.');
   const before = await evaluate(`document.querySelector('.st-crowd').className.baseVal ?? document.querySelector('.st-crowd').getAttribute('class')`);
   assert.match(before, /is-(applause|cheer|mixed|boo|quiet)/);
   // the gestures of the characters have a beginning and an end (no loop for ever), none is duplicated or orphaned, and when they are over nothing of the actors still moves
@@ -95,6 +95,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   // layout at every width: the stage is entirely visible, nothing scrolls sideways
   for (const [name, w, h, mobile] of [['320', 320, 700, true], ['390', 390, 800, true], ['768', 768, 1000, true], ['1024', 1024, 768, false], ['1440', 1440, 900, false]]) {
     await viewport(w, h, mobile); await pause(500);
+    await evaluate(`document.querySelector('[data-beat="all"]:not([hidden])')?.click(), document.querySelector('.scene-motion') && (document.querySelector('.scene-motion').open = true), true`); await pause(100);   // (the choices come after the lines, the motion menu is open)
     const m = await evaluate(`(() => { const d = document.documentElement; const stage = document.querySelector('.scene-stage').getBoundingClientRect(); const svg = document.querySelector('.st-svg').getBoundingClientRect(); return { over: d.scrollWidth - innerWidth, inside: svg.left >= stage.left - 1 && svg.right <= stage.right + 1 && svg.top >= stage.top - 1 && svg.bottom <= stage.bottom + 1, ratio: svg.width / svg.height, controls: Math.min(...[...document.querySelectorAll('.scene-choice, .scene-controls button')].map(b => b.getBoundingClientRect().height)) }; })()`);
     assert.ok(m.over <= 1, `${name}px: nessuno scorrimento orizzontale (${m.over}).`);
     assert.ok(m.inside, `${name}px: il palco è interamente visibile.`);

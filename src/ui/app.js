@@ -12,7 +12,7 @@ import { createSyncEngine } from '../data/repositories/sync-queue.js?v=20261222-
 import { DATA_SOURCES, isSelectableParty } from '../data/schema.js?v=20261222-5';
 import { isRealCollectionLoaded, loadRealCollections, optionalDocumentStatus, loadRealCollectionsSettled, pristineRecord, realDataFailures, realDatabase, refreshAdminOverrides } from '../data/repositories/real-data.js?v=20261222-5';
 import { addAdminParty, addRoleOverride, clearAdminArchive, exportAdminArchive, importAdminArchive, loadSharedArchive, removeRoleOverride, resetRecordOverride, saveRecordOverride, setRecordField, setRecordHidden } from '../data/repositories/admin-store.js?v=20261222-5';
-import { PLAN_MAX, accordWarning, applyLabFilter, budgetPreview, designFromForm, drawLogoEditor, exportLogo, isFloorOpen, labFilter, measureBackground, newsMedia, newsPopupHtml, panFromDrag, planConfirmLines, planFromForm, planKey, policyFields, policyPreview, popupItem, projectPreview, rangeText, renderCinematic, renderCivicPage, renderConsequencesPage, renderCountryScene, renderCountrySceneLauncher, renderOutcome, renderLabPage, renderLawCyclePage, renderLifePage, renderLogoEditor, renderPeoplePage, renderPlanTray, renderRegimeInstitution, renderRegimePage, renderRegimePeople, requestFromForm } from './lazy-views.js?v=20261222-5';
+import { PLAN_MAX, accordWarning, applyLabFilter, budgetPreview, designFromForm, drawLogoEditor, exportLogo, isFloorOpen, labFilter, measureBackground, newsMedia, newsPopupHtml, panFromDrag, planConfirmLines, planFromForm, planKey, policyFields, policyPreview, popupItem, projectPreview, rangeText, renderCinematic, renderCivicPage, renderConsequencesPage, renderCountryScene, renderCountrySceneLauncher, renderOutcome, moveBeat, syncBeats, renderLabPage, renderLawCyclePage, renderLifePage, renderLogoEditor, renderPeoplePage, renderPlanTray, renderRegimeInstitution, renderRegimePage, renderRegimePeople, requestFromForm } from './lazy-views.js?v=20261222-5';
 import { renderAdminPanel } from './lazy-views.js?v=20261222-5';
 import { fetchAdminStats, saveStoreInstalls, closeSharedSession, hasSharedSession, isAdminVerified, openSharedSession, rotateSharedCredential, publishSharedArchive, publishCatalogLogo, refreshSharedArchive, removeCatalogLogo, sharedApiUrl, sharedLogoUrl, sharedSyncStatus, verifySharedSession } from '../data/repositories/admin-sync.js?v=20261222-5';
 // TEST build for Internal Testing (declared only by build-www with POLITICANDO_API_ORIGIN): a permanent label, so that nobody takes it for the store app. A store build never has the tag.
@@ -294,6 +294,13 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const wizardTerritoryView = () => wizardTerritory() ?? { status: wizardData.failed.some(item => WIZARD_TERRITORY.includes(item.name)) ? 'error' : 'loading', error: wizardData.failed.find(item => WIZARD_TERRITORY.includes(item.name))?.message ?? '' };
   const wizardDataStatus = () => ({ loading: wizardData.status === 'loading', failed: wizardData.failed.filter(item => !WIZARD_TERRITORY.includes(item.name)).map(item => dataLabel(item.name)) });
   let toastTimer;
+  // A notice stays for its own time, counted from when it appeared: a page redrawn meanwhile (every choice of a scene, every tab) neither starts it again nor keeps it over the text.
+  const toastShown = { text: null, until: 0 };
+  const armToast = state => {
+    clearTimeout(toastTimer); const text = state.ui.toast; if (!text) { toastShown.text = null; return; }
+    if (toastShown.text !== text) { toastShown.text = text; toastShown.until = Date.now() + ({ short: 1600, normal: 3000, long: 5500 }[settings.toastLength] ?? 3000); }
+    toastTimer = setTimeout(() => { const s = store.getState(); toastShown.text = null; if (s.ui.toast) { s.ui.toast = null; root.querySelector?.('.toast')?.remove?.(); } }, Math.max(0, toastShown.until - Date.now()));
+  };
   // The logo editor (crop, ratio, zoom, transparency, dominant colour) for the party made in the wizard.
   let logoEditor = null;
   let logoEditorImage = null;
@@ -704,6 +711,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const afterSceneRender = state => {
     const scene = state.scene;
     if (!scene) return;
+    syncBeats(root);
     const autoplay = scene.kind === 'voto' && settings.sceneMotion === 'full' && scene.nodeId !== 'uscita';
     stagePlayerApi().then(stage => stage.playStage(root, { motion: settings.sceneMotion, seen: scene.stageSeen === scene.nodeId, autoplay, onSeen: id => store.sceneMarkSeen(id), onEnd: () => { try { if (store.getState().scene?.nodeId === scene.nodeId) store.sceneChoose('continua'); } catch { /* the buttons lead */ } } })).catch(() => {});
   };
@@ -971,7 +979,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       let host = root.querySelector?.(':scope > politicando-multiplayer');
       if (!host || host.dataset.from !== mpFrom) { root.innerHTML = `<politicando-multiplayer data-from="${mpFrom}"></politicando-multiplayer><div class="app-shell mp-app-extras"></div>`; import('./multiplayer-page.js?v=20261222-5').catch(() => {}); }
       root.lastElementChild.innerHTML = `${mpFrom === 'career' && state.game ? tutorialCard(state) : ''}${renderConfirmDialog(pendingConfirm)}${state.ui.toast && settings.toasts === 'on' ? `<div class="toast" role="status">${icon('spark', 17)}${esc(state.ui.toast)}</div>` : ''}`;
-      if (state.ui.toast) { clearTimeout(toastTimer); toastTimer = setTimeout(() => { const s = store.getState(); if (s.ui.toast) { s.ui.toast = null; root.querySelector?.('.toast')?.remove?.(); } }, { short: 1600, normal: 3200, long: 6000 }[settings.toastLength] ?? 3200); }
+      armToast(state);
       if (pendingConfirm) root.querySelector?.('[data-confirm="cancel"]')?.focus?.();
       return;
     }
@@ -996,7 +1004,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // A scene (the television debate) is a screen of its own while it lasts, like the election night: the career is not drawn, its time does not move.
     if (state.scene) {
       root.innerHTML = `<div class="app-shell scene-shell"><div class="night-menu-row"><button type="button" class="ghost-button" data-action="menu">Menu</button></div>${renderScene(state, { identity: careerIdentity(state), motion: settings.sceneMotion })}${renderConfirmDialog(pendingConfirm)}${state.ui.toast && settings.toasts === 'on' ? `<div class="toast" role="status">${icon('spark', 17)}${esc(state.ui.toast)}</div>` : ''}</div>`;
-      if (state.ui.toast) { clearTimeout(toastTimer); toastTimer = setTimeout(() => { const s = store.getState(); if (s.ui.toast) { s.ui.toast = null; root.querySelector?.('.toast')?.remove?.(); } }, { short: 1600, normal: 3200, long: 6000 }[settings.toastLength] ?? 3200); }
+      armToast(state);
       afterSceneRender(state);
       return;
     }
@@ -1004,7 +1012,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (state.night) {
       root.innerHTML = `<div class="app-shell night-shell"><div class="night-menu-row"><button type="button" class="ghost-button" data-action="menu">Menu</button></div>${renderElectionNight(state, { tab: nightTab, area: nightArea, boundaries: realDatabase.italyBoundaries ?? null })}${renderConfirmDialog(pendingConfirm)}${state.ui.toast && settings.toasts === 'on' ? `<div class="toast" role="status">${icon('spark', 17)}${esc(state.ui.toast)}</div>` : ''}</div>`;
       nightMotionApi().then(module => module.playNightMotion(root, { motion: settings.sceneMotion, key: state.night.key })).catch(() => {});
-      if (state.ui.toast) { clearTimeout(toastTimer); toastTimer = setTimeout(() => { const s = store.getState(); if (s.ui.toast) { s.ui.toast = null; root.querySelector?.('.toast')?.remove?.(); } }, { short: 1600, normal: 3200, long: 6000 }[settings.toastLength] ?? 3200); }
+      armToast(state);
       return;
     }
     // The weekly pop-up of the newsroom: the week is looked at once (the save remembers it), never while something else asks for the player's attention and never if the player turned it off.
@@ -1083,7 +1091,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (pushApi && !pushUi.busy && Date.now() - pushUi.at > 15000 && root.querySelector?.('[data-settings-group="Notifiche push"]')) refreshPush();
     { const overlay = root.querySelector?.('[data-protest-overlay]'); const id = overlay?.querySelector?.('[data-protest-card]')?.dataset?.protestCard ?? null; if (id && id !== protestFocus) { protestFocus = id; overlay.querySelector('.protest-act:not(:disabled), .protest-later')?.focus?.({ preventScroll: true }); } else if (!id) protestFocus = null; }
     // When a notice ends only the notice goes: drawing the page again would rebuild its selects under the player.
-    if (state.ui.toast) { clearTimeout(toastTimer); toastTimer = setTimeout(() => { const s = store.getState(); if (s.ui.toast) { s.ui.toast = null; root.querySelector?.('.toast')?.remove?.(); } }, { short: 1600, normal: 2600, long: 4500 }[settings.toastLength] ?? 2600); }
+    armToast(state);
   };
   // A protest of the territory whose scene has not been seen yet (the pop-up comes after the week report and the newsroom pop-up; it can be left for later, the protest stays on the page of the institution).
   const hasUnseenProtest = s => (s.local?.institutions ?? []).some(inst => inst.status === 'active' && (inst.life?.protests?.active ?? []).some(item => !item.seen));
@@ -2145,9 +2153,10 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (event.target.closest?.('[data-life-logo-clear]')) { clearFoundLogo(); const box = root.querySelector('[data-life-logo-preview]'), input = root.querySelector('[data-life-logo-upload]'); if (box) box.hidden = true; if (input) input.value = ''; return; }
     const pushAction = event.target.closest('[data-push-action]')?.dataset.pushAction;
     if (pushAction) { await runPushAction(pushAction); return; }
-    const sceneControl = event.target.closest('[data-scene-choice],[data-scene-abandon],[data-scene-start],[data-scene-start-kind],[data-scene-skip],[data-stage-skip],[data-stage-pause],[data-scene-motion-set]');
+    const sceneControl = event.target.closest('[data-scene-choice],[data-scene-abandon],[data-scene-start],[data-scene-start-kind],[data-scene-skip],[data-stage-skip],[data-stage-pause],[data-scene-motion-set],[data-beat]');
     if (sceneControl) {
       try {
+        if (sceneControl.matches('[data-beat]')) { moveBeat(root, sceneControl.dataset.beat); return; }
         if (sceneControl.matches('[data-stage-skip]')) { stagePlayerApi.now()?.stageSkip(); return; }
         if (sceneControl.matches('[data-stage-pause]')) { const stage = stagePlayerApi.now(); if (!stage) return; if (stage.stageIsPaused()) { stage.stageResume(); sceneControl.textContent = 'Pausa'; sceneControl.setAttribute('aria-pressed', 'false'); } else { stage.stagePause(); sceneControl.textContent = 'Riprendi'; sceneControl.setAttribute('aria-pressed', 'true'); } return; }
         if (sceneControl.matches('[data-scene-motion-set]')) { settings = saveSetting('sceneMotion', sceneControl.dataset.sceneMotionSet, settingsScope()); applySettings(); render(store.getState(), store.getLastSaved()); return; }

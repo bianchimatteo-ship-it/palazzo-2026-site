@@ -5290,7 +5290,7 @@ export const store = {
     if (!state.scene) throw new Error('Nessuna scena in corso.');
     if (state.scene.status === 'done' && choiceId === 'fine') return finishScene();
     const scene = chooseInScene(state.scene, choiceId);
-    state = { ...state, scene };
+    state = { ...state, scene, ui: { ...state.ui, toast: null } };   // (the notice of the entrance is over: it never stays on the lines that follow)
     if (scene.status === 'declined') return finishScene();
     if (scene.kind === 'voto' && scene.status === 'done') return finishScene();
     persist(); emit();

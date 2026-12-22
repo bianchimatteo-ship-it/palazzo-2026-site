@@ -66,6 +66,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
       assert.ok(box.scroll <= 1, `${key} a ${width}px: nessuno scorrimento laterale.`);
       assert.equal(await evaluate('document.querySelectorAll(".st-actor").length'), 4, `${key}: tre persone che parlano e una che ascolta.`);
       assert.equal(await evaluate(`document.querySelectorAll('.scene-choice').length >= 1`), true);
+      await evaluate(`document.querySelector('[data-beat="all"]:not([hidden])')?.click(), true`);   // (the choices come after the lines)
       const heights = await evaluate(`[...document.querySelectorAll('.scene-choice, [data-scene-abandon], [data-stage-skip], [data-stage-pause]')].map(b => Math.round(b.getBoundingClientRect().height))`);
       assert.ok(heights.length >= 3 && heights.every(h => h >= (mobile ? 44 : 36)), `${key} a ${width}px: i pulsanti si toccano (altezze ${heights.join(', ')}).`);
       await S('store.sceneAbandon(); return true;'); await pause(200);

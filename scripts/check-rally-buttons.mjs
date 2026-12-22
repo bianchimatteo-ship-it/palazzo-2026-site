@@ -57,14 +57,16 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
     const count = await evaluate(`document.querySelectorAll('.scene-choice').length`); maxChoices = Math.max(maxChoices, count);
     for (const [width, height, mobile] of SIZES) {
       await viewport(width, height, mobile); await pause(250);
+      await evaluate(`document.querySelector('[data-beat="all"]:not([hidden])')?.click(), true`);   // (the choices come after the lines)
       const g = await geometry('.scene-choice', '.scene-choices');
       assert.deepEqual(g.bad, [], `comizio «${node}» ${width}×${height}: ${count} pulsanti distinti, interi e toccabili`);
       assert.equal(await evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth <= 1'), true, `comizio «${node}» ${width}×${height}: nessuno scorrimento orizzontale`);
-      const controls = await geometry('[data-scene-abandon], [data-stage-skip], [data-stage-pause], [data-scene-motion-set]', '.scene');
+      const controls = await geometry('[data-scene-abandon], [data-stage-skip], [data-stage-pause], .scene-motion > summary', '.scene');
       assert.deepEqual(controls.bad.filter(item => !item.startsWith('troppo')), [], `comizio «${node}» ${width}×${height}: i controlli non si sovrappongono`);
     }
     await viewport(390, 844, true);
-    if (node === 'saluto' && steps === 0) { await lang('en'); const g = await geometry('.scene-choice', '.scene-choices'); assert.deepEqual(g.bad.filter(item => !item.startsWith('troppo')), [], 'comizio in inglese: nessuna sovrapposizione'); await lang('it'); }
+    if (node === 'saluto' && steps === 0) { await lang('en'); await evaluate(`document.querySelector('[data-beat="all"]:not([hidden])')?.click(), true`);   // (the choices come after the lines)
+      const g = await geometry('.scene-choice', '.scene-choices'); assert.deepEqual(g.bad.filter(item => !item.startsWith('troppo')), [], 'comizio in inglese: nessuna sovrapposizione'); await lang('it'); }
     if (node === 'uscita' || node === 'esito' || (await evaluate(`Boolean(document.querySelector('[data-scene-choice="fine"]'))`))) break;
     const choices = await evaluate(`[...document.querySelectorAll('[data-scene-choice]:not([disabled])')].map(b => b.dataset.sceneChoice)`);
     await click(`[data-scene-choice="${choices[steps++ % choices.length]}"]`);

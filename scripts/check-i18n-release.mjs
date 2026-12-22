@@ -52,11 +52,11 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version }) => {
         // the language changed in the middle of the encounter: Italian and English both come back whole, on the same moment
         if (node === 'r2' && offset === picks[0] && name === 'sede') {
           await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('it')).then(() => true)`); await pause(500);
-          const italian = await evaluate(`document.querySelector('.scene-dialogue')?.innerText ?? ''`);
+          const italian = await evaluate(`document.querySelector('.scene-dialogue')?.textContent ?? ''`);
           assert.ok(/Hai detto|Perché/.test(italian) && !/You said|Why/.test(italian), `Cambiando lingua a metà scena il testo torna italiano (${italian.slice(0, 80)})`);
           assert.equal(await evaluate(`document.querySelector('.scene')?.dataset.sceneNode`), node, 'Cambiare lingua non sposta la scena.');
           await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('en')).then(() => true)`); await pause(500);
-          const english = await evaluate(`document.querySelector('.scene-dialogue')?.innerText ?? ''`);
+          const english = await evaluate(`document.querySelector('.scene-dialogue')?.textContent ?? ''`);
           assert.ok(/You said/.test(english) && !/Hai detto/.test(english), `E tornando all’inglese il testo è inglese (${english.slice(0, 80)})`);
           await scan(`scena ${name} ${node} (dopo il cambio di lingua)`, evaluate, '.scene');
         }
