@@ -5,7 +5,7 @@
 //     the phrase book (src/data/i18n/en-*.js): exact phrases, phrases with numbers (`#`) or free parts (`{}`), and the numbers, currency and dates in English form.
 //     Proper names (people, parties, places, official denominations) are never in the phrase book: they stay as they are. A phrase that is not in the book stays Italian, never wrong.
 // Nothing here touches a career: the language is a view of the same data.
-import { saveSetting, isLanguageAvailable } from './settings.js?v=20261222-4';
+import { saveSetting, isLanguageAvailable } from './settings.js?v=20261222-5';
 
 // Italian is the language of the game. English has a reviewed phrase book (src/data/i18n/en-*.js) plus the automatic translator. French, Spanish and Russian have NO reviewed phrase book yet: they are produced
 // on request by the automatic translator (DeepL, through the Worker only), kept on the device per language, and what is not yet translated (or when the service is off or offline) stays in Italian.
@@ -108,10 +108,15 @@ function candidates(key) {
     for (const template of sorted) {
       if (template.lead.length >= 3) { const head = template.lead.slice(0, 3); if (!byLead.has(head)) byLead.set(head, []); byLead.get(head).push(template); } else open.push(template);
     }
-    book.index = { byLead, open };
+    // the ones that start with a free part are found by the first three letters of their longest fixed piece: a text without those letters cannot match (thousands of templates are not even looked at)
+    const always = [], byPiece = new Map();
+    open.forEach((template, order) => { template.order = order; const head = (template.longest ?? '').slice(0, 3); if (head.length < 3) { always.push(template); return; } if (!byPiece.has(head)) byPiece.set(head, []); byPiece.get(head).push(template); });
+    book.index = { byLead, always, byPiece };
   }
-  const near = (book.index.byLead.get(key.slice(0, 3)) ?? []).filter(template => key.startsWith(template.lead));
-  return near.length ? near.concat(book.index.open) : book.index.open;
+  const { byLead, always, byPiece } = book.index, near = (byLead.get(key.slice(0, 3)) ?? []).filter(template => key.startsWith(template.lead)), open = always.slice(), seen = new Set();
+  for (let at = 0; at + 3 <= key.length; at++) { const head = key.slice(at, at + 3); if (seen.has(head)) continue; seen.add(head); const group = byPiece.get(head); if (group) for (const template of group) if (key.includes(template.longest)) open.push(template); }
+  open.sort((a, b) => a.order - b.order);   // (from the most specific to the least, as before)
+  return near.concat(open);
 }
 const cache = new Map();
 function lookup(text, depth = 0) {
@@ -527,7 +532,7 @@ export function watchTree(root) {
 let loading = null;
 export function loadBook() {
   if (book?.loaded) return Promise.resolve(book);
-  loading ??= import('../data/i18n/index.js?v=20261222-4').then(module => { module.install(installBook); book.loaded = true; return book; });
+  loading ??= import('../data/i18n/index.js?v=20261222-5').then(module => { module.install(installBook); book.loaded = true; return book; });
   return loading;
 }
 // The title of the page (the tab) is read by people and by assistive technology: it follows the language like the rest (the Italian one is kept to go back to).

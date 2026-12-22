@@ -1,6 +1,6 @@
 // «Deposito premi»: the prize of the day and its week, the vouchers waiting, the career that receives them with what it would really get, the history. A drawing from the snapshot of deposit-service.js.
-import { REASONS, SOURCES, voucherFor } from '../data/rewards-center.js?v=20261222-4';
-import { amountOf, bar, chip, dateText, empty, esc, glyph, loading, notice, number, RESOURCE_GLYPH, resourceName } from './hub-kit.js?v=20261222-4';
+import { REASONS, SOURCES, voucherFor } from '../data/rewards-center.js?v=20261222-5';
+import { amountOf, bar, chip, dateText, empty, esc, glyph, loading, notice, number, RESOURCE_GLYPH, resourceName } from './hub-kit.js?v=20261222-5';
 
 const DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 const KIND = { emissione: 'Ricevuto', assegnazione: 'Assegnato', consegna: 'Accreditato', rifiuto: 'Non applicabile', rimborso: 'Rimborsato', trasferimento: 'Tornato nel deposito', scadenza: 'Scaduto' };
