@@ -92,8 +92,22 @@ button.hqc-resource-link:hover { border-color: var(--accent); transform: transla
 .hqc-decisions .hq-inbox-list { display: grid; gap: 12px; }
 
 /* 4. what is coming: the first election is the one that matters most */
-.hqc-elections .hq-election:first-child { padding: 12px 14px; border: 1px solid rgba(196,166,106,.45); border-radius: 8px; background: rgba(196,166,106,.07); }
-.hqc-elections .hq-election:first-child strong { font-size: 15px; }
+.cc-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.hqc .cc-card { display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; gap: 10px 12px; align-items: center; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.hqc .cc-card.is-first { border-color: rgba(196,166,106,.5); background: rgba(196,166,106,.07); }
+.cc-face { position: relative; display: block; width: 56px; height: 56px; }
+.cc-face > svg, .cc-face > .cc-initials { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--panel-3); color: var(--ink-2); font: 800 17px/1 Manrope, sans-serif; }
+.cc-face > i { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--panel-2); border-radius: 50%; background: #C4A66A; color: #1d1a15; }
+.hqc .cc-copy { display: grid; gap: 3px; min-width: 0; }
+.hqc .cc-copy strong { color: var(--ink); font: 700 16px/1.25 Manrope, sans-serif; overflow-wrap: anywhere; }
+.hqc .cc-state { color: var(--ink-2); font-size: 13px; font-weight: 700; }
+.hqc .cc-card.tone-good .cc-state { color: var(--good-ink, #9be0bb); } .hqc .cc-card.tone-warn .cc-state { color: #e0c68f; } .hqc .cc-card.tone-bad .cc-state { color: var(--critical-ink, #efb0a5); }
+.cc-facts { grid-column: 1 / -1; display: grid; gap: 0; margin: 0; }
+.cc-facts div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.cc-facts dt { color: var(--ink-3); font-size: 13px; } .cc-facts dd { margin: 0; color: var(--ink); font-size: 13.5px; font-weight: 650; text-align: right; overflow-wrap: anywhere; }
+.cc-facts .is-soon dd { color: #e0c68f; }
+.cc-note { grid-column: 1 / -1; margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.45; }
+.cc-action { grid-column: 1 / -1; align-self: end; } .hqc .cc-action button { width: 100%; min-height: 44px !important; justify-content: center; }
 .hqc-deadlines { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .hqc-deadlines li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
 .hqc-deadlines li > .glyph { color: var(--accent); }
@@ -187,7 +201,7 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
   .hqc-board > .hqc-overview { display: flex; margin: 8px 0 10px; }
   .hqc-more { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 40px; margin-top: 10px; border: 1px dashed var(--line-strong); border-radius: 8px; background: none; color: var(--accent); font: 700 13px/1.2 'DM Sans', sans-serif; cursor: pointer; }
   .hqc-more-cards { margin: 0 0 12px; }
-  .hqc-fold.is-folded.fold-1 > :nth-child(n+2), .hqc-fold.is-folded.fold-2 > :nth-child(n+3) { display: none; }
+  .hqc-fold.is-folded.fold-1 > :nth-child(n+2), .hqc-fold.is-folded.fold-2 > :nth-child(n+3), .hqc-fold.is-folded.fold-3 > :nth-child(n+4) { display: none; }
   .hqc-board > .is-folded-card { display: none; }
   /* Less density: the explanations of the blocks, the notes of the resources and the secondary chips give way. */
   .hqc-band .hqc-band-head p, .hqc-resource em, .hqc-resource .hq-dots, .hqc-resource .hq-bar { display: none; }

@@ -1,0 +1,30 @@
+// The candidatures of the Home (src/ui/candidacy-cards.js): one card for each vote or candidature, never the same one twice; the real avatar of the character, another face for another candidate and always the same one; the state,
+// the list, the date and the next step (with its page and tab) for a vote to come, an open window, a campaign and a race the party's secretary filled. No glyph of the interface falls back to the star by mistake.
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { startCareer, playWeek } from './lib/long-run.mjs';
+const version = (await readFile(new URL('../index.html', import.meta.url), 'utf8')).match(/main\.js\?v=([^"']+)/)?.[1];
+const load = path => import(new URL(`../src/${path}?v=${version}`, import.meta.url).href);
+const { candidacyCards, candidacyItems, faceOf, playerOf } = await load('ui/candidacy-cards.js'), { playerPortrait, avatarSvg } = await load('ui/avatar-svg.js'), { characterAvatar } = await load('core/avatar.js');
+const plain = html => html.replace(/\b(?:id|url|href|clip-path|fill|stroke|filter|mask)="?(?:#|url\(#)?[\w-]*\d[\w-]*\)?"?/g, '');
+const run = await startCareer({ level: 'deputato', seed: 'candidature' }); for (let i = 0; i < 2; i++) await playWeek(run);
+const state = structuredClone(run.store.getState()), player = playerOf(state);
+assert.ok(player, 'Il personaggio della carriera è nel suo archivio.');
+assert.equal(plain(faceOf(state, { player: true }, 44)), plain(playerPortrait(player, { size: 44, label: '' })), 'Il volto è l’avatar salvato.');
+const rival = plain(faceOf(state, { role: 'rivale', id: 'candidatura-simulata-77-1', name: 'Ada Neri' })), other = plain(faceOf(state, { role: 'rivale', id: 'candidatura-simulata-77-2', name: 'Ugo Poli' }));
+assert.equal(rival, plain(avatarSvg(characterAvatar({ role: 'rivale', id: 'candidatura-simulata-77-1', name: 'Ada Neri' }), { size: 44, label: '' })), 'È lo stesso volto del dibattito.'); assert.notEqual(rival, other, 'Due candidati non hanno lo stesso volto.');
+assert.match(faceOf(state, { name: 'Ada Neri' }), /AN/, 'Le iniziali solo quando non si sa chi è.');
+let items = candidacyItems(state); assert.ok(items.length >= 2); assert.equal(new Set(items.map(item => item.key)).size, items.length, 'Nessun doppione.');
+for (const item of items) assert.ok(item.title && item.role && item.status && item.list && item.when[1], JSON.stringify(item));
+const entry = state.game.elections.find(item => item.status === 'upcoming'); Object.assign(entry, { status: 'open', windowOpensAt: state.clock.currentDate, windowClosesAt: '2027-02-01' });
+items = candidacyItems(state); assert.equal(items[0].key, entry.id, 'Le candidature aperte vengono prima.'); assert.match(items[0].action, /data-campaign-goto=|data-section-tab-value="candidatura"/);
+const race = { id: 'gara-x', level: 'regionale', label: 'Regionali · Umbria', status: 'confirmed', electionDate: '2027-05-02', windowOpensAt: '2027-03-01', windowClosesAt: '2027-03-15', candidacy: { kind: 'cadre', personId: 'quadro-9', label: 'Ada Neri', role: 'presidente' } };
+state.races = { items: [race], archive: [] }; assert.ok(!candidacyItems(state).some(item => item.key === 'gara-x') || state.game.party?.rank === 'segretario', 'Le corse degli altri le vede chi guida il partito.');
+race.candidacy.kind = 'player'; const mine = candidacyItems(state).find(item => item.key === 'gara-x'); assert.equal(mine.status, 'Candidatura presentata'); assert.deepEqual(mine.face, { player: true });
+state.campaign = { id: 'c1', status: 'active', electionType: entry.type, electionLabel: entry.label, electionDate: '2027-02-20', playerCandidateId: 'me', candidacy: { role: 'deputato' }, nomination: { status: 'approved' }, alliances: [{ status: 'active', leaderCandidateId: 'me' }], candidates: [] }; entry.status = 'running'; entry.campaignId = 'c1';
+items = candidacyItems(state); assert.equal(items[0].key, 'campagna-c1'); assert.match(items[0].list, /coalizione di 2/); assert.match(items[0].action, /data-section-tab-value="campagna"/); assert.equal(items.filter(item => item.key === entry.id).length, 0, 'La campagna in corso non è anche nel calendario.');
+assert.doesNotMatch(candidacyCards(state), /undefined|null|NaN/);
+const visuals = await readFile(new URL('../src/ui/visuals.js', import.meta.url), 'utf8'), keys = new Set([...visuals.slice(visuals.indexOf('PATHS ='), visuals.indexOf('\n});')).matchAll(/[\s,{]'?([\w-]+)'?: '[Mm]/g)].map(match => match[1])), missing = [];
+for (const dir of ['ui', 'core']) for (const file of (await readdir(new URL(`../src/${dir}/`, import.meta.url))).filter(name => name.endsWith('.js'))) for (const [, name] of (await readFile(new URL(`../src/${dir}/${file}`, import.meta.url), 'utf8')).matchAll(/\bglyph\('([\w-]+)'/g)) if (!keys.has(name)) missing.push(`${file}: ${name}`);
+assert.deepEqual(missing, [], 'Ogni simbolo richiesto esiste: nessuna stella al suo posto.');
+console.log(`Candidature della Home: ${candidacyItems(state).length} schede senza doppioni, volto salvato del personaggio, un volto per ogni candidato, stato, lista, data e passo successivo.`);

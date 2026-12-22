@@ -4,7 +4,7 @@ import { ARTICLE_CATEGORIES, LP24, NEWSROOM_OUTLETS, RADIO_PROGRAMMES, STORY_KIN
 import { formatDate } from '../core/time.js?v=20261222-5';
 import { coverIllustration, illustration, lp24Logo, pickByHash } from './illustrations.js?v=20261222-5';
 import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261222-5';
-import { normalizeMedia } from '../core/news-engine.js?v=20261222-5';
+import { articlePage, normalizeMedia, readingState, whyRelevant } from '../core/news-engine.js?v=20261222-5';
 import { esc, meter } from './charts.js?v=20261222-5';
 import { glyph } from './visuals.js?v=20261222-5';
 import { bulletinScript, voiceAvailable, voiceError, voiceLine, voiceStatus, voiceTarget } from './radio-voice.js?v=20261222-5';
@@ -50,24 +50,37 @@ export function clipAtBoundary(text, limit = 220) {
 }
 const summaryOf = article => clipAtBoundary(article.deck || article.body?.[0] || '', 220);
 
-// A card of the paper: the scene of its category, category, date, outlet, headline, summary and the way to the whole story. BREAKING NEWS only for the articles that carry the flag.
-export function articleHtml(article, media, { lead = false } = {}) {
+const STATE_LABEL = { nuova: 'Nuova', 'da-leggere': 'Da leggere', letta: 'Letta', archivio: 'In archivio' };
+// What the card does not say yet: the paragraphs that only repeat its summary are left out of the full story.
+const beyondSummary = article => { const summary = summaryOf(article).replace(/…$/, ''); return (article.body ?? []).filter((paragraph, index) => !(index === 0 && (paragraph.startsWith(summary) && paragraph.length - summary.length < 40 || summary.startsWith(paragraph)))); };
+const newsNav = target => target ? `<button type="button" class="secondary-button news-go" data-nav="${esc(target.page)}">${esc(target.label)} <span aria-hidden="true">→</span></button>` : '';
+
+// A card of the paper: the scene of its category, whether it is new, category, date, outlet, headline, summary, why it concerns this career, and the whole story: what is not in the summary, the facts, the
+// steps before it and the page of the game it leads to. BREAKING NEWS only for the articles that carry the flag. `ctx` ({ week, name, partyNames, region, seat, inGovernment }) comes from the career.
+export function articleHtml(article, media, { lead = false, ctx = null } = {}) {
   const story = article.storyId ? media.stories.find(item => item.id === article.storyId) : null;
   const facts = (article.facts ?? []).length ? `<ul class="article-facts">${article.facts.map(item => `<li><small>${esc(item.label)}</small><b>${esc(item.value)}</b></li>`).join('')}</ul>` : '';
-  const link = story ? `<p class="article-story">${glyph('route', 13)} Fa parte di una vicenda: <b>${esc(story.title)}</b> · ${story.status === 'aperta' ? 'ancora aperta' : 'chiusa'} · ${story.timeline.length} ${story.timeline.length === 1 ? 'sviluppo' : 'sviluppi'}</p>` : '';
-  const category = categoryOf(article.category);
+  const before = story ? story.timeline.filter(item => item.articleId !== article.id && item.week <= article.week).slice(-3) : [];
+  const link = story ? `<div class="article-story"><p>${glyph('route', 13)} Fa parte di una vicenda: <b>${esc(story.title)}</b> · ${story.status === 'aperta' ? 'ancora aperta' : 'chiusa'} · ${story.timeline.length} ${story.timeline.length === 1 ? 'sviluppo' : 'sviluppi'}</p>${before.length ? `<ol class="story-timeline">${before.map(item => `<li class="${TONE[item.tone] ?? TONE.neutral}"><time>S${item.week}</time><span>${esc(item.text)}</span></li>`).join('')}</ol>` : ''}</div>` : '';
+  const category = categoryOf(article.category), state = ctx ? readingState(article, ctx.week) : null, why = ctx ? whyRelevant(article, ctx) : [];
   // The article can be read aloud by the device's own voice (only where it has one): the text stays on the page either way.
   const reading = voiceTarget() === `article:${article.id}`;
-  const listen = voiceAvailable() ? `<p class="article-listen"><button type="button" class="secondary-button ${reading ? 'is-on-air' : ''}" data-article-speak="${esc(article.id)}" data-voice-target="article:${esc(article.id)}" data-voice-idle="Ascolta l’articolo" data-voice-active="Ferma la lettura" aria-pressed="${reading}">${glyph('mic', 14)} <span data-voice-label>${reading ? 'Ferma la lettura' : 'Ascolta l’articolo'}</span></button></p>${voiceProblem()}` : '';
-  return `<article class="news-card ${lead ? 'is-lead' : ''} ${article.breaking ? 'is-breaking' : ''} ${TONE[article.tone] ?? TONE.neutral}" style="--cat:${esc(CATEGORY_TONE[article.category] ?? '#6aa9c4')}" data-article="${esc(article.id)}">
+  const listen = voiceAvailable() ? `<button type="button" class="secondary-button ${reading ? 'is-on-air' : ''}" data-article-speak="${esc(article.id)}" data-voice-target="article:${esc(article.id)}" data-voice-idle="Ascolta l’articolo" data-voice-active="Ferma la lettura" aria-pressed="${reading}">${glyph('mic', 14)} <span data-voice-label>${reading ? 'Ferma la lettura' : 'Ascolta l’articolo'}</span></button>` : '';
+  const more = beyondSummary(article);
+  return `<article class="news-card ${lead ? 'is-lead' : ''} ${article.breaking ? 'is-breaking' : ''} ${TONE[article.tone] ?? TONE.neutral}${state ? ` is-${state}` : ''}" style="--cat:${esc(CATEGORY_TONE[article.category] ?? '#6aa9c4')}" data-article="${esc(article.id)}">
     <figure class="news-art" aria-hidden="true">${coverIllustration(newsCoverScene(article), { seed: article.id ?? article.key ?? article.headline, tone: article.tone })}</figure>
     <div class="news-card-body">
-      <p class="news-card-meta">${article.breaking ? '<span class="breaking-badge">BREAKING NEWS</span>' : ''}<span class="news-cat">${glyph(category?.icon ?? 'news', 13)} ${esc(category?.label ?? article.category)}</span><time datetime="${esc(article.date ?? '')}">${esc(shortDate(article.date))}</time><span class="news-outlet">${esc(article.outlet)}</span></p>
+      <p class="news-card-meta">${article.breaking ? '<span class="breaking-badge">BREAKING NEWS</span>' : ''}${state && state !== 'da-leggere' ? `<span class="news-state is-${state}" data-news-state>${STATE_LABEL[state]}</span>` : ''}<span class="news-cat">${glyph(category?.icon ?? 'news', 13)} ${esc(category?.label ?? article.category)}</span><time datetime="${esc(article.date ?? '')}">${esc(shortDate(article.date))}</time><span class="news-outlet">${esc(article.outlet)}</span></p>
       ${article.kicker ? `<p class="news-kicker">${esc(article.kicker)}</p>` : ''}<h3 class="news-headline">${esc(article.headline)}</h3>
-      <p class="news-summary">${esc(summaryOf(article))}</p>${article.tags?.length ? `<p class="news-tags">${article.tags.map(tag => esc(tag)).join(' ')}</p>` : ''}
+      <p class="news-summary">${esc(summaryOf(article))}</p>${why.length ? `<p class="news-why">${why.map(item => `<span class="news-reason is-${item.id}">${item.label}</span>`).join('')}</p>` : ''}${article.tags?.length ? `<p class="news-tags">${article.tags.map(tag => esc(tag)).join(' ')}</p>` : ''}
       <details class="news-article ${TONE[article.tone] ?? TONE.neutral}"><summary>Leggi la storia completa</summary>
-        <div class="article-body">${listen}${article.body.map(paragraph => `<p>${esc(paragraph)}</p>`).join('')}${facts}${link}<p class="article-edge"><small>${esc(EDGE_LABEL[article.edge] ?? '')} · articolo simulato dai fatti della partita</small></p></div></details>
+        <div class="article-body">${more.map(paragraph => `<p>${esc(paragraph)}</p>`).join('')}${facts}${link}<div class="article-actions">${newsNav(articlePage(article))}${listen}</div>${listen ? voiceProblem() : ''}<p class="article-edge"><small>${esc(EDGE_LABEL[article.edge] ?? '')} · articolo simulato dai fatti della partita</small></p></div></details>
     </div></article>`;
+}
+// The same article in one line, for the lists beside the opening: it opens the whole story in the archive.
+function briefHtml(article, ctx) {
+  const state = readingState(article, ctx.week), why = whyRelevant(article, ctx);
+  return `<li class="news-brief ${TONE[article.tone] ?? TONE.neutral} is-${state}"><button type="button" data-news-goto="${esc(article.id)}"><span class="news-card-meta">${state === 'nuova' ? '<span class="news-state is-nuova">Nuova</span>' : ''}<span class="news-cat">${esc(categoryOf(article.category)?.label ?? article.category)}</span><time datetime="${esc(article.date ?? '')}">${esc(shortDate(article.date))}</time><span class="news-outlet">${esc(article.outlet)}</span></span><b>${esc(article.headline)}</b>${why.length ? `<span class="news-why">${why.map(item => `<span class="news-reason is-${item.id}">${item.label}</span>`).join('')}</span>` : ''}</button></li>`;
 }
 
 // The masthead of LA POLITICA 24 (newspaper and radio).
@@ -75,18 +88,28 @@ export function mastheadHtml(kind = 'paper') {
   const part = kind === 'radio' ? LP24.radio : LP24.paper;
   return `<header class="lp24-masthead" style="--lp24-plate:#0f2f3a;--lp24-ink:#f4efe2;--lp24-gold:#e0b04a">${lp24Logo(kind)}<div><span class="section-kicker">${esc(LP24.name)} · SIMULATA</span><h2>${esc(part.name)}</h2><p>${esc(part.note)}</p></div></header>`;
 }
-// The front page: the heaviest article of the recent weeks as the lead, then the others, and the stories that are still open.
-export function paperHtml(state) {
+// The front page: the heaviest article of the recent weeks opens it, next to it what concerns this career, then the other news, the stories that are still open and, apart, the last real data of the save.
+export function paperHtml(state, ctx = null) {
   const media = newsMedia(state);
   if (!media) return '';
-  const week = state.game?.week.index ?? 0;
+  const week = state.game?.week.index ?? 0, view = ctx ?? { week };
   const recent = media.articles.filter(item => item.week >= week - 3);
-  const ranked = [...(recent.length ? recent : media.articles)].sort((a, b) => (b.breaking ? 1 : 0) - (a.breaking ? 1 : 0) || (b.importance ?? 0) - (a.importance ?? 0) || b.week - a.week);
-  const [lead, ...rest] = ranked;
-  const open = media.stories.filter(item => item.status === 'aperta').slice(0, 3);
-  if (!lead) return `${mastheadHtml('paper')}<p class="quiet-copy">La prima pagina si scrive quando succede qualcosa: leggi, crisi, opere, conti, elezioni.</p>`;
-  const threads = open.length ? `<p class="news-threads">${glyph('route', 14)} Vicende aperte: ${open.map(item => `<b>${esc(item.title)}</b>`).join(' · ')}</p>` : '';
-  return `${mastheadHtml('paper')}${threads}<div class="paper-front">${articleHtml(lead, media, { lead: true })}<div class="paper-grid">${rest.slice(0, 6).map(item => articleHtml(item, media)).join('')}</div></div><p class="poll-footnote">${esc(LP24.disclaimer)}</p>`;
+  const ranked = [...(recent.length ? recent : media.articles)].sort((a, b) => (b.breaking && b.week >= week - 1 ? 1 : 0) - (a.breaking && a.week >= week - 1 ? 1 : 0) || (b.importance ?? 0) - (a.importance ?? 0) || b.week - a.week);
+  const lead = ranked[0];
+  if (!lead) return `${mastheadHtml('paper')}<p class="quiet-copy">La prima pagina si scrive quando succede qualcosa: leggi, crisi, opere, conti, elezioni.</p>${realDataHtml(state)}`;
+  const rest = ranked.slice(1), near = rest.filter(item => whyRelevant(item, view).length).sort((a, b) => b.week - a.week).slice(0, 5), others = rest.filter(item => !near.includes(item)).slice(0, 6);
+  const fresh = media.articles.filter(item => readingState(item, week) === 'nuova').length, open = media.stories.filter(item => item.status === 'aperta').slice(0, 4);
+  const status = `<div class="news-status"><p><b>${fresh}</b> ${fresh === 1 ? 'notizia nuova' : 'notizie nuove'} <span>· settimana ${week}</span></p>${fresh ? '<button type="button" class="text-link" data-news-read-all>Segna tutte come lette</button>' : ''}</div>`;
+  const threads = open.length ? `<section class="news-block"><h3>Vicende aperte</h3><ul class="news-stories">${open.map(story => { const last = story.timeline.at(-1); return `<li><button type="button" data-news-filter="storie"><b>${esc(story.title)}</b><span>${last ? `S${last.week} · ${esc(last.text)}` : ''}</span><small>${story.timeline.length} ${story.timeline.length === 1 ? 'sviluppo' : 'sviluppi'}</small></button></li>`; }).join('')}</ul></section>` : '';
+  return `${mastheadHtml('paper')}${status}<div class="paper-front">
+    <div class="paper-opening">${articleHtml(lead, media, { lead: true, ctx: view })}${near.length ? `<section class="news-block"><h3>Ti riguarda</h3><ul class="news-briefs">${near.map(item => briefHtml(item, view)).join('')}</ul></section>` : ''}</div>
+    ${others.length ? `<section class="news-block"><h3>Le altre notizie</h3><div class="paper-grid">${others.map(item => articleHtml(item, media, { ctx: view })).join('')}</div></section>` : ''}
+    ${threads}</div>${realDataHtml(state)}<p class="poll-footnote">${esc(LP24.disclaimer)}</p>`;
+}
+// What in the save is a real, dated fact and not news written by the game: the real poll the career started from (when there is one), with its source and its day.
+function realDataHtml(state) {
+  const real = [...(state.world?.polls ?? [])].reverse().find(poll => poll.source === 'real');
+  return `<aside class="news-real" data-news-real><h3>${glyph('shield', 15)} Che cosa è reale e che cosa è simulato</h3><p><b>Simulate:</b> <span>tutte le notizie di questa pagina, scritte da ciò che accade nella tua partita.</span></p><p><b>Dati reali:</b> <span>${real ? `il sondaggio di partenza (<span data-no-translate>${esc(real.real?.label ?? real.label ?? '')}</span>, ${esc(shortDate(real.real?.publishedAt ?? real.date))})` : 'partiti, parlamentari, seggi e collegi'}. Sono in archivio con la loro fonte.</span></p><button type="button" class="text-link" data-nav="archivio">Apri l’archivio dei dati reali <span aria-hidden="true">→</span></button></aside>`;
 }
 // The radio: the latest bulletin and columns, each item pointing to the article it comes from; «Ascolta» plays the jingle of the radio (the existing sound system) and marks the bulletin as on air.
 export function radioHtml(state) {
@@ -122,21 +145,39 @@ export function outletHtml(outlet) {
     <dl><div><dt>Credibilità</dt><dd>${meter(outlet.credibility, outlet.credibility < 45 ? 'danger' : '')}<b>${Math.round(outlet.credibility)}</b></dd></div><div><dt>Orientamento</dt><dd>${esc(leaningLabel(outlet.leaning))}</dd></div><div><dt>Pubblico</dt><dd>${esc(reached.join(' e '))} · ${outlet.reach}/100</dd></div><div><dt>Con te</dt><dd>${esc(stance)}</dd></div></dl>${identity.investigative ? '<small class="outlet-note">Racconta per prima le inchieste.</small>' : ''}</div>`;
 }
 
-export function renderNewsroomTabs(state, { filter, category = 'tutte', outlet = 'tutte' } = {}) {
+// The archive of the articles: by words, by category and outlet, only what concerns the career or what was not read yet, newest or oldest first, twelve at a time.
+const PAGE_SIZE = 12;
+function archiveHtml(media, ctx, { category = 'tutte', outlet = 'tutte', filters = {} } = {}) {
+  const scope = filters.newsScope ?? 'tutte', order = filters.newsOrder ?? 'recenti', words = String(filters.newsWords ?? '').trim().toLowerCase(), size = Number(filters.newsSize) || PAGE_SIZE;
+  const used = new Set(media.articles.map(item => item.category));
+  const inScope = { tutte: () => true, 'non-lette': item => readingState(item, ctx.week) !== 'letta', riguarda: item => whyRelevant(item, ctx).length > 0, archivio: item => ctx.week - item.week > 4 };
+  const matches = item => (category === 'tutte' || item.category === category) && (outlet === 'tutte' || item.outletId === outlet) && (!words || [item.headline, item.deck, ...item.body].join(' ').toLowerCase().includes(words));
+  const found = media.articles.filter(matches), listed = found.filter(inScope[scope] ?? inScope.tutte).sort((a, b) => order === 'vecchie' ? a.week - b.week : b.week - a.week);
+  const scopes = [['tutte', 'Tutte'], ['non-lette', 'Da leggere'], ['riguarda', 'Ti riguardano'], ['archivio', 'Oltre un mese fa']];
+  const select = (label, attr, items, current) => `<label class="news-pick"><span>${label}</span><select ${attr}>${items.map(([id, text]) => `<option value="${esc(id)}" ${current === id ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+  const weeks = [...new Set(listed.slice(0, size).map(item => item.week))];
+  return `<div class="news-tools"><label class="news-pick is-search"><span>Cerca</span><input type="search" value="${esc(filters.newsWords ?? '')}" data-view-filter-text="newsWords" placeholder="Parole, partito, regione…" autocomplete="off" /></label>${select('Categoria', 'data-news-category-pick', [['tutte', 'Tutte'], ...ARTICLE_CATEGORIES.filter(item => used.has(item.id)).map(item => [item.id, item.label])], category)}${select('Testata', 'data-news-outlet-pick', [['tutte', 'Tutte le testate'], ...media.outlets.filter(item => NEWSROOM_OUTLETS[item.id]).map(item => [item.id, item.name])], outlet)}${select('Ordine', 'data-view-filter-select="newsOrder"', [['recenti', 'Prima le più recenti'], ['vecchie', 'Prima le più vecchie']], order)}</div>
+    <div class="news-chips" role="group" aria-label="Quali notizie">${scopes.map(([id, label]) => `<button type="button" class="${scope === id ? 'active' : ''}" data-view-filter="newsScope" data-view-filter-value="${id}" aria-pressed="${scope === id}">${label} <b>${found.filter(inScope[id]).length}</b></button>`).join('')}</div>
+    <div class="newsroom articles">${weeks.map(week => `<h4 class="news-subhead">Settimana ${week}</h4>${listed.slice(0, size).filter(item => item.week === week).map(item => articleHtml(item, media, { ctx })).join('')}`).join('') || '<p class="quiet-copy">Nessun articolo per questo filtro: la redazione scrive quando succede qualcosa (leggi, crisi, opere, conti, interviste).</p>'}</div>
+    ${listed.length > size ? `<button type="button" class="secondary-button news-more" data-view-filter="newsSize" data-view-filter-value="${size + PAGE_SIZE}">Mostra altri articoli (${listed.length - size})</button>` : ''}`;
+}
+export function renderNewsroomTabs(state, { filter, category = 'tutte', outlet = 'tutte', filters = {}, ctx = null } = {}) {
   const media = newsMedia(state);
   if (!media) return '';
-  if (filter === 'giornale') return paperHtml(state);
+  const view = ctx ?? { week: state.game?.week?.index ?? 0 };
+  if (filter === 'giornale') return paperHtml(state, view);
   if (filter === 'radio') return radioHtml(state);
   if (filter === 'storie') {
     const open = media.stories.filter(item => item.status === 'aperta'), closed = media.stories.filter(item => item.status === 'chiusa');
     return `<div class="newsroom stories">${open.map(item => storyHtml(item, media)).join('') || '<p class="quiet-copy">Nessuna vicenda aperta: le storie nascono da crisi, riforme contestate, inchieste, opere e conti pubblici.</p>'}${closed.length ? `<h4 class="news-subhead">Archivio · ${closed.length} chiuse</h4>${closed.map(item => storyHtml(item, media)).join('')}` : ''}</div>`;
   }
   if (filter === 'testate') return `<div class="newsroom outlets">${media.outlets.filter(item => NEWSROOM_OUTLETS[item.id]).map(outletHtml).join('')}</div><p class="poll-footnote">Le testate sono inventate. La credibilità sale quando una loro indiscrezione è confermata e scende quando è smentita; il tono verso il Governo dipende dall’orientamento.</p>`;
-  const chips = (kind, items, current) => `<div class="news-chips" role="group" aria-label="Filtra per ${kind}">${items.map(([id, label]) => `<button class="${current === id ? 'active' : ''}" data-news-${kind === 'categoria' ? 'category' : 'outlet'}="${esc(id)}" aria-pressed="${current === id}">${esc(label)}</button>`).join('')}</div>`;
-  const used = new Set(media.articles.map(item => item.category));
-  const articles = media.articles.filter(item => (category === 'tutte' || item.category === category) && (outlet === 'tutte' || item.outletId === outlet));
-  return `${chips('categoria', [['tutte', 'Tutte'], ...ARTICLE_CATEGORIES.filter(item => used.has(item.id)).map(item => [item.id, item.label])], category)}${chips('testata', [['tutte', 'Tutte le testate'], ...media.outlets.filter(item => NEWSROOM_OUTLETS[item.id]).map(item => [item.id, item.name])], outlet)}
-    <div class="newsroom articles">${articles.slice(0, 20).map(item => articleHtml(item, media)).join('') || '<p class="quiet-copy">Nessun articolo per questo filtro: la redazione scrive quando succede qualcosa (leggi, crisi, opere, conti, interviste).</p>'}</div>`;
+  return archiveHtml(media, view, { category, outlet, filters });
+}
+// The notices of the game, kept after they leave the screen: the important ones marked, how many times each was said, and the page each is about.
+export function noticesHtml(list = []) {
+  if (!list.length) return '<p class="quiet-copy">Nessun avviso finora: conferme, blocchi e messaggi del gioco restano qui dopo che spariscono dallo schermo.</p>';
+  return `<div class="news-status"><p><b>${list.length}</b> ${list.length === 1 ? 'avviso' : 'avvisi'} <span>· gli ultimi di questa carriera, su questo dispositivo</span></p><button type="button" class="text-link" data-notices-clear>Svuota l’elenco</button></div><ul class="notice-list">${list.map(item => `<li class="${item.critical ? 'is-critical' : ''} ${item.read ? '' : 'is-new'}">${glyph(item.critical ? 'alert' : 'shield', 16)}<div><strong>${esc(item.text)}</strong><small>${item.critical ? '<b>Importante</b> · ' : ''}<span>Settimana ${item.week}</span> · ${esc(shortDate(item.date))}${item.times > 1 ? ` · ${item.times} volte` : ''}</small></div><button type="button" class="text-link" data-nav="${esc(item.page)}">Apri</button></li>`).join('')}</ul>`;
 }
 
 // The weekly pop-up: at most three news of the week, each with its category and outlet, a way to the newsroom and a way to close it. It does not take the focus and it never covers the controls of a phone.

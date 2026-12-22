@@ -6,7 +6,7 @@
 // made, the answers are judged on competence, charisma, preparation and political coherence (the credibility of the programme), the rivals attack where the player is weak and answer as their
 // personality and their programme say. Nothing is drawn from the random sequence of the campaign: the little variation of a beat comes from a hash of the scene's seed, so a scene resumed or
 // replayed from the same choices is the same scene. The player's avatar is always the one chosen at the start of the career: the scene may change the face for a moment (expression), never the person.
-import { avatarForGender, defaultAvatarFor, genderOf, normalizeAvatar } from './avatar.js?v=20261222-5';
+import { characterAvatar, avatarForGender, defaultAvatarFor, genderOf, normalizeAvatar } from './avatar.js?v=20261222-5';
 import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261222-5';
 import { line, formatOf } from './studio-lines.js?v=20261222-5';
 import { EXTRA_TOPICS, topicOfText } from './topic-of-text.js?v=20261222-5';
@@ -65,17 +65,7 @@ const BEATS = Object.freeze(['invito', 'preparazione', 'ingresso', 'q1', 'r1', '
 // The text of a button or an action («Partecipa», «Simula», «Non partecipare»…) is never the name of a person: a name that is missing, or that is the text of a control, becomes the description of the post.
 const CONTROL_WORDS = /^\s*(partecipa|partecipare|non partecipare|simula|salta|salta attivit[àa]|entra|entra in studio|accetta|rifiuta|continua|inizia|fine|ok|annulla)\b/i;
 export const personName = (name, fallback) => { const text = String(name ?? '').trim(); return !text || CONTROL_WORDS.test(text) || /^(undefined|null|\[object)/i.test(text) ? fallback : text; };
-export function characterAvatar(character) {
-  // the face follows the gender written in the data (explicit, or from the first name when the person is a real politician whose gender the verified data does not give); an avatar given with the
-  // character keeps every choice but takes the base of that gender (core/avatar.js avatarForGender)
-  const gender = genderOf(character);
-  if (character.avatar) return avatarForGender(character.avatar, gender);
-  const base = { ...defaultAvatarFor(character.id), ...(gender ? { face: gender } : {}) };
-  const h = hashOf(`${character.id}|aspetto`);
-  const out = { ...base, beard: base.face === 'maschile' && h % 5 === 0 ? 'corta' : base.beard, glasses: h % 4 === 0 ? 'tondi' : h % 7 === 0 ? 'rettangolari' : base.glasses, expression: character.role === 'rivale' && h % 3 === 0 ? 'determinata' : base.expression };
-  if (character.role === 'conduttore') out.jacket = 'antracite';
-  return normalizeAvatar(out);
-}
+export { characterAvatar };
 
 export function createDebateScene({ id, seed, player, playerAvatar, rival, host, topic, promises = [], credibility = 60, prep = 0, rivalProgram = [], rivalReadiness = 50, rivalAggression = 50, crisis = false, campaignId = null, date = null, salientTopic = null, secondTopic = null, show = 'faccia-a-faccia', ticker = [], events = [], rivalProgramLabels = [], weakProposal = null }) {
   const cast = [

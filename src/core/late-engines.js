@@ -49,6 +49,7 @@ const call = (key, name) => (...args) => need(key)[name](...args);
 export const activityArticle = call('news', 'activityArticle');
 export const composeHeadline = call('news', 'composeHeadline');
 export const markHomeSeen = call('news', 'markHomeSeen');
+export const markRead = call('news', 'markRead');
 export const newsroomWeek = call('news', 'newsroomWeek');
 export const weeklyNews = call('news', 'weeklyNews');
 export const weeklyPopup = call('news', 'weeklyPopup');

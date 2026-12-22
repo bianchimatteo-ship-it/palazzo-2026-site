@@ -110,7 +110,7 @@ import { appointmentPreview, applyAppointmentEffects, closePartyPosts, NO_PARTY_
 import { OFFICIAL_TIERS, PROCEDURES, canPartyAct, installOfficial, officialCandidates, officialPreview, officialsOf, officialsViewOf, partyRoleOf, partyRoleViewOf, runSectionVote, slotId } from './party-roles.js?v=20261222-5';
 import { selectContacts, syncContacts } from './contacts-engine.js?v=20261222-5';
 import { POLL_SCENARIOS, fitCustom, normalizePollScenario, scenarioPoll } from './poll-scenario.js?v=20261222-5';
-import { activityArticle, composeHeadline, markHomeSeen, newsroomWeek, weeklyNews, weeklyPopup } from './late-engines.js?v=20261222-5';
+import { activityArticle, composeHeadline, markHomeSeen, markRead, newsroomWeek, weeklyNews, weeklyPopup } from './late-engines.js?v=20261222-5';
 import { macroAreaOf, MACRO_AREAS } from '../data/simulation/policy-rules.js?v=20261222-5';
 import { RACE_ROLES, RACE_RULES } from '../data/simulation/race-rules.js?v=20261222-5';
 import { trainingBonus } from './party-treasury-ops.js?v=20261222-5';
@@ -2306,8 +2306,8 @@ function lawChain(summary, title, hasParty = true) {
 }
 // Organised interests answer: those who lose protest, those who gain applaud.
 function lawReaction(summary, title) {
-  if (summary.displeased.length) return [{ type: 'chronicle', kind: 'reazione', icon: 'megaphone', scope: 'nazionale', title: `Protestano ${segmentLabel(summary.displeased[0]).toLowerCase()}`, body: `«${title}» non piace a chi si sente penalizzato: presidi e comunicati contro la misura.`, tone: 'bad' }];
-  if (summary.pleased.length) return [{ type: 'chronicle', kind: 'reazione', icon: 'users', scope: 'nazionale', title: `Soddisfazione tra ${segmentLabel(summary.pleased[0]).toLowerCase()}`, body: `Le associazioni accolgono «${title}» come una risposta attesa.`, tone: 'good' }];
+  if (summary.displeased.length) return [{ type: 'chronicle', kind: 'reazione', icon: 'megaphone', scope: 'nazionale', title: `Protestano ${segmentLabel(summary.displeased[0]).toLowerCase()}: no a «${title}»`, body: `«${title}» non piace a chi si sente penalizzato: presidi e comunicati contro la misura.`, tone: 'bad' }];
+  if (summary.pleased.length) return [{ type: 'chronicle', kind: 'reazione', icon: 'users', scope: 'nazionale', title: `Soddisfazione tra ${segmentLabel(summary.pleased[0]).toLowerCase()} per «${title}»`, body: `Le associazioni accolgono «${title}» come una risposta attesa.`, tone: 'good' }];
   return [];
 }
 function societySignal(society) {
@@ -7366,6 +7366,15 @@ export const store = {
     state = { ...state, society: out.society };
     persist();   // (recorded; no redraw: the interface that asked is already drawing)
     return out.articles;
+  },
+  // An article is opened (or all of them are marked): it is remembered with the career. Nothing is redrawn: the reader stays where they are.
+  markNewsRead(ids = null) {
+    if (!state.society?.media || !state.game) return false;
+    const society = markRead(state.society, ids, state.game.week.index);
+    if (society === state.society) return false;
+    state = { ...state, society };
+    persist();
+    return true;
   },
   // The summary of the news on the Home is closed: those articles are not shown there again (the newsroom keeps them).
   dismissHomeNews(ids = []) {

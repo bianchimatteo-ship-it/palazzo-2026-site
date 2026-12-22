@@ -1678,7 +1678,7 @@ export function advanceWorld(input, { date, week, stats = {}, deltas = {}, game 
   advanceChains(world, date, parliament, reactions, lines);
   if (draw(world) < 0.55) {
     const running = new Set((world.chains ?? []).map(chain => chain.root));
-    const pool = [...WORLD_EVENTS, ...WORLD_PARTY_EVENTS].filter(event => event.id !== world.lastEventId && !running.has(event.id));
+    const pool = [...WORLD_EVENTS, ...WORLD_PARTY_EVENTS].filter(event => event.id !== world.lastEventId && !running.has(event.id) && (!event.months || event.months.includes(Number(String(date).slice(5, 7)))));   // (a heat wave does not come in December)
     const total = pool.reduce((sum, event) => sum + event.weight, 0);
     let pick = draw(world) * total;
     const event = pool.find(item => (pick -= item.weight) < 0) ?? pool[0];
@@ -2651,7 +2651,8 @@ function applyAccordOutcome(world, { fromPartyId, toPartyId, outcome, weight = 1
   const other = player?.id === fromPartyId ? toPartyId : player?.id === toPartyId ? fromPartyId : null;
   const party = other ? world.parties.find(item => item.id === other) : null;
   if (party) party.playerRelation = round1(clamp(party.playerRelation + delta, -100, 100));
-  if (outcome !== 'rinviato' && text) logEvent(world, date, { kind: outcome === 'tradito' ? 'rottura' : 'alleanza', icon: outcome === 'tradito' ? 'unlink' : 'link', scope: 'nazionale', title: outcome === 'tradito' ? 'Impegno di governo tradito' : 'Impegno di governo mantenuto', body: text, tone: outcome === 'tradito' ? 'bad' : 'good' });
+  const ally = world.parties.find(item => item.id === toPartyId);
+  if (outcome !== 'rinviato' && text) logEvent(world, date, { kind: outcome === 'tradito' ? 'rottura' : 'alleanza', icon: outcome === 'tradito' ? 'unlink' : 'link', scope: 'nazionale', title: `${outcome === 'tradito' ? 'Impegno di governo tradito' : 'Impegno di governo mantenuto'}${ally ? ` con ${ally.label}` : ''}`, body: text, tone: outcome === 'tradito' ? 'bad' : 'good' });
 }
 // At the general election the terms the player's party obtained entering a coalition are read against what really happened: the veto (the target is not in the coalition), the leadership
 // (the party leads it), the programme (the area is on the agenda of the leader), the candidacies (more districts than its weight gives). quotas: { [partyId]: { base, boosted } } of the Camera.

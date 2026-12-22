@@ -76,6 +76,7 @@ import { entitlements } from '../core/entitlements.js?v=20261222-5';
 import { MODE_PRODUCTS, canStartMode, modeOfScenario, setModeRights } from '../data/mode-access.js?v=20261222-5';
 import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261222-5';
 import { createBillingService } from '../data/repositories/billing-service.js?v=20261222-5';
+import { createNotices } from './notices.js?v=20261222-5';
 import { playUiMotion, settleRedraw } from './motion-kit.js?v=20261222-5';
 let enteredPage = null;
 import { FINANCE_TEXT, modeGuideOf, pageAvailability, partySectionLabel, peoplePageText, peopleMode } from '../core/mode-matrix.js?v=20261222-5';
@@ -294,13 +295,23 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const wizardTerritoryView = () => wizardTerritory() ?? { status: wizardData.failed.some(item => WIZARD_TERRITORY.includes(item.name)) ? 'error' : 'loading', error: wizardData.failed.find(item => WIZARD_TERRITORY.includes(item.name))?.message ?? '' };
   const wizardDataStatus = () => ({ loading: wizardData.status === 'loading', failed: wizardData.failed.filter(item => !WIZARD_TERRITORY.includes(item.name)).map(item => dataLabel(item.name)) });
   let toastTimer;
-  // A notice stays for its own time, counted from when it appeared: a page redrawn meanwhile (every choice of a scene, every tab) neither starts it again nor keeps it over the text.
-  const toastShown = { text: null, until: 0 };
-  const armToast = state => {
-    clearTimeout(toastTimer); const text = state.ui.toast; if (!text) { toastShown.text = null; return; }
-    if (toastShown.text !== text) { toastShown.text = text; toastShown.until = Date.now() + ({ short: 1600, normal: 3000, long: 5500 }[settings.toastLength] ?? 3000); }
-    toastTimer = setTimeout(() => { const s = store.getState(); toastShown.text = null; if (s.ui.toast) { s.ui.toast = null; root.querySelector?.('.toast')?.remove?.(); } }, Math.max(0, toastShown.until - Date.now()));
+  // The short notices (notices.js): one at a time, the important ones never covered by the ordinary ones; each stays for its own time, counted from when it appeared (a redraw neither starts it again nor
+  // keeps it over the text), and all of them can be read again in Informazione › Avvisi. A notice of the last visit does not come back with a reload.
+  const notices = createNotices();
+  if (store.getState().ui?.toast) store.getState().ui.toast = null;
+  const noticeScope = () => store.getState().career?.id ?? 'nessuna';
+  const toastHtml = state => {
+    const notice = notices.take(state.ui.toast, { week: state.game?.week?.index ?? 0, date: state.clock?.currentDate ?? null, page: state.ui.activePage, career: noticeScope(), length: settings.toastLength });
+    return notice && settings.toasts === 'on' ? `<div class="toast ${notice.critical ? 'is-critical' : ''}" role="${notice.critical ? 'alert' : 'status'}">${notice.critical ? glyph('alert', 17) : icon('spark', 17)}<span>${esc(notice.text)}</span><button type="button" data-toast-close aria-label="Chiudi l’avviso"><span aria-hidden="true">×</span></button></div>` : '';
   };
+  const settleToast = () => {
+    const state = store.getState(), next = notices.current();
+    if (!next && state.ui.toast) state.ui.toast = null;
+    const shown = root.querySelector?.('.toast'), html = toastHtml(state);
+    if (shown) { if (html) shown.outerHTML = html; else shown.remove?.(); }
+    if (next) armToast();
+  };
+  const armToast = () => { clearTimeout(toastTimer); const left = notices.left(); if (left === null) return; toastTimer = setTimeout(settleToast, left + 10); };
   // The logo editor (crop, ratio, zoom, transparency, dominant colour) for the party made in the wizard.
   let logoEditor = null;
   let logoEditorImage = null;
@@ -318,7 +329,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const archive = { tab: 'partiti' };
   // Tabs and filters of the sections survive redraws and navigation; they are kept in this browser (per viewer).
   const VIEWS_KEY = 'politicando.views.v1';
-  const views = { newsFilter: 'tutto', timelineFilter: 'tutto', tabs: {}, ...(() => { try { const saved = JSON.parse(localStorage.getItem(VIEWS_KEY) ?? '{}'); return saved && typeof saved === 'object' ? saved : {}; } catch { return {}; } })() };
+  const views = { newsFilter: 'giornale', timelineFilter: 'tutto', tabs: {}, ...(() => { try { const saved = JSON.parse(localStorage.getItem(VIEWS_KEY) ?? '{}'); return saved && typeof saved === 'object' ? saved : {}; } catch { return {}; } })() };
   views.tabs = views.tabs && typeof views.tabs === 'object' ? views.tabs : {};
   views.filters = views.filters && typeof views.filters === 'object' ? views.filters : {};
   views.hemicycle = { ...HEMICYCLE_DEFAULTS, ...(views.hemicycle && typeof views.hemicycle === 'object' ? views.hemicycle : {}) };
@@ -597,7 +608,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     render(store.getState(), store.getLastSaved());
   };
   // Runs the action only after the confirmation; the click handler returns at once (the dialog stays open).
-  const confirmThen = (options, action) => { askConfirm(options).then(async answer => { if (!answer.ok) return; try { await action(answer); } catch (error) { menu.error = error.message; admin.message = error.message; if (store.hasCareer()) store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); }); };
+  const confirmThen = (options, action) => { askConfirm(options).then(async answer => { if (!answer.ok) return; try { await action(answer); } catch (error) { menu.error = error.message; admin.message = error.message; if (store.hasCareer()) store.getState().ui.toast = notices.important(error.message); } render(store.getState(), store.getLastSaved()); }); };
   // Advancing to a date goes on in pieces of 26 weeks, so the page stays alive; at every piece the store reads the state as it is (and stops before what needs the player unless it is delegated).
   let advancingToDate = false;
   const advanceToDate = async (target, delegate) => {
@@ -609,7 +620,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         await new Promise(resolve => setTimeout(resolve));
       }
       playSound('week');
-    } catch (error) { store.getState().ui.toast = error.message; }
+    } catch (error) { store.getState().ui.toast = notices.important(error.message); }
     finally { advancingToDate = false; }
     render(store.getState(), store.getLastSaved());
   };
@@ -943,10 +954,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       const result = await store.startActivityScene(activityId, { quick, target });
       playSound(quick && result?.report?.tone === 'bad' ? 'failure' : 'confirm');
       if (!quick) window.scrollTo?.({ top: 0 });
-    } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+    } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
   };
   // The radio reads only while its page is on screen: leaving it (or drawing a page without the bulletin) stops the voice; the buttons and the highlighted sentence follow the reading.
   // (armed for a moment, not consumed by the first redraw: the page change draws the newsroom more than once)
+  // The archive of the articles with no filter: an article pointed at from elsewhere is always in it.
+  const wholeNewsArchive = () => { views.newsFilter = 'articoli'; views.newsCategory = 'tutte'; views.newsOutlet = 'tutte'; delete views.filters.newsScope; delete views.filters.newsWords; delete views.filters.newsOrder; views.filters.newsSize = 60; };
   const openPendingArticle = () => {
     if (!pendingArticle) return;
     if (Date.now() > pendingArticle.until) { pendingArticle = null; return; }
@@ -978,7 +991,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (mpFrom) {
       let host = root.querySelector?.(':scope > politicando-multiplayer');
       if (!host || host.dataset.from !== mpFrom) { root.innerHTML = `<politicando-multiplayer data-from="${mpFrom}"></politicando-multiplayer><div class="app-shell mp-app-extras"></div>`; import('./multiplayer-page.js?v=20261222-5').catch(() => {}); }
-      root.lastElementChild.innerHTML = `${mpFrom === 'career' && state.game ? tutorialCard(state) : ''}${renderConfirmDialog(pendingConfirm)}${state.ui.toast && settings.toasts === 'on' ? `<div class="toast" role="status">${icon('spark', 17)}${esc(state.ui.toast)}</div>` : ''}`;
+      root.lastElementChild.innerHTML = `${mpFrom === 'career' && state.game ? tutorialCard(state) : ''}${renderConfirmDialog(pendingConfirm)}${toastHtml(state)}`;
       armToast(state);
       if (pendingConfirm) root.querySelector?.('[data-confirm="cancel"]')?.focus?.();
       return;
@@ -986,7 +999,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // A career or a night that is not on screen leaves nothing of the motion of the election night behind (memory of rows, bars, counters, frames).
     if (!state.night && nightMotionLoaded) nightMotionLoaded.resetNightMotion();
     if (menu.open && !wizard) {
-      root.innerHTML = `<div class="app-shell menu-shell">${saveAlert()}${dataNotice()}${renderMainMenu(menu, menuContext())}${renderConfirmDialog(pendingConfirm)}${state.ui.toast && settings.toasts === 'on' ? `<div class="toast" role="status">${icon('spark', 17)}${esc(state.ui.toast)}</div>` : ''}</div>`;
+      root.innerHTML = `<div class="app-shell menu-shell">${saveAlert()}${dataNotice()}${renderMainMenu(menu, menuContext())}${renderConfirmDialog(pendingConfirm)}${toastHtml(state)}</div>`;
       if (pendingConfirm) root.querySelector?.('[data-confirm="cancel"]')?.focus?.();
     else root.querySelector?.('[data-reward-notice-dismiss]')?.focus?.({ preventScroll: true });
       // First-run steps: on a phone the panel sits below the menu list, so it is brought into view.
@@ -997,26 +1010,28 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     }
     // The creator of a new career is a screen of its own: the career in progress (menu, topbar, pages) is not drawn behind it, so it can never be taken for the career being opened.
     if (wizard) {
-      root.innerHTML = `<div class="app-shell menu-shell wizard-only"><div class="wizard-under" inert aria-hidden="true">${renderMainMenu({ ...menu, view: 'home' }, menuContext())}</div>${renderCareerWizard(state, wizard, realParties(), logoFor, realDatabase.parliamentaryGroups ?? [], realDatabase.partyLeaderships ?? [], realDatabase.politicalFigures ?? [], realDatabase.politicians ?? [], wizardTerritoryView(), wizardDataStatus(), store.pollScenarioView(pollScenarioOf(wizard)))}${renderConfirmDialog(pendingConfirm)}${state.ui.toast && settings.toasts === 'on' ? `<div class="toast" role="status">${icon('spark', 17)}${esc(state.ui.toast)}</div>` : ''}</div>`;
+      root.innerHTML = `<div class="app-shell menu-shell wizard-only"><div class="wizard-under" inert aria-hidden="true">${renderMainMenu({ ...menu, view: 'home' }, menuContext())}</div>${renderCareerWizard(state, wizard, realParties(), logoFor, realDatabase.parliamentaryGroups ?? [], realDatabase.partyLeaderships ?? [], realDatabase.politicalFigures ?? [], realDatabase.politicians ?? [], wizardTerritoryView(), wizardDataStatus(), store.pollScenarioView(pollScenarioOf(wizard)))}${renderConfirmDialog(pendingConfirm)}${toastHtml(state)}</div>`;
       if (pendingConfirm) root.querySelector?.('[data-confirm="cancel"]')?.focus?.();
       return;
     }
     // A scene (the television debate) is a screen of its own while it lasts, like the election night: the career is not drawn, its time does not move.
     if (state.scene) {
-      root.innerHTML = `<div class="app-shell scene-shell"><div class="night-menu-row"><button type="button" class="ghost-button" data-action="menu">Menu</button></div>${renderScene(state, { identity: careerIdentity(state), motion: settings.sceneMotion })}${renderConfirmDialog(pendingConfirm)}${state.ui.toast && settings.toasts === 'on' ? `<div class="toast" role="status">${icon('spark', 17)}${esc(state.ui.toast)}</div>` : ''}</div>`;
+      root.innerHTML = `<div class="app-shell scene-shell"><div class="night-menu-row"><button type="button" class="ghost-button" data-action="menu">Menu</button></div>${renderScene(state, { identity: careerIdentity(state), motion: settings.sceneMotion })}${renderConfirmDialog(pendingConfirm)}${toastHtml(state)}</div>`;
       armToast(state);
       afterSceneRender(state);
       return;
     }
     // The election night is a screen of its own while it lasts: the career (menu, topbar, pages) is not drawn, the time of the career does not move, the menu stays reachable.
     if (state.night) {
-      root.innerHTML = `<div class="app-shell night-shell"><div class="night-menu-row"><button type="button" class="ghost-button" data-action="menu">Menu</button></div>${renderElectionNight(state, { tab: nightTab, area: nightArea, boundaries: realDatabase.italyBoundaries ?? null })}${renderConfirmDialog(pendingConfirm)}${state.ui.toast && settings.toasts === 'on' ? `<div class="toast" role="status">${icon('spark', 17)}${esc(state.ui.toast)}</div>` : ''}</div>`;
+      root.innerHTML = `<div class="app-shell night-shell"><div class="night-menu-row"><button type="button" class="ghost-button" data-action="menu">Menu</button></div>${renderElectionNight(state, { tab: nightTab, area: nightArea, boundaries: realDatabase.italyBoundaries ?? null })}${renderConfirmDialog(pendingConfirm)}${toastHtml(state)}</div>`;
       nightMotionApi().then(module => module.playNightMotion(root, { motion: settings.sceneMotion, key: state.night.key })).catch(() => {});
       armToast(state);
       return;
     }
     // The weekly pop-up of the newsroom: the week is looked at once (the save remembers it), never while something else asks for the player's attention and never if the player turned it off.
-    if (!newsPopup && !wizard && !reportOpen && !pendingConfirm && state.game && popupsReady()) {
+    // (one window at a time: the outcome of a vote and a protest that asks for an answer come first)
+    const outcomeOpen = Boolean(pendingOutcome(state.game));
+    if (!newsPopup && !wizard && !reportOpen && !pendingConfirm && !outcomeOpen && !menu.open && state.game && popupsReady() && !hasUnseenProtest(state)) {
       const items = store.weeklyNewsPopup({ enabled: settings.newsPopup === 'on' && newsPopupHoldWeek !== state.game.week.index });
       if (items.length) newsPopup = { items: items.map(popupItem) };
     }
@@ -1042,8 +1057,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         <main class="main-area">
           ${topBand(state, party, store.hasCareer())}
           <header class="topbar"><div class="topbar-title"><span class="topbar-brands"><img class="topbar-brand" src="icons/logo-politicando-240.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="96px" width="96" height="96" alt="POLITICANDO 2026" decoding="async" />${store.hasCareer() && state.game ? topbarParty(identity) : ''}</span><strong>${current.title}</strong><span>${current.intro}</span></div><div class="top-actions"><div class="top-tools"><button class="icon-button menu-button" data-action="menu" aria-label="Torna alla schermata iniziale (menu principale)" title="Schermata iniziale: Nuova partita, Continua, Carica partita">${icon('home', 17)}</button><button class="icon-button" aria-label="Salva carriera" title="Salva carriera" data-action="save">${icon('save', 17)}</button><button type="button" class="shop-chip" data-action="shop" aria-label="Apri il negozio" title="Negozio">${icon('bag', 17)}<span>Negozio</span></button></div><div class="top-time"><button type="button" class="date-chip" data-action="date-picker" aria-haspopup="dialog" title="Scegli un giorno e avanza fino a quella data" aria-label="Scegli un giorno e avanza fino a quella data" ${state.game.status === 'ended' ? 'disabled' : ''}>${icon('calendar', 16)}<span>${fullDate(state.clock.currentDate)}</span></button><span class="week-chip">Settimana ${state.game.week.index} · ${state.game.week.ap}/${state.game.week.maxAp} giorni</span><button class="advance-button" data-action="advance" ${state.game.status === 'ended' ? 'disabled' : ''}>${state.campaign?.status === 'active' ? 'Avanza campagna' : 'Chiudi settimana'} ${icon('arrow', 17)}</button></div></div></header>
-          ${wizard ? '' : saveAlert()}${wizard ? '' : dataNotice()}<div class="page-wrap">${wizard ? '' : (state.ui.activePage === 'panoramica' ? renderHeadquarters(state, { identity, partyName: identity.kind === 'partito' ? identity.name : null, partyLogo: identity.logo, newsFilter: views.newsFilter, newsCategory: views.newsCategory, newsOutlet: views.newsOutlet, expanded: views.homeExpand ?? {} }) : subpage(state, current, player, party, eventList, catalog, { adsPrivacy: () => adMob.consent().privacyOptions === true, logoFor, identity, homePlace: () => store.homePlace(), nationalOverview: () => store.nationalOverview(), leavePreview: () => (store.getState().game?.party ? store.leavePartyPreview() : null), programView: () => store.programView(), challengeView: () => store.challengeView(), initiativeContext: area => store.initiativeContext(area), allyKinds: () => store.allyActivityKinds(), allyActivities: () => store.allyActivities(), allyOdds: (kind, partner) => { try { return store.allyActivityOdds(kind, partner); } catch { return null; } }, funds: state.game?.resources?.funds ?? 0, capital: state.game?.resources?.politicalCapital ?? 0, referendumTargets: () => store.referendumTargets(), referendumCheck: draft => store.referendumCheck(draft), constitutionalReforms: () => store.constitutionalReforms(), ministryView: () => { try { return store.ministryView(); } catch { return null; } }, requestActions: id => { try { return store.requestActions(id); } catch { return []; } }, presidencyView: () => store.presidencyView(), regimeView: () => store.regimeView(), civicView: () => store.civicView(),
-          peopleView: () => store.peopleView(), regimeOrgsView: () => store.regimeOrgsView(), countryScenes: () => store.countryScenes(), figuresView: () => store.figuresView(), appointmentsView: () => store.appointmentsView(), partyLists: () => store.partyLists(), lawCycleView: () => store.lawCycleView(), personalView: () => store.personalView(), labScenarios: () => labScenarioList, labCommands: () => store.labDescribe(), labUndo: () => store.labUndoDepth(), electoralGeography: () => store.electoralGeography?.() ?? null, campaignPicks: campaignChoices(state), parties:realParties(), selectable:selectableParties(), findParty, realLeader, admin, adminContext, territory, realLaws, archive, views, tabFor, settings, lastSaved, account, rewards: () => withAdBlock(store, rewardsApi?.snapshot() ?? null), allianceOdds: id => { try { return store.allianceOdds(id); } catch { return null; } }, inviteOdds: id => { try { return store.inviteOdds(id); } catch { return null; } }, programAnalysis: (id, other) => { try { return store.programAnalysis(id, other); } catch { return null; } }, allianceTalkOptions: electionId => { try { return store.allianceTalkOptions(electionId); } catch { return null; } }, previewTerm: (proposal, electionId) => { try { return store.previewAllianceTerm(proposal, electionId); } catch { return null; } }, allianceNegotiations: () => { try { return store.allianceNegotiations(); } catch { return []; } }, allianceRequests: () => { try { return store.allianceRequests(); } catch { return null; } }, coalitionElections: () => { try { return store.coalitionElections(); } catch { return []; } }, coalitionCandidates: id => { try { return store.coalitionCandidates(id); } catch { return []; } }, refusedUntil: id => { try { return store.refusedUntil(id); } catch { return null; } }, inviteBlock: id => { try { return store.inviteBlock(id); } catch { return null; } },
+          ${wizard ? '' : saveAlert()}${wizard ? '' : dataNotice()}<div class="page-wrap">${wizard ? '' : (state.ui.activePage === 'panoramica' ? renderHeadquarters(state, { identity, partyName: identity.kind === 'partito' ? identity.name : null, partyLogo: identity.logo, newsFilter: views.newsFilter, newsCategory: views.newsCategory, newsOutlet: views.newsOutlet, filters: views.filters, notices: notices.history(noticeScope()), expanded: views.homeExpand ?? {} }) : subpage(state, current, player, party, eventList, catalog, { adsPrivacy: () => adMob.consent().privacyOptions === true, logoFor, identity, homePlace: () => store.homePlace(), nationalOverview: () => store.nationalOverview(), leavePreview: () => (store.getState().game?.party ? store.leavePartyPreview() : null), programView: () => store.programView(), challengeView: () => store.challengeView(), initiativeContext: area => store.initiativeContext(area), allyKinds: () => store.allyActivityKinds(), allyActivities: () => store.allyActivities(), allyOdds: (kind, partner) => { try { return store.allyActivityOdds(kind, partner); } catch { return null; } }, funds: state.game?.resources?.funds ?? 0, capital: state.game?.resources?.politicalCapital ?? 0, referendumTargets: () => store.referendumTargets(), referendumCheck: draft => store.referendumCheck(draft), constitutionalReforms: () => store.constitutionalReforms(), ministryView: () => { try { return store.ministryView(); } catch { return null; } }, requestActions: id => { try { return store.requestActions(id); } catch { return []; } }, presidencyView: () => store.presidencyView(), regimeView: () => store.regimeView(), civicView: () => store.civicView(),
+          notices: () => notices.history(noticeScope()), peopleView: () => store.peopleView(), regimeOrgsView: () => store.regimeOrgsView(), countryScenes: () => store.countryScenes(), figuresView: () => store.figuresView(), appointmentsView: () => store.appointmentsView(), partyLists: () => store.partyLists(), lawCycleView: () => store.lawCycleView(), personalView: () => store.personalView(), labScenarios: () => labScenarioList, labCommands: () => store.labDescribe(), labUndo: () => store.labUndoDepth(), electoralGeography: () => store.electoralGeography?.() ?? null, campaignPicks: campaignChoices(state), parties:realParties(), selectable:selectableParties(), findParty, realLeader, admin, adminContext, territory, realLaws, archive, views, tabFor, settings, lastSaved, account, rewards: () => withAdBlock(store, rewardsApi?.snapshot() ?? null), allianceOdds: id => { try { return store.allianceOdds(id); } catch { return null; } }, inviteOdds: id => { try { return store.inviteOdds(id); } catch { return null; } }, programAnalysis: (id, other) => { try { return store.programAnalysis(id, other); } catch { return null; } }, allianceTalkOptions: electionId => { try { return store.allianceTalkOptions(electionId); } catch { return null; } }, previewTerm: (proposal, electionId) => { try { return store.previewAllianceTerm(proposal, electionId); } catch { return null; } }, allianceNegotiations: () => { try { return store.allianceNegotiations(); } catch { return []; } }, allianceRequests: () => { try { return store.allianceRequests(); } catch { return null; } }, coalitionElections: () => { try { return store.coalitionElections(); } catch { return []; } }, coalitionCandidates: id => { try { return store.coalitionCandidates(id); } catch { return []; } }, refusedUntil: id => { try { return store.refusedUntil(id); } catch { return null; } }, inviteBlock: id => { try { return store.inviteBlock(id); } catch { return null; } },
     inviteImpact: id => { try { return store.inviteImpact(id); } catch { return null; } }, allianceBlock: id => { try { return store.allianceBlock(id); } catch { return null; } }, allianceWindow: () => store.allianceWindow(), raceOptions: id => { try { return store.raceCandidates(id, racePeople()); } catch { return null; } } }))}</div>${wizard ? '' : `<footer class="app-foot">${supportContact('app-support')}</footer>`}
         </main>
         ${wizard ? '' : renderCountryScene(store.countrySceneView?.() ?? null)}${wizard ? '' : renderCinematic(store.cinematicView?.() ?? null)}
@@ -1051,14 +1066,14 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         ${catalog.selectedPoliticianId ? renderPoliticianProfile(catalog.selectedPoliticianId,{loading:catalog.profileLoading,logoFor}) : ''}
         ${catalog.selectedPartyId ? renderPartyProfile(catalog.selectedPartyId,logoFor) : ''}
         ${reportOpen ? renderWeeklyReport(state) : ''}
-        ${newsPopup && !reportOpen ? newsPopupHtml(newsPopup, { optOut: settings.newsPopup === 'off' }) : ''}
-        ${!newsPopup && !reportOpen && !pendingConfirm && !wizard && !menu.open && state.game && popupsReady() && hasUnseenProtest(state) ? renderProtestOverlay(state) : ''}
+        ${newsPopup && !reportOpen && !pendingConfirm && !outcomeOpen ? newsPopupHtml(newsPopup, { optOut: settings.newsPopup === 'off' }) : ''}
+        ${!newsPopup && !reportOpen && !pendingConfirm && !outcomeOpen && !wizard && !menu.open && state.game && popupsReady() && hasUnseenProtest(state) ? renderProtestOverlay(state) : ''}
         ${wizard || !store.hasCareer() || !state.game ? '' : renderPlanTray(state, plan, planPreviewOf(state))}
         ${renderConfirmDialog(pendingConfirm)}
         ${outcomeCard(state)}
-        ${celebrationBanner(state)}
+        ${newsPopup || reportOpen || pendingConfirm ? '' : celebrationBanner(state)}
         ${rewardNoticeOverlay(state)}
-        ${state.ui.toast && settings.toasts === 'on' ? `<div class="toast" role="status">${icon('spark', 17)}${esc(state.ui.toast)}</div>` : ''}
+        ${toastHtml(state)}
       </div>`);
     if (pendingConfirm) root.querySelector?.('[data-confirm="cancel"]')?.focus?.();
     // Rings, figures and bars of the page fill once when the page (or the week) changes; never again on a redraw, and only with the interface motion on «Complete».
@@ -1511,7 +1526,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       // A career created while signed in is the account's from the start: its first saved copy goes online (the player can still choose «solo qui» later). Created signed out, it stays local.
       if (account.user && player?.id && store.hasCareer()) newCareerForAccount = store.getState().career?.id ?? null;
       // the reduced photo of the avatar (for a later edit) goes to this device only, under the new character
-      if (photoSource && player?.id) { try { (await photoStoreApi()).savePhotoAvatar(player.id, photoSource); } catch (error) { store.getState().ui.toast = error.message; } }
+      if (photoSource && player?.id) { try { (await photoStoreApi()).savePhotoAvatar(player.id, photoSource); } catch (error) { store.getState().ui.toast = notices.important(error.message); } }
       // A logo uploaded for the new party goes into the personal catalog, under the party's id (never into the save).
       let newPartyLogo = null;
       if (wizard.partyMode === 'new' && wizard.partyLogoMode === 'upload' && wizard.partyLogoBlob && player?.partyId) {
@@ -1559,7 +1574,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     await loadWizardData();
   };
   // An error nobody caught is recorded (core/diagnostics.js) and said: the action did not complete, instead of a button that silently does nothing.
-  settled().then(diagnosticsApi).then(({ watchErrors }) => watchErrors(() => { if (!store.getState().ui) return; store.getState().ui.toast = 'Qualcosa non ha funzionato: l’azione non è stata completata. Puoi riprovare; il dettaglio è nel registro diagnostico (Impostazioni).'; render(store.getState(), store.getLastSaved()); })).catch(() => {});
+  settled().then(diagnosticsApi).then(({ watchErrors }) => watchErrors(() => { if (!store.getState().ui) return; store.getState().ui.toast = notices.important('Qualcosa non ha funzionato: l’azione non è stata completata. Puoi riprovare; il dettaglio è nel registro diagnostico (Impostazioni).'); render(store.getState(), store.getLastSaved()); })).catch(() => {});
   // A second tap on the same consequential button within a moment is the same tap twice (a nervous thumb, a double click): it is dropped, so a week is never closed twice nor a campaign started twice. Registered first (capture),
   // before the handlers below see the click. Only the actions that change the career are covered, the steppers and the tabs keep taking every tap.
   // Actions with economic or political effects (Fase 2.8): a double tap runs them once. They are drawn again after the first tap, so the second tap is recognised by what it does (its data-* attributes), not by the element.
@@ -1770,7 +1785,10 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // Home on phones: a folded list opens (or closes) and stays as the player left it.
     const expand = event.target.closest('[data-home-expand]')?.dataset.homeExpand;
     if (expand) { views.homeExpand = { ...(views.homeExpand ?? {}), [expand]: !views.homeExpand?.[expand] }; saveViews(); render(store.getState(), store.getLastSaved()); return; }
-    const newsChip = event.target.closest('[data-news-category],[data-news-outlet]');
+    if (event.target.closest('[data-toast-close]')) { notices.close(); settleToast(); return; }
+    if (event.target.closest('[data-news-read-all]')) { store.markNewsRead(null); render(store.getState(), store.getLastSaved()); return; }
+    if (event.target.closest('[data-notices-clear]')) { notices.clear(noticeScope()); render(store.getState(), store.getLastSaved()); return; }
+    const newsChip = event.target.closest('button[data-news-category],button[data-news-outlet]');
     if (newsChip) {
       if (newsChip.dataset.newsCategory) views.newsCategory = newsChip.dataset.newsCategory;
       else views.newsOutlet = newsChip.dataset.newsOutlet;
@@ -1778,7 +1796,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     }
     const viewFilter = event.target.closest('[data-news-filter],[data-timeline-filter]');
     if (viewFilter) {
-      if (viewFilter.dataset.newsFilter) views.newsFilter = viewFilter.dataset.newsFilter;
+      if (viewFilter.dataset.newsFilter) { views.newsFilter = viewFilter.dataset.newsFilter; if (views.newsFilter === 'avvisi') queueMicrotask(() => notices.markRead(noticeScope())); }
       else views.timelineFilter = viewFilter.dataset.timelineFilter;
       saveViews(); render(store.getState(), store.getLastSaved()); return;
     }
@@ -1805,7 +1823,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // The pop-up's «Leggi la storia»: closes it and opens that article in the newsroom.
     const popupOpen = event.target.closest('[data-news-popup-open]');
     if (popupOpen) {
-      newsPopup = null; views.newsFilter = 'articoli'; views.newsCategory = 'tutte'; views.newsOutlet = 'tutte'; pendingArticle = { id: popupOpen.dataset.newsPopupOpen, until: Date.now() + 2500 }; saveViews();
+      newsPopup = null; wholeNewsArchive(); pendingArticle = { id: popupOpen.dataset.newsPopupOpen, until: Date.now() + 2500 }; saveViews();
       setHash('notizie'); await ensurePageData('notizie'); render(store.getState(), store.getLastSaved()); return;
     }
     // The bulletin or an article read aloud by the device's own voice (start / stop): the text is on the page whatever happens.
@@ -1827,7 +1845,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       if (data.homeNewsDismiss) { store.dismissHomeNews(data.homeNewsDismiss.split(',').filter(Boolean)); playSound('click'); }
       else if (data.radioPlay !== undefined) { playSound('radio'); newsControl.classList.add('is-on-air'); newsControl.textContent = 'In onda…'; setTimeout(() => { newsControl.classList.remove('is-on-air'); newsControl.textContent = 'Ascolta la sigla'; }, 1500); return; }
       else if (data.newsGoto) {
-        views.newsFilter = 'articoli'; views.newsCategory = 'tutte'; views.newsOutlet = 'tutte';
+        wholeNewsArchive();
         render(store.getState(), store.getLastSaved());
         const card = root.querySelector(`[data-article="${data.newsGoto}"]`);
         if (card) { card.querySelector('details')?.setAttribute('open', ''); card.scrollIntoView?.({ block: 'center' }); }
@@ -1870,7 +1888,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           store.setStaffMandate(id, status); playSound('confirm');
         }
         planCache = { key: '', value: null };
-      } catch (error) { store.getState().ui.toast = error.message; }
+      } catch (error) { store.getState().ui.toast = notices.important(error.message); }
       render(store.getState(), store.getLastSaved());
       return;
     }
@@ -1895,7 +1913,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         }
         else store.committeeAction(data.committeeAction, { committeeId: data.committeeId });
         playSound('confirm');
-      } catch (error) { store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     // The hemicycle: seats, chamber, colours, legend filters and the vote to show; the view is kept across redraws.
@@ -2011,7 +2029,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       try {
         const strategy = root.querySelector('input[name="campaign-strategy-live"]:checked')?.value;
         store.setCampaignStrategy(strategy, { topicId: root.querySelector('[data-campaign-strategy-topic]')?.value, targetId: root.querySelector('[data-campaign-strategy-target]')?.value });
-      } catch (error) { store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     // The accord of the coalition: the requests of the allies while it is negotiated, and a concession once it is in force.
@@ -2021,14 +2039,14 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (accordControl.dataset.accordAnswer) store.answerAccord(accordControl.dataset.accordId, accordControl.dataset.accordAnswer);
         else store.offerAccordConcession(accordControl.dataset.accordConcession);
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     // The works and the European funds of the Government.
     const dossierControl = event.target.closest('[data-dossier-action]');
     if (dossierControl) {
       try { store.dossierAction(dossierControl.dataset.dossierAction, dossierControl.dataset.dossierId); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const worksControl = event.target.closest('[data-project-stop],[data-eu-apply],[data-eu-report]');
@@ -2038,7 +2056,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (worksControl.dataset.euApply) store.applyEuCall(worksControl.dataset.euApply);
         else store.reportEuCall(worksControl.dataset.euReport);
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const lawControl = event.target.closest('[data-government-action],[data-law-demand],[data-law-patch],[data-law-confidence],[data-law-withdraw],[data-communication]');
@@ -2052,7 +2070,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (data.lawWithdraw) { const lawId = data.lawWithdraw; confirmThen({ kicker: 'LEGGI', title: 'Ritirare la proposta?', body: 'La proposta esce dall’iter e il lavoro fatto in commissione e con i gruppi andrà perso.', confirmLabel: 'Ritira la proposta', tone: 'danger' }, () => store.withdrawLaw(lawId)); return; }
         else if (data.communication) store.setCommunication(data.communication);
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     // The internal life of the party: requests, agreements, congress, local leaders, rebuilding, founding, merging, renaming.
@@ -2067,7 +2085,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         const { openCadreRoster } = await import('./cadre-roster.js?v=20261222-5');
         const picked = await openCadreRoster(roster, { replace: data.lifeCadre === 'sostituisci', cost: data.lifeCadre === 'recluta' ? '1 giorno · 200 €' : '1 giorno · 2 cap.' });
         if (!picked) return;
-        try { store.partyCadreAction({ action: data.lifeCadre, cadreId: data.cadreId ?? null, committeeId: data.lifeCadre === 'recluta' ? committeeId : null, candidateId: picked }); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; }
+        try { store.partyCadreAction({ action: data.lifeCadre, cadreId: data.cadreId ?? null, committeeId: data.lifeCadre === 'recluta' ? committeeId : null, candidateId: picked }); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); }
         render(store.getState(), store.getLastSaved());
         return;
       }
@@ -2097,12 +2115,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
                 refreshContacts();
                 render(store.getState(), store.getLastSaved());
                 uploadNewPartyLogo({ partyName: args.label, persistent: kept.persistent });
-              } catch (error) { store.getState().ui.toast = `Il logo del partito non è stato salvato: ${error.message || 'errore sconosciuto'}`; render(store.getState(), store.getLastSaved()); }
+              } catch (error) { store.getState().ui.toast = notices.important(`Il logo del partito non è stato salvato: ${error.message || 'errore sconosciuto'}`); render(store.getState(), store.getLastSaved()); }
             }
           });
           return;
         } else if (data.lifeMerge) { const id = data.lifeMerge; const form = root.querySelector('[data-merge-form]'); const unifyNames = Boolean(root.querySelector('[data-life-field="merge-unify"]')?.checked); let identity = null;
-          if (form) { const partnerLabel = event.target.closest('[data-life-merge]')?.dataset.lifeMergeLabel ?? ''; identity = readMergeIdentity(form, id); const shown = mergeIdentityPreview(form, id, partnerLabel); if (identity.logoMode === 'upload' && !foundLogo) { store.getState().ui.toast = 'Scegli il file del logo oppure un’altra opzione.'; render(store.getState(), store.getLastSaved()); return; } confirmThen({ kicker: 'PARTITO', title: `Fondere con ${partnerLabel || 'l’altro partito'}?`, body: 'Iscritti, sezioni, cassa, correnti, incarichi e storia si sommano e nasce una nuova area interna; la coesione cala per qualche mese e le aree storiche temono di perdere peso. La fusione resta nello storico del partito.', details: [`Nuovo nome: ${shown.label}`, `Sigla: ${shown.abbreviation}`, `Logo: ${({ own: 'il tuo', partner: 'quello del partner', new: 'uno nuovo', upload: 'un file caricato' })[identity.logoMode]}`], confirmLabel: 'Fondi i partiti', tone: 'danger' }, async () => { const logo = identity.logoMode === 'upload' ? foundLogo : null; store.mergeParty(id, { identity }); const partyId = store.getState().career.partyId; if (logo && partyId) { try { await saveLogo(partyId, await prepareLogo(new File([logo.blob], logo.name, { type: logo.blob.type })), { fileName: logo.name, origin: 'file', alt: `Logo di ${shown.label}` }); clearFoundLogo(); refreshContacts(); } catch (error) { store.getState().ui.toast = `Il logo non è stato salvato: ${error.message || 'errore sconosciuto'}`; } render(store.getState(), store.getLastSaved()); } }); }
+          if (form) { const partnerLabel = event.target.closest('[data-life-merge]')?.dataset.lifeMergeLabel ?? ''; identity = readMergeIdentity(form, id); const shown = mergeIdentityPreview(form, id, partnerLabel); if (identity.logoMode === 'upload' && !foundLogo) { store.getState().ui.toast = 'Scegli il file del logo oppure un’altra opzione.'; render(store.getState(), store.getLastSaved()); return; } confirmThen({ kicker: 'PARTITO', title: `Fondere con ${partnerLabel || 'l’altro partito'}?`, body: 'Iscritti, sezioni, cassa, correnti, incarichi e storia si sommano e nasce una nuova area interna; la coesione cala per qualche mese e le aree storiche temono di perdere peso. La fusione resta nello storico del partito.', details: [`Nuovo nome: ${shown.label}`, `Sigla: ${shown.abbreviation}`, `Logo: ${({ own: 'il tuo', partner: 'quello del partner', new: 'uno nuovo', upload: 'un file caricato' })[identity.logoMode]}`], confirmLabel: 'Fondi i partiti', tone: 'danger' }, async () => { const logo = identity.logoMode === 'upload' ? foundLogo : null; store.mergeParty(id, { identity }); const partyId = store.getState().career.partyId; if (logo && partyId) { try { await saveLogo(partyId, await prepareLogo(new File([logo.blob], logo.name, { type: logo.blob.type })), { fileName: logo.name, origin: 'file', alt: `Logo di ${shown.label}` }); clearFoundLogo(); refreshContacts(); } catch (error) { store.getState().ui.toast = notices.important(`Il logo non è stato salvato: ${error.message || 'errore sconosciuto'}`); } render(store.getState(), store.getLastSaved()); } }); }
           else confirmThen({ kicker: 'PARTITO', title: 'Proporre la fusione?', body: 'Iscritti, sezioni e cassa si sommano e nasce una nuova area interna; la coesione cala per qualche mese e le aree storiche temono di perdere peso.', confirmLabel: 'Fondi i partiti', tone: 'danger' }, () => store.mergeParty(id, { unifyNames })); return; }
         else if ('lifeRename' in data) {
           const args = { label: value('rename-label'), abbreviation: value('rename-abbr') || null, style: value('rename-style') || 'rilancio' };
@@ -2110,7 +2128,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           return;
         }
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const secretary = event.target.closest('[data-secretary]');
@@ -2126,7 +2144,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (decision === 'congress') store.callEarlyCongress();
         else if (decision === 'investment') store.partyInvestment(value);
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const politicianOpen = event.target.closest('[data-politician-profile]')?.dataset.politicianProfile;
@@ -2168,10 +2186,10 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (sceneControl.matches('[data-scene-abandon]')) store.sceneAbandon();
         else store.sceneChoose(sceneControl.dataset.sceneChoice);
         playSound('confirm'); window.scrollTo?.({ top: 0 });
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
-    const runStore = fn => { try { fn(); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); } };
+    const runStore = fn => { try { fn(); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); } };
     const csStart = event.target.closest('[data-country-scene]');
     if (csStart) { runStore(() => store.countrySceneStart(csStart.dataset.countryScene)); return; }
     const csChoice = event.target.closest('[data-country-scene-choice]');
@@ -2183,13 +2201,13 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const euControl = event.target.closest('[data-eu-act]');
     if (euControl) {
       try { store.euAct(euControl.dataset.euAct, euControl.dataset.euTarget ?? ''); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const diplomacyControl = event.target.closest('[data-diplomacy-kind]');
     if (diplomacyControl) {
       try { store.diplomacyAction(diplomacyControl.dataset.diplomacyKind, ...String(diplomacyControl.dataset.diplomacyArgs ?? '').split('|')); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const labFilterBtn = event.target.closest('[data-lab-filter]');
@@ -2232,7 +2250,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       director.openWith(builders => builders.sequenceFromTemplate(kind, {}, { id: `civico-${kind}`, seed: `civico|${store.getState().game?.week?.index ?? 0}` }), { studio: false });
       return;
     }
-    const doStore = (fn) => { try { fn(); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); } };
+    const doStore = (fn) => { try { fn(); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); } };
     const figureAct = event.target.closest('[data-figure-act]');
     if (figureAct) { const [id, action] = figureAct.dataset.figureAct.split('|'); doStore(() => store.figureAct(id, action)); return; }
     const regimeOrgAct = event.target.closest('[data-regime-org-act]');
@@ -2281,31 +2299,31 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const civicAct = event.target.closest('[data-civic-act]');
     if (civicAct) {
       try { store.civicAct(civicAct.dataset.civicAct); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const civicDecide = event.target.closest('[data-civic-decide]');
     if (civicDecide) {
       try { store.civicDecide(civicDecide.dataset.civicDecide); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const regimeDecide = event.target.closest('[data-regime-decide]');
     if (regimeDecide) {
       try { store.regimeDecide(regimeDecide.dataset.regimeDecide); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const regimePush = event.target.closest('[data-regime-push]');
     if (regimePush) {
       try { store.regimePush(regimePush.dataset.regimePush); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const regimeAct = event.target.closest('[data-regime-act]');
     if (regimeAct) {
       try { store.regimeAct(regimeAct.dataset.regimeAct); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     if (event.target.closest('[data-regime-scene]')) {
@@ -2316,7 +2334,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const radicalPromote = event.target.closest('[data-radical-promote]');
     if (radicalPromote) {
       try { store.radicalPromote(); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const movementFound = event.target.closest('[data-movement-found]');
@@ -2332,19 +2350,19 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (movementAct) store.radicalMovementAct(movementAct.dataset.movementAct);
         else store.radicalMovementDecide(movementDecide.dataset.movementDecide);
         playSound('confirm'); window.scrollTo?.(0, scroll);
-      } catch (error) { playSound('failure'); pressed.dataset.busy = ''; store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); pressed.dataset.busy = ''; store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const radicalControl = event.target.closest('[data-radical-answer]');
     if (radicalControl) {
       try { store.radicalAction(radicalControl.dataset.radicalAnswer); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const cabinetControl = event.target.closest('[data-cabinet-kind]');
     if (cabinetControl) {
       try { const agenda = cabinetControl.dataset.cabinetKind === 'convoca' ? root.querySelector('[data-cabinet-agenda]')?.value : null; store.cabinetAction(cabinetControl.dataset.cabinetKind, agenda ?? cabinetControl.dataset.cabinetId, cabinetControl.dataset.cabinetChoice); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const ministryControl = event.target.closest('[data-ministry-kind]');
@@ -2354,7 +2372,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       try {
         const run = () => { store.ministryAction(kind, args); playSound('confirm'); };
         if (kind === 'ritira') confirmThen({ kicker: 'MINISTERO', title: 'Ritirare la proposta?', body: 'Il lavoro dello staff va perso e il tuo peso nel governo cala un poco.', confirmLabel: 'Ritira' }, () => { store.ministryAction(kind, args); }); else run();
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const requestControl = event.target.closest('[data-req-act]');
@@ -2367,7 +2385,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           const area = requestControl.dataset.reqArea;
           if (form) { form.dataset.iniRequest = requestId; if (form.area) form.area.value = area; if (form.title && !form.title.value) form.title.value = `Per ${root.querySelector(`[data-request-card="${requestId}"] .ini-head small`)?.textContent?.split(' · ')[0] ?? 'questo tema'}`; form.scrollIntoView({ block: 'center' }); form.title?.focus(); }
         } else { store.actOnRequest(requestId, action); playSound('confirm'); }
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const initiativeControl = event.target.closest('[data-ini-organize],[data-ini-deposit],[data-ini-withdraw]');
@@ -2376,7 +2394,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (initiativeControl.matches('[data-ini-organize]')) { store.organizeInitiative(initiativeControl.dataset.iniOrganize, initiativeControl.dataset.iniAction, Number(initiativeControl.dataset.iniAmount) || 1); playSound('confirm'); }
         else if (initiativeControl.matches('[data-ini-deposit]')) confirmThen({ kicker: 'INIZIATIVA', title: 'Depositare le firme?', body: 'Dopo il deposito la raccolta si chiude e le firme vengono verificate: non tutte saranno valide. Se le valide sono meno di quelle richieste il deposito è respinto.', confirmLabel: 'Deposita' }, () => { store.depositInitiative(initiativeControl.dataset.iniDeposit); });
         else confirmThen({ kicker: 'INIZIATIVA', title: 'Ritirare la raccolta?', body: 'La raccolta si chiude senza esito e costa un po’ di reputazione: i cittadini che hanno firmato lo sapranno.', confirmLabel: 'Ritira' }, () => { store.withdrawInitiative(initiativeControl.dataset.iniWithdraw); });
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const referendumControl = event.target.closest('[data-ref-side],[data-ref-act],[data-ref-request],[data-ref-collect]');
@@ -2386,7 +2404,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (referendumControl.matches('[data-ref-act]')) { store.referendumAction(referendumControl.dataset.refAct, referendumControl.dataset.refAction); playSound('confirm'); }
         else if (referendumControl.matches('[data-ref-collect]')) { store.startConstitutionalCollection(referendumControl.dataset.refCollect); playSound('confirm'); }
         else { store.requestConstitutionalReferendum(referendumControl.dataset.refRequest, referendumControl.dataset.refRoute); playSound('confirm'); }
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const challengeControl = event.target.closest('[data-challenge-start],[data-challenge-abandon]');
@@ -2394,11 +2412,11 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       try {
         if (challengeControl.matches('[data-challenge-start]')) { store.startChallenge(challengeControl.dataset.challengeStart); playSound('confirm'); }
         else confirmThen({ kicker: 'SFIDA', title: 'Abbandonare la sfida?', body: 'La sfida si chiude senza premio e costa un po’ di reputazione: era un impegno preso.', confirmLabel: 'Abbandona' }, () => { store.abandonChallenge(); });
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const proposalBillControl = event.target.closest("[data-proposal-bill]");
-    if (proposalBillControl) { try { store.proposalToBill(proposalBillControl.dataset.proposalBill); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); } return; }
+    if (proposalBillControl) { try { store.proposalToBill(proposalBillControl.dataset.proposalBill); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); } return; }
     const promiseControl = event.target.closest('[data-promise-adopt],[data-promise-announce],[data-promise-withdraw]');
     if (promiseControl) {
       try {
@@ -2407,11 +2425,11 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else {
           // the price of going back on one's word is said before, with the figures the engine will apply
           const id = promiseControl.dataset.promiseWithdraw, price = store.promiseWithdrawalPrice(id);
-          askConfirm({ kicker: 'PROMESSA', title: 'Ritirare questa promessa?', body: 'Ritirarla in pubblico pesa meno che essere scoperti, ma conta come non mantenuta e non si può riprendere.', details: price.map(([label, value]) => `${label}: ${value}`), confirmLabel: 'Ritira la promessa', tone: 'danger' }).then(answer => { if (!answer.ok) return; try { store.withdrawPromise(id); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); } });
+          askConfirm({ kicker: 'PROMESSA', title: 'Ritirare questa promessa?', body: 'Ritirarla in pubblico pesa meno che essere scoperti, ma conta come non mantenuta e non si può riprendere.', details: price.map(([label, value]) => `${label}: ${value}`), confirmLabel: 'Ritira la promessa', tone: 'danger' }).then(answer => { if (!answer.ok) return; try { store.withdrawPromise(id); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); } });
           return;
         }
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     // An open vote (the player's own ballot is needed): the sitting, followed live or simulated. The same count either way; loaded when a vote is open.
@@ -2443,7 +2461,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           review: aula => aulaModule.openAula(aula, { motion: 'off', review: true, place: vote.place })
         });
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     // The Aula: a vote the game already decided, replayed seat by seat. Read only; loaded when someone enters it.
@@ -2473,7 +2491,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         const start = live && left?.voteId === voteKey ? left.shown : 0;
         module.openAula(aula, { motion: live ? (document.documentElement.dataset.sceneMotion ?? settings.sceneMotion) : 'off', review: !live, start, onProgress: live ? (shown, total) => store.setAulaProgress(voteKey, shown, total) : null });
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const proposalControl = event.target.closest('[data-proposal-move],[data-proposal-state],[data-proposal-delete]');
@@ -2484,7 +2502,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (proposalControl.dataset.armed !== '1') { proposalControl.dataset.armed = '1'; proposalControl.textContent = 'Conferma l’eliminazione'; proposalControl.classList.add('is-armed'); setTimeout(() => { if (proposalControl.isConnected) { proposalControl.dataset.armed = ''; proposalControl.textContent = 'Elimina'; proposalControl.classList.remove('is-armed'); } }, 4000); return; }
         else store.deleteProposal(proposalControl.dataset.proposalDelete);
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const nightControl = event.target.closest('[data-night-next],[data-night-conclude],[data-night-say],[data-night-tab],[data-night-area]');
@@ -2495,19 +2513,19 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (nightControl.matches('[data-night-say]')) { store.answerElectionNight(nightControl.dataset.nightSay, nightControl.dataset.nightSayChoice); playSound('confirm'); }
         else if (nightControl.matches('[data-night-tab]')) { nightTab = nightControl.dataset.nightTabValue; render(store.getState(), store.getLastSaved()); }
         else if (nightControl.matches('[data-night-area]')) { nightArea = nightControl.dataset.nightArea === nightArea ? null : nightControl.dataset.nightArea; render(store.getState(), store.getLastSaved()); }
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const directiveControl = event.target.closest('[data-group-directive]');
     if (directiveControl) {
       try { store.giveGroupDirective(directiveControl.dataset.directiveKind, directiveControl.dataset.directiveTarget, directiveControl.dataset.groupDirective); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
       return;
     }
     const confidenceControl = event.target.closest('[data-confidence-vote]');
     if (confidenceControl) {
       try { store.castConfidenceVote(confidenceControl.dataset.confidenceVote, confidenceControl.dataset.governmentId || null); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
       return;
     }
     const mandateControl = event.target.closest('[data-life-decision],[data-protest-answer],[data-life-initiative],[data-protest-later]');
@@ -2518,7 +2536,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (mandateControl.dataset.lifeDecision) { store.doLocalDecision(instId, mandateControl.dataset.lifeDecision); playSound('confirm'); }
         else if (mandateControl.dataset.protestAnswer) { store.respondLocalProtest(instId, mandateControl.dataset.protestId, mandateControl.dataset.protestAnswer); playSound('confirm'); }
         else { store.answerLocalInitiative(instId, mandateControl.dataset.initiativeId, mandateControl.dataset.lifeInitiative); playSound('confirm'); }
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const localControl = event.target.closest('[data-local-vote],[data-local-question],[data-local-concede],[data-local-tax],[data-local-withdraw],[data-ep-rapporteur],[data-ep-amend],[data-ep-role],[data-work-action],[data-work-motion]');
@@ -2536,7 +2554,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if ('epRole' in localControl.dataset) store.runForEuropeanRole(instId);
         else store.questionLocalExecutive(instId, localControl.closest?.('[data-local-question-box]')?.querySelector?.('select[name="question-area"]')?.value || null);
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
       return;
     }
     const billControl = event.target.closest('[data-bill-speak],[data-bill-vote]');
@@ -2545,7 +2563,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (billControl.dataset.billSpeak) store.speakOnLaw(billControl.dataset.lawId, billControl.dataset.billSpeak);
         else store.castLawVote(billControl.dataset.lawId, billControl.dataset.billVote);
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
       return;
     }
     const statuteChange = event.target.closest('[data-statute-change]');
@@ -2554,7 +2572,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       confirmThen({ kicker: 'ORDINAMENTO', title: mode === 'abrogazione' ? 'Proporre l’abrogazione?' : 'Proporre una modifica?', body: 'È una proposta di legge a sé: deve fare il suo iter in commissione e in Aula, e può essere respinta. La legge in vigore resta tale finché non è approvata.', confirmLabel: 'Presenta la proposta' }, () => {
         const body = statuteChange.closest('.statute-body'); const part = body?.querySelector('[data-statute-part]')?.value; const text = body?.querySelector('[data-statute-text]')?.value ?? '';
         try { store.proposeStatuteChange(statuteChange.dataset.statuteId, { mode, text, patch: part === 'intensity' ? { intensity: body.querySelector('[data-statute-intensity]')?.value } : null }); store.getState().ui.toast = mode === 'abrogazione' ? 'Proposta di abrogazione depositata.' : 'Proposta di modifica depositata.'; }
-        catch (error) { store.getState().ui.toast = error.message; }
+        catch (error) { store.getState().ui.toast = notices.important(error.message); }
         render(store.getState(), store.getLastSaved());
       });
       return;
@@ -2562,20 +2580,20 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const lawAction = event.target.closest('[data-law-action]');
     if (lawAction) {
       try { store.advanceLaw(lawAction.dataset.lawId, lawAction.dataset.lawAction); }
-      catch (error) { store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
       return;
     }
     if (event.target.closest('[data-law-negotiate]')) {
       const button = event.target.closest('[data-law-negotiate]');
       const select = [...root.querySelectorAll('[data-law-group-select]')].find(item => item.dataset.lawId === button.dataset.lawId);
       try { if (!select?.value) throw new Error('Scegli un gruppo per la trattativa.'); store.negotiateLaw(button.dataset.lawId, select.value); }
-      catch (error) { store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
       return;
     }
     const compromise = event.target.closest('[data-law-compromise]');
     if (compromise) {
       try { store.compromiseLaw(compromise.dataset.lawId); }
-      catch (error) { store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
       return;
     }
     const parliamentAction = event.target.closest('[data-parliament-action]')?.dataset.parliamentAction;
@@ -2598,7 +2616,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (parliamentAction === 'support-government') store.supportGovernment();
         else if (parliamentAction === 'withdraw-support') { confirmThen({ kicker: 'GOVERNO', title: 'Ritirare il sostegno al governo?', body: 'Il tuo gruppo esce dalla maggioranza e il governo dovrà verificare la fiducia: può cadere.', confirmLabel: 'Ritira il sostegno', tone: 'danger' }, () => store.withdrawGovernmentSupport()); return; }
         else if (parliamentAction === 'contest-role') store.contestCommitteeRole();
-      } catch (error) { store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      } catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
       return;
     }
     // The end of a career (retirement), the Hall of Fame and the legacy.
@@ -2644,7 +2662,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (action === 'return-law') { const lawId = presidencyButton.dataset.law; confirmThen({ kicker: 'QUIRINALE', title: 'Rinviare la legge alle Camere?', body: 'Gli effetti della legge si fermano, il governo e la maggioranza ne risentono e le Camere la rivotano tra due settimane. Si può fare una volta sola per legge.', confirmLabel: 'Rinvia la legge', tone: 'danger' }, () => store.presidentReturnLaw(lawId)); return; }
         else if (action === 'dissolve') { confirmThen({ kicker: 'QUIRINALE', title: 'Sciogliere le Camere?', body: 'Si torna al voto in anticipo. È una scelta che pesa sul credito del Presidente e che nessuno dimentica.', confirmLabel: 'Sciogli le Camere', tone: 'danger' }, () => store.presidentDissolve()); return; }
         else if (action === 'resign') { confirmThen({ kicker: 'QUIRINALE', title: 'Dimetterti da Presidente?', body: 'Lasci il Colle: il Presidente del Senato ti sostituisce e il Parlamento elegge il successore. Diventi senatore a vita di diritto.', confirmLabel: 'Dimettiti', tone: 'danger' }, () => store.presidentResign()); return; }
-      } catch (error) { store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const logoAction = event.target.closest('[data-admin-logo]');
@@ -2756,7 +2774,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           form.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
           form.elements.title.focus?.();
         }
-      } catch (error) { store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     // The national cycle: the secretary's coalition and the line of the national campaign.
@@ -2766,7 +2784,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       try {
         if (nationalLine) store.setNationalCampaignLine(nationalLine);
         else { const result = store.chooseNationalCoalition(nationalCoalition); playSound(result?.accepted === false ? 'failure' : 'confirm'); }
-      } catch (error) { store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     // a card of the roster of a race: it only MARKS the choice (the select that «Conferma» reads follows it); nothing is decided, nothing is redrawn and no card changes size
@@ -2798,7 +2816,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           store.startCampaign({ electionType: raceAction.dataset.raceLevel, raceId }, realParties(), racePeople());
           playSound('confirm');
         }
-      } catch (error) { store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const noticeClose = event.target.closest('[data-reward-notice-dismiss]');
@@ -2819,7 +2837,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (allyStart) {
       const kind = allyStart.dataset.allyStart;
       const partner = allyStart.closest('.ally-activity')?.querySelector('[data-ally-partner]')?.value ?? null;
-      try { store.startAllyActivity(kind, partner); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      try { store.startAllyActivity(kind, partner); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const worldAlliance = event.target.closest('[data-world-alliance]')?.dataset.worldAlliance;
@@ -2841,7 +2859,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       const kind = termButton.dataset.worldTerm;
       const proposal = { kind, partyId: form?.querySelector('[data-term-party]')?.value ?? null, extra: Number(form?.querySelector('[data-term-extra]')?.value) || undefined, office: form?.querySelector('[data-term-office]')?.value ?? undefined, theme: termButton.dataset.termTheme ?? undefined };
       try { store.proposeAllianceTerm(proposal, termButton.dataset.termElection); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const worldRegister = event.target.closest('[data-world-register]')?.dataset.worldRegister;
@@ -2850,14 +2868,14 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (counterAnswer) {
       const [negotiationId, answer, by] = counterAnswer.split('|');
       try { store.answerAllianceCounter(negotiationId, answer === 'si', by || null); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     const worldWithdraw = event.target.closest('[data-world-withdraw]')?.dataset.worldWithdraw;
     if (worldWithdraw) {
       // only the coalition of this election is withdrawn (before the lists are filed)
       confirmThen({ kicker: 'COALIZIONE', title: 'Ritirare la coalizione per questa elezione?', body: 'Si ritira solo la registrazione per questa elezione: l’alleanza politica e le coalizioni delle altre elezioni restano. Puoi registrarne un’altra fino al deposito delle liste.', confirmLabel: 'Ritira', cancelLabel: 'Annulla' }, () => {
-        try { store.withdrawCoalition(worldWithdraw); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; }
+        try { store.withdrawCoalition(worldWithdraw); playSound('confirm'); } catch (error) { store.getState().ui.toast = notices.important(error.message); }
         render(store.getState(), store.getLastSaved());
       });
       return;
@@ -2866,12 +2884,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       // the partners of this coalition are the ones ticked for this election (none ticked: the members of the alliance)
       const picked = worldRegister ? [...root.querySelectorAll(`[data-coalition-pick="${CSS.escape(worldRegister)}"]`)].filter(box => box.checked).map(box => box.value) : [];
       try { if (worldCompromise) { const [forceId, themeId] = worldCompromise.split('|'); store.negotiateCompromise(forceId, themeId); } else store.registerCoalition(worldRegister, picked.length ? picked : null); playSound('confirm'); }
-      catch (error) { store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     }
     if (worldAlliance || worldInvite) {
       try { if (worldInvite) store.inviteToAlliance(worldInvite, { mode: event.target.closest('[data-invite-mode]')?.dataset.inviteMode === 'merge' ? 'merge' : 'individual' }); else store.proposeAlliance(worldAlliance); }
-      catch (error) { store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
       return;
     }
     const activityButton = event.target.closest('[data-game-activity]');
@@ -2902,7 +2920,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           return;
         }
         else if (partyAction === 'join') store.joinParty(root.querySelector('[data-party-join]')?.value, realParties());
-      } catch (error) { store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      } catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
       return;
     }
     const partyOpen = event.target.closest('[data-party-profile]')?.dataset.partyProfile;
@@ -3145,7 +3163,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         // the player's own settings (account or guest) are passed in
         let out;
         renderHold++; renderSkipped = false;
-        try { out = store.advanceTurn(Number(settings.weeksPerTurn) || 1, { mode: settings.advanceMode, staffVotes: settings.staffVotes }); } catch (error) { renderHold--; store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); return; }
+        try { out = store.advanceTurn(Number(settings.weeksPerTurn) || 1, { mode: settings.advanceMode, staffVotes: settings.staffVotes }); } catch (error) { renderHold--; store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); return; }
         renderHold--;   // the screen is drawn once, below (the voting stop, the report or the plain redraw)
         if (out?.reason === 'voto') { playSound('alert'); if (store.getState().ui.activePage !== 'panoramica') setHash('panoramica'); render(store.getState(), store.getLastSaved()); (globalThis.requestAnimationFrame ?? setTimeout)(() => root.querySelector('[data-floor-band]')?.scrollIntoView({ block: 'center', behavior: 'auto' })); return; }
         const game = store.getState().game;
@@ -3174,9 +3192,9 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       if (!player) return;
       const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261222-5');
       const answer = await openAvatarEditorDialog({ avatar: avatarOf(player), gender: player.gender ?? null });
-      if (answer?.avatar) { try { store.setPlayerAvatar(answer.avatar); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); }
+      if (answer?.avatar) { try { store.setPlayerAvatar(answer.avatar); playSound('confirm'); } catch (error) { store.getState().ui.toast = notices.important(error.message); } render(store.getState(), store.getLastSaved()); }
       else if (answer?.shop) shop.open(answer.shop, { product: answer.product ?? null });
-      else if (answer?.photo) { const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261222-5'); const photo = await openPhotoAvatar({ avatar: answer.photo, gender: player.gender ?? null, source: (await photoStoreApi()).photoAvatarOf(player.id) }); if (photo) { try { store.setPlayerAvatar(photo.avatar); if (photo.removeSource) (await photoStoreApi()).removePhotoAvatar(player.id); else if (photo.source) (await photoStoreApi()).savePhotoAvatar(player.id, photo.source); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); } }
+      else if (answer?.photo) { const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261222-5'); const photo = await openPhotoAvatar({ avatar: answer.photo, gender: player.gender ?? null, source: (await photoStoreApi()).photoAvatarOf(player.id) }); if (photo) { try { store.setPlayerAvatar(photo.avatar); if (photo.removeSource) (await photoStoreApi()).removePhotoAvatar(player.id); else if (photo.source) (await photoStoreApi()).savePhotoAvatar(player.id, photo.source); playSound('confirm'); } catch (error) { store.getState().ui.toast = notices.important(error.message); } render(store.getState(), store.getLastSaved()); } }
     }
     else if (action === 'photo-avatar') {
       // edit the avatar of the character: the saved choices, and the photo this device kept (ui/photo-avatar.js, core/photo-avatar-store.js); only the choices go into the career
@@ -3190,7 +3208,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (answer.removeSource) (await photoStoreApi()).removePhotoAvatar(player.id);
         else if (answer.source) (await photoStoreApi()).savePhotoAvatar(player.id, answer.source);
         playSound('confirm');
-      } catch (error) { store.getState().ui.toast = error.message; }
+      } catch (error) { store.getState().ui.toast = notices.important(error.message); }
       render(store.getState(), store.getLastSaved());
     }
     else if (action === 'date-picker') {
@@ -3218,8 +3236,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       } catch(error) { store.getState().ui.toast=error.message || 'Impossibile avviare la campagna.'; render(store.getState(),store.getLastSaved()); }
     }
     else if (action === 'campaign-new') store.clearCampaign();
-    else if (event.target.closest('[data-cand-open]')) { const b = event.target.closest('[data-cand-open]'); try { store.openCandidacyRoute(b.dataset.candOpen, b.dataset.candType); playSound('click'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); }
-    else if (event.target.closest('[data-cand-action]')) { const b = event.target.closest('[data-cand-action]'); try { store.candidacyPrepAction(b.dataset.candAction, { partnerId: root.querySelector('[data-cand-partner]')?.value ?? null }); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; playSound('failure'); } render(store.getState(), store.getLastSaved()); }
+    else if (event.target.closest('[data-cand-open]')) { const b = event.target.closest('[data-cand-open]'); try { store.openCandidacyRoute(b.dataset.candOpen, b.dataset.candType); playSound('click'); } catch (error) { store.getState().ui.toast = notices.important(error.message); } render(store.getState(), store.getLastSaved()); }
+    else if (event.target.closest('[data-cand-action]')) { const b = event.target.closest('[data-cand-action]'); try { store.candidacyPrepAction(b.dataset.candAction, { partnerId: root.querySelector('[data-cand-partner]')?.value ?? null }); playSound('confirm'); } catch (error) { store.getState().ui.toast = notices.important(error.message); playSound('failure'); } render(store.getState(), store.getLastSaved()); }
     else if (action === 'new-career') await openNewGame();
     else if (action === 'reset') store.reset();
     else if (action === 'retry-data' && retryData && !retryingData) { retryingData = true; render(store.getState(), store.getLastSaved()); try { await retryData(); } finally { retryingData = false; render(store.getState(), store.getLastSaved()); } }
@@ -3277,7 +3295,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
             () => { store.giveStaffMandate({ ...spec, task: task.id, approved: true }); playSound('confirm'); });
           return;
         }
-      } catch (error) { store.getState().ui.toast = error.message; }
+      } catch (error) { store.getState().ui.toast = notices.important(error.message); }
       render(store.getState(), store.getLastSaved());
       return;
     }
@@ -3395,7 +3413,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       const data = new FormData(form);
       const reference = (realDatabase.laws ?? []).find(item => item.id === data.get('realReference'));
       try { store.proposeLaw({ title: data.get('title'), policy: designFromForm(form), summary: data.get('summary'), realReference: reference ? { id: reference.id, label: reference.lawNumber ? `legge n. ${reference.lawNumber} del ${reference.lawDate}` : reference.officialTitle.slice(0, 120), officialTitle: reference.officialTitle, lawNumber: reference.lawNumber, lawDate: reference.lawDate, status: reference.status, sourceUrl: reference.sourceUrl, source: 'real', verified: true } : null }); }
-      catch (error) { store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
     } else if (form.matches('[data-local-propose-form],[data-local-reshuffle-form],[data-ep-committee-form],[data-local-work-form],[data-work-funding-form],[data-work-cofin-form]')) {
       event.preventDefault();
       const data = new FormData(form);
@@ -3407,34 +3425,34 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (form.matches('[data-work-funding-form]')) store.manageLocalWork(form.dataset.instId, form.dataset.workId, 'funding', Number(data.get('funding')));
         else store.reshuffleLocalGiunta(form.dataset.instId, data.get('portfolio'), data.get('group'));
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
     } else if (form.matches('[data-ministry-form]')) {
       event.preventDefault();
       const data = new FormData(form); const [area, instrument] = String(data.get('measure') ?? '').split('|');
       try { store.ministryAction('prepara', { area, instrument, financing: data.get('financing'), intensity: Number(data.get('intensity')) || 1 }); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
     } else if (form.matches('[data-ref-form]')) {
       event.preventDefault();
       const data = new FormData(form);
       try { store.startReferendum({ statuteId: data.get('statuteId'), scope: data.get('scope'), partText: data.get('partText'), question: data.get('question'), route: data.get('route') }); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
     } else if (form.matches('[data-ref-link-form]')) {
       event.preventDefault();
       try { store.linkReferendumCollection(form.dataset.initiativeId, { statuteId: new FormData(form).get('statuteId') }); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
     } else if (form.matches('[data-revision-form]')) {
       event.preventDefault();
       const data = new FormData(form);
       try { store.proposeRevision({ topic: data.get('topic'), custom: data.get('custom'), description: data.get('description') }); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
     } else if (form.matches('[data-ref-councils-form]')) {
       event.preventDefault();
       try { store.askReferendumCouncils(form.dataset.refCouncilsForm, [...form.querySelectorAll('input[name="region"]:checked')].map(item => item.value)); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
     } else if (form.matches('[data-ref-request-form]')) {
       event.preventDefault();
       try { store.requestConstitutionalReferendum(form.dataset.refRequestForm, 'consigli', [...form.querySelectorAll('input[name="region"]:checked')].map(item => item.value)); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
     } else if (form.matches('[data-territory-form]')) {
       event.preventDefault();
       const data = new FormData(form);
@@ -3469,14 +3487,14 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         // «Torna alla bozza»: the page is drawn again and the draft the player wrote is put back as it was
         if (!answer.ok) { setTimeout(() => restoreIniDraft(topicId, draft), 0); return; }
         try { store.startInitiative(draft); if (requestId) { try { store.actOnRequest(requestId, 'iniziativa'); } catch { /* the request closed meanwhile */ } } playSound('confirm'); }
-        catch (error) { playSound('failure'); store.getState().ui.toast = error.message; }
+        catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); }
         render(store.getState(), store.getLastSaved());
       });
     } else if (form.matches('[data-diplomacy-open-form]')) {
       event.preventDefault();
       const data = new FormData(form);
       try { store.diplomacyAction('negotiate-open', data.get('type'), data.get('country')); playSound('confirm'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
     } else if (form.matches('[data-proposal-form],[data-proposal-edit-form],[data-proposal-link-form]')) {
       event.preventDefault();
       const data = new FormData(form);
@@ -3487,11 +3505,11 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           if (form.matches('[data-proposal-form]')) store.addProposal(input); else store.editProposal(form.dataset.proposalId, input);
         }
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
     } else if (form.matches('[data-promise-negotiate-form]')) {
       event.preventDefault();
       try { const result = store.negotiatePromise(form.dataset.promiseId, new FormData(form).get('ally')); playSound(result.ok ? 'confirm' : 'failure'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
     } else if (form.matches('[data-promise-form],[data-promise-modify-form]')) {
       event.preventDefault();
       const data = new FormData(form);
@@ -3499,18 +3517,18 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (form.matches('[data-promise-form]')) store.makePromise({ area: data.get('area'), scope: data.get('scope'), instrument: data.get('instrument'), ambition: data.get('ambition'), commitment: data.get('commitment') || null, pledge: data.get('pledge') || null });
         else store.modifyPromise(form.dataset.promiseId, { ambition: data.get('ambition'), instrument: data.get('instrument'), extraWeeks: Number(data.get('extraWeeks')), reason: data.get('reason') ?? 'nessuno' });
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
     } else if (form.matches('[data-bill-amend-form]')) {
       event.preventDefault();
       const data = new FormData(form);
       const [key, value] = String(data.get('patch') ?? '').split(':');
       try { const result = store.amendOthersLaw(form.dataset.lawId, key, value, { offerVote: data.get('deal') === '1' }); playSound(result.accepted ? 'confirm' : 'failure'); }
-      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
     } else if (form.matches('[data-law-amend-form]')) {
       event.preventDefault();
       const data = new FormData(form);
       try { store.amendLaw(form.dataset.lawId, data.get('amendment')); }
-      catch (error) { store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
     } else if (form.matches('[data-government-program-form],[data-government-review-form],[data-government-table-form],[data-policy-form],[data-budget-form],[data-reshuffle-form],[data-party-program-form]')) {
       event.preventDefault();
       const data = new FormData(form);
@@ -3531,29 +3549,34 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         else if (form.matches('[data-reshuffle-form]')) store.reshuffleMinister(data.get('portfolio'), data.get('groupId'));
         else if (form.matches('[data-party-program-form]')) store.setPartyProgram(data.getAll('program'));
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
     } else if (form.matches('[data-project-form],[data-project-funding-form]')) {
       event.preventDefault();
       try {
         if (form.matches('[data-project-form]')) store.proposeProject(requestFromForm(form));
         else store.setProjectFunding(form.dataset.projectId, new FormData(form).get('funding'));
         playSound('confirm');
-      } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
     } else if (form.matches('[data-government-post-form]')) {
       event.preventDefault();
       const portfolio = new FormData(form).get('portfolio');
       try { if (!portfolio) throw new Error('Scegli un ministero.'); store.requestGovernmentPost(String(portfolio)); }
-      catch (error) { store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
       return;
     } else if (form.matches('[data-minister-form]')) {
       event.preventDefault();
       const data = new FormData(form);
       try { store.assignMinister(data.get('portfolio'), data.get('groupId'), data.get('appointee') === 'player' ? 'player' : 'group'); }
-      catch (error) { store.getState().ui.toast = error.message; render(store.getState(),store.getLastSaved()); }
+      catch (error) { store.getState().ui.toast = notices.important(error.message); render(store.getState(),store.getLastSaved()); }
     }
   });
   root.addEventListener('toggle', event => {
     const element = event.target;
+    // An article opened is an article read: said on its card at once, remembered with the career, and nothing is redrawn under the reader's eyes.
+    if (element?.matches?.('.news-card .news-article') && element.open) {
+      const card = element.closest('[data-article]');
+      if (store.markNewsRead([card.dataset.article])) { const mark = card.querySelector('[data-news-state]'); card.classList.remove('is-nuova', 'is-da-leggere'); card.classList.add('is-letta'); if (mark) { mark.className = 'news-state is-letta'; mark.textContent = 'Letta'; } }
+    }
     // In “Altro” one group is open at a time and it is always the group of the current page when the sheet is drawn: nothing of it is remembered (a remembered group would open next to the right one).
     if (element?.matches?.('[data-sheet-group]')) {
       element.querySelector(':scope > summary')?.setAttribute('aria-expanded', String(element.open));
@@ -3916,7 +3939,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // Vita interna: the description of the chosen way of changing the name sits apart from the menu (which shows only the short names)
     if (event.target.matches?.('[data-rename-style]')) { for (const item of root.querySelectorAll('[data-rename-detail]')) item.hidden = item.dataset.renameDetail !== event.target.value; return; }
     // The priority of a promise: recorded at once (at most two at the top).
-    if (event.target.matches?.('[data-promise-priority]')) { try { store.setPromisePriority(event.target.dataset.promisePriority, event.target.value); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); } return; }
+    if (event.target.matches?.('[data-promise-priority]')) { try { store.setPromisePriority(event.target.dataset.promisePriority, event.target.value); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); } return; }
     // The dialog's option survives a redraw while the confirmation is open.
     if (pendingConfirm && event.target.matches?.('[data-confirm-option]')) { pendingConfirm.optionChecked = Boolean(event.target.checked); return; }
     const field=event.target;
@@ -3964,6 +3987,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       refreshWizardLogoPreview();
       return;
     }
+    if (field.matches('[data-news-category-pick]')) { views.newsCategory = field.value; saveViews(); render(store.getState(), store.getLastSaved()); return; }
+    if (field.matches('[data-news-outlet-pick]')) { views.newsOutlet = field.value; saveViews(); render(store.getState(), store.getLastSaved()); return; }
     if (field.matches('[data-view-filter-text]')) { views.filters[field.dataset.viewFilterText] = field.value.slice(0, 60); saveViews(); render(store.getState(), store.getLastSaved()); return; }
     if (field.matches('[data-view-filter-select]')) {
       views.filters[field.dataset.viewFilterSelect] = field.value;
@@ -4539,7 +4564,7 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
     get partito() { return state.game ? renderPartyPage(state, { leavePreview: options.leavePreview?.() ?? null, filters: options.views?.filters ?? {}, tab: options.tabFor?.('partito', state), record: party, logoFor: options.logoFor, selectable: options.selectable ?? [], territory: { units: realDatabase.territorialUnits ?? [], municipalities: isRealCollectionLoaded('municipalities') ? realDatabase.municipalities : null, home: options.homePlace?.() ?? {}, filter: options.views?.filters?.comitati ?? 'tutti', region: options.views?.filters?.['comitati-regione'] ?? '', found: { region: options.views?.filters?.['found-region'], unit: options.views?.filters?.['found-unit'], municipality: options.views?.filters?.['found-municipality'] } } }) : `<div class="feature-card party-detail-card"><span class="feature-icon">◇</span><div class="eyebrow">${party ? 'AFFILIAZIONE ATTUALE' : 'PROFILO INDIPENDENTE'}</div><div class="party-detail-heading">${party && options.logoFor?.(party) ? `<img src="${esc(options.logoFor(party))}" alt="${esc(party.logoAlt || `Logo di ${party.officialName || party.name}`)}" />` : ''}<h2>${party ? esc(party.officialName || party.name) : 'Nessuna affiliazione'}</h2></div><p>${party ? esc(party.source === DATA_SOURCES.REAL ? party.factualDescription || 'Descrizione non disponibile nelle fonti consultate.' : party.description || 'Partito pronto a essere configurato.') : 'Sei indipendente. Qui sotto puoi aderire a un partito oppure continuare senza affiliazione.'}</p><div class="party-detail-meta">${party ? `<span class="source-pill">${sourceLabel(party.source)}${party.source === DATA_SOURCES.REAL ? ' verificato' : ''}</span>${party.abbreviation ? `<span>${esc(party.abbreviation)}</span>` : ''}${party.orientation ? `<span><small>ORIENTAMENTO</small><strong>${esc(party.orientation)}</strong></span>` : ''}${party.status ? `<span>${esc(party.status)}</span>` : ''}` : '<span class="source-pill">Nessuna affiliazione</span>'}</div>${party?.source === DATA_SOURCES.REAL && party.sourceUrl ? `<a class="catalog-source" href="${esc(party.sourceUrl)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale ↗</a>` : ''}${party?.policyPositions ? `<div class="policy-summary">${[['economia','Economia'],['welfare','Welfare'],['ambiente','Ambiente'],['europa','Europa']].map(([key,label]) => `<span><small>${label}</small><strong>${Number(party.policyPositions[key] ?? 3)} <i>/ 5</i></strong><b><i style="width:${Number(party.policyPositions[key] ?? 3)*20}%"></i></b></span>`).join('')}</div>` : ''}</div>`; },
     get carriera() { return renderCareerPage(state, { tab: options.tabFor?.('carriera', state), timelineFilter: options.views?.timelineFilter, challenges: state.game ? options.challengeView?.() ?? null : null }); },
     get profilo() { return `<div class="profile-page"><section class="profile-page-lead"><div class="hero-avatar has-avatar">${player ? playerPortrait(player, { size: 96, label: 'Avatar di ' + player.displayName }) : 'P'}</div><div class="profile-photo-actions"><button type="button" class="secondary-button compact" data-action="avatar-editor">Modifica avatar</button><button type="button" class="ghost-button compact" data-action="photo-avatar">Crea da una foto</button></div><div><span class="section-kicker">IL TUO POLITICO</span><h2>${player ? esc(player.displayName) : 'Nessun profilo creato'}</h2><p>${player ? `${esc(player.previousProfession)} · residente a ${esc(player.municipality)}, ${esc(player.region)}` : 'Crea una carriera per definire il tuo profilo.'}</p></div>${player ? '' : '<button class="primary-button" data-action="new-career">Nuova carriera ' + icon('arrow', 16) + '</button>'}</section><div class="profile-page-facts"><div><span>INCARICO</span><strong>${player?.roleId && state.dataset.offices.some(item => item.id === player.roleId) ? esc(officeLabel(state.dataset.offices.find(item => item.id === player.roleId))) : 'Da assegnare'}</strong></div><div><span>TERRITORIO</span><strong>${esc(state.dataset.territories.find(item => item.id === player?.territoryId)?.name ?? player?.region ?? 'Italia')}</strong></div><div><span>PARTITO</span><strong>${party ? esc(partyName(party)) : 'Indipendente'}</strong></div></div><section class="profile-metrics"><h3>Statistiche</h3><div class="profile-metrics-body"><div class="profile-metrics-list">${profileMetrics}</div><div class="profile-radar">${profileRadar}</div></div></section><button class="text-link" data-nav="politici">Esplora i profili politici ${icon('arrow', 16)}</button></div>`; },
-    get notizie() { return `<section class="hq-panel news-page">${renderNewsroom(state, options.views?.newsFilter, options.views ?? {})}</section>`; },
+    get notizie() { return `<section class="hq-panel news-page">${renderNewsroom(state, options.views?.newsFilter, { ...(options.views ?? {}), notices: options.notices?.() ?? [] })}</section>`; },
     get eventi() { return `<div class="agenda-list">${events.map(e => `<div class="agenda-row"><div class="agenda-date"><strong>${formatDate(e.date, { day: '2-digit' })}</strong><span>${formatDate(e.date, { month: 'short' })}</span></div><div class="agenda-row-text"><span class="event-tag">${esc(e.category)}</span><strong>${esc(e.title)}</strong><small>${esc(e.status)}</small></div><span class="source-pill">${sourceLabel(e.source)}</span></div>`).join('') || '<div class="empty-state">Nessun evento in programma.</div>'}</div>`; },
     get impostazioni() { return `<section class="hq-panel settings-panel">${settingsView(options.settings, { account: options.account, adsPrivacy: Boolean(options.adsPrivacy?.()) })}</section><div class="settings-grid"><article class="panel settings-card"><div class="eyebrow">PARTITA</div><h3>Salvataggi e partite</h3><p>${esc(options.lastSaved ?? '')}. Dal menu principale carichi, esporti o importi le partite; qui puoi salvare subito.</p><div class="setting-actions"><button class="secondary-button" data-action="save">Salva adesso ${icon('save', 16)}</button><button class="secondary-button" data-menu-action="save-slot">Salva in uno slot</button><button class="secondary-button" data-action="menu">Menu principale ${icon('menu', 15)}</button></div></article><article class="panel settings-card"><div class="eyebrow">ACCOUNT</div><h3>${options.account?.user ? `Connesso come ${esc(options.account.user.username)}` : 'Salvataggi online'}</h3><p>${options.account?.user ? `La carriera si salva anche online dopo ogni salvataggio${options.account.lastSync ? ` (ultima sincronizzazione ${esc(new Date(options.account.lastSync).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }))})` : ''}: la ritrovi su qualsiasi dispositivo.` : 'Crea un account o accedi per ritrovare le tue carriere su qualsiasi dispositivo. Il browser continua a conservarne una copia.'}</p>${options.account?.conflict ? '<p class="menu-error">Su un altro dispositivo c’è una versione più recente: scegli quale tenere.</p>' : ''}<button class="secondary-button" data-action="account">${options.account?.user ? 'Gestisci l’account' : 'Accedi o registrati'} ${icon('arrow',15)}</button></article><article class="panel settings-card"><div class="eyebrow">DATI DI GIOCO</div><h3>Reale, simulazione, utente</h3><p>I dataset reali sono separati dalla partita e non vengono mai modificati. Le schede reali mostrano fonte, verifica e data di riferimento; i dati non disponibili restano vuoti.</p><span class="source-pill">${(realDatabase.manifest?.collections?.parties ?? 0) + (realDatabase.manifest?.collections?.politicalMovements ?? 0)} organizzazioni · ${realDatabase.manifest?.collections?.politicians ?? 0} parlamentari</span></article>${isAdminVerified() ? `<article class="panel settings-card"><div class="eyebrow">ASSET DEI PARTITI</div><h3>Gestione loghi</h3><p>Carica un file o incolla l’indirizzo di un’immagine: il logo resta salvato in questo browser, separato dai loghi ufficiali verificati.</p><button class="secondary-button" data-action="logo-admin">Apri gestione loghi ${icon('arrow',15)}</button></article><article class="panel settings-card"><div class="eyebrow">AREA RISERVATA</div><h3>Amministrazione dei dati</h3><p>Correggi nomi, sigle, descrizioni, loghi, collegamenti e incarichi di partiti e politici. Le modifiche restano in un archivio separato e non toccano il dataset reale.</p><button class="secondary-button" data-nav="amministrazione">Apri l’area amministrativa ${icon('arrow',15)}</button></article>` : ''}<article class="panel settings-card danger-card"><div class="eyebrow">NUOVA PARTITA</div><h3>Ricomincia da capo</h3><p>Crea un nuovo politico. La partita in corso viene conservata in uno slot di salvataggio.</p><button class="secondary-button" data-action="new-career">Nuova partita</button></article></div>`; },
   };

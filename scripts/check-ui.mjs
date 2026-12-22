@@ -188,9 +188,9 @@ assert.ok(!sidebar.includes('nav-group-label'), 'Nessun gruppo “Altro” in pi
 // A destination with several pages opens them as a menu under it; the other destinations stay shut.
 assert.ok(sidebar.includes('class="nav-sub"') === false, 'La Panoramica non apre nessun menu secondario.');
 // The Home as a command centre, in this order: 1. who you are, the role, party and territory, and the main action; 2. the days, funds, capital and consensus you have and the staff's priorities;
-// 3. the decisions of the week and the activities to do, side by side; 4. what is coming (deadlines, the next vote, goals); 5. the news that concern the career (only when the newsroom has written
+// 3. the decisions of the week and the activities to do, side by side; 4. what is coming (the candidatures and the next votes, deadlines, goals); 5. the news that concern the career (only when the newsroom has written
 // something); 6. the details, folded: where you stand (personal indicators and the cards of consensus, relations, offices, majority, party, money) and the other areas.
-const order = ['hqc-head', 'hqc-action', 'hqc-resources', 'hqc-priorities', 'id="hq-inbox"', 'id="hq-planner"', 'hqc-deadline-band', 'hqc-elections', 'hqc-details', 'id="hq-status"', 'hqc-secondary-head'].map(marker => home.indexOf(marker));
+const order = ['hqc-head', 'hqc-action', 'hqc-resources', 'hqc-priorities', 'id="hq-inbox"', 'id="hq-planner"', 'hqc-elections', 'hqc-deadline-band', 'hqc-details', 'id="hq-status"', 'hqc-secondary-head'].map(marker => home.indexOf(marker));
 assert.ok(order.every((position, index) => position > 0 && (index === 0 || position > order[index - 1])), `Home: blocchi nell’ordine previsto (${order.join(', ')}).`);
 {
   const board = home.slice(home.indexOf('hqc-board hqc-board-act'), home.indexOf('hqc-board hqc-board-next'));
@@ -593,7 +593,8 @@ assert.ok(!page.includes('data-world-alliance') && page.includes('Alleanze e rot
   assert.ok(homeEnded.includes('CARRIERA CONCLUSA') && homeEnded.includes(`data-hall-legacy="${hallId}"`) && clean(homeEnded), 'La Home di una carriera conclusa lo dice e porta alla nuova carriera con l’eredità.');
   for (const id of pages) assert.ok(clean(await goto(id)), `${id} (carriera conclusa): valori non validi`);
   // “Nuova carriera con questa eredità”: the wizard opens with that legacy chosen and says so on every step.
-  const heirWizard = await click({ hallLegacy: hallId });
+  let heirWizard = await click({ hallLegacy: hallId });
+  for (let i = 0; i < 40 && !heirWizard.includes('Parti dall’eredità'); i++) { await new Promise(resolve => setTimeout(resolve, 50)); heirWizard = root.innerHTML; }   // (the wizard is loaded when it is needed)
   assert.ok(heirWizard.includes('career-wizard') && heirWizard.includes('Parti dall’eredità di Luca Bassi') && clean(heirWizard), 'Il wizard parte con l’eredità scelta e lo dice.');
   await click({ wizardAction: 'cancel' });
   // Deleting a Hall entry asks first and removes only that entry.
