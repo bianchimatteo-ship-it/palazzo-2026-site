@@ -112,7 +112,7 @@ try {
   await click('[data-menu=continua]');
   await waitFor(() => evaluate('Boolean(document.querySelector(".page-wrap"))'), 20000, 'pagina di gioco');
   const initialListeners = await listeners();
-  ok(initialListeners.change === 1 && initialListeners.click >= 1, `Un solo ascoltatore “change” sulla pagina (${JSON.stringify(initialListeners)}).`);
+  ok(initialListeners.change >= 1 && initialListeners.change <= 3 && initialListeners.click >= 1, `Ascoltatori “change” delegati alla pagina, non uno per campo: scenari, gioco, foto (${JSON.stringify(initialListeners)}).`);
 
   // 1. Setup: the theme picked survives a redraw of the page.
   await click('[data-nav=elezioni]');

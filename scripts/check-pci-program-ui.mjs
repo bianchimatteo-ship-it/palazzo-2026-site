@@ -21,7 +21,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, send, screensho
   const open = async () => { await evaluate(`location.hash = '#sondaggi'; true`); await pause(1200); await evaluate(`(() => { const tab = [...document.querySelectorAll('[data-section-tab]')].find(el => /alleanze/i.test(el.textContent)); tab?.click(); return true; })()`); await pause(1500); };
   const expandAll = () => evaluate(`(() => { document.querySelectorAll('[data-news-popup-close],[data-report-close]').forEach(b => b.click()); document.querySelectorAll('.news-popup,[data-news-popup]').forEach(n => n.remove()); document.querySelectorAll('[data-my-coalition] details').forEach(d => { d.open = true; }); const t = document.querySelector('[data-coalition-program="${ID}"]'); t?.scrollIntoView({ block: 'start' }); return true; })()`);
   await open(); await expandAll(); await pause(400);
-  const read = () => evaluate(`(() => { const box = document.querySelector('[data-coalition-program="${ID}"]'); return { rows: box ? box.querySelectorAll('tr[data-program-theme]').length : 0, text: box?.innerText ?? '', conf: [...(box?.querySelectorAll('[data-program-confidence]') ?? [])].length, areas: [...(box?.querySelectorAll('[data-program-area]') ?? [])].length, hscroll: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
+  const read = () => evaluate(`(() => { const box = document.querySelector('[data-coalition-program="${ID}"]'); return { rows: box ? box.querySelectorAll('[data-program-theme]').length : 0, text: box?.innerText ?? '', conf: [...(box?.querySelectorAll('[data-program-confidence]') ?? [])].length, areas: [...(box?.querySelectorAll('[data-program-area]') ?? [])].length, hscroll: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
   let data = await read();
   assert.equal(data.rows, 10, 'dieci temi nel confronto');
   // since 24/11/2026: only the themes the party's own documents state have a position with the source; the others are told as estimates of the game
@@ -30,7 +30,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, send, screensho
   assert.match(data.text, /Documenti del partito/);
   assert.equal(data.areas, 15, 'i temi trasversali sono elencati');
   assert.match(data.text, /Scuola, università e ricerca/); assert.match(data.text, /Turismo, borghi e aree interne/);
-  const istituzioni = await evaluate(`document.querySelector('[data-coalition-program="${ID}"] tr[data-program-theme="istituzioni"]').innerText`);
+  const istituzioni = await evaluate(`document.querySelector('[data-coalition-program="${ID}"] [data-program-theme="istituzioni"]').innerText`);
   assert.ok(!/fonte:/.test(istituzioni) && /premierato|forma di governo|posizione non rilevata|stima simulata/i.test(istituzioni), `istituzioni: nessuna posizione attribuita sulla forma di governo (${istituzioni.replace(/\s+/g, ' ').slice(0, 160)})`);
   if (process.env.QA_SHOT_DIR) { await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false }); await pause(500); await expandAll(); await pause(400); await screenshot(`${process.env.QA_SHOT_DIR}/progetto-civico-italia-programma-1280.png`); }
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await pause(500); await expandAll(); await pause(300);

@@ -63,6 +63,8 @@ await withBrowser(async browser => {
       const target = await evaluate(`document.querySelector('[data-tutorial-task]').dataset.taskTarget`);
       check(await click(target.split(',')[0].trim()) || await click(target.split(',')[1]?.trim() ?? 'x'), `${item.id}: il controllo indicato esiste (${target}).`);
       await pause(600);
+      // «Salva ora» asks for the name first: the player confirms and closes
+      if (item.id === 'salvataggio') { check(await click('.sv-dialog button[type=submit]'), 'Salvataggio: la finestra «Salva la carriera» si apre.'); await pause(1500); await click('.sv-dialog [data-save-close].primary-button'); await pause(600); }
       const after = await task();
       check(await evaluate(`location.hash === '#${TUTORIAL_TASKS[item.id].page}' && !document.querySelector('[data-tutorial-go]')`), `${item.id}: dopo l’esercizio la pagina riconosciuta è ${TUTORIAL_TASKS[item.id].page} e non compare «Vai alla schermata» che lo annullerebbe.`);
       check(after?.done === '1' && after.text.includes('Fatto!') && after.text.includes(TUTORIAL_TASKS[item.id].result.slice(0, 30)), `${item.id}: completata e verificata, con il risultato spiegato (${after?.done}).`);

@@ -52,8 +52,8 @@ for (const name of ['--party-accent:', '--party-accent-text:', '--party-accent-i
 assert.ok(partyChip(fn, 'Coordinatore locale').includes('<img') && partyChip(fn, 'Coordinatore locale').includes('Futuro Nazionale') && partyChip(fn, 'Coordinatore locale').includes('Coordinatore locale'), 'Il riquadro del partito ha logo, nome e ruolo.');
 assert.ok(partyChip(fn).includes('colore del logo ufficiale'), 'L’origine del colore è nel titolo del riquadro.');
 // Party, coalition, group and institution are four things with four glyphs and tones (never colour alone); the party is the only one that takes the accent of the career.
-assert.deepEqual(Object.keys(KIND_TONES), ['partito', 'coalizione', 'gruppo', 'istituzione', 'indipendente']);
-assert.equal(new Set(Object.values(KIND_TONES).map(item => item.icon)).size, 5, 'Cinque glifi diversi.');
+assert.deepEqual(Object.keys(KIND_TONES), ['partito', 'coalizione', 'gruppo', 'istituzione', 'scenario', 'indipendente']);
+assert.equal(new Set(Object.values(KIND_TONES).map(item => item.icon)).size, 6, 'Sei glifi diversi.');
 assert.equal(new Set(Object.values(KIND_TONES).filter(item => item.tone !== 'var(--party-accent)').map(item => item.tone)).size, 4, 'Toni propri per coalizione, gruppo, istituzione e indipendente.');
 for (const kind of ['partito', 'coalizione', 'gruppo', 'istituzione']) assert.ok(kindChip(kind, 'X').includes(`kind-${kind}`) && kindChip(kind, 'X').includes('<svg'), `Etichetta ${kind} con glifo.`);
 assert.ok(kindChip('sconosciuto', 'X').includes('kind-istituzione'), 'Un tipo sconosciuto non produce una classe inventata.');

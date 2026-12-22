@@ -1,6 +1,6 @@
 # Inventario dei filtri dell’interfaccia
 
-Generato da `scripts/check-filter-inventory.mjs` (62 verifiche). Ogni riga: l’attributo, i file che lo disegnano, se un gestore lo legge.
+Generato da `scripts/check-filter-inventory.mjs` (63 verifiche). Ogni riga: l’attributo, i file che lo disegnano, se un gestore lo legge.
 
 | Attributo | Disegnato in | Gestito |
 |---|---|---|
@@ -11,8 +11,9 @@ Generato da `scripts/check-filter-inventory.mjs` (62 verifiche). Ogni riga: l’
 | `data-hemi-filter` | hemicycle-view.js | sì |
 | `data-hemi-filter-group` | hemicycle-view.js | sì |
 | `data-hemi-filter-party` | hemicycle-view.js | sì |
+| `data-hub-filter` | hub-deposit.js | sì |
 | `data-lab-filter` | lab-view.js | sì |
-| `data-mp-dealfilter` | multiplayer-page.js | sì |
+| `data-mp-dealfilter` | mp-match.js | sì |
 | `data-news-filter` | game-mode.js, tutorial.js | sì |
 | `data-real-law-filter` | app.js, real-laws.js | sì |
 | `data-timeline-filter` | game-mode.js | sì |
@@ -31,7 +32,7 @@ Generato da `scripts/check-filter-inventory.mjs` (62 verifiche). Ogni riga: l’
 | `cadreLevel` | party-life-view.js | party-life-view.js |
 | `cadreQuery` | party-life-view.js | party-life-view.js |
 | `comitati` | committees-view.js | app.js |
-| `leggi` | parliament-mode.js | app.js, archive-collections.js, civic-view.js, regime-people-view.js, tutorial.js |
+| `leggi` | parliament-mode.js | app.js, archive-collections.js, civic-view.js, profile-art.js, profile-items.js, regime-people-view.js, tutorial.js |
 | `mapGroup` | national-view.js | app.js |
 | `mapParty` | national-view.js | app.js |
 | `mapScope` | national-view.js | app.js |

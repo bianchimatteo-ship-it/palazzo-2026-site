@@ -23,6 +23,9 @@ const { hasProvincialLevel } = await import(`../src/data/regions.js${v}`);
 const { checkInvariants } = await import(`../src/core/invariants.js${v}`);
 const { CALENDAR_RULES, distinctRounds } = await import(`../src/core/calendar-planner.js${v}`);
 
+// CALENDAR_ONLY: one part of the check, so that the parts can run together («base» = the rules and the old saves; «provinciale», «regionale», «deputato» = one of the three real careers). Without it: everything.
+const ONLY = process.env.CALENDAR_ONLY || '', RULES = !ONLY || ONLY === 'base';
+if (ONLY && !['base', 'provinciale', 'regionale', 'deputato'].includes(ONLY)) throw new Error(`CALENDAR_ONLY sconosciuto: ${ONLY}`);
 const START = '2026-10-05';
 const STATS = { popularity: 50, reputation: 50, notoriety: 30, influence: 30, consensus: 5, experience: 20 };
 const days = (from, to) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
@@ -47,7 +50,7 @@ const playable = row => row.statuses.has('open') || row.statuses.has('running') 
 // ---------- 1. ogni livello, quattordici anni: un voto giocabile per anno ----------
 let worstGap = 0, totalRounds = 0, totalVotes = 0;
 const CASES = [['comunale', 'Toscana'], ['provinciale', 'Toscana'], ['provinciale', 'Sicilia'], ['regionale', 'Lombardia'], ['regionale', 'Campania'], ['deputato', 'Lazio'], ['senatore', 'Toscana'], ['europeo', 'Lombardia']];
-for (const [index, [level, regionName]] of CASES.entries()) {
+for (const [index, [level, regionName]] of (RULES ? CASES : []).entries()) {
   const place = PLACES[regionName];
   const label = `${level}/${regionName}`;
   const localCalendar = C.localCalendarOf(calendar, { municipalityCode: place.municipalityCode, region: place.region, seed: place.municipality, provinceCode: place.provinceCode });
@@ -127,7 +130,7 @@ for (const [index, [level, regionName]] of CASES.entries()) {
 
 // ---------- 2. i vecchi salvataggi ----------
 console.error(`[calendar-years ${new Date().toISOString().slice(11, 19)}] parte 1 completata`);
-{
+if (RULES) {
   for (const [regionName, expectProvince] of [['Toscana', true], ['Sicilia', true]]) {
     const place = PLACES[regionName];
     const localCalendar = C.localCalendarOf(calendar, { municipalityCode: place.municipalityCode, region: place.region, seed: place.municipality, provinceCode: place.provinceCode });
@@ -164,7 +167,7 @@ console.error(`[calendar-years ${new Date().toISOString().slice(11, 19)}] parte 
 
 // ---------- 3. la partita vera: otto anni sul motore completo ----------
 console.error(`[calendar-years ${new Date().toISOString().slice(11, 19)}] parte 3: tre carriere vere da otto anni`);
-for (const [level, regionName] of [['provinciale', 'Toscana'], ['regionale', 'Lombardia'], ['deputato', 'Campania']]) {
+for (const [level, regionName] of [['provinciale', 'Toscana'], ['regionale', 'Lombardia'], ['deputato', 'Campania']].filter(([level]) => !ONLY || ONLY === level)) {
   // Eight real years on the real engine: only the calendar is checked here, never the saved file, so the worker does not write the career save (harness fast mode, same state and same fingerprint).
   const run = await startCareer({ seed: `anni-${level}`, level, region: regionName, fast: true });
   const { store } = run;
@@ -196,7 +199,7 @@ for (const [level, regionName] of [['provinciale', 'Toscana'], ['regionale', 'Lo
 // Nessun limite arbitrario: né un numero di giorni tra due voti né una sola candidatura all'anno. L'unica incompatibilità reale è che si gioca una campagna alla volta: due candidature le cui
 // campagne (dall'apertura delle candidature al voto) si sovrappongono non si giocano insieme. Un giocatore che coglie ogni finestra non incontra altro rifiuto.
 console.error(`[calendar-years ${new Date().toISOString().slice(11, 19)}] parte 4: candidature personali`);
-{
+if (RULES) {
   const { rhythmBlock, candidacyBlock, personalCandidacies, candidacyRecord, campaignsOverlap } = await import(`../src/core/office-engine.js${v}`);
   const rec = (id, date, opens = null, extra = {}) => candidacyRecord({ id, type: 'regionale', label: id, electionDate: date, windowOpensAt: opens, ...extra });
   assert.equal(rhythmBlock({ candidacies: [], electionDate: '2028-05-28' }), null, 'Nessuna candidatura: via libera.');
@@ -265,4 +268,5 @@ console.error(`[calendar-years ${new Date().toISOString().slice(11, 19)}] parte 
   console.error(`[calendar-years] candidature: ${accepted} accettate, ${refused} rifiutate perché le campagne si sovrapponevano, ${years} anni con candidatura su ${VARIANTS.length * 3} carriere da dodici anni`);
 }
 
+if (ONLY) console.log(`(eseguita solo la parte «${ONLY}»)`);
 console.log(`Calendario negli anni verificato: ${CASES.length} carriere di livelli e regioni diversi per quattordici anni (${totalVotes} voti, ${totalRounds} tornate amministrative al posto degli anni vuoti), sempre un voto previsto entro ${worstGap} giorni e un appuntamento giocabile ogni anno; cicli di cinque anni (provinciali quattro), politiche anticipate e cambio di legislatura, comuni e province sciolti che votano di nuovo, vecchi salvataggi e tre partite vere di otto anni.`);

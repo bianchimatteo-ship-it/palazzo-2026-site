@@ -27,10 +27,13 @@ let checks = 0;
 for (const [attr, files] of [...attrs].sort((a, b) => a[0].localeCompare(b[0]))) {
   const key = camel(attr);
   const handled = everything.includes(`[${attr}`) || new RegExp(`\\.${key}\\b`).test(everything) || everything.includes(`'${attr}'`) || everything.includes(`"${attr}"`);
+  // a page with many controls reads them with one helper («data('filter')» on `data-hub-${name}`): the prefix must be composed there and the name asked for
+  const [, prefix, last] = attr.match(/^(data-[a-z]+-)(.+)$/) ?? [];
+  const composed = Boolean(prefix) && everything.includes('[' + prefix + '${name}]') && everything.includes(`data('${last}')`);
   // value-carriers (-value, -also) are read together with their filter attribute
   const companion = /-(value|also)$/.test(attr) && everything.includes(`dataset.${key}`);
-  assert.ok(handled || companion, `Il filtro ${attr} (disegnato in ${[...files].join(', ')}) non ha nessun gestore che lo legga.`); checks++;
-  rows.push({ attr, files: [...files], handled: handled || companion });
+  assert.ok(handled || companion || composed, `Il filtro ${attr} (disegnato in ${[...files].join(', ')}) non ha nessun gestore che lo legga.`); checks++;
+  rows.push({ attr, files: [...files], handled: handled || companion || composed });
 }
 // 3. the keys of the generic view filters (data-view-filter / -select / -text = "key"): each key is read by some renderer (filters.key / filters?.key / filters[key] with that literal)
 const keys = new Map();

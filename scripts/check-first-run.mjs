@@ -32,7 +32,7 @@ globalThis.fetch = async (url, options = {}) => {
     const path = new URL(href).pathname;
     if (path === '/api/account/status') probes.push(serviceDown ? 'down' : 'up');
     if (serviceDown) throw new TypeError('fetch failed');
-    if (path !== '/api/account/status') calls.push(path);
+    if (!['/api/account/status', '/api/account/deposit', '/api/account/rewards/time'].includes(path)) calls.push(path);   // (the last two are the background of an account signed in by an earlier section of this test)
     const body = ['/api/account/register', '/api/account/login'].includes(path) ? { username: JSON.parse(options.body).username, token: 'token-di-prova' } : path === '/api/saves' ? { saves: [] } : path === '/api/account/status' ? { ok: true, service: 'accounts' } : {};
     return { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json; charset=utf-8' }), json: async () => body };
   }

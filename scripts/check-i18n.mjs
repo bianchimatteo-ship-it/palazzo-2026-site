@@ -98,7 +98,8 @@ assert.equal(T('un testo mai visto prima'), 'un testo mai visto prima', 'Ciò ch
   assert.ok(partial.includes('Programme') || partial.includes('PROGRAMME'), 'Senza traduttore, ciò che è noto resta tradotto.');
 }
 assert.equal(T('Z'.repeat(5000)), 'Z'.repeat(5000), 'Un testo lungo non passa dai confronti costosi.');
-const t0 = Date.now(); for (let i = 0; i < 2000; i++) T(`Un testo qualunque ${i} che non ha corrispondenze, con ${i} numeri e (parentesi) · e altro: ancora`); assert.ok(Date.now() - t0 < 8000, `La ricerca è rapida (${Date.now() - t0} ms).`);
+// (processor time, not the clock: the limit says how much work the search costs, whatever else the computer is doing)
+const t0 = process.cpuUsage(); for (let i = 0; i < 2000; i++) T(`Un testo qualunque ${i} che non ha corrispondenze, con ${i} numeri e (parentesi) · e altro: ancora`); { const { user, system } = process.cpuUsage(t0), spent = Math.round((user + system) / 1000); assert.ok(spent < 8000, `La ricerca è rapida (${spent} ms).`); }
 assert.equal(I.t('language.label', 'Lingua'), 'Language');
 assert.equal(I.t('chiave.inesistente', 'Testo {n}', { n: 3 }), 'Testo 3', 'Una chiave mancante ricade sull’italiano.');
 await I.setLanguage('it');
