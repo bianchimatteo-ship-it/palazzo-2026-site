@@ -30,9 +30,9 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version, errors
   await wait(async () => { await evaluate(`document.querySelector('[data-section-tab="elezioni"][data-section-tab-value="programma"]')?.click(), true`); await pause(400); return evaluate('Boolean(document.querySelector(".program-page"))'); }, 20000);
   const n = await evaluate(`document.querySelectorAll('[data-promise-agenda]').length`);
   assert.ok(n >= 1, `Ogni promessa aperta ha la sua agenda (${n}).`);
-  const text = await evaluate(`document.querySelector('[data-promise-agenda]').innerText`);
-  assert.match(text, /Area e strumento/); assert.match(text, /Avanzamento/); assert.match(text, /Prossima azione/); assert.match(text, /alla scadenza|In ritardo/);
-  assert.equal(await evaluate(`Boolean(document.querySelector('[data-promise-agenda-list]'))`), true, 'Il riepilogo «Da fare» c’è.');
+  const text = await evaluate(`(() => { const card = document.querySelector('[data-promise-agenda]').closest('.program-promise'); card.querySelector('.pb-full').open = true; return card.innerText; })()`);
+  assert.match(text, /Strumento e responsabile/i); assert.match(text, /Costo e copertura/i); assert.match(text, /Avanzamento/); assert.match(text, /Prossimo passo/); assert.match(text, /alla scadenza|In ritardo/);
+  assert.equal(await evaluate(`document.querySelectorAll('[data-promise-board] .sx-kpi').length`), 8, 'In alto le otto cifre delle promesse.');
   const target = await evaluate(`document.querySelector('[data-promise-agenda] [data-ask-open]').dataset.askOpen`);
   await evaluate(`document.querySelector('[data-promise-agenda] [data-ask-open]').click(), true`); await pause(1200);
   assert.equal(await evaluate(`location.hash`), `#${target}`, 'Il pulsante apre la schermata utile.');

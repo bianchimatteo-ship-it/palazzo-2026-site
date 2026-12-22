@@ -101,7 +101,7 @@ export function assessProposal(game, proposal, { society = null } = {}) {
   const covered = proposal.financing === 'bilancio' ? Math.min(1, available / Math.max(0.1, proposal.cost)) : financing.covers;
   const notes = [];
   let level = covered >= 0.85 ? 'solida' : covered >= 0.5 ? 'fragile' : 'scoperta';
-  if (proposal.financing === 'bilancio' && covered < 1) notes.push(`Costa ${round1(proposal.cost)} miliardi: il margine di bilancio libero è ${round1(available)}.`);
+  if (proposal.financing === 'bilancio' && covered < 1) notes.push(`Costa ${String(round1(proposal.cost)).replace('.', ',')} miliardi: il margine di bilancio libero è ${String(round1(available)).replace('.', ',')}.`);
   if (proposal.financing === 'debito') notes.push('È finanziata con nuovo debito: non è una vera copertura.');
   if (proposal.financing === 'europa') notes.push('Dipende dai fondi europei: serve una trattativa riuscita.');
   if (proposal.financing === 'tasse') notes.push('Richiede nuove entrate: ha un costo politico.');

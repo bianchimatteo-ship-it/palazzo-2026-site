@@ -1,4 +1,5 @@
 import { DATA_SOURCES } from '../data/schema.js?v=20261222-5';
+import { formatDate } from './time.js?v=20261222-5';
 import { AREA_BY_ID, CAMP_PRIORITIES, DECREE_RULES, FINANCING, GOVERNMENT_LINES, MINISTRIES, POLICY_AREAS, SPENDING_REVIEW, STAGE_WEEKS, areaOf, governmentKindOf } from '../data/simulation/policy-rules.js?v=20261222-5';
 import { BUDGET_SECTORS } from '../data/simulation/project-rules.js?v=20261222-5';
 import { evaluateAdvancement } from './progression-engine.js?v=20261222-5';
@@ -810,7 +811,7 @@ export function governmentPostProblems(parliament, stats = {}, currentDate = nul
     if (activeMinisters(government).some(item => item.playerAppointed)) problems.push('Hai già un incarico di governo.');
     if (government.lastPostRequestAt && currentDate && weeksBetween(government.lastPostRequestAt, currentDate) < needs.cooldownWeeks) problems.push(`Hai chiesto un incarico da poco: riprova dal ${addDaysTo(government.lastPostRequestAt, needs.cooldownWeeks * 7)}.`);
   }
-  if (parliament?.player?.mandateStartedAt && currentDate && weeksBetween(parliament.player.mandateStartedAt, currentDate) < needs.mandateWeeks) problems.push(`Almeno ${needs.mandateWeeks} settimane di mandato (dal ${addDaysTo(parliament.player.mandateStartedAt, needs.mandateWeeks * 7)}).`);
+  if (parliament?.player?.mandateStartedAt && currentDate && weeksBetween(parliament.player.mandateStartedAt, currentDate) < needs.mandateWeeks) problems.push(`Almeno ${needs.mandateWeeks} settimane di mandato (dal ${formatDate(addDaysTo(parliament.player.mandateStartedAt, needs.mandateWeeks * 7))}).`);
   if ((stats.influence ?? 0) < needs.influence) problems.push(`Influenza almeno ${needs.influence} (ora ${Math.round(stats.influence ?? 0)}).`);
   if ((stats.reputation ?? 0) < needs.reputation) problems.push(`Reputazione almeno ${needs.reputation} (ora ${Math.round(stats.reputation ?? 0)}).`);
   if ((stats.experience ?? 0) < needs.experience) problems.push(`Esperienza almeno ${needs.experience} (ora ${Math.round(stats.experience ?? 0)}).`);

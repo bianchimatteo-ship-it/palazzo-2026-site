@@ -9,6 +9,7 @@ import { allianceOf } from '../core/world-engine.js?v=20261222-5';
 import { PLEDGE_KINDS, PRIORITIES, REVISION_REASONS } from '../core/program-engine.js?v=20261222-5';
 import { FINANCING, TERRITORIES, DEADLINES } from '../core/program-proposals.js?v=20261222-5';
 import { guidedFields } from './program-guide.js?v=20261222-5';
+import { COVER, coverageOf, partSwitch, pathLine, programBoard, promiseBoard, promiseFilters } from './program-board.js?v=20261222-5';
 
 const TONE = { neutral: 'neutral', info: 'info', good: 'good', warning: 'warning', bad: 'bad' };
 const stateChip = status => { const spec = PROMISE_STATES[status] ?? PROMISE_STATES['non-avviata']; return badge(spec.label, TONE[spec.tone] ?? 'neutral'); };
@@ -16,18 +17,6 @@ const options = (entries, selected = '') => entries.map(([id, label]) => `<optio
 const AREA_OPTIONS = POLICY_AREAS.map(area => [area.id, area.label]);
 const INSTRUMENT_OPTIONS = Object.entries(INSTRUMENT_KINDS).map(([id, kind]) => [id, kind.label]);
 const AMBITION_OPTIONS = Object.entries(AMBITIONS).map(([id, spec]) => [id, spec.label]);
-
-function credibilityCard(view) {
-  const quality = view.credibility;
-  const tone = quality.score >= 65 ? 'good' : quality.score >= 45 ? 'warning' : 'bad';
-  const notes = quality.notes.length ? `<ul class="program-notes">${quality.notes.map(line => `<li>${esc(line)}</li>`).join('')}</ul>` : '<p class="sx-note">Il programma è sostenibile: poche promesse, coperte dal bilancio e coerenti fra loro.</p>';
-  return card({ kicker: 'CREDIBILITÀ', title: 'Quanto vale la tua parola', tone, body: `<div class="sx-kpis">
-    ${kpi({ label: 'Credibilità', value: `${quality.score}/100`, ring: true, bar: quality.score, tone })}
-    ${kpi({ label: 'Promesse aperte', value: String(quality.live), note: `un mandato ne regge ${4}` })}
-    ${kpi({ label: 'Mantenute · non mantenute', value: `${num(quality.kept, 0)} · ${quality.broken}` })}
-    ${kpi({ label: 'Costo delle aperte', value: `${num(quality.cost, 1)} mld`, note: `margine di bilancio ~${num(quality.room, 0)} mld` })}
-  </div>${notes}<p class="sx-note">La credibilità vale in campagna (quanto pesa un annuncio) e dopo il voto (come ti giudicano elettori, giornali, alleati).</p>` });
-}
 
 function partyCard(view, premier) {
   const areas = view.partyAreas;
@@ -71,17 +60,6 @@ function alliesOf(state) {
   const alliance = own ? allianceOf(world, own) : null;
   return (alliance?.partyIds ?? []).filter(id => id !== own).map(id => ({ id, label: world.parties.find(item => item.id === id)?.label ?? id }));
 }
-// The agenda of one promise: what is asked, by when, why it does not move and what to do next, with the button that opens the screen where it is done.
-function agendaBlock(promise, agenda) {
-  if (!agenda) return '';
-  const area = AREA_BY_ID[promise.area]?.label ?? promise.area, instrument = INSTRUMENT_KINDS[promise.instrument]?.label ?? promise.instrument;
-  const when = agenda.late > 0 ? `<b class="is-late">In ritardo di ${agenda.late} ${agenda.late === 1 ? 'settimana' : 'settimane'}</b>` : `<b>${Math.max(0, agenda.weeksLeft)} ${agenda.weeksLeft === 1 ? 'settimana' : 'settimane'} alla scadenza</b>`;
-  return `<div class="program-agenda" data-promise-agenda="${esc(promise.id)}"><dl>
-    <div><dt>Area e strumento</dt><dd>${esc(area)} · ${esc(instrument)}</dd></div><div><dt>Avanzamento</dt><dd>${num(promise.progress ?? 0, 0)}% · ${when}</dd></div>
-    ${agenda.blocked ? `<div><dt>Perché è ferma</dt><dd>${esc(agenda.blocked)}</dd></div>` : ''}
-    <div><dt>Prossima azione</dt><dd>${esc(agenda.next.text)}</dd></div></dl>
-    <button type="button" class="secondary-button" data-ask-open="${esc(agenda.next.nav)}"${agenda.next.tab ? ` data-ask-tab="${esc(agenda.next.tab)}"` : ''}>Apri la schermata utile</button></div>`;
-}
 // The path of a promise, stage by stage, and what the percentage stands for: what is done, what is missing, why the verdict is (or is not yet) there.
 function stagesBlock(promise, settled) {
   const stages = promise.stages ?? [];
@@ -91,7 +69,8 @@ function stagesBlock(promise, settled) {
     <p class="pp-verdict"><b>Che cosa indica la percentuale</b> ${esc(promise.meaning ?? '')}${!settled && missing.length ? ` <b>Manca</b> ${esc(missing.map(stage => stage.label.toLowerCase()).join(', '))}.` : ''}</p>
     <p class="pp-verdict"><b>Verdetto</b> ${esc(promise.verdict ?? 'Non ancora valutata.')}</p></div>`;
 }
-function promiseCard(promise, { campaign, allies = [], agenda = null }) {
+const RESPONSIBLE = { candidato: 'Tu', partito: 'Il partito, con te', coalizione: 'Gli alleati, con te', governo: 'Il governo che guidi' };
+function promiseCard(promise, { campaign, allies = [], agenda = null, cover = null }) {
   const settled = PROMISE_SETTLED.includes(promise.status);
   const weeksLeft = promise.dueWeek - (promise.currentWeek ?? promise.dueWeek);
   const scope = PROMISE_SCOPES[promise.scope]?.label ?? promise.scope;
@@ -120,20 +99,24 @@ function promiseCard(promise, { campaign, allies = [], agenda = null }) {
   const evidenceOk = settled ? promise.status === 'mantenuta' || promise.status === 'parzialmente-mantenuta' : Boolean(promise.progress);
   return `<article class="program-promise pp-card status-${esc(promise.status)}">
     <header class="pp-head"><div><span class="pp-kicker">${esc(who)}</span><strong>${esc(promise.label)}</strong><small>${esc(AMBITIONS[promise.ambition]?.label ?? '')} · ${esc(PRIORITIES[promise.priority]?.label ?? PRIORITIES.media.label)}</small></div>${stateChip(promise.status)}</header>
-    <div class="pp-grid">
-      <section class="pp-block"><h4>Che cosa hai promesso</h4><p>${esc(promise.intervention)}</p>${promise.problem ? `<small><b>Problema</b> ${esc(promise.problem)}</small>` : ''}</section>
-      <section class="pp-block"><h4>A chi e dove</h4><p>${esc(where)}</p><small>${esc(PROMISE_SCOPES[promise.scope]?.detail ?? '')}</small></section>
-      <section class="pp-block"><h4>Risultato atteso</h4><p>${esc(promise.objective)}</p><small><span>Costo stimato ~${num(promise.cost, 1)} mld</span>${(promise.backedBy ?? []).length ? ` · <span>Sostenuta da</span> ${esc(promise.backedBy.map(item => item.label).join(', '))}` : ''}${announced ? ' · <span>Presentata in campagna</span>' : ''}</small></section>
-    </div>
+    <p class="pb-what">${esc(promise.intervention)}<span> · ${esc(where)}</span></p>
     <div class="pp-meters">
       <div class="pp-meter"><span><b>Avanzamento effettivo</b><em>${num(promise.progress ?? 0, 0)}%</em></span>${bar(promise.progress ?? 0, progressTone)}</div>
       <div class="pp-meter"><span><b>Tempo</b><em class="is-${timeTone}">${esc(timeLabel)}</em></span>${bar(settled ? 100 : elapsed, timeTone === 'good' ? 'good' : timeTone)}</div>
     </div>
+    ${!settled && agenda ? `<p class="pb-next" data-promise-agenda="${esc(promise.id)}">${glyph('target', 16)}<span><b>Prossimo passo</b> ${esc(agenda.next.text)}</span><button type="button" class="secondary-button" data-ask-open="${esc(agenda.next.nav)}"${agenda.next.tab ? ` data-ask-tab="${esc(agenda.next.tab)}"` : ''}>Apri la schermata utile</button></p>` : settled && promise.evidence ? `<p class="pb-next is-closed"><span><b>Prova</b> ${esc(promise.evidence)}</span></p>` : ''}
+    <details class="pb-full" data-remember="promessa-${esc(promise.id)}"><summary>Scheda completa: impegno, prove e ostacoli</summary>
+    <div class="pp-grid">
+      <section class="pp-block"><h4>Che cosa hai promesso</h4><p>${esc(promise.intervention)}</p>${promise.problem ? `<small><b>Problema</b> ${esc(promise.problem)}</small>` : ''}</section>
+      <section class="pp-block"><h4>A chi e dove</h4><p>${esc(where)}</p><small>${esc(PROMISE_SCOPES[promise.scope]?.detail ?? '')}</small></section>
+      <section class="pp-block"><h4>Risultato atteso</h4><p>${esc(promise.objective)}</p><small>${[(promise.backedBy ?? []).length ? `<span>Sostenuta da</span> ${esc(promise.backedBy.map(item => item.label).join(', '))}` : '', announced ? '<span>Presentata in campagna</span>' : ''].filter(Boolean).join(' · ')}</small></section>
+      <section class="pp-block"><h4>Strumento e responsabile</h4><p>${esc(INSTRUMENT_KINDS[promise.instrument]?.label ?? promise.instrument)}</p><small>${esc(RESPONSIBLE[promise.scope] ?? scope)}</small></section>
+      <section class="pp-block"><h4>Costo e copertura</h4><p>~${num(promise.cost, 1)} mld</p>${cover ? `<small class="is-${COVER[cover][1]}">${COVER[cover][0]}</small>` : ''}</section>
+    </div>
     ${stagesBlock(promise, settled)}
     <p class="pp-evidence ${evidenceOk ? 'is-ok' : ''}"><b>Evidenza</b> ${esc(promise.evidence ?? 'Nessun atto collegato.')}</p>
     ${!settled && promise.impediments?.length ? `<div class="pp-obstacles"><b>Ostacoli</b><ul class="program-impediments">${promise.impediments.map(line => `<li>${esc(line)}</li>`).join('')}</ul></div>` : '<p class="pp-obstacles is-none"><b>Ostacoli</b> nessuno al momento.</p>'}
-    ${agendaBlock(promise, agenda)}
-    ${history ? `<details class="program-history"><summary>Storia</summary><ul>${history}</ul></details>` : ''}${actions}</article>`;
+    ${history ? `<details class="program-history"><summary>Storia</summary><ul>${history}</ul></details>` : ''}</details>${actions}</article>`;
 }
 
 
@@ -150,7 +133,7 @@ function proposalCard(view, item, index, count) {
   // Closed by default: the preview is the title, the area and the state; opened, the card shows problem, objective, measures, cost and financing, deadline, territory, state and the links to promises and bills.
   const place = `${esc(TERRITORIES[item.territory] ?? '')}${item.municipality || item.region ? ` (${esc([item.municipality, item.region].filter(Boolean).join(', '))})` : ''}`;
   return `<details class="program-proposal state-${esc(item.status)}" data-proposal="${esc(item.id)}"><summary class="program-proposal-head"><span class="program-priority" aria-label="Priorità ${item.priority}">${item.priority}</span><span class="program-proposal-title"><strong>${esc(item.title)}</strong><small>${glyph(spec?.icon ?? 'target', 14)} ${esc(spec?.label ?? item.area)} · ${esc(item.status === 'pubblicata' ? 'Pubblicata' : 'Bozza')}</small></span><span class="program-badges">${badge(item.status === 'pubblicata' ? 'Pubblicata' : 'Bozza', item.status === 'pubblicata' ? 'info' : 'neutral')}${badge(coverLabel, coverTone)}</span></summary>
-    <div class="program-proposal-body"><p class="program-where"><b>Territorio</b> ${place}</p>
+    <div class="program-proposal-body">${pathLine(item)}<p class="program-where"><b>Territorio</b> ${place}</p>
     ${item.problem ? `<p class="program-problem"><b>Problema</b> ${esc(item.problem)}</p>` : ''}<p><b>Obiettivo</b> ${esc(item.objective)}</p>
     <ul class="program-measure-list">${item.measures.map(measure => `<li><b>${esc(INSTRUMENT_KINDS[measure.instrument]?.label ?? measure.instrument)}</b> ${esc(measure.text)}</li>`).join('')}</ul>
     <div class="program-meta"><span>Costo ~${num(item.cost, 1)} mld</span><span>${esc(FINANCING[item.financing]?.label ?? item.financing)}</span><span>${esc(DEADLINES[item.deadlineWeeks] ?? '')}</span>${item.indicator !== null ? `<span>Indicatore dell’area: ${num(item.indicator, 0)}/100</span>` : ''}</div>
@@ -194,9 +177,10 @@ function previewCard(view, state) {
   return card({ kicker: 'ANTEPRIMA', title: 'Come lo leggono gli elettori', body });
 }
 
-function accordCard(view) {
+function accordCard(view, state) {
+  const allyOf = item => state.parliament?.groups?.find?.(group => group.groupId === item.groupId)?.officialName ?? ['camera', 'senato'].flatMap(chamber => state.parliament?.chambers?.[chamber]?.groups ?? []).find(group => group.groupId === item.groupId)?.officialName ?? null;
   if (!view.accord.length) return '';
-  return card({ kicker: 'COALIZIONE', title: 'Gli impegni dell’accordo di governo', body: `<ul class="program-accord">${view.accord.map(item => `<li><strong>${esc(item.label)}</strong><span>${esc(item.objective)}</span>${stateChip(item.status)}</li>`).join('')}</ul><p class="sx-note">Li giudica l’accordo di governo (Parlamento › Governo): qui sono accanto alle tue promesse, senza essere contati due volte.</p>` });
+  return card({ kicker: 'COALIZIONE', title: 'Gli impegni dell’accordo di governo', body: `<ul class="program-accord">${view.accord.map(item => `<li><strong>${esc(item.label)}</strong><span>${esc(item.objective)}</span>${allyOf(item) ? `<small><span>Chiesto da</span> <span data-no-translate>${esc(allyOf(item))}</span></small>` : ''}${stateChip(item.status)}</li>`).join('')}</ul><p class="sx-note">Li giudica l’accordo di governo (Parlamento › Governo): qui sono accanto alle tue promesse, senza essere contati due volte.</p>` });
 }
 
 function rivalsCard(view) {
@@ -215,7 +199,7 @@ function knownRivalsCard(view) {
   return card({ kicker: 'RIVALI CHE CONOSCI', title: 'Chi ti ricorda', body: `<ul class="program-rivals">${rows}</ul><p class="sx-note">Gli avversari delle campagne passate non spariscono: agiscono secondo il loro carattere e ricordano come hai risposto (le loro mosse arrivano in agenda).</p>` });
 }
 
-export function renderProgram(state, view) {
+export function renderProgram(state, view, filters = {}) {
   if (!state.game) return empty('Crea prima un politico per costruire un programma.', '<button class="primary-button" data-action="new-career">Crea il politico</button>');
   const week = state.game.week.index;
   const promises = view.promises.map(item => ({ ...item, currentWeek: week }));
@@ -224,21 +208,18 @@ export function renderProgram(state, view) {
   const live = promises.filter(item => !PROMISE_SETTLED.includes(item.status));
   const closed = promises.filter(item => PROMISE_SETTLED.includes(item.status)).sort((a, b) => (b.settledWeek ?? 0) - (a.settledWeek ?? 0));
   const compare = closed.length ? card({ kicker: 'VERIFICA', title: 'Promesso e realizzato', body: `<div class="sx-table-wrap"><table class="sx-table"><thead><tr><th scope="col">Area</th><th scope="col">Promesso</th><th scope="col">Stato</th><th scope="col">Realizzato</th></tr></thead><tbody>${closed.map(item => `<tr><td data-label="Area">${esc(item.label)}</td><td data-label="Promesso">${esc(item.intervention)}</td><td data-label="Stato">${stateChip(item.status)}</td><td data-label="Realizzato">${esc(item.evidence ?? '—')}${item.outcome ? ` · ${esc(item.outcome)}` : ''}</td></tr>`).join('')}</tbody></table></div>` }) : '';
-  return `<div class="program-page">
-    ${card({ kicker: 'AGENDA DEGLI IMPEGNI', title: 'Tutto ciò che hai promesso, in un posto solo', body: `<p>Promesse del programma, accordi presi negli incontri, richieste dei cittadini: scadenze, prossimo passo ed esito reale.</p><button class="secondary-button" data-section-tab="carriera" data-section-tab-value="impegni" data-commitments-agenda>Apri l’agenda degli impegni</button>` })}
-    ${credibilityCard(view)}
-    <div class="sx-grid two">${partyCard(view, premier)}${makeForm(view, { premier, hasAccord })}</div>
-    ${editorCard(view)}${previewCard(view, state)}
-    ${agendaSummary(view, live)}
-    ${card({ kicker: 'IN CORSO', title: `Le tue promesse (${live.length})`, body: live.length ? `<div class="program-list">${live.map(item => promiseCard(item, { campaign: view.campaign, allies: alliesOf(state), agenda: view.agenda?.[item.id] ?? null })).join('')}</div>` : '<p class="sx-empty">Nessuna promessa aperta. Ogni impegno è una responsabilità: sceglili con cura.</p>' })}
-    ${accordCard(view)}${rivalsCard(view)}${knownRivalsCard(view)}${compare}
-    ${premier && view.suggestion.length ? card({ kicker: 'GOVERNO', title: 'Il programma di governo parte dalle tue promesse', body: `<p>Priorità suggerite dal tuo programma: ${view.suggestion.map(id => esc(AREA_BY_ID[id]?.label ?? id)).join(' · ')}.</p><p class="sx-note">Quando fissi il programma del Governo (Parlamento › Governo) senza scegliere le priorità, il gioco usa queste; ogni priorità diventa anche una promessa di governo.</p>` }) : ''}
+  // Two pages in one tab, both always built: what I promised (the game checks it) and what I propose (a document). The switch only hides the other one.
+  const part = filters.programPart === 'programma' && view.proposals ? 'programma' : 'promesse', cover = coverageOf(promises, view.credibility.room), { bar: tools, shown, state: shownState } = promiseFilters(promises, filters), allies = alliesOf(state);
+  const list = shown.length ? `<div class="program-list">${shown.map(item => promiseCard(item, { campaign: view.campaign, allies, agenda: view.agenda?.[item.id] ?? null, cover: cover[item.id] })).join('')}</div>` : `<p class="sx-empty">${promises.length ? shownState === 'aperte' ? 'Nessuna promessa aperta. Ogni impegno è una responsabilità: sceglili con cura.' : 'Nessuna promessa con questi filtri.' : 'Non hai ancora preso impegni con gli elettori. La prima promessa si registra qui sotto.'}</p>`;
+  return `<div class="program-page">${view.proposals ? partSwitch(part, { promesse: live.length, programma: view.proposals.list.length }) : ''}
+    <div class="pb-part" data-program-part="promesse" role="tabpanel"${part === 'promesse' ? '' : ' hidden'}>
+      ${promiseBoard(view, promises)}
+      ${card({ kicker: 'PROMESSE', title: 'I tuoi impegni con gli elettori', className: 'pb-list', action: `<button type="button" class="text-link" data-section-tab="carriera" data-section-tab-value="impegni" data-commitments-agenda>Accordi e richieste dei cittadini</button>`, body: `${tools}${list}` })}
+      ${view.partyAreas.length ? `<div class="sx-grid two">${makeForm(view, { premier, hasAccord })}${partyCard(view, premier)}</div>` : `${makeForm(view, { premier, hasAccord })}${partyCard(view, premier)}`}
+      ${accordCard(view, state)}${rivalsCard(view)}${knownRivalsCard(view)}${compare}
+      ${premier && view.suggestion.length ? card({ kicker: 'GOVERNO', title: 'Il programma di governo parte dalle tue promesse', body: `<p>Priorità suggerite dal tuo programma: ${view.suggestion.map(id => esc(AREA_BY_ID[id]?.label ?? id)).join(' · ')}.</p><p class="sx-note">Quando fissi il programma del Governo (Parlamento › Governo) senza scegliere le priorità, il gioco usa queste; ogni priorità diventa anche una promessa di governo.</p>` }) : ''}
+    </div>
+    ${view.proposals ? `<div class="pb-part" data-program-part="programma" role="tabpanel"${part === 'programma' ? '' : ' hidden'}>${programBoard(view, state)}${editorCard(view)}${previewCard(view, state)}</div>` : ''}
   </div>`;
-}
-// The things to do first: the late promises, then the ones nearest to their deadline (at most four).
-function agendaSummary(view, live) {
-  const rows = live.map(item => ({ item, agenda: view.agenda?.[item.id] })).filter(row => row.agenda).sort((a, b) => (b.agenda.late - a.agenda.late) || (a.agenda.weeksLeft - b.agenda.weeksLeft)).slice(0, 4);
-  if (!rows.length) return '';
-  return card({ kicker: 'AGENDA', title: 'Da fare per le promesse', body: `<ul class="program-agenda-list" data-promise-agenda-list>${rows.map(({ item, agenda }) => `<li><span><b>${esc(item.label)}</b> · ${agenda.late > 0 ? `in ritardo di ${agenda.late} sett.` : `${Math.max(0, agenda.weeksLeft)} sett. alla scadenza`}<small>${esc(agenda.next.text)}</small></span><button type="button" class="secondary-button" data-ask-open="${esc(agenda.next.nav)}"${agenda.next.tab ? ` data-ask-tab="${esc(agenda.next.tab)}"` : ''}>Apri</button></li>`).join('')}</ul>` });
 }
 export { promiseLine };

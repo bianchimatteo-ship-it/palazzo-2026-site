@@ -48,7 +48,7 @@ function playerPoll(state) {
   return { party: player, share: row?.share ?? null, delta: row?.delta ?? 0, history };
 }
 
-function hero(state, summary) {
+function hero(state, summary, active = '') {
   const game = state.game;
   const campaign = state.campaign;
   const today = state.clock.currentDate;
@@ -80,7 +80,8 @@ function hero(state, summary) {
     title: next ? `Prossimo voto: ${next.label}` : 'Nessuna elezione in calendario',
     lead: next ? (open ? `Candidature aperte fino al ${formatDate(next.windowClosesAt)}: il voto è il ${formatDate(next.electionDate)}.` : `Candidature dal ${formatDate(next.windowOpensAt)} (tra ${weeksLabel(weeksUntil(today, next.windowOpensAt))}), voto il ${formatDate(next.electionDate)}.`) : 'Il calendario si aggiornerà con i prossimi turni.',
     actions,
-    kpis: [
+    // «Nazionali» has its own frame with these figures, and «Programma» its own: here they would only be said twice
+    kpis: ['nazionali', 'programma'].includes(active) ? [] : [
       { label: 'Il tuo partito nei sondaggi', value: poll?.share !== null && poll ? pct(poll.share) : '—', note: poll ? `${signed(poll.delta)} nell’ultima rilevazione` : 'nessun partito', tone: poll ? toneOf(poll.delta) : '' },
       { label: 'Preparazione', value: `${num(game.prep, 0)}%`, ring: true, bar: game.prep, tone: game.prep >= 40 ? 'good' : '' },
       { label: 'Fondo elettorale', value: euro(game.finance?.electionFund ?? 0), note: '+15% dai donatori all’avvio' },
@@ -341,7 +342,7 @@ function regimeVotes(state, mode) {
   return `<div class="elections-hub" data-electoral-mode="${esc(mode)}">${sectionHero({ kicker: `${label.toUpperCase()} · SIMULAZIONE`, icon: 'ballot', title: controlled ? 'Consultazioni del regime' : 'In questo ordinamento non si vota', lead: controlled ? 'Il regime convoca il voto, decide chi può presentarsi e come si contano le schede: non sono elezioni democratiche, ma possono andare storte.' : 'Nessuna candidatura, nessuna campagna: il potere si conquista a corte, nell’apparato, nelle piazze o con una transizione. Le elezioni torneranno se la forma di Stato cambierà.', actions: `<button class="primary-button" data-nav="regime">Vai al Regime ${arrow}</button>`, kpis: controlled ? [{ label: 'Prossima consultazione', value: `${ballot?.weeksLeft ?? 0} settimane` }, { label: 'Ultimo risultato del regime', value: last ? pct(last.regime) : '—', note: last ? `affluenza ${pct(last.turnout)}` : 'nessuna consultazione ancora' }, { label: 'Opposizione', value: ballot?.admitted === true ? 'Ammessa' : ballot?.admitted === false ? 'Esclusa' : 'Da decidere' }] : [] })}
     <div class="sx-body">${controlled ? card({ kicker: 'CONSULTAZIONE', title: 'A che punto siamo', body: ballotPanel({ ballot, ballots: regime.ballots ?? [], assembly: regime.assembly ?? null }) }) : ''}${gone.length ? card({ kicker: 'STORIA DEL VOTO', title: 'Elezioni annullate', body: `<ul class="rg-log">${gone.map(item => `<li><time>${esc(formatDate(item.electionDate))}</time><span>${esc(item.label)} <em>annullate: ${esc(item.reason)}</em></span></li>`).join('')}</ul>` }) : ''}${(state.career.electionHistory ?? []).length ? history(state) : ''}</div></div>`;
 }
-export function renderElectionsHub(state, { parties = [], logoFor = () => null, tab = null, national = null, geography = null, nationalView = null, nationalMap = null, campaignPicks = {}, program = null, presidency = null, polls = {}, races = {} } = {}) {
+export function renderElectionsHub(state, { parties = [], logoFor = () => null, tab = null, national = null, geography = null, nationalView = null, nationalMap = null, campaignPicks = {}, program = null, presidency = null, polls = {}, races = {}, filters = {} } = {}) {
   if (!state.game) return empty('Crea prima un politico per entrare nella centrale elettorale.', '<button class="primary-button" data-action="new-career">Crea il politico</button>');
   const mode = electoralModeOf(formOf(state));
   if (mode !== 'libere') return regimeVotes(state, mode);
@@ -353,11 +354,11 @@ export function renderElectionsHub(state, { parties = [], logoFor = () => null, 
   if (active === 'panoramica') body = `<div class="sx-grid two">${card({ kicker: 'CALENDARIO ELETTORALE', title: 'Quando si vota', body: calendar(state) })}${card({ kicker: 'CONTESTO POLITICO', title: 'Il clima del voto', body: context(state) })}</div><div class="sx-grid two">${card({ kicker: 'PREPARAZIONE', title: 'Quanto sei pronto', body: readiness(state) })}${card({ kicker: 'REGOLE DEL GIOCO', title: 'Come si assegnano i seggi', body: rules(state) })}</div>`;
   else if (active === 'candidatura') body = candidacy(state, { races: { races: state.races?.items ?? [], archive: state.races?.archive ?? [], raceOptions: races.raceOptions } });
   else if (active === 'campagna') body = `<div class="eh-campaign">${rewardOffer('preparazione', 'elezioni', state.game)}${renderCampaignPage(state, parties, logoFor, campaignPicks)}</div>`;
-  else if (active === 'programma') body = renderProgram(state, program ?? { promises: [], accord: [], partyAreas: [], credibility: { score: 68, live: 0, kept: 0, broken: 0, cost: 0, room: 20, notes: [] }, suggestion: [], campaign: null });
+  else if (active === 'programma') body = renderProgram(state, program ?? { promises: [], accord: [], partyAreas: [], credibility: { score: 68, live: 0, kept: 0, broken: 0, cost: 0, room: 20, notes: [] }, suggestion: [], campaign: null }, filters);
   else if (active === 'avversari') body = renderCampaignObservatory(state, polls);
   else if (active === 'risultati') body = renderElectionReport(state.career.lastElectionReport, { place: mandatePlace(state, state.career.lastElectionReport) });
   else if (active === 'quirinale') body = presidency ? `<p class="sx-note quirinale-pointer">Il Quirinale ha una sezione propria: <button type="button" class="text-link" data-nav="quirinale">Istituzioni → Quirinale</button>. Qui resta la scheda dell’elezione del Presidente, con i suoi passaggi.</p>${renderQuirinale(state, presidency())}` : empty('Il Quirinale si apre con i dati della partita.');
   else if (active === 'nazionali') body = national ? renderNationalView(state, national(), { geography, view: nationalView, map: nationalMap, logoFor, parties }) : empty('Il ciclo nazionale si apre con i dati della partita: calendario, coalizioni e proiezione dei seggi.');
   else body = history(state);
-  return `<div class="elections-hub">${hero(state, summary)}${renderActionFirst(state, 'elezioni')}${sectionTabs('elezioni', ELECTION_TABS.map(([id, label]) => [id, label, counts[id]]), active)}<div class="sx-body" role="tabpanel">${body}</div></div>`;
+  return `<div class="elections-hub">${hero(state, summary, active)}${renderActionFirst(state, 'elezioni')}${sectionTabs('elezioni', ELECTION_TABS.map(([id, label]) => [id, label, counts[id]]), active)}<div class="sx-body" role="tabpanel">${body}</div></div>`;
 }

@@ -6231,6 +6231,11 @@ export const store = {
     persist(); emit();
     return bill;
   },
+  // What going back on a promise costs, from the same engine that will apply it (nothing is changed here).
+  promiseWithdrawalPrice(id) {
+    const { effects } = withdrawProgramPromise(state.game, id, { week: state.game.week.index, date: state.clock.currentDate }), figure = value => `${value > 0 ? '+' : '−'}${String(Math.abs(value)).replace('.', ',')}`;
+    return [['Reputazione', figure(effects.reputation)], ['Popolarità', figure(effects.popularity)]];
+  },
   withdrawPromise(id) {
     requireCareer();
     const week = state.game.week.index, date = state.clock.currentDate;

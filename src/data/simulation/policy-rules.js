@@ -26,6 +26,8 @@ export const AREA_GROUPS = Object.freeze({
 });
 
 // Instruments every area can use; labels are specific to each area.
+// The stage of a bill, in words (the stages are identifiers of parliament-engine.js and are never shown as they are).
+export const BILL_STAGE_TEXT = Object.freeze({ proposal: 'presentata', commission: 'in commissione', amendments: 'agli emendamenti', 'other-chamber': 'all’altra Camera', 'final-vote': 'verso il voto finale', approved: 'approvata', law: 'legge', signed: 'firmata', promulgated: 'promulgata', 'in-force': 'in vigore', rejected: 'respinta', lapsed: 'decaduta' });
 export const INSTRUMENT_KINDS = Object.freeze({
   investimento: { label: 'Investimento', costFactor: 1, effectFactor: 1, phaseIn: 10, lasting: true, controversy: 0.2, detail: 'Spesa pubblica pluriennale: effetti ampi ma lenti, pesa sul bilancio.' },
   riforma: { label: 'Riforma strutturale', costFactor: 0.35, effectFactor: 0.75, phaseIn: 16, lasting: true, controversy: 0.8, detail: 'Cambia le regole di un settore: costa poco, divide molto, dà risultati nel tempo.' },

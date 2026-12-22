@@ -8,6 +8,7 @@ import { formatDate } from '../core/time.js?v=20261222-5';
 import { ALLIANCE_COLORS, NEUTRAL_COLOR, coalitionColor, forceColor } from './political-colors.js?v=20261222-5';
 import { emblem, glyph } from './visuals.js?v=20261222-5';
 import { arrow, badge, bar, card, esc, euro, kpi, kpiStrip, num, pct, table } from './sections-kit.js?v=20261222-5';
+import { lineChart } from './charts.js?v=20261222-5';
 import { toneEdge } from '../data/party-brand.js?v=20261222-5';
 import { ABSENT_COLOR, MAP_SCOPES, NO_DATA_COLOR, PRESENCE_NOTE, PROVINCE_INDICATOR_NOTE, italyMapInfo, italyMapSvg, italyMapTable, territoryTallies } from './italy-map.js?v=20261222-5';
 
@@ -79,17 +80,7 @@ function calendarCard(overview) {
     europee ? { date: europee.electionDate, label: 'Elezioni europee', note: 'data da fissare: simulata la seconda domenica di giugno, poi ogni cinque anni', done: false, key: true } : null
   ].filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
   const items = steps.map(item => `<li class="nv-step ${item.done ? 'is-done' : ''} ${item.key ? 'is-key' : ''}"><time>${esc(shortDay(item.date))}</time><span><strong>${esc(item.label)}</strong><small>${esc(item.note)}${!item.done && daysUntil(today, item.date) > 0 ? ` · tra ${num(Math.ceil(daysUntil(today, item.date) / 7), 0)} settimane` : ''}</small></span></li>`).join('');
-  // the strip of the national cycle: how far the legislature has gone, weeks to the vote, the projection (the figures the calendar and the projection already keep)
-  const startOf = legislature.firstSitting ?? legislature.since, span = Math.max(1, daysUntil(startOf, calendar.politiche.naturalEnd)), gone = Math.max(0, Math.min(100, Math.round(daysUntil(startOf, today) / span * 100) || 0));
-  const weeksTo = date => Math.max(0, Math.ceil(daysUntil(today, date) / 7));
-  const projection = overview.projection;
-  const kpis = kpiStrip([
-    { label: 'Legislatura in corso', value: esc(legislature.label), bar: gone, note: legislature.reference === 'real' ? `${gone}% del mandato · avviata il 13 ottobre 2022` : `${gone}% del mandato · dal voto del ${esc(shortDay(legislature.since))} (simulazione)`, icon: 'dome' },
-    { label: 'Prossime politiche', value: politiche ? esc(shortDay(politiche.electionDate)) : '—', note: politiche ? `tra ${num(weeksTo(politiche.electionDate), 0)} settimane${politiche.early ? ' · anticipate' : ''}` : `fine naturale ${esc(shortDay(calendar.politiche.naturalEnd))}`, tone: politiche?.early ? 'warn' : '', icon: 'ballot' },
-    { label: 'Prossime europee', value: europee ? esc(shortDay(europee.electionDate)) : esc(shortDay(calendar.europee.date)), note: `76 seggi all’Italia · soglia 4% · tra ${num(weeksTo(europee ? europee.electionDate : calendar.europee.date), 0)} sett.`, icon: 'globe' },
-    projection ? { label: 'Proiezione di oggi', value: projection.winner ? esc(labelOf(overview, projection)(projection.winner)) : 'Nessuna maggioranza', note: projection.winner ? 'maggioranza in entrambe le Camere' : `primo: ${esc(labelOf(overview, projection)(projection.largest))}`, tone: projection.winner ? 'good' : 'warn', icon: 'chart' } : null
-  ], { label: 'Il ciclo nazionale in numeri', className: 'fm-national' });
-  return card({ fold: { id: 'nv-calendario', icon: 'calendar', start: 'open' }, kicker: 'CALENDARIO NAZIONALE', title: 'Legislatura, politiche ed europee', body: `${kpis}<ol class="nv-timeline">${items}</ol>${formation ? `<p class="sx-note">${glyph('dome', 14)} In corso: ${esc(overview.phases[formation.phase] ?? formation.phase)}.</p>` : ''}<p class="sx-note">Politiche ed europee seguono il calendario reale: la legislatura dura cinque anni dalla prima seduta e si vota poco prima della scadenza, salvo scioglimento anticipato. Comunali e regionali seguono il calendario reale di ogni comune e regione (ultimo voto da Eligendo, mandato di cinque anni): ogni anno si vota da qualche parte.</p>` });
+  return card({ fold: { id: 'nv-calendario', icon: 'calendar', start: 'open' }, kicker: 'CALENDARIO NAZIONALE', title: 'Le tappe del ciclo nazionale', body: `<ol class="nv-timeline">${items}</ol>${formation ? `<p class="sx-note">${glyph('dome', 14)} In corso: ${esc(overview.phases[formation.phase] ?? formation.phase)}.</p>` : ''}<p class="sx-note">Politiche ed europee seguono il calendario reale: la legislatura dura cinque anni dalla prima seduta e si vota poco prima della scadenza, salvo scioglimento anticipato. Comunali e regionali seguono il calendario reale di ogni comune e regione (ultimo voto da Eligendo, mandato di cinque anni): ogni anno si vota da qualche parte.</p>` });
 }
 
 // ---------- coalitions and national campaign ----------
@@ -343,21 +334,55 @@ function sourcesCard(overview) {
 
 // What the territory page needs to paint the lists of the last simulated vote: swatch, colour and label of every list.
 export const territoryPaint = overview => ({ swatch, colorOf: id => palette(overview, overview.national.lastPolitiche).of(id), labelOf: labelOf(overview, overview.national.lastPolitiche) });
+// ---------- the frame at the top ----------
+// Every figure says what it is: a real fact, a simulated poll (with its day), a projection, or an official result of the game. Nothing here is computed for the page: each value is read where the game keeps it.
+const KIND = { reale: ['Dato reale', 'is-real'], sondaggio: ['Sondaggio simulato', 'is-poll'], proiezione: ['Proiezione', 'is-projection'], risultato: ['Risultato della partita', 'is-result'], partita: ['Nella tua partita', ''] };
+function frameCard(overview, state) {
+  const { national, calendar, today, entries, projection, coalitions, forces, playerPartyId } = overview, politiche = entries.find(item => item.type === 'politiche'), campaign = national.campaign, formation = national.formation;
+  const date = politiche?.electionDate ?? calendar.politiche.naturalEnd, days = Math.max(0, daysUntil(today, date)), weeks = Math.ceil(days / 7);
+  const running = state.campaign?.status === 'active' && state.campaign.electionType === 'politiche';
+  const forming = formation && !['completata', 'fallita'].includes(formation.phase);
+  const phases = [['Prima della campagna', !campaign && !running && politiche?.status !== 'open'], ['Candidature', (politiche?.status === 'open' || (campaign && !campaign.fixed)) && !running], ['Campagna', running || Boolean(campaign?.fixed)], ['Dopo il voto', Boolean(forming)]];
+  const at = forming ? 3 : Math.max(0, phases.findIndex(([, on]) => on));
+  const stage = `<ol class="nv-phases" aria-label="Fase del ciclo nazionale">${phases.map(([label], index) => `<li class="${index < at ? 'is-done' : index === at ? 'is-now' : ''}"${index === at ? ' aria-current="step"' : ''}>${label}</li>`).join('')}</ol>`;
+  const poll = state.world?.polls?.at(-1) ?? null, mine = poll?.results?.find(item => item.partyId === playerPartyId) ?? null, pollDay = poll?.date ?? poll?.publishedAt ?? null;
+  const shares = coalitions.map(item => ({ item, share: item.partyIds.reduce((sum, id) => sum + (forces.forces.find(force => force.id === id)?.share ?? 0), 0) })).sort((a, b) => b.share - a.share), [first, second] = shares;
+  const label = projection ? labelOf(overview, projection) : id => id, top = projection?.winner ?? projection?.largest ?? null;
+  const seatsOf = chamber => { const data = projection?.[chamber]; const row = data ? data.coalitions.find(item => item.id === top) ?? data.parties.find(item => item.id === top) : null; return row ? `${num(row.seats, 0)}/${num(data.total, 0)}` : '—'; };
+  const last = national.lastPolitiche;
+  const tile = (name, value, note, kind, { tone = '', bar: level = null } = {}) => `<div class="nv-tile ${tone ? `tone-${tone}` : ''}"><small>${name}</small><strong>${value}</strong>${level === null ? '' : bar(level, tone)}<span>${note}</span><em class="${KIND[kind][1]}">${KIND[kind][0]}</em></div>`;
+  return `<section class="nv-frame" data-national-frame aria-label="Le politiche in sintesi">
+    <header><div><span class="section-kicker">${politiche?.early ? 'ELEZIONI POLITICHE ANTICIPATE' : 'PROSSIME ELEZIONI POLITICHE'}</span><h3>${esc(day(date))}</h3><p>${weeks === 0 ? 'Si vota questa settimana' : `<b>${num(weeks, 0)}</b> ${weeks === 1 ? 'settimana' : 'settimane'} al voto`}${politiche && politiche.windowOpensAt > today ? ` · candidature dal ${esc(shortDay(politiche.windowOpensAt))}` : politiche?.windowClosesAt >= today ? ` · candidature fino al ${esc(shortDay(politiche.windowClosesAt))}` : ''}</p></div>${stage}</header>
+    <div class="nv-tiles">
+      ${tile('Il tuo partito', mine ? pct(mine.share) : playerPartyId ? 'Non rilevato' : 'Nessun partito', mine ? `${mine.delta > 0 ? '+' : mine.delta < 0 ? '−' : '±'}${num(Math.abs(mine.delta ?? 0), 1)} punti · ${esc(pollDay ? shortDay(pollDay) : 'ultima rilevazione')}` : playerPartyId ? 'sotto le liste dell’ultimo sondaggio' : 'entra in un partito o fondane uno', poll?.source === 'real' ? 'reale' : 'sondaggio', { tone: mine?.delta > 0 ? 'good' : mine?.delta < 0 ? 'bad' : '' })}
+      ${first ? tile('Coalizioni', `${pct(first.share)}${second ? ` <i>a</i> ${pct(second.share)}` : ''}`, `${esc(first.item.label)}${second ? ` avanti di ${num(first.share - second.share, 1)} su ${esc(second.item.label)}` : ''}${campaign?.fixed ? ' · liste depositate' : ' · intese non ancora chiuse'}`, 'sondaggio') : tile('Coalizioni', 'Nessuna', 'ogni forza corre da sola', 'partita')}
+      ${projection ? tile('Seggi, se si votasse oggi', `${seatsOf('camera')} <i>e</i> ${seatsOf('senato')}`, `${esc(label(top))}, Camera e Senato · ${projection.winner ? 'maggioranza in entrambe' : 'nessuna maggioranza'}`, 'proiezione', { tone: projection.winner ? 'good' : 'warn' }) : tile('Seggi, se si votasse oggi', '—', 'servono i sondaggi della partita', 'proiezione')}
+      ${last ? tile('Ultime politiche', last.winner ? esc(labelOf(overview, last)(last.winner)) : 'Nessuna maggioranza', `${esc(shortDay(last.date))} · affluenza ${pct(last.turnout)}`, 'risultato') : tile('Ultime politiche', '25 settembre 2022', 'nella partita non si è ancora votato', 'reale')}
+      ${tile('La tua preparazione', `${num(state.game.prep, 0)}%`, state.game.prep >= 40 ? 'buona base per partire' : 'cresce con le attività sul territorio', 'partita', { bar: state.game.prep, tone: state.game.prep >= 40 ? 'good' : '' })}
+      ${tile('Fondo elettorale', euro(state.game.finance?.electionFund ?? 0), 'accantonato finora per la campagna', 'partita')}
+    </div></section>`;
+}
+// How the coalitions of today moved in the simulated polls of this career (their lists, added up, poll by poll); a chart only from the third poll.
+function trendCard(overview, state) {
+  const polls = (state.world?.polls ?? []).slice(-26), colors = palette(overview); if (polls.length < 3 || !overview.coalitions.length) return '';
+  const values = ids => polls.map(poll => { const rows = (poll.results ?? []).filter(item => ids.includes(item.partyId)); return rows.length ? Math.round(rows.reduce((sum, item) => sum + item.share, 0) * 10) / 10 : null; });
+  const series = overview.coalitions.slice(0, 3).map(item => ({ label: item.label, color: colors.of(item.id), values: values(item.partyIds), emphasis: item.partyIds.includes(overview.playerPartyId) }));
+  const dayOf = poll => poll.date ?? poll.publishedAt ?? null, from = dayOf(polls[0]), to = dayOf(polls.at(-1));
+  return card({ fold: { id: 'nv-andamento', icon: 'chart', start: 'open' }, kicker: 'ANDAMENTO · SONDAGGI SIMULATI', title: 'Le coalizioni di oggi, rilevazione dopo rilevazione', body: `${lineChart({ series, labels: polls.map(poll => dayOf(poll) ? formatDate(dayOf(poll), { day: 'numeric', month: 'short' }) : ''), unit: '%', height: 190, ariaLabel: 'Andamento delle coalizioni nei sondaggi simulati' })}<p class="sx-note">${polls.length} rilevazioni${from && to ? `, dal ${esc(shortDay(from))} al ${esc(shortDay(to))}` : ''}: somma dei partiti che oggi correrebbero insieme. Un sondaggio ha un margine di errore, non è un risultato.</p><button type="button" class="text-link" data-nav="sondaggi">Tutti i sondaggi ${arrow}</button>` });
+}
+const chapter = (title, body) => body.trim() ? `<section class="nv-chapter"><h3>${title}</h3>${body}</section>` : '';
 export function renderNationalView(state, overview, { geography = null, view = null, map = null, logoFor = null, parties = [] } = {}) {
   if (!overview) return '<p class="sx-empty">Ciclo nazionale non disponibile.</p>';
   MARKS = { logoFor: typeof logoFor === 'function' ? logoFor : () => null, byId: new Map([...(parties ?? []), ...(state?.world?.parties ?? [])].filter(item => item?.id).map(item => [item.id, item])) };
   const formationActive = overview.national.formation && !['completata'].includes(overview.national.formation.phase);
+  const standing = overview.national.lastPolitiche;
   return `<div class="national-view">
-    <div class="sx-grid two">${calendarCard(overview)}${coalitionsCard(overview)}</div>
+    ${frameCard(overview, state)}
     ${formationActive ? formationCard(overview, state) : ''}
-    ${campaignLineCard(overview, state)}
-    <div class="sx-grid two">${projectionCard(overview)}<div class="nv-stack">${homeCard(overview)}${contestedCard(overview, geography)}</div></div>
-    ${geoMapCard(overview, geography, view, map)}
-    ${mapCard(overview, geography, view, map?.group === 'partiti' ? 'partiti' : 'schieramenti', map?.party ?? '')}
-    ${lastVoteCard(overview, state)}
-    ${overview.national.lastPolitiche ? territoryResultsCard({ overview, state, last: overview.national.lastPolitiche, geography, terr: map?.terr ?? '', municipalities: map?.municipalities ?? [], swatch, colorOf: id => palette(overview, overview.national.lastPolitiche).of(id), labelOf: labelOf(overview, overview.national.lastPolitiche) }) : ''}
-    ${!formationActive ? formationCard(overview, state) : ''}
-    <div class="sx-grid two">${europeanCard(overview)}${historyCard(overview)}</div>
-    ${sourcesCard(overview)}
+    ${chapter('Quadro nazionale e sondaggi', `<div class="sx-grid two">${coalitionsCard(overview)}${trendCard(overview, state)}</div>${campaignLineCard(overview, state)}`)}
+    ${chapter('Camera e Senato', projectionCard(overview))}
+    ${chapter('Collegi e territori', `${homeCard(overview)}${contestedCard(overview, geography)}${geoMapCard(overview, geography, view, map)}${mapCard(overview, geography, view, map?.group === 'partiti' ? 'partiti' : 'schieramenti', map?.party ?? '')}`)}
+    ${chapter('Calendario e tappe', calendarCard(overview))}
+    ${chapter('Risultati e storia', `${lastVoteCard(overview, state)}${standing ? territoryResultsCard({ overview, state, last: standing, geography, terr: map?.terr ?? '', municipalities: map?.municipalities ?? [], swatch, colorOf: id => palette(overview, standing).of(id), labelOf: labelOf(overview, standing) }) : ''}${!formationActive ? formationCard(overview, state) : ''}<div class="sx-grid two">${europeanCard(overview)}${historyCard(overview)}</div>${sourcesCard(overview)}`)}
   </div>`;
 }
