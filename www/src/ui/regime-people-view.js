@@ -1,7 +1,7 @@
 // The organisations of a regime as a page of its own (the court, the dynasty, the apparatus, the party of the regime, the commands…): each one a card with its identity, its influence, its loyalty and its
 // resources, and its people with their ambition, bond, grievance, memory and the actions the role of the player allows. Nothing here computes: it draws store.regimeOrgsView().
-import { esc } from './charts.js?v=20261222-3';
-import { ROLE_POWER_TEXT } from '../core/mode-matrix.js?v=20261222-3';
+import { esc } from './charts.js?v=20261222-4';
+import { ROLE_POWER_TEXT } from '../core/mode-matrix.js?v=20261222-4';
 
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
 const gauge = (value, tone = '') => `<span class="pp-gauge ${tone}" role="img" aria-label="${Math.round(value)} su 100"><i data-grow style="width:${clamp(value)}%"></i></span>`;

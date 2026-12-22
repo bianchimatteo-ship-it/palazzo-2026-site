@@ -1,11 +1,11 @@
 // The drawings of what a PROFILE wears (data/cosmetics.js): frames, backgrounds, rooms, badges, trophies, entrances and victory effects. Every id has a drawing of its own (scripts/check-pass-assets.mjs draws them all); no image file.
 // The movement is in src/profile-items.css, asked for by this module, and stops with «reduced motion»: every drawing is complete also when still.
-import { ITEM_BY_ID, slotOf } from '../data/cosmetics.js?v=20261222-3';
-import { avatarFullSvg } from './stage-art.js?v=20261222-3';
-import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261222-3';
-import { CATEGORY_GLYPH, medal } from './profile-art.js?v=20261222-3';
-import { glyph } from './visuals.js?v=20261222-3';
-import { avatarSvg } from './avatar-svg.js?v=20261222-3';
+import { ITEM_BY_ID, slotOf } from '../data/cosmetics.js?v=20261222-4';
+import { avatarFullSvg } from './stage-art.js?v=20261222-4';
+import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261222-4';
+import { CATEGORY_GLYPH, medal } from './profile-art.js?v=20261222-4';
+import { glyph } from './visuals.js?v=20261222-4';
+import { avatarSvg } from './avatar-svg.js?v=20261222-4';
 
 const GOLD = '#c4a66a', PALE = '#e8d3a0', DEEP = '#77602f', IVORY = '#efe9da', GREEN = '#2f6f4a', NIGHT = '#1a1713', TRE = ['#2f7a55', '#efe9da', '#b8473a'];
 let serial = 0;
@@ -16,7 +16,7 @@ const each = (n, fn) => Array.from({ length: n }, (_, k) => fn(k)).join('');
 // a ribbon in the wind: the same wave above and below, so that its width never changes
 const ribbon = (y, h, a = 18) => { const at = x => y + a * Math.sin(x / 320 * 2 * Math.PI), xs = Array.from({ length: 41 }, (_, k) => -160 + k * 24); return `M${xs.map(x => `${x} ${f1(at(x))}`).join('L')}L${xs.reverse().map(x => `${x} ${f1(at(x) + h)}`).join('L')}Z`; };
 const starPath = (cx, cy, r, inner = 0.42) => `M${each(10, k => `${k ? 'L' : ''}${polar(cx, cy, k % 2 ? r * inner : r, k * 36).join(' ')}`)}Z`;
-export const loadItemStyle = (doc = globalThis.document) => { if (!doc?.head || doc.querySelector('link[data-items-css]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../profile-items.css?v=20261222-3', import.meta.url).href; link.dataset.itemsCss = '1'; doc.head.append(link); };
+export const loadItemStyle = (doc = globalThis.document) => { if (!doc?.head || doc.querySelector('link[data-items-css]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../profile-items.css?v=20261222-4', import.meta.url).href; link.dataset.itemsCss = '1'; doc.head.append(link); };
 
 // ---------- frames: 120 x 120, the portrait inside a circle of radius 44 ----------
 const leaf = (r, deg, tilt, w, h, fill) => { const [x, y] = polar(60, 60, r, deg); return `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" transform="rotate(${f1(deg + tilt)} ${x} ${y})" fill="${fill}"/>`; };

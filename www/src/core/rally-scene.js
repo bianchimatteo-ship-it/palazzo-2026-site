@@ -8,9 +8,9 @@
 // of the game: the variation comes from a hash of the seed of the scene, so a scene resumed or played again from the same choices is the same scene.
 //
 // VOTE ('voto'): the player votes in his polling station — entrance, desk, booth, ballot folded, urn, exit. It decides nothing: the result of the election is the one of election-engine.js.
-import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261222-3';
-import { defaultAvatarFor, genderOf, normalizeAvatar } from './avatar.js?v=20261222-3';
-import { RALLY_CROWD_EXTRA, RALLY_EXTRA } from '../data/studio-lines.js?v=20261222-3';
+import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261222-4';
+import { defaultAvatarFor, genderOf, normalizeAvatar } from './avatar.js?v=20261222-4';
+import { RALLY_CROWD_EXTRA, RALLY_EXTRA } from '../data/studio-lines.js?v=20261222-4';
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const round1 = value => Math.round(value * 10) / 10;
@@ -436,4 +436,4 @@ export function rallyEffects(scene) {
   return { edge: o.edge, performance: o.performance, protest: o.protest, interrupted: o.interrupted, deltas: o.deltas, attention: o.attention, coverage: o.coverage, pledge: o.pledge, topics: o.topics, line: o.summary, place: scene.place, mode: scene.mode, sceneId: scene.id };
 }
 
-export { abandonRally } from './rally-abandon.js?v=20261222-3';
+export { abandonRally } from './rally-abandon.js?v=20261222-4';
