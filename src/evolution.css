@@ -1435,3 +1435,10 @@ html[data-season="natale"] .ro-page .sx-hero::after{content:none!important}
 .ip-goals ul { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 4px; } .ip-goals .is-done { color: var(--sem-good, #7fae8c); } .ip-goals small { color: var(--ink-3); }
 @media (max-width: 860px) { .ip-roads, .ip-cols { grid-template-columns: minmax(0, 1fr); } .ip-work { grid-template-columns: minmax(0, 1fr) auto; } .ip-work > div { grid-column: 1 / -1; } .ip-card { padding: 14px; } }
 @media (max-width: 860px) { .ip-card.is-compact .ip-road p, .ip-card.is-compact header p { display: none; } .ip-card.is-compact .ip-road { padding: 11px 12px; } }
+/* a mode that asks for its right: readable, never a dead button (data/mode-access.js) */
+.mode-lock { display: inline-flex; align-items: center; gap: 5px; width: max-content; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(196, 166, 106, .5); background: rgba(196, 166, 106, .12); color: #e8d3a0 !important; font-size: 12px !important; font-weight: 700; line-height: 1.3 !important; }
+.mode-lock.is-foot { font-size: 13px !important; padding: 8px 14px; }
+.wizard-mode-card.is-locked .mode-perks, .wizard-mode-card.is-locked .mode-text { opacity: .72; }
+.wizard-locked { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; margin-top: 16px; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(196, 166, 106, .45); background: rgba(196, 166, 106, .08); }
+.wizard-locked strong { color: #e8d3a0; font-size: 16px; } .wizard-locked p { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.5; } .wizard-locked > svg { color: #c4a66a; }
+@media (max-width: 700px) { .wizard-locked { grid-template-columns: auto minmax(0, 1fr); } .wizard-locked .secondary-button { grid-column: 1 / -1; min-height: 44px; } }

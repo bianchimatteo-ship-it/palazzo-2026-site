@@ -149,11 +149,11 @@ function passSection() {
     <div class="shop-tiles"><article class="shop-tile">${type('free')}<h3>Percorso gratuito</h3>${list(['15 ricompense, una ogni due livelli', 'Buoni per le tue carriere, un titolo, una cornice', 'Al livello 30 il trofeo della Prima Legislatura'])}</article><article class="shop-tile">${type('season')}<h3>Percorso Premium</h3>${list(['Una ricompensa a ogni livello, oltre a quelle gratuite', 'Abiti, cornici, ambienti e animazioni che non si trovano nel Negozio', 'Al livello 30 il look Legislatura e 30 giorni di Ad-Free'])}<p class="shop-tile-state">${glyph('shield', 14)}<span>Premium non è ancora in vendita</span></p></article></div>
     <p class="shop-fine">Il Pass non vende livelli né XP e non dà vantaggi nelle partite Multiplayer.</p></section>`;
 }
-// ---------- the special modes: what they are and how they are reached today. No product exists for them in the stores: nothing to buy, nothing promised ----------
+// ---------- the special modes: what they are, owned or closed. No product exists for them in the stores: nothing to buy, nothing promised, and without the right a new career does not start (data/mode-access.js) ----------
 function modesSection(snap) {
   const offer = modeOffer({ entitlements: snap.entitlements });
   return `<section class="shop-section" aria-labelledby="shop-modes-h"><header class="shop-lede"><div>${type('mode')}<h3 id="shop-modes-h">Modalità alternative</h3><p>Due carriere fuori dalla Repubblica di oggi. Non fanno parte del Politicando Pass.</p></div></header>
-    <div class="shop-modes">${MODE_PRODUCTS.map(item => `<article class="shop-mode is-${item.id}"><span class="shop-mode-art">${glyph(item.icon, 38)}</span><div><h3>${esc(item.title)}</h3><p>${esc(item.text)}</p>${list(item.points)}</div><p class="shop-tile-state">${glyph('shield', 14)}<span>${offer.gated ? (offer.owned.includes(item.id) ? 'Posseduta' : 'Non disponibile') : 'Inclusa nel gioco: la scegli da «Nuova partita»'}</span></p></article>`).join('')}</div>
+    <div class="shop-modes">${MODE_PRODUCTS.map(item => `<article class="shop-mode is-${item.id}"><span class="shop-mode-art">${glyph(item.icon, 38)}</span><div><h3>${esc(item.title)}</h3><p>${esc(item.text)}</p>${list(item.points)}</div><p class="shop-tile-state${offer.owned.includes(item.id) ? ' is-owned' : ' is-locked'}">${offer.owned.includes(item.id) ? CHECK : LOCK}<span>${offer.owned.includes(item.id) ? 'Posseduta: la scegli da «Nuova partita»' : 'Bloccata · non ancora disponibile all’acquisto'}</span></p></article>`).join('')}</div>
     <p class="shop-fine">Le carriere già iniziate restano sempre apribili, qualunque cosa cambi in futuro.</p></section>`;
 }
 

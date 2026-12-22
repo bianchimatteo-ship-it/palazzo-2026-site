@@ -16,6 +16,9 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, versi
   await evaluate(`document.querySelector('[data-menu="nuova"]:not([disabled])').click(); true`);
   await wait(() => evaluate('Boolean(document.querySelector(".wizard-mode-gate"))')); await pause(400);
   scan('gate', await evaluate(COLLECT));
+  // the two special modes as who has not the right sees them, then with it (data/mode-access.js): the choice of the role appears only then
+  for (const scenario of ['monarchia-assoluta', 'crisi-di-regime']) { await evaluate(`document.querySelector('[data-wizard-mode="alt:${scenario}"]').click(); true`); await wait(() => evaluate('Boolean(document.querySelector(".wizard-locked")) && !document.querySelector("[data-wizard-begin]")')); scan(`bloccata/${scenario}`, await evaluate(COLLECT)); }
+  await evaluate(`import('/src/data/mode-access.js?v=${version}').then(m => (m.setModeRights(() => true), true))`);
   // the dossier of each scenario with the choice of the role (who the player is in it)
   for (const scenario of ['monarchia-costituzionale', 'monarchia-assoluta', 'dittatura', 'regime-autoritario', 'crisi-di-regime']) {
     await evaluate(`document.querySelector('[data-wizard-mode="alt:${scenario}"]').click(); true`);

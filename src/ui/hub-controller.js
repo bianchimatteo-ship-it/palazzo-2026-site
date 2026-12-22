@@ -20,11 +20,13 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
   const tabs = () => HUB_TABS.filter(([id]) => id !== 'pass' || me.snapshot().passOn !== false);
   const waiting = () => deposit?.waiting() ?? 0;
   const guest = () => empty('users', 'Accedi per aprire il tuo profilo', 'Premi, traguardi e oggetti appartengono al tuo account: li ritrovi su ogni dispositivo e in ogni carriera. Senza account i premi vanno subito alla carriera aperta.', '<button type="button" class="hb-button" data-hub-login>Accedi o crea un account</button>');
+  // TEST only: the account of the owner's list opens or closes everything (the Worker decides who and where: worker-qa.js)
+  const qaBox = mine => (mine.qa ? `<section class="hb-panel hb-qa"><div><b>Account di prova · ${mine.qa.profile === 'QA_ALL_REWARDS' ? 'tutti i premi' : 'senza diritti'}</b><p>${mine.qa.profile !== 'QA_ALL_REWARDS' ? 'Questo account resta senza sblocchi: serve a controllare che Pass, modalità e oggetti a pagamento siano davvero chiusi.' : mine.qa.active ? 'I 30 livelli, gli oggetti e le due modalità sono aperti. Non sono acquisti: valgono solo su questo sito di TEST.' : 'Puoi aprire i 30 livelli, tutti gli oggetti e le due modalità, senza acquisti e solo su questo sito di TEST.'}</p></div>${mine.qa.profile === 'QA_ALL_REWARDS' ? `<button type="button" class="hb-button is-small${mine.qa.active ? ' is-quiet' : ''}" data-hub-qa="${mine.qa.active ? 'revoke' : 'grant'}"${mine.busy ? ' disabled' : ''}>${mine.qa.active ? 'Togli tutto' : 'Apri tutto'}</button>` : ''}</section>` : '');
   const body = () => {
     if (!username()) return guest();
     if (tab === 'profilo' || tab === 'pass') {
       const mine = me.snapshot();
-      if (tab === 'profilo' ? mine.profile : mine.pass || mine.passOn === false) return tab === 'profilo' ? renderProfile(mine, view) : renderPass(mine, rewards()?.snapshot?.() ?? null, view);
+      if (tab === 'profilo' ? mine.profile : mine.pass || mine.passOn === false) return qaBox(mine) + (tab === 'profilo' ? renderProfile(mine, view) : renderPass(mine, rewards()?.snapshot?.() ?? null, view));
       return mine.error ? empty('alert', 'Servizio non disponibile', 'Non è stato possibile aprire questa pagina: riprova quando torna la rete.', '<button type="button" class="hb-button" data-hub-refresh>Riprova</button>') : loading(4);
     }
     if (problem) return empty('alert', 'Servizio non disponibile', 'Non è stato possibile aprire questa pagina. I tuoi premi sono al sicuro sul tuo account.', '<button type="button" class="hb-button" data-hub-refresh>Riprova</button>');
@@ -88,6 +90,7 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if ((value = data('pass-claim')) != null) { const [track, level] = value.split('|'); if (value !== 'all' && track !== 'bonus') view.cell = { track, level: Number(level) }; return void me.claim(value === 'all' ? { all: true } : { track, level: Number(level) }).then(out => { if (out.ok) { deposit?.refresh?.().then(draw); } }); }
     if ((value = data('scroll')) != null) { const lane = host.querySelector('[data-hub-track]'); lane?.scrollBy({ left: Number(value) * lane.clientWidth * .8, behavior: 'smooth' }); return; }
     if (t.closest('[data-hub-premium]')) { const box = host.querySelector('#hb-premium'); box?.scrollIntoView({ block: 'center', behavior: 'smooth' }); box?.focus?.({ preventScroll: true }); return; }
+    if ((value = data('qa')) != null) return void me.qaAction(value).then(() => { view.cell = null; view.lane = null; void deposit?.refresh?.(); draw(); });
     if ((value = data('test')) != null) return void me.test(value).then(out => { if (out.ok) { view.cell = firstSelection(me.snapshot().pass); view.lane = null; draw(); } });
     if (t.closest('[data-hub-xp]')) return void rewards()?.passVideo?.().then(out => { me.say(out?.status === 'completed' ? 'ok' : 'warn', out?.status === 'completed' ? 'Video completato: XP aggiunti al Pass.' : out?.reason === 'limite' ? 'Per oggi hai già ricevuto gli XP dei video.' : out?.reason === 'sospeso' ? 'Video completato: gli XP arrivano appena torna la rete.' : 'Il video non è stato completato: nessun XP assegnato.'); return me.refresh(); });
     const link = t.closest('[data-hub-link]'); if (link) { link.disabled = true; link.setAttribute('aria-busy', 'true'); return void linkCareer().then(refresh); }

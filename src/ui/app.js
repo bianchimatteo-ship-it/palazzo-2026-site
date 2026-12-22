@@ -73,7 +73,7 @@ import { resolveAppodeal, APPODEAL_MODE, APPODEAL_BANNER_PAGES, APPODEAL_BANNER,
 import { AD_REWARD, setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261222-5';
 import { createAdsManager, interruptible } from '../data/repositories/ads-manager.js?v=20261222-5';
 import { entitlements } from '../core/entitlements.js?v=20261222-5';
-import { modeAccess } from '../data/mode-access.js?v=20261222-5';
+import { MODE_PRODUCTS, canStartMode, modeOfScenario, setModeRights } from '../data/mode-access.js?v=20261222-5';
 import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261222-5';
 import { createBillingService } from '../data/repositories/billing-service.js?v=20261222-5';
 import { playUiMotion } from './motion-kit.js?v=20261222-5';
@@ -1498,6 +1498,9 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       // The calendars, the electoral map and the population are part of the new career: they are waited for (at most 20 seconds; without them the game uses its declared fallbacks).
       await Promise.race([askBackground(), new Promise(resolve => setTimeout(resolve, 20000))]);
       if (!enginesReady()) await loadEngines();
+      // A mode that asks for a right: with a network the Worker is asked again now (a right withdrawn is no longer a right); offline the last answer it gave for this account holds.
+      if (wizard.scenario && !canStartMode(wizard.scenario).ok) throw new Error(canStartMode(wizard.scenario).message);
+      if (MODE_PRODUCTS.some(item => modeOfScenario(wizard.scenario) === item.id) && account.user && globalThis.navigator?.onLine !== false) { await billing.refresh().catch(() => {}); const access = canStartMode(wizard.scenario); if (!access.ok) throw new Error(access.message); }
       // The career in progress is kept, and the browser's confirmation waited for, before the new one takes its place: if it cannot be kept nothing is replaced.
       await store.preserveCurrent();
       wizard.startDate = wizard.currentDate;
@@ -2924,7 +2927,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (wizard && event.target.closest('[data-wizard-dossier]')) { root.querySelector('[data-dossier]')?.scrollIntoView?.({ behavior: settings.interfaceMotion === 'full' ? 'smooth' : 'auto', block: 'start' }); return; }
     const roleChoice = event.target.closest('[data-wizard-role]')?.dataset.wizardRole;
     if (wizard && roleChoice) { syncWizardDraft(); wizard.regimeRole = roleChoice; keepWizardScroll(); return; }
-    if (wizard && event.target.closest('[data-wizard-begin]') && wizard.pick) { const fields = careerFieldsOf(wizard.pick); const access = modeAccess(fields.scenario, { entitlements: { mode_monarchia: entitlements.has('mode_monarchia'), mode_crisi: entitlements.has('mode_crisi') } }); if (!access.ok) { shop.open('modalita'); return; } wizard.gameMode = fields.gameMode; wizard.modeFamily = fields.modeFamily; wizard.scenario = fields.scenario; wizard.regimeRole = fields.scenario ? (rolesOfScenario(fields.scenario).some(item => item.id === wizard.regimeRole) ? wizard.regimeRole : defaultRegimeRole(fields.scenario)) : null; wizard.family = fields.modeFamily; wizard.step = 1; render(store.getState(), store.getLastSaved()); return; }
+    if (wizard && event.target.closest('[data-wizard-mode-shop]')) { shop.open('modalita'); return; }
+    if (wizard && event.target.closest('[data-wizard-begin]') && wizard.pick) { const fields = careerFieldsOf(wizard.pick); if (!canStartMode(fields.scenario).ok) { shop.open('modalita'); return; } wizard.gameMode = fields.gameMode; wizard.modeFamily = fields.modeFamily; wizard.scenario = fields.scenario; wizard.regimeRole = fields.scenario ? (rolesOfScenario(fields.scenario).some(item => item.id === wizard.regimeRole) ? wizard.regimeRole : defaultRegimeRole(fields.scenario)) : null; wizard.family = fields.modeFamily; wizard.step = 1; render(store.getState(), store.getLastSaved()); return; }
     const wizardAction = event.target.closest('[data-wizard-action]')?.dataset.wizardAction;
     const goto = Number(event.target.closest('[data-wizard-goto]')?.dataset.wizardGoto || 0);
     if (wizard && (wizardAction || goto)) {
@@ -4220,6 +4224,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // In-app purchases (Android: Google Play Billing, iOS: StoreKit 2, both through plugins/politicando-billing; the Worker verifies and grants everything). Entitlements are asked in ONE place (core/entitlements.js):
   // Ad-Free switches the automatic ads off (ads-manager), Archive Plus adds 5 manual slots (core/storage.js), the wardrobe and accessories unlock the new avatar items (core/avatar.js).
   setPremiumGate(key => entitlements.has(key));
+  setModeRights(key => entitlements.has(key));   // the two special modes: every new career asks here (store.createCareer)
   setGrantGate((field, id) => entitlements.hasItem(`avatar-${field}-${id}`), () => entitlements.seasonOn());
   globalThis.addEventListener?.('politicando:season-art', () => render(store.getState(), store.getLastSaved()));
   setSlotBonus(() => entitlements.slotBonus());

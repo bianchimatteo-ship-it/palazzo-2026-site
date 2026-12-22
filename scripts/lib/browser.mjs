@@ -88,6 +88,8 @@ export async function createCareerInPage({ evaluate, version }, { party = 'party
     const waitUntil = async (check, ms = 30000) => { const t0 = Date.now(); while (!check() && Date.now() - t0 < ms) await new Promise(resolve => setTimeout(resolve, 100)); };
     await waitUntil(() => ['government', 'politicians', 'parliamentaryGroups', 'localElections', 'electoralGeography'].every(name => real.isRealCollectionLoaded(name)));
     await new Promise(resolve => setTimeout(resolve, 400));
+    // the two special modes need their right (data/mode-access.js): the tests that play them bring it; scripts/check-mode-access-ui.mjs checks what happens without
+    (await import('/src/data/mode-access.js?v=${version}')).setModeRights(() => true);
     const party = real.realDatabase.parties.find(item => item.id === ${JSON.stringify(party)});
     store.createCareer({ firstName: ${JSON.stringify(name[0])}, lastName: ${JSON.stringify(name[1])}, birthDate: '1980-05-05', gender: 'donna', region: ${JSON.stringify(region)}, municipality: 'Siena', municipalityCode: '052032', provinceCode: '052', provinceName: 'Siena', provinceType: 'Provincia', previousProfession: 'Insegnante', initialLevel: ${JSON.stringify(level)}, partyMode: 'existing', partyId: party.id, parliamentStartMode: 'real-context', parliamentaryGroupId: ${JSON.stringify(group)}, policyPositions: { economia: 3, welfare: 3, ambiente: 3, europa: 3 }, ...${JSON.stringify(draft)} }, real.realDatabase.parties, real.realDatabase.parliamentaryGroups);
     for (let i = 0; i < ${weeks}; i++) store.advanceTurn(1);

@@ -8,6 +8,7 @@ import { PROFILE_SCHEMA, PROFILE_TABLES, handleProfile } from './worker-profile.
 import { PASS_SCHEMA, PASS_TABLES, handlePass, passAfterSave, passCards, passEnabled, settlePass, videoXp } from './worker-pass.js';
 import { handleRewards, afterCareerSaved, careersOf, issueStatements, videoVoucher, dailyVoucher, blockVoucher, communityVouchers, doubleStatements, DEPOSIT, LEDGER_COLUMNS, REWARDS_SCHEMA, REWARDS_TABLES } from './worker-rewards.js';
 import { handleTestLab } from './worker-testlab.js';
+import { handleQa } from './worker-qa.js';
 import { handleMultiplayer, ensureMultiplayerSchema, multiplayerEnabled } from './worker-multiplayer.js';
 import { purgeMultiplayerUser, sweepMultiplayer } from './worker-mp-social.js';
 import { handlePush, pushSweep, deliverPending, forgetSession, purgeUserPush, cleanupPush } from './worker-push.js';
@@ -609,8 +610,8 @@ async function writeSave(db, account, slot, { current, info, body, reason, lastR
   return { written, revision, updatedAt };
 }
 // What the copy just written proves (the facts for the deposit, the achievements, the Pass). The save is already safe: nothing here can make it fail.
-async function readCareer(env, db, userId, decoded, slot) {
-  try { const out = await afterCareerSaved(db, userId, decoded.state, slot, { lab: decoded.lab }); await passAfterSave(env, db, userId, out); return out?.unlocked?.length ? { unlocked: out.unlocked } : {}; }
+async function readCareer(env, db, userId, decoded, slot, revision) {
+  try { const out = await afterCareerSaved(db, userId, decoded.state, slot, { lab: decoded.lab }); await passAfterSave(env, db, userId, out && { ...out, saveRef: `${slot}:${revision}` }); return out?.unlocked?.length ? { unlocked: out.unlocked } : {}; }
   catch (error) { console.error('readCareer', String(error?.message ?? error).slice(0, 120)); return {}; }
 }
 const conflictAnswer = async (request, db, account, slot, extra = {}) => json(request, { error: 'Questo salvataggio è stato aggiornato da un altro dispositivo.', conflict: true, ...extra, remote: remoteOf(await currentRow(db, account.id, slot)) }, 409);
@@ -1213,7 +1214,7 @@ async function handleAccounts(request, env, url) {
     const kept = await slotState(db, account.id, slot, current);
     const outcome = await writeSave(db, account, slot, { current, info: decoded.info, body: source, reason: 'ripristino', lastRevision: kept?.lastRevision ?? 0, origin: { kind: Number.isInteger(body.historyId) ? 'cronologia' : 'dispositivo', replaced: current?.revision ?? null } });
     if (!outcome.written) return conflictAnswer(request, db, account, slot, { code: 'conflict' });
-    const news = await readCareer(env, db, account.id, decoded, slot);
+    const news = await readCareer(env, db, account.id, decoded, slot, outcome.revision);
     return json(request, { ok: true, slot, revision: outcome.revision, updatedAt: outcome.updatedAt, restored: true, ...news });
   }
   if (sub) return json(request, { error: 'Richiesta non riconosciuta.' }, 404);
@@ -1260,7 +1261,7 @@ async function handleAccounts(request, env, url) {
     const origin = { kind: 'auto', baseRevision: body.baseRevision, localRevision: decoded.info.localRevision, claimed: body.origin && typeof body.origin === 'object' ? { device: String(body.origin.device ?? '').slice(0, 40) || null, localRevision: Number.isSafeInteger(body.origin.localRevision) ? body.origin.localRevision : null } : null };
     const outcome = await writeSave(db, account, slot, { current, info: decoded.info, body, reason: 'sostituita', lastRevision: kept?.lastRevision ?? 0, origin });
     if (!outcome.written) return conflictAnswer(request, db, account, slot, { code: 'conflict' });
-    const news = await readCareer(env, db, account.id, decoded, slot);
+    const news = await readCareer(env, db, account.id, decoded, slot, outcome.revision);
     return json(request, { ok: true, slot, revision: outcome.revision, updatedAt: outcome.updatedAt, progress: decoded.info.progress, ...news });
   }
   return json(request, { error: 'Richiesta non riconosciuta.' }, 404);
@@ -1317,6 +1318,7 @@ async function handleApi(request, env, ctx = null) {
   const url = new URL(request.url);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...API_SECURITY_HEADERS, ...cors(request) } });
   if (url.pathname === '/api/translate' || url.pathname === '/api/translate/status') return handleTranslate(request, env, json, url, ensureSchema);
+  if (url.pathname === '/api/testlab/qa') { if (env.ACCOUNTS) await ensureSchema(env.ACCOUNTS); return handleQa(request, env, { json, account: env.ACCOUNTS ? await accountOf(env.ACCOUNTS, request) : null }); }   // TEST only (worker-qa.js)
   if (url.pathname.startsWith('/api/testlab')) return handleTestLab(request, env, url, { json, accountOf, ensureSchema });
   if (url.pathname.startsWith('/api/push/')) return handlePush(request, env, url, { json, accountOf, ensureSchema });
   if (url.pathname.startsWith('/api/mp/')) {

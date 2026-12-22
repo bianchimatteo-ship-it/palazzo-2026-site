@@ -173,3 +173,4 @@ html[data-ui-motion="reduced"] .hb-overlay *, html[data-ui-motion="off"] .hb-ove
 /* the way to the deposit from «Ricompense» */
 .reward-deposit-link { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; } .reward-deposit-copy { display: grid; gap: 4px; } .reward-deposit-copy h2 { margin: 0; } .reward-deposit-copy p { margin: 0; }
 @media (max-width: 640px) { .reward-deposit-link { grid-template-columns: minmax(0, 1fr); } }
+.hb-qa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-style: dashed; } .hb-qa p { margin: 4px 0 0; } .hb-qa > div { flex: 1 1 260px; }

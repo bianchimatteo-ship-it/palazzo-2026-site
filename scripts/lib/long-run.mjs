@@ -80,6 +80,7 @@ async function prepareStore({ seed, keepStorage = false, fast = false, startDate
   await real.loadRealCollections(['parties', 'politicalMovements', 'coalitions', 'twoPerThousand', 'realPolls', 'parliamentaryGroups', 'politicians', 'government', 'politicalFigures', 'groupMemberships', 'partyMemberships', 'electionParticipations', 'electoralLists', 'territorialUnits', 'municipalities', 'partyLeaderships', 'chambers', 'offices']);
   const db = real.realDatabase;
   const { store } = await module('src/core/store.js');
+  (await module('src/data/mode-access.js')).setModeRights(() => true);   // the two special modes need their right: the runs that play them bring it (without it: check-mode-access.mjs)
   const { governingEntityIds } = await module('src/data/repositories/party-links.js');
   const { referenceGovernmentSpec } = await module('src/data/repositories/government-reference.js');
   store.setRealReference({ twoPerThousand: db.twoPerThousand, parties: db.parties, movements: db.politicalMovements, coalitions: db.coalitions, polls: db.realPolls, governingIds: governingEntityIds(), startDate: startDate ?? db.manifest.scenarioDate ?? db.manifest.snapshotDate });
