@@ -1,17 +1,17 @@
 // MULTIPLAYER — the frame of the mode: it is the frame of the career (sidebar, bar of the phone, «Altro» sheet, band, top bar, row of the pages, container of the page), with the same classes and therefore the same
 // look, sizes, breakpoints and motion. What changes is only what the places contain: the destinations of the mode, and in a match its pages, the week of the match, its deadline and the link with the server.
 // Every region is redrawn on its own and only when its text changes: a poll that moves one figure does not touch the sidebar, the scroll or what the player is writing.
-import { esc } from './sections-kit.js?v=20261222-2';
-import { glyph, emblem } from './visuals.js?v=20261222-2';
-import { identityMark, identityVars, partyIdentity, topbarParty } from './party-identity.js?v=20261222-2';
-import { partyLogoDataUrl } from './party-logo.js?v=20261222-2';
-import { avatarSvg } from './avatar-svg.js?v=20261222-2';
-import { avatarForGender } from '../core/avatar.js?v=20261222-2';
-import { realLogoOf } from './mp-parties.js?v=20261222-2';
-import { mpLink } from '../core/mp-client.js?v=20261222-2';
-import { modeLine } from './multiplayer-v2.js?v=20261222-2';
-import { S, WEEK_DAYS, planCost, planOver, planState, timer } from './mp-state.js?v=20261222-2';
-import { itemInfo, portrait } from './profile-items.js?v=20261222-2';
+import { esc } from './sections-kit.js?v=20261222-3';
+import { glyph, emblem } from './visuals.js?v=20261222-3';
+import { identityMark, identityVars, partyIdentity, topbarParty } from './party-identity.js?v=20261222-3';
+import { partyLogoDataUrl } from './party-logo.js?v=20261222-3';
+import { avatarSvg } from './avatar-svg.js?v=20261222-3';
+import { avatarForGender } from '../core/avatar.js?v=20261222-3';
+import { realLogoOf } from './mp-parties.js?v=20261222-3';
+import { mpLink } from '../core/mp-client.js?v=20261222-3';
+import { modeLine } from './multiplayer-v2.js?v=20261222-3';
+import { S, WEEK_DAYS, planCost, planOver, planState, timer } from './mp-state.js?v=20261222-3';
+import { itemInfo, portrait } from './profile-items.js?v=20261222-3';
 
 const line = d => (size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const home = line('<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/>');

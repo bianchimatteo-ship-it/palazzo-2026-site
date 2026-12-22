@@ -1,13 +1,13 @@
-import { advanceDays } from './time.js?v=20261222-2';
-import { genderOf } from './avatar.js?v=20261222-2';
-import { identityOf } from './identity.js?v=20261222-2';
-import { difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261222-2';
-import { CAMPAIGN_ACTIVITIES, CAMPAIGN_AUDIENCE, CAMPAIGN_EVENTS, CAMPAIGN_PHASES, CAMPAIGN_POLL_RULES, CAMPAIGN_STRATEGIES, CREW_RULES, CREW_TEAMS, DEBATE_TOPICS, ELECTION_MODELS, ENDORSEMENT_KINDS, ENDORSEMENT_RULES, EUROPEAN_THRESHOLD, INCUMBENCY_RULES, LIST_RULES, RIVAL_PERSISTENCE, RUNOFF_RULES, TOPIC_AREA, phaseOf } from '../data/simulation/campaign-rules.js?v=20261222-2';
-import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261222-2';
-import { aggregateShares, listVote, mateForce, runFinalElection, runFirstRound, voteScale } from './election-engine.js?v=20261222-2';
-import { ITALIAN_REGIONS, regionIdOf } from '../data/regions.js?v=20261222-2';
-import { CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261222-2';
-import { averageOf, flowsOf, hash as pollHash, readInstitute, secondChoice, segmentSupport, stanceOf, themesOf } from './poll-observatory.js?v=20261222-2';
+import { advanceDays } from './time.js?v=20261222-3';
+import { genderOf } from './avatar.js?v=20261222-3';
+import { identityOf } from './identity.js?v=20261222-3';
+import { difficultyId, difficultyOf } from '../data/simulation/difficulty-rules.js?v=20261222-3';
+import { CAMPAIGN_ACTIVITIES, CAMPAIGN_AUDIENCE, CAMPAIGN_EVENTS, CAMPAIGN_PHASES, CAMPAIGN_POLL_RULES, CAMPAIGN_STRATEGIES, CREW_RULES, CREW_TEAMS, DEBATE_TOPICS, ELECTION_MODELS, ENDORSEMENT_KINDS, ENDORSEMENT_RULES, EUROPEAN_THRESHOLD, INCUMBENCY_RULES, LIST_RULES, RIVAL_PERSISTENCE, RUNOFF_RULES, TOPIC_AREA, phaseOf } from '../data/simulation/campaign-rules.js?v=20261222-3';
+import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261222-3';
+import { aggregateShares, listVote, mateForce, runFinalElection, runFirstRound, voteScale } from './election-engine.js?v=20261222-3';
+import { ITALIAN_REGIONS, regionIdOf } from '../data/regions.js?v=20261222-3';
+import { CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261222-3';
+import { averageOf, flowsOf, hash as pollHash, readInstitute, secondChoice, segmentSupport, stanceOf, themesOf } from './poll-observatory.js?v=20261222-3';
 
 const SOURCE = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.min(max, Math.max(min, value));
@@ -567,7 +567,7 @@ function buildOpponents(partyId, catalog, seed, count = 3, realCandidates = [], 
 
 // How many rival candidacies run against the player, by kind of election.
 export const RIVALS_BY_TYPE = Object.freeze({ comunale:{ small:3, default:4 }, provinciale:{ default:3 }, regionale:{ default:4 }, politiche:{ default:5 }, europee:{ default:6 } });
-const candidateLabel = candidate => candidate.realReference?.fullName ?? (candidate.generated ? `${candidate.displayName}${candidate.partyAbbreviation || candidate.partyLabel ? ` (${candidate.partyAbbreviation || candidate.partyLabel})` : ''}` : candidate.partyAbbreviation || candidate.partyLabel ? `la candidatura di ${candidate.partyAbbreviation || candidate.partyLabel}` : candidate.displayName);
+export const candidateLabel = candidate => candidate.realReference?.fullName ?? (candidate.generated ? `${candidate.displayName}${candidate.partyAbbreviation || candidate.partyLabel ? ` (${candidate.partyAbbreviation || candidate.partyLabel})` : ''}` : candidate.partyAbbreviation || candidate.partyLabel ? `la candidatura di ${candidate.partyAbbreviation || candidate.partyLabel}` : candidate.displayName);
 // The opening of the race, area by area: what the candidate is (name, standing), where he is from (roots, strongholds), what his party is
 // worth there (the lean of each area for each party, the weight of the party in the polls) and what the term he served left behind.
 // `extra` are points per candidate (the record of an incumbent), `edges` the party weight, `roots` the strongholds of the rivals, `homeExtra`
