@@ -1,0 +1,50 @@
+// The official result of something decisive (core/celebration.js), told once in a card: a different scene for each result, drawn with the figures of the engine — bars of the vote, the assembly with its threshold, the seal of a Government, the act with
+// its stamp, the empty seat of who was not elected. The scene plays once, when the card is new, and follows «Animazioni delle scene»; without motion the last picture is there at once. A defeat has the same care as a victory.
+import { VERDICTS } from '../core/celebration.js?v=20261222-6';
+import { esc } from './charts.js?v=20261222-6';
+
+const num = value => String(Math.round(Number(value) * 10) / 10).replace('.', ',');
+const svg = (body, label, h = 150) => `<svg class="oc-svg" viewBox="0 0 360 ${h}" role="img" aria-label="${esc(label)}">${body}</svg>`;
+const TONE = Object.freeze({ good: '#7fc09c', gold: '#d9b878', bad: '#e08a78', off: '#6d675d', ink: '#f3eee2' });
+
+// the vote in bars: the player's own is marked; heights are the real shares
+function bars(data, tone) {
+  const rows = data.rows.slice(0, 4), max = Math.max(1, ...rows.map(row => row.value), data.quorum ?? 0), w = 300 / rows.length, unit = data.unit ?? '';
+  return svg(`<path d="M20 118H340" stroke="${TONE.off}" stroke-width="1.5"/>${rows.map((row, k) => { const h = Math.max(3, row.value / max * 84), x = 30 + k * w + w / 2 - 22; return `<g class="oc-bar" style="--d:${k * .12}s"><rect class="oc-grow" x="${x}" y="${118 - h}" width="44" height="${h}" rx="3" fill="${row.mine ? tone : TONE.off}"/>${row.mine ? `<path d="M${x} ${118 - h}h44" stroke="${TONE.ink}" stroke-width="2.5"/>` : ''}<text x="${x + 22}" y="${110 - h}" text-anchor="middle" class="oc-n">${num(row.value)}${unit}</text><text x="${x + 22}" y="136" text-anchor="middle" class="oc-l${row.mine ? ' is-mine' : ''}">${esc(row.mine && !data.keep ? 'Tu' : row.label.length > 13 ? `${row.label.slice(0, 12)}…` : row.label)}</text></g>`; }).join('')}`, rows.map(row => `${row.label} ${num(row.value)}${unit}`).join(', '));
+}
+// the assembly: one dot for each share of seats, the ones in favour lit up to the threshold
+function assembly(data, tone, broken = false) {
+  const dots = [], ROWS = [[26, 9], [40, 14], [54, 19], [68, 24], [82, 29]], all = ROWS.reduce((s, r) => s + r[1], 0);
+  for (const [r, n] of ROWS) for (let k = 0; k < n; k++) { const a = Math.PI * (1 - k / (n - 1)); dots.push([180 + Math.cos(a) * r * 1.55, 122 - Math.sin(a) * r * 1.18, a]); }
+  dots.sort((a, b) => b[2] - a[2]);
+  const total = data?.total || (data?.yes != null && data?.no != null ? data.yes + data.no : null), lit = total ? Math.round(data.yes / total * all) : Math.round(all * (broken ? .46 : .55)), mark = total && data.needed ? Math.PI * (1 - Math.min(1, data.needed / total)) : Math.PI / 2;
+  const line = `<path d="M${180 + Math.cos(mark) * 32} ${122 - Math.sin(mark) * 24}L${180 + Math.cos(mark) * 142} ${122 - Math.sin(mark) * 108}" stroke="${TONE.ink}" stroke-width="1.6" stroke-dasharray="4 4"/>`;
+  return svg(`${dots.map(([x, y], k) => `<circle class="oc-seat${k < lit ? ' is-lit' : ''}${broken && k >= lit - 7 && k < lit + 5 ? ' is-leaving' : ''}" style="--d:${(k / all * .7).toFixed(2)}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.6" fill="${k < lit ? tone : TONE.off}"/>`).join('')}${line}${data?.yes != null ? `<text x="180" y="122" text-anchor="middle" class="oc-n is-big">${data.yes}</text>` : ''}<text x="180" y="144" text-anchor="middle" class="oc-l">${data?.needed ? `servivano ${data.needed} voti` : 'metà dell’Aula'}</text>`, data?.yes != null ? `${data.yes} sì, ne servivano ${data.needed}` : 'La maggioranza non arriva alla metà dell’Aula');
+}
+// the act and its stamp
+const act = (data, word, tone) => { const total = data?.yes != null && data.no != null ? data.yes + data.no : 0, part = total ? data.yes / total : 0;
+  return svg(`<g class="oc-paper"><path d="M36 12h92l18 18v108H36Z" fill="${TONE.ink}"/><path d="M128 12v18h18Z" fill="#c9bfa8"/><path d="M50 42h74M50 56h82M50 70h82M50 84h60" stroke="#8f8571" stroke-width="3" stroke-linecap="round"/></g><g class="oc-stamp"><rect x="46" y="92" width="92" height="30" rx="4" fill="none" stroke="${tone}" stroke-width="3" transform="rotate(-7 92 107)"/><text x="92" y="112" text-anchor="middle" transform="rotate(-7 92 107)" class="oc-word" fill="${tone}">${word}</text></g>
+    ${total ? `<text x="178" y="46" class="oc-l">Sì</text><text x="330" y="46" text-anchor="end" class="oc-n">${data.yes}</text><path d="M178 58H330" stroke="${TONE.off}" stroke-width="10"/><path class="oc-run" d="M178 58H${178 + 152 * part}" stroke="${TONE.good}" stroke-width="10"/><text x="178" y="92" class="oc-l">No</text><text x="330" y="92" text-anchor="end" class="oc-n">${data.no}</text><path d="M178 104H330" stroke="${TONE.off}" stroke-width="10"/><path class="oc-run" d="M178 104H${178 + 152 * (1 - part)}" stroke="${TONE.bad}" stroke-width="10"/>${data.needed ? `<text x="178" y="134" class="oc-l">servivano ${data.needed} voti</text>` : ''}` : ''}`, `${word}${total ? `: ${data.yes} sì, ${data.no} no` : ''}`); };
+// a row of seats with one that stays empty (or, for a seat won without winning, the one taken)
+const seats = taken => svg(`<path d="M10 128H350" stroke="${TONE.off}" stroke-width="2"/>${[0, 1, 2, 3, 4].map(k => { const x = 34 + k * 62, mine = k === 2, on = !mine || taken; return `<g class="oc-chair${mine ? ' is-mine' : ''}" style="--d:${k * .08}s"><path d="M${x} 62q0-14 14-14h16q14 0 14 14v34h-44z" fill="${mine ? (taken ? '#1f5f49' : 'none') : '#5d3a31'}" stroke="${mine ? TONE.gold : '#7d5044'}" stroke-width="${mine ? 2.5 : 1.5}"${mine && !taken ? ' stroke-dasharray="6 5"' : ''}/><path d="M${x - 4} 96h52v12h-52zM${x + 2} 108v20M${x + 42} 108v20" fill="${mine && !taken ? 'none' : '#6f473b'}" stroke="${mine ? TONE.gold : '#7d5044'}" stroke-width="2"/>${on ? `<circle cx="${x + 22}" cy="40" r="12" fill="${mine ? TONE.ink : '#a79c88'}"/>` : ''}</g>`; }).join('')}`, taken ? 'Il tuo seggio c’è' : 'Il tuo seggio resta vuoto');
+// a scale that stops in the middle
+const scale = data => svg(`<path d="M180 26V128M140 130h80" stroke="${TONE.gold}" stroke-width="4" stroke-linecap="round"/><g class="oc-beam"><path d="M90 44H270" stroke="${TONE.gold}" stroke-width="4" stroke-linecap="round"/>${[90, 270].map(x => `<path d="M${x} 44l-28 48h56z" fill="none" stroke="${TONE.gold}" stroke-width="1.8"/><path d="M${x - 32} 92h64q-6 18-32 18t-32-18z" fill="${TONE.gold}"/>`).join('')}</g><text x="90" y="142" text-anchor="middle" class="oc-n">${esc(data?.a ?? '=')}</text><text x="270" y="142" text-anchor="middle" class="oc-n">${esc(data?.b ?? '=')}</text>`, 'Parità');
+const laurel = `<svg class="oc-laurel" viewBox="0 0 360 40" aria-hidden="true">${[-1, 1].map(s => Array.from({ length: 6 }, (_, k) => `<ellipse class="oc-leaf" style="--d:${.3 + k * .07}s" cx="${180 + s * (22 + k * 20)}" cy="${30 - k * 3.4}" rx="10" ry="4.4" transform="rotate(${s * (18 + k * 5)} ${180 + s * (22 + k * 20)} ${30 - k * 3.4})" fill="${TONE.gold}"/>`).join('')).join('')}</svg>`;
+
+export function outcomeArt(card) {
+  const v = card.verdict, data = card.data, rows = data?.rows?.length > 1, tone = card.tone === 'win' ? TONE.good : card.tone === 'loss' ? TONE.bad : TONE.gold;
+  if (card.kind === 'referendum' && rows) return bars({ ...data, keep: true }, tone);
+  if (v === 'pareggio') { const mine = data?.rows?.find(row => row.mine), other = data?.rows?.find(row => !row.mine); return scale(mine && other ? { a: `${num(mine.value)}%`, b: `${num(other.value)}%` } : data?.yes != null ? { a: `${data.yes} sì`, b: `${data.no} no` } : null); }
+  if (v === 'fiducia') return assembly(data, TONE.good); if (v === 'sfiducia') return assembly(data, TONE.bad); if (v === 'perdita-maggioranza') return assembly(data, TONE.gold, true);
+  if (v === 'approvazione') return act(data, 'APPROVATO', '#2f7d5c'); if (v === 'bocciatura') return act(data, 'RESPINTO', '#a94a3c');
+  if (v === 'mancata-elezione') return seats(false); if (v === 'vittoria-parziale' && card.kind === 'elezione') return seats(true);
+  if (rows) return `${v === 'vittoria-piena' ? laurel : ''}${bars(data, tone)}`;
+  return v === 'vittoria-piena' ? laurel : '';
+}
+
+export function renderOutcome(card, { fresh = false } = {}) {
+  const lines = card.lines ?? [], at = lines.findIndex(line => /^Risultato:/i.test(line)), stat = at >= 0 ? lines[at].replace(/^Risultato:\s*/i, '') : '', rest = lines.filter((_, k) => k !== at), verdict = card.verdict ?? { win: 'vittoria-piena', partial: 'vittoria-parziale', loss: 'sconfitta' }[card.tone] ?? 'neutro', art = outcomeArt({ ...card, verdict });
+  // Confetti only for a full victory at a vote, once, a fixed set so that a redraw does not change it
+  const confetti = card.tone === 'win' && verdict === 'vittoria-piena' && fresh ? `<div class="outcome-confetti" aria-hidden="true">${Array.from({ length: 44 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${((i * 53) % 90) / 100}s;--t:${2.6 + ((i * 29) % 14) / 10}s;--r:${(i * 47) % 360}deg;--c:${i % 5}"></i>`).join('')}</div>` : '';
+  return `<div class="outcome-overlay is-${esc(card.tone)} ${fresh ? 'is-fresh' : ''}" data-outcome-overlay>${confetti}<aside class="outcome-popup is-${esc(card.tone)} is-v-${esc(verdict)} ${fresh ? 'is-fresh' : ''}" role="dialog" aria-modal="true" aria-labelledby="outcome-title" aria-describedby="outcome-lines" data-outcome="${esc(card.id)}" data-outcome-kind="${esc(card.kind)}" data-outcome-tone="${esc(card.tone)}" data-outcome-verdict="${esc(verdict)}"><small class="outcome-kicker"><b>${esc(VERDICTS[verdict] ?? 'Esito')}</b> · ${esc(card.title)}</small><h2 class="outcome-headline" id="outcome-title">${esc(card.headline)}</h2>${art ? `<div class="oc-scene">${art}</div>` : ''}${stat ? `<div class="outcome-stat"><b>${esc(stat)}</b></div>` : ''}<ul id="outcome-lines">${rest.map(line => `<li>${esc(line)}</li>`).join('')}</ul><div class="outcome-actions"><button type="button" class="cta-hero" data-outcome-dismiss="${esc(card.id)}">Chiudi</button></div></aside></div>`;
+}
