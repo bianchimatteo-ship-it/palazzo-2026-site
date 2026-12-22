@@ -510,8 +510,17 @@ async function accountOf(db, request) {
 const cleanMeta = meta => {
   const value = meta && typeof meta === 'object' ? meta : {};
   const text = key => typeof value[key] === 'string' ? value[key].slice(0, 120) : null;
-  return { player: text('player'), role: text('role'), party: text('party'), partyId: text('partyId'), gameDate: text('gameDate'), status: text('status'), difficulty: text('difficulty'), gameMode: text('gameMode'), week: Number.isFinite(value.week) ? value.week : null };
+  return { player: text('player'), role: text('role'), party: text('party'), partyId: text('partyId'), gameDate: text('gameDate'), status: text('status'), difficulty: text('difficulty'), gameMode: text('gameMode'), week: Number.isFinite(value.week) ? value.week : null,
+    // the note of the player, the place and the drawn look of the career (the card of «Carica partita»); a save made before them has none
+    title: text('title'), territory: text('territory'), note: typeof value.note === 'string' ? value.note.replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, 200) || null : null, avatar: cleanLook(value.avatar) };
 };
+// The drawn look only (short option ids and the small numbers of the proportions): never a photo, never free text.
+function cleanLook(look) {
+  if (!look || typeof look !== 'object' || Array.isArray(look)) return null;
+  const out = Object.fromEntries(Object.entries(look).filter(([key, value]) => /^[a-z]{2,16}$/i.test(key) && typeof value === 'string' && /^[a-z0-9-]{1,32}$/i.test(value)).slice(0, 24));
+  if (look.shape && typeof look.shape === 'object') { const shape = Object.fromEntries(Object.entries(look.shape).filter(([key, value]) => /^[a-z]{2,16}$/i.test(key) && Number.isFinite(value) && Math.abs(value) <= 100).slice(0, 12)); if (Object.keys(shape).length) out.shape = shape; }
+  return Object.keys(out).length ? out : null;
+}
 
 // ---------- the content of a save ----------
 // The slot of a career: the same rule as the browser (slotForCareer in account-sync.js), so that a slot can only hold the career it is named after.

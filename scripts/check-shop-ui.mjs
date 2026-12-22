@@ -1,0 +1,78 @@
+// The shop in a real browser, with the real module and style sheet and a FAKE store (prices are samples, never shown to a player): new account, one pack owned, everything owned, offline, purchases closed, web page, restore.
+// It checks every width, both languages, the buttons allowed in each state, the pages of the packs and the pieces tried on. `--shots` writes the images in docs/qa/screenshots/monetizzazione.
+import assert from 'node:assert/strict';
+import { mkdir, readFile } from 'node:fs/promises';
+import { withBrowser, waitFor as ready } from './lib/browser.mjs';
+
+const SHOTS = process.argv.includes('--shots'), DIR = 'docs/qa/screenshots/monetizzazione';
+if (SHOTS) await mkdir(DIR, { recursive: true });
+const version = (await readFile('index.html', 'utf8')).match(/main\.js\?v=([^"']+)/)[1], pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+let checks = 0; const ok = (value, text) => { assert.ok(value, text); checks += 1; };
+await withBrowser(async ({ evaluate, viewport, goto, screenshot, errors }) => {
+  const shot = async (name, w) => { if (SHOTS) await screenshot(`${DIR}/${name}-${w}.png`); };
+  await viewport(1280, 900); await goto(); const waitFor = sel => ready(() => evaluate(sel)); await waitFor(`Boolean(document.querySelector('[data-menu="negozio"]'))`);
+  await evaluate(`(async () => {
+    const v = '?v=${version}';
+    const { createShop } = await import('./src/ui/shop-controller.js' + v), catalog = await import('./src/data/billing-catalog.js' + v);
+    const price = { politicando_funds_6000: '1,11 €', politicando_funds_15000: '2,22 €', politicando_funds_40000: '3,33 €', politicando_funds_100000: '4,44 €', politicando_archive_plus: '5,55 €', politicando_wardrobe_presidential: '6,66 €', politicando_accessories: '7,77 €', politicando_presidential_bundle: '2,49 €' };
+    const products = Object.fromEntries(Object.entries(price).map(([id, formattedPrice]) => [id, { id, formattedPrice }]));
+    products.politicando_adfree = { id: 'politicando_adfree', offers: catalog.AD_FREE.basePlans.map((p, i) => ({ basePlanId: p.id, offerToken: 'o' + i, formattedPrice: ['0,11 €', '2,49 €', '9,11 €', '15,11 €'][i] })) };
+    window.T = { calls: [], subs: [], state: null, products };
+    const service = {
+      snapshot: () => T.state, subscribe: fn => T.subs.push(fn), refresh: async () => {}, start: async () => {},
+      reason: id => { const s = T.state, p = catalog.getProduct(id), keys = catalog.entitlementsOfProduct(p); if (p.kind === 'permanent' && keys.length && keys.every(k => s.entitlements[k]?.active)) return 'owned'; if (!s.native) return 'web'; if (!s.loggedIn) return 'login'; if (!s.purchasesEnabled) return 'closed'; return s.products[id] ? 'available' : 'soon'; },
+      buy: (...a) => T.calls.push(['buy', ...a]), deliver: id => T.calls.push(['deliver', id]), restore: async () => { T.calls.push(['restore']); T.set({ message: { kind: 'ok', text: 'Acquisti ripristinati.' } }); }, manageSubscription: () => T.calls.push(['manage'])
+    };
+    T.set = patch => { T.state = { ...T.state, ...patch }; T.subs.forEach(fn => fn()); };
+    T.reset = patch => { T.calls.length = 0; T.state = { store: 'google', native: true, loggedIn: true, purchasesEnabled: true, products, entitlements: {}, credits: [], purchases: [], message: null, busy: null, ...patch }; T.subs.forEach(fn => fn()); };
+    T.reset(); T.shop = createShop({ service, careerLabel: () => 'Prova Rossi', openAccount: () => T.calls.push(['account']), openHub: tab => T.calls.push(['hub', tab]) });
+    T.shop.open('evidenza'); return true; })()`);
+  await waitFor(`Boolean(document.querySelector('.shop-sheet .shop-hero'))`); await pause(250);
+  const tab = async id => { await evaluate(`document.querySelector('[data-shop-tab="${id}"]').click()`); await pause(60); };
+  const text = () => evaluate(`document.querySelector('.shop-body').innerText`), count = sel => evaluate(`document.querySelectorAll(${JSON.stringify(sel)}).length`);
+  const TABS = ['evidenza', 'personalizzazione', 'adfree', 'fondi', 'archivio', 'modalita', 'acquisti'];
+  const flat = async where => { const wide = await evaluate(`(() => { const b = document.querySelector('.shop-body'), lim = b.getBoundingClientRect().right + 1; const bad = [...b.querySelectorAll('*')].filter(e => !e.closest('.shop-thumbs, svg, .shop-rail') && e.getBoundingClientRect().right > lim).map(e => e.className); return b.scrollWidth > b.clientWidth + 1 ? ['scroll', ...bad] : bad; })()`); ok(!wide.length, `${where}: niente fuori dai bordi (${wide.slice(0, 3)})`); };
+
+  // ---- new account: everything can be bought, prices of the store, one type for each product ----
+  ok(await count('.shop-stage .avatar-full') >= 1, 'Il personaggio è in vetrina.'); ok(/2,49 €/.test(await text()), 'Prezzo dello store.'); ok(await count('[data-shop-buy="politicando_presidential_bundle"]') === 1, 'Pacchetto acquistabile.');
+  await shot('dopo-negozio-evidenza', 1280);
+  for (const id of TABS.slice(1)) { await tab(id); await shot(`dopo-negozio-${id}`, 1280); ok(await count('.shop-tab.is-on') === 1, id); }
+  await tab('fondi'); ok(await count('[data-shop-buy]') === 4, 'Quattro importi.'); await evaluate(`document.querySelector('[data-shop-buy="politicando_funds_15000"]').click()`); ok((await evaluate(`T.calls[0].join()`)).startsWith('buy,politicando_funds_15000'), 'Il pulsante compra il prodotto giusto.');
+  await tab('adfree'); await evaluate(`document.querySelector('[data-shop-plan="monthly"] [data-shop-buy]').click()`); ok(await evaluate(`T.calls.at(-1).join()`) === 'buy,politicando_adfree,o1', 'Il piano mensile usa la sua offerta.');
+  await tab('modalita'); ok(await count('[data-shop-buy]') === 0, 'Le modalità non si vendono.'); ok(!/€/.test(await text()), 'Nessun prezzo inventato per le modalità.');
+  await tab('evidenza'); await evaluate(`document.querySelector('[data-shop-hub]').click()`); ok(await evaluate(`T.calls.at(-1).join()`) === 'hub,premi', 'Dai premi gratuiti si apre il deposito.'); await evaluate(`T.shop.open('evidenza')`);
+
+  // ---- the page of a pack: pieces tried on the character, back ----
+  for (const pack of ['wardrobe_presidential', 'accessories', 'bundle']) {
+    await tab('personalizzazione'); await evaluate(`document.querySelector('[data-shop-detail="${pack}"]').click()`); await pause(60); ok(await count('.shop-detail') === 1, `Dettaglio ${pack}`); await shot(`dopo-negozio-dettaglio-${pack === 'bundle' ? 'completo' : pack === 'accessories' ? 'accessori' : 'guardaroba'}`, 1280);
+    if (pack !== 'bundle') { const before = await evaluate(`document.querySelector('.shop-detail .shop-stage .avatar-full').dataset.avatar`); await evaluate(`[...document.querySelectorAll('.shop-thumb.is-locked:not(.is-on)')].at(-1).click()`); ok(before !== await evaluate(`document.querySelector('.shop-detail .shop-stage .avatar-full').dataset.avatar`), 'Il pezzo si vede indosso.'); }
+    await evaluate(`document.querySelector('.shop-back').click()`); ok(await count('.shop-looks') === 1, 'Si torna alla categoria.');
+  }
+  await evaluate(`T.shop.open('personalizzazione', { product: 'politicando_accessories' })`); ok(await count('.shop-detail') === 1 && await count('.is-target') === 1, 'Dal pezzo dell’editor si apre il suo pacchetto.');
+
+  // ---- one pack owned: the other is offered, the pair is not ----
+  await evaluate(`T.reset({ entitlements: { wardrobe_presidential: { active: true } } })`); await tab('personalizzazione');
+  ok(await count('[data-shop-buy="politicando_presidential_bundle"]') === 0, 'Chi ha già un pacchetto non ricompra la coppia.'); ok(await count('[data-shop-buy="politicando_accessories"]') === 1, 'L’altro pacchetto resta acquistabile.'); ok(await count('.shop-owned') === 1, 'Quello posseduto lo dice.'); await shot('dopo-negozio-parziale', 1280);
+  // ---- everything owned ----
+  await evaluate(`T.reset({ entitlements: { wardrobe_presidential: { active: true }, accessories: { active: true }, archive_plus: { active: true }, adfree: { active: true, expiresAt: Date.now() + 9e8 } }, purchases: [{ productId: 'politicando_funds_6000', kind: 'consumable', state: 'PURCHASED' }] })`);
+  await tab('personalizzazione'); ok(await count('[data-shop-buy]') === 0 && await count('.shop-owned') === 3, 'Tutto posseduto: niente da ricomprare.'); await tab('archivio'); ok(await count('[data-shop-buy]') === 0, 'Archivio posseduto.'); await tab('acquisti'); ok(await count('.shop-owned-list li') >= 4, 'L’elenco degli acquisti.'); await shot('dopo-negozio-acquisti-pieno', 1280);
+  await evaluate(`document.querySelector('[data-shop-restore]').click()`); await pause(60); ok(/ripristinati/.test(await text()), 'Il ripristino risponde.');
+  // ---- offline (no price from the store), closed, signed out, web ----
+  for (const [name, patch, why] of [['offline', { products: {} }, /non è ancora disponibile/], ['chiuso', { purchasesEnabled: false }, /non ancora attivi/], ['web', { native: false, products: {} }, /app per Android e iPhone|disponibili nell’app/]]) {
+    await evaluate(`T.reset(${JSON.stringify(patch)})`); for (const id of TABS) { await tab(id); ok(await count('[data-shop-buy]') === 0, `${name}: nessun acquisto in ${id}`); } await tab('fondi'); ok(why.test(await text()), `${name}: dice perché`); ok(await count('.shop-buy:disabled') === 4, `${name}: Non disponibile`);
+  }
+  await evaluate(`T.reset({ loggedIn: false })`); await tab('fondi'); ok(await count('.shop-grid [data-shop-login]') === 4, 'Senza account si accede prima.');
+  // a funds purchase waiting for its career
+  await evaluate(`T.reset({ credits: [{ ledgerId: 'L1', amount: 15000 }] })`); await tab('fondi'); await evaluate(`document.querySelector('[data-shop-deliver]').click()`); ok(await evaluate(`T.calls.at(-1).join()`) === 'deliver,L1', 'L’accredito parte dalla scheda.');
+
+  // ---- every width, both languages ----
+  await evaluate(`T.reset()`);
+  for (const w of [320, 360, 390, 430, 768, 1024, 1280, 1440]) {
+    await viewport(w, w < 700 ? 844 : 900); await pause(80);
+    for (const id of TABS) { await tab(id); await flat(`${w} ${id}`); if (w === 390) await shot(`dopo-negozio-${id}`, 390); }
+    const small = await evaluate(`[...document.querySelectorAll('.shop-tab, .shop-buy, .shop-close')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).length`); ok(small === 0, `${w}: bersagli da 44 px`);
+    for (const pack of ['wardrobe_presidential', 'bundle']) { await tab('personalizzazione'); await evaluate(`document.querySelector('[data-shop-detail="${pack}"]').click()`); await pause(40); await flat(`${w} ${pack}`); if (w === 390) await shot(`dopo-negozio-dettaglio-${pack === 'bundle' ? 'completo' : 'guardaroba'}`, 390); }
+  }
+  assert.deepEqual(errors.filter(e => !/favicon|manifest/i.test(String(e))), []); checks += 1;
+}, { language: 'it' });
+console.log(`Negozio nel browser (store simulato): ${checks} controlli superati.`);

@@ -67,10 +67,15 @@ let premiumGate = () => true;
 export const setPremiumGate = fn => { premiumGate = typeof fn === 'function' ? fn : () => true; };
 export const premiumAllowed = field => PREMIUM_ENTITLEMENT[field] ? Boolean(premiumGate(PREMIUM_ENTITLEMENT[field])) : true;
 // The free options of a trait (and `nessuno`) are always usable; the others need the entitlement of the pack.
+// An item of the Politicando Pass (`pass: 'season id'`): never sold in the shop, never opened by a pack; it takes its own permanent grant, kept by the server with the account (setGrantGate, asked item by item).
+let grantGate = () => false;
+export const setGrantGate = fn => { grantGate = typeof fn === 'function' ? fn : () => false; };
+export const itemOf = (field, id) => PREMIUM_OPTIONS[field]?.find(item => item.id === id) ?? null;
+export const isPassItem = (field, id) => Boolean(itemOf(field, id)?.pass);
 export const isFreeItem = (field, id) => id === 'nessuno' || Boolean(PREMIUM_OPTIONS[field]?.find(item => item.id === id)?.free);
-export const premiumItemAllowed = (field, id) => isFreeItem(field, id) || premiumAllowed(field);
+export const premiumItemAllowed = (field, id) => (isPassItem(field, id) ? Boolean(grantGate(field, id)) : isFreeItem(field, id) || premiumAllowed(field));
 // The paid options of a trait (what the shop sells).
-export const paidItems = field => PREMIUM_OPTIONS[field].filter(item => !isFreeItem(field, item.id));
+export const paidItems = field => PREMIUM_OPTIONS[field].filter(item => !item.pass && !isFreeItem(field, item.id));
 
 // What a new character starts with (the avatar is not derived from the gender: both are chosen on their own).
 export const DEFAULT_AVATAR = Object.freeze({ face: 'maschile', skin: 'chiara', hair: 'castano', hairstyle: 'corto', beard: 'nessuna', glasses: 'nessuno', jacket: 'blu', eyes: 'marroni', expression: 'serena', moustache: 'nessuno' });

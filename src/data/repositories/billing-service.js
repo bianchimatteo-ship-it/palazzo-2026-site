@@ -155,6 +155,9 @@ export function createBillingService({ plugin, api, entitlements, store, account
     try {
       let careerId = known ?? null;
       if (!careerId) {
+        // the Worker says to WHICH career first (two devices never credit the same purchase twice); a Worker without the route answers 404: the credit goes on as before
+        try { await api.billingReserve?.(ledgerId, career.id); }
+        catch (error) { if (error?.status !== 404) { say(error?.status === 409 ? 'warn' : 'error', error?.status === 409 ? error.message : 'Il servizio non ha risposto: i fondi restano nel tuo account. Riprova quando sei online.'); if (error?.status === 409) await loadOverview().catch(() => null); return { ok: false, reason: error?.status === 409 ? 'claimed' : 'offline' }; } }
         const applied = await store.claimPurchasedFunds(ledgerId, credit.amount);
         if (!applied.ok && !store.purchasedFundsApplied(ledgerId)) { say('warn', applied.reason === 'senza-carriera' ? MESSAGES.noCareer : MESSAGES.failed); return { ok: false, reason: applied.reason }; }
         careerId = applied.careerId ?? career.id;

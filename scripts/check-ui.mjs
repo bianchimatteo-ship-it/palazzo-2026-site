@@ -112,7 +112,7 @@ assert.equal(loadSettings().sceneMotion, 'reduced', 'Annullando non cambia nulla
 await click({ menuAction: 'reset-settings' });
 await click({ confirm: 'ok' });
 assert.equal(loadSettings().interfaceMotion, 'full', 'Ripristinando: interfaccia animata (nuovo predefinito).'); assert.equal(loadSettings().sceneMotion, 'full', 'Ripristinando: scene animate.');
-assert.ok((await click({ menu: 'carica' })).includes('Nessuna carriera attiva negli slot'));
+assert.ok((await click({ menu: 'carica' })).includes('Nessuna partita salvata su questo dispositivo'));
 // Account: sign in or sign up from the menu; the career is then kept online too.
 menuHtml = await click({ menu: 'account' });
 assert.ok(menuHtml.includes('data-account-form="login"') && menuHtml.includes('data-account-form="register"'), 'Dal menu si accede o si crea un account.');
@@ -435,7 +435,7 @@ assert.ok(page.includes('class="hq hqc"'), 'Dopo “Continua” si vede la Home.
 await goto('finanze');
 await click({ action: 'menu' });
 await click({ menu: 'carica' });
-await click({ menuAction: 'save-slot' });
+store.saveToSlot('Marta Neri · copia');   // «Salva una copia» opens a dialog (a real browser: check-save-ui.mjs)
 const slots = store.listSlots();
 assert.equal(slots.length, 1, 'Salvataggio nello slot');
 const savedWeek = store.getState().game.week.index;
@@ -465,7 +465,7 @@ await click({ menu: 'continua' });
 assert.ok(store.listSlots().some(slot => slot.player === 'Marta Neri'), 'La partita precedente resta in uno slot');
 const keptSlot = store.listSlots()[0];
 page = await click({ slotDelete: keptSlot.id });
-assert.ok(page.includes('Eliminare questo salvataggio?') && page.includes('tone-danger') && page.includes('Elimina salvataggio'), 'Eliminare un salvataggio chiede conferma.');
+assert.ok(page.includes('Eliminare la copia da questo dispositivo?') && page.includes('tone-danger') && page.includes('una eventuale copia online non viene toccata'), 'Eliminare un salvataggio chiede conferma e dice da dove.');
 await click({ confirm: 'cancel' });
 assert.ok(store.listSlots().some(slot => slot.id === keptSlot.id), 'Annullando il salvataggio resta.');
 const roles = playerRoles(store.getState());

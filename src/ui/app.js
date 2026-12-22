@@ -73,6 +73,7 @@ import { resolveAppodeal, APPODEAL_MODE, APPODEAL_BANNER_PAGES, APPODEAL_BANNER,
 import { AD_REWARD, setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261222-1';
 import { createAdsManager, interruptible } from '../data/repositories/ads-manager.js?v=20261222-1';
 import { entitlements } from '../core/entitlements.js?v=20261222-1';
+import { modeAccess } from '../data/mode-access.js?v=20261222-1';
 import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261222-1';
 import { createBillingService } from '../data/repositories/billing-service.js?v=20261222-1';
 import { playUiMotion } from './motion-kit.js?v=20261222-1';
@@ -86,7 +87,7 @@ const regimeRoleTitle = state => { const role = state.regime && !state.regime.en
 import { labAccess, refreshLabAccess, onLabAccess } from '../core/lab-access.js?v=20261222-1';
 import { labItems, labPutItem, labGetItem, labDeleteItem } from '../data/repositories/account-sync.js?v=20261222-1';
 import { setPremiumGate } from '../core/avatar.js?v=20261222-1';
-import { setSlotBonus, setArchiveScheduler, flushArchives } from '../core/storage.js?v=20261222-1';
+import { setSlotBonus, setArchiveScheduler, flushArchives, slotLimit } from '../core/storage.js?v=20261222-1';
 import { PROFESSIONS, chosenPlace, loadView, pollScenarioOf, removePartyCriterion, renderCareerWizard, togglePartyOrientation, wizardLogoPreview } from './lazy-views.js?v=20261222-1';
 const chartTipsApi = () => import('./chart-tips.js?v=20261222-1');
 let chartTips = null;
@@ -342,19 +343,20 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // Unreachable at the first opening: the player is not kept on the account screen, the local start is offered.
     render(store.getState(), store.getLastSaved());
   };
-  const careerMeta = () => { const meta = store.currentMeta(); return { player: meta.player, role: meta.role, party: meta.party, week: meta.week, gameDate: meta.gameDate, status: meta.status, difficulty: store.getState().career?.difficulty ?? 'normale', gameMode: store.getState().career?.gameMode ?? 'realistica' }; };
+  const careerMeta = () => { const meta = store.currentMeta(); return { player: meta.player, role: meta.role, party: meta.party, partyId: meta.partyId, territory: meta.territory, avatar: meta.avatar, title: meta.title, note: meta.note, week: meta.week, gameDate: meta.gameDate, status: meta.status, difficulty: store.getState().career?.difficulty ?? 'normale', gameMode: store.getState().career?.gameMode ?? 'realistica' }; };
   // The meta of a saved copy that is not the one being played (the queue works on what is saved in this browser, whichever career it is).
   const metaOfSnapshot = snapshot => {
     if (snapshot?.career?.id && snapshot.career.id === store.getState().career?.id) return careerMeta();
     const player = snapshot?.dataset?.politicians?.find?.(item => item.id === snapshot?.career?.playerId);
-    return { player: player?.displayName ?? 'Carriera', role: null, party: snapshot?.game?.party?.label ?? null, week: snapshot?.game?.week?.index ?? null, gameDate: snapshot?.clock?.currentDate ?? null, status: snapshot?.game?.status ?? null, difficulty: snapshot?.career?.difficulty ?? 'normale', gameMode: snapshot?.career?.gameMode ?? 'realistica' };
+    return { player: player?.displayName ?? 'Carriera', role: null, party: snapshot?.game?.party?.label ?? null, partyId: snapshot?.game?.party?.partyId ?? null, territory: player?.municipality ?? player?.region ?? null, avatar: player?.avatar ?? null, title: snapshot?.saveMeta?.label?.name ?? null, note: snapshot?.saveMeta?.label?.note ?? null, week: snapshot?.game?.week?.index ?? null, gameDate: snapshot?.clock?.currentDate ?? null, status: snapshot?.game?.status ?? null, difficulty: snapshot?.career?.difficulty ?? 'normale', gameMode: snapshot?.career?.gameMode ?? 'realistica' };
   };
+  const cloudName = (snapshot, meta = metaOfSnapshot(snapshot)) => snapshot?.saveMeta?.label?.name ?? `${meta.player} · ${snapshot?.career?.name?.split(' — ')[1] ?? 'carriera'}`;
   // The sync of the online saves: a queue written down in the browser (see sync-queue.js), not a timer. A change of its state redraws the account screen.
   const syncEngine = createSyncEngine({
     store: globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {} }, account: accountApi,
     getSnapshot: careerId => localStorageApi.bestForCareer(careerId),
-    metaOf: metaOfSnapshot, nameOf: snapshot => { const meta = metaOfSnapshot(snapshot); return `${meta.player} · ${snapshot.career?.name?.split(' — ')[1] ?? 'carriera'}`; },
-    onChange: () => { refreshSyncView(); if (menu.open && menu.view === 'account') render(store.getState(), store.getLastSaved()); }
+    metaOf: metaOfSnapshot, nameOf: snapshot => cloudName(snapshot),
+    onChange: () => { refreshSyncView(); if (menu.open && ['account', 'carica'].includes(menu.view)) render(store.getState(), store.getLastSaved()); }
   });
   // Careers the player chose to keep on this device only (asked once, not again).
   const DECLINED_KEY = 'politicando.sync.declined.v1';
@@ -392,9 +394,26 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (current.state === 'synced') return { kind: 'synced', label: `Salvata qui e online${when}`, detail: `Revisione online ${current.revision}.` };
     return { kind: 'unlinked', label: 'Solo su questo dispositivo', detail: isDeclined(careerId) ? 'Hai scelto di tenerla soltanto qui.' : 'Non è collegata al tuo account: portala online quando vuoi.' };
   };
+  const progressHere = careerId => { try { const state = careerId === careerIdNow() ? store.getState() : localStorageApi.bestForCareer(careerId); return state ? accountApi.progressOf(state) : null; } catch { return null; } };
+  // How a copy of this device stands against the online one of the same career (the cards of «Carica partita»): only what is known, never a synchronisation that the server has not confirmed.
+  const cloudStateOf = slot => {
+    if (!slot.careerId || !accountApi.ownerOf(slot.careerId)) return 'local';
+    if (!account.user || account.cloudDown || !account.cloudAt) return 'offline';
+    const save = account.saves.find(item => item.slot === slotForCareer(slot.careerId)); if (!save) return 'local';
+    const turn = accountApi.compareProgress([slot.gameDate, slot.week], [save.progress?.[0] ?? save.meta?.gameDate, save.progress?.[1] ?? save.meta?.week]);
+    return turn > 0 ? 'ahead' : turn < 0 ? 'behind' : 'same';
+  };
+  const cloudRows = () => account.user ? [...account.saves].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).map(save => {
+    const id = save.careerId ?? null, link = accountApi.linkBySlot(save.slot), conflict = account.conflicts.find(item => item.slot === save.slot), op = link ? syncEngine.status(link.careerId).state : id ? syncEngine.status(id).state : null;
+    return { ...save, newer: conflict?.newer ?? null, state: conflict ? 'conflict' : ['pending', 'retry', 'paused'].includes(op) ? 'pending' : op === 'error' ? 'error' : !link ? 'online-only' : link.revision < save.revision ? 'newer' : 'synced' };
+  }) : [];
   const refreshSyncView = () => {
     const mine = account.user ? syncEngine.operations().filter(op => op.status === 'conflict') : [];
-    account.conflicts = mine.map(op => ({ careerId: op.careerId, slot: op.slot, kind: op.kind, remote: op.remote }));
+    const label = op => { const save = account.saves.find(item => item.slot === op.slot); return save?.name ?? null; };
+    // which of the two is ahead in the game, when both say it (never a guess): the copy of this device was measured when the save was written
+    const ahead = op => { const local = progressHere(op.careerId), far = op.remote?.progress; if (!local || !Array.isArray(far)) return null; const turn = accountApi.compareProgress(local, far); return turn > 0 ? 'local' : turn < 0 ? 'remote' : null; };
+    account.conflicts = mine.map(op => ({ careerId: op.careerId, slot: op.slot, kind: op.kind, remote: op.remote ? { ...op.remote, week: op.remote.progress?.[1] ?? null } : null, name: label(op), newer: ahead(op) }));
+    account.queue = account.user ? syncEngine.operations() : [];
     account.conflict = account.conflicts.find(item => item.careerId === careerIdNow()) ?? account.conflicts[0] ?? null;
   };
   Object.defineProperty(account, 'sync', { enumerable: true, get: () => syncViewOf() });
@@ -403,8 +422,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const refreshCloud = async ({ info = false } = {}) => {
     if (!enginesReady()) await loadEngines().catch(() => {});
     if (!account.user) return;
-    try { account.saves = await listCloudSaves(); if (!linkError || account.error !== linkError) account.error = ''; if (info) account.info = await accountApi.accountInfo().catch(() => account.info); }
-    catch (error) { if (error.status !== 401) account.error = error.message; account.user = currentAccount(); }
+    try { account.saves = await listCloudSaves(); account.cloudAt = new Date().toISOString(); account.cloudDown = null; if (!linkError || account.error !== linkError) account.error = ''; if (info) account.info = await accountApi.accountInfo().catch(() => account.info); }
+    catch (error) { if (error.status !== 401) { account.error = error.message; account.cloudDown = error.message; } account.user = currentAccount(); }
     refreshSyncView();
   };
   // The player asks to put the running career online: an explicit association with this account (never done on its own for a career that is not linked to it). A career linked to
@@ -454,7 +473,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const wasSignedIn = account.user?.username ?? null;
     syncEngine.stop();
     refreshLogoScope();
-    account.user = currentAccount(); account.saves = []; account.conflict = null; account.conflicts = []; account.info = null; account.history = null; account.currentSlot = null;
+    account.user = currentAccount(); account.saves = []; account.cloudAt = null; account.cloudDown = null; account.queue = []; account.conflict = null; account.conflicts = []; account.info = null; account.history = null; account.currentSlot = null;
     if (gateOf()) { menu.open = true; if (menu.view !== 'account') menu.view = 'home'; }
     if (reason === 'session-expired') {
       account.error = 'La sessione è scaduta: accedi di nuovo. Le carriere restano salvate e compaiono di nuovo dopo l’accesso con lo stesso account.'; menu.open = true; menu.view = 'account';
@@ -481,7 +500,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     newsPopup = null; reportOpen = false; menu.open = true; menu.view = 'account'; account.mode = 'login';
     const outcome = await logout();
     syncEngine.stop();
-    account.user = null; account.saves = []; account.conflict = null; account.conflicts = []; account.info = null; account.history = null; account.currentSlot = null; account.busy = false;
+    account.user = null; account.saves = []; account.cloudAt = null; account.cloudDown = null; account.queue = []; account.conflict = null; account.conflicts = []; account.info = null; account.history = null; account.currentSlot = null; account.busy = false;
     refreshLogoScope();
     account.message = outcome.server === false ? 'Sei uscito. La sessione sul server verrà chiusa appena possibile. Le carriere non compaiono più finché non accedi di nuovo: restano salvate e non vengono toccate.' : 'Sei uscito. Le carriere non compaiono più finché non accedi di nuovo: restano salvate nel browser e online e non vengono toccate.';
     render(store.getState(), store.getLastSaved());
@@ -509,7 +528,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (!snapshot) { account.error = 'Non c’è una copia salvata di questa carriera in questo browser.'; return; }
     try {
       const meta = metaOfSnapshot(snapshot);
-      await accountApi.restoreSave(item.slot, snapshot, { expectedRevision: item.remote?.revision ?? 0, name: `${meta.player} · ${snapshot.career?.name?.split(' — ')[1] ?? 'carriera'}`, meta });
+      await accountApi.restoreSave(item.slot, snapshot, { expectedRevision: item.remote?.revision ?? 0, name: cloudName(snapshot, meta), meta });
       syncEngine.resolve(item.careerId); setDeclined(item.careerId, false);
       account.message = 'Versione online sostituita con quella di questo browser. La precedente è tra le versioni precedenti.'; account.error = '';
       await refreshCloud();
@@ -716,7 +735,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     return {
       hallIdentity, loading: dataLoading(), logos: logoCatalogView(),
       ...(store.hasCareer() && store.getState().regime && !store.getState().regime.ended ? { guideForm: stateFormOf(store.getState()), modeGuide: modeGuideOf(stateFormOf(store.getState()), regimeRoleOf(store.getState().career)) } : {}),
-      hasCareer: store.hasCareer(), meta: store.currentMeta(), identity: store.hasCareer() ? careerIdentity(store.getState()) : null, identityOf: metaIdentity, hall: store.hallOfFame(id => !careerBlocked(id)), slots: store.listSlots().filter(slot => !careerBlocked(slot.careerId)).map(slot => menu.view === 'carica' ? { ...slot, info: store.slotInfo(slot.id) } : slot), versions: menu.view === 'carica' ? store.localVersions().filter(item => !careerBlocked(item.careerId)) : [], protectedCount: store.listSlots().filter(slot => careerBlocked(slot.careerId)).length + (menu.view === 'carica' ? store.localVersions().filter(item => careerBlocked(item.careerId)).length : 0), saving: store.saveStatus(), lastSaved: store.getLastSaved(), unsaved: store.hasUnsavedChanges(), settings, error: menu.error, account, gate: gateOf(),
+      hasCareer: store.hasCareer(), meta: store.currentMeta(), slotCloud: cloudStateOf, cloudSaves: menu.view === 'carica' ? cloudRows() : [], identity: store.hasCareer() ? careerIdentity(store.getState()) : null, identityOf: metaIdentity, hall: store.hallOfFame(id => !careerBlocked(id)), slots: store.listSlots().filter(slot => !careerBlocked(slot.careerId)).map(slot => menu.view === 'carica' ? { ...slot, info: store.slotInfo(slot.id) } : slot), versions: menu.view === 'carica' ? store.localVersions().filter(item => !careerBlocked(item.careerId)) : [], protectedCount: store.listSlots().filter(slot => careerBlocked(slot.careerId)).length + (menu.view === 'carica' ? store.localVersions().filter(item => careerBlocked(item.careerId)).length : 0), saving: store.saveStatus(), lastSaved: store.getLastSaved(), unsaved: store.hasUnsavedChanges(), settings, error: menu.error, account, gate: gateOf(),
       stats: [[realDatabase.manifest?.politiciansInOffice ?? collections.politicians ?? 0, 'parlamentari in carica'], [collections.laws ?? 0, 'atti della XIX legislatura'], [collections.twoPerThousand ?? 0, 'partiti reali nel 2×1000'], [collections.parliamentaryGroups ?? 0, 'gruppi parlamentari']]
     };
   };
@@ -1539,7 +1558,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // A second tap on the same consequential button within a moment is the same tap twice (a nervous thumb, a double click): it is dropped, so a week is never closed twice nor a campaign started twice. Registered first (capture),
   // before the handlers below see the click. Only the actions that change the career are covered, the steppers and the tabs keep taking every tap.
   // Actions with economic or political effects (Fase 2.8): a double tap runs them once. They are drawn again after the first tap, so the second tap is recognised by what it does (its data-* attributes), not by the element.
-  const EFFECT_TAP = '[data-world-term],[data-counter-answer],[data-primaries-action],[data-national-coalition],[data-world-register],[data-world-withdraw],[data-life-merge],[data-life-dissolve],[data-life-request],[data-membership-apply],[data-membership-campaign],[data-menu-action="save-slot"],[data-action="save"]';
+  const EFFECT_TAP = '[data-world-term],[data-counter-answer],[data-primaries-action],[data-national-coalition],[data-world-register],[data-world-withdraw],[data-life-merge],[data-life-dissolve],[data-life-request],[data-membership-apply],[data-membership-campaign]';   // («Salva» opens a dialog, which guards its own confirmation)
   const SINGLE_TAP = `[data-action="advance"],[data-action="campaign-start"],[data-action="advance-to-date"],[data-confirm="ok"],[data-report-close],[data-review-open],${EFFECT_TAP}`;
   const tapKey = el => el.matches('[data-action="advance"]') ? 'advance' : el.matches(EFFECT_TAP) ? el.getAttributeNames().filter(name => name.startsWith('data-')).map(name => `${name}=${el.getAttribute(name)}`).join('&') : el;
   let lastTap = { el: null, at: 0 };
@@ -1624,17 +1643,18 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         // A new career needs an account (when the account service is reachable): the account comes first.
         // Unreachable service: the welcome says so and offers “Inizia senza account” (and “Riprova”) at once.
         else if (data.menu === 'nuova' && account.status !== 'none' && !account.user && !menu.localStart) { menu.view = 'benvenuto'; menu.needAccount = true; menu.reveal = true; playSound('click'); }
-        else if (data.menu === 'negozio') { playSound('click'); shop.open('adfree'); return; }
+        else if (data.menu === 'profilo') { playSound('click'); hub.open(); return; }
+        else if (data.menu === 'negozio') { playSound('click'); shop.open('evidenza'); return; }
         else if (data.menu === 'nuova') { playSound('confirm'); await openNewGame(); return; }
         else if (data.menu === 'account' && data.accountMode) { menu.view = 'account'; account.mode = data.accountMode; account.error = ''; account.message = ''; menu.reveal = true; playSound('click'); }
-        else if (data.menu) { menu.view = menu.view === data.menu ? 'home' : data.menu; playSound('click'); if (menu.view === 'multiplayer') { import('./multiplayer-page.js?v=20261222-1'); } if (menu.view === 'loghi') { await openLogoCatalog(); return; } if (menu.view === 'account' && account.user && !account.info) await refreshCloud({ info: true }); }
+        else if (data.menu) { menu.view = menu.view === data.menu ? 'home' : data.menu; playSound('click'); if (menu.view === 'multiplayer') { import('./multiplayer-page.js?v=20261222-1'); } if (menu.view === 'loghi') { await openLogoCatalog(); return; } if (menu.view === 'carica' && account.user) { refreshCloud().then(() => { if (menu.open && menu.view === 'carica') render(store.getState(), store.getLastSaved()); }); } if (menu.view === 'account' && account.user && !account.info) await refreshCloud({ info: true }); }
         else if (data.menuAction === 'start-local') { menu.localStart = true; markOnboarding({ localStart: true }); playSound('confirm'); await openNewGame(); return; }
         else if (data.menuAction === 'gate-login') { menu.view = 'account'; account.mode = 'login'; account.error = ''; account.message = ''; menu.reveal = true; playSound('click'); }
         else if (data.menuAction === 'gate-local') {
           const id = careerIdNow();
           if (id && gateOf()) confirmThen({ title: 'Continuare solo in questo browser?', body: `Questa carriera è collegata all’account «${accountApi.ownerOf(id)}». Continuando qui non verrà né caricata online né sincronizzata con nessun account; il collegamento e le copie online non vengono toccati.`, details: ['Potrai riportarla online in qualsiasi momento da «Salva ora online», con l’account a cui appartiene.', 'Nessun salvataggio viene eliminato.'], confirmLabel: 'Usa localmente' }, async () => { accountApi.useLocally(id); menu.open = false; playSound('confirm'); await enterHome(); });
         }
-        else if (data.menuAction === 'save-slot') { assertAvailable(careerIdNow()); store.saveToSlot(); playSound('success'); }
+        else if (data.menuAction === 'save-slot') { assertAvailable(careerIdNow()); openSaveDialog('new'); return; }
         else if (data.menuAction === 'ads-privacy') { adMob.showPrivacyOptions().catch(() => {}); }
         else if (data.menuAction === 'export') { assertAvailable(careerIdNow()); download(store.exportSave(), `politicando-partita-${new Date().toISOString().slice(0, 10)}.json`); }
         else if (data.menuAction === 'export-archive') {
@@ -1666,7 +1686,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           confirmThen({ title: 'Ripristinare questa copia?', body: version ? `Torna la copia di ${version.player}, settimana ${version.week} (${formatDate(version.gameDate)}).` : 'Torna questa copia di sicurezza.', details: [...(version?.older ? ['Esiste una versione più avanzata di questa carriera: la copia torna come carriera separata, con una nuova identità. Quella più avanzata non viene toccata.'] : []), ...(store.hasCareer() ? ['La partita in corso viene prima messa in uno slot automatico: se non si riesce a conservarla, nulla viene sostituito.'] : [])], confirmLabel: version?.older ? 'Ripristina come nuova carriera' : 'Ripristina' }, async () => { await store.preserveCurrent(); store.restoreLocalVersion(data.versionRestore); menu.open = false; playSound('success'); await enterHome(); });
           return;
         }
-        else if (data.slotDelete) { const slot = store.listSlots().find(item => item.id === data.slotDelete); assertAvailable(slot?.careerId); confirmThen({ title: 'Eliminare questo salvataggio?', body: `«${slot?.name ?? 'Salvataggio'}» verrà eliminato da questo browser. L’operazione non si può annullare.`, confirmLabel: 'Elimina salvataggio', tone: 'danger' }, () => store.deleteSlot(data.slotDelete)); return; }
+        else if (data.slotDelete) { const slot = store.listSlots().find(item => item.id === data.slotDelete); assertAvailable(slot?.careerId); confirmThen({ title: 'Eliminare la copia da questo dispositivo?', body: `«${slot?.name ?? 'Salvataggio'}» verrà eliminata solo da questo dispositivo: una eventuale copia online non viene toccata. L’operazione non si può annullare.`, confirmLabel: 'Elimina dal dispositivo', tone: 'danger' }, () => store.deleteSlot(data.slotDelete)); return; }
         else if (data.settingKey === 'language') { await setLanguage(data.settingValue); settings = loadSettings(settingsScope()); applySettings(); playSound('click'); }
         else if (data.settingKey) { settings = saveSetting(data.settingKey, data.settingValue, settingsScope()); if (data.settingKey === 'newsPopup') { if (data.settingValue === 'off') newsPopup = null; else newsPopupHoldWeek = store.getState().game?.week?.index ?? null; } applySettings(); playSound('click'); }
         else if ('reportClose' in data) {
@@ -1686,7 +1706,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           account.busy = false;
         }
         else if (data.cloudLoad) {
-          const load = async () => { const remote = await downloadSave(data.cloudLoad, { commit: false }); await store.preserveCurrent(); adoptCloud(data.cloudLoad, remote, 'Carriera recuperata dal tuo account'); account.currentSlot = data.cloudLoad; menu.open = false; playSound('success'); await enterHome(); };
+          // the player chose the online one: a conflict of that career has nothing left to decide (the copy of this device is kept among the automatic ones)
+          const load = async () => { const remote = await downloadSave(data.cloudLoad, { commit: false }); await store.preserveCurrent(); const loaded = adoptCloud(data.cloudLoad, remote, 'Carriera recuperata dal tuo account'); if (accountApi.compareProgress(accountApi.progressOf(loaded), accountApi.progressOf(remote.state)) === 0) { syncEngine.resolve(loaded.career.id); refreshSyncView(); } account.currentSlot = data.cloudLoad; menu.open = false; playSound('success'); await enterHome(); };
           if (store.hasCareer() && store.hasUnsavedChanges()) { confirmThen({ title: 'Caricare la carriera online?', body: 'La partita in corso ha modifiche non salvate: verrà salvata in uno slot prima di caricare la carriera dal tuo account.', confirmLabel: 'Carica' }, load); return; }
           await load();
         }
@@ -2902,7 +2923,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (wizard && event.target.closest('[data-wizard-dossier]')) { root.querySelector('[data-dossier]')?.scrollIntoView?.({ behavior: settings.interfaceMotion === 'full' ? 'smooth' : 'auto', block: 'start' }); return; }
     const roleChoice = event.target.closest('[data-wizard-role]')?.dataset.wizardRole;
     if (wizard && roleChoice) { syncWizardDraft(); wizard.regimeRole = roleChoice; keepWizardScroll(); return; }
-    if (wizard && event.target.closest('[data-wizard-begin]') && wizard.pick) { const fields = careerFieldsOf(wizard.pick); wizard.gameMode = fields.gameMode; wizard.modeFamily = fields.modeFamily; wizard.scenario = fields.scenario; wizard.regimeRole = fields.scenario ? (rolesOfScenario(fields.scenario).some(item => item.id === wizard.regimeRole) ? wizard.regimeRole : defaultRegimeRole(fields.scenario)) : null; wizard.family = fields.modeFamily; wizard.step = 1; render(store.getState(), store.getLastSaved()); return; }
+    if (wizard && event.target.closest('[data-wizard-begin]') && wizard.pick) { const fields = careerFieldsOf(wizard.pick); const access = modeAccess(fields.scenario, { entitlements: { mode_monarchia: entitlements.has('mode_monarchia'), mode_crisi: entitlements.has('mode_crisi') } }); if (!access.ok) { shop.open('modalita'); return; } wizard.gameMode = fields.gameMode; wizard.modeFamily = fields.modeFamily; wizard.scenario = fields.scenario; wizard.regimeRole = fields.scenario ? (rolesOfScenario(fields.scenario).some(item => item.id === wizard.regimeRole) ? wizard.regimeRole : defaultRegimeRole(fields.scenario)) : null; wizard.family = fields.modeFamily; wizard.step = 1; render(store.getState(), store.getLastSaved()); return; }
     const wizardAction = event.target.closest('[data-wizard-action]')?.dataset.wizardAction;
     const goto = Number(event.target.closest('[data-wizard-goto]')?.dataset.wizardGoto || 0);
     if (wizard && (wizardAction || goto)) {
@@ -2978,6 +2999,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         const body = root.querySelector?.('.wizard-body'); if (body) body.scrollTop = top;
         return;
       }
+      const hubOpen = event.target.closest('[data-hub-open]'); if (hubOpen) { event.preventDefault(); playSound('click'); const seen = hubOpen.closest('[data-reward-notice]')?.dataset.rewardNotice; if (seen) { rewardsApi?.dismissNotice(seen); render(store.getState(), store.getLastSaved()); } hub.open(hubOpen.dataset.hubOpen || null); return; }
       const shopOpen = event.target.closest('[data-shop-open]');
       if (shopOpen) { syncWizardDraft(); shop.open(shopOpen.dataset.shopOpen, { product: shopOpen.dataset.shopProduct ?? null }); return; }
       const avatarChoice = event.target.closest('[data-avatar-field]');
@@ -3168,11 +3190,11 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     else if (action === 'advance-to-date') {
       confirmAdvanceTo(views.filters.advanceDate || root.querySelector('[data-view-filter-select="advanceDate"]')?.value || '');
     }
-    else if (action === 'shop') shop.open('adfree');
+    else if (action === 'shop') shop.open('evidenza');
     else if (action === 'menu') { menu.open = true; menu.view = 'home'; render(store.getState(), store.getLastSaved()); }
     else if (action === 'hall') { menu.open = true; menu.view = 'hall'; render(store.getState(), store.getLastSaved()); }
     else if (action === 'account') { menu.open = true; menu.view = 'account'; await refreshCloud({ info: true }); render(store.getState(), store.getLastSaved()); }
-    else if (action === 'save') { renderHold++; try { store.save(); } finally { renderHold--; } tutorialProof.saved = true; render(store.getState(), store.getLastSaved()); }   // one redraw: store.save() emits, and the drawn screen is the one below
+    else if (action === 'save') { openSaveDialog(); return; }   // name, note and where (ui/save-dialog.js); the automatic saves never pass from here
     else if (action === 'export-save') { if (store.hasCareer()) download(store.exportSave(), `politicando-partita-${new Date().toISOString().slice(0, 10)}.json`); }
     else if (action === 'campaign-start') {
       try {
@@ -3256,7 +3278,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         account.busy = 'delete'; render(store.getState(), store.getLastSaved());
         try {
           const result = await deleteAccount(data.password, data.confirm);
-          syncEngine.forget(result?.username ?? account.user?.username); account.user = null; account.saves = []; account.conflict = null; account.conflicts = []; account.currentSlot = null;
+          syncEngine.forget(result?.username ?? account.user?.username); account.user = null; account.saves = []; account.cloudAt = null; account.cloudDown = null; account.queue = []; account.conflict = null; account.conflicts = []; account.currentSlot = null;
           account.message = `Account eliminato: online non resta nulla (${result.deleted?.saves ?? 0} salvataggi e ${result.deleted?.sessions ?? 0} sessioni rimossi). Le partite salvate in questo browser restano sul dispositivo.`;
         } catch (error) { account.error = error.message; if (['offline', 'timeout'].includes(error.code) || error.status >= 500) setAccountStatus('unreachable'); }
         account.busy = false;
@@ -3307,7 +3329,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           // Signing in on a device that does not have the online careers: they are shown at once (never silently skipped), to load them with «Carica» or to start a new one.
           const onlineCount = mode === 'login' ? (account.saves?.length ?? 0) : 0;
           const missingHere = onlineCount && (account.saves ?? []).some(save => !save.careerId || !accountApi.linkRecord(save.careerId));
-          if (missingHere) { menu.firstRun = false; menu.open = true; menu.view = 'account'; menu.error = ''; account.message = `Hai ${onlineCount === 1 ? '1 carriera online' : `${onlineCount} carriere online`}: premi «Carica» per continuarla su questo dispositivo. La partita in corso, se c’è, viene salvata prima e non viene persa.`; }
+          if (missingHere) { menu.firstRun = false; menu.open = true; menu.view = 'carica'; menu.error = ''; account.message = `Hai ${onlineCount === 1 ? '1 carriera online' : `${onlineCount} carriere online`}: premi «Carica» per continuarla su questo dispositivo. La partita in corso, se c’è, viene salvata prima e non viene persa.`; }
           else           if (menu.firstRun) { menu.firstRun = false; menu.view = 'home'; menu.error = ''; account.message = ''; }
           else if (mode === 'register' && onboarding().tour !== 'done') { menu.view = 'tour'; menu.tourStep = 0; menu.reveal = true; }
           else if (wanted) { await openNewGame(); return; }
@@ -4205,11 +4227,29 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   });
   const shopCareerLabel = () => { const st = store.getState(); if (!st.game || !st.career?.id) return null; const me = st.dataset?.politicians?.find(item => item.id === st.career.playerId); return me?.name ?? 'questa carriera'; };
   // The shop overlay is a module of its own: fetched the first time it is opened (the facade keeps the calls of the game as they were).
-  const shopOptions = { onToggle: () => syncBanner?.(), service: billing, careerLabel: shopCareerLabel, openAccount: () => { menu.open = true; menu.view = 'account'; account.mode = 'login'; render(store.getState(), store.getLastSaved()); } };
+  const shopOptions = { openHub: tab => hub.open(tab), onToggle: () => syncBanner?.(), service: billing, careerLabel: shopCareerLabel, openAccount: () => { menu.open = true; menu.view = 'account'; account.mode = 'login'; render(store.getState(), store.getLastSaved()); } };
+  // «Salva»: the dialog with the name, the note and the place of the save. The save itself, the state of the online copy and the errors are the real ones of the store and of the sync queue.
+  const saveNow = work => { renderHold++; try { return work(); } finally { renderHold--; } };
+  const loadSaveDialog = lazyModule(() => import('./save-dialog.js?v=20261222-1'));
+  let saveDialog = null;
+  const openSaveDialog = (target = 'current') => loadSaveDialog().then(m => {
+    saveDialog ??= m.createSaveDialog({
+      snapshot: () => { const slots = store.listSlots(), id = careerIdNow(), meta = store.currentMeta(); return { meta, avatar: meta.avatar, lastSaved: store.getLastSaved(), username: account.user?.username ?? null, linked: Boolean(account.user && id && accountApi.linkOf(id)), slots: slots.filter(slot => !slot.autoPreserve), mine: slots.filter(slot => !slot.autoPreserve && slot.careerId === id), used: slots.filter(slot => !slot.autoPreserve).length, limit: slotLimit() }; },
+      labelNow: label => store.labelSave(label),
+      saveCurrent: async () => { const outcome = saveNow(() => store.save()); if (outcome.ok) tutorialProof.saved = true; await store.whenSaved(); const status = store.saveStatus(); return { ok: status.ok && !status.dirty && !status.pending, error: status.error ?? (status.pending ? 'Il browser non ha ancora confermato la scrittura: non chiudere la pagina e riprova tra poco.' : null) }; },
+      saveCopy: async ({ name, note, id }) => { const slot = saveNow(() => store.saveToSlot(name, id, { note, named: true, autoPreserve: false })); tutorialProof.saved = true; const kept = await store.slotConfirmed(slot); return { ok: kept, error: kept ? null : 'Il browser non ha confermato la scrittura della copia.' }; },
+      pushOnline: () => syncCareer({ silent: true }), online: () => syncViewOf(), onClose: () => render(store.getState(), store.getLastSaved()), sound: name => playSound(name)
+    });
+    saveDialog.open(target);
+  }).catch(error => { menu.error = error.message; render(store.getState(), store.getLastSaved()); });
   let shopReal = null;
   const loadShop = lazyModule(() => import('./shop-controller.js?v=20261222-1'));
   const shopOf = async () => (shopReal ??= (await loadShop()).createShop(shopOptions));
   const shop = { open: (...args) => shopOf().then(real => real.open(...args)), close: () => shopReal?.close(), isOpen: () => Boolean(shopReal?.isOpen()), returnAfterLogin: () => { if (shopReal) return shopReal.returnAfterLogin(); try { if (globalThis.sessionStorage?.getItem('politicando.shop.return')) { shopOf().then(real => real.returnAfterLogin()).catch(() => {}); return true; } } catch { /* none */ } return false; } };
+  // The account hub (Reward Center, achievements, profile, Pass): an overlay of its own like the shop, fetched the first time it is opened.
+  let hubReal = null;
+  const loadHub = lazyModule(() => import('./hub-controller.js?v=20261222-1'));
+  const hub = { open: tab => loadHub().then(m => (hubReal ??= m.createHub({ rewards: () => rewardsApi, api: accountApi.accountCall, store, username: () => account.user?.username ?? null, onToggle: () => syncBanner?.(), openShop: tab => shop.open(tab ?? 'evidenza'), openAccount: shopOptions.openAccount, linkCareer: async () => { const owner = accountApi.ownerOf(careerIdNow()); if (owner && owner !== account.user?.username) { hubReal.close(); shopOptions.openAccount(); return; } store.save(); await syncCareer({ silent: false, explicit: true }); } })).open(tab)), isOpen: () => Boolean(hubReal?.isOpen()), sync: () => hubReal?.sync() };
   billing.start().catch(() => {});
   // The player of the ceremonies of the regimes (and, on the private TEST site only, the Director Mode studio).
   // The ceremonies and the studio live in their own modules, fetched the first time one is opened (a scene is never part of the first screen). The facade keeps the same calls: `open` waits for the module,
@@ -4251,6 +4291,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const rewards = createRewardsService({ store, ads: { config: () => adMob.ids, provider: adMob.rewardedProvider, native: adMob.native }, depositApi: accountApi.accountCall, beforeClaim: () => syncEngine.flush({ manual: true }).catch(() => null), claimAd: (id, careerId, device, reward, extra) => accountApi.claimAdRewardOnServer(id, careerId, device, nativePlatform, reward, extra), claimGuestAd: nativePlatform ? (id, careerId, device, reward) => accountApi.claimAdRewardForDevice(id, careerId, device, nativePlatform, reward) : null, onAdCompleted: () => adsManager.noteRewarded(), username: () => account.user?.username ?? null, claimDaily: (careerId, device, deposit) => accountApi.claimDailyReward(careerId, device, deposit), syncTime: body => accountApi.syncRewardTime(body), claimBlocks: body => accountApi.claimRewardBlocks(body), claimCommunity: (reward, careerId, device, deposit) => accountApi.claimCommunityReward(reward, careerId, device, deposit), env: { playing: () => !menu.open && !wizard } });
   rewardsApi = rewards;
   rewards.onChange(() => {
+    hub.sync();
     // a new notice (or the end of one) redraws the screen; otherwise only the page of the rewards is patched while it is open
     if (rewards.notices().map(item => item.id).join('|') !== shownNotices) { render(store.getState(), store.getLastSaved()); return; }
     if (store.getState().ui.activePage === 'ricompense' && !patchRewardsPage(root, rewards.snapshot())) render(store.getState(), store.getLastSaved());
@@ -4310,7 +4351,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (event.key !== 'politicando.account.v1') return;
     const before = account.user?.username ?? null;
     account.user = currentAccount();
-    if ((account.user?.username ?? null) !== before) { refreshLogoScope(); syncEngine.stop(); account.saves = []; account.conflicts = []; account.conflict = null; account.info = null; account.history = null; account.currentSlot = null; account.message = account.user ? `In un’altra scheda hai effettuato l’accesso come ${account.user.username}.` : 'In un’altra scheda sei uscito dall’account.'; if (account.user) { refreshCloud().then(() => render(store.getState(), store.getLastSaved())); syncEngine.resume(); } refreshLogoScope(); reconcileCareers(); }
+    if ((account.user?.username ?? null) !== before) { refreshLogoScope(); syncEngine.stop(); account.saves = []; account.cloudAt = null; account.cloudDown = null; account.queue = []; account.conflicts = []; account.conflict = null; account.info = null; account.history = null; account.currentSlot = null; account.message = account.user ? `In un’altra scheda hai effettuato l’accesso come ${account.user.username}.` : 'In un’altra scheda sei uscito dall’account.'; if (account.user) { refreshCloud().then(() => render(store.getState(), store.getLastSaved())); syncEngine.resume(); } refreshLogoScope(); reconcileCareers(); }
   });
   if (account.user) {
     refreshCloud().then(() => { render(store.getState(), store.getLastSaved()); });

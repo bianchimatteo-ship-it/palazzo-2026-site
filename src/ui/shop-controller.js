@@ -2,15 +2,15 @@
 import { renderShop, SHOP_TABS } from './shop-view.js?v=20261222-1';
 
 const RETURN_KEY = 'politicando.shop.return';
+const DETAIL_OF = Object.freeze({ politicando_wardrobe_presidential: 'wardrobe_presidential', politicando_accessories: 'accessories', politicando_presidential_bundle: 'bundle' });
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, [tabindex]:not([tabindex="-1"])';
 
-export function createShop({ service, careerLabel = () => null, openAccount = () => {}, onToggle = () => {}, doc = globalThis.document }) {
-  let host = null, tab = 'adfree', opened = false, lastFocus = null, suppressClick = false;
+export function createShop({ service, careerLabel = () => null, openAccount = () => {}, openHub = () => {}, passView = () => null, onToggle = () => {}, doc = globalThis.document }) {
+  let host = null, tab = 'evidenza', detail = null, opened = false, lastFocus = null, suppressClick = false;
   const looks = {};   // what the player tried on in the showcases of the packs: { pack: { field: id } }
-  const openMore = new Set();   // the drop-downs the player opened (they stay open when the shop is drawn again)
   const railX = {};   // the horizontal position of every gallery (a new drawing must not send it back to the start)
   const reduced = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-  const view = () => ({ tab, careerLabel: careerLabel(), looks, open: openMore });
+  const view = () => ({ tab, careerLabel: careerLabel(), looks, detail, ...(passView() ?? {}) });
   // ---- the galleries: arrows, the fades at the edges and the little bar tell that there is more; the thumbs scroll with the finger, the wheel, the keys and a mouse drag ----
   function railState(railEl) {
     const strip = railEl.querySelector('.shop-thumbs'), bar = railEl.querySelector('.shop-rail-bar i');
@@ -31,11 +31,11 @@ export function createShop({ service, careerLabel = () => null, openAccount = ()
     }
   }
   const keepVisible = (strip, el) => { const l = el.offsetLeft - 6, r = el.offsetLeft + el.offsetWidth + 6; if (l < strip.scrollLeft) strip.scrollLeft = l; else if (r > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = r - strip.clientWidth; };
-  const draw = () => {
+  const draw = ({ top = false } = {}) => {
     if (!host || !opened) return;
     const body = host.querySelector('.shop-body'), scroll = body?.scrollTop ?? 0, focused = doc.activeElement?.dataset?.shopTab, focusedLook = doc.activeElement?.dataset?.shopLook;
     host.innerHTML = renderShop(service.snapshot(), service, view());
-    const next = host.querySelector('.shop-body'); if (next) next.scrollTop = scroll;
+    const next = host.querySelector('.shop-body'); if (next) next.scrollTop = top ? 0 : scroll;
     setupRails();
     if (focused) host.querySelector(`[data-shop-tab="${focused}"]`)?.focus({ preventScroll: true });
     if (focusedLook) host.querySelector(`[data-shop-look="${focusedLook}"]`)?.focus({ preventScroll: true });
@@ -48,7 +48,11 @@ export function createShop({ service, careerLabel = () => null, openAccount = ()
       const t = event.target;
       if (t === host || t.closest('[data-shop-close]')) return close();
       const tabButton = t.closest('[data-shop-tab]');
-      if (tabButton) { tab = tabButton.dataset.shopTab; return draw(); }
+      if (tabButton) { tab = tabButton.dataset.shopTab; detail = null; return draw({ top: true }); }
+      const page = t.closest('[data-shop-detail]');
+      if (page) { detail = page.dataset.shopDetail || null; tab = 'personalizzazione'; draw({ top: true }); host.querySelector(detail ? '.shop-back' : '.shop-tab.is-on')?.focus({ preventScroll: true }); return; }
+      const hub = t.closest('[data-shop-hub]');
+      if (hub) { close(); openHub(hub.dataset.shopHub); return; }
       if (suppressClick) { suppressClick = false; event.preventDefault(); return; }
       const go = t.closest('[data-shop-rail-go]');
       if (go) { const strip = go.closest('[data-shop-rail]')?.querySelector('.shop-thumbs'); strip?.scrollBy({ left: Number(go.dataset.shopRailGo) * Math.max(120, strip.clientWidth * 0.8), behavior: reduced() ? 'auto' : 'smooth' }); return; }
@@ -62,8 +66,6 @@ export function createShop({ service, careerLabel = () => null, openAccount = ()
       if (t.closest('[data-shop-manage]')) return void service.manageSubscription();
       if (t.closest('[data-shop-login]')) { try { globalThis.sessionStorage?.setItem(RETURN_KEY, tab); } catch { /* the return is a convenience */ } close(); openAccount(); }
     });
-    // drop-downs: remembered while the shop is open (the «toggle» event does not bubble: it is listened to in the capture phase)
-    host.addEventListener('toggle', event => { const key = event.target?.dataset?.shopMore; if (key) event.target.open ? openMore.add(key) : openMore.delete(key); }, true);
     // the galleries: scroll (does not bubble either) updates the arrows and the bar; a mouse drag scrolls them (touch and trackpad already do)
     host.addEventListener('scroll', event => { const strip = event.target; if (strip?.classList?.contains('shop-thumbs')) { const railEl = strip.closest('[data-shop-rail]'); if (railEl) { railX[railEl.dataset.shopRail] = strip.scrollLeft; railState(railEl); } } }, true);
     host.addEventListener('pointerdown', event => {
@@ -90,18 +92,20 @@ export function createShop({ service, careerLabel = () => null, openAccount = ()
       else if (!event.shiftKey && doc.activeElement === last) { event.preventDefault(); first.focus(); }
     });
     doc.body.append(host);
-    service.subscribe(draw);
+    service.subscribe(() => draw());
     return host;
   }
   function open(next = null, { product = null } = {}) {
     if (next && SHOP_TABS.some(([id]) => id === next)) tab = next;
+    // a piece of the editor opens the page of the pack that sells it, with everything to try on
+    detail = tab === 'personalizzazione' && product ? DETAIL_OF[product] ?? null : null;
     ensureHost();
     lastFocus = doc.activeElement;
     opened = true; host.hidden = false; try { onToggle(true); } catch { /* the ads follow the shop: never a reason to fail */ }
     doc.documentElement.classList.add('shop-open');
     draw();
     // a locked item of the editor opens the shop ON the product that sells it: the card is brought into view and marked
-    const target = () => { if (!product || !host) return; const mark = host.querySelector(`[data-shop-product="${CSS.escape(product)}"]`)?.closest('.shop-card, .shop-item, article, li, section') ?? null; if (!mark) return; host.querySelectorAll('.is-target').forEach(item => item.classList.remove('is-target')); mark.classList.add('is-target'); mark.scrollIntoView?.({ block: 'center', behavior: 'auto' }); };
+    const target = () => { if (!product || !host) return; const mark = host.querySelector(`[data-shop-product="${CSS.escape(product)}"]`)?.closest('.shop-card, .shop-detail-text, article, section') ?? null; if (!mark) return; host.querySelectorAll('.is-target').forEach(item => item.classList.remove('is-target')); mark.classList.add('is-target'); mark.scrollIntoView?.({ block: 'center', behavior: 'auto' }); };
     target();
     if (!product) host.querySelector('.shop-tab.is-on')?.focus({ preventScroll: true });
     service.refresh().then(() => { draw(); target(); }).catch(() => {});

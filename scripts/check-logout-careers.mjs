@@ -115,7 +115,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, errors, version
   await click('[data-menu="carica"]'); await pause(150);
   await openAccount();
   await click('[data-account-action="refresh"]'); await pause(400);
-  assert.ok(await evaluate(`document.querySelectorAll('.slot-row').length >= 1`), 'Le carriere online dell’account sono state riletta dal server e mostrate.');
+  assert.ok(await evaluate(`document.querySelectorAll('.ac-manage > li').length >= 1 && /Raggiungibile/.test(document.querySelector('.ac-facts').textContent)`), 'Le carriere online dell’account sono state rilette dal server e mostrate.');
 
   // ---------- 4. a session that expires hides the careers the same way ----------
   local.sqlite.prepare('UPDATE sessions SET expires_at = ? WHERE user_id = (SELECT id FROM users WHERE username = ?)').run(Date.now() - 1000, 'uscita.a');

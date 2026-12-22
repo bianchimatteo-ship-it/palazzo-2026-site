@@ -20,8 +20,10 @@ const tools = ({ evaluate, waitFor, pause, version }) => {
   const text = selector => evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? ''`);
   const login = () => evaluate(`(() => { const form = document.querySelector('[data-account-form="login"]'); form.username.value = 'due.dispositivi'; form.password.value = 'password-due-dispositivi'; form.requestSubmit(); return true; })()`);
   const openAccount = async () => { if (await has('[data-account-form="login"], [data-account-action="refresh"]')) return; await wait(() => has('[data-menu="account"]')); await click('[data-menu="account"]'); await pause(150); };
+  // the online copies are listed in «Carica partita» (the account page tells their state, it is not a second list)
+  const openOnline = async () => { if (await has('[data-menu-close]')) await click('[data-menu-close]'); await wait(() => has('[data-menu="carica"]')); await click('[data-menu="carica"]'); await wait(() => has('[data-cloud-load]')); };
   const week = () => evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); return store.getState().game.week.index; })()`);
-  return { wait, click, has, text, login, openAccount, week };
+  return { wait, click, has, text, login, openAccount, openOnline, week };
 };
 
 await withBrowser(async deviceA => {
@@ -60,7 +62,7 @@ await withBrowser(async deviceA => {
     // A sees it: the list is refreshed and the newer online copy is offered, the local game of A is not overwritten on its own
     await a.openAccount();
     await a.click('[data-account-action="refresh"]');
-    await a.wait(async () => /revisione\s+[2-9]/.test(await a.text('.slot-list')));
+    await a.wait(() => a.has('.ac-facts')); await a.openOnline(); await a.wait(async () => /Settimana/.test(await a.text('[data-cloud-row]')) && (await a.text('[data-cloud-row]')).includes(`Settimana ${weekB}`));
     assert.equal(await a.week(), weekA, 'A: la partita in corso non viene sovrascritta da sola.');
     await a.click('[data-cloud-load]');
     await a.wait(async () => (await a.week()) === weekB);
@@ -126,7 +128,7 @@ await withBrowser(async deviceA => {
       const weekB = await b.week();
       await a.click('[data-action="menu"]'); await a.wait(() => a.has('[data-menu="account"]')); await a.click('[data-menu="account"]');
       await a.wait(() => a.has('[data-account-action="refresh"]')); await a.click('[data-account-action="refresh"]');
-      await a.wait(async () => /revisione\s+[2-9]/.test(await a.text('.slot-list')));
+      await a.wait(() => a.has('.ac-facts')); await a.openOnline(); await a.wait(async () => /Settimana/.test(await a.text('[data-cloud-row]')) && (await a.text('[data-cloud-row]')).includes(`Settimana ${weekB}`));
       assert.equal(await a.week(), weekA, 'A: la partita in corso non viene sostituita da sola.');
       // A also plays on (the stale side): the two copies diverge, nothing is overwritten without a choice
       await a.click('[data-cloud-load]'); await a.wait(async () => (await a.week()) === weekB);

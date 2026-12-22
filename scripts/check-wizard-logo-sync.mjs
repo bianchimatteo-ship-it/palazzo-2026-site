@@ -31,9 +31,9 @@ const helpers = ({ evaluate, waitFor, pause, version }) => {
   const text = selector => evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? ''`);
   const inPage = body => evaluate(`(async () => { ${body} })()`);
   const fill = (form, values) => evaluate(`(() => { const form = document.querySelector('[data-account-form="${form}"]'); for (const [name, value] of Object.entries(${JSON.stringify(values)})) form[name].value = value; form.requestSubmit(); return true; })()`);
-  const openAccount = async () => { if (await has('[data-account-form="login"], [data-account-action="refresh"]')) return; await wait(() => has('[data-menu="account"]')); await click('[data-menu="account"]'); await pause(150); };
+  const openAccount = async () => { if (await has('[data-load-section="cloud"]')) await click('.menu-popup-foot [data-menu-close]'); if (await has('[data-account-form="login"], [data-account-action="refresh"]')) return; await wait(() => has('[data-menu="account"]')); await click('[data-menu="account"]'); await pause(150); };
   const closeMenuView = async () => { if (await has('[data-menu-close]')) { await click('.menu-popup-foot [data-menu-close]').catch(() => {}); await pause(150); } };
-  const login = async (username, password) => { await closeMenuView(); await openAccount(); await fill('login', { username, password }); await wait(() => has('[data-account-action="logout"]')); await pause(300); };
+  const login = async (username, password) => { await closeMenuView(); await openAccount(); await fill('login', { username, password }); await wait(() => has('[data-account-action="logout"], [data-load-section="cloud"]')); await pause(300); };   // (with careers online and none here, the sign-in opens «Carica partita»)
   const logoRecords = scope => inPage(`const L = await import('/src/data/repositories/personal-logos.js?v=${version}'); return (await L.logoStore.all(${JSON.stringify(scope)})).filter(item => item.blob && !item.deleted).map(item => ({ partyId: item.partyId, dirty: Boolean(item.dirty), sha: item.sha, version: item.sync?.version ?? null }));`);
   const setField = (selector, value, event = 'input') => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event(${JSON.stringify(event)}, { bubbles: true })); return true; })()`).then(() => pause(200));
   const next = () => click('.wizard-footer [data-wizard-action="next"]').then(() => pause(300));
@@ -136,7 +136,8 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, errors, version
   assert.deepEqual(down.map(item => item.sha).sort(), [shaOne, shaTwo].sort(), 'Sul dispositivo B arrivano le stesse immagini (checksum).');
   assert.ok(down.every(item => item.dirty === false));
   // the career online is loaded and the logo is shown next to the party
-  await h.openAccount();
+  if (await h.has('[data-menu-close]')) await h.click('[data-menu-close]');
+  await wait(() => h.has('[data-menu="carica"]')); await h.click('[data-menu="carica"]');
   await wait(() => h.has('[data-cloud-load]'));
   const slots = await evaluate(`[...document.querySelectorAll('[data-cloud-load]')].map(el => el.dataset.cloudLoad)`);
   assert.ok(slots.length >= 1);

@@ -690,7 +690,7 @@ function restoreOlderOrSame(payload, toast) {
   const newest = storage.bestForCareer(payload.career.id, null);
   if (!newest || compareSaveProgress(newest, payload) <= 0) return store.loadGame(payload, toast);
   const careerId = makeId('carriera');
-  const fork = { ...structuredClone(payload), career: { ...payload.career, id: careerId, restoredFromCareerId: payload.career.id }, saveMeta: { careerId, revision: 0, switchFromCareerId: null, switchIntent: null } };
+  const fork = { ...structuredClone(payload), career: { ...payload.career, id: careerId, restoredFromCareerId: payload.career.id }, saveMeta: { careerId, revision: 0, label: payload.saveMeta?.label ?? null, switchFromCareerId: null, switchIntent: null } };
   return store.loadGame(fork, 'Copia caricata come carriera separata: quella più avanzata resta nel suo slot');
 }
 // What a save slot shows before it is opened.
@@ -708,8 +708,12 @@ function relabelAltStart(s) {
 function slotMeta(s) {
   const player = playerOf(s);
   const office = s.dataset.offices.find(item => item.id === player?.roleId);
-  return { player: player?.displayName ?? 'Carriera', role: positionOf(s) ?? office?.title ?? null, party: s.game?.party?.label ?? (positionOf(s) ? modeProfile(s.career).label : 'Indipendente'), partyId: s.game?.party?.partyId ?? null, scenario: modeProfile(s.career).alternative ? modeProfile(s.career).label : null, week: s.game?.week.index ?? 1, gameDate: s.clock.currentDate, status: s.game?.status ?? 'active' };
+  return { player: player?.displayName ?? 'Carriera', role: positionOf(s) ?? office?.title ?? null, party: s.game?.party?.label ?? (positionOf(s) ? modeProfile(s.career).label : 'Indipendente'), partyId: s.game?.party?.partyId ?? null, scenario: modeProfile(s.career).alternative ? modeProfile(s.career).label : null, week: s.game?.week.index ?? 1, gameDate: s.clock.currentDate, status: s.game?.status ?? 'active',
+    territory: player?.municipality ?? player?.region ?? null, avatar: player?.avatar ?? null, title: s.saveMeta?.label?.name ?? null, note: s.saveMeta?.label?.note ?? null };
 }
+// The name and the note the player gives to a save (ui/save-dialog.js): plain text, one line for the name, no control characters.
+export const SAVE_NAME_MAX = 60, SAVE_NOTE_MAX = 200;
+export const cleanLabel = ({ name = '', note = '' } = {}) => { const text = (value, max) => String(value ?? '').normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim(); return { name: text(name, SAVE_NAME_MAX) || null, note: text(note, SAVE_NOTE_MAX) || null }; };
 function makeId(prefix) {
   const token = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   return `${prefix}-${token}`;
@@ -4970,6 +4974,9 @@ export const store = {
   },
   // How saving stands, as facts: seq goes up at every write that succeeded; dirty = changes not saved here; error = why the last write failed.
   saveStatus: () => ({ seq: saveSeq, ok: !saveFailure, dirty: unsaved, error: saveFailure, pending: durablePending }),
+  // Waits (a few seconds at most) for a write the browser has not confirmed yet.
+  whenSaved: () => new Promise(resolve => { const start = Date.now(), look = () => (!durablePending || Date.now() - start > 8000 ? resolve(!durablePending) : setTimeout(look, 60)); look(); }),
+  slotConfirmed: async id => { const safety = storage.slotDurability(id); return Boolean(safety.durable || await safety.confirm); },
   // What may go online: the career as it was last saved here, never a game with changes that were not saved (or a save that failed).
   cloudSnapshot: () => store.hasCareer() && !unsaved && !saveFailure ? state : null,
   // ---------- games and save slots ----------
@@ -5000,6 +5007,8 @@ export const store = {
     if (!safety.durable && !(await safety.confirm)) throw new Error('La partita in corso non può essere conservata e resta intatta: il browser non ha confermato la copia. Esporta la carriera su file, poi libera spazio dal menu Carica partita.');
     return true;
   },
+  // The name and the note of the running career (they travel with its save, also online). Written by the next save.
+  labelSave(label) { state = { ...state, saveMeta: { ...(state.saveMeta ?? {}), label: cleanLabel(label) } }; },
   saveToSlot(name = null, id = null, extraMeta = {}) {
     if (!store.hasCareer()) throw new Error('Non c’è una partita da salvare.');
     const meta = slotMeta(state);
@@ -5012,7 +5021,11 @@ export const store = {
     return slotId;
   },
   // A slot behind the career's most advanced copy comes back as a career of its own (the game never takes a career back); a slot that is the latest loads as it is.
-  loadSlot(id) { return restoreOlderOrSame(storage.loadSlot(id), 'Partita caricata'); },
+  // The name and the note of the slot become the ones of the career that is opened (an automatic copy keeps the career's own).
+  loadSlot(id) {
+    const entry = storage.listSlots().find(item => item.id === id), payload = storage.loadSlot(id);
+    return restoreOlderOrSame(entry && !entry.autoPreserve && (entry.named || entry.note) ? { ...payload, saveMeta: { ...(payload.saveMeta ?? {}), label: { name: entry.named ? entry.name : null, note: entry.note ?? null } } } : payload, 'Partita caricata');
+  },
   // The text of a slot as a file (the same format as the export of the running game).
   exportSlot(id) { return JSON.stringify({ ...storage.loadSlot(id), exportedAt: new Date().toISOString(), exportedBy: 'POLITICANDO 2026' }); },
   slotInfo: id => storage.slotInfo(id),
@@ -8750,7 +8763,7 @@ export const store = {
 };
 // While the election night lasts (night-engine.js) the simulation is suspended: no week, no world update, no campaign activity, no decision of the career. Only what the night itself needs
 // (its own actions), what reads (views, previews, odds), the saves, the menu and the settings of the account stay available. Everything else refuses and changes nothing.
-const NIGHT_ALLOWED = new Set(['subscribe', 'openVotes', 'votesStoppingTheWeek', 'setHeadlessVoter', 'navigate', 'save', 'preserveCheck', 'saveToSlot', 'loadSlot', 'exportSlot', 'restoreLocalVersion', 'exportLocalVersion', 'deleteSlot', 'loadGame', 'exportSave', 'careerIdsOnDevice', 'resumeLastCareer', 'clearAllSaves', 'setRealReference',
+const NIGHT_ALLOWED = new Set(['subscribe', 'openVotes', 'votesStoppingTheWeek', 'setHeadlessVoter', 'navigate', 'save', 'preserveCheck', 'labelSave', 'whenSaved', 'slotConfirmed', 'saveToSlot', 'loadSlot', 'exportSlot', 'restoreLocalVersion', 'exportLocalVersion', 'deleteSlot', 'loadGame', 'exportSave', 'careerIdsOnDevice', 'resumeLastCareer', 'clearAllSaves', 'setRealReference',
   'setElectionNightLive', 'electionNightLive', 'sceneChoose', 'sceneAbandon', 'sceneSkip', 'sceneMarkSeen', 'sceneView', 'advanceElectionNight', 'answerElectionNight', 'concludeElectionNight', 'dismissCelebration', 'dismissOutcome', 'homePlace', 'races', 'raceLapses', 'raceCandidates', 'hallOfFame', 'retirementProblem', 'legacyPreview',
   'addPlayTime', 'confirmPlayTime', 'setRewardsAuthoritative', 'creditDailyReward', 'creditCommunityReward', 'onRewardCredit', 'claimAdReward', 'claimFundsAdReward', 'partyRoleView', 'officialsView', 'officialPreview', 'designateOfficial', 'revokeOfficial', 'appointmentPreview', 'startMembershipCampaign', 'claimTreasuryAdReward', 'claimPrepAdReward', 'adExtraStatus', 'claimPurchasedFunds', 'purchasedFundsApplied', 'applyVoucher', 'voucherApplied', 'setPlayerAvatar', 'reconcileRewards', 'setMunicipalPopulation', 'setLocalCalendar', 'setElectoralGeography', 'nationalOverview', 'reset', 'createCareer',
   'setReferenceGovernment', 'setParliamentaryGroups', 'setTerritorialData', 'weeklyNewsPopup', 'dismissHomeNews', 'syncRealContacts', 'cloudSnapshot', 'hasCareer', 'getState', 'getLastSaved', 'revision', 'removeHallEntry', 'retireCareer', 'changeMember', 'planPreview', 'presidencyView', 'pollScenarioView']);

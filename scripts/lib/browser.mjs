@@ -1,6 +1,7 @@
 // A real browser for the checks that need one: headless Chrome over the DevTools protocol, the game served by server.mjs on a free port, a clean profile (nothing of the
 // player's is touched). `withBrowser(callback)` gives the callback { evaluate, send, viewport, goto, waitFor, pause, errors, base, version } and cleans up. When Chrome is not
 // installed `chromeAvailable` is false: the checks skip themselves with a message.
+import { readFileSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -48,6 +49,13 @@ export async function withBrowser(callback, { root = fileURLToPath(new URL('../.
     const screenshot = async file => { const shot = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(file, Buffer.from(shot.data, 'base64')); };
     await send('Page.enable');
     await send('Runtime.enable');
+    // POLITICANDO_TEXTS=file: every text shown by the overlays of the account, the shop and the saves during the run is written there (scripts/check-account-i18n.mjs reads them and asks for their English)
+    const textsFile = process.env.POLITICANDO_TEXTS, seenTexts = new Set();
+    if (textsFile) {
+      await send('Runtime.addBinding', { name: '__seenText' });
+      const before = socket.onmessage; socket.onmessage = message => { const data = JSON.parse(message.data); if (data.method === 'Runtime.bindingCalled' && data.params.name === '__seenText') for (const text of JSON.parse(data.params.payload)) seenTexts.add(text); else before(message); };
+      await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const WHERE = '.shop-overlay, .hb-overlay, .sv-overlay, .menu-popup, .menu-shop, .working-notice'; const sent = new Set(); const look = () => { const out = []; const add = t => { t = (t ?? '').replace(/\\s+/g, ' ').trim(); if (t && !sent.has(t)) { sent.add(t); out.push(t); } }; for (const root of document.querySelectorAll(WHERE)) { const walk = document.createTreeWalker(root, 4); while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('[data-no-translate], style, script, textarea')) add(walk.currentNode.nodeValue); for (const el of root.querySelectorAll('[aria-label], [title], [placeholder]')) for (const k of ['aria-label', 'title', 'placeholder']) add(el.getAttribute(k)); } if (out.length) __seenText(JSON.stringify(out)); }; new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true }); })()` });
+    }
     // `language`: not a first installation (the language is already chosen, in every page load, even after the storage is cleared); without it a fresh profile opens on the choice of the language
     if (language) await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { if (!localStorage.getItem('politicando.settings.v1')) localStorage.setItem('politicando.settings.v1', JSON.stringify({ language: ${JSON.stringify(language)} })); } catch {}` });
     // The election night (core/night-engine.js) is a screen of its own that stops the time of the career: the tests that play a vote through the store do not stop at it, unless they ask for it (`night: true`).
@@ -59,7 +67,9 @@ export async function withBrowser(callback, { root = fileURLToPath(new URL('../.
     await goto();
     await waitFor(() => evaluate('Boolean(document.querySelector("[data-menu], .main-menu, .language-gate"))'));
     const version = await evaluate('document.querySelector("script[type=module]").src.split("v=")[1]');
-    return await callback({ evaluate, send, viewport, goto, screenshot, waitFor, pause, errors, base, version });
+    const outcome = await callback({ evaluate, send, viewport, goto, screenshot, waitFor, pause, errors, base, version });
+    if (textsFile) { let old = []; try { old = JSON.parse(readFileSync(textsFile, 'utf8')); } catch { /* the first run */ } writeFileSync(textsFile, JSON.stringify([...new Set([...old, ...seenTexts])], null, 1)); }
+    return outcome;
   } finally { await cleanup(); }
 }
 

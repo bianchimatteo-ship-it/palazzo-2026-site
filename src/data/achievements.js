@@ -74,6 +74,7 @@ export function careerMetrics(state) {
   const rank = game.party ? (game.party.affiliation === 'founder' ? 5 : Math.min(5, num(game.party.rank))) : 0;
   const healthy = personal?.enabled && num(personal.health) >= 55 && num(personal.family) >= 50 && num(personal.stress) <= 60;
   return {
+    lineage: [career.createdAt, career.playerId].filter(Boolean).join('|').slice(0, 160) || career.id,
     weeks: num(game.week?.index), offices: new Set(mine.map(item => baseTitle(item.title)).filter(Boolean)).size, serviceWeeks: coveredWeeks(spans(mine)),
     wins: list(career.electionHistory).filter(item => item.personalMandate === true).length, campaigns: list(career.electionHistory).length,
     partyRank: rank, sections: org ? list(org.committees).filter(item => !['chiuso', 'chiusa', 'inattivo'].includes(item.status)).length || list(org.sections).length : 0,
@@ -88,10 +89,16 @@ export function careerMetrics(state) {
     decisions: num(game.record?.decisions?.made)
   };
 }
-export const mergeMetrics = (a, b) => Object.fromEntries(METRICS.map(key => [key, Math.max(num(a?.[key]), num(b?.[key]))]));
+export const mergeMetrics = (a, b) => ({ ...Object.fromEntries(METRICS.map(key => [key, Math.max(num(a?.[key]), num(b?.[key]))])), ...(b?.lineage ?? a?.lineage ? { lineage: b?.lineage ?? a.lineage } : {}) });
+// Copies of ONE career (a safety copy restored as a new career, a file imported twice) have another id and the same birth: they count once, with the best value of each fact.
+export function distinctCareers(careers) {
+  const byBirth = new Map();
+  careers.filter(Boolean).forEach((item, index) => { const key = item.lineage ?? `#${index}`; byBirth.set(key, byBirth.has(key) ? mergeMetrics(byBirth.get(key), item) : item); });
+  return [...byBirth.values()];
+}
 // The value of each achievement for an account: `careers` the metrics of its careers, `mp` { completed, won }.
 export function achievementValues(careers, mp = {}) {
-  const out = {};
+  const out = {}; careers = distinctCareers(careers);
   for (const def of ACHIEVEMENTS) {
     if (def.metric === 'mpCompleted') out[def.id] = num(mp.completed); else if (def.metric === 'mpWon') out[def.id] = num(mp.won);
     else { const values = careers.map(item => num(item?.[def.metric])); out[def.id] = def.scope === 'account' ? values.reduce((sum, value) => sum + value, 0) : Math.max(0, ...values); }
@@ -99,3 +106,21 @@ export function achievementValues(careers, mp = {}) {
   return out;
 }
 export const reachedTiers = (def, value) => def.steps.map((step, tier) => (value >= step ? tier : -1)).filter(tier => tier >= 0);
+
+// The same condition when one is enough («Vinci un mandato», never «Vinci 1 mandati»).
+const ONE = Object.freeze({
+  'Ricopri # incarichi pubblici diversi': 'Ricopri un incarico pubblico',
+  'Vinci # mandati nelle urne': 'Vinci un mandato nelle urne',
+  'Porta a termine # campagne elettorali': 'Porta a termine una campagna elettorale',
+  'Fai parte di # maggioranze': 'Fai parte di una maggioranza',
+  'Siedi in # legislature o consiliature': 'Siedi in una legislatura o consiliatura',
+  'Presenta # proposte di legge o atti locali': 'Presenta una proposta di legge o un atto locale',
+  'Fai approvare # tue proposte': 'Fai approvare una tua proposta',
+  'Vedi concluse # opere pubbliche nei tuoi enti': 'Vedi conclusa un’opera pubblica nei tuoi enti',
+  'Mantieni # impegni presi con i cittadini': 'Mantieni un impegno preso con i cittadini',
+  'Porta alla firma # trattati': 'Porta alla firma un trattato',
+  'Tieni rapporti solidi con # Paesi': 'Tieni rapporti solidi con un Paese',
+  'Concludi # partite Multiplayer': 'Concludi una partita Multiplayer',
+  'Vinci # partite Multiplayer': 'Vinci una partita Multiplayer'
+});
+export const conditionText = (def, step, shown = String(step)) => (step === 1 && ONE[def.text]) || def.text.replace('#', shown);

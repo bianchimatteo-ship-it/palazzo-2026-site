@@ -406,6 +406,7 @@ export const claimCommunityReward = (reward, careerId, device = null, deposit = 
 export const billingOverview = () => call('/api/billing/entitlements');
 export const billingVerify = (productId, purchaseToken, store = null) => call('/api/billing/verify', { method: 'POST', timeout: 20000, body: store === 'apple' ? { store, productId, signedTransaction: purchaseToken } : { productId, purchaseToken } });
 export const billingRestore = purchases => call('/api/billing/restore', { method: 'POST', timeout: 30000, body: { purchases } });
+export const billingReserve = (ledgerId, careerId) => call('/api/billing/credits/reserve', { method: 'POST', body: { ledgerId, careerId: String(careerId) } });
 export const billingAck = (ledgerId, careerId, device = null) => call('/api/billing/credits/ack', { method: 'POST', body: { ledgerId, ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device } : {}) } });
 
 // ---------- Test Lab (the private TEST site only; the Worker decides: worker-testlab.js) ----------

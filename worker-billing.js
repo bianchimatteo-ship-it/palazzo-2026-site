@@ -346,6 +346,17 @@ export async function handleBilling(request, env, url, { json, accountOf, ensure
   if (path === '/api/billing/entitlements' && request.method === 'GET') return json(request, await overview(env, db, account.id, Date.now(), purchasesOpenFor(env, account)));
   let body = null;
   if (request.method === 'POST') { try { body = await request.json(); } catch { return json(request, { error: 'Richiesta non valida.' }, 400); } }
+  // One career, decided before the game touches its accounts: two devices that credit the same purchase at the same moment ask here first, and only one is told yes.
+  if (path === '/api/billing/credits/reserve' && request.method === 'POST') {
+    const ledgerId = String(body?.ledgerId ?? ''), careerId = String(body?.careerId ?? '');
+    if (!/^iap-funds-[0-9a-f]{16,128}$/.test(ledgerId) || !/^[\w-]{1,80}$/.test(careerId)) return json(request, { error: 'Accredito non valido.' }, 400);
+    await db.prepare('UPDATE credit_ledger SET state = \'assigned\', career_id = ? WHERE ledger_id = ? AND user_id = ? AND state = \'pending\'').bind(careerId, ledgerId, account.id).run();
+    const row = await db.prepare('SELECT state, career_id AS careerId FROM credit_ledger WHERE ledger_id = ? AND user_id = ?').bind(ledgerId, account.id).first();
+    if (!row) return json(request, { error: 'Accredito non trovato.', code: 'not-found' }, 404);
+    if (row.state === 'refunded') return json(request, { error: 'Questo acquisto è stato rimborsato: i fondi non sono più accreditabili.', code: 'refunded' }, 409);
+    if (row.state !== 'assigned' || row.careerId !== careerId) return json(request, { error: 'Questi fondi sono già stati assegnati a un’altra carriera.', code: 'claimed' }, 409);
+    return json(request, { ok: true, careerId });
+  }
   if (path === '/api/billing/credits/ack' && request.method === 'POST') {
     const ledgerId = String(body?.ledgerId ?? '');
     if (!/^iap-funds-[0-9a-f]{16,128}$/.test(ledgerId)) return json(request, { error: 'Accredito non valido.' }, 400);
