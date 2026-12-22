@@ -7,6 +7,7 @@
 //               user who switched push on, for a category he left on. History is never replayed: the first sweep only sets the cursors.
 //   · secrets:  FCM_SERVICE_ACCOUNT_JSON (the Firebase service-account key, as one JSON string) and, for iOS, APNS_KEY_P8, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC (the bundle id), APNS_ENV ("production" or
 //               "development"). They are Worker secrets: they are not in the code, in the client, in a public file or in the repository. Without them the notification is kept pending and the status says why.
+import { nameOf as publicName } from './worker-profile.js';
 import { clocksOf, hasTurnClock } from './worker-mp-tracks.js';
 export const PUSH_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS push_devices (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, device_id TEXT NOT NULL, platform TEXT NOT NULL, token TEXT NOT NULL, token_hash TEXT NOT NULL, session_hash TEXT, locale TEXT NOT NULL DEFAULT \'it\', app_version TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
@@ -216,7 +217,7 @@ export async function deliverPending(env, db, { clock, fetchImpl = fetch, limit 
 // ---------- what the multiplayer already wrote, turned into notifications ----------
 const cursorOf = async (db, key) => { const row = await db.prepare('SELECT value FROM push_state WHERE key = ?').bind(key).first(); return row ? Number(row.value) : null; };
 const setCursor = (db, key, value) => db.prepare('INSERT INTO push_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, String(value)).run();
-const nameOf = async (db, userId) => (await db.prepare('SELECT username FROM users WHERE id = ?').bind(userId).first())?.username ?? '';
+const nameOf = async (db, userId) => (await publicName(db, userId)) ?? '';
 export async function pushSweep(env, db, { clock } = {}) {
   if (!enabled(env)) return { queued: 0 };
   await ensurePushSchema(db);

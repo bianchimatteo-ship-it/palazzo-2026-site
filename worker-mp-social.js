@@ -9,6 +9,8 @@
 import { forfeit, newMatchConfig, normalizePlayer, partiesClash } from './duel/duel-engine.js';
 import { finishWithWinner as finishTracks } from './worker-mp-tracks.js';
 import { LIVE_LOBBY_MINUTES } from './duel/duel-rules.js';
+import { nameOf, namesOfMany, userByName, withPublicNames } from './worker-profile.js';   // every name is the PUBLIC one: the login never leaves the account
+export { namesOfMany };
 
 export class HttpError extends Error { constructor(status, message, extra = {}) { super(message); this.status = status; this.extra = extra; } }
 export const fail = (status, message, extra) => { throw new HttpError(status, message, extra); };
@@ -60,7 +62,6 @@ const plusH = (iso, hours) => new Date(Date.parse(iso) + hours * 3600000).toISOS
 const plusS = (iso, seconds) => new Date(Date.parse(iso) + seconds * 1000).toISOString();
 const parse = text => { try { return JSON.parse(text); } catch { return null; } };
 const secondsBetween = (later, earlier) => (Date.parse(later) - Date.parse(earlier)) / 1000;
-const USERNAME = /^[A-Za-z0-9._-]{1,32}$/;
 const MATCH_ID = /^[a-z0-9]{12,32}$/;
 const idOf = text => /^[a-z0-9]{8,32}$/.test(String(text ?? '')) ? String(text) : null;
 const tableExists = async (db, name) => Boolean(await db.prepare("SELECT 1 AS one FROM sqlite_master WHERE type = 'table' AND name = ?").bind(name).first());
@@ -82,19 +83,12 @@ export async function isBlocked(db, a, b) {
 }
 const BLOCKED_TEXT = 'Non puoi interagire con questo giocatore.';
 export async function assertNotBlocked(db, a, b) { if (await isBlocked(db, a, b)) fail(403, BLOCKED_TEXT, { code: 'blocked' }); }
-const userByName = (db, name) => USERNAME.test(String(name ?? '')) ? db.prepare('SELECT id, username FROM users WHERE lower(username) = lower(?)').bind(String(name)).first() : null;
-const nameOf = async (db, id) => (await db.prepare('SELECT username FROM users WHERE id = ?').bind(id).first())?.username ?? null;
 const pairOf = (a, b) => (a < b ? [a, b] : [b, a]);
 // ---------- batched reads (one query per chunk instead of one per friend) ----------
 // D1 accepts at most 100 bound values in a statement: the ids go in chunks of 40 (the blocks query uses them twice). The answers are the same as the single-row helpers above, row for row.
 const CHUNK = 40;
 const chunksOf = (list, size = CHUNK) => { const out = []; for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size)); return out; };
 const marks = list => list.map(() => '?').join(',');
-export async function namesOfMany(db, ids) {
-  const out = new Map(); const unique = [...new Set(ids.filter(Boolean))];
-  for (const part of chunksOf(unique, 90)) for (const row of (await db.prepare(`SELECT id, username FROM users WHERE id IN (${marks(part)})`).bind(...part).all()).results ?? []) out.set(row.id, row.username);
-  return out;
-}
 // who, among `ids`, is blocked with `viewer` in EITHER direction (the same rule as isBlocked)
 export async function blockedAmong(db, viewer, ids) {
   const out = new Set(); const unique = [...new Set(ids.filter(Boolean))];
@@ -261,19 +255,21 @@ export const scoreOf = row => {
 };
 const RANKING_TEXT = 'Il punteggio nasce dal risultato delle partite competitive contro un altro giocatore e dalla forza degli avversari battuti (rating), più un piccolo bonus di attività effettiva (con un tetto) e una correzione per l’affidabilità. Non conta quante partite inizi né quanto spendi: le coppie che giocano troppe volte tra loro, le partite troppo brevi e quelle abbandonate subito non fanno punti. La classifica di stagione riparte ogni 60 giorni; quella mondiale non si azzera.';
 async function boardRows(db, season) {
-  const rows = (await db.prepare('SELECT r.user_id, r.rating, r.played, r.won, r.lost, r.completed, r.abandoned, r.ranked, u.username FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ? AND r.ranked >= ? AND COALESCE(s.ranking, 1) = 1 LIMIT 500').bind(season, SOCIAL.rating.rankedMinGames).all()).results ?? [];
+  const rows = (await db.prepare('SELECT r.user_id, r.rating, r.played, r.won, r.lost, r.completed, r.abandoned, r.ranked FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ? AND r.ranked >= ? AND COALESCE(s.ranking, 1) = 1 LIMIT 500').bind(season, SOCIAL.rating.rankedMinGames).all()).results ?? [];
   return rows.filter(row => { const rel = reliabilityOf(row); return rel === null || rel >= SOCIAL.rating.minReliability || row.played < 5; })
     .map(row => ({ row, ...scoreOf(row) })).sort((x, y) => y.score - x.score || y.row.won - x.row.won || (x.row.user_id < y.row.user_id ? -1 : 1));
 }
 export async function rankingBoard(db, userId, season, at) {
   const sorted = await boardRows(db, season);
-  const board = sorted.slice(0, 50).map((item, index) => ({ position: index + 1, username: item.row.username, rating: item.rating, score: item.score, played: item.row.played, won: item.row.won, lost: item.row.lost, reliability: reliabilityOf(item.row), you: item.row.user_id === userId }));
+  const top = sorted.slice(0, 50), names = await namesOfMany(db, top.map(item => item.row.user_id));
+  const board = top.map((item, index) => ({ position: index + 1, username: names.get(item.row.user_id), rating: item.rating, score: item.score, played: item.row.played, won: item.row.won, lost: item.row.lost, reliability: reliabilityOf(item.row), you: item.row.user_id === userId }));
   const mine = await db.prepare('SELECT * FROM mp_ratings WHERE user_id = ? AND season = ?').bind(userId, season).first();
   const myIndex = sorted.findIndex(item => item.row.user_id === userId);
   const position = mine && mine.ranked >= SOCIAL.rating.rankedMinGames && myIndex >= 0 ? myIndex + 1 : null;
   const parts = scoreOf(mine ?? { rating: SOCIAL.rating.start, ranked: 0 });
   const range = seasonRange(season);
-  const awards = (await db.prepare('SELECT a.position, a.badge, u.username FROM mp_season_awards a LEFT JOIN users u ON u.id = a.user_id WHERE a.season = ? ORDER BY a.position').bind(season).all().catch(() => ({ results: [] }))).results ?? [];
+  const given = (await db.prepare('SELECT position, badge, user_id FROM mp_season_awards WHERE season = ? ORDER BY position').bind(season).all().catch(() => ({ results: [] }))).results ?? [], winners = await namesOfMany(db, given.map(row => row.user_id));
+  const awards = given.map(row => ({ position: row.position, badge: row.badge, username: winners.get(row.user_id) ?? null }));
   return {
     season, scope: season === SEASON_WORLD ? 'world' : 'season', range, daysLeft: range && seasonOf(at) === season ? Math.max(0, Math.ceil((Date.parse(range.end) - Date.parse(at)) / 86400000)) : null,
     rules: { minGames: SOCIAL.rating.rankedMinGames, start: SOCIAL.rating.start, k: SOCIAL.rating.k, activityPerMatch: SOCIAL.rating.activityPerMatch, activityCap: SOCIAL.rating.activityCap, reliabilityWeight: SOCIAL.rating.reliabilityWeight, pointsWeight: SOCIAL.rating.pointsWeight, seasonDays: SOCIAL.season.days, text: RANKING_TEXT },
@@ -347,7 +343,7 @@ const seedOrder = (size, seed) => {
   for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
   return slots;
 };
-async function tournamentPlayers(db, id) { return (await db.prepare('SELECT * FROM mp_tournament_players WHERE tournament_id = ? ORDER BY slot').bind(id).all()).results ?? []; }
+async function tournamentPlayers(db, id) { return withPublicNames(db, (await db.prepare('SELECT * FROM mp_tournament_players WHERE tournament_id = ? ORDER BY slot').bind(id).all()).results ?? []); }
 async function createTieMatch(db, tournament, round, pos, aSlot, bSlot, at) {
   const players = await tournamentPlayers(db, tournament.id);
   const A = players.find(item => item.slot === aSlot), B = players.find(item => item.slot === bSlot);
@@ -421,8 +417,10 @@ async function tournamentView(db, id, userId) {
     matchId: (players.find(p => p.slot === item.a_slot)?.user_id === userId || players.find(p => p.slot === item.b_slot)?.user_id === userId) ? item.match_id : null
   })) });
   const owner = t.owner_id === userId;
+  // a tournament of before could be called after the login of its owner
+  const login = (await db.prepare('SELECT username FROM users WHERE id = ?').bind(t.owner_id).first())?.username, title = login && t.name === `Torneo di ${login}` ? `Torneo di ${await nameOf(db, t.owner_id)}` : t.name;
   return {
-    id: t.id, name: t.name, size: t.size, status: t.status, config: parse(t.config), round: t.round, created: t.created_at, started: t.started_at, finished: t.finished_at, owner,
+    id: t.id, name: title, size: t.size, status: t.status, config: parse(t.config), round: t.round, created: t.created_at, started: t.started_at, finished: t.finished_at, owner,
     players: players.map(item => ({ slot: item.slot, name: item.name, party: parse(item.setup)?.party?.name ?? null, status: item.status, you: item.user_id === userId })), rounds,
     winner: t.winner_slot ? who(t.winner_slot) : null, youIn: Boolean(mine), youOut: mine ? ['out', 'withdrawn'].includes(mine.status) : false, invited: Boolean(invited), free: t.size - players.length,
     rules: 'Ogni sfida del tabellone è una partita 1 contro 1 vera, con le stesse regole. Chi non conferma l’inizio entro 48 ore perde a tavolino; il vincitore passa al turno successivo. Non c’è il pareggio.'
@@ -463,7 +461,7 @@ export async function socialRoutes(ctx) {
     if (get) { const rows = (await db.prepare('SELECT blocked, at FROM mp_blocks WHERE blocker = ? ORDER BY at DESC LIMIT 100').bind(account.id).all()).results ?? []; const out = []; for (const row of rows) out.push({ username: await nameOf(db, row.blocked), at: row.at }); return ok({ blocks: out.filter(item => item.username) }); }
     if (method === 'POST') {
       await limit(db, account.id, 'block', 30, 3600, clock);
-      const user = await userByName(db, body.username); if (!user) fail(404, 'Nessun giocatore con questo nome utente.', { code: 'no-user' });
+      const user = await userByName(db, body.username); if (!user) fail(404, 'Nessun giocatore con questo nome pubblico.', { code: 'no-user' });
       if (user.id === account.id) fail(422, 'Non puoi bloccare te stesso.', { code: 'self' });
       const [a, b] = pairOf(account.id, user.id);
       await db.batch([
@@ -478,13 +476,13 @@ export async function socialRoutes(ctx) {
   }
   const unblock = /^\/api\/mp\/blocks\/([A-Za-z0-9._-]{1,32})$/.exec(path);
   if (unblock && method === 'DELETE') {
-    const user = await userByName(db, unblock[1]); if (!user) fail(404, 'Nessun giocatore con questo nome utente.', { code: 'no-user' });
+    const user = await userByName(db, unblock[1]); if (!user) fail(404, 'Nessun giocatore con questo nome pubblico.', { code: 'no-user' });
     await db.prepare('DELETE FROM mp_blocks WHERE blocker = ? AND blocked = ?').bind(account.id, user.id).run();
     return ok({ state: 'unblocked', username: user.username });
   }
   if (path === '/api/mp/reports' && method === 'POST') {
     await limit(db, account.id, 'report', 10, 86400, clock);
-    const user = await userByName(db, body.username); if (!user) fail(404, 'Nessun giocatore con questo nome utente.', { code: 'no-user' });
+    const user = await userByName(db, body.username); if (!user) fail(404, 'Nessun giocatore con questo nome pubblico.', { code: 'no-user' });
     if (user.id === account.id) fail(422, 'Non puoi segnalare te stesso.', { code: 'self' });
     const reason = REPORT_REASONS[body.reason] ? body.reason : 'altro';
     const note = String(body.note ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -684,7 +682,7 @@ export async function socialRoutes(ctx) {
     if (tm[2] === 'invite' && method === 'POST') {
       if (t.owner_id !== account.id) fail(403, 'Solo chi ha creato il torneo può invitare.');
       if (t.status !== 'registration') fail(409, 'Il torneo è già cominciato.', { code: 'started' });
-      const user = await userByName(db, body.username); if (!user) fail(404, 'Nessun giocatore con questo nome utente.', { code: 'no-user' });
+      const user = await userByName(db, body.username); if (!user) fail(404, 'Nessun giocatore con questo nome pubblico.', { code: 'no-user' });
       const [a, b] = pairOf(account.id, user.id);
       if (!(await db.prepare('SELECT 1 AS one FROM mp_friends WHERE user_a = ? AND user_b = ?').bind(a, b).first())) fail(403, 'Puoi invitare solo i tuoi amici.', { code: 'not-friends' });
       await assertNotBlocked(db, account.id, user.id);

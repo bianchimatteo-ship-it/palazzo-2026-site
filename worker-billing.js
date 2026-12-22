@@ -13,6 +13,7 @@
 // Tokens: a purchase token is NEVER stored or logged: only its SHA-256 hash is (it identifies the purchase and cannot be used to call Google). A token belongs to ONE account.
 // Funds: the credit is written to credit_ledger (one row per purchase, UNIQUE token_hash) as `pending`; the game applies it to a career, saves, and only then confirms (`delivered`). A refund of a
 // credit not yet delivered cancels it; a refund of one already delivered subtracts nothing (the funds may have been spent or transferred): it is only flagged (refunded_at).
+import { adFreeDays } from './worker-pass.js';
 import { PRODUCTS, KIND, getProduct, entitlementsOfProduct, fundsLedgerId, APPLE_BUNDLE_ID, STORE_APPLE, resolveStoreProduct, logicalBasePlan } from './src/data/billing-catalog.js';
 import { signRequest } from './billing-verifier/signature.js';
 import { APPLE_APP_ID, appleAccountToken, appleHash, appleKeyOf, appleConfigured, authoritative, checkTransaction, normalizeApple, verifyAppleJws } from './worker-billing-apple.js';
@@ -177,6 +178,9 @@ async function entitlementsOf(db, userId, now = Date.now()) {
   const rows = (await db.prepare('SELECT entitlement, active, expires_at, state, source_token_hash FROM entitlements WHERE user_id = ?').bind(userId).all()).results ?? [];
   const out = {};
   for (const row of rows) out[row.entitlement] = { active: entitlementLive(row, now), expiresAt: row.expires_at ?? null, state: row.state ?? null };
+  // the days of Ad-Free given by the Pass: they run when no subscription does (worker-pass.js)
+  const given = await adFreeDays(db, userId, Boolean(out.adfree?.active), now).catch(() => null);
+  if (given?.active && !out.adfree?.active) out.adfree = { active: true, expiresAt: given.expiresAt, state: 'PASS' };
   return out;
 }
 async function overview(env, db, userId, now = Date.now(), open = purchasesEnabled(env)) {

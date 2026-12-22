@@ -10,7 +10,9 @@
 import {
   CATALOG, SEATS, createDuel, partiesClash, forfeit, newMatchConfig, normalizePlayer, objectiveStatus, optionsFor, other, prudentDecisions, proposeDeal, resolveWeek, respondDeal, revokeDeal, validateDecisions, viewFor, stableHash
 } from './duel/duel-engine.js';
-import { HttpError, SOCIAL, QUICK_MESSAGES, QUICK_REACTIONS, REPORT_REASONS, SOCIAL_SCHEMA, socialRoutes, sweepMultiplayer, afterMatchFinished, hubCounters, presenceFor, presenceForMany, namesOfMany, isBlocked, assertNotBlocked, settingsOf } from './worker-mp-social.js';
+import { HttpError, SOCIAL, QUICK_MESSAGES, QUICK_REACTIONS, REPORT_REASONS, SOCIAL_SCHEMA, socialRoutes, sweepMultiplayer, afterMatchFinished, hubCounters, presenceFor, presenceForMany, isBlocked, assertNotBlocked, settingsOf } from './worker-mp-social.js';
+import { nameKey } from './src/data/cosmetics.js';
+import { cardsOf, nameOf, namesOfMany, PROFILE_SCHEMA, publicProfile, searchNames, userByName, withPublicNames } from './worker-profile.js';
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel/duel-ai.js';
 import { DUEL_BASELINE } from './duel/baseline.generated.js';
 import { isAbsent as absentPlayer, TRACK_SCHEMA, abandon as abandonTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, myClock, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
@@ -60,7 +62,7 @@ const plus = (iso, hours) => new Date(Date.parse(iso) + hours * 3600000).toISOSt
 const parse = text => { try { return JSON.parse(text); } catch { return null; } };
 
 let schemaReady = null;
-const ensureMpSchema = db => (schemaReady ??= db.batch([...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...TRACK_SCHEMA].map(sql => db.prepare(sql))).catch(error => { schemaReady = null; throw error; }));
+const ensureMpSchema = db => (schemaReady ??= db.batch([...PROFILE_SCHEMA, ...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...TRACK_SCHEMA].map(sql => db.prepare(sql))).catch(error => { schemaReady = null; throw error; }));
 export const ensureMultiplayerSchema = db => ensureMpSchema(db);
 export const resetMpSchemaCache = () => { schemaReady = null; };
 
@@ -79,7 +81,7 @@ async function limit(db, user, bucket, max, windowSec, clock) {
 
 // ---------- storage ----------
 const matchRow = (db, id) => db.prepare('SELECT * FROM mp_matches WHERE id = ?').bind(id).first();
-const playersOf = async (db, id) => (await db.prepare('SELECT * FROM mp_players WHERE match_id = ? ORDER BY seat').bind(id).all()).results ?? [];
+const playersOf = async (db, id) => withPublicNames(db, (await db.prepare('SELECT * FROM mp_players WHERE match_id = ? ORDER BY seat').bind(id).all()).results ?? []);
 const seatOf = (players, userId) => players.find(item => item.user_id === userId)?.seat ?? null;
 const turnsOf = async (db, id, week) => (await db.prepare('SELECT * FROM mp_turns WHERE match_id = ? AND week = ?').bind(id, week).all()).results ?? [];
 async function loadMatch(db, id, userId, { needSeat = true } = {}) {
@@ -233,7 +235,7 @@ const H = { fail, commit, eventStmt, snapshotStmt, matchRow, playersOf, turnsOf,
 // the sweep of the running matches whose clock has passed (called by the cron of the Worker and, at most every 5 minutes, by a request)
 export async function sweepRunningMatches(env, db, at, clock = null) { return sweepRunning(H, env, db, at, clock); }
 // ---------- the API ----------
-export async function handleMultiplayer(request, env, url, { json, accountOf, ensureSchema, clock = null }) {
+export async function handleMultiplayer(request, env, url, { json, accountOf, ensureSchema, clock = null, levels = null }) {
   const path = url.pathname.replace(/\/+$/, '');
   if (path === '/api/mp/status') return json(request, { ok: true, enabled: enabled(env), service: 'multiplayer' });
   if (!enabled(env)) return json(request, { error: 'Il multiplayer non è attivo su questo sito.', code: 'disabled' }, 404);
@@ -241,8 +243,10 @@ export async function handleMultiplayer(request, env, url, { json, accountOf, en
   if (!db) return json(request, { error: 'Gli account non sono configurati su questo sito.' }, 503);
   await ensureSchema?.(db);
   await ensureMpSchema(db);
-  const account = await accountOf(db, request);
-  if (!account) return json(request, { error: 'Accedi con il tuo account per giocare in multiplayer.', code: 'login' }, 401);
+  const signed = await accountOf(db, request);
+  if (!signed) return json(request, { error: 'Accedi con il tuo account per giocare in multiplayer.', code: 'login' }, 401);
+  // in the Multiplayer a player is the public name of its profile: the login stays with the account (worker-profile.js)
+  const account = { ...signed, username: (await nameOf(db, signed.id)) ?? 'Giocatore' };
   let routeKey = null;
   try {
     if (request.method === 'POST' || request.method === 'PUT') {
@@ -269,7 +273,7 @@ export async function handleMultiplayer(request, env, url, { json, accountOf, en
     }
     await limit(db, account.id, request.method === 'GET' ? 'read' : 'write', request.method === 'GET' ? 240 : 90, 60, clock);
     await sweepMultiplayer(db, nowIso(env, clock)).then(done => done?.skipped ? null : sweepRunning(H, env, db, nowIso(env, clock), clock)).catch(() => null);   // at most every 5 minutes: expiry of lobbies and invitations does not wait for a screen
-    const answer = await route(request, env, db, account, url, path, body, clock);
+    const answer = await route(request, env, db, account, url, path, body, clock, levels);
     const status = answer.status ?? 200;
     const text = JSON.stringify(answer.body);
     if (routeKey) await db.prepare('UPDATE mp_requests SET status = ?, body = ? WHERE user_id = ? AND key = ?').bind(status, text, account.id, routeKey).run();
@@ -310,10 +314,8 @@ const matchSummary = (match, seats, userId, players = sharedParty(parse(match.co
 // ---------- friends and direct challenges ----------
 // A friend list that lives on the server (never in the browser): search by username among the existing accounts (nothing else of an account is ever returned), requests with a state, a friendship per pair,
 // and a direct challenge = a private lobby (the same mp_matches / mp_players / engine as every duel) with an addressee, an expiry and an inbox. No presence is published: the Worker has no reliable signal of it.
-const USERNAME = /^[A-Za-z0-9._-]{1,32}$/;
 const CHALLENGE_HOURS = 48, REQUEST_COOLDOWN_HOURS = 24, MAX_PENDING_OUT = 30, MAX_FRIENDS = 200;
 const pairOf = (a, b) => (a < b ? [a, b] : [b, a]);
-const userByName = (db, name) => USERNAME.test(String(name ?? '')) ? db.prepare('SELECT id, username FROM users WHERE lower(username) = lower(?)').bind(String(name)).first() : null;
 const namesOf = async (db, ids) => { const found = await namesOfMany(db, ids); const out = new Map(); for (const id of new Set(ids)) out.set(id, found.get(id) ?? 'Giocatore'); return out; };
 const friendsWith = async (db, a, b) => { const [x, y] = pairOf(a, b); return Boolean(await db.prepare('SELECT 1 AS yes FROM mp_friends WHERE user_a = ? AND user_b = ?').bind(x, y).first()); };
 // `userId`: a READ of the friends sweeps only the challenges that player is part of (what he sees is always exact; nobody else's rows are scanned on every read); the writes (and the periodic sweep) go on
@@ -361,14 +363,13 @@ async function friendsOverview(db, userId, at) {
     counters: await hubCounters(db, userId, at)
   };
 }
-async function socialRoute({ db, account, path, method, body, url, at, clock }) {
+async function socialRoute({ db, account, path, method, body, url, at, clock, levels = null }) {
   if (path === '/api/mp/friends' && method === 'GET') return ok(await friendsOverview(db, account.id, at));
   if (path === '/api/mp/users' && method === 'GET') {
     await limit(db, account.id, 'search', 30, 60, clock);
     const q = String(url.searchParams.get('q') ?? '').trim();
-    if (q.length < 3 || !USERNAME.test(q)) return ok({ users: [], hint: 'Scrivi almeno tre caratteri del nome utente.' });
-    const like = `${q.replace(/[\\%_]/g, c => `\\${c}`)}%`;
-    const rows = (await db.prepare("SELECT id, username FROM users WHERE lower(username) LIKE lower(?) ESCAPE '\\' AND id <> ? ORDER BY username LIMIT 8").bind(like, account.id).all()).results ?? [];
+    if (nameKey(q).length < 3 || q.length > 40) return ok({ users: [], hint: 'Scrivi almeno tre caratteri del nome pubblico.' });
+    const rows = await searchNames(db, q, account.id);
     const users = [];
     for (const row of rows) {
       const friend = await friendsWith(db, account.id, row.id);
@@ -378,7 +379,7 @@ async function socialRoute({ db, account, path, method, body, url, at, clock }) 
     }
     return ok({ users });
   }
-  const named = async () => { const user = await userByName(db, body.username); if (!user) fail(404, 'Nessun giocatore con questo nome utente.', { code: 'no-user' }); if (user.id === account.id) fail(422, 'Non puoi scegliere te stesso.', { code: 'self' }); return user; };
+  const named = async () => { const user = await userByName(db, body.username); if (!user) fail(404, 'Nessun giocatore con questo nome pubblico.', { code: 'no-user' }); if (user.id === account.id) fail(422, 'Non puoi scegliere te stesso.', { code: 'self' }); return user; };
   if (path === '/api/mp/friends/request' && method === 'POST') {
     await limit(db, account.id, 'friend-request', 20, 3600, clock);
     const user = await named();
@@ -429,17 +430,27 @@ async function socialRoute({ db, account, path, method, body, url, at, clock }) 
     ]);
     return ok({ state: 'removed', username: user.username });
   }
-  const profile = /^\/api\/mp\/users\/([A-Za-z0-9._-]{1,32})\/profile$/.exec(path);
+  // the small cards of the lists: at most 60 names at a time; whoever is not let in by the owner gets the name only
+  if (path === '/api/mp/cards' && method === 'POST') {
+    await limit(db, account.id, 'cards', 60, 60, clock);
+    const names = [...new Set((Array.isArray(body.names) ? body.names : []).filter(item => typeof item === 'string' && item.length <= 40))].slice(0, 60), ids = new Map();
+    for (const name of names) { const user = await userByName(db, name); if (user) ids.set(name, user.id); }
+    const cards = await cardsOf(db, account.id, [...ids.values()], { levels });
+    return ok({ cards: Object.fromEntries([...ids].filter(([, id]) => cards.has(id)).map(([name, id]) => [name, cards.get(id)])) });
+  }
+  const profile = /^\/api\/mp\/users\/([^/]{1,240})\/profile$/.exec(path);
   if (profile && method === 'GET') {
-    const user = await userByName(db, profile[1]);
-    if (!user || !(await friendsWith(db, account.id, user.id))) fail(404, 'Profilo non disponibile: si vede solo quello degli amici.', { code: 'no-profile' });
+    let wanted = ''; try { wanted = decodeURIComponent(profile[1]); } catch { /* not a name */ }
+    const user = await userByName(db, wanted), friend = user ? await friendsWith(db, account.id, user.id) : false;
+    const card = user ? await publicProfile(db, account.id, user.id, { levels }) : null;
+    if (!card) fail(404, 'Profilo non disponibile: il giocatore non lo mostra a tutti.', { code: 'no-profile' });
     const rows = (await db.prepare("SELECT mp_players.seat AS seat, mp_matches.winner_seat AS winner, mp_matches.mode AS mode FROM mp_players JOIN mp_matches ON mp_matches.id = mp_players.match_id WHERE mp_players.user_id = ? AND mp_matches.status = 'finished'").bind(user.id).all()).results ?? [];
     const human = rows.filter(r => r.mode === 'human');
     const won = human.filter(r => r.winner === r.seat).length;
     const [a, b] = pairOf(account.id, user.id);
     const since = (await db.prepare('SELECT since FROM mp_friends WHERE user_a = ? AND user_b = ?').bind(a, b).first())?.since ?? null;
     const together = (await db.prepare("SELECT COUNT(*) AS n FROM mp_players me JOIN mp_players him ON him.match_id = me.match_id AND him.user_id = ? JOIN mp_matches ON mp_matches.id = me.match_id WHERE me.user_id = ? AND mp_matches.status = 'finished'").bind(user.id, account.id).first())?.n ?? 0;
-    return ok({ profile: { username: user.username, since, played: human.length, won, lost: human.length - won, againstAi: rows.length - human.length, withYou: together } });
+    return ok({ profile: { ...card, username: user.username, friend, since, played: human.length, won, lost: human.length - won, againstAi: rows.length - human.length, withYou: together } });
   }
   if (path === '/api/mp/challenges' && method === 'POST') {
     await limit(db, account.id, 'challenge', 10, 3600, clock);
@@ -505,11 +516,11 @@ async function socialRoute({ db, account, path, method, body, url, at, clock }) 
   return null;
 }
 
-async function route(request, env, db, account, url, path, body, clock) {
+async function route(request, env, db, account, url, path, body, clock, levels = null) {
   const at = nowIso(env, clock);
   const method = request.method;
   if (path === '/api/mp/rules' && method === 'GET') return ok({ rules: publicRules() });
-  const social = await socialRoute({ db, account, path, method, body, url, at, clock });
+  const social = await socialRoute({ db, account, path, method, body, url, at, clock, levels });
   if (social) return social;
   const extra = await socialRoutes({ db, account, path, method, body, url, at, clock, limit, ok, helpers: { loadMatch, activeCount, MAX_ACTIVE, AI_LEVELS, aiSetup: aiPlayerSetup } });
   if (extra) return extra;

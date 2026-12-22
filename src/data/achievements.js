@@ -53,7 +53,7 @@ function coveredWeeks(spans) {
 }
 const EXECUTIVE = /ministro|ministra|presidente del consiglio|sindac|assessor|presidente (di|della|del) (regione|provincia|municipio)|sottosegretari/i;
 const baseTitle = title => String(title ?? '').replace(/\s*\([^)]*\)\s*$/g, '').replace(/\s*·.*$/, '').trim().toLowerCase();
-export const METRICS = Object.freeze(['offices', 'serviceWeeks', 'wins', 'campaigns', 'partyRank', 'sections', 'executiveWeeks', 'majorities', 'assemblyVotes', 'seats', 'proposals', 'approved', 'works', 'promises', 'treaties', 'allies', 'balanceWeeks', 'decisions', 'weeks']);
+export const METRICS = Object.freeze(['offices', 'serviceWeeks', 'wins', 'campaigns', 'partyRank', 'sections', 'executiveWeeks', 'majorities', 'assemblyVotes', 'seats', 'proposals', 'approved', 'works', 'promises', 'treaties', 'allies', 'balanceWeeks', 'decisions', 'weeks', 'winsLocal', 'winsMid', 'winsNational', 'terms']);
 // Everything is counted from what the save proves; lists the game keeps short can only undercount (the stored value never goes down: mergeMetrics keeps the highest).
 export function careerMetrics(state) {
   const game = state?.game, career = state?.career;
@@ -70,6 +70,7 @@ export function careerMetrics(state) {
   const ownLaws = [...unique.values()].filter(law => !law.sponsor);
   const history = list(career.parliamentHistory);
   const proposed = Math.max(ownLaws.length, history.filter(item => item.type === 'legge-proposta').length);
+  const won = level => list(career.electionHistory).filter(item => item.personalMandate === true && level.test(String(item.electionType ?? '').toLowerCase())).length;
   const org = game.party?.org ?? null, diplomacy = state.diplomacy ?? null, personal = state.personal ?? null;
   const rank = game.party ? (game.party.affiliation === 'founder' ? 5 : Math.min(5, num(game.party.rank))) : 0;
   const healthy = personal?.enabled && num(personal.health) >= 55 && num(personal.family) >= 50 && num(personal.stress) <= 60;
@@ -86,7 +87,9 @@ export function careerMetrics(state) {
     treaties: list(diplomacy?.treaties).filter(item => ['firmato', 'ratificato', 'scaduto'].includes(item.status)).length,
     allies: diplomacy?.countries ? Object.values(diplomacy.countries).filter(item => num(item?.trust ?? item?.relation) >= 65).length : 0,
     balanceWeeks: healthy && stamp(personal.since) != null && now != null ? Math.max(0, Math.floor((now - stamp(personal.since)) / (7 * DAY))) : 0,
-    decisions: num(game.record?.decisions?.made)
+    decisions: num(game.record?.decisions?.made),
+    // for the Pass: the mandates won at the polls by level, and the public offices held to the end (half a year at least)
+    winsLocal: won(/comunal|municip/), winsMid: won(/provincial|regional/), winsNational: won(/politich|europee|nazional/), terms: mine.filter(item => item.endDate && coveredWeeks(spans([item])) >= 26).length
   };
 }
 export const mergeMetrics = (a, b) => ({ ...Object.fromEntries(METRICS.map(key => [key, Math.max(num(a?.[key]), num(b?.[key]))])), ...(b?.lineage ?? a?.lineage ? { lineage: b?.lineage ?? a.lineage } : {}) });

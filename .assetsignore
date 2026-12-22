@@ -53,3 +53,11 @@ worker-test-access.js
 worker-testlab.js
 worker-constants.js
 app-identity.json
+worker-billing-apple.js
+worker-mp-social.js
+worker-mp-tracks.js
+worker-multiplayer.js
+worker-pass.js
+worker-profile.js
+worker-push.js
+worker-rewards.js

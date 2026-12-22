@@ -4,7 +4,9 @@
 import { testAccessGate, privateResponse } from './worker-test-access.js';
 import { handleTranslate } from './worker-translate.js';
 import { handleBilling, BILLING_SCHEMA } from './worker-billing.js';
-import { handleRewards, afterCareerSaved, issueStatements, videoVoucher, dailyVoucher, blockVoucher, communityVouchers, doubleStatements, DEPOSIT, LEDGER_COLUMNS, REWARDS_SCHEMA, REWARDS_TABLES } from './worker-rewards.js';
+import { PROFILE_SCHEMA, PROFILE_TABLES, handleProfile } from './worker-profile.js';
+import { PASS_SCHEMA, PASS_TABLES, handlePass, passAfterSave, passCards, passEnabled, settlePass, videoXp } from './worker-pass.js';
+import { handleRewards, afterCareerSaved, careersOf, issueStatements, videoVoucher, dailyVoucher, blockVoucher, communityVouchers, doubleStatements, DEPOSIT, LEDGER_COLUMNS, REWARDS_SCHEMA, REWARDS_TABLES } from './worker-rewards.js';
 import { handleTestLab } from './worker-testlab.js';
 import { handleMultiplayer, ensureMultiplayerSchema, multiplayerEnabled } from './worker-multiplayer.js';
 import { purgeMultiplayerUser, sweepMultiplayer } from './worker-mp-social.js';
@@ -202,7 +204,9 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS logos (user_id TEXT NOT NULL, party_id TEXT NOT NULL, version INTEGER NOT NULL, sha256 TEXT, mime TEXT, bytes INTEGER, width INTEGER, height INTEGER, name TEXT, origin TEXT, object_key TEXT, deleted_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, party_id))',
   // In-app purchases (migrations/0011_billing.sql has the same text, worker-billing.js): purchases, entitlements, funds credit ledger and the notifications received from Google Play.
-  ...BILLING_SCHEMA, ...REWARDS_SCHEMA
+  ...BILLING_SCHEMA, ...REWARDS_SCHEMA,
+  // The global profile and the Politicando Pass (migrations/0020_reward_center_pass.sql has the same text; worker-profile.js, worker-pass.js).
+  ...PROFILE_SCHEMA, ...PASS_SCHEMA
 ];
 let schemaReady = null;
 // Migration «0006-rewards»: the columns that tables made by an earlier version of the rewards lack. The tables are read with PRAGMA table_info and a column is added ONLY when it is missing; any other error
@@ -243,6 +247,7 @@ const COMMUNITY_REWARDS = ['instagram', 'tiktok', 'benvenuto'];
 const AD_COMPLETION_ID = /^[\w.:|~-]{8,160}$/;
 // The two newer rewards of the same video (src/data/simulation/funds-ad-rules.js): money for the treasury of the party and electoral preparation. NO reward of an ordinary video has a commercial limit, per day or in total.
 const AD_EXTRA = ['tesoreria', 'preparazione'];
+const passLevels = (env, db) => ids => passCards(env, db, ids);   // the level of the season on the cards of the profiles
 // The technical guard against scripts: more completed videos in a minute than videos can physically be watched (they last 15–30 seconds, one at a time). A player never meets it; the completion is not lost, the game sends it again. (AD_PER_MINUTE is a plain variable: an infrastructure setting, raised by the checks that send many claims at once.)
 const AD_PER_MINUTE = 8;
 // A reward that is switched off on the Worker cannot be claimed whatever a client says (TikTok: off until the rules of the platform allow a reward for a follow; COMMUNITY_TIKTOK_ENABLED=1 turns it on).
@@ -604,8 +609,8 @@ async function writeSave(db, account, slot, { current, info, body, reason, lastR
   return { written, revision, updatedAt };
 }
 // What the copy just written proves (the facts for the deposit, the achievements, the Pass). The save is already safe: nothing here can make it fail.
-async function readCareer(db, userId, decoded, slot) {
-  try { const out = await afterCareerSaved(db, userId, decoded.state, slot, { lab: decoded.lab }); return out?.unlocked?.length ? { unlocked: out.unlocked } : {}; }
+async function readCareer(env, db, userId, decoded, slot) {
+  try { const out = await afterCareerSaved(db, userId, decoded.state, slot, { lab: decoded.lab }); await passAfterSave(env, db, userId, out); return out?.unlocked?.length ? { unlocked: out.unlocked } : {}; }
   catch (error) { console.error('readCareer', String(error?.message ?? error).slice(0, 120)); return {}; }
 }
 const conflictAnswer = async (request, db, account, slot, extra = {}) => json(request, { error: 'Questo salvataggio è stato aggiornato da un altro dispositivo.', conflict: true, ...extra, remote: remoteOf(await currentRow(db, account.id, slot)) }, 409);
@@ -658,7 +663,7 @@ async function deleteAccountData(db, userId) {
     db.prepare('DELETE FROM reward_ad_extra WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM entitlements WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM credit_ledger WHERE user_id = ?').bind(userId),
-    ...REWARDS_TABLES.map(table => db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId)),
+    ...[...REWARDS_TABLES, ...PROFILE_TABLES, ...PASS_TABLES].map(table => db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId)),
     db.prepare('DELETE FROM purchases WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM purchase_apple WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM users WHERE id = ?').bind(userId)
@@ -876,12 +881,13 @@ async function bookAdReward(request, env, db, userId, body) {
   // deposit of the account; the older clients keep crediting the career that is open, as before.
   const reward = body?.reward === undefined ? 'sondaggi' : body.reward;
   const native = platform === 'android' || (platform === 'ios' && IOS_APPODEAL_ENABLED), deposit = body?.deposit === true && !userId.startsWith('device:');
-  if (!['sondaggi', 'fondi', ...AD_EXTRA, ...(deposit ? ['raddoppio'] : [])].includes(reward) || (reward !== 'sondaggi' && !native)) return json(request, { error: 'Questa ricompensa non è attiva su questa piattaforma.', code: 'disabled' }, 403);
+  if (!['sondaggi', 'fondi', ...AD_EXTRA, ...(deposit ? ['raddoppio', ...(passEnabled(env) ? ['xp'] : [])] : [])].includes(reward) || (reward !== 'sondaggi' && !native)) return json(request, { error: 'Questa ricompensa non è attiva su questa piattaforma.', code: 'disabled' }, 403);
   const FIND = 'SELECT career_id AS careerId, claimed_at AS at FROM reward_ads WHERE user_id = ? AND ad_id = ? UNION ALL SELECT career_id, claimed_at FROM reward_ad_funds WHERE user_id = ? AND ad_id = ? UNION ALL SELECT career_id, claimed_at FROM reward_ad_extra WHERE user_id = ? AND ad_id = ?';
   const claimed = () => db.prepare(FIND).bind(userId, id, userId, id, userId, id).first();
   const points = reward === 'sondaggi' ? { points: config.rewardPoints } : {};
   const repeated = row => json(request, { ok: true, credited: Boolean(deposit && row.careerId === DEPOSIT), duplicate: !(deposit && row.careerId === DEPOSIT), ...(deposit && row.careerId === DEPOSIT ? { deposit: true, repeated: true } : {}), reward, ...points });
   const before = await claimed();
+  if (before && reward === 'xp') { const xp = await videoXp(env, db, userId, id); return json(request, { ok: true, credited: true, repeated: true, reward, xp: xp.xp ?? 0 }); }
   if (before) return repeated(before);
   const at = new Date().toISOString(), minute = new Date(Date.now() - 60_000).toISOString();
   const recent = await db.prepare('SELECT (SELECT COUNT(*) FROM reward_ads WHERE user_id = ? AND claimed_at > ?) + (SELECT COUNT(*) FROM reward_ad_funds WHERE user_id = ? AND claimed_at > ?) + (SELECT COUNT(*) FROM reward_ad_extra WHERE user_id = ? AND claimed_at > ?) AS n').bind(userId, minute, userId, minute, userId, minute).first();
@@ -895,10 +901,12 @@ async function bookAdReward(request, env, db, userId, body) {
   let voucher = null;
   if (where === DEPOSIT) {
     const when = { sql: 'EXISTS (SELECT 1 FROM ' + (reward === 'fondi' ? 'reward_ad_funds' : 'reward_ad_extra') + ' WHERE user_id = ? AND ad_id = ? AND claimed_at = ?)', params: [userId, id, at] };
-    voucher = reward === 'raddoppio' ? await doubleStatements(db, userId, String(body?.ledgerId ?? ''), when) : await issueStatements(db, userId, videoVoucher(id, reward), { at, when });
-    if (voucher.error) return json(request, voucher.error[1], voucher.error[0]);
+    voucher = reward === 'xp' ? null : reward === 'raddoppio' ? await doubleStatements(db, userId, String(body?.ledgerId ?? ''), when) : await issueStatements(db, userId, videoVoucher(id, reward), { at, when });
+    if (voucher?.error) return json(request, voucher.error[1], voucher.error[0]);
   }
   const written = (await db.batch([book, ...(voucher?.statements ?? [])]))[0];
+  // XP of the Pass: the completion is booked, then its event is written with the same id (a lost answer asks again and finds it); two a day
+  if (reward === 'xp' && written?.meta?.changes > 0) { const xp = await videoXp(env, db, userId, id); return json(request, { ok: true, credited: xp.ok, reward, xp: xp.xp ?? 0, ...(xp.ok ? {} : { code: xp.code }) }); }
   if (written?.meta?.changes > 0) return json(request, { ok: true, credited: true, reward, ...points, ...(voucher ? { deposit: true, ledgerId: voucher.ledgerId } : {}) });
   const row = await claimed();
   return row ? repeated(row) : json(request, { error: 'Il premio non è stato registrato: riprova.', code: 'busy' }, 503);
@@ -1161,6 +1169,8 @@ async function handleAccounts(request, env, url) {
   }
   const reward = path.startsWith('/api/account/deposit') || path.startsWith('/api/account/achievements') ? await handleRewards(request, env, new URL(path, url), { json, account, db, unpackSave, romeRotation: dailyRotation(env) }) : null;
   if (reward) return reward;
+  if (path === '/api/account/profile') return handleProfile(request, env, url, { json, account, db, guard: () => accountGuard(db, request, 'profilo', 40, false, account.id), levels: passLevels(env, db) });
+  if (path.startsWith('/api/account/pass')) return handlePass(request, env, new URL(path, url), { json, account, db, careers: () => careersOf(db, account.id, unpackSave) });
   if (path === '/api/logos' || path.startsWith('/api/logos/')) return handleLogos(request, env, db, account, path);
   if (path === '/api/saves' && request.method === 'GET') {
     const { results } = await db.prepare('SELECT s.slot AS slot, s.name AS name, s.meta AS meta, s.revision AS revision, s.size AS size, s.updated_at AS updatedAt, t.progress AS progress, t.career_id AS careerId FROM saves s LEFT JOIN save_state t ON t.user_id = s.user_id AND t.slot = s.slot WHERE s.user_id = ? ORDER BY s.updated_at DESC').bind(account.id).all();
@@ -1203,7 +1213,7 @@ async function handleAccounts(request, env, url) {
     const kept = await slotState(db, account.id, slot, current);
     const outcome = await writeSave(db, account, slot, { current, info: decoded.info, body: source, reason: 'ripristino', lastRevision: kept?.lastRevision ?? 0, origin: { kind: Number.isInteger(body.historyId) ? 'cronologia' : 'dispositivo', replaced: current?.revision ?? null } });
     if (!outcome.written) return conflictAnswer(request, db, account, slot, { code: 'conflict' });
-    const news = await readCareer(db, account.id, decoded, slot);
+    const news = await readCareer(env, db, account.id, decoded, slot);
     return json(request, { ok: true, slot, revision: outcome.revision, updatedAt: outcome.updatedAt, restored: true, ...news });
   }
   if (sub) return json(request, { error: 'Richiesta non riconosciuta.' }, 404);
@@ -1250,7 +1260,7 @@ async function handleAccounts(request, env, url) {
     const origin = { kind: 'auto', baseRevision: body.baseRevision, localRevision: decoded.info.localRevision, claimed: body.origin && typeof body.origin === 'object' ? { device: String(body.origin.device ?? '').slice(0, 40) || null, localRevision: Number.isSafeInteger(body.origin.localRevision) ? body.origin.localRevision : null } : null };
     const outcome = await writeSave(db, account, slot, { current, info: decoded.info, body, reason: 'sostituita', lastRevision: kept?.lastRevision ?? 0, origin });
     if (!outcome.written) return conflictAnswer(request, db, account, slot, { code: 'conflict' });
-    const news = await readCareer(db, account.id, decoded, slot);
+    const news = await readCareer(env, db, account.id, decoded, slot);
     return json(request, { ok: true, slot, revision: outcome.revision, updatedAt: outcome.updatedAt, progress: decoded.info.progress, ...news });
   }
   return json(request, { error: 'Richiesta non riconosciuta.' }, 404);
@@ -1310,7 +1320,7 @@ async function handleApi(request, env, ctx = null) {
   if (url.pathname.startsWith('/api/testlab')) return handleTestLab(request, env, url, { json, accountOf, ensureSchema });
   if (url.pathname.startsWith('/api/push/')) return handlePush(request, env, url, { json, accountOf, ensureSchema });
   if (url.pathname.startsWith('/api/mp/')) {
-    const answer = await handleMultiplayer(request, env, url, { json, accountOf, ensureSchema });
+    const answer = await handleMultiplayer(request, env, url, { json, accountOf, ensureSchema, levels: passLevels(env, env.ACCOUNTS) });
     // Push notifications (PUSH_ENABLED=1): what this request changed is turned into messages right after the answer; a failure here never touches the answer.
     if (env.PUSH_ENABLED === '1' && request.method !== 'GET' && answer.status < 400 && env.ACCOUNTS) {
       const work = pushSweep(env, env.ACCOUNTS).then(() => deliverPending(env, env.ACCOUNTS)).catch(() => null);
@@ -1428,6 +1438,6 @@ export default {
   // Daily (wrangler.jsonc, triggers.crons): expired sessions and old attempts go even when nobody logs in.
   async scheduled(event, env, ctx) {
     if (!env.ACCOUNTS) return;
-    ctx.waitUntil((async () => { await ensureSchema(env.ACCOUNTS); await cleanupExpired(env.ACCOUNTS); await runRetention(env); if (multiplayerEnabled(env)) { try { await ensureMultiplayerSchema(env.ACCOUNTS); await sweepMultiplayer(env.ACCOUNTS, new Date().toISOString(), { force: true }); } catch { /* the next run tries again */ } } if (env.PUSH_ENABLED === '1') { try { await cleanupPush(env.ACCOUNTS); await pushSweep(env, env.ACCOUNTS); await deliverPending(env, env.ACCOUNTS); } catch { /* the next run tries again */ } } })());
+    ctx.waitUntil((async () => { await ensureSchema(env.ACCOUNTS); await cleanupExpired(env.ACCOUNTS); await runRetention(env); try { await settlePass(env, env.ACCOUNTS); } catch (error) { console.error('settlePass', String(error?.message ?? error).slice(0, 120)); } if (multiplayerEnabled(env)) { try { await ensureMultiplayerSchema(env.ACCOUNTS); await sweepMultiplayer(env.ACCOUNTS, new Date().toISOString(), { force: true }); } catch { /* the next run tries again */ } } if (env.PUSH_ENABLED === '1') { try { await cleanupPush(env.ACCOUNTS); await pushSweep(env, env.ACCOUNTS); await deliverPending(env, env.ACCOUNTS); } catch { /* the next run tries again */ } } })());
   }
 };

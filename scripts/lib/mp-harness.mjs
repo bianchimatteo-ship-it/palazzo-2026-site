@@ -1,5 +1,7 @@
 // A Cloudflare D1 stand-in on node:sqlite and a driver for worker-multiplayer.js: the same SQL the Worker sends to D1 runs here, with a clock the test controls.
 import { DatabaseSync } from 'node:sqlite';
+import { nameLikeLogin } from './local-worker.mjs';
+import { PROFILE_SCHEMA } from '../../worker-profile.js';
 import { handleMultiplayer, resetMpSchemaCache } from '../../worker-multiplayer.js';
 
 export function createD1() {
@@ -24,6 +26,8 @@ export function createHarness({ start = '2027-01-10T08:00:00.000Z', enabled = tr
   let time = Date.parse(start);
   const clock = () => new Date(time);
   db.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, iterations INTEGER NOT NULL, created_at TEXT NOT NULL)');
+  for (const sql of PROFILE_SCHEMA) db.exec(sql);
+  nameLikeLogin(db.sqlite);   // (the names of these suites are the public ones: scripts/check-profile.mjs has the real behaviour)
   const addUsers = (...names) => { for (const name of names) db.sqlite.prepare('INSERT OR IGNORE INTO users (id, username, salt, hash, iterations, created_at) VALUES (?, ?, ?, ?, 1, ?)').run(`u-${name}`, name, 'salt', 'hash', '2027-01-01T00:00:00.000Z'); };
   const env = { ACCOUNTS: db, MULTIPLAYER_ENABLED: enabled ? '1' : '0' };
   const accountOf = async (_db, request) => { const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, ''); return token ? { id: `u-${token}`, username: token } : null; };

@@ -9,7 +9,7 @@
 // again by id when that career is opened, on any device (the save keeps the ids it has received: src/core/funds-credit.js); two devices cannot take the same voucher because the UPDATE asks for state = 'pending'.
 // RESIDUAL RISK: the career is played on the device. The Worker checks the copy it holds, it cannot stop a player from editing a save by hand. The prizes give nothing in the Multiplayer.
 import { careerFactsOf, optionFor, payloadOfDay, ROTATION, rotationOf, voucherFor, weekdayOf, VIDEO_VOUCHERS, BLOCK_VOUCHERS, COMMUNITY_VOUCHERS } from './src/data/rewards-center.js';
-import { ACHIEVEMENTS, ACHIEVEMENTS_VERSION, TIER_VOUCHERS, achievementValues, careerMetrics, mergeMetrics, reachedTiers, tierItems } from './src/data/achievements.js';
+import { ACHIEVEMENTS, ACHIEVEMENTS_VERSION, METRICS, TIER_VOUCHERS, achievementValues, careerMetrics, mergeMetrics, reachedTiers, tierItems } from './src/data/achievements.js';
 
 export const REWARDS_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS credit_ledger_events (id INTEGER PRIMARY KEY AUTOINCREMENT, ledger_id TEXT NOT NULL, user_id TEXT NOT NULL, kind TEXT NOT NULL, career_id TEXT, detail TEXT, at TEXT NOT NULL)',
@@ -78,12 +78,16 @@ export async function afterCareerSaved(db, userId, state, slot, { lab = false } 
   const facts = careerFactsOf(state), metrics = careerMetrics(state);
   if (!facts || !metrics) return null;
   await db.prepare('UPDATE save_state SET facts = ? WHERE user_id = ? AND slot = ?').bind(JSON.stringify(facts), userId, slot).run();
-  const row = await db.prepare('SELECT metrics FROM achievement_progress WHERE user_id = ? AND career_id = ?').bind(userId, facts.careerId).first();
-  const before = parse(row?.metrics), merged = mergeMetrics(before, metrics), at = new Date().toISOString();
+  const rows = ((await db.prepare('SELECT career_id AS id, metrics FROM achievement_progress WHERE user_id = ?').bind(userId).all()).results ?? []).map(row => ({ id: row.id, metrics: parse(row.metrics) }));
+  const before = rows.find(row => row.id === facts.careerId)?.metrics ?? null, merged = mergeMetrics(before, metrics), at = new Date().toISOString();
   if (!before || JSON.stringify(before) !== JSON.stringify(merged)) await db.prepare('INSERT INTO achievement_progress (user_id, career_id, metrics, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, career_id) DO UPDATE SET metrics = excluded.metrics, updated_at = excluded.updated_at').bind(userId, facts.careerId, JSON.stringify(merged), at).run();
   // a career seen for the first time and already under way brings what it proves (retroactive): the prizes are given, the Pass is not
   const unlocked = await settleAchievements(db, userId, { retro: !before && metrics.weeks > 2, ref: facts.careerId });
-  return { facts, before, metrics: merged, unlocked, lab, first: !before };
+  // For the Pass: what is NEW with respect to everything the account already had for this career, whatever copy it came from. A career met for the first time starts from what it holds: only the first weeks of a new one count, never its offices.
+  const same = rows.filter(row => row.metrics?.lineage === metrics.lineage).map(row => row.metrics), fresh = metrics.weeks <= 4 ? { ...metrics, weeks: 0, decisions: 0, assemblyVotes: 0, proposals: 0 } : metrics;
+  const known = same.length ? same.reduce(mergeMetrics) : mergeMetrics(fresh, null);
+  const deltas = Object.fromEntries(METRICS.map(key => [key, Math.max(0, Number(metrics[key] ?? 0) - Number(known[key] ?? 0))]));
+  return { facts, before, metrics: merged, unlocked, lab, first: !before, known, deltas, lineageKey: (await sha(String(metrics.lineage))).slice(0, 16) };
 }
 async function mpTotals(db, userId) {
   try { const row = await db.prepare('SELECT COALESCE(SUM(completed), 0) AS completed, COALESCE(SUM(won), 0) AS won FROM mp_ratings WHERE user_id = ?').bind(userId).first(); return { completed: Number(row?.completed ?? 0), won: Number(row?.won ?? 0) }; }
