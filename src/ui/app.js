@@ -78,7 +78,7 @@ import { createBillingService } from '../data/repositories/billing-service.js?v=
 import { playUiMotion } from './motion-kit.js?v=20261222-1';
 let enteredPage = null;
 import { FINANCE_TEXT, modeGuideOf, pageAvailability, partySectionLabel, peoplePageText, peopleMode } from '../core/mode-matrix.js?v=20261222-1';
-import { FORMS as STATE_FORMS, REGIME_ROLES, careerFieldsOf, defaultRegimeRole, formAllows as stateFormAllows, formOf as stateFormOf, regimeRoleOf, rolesOfScenario } from '../core/game-modes.js?v=20261222-1';
+import { FORMS as STATE_FORMS, REGIME_ROLES, electoralModeOf, isScenarioStart, modeProfile, positionOf, careerFieldsOf, defaultRegimeRole, formAllows as stateFormAllows, formOf as stateFormOf, regimeRoleOf, rolesOfScenario } from '../core/game-modes.js?v=20261222-1';
 // the office an alternative career really holds (the Sovereign, the head of the regime, a court councillor...), shown where the classic career shows its party rank
 // The video of the polls is offered only when its advantage can really apply to this career (store.adRewardBlock): otherwise the button is off and says why. The provider stays the same.
 const withAdBlock = (store, snapshot) => { if (!snapshot?.ads || snapshot.ads.code === 'not-configured') return snapshot; const block = store.adRewardBlock?.(); return block ? { ...snapshot, ads: { ...snapshot.ads, available: false, code: 'not-applicable', reason: block } } : snapshot; };
@@ -235,11 +235,11 @@ function topBand(state, party, career) {
   const game = state.game;
   // under a form of State without free elections the band says the role in the regime and the form, never a «next vote» that cannot happen
   const form = game ? stateFormOf(state) : null;
-  const noVote = form && !stateFormAllows(form, 'elections');
+  const noVote = form && electoralModeOf(form) !== 'libere';
   const role = (game && regimeRoleTitle(state)) || game?.party?.rankTitle || '';
   const next = noVote ? null : (game?.elections ?? []).filter(item => item.status !== 'held' && item.electionDate).sort((a, b) => a.electionDate.localeCompare(b.electionDate))[0];
   const left = career && game ? [role, noVote && !stateFormAllows(form, 'parties') ? null : party?.name].filter(Boolean).join(' · ') || 'Carriera politica' : 'Politicando 2026';
-  const right = next ? `Prossimo voto · ${formatDate(next.electionDate, { day: 'numeric', month: 'short', year: 'numeric' })}` : noVote ? `${STATE_FORMS[form]?.label ?? form} · nessuna elezione libera` : 'Simulazione in corso';
+  const right = next ? `Prossimo voto · ${formatDate(next.electionDate, { day: 'numeric', month: 'short', year: 'numeric' })}` : noVote ? `${STATE_FORMS[form]?.label ?? form} · ${electoralModeOf(form) === 'controllate' ? 'consultazioni controllate' : 'nessuna elezione libera'}` : 'Simulazione in corso';
   return `<div class="top-band" aria-hidden="true"><span class="top-band-left">${esc(left)}</span><span class="top-band-right"><i class="top-band-dot"></i>${esc(right)}</span></div>`;
 }
 const sourceLabel = source => source === DATA_SOURCES.REAL ? 'Dato reale' : source === DATA_SOURCES.USER ? 'Creato da te' : 'Simulazione';
@@ -695,11 +695,11 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const gameParty = store.hasCareer() ? state.game?.party ?? null : null;
     const record = gameParty ? (findParty(gameParty.partyId) ?? { id: gameParty.partyId, label: gameParty.label }) : null;
     const force = record ? state.world?.parties?.find(item => item.isPlayer) : null;
-    return partyIdentity({ party: record, force, logo: record ? logoFor(record) : null });
+    return partyIdentity({ party: record, force, logo: record ? logoFor(record) : null, office: !record && store.hasCareer() && isScenarioStart(state.career) ? { title: positionOf(state) ?? modeProfile(state.career).label, place: STATE_FORMS[state.regime?.form]?.label ?? modeProfile(state.career).label } : null });
   };
   // The same for a saved career known only by its meta (slots, online saves): the party it was saved in.
   const metaIdentity = meta => {
-    if (!meta?.party || meta.party === 'Indipendente') return partyIdentity();
+    if (!meta?.party || meta.party === 'Indipendente' || (!meta.partyId && meta.scenario)) return partyIdentity({ office: meta?.scenario ? { title: meta.role, place: meta.scenario } : null });
     const record = meta.partyId ? findParty(meta.partyId) : null;
     return partyIdentity({ party: record ?? { id: meta.partyId ?? null, label: meta.party }, logo: record ? logoFor(record) : null });
   };
@@ -1134,8 +1134,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // what those checks need is filled from the scenario (altCareerDefaults) before its checks run.
   const wizardStepErrors = step => {
     const view = wizardStepsOf(wizard)[step - 1]?.[3];
-    if (wizard.modeFamily === 'alternativa') altCareerDefaults(wizard);
-    if (view === 'scenario') return [...(rolesOfScenario(wizard.scenario).some(item => item.id === wizard.regimeRole) ? [] : ['Scegli la carica che ricopri nello scenario.']), ...[startDateProblem(wizard.startDate, wizard.currentDate)].filter(Boolean)];
+    if (wizard.modeFamily === 'alternativa') altCareerDefaults(wizard, realDatabase.parliamentaryGroups ?? []);
+    if (view === 'scenario') return [...(rolesOfScenario(wizard.scenario).some(item => item.id === wizard.regimeRole) ? [] : ['Scegli la carica che ricopri nello scenario.']), ...(wizard.regimeRole === 'dirigente' && !wizard.altParty ? ['Scegli il partito che dirigi nel Regno.'] : []), ...[startDateProblem(wizard.startDate, wizard.currentDate)].filter(Boolean)];
     if (wizard.modeFamily === 'alternativa' && view === 6) return [];
     return [...(view === 5 ? [startDateProblem(wizard.startDate, wizard.currentDate)].filter(Boolean) : []), ...validateWizardStep(wizard, view, selectableParties(), realDatabase.parliamentaryGroups ?? [], wizardTerritory(), { requireTerritory: true }), ...(view === 5 && wizard.modeFamily !== 'alternativa' ? [...store.pollScenarioView(pollScenarioOf(wizard)).problems, ...[startDateProblem(wizard.startDate, wizard.currentDate)].filter(Boolean)] : [])];
   };
@@ -1478,7 +1478,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       // The career in progress is kept, and the browser's confirmation waited for, before the new one takes its place: if it cannot be kept nothing is replaced.
       await store.preserveCurrent();
       wizard.startDate = wizard.currentDate;
-      if (wizard.modeFamily === 'alternativa') altCareerDefaults(wizard);
+      if (wizard.modeFamily === 'alternativa') altCareerDefaults(wizard, realDatabase.parliamentaryGroups ?? []);
       const photoSource = wizard.photoSource ?? null; delete wizard.photoSource;
       const player = store.createCareer(wizard,realParties(),realDatabase.parliamentaryGroups ?? []);
       // A career created while signed in is the account's from the start: its first saved copy goes online (the player can still choose «solo qui» later). Created signed out, it stays local.
@@ -2263,6 +2263,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const regimeDecide = event.target.closest('[data-regime-decide]');
     if (regimeDecide) {
       try { store.regimeDecide(regimeDecide.dataset.regimeDecide); playSound('confirm'); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      return;
+    }
+    const regimePush = event.target.closest('[data-regime-push]');
+    if (regimePush) {
+      try { store.regimePush(regimePush.dataset.regimePush); playSound('confirm'); }
       catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
       return;
     }

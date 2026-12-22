@@ -88,7 +88,14 @@ export function ensureOrgs(regime, { seed = 'regime', week = 0, date = null } = 
   const key = spec => `${form}:${spec.id}`;
   const list = current.list.map(org => specs.some(spec => spec.id === org.id && org.form === form) || org.status === 'sciolta' ? org : { ...org, status: 'sciolta', closedDate: date, closedForm: org.form ?? null });
   let changed = list.some((org, index) => org !== current.list[index]);
-  for (const spec of specs) if (!list.some(org => org.id === spec.id && org.form === form && org.status === 'attiva')) { list.push({ ...makeOrg(`${current.seed ?? seed}|${key(spec)}`, spec, week, date), form }); changed = true; }
+  // An organisation that goes on under a new form (the dynasty, a command) stays one record: the new form gives it its name and weight, the people who are still there keep their place and memory.
+  for (const spec of specs) {
+    if (list.some(org => org.id === spec.id && org.form === form && org.status === 'attiva')) continue;
+    const old = list.findIndex(org => org.id === spec.id), before = old >= 0 ? list[old] : null;
+    const made = { ...makeOrg(`${current.seed ?? seed}|${key(spec)}`, spec, week, date), form };
+    if (before) { list.splice(old, 1); if (before.members.some(item => item.status === 'attivo')) made.members = before.members; }
+    list.push(made); changed = true;
+  }
   return changed || !regime.orgs ? { ...regime, orgs: { ...current, list: list.slice(-24), week: current.week ?? week } } : regime;
 }
 const remember = (member, week, date, text, tone) => ({ ...member, memory: [{ week, date, text, tone }, ...(member.memory ?? [])].slice(0, 8) });

@@ -292,6 +292,8 @@ function checkElections(state, report, today) {
     if (['upcoming', 'open'].includes(election.status) && addDays(election.electionDate, 21) < today) report('blocco', path, `Elezione ${election.id} del ${election.electionDate} mai svolta`);
   });
   if (game.status === 'ended') return;
+  // (a form of State without free votes has no calendar to run dry: game-modes electoralModeOf)
+  if (game.flags?.electoralMode) return;
   // Right after a vote the next one is scheduled when the new institutions settle (the Chambers meet, the
   // Government is formed): a few months without a date are allowed, never more.
   for (const type of ['politiche', 'europee']) {

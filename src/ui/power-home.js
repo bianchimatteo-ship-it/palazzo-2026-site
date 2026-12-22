@@ -3,11 +3,12 @@
 // the Crown (succession, court, appointments) for a Sovereign, the position at court for a councillor or an heir, the apparatus for the head of a regime, the network
 // for an opponent, and an operations room during a crisis. Actions first, then the data that explains them.
 import { glyph } from './visuals.js?v=20261222-1';
+import { decisionAttrs, decisionPrice, decisionText, goalsPanel } from './regime-view.js?v=20261222-1';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const clamp = value => Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
-const KIND_OF_ROLE = Object.freeze({ sovrano: 'corona', erede: 'corte', corte: 'corte', dirigente: 'parlamento', vertice: 'vertice', gerarca: 'apparato', 'dirigente-regime': 'apparato', 'capo-stato': 'crisi', parlamentare: 'crisi', ufficiale: 'crisi', oppositore: 'opposizione', legacy: null });
-const TITLES = Object.freeze({ corona: 'Il tavolo della Corona', corte: 'La tua posizione a corte', parlamento: 'Parlamento del Regno', vertice: 'La sala del vertice', apparato: 'Dentro l’apparato', crisi: 'Centrale operativa', opposizione: 'La rete dell’opposizione' });
+const KIND_OF_ROLE = Object.freeze({ sovrano: 'corona', erede: 'corte', corte: 'corte', dirigente: 'parlamento', vertice: 'vertice', gerarca: 'apparato', 'dirigente-regime': 'apparato', 'capo-stato': 'crisi', parlamentare: 'crisi', ufficiale: 'crisi', oppositore: 'opposizione', privato: 'parlamento', legacy: null });
+const TITLES = Object.freeze({ corona: 'Il tavolo della Corona', corte: 'La tua posizione a corte', parlamento: 'Parlamento e partiti', vertice: 'La sala del vertice', apparato: 'Dentro l’apparato', crisi: 'Centrale operativa', opposizione: 'La rete dell’opposizione' });
 
 // what kind of desk: the role, and the crisis turns every desk into an operations room while a coup is being prepared
 export function powerKind(view, regime) {
@@ -27,11 +28,11 @@ function problemsOf(view, regime) {
   if (view.coup) out.push({ tone: 'bad', text: `Si prepara un colpo di Stato: gli appoggi ai congiurati sono al ${view.coup.support}%.` });
   if (m.dissent >= 60) out.push({ tone: 'bad', text: `Dissenso a ${m.dissent}: sopra 68 le proteste di massa diventano probabili.` });
   else if (m.dissent >= 45) out.push({ tone: 'warn', text: `Dissenso a ${m.dissent}: cresce, e alimenta l’opposizione.` });
-  if (m.loyalty <= 40) out.push({ tone: 'bad', text: `Fedeltà dell’apparato a ${m.loyalty}: sotto 32 nascono le congiure di palazzo.` });
+  if (m.loyalty <= 40) out.push({ tone: 'bad', text: `Fedeltà dell’apparato a ${m.loyalty}: sotto 55 il rischio di una congiura cresce ogni settimana.` });
   if (m.stability <= 30) out.push({ tone: 'bad', text: `Stabilità a ${m.stability}: sotto 25 il Governo rischia la crisi.` });
   if (m.legitimacy <= 40) out.push({ tone: 'warn', text: `Legittimità a ${m.legitimacy}: il Paese riconosce sempre meno il potere.` });
   if (m.resentment >= 40) out.push({ tone: 'warn', text: `Risentimento a ${m.resentment}: non si vede, ma prepara le svolte.` });
-  if (view.republicanism != null && view.republicanism >= 55) out.push({ tone: 'warn', text: `Movimento repubblicano a ${Math.round(view.republicanism)}: sopra 74 chiederà un referendum.` });
+  if (view.republicanism != null && view.republicanism >= 55) out.push({ tone: 'warn', text: `Movimento repubblicano a ${Math.round(view.republicanism)}: sopra 62, con il Paese in fermento, chiederà un referendum.` });
   if (regime?.head && !regime.head.player && view.heir && regime.head.health < 30) out.push({ tone: 'warn', text: `La salute del Sovrano è al ${Math.round(regime.head.health)}%: la successione può aprirsi presto.` });
   return out;
 }
@@ -40,10 +41,10 @@ function forecastOf(view, regime) {
   const out = [];
   const week = regime?.week ?? 0;
   if (view.coup && regime?.coup?.week != null) { const left = Math.max(0, 12 - (week - regime.coup.week)); out.push(left ? `Il tentativo dei congiurati è atteso entro ${left} ${left === 1 ? 'settimana' : 'settimane'} se nessuno lo ferma.` : 'Il tentativo dei congiurati può scattare in qualunque momento.'); }
-  if (view.formId === 'regime-autoritario') { const left = 52 - (week % 52); out.push(`Le elezioni del regime tra ${left} ${left === 1 ? 'settimana' : 'settimane'}.`); }
+  if (view.ballot) out.push(`Consultazione del regime tra ${view.ballot.weeksLeft} ${view.ballot.weeksLeft === 1 ? 'settimana' : 'settimane'}: ${view.ballot.stage === 'calendario' ? `le liste si aprono tra ${view.ballot.filingLeft}` : view.ballot.stage === 'liste' ? 'le liste sono aperte' : view.ballot.admitted ? 'l’opposizione è ammessa' : 'l’opposizione è esclusa'}.`);
   if (view.formId === 'giunta-militare' && regime?.juntaSince != null) { const left = Math.max(0, 12 - (week - regime.juntaSince)); out.push(left ? `La giunta deciderà il futuro del Paese tra ${left} settimane.` : 'La giunta deve decidere il futuro del Paese.'); }
   if (['monarchia-costituzionale', 'monarchia-assoluta'].includes(view.formId)) { const left = 52 - (week % 52); out.push(`Discorso del Sovrano alla Nazione tra ${left} ${left === 1 ? 'settimana' : 'settimane'}.`); }
-  if (view.decision) out.push(`Se non decidi entro ${view.decision.weeksLeft} ${view.decision.weeksLeft === 1 ? 'settimana' : 'settimane'}, sceglie lo staff.`);
+  if (view.decision) out.push(view.decision.canDecide ? `Se non decidi entro ${view.decision.weeksLeft} ${view.decision.weeksLeft === 1 ? 'settimana' : 'settimane'}, sceglie lo staff.` : `Il vertice risponde entro ${view.decision.weeksLeft} ${view.decision.weeksLeft === 1 ? 'settimana' : 'settimane'}.`);
   return out;
 }
 // a radar of the seven meters of the regime (0–100), labelled: the profile of the power this week
@@ -108,9 +109,9 @@ export function renderPowerHome(state, view, { playerName = '' } = {}) {
   const problems = problemsOf(view, regime);
   const forecast = forecastOf(view, regime);
   const d = view.decision;
-  const desk = d ? `<article class="ph-decision"><header><span class="ph-k">DECISIONE · ${d.weeksLeft} ${d.weeksLeft === 1 ? 'SETTIMANA' : 'SETTIMANE'}</span><h3>${esc(d.title)}</h3><p>${esc(d.text)}</p></header><div class="ph-options">${d.options.map(option => `<button type="button" class="ph-option" style="display:grid;gap:3px;text-align:left" data-regime-decide="${esc(option.id)}"${option.affordable === false ? ' disabled' : ''}><strong>${esc(option.label)}</strong><small>${esc(option.detail)}</small><em>${option.cost ? `${option.cost} capitale politico${option.affordable === false ? ' (non basta)' : ''}` : 'Gratuita'}${option.default ? ' · scelta dello staff' : ''}</em></button>`).join('')}</div></article>` : '<p class="ph-empty">Nessuna decisione aperta: il potere aspetta le tue mosse.</p>';
+  const desk = d ? `<article class="ph-decision"><header><span class="ph-k">DECISIONE · ${d.weeksLeft} ${d.weeksLeft === 1 ? 'SETTIMANA' : 'SETTIMANE'}</span><h3>${esc(d.title)}</h3><p>${esc(d.text)}</p><p class="ph-note">${esc(decisionText(d))}</p></header><div class="ph-options">${d.options.map(option => `<button type="button" class="ph-option" style="display:grid;gap:3px;text-align:left" ${decisionAttrs(d, option)}><strong>${esc(option.label)}</strong><small>${esc(option.detail)}</small><em>${esc(decisionPrice(d, option))}</em></button>`).join('')}</div></article>` : '<p class="ph-empty">Nessuna decisione aperta: il potere aspetta le tue mosse.</p>';
   const actList = actions.length ? `<div class="ph-actions">${actions.map(item => `<button type="button" class="ph-action" style="display:grid;gap:3px;text-align:left" data-regime-act="${esc(item.id)}"><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small><em class="${item.priceText === 'Gratuita' ? 'is-free' : ''}">${esc(item.priceText ?? `${item.cost} capitale politico`)}</em></button>`).join('')}</div>` : '<p class="ph-empty">Nessuna mossa disponibile ora: riprendono dopo la pausa.</p>';
-  const roleText = { corona: 'Regni: decreti, nomine, Consiglio della Corona e successione sono nelle tue mani.', corte: 'Sei alla corte del Sovrano: consigli, proponi, costruisci il tuo peso.', parlamento: 'Fai politica sotto la Corona: partiti, elezioni e Governo restano il tuo terreno.', vertice: 'Comandi tu: apparato, informazione e opposizione rispondono a te, finché la fedeltà regge.', apparato: 'Sei un ingranaggio dell’apparato: lealtà al vertice e ambizioni da tenere nascoste.', crisi: 'Le istituzioni sono sotto pressione: ogni settimana conta.', opposizione: 'Sei contro il potere: organizzi, denunci, rischi.' }[kind] ?? '';
+  const roleText = { corona: 'Regni: decreti, nomine, Consiglio della Corona e successione sono nelle tue mani.', corte: 'Sei alla corte del Sovrano: consigli, proponi, costruisci il tuo peso.', parlamento: 'Fai politica nelle istituzioni libere: partiti, elezioni e Governo sono il tuo terreno.', vertice: 'Comandi tu: apparato, informazione e opposizione rispondono a te, finché la fedeltà regge.', apparato: 'Sei un ingranaggio dell’apparato: lealtà al vertice e ambizioni da tenere nascoste.', crisi: 'Le istituzioni sono sotto pressione: ogni settimana conta.', opposizione: 'Sei contro il potere: organizzi, denunci, rischi.' }[kind] ?? '';
   return `<section class="ph ph--${esc(kind)}" aria-labelledby="ph-title" data-power-home="${esc(kind)}">
     <header class="ph-id"><span class="ph-crest" aria-hidden="true">${glyph(kind === 'crisi' ? 'alert' : kind === 'opposizione' ? 'megaphone' : kind === 'vertice' || kind === 'apparato' ? 'shield' : 'crown', 26)}</span><div><span class="ph-k">${esc((view.scenario ?? view.form ?? '').toUpperCase())}${view.form && view.form !== view.scenario ? ` · ${esc(view.form)}` : ''}</span><h2 id="ph-title">${esc(role)}${playerName ? ` · ${esc(playerName)}` : ''}</h2><p>${esc(roleText)}</p></div><div class="ph-title-side"><b>${esc(TITLES[kind] ?? '')}</b><button type="button" class="ghost-button" data-nav="regime">Apri l’ordinamento</button></div></header>
     <div class="ph-grid">
@@ -118,6 +119,7 @@ export function renderPowerHome(state, view, { playerName = '' } = {}) {
       <section class="ph-col ph-col-desk" aria-label="Decisioni aperte"><span class="ph-k">DECISIONI APERTE</span>${desk}<span class="ph-k">PROBLEMI DA SEGUIRE</span>${problems.length ? `<ul class="ph-problems">${problems.map(item => `<li class="is-${item.tone}">${esc(item.text)}</li>`).join('')}</ul>` : '<p class="ph-empty">Nessun segnale di allarme questa settimana.</p>'}</section>
       <section class="ph-col ph-col-role" aria-label="${esc(TITLES[kind] ?? '')}"><span class="ph-k">${esc((TITLES[kind] ?? '').toUpperCase())}</span>${rolePanel(kind, view, regime)}${radar(view)}</section>
     </div>
+    ${goalsPanel({ goals: view.goals })}
     ${forecast.length ? `<footer class="ph-next"><span class="ph-k">STA PER SUCCEDERE</span><ul>${forecast.map(item => `<li>${glyph('clock', 14)}<span>${esc(item)}</span></li>`).join('')}</ul></footer>` : ''}
   </section>`;
 }

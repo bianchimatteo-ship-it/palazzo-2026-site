@@ -36,6 +36,12 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
     await createCareerInPage({ evaluate, version }, { weeks: 6, draft: { gameMode: 'sandbox', modeFamily: 'alternativa', scenario } });
     const alt = await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const s = store.getState(); const v = store.regimeView(); return { family: s.career.modeFamily, scenario: s.career.scenario, form: s.regime?.form, week: s.regime?.week ?? null, meters: v.meters.length, institutions: v.institutions.length, profile: store.modeProfileView().label }; })()`);
     assert.equal(alt.family, 'alternativa'); assert.equal(alt.scenario, scenario); assert.ok(alt.form && alt.meters === 7 && alt.institutions >= 3, `${scenario}: il regime esiste ed è completo`);
+    // the save opens again from the menu: same office, same form, and the Home says who the player is
+    const before = await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const s = store.getState(); return { role: s.regime.playerRole, form: s.regime.form, week: s.game.week.index }; })()`);
+    await openCareer({ evaluate, goto, waitFor: wait });
+    const back = await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${version}'); const { positionOf } = await import('/src/core/game-modes.js?v=${version}'); const s = store.getState(); return { role: s.regime.playerRole, form: s.regime.form, week: s.game.week.index, position: positionOf(s), home: document.querySelector('.hq-identity')?.innerText ?? '' }; })()`);
+    assert.deepEqual({ role: back.role, form: back.form, week: back.week }, before, `${scenario}: il salvataggio si riapre uguale`);
+    assert.ok((back.home.includes(back.position) || /Deputato/.test(back.home)) && !/Indipendente|Nessun incarico|Semplice iscritto/.test(back.home), `${scenario}: la Home dice la carica (${back.home.replace(/\s+/g, ' ').slice(0, 160)})`);
   }
   checks.push('cinque scenari alternativi: carriera con regime, sette indicatori e istituzioni');
   // the page, a decision answered, a scene to watch again (forced through the engine, deterministic)

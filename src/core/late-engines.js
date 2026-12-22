@@ -55,6 +55,7 @@ export const actRegime = call('regime', 'actRegime');
 export const advanceRegime = call('regime', 'advanceRegime');
 export const createRegime = call('regime', 'createRegime');
 export const decideRegime = call('regime', 'decideRegime');
+export const pushRegime = call('regime', 'pushRegime');
 export const regimeView = call('regime', 'regimeView');
 
 export const abandonKindScene = call('scene', 'abandonKindScene');

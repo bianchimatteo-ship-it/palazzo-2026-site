@@ -1,3 +1,4 @@
+import { FORMS, STATE_PLACE, partyRoleBlock, electoralModeOf, formAllows, formOf, isScenarioStart, modeProfile, positionOf } from '../core/game-modes.js?v=20261222-1';
 import { renderConsequencesSummary } from './civic-view.js?v=20261222-1';
 import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261222-1';
 import { renderPowerHome } from './power-home.js?v=20261222-1';
@@ -82,7 +83,8 @@ function identity(state, gc, options) {
   const roleOffice = state.dataset.offices.find(item => item.id === player?.roleId);
   // an office that ended with nothing open after it (a resignation, a plain member) is no office: «Nessun incarico»
   const office = roleOffice?.endDate && !state.dataset.offices.some(item => item.politicianId === player?.id && !item.endDate && item.level !== 'partito') && state.game?.status !== 'ended' ? null : roleOffice;
-  const territory = state.dataset.territories.find(item => item.id === player?.territoryId)?.name ?? player?.region ?? 'Italia';
+  const position = positionOf(state);
+  const territory = isScenarioStart(state.career) ? STATE_PLACE : state.dataset.territories.find(item => item.id === player?.territoryId)?.name ?? player?.region ?? 'Italia';
   const status = game.flags?.comebackFrom ? ['Traversata nel deserto', 'danger'] : (stats.reputation ?? 50) < 20 || (game.party && game.party.support < 25) ? ['Carriera in pericolo', 'danger'] : ['Carriera attiva', 'ok'];
   // What each chip speaks of, with the glyph of its kind: the party (in the colour of the career), the parliamentary group, the institution. The party is the one of the game, with its
   // logo or its mark; an independent has the neutral one.
@@ -92,10 +94,10 @@ function identity(state, gc, options) {
   const group = seat ? state.parliament.chambers?.[seat.chamber]?.groups.find(item => item.groupId === seat.groupId) : null;
   // Three groups, in the order of what matters: the party (or «Indipendente»), then the career (path, difficulty, status), then the group and the institution. On a computer they run on as
   // one row of chips, as they always did; on a phone each group has its own row.
-  const partyChip = kindChip(game.party ? 'partito' : 'indipendente', partyLabel);
+  const partyChip = !game.party && isScenarioStart(state.career) ? kindChip('scenario', position ?? modeProfile(state.career).label) : kindChip(game.party ? 'partito' : 'indipendente', partyLabel);
   const linkChips = [group ? kindChip('gruppo', group.officialName) : '', seat ? kindChip('istituzione', CHAMBERS[seat.chamber].label) : ''].filter(Boolean).join('');
   const logo = options.partyLogo ? `<img class="hero-party-logo" src="${esc(options.partyLogo)}" alt="${esc(`Logo di ${options.partyName ?? 'partito'}`)}" />` : (mine?.kind === 'partito' ? identityMark(mine, 'lg') : '');
-  return `<div class="hq-identity"><span class="section-kicker">IL TUO POLITICO · SETTIMANA ${game.week.index}</span><div class="hq-identity-row"><div class="hero-avatar has-avatar">${player ? playerPortrait(player, { size: 64, label: '' }) : 'P'}</div>${logo}<div><h1>${player ? esc(player.displayName) : 'Nessun politico'}</h1><p class="hq-role">${office ? `<span class="hq-office">${glyph(officeIcon(office), 15)}</span>${esc(office.endDate ? `${office.title} · concluso` : office.title)}` : 'Nessun incarico'} <span>·</span> ${esc(territory)}</p><div class="hq-chips"><div class="hq-chip-group hq-chip-party">${partyChip}</div><div class="hq-chip-group hq-chip-career"><span>${esc(office || state.career.startedWithoutOffice === false ? (careerLevelLabel(state.career.currentLevel ?? state.career.initialLevel) ?? 'Percorso') : 'Percorso senza incarico')}</span><span title="Difficoltà scelta all’inizio">Difficoltà: ${esc(({ facile: 'Facile', normale: 'Normale', difficile: 'Difficile' })[game.difficulty] ?? 'Normale')}</span><span class="hq-status ${status[1]}">${status[0]}</span></div>${linkChips ? `<div class="hq-chip-group hq-chip-links">${linkChips}</div>` : ''}</div>${institutionLinks(state)}</div></div></div>`;
+  return `<div class="hq-identity"><span class="section-kicker">IL TUO POLITICO · SETTIMANA ${game.week.index}</span><div class="hq-identity-row"><div class="hero-avatar has-avatar">${player ? playerPortrait(player, { size: 64, label: '' }) : 'P'}</div>${logo}<div><h1>${player ? esc(player.displayName) : 'Nessun politico'}</h1><p class="hq-role">${office ? `<span class="hq-office">${glyph(officeIcon(office), 15)}</span>${esc(office.endDate ? `${office.title} · concluso` : office.title)}` : position ? `<span class="hq-office">${glyph('crown', 15)}</span>${esc(position)}` : 'Nessun incarico'} <span>·</span> ${esc(territory)}</p><div class="hq-chips"><div class="hq-chip-group hq-chip-party">${partyChip}</div><div class="hq-chip-group hq-chip-career"><span>${esc(position ? modeProfile(state.career).label : office || state.career.startedWithoutOffice === false ? (careerLevelLabel(state.career.currentLevel ?? state.career.initialLevel) ?? 'Percorso') : 'Percorso senza incarico')}</span><span title="Difficoltà scelta all’inizio">Difficoltà: ${esc(({ facile: 'Facile', normale: 'Normale', difficile: 'Difficile' })[game.difficulty] ?? 'Normale')}</span><span class="hq-status ${status[1]}">${status[0]}</span></div>${linkChips ? `<div class="hq-chip-group hq-chip-links">${linkChips}</div>` : ''}</div>${institutionLinks(state)}</div></div></div>`;
 }
 // The personal indicators, with their change this week.
 function statMeters(state, gc) {
@@ -589,8 +591,13 @@ function situationBar(state) {
   const mood = state.society ? societyMood(state.society) : null;
   const moodState = mood === null ? null : mood < 40 ? ['crisi', 'Malcontento'] : mood < 47 ? ['rischio', 'Clima teso'] : mood >= 58 ? ['crescita', 'Clima positivo'] : ['stabile', 'Clima stabile'];
   const [phaseKind, phaseLabel, phaseIcon] = politicalPhase(state);
-  return `<section class="situation-bar phase-${phaseKind}">
-    <div>${glyph('flag', 16)}<span><small>ITALIA · ${legislature.reference === 'real' ? 'DATO REALE' : 'SIMULAZIONE'}</small><strong>${esc(legislature.label)}</strong><em>${glyph(phaseIcon, 12)} ${esc(phaseLabel)}</em></span></div>
+  // a form of State without the Chambers has no legislature in progress: the tile names the form and what became of them
+  const form = formOf(state), noChambers = Boolean(form) && !formAllows(form, 'parliament');
+  const country = noChambers
+    ? `<div>${glyph('flag', 16)}<span><small>FORMA DI STATO · SIMULAZIONE</small><strong>${esc(FORMS[form]?.label ?? form)}</strong><em>${glyph('alert', 12)} ${electoralModeOf(form) === 'controllate' ? 'Assemblea nominata dal regime' : 'Camere sciolte'}</em></span></div>`
+    : `<div>${glyph('flag', 16)}<span><small>ITALIA · ${legislature.reference === 'real' ? 'DATO REALE' : 'SIMULAZIONE'}</small><strong>${esc(legislature.label)}</strong><em>${glyph(phaseIcon, 12)} ${esc(phaseLabel)}</em></span></div>`;
+  return `<section class="situation-bar phase-${noChambers ? 'regime' : phaseKind}">
+    ${country}
     <div>${glyph(governing ? 'ministry' : 'dome', 16)}<span><small>ESECUTIVO</small><strong>${esc(executive)}</strong><em>${governing ? (government.primeMinister === 'player' ? 'guidato da te · simulazione' : government.formedBy === 'reference' ? 'in carica dall’avvio della carriera · simulazione' : 'nato in Parlamento nella simulazione') : 'scenario, non il governo reale'}</em></span></div>
     ${mood === null ? '' : `<div>${glyph('users', 16)}<span><small>UMORE DEL PAESE</small><strong>${num(mood, 0)}/100 ${stateBadge(moodState[0], moodState[1])}</strong></span></div>`}
     <div>${glyph('clock', 16)}<span><small>SETTIMANA ${game.week.index}</small><strong>${esc(formatDate(state.clock.currentDate))}</strong></span></div>
@@ -828,7 +835,9 @@ export function renderHeadquarters(state, options = {}) {
   const cards = summaryCards(state, gc);
   // Read from the top: who you are and what to do first; the days, money, capital and consensus you have; the staff's priorities; the decisions and the activities of the week, side by side;
   // what is coming (deadlines, the next vote, the goals); the news; then the details, folded: where you stand (consensus, relations, offices, majority, party, money) and the other areas.
-  const status = cardGroup([cards.elezioni, cards.relazioni, cards.carriera, cards.parlamento, cards.partito, cards.finanze], { key: 'aree', limit: 99, kicker: 'DOVE SEI', title: 'Consenso, relazioni e cariche', lead: 'Un riepilogo per area: apri la sezione per vedere i dettagli e agire.', noun: 'tutte le aree', className: 'hqc-status-head', expanded });
+  // (an area the form of State does not have is not summed up on the Home)
+  const form = formOf(state), exists = need => !form || formAllows(form, need);
+  const status = cardGroup([exists('elections') || electoralModeOf(form) === 'controllate' ? cards.elezioni : '', cards.relazioni, cards.carriera, exists('parliament') ? cards.parlamento : '', exists('parties') && !(partyRoleBlock(state) && !game.party) ? cards.partito : '', cards.finanze].filter(Boolean), { key: 'aree', limit: 99, kicker: 'DOVE SEI', title: 'Consenso, relazioni e cariche', lead: 'Un riepilogo per area: apri la sezione per vedere i dettagli e agire.', noun: 'tutte le aree', className: 'hqc-status-head', expanded });
   const secondary = cardGroup([cards.paese, cards.territorio, cards.media, cards.memoria], { key: 'altre', limit: 99, kicker: 'ALTRE AREE', title: 'Paese, territorio, stampa e memoria', lead: 'Il contesto in cui si svolge la carriera.', noun: 'le altre aree', className: 'hqc-secondary-head', expanded });
   const game = state.game;
   const free = game.flags?.president ? PRESIDENT_ACTIVITIES.length : WEEKLY_ACTIVITIES.filter(activity => !activityProblem(gc.ctx, gc.env, activity, sitOf(gc))).length;
@@ -890,6 +899,7 @@ export function renderPartyPosition(state, options = {}) {
   if (!game.party && game.flags?.president) {
     return `<section class="party-position"><div class="home-section-heading"><div><span class="section-kicker">POSIZIONE NEL PARTITO · SIMULAZIONE</span><h2>Sopra le parti</h2></div></div><p class="parliament-note">Durante il mandato il Presidente della Repubblica non può aderire a un partito. L’adesione sarà di nuovo possibile dopo la fine del mandato.</p></section>`;
   }
+  if (!game.party && partyRoleBlock(state)) return '';
   if (!game.party) {
     const choices = (options.parties ?? []).map(party => `<option value="${esc(party.id)}">${esc(party.officialName ?? party.name)}${party.source === 'real' ? ' · dato reale verificato' : party.source === 'user' ? ' · creato da te' : ' · simulazione'}</option>`).join('');
     return `<section class="party-position"><div class="home-section-heading"><div><span class="section-kicker">POSIZIONE NEL PARTITO · SIMULAZIONE</span><h2>Sei indipendente</h2></div></div><p class="parliament-note">Aderire a un partito apre candidature di lista, incarichi interni e correnti, ma ti lega a una leadership da convincere. Il partito reale resta un riferimento: la tua posizione interna è simulata.</p><div class="party-join"><label>Partito<select data-party-join>${choices}</select></label><button class="primary-button" data-party-action="join" ${costProblem(game, { ap: 1 }) ? 'disabled' : ''}>Aderisci · 1 giorno</button></div></section>`;

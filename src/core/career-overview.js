@@ -1,6 +1,7 @@
 // The career as four tracks that move at different speeds: institutions won at the polls, the party, Parliament and
 // the Government. For each one: where the player stands, the next step, what it takes, the odds (the same functions
 // the engines use to decide) and what is blocking it. Nothing here is granted: it only reads the state.
+import { candidacyRoleBlock, isScenarioStart, partyRoleBlock } from './game-modes.js?v=20261222-1';
 import { costProblem, nextPartyRank, partyAdvancementOdds, upcomingElections } from './career-engine.js?v=20261222-1';
 import { activeMinisters, canManageParliament, CONTEST_COST, CONTEST_WINDOW_DAYS, governmentPostOdds, governmentPostProblems, nextParliamentaryRole, PARLIAMENTARY_ROLES } from './parliament-engine.js?v=20261222-1';
 import { isPrimeMinister } from './roles.js?v=20261222-1';
@@ -44,10 +45,11 @@ function institutionTrack(state) {
   });
   const next = upcomingElections(state.game).find(entry => entry.status !== 'missed') ?? null;
   const held = steps.filter(step => step.current).map(step => step.label);
+  const roleBlock = candidacyRoleBlock(state);
   return {
     id: 'istituzioni', label: 'Istituzioni elette', icon: 'town', steps,
     position: held.length ? held.join(' · ') : 'Nessun mandato elettivo in corso',
-    next: next ? { title: `${next.label}: in palio ${ELECTION_OPENS[next.type] ?? 'un mandato'}`, when: next.status === 'open' ? `candidature aperte fino al ${day(next.windowClosesAt)}` : next.status === 'running' ? `campagna in corso, voto il ${day(next.electionDate)}` : `candidature dal ${day(next.windowOpensAt)}` } : null,
+    next: next && !roleBlock ? { title: `${next.label}: in palio ${ELECTION_OPENS[next.type] ?? 'un mandato'}`, when: next.status === 'open' ? `candidature aperte fino al ${day(next.windowClosesAt)}` : next.status === 'running' ? `campagna in corso, voto il ${day(next.electionDate)}` : `candidature dal ${day(next.windowOpensAt)}` } : null,
     requirement: 'Candidatura nel partito (o da indipendente), campagna e voto: l’esito non è mai scontato.',
     odds: null, blocker: null,
     action: next?.status === 'open' || next?.status === 'running' ? { type: 'tab', section: 'elezioni', tab: 'campagna', label: next.status === 'open' ? 'Candidati' : 'Vai alla campagna' } : { type: 'nav', page: 'elezioni', label: 'Centrale elettorale' }
@@ -57,7 +59,7 @@ function institutionTrack(state) {
 function partyTrack(state, stats) {
   const game = state.game;
   const party = game.party;
-  if (!party) return { id: 'partito', label: 'Partito', icon: 'flag', steps: [], position: 'Indipendente', next: { title: 'Aderire a un partito', when: 'quando vuoi' }, requirement: 'Un partito apre liste, incarichi interni e correnti, ma lega a una leadership.', odds: null, blocker: null, action: { type: 'nav', page: 'partito', label: 'Scegli un partito' }, contests: [] };
+  if (!party) return { id: 'partito', label: 'Partito', icon: 'flag', steps: [], position: isScenarioStart(state.career) ? 'Nessuna tessera di partito' : 'Indipendente', next: partyRoleBlock(state) ? null : { title: 'Aderire a un partito', when: 'quando vuoi' }, requirement: 'Un partito apre liste, incarichi interni e correnti, ma lega a una leadership.', odds: null, blocker: null, action: { type: 'nav', page: 'partito', label: 'Scegli un partito' }, contests: [] };
   const contests = [...(party.contests ?? [])].reverse();
   if (party.affiliation === 'founder') return { id: 'partito', label: 'Partito', icon: 'flag', steps: [{ id: 'fondatore', label: party.rankTitle, current: true, done: false }], position: party.rankTitle, next: null, requirement: 'Da fondatore guidi il partito: la sfida è farlo crescere e tenerlo unito.', odds: null, blocker: null, action: { type: 'tab', section: 'partito', tab: 'segreteria', label: 'Segreteria' }, contests };
   const next = nextPartyRank(game);

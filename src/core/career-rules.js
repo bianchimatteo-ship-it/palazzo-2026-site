@@ -22,7 +22,9 @@ export const STARTING_ROLES = Object.freeze({
 export const STARTING_OFFICES = Object.freeze({
   presidenteConsiglio: { label: 'Presidente del Consiglio' },
   presidenteRepubblica: { label: 'Presidente della Repubblica — scenario alternativo' },
-  iscritto: { label: 'Semplice iscritto — nessun incarico' }
+  iscritto: { label: 'Semplice iscritto — nessun incarico' },
+  // the start of an alternative career: the office is the one of the scenario (core/game-modes.js altStartOf)
+  scenario: { label: 'Carica dello scenario' }
 });
 const isValidDate = value => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
@@ -71,7 +73,8 @@ export function validateCareerStep(draft, step, selectableParties, parliamentary
     const startingOffice = draft.startingOffice ? STARTING_OFFICES[draft.startingOffice] : null;
     const externalPremier = draft.startingOffice === 'presidenteConsiglio' && draft.parliamentStartMode === 'external';
     const directPresident = draft.startingOffice === 'presidenteRepubblica';
-    if (!level) errors.push('Scegli un percorso iniziale.');
+    if (draft.startingOffice === 'scenario' && draft.modeFamily !== 'alternativa') errors.push('Scegli un punto di partenza valido.');
+    else if (!level) errors.push('Scegli un percorso iniziale.');
     else if (draft.startingOffice && !startingOffice) errors.push('Scegli un punto di partenza valido.');
     else if (draft.startingOffice === 'iscritto' && !['comunale', 'provinciale', 'regionale'].includes(draft.initialLevel)) errors.push('Chi parte da semplice iscritto sceglie il territorio dove vive: il percorso deve essere comunale, provinciale o regionale.');
     else if (draft.startingOffice === 'presidenteConsiglio' && !externalPremier && !level.chamber) errors.push('Per iniziare da Presidente del Consiglio scegli Camera, Senato o un contesto esterno al Parlamento.');

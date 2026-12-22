@@ -19,7 +19,9 @@ import { renderQuirinale } from './presidency-view.js?v=20261222-1';
 import { renderCampaignObservatory } from './observatory-view.js?v=20261222-1';
 import { renderActionFirst } from './action-first.js?v=20261222-1';
 import { donut } from './chart-kit.js?v=20261222-1';
-import { FORMS, formAllows, formOf } from '../core/game-modes.js?v=20261222-1';
+import { FORMS, electoralModeOf, formOf } from '../core/game-modes.js?v=20261222-1';
+import { ballotPanel } from './regime-view.js?v=20261222-1';
+import { ballotStage } from '../core/regime-course.js?v=20261222-1';
 export { renderElectionReport };
 
 export const ELECTION_TABS = Object.freeze([['panoramica', 'Panoramica'], ['nazionali', 'Nazionali'], ['quirinale', 'Quirinale'], ['candidatura', 'Candidatura'], ['campagna', 'Campagna'], ['programma', 'Programma'], ['avversari', 'Sondaggi e avversari'], ['risultati', 'Risultati'], ['storico', 'Storico']]);
@@ -82,7 +84,7 @@ function hero(state, summary) {
       { label: 'Il tuo partito nei sondaggi', value: poll?.share !== null && poll ? pct(poll.share) : '—', note: poll ? `${signed(poll.delta)} nell’ultima rilevazione` : 'nessun partito', tone: poll ? toneOf(poll.delta) : '' },
       { label: 'Preparazione', value: `${num(game.prep, 0)}%`, ring: true, bar: game.prep, tone: game.prep >= 40 ? 'good' : '' },
       { label: 'Fondo elettorale', value: euro(game.finance?.electionFund ?? 0), note: '+15% dai donatori all’avvio' },
-      { label: 'Sostegno nel partito', value: game.party ? `${num(game.party.support, 0)}/100` : 'Indipendente', ring: true, bar: game.party ? game.party.support : null, tone: game.party && game.party.support < 35 ? 'bad' : '' },
+      { label: 'Sostegno nel partito', value: game.party ? `${num(game.party.support, 0)}/100` : 'Nessun partito', ring: true, bar: game.party ? game.party.support : null, tone: game.party && game.party.support < 35 ? 'bad' : '' },
       { label: 'Clima nel Paese', value: mood === null ? '—' : `${num(mood, 0)}/100`, tone: mood !== null && mood < 45 ? 'bad' : mood !== null && mood >= 58 ? 'good' : '' },
       { label: 'Ultimo risultato', value: last ? pct(last.playerShare) : '—', note: last ? esc(last.outcome?.label ?? '') : 'nessuna elezione ancora' }
     ]
@@ -145,7 +147,7 @@ function readiness(state) {
   const rows = [
     ['Preparazione accumulata', `${num(game.prep, 0)}%`, game.prep >= 40 ? 'good' : game.prep >= 15 ? 'warn' : 'bad', 'Più preparazione, più risorse e sostegno alla partenza.'],
     ['Fondi personali', euro(game.resources.funds), game.resources.funds >= 3000 ? 'good' : 'warn', 'Il 60% passa alla campagna.'],
-    ['Sostegno interno', party ? `${num(party.support, 0)}/100` : 'Indipendente', !party ? 'neutral' : party.support >= 60 ? 'good' : party.support >= 40 ? 'warn' : 'bad', 'Pesa sulla candidatura e sulla posizione in lista.'],
+    ['Sostegno interno', party ? `${num(party.support, 0)}/100` : 'Nessun partito', !party ? 'neutral' : party.support >= 60 ? 'good' : party.support >= 40 ? 'warn' : 'bad', 'Pesa sulla candidatura e sulla posizione in lista.'],
     ['Posizione in lista attesa', expectedPlace ? `${expectedPlace}ª` : party?.affiliation === 'founder' ? 'Capolista (fondatore)' : 'Lista civica', expectedPlace && expectedPlace <= 2 ? 'good' : 'warn', 'Nelle liste bloccate conta il posto; con le preferenze conta il tuo seguito.'],
     ['Selezione dei candidati', selection ? `${selection.method} · ${signed(selection.bonus, 0)}` : party?.affiliation === 'member' ? 'Non ancora aperta' : '—', selection ? toneOf(selection.bonus) : 'neutral', 'Si apre tre settimane prima delle candidature.']
   ];
@@ -328,16 +330,27 @@ function history(state) {
   return charts + card({ kicker: 'STORICO ELETTORALE · SIMULAZIONE', title: `${entries.length} ${entries.length === 1 ? 'elezione' : 'elezioni'} · ${wins} con mandato`, body: table([['date', 'Data'], ['type', 'Elezione'], ['share', '%', 'num'], ['position', 'Pos.', 'num'], ['outcome', 'Esito'], ['expectation', 'Attese'], ['seats', 'Seggi lista', 'num']], rows, { empty: 'Nessuna elezione ancora disputata.' }) });
 }
 
+// Where the State does not hold free elections the page is another page: no calendar, no candidacy and no campaign of the classic game. It says how (and if) the country votes, shows the
+// consultations of the regime and keeps the history of what was annulled when the form changed.
+function regimeVotes(state, mode) {
+  const form = formOf(state), label = FORMS[form]?.label ?? form, regime = state.regime, week = state.game.week.index;
+  const ballot = regime.ballot ? { ...regime.ballot, stage: ballotStage(regime.ballot, week), weeksLeft: Math.max(0, regime.ballot.week - week) } : null;
+  const gone = [...(state.game.suspendedElections ?? [])].reverse().slice(0, 8);
+  const controlled = mode === 'controllate';
+  const last = regime.ballots?.[0] ?? null;
+  return `<div class="elections-hub" data-electoral-mode="${esc(mode)}">${sectionHero({ kicker: `${label.toUpperCase()} · SIMULAZIONE`, icon: 'ballot', title: controlled ? 'Consultazioni del regime' : 'In questo ordinamento non si vota', lead: controlled ? 'Il regime convoca il voto, decide chi può presentarsi e come si contano le schede: non sono elezioni democratiche, ma possono andare storte.' : 'Nessuna candidatura, nessuna campagna: il potere si conquista a corte, nell’apparato, nelle piazze o con una transizione. Le elezioni torneranno se la forma di Stato cambierà.', actions: `<button class="primary-button" data-nav="regime">Vai al Regime ${arrow}</button>`, kpis: controlled ? [{ label: 'Prossima consultazione', value: `${ballot?.weeksLeft ?? 0} settimane` }, { label: 'Ultimo risultato del regime', value: last ? pct(last.regime) : '—', note: last ? `affluenza ${pct(last.turnout)}` : 'nessuna consultazione ancora' }, { label: 'Opposizione', value: ballot?.admitted === true ? 'Ammessa' : ballot?.admitted === false ? 'Esclusa' : 'Da decidere' }] : [] })}
+    <div class="sx-body">${controlled ? card({ kicker: 'CONSULTAZIONE', title: 'A che punto siamo', body: ballotPanel({ ballot, ballots: regime.ballots ?? [], assembly: regime.assembly ?? null }) }) : ''}${gone.length ? card({ kicker: 'STORIA DEL VOTO', title: 'Elezioni annullate', body: `<ul class="rg-log">${gone.map(item => `<li><time>${esc(formatDate(item.electionDate))}</time><span>${esc(item.label)} <em>annullate: ${esc(item.reason)}</em></span></li>`).join('')}</ul>` }) : ''}${(state.career.electionHistory ?? []).length ? history(state) : ''}</div></div>`;
+}
 export function renderElectionsHub(state, { parties = [], logoFor = () => null, tab = null, national = null, geography = null, nationalView = null, nationalMap = null, campaignPicks = {}, program = null, presidency = null, polls = {}, races = {} } = {}) {
   if (!state.game) return empty('Crea prima un politico per entrare nella centrale elettorale.', '<button class="primary-button" data-action="new-career">Crea il politico</button>');
+  const mode = electoralModeOf(formOf(state));
+  if (mode !== 'libere') return regimeVotes(state, mode);
   const active = ELECTION_TABS.some(([id]) => id === tab) ? tab : defaultElectionTab(state);
   const summary = state.campaign?.status === 'active' ? campaignSummary(state.campaign) : null;
   const formation = state.national?.formation;
   const counts = { quirinale: state.presidency?.election || state.presidency?.incumbent?.kind === 'giocatore' ? '●' : '', campagna: state.campaign?.status === 'active' ? '●' : '', nazionali: state.national?.campaign || (formation && !['completata', 'fallita'].includes(formation.phase)) ? '●' : '', storico: (state.career.electionHistory ?? []).length || '' };
   let body = '';
   if (active === 'panoramica') body = `<div class="sx-grid two">${card({ kicker: 'CALENDARIO ELETTORALE', title: 'Quando si vota', body: calendar(state) })}${card({ kicker: 'CONTESTO POLITICO', title: 'Il clima del voto', body: context(state) })}</div><div class="sx-grid two">${card({ kicker: 'PREPARAZIONE', title: 'Quanto sei pronto', body: readiness(state) })}${card({ kicker: 'REGOLE DEL GIOCO', title: 'Come si assegnano i seggi', body: rules(state) })}</div>`;
-  // a form of State without free elections (absolute monarchy, dictatorship, junta): the page says it and offers no candidacy (the store refuses it too)
-  else if (active === 'candidatura' && !formAllows(formOf(state), 'elections')) body = card({ kicker: 'FORMA DI STATO', title: 'Nessuna elezione libera', body: `<p class="sx-note">Sotto la forma «${esc(FORMS[formOf(state)]?.label ?? formOf(state))}» non si vota per i seggi: il potere si conquista a corte, nell’apparato, nelle piazze o con una transizione. Le candidature torneranno se la forma di Stato cambierà.</p><button type="button" class="secondary-button" data-nav="regime">Vai al Regime</button>` });
   else if (active === 'candidatura') body = candidacy(state, { races: { races: state.races?.items ?? [], archive: state.races?.archive ?? [], raceOptions: races.raceOptions } });
   else if (active === 'campagna') body = `<div class="eh-campaign">${rewardOffer('preparazione', 'elezioni', state.game)}${renderCampaignPage(state, parties, logoFor, campaignPicks)}</div>`;
   else if (active === 'programma') body = renderProgram(state, program ?? { promises: [], accord: [], partyAreas: [], credibility: { score: 68, live: 0, kept: 0, broken: 0, cost: 0, room: 20, notes: [] }, suggestion: [], campaign: null });

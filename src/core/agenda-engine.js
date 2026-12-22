@@ -45,6 +45,13 @@ export function agendaCalendar(state, { horizonDays = 730 } = {}) {
   };
   const campaign = state.campaign;
   const party = game.party;
+  // the consultation a «regime autoritario» calls: the day of the vote and the deposit of the lists, from the same clock the regime reads
+  const ballot = state.regime && !state.regime.ended ? state.regime.ballot : null;
+  if (ballot) {
+    const left = ballot.week - game.week.index, filing = left - 12;
+    if (filing > 0) add({ id: `consultazione-${ballot.week}-liste`, date: advanceDays(today, filing * 7), kind: 'candidature', title: 'Si apre il deposito delle liste della consultazione', detail: 'Il consiglio di vigilanza decide chi è ammesso.' });
+    if (left > 0) add({ id: `consultazione-${ballot.week}`, date: advanceDays(today, left * 7), kind: 'elezione', title: 'Consultazione del regime', detail: ballot.admitted === false ? 'La lista dell’opposizione è esclusa.' : ballot.admitted ? 'La lista dell’opposizione è ammessa.' : 'Il voto è fissato e sorvegliato dal regime.' });
+  }
   // Votes: when the candidacy window opens and closes, and the day of the vote.
   for (const entry of upcomingElections(game)) {
     if (entry.status === 'upcoming') {

@@ -1819,7 +1819,9 @@ function regionalVote(world, region, date) {
 }
 function localVotes(world, date) {
   const calendar = world.localCalendar;
-  if (!calendar) return;
+  // under a form of State without free votes the country holds none (the store sets the flag from the form); when they come back, the dates gone by are planned again
+  if (!calendar || world.votesHeld === false) return;
+  if (world.votesHeld === 'riprese') { for (const entry of Object.values(calendar.regions)) if (entry.next <= date) { entry.next = nextRegionalVote(entry.last ?? date, date); entry.early = false; } delete world.votesHeld; }
   const weekAgo = advanceDays(date, -7);
   for (const [region, entry] of Object.entries(calendar.regions)) {
     if (region === world.place?.region) continue;

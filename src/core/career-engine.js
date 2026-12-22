@@ -9,7 +9,7 @@ import { activeMinisters, governingGroupIds, playerInMajority } from './parliame
 import {
   APPOINTMENTS, CAREER_EVENTS, CURRENT_TEMPLATES, EARLY_ELECTION_AFTER_WEEKS, ELECTION_SCHEDULE,
   FORCED_EVENTS, LEGACY_RIVAL_NAMES, SIMULATED_RIVAL_LABEL, FOUNDER_RANK, LEVEL_FIRST_ELECTION, OFFICE_INCOME, PARTY_RANKS, RELATION_TEMPLATES, STAT_LABELS,
-  AGENDA_CAPS, EVENT_CAPS, EVENT_NOT_IN_FORMS, ROLE_CAPABILITIES, ROLE_LABELS, SITUATION_EVENTS, WEEKLY_ACTION_POINTS, WEEKLY_ACTIVITIES, PARTY_LINES, CURRENT_LINES, PARTY_INVESTMENTS, COMMUNICATION_STYLES, CURRENT_AREAS, ROUND_RULES } from '../data/simulation/career-rules.js?v=20261222-1';
+  AGENDA_CAPS, EVENT_CAPS, EVENT_NOT_IN_FORMS, ROLE_CAPABILITIES, ROLE_LABELS, SITUATION_EVENTS, WEEKLY_ACTION_POINTS, WEEKLY_ACTIVITIES, CLANDESTINE_FORMS, NOT_CLANDESTINE, PARTY_LINES, CURRENT_LINES, PARTY_INVESTMENTS, COMMUNICATION_STYLES, CURRENT_AREAS, ROUND_RULES } from '../data/simulation/career-rules.js?v=20261222-1';
 import { ACTIVITY_FINANCE_CATEGORY } from '../data/simulation/finance-rules.js?v=20261222-1';
 import { ELECTED_CONTRIBUTION, SELECTION_LEAD_DAYS } from '../data/simulation/organization-rules.js?v=20261222-1';
 import { ITALIAN_REGIONS, hasProvincialLevel } from '../data/regions.js?v=20261222-1';
@@ -96,7 +96,7 @@ export function situation(ctx, env = {}) {
   const governing = ['active', 'crisis'].includes(parliament?.government?.status);
   // Who the player is right now: level, open offices, territory and the weight of the party.
   // a plain member with no office has no institutional level
-  const level = env.career?.currentLevel ?? (env.career?.startingOffice === 'iscritto' ? null : env.career?.initialLevel) ?? null;
+  const level = env.career?.currentLevel ?? (['iscritto', 'scenario'].includes(env.career?.startingOffice) ? null : env.career?.initialLevel) ?? null;
   const titles = (env.offices ?? []).filter(item => !item.endDate && item.politicianId && item.politicianId === env.player?.id).map(item => String(item.title ?? '').toLocaleLowerCase('it-IT'));
   const region = ctx.game.place?.region ?? null;
   const share = Number.isFinite(env.pollShare) ? env.pollShare : null;
@@ -229,6 +229,41 @@ export function scheduleEarlyLocalElection(input, type, date) {
   Object.assign(entry, { ...makeElection(type, advanceDays(electionDate, -ELECTION_MODELS[type].campaignDays), game.place, true), id: entry.id, electionDate, baseDate: electionDate, earliest: type === 'comunale' && earliest < `${year}-04-15` ? `${year}-04-15` : earliest, calendar: entry.calendar ?? 'simulato', early: true });
   return game;
 }
+// ---------- the votes under a form of State that does not hold them (game-modes electoralModeOf) ----------
+// The appointments not yet held are annulled: they leave the calendar (so nobody can read a vote that will not come) and stay in `suspendedElections` with the reason and the day.
+export function suspendElections(input, { mode, date, reason }) {
+  const game = copy(input);
+  const gone = [...game.elections.filter(item => item.status !== 'held'), ...(game.rounds ?? []).filter(item => item.status !== 'held')];
+  if (gone.length) game.suspendedElections = [...(game.suspendedElections ?? []), ...gone.map(item => ({ id: item.id, type: item.type, label: item.label, electionDate: item.electionDate, status: 'annullata', annulledAt: date, reason }))].slice(-60);
+  game.elections = game.elections.filter(item => item.status === 'held');
+  game.rounds = (game.rounds ?? []).filter(item => item.status === 'held');
+  game.inbox = (game.inbox ?? []).filter(item => !ELECTORAL_SITUATIONS.test(item.templateId ?? ''));
+  game.flags = { ...(game.flags ?? {}), electoralMode: mode, electoralSince: date };
+  game.fallenWeeks = 0;
+  return game;
+}
+const ELECTORAL_SITUATIONS = /^(tornata-amministrativa|elezioni-|candidato-civico|appello-al-voto|correnti-liste|selezione-)/;
+// The institutions are back: the ordinary calendar starts again with new dates, all in the future and one for each kind of vote; the Chambers are the first to be elected (`constituent`).
+export function resumeElections(input, { date, place = null, localCalendar = null, constituent = true }) {
+  const game = copy(input);
+  const at = place ?? game.place ?? {};
+  const has = type => game.elections.some(item => item.type === type && item.status !== 'held');
+  for (const type of Object.keys(ELECTION_SCHEDULE)) {
+    if (has(type) || (type === 'provinciale' && !hasProvincialLevel(at))) continue;
+    if (type === 'politiche' && constituent) {
+      const earliest = advanceDays(date, 7 + ELECTION_MODELS.politiche.campaignDays);
+      const early = makeNationalElection('politiche', sundayOnOrBefore(advanceDays(earliest, 13)), at, true);
+      game.elections.push({ ...early, label: 'Elezioni politiche della transizione', baseDate: early.electionDate, earliest });
+    } else if (['politiche', 'europee'].includes(type)) game.elections.push(nationalEntry(game, type, date, at));
+    else if (localCalendar?.[type]) game.elections.push(makeLocalElection(type, localCalendar[type], date, at, localCalendar[`${type}Real`]));
+    else game.elections.push(makeElection(type, advanceDays(date, 7 * ELECTION_SCHEDULE[type].firstWeeks), at));
+  }
+  game.flags = { ...(game.flags ?? {}) };
+  delete game.flags.electoralMode; delete game.flags.electoralSince;
+  game.roundsFrom = date;
+  planRounds(game, date);
+  return game;
+}
 // An upcoming vote moved to a chosen date (the Test Lab, TEST site only): the entry is rebuilt as the engine builds any vote — the candidacy window opens `campaignDays` before the vote, which cannot be earlier than today.
 export function rescheduleElection(input, electionId, electionDate, today) {
   const game = copy(input);
@@ -255,6 +290,7 @@ export function alignLocalCalendar(input, local, today) {
 // A career made before the provincial level, in a place that has a province with organs of its own: the province enters
 // the place and its next vote the calendar (the provincial votes have no real calendar: they are simulated).
 export function addProvincialCalendar(input, place = {}, calendar = null, today = null) {
+  if (input.flags?.electoralMode) return input;
   if (input.flags?.provincialCalendar === 1) return input;
   const game = copy(input);
   game.flags = { ...(game.flags ?? {}), provincialCalendar: 1 };
@@ -648,6 +684,7 @@ export const rolesOfSituation = sit => [...new Set([...(sit.held ?? []).map(id =
 export function activityRelevant(activity, sit) {
   if (sit.regimeForm && (activity.meta?.notIn ?? []).includes(sit.regimeForm)) return false;
   if (sit.regimeRole && (activity.meta?.notForRoles ?? []).includes(sit.regimeRole)) return false;
+  if (sit.regimeRole === 'oppositore' && CLANDESTINE_FORMS.includes(sit.regimeForm) && NOT_CLANDESTINE.includes(activity.id)) return false;
   const caps = activity.meta?.caps ?? [];
   if (!caps.length) return true;
   const mine = capabilitiesOf(sit);
@@ -2360,6 +2397,7 @@ function planRounds(game, today, localRounds = null) {
 }
 function updateRounds(ctx, env, date, lines) {
   const game = ctx.game;
+  if (game.flags?.electoralMode) return;
   game.roundsFrom ??= date;
   planRounds(game, date, env.localRounds);
   for (const round of game.rounds) {
@@ -2410,6 +2448,7 @@ export function markElectionHeld(game, campaignId, result) {
 }
 function updateElections(ctx, date, lines, specials) {
   const game = ctx.game;
+  if (game.flags?.electoralMode) return;
   for (const entry of [...game.elections]) {
     // The President of the Republic stands in no election: the country votes without the office-holder.
     const president = Boolean(game.flags?.president);

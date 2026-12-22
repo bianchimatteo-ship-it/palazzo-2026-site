@@ -1,3 +1,4 @@
+import { candidacyRoleBlock } from '../core/game-modes.js?v=20261222-1';
 import { PREP_ACTIONS, missingOf, requirementsOf, routeEffects, routesFor } from '../core/candidacy-routes.js?v=20261222-1';
 import { bandDescription, bandOfMunicipality, MUNICIPAL_LEGAL_REFERENCES } from '../core/municipal-rules.js?v=20261222-1';
 import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PHASES, CAMPAIGN_STRATEGIES, DEBATE_TOPICS, ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261222-1';
@@ -28,6 +29,7 @@ export function lapseBox(state,held,type,role) {
   return `<div class="campaign-lapse-box" role="note" data-candidacy-lapses><strong>Se vinci, lasci ${lapses.length>1?'queste cariche':'questa carica'}</strong><ul>${lapses.map(item=>`<li><b>${esc(item.label)}</b>: ${esc(item.rule)}</li>`).join('')}</ul><small>Le mantieni finché la vittoria non è confermata; se perdi o ti ritiri restano tue.</small></div>`;
 }
 export function candidacyAccess(state,entry) {
+  const block=candidacyRoleBlock(state); if(block) return {ok:false,roles:[],available:[],reason:block,partial:false};
   const roles=ROLE_OPTIONS[entry.type]??[];
   const held=heldOfficesOf(state);
   const candidacies=personalCandidacies(state.game,state.races?.items??[]);

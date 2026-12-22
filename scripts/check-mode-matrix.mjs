@@ -63,7 +63,8 @@ const monarchy = R.ensureOrgs({ form: 'monarchia-assoluta', meters: regime.meter
 assert.deepEqual(monarchy.orgs.list.map(org => org.id), ['dinastia', 'corte', 'nobilta', 'guardia']);
 const conceded = R.ensureOrgs({ ...monarchy, form: 'monarchia-costituzionale' }, { week: 30 });
 assert.deepEqual(R.orgsView(conceded, { caps: [] }).orgs.map(org => org.id), ['consiglio-corona', 'dinastia'], 'Con la Costituzione restano la dinastia e il Consiglio della Corona, con competenze definite.');
-assert.deepEqual(conceded.orgs.list.filter(org => org.status === 'sciolta').map(org => org.id).sort(), ['corte', 'dinastia', 'guardia', 'nobilta'].sort(), 'Gli organismi della forma precedente sono sciolti, non cancellati.');
+assert.deepEqual(conceded.orgs.list.filter(org => org.status === 'sciolta').map(org => org.id).sort(), ['corte', 'guardia', 'nobilta'], 'Gli organismi della forma precedente sono sciolti, non cancellati.');
+assert.deepEqual(conceded.orgs.list.find(org => org.id === 'dinastia').members.map(item => item.name), monarchy.orgs.list.find(org => org.id === 'dinastia').members.map(item => item.name), 'La dinastia continua con le stesse persone sotto la nuova forma.');
 assert.equal(R.ensureOrgs({ form: 'repubblica', meters: {} }, { seed: 'k' }).orgs.list.length, 0, 'Una repubblica non ha organizzazioni di regime.');
 const back = R.ensureOrgs({ ...conceded, form: 'monarchia-assoluta' }, { week: 60 });
 assert.equal(R.orgsView(back, { caps: [] }).orgs.length, 4, 'Se la forma torna indietro le organizzazioni tornano (nuove, senza duplicati).');
@@ -129,7 +130,7 @@ await withBrowser(async browser => {
   const nav = await evaluate(`[...document.querySelectorAll('.main-nav .nav-item')].map(item => item.getAttribute('aria-label')).join('|')`);
   assert.ok(/Partito/.test(nav) && /Elezioni/.test(nav) && /Sondaggi/.test(nav) && !/Organizzazioni/.test(nav), `Carriera classica intatta (${nav}).`);
   await evaluate(`(async () => { location.hash = '#persone'; await new Promise(resolve => setTimeout(resolve, 1400)); })()`);
-  assert.ok(await evaluate(`/Persone con una storia|LISTE ELETTORALI/.test(document.body.innerText) && !document.querySelector('[data-regime-org]')`), 'La carriera classica ha ancora le persone e le liste del partito.');
+  assert.ok(await evaluate(`/Le persone attorno a te/.test(document.body.innerText) && /Liste elettorali/.test(document.body.innerText) && !document.querySelector('[data-regime-org]')`), 'La carriera classica ha ancora le persone e le liste del partito.');
   lines.push('carriera classica intatta');
 }, { language: 'it' });
 console.log(`Matrice di modalità verificata: ${lines.join('; ')}.`);

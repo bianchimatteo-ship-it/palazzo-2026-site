@@ -118,7 +118,7 @@ export function renderCareerWizard(state, draft, realParties = [], logoFor = () 
   const activeStep = steps[draft.step - 1] ?? steps[0];
   const view = activeStep[3];
   const place = chosenPlace(draft, territory);
-  const body = view === 1 ? profileStep(state, draft) : view === 'scenario' ? scenarioStep(draft, parties) : view === 2 ? startingPoint(draft, territory) : view === 3 ? careerStep(draft, place, parliamentaryGroups, realPoliticians) : view === 4 ? partyStep(draft, parties, logoFor, parliamentaryGroups, partyLeaderships, politicalFigures) : view === 5 ? advancedStep(draft, pollView) : alt ? altSummaryStep(draft, parties) : summaryStep(draft, parties, level, parliamentaryGroups, place, pollView);
+  const body = view === 1 ? profileStep(state, draft) : view === 'scenario' ? scenarioStep(draft, parties, parliamentaryGroups) : view === 2 ? startingPoint(draft, territory) : view === 3 ? careerStep(draft, place, parliamentaryGroups, realPoliticians) : view === 4 ? partyStep(draft, parties, logoFor, parliamentaryGroups, partyLeaderships, politicalFigures) : view === 5 ? advancedStep(draft, pollView) : alt ? altSummaryStep(draft, parties) : summaryStep(draft, parties, level, parliamentaryGroups, place, pollView);
   // «Annulla» is there at every step (and the × in the header): it always goes back to the initial menu, without creating or loading anything.
   const backButton = `${draft.step > 1 ? `<button type="button" class="secondary-button wizard-back" data-wizard-action="back">${ico('back', 16)} Indietro</button>` : ''}<button type="button" class="wizard-cancel" data-wizard-action="cancel">Annulla</button>`;
   const actionButton = draft.step === LAST_STEP
@@ -546,7 +546,7 @@ function startDateField(d, today) {
     <p class="wz-date-note" data-start-note>Si parte dai dati reali di questo giorno, uguale per tutte le modalità e per tutti i ruoli: è la data del mondo reale su cui si fonda la simulazione, non quella del tuo computer. Da qui il tempo scorre una settimana alla volta.</p></section>`;
 }
 // What each capability of an office lets the player do, in words (core/game-modes.js REGIME_ROLES caps): the powers shown with the office before the career starts.
-const CAP_POWERS = Object.freeze({ 'regime-head': 'Decreti e decisioni del regime', 'regime-heir': 'Successione e consenso a corte', 'regime-court': 'Consiglio e intrighi di corte', 'regime-party': 'Partito di regime e propaganda', 'regime-apparatus': 'Apparato e sicurezza', 'regime-institutions': 'Parlamento e leggi', 'regime-officer': 'Comandi militari', 'regime-opposition': 'Opposizione, piazza e alleanze' });
+const CAP_POWERS = Object.freeze({ 'regime-head': 'Decreti e decisioni del regime', 'regime-heir': 'Successione e consenso a corte', 'regime-court': 'Consiglio e intrighi di corte', 'regime-party': 'Partito e mobilitazione', 'regime-apparatus': 'Apparato e sicurezza', 'regime-institutions': 'Parlamento e leggi', 'regime-officer': 'Comandi militari', 'regime-opposition': 'Opposizione, piazza e alleanze' });
 // The head of the screen «Scenario»: the scenario named, where it starts, the office picked with its powers, the institutions and the goals, side by side (one look, before the choices).
 function scenarioHero(d, brief) {
   const role = rolesOfScenario(d.scenario).find(item => item.id === d.regimeRole) ?? rolesOfScenario(d.scenario)[0];
@@ -559,12 +559,12 @@ function scenarioHero(d, brief) {
     <article><h4>Obiettivi</h4>${list(brief?.goals)}</article></div></section>`;
 }
 // Screen «Scenario» of an alternative career: the office held, the institutions of the scenario, an optional party (only for the roles that do politics in a party), the situation and the date.
-function scenarioStep(d, parties) {
+function scenarioStep(d, parties, groups = []) {
   const scenario = d.scenario;
   const brief = BRIEFS[`alt:${scenario}`];
   const roles = roleChooser({ id: `alt:${scenario}` }, d);
   const institutions = brief?.institutions?.length ? `<section class="wizard-block"><header class="wizard-block-head"><span>ISTITUZIONI</span><strong>Quelle che esistono in questo scenario</strong></header><ul class="wizard-inst">${brief.institutions.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>` : '';
-  const party = PARTY_ROLES.includes(d.regimeRole) ? wizardBlock('PARTITO', 'Facoltativo: il partito in cui fai politica', `<label>Partito<select name="altParty"><option value="">Nessun partito (indipendente)</option>${parties.filter(item => item.source === DATA_SOURCES.REAL).slice(0, 40).map(item => `<option value="${esc(item.id)}"${d.altParty === item.id ? ' selected' : ''}>${esc(item.officialName ?? item.name)}</option>`).join('')}</select></label><small class="wizard-hint">Nessuna candidatura da preparare ora: le elezioni del regime arrivano con il suo calendario.</small>`) : '';
+  const party = PARTY_ROLES.includes(d.regimeRole) ? wizardBlock('PARTITO', d.regimeRole === 'dirigente' ? 'Il partito che dirigi nel Regno' : 'Facoltativo: il partito in cui fai politica', `<label>Partito<select name="altParty"${d.regimeRole === 'dirigente' ? ' required' : ''}><option value="">${d.regimeRole === 'dirigente' ? 'Scegli il partito' : 'Nessun partito'}</option>${parties.filter(item => item.source === DATA_SOURCES.REAL).slice(0, 40).map(item => `<option value="${esc(item.id)}"${d.altParty === item.id ? ' selected' : ''}>${esc(item.officialName ?? item.name)}</option>`).join('')}</select></label>${d.regimeRole === 'parlamentare' ? `<label>Gruppo alla Camera<select name="altGroup"><option value="">Gruppo misto</option>${groups.filter(item => item.chamber === 'camera' && item.source === 'real' && item.verified === true && !/^misto$/i.test(item.officialName ?? '')).map(item => `<option value="${esc(item.id)}"${d.altGroup === item.id ? ' selected' : ''}>${esc(item.officialName)}</option>`).join('')}</select></label>` : ''}<small class="wizard-hint">${d.regimeRole === 'parlamentare' ? 'Parti con un seggio alla Camera dei deputati, nel gruppo che scegli.' : 'Nel Regno si vota e ci si candida con il calendario ordinario delle elezioni.'}</small>`) : '';
   return scenarioHero(d, brief) + roles + party + wizardBlock('QUANDO E COME', 'Situazione di partenza e data comune', situationBlock(d, 'alternativa'));
 }
 // The summary of an alternative career: identity, scenario and office, institutions, situation and date, difficulty, party (if any).

@@ -1394,3 +1394,28 @@ body .ro-page .sx-hero-main{align-items:center}.ro-page .sx-hero-icon{align-self
 @media (max-width:760px){.ro-ballot li.ro-cand{grid-template-columns:28px 44px minmax(0,1fr) auto;gap:8px 10px}.ro-cand-m{grid-column:1/-1;grid-row:2}.ro-cand.is-player .ro-cand-m{display:none}.ro-page .pp-move{flex-direction:column;gap:4px}.ro-page .pp-lists-head .primary-button{width:100%}.ro-log li{grid-template-columns:minmax(0,1fr)}.ro-ballot>header{grid-template-columns:auto minmax(0,1fr)}.ro-ballot>header .sx-badge{grid-column:1/-1;justify-self:start}}
 /* the sprig of the festive theme sits in the bottom right corner of a hero: here that corner holds a figure */
 html[data-season="natale"] .ro-page .sx-hero::after{content:none!important}
+
+/* The latest milestones of the career: the date in its own column. */
+.cp-recent { display: grid; gap: 10px; }
+.cp-recent-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; }
+.cp-recent ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cp-recent li { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 12px; padding: 8px 12px; border-left: 3px solid var(--line-strong); background: var(--panel-2); border-radius: 0 8px 8px 0; }
+.cp-recent time { color: var(--ink-3); font-size: 13px; } .cp-recent li strong { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+@media (max-width: 520px) { .cp-recent li { grid-template-columns: 1fr; gap: 2px; } }
+
+/* The consultations of a regime and the goals of the role held in it (regime page, elections page and Home of an alternative career). */
+.rg-ballot { display: grid; gap: 12px; }
+.rg-ballot-when { margin: 0; display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); }
+.rg-ballot-when b { font: 700 30px/1 var(--font-display, Newsreader, serif); color: var(--gold, #c4a66a); font-variant-numeric: tabular-nums; }
+.rg-ballot-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.rg-ballot-steps li { padding: 8px 10px; border-top: 3px solid var(--line-strong); color: var(--ink-3); font-size: 13px; background: var(--panel-2); border-radius: 0 0 8px 8px; }
+.rg-ballot-steps .is-done { border-top-color: #6fae8a; color: var(--ink-2); }
+.rg-ballot-steps .is-now { border-top-color: #c4a66a; color: var(--ink-hi); font-weight: 600; }
+.rg-ballot-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.rg-ballot-facts div { padding: 8px 10px; background: var(--panel-2); border-radius: 8px; min-width: 0; }
+.rg-ballot-facts dt { color: var(--ink-3); font-size: 12px; } .rg-ballot-facts dd { margin: 2px 0 0; color: var(--ink-hi); overflow-wrap: anywhere; }
+.rg-goals { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.rg-goals ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rg-goals ul li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, .5fr) auto; gap: 10px; align-items: center; color: var(--ink-2); font-size: 14px; }
+.rg-goals ul li b { color: var(--ink-hi); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; } .rg-goals .is-done b { color: #6fae8a; }
+@media (max-width: 520px) { .rg-ballot-steps { grid-template-columns: 1fr; } .rg-goals ul li { grid-template-columns: minmax(0, 1fr) auto; } .rg-goals ul li .rg-bar { grid-column: 1 / -1; grid-row: 2; max-width: none; } }

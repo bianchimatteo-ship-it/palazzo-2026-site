@@ -91,7 +91,7 @@ checks.push('decisioni: costo ed effetto, registro, scelta dello staff alla scad
 // ---------- 4. the coup is a dynamic ----------
 const outcomes = new Set();
 for (let i = 0; i < 60; i++) {
-  let regime = { ...createRegime({ scenario: 'crisi-di-regime', date: dateOf(0), week: 1, rand: rng(`c${i}`) }), week: 20, pending: { kind: 'golpe', week: 20 }, coup: { stage: 'plotting', week: 20, support: 50, leader: 'Generale Prova' } };
+  let regime = { ...createRegime({ scenario: 'crisi-di-regime', date: dateOf(0), week: 1, rand: rng(`c${i}`), role: 'capo-stato' }), week: 20, pending: { kind: 'golpe', week: 20 }, coup: { stage: 'plotting', week: 20, support: 50, leader: 'Generale Prova' } };
   regime = decideRegime(regime, 'ignorare', { date: dateOf(20), week: 20, rand: rng(`ci${i}`) }).regime;
   for (let week = 21; week < 80 && !outcomes.has(`${i}`); week++) {
     const next = advanceRegime(regime, { date: dateOf(week), week, rand: rng(`cw${i}${week}`), society: {} }).regime; regime = next;
