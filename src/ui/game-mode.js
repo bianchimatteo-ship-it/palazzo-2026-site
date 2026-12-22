@@ -1,3 +1,4 @@
+import { renderIndependentPath } from './independent-view.js?v=20261222-1';
 import { FORMS, STATE_PLACE, partyRoleBlock, electoralModeOf, formAllows, formOf, isScenarioStart, modeProfile, positionOf } from '../core/game-modes.js?v=20261222-1';
 import { renderConsequencesSummary } from './civic-view.js?v=20261222-1';
 import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261222-1';
@@ -855,6 +856,7 @@ export function renderHeadquarters(state, options = {}) {
     ${liveVoteBand(state)}
     ${resourcesBar(state, gc)}
     ${power ? '' : regimeBand(state)}
+    ${renderIndependentPath(state, { compact: true })}
     ${prioritiesBand(state, gc, expanded)}
     ${crisisTopicsBand(state)}
     <div class="hqc-board hqc-board-act">

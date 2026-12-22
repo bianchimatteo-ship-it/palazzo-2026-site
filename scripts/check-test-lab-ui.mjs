@@ -81,6 +81,11 @@ try {
     await cmd('discontent');
     const discontent = await run(`const s = store.getState(); return { pending: s.civic.pending?.kind, pressure: s.radical.pressure, trust: s.society.trust }`);
     assert.deepEqual([discontent.pending, discontent.trust], ['sciopero', 24], 'Lo scontento apre uno sciopero e abbassa la fiducia'); assert.ok(discontent.pressure >= 70);
+    // a dictatorship has no elections in the calendar: they come back, once each, when power is given back
+    assert.deepEqual(await run(`return store.getState().game.elections.filter(x => x.status === 'upcoming').length`), 0, 'Nella dittatura non ci sono elezioni in calendario');
+    await cmd('regime-decision', { kind: 'transizione' });
+    await run(`store.regimeDecide('elezioni'); return true;`);
+    assert.deepEqual(await run(`const list = store.getState().game.elections.filter(x => x.status === 'upcoming').map(x => x.type); return [list.length > 0, new Set(list).size === list.length]`), [true, true], 'Con la transizione il calendario riparte senza doppioni');
     const date = await run(`const s = store.getState(); const e = s.game.elections.find(x => x.status === 'upcoming' && x.type === 'regionale') ?? s.game.elections.find(x => x.status === 'upcoming'); return { id: e.id, date: e.electionDate, today: s.clock.currentDate }`);
     // free time: an election moved to a chosen date, refused when it is too close
     const closeTry = await run(`try { store.labRun('election-date', { id: ${JSON.stringify(date.id)}, date: ${JSON.stringify(date.today)} }); return 'ok'; } catch (error) { return error.message; }`);
@@ -97,8 +102,9 @@ try {
     const early = await run(`const s = store.getState(); const next = s.game.elections.filter(e => e.status === 'upcoming').find(e => e.early); return next ? next.electionDate : null`);
     assert.ok(early, 'Lo scenario «elezioni anticipate» sposta un’elezione');
     // undo restores the state before the last change
+    const capitalBefore = await run(`return store.getState().game.resources.politicalCapital`); assert.notEqual(capitalBefore, 55);
     await run(`store.labRun('resources', { politicalCapital: 55 }); return true;`); await run(`store.labUndo(); return true;`);
-    assert.equal(await run(`return store.getState().game.resources.politicalCapital`), 321, 'Annulla riporta lo stato precedente');
+    assert.equal(await run(`return store.getState().game.resources.politicalCapital`), capitalBefore, 'Annulla riporta lo stato precedente');
     checks.push('pannelli per comando con valori attuali, ricerca e categorie; tempo, risorse, Paese, regime, decisione, colpo di Stato, seme, sciopero, Rivoluzione, scontento, data di un’elezione, annulla; valori non validi rifiutati; la carriera è segnata «lab»');
     // 4. reproducibility: same seed + same state → same weeks
     const trace = await run(`const snap = store.exportSave(); const out = []; for (const round of [0, 1]) { store.loadGame(snap, 'x', { exact: true }); store.labApply('seed', { seed: 'ripetibile' }); store.labAdvance(3); const s = store.getState(); out.push([s.society.trust, s.society.satisfaction, s.regime.meters.legitimacy, s.regime.meters.dissent, s.game.week.index]); } return out;`);

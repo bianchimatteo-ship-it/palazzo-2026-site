@@ -12,6 +12,7 @@ import { PHRASES as uiShop } from './en-ui-shop.js?v=20261222-1';
 import { PHRASES as uiLife } from './en-ui-life.js?v=20261222-1';
 import { PHRASES as uiRound } from './en-ui-round.js?v=20261222-1';
 import { PHRASES as uiEvolution } from './en-ui-evolution.js?v=20261222-1';
+import { PHRASES as uiPaths } from './en-ui-paths.js?v=20261222-1';
 import { PHRASES as uiRegime } from './en-ui-regime.js?v=20261222-1';
 import { PHRASES as uiBriefs } from './en-ui-briefs.js?v=20261222-1';
 import { PHRASES as uiCivic } from './en-ui-civic.js?v=20261222-1';
@@ -28,5 +29,5 @@ import { PHRASES as uiGameplay } from './en-ui-gameplay.js?v=20261222-1';
 import { PHRASES as uiGuide } from './en-ui-guide.js?v=20261222-1';
 
 export function install(installBook) {
-  installBook([...ui1, ...ui2, ...ui3, ...ui4, ...ui5, ...ui6, ...ui7, ...ui8, ...uiShop, ...uiLife, ...uiRound, ...uiEvolution, ...uiRegime, ...uiBriefs, ...uiCivic, ...uiMaster, ...uiConsolidation, ...uiDashboards, ...uiMultiplayer, ...uiMultiplayerV2, ...uiPrompt12, ...uiPrompt5, ...uiFolds, ...uiOrganization, ...uiGameplay, ...uiGuide], KEYS);
+  installBook([...ui1, ...ui2, ...ui3, ...ui4, ...ui5, ...ui6, ...ui7, ...ui8, ...uiShop, ...uiLife, ...uiRound, ...uiEvolution, ...uiRegime, ...uiPaths, ...uiBriefs, ...uiCivic, ...uiMaster, ...uiConsolidation, ...uiDashboards, ...uiMultiplayer, ...uiMultiplayerV2, ...uiPrompt12, ...uiPrompt5, ...uiFolds, ...uiOrganization, ...uiGameplay, ...uiGuide], KEYS);
 }

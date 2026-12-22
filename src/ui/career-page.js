@@ -1,5 +1,6 @@
 // CARRIERA — the path and the progression: four tracks (institutions, party, Parliament, Government), the odds of
 // every next step with the factors that decide them, offices and powers, the timeline and the goals.
+import { renderIndependentPath } from './independent-view.js?v=20261222-1';
 import { goalsPanel } from './regime-view.js?v=20261222-1';
 import { goalsOf } from '../core/regime-course.js?v=20261222-1';
 import { FORMS, REGIME_ROLES, STATE_PLACE, formAllows, formOf, isScenarioStart, modeProfile, positionOf, startTitleOf } from '../core/game-modes.js?v=20261222-1';
@@ -284,7 +285,7 @@ export function renderCareerPage(state, { tab = null, timelineFilter = 'tutto', 
       ${card({ kicker: 'CARICHE NELLO SCENARIO', title: 'Che cosa sei stato e che cosa sei', body: `<ol class="rg-timeline">${roleSteps(state).map(item => `<li><time>${esc(item.date ? formatDate(item.date) : '')}</time><span><strong>${esc(item.label)}</strong> · ${esc(item.form)}</span></li>`).join('')}</ol>`, action: `<button class="text-link" data-nav="regime">Vai al Regime ${arrow}</button>` })}
       ${active === 'percorso' ? `${recentMilestones(state)}<div class="sx-grid two">${card({ kicker: 'PUNTO DI PARTENZA', title: 'Da dove sei partito', body: origin(state, player) })}${card({ kicker: state.game.status === 'ended' ? 'CARRIERA CONCLUSA' : 'FINE DELLA CARRIERA', title: 'Eredità politica', body: renderRetirement(state) })}</div>` : card({ kicker: 'PROFILO POLITICO · SIMULAZIONE', title: 'Come ti vedono', body: renderStandingPanel(overview.standing) })}`;
   } else if (active === 'percorso') {
-    body = `${intro('PERCORSO', 'Le strade che puoi percorrere', 'Quattro strade parallele: istituzioni elette, partito, Parlamento e Governo. Qui vedi dove sei su ciascuna e che cosa viene dopo.', roadsMap(overview))}${nextGoalStrip(overview)}${recentMilestones(state)}<div class="cp-tracks">${overview.tracks.map(trackCard).join('')}</div>
+    body = `${renderIndependentPath(state)}${intro('PERCORSO', 'Le strade che puoi percorrere', 'Quattro strade parallele: istituzioni elette, partito, Parlamento e Governo. Qui vedi dove sei su ciascuna e che cosa viene dopo.', roadsMap(overview))}${nextGoalStrip(overview)}${recentMilestones(state)}<div class="cp-tracks">${overview.tracks.map(trackCard).join('')}</div>
       <div class="sx-grid two">${card({ kicker: 'PUNTO DI PARTENZA', title: 'Da dove sei partito', body: origin(state, player) })}${card({ kicker: 'TENTATIVI RECENTI', title: 'Promozioni tentate', body: contestsTable(overview.contests.slice(0, 5)), action: overview.contests.length ? `<button class="text-link" data-section-tab="carriera" data-section-tab-value="progressione">Tutti ${arrow}</button>` : '' })}</div>
       ${card({ kicker: state.game.status === 'ended' ? 'CARRIERA CONCLUSA' : 'FINE DELLA CARRIERA', title: 'Eredità politica', body: renderRetirement(state) })}`;
   } else if (active === 'progressione') {

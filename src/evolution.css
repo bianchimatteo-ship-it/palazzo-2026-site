@@ -1419,3 +1419,19 @@ html[data-season="natale"] .ro-page .sx-hero::after{content:none!important}
 .rg-goals ul li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, .5fr) auto; gap: 10px; align-items: center; color: var(--ink-2); font-size: 14px; }
 .rg-goals ul li b { color: var(--ink-hi); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; } .rg-goals .is-done b { color: #6fae8a; }
 @media (max-width: 520px) { .rg-ballot-steps { grid-template-columns: 1fr; } .rg-goals ul li { grid-template-columns: minmax(0, 1fr) auto; } .rg-goals ul li .rg-bar { grid-column: 1 / -1; grid-row: 2; max-width: none; } }
+
+/* Senza partito: the three roads of who has no card (ui/independent-view.js) */
+.ip-card { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--panel); min-width: 0; margin-bottom: 16px; }
+.ip-card header h3 { margin: 2px 0 4px; } .ip-card header p { margin: 0; color: var(--ink-2); }
+.ip-roads { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ip-road { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); min-width: 0; }
+.ip-road.is-chosen { border-color: #C4A66A; } .ip-road > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .ip-road p { margin: 0; color: var(--ink-2); font-size: 14px; }
+.ip-road small { color: var(--ink-3); font-size: 13px; overflow-wrap: anywhere; } .ip-road button { margin-top: auto; align-self: start; min-height: 44px; }
+.ip-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line-strong); color: #C4A66A; }
+.ip-work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 220px) auto; gap: 12px; align-items: center; padding: 10px 14px; border-left: 3px solid #C4A66A; background: var(--panel-2); border-radius: 0 10px 10px 0; }
+.ip-work strong, .ip-work small { display: block; } .ip-work small { color: var(--ink-2); }
+.ip-bar { display: block; height: 6px; border-radius: 6px; background: var(--line); overflow: hidden; } .ip-bar i { display: block; height: 100%; background: #C4A66A; }
+.ip-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .ip-cols h4, .ip-goals h4 { margin: 0 0 6px; }
+.ip-goals ul { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 4px; } .ip-goals .is-done { color: var(--sem-good, #7fae8c); } .ip-goals small { color: var(--ink-3); }
+@media (max-width: 860px) { .ip-roads, .ip-cols { grid-template-columns: minmax(0, 1fr); } .ip-work { grid-template-columns: minmax(0, 1fr) auto; } .ip-work > div { grid-column: 1 / -1; } .ip-card { padding: 14px; } }
+@media (max-width: 860px) { .ip-card.is-compact .ip-road p, .ip-card.is-compact header p { display: none; } .ip-card.is-compact .ip-road { padding: 11px 12px; } }

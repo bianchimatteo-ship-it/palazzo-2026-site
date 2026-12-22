@@ -86,11 +86,16 @@ export function applyPrepAction(prep, action, { notoriety = 20, relation = 0, pa
     if (!next.committee) throw new Error('Per raccogliere le firme serve il comitato.');
     if (next.volunteers < 1) throw new Error('Senza volontari non si raccolgono firme: reclutane prima.');
     const n = Math.max(3, Math.round(next.volunteers * 2.2 * strength)); next.signatures += n; line = `Raccolte ${n} firme (totale ${next.signatures}).`;
-  } else if (action === 'fondi') { const n = Math.round((150 + next.supporters * 20) * strength); next.raised += n; line = `Raccolti ${n} € (totale ${next.raised} €).`; }
+  } else if (action === 'fondi') {
+    // the collection is for this candidacy: it stops at one and a half times what the route needs
+    const roof = Math.round(need.funds * 1.5);
+    if (next.raised >= roof) throw new Error(`Hai già raccolto quanto basta per questa candidatura (${next.raised} €).`);
+    const n = Math.min(roof - next.raised, Math.round((150 + next.supporters * 20) * strength)); next.raised += n; line = `Raccolti ${n} € (totale ${next.raised} €).`; }
   else if (action === 'accordo') {
     if (!need.deal) throw new Error('Questa modalità non prevede un accordo con un partito.');
     if (!partner) throw new Error('Scegli con quale partito trattare.');
-    const chance = Math.max(0.1, Math.min(0.85, 0.25 + notoriety / 250 + relation / 250));
+    // a big party has its own people for the place: the larger it is, the harder the agreement
+    const chance = Math.max(0.05, Math.min(0.85, 0.3 + notoriety / 220 + relation / 200 - Math.max(0, Number(partner.share) || 0) / 90));
     const ok = roll < chance;
     next.deal = { partnerId: partner.id, partnerLabel: partner.label, share: partner.share ?? 0, status: ok ? 'accettato' : 'rifiutato', chance: Math.round(chance * 100) };
     line = ok ? `${partner.label} accetta di sostenere la tua candidatura.` : `${partner.label} rifiuta (probabilità stimata ${Math.round(chance * 100)}%).`;
@@ -113,8 +118,21 @@ export function routeFactor(prep, { home = false, partnerShare = 0 } = {}) {
   const reach = ['lista-civica', 'movimento'].includes(prep.route) ? (0.85 + 0.3 * Math.min(1, built)) * (home ? 1.12 : 0.94) : (home ? 1.05 : 0.97);
   return Math.round(base * reach * 1000) / 1000;
 }
+// The start of who has no list behind in a vote that covers more than a comune: the share (in points) his name and the network he built are worth. `solo`: in the single-member district he stands in;
+// otherwise a movement in every region (more at home). Work of the campaign and rivals do the rest.
+export function openingShare(prep, { solo = false, notoriety = 20, popularity = 42, home = false } = {}) {
+  const need = requirementsOf(prep.route, prep.electionType, prep.band);
+  const built = need?.volunteers ? Math.min(1.4, prep.volunteers / need.volunteers) : 1;
+  if (solo) return Math.round((3 + notoriety * 0.16 + popularity * 0.1 + built * 3) * 100) / 100;
+  return Math.round((0.4 + notoriety * 0.025 + built * 0.9) * (home ? 2.4 : 1) * 100) / 100;
+}
 // What the route does to the campaign, said before it starts.
 export function routeEffects(route, electionType, band = 'any') {
+  if (['politiche', 'europee'].includes(electionType)) {
+    if (route === 'indipendente') return 'Corri solo nel tuo collegio uninominale: contano notorietà, popolarità e la rete che hai costruito. Vince chi arriva primo.';
+    if (route === 'movimento') return 'Il movimento parte quasi da zero in tutto il Paese, un po’ meglio nella tua regione: senza superare la soglia non elegge nessuno.';
+    if (route === 'alleanza') return 'Ti candidi nelle liste del partito alleato, senza prenderne la tessera: i suoi voti contano per te.';
+  }
   const f = routeFactor({ route, electionType, band, volunteers: requirementsOf(route, electionType, band)?.volunteers ?? 0, deal: { share: 10 } }, { home: true });
   return `Effetto atteso sul sostegno di partenza: ${f >= 1 ? '+' : ''}${Math.round((f - 1) * 100)}% dove sei radicato, meno altrove.`;
 }
