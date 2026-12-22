@@ -1,11 +1,11 @@
 // Shared building blocks for the simulation screens: numbers, state badges, meters and charts.
 // Charts follow the same rules as the polls page: thin marks, one axis, legend + direct labels,
 // hover tooltips through data-trend / data-tip, text in ink rather than in the series colour.
-import { glyph } from './visuals.js?v=20261222-5';
-import { accentAsGraphic } from './party-identity.js?v=20261222-5';
+import { glyph } from './visuals.js?v=20261222-6';
+import { accentAsGraphic } from './party-identity.js?v=20261222-6';
 
-export { esc, euro, num, SERIES, signed } from './chart-base.js?v=20261222-5';
-import { esc, euro, format, num, SERIES, signed } from './chart-base.js?v=20261222-5';
+export { esc, euro, num, SERIES, signed } from './chart-base.js?v=20261222-6';
+import { esc, euro, format, num, SERIES, signed } from './chart-base.js?v=20261222-6';
 export const INCOME_COLOR = '#4C8F6B';
 export const EXPENSE_COLOR = '#C4684B';
 // Sequential ramp for the dark surface: low values recede toward the background, high values light up.
@@ -114,7 +114,7 @@ function lineSvg(variant, { series, labels, height, right, low, high, step, digi
   for (let v = Math.ceil(low / step) * step; v <= high; v += step) ticks.push(v);
   const grid = ticks.map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${compact(v)}</text>`).join('');
   const every = Math.max(1, Math.ceil(length / geometry.ticks));
-  const xTicks = labels.map((label, i) => i % every === 0 || i === length - 1 ? `<text class="tick" x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === length - 1 ? 'end' : 'middle'}">${esc(label)}</text>` : '').join('');
+  const xTicks = labels.map((label, i) => (i % every === 0 && (i === 0 || length - 1 - i >= every * .7)) || i === length - 1 ? `<text class="tick" x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === length - 1 ? 'end' : 'middle'}">${esc(label)}</text>` : '').join('');
   // A force that enters or leaves the survey has gaps: every stretch starts with its own move.
   const lines = series.map(item => `<path class="series ${item.emphasis ? 'is-player' : ''}" d="${item.values.map((v, i) => Number.isFinite(v) ? `${i === 0 || !Number.isFinite(item.values[i - 1]) ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}` : '').join(' ')}" style="stroke:${esc(item.color)}"/>`).join('');
   const last = item => { for (let i = item.values.length - 1; i >= 0; i--) if (Number.isFinite(item.values[i])) return [i, item.values[i]]; return null; };

@@ -41,7 +41,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .eyebrow-line { display: inline-block; width: 38px; height: 3px; margin-left: 10px; vertical-align: middle; border-radius: 2px; background: linear-gradient(90deg, var(--tri-green) 0 33.34%, var(--tri-white) 33.34% 66.67%, var(--tri-red) 66.67% 100%); opacity: .9; }
 h1, h2, h3, h4 { color: var(--ink); }
 .toast { background: var(--panel-3); color: var(--ink); border: 1px solid var(--accent); box-shadow: var(--glow); }
-.toast:not(:has(button, a)) { pointer-events: none; }   /* a short notice only informs: a tap on what it covers for a moment goes through */
+.toast { pointer-events: none; max-width: min(460px, calc(100vw - 28px)); font-size: 14px; line-height: 1.4; } .toast > svg { flex: none; } .toast > span { min-width: 0; overflow-wrap: anywhere; }   /* a short notice only informs: a tap on what it covers for a moment goes through */
+.toast button { pointer-events: auto; flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -12px -8px 0; border: 0; background: none; color: var(--ink-2); font-size: 22px; line-height: 1; } .toast button:hover { color: var(--ink-hi, #f8f4ea); }
+.toast.is-critical { border-color: #c4574a; border-left-width: 5px; background: #3a2521; color: #f8ece6; }
 .modal-backdrop, .profile-modal-backdrop, .logo-admin-backdrop { background: rgba(3,6,5,.72); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
 .politician-profile, .logo-admin-dialog, .career-wizard { background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong); box-shadow: 0 30px 80px rgba(0,0,0,.6); }
 
@@ -473,13 +475,13 @@ b.down { color: var(--critical-ink); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(196,166,106,.45); } 100% { box-shadow: 0 0 0 10px rgba(196,166,106,0); } }
 .menu-panel > * { animation: rise .32s ease-out both; }   /* the pages no longer animate every child on every redraw: the entry is `.page-wrap.is-entering` (evolution.css), played once per navigation */
-.advance-button:not(:disabled) { animation: pulse-ring 2.4s ease-out infinite; }
+.advance-button:not(:disabled) { animation: pulse-ring 2.4s ease-out 2; }   /* a call when the page opens, not a light that never stops */
 html[data-ui-motion="reduced"] .menu-panel > * { animation-duration: .12s; }
 html[data-ui-motion="reduced"] .advance-button { animation: none; }
 /* The interface motion is OFF by default: no movement of panels, texts, notices, counters or decorative effects. The game scenes (stage, Aula, election night, scene windows) have their own preference
    (data-scene-motion) and are left out: the stage, the characters, the flags, the crowd, the studios, the vote and the Aula keep moving. */
-html[data-ui-motion="off"] :where(*, *::before, *::after):not(.scene *, .st-svg *, .aula-overlay *, .night *, .night, .protest-stage *) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
+html[data-ui-motion="off"] :where(*, *::before, *::after):not(.scene *, .st-svg *, .aula-overlay *, .night *, .night, .protest-stage *, .pv-live *, .outcome-overlay, .outcome-overlay *) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) { :where(*:not(.pv-live *), *::before, *::after) { animation: none !important; } *, *::before, *::after { transition-duration: .01ms !important; } }
 html[data-contrast="high"] { --line: #5f6556; --line-strong: #8c907a; --muted: var(--ink-2); --ink-2: var(--ink); --panel: var(--paper); --panel-2: var(--panel); }
 html[data-contrast="high"] .hq-panel, html[data-contrast="high"] .menu-item, html[data-contrast="high"] .secretary-block { border-width: 2px; }
 html[data-density="compact"] .page-wrap { padding-top: 18px; padding-bottom: 18px; }
@@ -1092,6 +1094,34 @@ html.platform-ios body select:not([multiple]), html.platform-ios body input:not(
 .setting-hint { flex: 1 1 100%; color: var(--ink-3, #9aa59d); font-size: 12.5px; line-height: 1.45; }
 .setting-hint b { color: var(--ink, #fff); }
 .setting-row.has-hint .segmented button { min-height: 44px; min-width: 96px; }
+
+/* le Impostazioni per gruppi: indice in alto, una riga per scelta (nome, stato e significato, comando) */
+.settings-index { display: flex; gap: 8px; margin: 12px 0 16px; padding: 2px 0 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.settings-index::-webkit-scrollbar { display: none; }
+.settings-index button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel-2); color: var(--ink); font: 700 13px/1.2 'DM Sans', sans-serif; }
+.settings-index button:hover { border-color: #C4A66A; color: var(--ink-hi); }
+.settings-group .setting-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.settings-group .setting-row:last-of-type { border-bottom: 0; }
+.settings-group .setting-row > span { color: var(--ink-hi); font-weight: 700; font-size: 15px; }
+.settings-group .setting-row > .segmented { grid-column: 2; grid-row: 1 / span 2; justify-content: flex-end; }
+.settings-group .setting-row > .setting-hint { grid-column: 1; font-size: 13px; }
+.settings-group .setting-row[data-setting-row="language"], .settings-group .setting-row[data-setting-row="advanceMode"], .settings-group .setting-row[data-setting-row="staffVotes"], .settings-group .setting-row[data-setting-row="weeksPerTurn"] { grid-template-columns: minmax(0, 1fr); }
+.settings-group .setting-row:is([data-setting-row="language"], [data-setting-row="advanceMode"], [data-setting-row="staffVotes"], [data-setting-row="weeksPerTurn"]) > * { grid-column: 1; grid-row: auto; justify-content: flex-start; }
+.setting-warn { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid color-mix(in srgb, #C4A66A 55%, transparent); border-radius: 10px; color: var(--ink); } .setting-warn svg { flex: none; margin-top: 2px; color: #C4A66A; }
+.settings-group .segmented { background: #161713; } .settings-group .segmented button { display: inline-flex; align-items: center; justify-content: center; text-align: center; line-height: 1.25; }
+.setting-row[data-setting-row="language"] > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 721px) { .settings-index { flex-wrap: wrap; overflow: visible; } .settings-group .lang-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; } .settings-group .lang-card { padding: 8px 10px; gap: 8px; font-size: 14px; } .settings-group .lang-card.is-active { padding-right: 24px; } .settings-group .lang-card.is-active .lang-check { right: 6px; width: 16px; height: 16px; } .settings-group .lang-card .lang-check svg { width: 11px; height: 11px; } }
+.settings-group { scroll-margin-top: 62px; } .settings-group:focus { outline: none; }
+.settings-more summary { display: flex; align-items: center; min-height: 44px; color: var(--ink-2); font-weight: 700; cursor: pointer; }
+@media (max-width: 720px) {
+  .settings-group .setting-row { grid-template-columns: minmax(0, 1fr); }
+  .settings-group .setting-row > * { grid-column: 1 !important; grid-row: auto !important; }
+  .settings-group .setting-row > .segmented { display: flex; width: 100%; } .settings-group .setting-row > .segmented button { flex: 1 1 auto; min-width: 0; }
+}
+
+/* un testo ancora in italiano mentre il gioco è in un’altra lingua: detto una volta, nella lingua scelta, e chiudibile */
+.lang-notice { position: fixed; z-index: 70; left: 50%; bottom: calc(max(14px, var(--safe-bottom, 0px)) + var(--dock-space, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: min(560px, calc(100vw - 24px)); padding: 10px 10px 10px 14px; border: 1px solid color-mix(in srgb, #C4A66A 60%, transparent); border-radius: 14px; background: #1b1c18; color: #f3efe4; box-shadow: 0 14px 34px rgba(0, 0, 0, .45); font: 600 13px/1.45 'DM Sans', sans-serif; }
+.lang-notice b { color: #C4A66A; } .lang-notice span { flex: 1; min-width: 0; } .lang-notice button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: inherit; font-size: 22px; line-height: 1; }
 
 /* Lingua / Language: a small switch next to the logo of the opening screen */
 .menu-lang { display: flex; gap: 8px; width: 100%; margin: 0 0 14px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--panel); }

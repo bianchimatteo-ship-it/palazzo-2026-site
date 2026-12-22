@@ -3,21 +3,22 @@
 // decides, the majority it needs, what it changes, the forecast and the player's vote), what the player can do
 // (propose, question, negotiate, govern), the chronicle of the council. Everything here is simulation, except the size
 // of the European groups at the constitutive session of 2024 (real, with its source).
-import { DELEGA_FORBIDDEN, playerVotesIn, actCapacity, EP_COMMITTEES, EP_COSTS, EP_GROUPS_2024, committeeById, compactVote, coverageGap, europeanOdds, forecastAct, inCommittee, INSTITUTIONS, isClosedAct, LOCAL_VOTE_CHOICES, localAreas, majorityMargin, mandateRecord, measureOf, actorOf, delegaScore, nextEuropeanRole, typeOfAct, voteRule, weakCityAreas, withEuropeanSeat, withLocalState } from '../core/local-engine.js?v=20261222-5';
-import { openVotesOf } from '../core/lawmaking-engine.js?v=20261222-5';
-import { floorOffer } from './floor-view.js?v=20261222-5';
-import { ACT_TYPES, CITY_INDICATORS, PROVINCE_INDICATORS, QUORUMS, actTypeOf, neededYes, proposableTypes } from '../data/simulation/local-acts.js?v=20261222-5';
-import { COFIN_TERMS, WORK_PRIORITIES, WORK_RULES, WORK_SITE_LIST, WORK_TYPES, siteLabel, workTypesFor } from '../data/simulation/local-works.js?v=20261222-5';
-import { activeWorks, agedUpkeepOf, archiveOf, canManageWorks, cofinPartners, euroOf, externalOf, isActiveWork, planWork, workGap, workView, worksLedger } from '../core/local-works-engine.js?v=20261222-5';
-import { INDICATORS } from '../data/simulation/society-rules.js?v=20261222-5';
-import { DELEGA_RULES } from '../data/simulation/office-rules.js?v=20261222-5';
-import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261222-5';
-import { esc, meter, num, signed } from './charts.js?v=20261222-5';
-import { glyph, territoryTile, territoryVisual } from './visuals.js?v=20261222-5';
-import { fallbackTones, forceColorResolver, hemicycleLayout, seatColor } from '../core/hemicycle.js?v=20261222-5';
-import { SEAT_ROLES, rosterSeats } from '../core/seat-roster.js?v=20261222-5';
-import { actionsSection, dashboardSection, kpiStrip, objectivesSection, protestsSection } from './local-life-view.js?v=20261222-5';
-import { initiativesOf, protestsOf } from '../core/local-life-engine.js?v=20261222-5';
+import { DELEGA_FORBIDDEN, playerVotesIn, actCapacity, EP_COMMITTEES, EP_COSTS, EP_GROUPS_2024, committeeById, compactVote, coverageGap, europeanOdds, forecastAct, inCommittee, INSTITUTIONS, isClosedAct, LOCAL_VOTE_CHOICES, localAreas, majorityMargin, mandateRecord, measureOf, actorOf, delegaScore, nextEuropeanRole, typeOfAct, voteRule, weakCityAreas, withEuropeanSeat, withLocalState } from '../core/local-engine.js?v=20261222-6';
+import { openVotesOf } from '../core/lawmaking-engine.js?v=20261222-6';
+import { floorOffer } from './floor-view.js?v=20261222-6';
+import { ACT_TYPES, CITY_INDICATORS, PROVINCE_INDICATORS, QUORUMS, actTypeOf, neededYes, proposableTypes } from '../data/simulation/local-acts.js?v=20261222-6';
+import { COFIN_TERMS, WORK_PRIORITIES, WORK_RULES, WORK_SITE_LIST, WORK_TYPES, siteLabel, workTypesFor } from '../data/simulation/local-works.js?v=20261222-6';
+import { activeWorks, agedUpkeepOf, archiveOf, canManageWorks, cofinPartners, euroOf, externalOf, isActiveWork, planWork, workGap, workView, worksLedger } from '../core/local-works-engine.js?v=20261222-6';
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261222-6';
+import { DELEGA_RULES } from '../data/simulation/office-rules.js?v=20261222-6';
+import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261222-6';
+import { esc, meter, num, signed } from './charts.js?v=20261222-6';
+import { glyph, territoryTile, territoryVisual } from './visuals.js?v=20261222-6';
+import { fallbackTones, forceColorResolver, hemicycleLayout, seatColor } from '../core/hemicycle.js?v=20261222-6';
+import { SEAT_ROLES, rosterSeats } from '../core/seat-roster.js?v=20261222-6';
+import { actionsSection, dashboardSection, kpiStrip, objectivesSection, protestsSection } from './local-life-view.js?v=20261222-6';
+import { administrationsPanel } from './mandates-view.js?v=20261222-6';
+import { initiativesOf, protestsOf } from '../core/local-life-engine.js?v=20261222-6';
 
 const STAGES = Object.freeze({ commissione: 'In commissione', giunta: 'In Giunta', aula: 'In aula', osservazioni: 'Osservazioni dei cittadini', 'seconda-lettura': 'Attesa della seconda deliberazione', risposta: 'In attesa di risposta', approvato: 'Approvato', respinto: 'Respinto', ritirato: 'Ritirato', risposto: 'Risposta data' });
 const SIDE_LABELS = Object.freeze({ maggioranza: 'Maggioranza', opposizione: 'Opposizione' });
@@ -444,7 +445,7 @@ function institutionCard(input, capital, context, state, ui = {}) {
   else if (section === 'opere') body = `<h3 class="local-h">Opere e cantieri</h3>${worksSection(inst, state)}`;
   else if (section === 'territorio') body = `<h3 class="local-h">${esc(inst.kind === 'comune' ? 'Stato della città' : inst.kind === 'provincia' ? 'Stato del territorio provinciale' : 'Stato della regione')}</h3>${territoryPanel(inst, state)}`;
   else if (section === 'atti') body = `<h3 class="local-h">Cosa puoi fare</h3>${roleBox(inst, state)}${actionsPanel(inst, capital)}<h3 class="local-h">In discussione (${open.length})</h3>${open.map(act => actCard(inst, act, capital, context)).join('') || '<p class="quiet-copy">Nessun atto in calendario: la giunta e i gruppi ne presentano di nuovi ogni settimana.</p>'}${archive ? `<details class="bill-archive"><summary>Atti conclusi</summary><ul>${archive}</ul></details>` : ''}${inst.kind !== 'europa' ? actsGuide(inst) : ''}`;
-  else if (section === 'cronologia') body = `${inst.kind !== 'europa' ? `<h3 class="local-h">Cruscotto delle conseguenze</h3>${dashboardSection(inst, state)}<h3 class="local-h">Risultati del mandato</h3>${resultsSection(inst, state)}` : ''}<h3 class="local-h">Cronaca del ${esc(rules.label.toLowerCase())}</h3>${history ? `<ul class="bill-journal">${history}</ul>` : '<p class="quiet-copy">La cronaca si riempie con le decisioni del consiglio.</p>'}`;
+  else if (section === 'cronologia') body = `${inst.kind !== 'europa' ? `<h3 class="local-h">Cruscotto delle conseguenze</h3>${dashboardSection(inst, state)}<h3 class="local-h">Risultati del mandato</h3>${resultsSection(inst, state)}<h3 class="local-h">Chi ha governato</h3>${administrationsPanel(inst)}` : ''}<h3 class="local-h">Cronaca del ${esc(rules.label.toLowerCase())}</h3>${history ? `<ul class="bill-journal">${history}</ul>` : '<p class="quiet-copy">La cronaca si riempie con le decisioni del consiglio.</p>'}`;
   else body = `${kpiStrip(inst, state)}<div class="local-grid"><div><h3 class="local-h">Composizione</h3>${composition(inst, state, ui)}</div><div><h3 class="local-h">${esc(inst.ep ? 'Le tue commissioni' : rules.executive)}</h3>${inst.ep ? europeanPanel(inst, context) : executivePanel(inst)}</div></div>${inst.ep ? `<h3 class="local-h">${esc(rules.executive)}</h3>${executivePanel(inst)}` : ''}<h3 class="local-h">Il tuo ruolo</h3>${roleBox(inst, state)}`;
   return `<section class="hq-panel local-institution" id="${esc(institutionAnchor(inst))}" data-institution-id="${esc(inst.id)}" style="--lv:${esc(territoryVisual(inst.kind).color)}" data-level="${esc(inst.kind)}"><div class="home-section-heading local-heading">${territoryTile(inst.kind)}<div><span class="section-kicker">${esc(rules.label.toUpperCase())} · SIMULAZIONE</span><h2>${esc(inst.name)}</h2><p class="section-subtitle">${esc(roleLine(inst))}${inst.until ? ` · mandato fino al voto del ${esc(date(inst.until))}` : ''}</p></div><span class="parliament-provenance simulated">SCENARIO SIMULATO</span></div>
     ${tabs}<div class="local-section" data-sec="${section}" role="tabpanel" id="panel-${esc(inst.id)}" aria-labelledby="tab-${esc(inst.id)}-${section}">${body}</div></section>`;

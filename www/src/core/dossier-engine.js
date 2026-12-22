@@ -3,11 +3,11 @@
 // put right when its level, measured on the country, reaches the goal. A result moves the minister (loyalty, competence or pressure), the Government (stability) and the
 // group the minister comes from, once. The programme of the Government is balanced the same way against the measures enacted in its priority areas.
 // Everything is simulation: no dossier is a real decision of a real minister. Choices are a hash of the keys, never the random sequence of the game.
-import { DATA_SOURCES } from '../data/schema.js?v=20261222-5';
-import { AREA_BY_ID, areasOfPortfolio } from '../data/simulation/policy-rules.js?v=20261222-5';
-import { DOSSIER_KINDS, DOSSIER_RULES as R, LAW_PROGRESS } from '../data/simulation/dossier-rules.js?v=20261222-5';
-import { activeMinisters, canManageParliament, groupProfile, parliamentInternals, proposeLaw, record } from './parliament-engine.js?v=20261222-5';
-import { areaValue, pushEffect } from './society-engine.js?v=20261222-5';
+import { DATA_SOURCES } from '../data/schema.js?v=20261222-6';
+import { AREA_BY_ID, areasOfPortfolio, BILL_STAGE_TEXT } from '../data/simulation/policy-rules.js?v=20261222-6';
+import { DOSSIER_KINDS, DOSSIER_RULES as R, LAW_PROGRESS } from '../data/simulation/dossier-rules.js?v=20261222-6';
+import { activeMinisters, canManageParliament, groupProfile, parliamentInternals, proposeLaw, record } from './parliament-engine.js?v=20261222-6';
+import { areaValue, pushEffect } from './society-engine.js?v=20261222-6';
 
 const SIM = DATA_SOURCES.SIMULATION;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -44,7 +44,7 @@ export function dossierProgress(dossier, { parliament, society, lawsApplied = so
     if (enacted) return { value: 100, evidence: `«${enacted.title}» è in vigore.`, lawId: enacted.lawId };
     const laws = (parliament?.laws ?? []).filter(law => law.policy?.area === dossier.area && (law.introducedAt ?? '') >= dossier.openedDate && majorityBill(law) && law.stage !== 'rejected' && law.stage !== 'lapsed');
     const best = laws.map(law => ({ law, value: LAW_PROGRESS[law.stage] ?? 0 })).sort((a, b) => b.value - a.value)[0];
-    return best ? { value: best.value, evidence: `«${best.law.title}»: ${best.law.stage}`, lawId: best.law.id } : { value: 0, evidence: 'Nessun provvedimento presentato.' };
+    return best ? { value: best.value, evidence: `«${best.law.title}»: ${BILL_STAGE_TEXT[best.law.stage] ?? best.law.stage}`, lawId: best.law.id } : { value: 0, evidence: 'Nessun provvedimento presentato.' };
   }
   const now = areaValue(society, dossier.area);
   if (now === null) return { value: 0, evidence: 'Settore non misurabile.' };

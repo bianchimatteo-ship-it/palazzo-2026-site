@@ -2,7 +2,7 @@
 // All values are game mechanics (source: simulation); none of them describes a real statistic or a real law.
 
 // Macro-areas of the ISTAT territorial breakdown (real classification of the regions).
-import { EXTRA_TITLES } from './policy-titles.js?v=20261222-5';
+import { EXTRA_TITLES } from './policy-titles.js?v=20261222-6';
 export const MACRO_AREAS = Object.freeze({
   'nord-ovest': { label: 'Nord-ovest', regions: ['Piemonte', 'Valle d’Aosta', 'Lombardia', 'Liguria'] },
   'nord-est': { label: 'Nord-est', regions: ['Trentino-Alto Adige', 'Veneto', 'Friuli-Venezia Giulia', 'Emilia-Romagna'] },
@@ -26,6 +26,8 @@ export const AREA_GROUPS = Object.freeze({
 });
 
 // Instruments every area can use; labels are specific to each area.
+// The stage of a bill, in words (the stages are identifiers of parliament-engine.js and are never shown as they are).
+export const BILL_STAGE_TEXT = Object.freeze({ proposal: 'presentata', commission: 'in commissione', amendments: 'agli emendamenti', 'other-chamber': 'all’altra Camera', 'final-vote': 'verso il voto finale', approved: 'approvata', law: 'legge', signed: 'firmata', promulgated: 'promulgata', 'in-force': 'in vigore', rejected: 'respinta', lapsed: 'decaduta' });
 export const INSTRUMENT_KINDS = Object.freeze({
   investimento: { label: 'Investimento', costFactor: 1, effectFactor: 1, phaseIn: 10, lasting: true, controversy: 0.2, detail: 'Spesa pubblica pluriennale: effetti ampi ma lenti, pesa sul bilancio.' },
   riforma: { label: 'Riforma strutturale', costFactor: 0.35, effectFactor: 0.75, phaseIn: 16, lasting: true, controversy: 0.8, detail: 'Cambia le regole di un settore: costa poco, divide molto, dà risultati nel tempo.' },

@@ -23,5 +23,7 @@
 .pi-rise { animation: pi-rise 1s cubic-bezier(.2,.9,.3,1) both; } @keyframes pi-rise { from { transform: translateY(120px); opacity: 0; } }
 .pi-pop { transform-box: fill-box; transform-origin: center; animation: pi-pop .5s cubic-bezier(.3,1.6,.5,1) both; animation-delay: var(--d); } @keyframes pi-pop { from { transform: scale(0); } }
 .pi-effect.is-still * { animation: none !important; } .pi-effect.is-still .pi-door { transform: scaleX(.3); }
-@media (prefers-reduced-motion: reduce) { .pi-portrait *, .pi-card *, .pi-room *, .pi-badge *, .pi-effect * { animation: none !important; } }
-html[data-ui-motion="reduced"] :is(.pi-portrait, .pi-card, .pi-room, .pi-badge, .pi-effect) *, html[data-ui-motion="off"] :is(.pi-portrait, .pi-card, .pi-room, .pi-badge, .pi-effect) * { animation: none !important; }
+/* `.pv-live`: a preview the player asked for (ui/preview-player.js), the only place where they move also with less motion */
+@media (prefers-reduced-motion: reduce) { :is(.pi-portrait, .pi-card, .pi-room, .pi-badge, .pi-effect) *:not(.pv-live *) { animation: none !important; } }
+.pi-frozen * { animation: none !important; }
+html[data-ui-motion="reduced"] :is(.pi-portrait, .pi-card, .pi-room, .pi-badge, .pi-effect) *:not(.pv-live *), html[data-ui-motion="off"] :is(.pi-portrait, .pi-card, .pi-room, .pi-badge, .pi-effect) *:not(.pv-live *) { animation: none !important; }

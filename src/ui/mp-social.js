@@ -1,12 +1,12 @@
 // MULTIPLAYER — the pages around the matches: the two modes and the matches in progress, the friends, the invites and their codes, the rankings, the tournaments, the privacy, the search of an opponent, the rematch.
 // The same section heroes, cards, tabs, tables and badges of the career (sections-kit.js). A player is the portrait of the public profile when its owner shows it, else a monogram, never an invented face. Codes are shown once and never kept.
-import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261222-5';
-import { glyph } from './visuals.js?v=20261222-5';
-import { localeOf } from '../core/i18n.js?v=20261222-5';
-import * as v2 from './multiplayer-v2.js?v=20261222-5';
-import { S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261222-5';
-import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261222-5';
-import { aiPick } from './mp-match.js?v=20261222-5';
+import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261222-6';
+import { glyph } from './visuals.js?v=20261222-6';
+import { localeOf } from '../core/i18n.js?v=20261222-6';
+import * as v2 from './multiplayer-v2.js?v=20261222-6';
+import { S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261222-6';
+import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261222-6';
+import { aiPick } from './mp-match.js?v=20261222-6';
 
 const LIVE = ['lobby', 'ready', 'running'];
 const PRESENCE = { online: ['Online', 'good'], 'in-game': ['In partita', 'warn'], unavailable: ['Non disponibile', 'warn'], offline: ['Offline', 'neutral'] };

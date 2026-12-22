@@ -1,27 +1,28 @@
 // CARRIERA — the path and the progression: four tracks (institutions, party, Parliament, Government), the odds of
 // every next step with the factors that decide them, offices and powers, the timeline and the goals.
-import { renderIndependentPath } from './independent-view.js?v=20261222-5';
-import { goalsPanel } from './regime-view.js?v=20261222-5';
-import { goalsOf } from '../core/regime-course.js?v=20261222-5';
-import { FORMS, REGIME_ROLES, STATE_PLACE, formAllows, formOf, isScenarioStart, modeProfile, positionOf, startTitleOf } from '../core/game-modes.js?v=20261222-5';
-import { careerOverview } from '../core/career-overview.js?v=20261222-5';
-import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261222-5';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261222-5';
-import { careerLevelLabel } from '../data/regions.js?v=20261222-5';
-import { formatDate } from '../core/time.js?v=20261222-5';
-import { startOverview } from '../core/start-engine.js?v=20261222-5';
-import { renderCommitmentAgenda } from './commitments-view.js?v=20261222-5';
-import { commitmentAgenda } from '../core/commitments.js?v=20261222-5';
-import { renderGoals } from './goals-view.js?v=20261222-5';
-import { renderChallenges } from './challenge-view.js?v=20261222-5';
-import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261222-5';
-import { glyph, officeIcon } from './visuals.js?v=20261222-5';
-import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261222-5';
-import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261222-5';
-import { donut, radar } from './chart-kit.js?v=20261222-5';
-import { objectiveProgress } from '../core/career-engine.js?v=20261222-5';
-import { gameContext } from './game-mode.js?v=20261222-5';
-import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261222-5';
+import { renderIndependentPath } from './independent-view.js?v=20261222-6';
+import { goalsPanel } from './regime-view.js?v=20261222-6';
+import { goalsOf } from '../core/regime-course.js?v=20261222-6';
+import { FORMS, REGIME_ROLES, STATE_PLACE, formAllows, formOf, isScenarioStart, modeProfile, positionOf, startTitleOf } from '../core/game-modes.js?v=20261222-6';
+import { careerOverview } from '../core/career-overview.js?v=20261222-6';
+import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261222-6';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261222-6';
+import { careerLevelLabel } from '../data/regions.js?v=20261222-6';
+import { formatDate } from '../core/time.js?v=20261222-6';
+import { startOverview } from '../core/start-engine.js?v=20261222-6';
+import { renderCommitmentAgenda } from './commitments-view.js?v=20261222-6';
+import { commitmentAgenda } from '../core/commitments.js?v=20261222-6';
+import { renderGoals } from './goals-view.js?v=20261222-6';
+import { renderChallenges } from './challenge-view.js?v=20261222-6';
+import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261222-6';
+import { glyph, officeIcon } from './visuals.js?v=20261222-6';
+import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261222-6';
+import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261222-6';
+import { donut, radar } from './chart-kit.js?v=20261222-6';
+import { objectiveProgress } from '../core/career-engine.js?v=20261222-6';
+import { gameContext } from './game-mode.js?v=20261222-6';
+import { mandatesPanel } from './mandates-view.js?v=20261222-6';
+import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261222-6';
 
 export const CAREER_TABS = Object.freeze([['percorso', 'Percorso'], ['progressione', 'Progressione'], ['incarichi', 'Incarichi e poteri'], ['impegni', 'Impegni'], ['cronologia', 'Cronologia'], ['obiettivi', 'Obiettivi']]);
 const STAT_ORDER = ['popularity', 'reputation', 'influence', 'experience', 'notoriety'];
@@ -296,7 +297,7 @@ export function renderCareerPage(state, { tab = null, timelineFilter = 'tutto', 
       ${blocked.length ? card({ kicker: 'NON ANCORA A PORTATA', title: 'Cosa manca', body: `<ul class="cp-blocked">${blocked.map(track => `<li><span class="cp-track-icon">${glyph(track.icon, 16)}</span><span><strong>${esc(track.label)}: ${esc(track.next.title)}</strong><small>${esc(track.problems?.length ? track.problems.join(' ') : track.blocker ?? track.requirement)}</small></span>${actionButton(track.action, null, false)}</li>`).join('')}</ul>` }) : ''}
       ${card({ kicker: 'STORICO DEI TENTATIVI · SIMULAZIONE', title: `${overview.contests.length} ${overview.contests.length === 1 ? 'tentativo' : 'tentativi'}`, body: contestsTable(overview.contests) })}`;
   } else if (active === 'incarichi') {
-    body = `${intro('INCARICHI E POTERI', 'Che cosa hai ricoperto e per quanto', 'Gli incarichi in corso con i poteri che danno, e la scala di quelli passati sulla stessa linea del tempo.', officeTimeline(state, player))}${officeShare(state, player) ? card({ kicker: 'TEMPO', title: 'Dove hai passato il tempo', body: `<div class="cp-share">${officeShare(state, player)}</div>` }) : ''}<div class="sx-grid two">${card({ kicker: 'INCARICHI', title: 'Cosa ricopri', body: officesCard(state, player) })}${card({ kicker: 'RUOLI E POTERI', title: 'Cosa puoi fare adesso', body: renderRolesPanel(state) })}</div>${state.game.status === 'ended' ? '' : card({ kicker: 'DIMISSIONI', title: 'Lascia un incarico', body: resignationsPanel(state) })}`;
+    body = `${intro('INCARICHI E POTERI', 'Che cosa hai ricoperto e per quanto', 'Gli incarichi in corso con i poteri che danno, e la scala di quelli passati sulla stessa linea del tempo.', officeTimeline(state, player))}${mandatesPanel(state) ? card({ kicker: 'MANDATI E RISULTATI', title: 'Che cosa è successo in ogni incarico', body: mandatesPanel(state) }) : ''}${officeShare(state, player) ? card({ kicker: 'TEMPO', title: 'Dove hai passato il tempo', body: `<div class="cp-share">${officeShare(state, player)}</div>` }) : ''}<div class="sx-grid two">${card({ kicker: 'INCARICHI', title: 'Cosa ricopri', body: officesCard(state, player) })}${card({ kicker: 'RUOLI E POTERI', title: 'Cosa puoi fare adesso', body: renderRolesPanel(state) })}</div>${state.game.status === 'ended' ? '' : card({ kicker: 'DIMISSIONI', title: 'Lascia un incarico', body: resignationsPanel(state) })}`;
   } else if (active === 'impegni') {
     body = `${intro('IMPEGNI', 'Ciò che hai promesso e a chi', 'Incontri, alleati e programma: ogni impegno ha una scadenza e qualcuno che aspetta. Gli impegni mancati si ricordano.', commitmentRing(state))}${renderCommitmentAgenda(state)}`;
   } else if (active === 'cronologia') {

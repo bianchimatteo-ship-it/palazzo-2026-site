@@ -1,11 +1,11 @@
 // «Politicando Pass»: the season, the track of the 30 levels with its real rewards (worn by the player's own figure), the missions, where the experience comes from, the bonus that repeats after level 30. A drawing from
 // GET /api/account/pass: nothing is counted here, and no price is written (none is approved).
-import { FREE, PREMIUM, LEVELS, ROLES, rewardAt } from '../data/pass-season.js?v=20261222-5';
-import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261222-5';
-import { itemOf } from '../core/avatar.js?v=20261222-5';
-import { avatarFullSvg } from './stage-art.js?v=20261222-5';
-import { cardSvg, effectSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261222-5';
-import { amountOf, bar, chip, dateText, empty, esc, glyph, notice, number, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261222-5';
+import { FREE, PREMIUM, LEVELS, ROLES, rewardAt } from '../data/pass-season.js?v=20261222-6';
+import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261222-6';
+import { itemOf } from '../core/avatar.js?v=20261222-6';
+import { avatarFullSvg } from './stage-art.js?v=20261222-6';
+import { cardSvg, effectSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261222-6';
+import { amountOf, bar, chip, dateText, empty, esc, glyph, notice, number, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261222-6';
 
 const HOUR = 3_600_000;
 // the look of a set of rewards on a figure

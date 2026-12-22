@@ -1,29 +1,31 @@
-import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261222-5';
-import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261222-5';
-import { residentsText } from '../core/municipal-rules.js?v=20261222-5';
-import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261222-5';
-import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261222-5';
-import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261222-5';
-import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261222-5';
-import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261222-5';
-import { accessoryShows, AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed, premiumItemAllowed, isPassItem, seasonShown } from '../core/avatar.js?v=20261222-5';
-import { avatarSvg } from './avatar-svg.js?v=20261222-5';
-import { avatarFullSvg } from './stage-art.js?v=20261222-5';
-import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261222-5';
-import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261222-5';
-import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261222-5';
-import { startStep, startSummary } from './start-wizard.js?v=20261222-5';
-import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261222-5';
-import { normalizeStart } from '../core/start-engine.js?v=20261222-5';
-import { legacyBanner } from './hall-view.js?v=20261222-5';
-import { formatDate } from '../core/time.js?v=20261222-5';
-import { situationsOf, startSituation } from '../core/start-situations.js?v=20261222-5';
+import { canStartMode } from '../data/mode-access.js?v=20261222-6';
+import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261222-6';
+import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261222-6';
+import { residentsText } from '../core/municipal-rules.js?v=20261222-6';
+import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261222-6';
+import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261222-6';
+import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261222-6';
+import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261222-6';
+import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261222-6';
+import { accessoryShows, AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed, premiumItemAllowed, isPassItem, seasonShown } from '../core/avatar.js?v=20261222-6';
+import { avatarSvg } from './avatar-svg.js?v=20261222-6';
+import { avatarFullSvg } from './stage-art.js?v=20261222-6';
+import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261222-6';
+import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261222-6';
+import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261222-6';
+import { startStep, startSummary } from './start-wizard.js?v=20261222-6';
+import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261222-6';
+import { normalizeStart } from '../core/start-engine.js?v=20261222-6';
+import { legacyBanner } from './hall-view.js?v=20261222-6';
+import { formatDate } from '../core/time.js?v=20261222-6';
+import { situationsOf, startSituation } from '../core/start-situations.js?v=20261222-6';
 
 const POSITIONS = ['estrema sinistra', 'sinistra', 'centro-sinistra', 'centro', 'centro-destra', 'destra', 'estrema destra'];
 
 const esc = (value = '') => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const icon = (path, size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 const iconPaths = {
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', back: '<path d="m15 18-6-6 6-6M9 12h10"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>', route: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h4a3 3 0 0 0 3-3V9a3 3 0 0 1 3-3"/>',
   party: '<path d="M4 5h16v14H4zM8 9h8M8 13h5"/>', summary: '<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>',
@@ -31,7 +33,7 @@ const iconPaths = {
 };
 // The six screens of a new career, from the essential to the detail: who you are (with the avatar), the territory you start from, the career path, the party (or none), the advanced
 // settings (difficulty and starting conditions) and the summary. Each screen runs the checks it gathers (career-rules: WIZARD_CHECKS, which keeps its own numbering).
-import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults } from '../core/wizard-path.js?v=20261222-5';
+import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults } from '../core/wizard-path.js?v=20261222-6';
 export { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults };
 const LAST_STEP = WIZARD_STEPS.length;
 const ico = (name, size) => icon(iconPaths[name], size);
@@ -74,23 +76,24 @@ function roleChooser(picked, draft) {
   return `<section class="wizard-roles" aria-labelledby="wizard-roles-title"><h3 id="wizard-roles-title">Chi sei in questo scenario</h3><div class="wizard-role-grid" role="radiogroup" aria-labelledby="wizard-roles-title">${roles.map(role => `<button type="button" role="radio" class="wizard-role${role.id === chosen ? ' selected' : ''}" aria-checked="${role.id === chosen}" data-wizard-role="${esc(role.id)}"><strong>${esc(role.label)}</strong><small>${esc(role.text)}</small></button>`).join('')}</div></section>`;
 }
 function renderModeGate(draft) {
-  const factsOf = card => card.tag ? card : MODE_FACTS[card.id];
+  const factsOf = card => card.tag ? card : MODE_FACTS[card.id], lockOf = card => (card?.id?.startsWith('alt:') ? !canStartMode(card.id.slice(4)).ok : false);
   const cardHtml = card => {
     const facts = factsOf(card);
-    const on = draft.pick === card.id;
-    return `<button type="button" class="wizard-mode-card ${on ? 'selected' : ''}" data-wizard-mode="${esc(card.id)}" aria-pressed="${on}"><span class="mode-top"><span class="mode-tag">${esc(facts.tag)}</span><span class="mode-level" aria-label="${esc(facts.level)}">${[1, 2, 3].map(n => `<i class="${n <= facts.dots ? 'on' : ''}"></i>`).join('')}<em>${esc(facts.level)}</em></span></span><strong>${esc(card.label)}</strong><span class="mode-text">${esc(card.text)}</span><ul class="mode-perks">${facts.perks.map(perk => `<li>${esc(perk)}</li>`).join('')}</ul><small>${esc(card.note)}</small><span class="mode-pick">${on ? 'Selezionata' : 'Scegli questa modalità'}</span></button>`;
+    const on = draft.pick === card.id, locked = lockOf(card);
+    return `<button type="button" class="wizard-mode-card ${on ? 'selected' : ''}${locked ? ' is-locked' : ''}" data-wizard-mode="${esc(card.id)}" aria-pressed="${on}"><span class="mode-top"><span class="mode-tag">${esc(facts.tag)}</span>${locked ? `<span class="mode-lock">${ico('lock', 13)}Bloccata</span>` : ''}<span class="mode-level" aria-label="${esc(facts.level)}">${[1, 2, 3].map(n => `<i class="${n <= facts.dots ? 'on' : ''}"></i>`).join('')}<em>${esc(facts.level)}</em></span></span><strong>${esc(card.label)}</strong><span class="mode-text">${esc(card.text)}</span><ul class="mode-perks">${facts.perks.map(perk => `<li>${esc(perk)}</li>`).join('')}</ul><small>${esc(card.note)}</small><span class="mode-pick">${on ? 'Selezionata' : locked ? 'Leggi la scheda' : 'Scegli questa modalità'}</span></button>`;
   };
   // One screen, two families: the cards of each family under its own heading (the classic republic first, then the alternative scenarios).
   const familyBlock = item => `<section class="wizard-family" data-family-card="${item.id}" aria-labelledby="family-${item.id}"><header class="wizard-family-head"><span class="mode-tag">${esc(item.tagline)}</span><h2 id="family-${item.id}">${esc(item.label)}</h2><p>${esc(item.text)}</p></header><div class="wizard-mode-cards${item.id === 'alternativa' ? ' is-scenarios' : ''}" role="group" aria-label="${esc(item.label)}">${cardsOf(item.id).map(cardHtml).join('')}</div></section>`;
   // The dossier of the mode picked: read before the career is created (what it is, where it starts, institutions, roles, mechanics, goals, rules, what is NOT available).
+  const lockedNote = `<div class="wizard-locked" role="note">${ico('lock', 20)}<div><strong>Modalità bloccata</strong><p>Per iniziare una nuova carriera serve lo sblocco di questa modalità. Non è ancora disponibile all’acquisto.</p><p>Le carriere già iniziate in questa modalità restano apribili da «Carica partita».</p></div><button type="button" class="secondary-button" data-wizard-mode-shop>Vedi nel Negozio</button></div>`;
   const picked = [...Object.values(FAMILIES).flatMap(item => cardsOf(item.id))].find(card => card.id === draft.pick);
   const brief = picked ? BRIEFS[picked.id] : null;
-  const dossier = brief ? `<section class="wizard-dossier" data-dossier="${esc(picked.id)}" aria-labelledby="dossier-title" tabindex="-1"><header><span class="mode-tag">SCHEDA</span><h2 id="dossier-title">${esc(picked.label)}</h2><p>${esc(brief.represents)}</p></header><div class="wizard-dossier-grid">${BRIEF_SECTIONS.filter(([key]) => key !== 'represents').map(([key, title]) => `<article class="dossier-block${key === 'not' ? ' is-not' : ''}"><h3>${esc(title)}</h3>${Array.isArray(brief[key]) ? `<ul>${brief[key].map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : `<p>${esc(brief[key])}</p>`}</article>`).join('')}</div>${roleChooser(picked, draft)}<button type="button" class="wizard-begin" data-wizard-begin>Crea la carriera: ${esc(picked.label)}<span aria-hidden="true">→</span></button></section>` : `<p class="wizard-dossier-hint" role="status">Scegli una famiglia e uno scenario: qui leggerai la scheda completa prima di creare la carriera.</p>`;
+  const dossier = brief ? `<section class="wizard-dossier" data-dossier="${esc(picked.id)}" aria-labelledby="dossier-title" tabindex="-1"><header><span class="mode-tag">SCHEDA</span><h2 id="dossier-title">${esc(picked.label)}</h2><p>${esc(brief.represents)}</p></header><div class="wizard-dossier-grid">${BRIEF_SECTIONS.filter(([key]) => key !== 'represents').map(([key, title]) => `<article class="dossier-block${key === 'not' ? ' is-not' : ''}"><h3>${esc(title)}</h3>${Array.isArray(brief[key]) ? `<ul>${brief[key].map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : `<p>${esc(brief[key])}</p>`}</article>`).join('')}</div>${lockOf(picked) ? lockedNote : `${roleChooser(picked, draft)}<button type="button" class="wizard-begin" data-wizard-begin>Crea la carriera: ${esc(picked.label)}<span aria-hidden="true">→</span></button>`}</section>` : `<p class="wizard-dossier-hint" role="status">Scegli una famiglia e uno scenario: qui leggerai la scheda completa prima di creare la carriera.</p>`;
   return `<div class="wizard-backdrop" data-wizard-backdrop><section class="career-wizard wizard-mode-gate" data-step="0" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
     <aside class="wizard-aside"><div class="wizard-brand"><img class="brand-logo wizard-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="88px" width="88" height="88" alt="POLITICANDO 2026" decoding="async" /></div><span class="wizard-aside-label">NUOVA CARRIERA</span><h2>Una storia<br/>da scrivere.</h2><p>Prima di cominciare scegli come giocare: una carriera classica ha sei passaggi (territorio, percorso e partito compresi); uno scenario alternativo quattro, perché è la carica a decidere il resto.</p></aside>
     <div class="wizard-main"><header class="wizard-header"><div><span class="wizard-kicker">PRIMA DI COMINCIARE</span><h1 id="wizard-title">Come vuoi giocare?</h1><p>Tre passi: la famiglia, lo scenario, la scheda con le regole. Poi crei la carriera. La scelta resta con questa carriera.</p></div><button class="wizard-x" type="button" aria-label="Annulla nuova carriera" data-wizard-action="cancel">×</button></header>
       <div class="wizard-body">${legacyBanner(draft)}${Object.values(FAMILIES).map(familyBlock).join('')}${dossier}</div>
-      <footer class="wizard-footer"><button type="button" class="wizard-cancel" data-wizard-action="cancel">Annulla</button>${picked ? `<span class="wizard-footer-pick"><small>Scelta</small><b>${esc(picked.label)}</b><button type="button" class="text-link" data-wizard-dossier>Leggi la scheda</button></span><button type="button" class="primary-button" data-wizard-begin>Continua ${ico('arrow', 16)}</button>` : '<span class="wizard-footer-note">Scegli una modalità: la scheda con regole, istituzioni e cariche compare sotto. Non potrai cambiarla dopo.</span>'}</footer>
+      <footer class="wizard-footer"><button type="button" class="wizard-cancel" data-wizard-action="cancel">Annulla</button>${picked ? `<span class="wizard-footer-pick"><small>Scelta</small><b>${esc(picked.label)}</b><button type="button" class="text-link" data-wizard-dossier>Leggi la scheda</button></span>${lockOf(picked) ? `<span class="mode-lock is-foot">${ico('lock', 14)}Bloccata</span>` : `<button type="button" class="primary-button" data-wizard-begin>Continua ${ico('arrow', 16)}</button>`}` : '<span class="wizard-footer-note">Scegli una modalità: la scheda con regole, istituzioni e cariche compare sotto. Non potrai cambiarla dopo.</span>'}</footer>
     </div>
   </section></div>`;
 }

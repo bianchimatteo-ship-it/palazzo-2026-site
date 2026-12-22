@@ -5,12 +5,14 @@
 //     the phrase book (src/data/i18n/en-*.js): exact phrases, phrases with numbers (`#`) or free parts (`{}`), and the numbers, currency and dates in English form.
 //     Proper names (people, parties, places, official denominations) are never in the phrase book: they stay as they are. A phrase that is not in the book stays Italian, never wrong.
 // Nothing here touches a career: the language is a view of the same data.
-import { saveSetting, isLanguageAvailable } from './settings.js?v=20261222-5';
+import { saveSetting, isLanguageAvailable } from './settings.js?v=20261222-6';
 
-// Italian is the language of the game. English has a reviewed phrase book (src/data/i18n/en-*.js) plus the automatic translator. French, Spanish and Russian have NO reviewed phrase book yet: they are produced
-// on request by the automatic translator (DeepL, through the Worker only), kept on the device per language, and what is not yet translated (or when the service is off or offline) stays in Italian.
+// Italian is the language of the game. English has a complete phrase book (src/data/i18n/en-*.js) plus the automatic translator for what is not in it. French, Spanish and Russian have a controlled phrase book of the
+// interface (src/data/i18n/<lang>-ui-book.js) and of the essential screens (essential.js); everything else is asked on request to the automatic translator (DeepL, through the Worker only), sentence by sentence and only for
+// the text that is on the screen, kept on the device per language; what is not translated yet (or when the service is off, offline or over its limit) stays in Italian, marked as such (lang="it") and announced once.
 export const LANGUAGES = Object.freeze([['it', 'Italiano', 'it-IT'], ['en', 'English', 'en-GB'], ['fr', 'Français', 'fr-FR'], ['es', 'Español', 'es-ES'], ['ru', 'Русский', 'ru-RU']]);
-export const AUTO_ONLY_LANGUAGES = Object.freeze(['fr', 'es', 'ru']);
+// the languages whose phrase book covers the interface only: the rest is translated on request
+export const PARTIAL_LANGUAGES = Object.freeze(['fr', 'es', 'ru']);
 const SETTINGS_KEY = 'politicando.settings.v1';
 const KNOWN = new Set(LANGUAGES.map(([id]) => id));
 
@@ -27,7 +29,8 @@ export const isEnglish = () => language === 'en';
 export const localeOf = () => LANGUAGES.find(([id]) => id === language)?.[2] ?? 'it-IT';
 export const onLanguageChange = listener => { listeners.add(listener); return () => listeners.delete(listener); };
 
-// ---- dictionaries (English is loaded only when it is used) ----
+// ---- dictionaries (each one is loaded only when its language is used) ----
+const books = new Map();
 let book = null; // { exact: Map, templates: [{ re, parts, en }], keys: {} }
 const MONTHS = { gennaio: 'January', febbraio: 'February', marzo: 'March', aprile: 'April', maggio: 'May', giugno: 'June', luglio: 'July', agosto: 'August', settembre: 'September', ottobre: 'October', novembre: 'November', dicembre: 'December' };
 const SHORT_MONTHS = { gen: 'Jan', feb: 'Feb', mar: 'Mar', apr: 'Apr', mag: 'May', giu: 'Jun', lug: 'Jul', ago: 'Aug', set: 'Sep', ott: 'Oct', nov: 'Nov', dic: 'Dec' };
@@ -55,8 +58,9 @@ function compileTemplate(it, en) {
   const longest = literals.reduce((best, piece) => piece.length > best.length ? piece : best, '');
   return { re: new RegExp(`^${source}$`), en, literals, longest, lead, weight: literals.reduce((sum, piece) => sum + piece.length, 0) };
 }
-export function installBook(pairs, keys = {}) {
-  book = book ?? { exact: new Map(), lower: new Map(), templates: [], keys: {}, index: null, sources: [], lexicon: null };
+export function installBook(pairs, keys = {}, lang = 'en') {
+  if (!books.has(lang)) books.set(lang, { exact: new Map(), lower: new Map(), templates: [], keys: {}, index: null, sources: [], lexicon: null });
+  const book = books.get(lang); choose();
   book.index = null; book.lexicon = null; book.sources.push(pairs);
   for (const [it, en] of pairs) {
     const key = norm(it);
@@ -75,6 +79,8 @@ export function rememberPairs(pairs) {
   if (added) { if (written.size > 4000) { const keep = [...written].slice(-3000); written.clear(); for (const [k, v] of keep) written.set(k, v); } cache.clear(); }
 }
 export function forgetPairs() { written.clear(); cache.clear(); }
+// the book of the language in use (English stays the default for the tests of the engine, which install it without choosing a language)
+function choose() { book = books.get(language === 'it' ? 'en' : language) ?? null; }
 export const bookSize = () => book ? book.exact.size + book.templates.length : 0;
 export const hasBook = () => Boolean(book);
 
@@ -88,6 +94,24 @@ const BIG = '\\d{1,3}(?:\\.\\d{3})+(?:,\\d+)?';
 function englishNumbers(text) {
   // one pass: an amount in euro takes the sign in front, any other number its separators (a number is never converted twice)
   return text.replace(new RegExp(`(${BIG}|\\d+,\\d+|\\d+)(\\s?€)?`, 'g'), (match, number, euro) => euro ? `€${fixNumber(number)}` : fixNumber(number));
+}
+// French and Russian separate the thousands with a thin space, Spanish as Italian; the decimal comma stays in all three
+const THOUSANDS = { fr: '\u202f', ru: '\u00a0' };
+const LOCAL_MONTHS = { fr: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'], es: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], ru: ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'] };
+const RU_OF = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];   // (the genitive, after a day)
+const LOCAL_SHORT = { fr: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'], es: ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'sept.', 'oct.', 'nov.', 'dic.'], ru: ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'] };
+const LOCAL_DAYS = { fr: ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'], es: ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'], ru: ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'] };
+const AND = { en: 'and', fr: 'et', es: 'y', ru: 'и' };
+const localNumbers = text => language === 'en' || language === 'it' ? englishNumbers(text) : THOUSANDS[language] ? text.replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?![\d.])/g, number => number.replaceAll('.', THOUSANDS[language])) : text;
+function localDates(text) {
+  if (language === 'en' || language === 'it') return englishDates(text);
+  const names = Object.keys(MONTHS), short = Object.keys(SHORT_MONTHS), days = Object.keys(WEEKDAYS), L = '(?<![\\p{L}])', R = '(?![\\p{L}])', of = language === 'es' ? ' de ' : ' ';
+  const day = d => language === 'fr' && d === '1' ? '1er' : d, month = name => (language === 'ru' ? RU_OF : LOCAL_MONTHS[language])[names.indexOf(name.toLowerCase())];
+  return text
+    .replace(new RegExp(`${L}(${days.join('|')})${R}`, 'giu'), m => { const word = LOCAL_DAYS[language][days.indexOf(m.toLowerCase())]; return m[0] === m[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word; })
+    .replace(new RegExp(`${L}(\\d{1,2})[º°]? (${names.join('|')})(?: (\\d{4}))?${R}`, 'giu'), (m, d, name, year) => `${day(d)}${of}${month(name)}${year ? of + year : ''}`)
+    .replace(new RegExp(`${L}(${names.join('|')}) (\\d{4})\\b`, 'giu'), (m, name, year) => { const word = LOCAL_MONTHS[language][names.indexOf(name.toLowerCase())]; return `${name[0] === name[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word}${of}${year}`; })
+    .replace(new RegExp(`${L}(\\d{1,2}) (${short.join('|')})${R}`, 'gu'), (m, d, name) => `${day(d)} ${LOCAL_SHORT[language][short.indexOf(name)]}`);
 }
 function englishDates(text) {
   const months = Object.keys(MONTHS).join('|'), short = Object.keys(SHORT_MONTHS).join('|'), days = Object.keys(WEEKDAYS).join('|');
@@ -118,6 +142,7 @@ function candidates(key) {
   open.sort((a, b) => a.order - b.order);   // (from the most specific to the least, as before)
   return near.concat(open);
 }
+const DATE_IN_WORDS = new RegExp(`(?<!\\d)\\d{1,2}[º°]? (?:${Object.keys(MONTHS).join('|')}) \\d{4}(?!\\d)`, 'i'), DATE_IN_WORDS_ALL = new RegExp(DATE_IN_WORDS.source, 'gi');
 const cache = new Map();
 function lookup(text, depth = 0) {
   const key = norm(text);
@@ -187,6 +212,12 @@ function lookup(text, depth = 0) {
       return out !== value && (offset === 0 || /[.!?…]\s$/.test(whole.slice(0, offset))) ? out.replace(/^(\s*)(\p{Ll})/u, (m, space, letter) => space + letter.toUpperCase()) : out;
     }));
   }
+  // a date in words («21 giugno 2027») in a phrase that only the book with figures knows with a date in figures («Scadenza #-#-#»): looked up in that form, given back with the date of the text (put in the form of the language by the caller)
+  if (depth < 5 && DATE_IN_WORDS.test(key)) {
+    const dates = [], figures = key.replace(DATE_IN_WORDS_ALL, date => { dates.push(date); return `7${dates.length}-7${dates.length}-7${dates.length}`; });
+    const same = dates.length < 10 ? lookup(figures, depth + 1) : null;
+    if (same !== null && dates.every((date, at) => same.includes(`7${at + 1}-7${at + 1}-7${at + 1}`))) return same.replace(/7(\d)-7\1-7\1/g, (whole, at) => dates[at - 1] ?? whole);
+  }
   return null;
 }
 // «Governo del Presidente» fills the «{} Government» of the templates as its own name: «del Presidente Government» is not English, «Government of the President» is.
@@ -231,7 +262,8 @@ function translateLabelList(text, depth) {
   };
   const labels = solve(0);
   if (labels === null || labels.length < 2) return null;
-  return labels.length === 2 ? `${labels[0]} and ${labels[1]}` : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`;
+  const and = AND[language] ?? 'and';
+  return labels.length === 2 ? `${labels[0]} ${and} ${labels[1]}` : `${labels.slice(0, -1).join(', ')} ${and} ${labels.at(-1)}`;
 }
 // (the full stop of an abbreviation — «art. 1», «n. 5», «Es.» — does not end a sentence)
 const CUTS = [/( · | — | – )/, /((?<=[.!?…])(?<!\b(?:art|artt|n|nn|es|ecc|sett|lett|cfr|pag|dott|prof|sig|dl|dpr|c|co|cc)\.)\s+)/, /(; )/, /(: )/];
@@ -242,6 +274,8 @@ function translateClipped(text, depth) {
   if (!core || depth > 2) return null;
   const whole = translatePiece(core, depth + 1);
   if (whole !== core && residualItalian(whole) === null) return `${whole}…`;
+  // (a label cut to fit a narrow place, «Area dei ter…», keeps its length; a sentence that begins a phrase of the book is given whole)
+  if ((core.length >= 14 || /^\S+ \S/.test(core) && core.length >= 9) && book) { const start = core.toLowerCase(); for (const [key, said] of book.lower) if (key.length > start.length && key.startsWith(start) && !/[#{]/.test(said)) return `${core.length < 18 ? matchCase(core, said).slice(0, core.length).trim() : matchCase(core, said)}…`; }
   const cuts = [...core.matchAll(/(?:[,;:–—]|\s·)\s|\s(?=\()/g)].map(match => match.index).reverse();
   // the game cut the text in the middle of a word («…requisiti delle prestazion…»): the last clause is the beginning of a phrase of the book, which is read whole (the English ends with the same dots)
   for (const at of cuts) {
@@ -256,6 +290,15 @@ function translateClipped(text, depth) {
     if (head && (done === head || residualItalian(done) !== null)) continue;
     return `${done ? `${done}${sep.trim() === '·' ? ' ·' : sep.trim()} ` : ''}${found}…`;
   }
+  // the clipped part is the free part of a sentence («Soddisfazione tra i giovani per Operazioni straordinarie di…»): it is completed with the phrase of the book it begins, and the sentence is translated whole
+  for (const match of [...core.matchAll(/(?: per| a| su| di| con|:) (?=[«“\p{Lu}])/gu)].reverse()) {
+    const at = match.index + match[0].length, tail = core.slice(at).replace(/^[«“]/, '').toLowerCase();
+    if (tail.length < 14 || !book) continue;
+    let full = null; for (const key of book.lower.keys()) if (key.length > tail.length && key.startsWith(tail)) { full = key; break; }
+    if (full === null) continue;
+    const said = core.slice(0, at) + full[0].toUpperCase() + full.slice(1), done = translatePiece(said, depth + 1);
+    if (done !== said && residualItalian(done) === null) return `${done}…`;
+  }
   for (const at of cuts) {
     const head = core.slice(0, at).trim();
     if (head.length < 12) continue;
@@ -268,7 +311,7 @@ function translatePiece(text, depth = 0, level = 0) {
   // a list item that starts with its bullet («· giovani 18–34»): the bullet stays, the rest is translated
   if (level === 0) { const bullet = text.match(/^([·•]\s+)([\s\S]+)$/); if (bullet) { const rest = translatePiece(bullet[2], depth); if (rest !== bullet[2]) return bullet[1] + rest; } }
   if (level === 0) { const found = lookup(text, depth); if (found !== null) return found; }
-  if (level === 0 && text.endsWith('…') && text.length > 14) { const clipped = translateClipped(text, depth); if (clipped !== null) return clipped; }
+  if (level === 0 && text.endsWith('…') && text.length > 9) { const clipped = translateClipped(text, depth); if (clipped !== null) return clipped; }
   // a title in quotes («Riforma dei servizi per l’infanzia»): the quotes stay, the title inside is translated
   { const quoted = text.match(/^([«“])([^«»“”]{3,200})([»”])$/); if (quoted) { const inner = translatePiece(quoted[2], depth + 1); if (inner !== quoted[2]) return quoted[1] + inner + quoted[3]; } }
   let first = null;
@@ -290,7 +333,7 @@ function translatePiece(text, depth = 0, level = 0) {
       // translates all of it: then that one is taken.
       const joined = done.join('');
       // (a date still written in Italian — «29 aprile 2029» — is turned into English at the end of translateText: it is not Italian left behind)
-      if (residualItalian(englishDates(joined)) === null) return joined;
+      if (residualItalian(localDates(joined)) === null) return joined;
       first ??= joined;
       if (cut === CUTS.length - 1) return first;
     }
@@ -319,7 +362,7 @@ let watched = null;
 export function setAutoTranslator(translator, lang = 'en') { autos.set(lang, translator); cache.clear(); }
 const autoNow = () => autos.get(language) ?? null;
 // is anything to be translated on the screen: English needs its phrase book first, the others only the automatic translator
-const translating = () => language !== 'it' && (language !== 'en' || Boolean(book));
+const translating = () => language !== 'it' && Boolean(book);
 export const autoStatus = () => autoNow()?.status?.() ?? { configured: null, reason: 'Traduzione automatica non attiva.', needs: [] };
 // New translations arrived: the screen is translated again from the Italian sources it remembers.
 export function retranslate() { cache.clear(); const body = watched?.ownerDocument?.body ?? null; if (body) translateTree(body); else if (watched) translateTree(watched); }
@@ -334,6 +377,8 @@ function italianOnlyWords() {
   const italian = new Set(), english = new Set();
   for (const pairs of book.sources) for (const [it, en] of pairs) { for (const word of words(it)) italian.add(word); for (const word of words(en)) english.add(word); }
   for (const text of Object.values(book.keys)) for (const word of words(String(text))) english.add(word);
+  // (the small words that the language in use has too — «con», «una» in Spanish — say nothing: they are not Italian left behind)
+  book.small = new Set([...SMALL_ITALIAN].filter(word => language === 'en' || language === 'it' || !english.has(word)));
   return book.lexicon = new Set([...italian].filter(word => !english.has(word) && !LOANWORDS.has(word)));
 }
 export function residualItalian(text) {
@@ -346,22 +391,55 @@ export function residualItalian(text) {
     const word = match[0], lower = word.toLowerCase();
     const reads = (first && !opensName) || word === lower;
     first = false;
-    if (reads && (SMALL_ITALIAN.has(lower) || (lower.length >= 3 && only.has(lower)))) return lower;
+    if (reads && (book.small.has(lower) || (lower.length >= 3 && only.has(lower)))) return lower;
   }
   return null;
 }
 // The translation of one Italian text (a node, an attribute); the original is returned when nothing is known.
 const OFFICIAL_ACT = /\b(decreto|decreto-legge|legislativo|ratifica ed esecuzione|disposizioni (?:per|in materia)|conversione in legge|delega al governo|istituzione del|modifiche (?:al|alla|agli))\b/i;
-// French, Spanish, Russian: the text is asked to the automatic translator as an anonymous template (names, numbers and dates stay on the device); until it answers, or when it cannot, the Italian stays.
+// Asking the automatic translator. From the page a text is asked only when it is on the screen (or about to be): the nodes that need something wait in a list, one pass reads where they are, the ones that are hidden
+// or far away stay in the list until the player opens or reaches them. Outside the page (the title, the tests of the engine) the text is asked at once.
+let asking = null, sweepTimer = null; const waiting = new Map();
+function ask(text) { if (asking) { if (!waiting.has(asking)) waiting.set(asking, new Set()); waiting.get(asking).add(text); scheduleSweep(); } else autoNow()?.request(text); }
+const MARGIN = 0.6;   // (a little more than the visible page: what a short scroll would show)
+const elementOf = node => node.nodeType === 1 ? node : node.parentElement;
+const inSight = el => { if (!el?.isConnected) return false; if (el.checkVisibility && !el.checkVisibility()) return false; const box = el.getBoundingClientRect(), high = globalThis.innerHeight || 800; return box.bottom > -high * MARGIN && box.top < high * (1 + MARGIN) && (box.width > 0 || box.height > 0); };
+function scheduleSweep() { if (sweepTimer === null && typeof setTimeout === 'function') sweepTimer = setTimeout(sweep, 140); }
+let missingNow = 0; const missingListeners = new Set();
+export const onMissing = listener => { missingListeners.add(listener); return () => missingListeners.delete(listener); };
+export const missingTexts = () => missingNow;
+function sweep() {
+  sweepTimer = null; const translator = autoNow(); if (!translator || !translating()) { waiting.clear(); return; }
+  const seen = []; let left = 0;
+  for (const [node, texts] of waiting) { const el = elementOf(node); if (!el?.isConnected) { waiting.delete(node); continue; } if (inSight(el)) seen.push([node, el, texts]); }
+  for (const [node, el, texts] of seen) { waiting.delete(node); for (const text of texts) if (translator.lookup(text) === undefined) { translator.request(text); left++; } if (PARTIAL_LANGUAGES.includes(language) && node.nodeType === 3 && el.childNodes.length === 1) el.lang = 'it'; }
+  missingNow = left; if (left) for (const listener of missingListeners) listener(left, translator.status?.() ?? {});
+}
+// French, Spanish, Russian: the phrase book first (whole text, then its pieces); what the book does not know is asked sentence by sentence as an anonymous template (names, numbers and dates stay on the device), so that a
+// sentence met on one page is already there on the next. Until it answers, or when it cannot, that sentence stays in Italian: never half a sentence in one language and half in another.
+const whole = text => { const out = localDates(localNumbers(text)); return residualItalian(out) === null ? out : null; };
 function translateOther(text) {
-  const lead = text.match(/^\s*/)[0], trail = text.match(/\s*$/)[0];
-  const core = text.trim();
-  const translator = autoNow();
-  if (!translator) return text;
-  const known = translator.lookup(core);
-  if (typeof known === 'string') return lead + known + trail;
-  translator.request(core);
-  return text;
+  const lead = text.match(/^\s*/)[0], trail = text.match(/\s*$/)[0], core = text.trim(), kept = cache.get(core);
+  if (kept !== undefined && !kept.gaps.length) return lead + kept.out + trail;
+  if (kept !== undefined) { for (const gap of kept.gaps) ask(gap); return lead + kept.out + trail; }
+  const gaps = [], translator = autoNow();
+  const one = piece => {
+    if (!/\p{L}{2}/u.test(piece)) return localNumbers(piece);
+    const phrase = book ? lookup(piece) : null; if (phrase !== null) return localDates(localNumbers(phrase));
+    const found = book ? translatePiece(piece) : piece;
+    if (found !== piece) { const done = whole(found); if (done !== null) return done; }
+    const dated = localDates(localNumbers(piece)); if (dated !== piece && !/\p{Ll}{3}/u.test(piece.replace(/\p{L}+/gu, word => word.toLowerCase() in MONTHS || word.toLowerCase() in WEEKDAYS || word in SHORT_MONTHS ? '' : word))) return dated;
+    if (!translator) return dated;
+    const known = translator.lookup(piece); if (typeof known === 'string') return localDates(localNumbers(known));
+    if (translator.wants?.(piece) !== false) gaps.push(piece);
+    return piece;
+  };
+  const phrase = book ? lookup(core) : null, single = phrase === null && book ? translatePiece(core) : core, done = phrase !== null ? localDates(localNumbers(phrase)) : single !== core ? whole(single) : null;
+  const out = done ?? core.split(/( · | — |(?<=[.!?…])(?<!\b(?:art|artt|n|nn|es|ecc|sett|lett|cfr|pag|dott|prof|sig|dl|dpr|c|co|cc)\.)\s+(?=[\p{Lu}«“]))/u).map((piece, index) => index % 2 ? piece : one(piece)).join('');
+  if (cache.size > 20000) cache.clear();
+  cache.set(core, { out, gaps });
+  for (const gap of gaps) ask(gap);
+  return lead + out + trail;
 }
 // The names that a player has written (a party, a politician: «Lista Civica Padana») are never translated, neither alone nor inside a sentence. Whoever shows them says which they are, by group (the career, the match).
 const kept = new Map(); let keptList = [];
@@ -404,7 +482,7 @@ function translateWhole(text) {
       const gap = translated === core || residualItalian(englishDates(englishNumbers(translated))) !== null;
       if (gap || autoNow().primary?.()) {
         const known = autoNow().lookup(core);
-        if (typeof known === 'string') translated = known; else autoNow().request(core);
+        if (typeof known === 'string') translated = known; else ask(core);
       }
     }
     // the title of an act of Parliament that is not in the phrase book is an official name: it stays whole in Italian (no English month or number inside it)
@@ -439,7 +517,7 @@ function translateAttribute(node, name) {
   if (!value) return;
   const memo = attributeOriginals.get(node)?.[name];
   const source = memo && memo.shown === value ? memo.source : value;
-  const next = translateText(source);
+  asking = node; let next; try { next = translateText(source); } finally { asking = null; }
   if (next === value) return;
   attributeOriginals.set(node, { ...(attributeOriginals.get(node) ?? {}), [name]: { source, shown: next } });
   node.setAttribute(name, next);
@@ -451,8 +529,8 @@ function translateNode(node) {
     const parent = node.parentElement;
     if (!parent || SKIP.has(parent.tagName) || parent.tagName === 'TEXTAREA' || parent.closest('[data-no-translate], textarea, [contenteditable=""], [contenteditable="true"]')) return;
     const source = originals.has(node) && originals.get(node).shown === node.nodeValue ? originals.get(node).source : node.nodeValue;
-    const next = translateText(source);
-    if (next !== node.nodeValue) { originals.set(node, { source, shown: next }); node.nodeValue = next; }
+    asking = node; let next; try { next = translateText(source); } finally { asking = null; }
+    if (next !== node.nodeValue) { originals.set(node, { source, shown: next }); node.nodeValue = next; if (parent.lang === 'it') parent.removeAttribute('lang'); }
     return;
   }
   if (node.nodeType !== Node.ELEMENT_NODE || SKIP.has(node.tagName) || node.hasAttribute?.('data-no-translate')) return;
@@ -529,24 +607,27 @@ export function watchTree(root) {
 }
 
 // ---- the language itself ----
-let loading = null;
-export function loadBook() {
-  if (book?.loaded) return Promise.resolve(book);
-  loading ??= import('../data/i18n/index.js?v=20261222-5').then(module => { module.install(installBook); book.loaded = true; return book; });
-  return loading;
+const loading = new Map();
+const OTHERS = { fr: () => import('../data/i18n/fr-ui-book.js?v=20261222-6'), es: () => import('../data/i18n/es-ui-book.js?v=20261222-6'), ru: () => import('../data/i18n/ru-ui-book.js?v=20261222-6') };
+export function loadBook(lang = 'en') {
+  if (books.get(lang)?.loaded) return Promise.resolve(books.get(lang));
+  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? import('../data/i18n/index.js?v=20261222-6').then(module => module.install(installBook))
+    : Promise.all([OTHERS[lang](), import('../data/i18n/essential.js?v=20261222-6')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
+    .then(() => { books.get(lang).loaded = true; choose(); return books.get(lang); }).catch(error => { loading.delete(lang); throw error; }));
+  return loading.get(lang);
 }
 // The title of the page (the tab) is read by people and by assistive technology: it follows the language like the rest (the Italian one is kept to go back to).
 let titleSource = null;
 function applyTitle() { try { if (typeof document === 'undefined') return; titleSource ??= document.title; document.title = translating() ? translateText(titleSource) : titleSource; } catch { /* no document */ } }
-// At start: English needs its book before the first render, so the module waits for it (top level await); Italian loads nothing.
-if (language === 'en') await loadBook().catch(() => { language = 'it'; apply(); });
+// At start: a language needs its book before the first render, so the module waits for it (top level await); Italian loads nothing.
+if (language !== 'it') await loadBook(language).catch(() => { language = 'it'; apply(); });
 applyTitle();
 
 export async function setLanguage(next, { scope = null } = {}) {
   if (!KNOWN.has(next) || !isLanguageAvailable(next) || next === language) return language;
-  if (next === 'en') await loadBook();
+  if (next !== 'it') await loadBook(next);
   language = next;
-  cache.clear();
+  choose(); cache.clear(); waiting.clear(); missingNow = 0;
   saveSetting('language', next, scope);
   apply();
   applyTitle();

@@ -443,7 +443,7 @@ html[data-scene-motion="full"] .cine-continue{opacity:0;animation:cine-in .6s ea
 html[data-scene-motion="full"] .cine-emblem svg{animation:cine-turn 4s ease-out both}
 @keyframes cine-in{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}@keyframes cine-turn{from{opacity:0;scale:.6;rotate:-20deg}to{opacity:1;scale:1;rotate:0deg}}
 /* ---- interface motion: page transition, toast pop, government banner (only with «Complete» and never with reduced motion) ---- */
-html[data-ui-motion="full"] .toast{animation:ui-pop .32s cubic-bezier(.2,.9,.3,1.3) both}
+html[data-ui-motion="full"] .toast{animation:ui-pop var(--mo-base) var(--mo-ease) both}
 html[data-ui-motion="full"] .page-wrap.is-entering .hemicycle circle,html[data-ui-motion="full"] .page-wrap.is-entering .hc-seat{animation:ui-seat .5s ease both}   /* the seats appear with the page, never again on a redraw (lazy module, data) */
 @keyframes ui-page-in{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}@keyframes ui-pop{from{opacity:0;scale:.92}to{opacity:1;scale:1}}@keyframes ui-seat{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.cs-person,.cs-speaker,.cine-frames li,.cine-continue,.cine-emblem svg,.page-wrap.is-entering,.toast,.hemicycle circle,.hc-seat{animation:none!important;opacity:1!important;translate:none!important}}
@@ -900,7 +900,7 @@ html[data-ui-motion="full"] .page-wrap.is-entering :is(.sx-card,.hq-panel,.pp-se
 html[data-ui-motion="full"] .primary-button,html[data-ui-motion="full"] .secondary-button,html[data-ui-motion="full"] .pp-act{transition:transform .14s ease,box-shadow .2s ease,filter .2s ease}
 html[data-ui-motion="full"] .primary-button:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.06)}
 html[data-ui-motion="full"] .primary-button:active:not(:disabled),html[data-ui-motion="full"] .secondary-button:active:not(:disabled),html[data-ui-motion="full"] .pp-act:active:not(:disabled){transform:translateY(0) scale(.985)}
-html[data-ui-motion="full"] .report-backdrop{animation:mu-fade .22s ease both}html[data-ui-motion="full"] .report-backdrop>*{animation:mu-pop .3s cubic-bezier(.2,.9,.3,1.15) both}
+html[data-ui-motion="full"] .report-backdrop{animation:mu-fade .22s ease both}html[data-ui-motion="full"] .report-backdrop>*{animation:mu-pop var(--mo-base) var(--mo-ease) both}
 @keyframes mu-fade{from{opacity:0}to{opacity:1}}@keyframes mu-pop{from{opacity:0;transform:translateY(8px) scale(.975)}to{opacity:1;transform:none}}
 html[data-ui-motion="full"] .pp-table tbody tr{transition:background .15s ease}
 html[data-ui-motion="full"] .pp-cell{transition:transform .15s ease}html[data-ui-motion="full"] .pp-table tbody tr:hover .pp-cell{transform:scale(1.06)}
@@ -1435,3 +1435,23 @@ html[data-season="natale"] .ro-page .sx-hero::after{content:none!important}
 .ip-goals ul { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 4px; } .ip-goals .is-done { color: var(--sem-good, #7fae8c); } .ip-goals small { color: var(--ink-3); }
 @media (max-width: 860px) { .ip-roads, .ip-cols { grid-template-columns: minmax(0, 1fr); } .ip-work { grid-template-columns: minmax(0, 1fr) auto; } .ip-work > div { grid-column: 1 / -1; } .ip-card { padding: 14px; } }
 @media (max-width: 860px) { .ip-card.is-compact .ip-road p, .ip-card.is-compact header p { display: none; } .ip-card.is-compact .ip-road { padding: 11px 12px; } }
+/* a mode that asks for its right: readable, never a dead button (data/mode-access.js) */
+.mode-lock { display: inline-flex; align-items: center; gap: 5px; width: max-content; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(196, 166, 106, .5); background: rgba(196, 166, 106, .12); color: #e8d3a0 !important; font-size: 12px !important; font-weight: 700; line-height: 1.3 !important; }
+.mode-lock.is-foot { font-size: 13px !important; padding: 8px 14px; }
+.wizard-mode-card.is-locked .mode-perks, .wizard-mode-card.is-locked .mode-text { opacity: .72; }
+.wizard-locked { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; margin-top: 16px; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(196, 166, 106, .45); background: rgba(196, 166, 106, .08); }
+.wizard-locked strong { color: #e8d3a0; font-size: 16px; } .wizard-locked p { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.5; } .wizard-locked > svg { color: #c4a66a; }
+@media (max-width: 700px) { .wizard-locked { grid-template-columns: auto minmax(0, 1fr); } .wizard-locked .secondary-button { grid-column: 1 / -1; min-height: 44px; } }
+
+/* ---- one measure for the motion of the interface: quick for a press, base for what enters or leaves, slow for a figure that fills; one curve, no bounce ---- */
+:root{--mo-fast:.14s;--mo-base:.24s;--mo-slow:.5s;--mo-ease:cubic-bezier(.2,.7,.2,1)}
+/* a button at work: the same sign everywhere (save, sync, claim, purchase, advance); without motion the sign is still, the words of the button say it anyway */
+:is(button,a)[aria-busy="true"]{cursor:progress}
+:is(button,a)[aria-busy="true"]:not(.mp-host *)::after{content:"";display:inline-block;flex:none;width:.85em;height:.85em;margin-left:.55em;vertical-align:-.1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;opacity:.85}
+html[data-ui-motion="full"] :is(button,a)[aria-busy="true"]:not(.mp-host *)::after{animation:mo-turn .8s linear infinite}
+@keyframes mo-turn{to{transform:rotate(1turn)}}
+/* what changes of state changes softly */
+html[data-ui-motion="full"] :is([role="tab"],.hb-tab,.shop-chip,.hb-reward,.hb-item,progress,.hb-bar i){transition:background-color var(--mo-fast) var(--mo-ease),border-color var(--mo-fast) var(--mo-ease),color var(--mo-fast) var(--mo-ease),width var(--mo-slow) var(--mo-ease)}
+html[data-ui-motion="full"] :is([role="alert"],.form-error,.field-error):not(:empty){animation:mo-enter var(--mo-base) var(--mo-ease) both}
+@keyframes mo-enter{from{opacity:0;transform:translateY(4px)}}
+@media (prefers-reduced-motion:reduce){:is(button,a)[aria-busy="true"]::after{animation:none!important}}

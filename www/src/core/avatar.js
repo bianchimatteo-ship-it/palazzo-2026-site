@@ -92,11 +92,11 @@ export const DEFAULT_AVATAR = Object.freeze({ face: 'maschile', skin: 'chiara', 
 
 const hashText = value => [...String(value)].reduce((n, char) => (Math.imul(n, 31) + char.charCodeAt(0)) >>> 0, 2166136261) >>> 0;
 // The look of a career that was made before avatars: always the same for the same character (from its id), without beard, moustache or glasses.
-// The people the engine makes come in rows («persona-<career>-0», «-1», …): their ids differ in the last digit only and the plain hash gave twelve neighbours the same face, so for them its bits are mixed.
+// The people the engine makes come in rows («persona-<career>-0», «-1», …; the candidates of a campaign too): their ids differ in the last digit only and the plain hash gave twelve neighbours the same face, so for them its bits are mixed.
 // Every other character (the player and the politicians of the database included) keeps the look it always had.
 const mixed = h => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; };
 export function defaultAvatarFor(seed) {
-  const plain = hashText(seed ?? 'giocatore'), h = /^(?:persona|figura)-/.test(String(seed)) ? mixed(plain) : plain;
+  const plain = hashText(seed ?? 'giocatore'), h = /^(?:persona|figura|candidatura-simulata)-/.test(String(seed)) ? mixed(plain) : plain;
   const pick = (field, shift) => AVATAR_OPTIONS[field][((h >>> shift) + (h >>> (shift + 7))) % AVATAR_OPTIONS[field].length].id;
   return { ...DEFAULT_AVATAR, face: pick('face', 1), skin: pick('skin', 3), hair: pick('hair', 5), hairstyle: pick('hairstyle', 9), jacket: pick('jacket', 13) };
 }
@@ -258,3 +258,17 @@ export const EXTRA_NAMES = Object.freeze({
   [M]: Object.freeze(['Gianni Moretti', 'Roberto Salvi', 'Carlo Benedetti', 'Nicola Ferri', 'Fabrizio Ruggeri', 'Lorenzo Gallo', 'Emilio Sartori', 'Davide Monti']),
   [F]: Object.freeze(['Paola Ricci', 'Monica Galli', 'Alessia Conte', 'Beatrice Fabbri', 'Roberta Mazza', 'Elena Sorrentino', 'Teresa Lombardo', 'Simona Costa'])
 });
+
+// The face of a person who is not the player, the same everywhere the person is shown (a debate, the campaign, the candidatures): from the id, with the gender the data state.
+const textHash = text => { let h = 2166136261 >>> 0; for (let i = 0; i < String(text).length; i++) { h ^= String(text).charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; };
+export function characterAvatar(character) {
+  // the face follows the gender written in the data (explicit, or from the first name when the person is a real politician whose gender the verified data does not give); an avatar given with the
+  // character keeps every choice but takes the base of that gender (core/avatar.js avatarForGender)
+  const gender = genderOf(character);
+  if (character.avatar) return avatarForGender(character.avatar, gender);
+  const base = { ...defaultAvatarFor(character.id), ...(gender ? { face: gender } : {}) };
+  const h = textHash(`${character.id}|aspetto`);
+  const out = { ...base, beard: base.face === 'maschile' && h % 5 === 0 ? 'corta' : base.beard, glasses: h % 4 === 0 ? 'tondi' : h % 7 === 0 ? 'rettangolari' : base.glasses, expression: character.role === 'rivale' && h % 3 === 0 ? 'determinata' : base.expression };
+  if (character.role === 'conduttore') out.jacket = 'antracite';
+  return normalizeAvatar(out);
+}

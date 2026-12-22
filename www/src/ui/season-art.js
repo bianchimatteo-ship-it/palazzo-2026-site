@@ -1,6 +1,6 @@
 // The drawings of the wardrobe of the Politicando Pass, season «La vita delle Istituzioni» (core/avatar.js, options with `pass`): the same 120 x 120 bust and the same full figure of ui/avatar-svg.js and ui/stage-art.js, whose helpers are
 // used here. Loaded only when somebody wears or looks at one of these items (avatar-svg.js asks for it by itself). Coordinates of the figure: feet at y = 0, hips at -105, shoulders at -200; the bust ends at y = -167.
-import { BODY_PATH, buttons, GOLD, lapels, sashBands, shade, SHIRT, SHIRT_V, tie, useSeasonArt } from './avatar-svg.js?v=20261222-5';
+import { BODY_PATH, buttons, GOLD, lapels, sashBands, shade, SHIRT, SHIRT_V, tie, useSeasonArt } from './avatar-svg.js?v=20261222-6';
 const SILVER = '#cfd4dd', RED = '#8c2232', IVORY = '#f4efe4', GREEN = '#2f6f4a';
 const clip = (uid, inner) => `<clipPath id="${uid}-sb"><path d="${BODY_PATH}"/></clipPath><g clip-path="url(#${uid}-sb)">${inner}</g>`;
 const base = c => `<path d="${BODY_PATH}" fill="${c}"/>`;

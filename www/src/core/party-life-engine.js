@@ -4,18 +4,18 @@
 // rebuilding of a party in opposition. Everything lives in game.party.life and is simulated: no real person or
 // real organisation is described. The career engine owns the calendar and hands in the helpers it already has
 // (memory, relations, diary) through `api`, so nothing here imports the career engine.
-import { identityOf } from './identity.js?v=20261222-5';
-import { closeConflicts, reopenConflicts } from './organization-engine.js?v=20261222-5';
-import { announceOutcome, celebrate } from './celebration.js?v=20261222-5';
-import { uniqueId } from './ids.js?v=20261222-5';
+import { identityOf } from './identity.js?v=20261222-6';
+import { closeConflicts, reopenConflicts } from './organization-engine.js?v=20261222-6';
+import { announceOutcome, celebrate } from './celebration.js?v=20261222-6';
+import { uniqueId } from './ids.js?v=20261222-6';
 import {
   ACTOR_PERSONAS, CADRE_ACTIONS, CADRE_INTERESTS, CONGRESS_ACTIONS, CONGRESS_DELEGATES, CONGRESS_PHASES, EMERGING_AREAS, PACT_KINDS, PERSONAS_BY_CURRENT, PERSONA_FALLBACK,
   REBUILD_FOCUS, REBUILD_WEEKS, REQUEST_KINDS, SPLIT_RULES
-} from '../data/simulation/party-life-rules.js?v=20261222-5';
-import { CURRENT_AREAS, CURRENT_LINES, PARTY_LINES } from '../data/simulation/career-rules.js?v=20261222-5';
-import { LEADER_RULES } from '../data/simulation/committee-rules.js?v=20261222-5';
-import { leaderKeyOf, leaderStance, territorialControl } from './committee-engine.js?v=20261222-5';
-import { italianSeatName } from './seat-roster.js?v=20261222-5';
+} from '../data/simulation/party-life-rules.js?v=20261222-6';
+import { CURRENT_AREAS, CURRENT_LINES, PARTY_LINES } from '../data/simulation/career-rules.js?v=20261222-6';
+import { LEADER_RULES } from '../data/simulation/committee-rules.js?v=20261222-6';
+import { leaderKeyOf, leaderStance, territorialControl } from './committee-engine.js?v=20261222-6';
+import { italianSeatName } from './seat-roster.js?v=20261222-6';
 
 const SIM = 'simulation';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -1178,7 +1178,7 @@ function applyCongressOutcome(game, life, api, outcome, { week, date, rand, mode
   {
     const mine = party.currents.find(item => item.id === party.alignedCurrentId) ?? null;
     const tone = !mine ? 'partial' : outcome.playerWon ? 'win' : 'loss';
-    announceOutcome(game, { id: `esito-congresso-${week}`, kind: 'congresso', tone, title: 'Congresso del partito',
+    announceOutcome(game, { id: `esito-congresso-${week}`, kind: 'congresso', tone, verdict: !mine ? 'neutro' : outcome.playerWon ? 'vittoria-piena' : 'sconfitta', data: { rows: [{ label: outcome.winner.label, value: outcome.winner.pct, mine: Boolean(outcome.playerWon) }, { label: 'Seconda linea', value: Math.round((outcome.winner.pct - outcome.margin) * 10) / 10, mine: false }], unit: '%' }, title: 'Congresso del partito',
       headline: !mine ? `Vince ${outcome.winner.label}` : outcome.playerWon ? 'La tua linea vince il congresso' : `La tua linea perde: vince ${outcome.winner.label}`,
       lines: [`Linea vincente: ${outcome.winner.label} con il ${String(outcome.winner.pct).replace('.', ',')}% dei delegati`, `Margine sul secondo: ${String(outcome.margin).replace('.', ',')} punti`,
         mine ? (outcome.playerWon ? `Hai sostenuto ${mine.label}: ha vinto.` : `Hai sostenuto ${mine.label}: non ha vinto.`) : 'Non avevi una linea di riferimento: segui il congresso da fuori.'],

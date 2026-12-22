@@ -1,14 +1,14 @@
 // The shop («Negozio»): pure rendering from a snapshot of the billing service (data/repositories/billing-service.js). A category at a time, each product with its real picture (the clothes on the character), what it is
 // (once, subscription, funds), its state and one action: «Acquista» only when the service says it can be bought, «Già tuo», «Anteprima», «Non disponibile» with the reason. The prices are the ones the store returned: none
 // is written here, and nothing is invented (no discount, no previous price, no timer).
-import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261222-5';
-import { MODE_PRODUCTS, modeOffer } from '../data/mode-access.js?v=20261222-5';
-import { PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, PREMIUM_ENTITLEMENT, DEFAULT_AVATAR, isFreeItem, isPassItem, paidItems } from '../core/avatar.js?v=20261222-5';
-import { avatarSvg } from './avatar-svg.js?v=20261222-5';
-import { avatarFullSvg } from './stage-art.js?v=20261222-5';
-import { niche } from './profile-art.js?v=20261222-5';
-import { glyph } from './visuals.js?v=20261222-5';
-import { esc } from './charts.js?v=20261222-5';
+import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261222-6';
+import { MODE_PRODUCTS, modeOffer } from '../data/mode-access.js?v=20261222-6';
+import { PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, PREMIUM_ENTITLEMENT, DEFAULT_AVATAR, isFreeItem, isPassItem, paidItems } from '../core/avatar.js?v=20261222-6';
+import { avatarSvg } from './avatar-svg.js?v=20261222-6';
+import { avatarFullSvg } from './stage-art.js?v=20261222-6';
+import { niche } from './profile-art.js?v=20261222-6';
+import { glyph } from './visuals.js?v=20261222-6';
+import { esc } from './charts.js?v=20261222-6';
 
 export const SHOP_TABS = Object.freeze([['evidenza', 'In evidenza', 'star'], ['pass', 'Pass', 'route'], ['personalizzazione', 'Avatar', 'user'], ['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'wallet'], ['archivio', 'Archivio', 'book'], ['modalita', 'Modalità', 'crown'], ['acquisti', 'Acquisti', 'trophy']]);
 // the product recommended in each category (a choice of the game, not a claim about savings)
@@ -131,29 +131,38 @@ function personalizationSection(snap, service) {
     <p class="shop-fine">Con «Ripristina acquisti» ritrovi tutto. I prezzi sono quelli indicati dallo store.</p></section>`;
 }
 const back = '<button type="button" class="shop-back" data-shop-detail="">' + glyph('steady', 18) + '<span>Torna alla personalizzazione</span></button>';
-function packDetail(snap, service, pack, view) {
-  const spec = PACK[pack], why = service.reason(spec.id), look = { ...SAMPLE, ...SHOWCASE[pack], ...(view.looks?.[pack] ?? {}) }, fields = PREMIUM_PACKS[pack], have = packOwned(snap, pack);
-  return `<section class="shop-section shop-detail" aria-labelledby="shop-detail-h">${back}<div class="shop-detail-top">${stage(look, { size: 340, label: `Anteprima: ${spec.title}` })}<div class="shop-detail-text" data-shop-product="${spec.id}">${type('once')}<h3 id="shop-detail-h">${esc(spec.title)}</h3><p>${esc(spec.text)}</p>${priceBlock(priceOf(snap, spec.id), 'una tantum')}<div class="shop-cta">${buyButton(spec.id, why)}</div>${whyLine(why)}
-      ${facts([['Come funziona', spec.how], ['Durata', PERMANENT]])}</div></div><div class="shop-gallery">${legend}${fields.map(field => rail(pack, field, look, have)).join('')}</div></section>`;
+// the piece being tried, named: what it is, of which kind, and whether it is free, owned or part of the pack
+function trying(pack, look, view, have) {
+  const field = view.last?.pack === pack ? view.last.field : PREMIUM_PACKS[pack][0], id = look[field], option = PREMIUM_OPTIONS[field].find(item => item.id === id); if (!option) return '';
+  const state = isFreeItem(field, id) ? 'free' : have ? 'owned' : 'locked', [tag, icon] = TAGS[state];
+  return `<div class="shop-trying" aria-live="polite"><div><small>Stai provando · ${esc(PREMIUM_LABELS[field])}</small><b>${esc(option.label)}</b><span class="shop-tag is-${state}">${icon}${esc(tag)}</span></div><button type="button" class="shop-buy ghost" data-shop-sheet="${pack}:${field}:${id}">Vedi la scheda</button></div>`;
 }
+function packDetail(snap, service, pack, view) {
+  const spec = PACK[pack], why = service.reason(spec.id), look = { ...(view.avatar ?? SAMPLE), ...SHOWCASE[pack], ...(view.looks?.[pack] ?? {}) }, fields = PREMIUM_PACKS[pack], have = packOwned(snap, pack);
+  return `<section class="shop-section shop-detail" aria-labelledby="shop-detail-h">${back}<div class="shop-detail-top"><div class="shop-fitting">${stage(look, { size: 340, label: `Anteprima: ${spec.title}` })}${trying(pack, look, view, have)}</div><div class="shop-detail-text" data-shop-product="${spec.id}">${type('once')}<h3 id="shop-detail-h">${esc(spec.title)}</h3><p>${esc(spec.text)}</p>${priceBlock(priceOf(snap, spec.id), 'una tantum')}<div class="shop-cta">${buyButton(spec.id, why)}</div>${whyLine(why)}
+      ${facts([['Come funziona', spec.how], ['Durata', PERMANENT]])}${contents([pack])}</div></div><div class="shop-gallery">${legend}${fields.map(field => rail(pack, field, look, have)).join('')}</div></section>`;
+}
+// every piece of a pack by name: who buys knows exactly what arrives
+const pieces = pack => PREMIUM_PACKS[pack].map(field => `<div><dt>${esc(PREMIUM_LABELS[field])} <b>${paidItems(field).length}</b></dt><dd>${paidItems(field).map(id => esc(PREMIUM_OPTIONS[field].find(item => item.id === (id.id ?? id))?.label ?? '')).filter(Boolean).join(', ')}</dd></div>`).join('');
+const contents = (packs, open = false) => packs.map(pack => `<details class="shop-contents"${open ? ' open' : ''}><summary>${esc(PREMIUM_PACK_TITLES[pack])}: tutti i pezzi</summary><p>Ogni capo è un pezzo singolo: lo combini come vuoi con gli altri.</p><dl>${pieces(pack)}</dl></details>`).join('');
 function bundleDetail(snap, service) {
   const why = bundleWhy(snap, service);
   return `<section class="shop-section shop-detail" aria-labelledby="shop-detail-h">${back}<div class="shop-detail-top">${stage({ ...SAMPLE, ...BUNDLE_LOOK }, { size: 340, label: 'Anteprima: Pacchetto completo' })}<div class="shop-detail-text" data-shop-product="${BUNDLE}">${type('once')}<h3 id="shop-detail-h">Pacchetto completo</h3><p>Guardaroba Presidenziale e Accessori Politici in un unico acquisto: tutti i pezzi premium dei due pacchetti per l’avatar del tuo politico.</p>${priceBlock(priceOf(snap, BUNDLE), 'una tantum')}<div class="shop-cta">${buyButton(BUNDLE, why)}</div>${whyLine(why)}
-      ${facts([['Che cosa comprende', Object.values(PREMIUM_PACKS).flat().map(field => `${PREMIUM_LABELS[field]}: ${paidItems(field).length} pezzi premium`)], ['Durata', PERMANENT]])}<div class="shop-cta">${preview('wardrobe_presidential', 'Prova il guardaroba')}${preview('accessories', 'Prova gli accessori')}</div></div></div></section>`;
+      ${facts([['Che cosa comprende', Object.values(PREMIUM_PACKS).flat().map(field => `${PREMIUM_LABELS[field]}: ${paidItems(field).length} pezzi premium`)], ['Durata', PERMANENT]])}${contents(Object.keys(PACK))}<div class="shop-cta">${preview('wardrobe_presidential', 'Prova il guardaroba')}${preview('accessories', 'Prova gli accessori')}</div></div></div></section>`;
 }
 // ---------- the season: what it holds, on the figure; level, claims and missions are in the profile. No store product exists for Premium: said, never a buy button ----------
 const SEASON_LOOK = Object.freeze({ outfit: 'legislatura', trousers: 'legislatura', shoes: 'legislatura', wrist: 'cronografo-aula' });
 function passSection() {
   return `<section class="shop-section" aria-labelledby="shop-pass-h"><div class="shop-hero">${stage({ ...SAMPLE, ...SEASON_LOOK }, { size: 330, wide: true, label: 'Il look «Legislatura», premio del livello 30 Premium' })}
-      <div class="shop-hero-text">${type('season')}<h3 id="shop-pass-h">Politicando Pass</h3><p>Giocando guadagni XP e sali di livello. Ogni ricompensa riscattata resta tua anche a stagione finita.</p><div class="shop-cta"><button type="button" class="shop-buy" data-shop-hub="pass">Apri il Pass</button></div></div></div>
+      <div class="shop-hero-text">${type('season')}<h3 id="shop-pass-h">Politicando Pass</h3><p>Giocando guadagni XP e sali di livello. Ogni ricompensa riscattata resta tua anche a stagione finita.</p><div class="shop-cta"><button type="button" class="shop-buy" data-shop-hub="pass">Apri il Pass</button><button type="button" class="shop-buy ghost" data-shop-sheet="pass:premium:30">Vedi il look completo</button></div></div></div>
     <div class="shop-tiles"><article class="shop-tile">${type('free')}<h3>Percorso gratuito</h3>${list(['15 ricompense, una ogni due livelli', 'Buoni per le tue carriere, un titolo, una cornice', 'Al livello 30 il trofeo della Prima Legislatura'])}</article><article class="shop-tile">${type('season')}<h3>Percorso Premium</h3>${list(['Una ricompensa a ogni livello, oltre a quelle gratuite', 'Abiti, cornici, ambienti e animazioni che non si trovano nel Negozio', 'Al livello 30 il look Legislatura e 30 giorni di Ad-Free'])}<p class="shop-tile-state">${glyph('shield', 14)}<span>Premium non è ancora in vendita</span></p></article></div>
     <p class="shop-fine">Il Pass non vende livelli né XP e non dà vantaggi nelle partite Multiplayer.</p></section>`;
 }
-// ---------- the special modes: what they are and how they are reached today. No product exists for them in the stores: nothing to buy, nothing promised ----------
+// ---------- the special modes: what they are, owned or closed. No product exists for them in the stores: nothing to buy, nothing promised, and without the right a new career does not start (data/mode-access.js) ----------
 function modesSection(snap) {
   const offer = modeOffer({ entitlements: snap.entitlements });
   return `<section class="shop-section" aria-labelledby="shop-modes-h"><header class="shop-lede"><div>${type('mode')}<h3 id="shop-modes-h">Modalità alternative</h3><p>Due carriere fuori dalla Repubblica di oggi. Non fanno parte del Politicando Pass.</p></div></header>
-    <div class="shop-modes">${MODE_PRODUCTS.map(item => `<article class="shop-mode is-${item.id}"><span class="shop-mode-art">${glyph(item.icon, 38)}</span><div><h3>${esc(item.title)}</h3><p>${esc(item.text)}</p>${list(item.points)}</div><p class="shop-tile-state">${glyph('shield', 14)}<span>${offer.gated ? (offer.owned.includes(item.id) ? 'Posseduta' : 'Non disponibile') : 'Inclusa nel gioco: la scegli da «Nuova partita»'}</span></p></article>`).join('')}</div>
+    <div class="shop-modes">${MODE_PRODUCTS.map(item => `<article class="shop-mode is-${item.id}"><span class="shop-mode-art">${glyph(item.icon, 38)}</span><div><h3>${esc(item.title)}</h3><p>${esc(item.text)}</p>${list(item.points)}</div><p class="shop-tile-state${offer.owned.includes(item.id) ? ' is-owned' : ' is-locked'}">${offer.owned.includes(item.id) ? CHECK : LOCK}<span>${offer.owned.includes(item.id) ? 'Posseduta: la scegli da «Nuova partita»' : 'Bloccata · non ancora disponibile all’acquisto'}</span></p></article>`).join('')}</div>
     <p class="shop-fine">Le carriere già iniziate restano sempre apribili, qualunque cosa cambi in futuro.</p></section>`;
 }
 

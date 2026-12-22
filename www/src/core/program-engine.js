@@ -9,9 +9,9 @@
 //   - the programme of the Government (government.program.priorities, dossier-engine.js settles it) is derived from the promises of the player and the programme of the party, so the
 //     Government does what was promised, not something else.
 // Everything here is pure: the store applies the effects (reputation, popularity, partners, memory, news) once, when a promise is settled.
-import { AREA_BY_ID, INSTRUMENT_KINDS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261222-5';
-import { LAW_PROGRESS } from '../data/simulation/dossier-rules.js?v=20261222-5';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261222-5';
+import { AREA_BY_ID, INSTRUMENT_KINDS, POLICY_AREAS, BILL_STAGE_TEXT } from '../data/simulation/policy-rules.js?v=20261222-6';
+import { LAW_PROGRESS } from '../data/simulation/dossier-rules.js?v=20261222-6';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261222-6';
 
 export const PROMISE_STATES = Object.freeze({
   'non-avviata': { label: 'Non avviata', tone: 'neutral' },
@@ -77,6 +77,7 @@ const CONFLICTS = Object.freeze([[['fisco', 'finanze'], ['welfare', 'pensioni', 
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const round1 = value => Math.round(value * 10) / 10;
+const comma = value => String(round1(value)).replace('.', ',');
 export const promisesOf = game => (game?.promises ?? []).filter(item => item.kind === 'programma');
 const open = promise => !PROMISE_SETTLED.includes(promise.status);
 
@@ -116,12 +117,13 @@ export function credibility(game, { society = null, extra = null, reputation = 5
   const score = 68 + (reputation - 50) * .3 + kept * 5 - broken * 9 - overload * 7 - uncovered * 18 - conflicts.length * 8;
   const notes = [];
   if (overload) notes.push(`Troppe promesse aperte (${live.length}): un mandato ne regge ${PROMISE_RULES.capacity}.`);
-  if (uncovered > 0) notes.push(`Costi per ${round1(cost)} miliardi contro un margine di bilancio di circa ${room}: manca la copertura.`);
+  if (uncovered > 0) notes.push(`Costi per ${comma(cost)} miliardi contro un margine di bilancio di circa ${comma(room)}: manca la copertura.`);
   for (const [a, b] of conflicts) notes.push(`${AREA_BY_ID[a]?.label ?? a} e ${AREA_BY_ID[b]?.label ?? b} tirano in direzioni opposte.`);
   const brokenCount = all.filter(item => item.status === 'non-mantenuta').length;
   if (brokenCount) notes.push(`${brokenCount} promess${brokenCount === 1 ? 'a non mantenuta pesa' : 'e non mantenute pesano'} sulla tua parola.`);
   return { score: Math.round(clamp(score, 5, 100)), live: live.length, overload, cost: round1(cost), room, conflicts, notes, kept: Math.round(kept * 10) / 10, broken: Math.round(broken * 10) / 10 };
 }
+export const clashesOf = list => conflictsOf(list);
 function conflictsOf(list) {
   const out = [];
   const money = list.filter(item => ['investimento', 'sostegno'].includes(item.instrument) || !item.instrument).map(item => item.area);
@@ -289,7 +291,7 @@ export function evaluatePromise(promise, { week, date, society = null, parliamen
   if (instability) impediments.push('Il Governo è instabile: la maggioranza fatica a votare.');
   if (!inMajority && ['governo', 'coalizione'].includes(promise.scope)) impediments.push('Non guidi la maggioranza: da sola non puoi trasformarla in legge.');
   if (fiscalRoom(society) < promise.cost) impediments.push('Il bilancio non lascia margine per questa spesa.');
-  const evidence = commitment === 'proposta' ? (ownBill(parliament, promise) ? `Tua proposta «${ownBill(parliament, promise).title}» presentata.` : 'Nessuna tua proposta sul tema.') : commitment === 'sostegno' && backed ? `Hai sostenuto «${backed.title}» con il voto.` : applied[0] ? `«${applied[0].title}» è in vigore.` : bill ? `Provvedimento «${bill.law.title}» in corso: fase ${bill.law.stage}.` : 'Nessun atto collegato.';
+  const evidence = commitment === 'proposta' ? (ownBill(parliament, promise) ? `Tua proposta «${ownBill(parliament, promise).title}» presentata.` : 'Nessuna tua proposta sul tema.') : commitment === 'sostegno' && backed ? `Hai sostenuto «${backed.title}» con il voto.` : applied[0] ? `«${applied[0].title}» è in vigore.` : bill ? `Provvedimento «${bill.law.title}»: ${BILL_STAGE_TEXT[bill.law.stage] ?? 'in corso'}.` : 'Nessun atto collegato.';
   let status = promise.status, outcome = null;
   // A proposal is kept when the player presents it (a bill of his own on the subject); a support, when the measure comes into force: neither guarantees the result, and neither is judged as a realisation.
   if (commitment === 'proposta' && ownBill(parliament, promise)) { status = 'mantenuta'; outcome = applied.length ? 'proposta approvata' : 'proposta presentata'; }

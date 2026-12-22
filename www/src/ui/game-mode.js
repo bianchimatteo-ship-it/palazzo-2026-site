@@ -1,47 +1,48 @@
-import { renderIndependentPath } from './independent-view.js?v=20261222-5';
-import { FORMS, STATE_PLACE, partyRoleBlock, electoralModeOf, formAllows, formOf, isScenarioStart, modeProfile, positionOf } from '../core/game-modes.js?v=20261222-5';
-import { renderConsequencesSummary } from './civic-view.js?v=20261222-5';
-import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261222-5';
-import { renderPowerHome } from './power-home.js?v=20261222-5';
-import { ringRow, ringTone } from './rings.js?v=20261222-5';
-import { invitedShows } from '../core/scene-engine.js?v=20261222-5';
-import { voteCatalog } from '../core/vote-engine.js?v=20261222-5';
-import { openVotesOf } from '../core/lawmaking-engine.js?v=20261222-5';
-import { floorBand } from './floor-view.js?v=20261222-5';
-import { endedHeadline } from './hall-view.js?v=20261222-5';
-import { activityFor, activityForMyRole, activityProblem, activityRelevant, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261222-5';
-import { playerRoles } from '../core/roles.js?v=20261222-5';
-import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261222-5';
-import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261222-5';
-import { AREA_BY_ID, AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261222-5';
-import { memoryBalance, MEMORY_KINDS } from '../core/career-engine.js?v=20261222-5';
-import { careerLevelLabel } from '../data/regions.js?v=20261222-5';
-import { advanceDays, formatDate } from '../core/time.js?v=20261222-5';
-import { renderBarometerPanel } from './polls-mode.js?v=20261222-5';
-import { PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261222-5';
-import { politicalCrisis } from '../core/presidency-engine.js?v=20261222-5';
-import { candidacyAccess } from './campaign-mode.js?v=20261222-5';
-import { artTile, CATEGORY_VISUALS, EVENT_ICONS, glyph, officeIcon } from './visuals.js?v=20261222-5';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261222-5';
-import { societyMood } from '../core/society-engine.js?v=20261222-5';
-import { financeOutlook } from '../core/finance-engine.js?v=20261222-5';
-import { isPartyLeader, organOf } from '../core/organization-engine.js?v=20261222-5';
-import { renderCountryCard, renderTerritoryCard } from './society-mode.js?v=20261222-5';
-import { activeInstitutions, institutionLabel } from './local-mode.js?v=20261222-5';
-import { renderFinanceCard } from './finance-mode.js?v=20261222-5';
-import { renderStaffBand } from './staff-view.js?v=20261222-5';
-import { planAddButton } from './plan-view.js?v=20261222-5';
-import { renderContactsPanel, renderPartyCard } from './organization-mode.js?v=20261222-5';
-import { stateBadge, statusChip } from './charts.js?v=20261222-5';
-import { articleHtml, newsMedia, renderNewsroomTabs } from './news-view.js?v=20261222-5';
-import { relevantArticles } from '../core/news-engine.js?v=20261222-5';
-import { identityMark, kindChip } from './party-identity.js?v=20261222-5';
-import { illustration } from './illustrations.js?v=20261222-5';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261222-5';
-import { avatarOf } from '../core/avatar.js?v=20261222-5';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261222-5';
-import { regionPriorities } from '../core/society-engine.js?v=20261222-5';
-import { fundsOffer } from './funds-ad.js?v=20261222-5';
+import { renderIndependentPath } from './independent-view.js?v=20261222-6';
+import { FORMS, STATE_PLACE, partyRoleBlock, electoralModeOf, formAllows, formOf, isScenarioStart, modeProfile, positionOf } from '../core/game-modes.js?v=20261222-6';
+import { renderConsequencesSummary } from './civic-view.js?v=20261222-6';
+import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261222-6';
+import { renderPowerHome } from './power-home.js?v=20261222-6';
+import { ringRow, ringTone } from './rings.js?v=20261222-6';
+import { invitedShows } from '../core/scene-engine.js?v=20261222-6';
+import { voteCatalog } from '../core/vote-engine.js?v=20261222-6';
+import { openVotesOf } from '../core/lawmaking-engine.js?v=20261222-6';
+import { floorBand } from './floor-view.js?v=20261222-6';
+import { endedHeadline } from './hall-view.js?v=20261222-6';
+import { activityFor, activityForMyRole, activityProblem, activityRelevant, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261222-6';
+import { playerRoles } from '../core/roles.js?v=20261222-6';
+import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261222-6';
+import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261222-6';
+import { AREA_BY_ID, AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261222-6';
+import { memoryBalance, MEMORY_KINDS } from '../core/career-engine.js?v=20261222-6';
+import { careerLevelLabel } from '../data/regions.js?v=20261222-6';
+import { advanceDays, formatDate } from '../core/time.js?v=20261222-6';
+import { renderBarometerPanel } from './polls-mode.js?v=20261222-6';
+import { PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261222-6';
+import { politicalCrisis } from '../core/presidency-engine.js?v=20261222-6';
+import { candidacyAccess } from './campaign-mode.js?v=20261222-6';
+import { artTile, CATEGORY_VISUALS, EVENT_ICONS, glyph, officeIcon } from './visuals.js?v=20261222-6';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261222-6';
+import { societyMood } from '../core/society-engine.js?v=20261222-6';
+import { financeOutlook } from '../core/finance-engine.js?v=20261222-6';
+import { isPartyLeader, organOf } from '../core/organization-engine.js?v=20261222-6';
+import { renderCountryCard, renderTerritoryCard } from './society-mode.js?v=20261222-6';
+import { activeInstitutions, institutionLabel } from './local-mode.js?v=20261222-6';
+import { renderFinanceCard } from './finance-mode.js?v=20261222-6';
+import { renderStaffBand } from './staff-view.js?v=20261222-6';
+import { planAddButton } from './plan-view.js?v=20261222-6';
+import { renderContactsPanel, renderPartyCard } from './organization-mode.js?v=20261222-6';
+import { stateBadge, statusChip } from './charts.js?v=20261222-6';
+import { articleHtml, newsMedia, noticesHtml, renderNewsroomTabs } from './news-view.js?v=20261222-6';
+import { relevantArticles } from '../core/news-engine.js?v=20261222-6';
+import { identityMark, kindChip } from './party-identity.js?v=20261222-6';
+import { illustration } from './illustrations.js?v=20261222-6';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261222-6';
+import { avatarOf } from '../core/avatar.js?v=20261222-6';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261222-6';
+import { candidacyCards, candidacyItems } from './candidacy-cards.js?v=20261222-6';
+import { regionPriorities } from '../core/society-engine.js?v=20261222-6';
+import { fundsOffer } from './funds-ad.js?v=20261222-6';
 
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -127,7 +128,7 @@ function mainAction(state) {
   let next;
   if (game.status === 'ended') next = endedHeadline(state) ?? ['CARRIERA CONCLUSA', 'La partita è ferma', 'Dal menu principale puoi caricare un salvataggio o iniziare una nuova carriera.', ''];
   else if (state.campaign?.status === 'active') next = ['CAMPAGNA IN CORSO', state.campaign.electionLabel ?? 'Campagna elettorale', 'Ogni giorno di campagna conta: attività, alleanze ed eventi si decidono nella centrale elettorale.', button('data-nav="elezioni"', 'Vai alla campagna')];
-  else if (urgent.length) next = ['DA DECIDERE SUBITO', urgent[0].title, urgent.length > 1 ? `E altre ${urgent.length - 1} decisioni urgenti: se non scegli entro fine settimana si applica la scelta più passiva.` : 'Se non scegli entro fine settimana si applica la scelta più passiva.', button('data-scroll="hq-inbox"', 'Decidi ora')];
+  else if (urgent.length) next = ['DA DECIDERE SUBITO', urgent[0].title, urgent.length > 1 ? `${urgent.length === 2 ? 'Un’altra decisione urgente' : `E altre ${urgent.length - 1} decisioni urgenti`}: se non scegli entro fine settimana si applica la scelta più passiva.` : 'Se non scegli entro fine settimana si applica la scelta più passiva.', button('data-scroll="hq-inbox"', 'Decidi ora')];
   else if (open) next = ['CANDIDATURE APERTE', open.label, `La finestra si chiude il ${shortDate(open.windowClosesAt)}: fondi, preparazione e sostegno del partito entrano nella campagna.`, button('data-nav="elezioni"', 'Candidati')];
   else if (game.inbox.length) next = ['DECISIONI DELLA SETTIMANA', `${game.inbox.length} ${game.inbox.length === 1 ? 'decisione' : 'decisioni'} da prendere`, 'Ogni scelta ha costi ed effetti diversi; senza scelta vale quella indicata sotto ciascuna.', button('data-scroll="hq-inbox"', 'Rivedi le decisioni')];
   else if (game.week.ap > 0) next = ['GIORNI DA USARE', `Hai ancora ${game.week.ap} ${game.week.ap === 1 ? 'giorno' : 'giorni'} questa settimana`, 'Territorio, media, partito e Parlamento: ogni attività costa giorni e fondi e muove i tuoi numeri.', button('data-scroll="hq-planner"', 'Pianifica la settimana')];
@@ -219,9 +220,7 @@ function comingParts(state, gc, expanded) {
   const done = goals.filter(item => item.done).length;
   const next = nextGoal(goals);
   const goal = `<div class="hqc-goal"><div class="hq-objective-head"><strong>${done} / ${goals.length}</strong>${meter(goals.length ? done / goals.length * 100 : 0, 'gold')}</div>${next ? goalLine(next) : '<p class="hq-next-goal"><strong>Tutti i traguardi raggiunti.</strong></p>'}<button class="text-link" data-nav="carriera" data-section-tab="carriera" data-section-tab-value="obiettivi">Tutti gli obiettivi ${arrow}</button></div>`;
-  const calendar = renderElectionCalendar(state);
-  const elections = (calendar.match(/class="hq-election /g) ?? []).length;
-  const electionsBand = band('ELEZIONI IN CALENDARIO', 'Il prossimo voto', 'La prima è la più vicina: quando si aprono le candidature puoi candidarti dalla centrale elettorale.', folded(calendar, 'hq-elections', 'elezioni', elections, 1, 'tutte le elezioni', expanded), { className: 'hqc-elections', extra: '<button class="text-link" data-nav="elezioni">Elezioni</button>' });
+  const electionsBand = band('ELEZIONI IN CALENDARIO', 'Le tue candidature', 'Dove sei candidato, dove puoi candidarti e che cosa fare adesso.', folded(candidacyCards(state), 'cc-list', 'elezioni', candidacyItems(state).length, 3, 'tutte le candidature', expanded), { className: 'hqc-elections', extra: '<button class="text-link" data-nav="elezioni">Centrale elettorale</button>' });
   const deadlineBand = band('SCADENZE', 'In arrivo', 'Congressi, promesse fatte ai cittadini, leggi in Aula e conseguenze delle scelte passate.', deadlines, { className: 'hqc-deadline-band', extra: '<button class="text-link" data-nav="calendario">Agenda</button>' });
   const goalsBand = band('TRAGUARDI', 'Obiettivi della carriera', 'Le tappe che misurano la tua crescita politica.', goal, { className: 'hqc-goals' });
   return { deadlineBand, electionsBand, goalsBand };
@@ -614,7 +613,7 @@ function briefing(state, gc, { bare = false } = {}) {
   const go = (page, label) => `<button class="secondary-button" data-nav="${page}">${label} ${arrow}</button>`;
   const act = (id, label) => `<button class="secondary-button" data-game-activity="${id}">${label}</button>`;
   const urgent = game.inbox.filter(item => ['urgente', 'situazione'].includes(item.kind));
-  if (urgent.length) add(100, 'crisi', 'alert', urgent[0].title, urgent.length > 1 ? `E altre ${urgent.length - 1} decisioni che non possono aspettare.` : 'Se non decidi entro fine settimana, si applica la scelta più passiva.', `<button class="secondary-button" data-scroll="hq-inbox">Decidi ${arrow}</button>`);
+  if (urgent.length) add(100, 'crisi', 'alert', urgent[0].title, urgent.length > 1 ? urgent.length === 2 ? 'E un’altra decisione che non può aspettare.' : `E altre ${urgent.length - 1} decisioni che non possono aspettare.` : 'Se non decidi entro fine settimana, si applica la scelta più passiva.', `<button class="secondary-button" data-scroll="hq-inbox">Decidi ${arrow}</button>`);
   const finance = game.finance ? financeOutlook(game) : null;
   // the same notices of risk and debt, with the optional video of 1.000 € when one is ready (ui/funds-ad.js): the player can ignore it
   if (finance?.status === 'crisi') add(95, 'crisi', 'wallet', `Debito a ${euro(finance.debt)}`, 'Gli interessi mangiano la cassa e i fornitori chiedono garanzie.', go('finanze', 'Finanze') + fundsOffer('alert'));
@@ -704,24 +703,35 @@ export function renderWhyPanel(state) {
 }
 
 // The newsroom: political chronicle, headlines and the career diary in one feed.
-const NEWS_FILTERS = [['giornale', 'Il giornale'], ['radio', 'La radio'], ['tutto', 'Tutto'], ['articoli', 'Articoli'], ['storie', 'Storie'], ['testate', 'Testate'], ['cronaca', 'Cronaca'], ['media', 'Titoli'], ['diario', 'Il tuo diario']];
-export function renderNewsroom(state, filter = 'tutto', extras = {}) {
+const NEWS_FILTERS = [['giornale', 'Prima pagina'], ['articoli', 'Articoli'], ['storie', 'Vicende'], ['cronaca', 'Cronaca'], ['radio', 'Radio'], ['testate', 'Testate'], ['diario', 'Il tuo diario'], ['avvisi', 'Avvisi']];
+// What of this career makes an article relevant (news-engine.js, whyRelevant): read from the save, never guessed.
+export function newsContext(state) {
+  const party = (state.dataset?.parties ?? []).find(item => item.id === state.career?.partyId), force = state.world?.parties?.find(item => item.isPlayer), player = state.dataset?.politicians?.find(item => item.id === state.career?.playerId);
+  const roles = state.game ? playerRoles(state).roles.map(([id]) => id) : [];
+  return { week: state.game?.week.index ?? 0, name: player?.lastName ?? null, partyNames: [...new Set([party?.name, force?.label].filter(Boolean))], region: state.game?.place?.region ?? null, seat: Boolean(state.parliament?.player?.groupId), inGovernment: roles.some(id => ['premier', 'vicepremier', 'ministro', 'sottosegretario'].includes(id)) };
+}
+export function renderNewsroom(state, wanted = 'giornale', extras = {}) {
   const game = state.game;
   const media = newsMedia(state);
-  const tabs = `<div class="segmented news-filter" role="group" aria-label="Filtra le notizie">${NEWS_FILTERS.map(([id, label]) => `<button data-news-filter="${id}" class="${filter === id ? 'active' : ''}" aria-pressed="${filter === id}">${label}</button>`).join('')}</div>`;
-  if (media && ['giornale', 'radio', 'articoli', 'storie', 'testate'].includes(filter)) return `${tabs}${renderNewsroomTabs(state, { filter, category: extras.newsCategory, outlet: extras.newsOutlet })}<p class="poll-footnote">Articoli, storie e testate sono simulati dai fatti della partita: nessuna dichiarazione o fatto è attribuito a persone reali.</p>`;
-  // The world events that already have a full article are not repeated in the chronicle.
-  const written = new Set(media?.seen ?? []);
+  // (the choices of earlier versions: «Tutto» is the front page, the headlines are part of the chronicle)
+  const known = wanted === 'media' ? 'cronaca' : NEWS_FILTERS.some(([id]) => id === wanted) ? wanted : 'giornale', filter = media || ['cronaca', 'diario', 'avvisi'].includes(known) ? known : 'cronaca';
+  const ctx = newsContext(state), notices = extras.notices ?? [], waiting = notices.filter(item => item.critical && !item.read).length;
+  const tabs = `<div class="segmented news-filter" role="group" aria-label="Sezioni di Informazione">${NEWS_FILTERS.map(([id, label]) => `<button data-news-filter="${id}" class="${filter === id ? 'active' : ''}" aria-pressed="${filter === id}">${label}${id === 'avvisi' && waiting ? ` <b class="news-count">${waiting}</b>` : ''}</button>`).join('')}</div>`;
+  if (filter === 'avvisi') return `${tabs}${noticesHtml(notices)}`;
+  if (media && ['giornale', 'radio', 'articoli', 'storie', 'testate'].includes(filter)) return `${tabs}${renderNewsroomTabs(state, { filter, category: extras.newsCategory, outlet: extras.newsOutlet, filters: extras.filters ?? {}, ctx })}${filter === 'giornale' ? '' : '<p class="poll-footnote">Articoli, storie e testate sono simulati dai fatti della partita: nessuna dichiarazione o fatto è attribuito a persone reali.</p>'}`;
+  // The world events that already have a full article are not repeated in the chronicle, and a headline is listed once.
+  const written = new Set(media?.seen ?? []), printed = new Set((media?.articles ?? []).map(item => item.headline.toLowerCase()));
   const items = [
-    ...(state.world?.events ?? []).filter(event => !written.has(`mondo:${event.id}`)).map(event => ({ kind: 'cronaca', week: event.week, icon: event.icon ?? 'news', tone: event.tone, title: event.title, body: event.body, label: event.chain?.step ? `Sviluppi · ${event.chain.rootTitle ?? 'vicenda in corso'}` : 'Cronaca politica' })),
-    ...(state.society?.media?.coverage ?? []).map(item => ({ kind: 'media', week: item.week, icon: 'news', tone: item.tone, title: item.headline, body: '', label: item.outlet })),
-    ...game.log.map(entry => ({ kind: 'diario', week: entry.week, icon: entry.kind === 'partito' ? 'flag' : entry.kind === 'conseguenza' ? 'route' : 'pin', tone: entry.tone, title: entry.title, body: (entry.lines ?? []).slice(0, 2).join(' · '), label: 'Diario' }))
-  ].filter(item => filter === 'tutto' || item.kind === filter).sort((a, b) => b.week - a.week).slice(0, 10);
+    ...(state.world?.events ?? []).filter(event => !written.has(`mondo:${event.id}`) && !printed.has(String(event.title).toLowerCase())).map(event => ({ kind: 'cronaca', week: event.week, icon: event.icon ?? 'news', tone: event.tone, title: event.title, body: event.body, label: event.chain?.step ? `Sviluppi · ${event.chain.rootTitle ?? 'vicenda in corso'}` : 'Cronaca politica' })),
+    ...(state.society?.media?.coverage ?? []).filter(item => !printed.has(String(item.headline).toLowerCase())).map(item => ({ kind: 'cronaca', week: item.week, icon: 'news', tone: item.tone, title: item.headline, body: '', label: item.outlet })),
+    ...game.log.map(entry => ({ kind: 'diario', week: entry.week, icon: entry.kind === 'partito' ? 'flag' : entry.kind === 'conseguenza' ? 'route' : 'pin', tone: entry.tone, title: entry.title, body: (entry.lines ?? []).slice(0, 3).join(' · '), label: 'Diario' }))
+  ].filter((item, index, list) => item.kind === filter && list.findIndex(other => other.kind === item.kind && other.week === item.week && other.title === item.title) === index).sort((a, b) => b.week - a.week).slice(0, 24);
   // Stories still open: something will follow, the outcome is not known in advance.
   const open = [...new Map((state.world?.chains ?? []).map(chain => [chain.root, chain])).values()].filter(chain => chain.rootTitle);
-  const threads = open.length && filter !== 'diario' && filter !== 'media' ? `<p class="news-threads">${glyph('route', 14)} Vicende aperte: ${open.slice(0, 4).map(chain => `<b>${esc(chain.rootTitle)}</b>`).join(' · ')} — gli sviluppi arrivano nelle prossime settimane.</p>` : '';
-  const lead = media && filter === 'tutto' ? media.articles.slice(0, 3).map(item => articleHtml(item, media)).join('') : '';
-  return `${tabs}${threads}${lead ? `<div class="newsroom articles">${lead}</div>` : ''}<div class="newsroom">${items.map(item => `<article class="news-item tone-${esc(item.tone ?? 'neutral')}">${glyph(item.icon, 16)}<div><span class="news-meta">${esc(item.label)} · S${item.week}</span><strong>${esc(item.title)}</strong>${item.body ? `<small>${esc(item.body)}</small>` : ''}</div></article>`).join('') || '<p class="quiet-copy">Nessuna notizia per questo filtro.</p>'}</div><p class="poll-footnote">Cronaca, titoli e testate sono simulati: nessuna dichiarazione o fatto è attribuito a persone reali.</p>`;
+  const threads = open.length && filter === 'cronaca' ? `<p class="news-threads">${glyph('route', 14)} Vicende aperte: ${open.slice(0, 4).map(chain => `<b>${esc(chain.rootTitle)}</b>`).join(' · ')} — gli sviluppi arrivano nelle prossime settimane.</p>` : '';
+  const weeks = [...new Set(items.map(item => item.week))];
+  const row = item => `<article class="news-item tone-${esc(item.tone ?? 'neutral')}">${glyph(item.icon, 16)}<div><span class="news-meta">${esc(item.label)}</span><strong>${esc(item.title)}</strong>${item.body ? `<small>${esc(item.body)}</small>` : ''}</div></article>`;
+  return `${tabs}<p class="news-lede">${filter === 'diario' ? 'Le tue scelte e i loro effetti, settimana per settimana.' : 'I fatti brevi e i titoli delle testate che non hanno un articolo intero.'}</p>${threads}<div class="newsroom">${weeks.map(week => `<h4 class="news-subhead">Settimana ${week}</h4>${items.filter(item => item.week === week).map(row).join('')}`).join('') || '<p class="quiet-copy">Nessuna notizia per questo filtro.</p>'}</div>${filter === 'diario' ? '' : '<p class="poll-footnote">Cronaca, titoli e testate sono simulati: nessuna dichiarazione o fatto è attribuito a persone reali.</p>'}`;
 }
 
 // The career timeline: every milestone, week by week; what happened before shapes what comes next.
@@ -780,7 +790,7 @@ function newsBand(state) {
   const stories = media.stories.filter(item => item.status === 'aperta').slice(0, 2);
   const open = stories.length ? `<p class="news-threads">${glyph('route', 14)} Vicende aperte: ${stories.map(item => `<b>${esc(item.title)}</b>`).join(' · ')}</p>` : '';
   const breaking = articles.some(item => item.breaking);
-  return band('LA POLITICA 24 · SIMULATA', breaking ? 'Ultima ora' : 'Dalla redazione', 'Le notizie nuove che riguardano la tua carriera o il tuo partito. Quando le hai lette chiudi il riepilogo: non tornano.', `${open}<div class="newsroom articles">${articles.map(item => articleHtml(item, media)).join('')}</div>`, { className: 'hqc-news', id: 'hq-news-band', extra: `<span class="hqc-news-actions"><button type="button" class="text-link" data-home-news-dismiss="${esc(articles.map(item => item.id).join(','))}">Segna come lette</button><button type="button" class="text-link" data-nav="notizie">Tutte le notizie</button></span>` });
+  return band('LA POLITICA 24 · SIMULATA', breaking ? 'Ultima ora' : 'Dalla redazione', 'Le notizie nuove che riguardano la tua carriera o il tuo partito. Quando le hai lette chiudi il riepilogo: non tornano.', `${open}<div class="newsroom articles">${articles.map(item => articleHtml(item, media, { ctx: newsContext(state) })).join('')}</div>`, { className: 'hqc-news', id: 'hq-news-band', extra: `<span class="hqc-news-actions"><button type="button" class="text-link" data-home-news-dismiss="${esc(articles.map(item => item.id).join(','))}">Segna come lette</button><button type="button" class="text-link" data-nav="notizie">Tutte le notizie</button></span>` });
 }
 // The Home reads from the top, in this order (the first four blocks are what a player needs on a phone):
 //   1. who you are and where: role, party (logo and colour), territory, institution, date, and the main action of the moment;
@@ -844,7 +854,6 @@ export function renderHeadquarters(state, options = {}) {
   const free = game.flags?.president ? PRESIDENT_ACTIVITIES.length : WEEKLY_ACTIVITIES.filter(activity => !activityProblem(gc.ctx, gc.env, activity, sitOf(gc))).length;
   const articles = newsBand(state);
   const goalsList = objectiveProgress(gc.ctx, gc.env).filter(item => item.available);
-  const upcoming = upcomingElections(game)[0];
   // an alternative career opens on the desk of its role (power-home.js); a classic one keeps the classic command centre. Where the regime abolished the free competition the
   // electoral calendar is not a block of the Home.
   const power = state.regime && !state.regime.ended ? renderPowerHome(state, regimeViewOf({ ...state.regime, week: game.week.index }, { capital: game.resources?.politicalCapital ?? 0, ap: game.week.ap, funds: game.resources?.funds ?? 0 }), { playerName: state.dataset?.politicians?.find(item => item.id === state.career?.playerId)?.displayName ?? '' }) : '';
@@ -865,9 +874,9 @@ export function renderHeadquarters(state, options = {}) {
     </div>
     ${homeFold('conseguenze', { kicker: 'CAUSE ED EFFETTI', title: 'Conseguenze delle tue decisioni', icon: 'target', summary: '' }, renderConsequencesSummary(state, state.civic ?? null), { className: 'hqc-foldwrap-consequences' })}
     ${homeFold('staff', { kicker: 'STAFF · SIMULATO', title: 'Cosa fa il tuo staff', icon: 'users' }, renderStaffBand(state))}
+    ${noCompetition ? '' : homeFold('elezioni', { kicker: 'ELEZIONI IN CALENDARIO', title: 'Le tue candidature', icon: 'ballot', summary: candidacyItems(state)[0]?.title ?? '', start: candidacyItems(state)[0]?.live ? 'open' : 'closed' }, electionsBand, { className: 'hqc-foldwrap-elections' })}
     <div class="hqc-board hqc-board-next">
       ${homeFold('scadenze', { kicker: 'SCADENZE', title: 'In arrivo', icon: 'calendar' }, deadlineBand)}
-      ${noCompetition ? '' : homeFold('elezioni', { kicker: 'ELEZIONI IN CALENDARIO', title: 'Il prossimo voto', icon: 'ballot', summary: upcoming?.label ?? '' }, electionsBand)}
       ${homeFold('traguardi', { kicker: 'TRAGUARDI', title: 'Obiettivi della carriera', icon: 'target', summary: `${goalsList.filter(item => item.done).length} / ${goalsList.length}` }, goalsBand)}
     </div>
     ${homeFold('notizie', { kicker: 'LA POLITICA 24 · SIMULATA', title: 'Dalla redazione', icon: 'news' }, articles)}

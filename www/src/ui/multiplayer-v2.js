@@ -1,7 +1,7 @@
 // MULTIPLAYER 2.0 — what every screen of the second version says in the same words: the terms of a match, how the winner is decided, the final screen with the reason of the result, the rankings (season and world)
 // and the competitive profile. The browser draws what the server says: progress, weeks, values and reasons all come from the Worker (worker-mp-tracks.js); nothing here computes a result.
-import { esc, num, badge } from './sections-kit.js?v=20261222-5';
-import { localeOf } from '../core/i18n.js?v=20261222-5';
+import { esc, num, badge } from './sections-kit.js?v=20261222-6';
+import { localeOf } from '../core/i18n.js?v=20261222-6';
 
 const DECIDING = ['il valore dell’obiettivo', 'i voti (quota nazionale)', 'i seggi', 'la reputazione', 'il sorteggio deterministico'];
 export const isRace = m => Boolean(m?.race);
@@ -28,8 +28,12 @@ export const goalOf = (config, rules) => rules.objectives.find(item => item.id =
 // Two different times, never mixed: the GAME weeks and the REAL time each of them may take. `clock` says what the server counts: a clock for every week (the rule of today) or one date for the whole match (the
 // matches created before it). A choice still in the wizard has no `clock`: it is the rule of today.
 export const turnClock = config => config.format === 'async' && (config.clock ?? (config.v ? 'match' : 'turn')) === 'turn';
+// A match without a last week: the config of the server carries `endless`, a choice still in the wizard only `weeks: 0`. The word is one everywhere.
+export const isEndless = config => Boolean(config && config.format !== 'live' && (config.endless || (config.game && Number(config.weeks) === 0)));
+export const lengthOf = (config, rules) => isEndless(config) ? 'illimitata' : `${rules ? weeksOf(config, rules) : config.weeks} settimane`;
 export const weeksOf = (config, rules) => config.format === 'live' ? rules.v2.liveWeeks?.[config.game] ?? config.weeks : config.weeks;
 export function longestOf(config, rules) {
+  if (isEndless(config)) return 'nessuna: finisce quando lo decidete insieme';
   const weeks = weeksOf(config, rules);
   if (config.format === 'live') return `${Math.ceil(weeks * (config.liveSeconds ?? 90) / 60)} minuti (${weeks} × ${config.liveSeconds ?? 90} secondi)`;
   const days = (config.asyncHours ?? 72) / 24;
@@ -37,19 +41,21 @@ export function longestOf(config, rules) {
 }
 // ONE function for the host (his choices), the guest (what the server says), the room, the search and the rematch: everybody always reads the same thing
 export function termsOf(config, rules) {
-  const live = config.format === 'live';
+  const live = config.format === 'live', endless = isEndless(config);
   return [
     ['Modalità', gameOf(config, rules)?.label ?? 'Partita a turni'],
-    ['Traguardo', goalOf(config, rules)?.label ?? '—'],
+    ['Traguardo', endless ? 'Il bilancio migliore quando vi fermate' : goalOf(config, rules)?.label ?? '—'],
     ['Formato', formatOf(config, rules)?.label ?? 'A turni'],
-    ['Settimane di gioco', `${weeksOf(config, rules)} settimane`],
+    ['Settimane di gioco', endless ? 'Illimitate: nessuna settimana finale' : `${weeksOf(config, rules)} settimane`],
+    endless ? ['Elezioni politiche', `ogni ${rules.v2.endless?.term ?? 20} settimane di gioco`] : null,
     live ? ['Tempo massimo per turno', secondsLabel(config.liveSeconds ?? 90)] : turnClock(config) ? ['Tempo massimo per turno', `${hoursLabel(config.asyncHours ?? 72)} per ogni settimana`] : config.asyncHours ? ['Scadenza della partita', hoursLabel(config.asyncHours)] : ['Tempo massimo per turno', hoursLabel(config.turnHours ?? 24)],
-    live || turnClock(config) ? ['Durata reale massima', longestOf(config, rules)] : null,
+    endless ? ['Come finisce', 'Di comune accordo, con il bilancio delle due carriere'] : live || turnClock(config) ? ['Durata reale massima', longestOf(config, rules)] : null,
     ['Classifica', config.rules?.ranked ?? config.ranked ? 'Competitiva: conta per la classifica' : 'Amichevole: non conta per la classifica']
   ].filter(Boolean);
 }
 // how the winner is decided, in words (also shown at the end)
-export function criteriaBlock(config) {
+export function criteriaBlock(config, rules = null) {
+  if (isEndless(config)) return `<ol class="mp-tie-order"><li>Non c’è una settimana finale e nessuno vince per il calendario: raggiungere un traguardo entra nel bilancio, non chiude la partita.</li><li>Si chiude quando uno di voi lo propone e l’altro accetta. Chi salta due turni di fila, o lascia, perde come nelle altre partite.</li><li>Il bilancio confronta, nell’ordine: ${(rules?.v2?.endless?.criteria ?? []).map(text => esc(text.toLowerCase())).join(', ')}. A parità su tutto è pareggio.</li><li>Non conta per la classifica: la classifica confronta partite che finiscono.</li></ol>`;
   const corsa = config.game === 'corsa';
   return `<ol class="mp-tie-order"><li>${corsa ? 'Vince subito chi forma davvero il Governo e ottiene la fiducia: i seggi da soli non bastano.' : 'Vince subito chi raggiunge per primo il traguardo: più seggi di tutti alle elezioni.'}</li><li>Se nessuno ci riesce entro la fine, si confrontano i due percorsi alla stessa settimana, la più avanzata che entrambi hanno giocato.</li><li>Criteri, nell’ordine: valore del traguardo, voti, seggi, reputazione; a parità assoluta decide un sorteggio dal seme della partita, pubblicato alla fine.</li><li>Le settimane giocate non decidono mai da sole: chi ha giocato più settimane non vince per questo.</li></ol>`;
 }
@@ -59,17 +65,25 @@ function evolution(result, meColor, rivalColor) {
   const weeks = Math.max(a.length, b.length); if (weeks < 2) return '';
   const all = [...a, ...b].map(item => item.share); const lo = Math.min(...all), hi = Math.max(...all, lo + 1);
   const x = i => 8 + i / (weeks - 1) * 284, y = v => 6 + (1 - (v - lo) / (hi - lo)) * 78;
-  const line = (list, color) => list.length > 1 ? `<polyline fill="none" stroke="${esc(color)}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="${list.map((item, i) => `${x(i).toFixed(1)},${y(item.share).toFixed(1)}`).join(' ')}"/>` : '';
-  return `<figure class="mp-evo"><svg viewBox="0 0 300 90" role="img" aria-label="Come è cambiata la quota nazionale dei due percorsi, settimana per settimana"><line x1="8" y1="84" x2="292" y2="84" stroke="currentColor" stroke-opacity=".25"/>${line(a, meColor)}${line(b, rivalColor)}</svg><figcaption><span><i style="background:${esc(meColor)}"></i>Tu</span><span><i style="background:${esc(rivalColor)}"></i>Avversario</span><small>quota nazionale per settimana giocata (${num(lo, 1)}% – ${num(hi, 1)}%)</small></figcaption></figure>`;
+  const line = (list, color, dash = '') => list.length > 1 ? `<polyline fill="none"${dash} stroke="${esc(color)}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="${list.map((item, i) => `${x(i).toFixed(1)},${y(item.share).toFixed(1)}`).join(' ')}"/>` : '';
+  return `<figure class="mp-evo"><svg viewBox="0 0 300 90" role="img" aria-label="Come è cambiata la quota nazionale dei due percorsi, settimana per settimana"><line x1="8" y1="84" x2="292" y2="84" stroke="currentColor" stroke-opacity=".25"/>${line(a, meColor)}${line(b, rivalColor, ' stroke-dasharray="5 4"')}</svg><figcaption><span><i style="background:${esc(meColor)}"></i>Tu</span><span><i style="background:${esc(rivalColor)}"></i>Avversario</span><small>quota nazionale per settimana giocata (${num(lo, 1)}% – ${num(hi, 1)}%)</small></figcaption></figure>`;
 }
+// the measures of the balance of a long match, in the order the server compares them (duel-endless.js ENDLESS_KEYS)
+// in the race to Palazzo Chigi the two play the SAME party: only the politician tells them apart
+const calledOf = p => p?.leader || p?.party;
+const LONG_KEYS = ['nationals', 'weeksInGovernment', 'regions', 'share', 'seats', 'rep'];
 function reasonLines(m, rules, won, me, rival) {
   const r = m.result; const w = r.winner; const c = r.compare; const lines = [];
-  const winnerName = w.seat === 'A' ? me?.party : rival?.party; const loserName = w.seat === 'A' ? rival?.party : me?.party;
+  const name = p => r.game === 'corsa' ? calledOf(p) : p?.party, winnerName = name(w.seat === 'A' ? me : rival), loserName = name(w.seat === 'A' ? rival : me);
   if (w.reason === 'obiettivo') lines.push(`${winnerName} ha raggiunto l’obiettivo per primo, alla settimana ${w.week}${r.game === 'corsa' ? ': Governo formato e fiducia ottenuta' : ''}.`);
   else if (w.reason === 'punti') {
     lines.push(`Alla fine nessuno aveva raggiunto l’obiettivo: i due percorsi sono stati confrontati alla settimana ${c.referenceWeek}, la più avanzata giocata da entrambi.`);
     lines.push(c.deciding < 4 ? `Ha deciso ${DECIDING[c.deciding]}: ${num(c.deciding === 0 ? c.metrics[w.seat].value : c.deciding === 1 ? c.metrics[w.seat].share : c.deciding === 2 ? c.metrics[w.seat].seats : c.metrics[w.seat].rep, 1)} contro ${num(c.deciding === 0 ? c.metrics[w.seat === 'A' ? 'B' : 'A'].value : c.deciding === 1 ? c.metrics[w.seat === 'A' ? 'B' : 'A'].share : c.deciding === 2 ? c.metrics[w.seat === 'A' ? 'B' : 'A'].seats : c.metrics[w.seat === 'A' ? 'B' : 'A'].rep, 1)}.` : 'Parità assoluta su tutti i criteri: ha deciso il sorteggio deterministico dal seme della partita, che è pubblico e si può ricalcolare.');
     lines.push('Le settimane giocate non hanno pesato sul risultato.');
+  } else if (w.reason === 'accordo') {
+    lines.push(`${m.mode === 'ai' ? 'Hai chiuso tu la partita.' : 'Avete deciso insieme di fermarvi.'} Le due carriere sono state confrontate alla settimana ${c?.referenceWeek ?? w.week}, la più avanzata giocata da entrambi.`);
+    const at = c?.deciding ?? null, value = seat => num(c.metrics[seat]?.[LONG_KEYS[at]] ?? 0, at === 3 || at === 5 ? 1 : 0);
+    lines.push(at === null ? 'Il bilancio è identico su ogni voce: la partita finisce in pareggio.' : `Ha deciso: ${(rules?.v2?.endless?.criteria?.[at] ?? '').toLowerCase()}, ${value(w.seat)} contro ${value(w.seat === 'A' ? 'B' : 'A')}.`);
   } else if (w.reason === 'inattivita') lines.push(`${loserName} non ha giocato nessuna settimana entro la scadenza: vince ${winnerName}.`);
   else if (w.reason === 'forfait') lines.push(`${loserName} ha saltato due turni di seguito e perde per forfait.`);
   else if (w.reason === 'abbandono') lines.push(`${loserName} ha lasciato la partita.`);
@@ -77,30 +91,37 @@ function reasonLines(m, rules, won, me, rival) {
   void won; void rules;
   return lines;
 }
+// the balance of a career in a match without a length, and everything that happened in it
+const longRows = (sum, mt) => [['Settimane giocate', String(mt.played)], ['Legislature', String(sum?.term ?? 1)], ['Elezioni politiche vinte', String(sum?.tally?.nationals ?? 0)], ['Governi formati', String(sum?.tally?.governments ?? 0)], ['Settimane al Governo', String(sum?.tally?.weeksInGovernment ?? 0)], ['Regioni conquistate', String(sum?.tally?.regions ?? 0)]];
+const longStory = (sum, me) => {
+  if (!sum) return '';
+  const list = sum.archive ?? [], row = item => `<li><b>Settimana ${item.week}</b> <span>${esc(item.text)}</span></li>`;
+  return `<section class="sx-card mp-long-story"><header class="sx-card-head"><div><span class="section-kicker">LA STORIA</span><h3>${esc(me?.party ?? 'La tua carriera')}, dall’inizio alla fine</h3></div></header>${sum.elections?.length ? `<div class="sx-table-wrap"><table class="sx-table"><thead><tr><th scope="col">Elezioni politiche</th><th scope="col">Quota</th><th scope="col">Seggi</th><th scope="col">Esito</th></tr></thead><tbody>${sum.elections.map(item => `<tr><td data-label="Elezioni politiche">Settimana ${item.week}</td><td data-label="Quota">${num(item.share?.A ?? 0, 1)}%</td><td data-label="Seggi">${num(item.seats?.A ?? 0, 0)}</td><td data-label="Esito">${item.winner === 'A' ? 'Primo partito' : 'Non primo'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="mp-note">Vi siete fermati prima delle prime elezioni politiche.</p>'}<details class="mp-fold" data-mp-fold="long-story"><summary><strong>Tutti i fatti</strong><small>${list.length}</small></summary><ol class="mp-timeline mp-fold-body">${list.map(row).join('')}</ol></details></section>`;
+};
 // `side` draws one of the two (leader, party, figures), `actions` are the buttons of the end: both are the ones of every other final screen (mp-match.js)
 export function raceResult(m, rules, sideOf, actions) {
-  const r = m.result; const w = r.winner; const cancelled = w.reason === 'annullata';
-  const won = !cancelled && w.seat === 'A';
+  const r = m.result; const w = r.winner; const cancelled = w.reason === 'annullata', draw = !w.seat && !cancelled;
+  const won = !cancelled && w.seat === 'A', long = r.endless ?? null;
   const me = m.players.find(p => p.seat === 'A'), rival = m.players.find(p => p.seat === 'B');
-  const color = me?.color ?? '#2e6b3a', rivalColor = rival?.color ?? '#c4a66a';
+  const color = me?.color ?? '#2e6b3a', rivalColor = !rival?.color || rival.color === color ? '#c4a66a' : rival.color;
   const metric = seat => { const t = r.tracks[seat]; const last = t.history.at(-1); const ref = r.compare?.metrics?.[seat]; return { played: t.played, status: t.status, last, ref }; };
-  const side = (seat, p, you) => { const mt = metric(seat), shown = mt.ref ?? mt.last; return sideOf({ p, you, winner: !cancelled && w.seat === seat, rows: [['Settimane giocate', String(mt.played)], ['Quota nazionale', shown ? `${num(shown.share, 1)}%` : '—'], ['Seggi', shown ? String(shown.seats) : '—'], ['Traguardo', mt.status === 'reached' ? 'raggiunto' : shown ? num(shown.value, 1) : '—']] }); };
+  const side = (seat, p, you) => { const mt = metric(seat), shown = mt.ref ?? mt.last; return sideOf({ p, you, winner: !cancelled && w.seat === seat, rows: long ? longRows(long[seat], mt) : [['Settimane giocate', String(mt.played)], ['Quota nazionale', shown ? `${num(shown.share, 1)}%` : '—'], ['Seggi', shown ? String(shown.seats) : '—'], ['Traguardo', mt.status === 'reached' ? 'raggiunto' : shown ? num(shown.value, 1) : '—']] }); };
   const started = m.started ? Date.parse(m.started) : null, ended = m.finished ? Date.parse(m.finished) : null;
   const real = started && ended ? Math.max(1, Math.round((ended - started) / 3600000)) : null;
   const stats = [['Settimane giocate (tu)', String(r.tracks.A.played)], ['Settimane giocate (avversario)', String(r.tracks.B.played)], ['Tempo reale', real === null ? '—' : real === 1 ? '1 ora' : real < 48 ? `${real} ore` : `${Math.round(real / 24)} giorni`], ['Formato', formatOf(m.config, rules)?.label ?? '']];
   const reasons = reasonLines(m, rules, won, me, rival);
-  return `<section class="sx-card mp-final mp-race-result tone-${cancelled ? 'neutral' : won ? 'good' : 'bad'}" aria-live="polite"><span class="section-kicker">${cancelled ? 'PARTITA ANNULLATA' : won ? 'VITTORIA' : 'SCONFITTA'} · ${esc(gameOf(m.config, rules)?.label.toUpperCase() ?? '')}</span>
-  <h2>${cancelled ? 'Nessun vincitore' : `${esc(won ? me?.party : rival?.party)} vince la partita`}</h2>
+  return `<section class="sx-card mp-final mp-race-result tone-${cancelled || draw ? 'neutral' : won ? 'good' : 'bad'}" aria-live="polite"><span class="section-kicker">${cancelled ? 'PARTITA ANNULLATA' : draw ? 'PAREGGIO' : won ? 'VITTORIA' : 'SCONFITTA'} · ${esc(gameOf(m.config, rules)?.label.toUpperCase() ?? '')}</span>
+  <h2>${cancelled ? 'Nessun vincitore' : draw ? 'Due carriere alla pari' : `${esc(m.config.game === 'corsa' ? calledOf(won ? me : rival) : won ? me?.party : rival?.party)} vince la partita`}</h2>
   <ul class="mp-lines mp-reasons">${reasons.map(line => `<li>${esc(line)}</li>`).join('')}</ul>
   <div class="mp-final-sides">${side('A', me, true)}<span class="mp-duel-vs" aria-hidden="true">VS</span>${side('B', rival, false)}</div>${actions}</section>
   <div class="mp-cols"><section class="sx-card"><header class="sx-card-head"><div><span class="section-kicker">ANDAMENTO</span><h3>Come sono andati i due percorsi</h3></div></header>${evolution(r, color, rivalColor) || '<p class="mp-note">Troppe poche settimane giocate per disegnare l’andamento.</p>'}</section>
-  <section class="sx-card"><header class="sx-card-head"><div><span class="section-kicker">LA PARTITA IN BREVE</span><h3>Numeri e regole</h3></div></header>${facts(stats)}<details class="mp-fold" data-mp-fold="race-how-end"><summary><strong>Come si decide la partita</strong></summary><div class="mp-fold-body">${criteriaBlock(m.config)}</div></details>
-  <p class="mp-note">Risultato registrato dal server: non è più modificabile.${m.seed ? ` Seme della partita (ora pubblico): ${esc(m.seed)}.` : ''}</p></section></div>`;
+  <section class="sx-card"><header class="sx-card-head"><div><span class="section-kicker">LA PARTITA IN BREVE</span><h3>Numeri e regole</h3></div></header>${facts(stats)}<details class="mp-fold" data-mp-fold="race-how-end"><summary><strong>Come si decide la partita</strong></summary><div class="mp-fold-body">${criteriaBlock(m.config, rules)}</div></details>
+  <p class="mp-note">Risultato registrato dal server: non è più modificabile.${m.seed ? ` Seme della partita (ora pubblico): ${esc(m.seed)}.` : ''}</p></section></div>${long ? longStory(long.A, me) : ''}`;
 }
 
 // ---------- rankings and the competitive profile ----------
 const BADGE = { 'stagione-oro': 'Oro', 'stagione-argento': 'Argento', 'stagione-bronzo': 'Bronzo' };
-const REASON = { obiettivo: 'traguardo raggiunto', punti: 'confronto alla scadenza', inattivita: 'avversario inattivo', forfait: 'forfait', abbandono: 'abbandono', scadenza: 'scadenza' };
+const REASON = { obiettivo: 'traguardo raggiunto', punti: 'confronto alla scadenza', inattivita: 'avversario inattivo', forfait: 'forfait', abbandono: 'abbandono', accordo: 'chiusa di comune accordo', scadenza: 'scadenza' };
 // `face(name, size)`: the monogram of an account (the ranking carries no avatar). The first three on the podium, everybody in the table; the row of the player only when the server says his position.
 export function rankingPanels(st, rk, scope, rules, face) {
   const line = r => `${r.won} vinte · ${r.lost} perse${r.reliability != null ? ` · affidabilità ${r.reliability}%` : ''}`;

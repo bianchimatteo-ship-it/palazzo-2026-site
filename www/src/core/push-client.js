@@ -3,7 +3,7 @@
 //   · the token is the phone's address for a message: it goes to the Worker with the session of the account and is never shown, kept in a page, or written in a log.
 //   · a message that arrives while the game is open is shown once, inside the game (the system shows nothing then); a tap on a notification opens the page of the event, also from a closed app.
 //   · «dialogs inside the game» (toasts, weekly report, news popup) and «push on the phone» are two different things, and the settings say so.
-import { accountApiBase, currentAccount, isNativeApp, onAccountEnd } from '../data/repositories/account-sync.js?v=20261222-5';
+import { accountApiBase, currentAccount, isNativeApp, onAccountEnd } from '../data/repositories/account-sync.js?v=20261222-6';
 
 export const PUSH_CATEGORY_LIST = Object.freeze([
   { id: 'friend_request', label: 'Richieste di amicizia', hint: 'Qualcuno vuole aggiungerti agli amici.' },
@@ -34,12 +34,13 @@ export function deviceId() {
 }
 
 // ---- the page a notification leads to ----
-// «multiplayer», «multiplayer:friends», «multiplayer:match:<id>» (other values are ignored): the route waits in sessionStorage until the page that handles it is open and the player is signed in.
+// «multiplayer», «multiplayer:friends», «multiplayer:search», «multiplayer:match:<id>» (other values are ignored): the route waits in sessionStorage until the page that handles it is open and the player is signed in.
 export function parseRoute(route) {
   const text = String(route ?? '');
   const match = /^multiplayer:match:([a-z0-9]{12,32})$/.exec(text);
   if (match) return { page: 'multiplayer', view: 'match', match: match[1] };
   if (text === 'multiplayer:tournaments') return { page: 'multiplayer', view: 'tournaments' };
+  if (text === 'multiplayer:search') return { page: 'multiplayer', view: 'search' };
   if (text === 'multiplayer:friends') return { page: 'multiplayer', view: 'friends' };
   if (text === 'multiplayer') return { page: 'multiplayer', view: 'home' };
   if (text === 'impostazioni') return { page: 'impostazioni', view: null };

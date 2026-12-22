@@ -1,7 +1,7 @@
 // What the sheet of an object says for the player who is looking at it: owned or not, where it comes from, how long it lasts, what can be done now. Drawn from the profile and the Pass of the account (nothing is decided here).
-import { ITEM_BY_ID, isFree, slotOf } from '../data/cosmetics.js?v=20261222-5';
-import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem } from '../core/avatar.js?v=20261222-5';
-import { FREE, PREMIUM, rewardAt } from '../data/pass-season.js?v=20261222-5';
+import { ITEM_BY_ID, isFree, slotOf } from '../data/cosmetics.js?v=20261222-6';
+import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem } from '../core/avatar.js?v=20261222-6';
+import { FREE, PREMIUM, rewardAt } from '../data/pass-season.js?v=20261222-6';
 
 const levelOf = id => { for (const [track, list] of [['free', FREE], ['premium', PREMIUM]]) { const row = list.find(item => item.items?.includes(id)); if (row) return { track, level: row.level }; } return null; };
 const trackName = track => (track === 'free' ? 'percorso gratuito' : 'percorso Premium');

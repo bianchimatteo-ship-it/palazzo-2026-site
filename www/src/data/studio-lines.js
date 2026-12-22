@@ -111,8 +111,8 @@ export const LINES = Object.freeze({
       ['{}: «Nel suo programma c’è «{}»: chi lo paga, e con quali soldi?»', '{1}: “Your programme includes “{2}”: who pays for it, and with what money?”']
     ],
     event: [
-      ['{}: «Mentre si discute di {}, lei dov’era?»', '{1}: “While people discuss {2}, where were you?”'],
-      ['{}: «Su {} i cittadini aspettano risposte, non slogan.»', '{1}: “On {2} citizens wait for answers, not slogans.”']
+      ['{}: «Oggi tutti parlano di questo: “{}”. Lei dov’era?»', '{1}: “Everyone is talking about this today: “{2}”. Where were you?”'],
+      ['{}: «Davanti a “{}” i cittadini aspettano risposte, non slogan.»', '{1}: “Faced with “{2}”, citizens are waiting for answers, not slogans.”']
     ],
     any: [
       ['{}: «Parole ben scelte, ma i fatti dove sono?»', '{1}: «Well-chosen words, but where are the facts?»'],
@@ -163,7 +163,7 @@ export const LINES = Object.freeze({
   ]
 });
 
-import { TICKER } from './studio-ticker.js?v=20261222-5';
+import { TICKER } from './studio-ticker.js?v=20261222-6';
 export { TICKER };   // (the store builds the strip from the first screen: it loads only these few lines)
 
 

@@ -1,14 +1,14 @@
-import { jsonClone } from './json-clone.js?v=20261222-5';
-import { uniqueId } from './ids.js?v=20261222-5';
-import { identityOf } from './identity.js?v=20261222-5';
-import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261222-5';
-import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261222-5';
-import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261222-5';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261222-5';
-import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261222-5';
-import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261222-5';
-import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261222-5';
-import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261222-5';
+import { jsonClone } from './json-clone.js?v=20261222-6';
+import { uniqueId } from './ids.js?v=20261222-6';
+import { identityOf } from './identity.js?v=20261222-6';
+import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261222-6';
+import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261222-6';
+import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261222-6';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261222-6';
+import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261222-6';
+import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261222-6';
+import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261222-6';
+import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261222-6';
 export { houseEffect };
 
 // The political world: real parties whose poll figures, strategies, alliances and reactions are simulated.
@@ -1678,7 +1678,7 @@ export function advanceWorld(input, { date, week, stats = {}, deltas = {}, game 
   advanceChains(world, date, parliament, reactions, lines);
   if (draw(world) < 0.55) {
     const running = new Set((world.chains ?? []).map(chain => chain.root));
-    const pool = [...WORLD_EVENTS, ...WORLD_PARTY_EVENTS].filter(event => event.id !== world.lastEventId && !running.has(event.id));
+    const pool = [...WORLD_EVENTS, ...WORLD_PARTY_EVENTS].filter(event => event.id !== world.lastEventId && !running.has(event.id) && (!event.months || event.months.includes(Number(String(date).slice(5, 7)))));   // (a heat wave does not come in December)
     const total = pool.reduce((sum, event) => sum + event.weight, 0);
     let pick = draw(world) * total;
     const event = pool.find(item => (pick -= item.weight) < 0) ?? pool[0];
@@ -2651,7 +2651,8 @@ function applyAccordOutcome(world, { fromPartyId, toPartyId, outcome, weight = 1
   const other = player?.id === fromPartyId ? toPartyId : player?.id === toPartyId ? fromPartyId : null;
   const party = other ? world.parties.find(item => item.id === other) : null;
   if (party) party.playerRelation = round1(clamp(party.playerRelation + delta, -100, 100));
-  if (outcome !== 'rinviato' && text) logEvent(world, date, { kind: outcome === 'tradito' ? 'rottura' : 'alleanza', icon: outcome === 'tradito' ? 'unlink' : 'link', scope: 'nazionale', title: outcome === 'tradito' ? 'Impegno di governo tradito' : 'Impegno di governo mantenuto', body: text, tone: outcome === 'tradito' ? 'bad' : 'good' });
+  const ally = world.parties.find(item => item.id === toPartyId);
+  if (outcome !== 'rinviato' && text) logEvent(world, date, { kind: outcome === 'tradito' ? 'rottura' : 'alleanza', icon: outcome === 'tradito' ? 'unlink' : 'link', scope: 'nazionale', title: `${outcome === 'tradito' ? 'Impegno di governo tradito' : 'Impegno di governo mantenuto'}${ally ? ` con ${ally.label}` : ''}`, body: text, tone: outcome === 'tradito' ? 'bad' : 'good' });
 }
 // At the general election the terms the player's party obtained entering a coalition are read against what really happened: the veto (the target is not in the coalition), the leadership
 // (the party leads it), the programme (the area is on the agenda of the leader), the candidacies (more districts than its weight gives). quotas: { [partyId]: { base, boosted } } of the Camera.
