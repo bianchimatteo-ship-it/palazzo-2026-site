@@ -947,7 +947,7 @@ Fuori dalla suite è stato trovato e corretto un altro difetto (`check-program-u
 
 ## 6za. ZIP54 — Prompt master (22/12/2026): idempotenza, continuità, modalità, anteprime, dialoghi, pagine, Multiplayer, lingue — PASS / FAIL / BLOCKED / TIMEOUT / NON ESEGUITO
 
-Codice di versione `20261222-6`. Prove automatiche con motore vero, Worker locale su SQLite e Chrome a finestre simulate. **Nessuna di queste è una prova su un telefono reale**: dove serve un telefono, uno store o un servizio esterno, l'esito è NON ESEGUITO o BLOCKED.
+Codice di versione `20261222-7`. Prove automatiche con motore vero, Worker locale su SQLite e Chrome a finestre simulate. **Nessuna di queste è una prova su un telefono reale**: dove serve un telefono, uno store o un servizio esterno, l'esito è NON ESEGUITO o BLOCKED.
 
 ### 1. Problemi trovati e cause
 
