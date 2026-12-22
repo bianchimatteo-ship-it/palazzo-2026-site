@@ -220,7 +220,7 @@ function accountView(account = {}) {
     <section class="acct-section" data-acct="sync"><h3 class="acct-h">${glyph('globe', 16)} Salvataggi online</h3>
       <dl class="ac-facts">${fact('Servizio', reach[0], reach[1])}${fact('Ultima sincronizzazione', lastSync ? esc(when(lastSync)) : 'Mai')}${fact('Carriere online', account.cloudAt || list.length ? String(list.length) : '—')}${size ? fact('Spazio usato', size >= 1e6 ? `${(size / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(size / 1e3))} kB`) : ''}${fact('In attesa', String(waiting), waiting ? 'wait' : '')}${failed ? fact('Con errori', String(failed), 'bad') : ''}${conflicts ? fact('Da decidere', String(ops.filter(op => op.status === 'conflict').length || 1), 'bad') : ''}</dl>
       ${account.sync ? `<p class="ac-label">Partita in corso</p>${syncStatusLine(account.sync)}` : ''}${conflicts}${conflicts ? '' : isolationCard(account.sync)}
-      <div class="setting-actions"><button class="primary-button" data-account-action="sync" ${account.busy || !account.sync ? 'disabled' : ''}>${account.busy === 'sync' ? 'Sincronizzazione…' : failed || waiting ? 'Riprova la sincronizzazione' : 'Salva ora online'}</button><button class="secondary-button" data-account-action="refresh">Aggiorna</button><button class="secondary-button" data-menu="carica">Apri «Carica partita»</button></div></section>
+      <div class="setting-actions"><button class="primary-button" data-account-action="sync" ${account.busy || !account.sync ? 'disabled' : ''}>${account.busy === 'sync' ? 'Sincronizzazione…' : failed || waiting ? 'Riprova la sincronizzazione' : 'Salva ora online'}</button><button class="secondary-button" data-account-action="refresh">Aggiorna</button><button class="secondary-button" data-menu="carica">Apri «Carica partita»</button></div>${account.sync ? '' : '<p class="ac-why">Nessuna partita aperta: apri una carriera per salvarla online.</p>'}</section>
     <details class="acct-section sv-more" data-acct="saves" data-remember="account-manage" ${account.history ? 'open' : ''}><summary>${glyph('book', 16)} Recupero e gestione delle copie online <span class="load-count">${list.length}</span></summary>${manage ? `<ul class="ac-manage">${manage}</ul>` : '<p class="quiet-copy">Nessuna carriera online su questo account. Una carriera creata dopo l’accesso ci va da sola; una già presente qui si porta online con «Salva ora online».</p>'}</details>
     <section class="acct-section ac-explain" data-acct="explain"><div><h3 class="acct-h">Se esci</h3><p>Le carriere restano online e su questo dispositivo, ma qui compaiono di nuovo solo dopo l’accesso con questo account.</p></div><div><h3 class="acct-h">Senza rete</h3><p>Continui a giocare: ogni salvataggio resta qui e va online da solo quando torna la connessione.</p></div></section>
     <section class="acct-section" data-acct="email"><h3 class="acct-h">${glyph('users', 16)} Email e recupero della password</h3>${emailSection(account)}</section>
@@ -297,12 +297,14 @@ export function settingsView(settings, { error = '', account = null, adsPrivacy 
 // Everything the main menu opens (saves, Hall of Fame, account, guide, settings, the first-run steps) is a dialog over the homepage, never a panel added under it. It closes with the
 // close button, «Annulla», Escape or a click on the backdrop (app.js); nothing behind it can be reached while it is open.
 const POPUP_TITLES = { carica: 'Carica partita', hall: 'Hall of Fame', multiplayer: 'Multiplayer', loghi: 'Loghi dei partiti', account: 'Account e salvataggi online', guida: 'Come giocare', impostazioni: 'Impostazioni', benvenuto: 'Benvenuto', tour: 'Primo avvio' };
+// the title of these pages is already written in the page: above it, only where one is
+const POPUP_KICKERS = { carica: 'LE TUE CARRIERE', account: 'IL TUO ACCOUNT' };
 function menuPopup(view, content) {
   const title = POPUP_TITLES[view] ?? 'POLITICANDO 2026';
   return `<div class="modal-backdrop report-backdrop menu-popup-backdrop" data-menu-close data-menu-popup="${esc(view)}"><section class="report-modal menu-popup" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-    <header class="menu-popup-head"><span class="section-kicker">${esc(title.toUpperCase())}</span><button type="button" class="icon-button menu-popup-x" data-menu-close aria-label="Chiudi: ${esc(title)}">×</button></header>
+    <header class="menu-popup-head"><span class="section-kicker">${esc(POPUP_KICKERS[view] ?? title.toUpperCase())}</span><button type="button" class="icon-button menu-popup-x" data-menu-close aria-label="Chiudi: ${esc(title)}">×</button></header>
     <div class="menu-popup-body" tabindex="-1">${content}</div>
-    <footer class="menu-popup-foot"><button type="button" class="secondary-button" data-menu-close>Annulla</button></footer>
+    <footer class="menu-popup-foot"><button type="button" class="secondary-button" data-menu-close>Chiudi</button></footer>
   </section></div>`;
 }
 
