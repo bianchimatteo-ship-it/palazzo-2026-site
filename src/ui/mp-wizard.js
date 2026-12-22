@@ -11,7 +11,7 @@ import { avatarFullSvg } from './stage-art.js?v=20261222-5';
 import { partyLogoDataUrl } from './party-logo.js?v=20261222-5';
 import { esc } from './sections-kit.js?v=20261222-5';
 import { playerFace } from './mp-shell.js?v=20261222-5';
-import { criteriaBlock, facts, goalOf, hoursLabel, longestOf, secondsLabel, termsOf } from './multiplayer-v2.js?v=20261222-5';
+import { criteriaBlock, facts, goalOf, hoursLabel, isEndless, longestOf, secondsLabel, termsOf } from './multiplayer-v2.js?v=20261222-5';
 
 // the limits of the server (duel-engine normalizePlayer): the form never lets one write what would be cut
 const LIMITS = { name: 40, abbreviation: 6, description: 160 };
@@ -27,7 +27,7 @@ export function makeDraft({ opponent = null, game = null, friend = null } = {}) 
   const { firstName, lastName, partyMode, partyId, partyName, partyAbbreviation, partyDescription, partyColor, partyOrientation, partyProgram, partyLogoMode, partyLogoShape, partyLogoSymbol, partyLogoSecondaryColor, partyPosition, policyPositions } = makeCareerDraft('');
   return {
     firstName, lastName, gender: 'donna', avatar: randomAvatar(Math.random, { gender: 'donna' }), partyMode: 'existing', partyId: '', partyName, partyAbbreviation, partyDescription, partyColor, partyOrientation, partyProgram: [...partyProgram], partyLogoMode, partyLogoShape, partyLogoSymbol, partyLogoSecondaryColor, partyPosition, policyPositions: { ...policyPositions }, partyListLimit: 12, errors: [], step: 0,
-    profile: 'organizzatore', staff: ['portavoce', 'tesoriere'], game: game ?? 'partito', format: 'async', weeks: 12, asyncHours: 72, liveSeconds: 90, turnHours: 24, timeout: 'forfeit', aiLevel: 'medio', waitSeconds: 45,
+    profile: 'organizzatore', staff: ['portavoce', 'tesoriere'], game: game ?? 'partito', format: 'async', weeks: 12, asyncHours: 72, liveSeconds: 90, turnHours: 24, timeout: 'forfeit', aiLevel: 'medio', waitSeconds: 45, searchDays: 7,
     opponent: opponent ?? 'queue', friend, ask: { opponent: !opponent, game: !game && !['tournament', 'tjoin', 'join'].includes(opponent) }
   };
 }
@@ -45,11 +45,12 @@ export function stepsOf(d, preview = null) {
   return out;
 }
 const stepIndex = (d, preview) => Math.max(0, Math.min(d.step ?? 0, stepsOf(d, preview).length - 1));
-// keeps the choices possible together (the race needs 12 or 20 weeks, the training and the tournaments are asynchronous, the tournaments are Partito contro partito)
+// keeps the choices possible together (the race needs 12 or 20 weeks or no last week, the training and the tournaments are asynchronous, the tournaments are Partito contro partito)
 function settle(d) {
   if (d.opponent === 'tournament') d.game = 'partito';
   if (ownPace(d)) d.format = 'async';
-  if (d.game === 'corsa' && ![12, 20].includes(d.weeks)) d.weeks = 12;
+  if (d.game === 'corsa' && ![12, 20, 0].includes(d.weeks)) d.weeks = 12;
+  if (d.weeks === 0 && d.opponent === 'tournament') d.weeks = 12;   // a tournament needs matches that end; a live session has its own length and ignores this one
 }
 
 // ---------- the pieces ----------
@@ -58,29 +59,32 @@ const section = (kicker, title, body, step = null) => `<section class="summary-s
 
 function opponentStep(d, ctx) {
   const { rules, friends } = ctx;
-  const people = [{ id: 'queue', label: 'Ricerca rapida', tag: 'Conta per la classifica', detail: 'Ti abbiniamo a chi cerca una partita con le tue stesse regole.' }, { id: 'friend', label: 'Un amico', tag: 'Amichevole', detail: 'Scegli dalla tua lista: riceve l’invito e risponde quando vuole.' }, { id: 'human', label: 'Partita privata', tag: 'Con un codice', detail: 'Ricevi un codice da dare a chi vuoi: vale 48 ore e si usa una volta.' }, { id: 'open', label: 'Partita aperta', tag: 'Conta per la classifica', detail: 'Compare fra le partite aperte: entra il primo che accetta le regole.' }];
+  const people = [{ id: 'queue', label: 'Ricerca rapida', tag: 'Conta per la classifica', detail: 'Ti abbiniamo a chi cerca una partita con le tue stesse regole, anche mentre il gioco è chiuso.' }, { id: 'friend', label: 'Un amico', tag: 'Amichevole', detail: 'Scegli dalla tua lista: riceve l’invito e risponde quando vuole.' }, { id: 'human', label: 'Partita privata', tag: 'Con un codice', detail: 'Ricevi un codice da dare a chi vuoi: vale 48 ore e si usa una volta.' }, { id: 'open', label: 'Partita aperta', tag: 'Conta per la classifica', detail: 'Compare fra le partite aperte: entra il primo che accetta le regole.' }];
   const list = friends?.friends ?? [];
   const pick = d.opponent === 'friend' ? wizardBlock('AMICI', 'Chi vuoi sfidare', list.length ? `<div class="mpw-friends" role="radiogroup" aria-label="Amici">${list.map(item => `<label class="mpw-friend${d.friend === item.username ? ' selected' : ''}"><input type="radio" name="mp_friend" value="${esc(item.username)}"${d.friend === item.username ? ' checked' : ''}${item.challengePending ? ' disabled' : ''} />${playerFace(item.username, 40, { still: true })}<span><strong>${esc(item.username)}</strong>${item.challengePending ? '<small>sfida già in attesa</small>' : ''}</span></label>`).join('')}</div>` : '<p class="wizard-hint">Non hai ancora amici in lista: aggiungine uno dalla sezione Amici, oppure crea una partita privata con un codice.</p>') : '';
-  const wait = d.opponent === 'queue' ? `<label class="mpw-field">Dopo quanto proporti l’allenamento con l’AI<select name="mp_waitSeconds">${(rules.social?.queueWaits ?? [15, 45, 90, 180]).map(v => `<option value="${v}"${d.waitSeconds === v ? ' selected' : ''}>${v} secondi</option>`).join('')}</select><small>Decidi sempre tu: l’AI non prende mai il posto di un giocatore da sola.</small></label>` : '';
+  const wait = d.opponent === 'queue' ? `<label class="mpw-field">Per quanto tempo cercare<select name="mp_searchDays">${(rules.social?.searchDays ?? [1, 3, 7, 14]).map(v => `<option value="${v}"${d.searchDays === v ? ' selected' : ''}>${v === 1 ? '1 giorno' : `${v} giorni`}</option>`).join('')}</select><small>Puoi chiudere il gioco: la ricerca resta sul server fino ad allora, e la annulli quando vuoi. Le partite in diretta si cercano solo a pagina aperta.</small></label><label class="mpw-field">Dopo quanto proporti l’allenamento con l’AI<select name="mp_waitSeconds">${(rules.social?.queueWaits ?? [15, 45, 90, 180]).map(v => `<option value="${v}"${d.waitSeconds === v ? ' selected' : ''}>${v} secondi</option>`).join('')}</select><small>Decidi sempre tu: l’AI non prende mai il posto di un giocatore da sola.</small></label>` : '';
   const level = d.opponent === 'ai' ? wizardBlock('LIVELLO', 'Quanto è forte l’AI', option('aiLevel', rules.aiLevels, d.aiLevel, 'Livello dell’AI') + '<p class="wizard-hint">I livelli cambiano la qualità delle decisioni, mai le risorse: l’AI ha gli stessi mezzi tuoi.</p>') : '';
   return wizardBlock('CONTRO UN GIOCATORE', 'Come trovi l’avversario', option('opponent', people, d.opponent, 'Come trovi l’avversario') + wait) + pick
     + wizardBlock('DA SOLO', 'Per prendere la mano', option('opponent', [{ id: 'ai', label: 'Allenamento con l’AI', tag: 'Non conta per la classifica', detail: 'Si comincia subito e si gioca ai tuoi tempi.' }], d.opponent, 'Allenamento')) + level;
 }
 const goalBox = (game, rules, objective = null) => { const goal = goalOf({ game, objective }, rules); return goal ? `<div class="mpw-goal" data-mp-objective="${esc(goal.id)}"><span>IL TRAGUARDO</span><strong>${esc(goal.label)}</strong><p>${esc(goal.detail)}</p></div>` : ''; };
-const howWon = game => `<details class="wizard-more" data-mp-fold="wz-how"><summary><span>Come si decide chi vince</span><small>i criteri, nell’ordine</small></summary><div class="wizard-more-body">${criteriaBlock({ game })}</div></details>`;
+const howWon = (config, rules) => `<details class="wizard-more" data-mp-fold="wz-how"><summary><span>Come si decide chi vince</span><small>i criteri, nell’ordine</small></summary><div class="wizard-more-body">${criteriaBlock(config, rules)}</div></details>`;
+// what a match without a last week is, in the words of the rules of the server
+const endlessBox = rules => { const e = rules.v2.endless ?? {}; return `<div class="mpw-goal" data-mp-endless><span>SENZA SETTIMANA FINALE</span><strong>Finisce solo quando lo decidete insieme</strong><p>Elezioni politiche ogni ${e.term} settimane, comunali e regionali in mezzo, un congresso ogni ${e.congressEvery}, governi che possono cadere. Le settimane sono illimitate, il tempo reale no: ogni settimana ha la sua scadenza. Non conta per la classifica.</p></div>`; };
 function rulesStep(d, ctx) {
   const { rules, preview } = ctx, v2 = rules.v2;
   if (d.opponent === 'join') {
     if (!preview) return '<p class="wizard-hint">Le regole le ha scelte chi ti ha invitato.</p>';
     const c = preview.config, host = preview.host ?? {};
-    return hostCard(host, preview) + section('REGOLE', 'Le ha scelte chi ti ha invitato', facts(termsOf(c, rules)) + '<small>Prima di cominciare le confermate entrambi. Dopo la conferma non cambiano più.</small>') + goalBox(c.game, rules, c.objective) + howWon(c.game);
+    return hostCard(host, preview) + section('REGOLE', 'Le ha scelte chi ti ha invitato', facts(termsOf(c, rules)) + '<small>Prima di cominciare le confermate entrambi. Dopo la conferma non cambiano più.</small>') + (isEndless(c) ? endlessBox(rules) : goalBox(c.game, rules, c.objective)) + howWon(c, rules);
   }
-  const live = d.format === 'live' && !ownPace(d), corsa = d.game === 'corsa';
+  const live = d.format === 'live' && !ownPace(d), corsa = d.game === 'corsa', endless = !live && d.weeks === 0;
+  const lengths = [...(corsa ? v2.corsaDurations : rules.durations).map(id => ({ id, label: `${id} settimane`, detail: { 6: 'Rapida', 12: 'Equilibrata', 20: 'Lunga' }[id] ?? '' })), ...(v2.endless && d.opponent !== 'tournament' ? [{ id: v2.endless.weeks, label: 'Illimitata', detail: 'Nessuna settimana finale' }] : [])];
   const mode = d.ask.game ? wizardBlock('MODALITÀ', 'Che partita vuoi giocare', option('game', v2.games.map(item => ({ id: item.id, label: item.label, detail: item.detail })), d.game, 'Modalità') + goalBox(d.game, rules)) : wizardBlock('MODALITÀ', v2.games.find(item => item.id === d.game)?.label ?? '', goalBox(d.game, rules));
   const format = ownPace(d) ? `<p class="wizard-hint">${d.opponent === 'ai' ? 'L’allenamento si gioca ai tuoi tempi: l’AI avanza di una settimana ogni volta che ne chiudi una.' : 'Ogni partita del tabellone si gioca ai tempi dei giocatori, con il tempo massimo scelto per ogni settimana.'}</p>` : option('format', v2.formats.map(item => ({ id: item.id, label: item.label, detail: item.detail })), d.format, 'Formato');
-  const length = live ? `<p class="wizard-hint">Una sessione in diretta dura ${v2.liveWeeks[d.game]} settimane di gioco. Se uno dei due non dà segni di presenza per ${v2.livePresenceSeconds} secondi, il turno si chiude da solo; nel turno dopo ha tutto il tempo dell’orologio per rientrare.</p>` : option('weeks', (corsa ? v2.corsaDurations : rules.durations).map(id => ({ id, label: `${id} settimane`, detail: { 6: 'Rapida', 12: 'Equilibrata', 20: 'Lunga' }[id] ?? '' })), d.weeks, 'Durata');
-  const clock = live ? option('liveSeconds', v2.liveSeconds.map(id => ({ id, label: secondsLabel(id) })), d.liveSeconds, 'Tempo massimo per turno') + `<p class="wizard-hint">Durata reale massima: ${longestOf({ format: 'live', game: d.game, liveSeconds: d.liveSeconds }, rules)}.</p>` : option('asyncHours', v2.asyncHours.map(id => ({ id, label: hoursLabel(id) })), d.asyncHours, 'Tempo massimo per turno') + `<p class="wizard-hint">È tempo reale e riparte a ogni settimana che chiudi: non aspetti mai l’altro. Se scade, la settimana si chiude da sola; due volte di fila e la partita è persa per forfait.</p><p class="wizard-hint"><b>Durata reale massima: ${longestOf({ format: 'async', weeks: d.weeks, asyncHours: d.asyncHours }, rules)}.</b> Di solito finisce molto prima. Una proroga di 24 ore a testa, da concordare.</p>`;
-  return mode + (d.opponent === 'tournament' && ctx.tournamentFields ? wizardBlock('TORNEO', 'Nome e partecipanti', ctx.tournamentFields) : '') + wizardBlock('FORMATO', 'Quando si gioca', format) + wizardBlock('DURATA', 'Quante settimane di gioco', length) + wizardBlock('TEMPO REALE', 'Quanto tempo al massimo per ogni settimana', clock) + howWon(d.game);
+  const length = live ? `<p class="wizard-hint">Una sessione in diretta dura ${v2.liveWeeks[d.game]} settimane di gioco. Se uno dei due non dà segni di presenza per ${v2.livePresenceSeconds} secondi, il turno si chiude da solo; nel turno dopo ha tutto il tempo dell’orologio per rientrare.</p>` : option('weeks', lengths, d.weeks, 'Durata') + (endless ? endlessBox(rules) : '');
+  const clock = live ? option('liveSeconds', v2.liveSeconds.map(id => ({ id, label: secondsLabel(id) })), d.liveSeconds, 'Tempo massimo per turno') + `<p class="wizard-hint">Durata reale massima: ${longestOf({ format: 'live', game: d.game, liveSeconds: d.liveSeconds }, rules)}.</p>` : option('asyncHours', v2.asyncHours.map(id => ({ id, label: hoursLabel(id) })), d.asyncHours, 'Tempo massimo per turno') + `<p class="wizard-hint">È tempo reale e riparte a ogni settimana che chiudi: non aspetti mai l’altro. Se scade, la settimana si chiude da sola; due volte di fila e la partita è persa per forfait.</p>${endless ? '<p class="wizard-hint"><b>La scadenza vale anche qui:</b> una proroga di 24 ore a testa per ogni legislatura, da concordare.</p>' : `<p class="wizard-hint"><b>Durata reale massima: ${longestOf({ format: 'async', weeks: d.weeks, asyncHours: d.asyncHours }, rules)}.</b> Di solito finisce molto prima. Una proroga di 24 ore a testa, da concordare.</p>`}`;
+  return mode + (d.opponent === 'tournament' && ctx.tournamentFields ? wizardBlock('TORNEO', 'Nome e partecipanti', ctx.tournamentFields) : '') + wizardBlock('FORMATO', 'Quando si gioca', format) + wizardBlock('DURATA', 'Quante settimane di gioco', length) + wizardBlock('TEMPO REALE', 'Quanto tempo al massimo per ogni settimana', clock) + howWon({ game: d.game, format: d.format, weeks: d.weeks }, rules);
 }
 // who invites: his leader and his party, as the server shows them
 function hostCard(host, preview) {
@@ -118,11 +122,11 @@ function partySummary(d, ctx) {
 function summaryStep(d, ctx) {
   const { rules, preview } = ctx, steps = stepsOf(d, preview), at = id => { const i = steps.findIndex(item => item[3] === id); return i < 0 ? null : i; };
   const party = partySummary(d, ctx), guest = inheritsParty(d, preview);
-  const config = d.opponent === 'join' ? preview?.config : { ...configOf(d), ranked: d.opponent === 'queue' || d.opponent === 'open' };
+  const config = d.opponent === 'join' ? preview?.config : { ...configOf(d), ranked: (d.opponent === 'queue' || d.opponent === 'open') && !isEndless(configOf(d)) };
   const rival = { ai: `Computer, livello ${rules.aiLevels.find(item => item.id === d.aiLevel)?.label.toLowerCase() ?? ''}`, queue: 'Lo troviamo noi fra chi cerca le stesse regole', human: 'Chi riceve il tuo codice', open: 'Il primo che accetta', friend: d.friend ?? 'Un amico', join: preview?.host?.name ?? 'Chi ti ha invitato', tournament: 'Gli iscritti al torneo', tjoin: 'Gli iscritti al torneo' }[d.opponent];
   const hero = `<section class="mpw-card" style="--party:${esc(party.color ?? '#c4a66a')}"><div class="mpw-card-figure" data-mpw-figure>${avatarFullSvg(avatarForGender(d.avatar, d.gender), { size: 240, label: 'Il tuo politico' })}</div><div class="mpw-card-copy"><span class="section-kicker">IL TUO POLITICO</span><strong>${esc([d.firstName, d.lastName].map(x => x.trim()).filter(Boolean).join(' ') || 'Nome da inserire')}</strong><p class="mpw-card-party">${party.logo ? `<img src="${esc(party.logo)}" alt="" />` : `<b class="mpw-mark">${esc(party.abbr ?? '?')}</b>`}<span><b>${esc(party.name)}</b><small>${esc(party.note)}</small></span></p>${party.description ? `<p class="mpw-card-line">${esc(party.description)}</p>` : ''}<div class="mpw-card-edit"><button type="button" class="secondary-button" data-mp-step="${at('leader')}">Modifica il politico</button>${at('party') === null ? '' : `<button type="button" class="secondary-button" data-mp-step="${at('party')}">Modifica il partito</button>`}</div></div></section>`;
   const program = guest ? '' : section('PROGRAMMA', d.partyProgram.map(id => rules.themes[id]).filter(Boolean).join(', ') || 'Priorità da scegliere', facts([...POSITIONS.map(([key, label]) => [label, `${d.policyPositions[key]} su 5`]), ['Profilo del leader', rules.profiles.find(item => item.id === d.profile)?.label], ['Collaboratori', d.staff.map(id => rules.staff.find(item => item.id === id)?.label).filter(Boolean).join(', ') || 'nessuno']]), at('party'));
-  const terms = config ? section('LA PARTITA', goalOf(config, rules)?.label ?? '', facts([['Avversario', rival], ...termsOf(config, rules)]), d.opponent === 'join' ? null : at('rules')) : section('LA PARTITA', 'Le regole del torneo', '<small>Le ha scelte chi ha creato il torneo: le trovi nella sua scheda.</small>');
+  const terms = config ? section('LA PARTITA', isEndless(config) ? 'Senza settimana finale' : goalOf(config, rules)?.label ?? '', facts([['Avversario', rival], ...termsOf(config, rules)]), d.opponent === 'join' ? null : at('rules')) : section('LA PARTITA', 'Le regole del torneo', '<small>Le ha scelte chi ha creato il torneo: le trovi nella sua scheda.</small>');
   return `<div class="summary-sheet mpw-summary">${hero}${terms}${program}<div class="summary-disclaimer">${d.opponent === 'ai' ? 'La partita comincia subito e si salva sul server, separata dalle tue carriere.' : 'La partita comincia quando entrambi confermate le regole. Si salva sul server, separata dalle tue carriere.'}</div></div>`;
 }
 
@@ -203,7 +207,7 @@ function sync(d, root) {
   for (const field of fields) {
     if (field.name === 'partyProgram' || field.name === 'mp_staff' || field.type === 'file' || (field.type === 'radio' && !field.checked)) continue;
     if (field.name.startsWith('policy_')) d.policyPositions[field.name.slice(7)] = Number(field.value);
-    else if (field.name.startsWith('mp_')) { const key = field.name.slice(3); d[key] = ['weeks', 'asyncHours', 'liveSeconds', 'waitSeconds'].includes(key) ? Number(field.value) : field.value; }
+    else if (field.name.startsWith('mp_')) { const key = field.name.slice(3); d[key] = ['weeks', 'asyncHours', 'liveSeconds', 'waitSeconds', 'searchDays'].includes(key) ? Number(field.value) : field.value; }
     else if (field.name in d || /^party(Query|Filter|Kind|Status)$/.test(field.name)) d[field.name] = field.value;
   }
   d.avatar = avatarForGender(d.avatar, d.gender);

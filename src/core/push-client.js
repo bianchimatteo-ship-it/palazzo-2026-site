@@ -34,12 +34,13 @@ export function deviceId() {
 }
 
 // ---- the page a notification leads to ----
-// «multiplayer», «multiplayer:friends», «multiplayer:match:<id>» (other values are ignored): the route waits in sessionStorage until the page that handles it is open and the player is signed in.
+// «multiplayer», «multiplayer:friends», «multiplayer:search», «multiplayer:match:<id>» (other values are ignored): the route waits in sessionStorage until the page that handles it is open and the player is signed in.
 export function parseRoute(route) {
   const text = String(route ?? '');
   const match = /^multiplayer:match:([a-z0-9]{12,32})$/.exec(text);
   if (match) return { page: 'multiplayer', view: 'match', match: match[1] };
   if (text === 'multiplayer:tournaments') return { page: 'multiplayer', view: 'tournaments' };
+  if (text === 'multiplayer:search') return { page: 'multiplayer', view: 'search' };
   if (text === 'multiplayer:friends') return { page: 'multiplayer', view: 'friends' };
   if (text === 'multiplayer') return { page: 'multiplayer', view: 'home' };
   if (text === 'impostazioni') return { page: 'impostazioni', view: null };

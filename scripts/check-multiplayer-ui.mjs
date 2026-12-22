@@ -40,7 +40,7 @@ try {
     ok(await evaluate(`(() => { const e = document.querySelector('politicando-multiplayer'); return !e.closest('.menu-popup, .report-modal, .menu-popup-body') && !!e.querySelector('.app-shell .sidebar') && !!e.querySelector('.topbar') && !!e.querySelector('.page-wrap') && getComputedStyle(e.querySelector('.app-shell')).position !== 'fixed'; })()`), 'Multiplayer usa la cornice della carriera: barra laterale, testata e pagina, senza finestre sovrapposte');
     ok(await evaluate(`document.querySelectorAll('.app-shell .sidebar').length === 1`), 'una sola barra laterale alla volta');
     ok(await evaluate(`document.querySelectorAll('.mp-hub .mp-game').length === 2 && document.querySelectorAll('.mp-hub button').length === 2`), 'hub: due sole modalità in primo piano');
-    ok(await evaluate(`(() => { const c = id => getComputedStyle(document.querySelector('.mp-game.is-' + id)).getPropertyValue('--mpg').trim().toLowerCase(); return c('partito') === '#5a8fd0' && c('corsa') === '#c8423b'; })()`), 'hub: ogni modalità ha il suo colore');
+    ok(await evaluate(`(() => { const c = id => getComputedStyle(document.querySelector('.mp-game.is-' + id)).getPropertyValue('--mpg').trim().toLowerCase(); return c('partito') === '#c8423b' && c('corsa') === '#c8423b'; })()`), 'hub: i due pulsanti hanno il fondo rosso del disegno originale');
     ok(await evaluate(`['home','friends','invites','tournaments','stats','settings'].every(v => document.querySelector('.sidebar [data-mp-view="' + v + '"]'))`), 'navigazione: Gioca, Amici, Inviti e codici, Tornei, Classifiche e storico, Privacy');
     ok(await evaluate(`Boolean(document.querySelector('.mp-shell [data-menu="multiplayer"]'))`), 'dalla cornice si torna al menu principale');
     await measure('hub');

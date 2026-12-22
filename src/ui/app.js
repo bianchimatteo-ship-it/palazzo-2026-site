@@ -77,6 +77,7 @@ import { MODE_PRODUCTS, canStartMode, modeOfScenario, setModeRights } from '../d
 import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261222-5';
 import { createBillingService } from '../data/repositories/billing-service.js?v=20261222-5';
 import { createNotices } from './notices.js?v=20261222-5';
+import { createMpNews } from './mp-notice.js?v=20261222-5';
 import { playUiMotion, settleRedraw } from './motion-kit.js?v=20261222-5';
 let enteredPage = null;
 import { FINANCE_TEXT, modeGuideOf, pageAvailability, partySectionLabel, peoplePageText, peopleMode } from '../core/mode-matrix.js?v=20261222-5';
@@ -752,7 +753,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const menuContext = () => {
     const collections = realDatabase.manifest?.collections ?? {};
     return {
-      hallIdentity, loading: dataLoading(), logos: logoCatalogView(),
+      mpNews: mpNews.current, hallIdentity, loading: dataLoading(), logos: logoCatalogView(),
       ...(store.hasCareer() && store.getState().regime && !store.getState().regime.ended ? { guideForm: stateFormOf(store.getState()), modeGuide: modeGuideOf(stateFormOf(store.getState()), regimeRoleOf(store.getState().career)) } : {}),
       hasCareer: store.hasCareer(), meta: store.currentMeta(), slotCloud: cloudStateOf, cloudSaves: menu.view === 'carica' ? cloudRows() : [], identity: store.hasCareer() ? careerIdentity(store.getState()) : null, identityOf: metaIdentity, hall: store.hallOfFame(id => !careerBlocked(id)), slots: store.listSlots().filter(slot => !careerBlocked(slot.careerId)).map(slot => menu.view === 'carica' ? { ...slot, info: store.slotInfo(slot.id) } : slot), versions: menu.view === 'carica' ? store.localVersions().filter(item => !careerBlocked(item.careerId)) : [], protectedCount: store.listSlots().filter(slot => careerBlocked(slot.careerId)).length + (menu.view === 'carica' ? store.localVersions().filter(item => careerBlocked(item.careerId)).length : 0), saving: store.saveStatus(), lastSaved: store.getLastSaved(), unsaved: store.hasUnsavedChanges(), settings, error: menu.error, account, gate: gateOf(),
       stats: [[realDatabase.manifest?.politiciansInOffice ?? collections.politicians ?? 0, 'parlamentari in carica'], [collections.laws ?? 0, 'atti della XIX legislatura'], [collections.twoPerThousand ?? 0, 'partiti reali nel 2×1000'], [collections.parliamentaryGroups ?? 0, 'gruppi parlamentari']]
@@ -878,6 +879,9 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (!missing.length) return '';
     return `<div class="data-alert" role="alert">${glyph('alert', 16)}<span>Alcuni dati reali non sono disponibili: <strong>${esc(missing.map(item => dataLabel(item.name)).join(', '))}</strong>. Il gioco funziona con il resto; le parti che ne dipendono restano vuote.</span>${retryData ? `<button type="button" class="secondary-button" data-action="retry-data" ${retryingData ? 'disabled' : ''}>${retryingData ? 'Nuovo tentativo…' : 'Riprova'}</button>` : ''}</div>`;
   };
+  // What waits in the Multiplayer, said on the opening screen and on the Home (ui/mp-notice.js): the counters are asked only when somebody is signed in, at most every few minutes.
+  const mpNews = createMpNews({ call: async path => { const { mpCall } = await import('../core/mp-client.js?v=20261222-5'); return mpCall('GET', path); }, signedIn: () => (accountApiBase() && currentAccount()?.username) || '', changed: () => render(store.getState(), store.getLastSaved()) });
+  const askMpNews = () => (globalThis.requestIdleCallback ?? (fn => setTimeout(fn, 1200)))(() => mpNews.refresh());
   // What the tutorial's practice needs to know that the interface does not keep (the explicit save): a memory of this session only, cleared at every step; nothing of it is saved.
   const tutorialProof = {};
   // A block of another page that a link pointed to (data-nav + data-scroll): reached once that page is drawn.
@@ -999,6 +1003,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // A career or a night that is not on screen leaves nothing of the motion of the election night behind (memory of rows, bars, counters, frames).
     if (!state.night && nightMotionLoaded) nightMotionLoaded.resetNightMotion();
     if (menu.open && !wizard) {
+      if (menu.view === 'home') askMpNews();
       root.innerHTML = `<div class="app-shell menu-shell">${saveAlert()}${dataNotice()}${renderMainMenu(menu, menuContext())}${renderConfirmDialog(pendingConfirm)}${toastHtml(state)}</div>`;
       if (pendingConfirm) root.querySelector?.('[data-confirm="cancel"]')?.focus?.();
     else root.querySelector?.('[data-reward-notice-dismiss]')?.focus?.({ preventScroll: true });
@@ -1057,7 +1062,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         <main class="main-area">
           ${topBand(state, party, store.hasCareer())}
           <header class="topbar"><div class="topbar-title"><span class="topbar-brands"><img class="topbar-brand" src="icons/logo-politicando-240.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="96px" width="96" height="96" alt="POLITICANDO 2026" decoding="async" />${store.hasCareer() && state.game ? topbarParty(identity) : ''}</span><strong>${current.title}</strong><span>${current.intro}</span></div><div class="top-actions"><div class="top-tools"><button class="icon-button menu-button" data-action="menu" aria-label="Torna alla schermata iniziale (menu principale)" title="Schermata iniziale: Nuova partita, Continua, Carica partita">${icon('home', 17)}</button><button class="icon-button" aria-label="Salva carriera" title="Salva carriera" data-action="save">${icon('save', 17)}</button><button type="button" class="shop-chip" data-action="shop" aria-label="Apri il negozio" title="Negozio">${icon('bag', 17)}<span>Negozio</span></button></div><div class="top-time"><button type="button" class="date-chip" data-action="date-picker" aria-haspopup="dialog" title="Scegli un giorno e avanza fino a quella data" aria-label="Scegli un giorno e avanza fino a quella data" ${state.game.status === 'ended' ? 'disabled' : ''}>${icon('calendar', 16)}<span>${fullDate(state.clock.currentDate)}</span></button><span class="week-chip">Settimana ${state.game.week.index} · ${state.game.week.ap}/${state.game.week.maxAp} giorni</span><button class="advance-button" data-action="advance" ${state.game.status === 'ended' ? 'disabled' : ''}>${state.campaign?.status === 'active' ? 'Avanza campagna' : 'Chiudi settimana'} ${icon('arrow', 17)}</button></div></div></header>
-          ${wizard ? '' : saveAlert()}${wizard ? '' : dataNotice()}<div class="page-wrap">${wizard ? '' : (state.ui.activePage === 'panoramica' ? renderHeadquarters(state, { identity, partyName: identity.kind === 'partito' ? identity.name : null, partyLogo: identity.logo, newsFilter: views.newsFilter, newsCategory: views.newsCategory, newsOutlet: views.newsOutlet, filters: views.filters, notices: notices.history(noticeScope()), expanded: views.homeExpand ?? {} }) : subpage(state, current, player, party, eventList, catalog, { adsPrivacy: () => adMob.consent().privacyOptions === true, logoFor, identity, homePlace: () => store.homePlace(), nationalOverview: () => store.nationalOverview(), leavePreview: () => (store.getState().game?.party ? store.leavePartyPreview() : null), programView: () => store.programView(), challengeView: () => store.challengeView(), initiativeContext: area => store.initiativeContext(area), allyKinds: () => store.allyActivityKinds(), allyActivities: () => store.allyActivities(), allyOdds: (kind, partner) => { try { return store.allyActivityOdds(kind, partner); } catch { return null; } }, funds: state.game?.resources?.funds ?? 0, capital: state.game?.resources?.politicalCapital ?? 0, referendumTargets: () => store.referendumTargets(), referendumCheck: draft => store.referendumCheck(draft), constitutionalReforms: () => store.constitutionalReforms(), ministryView: () => { try { return store.ministryView(); } catch { return null; } }, requestActions: id => { try { return store.requestActions(id); } catch { return []; } }, presidencyView: () => store.presidencyView(), regimeView: () => store.regimeView(), civicView: () => store.civicView(),
+          ${wizard ? '' : saveAlert()}${wizard ? '' : dataNotice()}${wizard || state.ui.activePage !== 'panoramica' ? '' : mpNews.strip()}<div class="page-wrap">${wizard ? '' : (state.ui.activePage === 'panoramica' ? renderHeadquarters(state, { identity, partyName: identity.kind === 'partito' ? identity.name : null, partyLogo: identity.logo, newsFilter: views.newsFilter, newsCategory: views.newsCategory, newsOutlet: views.newsOutlet, filters: views.filters, notices: notices.history(noticeScope()), expanded: views.homeExpand ?? {} }) : subpage(state, current, player, party, eventList, catalog, { adsPrivacy: () => adMob.consent().privacyOptions === true, logoFor, identity, homePlace: () => store.homePlace(), nationalOverview: () => store.nationalOverview(), leavePreview: () => (store.getState().game?.party ? store.leavePartyPreview() : null), programView: () => store.programView(), challengeView: () => store.challengeView(), initiativeContext: area => store.initiativeContext(area), allyKinds: () => store.allyActivityKinds(), allyActivities: () => store.allyActivities(), allyOdds: (kind, partner) => { try { return store.allyActivityOdds(kind, partner); } catch { return null; } }, funds: state.game?.resources?.funds ?? 0, capital: state.game?.resources?.politicalCapital ?? 0, referendumTargets: () => store.referendumTargets(), referendumCheck: draft => store.referendumCheck(draft), constitutionalReforms: () => store.constitutionalReforms(), ministryView: () => { try { return store.ministryView(); } catch { return null; } }, requestActions: id => { try { return store.requestActions(id); } catch { return []; } }, presidencyView: () => store.presidencyView(), regimeView: () => store.regimeView(), civicView: () => store.civicView(),
           notices: () => notices.history(noticeScope()), peopleView: () => store.peopleView(), regimeOrgsView: () => store.regimeOrgsView(), countryScenes: () => store.countryScenes(), figuresView: () => store.figuresView(), appointmentsView: () => store.appointmentsView(), partyLists: () => store.partyLists(), lawCycleView: () => store.lawCycleView(), personalView: () => store.personalView(), labScenarios: () => labScenarioList, labCommands: () => store.labDescribe(), labUndo: () => store.labUndoDepth(), electoralGeography: () => store.electoralGeography?.() ?? null, campaignPicks: campaignChoices(state), parties:realParties(), selectable:selectableParties(), findParty, realLeader, admin, adminContext, territory, realLaws, archive, views, tabFor, settings, lastSaved, account, rewards: () => withAdBlock(store, rewardsApi?.snapshot() ?? null), allianceOdds: id => { try { return store.allianceOdds(id); } catch { return null; } }, inviteOdds: id => { try { return store.inviteOdds(id); } catch { return null; } }, programAnalysis: (id, other) => { try { return store.programAnalysis(id, other); } catch { return null; } }, allianceTalkOptions: electionId => { try { return store.allianceTalkOptions(electionId); } catch { return null; } }, previewTerm: (proposal, electionId) => { try { return store.previewAllianceTerm(proposal, electionId); } catch { return null; } }, allianceNegotiations: () => { try { return store.allianceNegotiations(); } catch { return []; } }, allianceRequests: () => { try { return store.allianceRequests(); } catch { return null; } }, coalitionElections: () => { try { return store.coalitionElections(); } catch { return []; } }, coalitionCandidates: id => { try { return store.coalitionCandidates(id); } catch { return []; } }, refusedUntil: id => { try { return store.refusedUntil(id); } catch { return null; } }, inviteBlock: id => { try { return store.inviteBlock(id); } catch { return null; } },
     inviteImpact: id => { try { return store.inviteImpact(id); } catch { return null; } }, allianceBlock: id => { try { return store.allianceBlock(id); } catch { return null; } }, allianceWindow: () => store.allianceWindow(), raceOptions: id => { try { return store.raceCandidates(id, racePeople()); } catch { return null; } } }))}</div>${wizard ? '' : `<footer class="app-foot">${supportContact('app-support')}</footer>`}
         </main>
@@ -1105,6 +1110,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (!wizard && !menu.open) import('./page-outline.js?v=20261222-5').then(module => module.addPageOutline(root)).catch(() => {});
     fadeScrollableTabs(root);
     // Impostazioni shows the state of the push notifications: it is read again when the section appears (at most every 15 seconds), never while a request is running.
+    if (!wizard && state.ui.activePage === 'panoramica') askMpNews();
     if (pushApi && !pushUi.busy && Date.now() - pushUi.at > 15000 && root.querySelector?.('[data-settings-group="Notifiche push"]')) refreshPush();
     { const overlay = root.querySelector?.('[data-protest-overlay]'); const id = overlay?.querySelector?.('[data-protest-card]')?.dataset?.protestCard ?? null; if (id && id !== protestFocus) { protestFocus = id; overlay.querySelector('.protest-act:not(:disabled), .protest-later')?.focus?.({ preventScroll: true }); } else if (!id) protestFocus = null; }
     // When a notice ends only the notice goes: drawing the page again would rebuild its selects under the player.
@@ -1785,6 +1791,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // Home on phones: a folded list opens (or closes) and stays as the player left it.
     const expand = event.target.closest('[data-home-expand]')?.dataset.homeExpand;
     if (expand) { views.homeExpand = { ...(views.homeExpand ?? {}), [expand]: !views.homeExpand?.[expand] }; saveViews(); render(store.getState(), store.getLastSaved()); return; }
+    const mpRow = event.target.closest('[data-mp-news-open], [data-mp-news-close]');
+    if (mpRow) { if (mpRow.dataset.mpNewsOpen) openMpNews(mpRow.dataset.mpNewsOpen); else { mpNews.dismiss(); render(store.getState(), store.getLastSaved()); } return; }
     if (event.target.closest('[data-toast-close]')) { notices.close(); settleToast(); return; }
     if (event.target.closest('[data-news-read-all]')) { store.markNewsRead(null); render(store.getState(), store.getLastSaved()); return; }
     if (event.target.closest('[data-notices-clear]')) { notices.clear(noticeScope()); render(store.getState(), store.getLastSaved()); return; }
@@ -4122,6 +4130,16 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     try { const state = await pushApi.pushState(); Object.assign(pushUi, state, { list: pushApi.PUSH_CATEGORY_LIST, loaded: true }); } catch { pushUi.loaded = true; }
     if (redraw) render(store.getState(), store.getLastSaved());
   };
+  const showMultiplayer = async inCareer => {
+    await import('./multiplayer-page.js?v=20261222-5');
+    if (inCareer) { menu.open = false; menu.view = 'home'; setHash('multiplayer'); await ensurePageData('multiplayer'); store.getState().ui.activePage = 'multiplayer'; }
+    else { menu.open = true; menu.view = 'multiplayer'; }
+  };
+  // The same way in for the notice of the Home: it does not need the phone, nor the permission of its notifications.
+  const openMpNews = async route => {
+    const { setPendingRoute } = await import('../core/push-client.js?v=20261222-5');
+    setPendingRoute(route); mpNews.forget(); await showMultiplayer(!menu.open); render(store.getState(), store.getLastSaved());
+  };
   const openPushRoute = async route => {
     const target = pushApi?.parseRoute?.(route);
     if (!target) return;
@@ -4129,11 +4147,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (!currentAccount()) { menu.open = true; menu.view = 'account'; account.error = 'Accedi per aprire la notifica: poi ti porto alla partita.'; menu.reveal = true; render(store.getState(), store.getLastSaved()); return; }
     if (target.page === 'impostazioni') pushApi.takePendingRoute();
     const inCareer = Boolean(store.getState().game) && !gateOf();
-    if (target.page === 'multiplayer') {
-      await import('./multiplayer-page.js?v=20261222-5');
-      if (inCareer) { menu.open = false; menu.view = 'home'; setHash('multiplayer'); await ensurePageData('multiplayer'); store.getState().ui.activePage = 'multiplayer'; }
-      else { menu.open = true; menu.view = 'multiplayer'; }
-    } else if (target.page === 'impostazioni') { if (inCareer) { menu.open = false; setHash('impostazioni'); await ensurePageData('impostazioni'); } else { menu.open = true; menu.view = 'impostazioni'; } }
+    if (target.page === 'multiplayer') await showMultiplayer(inCareer);
+    else if (target.page === 'impostazioni') { if (inCareer) { menu.open = false; setHash('impostazioni'); await ensurePageData('impostazioni'); } else { menu.open = true; menu.view = 'impostazioni'; } }
     render(store.getState(), store.getLastSaved());
   };
   const runPushAction = async action => {

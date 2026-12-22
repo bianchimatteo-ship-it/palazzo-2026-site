@@ -87,8 +87,9 @@ function newCareerCard(loading = false) {
 }
 
 // Multiplayer is a destination of its own, beside «Nuova partita» and «Continua»: a card on the opening screen; when it is opened the page draws its own frame (ui/mp-shell.js).
-function multiplayerCard() {
-  return `<button type="button" class="menu-multiplayer" data-menu="multiplayer"><span class="menu-mp-icon">${glyph('users', 24)}</span><span class="menu-mp-body"><span class="menu-mp-kicker">MODALITÀ COMPETITIVA</span><strong>Multiplayer</strong><small>Partito contro partito, oppure la corsa a Palazzo Chigi: stesse regole, un solo vincitore.</small></span><span class="menu-new-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
+// `news`: the one thing of the mode that waits for the player (ui/mp-notice.js), in the place of the description.
+function multiplayerCard(news = null) {
+  return `<button type="button" class="menu-multiplayer" data-menu="multiplayer"><span class="menu-mp-icon">${glyph('users', 24)}</span><span class="menu-mp-body"><span class="menu-mp-kicker">MODALITÀ COMPETITIVA</span><strong>Multiplayer</strong><small${news ? ` class="menu-mp-news tone-${news.tone}" role="status"` : ''}>${news ? `<b>${esc(news.title)}.</b> ${esc(news.text)}` : 'Partito contro partito, oppure la corsa a Palazzo Chigi: stesse regole, un solo vincitore.'}</small></span><span class="menu-new-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
 }
 // The shop, under «Nuova partita» and «Continua»: compact and quieter than both (no price, no offer: only what the shop holds). It opens the shop at its first section.
 function shopCard() {
@@ -344,7 +345,7 @@ export function renderMainMenu(menu, context) {
       <p class="menu-tagline">Una carriera nella politica italiana</p>
       ${newCareerCard(context.loading)}
       ${!hasCareer && context.protectedCount && !context.account?.user ? `<button class="menu-item menu-protected" type="button" data-menu="account" data-protected-home>${glyph('shield', 18)}<span><strong>Le tue carriere sono al sicuro</strong><small>Accedi con il tuo account per ritrovarle. Nulla è stato eliminato.</small></span></button>` : ''}${hasCareer ? continueCard(meta, lastSaved, unsaved, identity, context.gate) : ''}${hasCareer && !context.gate && context.account?.sync ? syncStatusLine(context.account.sync) : ''}
-      ${multiplayerCard()}
+      ${multiplayerCard(context.mpNews)}
       ${shopCard()}
       ${MENU_GROUPS.map(group).join('')}
       ${supportContact('menu-support')}

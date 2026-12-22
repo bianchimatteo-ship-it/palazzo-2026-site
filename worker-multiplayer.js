@@ -311,7 +311,7 @@ async function activeCount(db, userId) {
   const row = await db.prepare("SELECT COUNT(*) AS n FROM mp_players JOIN mp_matches ON mp_matches.id = mp_players.match_id WHERE mp_players.user_id = ? AND mp_matches.status IN ('lobby','ready','running')").bind(userId).first();
   return row?.n ?? 0;
 }
-const matchSummary = (match, seats, userId, players = sharedParty(parse(match.config), seats)) => ({ id: match.id, mode: match.mode, status: match.status, week: match.week, config: parse(match.config), seat: seatOf(players, userId), players: players.map(item => publicPlayer(item)), deadline: match.deadline_at, created: match.created_at, finished: match.finished_at, winner: match.winner_seat, visibility: match.visibility });
+const matchSummary = (match, seats, userId, players = sharedParty(parse(match.config), seats)) => ({ id: match.id, mode: match.mode, status: match.status, week: match.week, config: parse(match.config), seat: seatOf(players, userId), players: players.map(item => publicPlayer(item)), deadline: match.deadline_at, created: match.created_at, finished: match.finished_at, winner: match.winner_seat, reason: parse(match.result)?.winner?.reason ?? null, visibility: match.visibility });
 
 
 // ---------- friends and direct challenges ----------

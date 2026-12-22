@@ -346,11 +346,21 @@ export function activityTargets(world, seat, activity) {
   if (activity.target === 'theme') return Object.entries(THEMES).map(([id, label]) => ({ id, label, value: r1(expertiseOf(party, id)) }));
   return null;
 }
+// Who leads the Government now (null: nobody has the confidence of the assembly).
+export const governingSeat = world => world.govt?.phase === 'formato' ? world.govt.formed?.seat ?? null : null;
 // Why an activity cannot be done this week (null: it can). The conditions are those of the career, read from what a match really has.
 export function activityBlock(world, seat, activity) {
   const party = world.parties[seat];
   if (activity.needs === 'staff' && !Object.keys(party.staff ?? {}).length) return 'Serve almeno un incarico coperto nel partito.';
   if ((activity.needs === 'election' || activity.needs === 'lists') && (!world.electionWeek || (world.election && !world.endless))) return 'Serve un’elezione in calendario: si è già votato.';
+  if (['seats', 'opposition', 'government'].includes(activity.needs)) {
+    const mine = world.election?.seats?.[seat] ?? 0, lead = governingSeat(world);
+    if (activity.needs === 'government') { if (lead !== seat) return 'Serve la guida del Governo.'; }
+    else if (!world.election) return 'Serve un gruppo in Parlamento: arriva con le elezioni politiche.';
+    else if (!mine) return 'Alle ultime elezioni politiche non hai ottenuto seggi.';
+    else if (activity.needs === 'opposition' && lead === null) return 'Serve un Governo in carica guidato da altri.';
+    else if (activity.needs === 'opposition' && lead === seat) return 'Guidi tu il Governo: le domande le ricevi.';
+  }
   if (activity.needs === 'lists' && world.electionWeek - world.week >= LISTS_WEEKS) return `Le liste si aprono ${LISTS_WEEKS} settimane prima del voto.`;
   if (activity.needs === 'controversy') {
     const history = world.poll.history, last = history.at(-1)?.shares?.[seat] ?? 0, before = history.at(-2)?.shares?.[seat] ?? last;
@@ -362,7 +372,7 @@ export function activityBlock(world, seat, activity) {
 const respFor = (event, id) => event?.responses?.find(item => item.id === id) ?? null;
 const costOfResponse = (world, response) => ({ ap: response.cost?.ap ?? 0, funds: 0, treasury: Math.round((response.cost?.treasury ?? 0) * scaleOf(world)), capital: response.cost?.capital ?? 0 });
 
-const emptyDecisions = () => ({ activities: [], respond: null, focus: null, slate: {}, appoint: null, contrast: null, court: [], reform: false, govt: null, fee: null });
+const emptyDecisions = () => ({ activities: [], respond: null, focus: null, slate: {}, appoint: null, contrast: null, court: [], reform: false, govt: null, fee: null, program: null });
 export function normalizeDecisions(raw = {}) {
   const out = emptyDecisions();
   out.activities = (Array.isArray(raw.activities) ? raw.activities : []).slice(0, 12).map(item => ({ id: String(item?.id ?? item).slice(0, 40), ...(item?.target ? { target: String(item.target).slice(0, 40) } : {}) }));
@@ -374,6 +384,7 @@ export function normalizeDecisions(raw = {}) {
   out.court = [...new Set((Array.isArray(raw.court) ? raw.court : []).map(item => String(item).slice(0, 20)))].slice(0, 2);
   out.reform = raw.reform === true;
   if (raw.govt && typeof raw.govt === 'object' && (raw.govt.program === true || raw.govt.nominate === true)) out.govt = { program: raw.govt.program === true, nominate: raw.govt.nominate === true };
+  if (Array.isArray(raw.program)) out.program = [...new Set(raw.program.map(item => String(item).slice(0, 20)))].slice(0, 6);
   out.fee = Number.isFinite(Number(raw.fee)) && raw.fee !== null && raw.fee !== '' ? Math.round(Number(raw.fee)) : null;
   return out;
 }
@@ -436,6 +447,11 @@ export function validateDecisions(world, seat, input) {
       if (d.govt.nominate) { total.ap += GOVT_LIMITS.nominate.ap; total.capital += GOVT_LIMITS.nominate.capital; }
     }
   }
+  if (d.program) {
+    if (!programOpen(world, party)) errors.push('Il programma del partito si rinnova una volta per legislatura.');
+    else if (d.program.some(id => !THEMES[id]) || d.program.length < 3 || d.program.length > 4) errors.push('Il programma ha da tre a quattro priorità.');
+    else { total.ap += PROGRAM_COST.ap; total.capital += PROGRAM_COST.capital; }
+  }
   if (d.fee !== null && (d.fee < 10 || d.fee > 100)) errors.push('La quota di iscrizione deve stare tra 10 e 100 €.');
   if (total.ap > WEEKLY_AP) errors.push(`Servono ${total.ap} punti azione: ne hai ${WEEKLY_AP}.`);
   if (total.funds > party.res.funds) errors.push(`Servono ${total.funds} € di fondi personali: ne hai ${Math.floor(party.res.funds)}.`);
@@ -444,6 +460,9 @@ export function validateDecisions(world, seat, input) {
   return { ok: errors.length === 0, errors, decisions: d, cost: total };
 }
 
+// In a match without a length the programme of the party is written again once in each legislature after the first: confirming it holds the party together, changing it costs credibility.
+export const PROGRAM_COST = Object.freeze({ ap: 1, capital: 2 });
+export const programOpen = (world, party) => Boolean(world.endless) && world.endless.term > (party.programTerm ?? 1);
 // A prudent plan that costs almost nothing: what runs when a turn is not confirmed in time and no draft exists (declared before the match: «turno automatico»).
 export function prudentDecisions(world, seat) {
   const party = world.parties[seat];
@@ -495,12 +514,13 @@ function applyActivity(world, party, activity, rand, lines, target = null) {
     const network = Object.values(e.relations ?? {}).reduce((sum, value) => sum + Math.abs(value), 0);
     if (network) party.network = clamp(party.network + network * 0.25);
   }
-  if (activity.target === 'group') meetGroup(world, party, target, e.contacts?.target ?? 0);
+  if (activity.target === 'group') meetGroup(world, party, target, e.contacts?.target ?? e.groups?.target ?? 0);
+  applyOffice(world, party, e);
   if (activity.target === 'theme') (party.expertise ??= {})[target] = r2(Math.min(EXPERTISE_MAX, expertiseOf(party, target) + Object.values(e.sector ?? {}).reduce((sum, value) => sum + value, 0)));
   if (activity.later) (party.pending ??= []).push({ id: activity.id, since: world.week, due: activity.needs === 'lists' ? Math.min(world.week + activity.later.weeks, world.electionWeek) : world.week + activity.later.weeks });
   if (activity.needs === 'controversy') party.setback = undefined;
   if (activity.risk && rand() < activity.risk.chance) {
-    applyRisk(party, activity.risk.effects ?? {}, scale); if ((activity.risk.effects?.stats?.reputation ?? 0) < 0) party.setback = world.week;   // a blow to the name is a controversy one can answer the week after
+    applyOffice(world, party, activity.risk.effects ?? {}); applyRisk(party, activity.risk.effects ?? {}, scale); if ((activity.risk.effects?.stats?.reputation ?? 0) < 0) party.setback = world.week;   // a blow to the name is a controversy one can answer the week after
     if (activity.target === 'group') meetGroup(world, party, target, activity.risk.effects?.contacts?.target ?? 0);
     lines.push(`Imprevisto con «${activity.label}»: ${activity.risk.label}.`);
   }
@@ -510,6 +530,15 @@ function meetGroup(world, party, id, points) {
   const group = world.ai.find(item => item.id === id); if (!group || !points) return;
   party.closeness[id] = r2(Math.max(0, (party.closeness[id] ?? 0) + points / 14 * (1.2 - Math.min(1, Math.abs(group.lean - party.lean)) * 0.6)));
 }
+// The effects of the career that speak of a group in Parliament and of a majority, with what a match has: the cohesion of the party, and the closeness of the groups that hold (or could hold) a Government up. A question to
+// the Government of the others does not lower a number of the career that a match lacks: it loosens the groups that support it.
+function applyOffice(world, party, e) {
+  if (e.group?.support) party.org.cohesion = clamp(party.org.cohesion + e.group.support * 0.5);
+  const lead = governingSeat(world), hold = e.government?.stability ?? 0, mine = (e.groups?.coalition ?? 0) + (lead === party.seat || hold > 0 ? hold : 0);
+  const move = (to, points) => { for (const id of blocOf(world, to.seat, 'government').supporters) to.closeness[id] = r2(Math.max(0, (to.closeness[id] ?? 0) + points / 14)); };
+  if (mine) move(party, mine);
+  if (hold < 0 && lead !== null && lead !== party.seat && world.parties[lead]) move(world.parties[lead], hold);
+}
 // What an activity left behind comes to an end weeks later, once, with the dice of that activity (the same for the same match and the same choices).
 function settlePending(world, seat, week, lines) {
   const party = world.parties[seat]; if (!party.pending?.length) return;
@@ -517,7 +546,7 @@ function settlePending(world, seat, week, lines) {
     const later = CATALOG[item.id]?.later; if (!later) continue;
     const roll = rngFor(world.seed, 'later', seat, item.id, item.since)(); let sum = 0;
     const outcome = later.outcomes ? later.outcomes.find(entry => (sum += entry.chance) > roll) ?? later.outcomes.at(-1) : roll < later.chance ? later : null;
-    if (outcome) { applyRisk(party, outcome.effects ?? {}, scaleOf(world)); lines.push(`Sviluppo di «${CATALOG[item.id].label}»: ${outcome.label}.`); }
+    if (outcome) { applyOffice(world, party, outcome.effects ?? {}); applyRisk(party, outcome.effects ?? {}, scaleOf(world)); lines.push(`Sviluppo di «${CATALOG[item.id].label}»: ${outcome.label}.`); }
   }
   party.pending = party.pending.filter(entry => entry.due > week);
 }
@@ -590,6 +619,12 @@ export function resolveWeek(input, plans) {
       party.staff[plan.appoint.role] = world.endless ? { ...candidate, since: week } : candidate;
       lines.push(`Nomina: ${candidate.name} come ${STAFF[plan.appoint.role].label.toLowerCase()} (competenza ${Math.round(candidate.quality * 100)}%).`);
       report.public.push({ kind: 'nomina', seat, text: `${party.name} nomina ${candidate.name} come ${STAFF[plan.appoint.role].label.toLowerCase()}.` });
+    }
+    if (plan.program) {
+      const added = plan.program.filter(id => !party.priorities.includes(id)); party.res.capital -= PROGRAM_COST.capital; party.programTerm = world.endless.term; party.priorities = [...plan.program];
+      if (added.length) party.stats.reputation = clamp(party.stats.reputation - 0.5 * added.length); else { party.stats.reputation = clamp(party.stats.reputation + 0.6); party.org.cohesion = clamp(party.org.cohesion + 2); }
+      const names = plan.program.map(id => THEMES[id].toLowerCase()).join(', '); lines.push(added.length ? `Programma del partito cambiato: ${names}. Le nuove priorità costano credibilità.` : `Programma del partito confermato: ${names}.`);
+      report.public.push({ kind: 'programma', seat, text: `${party.name} ${added.length ? 'cambia il programma' : 'conferma il programma'}: ${names}.` });
     }
     if (plan.fee !== null && plan.fee !== party.org.fee) {
       const delta = plan.fee - party.org.fee;
@@ -1047,7 +1082,9 @@ export function optionsFor(world, seat) {
   const scale = scaleOf(world);
   const event = eventOf(world, world.week);
   return {
-    activities: DUEL_CATALOG.map(item => ({ id: item.id, label: item.label, detail: item.detail, category: item.category, cost: activityCost(world, item), effects: item.effects, risk: item.risk, weekly: item.weekly, minStats: item.minStats ?? null, blocked: activityBlock(world, seat, item), target: item.target ?? null, targetLabel: item.target ? TARGET_LABELS[item.target] : null, targets: activityTargets(world, seat, item), later: item.later ? { weeks: item.later.weeks, hint: item.later.hint } : null, scale, ...(world.endless ? { tired: Math.round(100 * (1 - tiredness(party, item.id))) } : {}) })),
+    ...(world.endless ? { program: { open: programOpen(world, party), cost: PROGRAM_COST } } : {}),
+    // (the work of an elected group is offered where a match goes on after a national vote; the Government's own only to a party that has seats)
+    activities: DUEL_CATALOG.filter(item => !['seats', 'opposition', 'government'].includes(item.needs) || ((world.endless || world.config.game === 'corsa' || world.election) && (item.needs === 'seats' || world.election?.seats?.[seat]))).map(item => ({ id: item.id, label: item.label, detail: item.detail, category: item.category, cost: activityCost(world, item), effects: item.effects, risk: item.risk, weekly: item.weekly, minStats: item.minStats ?? null, blocked: activityBlock(world, seat, item), target: item.target ?? null, targetLabel: item.target ? TARGET_LABELS[item.target] : null, targets: activityTargets(world, seat, item), later: item.later ? { weeks: item.later.weeks, hint: item.later.hint } : null, scale, ...(world.endless ? { tired: Math.round(100 * (1 - tiredness(party, item.id))) } : {}) })),
     event: event ? { id: event.id, label: event.label, detail: event.detail, theme: event.theme, territories: event.territories, responses: event.responses.map(item => ({ id: item.id, label: item.label, cost: costOfResponse(world, item), stats: item.stats })) } : null,
     slate: Object.fromEntries(world.territories.map(t => [t.id, candidatePool(world, seat, t.id)])),
     staff: Object.fromEntries(Object.keys(STAFF).map(role => [role, staffCandidates(world, seat, role)])),

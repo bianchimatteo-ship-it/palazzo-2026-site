@@ -31,12 +31,15 @@ const flash = (text, ms = 2600) => { S.notice = text; clearTimeout(noteTimer); n
 async function loadRules() { if (!S.rules) S.rules = (await mpCall('GET', '/rules')).rules; return S.rules; }
 // The lists of the hub, loaded TOGETHER. `/friends` already carries the counters, so `/hub` is asked only when `/friends` fails (one request less on every refresh). Each part has its own state: a failing
 // part does not hide the others. A late answer of a former account / view is thrown away (S.epoch changes at every account change).
+const readSearch = q => { S.searchNews = q.notices ?? []; S.queue = q.state === 'searching' ? q : null; };
 async function refreshLists() {
   const epoch = S.epoch;
   const [m, o, f] = await Promise.all([mpCall('GET', '/matches'), mpCall('GET', '/open').catch(() => ({ matches: [] })), mpCall('GET', '/friends').catch(() => null)]);
   const h = f?.counters ? null : await mpCall('GET', '/hub').catch(() => null);
   if (epoch !== S.epoch) return;
   S.matches = m.matches; S.open = o.matches; S.friends = f; S.hub = f?.counters ?? h?.counters ?? null; S.listAt = Date.now();
+  // the search kept by the server: read only when the counters say that there is one, or something to tell about the last one
+  if (S.hub?.mySearch || S.hub?.searchFound || S.hub?.searchClosed) { try { const q = await mpCall('GET', '/queue'); if (epoch === S.epoch) readSearch(q); } catch { /* the next refresh asks again */ } } else { S.searchNews = []; if (S.view !== 'queue') S.queue = null; }
 }
 const loadQuick = async id => { try { S.quick = (await mpCall('GET', `/matches/${id}/quick`)).messages; } catch { S.quick = []; } };
 async function openMatch(id, { quiet = false } = {}) {
@@ -46,7 +49,7 @@ async function openMatch(id, { quiet = false } = {}) {
   return data.match;
 }
 function adopt(match, quiet = false) {
-  const sig = x => x ? `${x.id}|${x.revision}|${x.status}|${x.week}|${x.turn?.opponentConfirmed}|${x.turn?.confirmed}|${x.extension?.status}|${x.game?.negotiations?.length}|${x.game?.negotiations?.map(n => n.status).join('')}|${x.players?.length}|${x.players?.map(p => p.startConfirmed).join('')}` : '';
+  const sig = x => x ? `${x.id}|${x.revision}|${x.status}|${x.week}|${x.turn?.opponentConfirmed}|${x.turn?.confirmed}|${x.extension?.status}|${x.conclude?.status}${x.conclude?.seat ?? ''}|${x.game?.negotiations?.length}|${x.game?.negotiations?.map(n => n.status).join('')}|${x.players?.length}|${x.players?.map(p => p.startConfirmed).join('')}` : '';
   const changed = sig(S.match) !== sig(match);
   const weekChanged = !S.match || S.match.id !== match.id || S.match.week !== match.week;
   S.match = match;
@@ -142,6 +145,11 @@ async function editPhotoAvatar(d, remove = false) {
 const waitStore = () => JSON.parse(localStorage.getItem('politicando.mp.wait') || '{}');
 const keepWait = (id, seconds) => localStorage.setItem('politicando.mp.wait', JSON.stringify({ ...waitStore(), [id]: seconds }));
 const enter = async (id, notice = '') => { await openMatch(id); S.view = 'match'; S.tab = 'turno'; S.draft = null; if (notice) S.notice = notice; await refreshLists().catch(() => {}); };
+// the match found by the server: opening it is also having read the notice about it
+const enterFound = async id => { S.queue = null; S.searchNews = []; mpCall('POST', '/queue/seen', { id }).catch(() => {}); await enter(id, 'Avversario trovato: controlla le regole e conferma.'); };
+// whether this phone will really be told (the website never is): only what the system and the account say, nothing is asked here
+async function askPush() { try { const push = await import('../core/push-client.js?v=20261222-5'); if (!push.pushSupported()) { S.pushOn = null; return; } const state = await push.pushState(); S.pushOn = Boolean(state.permission === 'granted' && state.enabled && state.thisDevice); if (S.view === 'queue') draw(); } catch { S.pushOn = null; } }
+async function openSearch() { const q = await mpCall('GET', '/queue'); if (q.state === 'matched') return enterFound(q.id); readSearch(q); S.view = S.queue ? 'queue' : 'home'; if (S.queue) askPush(); else await refreshLists(); }
 async function createMatch() {
   const d = S.draft, player = wizard.playerOf(d, { preview: S.joinPreview, rules: S.rules });
   if (d.opponent === 'join') {
@@ -156,9 +164,9 @@ async function createMatch() {
   const config = wizard.configOf(d);
   if (d.opponent === 'tournament') { const r = await mpCall('POST', '/tournaments', { size: S.tform.size, ...(S.tform.name.trim() ? { name: S.tform.name.trim() } : {}), config, player }); S.tournament = r.tournament; S.tournamentCode = r.code; S.view = 'tournament'; S.draft = null; return; }
   if (d.opponent === 'queue') {
-    const r = await mpCall('POST', '/queue', { config, player }); S.queueKeep = false; S.waitSeconds = d.waitSeconds;
+    const r = await mpCall('POST', '/queue', { config, player, prefs: { days: d.searchDays, wait: d.waitSeconds } }); S.queueKeep = false; askPush(); S.waitSeconds = d.waitSeconds;
     if (r.state === 'matched') return enter(r.id);
-    S.queue = r; S.view = 'queue'; S.draft = null; return;
+    S.queue = r; S.searchNews = []; S.view = 'queue'; S.draft = null; return;
   }
   if (d.opponent === 'friend') { const r = await mpCall('POST', '/challenges', { username: d.friend, config, player }); return enter(r.id, `Sfida inviata a ${d.friend}: scade tra 48 ore.`); }
   const r = await mpCall('POST', '/matches', { config, player, mode: d.opponent === 'ai' ? 'ai' : 'human', visibility: d.opponent === 'open' ? 'open' : 'private', aiLevel: d.aiLevel });
@@ -243,6 +251,7 @@ async function applyPendingRoute() {
   const target = takePendingRoute();
   if (!target) return;
   if (['friends', 'invites'].includes(target.view)) { S.view = target.view; S.error = ''; await load(refreshLists); return; }
+  if (target.view === 'search') { await guarded('queue', openSearch); draw(); return; }
   if (target.view === 'match') {
     await guarded('open', async () => { await openMatch(target.match); S.view = 'match'; S.tab = 'turno'; });
     if (S.error) { S.view = 'home'; S.match = null; S.notice = 'La partita della notifica non è più disponibile.'; S.error = ''; }
@@ -293,9 +302,9 @@ function poll() {
       if (S.view === 'match' && S.match && ['lobby', 'ready', 'running'].includes(S.match.status)) { const before = S.match; const m = await openMatch(S.match.id, { quiet: true }); if (m.status === 'lobby' && S.match.id === before.id) draw(); if (m.mode === 'human' && Date.now() - S.pollAt > 20000) { S.pollAt = Date.now(); await loadQuick(m.id); draw(); } }
       else if (S.view === 'queue') {
         const q = await mpCall('GET', '/queue');
-        if (q.state === 'matched') { S.queue = null; await enter(q.id, 'Avversario trovato: controlla le regole e conferma.'); draw(); }
+        if (q.state === 'matched') { await enterFound(q.id); draw(); }
         else if (q.state === 'searching') { S.queue = q; draw(); }
-        else { S.queue = null; S.view = 'home'; S.notice = q.state === 'expired' ? 'La ricerca è scaduta: nessun avversario è arrivato.' : ''; await refreshLists(); draw(); }
+        else { readSearch(q); S.view = 'home'; await refreshLists(); draw(); }
       }
       else if (['friends', 'invites'].includes(S.view) && Date.now() - S.listAt > 20000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
       else if (S.view === 'home' && Date.now() - S.listAt > 12000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
@@ -368,7 +377,10 @@ const ACTIONS = {
   mpUnblock: d => guarded('block', async () => { await mpCall('DELETE', `/blocks/${encodeURIComponent(d.mpUnblock)}`); S.blocks = (await mpCall('GET', '/blocks')).blocks ?? []; }),
   // the search of an opponent
   mpQueueWait: () => { S.queueKeep = true; draw(); },
-  mpQueueCancel: () => guarded('queue', async () => { await mpCall('DELETE', '/queue'); S.queue = null; S.view = 'home'; await refreshLists(); }),
+  mpQueueCancel: () => guarded('queue', async () => { const r = await mpCall('DELETE', '/queue'); S.queue = null; if (r.state === 'matched') return enterFound(r.id); S.view = 'home'; await refreshLists(); flash('Ricerca annullata.'); }),
+  mpQueueOpen: () => guarded('queue', openSearch),
+  mpQueueRetry: d => guarded('queue', async () => { const r = await post('/queue/retry', { id: d.mpQueueRetry }); S.queueKeep = false; askPush(); if (r.state === 'matched') return enterFound(r.id); S.queue = r; S.searchNews = []; S.view = 'queue'; }),
+  mpQueueSeen: d => guarded('queue', async () => { S.searchNews = (await post('/queue/seen', { id: d.mpQueueSeen })).notices ?? []; }),
   mpQueueAi: (d, t) => guarded('queue', async () => { const r = await post('/queue/ai', { level: levelOf(t) }); S.queue = null; await enter(r.id); }),
   // tournaments
   mpTsize: d => { S.tform.size = Number(d.mpTsize); draw(); },
@@ -392,6 +404,11 @@ const ACTIONS = {
     catch (error) { if (error.code === 'unavailable') r.unavailable = error.message; else throw error; }
   }),
   mpSay: (d, t, m) => guarded('say', async () => { await post(`/matches/${m.id}/say`, { code: d.mpSay }); await loadQuick(m.id); flash('Messaggio inviato.', 1800); }),
+  mpConclude: async (d, t, m) => {
+    const ask = { propose: m.mode === 'ai' ? ['Concludere la partita?', 'Si fa il bilancio delle due carriere e la partita non riprende. I risultati restano nello storico.', 'Fai il bilancio'] : ['Proporre di chiudere?', 'Se l’altro accetta si fa il bilancio delle due carriere e la partita non riprende. Fino ad allora si continua a giocare.', 'Invia la proposta'], accept: ['Chiudere qui la partita?', 'Si confrontano le due carriere e la partita non riprende. I risultati restano nello storico.', 'Accetta e chiudi'] }[d.mpConclude];
+    if (ask && !await confirmAction(t, { kicker: 'PARTITA', title: ask[0], body: ask[1], confirmLabel: ask[2] })) return;
+    return guarded('conclude', async () => { adopt((await post(`/matches/${m.id}/conclude`, { action: d.mpConclude })).match); });
+  },
   mpExt: (d, t, m) => guarded('ext', async () => { adopt((await post(`/matches/${m.id}/extension`, { action: d.mpExt })).match); }),
   // the week
   mpConfirm: (d, t, m) => guarded('turn', async () => { clearTimeout(saveTimer); const r = await mpCall('POST', `/matches/${m.id}/turn/confirm`, { week: m.week, decisions: S.plan }, { key: `turn-${m.id}-${m.week}` }); S.plan = null; S.saved = ''; S.tab = 'turno'; adopt(r.match); S.notice = ''; }),
@@ -399,6 +416,7 @@ const ACTIONS = {
   mpDel: d => mutatePlan(p => { const i = p.activities.map(x => x.id).lastIndexOf(d.mpDel); if (i >= 0) p.activities.splice(i, 1); }),
   mpRespond: (d, t, m) => mutatePlan(p => { p.respond = d.mpRespond ? { eventId: m.options.event.id, responseId: d.mpRespond } : null; }),
   mpCourt: d => mutatePlan(p => { const i = p.court.indexOf(d.mpCourt); if (i >= 0) p.court.splice(i, 1); else if (p.court.length < 2) p.court.push(d.mpCourt); }),
+  mpProgramSet: d => mutatePlan(p => { p.program = d.mpProgramSet === 'on' ? [...S.match.game.me.priorities].slice(0, 4) : null; }),
   mpReform: () => mutatePlan(p => { p.reform = !p.reform; }),
   mpGovt: d => mutatePlan(p => { p.govt = { ...(p.govt ?? {}) }; p.govt[d.mpGovt] = !p.govt[d.mpGovt]; if (d.mpGovt === 'program' && !p.govt.program) p.govt.nominate = false; if (!p.govt.program && !p.govt.nominate) p.govt = null; }),
   // negotiations
@@ -431,6 +449,7 @@ function onInput(event) {
   if (t.matches('[data-mp-focus]')) return mutatePlan(p => { p.focus = { ...(p.focus ?? { territory: '', theme: '' }), [t.dataset.mpFocus]: t.value }; if (!p.focus.territory) p.focus = null; });
   if (t.matches('[data-mp-contrast]')) return mutatePlan(p => { p.contrast = t.value ? { territory: t.value } : null; });
   if (t.matches('[data-mp-aim]')) { S.aims[t.dataset.mpAim] = t.value; const picked = S.plan.activities.findLast(x => x.id === t.dataset.mpAim); return picked ? mutatePlan(() => { picked.target = t.value; }) : draw(); }
+  if (t.matches('[data-mp-program]')) return mutatePlan(p => { p.program = t.checked ? [...(p.program ?? []), t.value].slice(0, 4) : (p.program ?? []).filter(id => id !== t.value); });
   if (t.matches('[data-mp-slate]')) return mutatePlan(p => { if (t.value === S.match.game.me.slate[t.dataset.mpSlate].id) delete p.slate[t.dataset.mpSlate]; else p.slate[t.dataset.mpSlate] = t.value; });
   if (t.matches('[data-mp-appoint]')) return mutatePlan(p => { p.appoint = t.value ? { role: t.dataset.mpAppoint, candidateId: t.value } : null; });
   if (t.matches('[data-mp-scrub]')) { scrubTo(t.closest('[data-mp-chart-box]'), Number(t.value)); return; }

@@ -614,6 +614,7 @@ export async function socialRoutes(ctx) {
     const size = Number(body.size); if (!SOCIAL.tournament.sizes.includes(size)) fail(422, `Un torneo ha ${SOCIAL.tournament.sizes.join(', ')} partecipanti.`, { code: 'size' });
     // a NEW tournament is a bracket of second-version matches (Partito contro partito, at the players' own pace, with the server deciding the objective); a request that names no game (an old client) stays of the first version
     const wantsSecond = body.config && (body.config.game !== undefined || body.config.v !== undefined);
+    if (wantsSecond && Number(body.config?.weeks) === 0) fail(422, 'Un torneo ha bisogno di partite che finiscono: scegli 6, 12 o 20 settimane.', { code: 'endless-tournament' });
     const cfg = newMatchConfig(wantsSecond ? { ...body.config, game: 'partito', format: 'async' } : { ...body.config, v: undefined, game: undefined, format: undefined }); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
     const me = normalizePlayer(body.player, account.username, { second: Boolean(cfg.config.v) }); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     const name = String(body.name ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || `Torneo di ${account.username}`;

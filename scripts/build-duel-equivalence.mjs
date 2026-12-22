@@ -32,7 +32,7 @@ function reason(a) {
   const req = typeof a.requires === 'function' ? a.requires.toString() : String(a.requires ?? '');
   const parts = [];
   if (a.local || /office\??\.(comune|provincia|regione)|role\??\.(local|regional|provincial)/.test(req)) parts.push('serve un incarico locale (il capo partito del Multiplayer non ne ha)');
-  else if (ROLE.test(req)) parts.push('serve un ruolo istituzionale (Parlamento, Governo, Europa) assente nel Multiplayer');
+  else if (ROLE.test(req)) parts.push('serve un ruolo istituzionale personale (Europa, Quirinale) assente nel Multiplayer');
   if (badE.length) parts.push(`effetti non modellati dal duello: ${badE.join(', ')}`);
   if (badC.length) parts.push(`costi non modellati: ${badC.join(', ')}`);
   if (a.target && !parts.length) parts.push(`bersaglio «${a.target}» non presente nel duello`);
@@ -40,20 +40,34 @@ function reason(a) {
   return parts.length ? parts.join('; ') : 'non ancora portata nel duello (nessun ostacolo di ruolo: candidata alla prossima estensione)';
 }
 const systems = [
-  ['Attività settimanali', 'Parziale', `${DUEL_CATALOG.length} di ${WEEKLY_ACTIVITIES.length}: tutte quelle che un capo partito senza incarico può fare, con costi, effetti, rischi e limiti identici (generate dal catalogo della carriera; \`check-duel-career-coherence\`).`],
-  ['Ruoli e incarichi', 'Non portato', 'Nel Multiplayer si guida un partito: non ci sono incarichi (consigliere, sindaco, deputato, ministro). Le attività legate a un incarico restano fuori.'],
+  ['Attività settimanali', 'Parziale', `${DUEL_CATALOG.length} di ${WEEKLY_ACTIVITIES.length}: quelle di un capo partito, del suo gruppo quando ha ottenuto seggi e del Governo quando lo guida, con costi, effetti, rischi e limiti identici (generate dal catalogo della carriera; \`check-duel-career-coherence\`).`],
+  ['Ruoli e incarichi', 'Parziale', 'Nel Multiplayer si guida un partito: i seggi ottenuti aprono il lavoro del gruppo, la fiducia apre quello del Governo. Gli incarichi personali in Comuni, Province, Regioni ed Europa restano fuori, con le loro attività.'],
   ['Requisiti', 'Equivalente', 'Le soglie di statistica della carriera viaggiano con l’attività (`minStats`) e il generatore si ferma se la carriera le cambia.'],
   ['Istituzioni', 'Parziale', 'Un’assemblea unica con seggi ripartiti (D’Hondt, soglia, premio) per scenario comparabile; non Camera e Senato separati.'],
   ['Candidature', 'Equivalente (semplificata)', 'Liste e candidati per territorio, con costo e qualità; vale quanto nella carriera per l’effetto sul voto.'],
   ['Campagne', 'Parziale', 'Concentrazione su un territorio e contrasto a un avversario; non le campagne elettorali complete della carriera.'],
-  ['Elezioni', 'Parziale', 'Una elezione finale con risultato dai sondaggi e dai territori; non il calendario di elezioni a ogni livello.'],
-  ['Parlamento', 'Parziale', 'Seggi, avvicinamento ai gruppi presenti, maggioranze; non il lavoro in aula né le commissioni.'],
-  ['Governo', 'Equivalente (Corsa)', 'Consultazioni, incarico, programma, ministri e fiducia; vittoria solo con Governo e fiducia.'],
+  ['Elezioni', 'Parziale', 'Nelle partite a durata fissa una elezione finale con risultato dai sondaggi e dai territori; nella durata illimitata politiche, regionali e comunali tornano secondo il calendario della partita.'],
+  ['Parlamento', 'Parziale', 'Seggi, avvicinamento ai gruppi presenti, maggioranze e lavoro del gruppo (Aula, commissioni, interrogazioni, vertici) per chi ha seggi; non il voto delle singole leggi.'],
+  ['Governo', 'Equivalente (Corsa)', 'Consultazioni, incarico, programma, ministri e fiducia; vittoria solo con Governo e fiducia. Nella durata illimitata il Governo lavora ogni settimana, affronta verifiche di maggioranza e può cadere.'],
   ['Leggi', 'Parziale', 'Una riforma a tua scelta con costo e passaggio parlamentare; non l’intero ciclo legislativo.'],
   ['Diplomazia', 'Non portato', 'Nessuna politica estera nel Multiplayer.'],
   ['Finanze', 'Equivalente', 'Fondi personali e tesoreria del partito, costi e rate come nella carriera.'],
   ['Territorio', 'Parziale', 'Territori con sondaggi propri e Comune di partenza; non la vita locale completa.'],
   ['Progressione', 'Parziale', 'Statistiche, capitale politico e collaboratori; non livelli di carriera né ricompense.']
+];
+// The areas asked for with ZIP54, with where each one lives in a match; the ids are read from the catalogue, so a removed activity breaks the generation instead of leaving a false line.
+const L = (...ids) => ids.map(id => { const a = DUEL_CATALOG.find(item => item.id === id); if (!a) throw new Error(`Attività assente dal duello: ${id}`); return a.label; }).join('; ');
+const areas = [
+  ['Correnti e rapporti interni', 'Adattata', `${L('corrente', 'mediazione-correnti', 'disciplina', 'riunione', 'riunione-direttivo', 'leadership')}. Tre aree interne con un valore proprio; nella durata illimitata un congresso ogni 26 settimane.`],
+  ['Riunioni, incontri e negoziati', 'Condivisa e adattata', `${L('incontro', 'incontro-parlamentare', 'mediazione', 'negoziazione-alleati', 'diplomazia', 'incontro-vertici-parlamentari', 'tavolo-parti-sociali')}; contatti con gli altri partiti e accordi con l’avversario.`],
+  ['Candidati e liste', 'Adattata', `${L('selezione-candidati', 'squadra', 'preparazione')}; un candidato per territorio, con costo e forza.`],
+  ['Comitati e responsabili', 'Adattata', `${L('assegnazione-responsabilita', 'formazione', 'sezione')}; incarichi nel partito con nomina, costo, competenza e scadenza al congresso. I comitati di quartiere della carriera sono esclusi: dipendono da un Comune.`],
+  ['Campagna, manifestazioni e comunicazione', 'Condivisa', `${L('pianificazione-campagna', 'comizio-piazza', 'tour-regione', 'social', 'campagna-partito', 'volontariato', 'ascolto')}; concentrazione su un territorio e su un tema.`],
+  ['Strategie, dichiarazioni, repliche e conferenze stampa', 'Condivisa e adattata', `${L('conferenza', 'intervista', 'talk', 'diretta-domande', 'replica-polemica', 'conferenza-stampa-governo')}; risposta all’evento della settimana e campagna di contrasto.`],
+  ['Programma e proposte', 'Adattata', `Priorità scelte all’inizio e rinnovate una volta per legislatura nella durata illimitata (1 giorno, 2 di capitale); riforma quando è l’obiettivo; ${L('verifica-programma', 'interrogazione', 'audizione-commissione')}. L’iter completo delle leggi della carriera è escluso: chiede l’Aula simulata voto per voto.`],
+  ['Alleanze e trattative', 'Adattata', 'Desistenza, alleanza, sostegno e accordo di Governo fra i due partiti, con scadenza e costo di rottura; vicinanza ai gruppi presenti.'],
+  ['Priorità, responsabilità e reputazione', 'Condivisa', `Reputazione, influenza, esperienza e capitale politico con gli stessi effetti; ${L('dossier', 'corso-politiche', 'studio-bilancio', 'organizza-impegni')}.`],
+  ['Iniziative sul territorio', 'Parziale', `${L('progetto', 'associazioni', 'visita-azienda', 'consultazione-territoriale')}. Le opere e i servizi di un ente sono esclusi: nella carriera li decide chi lo amministra.`]
 ];
 // The status of every activity (P3, matrice delle attività): condivisa = the same activity with identical numbers; adattata = in the Multiplayer with a condition stated in another way
 // (a stat threshold of the career travels as `minStats`); non applicabile = the career keeps it for an office or a situation the leader of a party never has in a match;
@@ -66,20 +80,26 @@ export function activityStatus(a) {
   return ROLE_REASON.test(reason(a)) ? 'non-applicabile' : 'non-supportata';
 }
 const TARGET = { area: 'il bersaglio è una delle tre aree interne del proprio partito, che muovono coesione e tensioni', group: 'il bersaglio è un gruppo del Parlamento della partita: il rapporto personale diventa vicinanza del gruppo, che conta per la maggioranza', theme: 'il bersaglio è un settore: la competenza rende di più le risposte agli eventi e la campagna su quel tema' };
-const NEEDS = { lists: 'condizione: le liste aperte, nelle ultime otto settimane prima del voto', controversy: 'condizione: un imprevisto che ha colpito la reputazione la settimana prima, una campagna di contrasto o sondaggi in netto calo', staff: 'condizione: almeno un incarico coperto nel partito', election: 'condizione: un’elezione ancora da tenere' };
+const NEEDS = { lists: 'condizione: le liste aperte, nelle ultime otto settimane prima del voto', controversy: 'condizione: un imprevisto che ha colpito la reputazione la settimana prima, una campagna di contrasto o sondaggi in netto calo', staff: 'condizione: almeno un incarico coperto nel partito', election: 'condizione: un’elezione ancora da tenere', seats: 'condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione', opposition: 'condizione: seggi e un Governo in carica guidato da altri; la stabilità tolta al Governo diventa minore vicinanza dei gruppi che lo sostengono', government: 'condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza' };
 const how = a => { const st = activityStatus(a); if (st === 'condivisa') return 'costi, effetti, rischio e limite identici alla carriera'; if (st === 'adattata' && !DUEL.get(a.id).minStats) return `costi, effetti, rischio, limite e seguito della carriera; ${[TARGET[DUEL.get(a.id).target], NEEDS[DUEL.get(a.id).needs]].filter(Boolean).join('; ')}`; if (st === 'adattata') return `costi ed effetti identici; la condizione della carriera viaggia come soglia (${Object.entries(DUEL.get(a.id).minStats).map(([k, v]) => `${k} ${v}`).join(', ')})`; return reason(a); };
 const row = a => `| ${a.id} | ${ACTIVITY_CATEGORIES[a.category] ?? a.category} | ${STATUS_LABEL[activityStatus(a)]} | ${how(a)} |`;
 const counts = Object.fromEntries(Object.keys(STATUS_LABEL).map(k => [k, WEEKLY_ACTIVITIES.filter(a => activityStatus(a) === k).length]));
 const body = `<!-- GENERATED by scripts/build-duel-equivalence.mjs: do not edit by hand (node scripts/build-duel-equivalence.mjs). -->
 # Equivalenza funzionale: carriera classica e Multiplayer
 
-Attività della settimana: ${WEEKLY_ACTIVITIES.length} nella carriera, ${DUEL_CATALOG.length} nel Multiplayer. La differenza non è un errore di esportazione: il Multiplayer mette il giocatore alla guida di un partito senza incarichi, quindi restano fuori le attività che la carriera riserva a un ruolo (locale, parlamentare, di governo, europeo) o che toccano effetti che il duello non modella.
+Attività della settimana: ${WEEKLY_ACTIVITIES.length} nella carriera, ${DUEL_CATALOG.length} nel Multiplayer. La differenza non è un errore di esportazione: il Multiplayer mette il giocatore alla guida di un partito: il lavoro del gruppo in Parlamento e quello del Governo si aprono con i seggi e con la fiducia, mentre restano fuori le attività che la carriera riserva a un incarico personale (Comune, Provincia, Regione, Europa, Quirinale), ai regimi alternativi, o che toccano effetti che il duello non modella.
 
 ## Sistemi
 
 | Sistema | Stato | Come |
 |---|---|---|
 ${systems.map(item => `| ${item.join(' | ')} |`).join('\n')}
+
+## Le funzioni richieste, area per area
+
+| Area | Stato | Dove si trova nella partita |
+|---|---|---|
+${areas.map(item => `| ${item.join(' | ')} |`).join('\n')}
 
 ## Le ${WEEKLY_ACTIVITIES.length} attività
 

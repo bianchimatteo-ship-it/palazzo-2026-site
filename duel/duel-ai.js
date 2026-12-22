@@ -1,7 +1,7 @@
 // POLITICANDO 2026 — PARTITO CONTRO PARTITO: the AI opponent. It plays by the SAME rules and the SAME validator as a person: it gets the same action points, funds, treasury and political capital, the same
 // weekly limits and the same public information (the published poll, the public events, the deals). It never reads the other party's private plan or resources: `redactedWorld` replaces everything private
 // of the rival with what is public, and scripts/check-duel-ai.mjs proves that changing the rival's secrets changes nothing. The levels only change the QUALITY of the decisions, never the resources (every level has the same 6 action points every week: scripts/check-duel-balance.mjs proves it).
-import { staffCandidates, partyClash, activityBlock, activityTargets, CATALOG, SEATS, meetsMinStats, activityCost, candidatePool, clamp, eventOf, jsonClone, nationalShares, normalizeDecisions, optionsFor, other, prudentDecisions, resolveWeek, rngFor, validateDecisions, blocFor, proposeDeal, respondDeal, normalizeTerms, dealCost, seatsOfPoll, stableHash } from './duel-engine.js';
+import { staffCandidates, partyClash, activityBlock, activityTargets, PROGRAM_COST, programOpen, CATALOG, SEATS, meetsMinStats, activityCost, candidatePool, clamp, eventOf, jsonClone, nationalShares, normalizeDecisions, optionsFor, other, prudentDecisions, resolveWeek, rngFor, validateDecisions, blocFor, proposeDeal, respondDeal, normalizeTerms, dealCost, seatsOfPoll, stableHash } from './duel-engine.js';
 import { ENDLESS, tiredness } from './duel-endless.js';
 import { SCENARIOS, WEEKLY_AP, DEAL_TYPES, REFORMS, GOVT_LIMITS, STAFF, STAFF_COST } from './duel-rules.js';
 
@@ -56,6 +56,7 @@ function valueOf(world, party, activity, level, rand) {
   // a contact with a group is worth the seats it can bring: much while a majority is missing, little otherwise; a course pays when its subject comes back
   if (e.contacts) v += level !== 'base' && world.config.objective === 'governo' && !(world.govt && blocFor(world, party.seat, 'government').majority) ? 1.1 : 0.2;
   if (e.sector) v += 0.35;
+  if (e.groups || e.government) v += 0.3; if (e.group) v += e.group.support * 0.05;
   if (activity.later) v += 0.15;
   if (world.endless && v > 0) v *= tiredness(party, activity.id);
   const c = activityCost(world, activity);
@@ -181,6 +182,7 @@ function buildPlan(world, seat, level, rand, variant = 0) {
     const role = Object.keys(STAFF).find(id => !party.staff[id]);
     if (role && Object.keys(party.staff).length < 3) { plan.appoint = { role, candidateId: staffCandidates(world, seat, role).sort((a, b) => b.quality - a.quality)[0].id }; left.capital -= STAFF_COST.capital; left.treasury -= STAFF_COST.treasury * scale; }
   }
+  if (level !== 'base' && programOpen(world, party) && left.capital >= PROGRAM_COST.capital + 3) { plan.program = [...party.priorities]; left.capital -= PROGRAM_COST.capital; reserve += PROGRAM_COST.ap; }   // a new legislature: the programme is confirmed
   // the Government: the party that holds the mandate presents the programme and names the ministers only when the numbers are there (the lowest level rushes, whatever the numbers)
   const g = world.govt;
   if (g?.phase === 'incarico' && g.holder === seat) {

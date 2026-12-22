@@ -55,7 +55,7 @@ try {
     ok(await evaluate(`document.querySelectorAll('.career-wizard input[name="mp_liveSeconds"]').length === 3 && document.querySelectorAll('.career-wizard input[name="mp_weeks"]').length === 0`), 'live: tre orologi (60/90/120 s) e durata fissa');
     await measure('v2-creazione-live'); await click('[data-mpw-cancel]'); await pause(400);
     await click('[data-mp-game="corsa"]'); await W.opened(); await W.next();
-    ok(await evaluate(`[...document.querySelectorAll('.career-wizard input[name="mp_weeks"]')].map(b => b.value).join(',') === '12,20' && ${NOPLACE}`), 'Corsa: durate 12 e 20, nessuno scenario e nessun Comune');
+    ok(await evaluate(`[...document.querySelectorAll('.career-wizard input[name="mp_weeks"]')].map(b => b.value).join(',') === '12,20,0' && ${NOPLACE}`), 'Corsa: durate 12, 20 e illimitata, nessuno scenario e nessun Comune');
     ok(/Governo/i.test(await W.body()), 'Corsa: il traguardo è il Governo');
     await measure('v2-creazione-corsa'); await english('creazione-corsa'); await click('[data-mpw-cancel]'); await pause(400);
     // a real party and then the match itself: «Partito contro partito», asynchronous, private

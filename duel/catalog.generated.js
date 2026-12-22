@@ -918,6 +918,75 @@ export const DUEL_CATALOG = [
   "minStats": null
  },
  {
+  "id": "tour-regione",
+  "category": "territorio",
+  "label": "Tour in un’altra regione",
+  "detail": "Tre giorni tra sezioni, mercati e amministratori in una regione che non è la tua: ti conoscono di più e il partito guadagna terreno, ma lontano da casa le parole pesano.",
+  "cost": {
+   "ap": 3,
+   "funds": 900,
+   "capital": 1
+  },
+  "effects": {
+   "stats": {
+    "notoriety": 1.6,
+    "popularity": 0.6,
+    "consensus": 0.3
+   },
+   "standing": {
+    "territorial": 0.6
+   },
+   "world": 0.12
+  },
+  "risk": {
+   "chance": 0.16,
+   "label": "Una frase sul territorio fa discutere la stampa locale",
+   "effects": {
+    "stats": {
+     "reputation": -0.8,
+     "popularity": -0.6
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null
+ },
+ {
+  "id": "negoziazione-alleati",
+  "category": "relazioni",
+  "label": "Negoziazione con gli alleati",
+  "detail": "Un tavolo riservato sui punti che dividono: chiudi qualche intesa e rafforzi la tua posizione, ma gli alleati possono alzare la posta.",
+  "cost": {
+   "ap": 1,
+   "capital": 2
+  },
+  "effects": {
+   "stats": {
+    "influence": 0.8
+   },
+   "standing": {
+    "institutional": 0.4
+   },
+   "party": {
+    "support": 1
+   }
+  },
+  "risk": {
+   "chance": 0.2,
+   "label": "Gli alleati alzano la posta e lo fanno sapere",
+   "effects": {
+    "stats": {
+     "influence": -0.6
+    },
+    "party": {
+     "support": -1.5
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null
+ },
+ {
   "id": "corrente",
   "category": "partito",
   "label": "Lavora con una corrente",
@@ -1224,5 +1293,667 @@ export const DUEL_CATALOG = [
   "target": null,
   "needs": "election",
   "later": null
+ },
+ {
+  "id": "aula",
+  "category": "parlamento",
+  "label": "Lavoro in commissione e in Aula",
+  "detail": "Presenza, dossier e relazioni dentro il gruppo: il lavoro silenzioso che costruisce influenza.",
+  "cost": {
+   "ap": 2
+  },
+  "effects": {
+   "stats": {
+    "experience": 1.6,
+    "influence": 0.8
+   },
+   "group": {
+    "support": 3
+   }
+  },
+  "risk": {
+   "chance": 0.08,
+   "label": "Una seduta lunga e senza risultati",
+   "effects": {
+    "stats": {
+     "influence": -0.3
+    }
+   }
+  },
+  "weekly": 2,
+  "minStats": null,
+  "target": null,
+  "needs": "seats",
+  "later": null
+ },
+ {
+  "id": "riunione-gruppo",
+  "category": "parlamento",
+  "label": "Riunione del gruppo parlamentare",
+  "detail": "Si decide la linea del gruppo su voti ed emendamenti: pesi e ruoli si giocano qui.",
+  "cost": {},
+  "effects": {
+   "stats": {
+    "influence": 0.8,
+    "experience": 0.6
+   },
+   "group": {
+    "support": 2
+   }
+  },
+  "risk": null,
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "seats",
+  "later": null
+ },
+ {
+  "id": "audizione-commissione",
+  "category": "parlamento",
+  "label": "Chiedi un’audizione in commissione",
+  "detail": "Porti esperti e categorie in commissione su un dossier che ti sta a cuore: lento, ma il testo finale se ne ricorda.",
+  "cost": {
+   "ap": 1
+  },
+  "effects": {
+   "stats": {
+    "experience": 1.2,
+    "reputation": 0.8
+   },
+   "group": {
+    "support": 1
+   },
+   "standing": {
+    "institutional": 0.6
+   },
+   "sector": {
+    "istituzioni": 0.8
+   }
+  },
+  "risk": {
+   "chance": 0.1,
+   "label": "L’audizione si perde in un’aula semivuota",
+   "effects": {
+    "stats": {
+     "reputation": -0.4
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "seats",
+  "later": {
+   "weeks": 8,
+   "hint": "Le tue osservazioni potrebbero entrare nel testo in commissione",
+   "label": "L’audizione in commissione",
+   "outcomes": [
+    {
+     "chance": 0.5,
+     "label": "Le tue osservazioni entrano nel testo del relatore",
+     "effects": {
+      "stats": {
+       "influence": 1.5,
+       "reputation": 1
+      },
+      "group": {
+       "support": 2
+      }
+     }
+    },
+    {
+     "chance": 0.5,
+     "label": "L’audizione resta agli atti, senza seguito",
+     "effects": {}
+    }
+   ]
+  }
+ },
+ {
+  "id": "incontro-vertici-parlamentari",
+  "category": "parlamento",
+  "label": "Incontro con i vertici parlamentari",
+  "detail": "Presidenti delle Camere e capigruppo ti ricevono: più peso nel calendario dei lavori, un favore da restituire.",
+  "cost": {
+   "ap": 1,
+   "capital": 1
+  },
+  "effects": {
+   "stats": {
+    "influence": 0.9
+   },
+   "standing": {
+    "institutional": 0.4
+   }
+  },
+  "risk": null,
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "seats",
+  "later": {
+   "weeks": 4,
+   "chance": 0.3,
+   "hint": "Qualcuno potrebbe chiederti di ricambiare",
+   "label": "I vertici ti chiedono di ricambiare il favore",
+   "effects": {
+    "stats": {
+     "influence": -0.3
+    }
+   }
+  }
+ },
+ {
+  "id": "incontro-amministratori",
+  "category": "relazioni",
+  "label": "Incontro con gli amministratori del territorio",
+  "detail": "Sindaci e assessori della tua regione ti portano problemi concreti: una rete che torna utile quando serve un voto, un finanziamento o un appoggio.",
+  "cost": {
+   "ap": 1
+  },
+  "effects": {
+   "stats": {
+    "reputation": 0.6,
+    "influence": 0.5
+   },
+   "relations": {
+    "civic": 3
+   },
+   "standing": {
+    "institutional": 0.4
+   }
+  },
+  "risk": {
+   "chance": 0.1,
+   "label": "Un sindaco chiede un impegno che non puoi mantenere",
+   "effects": {
+    "stats": {
+     "reputation": -0.5
+    },
+    "relations": {
+     "civic": -2
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "seats",
+  "later": {
+   "weeks": 8,
+   "hint": "Le richieste dei sindaci potrebbero trovare un finanziamento",
+   "label": "I problemi portati dagli amministratori",
+   "outcomes": [
+    {
+     "chance": 0.5,
+     "label": "Un finanziamento per il territorio passa anche grazie a te",
+     "effects": {
+      "stats": {
+       "popularity": 1.5,
+       "reputation": 1
+      }
+     }
+    },
+    {
+     "chance": 0.5,
+     "label": "Le richieste restano in sospeso",
+     "effects": {
+      "stats": {
+       "reputation": -0.3
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": "studio-bilancio",
+  "category": "risorse",
+  "label": "Studio del bilancio con gli uffici",
+  "detail": "Due giorni sui conti con i tecnici: sai dove sono le risorse e dove i rischi, e arrivi preparato ai voti sul bilancio.",
+  "cost": {
+   "ap": 2
+  },
+  "effects": {
+   "stats": {
+    "experience": 2,
+    "influence": 0.6
+   },
+   "capital": 1
+  },
+  "risk": {
+   "chance": 0.08,
+   "label": "Le ore sui numeri non portano a nulla di utilizzabile",
+   "effects": {
+    "stats": {
+     "influence": -0.3
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "seats",
+  "later": {
+   "weeks": 4,
+   "chance": 0.4,
+   "hint": "Il bilancio studiato potrebbe servirti in Aula",
+   "label": "Il bilancio studiato ti serve in Aula",
+   "effects": {
+    "stats": {
+     "influence": 0.8
+    }
+   }
+  }
+ },
+ {
+  "id": "diplomazia",
+  "category": "parlamento",
+  "label": "Diplomazia con un gruppo",
+  "detail": "Migliora il rapporto con un gruppo: pesa su trattative e votazioni.",
+  "cost": {
+   "ap": 1,
+   "capital": 2
+  },
+  "effects": {
+   "groups": {
+    "target": 5
+   },
+   "stats": {
+    "influence": 0.4
+   }
+  },
+  "risk": {
+   "chance": 0.12,
+   "label": "Il gruppo ti chiede un favore in cambio",
+   "effects": {
+    "stats": {
+     "reputation": -0.4
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": "group",
+  "needs": "seats",
+  "later": null
+ },
+ {
+  "id": "interrogazione",
+  "category": "parlamento",
+  "label": "Interrogazione sul tuo territorio",
+  "detail": "Porti in Aula il problema più grave della tua regione: il governo deve rispondere, i cittadini se ne accorgono.",
+  "cost": {
+   "ap": 1
+  },
+  "effects": {
+   "stats": {
+    "experience": 0.8,
+    "notoriety": 0.6
+   },
+   "government": {
+    "stability": -1
+   }
+  },
+  "risk": {
+   "chance": 0.1,
+   "label": "La risposta del governo smonta l’interrogazione",
+   "effects": {
+    "stats": {
+     "reputation": -0.6
+    }
+   }
+  },
+  "weekly": 2,
+  "minStats": null,
+  "target": null,
+  "needs": "opposition",
+  "later": null
+ },
+ {
+  "id": "question-time",
+  "category": "parlamento",
+  "label": "Question time al governo",
+  "detail": "Domanda diretta al ministro in Aula: se il governo balbetta ne parlano i telegiornali, se risponde bene ti sei esposto per nulla.",
+  "cost": {
+   "ap": 1
+  },
+  "effects": {
+   "stats": {
+    "notoriety": 1,
+    "reputation": 0.6,
+    "experience": 0.8
+   },
+   "group": {
+    "support": 1.5
+   },
+   "government": {
+    "stability": -1
+   },
+   "world": 0.1
+  },
+  "risk": {
+   "chance": 0.2,
+   "label": "Il ministro risponde bene e la tua domanda si ritorce contro di te",
+   "effects": {
+    "stats": {
+     "reputation": -1.2,
+     "notoriety": 0.4
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "opposition",
+  "later": null
+ },
+ {
+  "id": "consiglio-ministri",
+  "category": "parlamento",
+  "label": "Consiglio dei ministri",
+  "detail": "Ordine del giorno, decreti e nomine: tieni insieme i ministri e la maggioranza, oppure paghi il prezzo di una riunione finita male.",
+  "cost": {
+   "ap": 1
+  },
+  "effects": {
+   "government": {
+    "stability": 3
+   },
+   "groups": {
+    "coalition": 2
+   },
+   "stats": {
+    "influence": 0.5
+   },
+   "standing": {
+    "institutional": 0.5
+   },
+   "permanent": {
+    "consigliDeiMinistri": 1
+   }
+  },
+  "risk": {
+   "chance": 0.12,
+   "label": "Due ministri si scontrano e la lite finisce sui giornali",
+   "effects": {
+    "government": {
+     "stability": -3
+    },
+    "stats": {
+     "reputation": -0.5
+    },
+    "relations": {
+     "media": -2
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "government",
+  "later": null
+ },
+ {
+  "id": "conferenza-stampa-governo",
+  "category": "media",
+  "label": "Conferenza stampa del governo",
+  "detail": "Presenti i provvedimenti della settimana davanti alle telecamere: più notorietà e più attenzione, anche per le risposte che non ti riescono.",
+  "cost": {
+   "ap": 1
+  },
+  "effects": {
+   "stats": {
+    "popularity": 0.9,
+    "notoriety": 0.6
+   },
+   "relations": {
+    "media": 2
+   }
+  },
+  "risk": {
+   "chance": 0.14,
+   "label": "Una risposta in conferenza stampa fa discutere",
+   "effects": {
+    "stats": {
+     "reputation": -0.8
+    },
+    "relations": {
+     "media": -2
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "government",
+  "later": null
+ },
+ {
+  "id": "tavolo-parti-sociali",
+  "category": "relazioni",
+  "label": "Tavolo con le parti sociali",
+  "detail": "Sindacati e imprese a Palazzo Chigi: un accordo dà fiducia e tempo al governo, un tavolo che salta apre un fronte.",
+  "cost": {
+   "ap": 2,
+   "capital": 1
+  },
+  "effects": {
+   "relations": {
+    "business": 4,
+    "civic": 3,
+    "unions": 3
+   },
+   "stats": {
+    "consensus": 0.5
+   },
+   "standing": {
+    "institutional": 0.4
+   },
+   "permanent": {
+    "tavoliSociali": 1
+   }
+  },
+  "risk": {
+   "chance": 0.15,
+   "label": "Il tavolo si chiude senza accordo",
+   "effects": {
+    "relations": {
+     "unions": -4
+    },
+    "stats": {
+     "popularity": -0.6
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "government",
+  "later": null
+ },
+ {
+  "id": "verifica-programma",
+  "category": "parlamento",
+  "label": "Verifica del programma di governo",
+  "detail": "Riprendi l’accordo di governo punto per punto con i capigruppo: rassicura gli alleati sugli impegni, ma può riaprire richieste che aspettavano.",
+  "cost": {},
+  "effects": {
+   "groups": {
+    "coalition": 1
+   },
+   "government": {
+    "stability": 1.5
+   },
+   "standing": {
+    "institutional": 0.4
+   },
+   "party": {
+    "support": 1
+   }
+  },
+  "risk": null,
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "government",
+  "later": {
+   "weeks": 6,
+   "chance": 0.3,
+   "label": "Gli alleati tornano sui punti non rispettati",
+   "hint": "Gli alleati potrebbero ripresentare il conto degli impegni",
+   "effects": {
+    "groups": {
+     "coalition": -2
+    },
+    "government": {
+     "stability": -1
+    }
+   }
+  }
+ },
+ {
+  "id": "cabina-di-crisi",
+  "category": "parlamento",
+  "label": "Cabina di crisi istituzionale",
+  "detail": "Riunisci i ministri sul dossier più caldo: la maggioranza si stringe e l’autorevolezza cresce, a meno che il tavolo non faccia emergere le divisioni.",
+  "cost": {
+   "ap": 2,
+   "capital": 2
+  },
+  "effects": {
+   "stats": {
+    "reputation": 0.6,
+    "influence": 0.6
+   },
+   "government": {
+    "stability": 1.5
+   }
+  },
+  "risk": {
+   "chance": 0.25,
+   "label": "Il tavolo mette a nudo le divisioni nella maggioranza",
+   "effects": {
+    "government": {
+     "stability": -2
+    },
+    "stats": {
+     "reputation": -0.6
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "government",
+  "later": null
+ },
+ {
+  "id": "vertice-maggioranza",
+  "category": "parlamento",
+  "label": "Vertice di maggioranza",
+  "detail": "Un giro di tavoli con i capigruppo degli alleati prima dei voti: se ne esce con un patto o con un conto da pagare.",
+  "cost": {
+   "ap": 1,
+   "capital": 1
+  },
+  "effects": {
+   "groups": {
+    "coalition": 3
+   },
+   "government": {
+    "stability": 2
+   },
+   "stats": {
+    "influence": 0.6
+   },
+   "standing": {
+    "institutional": 0.4
+   }
+  },
+  "risk": {
+   "chance": 0.15,
+   "label": "Un alleato alza il prezzo e la trattativa si sa",
+   "effects": {
+    "groups": {
+     "coalition": -2
+    },
+    "relations": {
+     "leadership": -1
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "government",
+  "later": {
+   "weeks": 6,
+   "label": "Il conto del vertice",
+   "chance": 0.35,
+   "hint": "Gli alleati potrebbero chiedere qualcosa in cambio",
+   "effects": {
+    "party": {
+     "support": -2
+    },
+    "relations": {
+     "leadership": -1
+    }
+   }
+  }
+ },
+ {
+  "id": "cabina-regia-opere",
+  "category": "territorio",
+  "label": "Cabina di regia sulle opere pubbliche",
+  "detail": "Ospedali, ferrovie, scuole e trasporti: fai il punto con ministri e tecnici su tempi, costi e ritardi. Le opere seguite accelerano, ma gli annunci vengono ricordati.",
+  "cost": {
+   "ap": 2,
+   "capital": 1
+  },
+  "effects": {
+   "stats": {
+    "reputation": 0.8
+   },
+   "standing": {
+    "institutional": 0.6
+   },
+   "sector": {
+    "territorio": 0.6
+   },
+   "relations": {
+    "business": 2,
+    "civic": 2
+   },
+   "permanent": {
+    "cabinaDiRegia": 1
+   }
+  },
+  "risk": {
+   "chance": 0.15,
+   "label": "Un cantiere annunciato slitta e l’opposizione lo ricorda",
+   "effects": {
+    "stats": {
+     "popularity": -0.8
+    }
+   }
+  },
+  "weekly": 1,
+  "minStats": null,
+  "target": null,
+  "needs": "government",
+  "later": {
+   "weeks": 8,
+   "chance": 0.5,
+   "label": "La cabina di regia dà i suoi risultati",
+   "hint": "Le opere seguite possono arrivare a consegna prima del previsto",
+   "effects": {
+    "stats": {
+     "reputation": 1.2,
+     "popularity": 0.8
+    }
+   }
+  }
  }
 ];

@@ -11,16 +11,26 @@ const GUIDED = {
   corrente: { target: 'area' }, 'incontro-parlamentare': { target: 'group' }, 'selezione-candidati': { target: 'area', needs: 'lists' }, 'replica-polemica': { needs: 'controversy' },
   'corso-politiche': { target: 'theme' }, 'assegnazione-responsabilita': { needs: 'staff' }, 'pianificazione-campagna': { needs: 'election' }
 };
-DUEL_ACTIVITY_IDS.push(...Object.keys(GUIDED));
-// `contacts` moves the closeness with a parliamentary group, `sector` the competence on a subject; `standing` (the reputation by circles of the career) has no counterpart in a match and is not shown there.
-const EFFECTS = ['stats', 'funds', 'capital', 'org', 'prep', 'party', 'world', 'relations', 'fundsFrom', 'contacts', 'sector', 'standing'];
+// What a party gains with the vote (ZIP54): the work of its group once it has seats, the questions to a Government led by others, the work of Palazzo Chigi while it holds it. The career asks a seat or the premiership of
+// the person; a match has the party instead, so the condition is read from the last national election and from the Government in charge (activityBlock), and each one is checked here against the career's own rule.
+const OFFICE = {
+  seats: ['aula', 'riunione-gruppo', 'audizione-commissione', 'incontro-vertici-parlamentari', 'incontro-amministratori', 'studio-bilancio', 'diplomazia'],
+  opposition: ['interrogazione', 'question-time'],
+  government: ['consiglio-ministri', 'conferenza-stampa-governo', 'tavolo-parti-sociali', 'verifica-programma', 'cabina-di-crisi', 'vertice-maggioranza', 'cabina-regia-opere']
+};
+for (const [needs, ids] of Object.entries(OFFICE)) for (const id of ids) GUIDED[id] = { needs, ...(id === 'diplomazia' ? { target: 'group' } : {}) };
+DUEL_ACTIVITY_IDS.push('tour-regione', 'negoziazione-alleati', ...Object.keys(GUIDED));
+// `contacts` moves the closeness with a parliamentary group, `sector` the competence on a subject; `standing` (the reputation by circles of the career) and `permanent` (the lasting traces on a country) have no counterpart in a match and are not shown there. `group` is the cohesion of the party in Parliament,
+// `groups` the closeness with the other groups, `government` the hold of the majority (duel-engine.js applyOffice).
+const EFFECTS = ['stats', 'funds', 'capital', 'org', 'prep', 'party', 'world', 'relations', 'fundsFrom', 'contacts', 'sector', 'standing', 'group', 'groups', 'government', 'permanent'];
 const COSTS = ['ap', 'funds', 'capital', 'treasury'];
 // What the career asks of the person for an activity, seen from a duel: the leader of a party (founder, secretary, no public office, no seat). An activity whose condition this person cannot meet in the career
 // (it needs an administration: «associazioni-imprese») is not in the duel; a condition on a stat (the live interview wants a notoriety of 10) travels with the activity as `minStats` and the engine enforces it.
 // Both are CHECKED against the career's own `requires` here: when the career changes a condition, this file stops (npm run duel:catalog).
 const LEADER = { party: true, member: true, founder: true, secretary: true, president: false, seat: false, governing: false, role: { party: true, 'party-exec': true, secretary: true }, game: { party: { affiliation: 'founder', rank: 3 }, elections: [{ status: 'open' }] }, office: {}, memory: { bad: 1 }, pollTrend: 0, pollDelta: 0, holds: () => false };
 const MIN_STATS = { 'diretta-domande': { notoriety: 10 } };
-const meets = (a, stats) => { if (a.requires === undefined) return true; if (typeof a.requires === 'string') return ['party', 'member'].includes(a.requires); try { return Boolean(a.requires({ ...LEADER, stats })); } catch { return false; } };
+const HELD = { seats: { seat: true }, opposition: { seat: true, governing: true, inMajority: false }, government: { seat: true, governing: true, inMajority: true, premier: true, minister: true, role: { ...LEADER.role, groupLeader: true } } };
+const meets = (a, stats) => { const held = HELD[GUIDED[a.id]?.needs] ?? {}; if (a.requires === undefined) return true; if (typeof a.requires === 'string') return ['party', 'member', ...(held.seat ? ['seat'] : [])].includes(a.requires); try { return Boolean(a.requires({ ...LEADER, ...held, stats })); } catch { return false; } };
 for (const id of DUEL_ACTIVITY_IDS) {
   const a = WEEKLY_ACTIVITIES.find(item => item.id === id);
   const need = MIN_STATS[id];
