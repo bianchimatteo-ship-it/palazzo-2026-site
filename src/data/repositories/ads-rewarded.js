@@ -9,7 +9,7 @@ import { ADS_CONFIG } from '../ads-config.js?v=20261222-1';
 
 // The kinds of reward a video can give (the SAME provider and placement for both: what the video is worth is chosen by the button that started it). The kind is fixed when watch() is called and is the
 // one handed to `grant` with the completion: it cannot change while the video plays or after it.
-export const REWARD_KINDS = Object.freeze(['sondaggi', 'fondi', 'tesoreria', 'preparazione']);
+export const REWARD_KINDS = Object.freeze(['sondaggi', 'fondi', 'tesoreria', 'preparazione', 'raddoppio', 'xp']);
 export const REWARDED_ADS_OFF = 'Gli annunci premiati non sono attivi in questo momento.';
 const validId = id => typeof id === 'string' && /^[\w.:|~-]{8,160}$/.test(id);
 
@@ -28,7 +28,8 @@ export function createRewardedAds({ config = ADS_CONFIG, provider = null, allowD
     // Whether a video is on screen (or being asked for) right now: one at a time for every way in of every kind.
     get busy() { return busy; },
     // Shows a video for the reward `kind`. Returns { status: 'completed' | 'dismissed' | 'failed' | 'unavailable' | 'duplicate' | 'busy', kind }. The reward is granted (once) only on 'completed'.
-    async watch(kind = 'sondaggi') {
+    // `extra` goes with the claim (the prize to double): fixed at the click like the kind.
+    async watch(kind = 'sondaggi', extra = null) {
       if (!REWARD_KINDS.includes(kind)) return { status: 'failed', reason: 'tipo', kind };
       if (busy) return { status: 'busy', kind };
       busy = true;   // taken at once, before any wait: two clicks together are one video (the second answers «busy»)
@@ -41,7 +42,7 @@ export function createRewardedAds({ config = ADS_CONFIG, provider = null, allowD
         if (!result || result.completed !== true) return { status: 'dismissed', kind: asked };
         // an authentic completion: confirmed by the provider, verified, with a unique id; anything else is not a completion
         if (result.verified !== true || !validId(result.completionId)) return { status: 'failed', kind: asked };
-        const granted = await grant(result.completionId, asked);   // (may be asynchronous: an account asks the Worker first, see rewards-service.js)
+        const granted = await grant(result.completionId, asked, extra);   // (may be asynchronous: an account asks the Worker first, see rewards-service.js)
         if (granted?.ok === false && granted.reason === 'duplicato') return { status: 'duplicate', kind: asked };
         if (granted?.ok === false) return { status: 'failed', reason: granted.reason, kind: asked };
         return { status: 'completed', completionId: result.completionId, kind: asked };

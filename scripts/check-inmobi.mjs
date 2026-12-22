@@ -183,7 +183,7 @@ lines.push('banner (pagine secondarie) e interstitial (momenti naturali, frequen
 // ---------- 6. the Worker: public configuration and the booking of every credit ----------
 Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true, writable: true });
 const { startLocalWorker } = await import('./lib/local-worker.mjs');
-const local = await startLocalWorker({ port: 8795 });
+const local = await startLocalWorker({ port: 8795 }); local.env.AD_PER_MINUTE = '1000';
 try {
   const get = async path => { const r = await fetch(`${local.origin}${path}`); return { status: r.status, body: await r.json(), cache: r.headers.get('cache-control') }; };
   const post = async (path, body) => { const r = await fetch(`${local.origin}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
@@ -212,7 +212,7 @@ try {
   assert.equal(cfg.body.android.rewarded.enabled, false, 'La variabile InMobi non accende Android: lì decide Appodeal, non questa.');
   assert.ok(!JSON.stringify(cfg.body).includes('ADS_CONFIG') && !/secret|token|password/i.test(JSON.stringify(cfg.body)), 'Niente di segreto nella configurazione pubblica.');
   assert.equal((await post('/api/account/ads/reward', { id: 'apd-iosaccettato00000000000000000001', device: 'dev-1', platform: 'ios' })).status, 200, 'iOS: il credito del video segue Appodeal (accettato), non la variabile InMobi.');
-  // the rest of the guards, on Android (Appodeal): one credit per completion, parallel requests, malformed requests, the daily limit
+  // the rest of the guards, on Android (Appodeal): one credit per completion, parallel requests, malformed requests, no daily limit
   const apd = n => `apd-${String(n).padStart(32, '0')}`;
   const first = await post('/api/account/ads/reward', { id: apd(1), device: 'dev-1', platform: 'android' });
   assert.equal(first.status, 200); assert.equal(first.body.credited, true); assert.equal(first.body.points, 0.15, 'Il server risponde con i punti in vigore.');
@@ -223,9 +223,9 @@ try {
   assert.equal((await post('/api/account/ads/reward', { id: 'imb-piattaforma-1', device: 'dev-1', platform: 'windows' })).status, 400, 'Piattaforma sconosciuta: rifiutata.');
   for (const bad of [{ id: 'x', device: 'dev-1' }, { id: 'con spazi non validi', device: 'dev-1' }, { id: 'imb-senza-device-1' }, { id: 'imb-dispositivo-1', device: 'sp azi' }]) assert.equal((await post('/api/account/ads/reward', bad)).status, 400, `Richiesta non valida rifiutata (${JSON.stringify(bad)}).`);
   let credited = 0, limited = 0; for (let n = 0; n < 33; n++) { const out = await post('/api/account/ads/reward', { id: apd(100 + n), device: 'dev-3', platform: 'android' }); if (out.body.credited) credited += 1; else if (out.status === 429) limited += 1; }
-  assert.equal(credited, 30, 'Limite giornaliero: 30 video.'); assert.equal(limited, 3);
+  assert.equal(credited, 33, 'Nessun limite giornaliero di video.'); assert.equal(limited, 0);
 } finally { await local.close(); }
-lines.push('Worker: configurazione pubblica, credito validato dal server per ospiti e account (Android: Appodeal, iOS: InMobi), formato spento rifiutato, un solo credito, limite giornaliero');
+lines.push('Worker: configurazione pubblica, credito validato dal server per ospiti e account (Android: Appodeal, iOS: InMobi), formato spento rifiutato, un solo credito, nessun limite giornaliero');
 
 // ---------- 7. no AdMob left, no invented id ----------
 const files = fs.readdirSync(new URL('src/', ROOT), { recursive: true }).filter(name => /\.(js|json|html|css)$/.test(name) && !/^data\/(real|i18n)\//.test(name) && !/release-pairs|dictionary/.test(name)).map(name => [`src/${name}`, fs.readFileSync(new URL(`src/${name}`, ROOT), 'utf8')]);

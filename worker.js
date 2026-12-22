@@ -4,6 +4,7 @@
 import { testAccessGate, privateResponse } from './worker-test-access.js';
 import { handleTranslate } from './worker-translate.js';
 import { handleBilling, BILLING_SCHEMA } from './worker-billing.js';
+import { handleRewards, afterCareerSaved, issueStatements, videoVoucher, dailyVoucher, blockVoucher, communityVouchers, doubleStatements, DEPOSIT, LEDGER_COLUMNS, REWARDS_SCHEMA, REWARDS_TABLES } from './worker-rewards.js';
 import { handleTestLab } from './worker-testlab.js';
 import { handleMultiplayer, ensureMultiplayerSchema, multiplayerEnabled } from './worker-multiplayer.js';
 import { purgeMultiplayerUser, sweepMultiplayer } from './worker-mp-social.js';
@@ -201,7 +202,7 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS logos (user_id TEXT NOT NULL, party_id TEXT NOT NULL, version INTEGER NOT NULL, sha256 TEXT, mime TEXT, bytes INTEGER, width INTEGER, height INTEGER, name TEXT, origin TEXT, object_key TEXT, deleted_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, party_id))',
   // In-app purchases (migrations/0011_billing.sql has the same text, worker-billing.js): purchases, entitlements, funds credit ledger and the notifications received from Google Play.
-  ...BILLING_SCHEMA
+  ...BILLING_SCHEMA, ...REWARDS_SCHEMA
 ];
 let schemaReady = null;
 // Migration «0006-rewards»: the columns that tables made by an earlier version of the rewards lack. The tables are read with PRAGMA table_info and a column is added ONLY when it is missing; any other error
@@ -209,7 +210,7 @@ let schemaReady = null;
 // Nothing existing is altered or deleted: the rows stay as they were.
 const columnsOf = async (db, table) => ((await db.prepare(`PRAGMA table_info(${table})`).all()).results ?? []).map(row => row.name);
 async function migrateRewards(db) {
-  for (const [table, wanted] of Object.entries(REWARD_COLUMNS)) {
+  for (const [table, wanted] of Object.entries({ ...REWARD_COLUMNS, ...LEDGER_COLUMNS })) {
     let have = await columnsOf(db, table);
     if (!have.length) throw new Error(`migrazione ${REWARD_MIGRATION}: la tabella ${table} non esiste`);
     for (const [name, ddl] of wanted) {
@@ -239,11 +240,15 @@ export function romeDay(moment = Date.now()) {
 const REWARD_DAILY_MS = 5 * 60_000;
 // «benvenuto»: the thank-you reward of the update (src/core/welcome-reward.js) bound to the ACCOUNT, so that a reinstallation or cleared data on a device never grants it twice to the same account.
 const COMMUNITY_REWARDS = ['instagram', 'tiktok', 'benvenuto'];
-const AD_COMPLETION_ID = /^[\w.:|~-]{8,160}$/, AD_DAILY_MAX = 30;
-// The two newer rewards of the same video (src/data/simulation/funds-ad-rules.js has the same numbers): money for the treasury of the party and electoral preparation, each with its own daily limit.
-const AD_EXTRA = { tesoreria: { max: 3 }, preparazione: { max: 3 } };
+const AD_COMPLETION_ID = /^[\w.:|~-]{8,160}$/;
+// The two newer rewards of the same video (src/data/simulation/funds-ad-rules.js): money for the treasury of the party and electoral preparation. NO reward of an ordinary video has a commercial limit, per day or in total.
+const AD_EXTRA = ['tesoreria', 'preparazione'];
+// The technical guard against scripts: more completed videos in a minute than videos can physically be watched (they last 15–30 seconds, one at a time). A player never meets it; the completion is not lost, the game sends it again. (AD_PER_MINUTE is a plain variable: an infrastructure setting, raised by the checks that send many claims at once.)
+const AD_PER_MINUTE = 8;
 // A reward that is switched off on the Worker cannot be claimed whatever a client says (TikTok: off until the rules of the platform allow a reward for a follow; COMMUNITY_TIKTOK_ENABLED=1 turns it on).
 const communityOn = (env, reward) => reward !== 'tiktok' || env.COMMUNITY_TIKTOK_ENABLED === '1';
+// The weekly rotation of the prize of the day (src/data/rewards-center.js); DAILY_ROTATION=0 gives the 500 € of before every day.
+const dailyRotation = env => String(env.DAILY_ROTATION ?? '1') !== '0';
 const SPAN_KEEP_MS = 30 * 86_400_000;              // spans older than this are refused (and said so), and the detail of the older ones is folded into a total
 const SPAN_MAX = 2000;                             // detail kept per row; the oldest are folded into folded_ms
 const SPAN_LONGEST_MS = 6 * 3_600_000;             // a single span longer than this is not a span of play
@@ -356,6 +361,27 @@ async function rewardTimeSync(db, userId, body, now = Date.now()) {
 }
 // The blocks of 30 (political capital) and 60 (preparation) minutes of a career: authoritative. A block is recorded once for each account, career and number, and only if the merged time of the career reaches it.
 const BLOCK_MINUTES = { capitale: 30, preparazione: 60 };
+// The clients with the Reward Center (`deposit: true`): the Worker finds by itself the blocks the merged time of the career has completed and that nobody had, and puts each in the deposit. `paid` is what the save says it already
+// credited by itself (a career played as a guest or with an older version): those blocks are recorded and never given again.
+async function depositBlocks(db, userId, body) {
+  const careerId = typeof body?.careerId === 'string' && REWARD_ID.test(body.careerId) ? body.careerId : null;
+  if (!careerId) return { blocks: {} };
+  const total = await rewardTimeAdd(db, userId, `c:${careerId}`, []), blocks = {}, issued = [];
+  for (const [kind, minutes] of Object.entries(BLOCK_MINUTES)) {
+    const reached = Math.min(20_000, Math.floor(total / (minutes * 60_000))), paid = Math.min(20_000, Math.max(0, Math.floor(Number(body?.paid?.[kind]) || 0)));
+    const have = Number((await db.prepare('SELECT COALESCE(MAX(block), 0) AS n FROM reward_blocks WHERE user_id = ? AND career_id = ? AND kind = ?').bind(userId, careerId, kind).first())?.n ?? 0);
+    const at = new Date().toISOString();
+    // one row for the last block paid elsewhere is enough: the next ones are counted from the highest
+    if (paid > have) await db.prepare('INSERT OR IGNORE INTO reward_blocks (user_id, career_id, kind, block, device_id, claimed_at) VALUES (?, ?, ?, ?, ?, ?)').bind(userId, careerId, kind, paid, null, at).run();
+    for (let n = Math.max(have, paid) + 1; n <= reached && issued.length < 24; n++) {
+      const voucher = await issueStatements(db, userId, blockVoucher(careerId, kind, n), { at });
+      await db.batch([db.prepare('INSERT OR IGNORE INTO reward_blocks (user_id, career_id, kind, block, device_id, claimed_at) VALUES (?, ?, ?, ?, ?, ?)').bind(userId, careerId, kind, n, DEPOSIT, at), ...voucher.statements]);
+      issued.push({ kind, n, ledgerId: voucher.ledgerId, minutes: n * minutes });
+    }
+    blocks[kind] = Math.max(have, paid, reached);
+  }
+  return { deposit: true, blocks, issued };
+}
 async function rewardBlocks(db, userId, body) {
   const careerId = typeof body?.careerId === 'string' && REWARD_ID.test(body.careerId) ? body.careerId : null;
   const device = typeof body?.device === 'string' && REWARD_ID.test(body.device) ? body.device : null;
@@ -529,7 +555,7 @@ async function decodeIncoming(body) {
   try { state = await unpackSave(body.data, body.encoding); } catch { return { error: 'Il contenuto del salvataggio non è leggibile.', code: 'invalid-save' }; }
   const info = saveInfo(state);
   if (!info) return { error: 'Il salvataggio non è una carriera del gioco: non lo si può mettere online.', code: 'invalid-save' };
-  return { info, lab: state?.lab != null && typeof state.lab === 'object' };
+  return { info, state, lab: state?.lab != null && typeof state.lab === 'object' };
 }
 // The state kept for a slot: the counter of the revisions (it survives a delete) and what the content says. Legacy rows (saved before protocol 2) have no state, so it is read from the content kept online.
 async function slotState(db, userId, slot, current) {
@@ -567,6 +593,11 @@ async function writeSave(db, account, slot, { current, info, body, reason, lastR
   const results = await db.batch(statements);
   const written = results[1]?.meta?.changes > 0;
   return { written, revision, updatedAt };
+}
+// What the copy just written proves (the facts for the deposit, the achievements, the Pass). The save is already safe: nothing here can make it fail.
+async function readCareer(db, userId, decoded, slot) {
+  try { const out = await afterCareerSaved(db, userId, decoded.state, slot, { lab: decoded.lab }); return out?.unlocked?.length ? { unlocked: out.unlocked } : {}; }
+  catch (error) { console.error('readCareer', String(error?.message ?? error).slice(0, 120)); return {}; }
 }
 const conflictAnswer = async (request, db, account, slot, extra = {}) => json(request, { error: 'Questo salvataggio è stato aggiornato da un altro dispositivo.', conflict: true, ...extra, remote: remoteOf(await currentRow(db, account.id, slot)) }, 409);
 
@@ -618,6 +649,7 @@ async function deleteAccountData(db, userId) {
     db.prepare('DELETE FROM reward_ad_extra WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM entitlements WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM credit_ledger WHERE user_id = ?').bind(userId),
+    ...REWARDS_TABLES.map(table => db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId)),
     db.prepare('DELETE FROM purchases WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM purchase_apple WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM users WHERE id = ?').bind(userId)
@@ -816,8 +848,8 @@ const appodealSetting = env => { try { const raw = typeof env.APPODEAL_CONFIG ==
 const appodealRemote = env => ({ appodeal: appodealKillSwitch(appodealSetting(env)) });
 const adsPublic = env => Object.fromEntries(PLATFORMS.map(platform => { const r = adsFor(env, platform); return [platform, { mode: r.mode, enabled: r.enabled, accountId: r.accountId, rewarded: r.rewarded, banner: r.banner, interstitial: r.interstitial, interstitialPolicy: r.interstitialPolicy, rewardPoints: r.rewardPoints }]; }));
 // The credit of a rewarded video is decided HERE for accounts and guests alike: the rewarded format must be on for the platform, the completion id is booked once (a repeated or concurrent claim is recognised,
-// never credited twice) and the day's limit applies. The answer carries the points in force. NOTE: InMobi offers no server-to-server confirmation of a completion that this code can check (docs/inmobi.md): the
-// Worker validates the claim (configuration, uniqueness, limit), the SDK's own callback on the device validates the completion.
+// never credited twice). The answer carries the points in force. NOTE: InMobi offers no server-to-server confirmation of a completion that this code can check (docs/inmobi.md): the
+// Worker validates the claim (configuration, uniqueness, rate), the SDK's own callback on the device validates the completion.
 async function bookAdReward(request, env, db, userId, body) {
   const id = body?.id;
   if (typeof id !== 'string' || !AD_COMPLETION_ID.test(id)) return json(request, { error: 'Completamento non valido.' }, 400);
@@ -831,30 +863,36 @@ async function bookAdReward(request, env, db, userId, body) {
   if (!config) return json(request, { error: 'I video con premio non sono al momento attivi.', code: 'disabled' }, 403);
   const careerId = typeof body?.careerId === 'string' && REWARD_ID.test(body.careerId) ? body.careerId : null, device = typeof body?.device === 'string' && REWARD_ID.test(body.device) ? body.device : null;
   // Two rewards, ONE Appodeal placement (`default`): the kind is the one the game's button asked for (`reward`: 'sondaggi', the default for the clients that do not send it, or 'fondi', Android and, since 1.0.4, iOS) and
-  // the completion id is ONE claim, whatever the kind: each insert below runs only if the id is in neither table (a statement of D1 is atomic and the writes are serialised), so an id taken as a poll
-  // bonus can never be taken again as personal funds, nor the other way round. Poll bonus: the daily limit of reward_ads, unchanged. Personal funds: no daily limit (reward_ad_funds, its own table).
+  // the completion id is ONE claim, whatever the kind: an id taken as a poll bonus can never be taken again as personal funds, nor the other way round. `deposit: true` (the clients with the Reward Center): the prize goes to the
+  // deposit of the account; the older clients keep crediting the career that is open, as before.
   const reward = body?.reward === undefined ? 'sondaggi' : body.reward;
-  if (!['sondaggi', 'fondi', ...Object.keys(AD_EXTRA)].includes(reward) || (reward !== 'sondaggi' && !(platform === 'android' || (platform === 'ios' && IOS_APPODEAL_ENABLED)))) return json(request, { error: 'Questa ricompensa non è attiva su questa piattaforma.', code: 'disabled' }, 403);
-  const claimed = async () => Boolean(await db.prepare('SELECT 1 AS found FROM reward_ads WHERE user_id = ? AND ad_id = ? UNION ALL SELECT 1 FROM reward_ad_funds WHERE user_id = ? AND ad_id = ? UNION ALL SELECT 1 FROM reward_ad_extra WHERE user_id = ? AND ad_id = ?').bind(userId, id, userId, id, userId, id).first());
-  const at = new Date().toISOString();
-  // one claim for each completion id, whatever the reward: each insert runs only if the id is in none of the three tables
-  const notTaken = 'NOT EXISTS (SELECT 1 FROM reward_ads WHERE user_id = ? AND ad_id = ?) AND NOT EXISTS (SELECT 1 FROM reward_ad_funds WHERE user_id = ? AND ad_id = ?) AND NOT EXISTS (SELECT 1 FROM reward_ad_extra WHERE user_id = ? AND ad_id = ?)';
-  if (reward === 'fondi') {
-    const funds = await db.prepare(`INSERT OR IGNORE INTO reward_ad_funds (user_id, ad_id, claimed_at, career_id, device_id) SELECT ?, ?, ?, ?, ? WHERE ${notTaken}`).bind(userId, id, at, careerId, device, userId, id, userId, id, userId, id).run();
-    return funds?.meta?.changes > 0 ? json(request, { ok: true, credited: true, reward }) : json(request, { ok: true, credited: false, duplicate: true, reward });
+  const native = platform === 'android' || (platform === 'ios' && IOS_APPODEAL_ENABLED), deposit = body?.deposit === true && !userId.startsWith('device:');
+  if (!['sondaggi', 'fondi', ...AD_EXTRA, ...(deposit ? ['raddoppio'] : [])].includes(reward) || (reward !== 'sondaggi' && !native)) return json(request, { error: 'Questa ricompensa non è attiva su questa piattaforma.', code: 'disabled' }, 403);
+  const FIND = 'SELECT career_id AS careerId, claimed_at AS at FROM reward_ads WHERE user_id = ? AND ad_id = ? UNION ALL SELECT career_id, claimed_at FROM reward_ad_funds WHERE user_id = ? AND ad_id = ? UNION ALL SELECT career_id, claimed_at FROM reward_ad_extra WHERE user_id = ? AND ad_id = ?';
+  const claimed = () => db.prepare(FIND).bind(userId, id, userId, id, userId, id).first();
+  const points = reward === 'sondaggi' ? { points: config.rewardPoints } : {};
+  const repeated = row => json(request, { ok: true, credited: Boolean(deposit && row.careerId === DEPOSIT), duplicate: !(deposit && row.careerId === DEPOSIT), ...(deposit && row.careerId === DEPOSIT ? { deposit: true, repeated: true } : {}), reward, ...points });
+  const before = await claimed();
+  if (before) return repeated(before);
+  const at = new Date().toISOString(), minute = new Date(Date.now() - 60_000).toISOString();
+  const recent = await db.prepare('SELECT (SELECT COUNT(*) FROM reward_ads WHERE user_id = ? AND claimed_at > ?) + (SELECT COUNT(*) FROM reward_ad_funds WHERE user_id = ? AND claimed_at > ?) + (SELECT COUNT(*) FROM reward_ad_extra WHERE user_id = ? AND claimed_at > ?) AS n').bind(userId, minute, userId, minute, userId, minute).first();
+  if (Number(recent?.n ?? 0) >= (Number(env.AD_PER_MINUTE) || AD_PER_MINUTE)) return json(request, { error: 'Troppe richieste ravvicinate: il premio resta in sospeso e verrà richiesto di nuovo.', code: 'rate' }, 429);
+  // one claim for each completion id, whatever the reward: each insert runs only if the id is in none of the three tables (a statement of D1 is atomic and the writes are serialised)
+  const notTaken = `NOT EXISTS (${FIND})`, taken = [userId, id, userId, id, userId, id], day = romeDay(), where = deposit && reward !== 'sondaggi' ? DEPOSIT : careerId;
+  const book = reward === 'fondi' ? db.prepare(`INSERT OR IGNORE INTO reward_ad_funds (user_id, ad_id, claimed_at, career_id, device_id) SELECT ?, ?, ?, ?, ? WHERE ${notTaken}`).bind(userId, id, at, where, device, ...taken)
+    : reward === 'sondaggi' ? db.prepare(`INSERT OR IGNORE INTO reward_ads (user_id, ad_id, day, claimed_at, career_id, device_id) SELECT ?, ?, ?, ?, ?, ? WHERE ${notTaken}`).bind(userId, id, day, at, where, device, ...taken)
+      : db.prepare(`INSERT OR IGNORE INTO reward_ad_extra (user_id, ad_id, kind, day, claimed_at, career_id, device_id) SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${notTaken}`).bind(userId, id, reward, day, at, where, device, ...taken);
+  // With `deposit` the prize is written in the Reward Center in the SAME transaction as the completion, only if this request booked it: a video is never booked without its prize, nor the other way round.
+  let voucher = null;
+  if (where === DEPOSIT) {
+    const when = { sql: 'EXISTS (SELECT 1 FROM ' + (reward === 'fondi' ? 'reward_ad_funds' : 'reward_ad_extra') + ' WHERE user_id = ? AND ad_id = ? AND claimed_at = ?)', params: [userId, id, at] };
+    voucher = reward === 'raddoppio' ? await doubleStatements(db, userId, String(body?.ledgerId ?? ''), when) : await issueStatements(db, userId, videoVoucher(id, reward), { at, when });
+    if (voucher.error) return json(request, voucher.error[1], voucher.error[0]);
   }
-  const day = romeDay();
-  if (AD_EXTRA[reward]) {
-    // the daily limit of THIS reward counts inside the same statement that writes the row, so two videos together can never pass the limit
-    const extra = await db.prepare(`INSERT OR IGNORE INTO reward_ad_extra (user_id, ad_id, kind, day, claimed_at, career_id, device_id) SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM reward_ad_extra WHERE user_id = ? AND kind = ? AND day = ?) < ? AND ${notTaken}`).bind(userId, id, reward, day, at, careerId, device, userId, reward, day, AD_EXTRA[reward].max, userId, id, userId, id, userId, id).run();
-    if (extra?.meta?.changes > 0) return json(request, { ok: true, credited: true, reward });
-    if (await claimed()) return json(request, { ok: true, credited: false, duplicate: true, reward });
-    return json(request, { error: 'Hai raggiunto il limite giornaliero di questo video con premio: torna domani.', code: 'limit', reward }, 429);
-  }
-  const written = await db.prepare(`INSERT OR IGNORE INTO reward_ads (user_id, ad_id, day, claimed_at, career_id, device_id) SELECT ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM reward_ads WHERE user_id = ? AND day = ?) < ? AND NOT EXISTS (SELECT 1 FROM reward_ad_funds WHERE user_id = ? AND ad_id = ?) AND NOT EXISTS (SELECT 1 FROM reward_ad_extra WHERE user_id = ? AND ad_id = ?)`).bind(userId, id, day, at, careerId, device, userId, day, AD_DAILY_MAX, userId, id, userId, id).run();
-  if (written?.meta?.changes > 0) return json(request, { ok: true, credited: true, reward, points: config.rewardPoints });
-  if (await claimed()) return json(request, { ok: true, credited: false, duplicate: true, reward, points: config.rewardPoints });
-  return json(request, { error: 'Hai raggiunto il limite giornaliero di video con premio.', code: 'limit' }, 429);
+  const written = (await db.batch([book, ...(voucher?.statements ?? [])]))[0];
+  if (written?.meta?.changes > 0) return json(request, { ok: true, credited: true, reward, ...points, ...(voucher ? { deposit: true, ledgerId: voucher.ledgerId } : {}) });
+  const row = await claimed();
+  return row ? repeated(row) : json(request, { error: 'Il premio non è stato registrato: riprova.', code: 'busy' }, 503);
 }
 async function handleAccounts(request, env, url) {
   const db = env.ACCOUNTS;
@@ -863,7 +901,7 @@ async function handleAccounts(request, env, url) {
   const path = url.pathname.replace(/\/+$/, '');
   const mail = mailConfigured(env);
   // The game asks whether the service answers before offering the account (no data, no session needed). `email` says whether messages can really be sent from here.
-  if (path === '/api/account/status' && request.method === 'GET') return json(request, { ok: true, service: 'accounts', features: ['account-delete', 'save-protocol-2', 'save-history', 'daily-reward', 'reward-time', 'reward-blocks', 'reward-community', ...(env.LOGOS ? ['logo-sync'] : []), ...(mail ? ['email-recovery'] : [])], email: mail, emailRequired: env.ACCOUNT_EMAIL_REQUIRED === '1' });
+  if (path === '/api/account/status' && request.method === 'GET') return json(request, { ok: true, service: 'accounts', features: ['account-delete', 'save-protocol-2', 'save-history', 'daily-reward', 'reward-time', 'reward-center', 'reward-blocks', 'reward-community', ...(env.LOGOS ? ['logo-sync'] : []), ...(mail ? ['email-recovery'] : [])], email: mail, emailRequired: env.ACCOUNT_EMAIL_REQUIRED === '1' });
   // Advertising, no account needed: the remote configuration (short cache) and the booking of a rewarded video of a device without an account (its id as the owner of the row).
   if (path === '/api/account/ads/config' && request.method === 'GET') { const response = json(request, { ok: true, ...adsPublic(env), ...appodealRemote(env) }); response.headers.set('cache-control', 'public, max-age=300'); return response; }
   if (path === '/api/account/ads/reward' && request.method === 'POST') {
@@ -1046,11 +1084,11 @@ async function handleAccounts(request, env, url) {
   if (path === '/api/account/rewards/blocks' && request.method === 'POST') {
     let body = {};
     try { body = await request.json(); } catch { /* nothing claimed */ }
-    try { return json(request, { ok: true, ...(await rewardBlocks(db, account.id, body)) }); }
+    try { return json(request, { ok: true, ...(body?.deposit === true ? await depositBlocks(db, account.id, body) : await rewardBlocks(db, account.id, body)) }); }
     catch { return json(request, { error: 'Il conteggio del tempo di gioco è occupato: riprova tra poco.', code: 'busy' }, 503); }
   }
   // A rewarded video completed on the device (the SDK's own «user earned reward» callback): the Worker books the completion id once for each account (a repeated or concurrent claim is recognised, never credited twice)
-  // and refuses more than AD_DAILY_MAX in a day (Europe/Rome). The effect on the polls stays in the career of the player (the save); this only decides whether the credit may be given. A device without an account
+  // (no limit of the game on ordinary videos). The effect on the polls stays in the career of the player (the save); this only decides whether the credit may be given. A device without an account
   // keeps its own record, the Worker is not involved. NOT a server-side verification (SSV) of the ad network: see docs/admob.md.
   if (path === '/api/account/rewards/ad' && request.method === 'POST') {
     let body = null; try { body = await request.json(); } catch { /* no body */ }
@@ -1064,12 +1102,20 @@ async function handleAccounts(request, env, url) {
     const taken = () => db.prepare('SELECT claimed_at AS claimedAt, device_id AS deviceId FROM reward_community WHERE user_id = ? AND reward = ?').bind(account.id, reward).first();
     if (request.method === 'GET') return json(request, { ok: true, reward, claimed: Boolean(await taken()) });
     if (!communityOn(env, reward)) return json(request, { error: 'Questa ricompensa non è al momento disponibile.', code: 'disabled' }, 403);
-    let careerId = null, device = null;
+    let careerId = null, device = null, deposit = false;
     try {
       const body = await request.json();
       if (typeof body?.careerId === 'string' && REWARD_ID.test(body.careerId)) careerId = body.careerId;
       if (typeof body?.device === 'string' && REWARD_ID.test(body.device)) device = body.device;
+      deposit = body?.deposit === true && reward !== 'benvenuto';
     } catch { /* no body */ }
+    if (deposit) {
+      // the prizes go to the deposit in the same transaction as the claim; asked again (a lost answer) they are the same rows
+      const at = new Date().toISOString(), statements = [db.prepare('INSERT OR IGNORE INTO reward_community (user_id, reward, claimed_at, career_id, device_id) VALUES (?, ?, ?, ?, ?)').bind(account.id, reward, at, DEPOSIT, device)];
+      for (const spec of communityVouchers(reward)) statements.push(...(await issueStatements(db, account.id, spec, { at, when: { sql: 'EXISTS (SELECT 1 FROM reward_community WHERE user_id = ? AND reward = ? AND career_id = ?)', params: [account.id, reward, DEPOSIT] } })).statements);
+      const written = (await db.batch(statements))[0], first = written?.meta?.changes > 0;
+      return json(request, { ok: true, reward, claimed: first, already: !first, mine: first, deposit: true });
+    }
     const written = await db.prepare('INSERT OR IGNORE INTO reward_community (user_id, reward, claimed_at, career_id, device_id) VALUES (?, ?, ?, ?, ?)').bind(account.id, reward, new Date().toISOString(), careerId, device).run();
     if (written?.meta?.changes > 0) return json(request, { ok: true, reward, claimed: true });
     const row = await taken();
@@ -1079,23 +1125,33 @@ async function handleAccounts(request, env, url) {
   // The claim is one statement that writes the row only if the threshold is reached and nobody has it yet (atomic): once for each account and day.
   if (path === '/api/account/rewards/daily' && (request.method === 'GET' || request.method === 'POST')) {
     const day = romeDay();
-    const taken = () => db.prepare('SELECT claimed_at AS claimedAt, device_id AS deviceId FROM reward_claims WHERE user_id = ? AND day = ?').bind(account.id, day).first();
+    const taken = () => db.prepare('SELECT claimed_at AS claimedAt, device_id AS deviceId, career_id AS careerId FROM reward_claims WHERE user_id = ? AND day = ?').bind(account.id, day).first();
     if (request.method === 'GET') { const row = await taken(); return json(request, { ok: true, day, claimed: Boolean(row) }); }
-    let careerId = null, device = null;
+    let careerId = null, device = null, deposit = false;
     try {
       const body = await request.json();
       if (typeof body?.careerId === 'string' && REWARD_ID.test(body.careerId)) careerId = body.careerId;
       if (typeof body?.device === 'string' && REWARD_ID.test(body.device)) device = body.device;
+      deposit = body?.deposit === true;
     } catch { /* no body: no career or device recorded */ }
+    if (deposit) careerId = DEPOSIT;
     const written = await db.prepare('INSERT OR IGNORE INTO reward_claims (user_id, day, claimed_at, career_id, device_id) SELECT ?, ?, ?, ?, ? WHERE COALESCE((SELECT total_ms FROM reward_time WHERE user_id = ? AND scope = ?), 0) >= ?')
       .bind(account.id, day, new Date().toISOString(), careerId, device, account.id, `d:${day}`, REWARD_DAILY_MS).run();
-    if (written?.meta?.changes > 0) return json(request, { ok: true, day, claimed: true });
+    // the prize of the day (the weekly rotation) goes to the deposit; the row of the claim says it did, so that a request repeated after a lost answer finds or completes the same voucher
     const row = await taken();
+    if (row?.careerId === DEPOSIT && deposit) {
+      const voucher = await issueStatements(db, account.id, dailyVoucher(day, dailyRotation(env)));
+      await db.batch(voucher.statements);
+      return json(request, { ok: true, day, claimed: written?.meta?.changes > 0, already: !(written?.meta?.changes > 0), mine: true, deposit: true, ledgerId: voucher.ledgerId });
+    }
+    if (written?.meta?.changes > 0) return json(request, { ok: true, day, claimed: true });
     // already taken: «mine» tells the device that asked that the claim is its own (an answer it never received), so that it credits what it is owed instead of losing it
     if (row) return json(request, { ok: true, day, claimed: false, already: true, mine: Boolean(device && row.deviceId === device) });
     const dayMs = await rewardTimeAdd(db, account.id, `d:${day}`, []);
     return json(request, { ok: true, day, claimed: false, short: true, dayMs });
   }
+  const reward = path.startsWith('/api/account/deposit') || path.startsWith('/api/account/achievements') ? await handleRewards(request, env, new URL(path, url), { json, account, db, unpackSave, romeRotation: dailyRotation(env) }) : null;
+  if (reward) return reward;
   if (path === '/api/logos' || path.startsWith('/api/logos/')) return handleLogos(request, env, db, account, path);
   if (path === '/api/saves' && request.method === 'GET') {
     const { results } = await db.prepare('SELECT s.slot AS slot, s.name AS name, s.meta AS meta, s.revision AS revision, s.size AS size, s.updated_at AS updatedAt, t.progress AS progress, t.career_id AS careerId FROM saves s LEFT JOIN save_state t ON t.user_id = s.user_id AND t.slot = s.slot WHERE s.user_id = ? ORDER BY s.updated_at DESC').bind(account.id).all();
@@ -1138,7 +1194,8 @@ async function handleAccounts(request, env, url) {
     const kept = await slotState(db, account.id, slot, current);
     const outcome = await writeSave(db, account, slot, { current, info: decoded.info, body: source, reason: 'ripristino', lastRevision: kept?.lastRevision ?? 0, origin: { kind: Number.isInteger(body.historyId) ? 'cronologia' : 'dispositivo', replaced: current?.revision ?? null } });
     if (!outcome.written) return conflictAnswer(request, db, account, slot, { code: 'conflict' });
-    return json(request, { ok: true, slot, revision: outcome.revision, updatedAt: outcome.updatedAt, restored: true });
+    const news = await readCareer(db, account.id, decoded, slot);
+    return json(request, { ok: true, slot, revision: outcome.revision, updatedAt: outcome.updatedAt, restored: true, ...news });
   }
   if (sub) return json(request, { error: 'Richiesta non riconosciuta.' }, 404);
   if (request.method === 'GET') {
@@ -1184,7 +1241,8 @@ async function handleAccounts(request, env, url) {
     const origin = { kind: 'auto', baseRevision: body.baseRevision, localRevision: decoded.info.localRevision, claimed: body.origin && typeof body.origin === 'object' ? { device: String(body.origin.device ?? '').slice(0, 40) || null, localRevision: Number.isSafeInteger(body.origin.localRevision) ? body.origin.localRevision : null } : null };
     const outcome = await writeSave(db, account, slot, { current, info: decoded.info, body, reason: 'sostituita', lastRevision: kept?.lastRevision ?? 0, origin });
     if (!outcome.written) return conflictAnswer(request, db, account, slot, { code: 'conflict' });
-    return json(request, { ok: true, slot, revision: outcome.revision, updatedAt: outcome.updatedAt, progress: decoded.info.progress });
+    const news = await readCareer(db, account.id, decoded, slot);
+    return json(request, { ok: true, slot, revision: outcome.revision, updatedAt: outcome.updatedAt, progress: decoded.info.progress, ...news });
   }
   return json(request, { error: 'Richiesta non riconosciuta.' }, 404);
 }

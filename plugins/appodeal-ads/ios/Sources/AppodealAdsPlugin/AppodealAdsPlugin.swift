@@ -273,6 +273,7 @@ public class AppodealAdsPlugin: CAPPlugin, CAPBridgedPlugin {
             let timeout = DispatchWorkItem { [weak self] in self?.finishLoad(format, ready: false, code: "timeout") }
             self.loadTimers[format] = timeout
             DispatchQueue.main.asyncAfter(deadline: .now() + K.loadTimeout, execute: timeout)
+            self.adEvent(format, "request")
             Appodeal.cacheAd(t)
         }
     }
@@ -613,37 +614,43 @@ final class BannerContainer: UIView {
 }
 
 // ---------------------------------------------------------------- Appodeal's delegates
+// What the SDK itself reports, told to the game for its local counters (appodeal-adapter.js), the same words as on Android: request, fill, noFill, impression (the SDK's own «shown» callback), showFailed, closed,
+// expired. Nothing about the player, nothing sent anywhere.
+extension AppodealAdsPlugin {
+    func adEvent(_ format: String, _ event: String) { onMain { self.notifyListeners("adEvent", data: ["format": format, "event": event]) } }
+}
+
 extension AppodealAdsPlugin: AppodealInitializationDelegate {
     public func appodealSDKDidInitialize() { sdkDidInitialize() }
 }
 
 extension AppodealAdsPlugin: AppodealBannerViewDelegate {
-    public func bannerViewDidLoadAd(_ bannerView: APDBannerView, isPrecache precache: Bool) { if bannerView === mrecView { mrecEvent(loaded: true); return }; bannerEvent(loaded: true) }
-    public func bannerView(_ bannerView: APDBannerView, didFailToLoadAdWithError error: Error) { if bannerView === mrecView { log("mrec error: \(error.localizedDescription)"); mrecEvent(loaded: false, failed: true); return }; log("banner error: \(error.localizedDescription)"); bannerEvent(loaded: false, failed: true) }
+    public func bannerViewDidLoadAd(_ bannerView: APDBannerView, isPrecache precache: Bool) { adEvent(bannerView === mrecView ? "mrec" : "banner", "fill"); if bannerView === mrecView { mrecEvent(loaded: true); return }; bannerEvent(loaded: true) }
+    public func bannerView(_ bannerView: APDBannerView, didFailToLoadAdWithError error: Error) { adEvent(bannerView === mrecView ? "mrec" : "banner", "noFill"); if bannerView === mrecView { log("mrec error: \(error.localizedDescription)"); mrecEvent(loaded: false, failed: true); return }; log("banner error: \(error.localizedDescription)"); bannerEvent(loaded: false, failed: true) }
     public func bannerViewDidInteract(_ bannerView: APDBannerView) {}
-    public func bannerViewDidShow(_ bannerView: APDBannerView) { if bannerView === mrecView { return }; bannerEvent(loaded: false, shown: true) }
-    public func bannerViewExpired(_ bannerView: APDBannerView) { log("banner expired") }
+    public func bannerViewDidShow(_ bannerView: APDBannerView) { adEvent(bannerView === mrecView ? "mrec" : "banner", "impression"); if bannerView === mrecView { return }; bannerEvent(loaded: false, shown: true) }
+    public func bannerViewExpired(_ bannerView: APDBannerView) { log("banner expired"); adEvent(bannerView === mrecView ? "mrec" : "banner", "expired") }
 }
 
 extension AppodealAdsPlugin: AppodealInterstitialDelegate {
-    public func interstitialDidLoadAdIsPrecache(_ precache: Bool) { log("interstitial loaded (precache=\(precache))"); onMain { self.seenLoaded["interstitial"] = true }; finishLoad("interstitial", ready: true) }
-    public func interstitialDidFailToLoadAd() { log("interstitial failed to load"); finishLoad("interstitial", ready: false, code: "no-fill") }
-    public func interstitialDidFailToPresentWithError(_ error: Error) { log("interstitial show failed: \(error.localizedDescription)"); finishShow("interstitial", shown: false, rewarded: false, code: "show-failed") }
-    public func interstitialDidPresent() { log("interstitial shown"); onMain { self.presented["interstitial"] = true } }
+    public func interstitialDidLoadAdIsPrecache(_ precache: Bool) { log("interstitial loaded (precache=\(precache))"); adEvent("interstitial", "fill"); onMain { self.seenLoaded["interstitial"] = true }; finishLoad("interstitial", ready: true) }
+    public func interstitialDidFailToLoadAd() { log("interstitial failed to load"); adEvent("interstitial", "noFill"); finishLoad("interstitial", ready: false, code: "no-fill") }
+    public func interstitialDidFailToPresentWithError(_ error: Error) { log("interstitial show failed: \(error.localizedDescription)"); adEvent("interstitial", "showFailed"); finishShow("interstitial", shown: false, rewarded: false, code: "show-failed") }
+    public func interstitialDidPresent() { log("interstitial shown"); adEvent("interstitial", "impression"); onMain { self.presented["interstitial"] = true } }
     public func interstitialWillPresent() {}
-    public func interstitialDidDismiss() { log("interstitial closed"); finishShow("interstitial", shown: true, rewarded: false) }
+    public func interstitialDidDismiss() { log("interstitial closed"); adEvent("interstitial", "closed"); finishShow("interstitial", shown: true, rewarded: false) }
     public func interstitialDidClick() {}
-    public func interstitialDidExpired() {}
+    public func interstitialDidExpired() { adEvent("interstitial", "expired") }
 }
 
 extension AppodealAdsPlugin: AppodealRewardedVideoDelegate {
-    public func rewardedVideoDidLoadAdIsPrecache(_ precache: Bool) { log("rewarded loaded (precache=\(precache))"); onMain { self.seenLoaded["rewarded"] = true }; finishLoad("rewarded", ready: true) }
-    public func rewardedVideoDidFailToLoadAd() { log("rewarded failed to load"); finishLoad("rewarded", ready: false, code: "no-fill") }
-    public func rewardedVideoDidFailToPresentWithError(_ error: Error) { log("rewarded show failed: \(error.localizedDescription)"); finishShow("rewarded", shown: false, rewarded: false, code: "show-failed") }
-    public func rewardedVideoDidPresent() { log("rewarded shown"); onMain { self.rewardEarned = false; self.presented["rewarded"] = true } }
-    public func rewardedVideoWillDismissAndWasFullyWatched(_ wasFullyWatched: Bool) { log("rewarded closed, fullyWatched=\(wasFullyWatched)"); finishShow("rewarded", shown: true, rewarded: wasFullyWatched) }
+    public func rewardedVideoDidLoadAdIsPrecache(_ precache: Bool) { log("rewarded loaded (precache=\(precache))"); adEvent("rewarded", "fill"); onMain { self.seenLoaded["rewarded"] = true }; finishLoad("rewarded", ready: true) }
+    public func rewardedVideoDidFailToLoadAd() { log("rewarded failed to load"); adEvent("rewarded", "noFill"); finishLoad("rewarded", ready: false, code: "no-fill") }
+    public func rewardedVideoDidFailToPresentWithError(_ error: Error) { log("rewarded show failed: \(error.localizedDescription)"); adEvent("rewarded", "showFailed"); finishShow("rewarded", shown: false, rewarded: false, code: "show-failed") }
+    public func rewardedVideoDidPresent() { log("rewarded shown"); adEvent("rewarded", "impression"); onMain { self.rewardEarned = false; self.presented["rewarded"] = true } }
+    public func rewardedVideoWillDismissAndWasFullyWatched(_ wasFullyWatched: Bool) { log("rewarded closed, fullyWatched=\(wasFullyWatched)"); adEvent("rewarded", wasFullyWatched ? "completed" : "closedEarly"); finishShow("rewarded", shown: true, rewarded: wasFullyWatched) }
     /// The ONE place that rewards: the SDK's official completion. `finishShow` pays only when this fired for this very show.
     public func rewardedVideoDidFinish(_ rewardAmount: Float, name rewardName: String?) { log("rewarded FINISHED (official completion)"); onMain { self.rewardEarned = true } }
     public func rewardedVideoDidClick() {}
-    public func rewardedVideoDidExpired() { onMain { _ = 0 } }
+    public func rewardedVideoDidExpired() { adEvent("rewarded", "expired") }
 }

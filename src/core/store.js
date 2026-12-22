@@ -7079,12 +7079,12 @@ export const store = {
     return credited;
   },
   // The Worker's merged time of the open career arrived: the figure is set to it (+ what is not delivered yet) and the blocks of 30/60 minutes are credited up to the confirmed time. Returns the entries credited now.
-  confirmPlayTime(confirmedMs, pendingMs = 0, { at = new Date().toISOString() } = {}) {
+  confirmPlayTime(confirmedMs, pendingMs = 0, { at = new Date().toISOString(), deposited = null } = {}) {
     if (!state.game || state.game.status === 'ended' || !state.career?.id || !Number.isFinite(confirmedMs)) return [];
     const careerId = state.career.id;
     const game = { ...state.game, resources: { ...state.game.resources }, rewards: normalizeRewards(state.game.rewards) };
     const before = JSON.stringify([game.rewards.playMs, game.rewards.paidCapital, game.rewards.paidPrep]);
-    const credited = engineConfirmPlayTime(game, confirmedMs, pendingMs, { at, careerId });
+    const credited = engineConfirmPlayTime(game, confirmedMs, pendingMs, { at, careerId, deposited });
     rewardsJournal.putCareerMs(careerId, game.rewards.playMs);
     if (JSON.stringify([game.rewards.playMs, game.rewards.paidCapital, game.rewards.paidPrep]) === before) return credited;
     state = { ...state, game };
@@ -7183,6 +7183,18 @@ export const store = {
     state = { ...state, game }; persist(); emit();
     return { ok: true, entry, careerId: state.career.id };
   },
+  // A voucher of the Reward Center the Worker fixed to the career that is open (core/funds-credit.js creditVoucher): applied once, saved at once.
+  async applyVoucher({ ledgerId, type, amount, source = null }, { at = new Date().toISOString() } = {}) {
+    const { creditVoucher } = await import('./funds-credit.js?v=20261222-1');
+    if (!state.game || state.game.status === 'ended' || !state.career?.id) return { ok: false, reason: 'senza-carriera' };
+    const party = state.game.party, game = { ...state.game, resources: { ...state.game.resources }, finance: state.game.finance ? deepCopy(state.game.finance) : state.game.finance, party: party ? { ...party, org: party.org ? deepCopy(party.org) : party.org } : party, rewards: normalizeRewards(state.game.rewards) };
+    if (game.rewards.vouchers.includes(ledgerId) || game.rewards.purchases.includes(ledgerId)) return { ok: true, already: true };
+    const entry = creditVoucher(game, { id: ledgerId, type, amount, source, at, date: state.clock.currentDate });
+    if (!entry) return { ok: false, reason: 'non-applicabile' };
+    state = { ...state, game }; persist(); emit();
+    return { ok: true, entry };
+  },
+  voucherApplied(ledgerId) { const rewards = normalizeRewards(state.game?.rewards); return rewards.vouchers.includes(ledgerId) || rewards.purchases.includes(ledgerId); },
   purchasedFundsApplied(ledgerId) { return Boolean(state.game?.rewards?.purchases?.includes(ledgerId)); },
   reconcileRewards() { const next = reconcileRewardsState(state); if (next !== state) { state = next; emit(); } return state.game?.rewards ?? null; },
   // What leaving an accord does, told before the player confirms: the relations, the polls, who stays and who leads, and what a closed window keeps as it is.
@@ -8740,7 +8752,7 @@ export const store = {
 // (its own actions), what reads (views, previews, odds), the saves, the menu and the settings of the account stay available. Everything else refuses and changes nothing.
 const NIGHT_ALLOWED = new Set(['subscribe', 'openVotes', 'votesStoppingTheWeek', 'setHeadlessVoter', 'navigate', 'save', 'preserveCheck', 'saveToSlot', 'loadSlot', 'exportSlot', 'restoreLocalVersion', 'exportLocalVersion', 'deleteSlot', 'loadGame', 'exportSave', 'careerIdsOnDevice', 'resumeLastCareer', 'clearAllSaves', 'setRealReference',
   'setElectionNightLive', 'electionNightLive', 'sceneChoose', 'sceneAbandon', 'sceneSkip', 'sceneMarkSeen', 'sceneView', 'advanceElectionNight', 'answerElectionNight', 'concludeElectionNight', 'dismissCelebration', 'dismissOutcome', 'homePlace', 'races', 'raceLapses', 'raceCandidates', 'hallOfFame', 'retirementProblem', 'legacyPreview',
-  'addPlayTime', 'confirmPlayTime', 'setRewardsAuthoritative', 'creditDailyReward', 'creditCommunityReward', 'onRewardCredit', 'claimAdReward', 'claimFundsAdReward', 'partyRoleView', 'officialsView', 'officialPreview', 'designateOfficial', 'revokeOfficial', 'appointmentPreview', 'startMembershipCampaign', 'claimTreasuryAdReward', 'claimPrepAdReward', 'adExtraStatus', 'claimPurchasedFunds', 'purchasedFundsApplied', 'setPlayerAvatar', 'reconcileRewards', 'setMunicipalPopulation', 'setLocalCalendar', 'setElectoralGeography', 'nationalOverview', 'reset', 'createCareer',
+  'addPlayTime', 'confirmPlayTime', 'setRewardsAuthoritative', 'creditDailyReward', 'creditCommunityReward', 'onRewardCredit', 'claimAdReward', 'claimFundsAdReward', 'partyRoleView', 'officialsView', 'officialPreview', 'designateOfficial', 'revokeOfficial', 'appointmentPreview', 'startMembershipCampaign', 'claimTreasuryAdReward', 'claimPrepAdReward', 'adExtraStatus', 'claimPurchasedFunds', 'purchasedFundsApplied', 'applyVoucher', 'voucherApplied', 'setPlayerAvatar', 'reconcileRewards', 'setMunicipalPopulation', 'setLocalCalendar', 'setElectoralGeography', 'nationalOverview', 'reset', 'createCareer',
   'setReferenceGovernment', 'setParliamentaryGroups', 'setTerritorialData', 'weeklyNewsPopup', 'dismissHomeNews', 'syncRealContacts', 'cloudSnapshot', 'hasCareer', 'getState', 'getLastSaved', 'revision', 'removeHallEntry', 'retireCareer', 'changeMember', 'planPreview', 'presidencyView', 'pollScenarioView']);
 for (const name of Object.keys(store)) {
   const original = store[name];

@@ -182,8 +182,8 @@ async function entitlementsOf(db, userId, now = Date.now()) {
 async function overview(env, db, userId, now = Date.now(), open = purchasesEnabled(env)) {
   const ref = await accountRef(userId);
   const [credits, delivered, purchases] = await Promise.all([
-    db.prepare('SELECT ledger_id AS ledgerId, product_id AS productId, amount, created_at AS createdAt FROM credit_ledger WHERE user_id = ? AND state = \'pending\' ORDER BY created_at').bind(userId).all(),
-    db.prepare('SELECT ledger_id AS ledgerId, amount, career_id AS careerId FROM credit_ledger WHERE user_id = ? AND state = \'delivered\' AND career_id IS NOT NULL ORDER BY delivered_at DESC LIMIT 200').bind(userId).all(),
+    db.prepare('SELECT ledger_id AS ledgerId, product_id AS productId, amount, created_at AS createdAt FROM credit_ledger WHERE user_id = ? AND state = \'pending\' AND source = \'iap\' ORDER BY created_at').bind(userId).all(),
+    db.prepare('SELECT ledger_id AS ledgerId, amount, career_id AS careerId FROM credit_ledger WHERE user_id = ? AND state = \'delivered\' AND source = \'iap\' AND career_id IS NOT NULL ORDER BY delivered_at DESC LIMIT 200').bind(userId).all(),
     db.prepare('SELECT product_id AS productId, kind, state, expires_at AS expiresAt, auto_renewing AS autoRenewing, base_plan AS basePlan, created_at AS at FROM purchases WHERE user_id = ? ORDER BY created_at DESC LIMIT 50').bind(userId).all()
   ]);
   return { ok: true, purchasesEnabled: open, accountRef: ref, appleAccountToken: await appleAccountToken(userId), entitlements: await entitlementsOf(db, userId, now), credits: credits.results ?? [], deliveries: delivered.results ?? [], purchases: (purchases.results ?? []).map(row => ({ ...row, autoRenewing: row.autoRenewing == null ? null : Boolean(row.autoRenewing) })) };
@@ -351,7 +351,7 @@ export async function handleBilling(request, env, url, { json, accountOf, ensure
     if (!/^iap-funds-[0-9a-f]{16,128}$/.test(ledgerId)) return json(request, { error: 'Accredito non valido.' }, 400);
     const careerId = typeof body?.careerId === 'string' && /^[\w-]{1,80}$/.test(body.careerId) ? body.careerId : null;
     const device = typeof body?.device === 'string' && /^[\w-]{1,80}$/.test(body.device) ? body.device : null;
-    const done = await db.prepare('UPDATE credit_ledger SET state = \'delivered\', career_id = ?, device_id = ?, delivered_at = ? WHERE ledger_id = ? AND user_id = ? AND state = \'pending\'').bind(careerId, device, new Date().toISOString(), ledgerId, account.id).run();
+    const done = await db.prepare('UPDATE credit_ledger SET state = \'delivered\', career_id = ?, device_id = ?, delivered_at = ? WHERE ledger_id = ? AND user_id = ? AND (state = \'pending\' OR (state = \'assigned\' AND career_id = ?))').bind(careerId, device, new Date().toISOString(), ledgerId, account.id, careerId).run();
     const row = await db.prepare('SELECT state, career_id AS careerId FROM credit_ledger WHERE ledger_id = ? AND user_id = ?').bind(ledgerId, account.id).first();
     if (!row) return json(request, { error: 'Accredito non trovato.', code: 'not-found' }, 404);
     if (row.state === 'refunded') return json(request, { error: 'Questo acquisto è stato rimborsato: i fondi non sono più accreditabili.', code: 'refunded' }, 409);

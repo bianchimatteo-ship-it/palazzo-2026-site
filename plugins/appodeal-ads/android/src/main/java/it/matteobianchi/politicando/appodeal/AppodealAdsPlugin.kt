@@ -244,42 +244,47 @@ class AppodealAdsPlugin : Plugin() {
         })
     }
 
+    // What the SDK itself reports, told to the game for its local counters (appodeal-adapter.js): request, fill, noFill, impression (the SDK's own «shown» callback, never the call to show), showFailed, closed,
+    // expired. No data about the player, nothing sent anywhere.
+    private fun adEvent(format: String, event: String) { try { notifyListeners("adEvent", obj("format" to format, "event" to event)) } catch (e: Throwable) { /* a counter never breaks an ad */ } }
+
     private fun setCallbacks() {
         if (callbacksSet) return
         callbacksSet = true
         Appodeal.setInterstitialCallbacks(object : InterstitialCallbacks {
-            override fun onInterstitialLoaded(isPrecache: Boolean) { Log.d(TAG, "interstitial loaded"); finishLoad("interstitial", true) }
-            override fun onInterstitialFailedToLoad() { Log.d(TAG, "interstitial failed to load"); finishLoad("interstitial", false, "no-fill") }
-            override fun onInterstitialShown() { Log.d(TAG, "interstitial shown") }
-            override fun onInterstitialShowFailed() { Log.d(TAG, "interstitial show failed"); finishShow("interstitial", false, false, "show-failed") }
+            override fun onInterstitialLoaded(isPrecache: Boolean) { Log.d(TAG, "interstitial loaded"); adEvent("interstitial", "fill"); finishLoad("interstitial", true) }
+            override fun onInterstitialFailedToLoad() { Log.d(TAG, "interstitial failed to load"); adEvent("interstitial", "noFill"); finishLoad("interstitial", false, "no-fill") }
+            override fun onInterstitialShown() { Log.d(TAG, "interstitial shown"); adEvent("interstitial", "impression") }
+            override fun onInterstitialShowFailed() { Log.d(TAG, "interstitial show failed"); adEvent("interstitial", "showFailed"); finishShow("interstitial", false, false, "show-failed") }
             override fun onInterstitialClicked() {}
-            override fun onInterstitialClosed() { Log.d(TAG, "interstitial closed"); finishShow("interstitial", true, false) }
-            override fun onInterstitialExpired() { loaded["interstitial"] = false }
+            override fun onInterstitialClosed() { Log.d(TAG, "interstitial closed"); adEvent("interstitial", "closed"); finishShow("interstitial", true, false) }
+            override fun onInterstitialExpired() { loaded["interstitial"] = false; adEvent("interstitial", "expired") }
         })
         Appodeal.setRewardedVideoCallbacks(object : RewardedVideoCallbacks {
-            override fun onRewardedVideoLoaded(isPrecache: Boolean) { Log.d(TAG, "rewarded loaded"); finishLoad("rewarded", true) }
-            override fun onRewardedVideoFailedToLoad() { Log.d(TAG, "rewarded failed to load"); finishLoad("rewarded", false, "no-fill") }
-            override fun onRewardedVideoShown() { Log.d(TAG, "rewarded shown"); rewardEarned = false }
-            override fun onRewardedVideoShowFailed() { Log.d(TAG, "rewarded show failed"); finishShow("rewarded", false, false, "show-failed") }
+            override fun onRewardedVideoLoaded(isPrecache: Boolean) { Log.d(TAG, "rewarded loaded"); adEvent("rewarded", "fill"); finishLoad("rewarded", true) }
+            override fun onRewardedVideoFailedToLoad() { Log.d(TAG, "rewarded failed to load"); adEvent("rewarded", "noFill"); finishLoad("rewarded", false, "no-fill") }
+            override fun onRewardedVideoShown() { Log.d(TAG, "rewarded shown"); adEvent("rewarded", "impression"); rewardEarned = false }
+            override fun onRewardedVideoShowFailed() { Log.d(TAG, "rewarded show failed"); adEvent("rewarded", "showFailed"); finishShow("rewarded", false, false, "show-failed") }
             override fun onRewardedVideoClicked() {}
             // The ONLY place that rewards: the SDK says the video was viewed to the end.
             override fun onRewardedVideoFinished(amount: Double, currency: String) { Log.d(TAG, "rewarded finished (official completion)"); rewardEarned = true }
-            override fun onRewardedVideoClosed(finished: Boolean) { Log.d(TAG, "rewarded closed, finished=$finished"); finishShow("rewarded", true, finished) }
-            override fun onRewardedVideoExpired() { loaded["rewarded"] = false }
+            override fun onRewardedVideoClosed(finished: Boolean) { Log.d(TAG, "rewarded closed, finished=$finished"); adEvent("rewarded", if (finished) "completed" else "closedEarly"); finishShow("rewarded", true, finished) }
+            override fun onRewardedVideoExpired() { loaded["rewarded"] = false; adEvent("rewarded", "expired") }
         })
         Appodeal.setMrecCallbacks(object : MrecCallbacks {
-            override fun onMrecLoaded(isPrecache: Boolean) { Log.d(TAG, "mrec LOADED (precache=$isPrecache, waitingForIt=${mrecCall != null})"); mrecCaching = false; mrecLoaded = true; finishMrecWait(true); notifyListeners("adLoaded", obj("format" to "mrec")) }
-            override fun onMrecFailedToLoad() { Log.d(TAG, "mrec LOAD FAILED (no-fill: no ad from any network)"); mrecCaching = false; mrecLoaded = false; finishMrecWait(false, "no-fill") }
-            override fun onMrecShown() { Log.d(TAG, "mrec SHOWN (the SDK counts the impression)") }
-            override fun onMrecShowFailed() { Log.d(TAG, "mrec SHOW FAILED"); removeMrecView() }
+            override fun onMrecLoaded(isPrecache: Boolean) { Log.d(TAG, "mrec LOADED (precache=$isPrecache, waitingForIt=${mrecCall != null})"); mrecCaching = false; mrecLoaded = true; adEvent("mrec", "fill"); finishMrecWait(true); notifyListeners("adLoaded", obj("format" to "mrec")) }
+            override fun onMrecFailedToLoad() { Log.d(TAG, "mrec LOAD FAILED (no-fill: no ad from any network)"); mrecCaching = false; mrecLoaded = false; adEvent("mrec", "noFill"); finishMrecWait(false, "no-fill") }
+            override fun onMrecShown() { Log.d(TAG, "mrec SHOWN (the SDK counts the impression)"); adEvent("mrec", "impression") }
+            override fun onMrecShowFailed() { Log.d(TAG, "mrec SHOW FAILED"); adEvent("mrec", "showFailed"); removeMrecView() }
             override fun onMrecClicked() {}
-            override fun onMrecExpired() { Log.d(TAG, "mrec expired"); mrecLoaded = false }
+            override fun onMrecExpired() { Log.d(TAG, "mrec expired"); mrecLoaded = false; adEvent("mrec", "expired") }
         })
         Appodeal.setBannerCallbacks(object : BannerCallbacks {
             // «loaded» = the SDK has an ad for the banner. A show asked for earlier (showBanner waiting for it) is done NOW, on this callback: no waiting for the next retry of the game.
             override fun onBannerLoaded(height: Int, isPrecache: Boolean) {
                 Log.d(TAG, "banner LOADED (height ${height}dp, precache=$isPrecache, waitingForIt=${bannerCall != null})")
                 bannerContentHeightDp = height
+                adEvent("banner", "fill")
                 notifyListeners("adLoaded", obj("format" to "banner"))
                 val waiting = bannerCall
                 if (waiting != null) attachAndShowBanner(waiting) else if (banner != null) notifyBannerHeight(height)
@@ -287,11 +292,12 @@ class AppodealAdsPlugin : Plugin() {
             override fun onBannerFailedToLoad() {
                 Log.d(TAG, "banner LOAD FAILED (no ad from any network: the SDK asks again by itself; waitingForIt=${bannerCall != null})")
                 finishBannerWait(false, "no-fill")
+                adEvent("banner", "noFill")
             }
-            override fun onBannerShown() { Log.d(TAG, "banner SHOWN (the SDK counts the impression)") }
-            override fun onBannerShowFailed() { Log.d(TAG, "banner SHOW FAILED (the SDK refused to show it)"); removeBannerView(); notifyBannerHeight(0) }
+            override fun onBannerShown() { Log.d(TAG, "banner SHOWN (the SDK counts the impression)"); adEvent("banner", "impression") }
+            override fun onBannerShowFailed() { Log.d(TAG, "banner SHOW FAILED (the SDK refused to show it)"); adEvent("banner", "showFailed"); removeBannerView(); notifyBannerHeight(0) }
             override fun onBannerClicked() {}
-            override fun onBannerExpired() { Log.d(TAG, "banner expired") }
+            override fun onBannerExpired() { Log.d(TAG, "banner expired"); adEvent("banner", "expired") }
         })
     }
 
@@ -332,7 +338,7 @@ class AppodealAdsPlugin : Plugin() {
                     val timeout = Runnable { Log.d(TAG, "mrec: nothing loaded within ${BANNER_WAIT_MS} ms (timeout: slow network or no answer; the request stays open)"); finishMrecWait(false, "timeout") }
                     mrecWait = timeout
                     handler.postDelayed(timeout, BANNER_WAIT_MS)
-                    if (!mrecCaching) { mrecCaching = true; Appodeal.cache(a, Appodeal.MREC) }
+                    if (!mrecCaching) { mrecCaching = true; adEvent("mrec", "request"); Appodeal.cache(a, Appodeal.MREC) }
                 } catch (e: Throwable) { Log.e(TAG, "mrec prepare", e); finishMrecWait(false, "error") }
             }
         } catch (e: Throwable) { call.resolve(obj("ready" to false, "code" to "error")) }
@@ -358,7 +364,7 @@ class AppodealAdsPlugin : Plugin() {
                         "mrec" -> {
                             if (Appodeal.isLoaded(Appodeal.MREC)) { mrecLoaded = true; call.resolve(obj("requested" to false, "loaded" to true)); return@runOnUiThread }
                             val fresh = !mrecCaching
-                            if (fresh) { mrecCaching = true; Appodeal.cache(a, Appodeal.MREC) }
+                            if (fresh) { mrecCaching = true; adEvent("mrec", "request"); Appodeal.cache(a, Appodeal.MREC) }
                             Log.d(TAG, "preload mrec: ${if (fresh) "requested" else "already in flight"}")
                             call.resolve(obj("requested" to fresh, "loaded" to false))
                         }
@@ -442,6 +448,7 @@ class AppodealAdsPlugin : Plugin() {
                     val timeout = Runnable { finishLoad(format, false, "timeout") }
                     loadTimeouts[format] = timeout
                     handler.postDelayed(timeout, LOAD_TIMEOUT_MS)
+                    adEvent(format, "request")
                     Appodeal.cache(a, t)
                 } catch (e: Throwable) { loadCalls.remove(format); call.resolve(obj("ready" to false, "code" to "error")) }
             }

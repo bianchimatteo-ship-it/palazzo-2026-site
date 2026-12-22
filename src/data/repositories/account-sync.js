@@ -293,7 +293,8 @@ export function forgetAccountIf(username) {
 export const accountInfo = () => call('/api/account/me');
 // The daily reward of the game: the Worker checks the 5 minutes of the day it holds for the account and gives the reward once for each account and day (Europe/Rome):
 // { claimed: true } the first time; { claimed: false, already: true, mine } afterwards (mine: the claim was this device's); { claimed: false, short: true, dayMs } while the minutes are not enough.
-export const claimDailyReward = (careerId, device = null) => call('/api/account/rewards/daily', { method: 'POST', body: { ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}) } });
+// `deposit: true` (every call that earns a prize): the prize goes to the Reward Center of the account (worker-rewards.js); a Worker of before ignores it, answers without `deposit` and the career is credited as it was.
+export const claimDailyReward = (careerId, device = null, deposit = false) => call('/api/account/rewards/daily', { method: 'POST', body: { ...(deposit ? { deposit: true } : {}), ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}) } });
 // The time played, merged across the devices of the account (apart from the saves): sends the spans counted here and the career asked about, gets the merged totals of today and of that career.
 export const syncRewardTime = body => call('/api/account/rewards/time', { method: 'POST', body });
 export const dailyRewardStatus = () => call('/api/account/rewards/daily');
@@ -393,13 +394,14 @@ export async function deleteCloudSave(slot) {
   return { deleted: true, unlinked: true };
 }
 // The blocks of 30/60 minutes of a career, confirmed to the Worker: { claims: [{ kind, n }] } → results [{ kind, n, status: 'first' | 'recorded' | 'short' | 'invalid' }].
+export const accountCall = (path, options) => call(path, options);   // the modules loaded on demand (the Reward Center, the profile, the Pass) use the same session, retries and errors
 export const claimRewardBlocks = body => call('/api/account/rewards/blocks', { method: 'POST', body });
 // A one-off community reward (today «instagram»): the Worker gives it once for each account: { claimed: true } the first time, { claimed: false, already: true, mine } afterwards.
-export const claimAdRewardOnServer = (id, careerId, device = null, platform = null, reward = null) => call('/api/account/rewards/ad', { method: 'POST', body: { id: String(id), ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}), ...(platform ? { platform: String(platform) } : {}), ...(reward ? { reward: String(reward) } : {}) } });   // `platform` lets the Worker check the rewarded format of THAT platform
+export const claimAdRewardOnServer = (id, careerId, device = null, platform = null, reward = null, extra = {}) => call('/api/account/rewards/ad', { method: 'POST', body: { id: String(id), ...extra, ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}), ...(platform ? { platform: String(platform) } : {}), ...(reward ? { reward: String(reward) } : {}) } });   // `platform` lets the Worker check the rewarded format of THAT platform
 // The remote advertising configuration (public, no account) and the booking of a rewarded video of a device without an account: the Worker validates both (docs/inmobi.md).
 export const fetchAdsConfig = () => call('/api/account/ads/config', { auth: false, timeout: 8000 });
 export const claimAdRewardForDevice = (id, careerId, device, platform = null, reward = null) => call('/api/account/ads/reward', { method: 'POST', auth: false, body: { id: String(id), ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}), ...(platform ? { platform: String(platform) } : {}), ...(reward ? { reward: String(reward) } : {}) } });
-export const claimCommunityReward = (reward, careerId, device = null) => call(`/api/account/rewards/community/${encodeURIComponent(reward)}`, { method: 'POST', body: { ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}) } });
+export const claimCommunityReward = (reward, careerId, device = null, deposit = false) => call(`/api/account/rewards/community/${encodeURIComponent(reward)}`, { method: 'POST', body: { ...(deposit ? { deposit: true } : {}), ...(careerId ? { careerId: String(careerId) } : {}), ...(device ? { device: String(device) } : {}) } });
 // In-app purchases (worker-billing.js). The Worker verifies every purchase with Google Play; the game only sends tokens and shows the answer.
 export const billingOverview = () => call('/api/billing/entitlements');
 export const billingVerify = (productId, purchaseToken, store = null) => call('/api/billing/verify', { method: 'POST', timeout: 20000, body: store === 'apple' ? { store, productId, signedTransaction: purchaseToken } : { productId, purchaseToken } });

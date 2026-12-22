@@ -33,7 +33,7 @@ globalThis.location = new URL('http://127.0.0.1:8794/');
 const client = await module('src/data/repositories/account-sync.js');
 const { startLocalWorker } = await import('./lib/local-worker.mjs');
 const local = await startLocalWorker({ port: 8794 });
-local.env.ADS_CONFIG = JSON.stringify({ android: { accountId: 'abcdef0123456789abcdef0123456789', enabled: true, rewarded: { enabled: true } } });   // the rewarded format is on (remote configuration): the Worker books a video only then (docs/inmobi.md)
+local.env.AD_PER_MINUTE = '1000'; local.env.ADS_CONFIG = JSON.stringify({ android: { accountId: 'abcdef0123456789abcdef0123456789', enabled: true, rewarded: { enabled: true } } });   // the rewarded format is on (remote configuration): the Worker books a video only then (docs/inmobi.md)
 
 // ----- the virtual clock: the Worker reads Date.now() too -----
 const realNow = Date.now.bind(Date);
@@ -706,12 +706,12 @@ const HOUR = 3600000;
   for (const bad of [undefined, '', 'corto', 'x'.repeat(200), 'con spazi non validi', { id: 1 }]) assert.match(String((await post(tokenA, '/api/account/rewards/ad', { id: bad })).error ?? ''), /non valido/, `Identificativo non valido rifiutato: ${JSON.stringify(bad)}`);
   const resp = await local.worker.fetch(new Request(`${local.origin}/api/account/rewards/ad`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'adm-senza-account' }) }), local.env);
   assert.equal(resp.status, 401, 'Senza account non si registra nulla sul servizio.');
-  // the daily limit (30): the rest is refused, and the duplicate of one already booked is still told apart
+  // no daily limit; the duplicate of one already booked is still told apart
   const tokenC = await register('video.tre'); let credited = 0, limited = 0;
   for (let i = 0; i < 33; i += 1) { const answer = await post(tokenC, '/api/account/rewards/ad', { id: `adm-limite-${String(i).padStart(4, '0')}`, careerId: career }); if (answer.credited) credited += 1; else if (answer.code === 'limit') limited += 1; }
-  assert.deepEqual([credited, limited], [30, 3], 'Al massimo 30 video al giorno per account.');
+  assert.deepEqual([credited, limited], [33, 0], 'Nessun limite giornaliero di video per account.');
   assert.equal((await post(tokenC, '/api/account/rewards/ad', { id: 'adm-limite-0000' })).duplicate, true, 'Un completamento già registrato resta un duplicato, non un superamento del limite.');
-  lines.push('video con premio: un solo accredito per completamento e account (anche con richieste insieme), account isolati, identificativi non validi e senza account rifiutati, limite giornaliero');
+  lines.push('video con premio: un solo accredito per completamento e account (anche con richieste insieme), account isolati, identificativi non validi e senza account rifiutati, nessun limite giornaliero');
 }
 
 // ============ 6. nothing unused is left, nothing leaks ============

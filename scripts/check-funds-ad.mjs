@@ -1,4 +1,4 @@
-// The two rewarded videos of the game on ONE Appodeal placement (`default`, Android): the poll bonus (+0,15, AD_REWARD, daily limit) and 1.000 € of personal funds (no limit). A scripted native plugin
+// The two rewarded videos of the game on ONE Appodeal placement (`default`, Android): the poll bonus (+0,15, AD_REWARD, no limit) and 1.000 € of personal funds (no limit). A scripted native plugin
 // (the answers of plugins/appodeal-ads, Kotlin), the real adapter (data/repositories/appodeal-adapter.js), the real rewards service and its lazy funds offer (ui/rewards-service.js, ui/funds-ad.js), the
 // real store and the real Worker code (local stand-in of Cloudflare). What is checked: every show is `default` (no other placement is ever asked for, no reward read from the dashboard), the kind is
 // the one of the button and goes to the Worker, every completed funds video is 1.000 € to the personal funds (never the party's treasury) with no limit of the game, nothing for a video closed early,
@@ -37,7 +37,7 @@ function fakePlugin() {
   return plugin;
 }
 
-const local = await startLocalWorker({ port: 8797 });
+const local = await startLocalWorker({ port: 8797 }); local.env.AD_PER_MINUTE = '1000';
 // (the harness replaces fetch for its own files: the Worker is called directly, as check-rewards-sync does)
 const call = async (path, body, token = null) => { const r = await local.worker.fetch(new Request(`${local.origin}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) }), local.env); const data = await r.json().catch(() => ({})); if (!r.ok) { const error = new Error(data.error ?? 'errore'); error.status = r.status; error.data = data; throw error; } return data; };
 const claimGuestAd = (platform) => (id, careerId, device, reward = null) => call('/api/account/ads/reward', { id, device, platform, ...(careerId ? { careerId } : {}), ...(reward ? { reward } : {}) });
@@ -196,10 +196,10 @@ try {
     const ids = Array.from({ length: 40 }, (_, index) => `apd-limite${String(index).padStart(23, '0')}`);
     for (const id of ids) assert.equal((await claimGuestAd('android')(id, null, 'dev-limite', 'fondi')).credited, true, 'Nessun limite giornaliero per i fondi.');
     assert.equal((await claimGuestAd('android')('apd-sondaggi-dopo-i-fondi-0001', null, 'dev-limite', 'sondaggi')).credited, true, 'I video dei fondi non consumano il limite dei video sondaggi.');
-    // the poll bonus keeps its daily limit (AD_DAILY_MAX of worker.js), the funds go on after it
+    // the poll bonus has no daily limit either (the 30 of before are gone)
     let refused = null;
     for (let index = 0; index < 60 && !refused; index++) { try { await claimGuestAd('android')(`apd-limite-sondaggi${String(index).padStart(12, '0')}`, null, 'dev-limite', 'sondaggi'); } catch (error) { refused = error; } }
-    assert.ok(refused && refused.status === 429, 'Bonus sondaggi: il limite giornaliero resta.');
+    assert.equal(refused, null, 'Bonus sondaggi: nessun limite giornaliero.');
     assert.equal((await claimGuestAd('android')('apd-fondi-dopo-il-limite-00001', null, 'dev-limite', 'fondi')).credited, true, 'Fondi: nessun limite anche dopo il limite dei sondaggi.');
     assert.equal((await claimGuestAd('ios')('apd-ios-000000000000000000000001', null, 'dev-ios', 'fondi')).credited, true, 'iOS 1.0.4+: come su Android, i fondi si accreditano una volta sola per video con il bridge Appodeal.');
     assert.equal((await claimGuestAd('ios')('apd-ios-000000000000000000000001', null, 'dev-ios', 'fondi')).duplicate, true, 'iOS: lo stesso video non si accredita due volte.');
