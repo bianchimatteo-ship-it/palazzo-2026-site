@@ -781,6 +781,9 @@ Solo locale: nessun push, nessun deploy, Production e store non toccati.
 **NON RIPRODOTTO**
 - Difetto grafico di Persone (rettangoli verdi e neri, 1600×956): 9 schermate della versione di partenza e 6 della nuova, DPR 2, neve e luci attive, scorrimento rapido, Chrome con GPU Metal; confronto fra lo scatto immediato e quello a pagina ferma. Nessun riquadro anomalo in entrambe. Non lo dichiaro risolto: manca `riferimento_grafico_persone_ZIP51.webp`. Nessuna modifica «alla cieca» è stata fatta.
 
+**FAIL ATTESO, DA CHIUDERE PRIMA DEL DEPLOY**
+- `check-build-stamp`: il timbro `20261219-5` è fermo e 79 file timbrati sono cambiati. Prima di pubblicare: `npm run version:build`, poi portale e www, altrimenti chi ha già aperto il gioco riceve i file vecchi dalla cache. Il Worker (con la migrazione 0019) va pubblicato prima dell'app.
+
 **NON ESEGUITO**
 - Prove su telefoni reali, Safari e app iOS/Android.
 - Sito TEST e Production: nessun deploy, quindi nessuna verifica lì.
