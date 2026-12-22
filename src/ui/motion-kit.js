@@ -61,3 +61,24 @@ export function playUiMotion(root, { motion = 'off', key = '' } = {}) {
   frame = raf(tick);
   return true;
 }
+
+// The entrances of the style sheets (a chart that draws itself, a panel that opens, a dialog that rises) belong to the moment something APPEARS. A redraw of the same view builds the same elements again, and the browser would play
+// them all once more at every click: here they are put at once on their last frame. What is really new keeps its entrance: another page, another tab, another week, a dialog that was not there, a card just done, a `details` opened.
+const LAYERS = '.toast, .modal-backdrop, .profile-modal-backdrop, .report-backdrop, .outcome-overlay, .celebration, .menu-popup, [role="dialog"]';
+const seen = { view: null, layers: new Set() };
+const layerKey = el => `${String(el.className).replace(/\b(is-new|is-fresh)\b/g, '').trim()}|${(el.querySelector('h1, h2, h3') ?? el).textContent.trim().slice(0, 80)}`;
+export function settleRedraw(root, view) {
+  if (!root?.querySelectorAll || !root.ownerDocument?.getAnimations) return 0;
+  const tabs = [...root.querySelectorAll('[role="tab"][aria-selected="true"], .tab-active, [aria-pressed="true"]')].map(el => el.textContent.trim().slice(0, 40)).join('|'), key = `${view}|${tabs}`;
+  const layers = [...root.querySelectorAll(LAYERS)], keys = new Map(layers.map(el => [el, layerKey(el)])), same = key === seen.view;
+  const known = new Set([...keys].filter(([, id]) => seen.layers.has(id)).map(([el]) => el)); let count = 0;
+  seen.view = key; seen.layers = new Set(keys.values());
+  if (!same && !known.size) return 0;
+  for (const animation of root.ownerDocument.getAnimations()) {
+    const el = animation.effect?.target; if (!animation.animationName || !el || !root.contains(el) || el.closest('.pv-live, .is-just-done, .scene, .night, .aula-overlay, .protest-stage, .is-entering')) continue;
+    const layer = el.closest(LAYERS); if (layer ? !known.has(layer) : !same) continue;
+    if (animation.effect.getComputedTiming().iterations === Infinity) continue;
+    try { animation.finish(); count += 1; } catch { /* already over */ }
+  }
+  return count;
+}

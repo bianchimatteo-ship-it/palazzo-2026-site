@@ -76,7 +76,7 @@ import { entitlements } from '../core/entitlements.js?v=20261222-5';
 import { MODE_PRODUCTS, canStartMode, modeOfScenario, setModeRights } from '../data/mode-access.js?v=20261222-5';
 import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261222-5';
 import { createBillingService } from '../data/repositories/billing-service.js?v=20261222-5';
-import { playUiMotion } from './motion-kit.js?v=20261222-5';
+import { playUiMotion, settleRedraw } from './motion-kit.js?v=20261222-5';
 let enteredPage = null;
 import { FINANCE_TEXT, modeGuideOf, pageAvailability, partySectionLabel, peoplePageText, peopleMode } from '../core/mode-matrix.js?v=20261222-5';
 import { FORMS as STATE_FORMS, REGIME_ROLES, electoralModeOf, isScenarioStart, modeProfile, positionOf, careerFieldsOf, defaultRegimeRole, formAllows as stateFormAllows, formOf as stateFormOf, regimeRoleOf, rolesOfScenario } from '../core/game-modes.js?v=20261222-5';
@@ -1083,6 +1083,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       try { dir.openWith(builders => builders.sequenceFromTemplate(template, { head: name, heir: name }, { id: `cine-${shot.id}`, seed: shot.id }), { studio: false }).catch(() => { /* the static card stays */ }); setTimeout(() => store.cinematicDone(), 0); } catch { /* the static card stays */ }
     } }
     if (typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches) import('./mobile-fold.js?v=20261222-5').then(module => module.foldLongLists(root, state.ui.activePage)).catch(() => {});
+    // (once the drawing is really over: the panels the player had open are opened again after the page is built)
+    if (settings.interfaceMotion !== 'off') { const view = `${state.ui.activePage}|${state.game?.week?.index ?? ''}|${state.career?.id ?? ''}`; queueMicrotask(() => settleRedraw(root, view)); }
     playUiMotion(root, { motion: settings.interfaceMotion, key: `${state.ui.activePage}|${state.game?.week?.index ?? ''}|${state.career?.id ?? ''}` });
     // a long page gets its index («In questa pagina») once the page is drawn; a lazy page that is still loading is looked at again when it arrives (the next drawing)
     if (!wizard && !menu.open) import('./page-outline.js?v=20261222-5').then(module => module.addPageOutline(root)).catch(() => {});

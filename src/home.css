@@ -462,7 +462,7 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
 .top-band span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 28px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .top-band-left { color: var(--ink-hi, #e9edf5); opacity: .8; flex: 1 1 auto; display: block !important; line-height: 28px; }
 .top-band-right { flex: 0 0 auto; }
-.top-band-dot { width: 5px; height: 5px; border-radius: 50%; background: #d6b25e; box-shadow: 0 0 0 0 rgba(214, 178, 94, .5); animation: top-band-pulse 3.2s ease-out infinite; }
+.top-band-dot { width: 5px; height: 5px; border-radius: 50%; background: #d6b25e; box-shadow: 0 0 0 0 rgba(214, 178, 94, .5); animation: top-band-pulse 3.2s ease-out 2; }
 @keyframes top-band-pulse { 0% { box-shadow: 0 0 0 0 rgba(214, 178, 94, .45); } 70%, 100% { box-shadow: 0 0 0 6px rgba(214, 178, 94, 0); } }
 @media (prefers-reduced-motion: reduce) { .top-band-dot { animation: none; } }
 @media (max-width: 1023px) and (min-width: 601px) { .top-band { padding-left: 27px; padding-right: 27px; } .top-band::after { left: 27px; right: 27px; } }
