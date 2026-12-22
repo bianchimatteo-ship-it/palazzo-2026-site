@@ -213,7 +213,7 @@ export const PHRASES = [
   ["Gratuita", "Free"],
   ["{} anni", "{} years old"],
   ["# anni", "# years old"],
-  [" · lavora contro di te", " · working against you"],
+  ["· lavora contro di te", "· working against you"],
   [" · sorvegliato", " · under watch"],
   ["Ambizione", "Ambition"],
   ["Influenza", "Influence"],

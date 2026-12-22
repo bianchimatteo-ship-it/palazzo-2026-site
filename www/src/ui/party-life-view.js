@@ -1,9 +1,11 @@
 // VITA INTERNA — the people behind the currents, what they ask, the agreements, the congress, the local leaders, the
 // rebuilding of the party and the way it is founded, merged or renamed. All simulated: no real person appears here.
 import { costProblem, lifeOverview, partyOpsAvailability } from '../core/career-engine.js?v=20261219-5';
+import { avatarOf } from '../core/avatar.js?v=20261219-5';
+import { avatarSvg } from './avatar-svg.js?v=20261219-5';
 import { mergeCandidates } from '../core/world-engine.js?v=20261219-5';
 import { OP_COSTS } from '../core/party-ops-engine.js?v=20261219-5';
-import { POSITIONS as PEOPLE_POSITIONS } from '../core/people-engine.js?v=20261219-5';
+import { POSITIONS as PEOPLE_POSITIONS, SKILLS } from '../core/people-engine.js?v=20261219-5';
 import { CADRE_ACTIONS, REBUILD_FOCUS, RENAME_STYLES } from '../data/simulation/party-life-rules.js?v=20261219-5';
 import { PARTY_LINES } from '../data/simulation/career-rules.js?v=20261219-5';
 import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261219-5';
@@ -71,7 +73,7 @@ function areasCard(view, party) {
     <li><b>Influenza</b>: l’area più forte guida il partito; al congresso il suo peso sposta i delegati, e nelle liste e nelle candidature interne pesa il rapporto che hai con le aree.</li>
     <li><b>«Schierati»</b>: costa 1 punto azione; il rapporto con quell’area sale di 6 e quello con le altre scende di 3 (se l’area guida il partito sale di 3 anche il rapporto con la dirigenza). Al congresso la tua area ti porta i suoi delegati e può sostenerti con un accordo; le altre se lo ricordano.</li>
   </ul></details>`;
-  return card({ className: 'pl-cat-aree', kicker: 'LE AREE E I LORO CAPI · SIMULATI', title: 'Obiettivi, forza, lealtà e memoria', body: `${explain}<div class="pl-areas">${rows}</div><p class="sx-note">Ogni area agisce sullo stato reale della partita: chiede ciò che le manca (seggi, linea, liste, fondi), si scontenta se ignorata e può arrivare a lasciare il partito. I capi sono ruoli simulati, non persone.</p>` });
+  return card({ className: 'pl-cat-aree', kicker: 'LE AREE E I LORO CAPI · SIMULATI', title: 'Obiettivi, forza, lealtà e memoria', body: `<div class="pl-areas">${rows}</div>${explain}<p class="sx-note">Ogni area agisce sullo stato reale della partita: chiede ciò che le manca (seggi, linea, liste, fondi), si scontenta se ignorata e può arrivare a lasciare il partito. I capi sono ruoli simulati, non persone.</p>` });
 }
 
 function pactsCard(view) {
@@ -244,8 +246,13 @@ function urgentStrip(view) {
 function positionsCard(state) {
   const held = state.game?.appointments ?? {};
   if (!state.people) return '<p class="quiet-copy">Le persone del partito compaiono con la prima settimana di gioco.</p>';
-  const rows = PEOPLE_POSITIONS.map(position => { const holder = held[position.id]; return `<li class="${holder ? 'is-held' : 'is-vacant'}"><span><strong>${esc(position.label)}</strong><small>${esc(position.note)}</small></span><span>${holder ? `<b>${esc(holder.name)}</b> ${bar(holder.fit ?? 0, (holder.fit ?? 0) >= 60 ? 'good' : (holder.fit ?? 0) < 45 ? 'bad' : '')}<small>compatibilità ${num(holder.fit ?? 0, 0)} su 100</small>` : '<em>Vacante</em>'}</span></li>`; }).join('');
-  return `<ul class="pl-positions">${rows}</ul><button type="button" class="secondary-button" data-nav="persone">Nomina o cambia i titolari</button>`;
+  const who = new Map((state.people.people ?? []).map(person => [person.id, person])), effects = (state.game?.appointmentLog ?? []);
+  const rows = PEOPLE_POSITIONS.map(position => {
+    const holder = held[position.id], person = holder ? who.get(holder.personId) : null, fit = holder?.fit ?? 0, last = holder ? effects.find(item => item.positionId === position.id && item.personId === holder.personId) : null;
+    const needs = Object.entries(position.weights).sort((x, y) => y[1] - x[1]).slice(0, 2).map(([skill]) => `<span>${esc(SKILLS[skill]?.label ?? SKILLS[skill] ?? skill)}</span>`).join(' · ');
+    return `<li class="${holder ? 'is-held' : 'is-vacant'}">${holder ? `<span class="pp-face" aria-hidden="true">${avatarSvg(avatarOf({ id: holder.personId, gender: person?.gender ?? null }), { size: 48, label: '' })}</span>` : `<span class="ro-ghost" aria-hidden="true">${glyph('user', 20)}</span>`}<div><strong>${esc(position.label)}</strong><small>${esc(position.note)}</small>${holder ? `<b>${esc(holder.name)}</b><span class="pl-post-fit"><span>compatibilità</span>${bar(fit, fit >= 60 ? 'good' : fit < 45 ? 'bad' : '')}<b>${num(fit, 0)}</b></span>${last?.effects?.length ? `<small>${last.effects.map(esc).join(' · ')}</small>` : ''}` : `<em>Vacante</em><small><span>Serve</span> ${needs}</small>`}</div></li>`;
+  }).join('');
+  return `<p class="sx-note">Chi ha un incarico lavora per te ogni settimana. Nomine, sostituzioni e confronto tra i candidati si fanno in Persone e liste, con costo ed effetti prima di confermare.</p><ul class="pl-positions">${rows}</ul><button type="button" class="primary-button" data-section-tab="persone" data-section-tab-value="incarichi">Nomina o cambia i titolari</button>`;
 }
 
 export function renderPartyLife(state, filters = {}) {

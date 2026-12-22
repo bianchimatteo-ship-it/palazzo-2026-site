@@ -9,7 +9,7 @@ import { glyph } from './visuals.js?v=20261219-5';
 import { avatarSvg } from './avatar-svg.js?v=20261219-5';
 import { identityMark, identityVars } from './party-identity.js?v=20261219-5';
 import { CAREER_LEVELS } from '../data/regions.js?v=20261219-5';
-import { esc, signed } from './charts.js?v=20261219-5';
+import { esc, signed } from './chart-base.js?v=20261219-5';
 import { renderWeeklyPaper } from './lazy-views.js?v=20261219-5';
 import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261219-5';
 
@@ -83,15 +83,10 @@ function newCareerCard(loading = false) {
   return `<button class="menu-new" data-menu="nuova"${loading ? ' disabled aria-disabled="true" aria-busy="true"' : ''}><span class="menu-new-icon">${glyph('flag', 24)}</span><span class="menu-new-body"><strong>Nuova partita</strong><small>${loading ? 'Carico i dati reali…' : 'Scegli dove partire e crea il tuo politico in sei passaggi.'}</small></span><span class="menu-new-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
 }
 
-// Multiplayer is a destination of its own, beside «Nuova partita» and «Continua»: a card on the opening screen, and a full screen (not a dialog) when it is opened.
+// Multiplayer is a destination of its own, beside «Nuova partita» and «Continua»: a card on the opening screen; when it is opened the page draws its own frame (ui/mp-shell.js).
 function multiplayerCard() {
-  return `<button type="button" class="menu-multiplayer" data-menu="multiplayer"><span class="menu-mp-icon">${glyph('users', 24)}</span><span class="menu-mp-body"><span class="menu-mp-kicker">MODALITÀ COMPETITIVA</span><strong>Multiplayer · Partito contro partito</strong><small>Sfida un amico oppure l’intelligenza artificiale: stesso scenario, stesse regole, un solo vincitore.</small></span><span class="menu-new-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
+  return `<button type="button" class="menu-multiplayer" data-menu="multiplayer"><span class="menu-mp-icon">${glyph('users', 24)}</span><span class="menu-mp-body"><span class="menu-mp-kicker">MODALITÀ COMPETITIVA</span><strong>Multiplayer</strong><small>Partito contro partito, oppure la corsa a Palazzo Chigi: stesse regole, un solo vincitore.</small></span><span class="menu-new-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
 }
-// The full-screen page of the mode: its own header (logo, title, way back to the main menu) and the host of the game (ui/multiplayer-page.js). No backdrop, no dialog, no «Annulla».
-function multiplayerScreen() {
-  return `<div class="mp-screen" data-mp-screen><header class="mp-screen-head"><button type="button" class="secondary-button mp-screen-back" data-menu="multiplayer" aria-label="Torna al menu principale">${glyph('steady', 16)}<span>Menu</span></button><img class="mp-screen-logo" src="icons/logo-politicando-240.webp" width="44" height="44" alt="POLITICANDO 2026" /><div class="mp-screen-title"><span class="section-kicker">PARTITO CONTRO PARTITO</span><h1>Multiplayer</h1></div></header><main class="mp-screen-body"><politicando-multiplayer></politicando-multiplayer></main></div>`;
-}
-
 // The shop, under «Nuova partita» and «Continua»: compact and quieter than both (no price, no offer: only what the shop holds). It opens the shop at its first section.
 function shopCard() {
   return `<button type="button" class="menu-shop" data-menu="negozio"><span class="menu-shop-icon">${glyph('bag', 20)}</span><span class="menu-shop-body"><strong>Negozio Politicando</strong><small>Ad-Free, fondi, Archivio Plus e personalizzazione dell’avatar.</small></span><span class="menu-shop-preview" aria-hidden="true">${avatarSvg({ face: 'maschile', skin: 'chiara', hair: 'castano', hairstyle: 'corto', beard: 'nessuna', glasses: 'nessuno', jacket: 'blu', eyes: 'marroni', expression: 'serena', moustache: 'nessuno', outfit: 'presidenziale', accessory: 'spilla-tricolore' }, { size: 44, label: '', focus: true, preview: true, crop: '12 34 96 90' })}</span><span class="menu-shop-go" aria-hidden="true">${glyph('steady', 20)}</span></button>`;
@@ -309,13 +304,12 @@ export function languageGate(settings = null) {
 }
 export function renderMainMenu(menu, context) {
   if (menu.view === 'lingua') return languageGate(context.settings);
-  if (menu.view === 'multiplayer') return multiplayerScreen();
   const { hasCareer, meta, lastSaved, unsaved, stats, settings, identity } = context;
   const facts = (stats ?? []).filter(([value]) => Number(value) > 0);
   const home = `<span class="section-kicker">POLITICANDO 2026</span><h2>La politica italiana, settimana dopo settimana</h2><p class="section-subtitle">Un gestionale di carriera in un mondo politico vivo: partiti, parlamentari, governo e leggi reali; tutto ciò che accade in partita è simulazione dichiarata.</p>
     ${facts.length ? `<div class="menu-facts">${facts.map(([value, label]) => `<div><strong>${esc(value)}</strong><span>${esc(label)}</span></div>`).join('')}</div>` : ''}
     <ul class="menu-points"><li>${glyph('clock', 18)}<span><strong>Una settimana alla volta</strong> sei giorni da spendere, poi il mondo va avanti.</span></li><li>${glyph('route', 18)}<span><strong>Sei percorsi</strong> ${esc(Object.values(CAREER_LEVELS).map(level => level.shortLabel).join(', '))}.</span></li><li>${glyph('flag', 18)}<span><strong>Il tuo partito</strong> uno reale, uno fondato da te o nessuno: il gioco ne prende logo e colori.</span></li><li>${glyph('shield', 18)}<span><strong>Reale e simulato, sempre distinti</strong> i dati istituzionali sono verificati, il resto è dichiarato simulazione.</span></li></ul>`;
-  const side = menu.view === 'benvenuto' ? welcomeView(context.account, menu) : menu.view === 'tour' ? tourView(menu.tourStep) : menu.view === 'carica' ? loadView(context) : menu.view === 'account' ? accountView(context.account) : menu.view === 'guida' ? renderGuideView(menu, context) : menu.view === 'hall' ? hallView(context.hall, { identityOf: context.hallIdentity }) : menu.view === 'loghi' ? renderLogoCatalog(context.logos ?? {}) : menu.view === 'multiplayer' ? '<politicando-multiplayer></politicando-multiplayer>' : menu.view === 'impostazioni' ? settingsView(settings, context) : home;
+  const side = menu.view === 'benvenuto' ? welcomeView(context.account, menu) : menu.view === 'tour' ? tourView(menu.tourStep) : menu.view === 'carica' ? loadView(context) : menu.view === 'account' ? accountView(context.account) : menu.view === 'guida' ? renderGuideView(menu, context) : menu.view === 'hall' ? hallView(context.hall, { identityOf: context.hallIdentity }) : menu.view === 'loghi' ? renderLogoCatalog(context.logos ?? {}) : menu.view === 'impostazioni' ? settingsView(settings, context) : home;
   const popup = menu.view !== 'home' ? menuPopup(menu.view, side) : '';
   const group = ([title, items]) => `<nav class="menu-group" aria-label="${esc(title)}"><h2 class="menu-group-title">${esc(title)}</h2><div class="menu-list">${items.map(([id, icon, label, detail]) => `<button class="menu-item ${menu.view === id ? 'active' : ''}" data-menu="${id}">${glyph(icon, 18)}<span><strong>${esc(label)}</strong><small>${esc(detail)}</small></span></button>`).join('')}</div></nav>`;
   return `<div class="main-menu ${hasCareer ? 'has-career' : ''}">
@@ -325,7 +319,7 @@ export function renderMainMenu(menu, context) {
       <h1 class="menu-brand"><img class="brand-logo menu-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="(max-width:700px) 120px, 200px" width="200" height="200" alt="POLITICANDO 2026" decoding="async" /></h1>
       <p class="menu-tagline">Una carriera nella politica italiana</p>
       ${newCareerCard(context.loading)}
-      ${hasCareer ? continueCard(meta, lastSaved, unsaved, identity, context.gate) : ''}${hasCareer && !context.gate && context.account?.sync ? syncStatusLine(context.account.sync) : ''}
+      ${!hasCareer && context.protectedCount && !context.account?.user ? `<button class="menu-item menu-protected" type="button" data-menu="account" data-protected-home>${glyph('shield', 18)}<span><strong>Le tue carriere sono al sicuro</strong><small>Accedi con il tuo account per ritrovarle. Nulla è stato eliminato.</small></span></button>` : ''}${hasCareer ? continueCard(meta, lastSaved, unsaved, identity, context.gate) : ''}${hasCareer && !context.gate && context.account?.sync ? syncStatusLine(context.account.sync) : ''}
       ${multiplayerCard()}
       ${shopCard()}
       ${MENU_GROUPS.map(group).join('')}

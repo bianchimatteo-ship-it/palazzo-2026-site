@@ -6,7 +6,7 @@ import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincial
 import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261219-5';
 import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261219-5';
 import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261219-5';
-import { AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed } from '../core/avatar.js?v=20261219-5';
+import { accessoryShows, AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed } from '../core/avatar.js?v=20261219-5';
 import { avatarSvg } from './avatar-svg.js?v=20261219-5';
 import { avatarFullSvg } from './stage-art.js?v=20261219-5';
 import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261219-5';
@@ -129,11 +129,22 @@ export function renderCareerWizard(state, draft, realParties = [], logoFor = () 
   const errorBox = `${draft.errors?.length ? `<div class="wizard-errors" role="alert">${draft.errors.map(error => `<span>${esc(error)}</span>`).join('')}</div>` : ''}${exportBox}`;
   // Real data that did not arrive (parties, groups, people): the wizard goes on with the rest and offers a new attempt.
   const dataBox = data?.failed?.length ? `<div class="wizard-data-alert" role="alert"><span>Non è stato possibile caricare: ${esc(data.failed.join(', '))}. Le scelte che ne dipendono restano vuote finché i dati non arrivano.</span><button type="button" class="secondary-button" data-wizard-retry-data>Riprova</button></div>` : '';
-  return `<div class="wizard-backdrop" data-wizard-backdrop><section class="career-wizard" data-step="${draft.step}" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
-    <aside class="wizard-aside"><div class="wizard-brand"><img class="brand-logo wizard-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="88px" width="88" height="88" alt="POLITICANDO 2026" decoding="async" /></div><span class="wizard-aside-label">NUOVA CARRIERA</span><h2>Una storia<br/>da scrivere.</h2><p>${alt ? 'Chi sei, quale carica ricopri nello scenario, quando e in quale situazione entri in scena: quattro passaggi.' : 'Chi sei, da dove parti, quale carriera scegli, con quale partito e con quali regole: sei passaggi, dal più importante al dettaglio.'}</p><div class="wizard-steps">${steps.map((s, i) => `<div class="wizard-step ${draft.step === i + 1 ? 'current' : ''} ${draft.step > i + 1 ? 'complete' : ''}"><span class="wizard-step-icon">${draft.step > i + 1 ? '✓' : ico(s[2], 16)}</span><span><small>PASSAGGIO ${String(i + 1).padStart(2, '0')}</small><strong>${s[0]}</strong></span></div>`).join('')}</div><div class="wizard-aside-foot"><span class="live-dot"></span><span>Il salvataggio avviene solo quando inizi la carriera.</span></div></aside>
-    <div class="wizard-main"><header class="wizard-header"><div><div class="wizard-progress" role="progressbar" aria-label="Avanzamento" aria-valuemin="1" aria-valuemax="${LAST_STEP}" aria-valuenow="${draft.step}">${steps.map((_, i) => `<i class="${draft.step > i + 1 ? 'done' : draft.step === i + 1 ? 'current' : ''}"></i>`).join('')}</div><ol class="wizard-chips" aria-label="Passaggi della nuova carriera">${steps.map((st, i) => `<li class="${draft.step > i + 1 ? 'done' : draft.step === i + 1 ? 'current' : ''}" ${draft.step === i + 1 ? 'aria-current="step"' : ''}><span>${draft.step > i + 1 ? '✓' : i + 1}</span><b>${st[0]}</b></li>`).join('')}</ol><span class="wizard-kicker">PASSAGGIO ${String(draft.step).padStart(2, '0')} <i>/</i> ${String(LAST_STEP).padStart(2, '0')}</span><h1 id="wizard-title">${activeStep[1]}</h1><p>${stepIntro(view, alt)}</p></div><button class="wizard-x" type="button" aria-label="Annulla nuova carriera" data-wizard-action="cancel">×</button></header>
-      <div class="wizard-body">${legacyBanner(draft)}${errorBox}${dataBox}${body}</div>
-      <footer class="wizard-footer">${backButton}<span class="wizard-footer-note">${draft.step < LAST_STEP ? 'Puoi tornare indietro e modificare ogni scelta.' : `Avvio della carriera il ${esc(fmtDay(draft.currentDate ?? state.clock.currentDate))}.`}</span>${actionButton}</footer>
+  return wizardShell({
+    step: draft.step, steps, label: 'NUOVA CARRIERA', headline: 'Una storia<br/>da scrivere.', chipsLabel: 'Passaggi della nuova carriera', closeLabel: 'Annulla nuova carriera', cancel: 'data-wizard-action="cancel"', backdrop: 'data-wizard-backdrop',
+    about: alt ? 'Chi sei, quale carica ricopri nello scenario, quando e in quale situazione entri in scena: quattro passaggi.' : 'Chi sei, da dove parti, quale carriera scegli, con quale partito e con quali regole: sei passaggi, dal più importante al dettaglio.',
+    foot: 'Il salvataggio avviene solo quando inizi la carriera.', title: activeStep[1], intro: stepIntro(view, alt), body: `${legacyBanner(draft)}${errorBox}${dataBox}${body}`,
+    footer: `${backButton}<span class="wizard-footer-note">${draft.step < LAST_STEP ? 'Puoi tornare indietro e modificare ogni scelta.' : `Avvio della carriera il ${esc(fmtDay(draft.currentDate ?? state.clock.currentDate))}.`}</span>${actionButton}`
+  });
+}
+// The frame of a guided path: side panel with the steps, progress, chips, title, body, footer. ONE frame for the two places that ask the player to build something: the new career (above) and a Multiplayer
+// match (ui/mp-wizard.js). It knows nothing of either: the texts, the body and the buttons come from the caller. `steps`: [name, title, icon].
+export function wizardShell({ step, steps, label, headline, about, foot, title, intro, body, footer, chipsLabel, closeLabel, cancel, backdrop = '', aside = '', kind = '' }) {
+  const LAST_STEP = steps.length;
+  return `<div class="wizard-backdrop" ${backdrop}><section class="career-wizard${kind ? ` ${kind}` : ''}" data-step="${step}" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
+    <aside class="wizard-aside"><div class="wizard-brand"><img class="brand-logo wizard-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="88px" width="88" height="88" alt="POLITICANDO 2026" decoding="async" /></div><span class="wizard-aside-label">${label}</span><h2>${headline}</h2><p>${about}</p><div class="wizard-steps">${steps.map((s, i) => `<div class="wizard-step ${step === i + 1 ? 'current' : ''} ${step > i + 1 ? 'complete' : ''}"><span class="wizard-step-icon">${step > i + 1 ? '✓' : ico(s[2], 16)}</span><span><small>PASSAGGIO ${String(i + 1).padStart(2, '0')}</small><strong>${s[0]}</strong></span></div>`).join('')}</div>${aside}<div class="wizard-aside-foot"><span class="live-dot"></span><span>${foot}</span></div></aside>
+    <div class="wizard-main"><header class="wizard-header"><div><div class="wizard-progress" role="progressbar" aria-label="Avanzamento" aria-valuemin="1" aria-valuemax="${LAST_STEP}" aria-valuenow="${step}">${steps.map((_, i) => `<i class="${step > i + 1 ? 'done' : step === i + 1 ? 'current' : ''}"></i>`).join('')}</div><ol class="wizard-chips" aria-label="${chipsLabel}">${steps.map((st, i) => `<li class="${step > i + 1 ? 'done' : step === i + 1 ? 'current' : ''}" ${step === i + 1 ? 'aria-current="step"' : ''}><span>${step > i + 1 ? '✓' : i + 1}</span><b>${st[0]}</b></li>`).join('')}</ol><span class="wizard-kicker">PASSAGGIO ${String(step).padStart(2, '0')} <i>/</i> ${String(LAST_STEP).padStart(2, '0')}</span><h1 id="wizard-title">${title}</h1><p>${intro}</p></div><button class="wizard-x" type="button" aria-label="${closeLabel}" ${cancel}>×</button></header>
+      <div class="wizard-body">${body}</div>
+      <footer class="wizard-footer">${footer}</footer>
     </div>
   </section></div>`;
 }
@@ -164,16 +175,16 @@ export function chosenPlace(d, territory) {
 // A choice of the second rank: shut by default (the default value is already good), and left as the player puts it.
 // Open or shut as the player left it (draft.open), otherwise by its default.
 const more = (d, key, title, hint, body, open = false) => `<details class="wizard-more" data-wizard-more="${key}" ${(d.open?.[key] ?? open) ? 'open' : ''}><summary data-wizard-toggle="${key}"><span>${title}</span>${hint ? `<small>${hint}</small>` : ''}</summary><div class="wizard-more-body">${body}</div></details>`;
-const block = (kicker, title, body) => `<section class="wizard-block"><header class="wizard-block-head"><span>${kicker}</span><strong>${title}</strong></header>${body}</section>`;
+export const wizardBlock = (kicker, title, body) => `<section class="wizard-block"><header class="wizard-block-head"><span>${kicker}</span><strong>${title}</strong></header>${body}</section>`;
 // Screen 2: the territory the career starts from (region, province or metropolitan city, comune: the essential).
 function startingPoint(d, territory) {
-  return block('DOVE', 'Il territorio da cui parti', whereStep(d, territory));
+  return wizardBlock('DOVE', 'Il territorio da cui parti', whereStep(d, territory));
 }
 // Screen 3: the career path, on its own page: the cards of every supported path (CAREER_LEVELS and the two institutional scenarios) and, only for the path chosen, its dependent options
 // (the group of the Parliament, the context of the Prime Minister). `place` is the comune chosen on the previous screen.
 function careerStep(d, place, parliamentaryGroups, realPoliticians) {
   const where = place ? `<div class="wizard-place-selected career-where"><span class="source-pill">DATO REALE · ISTAT</span><strong>Comune di ${esc(place.municipality.name)}</strong><small>${esc(place.unit.type)} di ${esc(unitLabel(place.unit))} · ${esc(place.region)}</small><button type="button" class="secondary-button" data-wizard-goto="2">Cambia territorio</button></div>` : '';
-  return where + block('RUOLO E SCENARIO', 'La carica o il percorso', levelStep(d, parliamentaryGroups, realPoliticians, place));
+  return where + wizardBlock('RUOLO E SCENARIO', 'La carica o il percorso', levelStep(d, parliamentaryGroups, realPoliticians, place));
 }
 // Screen 5: difficulty (three cards, one chosen) and the starting conditions, shut under their current choice.
 function advancedStep(d, pollView) {
@@ -303,9 +314,15 @@ export function avatarEditor(d, photo = null) {
         ? `<button type="button" class="avatar-choice is-mini ${on ? 'selected' : ''}" data-avatar-field="${field}" data-avatar-value="${item.id}" aria-pressed="${on}" title="${esc(item.label)}" aria-label="${esc(item.label)}">${inner}</button>`
         : `<button type="button" class="avatar-choice is-mini is-locked" data-shop-open="personalizzazione" data-shop-product="politicando_${esc(PREMIUM_ENTITLEMENT[field])}" title="${esc(item.label)}: premium, incluso nel pacchetto ${esc(PREMIUM_PACK_TITLES[PREMIUM_ENTITLEMENT[field]])} (si acquista nel negozio)" aria-label="${esc(item.label)}: premium, incluso nel pacchetto ${esc(PREMIUM_PACK_TITLES[PREMIUM_ENTITLEMENT[field]])}; apre il negozio">${inner}<b class="avatar-lock" aria-hidden="true">Premium</b></button>`;
     }).join('');
-    return `<fieldset class="avatar-group avatar-premium" data-avatar-group="${field}"><legend>${esc(PREMIUM_LABELS[field])}${owned ? '' : ` <small>premium · nel pacchetto ${esc(PREMIUM_PACK_TITLES[PREMIUM_ENTITLEMENT[field]])}</small>`}</legend><div class="avatar-choices is-minis">${choices}</div></fieldset>`;
+    return `<fieldset class="avatar-group avatar-premium" data-avatar-group="${field}"><legend>${esc(PREMIUM_LABELS[field])}${owned ? '' : ` <small>premium · nel pacchetto ${esc(PREMIUM_PACK_TITLES[PREMIUM_ENTITLEMENT[field]])}</small>`}</legend>${fitNote(field, avatar)}<div class="avatar-choices is-minis">${choices}</div></fieldset>`;
   }).join('');
   return `<section class="summary-section avatar-editor" aria-labelledby="avatar-title" data-avatar-editor><div class="summary-section-heading"><div><span>AVATAR</span><strong id="avatar-title">Il tuo volto</strong></div></div><div class="avatar-editor-body"><div class="avatar-preview is-full" data-avatar-preview>${avatarFullSvg(avatar, { size: 300, label: 'Anteprima dell’avatar' })}${photo ? '<small class="avatar-from-photo" data-avatar-from-photo>Creato dalla tua foto</small>' : ''}</div><div class="avatar-controls"><div class="avatar-random"><button type="button" class="secondary-button" data-avatar-random>Avatar casuale</button><button type="button" class="secondary-button" data-avatar-photo>${photo ? 'Modifica dalla foto' : 'Crea l’avatar da una foto'} <em class="beta-tag" data-beta-tag>BETA</em></button>${photo ? '<button type="button" class="ghost-button" data-avatar-photo-remove>Elimina la foto</button>' : ''}<small class="wizard-hint">Genera un aspetto a caso o crealo da una tua foto: il gioco ne legge capelli, occhiali, barba e carnagione e li disegna nel suo stile; poi correggi tu. La foto si legge sul dispositivo, non viene inviata a nessun server e non entra nel salvataggio.</small></div>${groups}${premiumGroups}${shapeSliders(avatar)}</div></div><small class="wizard-hint">L’avatar è disegnato sul tuo dispositivo e compare in Profilo, in Home, in Parlamento e nelle scene. Il volto segue il genere scelto.</small></section>`;
+}
+// Said only when a chosen piece is not seen with the outfit in use (core/avatar.js accessoryShows): the choice is kept and shows again with another outfit.
+function fitNote(field, avatar) {
+  const outfit = PREMIUM_OPTIONS.outfit.find(item => item.id === avatar.outfit);
+  const hidden = field === 'accessory' ? avatar.accessory && !accessoryShows(avatar.outfit, avatar.accessory) : field === 'trousers' && avatar.trousers && avatar.outfit === 'abito-di-corte';
+  return outfit && hidden ? `<p class="wizard-hint avatar-fit" data-avatar-fit role="status">Con «${esc(outfit.label)}» questa scelta non si vede: resta salvata e torna con un altro abito.</p>` : '';
 }
 function levelStep(d, parliamentaryGroups, realPoliticians, place = null) {
   const details = {
@@ -428,6 +445,39 @@ function partyFilterControls(parties, d) {
     (facets ? '<div class="wizard-party-controls wizard-party-facets">' + facets + '</div>' : '') +
     (criteria.length ? '<div class="party-criteria" aria-label="Criteri applicati">' + removable + '<button type="button" class="party-criterion party-clear" data-party-criterion="all">Rimuovi tutti i filtri</button></div>' : '');
 }
+// The catalogue of the parties to join: search, filters, criteria and one card for each party, a dozen at a time. Shared by the new career and by the Multiplayer (the party one plays a match with).
+export function renderPartyPicker(parties, d, { logoFor = () => null, partyLeaderships = [], politicalFigures = [], note = 'Mostriamo solo informazioni presenti nel dataset. Le appartenenze a gruppi non vengono dedotte dal nome del partito; il riferimento al gruppo resta una scelta separata dello scenario.' } = {}) {
+  const available = filterWizardParties(parties, d);
+  const limit = Math.max(12, Number(d.partyListLimit) || 12);
+  const shown = available.slice(0, limit);
+  const cards = shown.map(party => {
+    const name = party.officialName ?? party.name;
+    const logo = logoFor(party) ?? party.logoAsset ?? party.logoUrl;
+    const color = /^#[\da-f]{6}$/i.test(party.color ?? '') ? party.color : null;
+    const mark = logo ? '<img class="wizard-party-logo" src="' + esc(logo) + '" alt="' + esc(party.logoAlt ?? ('Logo di ' + name)) + '" loading="lazy" />' : '<span class="wizard-party-placeholder" aria-hidden="true">' + esc((party.abbreviation || name.slice(0, 2)).slice(0, 3)) + '</span>';
+    // A coalition that stands as one list (AVS) is a political force one can join, not a party: it says so.
+    const sourceName = partySourceLabel(party);
+    const leaders = partyLeaderships.filter(item => item.partyId === party.id && item.source === DATA_SOURCES.REAL && item.verified === true).map(item => {
+      const figure = politicalFigures.find(person => person.id === item.politicalFigureId && person.source === DATA_SOURCES.REAL && person.verified === true);
+      return figure ? item.role + ': ' + figure.fullName : null;
+    }).filter(Boolean);
+    const facts = [
+      party.level ? 'Livello: ' + party.level : null,
+      party.geographicArea ? 'Territorio: ' + party.geographicArea : null,
+      party.status ? 'Stato: ' + (STATUS_LABELS[party.status] ?? party.status) : null,
+      Number.isInteger(party.parliamentaryPresence) ? 'Presenza parlamentare documentata: ' + party.parliamentaryPresence : null,
+      Number.isInteger(party.regionalPresence) ? 'Presenza regionale documentata: ' + party.regionalPresence : null,
+      party.foundedAt ? 'Fondato: ' + party.foundedAt : null,
+      party.adminCreated && party.leadership?.[0]?.name ? 'Leader indicato dall’amministratore: ' + party.leadership[0].name : null
+    ].filter(Boolean);
+    const description = party.factualDescription ?? party.description;
+    const officialSource = party.source === DATA_SOURCES.REAL && party.sourceUrl ? '<a class="wizard-party-source" href="' + esc(party.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Fonte ufficiale ↗</a>' : '';
+    const website = party.source === DATA_SOURCES.REAL && party.website ? '<a class="wizard-party-source" href="' + esc(party.website) + '" target="_blank" rel="noopener noreferrer">Sito ↗</a>' : '';
+    return '<article class="wizard-party-entry ' + (d.partyId === party.id ? 'selected' : '') + '" style="' + (color ? '--party-color:' + esc(color) : '') + '"><button type="button" class="demo-party ' + (d.partyId === party.id ? 'selected' : '') + '" data-party-id="' + esc(party.id) + '" aria-pressed="' + (d.partyId === party.id) + '">' + mark + '<span class="demo-party-copy"><strong>' + esc(name) + '</strong><small>' + esc(party.abbreviation || 'Sigla non documentata') + ' · ' + esc(description || 'Descrizione non presente nelle fonti caricate.') + '</small><em>' + esc([sourceName, ...facts, ...leaders].join(' · ')) + '</em></span><span class="source-pill">' + sourceName + '</span></button>' + officialSource + website + '</article>';
+  }).join('');
+  return partyFilterControls(parties, d) + '<div class="wizard-party-count">' + (available.length ? 'Mostrati ' + shown.length + ' di ' + available.length : 'Nessun partito corrisponde ai criteri scelti.') + '</div><div class="demo-party-list">' + (cards || '<div class="empty-inline">Rimuovi un criterio o prova un altro nome.</div>') + '</div>' + (shown.length < available.length ? '<button type="button" class="wizard-show-more" data-wizard-show-parties>Mostra altri partiti</button>' : '') + '<div class="wizard-data-note">' + note + '</div>';
+}
+export const renderPartyModes = (d, modes) => '<div class="party-mode-grid">' + modes.map(([key, title, description]) => '<button type="button" class="party-mode ' + (d.partyMode === key ? 'selected' : '') + '" data-party-mode="' + key + '" aria-pressed="' + (d.partyMode === key) + '"><span class="radio-ring"></span><strong>' + title + '</strong><small>' + description + '</small></button>').join('') + '</div>';
 function partyStep(d, parties, logoFor, parliamentaryGroups, partyLeaderships, politicalFigures) {
   const modes = [
     ['independent', 'Indipendente', 'Comincia senza affiliazione.'],
@@ -436,35 +486,7 @@ function partyStep(d, parties, logoFor, parliamentaryGroups, partyLeaderships, p
   ];
   let detail = '';
   if (d.partyMode === 'existing') {
-    const available = filterWizardParties(parties, d);
-    const limit = Math.max(12, Number(d.partyListLimit) || 12);
-    const shown = available.slice(0, limit);
-    const cards = shown.map(party => {
-      const name = party.officialName ?? party.name;
-      const logo = logoFor(party) ?? party.logoAsset ?? party.logoUrl;
-      const color = /^#[\da-f]{6}$/i.test(party.color ?? '') ? party.color : null;
-      const mark = logo ? '<img class="wizard-party-logo" src="' + esc(logo) + '" alt="' + esc(party.logoAlt ?? ('Logo di ' + name)) + '" loading="lazy" />' : '<span class="wizard-party-placeholder" aria-hidden="true">' + esc((party.abbreviation || name.slice(0, 2)).slice(0, 3)) + '</span>';
-      // A coalition that stands as one list (AVS) is a political force one can join, not a party: it says so.
-      const sourceName = partySourceLabel(party);
-      const leaders = partyLeaderships.filter(item => item.partyId === party.id && item.source === DATA_SOURCES.REAL && item.verified === true).map(item => {
-        const figure = politicalFigures.find(person => person.id === item.politicalFigureId && person.source === DATA_SOURCES.REAL && person.verified === true);
-        return figure ? item.role + ': ' + figure.fullName : null;
-      }).filter(Boolean);
-      const facts = [
-        party.level ? 'Livello: ' + party.level : null,
-        party.geographicArea ? 'Territorio: ' + party.geographicArea : null,
-        party.status ? 'Stato: ' + (STATUS_LABELS[party.status] ?? party.status) : null,
-        Number.isInteger(party.parliamentaryPresence) ? 'Presenza parlamentare documentata: ' + party.parliamentaryPresence : null,
-        Number.isInteger(party.regionalPresence) ? 'Presenza regionale documentata: ' + party.regionalPresence : null,
-        party.foundedAt ? 'Fondato: ' + party.foundedAt : null,
-        party.adminCreated && party.leadership?.[0]?.name ? 'Leader indicato dall’amministratore: ' + party.leadership[0].name : null
-      ].filter(Boolean);
-      const description = party.factualDescription ?? party.description;
-      const officialSource = party.source === DATA_SOURCES.REAL && party.sourceUrl ? '<a class="wizard-party-source" href="' + esc(party.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Fonte ufficiale ↗</a>' : '';
-      const website = party.source === DATA_SOURCES.REAL && party.website ? '<a class="wizard-party-source" href="' + esc(party.website) + '" target="_blank" rel="noopener noreferrer">Sito ↗</a>' : '';
-      return '<article class="wizard-party-entry ' + (d.partyId === party.id ? 'selected' : '') + '" style="' + (color ? '--party-color:' + esc(color) : '') + '"><button type="button" class="demo-party ' + (d.partyId === party.id ? 'selected' : '') + '" data-party-id="' + esc(party.id) + '" aria-pressed="' + (d.partyId === party.id) + '">' + mark + '<span class="demo-party-copy"><strong>' + esc(name) + '</strong><small>' + esc(party.abbreviation || 'Sigla non documentata') + ' · ' + esc(description || 'Descrizione non presente nelle fonti caricate.') + '</small><em>' + esc([sourceName, ...facts, ...leaders].join(' · ')) + '</em></span><span class="source-pill">' + sourceName + '</span></button>' + officialSource + website + '</article>';
-    }).join('');
-    detail = partyFilterControls(parties, d) + '<div class="wizard-party-count">' + (available.length ? 'Mostrati ' + shown.length + ' di ' + available.length : 'Nessun partito corrisponde ai criteri scelti.') + '</div><div class="demo-party-list">' + (cards || '<div class="empty-inline">Rimuovi un criterio o prova un altro nome.</div>') + '</div>' + (shown.length < available.length ? '<button type="button" class="wizard-show-more" data-wizard-show-parties>Mostra altri partiti</button>' : '') + '<div class="wizard-data-note">Mostriamo solo informazioni presenti nel dataset. Le appartenenze a gruppi non vengono dedotte dal nome del partito; il riferimento al gruppo resta una scelta separata dello scenario.</div>';
+    detail = renderPartyPicker(parties, d, { logoFor, partyLeaderships, politicalFigures });
   }
   if (d.partyMode === 'new') detail = renderNewPartyFields(d);
   const group = parliamentaryGroups.find(item => item.id === d.parliamentaryGroupId);
@@ -475,7 +497,7 @@ function partyStep(d, parties, logoFor, parliamentaryGroups, partyLeaderships, p
     : d.partyMode === 'new'
       ? '<div class="wizard-data-note wizard-party-position"><strong>Posizione: Fondatore e leader</strong><small>La guida usa lo stato di fondatore del partito; non viene creato un incarico di segreteria duplicato.</small></div>'
       : '<section class="wizard-party-position"><strong>Posizione nel partito</strong><small>La carica istituzionale resta distinta dalla posizione politica.</small><div class="level-cards wizard-party-role-cards">' + Object.entries(STARTING_ROLES).map(([id, role]) => '<button type="button" class="level-card ' + ((d.startingRole ?? 'militante') === id ? 'selected' : '') + '" data-starting-role="' + esc(id) + '" aria-pressed="' + ((d.startingRole ?? 'militante') === id) + '"><span class="level-card-top"><span class="level-index">' + String(role.partyRank).padStart(2, '0') + '</span><span class="radio-ring"></span></span><strong>' + esc(role.label) + '</strong><p>' + (role.partyRank === 0 ? 'Iscritto senza incarico direttivo.' : role.partyRank === 5 ? 'Guida nazionale del partito.' : 'Incarico coerente con il livello organizzativo.') + '</p></button>').join('') + '</div></section>';
-  return '<div class="party-mode-grid">' + availableModes.map(([key, title, description]) => '<button type="button" class="party-mode ' + (d.partyMode === key ? 'selected' : '') + '" data-party-mode="' + key + '" aria-pressed="' + (d.partyMode === key) + '"><span class="radio-ring"></span><strong>' + title + '</strong><small>' + description + '</small></button>').join('') + '</div>' + position + detail + parliamentaryNote;
+  return renderPartyModes(d, availableModes) + position + detail + parliamentaryNote;
 }
 // The logo of the new party: built from shape, symbol and colours, linked from an address, or uploaded.
 export function wizardLogoPreview(d) {
@@ -489,8 +511,12 @@ function secondaryColor(d) {
   return '<div class="wizard-full-field logo-secondary"><label class="color-field">Secondo colore del logo<span class="color-input-wrap"><input type="color" name="partyLogoSecondaryColor" value="' + esc(value) + '" /><span data-logo-secondary-hex>' + esc(value) + '</span></span></label><div class="logo-palette" role="group" aria-label="Colori predefiniti del logo">' + palette + '</div><small>Contorno, simbolo e sigla del logo. Il colore principale del partito resta quello scelto sopra.</small></div>';
 }
 // The identity of a party made by the player: name, initials, description, orientation, colour, logo (shape and symbols, or a file), programme of up to four priorities and positions. The same fields serve the new career and the foundation of a party in the course of it.
-export function renderNewPartyFields(d, { upload = true } = {}) {
-  return '<div class="new-party-form"><div class="wizard-form-grid"><label>Nome del partito<input name="partyName" value="' + val(d, 'partyName') + '" maxlength="60" placeholder="Il nome del tuo partito" /></label><label>Abbreviazione<input name="partyAbbreviation" value="' + val(d, 'partyAbbreviation') + '" maxlength="8" placeholder="Sigla" /></label><label class="wizard-full-field">Descrizione<textarea name="partyDescription" maxlength="240" rows="2" placeholder="Qual è la ragione d’essere del partito?">' + val(d, 'partyDescription') + '</textarea></label><label>Orientamento generale<select name="partyOrientation">' + ['Centrismo civico', 'Progressista', 'Conservatore', 'Liberale', 'Socialdemocratico', 'Ecologista', 'Popolare', 'Autonomista', 'Altro'].map(option => '<option ' + (d.partyOrientation === option ? 'selected' : '') + '>' + esc(option) + '</option>').join('') + '</select></label><label>Collocazione<select name="partyPosition">' + POSITIONS.map(option => '<option value="' + option + '" ' + ((d.partyPosition ?? 'centro') === option ? 'selected' : '') + '>' + esc(option.charAt(0).toUpperCase() + option.slice(1)) + '</option>').join('') + '</select></label><label class="color-field">Colore principale<span class="color-input-wrap"><input type="color" name="partyColor" value="' + val(d, 'partyColor') + '" /><span>' + esc(d.partyColor || '#264d82') + '</span></span></label></div>' + logoBuilder(d, upload) + '<section class="wizard-section wizard-program-section" aria-label="Programma del partito"><div class="policy-heading"><strong>Programma: fino a quattro priorità</strong><small>Le aree interne del partito le confrontano con i loro temi; da segretario potrai cambiarle.</small></div><div class="wizard-program">' + Object.entries(AREA_GROUPS).map(([group, label]) => '<fieldset><legend>' + esc(label) + '</legend>' + POLICY_AREAS.filter(item => item.group === group).map(item => '<label class="agenda-option"><input type="checkbox" name="partyProgram" value="' + esc(item.id) + '" ' + ((d.partyProgram ?? []).includes(item.id) ? 'checked' : '') + ' /><span>' + esc(item.label) + '</span></label>').join('') + '</fieldset>').join('') + '</div></section><section class="wizard-section" aria-label="Posizioni sulle grandi aree"><div class="policy-heading"><strong>Posizione sulle grandi aree</strong><small>1 = più prudente · 5 = più orientata al cambiamento</small></div><div class="policy-grid">' + [['economia', 'Economia'], ['welfare', 'Welfare e servizi'], ['ambiente', 'Ambiente'], ['europa', 'Integrazione europea']].map(([key, label]) => '<label class="policy-slider"><span>' + label + '</span><input type="range" name="policy_' + key + '" min="1" max="5" step="1" value="' + Number(d.policyPositions?.[key] ?? 3) + '" /><output>' + Number(d.policyPositions?.[key] ?? 3) + '</output></label>').join('') + '</div></section><div class="wizard-data-note">Il partito creato da te sarà marcato come dato utente e non sarà presentato come organizzazione reale.</div></div>';
+// The programme of a party: up to four priorities (the areas the caller allows) and the four positions.
+export function renderProgramFields(d, { areas = POLICY_AREAS, hint = 'Le aree interne del partito le confrontano con i loro temi; da segretario potrai cambiarle.' } = {}) {
+  return '<section class="wizard-section wizard-program-section" aria-label="Programma del partito"><div class="policy-heading"><strong>Programma: fino a quattro priorità</strong><small>' + hint + '</small></div><div class="wizard-program">' + Object.entries(AREA_GROUPS).filter(([group]) => areas.some(item => item.group === group)).map(([group, label]) => '<fieldset><legend>' + esc(label) + '</legend>' + areas.filter(item => item.group === group).map(item => '<label class="agenda-option"><input type="checkbox" name="partyProgram" value="' + esc(item.id) + '" ' + ((d.partyProgram ?? []).includes(item.id) ? 'checked' : '') + ' /><span>' + esc(item.label) + '</span></label>').join('') + '</fieldset>').join('') + '</div></section><section class="wizard-section" aria-label="Posizioni sulle grandi aree"><div class="policy-heading"><strong>Posizione sulle grandi aree</strong><small>1 = più prudente · 5 = più orientata al cambiamento</small></div><div class="policy-grid">' + [['economia', 'Economia'], ['welfare', 'Welfare e servizi'], ['ambiente', 'Ambiente'], ['europa', 'Integrazione europea']].map(([key, label]) => '<label class="policy-slider"><span>' + label + '</span><input type="range" name="policy_' + key + '" min="1" max="5" step="1" value="' + Number(d.policyPositions?.[key] ?? 3) + '" /><output>' + Number(d.policyPositions?.[key] ?? 3) + '</output></label>').join('') + '</div></section>';
+}
+export function renderNewPartyFields(d, { upload = true, areas = POLICY_AREAS, limits = { name: 60, abbreviation: 8, description: 240 }, hint, note = 'Il partito creato da te sarà marcato come dato utente e non sarà presentato come organizzazione reale.' } = {}) {
+  return '<div class="new-party-form"><div class="wizard-form-grid"><label>Nome del partito<input name="partyName" value="' + val(d, 'partyName') + '" maxlength="' + limits.name + '" placeholder="Il nome del tuo partito" /></label><label>Abbreviazione<input name="partyAbbreviation" value="' + val(d, 'partyAbbreviation') + '" maxlength="' + limits.abbreviation + '" placeholder="Sigla" /></label><label class="wizard-full-field">Descrizione<textarea name="partyDescription" maxlength="' + limits.description + '" rows="2" placeholder="Qual è la ragione d’essere del partito?">' + val(d, 'partyDescription') + '</textarea></label><label>Orientamento generale<select name="partyOrientation">' + ['Centrismo civico', 'Progressista', 'Conservatore', 'Liberale', 'Socialdemocratico', 'Ecologista', 'Popolare', 'Autonomista', 'Altro'].map(option => '<option ' + (d.partyOrientation === option ? 'selected' : '') + '>' + esc(option) + '</option>').join('') + '</select></label><label>Collocazione<select name="partyPosition">' + POSITIONS.map(option => '<option value="' + option + '" ' + ((d.partyPosition ?? 'centro') === option ? 'selected' : '') + '>' + esc(option.charAt(0).toUpperCase() + option.slice(1)) + '</option>').join('') + '</select></label><label class="color-field">Colore principale<span class="color-input-wrap"><input type="color" name="partyColor" value="' + val(d, 'partyColor') + '" /><span>' + esc(d.partyColor || '#264d82') + '</span></span></label></div>' + logoBuilder(d, upload) + renderProgramFields(d, { areas, hint }) + '<div class="wizard-data-note">' + note + '</div></div>';
 }
 function logoBuilder(d, allowUpload = true) {
   const mode = allowUpload ? (d.partyLogoMode ?? 'builder') : 'builder';
@@ -538,8 +564,8 @@ function scenarioStep(d, parties) {
   const brief = BRIEFS[`alt:${scenario}`];
   const roles = roleChooser({ id: `alt:${scenario}` }, d);
   const institutions = brief?.institutions?.length ? `<section class="wizard-block"><header class="wizard-block-head"><span>ISTITUZIONI</span><strong>Quelle che esistono in questo scenario</strong></header><ul class="wizard-inst">${brief.institutions.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>` : '';
-  const party = PARTY_ROLES.includes(d.regimeRole) ? block('PARTITO', 'Facoltativo: il partito in cui fai politica', `<label>Partito<select name="altParty"><option value="">Nessun partito (indipendente)</option>${parties.filter(item => item.source === DATA_SOURCES.REAL).slice(0, 40).map(item => `<option value="${esc(item.id)}"${d.altParty === item.id ? ' selected' : ''}>${esc(item.officialName ?? item.name)}</option>`).join('')}</select></label><small class="wizard-hint">Nessuna candidatura da preparare ora: le elezioni del regime arrivano con il suo calendario.</small>`) : '';
-  return scenarioHero(d, brief) + roles + party + block('QUANDO E COME', 'Situazione di partenza e data comune', situationBlock(d, 'alternativa'));
+  const party = PARTY_ROLES.includes(d.regimeRole) ? wizardBlock('PARTITO', 'Facoltativo: il partito in cui fai politica', `<label>Partito<select name="altParty"><option value="">Nessun partito (indipendente)</option>${parties.filter(item => item.source === DATA_SOURCES.REAL).slice(0, 40).map(item => `<option value="${esc(item.id)}"${d.altParty === item.id ? ' selected' : ''}>${esc(item.officialName ?? item.name)}</option>`).join('')}</select></label><small class="wizard-hint">Nessuna candidatura da preparare ora: le elezioni del regime arrivano con il suo calendario.</small>`) : '';
+  return scenarioHero(d, brief) + roles + party + wizardBlock('QUANDO E COME', 'Situazione di partenza e data comune', situationBlock(d, 'alternativa'));
 }
 // The summary of an alternative career: identity, scenario and office, institutions, situation and date, difficulty, party (if any).
 function altSummaryStep(d, parties) {

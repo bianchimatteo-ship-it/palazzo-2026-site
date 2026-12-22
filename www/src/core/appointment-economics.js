@@ -21,7 +21,7 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 export const fitScale = fit => clamp((fit - 50) / 50, -1, 1);
 const label = key => ({ vitality: 'vitalità delle sezioni', cohesion: 'coesione', discipline: 'disciplina', communication: 'comunicazione', cadres: 'quadri', members: 'nuove adesioni' })[key] ?? key;
 // the effect as the page says it: the members' one is a weekly join rate (a fraction, fading in a few weeks), shown in percentage points; the others are points of the indicator
-const effectText = effect => effect.key === 'members' ? `${effect.label} ${effect.amount >= 0 ? '+' : ''}${(effect.amount * 100).toFixed(2).replace('.', ',')} punti % a settimana, in calo` : `${effect.label} ${effect.amount >= 0 ? '+' : ''}${effect.amount}`;
+const effectText = effect => effect.key === 'members' ? `${effect.label} ${effect.amount >= 0 ? '+' : ''}${(effect.amount * 100).toFixed(2).replace('.', ',')} punti % a settimana, in calo` : `${effect.label} ${effect.amount >= 0 ? '+' : ''}${String(effect.amount).replace('.', ',')}`;
 // An effect smaller than one point is NOT lost to the rounding of the indicator: the remainder is carried (org.effectCarry, additive field: missing = nothing carried) and added to the next one, so that the
 // sum of the effects booked is exactly the sum announced by the previews.
 function addWhole(org, key, amount, min = 0, max = 100) {
@@ -42,7 +42,7 @@ export function consecutiveTerms(log = [], positionId, personId) {
   return terms;
 }
 // What it would cost and do. `leader`: who pays from the treasury (leads the party); `fit`: the compatibility score of the person (null for removing a holder). Returns { cost, effects, lines, blocked }.
-export function appointmentPreview({ positionId, fit = null, leader = false, hasOrg = false, replacing = false, resources = {}, treasury = 0, log = [], personId = null, week = 0, current = null }) {
+export function appointmentPreview({ positionId, fit = null, leader = false, hasOrg = false, replacing = false, resources = {}, treasury = 0, log = [], personId = null, week = 0, current = null, noParty = false }) {
   const rule = APPOINTMENT_RULES[positionId];
   if (!rule) return null;
   const tier = TIERS[rule.tier];
@@ -54,7 +54,8 @@ export function appointmentPreview({ positionId, fit = null, leader = false, has
   let blocked = null;
   const pool = fromTreasury ? treasury : resources.funds ?? 0;
   if (fit !== null) {
-    if (consecutiveTerms(log, positionId, personId) >= MAX_CONSECUTIVE_TERMS) blocked = `Ha già svolto ${MAX_CONSECUTIVE_TERMS} mandati consecutivi in questo incarico: serve qualcun altro.`;
+    if (noParty) blocked = NO_PARTY_POSTS;
+    else if (consecutiveTerms(log, positionId, personId) >= MAX_CONSECUTIVE_TERMS) blocked = `Ha già svolto ${MAX_CONSECUTIVE_TERMS} mandati consecutivi in questo incarico: serve qualcun altro.`;
     else if (pool < money) blocked = fromTreasury ? 'La tesoreria del partito non basta.' : 'I fondi personali non bastano.';
     else if ((resources.politicalCapital ?? 0) < cost.capital) blocked = `Servono ${cost.capital} punti di capitale politico.`;
   }
@@ -75,7 +76,17 @@ export function applyAppointmentEffects(org, positionId, fit, week = 0) {
     else if (key === 'cadres') org.cadres = Math.max(0, Math.round(org.cadres + amount));
     else if (key === 'members') org.membership = { ...(org.membership ?? {}), boost: Math.max(0, (org.membership?.boost ?? 0) + amount) };
     else if (key === 'communication' && amount > 0) org.lastCommunicationWeek = week;
-    lines.push(`${label(key)} ${amount >= 0 ? '+' : ''}${Math.round(amount * 100) / 100}`);
+    lines.push(effectText({ key, label: label(key), amount: key === 'members' ? Math.round(amount * 10000) / 10000 : Math.round(amount * 100) / 100 }));
   }
   return lines;
 }
+
+// The posts belong to the PARTY: whoever leaves it (resignation, expulsion, secession, foundation of a new one) leaves its posts behind. The people stay around the player, with their skills and memory (no grudge: nobody was
+// removed); each closed post is written in the log, so that the terms already served stay readable. A merger, its dissolution and a new name keep them: it is the same party. Returns the same game when nothing was held.
+export function closePartyPosts(game, date = null) {
+  const held = Object.entries(game?.appointments ?? {});
+  if (!held.length) return game;
+  const closed = held.map(([positionId, item]) => ({ week: game.week?.index ?? 0, date, positionId, personId: null, name: item?.name ?? null, fit: null, cost: { money: 0, capital: 0 }, replaced: item?.name ?? null, reason: 'cambio-partito', effects: [] }));
+  return { ...game, appointments: {}, appointmentLog: [...closed, ...(game.appointmentLog ?? [])].slice(0, 60) };
+}
+export const NO_PARTY_POSTS = 'Gli incarichi sono del partito: aderisci a un partito o fondane uno.';

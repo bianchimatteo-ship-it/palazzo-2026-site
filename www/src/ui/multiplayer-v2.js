@@ -1,7 +1,7 @@
-// MULTIPLAYER 2.0 — the screens of the second version, as plain builders used by multiplayer-page.js: the choice of game and format, the existing parties, the Comune, the race panel of a match of personal
-// tracks (the two careers side by side), the final screen with the reason of the result, the rankings (world and season) and the competitive profile. The browser draws what the server says: progress,
-// weeks, values and reasons all come from the Worker (worker-mp-tracks.js); nothing here computes a result.
+// MULTIPLAYER 2.0 — what every screen of the second version says in the same words: the terms of a match, how the winner is decided, the final screen with the reason of the result, the rankings (season and world)
+// and the competitive profile. The browser draws what the server says: progress, weeks, values and reasons all come from the Worker (worker-mp-tracks.js); nothing here computes a result.
 import { esc, num, badge } from './sections-kit.js?v=20261219-5';
+import { localeOf } from '../core/i18n.js?v=20261219-5';
 
 const DECIDING = ['il valore dell’obiettivo', 'i voti (quota nazionale)', 'i seggi', 'la reputazione', 'il sorteggio deterministico'];
 export const isRace = m => Boolean(m?.race);
@@ -22,73 +22,26 @@ export function ago(iso, now = Date.now()) {
   const d = Math.round(h / 24); return d === 1 ? '1 giorno fa' : `${d} giorni fa`;
 }
 
-// ---------- creation: game, format, times, Comune ----------
-const pick = (name, items, current, render) => `<div class="mp-choices" role="radiogroup">${items.map(item => `<button type="button" class="mp-choice${String(item.id) === String(current) ? ' active' : ''}" role="radio" aria-checked="${String(item.id) === String(current)}" data-mp-set="${name}" data-value="${esc(item.id)}">${render(item)}</button>`).join('')}</div>`;
-export function gameFormatBlock(f, rules, { fixedFormat = false, fixedGame = false } = {}) {
-  const v2 = rules.v2; const corsa = f.game === 'corsa'; const live = f.format === 'live' && !fixedFormat;
-  const games = pick('game', v2.games, f.game, g => `<strong>${esc(g.label)}</strong><small>${esc(g.detail)}</small>`);
-  const formats = pick('format', v2.formats, f.format, g => `<strong>${esc(g.label)}</strong><small>${esc(g.detail)}</small>`);
-  const durations = corsa ? v2.corsaDurations : rules.durations;
-  const length = live ? `<p class="mp-note">Sessione live: ${v2.liveWeeks[f.game]} settimane di gioco, un orologio per ogni turno. Resta aperta finché entrambi sono collegati: se uno dei due non dà segni di presenza per ${v2.livePresenceSeconds} secondi, il turno si chiude da solo.</p>`
-    : `<div class="mp-field"><span>Durata in settimane di gioco</span>${pick('weeks', durations.map(d => ({ id: d })), f.weeks, d => `<strong>${d.id} settimane</strong>`)}</div>`;
-  const clock = live
-    ? `<div class="mp-field"><span>Tempo per ogni turno</span>${pick('liveSeconds', v2.liveSeconds.map(s => ({ id: s })), f.liveSeconds, s => `<strong>${esc(secondsLabel(s.id))}</strong>`)}</div>`
-    : `<div class="mp-field"><span>Scadenza della partita (tempo reale)</span>${pick('asyncHours', v2.asyncHours.map(h => ({ id: h })), f.asyncHours, h => `<strong>${esc(hoursLabel(h.id))}</strong>`)}<small class="mp-note">Il tempo reale non coincide con le settimane di gioco: ognuno avanza quando vuole entro la scadenza, anche se l’altro è offline. Una proroga di 24 ore a testa, da concordare.</small></div>`;
-  const rule = f.format === 'live' && corsa ? 'In diretta con la corsa al Governo servono 12 settimane: meno non bastano a formarlo.' : corsa ? 'La corsa al Governo si gioca in 12 o 20 settimane: in 6 il Governo non si raggiunge.' : '';
-  const fixedGameNote = `<p class="mp-note"><b>Partito contro partito.</b> I tornei si giocano così: ogni turno del tabellone è una partita con la sua scadenza.</p>`;
-  const fixedFormatNote = `<p class="mp-note">${f.opponent === 'ai' ? 'L’allenamento si gioca ai tuoi tempi: l’AI avanza una settimana ogni volta che ne chiudi una tu, sul server. Non conta per la classifica.' : 'Ogni partita del tabellone si gioca ai tempi dei giocatori, entro la scadenza scelta.'}</p>`;
-  return `${fixedGame ? fixedGameNote : `<div class="mp-field"><span>Che partita vuoi giocare</span>${games}</div>`}${fixedFormat ? fixedFormatNote : `<div class="mp-field"><span>Formato</span>${formats}</div>`}${length}${clock}${rule ? `<p class="mp-note">${esc(rule)}</p>` : ''}`;
+// ---------- the terms of a match, in words ----------
+export const facts = rows => `<dl class="hqc-facts mp-facts">${rows.filter(Boolean).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v ?? '—')}</dd></div>`).join('')}</dl>`;
+export const goalOf = (config, rules) => rules.objectives.find(item => item.id === (config.objective ?? (config.game === 'corsa' ? rules.v2.corsaObjective : rules.v2.partitoObjective))) ?? null;
+// ONE function for the host (his choices), the guest (what the server says), the room, the search and the rematch: everybody always reads the same thing
+export function termsOf(config, rules) {
+  const live = config.format === 'live';
+  return [
+    ['Modalità', gameOf(config, rules)?.label ?? 'Partita a turni'],
+    ['Traguardo', goalOf(config, rules)?.label ?? '—'],
+    ['Formato', formatOf(config, rules)?.label ?? 'A turni'],
+    ['Durata', `${live ? rules.v2.liveWeeks?.[config.game] ?? config.weeks : config.weeks} settimane di gioco`],
+    live ? ['Tempo per ogni turno', secondsLabel(config.liveSeconds ?? 90)] : config.asyncHours ? ['Scadenza', hoursLabel(config.asyncHours)] : ['Tempo per ogni turno', hoursLabel(config.turnHours ?? 24)],
+    ['Classifica', config.rules?.ranked ?? config.ranked ? 'Competitiva: conta per la classifica' : 'Amichevole: non conta per la classifica']
+  ];
 }
 // how the winner is decided, in words (also shown at the end)
 export function criteriaBlock(config) {
   const corsa = config.game === 'corsa';
-  return `<ol class="mp-tie-order"><li>${corsa ? 'Vince subito chi forma davvero il Governo e ottiene la fiducia: i seggi da soli non bastano.' : 'Vince subito chi raggiunge per primo l’obiettivo scelto.'}</li><li>Se nessuno ci riesce entro la scadenza, il server confronta i due percorsi alla stessa settimana, la più avanzata che entrambi hanno giocato.</li><li>Criteri, nell’ordine: valore dell’obiettivo, voti, seggi, reputazione; a parità assoluta decide un sorteggio dal seme della partita, pubblicato a fine partita.</li><li>Le settimane giocate non decidono mai da sole: chi ha giocato più settimane non vince per questo.</li></ol>`;
+  return `<ol class="mp-tie-order"><li>${corsa ? 'Vince subito chi forma davvero il Governo e ottiene la fiducia: i seggi da soli non bastano.' : 'Vince subito chi raggiunge per primo il traguardo: più seggi di tutti alle elezioni.'}</li><li>Se nessuno ci riesce entro la scadenza, si confrontano i due percorsi alla stessa settimana, la più avanzata che entrambi hanno giocato.</li><li>Criteri, nell’ordine: valore del traguardo, voti, seggi, reputazione; a parità assoluta decide un sorteggio dal seme della partita, pubblicato alla fine.</li><li>Le settimane giocate non decidono mai da sole: chi ha giocato più settimane non vince per questo.</li></ol>`;
 }
-// an existing party, or a new one
-export function partyChoice(f, rules, cat = {}) {
-  const list = rules.v2.baseline;
-  const chosen = list.find(item => item.id === f.existing);
-  const mode = f.existing ? 'baseline' : f.partyMode === 'catalog' ? 'catalog' : f.partyMode === 'existing' ? 'baseline' : 'new';
-  const modes = pick('partyMode', [{ id: 'new' }, { id: 'catalog' }, { id: 'existing' }], mode, item => `<strong>${item.id === 'new' ? 'Un nuovo partito' : item.id === 'catalog' ? 'Tutti i partiti reali' : 'I sette maggiori'}</strong><small>${item.id === 'new' ? 'Nome, sigla, colore e orientamento li scegli tu.' : item.id === 'catalog' ? 'Partiti e movimenti registrati: cerca per nome.' : 'Partiti presenti oggi in Parlamento, con i loro valori.'}</small>`);
-  const select = mode === 'baseline' ? `<label class="mp-field"><span>Partito</span><select data-mp-field="existing">${chosen ? '' : '<option value="">Scegli un partito…</option>'}${list.map(item => `<option value="${esc(item.id)}"${item.id === f.existing ? ' selected' : ''}>${esc(item.name)} (${esc(item.abbr)})</option>`).join('')}</select></label>${chosen ? `<p class="mp-note"><i class="mp-dot" style="background:${esc(chosen.color)}"></i> ${esc(chosen.name)}: l’orientamento è quello del partito reale. Il leader lo scegli tu.</p>` : ''}` : '';
-  const hits = (cat.hits ?? []).map(item => `<li><span class="mp-cat-name"><i class="mp-dot" style="background:${esc(item.color)}"></i><span><strong>${esc(item.name)}</strong><small>${esc(item.position || 'orientamento non indicato')}</small></span></span><button type="button" class="secondary-button" data-mp-cat-pick="${esc(item.id)}">Scegli</button></li>`).join('');
-  const picked = f.catalogParty ? `<p class="mp-note"><i class="mp-dot" style="background:${esc(f.party.color)}"></i> <b>${esc(f.party.name)}</b> (${esc(f.party.abbr)}) · ${esc(f.catalogParty.position || 'orientamento non indicato')}. Programma e priorità li scegli tu; il leader è il tuo.</p>` : '';
-  const catalog = mode === 'catalog' ? `<div class="mp-field"><span>Cerca fra i partiti reali</span><input data-mp-cat-q maxlength="40" autocomplete="off" placeholder="Es. Partito, Movimento, Lista…" value="${esc(cat.query ?? '')}" aria-label="Cerca un partito reale" />${picked}<ul class="mp-list mp-cat-hits" data-mp-cat-hits>${hits || (cat.loading ? '<li class="mp-note">Carico il catalogo…</li>' : '')}</ul></div>` : '';
-  return `<div class="mp-field"><span>Il partito</span>${modes}</div>${select}${catalog}`;
-}
-// the Comune of the match: a label chosen from the ISTAT list (loaded only when the field is used)
-export function placeBlock(f, hits, scenario) {
-  if (!['comunale', 'provinciale', 'regionale'].includes(scenario) || f.game === 'corsa') return '';
-  const current = f.place ? `<p class="mp-note"><b>Comune di partenza:</b> ${esc(f.place.name)}${f.place.province ? ` (${esc(f.place.province)})` : ''} <button type="button" class="ghost-button" data-mp-place-clear>Cambia</button></p>` : '';
-  const list = hits?.length ? `<ul class="mp-list mp-place-hits">${hits.map(item => `<li><span><strong>${esc(item.name)}</strong><small>${esc([item.province, item.region].filter(Boolean).join(' · '))}</small></span><button type="button" class="secondary-button" data-mp-place="${esc(item.code)}">Scegli</button></li>`).join('')}</ul>` : '';
-  return `<div class="mp-field"><span>Comune di partenza (facoltativo)</span>${current}${f.place ? '' : `<input data-mp-place-q maxlength="40" autocomplete="off" placeholder="Cerca un Comune (almeno 3 lettere)" value="${esc(f.placeQuery ?? '')}" aria-label="Cerca un Comune" />${list}`}<small class="mp-note">È l’ambientazione della partita: per entrambi i giocatori lo scenario è lo stesso e nessuno parte avvantaggiato.</small></div>`;
-}
-
-// ---------- the race panel ----------
-const statusText = (row, ended) => row.reached ? ['Obiettivo raggiunto', 'good'] : row.status === 'lost-race' ? ['La corsa è stata persa', 'bad'] : row.status === 'completed' ? ['Percorso concluso', 'neutral'] : ended ? ['Percorso concluso', 'neutral'] : ['In corso', 'warn'];
-const phaseText = { consultazioni: 'consultazioni', incarico: 'incarico e programma', formato: 'Governo formato', fallito: 'Governo non formato' };
-function track(row, who, color, m, ended) {
-  const [label, tone] = statusText(row, ended);
-  const last = row.lastPlayAt ? `ha giocato ${ago(row.lastPlayAt)}` : 'non ha ancora giocato';
-  return `<div class="mp-track"><header><strong>${esc(who)}</strong>${badge(label, tone)}</header><div class="mp-prog">${`<span class="mp-bar" role="img" aria-label="${num(row.pct, 0)}%"><i style="width:${Math.max(2, Math.min(100, row.pct))}%;background:${esc(color)}"></i></span>`}<small>${num(row.pct, 0)}% verso l’obiettivo${row.phase ? ` · ${esc(phaseText[row.phase] ?? row.phase)}` : ''}</small></div><dl class="mp-track-facts"><div><dt>Settimane giocate</dt><dd>${row.week}/${row.weeks}</dd></div><div><dt>Ultima attività</dt><dd>${esc(last)}</dd></div></dl></div>`;
-}
-export function racePanel(m, rules, countdown) {
-  const r = m.race; const config = m.config; const ended = m.status !== 'running';
-  const me = m.players.find(p => p.seat === 'A'); const rival = m.players.find(p => p.seat === 'B');
-  const live = config.format === 'live';
-  const color = me?.color ?? '#2e6b3a', rivalColor = rival?.color ?? '#c4a66a';
-  const clock = ended ? '' : live
-    ? `<p class="mp-race-clock"><span>Turno ${m.week}/${config.weeks}</span> <b data-mp-countdown="${esc(m.deadline ?? '')}">${esc(countdown(m.deadline))}</b>${r.rivalPresent ? ' · avversario collegato' : ' · avversario assente'}</p>`
-    : `<p class="mp-race-clock"><span>Scadenza della partita (decisa dal server)</span> <b data-mp-countdown="${esc(m.deadline ?? '')}">${esc(countdown(m.deadline))}</b></p>`;
-  const note = config.game === 'partito'
-    ? `Nel tuo percorso il partito di ${esc(rival?.party ?? 'l’avversario')} è simulato dal sistema con la sua identità pubblica; le sue scelte vere restano private.`
-    : 'Le due carriere partono dallo stesso partito e dalle stesse condizioni, ma gli eventi sono indipendenti: ognuno gioca la propria.';
-  return `<section class="sx-card mp-card mp-race" aria-label="Le due carriere"><span class="section-kicker">${esc(modeLine(config, rules).toUpperCase())}</span><h3>${esc(me?.party ?? 'Tu')} vs ${esc(rival?.party ?? 'l’avversario')}</h3>${clock}
-  <div class="mp-race-tracks">${track(r.mine, `${me?.party ?? 'Tu'} (tu)`, color, m, ended)}${r.rival ? track(r.rival, rival?.party ?? 'Avversario', rivalColor, m, ended) : ''}</div>
-  <p class="mp-note">${esc(note)}</p>${live ? '' : '<p class="mp-note">Non si aspetta l’altro: gioca la tua settimana quando vuoi. Le settimane giocate non decidono il risultato.</p>'}
-  <details class="mp-fold" data-mp-fold="race-how"><summary><strong>Come si decide la partita</strong></summary><div class="mp-fold-body">${criteriaBlock(config)}</div></details></section>`;
-}
-
 // ---------- the final screen ----------
 function evolution(result, meColor, rivalColor) {
   const a = result.tracks?.A?.history ?? [], b = result.tracks?.B?.history ?? [];
@@ -113,40 +66,42 @@ function reasonLines(m, rules, won, me, rival) {
   void won; void rules;
   return lines;
 }
-export function raceResult(m, rules) {
+// `side` draws one of the two (leader, party, figures), `actions` are the buttons of the end: both are the ones of every other final screen (mp-match.js)
+export function raceResult(m, rules, sideOf, actions) {
   const r = m.result; const w = r.winner; const cancelled = w.reason === 'annullata';
   const won = !cancelled && w.seat === 'A';
   const me = m.players.find(p => p.seat === 'A'), rival = m.players.find(p => p.seat === 'B');
   const color = me?.color ?? '#2e6b3a', rivalColor = rival?.color ?? '#c4a66a';
   const metric = seat => { const t = r.tracks[seat]; const last = t.history.at(-1); const ref = r.compare?.metrics?.[seat]; return { played: t.played, status: t.status, last, ref }; };
-  const side = (seat, p, you, tone) => { const mt = metric(seat); const shown = mt.ref ?? mt.last; return `<div class="mp-final-side${!cancelled && w.seat === seat ? ' winner' : ''}" style="--c:${esc(tone)}"><span class="mp-mark" style="--mp-color:${esc(tone)};width:52px;height:52px" aria-hidden="true"><b>${esc(p?.abbr ?? '?')}</b></span><div><strong>${esc(p?.party ?? 'Giocatore')}${you ? ' (tu)' : ''}</strong><small>${esc(p?.leader ?? '')}</small></div>${!cancelled && w.seat === seat ? badge('Vincitore', 'good') : ''}<dl><div><dt>Settimane giocate</dt><dd>${mt.played}</dd></div><div><dt>Quota nazionale</dt><dd>${shown ? `${num(shown.share, 1)}%` : '—'}</dd></div><div><dt>Seggi</dt><dd>${shown ? shown.seats : '—'}</dd></div><div><dt>Obiettivo</dt><dd>${mt.status === 'reached' ? 'raggiunto' : shown ? num(shown.value, 1) : '—'}</dd></div></dl></div>`; };
+  const side = (seat, p, you) => { const mt = metric(seat), shown = mt.ref ?? mt.last; return sideOf({ p, you, winner: !cancelled && w.seat === seat, rows: [['Settimane giocate', String(mt.played)], ['Quota nazionale', shown ? `${num(shown.share, 1)}%` : '—'], ['Seggi', shown ? String(shown.seats) : '—'], ['Traguardo', mt.status === 'reached' ? 'raggiunto' : shown ? num(shown.value, 1) : '—']] }); };
   const started = m.started ? Date.parse(m.started) : null, ended = m.finished ? Date.parse(m.finished) : null;
   const real = started && ended ? Math.max(1, Math.round((ended - started) / 3600000)) : null;
-  const stats = [['Settimane giocate (tu)', String(r.tracks.A.played)], ['Settimane giocate (avversario)', String(r.tracks.B.played)], ['Tempo reale', real === null ? '—' : real < 48 ? `${real} ore` : `${Math.round(real / 24)} giorni`], ['Formato', formatOf(m.config, rules)?.label ?? '']];
+  const stats = [['Settimane giocate (tu)', String(r.tracks.A.played)], ['Settimane giocate (avversario)', String(r.tracks.B.played)], ['Tempo reale', real === null ? '—' : real === 1 ? '1 ora' : real < 48 ? `${real} ore` : `${Math.round(real / 24)} giorni`], ['Formato', formatOf(m.config, rules)?.label ?? '']];
   const reasons = reasonLines(m, rules, won, me, rival);
-  return `<section class="sx-card mp-result mp-final mp-race-result tone-${cancelled ? 'neutral' : won ? 'good' : 'bad'}" aria-live="polite"><span class="section-kicker">${cancelled ? 'PARTITA ANNULLATA' : won ? 'VITTORIA' : 'SCONFITTA'} · ${esc(gameOf(m.config, rules)?.label.toUpperCase() ?? '')}</span>
-  <h3>${cancelled ? 'Nessun vincitore' : `${esc(won ? me?.party : rival?.party)} vince la partita`}</h3>
+  return `<section class="sx-card mp-final mp-race-result tone-${cancelled ? 'neutral' : won ? 'good' : 'bad'}" aria-live="polite"><span class="section-kicker">${cancelled ? 'PARTITA ANNULLATA' : won ? 'VITTORIA' : 'SCONFITTA'} · ${esc(gameOf(m.config, rules)?.label.toUpperCase() ?? '')}</span>
+  <h2>${cancelled ? 'Nessun vincitore' : `${esc(won ? me?.party : rival?.party)} vince la partita`}</h2>
   <ul class="mp-lines mp-reasons">${reasons.map(line => `<li>${esc(line)}</li>`).join('')}</ul>
-  <div class="mp-final-sides">${side('A', me, true, color)}<span class="mp-vs-badge" aria-hidden="true">VS</span>${side('B', rival, false, rivalColor)}</div>
-  <h4>Come sono andati i due percorsi</h4>${evolution(r, color, rivalColor) || '<p class="mp-note">Troppe poche settimane giocate per disegnare l’andamento.</p>'}
-  <h4>Statistiche</h4><dl class="mp-final-stats">${stats.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-  <details class="mp-fold" data-mp-fold="race-how-end"><summary><strong>Come si decide la partita</strong></summary><div class="mp-fold-body">${criteriaBlock(m.config)}</div></details>
-  <p class="mp-note">Risultato registrato dal server: non è più modificabile.${m.seed ? ` Seme della partita (ora pubblico): ${esc(m.seed)}.` : ''}</p>
-  <div class="mp-actions"><button class="primary-button" data-mp-rematch>Rivincita: invita di nuovo</button><button class="secondary-button" data-mp-new="human">Nuova sfida</button><button class="ghost-button" data-mp-view="home">Torna all’hub</button></div></section>`;
+  <div class="mp-final-sides">${side('A', me, true)}<span class="mp-duel-vs" aria-hidden="true">VS</span>${side('B', rival, false)}</div>${actions}</section>
+  <div class="mp-cols"><section class="sx-card"><header class="sx-card-head"><div><span class="section-kicker">ANDAMENTO</span><h3>Come sono andati i due percorsi</h3></div></header>${evolution(r, color, rivalColor) || '<p class="mp-note">Troppe poche settimane giocate per disegnare l’andamento.</p>'}</section>
+  <section class="sx-card"><header class="sx-card-head"><div><span class="section-kicker">LA PARTITA IN BREVE</span><h3>Numeri e regole</h3></div></header>${facts(stats)}<details class="mp-fold" data-mp-fold="race-how-end"><summary><strong>Come si decide la partita</strong></summary><div class="mp-fold-body">${criteriaBlock(m.config)}</div></details>
+  <p class="mp-note">Risultato registrato dal server: non è più modificabile.${m.seed ? ` Seme della partita (ora pubblico): ${esc(m.seed)}.` : ''}</p></section></div>`;
 }
 
 // ---------- rankings and the competitive profile ----------
 const BADGE = { 'stagione-oro': 'Oro', 'stagione-argento': 'Argento', 'stagione-bronzo': 'Bronzo' };
-export function rankingPanels(st, rk, scope, rules) {
-  const you = rk.you;
-  const tabs = `<div class="mp-chips" role="group" aria-label="Quale classifica"><button type="button" class="mp-chip-btn${scope === 'season' ? ' active' : ''}" data-mp-rk="season" aria-pressed="${scope === 'season'}">Stagione${rk.range && scope === 'season' && rk.daysLeft != null ? ` · ${rk.daysLeft} giorni` : ''}</button><button type="button" class="mp-chip-btn${scope === 'world' ? ' active' : ''}" data-mp-rk="world" aria-pressed="${scope === 'world'}">Mondiale</button></div>`;
-  const board = rk.board.length ? `<ol class="mp-board">${rk.board.map(r => `<li class="${r.you ? 'you' : ''}"><b>${r.position}</b><span><strong>${esc(r.username)}</strong><small>${r.won} vinte · ${r.lost} perse${r.reliability != null ? ` · affidabilità ${r.reliability}%` : ''}</small></span><em>${r.score}</em></li>`).join('')}</ol>` : `<p class="mp-note">La classifica si apre dopo ${rk.rules.minGames} partite competitive concluse e valide: chi non ne ha ancora, non compare.</p>`;
-  const parts = `<dl class="mp-final-stats mp-score-parts"><div><dt>Rating</dt><dd>${you.rating}</dd></div><div><dt>Attività</dt><dd>+${you.activity}</dd></div><div><dt>Affidabilità</dt><dd>${you.adjustment ? you.adjustment : '0'}</dd></div><div><dt>Punteggio</dt><dd>${you.score}</dd></div></dl>`;
-  const awards = rk.awards?.filter(a => a.position > 0).length ? `<ul class="mp-lines">${rk.awards.filter(a => a.position > 0).map(a => `<li><b>${esc(BADGE[a.badge] ?? a.badge)}</b> ${esc(a.username ?? '')}</li>`).join('')}</ul>` : '';
-  const mine = (st.awards ?? []).filter(a => a.position > 0);
-  const byGame = (st.byGame ?? []).length ? `<ul class="mp-list">${st.byGame.map(row => `<li><span><strong>${esc(row.game ? (rules.v2.games.find(g => g.id === row.game)?.label ?? row.game) : 'Prima versione')}</strong><small>${esc(row.format ? (rules.v2.formats.find(f => f.id === row.format)?.label ?? row.format) : 'a turni')}</small></span><b>${row.won}/${row.played}</b></li>`).join('')}</ul>` : '<p class="mp-note">Nessuna partita conclusa ancora.</p>';
-  const REASON = { obiettivo: 'obiettivo raggiunto', punti: 'confronto alla scadenza', inattivita: 'avversario inattivo', forfait: 'forfait', abbandono: 'abbandono', scadenza: 'scadenza' };
-  const recent = (st.recent ?? []).length ? `<ul class="mp-list">${st.recent.map(row => `<li><span><strong>${row.won ? 'Vittoria' : 'Sconfitta'}</strong><small>${esc(row.game ? (rules.v2.games.find(g => g.id === row.game)?.label ?? '') : 'Prima versione')}${row.reason ? ` · ${esc(REASON[row.reason] ?? row.reason)}` : ''}</small></span><small>${esc(new Date(row.at).toLocaleDateString())}</small></li>`).join('')}</ul>` : '';
-  return { tabs, board, parts, awards, mine, byGame, recent, text: rk.rules.text };
+const REASON = { obiettivo: 'traguardo raggiunto', punti: 'confronto alla scadenza', inattivita: 'avversario inattivo', forfait: 'forfait', abbandono: 'abbandono', scadenza: 'scadenza' };
+// `face(name, size)`: the monogram of an account (the ranking carries no avatar). The first three on the podium, everybody in the table; the row of the player only when the server says his position.
+export function rankingPanels(st, rk, scope, rules, face) {
+  const line = r => `${r.won} vinte · ${r.lost} perse${r.reliability != null ? ` · affidabilità ${r.reliability}%` : ''}`;
+  const tabs = `<nav class="sx-tabs" role="tablist" aria-label="Quale classifica">${[['season', rk.range && scope === 'season' && rk.daysLeft != null ? `Stagione · ${rk.daysLeft} giorni` : 'Stagione'], ['world', 'Mondiale']].map(([id, label]) => `<button type="button" role="tab" class="sx-tab${scope === id ? ' active' : ''}" data-mp-rk="${id}" aria-selected="${scope === id}">${label}</button>`).join('')}</nav>`;
+  const top = rk.board.slice(0, 3);
+  const podium = top.length === 3 ? `<ol class="mp-podium">${top.map(r => `<li class="p${r.position}${r.you ? ' you' : ''}">${face(r.username, 56)}<b>${r.position}</b><strong>${esc(r.username)}</strong><em>${r.score}</em><small>${line(r)}</small></li>`).join('')}</ol>` : '';
+  const board = rk.board.length ? `${podium}<div class="sx-table-wrap"><table class="sx-table mp-board"><thead><tr><th scope="col">Posto</th><th scope="col">Giocatore</th><th scope="col">Vinte e perse</th><th scope="col">Affidabilità</th><th scope="col">Punteggio</th></tr></thead><tbody>${rk.board.map(r => `<tr class="${r.you ? 'you' : ''}"><td data-label="Posto"><b>${r.position}</b></td><td data-label="Giocatore"><span class="mp-person">${face(r.username, 32)}<strong>${esc(r.username)}${r.you ? ' (tu)' : ''}</strong></span></td><td data-label="Vinte e perse">${r.won} / ${r.lost}</td><td data-label="Affidabilità">${r.reliability != null ? `${r.reliability}%` : '—'}</td><td data-label="Punteggio"><b>${r.score}</b></td></tr>`).join('')}</tbody></table></div>` : `<div class="sx-empty-block"><p>Ancora nessuno in classifica: si entra dopo ${rk.rules.minGames} partite competitive concluse e valide.</p></div>`;
+  const you = rk.you, parts = facts([['Rating', String(you.rating)], ['Attività', `+${you.activity}`], ['Affidabilità', String(you.adjustment || 0)], ['Punteggio', String(you.score)]]);
+  const prizes = (rk.awards ?? []).filter(a => a.position > 0), awards = prizes.length ? `<ul class="mp-lines">${prizes.map(a => `<li><b>${esc(BADGE[a.badge] ?? a.badge)}</b> <span>${esc(a.username ?? '')}</span></li>`).join('')}</ul>` : '';
+  const mine = (st.awards ?? []).filter(a => a.position > 0).map(a => `${BADGE[a.badge] ?? a.badge} (${a.season})`);
+  const byGame = (st.byGame ?? []).length ? `<ul class="mp-list">${st.byGame.map(row => `<li><span><strong>${esc(row.game ? (rules.v2.games.find(g => g.id === row.game)?.label ?? row.game) : 'Prima versione')}</strong><small>${esc(row.format ? (rules.v2.formats.find(f => f.id === row.format)?.label ?? row.format) : 'a turni')}</small></span><b>${row.won} su ${row.played}</b></li>`).join('')}</ul>` : '<p class="mp-note">Nessuna partita conclusa ancora.</p>';
+  const recent = (st.recent ?? []).length ? `<ul class="mp-list">${st.recent.map(row => `<li><span><strong>${esc(row.game ? (rules.v2.games.find(g => g.id === row.game)?.label ?? '') : 'Prima versione')}</strong><small>${esc([row.reason ? REASON[row.reason] ?? row.reason : '', new Date(row.at).toLocaleDateString(localeOf())].filter(Boolean).join(' · '))}</small></span>${badge(row.won ? 'Vittoria' : 'Sconfitta', row.won ? 'good' : 'bad')}</li>`).join('')}</ul>` : '';
+  return { tabs, board, parts, awards, mine, byGame, recent };
 }
 export const rankingRules = rk => `<ul class="mp-rules"><li><b>Rating</b> <span>parte da ${rk.rules.start}, passo ${rk.rules.k}: conta il risultato e la forza dell’avversario battuto</span></li><li><b>Attività</b> <span>+${rk.rules.activityPerMatch} a partita valida, fino a +${rk.rules.activityCap}</span></li><li><b>Affidabilità</b> <span>−${String(rk.rules.reliabilityWeight).replace('.', ',')} punti per ogni punto percentuale di partite lasciate</span></li><li><b>Vittoria ai punti</b> <span>pesa il ${Math.round(rk.rules.pointsWeight * 100)}% di una per obiettivo</span></li><li><b>Stagione</b> <span>${rk.rules.seasonDays} giorni; la classifica mondiale non si azzera</span></li></ul>`;

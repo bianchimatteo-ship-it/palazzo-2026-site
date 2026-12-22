@@ -1,17 +1,12 @@
-// Three pages on what lives around the player, each drawn for what it is: «Persone e liste» is the party's roster (cards with ambition track, bond, grievance and memory; the lists composed for an election as a
-// numbered ballot); «Attuazione delle leggi» is a pipeline board (each law on its four stations, from promulgation to the verdict); «Vita personale» is a quiet home page (optional: a switch, four gauges, the evening
+// Pages on what lives around the player («Persone e liste» has its own module, people-roster.js): «Attuazione delle leggi» is a pipeline board (each law on its four stations, from promulgation to the verdict); «Vita personale» is a quiet home page (optional: a switch, four gauges, the evening
 // choices and the life events). Nothing here computes: it draws peopleView / lawCycleView / personalView.
+export { BOND_BANDS, peopleFilters, renderPeoplePage } from './people-roster.js?v=20261219-5';
 import { esc } from './charts.js?v=20261219-5';
-import { avatarOf } from '../core/avatar.js?v=20261219-5';
-import { avatarSvg } from './avatar-svg.js?v=20261219-5';
 import { donut, radar, rangeChart, stackedBar } from './chart-kit.js?v=20261219-5';
 import { LAW_CYCLE_ACTIONS, STAGES } from '../core/law-cycle-engine.js?v=20261219-5';
 import { priceOf, priceText } from '../core/price.js?v=20261219-5';
 import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261219-5';
 
-// The face of a person: the avatar system of the game (stable by id, the base follows the stated gender; no gender → the neutral default), never a second engine.
-let GENDERS = new Map();
-const face = (id, name = '', size = 36) => `<span class="pp-face" aria-hidden="true">${avatarSvg(avatarOf({ id, gender: GENDERS.get(id) ?? null }), { size, label: '' })}</span>`;
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
 const gauge = (value, tone = '') => `<span class="pp-gauge ${tone}" role="img" aria-label="${Math.round(value)}/100"><i data-grow style="width:${clamp(value)}%"></i></span>`;
 // every button says what it costs (or «Gratuita») and, when blocked, why — the same price the store charges
@@ -21,126 +16,6 @@ const actionBlock = (attr, id, actions) => {
   return `<div class="pp-actions">${open.map(action => button(attr, `${id}|${action.id}`, action)).join('')}</div>${shut.length ? `<p class="pp-blocked"><i>Non ora</i>${shut.map(action => `<span><b>${esc(action.label)}</b> <small>${esc(action.reason ?? '')}</small></span>`).join('')}</p>` : ''}`;
 };
 const button = (attr, value, action) => { const tag = action.priceText ?? (action.cost ? `${action.cost} capitale politico` : 'Gratuita'); return `<button type="button" class="pp-act${tag === 'Gratuita' ? ' is-free' : ''}" ${attr}="${esc(value)}"${action.available ? '' : ' disabled'}${action.reason ? ` title="${esc(action.reason)}"` : ''}><span>${esc(action.label)}</span><small>${esc(action.available ? tag : action.reason)}</small></button>`; };
-
-// the politicians of the other parties: leader, group leader, rising figure; their mood towards the player, what they remember, the list their party would present
-function rivalsSection(figures) {
-  if (!figures?.length) return '';
-  const row = f => `<li class="pp-fig"><div><b>${esc(f.name)}</b><small>${esc(f.role)} · popolarità ${f.popularity} · lealtà al partito ${f.loyalty}</small>${f.memory[0] ? `<small class="pp-fig-mem">${esc(f.memory[0].text)}</small>` : ''}</div><dl class="pp-fig-m"><div><dt>Legame con te</dt><dd>${gauge(f.bond)}</dd></div><div><dt>Rancore</dt><dd>${gauge(f.grievance, 'is-bad')}</dd></div></dl><div class="pp-actions">${[['dialoga', 'Apri un dialogo', '1 capitale politico'], ['attacca', 'Attaccalo in pubblico', 'Gratuita']].map(([id, label, tag]) => `<button type="button" class="pp-act${tag === 'Gratuita' ? ' is-free' : ''}" data-figure-act="${esc(f.id)}|${id}"${f.wait ? ` disabled title="Di nuovo possibile tra ${f.wait} settimane."` : ''}><span>${label}</span><small>${tag}</small></button>`).join('')}</div></li>`;
-  return `<details class="pp-fold" aria-labelledby="pp-rivals-t"><summary><span class="section-kicker">GLI ALTRI PARTITI</span><b id="pp-rivals-t">Leader, capigruppo, figure emergenti</b></summary><p class="pp-quiet">Ai congressi l’aspirante più forte prende la guida; con una scissione chi è meno leale se ne va e guida la nuova forza. I leader dei partiti di governo che ti sono ostili indeboliscono il tuo Governo.</p><div class="pp-rivals">${figures.map(party => `<article class="pp-rival"><header><h3>${esc(party.label)}</h3></header><ul>${party.figures.map(row).join('')}</ul>${party.list.length ? `<details><summary>La sua lista (${party.list.length} nomi)</summary><ol class="pp-rival-list">${party.list.map(item => `<li><b>${item.position}</b> ${esc(item.name)} <small>${esc(item.why)}</small></li>`).join('')}</ol></details>` : ''}</article>`).join('')}</div></details>`;
-}
-const costText = preview => preview ? `${preview.cost.money ? `${preview.cost.money.toLocaleString('it-IT')} € + ` : ''}${preview.cost.capital} cap.` : '1 capitale';
-const SKILL_LABELS = { leadership: 'Leadership', organizzazione: 'Organizzazione', comunicazione: 'Comunicazione', territorio: 'Territorio', amministrazione: 'Amministrazione', parlamento: 'Parlamento', negoziazione: 'Negoziazione' };
-const POSITION_NAMES = { organizzazione: 'Responsabile organizzazione', comunicazione: 'Responsabile comunicazione', tesoriere: 'Tesoriere', territorio: 'Coordinatore territoriale', candidature: 'Responsabile candidature', campagna: 'Responsabile della campagna', capogruppo: 'Capogruppo' };
-const SORTS = [['bond', 'Legame'], ['popularity', 'Popolarità'], ['potential', 'Potenziale'], ['skills', 'Competenze (media)'], ...Object.entries(SKILL_LABELS)];
-const skillMean = person => { const values = Object.values(person.profile?.skills ?? {}); return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0; };
-const sortValue = (person, key) => key === 'bond' ? person.bond : key === 'popularity' ? person.popularity ?? 0 : key === 'potential' ? person.profile?.potential ?? 0 : key === 'skills' ? skillMean(person) : person.profile?.skills?.[key] ?? 0;
-// The bands of the bond with the player, the same four of the overview chart (a word and a colour, never only a colour).
-export const BOND_BANDS = Object.freeze([['solido', 'Solido (70+)', value => value >= 70], ['buono', 'Buono (50–69)', value => value >= 50 && value < 70], ['fragile', 'Fragile (35–49)', value => value >= 35 && value < 50], ['teso', 'Teso (sotto 35)', value => value < 35]]);
-const bandOf = value => BOND_BANDS.find(([, , test]) => test(value ?? 0))?.[0] ?? 'teso';
-// The filters of the roster, shared by the table and the cards: role, office, electoral lists, band of the bond (the search narrows in place, app.js).
-export function peopleFilters(people, ui = {}, { positions = [], lists = null } = {}) {
-  const heldBy = new Map((positions ?? []).filter(position => position.holder).map(position => [position.holder.personId, position.label]));
-  const listed = new Map();
-  for (const [type, list] of Object.entries(lists?.lists ?? {})) for (const entry of list.entries ?? []) if (entry.personId) (listed.get(entry.personId) ?? listed.set(entry.personId, []).get(entry.personId)).push({ type, position: entry.position });
-  const match = person => (!ui.peopleFilter || person.roleLabel === ui.peopleFilter)
-    && (!ui.peopleOffice || (ui.peopleOffice === 'con' ? heldBy.has(person.id) : !heldBy.has(person.id)))
-    && (!ui.peopleList || (ui.peopleList === 'in' ? listed.has(person.id) : !listed.has(person.id)))
-    && (!ui.peopleBond || bandOf(person.bond) === ui.peopleBond);
-  return { heldBy, listed, match, shown: people.filter(match) };
-}
-// the seven skills of a person as small bars (the value is written too: nothing is only a colour)
-const skillGrid = profile => profile ? `<dl class="pp-skills">${Object.entries(SKILL_LABELS).map(([id, label]) => `<div><dt>${esc(label)}</dt><dd><span class="pp-gauge is-skill" role="img" aria-label="${Math.round(profile.skills[id])}/100"><i style="width:${clamp(profile.skills[id])}%"></i></span><b>${Math.round(profile.skills[id])}</b></dd></div>`).join('')}</dl><p class="pp-prof"><span>Esperienza <b>${Math.round(profile.experience)}</b></span><span>Potenziale <b>${Math.round(profile.potential)}</b></span><span>Lealtà <b>${Math.round(profile.loyalty)}</b></span><span>Affidabilità <b>${Math.round(profile.reliability)}</b></span></p>` : '';
-// the positions of the party: who holds each one, how well he fits, what it does to the staff, and the best candidates side by side
-function positionsSection(appointments) {
-  if (!appointments?.positions?.length) return '';
-  const gauge = (value, label = '') => `<span class="pp-gauge ${value >= 60 ? '' : value < 45 ? 'is-bad' : 'is-progress'}" role="img" aria-label="${label}${Math.round(value)}/100"><i style="width:${clamp(value)}%"></i></span>`;
-  const card = position => {
-    const holder = position.holder;
-    const staffNote = holder && position.staff ? `Bonus alle competenze dello staff (${esc(position.staff)}): ${holder.fit >= 50 ? '+' : ''}${(Math.round(Math.max(-6, Math.min(8, (holder.fit - 50) * 0.16)) * 10) / 10).toString().replace('.', ',')}` : (position.staff ? 'Senza titolare: nessun bonus allo staff' : 'Incide sulla disciplina del gruppo');
-    const candidates = position.candidates.filter(c => c.personId !== holder?.personId);
-    const first = candidates[0];
-    const detail = (c, hidden) => `<div class="pp-cand" data-cand="${esc(position.id)}|${esc(c.personId)}"${hidden ? ' hidden' : ''}><div class="pp-cand-head">${face(c.personId, c.name, 44)}<span><strong>${esc(c.name)}</strong><small>${esc(c.role)}${c.holds ? ` · già ${esc(POSITION_NAMES[c.holds] ?? c.holds)}` : ''}</small></span></div><div class="pp-cand-fit"><span>Compatibilità</span>${gauge(c.score)}<b>${c.score}</b></div><p class="pp-why">${c.reasons.slice(0, 3).map(esc).join(' · ') || 'Nessun elemento particolare.'}</p><p class="pp-cost"><b>Costo</b> ${costText(c.preview)}</p>${c.preview ? `<p class="pp-preview${c.preview.blocked ? ' is-blocked' : ''}">${esc(c.preview.blocked ?? c.preview.lines.join(' · '))}</p>` : ''}</div>`;
-    const select = candidates.length ? `<label class="pp-select"><span>${holder ? 'Sostituisci con' : 'Scegli il titolare'}</span><select data-appoint-select="${esc(position.id)}" aria-label="Candidato per ${esc(position.label)}">${candidates.map(c => `<option value="${esc(c.personId)}"${c.preview?.blocked ? ' data-blocked="1"' : ''}>${esc(c.name)} · ${c.score}${c.preview?.blocked ? ' (non nominabile)' : ''}</option>`).join('')}</select></label>` : '<p class="pp-quiet">Nessun altro candidato disponibile.</p>';
-    const list = position.candidates.map(c => `<li class="${holder?.personId === c.personId ? 'is-holder' : ''}"><div class="pp-who-row">${face(c.personId, c.name, 32)}<span><strong>${esc(c.name)}</strong><small>${esc(c.role)}</small></span></div>${gauge(c.score)}<b>${c.score}</b><p>${c.reasons.slice(0, 3).map(esc).join(' · ')}</p></li>`).join('');
-    return `<article class="pp-slot" data-position="${esc(position.id)}"><header><span class="pp-role">${esc(position.label)}</span><p>${esc(position.note)}</p></header>
-      <div class="pp-slot-body"><section class="pp-now"><span class="pp-label">Titolare attuale</span>${holder ? `<div class="pp-who-row">${face(holder.personId, holder.name, 44)}<strong>${esc(holder.name)}</strong></div><div class="pp-cand-fit"><span>Compatibilità</span>${gauge(holder.fit)}<b>${Math.round(holder.fit)}</b></div>` : '<strong class="is-vacant">Vacante</strong>'}<p class="pp-quiet">${staffNote}</p></section>
-      <section class="pp-next"><span class="pp-label">Candidato selezionato</span>${select}${candidates.map((c, i) => detail(c, i > 0)).join('')}${first ? `<button type="button" class="pp-act" data-appoint-from="${esc(position.id)}"${first.preview?.blocked ? ' disabled aria-disabled="true"' : ''}>${holder ? 'Sostituisci' : 'Nomina'}</button>` : ''}${holder ? `<button type="button" class="pp-act is-quiet" data-appoint="${esc(position.id)}|">Lascia vacante</button>` : ''}</section></div>
-      <details class="pp-more"><summary>Confronta tutti i candidati (${position.candidates.length})</summary><ol class="pp-cmp-list">${list}</ol></details></article>`;
-  };
-  return `<details class="pp-fold pp-positions" data-remember="persone-incarichi" data-fold-default="desktop" open><summary><span class="section-kicker">INCARICHI DEL PARTITO</span><h2 id="pp-pos-t">Chi fa che cosa</h2></summary><p class="pp-quiet">La compatibilità pesa le competenze che servono all’incarico, il rapporto con te, lealtà, affidabilità e ambizioni. Chi è nominato lavora per quella funzione e la sua competenza cresce, fino al potenziale.</p><div class="pp-slots">${appointments.positions.map(card).join('')}</div></details>`;
-}
-
-// The roster as a table, the way a squad is read: one row per person, every skill a column, sortable, filterable by role, and two profiles can be set side by side on a radar.
-const SKILL_SHORT = { leadership: 'Lead', organizzazione: 'Org', comunicazione: 'Com', territorio: 'Terr', amministrazione: 'Amm', parlamento: 'Parl', negoziazione: 'Neg' };
-const heat = value => value >= 70 ? 'is-high' : value >= 50 ? 'is-mid' : value >= 35 ? 'is-low' : 'is-poor';
-function rosterToolbar(people, { sortKey, ui, query = '' }) {
-  const roles = [...new Set(people.map(person => person.roleLabel))];
-  const sel = (key, label, options, value) => `<label class="pp-select"><span>${esc(label)}</span><select data-people-select="${esc(key)}" aria-label="${esc(label)}">${options.map(([id, text]) => `<option value="${esc(id)}"${id === (value ?? '') ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
-  const active = ['peopleFilter', 'peopleOffice', 'peopleList', 'peopleBond'].filter(key => ui[key]).length;
-  const filters = [sel('filter', 'Ruolo', [['', 'Tutti i ruoli'], ...roles.map(role => [role, role])], ui.peopleFilter), sel('office', 'Incarico', [['', 'Con e senza incarico'], ['con', 'Con un incarico'], ['senza', 'Senza incarico']], ui.peopleOffice), sel('list', 'Liste elettorali', [['', 'In lista e fuori'], ['in', 'In una lista'], ['fuori', 'Fuori dalle liste']], ui.peopleList), sel('bond', 'Legame con te', [['', 'Tutte le fasce'], ...BOND_BANDS.map(([id, label]) => [id, label])], ui.peopleBond)].join('');
-  return `<div class="pp-toolbar" data-people-toolbar><label class="pp-search"><span class="pp-sr">Cerca</span><input type="search" data-people-search aria-label="Cerca una persona" placeholder="Cerca per nome o ruolo" value="${esc(query ?? '')}" autocomplete="off"></label>${sel('sort', 'Ordina per', SORTS, sortKey)}<details class="pp-filters" data-remember="persone-filtri"><summary>Filtri${active ? ` <b>${active}</b>` : ''}</summary><div class="pp-filter-grid">${filters}${active ? '<button type="button" class="pp-act is-quiet" data-people-reset>Azzera i filtri</button>' : ''}</div></details></div>`;
-}
-function rosterTable(people, { sortKey, compare, filtered }) {
-  const { heldBy, listed, shown } = filtered;
-  const head = [['bond', 'Legame'], ['popularity', 'Pop.'], ...Object.entries(SKILL_SHORT).map(([id, label]) => [id, label]), ['potential', 'Pot.']].map(([id, label]) => `<th scope="col" class="num"><button type="button" class="pp-th${id === sortKey ? ' is-on' : ''}" data-people-sort="${esc(id)}" aria-sort="${id === sortKey ? 'descending' : 'none'}" title="${esc(SKILL_LABELS[id] ?? (id === 'potential' ? 'Potenziale' : id === 'popularity' ? 'Popolarità' : 'Legame'))}">${esc(label)}</button></th>`).join('');
-  const rows = shown.map(person => { const skills = person.profile?.skills ?? {}; const on = compare.includes(person.id); const lists = listed.get(person.id) ?? []; return `<tr class="${on ? 'is-compared' : ''}" data-person-row="${esc(`${person.name} ${person.roleLabel}`.toLowerCase())}"><th scope="row"><button type="button" class="pp-pick${on ? ' is-on' : ''}" data-people-compare="${esc(person.id)}" aria-pressed="${on}" title="Confronta">${on ? '✓' : '+'}</button>${face(person.id, person.name, 34)}<span class="pp-who"><b>${esc(person.name)}</b><small>${esc(person.roleLabel)} · ${person.age} anni</small><span class="pp-tags">${heldBy.has(person.id) ? `<i class="pp-tag is-office">${esc(heldBy.get(person.id))}</i>` : ''}${lists.map(item => `<i class="pp-tag is-list">Lista ${esc(item.type)} · n. ${item.position}</i>`).join('')}${(person.grievance ?? 0) >= 40 ? `<i class="pp-tag is-bad">Rancore ${person.grievance}</i>` : ''}</span></span></th><td class="num"><span class="pp-cell ${heat(person.bond)}">${person.bond}</span></td><td class="num"><span class="pp-cell ${heat(person.popularity ?? 0)}">${Math.round(person.popularity ?? 0)}</span></td>${Object.keys(SKILL_SHORT).map(id => `<td class="num"><span class="pp-cell ${heat(skills[id] ?? 0)}">${Math.round(skills[id] ?? 0)}</span></td>`).join('')}<td class="num"><span class="pp-cell ${heat(person.profile?.potential ?? 0)}">${Math.round(person.profile?.potential ?? 0)}</span></td></tr>`; }).join('');
-  return `<p class="pp-count" data-people-count>${shown.length} di ${people.length} persone</p><div class="pp-table-wrap" data-people-table tabindex="0" aria-label="Tabella delle competenze: scorre in orizzontale"><table class="pp-table"><thead><tr><th scope="col">Persona</th>${head}</tr></thead><tbody>${rows || '<tr><td colspan="11">Nessuna persona per questi filtri.</td></tr>'}</tbody></table></div><p class="pp-quiet pp-scroll-hint">Scorri la tabella di lato per vedere tutte le competenze →</p><p class="pp-quiet">Tocca un’intestazione per ordinare, «+» per confrontare due persone sul grafico. Colori: verde da 70, oro da 50, arancio da 35, rosso sotto.</p>`;
-}
-function comparePanel(people, compare) {
-  const chosen = compare.map(id => people.find(person => person.id === id)).filter(Boolean);
-  if (!chosen.length) return '<p class="pp-quiet">Scegli una o due persone nella tabella: il grafico mostra le loro competenze una sull’altra, o rispetto alla media del partito.</p>';
-  const avg = id => people.reduce((sum, person) => sum + (person.profile?.skills?.[id] ?? 0), 0) / Math.max(1, people.length);
-  const axes = Object.entries(SKILL_LABELS).map(([id, label]) => ({ label: SKILL_SHORT[id] ?? label, value: chosen[0].profile?.skills?.[id] ?? 0, compare: chosen[1] ? chosen[1].profile?.skills?.[id] ?? 0 : avg(id) }));
-  const best = person => Object.entries(person.profile?.skills ?? {}).sort((a, b) => b[1] - a[1]);
-  const points = person => { const list = best(person); return `<p class="pp-sw"><b class="tone-good">Punti di forza</b> ${list.slice(0, 2).map(([id, v]) => `${esc(SKILL_LABELS[id])} ${Math.round(v)}`).join(' · ')}</p><p class="pp-sw"><b class="tone-bad">Punti deboli</b> ${list.slice(-2).reverse().map(([id, v]) => `${esc(SKILL_LABELS[id])} ${Math.round(v)}`).join(' · ')}</p><p class="pp-sw"><i>Esperienza</i> ${Math.round(person.profile?.experience ?? 0)} · <i>Potenziale</i> ${Math.round(person.profile?.potential ?? 0)}</p>`; };
-  const name = person => `<h3>${esc(person.name)}</h3><small>${esc(person.roleLabel)}</small>`;
-  return `<div class="pp-compare-body">${radar(axes, { size: 260, label: chosen[0].name, compareLabel: chosen[1] ? chosen[1].name : 'Media del partito' })}<div class="pp-compare-text"><div>${name(chosen[0])}${points(chosen[0])}</div>${chosen[1] ? `<div>${name(chosen[1])}${points(chosen[1])}</div>` : ''}</div></div>`;
-}
-// The party in numbers (above the lists): how many people, how solid the bonds are, how many posts are filled, who they are by role and where the skills of the party are strong or thin.
-function peopleOverview(view, appointments, lists = null) {
-  const people = view.people ?? [];
-  if (!people.length) return '';
-  const avg = list => list.length ? list.reduce((sum, value) => sum + value, 0) / list.length : 0;
-  const bonds = people.map(person => person.bond ?? 0);
-  const posts = appointments?.positions ?? [], filled = posts.filter(position => position.holder).length;
-  const tense = people.filter(person => (person.grievance ?? 0) >= 40).length;
-  const byRole = new Map(); for (const person of people) byRole.set(person.roleLabel, (byRole.get(person.roleLabel) ?? 0) + 1);
-  const bands = [['Solido (70+)', bonds.filter(v => v >= 70).length, '#6FAE8A'], ['Buono (50–69)', bonds.filter(v => v >= 50 && v < 70).length, '#C4A66A'], ['Fragile (35–49)', bonds.filter(v => v >= 35 && v < 50).length, '#D08A4E'], ['Teso (sotto 35)', bonds.filter(v => v < 35).length, '#B86F52']].map(([label, value, color]) => ({ label, value, color }));
-  const axes = Object.entries(SKILL_LABELS).map(([id, label]) => { const values = people.map(person => person.profile?.skills?.[id] ?? 0); return { label: SKILL_SHORT[id] ?? label, value: avg(values), compare: Math.max(0, ...values) }; });
-  const tile = (label, value, note) => `<div class="pp-kpi"><small>${esc(label)}</small><strong>${esc(value)}</strong><span>${esc(note)}</span></div>`;
-  const inLists = lists ? new Set(Object.values(lists.lists ?? {}).flatMap(list => (list.entries ?? []).map(entry => entry.personId)).filter(Boolean)) : null;
-  const potential = people.map(person => person.profile?.potential).filter(Number.isFinite);
-  return `<section class="pp-overview" aria-label="Il partito in numeri"><div class="pp-kpis">${tile('Persone', String(people.length), 'nel tuo giro')}${tile('Legame medio', String(Math.round(avg(bonds))), 'su 100')}${posts.length ? tile('Incarichi coperti', `${filled}/${posts.length}`, filled === posts.length ? 'tutti assegnati' : 'da assegnare') : ''}${tile('In tensione', String(tense), tense ? 'rancore da 40 in su' : 'nessuno')}${inLists ? tile('In lista', String(people.filter(person => inLists.has(person.id)).length), inLists.size ? 'nelle liste composte' : 'nessuna lista composta') : ''}${potential.length ? tile('Potenziale medio', String(Math.round(avg(potential))), 'su 100') : ''}</div>
-    <div class="pp-overview-charts"><figure><figcaption>Chi c’è nel partito</figcaption>${donut([...byRole].map(([label, value]) => ({ label, value })), { size: 150, thickness: 20, label: 'Persone per ruolo', center: { value: String(people.length), label: 'persone' }, unit: '' })}</figure>
-    <figure><figcaption>Quanto sono solidi i legami</figcaption>${stackedBar(bands, { label: 'Persone per solidità del legame', unit: '', height: 20 })}</figure>
-    <figure><figcaption>Competenze: media e migliore</figcaption>${radar(axes, { size: 230, label: 'Media del partito', compareLabel: 'Migliore del partito' })}</figure></div></section>`;
-}
-export function renderPeoplePage(state, view, lists, figures = [], appointments = null) {
-  GENDERS = new Map((view?.people ?? []).map(person => [person.id, person.gender ?? null]));
-  if (!view) return `<section class="pp-empty"><p>Le persone del partito compaiono con la prima settimana di gioco.</p></section>`;
-  const ui = state?.ui ?? {};
-  const sortKey = ui.peopleSort && SORTS.some(([id]) => id === ui.peopleSort) ? ui.peopleSort : 'bond';
-  const ordered = [...view.people].sort((a, b) => sortValue(b, sortKey) - sortValue(a, sortKey) || a.name.localeCompare(b.name));
-  // ONE set of controls (search, sort, filters) for the table and the cards: the cards follow the same order and filters
-  const filtered = peopleFilters(ordered, ui, { positions: appointments?.positions, lists });
-  const toolbar = rosterToolbar(view.people, { sortKey, ui, query: ui.peopleSearch ?? '' });
-  const cards = filtered.shown.map(person => `<article class="pp-card pp-role-${esc(person.role)} pp-bond-${esc(bandOf(person.bond))}" data-person="${esc(person.id)}" data-person-row="${esc(`${person.name} ${person.roleLabel}`.toLowerCase())}">
-    <header>${face(person.id, person.name, 52)}<span class="pp-role">${esc(person.roleLabel)}</span><h3>${esc(person.name)}</h3><p>${esc(person.post)} · ${person.age} anni${person.profile?.post ? ` · ${esc(POSITION_NAMES[person.profile.post] ?? person.profile.post)}` : ''}</p><span class="pp-tags">${filtered.heldBy.has(person.id) ? `<i class="pp-tag is-office">${esc(filtered.heldBy.get(person.id))}</i>` : ''}${(filtered.listed.get(person.id) ?? []).map(item => `<i class="pp-tag is-list">Lista ${esc(item.type)} · n. ${item.position}</i>`).join('')}<i class="pp-tag is-bond-${esc(bandOf(person.bond))}">Legame ${esc(BOND_BANDS.find(([id]) => id === bandOf(person.bond))?.[1].split(' (')[0].toLowerCase() ?? '')}</i></span></header>
-    <p class="pp-ambition"><span>Ambizione</span> ${esc(person.ambition)}</p>${gauge(person.progress, 'is-progress')}
-    <dl class="pp-meters"><div><dt>Legame</dt><dd>${gauge(person.bond)}<b>${person.bond}</b></dd></div><div><dt>Rancore</dt><dd>${gauge(person.grievance, 'is-bad')}<b>${person.grievance}</b></dd></div><div><dt>Popolarità</dt><dd>${gauge(person.popularity)}<b>${person.popularity}</b></dd></div></dl>
-    <details class="pp-more"><summary>Competenze</summary>${skillGrid(person.profile)}</details>
-    ${person.memory.length ? `<details class="pp-more"><summary>Che cosa ricorda</summary><ul class="pp-memory">${person.memory.map(item => `<li class="is-${esc(item.tone)}">${esc(item.text)}</li>`).join('')}</ul></details>` : '<p class="pp-quiet">Non ricorda ancora nulla di te.</p>'}
-    ${actionBlock('data-person-act', person.id, person.actions)}</article>`).join('');
-  const roleOf = new Map(view.people.map(person => [person.id, person.roleLabel]));
-  const ballot = (type, list) => `<article class="pp-ballot" data-list="${esc(type)}"><header><h4>Lista ${esc(type)}</h4><p>${list.entries.length} candidati · ${list.playerPosition ? `il tuo posto: n. ${list.playerPosition}` : 'non sei in lista'}${list.edited ? ' · modificata dal segretario' : ''}${list.canEdit ? ' · puoi cambiare l’ordine' : ' · l’ordine lo decide il segretario'}</p></header><ol>${list.entries.map(entry => `<li class="${entry.player ? 'is-player' : ''}"><b>${entry.position}</b>${face(entry.personId, entry.name, 26)}<span>${esc(entry.name)}${roleOf.get(entry.personId) ? ` <i class="pp-tag">${esc(roleOf.get(entry.personId))}</i>` : entry.player ? ' <i class="pp-tag is-office">Tu</i>' : ''}</span><small>${esc(entry.why)}</small>${list.canEdit ? `<span class="pp-move"><button type="button" class="pp-act" data-list-move="${esc(type)}|${esc(entry.personId)}|su" aria-label="Sposta su ${esc(entry.name)}">↑</button><button type="button" class="pp-act" data-list-move="${esc(type)}|${esc(entry.personId)}|giu" aria-label="Sposta giù ${esc(entry.name)}">↓</button></span>` : ''}</li>`).join('')}</ol></article>`;
-  const ballots = Object.entries(lists?.lists ?? {}).map(([type, list]) => ballot(type, { ...list, canEdit: lists.canEdit })).join('');
-  return `<div class="pp-page">${peopleOverview(view, appointments, lists)}${positionsSection(appointments)}<details class="pp-fold pp-lists" data-remember="persone-liste" open><summary><span class="section-kicker">LISTE ELETTORALI</span><h2 id="pp-lists-t">Come il partito compone le liste</h2></summary><div class="pp-lists-head"><div><p>Le ambizioni, il legame con la dirigenza, la popolarità e il peso di ciascuno decidono l’ordine; il tuo posto in lista nasce da qui.</p></div><button type="button" class="pp-act is-primary" data-list-compose>Componi la lista per la prossima elezione</button></div>${ballots ? `<div class="pp-ballots">${ballots}</div>` : '<p class="pp-quiet">Nessuna lista ancora composta.</p>'}</details>
-  <details class="pp-fold pp-section" data-remember="persone-organico" data-fold-default="desktop" open><summary><span class="section-kicker">ORGANICO</span><h2 id="pp-squad-t">Il partito in una tabella</h2></summary>${toolbar}<div class="pp-squad"><div class="pp-squad-main">${rosterTable(view.people, { sortKey, compare: ui.peopleCompare ?? [], filtered })}</div><aside class="pp-compare" aria-label="Confronto tra profili"><span class="section-kicker">CONFRONTO</span>${comparePanel(view.people, state?.ui?.peopleCompare ?? [])}</aside></div></details>
-  <details class="pp-fold" data-remember="persone-schede"><summary><span class="section-kicker">I POLITICI DEL PARTITO</span><h2 id="pp-roster-t">Persone con una storia</h2></summary><p class="pp-quiet">Le schede seguono la ricerca, l’ordine e i filtri dell’organico (${filtered.shown.length} di ${view.people.length}).</p><div class="pp-grid">${cards || '<p class="pp-quiet">Nessuna persona per questi filtri.</p>'}</div></details>
-  ${rivalsSection(figures)}
-  ${view.log.length ? `<section><span class="section-kicker">NOVITÀ</span><ul class="pp-log">${view.log.map(item => `<li>${esc(item.text)}</li>`).join('')}</ul></section>` : ''}</div>`;
-}
-
 
 // Attuazione as an operations dashboard: what is in each phase, who answers for it, what is due and when, what it costs, how far it has got and what it is late on.
 function implementationDashboard(view) {

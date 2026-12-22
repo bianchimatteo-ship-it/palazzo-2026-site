@@ -59,6 +59,9 @@ export const PREMIUM_OPTIONS = Object.freeze({
   // ceremonial hat on the people who hold that role (ui/country-scene-view.js), never changing the avatar the player saved.
   headwear: Object.freeze([option('nessuno', 'Nessun copricapo'), option('coppola', 'Coppola', { free: true }), option('berretto-lana', 'Berretto di lana', { free: true }), option('borsalino', 'Borsalino'), option('cilindro', 'Cilindro da cerimonia'), option('cappellino', 'Cappellino da cerimonia'), option('berretto-ufficiale', 'Berretto da ufficiale'), option('basco', 'Basco militare'), option('feluca', 'Feluca da cerimonia'), option('diadema', 'Diadema'), option('corona', 'Corona reale')])
 });
+// What an outfit leaves room for: a tie needs a shirt with an open collar, a pocket square needs a breast pocket. The choice is kept (it shows again with another outfit) and the editor says why it is not seen now.
+const NO_ROOM = Object.freeze({ 'alta-uniforme': /^cravatta-/, 'manto-sovrano': /^(cravatta|pochette)/, 'abito-di-corte': /^(cravatta|pochette)/ });
+export const accessoryShows = (outfit, accessory) => !NO_ROOM[outfit]?.test(accessory ?? '');
 const PREMIUM_IDS = Object.fromEntries(PREMIUM_FIELDS.map(field => [field, new Set(PREMIUM_OPTIONS[field].map(item => item.id))]));
 let premiumGate = () => true;
 export const setPremiumGate = fn => { premiumGate = typeof fn === 'function' ? fn : () => true; };
@@ -74,8 +77,11 @@ export const DEFAULT_AVATAR = Object.freeze({ face: 'maschile', skin: 'chiara', 
 
 const hashText = value => [...String(value)].reduce((n, char) => (Math.imul(n, 31) + char.charCodeAt(0)) >>> 0, 2166136261) >>> 0;
 // The look of a career that was made before avatars: always the same for the same character (from its id), without beard, moustache or glasses.
+// The people the engine makes come in rows («persona-<career>-0», «-1», …): their ids differ in the last digit only and the plain hash gave twelve neighbours the same face, so for them its bits are mixed.
+// Every other character (the player and the politicians of the database included) keeps the look it always had.
+const mixed = h => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; };
 export function defaultAvatarFor(seed) {
-  const h = hashText(seed ?? 'giocatore');
+  const plain = hashText(seed ?? 'giocatore'), h = /^(?:persona|figura)-/.test(String(seed)) ? mixed(plain) : plain;
   const pick = (field, shift) => AVATAR_OPTIONS[field][((h >>> shift) + (h >>> (shift + 7))) % AVATAR_OPTIONS[field].length].id;
   return { ...DEFAULT_AVATAR, face: pick('face', 1), skin: pick('skin', 3), hair: pick('hair', 5), hairstyle: pick('hairstyle', 9), jacket: pick('jacket', 13) };
 }

@@ -182,7 +182,10 @@ async function call(path, { method = 'GET', body = null, auth = true, timeout = 
     const response = await fetch(base + path, { method, signal: controller.signal, headers: { 'content-type': 'application/json', ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) }, body: body === null ? undefined : JSON.stringify(body) });
     const data = await response.json().catch(() => ({}));
     // a late 401 belongs to the session the request was made with: if that one is no longer in use (logout, a new login) the new session is left alone
-    if (response.status === 401 && auth && !token && clearSession(bearer)) sessionEnded('session-expired');
+    if (response.status === 401 && auth && !token) {
+      if (renewing) await renewing.catch(() => {});   // the refusal may only mean that the session is being renewed right now
+      if (clearSession(bearer)) sessionEnded('session-expired');
+    }
     if (!response.ok) throw Object.assign(new Error(data.error || `Servizio account non raggiungibile (${response.status}).`), { status: response.status, data });
     return data;
   } catch (error) {
@@ -205,7 +208,7 @@ async function startSession(body, mine) {
   await endOnServer(body.token);
   throw Object.assign(new Error('Accesso riuscito, ma questo dispositivo non ha potuto conservare la sessione (spazio esaurito o bloccato): libera spazio e riprova.'), { code: 'session-unsaved' });
 }
-// Rotation: a session older than a week is exchanged for a new one when the service answers (the old token stops working). Never blocks: a failure leaves the session as it is.
+// Rotation: a session older than a week is exchanged for a new one when the service answers (the old token stops working when the new one is used). Never blocks: a failure leaves the session as it is.
 let renewing = null;
 export function renewSession() { return renewing ??= renewOnce().finally(() => { renewing = null; }); }
 async function renewOnce() {
@@ -220,9 +223,8 @@ async function renewOnce() {
       if (kept === true) return { renewed: true };
       // the answer is late: the session it was asked for is gone (logout, new login). The token it brought belongs to nobody: ended, and the session in use is left alone
       if (kept === 'stale') { await endOnServer(body.token); return { renewed: false, stale: true }; }
-      // the new token could not be kept: the old one no longer works, so the session is over (said, not hidden)
-      if (clearSession(account.token)) sessionEnded('session-expired');
-      return { renewed: false, lost: true };
+      // the new token could not be kept (no room): it is never used, so the old one goes on working and the renewal is tried again at the next start
+      return { renewed: false, unsaved: true };
     }
     return { renewed: false };
   } catch (error) { if (error.status === 401 && clearSession(account.token)) sessionEnded('session-expired'); return { renewed: false, error: error.code ?? error.status ?? 'error' }; }

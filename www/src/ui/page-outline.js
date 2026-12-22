@@ -1,6 +1,6 @@
 // A long page on a phone or a tablet gets a small index under its title («In questa pagina»: the sections of the page as buttons that jump to them) and a «Torna su» at its end. Nothing is removed
 // or moved: the index is added after the page is drawn, from the headings that are really on the page, and only when the page is long and has at least three sections; folded parts (<details>) and
-// anything inside a dialog are never listed. A page that is short, or one with few sections, is left exactly as it was. On a computer (wider than 1100 px) nothing is added.
+// anything inside a dialog are never listed (nor a page with its own tabs that says `data-no-outline`: its headings are the names of the cards). A page that is short, or one with few sections, is left exactly as it was. On a computer (wider than 1100 px) nothing is added.
 const MAX_CHIPS = 8;
 const MIN_SECTIONS = 3;
 let wired = false;
@@ -9,7 +9,7 @@ const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim();
 const shorten = text => (text.length > 26 ? `${text.slice(0, 25).trimEnd()}…` : text);
 
 export function sectionsOf(content) {
-  const visible = el => el.getClientRects().length > 0 && !el.closest('details:not([open]), [hidden], [aria-hidden="true"], dialog, [role="dialog"], .page-outline');
+  const visible = el => el.getClientRects().length > 0 && !el.closest('details:not([open]), [hidden], [aria-hidden="true"], dialog, [role="dialog"], .page-outline, [data-no-outline]');
   const heads = [...content.querySelectorAll('h2, h3')].filter(visible).map(el => ({ el, tag: el.tagName, text: clean(el.textContent) })).filter(item => item.text.length >= 3);
   const main = heads.filter(item => item.tag === 'H2');
   const pick = (main.length >= MIN_SECTIONS ? main : heads);

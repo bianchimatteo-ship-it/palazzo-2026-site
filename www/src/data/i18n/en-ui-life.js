@@ -603,5 +603,7 @@ export const PHRASES = [
   // the operations of the party treasury: one source for the two languages (data/simulation/party-ops-rules.js)
   ...PARTY_OPS.flatMap(spec => { const en = partyOpEn(spec.id); return en ? [[spec.label, en.label], [spec.detail, en.detail], [spec.risk.label, en.risk], ...spec.outcomes.map(item => [item.label, en.outcomes[item.id] ?? item.label])] : []; }),
   ...Object.entries(PARTY_OP_GROUPS).map(([id, label]) => [label, PARTY_OP_GROUPS_EN[id]]),
+  // the label of the protest scene (read by a screen reader): one sentence for each size and each place, with who protests and why translated on their own
+  ...[['presidio', 'picket'], ['sit-in', 'sit-in'], ['corteo', 'march'], ['grande manifestazione', 'large demonstration'], ['protesta', 'protest']].flatMap(([size, sizeEn]) => [['davanti al municipio', 'in front of the town hall'], ['davanti all’ospedale', 'in front of the hospital'], ['davanti alla scuola', 'in front of the school'], ['lungo la strada interessata', 'along the road concerned'], ['davanti ai cancelli dell’area industriale', 'in front of the gates of the industrial area'], ['allo svincolo e alla stazione', 'at the junction and the station']].map(([place, placeEn]) => [`Scena animata: ${size} ${place}. {} protestano: {}.`, `Animated scene: ${sizeEn} ${placeEn}. {1} protest: {2}.`])),
   ...heads
 ];
