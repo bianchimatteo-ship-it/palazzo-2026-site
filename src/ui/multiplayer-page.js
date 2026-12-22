@@ -1,13 +1,13 @@
 // MULTIPLAYER — the controller of the mode: one element, <politicando-multiplayer>, opened by the main menu and by the Carriera section. It talks to the Worker through core/mp-client.js, keeps the state (mp-state.js),
 // answers the controls and asks for the drawing; what one sees is in the other modules: the frame of the game (mp-shell.js), the pages of the match (mp-match.js), the social pages (mp-social.js) and the guided path
 // (mp-wizard.js, loaded when it is needed). The browser never computes a result, a share or a seat. Plans are private until the player closes the week.
-import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget, mpUser } from '../core/mp-client.js?v=20261219-5';
-import { esc, sectionHero } from './sections-kit.js?v=20261219-5';
-import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261219-5';
-import { FRESH, S, countdown, dealTerms, emptyPlan, histOf, planState } from './mp-state.js?v=20261219-5';
-import { closeSheet, drawShell, matchPages, openSheet, playing } from './mp-shell.js?v=20261219-5';
-import { matchPage, onPointer, scrubTo } from './mp-match.js?v=20261219-5';
-import * as social from './mp-social.js?v=20261219-5';
+import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget, mpUser } from '../core/mp-client.js?v=20261222-1';
+import { esc, sectionHero } from './sections-kit.js?v=20261222-1';
+import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261222-1';
+import { FRESH, S, countdown, dealTerms, emptyPlan, histOf, planState } from './mp-state.js?v=20261222-1';
+import { closeSheet, drawShell, matchPages, openSheet, playing } from './mp-shell.js?v=20261222-1';
+import { matchPage, onPointer, scrubTo } from './mp-match.js?v=20261222-1';
+import * as social from './mp-social.js?v=20261222-1';
 
 let accountMark = null, wizard = null, photo = null, wizardTop = false;
 const hosts = new Set(); let timer = null, tick = null, saveTimer = null, loading = null;
@@ -105,7 +105,7 @@ function updatePlanNote() {
 }
 
 // ---------- the guided path (mp-wizard.js is loaded only here; the hub asks for it when the browser is idle) ----------
-const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261219-5'));
+const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261222-1'));
 // `spec`: { opponent, game, friend }, or a draft already made (a rematch). The page underneath stays the one the player came from.
 async function openSetup(spec, draft = null) {
   const from = S.view === 'setup' ? S.from : S.view;
@@ -113,7 +113,7 @@ async function openSetup(spec, draft = null) {
     const [module] = await Promise.all([wizardModule(), loadRules()]);
     S.draft = draft ? await draft(module) : module.makeDraft(spec);
     S.from = ['match', 'report', 'queue'].includes(from) ? 'home' : from; S.view = 'setup'; wizardTop = true;
-    const store = await import('../core/photo-avatar-store.js?v=20261219-5').catch(() => null); photo = store?.photoAvatarOf(photoKey())?.photo ?? null;
+    const store = await import('../core/photo-avatar-store.js?v=20261222-1').catch(() => null); photo = store?.photoAvatarOf(photoKey())?.photo ?? null;
   });
   if (S.view === 'setup') focusWizard();
 }
@@ -129,7 +129,7 @@ const wizardContext = host => ({
 // under the key of THIS account on THIS device (core/photo-avatar-store.js). Only the illustrated avatar (its structured choices) goes into the draft and to the server: neither the original nor the crop ever leave the device.
 const photoKey = () => `mp:${mpAccountKey()}`;
 async function editPhotoAvatar(d, remove = false) {
-  const [{ openPhotoAvatar }, store] = await Promise.all([import('./photo-avatar.js?v=20261219-5'), import('../core/photo-avatar-store.js?v=20261219-5')]);
+  const [{ openPhotoAvatar }, store] = await Promise.all([import('./photo-avatar.js?v=20261222-1'), import('../core/photo-avatar-store.js?v=20261222-1')]);
   if (remove) { store.removePhotoAvatar(photoKey()); photo = null; return; }
   const result = await openPhotoAvatar({ avatar: d.avatar, gender: d.gender, source: store.photoAvatarOf(photoKey()) });
   if (!result?.avatar) return;
@@ -233,7 +233,7 @@ async function boot() {
   const epoch = S.epoch;
   loading = (async () => {
     try {
-      const { mpStatus } = await import('../core/mp-client.js?v=20261219-5');
+      const { mpStatus } = await import('../core/mp-client.js?v=20261222-1');
       const status = await mpStatus();
       if (epoch !== S.epoch) return;
       S.status = status.enabled ? 'on' : 'off'; S.link = status.state ?? (status.enabled ? 'on' : 'disabled');

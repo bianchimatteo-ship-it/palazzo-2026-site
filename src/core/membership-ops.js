@@ -1,6 +1,6 @@
 // The membership campaigns of the party (data/simulation/membership-campaigns.js): costs from the TREASURY of the party, a start at once and weekly effects that the weekly engine of the organization reads
 // (organization-engine.js, advance of the membership). Pure functions on the organization; the store checks who may decide (the leadership) and books the cost. Also the segments of the members, a simulation.
-import { CAMPAIGN_BY_ID, CAMPAIGN_LIMITS, MEMBERSHIP_CAMPAIGNS } from '../data/simulation/membership-campaigns.js?v=20261219-5';
+import { CAMPAIGN_BY_ID, CAMPAIGN_LIMITS, MEMBERSHIP_CAMPAIGNS } from '../data/simulation/membership-campaigns.js?v=20261222-1';
 
 const clamp = (value, min = 0, max = 100) => Math.min(max, Math.max(min, value));
 // A party of 5.000 members is the reference: smaller parties pay less and gain less in absolute terms, larger ones the opposite (always between 0.4 and 3).
