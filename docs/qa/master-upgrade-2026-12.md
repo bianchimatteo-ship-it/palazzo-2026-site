@@ -850,13 +850,15 @@ Nella sfida di Partito il giocatore forte prevale al 68,5 / 71 / 64,5% con 6/12/
 
 ### 8. Simulazione degli XP (10 semi, 60 giorni, ipotesi: 4 minuti per settimana di gioco)
 
-| Giocatore | XP medi senza video | Livello 30 | Con i video |
-|---|---|---|---|
-| Casual | 2.885 (livello 28,3) | non sempre | giorno 35 |
-| Medio costante | 3.922 | giorno 45, 3,2 bonus | giorno 23 |
-| Assiduo | 5.613 | giorno 27, 10 bonus | giorno 14, 32 bonus |
+| Giocatore | XP medi senza video | Livello 30 senza video | XP medi con i video | Livello 30 con i video |
+|---|---|---|---|---|
+| Casual | 2.963 (livello 28,6) | 3 partite su 10; 0,2 bonus | 5.093 | giorno 35; 7,8 bonus |
+| Medio costante | 3.924 | giorno 45; 3,2 bonus | 7.754 | giorno 22; 18,6 bonus |
+| Assiduo | 5.632 | giorno 27; 10,2 bonus | 11.152 | giorno 14; 32,1 bonus |
 
-I fondi del percorso Premium valgono, sui 60 giorni, dal 2% al 37% delle entrate normali della carriera: sono **ipotesi per il TEST**, da tarare con dati reali. Dati completi in `docs/qa/pass-simulazione.json`.
+_Numeri rigenerati il 22/12/2026 dopo la correzione che conta ogni evento una volta sola._
+
+I bonus oltre il livello 30 valgono al massimo il 7,2% delle entrate di una carriera comunale (giocatore medio, con i video) e dallo 0,1% al 3,6% negli altri casi. Tutto il percorso Premium vale, sui 60 giorni, dal 3% al 36% delle entrate normali della carriera: sono **ipotesi per il TEST**, da tarare con dati reali. Dati completi in `docs/qa/pass-simulazione.json`.
 
 ### 9. Premi del Pass e oggetti
 Stagione «La vita delle Istituzioni»: 60 giorni, 30 livelli da 100 XP. Dopo il livello 30, un bonus di 500 € ogni 250 XP.
@@ -942,6 +944,157 @@ Fuori dalla suite è stato trovato e corretto un altro difetto (`check-program-u
 - Pass Premium e Bundle non acquistabili finché il titolare non crea gli SKU.
 - Il completamento dei video è dichiarato dall'app: manca la conferma da server a server di Appodeal. Limiti giornalieri e controlli del Worker riducono il rischio, non lo azzerano.
 - Il controllo Cloudflare «Workers Builds: palazzo-2026-site» fallisce a ogni push, da prima di questo lavoro: la causa si vede solo nella dashboard del titolare.
+
+## 6za. ZIP54 — Prompt master (22/12/2026): idempotenza, continuità, modalità, anteprime, dialoghi, pagine, Multiplayer, lingue — PASS / FAIL / BLOCKED / TIMEOUT / NON ESEGUITO
+
+Codice di versione `20261222-6`. Prove automatiche con motore vero, Worker locale su SQLite e Chrome a finestre simulate. **Nessuna di queste è una prova su un telefono reale**: dove serve un telefono, uno store o un servizio esterno, l'esito è NON ESEGUITO o BLOCKED.
+
+### 1. Problemi trovati e cause
+
+| Problema | Causa | Correzione |
+|---|---|---|
+| Lo stesso traguardo poteva dare XP due volte | Il Pass confrontava due salvataggi senza ricordare quali eventi aveva già contato: due richieste contemporanee partivano dallo stesso confronto | Registro degli eventi per account, stagione, partita ed evento (`migrations/0021_pass_save_events.sql`, `worker-pass.js`), scritto nella stessa transazione degli XP |
+| Un nuovo mandato azzerava bilancio, servizi e opere | Ogni elezione creava un ente nuovo | L'ente continua (`src/core/local-engine.js`); si rinnova solo ciò che appartiene al mandato |
+| Il mandato poteva finire prima del voto, o non finire senza candidatura | Durata contata dall'elezione del giocatore e non dal calendario del luogo | Fine legata al calendario reale (`c4a57970`, `d19009d2`) |
+| Le due modalità speciali partivano senza diritto | Il controllo era solo sulla scheda del Negozio | Controllo in `store.createCareer()`, da cui passa ogni creazione (`src/data/mode-access.js`) |
+| Ogni aggiornamento della pagina ripeteva le animazioni di entrata | Il ridisegno contava come una prima apparizione | `src/ui/motion-kit.js`: entra solo ciò che appare davvero |
+| Le finestre del menu tornavano in cima e chiudevano i riquadri aperti | Una risposta tardiva dell'account ridisegnava tutta la finestra | `src/ui/app.js` conserva posizione, fuoco e riquadri |
+| A 320 px i pulsanti delle attività diventavano una colonna di lettere; le schede di Informazione si spezzavano | `min-width: 0` con testo spezzabile ovunque; griglia con flusso a colonne | `src/evolution.css`, `src/sections.css`; nuova prova `check:widths` |
+
+### 2. Continuità: territorio, mandato, persona
+
+| Livello | Che cosa contiene | Quando cambia |
+|---|---|---|
+| **Territorio / ente** | bilancio, aliquote, servizi, debito, opere aperte e concluse, effetti in corso, soddisfazione, storia | mai a un'elezione: passa a chi arriva |
+| **Mandato** | date, consiglio, maggioranza, programma, contatori, obiettivi | nuovo a ogni elezione |
+| **Persona** | statistiche, storico delle cariche, promesse personali | segue il giocatore; le promesse aperte passano solo con lo stesso amministratore |
+
+Il registro dei mandati (`src/core/mandate-register.js`, in Carriera e in «Le mie amministrazioni») separa ciò che hai trovato, ciò che hai fatto e ciò che hai lasciato. Scenari provati in `check:term-continuity`, `check:mandates` e `sim:continuity`: rielezione, sconfitta, successore, omonimi, sindaco ↔ consigliere, deleghe, ritorno dopo una pausa, altro luogo, Provincia, Regione, Parlamento, ministero, salvataggio vecchio.
+
+**Limite**: un territorio che il giocatore lascia e ritrova anni dopo riparte dall'ultimo stato conosciuto; negli anni di assenza non viene simulato.
+
+### 3. Cariche coperte e bloccate
+
+`npm run check:office-flows` (nuovo) percorre per ogni carica: requisito → rifiuto motivato → costo → effetto → risposta → storico → dato → salvataggio e caricamento. **46 percorsi su 18 cariche, tutti PASS.**
+
+- **Comune, Provincia, Regione** × chi guida l'esecutivo, assessore con delega, consigliere di maggioranza, consigliere di opposizione: atto, decisione propria, aliquote, rimpasto, interrogazione. Rifiutati: tema fuori delega, nomina della Giunta e aliquote a chi non guida, decisioni di un'altra carica.
+- **Deputato, ministro, Presidente del Consiglio, Presidente della Repubblica, eurodeputato, segretario di partito**: ognuno con i propri atti; rifiutati decreti, altri ministeri, atti del Quirinale, linea del partito.
+- **Senatore, capogruppo, vicepremier, sottosegretario, dirigenti locali**: catalogo, poteri e incompatibilità in `check:offices` e `check:institutional-matrix`; non hanno un percorso completo in `check:office-flows`.
+- **Carriere alternative** (19 ruoli in 5 scenari): `check:alt-careers`, `check:regime`.
+- **Bloccate**: le nuove carriere in Monarchia assoluta e Crisi di regime, senza il diritto. La Provincia non ha una leva sulle aliquote: il motore la rifiuta e la pagina non la mostra.
+
+Nessun difetto trovato nelle funzioni delle cariche: non è stata aggiunta alcuna meccanica.
+
+### 4. Pass e missioni: una volta sola
+
+`check:pass-once`, 29 controlli PASS. Provati: stesso salvataggio inviato due volte, due dispositivi insieme, risposta persa e nuovo tentativo, revisione vecchia dopo una nuova, partita copiata in un altro slot, due partite distinte. La prova concorrente usa un database locale con transazioni, non il D1 del sito. Tabella degli XP rigenerata e corretta nel §6z.8.
+
+### 5. Modalità e account di prova
+
+- `mode_monarchia` e `mode_crisi` sono diritti separati, concessi solo dal server. `MODES_SALE_AUTHORIZED = false` e nessuno SKU: **oggi non si possono comprare** e il Negozio lo dice senza pulsante di acquisto né prezzo.
+- **Regola per le partite già iniziate**: si aprono sempre, anche senza diritto. `check:mode-access`, 40 controlli.
+- **Account di prova**: `worker-qa.js` esiste solo se `TEST_ACCESS_ENABLED` e `QA_FIXTURE_ENABLED` valgono 1, l'indirizzo del sito è di TEST e il nome utente è in un elenco del server. Nessun parametro, `localStorage` o segnale dell'app lo attiva. I premi portano il segno `qa-test`, non si trasferiscono e si tolgono con un pulsante. `check:qa-rewards`, 29 controlli, comprese le condizioni di Production in cui non risponde.
+- Le migrazioni e i cataloghi non contengono premi di prova.
+
+### 6. Premi e funzione di sfondi e ambienti
+
+| Oggetto | Dove si vede (`src/ui/item-where.js`) |
+|---|---|
+| Cornice, titolo | Profilo, amici, liste del Multiplayer |
+| Sfondo | Dietro nome e ritratto, in testa al profilo |
+| Ambiente | La stanza in cui compare la figura intera, nel profilo |
+| Distintivo | Accanto al nome, in testa al profilo |
+| Animazione d'ingresso | Una volta, quando qualcuno apre il profilo |
+| Animazione di vittoria | Una volta, quando vinci una partita Multiplayer |
+| Look e accessori | Sull'avatar, nel profilo e in ogni carriera |
+
+Ogni scheda dichiara luogo e regole d'uso (`item-facts.js`, `item-sheet.js`). L'account `qa.all.rewards` riceve tutti gli oggetti della stagione, il guardaroba, gli accessori, l'archivio e le due modalità. Nessun oggetto cambia voti, consenso, punteggi o fondi.
+
+### 7. Anteprime
+
+Un solo lettore (`src/ui/preview-player.js`) in Profilo, Pass e Negozio: usa la grafica vera dell'oggetto, si avvia a richiesta, si ferma e si chiude. Con il movimento ridotto parte solo se lo chiede il giocatore. `check:preview`, 72 controlli.
+
+### 8. Movimento, dialoghi, risultati
+
+- Movimento dell'interfaccia e movimento delle scene restano due scelte separate. `check:redraw-motion` 63, `check:ui-motion` PASS.
+- Dialoghi una battuta alla volta con volto, nome e ruolo, avanti e indietro, scelte alla fine: `check:scene-beats`, 1.603 controlli e 144 reazioni senza ripetizioni.
+- Esiti distinti per elezioni, Parlamento, Governo, congresso e referendum, con i numeri del motore: `check:outcome-scenes`, 110 controlli.
+
+### 9. Pagine, KPI e provenienza
+
+| Pagina | Che cosa cambia | Da dove viene il dato |
+|---|---|---|
+| Elezioni nazionali | data, fase, consenso, coalizioni, seggi, preparazione, fondo | ogni riquadro è marcato: sondaggio simulato, proiezione, dato reale, nella tua partita (`check:national-page`, 62 verifiche) |
+| Promesse / Programma | due viste distinte; una promessa collegata a una proposta conta una volta sola | registro degli impegni e proposte di programma |
+| Negozio, Profilo, Pass, Deposito | schede con dettaglio, luogo d'uso e motivo dei pulsanti spenti | catalogo e diritti del server |
+| Account / Carica partita | funzioni separate, senza doppioni | account e archivio dei salvataggi |
+| Impostazioni | gruppi con stato e significato | impostazioni del dispositivo |
+
+### 10. Informazione, avvisi, Home, Multiplayer
+
+- Informazione: prima pagina, archivio con ricerca, articoli nuovi, letti e archiviati; un titolo si stampa una volta sola.
+- Avvisi uno alla volta, con elenco per carriera; quelli importanti non vengono coperti.
+- Home: candidature con il volto salvato, stato, lista, data e passo successivo.
+- Multiplayer: durata illimitata con legislature ed elezioni ricorrenti; ricerca che continua a gioco chiuso; 25 attività guidate; programma rinnovabile. Confronto con la carriera in `docs/multiplayer-equivalence.md`: 56 attività su 100, con le esclusioni spiegate.
+- I due pulsanti riprendono il disegno del commit `5a6eabf8`. Nell'originale solo «Corsa a Palazzo Chigi» era rosso e «Partito contro partito» era blu: ora sono entrambi rossi, come richiesto. È una ricostruzione dal codice, **non** una corrispondenza perfetta dimostrata.
+
+### 11. Lingue, consumo e memoria
+
+- Inglese completo (55.261 testi percorsi, nessuno in italiano). Francese, spagnolo e russo: schermate essenziali complete; dei testi lunghi è pronto il 14–15%, il resto passa dal servizio su richiesta.
+- Limiti invariati: 10.000 caratteri al giorno, 100.000 al mese, 2.000 per richiesta. Si traducono solo i testi visibili, mai nomi, email o identificativi; ciò che è già tradotto resta in memoria. A quota esaurita o senza rete il gioco lo dice e resta in italiano.
+- Traduzione reale con DeepL: NON ESEGUITO.
+
+### 12. Schermate e prove
+
+Schermate in `docs/qa/screenshots/zip54/`, con indice in `README.md`.
+
+| Ambito | Esito |
+|---|---|
+| Regressione consolidata su copia separata | 84 suite: 81 PASS al primo giro. Gli altri 3 casi sono risolti: limite del codice di avvio (alzato e motivato), 4 testi inglesi mancanti (aggiunti), `check-i18n-pages` TIMEOUT sotto carico e PASS da sola |
+| Suite rilanciate dopo le ultime correzioni | @@SUITE@@ |
+| `check:widths` a 320, 360, 390, 430, 768, 1024, 1280 e 1440 px | PASS: nessuno scorrimento laterale, testo tagliato, parola spezzata o etichetta sovrapposta; controlli da 40 px in su |
+| `check:office-flows` | PASS, 46 percorsi |
+| `check:layout-matrix` | PASS dopo aver tolto un falso avviso (un'etichetta per lettori di schermo) |
+| `check:welcome-reward` | **FAIL**, da prima di questo lavoro: le versioni 1.0.18 (20) Android e 1.0.6 (8) iOS non sono nell'elenco della promozione. È una scelta commerciale |
+| Controllo Cloudflare «Workers Builds: palazzo-2026-site» | **FAIL**, da prima: si vede solo nella dashboard del titolare |
+| Ultima build Android | **BLOCKED**: l'AAB più recente nella cartella è 1.0.18 (20) del 7/12/2026 e l'IPA è dello stesso giorno. Sono precedenti a questo lavoro e non lo contengono |
+| Telefono reale, notifiche push reali | NON ESEGUITO: servono le credenziali FCM e APNs e un dispositivo |
+| Acquisti sandbox, annunci reali | NON ESEGUITO |
+| Pagine del sito TEST dietro password | NON ESEGUITO da me |
+
+Script citati nella richiesta: esistono tutti. Solo `check:national-page` non aveva un comando npm; ora c'è.
+
+**Incidente da segnalare.** Il 22/12/2026 alle 20:27 ho lanciato `check-multiplayer-v2-ui` senza l'opzione che impedisce di salvare immagini: ha riscritto le **140 schermate** non versionate di `docs/qa/screenshots/multiplayer-v2/`. Non esiste una copia dei file precedenti. Le immagini attuali mostrano le stesse schermate con la grafica nuova. Da allora le suite che salvano immagini girano solo in una copia separata.
+
+### 13. Salvataggi, prestazioni, rischi
+
+- I salvataggi vecchi si aprono e non vengono riscritti con le regole nuove; i registri nuovi partono vuoti e si riempiono giocando. I salvataggi del Multiplayer illimitato restano intorno a 53–56 KB dopo oltre 200 settimane.
+- Codice di avvio: 184 moduli, 5,61 MiB, 1.422 KiB compressi. Il limite interno è salito a 5,95 MB per le schermate essenziali in tre lingue. Menu in circa 0,6 s con processore rallentato di quattro volte.
+- L'app Android di TEST non raggiunge il Multiplayer: le sue rotte restano dietro la password del sito, come prima. Aprirle è una scelta del titolare; dal browser il Multiplayer funziona.
+- Le migrazioni 0021 e 0022 vanno applicate prima di usare Pass e ricerca Multiplayer in un ambiente.
+- La ricerca a gioco chiuso avanza anche con il cron: con quello giornaliero attuale (`37 3 * * *`) gli abbinamenti dipendono soprattutto da chi apre il gioco. Consigliato ogni 10–15 minuti; `wrangler.jsonc` è del titolare e non è stato toccato.
+
+### Checklist: richiesta → file → prova
+
+| # | Richiesta | File principali | Prova | Esito |
+|---|---|---|---|---|
+| 1 | XP e missioni una sola volta | `worker-pass.js`, `migrations/0021…` | `check:pass-once`, `check:pass` | PASS |
+| 2 | Continuità tra mandati | `local-engine.js`, `mandate-register.js`, `mandates-view.js` | `check:term-continuity`, `check:mandates`, `sim:continuity` | PASS |
+| 3 | Funzioni proprie di ogni carica | motore esistente | `check:office-flows`, `check:offices`, `check:alt-careers` | PASS, con i limiti del punto 3 |
+| 4 | Modalità Premium bloccate | `mode-access.js`, `store.js`, `career-wizard.js` | `check:mode-access` | PASS |
+| 5 | Account con tutti i premi solo su TEST | `worker-qa.js` | `check:qa-rewards` | PASS in locale |
+| 6 | Sfondi e ambienti con una funzione chiara | `item-facts.js`, `item-where.js` | `check:preview` | PASS |
+| 7 | Anteprime vere | `preview-player.js` | `check:preview` | PASS |
+| 8 | Animazioni e dialoghi | `motion-kit.js`, `scene-beats.js`, `outcome-scene.js` | `check:redraw-motion`, `check:scene-beats`, `check:outcome-scenes` | PASS |
+| 9 | Negozio, Profilo, Pass, Deposito, Account | `shop-view.js`, `hub-*.js`, `saves.css` | `check:shop-ui`, `check:profile-ui`, `check:pass-ui`, `check:deposit` | PASS |
+| 10 | Nazionali, Promesse, Programma | `national-view.js`, `program-view.js`, `program-board.js` | `check:national-page`, `check:promise-agenda`, `check:program-ui` | PASS |
+| 11 | Informazione, avvisi, candidature | `news-view.js`, `notices.js`, `candidacy-cards.js` | `check:news`, `check:notices`, `check:candidacy-cards` | PASS |
+| 12 | Multiplayer illimitato, ricerca, attività | `duel-endless.js`, `worker-mp-search.js`, `mp-wizard.js` | `check:mp-endless` 101, `check:mp-search` 38, `check:mp-activities` | PASS simulato |
+| 13 | Notifica «Avversario trovato» | `worker-push.js`, `mp-notice.js` | `check:mp-search`, `check:push-server` | PASS simulato; telefono NON ESEGUITO |
+| 14 | Cinque lingue e consumo contenuto | `essential*.js`, `i18n-auto.js`, `lang-notice.js` | `check:i18n-languages`, `check:i18n-auto`, `check:i18n-offline` | PASS; DeepL reale NON ESEGUITO |
+| 15 | Impostazioni chiare | `menu.js`, `settings.js` | `check:language-menu`, `check:game-mode-ui` | PASS |
+| 16 | Otto larghezze | fogli di stile, `check-widths.mjs` | `check:widths`, `check:layout-matrix` | PASS in Chrome |
+| 17 | Ultima build Android | — | AAB del 7/12/2026 | BLOCKED |
 
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.

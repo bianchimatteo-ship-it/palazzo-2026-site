@@ -129,3 +129,31 @@ Suite nuove: `check-mp-tracks` (motore e regole), `check-mp-tracks-server` (Work
 - Il modello elettorale della Corsa è una **semplificazione competitiva**, non la legge elettorale vigente.
 - 2 contro 2, club e spettatori **non** sono stati realizzati (esclusi dalla richiesta). I video con ricompensa restano disattivati nel Multiplayer.
 - Le traduzioni inglesi dell'area di pianificazione di una partita in corso erano assenti nella versione precedente (la scansione guardava solo le partite concluse): aggiunte ora in `src/data/i18n/en-ui-multiplayer-v2.js`.
+
+## 9. ZIP54 (22/12/2026): durata illimitata, ricerca persistente, attività
+
+### 9.1 Durata illimitata (`duel/duel-endless.js`)
+- Una partita senza numero di settimane attraversa più legislature: elezioni ricorrenti, governi, congressi, programma da rinnovare. Finisce per accordo dei due giocatori, per abbandono o per inattività.
+- Resta **fuori dalla classifica**: la classifica confronta partite con una fine. Durate, punteggi e bilanciamenti delle altre partite non cambiano.
+- Simulazione su oltre 200 settimane e più semi: 11 votazioni, governi che cambiano, salvataggio intorno a 53–56 KB (`sim:mp-endless`, `check:mp-endless`, 101 controlli).
+
+### 9.2 Ricerca di un avversario (`worker-mp-search.js`, `migrations/0022_multiplayer_searches.sql`)
+- La richiesta vive sul server: chiudere il gioco non la annulla (tranne la partita in diretta, che richiede entrambi collegati). Una sola richiesta attiva per account; scadenza, annullamento e «riprova» con le stesse regole.
+- L'abbinamento avviene quando un altro giocatore cerca e a ogni passaggio del cron. Quando riesce: avviso nel gioco e notifica `match_found`, una volta sola.
+- Lo stato «in rete» non è mostrato come certezza: si dice da quanto tempo la ricerca è aperta.
+- `check:mp-search`, 38 controlli con server e notifiche simulati. **Telefono reale: NON ESEGUITO.**
+
+### 9.3 Attività e interfaccia
+- 25 attività guidate, tra cui il lavoro del gruppo (si apre con i seggi) e del Governo (si apre con la fiducia). Confronto completo in `docs/multiplayer-equivalence.md`, generato dal codice.
+- Percorso di creazione e pulsanti: il disegno riprende il commit `5a6eabf8`, con entrambi i pulsanti rossi come richiesto. Corrispondenza perfetta non dimostrata.
+
+### 9.4 Carriera e Multiplayer a confronto
+
+| | Carriera | Multiplayer |
+|---|---|---|
+| Chi sei | una persona con le proprie cariche | chi guida un partito |
+| Attività | 100 | 56: partito, gruppo, Governo |
+| Enti locali, Europa, vita personale | sì | no, per scelta |
+| Tempo | a turni, senza scadenze reali | a turni con scadenza, in diretta o senza fine |
+| Premi del Pass e oggetti | solo estetici | solo estetici |
+

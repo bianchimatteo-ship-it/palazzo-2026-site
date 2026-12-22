@@ -21,7 +21,7 @@ const AUDIT = `(() => {
   for (const el of root.querySelectorAll('h1,h2,h3,h4,b,strong,span,small,button,a,dt,dd,li,summary')) {
     const style = getComputedStyle(el); const box = el.getBoundingClientRect();
     if (!box.width || !box.height || style.visibility === 'hidden' || style.display === 'none') continue;
-    if (el.closest('.visually-hidden, [aria-hidden="true"], svg, .tutorial-card, .toast, .snow, .xmas')) continue;
+    if (el.closest('.visually-hidden, .pp-sr, [aria-hidden="true"], svg, .tutorial-card, .toast, .snow, .xmas')) continue;
     const clipped = (style.overflow !== 'visible' || style.overflowX !== 'visible') && el.scrollWidth > el.clientWidth + 2 && style.textOverflow !== 'ellipsis' && el.children.length === 0 && el.textContent.trim().length > 3;
     if (clipped) bad.push('testo tagliato: ' + label(el) + ' «' + el.textContent.trim().slice(0, 40) + '»');
     if (el.children.length === 0 && el.textContent.trim().length > 12 && !/\\s/.test(el.textContent.trim()) && el.scrollWidth > el.parentElement.clientWidth + 2) bad.push('parola più larga del suo contenitore: ' + label(el) + ' «' + el.textContent.trim().slice(0, 30) + '»');

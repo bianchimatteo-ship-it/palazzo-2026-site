@@ -95,3 +95,11 @@ Solo dopo l'esito positivo di 3–5 su ciascuna piattaforma le notifiche possono
 
 - `node scripts/check-push-server.mjs` — Worker con D1 simulata: stato e validazione, registrazione/rotazione/più dispositivi/cambio account, preferenze e categorie, notifiche derivate dal Multiplayer (amicizia, sfida, accettata, inizio, turno confermato, scadenza, risolto, fine), deduplicazione, firme FCM (RS256) e APNs (ES256) verificate con chiavi generate al volo, token non validi eliminati, retry e `dead` dopo 5 tentativi, logout/unregister/pulizia, prova con limite di frequenza, provider non configurati, nessun token nei log, eliminazione account. I provider sono simulati.
 - `node scripts/check-push-client.mjs` — client con plugin simulato: permesso mai chiesto all'avvio, permesso negato, ordine permesso → registrazione, token con la sessione e ruotato senza comparire nei log, canali Android, categorie, rotta del tocco (una volta sola, solo pagine del gioco), disattivazione, nessun account.
+
+## Aggiornamento del 22/12/2026: «Avversario trovato»
+
+- Nuova notifica `match_found`, nella categoria delle sfide: parte quando la ricerca del Multiplayer trova un avversario a gioco chiuso. Chiave unica per partita, quindi arriva una volta sola.
+- Il testo contiene soltanto il nome pubblico dell'avversario. Il tocco apre la partita; con la sessione scaduta passa prima dall'accesso.
+- La ricerca avanza anche con il cron. Con quello giornaliero attuale la notifica può arrivare con ore di ritardo: consigliato `*/15 * * * *` in `wrangler.jsonc`, decisione del titolare.
+- Provato con provider simulati (`check:mp-search`, `check:push-server`, `check:push-client`). **Consegna su un telefono reale: NON ESEGUITO.** Servono credenziali, `PUSH_ENABLED=1` e un dispositivo registrato.
+
