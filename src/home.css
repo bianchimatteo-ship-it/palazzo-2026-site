@@ -551,3 +551,6 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
 .hq-reason{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:12px;font-weight:700;color:var(--party-accent-text,var(--gold-light))}
 .hq-chip-risk{display:inline-flex;align-items:center;gap:3px;color:var(--bad-ink,#e0a03d)}
 @media (max-width:600px){.hq-select{flex:1 1 calc(50% - 8px)}.hq-select select{width:100%;min-width:0}}
+/* the two actions of «Da decidere»: one column, one edge */
+.hqc-action .hqc-action-buttons > button { margin: 0; }
+.hqc-action .hqc-action-buttons { gap: 10px; }

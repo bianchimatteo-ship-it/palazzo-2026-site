@@ -450,6 +450,7 @@
     "check:mp-search": "node scripts/check-mp-search.mjs",
     "check:mp-requests-ui": "node scripts/check-mp-requests-ui.mjs",
     "check:national-page": "node scripts/check-national-page.mjs",
+    "check:widths": "node scripts/check-widths.mjs",
     "sim:continuity": "node scripts/sim-continuity.mjs",
     "sim:outcomes": "node scripts/sim-outcomes.mjs",
     "sim:mp-endless": "node scripts/sim-mp-endless.mjs",

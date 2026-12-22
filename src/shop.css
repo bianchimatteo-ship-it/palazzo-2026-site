@@ -73,7 +73,7 @@ html.shop-open, html.shop-open body { overflow: hidden; }
 .shop-buy:disabled { cursor: not-allowed; color: var(--sh-ink-3); background: var(--sh-2); border-color: transparent; }
 .shop-owned { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 16px; border-radius: 8px; border: 1px solid rgba(143,188,162,.5); background: var(--sh-green-bg); color: #cfe5d8; font: 700 14px/1.2 var(--font-ui); }
 .shop-why { color: var(--sh-ink-3) !important; font-size: 13px !important; line-height: 1.45; }
-.shop-link { background: none; border: 0; padding: 4px 0; min-height: 32px; color: var(--sh-gold-2); font: 600 13.5px/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.shop-link { background: none; border: 0; padding: 4px 0; min-height: 44px; color: var(--sh-gold-2); font: 600 13.5px/1.2 var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .shop-overlay button:focus-visible { outline: 2px solid var(--sh-gold-2); outline-offset: 2px; } .shop-chip:focus-visible, .menu-shop:focus-visible { outline: 3px solid var(--sh-gold); outline-offset: 2px; }
 .shop-overlay .is-target { outline: 2px solid var(--sh-gold); outline-offset: 5px; border-radius: 6px; }
 /* what it includes, how it works, how long it lasts */

@@ -21,7 +21,9 @@ import { moduleGraph } from './lib/module-graph.mjs';
 // raw 5.15 → 5.30 MB (17/11/2026; modules 167 of 170 and compressed 1.29 of 1.30 MB are inside the old limits): the improvement work added the referendum engine (abrogative and constitutional, ~32 KB), the statutes register and the weekly steps of
 // referendums, the activities with allies and the initiative bills in the store (+~35 KB), the alliance-activities and birth-date modules and the English texts of all of it (+~85 KB of dictionary); the pages
 // (referendums, results by territory) are lazy chunks and are not counted. Announced by modulepreload with the rest; depth and the 4x-CPU timings are unchanged.
-const BUDGET = { modules: 185, raw: 5_800_000, compressed: 1_500_000, depth: 18 };
+// raw 5.80 → 5.95 MB (22/12/2026; modules 184 of 185, compressed 1.46 of 1.50 MB and depth are inside the old limits): the register of the mandates and the continuity of the acts of a body, the QA accounts, the notices and the
+// phrase engine of five languages (+~90 KB raw). The scenes, sheets, previews, the books of the languages and the pages stay lazy chunks and are not counted.
+const BUDGET = { modules: 185, raw: 5_950_000, compressed: 1_500_000, depth: 18 };
 const graph = await moduleGraph();
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const stamp = html.match(/main\.js\?v=([^"']+)/)?.[1];
