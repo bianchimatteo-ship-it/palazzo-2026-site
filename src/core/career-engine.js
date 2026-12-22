@@ -2458,11 +2458,12 @@ function updateElections(ctx, date, lines, specials) {
     }
     if (entry.status === 'open' && date > entry.windowClosesAt) {
       entry.status = 'missed';
-      lines.push(`Candidature chiuse senza di te: ${entry.label}.`);
-      specials.push({ type: 'election-missed', electionType: entry.type });
+      lines.push(`Candidature chiuse senza di te: ${entry.label}. L’incarico in corso dura fino al voto.`);
     }
     if (entry.status === 'missed' && date >= entry.electionDate) {
       entry.status = 'held';
+      // The term in office ends with the vote held without the player, whatever kept them out (no candidacy, a candidacy the party did not confirm): never before it, and never left open after it.
+      specials.push({ type: 'election-missed', electionType: entry.type });
       if (entry.type === 'politiche') { nextLegislature(game, entry.electionDate); lines.push(`Si vota: si apre la ${game.legislature.label}.`); }
       reschedule(game, entry);
       // The country votes without the player: the store runs the national vote (legislature-engine).

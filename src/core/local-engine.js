@@ -126,7 +126,9 @@ export function createInstitution(spec) {
 export function carryOverTerm(prev, next) {
   if (!prev || !next || prev.kind === 'europa' || next.kind === 'europa' || prev.kind !== next.kind || next.carriedFrom) return { prev, next };
   const sameLeader = prev.executive?.leader === 'player' && next.executive?.leader === 'player';
-  const open = (prev.commitments ?? []).filter(item => item.status === 'aperto');
+  const promises = (prev.commitments ?? []).filter(item => item.status === 'aperto');
+  // an open promise of who leaves the office is filed with its reason: whoever comes next inherits the problem and the work, not the word given by another
+  const open = sameLeader ? promises : promises.map(item => ({ ...item, fromTerm: prev.id, filedAt: next.since, reason: 'Fine del mandato di chi l’aveva presa: resta agli atti.' }));
   const judged = (prev.commitments ?? []).filter(item => item.status !== 'aperto');
   const life = prev.life ? (old => ({ ...old, satStart: old.sat ?? old.satStart ?? null, counters: {}, objectives: [], lastObjectiveAt: null, cooldowns: {}, oppo: { ...(old.oppo ?? {}), feed: [], lastAt: null }, taxSince: old.taxSince ?? null }))(prev.life) : next.life;
   const indicators = prev.indicators ?? next.indicators;
@@ -136,13 +138,23 @@ export function carryOverTerm(prev, next) {
     ...(indicators ? { indicators, baseline: { ...(next.baseline ?? {}), services: servicesOf(indicators) } } : {}),
     budget: { ...next.budget, margin: prev.budget?.margin ?? next.budget?.margin, localTax: prev.budget?.localTax ?? next.budget?.localTax, failures: prev.budget?.failures ?? 0 },
     effects: [...(prev.effects ?? [])], works: [...(prev.works ?? [])], worksArchive: [...(prev.worksArchive ?? [])], cofin: [...(prev.cofin ?? [])], worksRecord: { ...(prev.worksRecord ?? next.worksRecord) },
-    acts: (prev.acts ?? []).slice(-20), archive: [...(prev.archive ?? []), ...(sameLeader ? [] : open), ...judged].slice(-40),
+    acts: (prev.acts ?? []).slice(-20).map(act => (act.fromTerm ? act : { ...act, fromTerm: prev.id })), archive: [...(prev.archive ?? []), ...(sameLeader ? [] : open), ...judged].slice(-40),
     commitments: sameLeader ? open : [],
+    // what the new term finds: the verdict on it (mandateRecord) counts from here, so nobody answers for, or boasts of, the works and the failed budgets of who came before
+    termBase: { failures: prev.budget?.failures ?? 0, works: { ...(prev.worksRecord ?? {}) }, worksCompleted: prev.worksRecord?.completed ?? 0 },
+    administrations: [...(prev.administrations ?? []), administrationSummary(prev, next.since)].slice(-12),
     ...(life ? { life } : {}), termNo, carriedFrom: prev.id,
     history: [...(prev.history ?? []).slice(-30), { date: next.since, text: `${INSTITUTIONS[next.kind]?.label ?? 'Amministrazione'}: nuovo mandato nello stesso territorio (${termNo}º): bilancio, servizi, opere e impegni in corso restano; cambiano ${next.executive?.leader === 'player' && prev.executive?.leader !== 'player' ? 'la guida (tu)' : 'maggioranza, giunta e programma'}.` }]
   };
   const closed = { ...prev, works: [], cofin: [], effects: [], carriedTo: next.id };
   return { prev: closed, next: carried };
+}
+// One line of the history of a territory: who led it (a stable id: the player's, or the person on the leading seat), from when to when, and what it found and left. Read by the pages; it takes no part in the simulation.
+export function administrationSummary(inst, until = null) {
+  const services = ['comune', 'provincia'].includes(inst.kind) ? servicesOf(inst.indicators) : Number.isFinite(inst.territoryServices) ? inst.territoryServices : null, base = inst.termBase ?? { failures: 0, works: {} }, player = inst.executive?.leader === 'player';
+  const count = status => (inst.commitments ?? []).filter(item => item.status === status).length;
+  return { id: inst.id, termNo: inst.termNo ?? 1, since: inst.since, until, leaderId: player ? 'player' : inst.leaderPersonId ?? inst.roster?.leader ?? null, leader: player ? null : String(inst.executive?.label ?? '').split(' · ')[0] || null, groupId: inst.executive?.groupId ?? null, playerRole: inst.playerRole ?? null, playerSide: inst.playerSide ?? null, status: inst.status === 'sciolto' ? 'sciolto' : 'concluso',
+    services: [inst.baseline?.services ?? null, services], satisfaction: [inst.life?.satStart ?? null, inst.life?.sat ?? null], debt: inst.life?.debt ?? 0, margin: inst.budget?.margin ?? null, works: { completed: Math.max(0, (inst.worksRecord?.completed ?? 0) - (base.works?.completed ?? 0)), open: activeWorks(inst).length }, promises: { kept: count('rispettato'), broken: count('disatteso'), left: count('aperto') } };
 }
 // The city's services at the start of the term: close to the region's (territory, when known), each city a little
 // different.
@@ -178,8 +190,8 @@ export function mandateRecord(input, { date = null, former = false } = {}) {
   // The services of a comune and of a province are their own; those of a region are the ones of the territory, as the weekly step last measured them.
   const services = ['comune', 'provincia'].includes(inst.kind) ? servicesOf(inst.indicators) : Number.isFinite(inst.territoryServices) ? inst.territoryServices : null;
   const servicesDelta = services !== null && inst.baseline?.services != null ? round1(services - inst.baseline.services) : 0;
-  const passed = (inst.acts ?? []).filter(item => item.stage === 'approvato' && item.sponsor?.kind === 'player').length;
-  const stability = Number(inst.executive?.stability ?? 60), pressure = Number(inst.pressure ?? 30), margin = Number(inst.budget?.margin ?? 50), failures = Number(inst.budget?.failures ?? 0);
+  const passed = (inst.acts ?? []).filter(item => item.stage === 'approvato' && item.sponsor?.kind === 'player' && !item.fromTerm).length;
+  const stability = Number(inst.executive?.stability ?? 60), pressure = Number(inst.pressure ?? 30), margin = Number(inst.budget?.margin ?? 50), failures = Math.max(0, Number(inst.budget?.failures ?? 0) - Number(inst.termBase?.failures ?? 0));
   // The works: what the term built is already in the services (servicesDelta), so only the way it was done counts here: the works on time and on budget,
   // the waste (delay, overrun, suspended sites) and the upkeep left undone.
   const works = worksRecordOf(inst);
@@ -195,7 +207,9 @@ export function mandateRecord(input, { date = null, former = false } = {}) {
 // What the works of the term say about the administration: started and finished, quality, cost against the plan, delays, suspended sites, upkeep. `score` is the share of the
 // verdict that is not already in the services.
 export function worksRecordOf(inst) {
-  const record = inst?.worksRecord ?? {};
+  // the record of the place is cumulative: a term answers for what happened from its beginning on (termBase, set by carryOverTerm)
+  const total = inst?.worksRecord ?? {}, base = inst?.termBase?.works ?? null;
+  const record = base ? Object.fromEntries(Object.entries(total).map(([key, value]) => [key, typeof value === 'number' && key !== 'archived' ? Math.max(0, round2(value - (Number(base[key]) || 0))) : value])) : total;
   const open = activeWorks(inst);
   const completed = record.completed ?? 0;
   const over = (record.completedBudget ?? 0) > 0 ? Math.max(0, (record.finalCost ?? 0) / record.completedBudget - 1) : 0;
@@ -432,7 +446,8 @@ export function compactClosedInstitution(inst) {
   let changed = false;
   const tail = (list, n) => { if (Array.isArray(list) && list.length > n) { changed = true; return list.slice(-n); } return list; };
   const next = { ...inst };
-  for (const [key, n] of Object.entries(CLOSED_KEEP)) if (key in next) next[key] = tail(next[key], n);
+  // a place the player left without a new term there keeps its sites and its latest works whole: whoever comes back finds them (carryOverTerm)
+  for (const [key, n] of Object.entries(inst.carriedTo ? CLOSED_KEEP : { ...CLOSED_KEEP, works: 12, worksArchive: 12 })) if (key in next) next[key] = tail(next[key], n);
   // The works register counts the archived works it lists: when the archive is cut the count follows (the totals of the term, started/completed/final cost, stay as they are).
   if (next.worksRecord && Array.isArray(next.worksArchive) && (next.worksRecord.archived ?? 0) !== next.worksArchive.length) { next.worksRecord = { ...next.worksRecord, archived: next.worksArchive.length }; changed = true; }
   if (next.life && typeof next.life === 'object') {

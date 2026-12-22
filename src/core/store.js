@@ -43,6 +43,8 @@ import { seededRandom } from './vote-engine.js?v=20261222-5';
 import { advanceCabinetWeek, joinAsSupport, majorityMargin } from './cabinet-engine.js?v=20261222-5';
 import { actRegime, advanceRegime, createRegime, decideRegime, pushRegime, regimeView as regimeViewOf } from './late-engines.js?v=20261222-5';
 import { actOnMember, advanceOrgs, orgsView } from './regime-people.js?v=20261222-5';
+import { canStartMode } from '../data/mode-access.js?v=20261222-5';
+import { settleMinistry, syncMandates } from './mandate-register.js?v=20261222-5';
 import { FORMS, REGIME_ROLES as REGIME_ROLE_SPECS, candidacyRoleBlock, partyRoleBlock, STATE_PLACE, altStartOf, careerFieldsOf, electoralModeOf, formHasPresident, formOf, formAllows, isScenarioStart, modeProfile, positionOf, regimeRoleCaps, regimeRoleOf, startTitleOf } from './game-modes.js?v=20261222-5';
 import { actOnFigure, actOnPerson, advanceFigures, advancePeople, appointInRoster, candidatesFor, compatibility, refreshAppointments, POSITIONS as PEOPLE_POSITIONS, POSITION_BY_ID as PEOPLE_POSITION_BY_ID, composeList as composeListOf, createPeople, figuresView, listStrength, moveOnList as moveOnListOf, peopleView as peopleViewOf, rememberListMove } from './people-engine.js?v=20261222-5';
 import { actOnLaw, advanceLawCycle, createLawCycle, lawCycleView as lawCycleViewOf } from './law-cycle-engine.js?v=20261222-5';
@@ -613,6 +615,8 @@ function timelineDiff(before, after) {
 const saveOutcome = saved => ({ ok: !saveFailure, saved, dirty: unsaved, error: saveFailure });
 // What changed since the last look goes on the timeline of the career: every save does it, and so does every step of an advance to a date (a long jump keeps the story of each week, not only the net change).
 function recordTimeline() {
+  // the offices held, with their results, and the ministries left (mandate-register.js): what ended is closed before the timeline is written
+  if (state.game) { const portfolio = playerMinisterOf(state)?.portfolio ?? null; if (state.game.ministry && state.game.ministry.portfolio !== portfolio) { state = syncMandates(state); state = { ...state, game: settleMinistry(state.game, portfolio, state.clock.currentDate) }; } else state = syncMandates(state); }
   if (timelineBase) state = addTimeline(state, timelineDiff(timelineBase, state));
   timelineBase = state;
 }
@@ -1744,9 +1748,10 @@ function handleSpecials(s, specials) {
       const lawId = special.params.lawId ?? worldSignalsFor(next).lawId;
       next = { ...next, parliament: { ...next.parliament, laws: next.parliament.laws.map(law => law.id !== lawId ? law : special.type === 'snipers' ? { ...law, snipers: true } : { ...law, obstruction: special.type === 'obstruction-add' ? (law.obstruction ?? 0) + 2 : 0 }) } };
     } else if (special.type === 'election-missed') {
-      next = special.electionType === 'politiche'
-        ? endMandate(next, 'Non ricandidato alle elezioni politiche')
-        : withLocalLevel(closeInstitution({ ...next, dataset: closeTermOffices(next.dataset, player?.id, special.electionType, next.clock.currentDate) }, INSTITUTION_OF[special.electionType], next.clock.currentDate));
+      // (the calendar is the one of the player's own places: a seat won elsewhere follows its own vote)
+      const kind = INSTITUTION_OF[special.electionType];
+      if (special.electionType === 'politiche') next = endMandate(next, 'Non ricandidato alle elezioni politiche');
+      else if (kind) { const place = kind === 'europa' ? null : institutionTarget(kind, homePlace(next)), own = kind === 'europa' ? null : activeOfKind(next, kind).find(item => sameTerritory(item, place)) ?? null; if (kind === 'europa' || own) next = withLocalLevel(closeInstitution({ ...next, dataset: own ? closeLocalTermOffices(next.dataset, player?.id, special.electionType, own.name, next.clock.currentDate, 'non rieletto') : closeTermOffices(next.dataset, player?.id, special.electionType, next.clock.currentDate) }, kind, next.clock.currentDate, 'concluso', own ? { id: own.id } : null)); }
     } else if (special.type.startsWith('confidence-vote-') && next.parliament?.government) {
       const choice = { 'confidence-vote-line': 'linea', 'confidence-vote-yes': 'favorevole', 'confidence-vote-no': 'contrario', 'confidence-vote-abstain': 'astenuto', 'confidence-vote-absent': 'assente' }[special.type];
       try { next = { ...next, parliament: setConfidenceVote(next.parliament, choice, special.params?.governmentId ?? null) }; } catch { /* the vote has already taken place, or the request is for another Government */ }
@@ -2767,7 +2772,7 @@ function withInstitution(s, inst) {
   const lastClosed = replaced ? null : [...list].reverse().find(item => item.status !== 'active' && !item.carriedTo && sameTerritory(item, inst)) ?? null;
   const handed = carryOverTerm(replaced ?? lastClosed, inst);
   inst = handed.next;
-  const others = list.filter(item => item.id !== inst.id).map(item => same(item) ? compactClosedInstitution({ ...handed.prev, status: 'concluso', until: inst.since, roster: null }) : item.id === lastClosed?.id ? handed.prev : item);
+  const others = list.filter(item => item.id !== inst.id).map(item => same(item) ? compactClosedInstitution({ ...handed.prev, status: 'concluso', until: inst.since, roster: null }) : item.id === lastClosed?.id ? compactClosedInstitution(handed.prev) : item);
   // The record of the past keeps the last three terms of each place (not three in all: a term elsewhere does not push another's out).
   const seen = new Map();
   const closed = others.filter(item => item.status !== 'active').reverse().filter(item => { const key = institutionPlaceKey(item), n = (seen.get(key) ?? 0) + 1; seen.set(key, n); return n <= 3; }).reverse();
@@ -2855,12 +2860,24 @@ function seatInstitution(s, instId, replaced = null) {
   const dataset = withSeatPersons(s.dataset, out);
   // The simulated head of the executive is the person on the leading seat: the executive carries his name.
   const head = executive && executive.leader !== 'player' && out.roster.leader ? dataset.politicians.find(item => item.id === out.roster.leader)?.displayName : null;
-  const next = { ...s, dataset, local: { institutions: localOf(s).institutions.map(item => item.id === instId ? { ...item, roster: out.roster, ...(head && head !== executive.label ? { executive: { ...executive, label: head } } : {}) } : item) } };
+  const next = { ...s, dataset, local: { institutions: localOf(s).institutions.map(item => item.id === instId ? { ...item, roster: out.roster, ...(executive ? { leaderPersonId: executive.leader === 'player' ? null : out.roster.leader ?? null } : {}), ...(head && head !== executive.label ? { executive: { ...executive, label: head } } : {}) } : item) } };
   return pruneSeatPersons(next);
+}
+// A term cannot outlive its vote: a council still open two months after its end, with no vote to come for it soon, is closed (saves of before the rule of `election-missed`, where a candidacy the party had not confirmed left the seat open for ever).
+function expireTerms(s) {
+  const date = s.clock.currentDate; if (s.campaign) return s;
+  let next = s;
+  for (const inst of localOf(s).institutions.filter(item => item.status === 'active' && item.until && advanceDays(item.until, 60) < date)) {
+    const type = Object.keys(INSTITUTION_OF).find(key => INSTITUTION_OF[key] === inst.kind);
+    if ((s.game?.elections ?? []).some(item => item.type === type && item.status !== 'held' && item.electionDate < advanceDays(inst.until, 400)) || !localOf(next).institutions.some(item => item.id === inst.id && item.status === 'active')) continue;
+    next = { ...next, dataset: inst.kind === 'europa' ? closeTermOffices(next.dataset, playerOf(next)?.id, 'europee', date) : closeLocalTermOffices(next.dataset, playerOf(next)?.id, type, inst.name, date) };
+    next = withLocalLevel(closeInstitution(next, inst.kind, date, 'concluso', { id: inst.id }));
+  }
+  return next;
 }
 // Every week: the councils of a saved game that had no seats with people get them, and the Chambers follow their groups.
 function tickRosters(s) {
-  let next = s;
+  let next = expireTerms(s);
   for (const inst of localOf(s).institutions.filter(item => item.status === 'active' && !item.roster)) next = seatInstitution(next, inst.id);
   return withChamberRosters(next, next);
 }
@@ -8528,6 +8545,8 @@ export const store = {
   createCareer(draft, realParties = [], realGroups = []) {
     // an alternative career starts from the office of its scenario (game-modes altStartOf): the choices of a classic start do not apply to it
     const alternative = draft.modeFamily === 'alternativa' && Boolean(draft.scenario);
+    // the two special modes ask for their right HERE, whatever screen the request comes from (data/mode-access.js); nothing has been touched yet
+    if (alternative) { const access = canStartMode(draft.scenario); if (!access.ok) throw Object.assign(new Error(access.message), { code: 'modalita-bloccata', product: access.product }); }
     if (alternative) draft = altStartOf(draft, { groups: realGroups });
     const startingOffice = draft.startingOffice ?? null;
     const directPresident = startingOffice === 'presidenteRepubblica';
