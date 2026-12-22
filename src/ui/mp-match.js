@@ -1,14 +1,14 @@
 // MULTIPLAYER — the pages of a match (Turno, Il tuo partito, Trattative, Classifica / Il tuo percorso, Cronaca), the room before it and the final screen. They are pages of the game: the header with the politician
 // and the main action, the resources of the week, the catalogue of the activities, the drawers, the section heroes and the cards are the markup of the career (game-mode.js, sections-kit.js), filled with what the
 // server says of this match. Nothing here computes a result: every figure comes from the Worker, and what the engine does not have is not shown.
-import { sectionHero, badge, card, empty, esc, euro, kpi, num } from './sections-kit.js?v=20261222-3';
-import { CATEGORY_VISUALS, glyph } from './visuals.js?v=20261222-3';
-import { localeOf } from '../core/i18n.js?v=20261222-3';
-import { avatarFullSvg } from './stage-art.js?v=20261222-3';
-import { avatarForGender } from '../core/avatar.js?v=20261222-3';
-import * as v2 from './multiplayer-v2.js?v=20261222-3';
-import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, histOf, pct, planCost, planOver, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261222-3';
-import { accountLine, arrow, faceOf, matchPages, monogram, partyEmblem } from './mp-shell.js?v=20261222-3';
+import { sectionHero, badge, card, empty, esc, euro, kpi, num } from './sections-kit.js?v=20261222-4';
+import { CATEGORY_VISUALS, glyph } from './visuals.js?v=20261222-4';
+import { localeOf } from '../core/i18n.js?v=20261222-4';
+import { avatarFullSvg } from './stage-art.js?v=20261222-4';
+import { avatarForGender } from '../core/avatar.js?v=20261222-4';
+import * as v2 from './multiplayer-v2.js?v=20261222-4';
+import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, histOf, pct, planCost, planOver, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261222-4';
+import { accountLine, arrow, faceOf, matchPages, monogram, partyEmblem } from './mp-shell.js?v=20261222-4';
 
 const CATEGORY = { territorio: 'Territorio', media: 'Media', partito: 'Partito', relazioni: 'Relazioni', risorse: 'Risorse', elezioni: 'Preparazione elettorale', parlamento: 'Istituzioni' };
 const ACTIVITY_ICON = { territorio: 'pin', media: 'mic', partito: 'flag', relazioni: 'link', risorse: 'money', elezioni: 'ballot', parlamento: 'dome' };

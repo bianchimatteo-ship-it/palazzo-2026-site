@@ -1,9 +1,9 @@
 // «Profilo»: who the player is for the others — the public name, the portrait, the title, what is worn, the numbers and the achievements shown — apart from the leader of any career. Drawn from GET /api/account/profile.
-import { ACHIEVEMENT_BY_ID, TIERS } from '../data/achievements.js?v=20261222-3';
-import { BIO_MAX, FREE_ITEMS, ITEM_BY_ID, NAME_MAX, NAME_MIN, PRIVACY, SEASON_ITEMS, SHOWCASE_MAX, SLOTS } from '../data/cosmetics.js?v=20261222-3';
-import { medal } from './profile-art.js?v=20261222-3';
-import { badgeSvg, cardSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261222-3';
-import { dateText, esc, glyph, notice, number } from './hub-kit.js?v=20261222-3';
+import { ACHIEVEMENT_BY_ID, TIERS } from '../data/achievements.js?v=20261222-4';
+import { BIO_MAX, FREE_ITEMS, ITEM_BY_ID, NAME_MAX, NAME_MIN, PRIVACY, SEASON_ITEMS, SHOWCASE_MAX, SLOTS } from '../data/cosmetics.js?v=20261222-4';
+import { medal } from './profile-art.js?v=20261222-4';
+import { badgeSvg, cardSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261222-4';
+import { dateText, esc, glyph, notice, number } from './hub-kit.js?v=20261222-4';
 
 export const titleOf = equipped => itemInfo(equipped?.titolo)?.name || 'Cittadinanza attiva';
 const stat = (label, value) => `<li><b>${esc(value)}</b><small>${esc(label)}</small></li>`;
