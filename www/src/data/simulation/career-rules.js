@@ -1,6 +1,6 @@
 // Weekly career gameplay. Every value, character and event below is simulation
 // content: no real person, party position or result is asserted here.
-import { ACTIVITY_DEPTH, ACTIVITY_LIMITS } from './activity-depth.js?v=20261222-1';
+import { ACTIVITY_DEPTH, ACTIVITY_LIMITS } from './activity-depth.js?v=20261222-2';
 export const WEEKLY_ACTION_POINTS = 6;
 export const BASE_WEEKLY_INCOME = 250;
 
@@ -206,6 +206,8 @@ const LEVEL_OF_CAP = Object.freeze({ municipal: 'comunale', council: null, mayor
 // Activities of the free democratic competition that make no sense where there is no competition: not in the catalogue of the alternative regimes that abolished it (the form of State of the career).
 const NO_COMPETITION = ['monarchia-assoluta', 'dittatura', 'regime-autoritario', 'giunta-militare'];
 const NOT_IN_FORMS = Object.freeze({
+  // no Chambers and no candidacies: nobody to meet there, no team to build for a vote
+  'incontro-parlamentare': NO_COMPETITION, preparazione: NO_COMPETITION, squadra: NO_COMPETITION,
   'campagna-partito': NO_COMPETITION, 'selezione-candidati': NO_COMPETITION, tesseramento: ['monarchia-assoluta', 'dittatura'], corrente: ['monarchia-assoluta', 'dittatura'], leadership: ['monarchia-assoluta', 'dittatura'],
   'mediazione-correnti': ['monarchia-assoluta', 'dittatura'], 'question-time': ['monarchia-assoluta', 'dittatura'], interrogazione: ['monarchia-assoluta', 'dittatura'], 'vertice-maggioranza': ['monarchia-assoluta', 'dittatura'],
   'conferenza-stampa-governo': ['dittatura'], 'tavolo-parti-sociali': ['dittatura', 'monarchia-assoluta'],
@@ -258,8 +260,13 @@ export const costClassOf = cost => {
 // the officers against himself, an opponent does not hold the rallies of the regime.
 const NOT_FOR_ROLES = Object.freeze({
   'udienza-sovrano': ['sovrano'], 'cerimonia-di-corte': ['oppositore'], 'consiglio-della-corona': ['oppositore', 'dirigente'],
-  'comizio-di-regime': ['oppositore'], 'rapporto-apparato': ['oppositore'], 'contatto-ufficiali': ['capo-stato'], 'tavolo-opposizione-tollerata': ['oppositore']
+  'comizio-di-regime': ['oppositore', 'privato'], 'rapporto-apparato': ['oppositore'], 'contatto-ufficiali': ['capo-stato'], 'tavolo-opposizione-tollerata': ['oppositore'],
+  // who wears the Crown or a uniform does not stand for a vote and holds no rallies
+  preparazione: ['sovrano', 'erede', 'ufficiale'], squadra: ['sovrano', 'erede', 'ufficiale'], 'comizio-piazza': ['sovrano', 'erede', 'ufficiale'], talk: ['sovrano']
 });
+// The free press does not host a clandestine opponent: where the regime is closed those activities are not theirs (the appeals, the network and the social channels are).
+export const CLANDESTINE_FORMS = Object.freeze(['dittatura', 'giunta-militare']);
+export const NOT_CLANDESTINE = Object.freeze(['intervista', 'talk', 'conferenza', 'comizio-piazza']);
 export const WEEKLY_ACTIVITIES = Object.freeze(BASE_ACTIVITIES.map(activity => {
   const caps = ACTIVITY_CAPS[activity.id] ?? [];
   const levels = [...new Set(caps.map(cap => LEVEL_OF_CAP[cap]).filter(Boolean))];

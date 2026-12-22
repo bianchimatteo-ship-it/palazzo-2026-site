@@ -4,7 +4,7 @@
 // can act on them only with the powers his ROLE gives (a sovereign promotes and dismisses, an heir recruits in secret, a court councillor mediates, an opponent only listens and recruits).
 // Everything is simulated and deterministic for a career (seeded names): the same career has the same court. Pure functions on plain data (`regime.orgs`, additive: a save made before it gets its
 // organisations at the first week; a classic career has no regime and so none of this). No multiplayer.
-import { identityOf } from './identity.js?v=20261222-1';
+import { identityOf } from './identity.js?v=20261222-2';
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
@@ -88,7 +88,14 @@ export function ensureOrgs(regime, { seed = 'regime', week = 0, date = null } = 
   const key = spec => `${form}:${spec.id}`;
   const list = current.list.map(org => specs.some(spec => spec.id === org.id && org.form === form) || org.status === 'sciolta' ? org : { ...org, status: 'sciolta', closedDate: date, closedForm: org.form ?? null });
   let changed = list.some((org, index) => org !== current.list[index]);
-  for (const spec of specs) if (!list.some(org => org.id === spec.id && org.form === form && org.status === 'attiva')) { list.push({ ...makeOrg(`${current.seed ?? seed}|${key(spec)}`, spec, week, date), form }); changed = true; }
+  // An organisation that goes on under a new form (the dynasty, a command) stays one record: the new form gives it its name and weight, the people who are still there keep their place and memory.
+  for (const spec of specs) {
+    if (list.some(org => org.id === spec.id && org.form === form && org.status === 'attiva')) continue;
+    const old = list.findIndex(org => org.id === spec.id), before = old >= 0 ? list[old] : null;
+    const made = { ...makeOrg(`${current.seed ?? seed}|${key(spec)}`, spec, week, date), form };
+    if (before) { list.splice(old, 1); if (before.members.some(item => item.status === 'attivo')) made.members = before.members; }
+    list.push(made); changed = true;
+  }
   return changed || !regime.orgs ? { ...regime, orgs: { ...current, list: list.slice(-24), week: current.week ?? week } } : regime;
 }
 const remember = (member, week, date, text, tone) => ({ ...member, memory: [{ week, date, text, tone }, ...(member.memory ?? [])].slice(0, 8) });

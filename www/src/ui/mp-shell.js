@@ -1,16 +1,17 @@
 // MULTIPLAYER — the frame of the mode: it is the frame of the career (sidebar, bar of the phone, «Altro» sheet, band, top bar, row of the pages, container of the page), with the same classes and therefore the same
 // look, sizes, breakpoints and motion. What changes is only what the places contain: the destinations of the mode, and in a match its pages, the week of the match, its deadline and the link with the server.
 // Every region is redrawn on its own and only when its text changes: a poll that moves one figure does not touch the sidebar, the scroll or what the player is writing.
-import { esc } from './sections-kit.js?v=20261222-1';
-import { glyph, emblem } from './visuals.js?v=20261222-1';
-import { identityMark, identityVars, partyIdentity, topbarParty } from './party-identity.js?v=20261222-1';
-import { partyLogoDataUrl } from './party-logo.js?v=20261222-1';
-import { avatarSvg } from './avatar-svg.js?v=20261222-1';
-import { avatarForGender } from '../core/avatar.js?v=20261222-1';
-import { realLogoOf } from './mp-parties.js?v=20261222-1';
-import { mpLink } from '../core/mp-client.js?v=20261222-1';
-import { modeLine } from './multiplayer-v2.js?v=20261222-1';
-import { S, WEEK_DAYS, planCost, planOver, planState, timer } from './mp-state.js?v=20261222-1';
+import { esc } from './sections-kit.js?v=20261222-2';
+import { glyph, emblem } from './visuals.js?v=20261222-2';
+import { identityMark, identityVars, partyIdentity, topbarParty } from './party-identity.js?v=20261222-2';
+import { partyLogoDataUrl } from './party-logo.js?v=20261222-2';
+import { avatarSvg } from './avatar-svg.js?v=20261222-2';
+import { avatarForGender } from '../core/avatar.js?v=20261222-2';
+import { realLogoOf } from './mp-parties.js?v=20261222-2';
+import { mpLink } from '../core/mp-client.js?v=20261222-2';
+import { modeLine } from './multiplayer-v2.js?v=20261222-2';
+import { S, WEEK_DAYS, planCost, planOver, planState, timer } from './mp-state.js?v=20261222-2';
+import { itemInfo, portrait } from './profile-items.js?v=20261222-2';
 
 const line = d => (size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const home = line('<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/>');
@@ -29,6 +30,16 @@ const initials = text => String(text ?? '?').split(/\s+/).map(x => x[0]).join(''
 const hue = name => [...String(name)].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) % 360, 7);
 // a person the server gives no avatar for (a friend, the computer) is a monogram, never an invented face
 export const monogram = (name, size = 48) => `<span class="mp-mono" style="--h:${hue(name)};--s:${size}px" aria-hidden="true">${esc(initials(name))}</span>`;
+// a PLAYER: the portrait of the public profile when its owner shows it (POST /api/mp/cards, asked once for all the names of a page: multiplayer-page.js), else the monogram; a press opens the profile. `still`: inside another control.
+export const wantedCards = new Set();
+export function playerFace(name, size = 48, { still = false } = {}) {
+  const card = S.cards[name]; if (name && card === undefined) wantedCards.add(name);
+  const picture = card?.open ? portrait(card.avatar, card.frame, { size: Math.round(size * 1.18), preview: true }) : monogram(name, size);
+  return still || !name ? picture : `<button type="button" class="mp-who" data-mp-who="${esc(name)}" aria-label="Apri il profilo di ${esc(name)}">${picture}</button>`;
+}
+// the line under a name: the title and the level of the season
+export const playerNote = name => { const card = S.cards[name]; return card?.open ? `<small class="mp-who-note">${esc([itemInfo(card.title)?.name, card.level != null ? `livello ${card.level}` : ''].filter(Boolean).join(' · '))}</small>` : ''; };
+export const accountLine = p => (S.match?.mode === 'human' && p?.name ? `<span class="mp-person mp-account">${playerFace(p.name, 36)}<span><strong>${esc(p.name)}</strong>${playerNote(p.name)}</span></span>` : '');
 export const faceOf = (p, size = 64) => p?.avatar ? `<div class="hero-avatar has-avatar mp-face-pic" style="--s:${size}px">${avatarSvg(avatarForGender(p.avatar, p.gender), { size, label: '' })}</div>` : monogram(p?.leader ?? p?.name ?? '?', size);
 
 // ---------- the destinations ----------
@@ -46,7 +57,7 @@ export const playing = () => { const m = S.match; return S.view === 'match' && m
 function sidebar(ctx) {
   const m = playing(), at = OWNER[S.view] ?? S.view, news = inbox(), me = S.view === 'match' && S.match ? S.match.players.find(p => p.seat === S.match.me) : null;
   const chip = me ? `<div class="party-identity mp-side-chip" data-kind="partito">${identityMark(identityOf(me))}<span><strong>${esc(me.abbr || me.party)}</strong><small>${esc(me.leader ?? me.name ?? '')}</small></span></div>`
-    : ctx.user ? `<div class="party-identity mp-side-chip" data-kind="indipendente">${monogram(ctx.user, 34)}<span><strong>${esc(ctx.user)}</strong><small>Il tuo account</small></span></div>` : '';
+    : ctx.user ? `<div class="party-identity mp-side-chip" data-kind="indipendente">${playerFace(ctx.user, 34)}<span><strong>${esc(ctx.user)}</strong><small>Il tuo profilo</small></span></div>` : '';
   const match = S.view === 'match' && S.match ? `<div class="nav-section is-open"><button type="button" class="nav-item active" data-mp-tab="turno" aria-current="page"${m ? ' aria-expanded="true"' : ''}>${glyph('target', 19)}<span>La partita</span>${m ? `<i class="nav-caret" aria-hidden="true">${glyph('steady', 14)}</i>` : ''}</button>${m ? `<div class="nav-sub" role="group" aria-label="La partita">${matchPages(m).map(([id, label, , , n]) => `<button type="button" class="nav-sub-item ${S.tab === id ? 'active' : ''}" data-mp-tab="${id}">${esc(label)}${dot(n)}</button>`).join('')}</div>` : ''}</div>` : '';
   const items = PLACES.filter(([id]) => id !== 'settings').map(([id, label, icon]) => `<div class="nav-section"><button type="button" class="nav-item ${at === id ? 'active' : ''}" data-mp-view="${id}" title="${label}" aria-label="${label}" aria-current="${at === id ? 'page' : 'false'}">${glyph(icon, 19)}<span>${label}</span>${at === id ? '' : dot(news[id])}</button></div>`).join('');
   return `<button type="button" class="brand" data-mp-view="home" aria-label="Multiplayer, pagina iniziale"><img class="brand-logo side-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="112px" width="112" height="112" alt="" decoding="async" /></button><div class="brand-subtitle">Due partiti,<br/>un solo traguardo</div>${chip}
@@ -76,7 +87,7 @@ export function band() {
   const m = S.view === 'match' ? S.match : null;
   if (!m) { const online = S.hub?.online ?? 0; return [`Multiplayer`, online > 1 ? `<span>${online} giocatori online ora</span>` : S.hub?.searching ? `<span>${S.hub.searching} in cerca di una partita</span>` : `<span>${linkNow()[0]}</span>`]; }
   const left = esc(m.config.game ? modeLine(m.config, S.rules) : S.rules.scenarios.find(x => x.id === m.config.scenario)?.label ?? 'Multiplayer');
-  return [left, over(m) ? '<span>Partita conclusa</span>' : m.deadline ? `<span>${m.config.format === 'live' ? 'Tempo del turno' : 'Scadenza'}</span> <b>${timer(m.deadline)}</b>` : `<span>${linkNow()[0]}</span>`];
+  return [left, over(m) ? '<span>Partita conclusa</span>' : m.deadline ? `<span>${m.config.format === 'live' ? 'Tempo del turno' : m.race?.clock === 'turn' ? m.race.mine?.status === 'running' ? 'Tempo per la settimana' : 'Turno dell’avversario' : 'Scadenza'}</span> <b>${timer(m.deadline)}</b>` : `<span>${linkNow()[0]}</span>`];
 }
 function topbar(ctx) {
   const brand = '<img class="topbar-brand" src="icons/logo-politicando-240.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="96px" width="96" height="96" alt="POLITICANDO 2026" decoding="async" />';
@@ -112,13 +123,16 @@ function back(root, where) {
 }
 // what the player has typed in the small forms (a code, a name to search) is not in the state: it survives the redraw of the same page
 const typed = root => [...root.querySelectorAll('form :is(input,textarea,select)[name]')].filter(el => el.type !== 'checkbox' && el.type !== 'radio' && el.value !== (el.tagName === 'SELECT' ? el.querySelector('option[selected]')?.value ?? el.options[0]?.value : el.defaultValue)).map(el => [el.closest('form').getAttributeNames().find(x => x.startsWith('data-mp-')), el.name, el.value]);
+const showActive = region => { for (const strip of region.querySelectorAll('.section-subnav')) { const on = strip.querySelector('.active,[aria-current="page"]'); if (!on || strip.scrollWidth <= strip.clientWidth) continue; const at = on.getBoundingClientRect(), box = strip.getBoundingClientRect(); if (at.left < box.left || at.right > box.right) strip.scrollLeft += at.left - box.left - (box.width - at.width) / 2; } };
+// the same when the phone is turned or the window changes width
+if (typeof window !== 'undefined') window.addEventListener('resize', () => { const host = document.querySelector('politicando-multiplayer'); if (host) requestAnimationFrame(() => showActive(host)); });
 const put = (region, html, attrs = '') => {
   if (region.__html === html) return false;
   const where = mark(region), scrolls = [...region.querySelectorAll(SCROLLERS)].map(el => [el.scrollTop, el.scrollLeft]), kept = region.__page === attrs ? typed(region) : [];
   region.innerHTML = html; region.__html = html; region.__page = attrs;
   region.querySelectorAll(SCROLLERS).forEach((el, i) => { const [y, x] = scrolls[i] ?? []; if (y) el.scrollTop = y; if (x) el.scrollLeft = x; });
   // on a phone the tabs scroll sideways: the one that is open is always in sight
-  for (const strip of region.querySelectorAll('.section-subnav')) { const on = strip.querySelector('.active,[aria-current="page"]'); if (!on || strip.scrollWidth <= strip.clientWidth) continue; const left = on.offsetLeft - strip.offsetLeft; if (left < strip.scrollLeft || left + on.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = left - (strip.clientWidth - on.offsetWidth) / 2; }
+  showActive(region);
   for (const [form, name, value] of kept) { const el = region.querySelector(`form[${form}] [name="${name}"]`); if (el) el.value = value; }
   back(region, where); return true;
 };

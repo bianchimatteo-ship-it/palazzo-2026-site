@@ -1,6 +1,6 @@
 // The avatar of the player, drawn as one local SVG from the chosen traits: no library, no request, no remote image. The same renderer draws it in the wizard (live preview), in the profile, in the
 // headquarters and in the Parliament, so that the player is the same face everywhere. The input is always cleaned first (an unknown value falls back to the default).
-import { accessoryShows, AVATAR_FIELDS, AVATAR_OPTIONS, PREMIUM_OPTIONS, SHAPE_FIELDS, avatarOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261222-1';
+import { accessoryShows, isPassItem, PREMIUM_FIELDS, AVATAR_FIELDS, AVATAR_OPTIONS, PREMIUM_OPTIONS, SHAPE_FIELDS, avatarOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261222-2';
 
 const colorOf = (field, id) => AVATAR_OPTIONS[field].find(item => item.id === id)?.color ?? '#888888';
 // A colour made lighter (amount > 0) or darker (amount < 0).
@@ -9,6 +9,13 @@ export function shade(hex, amount) {
   const mix = channel => Math.max(0, Math.min(255, Math.round(amount < 0 ? channel * (1 + amount) : channel + (255 - channel) * amount)));
   return `#${[n >> 16, (n >> 8) & 255, n & 255].map(mix).map(value => value.toString(16).padStart(2, '0')).join('')}`;
 }
+// The clothes of the Pass are drawn by a module of their own, asked for the first time somebody wears one (ui/season-art.js); until it is here the plain garment is drawn, then the page is told to draw again.
+let seasonArt = null, asked = null;
+export const useSeasonArt = art => { seasonArt = art; };
+export const loadSeasonArt = () => (asked ??= import('./season-art.js?v=20261222-2').then(() => { globalThis.dispatchEvent?.(new Event('politicando:season-art')); return true; }).catch(() => { asked = null; return false; }));
+const season = (field, id) => { if (!id || !isPassItem(field, id)) return null; if (!seasonArt) loadSeasonArt(); return seasonArt; };
+export const seasonSleeve = (outfit, x, color) => season('outfit', outfit)?.sleeve(outfit, x, color) ?? '';
+export const wearsSeason = avatar => PREMIUM_FIELDS.some(field => isPassItem(field, avatar?.[field]));
 const esc = (value = '') => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // The head: a squarer jaw or a softer chin (viewBox 120 × 120, face centred on x = 60).
@@ -52,25 +59,26 @@ const HAIR_FRONT = {
 };
 
 // ---------- purchasable cosmetics (core/avatar.js PREMIUM_OPTIONS): drawn over / instead of the standard jacket, in the same 120x120 drawing ----------
-const BODY_PATH = `M12 124C12 104 28 95 49 91L60 104L71 91C92 95 108 104 108 124Z`;   // (the check of the drawings reads single-quoted paths: this one is the same body as BODY below)
-const SHIRT = '<path d="M50 90.4L60 104L70 90.4L66 88.6L60 95L54 88.6Z" fill="#f4efe4"/>';
-const SHIRT_V = '<path d="M50 90.4L60 118.6L70 90.4L66 88.6L60 95L54 88.6Z" fill="#f4efe4"/>';   // under the lapels, down to where they close
-const GOLD = '#d9b45f';
-const lapels = (c, trim = null) => `<path d="M49 91L60 119L43 124L35 101Z" fill="${shade(c, -0.28)}"/><path d="M71 91L60 119L77 124L85 101Z" fill="${shade(c, -0.28)}"/>${trim ? `<path d="M49 91L35 101M71 91L85 101" stroke="${trim}" stroke-width="1.2" fill="none"/>` : ''}`;
-const buttons = (cx, ys, fill = GOLD) => ys.map(y => cx.map(x => `<circle cx="${x}" cy="${y}" r="1.9" fill="${fill}" stroke="${shade(fill, -0.35)}" stroke-width=".35"/>`).join('')).join('');
-const tie = fill => `<path d="M60 95L63 98L60 114L57 98Z" fill="${fill}"/><path d="M57.8 95.2L62.2 95.2L63 98L57 98Z" fill="${shade(fill, -0.25)}"/>`;
+export const BODY_PATH = `M12 124C12 104 28 95 49 91L60 104L71 91C92 95 108 104 108 124Z`;   // (the check of the drawings reads single-quoted paths: this one is the same body as BODY below)
+export const SHIRT = '<path d="M50 90.4L60 104L70 90.4L66 88.6L60 95L54 88.6Z" fill="#f4efe4"/>';
+export const SHIRT_V = '<path d="M50 90.4L60 118.6L70 90.4L66 88.6L60 95L54 88.6Z" fill="#f4efe4"/>';   // under the lapels, down to where they close
+export const GOLD = '#d9b45f';
+export const lapels = (c, trim = null) => `<path d="M49 91L60 119L43 124L35 101Z" fill="${shade(c, -0.28)}"/><path d="M71 91L60 119L77 124L85 101Z" fill="${shade(c, -0.28)}"/>${trim ? `<path d="M49 91L35 101M71 91L85 101" stroke="${trim}" stroke-width="1.2" fill="none"/>` : ''}`;
+export const buttons = (cx, ys, fill = GOLD) => ys.map(y => cx.map(x => `<circle cx="${x}" cy="${y}" r="1.9" fill="${fill}" stroke="${shade(fill, -0.35)}" stroke-width=".35"/>`).join('')).join('');
+export const tie = fill => `<path d="M60 95L63 98L60 114L57 98Z" fill="${fill}"/><path d="M57.8 95.2L62.2 95.2L63 98L57 98Z" fill="${shade(fill, -0.25)}"/>`;
 // The tricolour sash: one continuous band from the left shoulder to the right hip (green, white, red across its width), drawn in the bust (120 box) and continued in the torso of the full figure
 // (stage coordinates) with the same slope, so that the two halves meet at the waist of the bust.
-const sashBands = (x0, y0, w, slope, length) => [['#2f9462', 0], ['#f3efe4', 1], ['#cf4a3a', 2]].map(([fill, k]) => { const a = x0 + k * w, b = a + w, y1 = y0 + length; return `<path d="M${a} ${y0}L${b} ${y0}L${b + slope * length} ${y1}L${a + slope * length} ${y1}Z" fill="${fill}"/>`; }).join('') + `<path d="M${x0} ${y0}L${x0 + slope * length} ${y0 + length}M${x0 + 3 * w} ${y0}L${x0 + 3 * w + slope * length} ${y0 + length}" stroke="#000" stroke-width=".5" opacity=".25"/>`;
+export const sashBands = (x0, y0, w, slope, length) => [['#2f9462', 0], ['#f3efe4', 1], ['#cf4a3a', 2]].map(([fill, k]) => { const a = x0 + k * w, b = a + w, y1 = y0 + length; return `<path d="M${a} ${y0}L${b} ${y0}L${b + slope * length} ${y1}L${a + slope * length} ${y1}Z" fill="${fill}"/>`; }).join('') + `<path d="M${x0} ${y0}L${x0 + slope * length} ${y0 + length}M${x0 + 3 * w} ${y0}L${x0 + 3 * w + slope * length} ${y0 + length}" stroke="#000" stroke-width=".5" opacity=".25"/>`;
 // What stands on the chest: the pins on the left lapel, the medal and the pocket square on the right, the ties in the middle. An outfit that already has something there (the sash, the ribbons of a uniform, a brooch) gives way:
 // a pin moves to the free lapel, an ornament of the outfit is not drawn under an accessory, a tie takes the place of the tie of the outfit.
-const isTie = id => /^cravatta-/.test(id ?? ''), onRight = id => /^(medaglia|pochette)/.test(id ?? ''), onLeft = id => Boolean(id) && !isTie(id) && !onRight(id);
+const isTie = id => /^cravatta-/.test(id ?? ''), onRight = id => /^(medaglia|pochette)/.test(id ?? ''), onLeft = id => Boolean(id) && !isTie(id) && !onRight(id) && !/^(collare|fascia)-/.test(id);
 const BLUE_SASH = (x0, y0, length) => `<path d="M${x0} ${y0}H${x0 + 13}L${x0 + 13 + 0.71 * length} ${y0 + length}H${x0 + 0.71 * length}Z" fill="#2b4f9a"/><path d="M${x0 + 2} ${y0}L${x0 + 2 + 0.71 * length} ${y0 + length}M${x0 + 11} ${y0}L${x0 + 11 + 0.71 * length} ${y0 + length}" stroke="#f4efe4" stroke-width=".8" opacity=".85"/>`;
 const ermine = points => points.map(([x, y]) => `<path d="M${x} ${y - 1.6}L${x + 1} ${y + 1.6}L${x - 1} ${y + 1.6}Z" fill="#17181c"/>`).join('');
 function outfitLayer(kind, uid, worn = null) {
   const ownTie = fill => isTie(worn) ? '' : tie(fill);
   const c = PREMIUM_OPTIONS.outfit.find(item => item.id === kind)?.color ?? '#1b2a4a';
   const base = `<path d="${BODY_PATH}" fill="${c}"/>`;
+  if (isPassItem('outfit', kind)) return season('outfit', kind)?.outfit(kind, c, uid, { tieless: isTie(worn), left: onLeft(worn), right: onRight(worn) }) ?? `${base}${SHIRT_V}${ownTie('#1f3b2e')}${lapels(c, GOLD)}`;
   if (kind === 'doppiopetto') return `${base}${SHIRT_V}${ownTie('#7a1f2b')}${lapels(c, '#A5A095')}${buttons([51, 69], [113])}<path d="M74 113V124" stroke="${shade(c, 0.2)}" stroke-width=".9" opacity=".7"/>`;
   if (kind === 'gessato') {
     const stripes = Array.from({ length: 13 }, (_, i) => `<path d="M${12 + i * 8} 90L${12 + i * 8} 124" stroke="#c9d0dd" stroke-width=".7" opacity=".42"/>`).join('');
@@ -90,7 +98,8 @@ function outfitLayer(kind, uid, worn = null) {
   if (kind === 'abito-di-corte') return `<clipPath id="${uid}-bd"><path d="${BODY_PATH}"/></clipPath>${base}<path d="M49 91Q60 102 71 91" stroke="#cdbf9f" stroke-width="1.4" fill="none"/><g clip-path="url(#${uid}-bd)">${BLUE_SASH(34, 90, 36)}</g><circle cx="60" cy="97.4" r="1.6" fill="#f4efe4" stroke="#cdbf9f" stroke-width=".5"/>${onLeft(worn) || onRight(worn) ? '' : `<circle cx="78" cy="107" r="3.2" fill="${GOLD}"/><circle cx="78" cy="107" r="1.4" fill="#c23b32"/>`}`;
   return '';
 }
-function accessoryLayer(kind) {
+function accessoryLayer(kind, uid = 'a') {
+  if (isPassItem('accessory', kind)) return season('accessory', kind)?.accessory(kind, uid) ?? '';
   if (kind === 'spilla-semplice') return '<circle cx="45" cy="106" r="2.2" fill="#c4a66a" stroke="#8e7440" stroke-width=".5"/>';
   if (kind === 'cravatta-grigia') return '<g><path d="M60 95L63 98L60 114L57 98Z" fill="#8D887A"/><path d="M60 98V112" stroke="#B2AEA4" stroke-width=".7"/><path d="M57.8 95.2L62.2 95.2L63 98L57 98Z" fill="#6A655A"/></g>';
   if (kind === 'spilla-tricolore') return '<g><circle cx="45" cy="106" r="3" fill="#f3efe4" stroke="#d9b45f" stroke-width=".8"/><path d="M43 103.4V108.6" stroke="#2f9462" stroke-width="1.7"/><path d="M47 103.4V108.6" stroke="#cf4a3a" stroke-width="1.7"/></g>';
@@ -112,7 +121,7 @@ const bodyFor = (a, jacket, uid, preview = false) => {
   const worn = a.accessory && (preview || premiumItemAllowed('accessory', a.accessory)) ? a.accessory : null;
   const neck = kind === 'abito-di-corte' ? `<path d="M49 90.6L60 104.4L71 90.6Z" fill="${shade(colorOf('skin', a.skin), -0.16)}"/>` : '';   // (an open neckline: skin, not the background)
   const outfit = kind ? outfitLayer(kind, uid, worn) + neck : '';
-  let accessory = worn && accessoryShows(kind, worn) ? accessoryLayer(worn) : '';
+  let accessory = worn && accessoryShows(kind, worn) ? accessoryLayer(worn, uid) : '';
   if (accessory && kind === 'giacca-presidenziale' && isTie(worn)) accessory = '';   // (drawn inside the closed collar)
   else if (accessory && isTie(worn) && kind && kind !== 'cerimonia') accessory = `<clipPath id="${uid}-tv"><path d="M50 90L60 118.6L70 90Z"/></clipPath><g clip-path="url(#${uid}-tv)">${accessory}</g>`;
   else if (accessory && onLeft(worn) && ['fascia', 'abito-di-corte'].includes(kind)) accessory = `<g transform="translate(31 0)">${accessory}</g>`;
@@ -258,14 +267,14 @@ export function legSvg(a, side, fallback, { preview = false } = {}) {
   const shoe = shoeSvg(a, x + 13, side, { preview });
   if (!id) return `<g class="st-leg st-leg-${side}">${shoe}<rect x="${x}" y="-108" width="26" height="103" rx="9" fill="${fallback}"/></g>`;
   const base = optionOf('trousers', id)?.color ?? fallback;
-  const { inset = 1.6, cuff = 0 } = CUT[id] ?? {};
+  const { inset = 1.6, cuff = 0 } = CUT[id] ?? {}, own = season('trousers', id);
   const bot = -11 - cuff, ink = shade(base, -.38), lit = shade(base, .24);
   const dir = side === 'l' ? -1 : 1;
   const hem = `M${x + inset} ${bot}H${x + 26 - inset}`;
   const body = `<path d="M${x} -108H${x + 26}L${x + 26 - inset} ${bot}H${x + inset}Z" fill="${base}"/>`;
   const clip = `<clipPath id="lg${side}${id}"><path d="M${x} -108H${x + 26}L${x + 26 - inset} ${bot}H${x + inset}Z"/></clipPath>`;
   const line = (px, extra = '') => `<path d="M${x + px} -106V${bot}" stroke="${lit}" stroke-width=".9" opacity=".5"${extra}/>`;
-  let pattern = '';
+  let pattern = own?.trousers(id, x, side, base) ?? '';
   if (id === 'gessato') pattern = [3.5, 8, 12.5, 17, 21.5].map(px => line(px)).join('');
   else if (id === 'galles') pattern = [4, 9, 14, 19, 23].map(px => `<path d="M${x + px} -106V${bot}" stroke="${shade(base, -.3)}" stroke-width="1.1" opacity=".5"/>`).join('') + [-96, -80, -64, -48, -32, -18].map(py => `<path d="M${x} ${py}H${x + 26}" stroke="${shade(base, -.3)}" stroke-width="1.1" opacity=".5"/>`).join('') + [8.5, 17.5].map(px => `<path d="M${x + px} -106V${bot}" stroke="#b25a52" stroke-width=".7" opacity=".55"/>`).join('') + [-88, -56].map(py => `<path d="M${x} ${py}H${x + 26}" stroke="#b25a52" stroke-width=".7" opacity=".55"/>`).join('');
   else if (id === 'cerimonia') pattern = [0, 1, 2, 3, 4].map(k => `<rect x="${x + 1 + k * 5.2}" y="-108" width="2.6" height="100" fill="${shade(base, -.4)}" opacity=".6"/>`).join('');
@@ -297,7 +306,7 @@ function shoeSvg(a, cx, side, { preview = false } = {}) {
   const laces = (open = false) => [-1, 1.2, 3.4].map((py, k) => `<path d="M${-3.8 - (open ? k * .6 : 0)} ${py}H${3.8 + (open ? k * .6 : 0)}" stroke="${id === 'bicolore' ? '#efe6d2' : lit}" stroke-width="1" stroke-linecap="round"/>`).join('') + `<path d="M-.6 -2.2L0 4.2L.6 -2.2" stroke="${ink}" stroke-width=".7" fill="none" opacity=".6"/>`;
   const cap = seam('M-9.4 5.4Q0 .8 9.4 5.4');
   const shine = (o = .5) => `<ellipse cx="${-3.4 * dir * -1 * -1}" cy="7.4" rx="4.8" ry="1.5" fill="#fff" opacity="${o}" transform="rotate(${-8 * dir} 0 7.4)"/>`;
-  let detail = '';
+  let detail = season('shoes', id)?.shoes(id, seam, laces) ?? '';
   if (id === 'classiche-nere' || id === 'marroni') detail = cap + laces() + shine(.3) + seam('M-11 9.4Q0 12.4 11 9.4', lit, .6, .5);
   else if (id === 'mocassini') detail = seam('M-8.6 4.2Q0 -1 8.6 4.2', lit, .9) + `<path d="M-7 .6Q0 4.2 7 .6" stroke="${lit}" stroke-width=".8" fill="none" opacity=".7"/><rect x="-2.9" y="1" width="5.8" height="2.2" rx="1" fill="#c9a24a" stroke="#8e6f26" stroke-width=".4"/><circle cx="-1.2" cy="2.1" r=".5" fill="#8e6f26"/><circle cx="1.2" cy="2.1" r=".5" fill="#8e6f26"/>` + shine(.32);
   else if (id === 'oxford-lucide') detail = cap + `<path d="M-4.4 -1.4L-1 3.8M4.4 -1.4L1 3.8" stroke="${lit}" stroke-width=".8" opacity=".7"/>` + [-.4, 1.6, 3.6].map(py => `<path d="M-3.4 ${py}H3.4" stroke="#cfd3dc" stroke-width=".9" stroke-linecap="round" opacity=".75"/>`).join('') + shine(.7) + `<path d="M-8.8 .8Q-6 -.6 -3 -.6" stroke="#fff" stroke-width="1.3" fill="none" opacity=".6" stroke-linecap="round"/>`;
@@ -315,6 +324,7 @@ export function wristSvg(a, x, { preview = false } = {}) {
   const c = x + 10, y = -108.5, w = 19;
   const dial = (face, ink, rim, lit) => `<circle cx="${c}" cy="${y}" r="6.6" fill="${rim}"/><circle cx="${c}" cy="${y}" r="5.4" fill="${face}"/>${[0, 90, 180, 270].map(d => { const r = d * Math.PI / 180; return `<path d="M${(c + 4.2 * Math.sin(r)).toFixed(2)} ${(y - 4.2 * Math.cos(r)).toFixed(2)}L${(c + 5 * Math.sin(r)).toFixed(2)} ${(y - 5 * Math.cos(r)).toFixed(2)}" stroke="${ink}" stroke-width=".7"/>`; }).join('')}<path d="M${c} ${y}V${y - 3.4}M${c} ${y}L${c + 2.4} ${y + 1.4}" stroke="${ink}" stroke-width=".9" stroke-linecap="round"/><circle cx="${c}" cy="${y}" r=".7" fill="${ink}"/><path d="M${c - 4} ${y - 2.4}A4.6 4.6 0 0 1 ${c - 1} ${y - 4.6}" stroke="${lit}" stroke-width=".8" fill="none" opacity=".7" stroke-linecap="round"/><rect x="${c + 6.4}" y="${y - 1.2}" width="1.6" height="2.4" rx=".6" fill="${rim}"/>`;
   const strap = (fill, edge, stitch) => `<rect x="${x + 1}" y="${y - 4.2}" width="${w - 1}" height="8.4" rx="1.6" fill="${fill}" stroke="${edge}" stroke-width=".6"/>${stitch ? `<path d="M${x + 2.4} ${y - 3}H${x + w - 1.4}M${x + 2.4} ${y + 3}H${x + w - 1.4}" stroke="${stitch}" stroke-width=".5" stroke-dasharray="1.5 1.1"/>` : ''}`;
+  if (isPassItem('wrist', id)) return season('wrist', id)?.wrist(id, x, y, dial, strap) ?? '';
   if (id === 'orologio-classico') return strap('#2D2B26', '#0f1014', '#7C776A') + dial('#f4f1ea', '#1c1d22', '#bfc4cf', '#fff');
   if (id === 'orologio-oro') return strap('#d9bb6a', '#8e7440', null) + [-5, -2.5, 0, 2.5, 5].map(k => `<path d="M${x + 1.2} ${y + k}H${x + w - .4}" stroke="#8e7440" stroke-width=".35" opacity=".6"/>`).join('') + `<path d="M${x + 1.6} ${y - 3.8}H${x + w - 1}" stroke="#f6e3a4" stroke-width=".6" opacity=".7"/>` + dial('#fbf3d8', '#6b5320', '#caa745', '#fff');
   if (id === 'cronografo') return strap('#6a4528', '#3a2412', '#d8b98a') + `<circle cx="${c}" cy="${y}" r="7" fill="#c9ced8"/><circle cx="${c}" cy="${y}" r="6.1" fill="#1d2129"/><circle cx="${c - 2.4}" cy="${y + .2}" r="1.7" fill="none" stroke="#d9bb6a" stroke-width=".5"/><circle cx="${c + 2.4}" cy="${y + .2}" r="1.7" fill="none" stroke="#d9bb6a" stroke-width=".5"/><circle cx="${c}" cy="${y - 2.8}" r="1.2" fill="none" stroke="#d9bb6a" stroke-width=".45"/><path d="M${c} ${y + 1}L${c + 2} ${y - 2.4}" stroke="#f0cf85" stroke-width=".7" stroke-linecap="round"/><path d="M${c - 4.4} ${y - 3.6}A5.6 5.6 0 0 1 ${c - 1.2} ${y - 5.8}" stroke="#fff" stroke-width=".7" fill="none" opacity=".6" stroke-linecap="round"/><rect x="${c + 6.8}" y="${y - 2.6}" width="1.8" height="1.8" rx=".5" fill="#c9ced8"/><rect x="${c + 6.8}" y="${y + .8}" width="1.8" height="1.8" rx=".5" fill="#c9ced8"/>`;
@@ -327,6 +337,7 @@ export function wristSvg(a, x, { preview = false } = {}) {
 const HAT_EDGE = Object.freeze({ coppola: 31, 'berretto-lana': 33, borsalino: 30, cilindro: 30, cappellino: 33, 'berretto-ufficiale': 31, basco: 32, feluca: 28, corona: 21 });
 // The headwear on the head (the units of the head: crown of the skull at y = 24, temples at x = 39 and 81): drawn over the hair and the glasses.
 export function headwearSvg(id) {
+  if (isPassItem('headwear', id)) return season('headwear', id)?.headwear(id) ?? '';
   if (id === 'coppola') return `<path d="M35.6 35Q34 19 60 17Q86 19 84.4 35Q60 28 35.6 35Z" fill="#6b5a45"/><path d="M60 17.4V30M46 20Q49 26 48 31.6M74 20Q71 26 72 31.6" stroke="#857158" stroke-width=".9" fill="none" opacity=".7"/><circle cx="60" cy="17.6" r="1.8" fill="#857158"/><path d="M39.6 34Q60 26.4 80.4 34Q81 38.6 60 39.6Q39 38.6 39.6 34Z" fill="#54462f"/>`;
   if (id === 'berretto-lana') return `<path d="M38 38Q37 13 60 13Q83 13 82 38Z" fill="#8a2f2f"/><rect x="37" y="31" width="46" height="8" rx="3" fill="#6f2323"/>${[44, 50, 56, 62, 68, 74].map(x => `<path d="M${x} 32V38" stroke="#5a1c1c" stroke-width=".8"/>`).join('')}<circle cx="60" cy="11" r="5" fill="#e8e2d0"/>`;
   if (id === 'borsalino') return `<ellipse cx="60" cy="33" rx="29" ry="5.4" fill="#2e2826"/><path d="M44 32L46 15Q60 9 74 15L76 32Z" fill="#3a3330"/><path d="M53 12Q60 17 67 12" stroke="#2a2422" stroke-width="1.4" fill="none"/><rect x="44.6" y="26" width="30.8" height="5" fill="#141110"/>`;
@@ -341,6 +352,10 @@ export function headwearSvg(id) {
 }
 // the front of the jacket below the bust (the torso of the stage): the lapels carry on, the pockets, the hem and what is special about each outfit
 export function torsoSvg(a, jacket, { preview = false } = {}) {
+  const worn = usable(a, 'accessory', preview) && accessoryShows(a.outfit, a.accessory) ? a.accessory : null, art = season('outfit', usable(a, 'outfit', preview) ? a.outfit : null);
+  return (art ? art.torso(a.outfit, jacket) : torsoOf(a, jacket, preview)) + (season('accessory', worn)?.accessoryTorso(worn) ?? '');
+}
+function torsoOf(a, jacket, preview) {
   const id = usable(a, 'outfit', preview) ? a.outfit : null;
   const base = `<path d="M-48 -167L-44 -104 44 -104 48 -167Z" fill="${jacket}"/><path d="M-44 -108H44" stroke="${shade(jacket, -0.5)}" stroke-width="5"/>`;
   // (the bust ends at y = -167: seams, buttons, stripes and sashes start there with the same x, the same size and the same slope, so that the figure wears one jacket and not two halves)
@@ -380,7 +395,7 @@ export function avatarParts(input, uid, { expression = null, preview = false } =
   const frontPath = HAIR_FRONT[a.hairstyle];
   const front = frontPath.startsWith('<') ? frontPath : `<path d="${frontPath}" fill-rule="evenodd"${a.hairstyle === 'rasato' ? ' opacity=".6"' : ''}/>`;
   // Under a hat the hair is pressed: what would come out above its edge (a bun, a crest, the volume of an afro) is not drawn. The lower part of the hair, on the sides and behind, stays as it is.
-  const edge = usable(a, 'headwear', preview) ? HAT_EDGE[a.headwear] : null;
+  const edge = usable(a, 'headwear', preview) ? isPassItem('headwear', a.headwear) ? season('headwear', a.headwear)?.HAT_EDGES[a.headwear] ?? 31 : HAT_EDGE[a.headwear] : null;
   const pressed = content => edge && content ? `<g clip-path="url(#${uid}-h)">${content}</g>` : content;
   const lips = a.face === 'femminile' ? '#b4574f' : shade(skin, -0.32);
   const u = unitOf(a.shape);

@@ -3,18 +3,18 @@
 // Chambers and their groups, the formation of the Government. Everything that happens is simulation: the real data are
 // the geography, the seats and the 2022 results the vote starts from; parties, coalitions, votes and seats of the game
 // are estimates of the game and never presented as real results.
-import { jsonClone } from './json-clone.js?v=20261222-1';
-import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rules.js?v=20261222-1';
-import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261222-1';
-import { actualTurnout } from './electorate.js?v=20261222-1';
-import { uniqueId } from './ids.js?v=20261222-1';
-import { identityOf } from './identity.js?v=20261222-1';
-import { advanceDays, formatDate } from './time.js?v=20261222-1';
-import { axisOf, nationalShares } from './world-engine.js?v=20261222-1';
-import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261222-1';
-import { archiveGovernment, confidenceBallotMissing, voteGovernmentConfidence } from './parliament-engine.js?v=20261222-1';
-import { seededRandom } from './vote-engine.js?v=20261222-1';
-import { EUROPEAN_CONSTITUENCIES } from '../data/simulation/campaign-rules.js?v=20261222-1';
+import { jsonClone } from './json-clone.js?v=20261222-2';
+import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rules.js?v=20261222-2';
+import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261222-2';
+import { actualTurnout } from './electorate.js?v=20261222-2';
+import { uniqueId } from './ids.js?v=20261222-2';
+import { identityOf } from './identity.js?v=20261222-2';
+import { advanceDays, formatDate } from './time.js?v=20261222-2';
+import { axisOf, nationalShares } from './world-engine.js?v=20261222-2';
+import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261222-2';
+import { archiveGovernment, confidenceBallotMissing, voteGovernmentConfidence } from './parliament-engine.js?v=20261222-2';
+import { seededRandom } from './vote-engine.js?v=20261222-2';
+import { EUROPEAN_CONSTITUENCIES } from '../data/simulation/campaign-rules.js?v=20261222-2';
 
 const SIM = 'simulation';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -589,6 +589,27 @@ export function nationalProjection(options) {
 export function contestedDistricts(result, chamber, limit = 4, geography = null) {
   return districtRows(result, chamber, geography).filter(item => item.m < limit).sort((a, b) => a.m - b.m);
 }
+// A seat (or a few) won by who stands outside every list of the vote: the independent who came first in a single-member district (`districtId`), the movement of the player over the threshold. The total of
+// the chamber does not change: the seats leave the force that would have had them (the winner of that district, or the lists in proportion). The new row is a local list of the Misto.
+export function seatOutsider(result, { chamber = 'camera', label, seats = 1, share = 0, districtId = null, geography = null }) {
+  const data = result?.[chamber];
+  if (!data?.parties?.length || seats < 1) return null;
+  const id = 'lista:giocatore', row = { id, label, seats: 0, uni: 0, prop: 0, estero: 0, coalitionId: null };
+  const take = (from, kind) => {
+    if (!from) return false;
+    from.seats -= 1; if (Number.isFinite(from[kind])) from[kind] -= 1; row.seats += 1; row[kind] += 1;
+    const coalition = data.coalitions?.find(item => item.id === from.coalitionId); if (coalition) { coalition.seats -= 1; if (Number.isFinite(coalition[kind])) coalition[kind] -= 1; }
+    return true;
+  };
+  if (districtId) {
+    const race = districtRows(result, chamber, geography).find(item => item.id === districtId);
+    take(data.parties.find(item => item.id === race?.p && item.uni > 0) ?? [...data.parties].sort((a, b) => (b.uni ?? 0) - (a.uni ?? 0))[0], 'uni');
+    if (race) { race.w = id; race.p = id; race.t = [[id, share], ...(race.t ?? []).filter(([key]) => key !== id)].slice(0, 3); race.m = round2(Math.max(0, share - (race.t[1]?.[1] ?? 0) * (1 - share / 100))); }
+  } else for (let i = 0; i < seats; i++) if (!take([...data.parties].filter(item => (item.prop ?? 0) > 1).sort((a, b) => b.prop - a.prop)[i % 4] ?? data.parties.find(item => (item.prop ?? 0) > 1), 'prop')) break;
+  data.parties.push(row);
+  data.shares = { ...data.shares, [id]: share };
+  return row;
+}
 // The compact record kept in the save: no matrices, and the districts as short rows (in the order of the map of
 // electoral-geography.json) with the ids of coalitions and forces through a legend. districtRows reads them back.
 export function compactResult(result) {
@@ -739,7 +760,8 @@ export function legislatureGroups(result, { number, date, world = null }) {
     for (const row of data.parties.filter(item => item.seats > 0)) {
       const passed = (data.shares?.[row.id] ?? 0) >= LEGISLATURE_RULES.thresholds.list;
       const own = chamber === 'camera' ? row.seats >= rules.camera || (row.seats >= rules.cameraWaiver && passed) : row.seats >= rules.senato;
-      if (String(row.id).startsWith('lista:')) { misto.members += row.seats; misto.components.push({ partyId: null, listId: row.id, label: row.label, seats: row.seats }); }
+      if (row.id === 'lista:giocatore') groups.push({ groupId: `leg${number}-${chamber}-misto-indipendenti`, officialName: 'Misto – indipendenti', chamber, simulatedSeats: row.seats, partyId: null, independent: true, outsider: true, component: true, position: null, axis: 0, color: null, legislature: number, ...reference(row.seats) });
+      else if (String(row.id).startsWith('lista:')) { misto.members += row.seats; misto.components.push({ partyId: null, listId: row.id, label: row.label, seats: row.seats }); }
       else groups.push(groupOf(chamber, row, !own));
     }
     if (misto.members) groups.push({ groupId: `leg${number}-${chamber}-misto`, officialName: 'Misto – liste territoriali', chamber, simulatedSeats: misto.members, partyId: null, component: true, components: misto.components, position: null, axis: 0, color: null, legislature: number, simulated: true, reference: reference(misto.members), source: SIM });

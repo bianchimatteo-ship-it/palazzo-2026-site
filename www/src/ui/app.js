@@ -1,106 +1,107 @@
-import { enginesReady, ensureEngines as loadEngines } from '../core/late-engines.js?v=20261222-1';
-import { watchSeason } from '../core/season.js?v=20261222-1';
-import { getLanguage, isEnglish, onLanguageChange, retranslate, setAutoTranslator, setLanguage, watchTree } from '../core/i18n.js?v=20261222-1';
-import { pendingCelebration, pendingOutcome } from '../core/celebration.js?v=20261222-1';
-import { isAulaOpen } from './aula-state.js?v=20261222-1';
-import { fullDate, formatDate } from '../core/time.js?v=20261222-1';
-import { referenceGovernmentSpec } from '../data/repositories/government-reference.js?v=20261222-1';
-import * as accountApi from '../data/repositories/account-sync.js?v=20261222-1';
-import { hideCareers } from '../data/repositories/career-visibility.js?v=20261222-1';
-import { accountApiBase, commitRevision, isNativeApp, currentAccount, deleteAccount, probeAccountService, deleteCloudSave, downloadSave, listCloudSaves, login, logout, register, slotForCareer } from '../data/repositories/account-sync.js?v=20261222-1';
-import { createSyncEngine } from '../data/repositories/sync-queue.js?v=20261222-1';
-import { DATA_SOURCES, isSelectableParty } from '../data/schema.js?v=20261222-1';
-import { isRealCollectionLoaded, loadRealCollections, optionalDocumentStatus, loadRealCollectionsSettled, pristineRecord, realDataFailures, realDatabase, refreshAdminOverrides } from '../data/repositories/real-data.js?v=20261222-1';
-import { addAdminParty, addRoleOverride, clearAdminArchive, exportAdminArchive, importAdminArchive, loadSharedArchive, removeRoleOverride, resetRecordOverride, saveRecordOverride, setRecordField, setRecordHidden } from '../data/repositories/admin-store.js?v=20261222-1';
-import { PLAN_MAX, accordWarning, applyLabFilter, budgetPreview, designFromForm, drawLogoEditor, exportLogo, isFloorOpen, labFilter, measureBackground, newsMedia, newsPopupHtml, panFromDrag, planConfirmLines, planFromForm, planKey, policyFields, policyPreview, popupItem, projectPreview, rangeText, renderCinematic, renderCivicPage, renderConsequencesPage, renderCountryScene, renderCountrySceneLauncher, renderLabPage, renderLawCyclePage, renderLifePage, renderLogoEditor, renderPeoplePage, renderPlanTray, renderRegimeInstitution, renderRegimePage, renderRegimePeople, requestFromForm } from './lazy-views.js?v=20261222-1';
-import { renderAdminPanel } from './lazy-views.js?v=20261222-1';
-import { fetchAdminStats, saveStoreInstalls, closeSharedSession, hasSharedSession, isAdminVerified, openSharedSession, rotateSharedCredential, publishSharedArchive, publishCatalogLogo, refreshSharedArchive, removeCatalogLogo, sharedApiUrl, sharedLogoUrl, sharedSyncStatus, verifySharedSession } from '../data/repositories/admin-sync.js?v=20261222-1';
+import { enginesReady, ensureEngines as loadEngines } from '../core/late-engines.js?v=20261222-2';
+import { watchSeason } from '../core/season.js?v=20261222-2';
+import { getLanguage, isEnglish, keepNames, onLanguageChange, retranslate, setAutoTranslator, setLanguage, watchTree } from '../core/i18n.js?v=20261222-2';
+import { pendingCelebration, pendingOutcome } from '../core/celebration.js?v=20261222-2';
+import { isAulaOpen } from './aula-state.js?v=20261222-2';
+import { fullDate, formatDate } from '../core/time.js?v=20261222-2';
+import { referenceGovernmentSpec } from '../data/repositories/government-reference.js?v=20261222-2';
+import * as accountApi from '../data/repositories/account-sync.js?v=20261222-2';
+import { hideCareers } from '../data/repositories/career-visibility.js?v=20261222-2';
+import { accountApiBase, commitRevision, isNativeApp, currentAccount, deleteAccount, probeAccountService, deleteCloudSave, downloadSave, listCloudSaves, login, logout, register, slotForCareer } from '../data/repositories/account-sync.js?v=20261222-2';
+import { createSyncEngine } from '../data/repositories/sync-queue.js?v=20261222-2';
+import { DATA_SOURCES, isSelectableParty } from '../data/schema.js?v=20261222-2';
+import { isRealCollectionLoaded, loadRealCollections, optionalDocumentStatus, loadRealCollectionsSettled, pristineRecord, realDataFailures, realDatabase, refreshAdminOverrides } from '../data/repositories/real-data.js?v=20261222-2';
+import { addAdminParty, addRoleOverride, clearAdminArchive, exportAdminArchive, importAdminArchive, loadSharedArchive, removeRoleOverride, resetRecordOverride, saveRecordOverride, setRecordField, setRecordHidden } from '../data/repositories/admin-store.js?v=20261222-2';
+import { PLAN_MAX, accordWarning, applyLabFilter, budgetPreview, designFromForm, drawLogoEditor, exportLogo, isFloorOpen, labFilter, measureBackground, newsMedia, newsPopupHtml, panFromDrag, planConfirmLines, planFromForm, planKey, policyFields, policyPreview, popupItem, projectPreview, rangeText, renderCinematic, renderCivicPage, renderConsequencesPage, renderCountryScene, renderCountrySceneLauncher, renderLabPage, renderLawCyclePage, renderLifePage, renderLogoEditor, renderPeoplePage, renderPlanTray, renderRegimeInstitution, renderRegimePage, renderRegimePeople, requestFromForm } from './lazy-views.js?v=20261222-2';
+import { renderAdminPanel } from './lazy-views.js?v=20261222-2';
+import { fetchAdminStats, saveStoreInstalls, closeSharedSession, hasSharedSession, isAdminVerified, openSharedSession, rotateSharedCredential, publishSharedArchive, publishCatalogLogo, refreshSharedArchive, removeCatalogLogo, sharedApiUrl, sharedLogoUrl, sharedSyncStatus, verifySharedSession } from '../data/repositories/admin-sync.js?v=20261222-2';
 // TEST build for Internal Testing (declared only by build-www with POLITICANDO_API_ORIGIN): a permanent label, so that nobody takes it for the store app. A store build never has the tag.
 if (globalThis.document?.querySelector?.('meta[name="politicando-build"][content="test-internal"]')) document.documentElement.dataset.build = 'test';
-const logoSyncApi = () => import('../data/repositories/logo-sync.js?v=20261222-1');
+const logoSyncApi = () => import('../data/repositories/logo-sync.js?v=20261222-2');
 // the logo archive (zip import/export) is loaded the first time it is used
-const logoArchiveApi = () => import('../data/repositories/logo-archive.js?v=20261222-1');
-import { claimLegacyLogo, deleteLogo, discardLegacyLogo, importGuestLogo, importLogoFromUrl, listGuestLogos, listLegacyLogos, listLogoInfos, loadLogos, logoInfo, logosArePersistent, migrateLegacyLogos, onLogosChange, prepareLogo, releaseLegacyPreviews, resolveLogo, saveLogo } from '../data/repositories/personal-logos.js?v=20261222-1';
-import { PARTY_LINK_COLLECTIONS, forceKind, isCoalitionList, politicalForces } from '../data/repositories/party-links.js?v=20261222-1';
-import { altCareerDefaults, prefetchViews, radar, renderTutorialCard, tutorialAction, tutorialContext, tutorialState, tutorialStepsOf, renderActionFirst, renderScene, setLazyRender, wizardStepsOf } from './lazy-views.js?v=20261222-1';
-import { createRewardsService } from './rewards-service.js?v=20261222-1';
+const logoArchiveApi = () => import('../data/repositories/logo-archive.js?v=20261222-2');
+import { claimLegacyLogo, deleteLogo, discardLegacyLogo, importGuestLogo, importLogoFromUrl, listGuestLogos, listLegacyLogos, listLogoInfos, loadLogos, logoInfo, logosArePersistent, migrateLegacyLogos, onLogosChange, prepareLogo, releaseLegacyPreviews, resolveLogo, saveLogo } from '../data/repositories/personal-logos.js?v=20261222-2';
+import { PARTY_LINK_COLLECTIONS, forceKind, isCoalitionList, politicalForces } from '../data/repositories/party-links.js?v=20261222-2';
+import { altCareerDefaults, prefetchViews, radar, renderTutorialCard, tutorialAction, tutorialContext, tutorialState, tutorialStepsOf, renderActionFirst, renderScene, setLazyRender, wizardStepsOf } from './lazy-views.js?v=20261222-2';
+import { createRewardsService } from './rewards-service.js?v=20261222-2';
 let nightMotionLoaded = null;
-const nightMotionApi = () => import('./night-motion.js?v=20261222-1').then(module => (nightMotionLoaded = module));
-import { renderDiplomacy, renderInitiatives, renderReferendums, renderTerritoryPage, renderProtestOverlay, pendingProtest } from './lazy-views.js?v=20261222-1';
-import { renderElectionNight } from './lazy-views.js?v=20261222-1';
-import { userPartyLogo, partyLogoDataUrl } from './party-logo.js?v=20261222-1';
-import { resolveMergerIdentity } from '../core/merger-identity.js?v=20261222-1';
-import { validateWizardStep } from '../core/career-rules.js?v=20261222-1';
-import { startDateProblem } from '../core/start-situations.js?v=20261222-1';
-import { parseBirth, parseTyped } from '../core/birth-date.js?v=20261222-1';
-const askApi = () => import('../core/ask-game.js?v=20261222-1');
-import { avatarForGender, avatarOf, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261222-1';
-import { WELCOME_PROMO, buildInfoFromUserAgent, markCredited as markWelcomeCredited, welcomeEntry } from '../core/welcome-reward.js?v=20261222-1';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261222-1';
-import { renderElectionsHub } from './lazy-views.js?v=20261222-1';
-import { renderQuirinale } from './lazy-views.js?v=20261222-1';
-import { renderCareerPage } from './lazy-views.js?v=20261222-1';
-import { renderPartyPage } from './lazy-views.js?v=20261222-1';
-import { renderAgendaPage } from './lazy-views.js?v=20261222-1';
-import { HEMICYCLE_DEFAULTS, renderHemicycle } from './lazy-views.js?v=20261222-1';
-import { renderFeaturedMembers } from './lazy-views.js?v=20261222-1';
-import { renderParliamentPage } from './lazy-views.js?v=20261222-1';
-import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261222-1';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261222-1';
-import { chooseStart } from '../core/start-engine.js?v=20261222-1';
-import { renderHeadquarters, renderNewsroom } from './lazy-views.js?v=20261222-1';
-import { ARCHIVE_COLLECTIONS, renderArchiveBody, renderArchiveHub } from './lazy-views.js?v=20261222-1';
-import { playerRoles } from '../core/roles.js?v=20261222-1';
-import { areaOf } from '../data/simulation/policy-rules.js?v=20261222-1';
-import { renderObservatory } from './lazy-views.js?v=20261222-1';
-import { glyph } from './visuals.js?v=20261222-1';
-import { identityVars, partyChip, partyIdentity, topbarParty } from './party-identity.js?v=20261222-1';
-import { renderMediaPanel, renderTerritoriesPage, renderAdministrationsPage, renderRevolutionPage } from './lazy-views.js?v=20261222-1';
-import { renderFinancePage } from './lazy-views.js?v=20261222-1';
-import { STAFF_TASK_BY_ID } from '../data/simulation/staff-rules.js?v=20261222-1';
-import { renderContactsPanel } from './lazy-views.js?v=20261222-1';
-import { renderRealLaws } from './lazy-views.js?v=20261222-1';
-import { realLawArea } from '../core/society-engine.js?v=20261222-1';
-import { canManageParliament } from '../core/parliament-engine.js?v=20261222-1';
-import { renderConfirmDialog, renderMainMenu, renderWeeklyReport, setPushSnapshot, settingsView, supportContact, TOUR_STEPS } from './menu.js?v=20261222-1';
-import { setForceColorOverrides } from './political-colors.js?v=20261222-1';
-import { storage as localStorageApi } from '../core/storage.js?v=20261222-1';
-import { loadSettings, resetSettings, saveSetting } from '../core/settings.js?v=20261222-1';
-import { playSound } from './sound.js?v=20261222-1';
-import { resolveInstitution } from './lazy-views.js?v=20261222-1';
-import { createAppodealAdapter } from '../data/repositories/appodeal-adapter.js?v=20261222-1';
-import { resolveAppodeal, APPODEAL_MODE, APPODEAL_BANNER_PAGES, APPODEAL_BANNER, APPODEAL_MREC, APPODEAL_MREC_PAGES, IOS_APPODEAL_ENABLED } from '../data/ads-config.js?v=20261222-1';
-import { AD_REWARD, setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261222-1';
-import { createAdsManager, interruptible } from '../data/repositories/ads-manager.js?v=20261222-1';
-import { entitlements } from '../core/entitlements.js?v=20261222-1';
-import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261222-1';
-import { createBillingService } from '../data/repositories/billing-service.js?v=20261222-1';
-import { playUiMotion } from './motion-kit.js?v=20261222-1';
+const nightMotionApi = () => import('./night-motion.js?v=20261222-2').then(module => (nightMotionLoaded = module));
+import { renderDiplomacy, renderInitiatives, renderReferendums, renderTerritoryPage, renderProtestOverlay, pendingProtest } from './lazy-views.js?v=20261222-2';
+import { renderElectionNight } from './lazy-views.js?v=20261222-2';
+import { userPartyLogo, partyLogoDataUrl } from './party-logo.js?v=20261222-2';
+import { resolveMergerIdentity } from '../core/merger-identity.js?v=20261222-2';
+import { validateWizardStep } from '../core/career-rules.js?v=20261222-2';
+import { startDateProblem } from '../core/start-situations.js?v=20261222-2';
+import { parseBirth, parseTyped } from '../core/birth-date.js?v=20261222-2';
+const askApi = () => import('../core/ask-game.js?v=20261222-2');
+import { avatarForGender, avatarOf, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261222-2';
+import { WELCOME_PROMO, buildInfoFromUserAgent, markCredited as markWelcomeCredited, welcomeEntry } from '../core/welcome-reward.js?v=20261222-2';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261222-2';
+import { renderElectionsHub } from './lazy-views.js?v=20261222-2';
+import { renderQuirinale } from './lazy-views.js?v=20261222-2';
+import { renderCareerPage } from './lazy-views.js?v=20261222-2';
+import { renderPartyPage } from './lazy-views.js?v=20261222-2';
+import { renderAgendaPage } from './lazy-views.js?v=20261222-2';
+import { HEMICYCLE_DEFAULTS, renderHemicycle } from './lazy-views.js?v=20261222-2';
+import { renderFeaturedMembers } from './lazy-views.js?v=20261222-2';
+import { renderParliamentPage } from './lazy-views.js?v=20261222-2';
+import { ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261222-2';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261222-2';
+import { chooseStart } from '../core/start-engine.js?v=20261222-2';
+import { renderHeadquarters, renderNewsroom } from './lazy-views.js?v=20261222-2';
+import { ARCHIVE_COLLECTIONS, renderArchiveBody, renderArchiveHub } from './lazy-views.js?v=20261222-2';
+import { playerRoles } from '../core/roles.js?v=20261222-2';
+import { areaOf } from '../data/simulation/policy-rules.js?v=20261222-2';
+import { renderObservatory } from './lazy-views.js?v=20261222-2';
+import { glyph } from './visuals.js?v=20261222-2';
+import { identityVars, partyChip, partyIdentity, topbarParty } from './party-identity.js?v=20261222-2';
+import { renderMediaPanel, renderTerritoriesPage, renderAdministrationsPage, renderRevolutionPage } from './lazy-views.js?v=20261222-2';
+import { renderFinancePage } from './lazy-views.js?v=20261222-2';
+import { STAFF_TASK_BY_ID } from '../data/simulation/staff-rules.js?v=20261222-2';
+import { renderContactsPanel } from './lazy-views.js?v=20261222-2';
+import { renderRealLaws } from './lazy-views.js?v=20261222-2';
+import { realLawArea } from '../core/society-engine.js?v=20261222-2';
+import { canManageParliament } from '../core/parliament-engine.js?v=20261222-2';
+import { renderConfirmDialog, renderMainMenu, renderWeeklyReport, setPushSnapshot, settingsView, supportContact, TOUR_STEPS } from './menu.js?v=20261222-2';
+import { setForceColorOverrides } from './political-colors.js?v=20261222-2';
+import { storage as localStorageApi } from '../core/storage.js?v=20261222-2';
+import { loadSettings, resetSettings, saveSetting } from '../core/settings.js?v=20261222-2';
+import { playSound } from './sound.js?v=20261222-2';
+import { resolveInstitution } from './lazy-views.js?v=20261222-2';
+import { createAppodealAdapter } from '../data/repositories/appodeal-adapter.js?v=20261222-2';
+import { resolveAppodeal, APPODEAL_MODE, APPODEAL_BANNER_PAGES, APPODEAL_BANNER, APPODEAL_MREC, APPODEAL_MREC_PAGES, IOS_APPODEAL_ENABLED } from '../data/ads-config.js?v=20261222-2';
+import { AD_REWARD, setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261222-2';
+import { createAdsManager, interruptible } from '../data/repositories/ads-manager.js?v=20261222-2';
+import { entitlements } from '../core/entitlements.js?v=20261222-2';
+import { modeAccess } from '../data/mode-access.js?v=20261222-2';
+import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261222-2';
+import { createBillingService } from '../data/repositories/billing-service.js?v=20261222-2';
+import { playUiMotion } from './motion-kit.js?v=20261222-2';
 let enteredPage = null;
-import { FINANCE_TEXT, modeGuideOf, pageAvailability, partySectionLabel, peoplePageText, peopleMode } from '../core/mode-matrix.js?v=20261222-1';
-import { FORMS as STATE_FORMS, REGIME_ROLES, careerFieldsOf, defaultRegimeRole, formAllows as stateFormAllows, formOf as stateFormOf, regimeRoleOf, rolesOfScenario } from '../core/game-modes.js?v=20261222-1';
+import { FINANCE_TEXT, modeGuideOf, pageAvailability, partySectionLabel, peoplePageText, peopleMode } from '../core/mode-matrix.js?v=20261222-2';
+import { FORMS as STATE_FORMS, REGIME_ROLES, electoralModeOf, isScenarioStart, modeProfile, positionOf, careerFieldsOf, defaultRegimeRole, formAllows as stateFormAllows, formOf as stateFormOf, regimeRoleOf, rolesOfScenario } from '../core/game-modes.js?v=20261222-2';
 // the office an alternative career really holds (the Sovereign, the head of the regime, a court councillor...), shown where the classic career shows its party rank
 // The video of the polls is offered only when its advantage can really apply to this career (store.adRewardBlock): otherwise the button is off and says why. The provider stays the same.
 const withAdBlock = (store, snapshot) => { if (!snapshot?.ads || snapshot.ads.code === 'not-configured') return snapshot; const block = store.adRewardBlock?.(); return block ? { ...snapshot, ads: { ...snapshot.ads, available: false, code: 'not-applicable', reason: block } } : snapshot; };
 const regimeRoleTitle = state => { const role = state.regime && !state.regime.ended ? state.regime.playerRole : null; const spec = REGIME_ROLES[role]; return !spec || role === 'dirigente' ? null : spec.head ? state.regime.head?.title ?? spec.label : spec.label; };
-import { labAccess, refreshLabAccess, onLabAccess } from '../core/lab-access.js?v=20261222-1';
-import { labItems, labPutItem, labGetItem, labDeleteItem } from '../data/repositories/account-sync.js?v=20261222-1';
-import { setPremiumGate } from '../core/avatar.js?v=20261222-1';
-import { setSlotBonus, setArchiveScheduler, flushArchives } from '../core/storage.js?v=20261222-1';
-import { PROFESSIONS, chosenPlace, loadView, pollScenarioOf, removePartyCriterion, renderCareerWizard, togglePartyOrientation, wizardLogoPreview } from './lazy-views.js?v=20261222-1';
-const chartTipsApi = () => import('./chart-tips.js?v=20261222-1');
+import { labAccess, refreshLabAccess, onLabAccess } from '../core/lab-access.js?v=20261222-2';
+import { labItems, labPutItem, labGetItem, labDeleteItem } from '../data/repositories/account-sync.js?v=20261222-2';
+import { setGrantGate, setPremiumGate } from '../core/avatar.js?v=20261222-2';
+import { setSlotBonus, setArchiveScheduler, flushArchives, slotLimit } from '../core/storage.js?v=20261222-2';
+import { PROFESSIONS, chosenPlace, loadView, pollScenarioOf, removePartyCriterion, renderCareerWizard, togglePartyOrientation, wizardLogoPreview } from './lazy-views.js?v=20261222-2';
+const chartTipsApi = () => import('./chart-tips.js?v=20261222-2');
 let chartTips = null;
-import { patchRewardsPage, renderPartyArchive, renderPartyProfile, renderPoliticianArchive, renderPoliticianProfile, renderRewardNotice, renderRewardsPage } from './lazy-views.js?v=20261222-1';
+import { patchRewardsPage, renderPartyArchive, renderPartyProfile, renderPoliticianArchive, renderPoliticianProfile, renderRewardNotice, renderRewardsPage } from './lazy-views.js?v=20261222-2';
 
 // Modules that the first screen does not need are imported the first time they are used (the same calls, answered a moment later): the menu loads without them (check-load keeps the count).
 const lazyModule = loader => { let module = null, pending = null; const load = () => (pending ??= loader().then(loaded => (module = loaded), error => { pending = null; throw error; })); load.now = () => module; return load; };
-const stagePlayerApi = lazyModule(() => import('./stage-player.js?v=20261222-1'));
-const stageArtApi = lazyModule(() => import('./stage-art.js?v=20261222-1'));
-const radioVoiceApi = lazyModule(() => import('./radio-voice.js?v=20261222-1'));
-const logoEditorCoreApi = lazyModule(() => import('../core/logo-editor.js?v=20261222-1'));
-const photoStoreApi = lazyModule(() => import('../core/photo-avatar-store.js?v=20261222-1'));
-const careerArchiveApi = lazyModule(() => import('../data/repositories/career-archive.js?v=20261222-1'));
-const diagnosticsApi = lazyModule(() => import('../core/diagnostics.js?v=20261222-1'));
+const stagePlayerApi = lazyModule(() => import('./stage-player.js?v=20261222-2'));
+const stageArtApi = lazyModule(() => import('./stage-art.js?v=20261222-2'));
+const radioVoiceApi = lazyModule(() => import('./radio-voice.js?v=20261222-2'));
+const logoEditorCoreApi = lazyModule(() => import('../core/logo-editor.js?v=20261222-2'));
+const photoStoreApi = lazyModule(() => import('../core/photo-avatar-store.js?v=20261222-2'));
+const careerArchiveApi = lazyModule(() => import('../data/repositories/career-archive.js?v=20261222-2'));
+const diagnosticsApi = lazyModule(() => import('../core/diagnostics.js?v=20261222-2'));
 // The helpers that only a played screen needs (chart tooltips, the party logos on people, the error log) are fetched once the first screen has settled: at once with a saved career (its screens use them),
 // a few seconds after the menu otherwise (check-load keeps what is downloaded at start equal to the announced graph).
 let settledOnce = null, careerNow = () => true;
@@ -235,11 +236,11 @@ function topBand(state, party, career) {
   const game = state.game;
   // under a form of State without free elections the band says the role in the regime and the form, never a «next vote» that cannot happen
   const form = game ? stateFormOf(state) : null;
-  const noVote = form && !stateFormAllows(form, 'elections');
+  const noVote = form && electoralModeOf(form) !== 'libere';
   const role = (game && regimeRoleTitle(state)) || game?.party?.rankTitle || '';
   const next = noVote ? null : (game?.elections ?? []).filter(item => item.status !== 'held' && item.electionDate).sort((a, b) => a.electionDate.localeCompare(b.electionDate))[0];
   const left = career && game ? [role, noVote && !stateFormAllows(form, 'parties') ? null : party?.name].filter(Boolean).join(' · ') || 'Carriera politica' : 'Politicando 2026';
-  const right = next ? `Prossimo voto · ${formatDate(next.electionDate, { day: 'numeric', month: 'short', year: 'numeric' })}` : noVote ? `${STATE_FORMS[form]?.label ?? form} · nessuna elezione libera` : 'Simulazione in corso';
+  const right = next ? `Prossimo voto · ${formatDate(next.electionDate, { day: 'numeric', month: 'short', year: 'numeric' })}` : noVote ? `${STATE_FORMS[form]?.label ?? form} · ${electoralModeOf(form) === 'controllate' ? 'consultazioni controllate' : 'nessuna elezione libera'}` : 'Simulazione in corso';
   return `<div class="top-band" aria-hidden="true"><span class="top-band-left">${esc(left)}</span><span class="top-band-right"><i class="top-band-dot"></i>${esc(right)}</span></div>`;
 }
 const sourceLabel = source => source === DATA_SOURCES.REAL ? 'Dato reale' : source === DATA_SOURCES.USER ? 'Creato da te' : 'Simulazione';
@@ -342,19 +343,20 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // Unreachable at the first opening: the player is not kept on the account screen, the local start is offered.
     render(store.getState(), store.getLastSaved());
   };
-  const careerMeta = () => { const meta = store.currentMeta(); return { player: meta.player, role: meta.role, party: meta.party, week: meta.week, gameDate: meta.gameDate, status: meta.status, difficulty: store.getState().career?.difficulty ?? 'normale', gameMode: store.getState().career?.gameMode ?? 'realistica' }; };
+  const careerMeta = () => { const meta = store.currentMeta(); return { player: meta.player, role: meta.role, party: meta.party, partyId: meta.partyId, territory: meta.territory, avatar: meta.avatar, title: meta.title, note: meta.note, week: meta.week, gameDate: meta.gameDate, status: meta.status, difficulty: store.getState().career?.difficulty ?? 'normale', gameMode: store.getState().career?.gameMode ?? 'realistica' }; };
   // The meta of a saved copy that is not the one being played (the queue works on what is saved in this browser, whichever career it is).
   const metaOfSnapshot = snapshot => {
     if (snapshot?.career?.id && snapshot.career.id === store.getState().career?.id) return careerMeta();
     const player = snapshot?.dataset?.politicians?.find?.(item => item.id === snapshot?.career?.playerId);
-    return { player: player?.displayName ?? 'Carriera', role: null, party: snapshot?.game?.party?.label ?? null, week: snapshot?.game?.week?.index ?? null, gameDate: snapshot?.clock?.currentDate ?? null, status: snapshot?.game?.status ?? null, difficulty: snapshot?.career?.difficulty ?? 'normale', gameMode: snapshot?.career?.gameMode ?? 'realistica' };
+    return { player: player?.displayName ?? 'Carriera', role: null, party: snapshot?.game?.party?.label ?? null, partyId: snapshot?.game?.party?.partyId ?? null, territory: player?.municipality ?? player?.region ?? null, avatar: player?.avatar ?? null, title: snapshot?.saveMeta?.label?.name ?? null, note: snapshot?.saveMeta?.label?.note ?? null, week: snapshot?.game?.week?.index ?? null, gameDate: snapshot?.clock?.currentDate ?? null, status: snapshot?.game?.status ?? null, difficulty: snapshot?.career?.difficulty ?? 'normale', gameMode: snapshot?.career?.gameMode ?? 'realistica' };
   };
+  const cloudName = (snapshot, meta = metaOfSnapshot(snapshot)) => snapshot?.saveMeta?.label?.name ?? `${meta.player} · ${snapshot?.career?.name?.split(' — ')[1] ?? 'carriera'}`;
   // The sync of the online saves: a queue written down in the browser (see sync-queue.js), not a timer. A change of its state redraws the account screen.
   const syncEngine = createSyncEngine({
     store: globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {} }, account: accountApi,
     getSnapshot: careerId => localStorageApi.bestForCareer(careerId),
-    metaOf: metaOfSnapshot, nameOf: snapshot => { const meta = metaOfSnapshot(snapshot); return `${meta.player} · ${snapshot.career?.name?.split(' — ')[1] ?? 'carriera'}`; },
-    onChange: () => { refreshSyncView(); if (menu.open && menu.view === 'account') render(store.getState(), store.getLastSaved()); }
+    metaOf: metaOfSnapshot, nameOf: snapshot => cloudName(snapshot),
+    onChange: () => { refreshSyncView(); if (menu.open && ['account', 'carica'].includes(menu.view)) render(store.getState(), store.getLastSaved()); }
   });
   // Careers the player chose to keep on this device only (asked once, not again).
   const DECLINED_KEY = 'politicando.sync.declined.v1';
@@ -392,9 +394,26 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (current.state === 'synced') return { kind: 'synced', label: `Salvata qui e online${when}`, detail: `Revisione online ${current.revision}.` };
     return { kind: 'unlinked', label: 'Solo su questo dispositivo', detail: isDeclined(careerId) ? 'Hai scelto di tenerla soltanto qui.' : 'Non è collegata al tuo account: portala online quando vuoi.' };
   };
+  const progressHere = careerId => { try { const state = careerId === careerIdNow() ? store.getState() : localStorageApi.bestForCareer(careerId); return state ? accountApi.progressOf(state) : null; } catch { return null; } };
+  // How a copy of this device stands against the online one of the same career (the cards of «Carica partita»): only what is known, never a synchronisation that the server has not confirmed.
+  const cloudStateOf = slot => {
+    if (!slot.careerId || !accountApi.ownerOf(slot.careerId)) return 'local';
+    if (!account.user || account.cloudDown || !account.cloudAt) return 'offline';
+    const save = account.saves.find(item => item.slot === slotForCareer(slot.careerId)); if (!save) return 'local';
+    const turn = accountApi.compareProgress([slot.gameDate, slot.week], [save.progress?.[0] ?? save.meta?.gameDate, save.progress?.[1] ?? save.meta?.week]);
+    return turn > 0 ? 'ahead' : turn < 0 ? 'behind' : 'same';
+  };
+  const cloudRows = () => account.user ? [...account.saves].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).map(save => {
+    const id = save.careerId ?? null, link = accountApi.linkBySlot(save.slot), conflict = account.conflicts.find(item => item.slot === save.slot), op = link ? syncEngine.status(link.careerId).state : id ? syncEngine.status(id).state : null;
+    return { ...save, newer: conflict?.newer ?? null, state: conflict ? 'conflict' : ['pending', 'retry', 'paused'].includes(op) ? 'pending' : op === 'error' ? 'error' : !link ? 'online-only' : link.revision < save.revision ? 'newer' : 'synced' };
+  }) : [];
   const refreshSyncView = () => {
     const mine = account.user ? syncEngine.operations().filter(op => op.status === 'conflict') : [];
-    account.conflicts = mine.map(op => ({ careerId: op.careerId, slot: op.slot, kind: op.kind, remote: op.remote }));
+    const label = op => { const save = account.saves.find(item => item.slot === op.slot); return save?.name ?? null; };
+    // which of the two is ahead in the game, when both say it (never a guess): the copy of this device was measured when the save was written
+    const ahead = op => { const local = progressHere(op.careerId), far = op.remote?.progress; if (!local || !Array.isArray(far)) return null; const turn = accountApi.compareProgress(local, far); return turn > 0 ? 'local' : turn < 0 ? 'remote' : null; };
+    account.conflicts = mine.map(op => ({ careerId: op.careerId, slot: op.slot, kind: op.kind, remote: op.remote ? { ...op.remote, week: op.remote.progress?.[1] ?? null } : null, name: label(op), newer: ahead(op) }));
+    account.queue = account.user ? syncEngine.operations() : [];
     account.conflict = account.conflicts.find(item => item.careerId === careerIdNow()) ?? account.conflicts[0] ?? null;
   };
   Object.defineProperty(account, 'sync', { enumerable: true, get: () => syncViewOf() });
@@ -403,8 +422,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const refreshCloud = async ({ info = false } = {}) => {
     if (!enginesReady()) await loadEngines().catch(() => {});
     if (!account.user) return;
-    try { account.saves = await listCloudSaves(); if (!linkError || account.error !== linkError) account.error = ''; if (info) account.info = await accountApi.accountInfo().catch(() => account.info); }
-    catch (error) { if (error.status !== 401) account.error = error.message; account.user = currentAccount(); }
+    try { account.saves = await listCloudSaves(); account.cloudAt = new Date().toISOString(); account.cloudDown = null; if (!linkError || account.error !== linkError) account.error = ''; if (info) account.info = await accountApi.accountInfo().catch(() => account.info); }
+    catch (error) { if (error.status !== 401) { account.error = error.message; account.cloudDown = error.message; } account.user = currentAccount(); }
     refreshSyncView();
   };
   // The player asks to put the running career online: an explicit association with this account (never done on its own for a career that is not linked to it). A career linked to
@@ -450,11 +469,11 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const scheduleSync = queueAfterSave;
   // The session ended (expired, ended in another tab, logout): nothing of the account is used until a new sign-in; what is saved in this browser stays.
   accountApi.onAccountEnd(reason => {
-    entitlements.clear(); try { billing.refresh(); } catch { /* the shop is not built yet */ }
+    entitlements.clear(); try { localStorage.removeItem('politicando.profile.v1'); } catch { /* nothing kept */ } try { billing.refresh(); } catch { /* the shop is not built yet */ }
     const wasSignedIn = account.user?.username ?? null;
     syncEngine.stop();
     refreshLogoScope();
-    account.user = currentAccount(); account.saves = []; account.conflict = null; account.conflicts = []; account.info = null; account.history = null; account.currentSlot = null;
+    account.user = currentAccount(); account.saves = []; account.cloudAt = null; account.cloudDown = null; account.queue = []; account.conflict = null; account.conflicts = []; account.info = null; account.history = null; account.currentSlot = null;
     if (gateOf()) { menu.open = true; if (menu.view !== 'account') menu.view = 'home'; }
     if (reason === 'session-expired') {
       account.error = 'La sessione è scaduta: accedi di nuovo. Le carriere restano salvate e compaiono di nuovo dopo l’accesso con lo stesso account.'; menu.open = true; menu.view = 'account';
@@ -481,7 +500,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     newsPopup = null; reportOpen = false; menu.open = true; menu.view = 'account'; account.mode = 'login';
     const outcome = await logout();
     syncEngine.stop();
-    account.user = null; account.saves = []; account.conflict = null; account.conflicts = []; account.info = null; account.history = null; account.currentSlot = null; account.busy = false;
+    account.user = null; account.saves = []; account.cloudAt = null; account.cloudDown = null; account.queue = []; account.conflict = null; account.conflicts = []; account.info = null; account.history = null; account.currentSlot = null; account.busy = false;
     refreshLogoScope();
     account.message = outcome.server === false ? 'Sei uscito. La sessione sul server verrà chiusa appena possibile. Le carriere non compaiono più finché non accedi di nuovo: restano salvate e non vengono toccate.' : 'Sei uscito. Le carriere non compaiono più finché non accedi di nuovo: restano salvate nel browser e online e non vengono toccate.';
     render(store.getState(), store.getLastSaved());
@@ -509,7 +528,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (!snapshot) { account.error = 'Non c’è una copia salvata di questa carriera in questo browser.'; return; }
     try {
       const meta = metaOfSnapshot(snapshot);
-      await accountApi.restoreSave(item.slot, snapshot, { expectedRevision: item.remote?.revision ?? 0, name: `${meta.player} · ${snapshot.career?.name?.split(' — ')[1] ?? 'carriera'}`, meta });
+      await accountApi.restoreSave(item.slot, snapshot, { expectedRevision: item.remote?.revision ?? 0, name: cloudName(snapshot, meta), meta });
       syncEngine.resolve(item.careerId); setDeclined(item.careerId, false);
       account.message = 'Versione online sostituita con quella di questo browser. La precedente è tra le versioni precedenti.'; account.error = '';
       await refreshCloud();
@@ -631,11 +650,14 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   applySettings();
   watchSeason();   // seasonal theme from the real date (core/season.js), off by itself after 6 January 2027
   // The interface is written in Italian; in English it is translated as it is drawn (core/i18n.js). A change of language redraws the same screen with the same data.
+  // The parties the player has founded or named keep their name, whole, in every sentence.
+  let namedParties = null;
+  store.subscribe(state => { const list = state.dataset?.parties; if (!list || list === namedParties) return; namedParties = list; keepNames('career', list.filter(party => party.source === DATA_SOURCES.USER).map(party => party.officialName ?? party.name)); });
   // What the phrase book does not know is translated by the server (provider and key are there, never here), kept on the device and reused; the names of parties, people and places are protected.
   // one translator per target language (French, Spanish and Russian have no reviewed phrase book: only this service, on request; each has its own cache on the device)
   // The automatic translator (core/i18n-auto.js) is only needed outside Italian: its module is fetched when the language is not Italian, at start or when it changes.
   let translatorsLoading = null;
-  const installTranslators = () => translatorsLoading ??= import('../core/i18n-auto.js?v=20261222-1').then(({ createAutoTranslator }) => {
+  const installTranslators = () => translatorsLoading ??= import('../core/i18n-auto.js?v=20261222-2').then(({ createAutoTranslator }) => {
     for (const target of ['en', 'fr', 'es', 'ru']) setAutoTranslator(createAutoTranslator({
       target, base: accountApiBase(), onTranslated: () => retranslate(),
       names: () => [...store.getState().dataset.parties, ...realParties()].flatMap(item => [item.officialName, item.displayName, item.name, item.abbreviation]).concat(store.getState().dataset.politicians.flatMap(item => [item.displayName, item.fullName]))
@@ -695,11 +717,11 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const gameParty = store.hasCareer() ? state.game?.party ?? null : null;
     const record = gameParty ? (findParty(gameParty.partyId) ?? { id: gameParty.partyId, label: gameParty.label }) : null;
     const force = record ? state.world?.parties?.find(item => item.isPlayer) : null;
-    return partyIdentity({ party: record, force, logo: record ? logoFor(record) : null });
+    return partyIdentity({ party: record, force, logo: record ? logoFor(record) : null, office: !record && store.hasCareer() && isScenarioStart(state.career) ? { title: positionOf(state) ?? modeProfile(state.career).label, place: STATE_FORMS[state.regime?.form]?.label ?? modeProfile(state.career).label } : null });
   };
   // The same for a saved career known only by its meta (slots, online saves): the party it was saved in.
   const metaIdentity = meta => {
-    if (!meta?.party || meta.party === 'Indipendente') return partyIdentity();
+    if (!meta?.party || meta.party === 'Indipendente' || (!meta.partyId && meta.scenario)) return partyIdentity({ office: meta?.scenario ? { title: meta.role, place: meta.scenario } : null });
     const record = meta.partyId ? findParty(meta.partyId) : null;
     return partyIdentity({ party: record ?? { id: meta.partyId ?? null, label: meta.party }, logo: record ? logoFor(record) : null });
   };
@@ -713,7 +735,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     return {
       hallIdentity, loading: dataLoading(), logos: logoCatalogView(),
       ...(store.hasCareer() && store.getState().regime && !store.getState().regime.ended ? { guideForm: stateFormOf(store.getState()), modeGuide: modeGuideOf(stateFormOf(store.getState()), regimeRoleOf(store.getState().career)) } : {}),
-      hasCareer: store.hasCareer(), meta: store.currentMeta(), identity: store.hasCareer() ? careerIdentity(store.getState()) : null, identityOf: metaIdentity, hall: store.hallOfFame(id => !careerBlocked(id)), slots: store.listSlots().filter(slot => !careerBlocked(slot.careerId)).map(slot => menu.view === 'carica' ? { ...slot, info: store.slotInfo(slot.id) } : slot), versions: menu.view === 'carica' ? store.localVersions().filter(item => !careerBlocked(item.careerId)) : [], protectedCount: store.listSlots().filter(slot => careerBlocked(slot.careerId)).length + (menu.view === 'carica' ? store.localVersions().filter(item => careerBlocked(item.careerId)).length : 0), saving: store.saveStatus(), lastSaved: store.getLastSaved(), unsaved: store.hasUnsavedChanges(), settings, error: menu.error, account, gate: gateOf(),
+      hasCareer: store.hasCareer(), meta: store.currentMeta(), slotCloud: cloudStateOf, cloudSaves: menu.view === 'carica' ? cloudRows() : [], identity: store.hasCareer() ? careerIdentity(store.getState()) : null, identityOf: metaIdentity, hall: store.hallOfFame(id => !careerBlocked(id)), slots: store.listSlots().filter(slot => !careerBlocked(slot.careerId)).map(slot => menu.view === 'carica' ? { ...slot, info: store.slotInfo(slot.id) } : slot), versions: menu.view === 'carica' ? store.localVersions().filter(item => !careerBlocked(item.careerId)) : [], protectedCount: store.listSlots().filter(slot => careerBlocked(slot.careerId)).length + (menu.view === 'carica' ? store.localVersions().filter(item => careerBlocked(item.careerId)).length : 0), saving: store.saveStatus(), lastSaved: store.getLastSaved(), unsaved: store.hasUnsavedChanges(), settings, error: menu.error, account, gate: gateOf(),
       stats: [[realDatabase.manifest?.politiciansInOffice ?? collections.politicians ?? 0, 'parlamentari in carica'], [collections.laws ?? 0, 'atti della XIX legislatura'], [collections.twoPerThousand ?? 0, 'partiti reali nel 2×1000'], [collections.parliamentaryGroups ?? 0, 'gruppi parlamentari']]
     };
   };
@@ -750,7 +772,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // none; no logo is ever matched by name, and no third-party logo comes with the game.
   // the logo of a party: the player's own, else the one the owner published for everyone (catalogue), else the one of a party the player founded
   const logoFor = party => (party?.id ? resolveLogo(party.id) : null) ?? (party?.id ? sharedLogoUrl(party.id) : null) ?? (party?.source === DATA_SOURCES.USER && party.logo?.kind === 'ref' && party.logo.partyId ? (resolveLogo(party.logo.partyId) ?? sharedLogoUrl(party.logo.partyId)) : null) ?? (party?.source === DATA_SOURCES.USER && party.logo ? userPartyLogo(party) : null);
-  settled().then(() => import('./person-marks.js?v=20261222-1')).then(({ setPartyLogoResolver }) => setPartyLogoResolver(logoFor)).catch(() => {});
+  settled().then(() => import('./person-marks.js?v=20261222-2')).then(({ setPartyLogoResolver }) => setPartyLogoResolver(logoFor)).catch(() => {});
   // Verified party offices only: when the dataset has none, the field stays empty.
   const realLeader = partyId => {
     const roles = (realDatabase.partyLeaderships ?? []).filter(item => item.partyId === partyId && item.source === DATA_SOURCES.REAL && item.verified === true);
@@ -955,7 +977,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const mpFrom = wizard ? null : menu.open ? (menu.view === 'multiplayer' ? 'menu' : null) : state.ui.activePage === 'multiplayer' && !state.scene && !state.night ? 'career' : null;
     if (mpFrom) {
       let host = root.querySelector?.(':scope > politicando-multiplayer');
-      if (!host || host.dataset.from !== mpFrom) { root.innerHTML = `<politicando-multiplayer data-from="${mpFrom}"></politicando-multiplayer><div class="app-shell mp-app-extras"></div>`; import('./multiplayer-page.js?v=20261222-1').catch(() => {}); }
+      if (!host || host.dataset.from !== mpFrom) { root.innerHTML = `<politicando-multiplayer data-from="${mpFrom}"></politicando-multiplayer><div class="app-shell mp-app-extras"></div>`; import('./multiplayer-page.js?v=20261222-2').catch(() => {}); }
       root.lastElementChild.innerHTML = `${renderConfirmDialog(pendingConfirm)}${state.ui.toast && settings.toasts === 'on' ? `<div class="toast" role="status">${icon('spark', 17)}${esc(state.ui.toast)}</div>` : ''}`;
       if (state.ui.toast) { clearTimeout(toastTimer); toastTimer = setTimeout(() => { const s = store.getState(); if (s.ui.toast) { s.ui.toast = null; root.querySelector?.('.toast')?.remove?.(); } }, { short: 1600, normal: 3200, long: 6000 }[settings.toastLength] ?? 3200); }
       if (pendingConfirm) root.querySelector?.('[data-confirm="cancel"]')?.focus?.();
@@ -1060,10 +1082,10 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       const template = { incoronazione: 'incoronazione', successione: 'successione', giuramento: 'cerimonia', 'giuramento-corona': 'cerimonia', insediamento: 'insediamento' }[shot.kind];
       try { dir.openWith(builders => builders.sequenceFromTemplate(template, { head: name, heir: name }, { id: `cine-${shot.id}`, seed: shot.id }), { studio: false }).catch(() => { /* the static card stays */ }); setTimeout(() => store.cinematicDone(), 0); } catch { /* the static card stays */ }
     } }
-    if (typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches) import('./mobile-fold.js?v=20261222-1').then(module => module.foldLongLists(root, state.ui.activePage)).catch(() => {});
+    if (typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches) import('./mobile-fold.js?v=20261222-2').then(module => module.foldLongLists(root, state.ui.activePage)).catch(() => {});
     playUiMotion(root, { motion: settings.interfaceMotion, key: `${state.ui.activePage}|${state.game?.week?.index ?? ''}|${state.career?.id ?? ''}` });
     // a long page gets its index («In questa pagina») once the page is drawn; a lazy page that is still loading is looked at again when it arrives (the next drawing)
-    if (!wizard && !menu.open) import('./page-outline.js?v=20261222-1').then(module => module.addPageOutline(root)).catch(() => {});
+    if (!wizard && !menu.open) import('./page-outline.js?v=20261222-2').then(module => module.addPageOutline(root)).catch(() => {});
     fadeScrollableTabs(root);
     // Impostazioni shows the state of the push notifications: it is read again when the section appears (at most every 15 seconds), never while a request is running.
     if (pushApi && !pushUi.busy && Date.now() - pushUi.at > 15000 && root.querySelector?.('[data-settings-group="Notifiche push"]')) refreshPush();
@@ -1134,8 +1156,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // what those checks need is filled from the scenario (altCareerDefaults) before its checks run.
   const wizardStepErrors = step => {
     const view = wizardStepsOf(wizard)[step - 1]?.[3];
-    if (wizard.modeFamily === 'alternativa') altCareerDefaults(wizard);
-    if (view === 'scenario') return [...(rolesOfScenario(wizard.scenario).some(item => item.id === wizard.regimeRole) ? [] : ['Scegli la carica che ricopri nello scenario.']), ...[startDateProblem(wizard.startDate, wizard.currentDate)].filter(Boolean)];
+    if (wizard.modeFamily === 'alternativa') altCareerDefaults(wizard, realDatabase.parliamentaryGroups ?? []);
+    if (view === 'scenario') return [...(rolesOfScenario(wizard.scenario).some(item => item.id === wizard.regimeRole) ? [] : ['Scegli la carica che ricopri nello scenario.']), ...(wizard.regimeRole === 'dirigente' && !wizard.altParty ? ['Scegli il partito che dirigi nel Regno.'] : []), ...[startDateProblem(wizard.startDate, wizard.currentDate)].filter(Boolean)];
     if (wizard.modeFamily === 'alternativa' && view === 6) return [];
     return [...(view === 5 ? [startDateProblem(wizard.startDate, wizard.currentDate)].filter(Boolean) : []), ...validateWizardStep(wizard, view, selectableParties(), realDatabase.parliamentaryGroups ?? [], wizardTerritory(), { requireTerritory: true }), ...(view === 5 && wizard.modeFamily !== 'alternativa' ? [...store.pollScenarioView(pollScenarioOf(wizard)).problems, ...[startDateProblem(wizard.startDate, wizard.currentDate)].filter(Boolean)] : [])];
   };
@@ -1478,7 +1500,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       // The career in progress is kept, and the browser's confirmation waited for, before the new one takes its place: if it cannot be kept nothing is replaced.
       await store.preserveCurrent();
       wizard.startDate = wizard.currentDate;
-      if (wizard.modeFamily === 'alternativa') altCareerDefaults(wizard);
+      if (wizard.modeFamily === 'alternativa') altCareerDefaults(wizard, realDatabase.parliamentaryGroups ?? []);
       const photoSource = wizard.photoSource ?? null; delete wizard.photoSource;
       const player = store.createCareer(wizard,realParties(),realDatabase.parliamentaryGroups ?? []);
       // A career created while signed in is the account's from the start: its first saved copy goes online (the player can still choose «solo qui» later). Created signed out, it stays local.
@@ -1536,7 +1558,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // A second tap on the same consequential button within a moment is the same tap twice (a nervous thumb, a double click): it is dropped, so a week is never closed twice nor a campaign started twice. Registered first (capture),
   // before the handlers below see the click. Only the actions that change the career are covered, the steppers and the tabs keep taking every tap.
   // Actions with economic or political effects (Fase 2.8): a double tap runs them once. They are drawn again after the first tap, so the second tap is recognised by what it does (its data-* attributes), not by the element.
-  const EFFECT_TAP = '[data-world-term],[data-counter-answer],[data-primaries-action],[data-national-coalition],[data-world-register],[data-world-withdraw],[data-life-merge],[data-life-dissolve],[data-life-request],[data-membership-apply],[data-membership-campaign],[data-menu-action="save-slot"],[data-action="save"]';
+  const EFFECT_TAP = '[data-world-term],[data-counter-answer],[data-primaries-action],[data-national-coalition],[data-world-register],[data-world-withdraw],[data-life-merge],[data-life-dissolve],[data-life-request],[data-membership-apply],[data-membership-campaign]';   // («Salva» opens a dialog, which guards its own confirmation)
   const SINGLE_TAP = `[data-action="advance"],[data-action="campaign-start"],[data-action="advance-to-date"],[data-confirm="ok"],[data-report-close],[data-review-open],${EFFECT_TAP}`;
   const tapKey = el => el.matches('[data-action="advance"]') ? 'advance' : el.matches(EFFECT_TAP) ? el.getAttributeNames().filter(name => name.startsWith('data-')).map(name => `${name}=${el.getAttribute(name)}`).join('&') : el;
   let lastTap = { el: null, at: 0 };
@@ -1549,7 +1571,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     return notice;
   };
 
-  settled().then(() => import('./chart-interact.js?v=20261222-1')).then(({ installChartInteraction }) => installChartInteraction(root)).catch(() => {});
+  settled().then(() => import('./chart-interact.js?v=20261222-2')).then(({ installChartInteraction }) => installChartInteraction(root)).catch(() => {});
   root.addEventListener('click', event => {
     const el = event.target.closest?.(SINGLE_TAP);
     if (!el) return;
@@ -1621,17 +1643,18 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         // A new career needs an account (when the account service is reachable): the account comes first.
         // Unreachable service: the welcome says so and offers “Inizia senza account” (and “Riprova”) at once.
         else if (data.menu === 'nuova' && account.status !== 'none' && !account.user && !menu.localStart) { menu.view = 'benvenuto'; menu.needAccount = true; menu.reveal = true; playSound('click'); }
-        else if (data.menu === 'negozio') { playSound('click'); shop.open('adfree'); return; }
+        else if (data.menu === 'profilo') { playSound('click'); hub.open(); return; }
+        else if (data.menu === 'negozio') { playSound('click'); shop.open('evidenza'); return; }
         else if (data.menu === 'nuova') { playSound('confirm'); await openNewGame(); return; }
         else if (data.menu === 'account' && data.accountMode) { menu.view = 'account'; account.mode = data.accountMode; account.error = ''; account.message = ''; menu.reveal = true; playSound('click'); }
-        else if (data.menu) { menu.view = menu.view === data.menu ? 'home' : data.menu; playSound('click'); if (menu.view === 'multiplayer') { import('./multiplayer-page.js?v=20261222-1'); } if (menu.view === 'loghi') { await openLogoCatalog(); return; } if (menu.view === 'account' && account.user && !account.info) await refreshCloud({ info: true }); }
+        else if (data.menu) { menu.view = menu.view === data.menu ? 'home' : data.menu; playSound('click'); if (menu.view === 'multiplayer') { import('./multiplayer-page.js?v=20261222-2'); } if (menu.view === 'loghi') { await openLogoCatalog(); return; } if (menu.view === 'carica' && account.user) { refreshCloud().then(() => { if (menu.open && menu.view === 'carica') render(store.getState(), store.getLastSaved()); }); } if (menu.view === 'account' && account.user && !account.info) await refreshCloud({ info: true }); }
         else if (data.menuAction === 'start-local') { menu.localStart = true; markOnboarding({ localStart: true }); playSound('confirm'); await openNewGame(); return; }
         else if (data.menuAction === 'gate-login') { menu.view = 'account'; account.mode = 'login'; account.error = ''; account.message = ''; menu.reveal = true; playSound('click'); }
         else if (data.menuAction === 'gate-local') {
           const id = careerIdNow();
           if (id && gateOf()) confirmThen({ title: 'Continuare solo in questo browser?', body: `Questa carriera è collegata all’account «${accountApi.ownerOf(id)}». Continuando qui non verrà né caricata online né sincronizzata con nessun account; il collegamento e le copie online non vengono toccati.`, details: ['Potrai riportarla online in qualsiasi momento da «Salva ora online», con l’account a cui appartiene.', 'Nessun salvataggio viene eliminato.'], confirmLabel: 'Usa localmente' }, async () => { accountApi.useLocally(id); menu.open = false; playSound('confirm'); await enterHome(); });
         }
-        else if (data.menuAction === 'save-slot') { assertAvailable(careerIdNow()); store.saveToSlot(); playSound('success'); }
+        else if (data.menuAction === 'save-slot') { assertAvailable(careerIdNow()); openSaveDialog('new'); return; }
         else if (data.menuAction === 'ads-privacy') { adMob.showPrivacyOptions().catch(() => {}); }
         else if (data.menuAction === 'export') { assertAvailable(careerIdNow()); download(store.exportSave(), `politicando-partita-${new Date().toISOString().slice(0, 10)}.json`); }
         else if (data.menuAction === 'export-archive') {
@@ -1663,7 +1686,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           confirmThen({ title: 'Ripristinare questa copia?', body: version ? `Torna la copia di ${version.player}, settimana ${version.week} (${formatDate(version.gameDate)}).` : 'Torna questa copia di sicurezza.', details: [...(version?.older ? ['Esiste una versione più avanzata di questa carriera: la copia torna come carriera separata, con una nuova identità. Quella più avanzata non viene toccata.'] : []), ...(store.hasCareer() ? ['La partita in corso viene prima messa in uno slot automatico: se non si riesce a conservarla, nulla viene sostituito.'] : [])], confirmLabel: version?.older ? 'Ripristina come nuova carriera' : 'Ripristina' }, async () => { await store.preserveCurrent(); store.restoreLocalVersion(data.versionRestore); menu.open = false; playSound('success'); await enterHome(); });
           return;
         }
-        else if (data.slotDelete) { const slot = store.listSlots().find(item => item.id === data.slotDelete); assertAvailable(slot?.careerId); confirmThen({ title: 'Eliminare questo salvataggio?', body: `«${slot?.name ?? 'Salvataggio'}» verrà eliminato da questo browser. L’operazione non si può annullare.`, confirmLabel: 'Elimina salvataggio', tone: 'danger' }, () => store.deleteSlot(data.slotDelete)); return; }
+        else if (data.slotDelete) { const slot = store.listSlots().find(item => item.id === data.slotDelete); assertAvailable(slot?.careerId); confirmThen({ title: 'Eliminare la copia da questo dispositivo?', body: `«${slot?.name ?? 'Salvataggio'}» verrà eliminata solo da questo dispositivo: una eventuale copia online non viene toccata. L’operazione non si può annullare.`, confirmLabel: 'Elimina dal dispositivo', tone: 'danger' }, () => store.deleteSlot(data.slotDelete)); return; }
         else if (data.settingKey === 'language') { await setLanguage(data.settingValue); settings = loadSettings(settingsScope()); applySettings(); playSound('click'); }
         else if (data.settingKey) { settings = saveSetting(data.settingKey, data.settingValue, settingsScope()); if (data.settingKey === 'newsPopup') { if (data.settingValue === 'off') newsPopup = null; else newsPopupHoldWeek = store.getState().game?.week?.index ?? null; } applySettings(); playSound('click'); }
         else if ('reportClose' in data) {
@@ -1683,7 +1706,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           account.busy = false;
         }
         else if (data.cloudLoad) {
-          const load = async () => { const remote = await downloadSave(data.cloudLoad, { commit: false }); await store.preserveCurrent(); adoptCloud(data.cloudLoad, remote, 'Carriera recuperata dal tuo account'); account.currentSlot = data.cloudLoad; menu.open = false; playSound('success'); await enterHome(); };
+          // the player chose the online one: a conflict of that career has nothing left to decide (the copy of this device is kept among the automatic ones)
+          const load = async () => { const remote = await downloadSave(data.cloudLoad, { commit: false }); await store.preserveCurrent(); const loaded = adoptCloud(data.cloudLoad, remote, 'Carriera recuperata dal tuo account'); if (accountApi.compareProgress(accountApi.progressOf(loaded), accountApi.progressOf(remote.state)) === 0) { syncEngine.resolve(loaded.career.id); refreshSyncView(); } account.currentSlot = data.cloudLoad; menu.open = false; playSound('success'); await enterHome(); };
           if (store.hasCareer() && store.hasUnsavedChanges()) { confirmThen({ title: 'Caricare la carriera online?', body: 'La partita in corso ha modifiche non salvate: verrà salvata in uno slot prima di caricare la carriera dal tuo account.', confirmLabel: 'Carica' }, load); return; }
           await load();
         }
@@ -1859,7 +1883,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           // the manager of a committee is chosen from the shortlist, like every local leader
           const roster = store.cadreRoster(data.committeeId);
           if (!roster) throw new Error('Comitato non disponibile.');
-          const { openCadreRoster } = await import('./cadre-roster.js?v=20261222-1');
+          const { openCadreRoster } = await import('./cadre-roster.js?v=20261222-2');
           const picked = await openCadreRoster(roster, { replace: Boolean(roster.holder) });
           if (!picked) return;
           store.committeeAction('responsabile', { committeeId: data.committeeId, candidateId: picked });
@@ -2035,7 +2059,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         const committeeId = data.lifeCadre === 'recluta' ? data.committeeId : (store.getState().game?.party?.life?.cadres ?? []).find(item => item.id === data.cadreId)?.committeeId;
         const roster = committeeId ? store.cadreRoster(committeeId) : null;
         if (!roster) { store.getState().ui.toast = 'Comitato non disponibile.'; render(store.getState(), store.getLastSaved()); return; }
-        const { openCadreRoster } = await import('./cadre-roster.js?v=20261222-1');
+        const { openCadreRoster } = await import('./cadre-roster.js?v=20261222-2');
         const picked = await openCadreRoster(roster, { replace: data.lifeCadre === 'sostituisci', cost: data.lifeCadre === 'recluta' ? '1 giorno · 200 €' : '1 giorno · 2 cap.' });
         if (!picked) return;
         try { store.partyCadreAction({ action: data.lifeCadre, cadreId: data.cadreId ?? null, committeeId: data.lifeCadre === 'recluta' ? committeeId : null, candidateId: picked }); playSound('confirm'); } catch (error) { playSound('failure'); store.getState().ui.toast = error.message; }
@@ -2266,6 +2290,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
       return;
     }
+    const regimePush = event.target.closest('[data-regime-push]');
+    if (regimePush) {
+      try { store.regimePush(regimePush.dataset.regimePush); playSound('confirm'); }
+      catch (error) { playSound('failure'); store.getState().ui.toast = error.message; render(store.getState(), store.getLastSaved()); }
+      return;
+    }
     const regimeAct = event.target.closest('[data-regime-act]');
     if (regimeAct) {
       try { store.regimeAct(regimeAct.dataset.regimeAct); playSound('confirm'); }
@@ -2382,7 +2412,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (!vote) throw new Error('Questa votazione non è più aperta.');
         const mode = floorControl.dataset.floorMode === 'diretta' && !vote.deferred ? 'diretta' : 'simulata';
         store.setFloorMode(voteId, mode);
-        const [floor, aulaModule] = await Promise.all([import('./floor-view.js?v=20261222-1'), import('./aula-view.js?v=20261222-1')]);
+        const [floor, aulaModule] = await Promise.all([import('./floor-view.js?v=20261222-2'), import('./aula-view.js?v=20261222-2')]);
         // Before the floor overlay opens, never after: it cannot be tracked by adBlocked() until openFloor() below has actually set it current.
         await adMob.hideBanner?.();
         const motion = document.documentElement.dataset.sceneMotion ?? settings.sceneMotion;
@@ -2411,7 +2441,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const aulaControl = event.target.closest('[data-aula-open],[data-aula-local]');
     if (aulaControl) {
       try {
-        const module = await import('./aula-view.js?v=20261222-1');
+        const module = await import('./aula-view.js?v=20261222-2');
         // Same as the floor overlay above: hidden before openAula() opens it, since isAulaOpen() cannot see it yet.
         await adMob.hideBanner?.();
         let aula = null;
@@ -2426,7 +2456,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         // Live only while the vote is the one Home offers (decided, held in the last two weeks, not followed yet): it plays seat by seat, resumes where it was left and is marked seen at the end.
         // Any other (one already followed, an older one, the history of the votes) opens on the official result, clearly marked as concluded: no animation, nothing saved, nothing applied.
         const voteKey = aulaControl.dataset.aulaOpen ? aulaControl.dataset.aulaOpen : `local:${aulaControl.dataset.aulaLocal}`;
-        const { liveVoteOffer } = await import('./game-mode.js?v=20261222-1');
+        const { liveVoteOffer } = await import('./game-mode.js?v=20261222-2');
         const live = liveVoteOffer(store.getState())?.id === voteKey;
         const left = store.getState().game?.flags?.aulaProgress;
         const start = live && left?.voteId === voteKey ? left.shown : 0;
@@ -2893,7 +2923,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (wizard && event.target.closest('[data-wizard-dossier]')) { root.querySelector('[data-dossier]')?.scrollIntoView?.({ behavior: settings.interfaceMotion === 'full' ? 'smooth' : 'auto', block: 'start' }); return; }
     const roleChoice = event.target.closest('[data-wizard-role]')?.dataset.wizardRole;
     if (wizard && roleChoice) { syncWizardDraft(); wizard.regimeRole = roleChoice; keepWizardScroll(); return; }
-    if (wizard && event.target.closest('[data-wizard-begin]') && wizard.pick) { const fields = careerFieldsOf(wizard.pick); wizard.gameMode = fields.gameMode; wizard.modeFamily = fields.modeFamily; wizard.scenario = fields.scenario; wizard.regimeRole = fields.scenario ? (rolesOfScenario(fields.scenario).some(item => item.id === wizard.regimeRole) ? wizard.regimeRole : defaultRegimeRole(fields.scenario)) : null; wizard.family = fields.modeFamily; wizard.step = 1; render(store.getState(), store.getLastSaved()); return; }
+    if (wizard && event.target.closest('[data-wizard-begin]') && wizard.pick) { const fields = careerFieldsOf(wizard.pick); const access = modeAccess(fields.scenario, { entitlements: { mode_monarchia: entitlements.has('mode_monarchia'), mode_crisi: entitlements.has('mode_crisi') } }); if (!access.ok) { shop.open('modalita'); return; } wizard.gameMode = fields.gameMode; wizard.modeFamily = fields.modeFamily; wizard.scenario = fields.scenario; wizard.regimeRole = fields.scenario ? (rolesOfScenario(fields.scenario).some(item => item.id === wizard.regimeRole) ? wizard.regimeRole : defaultRegimeRole(fields.scenario)) : null; wizard.family = fields.modeFamily; wizard.step = 1; render(store.getState(), store.getLastSaved()); return; }
     const wizardAction = event.target.closest('[data-wizard-action]')?.dataset.wizardAction;
     const goto = Number(event.target.closest('[data-wizard-goto]')?.dataset.wizardGoto || 0);
     if (wizard && (wizardAction || goto)) {
@@ -2942,7 +2972,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       if (photoPick) {
         syncWizardDraft();
         // the photo is read on the device and becomes the CHOICES of the avatar (ui/photo-avatar.js); the reduced photo stays in the draft (memory only) until the career is created
-        const answer = photoPick.matches('[data-avatar-photo]') ? await (await import('./photo-avatar.js?v=20261222-1')).openPhotoAvatar({ avatar: wizard.avatar, gender: wizard.gender, source: wizard.photoSource ?? null }) : { removeSource: true };
+        const answer = photoPick.matches('[data-avatar-photo]') ? await (await import('./photo-avatar.js?v=20261222-2')).openPhotoAvatar({ avatar: wizard.avatar, gender: wizard.gender, source: wizard.photoSource ?? null }) : { removeSource: true };
         if (!wizard) return;
         if (answer?.avatar) { wizard.avatar = answer.avatar; wizard.errors = []; }
         if (answer?.removeSource) wizard.photoSource = null; else if (answer?.source) wizard.photoSource = answer.source;
@@ -2969,6 +2999,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         const body = root.querySelector?.('.wizard-body'); if (body) body.scrollTop = top;
         return;
       }
+      const hubOpen = event.target.closest('[data-hub-open]'); if (hubOpen) { event.preventDefault(); playSound('click'); const seen = hubOpen.closest('[data-reward-notice]')?.dataset.rewardNotice; if (seen) { rewardsApi?.dismissNotice(seen); render(store.getState(), store.getLastSaved()); } hub.open(hubOpen.dataset.hubOpen || null); return; }
       const shopOpen = event.target.closest('[data-shop-open]');
       if (shopOpen) { syncWizardDraft(); shop.open(shopOpen.dataset.shopOpen, { product: shopOpen.dataset.shopProduct ?? null }); return; }
       const avatarChoice = event.target.closest('[data-avatar-field]');
@@ -3129,17 +3160,17 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       // the full editor (every trait, clothes and accessories the player may use) in a dialog; the photo is an alternative that opens from it
       const player = store.getState().dataset?.politicians?.find(item => item.id === store.getState().career?.playerId);
       if (!player) return;
-      const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261222-1');
+      const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261222-2');
       const answer = await openAvatarEditorDialog({ avatar: avatarOf(player), gender: player.gender ?? null });
       if (answer?.avatar) { try { store.setPlayerAvatar(answer.avatar); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); }
       else if (answer?.shop) shop.open(answer.shop, { product: answer.product ?? null });
-      else if (answer?.photo) { const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261222-1'); const photo = await openPhotoAvatar({ avatar: answer.photo, gender: player.gender ?? null, source: (await photoStoreApi()).photoAvatarOf(player.id) }); if (photo) { try { store.setPlayerAvatar(photo.avatar); if (photo.removeSource) (await photoStoreApi()).removePhotoAvatar(player.id); else if (photo.source) (await photoStoreApi()).savePhotoAvatar(player.id, photo.source); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); } }
+      else if (answer?.photo) { const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261222-2'); const photo = await openPhotoAvatar({ avatar: answer.photo, gender: player.gender ?? null, source: (await photoStoreApi()).photoAvatarOf(player.id) }); if (photo) { try { store.setPlayerAvatar(photo.avatar); if (photo.removeSource) (await photoStoreApi()).removePhotoAvatar(player.id); else if (photo.source) (await photoStoreApi()).savePhotoAvatar(player.id, photo.source); playSound('confirm'); } catch (error) { store.getState().ui.toast = error.message; } render(store.getState(), store.getLastSaved()); } }
     }
     else if (action === 'photo-avatar') {
       // edit the avatar of the character: the saved choices, and the photo this device kept (ui/photo-avatar.js, core/photo-avatar-store.js); only the choices go into the career
       const player = store.getState().dataset?.politicians?.find(item => item.id === store.getState().career?.playerId);
       if (!player) return;
-      const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261222-1');
+      const { openPhotoAvatar } = await import('./photo-avatar.js?v=20261222-2');
       const answer = await openPhotoAvatar({ avatar: avatarOf(player), gender: player.gender ?? null, source: (await photoStoreApi()).photoAvatarOf(player.id) });
       if (!answer) return;
       try {
@@ -3152,18 +3183,18 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     }
     else if (action === 'date-picker') {
       // the calendar of the top bar only picks the day: the advance is the one below (same confirmation, same engine)
-      const { openDateJump } = await import('./date-jump.js?v=20261222-1');
+      const { openDateJump } = await import('./date-jump.js?v=20261222-2');
       const target = await openDateJump(store.getState(), { initial: views.filters.advanceDate || null });
       if (target) { views.filters.advanceDate = target; confirmAdvanceTo(target); }
     }
     else if (action === 'advance-to-date') {
       confirmAdvanceTo(views.filters.advanceDate || root.querySelector('[data-view-filter-select="advanceDate"]')?.value || '');
     }
-    else if (action === 'shop') shop.open('adfree');
+    else if (action === 'shop') shop.open('evidenza');
     else if (action === 'menu') { menu.open = true; menu.view = 'home'; render(store.getState(), store.getLastSaved()); }
     else if (action === 'hall') { menu.open = true; menu.view = 'hall'; render(store.getState(), store.getLastSaved()); }
     else if (action === 'account') { menu.open = true; menu.view = 'account'; await refreshCloud({ info: true }); render(store.getState(), store.getLastSaved()); }
-    else if (action === 'save') { renderHold++; try { store.save(); } finally { renderHold--; } tutorialProof.saved = true; render(store.getState(), store.getLastSaved()); }   // one redraw: store.save() emits, and the drawn screen is the one below
+    else if (action === 'save') { openSaveDialog(); return; }   // name, note and where (ui/save-dialog.js); the automatic saves never pass from here
     else if (action === 'export-save') { if (store.hasCareer()) download(store.exportSave(), `politicando-partita-${new Date().toISOString().slice(0, 10)}.json`); }
     else if (action === 'campaign-start') {
       try {
@@ -3247,7 +3278,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         account.busy = 'delete'; render(store.getState(), store.getLastSaved());
         try {
           const result = await deleteAccount(data.password, data.confirm);
-          syncEngine.forget(result?.username ?? account.user?.username); account.user = null; account.saves = []; account.conflict = null; account.conflicts = []; account.currentSlot = null;
+          syncEngine.forget(result?.username ?? account.user?.username); account.user = null; account.saves = []; account.cloudAt = null; account.cloudDown = null; account.queue = []; account.conflict = null; account.conflicts = []; account.currentSlot = null;
           account.message = `Account eliminato: online non resta nulla (${result.deleted?.saves ?? 0} salvataggi e ${result.deleted?.sessions ?? 0} sessioni rimossi). Le partite salvate in questo browser restano sul dispositivo.`;
         } catch (error) { account.error = error.message; if (['offline', 'timeout'].includes(error.code) || error.status >= 500) setAccountStatus('unreachable'); }
         account.busy = false;
@@ -3298,7 +3329,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           // Signing in on a device that does not have the online careers: they are shown at once (never silently skipped), to load them with «Carica» or to start a new one.
           const onlineCount = mode === 'login' ? (account.saves?.length ?? 0) : 0;
           const missingHere = onlineCount && (account.saves ?? []).some(save => !save.careerId || !accountApi.linkRecord(save.careerId));
-          if (missingHere) { menu.firstRun = false; menu.open = true; menu.view = 'account'; menu.error = ''; account.message = `Hai ${onlineCount === 1 ? '1 carriera online' : `${onlineCount} carriere online`}: premi «Carica» per continuarla su questo dispositivo. La partita in corso, se c’è, viene salvata prima e non viene persa.`; }
+          if (missingHere) { menu.firstRun = false; menu.open = true; menu.view = 'carica'; menu.error = ''; account.message = `Hai ${onlineCount === 1 ? '1 carriera online' : `${onlineCount} carriere online`}: premi «Carica» per continuarla su questo dispositivo. La partita in corso, se c’è, viene salvata prima e non viene persa.`; }
           else           if (menu.firstRun) { menu.firstRun = false; menu.view = 'home'; menu.error = ''; account.message = ''; }
           else if (mode === 'register' && onboarding().tour !== 'done') { menu.view = 'tour'; menu.tourStep = 0; menu.reveal = true; }
           else if (wanted) { await openNewGame(); return; }
@@ -3538,7 +3569,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const proposal = { kind: form.dataset.termKind, partyId: form.querySelector('[data-term-party]')?.value ?? null, extra: Number(form.querySelector('[data-term-extra]')?.value) || undefined, office: form.querySelector('[data-term-office]')?.value ?? undefined };
     let preview = null;
     try { preview = store.previewAllianceTerm(proposal, form.dataset.termElection); } catch { preview = null; }
-    import('./alliance-panels.js?v=20261222-1').then(({ termPreviewHtml }) => { const host = form.querySelector('[data-term-preview]'); if (host) host.innerHTML = termPreviewHtml(preview); }).catch(() => {});
+    import('./alliance-panels.js?v=20261222-2').then(({ termPreviewHtml }) => { const host = form.querySelector('[data-term-preview]'); if (host) host.innerHTML = termPreviewHtml(preview); }).catch(() => {});
   });
   root.addEventListener('input', event => {
     const field = event.target?.closest?.('[data-coalition-filter]');
@@ -3677,7 +3708,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (field.matches('[data-wizard-municipality-search]')) { wizard.municipalityLimit = 40; deferFocusRender('[data-wizard-municipality-search]'); }
   });
   // The guided fields of the programme editor (ui/program-guide.js, loaded with the page of the programme): the choices of an area fill the fields, which stay editable.
-  const guided = (event, handler) => { if (event.target.closest?.('[data-proposal-form],[data-proposal-edit-form]')) import('./program-guide.js?v=20261222-1').then(guide => guide[handler](event, store)).catch(() => {}); };
+  const guided = (event, handler) => { if (event.target.closest?.('[data-proposal-form],[data-proposal-edit-form]')) import('./program-guide.js?v=20261222-2').then(guide => guide[handler](event, store)).catch(() => {}); };
   root.addEventListener('input', event => guided(event, 'onGuideEvent'));
   root.addEventListener('focusin', event => guided(event, 'onGuideFocus'));
   const restoreIniDraft = async (topicId, draft) => {
@@ -4062,7 +4093,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (target.page === 'impostazioni') pushApi.takePendingRoute();
     const inCareer = Boolean(store.getState().game) && !gateOf();
     if (target.page === 'multiplayer') {
-      await import('./multiplayer-page.js?v=20261222-1');
+      await import('./multiplayer-page.js?v=20261222-2');
       if (inCareer) { menu.open = false; menu.view = 'home'; setHash('multiplayer'); await ensurePageData('multiplayer'); store.getState().ui.activePage = 'multiplayer'; }
       else { menu.open = true; menu.view = 'multiplayer'; }
     } else if (target.page === 'impostazioni') { if (inCareer) { menu.open = false; setHash('impostazioni'); await ensurePageData('impostazioni'); } else { menu.open = true; menu.view = 'impostazioni'; } }
@@ -4086,7 +4117,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     try { Object.assign(pushUi, await pushApi.setPushCategory(id, value), { list: pushApi.PUSH_CATEGORY_LIST, loaded: true }); pushUi.message = ''; } catch (error) { pushUi.message = error.message; await refreshPush({ redraw: false }); }
     pushUi.busy = false; render(store.getState(), store.getLastSaved());
   };
-  if (isNativeApp()) import('../core/push-client.js?v=20261222-1').then(async module => {
+  if (isNativeApp()) import('../core/push-client.js?v=20261222-2').then(async module => {
     pushApi = module;
     const hooks = { onForeground: n => { store.getState().ui.toast = [n.title, n.body].filter(Boolean).join(' · '); render(store.getState(), store.getLastSaved()); }, openRoute: openPushRoute };
     await module.initPush(hooks);
@@ -4097,7 +4128,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // The invitation to review the game on Google Play (data/repositories/review-prompt.js): Android app only, once for each installation, after enough use, in a quiet moment (after the weekly report is closed).
   // Only the installed app asks for a review: the web never fetches the module.
   let reviewPrompt = null;
-  if (isNativeApp()) import('../data/repositories/review-prompt.js?v=20261222-1').then(({ createReviewPrompt }) => {
+  if (isNativeApp()) import('../data/repositories/review-prompt.js?v=20261222-2').then(({ createReviewPrompt }) => {
     reviewPrompt = createReviewPrompt({ platform: () => { const ua = globalThis.navigator?.userAgent ?? ''; return /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) || globalThis.Capacitor?.getPlatform?.() === 'ios' ? 'ios' : null; } });
     reviewPrompt.noteLaunch();
   }).catch(() => {});
@@ -4110,7 +4141,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (reviewCard || !reviewPrompt?.due({ quiet: quietNow(), weeks: store.getState().game?.week?.index ?? 0 }) || !reviewPrompt.markShown()) return;   // recorded as shown BEFORE the card appears
     let watch = null;
     reviewCard = { setQuiet() {} };   // (a placeholder while the card module arrives: only one invitation at a time)
-    import('./review-card.js?v=20261222-1').then(({ mountReviewCard }) => {
+    import('./review-card.js?v=20261222-2').then(({ mountReviewCard }) => {
       reviewCard = mountReviewCard({ url: reviewPrompt.url, platform: reviewPrompt.platform(), onAnswer: answer => { reviewPrompt.markAnswered(answer); clearInterval(watch); reviewCard = null; } });
       // the card is only there in a quiet moment: it hides while a scene, a vote, the night, a dialog or a menu is on and comes back after (it never blocks the game)
       watch = setInterval(() => reviewCard?.setQuiet(quietNow()), 800);
@@ -4129,7 +4160,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     store.markPromisesReminded();
     let watch = null;
     reminderCard = { setQuiet() {} };
-    import('./promise-reminder.js?v=20261222-1').then(({ mountReminderCard }) => {
+    import('./promise-reminder.js?v=20261222-2').then(({ mountReminderCard }) => {
       reminderCard = mountReminderCard({ items, onAnswer: answer => { clearInterval(watch); reminderCard = null; if (answer === 'open') { const hub = items.every(item => item.source === 'impegno') ? ['carriera', 'impegni'] : ['elezioni', 'programma']; views.tabs[hub[0]] = { value: hub[1], context: sectionContext(hub[0], store.getState()) }; saveViews(); setHash(hub[0]); ensurePageData(hub[0]).finally(() => render(store.getState(), store.getLastSaved())); } } });   // the real Programme tab of the Elections hub (it used to open the hub on whatever tab was current)
       watch = setInterval(() => reminderCard?.setQuiet(quietNow()), 800);
     }).catch(() => { reminderCard = null; });
@@ -4160,7 +4191,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (!store.hasCareer() || wizard || s.night || s.scene || menu.open || pendingConfirm || document.querySelector('.welcome-reward')) return;
         const user = account.user?.username ?? null;
         if (user) {
-          const { ACCOUNT_REWARD, accountStep, settleAccountAnswer } = await import('../core/welcome-account.js?v=20261222-1');
+          const { ACCOUNT_REWARD, accountStep, settleAccountAnswer } = await import('../core/welcome-account.js?v=20261222-2');
           const step = accountStep({ key: entry.key, user });
           const answer = await accountApi.claimCommunityReward(ACCOUNT_REWARD, s.career?.id ?? null, entry.key.split('|')[1]).catch(() => null);
           const verdict = settleAccountAnswer({ key: entry.key, answer, guestKey: step.action === 'bind' ? step.guestKey : null, user });
@@ -4188,6 +4219,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // In-app purchases (Android: Google Play Billing, iOS: StoreKit 2, both through plugins/politicando-billing; the Worker verifies and grants everything). Entitlements are asked in ONE place (core/entitlements.js):
   // Ad-Free switches the automatic ads off (ads-manager), Archive Plus adds 5 manual slots (core/storage.js), the wardrobe and accessories unlock the new avatar items (core/avatar.js).
   setPremiumGate(key => entitlements.has(key));
+  setGrantGate((field, id) => entitlements.hasItem(`avatar-${field}-${id}`), () => entitlements.seasonOn());
+  globalThis.addEventListener?.('politicando:season-art', () => render(store.getState(), store.getLastSaved()));
   setSlotBonus(() => entitlements.slotBonus());
   entitlements.load(currentAccount()?.username ?? null);
   const billing = createBillingService({
@@ -4196,21 +4229,39 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   });
   const shopCareerLabel = () => { const st = store.getState(); if (!st.game || !st.career?.id) return null; const me = st.dataset?.politicians?.find(item => item.id === st.career.playerId); return me?.name ?? 'questa carriera'; };
   // The shop overlay is a module of its own: fetched the first time it is opened (the facade keeps the calls of the game as they were).
-  const shopOptions = { onToggle: () => syncBanner?.(), service: billing, careerLabel: shopCareerLabel, openAccount: () => { menu.open = true; menu.view = 'account'; account.mode = 'login'; render(store.getState(), store.getLastSaved()); } };
+  const shopOptions = { openHub: tab => hub.open(tab), passView: () => ({ pass: entitlements.seasonOn() }), onToggle: () => syncBanner?.(), service: billing, careerLabel: shopCareerLabel, openAccount: () => { menu.open = true; menu.view = 'account'; account.mode = 'login'; render(store.getState(), store.getLastSaved()); } };
+  // «Salva»: the dialog with the name, the note and the place of the save. The save itself, the state of the online copy and the errors are the real ones of the store and of the sync queue.
+  const saveNow = work => { renderHold++; try { return work(); } finally { renderHold--; } };
+  const loadSaveDialog = lazyModule(() => import('./save-dialog.js?v=20261222-2'));
+  let saveDialog = null;
+  const openSaveDialog = (target = 'current') => loadSaveDialog().then(m => {
+    saveDialog ??= m.createSaveDialog({
+      snapshot: () => { const slots = store.listSlots(), id = careerIdNow(), meta = store.currentMeta(); return { meta, avatar: meta.avatar, lastSaved: store.getLastSaved(), username: account.user?.username ?? null, linked: Boolean(account.user && id && accountApi.linkOf(id)), slots: slots.filter(slot => !slot.autoPreserve), mine: slots.filter(slot => !slot.autoPreserve && slot.careerId === id), used: slots.filter(slot => !slot.autoPreserve).length, limit: slotLimit() }; },
+      labelNow: label => store.labelSave(label),
+      saveCurrent: async () => { const outcome = saveNow(() => store.save()); if (outcome.ok) tutorialProof.saved = true; await store.whenSaved(); const status = store.saveStatus(); return { ok: status.ok && !status.dirty && !status.pending, error: status.error ?? (status.pending ? 'Il browser non ha ancora confermato la scrittura: non chiudere la pagina e riprova tra poco.' : null) }; },
+      saveCopy: async ({ name, note, id }) => { const slot = saveNow(() => store.saveToSlot(name, id, { note, named: true, autoPreserve: false })); tutorialProof.saved = true; const kept = await store.slotConfirmed(slot); return { ok: kept, error: kept ? null : 'Il browser non ha confermato la scrittura della copia.' }; },
+      pushOnline: () => syncCareer({ silent: true }), online: () => syncViewOf(), onClose: () => render(store.getState(), store.getLastSaved()), sound: name => playSound(name)
+    });
+    saveDialog.open(target);
+  }).catch(error => { menu.error = error.message; render(store.getState(), store.getLastSaved()); });
   let shopReal = null;
-  const loadShop = lazyModule(() => import('./shop-controller.js?v=20261222-1'));
+  const loadShop = lazyModule(() => import('./shop-controller.js?v=20261222-2'));
   const shopOf = async () => (shopReal ??= (await loadShop()).createShop(shopOptions));
-  const shop = { open: (...args) => shopOf().then(real => real.open(...args)), close: () => shopReal?.close(), isOpen: () => Boolean(shopReal?.isOpen()), returnAfterLogin: () => { if (shopReal) return shopReal.returnAfterLogin(); try { if (globalThis.sessionStorage?.getItem('politicando.shop.return')) { shopOf().then(real => real.returnAfterLogin()).catch(() => {}); return true; } } catch { /* none */ } return false; } };
+  const shop = { open: (...args) => args[0] === 'pass' ? hub.open('pass') : shopOf().then(real => real.open(...args)), close: () => shopReal?.close(), isOpen: () => Boolean(shopReal?.isOpen()), returnAfterLogin: () => { if (shopReal) return shopReal.returnAfterLogin(); try { if (globalThis.sessionStorage?.getItem('politicando.shop.return')) { shopOf().then(real => real.returnAfterLogin()).catch(() => {}); return true; } } catch { /* none */ } return false; } };
+  // The account hub (Reward Center, achievements, profile, Pass): an overlay of its own like the shop, fetched the first time it is opened.
+  let hubReal = null;
+  const loadHub = lazyModule(() => import('./hub-controller.js?v=20261222-2'));
+  const hub = { open: tab => loadHub().then(m => (hubReal ??= m.createHub({ rewards: () => rewardsApi, onItems: items => entitlements.setItems(account.user?.username ?? null, items), onRights: () => { billing.refresh().catch(() => {}); }, api: accountApi.accountCall, store, username: () => account.user?.username ?? null, onToggle: () => syncBanner?.(), openShop: tab => shop.open(tab ?? 'evidenza'), openAccount: shopOptions.openAccount, linkCareer: async () => { const owner = accountApi.ownerOf(careerIdNow()); if (owner && owner !== account.user?.username) { hubReal.close(); shopOptions.openAccount(); return; } store.save(); await syncCareer({ silent: false, explicit: true }); } })).open(tab)), isOpen: () => Boolean(hubReal?.isOpen()), sync: () => hubReal?.sync() };
   billing.start().catch(() => {});
   // The player of the ceremonies of the regimes (and, on the private TEST site only, the Director Mode studio).
   // The ceremonies and the studio live in their own modules, fetched the first time one is opened (a scene is never part of the first screen). The facade keeps the same calls: `open` waits for the module,
   // `openWith` also waits for the sequence builders of core/director.js, `isOpen` and `stats` are false/idle until a scene has been opened.
   let directorReal = null, directorLoading = null;
   const directorOptions = { getMotion: () => settings.sceneMotion, studioAllowed: () => Boolean(globalThis.__politicandoLab?.allowed), remote: { save: async seq => { await labPutItem('sequence', seq.id, seq.title, seq); return true; }, remove: id => labDeleteItem('sequence', id) }, onToggle: () => syncBanner?.() };
-  const loadDirector = () => directorLoading ??= import('./director-controller.js?v=20261222-1').then(module => (directorReal = module.createDirector(directorOptions)), error => { directorLoading = null; throw error; });
+  const loadDirector = () => directorLoading ??= import('./director-controller.js?v=20261222-2').then(module => (directorReal = module.createDirector(directorOptions)), error => { directorLoading = null; throw error; });
   const director = {
     open: (...args) => loadDirector().then(real => real.open(...args)),
-    openWith: async (build, options) => { const [builders, real] = await Promise.all([import('../core/director.js?v=20261222-1'), loadDirector()]); return real.open(build(builders), options); },
+    openWith: async (build, options) => { const [builders, real] = await Promise.all([import('../core/director.js?v=20261222-2'), loadDirector()]); return real.open(build(builders), options); },
     close: () => directorReal?.close(), isOpen: () => Boolean(directorReal?.isOpen()),
     stats: () => directorReal?.stats() ?? { open: false, playing: false, timer: false, index: 0 }
   };
@@ -4239,9 +4290,10 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       adMob.warmUp({ auto: !entitlements.isAdFree() }).catch(() => {});   // a changed configuration (key, mode) re-initialises: the formats are asked again, once
     } catch { /* offline: the defaults stay (all formats off) */ }
   };
-  const rewards = createRewardsService({ store, ads: { config: () => adMob.ids, provider: adMob.rewardedProvider, native: adMob.native }, claimAd: (id, careerId, device, reward) => accountApi.claimAdRewardOnServer(id, careerId, device, nativePlatform, reward), claimGuestAd: nativePlatform ? (id, careerId, device, reward) => accountApi.claimAdRewardForDevice(id, careerId, device, nativePlatform, reward) : null, onAdCompleted: () => adsManager.noteRewarded(), username: () => account.user?.username ?? null, claimDaily: (careerId, device) => accountApi.claimDailyReward(careerId, device), syncTime: body => accountApi.syncRewardTime(body), claimBlocks: body => accountApi.claimRewardBlocks(body), claimCommunity: (reward, careerId, device) => accountApi.claimCommunityReward(reward, careerId, device), env: { playing: () => !menu.open && !wizard } });
+  const rewards = createRewardsService({ store, ads: { config: () => adMob.ids, provider: adMob.rewardedProvider, native: adMob.native }, depositApi: accountApi.accountCall, beforeClaim: () => syncEngine.flush({ manual: true }).catch(() => null), claimAd: (id, careerId, device, reward, extra) => accountApi.claimAdRewardOnServer(id, careerId, device, nativePlatform, reward, extra), claimGuestAd: nativePlatform ? (id, careerId, device, reward) => accountApi.claimAdRewardForDevice(id, careerId, device, nativePlatform, reward) : null, onAdCompleted: () => adsManager.noteRewarded(), username: () => account.user?.username ?? null, claimDaily: (careerId, device, deposit) => accountApi.claimDailyReward(careerId, device, deposit), syncTime: body => accountApi.syncRewardTime(body), claimBlocks: body => accountApi.claimRewardBlocks(body), claimCommunity: (reward, careerId, device, deposit) => accountApi.claimCommunityReward(reward, careerId, device, deposit), env: { playing: () => !menu.open && !wizard } });
   rewardsApi = rewards;
   rewards.onChange(() => {
+    hub.sync();
     // a new notice (or the end of one) redraws the screen; otherwise only the page of the rewards is patched while it is open
     if (rewards.notices().map(item => item.id).join('|') !== shownNotices) { render(store.getState(), store.getLastSaved()); return; }
     if (store.getState().ui.activePage === 'ricompense' && !patchRewardsPage(root, rewards.snapshot())) render(store.getState(), store.getLastSaved());
@@ -4301,7 +4353,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (event.key !== 'politicando.account.v1') return;
     const before = account.user?.username ?? null;
     account.user = currentAccount();
-    if ((account.user?.username ?? null) !== before) { refreshLogoScope(); syncEngine.stop(); account.saves = []; account.conflicts = []; account.conflict = null; account.info = null; account.history = null; account.currentSlot = null; account.message = account.user ? `In un’altra scheda hai effettuato l’accesso come ${account.user.username}.` : 'In un’altra scheda sei uscito dall’account.'; if (account.user) { refreshCloud().then(() => render(store.getState(), store.getLastSaved())); syncEngine.resume(); } refreshLogoScope(); reconcileCareers(); }
+    if ((account.user?.username ?? null) !== before) { refreshLogoScope(); syncEngine.stop(); account.saves = []; account.cloudAt = null; account.cloudDown = null; account.queue = []; account.conflicts = []; account.conflict = null; account.info = null; account.history = null; account.currentSlot = null; account.message = account.user ? `In un’altra scheda hai effettuato l’accesso come ${account.user.username}.` : 'In un’altra scheda sei uscito dall’account.'; if (account.user) { refreshCloud().then(() => render(store.getState(), store.getLastSaved())); syncEngine.resume(); } refreshLogoScope(); reconcileCareers(); }
   });
   if (account.user) {
     refreshCloud().then(() => { render(store.getState(), store.getLastSaved()); });

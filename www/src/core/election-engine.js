@@ -1,5 +1,5 @@
-import { countBallots, distributeVotes, withVotes } from './electorate.js?v=20261222-1';
-import { ELECTION_MODELS, EUROPEAN_CONSTITUENCIES, EUROPEAN_THRESHOLD, OUTCOME_LABELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261222-1';
+import { countBallots, distributeVotes, withVotes } from './electorate.js?v=20261222-2';
+import { ELECTION_MODELS, EUROPEAN_CONSTITUENCIES, EUROPEAN_THRESHOLD, OUTCOME_LABELS, SEAT_RULES } from '../data/simulation/campaign-rules.js?v=20261222-2';
 
 const SCALE_FALLBACK = 100000;
 // every candidate of a local or regional race is a row: the shares add up to 100 (up to rounding), so no «other lists» row is made
@@ -94,7 +94,7 @@ export function aggregateShares(campaign) {
 // The lists of a general or European campaign as the vote counts them: the share of each list on the whole vote (the same base as the polls and the projection) and what the race leaves
 // to the lists it does not field. The count of the nation reads this, so that the vote is the one the campaign was about.
 export function nationalListShares(campaign) {
-  if (!listVote(campaign)) return null;
+  if (!listVote(campaign) || campaign.solo) return null;   // who stands alone in one district has no list in the country
   const shares = {};
   for (const group of aggregateShares(campaign)) for (const id of group.partyIds ?? []) shares[id] = rounded((shares[id] ?? 0) + group.share);
   const own = Object.values(shares).reduce((sum,value)=>sum+value,0);
@@ -268,7 +268,8 @@ export function runFinalElection(campaign,firstRound=null) {
     seatRows=allocateRegional(campaign,aggregate);
     rows=withVotesOf(aggregate.map(group=>resultRow(group,group.share,totalBallots,seatRows.find(row=>row.id===group.id)?.seats??0)),totalBallots);
   } else if(campaign.electionType==='politiche') {
-    seatRows=nationalSeats(campaign,aggregate);
+    // who stands alone runs in one district only: one seat, to whoever comes first there
+    seatRows=campaign.solo?aggregate.map((group,index)=>({id:group.id,seats:index===0?1:0,districtSeats:index===0?1:0,proportionalSeats:0,districtsWon:[]})):nationalSeats(campaign,aggregate);
     rows=withVotesOf(aggregate.map(group=>{const seat=seatRows.find(row=>row.id===group.id);return resultRow(group,group.share,totalBallots,seat?.seats??0,{districtSeats:seat?.districtSeats??0,proportionalSeats:seat?.proportionalSeats??0,districtsWon:seat?.districtsWon??[]});}),totalBallots);
   } else {
     seatRows=europeanSeats(campaign,aggregate);
@@ -410,9 +411,9 @@ function personalResult(campaign,playerRow,winner,rows) {
     if (districtPosition === 1) return { ...base, mandate:true, via:'collegio', code:'vittoria', district:districtInfo };
     // Candidates in a single-member district also head a proportional list: losing the district is not the end.
     // Losing the district is not the end only for who also heads (first place, closed list) a proportional list: a single-member candidate has no other place on a list.
-    const constituency = base.belowThreshold ? { seats:0 } : constituencySeats(campaign, playerRow);
+    const constituency = base.belowThreshold || campaign.solo ? { seats:0 } : constituencySeats(campaign, playerRow);
     if (constituency.seats >= 1) return { ...base, mandate:true, via:'proporzionale', code:'eletto-proporzionale', district:districtInfo, constituency:{ seats:constituency.seats, name:constituency.area?.name ?? null } };
-    return { ...base, code:base.belowThreshold ? 'sotto-soglia' : 'sconfitta', district:districtInfo };
+    return { ...base, code:base.belowThreshold && !campaign.solo ? 'sotto-soglia' : 'sconfitta', district:districtInfo };
   }
   return { ...base, mandate:playerRow.percent>0, code:'eletto' };
 }

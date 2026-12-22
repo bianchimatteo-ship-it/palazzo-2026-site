@@ -10,8 +10,8 @@
 //
 // The party is not the coalition, the parliamentary group or the institution: those have their own tones (KIND_TONES) and their own glyph, whatever the party colour is,
 // so that a chip says at a glance whether it speaks of the party, of the list it stands in with others, of the group in the Chamber or of the institution.
-import { LOGO_BRAND } from '../data/party-brand.js?v=20261222-1';
-import { contrastRatio, emblem, glyph, inkOn, partyMarkText } from './visuals.js?v=20261222-1';
+import { LOGO_BRAND } from '../data/party-brand.js?v=20261222-2';
+import { contrastRatio, emblem, glyph, inkOn, partyMarkText } from './visuals.js?v=20261222-2';
 
 export const NEUTRAL_ACCENT = '#9fb0a2';
 // What a party colour must stand out from: the lightest panel of the app (for text), and the shell and the second panel (for lines, bars and fills).
@@ -62,7 +62,9 @@ const SOURCE_LABELS = Object.freeze({
 });
 
 // { kind, id, name, abbreviation, mark, logo, accent, accentText (the accent as written text), accentInk (text on the accent), accent2, source, sourceLabel }
-export function partyIdentity({ party = null, force = null, logo = null } = {}) {
+export function partyIdentity({ party = null, force = null, logo = null, office = null } = {}) {
+  // an alternative career without a party is not an «independent»: the shell names the office held in the scenario and the form of State
+  if (!party && !force && office) return { kind: 'scenario', id: null, name: office.title, place: office.place, abbreviation: null, mark: null, logo: null, accent: '#c4a66a', accentText: accentAsText('#c4a66a'), accentInk: inkOn('#c4a66a'), accent2: null, source: 'neutro', sourceLabel: SOURCE_LABELS.neutro };
   if (!party && !force) {
     return { kind: 'indipendente', id: null, name: 'Indipendente', abbreviation: null, mark: null, logo: null, accent: NEUTRAL_ACCENT, accentText: accentAsText(NEUTRAL_ACCENT), accentInk: inkOn(NEUTRAL_ACCENT), accent2: null, source: 'neutro', sourceLabel: SOURCE_LABELS.neutro };
   }
@@ -93,6 +95,7 @@ export const KIND_TONES = Object.freeze({
   coalizione: Object.freeze({ label: 'Coalizione', icon: 'link', tone: '#6aa9c4' }),
   gruppo: Object.freeze({ label: 'Gruppo parlamentare', icon: 'users', tone: '#c4a66a' }),
   istituzione: Object.freeze({ label: 'Istituzione', icon: 'ministry', tone: '#7fbf99' }),
+  scenario: Object.freeze({ label: 'Carica nello scenario', icon: 'crown', tone: '#c4a66a' }),
   indipendente: Object.freeze({ label: 'Indipendente', icon: 'user', tone: NEUTRAL_ACCENT })
 });
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -104,17 +107,19 @@ export function kindChip(kind, text) {
 
 // The mark of the party: its logo, otherwise its abbreviation (or initials) on its colour; an independent has a plain person glyph, never an invented symbol.
 export function identityMark(identity, size = 'sm') {
+  if (identity?.kind === 'scenario') return `<span class="emblem emblem-${size} emblem-ghost" aria-hidden="true">${glyph('crown', size === 'lg' ? 28 : 17)}</span>`;
   if (!identity || identity.kind === 'indipendente') return `<span class="emblem emblem-${size} emblem-ghost" aria-hidden="true">${glyph('user', size === 'lg' ? 28 : 17)}</span>`;
   return emblem({ label: identity.name, abbreviation: identity.mark, color: identity.accent, logo: identity.logo }, size);
 }
 // The chip of the sidebar: the party of the career (mark, name, the player's role in it); for an independent, that there is no party yet.
 export function partyChip(identity, role = null) {
   const independent = identity.kind === 'indipendente';
+  if (identity.kind === 'scenario') return `<button class="party-identity" data-kind="scenario" data-nav="regime" title="${esc(identity.place)}">${identityMark(identity)}<span><strong>${esc(identity.name)}</strong><small>${esc(identity.place)}</small></span></button>`;
   const title = independent ? 'Senza partito' : `${identity.name} · ${identity.sourceLabel}`;
   return `<button class="party-identity" data-kind="${identity.kind}" data-nav="partito" title="${esc(title)}">${identityMark(identity)}<span><strong>${esc(independent ? 'Indipendente' : identity.abbreviation || identity.name)}</strong><small>${esc(independent ? 'Senza tessera di partito' : role || 'Partito')}</small></span></button>`;
 }
 // The same identity on the top bar, for the widths where the sidebar is folded away.
 export function topbarParty(identity) {
   const independent = identity.kind === 'indipendente';
-  return `<span class="topbar-party" data-kind="${identity.kind}" role="img" aria-label="${esc(independent ? 'Carriera da indipendente' : `Il tuo partito: ${identity.name}`)}">${identityMark(identity)}</span>`;
+  return `<span class="topbar-party" data-kind="${identity.kind}" role="img" aria-label="${esc(identity.kind === 'scenario' ? `La tua carica: ${identity.name}` : independent ? 'Carriera da indipendente' : `Il tuo partito: ${identity.name}`)}">${identityMark(identity)}</span>`;
 }

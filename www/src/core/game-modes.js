@@ -57,6 +57,14 @@ export const FORM_INSTITUTIONS = Object.freeze({
 // spellings used by old saves are read as the form they meant, so a legacy career keeps its institutions.
 export const LEGACY_FORMS = Object.freeze({ 'repubblica-parlamentare': 'repubblica', parlamentare: 'repubblica', monarchia: 'monarchia-costituzionale', 'monarchia-parlamentare': 'monarchia-costituzionale', autoritario: 'regime-autoritario', militare: 'giunta-militare' });
 export const knownForm = form => FORM_INSTITUTIONS[form] ? form : (LEGACY_FORMS[form] ?? null);
+// How the country votes under a form — the ONE source for the engine, the calendar, the agenda, the notices and the election pages:
+//   «libere»      the ordinary calendar of the votes (comune, province, region, Chambers, Europe);
+//   «controllate» no ordinary vote: only the consultations the regime calls, admits and counts (core/regime-course.js);
+//   «sospese»     nobody votes: the ordinary appointments are annulled and kept in the history, and come back with new dates when the institutions do.
+export const ELECTORAL_MODES = Object.freeze({ libere: 'Elezioni libere', controllate: 'Consultazioni controllate dal regime', sospese: 'Nessuna elezione' });
+export const electoralModeOf = form => !form ? 'libere' : knownForm(form) === 'regime-autoritario' ? 'controllate' : formAllows(form, 'elections') ? 'libere' : 'sospese';
+// The Chambers elect a President of the Republic only where there is a republic with a Parliament (never under a Crown).
+export const formHasPresident = form => !form || (formAllows(form, 'parliament') && knownForm(form) !== 'monarchia-costituzionale');
 export const formAllows = (form, what) => {
   if (!form) return true;
   const known = knownForm(form);
@@ -126,7 +134,9 @@ export const REGIME_ROLES = Object.freeze({
   'capo-stato': { id: 'capo-stato', label: 'Presidente della Repubblica', text: 'Sei il garante delle istituzioni nel momento più fragile: tieni insieme Governo, Parlamento e comandi.', head: true, caps: ['regime-head', 'regime-institutions'] },
   parlamentare: { id: 'parlamentare', label: 'Parlamentare', text: 'Siedi in un Parlamento sotto pressione: difendi le istituzioni, tratti o scegli la svolta.', caps: ['regime-party', 'regime-institutions'] },
   ufficiale: { id: 'ufficiale', label: 'Ufficiale dei comandi', text: 'Sei nei comandi militari: la congiura ti cerca, le istituzioni ti chiedono lealtà.', caps: ['regime-officer'] },
-  oppositore: { id: 'oppositore', label: 'Oppositore', text: 'Sei fuori dal potere e contro di esso: organizzi, denunci, rischi.', caps: ['regime-opposition'] }
+  oppositore: { id: 'oppositore', label: 'Oppositore', text: 'Sei fuori dal potere e contro di esso: organizzi, denunci, rischi.', caps: ['regime-opposition'] },
+  // never offered in the wizard: who comes out of a regime into free institutions without a seat (partiti, candidature e voto decidono il posto)
+  privato: { id: 'privato', label: 'Esponente politico', text: 'Le istituzioni libere sono tornate: nessuna carica è tua di diritto, partiti e candidature decidono il tuo posto.', caps: ['regime-party'] }
 });
 export const SCENARIO_ROLES = Object.freeze({
   'monarchia-costituzionale': ['dirigente', 'sovrano', 'erede', 'corte', 'oppositore'],
@@ -138,9 +148,47 @@ export const SCENARIO_ROLES = Object.freeze({
 // the roles a scenario offers (with the title of the head of that scenario), and the role a career really holds (null = classic career; 'legacy' = alternative career saved before the roles)
 export const rolesOfScenario = scenario => (SCENARIO_ROLES[scenario] ?? []).map(id => ({ ...REGIME_ROLES[id], label: REGIME_ROLES[id].head ? (SCENARIOS[scenario]?.headTitle ?? REGIME_ROLES[id].label) : REGIME_ROLES[id].label }));
 export const defaultRegimeRole = scenario => SCENARIO_ROLES[scenario]?.[0] ?? null;
-export function regimeRoleOf(career) {
+// The role NOW: a transition (a coup, a succession, a constitution) moves the player, so the regime in force says who they are and the career only who they were at the start.
+export function regimeRoleOf(career, regime = null) {
+  if (regime && !regime.ended && REGIME_ROLES[regime.playerRole] && career?.modeFamily === 'alternativa') return regime.playerRole;
   if (career?.modeFamily !== 'alternativa' || !isScenarioId(career.scenario)) return null;
-  return (SCENARIO_ROLES[career.scenario] ?? []).includes(career.regimeRole) ? career.regimeRole : 'legacy';
+  return REGIME_ROLES[career.regimeRole] ? career.regimeRole : 'legacy';
+}
+// How the career calls the player at its start: the office in the scenario, with the title of its head («Sovrano», «Capo del regime»), never a post of the classic career.
+export const startTitleOf = (scenario, role) => rolesOfScenario(scenario).find(item => item.id === role)?.label ?? REGIME_ROLES[role]?.label ?? SCENARIOS[scenario]?.label ?? 'Politico';
+// The country as a place: an alternative career is lived in the State, not in a comune (Rome is only where the engine anchors it).
+export const STATE_PLACE = 'Italia';
+// Did this career start from the office of a scenario? (the family says it, not the path of the classic wizard)
+export const isScenarioStart = career => career?.modeFamily === 'alternativa' && isScenarioId(career.scenario);
+// The roles of a scenario that do politics in a party or in a group: the others hold no party card (and a regime without free parties has none to give).
+export const PARTY_ROLES = Object.freeze(['dirigente', 'parlamentare']);
+// The start of an alternative career. `startingOffice: 'scenario'` says it once: no candidacy, no council, no party card, no home town (Rome is only where the engine keeps its
+// records). Two roles hold a real office of the Republic in crisis: the member of Parliament a seat (in the chosen group, else in the Misto), the head of State the Quirinale.
+export function altStartOf(draft, { groups = [] } = {}) {
+  const role = (SCENARIO_ROLES[draft.scenario] ?? []).includes(draft.regimeRole) ? draft.regimeRole : defaultRegimeRole(draft.scenario);
+  const party = PARTY_ROLES.includes(role) ? draft.altParty || (draft.partyMode === 'existing' ? draft.partyId : null) || null : null;
+  const camera = groups.filter(group => group.chamber === 'camera' && group.source === 'real' && group.verified === true);
+  const group = camera.find(item => item.id === (draft.altGroup || draft.parliamentaryGroupId)) ?? camera.find(item => /^misto$/i.test(item.officialName ?? '')) ?? camera[0] ?? null;
+  const seated = role === 'parlamentare' && Boolean(group);
+  return { ...draft, regimeRole: role, ...(draft.region ? {} : { region: 'Lazio' }), ...(draft.municipality ? {} : { municipality: 'Roma', municipalityCode: '058091', provinceCode: '258', provinceName: 'Roma', provinceType: 'Città metropolitana' }),
+    initialLevel: seated ? 'deputato' : 'comunale', startingOffice: role === 'capo-stato' ? 'presidenteRepubblica' : seated ? null : 'scenario', parliamentStartMode: 'real-context', parliamentaryGroupId: seated ? group.id : '',
+    partyMode: party ? 'existing' : 'independent', partyId: party ?? '', startingRole: party ? (role === 'dirigente' ? 'direzioneNazionale' : 'militante') : null };
+}
+// The place in the State the player holds NOW, in words (null for a classic career, or when the regime is over and only the offices really held count).
+export function positionOf(state) {
+  if (!isScenarioStart(state?.career) || !state.regime || state.regime.ended) return null;
+  const spec = REGIME_ROLES[state.regime.playerRole];
+  if (!spec) return null;
+  return spec.head ? state.regime.head?.title ?? spec.label : spec.label;
 }
 export const LEGACY_ROLE_CAPS = Object.freeze(['regime-head', 'regime-heir', 'regime-court', 'regime-party', 'regime-apparatus', 'regime-institutions', 'regime-officer', 'regime-opposition']);
 export const regimeRoleCaps = role => role === 'legacy' ? LEGACY_ROLE_CAPS : (REGIME_ROLES[role]?.caps ?? []);
+// What the office held in the scenario does not allow: the Crown, the head of State and an officer in service do not stand for a vote and carry no party card; where there are no free parties nobody does.
+const ABOVE_PARTIES = Object.freeze({ sovrano: 'Chi porta la Corona', erede: 'Chi è erede al trono', 'capo-stato': 'Il Presidente della Repubblica in carica', ufficiale: 'Un ufficiale in servizio' });
+export const candidacyRoleBlock = state => { const role = isScenarioStart(state.career) && state.regime && !state.regime.ended ? regimeRoleOf(state.career, state.regime) : null; return ABOVE_PARTIES[role] ? `${ABOVE_PARTIES[role]} non può candidarsi.` : null; };
+export function partyRoleBlock(state) {
+  const form = formOf(state);
+  if (form && !formAllows(form, 'parties')) return `Sotto la forma «${FORMS[form]?.label ?? form}» non ci sono partiti liberi.`;
+  const role = isScenarioStart(state.career) && state.regime && !state.regime.ended ? regimeRoleOf(state.career, state.regime) : null;
+  return ABOVE_PARTIES[role] ? `${ABOVE_PARTIES[role]} non può avere la tessera di un partito.` : null;
+}

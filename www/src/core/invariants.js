@@ -3,9 +3,9 @@
 // checkInvariants(state, context) → { ok, issues: [{ code, path, message }] }
 // context (optional): the real reference the state may point to — realPartyIds, realGroupIds (Sets or arrays).
 
-import { countProblems } from './electorate.js?v=20261222-1';
-import { LEVER_BY_ID } from '../data/simulation/start-rules.js?v=20261222-1';
-import { AMBITION_LIMIT, OBJECTIVE_BY_ID } from '../data/simulation/objective-rules.js?v=20261222-1';
+import { countProblems } from './electorate.js?v=20261222-2';
+import { LEVER_BY_ID } from '../data/simulation/start-rules.js?v=20261222-2';
+import { AMBITION_LIMIT, OBJECTIVE_BY_ID } from '../data/simulation/objective-rules.js?v=20261222-2';
 
 const SEATS = { camera: 400, senato: 200 };
 // The Senate also has the senators for life (and, in the real XIX legislature, a few vacancies may appear in either
@@ -292,6 +292,8 @@ function checkElections(state, report, today) {
     if (['upcoming', 'open'].includes(election.status) && addDays(election.electionDate, 21) < today) report('blocco', path, `Elezione ${election.id} del ${election.electionDate} mai svolta`);
   });
   if (game.status === 'ended') return;
+  // (a form of State without free votes has no calendar to run dry: game-modes electoralModeOf)
+  if (game.flags?.electoralMode) return;
   // Right after a vote the next one is scheduled when the new institutions settle (the Chambers meet, the
   // Government is formed): a few months without a date are allowed, never more.
   for (const type of ['politiche', 'europee']) {

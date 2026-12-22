@@ -1,14 +1,14 @@
-import { jsonClone } from './json-clone.js?v=20261222-1';
-import { uniqueId } from './ids.js?v=20261222-1';
-import { identityOf } from './identity.js?v=20261222-1';
-import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261222-1';
-import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261222-1';
-import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261222-1';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261222-1';
-import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261222-1';
-import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261222-1';
-import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261222-1';
-import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261222-1';
+import { jsonClone } from './json-clone.js?v=20261222-2';
+import { uniqueId } from './ids.js?v=20261222-2';
+import { identityOf } from './identity.js?v=20261222-2';
+import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261222-2';
+import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261222-2';
+import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261222-2';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261222-2';
+import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261222-2';
+import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261222-2';
+import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261222-2';
+import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261222-2';
 export { houseEffect };
 
 // The political world: real parties whose poll figures, strategies, alliances and reactions are simulated.
@@ -1819,7 +1819,9 @@ function regionalVote(world, region, date) {
 }
 function localVotes(world, date) {
   const calendar = world.localCalendar;
-  if (!calendar) return;
+  // under a form of State without free votes the country holds none (the store sets the flag from the form); when they come back, the dates gone by are planned again
+  if (!calendar || world.votesHeld === false) return;
+  if (world.votesHeld === 'riprese') { for (const entry of Object.values(calendar.regions)) if (entry.next <= date) { entry.next = nextRegionalVote(entry.last ?? date, date); entry.early = false; } delete world.votesHeld; }
   const weekAgo = advanceDays(date, -7);
   for (const [region, entry] of Object.entries(calendar.regions)) {
     if (region === world.place?.region) continue;

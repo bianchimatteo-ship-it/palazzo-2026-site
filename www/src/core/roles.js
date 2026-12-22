@@ -1,14 +1,15 @@
 // Roles and powers: what the player may do depends on the offices actually held.
 // Every power listed here is checked again by the store before the action runs.
-import { activeMinisters, playerInMajority } from './parliament-engine.js?v=20261222-1';
-import { heldOffices, hasPower, institutionOffice, officeDetails, officeLabel } from './office-engine.js?v=20261222-1';
-import { bandOfMunicipality, residentsOfUnit } from './municipal-rules.js?v=20261222-1';
-import { OFFICES, POWERS } from '../data/simulation/office-rules.js?v=20261222-1';
-import { isSecretary } from './career-engine.js?v=20261222-1';
-import { EP_ROLES, committeeById } from './local-engine.js?v=20261222-1';
-import { PRESIDENCY_RULES } from '../data/simulation/presidency-rules.js?v=20261222-1';
-import { presidentialEligibility, whiteSemester } from './presidency-engine.js?v=20261222-1';
-import { END_KINDS } from './legacy-engine.js?v=20261222-1';
+import { activeMinisters, playerInMajority } from './parliament-engine.js?v=20261222-2';
+import { heldOffices, hasPower, institutionOffice, officeDetails, officeLabel } from './office-engine.js?v=20261222-2';
+import { bandOfMunicipality, residentsOfUnit } from './municipal-rules.js?v=20261222-2';
+import { OFFICES, POWERS } from '../data/simulation/office-rules.js?v=20261222-2';
+import { isSecretary } from './career-engine.js?v=20261222-2';
+import { EP_ROLES, committeeById } from './local-engine.js?v=20261222-2';
+import { PRESIDENCY_RULES } from '../data/simulation/presidency-rules.js?v=20261222-2';
+import { presidentialEligibility, whiteSemester } from './presidency-engine.js?v=20261222-2';
+import { positionOf } from './game-modes.js?v=20261222-2';
+import { END_KINDS } from './legacy-engine.js?v=20261222-2';
 
 const governing = parliament => ['active', 'crisis'].includes(parliament?.government?.status);
 export const isPrimeMinister = parliament => governing(parliament) && parliament.government.primeMinister === 'player';
@@ -79,6 +80,9 @@ export function playerRoles(state) {
   const roles = [];
   if (president) roles.push(['presidente', 'Presidente della Repubblica']);
   else if (exPresident) roles.push(['ex-presidente', 'Ex Presidente della Repubblica · senatore a vita di diritto']);
+  // the office held in the regime of an alternative scenario comes first (the head of State in the crisis is already the President above)
+  const position = positionOf(state);
+  if (position && !president) roles.push(['scenario', position]);
   if (party?.affiliation === 'founder') roles.push(['fondatore', 'Fondatore e segretario']);
   else if (secretary) roles.push(['segretario', 'Segretario nazionale']);
   else if (party?.affiliation === 'member') roles.push([party.rank >= 3 ? 'direzione' : party.rank >= 1 ? 'dirigente' : 'iscritto', party.rankTitle]);
@@ -105,7 +109,7 @@ export function playerRoles(state) {
   if (minister) roles.push([held.includes('vicepremier') ? 'vicepremier' : 'ministro', held.includes('vicepremier') ? 'Vicepresidente del Consiglio e ministro' : 'Ministro']);
   if (game?.flags?.scenarioOffice) roles.push(['sottosegretario', game.flags.scenarioOffice.title]);
   if (isPrimeMinister(parliament)) roles.push(['premier', 'Presidente del Consiglio']);
-  if (!party && !president && !exPresident) roles.push(['indipendente', 'Indipendente']);
+  if (!party && !president && !exPresident && !position) roles.push(['indipendente', 'Indipendente']);
   // A career the player concluded: no office, no power, only the legacy.
   if (game?.status === 'ended' && game.endKind) roles.unshift(['concluso', `${END_KINDS[game.endKind]?.label ?? 'Carriera conclusa'}${game.legacy ? ` · eredità ${game.legacy.score}/100` : ''}`]);
   const powers = [
@@ -145,4 +149,4 @@ export function playerRoles(state) {
 }
 
 // The ladder of the roles inside a party (from the member to the secretary) and the powers it holds: core/party-roles.js. The store checks them again before every action.
-export { PARTY_ROLE_LADDER, PARTY_POWERS, canPartyAct, partyRoleOf } from './party-roles.js?v=20261222-1';
+export { PARTY_ROLE_LADDER, PARTY_POWERS, canPartyAct, partyRoleOf } from './party-roles.js?v=20261222-2';

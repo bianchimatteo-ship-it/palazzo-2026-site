@@ -1,16 +1,16 @@
 // What this module does and why: docs/architettura-ricompense.md (§ rewards-service.js).
-import { createPlayClock, createStorageLease } from '../core/play-clock.js?v=20261222-1';
-import { normalizeRewards, playProgress, romeDay, rewardHistory } from '../core/rewards-engine.js?v=20261222-1';
-import { COMMUNITY_REWARD, DAILY_REWARD, PLAY_CLOCK, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261222-1';
-import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261222-1';
-import { setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261222-1';
-import { createRewardedAds } from '../data/repositories/ads-rewarded.js?v=20261222-1';
+import { createPlayClock, createStorageLease } from '../core/play-clock.js?v=20261222-2';
+import { blocksOf, normalizeRewards, playProgress, romeDay, rewardHistory } from '../core/rewards-engine.js?v=20261222-2';
+import { COMMUNITY_REWARD, DAILY_REWARD, PLAY_CLOCK, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261222-2';
+import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261222-2';
+import { setAdRewardPoints } from '../data/simulation/reward-rules.js?v=20261222-2';
+import { createRewardedAds } from '../data/repositories/ads-rewarded.js?v=20261222-2';
 
 const RETRY_MS = 30000;
 const BLOCK_KINDS = { capitale: PLAY_REWARDS.capital.everyMinutes, preparazione: PLAY_REWARDS.preparation.everyMinutes };
-const NOTICE_KINDS = new Set(['giornaliera', 'capitale', 'preparazione', 'community']);
+const NOTICE_KINDS = new Set(['deposito', 'giornaliera', 'capitale', 'preparazione', 'community']);
 
-export function createRewardsService({ store, journal = rewardsJournal, username = () => null, claimDaily = null, syncTime = null, claimBlocks = null, claimCommunity = null, claimAd = null, claimGuestAd = null, onAdCompleted = () => {}, community = {}, ads = {}, env = {} } = {}) {
+export function createRewardsService({ store, journal = rewardsJournal, username = () => null, claimDaily = null, syncTime = null, claimBlocks = null, claimCommunity = null, claimAd = null, claimGuestAd = null, depositApi = null, beforeClaim = async () => {}, onAdCompleted = () => {}, community = {}, ads = {}, env = {} } = {}) {
   const wall = env.wall ?? (() => Date.now());
   const storage = env.storage ?? globalThis.localStorage;
   const lease = env.lease ?? createStorageLease(storage, { wall });
@@ -18,23 +18,35 @@ export function createRewardsService({ store, journal = rewardsJournal, username
   let adsState = { available: false, reason: null, code: 'checking' };
   let noTimeRoute = false, timer = null, careerId = null, claiming = false, claimingCommunity = false, inflight = null, retryAt = 0, lastNotice = 0, lastSync = 0, unlisten = null;
   const communityRetry = {};
-  // A completed video is credited (in the career of the player, once for each id) only after the Worker has booked it for the account: a repeated or concurrent claim, or one over the daily limit, is refused there.
-  // Without an account (a guest) the record of the device is the only one. If the Worker cannot be reached the reward is NOT given (the video must be watched again): a credit never goes unbooked.
+  // A completed video gives its prize (once for each id) only after the Worker has booked it: a repeated or concurrent claim is recognised there. If the Worker cannot be reached nothing is given NOW and the completion is kept
+  // on the device with its id and its kind (journal.adPend): it is claimed again until there is an answer. A credit never goes unbooked, a completed video is never lost.
   // TWO rewards, ONE rewarded video (one provider, the Appodeal placement `default`, one busy guard for every way in): the kind is the one the button asked for ('sondaggi' or 'fondi'), fixed for the request by
   // data/repositories/ads-rewarded.js and sent to the Worker, which books the completion id once whatever the kind (worker.js bookAdReward). Then each kind has its own credit in the store.
-  const serverClaim = async (id, kind) => {
-    const claim = username() && claimAd ? claimAd : claimGuestAd;
+  // THE REWARD CENTER (ui/deposit-service.js, worker-rewards.js): signed in, every prize goes to the deposit of the account and the player chooses the career. Loaded on demand; a Worker that does not know the route (404)
+  // leaves everything as it was. Guests have no deposit: they are credited at once, on this device.
+  let deposit = null, depositOn = false;
+  const useDeposit = () => Boolean(depositApi && username() && depositOn);
+  const depositService = () => depositApi ? (deposit ??= import('./deposit-service.js?v=20261222-2').then(m => m.createDepositService({ api: depositApi, store, username, beforeClaim, device: () => journal.deviceId(), onChange: () => emit() }))) : Promise.resolve(null);
+  async function openDeposit() { const service = await depositService(); if (!service || !username()) return null; const out = await service.refresh(); depositOn = out.known ?? depositOn; await service.reconcile(); return service; }
+  const DEFINITIVE = new Set([400, 403, 404, 409, 422]);
+  const serverClaim = async (id, kind, extra = null) => {
+    const signed = Boolean(username() && claimAd), claim = signed ? claimAd : claimGuestAd;
     if (!claim) return null;
-    try { return await claim(id, store.getState().career?.id ?? null, journal.deviceId(), kind); } catch (error) { return { failed: true, reason: error?.data?.code === 'limit' || error?.status === 429 ? 'limite' : 'rete' }; }
+    try { return await claim(id, store.getState().career?.id ?? null, journal.deviceId(), kind, { ...(signed && useDeposit() ? { deposit: true } : {}), ...(extra ?? {}) }); }
+    catch (error) { return { failed: true, reason: DEFINITIVE.has(error?.status) ? 'rifiutato' : 'sospeso' }; }
   };
-  const grantAd = async (id, kind = 'sondaggi') => {
+  const grantAd = async (id, kind = 'sondaggi', extra = null) => {
     // The server always validates: an account claims with its session, a guest with the id of its device (the Worker books both once for each completion id, applies the daily limit of the poll bonus and
     // answers with the points in force). Without an answer (offline, refused) nothing is credited. `claimGuestAd` is absent only in tests of the engine without a server — never for the personal funds.
-    // The treasury and the preparation can be refused here (no party, preparation at 100, the daily limit): checked BEFORE the Worker books the completion, so that a booked completion is never lost.
-    const extra = kind === 'tesoreria' || kind === 'preparazione';
-    if (extra) { const status = await store.adExtraStatus(kind); if (!status.ok) return { ok: false, reason: status.reason === 'limite' ? 'limite' : 'non-applicabile' }; }
-    const answer = await serverClaim(id, kind);
-    if ((kind === 'fondi' || extra) && !answer) return { ok: false, reason: 'rete' };
+    // Without the deposit the treasury and the preparation can be refused here (no party, preparation at 100): checked BEFORE the Worker books the completion, so that a booked completion is never lost.
+    const resource = kind === 'tesoreria' || kind === 'preparazione';
+    if (resource && !useDeposit()) { const status = await store.adExtraStatus(kind); if (!status.ok) return { ok: false, reason: 'non-applicabile' }; }
+    const answer = await serverClaim(id, kind, extra);
+    if (answer?.reason === 'sospeso') { journal.adPend({ scope: scope(), id, kind, extra, at: new Date(wall()).toISOString(), career: store.getState().career?.id ?? null }); return { ok: false, reason: 'sospeso' }; }
+    if (answer?.deposit) { journal.adSettled(id); if (answer.credited) { onAdCompleted(); depositNotice(`video-${id}`, kind); refreshDeposit(); } return answer.credited ? { ok: true, deposit: true } : { ok: false, reason: 'duplicato' }; }
+    if (kind === 'xp' && answer?.ok) { journal.adSettled(id); return answer.credited ? { ok: true } : { ok: false, reason: 'limite' }; }
+    if (['raddoppio', 'xp'].includes(kind)) return { ok: false, reason: answer?.reason ?? 'rifiutato' };
+    if ((kind === 'fondi' || resource) && !answer) return { ok: false, reason: 'rete' };
     if (answer) {
       if (answer.failed) return { ok: false, reason: answer.reason };
       if (answer.duplicate) return { ok: false, reason: 'duplicato' };
@@ -49,10 +61,20 @@ export function createRewardsService({ store, journal = rewardsJournal, username
     if (out?.ok) onAdCompleted();
     return out;
   };
+  // The videos whose claim had no answer, claimed again (once a minute at most, and at every opening): the prize is the one fixed when the video was watched. A refusal closes it; no answer leaves it where it is.
+  let settlingAds = false, adsRetryAt = 0;
+  async function settlePendingAds(force = false) {
+    const list = journal.adPending?.(scope()) ?? [];
+    if (!list.length || settlingAds || (!force && wall() < adsRetryAt)) return;
+    settlingAds = true; adsRetryAt = wall() + 60_000;
+    try { for (const item of list) { const out = await grantAd(item.id, item.kind, item.extra ?? null); if (out?.reason === 'sospeso') break; if (out?.reason !== 'non-applicabile' && out?.reason !== 'senza-carriera') journal.adSettled(item.id); } } finally { settlingAds = false; emit(); }
+  }
+  const depositNotice = (id, source) => { journal.noticeAdd({ id: `deposito-${id}`, kind: 'deposito', at: new Date(wall()).toISOString(), reward: source, amount: 1, resource: 'Deposito premi' }); };
+  const refreshDeposit = () => { depositService().then(service => service?.refresh()).then(() => emit()).catch(() => {}); };
   const rewardedAds = createRewardedAds({ ...ads, grant: grantAd });
   // ui/funds-ad.js: the offer of the personal funds on the same video (Android, where the native Appodeal bridge is there), loaded on demand
   let funds = null;
-  const fundsAds = () => ads.native ? (funds ??= import('./funds-ad.js?v=20261222-1').then(m => m.createFundsAds({ store, rewarded: rewardedAds, onChange: emit }))) : Promise.resolve(null);
+  const fundsAds = () => ads.native ? (funds ??= import('./funds-ad.js?v=20261222-2').then(m => m.createFundsAds({ store, rewarded: rewardedAds, deposit: useDeposit, onChange: emit }))) : Promise.resolve(null);
   const scope = () => journal.scope(username());
   const playing = () => Boolean(store.hasCareer?.() && store.getState().game && store.getState().game.status !== 'ended' && (env.playing ? env.playing() : true));
   const emit = () => { for (const fn of listeners) { try { fn(); } catch { /* a listener must not stop the clock */ } } };
@@ -78,12 +100,26 @@ export function createRewardsService({ store, journal = rewardsJournal, username
       journal.queueAck(key, acked, rejected);
       if (answer.day === day && Number.isFinite(answer.dayMs)) journal.setDaily(key, day, { ms: Math.max(journal.daily(key, day).ms, answer.dayMs + journal.queuedMs(key, null, span => romeDay(span.e) === day)) });
       const total = answer.careers?.[current];
-      if (current && Number.isFinite(total) && store.getState().career?.id === current) store.confirmPlayTime(total, journal.queuedMs(key, current), { at: new Date(wall()).toISOString() });
+      if (current && Number.isFinite(total) && store.getState().career?.id === current) {
+        const deposited = useDeposit() ? await depositTime(current, total) : null;
+        if (deposited !== false && store.getState().career?.id === current) store.confirmPlayTime(total, journal.queuedMs(key, current), { at: new Date(wall()).toISOString(), ...(deposited ? { deposited } : {}) });
+      }
       if (!chunk.length || acked.length + rejected.length === 0 || !journal.queued(key).length) break;
     }
     await sendBlocks();
     emit();
     return true;
+  }
+  // With the Reward Center the Worker finds the blocks of 30/60 minutes its merged time has completed and puts them in the deposit; the career only takes note of the numbers. Asked only when a block is due.
+  // false = no answer: nothing is credited now (it is asked again at the next delivery).
+  async function depositTime(career, total) {
+    const paid = normalizeRewards(store.getState().game.rewards), due = blocksOf(total, BLOCK_KINDS.capitale) > paid.paidCapital || blocksOf(total, BLOCK_KINDS.preparazione) > paid.paidPrep;
+    if (!due) return { capital: paid.paidCapital, prep: paid.paidPrep };
+    let answer; try { answer = await claimBlocks({ careerId: career, device: journal.deviceId(), deposit: true, paid: { capitale: paid.paidCapital, preparazione: paid.paidPrep } }); } catch { return false; }
+    if (!answer?.deposit) return null;
+    for (const item of answer.issued ?? []) depositNotice(`tempo-${career}-${item.kind}-${item.n}`, 'tempo');
+    if (answer.issued?.length) refreshDeposit();
+    return { capital: answer.blocks?.capitale ?? 0, prep: answer.blocks?.preparazione ?? 0 };
   }
   // One request at a time (a call made while another is on its way waits for it; what was counted meanwhile goes with the next).
   const sync = () => (inflight ??= send().finally(() => { inflight = null; }));
@@ -136,12 +172,13 @@ export function createRewardsService({ store, journal = rewardsJournal, username
         let answer;
         try {
           await sync();
-          answer = await claimDaily(origin, journal.deviceId());
+          answer = await claimDaily(origin, journal.deviceId(), useDeposit());
         } catch (error) {
           // offline, the service does not answer or does not know the route: the claim waits and is tried again (nothing is credited without the confirmation, so a day cannot be paid on two devices)
           journal.setDaily(key, day, { state: 'pending', reason: error?.code ?? 'errore' }); retryAt = wall() + RETRY_MS; return;
         }
         if (answer?.short) { journal.setDaily(key, day, { state: 'counting', ms: Math.max(journal.daily(key, day).ms, answer.dayMs ?? 0) }); retryAt = wall() + RETRY_MS; return; }
+        if (answer?.deposit) { const at = new Date(wall()).toISOString(); journal.setDaily(key, day, { state: 'claimed', claim: { id, at, careerId: null, credited: false, deposit: true, ledgerId: answer.ledgerId ?? null } }); if (answer.claimed) depositNotice(`giornaliera-${day}`, 'giornaliera'); refreshDeposit(); return; }
         if (!answer?.claimed && !answer?.mine) { journal.setDaily(key, day, { state: 'claimed-elsewhere', claim: null }); return; }
       }
       credit(key, day, id, origin);
@@ -164,7 +201,7 @@ export function createRewardsService({ store, journal = rewardsJournal, username
   }
   async function settleCommunity(id, force = false) {
     const key = scope(), spec = COMMUNITY_REWARD[id], record = journal.community(key, id);
-    if (!spec || !communityOn(id) || claimingCommunity || !['claiming', 'pending', 'owed'].includes(record.state)) return { ok: false, state: record.state };
+    if (!spec || claimingCommunity || !['claiming', 'pending', 'owed'].includes(record.state)) return { ok: false, state: record.state };
     const claimId = communityId(id, key), origin = store.getState().career?.id ?? null;
     const settle = () => {
       const at = new Date(wall()).toISOString();
@@ -179,8 +216,9 @@ export function createRewardsService({ store, journal = rewardsJournal, username
     try {
       if (username() && claimCommunity) {
         let answer;
-        try { answer = await claimCommunity(id, origin, journal.deviceId()); }
+        try { answer = await claimCommunity(id, origin, journal.deviceId(), useDeposit()); }
         catch (error) { journal.setCommunity(key, id, { state: 'pending', reason: error?.code ?? 'errore' }); communityRetry[id] = wall() + RETRY_MS; return { ok: false, state: 'pending' }; }
+        if (answer?.deposit) { journal.setCommunity(key, id, { state: answer.claimed ? 'claimed' : 'claimed-elsewhere', claim: null }); if (answer.claimed) { depositNotice(`community-${id}`, 'community'); refreshDeposit(); } return { ok: Boolean(answer.claimed), state: journal.community(key, id).state }; }
         if (!answer?.claimed && !answer?.mine) { journal.setCommunity(key, id, { state: 'claimed-elsewhere', claim: null }); return { ok: false, state: 'claimed-elsewhere' }; }
       }
       settle();
@@ -191,7 +229,7 @@ export function createRewardsService({ store, journal = rewardsJournal, username
   async function claimCommunityReward(id) {
     const key = scope(), record = journal.community(key, id);
     if (!communityOn(id)) return { ok: false, reason: 'non-attiva' };
-    if (!playing()) return { ok: false, reason: 'senza-carriera' };
+    if (!playing() && !useDeposit()) return { ok: false, reason: 'senza-carriera' };
     if (record.state === 'claimed' || record.state === 'claimed-elsewhere') return { ok: false, reason: 'già-riscossa' };
     if (record.state === 'idle') return { ok: false, reason: 'non-visitato' };
     if (record.state === 'visited') journal.setCommunity(key, id, { state: 'claiming' });
@@ -203,18 +241,24 @@ export function createRewardsService({ store, journal = rewardsJournal, username
   const onTime = ms => {
     store.setRewardsAuthoritative?.(authoritative());
     const state = store.getState();
-    if (state.career?.id !== careerId) { careerId = state.career?.id ?? null; store.reconcileRewards?.(); }
+    if (state.career?.id !== careerId) { careerId = state.career?.id ?? null; store.reconcileRewards?.(); if (depositApi) reopenDeposit(); }
     store.addPlayTime(ms, { at: new Date(wall()).toISOString() });
     const day = romeDay(wall()), key = scope();
     journal.addDailyMs(key, day, ms);
     if (username() && careerId) { journal.queueAdd(key, careerId, wall() - ms, wall()); if (wall() - lastSync >= PLAY_CLOCK.syncEveryMs) sync(); }
-    settleDaily();
+    settleDaily(); settlePendingAds();
     for (const id of Object.keys(COMMUNITY_REWARD)) settleCommunity(id);
     if (wall() - lastNotice >= 1000) { lastNotice = wall(); emit(); }
   };
   const clock = createPlayClock({ now: env.now, visible: env.visible ?? (() => globalThis.document?.visibilityState !== 'hidden' && (globalThis.document?.hasFocus?.() ?? true)), active: playing, lease, onTime });
 
+  // The deposit is read when the player or the career changes: what the Worker fixed to this career and never saw confirmed is applied now (on whatever device the career is opened).
+  let depositUser = null;
+  const reopenDeposit = () => { depositUser = username(); if (!depositUser || !depositApi) { depositOn = false; return Promise.resolve(null); } return openDeposit().then(() => emit()).catch(() => null); };
   const service = {
+    deposit: depositService, usesDeposit: useDeposit, openDeposit, settlePendingAds, pendingAds: () => journal.adPending?.(scope()) ?? [],
+    // The one free prize of the day, doubled by one video (the completion is claimed for that prize: the Worker accepts one).
+    double: ledgerId => rewardedAds.watch('raddoppio', { ledgerId }), passVideo: () => rewardedAds.watch('xp'),
     // Starts listening to the credits (notices and block confirmations). start() does it; tests that drive the clock by hand call it themselves.
     listen() { store.setRewardsAuthoritative?.(authoritative()); if (!unlisten) unlisten = store.onRewardCredit?.(onCredit) ?? null; },
     unlisten() { unlisten?.(); unlisten = null; },
@@ -224,9 +268,9 @@ export function createRewardsService({ store, journal = rewardsJournal, username
       const stopCounting = () => { clock.suspend(); sync(); };
       globalThis.addEventListener?.('pagehide', stopCounting); globalThis.addEventListener?.('blur', stopCounting);
       globalThis.document?.addEventListener?.('visibilitychange', () => { if (globalThis.document.visibilityState === 'hidden') stopCounting(); });
-      timer = setInterval(() => { const state = store.getState(); if (state.career?.id !== careerId) { clock.reset(); careerId = state.career?.id ?? null; sync(); } clock.tick(); }, PLAY_CLOCK.tickMs);
+      timer = setInterval(() => { const state = store.getState(); if (state.career?.id !== careerId) { clock.reset(); careerId = state.career?.id ?? null; sync(); reopenDeposit(); } if (username() !== depositUser) reopenDeposit(); clock.tick(); }, PLAY_CLOCK.tickMs);
       timer.unref?.();
-      sync(); service.refreshAds();
+      reopenDeposit().then(() => { sync(); settlePendingAds(true); }); service.refreshAds();
     },
     stop() { if (timer) clearInterval(timer); timer = null; clock.suspend(); unlisten?.(); unlisten = null; },
     tick: () => clock.tick(), suspend: () => clock.suspend(), clock, lease, journal, ads: rewardedAds,
@@ -247,7 +291,7 @@ export function createRewardsService({ store, journal = rewardsJournal, username
         play: playProgress(state.game), history: rewardHistory(state.game),
         community: communities,
         lost: username() ? journal.lost(key) : { ms: 0, log: [] },
-        ads: { ...adsState }, playing: playing()
+        ads: { ...adsState }, playing: playing(), deposit: useDeposit(), pendingAds: service.pendingAds().length
       };
     },
     funds: fundsAds,

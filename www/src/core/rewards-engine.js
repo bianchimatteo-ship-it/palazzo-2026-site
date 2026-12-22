@@ -1,6 +1,6 @@
 // What this module does and why: docs/architettura-ricompense.md (§ rewards-engine.js).
-import { AD_REWARD, COMMUNITY_REWARD, DAILY_REWARD, PLAY_REWARDS, REWARD_HISTORY_SIZE, REWARD_TIMEZONE } from '../data/simulation/reward-rules.js?v=20261222-1';
-import { book } from './finance-engine.js?v=20261222-1';
+import { AD_REWARD, COMMUNITY_REWARD, DAILY_REWARD, PLAY_REWARDS, REWARD_HISTORY_SIZE, REWARD_TIMEZONE } from '../data/simulation/reward-rules.js?v=20261222-2';
+import { book } from './finance-engine.js?v=20261222-2';
 
 const SIM = 'simulation';
 const MINUTE = 60000;
@@ -28,6 +28,8 @@ export function normalizeRewards(input) {
     funds: Array.isArray(value.funds) ? value.funds.filter(item => typeof item === 'string').slice(-200) : [],
     // the completion ids of the videos of the party treasury and of the electoral preparation (core/funds-credit.js): one claim for each id
     extra: Array.isArray(value.extra) ? value.extra.filter(item => typeof item === 'string').slice(-400) : [],
+    // the vouchers of the Reward Center this career received (core/funds-credit.js creditVoucher): the Worker fixes each to one career, the id makes sure it is applied once
+    vouchers: Array.isArray(value.vouchers) ? value.vouchers.filter(item => typeof item === 'string').slice(-2000) : [],
     // the ledger ids of the funds bought in the shop (a list of its own, longer than the one of the videos: a purchase must never be applied twice)
     purchases: Array.isArray(value.purchases) ? value.purchases.filter(item => typeof item === 'string').slice(-1000) : [],
     history: Array.isArray(value.history) ? value.history.filter(item => item && typeof item.id === 'string').slice(0, REWARD_HISTORY_SIZE) : []
@@ -68,9 +70,11 @@ export function addPlayTime(game, ms, { at = new Date().toISOString(), careerId 
 
 // The Worker's merged time of the career (`confirmedMs`) plus what is not delivered yet (`pendingMs`): the figure shown is set to it (a copy of the career open at the same time may have played the same minutes: they
 // are one) and the blocks are credited up to what the Worker confirmed. A block that was credited stays credited (the counters never go back).
-export function confirmPlayTime(game, confirmedMs, pendingMs = 0, { at = new Date().toISOString(), careerId = '' } = {}) {
+// `deposited` ({ capital, prep }): the Worker put the blocks up to these numbers in the Reward Center, so the career only takes note of them (they are never credited here as well).
+export function confirmPlayTime(game, confirmedMs, pendingMs = 0, { at = new Date().toISOString(), careerId = '', deposited = null } = {}) {
   game.rewards = normalizeRewards(game.rewards);
   game.rewards.playMs = Math.max(0, Math.floor(confirmedMs + pendingMs));
+  if (deposited) { game.rewards.paidCapital = Math.max(game.rewards.paidCapital, deposited.capital ?? 0); game.rewards.paidPrep = Math.max(game.rewards.paidPrep, deposited.prep ?? 0); return []; }
   return creditBlocks(game, confirmedMs, { at, careerId });
 }
 

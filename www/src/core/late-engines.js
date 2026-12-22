@@ -4,12 +4,13 @@
 //   · concurrent callers share one load; after a failure the next call tries again (the module that failed to load is requested again under a retry stamp);
 //   · in a Node script (the test suites, no page) the module waits for them while it evaluates, so a script can import the store and use it at once.
 const LOADERS = {
-  news: () => import('./news-engine.js?v=20261222-1'),
-  regime: () => import('./regime-engine.js?v=20261222-1'),
-  scene: () => import('./scene-engine.js?v=20261222-1'),
-  referendum: () => import('./referendum-engine.js?v=20261222-1')
+  news: () => import('./news-engine.js?v=20261222-2'),
+  regime: () => import('./regime-engine.js?v=20261222-2'),
+  scene: () => import('./scene-engine.js?v=20261222-2'),
+  referendum: () => import('./referendum-engine.js?v=20261222-2'),
+  lab: () => import('./test-lab.js?v=20261222-2')
 };
-const FILES = { news: './news-engine.js', regime: './regime-engine.js', scene: './scene-engine.js', referendum: './referendum-engine.js' };
+const FILES = { news: './news-engine.js', regime: './regime-engine.js', scene: './scene-engine.js', referendum: './referendum-engine.js', lab: './test-lab.js' };
 const loaded = {};
 let pending = null;
 let attempts = 0;
@@ -40,7 +41,8 @@ export const late = {
   news: () => need('news'),
   regime: () => need('regime'),
   scene: () => need('scene'),
-  referendum: () => need('referendum')
+  referendum: () => need('referendum'),
+  lab: () => need('lab')
 };
 const call = (key, name) => (...args) => need(key)[name](...args);
 
@@ -51,10 +53,21 @@ export const newsroomWeek = call('news', 'newsroomWeek');
 export const weeklyNews = call('news', 'weeklyNews');
 export const weeklyPopup = call('news', 'weeklyPopup');
 
+// The commands of the Test Lab (the private TEST site) and the situations a career may start in, which are the same commands (start-situations.js).
+export const MAX_ADVANCE_WEEKS = 520;
+export const cleanLabParams = call('lab', 'cleanParams');
+export const describeLabCommand = call('lab', 'describeCommand');
+export const enableLab = call('lab', 'enableLab');
+export const isLab = call('lab', 'isLab');
+export const labCommand = call('lab', 'labCommand');
+export const labLog = call('lab', 'labLog');
+export const runLabCommand = call('lab', 'runCommand');
+
 export const actRegime = call('regime', 'actRegime');
 export const advanceRegime = call('regime', 'advanceRegime');
 export const createRegime = call('regime', 'createRegime');
 export const decideRegime = call('regime', 'decideRegime');
+export const pushRegime = call('regime', 'pushRegime');
 export const regimeView = call('regime', 'regimeView');
 
 export const abandonKindScene = call('scene', 'abandonKindScene');

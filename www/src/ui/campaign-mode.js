@@ -1,20 +1,21 @@
-import { PREP_ACTIONS, missingOf, requirementsOf, routeEffects, routesFor } from '../core/candidacy-routes.js?v=20261222-1';
-import { bandDescription, bandOfMunicipality, MUNICIPAL_LEGAL_REFERENCES } from '../core/municipal-rules.js?v=20261222-1';
-import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PHASES, CAMPAIGN_STRATEGIES, DEBATE_TOPICS, ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261222-1';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261222-1';
-import { campaignActivities, campaignMetrics, campaignOpeningNotes, campaignScope, campaignSummary, listStanding, strategyAvailable, strategyFit, strategyOf, strategyStages } from '../core/campaign-engine.js?v=20261222-1';
-import { resultDescription } from '../core/election-engine.js?v=20261222-1';
-import { formatDate } from '../core/time.js?v=20261222-1';
-import { careerLevelLabel } from '../data/regions.js?v=20261222-1';
-import { upcomingElections, CANDIDACY_RULES } from '../core/career-engine.js?v=20261222-1';
-import { SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261222-1';
-import { SITUATION_EVENTS } from '../data/simulation/career-rules.js?v=20261222-1';
-import { selectionGuideRows } from '../core/primaries-view.js?v=20261222-1';
-import { candidacyBlock, candidacyLapses, personalCandidacies } from '../core/office-engine.js?v=20261222-1';
-import { candidacyFacts, heldOfficesOf } from '../core/roles.js?v=20261222-1';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261222-1';
-import { glyph } from './visuals.js?v=20261222-1';
-import { ring, ringRow } from './rings.js?v=20261222-1';
+import { candidacyRoleBlock } from '../core/game-modes.js?v=20261222-2';
+import { PREP_ACTIONS, missingOf, requirementsOf, routeEffects, routesFor } from '../core/candidacy-routes.js?v=20261222-2';
+import { bandDescription, bandOfMunicipality, MUNICIPAL_LEGAL_REFERENCES } from '../core/municipal-rules.js?v=20261222-2';
+import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PHASES, CAMPAIGN_STRATEGIES, DEBATE_TOPICS, ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261222-2';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261222-2';
+import { campaignActivities, campaignMetrics, campaignOpeningNotes, campaignScope, campaignSummary, listStanding, strategyAvailable, strategyFit, strategyOf, strategyStages } from '../core/campaign-engine.js?v=20261222-2';
+import { resultDescription } from '../core/election-engine.js?v=20261222-2';
+import { formatDate } from '../core/time.js?v=20261222-2';
+import { careerLevelLabel } from '../data/regions.js?v=20261222-2';
+import { upcomingElections, CANDIDACY_RULES } from '../core/career-engine.js?v=20261222-2';
+import { SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261222-2';
+import { SITUATION_EVENTS } from '../data/simulation/career-rules.js?v=20261222-2';
+import { selectionGuideRows } from '../core/primaries-view.js?v=20261222-2';
+import { candidacyBlock, candidacyLapses, personalCandidacies } from '../core/office-engine.js?v=20261222-2';
+import { candidacyFacts, heldOfficesOf } from '../core/roles.js?v=20261222-2';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261222-2';
+import { glyph } from './visuals.js?v=20261222-2';
+import { ring, ringRow } from './rings.js?v=20261222-2';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const roleLabels={sindaco:'Candidatura a sindaco',consigliere:'Candidato in lista per il consiglio',presidente:'Candidato alla presidenza (Regione o Provincia)',deputato:'Candidato alla Camera',senatore:'Candidato al Senato',uninominale:'Collegio uninominale simulato',eurodeputato:'Candidato al Parlamento europeo'};
@@ -28,6 +29,7 @@ export function lapseBox(state,held,type,role) {
   return `<div class="campaign-lapse-box" role="note" data-candidacy-lapses><strong>Se vinci, lasci ${lapses.length>1?'queste cariche':'questa carica'}</strong><ul>${lapses.map(item=>`<li><b>${esc(item.label)}</b>: ${esc(item.rule)}</li>`).join('')}</ul><small>Le mantieni finché la vittoria non è confermata; se perdi o ti ritiri restano tue.</small></div>`;
 }
 export function candidacyAccess(state,entry) {
+  const block=candidacyRoleBlock(state); if(block) return {ok:false,roles:[],available:[],reason:block,partial:false};
   const roles=ROLE_OPTIONS[entry.type]??[];
   const held=heldOfficesOf(state);
   const candidacies=personalCandidacies(state.game,state.races?.items??[]);

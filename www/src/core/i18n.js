@@ -5,7 +5,7 @@
 //     the phrase book (src/data/i18n/en-*.js): exact phrases, phrases with numbers (`#`) or free parts (`{}`), and the numbers, currency and dates in English form.
 //     Proper names (people, parties, places, official denominations) are never in the phrase book: they stay as they are. A phrase that is not in the book stays Italian, never wrong.
 // Nothing here touches a career: the language is a view of the same data.
-import { saveSetting, isLanguageAvailable } from './settings.js?v=20261222-1';
+import { saveSetting, isLanguageAvailable } from './settings.js?v=20261222-2';
 
 // Italian is the language of the game. English has a reviewed phrase book (src/data/i18n/en-*.js) plus the automatic translator. French, Spanish and Russian have NO reviewed phrase book yet: they are produced
 // on request by the automatic translator (DeepL, through the Worker only), kept on the device per language, and what is not yet translated (or when the service is off or offline) stays in Italian.
@@ -358,7 +358,24 @@ function translateOther(text) {
   translator.request(core);
   return text;
 }
+// The names that a player has written (a party, a politician: «Lista Civica Padana») are never translated, neither alone nor inside a sentence. Whoever shows them says which they are, by group (the career, the match).
+const kept = new Map(); let keptList = [];
+export function keepNames(group, names = []) {
+  const list = [...new Set(names.filter(name => typeof name === 'string' && name.trim().length >= 3).map(name => name.trim()))];
+  if (JSON.stringify(kept.get(group) ?? []) === JSON.stringify(list)) return;
+  kept.set(group, list); keptList = [...new Set([...kept.values()].flat())].sort((a, b) => b.length - a.length); cache.clear();
+}
+const TOKENS = 'ABCDEFGHJK';
 export function translateText(text) {
+  if (language === 'it' || typeof text !== 'string' || !keptList.length) return translateWhole(text);
+  const found = keptList.filter(name => text.includes(name)).slice(0, TOKENS.length);
+  if (!found.length) return translateWhole(text);
+  if (found.some(name => name === text.trim())) return text;
+  // a stand-in that is nobody's word: the sentence is translated around it, then the name comes back
+  let masked = text; found.forEach((name, i) => { masked = masked.replaceAll(name, `Zq${TOKENS[i]}wx`); });
+  return translateWhole(masked).replace(/Zq([A-K])wx/g, (_, letter) => found[TOKENS.indexOf(letter)] ?? '');
+}
+function translateWhole(text) {
   if (language === 'it' || typeof text !== 'string' || !text.trim()) return text;
   if (language !== 'en') return translateOther(text);
   if (!book) return text;
@@ -510,7 +527,7 @@ export function watchTree(root) {
 let loading = null;
 export function loadBook() {
   if (book?.loaded) return Promise.resolve(book);
-  loading ??= import('../data/i18n/index.js?v=20261222-1').then(module => { module.install(installBook); book.loaded = true; return book; });
+  loading ??= import('../data/i18n/index.js?v=20261222-2').then(module => { module.install(installBook); book.loaded = true; return book; });
   return loading;
 }
 // The title of the page (the tab) is read by people and by assistive technology: it follows the language like the rest (the Italian one is kept to go back to).

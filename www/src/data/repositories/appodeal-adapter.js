@@ -1,5 +1,5 @@
 // What this module does and why: docs/architettura-ricompense.md (§ appodeal-adapter.js).
-import { FORMATS, resolveAppodeal } from '../ads-config.js?v=20261222-1';
+import { FORMATS, resolveAppodeal } from '../ads-config.js?v=20261222-2';
 
 export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.AppodealAds ?? null, config = null } = {}) {
   let ids = config ?? resolveAppodeal(null, 'off');
@@ -9,8 +9,8 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
   const on = format => usable() && ids[format]?.enabled === true;
 
   // Local counters, per day and per format, never sent anywhere and never carrying anything about the player: how many times a format was asked for, how it ended (shown, no-fill, timeout, refused, error, skipped
-  // because something was already in flight or the SDK was not ready) and how many requests were lost (no answer within the bound). They are the base for fill rate and display rate: shown / answered.
-  // The revenue (eCPM) is NOT measured here: it lives in the dashboards of the networks.
+  // because something was already in flight or the SDK was not ready) and how many requests were lost (no answer within the bound). The revenue
+  // and the eCPM are NOT measured here: they live in the Appodeal dashboard.
   const METRICS_KEY = 'politicando.ads.metrics.v1';
   const dayKey = () => new Date().toISOString().slice(0, 10);
   const readMetrics = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(METRICS_KEY) ?? 'null'); return value && typeof value === 'object' && value.days && typeof value.days === 'object' ? value : { days: {} }; } catch { return { days: {} }; } };
@@ -26,7 +26,19 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
       metricsFlush?.unref?.();
     } catch { /* a counter never breaks the ads */ }
   };
-  const rates = row => { const asked = row.asked ?? 0, shown = row.shown ?? 0, lost = row.lost ?? 0, skipped = row.skipped ?? 0; const answered = asked - skipped - lost; return { asked, shown, answered, fillRate: answered > 0 ? Math.round(shown / answered * 1000) / 10 : null, noFill: row.noFill ?? 0, timeout: row.timeout ?? 0, lost, errors: row.error ?? 0, refused: row.refused ?? 0, skipped }; };
+  // Two rates, never confused: FILL RATE = fills / requests (did the networks have an ad), DISPLAY RATE = impressions / fills (was the ad that arrived really seen). Fills and impressions are only the ones the SDK reported
+  // with its own callbacks (`adEvent` of the plugin): neither a finished load of ours nor a call to show() is an impression. An app built before those events has no fills nor impressions: the rates are null, not guessed.
+  // The SDK refreshes the banner by itself: its requests are the answers it gave (fill or no-fill). `asked/shown/...` stay as they were: how often the GAME asked and what it was told.
+  const percent = (part, whole) => (whole > 0 ? Math.min(100, Math.round(part / whole * 1000) / 10) : null);
+  const rates = row => { const n = key => row[key] ?? 0, requests = Math.max(n('request'), n('fill') + n('unfilled')); return { requests, fills: n('fill'), impressions: n('impression'), fillRate: percent(n('fill'), requests), displayRate: percent(n('impression'), n('fill')), unfilled: n('unfilled'), showFailed: n('showFailed'), completed: n('completed'), closedEarly: n('closedEarly'), closed: n('closed'), expired: n('expired'), asked: n('asked'), shown: n('shown'), noFill: n('noFill'), timeout: n('timeout'), lost: n('lost'), errors: n('error'), refused: n('refused'), skipped: n('skipped') }; };
+  // One request can bring a precached ad and then a better one: it is one fill until that ad is shown, expires, or another request starts.
+  const EVENTS = { request: 'request', fill: 'fill', noFill: 'unfilled', impression: 'impression', showFailed: 'showFailed', completed: 'completed', closedEarly: 'closedEarly', closed: 'closed', expired: 'expired' }, filled = new Set();
+  const nativeEvent = ({ format, event } = {}) => {
+    if (!FORMATS.includes(format) || !EVENTS[event]) return;
+    if (event === 'fill') { if (filled.has(format)) return; filled.add(format); } else if (['request', 'noFill', 'impression', 'expired'].includes(event)) filled.delete(format);
+    bump(format, EVENTS[event]);
+  };
+  try { plugin?.addListener?.('adEvent', nativeEvent)?.catch?.(() => {}); } catch { /* no plugin, or one of before */ }
   const metrics = () => { metricsMemory ??= readMetrics(); const today = metricsMemory.days[dayKey()] ?? {}; const total = {}; for (const day of Object.values(metricsMemory.days)) for (const [format, row] of Object.entries(day)) { const sum = total[format] ??= {}; for (const [key, value] of Object.entries(row)) sum[key] = (sum[key] ?? 0) + value; } return { today: Object.fromEntries(Object.entries(today).map(([format, row]) => [format, rates(row)])), last14days: Object.fromEntries(Object.entries(total).map(([format, row]) => [format, rates(row)])), initAttempts: attempts }; };
   // how a native answer ends, in one word
   const outcomeOf = (out, shown) => (shown ? 'shown' : out?.code === 'no-fill' ? 'noFill' : out?.code === 'timeout' ? 'timeout' : out?.code === 'refused' ? 'refused' : out?.code === 'loading' || out?.code === 'not-initialized' || out?.code === 'not-ready' || out?.code === 'hidden' ? 'skipped' : out?.code ? 'error' : 'noFill');
@@ -59,8 +71,9 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
     if (!on(format) || !(await isReady())) return false;
     if (loading.has(format)) return loading.get(format);
     const task = (async () => {
-      try { const out = await plugin.loadAd({ format }); if (out?.ready === true) { ready.add(format); return true; } return false; }
-      catch { return false; } finally { loading.delete(format); }
+      bump(format, 'asked');
+      try { const out = await plugin.loadAd({ format }); if (out?.ready === true) { ready.add(format); return true; } bump(format, outcomeOf(out, false)); return false; }
+      catch { bump(format, 'error'); return false; } finally { loading.delete(format); }
     })();
     loading.set(format, task);
     return task;
@@ -117,7 +130,7 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
       if (!(await load('rewarded'))) return { completed: false, verified: false };
       ready.delete('rewarded');
       let out = null;
-      try { out = await plugin.showAd({ format: 'rewarded' }); } catch { /* a failed show: nothing earned */ }
+      try { out = await plugin.showAd({ format: 'rewarded' }); bump('rewarded', out?.shown === true ? 'shown' : 'refused'); } catch { bump('rewarded', 'error'); /* a failed show: nothing earned */ }
       load('rewarded');   // the next one, in the background
       return out?.shown === true && out.rewarded === true && typeof out.completionId === 'string' ? { completed: true, verified: true, completionId: out.completionId } : { completed: false, verified: false };
     }
@@ -153,7 +166,7 @@ export function createAppodealAdapter({ plugin = globalThis.Capacitor?.Plugins?.
     async showInterstitial() {
       if (!(await load('interstitial'))) return false;
       ready.delete('interstitial');
-      try { const out = await plugin.showAd({ format: 'interstitial' }); return out?.shown === true; } catch { return false; } finally { load('interstitial'); }
+      try { const out = await plugin.showAd({ format: 'interstitial' }); bump('interstitial', out?.shown === true ? 'shown' : 'refused'); return out?.shown === true; } catch { bump('interstitial', 'error'); return false; } finally { load('interstitial'); }
     },
     // The privacy options form (settings): accept, refuse, change or withdraw. It works after a refusal too. The state after the form is read back: a consent given now starts the SDK, a consent withdrawn stops it.
     async showPrivacyOptions() {

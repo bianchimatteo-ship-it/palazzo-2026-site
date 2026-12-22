@@ -1,13 +1,15 @@
 // MULTIPLAYER — the controller of the mode: one element, <politicando-multiplayer>, opened by the main menu and by the Carriera section. It talks to the Worker through core/mp-client.js, keeps the state (mp-state.js),
 // answers the controls and asks for the drawing; what one sees is in the other modules: the frame of the game (mp-shell.js), the pages of the match (mp-match.js), the social pages (mp-social.js) and the guided path
 // (mp-wizard.js, loaded when it is needed). The browser never computes a result, a share or a seat. Plans are private until the player closes the week.
-import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget, mpUser } from '../core/mp-client.js?v=20261222-1';
-import { esc, sectionHero } from './sections-kit.js?v=20261222-1';
-import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261222-1';
-import { FRESH, S, countdown, dealTerms, emptyPlan, histOf, planState } from './mp-state.js?v=20261222-1';
-import { closeSheet, drawShell, matchPages, openSheet, playing } from './mp-shell.js?v=20261222-1';
-import { matchPage, onPointer, scrubTo } from './mp-match.js?v=20261222-1';
-import * as social from './mp-social.js?v=20261222-1';
+import { keepNames } from '../core/i18n.js?v=20261222-2';
+import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget } from '../core/mp-client.js?v=20261222-2';
+import { accountCall } from '../data/repositories/account-sync.js?v=20261222-2';
+import { esc, sectionHero } from './sections-kit.js?v=20261222-2';
+import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261222-2';
+import { FRESH, S, countdown, dealTerms, emptyPlan, histOf, planState } from './mp-state.js?v=20261222-2';
+import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards } from './mp-shell.js?v=20261222-2';
+import { matchPage, onPointer, scrubTo } from './mp-match.js?v=20261222-2';
+import * as social from './mp-social.js?v=20261222-2';
 
 let accountMark = null, wizard = null, photo = null, wizardTop = false;
 const hosts = new Set(); let timer = null, tick = null, saveTimer = null, loading = null;
@@ -105,7 +107,7 @@ function updatePlanNote() {
 }
 
 // ---------- the guided path (mp-wizard.js is loaded only here; the hub asks for it when the browser is idle) ----------
-const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261222-1'));
+const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261222-2'));
 // `spec`: { opponent, game, friend }, or a draft already made (a rematch). The page underneath stays the one the player came from.
 async function openSetup(spec, draft = null) {
   const from = S.view === 'setup' ? S.from : S.view;
@@ -113,7 +115,7 @@ async function openSetup(spec, draft = null) {
     const [module] = await Promise.all([wizardModule(), loadRules()]);
     S.draft = draft ? await draft(module) : module.makeDraft(spec);
     S.from = ['match', 'report', 'queue'].includes(from) ? 'home' : from; S.view = 'setup'; wizardTop = true;
-    const store = await import('../core/photo-avatar-store.js?v=20261222-1').catch(() => null); photo = store?.photoAvatarOf(photoKey())?.photo ?? null;
+    const store = await import('../core/photo-avatar-store.js?v=20261222-2').catch(() => null); photo = store?.photoAvatarOf(photoKey())?.photo ?? null;
   });
   if (S.view === 'setup') focusWizard();
 }
@@ -129,7 +131,7 @@ const wizardContext = host => ({
 // under the key of THIS account on THIS device (core/photo-avatar-store.js). Only the illustrated avatar (its structured choices) goes into the draft and to the server: neither the original nor the crop ever leave the device.
 const photoKey = () => `mp:${mpAccountKey()}`;
 async function editPhotoAvatar(d, remove = false) {
-  const [{ openPhotoAvatar }, store] = await Promise.all([import('./photo-avatar.js?v=20261222-1'), import('../core/photo-avatar-store.js?v=20261222-1')]);
+  const [{ openPhotoAvatar }, store] = await Promise.all([import('./photo-avatar.js?v=20261222-2'), import('../core/photo-avatar-store.js?v=20261222-2')]);
   if (remove) { store.removePhotoAvatar(photoKey()); photo = null; return; }
   const result = await openPhotoAvatar({ avatar: d.avatar, gender: d.gender, source: store.photoAvatarOf(photoKey()) });
   if (!result?.avatar) return;
@@ -199,18 +201,39 @@ let holding = 0, waiting = false;
 const onHold = () => { holding = Date.now(); };
 const onRelease = () => { holding = 0; if (waiting) setTimeout(() => { if (waiting && !holding) draw(); }, 0); };
 function draw() {
+  keepNames('match', S.match ? [...(S.match.players ?? []), ...Object.values(S.match.game?.parties ?? {})].flatMap(p => [p.party, p.name, p.leader]) : []);
+  keepNames('giocatori', [S.me?.name, S.reportTo, ...Object.keys(S.cards ?? {}), ...wantedCards].filter(Boolean));
   if (holding && Date.now() - holding < 700) { if (!waiting) { waiting = true; setTimeout(() => { if (waiting) { holding = 0; draw(); } }, 720); } return; }
   waiting = false;
   syncAccount();
   for (const host of hosts) {
     const open = S.view === 'setup' && S.draft && wizard && available(), ctx = open ? wizardContext(host) : null;
     const notes = `${S.error && !open ? `<p class="mp-error" role="alert"><span>${esc(S.error)}</span><button type="button" data-mp-dismiss aria-label="Chiudi l’avviso">×</button></p>` : ''}${S.notice ? `<p class="mp-notice" role="status">${esc(S.notice)}</p>` : ''}`;
-    drawShell(host, { title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? mpUser() : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
+    drawShell(host, { title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? S.me?.name ?? '' : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
     // the final screen is announced with its entry animation ONCE per match; a later redraw of the same result does not replay it
     const result = host.querySelector('.mp-final');
-    if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); }
+    if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261222-2').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
   }
-  wizardTop = false; drawBusy();
+  wizardTop = false; drawBusy(); askCards();
+}
+// The portraits of the players named in what was just drawn: one request for all of them, once for each name (a name that does not answer stays a monogram).
+let askingCards = false;
+async function askCards() {
+  if (askingCards || !wantedCards.size || !mpSignedIn() || S.status !== 'on') return;
+  askingCards = true; const names = [...wantedCards].slice(0, 60), epoch = S.epoch; names.forEach(name => wantedCards.delete(name));
+  try { const { cards } = await mpCall('POST', '/cards', { names }); if (epoch === S.epoch) for (const name of names) S.cards[name] = cards?.[name] ?? null; }
+  catch { if (epoch === S.epoch) for (const name of names) S.cards[name] = null; }
+  askingCards = false; if (epoch === S.epoch && names.some(name => S.cards[name]?.open)) draw();
+}
+// Who the player is for the others: the public name (never the login), whether it was chosen, what is worn.
+async function loadMe() { const epoch = S.epoch; try { const { profile } = await accountCall('/api/account/profile'); if (epoch === S.epoch) S.me = { name: profile.name, named: profile.named, equipped: profile.equipped }; } catch { /* without it the page only lacks the name */ } }
+globalThis.addEventListener?.('politicando:profile', () => { if (!hosts.size || !mpSignedIn()) return; S.cards = {}; loadMe().then(() => draw()); });
+const relationWith = name => { const f = S.friends, is = list => (list ?? []).some(item => item.username === name); return name === S.me?.name ? 'me' : is(f?.friends) ? 'friend' : is(f?.outgoing) ? 'sent' : is(f?.incoming) ? 'received' : 'none'; };
+async function openWho(name) {
+  const { openPlayerSheet } = await import('./player-sheet.js?v=20261222-2');
+  const choice = await openPlayerSheet({ name, relation: relationWith(name), read: () => mpCall('GET', `/users/${encodeURIComponent(name)}/profile`, null, { fresh: true }) });
+  if (choice === 'challenge') return ACTIONS.mpChallenge({ mpChallenge: name }); if (choice === 'report') return ACTIONS.mpReport({ mpReport: name });
+  if (choice === 'add') return friendsCall('/friends/request', { username: name }, async () => { flash('Richiesta inviata.'); });
 }
 
 // A tap on a phone notification leads here (core/push-client.js keeps the route until the page is ready): the friends, or the match of the event. A match that is not there any more (finished, left) is
@@ -233,13 +256,13 @@ async function boot() {
   const epoch = S.epoch;
   loading = (async () => {
     try {
-      const { mpStatus } = await import('../core/mp-client.js?v=20261222-1');
+      const { mpStatus } = await import('../core/mp-client.js?v=20261222-2');
       const status = await mpStatus();
       if (epoch !== S.epoch) return;
       S.status = status.enabled ? 'on' : 'off'; S.link = status.state ?? (status.enabled ? 'on' : 'disabled');
       if (status.enabled && mpSignedIn()) {
         draw();
-        const [rules] = await Promise.allSettled([loadRules(), refreshLists().catch(error => { S.error = error.message; })]);
+        const [rules] = await Promise.allSettled([loadRules(), refreshLists().catch(error => { S.error = error.message; }), loadMe()]);
         if (rules.status === 'rejected') S.rulesError = rules.reason?.message || 'Non riesco a caricare le regole del multiplayer.';
         else S.rulesError = '';
       } else if (!status.enabled && status.state && status.state !== 'disabled') S.status = status.state;   // offline / timeout / error: not «not active»
@@ -334,6 +357,7 @@ const ACTIONS = {
   mpDismiss: () => { S.error = ''; draw(); },
   mpRetry: () => { S.status = undefined; S.rulesError = ''; S.error = ''; draw(); return boot(); },
   // friends
+  mpWho: d => openWho(d.mpWho),
   mpProfile: d => guarded('profile', async () => { if (S.profiles[d.mpProfile]) delete S.profiles[d.mpProfile]; else S.profiles[d.mpProfile] = (await mpCall('GET', `/users/${encodeURIComponent(d.mpProfile)}/profile`)).profile; }),
   mpFrSend: d => friendsCall('/friends/request', { username: d.mpFrSend }, async () => { S.fsearch.users = (await mpCall('GET', `/users?q=${encodeURIComponent(S.fsearch.q)}`)).users; }),
   mpFrAccept: d => friendsCall('/friends/respond', { username: d.mpFrAccept, accept: true }),
@@ -371,7 +395,7 @@ const ACTIONS = {
   mpExt: (d, t, m) => guarded('ext', async () => { adopt((await post(`/matches/${m.id}/extension`, { action: d.mpExt })).match); }),
   // the week
   mpConfirm: (d, t, m) => guarded('turn', async () => { clearTimeout(saveTimer); const r = await mpCall('POST', `/matches/${m.id}/turn/confirm`, { week: m.week, decisions: S.plan }, { key: `turn-${m.id}-${m.week}` }); S.plan = null; S.saved = ''; S.tab = 'turno'; adopt(r.match); S.notice = ''; }),
-  mpAdd: d => mutatePlan(p => { p.activities.push({ id: d.mpAdd }); }),
+  mpAdd: d => mutatePlan(p => { p.activities.push({ id: d.mpAdd, ...(d.target ? { target: d.target } : {}) }); }),
   mpDel: d => mutatePlan(p => { const i = p.activities.map(x => x.id).lastIndexOf(d.mpDel); if (i >= 0) p.activities.splice(i, 1); }),
   mpRespond: (d, t, m) => mutatePlan(p => { p.respond = d.mpRespond ? { eventId: m.options.event.id, responseId: d.mpRespond } : null; }),
   mpCourt: d => mutatePlan(p => { const i = p.court.indexOf(d.mpCourt); if (i >= 0) p.court.splice(i, 1); else if (p.court.length < 2) p.court.push(d.mpCourt); }),
@@ -406,6 +430,7 @@ function onInput(event) {
   if (S.view === 'setup' && S.draft && wizard && wizard.handleInput(event, wizardContext(event.currentTarget))) return;
   if (t.matches('[data-mp-focus]')) return mutatePlan(p => { p.focus = { ...(p.focus ?? { territory: '', theme: '' }), [t.dataset.mpFocus]: t.value }; if (!p.focus.territory) p.focus = null; });
   if (t.matches('[data-mp-contrast]')) return mutatePlan(p => { p.contrast = t.value ? { territory: t.value } : null; });
+  if (t.matches('[data-mp-aim]')) { S.aims[t.dataset.mpAim] = t.value; const picked = S.plan.activities.findLast(x => x.id === t.dataset.mpAim); return picked ? mutatePlan(() => { picked.target = t.value; }) : draw(); }
   if (t.matches('[data-mp-slate]')) return mutatePlan(p => { if (t.value === S.match.game.me.slate[t.dataset.mpSlate].id) delete p.slate[t.dataset.mpSlate]; else p.slate[t.dataset.mpSlate] = t.value; });
   if (t.matches('[data-mp-appoint]')) return mutatePlan(p => { p.appoint = t.value ? { role: t.dataset.mpAppoint, candidateId: t.value } : null; });
   if (t.matches('[data-mp-scrub]')) { scrubTo(t.closest('[data-mp-chart-box]'), Number(t.value)); return; }

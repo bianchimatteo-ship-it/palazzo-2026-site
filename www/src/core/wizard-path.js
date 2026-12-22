@@ -1,5 +1,6 @@
 // The path of the career creator (ui/career-wizard.js draws it, ui/app.js walks it): which screens, in which order, for which family, and what an alternative career
 // takes from its scenario instead of asking (no territory, no candidacy, no administrative level).
+import { PARTY_ROLES, altStartOf } from './game-modes.js?v=20261222-2';
 export const WIZARD_STEPS = Object.freeze([
   ['Identità', 'Identità e avatar', 'person'], ['Territorio', 'Territorio e partenza', 'pin'], ['Carriera', 'Scegli la tua carriera', 'route'], ['Partito', 'Scegli l’appartenenza', 'party'],
   ['Avanzate', 'Impostazioni avanzate', 'gauge'], ['Riepilogo', 'Riepilogo e avvio', 'summary']
@@ -10,13 +11,10 @@ export const WIZARD_STEPS = Object.freeze([
 const CLASSIC_STEPS = Object.freeze(WIZARD_STEPS.map((step, index) => [...step, index + 1]));
 const ALT_STEPS = Object.freeze([['Identità', 'Identità e avatar', 'person', 1], ['Scenario', 'Carica e situazione', 'route', 'scenario'], ['Avanzate', 'Impostazioni avanzate', 'gauge', 5], ['Riepilogo', 'Riepilogo e avvio', 'summary', 6]]);
 export const wizardStepsOf = draft => draft?.modeFamily === 'alternativa' ? ALT_STEPS : CLASSIC_STEPS;
-// the roles of an alternative scenario that do politics in a party (the others hold no party card)
-export const PARTY_ROLES = Object.freeze(['dirigente', 'parlamentare', 'dirigente-regime']);
-// An alternative career lives in the institutions of its scenario: the classic engine underneath still needs a place and a path, so it gets Rome (the seat of the
-// national institutions) and a plain start with no seat and no candidacy. The roles that do politics in a party may name one (draft.altParty).
-export function altCareerDefaults(draft) {
-  const party = PARTY_ROLES.includes(draft.regimeRole) && draft.altParty ? draft.altParty : null;
-  Object.assign(draft, { region: 'Lazio', municipality: 'Roma', municipalityCode: '058091', municipalityQuery: '', territorialUnit: '258', provinceCode: '258', provinceName: 'Roma', provinceType: 'Città metropolitana',
-    initialLevel: 'comunale', startingOffice: 'iscritto', parliamentStartMode: 'real-context', parliamentaryGroupId: '', partyMode: party ? 'existing' : 'independent', partyId: party ?? draft.partyId, startingRole: party ? 'militante' : null });
-  return draft;
+export { PARTY_ROLES };
+// An alternative career lives in the institutions of its scenario: the start comes from the office (core/game-modes.js altStartOf, the same rule the store applies), the draft
+// keeps what the checks of the wizard read. Rome is only where the engine keeps its records, never the player's home.
+export function altCareerDefaults(draft, groups = []) {
+  Object.assign(draft, { region: 'Lazio', municipality: 'Roma', municipalityCode: '058091', municipalityQuery: '', territorialUnit: '258', provinceCode: '258', provinceName: 'Roma', provinceType: 'Città metropolitana', parliamentaryGroupId: '', partyMode: 'independent', partyId: '' });
+  return Object.assign(draft, altStartOf(draft, { groups }));
 }

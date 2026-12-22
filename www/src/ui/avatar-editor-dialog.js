@@ -1,21 +1,21 @@
 // The full editor of the avatar from the Profile («Modifica avatar»): the SAME editor of the career creator (ui/career-wizard.js avatarEditor: face and traits, hair, beard, jackets, trousers, shoes, sash and
 // accessories, watches and bracelets, earrings, piercings, proportions) in a dialog, with the whole figure updating at every choice. The pieces the player does not own are shown locked and lead to the shop (they
 // are never applied); the face follows the gender of the character. The photo stays an ALTERNATIVE: a button opens the photo editor on the current choices. Loaded only when the dialog is opened.
-import { avatarEditor } from './career-wizard.js?v=20261222-1';
-import { trapFocus } from './focus-trap.js?v=20261222-1';
-import { avatarFullSvg } from './stage-art.js?v=20261222-1';
-import { avatarForGender, normalizeAvatar, randomAvatar, SHAPE_LIMIT } from '../core/avatar.js?v=20261222-1';
+import { avatarEditor } from './career-wizard.js?v=20261222-2';
+import { trapFocus } from './focus-trap.js?v=20261222-2';
+import { avatarFullSvg } from './stage-art.js?v=20261222-2';
+import { avatarForGender, normalizeAvatar, randomAvatar, SHAPE_LIMIT } from '../core/avatar.js?v=20261222-2';
 
 // Resolves with { avatar } (saved), { photo: avatar } (the player asks for the photo editor), { shop: tab } or null (cancelled).
-export function openAvatarEditorDialog({ avatar, gender = null, doc = globalThis.document } = {}) {
+export function openAvatarEditorDialog({ avatar, gender = null, title = 'Modifica avatar', photo = true, doc = globalThis.document } = {}) {
   return new Promise(resolve => {
     doc.querySelector('.avatar-dialog')?.remove();
     let current = avatarForGender(normalizeAvatar(avatar), gender);
     const root = doc.createElement('div');
-    root.className = 'avatar-dialog'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Modifica avatar');
-    const body = () => avatarEditor({ avatar: current, gender }, null);
+    root.className = 'avatar-dialog'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', title);
+    const body = () => avatarEditor({ avatar: current, gender }, null, { photo });
     const draw = () => { const scroll = root.querySelector('.avatar-dialog-body')?.scrollTop ?? 0; root.querySelector('.avatar-dialog-body').innerHTML = body(); root.querySelector('.avatar-dialog-body').scrollTop = scroll; };
-    root.innerHTML = `<div class="avatar-dialog-sheet"><header><h2>Modifica avatar</h2><button type="button" class="ghost-button" data-avatar-dialog-close aria-label="Chiudi senza salvare">×</button></header><div class="avatar-dialog-body">${body()}</div><footer><button type="button" class="ghost-button" data-avatar-dialog-close>Annulla</button><button type="button" class="primary-button" data-avatar-dialog-save>Salva avatar</button></footer></div>`;
+    root.innerHTML = `<div class="avatar-dialog-sheet"><header><h2>${title}</h2><button type="button" class="ghost-button" data-avatar-dialog-close aria-label="Chiudi senza salvare">×</button></header><div class="avatar-dialog-body">${body()}</div><footer><button type="button" class="ghost-button" data-avatar-dialog-close>Annulla</button><button type="button" class="primary-button" data-avatar-dialog-save>Salva avatar</button></footer></div>`;
     let release = () => {};
     const finish = value => { root.remove(); release(); resolve(value); };
     root.addEventListener('click', event => {

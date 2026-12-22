@@ -1,11 +1,11 @@
 // The credit of a rewarded video of personal funds (ui/funds-ad.js), loaded on demand by store.claimFundsAdReward: 1.000 € through book() of the finance engine (the personal funds of the career,
 // category «ricompense», with its entry in the books; never the treasury of the party), once for each completion id: the save of the career and the journal of the device both remember it (a reopened app, a restored save or a repeated callback never pay it twice). Returns the entry, or null.
-import { AD_FUNDS, AD_TREASURY, AD_PREP, adExtraToday } from '../data/simulation/funds-ad-rules.js?v=20261222-1';
-import { book } from './finance-engine.js?v=20261222-1';
-import { treasuryBook } from './organization-engine.js?v=20261222-1';
-import { normalizeRewards } from './rewards-engine.js?v=20261222-1';
-import { REWARD_HISTORY_SIZE } from '../data/simulation/reward-rules.js?v=20261222-1';
-import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261222-1';
+import { AD_FUNDS, AD_TREASURY, AD_PREP } from '../data/simulation/funds-ad-rules.js?v=20261222-2';
+import { book } from './finance-engine.js?v=20261222-2';
+import { treasuryBook } from './organization-engine.js?v=20261222-2';
+import { normalizeRewards } from './rewards-engine.js?v=20261222-2';
+import { REWARD_HISTORY_SIZE } from '../data/simulation/reward-rules.js?v=20261222-2';
+import { rewardsJournal } from '../data/repositories/rewards-journal.js?v=20261222-2';
 
 export function creditFundsAd(game, { id, at = new Date().toISOString(), date = null }, journal = rewardsJournal) {
   game.rewards = normalizeRewards(game.rewards);
@@ -31,6 +31,22 @@ export function creditFundsPurchase(game, { id, amount, at = new Date().toISOStr
   return { id, kind: 'acquisto-fondi', at, requested: amount, amount: booked, resource: 'Fondi personali' };
 }
 
+// A VOUCHER of the Reward Center (data/rewards-center.js): the Worker fixed it to THIS career and to one resource; here it is applied once (the id stays in the save). Funds and treasury go through the same books as every
+// other income, capital and preparation through the same limit (100). Returns the entry with what was really received, or null (already applied, not a voucher, a treasury that is not there any more).
+export function creditVoucher(game, { id, type, amount, source = null, at = new Date().toISOString(), date = null }) {
+  game.rewards = normalizeRewards(game.rewards);
+  if (!/^(rc|iap-funds)-[0-9a-f]{16,128}$/.test(String(id)) || !Number.isSafeInteger(amount) || amount <= 0 || amount > 1_000_000) return null;
+  if (game.rewards.vouchers.includes(id) || game.rewards.purchases.includes(id)) return null;
+  let received = 0, resource = null;
+  if (type === 'funds') { received = book(game, amount, 'ricompense', 'Deposito premi', date ?? at.slice(0, 10)); resource = 'Fondi personali'; }
+  else if (type === 'treasury') { const org = game.party?.org; if (!org) return null; const before = org.treasury.balance; treasuryBook(org, amount, 'ricompense', 'Deposito premi'); received = org.treasury.balance - before; resource = 'Tesoreria del partito'; }
+  else if (type === 'capital') { const before = game.resources.politicalCapital ?? 0; game.resources.politicalCapital = Math.max(0, Math.min(100, before + amount)); received = game.resources.politicalCapital - before; resource = 'Capitale politico'; }
+  else if (type === 'prep') { const before = game.prep ?? 0; game.prep = Math.max(0, Math.min(100, before + amount)); received = game.prep - before; resource = 'Preparazione elettorale'; }
+  else return null;
+  game.rewards.vouchers = [...game.rewards.vouchers, id].slice(-2000);
+  return pushEntry(game, { id, kind: 'deposito', at, requested: amount, amount: received, resource, ...(source ? { reward: source } : {}) });
+}
+
 // The rewarded video of the PARTY TREASURY and of ELECTORAL PREPARATION (same video, same completion ids: one claim for each id whatever its reward). The treasury goes through treasuryBook() of the organization (the
 // party's own money, with its entry in the register), never to the personal funds; the preparation through the same clamp as every other source (game.prep, 0–100). Each completion is one entry of the rewards history.
 const taken = (game, id, journal) => !id || game.rewards.funds.includes(id) || game.rewards.ads.includes(id) || (game.rewards.extra ?? []).includes(id) || journal.adSeen(id);
@@ -53,4 +69,3 @@ export function creditPrepAd(game, { id, at = new Date().toISOString() }, journa
   keepId(game, id, journal, at, AD_PREP.keep);
   return pushEntry(game, { id, kind: 'video-preparazione', at, requested: AD_PREP.amount, amount: game.prep - before, resource: AD_PREP.resource });
 }
-export { adExtraToday };

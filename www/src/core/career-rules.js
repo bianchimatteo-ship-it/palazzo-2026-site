@@ -1,10 +1,10 @@
-import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel } from '../data/regions.js?v=20261222-1';
-import { isSelectableParty } from '../data/schema.js?v=20261222-1';
-import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261222-1';
-import { startAgeProblems, startProblems } from './start-engine.js?v=20261222-1';
-import { presidentialEligibility } from './presidency-engine.js?v=20261222-1';
-import { avatarProblems } from './avatar.js?v=20261222-1';
-import { modeProblems } from './game-modes.js?v=20261222-1';
+import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel } from '../data/regions.js?v=20261222-2';
+import { isSelectableParty } from '../data/schema.js?v=20261222-2';
+import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261222-2';
+import { startAgeProblems, startProblems } from './start-engine.js?v=20261222-2';
+import { presidentialEligibility } from './presidency-engine.js?v=20261222-2';
+import { avatarProblems } from './avatar.js?v=20261222-2';
+import { modeProblems } from './game-modes.js?v=20261222-2';
 
 // The gender of the character: man or woman. A value of an older career (not specified, non-binary…) is brought to one of the two when the career is loaded, keeping the original in `legacyGender`.
 export const GENDERS = Object.freeze(['uomo', 'donna']);
@@ -22,7 +22,9 @@ export const STARTING_ROLES = Object.freeze({
 export const STARTING_OFFICES = Object.freeze({
   presidenteConsiglio: { label: 'Presidente del Consiglio' },
   presidenteRepubblica: { label: 'Presidente della Repubblica — scenario alternativo' },
-  iscritto: { label: 'Semplice iscritto — nessun incarico' }
+  iscritto: { label: 'Semplice iscritto — nessun incarico' },
+  // the start of an alternative career: the office is the one of the scenario (core/game-modes.js altStartOf)
+  scenario: { label: 'Carica dello scenario' }
 });
 const isValidDate = value => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
@@ -71,7 +73,8 @@ export function validateCareerStep(draft, step, selectableParties, parliamentary
     const startingOffice = draft.startingOffice ? STARTING_OFFICES[draft.startingOffice] : null;
     const externalPremier = draft.startingOffice === 'presidenteConsiglio' && draft.parliamentStartMode === 'external';
     const directPresident = draft.startingOffice === 'presidenteRepubblica';
-    if (!level) errors.push('Scegli un percorso iniziale.');
+    if (draft.startingOffice === 'scenario' && draft.modeFamily !== 'alternativa') errors.push('Scegli un punto di partenza valido.');
+    else if (!level) errors.push('Scegli un percorso iniziale.');
     else if (draft.startingOffice && !startingOffice) errors.push('Scegli un punto di partenza valido.');
     else if (draft.startingOffice === 'iscritto' && !['comunale', 'provinciale', 'regionale'].includes(draft.initialLevel)) errors.push('Chi parte da semplice iscritto sceglie il territorio dove vive: il percorso deve essere comunale, provinciale o regionale.');
     else if (draft.startingOffice === 'presidenteConsiglio' && !externalPremier && !level.chamber) errors.push('Per iniziare da Presidente del Consiglio scegli Camera, Senato o un contesto esterno al Parlamento.');

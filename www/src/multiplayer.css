@@ -30,6 +30,8 @@ politicando-multiplayer{display:block}
 .mp-link .save-dot{background:#8f978f}.mp-link.tone-good .save-dot{background:#4f9a68}.mp-link.tone-warn .save-dot{background:#d8a43a}.mp-link.tone-bad .save-dot{background:#cf4a3a}
 /* a person: the avatar when the server gives one, otherwise a monogram with a hue of its own */
 .mp-mono{flex:none;display:inline-grid;place-items:center;width:var(--s,48px);height:var(--s,48px);border-radius:50%;font-weight:750;font-size:calc(var(--s,48px)*.34);letter-spacing:.02em;color:#f3ead7;background:hsl(var(--h,40) 26% 22%);border:1px solid hsl(var(--h,40) 34% 44%)}
+@media(max-width:600px){.mp-shell .hqc-who .hq-identity-row>.mp-mono{--s:46px!important;grid-column:1;grid-row:1}}
+.mp-shell .mp-aim{margin-top:8px;max-width:340px}
 .mp-shell .hero-avatar.mp-face-pic:not(.hq-identity-row *){width:var(--s);height:var(--s);flex:none}
 .mp-person{display:flex;align-items:center;gap:11px;min-width:0}.mp-person>span:last-child{display:grid;gap:1px;min-width:0}.mp-person strong{overflow-wrap:anywhere}
 /* fields */
@@ -232,3 +234,7 @@ politicando-multiplayer{display:block}
 .menu-mp-kicker{display:block;font-size:.72rem;letter-spacing:.14em;color:var(--gold,#c4a66a);font-weight:700}.menu-mp-body strong{display:block;font-size:1.02rem}.menu-mp-body small{display:block;opacity:.8;margin-top:2px}
 
 @media (max-width:850px){.mp-shell .mp-side-chip{justify-content:center;padding:6px;border-color:transparent;background:none}}
+/* the players: the portrait of the public profile (a press opens it), the title under the name, the invitation to choose a name */
+.mp-who{position:relative;flex:none;display:inline-grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:inherit;cursor:pointer}.mp-who::after{content:"";position:absolute;inset:-6px;border-radius:50%}.mp-who:focus-visible{outline:3px solid #e0c68f;outline-offset:2px}
+.mp-who-note{display:block}.mp-account{margin-top:8px;text-align:left}.mp-podium .mp-who{justify-self:center}
+.mp-name{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.mp-name p{margin:4px 0 0;max-width:60ch}.mp-final{position:relative;overflow:hidden}

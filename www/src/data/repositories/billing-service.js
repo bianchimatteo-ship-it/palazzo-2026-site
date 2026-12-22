@@ -5,7 +5,7 @@
 // Funds, in order: (1) the Worker verifies the purchase and writes the credit in its ledger (`pending`); (2) the player chooses to apply it to the career that is open; (3) the credit is booked in the career
 // and saved; (4) the Worker is told it was delivered; (5) ONLY THEN the purchase is consumed (so it can be bought again). An interruption at any point is safe: the id of the credit is kept in the
 // save and on the device, the next attempt recognises it and goes on from the step it was at.
-import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261222-1';
+import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261222-2';
 
 const DELIVERY_KEY = 'politicando.funds-delivery.v1';
 const readMap = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(DELIVERY_KEY) ?? 'null'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
@@ -78,7 +78,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
     if (!loggedIn()) { entitlements.clear(); patch({ loggedIn: false, credits: [], deliveries: [], purchases: [], purchasesEnabled: false }); return false; }
     try {
       const overview = await api.billingOverview();
-      entitlements.set(account().username, overview.entitlements);
+      entitlements.set(account().username, overview.entitlements, Date.now(), overview.items ?? null, overview.pass === true);
       patch({ loggedIn: true, purchasesEnabled: overview.purchasesEnabled === true, accountRef: overview.accountRef ?? null, appleAccountToken: overview.appleAccountToken ?? null, credits: overview.credits ?? [], deliveries: overview.deliveries ?? [], purchases: overview.purchases ?? [] });
       return true;
     } catch { patch({ loggedIn: true }); return false; }   // offline: what is cached stays
@@ -155,6 +155,9 @@ export function createBillingService({ plugin, api, entitlements, store, account
     try {
       let careerId = known ?? null;
       if (!careerId) {
+        // the Worker says to WHICH career first (two devices never credit the same purchase twice); a Worker without the route answers 404: the credit goes on as before
+        try { await api.billingReserve?.(ledgerId, career.id); }
+        catch (error) { if (error?.status !== 404) { say(error?.status === 409 ? 'warn' : 'error', error?.status === 409 ? error.message : 'Il servizio non ha risposto: i fondi restano nel tuo account. Riprova quando sei online.'); if (error?.status === 409) await loadOverview().catch(() => null); return { ok: false, reason: error?.status === 409 ? 'claimed' : 'offline' }; } }
         const applied = await store.claimPurchasedFunds(ledgerId, credit.amount);
         if (!applied.ok && !store.purchasedFundsApplied(ledgerId)) { say('warn', applied.reason === 'senza-carriera' ? MESSAGES.noCareer : MESSAGES.failed); return { ok: false, reason: applied.reason }; }
         careerId = applied.careerId ?? career.id;

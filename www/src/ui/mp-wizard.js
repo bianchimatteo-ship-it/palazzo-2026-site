@@ -2,15 +2,16 @@
 // new party with logo, programme and positions, and the editor of the avatar are the SAME functions; what is written here is only the adapter (which steps, which texts, how the draft becomes the player the server
 // wants) and the two steps the career does not have (the opponent, the rules of the match). Nothing here creates or saves a career: the draft lives in the page and ends in the request to the Worker.
 // Scenario and Comune are not choices: the server gives both players the same ones (duel-engine newMatchConfig), so they are neither asked nor sent.
-import { makeCareerDraft, wizardShell, wizardBlock, renderPartyModes, renderPartyPicker, renderNewPartyFields, renderProgramFields, avatarEditor, wizardLogoPreview, removePartyCriterion, togglePartyOrientation } from './career-wizard.js?v=20261222-1';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261222-1';
-import { POSITION_LEAN, foldName } from '../data/mp-party-identity.js?v=20261222-1';
-import { archive, choiceOf, loadParties, realLogoOf } from './mp-parties.js?v=20261222-1';
-import { avatarForGender, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261222-1';
-import { avatarFullSvg } from './stage-art.js?v=20261222-1';
-import { partyLogoDataUrl } from './party-logo.js?v=20261222-1';
-import { esc } from './sections-kit.js?v=20261222-1';
-import { criteriaBlock, facts, goalOf, hoursLabel, secondsLabel, termsOf } from './multiplayer-v2.js?v=20261222-1';
+import { makeCareerDraft, wizardShell, wizardBlock, renderPartyModes, renderPartyPicker, renderNewPartyFields, renderProgramFields, avatarEditor, wizardLogoPreview, removePartyCriterion, togglePartyOrientation } from './career-wizard.js?v=20261222-2';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261222-2';
+import { POSITION_LEAN, foldName } from '../data/mp-party-identity.js?v=20261222-2';
+import { archive, choiceOf, loadParties, realLogoOf } from './mp-parties.js?v=20261222-2';
+import { avatarForGender, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261222-2';
+import { avatarFullSvg } from './stage-art.js?v=20261222-2';
+import { partyLogoDataUrl } from './party-logo.js?v=20261222-2';
+import { esc } from './sections-kit.js?v=20261222-2';
+import { playerFace } from './mp-shell.js?v=20261222-2';
+import { criteriaBlock, facts, goalOf, hoursLabel, longestOf, secondsLabel, termsOf } from './multiplayer-v2.js?v=20261222-2';
 
 // the limits of the server (duel-engine normalizePlayer): the form never lets one write what would be cut
 const LIMITS = { name: 40, abbreviation: 6, description: 160 };
@@ -59,7 +60,7 @@ function opponentStep(d, ctx) {
   const { rules, friends } = ctx;
   const people = [{ id: 'queue', label: 'Ricerca rapida', tag: 'Conta per la classifica', detail: 'Ti abbiniamo a chi cerca una partita con le tue stesse regole.' }, { id: 'friend', label: 'Un amico', tag: 'Amichevole', detail: 'Scegli dalla tua lista: riceve l’invito e risponde quando vuole.' }, { id: 'human', label: 'Partita privata', tag: 'Con un codice', detail: 'Ricevi un codice da dare a chi vuoi: vale 48 ore e si usa una volta.' }, { id: 'open', label: 'Partita aperta', tag: 'Conta per la classifica', detail: 'Compare fra le partite aperte: entra il primo che accetta le regole.' }];
   const list = friends?.friends ?? [];
-  const pick = d.opponent === 'friend' ? wizardBlock('AMICI', 'Chi vuoi sfidare', list.length ? `<div class="mpw-friends" role="radiogroup" aria-label="Amici">${list.map(item => `<label class="mpw-friend${d.friend === item.username ? ' selected' : ''}"><input type="radio" name="mp_friend" value="${esc(item.username)}"${d.friend === item.username ? ' checked' : ''}${item.challengePending ? ' disabled' : ''} /><i class="mp-friend-badge" aria-hidden="true">${esc(item.username.slice(0, 2).toUpperCase())}</i><span><strong>${esc(item.username)}</strong>${item.challengePending ? '<small>sfida già in attesa</small>' : ''}</span></label>`).join('')}</div>` : '<p class="wizard-hint">Non hai ancora amici in lista: aggiungine uno dalla sezione Amici, oppure crea una partita privata con un codice.</p>') : '';
+  const pick = d.opponent === 'friend' ? wizardBlock('AMICI', 'Chi vuoi sfidare', list.length ? `<div class="mpw-friends" role="radiogroup" aria-label="Amici">${list.map(item => `<label class="mpw-friend${d.friend === item.username ? ' selected' : ''}"><input type="radio" name="mp_friend" value="${esc(item.username)}"${d.friend === item.username ? ' checked' : ''}${item.challengePending ? ' disabled' : ''} />${playerFace(item.username, 40, { still: true })}<span><strong>${esc(item.username)}</strong>${item.challengePending ? '<small>sfida già in attesa</small>' : ''}</span></label>`).join('')}</div>` : '<p class="wizard-hint">Non hai ancora amici in lista: aggiungine uno dalla sezione Amici, oppure crea una partita privata con un codice.</p>') : '';
   const wait = d.opponent === 'queue' ? `<label class="mpw-field">Dopo quanto proporti l’allenamento con l’AI<select name="mp_waitSeconds">${(rules.social?.queueWaits ?? [15, 45, 90, 180]).map(v => `<option value="${v}"${d.waitSeconds === v ? ' selected' : ''}>${v} secondi</option>`).join('')}</select><small>Decidi sempre tu: l’AI non prende mai il posto di un giocatore da sola.</small></label>` : '';
   const level = d.opponent === 'ai' ? wizardBlock('LIVELLO', 'Quanto è forte l’AI', option('aiLevel', rules.aiLevels, d.aiLevel, 'Livello dell’AI') + '<p class="wizard-hint">I livelli cambiano la qualità delle decisioni, mai le risorse: l’AI ha gli stessi mezzi tuoi.</p>') : '';
   return wizardBlock('CONTRO UN GIOCATORE', 'Come trovi l’avversario', option('opponent', people, d.opponent, 'Come trovi l’avversario') + wait) + pick
@@ -76,10 +77,10 @@ function rulesStep(d, ctx) {
   }
   const live = d.format === 'live' && !ownPace(d), corsa = d.game === 'corsa';
   const mode = d.ask.game ? wizardBlock('MODALITÀ', 'Che partita vuoi giocare', option('game', v2.games.map(item => ({ id: item.id, label: item.label, detail: item.detail })), d.game, 'Modalità') + goalBox(d.game, rules)) : wizardBlock('MODALITÀ', v2.games.find(item => item.id === d.game)?.label ?? '', goalBox(d.game, rules));
-  const format = ownPace(d) ? `<p class="wizard-hint">${d.opponent === 'ai' ? 'L’allenamento si gioca ai tuoi tempi: l’AI avanza di una settimana ogni volta che ne chiudi una.' : 'Ogni partita del tabellone si gioca ai tempi dei giocatori, entro la scadenza scelta.'}</p>` : option('format', v2.formats.map(item => ({ id: item.id, label: item.label, detail: item.detail })), d.format, 'Formato');
+  const format = ownPace(d) ? `<p class="wizard-hint">${d.opponent === 'ai' ? 'L’allenamento si gioca ai tuoi tempi: l’AI avanza di una settimana ogni volta che ne chiudi una.' : 'Ogni partita del tabellone si gioca ai tempi dei giocatori, con il tempo massimo scelto per ogni settimana.'}</p>` : option('format', v2.formats.map(item => ({ id: item.id, label: item.label, detail: item.detail })), d.format, 'Formato');
   const length = live ? `<p class="wizard-hint">Una sessione in diretta dura ${v2.liveWeeks[d.game]} settimane di gioco. Se uno dei due non dà segni di presenza per ${v2.livePresenceSeconds} secondi, il turno si chiude da solo; nel turno dopo ha tutto il tempo dell’orologio per rientrare.</p>` : option('weeks', (corsa ? v2.corsaDurations : rules.durations).map(id => ({ id, label: `${id} settimane`, detail: { 6: 'Rapida', 12: 'Equilibrata', 20: 'Lunga' }[id] ?? '' })), d.weeks, 'Durata');
-  const clock = live ? option('liveSeconds', v2.liveSeconds.map(id => ({ id, label: secondsLabel(id) })), d.liveSeconds, 'Tempo per ogni turno') : option('asyncHours', v2.asyncHours.map(id => ({ id, label: hoursLabel(id) })), d.asyncHours, 'Scadenza') + '<p class="wizard-hint">È tempo reale, diverso dalle settimane di gioco: ognuno gioca quando vuole entro la scadenza, anche se l’altro è offline. Una proroga di 24 ore a testa, da concordare.</p>';
-  return mode + (d.opponent === 'tournament' && ctx.tournamentFields ? wizardBlock('TORNEO', 'Nome e partecipanti', ctx.tournamentFields) : '') + wizardBlock('FORMATO', 'Quando si gioca', format) + wizardBlock('DURATA', 'Quante settimane di gioco', length) + wizardBlock(live ? 'OROLOGIO' : 'SCADENZA', live ? 'Quanto tempo per ogni turno' : 'Entro quando si finisce', clock) + howWon(d.game);
+  const clock = live ? option('liveSeconds', v2.liveSeconds.map(id => ({ id, label: secondsLabel(id) })), d.liveSeconds, 'Tempo massimo per turno') + `<p class="wizard-hint">Durata reale massima: ${longestOf({ format: 'live', game: d.game, liveSeconds: d.liveSeconds }, rules)}.</p>` : option('asyncHours', v2.asyncHours.map(id => ({ id, label: hoursLabel(id) })), d.asyncHours, 'Tempo massimo per turno') + `<p class="wizard-hint">È tempo reale e riparte a ogni settimana che chiudi: non aspetti mai l’altro. Se scade, la settimana si chiude da sola; due volte di fila e la partita è persa per forfait.</p><p class="wizard-hint"><b>Durata reale massima: ${longestOf({ format: 'async', weeks: d.weeks, asyncHours: d.asyncHours }, rules)}.</b> Di solito finisce molto prima. Una proroga di 24 ore a testa, da concordare.</p>`;
+  return mode + (d.opponent === 'tournament' && ctx.tournamentFields ? wizardBlock('TORNEO', 'Nome e partecipanti', ctx.tournamentFields) : '') + wizardBlock('FORMATO', 'Quando si gioca', format) + wizardBlock('DURATA', 'Quante settimane di gioco', length) + wizardBlock('TEMPO REALE', 'Quanto tempo al massimo per ogni settimana', clock) + howWon(d.game);
 }
 // who invites: his leader and his party, as the server shows them
 function hostCard(host, preview) {
