@@ -1,8 +1,9 @@
 // POLITICANDO 2026 — PARTITO CONTRO PARTITO: the AI opponent. It plays by the SAME rules and the SAME validator as a person: it gets the same action points, funds, treasury and political capital, the same
 // weekly limits and the same public information (the published poll, the public events, the deals). It never reads the other party's private plan or resources: `redactedWorld` replaces everything private
 // of the rival with what is public, and scripts/check-duel-ai.mjs proves that changing the rival's secrets changes nothing. The levels only change the QUALITY of the decisions, never the resources (every level has the same 6 action points every week: scripts/check-duel-balance.mjs proves it).
-import { partyClash, activityBlock, activityTargets, CATALOG, SEATS, meetsMinStats, activityCost, candidatePool, clamp, eventOf, jsonClone, nationalShares, normalizeDecisions, optionsFor, other, prudentDecisions, resolveWeek, rngFor, validateDecisions, blocFor, proposeDeal, respondDeal, normalizeTerms, dealCost, seatsOfPoll, stableHash } from './duel-engine.js';
-import { SCENARIOS, WEEKLY_AP, DEAL_TYPES, REFORMS, GOVT_LIMITS } from './duel-rules.js';
+import { staffCandidates, partyClash, activityBlock, activityTargets, CATALOG, SEATS, meetsMinStats, activityCost, candidatePool, clamp, eventOf, jsonClone, nationalShares, normalizeDecisions, optionsFor, other, prudentDecisions, resolveWeek, rngFor, validateDecisions, blocFor, proposeDeal, respondDeal, normalizeTerms, dealCost, seatsOfPoll, stableHash } from './duel-engine.js';
+import { ENDLESS, tiredness } from './duel-endless.js';
+import { SCENARIOS, WEEKLY_AP, DEAL_TYPES, REFORMS, GOVT_LIMITS, STAFF, STAFF_COST } from './duel-rules.js';
 
 const NAMES = ['Nuova Alleanza Civica', 'Primavera Italiana', 'Orizzonte Democratico', 'Patto per il Territorio', 'Italia Concreta', 'Rete dei Comuni'];
 const FIRST = ['Marco', 'Giulia', 'Luca', 'Elena', 'Paolo', 'Sara'], LAST = ['Rinaldi', 'Moretti', 'Bellini', 'Ferraro', 'Colombo', 'Greco'];
@@ -24,6 +25,7 @@ export function aiPlayerSetup(seed, level = 'medio', avoid = null) {
 export function redactedWorld(world, seat) {
   const w = jsonClone(world);
   w.seed = `ai-${stableHash(`${world.seed}|${seat}`)}`;   // the real seed decides the elections: the AI gets only a one-way derivative, good for its own habits
+  if (world.endless) w.events = [eventOf(world, world.week), eventOf(world, world.week + 1)];   // the public events of this week and of the next one, as every player sees them
   const rival = other(seat);
   const scenario = SCENARIOS[w.config.scenario];
   const p = w.parties[rival];
@@ -55,6 +57,7 @@ function valueOf(world, party, activity, level, rand) {
   if (e.contacts) v += level !== 'base' && world.config.objective === 'governo' && !(world.govt && blocFor(world, party.seat, 'government').majority) ? 1.1 : 0.2;
   if (e.sector) v += 0.35;
   if (activity.later) v += 0.15;
+  if (world.endless && v > 0) v *= tiredness(party, activity.id);
   const c = activityCost(world, activity);
   v -= (c.funds + c.treasury) / scale * 0.0007 + c.capital * 0.45;
   const noise = level === 'base' ? 1.6 : level === 'medio' ? 0.12 : 0.04;
@@ -158,9 +161,9 @@ function buildPlan(world, seat, level, rand, variant = 0) {
     const rivalClose = id => world.parties[other(seat)].closeness?.[id] ?? 0;
     const reformAim = world.config.objective === 'riforma' && world.election && REFORMS.find(item => item.id === world.config.reform);
     const near = item => reformAim ? Math.abs(item.lean - reformAim.lean) <= 1.05 : Math.abs(item.lean - party.lean) <= 1.1;   // after the election the reform decides who is worth courting
-    const pool = world.ai.filter(item => near(item) && (party.closeness[item.id] ?? 0) < 5 && (level !== 'difficile' || rivalClose(item.id) < (party.closeness[item.id] ?? 0) + 6));
-    const ranked = level === 'difficile' ? pool.sort((x, y) => (seatsNow[y.id] ?? 0) - (seatsNow[x.id] ?? 0) || (x.id < y.id ? -1 : 1)) : pool.sort((x, y) => Math.abs(x.lean - party.lean) - Math.abs(y.lean - party.lean) || (x.id < y.id ? -1 : 1));
-    const count = bloc.majority && !reformAim ? 0 : level === 'difficile' || (reformAim && level !== 'base' && SCENARIOS[world.config.scenario].seats >= 50) ? 2 : 1;   // a big assembly has more parties to win over
+    const pool = world.ai.filter(item => near(item) && (party.closeness[item.id] ?? 0) < (world.endless ? 3.4 : 5) && (level !== 'difficile' || rivalClose(item.id) < (party.closeness[item.id] ?? 0) + 6));
+    const ranked = world.endless ? pool.sort((x, y) => (seatsNow[y.id] ?? 0) * (1.3 - Math.abs(y.lean - party.lean)) - (seatsNow[x.id] ?? 0) * (1.3 - Math.abs(x.lean - party.lean)) || (x.id < y.id ? -1 : 1)) : level === 'difficile' ? pool.sort((x, y) => (seatsNow[y.id] ?? 0) - (seatsNow[x.id] ?? 0) || (x.id < y.id ? -1 : 1)) : pool.sort((x, y) => Math.abs(x.lean - party.lean) - Math.abs(y.lean - party.lean) || (x.id < y.id ? -1 : 1));
+    const count = bloc.majority && !reformAim && !world.endless ? 0 : world.endless ? (world.election && !bloc.majority && ['consultazioni', 'incarico'].includes(world.govt?.phase) ? 2 : world.endless.executive?.seat === seat || (world.week - 1) % ENDLESS.term >= 13 ? 2 : 0) : level === 'difficile' || (reformAim && level !== 'base' && SCENARIOS[world.config.scenario].seats >= 50) ? 2 : 1;   // a big assembly has more parties to win over
     for (const item of ranked.slice(0, count)) { plan.court.push(item.id); reserve += 1; left.capital -= 1; }
   }
   // a contrast campaign when behind and rich enough
@@ -168,10 +171,15 @@ function buildPlan(world, seat, level, rand, variant = 0) {
     plan.contrast = { territory: world.territories.slice().sort((a, b) => b.weight - a.weight)[0].id }; reserve += 1; left.treasury -= 500 * scale;
   }
   // the candidates: improve the list in the heaviest territory while the treasury can bear it
-  if (level !== 'base' && world.week <= 3) {
-    const t = world.territories.slice().sort((a, b) => b.weight - a.weight)[0];
+  if (level !== 'base' && (world.week <= 3 || (world.endless && (world.week - 1) % ENDLESS.term >= 11))) {
+    const t = world.endless ? world.territories[world.week % world.territories.length] : world.territories.slice().sort((a, b) => b.weight - a.weight)[0];
     const pool = candidatePool(world, seat, t.id).filter(item => item.cost <= left.treasury - 3000 * scale).sort((a, b) => b.strength - a.strength);
     if (pool[0] && pool[0].strength > (party.slate[t.id]?.strength ?? 0) + 4) { plan.slate[t.id] = pool[0].id; left.treasury -= pool[0].cost; }
+  }
+  // a post left empty by a congress is filled (only in a match without a length: elsewhere the staff is chosen at the start)
+  if (world.endless && level !== 'base' && left.capital >= STAFF_COST.capital + 4 && left.treasury > STAFF_COST.treasury * scale + 3000 * scale) {
+    const role = Object.keys(STAFF).find(id => !party.staff[id]);
+    if (role && Object.keys(party.staff).length < 3) { plan.appoint = { role, candidateId: staffCandidates(world, seat, role).sort((a, b) => b.quality - a.quality)[0].id }; left.capital -= STAFF_COST.capital; left.treasury -= STAFF_COST.treasury * scale; }
   }
   // the Government: the party that holds the mandate presents the programme and names the ministers only when the numbers are there (the lowest level rushes, whatever the numbers)
   const g = world.govt;
@@ -189,7 +197,7 @@ function buildPlan(world, seat, level, rand, variant = 0) {
     let votes = seatsNow[seat] ?? 0;
     for (const item of world.ai) if ((party.closeness[item.id] ?? 0) >= 2 && Math.abs(item.lean - aim.lean) <= 1.1) votes += seatsNow[item.id] ?? 0;
     for (const deal of world.deals.filter(item => item.status === 'accettata' && item.until >= world.week && [item.from, item.to].includes(seat) && [item.from, item.to].includes(other(seat)))) { votes += seatsNow[other(seat)] ?? 0; break; }
-    return votes > total / 2 - (level === 'difficile' ? 0 : 6) || world.week >= world.config.weeks - 1;   // medium risks a close one; the last weeks are for trying
+    return votes > total / 2 - (level === 'difficile' ? 0 : 6) || (!world.endless && world.week >= world.config.weeks - 1);   // medium risks a close one; the last weeks are for trying
   };
   if (world.config.objective === 'riforma' && world.election && world.week > world.electionWeek && left.capital >= 3 && reserve + 2 <= WEEKLY_AP && reformTry()) { plan.reform = true; reserve += 2; left.capital -= 3; }
   const { chosen } = planActivities(world, seat, level, rand, reserve);
@@ -202,7 +210,7 @@ export function aiProposals(world, seat, level) {
   if (level === 'base' || world.status !== 'running') return [];
   const bloc = blocFor(world, seat, world.govt ? 'government' : 'election');
   const out = [];
-  const phase = world.config.objective;
+  const phase = world.endless ? 'governo' : world.config.objective;
   const openMine = world.negotiations.filter(item => item.status === 'proposta' && [item.from, item.to].includes(seat));
   if (openMine.length) return [];
   const govtOpen = phase === 'governo' ? world.govt?.phase === 'incarico' : phase === 'maggioranza';

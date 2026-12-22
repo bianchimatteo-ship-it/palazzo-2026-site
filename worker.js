@@ -9,7 +9,7 @@ import { PASS_SCHEMA, PASS_TABLES, handlePass, passAfterSave, passCards, passEna
 import { handleRewards, afterCareerSaved, careersOf, issueStatements, videoVoucher, dailyVoucher, blockVoucher, communityVouchers, doubleStatements, DEPOSIT, LEDGER_COLUMNS, REWARDS_SCHEMA, REWARDS_TABLES } from './worker-rewards.js';
 import { handleTestLab } from './worker-testlab.js';
 import { handleQa } from './worker-qa.js';
-import { handleMultiplayer, ensureMultiplayerSchema, multiplayerEnabled } from './worker-multiplayer.js';
+import { searchPairing, sweepRunningMatches, handleMultiplayer, ensureMultiplayerSchema, multiplayerEnabled } from './worker-multiplayer.js';
 import { purgeMultiplayerUser, sweepMultiplayer } from './worker-mp-social.js';
 import { handlePush, pushSweep, deliverPending, forgetSession, purgeUserPush, cleanupPush } from './worker-push.js';
 import { REWARD_MIGRATION, REWARD_COLUMNS, ACTIVITY_KEEP_DAYS, MAIL_SUBJECTS, RETENTION, PORTAL_PATHS } from './worker-constants.js';
@@ -1440,6 +1440,6 @@ export default {
   // Daily (wrangler.jsonc, triggers.crons): expired sessions and old attempts go even when nobody logs in.
   async scheduled(event, env, ctx) {
     if (!env.ACCOUNTS) return;
-    ctx.waitUntil((async () => { await ensureSchema(env.ACCOUNTS); await cleanupExpired(env.ACCOUNTS); await runRetention(env); try { await settlePass(env, env.ACCOUNTS); } catch (error) { console.error('settlePass', String(error?.message ?? error).slice(0, 120)); } if (multiplayerEnabled(env)) { try { await ensureMultiplayerSchema(env.ACCOUNTS); await sweepMultiplayer(env.ACCOUNTS, new Date().toISOString(), { force: true }); } catch { /* the next run tries again */ } } if (env.PUSH_ENABLED === '1') { try { await cleanupPush(env.ACCOUNTS); await pushSweep(env, env.ACCOUNTS); await deliverPending(env, env.ACCOUNTS); } catch { /* the next run tries again */ } } })());
+    ctx.waitUntil((async () => { await ensureSchema(env.ACCOUNTS); await cleanupExpired(env.ACCOUNTS); await runRetention(env); try { await settlePass(env, env.ACCOUNTS); } catch (error) { console.error('settlePass', String(error?.message ?? error).slice(0, 120)); } if (multiplayerEnabled(env)) { try { await ensureMultiplayerSchema(env.ACCOUNTS); await sweepMultiplayer(env.ACCOUNTS, new Date().toISOString(), { force: true, pairing: searchPairing }); await sweepRunningMatches(env, env.ACCOUNTS, new Date().toISOString()); } catch { /* the next run tries again */ } } if (env.PUSH_ENABLED === '1') { try { await cleanupPush(env.ACCOUNTS); await pushSweep(env, env.ACCOUNTS); await deliverPending(env, env.ACCOUNTS); } catch { /* the next run tries again */ } } })());
   }
 };

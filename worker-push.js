@@ -41,6 +41,9 @@ const TEXTS = Object.freeze({
   challenge: { it: ['Nuova sfida', '{name} ti ha sfidato in multiplayer.'], en: ['New challenge', '{name} challenged you to a multiplayer match.'] },
   challenge_accepted: { it: ['Sfida accettata', '{name} ha accettato la tua sfida.'], en: ['Challenge accepted', '{name} accepted your challenge.'] },
   lobby_joined: { it: ['Un giocatore è entrato', '{name} è entrato nella tua partita: confermate le regole.'], en: ['A player joined', '{name} joined your match: confirm the rules.'] },
+  match_found: { it: ['Avversario trovato', 'La tua ricerca ha trovato {name}: apri la partita e conferma le regole.'], en: ['Opponent found', 'Your search found {name}: open the match and confirm the rules.'] },
+  search_expired: { it: ['Ricerca conclusa', 'Nessun avversario nel tempo che avevi scelto. Puoi riprovare con le stesse impostazioni.'], en: ['Search over', 'No opponent within the time you chose. You can try again with the same settings.'] },
+  conclude_proposal: { it: ['Proposta di chiusura', '{name} propone di concludere la partita.'], en: ['Proposal to close', '{name} proposes to end the match.'] },
   match_started: { it: ['La partita comincia', 'Il primo turno è aperto.'], en: ['The match begins', 'The first turn is open.'] },
   turn_confirmed: { it: ['Turno confermato', '{name} ha confermato il turno. Tocca a te.'], en: ['Turn confirmed', '{name} confirmed the turn. Your move.'] },
   turn_resolved: { it: ['Settimana risolta', 'La settimana {week} è chiusa: guarda il resoconto.'], en: ['Week resolved', 'Week {week} is closed: see the report.'] },
@@ -55,7 +58,7 @@ const TEXTS = Object.freeze({
   match_over: { it: ['Partita conclusa', 'La partita è finita: apri il resoconto.'], en: ['Match over', 'The match is over: open the report.'] },
   test: { it: ['Notifica di prova', 'Le notifiche di Politicando 2026 funzionano su questo telefono.'], en: ['Test notification', 'Politicando 2026 notifications work on this phone.'] }
 });
-const CATEGORY_OF = Object.freeze({ challenge_accepted: 'challenge', challenge_declined: 'challenge', negotiation_proposal: 'negotiation', negotiation_answer: 'negotiation', tournament_invite: 'challenge', tournament_round: 'challenge', lobby_joined: 'challenge', match_started: 'turn_resolved', match_won: 'match_result', match_lost: 'match_result', match_over: 'match_result', test: null });
+const CATEGORY_OF = Object.freeze({ challenge_accepted: 'challenge', challenge_declined: 'challenge', negotiation_proposal: 'negotiation', negotiation_answer: 'negotiation', tournament_invite: 'challenge', tournament_round: 'challenge', lobby_joined: 'challenge', match_found: 'challenge', search_expired: 'challenge', conclude_proposal: 'negotiation', match_started: 'turn_resolved', match_won: 'match_result', match_lost: 'match_result', match_over: 'match_result', test: null });
 const ICON = 'ic_stat_politicando';
 const GOLD = '#C4A66A';
 const MAX_DEVICES = 8;
@@ -247,6 +250,21 @@ export async function pushSweep(env, db, { clock } = {}) {
     if (row.status === 'pending') await q(row.to_user, 'challenge', { vars: { name: await nameOf(db, row.from_user) }, route: 'multiplayer:friends', dedupe: `ch:${row.id}` });
     else if (row.status === 'declined') await q(row.from_user, 'challenge_declined', { vars: { name: await nameOf(db, row.to_user) }, route: 'multiplayer:friends', dedupe: `chd:${row.id}` });
     else await q(row.from_user, 'challenge_accepted', { vars: { name: await nameOf(db, row.to_user) }, route: `multiplayer:match:${(await db.prepare('SELECT match_id FROM mp_challenges WHERE id = ?').bind(row.id).first())?.match_id ?? ''}`, dedupe: `cha:${row.id}` });
+  }
+  // 2b. the persistent searches (worker-mp-search.js): the opponent found, for both; the wait that ended, once for each request
+  if ((await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'mp_searches'").first())?.n) {
+    for (const row of (await db.prepare("SELECT s.id, s.user_id, s.status, s.match_id, m.status AS match_status FROM mp_searches s LEFT JOIN mp_matches m ON m.id = s.match_id WHERE s.live = 0 AND s.seen_at IS NULL AND s.updated_at >= ? AND s.status IN ('matched', 'expired', 'invalid')").bind(since).all()).results ?? []) {
+      if (row.status !== 'matched') { await q(row.user_id, 'search_expired', { route: 'multiplayer:search', dedupe: `se:${row.id}` }); continue; }
+      if (row.match_status !== 'ready') continue;
+      const rival = await db.prepare('SELECT user_id FROM mp_players WHERE match_id = ? AND user_id IS NOT NULL AND user_id <> ?').bind(row.match_id, row.user_id).first();
+      await q(row.user_id, 'match_found', { vars: { name: await nameOf(db, rival?.user_id) || 'un avversario' }, route: `multiplayer:match:${row.match_id}`, dedupe: `mf:${row.id}` });
+    }
+  }
+  // 2c. a proposal to close a match without a length
+  for (const row of (await db.prepare("SELECT id, state FROM mp_matches WHERE status = 'running' AND updated_at >= ? AND state LIKE '%\"conclude\":{%'").bind(since).all()).results ?? []) {
+    const asked = parse(row.state)?.conclude; if (asked?.status !== 'pending') continue;
+    const players = await humans(row.id), from = players.find(item => item.seat === asked.seat), to = players.find(item => item.seat !== asked.seat);
+    if (from && to) await q(to.user_id, 'conclude_proposal', { vars: { name: await nameOf(db, from.user_id) }, route: `multiplayer:match:${row.id}`, dedupe: `cp:${row.id}:${asked.at}` });
   }
   // 3. events since the cursor: somebody joined a lobby, the match began, the match ended
   const lastEvent = await cursorOf(db, 'events');

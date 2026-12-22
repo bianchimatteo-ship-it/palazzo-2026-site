@@ -4,6 +4,7 @@
 import { DUEL_CATALOG } from './catalog.generated.js';
 import { DUEL_BASELINE } from './baseline.generated.js';
 import { DUEL_PARTY_CATALOG, DUEL_PARTY_SOURCE } from './party-catalog.generated.js';
+import { ENDLESS, ENDLESS_CRITERIA, endlessCloseWeek, endlessEvent, endlessFinances, endlessOpenWeek, endlessView, isEndless, endlessHabits, memberGrowth, openEndless, tiredEffects, tiredness, usualOf } from './duel-endless.js';
 import { LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS } from '../src/ui/party-logo.js';
 import {
   AI_LEVELS, AREAS, ASYNC_HOURS, EXPERTISE_MAX, LISTS_WEEKS, TARGET_LABELS, BASE_WEEKLY_INCOME, CONFIG_VERSION, CORSA, PARTITO, CORSA_DURATIONS, objectiveFor, DEAL_LIMITS, FORMATS, GAMES, LIVE_SECONDS, LIVE_WEEKS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES } from './duel-rules.js';
@@ -57,13 +58,16 @@ export function normalizeConfig(raw = {}) {
   const mode = MODES[input.mode] ? input.mode : null;
   if (!mode) errors.push('Modalità non valida.');
   const allowed = game === 'corsa' ? CORSA_DURATIONS : DURATIONS;
-  const weeks = allowed.includes(Number(input.weeks)) ? Number(input.weeks) : null;
-  if (!weeks) errors.push(`La durata deve essere una tra ${allowed.join(', ')} settimane.`);
+  // «Illimitata» is one of the lengths of an asynchronous match of the second version (weeks: 0): the same game without a last week (duel-endless.js). A live session keeps its fixed length.
+  const endless = Boolean(second) && input.weeks !== null && input.weeks !== '' && Number(input.weeks) === ENDLESS.weeks;
+  if (endless && format !== 'async') errors.push('La durata illimitata vale per le partite asincrone: una sessione in diretta ha sempre una fine.');
+  const weeks = endless ? ENDLESS.weeks : allowed.includes(Number(input.weeks)) ? Number(input.weeks) : null;
+  if (weeks === null) errors.push(`La durata deve essere una tra ${allowed.join(', ')} settimane.`);
   const turnHours = TURN_HOURS.includes(Number(input.turnHours)) ? Number(input.turnHours) : 48;
   const timeout = TIMEOUT_RULES[input.timeout] ? input.timeout : 'forfeit';
   const reform = objective === 'riforma' ? (REFORMS.find(item => item.id === input.reform)?.id ?? REFORMS[0].id) : null;
   const aiLevel = AI_LEVELS[input.aiLevel] ? input.aiLevel : 'medio';
-  const config = { scenario, objective, mode, weeks, turnHours, timeout, reform, aiLevel, rules: { rewards: false, ranked: false } };
+  const config = { scenario, objective, mode, weeks, turnHours, timeout, reform, aiLevel, ...(endless ? { endless: true } : {}), rules: { rewards: false, ranked: false } };
   if (second) {
     // how the two careers are settled: independent «tracks» (every player has his own world and advances alone) or, for a live Partito contro partito, one shared world with a short clock
     const tracks = format === 'async' || game === 'corsa';
@@ -94,7 +98,7 @@ const cleanPlace = raw => {
   if (!name) return null;
   return { name, province: cleanText(raw?.province, 4).toUpperCase().replace(/[^A-Z]/g, '') || null, region: cleanText(raw?.region, 32) || null, code: /^\d{6}$/.test(String(raw?.code ?? '')) ? String(raw.code) : null };
 };
-export const electionWeekOf = config => OBJECTIVES[config.objective].phase === 'poll' ? null : OBJECTIVES[config.objective].phase === 'election' ? config.weeks : Math.max(3, Math.round(config.weeks * 0.5));
+export const electionWeekOf = config => isEndless(config) ? ENDLESS.term : OBJECTIVES[config.objective].phase === 'poll' ? null : OBJECTIVES[config.objective].phase === 'election' ? config.weeks : Math.max(3, Math.round(config.weeks * 0.5));
 
 // ---------- setup of a party ----------
 const cleanText = (value, max, fallback = '') => String(value ?? fallback).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -167,17 +171,17 @@ export function staffCandidates(world, seat, role) {
 }
 export function candidatePool(world, seat, tid) {
   const scenario = SCENARIOS[world.config.scenario];
-  const rand = rngFor(world.seed, 'cand', seat, tid);
+  const term = world.endless ? world.endless.term : 1, rand = term > 1 ? rngFor(world.seed, 'cand', seat, tid, term) : rngFor(world.seed, 'cand', seat, tid);   // a new legislature brings new names (only in a match without a length)
   return [0, 1, 2].map(index => {
     const strength = Math.round(46 + rand() * 30);
     const type = ['locale', 'esperto', 'civico'][index];
-    return { id: `c-${seat}-${tid}-${index}`, name: personName(rand), strength, type, cost: Math.round(Math.max(0, strength - 50) * 14 * scenario.scale) };
+    return { id: `c-${seat}-${tid}-${index}${term > 1 ? `-${term}` : ''}`, name: personName(rand), strength, type, cost: Math.round(Math.max(0, strength - 50) * 14 * scenario.scale) };
   });
 }
 
 // ---------- creation of a duel ----------
 // Points between the strongest established party and each of the two challengers at the start (published in the rules: the objective «primo partito» is a real climb).
-export const START_GAP = Object.freeze({ 6: 6.5, 12: 11, 20: 14 });
+export const START_GAP = Object.freeze({ 0: 14, 6: 6.5, 12: 11, 20: 14 });
 function startShare(flat, aiTotal, others, gap) {
   const leader = flat.reduce((best, item) => Math.max(best, item.weight), 0);
   let low = 4, high = 25;
@@ -216,7 +220,7 @@ export function createDuel({ seed, config, players }) {
     world.latent[t.id] = shares;
     world.base[t.id] = { ...shares };
   }
-  world.events = scheduleEvents(world);
+  if (isEndless(config)) openEndless(world); else world.events = scheduleEvents(world);
   const national = nationalShares(world);
   world.poll.national = publishPoll(world, national);
   world.poll.territorial = territorialPoll(world, 0);
@@ -259,7 +263,7 @@ export function scheduleEvents(world) {
   }
   return out;
 }
-export const eventOf = (world, week) => { const item = world.events.find(entry => entry.week === week); return item ? { ...EVENTS.find(event => event.id === item.id), ...item } : null; };
+export const eventOf = (world, week) => { if (world.endless) return world.events.find(entry => entry.week === week) ?? endlessEvent(world, week, rngFor); const item = world.events.find(entry => entry.week === week); return item ? { ...EVENTS.find(event => event.id === item.id), ...item } : null; };
 
 // ---------- shares, polls, seats ----------
 export function nationalShares(world, latent = world.latent) {
@@ -346,7 +350,7 @@ export function activityTargets(world, seat, activity) {
 export function activityBlock(world, seat, activity) {
   const party = world.parties[seat];
   if (activity.needs === 'staff' && !Object.keys(party.staff ?? {}).length) return 'Serve almeno un incarico coperto nel partito.';
-  if ((activity.needs === 'election' || activity.needs === 'lists') && (!world.electionWeek || world.election)) return 'Serve un’elezione in calendario: si è già votato.';
+  if ((activity.needs === 'election' || activity.needs === 'lists') && (!world.electionWeek || (world.election && !world.endless))) return 'Serve un’elezione in calendario: si è già votato.';
   if (activity.needs === 'lists' && world.electionWeek - world.week >= LISTS_WEEKS) return `Le liste si aprono ${LISTS_WEEKS} settimane prima del voto.`;
   if (activity.needs === 'controversy') {
     const history = world.poll.history, last = history.at(-1)?.shares?.[seat] ?? 0, before = history.at(-2)?.shares?.[seat] ?? last;
@@ -462,7 +466,7 @@ function applyActivity(world, party, activity, rand, lines, target = null) {
   const profile = profileOf(party);
   const cost = activityCost(world, activity);
   party.res.funds -= cost.funds; party.res.treasury -= cost.treasury; party.res.capital -= cost.capital;
-  const e = activity.effects;
+  const e = world.endless ? tiredEffects(party, activity) : activity.effects;
   const media = activity.category === 'media';
   for (const [key, amount] of Object.entries(e.stats ?? {})) {
     let mult = 1;
@@ -553,6 +557,7 @@ export function resolveWeek(input, plans) {
     applied[seat] = plan;
     report.decisions[seat] = { activities: plan.activities.length };
   }
+  if (world.endless) endlessOpenWeek(world, week, report, rngFor, appealOf);
   const event = eventOf(world, week);
   const nat0 = nationalShares(world);
   for (const seat of SEATS) {
@@ -582,7 +587,7 @@ export function resolveWeek(input, plans) {
     if (plan.appoint) {
       const candidate = staffCandidates(world, seat, plan.appoint.role).find(item => item.id === plan.appoint.candidateId);
       party.res.treasury -= Math.round(STAFF_COST.treasury * scaleOf(world)); party.res.capital -= STAFF_COST.capital;
-      party.staff[plan.appoint.role] = candidate;
+      party.staff[plan.appoint.role] = world.endless ? { ...candidate, since: week } : candidate;
       lines.push(`Nomina: ${candidate.name} come ${STAFF[plan.appoint.role].label.toLowerCase()} (competenza ${Math.round(candidate.quality * 100)}%).`);
       report.public.push({ kind: 'nomina', seat, text: `${party.name} nomina ${candidate.name} come ${STAFF[plan.appoint.role].label.toLowerCase()}.` });
     }
@@ -599,6 +604,7 @@ export function resolveWeek(input, plans) {
       lines.push(`Contatti con ${target.name}: vicinanza ${r1(party.closeness[id])}.`);
     }
     party.uses = uses;
+    if (world.endless) endlessHabits(party, uses);
   }
   // contrast campaigns (from the state at the start of the week; announced afterwards)
   for (const seat of SEATS) {
@@ -631,6 +637,7 @@ export function resolveWeek(input, plans) {
     const expenses = (170 * scale + party.org.sections * 45 * scale) / staffMult(party, 'tesoriere', 'treasury');
     party.res.treasury = Math.round(party.res.treasury + income - expenses);
     party.res.funds += BASE_WEEKLY_INCOME * scale;
+    if (world.endless) endlessFinances(world, party, { income, expenses, week, lines: report.private[seat] });
     party.res.capital = r1(Math.min(20, party.res.capital + (0.5 + (party.stats.reputation - 50) / 120) * (profileOf(party).bonus.capital ?? 1)));
     party.res.prep = clamp(party.res.prep * 0.985);
     settlePending(world, seat, week, report.private[seat]);
@@ -643,7 +650,7 @@ export function resolveWeek(input, plans) {
     }
     party.supportBonus *= 0.88;
     const mood = party.org.cohesion;
-    const growth = (appealOf(party) - 38) / 900 + (mood - 55) / 4000 + (party.org.communication - 40) / 8000;
+    const pace = (appealOf(party) - 38) / 900 + (mood - 55) / 4000 + (party.org.communication - 40) / 8000, growth = world.endless ? memberGrowth(party, pace) : pace;
     party.org.members = Math.max(20, Math.round(party.org.members * (1 + growth) * 1));
     party.org.militants = r1(Math.max(2, party.org.militants * (1 + growth * 0.8)));
     party.org.cohesion = clamp(party.org.cohesion + (60 - party.org.cohesion) * 0.04 - party.org.conflicts * 0.01);
@@ -674,8 +681,9 @@ export function resolveWeek(input, plans) {
     const target = {};
     for (const pid of ['A', 'B']) {
       const party = world.parties[pid];
-      const ground = clamp(1 + 0.25 * (party.org.members / party.org.members0 - 1) + 0.12 * (party.org.militants / party.org.militants0 - 1), 0.8, 1.5);
-      let factor = (1 + K_APP * (appealOf(party) - party.appeal0)) * ground * (0.92 + 0.16 * party.org.cohesion / 100) * (1 + 0.1 * (party.res.prep - 10) / 100);
+      const usual = world.endless ? usualOf(party) : { appeal: party.appeal0, members: party.org.members0, militants: party.org.militants0 };   // in a match without a length voters get used to what they already know (duel-endless.js)
+      const ground = clamp(1 + 0.25 * (party.org.members / usual.members - 1) + 0.12 * (party.org.militants / usual.militants - 1), 0.8, 1.5);
+      let factor = (1 + K_APP * (appealOf(party) - usual.appeal)) * ground * (0.92 + 0.16 * party.org.cohesion / 100) * (1 + 0.1 * (party.res.prep - 10) / 100);
       factor *= 1 + party.supportBonus / Math.max(4, nat0[pid] ?? 8);
       factor *= 1 + 0.0035 * ((party.slate[t.id]?.strength ?? 50) - 50);
       for (const item of party.heat) if (item.territories.includes(t.id)) factor *= 1 + item.bonus;
@@ -710,6 +718,7 @@ export function resolveWeek(input, plans) {
   if (world.electionWeek === week) runElection(world, report);
   settleReform(world, week, applied, report);
   settleGovt(world, week, applied, report);
+  if (world.endless) endlessCloseWeek(world, week, report, { rngFor, blocOf });
   evaluateWeek(world, week, report);
   for (const seat of SEATS) world.private[seat] = { report: { week, lines: report.private[seat] } };
   world.reports.push({ week, public: report.public, poll: published, event: report.event });
@@ -752,7 +761,7 @@ function runElection(world, report) {
   const seats = allocateAssembly(world, shares);
   const national = nationalShares(world, shares);
   const votes = Math.round(100000 * scenario.scale);
-  if (world.config.objective === 'governo') world.govt = { phase: 'consultazioni', since: world.week, holder: null, mandateWeek: null, program: false, nominated: false, attempts: { A: 0, B: 0 }, formed: null, history: [] };
+  if (world.config.objective === 'governo' || world.endless) world.govt = { phase: 'consultazioni', since: world.week, holder: null, mandateWeek: null, program: false, nominated: false, attempts: { A: 0, B: 0 }, formed: null, history: [] };
   world.election = { week: world.week, national, seats, turnout: scenario.turnout, votes, byTerritory: Object.fromEntries(world.territories.map(t => [t.id, Object.fromEntries(contenders(world).map(pid => [pid, r1(shares[t.id][pid] ?? 0)]))])) };
   const label = pid => pid === 'A' || pid === 'B' ? world.parties[pid].name : world.ai.find(item => item.id === pid).name;
   const ranking = Object.entries(seats).sort((a, b) => b[1] - a[1] || (national[b[0]] ?? 0) - (national[a[0]] ?? 0));
@@ -802,9 +811,9 @@ export function objectiveStatus(world, seat) {
     const streak = pollLeaderStreak(world, seat);
     Object.assign(out, { value: poll[seat] ?? 0, target: 2, streak, reached: streak >= 2, detail: `Primo nel sondaggio da ${streak} settimane su 2 richieste. Quota ${poll[seat] ?? 0}%.` });
   } else if (objective.id === 'vincere-elezioni') {
-    const seats = world.election?.seats ?? seatsOfPoll(world);
+    const seats = (world.endless ? null : world.election?.seats) ?? seatsOfPoll(world);
     const top = Math.max(...Object.entries(seats).filter(([pid]) => pid !== seat).map(([, count]) => count));
-    Object.assign(out, { value: seats[seat] ?? 0, target: top + 1, reached: Boolean(world.election) && (seats[seat] ?? 0) > top, detail: world.election ? `${seats[seat] ?? 0} seggi alle elezioni.` : `Proiezione ${seats[seat] ?? 0} seggi (le elezioni sono alla settimana ${world.electionWeek}).` });
+    Object.assign(out, { value: seats[seat] ?? 0, target: top + 1, reached: Boolean(world.election) && !world.endless && (seats[seat] ?? 0) > top, detail: world.election && !world.endless ? `${seats[seat] ?? 0} seggi alle elezioni.` : `Proiezione ${seats[seat] ?? 0} seggi (le elezioni sono alla settimana ${world.electionWeek}).` });
   } else if (objective.id === 'maggioranza') {
     const bloc = blocOf(world, seat);
     Object.assign(out, { value: bloc.seats, target: Math.floor(total / 2) + 1, reached: Boolean(world.election) && bloc.majority, detail: `Blocco: ${bloc.seats} seggi su ${total} (servono ${Math.floor(total / 2) + 1}).`, bloc });
@@ -874,6 +883,7 @@ function passMandate(world, week, report, say, name) {
 function evaluateWeek(world, week, report) {
   const status = Object.fromEntries(SEATS.map(seat => [seat, objectiveStatus(world, seat)]));
   report.objective = status;
+  if (world.endless) return;   // no week ends a match without a length: only the two players (an agreement, a withdrawal)
   // after a week has been played, `world.week` is still that week: «government» and «reform» need the election to be over
   const phaseOpen = !(['governo'].includes(world.config.objective)) || (world.election && week > world.election.week);
   const reached = SEATS.filter(seat => status[seat].reached && phaseOpen);
@@ -945,7 +955,8 @@ export function proposeDeal(input, seat, { type, terms, replyTo = null }) {
   const cost = dealCost(type, checked.terms);
   const party = world.parties[seat];
   if (party.res.capital < cost.capital) return { ok: false, errors: [`Servono ${cost.capital} punti di capitale politico per proporre questo accordo.`] };
-  const entry = { id: `n${world.negotiations.length + 1}`, type, from: seat, to: other(seat), terms: checked.terms, status: 'proposta', week: world.week, expires: world.week + DEAL_LIMITS.proposalTtl, parent: replyTo, until: null, history: [{ week: world.week, seat, action: replyTo ? 'controproposta' : 'proposta' }] };
+  world.negSeq = (world.negSeq ?? world.negotiations.length) + 1;
+  const entry = { id: `n${world.negSeq}`, type, from: seat, to: other(seat), terms: checked.terms, status: 'proposta', week: world.week, expires: world.week + DEAL_LIMITS.proposalTtl, parent: replyTo, until: null, history: [{ week: world.week, seat, action: replyTo ? 'controproposta' : 'proposta' }] };
   world.negotiations.push(entry);
   world.log.push({ week: world.week, kind: 'trattativa', text: `${party.name} propone: ${DEAL_TYPES[type].label.toLowerCase()} a ${world.parties[other(seat)].name}.` });
   return { ok: true, world, deal: entry };
@@ -978,7 +989,7 @@ export function respondDeal(input, seat, id, action, counter = null) {
   proposer.res.capital -= cost.capital; proposer.res.treasury -= cost.treasury; me.res.treasury += cost.treasury;
   if (cost.capital) me.res.capital = Math.max(0, me.res.capital - Math.min(1, cost.capital));
   entry.status = 'accettata'; entry.acceptedWeek = world.week;
-  entry.until = DEAL_TYPES[entry.type].needsWeeks ? world.week + entry.terms.weeks - 1 : world.config.weeks + 1;
+  entry.until = DEAL_TYPES[entry.type].needsWeeks ? world.week + entry.terms.weeks - 1 : (world.endless ? world.electionWeek : world.config.weeks) + 1;
   entry.history.push({ week: world.week, seat, action: 'accettata' });
   world.deals.push({ id: entry.id, type: entry.type, from: entry.from, to: entry.to, terms: entry.terms, status: 'accettata', until: entry.until, since: world.week, status0: 'accettata' });
   world.log.push({ week: world.week, kind: 'accordo', text: `Accordo firmato: ${DEAL_TYPES[entry.type].label.toLowerCase()} tra ${proposer.name} e ${me.name}${DEAL_TYPES[entry.type].needsWeeks ? `, per ${entry.terms.weeks} settimane` : ''}.` });
@@ -1028,7 +1039,7 @@ export function viewFor(world, seat) {
     territories: world.territories, parties: { A: publicParty(world, 'A'), B: publicParty(world, 'B') }, me: privateParty(world, seat), ai: world.ai.map(item => ({ id: item.id, name: item.name, abbr: item.abbr, color: item.color, lean: item.lean })),
     poll: { latest: world.poll.national, territorial: world.poll.territorial, history: world.poll.history.slice(-30) }, seats: seatsProjection, election: world.election, post: world.post,
     event, nextEvent: next ? { id: next.id, label: next.label, week: next.week } : null, status_by_seat: status, deals: world.deals, negotiations: world.negotiations, govt: world.govt ? { ...world.govt, label: GOVT_PHASES[world.govt.phase]?.label, detail: GOVT_PHASES[world.govt.phase]?.detail, limits: GOVT_LIMITS, need: Math.floor(SCENARIOS[world.config.scenario].seats / 2) + 1 } : null,
-    log: world.log.slice(-30), reports: world.reports.slice(-6), myReport: world.private?.[seat]?.report ?? null, winner: world.winner, tiebreaks: TIEBREAKS, baseline: baselineNote(world), stateHash: stableHash({ w: world.week, s: world.status, p: world.poll.national })
+    log: world.log.slice(-30), reports: world.reports.slice(-6), myReport: world.private?.[seat]?.report ?? null, winner: world.winner, tiebreaks: world.endless ? ENDLESS_CRITERIA : TIEBREAKS, ...(world.endless ? { endless: endlessView(world), projection: seatsOfPoll(world) } : {}), baseline: baselineNote(world), stateHash: stableHash({ w: world.week, s: world.status, p: world.poll.national })
   };
 }
 export function optionsFor(world, seat) {
@@ -1036,7 +1047,7 @@ export function optionsFor(world, seat) {
   const scale = scaleOf(world);
   const event = eventOf(world, world.week);
   return {
-    activities: DUEL_CATALOG.map(item => ({ id: item.id, label: item.label, detail: item.detail, category: item.category, cost: activityCost(world, item), effects: item.effects, risk: item.risk, weekly: item.weekly, minStats: item.minStats ?? null, blocked: activityBlock(world, seat, item), target: item.target ?? null, targetLabel: item.target ? TARGET_LABELS[item.target] : null, targets: activityTargets(world, seat, item), later: item.later ? { weeks: item.later.weeks, hint: item.later.hint } : null, scale })),
+    activities: DUEL_CATALOG.map(item => ({ id: item.id, label: item.label, detail: item.detail, category: item.category, cost: activityCost(world, item), effects: item.effects, risk: item.risk, weekly: item.weekly, minStats: item.minStats ?? null, blocked: activityBlock(world, seat, item), target: item.target ?? null, targetLabel: item.target ? TARGET_LABELS[item.target] : null, targets: activityTargets(world, seat, item), later: item.later ? { weeks: item.later.weeks, hint: item.later.hint } : null, scale, ...(world.endless ? { tired: Math.round(100 * (1 - tiredness(party, item.id))) } : {}) })),
     event: event ? { id: event.id, label: event.label, detail: event.detail, theme: event.theme, territories: event.territories, responses: event.responses.map(item => ({ id: item.id, label: item.label, cost: costOfResponse(world, item), stats: item.stats })) } : null,
     slate: Object.fromEntries(world.territories.map(t => [t.id, candidatePool(world, seat, t.id)])),
     staff: Object.fromEntries(Object.keys(STAFF).map(role => [role, staffCandidates(world, seat, role)])),

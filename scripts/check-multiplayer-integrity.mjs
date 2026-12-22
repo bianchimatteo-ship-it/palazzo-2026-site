@@ -156,11 +156,11 @@ async function playOut(h, id, a, b, { max = 40 } = {}) {
   const out = await purgeMultiplayerUser(h.db, 'u-anna', h.now());
   is(out.matches >= 5, `la cancellazione ha toccato tutte le partite di anna (${out.matches})`);
   // every column that can hold a user id
-  const cols = [['mp_players', 'user_id'], ['mp_matches', 'owner_id'], ['mp_friend_requests', 'from_user'], ['mp_friend_requests', 'to_user'], ['mp_friends', 'user_a'], ['mp_friends', 'user_b'], ['mp_challenges', 'from_user'], ['mp_challenges', 'to_user'], ['mp_blocks', 'blocker'], ['mp_blocks', 'blocked'], ['mp_reports', 'reporter'], ['mp_reports', 'reported'], ['mp_settings', 'user_id'], ['mp_presence', 'user_id'], ['mp_queue', 'user_id'], ['mp_ratings', 'user_id'], ['mp_rating_log', 'a_user'], ['mp_rating_log', 'b_user'], ['mp_tournaments', 'owner_id'], ['mp_tournament_players', 'user_id'], ['mp_tournament_invites', 'user_id'], ['mp_tournament_invites', 'from_user'], ['mp_requests', 'user_id']];
+  const cols = [['mp_players', 'user_id'], ['mp_matches', 'owner_id'], ['mp_friend_requests', 'from_user'], ['mp_friend_requests', 'to_user'], ['mp_friends', 'user_a'], ['mp_friends', 'user_b'], ['mp_challenges', 'from_user'], ['mp_challenges', 'to_user'], ['mp_blocks', 'blocker'], ['mp_blocks', 'blocked'], ['mp_reports', 'reporter'], ['mp_reports', 'reported'], ['mp_settings', 'user_id'], ['mp_presence', 'user_id'], ['mp_queue', 'user_id'], ['mp_searches', 'user_id'], ['mp_ratings', 'user_id'], ['mp_rating_log', 'a_user'], ['mp_rating_log', 'b_user'], ['mp_tournaments', 'owner_id'], ['mp_tournament_players', 'user_id'], ['mp_tournament_invites', 'user_id'], ['mp_tournament_invites', 'from_user'], ['mp_requests', 'user_id']];
   for (const [table, col] of cols) is(one(h, `SELECT COUNT(*) n FROM ${table} WHERE ${col} = ?`, 'u-anna').n === 0, `dopo la cancellazione: ${table}.${col} non contiene più l’account`);
   is(one(h, "SELECT COUNT(*) n FROM mp_limits WHERE bucket LIKE 'u-anna:%'").n === 0, 'dopo la cancellazione: nessun contatore di limiti dell’account');
   // nothing personal left in the text of the tables
-  const dump = [all(h, 'SELECT name, setup FROM mp_players'), all(h, 'SELECT text, payload FROM mp_events'), all(h, 'SELECT state, result FROM mp_matches'), all(h, 'SELECT terms, history FROM mp_negotiations'), all(h, 'SELECT note FROM mp_reports')].map(x => JSON.stringify(x)).join('\n');
+  const dump = [all(h, 'SELECT name, setup FROM mp_players'), all(h, 'SELECT text, payload FROM mp_events'), all(h, 'SELECT state, result FROM mp_matches'), all(h, 'SELECT terms, history FROM mp_negotiations'), all(h, 'SELECT note FROM mp_reports'), all(h, 'SELECT setup FROM mp_searches')].map(x => JSON.stringify(x)).join('\n');
   for (const word of ['Partito Annuale', 'Partito Annesso', 'Partito Solitario', 'Partito Contro AI', 'Partito Sfida', 'Partito Coda', 'Partito Torneo', '"anna"']) is(!dump.includes(word), `nessun dato personale residuo: «${word}»`);
   // the other player keeps his history
   const f = one(h, 'SELECT status, winner_seat, result FROM mp_matches WHERE id = ?', finished);
@@ -249,21 +249,23 @@ async function playOut(h, id, a, b, { max = 40 } = {}) {
   is(row.status === 'ready' && row.mode === 'human' && JSON.parse(row.config).rules.ranked === true, 'la partita abbinata è tra due persone, pronta e competitiva');
   const seats = all(h, 'SELECT user_id FROM mp_players WHERE match_id = ?', mid).map(x => x.user_id).sort(); is(seats.join() === 'u-anna,u-bruno', 'i due posti sono dei due account');
   const done = await h.call('anna', 'GET', '/api/mp/queue'); is(done.data.state === 'matched' && done.data.id === mid, 'chi aspettava viene avvisato dell’abbinamento (una volta)');
-  const gone = await h.call('anna', 'GET', '/api/mp/queue'); is(gone.data.state === 'idle', 'e la coda si libera');
-  // stale entries are not counted nor matched
+  await h.call('anna', 'POST', '/api/mp/queue/seen', { id: mid }); const gone = await h.call('anna', 'GET', '/api/mp/queue'); is(gone.data.state === 'idle', 'letto l’avviso, la coda si libera');
+  // a search goes on with the game closed: after three minutes without a sign it still counts and is still found
   await h.call('dario', 'POST', '/api/mp/queue', { config: sampleConfig({ weeks: 6 }), player: party('Partito Delta') });
   h.advanceHours(3 / 60);
   const late = await h.call('anna', 'POST', '/api/mp/queue', { config: sampleConfig({ weeks: 6 }), player: party('Partito Alfa') });
-  is(late.data.state === 'searching' && late.data.searching === 1, 'una ricerca non rinnovata da oltre 90 secondi non conta e non viene abbinata');
+  is(late.data.state === 'matched', 'una ricerca lasciata a gioco chiuso resta valida e viene abbinata');
+  await h.call('anna', 'POST', '/api/mp/queue', { config: sampleConfig({ weeks: 6 }), player: party('Partito Alfa') });
   // the AI: only on request
   const ai = await h.call('anna', 'POST', '/api/mp/queue/ai', { level: 'difficile' });
   is(ai.status === 201 && ai.data.ai === 'difficile', 'dopo l’attesa, giocare contro l’AI è una scelta esplicita');
   const aiRow = one(h, 'SELECT mode, config FROM mp_matches WHERE id = ?', ai.data.id); is(aiRow.mode === 'ai' && JSON.parse(aiRow.config).rules.ranked === false, 'la partita contro l’AI non conta per la classifica');
   const none = await h.call('anna', 'POST', '/api/mp/queue/ai', {}); is(none.status === 409, 'senza ricerca in corso non si crea nessuna partita AI');
-  is(one(h, 'SELECT COUNT(*) n FROM mp_queue WHERE user_id = ?', 'u-anna').n === 0, 'la ricerca è chiusa');
+  is(one(h, "SELECT COUNT(*) n FROM mp_searches WHERE user_id = ? AND status = 'searching'", 'u-anna').n === 0, 'la ricerca è chiusa');
   // the queue expires
   await h.call('carla', 'POST', '/api/mp/queue', { config: sampleConfig({ weeks: 20 }), player: party('Partito Carla') });
-  h.advanceHours(2); await sweepMultiplayer(h.db, h.now(), { force: true }); is(one(h, 'SELECT COUNT(*) n FROM mp_queue').n === 0, 'le ricerche abbandonate spariscono dalla coda');
+  h.advanceHours(2); await sweepMultiplayer(h.db, h.now(), { force: true }); is(one(h, "SELECT COUNT(*) n FROM mp_searches WHERE status = 'searching' AND user_id = 'u-carla'").n === 1, 'due ore dopo la ricerca è ancora attiva');
+  h.advanceHours(24 * 7); await sweepMultiplayer(h.db, h.now(), { force: true }); is(one(h, "SELECT COUNT(*) n FROM mp_searches WHERE status = 'searching'").n === 0, 'finito il tempo scelto le ricerche si chiudono');
 }
 
 // ---------- 6. direct rematch, quick messages ----------
@@ -388,10 +390,10 @@ for (const size of [4, 8, 16]) {
 
 // ---- the migration file is the schema the Worker creates ----
 { const { readFileSync } = await import('node:fs'); const { SOCIAL_SCHEMA } = await import('../worker-mp-social.js');
-  const sql = readFileSync(new URL('../migrations/0017_multiplayer_social.sql', import.meta.url), 'utf8').split('\n').filter(line => !line.trim().startsWith('--')).join('\n');
+  const sql = ['0022_multiplayer_searches.sql', '0017_multiplayer_social.sql'].map(name => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8')).join('\n').split('\n').filter(line => !line.trim().startsWith('--')).join('\n');
   const norm = text => text.replace(/\s+/g, ' ').replace(/;\s*$/, '').trim();
   const fromFile = sql.split(';').map(norm).filter(Boolean);
-  is(JSON.stringify(fromFile) === JSON.stringify(SOCIAL_SCHEMA.map(norm)), 'migrations/0017 contiene esattamente le istruzioni di SOCIAL_SCHEMA (stesse tabelle, stessi indici, stesso ordine)');
+  is(JSON.stringify(fromFile) === JSON.stringify(SOCIAL_SCHEMA.map(norm)), 'migrations/0017 e 0022 contengono esattamente le istruzioni di SOCIAL_SCHEMA (stesse tabelle, stessi indici, stesso ordine)');
   is(fromFile.every(statement => /^CREATE (UNIQUE )?(TABLE|INDEX) IF NOT EXISTS mp_/.test(statement)), 'la migrazione 0017 è solo additiva: crea soltanto oggetti mp_* con IF NOT EXISTS');
   const fresh = createHarness();
   let applied = true; try { for (const statement of fromFile) fresh.db.exec(statement); for (const statement of fromFile) fresh.db.exec(statement); } catch { applied = false; }

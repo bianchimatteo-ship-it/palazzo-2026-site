@@ -4,6 +4,7 @@
 //   · the match has the clock of the SERVER: an asynchronous match closes at its deadline, a live one runs by rounds of a few seconds (both tracks advance together);
 //   · the end is decided here and only here: the first track that REALLY reaches the objective wins at once; otherwise, at the deadline (or when both tracks are over) the tracks are compared at the same week
 //     by `compareTracks` and the result carries the reason. The browser never declares a win, a week or a number.
+import { compareEndless, endlessSummary, thinHistory } from './duel/duel-endless.js';
 import { jsonClone, optionsFor, other, prudentDecisions, proposeDeal, respondDeal, revokeDeal, validateDecisions, viewFor } from './duel/duel-engine.js';
 import { EXTENSION_HOURS, LIVE_PRESENCE_SECONDS, MISSED_LIMIT } from './duel/duel-rules.js';
 import { FIELD, PLAYER, aiTrackDecisions, compareTracks, createTrack, fieldNegotiate, stepTrack, trackEnd, trackMetrics, trackProgress, weeksPlayed } from './duel/duel-tracks.js';
@@ -83,11 +84,14 @@ function stepRow(row, decisions, { auto = false, config } = {}) {
   if (next.status === 'running') next = fieldNegotiate(next, { own: true });
   const end = trackEnd(next);
   const metrics = trackMetrics(next);
-  const history = [...historyOf(row), metrics];
+  const history = next.endless ? thinHistory([...historyOf(row), metrics]) : [...historyOf(row), metrics];
   return { world: next, end, metrics, history, report: stepped.report, config };
 }
 const trackUpdate = (db, row, step, at, guard) => db.prepare(`UPDATE mp_tracks SET week = ?, state = ?, revision = revision + 1, status = ?, played = ?, history = ?, reached_at = ?, last_play_at = ?, updated_at = ? WHERE match_id = ? AND seat = ? AND revision = ? AND ${guard.sql}`)
   .bind(step.world.week, JSON.stringify(step.world), step.end.state, weeksPlayed(step.world), JSON.stringify(step.history), step.end.state === 'reached' ? at : null, at, at, row.match_id, row.seat, row.revision, ...guard.args);
+// A match without a length keeps the weekly chronicle and the plans of the last KEEP_WEEKS weeks of each player (the facts that matter are in the archive of his world, for ever).
+const KEEP_WEEKS = 40;
+const trimLong = (db, row, config) => config.endless && row.week > KEEP_WEEKS && row.week % 5 === 0 ? [db.prepare('DELETE FROM mp_events WHERE match_id = ? AND seat = ? AND week < ?').bind(row.match_id, row.seat, row.week - KEEP_WEEKS), db.prepare('DELETE FROM mp_turns WHERE match_id = ? AND seat = ? AND week < ?').bind(row.match_id, row.seat, row.week - KEEP_WEEKS)] : [];
 const eventsOf = (h, db, row, step, at, week) => {
   const out = [];
   for (const item of step.report.public) out.push(['cronaca', item.text]);
@@ -126,7 +130,7 @@ export async function confirmTurn(h, env, db, match, seat, body, at, clock) {
     trackUpdate(db, row, step, at, guard),
     db.prepare("INSERT INTO mp_turns (match_id, week, seat, decisions, status, auto, key, updated_at) SELECT ?, ?, ?, ?, 'confirmed', NULL, NULL, ? WHERE EXISTS (SELECT 1 FROM mp_tracks WHERE match_id = ? AND seat = ? AND revision = ?) ON CONFLICT(match_id, week, seat) DO UPDATE SET decisions = excluded.decisions, status = 'confirmed', updated_at = excluded.updated_at").bind(match.id, row.week, seat, decisions, at, match.id, seat, row.revision + 1),
     db.prepare('UPDATE mp_matches SET updated_at = ?, week = MAX(week, ?) WHERE id = ?').bind(at, step.world.week, match.id),
-    ...eventsOf(h, db, row, step, at, row.week)
+    ...eventsOf(h, db, row, step, at, row.week), ...trimLong(db, row, config)
   ];
   const results = await db.batch(stmts);
   if (!results[0]?.meta?.changes) h.fail(409, 'La partita è cambiata o è già conclusa: ricarica.', { code: 'conflict' });
@@ -190,17 +194,20 @@ export async function finishWithWinner(h, db, id, at, outcome) {
   const rows = await tracksOf(db, id);
   const result = resultOf(match, config, rows, players, outcome);
   const cancelled = outcome.reason === 'annullata';
+  // the whole story of a match without a length stays with its result: the balance and the archive of both
+  if (config.endless) result.endless = Object.fromEntries(SEATS.map(seat => { const world = rows[seat] ? worldOfRow(rows[seat]) : null; return [seat, world?.endless ? { ...endlessSummary(world), party: world.parties[PLAYER].name, week: weeksPlayed(world) } : null]; }));
   const state = JSON.stringify({ v: 2, tracks: true, winner: result.winner });
   const done = await db.prepare(`UPDATE mp_matches SET status = ?, state = ?, finished_at = ?, deadline_at = NULL, winner_seat = ?, result = ?, updated_at = ?, revision = revision + 1 WHERE id = ? AND status = 'running'`).bind(cancelled ? 'abandoned' : 'finished', state, at, cancelled ? null : outcome.winner, JSON.stringify(result), at, id).run();
   if (!done?.meta?.changes) return h.matchRow(db, id);
   const name = seat => players.find(item => item.seat === seat)?.name ?? 'Un giocatore';
-  const text = cancelled ? 'La partita è annullata: nessuno dei due ha giocato.' : outcome.reason === 'obiettivo' ? `${name(outcome.winner)} raggiunge l’obiettivo per primo e vince.` : outcome.reason === 'punti' ? `Scadenza: vince ${name(outcome.winner)} al confronto dei due percorsi.` : outcome.reason === 'inattivita' ? `${name(other(outcome.winner))} non ha giocato nessuna settimana: vince ${name(outcome.winner)}.` : `${name(other(outcome.winner))} ${outcome.reason === 'abbandono' ? 'abbandona' : 'perde per forfait'}: vince ${name(outcome.winner)}.`;
+  const text = cancelled ? 'La partita è annullata: nessuno dei due ha giocato.' : outcome.reason === 'obiettivo' ? `${name(outcome.winner)} raggiunge l’obiettivo per primo e vince.` : outcome.reason === 'punti' ? `Scadenza: vince ${name(outcome.winner)} al confronto dei due percorsi.` : outcome.reason === 'inattivita' ? `${name(other(outcome.winner))} non ha giocato nessuna settimana: vince ${name(outcome.winner)}.` : outcome.reason === 'accordo' ? (outcome.winner ? `I giocatori chiudono la partita di comune accordo: il bilancio premia ${name(outcome.winner)}.` : 'I giocatori chiudono la partita di comune accordo: il bilancio è in parità.') : `${name(other(outcome.winner))} ${outcome.reason === 'abbandono' ? 'abbandona' : 'perde per forfait'}: vince ${name(outcome.winner)}.`;
   await db.prepare('INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) VALUES (?, ?, NULL, ?, ?, NULL, ?)').bind(id, result.weeks || 1, 'fine', text, at).run();
   await h.afterMatchFinished(db, id, at).catch(() => null);
   return h.matchRow(db, id);
 }
-async function finishByComparison(h, db, id, at, rows) {
+async function finishByComparison(h, db, id, at, rows, reason = null) {
   const match = await h.matchRow(db, id);
+  if (parse(match.config).endless) return finishWithWinner(h, db, id, at, { ...compareEndless({ tracks: { A: { played: rows.A?.played ?? 0, history: historyOf(rows.A) }, B: { played: rows.B?.played ?? 0, history: historyOf(rows.B) } } }), ...(reason ? { reason } : {}) });
   const outcome = compareTracks({ seed: match.seed, tracks: { A: { played: rows.A?.played ?? 0, history: historyOf(rows.A) }, B: { played: rows.B?.played ?? 0, history: historyOf(rows.B) } } });
   return finishWithWinner(h, db, id, at, outcome);
 }
@@ -333,7 +340,9 @@ export async function extension(h, db, match, seat, action, at) {
   const row = await rowOf(db, match.id, seat);
   const state = parse(match.extension);
   if (action === 'request') {
-    if (row.ext_used) h.fail(409, 'Hai già usato la tua proroga.', { code: 'used' });
+    // once in a match; once in every legislature of a match without a length
+    const world = config.endless ? worldOfRow(row) : null;
+    if (world ? world.track.extraTerm === world.endless.term : row.ext_used) h.fail(409, world ? 'Hai già usato la proroga di questa legislatura.' : 'Hai già usato la tua proroga.', { code: 'used' });
     if (state?.status === 'pending') h.fail(409, 'C’è già una richiesta in attesa.');
     const written = await h.commit(db, match, { at, set: { extension: JSON.stringify({ seat, status: 'pending', at }) } }, [h.eventStmt(db, match.id, match.week, null, 'turno', `Un giocatore chiede una proroga di ${EXTENSION_HOURS} ore.`, at)]);
     if (written === null) h.fail(409, 'La partita è cambiata: riprova.', { code: 'conflict' });
@@ -344,7 +353,7 @@ export async function extension(h, db, match, seat, action, at) {
         // the extra day belongs to the week and to the player who asked for it: his clock moves, not the other one
         const asked = await rowOf(db, match.id, state.seat), world = asked ? worldOfRow(asked) : null;
         if (!asked || asked.status !== 'running') h.fail(409, 'Il percorso di chi ha chiesto la proroga è concluso.', { code: 'track-over' });
-        world.track.extra = { week: asked.week, hours: EXTENSION_HOURS };
+        world.track.extra = { week: asked.week, hours: EXTENSION_HOURS }; if (world.endless) world.track.extraTerm = world.endless.term;
         const moved = await db.prepare("UPDATE mp_tracks SET state = ?, ext_used = 1, revision = revision + 1, updated_at = ? WHERE match_id = ? AND seat = ? AND revision = ? AND status = 'running'").bind(JSON.stringify(world), at, match.id, state.seat, asked.revision).run();
         if (!moved?.meta?.changes) h.fail(409, 'La partita è cambiata: riprova.', { code: 'conflict' });
         const closed = await h.commit(db, await h.matchRow(db, match.id), { at, set: { extension: null } }, [h.eventStmt(db, match.id, asked.week, null, 'turno', `Proroga di ${EXTENSION_HOURS} ore concessa.`, at)]);
@@ -361,6 +370,31 @@ export async function extension(h, db, match, seat, action, at) {
   } else h.fail(400, 'Azione non valida.');
 }
 
+// The end of a match without a length. Nobody wins by calendar: one of the two proposes to close, the other accepts or goes on playing (a refusal rests a day before it can be asked again); against the computer the
+// player closes when he likes. The two careers are compared by the declared balance, at the last week both have played, and the whole story stays in the result.
+const CONCLUDE_REST_HOURS = 24;
+export async function conclude(h, db, match, seat, action, at) {
+  const config = parse(match.config); if (!config.endless) h.fail(409, 'Questa partita ha già una durata: finisce da sola.', { code: 'not-endless' });
+  if (match.status !== 'running') h.fail(409, 'La partita non è in corso.', { code: 'not-running' });
+  const rows = await tracksOf(db, match.id), state = parse(match.state) ?? {}, asked = state.conclude ?? null, players = await h.playersOf(db, match.id);
+  const store = async (value, text) => { const written = await h.commit(db, match, { at, set: { state: JSON.stringify({ ...state, conclude: value }) } }, [h.eventStmt(db, match.id, rows[seat]?.week ?? match.week, null, 'conclusione', text, at)]); if (written === null) h.fail(409, 'La partita è cambiata: riprova.', { code: 'conflict' }); };
+  const name = players.find(item => item.seat === seat)?.name ?? 'Un giocatore', alone = players.some(item => item.kind === 'ai');
+  if (action === 'propose') {
+    if (Math.min(rows.A?.played ?? 0, rows.B?.played ?? 0) < 1) h.fail(409, 'Serve almeno una settimana giocata da entrambi per un bilancio.', { code: 'too-soon' });
+    if (alone) return finishByComparison(h, db, match.id, at, rows, 'accordo');
+    if (asked?.status === 'pending') { if (asked.seat === seat) return; return finishByComparison(h, db, match.id, at, rows, 'accordo'); }   // both want it
+    if (asked?.status === 'declined' && asked.seat === seat && Date.parse(at) < Date.parse(plusH(asked.at, CONCLUDE_REST_HOURS))) h.fail(409, `L’avversario vuole continuare: puoi chiederlo di nuovo dopo ${CONCLUDE_REST_HOURS} ore.`, { code: 'declined' });
+    return store({ seat, status: 'pending', at }, `${name} propone di concludere la partita.`);
+  }
+  if (action === 'withdraw') { if (asked?.status !== 'pending' || asked.seat !== seat) h.fail(409, 'Nessuna proposta da ritirare.'); return store(null, `${name} ritira la proposta di concludere.`); }
+  if (action === 'accept' || action === 'decline') {
+    if (asked?.status !== 'pending' || asked.seat === seat) h.fail(409, 'Nessuna proposta di chiusura a cui rispondere.');
+    if (action === 'accept') return finishByComparison(h, db, match.id, at, rows, 'accordo');
+    return store({ ...asked, status: 'declined', at }, `${name} preferisce continuare la partita.`);
+  }
+  h.fail(400, 'Azione non valida.');
+}
+
 export async function abandon(h, db, match, seat, at) {
   return finishWithWinner(h, db, match.id, at, { winner: other(seat), reason: 'abbandono', detail: 'L’avversario ha abbandonato la partita.' });
 }
@@ -372,7 +406,7 @@ const mirrorSeat = (value, seat) => value === null || value === undefined ? valu
 function mirrorResult(result, seat) {
   if (!result || result.kind !== 'tracks' || seat === 'A') return result;
   const swap = pair => pair ? { A: pair.B, B: pair.A } : pair;
-  return { ...result, winner: { ...result.winner, seat: mirrorSeat(result.winner.seat, seat), values: swap(result.winner.values) }, compare: result.compare ? { ...result.compare, metrics: swap(result.compare.metrics), played: swap(result.compare.played) } : null, tracks: swap(result.tracks) };
+  return { ...result, winner: { ...result.winner, seat: mirrorSeat(result.winner.seat, seat), values: swap(result.winner.values) }, compare: result.compare ? { ...result.compare, metrics: swap(result.compare.metrics), played: swap(result.compare.played) } : null, tracks: swap(result.tracks), ...(result.endless ? { endless: swap(result.endless) } : {}) };
 }
 export function viewTrack(h, match, players, seat, rows, turns, now) {
   const config = parse(match.config);
@@ -389,6 +423,7 @@ export function viewTrack(h, match, players, seat, rows, turns, now) {
   const finished = match.status === 'finished' || match.status === 'abandoned';
   return {
     id: match.id, mode: match.mode, status: match.status, visibility: match.visibility, config, week: mine?.week ?? 1, revision: match.revision, serverTime: now, deadline: hasTurnClock(config) ? turnDeadlineOf(config, mine) ?? turnDeadlineOf(config, rival) : match.deadline_at,
+    ...(config.endless ? { conclude: (state => state ? { ...state, seat: mirrorSeat(state.seat, seat) } : null)(parse(match.state)?.conclude ?? null) } : {}),
     extension: parse(match.extension) ? { ...parse(match.extension), seat: mirrorSeat(parse(match.extension).seat, seat) } : null, me: 'A', owner: match.owner_id === mePlayer?.user_id, players: players2,
     created: match.created_at, started: match.started_at, finished: match.finished_at, winner: mirrorSeat(match.winner_seat, seat), result: mirrorResult(parse(match.result), seat),
     game: view, options: match.status === 'running' && mine?.status === 'running' && world ? optionsFor(world, PLAYER) : null,

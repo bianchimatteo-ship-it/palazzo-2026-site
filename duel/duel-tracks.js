@@ -9,6 +9,7 @@
 import { createDuel, jsonClone, normalizeDecisions, objectiveStatus, proposeDeal, resolveWeek, respondDeal, rngFor, scheduleEvents, seatsOfPoll, stableHash } from './duel-engine.js';
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel-ai.js';
 import { GHOST_LEVEL, OBJECTIVES, TIEBREAKS } from './duel-rules.js';
+import { ENDLESS, endlessMetrics, nationalWeek, termOf } from './duel-endless.js';
 
 export const TRACK_VERSION = 1;
 export const PLAYER = 'A';        // the seat of the player inside his own track
@@ -31,7 +32,7 @@ export function createTrack({ seed, config, seat, setups }) {
   const rivalSeat = seat === 'A' ? 'B' : 'A';
   const mine = { ...setups[seat], kind: 'human' };
   const world = createDuel({ seed, config: jsonClone(config), players: { [PLAYER]: mine, [FIELD]: fieldSetup(seed, config.game, mine, setups[rivalSeat]) } });
-  if (config.game === 'corsa') { world.seed = `${seed}|corsa|${seat}`; world.events = scheduleEvents(world); }   // the same start, a different year
+  if (config.game === 'corsa') { world.seed = `${seed}|corsa|${seat}`; if (!world.endless) world.events = scheduleEvents(world); }   // the same start, a different year
   // in «Partito contro partito» the party that stands for the rival inside this world must never end MY track by reaching the goal: only the goal of the participant counts (see stepTrack)
   if (config.game === 'partito') world.config.mode = 'deadline';
   world.track = { v: TRACK_VERSION, game: config.game, seat };
@@ -42,13 +43,15 @@ export function createTrack({ seed, config, seat, setups }) {
 // field uses, at the level of the training. Nothing of this ever reaches the browser: the second track of a match against the computer is never simulated on the client.
 export const aiTrackDecisions = (world, level) => aiDecide(world, PLAYER, level);
 
+// A match without a length needs somebody in front who changes his plans and looks for a majority: the field plays at the middle level there (the same for both players), at the usual one in every other match.
+const fieldLevel = world => world.endless ? 'medio' : GHOST_LEVEL;
 // One week of the player's track: the field decides from the public state at the start of the week (the same function it always uses), then the engine closes the week.
 export function stepTrack(world, decisions) {
   if (world.status !== 'running') throw new Error('Il tuo percorso è concluso.');
-  const field = aiDecide(world, FIELD, GHOST_LEVEL);
+  const field = aiDecide(world, FIELD, fieldLevel(world));
   const resolved = resolveWeek(world, { [PLAYER]: normalizeDecisions(decisions), [FIELD]: field });
   const next = resolved.world;
-  if (next.track?.game === 'partito' && !next.track.reachedWeek) {
+  if (next.track?.game === 'partito' && !next.track.reachedWeek && !next.endless) {
     // the goal of the participant, checked after the week as the engine does for the government (the election has to be over)
     const week = weeksPlayed(next), status = objectiveStatus(next, PLAYER);
     const phaseOpen = next.config.objective !== 'governo' || (next.election && week > next.election.week);
@@ -68,11 +71,11 @@ export function stepTrack(world, decisions) {
 export function fieldNegotiate(world, { own = false } = {}) {
   let w = world;
   for (const deal of w.negotiations.filter(item => item.status === 'proposta' && item.to === FIELD)) {
-    const answer = aiRespond(w, FIELD, deal, GHOST_LEVEL);
+    const answer = aiRespond(w, FIELD, deal, fieldLevel(w));
     const r = respondDeal(w, FIELD, deal.id, answer.action === 'accetta' ? 'accetta' : 'rifiuta');
     if (r.ok) w = r.world;
   }
-  if (own) for (const offer of aiProposals(w, FIELD, GHOST_LEVEL)) { const r = proposeDeal(w, FIELD, offer); if (r.ok) w = r.world; }
+  if (own) for (const offer of aiProposals(w, FIELD, fieldLevel(w))) { const r = proposeDeal(w, FIELD, offer); if (r.ok) w = r.world; }
   return w;
 }
 export const weeksPlayed = world => world.status === 'running' ? world.week - 1 : world.week;
@@ -81,11 +84,12 @@ export function trackMetrics(world) {
   const status = objectiveStatus(world, PLAYER);
   const national = world.election?.national ?? world.poll.national;
   const seats = world.election?.seats ?? seatsOfPoll(world);
-  return { week: weeksPlayed(world), value: r1(status.value ?? 0), target: status.target ?? null, reached: Boolean(status.reached), share: r1(national[PLAYER] ?? 0), seats: seats[PLAYER] ?? 0, rep: r1(world.parties[PLAYER].stats.reputation ?? 0), phase: world.govt?.phase ?? null };
+  return { week: weeksPlayed(world), value: r1(status.value ?? 0), target: status.target ?? null, reached: Boolean(status.reached), share: r1(national[PLAYER] ?? 0), seats: seats[PLAYER] ?? 0, rep: r1(world.parties[PLAYER].stats.reputation ?? 0), phase: world.govt?.phase ?? null, ...(world.endless ? endlessMetrics(world, PLAYER) : {}) };
 }
 // what the other player may see of a track: how far, how close to the goal, never the resources, the plans or the exact numbers of a party
 export function trackProgress(world) {
   const status = objectiveStatus(world, PLAYER);
+  if (world.endless) { const inTerm = (world.week - 1) % ENDLESS.term + 1; return { pct: Math.round(100 * inTerm / ENDLESS.term), phase: world.govt?.phase ?? null, week: weeksPlayed(world), weeks: 0, reached: false, objective: world.config.objective, term: termOf(world.week), nextVote: nationalWeek(world.week), tally: world.endless.tally[PLAYER], governing: world.endless.executive?.seat === PLAYER }; }
   const need = status.target ?? 1;
   const g = world.govt;
   const reached = Boolean(status.reached) || Boolean(world.track?.reachedWeek);

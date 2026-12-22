@@ -15,7 +15,8 @@ import { nameKey } from './src/data/cosmetics.js';
 import { cardsOf, nameOf, namesOfMany, PROFILE_SCHEMA, publicProfile, searchNames, userByName, withPublicNames } from './worker-profile.js';
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel/duel-ai.js';
 import { DUEL_BASELINE } from './duel/baseline.generated.js';
-import { isAbsent as absentPlayer, TRACK_SCHEMA, abandon as abandonTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, myClock, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
+import { isAbsent as absentPlayer, TRACK_SCHEMA, abandon as abandonTrack, conclude as concludeTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, myClock, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
+import { ENDLESS, ENDLESS_CRITERIA } from './duel/duel-endless.js';
 import { AREAS, ASYNC_HOURS, CORSA_DURATIONS, FORMATS, GAMES, GHOST_LEVEL, OBJECTIVE_BY_SCENARIO, PARTITO, LIVE_LOBBY_MINUTES, LIVE_PRESENCE_SECONDS, LIVE_SECONDS, LIVE_WEEKS } from './duel/duel-rules.js';
 import { AI_LEVELS, DEAL_TYPES, DURATIONS, EXTENSION_HOURS, MISSED_LIMIT, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_FREE, THEMES, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, DEAL_LIMITS } from './duel/duel-rules.js';
 
@@ -272,7 +273,7 @@ export async function handleMultiplayer(request, env, url, { json, accountOf, en
       if (text) { body = parse(text); if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, 'Richiesta non valida.'); }
     }
     await limit(db, account.id, request.method === 'GET' ? 'read' : 'write', request.method === 'GET' ? 240 : 90, 60, clock);
-    await sweepMultiplayer(db, nowIso(env, clock)).then(done => done?.skipped ? null : sweepRunning(H, env, db, nowIso(env, clock), clock)).catch(() => null);   // at most every 5 minutes: expiry of lobbies and invitations does not wait for a screen
+    await sweepMultiplayer(db, nowIso(env, clock), { pairing: searchPairing }).then(done => done?.skipped ? null : sweepRunning(H, env, db, nowIso(env, clock), clock)).catch(() => null);   // at most every 5 minutes: expiry of lobbies and invitations does not wait for a screen
     const answer = await route(request, env, db, account, url, path, body, clock, levels);
     const status = answer.status ?? 200;
     const text = JSON.stringify(answer.body);
@@ -298,12 +299,14 @@ export function publicRules() {
     scenarios: Object.values(SCENARIOS).map(item => ({ id: item.id, label: item.label, detail: item.detail, unit: item.unit, seats: item.seats, threshold: item.threshold, bonus: item.bonus, territories: item.territories })),
     objectives: Object.values(OBJECTIVES), modes: Object.values(MODES), durations: DURATIONS, turnHours: TURN_HOURS, timeouts: Object.values(TIMEOUT_RULES), aiLevels: Object.values(AI_LEVELS),
     profiles: Object.values(PROFILES), themes: THEMES, areas: AREAS, staff: Object.values(STAFF), staffFree: STAFF_FREE, reforms: REFORMS, dealTypes: Object.values(DEAL_TYPES), dealLimits: DEAL_LIMITS, weeklyAp: WEEKLY_AP, missedLimit: MISSED_LIMIT, extensionHours: EXTENSION_HOURS,
-    v2: { objectiveByScenario: OBJECTIVE_BY_SCENARIO, corsaObjective: 'governo', partitoObjective: PARTITO.objective, maxPriorities: 4, minPriorities: 3, positions: ['economia', 'welfare', 'ambiente', 'europa'], games: Object.values(GAMES), formats: Object.values(FORMATS), asyncHours: ASYNC_HOURS, liveSeconds: LIVE_SECONDS, liveWeeks: LIVE_WEEKS, corsaDurations: CORSA_DURATIONS, livePresenceSeconds: LIVE_PRESENCE_SECONDS, liveLobbyMinutes: LIVE_LOBBY_MINUTES, fieldLevel: GHOST_LEVEL, baseline: DUEL_BASELINE.parties.map(item => ({ id: item.id, name: item.name, abbr: item.abbr, color: item.color, lean: item.lean })) },
-    social: { queueWaits: SOCIAL.queueWaits, heartbeatSeconds: SOCIAL.heartbeatSeconds, tournamentSizes: SOCIAL.tournament.sizes, readyExpireHours: SOCIAL.readyExpireHours, quick: QUICK_MESSAGES, reactions: QUICK_REACTIONS, reportReasons: REPORT_REASONS, rankedMinGames: SOCIAL.rating.rankedMinGames },
+    v2: { objectiveByScenario: OBJECTIVE_BY_SCENARIO, corsaObjective: 'governo', partitoObjective: PARTITO.objective, maxPriorities: 4, minPriorities: 3, positions: ['economia', 'welfare', 'ambiente', 'europa'], games: Object.values(GAMES), formats: Object.values(FORMATS), asyncHours: ASYNC_HOURS, liveSeconds: LIVE_SECONDS, liveWeeks: LIVE_WEEKS, corsaDurations: CORSA_DURATIONS, endless: { weeks: ENDLESS.weeks, term: ENDLESS.term, congressEvery: ENDLESS.congressEvery, checkEvery: ENDLESS.checkEvery, criteria: ENDLESS_CRITERIA }, livePresenceSeconds: LIVE_PRESENCE_SECONDS, liveLobbyMinutes: LIVE_LOBBY_MINUTES, fieldLevel: GHOST_LEVEL, baseline: DUEL_BASELINE.parties.map(item => ({ id: item.id, name: item.name, abbr: item.abbr, color: item.color, lean: item.lean })) },
+    social: { queueWaits: SOCIAL.queueWaits, searchDays: SOCIAL.searchDays, searchDefaultDays: SOCIAL.searchDefaultDays, heartbeatSeconds: SOCIAL.heartbeatSeconds, tournamentSizes: SOCIAL.tournament.sizes, readyExpireHours: SOCIAL.readyExpireHours, quick: QUICK_MESSAGES, reactions: QUICK_REACTIONS, reportReasons: REPORT_REASONS, rankedMinGames: SOCIAL.rating.rankedMinGames },
     activities: Object.values(CATALOG).map(item => ({ id: item.id, label: item.label, category: item.category })), rewards: { enabled: false, text: 'Le ricompense con video non danno vantaggi nelle sfide: sono disattivate in tutte le partite multiplayer.' }
   };
 }
 
+// two searches meet also in the periodic sweep (worker.js, scheduled): the limit of open matches is the one of the creation
+export const searchPairing = { get activeCount() { return activeCount; }, get MAX_ACTIVE() { return MAX_ACTIVE; } };
 async function activeCount(db, userId) {
   const row = await db.prepare("SELECT COUNT(*) AS n FROM mp_players JOIN mp_matches ON mp_matches.id = mp_players.match_id WHERE mp_players.user_id = ? AND mp_matches.status IN ('lobby','ready','running')").bind(userId).first();
   return row?.n ?? 0;
@@ -553,7 +556,7 @@ async function route(request, env, db, account, url, path, body, clock, levels =
     if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
     const visibility = mode === 'human' && body.visibility === 'open' ? 'open' : 'private';
     // friendly (private invitation, challenge, training) or competitive (open lobby, quick match, tournament): only the second one moves the ranking
-    cfg.config.rules = { rewards: false, ranked: mode === 'human' && visibility === 'open' };
+    cfg.config.rules = { rewards: false, ranked: mode === 'human' && visibility === 'open' && !cfg.config.endless };   // a match without a length is never ranked: the ranking compares matches that end
     const id = randomHex(8);
     const seed = randomHex(16);
     const statements = [
@@ -729,6 +732,8 @@ async function route(request, env, db, account, url, path, body, clock, levels =
     }
     return ok({ valid: check.ok, errors: check.errors, cost: check.cost, match: await respond() });
   }
+  // the end of a match without a length: proposed by one, accepted by the other (at once against the computer)
+  if (sub === 'conclude' && method === 'POST') { if (!isTracksMatch(match)) fail(409, 'Questa partita ha già una durata.', { code: 'not-endless' }); await concludeTrack(H, db, match, seat, body.action, at); return ok({ match: await respond() }); }
   if (sub === 'extension' && method === 'POST' && isTracksMatch(match)) { await trackExtension(H, db, match, seat, body.action, at); return ok({ match: await respond() }); }
   if (sub === 'extension' && method === 'POST') {
     if (match.status !== 'running') fail(409, 'La partita non è in corso.');

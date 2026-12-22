@@ -1,12 +1,13 @@
 // POLITICANDO 2026 — MULTIPLAYER, the social layer of the Worker (additive, behind the same MULTIPLAYER_ENABLED switch as worker-multiplayer.js, which calls it):
 //   · presence: a heartbeat (POST /api/mp/presence) with four states — online, in-game, unavailable, offline — read only while the heartbeat is FRESH (two minutes); privacy settings decide who sees what
-//   · matchmaking: a real queue (mp_queue) whose numbers are counted only from entries and heartbeats that are still fresh; the switch to the AI is always the player's own choice
+//   · matchmaking: stored requests that go on with the game closed (worker-mp-search.js), counted only while they are open; the switch to the AI is always the player's own choice
 //   · blocks, reports and quick messages (no free chat: it would need moderation this site does not have)
 //   · the season ranking (rating by results only, never by games started or money), reliability, the personal statistics
 //   · private tournaments of 4, 8 or 16 friends on the same 1-against-1 engine, with a bracket whose every tie is a real match
 //   · the periodic sweep (expiry of lobbies that never started, of invitations and challenges, retention) and the erasure of an account (purgeMultiplayerUser)
 // Nothing here changes the rules of a duel: the engine of duel/ and the authority of the server stay as they are.
 import { forfeit, newMatchConfig, normalizePlayer, partiesClash } from './duel/duel-engine.js';
+import { SEARCH, SEARCH_SCHEMA, searchRoutes, sweepSearches } from './worker-mp-search.js';
 import { finishWithWinner as finishTracks } from './worker-mp-tracks.js';
 import { LIVE_LOBBY_MINUTES } from './duel/duel-rules.js';
 import { nameOf, namesOfMany, userByName, withPublicNames } from './worker-profile.js';   // every name is the PUBLIC one: the login never leaves the account
@@ -16,6 +17,7 @@ export class HttpError extends Error { constructor(status, message, extra = {}) 
 export const fail = (status, message, extra) => { throw new HttpError(status, message, extra); };
 
 export const SOCIAL_SCHEMA = [
+  ...SEARCH_SCHEMA,
   'CREATE TABLE IF NOT EXISTS mp_settings (user_id TEXT PRIMARY KEY, presence TEXT NOT NULL DEFAULT \'friends\', last_seen INTEGER NOT NULL DEFAULT 1, activity INTEGER NOT NULL DEFAULT 1, ranking INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS mp_presence (user_id TEXT PRIMARY KEY, state TEXT NOT NULL, match_id TEXT, seen_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS mp_queue (user_id TEXT PRIMARY KEY, key TEXT NOT NULL, config TEXT NOT NULL, setup TEXT NOT NULL, joined_at TEXT NOT NULL, refreshed_at TEXT NOT NULL, matched_match_id TEXT)',
@@ -36,7 +38,7 @@ export const SOCIAL_SCHEMA = [
 // ---------- the numbers (all declared, none hidden) ----------
 export const SOCIAL = Object.freeze({
   presenceFreshSeconds: 120, heartbeatSeconds: 45,
-  queueFreshSeconds: 90, queueMaxMinutes: 30, queueWaits: [15, 45, 90, 180],
+  queueFreshSeconds: SEARCH.liveFreshSeconds, queueWaits: SEARCH.waits, searchDays: SEARCH.days, searchDefaultDays: SEARCH.defaultDays,
   readyExpireHours: 36, lobbyExpireHours: 72, inviteGraceDays: 7,
   retention: { snapshotsDays: 30, eventsDays: 120, finishedMatchesDays: 540, requestsDays: 3, challengesDays: 60, tournamentsDays: 540, reportsDays: 365 },
   rating: { start: 1000, k: 24, abandonPenalty: 10, pairWindowDays: 7, pairMax: 2, minWeeksShare: 1 / 3, rankedMinGames: 3, minReliability: 50, activityPerMatch: 3, activityCap: 45, reliabilityWeight: 0.4, pointsWeight: 0.75 },
@@ -147,14 +149,9 @@ async function onlineCount(db, at) {
   const since = plusS(at, -SOCIAL.presenceFreshSeconds);
   return Number((await db.prepare('SELECT COUNT(*) AS n FROM mp_presence WHERE seen_at >= ?').bind(since).first())?.n ?? 0);
 }
-async function searchingCount(db, at, key = null) {
-  const since = plusS(at, -SOCIAL.queueFreshSeconds);
-  const row = key
-    ? await db.prepare('SELECT COUNT(*) AS n FROM mp_queue WHERE matched_match_id IS NULL AND refreshed_at >= ? AND key = ?').bind(since, key).first()
-    : await db.prepare('SELECT COUNT(*) AS n FROM mp_queue WHERE matched_match_id IS NULL AND refreshed_at >= ?').bind(since).first();
-  return Number(row?.n ?? 0);
-}
 // The counters of the hub, in one answer: what waits for the player, and the two real numbers of the moment.
+// what the meeting of two requests needs to know about the players (worker-mp-search.js)
+const pairingOf = helpers => ({ isBlocked, partiesClash, activeCount: helpers.activeCount, maxActive: helpers.MAX_ACTIVE, nameOf, randomHex });
 export async function hubCounters(db, userId, at) {
   // ONE statement with a counting subquery per number (it used to be seven round trips to D1)
   const own = (await tableExists(db, 'mp_tracks'))
@@ -166,10 +163,13 @@ export async function hubCounters(db, userId, at) {
     (SELECT COUNT(*) FROM mp_tournament_invites WHERE user_id = ?1 AND status = 'pending') AS tournamentInvites,
     ((SELECT COUNT(*) FROM mp_players p JOIN mp_matches m ON m.id = p.match_id WHERE p.user_id = ?1 AND m.status = 'running' AND m.config NOT LIKE '%"resolution":"tracks"%' AND NOT EXISTS (SELECT 1 FROM mp_turns t WHERE t.match_id = m.id AND t.week = m.week AND t.seat = p.seat AND t.status = 'confirmed'))${own}) AS turnsToPlay,
     (SELECT COUNT(*) FROM mp_presence WHERE seen_at >= ?3) AS online,
-    (SELECT COUNT(*) FROM mp_queue WHERE matched_match_id IS NULL AND refreshed_at >= ?4) AS searching`).bind(userId, at, plusS(at, -SOCIAL.presenceFreshSeconds), plusS(at, -SOCIAL.queueFreshSeconds)).first();
+    (SELECT COUNT(*) FROM mp_searches WHERE status = 'searching' AND expires_at > ?2 AND (live = 0 OR refreshed_at >= ?4)) AS searching,
+    (SELECT COUNT(*) FROM mp_searches WHERE user_id = ?1 AND status = 'searching' AND expires_at > ?2) AS mySearch,
+    (SELECT COUNT(*) FROM mp_searches s JOIN mp_matches m ON m.id = s.match_id WHERE s.user_id = ?1 AND s.status = 'matched' AND s.seen_at IS NULL AND m.status = 'ready') AS searchFound,
+    (SELECT COUNT(*) FROM mp_searches WHERE user_id = ?1 AND status IN ('expired', 'invalid') AND seen_at IS NULL) AS searchClosed`).bind(userId, at, plusS(at, -SOCIAL.presenceFreshSeconds), plusS(at, -SOCIAL.queueFreshSeconds)).first();
   const n = key => Number(row?.[key] ?? 0);
   // a match of personal tracks (the second term of turnsToPlay): it is the player's turn while his own track runs and the week has no confirmed plan
-  return { friendRequests: n('friendRequests'), challenges: n('challenges'), tournamentInvites: n('tournamentInvites'), turnsToPlay: n('turnsToPlay'), online: n('online'), searching: n('searching') };
+  return { friendRequests: n('friendRequests'), challenges: n('challenges'), tournamentInvites: n('tournamentInvites'), turnsToPlay: n('turnsToPlay'), online: n('online'), searching: n('searching'), mySearch: n('mySearch'), searchFound: n('searchFound'), searchClosed: n('searchClosed') };
 }
 
 // ---------- ranking ----------
@@ -298,12 +298,13 @@ export async function awardSeasons(db, at) {
 export async function myStats(db, userId) {
   const rows = (await db.prepare("SELECT m.id, m.mode, m.status, m.winner_seat, m.finished_at, m.config, m.state, p.seat FROM mp_matches m JOIN mp_players p ON p.match_id = m.id WHERE p.user_id = ? AND m.status IN ('finished','abandoned') ORDER BY m.finished_at DESC LIMIT 200").bind(userId).all()).results ?? [];
   const started = Number((await db.prepare("SELECT COUNT(*) AS n FROM mp_players p JOIN mp_matches m ON m.id = p.match_id WHERE p.user_id = ? AND m.status <> 'lobby'").bind(userId).first())?.n ?? 0);
-  let won = 0, lost = 0, abandons = 0, humanGames = 0, streak = 0, bestStreak = 0, fastest = null, widest = null;
+  let won = 0, lost = 0, drawn = 0, abandons = 0, humanGames = 0, streak = 0, bestStreak = 0, fastest = null, widest = null;
   const opponents = new Map();
   for (const row of rows) {
     if (row.status !== 'finished') continue;
     const state = parse(row.state);
     const win = row.winner_seat === row.seat;
+    if (!row.winner_seat && state?.winner?.reason === 'accordo') { drawn++; continue; }   // a match without a length closed by agreement with equal balances: nobody lost
     if (win) { won++; streak++; bestStreak = Math.max(bestStreak, streak); const weeks = state?.winner?.week ?? null; if (weeks && (!fastest || weeks < fastest.weeks)) fastest = { weeks, matchId: row.id }; const values = state?.winner?.values; if (values) { const gap = Math.abs((values[row.seat] ?? 0) - (values[row.seat === 'A' ? 'B' : 'A'] ?? 0)); if (!widest || gap > widest.gap) widest = { gap: Math.round(gap * 10) / 10, matchId: row.id }; } } else { lost++; streak = 0; }
     if (state?.winner?.reason === 'abbandono' && !win) abandons++;
     if (row.mode === 'human') {
@@ -468,9 +469,8 @@ export async function socialRoutes(ctx) {
         db.prepare('INSERT OR IGNORE INTO mp_blocks (blocker, blocked, at) VALUES (?, ?, ?)').bind(account.id, user.id, at),
         db.prepare('DELETE FROM mp_friends WHERE user_a = ? AND user_b = ?').bind(a, b),
         db.prepare("UPDATE mp_friend_requests SET status = 'cancelled', updated_at = ? WHERE ((from_user = ? AND to_user = ?) OR (from_user = ? AND to_user = ?)) AND status = 'pending'").bind(at, account.id, user.id, user.id, account.id),
-        db.prepare("UPDATE mp_challenges SET status = 'cancelled', updated_at = ? WHERE ((from_user = ? AND to_user = ?) OR (from_user = ? AND to_user = ?)) AND status = 'pending'").bind(at, account.id, user.id, user.id, account.id),
-        db.prepare('DELETE FROM mp_queue WHERE user_id = ? AND matched_match_id IS NULL').bind(account.id)
-      ]);
+        db.prepare("UPDATE mp_challenges SET status = 'cancelled', updated_at = ? WHERE ((from_user = ? AND to_user = ?) OR (from_user = ? AND to_user = ?)) AND status = 'pending'").bind(at, account.id, user.id, user.id, account.id)
+      ]);   // an open search goes on: two people who blocked each other are never paired (worker-mp-search.js)
       return ok({ state: 'blocked', username: user.username });
     }
   }
@@ -524,54 +524,13 @@ export async function socialRoutes(ctx) {
     return ok({ messages: rows.reverse().map(row => ({ id: row.id, mine: row.seat === seat, from: players.find(item => item.seat === row.seat)?.name ?? '', text: QUICK_MESSAGES[row.code] ?? QUICK_REACTIONS[row.code] ?? '', code: row.code, at: row.at })), catalog: { messages: QUICK_MESSAGES, reactions: QUICK_REACTIONS } });
   }
   // ----- the queue (quick match)
-  if (path === '/api/mp/queue') {
-    const since = plusS(at, -SOCIAL.queueFreshSeconds);
-    if (get || method === 'DELETE') {
-      const row = await db.prepare('SELECT * FROM mp_queue WHERE user_id = ?').bind(account.id).first();
-      if (method === 'DELETE') { if (row && !row.matched_match_id) await db.prepare('DELETE FROM mp_queue WHERE user_id = ? AND matched_match_id IS NULL').bind(account.id).run(); return ok({ state: 'idle', cancelled: Boolean(row && !row.matched_match_id) }); }
-      if (!row) return ok({ state: 'idle', online: await onlineCount(db, at), searching: await searchingCount(db, at) });
-      if (row.matched_match_id) { await db.prepare('DELETE FROM mp_queue WHERE user_id = ?').bind(account.id).run(); return ok({ state: 'matched', id: row.matched_match_id }); }
-      if (Date.parse(row.joined_at) + SOCIAL.queueMaxMinutes * 60000 < Date.parse(at)) { await db.prepare('DELETE FROM mp_queue WHERE user_id = ?').bind(account.id).run(); return ok({ state: 'expired', online: await onlineCount(db, at), searching: await searchingCount(db, at) }); }
-      await db.prepare('UPDATE mp_queue SET refreshed_at = ? WHERE user_id = ? AND matched_match_id IS NULL').bind(at, account.id).run();
-      await db.prepare('INSERT INTO mp_presence (user_id, state, match_id, seen_at) VALUES (?, \'online\', NULL, ?) ON CONFLICT(user_id) DO UPDATE SET seen_at = excluded.seen_at').bind(account.id, at).run();
-      const compatible = Number((await db.prepare('SELECT COUNT(*) AS n FROM mp_queue WHERE key = ? AND user_id <> ? AND matched_match_id IS NULL AND refreshed_at >= ?').bind(row.key, account.id, since).first())?.n ?? 0);
-      return ok({ state: 'searching', waited: Math.round(secondsBetween(at, row.joined_at)), online: await onlineCount(db, at), searching: await searchingCount(db, at), compatible, waits: SOCIAL.queueWaits, config: parse(row.config), freshSeconds: SOCIAL.queueFreshSeconds });
-    }
-    if (method === 'POST') {
-      await limit(db, account.id, 'queue', 20, 3600, clock);
-      if (await helpers.activeCount(db, account.id) >= helpers.MAX_ACTIVE) fail(409, `Hai già ${helpers.MAX_ACTIVE} partite aperte: concludine una prima.`, { code: 'too-many' });
-      const cfg = newMatchConfig(body.config); if (!cfg.ok) fail(422, cfg.errors[0], { errors: cfg.errors });
-      const me = normalizePlayer(body.player, account.username, { second: Boolean(cfg.config.v) }); if (!me.ok) fail(422, me.errors[0], { errors: me.errors });
-      const config = { ...cfg.config, rules: { rewards: false, ranked: true } };
-      const key = [config.scenario, config.objective, config.mode, config.weeks, config.turnHours, config.timeout, config.reform ?? '', config.game ?? '', config.format ?? '', config.asyncHours ?? '', config.liveSeconds ?? ''].join('|');
-      await db.prepare('DELETE FROM mp_queue WHERE user_id = ? AND matched_match_id IS NULL').bind(account.id).run();
-      await db.prepare('INSERT INTO mp_presence (user_id, state, match_id, seen_at) VALUES (?, \'online\', NULL, ?) ON CONFLICT(user_id) DO UPDATE SET seen_at = excluded.seen_at').bind(account.id, at).run();
-      // the oldest fresh entry with the same rules, from somebody who is not blocked either way and whose party cannot be confused with mine
-      const candidates = (await db.prepare('SELECT * FROM mp_queue WHERE key = ? AND user_id <> ? AND matched_match_id IS NULL AND refreshed_at >= ? ORDER BY joined_at LIMIT 12').bind(key, account.id, since).all()).results ?? [];
-      for (const candidate of candidates) {
-        if (await isBlocked(db, account.id, candidate.user_id)) continue;
-        const theirParty = parse(candidate.setup)?.party;
-        if (config.game !== 'corsa' && theirParty && partiesClash(me.player.party, theirParty)) continue;
-        const claimed = await db.prepare('UPDATE mp_queue SET matched_match_id = ? WHERE user_id = ? AND matched_match_id IS NULL').bind('pending', candidate.user_id).run();
-        if (!claimed?.meta?.changes) continue;
-        const matchId = randomHex(8), seed = randomHex(16);
-        const owner = candidate.user_id;
-        await db.batch([
-          db.prepare('INSERT INTO mp_matches (id, owner_id, mode, status, visibility, config, seed, week, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)').bind(matchId, owner, 'human', 'ready', 'private', JSON.stringify(config), seed, at, at),
-          db.prepare('INSERT INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at, last_seen_at) SELECT ?, ?, user_id, ?, ?, setup, 0, ?, ? FROM mp_queue WHERE user_id = ?').bind(matchId, 'A', 'human', await nameOf(db, owner), at, at, owner),
-          db.prepare('INSERT INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)').bind(matchId, 'B', account.id, 'human', account.username, JSON.stringify(me.player), at, at),
-          db.prepare("INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) VALUES (?, 1, NULL, 'lobby', ?, NULL, ?)").bind(matchId, 'Avversario trovato: confermate le regole per cominciare.', at),
-          db.prepare('UPDATE mp_queue SET matched_match_id = ? WHERE user_id = ?').bind(matchId, owner)
-        ]);
-        return ok({ state: 'matched', id: matchId, opponent: await nameOf(db, owner) }, 201);
-      }
-      await db.prepare('INSERT INTO mp_queue (user_id, key, config, setup, joined_at, refreshed_at, matched_match_id) VALUES (?, ?, ?, ?, ?, ?, NULL)').bind(account.id, key, JSON.stringify(config), JSON.stringify(me.player), at, at).run();
-      return ok({ state: 'searching', waited: 0, online: await onlineCount(db, at), searching: await searchingCount(db, at), compatible: 0, waits: SOCIAL.queueWaits, config }, 201);
-    }
+  if (path.startsWith('/api/mp/queue') && path !== '/api/mp/queue/ai') {
+    const answer = await searchRoutes({ path, method, account, db, body, at, clock, helpers: { ok, fail, limit, newMatchConfig, normalizePlayer, activeCount: helpers.activeCount, maxActive: helpers.MAX_ACTIVE, onlineCount, randomHex, pairing: pairingOf(helpers) } });
+    if (answer) return answer;
   }
   // the player's own choice, after waiting: the same search turns into a match against the AI (never automatic)
   if (path === '/api/mp/queue/ai' && method === 'POST') {
-    const row = await db.prepare('SELECT * FROM mp_queue WHERE user_id = ? AND matched_match_id IS NULL').bind(account.id).first();
+    const row = await db.prepare("SELECT * FROM mp_searches WHERE user_id = ? AND status = 'searching'").bind(account.id).first();
     if (!row) fail(409, 'Non stai cercando un avversario.', { code: 'not-searching' });
     const level = helpers.AI_LEVELS[body.level] ? body.level : 'medio';
     // the training against the AI never counts for the ranking. A search of the second version becomes a second-version match at the player's own pace (the AI plays its own track on the server);
@@ -583,7 +542,7 @@ export async function socialRoutes(ctx) {
     const matchId = randomHex(8), seed = randomHex(16);
     const setup = parse(row.setup);
     await db.batch([
-      db.prepare('DELETE FROM mp_queue WHERE user_id = ? AND matched_match_id IS NULL').bind(account.id),
+      db.prepare("UPDATE mp_searches SET status = 'cancelled', reason = 'allenamento', updated_at = ?, seen_at = ? WHERE id = ? AND status = 'searching'").bind(at, at, row.id),
       db.prepare('INSERT INTO mp_matches (id, owner_id, mode, status, visibility, config, seed, week, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)').bind(matchId, account.id, 'ai', 'ready', 'private', JSON.stringify(config), seed, at, at),
       db.prepare('INSERT INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)').bind(matchId, 'A', account.id, 'human', account.username, row.setup, at, at),
       db.prepare('INSERT INTO mp_players (match_id, seat, user_id, kind, name, setup, start_confirmed, joined_at) VALUES (?, ?, NULL, ?, ?, ?, 1, ?)').bind(matchId, 'B', 'ai', `AI ${helpers.AI_LEVELS[level].label}`, JSON.stringify(helpers.aiSetup(seed, level, setup?.party ?? null)), at),
@@ -607,7 +566,7 @@ export async function socialRoutes(ctx) {
     const visible = friends.filter(id => settings.get(id).activity && !blocked.has(id));
     const [recent, names] = await Promise.all([recentFinishedOf(db, visible, 3), namesOfMany(db, visible)]);
     const out = [];
-    for (const friend of visible) for (const item of recent.get(friend) ?? []) { const cfg = parse(item.config) ?? {}; out.push({ username: names.get(friend) ?? null, result: item.winner === item.seat ? 'vittoria' : 'sconfitta', scenario: cfg.scenario ?? null, weeks: cfg.weeks ?? null, at: item.at }); }
+    for (const friend of visible) for (const item of recent.get(friend) ?? []) { const cfg = parse(item.config) ?? {}; out.push({ username: names.get(friend) ?? null, result: !item.winner ? 'pareggio' : item.winner === item.seat ? 'vittoria' : 'sconfitta', scenario: cfg.scenario ?? null, weeks: cfg.weeks ?? null, at: item.at }); }
     out.sort((x, y) => String(y.at).localeCompare(String(x.at)));
     return ok({ activity: out.slice(0, 15) });
   }
@@ -728,7 +687,7 @@ async function joinTournament(ctx, t, body, viaInvite = false) {
 
 // ---------- the periodic sweep ----------
 // Everything that must happen even when nobody opens a screen. Called by the daily cron and, at most once every few minutes, by the requests themselves (a reliable equivalent where the cron is only daily).
-export async function sweepMultiplayer(db, at, { force = false } = {}) {
+export async function sweepMultiplayer(db, at, { force = false, pairing = null } = {}) {
   const last = await db.prepare("SELECT body AS value FROM mp_requests WHERE user_id = '_sweep' AND key = 'last'").first().catch(() => null);
   if (!force && last?.value && secondsBetween(at, last.value) < 300) return { skipped: true };
   await db.prepare("INSERT INTO mp_requests (user_id, key, route, status, body, at) VALUES ('_sweep', 'last', 'sweep', 0, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET body = excluded.body, at = excluded.at").bind(at, at).run().catch(() => null);
@@ -760,7 +719,8 @@ export async function sweepMultiplayer(db, at, { force = false } = {}) {
   }
   await db.prepare("UPDATE mp_tournament_invites SET status = 'expired' WHERE status = 'pending' AND created_at < ?").bind(plusH(at, -24 * SOCIAL.tournament.inviteDays)).run();
   // 3. the queue: entries nobody refreshed, and very old ones
-  out.queue = Number((await db.prepare('DELETE FROM mp_queue WHERE refreshed_at < ? OR joined_at < ?').bind(plusS(at, -SOCIAL.queueFreshSeconds * 4), plusH(at, -1)).run())?.meta?.changes ?? 0);
+  const searches = await sweepSearches(db, at, { newMatchConfig, pairing: pairing ? pairingOf(pairing) : null }); out.queue = searches.expired + searches.invalid; out.paired = searches.matched;
+  await db.prepare('DELETE FROM mp_queue').run().catch(() => null);   // the table of the searches that lived only while a page was open: nothing writes it any more
   await db.prepare('DELETE FROM mp_presence WHERE seen_at < ?').bind(plusH(at, -24 * 30)).run();
   // 4. tournament ties whose players never began: walkover for the one who confirmed, the seed when nobody did
   const late = (await db.prepare("SELECT t.match_id AS id FROM mp_tournament_matches t JOIN mp_matches m ON m.id = t.match_id WHERE t.status = 'running' AND m.status = 'ready' AND t.start_by < ? LIMIT 100").bind(at).all()).results ?? [];
@@ -873,7 +833,7 @@ export async function purgeMultiplayerUser(db, userId, at) {
   }
   const steps = [
     ['mp_friend_requests', 'from_user = ? OR to_user = ?', 2], ['mp_friends', 'user_a = ? OR user_b = ?', 2], ['mp_challenges', 'from_user = ? OR to_user = ?', 2],
-    ['mp_blocks', 'blocker = ? OR blocked = ?', 2], ['mp_reports', 'reporter = ? OR reported = ?', 2], ['mp_settings', 'user_id = ?', 1], ['mp_presence', 'user_id = ?', 1], ['mp_queue', 'user_id = ?', 1],
+    ['mp_blocks', 'blocker = ? OR blocked = ?', 2], ['mp_reports', 'reporter = ? OR reported = ?', 2], ['mp_settings', 'user_id = ?', 1], ['mp_presence', 'user_id = ?', 1], ['mp_queue', 'user_id = ?', 1], ['mp_searches', 'user_id = ?', 1],
     ['mp_ratings', 'user_id = ?', 1], ['mp_season_awards', 'user_id = ?', 1], ['mp_requests', 'user_id = ?', 1]
   ];
   for (const [table, where, n] of steps) if (await tableExists(db, table)) await db.prepare(`DELETE FROM ${table} WHERE ${where}`).bind(...Array(n).fill(userId)).run();
