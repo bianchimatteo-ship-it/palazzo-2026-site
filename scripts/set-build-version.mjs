@@ -25,7 +25,8 @@ async function* files(dir) {
 let changed = 0;
 for await (const file of files(new URL('src/', root))) {
   const source = await readFile(file, 'utf8');
-  const next = source.replace(specifier, (_, prefix, quote, path) => `${prefix}${quote}${path}?v=${version}${quote}`);
+  // … and the style sheets a module loads by itself («new URL('../hub.css?v=…', import.meta.url)»)
+  const next = source.replace(specifier, (_, prefix, quote, path) => `${prefix}${quote}${path}?v=${version}${quote}`).replace(/(['"`]\.{1,2}\/[^'"`?]+\.css)\?v=[0-9-]+(?=['"`])/g, `$1?v=${version}`);
   if (next !== source) { await writeFile(file, next); changed++; }
 }
 let html = index.replace(/(\.(?:js|css))\?v=[^"']+/g, `$1?v=${version}`);

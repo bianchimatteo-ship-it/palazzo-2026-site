@@ -1,12 +1,12 @@
-import { mountApp } from './ui/app.js?v=20261222-1';
-import { hydrateSession } from './data/repositories/session-vault.js?v=20261222-1';
-import { refreshSharedArchive } from './data/repositories/admin-sync.js?v=20261222-1';
-import { isNativeApp } from './data/repositories/account-sync.js?v=20261222-1';
-import { store } from './core/store.js?v=20261222-1';
-import { ensureEngines } from './core/late-engines.js?v=20261222-1';
-import { isRealCollectionLoaded, loadRealCollectionsSettled, loadRealDatabase, loadOptionalRealDocument, loadRealDocument, realDatabase, realDataUrls, refreshAdminOverrides } from './data/repositories/real-data.js?v=20261222-1';
-import { PARTY_LINK_COLLECTIONS, governingEntityIds } from './data/repositories/party-links.js?v=20261222-1';
-import { referenceGovernmentSpec } from './data/repositories/government-reference.js?v=20261222-1';
+import { mountApp } from './ui/app.js?v=20261222-2';
+import { hydrateSession } from './data/repositories/session-vault.js?v=20261222-2';
+import { refreshSharedArchive } from './data/repositories/admin-sync.js?v=20261222-2';
+import { isNativeApp } from './data/repositories/account-sync.js?v=20261222-2';
+import { store } from './core/store.js?v=20261222-2';
+import { ensureEngines } from './core/late-engines.js?v=20261222-2';
+import { isRealCollectionLoaded, loadRealCollectionsSettled, loadRealDatabase, loadOptionalRealDocument, loadRealDocument, realDatabase, realDataUrls, refreshAdminOverrides } from './data/repositories/real-data.js?v=20261222-2';
+import { PARTY_LINK_COLLECTIONS, governingEntityIds } from './data/repositories/party-links.js?v=20261222-2';
+import { referenceGovernmentSpec } from './data/repositories/government-reference.js?v=20261222-2';
 
 const BUILD = new URL(import.meta.url).searchParams.get('v');
 // iPhone and iPad (WKWebView, viewport-fit=cover): the content may run under the notch, the Dynamic Island and the home indicator, so the iOS-only rules of theme.css (class platform-ios) keep it inside the safe area.

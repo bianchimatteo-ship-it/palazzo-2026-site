@@ -439,26 +439,26 @@ const HOUR = 3600000;
 
 // ============ 10. the community reward (Instagram): off by default, then a self-declaration, once, recoverable ============
 {
-  assert.equal(rules.COMMUNITY_REWARD.instagram.enabled, true, 'La ricompensa è attiva nella configurazione.');
+  assert.equal(rules.COMMUNITY_REWARD.instagram.enabled, false, 'Spenta nella configurazione: le regole di Meta vietano premi in cambio di un follow.');
   const calls = []; const realFetch = globalThis.fetch;
   globalThis.fetch = async (...args) => { calls.push(String(args[0])); return realFetch(...args); };
   const off = makeDevice('I0', null, null, {}); off.service = createRewardsService({ store, journal: off.journal, username: () => null, community: { instagram: false }, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'I0', wall: () => vt }), storage: memoryStorage() } }); activate('I0');
   game().resources.politicalCapital = 50;
   assert.equal((await off.service.claimCommunity('instagram')).reason, 'non-attiva', 'Spegnendola dalla configurazione non si riscuote più.'); assert.equal(off.service.snapshot().community.instagram.enabled, false);
-  assert.match(renderRewardsPage(store.getState(), { ...off.service.snapshot(), playing: true }), /Questa ricompensa non è al momento disponibile/, 'E la carta lo dice.');
+  assert.match(renderRewardsPage(store.getState(), { ...off.service.snapshot(), playing: true }), /Apri il profilo su Instagram/, 'E la carta tiene il solo collegamento, senza premio.');
   // iPhone and iPad (first App Store release): the Instagram incentive is off, the link to the profile stays with no prize; Android and the web are untouched (the same configuration, `ios` false)
   for (const ios of [true, false]) {
     const plat = makeDevice(ios ? 'IOS1' : 'AND1', null, null, {}); plat.service = createRewardsService({ store, journal: plat.journal, username: () => null, env: { ios, now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: plat.id ?? (ios ? 'IOS1' : 'AND1'), wall: () => vt }), storage: memoryStorage() } });
     const card = plat.service.snapshot().community.instagram;
-    assert.equal(card.enabled, !ios, ios ? 'Su iOS la ricompensa Instagram è spenta.' : 'Su Android e sul web resta attiva.');
-    assert.equal(Boolean(card.linkWhenOff), ios, ios ? 'Su iOS resta il solo collegamento, senza premio.' : 'Altrove nessun cambiamento.');
+    assert.equal(card.enabled, false, 'La ricompensa Instagram è spenta su ogni piattaforma.');
+    assert.equal(Boolean(card.linkWhenOff), true, 'Resta il solo collegamento, senza premio.');
     if (ios) { activate('IOS1'); assert.equal((await plat.service.claimCommunity('instagram')).reason, 'non-attiva', 'Su iOS non si riscuote.'); assert.equal(plat.service.visitCommunity('instagram'), false); }
   }
   assert.equal(off.service.visitCommunity('instagram'), false);
 
   // a guest: once for this device
   const mk = (name, userName, token, extra = {}) => { const d = makeDevice(name, userName, token, extra); return d; };
-  const G = mk('I1', null, null, {}); G.service = createRewardsService({ store, journal: G.journal, username: () => null, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'I1', wall: () => vt }), storage: memoryStorage() } });
+  const G = mk('I1', null, null, {}); G.service = createRewardsService({ store, community: { instagram: true }, journal: G.journal, username: () => null, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'I1', wall: () => vt }), storage: memoryStorage() } });
   activate('I1');
   game().resources.politicalCapital = 98;
   const fundsBefore = game().resources.funds, incomeBefore = game().finance.current.income;
@@ -476,14 +476,14 @@ const HOUR = 3600000;
   assert.equal(notes.length, 2); assert.deepEqual(noticeParts(notes.find(item => item.resource === 'Capitale politico')).title, '+2 Capitale politico');
   assert.equal((await G.service.claimCommunity('instagram')).reason, 'già-riscossa'); assert.equal(game().resources.funds, fundsBefore + 1500, 'Una volta sola.');
   // refresh: the state is in the journal; and another career on the same device gets nothing more
-  const reopened = createRewardsService({ store, journal: G.journal, username: () => null, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'I1b', wall: () => vt }), storage: memoryStorage() } });
+  const reopened = createRewardsService({ store, community: { instagram: true }, journal: G.journal, username: () => null, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'I1b', wall: () => vt }), storage: memoryStorage() } });
   assert.equal(reopened.snapshot().community.instagram.state, 'claimed'); assert.equal((await reopened.claimCommunity('instagram')).reason, 'già-riscossa');
   const other = JSON.parse(store.exportSave()); other.career.id = 'altra-carriera-instagram'; other.saveMeta = { ...(other.saveMeta ?? {}), careerId: 'altra-carriera-instagram' }; delete other.game.rewards;
   store.loadGame(other); const fundsOther = game().resources.funds; assert.equal((await reopened.claimCommunity('instagram')).reason, 'già-riscossa'); assert.equal(game().resources.funds, fundsOther, 'Un’altra carriera dello stesso dispositivo: niente.');
   store.loadGame(JSON.parse(JSON.stringify(devices.I1.save)));
 
   // the limit: capital already at 100 → nothing is added and the notice announces no gain
-  const capDevice = mk('I2', null, null, {}); capDevice.service = createRewardsService({ store, journal: capDevice.journal, username: () => null, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'I2', wall: () => vt }), storage: memoryStorage() } });
+  const capDevice = mk('I2', null, null, {}); capDevice.service = createRewardsService({ store, community: { instagram: true }, journal: capDevice.journal, username: () => null, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'I2', wall: () => vt }), storage: memoryStorage() } });
   activate('I2'); game().resources.politicalCapital = 100; capDevice.service.visitCommunity('instagram');
   await capDevice.service.claimCommunity('instagram');
   const capEntry = capDevice.service.notices().filter(item => item.kind === 'community').find(item => item.resource === 'Capitale politico');
@@ -495,7 +495,7 @@ const HOUR = 3600000;
   // an account: the Worker gives it once for the account, recovers an answer that was lost, survives a logout with no career playing
   const token = await register('social.uno');
   const viaWorker = (token0, hooks = {}) => ({ claim: async (reward, career, id) => { const answer = await post(token0, `/api/account/rewards/community/${reward}`, { careerId: career, device: id }); if (hooks.drop?.()) throw Object.assign(new Error('rete'), { code: 'offline' }); return answer; } });
-  const make = (name, userName, token0, hooks = {}) => { const d = makeDevice(name, userName, token0, {}); d.service = createRewardsService({ store, journal: d.journal, username: () => userName, claimCommunity: viaWorker(token0, hooks).claim, syncTime: body => sendRaw(token0, body), env: { now: () => d.env.t, wall: () => vt, visible: () => true, playing: () => d.env.playing, lease: createStorageLease(memoryStorage(), { tabId: name, wall: () => vt }), storage: memoryStorage() } }); return d; };
+  const make = (name, userName, token0, hooks = {}) => { const d = makeDevice(name, userName, token0, {}); d.service = createRewardsService({ store, community: { instagram: true }, journal: d.journal, username: () => userName, claimCommunity: viaWorker(token0, hooks).claim, syncTime: body => sendRaw(token0, body), env: { now: () => d.env.t, wall: () => vt, visible: () => true, playing: () => d.env.playing, lease: createStorageLease(memoryStorage(), { tabId: name, wall: () => vt }), storage: memoryStorage() } }); return d; };
   let drop = false;
   const A = make('S1', 'social.uno', token, { drop: () => drop }), B = make('S2', 'social.uno', token);
   activate('S1'); const f1 = game().resources.funds;
@@ -522,7 +522,7 @@ const HOUR = 3600000;
   const H = make('S4', 'social.tre', token3, { drop: () => { H.env.playing = false; outside = true; return false; } }); activate('S4'); const f4 = game().resources.funds;
   H.service.visitCommunity('instagram'); await H.service.claimCommunity('instagram');
   assert.equal(outside, true); assert.equal(H.journal.community(H.journal.scope('social.tre'), 'instagram').state, 'owed', 'Senza carriera in gioco quando arriva la risposta: dovuta.'); assert.equal(game().resources.funds, f4);
-  const next = createRewardsService({ store, journal: H.journal, username: () => 'social.tre', claimCommunity: viaWorker(token3).claim, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'S4b', wall: () => vt }), storage: memoryStorage() } });
+  const next = createRewardsService({ store, community: { instagram: true }, journal: H.journal, username: () => 'social.tre', claimCommunity: viaWorker(token3).claim, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'S4b', wall: () => vt }), storage: memoryStorage() } });
   await next.settleCommunity('instagram'); assert.equal(game().resources.funds, f4 + 1500, 'Alla pagina successiva (dopo un nuovo accesso) viene accreditata, una volta.');
   await next.settleCommunity('instagram'); assert.equal(game().resources.funds, f4 + 1500);
   // simultaneous requests: eight at once for one account (Worker), and two devices of the same account claiming together: one credit, one row
@@ -550,13 +550,13 @@ const HOUR = 3600000;
   assert.equal(game().resources.funds, f6 + 1500, 'Un doppio (triplo) clic sullo stesso dispositivo: +1.500 € una volta sola.');
   assert.equal(game().finance.ledger.filter(item => item.label === 'Community Instagram').length, 1, 'Una sola riga nello storico.'); assert.ok(twice.filter(result => result.ok).length >= 1);
   assert.equal((await D.service.claimCommunity('instagram')).reason, 'già-riscossa', 'Ripetuto dopo: già riscossa.');
-  const guestTwice = mk('I9', null, null, {}); guestTwice.service = createRewardsService({ store, journal: guestTwice.journal, username: () => null, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'I9', wall: () => vt }), storage: memoryStorage() } });
+  const guestTwice = mk('I9', null, null, {}); guestTwice.service = createRewardsService({ store, community: { instagram: true }, journal: guestTwice.journal, username: () => null, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'I9', wall: () => vt }), storage: memoryStorage() } });
   activate('I9'); game().resources.politicalCapital = 20; const fg = game().resources.funds; guestTwice.service.visitCommunity('instagram');
   await Promise.all([guestTwice.service.claimCommunity('instagram'), guestTwice.service.claimCommunity('instagram')]);
   assert.equal(game().resources.funds, fg + 1500, 'Un ospite che clicca due volte: una riscossione.');
   assert.equal((await guestTwice.service.claimCommunity('instagram')).reason, 'già-riscossa');
   // the page: no claim before the profile was opened from the game; spent while waiting; spent once claimed
-  const fresh = mk('I10', null, null, {}); fresh.service = createRewardsService({ store, journal: fresh.journal, username: () => null, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'I10', wall: () => vt }), storage: memoryStorage() } });
+  const fresh = mk('I10', null, null, {}); fresh.service = createRewardsService({ store, community: { instagram: true }, journal: fresh.journal, username: () => null, env: { now: () => 0, wall: () => vt, visible: () => true, playing: () => true, lease: createStorageLease(memoryStorage(), { tabId: 'I10', wall: () => vt }), storage: memoryStorage() } });
   const claimButton = html => /<button[^>]*data-community-claim\s([^>]*)>/.exec(html)?.[1] ?? null;
   assert.match(claimButton(renderRewardsPage(store.getState(), { ...fresh.service.snapshot(), playing: true })) ?? '', /disabled/, 'Prima di aprire il profilo il pulsante è spento.');
   fresh.service.visitCommunity('instagram');
@@ -591,7 +591,7 @@ const HOUR = 3600000;
   assert.equal(tk_dflt.service.visitCommunity('tiktok'), false); assert.equal((await tk_dflt.service.claimCommunity('tiktok')).reason, 'non-attiva', 'Il servizio non riscuote.');
   // switched on (a test of the mechanism: configuration of the page AND of the Worker): independent of Instagram
   local.env.COMMUNITY_TIKTOK_ENABLED = '1';
-  const tk_makeTT = (name, userName, tokenX, hooks = {}) => { const d = makeDevice(name, userName, tokenX, {}); d.service = createRewardsService({ store, journal: d.journal, username: () => userName, community: { tiktok: true }, claimCommunity: userName ? viaWorker(tokenX, hooks).claim : null, syncTime: userName ? body => sendRaw(tokenX, body) : null, env: { now: () => d.env.t, wall: () => vt, visible: () => true, playing: () => d.env.playing, lease: createStorageLease(memoryStorage(), { tabId: name, wall: () => vt }), storage: memoryStorage() } }); return d; };
+  const tk_makeTT = (name, userName, tokenX, hooks = {}) => { const d = makeDevice(name, userName, tokenX, {}); d.service = createRewardsService({ store, journal: d.journal, username: () => userName, community: { instagram: true, tiktok: true }, claimCommunity: userName ? viaWorker(tokenX, hooks).claim : null, syncTime: userName ? body => sendRaw(tokenX, body) : null, env: { now: () => d.env.t, wall: () => vt, visible: () => true, playing: () => d.env.playing, lease: createStorageLease(memoryStorage(), { tabId: name, wall: () => vt }), storage: memoryStorage() } }); return d; };
   // a guest: once for the device, double click included, and Instagram still has its own claim
   const tk_GT = tk_makeTT('T1', null, null); activate('T1'); const tk_g0 = game().resources.funds, tk_c0 = game().resources.politicalCapital = 10;
   assert.equal((await tk_GT.service.claimCommunity('tiktok')).reason, 'non-visitato', 'Senza aver aperto il profilo non si riscuote.');

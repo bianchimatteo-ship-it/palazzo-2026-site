@@ -36,3 +36,21 @@ with it when it leaves — sections, committees, members, volunteers, money — 
 The functions work on a copy of the game owned by the caller and return a description of what the store still has to
 apply to the political world, the Parliament and the records of the user's party. Simulated: no real party changes.
 ```
+
+## Premi social: verifica delle regole di Meta (22/12/2026)
+
+Fonte: Centro sulla trasparenza di Meta, Standard della community, sezione «Spam» (https://transparency.meta.com/policies/community-standards/spam/), letta il 22/12/2026. Tra i comportamenti vietati c'è lo scambio di contenuti o beni in cambio di interazioni
+come Mi piace, follower e clic, compreso l'offrire qualcosa di valore a chi interagisce. Un premio in fondi di gioco (che si possono anche comprare) in cambio di un follow ricade in questo caso.
+
+* `COMMUNITY_REWARD.instagram.enabled` è ora `false` su tutte le piattaforme, come era già su iOS e come TikTok: la carta tiene il collegamento al profilo, senza premio.
+* Chi l'ha già riscosso conserva tutto; una riscossione già avviata si completa ancora. Il Worker accetta ancora la richiesta delle versioni dell'app già pubblicate.
+* Per riaccenderlo servono un'autorizzazione scritta della piattaforma e la decisione del titolare.
+
+## Deposito premi, traguardi e Pass (dicembre 2026)
+
+* **Deposito** (`worker-rewards.js`, `src/data/rewards-center.js`, `src/data/repositories/account-sync.js`): i premi generici stanno sull'account finché il giocatore sceglie la carriera che li riceve. Ogni accredito ha una ricevuta unica: due dispositivi o un nuovo tentativo non accreditano due volte. Un premio non applicabile resta in deposito.
+* **Fondi acquistati**: riservati alla carriera scelta all'acquisto o, se non c'era, alla prima che li riceve; mai divisi fra carriere.
+* **Traguardi**: riconosciuti anche retroattivamente dai fatti della carriera; ogni traguardo si paga una volta per account.
+* **Politicando Pass** (`worker-pass.js`, `src/data/pass-season.js`): 60 giorni, 30 livelli da 100 XP, percorso gratuito (15 premi) e Premium (30), bonus ogni 250 XP dopo il livello 30. XP, missioni, diritti e riscossioni sono decisi dal Worker; il dispositivo non può scriverli.
+* **Profilo pubblico** (`worker-profile.js`): il nome pubblico è separato dal nome di accesso, che gli altri giocatori non vedono mai.
+* **Cosmetici** (`src/data/cosmetics.js`): 57 capi e accessori storici a pagamento più 40 oggetti di stagione. La matrice si stampa con `node scripts/check-pass-assets.mjs --matrix`.

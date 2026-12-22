@@ -22,7 +22,7 @@ export const PHRASES = [
   ['Corri solo nel tuo collegio uninominale: contano notorietà, popolarità e la rete che hai costruito. Vince chi arriva primo.', 'You stand only in your own single-member district: name recognition, popularity and the network you built count. Whoever comes first wins.'],
   ['Il movimento parte quasi da zero in tutto il Paese, un po’ meglio nella tua regione: senza superare la soglia non elegge nessuno.', 'The movement starts almost from zero across the country, a little better in your region: below the threshold it elects nobody.'],
   ['Ti candidi nelle liste del partito alleato, senza prenderne la tessera: i suoi voti contano per te.', 'You stand on the lists of the allied party without joining it: its votes count for you.'],
-  ['Collegio di {}', 'District of {}'], ['{} (indipendente)', '{} (independent)'], ['Movimento {}', 'Movement {}'],
+  ['Collegio di {}', 'District of {}'], ['{} (indipendente)', '{} (independent)'],
   ['Tutela del patrimonio: controlli e sanzioni contro furti e abusi', 'Heritage protection: checks and penalties against theft and abuse'], ['Controlli e sanzioni: Tutela del patrimonio: controlli e sanzioni contro furti e abusi', 'Checks and penalties: Heritage protection: checks and penalties against theft and abuse'],
   ['Preparazione della candidatura conclusa', 'Preparation of the candidacy over'], ['Ora ti candidi con la lista del partito.', 'You now stand on the party’s list.'], ['Le candidature sono chiuse: metà della rete costruita resta con te.', 'Candidacies are closed: half of the network you built stays with you.']
 ];

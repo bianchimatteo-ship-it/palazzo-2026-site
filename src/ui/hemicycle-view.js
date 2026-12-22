@@ -1,16 +1,16 @@
 // The interactive hemicycle of the Parlamento section: Camera and Senato apart, one marker per seat (real
 // parliamentarians in office, the player's seat), colours by group or by party, filters by party, group and
 // committee, a card for every parliamentarian and, for a simulated vote, the vote of every seat.
-import { toneEdge } from '../data/party-brand.js?v=20261222-1';
-import { chamberRoster, committeesOf, forceColorResolver, partyColors, seatColor, UNKNOWN_COLOR } from '../core/hemicycle.js?v=20261222-1';
-import { individualVotes, VOTE_CHOICES, voteCatalog, voteSummary } from '../core/vote-engine.js?v=20261222-1';
-import { BASIS_LABELS, electionListOf, groupAffiliation, groupLabel, politicianAffiliation } from '../data/repositories/party-links.js?v=20261222-1';
-import { formatDate } from '../core/time.js?v=20261222-1';
-import { placeholderPerson } from '../core/seat-roster.js?v=20261222-1';
-import { glyph } from './visuals.js?v=20261222-1';
-import { badge, esc, num, table } from './sections-kit.js?v=20261222-1';
+import { toneEdge } from '../data/party-brand.js?v=20261222-2';
+import { chamberRoster, committeesOf, forceColorResolver, partyColors, seatColor, UNKNOWN_COLOR } from '../core/hemicycle.js?v=20261222-2';
+import { individualVotes, VOTE_CHOICES, voteCatalog, voteSummary } from '../core/vote-engine.js?v=20261222-2';
+import { BASIS_LABELS, electionListOf, groupAffiliation, groupLabel, politicianAffiliation } from '../data/repositories/party-links.js?v=20261222-2';
+import { formatDate } from '../core/time.js?v=20261222-2';
+import { placeholderPerson } from '../core/seat-roster.js?v=20261222-2';
+import { glyph } from './visuals.js?v=20261222-2';
+import { badge, esc, num, table } from './sections-kit.js?v=20261222-2';
 
-import { HEMICYCLE_DEFAULTS } from './hemicycle-defaults.js?v=20261222-1';
+import { HEMICYCLE_DEFAULTS } from './hemicycle-defaults.js?v=20261222-2';
 export { HEMICYCLE_DEFAULTS };
 export const ROSTER_PAGE = 40;
 const CHAMBER_LABELS = { camera: 'Camera dei deputati', senato: 'Senato della Repubblica' };
@@ -144,7 +144,7 @@ function controls(model, view, counts) {
     <div class="hemi-switch" role="group" aria-label="Camera">${['camera', 'senato'].map(chamber => `<button type="button" class="${model.chamber === chamber ? 'active' : ''}" data-hemi-chamber="${chamber}" aria-pressed="${model.chamber === chamber}">${chamber === 'camera' ? 'Camera' : 'Senato'} <small>${counts[chamber]}</small></button>`).join('')}</div>
     ${searchControls(model, view)}
     <label>Gruppo<select data-hemi-filter="group"><option value="">Tutti</option>${model.roster.groups.map(group => `<option value="${esc(group.groupId)}" ${model.group === group.groupId ? 'selected' : ''}>${esc(group.shortName)} · ${group.seats}</option>`).join('')}</select></label>
-    <label>Votazione<select data-hemi-filter="vote"><option value="">Composizione (nessuna)</option>${model.votes.map(item => `<option value="${esc(item.id)}" ${model.vote?.id === item.id ? 'selected' : ''}>${esc(`${shortDate(item.date)} · ${KIND_LABELS[item.kind] ?? 'Votazione'}: ${item.label ?? ''}`.slice(0, 90))}</option>`).join('')}</select></label>
+    <label>Votazione<select data-hemi-filter="vote" style="max-width:100%;text-overflow:ellipsis"><option value="">Composizione (nessuna)</option>${model.votes.map(item => `<option value="${esc(item.id)}" ${model.vote?.id === item.id ? 'selected' : ''}>${esc(`${shortDate(item.date)} · ${KIND_LABELS[item.kind] ?? 'Votazione'}: ${item.label ?? ''}`)}</option>`).join('')}</select></label>
     <button type="button" class="text-link" data-hemi-reset ${view.party || model.group || model.vote || view.q || view.territory ? '' : 'disabled'}>Azzera filtri</button>
   </div>`;
   const partyOptions = [...model.parties.values()].map(item => `<option value="${esc(item.entity.id)}" ${view.party === item.entity.id ? 'selected' : ''}>${esc(item.entity.officialName)} · ${item.count}</option>`).join('');
@@ -155,7 +155,7 @@ function controls(model, view, counts) {
     <label>Partito<select data-hemi-filter="party"><option value="">Tutti</option>${partyOptions}<option value="nessuno" ${view.party === 'nessuno' ? 'selected' : ''}>Partito non documentato</option></select></label>
     <label>Gruppo<select data-hemi-filter="group"><option value="">Tutti</option>${model.roster.groups.map(group => `<option value="${esc(group.groupId)}" ${model.group === group.groupId ? 'selected' : ''}>${esc(group.shortName)} · ${group.seats}</option>`).join('')}</select></label>
     <label>Commissione<select data-hemi-filter="committee"><option value="">Tutte</option>${model.committees.map(item => `<option value="${esc(item.id)}" ${model.committee?.id === item.id ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select></label>
-    <label>Votazione<select data-hemi-filter="vote"><option value="">Composizione (nessuna)</option>${model.votes.map(item => `<option value="${esc(item.id)}" ${model.vote?.id === item.id ? 'selected' : ''}>${esc(`${shortDate(item.date)} · ${KIND_LABELS[item.kind] ?? 'Votazione'}: ${item.label ?? ''}`.slice(0, 90))}</option>`).join('')}</select></label>
+    <label>Votazione<select data-hemi-filter="vote" style="max-width:100%;text-overflow:ellipsis"><option value="">Composizione (nessuna)</option>${model.votes.map(item => `<option value="${esc(item.id)}" ${model.vote?.id === item.id ? 'selected' : ''}>${esc(`${shortDate(item.date)} · ${KIND_LABELS[item.kind] ?? 'Votazione'}: ${item.label ?? ''}`)}</option>`).join('')}</select></label>
     <button type="button" class="text-link" data-hemi-reset ${view.party || model.group || model.committee || model.vote || view.q || view.territory ? '' : 'disabled'}>Azzera filtri</button>
   </div>`;
 }

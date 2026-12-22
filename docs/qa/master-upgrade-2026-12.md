@@ -791,6 +791,126 @@ Solo locale: nessun push, nessun deploy, Production e store non toccati.
 
 **Schermate.** `docs/qa/screenshots/prompt23-visual/README.md`: indice con percorso, viewport, lingua, dati, data, coppie prima/dopo e confronti carriera/Multiplayer affiancati.
 
+## 6z. Correzioni ZIP52 + Prompt 5 (monetizzazione) + Prompt 5B (profilo e Politicando Pass) — 22/12/2026
+
+Etichette usate: PASS, FAIL, BLOCKED, TIMEOUT, NON ESEGUITO. «Simulato» vuol dire motore, Worker e browser locali con negozio, annunci e telefono finti: **non** è una prova su dispositivo o su uno store.
+
+### 1. Branch, commit, migrazioni, compatibilità
+- Branch `feature/inmobi-integrazione` (PR n. 8 verso `main`, non unita). Commit di partenza `08e07bf6`.
+- Migrazione unica e additiva: `migrations/0020_reward_center_pass.sql` (deposito premi, traguardi, profilo pubblico, Pass). Non modifica né cancella tabelle esistenti.
+- Carriere, partite, acquisti, crediti, cosmetici, account e salvataggi precedenti restano leggibili. Il Worker accetta ancora le richieste delle versioni dell'app già pubblicate.
+
+### 2. Carriere alternative
+- Matrice di 19 ruoli in Monarchia e Crisi di regime: per ciascuno sono definiti carica reale, Home, attività, scelte, scadenze e conseguenze. Le scelte sono limitate a quelle del ruolo.
+- Transizioni: un voto o un evento cambia ruolo e regime senza perdere la carriera; un solo calendario dei voti; consultazioni sempre controllate dal giocatore.
+- Percorso indipendente: candidatura personale, lista civica, fondazione di un partito; voto nazionale senza partito obbligatorio.
+- Verifiche: `check-alt-careers`, `check-regime`, `check-regime-i18n` (3.766 testi), `check-independent-path`, `check-mode-matrix`.
+
+### 3. Multiplayer: durate, parità, attività
+Decisione sulle simulazioni (100 semi): **restano 6/12/20 settimane (Corsa 12/20)**. Nessuna partita da 24, 26, 30 settimane o infinita.
+
+| Corsa: settimane | Obiettivo raggiunto, livello medio / forte | Il forte batte il medio | Posto A |
+|---|---|---|---|
+| 12 | 85,5% / 96% | 56% | 51–53% |
+| 20 | 95% / 94,5% | 54,5% | 50–54% |
+| 24 | 98% / 97% | 47,5% | — |
+| 26 | 99% / 98,5% | 50% | — |
+| 30 | 98% / 97,5% | 50,5% | — |
+
+Nella sfida di Partito il giocatore forte prevale al 68,5 / 71 / 64,5% con 6/12/20 settimane, ma solo al 57 / 48 / 47% con 24/26/30, mentre la tesoreria cresce senza più scelte da fare. Allungare toglie valore alla bravura.
+- Ogni settimana ha un tempo massimo; sette attività con bersaglio (190 controlli); profili di partenza equilibrati.
+
+### 4. Catalogo degli acquisti (congelato)
+
+| Prodotto | Google Play | App Store | Diritto |
+|---|---|---|---|
+| Senza pubblicità | `politicando_adfree` con piani `weekly` (anche `weekly-vs`), `monthly`, `six-months`, `yearly` | `politicando_adfree_weekly`, `_monthly`, `_six_months`, `_yearly` | toglie Banner, MREC e Interstitial |
+| Fondi | `politicando_funds_6000`, `_15000`, `_40000`, `_100000` | gli stessi | fondi personali, senza scadenza |
+| Archivio Plus | `politicando_archive_plus` | lo stesso | +5 posti di salvataggio locali |
+| Guardaroba presidenziale | `politicando_wardrobe_presidential` | lo stesso | capi |
+| Accessori | `politicando_accessories` | lo stesso | accessori |
+| Bundle presidenziale | `politicando_presidential_bundle` | lo stesso | guardaroba e accessori |
+
+- 9 prodotti logici, identici prima e dopo il lavoro: nessuno SKU, piano, offerta o prezzo cambiato. Tutti richiedono un account e nessuno dà vantaggi nel Multiplayer.
+- Prezzi: il gioco mostra solo quelli letti dallo store. Bundle presidenziale e Senza pubblicità mensile: **2,49 €** (indicati dal titolare). Tutti gli altri: **NON VERIFICATO** (nessun accesso a Play Console e App Store Connect).
+
+### 5. Annunci e acquisti: comportamento
+- Appodeal: 4.4.0 su Android, 4.4.1 su iOS. Regole, metriche e rischio residuo in `docs/appodeal.md`. Ricavi ed eCPM si leggono solo nella dashboard.
+- Nessun limite commerciale ai video premiati ordinari. Un solo video alla volta; ogni completamento vale una volta per tutte le categorie.
+- Billing: stati in attesa, annullato, fallito, acquistato, già posseduto; verifica sul server; rimborsi, rinnovi, ripristino, più dispositivi. Un errore temporaneo non revoca i diritti e non appare come «nessun acquisto».
+- Fondi acquistati: accreditati a **una sola carriera**, quella scelta.
+
+### 6. Centro premi e deposito
+- I premi generici restano nel deposito dell'account finché il giocatore sceglie la carriera. Ospite e account sono separati; al primo accesso nulla si duplica.
+- Ogni riscossione è idempotente (ricevuta unica), anche con due dispositivi o un nuovo tentativo dopo un errore di rete.
+- **Premio Instagram spento** su tutte le piattaforme: le regole di Meta sullo spam vietano di offrire qualcosa di valore in cambio di un follow. Resta il collegamento al profilo; chi ha già riscosso conserva tutto. Dettagli in `docs/architettura-ricompense.md`. TikTok era già spento.
+
+### 7. Traguardi
+- Riconosciuti anche retroattivamente dai fatti della carriera e pagati una sola volta per account.
+
+### 8. Simulazione degli XP (10 semi, 60 giorni, ipotesi: 4 minuti per settimana di gioco)
+
+| Giocatore | XP medi senza video | Livello 30 | Con i video |
+|---|---|---|---|
+| Casual | 2.885 (livello 28,3) | non sempre | giorno 35 |
+| Medio costante | 3.922 | giorno 45, 3,2 bonus | giorno 23 |
+| Assiduo | 5.613 | giorno 27, 10 bonus | giorno 14, 32 bonus |
+
+I fondi del percorso Premium valgono, sui 60 giorni, dal 2% al 37% delle entrate normali della carriera: sono **ipotesi per il TEST**, da tarare con dati reali. Dati completi in `docs/qa/pass-simulazione.json`.
+
+### 9. Premi del Pass e oggetti
+Stagione «La vita delle Istituzioni»: 60 giorni, 30 livelli da 100 XP. Dopo il livello 30, un bonus di 500 € ogni 250 XP.
+
+| Livello | Gratuito | Premium |
+|---|---|---|
+| 1 | — | Cornice animata «Aula» |
+| 2 | +750 € ai fondi | +1000 € ai fondi |
+| 3 | — | Completo «Rappresentanza» |
+| 4 | +4 capitale politico | +10 capitale politico |
+| 5 | — | Distintivo e sfondo «Servizio Pubblico» |
+| 6 | +4 preparazione elettorale | +3750 € ai fondi |
+| 7 | — | Ambiente «Sala del Consiglio» |
+| 8 | +1000 € ai fondi | +10 preparazione elettorale |
+| 9 | — | Accessori «Rappresentanza» |
+| 10 | +1500 € ai fondi | Completo «Cerimoniale» |
+| 11 | — | Animazione «Ingresso in Aula» |
+| 12 | Titolo «Impegno Civico» | Sfondo «Palazzo» |
+| 13 | — | +12 capitale politico |
+| 14 | +1250 € alla tesoreria | Cornice animata «Istituzioni» |
+| 15 | — | Completo «Alta Corte» |
+| 16 | +6 capitale politico | Copricapo «Tocco d’onore» |
+| 17 | — | Titolo e distintivo «Presidente di Commissione» |
+| 18 | +6 preparazione elettorale | +15 preparazione elettorale |
+| 19 | — | Stile «Cerimoniale di notte» |
+| 20 | +1500 € ai fondi | Collezione «Sala delle Istituzioni» |
+| 21 | — | +2000 € alla tesoreria |
+| 22 | Cornice «Territorio» | Sfondo animato «Drappo tricolore» |
+| 23 | — | +15 capitale politico |
+| 24 | +1500 € alla tesoreria | Animazione di vittoria «Notte elettorale» |
+| 25 | — | Completo «Abito di rappresentanza» |
+| 26 | +8 preparazione elettorale | +10.000 € ai fondi |
+| 27 | — | +7500 € alla tesoreria |
+| 28 | +2000 € ai fondi | Collezione «Onori» |
+| 29 | — | +5 preparazione elettorale |
+| 30 | Trofeo e titolo «Prima Legislatura» | Look «Legislatura» con stile oro, festa e 30 giorni di Ad-Free |
+
+40 oggetti nuovi disegnati nel gioco (36 Premium, di cui 21 indossati dall'avatar, e 4 gratuiti), provati su generi e corporature. I 57 capi e accessori già in vendita sono intatti. Matrice: `node scripts/check-pass-assets.mjs --matrix`.
+
+### 10. Profilo pubblico
+- Il nome pubblico è separato dal nome di accesso, che gli altri non vedono mai. Il giocatore decide che cosa mostrare; un profilo riservato mostra il minimo.
+- Volti, cornici, titoli e schede dei giocatori sono usati in amici, inviti, partite e classifiche del Multiplayer. Dalla scheda si può sfidare, aggiungere o segnalare.
+
+### 11. Negozio, Salva, Carica, Account
+- Negozio a sezioni con dettaglio e anteprima sul proprio avatar; Salva chiede nome e nota e avvisa prima di sostituire; Carica partita e Account sono due pagine distinte, con gestione dei conflitti.
+
+### 12. Pass: che cosa non è attivo
+- **Pass Premium e Bundle Pass + Senza pubblicità**: diritti, scadenze e consegna sono pronti sul server, ma **nessuno SKU esiste**. Il prezzo di **5,99 €** del bundle è indicato dal titolare; il prezzo del solo Pass non è approvato. Il gioco scrive «Non ancora in vendita» e non mostra cifre.
+- Sul sito TEST l'acquisto è simulato (`PASS_TEST_PURCHASES`): nessun denaro.
+- Lo sconto del 10% sulle modalità con il Pass non è promesso: vale solo se applicato davvero dallo store.
+
+### 13. Esiti
+@@ESITI@@
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).
