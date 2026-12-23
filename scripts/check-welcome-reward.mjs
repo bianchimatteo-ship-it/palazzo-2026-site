@@ -24,12 +24,14 @@ check(W.promoEligible(ANDROID) && W.promoEligible(IOS), 'Le versioni della relea
   for (const [platform, version, buildNo] of AUTHORISED) check(W.promoEligible({ platform, version, build: buildNo, debug: false }), `${platform} ${version} (${buildNo}): il premio è attivo.`);
   for (const [platform, version, buildNo] of [['ios', '1.0.5', '6'], ['ios', '1.0.4', '7'], ['ios', '1.0.4', '4'], ['android', '1.0.8', '9'], ['ios', '1.0.3', '3'], ['ios', '1.0.2', '4'], ['android', '1.0.7', '7']]) check(!W.promoEligible({ platform, version, build: buildNo, debug: false }), `${platform} ${version} (${buildNo}): non autorizzata, nessun premio automatico.`);
   check(JSON.stringify(Object.fromEntries(Object.entries(W.WELCOME_PROMO.targets ?? {}).map(([platform, list]) => [platform, [list].flat().map(item => `${item.version}/${item.build}`)]))) === JSON.stringify({ android: ['1.0.6/7', '1.0.7/8'], ios: ['1.0.2/3', '1.0.3/4', '1.0.4/5', '1.0.4/6'] }), 'Le build autorizzate della promozione sono esattamente quelle dichiarate.');
-  // the native projects point to authorised builds (the project can never carry a build the promotion does not cover)
+  // the native projects moved on: their build gets the prize ONLY when it is in the list above; any other release build, today's included, gets nothing (the promotion is never widened by a new version of the project)
   const gradle = readFileSync(new URL('../android/app/build.gradle', import.meta.url), 'utf8'), pbx = readFileSync(new URL('../ios/App/App.xcodeproj/project.pbxproj', import.meta.url), 'utf8');
   const vc = gradle.match(/versionCode (\d+)/)?.[1], vn = gradle.match(/versionName "([^"]+)"/)?.[1];
   const mv = [...new Set([...pbx.matchAll(/MARKETING_VERSION = ([^;]+);/g)].map(m => m[1]))], cv = [...new Set([...pbx.matchAll(/CURRENT_PROJECT_VERSION = (\d+);/g)].map(m => m[1]))];
-  check(AUTHORISED.some(([platform, version, buildNo]) => platform === 'android' && version === vn && buildNo === vc), `Android del progetto (${vn} build ${vc}) è una build autorizzata.`);
-  check(mv.length === 1 && cv.length === 1 && AUTHORISED.some(([platform, version, buildNo]) => platform === 'ios' && version === mv[0] && buildNo === cv[0]), `iOS del progetto (${mv} build ${cv}) è una build autorizzata.`);
+  const listed = (platform, version, buildNo) => AUTHORISED.some(item => item[0] === platform && item[1] === version && item[2] === buildNo);
+  check(Boolean(vn && vc) && W.promoEligible({ platform: 'android', version: vn, build: vc, debug: false }) === listed('android', vn, vc), `Android del progetto (${vn} build ${vc}): premio solo se la build è nell’elenco autorizzato.`);
+  check(mv.length === 1 && cv.length === 1 && W.promoEligible({ platform: 'ios', version: mv[0], build: cv[0], debug: false }) === listed('ios', mv[0], cv[0]), `iOS del progetto (${mv} build ${cv}): premio solo se la build è nell’elenco autorizzato.`);
+  for (let next = Number(vc) + 1; next < Number(vc) + 6; next++) check(!W.promoEligible({ platform: 'android', version: vn, build: String(next), debug: false }), `Android build ${next}: nessun premio automatico.`);
   check(W.WELCOME_PROMO.id === 'grazie-aggiornamento-2026-11' && W.WELCOME_PROMO.amount === 2500, 'Stessa promozione (stesso id, stesso importo): nessuna nuova promozione.');
   check(W.ACCOUNT_REWARD === 'benvenuto', 'La chiave dell’account resta `benvenuto`.');
 }

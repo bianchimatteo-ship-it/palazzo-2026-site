@@ -9,7 +9,12 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 ok(/<div id="app"><div class="boot-splash" role="status" aria-busy="true"/.test(html) && /<img class="boot-logo"[^>]*width="240" height="240"/.test(html) && /data-boot-note/.test(html), 'il markup del caricamento ha stato, logo con dimensioni e riga di fase');
 ok(!/Loading… ·|· Loading/.test(html) && !/Caricamento… · /.test(html), 'una sola lingua nella riga iniziale (non «Caricamento… · Loading…»)');
-ok((html.match(/rel="modulepreload"/g) ?? []).length === 178, `il grafo dei moduli non è cresciuto (${(html.match(/rel="modulepreload"/g) ?? []).length} precaricamenti)`);
+// What the first screen waits for has a budget, not a fixed number: the modules announced are exactly the ones the start needs (nothing missing, nothing extra) and together they stay under the limits of check-load.mjs, which also
+// measures in the browser what they cost. A new module of the start is fine as long as it fits; a lazy page announced by mistake is not.
+const { moduleGraph } = await import('./lib/module-graph.mjs').catch(() => ({})), limits = (await readFile(new URL('./check-load.mjs', import.meta.url), 'utf8')).match(/const BUDGET = \{ modules: (\d+), raw: ([\d_]+), compressed: ([\d_]+)/), graph = await moduleGraph();
+const announced = [...html.matchAll(/<link rel="modulepreload" href="\.\/([^"?]+)\?v=/g)].map(item => item[1]).sort(), needed = graph.list.map(item => item.path).filter(path => path !== 'src/main.js').sort(), [, most, raw, packed] = limits.map(item => Number(String(item).replaceAll('_', '')));
+assert.deepEqual(announced, needed, 'precaricamenti e moduli dell’avvio coincidono'); n++;
+ok(graph.list.length <= most && graph.total <= raw && graph.compressed <= packed, `l’avvio sta nel suo budget: ${graph.list.length} moduli su ${most}, ${Math.round(graph.compressed / 1000)} KB compressi su ${packed / 1000}`);
 const css = await readFile(new URL('../src/styles.css', import.meta.url), 'utf8');
 const splashCss = css.slice(css.indexOf('.boot-splash {'), css.indexOf('/* Fonts served'));
 ok(!/#f0cf85|240,\s*207,\s*133/i.test(splashCss) && /#C4A66A/i.test(splashCss), 'l’oro della schermata è #C4A66A, non un secondo oro');

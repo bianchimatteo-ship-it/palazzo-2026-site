@@ -1,17 +1,17 @@
 // Main menu, how-to-play, settings, save slots and the end-of-week report.
-import { activeSeason } from '../core/season.js?v=20261223-7';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261223-7';
-import { seatScene } from './seat-art.js?v=20261223-7';
-import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261223-7';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261223-7';
-import { formatDate } from '../core/time.js?v=20261223-7';
-import { glyph } from './visuals.js?v=20261223-7';
-import { avatarSvg } from './avatar-svg.js?v=20261223-7';
-import { identityMark, identityVars } from './party-identity.js?v=20261223-7';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261223-7';
-import { esc, signed } from './chart-base.js?v=20261223-7';
-import { renderWeeklyPaper } from './lazy-views.js?v=20261223-7';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261223-7';
+import { activeSeason } from '../core/season.js?v=20261223-8';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261223-8';
+import { seatScene } from './seat-art.js?v=20261223-8';
+import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261223-8';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261223-8';
+import { formatDate } from '../core/time.js?v=20261223-8';
+import { glyph } from './visuals.js?v=20261223-8';
+import { avatarSvg } from './avatar-svg.js?v=20261223-8';
+import { identityMark, identityVars } from './party-identity.js?v=20261223-8';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261223-8';
+import { esc, signed } from './chart-base.js?v=20261223-8';
+import { renderWeeklyPaper } from './lazy-views.js?v=20261223-8';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261223-8';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the

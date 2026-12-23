@@ -1,14 +1,14 @@
-import { jsonClone } from './json-clone.js?v=20261223-7';
-import { uniqueId } from './ids.js?v=20261223-7';
-import { identityOf } from './identity.js?v=20261223-7';
-import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261223-7';
-import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261223-7';
-import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261223-7';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261223-7';
-import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261223-7';
-import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261223-7';
-import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261223-7';
-import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261223-7';
+import { jsonClone } from './json-clone.js?v=20261223-8';
+import { uniqueId } from './ids.js?v=20261223-8';
+import { identityOf } from './identity.js?v=20261223-8';
+import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261223-8';
+import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261223-8';
+import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261223-8';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261223-8';
+import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261223-8';
+import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261223-8';
+import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261223-8';
+import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261223-8';
 export { houseEffect };
 
 // The political world: real parties whose poll figures, strategies, alliances and reactions are simulated.
@@ -19,6 +19,8 @@ const SIM = 'simulation';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 const round2 = value => Math.round(value * 100) / 100;
+// The share written in the evidence of a move: kept to the hundred-thousandth, so that «under 0,6» is still under 0,6 when it is read again (0,597 rounded to two decimals would say 0,60).
+const exact = value => Math.round(value * 100_000) / 100_000;
 // Forces outside the polls move by hundredths of a point: rounding them to 0.01 would erase the slow returns.
 const round4 = value => Math.round(value * 10000) / 10000;
 const copy = value => value == null ? value : jsonClone(value);
@@ -1515,13 +1517,13 @@ function presenceStep(world, date, stats = {}) {
       const down = held(share < rules.fade.share, 'below');
       if (up >= rules.enter.weeks && weeksIn >= rules.enter.minWeeks) movePresence(world, force, PRESENCE.SURVEYED, date);
       // Half a year under observation without breaking through: the institutes stop watching.
-      else if ((down >= rules.fade.weeks && weeksIn >= rules.fade.minWeeks) || weeksIn >= rules.fade.maxWeeks) movePresence(world, force, PRESENCE.NONE, date, null, down >= rules.fade.weeks && weeksIn >= rules.fade.minWeeks ? { rule: 'soglia', share: round2(share), threshold: rules.fade.share, weeksBelow: down, weeksRequired: rules.fade.weeks, weeksIn, minWeeks: rules.fade.minWeeks } : { rule: 'osservazione', share: round2(share), threshold: rules.enter.share, weeksIn, maxWeeks: rules.fade.maxWeeks });
+      else if ((down >= rules.fade.weeks && weeksIn >= rules.fade.minWeeks) || weeksIn >= rules.fade.maxWeeks) movePresence(world, force, PRESENCE.NONE, date, null, down >= rules.fade.weeks && weeksIn >= rules.fade.minWeeks ? { rule: 'soglia', share: exact(share), threshold: rules.fade.share, weeksBelow: down, weeksRequired: rules.fade.weeks, weeksIn, minWeeks: rules.fade.minWeeks } : { rule: 'osservazione', share: exact(share), threshold: rules.enter.share, weeksIn, maxWeeks: rules.fade.maxWeeks });
     } else if (presence.status === PRESENCE.SURVEYED) {
       const up = held(share >= rules.consolidate.share, 'above');
       const threshold = rules.exit.share;
       const down = held(share < threshold, 'below');
       if (up >= rules.consolidate.weeks) movePresence(world, force, PRESENCE.CONSOLIDATED, date);
-      else if (down >= rules.exit.weeks && weeksIn >= rules.exit.minWeeks) movePresence(world, force, PRESENCE.NONE, date, null, { rule: 'soglia', share: round2(share), threshold, weeksBelow: down, weeksRequired: rules.exit.weeks, weeksIn, minWeeks: rules.exit.minWeeks });
+      else if (down >= rules.exit.weeks && weeksIn >= rules.exit.minWeeks) movePresence(world, force, PRESENCE.NONE, date, null, { rule: 'soglia', share: exact(share), threshold, weeksBelow: down, weeksRequired: rules.exit.weeks, weeksIn, minWeeks: rules.exit.minWeeks });
     } else if (presence.status === PRESENCE.CONSOLIDATED) {
       presence.above = 0;
       if (held(share < rules.weaken.share, 'below') >= rules.weaken.weeks) movePresence(world, force, PRESENCE.SURVEYED, date);

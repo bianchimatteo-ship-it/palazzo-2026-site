@@ -7,7 +7,14 @@ const ROUTES = [['sandbox', 'comunale', 'indipendente', 'politiche', 'uninominal
   ['sandbox', 'comunale', 'indipendente', 'politiche', 'uninominale', 92], ['realistica', 'comunale', 'movimento', 'politiche', 'deputato', 88]];
 if (!args.length) {   // the roads do not depend on each other: one process each, at the same time
   const { spawn } = await import('node:child_process'); const { fileURLToPath } = await import('node:url');
+  // How often it can be won. One vote proves nothing: the same road is run on ten careers of well-known people and ten of unknown ones, and what counts is the difference (the engine decides each vote; nobody is made to win).
+  const people = async fame => Promise.all(Array.from({ length: 10 }, (_, k) => new Promise(done => { let out = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--route', '0', '--fame', String(fame), '--seed', String(k)], { stdio: ['ignore', 'pipe', 'inherit'] }); run.stdout.on('data', data => { out += data; }); run.on('exit', code => done(code ? null : JSON.parse(out.match(/ESITO (.*)/)[1]))); })));
   const codes = await Promise.all(ROUTES.map((_, i) => new Promise(done => spawn(process.execPath, [fileURLToPath(import.meta.url), '--route', String(i)], { stdio: 'inherit' }).on('exit', done))));
+  const known = await people(92), unknown = await people(15), won = list => list.filter(item => item?.won).length, mean = list => list.reduce((sum, item) => sum + item.share, 0) / list.length;
+  assert.ok([...known, ...unknown].every(Boolean), 'Ogni voto arriva al risultato.');
+  assert.ok(won(known) >= 1, `Una persona molto nota può farcela da sola (${won(known)} su ${known.length}).`); assert.ok(won(known) < known.length, `Ma non è una vittoria automatica (${won(known)} su ${known.length}).`);
+  assert.ok(won(unknown) < won(known) && mean(known) > mean(unknown) + 5, `La notorietà conta: media ${mean(known).toFixed(1)}% contro ${mean(unknown).toFixed(1)}%.`);
+  console.log(`Da soli nel collegio, dieci carriere ciascuno: molto noti ${won(known)} eletti (media ${mean(known).toFixed(1)}%), sconosciuti ${won(unknown)} (media ${mean(unknown).toFixed(1)}%).`);
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
 if (!args.includes('--browser')) {
@@ -15,8 +22,10 @@ if (!args.includes('--browser')) {
   const { readFile } = await import('node:fs/promises');
   const build = (await readFile(new URL('../index.html', import.meta.url), 'utf8')).match(/main\.js\?v=([^"']+)/)?.[1];
   const { independentPath } = await import(new URL(`../src/core/independent-path.js?v=${build}`, import.meta.url).href);
-  for (const [gameMode, level, route, type, role, fame] of [ROUTES[Number(args[args.indexOf('--route') + 1])]]) {
-    const { store, db } = await startCareer({ seed: `senza-partito-${gameMode}-${route}`, level, draft: { gameMode, modeFamily: 'classica', partyMode: 'independent', partyId: '', currentId: '', startingRole: null } });
+  const option = name => (args.includes(name) ? args[args.indexOf(name) + 1] : null), only = option('--seed');
+  for (const [gameMode, level, route, type, role, given] of [ROUTES[Number(option('--route'))]]) {
+    const fame = Number(option('--fame')) || given;
+    const { store, db } = await startCareer({ seed: `senza-partito-${gameMode}-${route}${only ? `-${only}` : ''}`, level, draft: { gameMode, modeFamily: 'classica', partyMode: 'independent', partyId: '', currentId: '', startingRole: null } });
     const st = () => store.getState(), alone = where => { assert.equal(st().game.party, null, `${where}: nessun partito.`); assert.equal(st().dataset.parties.length, parties, `${where}: nessun partito creato.`); };
     const parties = st().dataset.parties.length;
     let path = independentPath(st());
@@ -56,11 +65,11 @@ if (!args.includes('--browser')) {
     assert.equal(result.electionType, type); assert.ok(result.playerShare > 0 || result.percent > 0, 'Il voto ha un risultato.');
     assert.equal(Boolean(st().game.flags.wonAlone), Boolean(result.personalMandate), 'Il mandato da soli è segnato solo se vinto.');
     assert.ok((st().game.candidacyBase?.volunteers ?? 0) > 0, 'La rete costruita resta per la prossima volta.');
+    if (only) { console.log(`ESITO ${JSON.stringify({ won: Boolean(result.personalMandate), share: result.playerShare ?? result.percent })}`); continue; }
     if (type === 'politiche') {
       if (route === 'indipendente') { assert.equal(campaign.territories.length, 1, 'Da solo si corre in un collegio.'); assert.ok((result.playerShare ?? result.percent) > 5, 'Nel suo collegio una persona conta.'); }
       const rows = st().parliament.chambers.camera.groups, total = rows.reduce((sum, group) => sum + (group.simulatedSeats ?? 0), 0);
       assert.equal(total, 400, `La Camera resta di 400 seggi (${total}).`);
-      if (fame) assert.ok(result.personalMandate, `${route}: chi è molto noto può farcela (${result.playerShare ?? result.percent}%).`);
       if (result.personalMandate) { const own = rows.find(group => group.groupId === st().parliament.player.groupId); assert.ok(own?.independent && own.simulatedSeats >= 1, 'L’eletto siede nel Misto, senza partito.'); }
     }
     store.saveNow?.();

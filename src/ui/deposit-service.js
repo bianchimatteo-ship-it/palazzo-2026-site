@@ -1,7 +1,7 @@
 // The Reward Center on the device: what the Worker holds for the account (worker-rewards.js), the claim of a voucher for a career and its application. Loaded on demand by rewards-service.js; the page is ui/hub-*.js.
 // The order of a claim never changes: (1) the career goes online, so that the Worker sees it as it is; (2) the Worker fixes the voucher to that career, once; (3) the career receives it and is saved; (4) the Worker is told.
 // A stop at any point is safe: a voucher fixed and not confirmed comes back with every reading of the deposit and is applied when its career is open, on any device; the save keeps the ids, so it is applied once.
-import { careerFactsOf, voucherFor } from '../data/rewards-center.js?v=20261223-7';
+import { careerFactsOf, voucherFor } from '../data/rewards-center.js?v=20261223-8';
 
 export function createDepositService({ api, store, username = () => null, onChange = () => {}, beforeClaim = async () => {}, device = () => null }) {
   let state = { known: null, user: null, loading: false, error: null, data: null, history: null, achievements: null, busy: null, message: null };

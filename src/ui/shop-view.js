@@ -1,16 +1,16 @@
 // The shop («Negozio»): pure rendering from a snapshot of the billing service (data/repositories/billing-service.js). A category at a time, each product with its real picture (the clothes on the character), what it is
 // (once, subscription, funds), its state and one action: «Acquista» only when the service says it can be bought, «Già tuo», «Anteprima», «Non disponibile» with the reason. The prices are the ones the store returned: none
 // is written here, and nothing is invented (no discount, no previous price, no timer).
-import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261223-7';
-import { PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, PREMIUM_ENTITLEMENT, DEFAULT_AVATAR, isFreeItem, isPassItem, paidItems } from '../core/avatar.js?v=20261223-7';
-import { avatarSvg } from './avatar-svg.js?v=20261223-7';
-import { avatarFullSvg } from './stage-art.js?v=20261223-7';
-import { niche } from './profile-art.js?v=20261223-7';
-import { glyph } from './visuals.js?v=20261223-7';
-import { passHero, passPage } from './shop-pass.js?v=20261223-7';
-import { chestSection, chestTiles } from './shop-chests.js?v=20261223-7';
-import { modesSection } from './shop-modes.js?v=20261223-7';
-import { esc } from './charts.js?v=20261223-7';
+import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261223-8';
+import { PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, PREMIUM_ENTITLEMENT, DEFAULT_AVATAR, isFreeItem, isPassItem, paidItems } from '../core/avatar.js?v=20261223-8';
+import { avatarSvg } from './avatar-svg.js?v=20261223-8';
+import { avatarFullSvg } from './stage-art.js?v=20261223-8';
+import { niche } from './profile-art.js?v=20261223-8';
+import { glyph } from './visuals.js?v=20261223-8';
+import { passHero, passPage } from './shop-pass.js?v=20261223-8';
+import { chestSection, chestTiles } from './shop-chests.js?v=20261223-8';
+import { modesSection } from './shop-modes.js?v=20261223-8';
+import { esc } from './charts.js?v=20261223-8';
 
 export const SHOP_TABS = Object.freeze([['evidenza', 'Consigliato', 'star'], ['pass', 'Pass', 'route'], ['casse', 'Casse', 'bag'], ['personalizzazione', 'Avatar', 'user'], ['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'wallet'], ['archivio', 'Archivio', 'book'], ['modalita', 'Modalità', 'crown'], ['acquisti', 'Acquisti', 'trophy']]);
 // the product recommended in each category (a choice of the game, not a claim about savings)

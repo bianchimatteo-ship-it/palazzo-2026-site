@@ -1,9 +1,9 @@
 // The invitation to the Politicando Pass outside the shop: the card of the opening menu and ONE quiet bar in the game.
 // The bar: at most once for each visit (sessionStorage), then nothing for COOLDOWN_HOURS (kept on this device), only on a page of the career that is at rest — no scene, vote, dialog, wizard, tutorial, notice or match (`quiet`
 // answers with the same reasons that keep the ads away) — never to whoever has Premium, never when «Inviti al Pass» is off in Settings. It says what is true of this account now (level, prizes to take): no countdown, no scarcity, no price.
-import { chestSvg } from './prize-art.js?v=20261223-7';
-import { glyph } from './visuals.js?v=20261223-7';
-import { esc } from './sections-kit.js?v=20261223-7';
+import { chestSvg } from './prize-art.js?v=20261223-8';
+import { glyph } from './visuals.js?v=20261223-8';
+import { esc } from './sections-kit.js?v=20261223-8';
 
 export const PROMO = Object.freeze({ COOLDOWN_HOURS: 24, WAIT_MS: 9000, PAGES: Object.freeze(['panoramica', 'carriera', 'finanze', 'persone']) });
 const KEY = 'politicando.pass-promo.v1', SEEN = 'politicando.pass-promo.session', EVERY = 10 * 60_000;
