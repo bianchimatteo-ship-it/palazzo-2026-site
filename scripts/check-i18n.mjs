@@ -158,6 +158,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   await pause(1500);
   await evaluate(`[...document.querySelectorAll('button')].filter(b => /^(Chiudi|Close)$/.test(b.textContent.trim()) && b.closest('aside,[role=dialog]')).forEach(b => b.click()); location.hash = '#finanze'; true`); await pause(900);
   await evaluate(`document.querySelector('details[data-remember="fin-investimenti"] > summary')?.click(); window.scrollTo(0, 240); true`); await pause(300);
+  const foldBefore = await evaluate(`document.querySelector('details[data-remember="fin-investimenti"]')?.open`);
   const snapshot = () => evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${v}'); const s = store.getState(); return JSON.stringify({ week: s.game.week.index, date: s.clock.currentDate, funds: s.game.resources.funds, player: s.career.playerId, elections: s.game.elections.map(e => e.electionDate), page: s.ui.activePage }); })()`);
   const dataBefore = await snapshot();
   assert.deepEqual(italianLines(await evaluate(`document.querySelector('.page-wrap').innerText`)), [], 'Finanze è in inglese.');
@@ -165,7 +166,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   assert.equal(await evaluate(`document.documentElement.lang`), 'it');
   assert.equal(await snapshot(), dataBefore, 'Passando all’italiano la carriera, la data e il calendario non cambiano.');
   assert.equal(await evaluate(`location.hash`), '#finanze', 'La schermata resta la stessa.');
-  assert.equal(await evaluate(`document.querySelector('details[data-remember="fin-investimenti"]')?.open`), false, 'Le selezioni (la tendina chiusa dal giocatore) restano.');
+  assert.equal(await evaluate(`document.querySelector('details[data-remember="fin-investimenti"]')?.open`), foldBefore, 'Le selezioni (la tendina chiusa dal giocatore) restano.');
   assert.ok(/Bilancio e andamento/.test(await evaluate(`document.querySelector('.page-wrap').innerText`)), 'Tornato l’italiano, i testi sono quelli di prima.');
   await evaluate(`(async () => { const { setLanguage } = await import('/src/core/i18n.js?v=${v}'); await setLanguage('en'); return true; })()`); await pause(900);
   assert.equal(await snapshot(), dataBefore, 'E di nuovo in inglese i dati sono gli stessi.');
