@@ -1,23 +1,23 @@
 // PARTITO — the organisation seen from inside: identity, the player's role and odds, internal areas, members and
 // sections, the secretary's desk and the history. The real party stays a reference; everything inside is simulated.
-import { renderIndependentPath } from './independent-view.js?v=20261223-3';
-import { careerOverview } from '../core/career-overview.js?v=20261223-3';
-import { organOf, treasuryOutlook } from '../core/organization-engine.js?v=20261223-3';
-import { playerRoles } from '../core/roles.js?v=20261223-3';
-import { currentObjectiveLabel } from '../data/simulation/career-rules.js?v=20261223-3';
-import { formatDate } from '../core/time.js?v=20261223-3';
-import { lineChart, SERIES } from './charts.js?v=20261223-3';
-import { glyph } from './visuals.js?v=20261223-3';
-import { renderPartyPosition, renderSecretaryDesk } from './game-mode.js?v=20261223-3';
-import { renderOrganizationPanel } from './organization-mode.js?v=20261223-3';
-import { renderOddsCard } from './career-page.js?v=20261223-3';
-import { renderCommitteesPanel } from './committees-view.js?v=20261223-3';
-import { renderPartyLife } from './party-life-view.js?v=20261223-3';
-import { partyOpsAvailability } from '../core/career-engine.js?v=20261223-3';
-import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261223-3';
-import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261223-3';
-import { renderActionFirst } from './action-first.js?v=20261223-3';
-import { donut } from './chart-kit.js?v=20261223-3';
+import { renderIndependentPath } from './independent-view.js?v=20261223-4';
+import { careerOverview } from '../core/career-overview.js?v=20261223-4';
+import { organOf, treasuryOutlook } from '../core/organization-engine.js?v=20261223-4';
+import { playerRoles } from '../core/roles.js?v=20261223-4';
+import { currentObjectiveLabel } from '../data/simulation/career-rules.js?v=20261223-4';
+import { formatDate } from '../core/time.js?v=20261223-4';
+import { lineChart, SERIES } from './charts.js?v=20261223-4';
+import { glyph } from './visuals.js?v=20261223-4';
+import { renderPartyPosition, renderSecretaryDesk } from './game-mode.js?v=20261223-4';
+import { renderOrganizationPanel } from './organization-mode.js?v=20261223-4';
+import { renderOddsCard } from './career-page.js?v=20261223-4';
+import { renderCommitteesPanel } from './committees-view.js?v=20261223-4';
+import { renderPartyLife } from './party-life-view.js?v=20261223-4';
+import { partyOpsAvailability } from '../core/career-engine.js?v=20261223-4';
+import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261223-4';
+import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261223-4';
+import { renderActionFirst } from './action-first.js?v=20261223-4';
+import { donut } from './chart-kit.js?v=20261223-4';
 
 const SOURCE_LABELS = { real: 'Dato reale verificato', user: 'Creato da te', simulation: 'Simulazione' };
 const partyName = party => party?.officialName ?? party?.name ?? 'Partito';
@@ -73,7 +73,10 @@ function positionCard(state, track) {
   const leadership = state.game.relations.find(item => item.id === 'leadership');
   const steps = track.steps.map(step => `<li class="${step.current ? 'is-current' : step.done ? 'is-done' : ''}"><i aria-hidden="true">${step.done ? '✓' : step.current ? '●' : ''}</i><span>${esc(step.label)}</span></li>`).join('');
   const odds = track.odds ? `<div class="cp-odds tone-${track.odds.chance >= .6 ? 'good' : track.odds.chance >= .35 ? 'warn' : 'bad'}"><strong>${Math.round(track.odds.chance * 100)}%</strong><span>probabilità stimata di diventare ${esc(track.next.title.toLowerCase())}</span>${bar(track.odds.chance * 100, track.odds.chance >= .6 ? 'good' : track.odds.chance >= .35 ? 'warn' : 'bad')}</div>` : '';
-  return `<ol class="cp-steps is-compact">${steps}</ol>${odds}<dl class="cp-facts"><div><dt>Sostegno interno</dt><dd>${num(party.support, 0)}/100</dd></div>${leadership ? `<div><dt>Rapporto con la leadership</dt><dd>${num(leadership.value, 0)}/100</dd></div>` : ''}<div><dt>La tua area</dt><dd>${esc(party.currents?.find(item => item.id === party.alignedCurrentId)?.label ?? 'nessuna')}</dd></div></dl>
+  // what holds the player back most, from the same factors of the odds: it says where to work before asking for the next post
+  const low = [...(track.odds?.factors ?? [])].sort((a, b) => a.value - b.value).slice(0, 3);
+  const weak = low.length ? `<div class="cp-lift"><h4>Dove lavorare per salire</h4><ul class="cp-weak">${low.map(item => `<li><span>${esc(item.label)}</span>${bar(item.value, item.value >= 60 ? 'good' : item.value < 40 ? 'bad' : '')}<b>${num(item.value, 0)}</b></li>`).join('')}</ul></div>` : '';
+  return `<ol class="cp-steps is-compact">${steps}</ol>${odds}${weak}<dl class="cp-facts"><div><dt>Sostegno interno</dt><dd>${num(party.support, 0)}/100</dd></div>${leadership ? `<div><dt>Rapporto con la leadership</dt><dd>${num(leadership.value, 0)}/100</dd></div>` : ''}<div><dt>La tua area</dt><dd>${esc(party.currents?.find(item => item.id === party.alignedCurrentId)?.label ?? 'nessuna')}</dd></div></dl>
     <div class="sx-actions">${track.action?.type === 'party-contest' ? `<button class="primary-button" data-party-action="contest" ${track.blocker ? `disabled title="${esc(track.blocker)}"` : ''}>${esc(track.action.label)}</button>` : ''}<button class="secondary-button" data-section-tab="carriera" data-section-tab-value="progressione">Fattori e probabilità ${arrow}</button>${track.blocker && track.action?.type === 'party-contest' ? `<em class="cp-blocker">${esc(track.blocker)}</em>` : ''}</div>`;
 }
 

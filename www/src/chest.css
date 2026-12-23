@@ -1,6 +1,7 @@
 /* The opening of a chest (ui/chest-scene.js). The colours are the ones of the account pages (.hb-scope in hub.css). */
 .kx-overlay { position: fixed; inset: 0; z-index: 1320; overflow: auto; overscroll-behavior: contain; background: radial-gradient(90% 60% at 50% 38%, #4a4034 0, #2a2621 58%, #1d1a16 100%); color: var(--hb-ink); font-family: var(--font-ui); }
 .kx-overlay.is-tricolore { background: radial-gradient(90% 60% at 50% 38%, #5a3a2e 0, #2d2320 58%, #1d1a16 100%); }
+.kx-overlay.is-presidenziale { background: radial-gradient(90% 60% at 50% 38%, #26543f 0, #1a2b23 56%, #14120f 100%); }
 .kx-stage { position: relative; box-sizing: border-box; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 14px; max-width: 720px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); text-align: center; }
 .kx-x { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 2; }
 .kx-case { display: grid; place-items: center; } .kx-case svg { display: block; max-width: 74vw; height: auto; }

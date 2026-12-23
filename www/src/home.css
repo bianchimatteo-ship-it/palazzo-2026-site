@@ -27,9 +27,7 @@
 
 /* 1. where you are: identity and the country on the left, the main action on the right, indicators below */
 .hqc-head { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); grid-template-areas: "who action"; overflow: hidden; border: 1px solid var(--line-strong); border-radius: calc(var(--radius) + 2px); background: linear-gradient(135deg, #213e2f, var(--night) 55%, var(--panel)); color: var(--ink-hi); isolation: isolate; }
-.hqc-head > .hq-hero-art { position: absolute; right: 390px; top: -6px; width: 210px; z-index: 0; display: none; opacity: .55; }
-@media (min-width: 1500px) { .hqc-head > .hq-hero-art { display: block; } }
-.hqc-head > *:not(.hq-hero-art) { position: relative; z-index: 1; }
+.hqc-head > * { position: relative; z-index: 1; }
 .hqc-head::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; z-index: 2; background: linear-gradient(90deg, var(--tri-green) 0 33.34%, var(--tri-white) 33.34% 66.67%, var(--tri-red) 66.67% 100%); opacity: .85; }
 .hqc-who { grid-area: who; min-width: 0; padding-bottom: 16px; }
 .hqc-who .hq-identity { padding: 22px 26px 12px; }
@@ -48,6 +46,17 @@
 .hqc-action-buttons > button { flex: 1 1 150px; justify-content: center; min-height: 42px; }
 .hqc-indicators .hq-meters { grid-column: auto; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .hqc-indicators .hq-meter { padding: 12px 16px; }
+
+/* the building of the office held today, at the head of the main action (ui/seat-art.js) */
+.hqc-action { align-content: start; padding-top: 0; overflow: hidden; }
+.hqc-seat { position: relative; margin: 0 -20px 6px; height: 168px; overflow: hidden; }
+.hqc-seat .seat-scene { display: block; width: 100%; height: 100%; }
+.hqc-seat::after { content: ""; position: absolute; inset: auto 0 0; height: 56px; background: linear-gradient(transparent, #0a100e); }
+.hqc-seat figcaption { position: absolute; left: 20px; right: 20px; bottom: 6px; z-index: 1; color: #f3ead3; font: 600 italic 14px/1.2 var(--font-display); text-shadow: 0 1px 6px #000; }
+@media (max-width: 820px) { .hqc-seat { height: 128px; } }
+.menu-seat { height: clamp(150px, 19vw, 260px); margin: -26px -28px 20px; overflow: hidden; border-radius: 13px 13px 0 0; -webkit-mask-image: linear-gradient(#000 72%, transparent); mask-image: linear-gradient(#000 72%, transparent); }
+.menu-seat .seat-scene { display: block; width: 100%; height: 100%; }
+@media (max-width: 820px) { .menu-seat { margin: -20px -20px 14px; } }
 
 /* 2. resources of the week: each tile opens the section that explains it */
 .hqc-resources { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
@@ -73,7 +82,7 @@ button.hqc-resource-link:hover { border-color: var(--accent); transform: transla
 
 /* 3. priorities and decisions */
 /* The board: every block and area card flows in balanced columns (computers) or one column (phones). */
-.hqc-board { columns: 2 440px; column-gap: 18px; }
+.hqc-board { columns: 2 350px; column-gap: 18px; }
 .hqc-board > * { break-inside: avoid; margin: 0 0 18px; }
 .hqc-board > .hqc-card { display: grid; height: auto; grid-template-rows: none; }
 /* On computers the cards speak for themselves inside the board; the heading and the fold buttons are for phones. */

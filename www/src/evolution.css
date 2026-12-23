@@ -448,13 +448,15 @@ html[data-ui-motion="full"] .page-wrap.is-entering .hemicycle circle,html[data-u
 @keyframes ui-page-in{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}@keyframes ui-pop{from{opacity:0;scale:.92}to{opacity:1;scale:1}}@keyframes ui-seat{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.cs-person,.cs-speaker,.cine-frames li,.cine-continue,.cine-emblem svg,.page-wrap.is-entering,.toast,.hemicycle circle,.hc-seat{animation:none!important;opacity:1!important;translate:none!important}}
 /* ---- action first: the command bar of the main pages (action-first.js) ---- */
-.af-bar{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:stretch;margin:0 0 18px;padding:14px 16px;border-radius:18px;border:1px solid color-mix(in srgb,var(--gold) 28%,var(--line));background:linear-gradient(135deg,#17201b 0%,#1b1f1d 55%,#201d14 100%);position:relative;overflow:hidden}
+.af-bar{margin:0 0 18px;border-radius:14px;border:1px solid color-mix(in srgb,var(--gold) 28%,var(--line));background:linear-gradient(135deg,#17201b 0%,#1b1f1d 55%,#201d14 100%);position:relative;overflow:hidden}
 .af-bar::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(#2f8f4e 0 33%,#f1efe6 33% 66%,#c8423b 66%)}
 .af-do{display:grid;gap:8px;align-content:start}.af-do ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .af-go{width:100%;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:2px 10px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.02);color:var(--ink-hi);font:inherit;cursor:pointer}
 .af-go b{font-weight:650}.af-go small{grid-column:1;color:var(--ink-2);font-size:.76rem}.af-go span{grid-row:1/3;grid-column:2;align-self:center;color:var(--gold);font-size:1.1rem}.af-go:hover,.af-go:focus-visible{border-color:var(--gold);outline:none;background:rgba(201,162,74,.06)}
 .af-viz{display:grid;place-items:center;min-width:0}.af-chart{margin:0;display:grid;gap:6px;width:100%;justify-items:center}.af-chart svg{display:block;width:100%;max-width:360px;height:auto}.af-chart figcaption{font-size:.74rem;color:var(--ink-2);text-align:center}.af-empty{color:var(--ink-3);font-size:.82rem;margin:0}
-@media (max-width:760px){.af-bar{grid-template-columns:1fr}}
+.af-bar>summary{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 18px 8px 20px;cursor:pointer;list-style:none}.af-bar>summary::-webkit-details-marker{display:none}.af-bar>summary strong{font:700 16px/1.25 Manrope,sans-serif;color:var(--ink-hi)}.af-bar>summary small{flex:1;min-width:0;color:var(--ink-2);font-size:13px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.af-bar[open]>summary small{visibility:hidden}.af-bar>summary:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}.af-bar .fold-chevron{margin-left:auto}.af-bar[open] .fold-chevron{transform:rotate(-135deg);margin-top:3px}
+.af-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;padding:2px 18px 16px 20px}.af-bar.is-plain .af-body{grid-template-columns:1fr}.af-bar.is-plain .af-do ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+@media (max-width:760px){.af-body{grid-template-columns:1fr}}
 /* ---- Test Lab console ---- */
 .lab-chip i{font-style:normal;margin-left:6px;padding:0 6px;border-radius:8px;background:rgba(255,255,255,.08);font-size:.7rem}
 .lab-console{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
@@ -506,7 +508,7 @@ html[data-scene-motion="full"] .cs-tag,html[data-scene-motion="full"] .cs-place{
 @media (prefers-reduced-motion:reduce){.cine-cast,.cs-tag,.cs-place{animation:none!important}.cs-cast .st-actor{transition:none!important}}
 /* action first: the gauge caption wraps under the dial (it was cut inside the SVG); on phones the bar is compact: smaller chart, tighter actions */
 .af-chart.is-gauge figcaption{text-align:center;max-width:280px;line-height:1.3}
-@media (max-width:600px){.af-bar{padding:12px;gap:10px;margin-bottom:14px}.af-chart svg{max-width:220px}.af-go{padding:8px 10px}.af-go small{font-size:.72rem}.af-do ul{gap:6px}}
+@media (max-width:600px){.af-bar{margin-bottom:14px}.af-bar>summary{padding:8px 14px 8px 16px}.af-bar>summary small{display:none}.af-body{padding:2px 12px 12px 14px;gap:10px}.af-chart svg{max-width:220px}.af-go{padding:8px 10px}.af-go small{font-size:.72rem}.af-do ul{gap:6px}}
 /* Governo: the second green block is a status strip under the page hero (not a second hero); the cabinet is a compact grid with the ministries per party */
 .government-mode>.parliament-mode-hero{padding:12px 18px;border-radius:14px;background:linear-gradient(90deg,rgba(31,138,76,.22),rgba(20,24,22,.6));border:1px solid rgba(47,148,98,.35)}
 .government-mode>.parliament-mode-hero h2{font-size:clamp(18px,2.2vw,22px);margin:2px 0 4px}
@@ -911,8 +913,8 @@ html[data-ui-motion="full"] .pp-cell{transition:transform .15s ease}html[data-ui
 @media (max-width:480px){.bill-glance{grid-template-columns:repeat(2,minmax(0,1fr))}.bill-glance>span{flex-wrap:wrap;overflow-wrap:anywhere}}
 
 /* ===== Master Upgrade III — Home: a board that reads in one pass ===== */
-.hqc-resources .hqc-resource-link{background:linear-gradient(180deg,var(--panel-2),var(--panel));border-radius:var(--mu-radius);box-shadow:var(--mu-shadow);position:relative;overflow:hidden;isolation:isolate}
-.hqc-resources .hqc-resource-link::after{content:"";position:absolute;inset:auto 0 0 0;height:2px;background:linear-gradient(90deg,var(--ind,var(--gold)),transparent 70%);opacity:.55;pointer-events:none}
+/* the accent is PAINTED in the background of the card, inset by more than its radius: it is not a box of its own, so no engine and no animation can draw it outside the card (it was an ::after as wide as the card) */
+.hqc-resources .hqc-resource-link{background:linear-gradient(90deg,var(--ind,var(--gold)),transparent) 16px calc(100% - 1px)/min(46%,132px) 2px no-repeat,linear-gradient(180deg,var(--panel-2),var(--panel)) padding-box;border-radius:var(--mu-radius);box-shadow:var(--mu-shadow);position:relative;overflow:hidden;isolation:isolate}
 .hqc-resources .hqc-resource strong{font-size:26px}
 .hqc-band{background:linear-gradient(180deg,var(--panel-2),var(--panel));border-color:rgba(196,166,106,.16);border-radius:var(--mu-radius);box-shadow:var(--mu-shadow)}
 .hqc-band-head .section-kicker{color:var(--gold-light)}

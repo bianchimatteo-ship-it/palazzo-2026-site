@@ -6,11 +6,11 @@
 // made, the answers are judged on competence, charisma, preparation and political coherence (the credibility of the programme), the rivals attack where the player is weak and answer as their
 // personality and their programme say. Nothing is drawn from the random sequence of the campaign: the little variation of a beat comes from a hash of the scene's seed, so a scene resumed or
 // replayed from the same choices is the same scene. The player's avatar is always the one chosen at the start of the career: the scene may change the face for a moment (expression), never the person.
-import { characterAvatar, avatarForGender, defaultAvatarFor, genderOf, normalizeAvatar } from './avatar.js?v=20261223-3';
-import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261223-3';
-import { line, formatOf } from './studio-lines.js?v=20261223-3';
-import { EXTRA_TOPICS, topicOfText } from './topic-of-text.js?v=20261223-3';
-import { createRallyScene, createVoteScene, rallyChoose, rallyOdds, rallyEffects, rallyNode, rallyProgress, voteChoose, voteNode, voteProgress } from './rally-scene.js?v=20261223-3';
+import { characterAvatar, avatarForGender, defaultAvatarFor, genderOf, normalizeAvatar } from './avatar.js?v=20261223-4';
+import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261223-4';
+import { line, formatOf } from './studio-lines.js?v=20261223-4';
+import { EXTRA_TOPICS, topicOfText } from './topic-of-text.js?v=20261223-4';
+import { createRallyScene, createVoteScene, rallyChoose, rallyOdds, rallyEffects, rallyNode, rallyProgress, voteChoose, voteNode, voteProgress } from './rally-scene.js?v=20261223-4';
 export { createRallyScene, createVoteScene, formatOf };
 
 // Scenes of other kinds (the optional scenes of the weekly activities, core/activity-scenes.js) are loaded on demand and register here: { node, choose, effects, progress }. Nothing of them is in the first screen.
@@ -71,7 +71,7 @@ export function createDebateScene({ id, seed, player, playerAvatar, rival, host,
   const cast = [
     { id: 'giocatore', role: 'giocatore', name: personName(player.name, 'Il candidato'), avatar: normalizeAvatar(playerAvatar), position: 'sinistra', tag: player.tag ?? '' },
     { id: rival.id, role: 'rivale', name: personName(rival.name, rival.tag?.startsWith('Ospite') ? 'L’ospite' : 'Lo sfidante'), gender: genderOf({ gender: rival.gender, name: rival.name }), avatar: characterAvatar({ id: rival.id, role: 'rivale', gender: rival.gender, name: rival.name }), position: 'destra', partyId: rival.partyId ?? null, tag: rival.tag ?? '' },
-    { id: host.id, role: 'conduttore', name: personName(host.name, host.tag === 'Giornalista' ? 'Il giornalista' : host.tag === 'Moderatore' ? 'Il moderatore' : 'Il conduttore'), gender: genderOf({ gender: host.gender, name: host.name }), avatar: characterAvatar({ id: host.id, role: 'conduttore', gender: host.gender, name: host.name }), position: 'centro', tag: host.tag ?? '' }
+    { id: host.id, role: 'conduttore', name: personName(host.name, host.tag === 'Giornalista' ? 'Il giornalista' : /^Moderat/.test(host.tag ?? '') ? 'Il moderatore' : 'Il conduttore'), gender: genderOf({ gender: host.gender, name: host.name }), avatar: characterAvatar({ id: host.id, role: 'conduttore', gender: host.gender, name: host.name }), position: 'centro', tag: host.tag ?? '' }
   ];
   const showSpec = showFor(show, 'faccia-a-faccia');
   const topicPromises = promises.filter(item => item.topic === topic.id);

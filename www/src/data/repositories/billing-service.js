@@ -5,7 +5,7 @@
 // Funds, in order: (1) the Worker verifies the purchase and writes the credit in its ledger (`pending`); (2) the player chooses to apply it to the career that is open; (3) the credit is booked in the career
 // and saved; (4) the Worker is told it was delivered; (5) ONLY THEN the purchase is consumed (so it can be bought again). An interruption at any point is safe: the id of the credit is kept in the
 // save and on the device, the next attempt recognises it and goes on from the step it was at.
-import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261223-3';
+import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261223-4';
 
 const DELIVERY_KEY = 'politicando.funds-delivery.v1';
 const readMap = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(DELIVERY_KEY) ?? 'null'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
@@ -113,7 +113,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
   // ---- verification, funds delivery ----
   const logical = item => resolveStoreProduct(storeName, item.productId)?.product ?? null;
   async function verifyPurchases(list) {
-    let granted = 0, pending = 0, failed = 0;
+    let granted = 0, pending = 0, failed = 0, chest = null;
     for (const item of list) {
       const product = logical(item);
       if (!product) continue;
@@ -123,7 +123,9 @@ export function createBillingService({ plugin, api, entitlements, store, account
         const out = apple ? await api.billingVerify(item.productId, item.purchaseToken, STORE_APPLE) : await api.billingVerify(item.productId, item.purchaseToken);
         if (out.pending) pending++; else if (out.granted) {
           granted++;
-          if (product.kind !== KIND.CONSUMABLE) {
+          // a chest is consumed as soon as the Worker says it is in the deposit: the opening comes later, whenever the player wants
+          if (product.effect?.type === 'chest') { chest = out.chest ?? null; if (chest) await plugin.consume(apple ? { transactionId: item.transactionId } : { purchaseToken: item.purchaseToken }).catch(() => null); }
+          else if (product.kind !== KIND.CONSUMABLE) {
             // Google: a permanent product or subscription the server could not acknowledge — the app does it (within three days or Google Play refunds it).
             // Apple: the transaction is finished only NOW that the Worker has durably recorded the entitlement (a funds purchase is finished after its delivery).
             if (apple) await plugin.consume({ transactionId: item.transactionId }).catch(() => null);
@@ -132,7 +134,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
         }
       } catch (error) { failed++; if (error?.status === 409) say('error', error.message); }
     }
-    return { granted, pending, failed };
+    return { granted, pending, failed, chest };
   }
 
   async function consumeDelivered(ledgerId) {
@@ -192,6 +194,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
       await loadOverview();
       if (verified.pending) { say('warn', MESSAGES.pending); return { ok: false, pending: true }; }
       if (!verified.granted) { say('warn', MESSAGES.unverified); return { ok: false, unverified: true }; }
+      if (product.effect?.type === 'chest') { say('ok', 'Acquisto verificato: la cassa è nel tuo Deposito premi.'); return { ok: true, chest: verified.chest }; }
       say('ok', product.kind === KIND.CONSUMABLE ? 'Acquisto verificato. Scegli quando accreditare i fondi alla tua carriera.' : MESSAGES.granted);
       return { ok: true };
     } catch { say('error', MESSAGES.failed); return { ok: false }; }
@@ -222,7 +225,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
           const result = out?.results?.[index];
           const kind = logical(item).kind;
           // a funds purchase whose credit was already delivered (the app stopped before consuming it): it is consumed now; on Apple a permanent purchase the Worker granted is finished
-          if (kind === KIND.CONSUMABLE && result?.credit?.state === 'delivered') await plugin.consume(apple ? { transactionId: item.transactionId } : { purchaseToken: item.purchaseToken }).catch(() => null);
+          if (kind === KIND.CONSUMABLE && (result?.credit?.state === 'delivered' || result?.chest)) await plugin.consume(apple ? { transactionId: item.transactionId } : { purchaseToken: item.purchaseToken }).catch(() => null);
           else if (apple && kind !== KIND.CONSUMABLE && result?.status === 'granted') await plugin.consume({ transactionId: item.transactionId }).catch(() => null);
         }
       }

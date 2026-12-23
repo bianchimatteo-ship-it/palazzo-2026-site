@@ -1,9 +1,10 @@
 // The management layer of the interface (the "Football Manager" feel): a strip of indicators at the head of a page, each with its value, the change since the last
 // reading and a short note, built only from the state (pure: no store, no DOM). The pages place the strip under their title; the figures are the same the engines use.
-import { kpiStrip } from './sections-kit.js?v=20261223-3';
-import { CHAMBERS, governingGroupIds } from '../core/parliament-engine.js?v=20261223-3';
-import { powerProfile } from '../core/powers.js?v=20261223-3';
-import { commitmentAgenda } from '../core/commitments.js?v=20261223-3';
+import { kpiStrip } from './sections-kit.js?v=20261223-4';
+import { CHAMBERS, governingGroupIds } from '../core/parliament-engine.js?v=20261223-4';
+import { powerProfile } from '../core/powers.js?v=20261223-4';
+import { nextEuropeanRole } from '../core/local-engine.js?v=20261223-4';
+import { commitmentAgenda } from '../core/commitments.js?v=20261223-4';
 
 const OPEN = law => !['approved', 'rejected', 'lapsed'].includes(law.stage);
 const whole = value => Math.round(Number(value) || 0).toLocaleString('it-IT');
@@ -99,12 +100,26 @@ export function initiativesStrip(state) {
 }
 
 // My administrations: the level of power, the areas on which the player can decide, the commitments that wait.
+const EP_ROLE_NAMES = Object.freeze({ coordinatore: 'Coordinatore di gruppo', vicepresidente: 'Vicepresidente di commissione', presidente: 'Presidente di commissione' });
 export function administrationsStrip(state) {
   if (!state.game) return '';
   const power = powerProfile(state);
   const agenda = commitmentAgenda(state);
   const institutions = (state.local?.institutions ?? []).filter(item => item.status === 'active');
   const heads = institutions.filter(item => item.executive?.leader === 'player').length;
+  // A single seat in the European Parliament governs no territory: its numbers are those of the work in the committees (src/core/local-engine.js).
+  const ep = institutions.length === 1 && institutions[0].kind === 'europa' ? institutions[0].ep : null;
+  if (ep) {
+    const role = nextEuropeanRole(institutions[0]);
+    const open = (institutions[0].acts ?? []).filter(act => !act.closedAt).length;
+    return kpiStrip([
+      { label: 'Il tuo ruolo', value: EP_ROLE_NAMES[ep.role] ?? 'Membro di commissione', note: 'voti, emendi, scrivi relazioni', icon: 'user' },
+      { label: 'Lavoro in commissione', value: role ? `${whole(ep.merit)}/${whole(role.merit)}` : whole(ep.merit), bar: role ? Math.min(100, ep.merit / role.merit * 100) : 100, note: role ? 'punti per il prossimo incarico' : 'guidi già la commissione' },
+      { label: 'Relazioni approvate', value: whole(ep.reports), note: 'dall’inizio del mandato' },
+      { label: 'Emendamenti approvati', value: `${whole(ep.amendments.carried)}/${whole(ep.amendments.tabled)}`, note: 'sui presentati' },
+      { label: 'Dossier aperti', value: whole(open), note: open ? 'in discussione ora' : 'nessuno in discussione' }
+    ], { label: 'Il tuo mandato europeo in numeri', className: 'fm-administrations' });
+  }
   return kpiStrip([
     { label: 'Il tuo livello', value: power.label, note: power.executive ? 'hai potere esecutivo' : 'non decidi da solo', icon: 'user' },
     { label: 'Enti in cui hai un mandato', value: whole(institutions.length), note: 'Comune, Provincia, Regione, Europa' },

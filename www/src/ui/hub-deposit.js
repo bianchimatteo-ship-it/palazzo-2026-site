@@ -1,9 +1,9 @@
 // «Deposito premi»: the prize of the day and its week, the vouchers waiting, the career that receives them with what it would really get, the history. A drawing from the snapshot of deposit-service.js.
-import { REASONS, SOURCES, voucherFor } from '../data/rewards-center.js?v=20261223-3';
-import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261223-3';
-import { chestSvg } from './prize-art.js?v=20261223-3';
-import { prizeName } from './prize-view.js?v=20261223-3';
-import { amountOf, bar, chip, dateText, empty, esc, glyph, loading, notice, number, RESOURCE_GLYPH, resourceName } from './hub-kit.js?v=20261223-3';
+import { REASONS, SOURCES, voucherFor } from '../data/rewards-center.js?v=20261223-4';
+import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261223-4';
+import { chestSvg } from './prize-art.js?v=20261223-4';
+import { prizeName } from './prize-view.js?v=20261223-4';
+import { amountOf, bar, chip, dateText, empty, esc, glyph, loading, notice, number, RESOURCE_GLYPH, resourceName } from './hub-kit.js?v=20261223-4';
 
 const DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 const KIND = { emissione: 'Ricevuto', assegnazione: 'Assegnato', consegna: 'Accreditato', rifiuto: 'Non applicabile', rimborso: 'Rimborsato', trasferimento: 'Tornato nel deposito', scadenza: 'Scaduto' };
@@ -23,13 +23,13 @@ function todayCard(data, rewards) {
 // The chests: the ones to open, the way to the next silver one, and the ones already opened with what they gave (ui/chest-scene.js shows the opening).
 function chestCard(chest, busy) {
   const kind = CHEST_KINDS[chest.kind], left = chest.state !== 'disponibile';
-  return `<li class="hb-chest is-${esc(chest.kind)}">${chestSvg(chest.kind, { size: 176, open: left })}<h4>${esc(kind.name)}</h4><small>${esc(CHEST_SOURCES[chest.source] ?? '')} · ${esc(dateText(chest.createdAt))}</small><small>${left ? 'Aperta a metà: i premi sono già tuoi.' : chest.kind === 'argento' ? 'Un buono sicuro e un premio estratto' : 'Tre oggetti importanti, garantiti'}</small><button type="button" class="hb-button is-main" data-hub-chest="${esc(chest.id)}"${busy ? ' disabled' : ''}>${left ? 'Guarda i premi' : 'Apri'}</button></li>`;
+  return `<li class="hb-chest is-${esc(chest.kind)}">${chestSvg(chest.kind, { size: 176, open: left })}<h4>${esc(kind.name)}</h4><small>${esc(CHEST_SOURCES[chest.source] ?? '')} · ${esc(dateText(chest.createdAt))}</small><small>${left ? 'Aperta a metà: i premi sono già tuoi.' : chest.kind === 'argento' ? 'Un buono sicuro e un premio estratto' : chest.kind === 'presidenziale' ? 'Abito completo, cornice e ambiente animati' : 'Tre oggetti importanti, garantiti'}</small><button type="button" class="hb-button is-main" data-hub-chest="${esc(chest.id)}"${busy ? ' disabled' : ''}>${left ? 'Guarda i premi' : 'Apri'}</button></li>`;
 }
 function chestsBlock(data, busy) {
   const all = data.chests ?? [], waiting = all.filter(item => item.state !== 'aperta'), opened = all.filter(item => item.state === 'aperta'), w = data.weekly;
   if (!all.length && !w?.enabled) return '';
   const week = w?.enabled ? `<div class="hb-weekly">${chestSvg('argento', { size: 84 })}<div><b>${w.done ? 'Cassa Argento della settimana ottenuta' : `Prossima Cassa Argento: ${w.claims} di ${w.need} premi del giorno`}</b><ol class="hb-steps" aria-hidden="true">${Array.from({ length: w.need }, (_, k) => `<li${k < w.claims ? ' class="is-on"' : ''}></li>`).join('')}</ol><p>${w.done ? `La prossima si conta da lunedì ${esc(dateText(Date.parse(`${w.sunday}T12:00:00Z`) + 86_400_000))}.` : `Riscuoti il premio del giorno in cinque giorni qualsiasi, da lunedì a domenica ${esc(dateText(`${w.sunday}T12:00:00Z`))}. Saltarne uno non azzera nulla.`}</p></div></div>` : '';
-  return `<section class="hb-panel hb-chests" aria-labelledby="hb-chests-h"><div class="hb-head"><h3 id="hb-chests-h">Casse${waiting.length ? ` <span class="hb-count">${waiting.length}</span>` : ''}</h3><small>Si vincono, non si comprano</small></div>${waiting.length ? `<ul class="hb-chest-list">${waiting.map(item => chestCard(item, busy)).join('')}</ul>` : ''}${week}
+  return `<section class="hb-panel hb-chests" aria-labelledby="hb-chests-h"><div class="hb-head"><h3 id="hb-chests-h">Casse${waiting.length ? ` <span class="hb-count">${waiting.length}</span>` : ''}</h3><small>Restano qui finché non le apri</small></div>${waiting.length ? `<ul class="hb-chest-list">${waiting.map(item => chestCard(item, busy)).join('')}</ul>` : ''}${week}
     ${opened.length ? `<details class="hb-more"><summary>${glyph('bag', 16)}<span>Casse già aperte (${opened.length})</span></summary><div class="hb-more-body"><ul class="hb-opened">${opened.map(item => `<li>${chestSvg(item.kind, { size: 54, open: true })}<span><b>${esc(CHEST_KINDS[item.kind].name)}</b><small>${esc(dateText(item.openedAt, true))}: ${item.contents.map(prize => esc(prizeName(prize))).join(', ')}</small></span><button type="button" class="hb-button is-quiet is-small" data-hub-chest="${esc(item.id)}">Rivedi</button></li>`).join('')}</ul></div></details>` : ''}</section>`;
 }
 

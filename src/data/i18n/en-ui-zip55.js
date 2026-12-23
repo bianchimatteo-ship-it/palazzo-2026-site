@@ -881,7 +881,6 @@ export const PHRASES = [
   ['Il look «Legislatura», premio del livello # Premium, sul tuo avatar', 'The “Legislature” look, the Premium reward of level #, on your avatar'],
   ['e il look completo del livello #', 'and the complete look of level #'],
   ['Reputazione {}/#', 'Reputation {}/#'],
-  ['Congresso: {} + {} al #% dei delegati, scarto # punti', 'Congress: {} + {} at #% of the delegates, margin # points'],
   ['Sondaggio: #% favorevoli, #% contrari (±#).', 'Poll: #% in favour, #% against (±#).'],
   ['#% favorevoli, #% contrari (±#)', '#% in favour, #% against (±#)'],
 ];

@@ -1,11 +1,11 @@
 // «Casse» in the shop: three products, each with what it gives BEFORE the price is accepted. The objects are the ones the Worker would give this account now (GET /api/account/deposit/chest/shop); without an account the ones of a new
 // account. The only draw is the one of the silver chest, and its odds stand beside the price with the rule for what is already owned. No price is written here: the store's, or on the private TEST site the trial one of the server.
-import { CHEST_PRODUCTS, CHEST_SALE_AUTHORIZED } from '../data/billing-catalog.js?v=20261223-3';
-import { CHEST_KINDS, COMPENSATION, COLLECTIONS, RARITY, promiseOf } from '../data/chests.js?v=20261223-3';
-import { chestSvg } from './prize-art.js?v=20261223-3';
-import { itemPicture, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261223-3';
-import { pieceName } from './item-where.js?v=20261223-3';
-import { amountOf, esc, glyph, resourceName } from './hub-kit.js?v=20261223-3';
+import { CHEST_PRODUCTS, CHEST_SALE_AUTHORIZED } from '../data/billing-catalog.js?v=20261223-4';
+import { CHEST_KINDS, COMPENSATION, COLLECTIONS, RARITY, promiseOf } from '../data/chests.js?v=20261223-4';
+import { chestSvg } from './prize-art.js?v=20261223-4';
+import { itemPicture, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261223-4';
+import { pieceName } from './item-where.js?v=20261223-4';
+import { amountOf, esc, glyph, resourceName } from './hub-kit.js?v=20261223-4';
 
 const NATURE = Object.freeze({ true: ['Un premio certo e uno a sorte', 'is-draw'], false: ['Contenuto certo, nessuna estrazione', 'is-certain'] });
 const DUPLICATE = Object.freeze({

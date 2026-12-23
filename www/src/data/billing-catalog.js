@@ -71,7 +71,17 @@ export const PRODUCTS = freeze([
 // The entitlements a product grants (one, or several for the bundle).
 export const entitlementsOfProduct = item => item ? freeze(item.entitlements ? [...item.entitlements] : item.entitlement ? [item.entitlement] : []) : freeze([]);
 
-const BY_ID = new Map(PRODUCTS.map(item => [item.id, item]));
+// THE CHESTS OF THE SHOP: three consumables, one purchase = ONE chest in the deposit of the account (worker-billing.js writes it, worker-chests.js opens it), never funds. Known here (id, kind, effect) but kept apart from PRODUCTS.
+//   argento        a fixed voucher and one prize DRAWN with the odds of data/chests.js: the only one with a draw, so the odds stand beside the price
+//   tricolore      three pieces of the collection «Bandiera», the first three the account does not own: known before paying, no draw
+//   presidenziale  the three pieces of the collection «Palazzo», found nowhere else: always the same, no draw
+// CHEST_SALE_AUTHORIZED stays false until the owner authorises the sale and the list in docs/qa/casse-negozio.md is settled (products created in the stores, age rating, countries, target, review of the texts). Until then the stores are
+// never asked for these ids and the Worker refuses them (CHEST_SALES_ENABLED, fail closed). On the private TEST site they are tried without paying (CHEST_TEST_PURCHASES).
+export const CHEST_SALE_AUTHORIZED = false;
+const chest = (kind, edition, draw) => product({ id: `politicando_chest_${kind}`, kind: KIND.CONSUMABLE, chest: kind, edition, draw, effect: freeze({ type: 'chest', chest: kind, edition }) });
+export const CHEST_PRODUCTS = freeze([chest('argento', null, true), chest('tricolore', 'bandiera', false), chest('presidenziale', 'palazzo', false)]);
+export const chestProduct = id => CHEST_PRODUCTS.find(item => item.id === id) ?? null;
+const BY_ID = new Map([...PRODUCTS, ...CHEST_PRODUCTS].map(item => [item.id, item]));
 export const PRODUCT_IDS = freeze(PRODUCTS.map(item => item.id));
 export const FUNDS_PRODUCT_IDS = freeze(PRODUCTS.filter(item => item.effect.type === 'personal-funds').map(item => item.id));
 
@@ -91,8 +101,9 @@ export const fundsLedgerId = purchaseTokenHash => {
 // is FOUR subscription products of ONE group («Politicando Ad-Free», same level), each of which grants the one entitlement `adfree`. The price of every id is always read from its store.
 export const APPLE_ADFREE = freeze({ weekly: 'politicando_adfree_weekly', monthly: 'politicando_adfree_monthly', 'six-months': 'politicando_adfree_six_months', yearly: 'politicando_adfree_yearly' });
 export const APPLE_SUBSCRIPTION_GROUP = 'Politicando Ad-Free';
-const SINGLES = PRODUCTS.filter(item => item.id !== AD_FREE.id).map(item => item.id);
-export const STORE_PRODUCT_IDS = freeze({ [STORE_GOOGLE]: freeze([...PRODUCT_IDS]), [STORE_APPLE]: freeze([...SINGLES, ...Object.values(APPLE_ADFREE)]) });
+const ON_SALE = CHEST_SALE_AUTHORIZED ? CHEST_PRODUCTS.map(item => item.id) : [];
+const SINGLES = [...PRODUCTS.filter(item => item.id !== AD_FREE.id).map(item => item.id), ...ON_SALE];
+export const STORE_PRODUCT_IDS = freeze({ [STORE_GOOGLE]: freeze([...PRODUCT_IDS, ...ON_SALE]), [STORE_APPLE]: freeze([...SINGLES, ...Object.values(APPLE_ADFREE)]) });
 const APPLE_ADFREE_BY_ID = new Map(Object.entries(APPLE_ADFREE).map(([plan, id]) => [id, plan]));
 export const storeProductIds = store => STORE_PRODUCT_IDS[store] ?? freeze([]);
 // A store id → { product (the logical one), basePlan (Ad-Free only) }, or null when the store id is not one of ours.

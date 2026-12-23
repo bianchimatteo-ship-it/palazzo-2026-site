@@ -1,21 +1,21 @@
-import { candidacyRoleBlock } from '../core/game-modes.js?v=20261223-3';
-import { PREP_ACTIONS, missingOf, requirementsOf, routeEffects, routesFor } from '../core/candidacy-routes.js?v=20261223-3';
-import { bandDescription, bandOfMunicipality, MUNICIPAL_LEGAL_REFERENCES } from '../core/municipal-rules.js?v=20261223-3';
-import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PHASES, CAMPAIGN_STRATEGIES, DEBATE_TOPICS, ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261223-3';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261223-3';
-import { campaignActivities, campaignMetrics, campaignOpeningNotes, campaignScope, campaignSummary, listStanding, strategyAvailable, strategyFit, strategyOf, strategyStages } from '../core/campaign-engine.js?v=20261223-3';
-import { resultDescription } from '../core/election-engine.js?v=20261223-3';
-import { formatDate } from '../core/time.js?v=20261223-3';
-import { careerLevelLabel } from '../data/regions.js?v=20261223-3';
-import { upcomingElections, CANDIDACY_RULES } from '../core/career-engine.js?v=20261223-3';
-import { SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261223-3';
-import { SITUATION_EVENTS } from '../data/simulation/career-rules.js?v=20261223-3';
-import { selectionGuideRows } from '../core/primaries-view.js?v=20261223-3';
-import { candidacyBlock, candidacyLapses, personalCandidacies } from '../core/office-engine.js?v=20261223-3';
-import { candidacyFacts, heldOfficesOf } from '../core/roles.js?v=20261223-3';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261223-3';
-import { glyph } from './visuals.js?v=20261223-3';
-import { ring, ringRow } from './rings.js?v=20261223-3';
+import { candidacyRoleBlock } from '../core/game-modes.js?v=20261223-4';
+import { PREP_ACTIONS, missingOf, requirementsOf, routeEffects, routesFor } from '../core/candidacy-routes.js?v=20261223-4';
+import { bandDescription, bandOfMunicipality, MUNICIPAL_LEGAL_REFERENCES } from '../core/municipal-rules.js?v=20261223-4';
+import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PHASES, CAMPAIGN_STRATEGIES, DEBATE_TOPICS, ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261223-4';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261223-4';
+import { campaignActivities, campaignMetrics, campaignOpeningNotes, campaignScope, campaignSummary, listStanding, strategyAvailable, strategyFit, strategyOf, strategyStages } from '../core/campaign-engine.js?v=20261223-4';
+import { resultDescription } from '../core/election-engine.js?v=20261223-4';
+import { formatDate } from '../core/time.js?v=20261223-4';
+import { careerLevelLabel } from '../data/regions.js?v=20261223-4';
+import { upcomingElections, CANDIDACY_RULES } from '../core/career-engine.js?v=20261223-4';
+import { SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261223-4';
+import { SITUATION_EVENTS } from '../data/simulation/career-rules.js?v=20261223-4';
+import { selectionGuideRows } from '../core/primaries-view.js?v=20261223-4';
+import { candidacyBlock, candidacyLapses, personalCandidacies } from '../core/office-engine.js?v=20261223-4';
+import { candidacyFacts, heldOfficesOf } from '../core/roles.js?v=20261223-4';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261223-4';
+import { glyph } from './visuals.js?v=20261223-4';
+import { ring, ringRow } from './rings.js?v=20261223-4';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const roleLabels={sindaco:'Candidatura a sindaco',consigliere:'Candidato in lista per il consiglio',presidente:'Candidato alla presidenza (Regione o Provincia)',deputato:'Candidato alla Camera',senatore:'Candidato al Senato',uninominale:'Collegio uninominale simulato',eurodeputato:'Candidato al Parlamento europeo'};
@@ -131,6 +131,12 @@ function routeCard(state, type) {
   return `<section class="campaign-routes" data-candidacy-routes><span class="campaign-kicker">COME TI CANDIDI</span><p class="campaign-real-note">Senza un partito la candidatura va preparata: ogni strada ha regole, requisiti ed effetti diversi (valori di gioco in scala ridotta, non le soglie di legge).</p><ul class="route-list">${choices}</ul>${work}</section>`;
 }
 const ROUTE_LABEL = Object.fromEntries(routesFor({ electionType: 'comunale' }).map(item => [item.id, item.label]));
+// The road of the vote in its real order, with the dates of the calendar: what comes first, where the player is now, what follows.
+function campaignRoad(entry,today) {
+  const stops=[['Candidature',entry.windowOpensAt,'scegli ruolo e strategia'],['Campagna',entry.windowClosesAt,'territorio, media, dibattiti, eventi'],['Voto',entry.electionDate,'si contano le schede'],['Risultati',null,'seggi, incarichi, coalizioni']];
+  const now=today<entry.windowOpensAt?-1:entry.status==='open'?0:today<entry.electionDate?1:3;
+  return `<ol class="camp-road" aria-label="Le fasi di questa elezione">${stops.map(([label,date,note],index)=>`<li class="${index<now?'is-done':index===now?'is-now':''}"${index===now?' aria-current="step"':''}><i aria-hidden="true"></i><b>${label}</b><span>${date?`${index===1?'dal ':''}${esc(formatDate(date))}`:'la sera del voto'}</span><small>${note}</small></li>`).join('')}</ol>`;
+}
 function renderSetup(state,parties,logoFor,picks={}) {
   const player=state.dataset.politicians.find(item=>item.id===state.career.playerId);
   const party=parties.find(item=>item.id===(player?.partyId??state.career.partyId));
@@ -176,8 +182,8 @@ function renderSetup(state,parties,logoFor,picks={}) {
   // The split of the political capital said before the start: 60% goes to the campaign, the rest stays with the career (the funds are a separate resource).
   const capitalNow=Math.max(0,Math.round(state.game?.resources?.politicalCapital??0)),capitalToCampaign=Math.round(capitalNow*0.6);
   const capitalNote=shown&&state.game?`<p class="cta-capital" data-cta-capital>${glyph('shield',13)} Capitale politico: ${capitalToCampaign} su ${capitalNow} (il 60%) passano alla campagna, ${capitalNow-capitalToCampaign} restano a te. I fondi sono un’altra risorsa.</p>`:'';
-  const cta=`<section class="campaign-cta ${shownOpen&&!formOnOther?'is-open':'is-closed'}" data-campaign-cta data-challenge="${esc(shown?.id??'')}"><div class="cta-info">${capitalNote}<span class="campaign-kicker">${glyph('ballot',14)} LA TUA PROSSIMA SFIDA</span><h2>${esc(shown?.label??'Nessuna sfida disponibile')}</h2><ul class="cta-facts">${shown?`<li>${glyph('ballot',15)}<span>Voto</span><b>${esc(formatDate(shown.electionDate))}</b></li><li>${glyph('clock',15)}<span>Candidature</span><b>${esc(formatDate(shown.windowOpensAt))} – ${esc(formatDate(shown.windowClosesAt))}</b></li>`:''}<li>${windowChip}</li></ul>${skippedNote}${emptyNote}</div><div class="cta-action"><button class="primary-button cta-button cta-hero" data-action="campaign-start" ${ctaDisabled?'disabled aria-disabled="true"':''}>${shownOpen&&canStart&&!formOnOther?'Candidati e inizia la campagna':formOnOther&&canStart?`Candidati: ${esc(ELECTION_MODELS[type].label)}`:'Prepara la campagna'} →</button><small>${esc(costHint)}</small></div></section>`;
-  return `${cta}
+  const cta=`<section class="campaign-cta ${shownOpen&&!formOnOther?'is-open':'is-closed'}" data-campaign-cta data-challenge="${esc(shown?.id??'')}"><div class="cta-info"><span class="campaign-kicker">${glyph('ballot',14)} LA TUA PROSSIMA SFIDA</span><h2>${esc(shown?.label??'Nessuna sfida disponibile')}</h2><ul class="cta-facts">${shown?`<li>${glyph('ballot',15)}<span>Voto</span><b>${esc(formatDate(shown.electionDate))}</b></li><li>${glyph('clock',15)}<span>Candidature</span><b>${esc(formatDate(shown.windowOpensAt))} – ${esc(formatDate(shown.windowClosesAt))}</b></li>`:''}<li>${windowChip}</li></ul>${skippedNote}${emptyNote}${capitalNote}</div><div class="cta-action"><button class="primary-button cta-button cta-hero" data-action="campaign-start" ${ctaDisabled?'disabled aria-disabled="true"':''}>${shownOpen&&canStart&&!formOnOther?'Candidati e inizia la campagna':formOnOther&&canStart?`Candidati: ${esc(ELECTION_MODELS[type].label)}`:'Prepara la campagna'} →</button><small>${esc(costHint)}</small></div></section>`;
+  return `${cta}${shown?campaignRoad(shown,state.clock.currentDate):''}
   <details class="campaign-setup campaign-setup-fold" id="campaign-setup" data-remember="camp-sfida" open><summary class="campaign-section-head"><div><span class="campaign-kicker">LA SFIDA</span><h3>Imposta la campagna</h3></div><time>${esc(formatDate(state.clock.currentDate))}</time><i class="cs-caret" aria-hidden="true">▾</i></summary>${openList}${targetLine}${rhythmReason?`<p class="campaign-real-note" role="status"><strong>Candidatura non disponibile.</strong> ${esc(rhythmReason)}</p>`:''}<div class="campaign-setup-grid"><label>Tipo di elezione<select data-campaign-setup="electionType">${Object.keys(ROLE_OPTIONS).map(id=>`<option value="${id}" ${id===type?'selected':''}>${esc(ELECTION_MODELS[id].label)}${open.some(item=>item.type===id)?' · candidature aperte':''}</option>`).join('')}</select></label><label>Obiettivo<select data-campaign-setup="objective">${Object.entries(CAMPAIGN_OBJECTIVES).map(([id,item])=>`<option value="${id}" ${id===choice.objective?'selected':''}>${esc(item.label)}</option>`).join('')}</select></label><label>Ruolo in candidatura<select data-campaign-setup="role">${roles.map(([id,label])=>`<option value="${id}" ${id===choice.role?'selected':''} ${blockOf(id)?'disabled':''}>${esc(label)}${blockOf(id)?' · non disponibile':''}</option>`).join('')}</select></label>${type==='comunale'?bandNote(state):''}<label>Tema (per la strategia sui temi)<select data-campaign-setup="topicId">${DEBATE_TOPICS.map(topic=>`<option value="${topic.id}" ${topic.id===choice.topicId?'selected':''}>${esc(topic.label)}</option>`).join('')}</select></label></div>${roles.filter(([id])=>blockOf(id)).map(([id,label])=>`<p class="campaign-real-note campaign-office-note">${esc(`${label}: ${blockOf(id)}`)}</p>`).join('')}${lapseBox(state,held,type,choice.role)}<p class="campaign-model-help" data-campaign-model-help>${esc(ELECTION_MODELS[type].strategy)} · <a href="${esc(ELECTION_MODELS[type].referenceUrl)}" target="_blank" rel="noopener noreferrer">${esc(ELECTION_MODELS[type].referenceName)} ↗</a></p>
   <div class="campaign-setup-strategy"><span class="campaign-kicker">STRATEGIA ELETTORALE</span><p class="campaign-real-note">La strategia cambia cosa rende di più, quanto rischi e quanto può oscillare il risultato. Si può cambiare durante la campagna, a un costo.</p>${strategyCards(choice.strategy)}</div>
   ${routeCard(state,type)}<div class="campaign-setup-party"><span class="campaign-kicker">PARTITO E CANDIDATURA</span>${partyCard}${party&&party.source!=='user'?`<p class="campaign-real-note">La candidatura in un partito esistente parte come <strong>da negoziare</strong>: superare la soglia di sostegno interno la rende probabile, non certa. Riunioni e costruzione della lista aumentano le probabilità; la ricandidatura parlamentare non è garantita.</p>`:''}</div><div class="campaign-setup-bottom"><div><strong>La tua base:</strong> ${esc(player?.municipality??'')} · ${esc(player?.region??'')}<span> · ${esc(careerLevelLabel(state.career.currentLevel??state.career.initialLevel)??'')}</span></div><button class="primary-button cta-hero" data-action="campaign-start" ${rhythmReason?'disabled aria-disabled="true"':''}>Inizia la campagna →</button></div></details>

@@ -1,28 +1,28 @@
 // CARRIERA — the path and the progression: four tracks (institutions, party, Parliament, Government), the odds of
 // every next step with the factors that decide them, offices and powers, the timeline and the goals.
-import { renderIndependentPath } from './independent-view.js?v=20261223-3';
-import { goalsPanel } from './regime-view.js?v=20261223-3';
-import { goalsOf } from '../core/regime-course.js?v=20261223-3';
-import { FORMS, REGIME_ROLES, STATE_PLACE, formAllows, formOf, isScenarioStart, modeProfile, positionOf, startTitleOf } from '../core/game-modes.js?v=20261223-3';
-import { careerOverview } from '../core/career-overview.js?v=20261223-3';
-import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261223-3';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261223-3';
-import { careerLevelLabel } from '../data/regions.js?v=20261223-3';
-import { formatDate } from '../core/time.js?v=20261223-3';
-import { startOverview } from '../core/start-engine.js?v=20261223-3';
-import { renderCommitmentAgenda } from './commitments-view.js?v=20261223-3';
-import { commitmentAgenda } from '../core/commitments.js?v=20261223-3';
-import { renderGoals } from './goals-view.js?v=20261223-3';
-import { renderChallenges } from './challenge-view.js?v=20261223-3';
-import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261223-3';
-import { glyph, officeIcon } from './visuals.js?v=20261223-3';
-import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261223-3';
-import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261223-3';
-import { donut, radar } from './chart-kit.js?v=20261223-3';
-import { objectiveProgress } from '../core/career-engine.js?v=20261223-3';
-import { gameContext } from './game-mode.js?v=20261223-3';
-import { mandatesPanel } from './mandates-view.js?v=20261223-3';
-import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261223-3';
+import { renderIndependentPath } from './independent-view.js?v=20261223-4';
+import { goalsPanel } from './regime-view.js?v=20261223-4';
+import { goalsOf } from '../core/regime-course.js?v=20261223-4';
+import { FORMS, REGIME_ROLES, STATE_PLACE, formAllows, formOf, isScenarioStart, modeProfile, positionOf, startTitleOf } from '../core/game-modes.js?v=20261223-4';
+import { careerOverview } from '../core/career-overview.js?v=20261223-4';
+import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261223-4';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261223-4';
+import { careerLevelLabel } from '../data/regions.js?v=20261223-4';
+import { formatDate } from '../core/time.js?v=20261223-4';
+import { startOverview } from '../core/start-engine.js?v=20261223-4';
+import { renderCommitmentAgenda } from './commitments-view.js?v=20261223-4';
+import { commitmentAgenda } from '../core/commitments.js?v=20261223-4';
+import { renderGoals } from './goals-view.js?v=20261223-4';
+import { renderChallenges } from './challenge-view.js?v=20261223-4';
+import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261223-4';
+import { glyph, officeIcon } from './visuals.js?v=20261223-4';
+import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261223-4';
+import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261223-4';
+import { donut, radar } from './chart-kit.js?v=20261223-4';
+import { objectiveProgress } from '../core/career-engine.js?v=20261223-4';
+import { gameContext } from './game-mode.js?v=20261223-4';
+import { mandatesPanel } from './mandates-view.js?v=20261223-4';
+import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261223-4';
 
 export const CAREER_TABS = Object.freeze([['percorso', 'Percorso'], ['progressione', 'Progressione'], ['incarichi', 'Incarichi e poteri'], ['impegni', 'Impegni'], ['cronologia', 'Cronologia'], ['obiettivi', 'Obiettivi']]);
 const STAT_ORDER = ['popularity', 'reputation', 'influence', 'experience', 'notoriety'];
@@ -48,9 +48,13 @@ function actionButton(action, blocker, primary = true) {
   return `<button class="secondary-button" data-nav="${esc(action.page)}">${esc(action.label)} ${arrow}</button>`;
 }
 
-function stepper(steps) {
+function stepper(steps, id = '') {
   if (!steps.length) return '';
-  return `<ol class="cp-steps">${steps.map(step => `<li class="${step.current ? 'is-current' : step.done ? 'is-done' : ''}"><i aria-hidden="true">${step.done ? '✓' : step.current ? '●' : ''}</i><span>${esc(step.label)}${step.threshold ? `<small>soglia ${step.threshold}</small>` : ''}</span>${step.current ? '<em>ora</em>' : ''}</li>`).join('')}</ol>`;
+  // the road in three stops (the last one done, where the player is, the next one); the whole of it opens under them when it is longer than that
+  const item = step => `<li class="${step.current ? 'is-current' : step.done ? 'is-done' : ''}"><i aria-hidden="true">${step.done ? '✓' : step.current ? '●' : ''}</i><span>${esc(step.label)}${step.threshold ? `<small>soglia ${step.threshold}</small>` : ''}</span>${step.current ? '<em>ora</em>' : ''}</li>`;
+  if (steps.length < 4) return `<ol class="cp-steps cp-rail">${steps.map(item).join('')}</ol>`;
+  const here = steps.findIndex(step => step.current), from = here < 0 ? 0 : Math.min(Math.max(0, here - 1), steps.length - 3);
+  return `<ol class="cp-steps cp-rail">${steps.slice(from, from + 3).map(item).join('')}</ol><details class="cp-road" data-remember="percorso-${esc(id)}"><summary>Tutto il percorso (${steps.length})</summary><ol class="cp-steps">${steps.map(item).join('')}</ol></details>`;
 }
 
 function trackCard(track) {
@@ -58,7 +62,7 @@ function trackCard(track) {
   const next = track.next ? `<div class="cp-next"><small>PROSSIMO PASSO</small><strong>${esc(track.next.title)}</strong><span>${esc(track.next.when)}</span></div>` : '<div class="cp-next"><small>PROSSIMO PASSO</small><strong>Nessun passo ulteriore su questo percorso</strong></div>';
   return `<article class="cp-track track-${esc(track.id)}" data-track="${esc(track.id)}">
     <header><span class="cp-track-icon">${glyph(track.icon, 18)}</span><div><span class="section-kicker">${esc(track.label.toUpperCase())}</span><h3>${esc(track.position)}</h3></div></header>
-    ${stepper(track.steps)}
+    ${stepper(track.steps, track.id)}
     ${next}${odds}
     <p class="sx-note">${esc(track.requirement)}</p>
     ${track.problems?.length > 1 ? `<ul class="cp-problems">${track.problems.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}

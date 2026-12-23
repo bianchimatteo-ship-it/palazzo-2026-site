@@ -1,8 +1,9 @@
 // What the sheet of an object says for the player who is looking at it: owned or not, where it comes from, how long it lasts, what can be done now. Drawn from the profile and the Pass of the account (nothing is decided here).
-import { isFree, slotOf } from '../data/cosmetics.js?v=20261223-3';
-import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem } from '../core/avatar.js?v=20261223-3';
-import { rewardAt } from '../data/pass-season.js?v=20261223-3';
-import { originOf } from './prize-view.js?v=20261223-3';
+import { isFree, slotOf } from '../data/cosmetics.js?v=20261223-4';
+import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem } from '../core/avatar.js?v=20261223-4';
+import { rewardAt } from '../data/pass-season.js?v=20261223-4';
+import { SETS } from '../data/chests.js?v=20261223-4';
+import { originOf } from './prize-view.js?v=20261223-4';
 
 const trackName = track => (track === 'free' ? 'percorso gratuito' : 'percorso Premium');
 
@@ -25,6 +26,7 @@ const PRODUCT = Object.freeze({ wardrobe_presidential: 'politicando_wardrobe_pre
 export function shopItemFacts({ pack, field, id }, service, avatar) {
   const person = { avatar: avatar ?? { ...DEFAULT_AVATAR } };
   if (pack === 'pass') { const row = rewardAt(field, Number(id)); return { items: row.items, title: row.name, kicker: 'POLITICANDO PASS', person, status: ['Anteprima', ''], facts: [['Come si ottiene', `Livello ${id}, ${trackName(field)} del Politicando Pass`], ['Durata', 'Permanente: resta tuo anche a stagione finita']], actions: [{ id: 'pass', label: 'Apri il Pass' }] }; }
+  if (pack === 'cassa') { const origin = originOf(id); return { items: [id, ...(SETS[id] ?? [])], person, status: ['Anteprima', ''], facts: [['Come si ottiene', origin.long], ['Durata', 'Permanente: resta tuo']], actions: [] }; }
   const snap = service.snapshot(), product = PRODUCT[pack], free = isFreeItem(field, id), have = Boolean(snap.entitlements?.[PREMIUM_ENTITLEMENT[field]]?.active), why = service.reason(product), price = snap.products?.[product]?.formattedPrice ?? null;
   return { items: [`avatar-${field}-${id}`], person, status: free ? ['Gratuito', 'ok'] : have ? ['Posseduto', 'ok'] : ['Nel pacchetto', 'gold'],
     facts: [['Come si ottiene', free ? 'Gratuito per tutti' : `Con il pacchetto ${PREMIUM_PACK_TITLES[pack]}`], ...(free ? [] : [['Tipo di acquisto', 'Una tantum'], ...(price ? [['Prezzo del pacchetto', price]] : []), ...(have || NOT_NOW[why] == null ? [] : [['Acquisto', NOT_NOW[why]]])]), ['Durata', 'Permanente']],

@@ -1,9 +1,9 @@
 // What the sheet of an object says for the player who is looking at it: owned or not, where it comes from, how long it lasts, what can be done now. Drawn from the profile and the Pass of the account (nothing is decided here).
-import { isFree, slotOf } from '../data/cosmetics.js?v=20261223-3';
-import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem } from '../core/avatar.js?v=20261223-3';
-import { rewardAt } from '../data/pass-season.js?v=20261223-3';
-import { SETS } from '../data/chests.js?v=20261223-3';
-import { originOf } from './prize-view.js?v=20261223-3';
+import { isFree, slotOf } from '../data/cosmetics.js?v=20261223-4';
+import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem } from '../core/avatar.js?v=20261223-4';
+import { rewardAt } from '../data/pass-season.js?v=20261223-4';
+import { SETS } from '../data/chests.js?v=20261223-4';
+import { originOf } from './prize-view.js?v=20261223-4';
 
 const trackName = track => (track === 'free' ? 'percorso gratuito' : 'percorso Premium');
 

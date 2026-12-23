@@ -2,10 +2,10 @@
 // its person (avatar-svg.js: always the avatar saved for the player, a stable one for the others) plus a body drawn here — torso, two arms with an elbow, two legs — in separate groups, so that the
 // player (ui/stage-player.js) can make them walk, sit, gesture. Every group carries the data the player needs (class, data-*); the poses come from core/stage-script.js. No animation is started here:
 // what is drawn is the FINAL pose of the beat, so with the motion off or reduced, or in a scene resumed, the stage is already right.
-import { avatarColors, avatarParts, avatarSignature, legSvg, seasonSleeve, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261223-3';
-import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261223-3';
-import { defaultAvatarFor, genderOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261223-3';
-import { isEnglish, translateText } from '../core/i18n.js?v=20261223-3';
+import { avatarColors, avatarParts, avatarSignature, legSvg, seasonSleeve, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261223-4';
+import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261223-4';
+import { defaultAvatarFor, genderOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261223-4';
+import { isEnglish, translateText } from '../core/i18n.js?v=20261223-4';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
@@ -349,7 +349,7 @@ function stationSvgBase(scene, stage, node, uid) {
 // ---------- the cameras ----------
 export const CAMERAS = Object.freeze({
   'booth-b': { x: 200, y: 222, s: 1.4 }, 'urn-b': { x: 420, y: 235, s: 1.35 },
-  wide: { x: 320, y: 180, s: 1 }, panorama: { x: 320, y: 186, s: 1 }, host: { x: 320, y: 232, s: 1.3 }, left: { x: 150, y: 235, s: 1.7 }, right: { x: 490, y: 235, s: 1.7 }, crowd: { x: 320, y: 290, s: 1.5 },
+  wide: { x: 320, y: 180, s: 1 }, panorama: { x: 320, y: 186, s: 1 }, host: { x: 320, y: 224, s: 1.3 }, left: { x: 150, y: 218, s: 1.7 }, right: { x: 490, y: 218, s: 1.7 }, crowd: { x: 320, y: 290, s: 1.5 },
   follow: { x: 260, y: 270, s: 1.3 }, stage: { x: 330, y: 190, s: 1.45 }, protest: { x: 420, y: 205, s: 1.15 }, player: { x: 330, y: 182, s: 1.8 }, 'talk-host': { x: 190, y: 242, s: 1.6 }, 'talk-left': { x: 450, y: 252, s: 1.8 }, 'talk-right': { x: 560, y: 252, s: 1.8 }, 'intervista-host': { x: 215, y: 246, s: 1.6 }, 'intervista-left': { x: 442, y: 252, s: 1.8 }, 'intervista-right': { x: 558, y: 252, s: 1.8 }, booth: { x: 440, y: 222, s: 1.4 }, urn: { x: 220, y: 235, s: 1.35 }
 });
 // A camera is a named shot (CAMERAS) or a frame on the people themselves, «at:x:y:scale» (core/activity-scenes.js frames the one who speaks or reacts where he really stands: the rooms place the guests differently).
@@ -364,6 +364,12 @@ const shot = name => {
   return { x: Math.min(STAGE_W - halfW, Math.max(halfW, Number(at[1]))), y: Math.min(STAGE_H - halfH, Math.max(halfH, Number(at[2]))), s };
 };
 export const cameraTransform = name => { const c = shot(name); return `translate(${(STAGE_W / 2 - c.s * c.x).toFixed(1)}px,${(STAGE_H / 2 - c.s * c.y).toFixed(1)}px) scale(${c.s})`; };
+// A close shot never cuts the head of who is in it (somebody who is still standing before he sits down, a tall host at the edge): the same shot rises until there is some air above. The moving shots stay as they are.
+const heads = (name, poses) => {
+  if (!/(?:^|-)(?:host|left|right)$/.test(String(name)) || !poses) return name;
+  const c = shot(name), half = STAGE_W / (2 * c.s), tops = Object.values(poses).filter(p => p && Number.isFinite(p.x) && p.visible !== false && Math.abs(p.x - c.x) < half + 20).map(p => p.y - (p.posture === 'sit' ? 270 : 300) * (p.s ?? depthScale(p.y)));
+  const y = tops.length ? Math.min(c.y, Math.min(...tops) + (STAGE_H / 2 - 18) / c.s) : c.y; return y < c.y - 1 ? `at:${Math.round(c.x)}:${Math.round(y)}:${c.s}` : name;
+};
 export { depthScale, STAGE_W, STAGE_H, defsOf, crowdSvg };
 
 // The whole stage of a beat as one SVG. `before` (optional) is JSON the player reads to animate the passage from the previous beat.
@@ -392,6 +398,7 @@ function drawSetting(scene, stage, node, uid, identity) {
 export const STAGE_SETTINGS = () => Object.keys(SETTINGS);
 export function renderStageSvg(scene, stage, node, { identity = null, before = null, label = '', playerPhoto } = {}) {
   const uid = `st${hash(scene.id) % 9973}`;
+  stage = { ...stage, camera: heads(stage.camera, stage.poses) }; if (before) before = { ...before, camera: heads(before.camera, before.poses) };
   if (playerPhoto !== undefined) photoFace = playerPhoto;
   const art = drawSetting(scene, stage, node, uid, identity);
   const data = esc(JSON.stringify({ node: scene.nodeId, camera: stage.camera, crowd: stage.crowd, props: stage.props ?? {}, before }));

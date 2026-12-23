@@ -1,4 +1,4 @@
-import { identityOf } from './identity.js?v=20261223-3';
+import { identityOf } from './identity.js?v=20261223-4';
 // The institutions where a local or European career is played: the consiglio comunale with its giunta and mayor, the
 // consiglio regionale with its giunta and president, the European Parliament with its political groups. Each has
 // groups of majority and opposition, an executive that proposes acts (deliberations, regional laws, the budget; the
@@ -6,19 +6,19 @@ import { identityOf } from './identity.js?v=20261223-3';
 // deadline, votes with individual dissent, and a player who proposes, votes, negotiates or governs. A council that loses
 // its majority is dissolved and votes early. Everything is simulation; the European groups start from their real size
 // at the constitutive session of 2024 (europarl), then evolve in the game.
-import { uniqueId } from './ids.js?v=20261223-3';
-import { DATA_SOURCES } from '../data/schema.js?v=20261223-3';
-import { AREA_BY_ID, CAMP_PRIORITIES, INTENSITY } from '../data/simulation/policy-rules.js?v=20261223-3';
-import { regionShareOf } from './territory-share.js?v=20261223-3';
-import { ACT_TYPES, AREA_BREADTH, AREA_LEANS, CITY_INDICATORS, CITY_SHARE_OF_REGION, PROVINCE_SHARE_OF_REGION, actTitle, actTypeOf, legalNumber, naturalType, neededYes, regionalWeights, proposableTypes, serviceIndicatorOf, serviceIndicatorsOf, typeFitsArea } from '../data/simulation/local-acts.js?v=20261223-3';
-import { activeWorks, advanceWorks, applyWorkActivity, availableWorkTypes, cofinRequest, emptyWorksRecord, executiveWorkChoice, planWork, startWork, workGap, worksOf } from './local-works-engine.js?v=20261223-3';
-import { WORK_RULES } from '../data/simulation/local-works.js?v=20261223-3';
-import { DELEGA_RULES, PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261223-3';
-import { cohesiveShare } from './parliament-engine.js?v=20261223-3';
-import { groupLine, seededRandom, splitGroupVote } from './vote-engine.js?v=20261223-3';
-import { advanceDays } from './time.js?v=20261223-3';
-import { INCUMBENCY_RULES } from '../data/simulation/campaign-rules.js?v=20261223-3';
-import { lifeWeek, objectiveScore, startLife } from './local-life-engine.js?v=20261223-3';
+import { uniqueId } from './ids.js?v=20261223-4';
+import { DATA_SOURCES } from '../data/schema.js?v=20261223-4';
+import { AREA_BY_ID, CAMP_PRIORITIES, INTENSITY } from '../data/simulation/policy-rules.js?v=20261223-4';
+import { regionShareOf } from './territory-share.js?v=20261223-4';
+import { ACT_TYPES, AREA_BREADTH, AREA_LEANS, CITY_INDICATORS, CITY_SHARE_OF_REGION, PROVINCE_SHARE_OF_REGION, actTitle, actTypeOf, legalNumber, naturalType, neededYes, regionalWeights, proposableTypes, serviceIndicatorOf, serviceIndicatorsOf, typeFitsArea } from '../data/simulation/local-acts.js?v=20261223-4';
+import { activeWorks, advanceWorks, applyWorkActivity, availableWorkTypes, cofinRequest, emptyWorksRecord, executiveWorkChoice, planWork, startWork, workGap, worksOf } from './local-works-engine.js?v=20261223-4';
+import { WORK_RULES } from '../data/simulation/local-works.js?v=20261223-4';
+import { DELEGA_RULES, PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261223-4';
+import { cohesiveShare } from './parliament-engine.js?v=20261223-4';
+import { groupLine, seededRandom, splitGroupVote } from './vote-engine.js?v=20261223-4';
+import { advanceDays } from './time.js?v=20261223-4';
+import { INCUMBENCY_RULES } from '../data/simulation/campaign-rules.js?v=20261223-4';
+import { lifeWeek, objectiveScore, startLife } from './local-life-engine.js?v=20261223-4';
 
 const SIM = DATA_SOURCES.SIMULATION;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -148,6 +148,24 @@ export function carryOverTerm(prev, next) {
   };
   const closed = { ...prev, works: [], cofin: [], effects: [], carriedTo: next.id };
   return { prev: closed, next: carried };
+}
+// THE YEARS AWAY. A place the player has left is not simulated week by week with the career (it would cost every week and nobody would read it): when the player comes back, the weeks that passed are played then, once, with the same
+// engine and another administration in office: budgets, acts, services, sites, debt, satisfaction. Deterministic (the same place, the same dates and the same term give the same years: loading a save again changes nothing) and in
+// proportion to the time that has really passed. The promises of who left stay with the term that made them; nothing of what happened meanwhile is a merit or a fault of the player (termBase, administrations).
+export const AWAY_LIMIT = 780;   // fifteen years of weeks at most
+const AWAY_SEAT = Object.freeze({ role: null, side: null, playerGroupId: null, leaderIsPlayer: false });
+export function yearsAway(prev, back) {
+  const from = prev?.until ?? null, weeks = from && back ? Math.floor((Date.parse(back) - Date.parse(from)) / 6048e5) : 0;
+  if (!prev || prev.kind === 'europa' || prev.status === 'active' || prev.carriedTo || !(weeks >= 4)) return { prev, meanwhile: null, weeks: 0 };
+  const seat = createInstitution({ kind: prev.kind, name: prev.name, region: prev.region, place: prev.place, date: from, until: back, groups: prev.groups.map(group => ({ ...group })), leaderGroupId: prev.executive?.groupId ?? null, ...AWAY_SEAT });
+  // who was in office leaves the seat to another person, never to the player nor to the same simulated name of a new council
+  const leader = `${identityOf(`${prev.kind}|${prev.name}|guida|${from}`, { region: prev.region ?? null }).displayName} · ${INSTITUTIONS[prev.kind]?.leader ?? 'Guida'} · ${seat.groups.find(group => group.id === seat.executive?.groupId)?.label ?? 'lista civica'}`;
+  const handed = carryOverTerm({ ...prev, playerDelega: null }, { ...seat, id: `${seat.id}-senza-di-te`, executive: { ...seat.executive, label: leader } });
+  let inst = { ...handed.next, acts: handed.next.acts.filter(act => CLOSED.includes(act.stage)) }, date = from; const n = Math.min(weeks, AWAY_LIMIT);
+  for (let week = 0; week < n; week++) { date = advanceDays(date, 7); inst = advanceInstitutionWeek(inst, { date, rand: seededRandom(`${prev.id}|assenza|${date}`) }).inst; }
+  const before = administrationSummary(prev, from), after = administrationSummary(inst, back), said = value => String(round1(value)).replace('.', ','), move = (a, b) => a === null || b === null ? '' : round1(a) === round1(b) ? ` fermo a ${said(b)}` : ` da ${said(a)} a ${said(b)}`;
+  const text = `Mentre non sedevi qui (${from.slice(0, 4)}-${back.slice(0, 4)}) ha governato ${leader.split(' · ')[0]}: servizi${move(before.services[1], after.services[1])}, opere concluse ${after.works.completed}, debito${move(before.debt, after.debt)}.`;
+  return { prev: handed.prev, meanwhile: { ...inst, status: 'concluso', until: back, away: true, history: [...inst.history.slice(-20), { date: back, text, kind: 'assenza' }] }, weeks: n, text };
 }
 // One line of the history of a territory: who led it (a stable id: the player's, or the person on the leading seat), from when to when, and what it found and left. Read by the pages; it takes no part in the simulation.
 export function administrationSummary(inst, until = null) {

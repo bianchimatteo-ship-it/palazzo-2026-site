@@ -3,10 +3,10 @@
 // something useful (the trend of the party, the calendar of the votes, the bills by phase, the promises of the Government, the money, the services of the region, the tone of
 // the press). The heroes stay as they are. Every chart is an SVG with its own width and height (it reads well even without the stylesheet) and a text for screen readers.
 // Identity: anthracite, dark green, gold, a thread of tricolour. Nothing here computes the game: it reads the state.
-import { esc } from './charts.js?v=20261223-3';
-import { INDICATORS } from '../data/simulation/society-rules.js?v=20261223-3';
-import { formAllows } from '../core/game-modes.js?v=20261223-3';
-import { promisesOf } from '../core/program-engine.js?v=20261223-3';
+import { esc } from './charts.js?v=20261223-4';
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261223-4';
+import { formAllows } from '../core/game-modes.js?v=20261223-4';
+import { promisesOf } from '../core/program-engine.js?v=20261223-4';
 
 // the tracks and the baseline are structure (class grid / data-no-contrast: not marks for check-chart-contrast); the bars, the line, the dial and the points are the marks
 const GOLD = '#C4A66A', GREEN = '#3f7a5a', RED = '#c0584c', INK = '#b9beb8', GRID = '#2b302d';
@@ -79,5 +79,7 @@ export const ACTION_FIRST_PAGES = Object.freeze(['partito', 'elezioni', 'parlame
 export function renderActionFirst(state, pageId) {
   const model = ACTION_FIRST_PAGES.includes(pageId) ? actionFirstModel(state, pageId) : null;
   if (!model) return '';
-  return `<section class="af-bar" aria-label="${esc(model.title)}"><div class="af-do"><span class="section-kicker">${esc(model.title.toUpperCase())}</span><ul>${model.actions.map(a => `<li><button type="button" class="af-go" data-nav="${esc(a.nav)}"><b>${esc(a.label)}</b><small>${esc(a.note)}</small><span aria-hidden="true">→</span></button></li>`).join('')}</ul></div><div class="af-viz">${model.chart}</div></section>`;
+  // The bar folds: open on a computer, closed on a phone (where it would push the page down by a screen), then as the player leaves it. A chart with nothing to show is not drawn: the moves take the row.
+  const chart = /af-empty/.test(model.chart) ? '' : model.chart;
+  return `<details class="af-bar${chart ? '' : ' is-plain'}" data-remember="adesso-${esc(pageId)}" data-fold-default="desktop" aria-label="${esc(model.title)}"><summary><strong>${esc(model.title)}</strong><small>${esc(model.actions[0]?.label ?? '')}</small><span class="fold-chevron" aria-hidden="true"></span></summary><div class="af-body"><div class="af-do"><ul>${model.actions.map(a => `<li><button type="button" class="af-go" data-nav="${esc(a.nav)}"><b>${esc(a.label)}</b><small>${esc(a.note)}</small><span aria-hidden="true">→</span></button></li>`).join('')}</ul></div>${chart ? `<div class="af-viz">${chart}</div>` : ''}</div></details>`;
 }

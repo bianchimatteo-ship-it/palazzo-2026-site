@@ -1,13 +1,13 @@
 // The account hub: one overlay for what belongs to the ACCOUNT and not to a career (the Pass, the Reward Center, the achievements, the profile). Loaded the first time it is opened, with its style sheet; it lives outside the
 // render cycle of the game, like the shop, and asks the services for everything it shows.
-import { renderDeposit } from './hub-deposit.js?v=20261223-3';
-import { renderAchievements } from './hub-achievements.js?v=20261223-3';
-import { renderProfile } from './hub-profile.js?v=20261223-3';
-import { firstSelection, renderPass } from './hub-pass.js?v=20261223-3';
-import { createProfileService, forgetProfile } from './profile-service.js?v=20261223-3';
-import { stopPreview } from './preview-player.js?v=20261223-3';
-import { SHOWCASE_MAX } from '../data/cosmetics.js?v=20261223-3';
-import { empty, esc, glyph, loading, loadHubStyle } from './hub-kit.js?v=20261223-3';
+import { renderDeposit } from './hub-deposit.js?v=20261223-4';
+import { renderAchievements } from './hub-achievements.js?v=20261223-4';
+import { renderProfile } from './hub-profile.js?v=20261223-4';
+import { firstSelection, renderPass } from './hub-pass.js?v=20261223-4';
+import { createProfileService, forgetProfile } from './profile-service.js?v=20261223-4';
+import { stopPreview } from './preview-player.js?v=20261223-4';
+import { SHOWCASE_MAX } from '../data/cosmetics.js?v=20261223-4';
+import { empty, esc, glyph, loading, loadHubStyle } from './hub-kit.js?v=20261223-4';
 export { forgetProfile };
 
 export const HUB_TABS = Object.freeze([['profilo', 'Profilo', 'user'], ['pass', 'Politicando Pass', 'route'], ['premi', 'Deposito premi', 'bag'], ['traguardi', 'Traguardi', 'trophy']]);
@@ -89,7 +89,9 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if ((value = data('sheet') ?? data('play')) != null) return void openSheet(value, Boolean(data('play')));
     if (t.closest('[data-hub-avatar]')) return void editAvatar();
     if ((value = data('cell')) != null) { const [track, level] = value.split('|'); view.cell = { track, level: Number(level) }; draw(); host.querySelector('.hb-prize')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
-    if ((value = data('pass-claim')) != null) { const [track, level] = value.split('|'); if (value !== 'all' && track !== 'bonus') view.cell = { track, level: Number(level) }; return void me.claim(value === 'all' ? { all: true } : { track, level: Number(level) }).then(out => { if (out.ok) { deposit?.refresh?.().then(draw); } }); }
+    if ((value = data('quest')) != null) { view.quest = value; return draw(); }
+    if ((value = data('stop')) != null) { const [track, level] = value.split('|'); view.cell = { track, level: Number(level) }; view.lane = null; const old = host.querySelector('[data-hub-track]'); old?.removeAttribute('data-hub-track'); draw(); host.querySelector('.hb-track-wrap')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+    if ((value = data('pass-claim')) != null) { const pending = (me.snapshot().pass?.claimable ?? []).filter(item => item.track !== 'bonus').map(item => `${item.track}|${item.level}`); const [track, level] = value.split('|'); if (value !== 'all' && track !== 'bonus') view.cell = { track, level: Number(level) }; return void me.claim(value === 'all' ? { all: true } : { track, level: Number(level) }).then(out => { if (!out.ok) return; view.just = new Set(value === 'all' ? pending : [value]); draw(); setTimeout(() => { view.just = null; for (const el of host?.querySelectorAll('.is-just') ?? []) el.classList.remove('is-just'); }, 1700); deposit?.refresh?.().then(draw); }); }
     if ((value = data('scroll')) != null) { const lane = host.querySelector('[data-hub-track]'); lane?.scrollBy({ left: Number(value) * lane.clientWidth * .8, behavior: 'smooth' }); return; }
     if (t.closest('[data-hub-premium]')) { const box = host.querySelector('#hb-premium'); box?.scrollIntoView({ block: 'center', behavior: 'smooth' }); box?.focus?.({ preventScroll: true }); return; }
     if ((value = data('qa')) != null) return void me.qaAction(value).then(() => { view.cell = null; view.lane = null; void deposit?.refresh?.(); draw(); });
@@ -101,13 +103,13 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
   // the opening of a chest (ui/chest-scene.js); its objects are of the account at once, in the profile and in the wardrobe
   async function openChest(id) {
     const chest = deposit?.snapshot().data?.chests?.find(item => item.id === id); if (!chest) return;
-    const { openChestScene } = await import('./chest-scene.js?v=20261223-3'); if (!opened) return;
+    const { openChestScene } = await import('./chest-scene.js?v=20261223-4'); if (!opened) return;
     const out = await openChestScene({ chest, avatar: me.snapshot().profile?.avatar ?? {}, open: deposit.openChest, seen: deposit.seenChest, translate, doc });
     if (out.opened) { void me.refresh(); await deposit.refresh(); } if (opened) { draw(); host.querySelector('.hb-chests [data-hub-chest], .hb-tab.is-on')?.focus({ preventScroll: true }); }
   }
   // the sheet of an object (ui/item-sheet.js): `id`, or «pass|track|level» for a reward of the track with everything it holds
   async function openSheet(value, play = false) {
-    const [{ openItemSheet }, { itemFacts }] = await Promise.all([import('./item-sheet.js?v=20261223-3'), import('./item-facts.js?v=20261223-3')]); if (!opened) return;
+    const [{ openItemSheet }, { itemFacts }] = await Promise.all([import('./item-sheet.js?v=20261223-4'), import('./item-facts.js?v=20261223-4')]); if (!opened) return;
     const answer = await openItemSheet({ ...itemFacts(value, me.snapshot()), play, translate, doc });
     if (answer === 'pass') { tab = 'pass'; draw(); } else if (answer === 'profilo') { tab = 'profilo'; draw(); } else if (answer?.startsWith('claim:')) { const [track, level] = answer.slice(6).split('|'); void me.claim({ track, level: Number(level) }).then(out => { if (out.ok) void deposit?.refresh?.().then(draw); }); }
     else if (answer?.startsWith('wear:')) { const [slot, id] = answer.slice(5).split('|'); void me.save({ equipped: { ...me.snapshot().profile.equipped, [slot]: id } }, 'Stile aggiornato.').then(out => { if (out.ok) { view.tryOn = null; draw(); } }); }
@@ -115,7 +117,7 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
   // the portrait of the profile, in the editor of the game: another avatar, kept with the account, that never touches the one of a career
   async function editAvatar() {
     const mine = me.snapshot().profile; if (!mine) return;
-    const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261223-3');
+    const { openAvatarEditorDialog } = await import('./avatar-editor-dialog.js?v=20261223-4');
     const answer = await openAvatarEditorDialog({ avatar: mine.avatar, title: 'Avatar del profilo', photo: false, doc });
     if (answer?.avatar) await me.save({ avatar: answer.avatar }, 'Avatar del profilo aggiornato. Quelli delle carriere non cambiano.');
     else if (answer?.shop === 'pass') { tab = 'pass'; draw(); } else if (answer?.shop) { close(); openShop(answer.shop); }

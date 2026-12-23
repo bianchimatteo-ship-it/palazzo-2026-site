@@ -1338,15 +1338,15 @@ details.accord-panel.pm-fold { padding: 0; }
 .local-tabs .sx-tab:hover { background: color-mix(in srgb, var(--sc) 20%, transparent); color: var(--ink); }
 .local-tabs .sx-tab.active { background: var(--sc); border-color: var(--sc); color: #0d1411; box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc) 38%, transparent); }
 .local-tabs .sx-tab.active .glyph { color: #0d1411; }
-.local-tabs .sx-tab[data-sec="panoramica"], .local-section[data-sec="panoramica"] { --sc: #8EC3D6; }
-.local-tabs .sx-tab[data-sec="bilancio"], .local-section[data-sec="bilancio"] { --sc: #d1a24a; }
-.local-tabs .sx-tab[data-sec="opere"], .local-section[data-sec="opere"] { --sc: #d9824a; }
-.local-tabs .sx-tab[data-sec="territorio"], .local-section[data-sec="territorio"] { --sc: #5fae7e; }
-.local-tabs .sx-tab[data-sec="atti"], .local-section[data-sec="atti"] { --sc: #8EC3D6; }
-.local-tabs .sx-tab[data-sec="cronologia"], .local-section[data-sec="cronologia"] { --sc: #8fb0bb; }
-.local-tabs .sx-tab[data-sec="azioni"], .local-section[data-sec="azioni"] { --sc: #6fd0a0; }
-.local-tabs .sx-tab[data-sec="proteste"], .local-section[data-sec="proteste"] { --sc: #e0675a; }
-.local-tabs .sx-tab[data-sec="obiettivi"], .local-section[data-sec="obiettivi"] { --sc: #f0cf85; }
+.local-section[data-sec="panoramica"] { --sc: #8EC3D6; }
+.local-section[data-sec="bilancio"] { --sc: #d1a24a; }
+.local-section[data-sec="opere"] { --sc: #d9824a; }
+.local-section[data-sec="territorio"] { --sc: #5fae7e; }
+.local-section[data-sec="atti"] { --sc: #8EC3D6; }
+.local-section[data-sec="cronologia"] { --sc: #8fb0bb; }
+.local-section[data-sec="azioni"] { --sc: #6fd0a0; }
+.local-section[data-sec="proteste"] { --sc: #e0675a; }
+.local-section[data-sec="obiettivi"] { --sc: #f0cf85; }
 .local-section { --sc: #8EC3D6; }
 .local-section .local-h { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; padding: 6px 0 6px 11px; border-left: 4px solid var(--sc); font: 750 15px var(--font-head, Manrope, sans-serif); }
 .local-section .hq-facts > div { padding-left: 10px; border-left: 3px solid color-mix(in srgb, var(--sc) 55%, transparent); border-radius: 2px; }
@@ -1725,7 +1725,6 @@ details.accord-panel.pm-fold { padding: 0; }
 .news-popup-optout input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin-top: 1px; accent-color: var(--accent); cursor: pointer; }
 .news-popup-optout input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .news-popup-optout small { color: var(--ink-2); font-size: 12.5px; line-height: 1.4; padding-left: 32px; }
-.news-popup footer .news-popup-optout { flex: 1 1 100%; margin-bottom: 2px; }
 @media (max-width: 900px) { .news-popup { max-height: 64vh; } .news-popup-optout label { min-height: 44px; font-size: 13.5px; } .news-popup-optout small { font-size: 12px; } }
 
 /* Hall of Fame: an archive of concluded careers */
@@ -2195,28 +2194,23 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .pp-reqs small { color: var(--ink-3); }
 #fonda-partito, #aderisci-partito { scroll-margin-top: 96px; }
 /* ---- the weekly news popup (24/11/2026): a lead story, compact rows, source and category told apart, the actions together, inside the safe area ---- */
-.news-popup { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--line-strong); border-top: 3px solid var(--gold); border-radius: var(--radius-lg, 14px); background: var(--panel); box-shadow: 0 18px 40px rgba(0,0,0,.45); overflow: auto; overscroll-behavior: contain; }
-.news-popup h2 { font: 800 17px/1.25 var(--font-head); color: var(--ink-hi); }
-.news-popup-list { gap: 10px; }
-.news-popup-list li { gap: 6px; padding: 10px 12px; border-left-width: 3px; border-radius: 10px; background: var(--panel-2); }
-.news-popup-list li.np-lead { padding: 12px 14px; border-left-color: var(--gold); }
-.news-popup-list li.np-lead .np-headline { font: 750 16px/1.3 var(--font-display, Georgia, serif); color: var(--ink-hi); }
-.news-popup-list li.np-item .np-headline { font-weight: 650; font-size: 14px; line-height: 1.35; color: var(--ink); }
-.news-popup-list li.is-breaking { border-left-color: var(--critical, #c0503c); }
-.np-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.np-source { font-size: 11.5px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; color: var(--gold-soft); }
-.np-category { font-size: 11.5px; padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-2); }
-.np-read { justify-self: start; min-height: 36px; padding: 4px 0; color: var(--gold-soft); font-weight: 700; }
-.news-popup footer { display: grid; gap: 8px; justify-content: stretch; }
-.np-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.np-actions .primary-button, .np-actions .secondary-button { min-height: 44px; margin: 0; justify-content: center; }
-.news-popup .news-popup-optout { padding: 8px 0 0; }
-@media (max-width: 900px) {
-  .news-popup { max-height: calc(100dvh - 72px - env(safe-area-inset-bottom) - env(safe-area-inset-top) - 24px); }
-  .np-actions { display: grid; grid-template-columns: 1fr 1fr; }
-}
-@media (min-width: 901px) { .news-popup { max-height: min(84vh, 640px); width: min(420px, calc(100vw - 32px)); } }
-.news-popup footer { position: sticky; bottom: -14px; padding-bottom: 4px; background: var(--panel); box-shadow: 0 -10px 12px -10px rgba(0,0,0,.6); }
+/* The notice of the week: small, never over the controls; every line is a story to open */
+.news-popup { display: grid; gap: 8px; width: min(360px, calc(100vw - 32px)); max-height: min(60vh, 420px); padding: 10px 12px; border: 1px solid var(--line-strong); border-left: 3px solid var(--gold); border-radius: 12px; background: var(--panel); box-shadow: 0 14px 34px rgba(0,0,0,.45); overflow: auto; overscroll-behavior: contain; }
+.news-popup header { align-items: center; } .news-popup h2 { margin: 0; color: var(--gold-soft); font: 700 13.5px/1.3 var(--font-head); }
+.news-popup-list { gap: 2px; } .news-popup-list li { display: block; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; } .news-popup-list li:first-child { border-top: 0; }
+.np-read { display: grid; gap: 4px; width: 100%; min-height: 44px; padding: 7px 4px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; } .np-read:hover .np-headline { color: var(--gold-soft); }
+.np-headline { color: var(--ink); font: 650 14px/1.35 var(--font-head); } .np-lead .np-headline { color: var(--ink-hi); font: 700 15.5px/1.3 var(--font-display, Georgia, serif); }
+.np-tags { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; } .np-source { color: var(--ink-3); font-size: 12px; } .np-category { color: var(--gold-soft); font-size: 12px; font-weight: 650; }
+.is-breaking .np-headline { color: #ffb4a4; }
+.news-popup footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding-top: 4px; border-top: 1px solid var(--line); }
+.np-all { min-height: 40px; } .news-popup .news-popup-optout { display: block; flex: 0 1 auto; margin: 0; padding: 0; border: 0; } .news-popup .news-popup-optout[open] { flex: 1 1 100%; }
+.news-popup-optout summary { display: inline-flex; align-items: center; min-height: 40px; color: var(--ink-3); font-size: 12.5px; cursor: pointer; }
+@media (max-width: 900px) { .news-popup { width: auto; max-height: 50vh; } .news-popup-list li.np-item { display: none; } }
+/* Front page: the lead with its side column; on a phone the pictures of the other stories are small and beside the text */
+.paper-side { display: grid; gap: 22px; align-content: start; min-width: 0; }
+.news-weight { padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 999px; color: var(--gold-soft); font-size: 11.5px; font-weight: 700; }
+@media (max-width: 640px) { .paper-grid .news-card { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; } .paper-grid .news-art { aspect-ratio: 1; } .paper-grid .news-art svg { width: 100%; height: 100%; object-fit: cover; } .paper-grid .news-card .news-headline { font-size: 16px; } .paper-grid .news-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
+.campaign-setup-fold > summary.campaign-section-head { flex-direction: row; align-items: center; }
 /* ---- Referendum page (24/11/2026): the two procedures told apart by two warm tones of the palette (abrogative: terracotta; constitutional: sage green), a connected phase stepper,
    clearer headers. Rules and engine unchanged. ---- */
 .ref-page { --ref-abr: var(--terracotta-light, #E3A58C); --ref-cost: var(--sage-deep-light, #6F8F78); }
@@ -2639,19 +2633,6 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 @media (max-width: 560px) { .camp-nav { margin-inline: -4px; } .camp-overview .rg-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* ===== Finanze: tre borse separate (fondi personali, tesoreria del partito, bilancio dell'ente) ===== */
-.fin-pots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin: 0 0 14px; }
-.fin-pot { display: grid; gap: 8px; align-content: start; padding: 14px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-top: 3px solid var(--gold-soft, #e0b84f); border-radius: 8px; background: var(--panel, #12251c); min-width: 0; }
-.fin-pot.is-party { border-top-color: #B8A98F; } .fin-pot.is-body { border-top-color: #8EC3D6; }
-.fin-pot header { display: flex; gap: 10px; align-items: center; }
-.fin-pot-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,.07); flex: none; }
-.fin-pot header small { display: block; color: var(--label, #9fb5a9); font: 750 10.5px/1.2 Manrope, system-ui, sans-serif; letter-spacing: .06em; }
-.fin-pot h3 { margin: 2px 0 0; font: 700 15px/1.2 Manrope, system-ui, sans-serif; overflow-wrap: anywhere; }
-.fin-pot-amount { font: 800 26px/1.1 var(--font-head, Manrope, system-ui, sans-serif); letter-spacing: -.02em; }
-.fin-pot-amount small { font: 600 12px/1 Manrope, system-ui, sans-serif; color: var(--muted, #8aa095); margin-left: 4px; }
-.fin-pot-rings { display: flex; gap: 14px; flex-wrap: wrap; min-height: 0; }
-.fin-pot-rings:empty { display: none; }
-.fin-pot-rings .rg { min-width: 64px; }
-.fin-pot p { margin: 0; color: var(--muted, #8aa095); font-size: 12.5px; line-height: 1.45; }
 
 /* ===== Leggi: «Scrivi una proposta» in passi, con titoli evidenziati sempre allo stesso modo ===== */
 .pf-step { display: grid; gap: 10px; padding: 12px 14px 14px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-left: 3px solid var(--gold-soft, #e0b84f); border-radius: 8px; background: var(--panel, #12251c); min-width: 0; }
@@ -2835,14 +2816,6 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .eh-roster-quality[data-roster-quality="alta"] strong { color: #6fd19b; } .eh-roster-quality[data-roster-quality="bassa"] strong { color: #e3a15a; }
 
 /* Finanze: the green box holds the personal wealth (cash, solidity, autonomy, cash trend, income vs expense); the pots below keep the party treasury and the bodies apart */
-.finance-gauges { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px 22px; align-items: center; }
-.finance-rings { display: flex; gap: 14px; flex-wrap: wrap; }
-.finance-trend { display: grid; gap: 6px; min-width: 0; } .finance-trend small { color: var(--gold-soft, #e7c765); letter-spacing: .06em; font-weight: 700; font-size: 11px; text-transform: uppercase; }
-.finance-trend svg { width: 100%; max-height: 46px; }
-.finance-flowbar { display: flex; height: 8px; border-radius: 6px; overflow: hidden; background: rgba(0,0,0,.25); } .finance-flowbar .is-in { background: #4cae7a; } .finance-flowbar .is-out { background: #d9625b; }
-.finance-kpis .fin-arrow { font-size: .8em; margin-right: 2px; }
-.fin-pots-lead { grid-column: 1 / -1; margin: 0 0 4px; font-size: 13px; color: var(--ink-2, #D6D0C1); } .fin-pots-lead strong { color: var(--gold-soft, #e7c765); }
-@media (max-width: 640px) { .finance-gauges { grid-template-columns: 1fr; } }
 
 /* Rivoluzione: il movimento (found / stages / meters / actions / decisions) */
 .mv-manifestos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 10px 0; }
@@ -2925,15 +2898,13 @@ html:is([data-ui-motion="off"], [data-ui-motion="reduced"]) .working-notice i { 
 .sx-tabs.has-more-left.has-more-right, .gov-nav.has-more-left.has-more-right, .section-tabs.has-more-left.has-more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 34px, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(to right, transparent, #000 34px, #000 calc(100% - 34px), transparent); }
 
 /* The index of a long page («In questa pagina») and its «Torna su»: gold on anthracite like the other tab strips, one row that scrolls sideways on a phone. */
-.page-outline { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 8px 10px; border: 1px solid var(--line, rgba(196,166,106,.28)); border-radius: 12px; background: rgba(255,255,255,.03); }
-.page-outline .po-label { flex: none; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #b9b4a6); }
-.page-outline .po-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px 0; min-width: 0; }
-.page-outline .po-chips::-webkit-scrollbar { display: none; }
-.page-outline .po-chip { flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(196,166,106,.45); background: transparent; color: inherit; font: inherit; font-size: .85rem; white-space: nowrap; cursor: pointer; }
-.page-outline .po-chip:hover, .page-outline .po-chip:focus-visible { background: rgba(196,166,106,.16); outline: 2px solid #C4A66A; outline-offset: 1px; }
+.page-outline { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.po-menu > summary { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 4px 14px; cursor: pointer; list-style: none; } .po-menu > summary::-webkit-details-marker { display: none; } .po-menu > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; border-radius: 12px; }
+.po-menu .po-label { font: 650 14px/1.3 "DM Sans", sans-serif; color: var(--ink); } .po-menu b { min-width: 24px; padding: 2px 7px; border-radius: 999px; background: rgba(196,166,106,.16); color: var(--gold-soft); font: 700 12.5px/1.5 "DM Sans", sans-serif; text-align: center; } .po-menu .fold-chevron { margin-left: auto; } .po-menu[open] .fold-chevron { transform: rotate(-135deg); margin-top: 3px; }
+.po-chips { display: grid; border-top: 1px solid var(--line); } .po-chip { min-height: 44px; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font: 500 14px/1.3 "DM Sans", sans-serif; text-align: left; cursor: pointer; } .po-chip:last-child { border-bottom: 0; } .po-chip:hover, .po-chip:focus-visible { background: rgba(196,166,106,.12); outline: 2px solid var(--gold); outline-offset: -3px; }
+@media (min-width: 600px) { .po-chips { grid-template-columns: 1fr 1fr; } }
 .po-target { scroll-margin-top: 72px; outline: none; }
 .page-outline-top { margin: 18px 0 0; text-align: center; }
-@media (max-width: 480px) { .page-outline { flex-direction: column; align-items: stretch; gap: 6px; } }
 @media (min-width: 1101px) { .page-outline, .page-outline-top { display: none; } }
 /* Nazionali (Fase 2.6): marchi dei partiti, voti e seggi, sistema elettorale, confronto tra elezioni, modalità della mappa, controlli compatti su telefono */
 .nv-mark { display:inline-flex; flex:none; margin-right:5px; vertical-align:middle; }
@@ -3055,3 +3026,91 @@ html:is([data-ui-motion="off"], [data-ui-motion="reduced"]) .working-notice i { 
 @media (max-width: 620px) { .news-page .news-filter { display: grid; grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; overflow: visible; } .news-page .news-filter button { justify-content: center; padding: 4px; border: 0; font-size: 13px; line-height: 1.2; text-align: center; } }
 /* the smallest phones: what a budget line costs goes under its name instead of squeezing it */
 @media (max-width: 400px) { .page-wrap .budget-line > header { display: flex; flex-wrap: wrap; gap: 6px 10px; } .page-wrap .budget-line > header > div { flex: 1 1 60%; } .page-wrap .budget-line > header > b { flex: 1 1 100%; text-align: left; } }
+
+/* ---------- Finanze: three pots side by side (each its own colour, everywhere on the page), the account of the week beside the cash, six measures ---------- */
+.finance-page { --mio: #C4A66A; --partito: var(--party-accent, #b8a98f); --ente: #8EC3D6; --in: #7fd0a5; --out: #e58d7d; }
+.finance-page .finance-hero { display: grid; gap: 0; padding: 0; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--panel); }
+.finance-page[data-fin-view="mio"] > [data-fin-part="partito"], .finance-page[data-fin-view="partito"] [data-fin-part="mio"] { display: none; }
+.fin-pots { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--night, #0b1512); }
+.fin-pot { --pot: var(--mio); position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 1px 12px; align-content: center; min-width: 0; padding: 16px 18px; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink-2); font: inherit; text-align: left; }
+.fin-pot:last-child { border-right: 0; } .fin-pot.is-partito { --pot: var(--partito); } .fin-pot.is-ente { --pot: var(--ente); }
+button.fin-pot { cursor: pointer; } button.fin-pot:hover { background: rgba(255,255,255,.03); } button.fin-pot:focus-visible { outline: 2px solid var(--pot); outline-offset: -3px; }
+.fin-pot.active { background: var(--panel); } .fin-pot.active::after { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--pot); }
+.fin-pot-ico { grid-row: 1 / 4; align-self: center; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--pot) 55%, transparent); background: color-mix(in srgb, var(--pot) 14%, transparent); color: var(--pot); }
+.fin-pot small { font-size: 13px; color: var(--ink-2); } .fin-pot strong { font: 800 23px/1.15 Manrope, sans-serif; letter-spacing: -.02em; color: var(--ink-hi); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .fin-pot strong i { font: 600 12px/1 "DM Sans", sans-serif; color: var(--muted); letter-spacing: 0; }
+.fin-pot em { font-style: normal; font-size: 12.5px; line-height: 1.35; color: var(--muted); } .fin-pot.is-still strong { color: var(--muted); }
+.fin-now { display: grid; grid-template-columns: minmax(270px, 5fr) minmax(0, 7fr); gap: 0; border-top: 1px solid var(--line); }
+.fin-now-account { padding: 20px 22px; border-right: 1px solid var(--line); } .fin-now-account header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; } .fin-now-account h2 { margin: 6px 0 12px; font: 800 28px/1.1 Manrope, sans-serif; letter-spacing: -.04em; color: var(--ink-hi); }
+.fin-now-chart { padding: 20px 22px; min-width: 0; } .fin-now-chart h3 { margin: 0 0 8px; font: 700 15px/1.3 Manrope, sans-serif; color: var(--ink-hi); }
+.fin-account { margin: 0; } .fin-account > div { display: flex; justify-content: space-between; gap: 14px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); } .fin-account dt { color: var(--ink); font-size: 14px; } .fin-account dt small { display: block; color: var(--muted); font-size: 12px; } .fin-account dd { margin: 0; white-space: nowrap; font: 700 15px/1.2 Manrope, sans-serif; font-variant-numeric: tabular-nums; color: var(--muted); }
+.fin-account .is-in dd { color: var(--in); } .fin-account .is-out dd { color: var(--out); } .fin-account > .is-total { border-bottom: 0; border-top: 2px solid var(--mio); margin-top: -1px; } .fin-account .is-total dt { font-weight: 700; } .fin-account .is-total dd { font-size: 19px; }
+.finance-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1px solid var(--line); background: rgba(0,0,0,.16); }
+.finance-kpis > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 7px; align-content: start; padding: 13px 14px; border-right: 1px solid var(--line); min-width: 0; } .finance-kpis > div:last-child { border-right: 0; }
+.finance-kpis .glyph { color: var(--muted); } .finance-kpis small { color: var(--ink-2); font-size: 12.5px; } .finance-kpis strong { grid-column: 1 / -1; color: var(--ink-hi); font: 750 18px/1.15 Manrope, sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .finance-kpis span { grid-column: 1 / -1; color: var(--muted); font-size: 12px; line-height: 1.35; } .finance-kpis .is-warn strong { color: #e0c68f; } .finance-kpis .is-bad strong { color: var(--out); }
+.finance-page .fin-advice { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+@media (min-width: 1000px) { .finance-page .society-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1180px) { .finance-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .finance-kpis > div:nth-child(3) { border-right: 0; } .finance-kpis > div:nth-child(n+4) { border-top: 1px solid var(--line); } }
+@media (max-width: 760px) { .fin-pots { grid-auto-flow: row; grid-template-columns: 1fr; } .fin-pot { grid-template-columns: 38px minmax(0, 1fr) auto; padding: 12px 14px; border-right: 0; border-bottom: 1px solid var(--line); } .fin-pot.active::after { inset: 0 auto 0 0; width: 3px; height: auto; } .fin-pot > small { grid-column: 2; } .fin-pot > strong { grid-column: 3; grid-row: 1 / 3; align-self: center; font-size: 19px; } .fin-pot.is-still > strong { display: none; } .fin-pot > em { grid-column: 2; } .fin-pot-ico { grid-row: 1 / 3; } .fin-now { grid-template-columns: 1fr; } .fin-now-account { border-right: 0; border-bottom: 1px solid var(--line); padding: 16px 14px; } .fin-now-chart { padding: 16px 14px; } .finance-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .finance-kpis > div:nth-child(3) { border-right: 1px solid var(--line); } .finance-kpis > div:nth-child(even) { border-right: 0; } .finance-kpis > div:nth-child(n+3) { border-top: 1px solid var(--line); } }
+.finance-page .segmented { display: grid; } .finance-page .segmented button.active small { color: inherit; opacity: .8; }
+/* ---------- Elezioni: the calendar on the left (its action on the same line), the climate and the preparation on the right, the rules folded under them ---------- */
+@media (min-width: 1000px) { .eh-overview .eh-cal-item { grid-template-columns: auto minmax(0, 1fr); } .eh-overview > .eh-side { display: grid; gap: 16px; align-content: start; } }
+.eh-side { display: grid; gap: 14px; align-content: start; min-width: 0; } .eh-how { margin-top: 10px; border-top: 1px solid var(--line); } .eh-how > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--gold-soft); } .eh-how .sx-note { margin: 0; }
+.eh-rules-fold { margin-top: 16px; } .eh-rules-fold .fold-body > * { columns: 2 340px; column-gap: 32px; } .eh-rules-fold .fold-body li { break-inside: avoid; }
+.terr-head.is-single { margin-top: 0; }
+/* the sections of an institution: one colour for all the tabs (the icon tells them apart), gold for the open one */
+.local-tabs .sx-tab { --sc: #C4A66A; border-color: var(--line); background: transparent; } .local-tabs .sx-tab.active { background: #C4A66A; border-color: #C4A66A; }
+@media (max-width: 640px) { .life-strip .life-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .life-strip .life-kpi { padding: 10px; } .life-strip .life-kpi-ico { display: none; } }
+/* the road of a career in three stops, on a line */
+.cp-rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; } .cp-steps.cp-rail li, .cp-track[data-track] .cp-steps.cp-rail li { position: relative; display: grid; justify-items: center; align-content: start; gap: 5px; padding: 0 5px; border: 0; background: none; text-align: center; font-size: 12.5px; }
+.cp-rail li:not(:first-child)::before { content: ""; position: absolute; top: 12px; right: calc(50% + 15px); width: calc(100% - 30px); height: 2px; background: var(--line-strong); } .cp-rail li.is-current::before, .cp-rail li.is-done::before { background: var(--t, var(--accent)); }
+.cp-steps.cp-rail li i { width: 26px; height: 26px; border: 2px solid var(--line-strong); background: var(--panel-2); } .cp-steps.cp-rail li.is-current i { border-color: transparent; box-shadow: 0 0 0 3px color-mix(in srgb, var(--t, var(--accent)) 30%, transparent); background: var(--t, var(--accent)); } .cp-steps.cp-rail li.is-done i { border-color: transparent; background: var(--good-line); } .cp-rail li.is-current span { font-weight: 700; } .cp-rail li small { display: block; margin: 0; }
+.cp-road > summary { display: flex; align-items: center; min-height: 40px; cursor: pointer; color: var(--gold-soft); font-size: 13px; font-weight: 600; } .cp-road[open] { padding-bottom: 6px; }
+.cp-tracks > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.party-page .cp-odds { margin: 14px 0 12px; } .cp-lift { margin: 0 0 12px; } .cp-lift h4 { margin: 0 0 6px; font: 700 13.5px/1.3 Manrope, sans-serif; color: var(--ink); }
+/* Governo: who governs and the seats on top, then the sections */
+.gov-head { margin-bottom: 14px; } .gov-head .government-majority-strip { gap: 12px; border: 0; margin-top: 12px; } .gov-head .government-majority-strip > span, .gov-head .government-majority-strip > span + span { padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.gm-bar { position: relative; display: flex; height: 10px; margin: 4px 0; border-radius: 5px; background: rgba(255,255,255,.09); } .gm-bar i { background: #4C8F6B; } .gm-bar i:first-child { border-radius: 5px 0 0 5px; } .gm-bar i.is-support { background: #8fbfa3; } .gm-bar s { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #C4A66A; }
+.gov-post { margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); } .gov-post > summary { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 8px 14px; cursor: pointer; list-style: none; } .gov-post > summary::-webkit-details-marker { display: none; } .gov-post > summary small { margin-left: auto; color: var(--ink-2); font-size: 13px; } .gov-post .government-post-form { margin: 0; border: 0; background: none; border-top: 1px solid var(--line); border-radius: 0; } .gov-post[open] .fold-chevron { transform: rotate(-135deg); margin-top: 3px; }
+@media (min-width: 1000px) { .dossier-desk .project-list { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } .dossier-desk .program-report { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
+
+/* The road of a vote (campaign setup): four stops in the order of the calendar */
+.camp-road { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0 0 14px; padding: 14px 8px 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel); list-style: none; }
+.camp-road li { position: relative; display: grid; justify-items: center; gap: 2px; padding: 0 8px; text-align: center; }
+.camp-road li + li::before { content: ""; position: absolute; top: 7px; right: calc(50% + 12px); left: calc(-50% + 12px); height: 2px; background: var(--line-strong); }
+.camp-road i { width: 16px; height: 16px; margin-bottom: 5px; border: 2px solid var(--line-strong); border-radius: 50%; background: var(--panel); }
+.camp-road .is-done i { border-color: #5fae7e; background: #5fae7e; } .camp-road li.is-done + li::before { background: #5fae7e; }
+.camp-road .is-now i { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent); }
+.camp-road b { color: var(--ink); font-size: 14px; } .camp-road span { color: var(--ink-2); font-size: 12.5px; } .camp-road small { color: var(--ink-3); font-size: 12px; line-height: 1.35; }
+@media (max-width: 760px) {
+  .camp-road { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; }
+  .camp-road li { grid-template-columns: 16px minmax(0, 1fr); justify-items: start; column-gap: 12px; padding: 0 0 12px; text-align: left; }
+  .camp-road li:last-child { padding-bottom: 0; }
+  .camp-road li > * { grid-column: 2; } .camp-road li > i { grid-column: 1; grid-row: 1 / span 3; margin: 2px 0 0; }
+  .camp-road li + li::before { top: auto; right: auto; bottom: calc(100% - 2px); left: 7px; width: 2px; height: calc(100% - 22px); }
+}
+/* Strategies: the names side by side, the whole sheet only for the one that is chosen */
+.campaign-setup .campaign-strategies { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.campaign-setup .campaign-strategy:has(input:checked) { grid-column: span 2; }
+.campaign-setup .campaign-strategy:not(:has(input:checked)) :is(.cs-where, .pros, .cons) { display: none; }
+@media (max-width: 1100px) { .campaign-setup .campaign-strategies { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .campaign-setup .campaign-strategies { grid-template-columns: minmax(0, 1fr); } .campaign-setup .campaign-strategy:has(input:checked) { grid-column: auto; } .campaign-setup .campaign-strategy:not(:has(input:checked)) .cs-meters { display: none; } .campaign-setup .campaign-strategy { padding: 10px 12px; } .campaign-setup .campaign-strategy small { margin: 1px 0 0; } }
+.campaign-cta .cta-capital { margin: 10px 0 0; color: var(--ink-3); font-size: 13px; line-height: 1.45; }
+@media (max-width: 760px) { .campaign-setup-fold > summary { justify-content: flex-start; text-align: left; } .campaign-setup-fold > summary > div { flex: 1; } .campaign-setup-fold > summary time { display: none; } }
+/* Candidacy: what counts, then every vote with its verdict */
+.eh-candidacy-kpis { margin-bottom: 12px; }
+.eh-standing { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.eh-standing li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--line-strong); border-radius: 10px; background: var(--panel-2); }
+.eh-standing li.is-good { border-left-color: var(--good-line); } .eh-standing li.is-warn { border-left-color: var(--gold-line); } .eh-standing li.is-bad { border-left-color: var(--bad-line); }
+.eh-standing strong { display: block; color: var(--ink); font-size: 14.5px; } .eh-standing small { display: block; margin-top: 2px; color: var(--ink-3); font-size: 12.5px; line-height: 1.45; } .eh-standing .eh-roles { color: var(--good-ink); } .eh-standing .eh-why { color: #dbaf9f; }
+@media (max-width: 560px) { .eh-standing li { grid-template-columns: auto minmax(0, 1fr); } .eh-standing li > :last-child { grid-column: 2; justify-self: start; } }
+/* The Quirinale: one rhythm between the blocks, the rules in two columns */
+.qr-page { display: grid; gap: 14px; } .qr-page > * { margin: 0; } .qr-page .sx-card { margin: 0; }
+.qr-page .eh-rules { gap: 10px 28px; } .qr-page .eh-rules li { font-size: 14px; line-height: 1.5; } @media (min-width: 900px) { .qr-page .eh-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hq-facts + .bill-speak { margin-top: 12px; }
+@media (min-width: 761px) { .sx-hero .sx-kpi.has-ring { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 6px; } }
+.np-sim { margin-left: 6px; color: var(--ink-3); font-size: 11px; font-weight: 650; letter-spacing: .05em; }
+/* The ring with its legend: in a narrow column the legend goes below instead of pushing out */
+.finance-page .kit-donut { min-width: 0; } .finance-page .kit-donut > .kit-legend { flex: 1 1 200px; min-width: 0; max-width: 100%; } .finance-page .kit-legend li { min-width: 0; } .finance-page .kit-legend li b { white-space: nowrap; }
+.news-popup header, .news-popup footer { position: static; padding: 0; box-shadow: none; } .news-popup footer { padding-top: 2px; } .news-popup header .icon-button { width: 40px; border-color: transparent; background: none; }
+.news-popup .news-popup-optout small { display: block; padding: 0 4px 6px 37px; } .news-popup .news-popup-optout label { padding: 2px 4px; }
+@media (max-width: 900px) { .news-popup { gap: 2px; max-height: 66vh; padding: 4px 10px 4px 12px; } .news-popup .np-read { min-height: 44px; padding: 2px 0 6px; } }

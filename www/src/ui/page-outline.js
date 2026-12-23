@@ -28,7 +28,8 @@ export function addPageOutline(root, { minScreens = 1.6 } = {}) {
   sections.forEach((item, index) => { if (!item.el.id) item.el.id = `po-${page}-${index}`; item.el.setAttribute('tabindex', '-1'); item.el.classList.add('po-target'); });
   const nav = document.createElement('nav');
   nav.className = 'page-outline'; nav.dataset.pageOutline = ''; nav.setAttribute('aria-label', 'In questa pagina');
-  nav.innerHTML = `<span class="po-label">In questa pagina</span><div class="po-chips">${sections.map(item => `<button type="button" class="po-chip" data-outline-target="${item.el.id}" title="${clean(item.text).replace(/"/g, '&quot;')}">${shorten(item.text).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</button>`).join('')}</div>`;
+  // one line, closed: the names of the sections open under it (a strip to scroll sideways under the tabs of the page was a third row of tabs)
+  nav.innerHTML = `<details class="po-menu"><summary><span class="po-label">In questa pagina</span><b>${sections.length}</b><span class="fold-chevron" aria-hidden="true"></span></summary><div class="po-chips">${sections.map(item => `<button type="button" class="po-chip" data-outline-target="${item.el.id}" title="${clean(item.text).replace(/"/g, '&quot;')}">${shorten(item.text).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</button>`).join('')}</div></details>`;
   // under the page's own tabs when they are the first thing of the page (a strip that is a direct child), otherwise first
   const strip = content.querySelector(':scope > .gov-nav, :scope > .section-tabs, :scope > .sx-tabs');
   if (strip) strip.after(nav); else content.prepend(nav);
@@ -39,7 +40,7 @@ export function addPageOutline(root, { minScreens = 1.6 } = {}) {
     wired = true;
     root.addEventListener('click', event => {
       const chip = event.target.closest?.('[data-outline-target]');
-      if (chip) { const target = root.querySelector(`#${CSS.escape(chip.dataset.outlineTarget)}`); if (target) { target.scrollIntoView({ block: 'start', behavior: 'auto' }); target.focus({ preventScroll: true }); } return; }
+      if (chip) { chip.closest('details')?.removeAttribute('open'); const target = root.querySelector(`#${CSS.escape(chip.dataset.outlineTarget)}`); if (target) { target.scrollIntoView({ block: 'start', behavior: 'auto' }); target.focus({ preventScroll: true }); } return; }
       if (event.target.closest?.('[data-outline-top]')) { globalThis.scrollTo?.({ top: 0, behavior: 'auto' }); root.querySelector('.page-wrap h1')?.focus?.({ preventScroll: true }); }
     });
   }

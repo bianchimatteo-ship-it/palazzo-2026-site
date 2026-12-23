@@ -2,15 +2,15 @@
 // elections, coalitions and national campaign, the seats projected on the real map of 2022, the last votes, the new
 // Chambers and the formation of the Government. The map, the seats and the results of 2022 are real data (Eligendo);
 // polls, coalitions, votes, seats and Governments of the game are simulation, and every block says which is which.
-import { districtRows } from '../core/legislature-engine.js?v=20261223-3';
-import { territoryResultsCard } from './territory-results-card.js?v=20261223-3';
-import { formatDate } from '../core/time.js?v=20261223-3';
-import { ALLIANCE_COLORS, NEUTRAL_COLOR, coalitionColor, forceColor } from './political-colors.js?v=20261223-3';
-import { emblem, glyph } from './visuals.js?v=20261223-3';
-import { arrow, badge, bar, card, esc, euro, kpi, kpiStrip, num, pct, table } from './sections-kit.js?v=20261223-3';
-import { lineChart } from './charts.js?v=20261223-3';
-import { toneEdge } from '../data/party-brand.js?v=20261223-3';
-import { ABSENT_COLOR, MAP_SCOPES, NO_DATA_COLOR, PRESENCE_NOTE, PROVINCE_INDICATOR_NOTE, italyMapInfo, italyMapSvg, italyMapTable, territoryTallies } from './italy-map.js?v=20261223-3';
+import { districtRows } from '../core/legislature-engine.js?v=20261223-4';
+import { territoryResultsCard } from './territory-results-card.js?v=20261223-4';
+import { formatDate } from '../core/time.js?v=20261223-4';
+import { ALLIANCE_COLORS, NEUTRAL_COLOR, coalitionColor, forceColor } from './political-colors.js?v=20261223-4';
+import { emblem, glyph } from './visuals.js?v=20261223-4';
+import { arrow, badge, bar, card, esc, euro, kpi, kpiStrip, num, pct, table } from './sections-kit.js?v=20261223-4';
+import { lineChart } from './charts.js?v=20261223-4';
+import { toneEdge } from '../data/party-brand.js?v=20261223-4';
+import { ABSENT_COLOR, MAP_SCOPES, NO_DATA_COLOR, PRESENCE_NOTE, PROVINCE_INDICATOR_NOTE, italyMapInfo, italyMapSvg, italyMapTable, territoryTallies } from './italy-map.js?v=20261223-4';
 
 export const NATIONAL_MAP_VIEWS = Object.freeze([['proiezione', 'Proiezione di oggi'], ['2022', 'Vincitori 2022 (reale)'], ['voto', 'Ultimo voto della partita']]);
 const NEUTRAL = NEUTRAL_COLOR;
@@ -80,7 +80,7 @@ function calendarCard(overview) {
     europee ? { date: europee.electionDate, label: 'Elezioni europee', note: 'data da fissare: simulata la seconda domenica di giugno, poi ogni cinque anni', done: false, key: true } : null
   ].filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
   const items = steps.map(item => `<li class="nv-step ${item.done ? 'is-done' : ''} ${item.key ? 'is-key' : ''}"><time>${esc(shortDay(item.date))}</time><span><strong>${esc(item.label)}</strong><small>${esc(item.note)}${!item.done && daysUntil(today, item.date) > 0 ? ` · tra ${num(Math.ceil(daysUntil(today, item.date) / 7), 0)} settimane` : ''}</small></span></li>`).join('');
-  return card({ fold: { id: 'nv-calendario', icon: 'calendar', start: 'open' }, kicker: 'CALENDARIO NAZIONALE', title: 'Le tappe del ciclo nazionale', body: `<ol class="nv-timeline">${items}</ol>${formation ? `<p class="sx-note">${glyph('dome', 14)} In corso: ${esc(overview.phases[formation.phase] ?? formation.phase)}.</p>` : ''}<p class="sx-note">Politiche ed europee seguono il calendario reale: la legislatura dura cinque anni dalla prima seduta e si vota poco prima della scadenza, salvo scioglimento anticipato. Comunali e regionali seguono il calendario reale di ogni comune e regione (ultimo voto da Eligendo, mandato di cinque anni): ogni anno si vota da qualche parte.</p>` });
+  return card({ fold: { id: 'nv-calendario', icon: 'calendar', start: 'closed' }, kicker: 'CALENDARIO NAZIONALE', title: 'Le tappe del ciclo nazionale', body: `<ol class="nv-timeline">${items}</ol>${formation ? `<p class="sx-note">${glyph('dome', 14)} In corso: ${esc(overview.phases[formation.phase] ?? formation.phase)}.</p>` : ''}<p class="sx-note">Politiche ed europee seguono il calendario reale: la legislatura dura cinque anni dalla prima seduta e si vota poco prima della scadenza, salvo scioglimento anticipato. Comunali e regionali seguono il calendario reale di ogni comune e regione (ultimo voto da Eligendo, mandato di cinque anni): ogni anno si vota da qualche parte.</p>` });
 }
 
 // ---------- coalitions and national campaign ----------

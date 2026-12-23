@@ -1,13 +1,13 @@
 // «Profilo»: who the player is for the others — the public name, the portrait, the title, what is worn, the numbers and the achievements shown — apart from the leader of any career. Drawn from GET /api/account/profile.
-import { ACHIEVEMENT_BY_ID, TIERS } from '../data/achievements.js?v=20261223-3';
-import { BIO_MAX, FREE_ITEMS, ITEM_BY_ID, NAME_MAX, NAME_MIN, PRIVACY, PROFILE_ITEMS, SHOWCASE_MAX, SLOTS } from '../data/cosmetics.js?v=20261223-3';
-import { medal } from './profile-art.js?v=20261223-3';
-import { badgeSvg, cardSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261223-3';
-import { WHERE } from './item-where.js?v=20261223-3';
-import { originOf } from './prize-view.js?v=20261223-3';
-import { reactionSvg } from './prize-art.js?v=20261223-3';
-import { REACTIONS } from '../data/reactions.js?v=20261223-3';
-import { dateText, esc, glyph, notice, number } from './hub-kit.js?v=20261223-3';
+import { ACHIEVEMENT_BY_ID, TIERS } from '../data/achievements.js?v=20261223-4';
+import { BIO_MAX, FREE_ITEMS, ITEM_BY_ID, NAME_MAX, NAME_MIN, PRIVACY, PROFILE_ITEMS, SHOWCASE_MAX, SLOTS } from '../data/cosmetics.js?v=20261223-4';
+import { medal } from './profile-art.js?v=20261223-4';
+import { badgeSvg, cardSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261223-4';
+import { WHERE } from './item-where.js?v=20261223-4';
+import { originOf } from './prize-view.js?v=20261223-4';
+import { reactionSvg } from './prize-art.js?v=20261223-4';
+import { REACTIONS } from '../data/reactions.js?v=20261223-4';
+import { dateText, esc, glyph, notice, number } from './hub-kit.js?v=20261223-4';
 
 export const titleOf = equipped => itemInfo(equipped?.titolo)?.name || 'Cittadinanza attiva';
 const stat = (label, value) => `<li><b>${esc(value)}</b><small>${esc(label)}</small></li>`;
@@ -37,7 +37,7 @@ export function renderProfile(snap, view) {
     <div class="hb-form-foot"><button type="submit" class="hb-button is-main"${busy ? ' disabled aria-busy="true"' : ''}>${busy ? 'Salvo…' : 'Salva profilo'}</button><button type="button" class="hb-button is-quiet" data-hub-edit>Annulla</button></div></form>` : '';
   const s = p.stats, stats = `<section class="hb-panel"><div class="hb-head"><h3>I tuoi numeri</h3><small>Tutte le carriere salvate online</small></div><ul class="hb-stats">${stat('Carriere', number(s.careers))}${stat('Settimane giocate', number(s.weeks))}${stat('Elezioni vinte', number(s.wins))}${stat('Proposte approvate', number(s.approved))}${stat('Partite Multiplayer', number(s.completed))}${stat('Vinte', number(s.won))}${stat('Rating', s.rating ?? '—')}${stat('Traguardi', `${number(p.unlocked)} su ${number(p.total)}`)}</ul></section>`;
   const inView = view.showcase ?? p.showcase, changed = view.showcase && view.showcase.join() !== p.showcase.join();
-  const showcase = `<section class="hb-panel"><div class="hb-head"><h3>Traguardi in vista</h3><small class="hb-count">${inView.length} di ${SHOWCASE_MAX}</small></div>${p.tiers.length ? `<div class="hb-pick" role="group" aria-label="Scegli i traguardi da mostrare">${p.tiers.map(item => { const def = ACHIEVEMENT_BY_ID[item.id], on = inView.includes(item.id); return def ? `<button type="button" class="hb-pick-item${on ? ' is-on' : ''}" aria-pressed="${on}" data-hub-show="${esc(item.id)}"${!on && inView.length >= SHOWCASE_MAX ? ' disabled' : ''}>${medal(def.category, item.tier, { size: 46 })}<span><b>${esc(def.name)}</b><small>${esc(TIERS[item.tier])}</small></span></button>` : ''; }).join('')}</div>${changed ? `<div class="hb-form-foot"><button type="button" class="hb-button is-small" data-hub-show-save${busy ? ' disabled' : ''}>Salva i traguardi scelti</button></div>` : ''}` : '<p>Quando raggiungi un traguardo puoi metterlo in vista qui.</p>'}</section>`;
+  const showcase = `<section class="hb-panel"><div class="hb-head"><h3>Traguardi in vista</h3><small class="hb-count">${inView.length} di ${SHOWCASE_MAX}</small></div>${p.tiers.length ? `<div class="hb-pick" role="group" aria-label="Scegli i traguardi da mostrare">${p.tiers.map(item => { const def = ACHIEVEMENT_BY_ID[item.id], on = inView.includes(item.id); return def ? `<button type="button" class="hb-pick-item${on ? ' is-on' : ''}" aria-pressed="${on}" data-hub-show="${esc(item.id)}"${!on && inView.length >= SHOWCASE_MAX ? ' disabled' : ''}>${medal(def.category, item.tier, { size: 46 })}<span><b>${esc(def.name)}</b><small>${esc(TIERS[item.tier])}</small></span></button>` : ''; }).join('')}</div>${changed ? `<div class="hb-form-foot"><button type="button" class="hb-button is-small" data-hub-show-save${busy ? ' disabled' : ''}>Salva i traguardi scelti</button></div>` : ''}` : `<p>Quando raggiungi un traguardo puoi metterlo in vista qui.</p><button type="button" class="hb-button is-quiet is-small" data-hub-tab="traguardi">Vedi i traguardi da raggiungere</button>`}</section>`;
   const slot = view.slot ?? 'cornice', all = PROFILE_ITEMS.filter(item => item.slot === slot), gained = p.items.filter(item => !ITEM_BY_ID[item.id]).map(item => itemInfo(item.id)).filter(item => item?.slot === slot);
   const where = WHERE[slot];
   const optional = ['distintivo', 'ingresso', 'vittoria'].includes(slot);
