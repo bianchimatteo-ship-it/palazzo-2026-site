@@ -1,14 +1,14 @@
 // THE OPENING of a chest: the closed case with what it holds, the lid, the light, the prizes one at a time and then together. Everything shown comes from the Worker's answer, which arrives and is saved BEFORE the lid moves: closing the
 // app half way, opening again or asking twice shows the same prizes, already in the account. Loaded when a chest is touched; no sound, no library. It is a scene, so it follows
 // «Animazioni delle scene di gioco» and the choice of the device: with less motion the pictures follow one another without movement.
-import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261223-5';
-import { chestSvg } from './prize-art.js?v=20261223-5';
-import { prizeArt, prizeCard, prizeKind, prizeName, prizeRarity, prizeText, promiseHtml } from './prize-view.js?v=20261223-5';
-import { esc, loadHubStyle } from './hub-kit.js?v=20261223-5';
-import { trapFocus } from './focus-trap.js?v=20261223-5';
+import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261223-6';
+import { chestSvg } from './prize-art.js?v=20261223-6';
+import { prizeArt, prizeCard, prizeKind, prizeName, prizeRarity, prizeText, promiseHtml } from './prize-view.js?v=20261223-6';
+import { esc, loadHubStyle } from './hub-kit.js?v=20261223-6';
+import { trapFocus } from './focus-trap.js?v=20261223-6';
 
 const LID_MS = 1500;
-const loadStyle = doc => (doc.querySelector('link[data-chest-css]') ? Promise.resolve() : new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../chest.css?v=20261223-5', import.meta.url).href; link.dataset.chestCss = '1'; link.onload = resolve; link.onerror = resolve; doc.head.append(link); }));
+const loadStyle = doc => (doc.querySelector('link[data-chest-css]') ? Promise.resolve() : new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../chest.css?v=20261223-6', import.meta.url).href; link.dataset.chestCss = '1'; link.onload = resolve; link.onerror = resolve; doc.head.append(link); }));
 const calm = doc => ['reduced', 'off'].includes(doc.documentElement.dataset.sceneMotion) || Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 // `chest`: a row of the deposit. `open(id)` → { ok, chest } | { ok: false, text }. `seen(id)`: said once, when the prizes have been shown. Resolves when it closes: { opened }.

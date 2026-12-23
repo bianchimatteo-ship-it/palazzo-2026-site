@@ -1039,4 +1039,10 @@ export const PHRASES = [
   ['{} al #%', '{} at #%'],
   ['Membro del Governo', 'Member of the Government'],
   ['Non è un’attività del tuo ruolo: serve {}.', 'This is not an activity of your role: it takes {}.'],
+  ['{}, un uomo del territorio, ricorda di aver perso contro di te', '{}, a figure of the local area, remembers losing to you'],
+  ['{}, un tipo aggressivo, ricorda di aver perso contro di te', '{}, an aggressive type, remembers losing to you'],
+  ['nuove adesioni +# punti % a settimana, in calo ({}: nessun effetto)', 'new members +# percentage points a week, fading ({}: no effect)'],
+  ['nuove adesioni +# punti % a settimana, in calo ({})', 'new members +# percentage points a week, fading ({})'],
+  ['nuove adesioni -# punti % a settimana, in calo ({})', 'new members -# percentage points a week, fading ({})'],
+  ['nuove adesioni −# punti % a settimana, in calo ({})', 'new members −# percentage points a week, fading ({})'],
 ];
