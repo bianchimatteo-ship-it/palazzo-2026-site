@@ -6,7 +6,7 @@ import { actorSvg } from './stage-art.js?v=20261223-8';
 import { avatarParts } from './avatar-svg.js?v=20261223-8';
 import { avatarSvg } from './avatar-svg.js?v=20261223-8';
 import { hasRoom, roomBackdrop } from './room-art.js?v=20261223-8';
-import { defaultAvatarFor, genderOf, normalizeAvatar } from '../core/avatar.js?v=20261223-8';
+import { characterAvatar, normalizeAvatar } from '../core/avatar.js?v=20261223-8';
 
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const TOPS = ['#2f6f5a', '#8a3b3b', '#2d4a7a', '#c9a24a', '#5a4a7a', '#e8e2d0', '#46433B', '#b5563a', '#4a7a8a', '#6e8f4a'];
@@ -34,8 +34,7 @@ function crowd(scene, n) {
 // A person of the scene (core/civic-scenes.js sceneCounterpart, store scenePlayer): the same figure as in the other scenes (stage-art.js actorSvg, built on the avatar), dressed for the role it
 // holds in THIS scene — a crown or a diadem for a sovereign, the full dress and the peaked cap for an officer or a junta — without touching the avatar the player saved.
 function dressed(member) {
-  const gender = genderOf(member);
-  const own = member.avatar ? normalizeAvatar(member.avatar) : { ...defaultAvatarFor(member.id), ...(gender ? { face: gender } : {}) };
+  const own = member.avatar ? normalizeAvatar(member.avatar) : characterAvatar(member);
   if (member.crown) return { ...own, headwear: own.face === 'femminile' ? 'diadema' : 'corona', outfit: own.face === 'femminile' ? 'abito-di-corte' : 'manto-sovrano' };
   if (member.uniform === 'militare') return { ...own, headwear: 'berretto-ufficiale', outfit: 'alta-uniforme' };
   return own;

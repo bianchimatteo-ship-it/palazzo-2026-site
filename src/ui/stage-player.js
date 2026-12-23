@@ -3,7 +3,7 @@
 // arrive, the ballot travels from the desk to the hand and into the urn. It is made with the Web Animations API on the SVG groups, so that every animation can be paused, resumed or finished at once
 // (skip) and the end of the passage is known. Complete motion plays everything; reduced or off motion (and the system preference) show the final pose at once. A beat already played (saved in the
 // scene: stageSeen) is never played again: a scene resumed shows the poses of the beat and nothing moves again.
-import { CAMERAS, GESTURES, cameraTransform, depthScale, gestureAngles } from './stage-art.js?v=20261223-8';
+import { CAMERAS, GESTURES, cameraTransform, depthScale, gestureAngles, handOf as handPoint } from './stage-art.js?v=20261223-8';
 
 const SPEED = 118;
 const WALK_EASE = 'cubic-bezier(.3,.05,.7,.95)';   // a step starts and ends softly; the actor and what he carries share it            // units of the stage per second when walking
@@ -26,6 +26,12 @@ const trackAmbient = anim => { if (state.rate !== 1) { try { anim.updatePlayback
 const el = (root, selector) => root.querySelector(selector);
 const animate = (target, keyframes, options) => { try { return target?.animate ? track(target.animate(keyframes, { fill: 'both', ...options })) : null; } catch { return null; } };
 const cam = name => cameraTransform(name);
+// The shot that goes along a walk: it closes in a little at every step, keeps some air above the head and never shows what is outside the picture; the last one is the shot the beat stays on (CAMERAS.follow).
+const followShot = (p, i, count) => {
+  if (i === count - 1) return CAMERAS.follow;
+  const s = 1.2 + i * 0.1, head = p.y - 300 * depthScale(p.y), halfW = 320 / s, halfH = 180 / s;
+  return { s, x: Math.min(640 - halfW, Math.max(halfW, p.x)), y: Math.min(360 - halfH, Math.max(halfH, Math.min(262, head + halfH - 14 / s))) };
+};
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const transformAt = (p, flip = 1) => `translate(${p.x}px,${p.y}px) scale(${depthScale(p.y)})`;
 
@@ -49,7 +55,7 @@ export function stageRate(rate) { freezeTimers(); state.rate = rate > 0 ? rate :
 function readPose(node) {
   return { x: Number(node.dataset.x), y: Number(node.dataset.y), s: Number(node.dataset.s), posture: node.dataset.posture, gesture: node.dataset.gesture || null, visible: node.dataset.visible === '1', facing: Number(node.dataset.facing) || 1, path: (() => { try { return JSON.parse(node.dataset.path || '[]'); } catch { return []; } })() };
 }
-const handOf = (pose, scale = 1) => ({ x: pose.x + 30 * pose.s * pose.facing * scale, y: pose.y - 140 * pose.s });
+const handOf = pose => { const [x, y] = handPoint(pose); return { x: Math.round(x), y: Math.round(y) }; };   // the hand of the pose, from its joints (stage-art.js)
 const BALLOT = { desk: { x: 330, y: 262 }, urn: { x: 160, y: 232 } };
 
 // The walk of one character: waypoints from where it was to where it is, with the swing of the limbs while it moves.
@@ -162,7 +168,7 @@ export function playStage(root, { motion = 'off', seen = false, autoplay = false
     const target = cam(data.camera);
     if (data.camera === 'follow') {
       const player = [...root.querySelectorAll('.st-actor')].find(a => a.dataset.actor === 'giocatore'), to = player ? readPose(player) : null;
-      if (to?.path?.length) { const pts = [to.path[0], ...to.path.slice(1), { x: to.x, y: to.y }]; const frames = pts.map((p, i) => { const c = { x: p.x, y: 262 - Math.max(0, 332 - p.y) * 0.4, s: 1.35 + i * 0.12 }; return { offset: i / (pts.length - 1), transform: `translate(${(320 - c.s * c.x).toFixed(1)}px,${(180 - c.s * c.y).toFixed(1)}px) scale(${c.s})` }; }); const total = pts.reduce((sum, p, i) => i ? sum + dist(p, pts[i - 1]) : 0, 0); animate(cameraGroup, frames, { duration: Math.max(900, total / SPEED * 1000), easing: 'ease-in-out' }); longest = Math.max(longest, Math.max(900, total / SPEED * 1000)); }
+      if (to?.path?.length) { const pts = [to.path[0], ...to.path.slice(1), { x: to.x, y: to.y }]; const frames = pts.map((p, i) => { const c = followShot(p, i, pts.length); return { offset: i / (pts.length - 1), transform: `translate(${(320 - c.s * c.x).toFixed(1)}px,${(180 - c.s * c.y).toFixed(1)}px) scale(${c.s})` }; }); const total = pts.reduce((sum, p, i) => i ? sum + dist(p, pts[i - 1]) : 0, 0); animate(cameraGroup, frames, { duration: Math.max(900, total / SPEED * 1000), easing: 'ease-in-out' }); longest = Math.max(longest, Math.max(900, total / SPEED * 1000)); }
     } else if (data.camera === 'panorama') {
       const f = fx => `translate(${(320 - 1.25 * fx).toFixed(1)}px,${(180 - 1.25 * 190).toFixed(1)}px) scale(1.25)`;
       animate(cameraGroup, [{ transform: f(130) }, { transform: f(510) }, { transform: target }], { duration: 4200, easing: 'ease-in-out', offset: undefined }); longest = Math.max(longest, 4200);

@@ -919,4 +919,5 @@ export const ZIP56 = [
   ['Spille, medaglie, orologi, cappelli e gioielli per completare lo stile del tuo politico.', 'Broches, médailles, montres, chapeaux et bijoux pour compléter le style de ton politicien.', 'Broches, medallas, relojes, sombreros y joyas para completar el estilo de tu político.', 'Значки, медали, часы, шляпы и украшения, чтобы дополнить стиль твоего политика.'],
   ['Cinque slot manuali in più sul dispositivo.', 'Cinq emplacements manuels de plus sur l’appareil.', 'Cinco ranuras manuales más en el dispositivo.', 'Ещё пять ручных слотов на устройстве.'],
   ['al mese', 'par mois', 'al mes', 'в месяц'],
+  ['Di che cosa si tratta', 'De quoi il s’agit', 'De qué se trata', 'О чём речь'],
 ];

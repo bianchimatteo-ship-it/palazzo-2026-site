@@ -1241,4 +1241,5 @@ export const PHRASES = [
   ['Spille, medaglie, orologi, cappelli e gioielli per completare lo stile del tuo politico.', 'Pins, medals, watches, hats and jewellery to complete your politician’s style.'],
   ['Cinque slot manuali in più sul dispositivo.', 'Five more manual slots on the device.'],
   ['al mese', 'a month'],
+  ['Di che cosa si tratta', 'What it is about'],
 ];

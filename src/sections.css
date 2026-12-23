@@ -112,7 +112,7 @@
 .eh-facts, .eh-rules, .eh-checklist, .eh-bars, .eh-next, .eh-lines, .eh-deltas { margin: 0; padding: 0; list-style: none; }
 .eh-facts { display: grid; gap: 10px; }
 .eh-facts li, .eh-rules li { display: flex; align-items: flex-start; gap: 10px; }
-.eh-facts .glyph, .eh-rules .glyph { flex: none; margin-top: 2px; color: var(--accent); }
+.eh-facts .glyph, .eh-rules .glyph { flex: none; margin-top: 0; color: var(--accent); }
 .eh-facts small, .eh-rules small { display: block; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .eh-facts strong, .eh-rules strong { color: var(--ink); font-size: 14px; }
 .eh-rules { display: grid; gap: 12px; }

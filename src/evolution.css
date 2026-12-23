@@ -1001,11 +1001,11 @@ html[data-ui-motion="full"] .kit-donut svg{animation:mu-donut-in .7s cubic-bezie
 html[data-ui-motion="full"] .kit-bar{transform-origin:left center;animation:mu-bar-in .6s cubic-bezier(.2,.7,.2,1) both}
 html[data-ui-motion="full"] .breakdown-row b i{transform-origin:left center;animation:mu-bar-in .6s cubic-bezier(.2,.7,.2,1) both}
 html[data-ui-motion="full"] .breakdown-row:nth-child(2) b i{animation-delay:.05s}html[data-ui-motion="full"] .breakdown-row:nth-child(3) b i{animation-delay:.1s}html[data-ui-motion="full"] .breakdown-row:nth-child(4) b i{animation-delay:.15s}html[data-ui-motion="full"] .breakdown-row:nth-child(n+5) b i{animation-delay:.2s}
-html[data-ui-motion="full"] .rh td,html[data-ui-motion="full"] .obs-heat{animation:mu-pop .4s ease-out both}
+html[data-ui-motion="full"] .rh td,html[data-ui-motion="full"] .obs-heat{animation:mu-cell-pop .4s ease-out both}
 @keyframes mu-donut-in{from{transform:rotate(-70deg) scale(.88)}to{transform:none}}
 @keyframes mu-bar-in{from{transform:scaleX(.04)}to{transform:none}}
 @keyframes mu-tap{50%{transform:scale(1.045)}}
-@keyframes mu-pop{from{transform:scale(.9)}to{transform:none}}
+@keyframes mu-cell-pop{from{transform:scale(.9)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){.kit-donut svg,.kit-bar,.breakdown-row b i,.rh td,.obs-heat{animation:none!important}.kit-donut .kit-arc,.kit-stack .kit-seg,.kit-legend li{transition:none}}
 html[data-ui-motion="reduced"] .kit-donut svg,html[data-ui-motion="reduced"] .kit-bar,html[data-ui-motion="reduced"] .breakdown-row b i{animation:none}
 /* modali, pannelli laterali e cassetti: entrano con un movimento, non appaiono di colpo */
@@ -1044,7 +1044,7 @@ html[data-ui-motion="full"] .tab-active,html[data-ui-motion="full"] [aria-select
 .pp-verdict-guide{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:8px}.pp-verdict-guide li{display:grid;gap:2px;padding:9px 11px;border-radius:10px;background:var(--panel-3);border-left:3px solid #6FAE8A;font-size:13px}.pp-verdict-guide li.is-mista{border-left-color:#C4A66A}.pp-verdict-guide li.is-fallita{border-left-color:#B86F52}.pp-verdict-guide span{color:var(--ink-2)}
 .pp-owner-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:6px 14px}
 @media (max-width:1000px){.pp-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.pp-lanes{grid-template-columns:minmax(0,1fr)}}
-html[data-ui-motion="full"] .pp-lane{animation:mu-pop .5s ease-out both}html[data-ui-motion="full"] .pp-lane:nth-child(2){animation-delay:.08s}html[data-ui-motion="full"] .pp-lane:nth-child(3){animation-delay:.16s}html[data-ui-motion="full"] .pp-lane:nth-child(4){animation-delay:.24s}
+html[data-ui-motion="full"] .pp-lane{animation:mu-cell-pop .5s ease-out both}html[data-ui-motion="full"] .pp-lane:nth-child(2){animation-delay:.08s}html[data-ui-motion="full"] .pp-lane:nth-child(3){animation-delay:.16s}html[data-ui-motion="full"] .pp-lane:nth-child(4){animation-delay:.24s}
 .law-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px;align-items:start;margin:14px 0;padding:14px;border:1px solid rgba(196,166,106,.18);border-radius:14px;background:linear-gradient(180deg,var(--panel-2),var(--panel))}.law-chart{margin:0;display:grid;gap:8px;justify-items:center;min-width:0}.law-chart figcaption{font-weight:700;color:var(--gold-light);font-size:13px}.law-chart .kit-stack{width:100%}
 /* Percorso › Progressione: i fattori della probabilità in una lista compatta */
 .cp-factors{display:grid;gap:2px;margin:6px 0}.cpf-head,.cp-factors li{display:grid;grid-template-columns:minmax(0,1fr) 62px 50px;gap:10px;align-items:center}

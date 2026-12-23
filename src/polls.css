@@ -4,7 +4,7 @@
 .hq-hero { box-shadow:inset 0 4px 0 var(--party-accent); }
 .hq-count { background:var(--party-accent); color:var(--party-accent-ink, #ffffff); }
 
-.glyph { flex:none; }
+.glyph { flex:none; vertical-align:-.18em; } /* an icon that stands in a line of text is centred on the letters; in a flex or grid row the row centres it */
 .art-tile { position:relative; flex:none; display:grid; place-items:center; overflow:hidden; border-radius:10px; background:linear-gradient(145deg, color-mix(in srgb, var(--art) 22%, var(--panel)) 0%, color-mix(in srgb, var(--art) 42%, var(--panel)) 100%); color:color-mix(in srgb, var(--art) 70%, #e1ded5); }
 .art-tile .art-rings { position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:color-mix(in srgb, var(--art) 30%, transparent); stroke-width:1.2; }
 .art-tile .glyph { position:relative; }
@@ -27,6 +27,7 @@
 /* Home: agenda cards, categories, office badge */
 .hq-card-head { display:grid; grid-template-columns:auto minmax(0,1fr); gap:14px; align-items:start; margin-bottom:10px; }
 .hq-card-head h3 { margin-top:6px; }
+@media (max-width:520px) { .hq-card-head { display:block; } .hq-card-head > .art-tile { float:left; margin:0 12px 6px 0; } .hq-card-head::after { content:''; display:block; clear:both; } }   /* on a phone the text runs under the icon instead of in a narrow column beside it */
 .hq-category { border-left:4px solid var(--cat, var(--gold-dim)); }
 .hq-category summary { gap:10px; }
 .cat-icon { width:28px; height:28px; display:grid; place-items:center; border-radius:8px; background:color-mix(in srgb, var(--cat) 16%, var(--panel)); color:color-mix(in srgb, var(--cat) 80%, #e1ded5); }
