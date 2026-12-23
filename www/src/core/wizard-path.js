@@ -1,6 +1,6 @@
 // The path of the career creator (ui/career-wizard.js draws it, ui/app.js walks it): which screens, in which order, for which family, and what an alternative career
 // takes from its scenario instead of asking (no territory, no candidacy, no administrative level).
-import { PARTY_ROLES, altStartOf } from './game-modes.js?v=20261223-1';
+import { PARTY_ROLES, altStartOf } from './game-modes.js?v=20261223-2';
 export const WIZARD_STEPS = Object.freeze([
   ['Identità', 'Identità e avatar', 'person'], ['Territorio', 'Territorio e partenza', 'pin'], ['Carriera', 'Scegli la tua carriera', 'route'], ['Partito', 'Scegli l’appartenenza', 'party'],
   ['Avanzate', 'Impostazioni avanzate', 'gauge'], ['Riepilogo', 'Riepilogo e avvio', 'summary']

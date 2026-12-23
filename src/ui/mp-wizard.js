@@ -2,16 +2,16 @@
 // new party with logo, programme and positions, and the editor of the avatar are the SAME functions; what is written here is only the adapter (which steps, which texts, how the draft becomes the player the server
 // wants) and the two steps the career does not have (the opponent, the rules of the match). Nothing here creates or saves a career: the draft lives in the page and ends in the request to the Worker.
 // Scenario and Comune are not choices: the server gives both players the same ones (duel-engine newMatchConfig), so they are neither asked nor sent.
-import { makeCareerDraft, wizardShell, wizardBlock, renderPartyModes, renderPartyPicker, renderNewPartyFields, renderProgramFields, avatarEditor, wizardLogoPreview, removePartyCriterion, togglePartyOrientation } from './career-wizard.js?v=20261223-1';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261223-1';
-import { POSITION_LEAN, foldName } from '../data/mp-party-identity.js?v=20261223-1';
-import { archive, choiceOf, loadParties, realLogoOf } from './mp-parties.js?v=20261223-1';
-import { avatarForGender, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261223-1';
-import { avatarFullSvg } from './stage-art.js?v=20261223-1';
-import { partyLogoDataUrl } from './party-logo.js?v=20261223-1';
-import { esc } from './sections-kit.js?v=20261223-1';
-import { playerFace } from './mp-shell.js?v=20261223-1';
-import { criteriaBlock, facts, goalOf, hoursLabel, isEndless, longestOf, secondsLabel, termsOf } from './multiplayer-v2.js?v=20261223-1';
+import { makeCareerDraft, wizardShell, wizardBlock, renderPartyModes, renderPartyPicker, renderNewPartyFields, renderProgramFields, avatarEditor, wizardLogoPreview, removePartyCriterion, togglePartyOrientation } from './career-wizard.js?v=20261223-2';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261223-2';
+import { POSITION_LEAN, foldName } from '../data/mp-party-identity.js?v=20261223-2';
+import { archive, choiceOf, loadParties, realLogoOf } from './mp-parties.js?v=20261223-2';
+import { avatarForGender, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261223-2';
+import { avatarFullSvg } from './stage-art.js?v=20261223-2';
+import { partyLogoDataUrl } from './party-logo.js?v=20261223-2';
+import { esc } from './sections-kit.js?v=20261223-2';
+import { playerFace } from './mp-shell.js?v=20261223-2';
+import { criteriaBlock, facts, goalOf, hoursLabel, isEndless, longestOf, secondsLabel, termsOf } from './multiplayer-v2.js?v=20261223-2';
 
 // the limits of the server (duel-engine normalizePlayer): the form never lets one write what would be cut
 const LIMITS = { name: 40, abbreviation: 6, description: 160 };

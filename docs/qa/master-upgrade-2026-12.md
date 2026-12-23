@@ -1098,6 +1098,184 @@ Script citati nella richiesta: esistono tutti. Solo `check:national-page` non av
 | 16 | Otto larghezze | fogli di stile, `check-widths.mjs` | `check:widths`, `check:layout-matrix` | PASS in Chrome |
 | 17 | Ultima build Android | — | AAB del 7/12/2026 | BLOCKED |
 
+## 6zb. ZIP55 — Casse apribili, chat tra amici, Multiplayer, premi della classifica, Negozio, prestazioni (23/12/2026)
+
+Prima di tutto: il file `audit_indipendente_Politicando_ZIP55_CASSE_CHAT_CLASSIFICA_ADS.md` citato nella richiesta **non è stato trovato** nella cartella del progetto, in quella superiore o nei Download. L'inventario è stato fatto sul codice. Le istruzioni `improve-animations` e `review-animations` non sono installate: la revisione delle animazioni è stata fatta a mano (punto 9).
+
+### 1. Matrice: già presente / modificato / nuovo / non applicabile
+
+| Area | Stato | Che cosa |
+|---|---|---|
+| Centro premi, Deposito, buoni | già presente, riutilizzato | `worker-rewards.js`, `credit_ledger`, `rewards-center.js` |
+| Casse Argento e Tricolore | nuovo | `src/data/chests.js`, `worker-chests.js`, `chest-scene.js`, `src/chest.css` |
+| Cassa della settimana | nuovo, acceso solo su TEST | interruttore `WEEKLY_CHEST_ENABLED` |
+| Livello 28 del Pass | modificato | gratuito: Cassa Argento; Premium: Cassa Tricolore; restano 15 e 30 livelli |
+| Reazioni | modificato | quattro di base (come prima) + 2 gratuite + 2 Premium, disegnate |
+| Chat privata | nuovo | `worker-mp-chat.js`, `mp-chat.js`; amici, blocchi, segnalazioni e avvisi sono quelli esistenti |
+| Pagine del Multiplayer | modificato | Gioca, Le mie partite, Amici, Tornei, Classifiche, Privacy |
+| Azioni della settimana | modificato | valgono subito; chiudere la settimana dà sondaggi, bilanci e conseguenze |
+| Proposte di legge nel Multiplayer | nuovo | 12 testi, voto dell'Assemblea |
+| Premi dei primi dieci | nuovo | dentro la chiusura di stagione esistente, nel Deposito |
+| Negozio, Pass, Account | modificato | che cosa compri, prima e dopo, percorsi argento e oro, una frase sullo stato online |
+| Annunci | modificato poco | due pagine di lettura in più, distanza di sicurezza |
+| Prodotti, prezzi, codici, provider | non toccati | `src/data/billing-catalog.js` invariato |
+| Vendita di casse, seconda classifica, seconda valuta, portafoglio parallelo | non applicabile | vietati dalla richiesta: non esistono |
+
+### 2. Problemi trovati e corretti
+
+- **Partite Multiplayer**: ogni scelta restava una bozza fino alla chiusura; un'azione sembrava non avere effetto. Ora si applica e si paga nel momento in cui la premi, con ricevuta. Due tocchi, una risposta persa o due dispositivi producono una sola azione.
+- **Azioni contemporanee sulla stessa partita**: l'ordine di scrittura poteva lasciare un'azione registrata a metà. Corretto e provato.
+- **Attività sature**: dopo oltre 200 settimane cinque attività non cambiavano più nulla. Ora i valori alti calano lentamente se non li curi.
+- **Card della Home**: l'accento usciva dal bordo. Ora è dentro, con lo stesso raggio.
+- **Sala del Consiglio** (sfondo): lo stemma stava dietro il volto. Spostato; una luce morbida stacca gli abiti scuri.
+- **Una prova degli acquisti** cercava colori di una versione vecchia e falliva già prima: aggiornata.
+
+### 3. Migrazione e tabelle
+
+`migrations/0023_chests_chat.sql`: soltanto tabelle e indici nuovi, ripetibile. `reward_chests`, `mp_chat`, `mp_chat_state`, `mp_report_evidence`, `push_quiet`. Il codice le crea da sé se mancano. Le azioni immediate stanno nello stato della partita già esistente: una partita iniziata prima si apre e continua.
+
+### 4. Casse: catalogo e probabilità
+
+Le tabelle mostrate al giocatore e quelle usate dal servizio sono lo stesso file. Il servizio decide, salva e consegna **prima** che parta la scena.
+
+| Cassa | Certo | Estratto |
+|---|---|---|
+| Argento | buono da 1.500 € | 30% 6 punti di capitale politico · 30% 6 punti di preparazione · 20% 1.500 € per la tesoreria · 20% un oggetto non ancora posseduto (cornice Argento, sfondo Marmo, distintivo Sigillo d'argento) |
+| Tricolore del Pass | Collare d'onore, Basco istituzionale, Cronografo dell'Aula | nessuna estrazione |
+| Tricolore della classifica | un oggetto per ciascuno di tre gruppi, il primo che non hai | nessuna estrazione |
+
+- Oggetto già posseduto: buono da 2.000 € (Argento) o 2.500 € (Tricolore), detto prima dell'apertura.
+- Cassa della settimana: cinque premi del giorno su sette, in giorni qualsiasi, da lunedì a domenica (ora italiana); una sola per settimana; si conta dal 21/12/2026.
+- Stati: disponibile, avviata, consegnata, aperta. App chiusa a metà: la cassa si riprende con gli stessi premi.
+- Nessuna cassa si vende. Nessun premio entra in una partita Multiplayer.
+
+### 5. Chat, reazioni, segnalazioni, privacy
+
+- Solo amici reciproci, anche dentro la partita. Agli altri restano frasi e reazioni pronte.
+- 300 caratteri, 12 messaggi al minuto, 400 al giorno. Niente link, numeri di telefono, insulti o minacce. Ogni messaggio ha un codice proprio: riprovare non lo duplica.
+- Conservazione: 180 giorni; 30 dopo la fine dell'amicizia; subito con la cancellazione dell'account. Segnalazioni: 365 giorni.
+- Silenzia, svuota, blocca, segnala un messaggio preciso (con copia del solo messaggio scelto). Le segnalazioni arrivano nell'area riservata, scheda **Segnalazioni**: nulla è automatico.
+- Avvisi sul telefono spenti finché non li accendi; dicono «Nuovo messaggio», mai il testo o il nome. Ore di silenzio con fuso orario.
+- Aggiornate le due informative (`privacy.html`, `privacy-en.html`) e `docs/minori-e-privacy.md`. **Da far rivedere a un legale**: chat libera tra minori, base giuridica, tempi di risposta alle segnalazioni, 180 e 365 giorni. Questo rapporto non certifica la conformità al GDPR.
+- Nessun dato su partito, ideologia o voto va alla pubblicità.
+
+### 6. Premi dei primi dieci
+
+Valori della richiesta, **parametri di TEST da approvare** prima di Production. Servono almeno 3 partite competitive concluse. Una sola chiusura di stagione assegna tutto in un passaggio unico: due esecuzioni insieme o ripetute danno gli stessi premi una volta.
+
+| Posto | Casse | Buono | Altro |
+|---|---|---|---|
+| 1° | 3 Tricolore | 10.000 € | cornice e titolo «Primo in classifica» |
+| 2° | 2 Tricolore | 8.500 € | |
+| 3° | 1 Tricolore | 7.500 € | |
+| 4°–7° | 2 Argento | 5.000 € | |
+| 8°–10° | 1 Argento | 3.500 € | |
+
+Quanto pesano sull'economia, in settimane di entrate della carriera (atteso → massimo con tutte le compensazioni):
+
+| Posto | Comunale (524 €) | Regionale (710 €) | Deputato (1.122 €) |
+|---|---|---|---|
+| 1° | 19,1 → 33,4 | 14,1 → 24,7 | 8,9 → 15,6 |
+| 2° | 16,2 → 25,8 | 12 → 19 | 7,6 → 12 |
+| 3° | 14,3 → 19,1 | 10,6 → 14,1 | 6,7 → 8,9 |
+| 4°–7° | 15,3 → 22,9 | 11,3 → 16,9 | 7,1 → 10,7 |
+| 8°–10° | 9,5 → 13,4 | 7 → 9,9 | 4,5 → 6,2 |
+
+**Due rischi da decidere.** Una carriera comunale appena nata può ricevere da 3 a 7 volte i suoi fondi iniziali. Il 4°–7° posto vale in fondi (8.000 € attesi) più del 3° (7.500 €). **Proposta, non applicata:** 3° posto a 8.500 €, 2° a 9.250 €, oppure una sola Cassa Argento dal 4° al 7°.
+
+### 7. Multiplayer: varietà
+
+| Misura | Prima | Dopo |
+|---|---|---|
+| Eventi diversi nelle partite illimitate | 24 | 36 |
+| Distanza minima tra due uguali | 9 settimane | 15 |
+| Distanza media | 23,9 | 35,8 |
+| Leggi in 220 settimane | 0 | 27–39 |
+| Attività senza più effetto | 5 | 0 |
+
+Le partite già aperte mantengono i loro eventi. Le attività della carriera sono 100, nel Multiplayer 56, tutte con un effetto: le 44 mancanti chiedono una carica pubblica personale, riguardano le modalità alternative o il dissenso interno. La carriera (156 settimane simulate) è risultata varia e non è stata modificata. Dati: `docs/qa/varieta-zip55.json`.
+
+### 8. Annunci: prima e dopo
+
+| | Prima | Dopo |
+|---|---|---|
+| Banner | Panoramica, Politici, Tutti i partiti, Ricompense, Paese | uguale |
+| MREC (300 × 250) | Notizie, Archivio, Finanze, Sondaggi, Risultati, Parlamento | + Quirinale, Attuazione |
+| Vicino a conferme, voti, acquisti | nessuna regola generale | sotto 160 px lo spazio non si apre |
+| Sopra Profilo, Pass, casse, Salva | possibile un banner già aperto | sempre tolto |
+| Multiplayer, tornei, chat, esito | nessuno | nessuno, ora verificato da una prova |
+
+Quirinale e Attuazione sono state scelte misurando tutte le pagine: sono le sole pagine lunghe, di lettura, che finiscono con testo. Scartate Elezioni, Leggi, Referendum, Iniziative, Agenda, Governo (nomine) e tutte quelle con scelte in fondo. Di ritorno dal Multiplayer la Home segue le attese normali: nessun annuncio è legato a vittoria o sconfitta. Consenso europeo, Senza pubblicità, attese e tetti: invariati. Provider, chiavi e autorizzazioni: non toccati. Richieste, riempimenti e ricavi si leggono solo dalla dashboard: nessuna stima.
+
+### 9. Animazioni (revisione a mano)
+
+Le animazioni nuove usano solo posizione, scala, rotazione e trasparenza. Due eccezioni leggere su un disegno alla volta: la scia di un effetto e un cambio di colore. Durano fra 0,26 e 1,5 secondi; quelle continue girano solo nell'oggetto scelto o nella cassa aperta. Con «movimento ridotto» le casse mostrano le stesse immagini ferme. **Salta animazione** porta al riepilogo.
+
+### 10. Acquisti
+
+Nessun prodotto, prezzo o codice cambiato. Prove simulate: riuscito, in attesa, annullato, errore, già posseduto, rete assente, risposta persa, ripetizione, ripristino, cambio account, rinnovo, scadenza, rimborso, revoca, conferma Google e chiusura Apple. Le due modalità speciali restano chiuse senza diritto, anche creando la carriera per altre vie; quelle già iniziate si aprono. Non sono in vendita: il Negozio non mostra un prezzo.
+
+**Prova negli store: BLOCKED** (serve un telefono con account di prova). Elenco: `docs/billing-test-licenze.md`; da ripetere per ogni prodotto: acquisto, annullo, pagamento in attesa, disinstallo e ripristino, secondo account sullo stesso telefono, rimborso dalla console.
+
+### 11. Account di prova (solo TEST)
+
+`qa.all.rewards` ha 30 livelli, casse, reazioni, oggetti, premi del primo posto e due modalità; `qa.normale` non ha nulla. Il Profilo dice «Diritto temporaneo di prova». I diritti si aggiungono alla risposta del servizio e non entrano nel registro degli acquisti; senza `QA_FIXTURE_ENABLED` spariscono. Prove: apertura di tutte le casse, azzeramento, isolamento fra account (33 controlli). **I due account vanno registrati dal titolare su TEST.**
+
+### 12. Prestazioni: prima (ZIP54) e dopo, stesso computer e stessi strumenti
+
+| Misura | Prima | Dopo |
+|---|---|---|
+| Menu usabile, computer / telefono | 313 / 314 ms | 313 / 313 ms |
+| Menu con processore 4 volte più lento | 532 ms | 562 ms |
+| Codice iniziale compresso | 1.422 KiB | 1.423 KiB |
+| Moduli all'avvio | 184 | 184 |
+| Richieste all'avvio | 233 | 233 |
+| Clic → pagina (Sondaggi, Elezioni, Istituzioni, Home) | 35, 53, 57, 37 ms | 39, 50, 58, 37 ms |
+| Memoria dopo tre giri di tutte le pagine | 27,1 MB | 27,2 MB |
+| Scena più affollata, processore 4 volte più lento | 60 fotogrammi al secondo | 60 |
+| Interrogazioni al database per amici, classifica, tornei | 27 / 7 / 5 | 27 / 7 / 5 |
+| Pacchetto Android (AAB) | 23.462.020 byte | 23.520.387 byte (+0,25%) |
+| App Android completa (APK) | 25.989.561 byte | 26.047.111 byte (+0,22%) |
+| App iPhone (IPA) | 22.124.601 byte (7/12) | BLOCKED: serve l'archivio firmato |
+
+**Risposta dei pulsanti con il servizio in ritardo di 800 ms** (`measure:feedback`): Multiplayer e chat p50 11,7 ms, p95 16,1 ms su 44 tocchi; Profilo, Pass e casse p50 12,6 ms, p95 54,1 ms su 24. Nessuna richiesta doppia, nessun tocco senza risposta. Il primo tocco su Profilo arrivava a 159 ms perché scaricava la pagina: ora lo scaricamento comincia quando il dito o il puntatore è sul pulsante. I tempi lunghi di alcune pagine in `measure-performance` (Percorso 1 s, Persone 2,1 s) sono i numeri che scorrono fino al valore: la pagina è pronta in 15–46 ms.
+
+I due pacchetti Android sono stati compilati allo stesso modo, con una firma usa e getta, solo per misurarli. Stima dello scaricamento per un telefono recente (arm64): 23,49 → 23,55 MB. L'ultimo AAB del titolare (7/12, 21.041.099 byte) è anteriore a ZIP52: la differenza di 2,5 MB viene quasi tutta dai giri precedenti.
+
+Casse, chat, Profilo, Negozio e inglese si scaricano solo quando servono. Nessuna immagine, scena, lingua o funzione è stata tolta o ridotta.
+
+### 13. Prove
+
+Tutte in locale, il 23/12/2026, sulla versione da pubblicare. Le prove che scrivono immagini sono state eseguite in una cartella separata: le schermate del titolare non sono state toccate.
+
+| Gruppo | Prove | Esito |
+|---|---|---|
+| Casse, Pass, Deposito, Profilo, account di prova | `check:chests`, `check:chests-ui`, `check:pass`, `check:pass-ui`, `check:pass-assets`, `check:deposit`, `check:profile`, `check:profile-ui`, `check:qa-rewards`, `check:mode-access` | PASS |
+| Chat, amici, avvisi, segnalazioni | `check:mp-chat`, `check:mp-social-ui`, `check-multiplayer-friends`, `check-multiplayer-friends-ui`, `check-multiplayer-social-batch`, `check-multiplayer-push-events`, `check-push-client`, `check:mp-requests-ui`, `check:mp-profiles` | PASS |
+| Classifica e premi | `check:season-prizes`, `check-mp-ranking-sim` | PASS |
+| Partite Multiplayer | `check:mp-immediate`, `check:mp-immediate-ui`, `check:mp-search`, `check:mp-activities`, `check:mp-activities-ui`, `check:multiplayer-ui`, `check-multiplayer-v2-ui`, `check-multiplayer-server`, `check-multiplayer-integrity`, `check-mp-tracks`, `check-mp-tracks-server`, `check-mp-endless`, `check-duel-engine`, `check-duel-balance`, `check-duel-career-coherence` | PASS |
+| Annunci | `check:ads-mrec` 48, `check:ads-killswitch`, `check:ads-states`, `check:appodeal`, `check:appodeal-ios`, `check:appodeal-safety` | PASS simulato |
+| Acquisti | `check:billing-catalog`, `-worker`, `-verifier`, `-client`, `-apple`, `-storekit`, `check:shop-ui` | PASS simulato |
+| Account, salvataggi, sicurezza | `check:accounts`, `check:account-deletion`, `check-account-recovery`, `check-retention`, `check:saves`, `check:save-ui`, `check:load-game`, `check:load-careers`, `check-old-saves-votes`, `check:session-vault`, `check:security`, `check:publication`, `check:legal`, `check:test-access`, `check-test-app-api` | PASS |
+| Pagine e movimento | `check:widths`, `check:layout-matrix`, `check:home-mobile`, `check:outcome-scenes`, `check:preview`, `check:redraw-motion`, `check:ui-motion`, `check:scene-beats`, `check:kpi-accent`, `check:game-mode-ui`, `check:notices`, `check:national-page`, `check:admin-e2e` | PASS |
+| Inglese e altre lingue | `check:i18n`, `check:i18n-pages`, `check:i18n-offline`, `check:account-i18n`, `check:evolution-i18n`, `check:i18n-coverage`, `check:i18n-languages`, `check:i18n-auto` | PASS (due hanno trovato testi mancanti: aggiunti e ripetute) |
+| Prestazioni | `check:load`, `check:boot`, `check-boot-failure`, `check:button-response`, `check:reload-advance`, `measure:feedback`, `measure-performance`, `scene-perf-probe`, `bench-multiplayer-api` | PASS |
+| `check-welcome-reward` | già in errore prima di ZIP55, fuori da questo intervento | FAIL noto |
+| Controllo Cloudflare «Workers Builds» sulla richiesta di unione | già in errore prima, non pubblica nulla | FAIL noto |
+| Telefoni veri, avvisi reali, annunci reali, DeepL reale, pagine di TEST dietro password | | NON ESEGUITO |
+| Acquisti di prova negli store, archivio iPhone firmato | | BLOCKED |
+
+Schermate: `docs/qa/screenshots/zip55/`, con indice.
+
+### 14. Rischi e decisioni aperte
+
+- **Ordine di pubblicazione**: le azioni immediate chiedono il servizio nuovo. Pubblicare prima il servizio, poi l'app. L'app vecchia continua a funzionare con il servizio nuovo.
+- Importi dei primi dieci: da approvare (punto 6).
+- La chiusura della stagione, la pulizia della chat e la ricerca a gioco chiuso avanzano anche con il lavoro programmato, oggi una volta al giorno. Consigliato ogni 10–15 minuti; `wrangler.jsonc` è del titolare.
+- **Compilazione Android da pubblicare**: in una cartella pulita si ferma a un controllo, perché `backup_rules.xml` e `data_extraction_rules.xml` usano la voce `cache`, che Android non ammette. Succede già in ZIP54. Non corretto: basta togliere quelle tre righe, la memoria temporanea non viene mai copiata.
+- Il filtro delle parole non sostituisce chi legge le segnalazioni.
+- Telefoni veri, avvisi reali, store, annunci reali e DeepL reale: NON ESEGUITO.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).

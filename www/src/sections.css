@@ -2053,6 +2053,12 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .admin-stat span { font-size: 12px; opacity: .8; }
 .admin-stat strong { font: 800 24px/1.1 Manrope, sans-serif; }
 .admin-stat-block { display: grid; gap: 8px; margin: 18px 0; }
+.admin-stats-head > button { justify-self: start; }
+.admin-reports { display: grid; gap: 12px; }
+.admin-reports > article { margin: 0; padding: 16px 18px; border: 1px solid rgba(196,166,106,.24); border-radius: 10px; background: #211e1a; }
+.admin-reports :is(h4, p, blockquote) { margin: 0; }
+.admin-reports h4 small { margin-left: 8px; color: #e0a08f; font-weight: 600; }
+.admin-reports blockquote { padding: 10px 14px; border-left: 3px solid #a94a3c; background: rgba(255,255,255,.04); overflow-wrap: anywhere; }
 .admin-spark { width: 100%; max-width: 560px; height: 90px; color: var(--accent, #c9a45c); }
 .admin-installs-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; align-items: end; }
 .admin-installs-form label { display: grid; gap: 4px; font-size: 13px; }
