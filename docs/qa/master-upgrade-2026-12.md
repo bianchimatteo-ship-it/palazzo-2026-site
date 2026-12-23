@@ -1440,6 +1440,24 @@ Il 23/12/2026 sono state eseguite tutte le 553 prove `scripts/check-*.mjs` del p
 - **Android**: la compilazione da pubblicare si ferma a un controllo per la voce `cache` in `backup_rules.xml` e `data_extraction_rules.xml`. Era già così; non corretto. Prima di compilare serve `npx cap sync`: la copia nel progetto Android e iPhone è ferma alla versione 20261218-2.
 - **Production**: prima il servizio, poi l'app. Il lavoro programmato ogni 15 minuti è attivo solo su TEST.
 
+### 10. Pubblicazione su TEST (23/12/2026)
+
+| Passo | Esito |
+|---|---|
+| Ramo `feature/inmobi-integrazione` inviato, codice al commit `12da1e59`; `main` non toccato | PASS |
+| Copia del database di TEST: `backup-politicando-test/politicando-accounts-test-20261223-zip56.sql` (58,3 MB), ripristinata in locale e integra | PASS |
+| Migrazioni: nessuna nuova. Struttura del database di TEST confrontata con le 23 migrazioni: nessuna tabella, colonna o indice mancante | PASS |
+| Pubblicazione su `politicando-test`: versione `f6beef00-66cf-4aa3-93ba-329a3fd2cbc6`, timbro `20261223-7` | PASS |
+| Dati prima e dopo: 15 utenti, 25 salvataggi, 334 copie precedenti, 33 righe del registro, 2 acquisti, 61 personalizzazioni, 7 partite | PASS, identici |
+| Controllo dall'esterno: pagine e file chiusi dalla password; Pass, casse, premi e acquisti chiedono l'accesso | PASS |
+| Lavoro programmato ogni 15 minuti: primo giro alle 16:15 UTC, finito senza errori | PASS |
+| Production `palazzo-2026-site`: ancora la versione `393bff42` del 7/12/2026 | PASS |
+| Pagine di TEST dopo la password, account `qa.all.rewards` e `qa.normale` | NON ESEGUITO: password e registrazione sono del titolare |
+
+`wrangler d1 migrations list` su TEST mostra ancora da applicare le migrazioni 0011-0023: le tabelle sono state create dal servizio e non da quel comando, quindi il suo elenco è rimasto indietro. Non va lanciato `migrations apply` senza prima provarlo su una copia.
+
+Per tornare a prima di ZIP56: ripubblicare la versione `ac5d55ad-cf4a-4a87-8826-626ef193349e`. Il database non va toccato.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).
