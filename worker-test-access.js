@@ -22,7 +22,7 @@ export const APP_API_ROUTES = Object.freeze([
   // rewards: the time played, its blocks, the daily prize, the videos, the community prizes in use; the deposit and the achievements
   ['POST', '/api/account/rewards/time'], ['POST', '/api/account/rewards/blocks'], ['POST', '/api/account/rewards/ad'], ['GET', '/api/account/rewards/daily'], ['POST', '/api/account/rewards/daily'],
   ['GET', /^\/api\/account\/rewards\/community\/(instagram|benvenuto)$/], ['POST', /^\/api\/account\/rewards\/community\/(instagram|benvenuto)$/],
-  ['GET', '/api/account/deposit'], ['GET', '/api/account/deposit/history'], ['POST', '/api/account/deposit/claim'], ['POST', '/api/account/deposit/ack'], ['POST', '/api/account/deposit/release'], ['GET', '/api/account/achievements'],
+  ['GET', '/api/account/deposit'], ['GET', '/api/account/deposit/history'], ['POST', '/api/account/deposit/claim'], ['POST', '/api/account/deposit/ack'], ['POST', '/api/account/deposit/release'], ['POST', '/api/account/deposit/chest/open'], ['POST', '/api/account/deposit/chest/seen'], ['GET', '/api/account/achievements'],
   // profile and Pass (pass/test: the simulated purchases, which the Worker answers only with PASS_TEST_PURCHASES="1")
   ['GET', '/api/account/profile'], ['PUT', '/api/account/profile'], ['GET', '/api/account/pass'], ['POST', '/api/account/pass/claim'], ['POST', '/api/account/pass/test']
 ]);

@@ -25,7 +25,7 @@ const OPEN = [['GET', '/api/account/status'], ['POST', '/api/account/register'],
   ['GET', '/api/billing/entitlements'], ['POST', '/api/billing/verify'], ['POST', '/api/billing/restore'], ['POST', '/api/billing/credits/ack'],
   ['POST', '/api/account/rewards/time'], ['POST', '/api/account/rewards/blocks'], ['POST', '/api/account/rewards/ad'], ['GET', '/api/account/rewards/daily'], ['POST', '/api/account/rewards/daily'],
   ['GET', '/api/account/rewards/community/instagram'], ['POST', '/api/account/rewards/community/benvenuto'],
-  ['GET', '/api/account/deposit'], ['GET', '/api/account/deposit/history'], ['POST', '/api/account/deposit/claim'], ['POST', '/api/account/deposit/ack'], ['POST', '/api/account/deposit/release'], ['GET', '/api/account/achievements'],
+  ['GET', '/api/account/deposit'], ['GET', '/api/account/deposit/history'], ['POST', '/api/account/deposit/claim'], ['POST', '/api/account/deposit/ack'], ['POST', '/api/account/deposit/release'], ['POST', '/api/account/deposit/chest/open'], ['POST', '/api/account/deposit/chest/seen'], ['GET', '/api/account/achievements'],
   ['GET', '/api/account/profile'], ['PUT', '/api/account/profile'], ['GET', '/api/account/pass'], ['POST', '/api/account/pass/claim'], ['POST', '/api/account/pass/test']];
 assert.equal(APP_API_ROUTES.length, OPEN.length);
 for (const [method, path] of OPEN) { assert.ok(isOpenAppRoute(method, path), `${method} ${path}`); const r = await call(path, { method, raw: ['POST', 'PUT'].includes(method) ? '{}' : null }); assert.ok(!closedByGate(r), `${method} ${path} deve superare il cancello (stato ${r.status})`); }

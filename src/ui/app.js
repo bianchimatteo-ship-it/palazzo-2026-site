@@ -14,7 +14,7 @@ import { isRealCollectionLoaded, loadRealCollections, optionalDocumentStatus, lo
 import { addAdminParty, addRoleOverride, clearAdminArchive, exportAdminArchive, importAdminArchive, loadSharedArchive, removeRoleOverride, resetRecordOverride, saveRecordOverride, setRecordField, setRecordHidden } from '../data/repositories/admin-store.js?v=20261222-7';
 import { PLAN_MAX, accordWarning, applyLabFilter, budgetPreview, designFromForm, drawLogoEditor, exportLogo, isFloorOpen, labFilter, measureBackground, newsMedia, newsPopupHtml, panFromDrag, planConfirmLines, planFromForm, planKey, policyFields, policyPreview, popupItem, projectPreview, rangeText, renderCinematic, renderCivicPage, renderConsequencesPage, renderCountryScene, renderCountrySceneLauncher, renderOutcome, moveBeat, syncBeats, renderLabPage, renderLawCyclePage, renderLifePage, renderLogoEditor, renderPeoplePage, renderPlanTray, renderRegimeInstitution, renderRegimePage, renderRegimePeople, requestFromForm } from './lazy-views.js?v=20261222-7';
 import { renderAdminPanel } from './lazy-views.js?v=20261222-7';
-import { fetchAdminStats, saveStoreInstalls, closeSharedSession, hasSharedSession, isAdminVerified, openSharedSession, rotateSharedCredential, publishSharedArchive, publishCatalogLogo, refreshSharedArchive, removeCatalogLogo, sharedApiUrl, sharedLogoUrl, sharedSyncStatus, verifySharedSession } from '../data/repositories/admin-sync.js?v=20261222-7';
+import { fetchAdminReports, fetchAdminStats, saveStoreInstalls, closeSharedSession, hasSharedSession, isAdminVerified, openSharedSession, rotateSharedCredential, publishSharedArchive, publishCatalogLogo, refreshSharedArchive, removeCatalogLogo, sharedApiUrl, sharedLogoUrl, sharedSyncStatus, verifySharedSession } from '../data/repositories/admin-sync.js?v=20261222-7';
 // TEST build for Internal Testing (declared only by build-www with POLITICANDO_API_ORIGIN): a permanent label, so that nobody takes it for the store app. A store build never has the tag.
 if (globalThis.document?.querySelector?.('meta[name="politicando-build"][content="test-internal"]')) document.documentElement.dataset.build = 'test';
 const logoSyncApi = () => import('../data/repositories/logo-sync.js?v=20261222-7');
@@ -824,6 +824,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     admin.stats = { status: 'loading' }; render(store.getState(), store.getLastSaved());
     try { admin.stats = { status: 'ready', data: await fetchAdminStats(90) }; }
     catch (error) { admin.stats = { status: 'error', error: error.status === 401 ? 'Sessione del proprietario scaduta: inserisci di nuovo il PIN.' : (error.message || 'Statistiche non raggiungibili.') }; }
+    render(store.getState(), store.getLastSaved());
+  };
+  const loadAdminReports = async () => {
+    admin.reports = { status: 'loading' }; render(store.getState(), store.getLastSaved());
+    try { admin.reports = { status: 'ready', data: await fetchAdminReports() }; }
+    catch (error) { admin.reports = { status: 'error', error: error.status === 401 ? 'Sessione del proprietario scaduta: inserisci di nuovo il PIN.' : (error.message || 'Segnalazioni non raggiungibili.') }; }
     render(store.getState(), store.getLastSaved());
   };
   const adminDone = message => {
@@ -2733,12 +2739,13 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       } catch (error) { admin.message = error.message; }
       render(store.getState(), store.getLastSaved()); return;
     }
-    const adminTarget = event.target.closest('[data-admin-tab],[data-admin-stats-refresh],[data-admin-select-party],[data-admin-select-politician],[data-admin-reset-record],[data-admin-reset-field],[data-admin-unlink],[data-admin-link],[data-admin-remove-role],[data-admin-export],[data-admin-clear],[data-admin-more],[data-admin-new-party],[data-admin-cancel-new],[data-admin-hide],[data-admin-restore],[data-admin-delete]');
+    const adminTarget = event.target.closest('[data-admin-tab],[data-admin-stats-refresh],[data-admin-reports-refresh],[data-admin-select-party],[data-admin-select-politician],[data-admin-reset-record],[data-admin-reset-field],[data-admin-unlink],[data-admin-link],[data-admin-remove-role],[data-admin-export],[data-admin-clear],[data-admin-more],[data-admin-new-party],[data-admin-cancel-new],[data-admin-hide],[data-admin-restore],[data-admin-delete]');
     if (adminTarget && !isAdminVerified()) { admin.message = 'Sessione del proprietario non verificata.'; render(store.getState(), store.getLastSaved()); return; }
     if (adminTarget) {
       const data = adminTarget.dataset;
       try {
-        if (data.adminTab) { admin.tab = data.adminTab; admin.query = ''; admin.message = ''; admin.listPage = 1; admin.creating = false; render(store.getState(), store.getLastSaved()); if (data.adminTab === 'statistiche' && admin.stats?.status !== 'ready') loadAdminStats(); }
+        if (data.adminTab) { admin.tab = data.adminTab; admin.query = ''; admin.message = ''; admin.listPage = 1; admin.creating = false; render(store.getState(), store.getLastSaved()); if (data.adminTab === 'statistiche' && admin.stats?.status !== 'ready') loadAdminStats(); if (data.adminTab === 'segnalazioni') loadAdminReports(); }
+        else if (data.adminReportsRefresh !== undefined) loadAdminReports();
         else if ('adminStatsRefresh' in data) loadAdminStats();
         else if (data.adminSelectParty) { admin.partyId = data.adminSelectParty; admin.creating = false; admin.linkQuery = ''; admin.message = ''; render(store.getState(), store.getLastSaved()); }
         else if ('adminMore' in data) { admin.listPage++; render(store.getState(), store.getLastSaved()); }

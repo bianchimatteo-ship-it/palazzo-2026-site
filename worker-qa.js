@@ -3,14 +3,16 @@
 //   GET  /api/testlab/qa     { enabled, profile: 'QA_ALL_REWARDS' | 'NORMAL_NO_ENTITLEMENTS' | null, active }
 //   POST /api/testlab/qa     { action: 'grant' | 'revoke' }
 // It exists only where ALL of these are true (production has none of them): TEST_ACCESS_ENABLED="1", QA_FIXTURE_ENABLED="1", PUBLIC_BASE_URL on a host named «test», the user name in QA_ALL_REWARDS_ACCOUNTS (comma separated).
-// Every row carries the mark «qa-test» and is not a purchase: nothing is written in `purchases`, and the prizes claimed with it stay in the deposit of that account of TEST. `revoke` takes all of it back, claims and waiting vouchers included,
+// Every row carries the mark «qa-test» and is not a purchase: nothing is written in `purchases`, and the prizes claimed with it, chests included, stay in the deposit of that account of TEST. `revoke` takes all of it back, claims and waiting vouchers included,
 // so that the claims can be tried again. No migration, no catalogue and no table of its own: only a note in the KV of TEST says since when an account has it.
-import { SEASON_ITEMS } from './src/data/cosmetics.js';
+import { PROFILE_ITEMS, isFree } from './src/data/cosmetics.js';
+import { SHELVES } from './src/data/chests.js';
 import { ACHIEVEMENTS, tierItems } from './src/data/achievements.js';
 import { FREE, LEVELS, PREMIUM, configOf } from './src/data/pass-season.js';
 import { MODE_PRODUCTS } from './src/data/mode-access.js';
 import { grantStatement } from './worker-rewards.js';
 import { currentSeason } from './worker-pass.js';
+import { chestStatement } from './worker-chests.js';
 
 export const QA_MARK = 'qa-test';
 const names = value => String(value ?? '').split(',').map(item => item.trim().toLowerCase()).filter(Boolean);
@@ -24,7 +26,11 @@ export function qaProfile(env, account) {
   return names(env.QA_NO_ENTITLEMENTS_ACCOUNTS).includes(name) ? 'NORMAL_NO_ENTITLEMENTS' : names(env.QA_ALL_REWARDS_ACCOUNTS).includes(name) ? 'QA_ALL_REWARDS' : null;
 }
 export const QA_ENTITLEMENTS = Object.freeze([...MODE_PRODUCTS.map(item => item.entitlement), 'wardrobe_presidential', 'accessories', 'archive_plus']);
-export const qaItems = () => [...new Set([...SEASON_ITEMS.map(item => item.id), ...[...FREE, ...PREMIUM].flatMap(item => item.items ?? []), ...ACHIEVEMENTS.flatMap(def => [0, 1, 2, 3].flatMap(tier => tierItems(def, tier)))])];
+// Everything the account can own — the objects of the season, of the ranking, of the silver chests, the reactions — except the nine objects of the Tricolore chests: those are inside the chests given here, so that an opening can be seen
+// with its real prizes (and, opening the one of the Pass after them, with its compensations).
+const QA_CHESTS = Object.freeze([['tricolore', 3], ['argento', 2]]);
+const inside = new Set(SHELVES.flat());
+export const qaItems = () => [...new Set([...PROFILE_ITEMS.filter(item => !isFree(item.id) && !inside.has(item.id)).map(item => item.id), ...[...FREE, ...PREMIUM].flatMap(item => item.items ?? []), ...ACHIEVEMENTS.flatMap(def => [0, 1, 2, 3].flatMap(tier => tierItems(def, tier)))])];
 const noteKey = userId => `qa:${userId}`;
 
 async function grant(env, db, userId, now) {
@@ -33,6 +39,7 @@ async function grant(env, db, userId, now) {
   for (const item of qaItems()) statements.push(grantStatement(db, userId, item, QA_MARK, season.id, at));
   statements.push(db.prepare("INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) SELECT ?, ?, 'stagione', ?, ?, 'attivo', ?, NULL, NULL, ?, ? WHERE NOT EXISTS (SELECT 1 FROM pass_rights WHERE user_id = ? AND season_id = ? AND state = 'attivo' AND kind <> 'abbonamento')").bind(`${QA_MARK}:${season.id}:${userId}`, userId, season.id, QA_MARK, now, at, at, userId, season.id));
   statements.push(db.prepare("INSERT OR IGNORE INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) VALUES (?, ?, ?, 'qa', ?, ?, NULL, ?)").bind(userId, season.id, `${QA_MARK}:livelli`, LEVELS * cfg.perLevel + 3 * cfg.bonusEvery, at.slice(0, 10), at));
+  for (const [kind, count] of QA_CHESTS) for (let index = 1; index <= count; index++) statements.push(await chestStatement(db, userId, { kind, source: 'qa', sourceId: `${kind}:${index}`, seasonId: season.id }, { at }));
   await db.batch(statements);
   if (!await env.ADMIN_ARCHIVE.get(noteKey(userId), 'json')) await env.ADMIN_ARCHIVE.put(noteKey(userId), JSON.stringify({ at }));
 }
@@ -41,7 +48,11 @@ async function revoke(env, db, userId) {
   const statements = [
     one('DELETE FROM entitlements WHERE user_id = ? AND source_token_hash = ?', userId, QA_MARK), one('DELETE FROM cosmetic_grants WHERE user_id = ? AND source = ?', userId, QA_MARK),
     one('DELETE FROM pass_rights WHERE user_id = ? AND source = ?', userId, QA_MARK), one("DELETE FROM pass_xp_events WHERE user_id = ? AND source = 'qa'", userId)];
+  // the chests of the fixture and the ones claimed with it, with the vouchers and the objects that came out of them
+  const mine = "SELECT id FROM reward_chests WHERE user_id = ? AND (source = 'qa' OR (source = 'pass' AND created_at >= ?))";
   if (since) statements.push(
+    one(`DELETE FROM credit_ledger WHERE user_id = ? AND source = 'cassa' AND substr(source_id, 1, 43) IN (${mine})`, userId, userId, since), one(`DELETE FROM cosmetic_grants WHERE user_id = ? AND source IN (SELECT 'cassa:' || substr(id, 4, 16) FROM (${mine}))`, userId, userId, since),
+    one(`DELETE FROM reward_chests WHERE user_id = ? AND id IN (${mine})`, userId, userId, since),
     one('DELETE FROM pass_claims WHERE user_id = ? AND claimed_at >= ?', userId, since), one("DELETE FROM adfree_grants WHERE user_id = ? AND source = 'pass' AND created_at >= ?", userId, since), one("DELETE FROM cosmetic_grants WHERE user_id = ? AND source = 'pass' AND granted_at >= ?", userId, since),
     one("INSERT INTO credit_ledger_events (ledger_id, user_id, kind, detail, at) SELECT ledger_id, user_id, 'annullamento', ?, ? FROM credit_ledger WHERE user_id = ? AND source IN ('pass', 'bonus') AND created_at >= ?", QA_MARK, at, userId, since),
     one("DELETE FROM credit_ledger WHERE user_id = ? AND source IN ('pass', 'bonus') AND created_at >= ?", userId, since));

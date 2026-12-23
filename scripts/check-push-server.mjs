@@ -58,7 +58,7 @@ const row = (sql, ...a) => h.db.sqlite.prepare(sql).get(...a);
 const rows = (sql, ...a) => h.db.sqlite.prepare(sql).all(...a);
 
 // ---- status, login, validation ----
-{ const st = await call(null, 'GET', '/api/push/status'); is(st.status === 200 && st.data.enabled === true && st.data.providers.android && st.data.providers.ios && st.data.categories.length === 8, 'stato pubblico: attivo, provider configurati, 8 categorie');
+{ const st = await call(null, 'GET', '/api/push/status'); is(st.status === 200 && st.data.enabled === true && st.data.providers.android && st.data.providers.ios && st.data.categories.length === 9, 'stato pubblico: attivo, provider configurati, 9 categorie');
   is(!/token|private|KEY|svc@/i.test(st.text.replace(/categories/g, '')), 'lo stato pubblico non rivela né chiavi né account di servizio');
   is((await call(null, 'GET', '/api/push/prefs')).status === 401, 'senza accesso: 401');
   const off = createHarness({ enabled: true }); const r = await handlePush(new Request('https://t.local/api/push/prefs', { headers: { authorization: 'Bearer anna' } }), { ACCOUNTS: off.db }, new URL('https://t.local/api/push/prefs'), { json, accountOf, ensureSchema: async () => {} });
@@ -72,7 +72,7 @@ const rows = (sql, ...a) => h.db.sqlite.prepare(sql).all(...a);
 { const r = await call('anna', 'POST', '/api/push/register', { platform: 'android', token: FCM1, deviceId: 'dev-anna-0001', locale: 'it', appVersion: '1.0.19' });
   is(r.status === 201 && r.data.devices.length === 1 && r.data.devices[0].platform === 'android', 'registrazione Android');
   is(!r.text.includes(FCM1) && !/token/i.test(r.text), 'la risposta non contiene mai il token');
-  const prefs = await call('anna', 'GET', '/api/push/prefs'); is(prefs.data.enabled === false && CATEGORY_IDS.every(id => prefs.data.categories[id] === true) && !prefs.text.includes(FCM1), 'dopo la registrazione le notifiche restano spente finché il giocatore non le attiva; token non esposto');
+  const prefs = await call('anna', 'GET', '/api/push/prefs'); is(prefs.data.enabled === false && CATEGORY_IDS.every(id => prefs.data.categories[id] === (id !== 'chat')) && !prefs.text.includes(FCM1), 'dopo la registrazione le notifiche restano spente finché il giocatore non le attiva; token non esposto');
   const again = await call('anna', 'POST', '/api/push/register', { platform: 'android', token: FCM1, deviceId: 'dev-anna-0001', locale: 'it' }); is(again.data.devices.length === 1 && rows('SELECT * FROM push_devices').length === 1, 'stessa registrazione ripetuta: un solo dispositivo');
   const rot = await call('anna', 'POST', '/api/push/register', { platform: 'android', token: FCM2, deviceId: 'dev-anna-0001', locale: 'it' }); is(rot.data.devices.length === 1 && rows('SELECT token FROM push_devices')[0].token === FCM2, 'rotazione: il nuovo token sostituisce il vecchio');
   const ios = await call('anna', 'POST', '/api/push/register', { platform: 'ios', token: APNS1, deviceId: 'dev-anna-ios1' }); is(ios.data.devices.length === 2, 'più dispositivi per lo stesso account (Android e iOS)');

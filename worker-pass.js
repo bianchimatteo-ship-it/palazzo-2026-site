@@ -1,5 +1,5 @@
 // THE POLITICANDO PASS on the Worker. The season, the prizes, the missions and the numbers are in src/data/pass-season.js; what is earned goes where everything else goes: vouchers in the Reward Center (worker-rewards.js),
-// cosmetics in cosmetic_grants, days of Ad-Free in adfree_grants. Off unless PASS_ENABLED is "1".
+// cosmetics in cosmetic_grants, chests in reward_chests (worker-chests.js), days of Ad-Free in adfree_grants. Off unless PASS_ENABLED is "1".
 //   GET  /api/account/pass            the season, the XP and where it came from, the levels, the missions, the rights, the bonus after level 30
 //   POST /api/account/pass/claim      { track: 'free' | 'premium' | 'bonus', level } or { all: true }
 //   POST /api/account/pass/test       { kind } simulates a purchase; only with PASS_TEST_PURCHASES "1" (never in production): no store product, no price exists
@@ -14,6 +14,7 @@
 import { configOf, conditionFor, dailyMissions, bonusOf, LEVELS, levelOf, PREMIUM, FREE, rewardAt, roleFamily, SEASON, seasonGoals, seasonNow, weeklyMissions } from './src/data/pass-season.js';
 import { METRICS } from './src/data/achievements.js';
 import { grantStatement, issueStatements, romeDayOf } from './worker-rewards.js';
+import { chestStatement } from './worker-chests.js';
 
 export const PASS_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS pass_xp_events (user_id TEXT NOT NULL, season_id TEXT NOT NULL, event_id TEXT NOT NULL, source TEXT NOT NULL, xp INTEGER NOT NULL, day TEXT NOT NULL, career_id TEXT, at TEXT NOT NULL, PRIMARY KEY (user_id, season_id, event_id))',
@@ -198,6 +199,7 @@ async function claimStatements(db, userId, season, cfg, track, level, now, auto)
   const out = [db.prepare('INSERT OR IGNORE INTO pass_claims (user_id, season_id, track, level, claimed_at, auto) VALUES (?, ?, ?, ?, ?, ?)').bind(userId, season.id, track, level, at, auto ? 1 : 0)];
   for (const item of reward.items ?? []) out.push(grantStatement(db, userId, item, 'pass', season.id, at));
   if (reward.voucher) out.push(...(await issueStatements(db, userId, track === 'bonus' ? { source: 'bonus', sourceId: season.id, seasonId: season.id, cycle: level, payload: { options: [{ ...reward.voucher }] } } : { source: 'pass', sourceId: `${track}:${level}`, seasonId: season.id, payload: { options: [{ ...reward.voucher }] } }, { at, when })).statements);
+  if (reward.chest) out.push(await chestStatement(db, userId, { kind: reward.chest, edition: reward.edition ?? null, source: 'pass', sourceId: `${track}:${level}`, seasonId: season.id }, { at, when }));
   if (reward.adFreeDays) out.push(adFreeStatement(db, userId, `pass:${season.id}:${track}:${level}`, reward.adFreeDays, 'pass', at));
   return out;
 }

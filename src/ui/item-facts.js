@@ -1,9 +1,9 @@
 // What the sheet of an object says for the player who is looking at it: owned or not, where it comes from, how long it lasts, what can be done now. Drawn from the profile and the Pass of the account (nothing is decided here).
-import { ITEM_BY_ID, isFree, slotOf } from '../data/cosmetics.js?v=20261222-7';
+import { isFree, slotOf } from '../data/cosmetics.js?v=20261222-7';
 import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem } from '../core/avatar.js?v=20261222-7';
-import { FREE, PREMIUM, rewardAt } from '../data/pass-season.js?v=20261222-7';
+import { rewardAt } from '../data/pass-season.js?v=20261222-7';
+import { originOf } from './prize-view.js?v=20261222-7';
 
-const levelOf = id => { for (const [track, list] of [['free', FREE], ['premium', PREMIUM]]) { const row = list.find(item => item.items?.includes(id)); if (row) return { track, level: row.level }; } return null; };
 const trackName = track => (track === 'free' ? 'percorso gratuito' : 'percorso Premium');
 
 // `value`: the id of an object, or «pass|track|level»
@@ -11,11 +11,11 @@ export function itemFacts(value, snap) {
   const profile = snap.profile ?? {}, pass = snap.pass ?? null, owned = new Set((profile.items ?? []).map(item => item.id)), equipped = profile.equipped ?? {};
   const person = { name: profile.name, avatar: profile.avatar, bio: profile.bio, level: profile.level, equipped };
   const reward = value.startsWith('pass|') ? { track: value.split('|')[1], level: Number(value.split('|')[2]) } : null, row = reward ? rewardAt(reward.track, reward.level) : null;
-  const items = row ? row.items ?? [] : [value], one = items.length === 1 ? items[0] : null, from = reward ?? levelOf(value), slot = one ? slotOf(one) : null;
-  const has = items.every(id => isFree(id) || owned.has(id)), worn = Boolean(slot && slot !== 'avatar' && equipped[slot] === one), ready = Boolean(reward && pass?.claimable.some(item => item.track === reward.track && item.level === reward.level));
-  const source = items.every(isFree) ? 'Gratuito per tutti' : from ? `Livello ${from.level}, ${trackName(from.track)} del Politicando Pass` : ITEM_BY_ID[value] ? 'Politicando Pass' : 'Un traguardo raggiunto';
+  const items = row ? row.items ?? row.holds ?? [] : [value], one = items.length === 1 ? items[0] : null, origin = originOf(items[0]), slot = one ? slotOf(one) : null;
+  const has = items.every(id => isFree(id) || owned.has(id)), worn = Boolean(slot && slot !== 'avatar' && slot !== 'reazione' && equipped[slot] === one), ready = Boolean(reward && pass?.claimable.some(item => item.track === reward.track && item.level === reward.level));
+  const source = reward ? `Livello ${reward.level}, ${trackName(reward.track)} del Politicando Pass` : origin.long;
   const status = worn ? ['In uso', 'ok'] : has ? [items.every(isFree) ? 'Gratuito' : 'Posseduto', 'ok'] : ready ? ['Da riscattare', 'gold'] : ['Bloccato', ''];
-  const actions = worn ? [] : ready && !has ? [{ id: `claim:${reward.track}|${reward.level}`, label: 'Riscatta' }] : has && one && slot !== 'avatar' ? [{ id: `wear:${slot}|${one}`, label: 'Usa nel profilo' }] : has ? [{ id: 'profilo', label: 'Usalo nel profilo' }] : reward ? [] : [{ id: 'pass', label: 'Vai al Pass' }];
+  const actions = worn ? [] : ready && !has ? [{ id: `claim:${reward.track}|${reward.level}`, label: 'Riscatta' }] : has && one && slot === 'reazione' ? [] : has && one && slot !== 'avatar' ? [{ id: `wear:${slot}|${one}`, label: 'Usa nel profilo' }] : has ? [{ id: 'profilo', label: 'Usalo nel profilo' }] : reward || !origin.pass ? [] : [{ id: 'pass', label: 'Vai al Pass' }];
   return { items, title: row?.name ?? '', person, status, facts: [['Come si ottiene', source], ['Durata', 'Permanente: resta tuo anche a stagione finita']], actions };
 }
 

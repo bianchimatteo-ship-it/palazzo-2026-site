@@ -1,7 +1,7 @@
 // POLITICANDO 2026 — MULTIPLAYER, the social layer of the Worker (additive, behind the same MULTIPLAYER_ENABLED switch as worker-multiplayer.js, which calls it):
 //   · presence: a heartbeat (POST /api/mp/presence) with four states — online, in-game, unavailable, offline — read only while the heartbeat is FRESH (two minutes); privacy settings decide who sees what
 //   · matchmaking: stored requests that go on with the game closed (worker-mp-search.js), counted only while they are open; the switch to the AI is always the player's own choice
-//   · blocks, reports and quick messages (no free chat: it would need moderation this site does not have)
+//   · blocks, reports, quick messages and reactions inside a match (with anybody); the free text is only between friends, in worker-mp-chat.js
 //   · the season ranking (rating by results only, never by games started or money), reliability, the personal statistics
 //   · private tournaments of 4, 8 or 16 friends on the same 1-against-1 engine, with a bracket whose every tie is a real match
 //   · the periodic sweep (expiry of lobbies that never started, of invitations and challenges, retention) and the erasure of an account (purgeMultiplayerUser)
@@ -10,6 +10,8 @@ import { forfeit, newMatchConfig, normalizePlayer, partiesClash } from './duel/d
 import { SEARCH, SEARCH_SCHEMA, searchRoutes, sweepSearches } from './worker-mp-search.js';
 import { finishWithWinner as finishTracks } from './worker-mp-tracks.js';
 import { LIVE_LOBBY_MINUTES } from './duel/duel-rules.js';
+import { assertReaction, evidenceStatement, purgeChat, sweepChat, UNREAD_SQL } from './worker-mp-chat.js';
+import { REACTIONS } from './src/data/reactions.js';
 import { nameOf, namesOfMany, userByName, withPublicNames } from './worker-profile.js';   // every name is the PUBLIC one: the login never leaves the account
 export { namesOfMany };
 
@@ -50,8 +52,8 @@ export const QUICK_MESSAGES = Object.freeze({
   'buona-partita': 'Buona partita!', 'ben-giocata': 'Ben giocata.', 'serve-tempo': 'Mi serve ancora un po’ di tempo.', 'proposta-in-arrivo': 'Sto preparando una proposta.',
   'disposto-a-trattare': 'Sono disposto a trattare.', 'rivincita': 'Giochiamo la rivincita?', 'grazie': 'Grazie, partita corretta.'
 });
-export const QUICK_REACTIONS = Object.freeze({ applauso: 'Applauso', sorpreso: 'Sorpreso', daccordo: 'D’accordo', calma: 'Calma' });
-export const REPORT_REASONS = Object.freeze({ offensivo: 'Linguaggio o nomi offensivi', abuso: 'Comportamento scorretto', imbroglio: 'Partita truccata o concordata', altro: 'Altro' });
+export const QUICK_REACTIONS = Object.freeze(Object.fromEntries(REACTIONS.map(item => [item.id, item.name])));
+export const REPORT_REASONS = Object.freeze({ offensivo: 'Linguaggio o nomi offensivi', minacce: 'Minacce o molestie', abuso: 'Comportamento scorretto in partita', imbroglio: 'Partita truccata o concordata', spam: 'Messaggi ripetuti o pubblicità', altro: 'Altro' });
 
 const enc = new TextEncoder();
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -86,6 +88,12 @@ export async function isBlocked(db, a, b) {
 const BLOCKED_TEXT = 'Non puoi interagire con questo giocatore.';
 export async function assertNotBlocked(db, a, b) { if (await isBlocked(db, a, b)) fail(403, BLOCKED_TEXT, { code: 'blocked' }); }
 const pairOf = (a, b) => (a < b ? [a, b] : [b, a]);
+// a block, however it is asked for (the button, or the box in a report): the friendship, the requests and the challenges between the two end with it
+const blockStatements = (db, me, other, at) => [
+  db.prepare('INSERT OR IGNORE INTO mp_blocks (blocker, blocked, at) VALUES (?, ?, ?)').bind(me, other, at),
+  db.prepare('DELETE FROM mp_friends WHERE user_a = ? AND user_b = ?').bind(...pairOf(me, other)),
+  ...['mp_friend_requests', 'mp_challenges'].map(table => db.prepare(`UPDATE ${table} SET status = 'cancelled', updated_at = ? WHERE ((from_user = ? AND to_user = ?) OR (from_user = ? AND to_user = ?)) AND status = 'pending'`).bind(at, me, other, other, me))
+];
 // ---------- batched reads (one query per chunk instead of one per friend) ----------
 // D1 accepts at most 100 bound values in a statement: the ids go in chunks of 40 (the blocks query uses them twice). The answers are the same as the single-row helpers above, row for row.
 const CHUNK = 40;
@@ -166,10 +174,11 @@ export async function hubCounters(db, userId, at) {
     (SELECT COUNT(*) FROM mp_searches WHERE status = 'searching' AND expires_at > ?2 AND (live = 0 OR refreshed_at >= ?4)) AS searching,
     (SELECT COUNT(*) FROM mp_searches WHERE user_id = ?1 AND status = 'searching' AND expires_at > ?2) AS mySearch,
     (SELECT COUNT(*) FROM mp_searches s JOIN mp_matches m ON m.id = s.match_id WHERE s.user_id = ?1 AND s.status = 'matched' AND s.seen_at IS NULL AND m.status = 'ready') AS searchFound,
-    (SELECT COUNT(*) FROM mp_searches WHERE user_id = ?1 AND status IN ('expired', 'invalid') AND seen_at IS NULL) AS searchClosed`).bind(userId, at, plusS(at, -SOCIAL.presenceFreshSeconds), plusS(at, -SOCIAL.queueFreshSeconds)).first();
+    (SELECT COUNT(*) FROM mp_searches WHERE user_id = ?1 AND status IN ('expired', 'invalid') AND seen_at IS NULL) AS searchClosed,
+    ${UNREAD_SQL} AS chatUnread`).bind(userId, at, plusS(at, -SOCIAL.presenceFreshSeconds), plusS(at, -SOCIAL.queueFreshSeconds)).first();
   const n = key => Number(row?.[key] ?? 0);
   // a match of personal tracks (the second term of turnsToPlay): it is the player's turn while his own track runs and the week has no confirmed plan
-  return { friendRequests: n('friendRequests'), challenges: n('challenges'), tournamentInvites: n('tournamentInvites'), turnsToPlay: n('turnsToPlay'), online: n('online'), searching: n('searching'), mySearch: n('mySearch'), searchFound: n('searchFound'), searchClosed: n('searchClosed') };
+  return { friendRequests: n('friendRequests'), challenges: n('challenges'), tournamentInvites: n('tournamentInvites'), turnsToPlay: n('turnsToPlay'), online: n('online'), searching: n('searching'), mySearch: n('mySearch'), searchFound: n('searchFound'), searchClosed: n('searchClosed'), chatUnread: n('chatUnread') };
 }
 
 // ---------- ranking ----------
@@ -464,19 +473,14 @@ export async function socialRoutes(ctx) {
       await limit(db, account.id, 'block', 30, 3600, clock);
       const user = await userByName(db, body.username); if (!user) fail(404, 'Nessun giocatore con questo nome pubblico.', { code: 'no-user' });
       if (user.id === account.id) fail(422, 'Non puoi bloccare te stesso.', { code: 'self' });
-      const [a, b] = pairOf(account.id, user.id);
-      await db.batch([
-        db.prepare('INSERT OR IGNORE INTO mp_blocks (blocker, blocked, at) VALUES (?, ?, ?)').bind(account.id, user.id, at),
-        db.prepare('DELETE FROM mp_friends WHERE user_a = ? AND user_b = ?').bind(a, b),
-        db.prepare("UPDATE mp_friend_requests SET status = 'cancelled', updated_at = ? WHERE ((from_user = ? AND to_user = ?) OR (from_user = ? AND to_user = ?)) AND status = 'pending'").bind(at, account.id, user.id, user.id, account.id),
-        db.prepare("UPDATE mp_challenges SET status = 'cancelled', updated_at = ? WHERE ((from_user = ? AND to_user = ?) OR (from_user = ? AND to_user = ?)) AND status = 'pending'").bind(at, account.id, user.id, user.id, account.id)
-      ]);   // an open search goes on: two people who blocked each other are never paired (worker-mp-search.js)
+      await db.batch(blockStatements(db, account.id, user.id, at));   // an open search goes on: two people who blocked each other are never paired (worker-mp-search.js)
       return ok({ state: 'blocked', username: user.username });
     }
   }
-  const unblock = /^\/api\/mp\/blocks\/([A-Za-z0-9._-]{1,32})$/.exec(path);
+  const unblock = /^\/api\/mp\/blocks\/([^/]{1,240})$/.exec(path);   // a public name can hold spaces and accents
   if (unblock && method === 'DELETE') {
-    const user = await userByName(db, unblock[1]); if (!user) fail(404, 'Nessun giocatore con questo nome pubblico.', { code: 'no-user' });
+    let asked = ''; try { asked = decodeURIComponent(unblock[1]); } catch { /* not a name */ }
+    const user = await userByName(db, asked); if (!user) fail(404, 'Nessun giocatore con questo nome pubblico.', { code: 'no-user' });
     await db.prepare('DELETE FROM mp_blocks WHERE blocker = ? AND blocked = ?').bind(account.id, user.id).run();
     return ok({ state: 'unblocked', username: user.username });
   }
@@ -491,9 +495,9 @@ export async function socialRoutes(ctx) {
       const shared = await db.prepare('SELECT 1 AS one FROM mp_players a JOIN mp_players b ON b.match_id = a.match_id WHERE a.match_id = ? AND a.user_id = ? AND b.user_id = ?').bind(body.matchId, account.id, user.id).first();
       if (shared) matchId = body.matchId;
     }
-    await db.prepare('INSERT INTO mp_reports (id, reporter, reported, match_id, reason, note, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(randomHex(8), account.id, user.id, matchId, reason, note || null, at).run();
-    if (body.block === true) await db.prepare('INSERT OR IGNORE INTO mp_blocks (blocker, blocked, at) VALUES (?, ?, ?)').bind(account.id, user.id, at).run();
-    return ok({ state: 'reported', username: user.username, blocked: body.block === true }, 201);
+    const id = randomHex(8), evidence = body.message === undefined || body.message === null ? null : await evidenceStatement(db, id, { reporter: account.id, reported: user.id, seq: body.message });
+    await db.batch([db.prepare('INSERT INTO mp_reports (id, reporter, reported, match_id, reason, note, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, account.id, user.id, matchId, reason, note || null, at), ...(evidence ? [evidence] : []), ...(body.block === true ? blockStatements(db, account.id, user.id, at) : [])]);
+    return ok({ state: 'reported', username: user.username, blocked: body.block === true, withMessage: Boolean(evidence) }, 201);
   }
 
   // ----- quick messages and reactions, inside a match
@@ -505,6 +509,7 @@ export async function socialRoutes(ctx) {
     if (rival?.user_id && await isBlocked(db, account.id, rival.user_id)) fail(403, BLOCKED_TEXT, { code: 'blocked' });
     const code = String(body.code ?? '');
     if (!QUICK_MESSAGES[code] && !QUICK_REACTIONS[code]) fail(422, 'Messaggio non previsto.', { code: 'bad-code' });
+    if (QUICK_REACTIONS[code]) await assertReaction(db, account.id, code);   // four are for everybody, the others are objects of the account
     await limit(db, account.id, `say:${say[1]}`, 8, 600, clock);
     let eventId = null;
     if (body.eventId !== undefined && body.eventId !== null) {
@@ -746,6 +751,7 @@ export async function sweepMultiplayer(db, at, { force = false, pairing = null }
   await del('quick', "DELETE FROM mp_quick WHERE match_id IN (SELECT id FROM mp_matches WHERE status IN ('finished','abandoned') AND finished_at < ?)", plusH(at, -24 * R.eventsDays));
   await del('challenges-old', "DELETE FROM mp_challenges WHERE status <> 'pending' AND updated_at < ?", plusH(at, -24 * R.challengesDays));
   await del('reports', 'DELETE FROM mp_reports WHERE at < ?', plusH(at, -24 * R.reportsDays));
+  out.purged.chat = await sweepChat(db, at).catch(() => 0);
   const oldMatches = (await db.prepare("SELECT id FROM mp_matches WHERE status IN ('finished','abandoned') AND finished_at < ? LIMIT 200").bind(plusH(at, -24 * R.finishedMatchesDays)).all().catch(() => ({ results: [] }))).results ?? [];
   for (const row of oldMatches) await deleteMatchRows(db, row.id);
   out.purged.matches = oldMatches.length;
@@ -832,6 +838,7 @@ export async function purgeMultiplayerUser(db, userId, at) {
     await db.prepare('UPDATE mp_tournaments SET owner_id = NULL WHERE owner_id = ?').bind(userId).run();
     await db.prepare('DELETE FROM mp_tournament_invites WHERE user_id = ? OR from_user = ?').bind(userId, userId).run();
   }
+  if (await tableExists(db, 'mp_chat')) await purgeChat(db, userId);   // before the reports: their copies are found through them
   const steps = [
     ['mp_friend_requests', 'from_user = ? OR to_user = ?', 2], ['mp_friends', 'user_a = ? OR user_b = ?', 2], ['mp_challenges', 'from_user = ? OR to_user = ?', 2],
     ['mp_blocks', 'blocker = ? OR blocked = ?', 2], ['mp_reports', 'reporter = ? OR reported = ?', 2], ['mp_settings', 'user_id = ?', 1], ['mp_presence', 'user_id = ?', 1], ['mp_queue', 'user_id = ?', 1], ['mp_searches', 'user_id = ?', 1],

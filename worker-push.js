@@ -8,6 +8,7 @@
 //   · secrets:  FCM_SERVICE_ACCOUNT_JSON (the Firebase service-account key, as one JSON string) and, for iOS, APNS_KEY_P8, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC (the bundle id), APNS_ENV ("production" or
 //               "development"). They are Worker secrets: they are not in the code, in the client, in a public file or in the repository. Without them the notification is kept pending and the status says why.
 import { nameOf as publicName } from './worker-profile.js';
+import { UNREAD_SQL } from './worker-mp-chat.js';
 import { clocksOf, hasTurnClock } from './worker-mp-tracks.js';
 export const PUSH_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS push_devices (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, device_id TEXT NOT NULL, platform TEXT NOT NULL, token TEXT NOT NULL, token_hash TEXT NOT NULL, session_hash TEXT, locale TEXT NOT NULL DEFAULT \'it\', app_version TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
@@ -22,9 +23,11 @@ export const PUSH_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS push_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)'
 ];
 
+export const PUSH_QUIET_SCHEMA = ['CREATE TABLE IF NOT EXISTS push_quiet (user_id TEXT PRIMARY KEY, from_hour INTEGER NOT NULL, to_hour INTEGER NOT NULL, zone TEXT NOT NULL, updated_at TEXT NOT NULL)'];   // migrations/0023
 // The categories the player can switch on and off one by one (Impostazioni → Notifiche push). `channel` is the Android notification channel (created by the app); `priority` the delivery priority.
 export const PUSH_CATEGORIES = Object.freeze({
   friend_request: { channel: 'politicando_social', priority: 'high', label: ['Richieste di amicizia', 'Friend requests'] },
+  chat: { channel: 'politicando_social', priority: 'normal', optIn: true, label: ['Messaggi degli amici', 'Messages from friends'] },   // off until the player asks for it; the text never says who wrote or what
   challenge: { channel: 'politicando_social', priority: 'high', label: ['Sfide e inviti', 'Challenges and invitations'] },
   turn_confirmed: { channel: 'politicando_turns', priority: 'high', label: ['Turno confermato dall’avversario', 'Opponent confirmed the turn'] },
   negotiation: { channel: 'politicando_turns', priority: 'high', label: ['Trattative', 'Negotiations'] },
@@ -34,7 +37,7 @@ export const PUSH_CATEGORIES = Object.freeze({
   game_news: { channel: 'politicando_news', priority: 'normal', label: ['Comunicazioni importanti del gioco', 'Important game announcements'] }
 });
 export const CATEGORY_IDS = Object.freeze(Object.keys(PUSH_CATEGORIES));
-const defaultCategories = () => Object.fromEntries(CATEGORY_IDS.map(id => [id, true]));
+const defaultCategories = () => Object.fromEntries(CATEGORY_IDS.map(id => [id, !PUSH_CATEGORIES[id].optIn]));
 // Title and body, Italian then English; `{name}` is the user name of the other player, `{week}` and `{hours}` numbers. Short on purpose: the system draws them.
 const TEXTS = Object.freeze({
   friend_request: { it: ['Richiesta di amicizia', '{name} vuole aggiungerti agli amici.'], en: ['Friend request', '{name} wants to add you as a friend.'] },
@@ -56,9 +59,10 @@ const TEXTS = Object.freeze({
   match_won: { it: ['Partita conclusa', 'Hai vinto la partita.'], en: ['Match over', 'You won the match.'] },
   match_lost: { it: ['Partita conclusa', 'La partita è finita: hai perso.'], en: ['Match over', 'The match is over: you lost.'] },
   match_over: { it: ['Partita conclusa', 'La partita è finita: apri il resoconto.'], en: ['Match over', 'The match is over: open the report.'] },
+  chat_message: { it: ['Nuovo messaggio', 'Un amico ti ha scritto: apri il gioco per leggere.'], en: ['New message', 'A friend wrote to you: open the game to read it.'] },
   test: { it: ['Notifica di prova', 'Le notifiche di Politicando 2026 funzionano su questo telefono.'], en: ['Test notification', 'Politicando 2026 notifications work on this phone.'] }
 });
-const CATEGORY_OF = Object.freeze({ challenge_accepted: 'challenge', challenge_declined: 'challenge', negotiation_proposal: 'negotiation', negotiation_answer: 'negotiation', tournament_invite: 'challenge', tournament_round: 'challenge', lobby_joined: 'challenge', match_found: 'challenge', search_expired: 'challenge', conclude_proposal: 'negotiation', match_started: 'turn_resolved', match_won: 'match_result', match_lost: 'match_result', match_over: 'match_result', test: null });
+const CATEGORY_OF = Object.freeze({ chat_message: 'chat', challenge_accepted: 'challenge', challenge_declined: 'challenge', negotiation_proposal: 'negotiation', negotiation_answer: 'negotiation', tournament_invite: 'challenge', tournament_round: 'challenge', lobby_joined: 'challenge', match_found: 'challenge', search_expired: 'challenge', conclude_proposal: 'negotiation', match_started: 'turn_resolved', match_won: 'match_result', match_lost: 'match_result', match_over: 'match_result', test: null });
 const ICON = 'ic_stat_politicando';
 const GOLD = '#C4A66A';
 const MAX_DEVICES = 8;
@@ -78,7 +82,7 @@ const enabled = env => String(env?.PUSH_ENABLED ?? '') === '1';
 export const _internals = { redact: undefined };
 
 let schemaReady = null;
-const ensurePushSchema = db => (schemaReady ??= db.batch(PUSH_SCHEMA.map(sql => db.prepare(sql))).catch(error => { schemaReady = null; throw error; }));
+export const ensurePushSchema = db => (schemaReady ??= db.batch([...PUSH_SCHEMA, ...PUSH_QUIET_SCHEMA].map(sql => db.prepare(sql))).catch(error => { schemaReady = null; throw error; }));
 export const resetPushSchemaCache = () => { schemaReady = null; tokenCache.fcm = null; };
 
 // A message that could carry a token never goes to a log: tokens and keys are replaced before anything is written.
@@ -172,6 +176,17 @@ const prefsOf = async (db, userId) => {
   return { enabled: Boolean(row?.enabled), categories: { ...defaultCategories(), ...(parse(row?.categories) ?? {}) } };
 };
 // Queue one notification for one user, only when the user has switched push on, left the category on and has at least one device. The dedupe key makes the same event a single message.
+// ---------- quiet hours ----------
+// Chosen by the player with the time zone of his phone. What would arrive in those hours waits for their end (it is not lost); the test notification is the only one that does not wait.
+const quietOf = async (db, userId) => db.prepare('SELECT from_hour, to_hour, zone FROM push_quiet WHERE user_id = ?').bind(userId).first().catch(() => null);
+export function quietUntil(quiet, at) {
+  if (!quiet || quiet.from_hour === quiet.to_hour) return null;
+  let hour, minute;
+  try { const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: quiet.zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(at)).map(p => [p.type, Number(p.value)])); ({ hour, minute } = parts); } catch { return null; }
+  const { from_hour: from, to_hour: to } = quiet, inside = from < to ? hour >= from && hour < to : hour >= from || hour < to;
+  return inside ? plusMinutes(at, ((to - hour + 24) % 24) * 60 - minute) : null;
+}
+const validZone = zone => { try { new Intl.DateTimeFormat('en-GB', { timeZone: zone }); return typeof zone === 'string' && zone.length <= 60; } catch { return false; } };
 export async function pushNotify(db, userId, event, { vars = {}, route = 'multiplayer', dedupe, clock, category = null } = {}) {
   const cat = category ?? CATEGORY_OF[event] ?? event;
   if (!PUSH_CATEGORIES[cat] && event !== 'test') return { queued: false, reason: 'category' };
@@ -196,6 +211,12 @@ export async function deliverPending(env, db, { clock, fetchImpl = fetch, limit 
     const payload = parse(row.payload) ?? {};
     const prefs = await prefsOf(db, row.user_id);
     if (payload.event !== 'test' && (!prefs.enabled || prefs.categories[row.category] === false)) { await db.prepare('UPDATE push_outbox SET status = \'skipped\', last_error = ? WHERE id = ?').bind('switched-off', row.id).run(); out.skipped++; continue; }
+    if (payload.event === 'chat_message') {   // read in the meantime, muted, blocked, not friends any more: there is nothing to say
+      const unread = await db.prepare(`SELECT ${UNREAD_SQL} AS n`).bind(row.user_id).first().catch(() => null);
+      if (!Number(unread?.n)) { await db.prepare('UPDATE push_outbox SET status = \'skipped\', last_error = ? WHERE id = ?').bind('already-read', row.id).run(); out.skipped++; continue; }
+    }
+    const later = payload.event === 'test' ? null : quietUntil(await quietOf(db, row.user_id), at);
+    if (later) { await db.prepare('UPDATE push_outbox SET status = \'pending\', next_at = ?, last_error = ? WHERE id = ?').bind(later, 'quiet-hours', row.id).run(); out.quiet = (out.quiet ?? 0) + 1; continue; }
     const devices = (await db.prepare('SELECT id, platform, token, locale FROM push_devices WHERE user_id = ?').bind(row.user_id).all()).results ?? [];
     if (!devices.length) { await db.prepare('UPDATE push_outbox SET status = \'skipped\', last_error = ? WHERE id = ?').bind('no-device', row.id).run(); out.skipped++; continue; }
     let delivered = 0, retry = null, unconfigured = false;
@@ -353,8 +374,8 @@ async function limit(db, userId, name, max, seconds, clock) {
 const publicState = async (env, db, account) => {
   const prefs = await prefsOf(db, account.id);
   const devices = (await db.prepare('SELECT device_id, platform, updated_at FROM push_devices WHERE user_id = ?').bind(account.id).all()).results ?? [];
-  const providers = providersConfigured(env);
-  return { enabled: prefs.enabled, categories: prefs.categories, available: enabled(env), providers, devices: devices.map(item => ({ deviceId: item.device_id, platform: item.platform, updatedAt: item.updated_at })) };
+  const providers = providersConfigured(env), quiet = await quietOf(db, account.id);
+  return { enabled: prefs.enabled, categories: prefs.categories, quiet: quiet ? { from: quiet.from_hour, to: quiet.to_hour, zone: quiet.zone } : null, available: enabled(env), providers, devices: devices.map(item => ({ deviceId: item.device_id, platform: item.platform, updatedAt: item.updated_at })) };
 };
 export async function handlePush(request, env, url, { json, accountOf, ensureSchema, clock = null, fetchImpl = fetch, after = null }) {
   const path = url.pathname.replace(/\/+$/, '');
@@ -383,6 +404,12 @@ export async function handlePush(request, env, url, { json, accountOf, ensureSch
       if (body.categories && typeof body.categories === 'object') for (const id of CATEGORY_IDS) if (typeof body.categories[id] === 'boolean') categories[id] = body.categories[id];
       const next = typeof body.enabled === 'boolean' ? body.enabled : current.enabled;
       await db.prepare('INSERT INTO push_prefs (user_id, enabled, categories, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET enabled = excluded.enabled, categories = excluded.categories, updated_at = excluded.updated_at').bind(account.id, next ? 1 : 0, JSON.stringify(categories), at).run();
+      if (body.quiet === null) await db.prepare('DELETE FROM push_quiet WHERE user_id = ?').bind(account.id).run();
+      else if (body.quiet !== undefined) {
+        const hour = value => Number.isInteger(value) && value >= 0 && value <= 23, q = body.quiet;
+        if (!hour(q?.from) || !hour(q?.to) || q.from === q.to || !validZone(q.zone)) fail(422, 'Ore di silenzio non valide.', { code: 'quiet' });
+        await db.prepare('INSERT INTO push_quiet (user_id, from_hour, to_hour, zone, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET from_hour = excluded.from_hour, to_hour = excluded.to_hour, zone = excluded.zone, updated_at = excluded.updated_at').bind(account.id, q.from, q.to, q.zone, at).run();
+      }
       return json(request, { ok: true, ...(await publicState(env, db, account)) });
     }
     if (path === '/api/push/register' && request.method === 'POST') {
@@ -426,7 +453,7 @@ export async function handlePush(request, env, url, { json, accountOf, ensureSch
 // Used by the account code: a signed-out session takes its devices with it; a deleted account leaves no device, preference or queued message. Both tolerate the tables not existing yet.
 export const forgetSession = (db, sessionHash) => db.prepare('DELETE FROM push_devices WHERE session_hash = ?').bind(sessionHash).run().catch(() => null);
 export async function purgeUserPush(db, userId) {
-  for (const sql of ['DELETE FROM push_devices WHERE user_id = ?', 'DELETE FROM push_prefs WHERE user_id = ?', 'DELETE FROM push_outbox WHERE user_id = ?']) await db.prepare(sql).bind(userId).run().catch(() => null);
+  for (const sql of ['DELETE FROM push_devices WHERE user_id = ?', 'DELETE FROM push_prefs WHERE user_id = ?', 'DELETE FROM push_quiet WHERE user_id = ?', 'DELETE FROM push_outbox WHERE user_id = ?']) await db.prepare(sql).bind(userId).run().catch(() => null);
 }
 // Daily housekeeping (scheduled): finished or dead messages older than a week, the rate-limit rows, the devices whose session is gone.
 export async function cleanupPush(db, { clock } = {}) {

@@ -4,11 +4,13 @@
 //   POST /api/account/deposit/claim     { ledgerId, careerId, requestId, option? }: the Worker checks the career IT holds and fixes the voucher to it, once (compare-and-swap on the state)
 //   POST /api/account/deposit/ack       { ledgerId, careerId }: the career holds the prize and was saved
 //   POST /api/account/deposit/release    { ledgerId }: a voucher fixed to a career that no longer exists in the account goes back to the deposit
+//   POST /api/account/deposit/chest/open, /chest/seen   the chests (worker-chests.js): the deposit lists them, with the progress of the weekly one
 //   GET  /api/account/achievements      the achievements of the account (from the careers online and the Multiplayer)
 // How a claim survives everything: the state moves pending → assigned → delivered. A lost answer is repeated with the same requestId (or the same career) and gets the same row; a voucher assigned and not confirmed is applied
 // again by id when that career is opened, on any device (the save keeps the ids it has received: src/core/funds-credit.js); two devices cannot take the same voucher because the UPDATE asks for state = 'pending'.
 // RESIDUAL RISK: the career is played on the device. The Worker checks the copy it holds, it cannot stop a player from editing a save by hand. The prizes give nothing in the Multiplayer.
 import { careerFactsOf, optionFor, payloadOfDay, ROTATION, rotationOf, voucherFor, weekdayOf, VIDEO_VOUCHERS, BLOCK_VOUCHERS, COMMUNITY_VOUCHERS } from './src/data/rewards-center.js';
+import { chestsOf, openChest, seenChest, weeklyChests } from './worker-chests.js';
 import { ACHIEVEMENTS, ACHIEVEMENTS_VERSION, METRICS, TIER_VOUCHERS, achievementValues, careerMetrics, mergeMetrics, reachedTiers, tierItems } from './src/data/achievements.js';
 
 export const REWARDS_SCHEMA = [
@@ -114,6 +116,7 @@ export async function settleAchievements(db, userId, { retro = false, ref = null
   return fresh;
 }
 export const grantStatement = (db, userId, itemId, source, seasonId, at) => db.prepare('INSERT OR IGNORE INTO cosmetic_grants (user_id, item_id, source, season_id, granted_at) VALUES (?, ?, ?, ?, ?)').bind(userId, itemId, source, seasonId, at);
+export const CHEST_TOOLS = Object.freeze({ grantStatement, issueStatements });
 export const ownedItems = async (db, userId) => ((await db.prepare('SELECT item_id AS id, source, season_id AS seasonId, granted_at AS at FROM cosmetic_grants WHERE user_id = ? ORDER BY granted_at').bind(userId).all()).results ?? []);
 
 // ---------- what the older routes give to the deposit (they call these when the client says `deposit: true`) ----------
@@ -127,9 +130,10 @@ const expire = async (db, userId, at) => {
   const rows = (await db.prepare("SELECT ledger_id, user_id FROM credit_ledger WHERE user_id = ? AND state = 'pending' AND expires_at IS NOT NULL AND expires_at < ?").bind(userId, at).all()).results ?? [];
   for (const row of rows) await db.batch([logStatement(db, row, 'scadenza', null, null, at), db.prepare("UPDATE credit_ledger SET state = 'expired', updated_at = ? WHERE ledger_id = ? AND state = 'pending'").bind(at, row.ledger_id)]);
 };
-export async function depositOf(db, userId, { unpackSave, rotate = true, now = Date.now() }) {
+export async function depositOf(db, userId, { unpackSave, rotate = true, now = Date.now(), env = null }) {
   const at = new Date(now).toISOString(), day = romeDayOf(now);
   await expire(db, userId, at);
+  const weekly = await weeklyChests(env, db, userId, day, at), chests = await chestsOf(db, userId, CHEST_TOOLS, now);   // (before the vouchers: an opening resumed here gives its own)
   const [open, delivered, claim, careers, doubled] = await Promise.all([
     db.prepare("SELECT * FROM credit_ledger WHERE user_id = ? AND state IN ('pending','assigned') ORDER BY created_at DESC LIMIT 400").bind(userId).all(),
     db.prepare("SELECT ledger_id AS ledgerId, career_id AS careerId, chosen, amount, source FROM credit_ledger WHERE user_id = ? AND state = 'delivered' AND career_id IS NOT NULL AND source <> 'iap' ORDER BY delivered_at DESC LIMIT 400").bind(userId).all(),
@@ -139,7 +143,7 @@ export async function depositOf(db, userId, { unpackSave, rotate = true, now = D
   ]);
   const today = weekdayOf(day), daily = claim?.careerId === DEPOSIT ? (await voucherIds(userId, dailyVoucher(day))).ledgerId : null;
   return {
-    ok: true, day, vouchers: (open.results ?? []).map(publicVoucher), deliveries: (delivered.results ?? []).map(row => ({ ledgerId: row.ledgerId, careerId: row.careerId, chosen: parse(row.chosen), amount: row.amount })), careers,
+    ok: true, day, chests, weekly, vouchers: (open.results ?? []).map(publicVoucher), deliveries: (delivered.results ?? []).map(row => ({ ledgerId: row.ledgerId, careerId: row.careerId, chosen: parse(row.chosen), amount: row.amount })), careers,
     week: ROTATION.map(item => ({ day: item.day, title: rotate ? item.title : ROTATION[0].title, options: rotate ? item.options : ROTATION[0].options, choose: Boolean(rotate && item.choose), byRole: Boolean(rotate && item.byRole), today: item.day === today })),
     today: { claimed: Boolean(claim), ledgerId: daily, doubled: daily ? (doubled.results ?? []).some(row => row.id === daily) : false, title: rotate ? rotationOf(day).title : ROTATION[0].title }
   };
@@ -210,10 +214,12 @@ export async function doubleStatements(db, userId, ledgerId, when) {
 export async function handleRewards(request, env, url, { json, account, db, unpackSave, romeRotation }) {
   const path = url.pathname, send = ([status, body]) => json(request, body, status);
   const body = request.method === 'POST' ? await request.json().catch(() => null) : null;
-  if (path === '/api/account/deposit' && request.method === 'GET') return json(request, await depositOf(db, account.id, { unpackSave, rotate: romeRotation }));
+  if (path === '/api/account/deposit' && request.method === 'GET') return json(request, await depositOf(db, account.id, { unpackSave, rotate: romeRotation, env }));
   if (path === '/api/account/deposit/history' && request.method === 'GET') return json(request, { ok: true, history: await historyOf(db, account.id) });
   if (path === '/api/account/deposit/claim' && request.method === 'POST') return send(await claimVoucher(db, account.id, body, unpackSave));
   if (path === '/api/account/deposit/ack' && request.method === 'POST') return send(await ackVoucher(db, account.id, body));
+  if (path === '/api/account/deposit/chest/open' && request.method === 'POST') return send(await openChest(db, account.id, body?.id, CHEST_TOOLS));
+  if (path === '/api/account/deposit/chest/seen' && request.method === 'POST') return send(await seenChest(db, account.id, body?.id));
   if (path === '/api/account/deposit/release' && request.method === 'POST') return send(await releaseVoucher(db, account.id, body, unpackSave));
   if (path === '/api/account/achievements' && request.method === 'GET') {
     // the careers online that were never read (saved before this version) are read now, once; then the matches of the Multiplayer

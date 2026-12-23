@@ -25,7 +25,7 @@ try {
   eq((await pass(A)).enabled, false, 'Senza PASS_ENABLED il Pass non c’è.'); env.PASS_ENABLED = '1';
   eq((await buy(A, 'stagione')).status, 404, 'L’acquisto di prova esiste solo su TEST.'); env.PASS_TEST_PURCHASES = '1';
   eq([D.FREE.length, D.PREMIUM.length, D.PREMIUM.map(r => r.level).join() === Array.from({ length: 30 }, (_, i) => i + 1).join(), D.FREE.every(r => r.level % 2 === 0)], [15, 30, true, true], '15 premi gratuiti ai livelli pari, 30 Premium.');
-  const cos = D.PREMIUM.filter(r => r.items); ok(cos.length >= 18 && cos.filter(r => r.items.some(i => i.startsWith('avatar-'))).length >= 8, 'Almeno 18 premi estetici, almeno 8 per l’avatar.');
+  const cos = D.PREMIUM.filter(r => r.items ?? r.holds); ok(cos.length >= 18 && cos.filter(r => (r.items ?? r.holds).some(i => i.startsWith('avatar-'))).length >= 8, 'Almeno 18 premi estetici, almeno 8 per l’avatar.');
   ok([10, 20, 30].every(level => D.rewardAt('premium', level).top), 'Traguardi forti a 10, 20 e 30.'); eq(D.PREMIUM.filter(r => r.adFreeDays).map(r => [r.level, r.adFreeDays]), [[30, 30]], 'I 30 giorni di Ad-Free sono solo al livello 30.');
   ok([...D.seasonItems('free'), ...D.seasonItems('premium')].every(id => id.startsWith('avatar-') || C.ITEM_BY_ID[id]), 'Ogni oggetto premiato esiste nel catalogo.');
   // ---- 2. XP of the time played: server time, a cap a day, never twice
@@ -51,7 +51,7 @@ try {
   const L = await register(); give(L, 1250); state = await pass(L); eq([state.level, state.claimable.length], [12, 6], 'Livello 12: sei premi gratuiti pronti.');
   eq((await claim(L, { track: 'premium', level: 3 })).code, 'locked', 'Senza Premium il premio resta chiuso.'); eq((await claim(L, { track: 'free', level: 14 })).code, 'locked', 'Un livello non raggiunto resta chiuso.'); eq((await claim(L, { track: 'free', level: 3 })).code, 'invalid', 'Al livello 3 non c’è un premio gratuito.');
   const twice = await Promise.all([claim(L, { track: 'free', level: 2 }), claim(L, { track: 'free', level: 2 })]); eq(twice.filter(r => r.claimed?.length).length, 1, 'Riscattare due volte insieme: un premio.'); eq(one("SELECT COUNT(*) AS n FROM credit_ledger WHERE user_id = ? AND source = 'pass'", L.id).n, 1, 'Un solo premio nel deposito.');
-  await claim(L, { track: 'free', level: 12 }); eq(sql("SELECT item_id AS id FROM cosmetic_grants WHERE user_id = ? AND source = 'pass'", L.id).map(r => r.id), ['title-impegno-civico'], 'Il titolo resta all’account.');
+  await claim(L, { track: 'free', level: 12 }); eq(sql("SELECT item_id AS id FROM cosmetic_grants WHERE user_id = ? AND source = 'pass'", L.id).map(r => r.id), ['react-stretta', 'title-impegno-civico'], 'Il titolo e la reazione restano all’account.');
   const bought = await buy(L, 'stagione'); eq([bought.ok, bought.pass.premium.active, bought.pass.claimable.filter(r => r.track === 'premium').length], [true, true, 12], 'Comprato tardi: si aprono tutti i livelli già raggiunti.'); eq((await buy(L, 'stagione')).code, 'owned', 'Non si paga due volte.'); eq((await buy(L, 'bundle')).code, 'owned', 'Nemmeno con il bundle.');
   const everything = await claim(L, { all: true }); eq([everything.claimed.length, everything.pass.claimable.length], [16, 0], 'Riscatta tutto.'); ok(sql("SELECT item_id AS id FROM cosmetic_grants WHERE user_id = ?", L.id).some(r => r.id === 'avatar-outfit-rappresentanza'), 'Il completo è nel guardaroba.');
   // ---- 6. level 30 and the bonus

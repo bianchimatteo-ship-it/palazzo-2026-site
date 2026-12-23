@@ -5,11 +5,13 @@ import { testAccessGate, privateResponse } from './worker-test-access.js';
 import { handleTranslate } from './worker-translate.js';
 import { handleBilling, BILLING_SCHEMA } from './worker-billing.js';
 import { PROFILE_SCHEMA, PROFILE_TABLES, handleProfile } from './worker-profile.js';
+import { CHESTS_SCHEMA, CHESTS_TABLES, weeklyChests } from './worker-chests.js';
 import { PASS_SCHEMA, PASS_TABLES, handlePass, passAfterSave, passCards, passEnabled, settlePass, videoXp } from './worker-pass.js';
 import { handleRewards, afterCareerSaved, careersOf, issueStatements, videoVoucher, dailyVoucher, blockVoucher, communityVouchers, doubleStatements, DEPOSIT, LEDGER_COLUMNS, REWARDS_SCHEMA, REWARDS_TABLES } from './worker-rewards.js';
 import { handleTestLab } from './worker-testlab.js';
 import { handleQa } from './worker-qa.js';
 import { searchPairing, sweepRunningMatches, handleMultiplayer, ensureMultiplayerSchema, multiplayerEnabled } from './worker-multiplayer.js';
+import { reportsForStaff } from './worker-mp-chat.js';
 import { purgeMultiplayerUser, sweepMultiplayer } from './worker-mp-social.js';
 import { handlePush, pushSweep, deliverPending, forgetSession, purgeUserPush, cleanupPush } from './worker-push.js';
 import { REWARD_MIGRATION, REWARD_COLUMNS, ACTIVITY_KEEP_DAYS, MAIL_SUBJECTS, RETENTION, PORTAL_PATHS } from './worker-constants.js';
@@ -207,7 +209,9 @@ const SCHEMA = [
   // In-app purchases (migrations/0011_billing.sql has the same text, worker-billing.js): purchases, entitlements, funds credit ledger and the notifications received from Google Play.
   ...BILLING_SCHEMA, ...REWARDS_SCHEMA,
   // The global profile and the Politicando Pass (migrations/0020_reward_center_pass.sql has the same text; worker-profile.js, worker-pass.js).
-  ...PROFILE_SCHEMA, ...PASS_SCHEMA
+  ...PROFILE_SCHEMA, ...PASS_SCHEMA,
+  // The chests (migrations/0023_chests_chat.sql has the same text; worker-chests.js).
+  ...CHESTS_SCHEMA
 ];
 let schemaReady = null;
 // Migration «0006-rewards»: the columns that tables made by an earlier version of the rewards lack. The tables are read with PRAGMA table_info and a column is added ONLY when it is missing; any other error
@@ -664,7 +668,7 @@ async function deleteAccountData(db, userId) {
     db.prepare('DELETE FROM reward_ad_extra WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM entitlements WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM credit_ledger WHERE user_id = ?').bind(userId),
-    ...[...REWARDS_TABLES, ...PROFILE_TABLES, ...PASS_TABLES].map(table => db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId)),
+    ...[...REWARDS_TABLES, ...PROFILE_TABLES, ...PASS_TABLES, ...CHESTS_TABLES].map(table => db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId)),
     db.prepare('DELETE FROM purchases WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM purchase_apple WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM users WHERE id = ?').bind(userId)
@@ -1157,6 +1161,7 @@ async function handleAccounts(request, env, url) {
       .bind(account.id, day, new Date().toISOString(), careerId, device, account.id, `d:${day}`, REWARD_DAILY_MS).run();
     // the prize of the day (the weekly rotation) goes to the deposit; the row of the claim says it did, so that a request repeated after a lost answer finds or completes the same voucher
     const row = await taken();
+    if (written?.meta?.changes > 0) { try { await weeklyChests(env, db, account.id, day); } catch (error) { console.error('weeklyChests', String(error?.message ?? error).slice(0, 120)); } }   // the fifth of the week brings the silver chest (reading the deposit gives it again if this stops)
     if (row?.careerId === DEPOSIT && deposit) {
       const voucher = await issueStatements(db, account.id, dailyVoucher(day, dailyRotation(env)));
       await db.batch(voucher.statements);
@@ -1402,6 +1407,12 @@ async function handleApi(request, env, ctx = null) {
       const body = await request.json().catch(() => ({}));
       return json(request, { ok: true, saved: await recordInstalls(env.ACCOUNTS, { day: String(body.day ?? ''), store: String(body.store ?? ''), installs: Number(body.installs), source: body.source }) });
     } catch (error) { return json(request, { error: error.status ? error.message : 'Errore interno delle statistiche.' }, error.status ?? 500); }
+  }
+  // the reports of the players (Multiplayer and chat between friends), for the owner only
+  if (url.pathname === '/api/admin/reports' && request.method === 'GET') {
+    if (!await sessionValid(env, request)) return json(request, { error: 'Sessione amministrativa non valida o scaduta.' }, 401);
+    if (!env.ACCOUNTS) return json(request, { error: 'Gli account non sono configurati su questo sito.' }, 503);
+    try { return json(request, { ok: true, ...(await reportsForStaff(env.ACCOUNTS)) }); } catch { return json(request, { error: 'Errore interno delle segnalazioni.' }, 500); }
   }
   if (url.pathname === '/api/admin' && request.method === 'PUT') {
     if (!await sessionValid(env, request)) return json(request, { error: 'Sessione amministrativa scaduta: inserisci di nuovo il PIN.' }, 401);

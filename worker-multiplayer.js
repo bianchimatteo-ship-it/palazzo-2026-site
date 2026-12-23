@@ -10,6 +10,8 @@
 import {
   CATALOG, SEATS, createDuel, partiesClash, forfeit, newMatchConfig, normalizePlayer, objectiveStatus, optionsFor, other, prudentDecisions, proposeDeal, resolveWeek, respondDeal, revokeDeal, validateDecisions, viewFor, stableHash
 } from './duel/duel-engine.js';
+import { CHAT_SCHEMA, chatRoutes, mayChat } from './worker-mp-chat.js';
+import { ensurePushSchema, pushNotify } from './worker-push.js';
 import { HttpError, SOCIAL, QUICK_MESSAGES, QUICK_REACTIONS, REPORT_REASONS, SOCIAL_SCHEMA, socialRoutes, sweepMultiplayer, afterMatchFinished, hubCounters, presenceFor, presenceForMany, isBlocked, assertNotBlocked, settingsOf } from './worker-mp-social.js';
 import { nameKey } from './src/data/cosmetics.js';
 import { cardsOf, nameOf, namesOfMany, PROFILE_SCHEMA, publicProfile, searchNames, userByName, withPublicNames } from './worker-profile.js';
@@ -63,7 +65,7 @@ const plus = (iso, hours) => new Date(Date.parse(iso) + hours * 3600000).toISOSt
 const parse = text => { try { return JSON.parse(text); } catch { return null; } };
 
 let schemaReady = null;
-const ensureMpSchema = db => (schemaReady ??= db.batch([...PROFILE_SCHEMA, ...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...TRACK_SCHEMA].map(sql => db.prepare(sql))).catch(error => { schemaReady = null; throw error; }));
+const ensureMpSchema = db => (schemaReady ??= db.batch([...PROFILE_SCHEMA, ...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...CHAT_SCHEMA, ...TRACK_SCHEMA].map(sql => db.prepare(sql))).catch(error => { schemaReady = null; throw error; }));
 export const ensureMultiplayerSchema = db => ensureMpSchema(db);
 export const resetMpSchemaCache = () => { schemaReady = null; };
 
@@ -525,6 +527,9 @@ async function route(request, env, db, account, url, path, body, clock, levels =
   if (path === '/api/mp/rules' && method === 'GET') return ok({ rules: publicRules() });
   const social = await socialRoute({ db, account, path, method, body, url, at, clock, levels });
   if (social) return social;
+  const notify = env.PUSH_ENABLED === '1' ? async (to, dedupe) => { await ensurePushSchema(db); return pushNotify(db, to, 'chat_message', { route: 'multiplayer:chat', dedupe, clock }); } : null;
+  const chat = await chatRoutes({ db, account, path, method, body, url, at, clock, limit, ok, notify });
+  if (chat) return chat;
   const extra = await socialRoutes({ db, account, path, method, body, url, at, clock, limit, ok, helpers: { loadMatch, activeCount, MAX_ACTIVE, AI_LEVELS, aiSetup: aiPlayerSetup } });
   if (extra) return extra;
   // ----- lists
@@ -648,7 +653,10 @@ async function route(request, env, db, account, url, path, body, clock, levels =
   };
   void players; void myPlayers;
 
-  if (!sub && method === 'GET') return ok({ match: await respond() });
+  if (!sub && method === 'GET') {
+    const view = await respond(), rival = match.mode === 'human' ? myPlayers.find(item => item.user_id && item.user_id !== account.id) : null;
+    return ok({ match: { ...view, chat: Boolean(rival) && await mayChat(db, account.id, rival.user_id) } });   // `chat`: the two players are friends, so they can also write to each other here
+  }
   if (sub === 'events' && method === 'GET') {
     const since = Math.max(0, Number(url.searchParams.get('since')) || 0);
     const rows = (await db.prepare('SELECT id, week, seat, kind, text, at FROM mp_events WHERE match_id = ? AND id > ? AND (seat IS NULL OR seat = ?) ORDER BY id LIMIT 200').bind(id, since, seat).all()).results ?? [];

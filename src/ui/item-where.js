@@ -11,9 +11,10 @@ export const WHERE = Object.freeze({
   distintivo: 'Accanto al tuo nome, in testa al profilo.',
   ingresso: 'Parte una volta quando qualcuno apre il tuo profilo.',
   vittoria: 'Parte una volta quando vinci una partita Multiplayer.',
+  reazione: 'La usi nella chat con gli amici e nelle reazioni rapide delle partite Multiplayer.',
   avatar: 'Sul tuo avatar: lo scegli dall’editor, per il profilo e per ogni carriera.'
 });
 const FIELD = Object.freeze({ outfit: 'Abito', trousers: 'Pantaloni', shoes: 'Scarpe', accessory: 'Accessorio', wrist: 'Accessorio da polso', headwear: 'Copricapo', earring: 'Orecchini', piercing: 'Piercing' });
 export const pieceName = id => { const piece = avatarItemOf(id); return piece ? itemOf(piece.field, piece.id)?.label ?? '' : itemInfo(id)?.name ?? ''; };
-export const pieceKind = id => { const piece = avatarItemOf(id); return piece ? FIELD[piece.field] ?? PREMIUM_LABELS[piece.field] ?? AVATAR_LABELS[piece.field] ?? '' : SLOTS[slotOf(id)] ?? ''; };
+export const pieceKind = id => { const piece = avatarItemOf(id); return piece ? FIELD[piece.field] ?? PREMIUM_LABELS[piece.field] ?? AVATAR_LABELS[piece.field] ?? '' : slotOf(id) === 'reazione' ? 'Reazione' : SLOTS[slotOf(id)] ?? ''; };
 export const dress = (avatar, items) => items.reduce((look, id) => { const piece = avatarItemOf(id); return piece ? { ...look, [piece.field]: piece.id } : look; }, avatar ?? {});

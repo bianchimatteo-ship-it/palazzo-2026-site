@@ -89,7 +89,14 @@ export function createDepositService({ api, store, username = () => null, onChan
     try { await api('/api/account/deposit/release', { method: 'POST', body: { ledgerId } }); say('ok', 'Il premio è tornato nel deposito.'); }
     catch (error) { say('warn', error?.data?.error ?? error?.message ?? 'Servizio non raggiungibile.'); } finally { patch({ busy: null }); await refresh(); }
   }
+  // A chest: the Worker decides and saves what is inside, then answers; the page shows it. The deposit is read again so that the vouchers are there when the opening ends.
+  async function openChest(id) {
+    if (!current()) return { ok: false };
+    try { const out = await api('/api/account/deposit/chest/open', { method: 'POST', body: { id } }); void refresh(); return out; }
+    catch (error) { return { ok: false, text: offline(error) ? 'Il servizio non risponde. La cassa resta tua: riprova quando torna la rete.' : error?.data?.error ?? 'La cassa non si è aperta. Riprova: resta tua.' }; }
+  }
+  async function seenChest(id) { try { await api('/api/account/deposit/chest/seen', { method: 'POST', body: { id } }); } catch { /* it will be offered again: the prizes are the same */ } await refresh(); }
   async function loadHistory() { if (!current()) return; try { patch({ history: (await api('/api/account/deposit/history')).history }); } catch { if (!state.history) patch({ error: 'offline' }); } }
   async function loadAchievements() { if (!current()) return; try { patch({ achievements: await api('/api/account/achievements') }); } catch (error) { if (!state.achievements) patch({ error: offline(error) ? 'offline' : 'errore' }); } }
-  return { snapshot: () => { current(); return { ...state, openCareer: openCareer() }; }, refresh, reconcile, claim, claimAll, claimable, release, factsOf, loadHistory, loadAchievements, clearMessage: () => patch({ message: null }), waiting: () => (state.data?.vouchers ?? []).filter(item => item.state === 'pending').length };
+  return { snapshot: () => { current(); return { ...state, openCareer: openCareer() }; }, refresh, reconcile, claim, claimAll, claimable, release, openChest, seenChest, factsOf, loadHistory, loadAchievements, clearMessage: () => patch({ message: null }), waiting: () => (state.data?.vouchers ?? []).filter(item => item.state === 'pending').length + (state.data?.chests ?? []).filter(item => item.state !== 'aperta').length };
 }

@@ -106,6 +106,13 @@ export async function fetchAdminStats(days = 90) {
   try { return await call(`/stats?days=${encodeURIComponent(days)}`, { method: 'GET', cache: 'no-store', headers: { authorization: `Bearer ${token}` } }, 15000); }
   catch (error) { if (error.status === 401) closeSharedSession(); throw error; }
 }
+// the reports sent by the players from the Multiplayer (names as the others see them, reason, note, the reported message when there is one)
+export async function fetchAdminReports() {
+  const token = sharedSessionToken();
+  if (!token) throw new Error('Collega prima questo browser come proprietario.');
+  try { return await call('/reports', { method: 'GET', cache: 'no-store', headers: { authorization: `Bearer ${token}` } }, 15000); }
+  catch (error) { if (error.status === 401) closeSharedSession(); throw error; }
+}
 // The install figures come from the store consoles and are typed in by the owner with their source.
 export async function saveStoreInstalls({ day, store, installs, source }) {
   const token = sharedSessionToken();
