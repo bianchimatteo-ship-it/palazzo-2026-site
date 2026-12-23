@@ -90,7 +90,7 @@ function retry(name, error) {
 }
 // The manual of the guide: the module when it is here, else null (it is fetched and the page is drawn again when it arrives).
 export const guideManual = () => { const module = modules.get('guide-manual'); if (module) return module; load('guide-manual').then(settle, error => retry('guide-manual', error)); return null; };
-export const LOADING_HTML = '<section class="lazy-loading" role="status" aria-busy="true" data-lazy-loading><p>Carico la pagina…</p></section>';
+export const LOADING_HTML = '<section class="lazy-loading" role="status" aria-busy="true" data-lazy-loading><p>Carico la pagina…</p><i></i><i></i><i></i></section>';
 // A renderer that returns HTML: the real one when its module is here, otherwise the loading block (and the module is fetched).
 const html = (name, fn, fallback = LOADING_HTML) => (...args) => {
   const module = modules.get(name);

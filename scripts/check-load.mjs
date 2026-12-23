@@ -106,3 +106,4 @@ else {
   } finally { await new Promise(resolve => { server.closeAllConnections?.(); server.close(resolve); }); }
 }
 console.log(`Caricamento verificato: ${graph.list.length} moduli all’avvio, ${(graph.total / 1024 / 1024).toFixed(2)} MiB di codice (${(graph.compressed / 1024).toFixed(0)} KiB compressi), catena di import di ${graph.depth + 1} livelli annunciata in blocco con modulepreload (${preloaded.length} link, timbro ${stamp}), dentro il budget (${BUDGET.modules} moduli, ${(BUDGET.raw / 1024 / 1024).toFixed(1)} MiB, ${(BUDGET.compressed / 1024).toFixed(0)} KiB compressi, ${BUDGET.depth + 1} livelli).${summary}`);
+process.exit(0);

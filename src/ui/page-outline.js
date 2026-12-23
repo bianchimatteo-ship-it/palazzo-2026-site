@@ -9,7 +9,7 @@ const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim();
 const shorten = text => (text.length > 26 ? `${text.slice(0, 25).trimEnd()}…` : text);
 
 export function sectionsOf(content) {
-  const visible = el => el.getClientRects().length > 0 && !el.closest('details:not([open]), [hidden], [aria-hidden="true"], dialog, [role="dialog"], .page-outline, [data-no-outline]');
+  const visible = el => (el.closest('.is-far') || el.getClientRects().length > 0) && !el.closest('details:not([open]), [hidden], [aria-hidden="true"], dialog, [role="dialog"], .page-outline, [data-no-outline]');
   const heads = [...content.querySelectorAll('h2, h3')].filter(visible).map(el => ({ el, tag: el.tagName, text: clean(el.textContent) })).filter(item => item.text.length >= 3);
   const main = heads.filter(item => item.tag === 'H2');
   const pick = (main.length >= MIN_SECTIONS ? main : heads);
@@ -17,6 +17,14 @@ export function sectionsOf(content) {
   return pick.filter(item => { if (seen.has(item.text)) return false; seen.add(item.text); return true; }).slice(0, MAX_CHIPS);
 }
 
+// (the parts of the page not drawn yet are listed on trust: once everything is drawn a heading that is not shown leaves the list, which is still closed)
+export function pruneOutline(root) {
+  const nav = root?.querySelector?.('[data-page-outline]'); if (!nav) return;
+  const gone = [...nav.querySelectorAll('[data-outline-target]')].filter(chip => !root.querySelector(`#${CSS.escape(chip.dataset.outlineTarget)}`)?.getClientRects().length);
+  if (!gone.length) return;
+  for (const chip of gone) chip.remove();
+  const count = nav.querySelector('summary b'); if (count) count.textContent = String(nav.querySelectorAll('[data-outline-target]').length);
+}
 export function addPageOutline(root, { minScreens = 1.6 } = {}) {
   const wrap = root?.querySelector?.('.page-wrap');
   const content = wrap?.querySelector(':scope > .subpage-content');

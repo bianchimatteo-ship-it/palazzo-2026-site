@@ -966,7 +966,7 @@ html[data-ui-motion="full"] .page-wrap.is-entering .hqc-resource strong,html[dat
 /* the ONE entry of a page: the wrapper fades (opacity only); the panels inside rise a little (transform only, see mu-rise) so the two never animate the same property. «Ridotte»: a short fade, no movement. */
 html[data-ui-motion="full"] .page-wrap.is-entering{animation:mu-page .3s ease-out both}
 html[data-ui-motion="reduced"] .page-wrap.is-entering{animation:mu-page-soft .12s linear both}
-@keyframes mu-page{from{opacity:0}to{opacity:1}}
+@keyframes mu-page{from{opacity:.3}to{opacity:1}}
 @keyframes mu-page-soft{from{opacity:.4}to{opacity:1}}
 html[data-ui-motion="reduced"] .trend-chart path.series,html[data-ui-motion="off"] .trend-chart path.series{animation:none}
 @media (prefers-reduced-motion:reduce){.trend-chart path.series,.trend-chart circle,svg.sparkline circle,svg.sparkline polyline,details[open]>:not(summary),.is-just-done,.is-new,.page-wrap.is-entering,.page-wrap.is-entering :is(.hqc-resource strong,.pp-dash-kpi b,.sx-kpi strong){animation:none!important}}
@@ -1458,3 +1458,10 @@ html[data-ui-motion="full"] :is([role="tab"],.hb-tab,.shop-chip,.hb-reward,.hb-i
 html[data-ui-motion="full"] :is([role="alert"],.form-error,.field-error):not(:empty){animation:mo-enter var(--mo-base) var(--mo-ease) both}
 @keyframes mo-enter{from{opacity:0;transform:translateY(4px)}}
 @media (prefers-reduced-motion:reduce){:is(button,a)[aria-busy="true"]::after{animation:none!important}}
+
+/* The change of page (ui/page-arrival.js): the parts far below wait for their turn, the page that leaves steps back while the next one is built, the loading note has the shape of a page. */
+.is-far{content-visibility:hidden;contain-intrinsic-block-size:auto 520px}.is-far.is-near-ready{content-visibility:auto}
+html[data-ui-motion="full"] .page-wrap.is-leaving{opacity:.62;transition:opacity .08s linear}
+.lazy-loading{display:grid;gap:14px;padding:6px 0 40px}.lazy-loading p{margin:0;color:var(--ink-2)}
+.lazy-loading i{display:block;height:150px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(100deg,rgba(255,255,255,.025) 30%,rgba(255,255,255,.075) 48%,rgba(255,255,255,.025) 66%) 0 0/220% 100%,var(--panel,#1a1c17)}
+.lazy-loading i:first-of-type{height:210px}html[data-ui-motion="full"] .lazy-loading i{animation:lazy-sheen 1.3s linear infinite}@keyframes lazy-sheen{from{background-position:120% 0,0 0}to{background-position:-100% 0,0 0}}

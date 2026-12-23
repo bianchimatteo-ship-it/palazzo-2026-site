@@ -14,8 +14,8 @@
 .sx-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .sx-hero-actions .primary-button, .sx-hero-actions .secondary-button { height: auto; min-height: 40px; margin: 0; padding: 8px 16px; font-size: 13px; }
 .sx-hero-aside { flex: none; max-width: 280px; }
-.sx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border-top: 1px solid var(--line); border-radius: 0 0 11px 11px; background: rgba(8,12,11,.45); }
-.sx-kpi { display: grid; align-content: start; gap: 4px; padding: 12px 16px 13px; min-width: 0; box-shadow: inset -1px 0 0 var(--line), inset 0 -1px 0 var(--line); }
+.sx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border-top: 1px solid var(--line); border-radius: 0 0 11px 11px; background: rgba(8,12,11,.45); overflow: hidden; overflow: clip; }   /* the lines between the figures end inside the rounded corners */
+.sx-kpi { display: grid; align-content: start; gap: 4px; padding: 12px 16px 13px; min-width: 0; margin: 0 -1px -1px 0; box-shadow: inset -1px 0 0 var(--line), inset 0 -1px 0 var(--line); }
 .sx-kpi small { color: var(--gold-soft); font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
 .sx-kpi strong { color: var(--ink); font: 750 18px/1.2 Manrope, sans-serif; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .sx-kpi em { color: var(--muted); font-size: 12px; font-style: normal; line-height: 1.4; }

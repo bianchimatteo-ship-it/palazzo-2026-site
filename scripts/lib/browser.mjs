@@ -37,6 +37,7 @@ export async function withBrowser(callback, { root = fileURLToPath(new URL('../.
     socket.onmessage = message => {
       const data = JSON.parse(message.data);
       if (data.id && pending.has(data.id)) { const { resolve, reject } = pending.get(data.id); pending.delete(data.id); data.error ? reject(new Error(data.error.message)) : resolve(data.result); }
+      else if (send.onEvent?.(data)) { /* taken by the measure that listens */ }
       else if (data.method === 'Runtime.exceptionThrown') errors.push(data.params.exceptionDetails.exception?.description ?? data.params.exceptionDetails.text);
     };
     const send = (method, params = {}) => new Promise((resolve, reject) => { const key = ++id; pending.set(key, { resolve, reject }); socket.send(JSON.stringify({ id: key, method, params })); });

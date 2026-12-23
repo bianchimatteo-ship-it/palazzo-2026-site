@@ -62,4 +62,8 @@ if (chromeAvailable) {
     assert.deepEqual(errors, [], 'Nessun errore in pagina.');
   }, { language: 'it' });
 }
+// the lights at the top fade out by themselves: every halo ends inside the drawing it belongs to, and the strip is as high as the drawing
+{ const css = await readFile(new URL('../src/seasonal.css', import.meta.url), 'utf8'); let halos = 0;
+  for (const rule of css.split('\n').filter(line => /xmas-lights/.test(line) && /data:image/.test(line))) { const svg = decodeURIComponent(rule.match(/url\("(data:[^"]+)"/)[1]), high = Number(svg.match(/viewBox="0 0 192 (\d+)"/)[1]); assert.ok(rule.includes(`192px ${high}px`) || /::(before|after)/.test(rule), 'tessera alta quanto il disegno'); for (const [, cy, r] of svg.matchAll(/cy="(\d+)" r="(\d+)" fill="url/g)) { halos++; assert.ok(Number(cy) + Number(r) <= high, `alone tagliato: ${cy}+${r} > ${high}`); } }
+  assert.ok(halos >= 8); ok('the halo of the lights is never cut by its own drawing'); }
 console.log(`Tema natalizio verificato: ${n} controlli (date simulate 4 dic spento, 5 dic acceso, 6 gen acceso, 7 gen spento; livello CSS separato; movimento rispettato).`);

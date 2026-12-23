@@ -79,7 +79,7 @@ import { createBillingService } from '../data/repositories/billing-service.js?v=
 import { createNotices } from './notices.js?v=20261223-8';
 import { createMpNews } from './mp-notice.js?v=20261223-8';
 import { playUiMotion, settleRedraw } from './motion-kit.js?v=20261223-8';
-let enteredPage = null;
+let enteredPage = null, enteredAt = 0, navPress = 0;
 import { FINANCE_TEXT, modeGuideOf, pageAvailability, partySectionLabel, peoplePageText, peopleMode } from '../core/mode-matrix.js?v=20261223-8';
 import { FORMS as STATE_FORMS, REGIME_ROLES, electoralModeOf, isScenarioStart, modeProfile, positionOf, careerFieldsOf, defaultRegimeRole, formAllows as stateFormAllows, formOf as stateFormOf, regimeRoleOf, rolesOfScenario } from '../core/game-modes.js?v=20261223-8';
 // the office an alternative career really holds (the Sovereign, the head of the regime, a court councillor...), shown where the classic career shows its party rank
@@ -270,11 +270,8 @@ const WIZARD_COLLECTIONS = [...WIZARD_TERRITORY, 'parties', 'politicalMovements'
 // updated after every draw, on scroll and on resize; the selected tab is kept in view by the redraw itself (check-hscroll-menus).
 const TAB_STRIPS = '.sx-tabs, .gov-nav, .section-tabs';
 export function fadeScrollableTabs(scope) {
-  for (const strip of scope?.querySelectorAll?.(TAB_STRIPS) ?? []) {
-    const room = strip.scrollWidth - strip.clientWidth;
-    strip.classList.toggle('has-more-right', room > 2 && strip.scrollLeft < room - 2);
-    strip.classList.toggle('has-more-left', room > 2 && strip.scrollLeft > 2);
-  }
+  const strips = [...(scope?.querySelectorAll?.(TAB_STRIPS) ?? [])].map(strip => ({ strip, room: strip.scrollWidth - strip.clientWidth, left: strip.scrollLeft }));
+  for (const { strip, room, left } of strips) { strip.classList.toggle('has-more-right', room > 2 && left < room - 2); strip.classList.toggle('has-more-left', room > 2 && left > 2); }
 }
 export function mountApp(root, store, { retryData = null, refreshReference = null, bootPhase = () => 'ready', needBackground = null, popupsReady = () => true } = {}) {
   careerNow = () => Boolean(store.hasCareer?.());
@@ -556,7 +553,13 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   let reportOpen = false;
   // The weekly report put on screen by «Chiudi settimana» is a layer that is a direct child of the root and is already animating. The full redraw that follows must not build it again (a new node would restart the CSS
   // animation and flash): the page is replaced around it and the same node stays in the document, so the report exists once and animates once.
+  // A redraw nobody asked for (a module, the data of the page, the logos, the news of the Multiplayer have arrived) that would write exactly what is already there is not done: the page on screen, its entrance, what the player
+  // opened or is reading stay as they are. A redraw that answers the player is always done.
+  let softDraw = false, drawnHtml = '', drawnShell = null, replaced = true;
   const setRootHtml = html => {
+    const shell = root.querySelector?.(':scope > .app-shell') ?? null;
+    replaced = !(softDraw && shell && shell === drawnShell && html === drawnHtml);
+    if (!replaced) return;
     const kept = reportOpen ? root.querySelector(':scope > .report-backdrop[data-report-close]') : null;
     if (!kept) root.innerHTML = html;
     else {
@@ -566,10 +569,16 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       for (const child of [...root.children]) if (child !== kept) child.remove();
       root.insertBefore(template.content, kept);
     }
-    // the sidebar scrolls inside itself: the page open is always in view, whatever the height of the window
-    root.querySelector?.('.main-nav .nav-sub-item.active')?.scrollIntoView?.({ block: 'nearest' });
-    // and so do the inner tabs of a section on a phone: the open one is never outside the bar
-    for (const tab of root.querySelectorAll?.('.sx-tabs > .active') ?? []) { const bar = tab.parentElement; if (bar.scrollWidth > bar.clientWidth) bar.scrollLeft = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2; }
+    drawnHtml = html; drawnShell = root.querySelector?.(':scope > .app-shell') ?? null;
+  };
+  // The arrival of a page (ui/page-arrival.js), loaded with the first page: the first screen drawn first, the finishing touches in one reading, the answer to a press.
+  let arrival = null;
+  const onlyLoading = wrap => Boolean(wrap?.querySelector?.('[data-lazy-loading]')) && wrap.getElementsByTagName('*').length < 90;
+  const dressPage = state => {
+    if (!root.querySelector?.('.page-wrap')) return;
+    const options = { outline: !wizard && !menu.open };
+    if (arrival) { arrival.dress(root, state.ui.activePage, options); return; }
+    import('./page-arrival.js?v=20261223-8').then(module => { if (!arrival) { arrival = module; module.wirePress(root, page => { const names = collectionsForPage(page).filter(name => !isRealCollectionLoaded(name)); if (names.length) loadRealCollections(names).catch(() => {}); }); } module.dress(root, store.getState().ui.activePage, options); }).catch(() => {});
   };
   let renderHold = 0, renderSkipped = false;   // see the subscription of render (store.subscribe) and runNow
   // The weekly pop-up of the newsroom (at most one a week, at most three news; closed with a button or Escape; it is not saved, the save only remembers the week).
@@ -892,7 +901,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     return `<div class="data-alert" role="alert">${glyph('alert', 16)}<span>Alcuni dati reali non sono disponibili: <strong>${esc(missing.map(item => dataLabel(item.name)).join(', '))}</strong>. Il gioco funziona con il resto; le parti che ne dipendono restano vuote.</span>${retryData ? `<button type="button" class="secondary-button" data-action="retry-data" ${retryingData ? 'disabled' : ''}>${retryingData ? 'Nuovo tentativo…' : 'Riprova'}</button>` : ''}</div>`;
   };
   // What waits in the Multiplayer, said on the opening screen and on the Home (ui/mp-notice.js): the counters are asked only when somebody is signed in, at most every few minutes.
-  const mpNews = createMpNews({ call: async path => { const { mpCall } = await import('../core/mp-client.js?v=20261223-8'); return mpCall('GET', path); }, signedIn: () => (accountApiBase() && currentAccount()?.username) || '', changed: () => render(store.getState(), store.getLastSaved()) });
+  const mpNews = createMpNews({ call: async path => { const { mpCall } = await import('../core/mp-client.js?v=20261223-8'); return mpCall('GET', path); }, signedIn: () => (accountApiBase() && currentAccount()?.username) || '', changed: () => softRender() });
   let passPromo = null, startPassPromo = () => {};   // the invitation to the Pass (ui/pass-promo.js), loaded when the game is at rest
   const askMpNews = () => (globalThis.requestIdleCallback ?? (fn => setTimeout(fn, 1200)))(() => mpNews.refresh(), { timeout: 2500 });
   // What the tutorial's practice needs to know that the interface does not keep (the explicit save): a memory of this session only, cleared at every step; nothing of it is saved.
@@ -961,10 +970,14 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (left < el.scrollLeft || right > el.scrollLeft + el.clientWidth) el.scrollLeft = Math.max(0, left - Math.round((el.clientWidth - active.offsetWidth) / 2));
       }
     }
+    // the sidebar scrolls inside itself: the page open is always in view, whatever the height of the window (a phone has no sidebar: nothing is measured)
+    if (typeof matchMedia !== 'function' || !matchMedia('(max-width: 700px)').matches) root.querySelector?.('.main-nav .nav-sub-item.active')?.scrollIntoView?.({ block: 'nearest' });
   } catch { /* a scroll position is a convenience */ } };
   // the thank-you reward of the update looks at every redraw for a quiet moment (set below, where the platform is known)
   let welcomeHook = () => {};
-  const render = (state, lastSaved) => { if (getLanguage() !== 'it') keepNames('account', [account.user?.username, account.user?.email, account.user?.name, account.user?.displayName]); const hSaved = snapshotHScroll(); settings = loadSettings(settingsScope()); setForceColorOverrides(new Map((state.world?.parties ?? []).filter(item => item.brandColor && /^#[\da-f]{6}$/i.test(item.color ?? '')).map(item => [item.id, item.color]))); syncBanner(); renderFrame(state, lastSaved); restoreHScroll(hSaved); paintLogoEditor(); restoreDetails(); restoreFoundForm(); paintMergePreview(); pointTutorialTarget(); markPlanned(); persistViewState(); scrollPending(); settleRadioVoice(); openPendingArticle(); welcomeHook(); };
+  // Everything that writes comes first, everything that measures after, once: the browser lays the page out one time for each redraw.
+  const softRender = () => { softDraw = true; try { render(store.getState(), store.getLastSaved()); } finally { softDraw = false; } };
+  const render = (state, lastSaved) => { if (getLanguage() !== 'it') keepNames('account', [account.user?.username, account.user?.email, account.user?.name, account.user?.displayName]); const hSaved = snapshotHScroll(); settings = loadSettings(settingsScope()); setForceColorOverrides(new Map((state.world?.parties ?? []).filter(item => item.brandColor && /^#[\da-f]{6}$/i.test(item.color ?? '')).map(item => [item.id, item.color]))); syncBanner(); replaced = true; renderFrame(state, lastSaved); if (!replaced) { armToast(state); return; } restoreDetails(); restoreFoundForm(); paintMergePreview(); markPlanned(); paintLogoEditor(); restoreHScroll(hSaved); fadeScrollableTabs(root); dressPage(state); pointTutorialTarget(); persistViewState(); scrollPending(); settleRadioVoice(); openPendingArticle(); welcomeHook(); };
   // The six optional scenes of the weekly activities (core/activity-scenes.js, loaded on demand): «Partecipa» opens the animated scene, «Simula» plays it by the best choices with no stage; there is no third button (an activity not chosen is simply left alone).
   // Nothing starts by itself.
   const startActivityScene = async (activityId, quick) => {
@@ -1087,6 +1100,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // The party's identity (colour, mark, logo, name) is computed once, in party-identity.js, and every screen of the career reads it: the colour of the party the player is in leads
     // the interface; an independent has a neutral one. It follows the party the player belongs to now, so changing party or founding one changes it everywhere.
     const identity = careerIdentity(state);
+    // (read before the page is written: asked after, it would make the browser lay the whole new page out)
+    const atTop = (globalThis.scrollY ?? 0) < 60, oldWrap = root.querySelector?.('.page-wrap'), wasLoading = onlyLoading(oldWrap), midEntry = enteredPage === state.ui.activePage && !wasLoading && oldWrap?.classList?.contains('is-entering') ? performance.now() - enteredAt : null;
     setRootHtml(`
       <div class="app-shell${wizard ? ' wizard-open' : ''}" data-identity="${identity.kind}" data-identity-source="${identity.source}" style="${identityVars(identity)}">
         <aside class="sidebar">
@@ -1118,17 +1133,23 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         ${rewardNoticeOverlay(state)}
         ${toastHtml(state)}
       </div>`);
+    if (!replaced) return;
     if (pendingConfirm) root.querySelector?.('[data-confirm="cancel"]')?.focus?.();
     // Rings, figures and bars of the page fill once when the page (or the week) changes; never again on a redraw, and only with the interface motion on «Complete».
     // page transition: only when the page changes (never on a redraw of the same page), only with «Complete» motion; CSS skips it under prefers-reduced-motion
     // ONE entry per real navigation: the class is put on the wrapper only when the active page changed, it leaves when the wrapper's OWN animation ends or is cancelled (an `animationend` of a child, a card or a
     // seat does not count), and a redraw of the same page (a lazy module, a toast, new data, an inner tab) builds a wrapper without it: nothing plays twice. «Ridotte»: a short fade; «Disattivate»: none.
-    if (settings.interfaceMotion !== 'off' && enteredPage !== state.ui.activePage) {
+    // (a page drawn again while it is coming in goes on from the same instant; the note «Carico la pagina…» is not the page: the real one has its own entrance)
+    const freshPage = enteredPage !== state.ui.activePage || (wasLoading && !onlyLoading(root.querySelector?.('.page-wrap')));
+    if (freshPage) enteredAt = globalThis.performance?.now?.() ?? 0;
+    if (!wizard && !menu.open && !pendingScroll && !pendingArticle && (freshPage || performance.now() - enteredAt < 1500) && atTop) arrival?.deferFar(root.querySelector?.('.page-wrap')); else arrival?.showAll();
+    if (settings.interfaceMotion !== 'off' && (freshPage || midEntry !== null)) {
       const wrap = root.querySelector('.page-wrap');
       if (wrap) {
         wrap.classList.add('is-entering');
         const finish = event => { if (event && (event.target !== wrap || !/^(mu-page|mu-page-soft)$/.test(event.animationName ?? ''))) return; wrap.classList.remove('is-entering'); wrap.removeEventListener('animationend', finish); wrap.removeEventListener('animationcancel', finish); };
         wrap.addEventListener('animationend', finish); wrap.addEventListener('animationcancel', finish);
+        if (midEntry !== null) arrival?.carryOn(wrap, midEntry);
         // no animation actually runs (system preference, a style that skips it): the class must not stay on the wrapper
         globalThis.setTimeout?.(() => { if (wrap.isConnected && !wrap.getAnimations?.().length) finish(); }, 120);
       }
@@ -1140,14 +1161,9 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       const template = { incoronazione: 'incoronazione', successione: 'successione', giuramento: 'cerimonia', 'giuramento-corona': 'cerimonia', insediamento: 'insediamento' }[shot.kind];
       try { dir.openWith(builders => builders.sequenceFromTemplate(template, { head: name, heir: name }, { id: `cine-${shot.id}`, seed: shot.id }), { studio: false }).catch(() => { /* the static card stays */ }); setTimeout(() => store.cinematicDone(), 0); } catch { /* the static card stays */ }
     } }
-    if (typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches) import('./mobile-fold.js?v=20261223-8').then(module => module.foldLongLists(root, state.ui.activePage)).catch(() => {});
     // (once the drawing is really over: the panels the player had open are opened again after the page is built)
     if (settings.interfaceMotion !== 'off') { const view = `${state.ui.activePage}|${state.game?.week?.index ?? ''}|${state.career?.id ?? ''}`; queueMicrotask(() => settleRedraw(root, view)); }
-    playUiMotion(root, { motion: settings.interfaceMotion, key: `${state.ui.activePage}|${state.game?.week?.index ?? ''}|${state.career?.id ?? ''}` });
-    // a long page gets its index («In questa pagina») once the page is drawn; a lazy page that is still loading is looked at again when it arrives (the next drawing)
-    if (!wizard && !menu.open) import('./page-outline.js?v=20261223-8').then(module => module.addPageOutline(root)).catch(() => {});
-    import('./balance-grid.js?v=20261223-8').then(module => module.watchGrids(root)).catch(() => {});
-    fadeScrollableTabs(root);
+    if (!onlyLoading(root.querySelector?.('.page-wrap'))) playUiMotion(root, { motion: settings.interfaceMotion, key: `${state.ui.activePage}|${state.game?.week?.index ?? ''}|${state.career?.id ?? ''}` });
     // Impostazioni shows the state of the push notifications: it is read again when the section appears (at most every 15 seconds), never while a request is running.
     if (!wizard && state.ui.activePage === 'panoramica') { askMpNews(); startPassPromo(); }
     if (pushApi && !pushUi.busy && Date.now() - pushUi.at > 15000 && root.querySelector?.('[data-settings-group="Notifiche push"]')) refreshPush();
@@ -1295,10 +1311,14 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       await loadRealCollections(required);
       if (ticket === catalog.loadTicket) {
         catalog.loadingPage = null;
-        if (parliamentaryPage) { store.setReferenceGovernment(referenceGovernmentSpec()); store.initializeParliament(realDatabase.parliamentaryGroups ?? []); refreshContacts(); }
-        if (page === 'partito') store.initializeCommittees(realDatabase.territorialUnits ?? []);
-        if (page === 'elezioni') provideRaceData();
-        render(store.getState(),store.getLastSaved());
+        // (the same rule as above: what the data bring is one screen, drawn once, and only if it is really different)
+        renderHold++; renderSkipped = false;
+        try {
+          if (parliamentaryPage) { store.setReferenceGovernment(referenceGovernmentSpec()); store.initializeParliament(realDatabase.parliamentaryGroups ?? []); refreshContacts(); }
+          if (page === 'partito') store.initializeCommittees(realDatabase.territorialUnits ?? []);
+          if (page === 'elezioni') provideRaceData();
+        } finally { renderHold--; renderSkipped = false; }
+        softRender();
       }
     } catch (error) {
       if (ticket === catalog.loadTicket) { catalog.loadingPage = null; catalog.errors[page] = error.message || 'Caricamento non riuscito.'; render(store.getState(),store.getLastSaved()); }
@@ -3193,7 +3213,10 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (wasOpen) { territory.localInst = null; territory.localSection = null; territory.localSeat = null; saveViews(); }
         if (store.getState().ui.activePage === 'territori') { render(store.getState(), store.getLastSaved()); globalThis.scrollTo?.(0, 0); return; }
       }
-      setHash(nav.dataset.nav); await ensurePageData(nav.dataset.nav); return;
+      // A press of the player is answered in one frame (the destination lights up), then the page is built; the last press wins over the ones before it.
+      const target = nav.dataset.nav, press = ++navPress;
+      if (event.isTrusted && arrival && target !== store.getState().ui.activePage) { await arrival.markDestination(root, nav, target); if (press !== navPress) return; }
+      setHash(target); await ensurePageData(target); return;
     }
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (action === 'advance') {
@@ -4159,7 +4182,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // While a week is being closed the store emits several times (the week, the toast, the save); the screen is drawn ONCE at the end of the advance (runNow), not after each emit.
   store.subscribe((state, lastSaved) => { if (renderHold) { renderSkipped = true; return; } render(state, lastSaved); });
   // The pages are separate modules loaded when needed (ui/lazy-views.js): a module that arrives redraws the page, and with a career open the rest are fetched in the background.
-  setLazyRender(() => render(store.getState(), store.getLastSaved()));
+  setLazyRender(softRender);
   let prefetchStarted = false;
   const careerOpen = state => Boolean(state.game && state.career?.status && state.career.status !== 'demo');
   store.subscribe(state => { if (!prefetchStarted && careerOpen(state)) { prefetchStarted = true; prefetchViews(); } });
@@ -4561,7 +4584,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (page && page !== store.getState().ui.activePage) ensurePageData(page);
   });
   render(store.getState(),store.getLastSaved());
-  migrateLegacyLogos().catch(() => {}).finally(() => loadLogos().then(() => render(store.getState(), store.getLastSaved())).catch(() => {}));
+  migrateLegacyLogos().catch(() => {}).finally(() => loadLogos().then(softRender).catch(() => {}));
   ensurePageData(initialPage,true);
   // The real parliamentarians of a career already saved are loaded now, as before; without a career the menu does not need them (a career that is created or entered asks for them when it opens).
   if (store.hasCareer()) refreshContacts();

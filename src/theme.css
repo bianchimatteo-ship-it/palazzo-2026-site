@@ -1508,9 +1508,9 @@ html[data-ui-motion="off"] .review-card, html[data-scene-motion="off"] .review-c
 
 /* Immediate feedback on every press (the action itself may take a moment): the control gives way under the finger, no tap delay, and a gold flash instead of the browser's grey one. */
 button, a, summary, [role="button"], [data-nav], select, input[type="checkbox"], input[type="radio"] { touch-action: manipulation; -webkit-tap-highlight-color: rgba(240, 207, 133, .22); }
-button:not(:disabled):active, a.primary-button:active, a.secondary-button:active, [role="button"]:active, summary:active { transform: scale(.97); filter: brightness(.9); transition: transform .05s ease-out, filter .05s ease-out; }
-.main-nav .nav-item:active, .mobile-tab:active { transform: scale(.96); }
-@media (prefers-reduced-motion: reduce) { button:not(:disabled):active { transform: none; } }
+button:not(:disabled):active, a.primary-button:active, a.secondary-button:active, [role="button"]:active, summary:active, .is-pressed:not(:disabled) { transform: scale(.97); filter: brightness(.9); transition: transform .05s ease-out, filter .05s ease-out; }
+.main-nav .nav-item:active, .mobile-tab:active, .main-nav .nav-item.is-pressed, .mobile-tab.is-pressed { transform: scale(.96); }
+@media (prefers-reduced-motion: reduce) { button:not(:disabled):active, .is-pressed:not(:disabled) { transform: none; } }
 
 /* Iniziative: raccolta firme (popolare 50.000, referendum 500.000) */
 .ini-page { display: grid; gap: 14px; }

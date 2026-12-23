@@ -8,9 +8,10 @@ let wired = false;
 const label = (list, count) => `Mostra tutto (${count})`;
 export const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
 
-export function foldLongLists(root, page = '') {
-  if (!isPhone() || !root?.querySelectorAll) return 0;
-  const view = globalThis.innerHeight || 800, limit = Math.round(view * 1.1), threshold = Math.round(view * 1.5);
+// Reading and writing are apart (ui/page-arrival.js reads the whole page once): `skip` says which lists are not looked at now.
+export function foldPlans(root, page = '', skip = () => false) {
+  if (!isPhone() || !root?.querySelectorAll) return [];
+  const view = globalThis.innerHeight || 800, limit = Math.round(view * 1.1), threshold = Math.round(view * 1.5), plans = [];
   if (!wired) {
     wired = true;
     root.addEventListener('click', event => {
@@ -24,20 +25,25 @@ export function foldLongLists(root, page = '') {
       if (now) list.scrollIntoView?.({ block: 'start', behavior: 'auto' });
     });
   }
-  let folded = 0;
   root.querySelectorAll('.page-wrap').forEach(wrap => {
     [...wrap.querySelectorAll(LISTS)].forEach((list, index) => {
-      if (list.closest('[data-fold-list-host]') || list.nextElementSibling?.matches?.('[data-fold-list]')) return;
+      if (skip(list) || list.closest('[data-fold-list-host]') || list.nextElementSibling?.matches?.('[data-fold-list]')) return;
       if (list.children.length < 6 || list.getBoundingClientRect().height < threshold) return;
-      const key = `${page}|${index}|${list.className}`;
+      plans.push({ list, limit, key: `${page}|${index}|${list.className}` });
+    });
+  });
+  return plans;
+}
+export function applyFolds(plans) {
+  for (const { list, limit, key } of plans) {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'fold-list-button'; button.dataset.foldList = key; button.dataset.foldAll = label(list, list.children.length);
       const capped = !open.has(key);
       list.classList.add('fold-list'); list.style.setProperty('--fold-limit', `${limit}px`);
       list.classList.toggle('is-capped', capped);
       button.textContent = capped ? button.dataset.foldAll : 'Mostra meno'; button.setAttribute('aria-expanded', String(!capped));
-      list.after(button); folded++;
-    });
-  });
-  return folded;
+      list.after(button);
+  }
+  return plans.length;
 }
+export const foldLongLists = (root, page = '') => applyFolds(foldPlans(root, page));
