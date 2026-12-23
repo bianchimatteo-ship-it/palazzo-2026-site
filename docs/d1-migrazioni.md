@@ -29,6 +29,7 @@ Lo strumento rifiuta di scrivere su un database il cui nome non finisce in `-tes
 - Copia prima dell'intervento: `politicando-accounts-test-20261223-zip57.sql` (58.488.960 byte, integrità verificata), nella cartella `backup-politicando-test` accanto al progetto.
 - Lo schema era già identico ai 23 file: **0 istruzioni eseguite, 13 nomi registrati** (0011–0023). Seconda esecuzione: nessuna modifica.
 - `0024_season_one.sql` (inizio comune della Stagione 1) rinomina le righe di prova precedenti al 25/12/2026 ore 12:59; non cancella nulla.
+- `0025_season_history.sql` aggiunge due tabelle nuove per lo storico delle classifiche (`mp_season_archive`, `mp_season_standings`), un indice e quattro trigger che rifiutano di cancellare una riga o di cambiare un punteggio. Non tocca ciò che esiste.
 
 ## Tornare indietro
 

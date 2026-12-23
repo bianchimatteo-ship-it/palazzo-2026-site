@@ -10,6 +10,7 @@ import { handleMultiplayer } from '../worker-multiplayer.js';
 const port = Number(process.argv[2] || 8790);
 const root = new URL('../', import.meta.url).pathname;
 export const db = createD1();   // a check that runs this file inside itself can prepare its rows
+export const time = { at: null };   // the instant of the Multiplayer, for a check that has to look at another day
 const env = { ACCOUNTS: db, MULTIPLAYER_ENABLED: '1' };
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const json = (request, body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -24,7 +25,7 @@ createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/mp/')) {
       const chunks = []; for await (const c of req) chunks.push(c);
       const request = new Request(url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) });
-      const response = await handleMultiplayer(request, env, url, { json, accountOf, ensureSchema: async () => {} });
+      const response = await handleMultiplayer(request, env, url, { json, accountOf, ensureSchema: async () => {}, clock: () => new Date(time.at ?? Date.now()) });
       res.writeHead(response.status, Object.fromEntries(response.headers)); res.end(Buffer.from(await response.arrayBuffer())); return;
     }
     if (url.pathname === '/api/account/profile') {

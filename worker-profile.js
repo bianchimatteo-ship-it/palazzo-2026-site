@@ -64,6 +64,19 @@ async function relations(db, viewer, ids) {
 }
 const allowed = (row, relation) => relation === true || Boolean(relation) && (row.privacy === 'pubblico' || row.privacy === 'amici' && relation.friend);
 const avatarOf = (row, id) => normalizeAvatar(parse(row.avatar) ?? {}, defaultAvatarFor(row.name_norm ?? id));
+// The accounts among `ids` whose profile this person can see (their own included).
+export async function openTo(db, viewer, ids) {
+  const unique = [...new Set(ids.filter(Boolean))], out = new Set(); if (!unique.length) return out;
+  const relation = await relations(db, viewer, unique);
+  for (const part of chunks(unique)) for (const row of await all(db.prepare(`SELECT user_id, privacy FROM profiles WHERE user_id IN (${marks(part)})`).bind(...part))) if (allowed(row, relation(row.user_id))) out.add(row.user_id);
+  return out;
+}
+// How each account looks today: its avatar and the frame it wears (kept with the final ranking of a season, worker-mp-archive.js).
+export async function lookOf(db, ids) {
+  const out = new Map();
+  for (const part of chunks([...new Set(ids)])) for (const row of await all(db.prepare(`SELECT user_id, name_norm, avatar, equipped FROM profiles WHERE user_id IN (${marks(part)})`).bind(...part))) out.set(row.user_id, { avatar: avatarOf(row, row.user_id), frame: ({ ...DEFAULT_EQUIPPED, ...parse(row.equipped) }).cornice });
+  return out;
+}
 // The card of a list: name for everybody; the rest only for whoever the owner lets in.
 export async function cardsOf(db, viewer, ids, { levels = null } = {}) {
   const unique = [...new Set(ids.filter(Boolean))], out = new Map(); if (!unique.length) return out;

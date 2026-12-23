@@ -7,6 +7,7 @@
 //   · concurrency: the state has a `revision`; every write is `UPDATE … WHERE revision = ?` and the week is closed by the one request that wins that guard (the others read the new state).
 //   · privacy: the plan of a player is kept in mp_turns and never returned to the other one; the true shares, the other party's resources and the seed (while the match is running) never leave the server.
 //   · rebuild: mp_events (the log) and mp_snapshots (the full state after every week) allow the whole match to be reconstructed and checked: scripts/check-multiplayer-server.mjs replays one.
+import { ARCHIVE_GUARDS } from './worker-mp-archive.js';
 import {
   CATALOG, SEATS, applyNow, createDuel, doneOf, missedNext, partiesClash, forfeit, newMatchConfig, normalizePlayer, objectiveStatus, optionsFor, other, prudentDecisions, proposeDeal, resolveWeek, respondDeal, revokeDeal, validateDecisions, viewFor, stableHash
 } from './duel/duel-engine.js';
@@ -65,7 +66,7 @@ const plus = (iso, hours) => new Date(Date.parse(iso) + hours * 3600000).toISOSt
 const parse = text => { try { return JSON.parse(text); } catch { return null; } };
 
 let schemaReady = null;
-const ensureMpSchema = db => (schemaReady ??= db.batch([...PROFILE_SCHEMA, ...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...CHAT_SCHEMA, ...TRACK_SCHEMA].map(sql => db.prepare(sql))).catch(error => { schemaReady = null; throw error; }));
+const ensureMpSchema = db => (schemaReady ??= db.batch([...PROFILE_SCHEMA, ...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...CHAT_SCHEMA, ...TRACK_SCHEMA].map(sql => db.prepare(sql))).then(() => db.batch(ARCHIVE_GUARDS.map(sql => db.prepare(sql))).catch(() => null)).catch(error => { schemaReady = null; throw error; }));
 export const ensureMultiplayerSchema = db => ensureMpSchema(db);
 export const resetMpSchemaCache = () => { schemaReady = null; };
 

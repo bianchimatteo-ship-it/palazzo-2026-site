@@ -33,7 +33,7 @@ if (!database) { console.error('Nessun database D1 nella configurazione.'); proc
 if (apply && database !== 'politicando-accounts-test' && value('--confirm') !== database) { console.error(`«${database}» non è il database di TEST: --apply rifiutato.`); process.exit(2); }
 const wrangler = extra => JSON.parse(execFileSync('npx', ['--yes', 'wrangler@4', 'd1', 'execute', database, '--remote', '-c', config, '--json', ...extra], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }).replace(/^[^[{]*/, ''));
 const read = () => {
-  const master = wrangler(['--command', "SELECT type, name, sql FROM sqlite_master WHERE type IN ('table', 'index')"])[0].results;
+  const master = wrangler(['--command', "SELECT type, name, sql FROM sqlite_master WHERE type IN ('table', 'index', 'trigger')"])[0].results;
   const registered = master.some(row => row.name === 'd1_migrations') ? wrangler(['--command', 'SELECT name FROM d1_migrations'])[0].results.map(row => row.name) : [];
   const schema = schemaFromMaster(master), questions = expectedEffects().flatMap(item => item.effects).filter(effect => effect.kind === 'rows' && schema.tables.has(/FROM (\w+)/i.exec(effect.verify)?.[1])).map(effect => effect.verify);
   const answers = new Map(questions.length ? wrangler(['--command', questions.join('; ')]).map((answer, index) => [questions[index], Number(answer.results[0].n)]) : []);

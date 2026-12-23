@@ -35,7 +35,7 @@ politicando-multiplayer{display:block}
 .mp-shell .hero-avatar.mp-face-pic:not(.hq-identity-row *){width:var(--s);height:var(--s);flex:none}
 .mp-person{display:flex;align-items:center;gap:11px;min-width:0}.mp-person>span:last-child{display:grid;gap:1px;min-width:0}.mp-person strong{overflow-wrap:anywhere}
 /* fields */
-.mp-host :is(input:not([type]),input[type=text],input[type=number],select):not(.career-wizard *){min-height:42px;padding:8px 12px;border-radius:9px;border:1px solid var(--line-strong);background:var(--panel-2);color:var(--ink);font:inherit;font-size:14px;width:100%;box-sizing:border-box}
+.mp-host :is(input:not([type]),input[type=text],input[type=number],select):not(.career-wizard *){min-height:42px;padding:8px 12px;border-radius:9px;border:1px solid var(--line-strong);background-color:var(--panel-2);color:var(--ink);font:inherit;font-size:14px;width:100%;box-sizing:border-box}.mp-host select:not(.career-wizard *,[multiple]){padding-right:34px}
 .mp-root input[type=range]{width:100%;accent-color:var(--gold,#c4a66a)}
 .mp-inline{display:flex;gap:8px;flex-wrap:wrap}.mp-inline input{flex:1 1 170px!important;width:auto!important;min-width:0}
 .mp-form{display:grid;gap:14px;max-width:560px}
@@ -441,3 +441,15 @@ politicando-multiplayer{display:block}
 @media (max-width:350px){.mpn-brand img{display:none}.mpn-side{gap:4px}.mpn-exit{gap:6px;padding:0 8px}}
 .mp-diary{margin:0;padding:4px 4px 10px 20px;display:grid;gap:6px;font-size:13.5px;color:var(--ink)}.mp-week+.mp-week{margin-top:8px}
 @media (max-width:350px){.mps .mps-act .advance-button{padding:0 8px;gap:5px}.mps-do,.mps-act{gap:5px}}
+/* ---------- the history of the rankings: the menu of the seasons, the podium on its steps, everybody who took part ---------- */
+.mp-season-pick{display:grid;gap:5px;max-width:320px;margin:0 0 6px}.mp-season-pick>span{font-size:13px;color:var(--ink-2)}.mp-host .mp-season-pick select:not([multiple]){min-height:48px;font-size:16px;font-weight:700}
+.mp-stage{list-style:none;margin:0;padding:22px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;width:100%;max-width:760px;margin-inline:auto}
+.mp-stage li{display:grid;justify-items:center;min-width:0;text-align:center;--m:#8d9698}.mp-stage .p1{order:2;--m:#c4a66a}.mp-stage .p2{order:1;--m:#a9b1b3}.mp-stage .p3{order:3;--m:#a8764f}
+.mp-stage strong{max-width:100%;padding:8px 6px 0;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.mp-stage .p1 strong{font-size:19px}.mp-stage em{padding:2px 4px 12px;font-style:normal;font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.mp-stage-step{display:grid;align-content:start;justify-items:center;gap:4px;width:100%;padding:12px 6px;border-top:4px solid var(--m);background:linear-gradient(180deg,color-mix(in srgb,var(--m) 34%,#1a160f),#1a160f)}.mp-stage .p1 .mp-stage-step{min-height:150px;border-radius:8px 8px 0 0}.mp-stage .p2 .mp-stage-step{min-height:112px;border-radius:8px 0 0 0}.mp-stage .p3 .mp-stage-step{min-height:84px;border-radius:0 8px 0 0}
+.mp-stage-step b{font:800 40px/1 Manrope,sans-serif;color:var(--m)}.mp-stage .p1 b{font-size:58px}.mp-stage-step small{font-size:12.5px;color:#d9d2c2}.mp-stage .you strong{color:var(--gold-light,#e3d2a8)}
+.mp-mono.is-nobody{background:#2b2720;color:#a59b86}
+.mp-standings{width:100%;border-collapse:collapse}.mp-standings th{padding:8px 10px;text-align:left;font-size:12.5px;font-weight:650;color:var(--ink-2);border-bottom:1px solid var(--line-strong)}.mp-standings td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.mp-standings :is(th,td):first-child{width:64px;font-variant-numeric:tabular-nums}.mp-standings :is(th,td):last-child{width:84px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.mp-standings small{color:var(--ink-2);font-size:12.5px}
+.mp-standings .you td{background:rgba(196,166,106,.12)}.mp-standings .is-out td{color:var(--ink-2)}.mp-standings-gap td{height:14px;padding:0;border:0}
+@media (max-width:560px){.mp-season-pick{max-width:none}.mp-stage strong{font-size:14px}.mp-stage .p1 strong{font-size:16px}.mp-stage-step small{font-size:11.5px}.mp-standings th,.mp-standings td{padding-inline:6px}.mp-standings :is(th,td):first-child{width:46px}.mp-standings :is(th,td):last-child{width:66px}}

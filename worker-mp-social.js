@@ -12,6 +12,7 @@ import { finishWithWinner as finishTracks } from './worker-mp-tracks.js';
 import { LIVE_LOBBY_MINUTES } from './duel/duel-rules.js';
 import { assertReaction, evidenceStatement, reactionsOf, purgeChat, sweepChat, UNREAD_SQL } from './worker-mp-chat.js';
 import { prizeStatements, SEASON_PRIZES } from './worker-mp-season.js';
+import { ARCHIVE_SCHEMA, archiveSeasons, forgetInArchive, isArchived, seasonHistory, seasonList, winnersOf } from './worker-mp-archive.js';
 import { phaseOf, SEASON_ONE, seasonNumberAt, seasonWindow } from './src/data/season-clock.js';
 import { REACTIONS } from './src/data/reactions.js';
 import { nameOf, namesOfMany, userByName, withPublicNames } from './worker-profile.js';   // every name is the PUBLIC one: the login never leaves the account
@@ -21,7 +22,7 @@ export class HttpError extends Error { constructor(status, message, extra = {}) 
 export const fail = (status, message, extra) => { throw new HttpError(status, message, extra); };
 
 export const SOCIAL_SCHEMA = [
-  ...SEARCH_SCHEMA,
+  ...SEARCH_SCHEMA, ...ARCHIVE_SCHEMA,
   'CREATE TABLE IF NOT EXISTS mp_settings (user_id TEXT PRIMARY KEY, presence TEXT NOT NULL DEFAULT \'friends\', last_seen INTEGER NOT NULL DEFAULT 1, activity INTEGER NOT NULL DEFAULT 1, ranking INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS mp_presence (user_id TEXT PRIMARY KEY, state TEXT NOT NULL, match_id TEXT, seen_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS mp_queue (user_id TEXT PRIMARY KEY, key TEXT NOT NULL, config TEXT NOT NULL, setup TEXT NOT NULL, joined_at TEXT NOT NULL, refreshed_at TEXT NOT NULL, matched_match_id TEXT)',
@@ -270,6 +271,15 @@ async function boardRows(db, season) {
   return rows.filter(row => { const rel = reliabilityOf(row); return rel === null || rel >= SOCIAL.rating.minReliability || row.played < 5; })
     .map(row => ({ row, ...scoreOf(row) })).sort((x, y) => y.score - x.score || y.row.won - x.row.won || (x.row.user_id < y.row.user_id ? -1 : 1));
 }
+// The final order of a season for its archive: first who is in the ranking, in the order of the board and of the prizes; then who played valid competitive matches without the numbers to enter it, with the reason. Without a limit.
+// Who chose not to appear in the rankings is not written: only how many they are.
+export async function finalStandings(db, season) {
+  const all = (await db.prepare('SELECT r.*, COALESCE(s.ranking, 1) AS shown FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ? AND r.ranked >= 1').bind(season).all()).results ?? [];
+  const list = all.filter(row => Number(row.shown) === 1).map(row => { const reliability = reliabilityOf(row), outside = row.ranked < SOCIAL.rating.rankedMinGames ? 'poche-partite' : reliability !== null && reliability < SOCIAL.rating.minReliability && row.played >= 5 ? 'affidabilita' : null;
+    return { userId: row.user_id, ...scoreOf(row), played: row.played, won: row.won, lost: row.lost, matches: row.ranked, reliability, outside }; });
+  list.sort((x, y) => Number(Boolean(x.outside)) - Number(Boolean(y.outside)) || y.score - x.score || y.won - x.won || (x.userId < y.userId ? -1 : 1));
+  return { list, hidden: all.length - list.length };
+}
 export async function rankingBoard(db, userId, season, at) {
   const sorted = await boardRows(db, season);
   const top = sorted.slice(0, 50), names = await namesOfMany(db, top.map(item => item.row.user_id));
@@ -296,15 +306,15 @@ export const SEASON_BADGES = Object.freeze(['stagione-oro', 'stagione-argento', 
 export async function awardSeasons(db, at) {
   const current = seasonIndex(plusH(at, -1));
   let given = 0;
+  await archiveSeasons(db, at, season => finalStandings(db, season));   // first the final ranking is written for good, then the prizes follow that very order
   for (let index = Math.max(0, current - 3); index < current; index++) {
     const id = `S${index + 1}`;
-    if (await db.prepare('SELECT 1 AS one FROM mp_season_awards WHERE season = ? LIMIT 1').bind(id).first()) continue;
-    const top = (await boardRows(db, id)).slice(0, SOCIAL.season.awards), run = top.length ? `_run:${randomHex(8)}` : '_nobody';
+    if (await db.prepare('SELECT 1 AS one FROM mp_season_awards WHERE season = ? LIMIT 1').bind(id).first() || !await isArchived(db, id)) continue;
+    const top = await winnersOf(db, id, SOCIAL.season.awards), run = top.length ? `_run:${randomHex(8)}` : '_nobody';
     const mine = { sql: 'EXISTS (SELECT 1 FROM mp_season_awards WHERE season = ? AND position = 0 AND user_id = ?)', params: [id, run] };
     const batch = [db.prepare("INSERT OR IGNORE INTO mp_season_awards (season, position, user_id, rating, badge, at) VALUES (?, 0, ?, 0, 'nessuno', ?)").bind(id, run, at)];
-    for (const [i, entry] of top.entries()) {
-      const position = i + 1, userId = entry.row.user_id;
-      batch.push(db.prepare(`INSERT OR IGNORE INTO mp_season_awards (season, position, user_id, rating, badge, at) SELECT ?, ?, ?, ?, ?, ? WHERE ${mine.sql}`).bind(id, position, userId, entry.score, SEASON_BADGES[i] ?? 'stagione-dieci', at, ...mine.params));
+    for (const { position, userId, score } of top) {
+      batch.push(db.prepare(`INSERT OR IGNORE INTO mp_season_awards (season, position, user_id, rating, badge, at) SELECT ?, ?, ?, ?, ?, ? WHERE ${mine.sql}`).bind(id, position, userId, score, SEASON_BADGES[position - 1] ?? 'stagione-dieci', at, ...mine.params));
       batch.push(...await prizeStatements(db, { season: id, position, userId, at, when: mine }));
     }
     const done = await db.batch(batch);
@@ -567,6 +577,13 @@ export async function socialRoutes(ctx) {
   }
 
   // ----- ranking and statistics
+  // the history: the seasons that are over, for good (a season that ended a moment ago is closed here too, if no sweep came before)
+  if (path === '/api/mp/ranking/seasons' && get) { await awardSeasons(db, at).catch(error => console.error('archivio', String(error?.message ?? error).slice(0, 120))); return ok({ history: await seasonList(db, at) }); }
+  if (path === '/api/mp/ranking/history' && get) {
+    const season = url.searchParams.get('season') ?? '', found = /^S[1-9]\d{0,3}$/.test(season) ? await seasonHistory(db, account.id, season, url.searchParams.get('page')) : null;
+    if (!found) fail(404, 'Questa stagione non è nello storico.', { code: 'season' });
+    return ok({ history: found });
+  }
   if (path === '/api/mp/ranking' && get) {
     const asked = url.searchParams.get('season') ?? '';
     const season = SEASON_ID.test(asked) ? asked : `S${Math.max(1, seasonNumberAt(Date.parse(at)))}`;   // before Season 1 the page shows the season that is about to open: empty, with its date
@@ -855,6 +872,7 @@ export async function purgeMultiplayerUser(db, userId, at) {
     ['mp_ratings', 'user_id = ?', 1], ['mp_season_awards', 'user_id = ?', 1], ['mp_requests', 'user_id = ?', 1]
   ];
   for (const [table, where, n] of steps) if (await tableExists(db, table)) await db.prepare(`DELETE FROM ${table} WHERE ${where}`).bind(...Array(n).fill(userId)).run();
+  if (await tableExists(db, 'mp_season_standings')) await forgetInArchive(db, userId);   // the place and the points stay in the history, without a name
   if (await tableExists(db, 'mp_limits')) await db.prepare('DELETE FROM mp_limits WHERE bucket LIKE ?').bind(`${userId}:%`).run();
   if (await tableExists(db, 'mp_rating_log')) await db.prepare('UPDATE mp_rating_log SET a_user = CASE WHEN a_user = ? THEN NULL ELSE a_user END, b_user = CASE WHEN b_user = ? THEN NULL ELSE b_user END WHERE a_user = ? OR b_user = ?').bind(userId, userId, userId, userId).run();
   return { matches: mine.length, ...summary };

@@ -362,10 +362,18 @@ async function goTo(view) {
   if (['invites', 'games'].includes(view)) await load(refreshLists);
   if (view === 'chat') { await load(refreshLists); if (S.chat?.with) return openChat(S.chat.with); }
   if (view === 'home') { S.match = null; await load(refreshLists); }
-  if (view === 'stats') { S.stats = null; S.ranking = null; await load(async () => { [S.stats, S.ranking] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), mpCall('GET', `/ranking${S.rkScope === 'world' ? '?season=world' : ''}`).then(r => r.ranking)]); }); }
+  if (view === 'stats') { S.stats = null; S.ranking = null; await load(async () => { [S.stats] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), loadRanking(S.rkScope)]); }); }
   if (view === 'tournaments') await load(async () => { S.tournaments = await mpCall('GET', '/tournaments'); });
   if (view === 'settings') await load(async () => { [S.settings, S.blocks] = await Promise.all([mpCall('GET', '/settings').then(r => r.settings), mpCall('GET', '/blocks').then(r => r.blocks ?? [])]); });
   draw();
+}
+// the ranking in progress and the permanent one come from one route, the seasons that are over from another: two archives that never mix
+const seasonBoard = async (season, page = 1) => (await mpCall('GET', `/ranking/history?season=${encodeURIComponent(season)}&page=${page}`)).history;
+async function loadRanking(scope) {
+  if (scope !== 'history') { S.ranking = (await mpCall('GET', `/ranking${scope === 'world' ? '?season=world' : ''}`)).ranking; return; }
+  const list = (await mpCall('GET', '/ranking/seasons')).history, wanted = list.seasons.find(item => item.season === S.history?.board?.season) ?? list.seasons[0];
+  S.history = { ...list, board: wanted ? await seasonBoard(wanted.season) : null };
+  S.ranking ??= (await mpCall('GET', '/ranking')).ranking;
 }
 const LEAVE = m => m?.game ? ['Lasciare questa partita?', 'Se la partita è in corso la perdi, e l’avversario vince a tavolino. La scelta non si può annullare.', 'Lascia la partita'] : ['Annullare questa partita?', 'Non è ancora cominciata: si chiude per entrambi e non conta per la classifica.', 'Annulla la partita'];
 // One entry for each control: the first attribute of the list found on the control is what it does. `d` is its dataset, `t` the control, `m` the match on screen.
@@ -418,7 +426,8 @@ const ACTIONS = {
   mpTour: d => guarded('tour', async () => { S.tournament = (await mpCall('GET', `/tournaments/${d.mpTour}`)).tournament; S.tournamentCode = null; S.view = 'tournament'; }),
   mpTdecline: d => guarded('tour', async () => { await post(`/tournaments/${d.mpTdecline}/decline`); S.tournaments = await mpCall('GET', '/tournaments'); S.view = 'tournaments'; }),
   mpTwithdraw: async (d, t) => { const owner = S.tournament?.owner; if (await confirmAction(t, { kicker: 'TORNEO', title: owner ? 'Annullare il torneo?' : 'Ritirarti dal torneo?', body: owner ? 'Il torneo viene annullato per tutti i partecipanti e le sfide non iniziate si chiudono.' : 'Se il torneo è in corso perdi la sfida del turno e vieni eliminato.', confirmLabel: owner ? 'Annulla il torneo' : 'Ritirati', tone: 'danger' })) return guarded('tour', async () => { await post(`/tournaments/${d.mpTwithdraw}/withdraw`); S.tournaments = await mpCall('GET', '/tournaments'); S.view = 'tournaments'; }); },
-  mpRk: d => guarded('ranking', async () => { S.rkScope = d.mpRk; S.ranking = (await mpCall('GET', `/ranking${d.mpRk === 'world' ? '?season=world' : ''}`)).ranking; }),
+  mpRk: d => guarded('ranking', async () => { await loadRanking(d.mpRk); S.rkScope = d.mpRk; }),
+  mpSeasonMore: () => guarded('ranking', async () => { const h = S.history.board, next = await seasonBoard(h.season, h.page + 1); if (S.history.board === h) S.history.board = { ...next, rows: [...h.rows, ...next.rows] }; }),
   // the room, the end, the rematch
   mpStart: d => guarded('start', async () => { adopt((await post(`/matches/${d.mpStart}/confirm-start`)).match); }),
   mpAbandon: async (d, t, m) => { const [title, text, label] = LEAVE(m); if (await confirmAction(t, { kicker: 'PARTITA', title, body: text, confirmLabel: label, tone: 'danger' })) return guarded('abandon', async () => { adopt((await post(`/matches/${d.mpAbandon}/abandon`)).match); }); },
@@ -503,6 +512,7 @@ function onInput(event) {
   if (t.matches('[data-mp-deal-pay]')) { S.deal.payment = t.value; return; }
   if (t.matches('[data-mp-deal-reform]')) { S.deal.reform = t.value; return; }
   if (t.matches('[data-mp-deal-t]')) { const key = t.dataset.mpDealT; const list = S.deal[key]; const i = list.indexOf(t.value); if (t.checked && i < 0) list.push(t.value); if (!t.checked && i >= 0) list.splice(i, 1); const other = key === 'give' ? 'take' : 'give'; S.deal[other] = S.deal[other].filter(x => !S.deal[key].includes(x)); draw(); return; }
+  if (t.matches('[data-mp-season]')) { if (event.type !== 'change') return; const season = t.value; pressed = '[data-mp-season]'; return guarded('ranking', async () => { S.history.board = await seasonBoard(season); }); }
   if (t.matches('[data-mp-setting]') && event.type === 'change') {
     const key = t.dataset.mpSetting; const next = { ...(S.settings ?? { presence: 'friends', lastSeen: true, activity: true, ranking: true }) };
     if (key === 'presence') next.presence = t.checked ? 'friends' : 'nobody'; else next[key] = t.checked;

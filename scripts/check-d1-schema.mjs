@@ -1,6 +1,7 @@
 // The three descriptions of the database say the same thing, and the tool that puts them together is safe to run twice (scripts/lib/d1-schema.mjs, scripts/d1-reconcile.mjs). Local SQLite only.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { ARCHIVE_GUARDS } from '../worker-mp-archive.js';
 import { compare, expectedEffects, planOf, readMigrations, readSchema, registerSql } from './lib/d1-schema.mjs';
 import { startLocalWorker } from './lib/local-worker.mjs';
 import { MULTIPLAYER_SCHEMA } from '../worker-multiplayer.js';
@@ -31,7 +32,7 @@ const dump = db => JSON.stringify(db.prepare("SELECT type, name, sql FROM sqlite
 const local = await startLocalWorker({ port: 8799 });
 await local.worker.fetch(new Request(`${local.origin}/api/account/status`), local.env);
 const made = local.sqlite;
-await made.exec([...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...TRACK_SCHEMA, ...SEARCH_SCHEMA, ...CHAT_SCHEMA, ...PUSH_SCHEMA, ...PUSH_QUIET_SCHEMA].join(';\n'));
+await made.exec([...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...TRACK_SCHEMA, ...SEARCH_SCHEMA, ...CHAT_SCHEMA, ...PUSH_SCHEMA, ...PUSH_QUIET_SCHEMA, ...ARCHIVE_GUARDS].join(';\n'));
 const report = look(made);
 assert.deepEqual(report.filter(item => item.state !== 'applicata').map(item => [item.name, item.state, item.missing.map(effect => effect.column ?? effect.name), item.different]), [], 'il Worker crea le stesse tabelle, colonne e indici dei file'); checks++;
 ok(report.every(item => !item.registered), 'un database nato dal Worker non ha nulla nel registro di wrangler');

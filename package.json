@@ -412,6 +412,7 @@
     "check:billing-storekit": "node scripts/check-billing-storekit.mjs",
     "check:ads-mrec": "node scripts/check-ads-mrec.mjs",
     "check:chests": "node scripts/check-chests.mjs",
+    "check:season-history": "node scripts/check-season-history.mjs && node scripts/check-season-history-ui.mjs --no-shots",
     "check:season-one": "node scripts/check-season-one.mjs",
     "check:d1-schema": "node scripts/check-d1-schema.mjs",
     "check:admin-area": "node scripts/check-admin-area.mjs",

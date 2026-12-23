@@ -7,6 +7,7 @@ import { romeMoment } from './season-text.js?v=20261223-8';
 import * as v2 from './multiplayer-v2.js?v=20261223-8';
 import { S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261223-8';
 import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261223-8';
+import { historyPage } from './mp-history.js?v=20261223-8';
 import { aiPick } from './mp-match.js?v=20261223-8';
 import { conversationOf, preview, unreadBadge } from './mp-chat.js?v=20261223-8';
 
@@ -117,6 +118,7 @@ export function statsPage() {
   const st = S.stats, rk = S.ranking;
   if (!st || !rk) return `${sectionHero({ kicker: 'CLASSIFICHE', title: 'La classifica', icon: 'trophy' })}<div class="mp-skeleton" aria-busy="true"><div class="mp-sk-row"></div><div class="mp-sk-row"></div><div class="mp-sk-row"></div><span class="visually-hidden">Carico la classifica…</span></div>`;
   const you = rk.you, p = v2.rankingPanels(st, rk, S.rkScope, S.rules, playerFace), world = rk.scope === 'world', done = S.matches.filter(m => !LIVE.includes(m.status));
+  if (S.rkScope === 'history') return historyPage(p.tabs);
   const records = [st.records.fastestWin ? `Vittoria più rapida: ${st.records.fastestWin.weeks} settimane.` : '', st.records.widestMargin ? `Margine più ampio: ${num(st.records.widestMargin.gap, 1)} punti.` : ''].filter(Boolean).join(' ');
   return `${sectionHero({ kicker: 'CLASSIFICHE', title: world ? 'Classifica mondiale' : `Stagione ${String(rk.season).replace(/^S/, '')}`, lead: world ? 'Non si azzera mai: conta tutto quello che hai giocato.' : rk.state === 'futura' ? `Comincia il ${romeMoment(rk.range.start)}, ora italiana, insieme al Politicando Pass. Le partite concluse prima contano solo per la classifica mondiale.` : `${rk.range ? `Finisce il ${romeMoment(rk.range.end)}, ora italiana` : `Dura ${rk.rules.seasonDays} giorni`}${rk.daysLeft != null ? `: ${rk.daysLeft === 1 ? 'manca meno di un giorno' : `mancano ${rk.daysLeft} giorni`}` : ''}. Poi i punti ripartono per tutti.`, icon: 'trophy', kpis: [{ label: 'La tua posizione', value: you.position ? String(you.position) : '—', note: you.position ? 'in questa classifica' : `ancora ${you.needed} ${you.needed === 1 ? 'partita' : 'partite'} per entrare` }, { label: 'Punteggio', value: String(you.score) }, { label: 'Vinte e perse', value: `${st.won} / ${st.lost}`, note: `${st.completed} concluse` }, { label: 'Affidabilità', value: you.reliability == null ? '—' : `${you.reliability}%`, note: `${st.abandons} ${st.abandons === 1 ? 'abbandono' : 'abbandoni'}` }] })}
   ${card({ kicker: 'CLASSIFICA', title: world ? 'I migliori di sempre' : 'I migliori della stagione', body: `${p.tabs}${p.chase}${p.board}${p.awards}` })}${p.prizes ? card({ kicker: 'PREMI DELLA STAGIONE', title: 'Ai primi dieci', className: 'mp-prizes', body: p.prizes }) : ''}
