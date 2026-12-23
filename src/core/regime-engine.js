@@ -201,7 +201,103 @@ D.pane = {
     opt('riserve', 'Apri le riserve dello Stato', 'Costa, ma il gesto si vede.', 5, (r) => ({ regime: withMeters(r, { dissent: -6, legitimacy: 5, loyalty: -2 }), fx: { satisfaction: 1.5, trust: 1 }, line: 'Le riserve dello Stato arrivano nei mercati: il gesto resta impresso.' }))
   ]
 };
-const MATTERS = Object.freeze({ 'monarchia-costituzionale': ['governo-corona', 'pane'], 'monarchia-assoluta': ['tributi-corona', 'pane', 'apparato'], dittatura: ['apparato', 'pane'], 'regime-autoritario': ['apparato', 'pane'] });
+// More ordinary matters (ZIP56): a head of State or a head of a regime was asked almost nothing for months. Same rule: no option is free of consequences. `roles`: a matter that belongs to that role and not to the head (the opposition has its own nights).
+const matter = (id, title, text, options, roles = null) => { D[id] = { title, text: () => text, ...(roles ? { roles } : {}), options: options.map(([key, label, detail, cost, meters, fx, line, usual]) => opt(key, label, detail, cost, r => ({ regime: withMeters(r, meters), fx, line }), usual ? { default: true } : {})) }; };
+matter('grazia', 'Una domanda di grazia', 'La famiglia di un condannato politico scrive a chi comanda: la lettera è già nelle mani dei giornali stranieri.', [
+  ['concedere', 'Concedi la grazia', 'Un gesto che il Paese ricorda; l’apparato lo legge come debolezza.', 2, { legitimacy: 4, resentment: -4, loyalty: -3 }, { trust: 1 }, 'La grazia è firmata: il Paese ringrazia, l’apparato mugugna.', 0],
+  ['esilio', 'Commuta la pena in esilio', 'Nessun martire in patria, una voce in più all’estero.', 1, { opposition: 2, dissent: -2, resentment: -1 }, {}, 'Il condannato lascia il Paese: parlerà da lontano.', 1],
+  ['rifiutare', 'Respingi la domanda', 'La linea resta dura, il risentimento anche.', 0, { loyalty: 3, resentment: 5, legitimacy: -2 }, { trust: -1 }, 'La domanda è respinta: la lettera fa il giro d’Europa.', 0]
+]);
+matter('universita', 'Gli studenti occupano l’università', 'Aule occupate, assemblee fino a notte: i professori chiedono di non far entrare nessuno in divisa.', [
+  ['sgombero', 'Ordina lo sgombero', 'Le aule tornano vuote in una notte, le famiglie non dimenticano.', 2, { repression: 6, dissent: -4, resentment: 6 }, { trust: -1.5 }, 'L’università è sgomberata prima dell’alba: restano i cancelli chiusi.', 0],
+  ['ascolto', 'Ricevi una delegazione', 'Gli studenti ottengono ascolto; altri vorranno lo stesso.', 3, { legitimacy: 3, dissent: -3, opposition: 3 }, { trust: 1.5 }, 'Una delegazione è ricevuta: l’occupazione finisce, le richieste restano sul tavolo.', 1],
+  ['attesa', 'Aspetta gli esami', 'Non costa nulla, ma l’occupazione può allargarsi.', 0, { dissent: 4, stability: -2 }, {}, 'Nessuno interviene: le occupazioni diventano tre.', 0]
+]);
+matter('prestito', 'Un prestito dall’estero', 'Un Paese alleato offre denaro alle casse dello Stato. In cambio vuole una base e il silenzio.', [
+  ['accettare', 'Accetta il prestito', 'Le casse respirano, la sovranità un po’ meno.', 1, { stability: 5, legitimacy: -4, dissent: -2 }, { satisfaction: 1 }, 'Il prestito è firmato: i conti tornano, sul porto sventola un’altra bandiera.', 0],
+  ['trattare', 'Tratta sulle condizioni', 'Meno denaro, nessuna base.', 4, { stability: 2, legitimacy: 2 }, {}, 'La trattativa porta metà del denaro e nessuna base.', 1],
+  ['rifiutare', 'Rifiuta', 'Un gesto d’orgoglio che qualcuno pagherà.', 0, { legitimacy: 4, stability: -4, dissent: 2 }, { satisfaction: -1 }, 'L’offerta è respinta: applausi in piazza, conti in rosso.', 0]
+]);
+matter('raccolto', 'Il raccolto è perduto', 'La siccità ha bruciato i campi: le province chiedono grano e meno imposte.', [
+  ['grano', 'Compra grano all’estero', 'Costa caro, ma nessuno resta senza pane.', 5, { dissent: -7, legitimacy: 4 }, { satisfaction: 1.5 }, 'Le navi di grano entrano in porto: le province lo sapranno.', 0],
+  ['imposte', 'Sospendi le imposte per un anno', 'Le campagne respirano, lo Stato rallenta.', 2, { dissent: -4, stability: -3 }, { satisfaction: 0.5 }, 'Le imposte sono sospese nelle province colpite: gli uffici tirano la cinghia.', 1],
+  ['province', 'Lascia che ci pensino le province', 'Chi ha dà, chi non ha resta indietro.', 0, { dissent: 6, resentment: 3 }, { satisfaction: -1.5, trust: -1 }, 'Ogni provincia fa da sé: dalle più povere partono le famiglie.', 0]
+]);
+matter('parata', 'L’anniversario del potere', 'L’apparato vuole una parata grandiosa. Le città hanno altro per la testa.', [
+  ['grande', 'Una parata grandiosa', 'L’apparato si specchia, il conto si vede.', 3, { loyalty: 6, dissent: 3 }, {}, 'Carri, bande e bandiere per tutto il giorno: l’apparato è fiero, le code sono rimaste.', 0],
+  ['sobria', 'Una cerimonia sobria', 'Il risparmio va alle famiglie dei caduti.', 1, { legitimacy: 3, loyalty: -1, resentment: -2 }, { trust: 1 }, 'La cerimonia dura un’ora: il risparmio va alle famiglie dei caduti.', 1],
+  ['annullare', 'Annulla la festa', 'Nessuna spesa, nessun palco. E molte domande.', 0, { loyalty: -5, dissent: -2 }, {}, 'Niente parata: nei comandi ci si chiede perché.', 0]
+]);
+matter('scandalo-corte', 'Uno scandalo a corte', 'Debiti di gioco, gioielli impegnati e un nome della famiglia: domani lo sapranno tutti.', [
+  ['verita', 'Racconta tutto', 'La Corona ne esce ferita ma credibile.', 2, { legitimacy: 2, stability: -2, resentment: -3 }, { trust: 1.5 }, 'La Corona racconta tutto: due giorni di vergogna, poi il rispetto.', 1],
+  ['pagare', 'Paga i debiti in silenzio', 'Se nessuno parla, è finita qui.', 4, { loyalty: 3, resentment: 2 }, {}, 'I debiti sono saldati, i testimoni ringraziano, per ora.', 0],
+  ['allontanare', 'Allontana il parente', 'Un esempio per tutti, una frattura in famiglia.', 1, { legitimacy: 4, loyalty: -4 }, { trust: 1 }, 'Il parente lascia il palazzo: il Paese approva, un ramo della famiglia non si presenta a cena.', 0]
+]);
+matter('giornale', 'Un’inchiesta sul regime', 'Un giornale ha le carte sugli appalti di un ministro. Esce domattina, se esce.', [
+  ['sequestro', 'Sequestra le copie', 'L’inchiesta non esce. Tutti sanno che c’era.', 1, { repression: 5, resentment: 5, legitimacy: -3, loyalty: 2 }, { trust: -1.5 }, 'Le copie sono sequestrate in tipografia: l’inchiesta circola a mano.', 0],
+  ['ministro', 'Sacrifica il ministro', 'La stampa ha un trofeo, l’apparato un esempio.', 2, { legitimacy: 5, loyalty: -5 }, { trust: 2 }, 'Il ministro si dimette prima di colazione: l’apparato prende nota.', 0],
+  ['smentire', 'Fai uscire una smentita', 'Due versioni, e ognuno crede alla sua.', 2, { legitimacy: -1, dissent: 1 }, {}, 'Inchiesta e smentita escono lo stesso giorno: il Paese si divide.', 1]
+]);
+matter('firma', 'Una legge divisiva da firmare', 'Il Parlamento ha approvato una legge per un voto. Le piazze chiedono alla Corona di non firmarla.', [
+  ['firmare', 'Firma', 'La regola è salva: decide il Parlamento.', 0, { legitimacy: 2, stability: 2, dissent: 3 }, {}, 'La legge è firmata: la Corona resta al suo posto, le piazze protestano.', 1],
+  ['rinviare', 'Rinvia con un messaggio alle Camere', 'È un potere della Corona, ma i partiti lo ricorderanno.', 3, { dissent: -4, opposition: 2, stability: -2 }, { trust: 1 }, 'La legge torna alle Camere con un messaggio della Corona.', 0],
+  ['mediare', 'Convoca le parti a palazzo', 'Serve tempo e capitale, può uscirne un testo migliore.', 4, { legitimacy: 3, dissent: -2 }, { stability: 1 }, 'A palazzo si riscrive un articolo: la legge passa con meno rumore.', 0]
+]);
+matter('viaggio', 'Una regione si sente dimenticata', 'Fabbriche chiuse e strade interrotte: i sindaci invitano la Corona a venire a vedere.', [
+  ['andare', 'Vai di persona', 'Il viaggio costa giorni, la presenza conta.', 2, { legitimacy: 4, dissent: -3 }, { trust: 1.5 }, 'La visita dura tre giorni: strette di mano, richieste e una promessa di tornare.', 1],
+  ['governo', 'Chiedi al Governo di occuparsene', 'La strada giusta, la più lenta.', 0, { stability: 1, dissent: 1 }, {}, 'La richiesta passa al Governo: i sindaci aspettano una data.', 0],
+  ['fondo', 'Dona dal patrimonio della Corona', 'Un aiuto vero, e una domanda: con che soldi?', 5, { legitimacy: 5, dissent: -5, opposition: 1 }, { satisfaction: 1 }, 'La donazione riapre una scuola e una fabbrica: i repubblicani chiedono i conti.', 0]
+]);
+matter('ministeri', 'I comandi chiedono i ministeri', 'I colonnelli vogliono Interno e Bilancio. I civili della giunta minacciano di andarsene.', [
+  ['militari', 'Dai i ministeri ai militari', 'I reparti sono contenti, gli uffici si svuotano.', 1, { loyalty: 6, legitimacy: -5, stability: -2 }, { trust: -1.5 }, 'Due colonnelli giurano da ministri: i funzionari chiedono il congedo.', 0],
+  ['civili', 'Tieni i civili', 'Il Paese funziona, i reparti mormorano.', 3, { loyalty: -5, legitimacy: 4, stability: 3 }, { trust: 1 }, 'I ministeri restano ai civili: nelle caserme si contano gli amici.', 1],
+  ['dividere', 'Uno a testa', 'Nessuno ha vinto, nessuno ha perso.', 2, { stability: 2, resentment: 2 }, {}, 'Un ministero a testa: la giunta regge ancora un po’.', 0]
+]);
+matter('coprifuoco', 'Il coprifuoco pesa', 'Dopo mesi di sere vuote i commercianti chiedono di riaprire. La polizia dice che è presto.', [
+  ['togliere', 'Togli il coprifuoco', 'Le città tornano a vivere, le piazze anche.', 2, { repression: -8, dissent: -4, opposition: 4, legitimacy: 3 }, { trust: 2, satisfaction: 1 }, 'Le luci si riaccendono: la prima sera è una festa.', 0],
+  ['ridurre', 'Riducilo di due ore', 'Un passo che non scontenta nessuno fino in fondo.', 1, { repression: -3, dissent: -2 }, { satisfaction: 0.5 }, 'Due ore in più di vita: i commercianti ringraziano, a metà.', 1],
+  ['tenere', 'Tienilo com’è', 'Ordine nelle strade, rabbia nelle case.', 0, { repression: 2, resentment: 4 }, { satisfaction: -1 }, 'Il coprifuoco resta: chi può parte, chi non può aspetta.', 0]
+]);
+matter('confine', 'Un incidente al confine', 'Una pattuglia ha sparato, dall’altra parte c’è un morto. L’ambasciatore aspetta una risposta entro sera.', [
+  ['scuse', 'Presenta le scuse', 'Il confine torna quieto, i reparti si sentono traditi.', 1, { stability: 3, loyalty: -5, legitimacy: 1 }, {}, 'Le scuse partono prima di cena: il confine è quieto, le caserme no.', 0],
+  ['inchiesta', 'Proponi un’inchiesta comune', 'Tempo guadagnato e una verità a metà.', 3, { stability: 2, legitimacy: 2, loyalty: -1 }, { trust: 0.5 }, 'Una commissione mista visita il posto di guardia: servirà un mese.', 1],
+  ['reparti', 'Manda altri reparti', 'Il Paese si stringe, il conto e il rischio salgono.', 2, { loyalty: 6, legitimacy: 2, stability: -5 }, { satisfaction: -1 }, 'Due reggimenti salgono al confine: bandiere alle finestre e scaffali vuoti.', 0]
+]);
+matter('grande-opera', 'La grande opera', 'Un architetto presenta il plastico: una diga, tremila operai e un villaggio da spostare.', [
+  ['costruire', 'Falla costruire', 'Lavoro e propaganda; il villaggio non dimentica.', 4, { legitimacy: 4, dissent: -2, resentment: 4 }, { satisfaction: 1 }, 'Il cantiere apre con la banda: il villaggio trasloca in silenzio.', 0],
+  ['ridurre', 'Dimezza il progetto', 'Meno gloria, meno danni.', 2, { legitimacy: 2, stability: 1 }, { satisfaction: 0.5 }, 'La diga sarà più bassa: il villaggio resta dov’è, l’architetto se ne va.', 1],
+  ['rinunciare', 'Lascia perdere', 'I soldi restano in cassa, i disoccupati in piazza.', 0, { stability: 2, dissent: 3 }, {}, 'Il plastico finisce in un corridoio: tremila uomini cercano altro.', 0]
+]);
+matter('delfino', 'Chi viene dopo', 'Nei corridoi si fa già il nome del successore. Il nome cambia secondo chi lo pronuncia.', [
+  ['indicare', 'Indica un successore', 'L’apparato sa a chi guardare. Anche i rivali.', 2, { stability: 5, loyalty: -4 }, {}, 'Il nome è letto davanti ai vertici: qualcuno applaude in ritardo.', 0],
+  ['tacere', 'Vieta di parlarne', 'La domanda resta, a voce più bassa.', 0, { loyalty: 1, resentment: 2, stability: -1 }, {}, 'Non se ne parla più in pubblico: si parla solo di quello in privato.', 1],
+  ['collegio', 'Affida la scelta a un collegio', 'Regole al posto di un nome: il potere si vede meno solo.', 4, { legitimacy: 4, loyalty: -2, stability: 2 }, { trust: 1 }, 'Un collegio di nove sceglierà il successore: per la prima volta c’è una regola scritta.', 0]
+]);
+matter('ricercato', 'Un compagno è ricercato', 'Bussa di notte: ha con sé i nomi di tutta la rete e la polizia è a due strade.', [
+  ['nascondere', 'Nascondilo da te', 'La rete si salva. Se ti trovano, cadi tu.', 0, { opposition: 4, repression: 2 }, {}, 'Resta tre settimane nel retro della libreria, poi passa il confine.', 0],
+  ['confine', 'Fallo passare oltre confine', 'Costa contatti e favori, ma i nomi escono dal Paese.', 2, { opposition: 2, resentment: 1 }, {}, 'Un camion di frutta lo porta oltre confine: la rete tira il fiato.', 1],
+  ['sciogliere', 'Sciogli la cellula', 'Nessuno sarà preso, si ricomincia da capo.', 0, { opposition: -5, repression: -1 }, {}, 'La cellula si scioglie nella notte: tutti salvi, tutto da rifare.', 0]
+], ['oppositore']);
+matter('offerta', 'Il potere ti offre un posto', 'Un invito cortese: un incarico, la fine dei controlli, una foto insieme.', [
+  ['rifiutare', 'Rifiuta in pubblico', 'Resti fuori e lo sanno tutti: i sostenitori crescono, i controlli anche.', 0, { opposition: 5, repression: 3, legitimacy: -2 }, { trust: 0.5 }, 'Il rifiuto è scritto in tre righe: lo ricopiano sui muri.', 1],
+  ['chiedere', 'Poni una condizione: liberi i detenuti', 'Se accettano hai vinto qualcosa, ma qualcuno dirà che hai trattato.', 3, { repression: -5, resentment: -3, opposition: -2 }, { trust: 1 }, 'Dodici detenuti tornano a casa: nella tua parte qualcuno non ti saluta più.', 0],
+  ['tacere', 'Non rispondere', 'Nessuno può usare il tuo silenzio. Nemmeno tu.', 0, { dissent: 1 }, {}, 'L’invito resta senza risposta: i giornali scrivono quello che vogliono.', 0]
+], ['oppositore']);
+matter('unita', 'L’opposizione è divisa', 'Tre gruppi, tre volantini, tre piazze lo stesso giorno. Ti chiedono da che parte stai.', [
+  ['unire', 'Proponi un comitato comune', 'Fatica e compromessi, poi una voce sola.', 3, { opposition: 7 }, { trust: 1 }, 'Il comitato comune nasce dopo dodici ore di riunione: da domani si parla con una voce.', 1],
+  ['guidare', 'Vai avanti con i tuoi', 'Più veloci, più soli.', 0, { opposition: 2, dissent: 2, resentment: 1 }, {}, 'I tuoi scendono in piazza da soli: sono in tanti, non abbastanza.', 0],
+  ['dialogo', 'Cerca chi, nel potere, vuole cambiare', 'Un canale coperto con i moderati del regime.', 2, { loyalty: -5, opposition: 1 }, {}, 'Un funzionario accetta di vederti in un caffè di provincia: anche lì dentro c’è chi è stanco.', 0]
+], ['oppositore']);
+const MATTERS = Object.freeze({
+  'monarchia-costituzionale': ['governo-corona', 'pane', 'firma', 'viaggio', 'scandalo-corte', 'raccolto', 'grazia', 'confine', 'grande-opera'], 'monarchia-assoluta': ['tributi-corona', 'pane', 'apparato', 'scandalo-corte', 'raccolto', 'grazia', 'universita', 'prestito', 'confine', 'grande-opera'],
+  dittatura: ['apparato', 'pane', 'grazia', 'universita', 'prestito', 'parata', 'giornale', 'confine', 'grande-opera', 'delfino'], 'regime-autoritario': ['apparato', 'pane', 'grazia', 'universita', 'prestito', 'parata', 'giornale', 'confine', 'grande-opera', 'delfino'], 'giunta-militare': ['ministeri', 'coprifuoco', 'pane', 'grazia', 'prestito']
+});
+const ROLE_MATTERS = Object.freeze({ oppositore: ['ricercato', 'offerta', 'unita'] });
+// The matter that comes this week: after four quiet weeks it may come, after six it does; a matter comes back only when the others have been seen (the last six are left out).
+export const MATTER_PACE = Object.freeze({ min: 4, max: 6, chance: 0.35, memory: 6 });
+const mattersOf = regime => ROLE_MATTERS[playerRoleOf(regime)] && MATTERS[regime.form] ? [...ROLE_MATTERS[playerRoleOf(regime)], ...MATTERS[regime.form]] : MATTERS[regime.form] ?? [];
+// who answers the open decision: the role it belongs to, otherwise the head of the regime
+const decides = regime => { const roles = regime?.pending ? D[regime.pending.kind]?.roles : null; return roles ? roles.includes(playerRoleOf(regime)) : isHead(regime); };
 export const DECISIONS = D;
 
 // ---------- the week ----------
@@ -253,7 +349,7 @@ export function advanceRegime(regime, { date, week, rand, society = {} } = {}) {
   for (const text of ballotLines) { lines.push(text); next = log(next, date, text, 'consultazione'); }
   // a decision that is the player's is answered by the staff after the deadline; the decision of another head is taken by that head, who listens to who pushed
   if (next.pending) {
-    const spec = D[next.pending.kind], mine = isHead(next), wait = mine ? DECISION_DEADLINE_WEEKS : HEAD_DECIDES_AFTER;
+    const spec = D[next.pending.kind], mine = decides(next), wait = mine ? DECISION_DEADLINE_WEEKS : HEAD_DECIDES_AFTER;
     if (!spec) next = { ...next, pending: null };
     else if (week - (next.pending.week ?? week) >= wait) {
       const options = optionsOf(spec, next), push = next.pending.push ?? null;
@@ -354,9 +450,10 @@ export function advanceRegime(regime, { date, week, rand, society = {} } = {}) {
     }
   }
   // the ordinary matters of the form, never two of the same kind in a row
-  if (!event && !next.pending && !next.ended && MATTERS[next.form] && next.form === form && week - (next.matterWeek ?? next.startWeek ?? 0) >= 6 && rand() < 0.14) {
-    const list = MATTERS[next.form].filter(id => id !== next.lastMatter), kind = pick(list, rand);
-    next = { ...next, matterWeek: week, lastMatter: kind, pending: { kind, week } }; emit(`${D[kind].title}: il vertice deve decidere.`);
+  const quiet = week - Math.max(next.matterWeek ?? -99, next.startWeek ?? 0);
+  if (!event && !next.pending && !next.ended && next.form === form && mattersOf(next).length && quiet >= MATTER_PACE.min && (quiet >= MATTER_PACE.max || rand() < MATTER_PACE.chance)) {
+    const recent = next.recentMatters ?? (next.lastMatter ? [next.lastMatter] : []), all = mattersOf(next), fresh = all.filter(id => !recent.includes(id)), kind = pick(fresh.length ? fresh : all.filter(id => id !== recent.at(-1)), rand);
+    next = { ...next, matterWeek: week, lastMatter: kind, recentMatters: [...recent, kind].slice(-MATTER_PACE.memory), pending: { kind, week } }; emit(D[kind].roles ? `${D[kind].title}: tocca a te decidere.` : `${D[kind].title}: il vertice deve decidere.`);
   }
   // the constitutional order is back: half a year of solid institutions closes the crisis for good, a new collapse opens it again
   if (form === 'ordine-ripristinato' && !event) {
@@ -377,7 +474,7 @@ export function decideRegime(regime, optionId, { date, week, rand, auto = false 
   const spec = regime?.pending ? D[regime.pending.kind] : null;
   const option = spec ? optionsOf(spec, regime).find(item => item.id === optionId) : null;
   if (!spec || !option) throw new Error('Nessuna decisione da prendere.');
-  if (!auto && !isHead(regime)) throw new Error(HEAD_ONLY);
+  if (!auto && !decides(regime)) throw new Error(HEAD_ONLY);
   const result = option.apply({ ...regime, pending: null }, { date, week, rand });
   const settled = ensureBallot(settleRole(regime, log({ ...result.regime, pending: null }, date, result.line, auto ? 'staff' : 'decisione'), date), week);
   const done = auto ? { regime: settled, lines: [] } : settleGoals(regime, settled, date);
@@ -388,7 +485,7 @@ export function pushRegime(regime, optionId, { date } = {}) {
   const spec = regime?.pending ? D[regime.pending.kind] : null;
   const option = spec ? optionsOf(spec, regime).find(item => item.id === optionId) : null;
   if (!spec || !option || regime.ended) throw new Error('Nessuna decisione da prendere.');
-  if (isHead(regime)) throw new Error('La decisione è tua: scegli una delle opzioni.');
+  if (decides(regime)) throw new Error('La decisione è tua: scegli una delle opzioni.');
   if (regime.pending.push) throw new Error('Hai già fatto sapere la tua linea su questa decisione.');
   const line = `Spingi per una linea: «${option.label}». La decisione resta a ${regime.head?.name ?? 'chi comanda'}.`;
   return { regime: log({ ...regime, pending: { ...regime.pending, push: optionId } }, date, line, 'azione'), line, cost: PUSH_COST };
@@ -431,6 +528,10 @@ export const ACTIONS = Object.freeze([
   act('rapporto-vertice', 'apparati', AUTH, 'Fai rapporto al vertice', 'Riferisci su uomini e umori del tuo settore: guadagni fiducia, ma qualcuno finisce nel mirino.', 0, (r) => ({ regime: withMeters(r, { loyalty: 2, resentment: 1 }), fx: {}, line: 'Il tuo rapporto arriva al vertice: la tua posizione si rafforza.' }), { ap: 1 }),
   act('rete-opposizione', 'opposizione', [...MONARCHY, ...AUTH, ...CRISIS], 'Organizza la rete dell’opposizione', 'Riunioni, contatti, una struttura che regge alla repressione: l’opposizione cresce, il rischio anche.', 0, (r, c) => { const caught = (c.rand ?? Math.random)() < r.meters.repression / 260; return { regime: withMeters(r, caught ? { opposition: -2, repression: 3, resentment: 3 } : { opposition: 5, dissent: 2 }), fx: caught ? { trust: -0.5 } : {}, line: caught ? 'Una riunione viene scoperta: arresti e perquisizioni, ma il risentimento cresce.' : 'La rete dell’opposizione si allarga: nuove sedi, nuovi contatti.' }; }, { ap: 2 }),
   act('denuncia-pubblica', 'opposizione', [...MONARCHY, ...AUTH, ...CRISIS], 'Denuncia pubblicamente il potere', 'Un appello, un articolo, una piazza: la legittimità del potere cala, la tua esposizione cresce.', 0, (r) => ({ regime: withMeters({ ...r, republicanism: monarchic(r.form) ? clamp((r.republicanism ?? 20) + 3) : r.republicanism }, { legitimacy: -3, dissent: 3, opposition: 2 }), fx: { trust: -0.6 }, line: 'La tua denuncia circola nel Paese: il potere perde credito.' }), { ap: 1 }),
+  // the underground: what an opposition can do where there are no seats, no lists and no free press. Three different ways, three different risks.
+  act('stampa-clandestina', 'opposizione', ['monarchia-assoluta', ...AUTH], 'Fai uscire un giornale clandestino', 'Quattro pagine stampate di notte: il Paese sa, la censura pesa di meno. Se trovano la tipografia si ricomincia.', 0, (r, c) => { const caught = (c.rand ?? Math.random)() < 0.06 + r.meters.repression / 330; return { regime: withMeters(r, caught ? { opposition: -4, repression: 2, resentment: 4 } : { legitimacy: -4, dissent: 4, resentment: 1 }), fx: caught ? { trust: -0.3 } : { trust: 0.3 }, line: caught ? 'Trovano la tipografia: macchine sequestrate, due arresti, la rete perde una voce.' : 'Il giornale clandestino passa di mano in mano: la versione ufficiale convince un po’ meno.' }; }, { ap: 2 }),
+  act('soccorso-detenuti', 'opposizione', ['monarchia-assoluta', ...AUTH], 'Aiuta le famiglie dei detenuti', 'Pacchi, avvocati e un elenco dei nomi: niente clamore, ma chi è stato aiutato non dimentica.', 0, (r) => ({ regime: withMeters(r, { opposition: 3, resentment: -2, legitimacy: -1 }), fx: { trust: 0.6, satisfaction: 0.3 }, line: 'I pacchi arrivano a trenta famiglie: l’elenco dei detenuti adesso esiste.' }), { ap: 1, cooldown: 4 }),
+  act('osservatori-estero', 'opposizione', ['monarchia-assoluta', ...AUTH], 'Porta il caso all’estero', 'Dossier a governi e giornali stranieri: la pressione frena la repressione, il potere ti accusa di tradimento.', 3, (r) => ({ regime: withMeters(r, { repression: -5, legitimacy: -2, loyalty: 2 }), fx: { stability: -0.5 }, line: 'Il dossier esce su tre giornali stranieri: le retate rallentano, la propaganda ti chiama traditore.' }), { cooldown: 6 }),
   // the consultations of a «regime autoritario»: lists, eligibility, campaign and boycott (core/regime-course.js)
   act('prepara-liste', 'consultazioni', ['regime-autoritario'], 'Prepara le liste del partito di regime', 'Nomi credibili e sezioni attive: ogni settimana di lavoro porta voti veri al regime.', 0, (r) => ({ regime: withMeters({ ...r, ballot: { ...r.ballot, push: Math.min(4, r.ballot.push + 1) } }, { loyalty: 1 }), fx: {}, line: 'Le liste del partito di regime prendono forma, sezione per sezione.' }), { ap: 1, funds: 200, cooldown: 2, needs: r => ['liste', 'verdetto'].includes(ballotStage(r.ballot, r.week)) && r.ballot.push < 4, needsLabel: 'Le liste si preparano nelle dodici settimane prima del voto.' }),
   act('deposita-lista', 'consultazioni', ['regime-autoritario'], 'Deposita una lista dell’opposizione', 'Firme, garanti e osservatori: il consiglio di vigilanza decide se ammetterla.', 0, (r) => ({ regime: withMeters({ ...r, ballot: { ...r.ballot, filed: true } }, { opposition: 2 }), fx: { trust: 0.5 }, line: 'La lista dell’opposizione è depositata: ora tocca al consiglio di vigilanza.' }), { ap: 2, funds: 250, needs: r => ballotStage(r.ballot, r.week) === 'liste' && !r.ballot.filed && r.ballot.admitted == null, needsLabel: 'Serve il deposito delle liste aperto (da dodici a sei settimane prima del voto).' }),
@@ -474,6 +575,9 @@ const ACCESS = Object.freeze({
   'seguito-erede': { caps: ['regime-heir'] },
   'rapporto-vertice': { roles: ['gerarca', 'dirigente-regime'] },
   'rete-opposizione': { caps: ['regime-opposition'] },
+  'stampa-clandestina': { roles: ['oppositore'] },
+  'soccorso-detenuti': { roles: ['oppositore'] },
+  'osservatori-estero': { roles: ['oppositore'] },
   'denuncia-pubblica': { caps: ['regime-opposition', 'regime-party'] },
   'prepara-liste': { caps: ['regime-head', 'regime-party'] },
   'deposita-lista': { caps: ['regime-opposition'] },
@@ -520,7 +624,7 @@ export function regimeView(regime, { capital = 0, ap = Infinity, funds = Infinit
   const spec = SCENARIOS[regime.scenario];
   const form = FORMS[regime.form]?.label ?? regime.form;
   const meters = Object.entries(METERS).map(([id, info]) => ({ id, label: info.label, hint: info.hint, good: info.good, value: Math.round(regime.meters[id] ?? 0) }));
-  const decision = regime.pending && D[regime.pending.kind] ? { kind: regime.pending.kind, title: D[regime.pending.kind].title, text: D[regime.pending.kind].text(regime), canDecide: isHead(regime), push: regime.pending.push ?? null, pushCost: PUSH_COST, canPush: !isHead(regime) && !regime.pending.push && capital >= PUSH_COST, weeksLeft: Math.max(0, (isHead(regime) ? DECISION_DEADLINE_WEEKS : HEAD_DECIDES_AFTER) - ((regime.week ?? regime.pending.week) - regime.pending.week)), options: optionsOf(D[regime.pending.kind], regime).map(o => ({ id: o.id, label: o.label, detail: o.detail, cost: o.cost, affordable: capital >= o.cost, default: Boolean(o.default) })) } : null;
+  const decision = regime.pending && D[regime.pending.kind] ? { kind: regime.pending.kind, title: D[regime.pending.kind].title, text: D[regime.pending.kind].text(regime), canDecide: decides(regime), push: regime.pending.push ?? null, pushCost: PUSH_COST, canPush: !decides(regime) && !regime.pending.push && capital >= PUSH_COST, weeksLeft: Math.max(0, (isHead(regime) ? DECISION_DEADLINE_WEEKS : HEAD_DECIDES_AFTER) - ((regime.week ?? regime.pending.week) - regime.pending.week)), options: optionsOf(D[regime.pending.kind], regime).map(o => ({ id: o.id, label: o.label, detail: o.detail, cost: o.cost, affordable: capital >= o.cost, default: Boolean(o.default) })) } : null;
   const institutions = [];
   if (monarchic(regime.form)) institutions.push({ id: 'corona', label: `La Corona · ${regime.house}`, value: Math.round(regime.head.approval), note: `${regime.head.title} ${regime.head.name}, ${Math.floor(regime.head.age)} anni, salute ${Math.round(regime.head.health)}%` }, { id: 'erede', label: 'L’erede', value: Math.round(regime.heir.approval), note: `${regime.heir.name}, ${Math.floor(regime.heir.age)} anni` }, { id: 'repubblicani', label: 'Movimento repubblicano', value: Math.round(regime.republicanism ?? 0), note: 'Consenso a una Repubblica' }, { id: 'corte', label: regime.form === 'monarchia-assoluta' ? 'Fazioni di corte' : 'Consiglio della Corona', value: Math.round(regime.courtFactions ?? 0), note: regime.form === 'monarchia-assoluta' ? 'Il potere è nella Corona' : 'Il Sovrano consulta e nomina il Governo' });
   else institutions.push({ id: 'capo', label: regime.head.title, value: Math.round(regime.head.approval), note: regime.head.name });

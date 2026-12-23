@@ -84,6 +84,42 @@ const NEEDS = { lists: 'condizione: le liste aperte, nelle ultime otto settimane
 const how = a => { const st = activityStatus(a); if (st === 'condivisa') return 'costi, effetti, rischio e limite identici alla carriera'; if (st === 'adattata' && !DUEL.get(a.id).minStats) return `costi, effetti, rischio, limite e seguito della carriera; ${[TARGET[DUEL.get(a.id).target], NEEDS[DUEL.get(a.id).needs]].filter(Boolean).join('; ')}`; if (st === 'adattata') return `costi ed effetti identici; la condizione della carriera viaggia come soglia (${Object.entries(DUEL.get(a.id).minStats).map(([k, v]) => `${k} ${v}`).join(', ')})`; return reason(a); };
 const row = a => `| ${a.id} | ${ACTIVITY_CATEGORIES[a.category] ?? a.category} | ${STATUS_LABEL[activityStatus(a)]} | ${how(a)} |`;
 const counts = Object.fromEntries(Object.keys(STATUS_LABEL).map(k => [k, WEEKLY_ACTIVITIES.filter(a => activityStatus(a) === k).length]));
+// PAGE BY PAGE: every destination of the career menu (SECTIONS of src/ui/app.js) and what a match does with it. The list is checked against the menu, so a new page of the career cannot stay without an answer.
+export const PAGES = Object.freeze([
+  ['panoramica', 'Condivisa', 'Turno', 'Settimana, risorse, decisioni aperte e avversario: ciò che si può fare adesso, senza la scena della Home.'],
+  ['carriera', 'Non pertinente', '—', 'In partita si guida un partito dall’inizio alla fine: non c’è un percorso di incarichi personali.'],
+  ['calendario', 'Adattata', 'Turno', 'La settimana e i giorni disponibili sono nel turno; le date fisse della partita (voto, congresso, scadenza) stanno in Elezioni.'],
+  ['eventi', 'Condivisa', 'Turno', 'Gli eventi arrivano nel turno come decisioni con scadenza ed effetti veri.'],
+  ['vita', 'Non pertinente', '—', 'Affetti, casa e benessere appartengono a una carriera; in partita darebbero solo lavoro senza peso sul risultato.'],
+  ['ricompense', 'Non pertinente', '—', 'Regola di equità: premi, casse, Pass e pubblicità non entrano mai in una partita competitiva.'],
+  ['multiplayer', 'Condivisa', 'Area Multiplayer', 'È l’area stessa: Gioca, Amici, Partite, Classifica, Profilo.'],
+  ['partito', 'Condivisa', 'Partito', 'Coesione, correnti, collaboratori, quote e decisioni interne.'],
+  ['persone', 'Adattata', 'Elezioni · Partito', 'Liste e candidati per territorio nella pagina Elezioni, incarichi interni nella pagina Partito.'],
+  ['finanze', 'Condivisa', 'Partito', 'Tesoreria e fondi, costi e rate come nella carriera; niente acquisti con denaro vero.'],
+  ['partiti-lista', 'Adattata', 'Trattative', 'Gli altri partiti sono interlocutori: vicinanza, accordi e rotture, non schede enciclopediche.'],
+  ['elezioni', 'Condivisa', 'Elezioni', 'Calendario, candidature, campagna, risultato.'],
+  ['risultati', 'Adattata', 'Elezioni', 'Risultato per territorio della partita, non l’archivio storico.'],
+  ['sondaggi', 'Condivisa', 'Sondaggi', 'Andamento settimanale dei partiti e dei territori della partita.'],
+  ['parlamento', 'Adattata', 'Parlamento', 'Un’assemblea con emiciclo, gruppi e maggioranze; non due Camere.'],
+  ['governo', 'Condivisa', 'Governo', 'Consultazioni, programma, ministri, fiducia e verifiche, quando la modalità li prevede.'],
+  ['quirinale', 'Non pertinente', '—', 'Il Colle nella partita è arbitro: dà l’incarico secondo i numeri e non può essere conquistato da un giocatore.'],
+  ['leggi', 'Adattata', 'Parlamento', 'Una riforma scelta dal giocatore, con costo, voti necessari ed esito.'],
+  ['attuazione', 'Non pertinente', '—', 'I tempi dell’attuazione superano la durata di una partita; gli effetti della riforma arrivano con il voto.'],
+  ['iniziative', 'Adattata', 'Programma', 'Punti di programma con priorità e consenso, al posto delle iniziative popolari.'],
+  ['referendum', 'Non pertinente', '—', 'Raccolta firme e calendario referendario durano più di una partita e non hanno un avversario diretto.'],
+  ['societa', 'Adattata', 'Programma · Sondaggi', 'Le priorità del Paese orientano il programma e il consenso; non ci sono pagine separate per ogni gruppo.'],
+  ['territori', 'Adattata', 'Elezioni · Sondaggi', 'Territori con sondaggi, liste e campagna; niente amministrazioni locali.'],
+  ['paese', 'Adattata', 'Sondaggi', 'I territori contano per il voto; servizi e opere restano alla carriera.'],
+  ['regime', 'Non pertinente', '—', 'Il Multiplayer si gioca nella Repubblica: i regimi alternativi hanno poteri diversi per ruolo e non sarebbero equi.'],
+  ['rivoluzione', 'Non pertinente', '—', 'Come l’ordinamento: cambierebbe le regole a partita in corso.'],
+  ['diplomazia', 'Non pertinente', '—', 'La politica estera richiede un governo stabile per anni; in partita non sposterebbe il confronto.'],
+  ['notizie', 'Adattata', 'Cronaca', 'I fatti pubblici della partita e il diario privato del giocatore.'],
+  ['archivio', 'Adattata', 'Cronaca', 'Lo storico della partita settimana per settimana; le partite finite stanno in Partite.'],
+  ['politici', 'Non pertinente', '—', 'Le schede dei personaggi servono alla carriera; in partita contano candidati e collaboratori.'],
+  ['lab', 'Non pertinente', '—', 'Strumento di prova, mai disponibile in partita.']
+]);
+const menu = [...(await readFile(new URL('../src/ui/app.js', import.meta.url), 'utf8')).match(/const SECTIONS = Object\.freeze\(\[([\s\S]*?)\n\]\);/)[1].matchAll(/\['([a-z-]+)', '([^']+)'/g)].map(([, id, label]) => [id, label]);
+for (const [id] of menu) if (!PAGES.some(item => item[0] === id)) throw new Error(`La pagina «${id}» della carriera è senza risposta nella matrice del Multiplayer.`);
 const body = `<!-- GENERATED by scripts/build-duel-equivalence.mjs: do not edit by hand (node scripts/build-duel-equivalence.mjs). -->
 # Equivalenza funzionale: carriera classica e Multiplayer
 
@@ -100,6 +136,14 @@ ${systems.map(item => `| ${item.join(' | ')} |`).join('\n')}
 | Area | Stato | Dove si trova nella partita |
 |---|---|---|
 ${areas.map(item => `| ${item.join(' | ')} |`).join('\n')}
+
+## Pagina per pagina
+
+Condivisa: stesse regole. Adattata: stessa funzione, forma diversa. Non pertinente: resta alla carriera, con il motivo.
+
+| Pagina della carriera | Stato | Pagina della partita | Motivo |
+|---|---|---|---|
+${menu.map(([id, label]) => { const [, state, where, why] = PAGES.find(item => item[0] === id); return `| ${label} | ${state} | ${where} | ${why} |`; }).join('\n')}
 
 ## Le ${WEEKLY_ACTIVITIES.length} attività
 

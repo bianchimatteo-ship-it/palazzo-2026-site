@@ -8,7 +8,7 @@ import { esc, sectionHero } from './sections-kit.js?v=20261223-3';
 import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261223-3';
 import { FRESH, S, countdown, dealTerms, emptyPlan, histOf } from './mp-state.js?v=20261223-3';
 import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards } from './mp-shell.js?v=20261223-3';
-import { matchPage, onPointer, scrubTo } from './mp-match.js?v=20261223-3';
+import { PAGE_OF, matchPage, onPointer, scrubTo, talkButton, talkPanel } from './mp-match.js?v=20261223-3';
 import * as social from './mp-social.js?v=20261223-3';
 import * as chat from './mp-chat.js?v=20261223-3';
 
@@ -44,7 +44,19 @@ async function refreshLists() {
   // the search kept by the server: read only when the counters say that there is one, or something to tell about the last one
   if (S.hub?.mySearch || S.hub?.searchFound || S.hub?.searchClosed) { try { const q = await mpCall('GET', '/queue'); if (epoch === S.epoch) readSearch(q); } catch { /* the next refresh asks again */ } } else { S.searchNews = []; if (S.view !== 'queue') S.queue = null; }
 }
-const loadQuick = async id => { try { const r = await mpCall('GET', `/matches/${id}/quick`), before = S.quick.at(-1)?.id; S.quick = r.messages; S.reactions = r.reactions ?? S.reactions; if (before !== r.messages.at(-1)?.id) S.quickFresh = r.messages.at(-1)?.id ?? null; } catch { S.quick = []; } };
+const loadQuick = async id => {
+  try {
+    const r = await mpCall('GET', `/matches/${id}/quick`), same = S.quickOf === id, seen = same ? S.quick.at(-1)?.id ?? 0 : null; S.quick = r.messages; S.quickOf = id; S.reactions = r.reactions ?? S.reactions;
+    if (!same) { S.talk = ''; S.talkNews = 0; S.quickFresh = null; return; }
+    const fresh = r.messages.filter(x => x.id > seen); if (!fresh.length) return; S.quickFresh = fresh.at(-1).id;
+    const theirs = fresh.filter(x => !x.mine).length; if (theirs && S.talk !== 'reazioni') { S.talkNews = (S.talkNews ?? 0) + theirs; S.talkAt = Date.now(); setTimeout(draw, 9100); }   // the small cloud beside the button goes away by itself
+  } catch { if (S.quickOf !== id) { S.quick = []; S.quickOf = null; } }
+};
+// The diary of the player: what every closed week did to their own party. The server keeps it line by line and gives only the lines of who asks; it is read when the chronicle is opened, then only what is new.
+const loadDiary = async m => {
+  if (S.diary?.of !== m.id) S.diary = { of: m.id, last: 0, rows: [], ready: false }; const d = S.diary;
+  try { for (let page = 0; page < 12; page++) { const { events } = await mpCall('GET', `/matches/${m.id}/events?since=${d.last}`); if (S.diary !== d) return; for (const e of events) if (e.id > d.last) { d.last = e.id; if (e.kind === 'privato') d.rows.push({ week: e.week, text: e.text }); } if (events.length < 200) break; } d.ready = true; d.week = m.game?.week; d.failed = false; } catch { d.failed = true; }
+};
 async function openMatch(id, { quiet = false } = {}) {
   const data = await mpCall('GET', `/matches/${id}`);
   adopt(data.match, quiet);
@@ -203,7 +215,7 @@ function body(host) {
 }
 const TITLE = { games: 'Le mie partite', chat: 'Chat', friends: 'Amici', invites: 'Inviti e codici', queue: 'Ricerca di un avversario', stats: 'Classifiche', tournaments: 'Tornei', tournament: 'Torneo', settings: 'Privacy', report: 'Segnala o blocca', rematch: 'Rivincita' };
 const titleNow = () => { const m = S.view === 'match' ? S.match : null; if (!m) return TITLE[S.view] ?? 'Multiplayer'; const p = playing(); return p ? matchPages(p).find(([id]) => id === S.tab)?.[1] ?? 'Turno' : ['finished', 'abandoned'].includes(m.status) ? 'Risultato' : m.game ? 'Il tuo percorso' : 'Sala d’attesa'; };
-const EXIT = { menu: { label: 'Menu principale', attrs: 'data-menu="multiplayer"' }, career: { label: 'Torna alla carriera', attrs: 'data-nav="panoramica"' } };
+const EXIT = { menu: { note: 'Torna al menu principale', attrs: 'data-menu="multiplayer"' }, career: { note: 'Torna alla carriera', attrs: 'data-nav="panoramica"' } };
 // A finger already down on a button: a drawing that comes from the network waits for the finger to leave, or the button would be replaced under it and the tap would be lost.
 let holding = 0, waiting = false;
 const onHold = () => { holding = Date.now(); };
@@ -217,7 +229,7 @@ function draw() {
   for (const host of hosts) {
     const open = S.view === 'setup' && S.draft && wizard && available(), ctx = open ? wizardContext(host) : null;
     const notes = `${S.error && !open ? `<p class="mp-error" role="alert"><span>${esc(S.error)}</span><button type="button" data-mp-dismiss aria-label="Chiudi l’avviso">×</button></p>` : ''}${S.notice ? `<p class="mp-notice" role="status">${esc(S.notice)}</p>` : ''}`;
-    drawShell(host, { title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? S.me?.name ?? '' : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'chat' ? S.chat?.with ?? '' : S.view === 'report' ? S.reportDone ? 'done' : '' : S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
+    drawShell(host, { ...(S.view === 'match' && S.match ? { talkButton: talkButton(S.match), talk: talkPanel(S.match) } : {}), title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? S.me?.name ?? '' : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'chat' ? S.chat?.with ?? '' : S.view === 'report' ? S.reportDone ? 'done' : '' : S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
     // the final screen is announced with its entry animation ONCE per match; a later redraw of the same result does not replay it
     const result = host.querySelector('.mp-final');
     if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261223-3').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
@@ -301,7 +313,7 @@ function poll() {
     await beat();
     if (document.hidden) return;
     try {
-      if (S.view === 'match' && S.match && ['lobby', 'ready', 'running'].includes(S.match.status)) { const before = S.match; const m = await openMatch(S.match.id, { quiet: true }); if (m.status === 'lobby' && S.match.id === before.id) draw(); if (m.mode === 'human' && Date.now() - S.pollAt > 20000) { S.pollAt = Date.now(); await loadQuick(m.id); draw(); } if (m.chat && S.expanded['match-chat'] && S.chat?.with === rivalName(m) && await chat.pollThread()) draw(); }
+      if (S.view === 'match' && S.match && ['lobby', 'ready', 'running'].includes(S.match.status)) { const before = S.match; const m = await openMatch(S.match.id, { quiet: true }); if (m.status === 'lobby' && S.match.id === before.id) draw(); if (m.mode === 'human' && Date.now() - S.pollAt > (S.talk ? 6000 : 11000)) { S.pollAt = Date.now(); await loadQuick(m.id); draw(); } if (m.chat && (S.talk === 'chat' || S.expanded['match-chat']) && S.chat?.with === rivalName(m) && await chat.pollThread()) draw(); }
       else if (S.view === 'queue') {
         const q = await mpCall('GET', '/queue');
         if (q.state === 'matched') { await enterFound(q.id); draw(); }
@@ -359,9 +371,10 @@ const LEAVE = m => m?.game ? ['Lasciare questa partita?', 'Se la partita è in c
 // One entry for each control: the first attribute of the list found on the control is what it does. `d` is its dataset, `t` the control, `m` the match on screen.
 const ACTIONS = {
   mpMore: (d, t, m, host) => openSheet(host), mpLess: (d, t, m, host) => { closeSheet(host); host.querySelector('[data-mp-more]')?.focus(); },
-  mpGoto: (d, t, m, host) => { S.expanded[d.mpGoto] = true; S.tab = 'turno'; draw(); const box = host.querySelector(`#${CSS.escape(d.mpGoto)}, [data-mp-fold="${CSS.escape(d.mpGoto)}"]`); box?.scrollIntoView({ block: 'start', behavior: 'smooth' }); box?.querySelector('summary, button:not([disabled]), select')?.focus({ preventScroll: true }); },
+  mpZone: d => { S.pollZone = d.mpZone || null; draw(); },
+  mpGoto: (d, t, m, host) => { S.expanded[d.mpGoto] = true; S.tab = PAGE_OF[d.mpGoto] ?? 'turno'; draw(); const box = host.querySelector(`#${CSS.escape(d.mpGoto)}, [data-mp-fold="${CSS.escape(d.mpGoto)}"]`); box?.scrollIntoView({ block: 'start', behavior: 'smooth' }); box?.querySelector('summary, button:not([disabled]), select')?.focus({ preventScroll: true }); },
   mpView: (d, t, m, host) => { closeSheet(host); return goTo(d.mpView); },
-  mpTab: (d, t, m, host) => { closeSheet(host); S.tab = d.mpTab; if (S.match) S.view = 'match'; draw(); },
+  mpTab: (d, t, m, host) => { closeSheet(host); S.tab = d.mpTab; if (S.match) S.view = 'match'; draw(); if (S.tab === 'cronaca' && m?.game && (S.diary?.of !== m.id || S.diary.week !== m.game.week)) loadDiary(m).then(draw); },
   // play
   mpNew: d => { S.joinPreview = null; S.pendingChallenge = null; S.tournamentJoin = d.mpTid ?? null; return openSetup({ opponent: d.mpNew || null, game: d.mpGame ?? null }); },
   mpChallenge: d => { S.joinPreview = null; S.pendingChallenge = null; return openSetup({ opponent: 'friend', friend: d.mpChallenge }); },
@@ -375,7 +388,7 @@ const ACTIONS = {
   // friends
   mpWho: d => openWho(d.mpWho),
   mpProfile: d => guarded('profile', async () => { if (S.profiles[d.mpProfile]) delete S.profiles[d.mpProfile]; else S.profiles[d.mpProfile] = (await mpCall('GET', `/users/${encodeURIComponent(d.mpProfile)}/profile`)).profile; }),
-  mpFrSend: d => friendsCall('/friends/request', { username: d.mpFrSend }, async () => { S.fsearch.users = (await mpCall('GET', `/users?q=${encodeURIComponent(S.fsearch.q)}`)).users; }),
+  mpFrSend: d => friendsCall('/friends/request', { username: d.mpFrSend }, async () => { if (S.fsearch.q) S.fsearch.users = (await mpCall('GET', `/users?q=${encodeURIComponent(S.fsearch.q)}`)).users; }),
   mpFrAccept: d => friendsCall('/friends/respond', { username: d.mpFrAccept, accept: true }),
   mpFrDecline: d => friendsCall('/friends/respond', { username: d.mpFrDecline, accept: false }),
   mpFrCancel: d => friendsCall('/friends/cancel', { username: d.mpFrCancel }),
@@ -421,7 +434,9 @@ const ACTIONS = {
     try { const out = await post(`/matches/${r.id}/rematch`, { config: r.config }); S.rematch = null; await enter(out.id, `Sfida inviata a ${out.to}: scade tra 48 ore.`); }
     catch (error) { if (error.code === 'unavailable') r.unavailable = error.message; else throw error; }
   }),
-  mpSay: (d, t, m) => guarded('say', async () => { await post(`/matches/${m.id}/say`, { code: d.mpSay }); await loadQuick(m.id); flash('Messaggio inviato.', 1800); }),
+  mpSay: (d, t, m) => guarded('say', async () => { await post(`/matches/${m.id}/say`, { code: d.mpSay }); await loadQuick(m.id); }),
+  // the panel of the reactions and of the chat: opened and closed from the scoreboard, the same place on every page of the match
+  mpTalk: (d, t, m) => { const was = S.talk; S.talk = d.mpTalk; if (S.talk === 'reazioni') S.talkNews = 0; if (S.talk === 'chat' && m?.chat) { const name = rivalName(m); if (S.chat?.with !== name || S.chat.state === 'error') chat.openThread(name); } draw(); for (const host of hosts) { if (S.talk && !was) host.querySelector('.mpt [role="tab"].is-on')?.focus({ preventScroll: true }); if (!S.talk) host.querySelector('.mpt-open')?.focus({ preventScroll: true }); } },
   mpConclude: async (d, t, m) => {
     const ask = { propose: m.mode === 'ai' ? ['Concludere la partita?', 'Si fa il bilancio delle due carriere e la partita non riprende. I risultati restano nello storico.', 'Fai il bilancio'] : ['Proporre di chiudere?', 'Se l’altro accetta si fa il bilancio delle due carriere e la partita non riprende. Fino ad allora si continua a giocare.', 'Invia la proposta'], accept: ['Chiudere qui la partita?', 'Si confrontano le due carriere e la partita non riprende. I risultati restano nello storico.', 'Accetta e chiudi'] }[d.mpConclude];
     if (ask && !await confirmAction(t, { kicker: 'PARTITA', title: ask[0], body: ask[1], confirmLabel: ask[2] })) return;
@@ -467,6 +482,7 @@ function onKey(event) {
   const host = event.currentTarget; if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.target.matches?.('[data-mp-chat-form] textarea') && !matchMedia('(pointer:coarse)').matches) { event.preventDefault(); return event.target.form.requestSubmit(); }
   if (event.key !== 'Escape' || event.defaultPrevented) return;
   if (host.querySelector('[data-r="sheet"]:not([hidden])')) ACTIONS.mpLess(null, null, null, host);
+  else if (S.talk && event.target.closest?.('.mpt')) ACTIONS.mpTalk({ mpTalk: '' });
   else { const menu = event.target.closest('.mp-menu[open]'); if (menu) { menu.open = false; menu.querySelector('summary').focus(); } }
 }
 function onInput(event) {

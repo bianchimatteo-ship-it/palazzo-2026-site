@@ -63,7 +63,7 @@ import { GROUPS as CIVIC_GROUPS } from './civic-engine.js?v=20261223-3';
 import { CRISIS_ANSWERS, advanceDiplomacy, answerCrisis, createDiplomacy, decideSummit, diplomacyView, negotiate, openNegotiation, presidentTreaty } from './diplomacy-engine.js?v=20261223-3';
 import { advanceCabinetLife, cabinetView, convokeMeeting as convokeCabinetMeeting, decideMeeting as decideCabinetMeeting, ministerFactor, resolveConflict as resolveCabinetConflict, resolveRequest as resolveCabinetRequest } from './cabinet-life-engine.js?v=20261223-3';
 import { draftDossierBill, fundDossier, openDossiers, postponeDossier, settleProgram, tickDossiers, withdrawDossier } from './dossier-engine.js?v=20261223-3';
-import { carryOverTerm, compactClosedInstitution, EP_COSTS, EP_GROUPS_2024, EP_ROLES, INSTITUTIONS, advanceInstitutionWeek, castLocalFloorVote, applyLocalEffect, bidRapporteur, concedeToGroup, createInstitution, committeeById, epGroupFor, grantDelega, localAreas, mandateRecord, proposeCofinance, proposeLocalAct, withdrawLocalAct, questionExecutive, requestCommittee, reshuffleLocal, revokeDelega, runForCommitteeRole, sameTerritory, setLocalVote, tableAmendment, territoryOf, territoryValue, weakCityAreas, withLocalState } from './local-engine.js?v=20261223-3';
+import { carryOverTerm, compactClosedInstitution, yearsAway, EP_COSTS, EP_GROUPS_2024, EP_ROLES, INSTITUTIONS, advanceInstitutionWeek, castLocalFloorVote, applyLocalEffect, bidRapporteur, concedeToGroup, createInstitution, committeeById, epGroupFor, grantDelega, localAreas, mandateRecord, proposeCofinance, proposeLocalAct, withdrawLocalAct, questionExecutive, requestCommittee, reshuffleLocal, revokeDelega, runForCommitteeRole, sameTerritory, setLocalVote, tableAmendment, territoryOf, territoryValue, weakCityAreas, withLocalState } from './local-engine.js?v=20261223-3';
 import { answerProtest, payUpkeep, planWork, refundWork, resizeWork, resumeWork, setWorkFunding, settleCofinance, settleWorkIssue, suspendWork, workGap, workRequestFor } from './local-works-engine.js?v=20261223-3';
 import { WORK_BY_ID, WORK_RULES } from '../data/simulation/local-works.js?v=20261223-3';
 import { applyObjectiveOutcome, markProtestSeen, performDecision, respondToInitiative, respondToProtest } from './local-life-engine.js?v=20261223-3';
@@ -2791,7 +2791,10 @@ function withInstitution(s, inst) {
   const replaced = list.find(same) ?? null;
   // The territory keeps what it has (the services, the budget, the works, the effects): see carryOverTerm. A return after a pause takes it from the last term of the place that is closed.
   const lastClosed = replaced ? null : [...list].reverse().find(item => item.status !== 'active' && !item.carriedTo && sameTerritory(item, inst)) ?? null;
-  const handed = carryOverTerm(replaced ?? lastClosed, inst);
+  // The years between the two terms are played once, here, with another administration in office (yearsAway): the place is found as it has become, not as it was left.
+  const away = lastClosed ? yearsAway(lastClosed, inst.since) : null;
+  const handed = carryOverTerm(replaced ?? away?.meanwhile ?? lastClosed, inst);
+  if (away?.meanwhile) handed.prev = { ...away.prev, carriedTo: inst.id };
   inst = handed.next;
   const others = list.filter(item => item.id !== inst.id).map(item => same(item) ? compactClosedInstitution({ ...handed.prev, status: 'concluso', until: inst.since, roster: null }) : item.id === lastClosed?.id ? compactClosedInstitution(handed.prev) : item);
   // The record of the past keeps the last three terms of each place (not three in all: a term elsewhere does not push another's out).

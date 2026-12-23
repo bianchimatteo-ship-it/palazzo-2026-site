@@ -37,6 +37,44 @@ Attività della settimana: 100 nella carriera, 56 nel Multiplayer. La differenza
 | Priorità, responsabilità e reputazione | Condivisa | Reputazione, influenza, esperienza e capitale politico con gli stessi effetti; Studio dei dossier; Corso di politiche pubbliche; Studio del bilancio con gli uffici; Organizzazione degli impegni. |
 | Iniziative sul territorio | Parziale | Progetto per il territorio; Rete con associazioni e comitati; Visita a un’azienda in difficoltà; Consultazione territoriale. Le opere e i servizi di un ente sono esclusi: nella carriera li decide chi lo amministra. |
 
+## Pagina per pagina
+
+Condivisa: stesse regole. Adattata: stessa funzione, forma diversa. Non pertinente: resta alla carriera, con il motivo.
+
+| Pagina della carriera | Stato | Pagina della partita | Motivo |
+|---|---|---|---|
+| Panoramica | Condivisa | Turno | Settimana, risorse, decisioni aperte e avversario: ciò che si può fare adesso, senza la scena della Home. |
+| Percorso | Non pertinente | — | In partita si guida un partito dall’inizio alla fine: non c’è un percorso di incarichi personali. |
+| Agenda | Adattata | Turno | La settimana e i giorni disponibili sono nel turno; le date fisse della partita (voto, congresso, scadenza) stanno in Elezioni. |
+| Eventi | Condivisa | Turno | Gli eventi arrivano nel turno come decisioni con scadenza ed effetti veri. |
+| Vita personale | Non pertinente | — | Affetti, casa e benessere appartengono a una carriera; in partita darebbero solo lavoro senza peso sul risultato. |
+| Ricompense | Non pertinente | — | Regola di equità: premi, casse, Pass e pubblicità non entrano mai in una partita competitiva. |
+| Multiplayer | Condivisa | Area Multiplayer | È l’area stessa: Gioca, Amici, Partite, Classifica, Profilo. |
+| Il tuo partito | Condivisa | Partito | Coesione, correnti, collaboratori, quote e decisioni interne. |
+| Persone e liste | Adattata | Elezioni · Partito | Liste e candidati per territorio nella pagina Elezioni, incarichi interni nella pagina Partito. |
+| Finanze | Condivisa | Partito | Tesoreria e fondi, costi e rate come nella carriera; niente acquisti con denaro vero. |
+| Tutti i partiti | Adattata | Trattative | Gli altri partiti sono interlocutori: vicinanza, accordi e rotture, non schede enciclopediche. |
+| Centrale elettorale | Condivisa | Elezioni | Calendario, candidature, campagna, risultato. |
+| Risultati per territorio | Adattata | Elezioni | Risultato per territorio della partita, non l’archivio storico. |
+| Osservatorio | Condivisa | Sondaggi | Andamento settimanale dei partiti e dei territori della partita. |
+| Camere | Adattata | Parlamento | Un’assemblea con emiciclo, gruppi e maggioranze; non due Camere. |
+| Governo | Condivisa | Governo | Consultazioni, programma, ministri, fiducia e verifiche, quando la modalità li prevede. |
+| Quirinale | Non pertinente | — | Il Colle nella partita è arbitro: dà l’incarico secondo i numeri e non può essere conquistato da un giocatore. |
+| Leggi | Adattata | Parlamento | Una riforma scelta dal giocatore, con costo, voti necessari ed esito. |
+| Attuazione | Non pertinente | — | I tempi dell’attuazione superano la durata di una partita; gli effetti della riforma arrivano con il voto. |
+| Iniziative | Adattata | Programma | Punti di programma con priorità e consenso, al posto delle iniziative popolari. |
+| Referendum | Non pertinente | — | Raccolta firme e calendario referendario durano più di una partita e non hanno un avversario diretto. |
+| Società e istituzioni | Adattata | Programma · Sondaggi | Le priorità del Paese orientano il programma e il consenso; non ci sono pagine separate per ogni gruppo. |
+| Territori e amministrazioni | Adattata | Elezioni · Sondaggi | Territori con sondaggi, liste e campagna; niente amministrazioni locali. |
+| Cittadini e territori | Adattata | Sondaggi | I territori contano per il voto; servizi e opere restano alla carriera. |
+| Ordinamento | Non pertinente | — | Il Multiplayer si gioca nella Repubblica: i regimi alternativi hanno poteri diversi per ruolo e non sarebbero equi. |
+| Rivoluzione e transizione | Non pertinente | — | Come l’ordinamento: cambierebbe le regole a partita in corso. |
+| Diplomazia | Non pertinente | — | La politica estera richiede un governo stabile per anni; in partita non sposterebbe il confronto. |
+| Notizie | Adattata | Cronaca | I fatti pubblici della partita e il diario privato del giocatore. |
+| Archivio | Adattata | Cronaca | Lo storico della partita settimana per settimana; le partite finite stanno in Partite. |
+| Politici | Non pertinente | — | Le schede dei personaggi servono alla carriera; in partita contano candidati e collaboratori. |
+| Test Lab | Non pertinente | — | Strumento di prova, mai disponibile in partita. |
+
 ## Le 100 attività
 
 Condivisa: 32 · Adattata: 24 · Non applicabile: 44 · Non ancora supportata: 0.

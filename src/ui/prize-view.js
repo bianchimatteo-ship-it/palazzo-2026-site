@@ -1,5 +1,5 @@
 // One prize of a chest, said and drawn the same way in the deposit, in the Pass and in the opening (ui/chest-scene.js): name, kind, rarity, what it is for, its picture. A prize is { kind: 'buono' | 'oggetto', … } of data/chests.js.
-import { CHAMPION_ITEMS, CHEST_ITEMS, COMPENSATION, RARITY } from '../data/chests.js?v=20261223-3';
+import { CHAMPION_ITEMS, CHEST_ITEMS, COLLECTIONS, COMPENSATION, RARITY, SETS } from '../data/chests.js?v=20261223-3';
 import { avatarItemOf, isFree, slotOf } from '../data/cosmetics.js?v=20261223-3';
 import { FREE, PREMIUM } from '../data/pass-season.js?v=20261223-3';
 import { avatarFullSvg } from './stage-art.js?v=20261223-3';
@@ -10,7 +10,7 @@ import { amountOf, esc, glyph, resourceName, RESOURCE_GLYPH } from './hub-kit.js
 export const CROP = { accessory: '-46 -210 92 84', wrist: '-78 -140 72 56', headwear: '-42 -314 84 84' };
 export const coin = option => `<span class="hb-coin is-${option.type}">${glyph(RESOURCE_GLYPH[option.type], 26)}<b>${esc(amountOf(option))}</b></span>`;
 export const prizeName = prize => (prize.kind === 'buono' ? amountOf(prize) : pieceName(prize.id));
-export const prizeKind = prize => (prize.kind === 'buono' ? `Buono: ${resourceName(prize.type)}` : pieceKind(prize.id));
+export const prizeKind = prize => (prize.kind === 'buono' ? `Buono: ${resourceName(prize.type)}` : SETS[prize.id] ? 'Completo: giacca, pantaloni e scarpe' : pieceKind(prize.id));
 export const prizeRarity = prize => RARITY[prize.rarity] ?? RARITY.comune;
 export function prizeText(prize) {
   if (prize.instead) return `Hai già «${pieceName(prize.instead)}»: al suo posto ricevi questo buono.`;
@@ -21,6 +21,7 @@ export function prizeText(prize) {
 export function itemPicture(id, avatar, size = 150) {
   const piece = avatarItemOf(id);
   if (!piece) return itemArt(id, { avatar, size });
+  if (SETS[id]) return avatarFullSvg(dress(avatar, [id, ...SETS[id]]), { size, preview: true, label: '', crop: '-68 -304 136 314' });
   return avatarFullSvg(dress(avatar, [id]), { size, preview: true, label: '', crop: CROP[piece.field] ?? '-68 -304 136 214' });
 }
 export const prizeArt = (prize, avatar, size = 150) => (prize.kind === 'buono' ? `<span class="hb-coin is-${prize.type} is-mark">${glyph(RESOURCE_GLYPH[prize.type], 40)}</span>` : itemPicture(prize.id, avatar, size));
@@ -29,6 +30,7 @@ export function originOf(id) {
   if (isFree(id)) return { short: 'Gratis', long: 'Gratuito per tutti', pass: false };
   for (const [name, list] of [['gratuito', FREE], ['Premium', PREMIUM]]) { const row = list.find(item => item.items?.includes(id) || item.holds?.includes(id)); if (row) return { short: `Pass, livello ${row.level}`, long: `Livello ${row.level}, percorso ${name} del Politicando Pass`, pass: true, track: name === 'gratuito' ? 'free' : 'premium', level: row.level }; }
   if (CHAMPION_ITEMS.includes(id)) return { short: 'Primo in classifica', long: 'Solo a chi chiude al primo posto una stagione del Multiplayer', pass: false };
+  if (COLLECTIONS.palazzo.items.includes(id) || Object.values(SETS).flat().includes(id)) return { short: 'Cassa Presidenziale', long: 'Solo nella Cassa Presidenziale', pass: false };
   if (CHEST_ITEMS.includes(id)) return { short: 'Nelle casse', long: 'Nelle casse: premi del giorno, Politicando Pass e classifica di stagione', pass: false };
   return { short: 'Traguardo', long: 'Un traguardo raggiunto', pass: false };
 }

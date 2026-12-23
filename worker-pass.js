@@ -14,7 +14,7 @@
 import { configOf, conditionFor, dailyMissions, bonusOf, LEVELS, levelOf, PREMIUM, FREE, rewardAt, roleFamily, SEASON, seasonGoals, seasonNow, weeklyMissions } from './src/data/pass-season.js';
 import { METRICS } from './src/data/achievements.js';
 import { grantStatement, issueStatements, romeDayOf } from './worker-rewards.js';
-import { chestStatement } from './worker-chests.js';
+import { chestStatement, passChestsDue } from './worker-chests.js';
 
 export const PASS_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS pass_xp_events (user_id TEXT NOT NULL, season_id TEXT NOT NULL, event_id TEXT NOT NULL, source TEXT NOT NULL, xp INTEGER NOT NULL, day TEXT NOT NULL, career_id TEXT, at TEXT NOT NULL, PRIMARY KEY (user_id, season_id, event_id))',
@@ -218,7 +218,7 @@ export async function claimPass(env, db, userId, body, now = Date.now(), auto = 
   const track = String(body?.track ?? ''), level = Number(body?.level);
   if (!body?.all) {
     if (!['free', 'premium', 'bonus'].includes(track) || !Number.isInteger(level) || level < 1 || (track !== 'bonus' && !rewardAt(track, level))) return [400, { error: 'Richiesta non valida.', code: 'invalid' }];
-    if (state.done[track].has(level)) return [200, { ok: true, claimed: [], repeated: true }];   // a lost answer asked again
+    if (state.done[track].has(level)) { await passChestsDue(db, userId, iso(now)); return [200, { ok: true, claimed: [], repeated: true }]; }   // a lost answer asked again (or a level claimed before its chest was added)
     if (!state.list.some(([t, l]) => t === track && l === level)) return [409, { error: track === 'premium' && level <= state.level ? 'Questo premio è del Pass Premium.' : track === 'bonus' && level <= state.bonus.reached ? 'Prima riscatta i premi del livello 30.' : 'Livello non ancora raggiunto.', code: 'locked' }];
   }
   const wanted = body?.all ? null : [[track, level]], out = [];

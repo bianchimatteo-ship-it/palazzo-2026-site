@@ -43,7 +43,7 @@ try {
     ok(await evaluate(`(() => { const a = document.querySelector('.hq-identity-row .mp-mono,.hq-identity-row .hero-avatar').getBoundingClientRect(), b = document.querySelector('.hq-identity-row h1').getBoundingClientRect(); return a.right <= b.left + 1; })()`), 'il ritratto non copre il nome');
 
     // widths, the phone turned, every tab
-    for (const tab of ['turno', 'classifica', 'trattative', 'partito', 'cronaca']) { await click(`[data-mp-tab="${tab}"]`); await pause(200);
+    for (const tab of ['turno', 'sondaggi', 'elezioni', 'partito', 'programma', 'parlamento', 'classifica', 'trattative', 'cronaca']) { await click(`[data-mp-tab="${tab}"]`); await pause(200);
       for (const [w, h] of [[320, 640], [360, 780], [390, 844], [430, 932], [844, 390], [390, 844]]) { await viewport(w, h, true); await pause(140); ok(await wide() <= 1, `${tab}: nessuno scorrimento laterale a ${w}×${h} (${await wide()})`); ok(await activeSeen(), `${tab}: scheda attiva in vista a ${w}×${h}`); } }
     await click('[data-mp-tab="partito"]'); await pause(300); ok(/Aree interne/i.test(await text()) && /Area dei territori/i.test(await text()), 'la pagina del partito mostra le aree interne'); await shot('partito-390');
 
@@ -60,7 +60,7 @@ try {
     // English
     await click('[data-mp-tab="turno"]'); await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('en')).then(() => true)`); await pause(900);
     const names = /Orizzonte Prova|Lista Prova|Prova|ORP|LPR|Giulia|Marco|Patto Civico|Nuova Alleanza Civica|Primavera Italiana|Orizzonte Democratico|Patto per il Territorio|Italia Concreta|Rete dei Comuni|Aurora Civica|Alleanza Verde Nord/g, detector = createIndependentDetector();
-    for (const tab of ['turno', 'partito']) { await click(`[data-mp-tab="${tab}"]`); await pause(600); const left = []; for (const t of new Set(await evaluate(COLLECT))) { if (/^[A-Z]{1,2}$/.test(t)) continue; /* the initials of a person without a photo */ const why = detector.reasonOf(t.replace(names, 'Name')); if (why) left.push(`«${t}» ${why}`); } ok(!left.length, `inglese, ${tab}: ${left.slice(0, 5).join(' | ')}`); await shot(`${tab}-en-390`); }
+    for (const tab of ['turno', 'partito', 'sondaggi', 'elezioni', 'programma', 'parlamento']) { await click(`[data-mp-tab="${tab}"]`); await pause(600); const left = []; for (const t of new Set(await evaluate(COLLECT))) { if (/^[A-Z]{1,2}$/.test(t)) continue; /* the initials of a person without a photo */ const why = detector.reasonOf(t.replace(names, 'Name')); if (why) left.push(`«${t}» ${why}`); } ok(!left.length, `inglese, ${tab}: ${left.slice(0, 5).join(' | ')}`); await shot(`${tab}-en-390`); }
     await viewport(1280, 900, false); await pause(300); await click('[data-mp-tab="turno"]'); await pause(400); await shot('turno-en-1280');
     ok(!errors.filter(e => !/Failed to fetch/.test(String(e?.text ?? e))).length, `nessun errore JavaScript (${JSON.stringify(errors).slice(0, 300)})`);
   }, { serverPort: port, language: 'it' });

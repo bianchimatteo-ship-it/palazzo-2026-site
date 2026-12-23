@@ -69,15 +69,30 @@ assert.equal(act2.commitments.length, 0, 'Le promesse del sindaco uscente non pa
 assert.ok(act2.archive.some(item => item.id === 'c-open'), 'La promessa aperta resta nell’archivio del mandato uscente.');
 lines.push('cambio di amministratore: territorio conservato, promesse personali no');
 
-// ---------- 3. a return after a pause: the last closed term of the place is the starting point ----------
-const paused = institutionOps.closeInstitution(structuredClone(withRich), 'comune', '2029-06-01', 'concluso', { id: rich.id });
-assert.equal(paused.local.institutions.some(item => item.id === rich.id && item.status === 'active'), false);
-const back = institutionOps.withInstitution(structuredClone(paused), { ...fresh, place: rich.place });
-const returned = back.local.institutions.find(item => item.status === 'active' && E.sameTerritory(item, rich));
-assert.equal(returned.budget.margin, 71, 'Al ritorno al potere il territorio non riparte da zero.');
-assert.equal(returned.works.length, 1, 'Il cantiere lasciato aperto riprende (una sola volta).');
-assert.equal(back.local.institutions.filter(item => item.works?.length).length, 1, 'Le opere non sono duplicate tra mandato chiuso e nuovo.');
-lines.push('ritorno dopo una pausa: riparte dal territorio, senza duplicati');
+// ---------- 3. a return after a pause: the years between are lived by the place, once, with another administration ----------
+const closedOf = (state, date) => institutionOps.closeInstitution(structuredClone(state), 'comune', date, 'concluso', { id: rich.id }), backIn = (state, date, patch = {}) => institutionOps.withInstitution(structuredClone(state), { ...E.createInstitution({ kind: 'comune', name: rich.name, place: rich.place, region: rich.region, date, until: `${Number(date.slice(0, 4)) + 5}${date.slice(4)}`, role: 'sindaco', side: 'maggioranza', leaderIsPlayer: true, groups: structuredClone(rich.groups).map(group => ({ ...group })) }), ...patch });
+const here = state => state.local.institutions.find(item => item.status === 'active' && E.sameTerritory(item, rich));
+{
+  // a place with a real site, so that something can go on without the player
+  const site = structuredClone(withRich), spot = site.local.institutions.find(item => item.id === rich.id); spot.effects = []; spot.worksArchive = []; spot.worksRecord = structuredClone(first.worksRecord); spot.works = []; spot.life = { ...spot.life, snaps: [] };
+  const paused = closedOf(site, '2029-06-01'); assert.equal(paused.local.institutions.some(item => item.id === rich.id && item.status === 'active'), false);
+  const t0 = performance.now(), back = backIn(paused, '2037-06-01'), ms = performance.now() - t0, now = here(back), text = JSON.stringify(now);
+  assert.ok(ms < 1500, `Otto anni di assenza in ${Math.round(ms)} ms.`);
+  assert.equal(JSON.stringify(here(backIn(paused, '2037-06-01'))), text, 'Gli stessi anni danno lo stesso Comune: ricaricare non cambia nulla.');
+  assert.notDeepEqual([now.budget.margin, now.indicators], [71, rich.indicators], 'In otto anni il Comune è andato avanti.');
+  for (const [key, value] of Object.entries(now.indicators)) assert.ok(value >= 0 && value <= 100, `${key} resta nella scala.`);
+  const short = here(backIn(paused, '2029-08-01')), drift = inst => Object.keys(rich.indicators).reduce((sum, key) => sum + Math.abs(inst.indicators[key] - rich.indicators[key]), 0); assert.ok(drift(short) < drift(now), `Due mesi pesano meno di otto anni (${drift(short).toFixed(1)} contro ${drift(now).toFixed(1)}).`);
+  assert.equal(here(backIn(paused, '2029-06-15')).budget.margin, 71, 'Due settimane non cambiano nulla.');
+  const admin = now.administrations.slice(-2); assert.deepEqual(admin.map(item => [item.leaderId === 'player', item.since, item.until]), [[true, rich.since, '2029-06-01'], [false, '2029-06-01', '2037-06-01']], 'Il Comune sa che in mezzo ha governato un’altra persona.'); assert.ok(admin[1].leader && !/^Tu/.test(admin[1].leader));
+  assert.ok(now.history.some(item => /Mentre non sedevi qui \(2029-2037\)/.test(item.text)), 'E lo racconta nella cronologia.');
+  assert.ok(now.worksArchive.length + now.works.length > 0 && now.worksRecord.started > 0, `Altri cantieri sono partiti (${now.worksRecord.started}).`);
+  assert.equal(new Set([...now.works, ...now.worksArchive].map(item => item.id)).size, now.works.length + now.worksArchive.length, 'Nessuna opera doppia.');
+  assert.equal(E.mandateRecord(now, { date: '2037-07-01' }).works.completed, 0, 'Quello che è successo in assenza non è merito di chi torna.'); assert.equal(E.mandateRecord(now, { date: '2037-07-01' }).failures, 0);
+  assert.equal(now.commitments.length, 0, 'Le promesse di chi se n’è andato restano al suo mandato.'); assert.ok(now.archive.some(item => item.id === 'c-open') || now.archive.length >= 40);
+  assert.equal(back.local.institutions.filter(item => (item.works ?? []).some(work => now.works.some(own => own.id === work.id))).length, now.works.length ? 1 : 0, 'I cantieri aperti esistono una volta sola.');
+  assert.equal(now.life.satStart, now.life.sat, 'Il gradimento di chi torna si misura da oggi.');
+  lines.push(`ritorno dopo otto anni: un’altra amministrazione, ${now.worksRecord.started} opere avviate e ${now.worksRecord.completed} finite, servizi mossi di ${drift(now).toFixed(1)} punti in tutto, calcolati in ${Math.round(ms)} ms`);
+}
 
 // ---------- 4. another place / a new career: nothing is carried ----------
 const elsewhere = E.createInstitution({ kind: 'comune', name: 'Comune di Altrove', place: { region: rich.region, municipalityCode: '999999', municipality: 'Altrove' }, region: rich.region, date: '2031-06-01', until: '2036-06-01', role: 'sindaco', side: 'maggioranza', leaderIsPlayer: true, groups: structuredClone(rich.groups).map(group => ({ ...group })) });

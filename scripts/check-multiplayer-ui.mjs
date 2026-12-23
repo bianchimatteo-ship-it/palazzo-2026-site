@@ -37,11 +37,11 @@ try {
     ok(await evaluate(`!document.querySelector('.menu-group [data-menu="multiplayer"]')`), 'Multiplayer non è più nell’elenco secondario «Le tue carriere»');
     await waitFor(() => evaluate(`Boolean(document.querySelector('.mp-hub'))`)).catch(async e => { console.error('HUB:', (await text()).slice(0, 400), JSON.stringify(errors).slice(0, 800)); throw e; });
     // ZIP52: the Multiplayer is a place of the game: the shell of the career (sidebar, topbar, page container, bar of the phone), never a pop-up or a second application on top of it
-    ok(await evaluate(`(() => { const e = document.querySelector('politicando-multiplayer'); return !e.closest('.menu-popup, .report-modal, .menu-popup-body') && !!e.querySelector('.app-shell .sidebar') && !!e.querySelector('.topbar') && !!e.querySelector('.page-wrap') && getComputedStyle(e.querySelector('.app-shell')).position !== 'fixed'; })()`), 'Multiplayer usa la cornice della carriera: barra laterale, testata e pagina, senza finestre sovrapposte');
-    ok(await evaluate(`document.querySelectorAll('.app-shell .sidebar').length === 1`), 'una sola barra laterale alla volta');
+    ok(await evaluate(`(() => { const e = document.querySelector('politicando-multiplayer'); return !e.closest('.menu-popup, .report-modal, .menu-popup-body') && !!e.querySelector('.mp-shell .mpn') && !e.querySelector('.sidebar, .nav-item, .topbar') && !!e.querySelector('.page-wrap') && getComputedStyle(e.querySelector('.app-shell')).position !== 'fixed'; })()`), 'Multiplayer usa la cornice della carriera: barra laterale, testata e pagina, senza finestre sovrapposte');
+    ok(await evaluate(`document.querySelectorAll('.sidebar').length === 0 && document.querySelectorAll('.mpn').length === 1`), 'una navigazione sola, quella del Multiplayer');
     ok(await evaluate(`document.querySelectorAll('.mp-hub .mp-game').length === 2 && document.querySelectorAll('.mp-hub button').length === 2`), 'hub: due sole modalità in primo piano');
-    ok(await evaluate(`(() => { const c = id => getComputedStyle(document.querySelector('.mp-game.is-' + id)).getPropertyValue('--mpg').trim().toLowerCase(); return c('partito') === '#4f7fb8' && c('corsa') === '#c8423b'; })()`), 'hub: Partito contro partito in blu istituzionale, la Corsa in rosso');
-    ok(await evaluate(`['home','games','friends','invites','tournaments','stats','settings'].every(v => document.querySelector('.sidebar [data-mp-view="' + v + '"]'))`), 'navigazione: Gioca, Le mie partite, Amici, Inviti e codici, Tornei, Classifiche, Privacy');
+    ok(await evaluate(`(() => { const c = id => getComputedStyle(document.querySelector('.mp-game.is-' + id)).getPropertyValue('--mpg').trim().toLowerCase(); return c('partito') === '#3d78c9' && c('corsa') === '#c8423b'; })()`), 'hub: Partito contro partito in blu istituzionale, la Corsa in rosso');
+    ok(await evaluate(`['home','games','friends','invites','tournaments','stats','settings'].every(v => document.querySelector('.mpn [data-mp-view="' + v + '"]'))`), 'navigazione: Gioca, Le mie partite, Amici, Inviti e codici, Tornei, Classifiche, Privacy');
     ok(await evaluate(`Boolean(document.querySelector('.mp-shell [data-menu="multiplayer"]'))`), 'dalla cornice si torna al menu principale');
     await measure('hub');
 
@@ -65,10 +65,10 @@ try {
     ok(await saves() === savesBefore, 'creare una partita non crea né tocca nessuna carriera');
     ok(/Partito contro partito · Asincrona/i.test(await text()) && /Vincere le elezioni/.test(await text()) && /non conta/.test(await text()), 'allenamento con l’AI: partita di seconda versione, asincrona, obiettivo deciso dal server e fuori classifica');
     await measure('regole-ai');
-    await click('[data-mp-start]'); await waitFor(() => evaluate(`Boolean(document.querySelector('.hqc [data-mp-confirm], .topbar [data-mp-confirm]'))`));
+    await click('[data-mp-start]'); await waitFor(() => evaluate(`Boolean(document.querySelector('.hqc [data-mp-confirm], .mps [data-mp-confirm]'))`));
     ok(/Tempo per la settimana/i.test(await text()) && await evaluate(`!!document.querySelector('.hqc-head') && !!document.querySelector('.hqc-resources') && !!document.querySelector('.hq-planner .hq-activity')`), 'turno: testata, risorse e attività della Home della carriera');
     await measure('turno-ai-v2');
-    ok(await evaluate(`!!document.querySelector('.topbar .emblem svg, .topbar .emblem img, .topbar img') && /Collegato|Offline|connession/i.test(document.querySelector('[data-mp-sync]')?.textContent ?? '')`), 'cornice della partita: marchio del partito e stato della connessione');
+    ok(await evaluate(`!!document.querySelector('.mps .emblem') && /Collegato|Offline|connession/i.test(document.querySelector('[data-mp-sync]')?.textContent ?? '')`), 'cornice della partita: marchio del partito e stato della connessione');
     for (let week = 1; week <= 12; week++) { if (await evaluate(`!!document.querySelector('.mp-race-result')`) || !await click('[data-mp-confirm]')) break; await pause(900); if (await evaluate(`Boolean(document.querySelector('[data-confirm="ok"]'))`)) await click('[data-confirm="ok"]'); await waitFor(() => evaluate(`!!document.querySelector('.mp-race-result') || !!document.querySelector('[data-mp-confirm]:not([disabled])')`), 12000).catch(() => {}); }
     await waitFor(() => evaluate(`!!document.querySelector('.mp-race-result')`), 20000).catch(() => {});
     ok(await evaluate(`!!document.querySelector('.mp-race-result') && document.querySelectorAll('.mp-final-side').length === 2 && !!document.querySelector('[data-mp-new]')`), 'allenamento: arriva al risultato, con i due partiti e il ritorno alla creazione');
@@ -90,12 +90,12 @@ try {
       await pause(1300);
       if (week === 1) { await click('[data-mp-tab="classifica"]'); await pause(300); await measure('classifica');
         await click('[data-mp-tab="partito"]'); await pause(300); await measure('partito'); await click('[data-mp-tab="trattative"]'); await pause(300); await measure('trattative'); await click('[data-mp-tab="turno"]'); await pause(300); }
-      if (week === 3) { await click('[data-mp-tab="classifica"]'); await pause(400);
+      if (week === 3) { await click('[data-mp-tab="sondaggi"]'); await pause(400);
         ok(await evaluate(`(() => { const l = document.querySelector('.mp-chart-svg polyline.mp-line'); return !!l && l.getBoundingClientRect().width > 50; })() && !!document.querySelector('.mp-chart-svg polyline.mp-line') && !!document.querySelector('[data-mp-scrub]')`), 'classifica: grafico del consenso con selettore della settimana');
         ok(await evaluate(`(() => { const r = document.querySelector('[data-mp-scrub]'); const before = document.querySelector('[data-mp-readout]').innerText; r.value = 0; r.dispatchEvent(new Event('input', { bubbles: true })); return document.querySelector('[data-mp-readout]').innerText !== before && /Partenza/.test(document.querySelector('[data-mp-readout]').innerText); })()`), 'classifica: il grafico è interattivo (il selettore cambia la lettura)');
         await click('[data-mp-chart="gap"]'); await pause(250); ok(await evaluate(`document.querySelector('[data-mp-chart-box]').dataset.mode === 'gap' && /Distacco|vantaggio|indietro|Parità/.test(document.querySelector('[data-mp-readout]').innerText)`), 'classifica: vista del distacco');
-        await click('[data-mp-chart="share"]'); ok(/I due partiti/.test(await text()) && await evaluate(`document.querySelectorAll('.mp-compare').length > 0`) && /Seggi/.test(await text()), 'classifica: confronto tra i due partiti');
-        await measure('classifica-grafico', '.mp-chart'); await click('[data-mp-tab="turno"]'); await pause(300); }
+        await click('[data-mp-chart="share"]'); await measure('classifica-grafico', '.mp-chart'); await click('[data-mp-tab="classifica"]'); await pause(300); ok(/I due partiti/.test(await text()) && await evaluate(`document.querySelectorAll('.mp-compare').length > 0`) && /Seggi/.test(await text()), 'classifica: confronto tra i due partiti');
+        await click('[data-mp-tab="turno"]'); await pause(300); }
       const clicked = await click('[data-mp-confirm]'); ok(clicked, `settimana ${week}: pulsante Chiudi settimana`);
       if (!clicked) break;
       await pause(2200);

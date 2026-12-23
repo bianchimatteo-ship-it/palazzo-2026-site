@@ -32,7 +32,7 @@ try {
     ok((await call('marco', 'GET', '/friends')).status === 200, 'marco ha un account');
     ok((await call('marco', 'POST', '/friends/request', { username: 'giulia' })).status === 201, 'marco chiede l’amicizia a giulia');
     await page('home'); await pause(200); await goto(); await pause(1500); await click('.menu-multiplayer[data-menu="multiplayer"]'); await pause(1500);
-    ok(await evaluate(`document.querySelectorAll('.mp-hub .mp-game').length === 2 && !!document.querySelector('.sidebar [data-mp-view="friends"]')`), 'hub: due modalità in primo piano, le sezioni sono nella navigazione');
+    ok(await evaluate(`document.querySelectorAll('.mp-hub .mp-game').length === 2 && !!document.querySelector('.mpn [data-mp-view="friends"]')`), 'hub: due modalità in primo piano, le sezioni sono nella navigazione');
     ok(await evaluate(`/1/.test(document.querySelector('.mp-way[data-mp-view="friends"] .mp-count')?.innerText ?? '')`), 'hub: la richiesta ricevuta è segnalata dove si legge');
     await measure('amici-hub-posta');
     await page('friends'); await waitFor(() => evaluate(`!!document.querySelector('[data-mp-fr-accept="marco"]')`)); await click('[data-mp-fr-accept="marco"]'); await pause(1200);
@@ -52,7 +52,7 @@ try {
     ok((await call('paolo', 'GET', '/friends')).status === 200, 'paolo ha un account');
     ok((await call('paolo', 'POST', '/friends/request', { username: 'giulia' })).status === 201, 'paolo chiede l’amicizia a giulia mentre giulia guarda l’hub');
     const arrived = await waitFor(() => evaluate(`!!document.querySelector('.mp-way.has-news[data-mp-view="friends"]')`), 40000).then(() => true, () => false);
-    ok(arrived && await evaluate(`/1/.test(document.querySelector('.sidebar [data-mp-view="friends"]').innerText)`), 'la posta e il contatore dell’hub si aggiornano da soli entro 40 secondi, senza toccare nulla');
+    ok(arrived && await evaluate(`/1/.test(document.querySelector('.mpn [data-mp-view="friends"]').innerText)`), 'la posta e il contatore dell’hub si aggiornano da soli entro 40 secondi, senza toccare nulla');
     await page('friends'); await waitFor(() => evaluate(`!!document.querySelector('[data-mp-fr-decline="paolo"]')`)); await click('[data-mp-fr-decline="paolo"]'); await pause(800); await page('friends'); await pause(900);
     // search + request to a second user
     ok((await call('lucia', 'GET', '/friends')).status === 200, 'lucia ha un account');

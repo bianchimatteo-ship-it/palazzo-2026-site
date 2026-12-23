@@ -5,7 +5,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { withBrowser, waitFor as ready } from './lib/browser.mjs';
 
 const SHOTS = process.argv.includes('--shots'), DIR = 'docs/qa/screenshots/monetizzazione';
-const SHOT55 = process.argv.includes('--zip55') ? 'docs/qa/screenshots/zip55' : null;
+const SHOT56 = process.argv.includes('--zip56') ? 'docs/qa/screenshots/zip56' : null;
 if (SHOTS) await mkdir(DIR, { recursive: true });
 const version = (await readFile('index.html', 'utf8')).match(/main\.js\?v=([^"']+)/)[1], pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 let checks = 0; const ok = (value, text) => { assert.ok(value, text); checks += 1; };
@@ -42,12 +42,12 @@ await withBrowser(async ({ evaluate, viewport, goto, screenshot, errors }) => {
   for (const pack of ['wardrobe_presidential', 'accessories']) {
     await tab('personalizzazione'); await evaluate(`document.querySelector('[data-shop-detail="${pack}"]').click()`); await pause(120); const body = await text(); ok(/Che cosa compri/.test(body) && (pack === 'accessories' ? /niente abiti/ : /non un solo completo/).test(body), `${pack}: dice che cosa si compra`);
     const worn = await evaluate(`[...document.querySelectorAll('.shop-wearing span')].map(e => e.innerText)`); ok(worn.length >= 2, `${pack}: l’immagine è spiegata pezzo per pezzo (${worn})`); ok(pack !== 'accessories' || !/Doppiopetto/.test(worn.join()), 'gli accessori non mostrano un abito dell’altro pacchetto');
-    const figure = () => evaluate(`document.querySelector('.shop-fitting .avatar-full').outerHTML`), after = await figure(); if (SHOT55) await screenshot(`${SHOT55}/negozio-${pack}-1280.png`);
-    await evaluate(`document.querySelector('[data-shop-before="1"]').click()`); await pause(80); ok(await figure() !== after && !await count('.shop-wearing') && await evaluate(`document.querySelector('[data-shop-before="1"]').getAttribute('aria-pressed')`) === 'true', `${pack}: «Prima» mostra la figura senza il pacchetto`); if (SHOT55 && pack !== 'accessories') await screenshot(`${SHOT55}/negozio-prima-1280.png`);
+    const figure = () => evaluate(`document.querySelector('.shop-fitting .avatar-full').outerHTML`), after = await figure(); if (SHOT56) await screenshot(`${SHOT56}/negozio-${pack}-1280.png`);
+    await evaluate(`document.querySelector('[data-shop-before="1"]').click()`); await pause(80); ok(await figure() !== after && !await count('.shop-wearing') && await evaluate(`document.querySelector('[data-shop-before="1"]').getAttribute('aria-pressed')`) === 'true', `${pack}: «Prima» mostra la figura senza il pacchetto`); if (SHOT56 && pack !== 'accessories') await screenshot(`${SHOT56}/negozio-prima-1280.png`);
     await evaluate(`document.querySelector('[data-shop-before=""]').click()`); await pause(80); ok(await figure() === after, `${pack}: «Dopo» torna com’era`);
-    await viewport(390, 844); await pause(200); ok(!(await evaluate(`document.querySelector('.shop-body').scrollWidth > document.querySelector('.shop-body').clientWidth + 1`)), `${pack}: 390 px senza scorrimento laterale`); if (SHOT55) await screenshot(`${SHOT55}/negozio-${pack}-390.png`); await viewport(1280, 900); await pause(120);
+    await viewport(390, 844); await pause(200); ok(!(await evaluate(`document.querySelector('.shop-body').scrollWidth > document.querySelector('.shop-body').clientWidth + 1`)), `${pack}: 390 px senza scorrimento laterale`); if (SHOT56) await screenshot(`${SHOT56}/negozio-${pack}-390.png`); await viewport(1280, 900); await pause(120);
   }
-  if (SHOT55) { await tab('evidenza'); await pause(150); await screenshot(`${SHOT55}/negozio-evidenza-1280.png`); await tab('personalizzazione'); await pause(150); await screenshot(`${SHOT55}/negozio-avatar-1280.png`); }
+  if (SHOT56) { await tab('evidenza'); await pause(150); await screenshot(`${SHOT56}/negozio-evidenza-1280.png`); await tab('personalizzazione'); await pause(150); await screenshot(`${SHOT56}/negozio-avatar-1280.png`); }
   await tab('fondi'); ok(await count('[data-shop-buy]') === 4, 'Quattro importi.'); await evaluate(`document.querySelector('[data-shop-buy="politicando_funds_15000"]').click()`); ok((await evaluate(`T.calls[0].join()`)).startsWith('buy,politicando_funds_15000'), 'Il pulsante compra il prodotto giusto.');
   await tab('adfree'); await evaluate(`document.querySelector('[data-shop-plan="monthly"] [data-shop-buy]').click()`); ok(await evaluate(`T.calls.at(-1).join()`) === 'buy,politicando_adfree,o1', 'Il piano mensile usa la sua offerta.');
   await tab('modalita'); ok(await count('[data-shop-buy]') === 0, 'Le modalità non si vendono.'); ok(!/€/.test(await text()), 'Nessun prezzo inventato per le modalità.');

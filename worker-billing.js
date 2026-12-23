@@ -14,6 +14,7 @@
 // Funds: the credit is written to credit_ledger (one row per purchase, UNIQUE token_hash) as `pending`; the game applies it to a career, saves, and only then confirms (`delivered`). A refund of a
 // credit not yet delivered cancels it; a refund of one already delivered subtracts nothing (the funds may have been spent or transferred): it is only flagged (refunded_at).
 import { adFreeDays } from './worker-pass.js';
+import { buyChest, chestSalesOpen, purchasedChest, refundChest } from './worker-chests.js';
 import { PRODUCTS, KIND, getProduct, entitlementsOfProduct, fundsLedgerId, APPLE_BUNDLE_ID, STORE_APPLE, resolveStoreProduct, logicalBasePlan } from './src/data/billing-catalog.js';
 import { signRequest } from './billing-verifier/signature.js';
 import { APPLE_APP_ID, appleAccountToken, appleHash, appleKeyOf, appleConfigured, authoritative, checkTransaction, normalizeApple, verifyAppleJws } from './worker-billing-apple.js';
@@ -147,9 +148,13 @@ export async function applyPurchase(env, db, userId, product, token, hash, googl
       .bind(state, google.acknowledged || existing.acknowledged ? 1 : 0, google.consumed || existing.consumed ? 1 : 0, expiresAt, google.autoRenewing == null ? null : google.autoRenewing ? 1 : 0, google.basePlan, google.orderId, at, hash, userId).run();
   }
   if (state === 'PENDING') return { status: 'pending' };
-  let credit = null;
+  let credit = null, chest = null;
   if (product.kind === KIND.CONSUMABLE) {
-    if (google.entitled) {
+    if (product.effect.type === 'chest') {
+      // a chest: one row for this purchase, written before the app may consume it; a refund closes it only if nobody has opened it
+      if (google.entitled) chest = await buyChest(db, userId, product, hash, at);
+      else { if (state === 'CANCELED') await refundChest(db, userId, hash, at); chest = await purchasedChest(db, userId, hash); }
+    } else if (google.entitled) {
       const ledgerId = fundsLedgerId(hash);
       await db.prepare('INSERT OR IGNORE INTO credit_ledger (ledger_id, user_id, token_hash, product_id, amount, state, created_at) VALUES (?, ?, ?, ?, ?, \'pending\', ?)').bind(ledgerId, userId, hash, product.id, product.effect.amount, at).run();
     } else if (state === 'CANCELED') {
@@ -171,7 +176,7 @@ export async function applyPurchase(env, db, userId, product, token, hash, googl
       await db.prepare('UPDATE purchases SET acknowledged = 1 WHERE token_hash = ?').bind(hash).run();
     } catch { /* the app can acknowledge it as well; the next verification retries */ }
   }
-  return { status: google.entitled ? 'granted' : state.toLowerCase(), state, credit, acknowledged };
+  return { status: google.entitled ? 'granted' : state.toLowerCase(), state, credit, ...(chest ? { chest } : {}), acknowledged };
 }
 
 async function entitlementsOf(db, userId, now = Date.now()) {
@@ -306,6 +311,8 @@ async function handleAppleNotification(request, env, db, json) {
 
 // ---------- routes ----------
 const FAIL = { 'owned-by-other': [409, 'Questo acquisto appartiene a un altro account.'], 'account-mismatch': [409, 'Questo acquisto è stato fatto con un altro account.'] };
+// fail closed: a chest bought before the sale is open is never granted and never acknowledged (the store gives the money back)
+const CHESTS_CLOSED = Object.freeze({ http: 503, body: Object.freeze({ error: 'Le casse non sono ancora in vendita.', code: 'disabled' }) });
 async function verifyApple(env, db, account, item) {
   const productId = String(item?.productId ?? '');
   if (!appleConfigured(env)) return { http: 502, body: { error: 'Verifica dell’acquisto non disponibile: riprova più tardi.', code: 'not-configured' } };   // fail closed: no authoritative answer, no grant
@@ -315,11 +322,12 @@ async function verifyApple(env, db, account, item) {
   catch (error) { return error?.code === 'not-found' ? { http: 404, body: { error: 'Acquisto non trovato su App Store.', code: 'not-found' } } : { http: 502, body: { error: 'Verifica dell’acquisto non disponibile: riprova più tardi.', code: 'unavailable' } }; }
   if (fresh.tx.productId !== tx.productId || fresh.tx.originalTransactionId !== tx.originalTransactionId) return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } };
   const { product } = resolveStoreProduct(STORE_APPLE, tx.productId);
+  if (product.effect.type === 'chest' && !chestSalesOpen(env)) return CHESTS_CLOSED;
   const hash = await appleHash(appleKeyOf(fresh.tx));
   const applied = await applyPurchase(env, db, account.id, product, null, hash, normalizeApple(fresh.tx, { renewal: fresh.renewal, status: fresh.status }), { store: STORE_APPLE });
   if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status } };
   await saveAppleMeta(db, account.id, hash, fresh.tx, Number(fresh.tx.signedDate) || Date.now());
-  return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: false, credit: applied.credit, acknowledged: true } };
+  return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: false, credit: applied.credit, ...(applied.chest ? { chest: applied.chest } : {}), acknowledged: true } };
 }
 async function saveAppleMeta(db, userId, hash, tx, signedAt) {
   await db.prepare('INSERT INTO purchase_apple (token_hash, user_id, original_transaction_id, transaction_id, environment, product_id, last_signed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(token_hash) DO UPDATE SET transaction_id = excluded.transaction_id, last_signed_at = MAX(COALESCE(purchase_apple.last_signed_at, 0), COALESCE(excluded.last_signed_at, 0)), updated_at = excluded.updated_at WHERE purchase_apple.user_id = excluded.user_id')
@@ -330,6 +338,7 @@ async function verifyOne(request, env, db, account, json, item) {
   const productId = String(item?.productId ?? ''), token = String(item?.purchaseToken ?? '');
   const product = SKU_RE.test(productId) ? getProduct(productId) : null;
   if (!product || !TOKEN_RE.test(token)) return { http: 400, body: { error: 'Acquisto non valido.', code: 'invalid' } };
+  if (product.effect.type === 'chest' && !chestSalesOpen(env)) return CHESTS_CLOSED;
   let google;
   try { google = await readFromGoogle(env, product, token); }
   catch (error) { return error?.code === 'not-found' ? { http: 404, body: { error: 'Acquisto non trovato su Google Play.', code: 'not-found' } } : { http: 502, body: { error: 'Verifica dell’acquisto non disponibile: riprova più tardi.', code: error?.code === 'not-configured' ? 'not-configured' : 'unavailable' } }; }
@@ -337,7 +346,7 @@ async function verifyOne(request, env, db, account, json, item) {
   if (testerAccounts(env) && !google.test) return { http: 403, body: { error: 'Acquisti reali non ancora attivi: in questa fase si accettano solo acquisti di prova.', code: 'test-only' } };   // tester phase: a paid purchase is never granted nor acknowledged (Google refunds an unacknowledged one)
   const applied = await applyPurchase(env, db, account.id, product, token, await tokenHash(token), google);
   if (FAIL[applied.status]) return { http: FAIL[applied.status][0], body: { error: FAIL[applied.status][1], code: applied.status } };
-  return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: applied.status === 'pending', credit: applied.credit, acknowledged: applied.acknowledged, test: google.test === true } };
+  return { http: 200, body: { ok: true, productId, status: applied.status, state: applied.state, granted: applied.status === 'granted', pending: applied.status === 'pending', credit: applied.credit, ...(applied.chest ? { chest: applied.chest } : {}), acknowledged: applied.acknowledged, test: google.test === true } };
 }
 
 export async function handleBilling(request, env, url, { json, accountOf, ensureSchema }) {
@@ -383,7 +392,7 @@ export async function handleBilling(request, env, url, { json, accountOf, ensure
   if (path === '/api/billing/restore' && request.method === 'POST') {
     const list = Array.isArray(body?.purchases) ? body.purchases.slice(0, 30) : [];
     const results = [];
-    for (const item of list) { const out = await verifyOne(request, env, db, account, json, item); results.push({ productId: String(item?.productId ?? ''), http: out.http, status: out.body.status ?? out.body.code ?? 'error', credit: out.body.credit ? { ledgerId: out.body.credit.ledgerId, state: out.body.credit.state } : null, acknowledged: out.body.acknowledged ?? null }); }
+    for (const item of list) { const out = await verifyOne(request, env, db, account, json, item); results.push({ productId: String(item?.productId ?? ''), http: out.http, status: out.body.status ?? out.body.code ?? 'error', credit: out.body.credit ? { ledgerId: out.body.credit.ledgerId, state: out.body.credit.state } : null, ...(out.body.chest ? { chest: out.body.chest } : {}), acknowledged: out.body.acknowledged ?? null }); }
     return json(request, { ok: true, results, ...(await overview(env, db, account.id, Date.now(), purchasesOpenFor(env, account))) });
   }
   return json(request, { error: 'Non trovato.' }, 404);

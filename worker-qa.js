@@ -6,7 +6,7 @@
 // Every row carries the mark «qa-test» and is not a purchase: nothing is written in `purchases`, and the prizes claimed with it, chests included, stay in the deposit of that account of TEST. `revoke` takes all of it back, claims and waiting vouchers included,
 // so that the claims can be tried again. No migration, no catalogue and no table of its own: only a note in the KV of TEST says since when an account has it.
 import { PROFILE_ITEMS, isFree } from './src/data/cosmetics.js';
-import { SHELVES } from './src/data/chests.js';
+import { COLLECTIONS, SETS, SHELVES } from './src/data/chests.js';
 import { ACHIEVEMENTS, tierItems } from './src/data/achievements.js';
 import { FREE, LEVELS, PREMIUM, configOf } from './src/data/pass-season.js';
 import { MODE_PRODUCTS } from './src/data/mode-access.js';
@@ -26,10 +26,10 @@ export function qaProfile(env, account) {
   return names(env.QA_NO_ENTITLEMENTS_ACCOUNTS).includes(name) ? 'NORMAL_NO_ENTITLEMENTS' : names(env.QA_ALL_REWARDS_ACCOUNTS).includes(name) ? 'QA_ALL_REWARDS' : null;
 }
 export const QA_ENTITLEMENTS = Object.freeze([...MODE_PRODUCTS.map(item => item.entitlement), 'wardrobe_presidential', 'accessories', 'archive_plus']);
-// Everything the account can own — the objects of the season, of the ranking, of the silver chests, the reactions — except the nine objects of the Tricolore chests: those are inside the chests given here, so that an opening can be seen
+// Everything the account can own — the objects of the season, of the ranking, of the silver chests, the reactions — except the pieces of the Tricolore and Presidenziale chests: those are inside the chests given here, so that an opening can be seen
 // with its real prizes (and, opening the one of the Pass after them, with its compensations).
-const QA_CHESTS = Object.freeze([['tricolore', 3], ['argento', 2]]);
-const inside = new Set(SHELVES.flat());
+const QA_CHESTS = Object.freeze([['tricolore', 3], ['argento', 2], ['presidenziale', 1]]);
+const inside = new Set([...SHELVES.flat(), ...Object.values(COLLECTIONS).flatMap(c => c.items), ...Object.values(SETS).flat()]);
 export const qaItems = () => [...new Set([...PROFILE_ITEMS.filter(item => !isFree(item.id) && !inside.has(item.id)).map(item => item.id), ...[...FREE, ...PREMIUM].flatMap(item => item.items ?? []), ...ACHIEVEMENTS.flatMap(def => [0, 1, 2, 3].flatMap(tier => tierItems(def, tier)))])];
 const noteKey = userId => `qa:${userId}`;
 
@@ -49,7 +49,7 @@ async function revoke(env, db, userId) {
     one('DELETE FROM entitlements WHERE user_id = ? AND source_token_hash = ?', userId, QA_MARK), one('DELETE FROM cosmetic_grants WHERE user_id = ? AND source = ?', userId, QA_MARK),
     one('DELETE FROM pass_rights WHERE user_id = ? AND source = ?', userId, QA_MARK), one("DELETE FROM pass_xp_events WHERE user_id = ? AND source = 'qa'", userId)];
   // the chests of the fixture and the ones claimed with it, with the vouchers and the objects that came out of them
-  const mine = "SELECT id FROM reward_chests WHERE user_id = ? AND (source = 'qa' OR (source = 'pass' AND created_at >= ?))";
+  const mine = "SELECT id FROM reward_chests WHERE user_id = ? AND (source = 'qa' OR (source IN ('pass', 'prova') AND created_at >= ?))";
   if (since) statements.push(
     one(`DELETE FROM credit_ledger WHERE user_id = ? AND source = 'cassa' AND substr(source_id, 1, 43) IN (${mine})`, userId, userId, since), one(`DELETE FROM cosmetic_grants WHERE user_id = ? AND source IN (SELECT 'cassa:' || substr(id, 4, 16) FROM (${mine}))`, userId, userId, since),
     one(`DELETE FROM reward_chests WHERE user_id = ? AND id IN (${mine})`, userId, userId, since),

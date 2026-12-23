@@ -94,7 +94,7 @@ try {
     ok(mineAfter.race.mine.week === 1 && marcoView.race.rival.week === 1 && marcoView.race.mine.week === 0, `una settimana giocata: avanza solo il suo percorso, l’altro non aspetta (${mineAfter.race?.mine?.week}/${marcoView.race?.rival?.week}/${marcoView.race?.mine?.week} ${mineAfter.error ?? ''})`);
     ok(!JSON.stringify(marcoView).includes('"decisions"') && marcoView.race.rival.lastPlayAt, 'dell’avversario si vede solo l’avanzamento, non le decisioni');
     await english('partita');
-    for (const tab of ['classifica', 'trattative', 'partito', 'cronaca']) { await click(`[data-mp-tab="${tab}"]`); await pause(400); await measure(`v2-${tab}`).catch(() => {}); }
+    for (const tab of ['sondaggi', 'elezioni', 'programma', 'parlamento', 'classifica', 'trattative', 'partito', 'cronaca']) { await click(`[data-mp-tab="${tab}"]`); await pause(400); await measure(`v2-${tab}`).catch(() => {}); }
     await click('[data-mp-tab="turno"]'); await pause(300);
     // the end: marco leaves → the result with the reason, both players' figures and the evolution
     const left = await call('marco', 'POST', `/matches/${joined.id}/abandon`, {});
@@ -136,8 +136,8 @@ try {
     await call('giulia', 'POST', `/matches/${lm.id}/confirm-start`, {}); await call('marco', 'POST', `/matches/${lm.id}/confirm-start`, {});
     await page('friends'); await pause(800); await page('games'); await pause(1200);
     await click(`[data-mp-open="${lm.id}"]`); await waitFor(() => text().then(t => /Race to|Corsa a Palazzo Chigi/i.test(t) && /di gioco|Settimana 1 di/.test(t)), 25000).catch(async e => { console.error('LIVE:', (await text()).slice(0, 600), JSON.stringify(errors).slice(0, 300)); throw e; });
-    await waitFor(() => evaluate(`!!document.querySelector('.top-band [data-mp-countdown]')`), 10000).catch(() => {});
-    ok(await evaluate(`!!document.querySelector('.top-band [data-mp-countdown]')`), 'live: orologio del turno visibile');
+    await waitFor(() => evaluate(`!!document.querySelector('.mps [data-mp-countdown]')`), 10000).catch(() => {});
+    ok(await evaluate(`!!document.querySelector('.mps [data-mp-countdown]')`), 'live: orologio del turno visibile');
     ok(!/Chiedi una proroga/.test(await text()), 'live: nessuna proroga');
     ok(/Corsa a Palazzo Chigi|Race to/.test(await text()) && !/Scadenza della partita \(decisa/.test(await text()), 'live: Corsa a Palazzo Chigi con orologio e non con scadenza reale');
     await measure('v2-live'); await english('live');

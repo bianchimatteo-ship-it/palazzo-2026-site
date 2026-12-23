@@ -10,7 +10,7 @@
 // again by id when that career is opened, on any device (the save keeps the ids it has received: src/core/funds-credit.js); two devices cannot take the same voucher because the UPDATE asks for state = 'pending'.
 // RESIDUAL RISK: the career is played on the device. The Worker checks the copy it holds, it cannot stop a player from editing a save by hand. The prizes give nothing in the Multiplayer.
 import { careerFactsOf, optionFor, payloadOfDay, ROTATION, rotationOf, voucherFor, weekdayOf, VIDEO_VOUCHERS, BLOCK_VOUCHERS, COMMUNITY_VOUCHERS } from './src/data/rewards-center.js';
-import { chestsOf, openChest, seenChest, weeklyChests } from './worker-chests.js';
+import { chestShop, chestsOf, openChest, passChestsDue, seenChest, testBuyChest, weeklyChests } from './worker-chests.js';
 import { ACHIEVEMENTS, ACHIEVEMENTS_VERSION, METRICS, TIER_VOUCHERS, achievementValues, careerMetrics, mergeMetrics, reachedTiers, tierItems } from './src/data/achievements.js';
 
 export const REWARDS_SCHEMA = [
@@ -133,6 +133,7 @@ const expire = async (db, userId, at) => {
 export async function depositOf(db, userId, { unpackSave, rotate = true, now = Date.now(), env = null }) {
   const at = new Date(now).toISOString(), day = romeDayOf(now);
   await expire(db, userId, at);
+  await passChestsDue(db, userId, at);
   const weekly = await weeklyChests(env, db, userId, day, at), chests = await chestsOf(db, userId, CHEST_TOOLS, now);   // (before the vouchers: an opening resumed here gives its own)
   const [open, delivered, claim, careers, doubled] = await Promise.all([
     db.prepare("SELECT * FROM credit_ledger WHERE user_id = ? AND state IN ('pending','assigned') ORDER BY created_at DESC LIMIT 400").bind(userId).all(),
@@ -220,6 +221,8 @@ export async function handleRewards(request, env, url, { json, account, db, unpa
   if (path === '/api/account/deposit/ack' && request.method === 'POST') return send(await ackVoucher(db, account.id, body));
   if (path === '/api/account/deposit/chest/open' && request.method === 'POST') return send(await openChest(db, account.id, body?.id, CHEST_TOOLS));
   if (path === '/api/account/deposit/chest/seen' && request.method === 'POST') return send(await seenChest(db, account.id, body?.id));
+  if (path === '/api/account/deposit/chest/shop' && request.method === 'GET') return json(request, await chestShop(env, db, account.id));
+  if (path === '/api/account/deposit/chest/test-buy' && request.method === 'POST') return send(await testBuyChest(env, db, account.id, body));
   if (path === '/api/account/deposit/release' && request.method === 'POST') return send(await releaseVoucher(db, account.id, body, unpackSave));
   if (path === '/api/account/achievements' && request.method === 'GET') {
     // the careers online that were never read (saved before this version) are read now, once; then the matches of the Multiplayer
