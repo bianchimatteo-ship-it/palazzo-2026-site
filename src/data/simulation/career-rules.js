@@ -1,6 +1,6 @@
 // Weekly career gameplay. Every value, character and event below is simulation
 // content: no real person, party position or result is asserted here.
-import { ACTIVITY_DEPTH, ACTIVITY_LIMITS } from './activity-depth.js?v=20261223-4';
+import { ACTIVITY_DEPTH, ACTIVITY_LIMITS } from './activity-depth.js?v=20261223-5';
 export const WEEKLY_ACTION_POINTS = 6;
 export const BASE_WEEKLY_INCOME = 250;
 
@@ -178,7 +178,7 @@ export const EVENT_NOT_IN_FORMS = Object.freeze(Object.fromEntries(EVENT_NOT_IN_
 export const ROLE_LABELS = Object.freeze({
   'regime-monarchy': 'Una monarchia', 'regime-authoritarian': 'Un regime autoritario', 'regime-crisis': 'Una repubblica in crisi',
   member: 'Iscritto a un partito', founder: 'Fondatore di un partito', 'party-exec': 'Dirigente di partito', secretary: 'Segretario di partito', council: 'Consigliere', municipal: 'Amministratore comunale', mayor: 'Sindaco', assessor: 'Assessore',
-  provincial: 'Amministratore provinciale', regional: 'Amministratore regionale', parliament: 'Parlamentare', 'group-leader': 'Capogruppo', minister: 'Ministro', premier: 'Presidente del Consiglio', europarl: 'Deputato europeo', president: 'Presidente della Repubblica', head: 'Sindaco o presidente di Provincia o Regione', 'party-regional': 'Dirigente regionale o nazionale di partito', 'party-national': 'Dirigente nazionale di partito', party: 'Iscritto a un partito'
+  provincial: 'Amministratore provinciale', regional: 'Amministratore regionale', parliament: 'Parlamentare', 'group-leader': 'Capogruppo', minister: 'Ministro', premier: 'Presidente del Consiglio', government: 'Membro del Governo', europarl: 'Deputato europeo', president: 'Presidente della Repubblica', head: 'Sindaco o presidente di Provincia o Regione', 'party-regional': 'Dirigente regionale o nazionale di partito', 'party-national': 'Dirigente nazionale di partito', party: 'Iscritto a un partito'
 });
 const ACTIVITY_CAPS = Object.freeze({
   sopralluogo: ['municipal', 'provincial', 'regional'], 'riunione-giunta': ['head'], 'gestione-servizi': ['head'], 'controllo-delega': ['assessor'], 'coordina-progetti': ['assessor'],

@@ -48,7 +48,7 @@ try {
           if (view === 'negozio') for (const tab of await evaluate(`[...document.querySelectorAll('[data-shop-tab]')].map(t => t.dataset.shopTab)`)) { await click(`[data-shop-tab="${tab}"]`); await pause(250); await look(`negozio ${tab}`, width); }
           await goto(''); await until(`!!document.querySelector('[data-menu="nuova"]')`); await pause(400);
         }
-        await click('[data-menu="profilo"]'); if (await until(`!!document.querySelector('.hb-sheet')`)) { await pause(900); for (const tab of await evaluate(`[...document.querySelectorAll('[data-hub-tab]')].map(t => t.dataset.hubTab)`)) { await click(`[data-hub-tab="${tab}"]`); await pause(700); await look(`profilo ${tab}`, width); } }
+        await click('[data-menu="profilo"]:not([data-hub-tab])'); if (await until(`!!document.querySelector('.hb-sheet')`)) { await pause(900); for (const tab of await evaluate(`[...document.querySelectorAll('[data-hub-tab]')].map(t => t.dataset.hubTab)`)) { await click(`[data-hub-tab="${tab}"]`); await pause(700); await look(`profilo ${tab}`, width); } }
         await goto(''); await until(`!!document.querySelector('[data-menu="nuova"]')`); await pause(400); await click('[data-menu="multiplayer"]');
         if (await until(`!!document.querySelector('politicando-multiplayer [data-mp-view], politicando-multiplayer main, politicando-multiplayer section')`)) { await pause(1200); await look('multiplayer', width); for (const page of await evaluate(`[...new Set([...document.querySelectorAll('politicando-multiplayer [data-mp-view]')].map(t => t.dataset.mpView))]`)) { if (await click(`politicando-multiplayer [data-mp-view="${page}"]`)) { await pause(700); await look(`multiplayer ${page}`, width); } } }
       }

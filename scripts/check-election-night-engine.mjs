@@ -16,8 +16,10 @@ assert.notEqual(hash01('a'), hash01('b'));
 const levels = (process.env.ONLY ? process.env.ONLY.split(',') : ['comunale', 'regionale', 'deputato', 'europeo']);
 let nights = 0, runoffs = 0;
 for (const level of levels) {
-  const { store, db, decide } = await startCareer({ seed: `notte-${level}`, level, fast: true, territorial: true });
   const found = new Map();
+  // (a candidacy can be turned down before the vote — signatures, the party — : a career without one finished campaign says nothing about the night, so the next one is played)
+  for (let attempt = 0; attempt < 4 && !found.size; attempt++) {
+  const { store, db, decide } = await startCareer({ seed: `notte-${level}${attempt ? `-${attempt}` : ''}`, level, fast: true, territorial: true });
   for (let week = 0; week < 52 * 5 && store.getState().game?.status !== 'ended'; week++) {
     playWeek({ store, db, decide });
     const now = store.getState().campaign;
@@ -25,6 +27,7 @@ for (const level of levels) {
       const kind = `${now.electionType}${now.firstRoundResult ? '+ballottaggio' : ''}`;
       if (!found.has(kind)) found.set(kind, JSON.parse(JSON.stringify(now)));
     }
+  }
   }
   assert.ok(found.size, `${level}: almeno una campagna conclusa con un risultato.`);
   for (const [kind, campaign] of found) {

@@ -10,9 +10,9 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version }) => {
   await setWeeks(1);
   await goto(); await wait(() => evaluate('Boolean(document.querySelector("[data-menu=continua]"))')); await evaluate('document.querySelector("[data-menu=continua]").click(); true');
   await wait(() => evaluate('Boolean(document.querySelector("[data-action=advance]"))'));
-  const watch = () => evaluate(`(() => { window.__added = 0; window.__anim = 0; window.__first = null; window.__nodes = new Set(); const t0 = performance.now();
+  const watch = () => evaluate(`(() => { window.__added = 0; window.__anim = 0; window.__first = null; window.__nodes = new Set(); window.__starts = new Map(); /* an animation is a pair (element, name): the entrance of the inner pieces is not a second start */ const t0 = performance.now();
     new MutationObserver(list => { for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches?.('.report-backdrop[data-report-close]') || n.querySelector?.('.report-backdrop[data-report-close]'))) { window.__added++; window.__first ??= performance.now() - t0; } }).observe(document.body, { childList: true, subtree: true });
-    document.addEventListener('animationstart', e => { const b = e.target.closest?.('.report-backdrop[data-report-close]'); if (b) { window.__anim++; window.__nodes.add(b); } }, true); return true; })()`);
+    document.addEventListener('animationstart', e => { const b = e.target.closest?.('.report-backdrop[data-report-close]'); if (b) { window.__nodes.add(b); const names = window.__starts.get(e.target) ?? new Map(); const n = (names.get(e.animationName) ?? 0) + 1; names.set(e.animationName, n); window.__starts.set(e.target, names); window.__anim = Math.max(window.__anim, n); } }, true); return true; })()`);
   const state = () => evaluate(`({ added: window.__nodes.size, anim: window.__anim, first: window.__first, reports: document.querySelectorAll('.report-backdrop[data-report-close]').length })`);
   const close = async () => { await evaluate(`document.querySelectorAll('[data-report-close]').forEach(b => b.click()); true`); await pause(700); };
   // one click

@@ -17,7 +17,7 @@ try {
     await evaluate(`(async () => { const a = await import('/src/data/repositories/account-sync.js?v=${stamp}'); await a.register('qa.all.rewards', 'PasswordDiProva1'); return true; })()`);
     const uid = local.sqlite.prepare("SELECT id FROM users WHERE username = 'qa.all.rewards'").get().id;
     local.sqlite.prepare("INSERT INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) VALUES (?, 's1-istituzioni', 'foto', 'settimanale', 1240, '2026-12-20', NULL, ?)").run(uid, new Date().toISOString());
-    const hub = async tab => { await goto(''); await until(`!!document.querySelector('[data-menu="profilo"]')`, 'menu'); await pause(700); for (let i = 0; i < 12 && !(await evaluate(`!!document.querySelector('.hb-overlay:not([hidden]) .hb-sheet')`)); i++) { await click('[data-menu="profilo"]'); await pause(600); } await until(`document.querySelector('.hb-id')`, 'profilo'); await click(`[data-hub-tab="${tab}"]`); await pause(900); };
+    const hub = async tab => { await goto(''); await until(`!!document.querySelector('[data-menu="profilo"]:not([data-hub-tab])')`, 'menu'); await pause(700); for (let i = 0; i < 12 && !(await evaluate(`!!document.querySelector('.hb-overlay:not([hidden]) .hb-sheet')`)); i++) { await click('[data-menu="profilo"]:not([data-hub-tab])'); await pause(600); } await until(`document.querySelector('.hb-id')`, 'profilo'); await click(`[data-hub-tab="${tab}"]`); await pause(900); };
     for (const [w, h] of [[1280, 900], [390, 844]]) {
       await viewport(w, h);
       if (!['negozio', 'account'].includes(ONLY)) {

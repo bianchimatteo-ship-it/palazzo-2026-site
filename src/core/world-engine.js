@@ -1,14 +1,14 @@
-import { jsonClone } from './json-clone.js?v=20261223-4';
-import { uniqueId } from './ids.js?v=20261223-4';
-import { identityOf } from './identity.js?v=20261223-4';
-import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261223-4';
-import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261223-4';
-import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261223-4';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261223-4';
-import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261223-4';
-import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261223-4';
-import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261223-4';
-import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261223-4';
+import { jsonClone } from './json-clone.js?v=20261223-5';
+import { uniqueId } from './ids.js?v=20261223-5';
+import { identityOf } from './identity.js?v=20261223-5';
+import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261223-5';
+import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261223-5';
+import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261223-5';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261223-5';
+import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261223-5';
+import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261223-5';
+import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261223-5';
+import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261223-5';
 export { houseEffect };
 
 // The political world: real parties whose poll figures, strategies, alliances and reactions are simulated.
@@ -1341,6 +1341,8 @@ function partyLife(world, date, trust = 48) {
     const force = addParty(world, { id: `evoluzione-${kind}-${world.week}-${world.rngState % 997}`, label: `${label} (${masculine ? 'simulato' : 'simulata'} n.${count})`, baseline, refSource: 'simulation', origin: 'evoluzione', axis, strategy, presence: presenceFor(PRESENCE.EMERGING, world.week) }, world.week);
     for (const other of world.parties) if (other !== force) world.ties[tieKey(force.id, other.id)] = initialTie(world, force, other);
     force.visibility = 35;
+    // a new force knows from its first day what it wants and what it cares about (it used to wait for the first round of the calendar, up to thirteen weeks)
+    force.goal = goalOf(world, force); force.agenda = agendaOf(force);
     logEvent(world, date, { kind: 'nuova-forza', icon: 'spark', scope: 'nazionale', title: kind === 'protesta' ? 'Nasce un movimento di protesta' : 'Nasce una nuova forza civica', body: `${force.label}: ${body} (forza simulata, non un partito reale). Entrerà nei sondaggi solo se il consenso regge.`, tone: 'neutral' });
   };
   if (draw(world) < 0.004 * crowding(world)) born('civica', 'Nuova forza civica', Math.round((draw(world) - 0.5) * 2), round2(0.8 + draw(world) * 0.9), 'autonoma', 'amministratori locali e associazioni si presentano insieme');
