@@ -7,7 +7,9 @@ import { accountCall } from '../data/repositories/account-sync.js?v=20261223-8';
 import { esc, sectionHero } from './sections-kit.js?v=20261223-8';
 import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261223-8';
 import { FRESH, S, countdown, dealTerms, emptyPlan, histOf } from './mp-state.js?v=20261223-8';
-import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards } from './mp-shell.js?v=20261223-8';
+import { watchBack } from './mp-back.js?v=20261223-8';
+import { resumeScene } from './mp-scene.js?v=20261223-8';
+import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards, wantedLogos } from './mp-shell.js?v=20261223-8';
 import { PAGE_OF, matchPage, onPointer, scrubTo, talkButton, talkPanel } from './mp-match.js?v=20261223-8';
 import * as social from './mp-social.js?v=20261223-8';
 import * as chat from './mp-chat.js?v=20261223-8';
@@ -135,7 +137,7 @@ async function openSetup(spec, draft = null) {
   if (S.view === 'setup') focusWizard();
 }
 const focusWizard = () => { const title = [...hosts].map(host => host.querySelector('.career-wizard #wizard-title')).find(Boolean); if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); } };
-function closeSetup() { S.view = S.from ?? 'home'; S.draft = null; S.error = ''; S.joinPreview = null; S.pendingJoin = null; S.pendingChallenge = null; S.pendingTournamentCode = null; draw(); }
+function closeSetup() { wizard?.closeLogo(); S.view = S.from ?? 'home'; S.draft = null; S.error = ''; S.joinPreview = null; S.pendingJoin = null; S.pendingChallenge = null; S.pendingTournamentCode = null; draw(); }
 const wizardContext = host => ({
   d: S.draft, rules: S.rules, preview: S.joinPreview ?? null, friends: S.friends, photo, busy: S.busy === 'create', error: S.error, root: host,
   tournamentFields: S.draft?.opponent === 'tournament' ? `<label class="mpw-field">Nome del torneo<input name="mp_tname" maxlength="40" autocomplete="off" value="${esc(S.tform.name)}" placeholder="Per esempio: Coppa d’autunno" /></label><p class="wizard-hint">Tabellone da ${S.tform.size} partecipanti. Ricevi un codice da dare a chi vuoi.</p>` : '',
@@ -163,7 +165,8 @@ const enterFound = async id => { S.queue = null; S.searchNews = []; mpCall('POST
 async function askPush() { try { const push = await import('../core/push-client.js?v=20261223-8'); if (!push.pushSupported()) { S.pushOn = null; return; } const state = await push.pushState(); S.pushOn = Boolean(state.permission === 'granted' && state.enabled && state.thisDevice); if (S.view === 'queue') draw(); } catch { S.pushOn = null; } }
 async function openSearch() { const q = await mpCall('GET', '/queue'); if (q.state === 'matched') return enterFound(q.id); readSearch(q); S.view = S.queue ? 'queue' : 'home'; if (S.queue) askPush(); else await refreshLists(); }
 async function createMatch() {
-  const d = S.draft, player = wizard.playerOf(d, { preview: S.joinPreview, rules: S.rules });
+  const d = S.draft; await wizard.sendLogo(d);
+  const player = wizard.playerOf(d, { preview: S.joinPreview, rules: S.rules });
   if (d.opponent === 'join') {
     const r = S.pendingChallenge ? await mpCall('POST', `/challenges/${S.pendingChallenge}/respond`, { accept: true, player }) : S.pendingJoin ? await mpCall('POST', `/matches/${S.pendingJoin}/join`, { player }) : await mpCall('POST', '/join', { code: S.joinCode, player });
     S.pendingChallenge = null; S.pendingJoin = null; S.joinCode = ''; return enter(r.id);
@@ -234,9 +237,11 @@ function draw() {
     const result = host.querySelector('.mp-final');
     if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261223-8').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
   }
-  wizardTop = false; drawBusy(); askCards(); for (const host of hosts) chat.settleChat(host);
+  wizardTop = false; drawBusy(); askCards(); askLogos(); for (const host of hosts) { chat.settleChat(host); resumeScene(host); if (S.view === 'setup') wizard?.paintLogo(host, S.draft); }
 }
 // The portraits of the players named in what was just drawn: one request for all of them, once for each name (a name that does not answer stays a monogram).
+// the uploaded logos of the parties on screen, asked once each (ui/mp-shell.js logoOf)
+function askLogos() { for (const id of [...wantedLogos].slice(0, 4)) { wantedLogos.delete(id); S.logos[id] = null; const epoch = S.epoch; mpCall('GET', `/logos/${id}`).then(r => { if (S.epoch !== epoch) return; S.logos[id] = r.image; draw(); }).catch(() => {}); } }
 let askingCards = false;
 async function askCards() {
   if (askingCards || !wantedCards.size || !mpSignedIn() || S.status !== 'on') return;
@@ -545,18 +550,19 @@ function onToggle(event) {
   if (d.dataset.mpFold === 'match-chat' && d.open && !was && S.match) { const name = rivalName(S.match); if (S.chat?.with !== name || S.chat.state === 'error') chat.openThread(name); else draw(); }   // the conversation is read when it is opened
 }
 
-const LISTEN = [['click', onClick], ['keydown', onKey], ['input', onInput], ['change', onInput], ['submit', onSubmit], ['toggle', onToggle, true], ['pointermove', onPointer], ['pointerdown', onHold], ['pointerup', onRelease], ['pointercancel', onRelease], ['click', onPointer]];
+const onLogoPointer = function (event) { if (S.view === 'setup' && S.draft) wizard?.logoPointer(event, this, S.draft); };   // the frame of an uploaded logo is dragged as in the career
+const LISTEN = [['click', onClick], ['keydown', onKey], ['input', onInput], ['change', onInput], ['submit', onSubmit], ['toggle', onToggle, true], ['pointermove', onPointer], ['pointerdown', onHold], ['pointerup', onRelease], ['pointercancel', onRelease], ['click', onPointer], ...['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].map(name => [name, onLogoPointer])];
 class PoliticandoMultiplayer extends HTMLElement {
   connectedCallback() {
     hosts.add(this); this.classList.add('mp-host');
     for (const [name, handler, capture] of LISTEN) this.addEventListener(name, handler, capture);
     const link = new URLSearchParams(location.search).get('multiplayer'); if (link && !S.linkSeen) { S.linkSeen = true; S.joinCode = link.toUpperCase(); S.view = 'invites'; }   // a shared invite opens the section of the codes, already filled in
-    draw(); poll();
+    draw(); poll(); this.unwatch = watchBack(this, (key, value) => ACTIONS[key]({ [key]: value }, this, S.match, this));
     if (!S.rules || S.status === undefined) boot();
     else if (mpSignedIn() && S.status === 'on' && Date.now() - S.listAt > 5000) refreshLists().then(() => { draw(); return applyPendingRoute(); }).catch(() => {}); else applyPendingRoute();
   }
   disconnectedCallback() {
-    hosts.delete(this); for (const [name, handler, capture] of LISTEN) this.removeEventListener(name, handler, capture);
+    hosts.delete(this); this.unwatch?.(); for (const [name, handler, capture] of LISTEN) this.removeEventListener(name, handler, capture);
     if (!hosts.size) { clearInterval(timer); clearInterval(tick); document.removeEventListener('visibilitychange', onVisible); if (S.status === 'on' && mpSignedIn()) mpCall('DELETE', '/presence', null, { key: null }).catch(() => {}); }
   }
 }

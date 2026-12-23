@@ -390,10 +390,10 @@ for (const size of [4, 8, 16]) {
 
 // ---- the migration file is the schema the Worker creates ----
 { const { readFileSync } = await import('node:fs'); const { SOCIAL_SCHEMA } = await import('../worker-mp-social.js');
-  const sql = ['0022_multiplayer_searches.sql', '0017_multiplayer_social.sql'].map(name => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8')).join('\n').split('\n').filter(line => !line.trim().startsWith('--')).join('\n');
+  const sql = ['0022_multiplayer_searches.sql', '0025_season_history.sql', '0026_party_logos.sql', '0017_multiplayer_social.sql'].map(name => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8')).join('\n').split('\n').filter(line => !line.trim().startsWith('--') && !line.startsWith('CREATE TRIGGER')).join('\n');   // (the guards of the archive are the Worker's own list: scripts/check-d1-schema.mjs)
   const norm = text => text.replace(/\s+/g, ' ').replace(/;\s*$/, '').trim();
   const fromFile = sql.split(';').map(norm).filter(Boolean);
-  is(JSON.stringify(fromFile) === JSON.stringify(SOCIAL_SCHEMA.map(norm)), 'migrations/0017 e 0022 contengono esattamente le istruzioni di SOCIAL_SCHEMA (stesse tabelle, stessi indici, stesso ordine)');
+  is(JSON.stringify(fromFile) === JSON.stringify(SOCIAL_SCHEMA.map(norm)), 'migrations/0017, 0022, 0025 e 0026 contengono esattamente le istruzioni di SOCIAL_SCHEMA (stesse tabelle, stessi indici, stesso ordine)');
   is(fromFile.every(statement => /^CREATE (UNIQUE )?(TABLE|INDEX) IF NOT EXISTS mp_/.test(statement)), 'la migrazione 0017 è solo additiva: crea soltanto oggetti mp_* con IF NOT EXISTS');
   const fresh = createHarness();
   let applied = true; try { for (const statement of fromFile) fresh.db.exec(statement); for (const statement of fromFile) fresh.db.exec(statement); } catch { applied = false; }

@@ -13,6 +13,7 @@ import { LIVE_LOBBY_MINUTES } from './duel/duel-rules.js';
 import { assertReaction, evidenceStatement, reactionsOf, purgeChat, sweepChat, UNREAD_SQL } from './worker-mp-chat.js';
 import { prizeStatements, SEASON_PRIZES } from './worker-mp-season.js';
 import { ARCHIVE_SCHEMA, archiveSeasons, forgetInArchive, isArchived, seasonHistory, seasonList, winnersOf } from './worker-mp-archive.js';
+import { LOGO_SCHEMA, sweepLogos } from './worker-mp-logos.js';
 import { phaseOf, SEASON_ONE, seasonNumberAt, seasonWindow } from './src/data/season-clock.js';
 import { REACTIONS } from './src/data/reactions.js';
 import { nameOf, namesOfMany, userByName, withPublicNames } from './worker-profile.js';   // every name is the PUBLIC one: the login never leaves the account
@@ -22,7 +23,7 @@ export class HttpError extends Error { constructor(status, message, extra = {}) 
 export const fail = (status, message, extra) => { throw new HttpError(status, message, extra); };
 
 export const SOCIAL_SCHEMA = [
-  ...SEARCH_SCHEMA, ...ARCHIVE_SCHEMA,
+  ...SEARCH_SCHEMA, ...ARCHIVE_SCHEMA, ...LOGO_SCHEMA,
   'CREATE TABLE IF NOT EXISTS mp_settings (user_id TEXT PRIMARY KEY, presence TEXT NOT NULL DEFAULT \'friends\', last_seen INTEGER NOT NULL DEFAULT 1, activity INTEGER NOT NULL DEFAULT 1, ranking INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS mp_presence (user_id TEXT PRIMARY KEY, state TEXT NOT NULL, match_id TEXT, seen_at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS mp_queue (user_id TEXT PRIMARY KEY, key TEXT NOT NULL, config TEXT NOT NULL, setup TEXT NOT NULL, joined_at TEXT NOT NULL, refreshed_at TEXT NOT NULL, matched_match_id TEXT)',
@@ -770,6 +771,7 @@ export async function sweepMultiplayer(db, at, { force = false, pairing = null }
     out.walkovers++;
   }
   // 5. retention: what is no longer useful goes, the history that matters stays
+  await sweepLogos(db, at);
   const del = async (key, sql, ...args) => { out.purged[key] = Number((await db.prepare(sql).bind(...args).run().catch(() => null))?.meta?.changes ?? 0); };
   await del('requests', "DELETE FROM mp_requests WHERE user_id <> '_sweep' AND at < ?", plusH(at, -24 * R.requestsDays));
   await del('limits', 'DELETE FROM mp_limits WHERE expires < ?', Math.floor(Date.parse(at) / 1000));
@@ -869,7 +871,7 @@ export async function purgeMultiplayerUser(db, userId, at) {
   const steps = [
     ['mp_friend_requests', 'from_user = ? OR to_user = ?', 2], ['mp_friends', 'user_a = ? OR user_b = ?', 2], ['mp_challenges', 'from_user = ? OR to_user = ?', 2],
     ['mp_blocks', 'blocker = ? OR blocked = ?', 2], ['mp_reports', 'reporter = ? OR reported = ?', 2], ['mp_settings', 'user_id = ?', 1], ['mp_presence', 'user_id = ?', 1], ['mp_queue', 'user_id = ?', 1], ['mp_searches', 'user_id = ?', 1],
-    ['mp_ratings', 'user_id = ?', 1], ['mp_season_awards', 'user_id = ?', 1], ['mp_requests', 'user_id = ?', 1]
+    ['mp_ratings', 'user_id = ?', 1], ['mp_season_awards', 'user_id = ?', 1], ['mp_requests', 'user_id = ?', 1], ['mp_logos', 'user_id = ?', 1]
   ];
   for (const [table, where, n] of steps) if (await tableExists(db, table)) await db.prepare(`DELETE FROM ${table} WHERE ${where}`).bind(...Array(n).fill(userId)).run();
   if (await tableExists(db, 'mp_season_standings')) await forgetInArchive(db, userId);   // the place and the points stay in the history, without a name

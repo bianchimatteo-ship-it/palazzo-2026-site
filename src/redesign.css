@@ -389,7 +389,8 @@
 .logo-admin-note { display:grid; gap:4px; margin:14px 0; padding:11px 13px; border-left:3px solid #78612f; background:var(--panel-3); color:var(--sage); font-size:12px; line-height:1.5; }
 .logo-admin-note strong { color:var(--ink-2); }
 .logo-admin-upload,.logo-admin-field { display:grid; gap:6px; margin:13px 0; color:var(--sage); font-size:12px; font-weight:600; }
-.logo-admin-upload input { max-width:100%; padding:8px; border:1px dashed var(--line-strong); background:var(--panel-2); color:#c2c4b8; font:10px 'DM Sans',sans-serif; }
+.logo-admin-upload input::file-selector-button { min-height:28px; margin-right:12px; padding:4px 14px; border:1px solid var(--line-strong); border-radius:8px; background:var(--gold, #c4a66a); color:#15201b; font:600 13px 'DM Sans',sans-serif; cursor:pointer; }
+.logo-admin-upload input { width:100%; max-width:100%; height:auto; min-height:44px; padding:8px; cursor:pointer; border:1px dashed var(--line-strong); background:var(--panel-2); color:#c2c4b8; font:10px 'DM Sans',sans-serif; }
 .logo-admin-field input { width:100%; height:36px; padding:0 10px; border:1px solid var(--line); border-radius:3px; background:var(--panel); color:var(--ink-2); font:11px 'DM Sans',sans-serif; }
 .logo-admin-check { display:flex; align-items:center; gap:8px; margin:13px 0; color:var(--sage); font-size:12px; }
 .logo-admin-check input { accent-color:#5a5f51; }
@@ -494,3 +495,4 @@
 .party-clear { background:transparent; border-style:dashed; }
 .wizard-party-facets { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin-top:0; }
 @media (max-width:640px) { .party-chip,.party-criterion { min-height:40px; } .party-chip-row { gap:7px; } }
+.career-wizard .logo-admin-upload input[type="file"] { padding: 8px; line-height: 28px; }

@@ -6,6 +6,7 @@ import { CATEGORY_VISUALS, glyph } from './visuals.js?v=20261223-8';
 import { localeOf } from '../core/i18n.js?v=20261223-8';
 import { avatarFullSvg } from './stage-art.js?v=20261223-8';
 import { avatarForGender } from '../core/avatar.js?v=20261223-8';
+import { finalScene, momentScene } from './mp-scene.js?v=20261223-8';
 import * as v2 from './multiplayer-v2.js?v=20261223-8';
 import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, canPay, cannotPay, daysLeft, doneWeek, histOf, pct, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261223-8';
 import { reactionTray, thread, unreadBadge, conversationOf } from './mp-chat.js?v=20261223-8';
@@ -226,7 +227,7 @@ export function decisions(m) {
 }
 export function turnPage(m) {
   const g = m.game, o = m.options, foe = foeOf(m);
-  const head = `<div class="hqc">${weekHeader(m)}${resourcesBar(m)}`;
+  const head = `<div class="hqc">${weekHeader(m)}${momentScene(m)}${resourcesBar(m)}`;
   if (!o || m.turn.confirmed) return `${head}${band('SETTIMANA CHIUSA', o ? `Hai confermato la settimana ${m.week}` : 'Il tuo percorso è completo', o ? `La settimana si chiude quando anche ${g.parties[foe].name} conferma${m.race ? ' o finisce l’orologio del turno' : m.config.timeout === 'forfeit' ? '' : ' o scade il tempo'}.` : '', `${m.deadline && o ? `<div class="mp-wait"><span class="mp-spinner" aria-hidden="true"></span><div><strong>In attesa dell’avversario</strong><small>Tempo rimasto: ${timer(m.deadline)}</small></div></div>` : ''}${extensionBlock(m)}${report(g.myReport, `Il tuo rapporto della settimana ${g.myReport?.week}`)}`)}${legislatureBand(m)}${versusBand(m)}${leaveRow(m)}</div>`;
   const plan = S.plan, done = doneWeek(m).plan, territory = id => g.territories.find(t => t.id === id)?.label ?? '';
   const halt = (cost, text = '') => { const why = text || cannotPay(m, cost); return { off: why ? ' disabled' : '', why: why ? `<em>${esc(why)}</em>` : '' }; };
@@ -412,7 +413,7 @@ export function resultPage(m) {
   const reasons = { obiettivo: 'Ha raggiunto il traguardo per primo.', scadenza: 'Nessuno ha raggiunto il traguardo: alla scadenza ha il risultato migliore.', forfait: 'L’avversario ha perso per forfait (turni non giocati).', abbandono: 'L’avversario ha lasciato la partita.' };
   const side = (p, seat) => { const st = g.status_by_seat[seat]; return finalSide({ p, you: seat === m.me, winner: w.seat === seat, rows: [[g.election ? 'Voti' : 'Consenso', pct((g.election ? g.election.national[seat] : last?.shares[seat]) ?? 0)], ['Seggi', String((g.election ? g.election.seats[seat] : g.seats[seat]) ?? 0)], ['Traguardo', st.reached ? 'raggiunto' : st.target ? `${num(st.value, 1)} su ${num(st.target, 0)}` : num(st.value, 1)]] }); };
   const deals = g.negotiations, signed = deals.filter(n => ['accettata', 'conclusa', 'revocata'].includes(n.status));
-  return `<section class="sx-card mp-final tone-${won ? 'good' : 'bad'}"><span class="section-kicker">${won ? 'VITTORIA' : 'SCONFITTA'} · PARTITA CONCLUSA</span><h2>${esc(g.parties[w.seat].name)} vince la partita</h2><p>${badge(end, tone)} ${esc(reasons[w.reason] ?? '')}</p>${w.objective ? `<p>${esc(w.objective)}</p>` : ''}${w.tiebreak ? `<p>Criterio decisivo: ${esc(w.tiebreak.toLowerCase())}.</p>` : ''}<div class="mp-final-sides">${side(mineOf(m), m.me)}<span class="mp-duel-vs" aria-hidden="true">VS</span>${side(rivalOf(m), foe)}</div>${resultActions(m)}</section>
+  return `<section class="sx-card mp-final tone-${won ? 'good' : 'bad'}"><span class="section-kicker">${won ? 'VITTORIA' : 'SCONFITTA'} · PARTITA CONCLUSA</span><h2>${esc(g.parties[w.seat].name)} vince la partita</h2><p>${badge(end, tone)} ${esc(reasons[w.reason] ?? '')}</p>${w.objective ? `<p>${esc(w.objective)}</p>` : ''}${w.tiebreak ? `<p>Criterio decisivo: ${esc(w.tiebreak.toLowerCase())}.</p>` : ''}${finalScene(m, won)}<div class="mp-final-sides">${side(mineOf(m), m.me)}<span class="mp-duel-vs" aria-hidden="true">VS</span>${side(rivalOf(m), foe)}</div>${resultActions(m)}</section>
   <div class="mp-cols">${card({ kicker: 'ANDAMENTO', title: 'Come si è arrivati qui', body: consensusChart(m) })}${card({ kicker: 'CONFRONTO FINALE', title: 'I due partiti', body: comparisonTable(m) })}${card({ kicker: 'MOMENTI DECISIVI', title: 'Che cosa ha spostato la partita', body: momentsList(m) })}${card({ kicker: 'ACCORDI E NUMERI', title: 'La partita in breve', body: `${signed.length ? `<ul class="mp-lines">${signed.map(n => `<li><b>${esc(DEAL_STATUS[n.status])}</b> ${esc(S.rules.dealTypes.find(d => d.id === n.type)?.label ?? n.type)}: ${esc(g.parties[n.from].name)} e ${esc(g.parties[n.to].name)}</li>`).join('')}</ul>` : '<p class="mp-note">Nessun accordo è stato firmato.</p>'}${v2.facts([['Settimane giocate', `${Math.min(g.week, g.weeks)} di ${g.weeks}`], ['Trattative aperte', String(deals.length)], ['Accordi firmati', String(signed.length)], ['Seme della partita', m.seed ?? '']])}<p class="mp-note">Il risultato è registrato e non cambia più. Con il seme, ora pubblico, la partita si può ricostruire.</p>` })}</div>${quickBlock(m)}`;
 }
 

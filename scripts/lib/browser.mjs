@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url';
 
 export const CHROME = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(path => path && existsSync(path));
 export const chromeAvailable = Boolean(CHROME);
+// A picture that is already in docs/qa/screenshots is evidence of its day: no check writes over it (`--overwrite-shots` to redo them on purpose; the folder of the round in progress is free). `--no-shots` writes nothing at all.
+const ROUND = 'zip57';
+const mayNotWrite = file => process.argv.includes('--no-shots') || (!process.argv.includes('--overwrite-shots') && file.includes('/docs/qa/screenshots/') && !file.includes(`/${ROUND}/`) && existsSync(file));
 export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const waitFor = async (check, timeout = 25000) => { const start = Date.now(); for (;;) { try { const value = await check(); if (value) return value; } catch { /* not yet */ } if (Date.now() - start > timeout) throw new Error('Tempo scaduto'); await pause(150); } };
 
@@ -46,7 +49,7 @@ export async function withBrowser(callback, { root = fileURLToPath(new URL('../.
       await send('Page.navigate', { url: base + path }); await pause(300);
       await evaluate(`(async () => { const tag = document.querySelector('script[type=module][src*="main.js"]'); const stamp = tag?.src.split('v=')[1]; if (!stamp) return false; const { ensureEngines } = await import('/src/core/late-engines.js?v=' + stamp); await ensureEngines(); return true; })()`).catch(() => {});
     };
-    const screenshot = async file => { const shot = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(file, Buffer.from(shot.data, 'base64')); };
+    const screenshot = async file => { if (mayNotWrite(String(file))) return; const shot = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(file, Buffer.from(shot.data, 'base64')); };
     await send('Page.enable');
     await send('Runtime.enable');
     // POLITICANDO_TEXTS=file: every text shown by the overlays of the account, the shop and the saves during the run is written there (scripts/check-account-i18n.mjs reads them and asks for their English)

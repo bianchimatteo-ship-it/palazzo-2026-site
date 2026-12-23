@@ -1,6 +1,7 @@
 // MULTIPLAYER 2.0 — what every screen of the second version says in the same words: the terms of a match, how the winner is decided, the final screen with the reason of the result, the rankings (season and world)
 // and the competitive profile. The browser draws what the server says: progress, weeks, values and reasons all come from the Worker (worker-mp-tracks.js); nothing here computes a result.
 import { esc, euro, num, badge } from './sections-kit.js?v=20261223-8';
+import { finalScene } from './mp-scene.js?v=20261223-8';
 import { chestSvg } from './prize-art.js?v=20261223-8';
 import { seasonFunds } from '../data/chests.js?v=20261223-8';
 import { localeOf } from '../core/i18n.js?v=20261223-8';
@@ -115,7 +116,7 @@ export function raceResult(m, rules, sideOf, actions) {
   return `<section class="sx-card mp-final mp-race-result tone-${cancelled || draw ? 'neutral' : won ? 'good' : 'bad'}" aria-live="polite"><span class="section-kicker">${cancelled ? 'PARTITA ANNULLATA' : draw ? 'PAREGGIO' : won ? 'VITTORIA' : 'SCONFITTA'} · ${esc(gameOf(m.config, rules)?.label.toUpperCase() ?? '')}</span>
   <h2>${cancelled ? 'Nessun vincitore' : draw ? 'Due carriere alla pari' : `${esc(m.config.game === 'corsa' ? calledOf(won ? me : rival) : won ? me?.party : rival?.party)} vince la partita`}</h2>
   <ul class="mp-lines mp-reasons">${reasons.map(line => `<li>${esc(line)}</li>`).join('')}</ul>
-  <div class="mp-final-sides">${side('A', me, true)}<span class="mp-duel-vs" aria-hidden="true">VS</span>${side('B', rival, false)}</div>${actions}</section>
+  ${finalScene(m, won)}<div class="mp-final-sides">${side('A', me, true)}<span class="mp-duel-vs" aria-hidden="true">VS</span>${side('B', rival, false)}</div>${actions}</section>
   <div class="mp-cols"><section class="sx-card"><header class="sx-card-head"><div><span class="section-kicker">ANDAMENTO</span><h3>Come sono andati i due percorsi</h3></div></header>${evolution(r, color, rivalColor) || '<p class="mp-note">Troppe poche settimane giocate per disegnare l’andamento.</p>'}</section>
   <section class="sx-card"><header class="sx-card-head"><div><span class="section-kicker">LA PARTITA IN BREVE</span><h3>Numeri e regole</h3></div></header>${facts(stats)}<details class="mp-fold" data-mp-fold="race-how-end"><summary><strong>Come si decide la partita</strong></summary><div class="mp-fold-body">${criteriaBlock(m.config, rules)}</div></details>
   <p class="mp-note">Risultato registrato dal server: non è più modificabile.${m.seed ? ` Seme della partita (ora pubblico): ${esc(m.seed)}.` : ''}</p></section></div>${long ? longStory(long.A, me) : ''}`;

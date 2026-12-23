@@ -21,9 +21,16 @@ export const arrow = line('<path d="M5 12h14M13 6l6 6-6 6"/>');
 
 // ---------- who plays: the party and the politician of a seat, as every screen of the mode shows them ----------
 // `p` is a player as the server gives him (party, abbr, color, logo, ref, leader, avatar, gender) or the party of the game (name, abbr, color, logo, leader{}).
+// the logo of a party of one's own: the uploaded picture when it is here (the page asks for it once, `wantedLogos`), else the one drawn with shapes and symbols; of a real party, its own
+export const wantedLogos = new Set();
+export function logoOf(p) {
+  if (!p.logo) return realLogoOf(p.ref);
+  const id = p.logo.image; if (id && S.logos[id] === undefined) wantedLogos.add(id);
+  return (id && S.logos[id]) || partyLogoDataUrl({ ...p.logo, primary: p.color, text: p.abbr });
+}
 export function identityOf(p) {
   if (!p) return null;
-  const name = p.party ?? p.name ?? '', logo = p.logo ? partyLogoDataUrl({ ...p.logo, primary: p.color, text: p.abbr }) : realLogoOf(p.ref);
+  const name = p.party ?? p.name ?? '', logo = logoOf(p);
   return { ...partyIdentity({ party: { id: null, name, abbreviation: p.abbr, color: p.color }, logo }), name, abbreviation: p.abbr };
 }
 export const partyEmblem = (p, size = 'md') => { const x = identityOf(p); return x ? emblem({ label: x.name, abbreviation: x.abbreviation, color: x.accent, logo: x.logo }, size) : `<span class="emblem emblem-${size} emblem-ghost" aria-hidden="true">${glyph('user', 17)}</span>`; };

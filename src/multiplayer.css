@@ -388,9 +388,16 @@ politicando-multiplayer{display:block}
   .mpn-places,.mpn-gear,.mpn-who strong{display:none}.mpn-side{justify-self:end}.mpn-who{padding:0;border:0;background:none;width:46px;justify-content:center}.mpn{gap:0 8px}.mpn-brand{gap:8px}.mpn-brand b{font-size:16.5px}.mpn-brand img{width:36px;height:36px}.mpn-side{gap:6px}.mpn-side .mp-link{display:none}.mpn-exit{padding:0 11px;gap:6px;font-size:13.5px}
   .mps{top:0;padding:8px 14px 10px;gap:8px}.mps-board{gap:10px}.mps-side>span:last-child{display:none}.mps-side.is-rival{justify-self:end}.mps-side{justify-self:start}.mps-mid{padding:0;border:0}.mps-mid strong{font-size:16px}
   .mp-shell .mpn-bar{background:#0f151b;border-top:0}.mp-shell .mpn-bar::before{height:3px;opacity:1}.mpn-bar .mobile-tab.active{color:#fff}.mpn-bar .mobile-tab.active svg{color:#14181b;background:#f3ecd9;border-radius:999px;padding:3px 13px;width:47px;height:27px;box-sizing:border-box}.mpn-bar .mobile-tab.active::after{display:none}
-  .mp-shell .mobile-sheet-panel{background:#11171d;border-top:3px solid var(--mpc)}
+  /* «Altro» stands ON the bar and leaves it free: a second tap on it closes the menu, the other four places are still one tap away. The colours of the entries are the ones of the mode. */
+  .mp-shell .mobile-sheet{--hue:color-mix(in srgb,var(--mpc) 72%,#fff);bottom:calc(64px + env(safe-area-inset-bottom) + var(--appodeal-banner-height,0px))}.has-ad-banner .mp-shell .mobile-sheet{bottom:calc(64px + var(--appodeal-banner-height,0px))}
+  .mp-shell .mobile-sheet-panel{display:grid;gap:8px;max-height:calc(100% - 30px);padding:0 max(16px,var(--safe-right,0px)) 16px max(16px,var(--safe-left,0px));background:#11171d;border-top:3px solid var(--mpc);overscroll-behavior:contain}
+  .mp-shell .mobile-sheet-head{top:0;grid-column:1/-1;margin:0 calc(-1*max(16px,var(--safe-right,0px))) 0 calc(-1*max(16px,var(--safe-left,0px)));padding:8px max(10px,var(--safe-right,0px)) 6px max(18px,var(--safe-left,0px));background:#11171d}.mp-shell .mobile-sheet-head strong{font-size:18px}
+  .mp-shell .mobile-sheet-head .icon-button{width:44px;height:44px;font-size:26px;line-height:1;color:#fff}
+  .mp-shell .mobile-sheet .sheet-group.is-direct{margin:0;border:1px solid color-mix(in srgb,var(--hue) 34%,transparent);border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--hue) 13%,transparent),transparent 72%)}.mp-shell .mobile-sheet .sheet-group.is-direct:has(.active){border-color:var(--hue);background:color-mix(in srgb,var(--hue) 24%,transparent)}
+  .mp-shell .mobile-sheet .sheet-direct{display:flex;align-items:center;width:100%;min-height:54px;gap:12px;padding:7px 12px;border:0!important;background:none!important;color:#fff;font:750 15px/1.2 Manrope,sans-serif;text-align:left}.mp-shell .mobile-sheet .sheet-direct strong{font:inherit;min-width:0;overflow-wrap:anywhere}
+  .mp-shell .mobile-sheet .sheet-group-icon{background:var(--hue);color:#12161a;box-shadow:none}.mp-shell .mobile-sheet .sheet-direct:active{background:rgba(255,255,255,.08)!important;border-radius:13px}.mp-shell .mobile-sheet .sheet-direct .mp-count{margin-left:auto}.mp-shell .mobile-sheet-status{grid-column:1/-1;margin:4px 2px 0}
 }
- (max-width:380px){.mps-do,.mps-act{gap:7px}.mps .mps-act .advance-button{padding:0 9px;font-size:12.5px}.mps-days svg{display:none}.mpn-exit{padding:0 9px;font-size:13px}.mpn-who{display:none}.mps-act .advance-button{padding:0 13px}}
+@media (max-width:380px){.mps-do,.mps-act{gap:7px}.mps .mps-act .advance-button{padding:0 9px;font-size:12.5px}.mps-days svg{display:none}.mpn-exit{padding:0 9px;font-size:13px}.mps-act .advance-button{padding:0 13px}}
 :root[data-ui-motion=off] .mpn-place{transition:none}
 .mps-do{display:flex;align-items:center;gap:14px}
 .mps-act .advance-button{position:relative;overflow:hidden;border:0;border-radius:10px;color:#f8f5ec;background-color:#10372a;background-image:linear-gradient(135deg,#1a5a40,#10372a 52%,#0a2219);box-shadow:inset 0 0 0 1.5px rgba(196,166,106,.72);font-weight:750;font-size:13.5px}
@@ -453,3 +460,11 @@ politicando-multiplayer{display:block}
 .mp-standings :is(th,td):first-child{width:64px;font-variant-numeric:tabular-nums}.mp-standings :is(th,td):last-child{width:84px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.mp-standings small{color:var(--ink-2);font-size:12.5px}
 .mp-standings .you td{background:rgba(196,166,106,.12)}.mp-standings .is-out td{color:var(--ink-2)}.mp-standings-gap td{height:14px;padding:0;border:0}
 @media (max-width:560px){.mp-season-pick{max-width:none}.mp-stage strong{font-size:14px}.mp-stage .p1 strong{font-size:16px}.mp-stage-step small{font-size:11.5px}.mp-standings th,.mp-standings td{padding-inline:6px}.mp-standings :is(th,td):first-child{width:46px}.mp-standings :is(th,td):last-child{width:66px}}
+@media (orientation:landscape) and (max-height:500px) and (max-width:1000px){.mp-shell .mobile-sheet-panel{grid-template-columns:repeat(2,minmax(0,1fr));border-radius:0}.mp-shell .mobile-sheet .sheet-direct{min-height:48px}}
+@media (min-width:601px) and (max-width:860px){.mpn-places{gap:0;justify-content:space-between}.mpn-place{padding:0 8px;gap:6px;font-size:13.5px}.mpn-place .mp-count{position:absolute;top:0;right:0}}
+@media (min-width:601px) and (max-width:740px) and (min-height:501px){.mpn-place{flex-direction:column;justify-content:center;gap:2px;padding:4px 5px;font-size:12.5px}}
+.mp-party-words { margin: 0 0 12px; padding-left: 12px; border-left: 3px solid var(--gold, #c4a66a); font-style: italic; overflow-wrap: anywhere; }
+/* the decisive facts of a match, with the scenes of the career */
+.mp-moment { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 18px; align-items: center; padding: 14px 18px 14px 14px; } .mp-moment h3 { margin: 4px 0 6px; } .mp-moment p { margin: 0; }
+.mp-final .mp-moment-art { max-width: 460px; margin: 14px auto 6px; }
+@media (max-width: 620px) { .mp-moment { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; } }

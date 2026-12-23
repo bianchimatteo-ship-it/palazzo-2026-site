@@ -30,6 +30,7 @@ Lo strumento rifiuta di scrivere su un database il cui nome non finisce in `-tes
 - Lo schema era già identico ai 23 file: **0 istruzioni eseguite, 13 nomi registrati** (0011–0023). Seconda esecuzione: nessuna modifica.
 - `0024_season_one.sql` (inizio comune della Stagione 1) rinomina le righe di prova precedenti al 25/12/2026 ore 12:59; non cancella nulla.
 - `0025_season_history.sql` aggiunge due tabelle nuove per lo storico delle classifiche (`mp_season_archive`, `mp_season_standings`), un indice e quattro trigger che rifiutano di cancellare una riga o di cambiare un punteggio. Non tocca ciò che esiste.
+- `0026_party_logos.sql` aggiunge una tabella nuova (`mp_logos`) per i loghi caricati nel Multiplayer: al massimo 24 KB l’uno e dodici per account, cancellati con l’account.
 
 ## Tornare indietro
 

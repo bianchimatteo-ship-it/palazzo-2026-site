@@ -11,7 +11,9 @@ import {
 } from './duel-rules.js';
 
 // the logo of a party of one's own, built with the shapes, symbols and second colours of the career (src/ui/party-logo.js, the same module): only a look, no effect on any number
-const cleanLogo = raw => raw && LOGO_SHAPES[raw.shape] && LOGO_SYMBOLS[raw.symbol] ? { shape: raw.shape, symbol: raw.symbol, secondary: LOGO_SECONDARY_PALETTE.includes(raw.secondary) ? raw.secondary : LOGO_SECONDARY_PALETTE[0] } : null;
+// the lengths of the career (ui/career-wizard.js): the form of the Multiplayer and this check read the same numbers
+export const PARTY_LIMITS = Object.freeze({ name: 60, abbreviation: 8, description: 240, firstName: 40, lastName: 50 });
+const cleanLogo = raw => raw && LOGO_SHAPES[raw.shape] && LOGO_SYMBOLS[raw.symbol] ? { shape: raw.shape, symbol: raw.symbol, secondary: LOGO_SECONDARY_PALETTE.includes(raw.secondary) ? raw.secondary : LOGO_SECONDARY_PALETTE[0], ...(typeof raw.image === 'string' && /^[a-f0-9]{32}$/.test(raw.image) ? { image: raw.image } : {}) } : null;   // `image`: the name of an uploaded picture (worker-mp-logos.js), always beside the drawn logo
 // the parties and movements of the archive that can be chosen (P3-MP-4), by id
 const PARTY_CATALOG = new Map(DUEL_PARTY_CATALOG.map(item => [item.id, item]));
 export const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -135,9 +137,9 @@ export function normalizePlayer(raw = {}, fallbackName = 'Giocatore', { second =
   const catalog = catalogId ? PARTY_CATALOG.get(catalogId) ?? null : null;
   if (catalogId && !catalog) errors.push('Il partito scelto non è nel registro dei partiti del gioco: cercalo di nuovo nel catalogo o crea un partito tuo.');
   const existing = DUEL_BASELINE.parties.find(item => item.id === (catalog?.baselineId ?? raw.party?.baselineId)) ?? null;
-  const name = catalog && !existing ? catalog.name : existing ? existing.name : cleanText(raw.party?.name, 40);
+  const name = catalog && !existing ? catalog.name : existing ? existing.name : cleanText(raw.party?.name, PARTY_LIMITS.name);
   if (name.length < 3) errors.push('Il nome del partito deve avere almeno 3 caratteri.');
-  const abbr = catalog && !existing ? catalog.abbr : existing ? existing.abbr : cleanText(raw.party?.abbr, 6).toUpperCase().replace(/[^A-Z0-9+]/g, '') || name.slice(0, 3).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const abbr = catalog && !existing ? catalog.abbr : existing ? existing.abbr : cleanText(raw.party?.abbr, PARTY_LIMITS.abbreviation).toUpperCase().replace(/[^A-Z0-9+]/g, '') || name.slice(0, 3).toUpperCase().replace(/[^A-Z0-9]/g, '');
   const color = catalog && !existing ? catalog.color : existing ? existing.color : /^#[0-9a-fA-F]{6}$/.test(raw.party?.color ?? '') ? raw.party.color : '#2e6b3a';
   const profile = PROFILES[raw.profile] ? raw.profile : 'organizzatore';
   const maxPriorities = second ? 4 : 3;
@@ -147,10 +149,10 @@ export function normalizePlayer(raw = {}, fallbackName = 'Giocatore', { second =
   if (clash) errors.push(`${clash.field === 'nome' ? 'Il nome' : 'La sigla'} «${clash.field === 'nome' ? name : abbr}» è già di un partito del quadro politico (${clash.party}): scegline uno diverso, così nessuno li confonde.`);
   const staff = [...new Set((Array.isArray(raw.staff) ? raw.staff : []).filter(item => STAFF[item]))].slice(0, STAFF_FREE);
   const lean = existing ? existing.lean : catalog ? catalog.lean : Math.max(-1, Math.min(1, Number(raw.lean) || 0));
-  const leader = { firstName: cleanText(raw.leader?.firstName, 24, fallbackName), lastName: cleanText(raw.leader?.lastName, 24), gender: ['uomo', 'donna'].includes(raw.leader?.gender) ? raw.leader.gender : 'donna', avatar: null };
+  const leader = { firstName: cleanText(raw.leader?.firstName, PARTY_LIMITS.firstName, fallbackName), lastName: cleanText(raw.leader?.lastName, PARTY_LIMITS.lastName), gender: ['uomo', 'donna'].includes(raw.leader?.gender) ? raw.leader.gender : 'donna', avatar: null };
   if (!leader.firstName) errors.push('Serve il nome del leader.');
   try { const text = JSON.stringify(raw.leader?.avatar ?? null); if (text.length <= 4000) leader.avatar = JSON.parse(text); } catch { /* no avatar */ }
-  return { ok: errors.length === 0, errors, player: { party: { name, abbr, color, ...(!existing && !catalog && cleanLogo(raw.party?.logo) ? { logo: cleanLogo(raw.party.logo) } : {}), ...(existing ? { baselineId: existing.id } : {}), ...(catalog ? { catalogId: catalog.id, source: DUEL_PARTY_SOURCE, snapshot: { name: catalog.name, abbr: catalog.abbr, color: catalog.color, kind: catalog.kind, position: catalog.position } } : {}) , ...(second && cleanText(raw.party?.description, 160) ? { description: cleanText(raw.party.description, 160) } : {}), ...(second && !existing && !catalog && ORIENTATIONS.includes(raw.party?.orientation) ? { orientation: raw.party.orientation } : {}) }, leader, profile, priorities, staff, lean, ...(second ? { positions: cleanPositions(raw.positions) } : {}) } };
+  return { ok: errors.length === 0, errors, player: { party: { name, abbr, color, ...(!existing && !catalog && cleanLogo(raw.party?.logo) ? { logo: cleanLogo(raw.party.logo) } : {}), ...(existing ? { baselineId: existing.id } : {}), ...(catalog ? { catalogId: catalog.id, source: DUEL_PARTY_SOURCE, snapshot: { name: catalog.name, abbr: catalog.abbr, color: catalog.color, kind: catalog.kind, position: catalog.position } } : {}) , ...(second && cleanText(raw.party?.description, PARTY_LIMITS.description) ? { description: cleanText(raw.party.description, PARTY_LIMITS.description) } : {}), ...(second && !existing && !catalog && ORIENTATIONS.includes(raw.party?.orientation) ? { orientation: raw.party.orientation } : {}) }, leader, profile, priorities, staff, lean, ...(second ? { positions: cleanPositions(raw.positions) } : {}) } };
 }
 
 function allocateSeats(total, weights) {

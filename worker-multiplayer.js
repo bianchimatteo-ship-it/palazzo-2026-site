@@ -8,8 +8,9 @@
 //   · privacy: the plan of a player is kept in mp_turns and never returned to the other one; the true shares, the other party's resources and the seed (while the match is running) never leave the server.
 //   · rebuild: mp_events (the log) and mp_snapshots (the full state after every week) allow the whole match to be reconstructed and checked: scripts/check-multiplayer-server.mjs replays one.
 import { ARCHIVE_GUARDS } from './worker-mp-archive.js';
+import { logoRoutes, ownLogo, veilLogos } from './worker-mp-logos.js';
 import {
-  CATALOG, SEATS, applyNow, createDuel, doneOf, missedNext, partiesClash, forfeit, newMatchConfig, normalizePlayer, objectiveStatus, optionsFor, other, prudentDecisions, proposeDeal, resolveWeek, respondDeal, revokeDeal, validateDecisions, viewFor, stableHash
+  CATALOG, PARTY_LIMITS, SEATS, applyNow, createDuel, doneOf, missedNext, partiesClash, forfeit, newMatchConfig, normalizePlayer, objectiveStatus, optionsFor, other, prudentDecisions, proposeDeal, resolveWeek, respondDeal, revokeDeal, validateDecisions, viewFor, stableHash
 } from './duel/duel-engine.js';
 import { CHAT_SCHEMA, chatRoutes, mayChat } from './worker-mp-chat.js';
 import { ensurePushSchema, pushNotify } from './worker-push.js';
@@ -103,9 +104,9 @@ const worldOf = match => parse(match.state);
 // the open turns of a match of tracks: every track is at its own week, so the turns of the current week of each seat are read
 const trackTurns = async (db, id) => (await db.prepare("SELECT t.* FROM mp_turns t JOIN mp_tracks k ON k.match_id = t.match_id AND k.seat = t.seat AND k.week = t.week WHERE t.match_id = ?").bind(id).all()).results ?? [];
 // the identity of the party is public to both players (name, mark, colour, leader); nothing else of the setup is
-const publicIdentity = player => { const setup = parse(player.setup); const party = setup?.party ?? null; return { party: typeof party?.name === 'string' ? party.name.slice(0, 40) : null, abbr: typeof party?.abbr === 'string' ? party.abbr.slice(0, 6) : null, color: typeof party?.color === 'string' && /^#[0-9a-f]{6}$/i.test(party.color) ? party.color : null, leader: [setup?.leader?.firstName, setup?.leader?.lastName].filter(item => typeof item === 'string').join(' ').slice(0, 50) || null }; };
+const publicIdentity = player => { const setup = parse(player.setup); const party = setup?.party ?? null; return { party: typeof party?.name === 'string' ? party.name.slice(0, PARTY_LIMITS.name) : null, abbr: typeof party?.abbr === 'string' ? party.abbr.slice(0, PARTY_LIMITS.abbreviation) : null, color: typeof party?.color === 'string' && /^#[0-9a-f]{6}$/i.test(party.color) ? party.color : null, leader: [setup?.leader?.firstName, setup?.leader?.lastName].filter(item => typeof item === 'string').join(' ').slice(0, 50) || null }; };
 // `portrait`: the avatar of the leader and the drawn logo of the party, for the screens of ONE match (lobby, match, result, rules before joining); the lists stay light and never carry them
-const portraitOf = player => { const setup = parse(player.setup); return { avatar: setup?.leader?.avatar ?? null, gender: setup?.leader?.gender ?? null, logo: setup?.party?.logo ?? null, ref: setup?.party?.baselineId ? { baselineId: setup.party.baselineId } : setup?.party?.catalogId ? { catalogId: setup.party.catalogId } : null, priorities: setup?.priorities ?? [], profile: setup?.profile ?? null }; };
+const portraitOf = player => { const setup = parse(player.setup); return { avatar: setup?.leader?.avatar ?? null, gender: setup?.leader?.gender ?? null, logo: setup?.party?.logo ?? null, ref: setup?.party?.baselineId ? { baselineId: setup.party.baselineId } : setup?.party?.catalogId ? { catalogId: setup.party.catalogId } : null, priorities: setup?.priorities ?? [], profile: setup?.profile ?? null, ...(setup?.party?.description ? { description: setup.party.description } : {}) }; };
 // Corsa a Palazzo Chigi: both seats play the party of the first one (the match itself is built that way), so whatever the guest sent, the screens show the party really played; his leader stays his own
 const sharedParty = (config, players) => { const host = players.find(item => item.seat === 'A'); return config?.game === 'corsa' && host ? players.map(item => item.seat === 'A' || !item.setup ? item : { ...item, setup: JSON.stringify({ ...parse(host.setup), leader: parse(item.setup)?.leader }) }) : players; };
 const publicPlayer = (player, portrait = false) => ({ seat: player.seat, kind: player.kind, name: player.name, ...publicIdentity(player), ...(portrait === true ? portraitOf(player) : {}), startConfirmed: Boolean(player.start_confirmed), joined: Boolean(player.user_id || player.kind === 'ai'), lastSeen: player.last_seen_at });
@@ -297,7 +298,10 @@ export async function handleMultiplayer(request, env, url, { json, accountOf, en
     }
     await limit(db, account.id, request.method === 'GET' ? 'read' : 'write', request.method === 'GET' ? 240 : 90, 60, clock);
     await sweepMultiplayer(db, nowIso(env, clock), { pairing: searchPairing }).then(done => done?.skipped ? null : sweepRunning(H, env, db, nowIso(env, clock), clock)).catch(() => null);   // at most every 5 minutes: expiry of lobbies and invitations does not wait for a screen
-    const answer = await route(request, env, db, account, url, path, body, clock, levels);
+    const moment = nowIso(env, clock);
+    if (body.player) await ownLogo(db, account, body.player, moment);
+    const answer = (path.startsWith('/api/mp/logos') ? await logoRoutes({ path, method: request.method, body, account, db, at: moment, ok: (data, code = 200) => ({ status: code, body: data }), fail, limit: (bucket, max, seconds) => limit(db, account.id, bucket, max, seconds, clock) }) : null) ?? await route(request, env, db, account, url, path, body, clock, levels);
+    if (answer.body?.match) veilLogos(answer.body.match);
     const status = answer.status ?? 200;
     const text = JSON.stringify(answer.body);
     if (routeKey) await db.prepare('UPDATE mp_requests SET status = ?, body = ? WHERE user_id = ? AND key = ?').bind(status, text, account.id, routeKey).run();

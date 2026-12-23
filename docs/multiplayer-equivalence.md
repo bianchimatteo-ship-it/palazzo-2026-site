@@ -3,181 +3,210 @@
 
 Attività della settimana: 100 nella carriera, 56 nel Multiplayer. La differenza non è un errore di esportazione: il Multiplayer mette il giocatore alla guida di un partito: il lavoro del gruppo in Parlamento e quello del Governo si aprono con i seggi e con la fiducia, mentre restano fuori le attività che la carriera riserva a un incarico personale (Comune, Provincia, Regione, Europa, Quirinale), ai regimi alternativi, o che toccano effetti che il duello non modella.
 
+## Dove siamo, in cinque classi
+
+| Classe | Creazione e contorno | Sistemi | Aree | Pagine | Attività |
+|---|---|---|---|---|---|
+| Presente e completa | 6 | 3 | 4 | 8 | 32 |
+| Presente ma differente per scelta progettuale | 6 | 2 | 5 | 12 | 24 |
+| Presente ma incompleta | 0 | 8 | 1 | 0 | 0 |
+| Mancante | 0 | 0 | 0 | 0 | 0 |
+| Non applicabile al Multiplayer | 0 | 1 | 0 | 11 | 44 |
+
+«Presente ma incompleta» indica ciò che si può ancora ampliare senza cambiare le regole; «Mancante» ciò che servirebbe e non c’è.
+
+## Creazione della partita e contorno
+
+| Funzione | Classe | Stato | Come |
+|---|---|---|---|
+| Creazione del partito | Presente e completa | Condivisa | Stesso modulo della carriera (`ui/career-wizard.js`): nome fino a 60 caratteri, sigla 8, descrizione 240, orientamento, colore, quattro priorità e quattro posizioni. Il server ricontrolla tutto con gli stessi limiti (`PARTY_LIMITS`). |
+| Sigla e nome già usati | Presente ma differente per scelta progettuale | Adattata | Il server rifiuta nome o sigla di un partito già in campo e accetta nella sigla solo lettere, numeri e «+»: due partiti confondibili falserebbero sondaggi e scheda. |
+| Logo con forme e simboli | Presente e completa | Condivisa | Stesso costruttore e stessi colori (`ui/party-logo.js`). |
+| Logo da un file | Presente ma differente per scelta progettuale | Adattata | Stesso editor (ritaglio, zoom, trasparenza, colore dominante). Il server accetta solo PNG, JPEG o WebP fino a 24 KB; l’immagine la vede chi gioca in una partita privata, con gli sconosciuti compare il logo disegnato. |
+| Avatar del leader e avatar da foto | Presente e completa | Condivisa | Stesso editor, stessi tratti; la foto resta sul dispositivo e viaggia solo l’avatar illustrato. |
+| Partiti reali | Presente e completa | Condivisa | Stesso archivio, stessi filtri, stessi loghi; nessun vantaggio di partenza. |
+| Personalizzazioni | Presente e completa | Condivisa | Cornici, sfondi, titoli ed effetto di vittoria indossati nel profilo compaiono anche in partita; solo aspetto. |
+| Schede, pulsanti, barra e menu «Altro» | Presente e completa | Condivisa | Stessi componenti (`ui/sections-kit.js`, `ui/visuals.js`) e stessa barra in basso sul telefono, con «indietro» coerente. |
+| Scene | Presente ma differente per scelta progettuale | Adattata | Voto, legge in Aula, fiducia e fine della partita hanno i disegni della carriera con i numeri del server, una volta sola per fatto (`ui/mp-scene.js`). Talk show, comizi e vita privata restano alla carriera: in partita ogni attività vale subito, senza una scelta nascosta all’avversario. |
+| Chat e reazioni | Presente ma differente per scelta progettuale | Adattata | Solo nel Multiplayer: chat fra amici, quattro reazioni per tutti e altre quattro nel Pass (solo aspetto), blocco e segnalazione. |
+| Risultati | Presente ma differente per scelta progettuale | Adattata | Esito, confronto, andamento e momenti decisivi della partita, uguali per i due giocatori; niente bilancio di carriera. |
+| Salvataggi e recupero | Presente ma differente per scelta progettuale | Adattata | La partita vive sul server e si riapre da ogni dispositivo; non si caricano salvataggi, che permetterebbero di rigiocare una settimana. |
+
 ## Sistemi
 
-| Sistema | Stato | Come |
-|---|---|---|
-| Attività settimanali | Parziale | 56 di 100: quelle di un capo partito, del suo gruppo quando ha ottenuto seggi e del Governo quando lo guida, con costi, effetti, rischi e limiti identici (generate dal catalogo della carriera; `check-duel-career-coherence`). |
-| Ruoli e incarichi | Parziale | Nel Multiplayer si guida un partito: i seggi ottenuti aprono il lavoro del gruppo, la fiducia apre quello del Governo. Gli incarichi personali in Comuni, Province, Regioni ed Europa restano fuori, con le loro attività. |
-| Requisiti | Equivalente | Le soglie di statistica della carriera viaggiano con l’attività (`minStats`) e il generatore si ferma se la carriera le cambia. |
-| Istituzioni | Parziale | Un’assemblea unica con seggi ripartiti (D’Hondt, soglia, premio) per scenario comparabile; non Camera e Senato separati. |
-| Candidature | Equivalente (semplificata) | Liste e candidati per territorio, con costo e qualità; vale quanto nella carriera per l’effetto sul voto. |
-| Campagne | Parziale | Concentrazione su un territorio e contrasto a un avversario; non le campagne elettorali complete della carriera. |
-| Elezioni | Parziale | Nelle partite a durata fissa una elezione finale con risultato dai sondaggi e dai territori; nella durata illimitata politiche, regionali e comunali tornano secondo il calendario della partita. |
-| Parlamento | Parziale | Seggi, avvicinamento ai gruppi presenti, maggioranze e lavoro del gruppo (Aula, commissioni, interrogazioni, vertici) per chi ha seggi; non il voto delle singole leggi. |
-| Governo | Equivalente (Corsa) | Consultazioni, incarico, programma, ministri e fiducia; vittoria solo con Governo e fiducia. Nella durata illimitata il Governo lavora ogni settimana, affronta verifiche di maggioranza e può cadere. |
-| Leggi | Parziale | Una riforma a tua scelta con costo e passaggio parlamentare; non l’intero ciclo legislativo. |
-| Diplomazia | Non portato | Nessuna politica estera nel Multiplayer. |
-| Finanze | Equivalente | Fondi personali e tesoreria del partito, costi e rate come nella carriera. |
-| Territorio | Parziale | Territori con sondaggi propri e Comune di partenza; non la vita locale completa. |
-| Progressione | Parziale | Statistiche, capitale politico e collaboratori; non livelli di carriera né ricompense. |
+| Sistema | Classe | Stato | Come |
+|---|---|---|---|
+| Attività settimanali | Presente ma incompleta | Parziale | 56 di 100: quelle di un capo partito, del suo gruppo quando ha ottenuto seggi e del Governo quando lo guida, con costi, effetti, rischi e limiti identici (generate dal catalogo della carriera; `check-duel-career-coherence`). |
+| Ruoli e incarichi | Presente ma incompleta | Parziale | Nel Multiplayer si guida un partito: i seggi ottenuti aprono il lavoro del gruppo, la fiducia apre quello del Governo. Gli incarichi personali in Comuni, Province, Regioni ed Europa restano fuori, con le loro attività. |
+| Requisiti | Presente e completa | Equivalente | Le soglie di statistica della carriera viaggiano con l’attività (`minStats`) e il generatore si ferma se la carriera le cambia. |
+| Istituzioni | Presente ma differente per scelta progettuale | Adattata | Un’assemblea unica con seggi ripartiti (D’Hondt, soglia, premio) per scenario comparabile; non Camera e Senato separati, perché due maggioranze diverse allungherebbero la partita senza aggiungere scelte. |
+| Candidature | Presente ma differente per scelta progettuale | Adattata | Liste e candidati per territorio, con costo e qualità; vale quanto nella carriera per l’effetto sul voto. |
+| Campagne | Presente ma incompleta | Parziale | Concentrazione su un territorio e contrasto a un avversario; non le campagne elettorali complete della carriera. |
+| Elezioni | Presente ma incompleta | Parziale | Nelle partite a durata fissa una elezione finale con risultato dai sondaggi e dai territori; nella durata illimitata politiche, regionali e comunali tornano secondo il calendario della partita. |
+| Parlamento | Presente ma incompleta | Parziale | Seggi, avvicinamento ai gruppi presenti, maggioranze, voto delle proposte di legge una alla volta e lavoro del gruppo (Aula, commissioni, interrogazioni, vertici) per chi ha seggi; mancano emendamenti e lettura nelle commissioni. |
+| Governo | Presente e completa | Equivalente (Corsa) | Consultazioni, incarico, programma, ministri e fiducia; vittoria solo con Governo e fiducia. Nella durata illimitata il Governo lavora ogni settimana, affronta verifiche di maggioranza e può cadere. |
+| Leggi | Presente ma incompleta | Parziale | Proposte di legge per settore, con voti stimati, esito dell’Aula e promessa mantenuta o respinta; mancano navetta, emendamenti e attuazione, che durano più di una partita. |
+| Diplomazia | Non applicabile al Multiplayer | Non pertinente | Nessuna politica estera: gli accordi si fanno con l’altro giocatore e con i gruppi. |
+| Finanze | Presente e completa | Equivalente | Fondi personali e tesoreria del partito, costi e rate come nella carriera. |
+| Territorio | Presente ma incompleta | Parziale | Territori con sondaggi, candidati e campagna propri; mancano i Comuni con i loro servizi. |
+| Progressione | Presente ma incompleta | Parziale | Statistiche, capitale politico e collaboratori; non livelli di carriera. I premi della classifica arrivano a fine stagione e non cambiano nessuna partita. |
 
 ## Le funzioni richieste, area per area
 
-| Area | Stato | Dove si trova nella partita |
-|---|---|---|
-| Correnti e rapporti interni | Adattata | Lavora con una corrente; Media tra le correnti; Richiama il partito all’unità; Riunione di partito; Riunione del direttivo; Incontro con la leadership. Tre aree interne con un valore proprio; nella durata illimitata un congresso ogni 26 settimane. |
-| Riunioni, incontri e negoziati | Condivisa e adattata | Incontro riservato; Incontra un parlamentare; Mediazione politica; Negoziazione con gli alleati; Diplomazia con un gruppo; Incontro con i vertici parlamentari; Tavolo con le parti sociali; contatti con gli altri partiti e accordi con l’avversario. |
-| Candidati e liste | Adattata | Colloqui con i possibili candidati; Costruisci la squadra elettorale; Prepara la candidatura; un candidato per territorio, con costo e forza. |
-| Comitati e responsabili | Adattata | Assegnazione delle responsabilità; Scuola di formazione per militanti; Apri o rilancia una sezione; incarichi nel partito con nomina, costo, competenza e scadenza al congresso. I comitati di quartiere della carriera sono esclusi: dipendono da un Comune. |
-| Campagna, manifestazioni e comunicazione | Condivisa | Pianificazione della campagna; Comizio in piazza; Tour in un’altra regione; Campagna social; Campagna di comunicazione del partito; Giornata di volontariato; Giro di ascolto; concentrazione su un territorio e su un tema. |
-| Strategie, dichiarazioni, repliche e conferenze stampa | Condivisa e adattata | Conferenza stampa; Intervista a un quotidiano; Ospite in un talk show; Diretta con le domande dei cittadini; Replica a una polemica; Conferenza stampa del governo; risposta all’evento della settimana e campagna di contrasto. |
-| Programma e proposte | Adattata | Priorità scelte all’inizio e rinnovate una volta per legislatura nella durata illimitata (1 giorno, 2 di capitale); riforma quando è l’obiettivo; Verifica del programma di governo; Interrogazione sul tuo territorio; Chiedi un’audizione in commissione. L’iter completo delle leggi della carriera è escluso: chiede l’Aula simulata voto per voto. |
-| Alleanze e trattative | Adattata | Desistenza, alleanza, sostegno e accordo di Governo fra i due partiti, con scadenza e costo di rottura; vicinanza ai gruppi presenti. |
-| Priorità, responsabilità e reputazione | Condivisa | Reputazione, influenza, esperienza e capitale politico con gli stessi effetti; Studio dei dossier; Corso di politiche pubbliche; Studio del bilancio con gli uffici; Organizzazione degli impegni. |
-| Iniziative sul territorio | Parziale | Progetto per il territorio; Rete con associazioni e comitati; Visita a un’azienda in difficoltà; Consultazione territoriale. Le opere e i servizi di un ente sono esclusi: nella carriera li decide chi lo amministra. |
+| Area | Classe | Stato | Dove si trova nella partita |
+|---|---|---|---|
+| Correnti e rapporti interni | Presente ma differente per scelta progettuale | Adattata | Lavora con una corrente; Media tra le correnti; Richiama il partito all’unità; Riunione di partito; Riunione del direttivo; Incontro con la leadership. Tre aree interne con un valore proprio; nella durata illimitata un congresso ogni 26 settimane. |
+| Riunioni, incontri e negoziati | Presente e completa | Condivisa e adattata | Incontro riservato; Incontra un parlamentare; Mediazione politica; Negoziazione con gli alleati; Diplomazia con un gruppo; Incontro con i vertici parlamentari; Tavolo con le parti sociali; contatti con gli altri partiti e accordi con l’avversario. |
+| Candidati e liste | Presente ma differente per scelta progettuale | Adattata | Colloqui con i possibili candidati; Costruisci la squadra elettorale; Prepara la candidatura; un candidato per territorio, con costo e forza. |
+| Comitati e responsabili | Presente ma differente per scelta progettuale | Adattata | Assegnazione delle responsabilità; Scuola di formazione per militanti; Apri o rilancia una sezione; incarichi nel partito con nomina, costo, competenza e scadenza al congresso. I comitati di quartiere della carriera sono esclusi: dipendono da un Comune. |
+| Campagna, manifestazioni e comunicazione | Presente e completa | Condivisa | Pianificazione della campagna; Comizio in piazza; Tour in un’altra regione; Campagna social; Campagna di comunicazione del partito; Giornata di volontariato; Giro di ascolto; concentrazione su un territorio e su un tema. |
+| Strategie, dichiarazioni, repliche e conferenze stampa | Presente e completa | Condivisa e adattata | Conferenza stampa; Intervista a un quotidiano; Ospite in un talk show; Diretta con le domande dei cittadini; Replica a una polemica; Conferenza stampa del governo; risposta all’evento della settimana e campagna di contrasto. |
+| Programma e proposte | Presente ma differente per scelta progettuale | Adattata | Priorità scelte all’inizio e rinnovate una volta per legislatura nella durata illimitata (1 giorno, 2 di capitale); riforma quando è l’obiettivo; Verifica del programma di governo; Interrogazione sul tuo territorio; Chiedi un’audizione in commissione. L’iter completo delle leggi della carriera è escluso: chiede l’Aula simulata voto per voto. |
+| Alleanze e trattative | Presente ma differente per scelta progettuale | Adattata | Desistenza, alleanza, sostegno e accordo di Governo fra i due partiti, con scadenza e costo di rottura; vicinanza ai gruppi presenti. |
+| Priorità, responsabilità e reputazione | Presente e completa | Condivisa | Reputazione, influenza, esperienza e capitale politico con gli stessi effetti; Studio dei dossier; Corso di politiche pubbliche; Studio del bilancio con gli uffici; Organizzazione degli impegni. |
+| Iniziative sul territorio | Presente ma incompleta | Parziale | Progetto per il territorio; Rete con associazioni e comitati; Visita a un’azienda in difficoltà; Consultazione territoriale. Le opere e i servizi di un ente sono esclusi: nella carriera li decide chi lo amministra. |
 
 ## Pagina per pagina
 
 Condivisa: stesse regole. Adattata: stessa funzione, forma diversa. Non pertinente: resta alla carriera, con il motivo.
 
-| Pagina della carriera | Stato | Pagina della partita | Motivo |
-|---|---|---|---|
-| Panoramica | Condivisa | Turno | Settimana, risorse, decisioni aperte e avversario: ciò che si può fare adesso, senza la scena della Home. |
-| Percorso | Non pertinente | — | In partita si guida un partito dall’inizio alla fine: non c’è un percorso di incarichi personali. |
-| Agenda | Adattata | Turno | La settimana e i giorni disponibili sono nel turno; le date fisse della partita (voto, congresso, scadenza) stanno in Elezioni. |
-| Eventi | Condivisa | Turno | Gli eventi arrivano nel turno come decisioni con scadenza ed effetti veri. |
-| Vita personale | Non pertinente | — | Affetti, casa e benessere appartengono a una carriera; in partita darebbero solo lavoro senza peso sul risultato. |
-| Ricompense | Non pertinente | — | Regola di equità: premi, casse, Pass e pubblicità non entrano mai in una partita competitiva. |
-| Multiplayer | Condivisa | Area Multiplayer | È l’area stessa: Gioca, Amici, Partite, Classifica, Profilo. |
-| Il tuo partito | Condivisa | Partito | Coesione, correnti, collaboratori, quote e decisioni interne. |
-| Persone e liste | Adattata | Elezioni · Partito | Liste e candidati per territorio nella pagina Elezioni, incarichi interni nella pagina Partito. |
-| Finanze | Condivisa | Partito | Tesoreria e fondi, costi e rate come nella carriera; niente acquisti con denaro vero. |
-| Tutti i partiti | Adattata | Trattative | Gli altri partiti sono interlocutori: vicinanza, accordi e rotture, non schede enciclopediche. |
-| Centrale elettorale | Condivisa | Elezioni | Calendario, candidature, campagna, risultato. |
-| Risultati per territorio | Adattata | Elezioni | Risultato per territorio della partita, non l’archivio storico. |
-| Osservatorio | Condivisa | Sondaggi | Andamento settimanale dei partiti e dei territori della partita. |
-| Camere | Adattata | Parlamento | Un’assemblea con emiciclo, gruppi e maggioranze; non due Camere. |
-| Governo | Condivisa | Governo | Consultazioni, programma, ministri, fiducia e verifiche, quando la modalità li prevede. |
-| Quirinale | Non pertinente | — | Il Colle nella partita è arbitro: dà l’incarico secondo i numeri e non può essere conquistato da un giocatore. |
-| Leggi | Adattata | Parlamento | Una riforma scelta dal giocatore, con costo, voti necessari ed esito. |
-| Attuazione | Non pertinente | — | I tempi dell’attuazione superano la durata di una partita; gli effetti della riforma arrivano con il voto. |
-| Iniziative | Adattata | Programma | Punti di programma con priorità e consenso, al posto delle iniziative popolari. |
-| Referendum | Non pertinente | — | Raccolta firme e calendario referendario durano più di una partita e non hanno un avversario diretto. |
-| Società e istituzioni | Adattata | Programma · Sondaggi | Le priorità del Paese orientano il programma e il consenso; non ci sono pagine separate per ogni gruppo. |
-| Territori e amministrazioni | Adattata | Elezioni · Sondaggi | Territori con sondaggi, liste e campagna; niente amministrazioni locali. |
-| Cittadini e territori | Adattata | Sondaggi | I territori contano per il voto; servizi e opere restano alla carriera. |
-| Ordinamento | Non pertinente | — | Il Multiplayer si gioca nella Repubblica: i regimi alternativi hanno poteri diversi per ruolo e non sarebbero equi. |
-| Rivoluzione e transizione | Non pertinente | — | Come l’ordinamento: cambierebbe le regole a partita in corso. |
-| Diplomazia | Non pertinente | — | La politica estera richiede un governo stabile per anni; in partita non sposterebbe il confronto. |
-| Notizie | Adattata | Cronaca | I fatti pubblici della partita e il diario privato del giocatore. |
-| Archivio | Adattata | Cronaca | Lo storico della partita settimana per settimana; le partite finite stanno in Partite. |
-| Politici | Non pertinente | — | Le schede dei personaggi servono alla carriera; in partita contano candidati e collaboratori. |
-| Test Lab | Non pertinente | — | Strumento di prova, mai disponibile in partita. |
+| Pagina della carriera | Classe | Stato | Pagina della partita | Motivo |
+|---|---|---|---|---|
+| Panoramica | Presente e completa | Condivisa | Turno | Settimana, risorse, decisioni aperte e avversario: ciò che si può fare adesso, senza la scena della Home. |
+| Percorso | Non applicabile al Multiplayer | Non pertinente | — | In partita si guida un partito dall’inizio alla fine: non c’è un percorso di incarichi personali. |
+| Agenda | Presente ma differente per scelta progettuale | Adattata | Turno | La settimana e i giorni disponibili sono nel turno; le date fisse della partita (voto, congresso, scadenza) stanno in Elezioni. |
+| Eventi | Presente e completa | Condivisa | Turno | Gli eventi arrivano nel turno come decisioni con scadenza ed effetti veri. |
+| Vita personale | Non applicabile al Multiplayer | Non pertinente | — | Affetti, casa e benessere appartengono a una carriera; in partita darebbero solo lavoro senza peso sul risultato. |
+| Ricompense | Non applicabile al Multiplayer | Non pertinente | — | Regola di equità: premi, casse, Pass e pubblicità non entrano mai in una partita competitiva. |
+| Multiplayer | Presente e completa | Condivisa | Area Multiplayer | È l’area stessa: Gioca, Amici, Partite, Classifica, Profilo. |
+| Il tuo partito | Presente e completa | Condivisa | Partito | Coesione, correnti, collaboratori, quote e decisioni interne. |
+| Persone e liste | Presente ma differente per scelta progettuale | Adattata | Elezioni · Partito | Liste e candidati per territorio nella pagina Elezioni, incarichi interni nella pagina Partito. |
+| Finanze | Presente e completa | Condivisa | Partito | Tesoreria e fondi, costi e rate come nella carriera; niente acquisti con denaro vero. |
+| Tutti i partiti | Presente ma differente per scelta progettuale | Adattata | Trattative | Gli altri partiti sono interlocutori: vicinanza, accordi e rotture, non schede enciclopediche. |
+| Centrale elettorale | Presente e completa | Condivisa | Elezioni | Calendario, candidature, campagna, risultato. |
+| Risultati per territorio | Presente ma differente per scelta progettuale | Adattata | Elezioni | Risultato per territorio della partita, non l’archivio storico. |
+| Osservatorio | Presente e completa | Condivisa | Sondaggi | Andamento settimanale dei partiti e dei territori della partita. |
+| Camere | Presente ma differente per scelta progettuale | Adattata | Parlamento | Un’assemblea con emiciclo, gruppi e maggioranze; non due Camere. |
+| Governo | Presente e completa | Condivisa | Governo | Consultazioni, programma, ministri, fiducia e verifiche, quando la modalità li prevede. |
+| Quirinale | Non applicabile al Multiplayer | Non pertinente | — | Il Colle nella partita è arbitro: dà l’incarico secondo i numeri e non può essere conquistato da un giocatore. |
+| Leggi | Presente ma differente per scelta progettuale | Adattata | Parlamento | Proposte di legge per settore, con costo, voti stimati ed esito dell’Aula; la riforma quando è l’obiettivo. |
+| Attuazione | Non applicabile al Multiplayer | Non pertinente | — | I tempi dell’attuazione superano la durata di una partita; gli effetti della riforma arrivano con il voto. |
+| Iniziative | Presente ma differente per scelta progettuale | Adattata | Programma | Punti di programma con priorità e consenso, al posto delle iniziative popolari. |
+| Referendum | Non applicabile al Multiplayer | Non pertinente | — | Raccolta firme e calendario referendario durano più di una partita e non hanno un avversario diretto. |
+| Società e istituzioni | Presente ma differente per scelta progettuale | Adattata | Programma · Sondaggi | Le priorità del Paese orientano il programma e il consenso; non ci sono pagine separate per ogni gruppo. |
+| Territori e amministrazioni | Presente ma differente per scelta progettuale | Adattata | Elezioni · Sondaggi | Territori con sondaggi, liste e campagna; niente amministrazioni locali. |
+| Cittadini e territori | Presente ma differente per scelta progettuale | Adattata | Sondaggi | I territori contano per il voto; servizi e opere restano alla carriera. |
+| Ordinamento | Non applicabile al Multiplayer | Non pertinente | — | Il Multiplayer si gioca nella Repubblica: i regimi alternativi hanno poteri diversi per ruolo e non sarebbero equi. |
+| Rivoluzione e transizione | Non applicabile al Multiplayer | Non pertinente | — | Come l’ordinamento: cambierebbe le regole a partita in corso. |
+| Diplomazia | Non applicabile al Multiplayer | Non pertinente | — | La politica estera richiede un governo stabile per anni; in partita non sposterebbe il confronto. |
+| Notizie | Presente ma differente per scelta progettuale | Adattata | Cronaca | I fatti pubblici della partita e il diario privato del giocatore. |
+| Archivio | Presente ma differente per scelta progettuale | Adattata | Cronaca | Lo storico della partita settimana per settimana; le partite finite stanno in Partite. |
+| Politici | Non applicabile al Multiplayer | Non pertinente | — | Le schede dei personaggi servono alla carriera; in partita contano candidati e collaboratori. |
+| Test Lab | Non applicabile al Multiplayer | Non pertinente | — | Strumento di prova, mai disponibile in partita. |
 
 ## Le 100 attività
 
 Condivisa: 32 · Adattata: 24 · Non applicabile: 44 · Non ancora supportata: 0.
 
-| Attività | Categoria | Stato nel Multiplayer | Motivo / equivalenza |
-|---|---|---|---|
-| ascolto | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| associazioni | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| cittadini | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| progetto | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| sopralluogo | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| riunione-giunta | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| gestione-servizi | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| controllo-delega | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| coordina-progetti | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| incontro-sindaci | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| verifica-strade-scuole | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| tavolo-regionale | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| confronto-territori | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| associazioni-imprese | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha) |
-| ispezione-cantiere | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| proposta-alternativa | Parlamento | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| negoziazione-locale | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| contestazione-pubblica | Media | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| social | Media | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| intervista | Media | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| talk | Media | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| conferenza | Media | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| riunione | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| corrente | Partito | Adattata | costi, effetti, rischio, limite e seguito della carriera; il bersaglio è una delle tre aree interne del proprio partito, che muovono coesione e tensioni |
-| leadership | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| dissenso | Partito | Non applicabile | è l’attività di un semplice iscritto in dissenso dal vertice: nel Multiplayer chi gioca guida il partito |
-| tesseramento | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| sezione | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| formazione | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| contributo | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| campagna-partito | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| mediazione-correnti | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| disciplina | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| aula | Parlamento | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
-| interrogazione | Parlamento | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi e un Governo in carica guidato da altri; la stabilità tolta al Governo diventa minore vicinanza dei gruppi che lo sostengono |
-| diplomazia | Parlamento | Adattata | costi, effetti, rischio, limite e seguito della carriera; il bersaglio è un gruppo del Parlamento della partita: il rapporto personale diventa vicinanza del gruppo, che conta per la maggioranza; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
-| incontro | Relazioni | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| incontro-parlamentare | Relazioni | Adattata | costi, effetti, rischio, limite e seguito della carriera; il bersaglio è un gruppo del Parlamento della partita: il rapporto personale diventa vicinanza del gruppo, che conta per la maggioranza |
-| mediazione | Relazioni | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| raccolta | Risorse | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| crowdfunding | Risorse | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| volontariato | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| diretta-domande | Media | Adattata | costi ed effetti identici; la condizione della carriera viaggia come soglia (notoriety 10) |
-| visita-azienda | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| studio-bilancio | Risorse | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
-| dossier | Risorse | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| preparazione | Preparazione elettorale | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| squadra | Preparazione elettorale | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| tour-regione | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| comizio-piazza | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| incontro-amministratori | Relazioni | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
-| selezione-candidati | Partito | Adattata | costi, effetti, rischio, limite e seguito della carriera; il bersaglio è una delle tre aree interne del proprio partito, che muovono coesione e tensioni; condizione: le liste aperte, nelle ultime otto settimane prima del voto |
-| vertice-maggioranza | Parlamento | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
-| question-time | Parlamento | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi e un Governo in carica guidato da altri; la stabilità tolta al Governo diventa minore vicinanza dei gruppi che lo sostengono |
-| audizione-commissione | Parlamento | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
-| replica-polemica | Media | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: un imprevisto che ha colpito la reputazione la settimana prima, una campagna di contrasto o sondaggi in netto calo |
-| corso-politiche | Risorse | Adattata | costi, effetti, rischio, limite e seguito della carriera; il bersaglio è un settore: la competenza rende di più le risposte agli eventi e la campagna su quel tema |
-| consiglio-ministri | Parlamento | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
-| cabina-regia-opere | Territorio | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
-| tavolo-parti-sociali | Relazioni | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
-| conferenza-stampa-governo | Media | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
-| verifica-programma | Parlamento | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
-| relazione-commissione-ue | Parlamento | Non applicabile | serve un ruolo istituzionale personale (Europa, Quirinale) assente nel Multiplayer; effetti non modellati dal duello: standing, sector, permanent |
-| intergruppo-europeo | Relazioni | Non applicabile | serve un ruolo istituzionale personale (Europa, Quirinale) assente nel Multiplayer; effetti non modellati dal duello: standing, groups, permanent |
-| bando-europeo-territorio | Territorio | Non applicabile | serve un ruolo istituzionale personale (Europa, Quirinale) assente nel Multiplayer; effetti non modellati dal duello: permanent |
-| delegazione-bruxelles | Relazioni | Non applicabile | serve un ruolo istituzionale personale (Europa, Quirinale) assente nel Multiplayer |
-| commissione-consiliare | Parlamento | Non applicabile | serve un incarico locale (consigliere) |
-| mozione-consiliare | Parlamento | Non applicabile | serve un incarico locale (consigliere) |
-| controllo-servizi-comunali | Territorio | Non applicabile | serve un incarico locale (assessore o sindaco) |
-| incontro-quartieri | Territorio | Non applicabile | serve un incarico locale (assessore o sindaco) |
-| consultazione-popolazione | Territorio | Non applicabile | serve un incarico locale (sindaco o assessore) |
-| seduta-consiglio-provinciale | Parlamento | Non applicabile | serve un incarico provinciale |
-| seduta-consiglio-regionale | Parlamento | Non applicabile | serve un incarico regionale |
-| riunione-gruppo | Parlamento | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
-| gestione-ministero | Parlamento | Non applicabile | serve un incarico di ministro |
-| incontro-dirigenti | Relazioni | Non applicabile | serve un incarico di amministrazione (ministro o assessore) |
-| plenaria-europea | Parlamento | Non applicabile | serve un incarico di europarlamentare |
-| organizza-impegni | Risorse | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| udienza-sovrano | Relazioni | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
-| cerimonia-di-corte | Media | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
-| consiglio-della-corona | Parlamento | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
-| rapporto-apparato | Relazioni | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
-| comizio-di-regime | Media | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
-| tavolo-opposizione-tollerata | Relazioni | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
-| sondaggio-clima | Media | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
-| contatto-ufficiali | Relazioni | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
-| garanti-costituzione | Relazioni | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
-| appello-alla-piazza | Media | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
-| incontro-gruppi-consiliari | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| verifica-obiettivi-amministrativi | Territorio | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
-| incontro-rappresentanti-economici | Relazioni | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha) |
-| riunione-direttivo | Partito | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| assegnazione-responsabilita | Partito | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: almeno un incarico coperto nel partito |
-| negoziazione-alleati | Relazioni | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| pianificazione-campagna | Partito | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: un’elezione ancora da tenere |
-| incontro-vertici-parlamentari | Parlamento | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
-| consultazione-territoriale | Territorio | Condivisa | costi, effetti, rischio e limite identici alla carriera |
-| cabina-di-crisi | Parlamento | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
-| consultazioni-istituzionali | Relazioni | Non applicabile | serve un ruolo istituzionale personale (Europa, Quirinale) assente nel Multiplayer; effetti non modellati dal duello: standing |
-| stato-maggiore-emergenza | Relazioni | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| Attività | Categoria | Classe | Stato nel Multiplayer | Motivo / equivalenza |
+|---|---|---|---|---|
+| ascolto | Territorio | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| associazioni | Territorio | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| cittadini | Territorio | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| progetto | Territorio | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| sopralluogo | Territorio | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| riunione-giunta | Territorio | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| gestione-servizi | Territorio | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| controllo-delega | Territorio | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| coordina-progetti | Territorio | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| incontro-sindaci | Relazioni | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| verifica-strade-scuole | Territorio | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| tavolo-regionale | Relazioni | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| confronto-territori | Relazioni | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| associazioni-imprese | Relazioni | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha) |
+| ispezione-cantiere | Territorio | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| proposta-alternativa | Parlamento | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| negoziazione-locale | Relazioni | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| contestazione-pubblica | Media | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| social | Media | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| intervista | Media | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| talk | Media | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| conferenza | Media | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| riunione | Partito | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| corrente | Partito | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; il bersaglio è una delle tre aree interne del proprio partito, che muovono coesione e tensioni |
+| leadership | Partito | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| dissenso | Partito | Non applicabile al Multiplayer | Non applicabile | è l’attività di un semplice iscritto in dissenso dal vertice: nel Multiplayer chi gioca guida il partito |
+| tesseramento | Partito | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| sezione | Partito | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| formazione | Partito | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| contributo | Partito | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| campagna-partito | Partito | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| mediazione-correnti | Partito | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| disciplina | Partito | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| aula | Parlamento | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
+| interrogazione | Parlamento | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi e un Governo in carica guidato da altri; la stabilità tolta al Governo diventa minore vicinanza dei gruppi che lo sostengono |
+| diplomazia | Parlamento | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; il bersaglio è un gruppo del Parlamento della partita: il rapporto personale diventa vicinanza del gruppo, che conta per la maggioranza; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
+| incontro | Relazioni | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| incontro-parlamentare | Relazioni | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; il bersaglio è un gruppo del Parlamento della partita: il rapporto personale diventa vicinanza del gruppo, che conta per la maggioranza |
+| mediazione | Relazioni | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| raccolta | Risorse | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| crowdfunding | Risorse | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| volontariato | Territorio | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| diretta-domande | Media | Presente ma differente per scelta progettuale | Adattata | costi ed effetti identici; la condizione della carriera viaggia come soglia (notoriety 10) |
+| visita-azienda | Territorio | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| studio-bilancio | Risorse | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
+| dossier | Risorse | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| preparazione | Preparazione elettorale | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| squadra | Preparazione elettorale | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| tour-regione | Territorio | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| comizio-piazza | Territorio | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| incontro-amministratori | Relazioni | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
+| selezione-candidati | Partito | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; il bersaglio è una delle tre aree interne del proprio partito, che muovono coesione e tensioni; condizione: le liste aperte, nelle ultime otto settimane prima del voto |
+| vertice-maggioranza | Parlamento | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
+| question-time | Parlamento | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi e un Governo in carica guidato da altri; la stabilità tolta al Governo diventa minore vicinanza dei gruppi che lo sostengono |
+| audizione-commissione | Parlamento | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
+| replica-polemica | Media | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: un imprevisto che ha colpito la reputazione la settimana prima, una campagna di contrasto o sondaggi in netto calo |
+| corso-politiche | Risorse | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; il bersaglio è un settore: la competenza rende di più le risposte agli eventi e la campagna su quel tema |
+| consiglio-ministri | Parlamento | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
+| cabina-regia-opere | Territorio | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
+| tavolo-parti-sociali | Relazioni | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
+| conferenza-stampa-governo | Media | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
+| verifica-programma | Parlamento | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
+| relazione-commissione-ue | Parlamento | Non applicabile al Multiplayer | Non applicabile | serve un ruolo istituzionale personale (Europa, Quirinale) assente nel Multiplayer; effetti non modellati dal duello: standing, sector, permanent |
+| intergruppo-europeo | Relazioni | Non applicabile al Multiplayer | Non applicabile | serve un ruolo istituzionale personale (Europa, Quirinale) assente nel Multiplayer; effetti non modellati dal duello: standing, groups, permanent |
+| bando-europeo-territorio | Territorio | Non applicabile al Multiplayer | Non applicabile | serve un ruolo istituzionale personale (Europa, Quirinale) assente nel Multiplayer; effetti non modellati dal duello: permanent |
+| delegazione-bruxelles | Relazioni | Non applicabile al Multiplayer | Non applicabile | serve un ruolo istituzionale personale (Europa, Quirinale) assente nel Multiplayer |
+| commissione-consiliare | Parlamento | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (consigliere) |
+| mozione-consiliare | Parlamento | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (consigliere) |
+| controllo-servizi-comunali | Territorio | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (assessore o sindaco) |
+| incontro-quartieri | Territorio | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (assessore o sindaco) |
+| consultazione-popolazione | Territorio | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (sindaco o assessore) |
+| seduta-consiglio-provinciale | Parlamento | Non applicabile al Multiplayer | Non applicabile | serve un incarico provinciale |
+| seduta-consiglio-regionale | Parlamento | Non applicabile al Multiplayer | Non applicabile | serve un incarico regionale |
+| riunione-gruppo | Parlamento | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
+| gestione-ministero | Parlamento | Non applicabile al Multiplayer | Non applicabile | serve un incarico di ministro |
+| incontro-dirigenti | Relazioni | Non applicabile al Multiplayer | Non applicabile | serve un incarico di amministrazione (ministro o assessore) |
+| plenaria-europea | Parlamento | Non applicabile al Multiplayer | Non applicabile | serve un incarico di europarlamentare |
+| organizza-impegni | Risorse | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| udienza-sovrano | Relazioni | Non applicabile al Multiplayer | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| cerimonia-di-corte | Media | Non applicabile al Multiplayer | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| consiglio-della-corona | Parlamento | Non applicabile al Multiplayer | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| rapporto-apparato | Relazioni | Non applicabile al Multiplayer | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| comizio-di-regime | Media | Non applicabile al Multiplayer | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| tavolo-opposizione-tollerata | Relazioni | Non applicabile al Multiplayer | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| sondaggio-clima | Media | Non applicabile al Multiplayer | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| contatto-ufficiali | Relazioni | Non applicabile al Multiplayer | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| garanti-costituzione | Relazioni | Non applicabile al Multiplayer | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| appello-alla-piazza | Media | Non applicabile al Multiplayer | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |
+| incontro-gruppi-consiliari | Relazioni | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| verifica-obiettivi-amministrativi | Territorio | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha); effetti non modellati dal duello: local |
+| incontro-rappresentanti-economici | Relazioni | Non applicabile al Multiplayer | Non applicabile | serve un incarico locale (il capo partito del Multiplayer non ne ha) |
+| riunione-direttivo | Partito | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| assegnazione-responsabilita | Partito | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: almeno un incarico coperto nel partito |
+| negoziazione-alleati | Relazioni | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| pianificazione-campagna | Partito | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: un’elezione ancora da tenere |
+| incontro-vertici-parlamentari | Parlamento | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione |
+| consultazione-territoriale | Territorio | Presente e completa | Condivisa | costi, effetti, rischio e limite identici alla carriera |
+| cabina-di-crisi | Parlamento | Presente ma differente per scelta progettuale | Adattata | costi, effetti, rischio, limite e seguito della carriera; condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza |
+| consultazioni-istituzionali | Relazioni | Non applicabile al Multiplayer | Non applicabile | serve un ruolo istituzionale personale (Europa, Quirinale) assente nel Multiplayer; effetti non modellati dal duello: standing |
+| stato-maggiore-emergenza | Relazioni | Non applicabile al Multiplayer | Non applicabile | è un’attività dei regimi alternativi (monarchia, regime autoritario): il Multiplayer si gioca nella Repubblica |

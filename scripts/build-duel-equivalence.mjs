@@ -39,21 +39,40 @@ function reason(a) {
   if (/elections/.test(req) && !parts.length) parts.push('richiede una elezione in calendario (nel duello l’elezione è una sola, alla fine)');
   return parts.length ? parts.join('; ') : 'non ancora portata nel duello (nessun ostacolo di ruolo: candidata alla prossima estensione)';
 }
+// THE FIVE ANSWERS asked for every function of the career. The word already used in each table says HOW it is there; the class says WHERE IT STANDS.
+export const CLASSES = Object.freeze({ completa: 'Presente e completa', scelta: 'Presente ma differente per scelta progettuale', incompleta: 'Presente ma incompleta', mancante: 'Mancante', fuori: 'Non applicabile al Multiplayer' });
+const CLASS_OF = { Equivalente: 'completa', Condivisa: 'completa', Adattata: 'scelta', Parziale: 'incompleta', Mancante: 'mancante', 'Non pertinente': 'fuori', 'Non applicabile': 'fuori', 'Non ancora supportata': 'mancante' };
+export const classOf = state => { const key = CLASS_OF[Object.keys(CLASS_OF).find(word => String(state).startsWith(word))]; if (!key) throw new Error(`Stato senza classe: ${state}`); return CLASSES[key]; };
+// Making a match and what surrounds it: the same modules of the career, named, so that a reader can check.
+const making = [
+  ['Creazione del partito', 'Condivisa', 'Stesso modulo della carriera (`ui/career-wizard.js`): nome fino a 60 caratteri, sigla 8, descrizione 240, orientamento, colore, quattro priorità e quattro posizioni. Il server ricontrolla tutto con gli stessi limiti (`PARTY_LIMITS`).'],
+  ['Sigla e nome già usati', 'Adattata', 'Il server rifiuta nome o sigla di un partito già in campo e accetta nella sigla solo lettere, numeri e «+»: due partiti confondibili falserebbero sondaggi e scheda.'],
+  ['Logo con forme e simboli', 'Condivisa', 'Stesso costruttore e stessi colori (`ui/party-logo.js`).'],
+  ['Logo da un file', 'Adattata', 'Stesso editor (ritaglio, zoom, trasparenza, colore dominante). Il server accetta solo PNG, JPEG o WebP fino a 24 KB; l’immagine la vede chi gioca in una partita privata, con gli sconosciuti compare il logo disegnato.'],
+  ['Avatar del leader e avatar da foto', 'Condivisa', 'Stesso editor, stessi tratti; la foto resta sul dispositivo e viaggia solo l’avatar illustrato.'],
+  ['Partiti reali', 'Condivisa', 'Stesso archivio, stessi filtri, stessi loghi; nessun vantaggio di partenza.'],
+  ['Personalizzazioni', 'Condivisa', 'Cornici, sfondi, titoli ed effetto di vittoria indossati nel profilo compaiono anche in partita; solo aspetto.'],
+  ['Schede, pulsanti, barra e menu «Altro»', 'Condivisa', 'Stessi componenti (`ui/sections-kit.js`, `ui/visuals.js`) e stessa barra in basso sul telefono, con «indietro» coerente.'],
+  ['Scene', 'Adattata', 'Voto, legge in Aula, fiducia e fine della partita hanno i disegni della carriera con i numeri del server, una volta sola per fatto (`ui/mp-scene.js`). Talk show, comizi e vita privata restano alla carriera: in partita ogni attività vale subito, senza una scelta nascosta all’avversario.'],
+  ['Chat e reazioni', 'Adattata', 'Solo nel Multiplayer: chat fra amici, quattro reazioni per tutti e altre quattro nel Pass (solo aspetto), blocco e segnalazione.'],
+  ['Risultati', 'Adattata', 'Esito, confronto, andamento e momenti decisivi della partita, uguali per i due giocatori; niente bilancio di carriera.'],
+  ['Salvataggi e recupero', 'Adattata', 'La partita vive sul server e si riapre da ogni dispositivo; non si caricano salvataggi, che permetterebbero di rigiocare una settimana.']
+];
 const systems = [
   ['Attività settimanali', 'Parziale', `${DUEL_CATALOG.length} di ${WEEKLY_ACTIVITIES.length}: quelle di un capo partito, del suo gruppo quando ha ottenuto seggi e del Governo quando lo guida, con costi, effetti, rischi e limiti identici (generate dal catalogo della carriera; \`check-duel-career-coherence\`).`],
   ['Ruoli e incarichi', 'Parziale', 'Nel Multiplayer si guida un partito: i seggi ottenuti aprono il lavoro del gruppo, la fiducia apre quello del Governo. Gli incarichi personali in Comuni, Province, Regioni ed Europa restano fuori, con le loro attività.'],
   ['Requisiti', 'Equivalente', 'Le soglie di statistica della carriera viaggiano con l’attività (`minStats`) e il generatore si ferma se la carriera le cambia.'],
-  ['Istituzioni', 'Parziale', 'Un’assemblea unica con seggi ripartiti (D’Hondt, soglia, premio) per scenario comparabile; non Camera e Senato separati.'],
-  ['Candidature', 'Equivalente (semplificata)', 'Liste e candidati per territorio, con costo e qualità; vale quanto nella carriera per l’effetto sul voto.'],
+  ['Istituzioni', 'Adattata', 'Un’assemblea unica con seggi ripartiti (D’Hondt, soglia, premio) per scenario comparabile; non Camera e Senato separati, perché due maggioranze diverse allungherebbero la partita senza aggiungere scelte.'],
+  ['Candidature', 'Adattata', 'Liste e candidati per territorio, con costo e qualità; vale quanto nella carriera per l’effetto sul voto.'],
   ['Campagne', 'Parziale', 'Concentrazione su un territorio e contrasto a un avversario; non le campagne elettorali complete della carriera.'],
   ['Elezioni', 'Parziale', 'Nelle partite a durata fissa una elezione finale con risultato dai sondaggi e dai territori; nella durata illimitata politiche, regionali e comunali tornano secondo il calendario della partita.'],
-  ['Parlamento', 'Parziale', 'Seggi, avvicinamento ai gruppi presenti, maggioranze e lavoro del gruppo (Aula, commissioni, interrogazioni, vertici) per chi ha seggi; non il voto delle singole leggi.'],
+  ['Parlamento', 'Parziale', 'Seggi, avvicinamento ai gruppi presenti, maggioranze, voto delle proposte di legge una alla volta e lavoro del gruppo (Aula, commissioni, interrogazioni, vertici) per chi ha seggi; mancano emendamenti e lettura nelle commissioni.'],
   ['Governo', 'Equivalente (Corsa)', 'Consultazioni, incarico, programma, ministri e fiducia; vittoria solo con Governo e fiducia. Nella durata illimitata il Governo lavora ogni settimana, affronta verifiche di maggioranza e può cadere.'],
-  ['Leggi', 'Parziale', 'Una riforma a tua scelta con costo e passaggio parlamentare; non l’intero ciclo legislativo.'],
-  ['Diplomazia', 'Non portato', 'Nessuna politica estera nel Multiplayer.'],
+  ['Leggi', 'Parziale', 'Proposte di legge per settore, con voti stimati, esito dell’Aula e promessa mantenuta o respinta; mancano navetta, emendamenti e attuazione, che durano più di una partita.'],
+  ['Diplomazia', 'Non pertinente', 'Nessuna politica estera: gli accordi si fanno con l’altro giocatore e con i gruppi.'],
   ['Finanze', 'Equivalente', 'Fondi personali e tesoreria del partito, costi e rate come nella carriera.'],
-  ['Territorio', 'Parziale', 'Territori con sondaggi propri e Comune di partenza; non la vita locale completa.'],
-  ['Progressione', 'Parziale', 'Statistiche, capitale politico e collaboratori; non livelli di carriera né ricompense.']
+  ['Territorio', 'Parziale', 'Territori con sondaggi, candidati e campagna propri; mancano i Comuni con i loro servizi.'],
+  ['Progressione', 'Parziale', 'Statistiche, capitale politico e collaboratori; non livelli di carriera. I premi della classifica arrivano a fine stagione e non cambiano nessuna partita.']
 ];
 // The areas asked for with ZIP54, with where each one lives in a match; the ids are read from the catalogue, so a removed activity breaks the generation instead of leaving a false line.
 const L = (...ids) => ids.map(id => { const a = DUEL_CATALOG.find(item => item.id === id); if (!a) throw new Error(`Attività assente dal duello: ${id}`); return a.label; }).join('; ');
@@ -82,7 +101,7 @@ export function activityStatus(a) {
 const TARGET = { area: 'il bersaglio è una delle tre aree interne del proprio partito, che muovono coesione e tensioni', group: 'il bersaglio è un gruppo del Parlamento della partita: il rapporto personale diventa vicinanza del gruppo, che conta per la maggioranza', theme: 'il bersaglio è un settore: la competenza rende di più le risposte agli eventi e la campagna su quel tema' };
 const NEEDS = { lists: 'condizione: le liste aperte, nelle ultime otto settimane prima del voto', controversy: 'condizione: un imprevisto che ha colpito la reputazione la settimana prima, una campagna di contrasto o sondaggi in netto calo', staff: 'condizione: almeno un incarico coperto nel partito', election: 'condizione: un’elezione ancora da tenere', seats: 'condizione: seggi ottenuti alle ultime elezioni politiche (il gruppo è quello del partito); l’appoggio del gruppo diventa coesione', opposition: 'condizione: seggi e un Governo in carica guidato da altri; la stabilità tolta al Governo diventa minore vicinanza dei gruppi che lo sostengono', government: 'condizione: guidare il Governo in carica; stabilità e coalizione diventano vicinanza dei gruppi che lo sostengono, contata alle verifiche di maggioranza' };
 const how = a => { const st = activityStatus(a); if (st === 'condivisa') return 'costi, effetti, rischio e limite identici alla carriera'; if (st === 'adattata' && !DUEL.get(a.id).minStats) return `costi, effetti, rischio, limite e seguito della carriera; ${[TARGET[DUEL.get(a.id).target], NEEDS[DUEL.get(a.id).needs]].filter(Boolean).join('; ')}`; if (st === 'adattata') return `costi ed effetti identici; la condizione della carriera viaggia come soglia (${Object.entries(DUEL.get(a.id).minStats).map(([k, v]) => `${k} ${v}`).join(', ')})`; return reason(a); };
-const row = a => `| ${a.id} | ${ACTIVITY_CATEGORIES[a.category] ?? a.category} | ${STATUS_LABEL[activityStatus(a)]} | ${how(a)} |`;
+const row = a => `| ${a.id} | ${ACTIVITY_CATEGORIES[a.category] ?? a.category} | ${classOf(STATUS_LABEL[activityStatus(a)])} | ${STATUS_LABEL[activityStatus(a)]} | ${how(a)} |`;
 const counts = Object.fromEntries(Object.keys(STATUS_LABEL).map(k => [k, WEEKLY_ACTIVITIES.filter(a => activityStatus(a) === k).length]));
 // PAGE BY PAGE: every destination of the career menu (SECTIONS of src/ui/app.js) and what a match does with it. The list is checked against the menu, so a new page of the career cannot stay without an answer.
 export const PAGES = Object.freeze([
@@ -103,7 +122,7 @@ export const PAGES = Object.freeze([
   ['parlamento', 'Adattata', 'Parlamento', 'Un’assemblea con emiciclo, gruppi e maggioranze; non due Camere.'],
   ['governo', 'Condivisa', 'Governo', 'Consultazioni, programma, ministri, fiducia e verifiche, quando la modalità li prevede.'],
   ['quirinale', 'Non pertinente', '—', 'Il Colle nella partita è arbitro: dà l’incarico secondo i numeri e non può essere conquistato da un giocatore.'],
-  ['leggi', 'Adattata', 'Parlamento', 'Una riforma scelta dal giocatore, con costo, voti necessari ed esito.'],
+  ['leggi', 'Adattata', 'Parlamento', 'Proposte di legge per settore, con costo, voti stimati ed esito dell’Aula; la riforma quando è l’obiettivo.'],
   ['attuazione', 'Non pertinente', '—', 'I tempi dell’attuazione superano la durata di una partita; gli effetti della riforma arrivano con il voto.'],
   ['iniziative', 'Adattata', 'Programma', 'Punti di programma con priorità e consenso, al posto delle iniziative popolari.'],
   ['referendum', 'Non pertinente', '—', 'Raccolta firme e calendario referendario durano più di una partita e non hanno un avversario diretto.'],
@@ -120,37 +139,52 @@ export const PAGES = Object.freeze([
 ]);
 const menu = [...(await readFile(new URL('../src/ui/app.js', import.meta.url), 'utf8')).match(/const SECTIONS = Object\.freeze\(\[([\s\S]*?)\n\]\);/)[1].matchAll(/\['([a-z-]+)', '([^']+)'/g)].map(([, id, label]) => [id, label]);
 for (const [id] of menu) if (!PAGES.some(item => item[0] === id)) throw new Error(`La pagina «${id}» della carriera è senza risposta nella matrice del Multiplayer.`);
+const line = ([name, state, text]) => `| ${name} | ${classOf(state)} | ${state} | ${text} |`;
 const body = `<!-- GENERATED by scripts/build-duel-equivalence.mjs: do not edit by hand (node scripts/build-duel-equivalence.mjs). -->
 # Equivalenza funzionale: carriera classica e Multiplayer
 
 Attività della settimana: ${WEEKLY_ACTIVITIES.length} nella carriera, ${DUEL_CATALOG.length} nel Multiplayer. La differenza non è un errore di esportazione: il Multiplayer mette il giocatore alla guida di un partito: il lavoro del gruppo in Parlamento e quello del Governo si aprono con i seggi e con la fiducia, mentre restano fuori le attività che la carriera riserva a un incarico personale (Comune, Provincia, Regione, Europa, Quirinale), ai regimi alternativi, o che toccano effetti che il duello non modella.
 
+## Dove siamo, in cinque classi
+
+| Classe | Creazione e contorno | Sistemi | Aree | Pagine | Attività |
+|---|---|---|---|---|---|
+${Object.values(CLASSES).map(name => `| ${name} | ${[making, systems, areas].map(list => list.filter(item => classOf(item[1]) === name).length).join(' | ')} | ${menu.filter(([id]) => classOf(PAGES.find(item => item[0] === id)[1]) === name).length} | ${WEEKLY_ACTIVITIES.filter(a => classOf(STATUS_LABEL[activityStatus(a)]) === name).length} |`).join('\n')}
+
+«Presente ma incompleta» indica ciò che si può ancora ampliare senza cambiare le regole; «Mancante» ciò che servirebbe e non c’è.
+
+## Creazione della partita e contorno
+
+| Funzione | Classe | Stato | Come |
+|---|---|---|---|
+${making.map(line).join('\n')}
+
 ## Sistemi
 
-| Sistema | Stato | Come |
-|---|---|---|
-${systems.map(item => `| ${item.join(' | ')} |`).join('\n')}
+| Sistema | Classe | Stato | Come |
+|---|---|---|---|
+${systems.map(line).join('\n')}
 
 ## Le funzioni richieste, area per area
 
-| Area | Stato | Dove si trova nella partita |
-|---|---|---|
-${areas.map(item => `| ${item.join(' | ')} |`).join('\n')}
+| Area | Classe | Stato | Dove si trova nella partita |
+|---|---|---|---|
+${areas.map(line).join('\n')}
 
 ## Pagina per pagina
 
 Condivisa: stesse regole. Adattata: stessa funzione, forma diversa. Non pertinente: resta alla carriera, con il motivo.
 
-| Pagina della carriera | Stato | Pagina della partita | Motivo |
-|---|---|---|---|
-${menu.map(([id, label]) => { const [, state, where, why] = PAGES.find(item => item[0] === id); return `| ${label} | ${state} | ${where} | ${why} |`; }).join('\n')}
+| Pagina della carriera | Classe | Stato | Pagina della partita | Motivo |
+|---|---|---|---|---|
+${menu.map(([id, label]) => { const [, state, where, why] = PAGES.find(item => item[0] === id); return `| ${label} | ${classOf(state)} | ${state} | ${where} | ${why} |`; }).join('\n')}
 
 ## Le ${WEEKLY_ACTIVITIES.length} attività
 
 ${Object.entries(STATUS_LABEL).map(([k, label]) => `${label}: ${counts[k]}`).join(' · ')}.
 
-| Attività | Categoria | Stato nel Multiplayer | Motivo / equivalenza |
-|---|---|---|---|
+| Attività | Categoria | Classe | Stato nel Multiplayer | Motivo / equivalenza |
+|---|---|---|---|---|
 ${WEEKLY_ACTIVITIES.map(row).join('\n')}
 `;
 const file = new URL('../docs/multiplayer-equivalence.md', import.meta.url);

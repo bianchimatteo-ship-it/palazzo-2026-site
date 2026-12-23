@@ -938,7 +938,7 @@ const ZIP52 = [
   ["Inserisci il cognome del tuo politico.", "Enter your politician’s last name."],
   ["Scegli un partito dall’elenco, oppure creane uno tuo.", "Choose a party from the list, or create your own."],
   ["Inserisci il nome del partito: almeno tre caratteri.", "Enter the party name: at least three characters."],
-  ["Inserisci l’abbreviazione del partito: da due a sei lettere o numeri.", "Enter the party abbreviation: two to six letters or numbers."],
+  ["Inserisci l’abbreviazione del partito: da due a otto lettere o numeri.", "Enter the party abbreviation: two to eight letters or numbers."],
   ["Nome o abbreviazione del partito sono già di una forza del quadro politico: cambiali, così nessuno li confonde.", "The party name or abbreviation already belongs to a force on the political scene: change them, so nobody mixes them up."],
   ["Questo partito lo usa già chi ti ha invitato: scegline un altro.", "Whoever invited you already uses this party: choose another."],
   ["Scegli da tre a quattro priorità del programma.", "Choose three to four programme priorities."],
