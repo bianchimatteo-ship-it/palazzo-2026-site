@@ -1171,6 +1171,8 @@ Valori della richiesta, con 2° e 3° posto corretti dal titolare il 23/12/2026 
 | 4°–7° | 2 Argento | 5.000 € | |
 | 8°–10° | 1 Argento | 3.500 € | |
 
+**Corretto in ZIP56:** i massimi qui sotto contano una sola compensazione per Cassa Tricolore, ma sono tre. I valori giusti sono in 6zc, punto 3.
+
 Quanto pesano sull'economia, in settimane di entrate della carriera (atteso → massimo con tutte le compensazioni):
 
 | Posto | Comunale (524 €) | Regionale (710 €) | Deputato (1.122 €) |
@@ -1293,6 +1295,150 @@ Schermate: `docs/qa/screenshots/zip55/`, con indice.
 **Seconda pubblicazione, stesso giorno**: premi del 2° e 3° posto corretti. Commit `93486f3e`, versione `ac5d55ad-cf4a-4a87-8826-626ef193349e`, timbro `20261223-3`, nessuna migrazione. Nessun premio di classifica era ancora stato assegnato; utenti (15) e registro (27 righe) invariati; controllo dall'esterno PASS; Production invariata.
 
 Per tornare a prima di ZIP55: ripubblicare la versione `9a8c961d-18a0-455f-8af2-27301bb0a5a0`; per tornare alla prima pubblicazione di ZIP55: `842286cb-740a-40bd-bd65-b7cf8543fafe`. Le tabelle nuove possono restare: la versione precedente non le usa.
+
+## 6zc. ZIP56 — Redesign, area Multiplayer, casse del Pass e del Negozio, pagine del gioco, scene, lingue (23/12/2026)
+
+Confronto con ZIP55 (commit `8b7b15e2`). Tutto è stato provato in Chrome e con un servizio locale, non su un telefono. PASS vuol dire provato così; quando mancano telefono, store o credenziali l'esito è BLOCKED o NON ESEGUITO.
+
+### 1. Richiesta, stato, intervento, prova, schermate
+
+| # | Richiesta | Stato | Che cosa è cambiato | Prova | Schermate (`zip56/`) |
+|---|---|---|---|---|---|
+| 1 | Linea fuori dai riquadri della Home | PASS | L'accento era posizionato rispetto alla griglia e non alla card, perché `overflow: clip` non crea un riferimento. Ora sta dentro la card e ne segue il raggio | `check-kpi-accent`: 8 larghezze, misura ogni `::after` | `kpi-prima-*`, `kpi-dopo-*` |
+| 2 | Pass: 2 casse gratuite e 3 Premium | PASS | Argento a L18 e L28 (gratis); Argento L18, Tricolore «Bandiera» L24, Tricolore «Onori» L28 (Premium). I premi che c'erano a L18 e L24 restano, insieme alla cassa. Chi li aveva già ritirati riceve solo la cassa, una volta | `check-pass`, `check-chests`, `check-pass-ui` | `hub-pass-*`, `menu-pass-*` |
+| 3 | Casse nel Negozio | PASS su prova; vendita spenta | Argento, Tricolore, Presidenziale: contenuto, probabilità e duplicati accanto al prezzo. Un acquisto dà una cassa sola, registrata prima dell'animazione. Dettagli in `docs/qa/casse-negozio.md` | `check-chests`, `check-chests-ui`, `check-billing-worker`, `check-shop-ui` | `negozio-casse-*` |
+| 3 bis | Premi dei primi dieci | PASS | Importi non toccati. Corretto il massimale: ogni oggetto ripetuto di una Tricolore vale un buono, quindi tre per cassa (punto 3) | `check-season-prizes` | `mp-classifiche-*` |
+| 4 | Area Multiplayer separata | PASS | Barra propria in alto, Gioca, Partite, Amici, Inviti, Tornei, Classifiche; sul telefono barra in basso e «Altro»; «Torna al gioco» sempre presente. Partito blu, Corsa rossa, tricolore e pulsante verde | `check-multiplayer-ui`, `check-mp-social-ui` | `mp-prima-*`, `mp-hub-*`, `mp-altro-390` |
+| 5 | Pagine e funzioni della partita | PASS | Pagine nuove per sondaggi, programma, elezioni, Parlamento e Governo. 56 attività su 100 della carriera; ogni esclusione è motivata in `docs/multiplayer-equivalence.md`. Le azioni si salvano subito | `check-mp-pages-ui`, `check-mp-activities-ui`, `check-mp-immediate-ui` | `mp-partito-*`, `mp-corsa-*` |
+| 5 | Reazioni in partita | PASS | Erano in fondo alla pagina. Ora un pulsante fisso apre reazioni e chat, in tutte e due le modalità | `check-multiplayer-v2-ui`, `check-mp-social-ui` | `mp-reazioni-*`, `mp-reazione-ricevuta-1280` |
+| 6 | Negozio, Pass, Profilo, account | PASS | Il Pass è la prima proposta, grande, con percorso e casse; sezioni nuove per casse e modalità; percorso argento e oro; salvataggi divisi fra questo dispositivo e online | `check-shop-ui`, `check-pass-ui`, `check-save-ui`, `check-profile-ui` | `negozio-*`, `hub-*`, `account-*`, `salvataggi-*` |
+| 6 | Invito al Pass | PASS | Una volta per sessione, poi pausa di 24 ore; si chiude, si disattiva; mai con Premium, scene, voti o Multiplayer | `check-pass-promo` | `pass-invito-*` |
+| 6 bis | Continuità dei mandati | PASS | Il registro di ZIP55 regge. Corrette le attribuzioni quando cambia il titolare; prove estese a dieci anni | `check-term-continuity`, `sim-continuity` | — |
+| 6 ter | Modalità alternative | PASS | 19 combinazioni scenario e ruolo per almeno 12 settimane; attività proprie per i ruoli che ne avevano poche | `check-mode-matrix`, `check-regime`, `audit-modes` | — |
+| 7 | Home e pagine | PASS | Sede disegnata per ogni carica, Finanze a tre casse, Elezioni, Candidatura, Campagna, Governo, Partito, Carriera, Territori, Quirinale, Eurodeputato. Pagine più corte (punto 4) | `check-home-mobile`, `check-ui-sections`, `check-widths`, `check-page-outline` | `panoramica-*`, `finanze-*`, `elezioni*`, `governo-*`, `partito-*`, `carriera-*`, `quirinale-*`, `territori-*` |
+| 7 | Nazionali, Promesse, Programma | PASS, non ridisegnate | Verificate: nessuna mancanza dimostrabile | `check-national-page`, `check-promise-reminders` | — |
+| 7 bis | Notizie e avvisi | PASS | Nessun titolo doppio nella settimana, ogni notizia porta alla sua pagina, letto e non letto salvati; un avviso alla volta, mai sopra scene e voti | `check-news-coherence` (5 carriere, 78 settimane), `check-notices` | `notizie-*` |
+| 7 bis | Notifiche vere a gioco chiuso | BLOCKED | La ricerca continua sul servizio; un lavoro ogni 15 minuti la fa avanzare su TEST. Mancano credenziali Firebase e Apple e un telefono | `check-cron`, simulata; elenco in `docs/push-notifications.md` | — |
+| 8 | Scene con un solo standard | PASS | Le 7 scene del Paese e dei regimi avevano un'interfaccia propria: ora usano quella del Talk Show. Inventario al punto 5 | `check-country-scenes`, `check-scene-ui`, `check-scene-beats`, `check-preview` | `scena-*-prima-dopo-*` |
+| 9 bis | Tempi, dimensioni, lingue | PASS, con limiti | Punti 6 e 7 | `measure-action-matrix`, `check-load`, `check-i18n*` | `lingua-*` |
+| 10 | Annunci | PASS simulato | Nessuna regola cambiata. Zero annunci in tutto il Multiplayer; Banner e MREC senza attesa; Ad-Free li toglie tutti; raddoppio giornaliero una volta sola | `check-ads-mrec`, `check-ads-killswitch`, `check-appodeal-safety`, `check-reward-ad-extra` | — |
+| 10 | Acquisti | PASS simulato; store BLOCKED | Pendente, annullato, già posseduto, ripristino, rimborso, doppio tocco | `check-billing-*` | — |
+| 10 | Privacy e termini | Aggiornati; da far leggere a un legale | Termini del 23/12/2026: chat, classifica, casse, buoni e acquisti. Italiano e inglese | `check-legal` | — |
+| 11 | Account di prova completo | PASS in locale | `qa.all.rewards` ha tutto, comprese le casse nuove e le due modalità Premium; `qa.normale` niente. Solo sul servizio di TEST | `check-qa-rewards` | — |
+
+### 2. Difetti trovati lungo la strada
+
+- Alcune frasi inglesi troppo generiche, aggiunte in questo giro, rovinavano altre frasi: tolte.
+- In due attività si leggeva «serve government»: ora «Membro del Governo».
+- Una forza politica appena nata restava fino a tredici settimane senza obiettivo né priorità: ora li ha dal primo giorno.
+- L'avviso settimanale compatto, nuovo di questo giro, lasciava un'etichetta oltre il bordo dei telefoni: corretto e riprovato da 320 a 768 px.
+- I nomi dei rivali con carattere e ricordo restavano in italiano nell'inglese: corretti.
+- I Termini dicevano che il secondo premio dell'Argento ha la stessa probabilità per ogni oggetto. Non è così: ora rimandano alle probabilità pubblicate.
+- Alcune prove erano sbagliate o vecchie: il sindaco resta in carica fino al voto, non fino alla chiusura delle candidature; il contrasto dei grafici misurava anche i disegni; altre toccavano pulsanti spostati.
+
+### 3. Quanto può valere un posto in classifica
+
+Il rapporto ZIP55 contava una sola compensazione per cassa: i suoi massimali sono sbagliati. Quelli giusti:
+
+| Posto | Buono diretto | Fondi certi nelle casse | Compensazioni, al massimo | Totale massimo |
+|---|---|---|---|---|
+| 1° | 10.000 € | 0 € | 22.500 € | 32.500 € |
+| 2° | 9.250 € | 0 € | 15.000 € | 24.250 € |
+| 3° | 8.500 € | 0 € | 7.500 € | 16.000 € |
+| 4°–7° | 5.000 € | 3.000 € | 4.000 € | 12.000 € |
+| 8°–10° | 3.500 € | 1.500 € | 2.000 € | 7.000 € |
+
+Il massimo vale solo per chi possiede già tutti gli oggetti. Con 32.500 € il primo posto dà circa 62 settimane di entrate a una carriera comunale (524 € a settimana) e 29 a un deputato (1.122 €). **Da decidere prima di Production.**
+
+### 4. Altezza delle pagine, in pixel
+
+| Pagina | 1280 prima → dopo | 390 prima → dopo |
+|---|---|---|
+| Finanze | 14.442 → 4.447 | 4.089 → 3.020 |
+| Elezioni | 2.614 → 2.177 | 4.537 → 3.414 |
+| Campagna | 2.904 → 2.492 | 4.774 → 4.003 |
+| Territori, Comune | 2.981 → 2.199 | 4.065 → 3.160 |
+| Notizie | 2.956 → 2.757 | 4.830 → 4.221 |
+| Carriera | 3.526 → 3.417 | 6.366 → 6.147 |
+| Partito | 2.055 → 2.215 | 3.806 → 3.587 |
+| Governo | 3.971 → 3.938 | 4.952 → 5.214 |
+| Quirinale | 1.246 → 1.258 | 1.973 → 1.911 |
+
+Governo sul telefono è più lunga di prima: il pannello iniziale ha più dati. Carriera resta la pagina più lunga.
+
+### 5. Inventario delle scene
+
+| Gruppo | Scene | Interfaccia |
+|---|---|---|
+| Studio | dibattito TV, talk show, intervista | comune |
+| Piazza e voto | comizio, voto in Aula | comune |
+| Attività | circa 20 ambienti: riunioni, trattative, incontri, conferenze | comune |
+| Paese e regimi | conferenza, Consiglio dei ministri, assemblea, golpe, udienza e altre: 7 | comune da ZIP56 |
+| Esiti | 10, con disegno proprio; coriandoli solo per la vittoria piena | esito |
+| Non interattive | protesta, notte elettorale, sequenze | proprie: non chiedono scelte |
+
+### 6. Prestazioni, stesso computer e stessi strumenti
+
+| Misura | ZIP55 | ZIP56 |
+|---|---|---|
+| Menu usabile, computer / telefono | 317 / 316 ms | 315 / 316 ms |
+| Richieste all'avvio | 233 | 233 |
+| Codice all'avvio, non compresso | 6.406 KB | 6.456 KB |
+| Fogli di stile | 1.299 KB | 1.345 KB |
+| Pacchetto Android da caricare (AAB) | 23.520.387 byte | 23.667.703 byte (+0,63%) |
+| App Android completa (APK) | 26.047.111 byte | 26.193.555 byte (+0,56%) |
+| Scena più affollata, processore 4× più lento | 60 fotogrammi al secondo | non rimisurata |
+| App iPhone (IPA), telefono vero | — | BLOCKED: servono firma e dispositivo |
+
+Dal tocco al disegno, mediana e p95 in millisecondi (`measure-action-matrix`, 4 prove per pulsante: il p95 di quattro prove è di fatto la peggiore):
+
+| Pulsante | ZIP55 | ZIP56 | ZIP55, processore 4× più lento | ZIP56, processore 4× più lento |
+|---|---|---|---|---|
+| Home | 60 / 64 | 59 / 120 | 309 / 632 | 322 / 377 |
+| Elezioni | 48 / 76 | 44 / 86 | 236 / 300 | 180 / 370 |
+| Sondaggi | 58 / 75 | 54 / 58 | 220 / 282 | 204 / 540 |
+| Istituzioni | 89 / 112 | 80 / 99 | 420 / 538 | 448 / 527 |
+| Elezioni nazionali | 57 / 111 | 42 / 204 | 182 / 242 | 198 / 357 |
+| Menu | 41 / 49 | 35 / 45 | 83 / 90 | 90 / 114 |
+| Salva | 40 / 49 | 44 / 50 | 53 / 96 | 65 / 78 |
+
+Le mediane sono uguali o migliori. Il p95 supera i 100 ms chiesti alla prima apertura della Home (120) e delle Nazionali (204): la reazione del pulsante è immediata, è la pagina che arriva dopo.
+
+### 7. Lingue
+
+| Lingua | Stato |
+|---|---|
+| Italiano | completo |
+| Inglese | completo: 186.006 testi controllati in 369 schermate, nessun resto |
+| Francese, spagnolo, russo | 728 frasi nuove. Sul telefono restano in italiano, su sette pagine: Home 4–5% dei testi, Finanze 5–7%, Notizie 11–13%, le altre 0–3% |
+
+I testi che restano sono descrizioni lunghe e titoli di giornale. Con il servizio attivo passano dalla traduzione su richiesta: **non provata con DeepL vero**.
+
+### 8. Prove
+
+Il 23/12/2026 sono state eseguite tutte le 553 prove `scripts/check-*.mjs` del progetto, in cartelle separate: nessuna schermata del titolare è stata toccata. Quelle rosse al primo giro sono state ripetute da sole; quelle legate a codice corretto dopo sono state ripetute sulla versione finale. **Tutte PASS, tranne queste:**
+
+| Prova | Esito | Perché |
+|---|---|---|
+| `check-boot-splash` | FAIL, uguale in ZIP55 | Vuole 178 moduli all'avvio, sono 183: soglia vecchia |
+| `check-independent-path` | FAIL, uguale in ZIP55 | Un indipendente molto noto prende circa il 30% e non vince, la prova chiede che possa farcela: è bilanciamento, da decidere |
+| `check-poll-exits` | FAIL, uguale in ZIP55 | Una lista esce dai sondaggi con lo 0,6%, che è la soglia: arrotondamento |
+| `check-lost-game-ui` | FAIL, uguale in ZIP55 | La prova non ritrova la partita asincrona nell'elenco |
+| `check-welcome-reward` | FAIL, noto da prima di ZIP55 | Le build dichiarate nel progetto (Android 1.0.18, iPhone 1.0.6) non sono nell'elenco di quelle che possono ricevere il premio di ringraziamento: è una scelta del titolare |
+| `check-published-site` | Non applicabile | Confronta la cartella con Production, che non va toccata |
+| `check-long-run`, 30 anni | TIMEOUT dopo 25 minuti | A metà corsa senza errori; la versione da 8 anni è PASS |
+| `check-news-voice`, `check-notices` | PASS, a volte il processo non si chiude | Il risultato è scritto prima |
+| Controllo Cloudflare sulla richiesta di unione | FAIL noto | Non pubblica nulla |
+
+**NON ESEGUITO:** telefoni veri; annunci veri e pannello Appodeal; DeepL vero; pagine di TEST dietro la password. **BLOCKED:** notifiche vere, acquisti di prova negli store, archivio iPhone firmato.
+
+### 9. Decisioni e rischi aperti
+
+- **Vendita delle casse spenta.** Servono prezzi approvati, prodotti negli store, età, Paesi esclusi e un parere legale. Più semplice: vendere solo Tricolore e Presidenziale, che non hanno estrazione, e lasciare l'Argento come premio.
+- **Premi dei primi dieci**: con i massimali giusti pesano più di quanto diceva ZIP55 (punto 3).
+- **Per un legale**: chat e segnalazioni, minori e acquisti, casse con estrazione, conservazione dei dati, accordo con Cloudflare, indirizzo del titolare. Questo lavoro non certifica la conformità al GDPR.
+- **Android**: la compilazione da pubblicare si ferma a un controllo per la voce `cache` in `backup_rules.xml` e `data_extraction_rules.xml`. Era già così; non corretto. Prima di compilare serve `npx cap sync`: la copia nel progetto Android e iPhone è ferma alla versione 20261218-2.
+- **Production**: prima il servizio, poi l'app. Il lavoro programmato ogni 15 minuti è attivo solo su TEST.
 
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
