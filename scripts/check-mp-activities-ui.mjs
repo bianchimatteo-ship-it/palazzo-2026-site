@@ -37,8 +37,8 @@ try {
     ok(row('assegnazione-responsabilita') && !row('assegnazione-responsabilita').off && row('pianificazione-campagna') && !row('pianificazione-campagna').off, 'incarichi e pianificazione disponibili');
     const aim = async (id, value) => evaluate(`(() => { const s = document.querySelector('[data-mp-aim="${id}"]'); s.closest('details')?.setAttribute('open', ''); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); return s.value; })()`);
     await aim('corrente', 'territori'); await pause(200); ok(await evaluate(`document.querySelector('[data-mp-add="corrente"]').dataset.target`) === 'territori', 'il bersaglio scelto arriva al pulsante');
-    await click('[data-mp-add="corrente"]'); await pause(900); await aim('corrente', 'movimento'); await pause(1200);
-    const draft = (await api('giulia', 'GET', `/matches/${made.id}`)).match; ok(JSON.stringify(draft).includes('"target":"movimento"'), 'cambiare bersaglio aggiorna il piano salvato sul server');
+    await click('[data-mp-add="corrente"]'); await pause(1200);
+    const after = (await api('giulia', 'GET', `/matches/${made.id}`)).match; ok(after.game.me.done.plan.activities.some(x => x.id === 'corrente' && x.target === 'territori') && after.game.me.areas.territori > 50, 'l’attività è fatta subito, con il bersaglio scelto');
     await evaluate(`document.querySelector('[data-mp-aim="corrente"]').closest('.hq-activity').scrollIntoView({ block: 'center' }), true`); await pause(300); await shot('attivita-390');
     ok(await evaluate(`(() => { const a = document.querySelector('.hq-identity-row .mp-mono,.hq-identity-row .hero-avatar').getBoundingClientRect(), b = document.querySelector('.hq-identity-row h1').getBoundingClientRect(); return a.right <= b.left + 1; })()`), 'il ritratto non copre il nome');
 

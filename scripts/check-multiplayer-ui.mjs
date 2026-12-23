@@ -40,8 +40,8 @@ try {
     ok(await evaluate(`(() => { const e = document.querySelector('politicando-multiplayer'); return !e.closest('.menu-popup, .report-modal, .menu-popup-body') && !!e.querySelector('.app-shell .sidebar') && !!e.querySelector('.topbar') && !!e.querySelector('.page-wrap') && getComputedStyle(e.querySelector('.app-shell')).position !== 'fixed'; })()`), 'Multiplayer usa la cornice della carriera: barra laterale, testata e pagina, senza finestre sovrapposte');
     ok(await evaluate(`document.querySelectorAll('.app-shell .sidebar').length === 1`), 'una sola barra laterale alla volta');
     ok(await evaluate(`document.querySelectorAll('.mp-hub .mp-game').length === 2 && document.querySelectorAll('.mp-hub button').length === 2`), 'hub: due sole modalità in primo piano');
-    ok(await evaluate(`(() => { const c = id => getComputedStyle(document.querySelector('.mp-game.is-' + id)).getPropertyValue('--mpg').trim().toLowerCase(); return c('partito') === '#c8423b' && c('corsa') === '#c8423b'; })()`), 'hub: i due pulsanti hanno il fondo rosso del disegno originale');
-    ok(await evaluate(`['home','friends','invites','tournaments','stats','settings'].every(v => document.querySelector('.sidebar [data-mp-view="' + v + '"]'))`), 'navigazione: Gioca, Amici, Inviti e codici, Tornei, Classifiche e storico, Privacy');
+    ok(await evaluate(`(() => { const c = id => getComputedStyle(document.querySelector('.mp-game.is-' + id)).getPropertyValue('--mpg').trim().toLowerCase(); return c('partito') === '#4f7fb8' && c('corsa') === '#c8423b'; })()`), 'hub: Partito contro partito in blu istituzionale, la Corsa in rosso');
+    ok(await evaluate(`['home','games','friends','invites','tournaments','stats','settings'].every(v => document.querySelector('.sidebar [data-mp-view="' + v + '"]'))`), 'navigazione: Gioca, Le mie partite, Amici, Inviti e codici, Tornei, Classifiche, Privacy');
     ok(await evaluate(`Boolean(document.querySelector('.mp-shell [data-menu="multiplayer"]'))`), 'dalla cornice si torna al menu principale');
     await measure('hub');
 
@@ -77,7 +77,7 @@ try {
     await page('home'); await pause(700);
     const legacyAi = await call('giulia', 'POST', '/matches', { mode: 'ai', visibility: 'private', config: { scenario: 'comunale', objective: 'vincere-elezioni', mode: 'race', weeks: 6, turnHours: 24, timeout: 'forfeit', aiLevel: 'medio' }, player: { party: { name: 'Patto Civico', abbr: 'PC', color: '#2e6b3a' }, leader: { firstName: 'Giulia', lastName: 'Ferri', gender: 'donna', avatar: null }, profile: 'organizzatore', priorities: ['economia', 'ambiente', 'lavoro'], staff: ['portavoce', 'tesoriere'], lean: 0 } });
     ok(legacyAi.ok !== false && legacyAi.id && !legacyAi.config?.game, 'una partita contro l’AI con le regole della prima versione si crea e resta tale');
-    await page('friends'); await pause(700); await page('home'); await waitFor(() => evaluate(`Boolean(document.querySelector('[data-mp-open="${legacyAi.id}"]'))`), 15000);
+    await page('friends'); await pause(700); await page('games'); await waitFor(() => evaluate(`Boolean(document.querySelector('[data-mp-open="${legacyAi.id}"]'))`), 15000);
     await click(`[data-mp-open="${legacyAi.id}"]`); await waitFor(() => text().then(t => /conferma le regole/.test(t)), 20000);
     await click('[data-mp-start]'); await waitFor(() => text().then(t => /Chiudi settimana/.test(t)), 20000);
     ok(/Evento della settimana/i.test(await text()) && /Attività della settimana/i.test(await text()), 'turno: evento e attività');
@@ -112,7 +112,7 @@ try {
     await click('[data-mpw-cancel]'); await pause(500);
     // the new screens of the social layer: no sideways scrolling at any width, and a picture of each
     for (const view of ['invites', 'stats', 'tournaments', 'settings']) { await page('home'); await pause(400); await page(view); await pause(900); ok(await evaluate(`!!document.querySelector('.mp-root')`), `schermata ${view}`); await measure(`sociale-${view}`); }
-    await page('home'); await pause(800); await click(`[data-mp-open="${legacyAi.id}"]`); await pause(1200);
+    await page('games'); await pause(800); await click('[data-mp-games="concluse"]'); await pause(200); await click(`[data-mp-open="${legacyAi.id}"]`); await pause(1200);
     // the same screens in English: no Italian left, judged by the independent detector (not by the phrase book)
     {
       const detector = createIndependentDetector(); const left = new Map();
@@ -120,7 +120,7 @@ try {
       await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('en')).then(() => true)`); await pause(900);
       await scan('risultato');
       await page('home'); await pause(800); await scan('hub');
-      for (const view of ['friends', 'invites', 'stats', 'tournaments', 'settings']) { await page(view); await pause(900); await scan(view); }
+      for (const view of ['games', 'friends', 'invites', 'stats', 'tournaments', 'settings']) { await page(view); await pause(900); await scan(view); }
       await page('home'); await pause(400); await click('[data-mp-game="partito"]'); await W.opened(); await scan('creazione-avversario'); await W.next(); await scan('creazione-regole'); await W.next(); await W.leader('Giulia', 'Ferri'); await scan('creazione-politico'); await W.next(); await W.newParty('Patto Civico', 'PC'); await scan('creazione-partito'); await W.next(); await scan('creazione-riepilogo'); await click('[data-mpw-cancel]'); await pause(400);
       ok(left.size === 0, `Multiplayer in inglese: nessun italiano residuo (${[...left].map(([t, w]) => `«${t}» ${w}`).join(' | ')})`);
       await evaluate(`import('/src/core/i18n.js?v=${version}').then(m => m.setLanguage('it')).then(() => true)`); await pause(700);
@@ -131,7 +131,7 @@ try {
     // the matches created before Multiplayer 2.0 (no game/format in the rules) keep working: giulia opens one made with the first-version rules, through the API, and plays it through the screen
     const made = await call('giulia', 'POST', '/matches', { mode: 'human', visibility: 'private', config: { scenario: 'regionale', objective: 'vincere-elezioni', mode: 'race', weeks: 6, turnHours: 24, timeout: 'forfeit' }, player: { party: { name: 'Alleanza Verde Nord', abbr: 'AVN', color: '#2e6b3a' }, leader: { firstName: 'Giulia', lastName: 'Ferri', gender: 'donna', avatar: null }, profile: 'organizzatore', priorities: ['lavoro', 'sanita', 'ambiente'], staff: ['portavoce', 'tesoriere'], lean: 0 } });
     ok(made.ok && made.code && !made.config?.game, 'una partita con le regole della prima versione si crea e resta tale');
-    await page('friends'); await pause(900); await page('home'); await waitFor(() => evaluate(`Boolean(document.querySelector('[data-mp-open="${made.id}"]'))`), 15000);
+    await page('friends'); await pause(900); await page('games'); await waitFor(() => evaluate(`Boolean(document.querySelector('[data-mp-open="${made.id}"]'))`), 15000);
     await click(`[data-mp-open="${made.id}"]`); await pause(1200);
     const code = made.code;
     ok(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/.test(code), 'codice d’invito nel formato atteso'); await waitFor(() => text().then(t => /CODICE D’INVITO/i.test(t)), 20000).catch(async e => { console.error('LOBBY:', JSON.stringify(made).slice(0, 300), (await text()).slice(0, 500), JSON.stringify(errors).slice(0, 400)); throw e; });

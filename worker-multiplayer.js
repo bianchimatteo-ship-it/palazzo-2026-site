@@ -8,7 +8,7 @@
 //   · privacy: the plan of a player is kept in mp_turns and never returned to the other one; the true shares, the other party's resources and the seed (while the match is running) never leave the server.
 //   · rebuild: mp_events (the log) and mp_snapshots (the full state after every week) allow the whole match to be reconstructed and checked: scripts/check-multiplayer-server.mjs replays one.
 import {
-  CATALOG, SEATS, createDuel, partiesClash, forfeit, newMatchConfig, normalizePlayer, objectiveStatus, optionsFor, other, prudentDecisions, proposeDeal, resolveWeek, respondDeal, revokeDeal, validateDecisions, viewFor, stableHash
+  CATALOG, SEATS, applyNow, createDuel, doneOf, missedNext, partiesClash, forfeit, newMatchConfig, normalizePlayer, objectiveStatus, optionsFor, other, prudentDecisions, proposeDeal, resolveWeek, respondDeal, revokeDeal, validateDecisions, viewFor, stableHash
 } from './duel/duel-engine.js';
 import { CHAT_SCHEMA, chatRoutes, mayChat } from './worker-mp-chat.js';
 import { ensurePushSchema, pushNotify } from './worker-push.js';
@@ -17,7 +17,7 @@ import { nameKey } from './src/data/cosmetics.js';
 import { cardsOf, nameOf, namesOfMany, PROFILE_SCHEMA, publicProfile, searchNames, userByName, withPublicNames } from './worker-profile.js';
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel/duel-ai.js';
 import { DUEL_BASELINE } from './duel/baseline.generated.js';
-import { isAbsent as absentPlayer, TRACK_SCHEMA, abandon as abandonTrack, conclude as concludeTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, myClock, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
+import { isAbsent as absentPlayer, TRACK_SCHEMA, abandon as abandonTrack, actNow as actTrack, conclude as concludeTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, myClock, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
 import { ENDLESS, ENDLESS_CRITERIA } from './duel/duel-endless.js';
 import { AREAS, ASYNC_HOURS, CORSA_DURATIONS, FORMATS, GAMES, GHOST_LEVEL, OBJECTIVE_BY_SCENARIO, PARTITO, LIVE_LOBBY_MINUTES, LIVE_PRESENCE_SECONDS, LIVE_SECONDS, LIVE_WEEKS } from './duel/duel-rules.js';
 import { AI_LEVELS, DEAL_TYPES, DURATIONS, EXTENSION_HOURS, MISSED_LIMIT, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_FREE, THEMES, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, DEAL_LIMITS } from './duel/duel-rules.js';
@@ -115,14 +115,15 @@ async function commit(db, match, patch, extra = []) {
   const sets = ['revision = ?', 'updated_at = ?'], values = [next, patch.at];
   for (const [key, value] of Object.entries(patch.set ?? {})) { sets.push(`${key} = ?`); values.push(value); }
   const guard = db.prepare(`UPDATE mp_matches SET ${sets.join(', ')} WHERE id = ? AND revision = ?`).bind(...values, match.id, match.revision);
-  const tail = extra.map(item => item(next));
-  const results = await db.batch([guard, ...tail]);
-  if (!results[0]?.meta?.changes) return null;
+  // the other writes of the same change come BEFORE the guard, each on the revision that was read: written after it on `next`, the change that lost the race would find the revision of the one that won and pass by half
+  const tail = extra.map(item => item(match.revision));
+  const results = await db.batch([...tail, guard]);
+  if (!results.at(-1)?.meta?.changes) return null;
   return next;
 }
-const eventStmt = (db, matchId, week, seat, kind, text, at, payload = null) => next => db.prepare('INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ?').bind(matchId, week, seat, kind, text, payload ? JSON.stringify(payload) : null, at, matchId, next);
-const snapshotStmt = (db, matchId, week, state, at) => next => db.prepare('INSERT OR IGNORE INTO mp_snapshots (match_id, week, revision, state, hash, at) SELECT ?, ?, ?, ?, ?, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ?').bind(matchId, week, next, state, stableHash(parse(state)?.poll ?? {}), at, matchId, next);
-const dealStmts = (db, matchId, world, at) => world.negotiations.map(item => next => db.prepare('INSERT INTO mp_negotiations (match_id, id, from_seat, to_seat, type, status, terms, week, history, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ? ON CONFLICT(match_id, id) DO UPDATE SET status = excluded.status, history = excluded.history, updated_at = excluded.updated_at, terms = excluded.terms').bind(matchId, item.id, item.from, item.to, item.type, item.status, JSON.stringify(item.terms), item.week, JSON.stringify(item.history), at, matchId, next));
+const eventStmt = (db, matchId, week, seat, kind, text, at, payload = null) => now => db.prepare('INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) SELECT ?, ?, ?, ?, ?, ?, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ?').bind(matchId, week, seat, kind, text, payload ? JSON.stringify(payload) : null, at, matchId, now);
+const snapshotStmt = (db, matchId, week, state, at) => now => db.prepare('INSERT OR IGNORE INTO mp_snapshots (match_id, week, revision, state, hash, at) SELECT ?, ?, ?, ?, ?, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ?').bind(matchId, week, now + 1, state, stableHash(parse(state)?.poll ?? {}), at, matchId, now);
+const dealStmts = (db, matchId, world, at) => world.negotiations.map(item => now => db.prepare('INSERT INTO mp_negotiations (match_id, id, from_seat, to_seat, type, status, terms, week, history, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ? ON CONFLICT(match_id, id) DO UPDATE SET status = excluded.status, history = excluded.history, updated_at = excluded.updated_at, terms = excluded.terms').bind(matchId, item.id, item.from, item.to, item.type, item.status, JSON.stringify(item.terms), item.week, JSON.stringify(item.history), at, matchId, now));
 
 // ---------- a match: views ----------
 function viewOf(match, players, seat, turns, now) {
@@ -183,7 +184,7 @@ async function settleShared(env, db, id, clock) {
     let next = world; const eventsOut = []; const note = [];
     // missed turns: counted on the party, and the forfeit follows the rule declared before the match
     const w = JSON.parse(JSON.stringify(world));
-    for (const seat of SEATS) w.parties[seat].missed = autos.includes(seat) ? (w.parties[seat].missed ?? 0) + 1 : 0;
+    for (const seat of SEATS) w.parties[seat].missed = autos.includes(seat) ? missedNext(w, seat) : 0;
     const forfeiter = SEATS.find(seat => autos.includes(seat) && w.parties[seat].missed >= MISSED_LIMIT && parse(match.config).timeout === 'forfeit');
     if (forfeiter && ai[forfeiter] === undefined) {
       next = forfeit(w, forfeiter, 'forfait'); note.push(`${w.parties[forfeiter].name} perde per forfait dopo ${MISSED_LIMIT} turni saltati.`);
@@ -192,7 +193,7 @@ async function settleShared(env, db, id, clock) {
       next = resolved.world;
       for (const item of resolved.report.public) eventsOut.push({ seat: null, kind: item.kind ?? 'cronaca', text: item.text });
       for (const seat of SEATS) for (const line of resolved.report.private[seat]) eventsOut.push({ seat, kind: 'privato', text: line });
-      for (const seat of autos) note.push(`${w.parties[seat].name}: turno automatico (${bySeat[seat] ? 'ultima bozza' : 'linea prudente'}).`);
+      for (const seat of autos) note.push(`${w.parties[seat].name}: ${doneOf(w, seat) ? 'tempo scaduto, la settimana si chiude con le azioni già fatte' : `turno automatico (${bySeat[seat] ? 'ultima bozza' : 'linea prudente'})`}.`);
     }
     for (const text of note) eventsOut.push({ seat: null, kind: 'turno', text });
     // the AI answers the proposals it received and makes its own at the start of the new week
@@ -216,6 +217,25 @@ function aiNegotiate(world, ai) {
     for (const offer of aiProposals(w, seat, level)) { const r = proposeDeal(w, seat, offer); if (r.ok) w = r.world; }
   }
   return w;
+}
+
+// A decision taken now in a match with one shared world: applied, paid and written at once in the party of who takes it. The other player sees it when the week closes (viewFor), and two players acting in
+// the same instant never overwrite each other: the write goes through the revision of the match, and the one who arrives second is applied again on the new state.
+async function actShared(db, id, seat, body, at) {
+  for (let guard = 0; guard < 6; guard++) {
+    const match = await matchRow(db, id);
+    if (match?.status !== 'running') fail(409, 'La partita non è in corso.', { code: 'not-running' });
+    if (Number(body.week) !== match.week) fail(409, 'La settimana è già cambiata: ricarica la partita.', { code: 'stale-week', week: match.week });
+    if ((await turnsOf(db, id, match.week)).some(item => item.seat === seat && item.status === 'confirmed')) fail(409, 'Il turno è già stato confermato: non si modifica più.', { code: 'locked' });
+    const world = worldOf(match);
+    if (Number(body.n) !== (doneOf(world, seat)?.count ?? 0)) fail(409, 'Questa azione è già stata registrata.', { code: 'stale-act' });
+    const out = applyNow(world, seat, body.step);
+    if (!out.ok) fail(422, out.errors[0], { errors: out.errors, cost: out.cost });
+    const written = await commit(db, match, { at, set: { state: JSON.stringify(out.world) } }, [...out.act.lines.map(text => eventStmt(db, id, match.week, seat, 'privato', text, at)),
+      now => db.prepare("DELETE FROM mp_turns WHERE match_id = ? AND week = ? AND seat = ? AND status = 'draft' AND (SELECT revision FROM mp_matches WHERE id = ?) = ?").bind(id, match.week, seat, id, now)]);
+    if (written !== null) return out;
+  }
+  fail(409, 'La partita è cambiata: riprova.', { code: 'conflict' });
 }
 
 // ---------- start of a match ----------
@@ -713,6 +733,12 @@ async function route(request, env, db, account, url, path, body, clock, levels =
       await afterMatchFinished(db, id, at).catch(() => null);
     } else await db.prepare("UPDATE mp_matches SET status = 'abandoned', updated_at = ?, finished_at = ? WHERE id = ? AND status IN ('lobby','ready')").bind(at, at, id).run();
     return ok({ match: await respond() });
+  }
+  // ----- a decision taken now: applied and written at once, whatever the other player is doing
+  if (sub === 'turn' && subId === 'act' && method === 'POST') {
+    if (match.status !== 'running') fail(409, 'La partita non è in corso.', { code: 'not-running' });
+    const out = isTracksMatch(match) ? await actTrack(H, db, id, seat, body, at) : await actShared(db, id, seat, body, at);
+    return ok({ act: out.act, cost: out.cost, match: await respond() });
   }
   // ----- the weekly turn
   if (sub === 'turn' && (method === 'PUT' || method === 'POST') && isTracksMatch(match)) {

@@ -4,10 +4,11 @@
 import { DUEL_CATALOG } from './catalog.generated.js';
 import { DUEL_BASELINE } from './baseline.generated.js';
 import { DUEL_PARTY_CATALOG, DUEL_PARTY_SOURCE } from './party-catalog.generated.js';
-import { ENDLESS, ENDLESS_CRITERIA, endlessCloseWeek, endlessEvent, endlessFinances, endlessOpenWeek, endlessView, isEndless, endlessHabits, memberGrowth, openEndless, tiredEffects, tiredness, usualOf } from './duel-endless.js';
+import { ENDLESS, ENDLESS_CRITERIA, endlessCloseWeek, endlessEvent, endlessFinances, endlessOpenWeek, endlessView, isEndless, endlessHabits, endlessFade, memberGrowth, openEndless, tiredEffects, tiredness, usualOf } from './duel-endless.js';
 import { LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS } from '../src/ui/party-logo.js';
 import {
-  AI_LEVELS, AREAS, ASYNC_HOURS, EXPERTISE_MAX, LISTS_WEEKS, TARGET_LABELS, BASE_WEEKLY_INCOME, CONFIG_VERSION, CORSA, PARTITO, CORSA_DURATIONS, objectiveFor, DEAL_LIMITS, FORMATS, GAMES, LIVE_SECONDS, LIVE_WEEKS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES } from './duel-rules.js';
+  AI_LEVELS, AREAS, ASYNC_HOURS, EXPERTISE_MAX, LISTS_WEEKS, TARGET_LABELS, BASE_WEEKLY_INCOME, CONFIG_VERSION, CORSA, PARTITO, CORSA_DURATIONS, objectiveFor, DEAL_LIMITS, FORMATS, GAMES, LIVE_SECONDS, LIVE_WEEKS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES, BILLS, BILL_RULES
+} from './duel-rules.js';
 
 // the logo of a party of one's own, built with the shapes, symbols and second colours of the career (src/ui/party-logo.js, the same module): only a look, no effect on any number
 const cleanLogo = raw => raw && LOGO_SHAPES[raw.shape] && LOGO_SYMBOLS[raw.symbol] ? { shape: raw.shape, symbol: raw.symbol, secondary: LOGO_SECONDARY_PALETTE.includes(raw.secondary) ? raw.secondary : LOGO_SECONDARY_PALETTE[0] } : null;
@@ -372,7 +373,7 @@ export function activityBlock(world, seat, activity) {
 const respFor = (event, id) => event?.responses?.find(item => item.id === id) ?? null;
 const costOfResponse = (world, response) => ({ ap: response.cost?.ap ?? 0, funds: 0, treasury: Math.round((response.cost?.treasury ?? 0) * scaleOf(world)), capital: response.cost?.capital ?? 0 });
 
-const emptyDecisions = () => ({ activities: [], respond: null, focus: null, slate: {}, appoint: null, contrast: null, court: [], reform: false, govt: null, fee: null, program: null });
+const emptyDecisions = () => ({ activities: [], respond: null, focus: null, slate: {}, appoint: null, contrast: null, court: [], reform: false, govt: null, fee: null, program: null, bill: null });
 export function normalizeDecisions(raw = {}) {
   const out = emptyDecisions();
   out.activities = (Array.isArray(raw.activities) ? raw.activities : []).slice(0, 12).map(item => ({ id: String(item?.id ?? item).slice(0, 40), ...(item?.target ? { target: String(item.target).slice(0, 40) } : {}) }));
@@ -383,20 +384,30 @@ export function normalizeDecisions(raw = {}) {
   if (raw.contrast && typeof raw.contrast === 'object') out.contrast = { territory: String(raw.contrast.territory ?? '').slice(0, 40) };
   out.court = [...new Set((Array.isArray(raw.court) ? raw.court : []).map(item => String(item).slice(0, 20)))].slice(0, 2);
   out.reform = raw.reform === true;
+  if (raw.bill) out.bill = String(raw.bill).slice(0, 40);
   if (raw.govt && typeof raw.govt === 'object' && (raw.govt.program === true || raw.govt.nominate === true)) out.govt = { program: raw.govt.program === true, nominate: raw.govt.nominate === true };
   if (Array.isArray(raw.program)) out.program = [...new Set(raw.program.map(item => String(item).slice(0, 20)))].slice(0, 6);
   out.fee = Number.isFinite(Number(raw.fee)) && raw.fee !== null && raw.fee !== '' ? Math.round(Number(raw.fee)) : null;
   return out;
 }
 
+// ---------- what a player has already done this week ----------
+// Every decision is applied the moment it is taken (applyNow): `party.done` keeps what the week already holds, so that the points left, the weekly limits and the close of the week all read the same record.
+export const doneOf = (world, seat) => { const done = world.parties[seat].done; return done && done.week === world.week ? done : null; };
+// the turns missed in a row if this week closes by the clock: a week in which the player acted is a week played, even without the last tap
+export const missedNext = (world, seat) => doneOf(world, seat) ? 0 : (world.parties[seat].missed ?? 0) + 1;
+export const apLeft = (world, seat) => WEEKLY_AP - (doneOf(world, seat)?.ap ?? 0);
+export const usesDone = done => { const uses = {}; for (const item of done?.plan.activities ?? []) uses[item.id] = (uses[item.id] ?? 0) + 1; return uses; };
+
 // The only function that decides whether a plan is legal. The server calls it before it stores a plan and again before it resolves; the interface calls it to show costs.
 export function validateDecisions(world, seat, input) {
   const d = normalizeDecisions(input);
   const party = world.parties[seat];
   const errors = [];
+  const done = doneOf(world, seat), before = done?.plan ?? null;
   const total = { ap: 0, funds: 0, treasury: 0, capital: 0 };
   const add = cost => { for (const key of Object.keys(total)) total[key] += cost[key] ?? 0; };
-  const uses = {};
+  const uses = usesDone(done);
   for (const item of d.activities) {
     const activity = CATALOG[item.id];
     if (!activity) { errors.push(`Attività sconosciuta: ${item.id}.`); continue; }
@@ -409,7 +420,8 @@ export function validateDecisions(world, seat, input) {
     add(activityCost(world, activity));
   }
   const event = eventOf(world, world.week);
-  if (d.respond) {
+  if (d.respond && before?.respond) errors.push('Hai già risposto all’evento di questa settimana.');
+  else if (d.respond) {
     const response = event && d.respond.eventId === event.id ? respFor(event, d.respond.responseId) : null;
     if (!response) errors.push('Risposta all’evento non valida per questa settimana.'); else add(costOfResponse(world, response));
   }
@@ -423,37 +435,48 @@ export function validateDecisions(world, seat, input) {
     if (!pick) { errors.push('Candidato non valido.'); continue; }
     if (party.slate[tid]?.id !== pick.id) total.treasury += pick.cost;
   }
-  if (d.appoint) {
+  if (d.appoint && before?.appoint) errors.push('Una sola nomina a settimana.');
+  else if (d.appoint) {
     const candidate = STAFF[d.appoint.role] ? staffCandidates(world, seat, d.appoint.role).find(item => item.id === d.appoint.candidateId) : null;
     if (!candidate) errors.push('Nomina non valida.'); else if (party.staff[d.appoint.role]?.id !== candidate.id) { total.treasury += Math.round(STAFF_COST.treasury * scaleOf(world)); total.capital += STAFF_COST.capital; }
     else d.appoint = null;
   }
-  if (d.contrast) {
+  if (d.contrast && before?.contrast) errors.push('Una sola campagna di contrasto a settimana.');
+  else if (d.contrast) {
     if (!world.territories.some(item => item.id === d.contrast.territory)) errors.push('Territorio della campagna di contrasto non valido.');
     else { total.ap += 1; total.treasury += Math.round(500 * scaleOf(world)); }
   }
+  if (before && d.court.length && (before.court.length + d.court.length > 2 || d.court.some(id => before.court.includes(id)))) errors.push('Al massimo due partiti diversi da avvicinare ogni settimana.');
   for (const id of d.court) { if (!world.ai.some(item => item.id === id)) errors.push('Partito da avvicinare non valido.'); else { total.ap += 1; total.capital += 1; } }
-  if (d.reform) {
+  if (d.reform && before?.reform) errors.push('Hai già presentato la riforma questa settimana.');
+  else if (d.reform) {
     if (world.config.objective !== 'riforma' || !world.electionWeek || world.week <= world.electionWeek) errors.push('La riforma si può presentare dopo le elezioni, solo se è l’obiettivo della partita.');
     else { total.ap += 2; total.capital += 3; }
+  }
+  if (d.bill) {
+    const why = before?.bill ? 'Hai già presentato una proposta di legge questa settimana.' : billBlock(world, seat, d.bill);
+    if (why) errors.push(why); else { total.ap += BILL_RULES.ap; total.capital += BILL_RULES.capital; }
   }
   if (d.govt) {
     const g = world.govt;
     if (!g || g.phase !== 'incarico' || g.holder !== seat) errors.push('Il programma e la nomina del Governo spettano a chi ha ricevuto l’incarico.');
     else {
-      if (d.govt.nominate && !(g.program || d.govt.program)) errors.push('Prima di nominare il Governo serve presentare il programma.');
-      if (d.govt.program && g.program) errors.push('Il programma è già stato presentato.');
+      if (d.govt.nominate && !(g.program || d.govt.program || before?.govt?.program)) errors.push('Prima di nominare il Governo serve presentare il programma.');
+      if (d.govt.program && (g.program || before?.govt?.program)) errors.push('Il programma è già stato presentato.');
+      if (d.govt.nominate && before?.govt?.nominate) errors.push('I ministri sono già stati nominati.');
       if (d.govt.program && !g.program) { total.ap += GOVT_LIMITS.program.ap; total.capital += GOVT_LIMITS.program.capital; }
       if (d.govt.nominate) { total.ap += GOVT_LIMITS.nominate.ap; total.capital += GOVT_LIMITS.nominate.capital; }
     }
   }
   if (d.program) {
-    if (!programOpen(world, party)) errors.push('Il programma del partito si rinnova una volta per legislatura.');
+    if (!programOpen(world, party) || before?.program) errors.push('Il programma del partito si rinnova una volta per legislatura.');
     else if (d.program.some(id => !THEMES[id]) || d.program.length < 3 || d.program.length > 4) errors.push('Il programma ha da tre a quattro priorità.');
     else { total.ap += PROGRAM_COST.ap; total.capital += PROGRAM_COST.capital; }
   }
+  if (d.fee !== null && before && before.fee !== null) errors.push('La quota di iscrizione si cambia una volta a settimana.');
   if (d.fee !== null && (d.fee < 10 || d.fee > 100)) errors.push('La quota di iscrizione deve stare tra 10 e 100 €.');
-  if (total.ap > WEEKLY_AP) errors.push(`Servono ${total.ap} punti azione: ne hai ${WEEKLY_AP}.`);
+  const points = apLeft(world, seat);
+  if (total.ap > points) errors.push(`Servono ${total.ap} punti azione: ne hai ${points}.`);
   if (total.funds > party.res.funds) errors.push(`Servono ${total.funds} € di fondi personali: ne hai ${Math.floor(party.res.funds)}.`);
   if (total.treasury > party.res.treasury) errors.push(`Servono ${total.treasury} € dalla tesoreria: ne ha ${Math.floor(party.res.treasury)}.`);
   if (total.capital > party.res.capital) errors.push(`Servono ${total.capital} punti di capitale politico: ne hai ${Math.floor(party.res.capital)}.`);
@@ -467,6 +490,7 @@ export const programOpen = (world, party) => Boolean(world.endless) && world.end
 export function prudentDecisions(world, seat) {
   const party = world.parties[seat];
   const plan = emptyDecisions();
+  if (doneOf(world, seat)) return plan;   // who has already acted this week closes it with what he did: nothing is added in his name
   let ap = 0, funds = party.res.funds;
   for (const id of ['cittadini', 'diretta-domande', 'ascolto', 'intervista']) {
     const activity = CATALOG[id]; const cost = activityCost(world, activity);
@@ -568,6 +592,111 @@ function applyRisk(party, e, scale) {
   if (network) party.network = clamp(party.network + network * 0.25);
 }
 
+// The decisions that touch only the party that takes them: the same lines whether they are applied at once (applyNow) or with the close of the week (resolveWeek).
+function applyPlan(world, seat, plan, { rand, lines, event, say }) {
+  const party = world.parties[seat], scenario = SCENARIOS[world.config.scenario], week = world.week;
+  for (const item of plan.activities) {
+    const activity = CATALOG[item.id];
+    applyActivity(world, party, activity, rand, lines, item.target ?? null);
+    const aim = activity.target ? activityTargets(world, seat, activity).find(entry => entry.id === item.target)?.label : null;
+    lines.push(aim ? `${activity.label} (${aim}): eseguita.` : `${activity.label}: eseguita.`);
+  }
+  if (plan.respond && event) {
+    const response = respFor(event, plan.respond.responseId); const cost = costOfResponse(world, response);
+    party.res.treasury -= cost.treasury; party.res.capital -= cost.capital;
+    for (const [key, amount] of Object.entries(response.stats ?? {})) gainStat(party, key, amount, key === 'notoriety' ? staffMult(party, 'portavoce', 'notoriety') : 1);
+    if (response.org?.militants) party.org.militants += Math.round(party.org.members0 * 0.004 * response.org.militants * 10) / 10;
+    if (response.theme) party.heat.push({ territories: event.territories, bonus: 0.035 * response.theme * (party.priorities.includes(event.theme) ? 1.4 : 1) * (1 + 0.06 * expertiseOf(party, event.theme)), until: week + 3 });
+    lines.push(`Risposta all’evento: «${response.label}».`);
+    say.push({ kind: 'evento', seat, text: `${party.name} risponde a «${event.label}»: ${response.label.toLowerCase()}.` });
+  }
+  for (const [tid, id] of Object.entries(plan.slate)) {
+    const pick = candidatePool(world, seat, tid).find(item => item.id === id);
+    if (pick && party.slate[tid]?.id !== pick.id) { party.res.treasury -= pick.cost; party.slate[tid] = pick; lines.push(`Candidato ${scenario.unit === 'circoscrizione' ? 'in' : 'a'} ${world.territories.find(t => t.id === tid).label}: ${pick.name} (forza ${pick.strength}).`); }
+  }
+  if (plan.appoint) {
+    const candidate = staffCandidates(world, seat, plan.appoint.role).find(item => item.id === plan.appoint.candidateId);
+    party.res.treasury -= Math.round(STAFF_COST.treasury * scaleOf(world)); party.res.capital -= STAFF_COST.capital;
+    party.staff[plan.appoint.role] = world.endless ? { ...candidate, since: week } : candidate;
+    lines.push(`Nomina: ${candidate.name} come ${STAFF[plan.appoint.role].label.toLowerCase()} (competenza ${Math.round(candidate.quality * 100)}%).`);
+    say.push({ kind: 'nomina', seat, text: `${party.name} nomina ${candidate.name} come ${STAFF[plan.appoint.role].label.toLowerCase()}.` });
+  }
+  if (plan.program) {
+    const added = plan.program.filter(id => !party.priorities.includes(id)); party.res.capital -= PROGRAM_COST.capital; party.programTerm = world.endless.term; party.priorities = [...plan.program];
+    if (added.length) party.stats.reputation = clamp(party.stats.reputation - 0.5 * added.length); else { party.stats.reputation = clamp(party.stats.reputation + 0.6); party.org.cohesion = clamp(party.org.cohesion + 2); }
+    const names = plan.program.map(id => THEMES[id].toLowerCase()).join(', '); lines.push(added.length ? `Programma del partito cambiato: ${names}. Le nuove priorità costano credibilità.` : `Programma del partito confermato: ${names}.`);
+    say.push({ kind: 'programma', seat, text: `${party.name} ${added.length ? 'cambia il programma' : 'conferma il programma'}: ${names}.` });
+  }
+  if (plan.fee !== null && plan.fee !== party.org.fee) {
+    const delta = plan.fee - party.org.fee;
+    if (delta > 0) party.org.members = Math.round(party.org.members * (1 - Math.min(0.08, delta / 400)));
+    else party.org.members = Math.round(party.org.members * (1 + Math.min(0.05, -delta / 600)));
+    party.org.fee = plan.fee; lines.push(`Quota di iscrizione: ${plan.fee} €.`);
+  }
+  for (const id of plan.court) {
+    const target = world.ai.find(item => item.id === id);
+    const gain = (1 + party.network * 0.02) * (1 + (profileOf(party).bonus.deals ?? 0)) * (1.2 - Math.min(1, Math.abs(target.lean - party.lean)) * 0.6);
+    party.closeness[id] = r2((party.closeness[id] ?? 0) + gain);
+    lines.push(`Contatti con ${target.name}: vicinanza ${r1(party.closeness[id])}.`);
+  }
+}
+
+// ---------- a decision taken now ----------
+// applyNow(world, seat, step) → { ok, world, act } | { ok: false, errors }. The step is a plan with only what the player does in this moment; it is validated by the same function as a whole plan, paid at once,
+// applied at once to a COPY of the world and written in `party.done`. The dice of a step depend on the match, the week and its number in the week: asking again never rolls them twice.
+// What the week settles for both (contrast campaigns, the mandate to govern, a reform in the assembly, the campaign in a territory) is decided and paid here, and has its outcome when the week closes.
+const FACTS = [['consensus', 'Consenso', p => p.stats.consensus], ['popularity', 'Popolarità', p => p.stats.popularity], ['notoriety', 'Notorietà', p => p.stats.notoriety], ['reputation', 'Reputazione', p => p.stats.reputation], ['influence', 'Influenza', p => p.stats.influence], ['experience', 'Esperienza', p => p.stats.experience],
+  ['funds', 'Fondi personali', p => p.res.funds], ['treasury', 'Tesoreria', p => p.res.treasury], ['capital', 'Capitale politico', p => p.res.capital], ['prep', 'Preparazione', p => p.res.prep],
+  ['members', 'Iscritti', p => p.org.members], ['militants', 'Militanti', p => p.org.militants], ['cohesion', 'Coesione', p => p.org.cohesion], ['discipline', 'Disciplina', p => p.org.discipline], ['conflicts', 'Conflitti', p => p.org.conflicts], ['sections', 'Sezioni', p => p.org.sections], ['support', 'Slancio nei sondaggi', p => p.supportBonus], ['network', 'Rete di relazioni', p => p.network]];
+const factsOf = party => Object.fromEntries(FACTS.map(([key, , read]) => [key, read(party) ?? 0]));
+const changesOf = (from, to) => FACTS.map(([key, label]) => ({ key, label, from: r1(from[key]), to: r1(to[key]) })).filter(item => item.from !== item.to);
+const isEmpty = d => !d.activities.length && !d.respond && !d.focus && !Object.keys(d.slate).length && !d.appoint && !d.contrast && !d.court.length && !d.reform && !d.govt && d.fee === null && !d.program && !d.bill;
+function titleOf(world, seat, d) {
+  const place = id => world.territories.find(item => item.id === id)?.label ?? '';
+  if (d.activities.length) return d.activities.map(item => CATALOG[item.id].label).join(', ');
+  if (d.respond) return `Risposta: ${respFor(eventOf(world, world.week), d.respond.responseId).label}`;
+  if (d.appoint) return `Nomina: ${STAFF[d.appoint.role].label}`;
+  if (Object.keys(d.slate).length) return `Lista: ${Object.keys(d.slate).map(place).join(', ')}`;
+  if (d.contrast) return `Campagna di contrasto: ${place(d.contrast.territory)}`;
+  if (d.court.length) return `Contatti con ${d.court.map(id => world.ai.find(item => item.id === id)?.name ?? '').join(' e ')}`;
+  if (d.reform) return 'Riforma presentata in Assemblea';
+  if (d.bill) return `Proposta di legge: ${BILLS.find(item => item.id === d.bill).label}`;
+  if (d.govt) return d.govt.program ? 'Programma di Governo' : 'Nomina dei ministri';
+  if (d.program) return 'Programma del partito';
+  if (d.fee !== null) return `Quota di iscrizione: ${d.fee} €`;
+  return `Campagna della settimana${d.focus?.territory ? `: ${place(d.focus.territory)}` : ''}`;
+}
+export const mergeDecisions = (first, second) => {
+  if (!first) return second;
+  return { activities: [...first.activities, ...second.activities], respond: second.respond ?? first.respond, focus: second.focus ?? first.focus, slate: { ...first.slate, ...second.slate }, appoint: second.appoint ?? first.appoint, contrast: second.contrast ?? first.contrast, court: [...new Set([...first.court, ...second.court])], reform: first.reform || second.reform,
+    govt: first.govt || second.govt ? { program: Boolean(first.govt?.program || second.govt?.program), nominate: Boolean(first.govt?.nominate || second.govt?.nominate) } : null, fee: second.fee ?? first.fee, program: second.program ?? first.program, bill: second.bill ?? first.bill };
+};
+export function applyNow(input, seat, step) {
+  if (input.status !== 'running') return { ok: false, errors: ['La partita è conclusa.'], cost: null };
+  const check = validateDecisions(input, seat, step), d = check.decisions;
+  if (!check.ok) return { ok: false, errors: check.errors, cost: check.cost };
+  if (isEmpty(d)) return { ok: false, errors: ['Nessuna decisione da eseguire.'], cost: check.cost };
+  const world = jsonClone(input), party = world.parties[seat], week = world.week, before = factsOf(party);
+  const done = doneOf(world, seat) ?? { week, ap: 0, plan: emptyDecisions(), items: [], public: [], face: publicParty(input, seat) };
+  const title = titleOf(world, seat, d), lines = [];
+  applyPlan(world, seat, d, { rand: rngFor(world.seed, 'atto', week, seat, done.count ?? 0), lines, event: eventOf(world, week), say: done.public });
+  if (d.contrast) { party.res.treasury -= Math.round(500 * scaleOf(world)); lines.push('Campagna di contrasto decisa: l’effetto arriva con la chiusura della settimana.'); }
+  if (d.reform) { party.res.capital -= 3; lines.push('Riforma presentata: l’Assemblea vota alla chiusura della settimana.'); }
+  if (d.bill) { const count = billSupport(world, seat, BILLS.find(item => item.id === d.bill)); party.res.capital -= BILL_RULES.capital; lines.push(`Proposta depositata: oggi avrebbe ${count.votes} voti su ${count.total}. L’Assemblea vota alla chiusura della settimana.`); }
+  if (d.govt?.program) { party.res.capital -= GOVT_LIMITS.program.capital; lines.push('Programma di Governo depositato.'); }
+  if (d.govt?.nominate) { party.res.capital -= GOVT_LIMITS.nominate.capital; lines.push('Ministri scelti: il voto di fiducia arriva alla chiusura della settimana.'); }
+  if (d.focus) lines.push(`Campagna della settimana: ${world.territories.find(item => item.id === d.focus.territory)?.label ?? 'nessun territorio'}${d.focus.theme ? `, tema «${THEMES[d.focus.theme]}»` : ''}.`);
+  done.plan = mergeDecisions(done.plan, d); done.ap += check.cost.ap;
+  const changes = changesOf(before, factsOf(party));
+  const item = { n: done.items.length + 1, title, ap: check.cost.ap, lines, changes };
+  // a campaign can be moved until the week closes: the last choice is the one that counts, and the list keeps one line for it
+  if (d.focus && !check.cost.ap && !d.activities.length) done.items = done.items.filter(entry => entry.kind !== 'focus');
+  done.items.push(d.focus && !d.activities.length ? { ...item, kind: 'focus' } : item);
+  done.count = (done.count ?? 0) + 1;
+  party.done = done;
+  return { ok: true, world, act: item, cost: check.cost, errors: [] };
+}
+
 // ---------- one week ----------
 // resolveWeek(world, {A, B}) → { world, report }. Both plans are validated again and applied to a COPY of the world, each only to its own party and in a fixed order (A then B), so the result never
 // depends on who confirmed first. The few effects that cross over (contrast campaigns, the courting of the same party) are computed from the state at the start of the week.
@@ -578,13 +707,16 @@ export function resolveWeek(input, plans) {
   const scenario = SCENARIOS[world.config.scenario];
   const start = jsonClone(world.parties);
   const report = { week, public: [], private: { A: [], B: [] }, decisions: {} };
-  const applied = {};
+  const applied = {}, whole = {};
   for (const seat of SEATS) {
     const check = validateDecisions(world, seat, plans?.[seat] ?? prudentDecisions(world, seat));
     const plan = check.ok ? check.decisions : validateDecisions(world, seat, prudentDecisions(world, seat)).decisions;
     if (!check.ok) report.private[seat].push(`Piano non valido, applicata la linea prudente: ${check.errors[0]}`);
-    applied[seat] = plan;
-    report.decisions[seat] = { activities: plan.activities.length };
+    // `applied` is what is left to apply, `whole` the week as the player lived it: what he already did and paid is never done nor paid twice
+    const done = doneOf(world, seat);
+    applied[seat] = plan; whole[seat] = mergeDecisions(done?.plan ?? null, plan);
+    report.decisions[seat] = { activities: whole[seat].activities.length };
+    report.public.push(...(done?.public ?? []));
   }
   if (world.endless) endlessOpenWeek(world, week, report, rngFor, appealOf);
   const event = eventOf(world, week);
@@ -593,60 +725,17 @@ export function resolveWeek(input, plans) {
     const party = world.parties[seat]; const plan = applied[seat];
     const rand = rngFor(world.seed, 'week', week, seat);
     const lines = report.private[seat];
-    const uses = {};
-    for (const item of plan.activities) {
-      const activity = CATALOG[item.id]; uses[item.id] = (uses[item.id] ?? 0) + 1;
-      applyActivity(world, party, activity, rand, lines, item.target ?? null);
-      const aim = activity.target ? activityTargets(world, seat, activity).find(entry => entry.id === item.target)?.label : null;
-      lines.push(aim ? `${activity.label} (${aim}): eseguita.` : `${activity.label}: eseguita.`);
-    }
-    if (plan.respond && event) {
-      const response = respFor(event, plan.respond.responseId); const cost = costOfResponse(world, response);
-      party.res.treasury -= cost.treasury; party.res.capital -= cost.capital;
-      for (const [key, amount] of Object.entries(response.stats ?? {})) gainStat(party, key, amount, key === 'notoriety' ? staffMult(party, 'portavoce', 'notoriety') : 1);
-      if (response.org?.militants) party.org.militants += Math.round(party.org.members0 * 0.004 * response.org.militants * 10) / 10;
-      if (response.theme) party.heat.push({ territories: event.territories, bonus: 0.035 * response.theme * (party.priorities.includes(event.theme) ? 1.4 : 1) * (1 + 0.06 * expertiseOf(party, event.theme)), until: week + 3 });
-      lines.push(`Risposta all’evento: «${response.label}».`);
-      report.public.push({ kind: 'evento', seat, text: `${party.name} risponde a «${event.label}»: ${response.label.toLowerCase()}.` });
-    }
-    for (const [tid, id] of Object.entries(plan.slate)) {
-      const pick = candidatePool(world, seat, tid).find(item => item.id === id);
-      if (pick && party.slate[tid]?.id !== pick.id) { party.res.treasury -= pick.cost; party.slate[tid] = pick; lines.push(`Candidato ${scenario.unit === 'circoscrizione' ? 'in' : 'a'} ${world.territories.find(t => t.id === tid).label}: ${pick.name} (forza ${pick.strength}).`); }
-    }
-    if (plan.appoint) {
-      const candidate = staffCandidates(world, seat, plan.appoint.role).find(item => item.id === plan.appoint.candidateId);
-      party.res.treasury -= Math.round(STAFF_COST.treasury * scaleOf(world)); party.res.capital -= STAFF_COST.capital;
-      party.staff[plan.appoint.role] = world.endless ? { ...candidate, since: week } : candidate;
-      lines.push(`Nomina: ${candidate.name} come ${STAFF[plan.appoint.role].label.toLowerCase()} (competenza ${Math.round(candidate.quality * 100)}%).`);
-      report.public.push({ kind: 'nomina', seat, text: `${party.name} nomina ${candidate.name} come ${STAFF[plan.appoint.role].label.toLowerCase()}.` });
-    }
-    if (plan.program) {
-      const added = plan.program.filter(id => !party.priorities.includes(id)); party.res.capital -= PROGRAM_COST.capital; party.programTerm = world.endless.term; party.priorities = [...plan.program];
-      if (added.length) party.stats.reputation = clamp(party.stats.reputation - 0.5 * added.length); else { party.stats.reputation = clamp(party.stats.reputation + 0.6); party.org.cohesion = clamp(party.org.cohesion + 2); }
-      const names = plan.program.map(id => THEMES[id].toLowerCase()).join(', '); lines.push(added.length ? `Programma del partito cambiato: ${names}. Le nuove priorità costano credibilità.` : `Programma del partito confermato: ${names}.`);
-      report.public.push({ kind: 'programma', seat, text: `${party.name} ${added.length ? 'cambia il programma' : 'conferma il programma'}: ${names}.` });
-    }
-    if (plan.fee !== null && plan.fee !== party.org.fee) {
-      const delta = plan.fee - party.org.fee;
-      if (delta > 0) party.org.members = Math.round(party.org.members * (1 - Math.min(0.08, delta / 400)));
-      else party.org.members = Math.round(party.org.members * (1 + Math.min(0.05, -delta / 600)));
-      party.org.fee = plan.fee; lines.push(`Quota di iscrizione: ${plan.fee} €.`);
-    }
-    for (const id of plan.court) {
-      const target = world.ai.find(item => item.id === id);
-      const gain = (1 + party.network * 0.02) * (1 + (profileOf(party).bonus.deals ?? 0)) * (1.2 - Math.min(1, Math.abs(target.lean - party.lean)) * 0.6);
-      party.closeness[id] = r2((party.closeness[id] ?? 0) + gain);
-      lines.push(`Contatti con ${target.name}: vicinanza ${r1(party.closeness[id])}.`);
-    }
+    applyPlan(world, seat, plan, { rand, lines, event, say: report.public });
+    const uses = usesDone({ plan: whole[seat] });
     party.uses = uses;
-    if (world.endless) endlessHabits(party, uses);
+    if (world.endless) { endlessHabits(party, uses); endlessFade(party); }
   }
   // contrast campaigns (from the state at the start of the week; announced afterwards)
   for (const seat of SEATS) {
-    const plan = applied[seat]; if (!plan.contrast) continue;
+    const plan = whole[seat]; if (!plan.contrast) continue;
     const party = world.parties[seat]; const rival = world.parties[other(seat)];
     const rand = rngFor(world.seed, 'contrast', week, seat);
-    party.res.treasury -= Math.round(500 * scaleOf(world));
+    if (applied[seat].contrast) party.res.treasury -= Math.round(500 * scaleOf(world));
     rival.afflictions.push({ territory: plan.contrast.territory, factor: 0.95, until: week + 2, from: seat });
     const backlash = start[other(seat)].stats.reputation > start[seat].stats.reputation + 10 && rand() < 0.35;
     if (backlash) party.stats.reputation = clamp(party.stats.reputation - 1.2);
@@ -657,7 +746,7 @@ export function resolveWeek(input, plans) {
   // the focus of the week and the courting that competes for the same party
   const focusOf = {};
   for (const seat of SEATS) {
-    const plan = applied[seat]; const party = world.parties[seat];
+    const plan = whole[seat]; const party = world.parties[seat];
     if (plan.focus?.territory) {
       const align = plan.focus.theme ? (party.priorities.includes(plan.focus.theme) ? 1 : 0.6) : 0.7;
       const heat = event && event.theme === plan.focus.theme ? 1.5 : 1;
@@ -751,11 +840,12 @@ export function resolveWeek(input, plans) {
   report.deals = deals;
   // election and objective
   if (world.electionWeek === week) runElection(world, report);
-  settleReform(world, week, applied, report);
-  settleGovt(world, week, applied, report);
+  settleReform(world, week, applied, whole, report);
+  settleBills(world, week, applied, whole, report);
+  settleGovt(world, week, applied, whole, report);
   if (world.endless) endlessCloseWeek(world, week, report, { rngFor, blocOf });
   evaluateWeek(world, week, report);
-  for (const seat of SEATS) world.private[seat] = { report: { week, lines: report.private[seat] } };
+  for (const seat of SEATS) { world.private[seat] = { report: { week, lines: [...(world.parties[seat].done?.week === week ? world.parties[seat].done.items.filter(item => item.kind !== 'focus').flatMap(item => item.lines) : []), ...report.private[seat]] } }; delete world.parties[seat].done; }
   world.reports.push({ week, public: report.public, poll: published, event: report.event });
   world.reports = world.reports.slice(-12);
   for (const item of report.public) world.log.push({ week, kind: item.kind, text: item.text });
@@ -803,13 +893,48 @@ function runElection(world, report) {
   report.public.push({ kind: 'elezioni', text: `Elezioni: ${ranking.slice(0, 4).map(([pid, count]) => `${label(pid)} ${count} seggi`).join(', ')}.` });
 }
 function reformOf(world) { return REFORMS.find(item => item.id === world.config.reform) ?? null; }
-function settleReform(world, week, applied, report) {
+// ---------- the bills ----------
+// Who would vote for a text today: the seats of who presents it, the other party when an agreement binds the two, and every group near enough to it. A group that has been met forgives some distance: the way to a majority is
+// made of the text one picks and of the people one meets before. The same count is shown before presenting and made at the vote.
+export function billSupport(world, seat, bill) {
+  const seats = world.election?.seats ?? {}, total = SCENARIOS[world.config.scenario].seats, partner = other(seat), party = world.parties[seat];
+  const tied = world.deals.some(item => item.status === 'accettata' && item.until >= world.week && [item.from, item.to].includes(seat) && [item.from, item.to].includes(partner) && ['alleanza', 'governo', 'sostegno'].includes(item.type) && (item.type !== 'sostegno' || item.from === partner));
+  const groups = world.ai.map(item => ({ id: item.id, name: item.name, seats: seats[item.id] ?? 0, yes: Math.abs(item.lean - bill.lean) <= 0.32 + Math.min(0.55, (party.closeness[item.id] ?? 0) * 0.12) })).filter(item => item.seats > 0);
+  const rival = world.parties[partner], near = tied || Math.abs((rival.lean ?? 0) - bill.lean) <= 0.12;
+  return { votes: (seats[seat] ?? 0) + (near ? seats[partner] ?? 0 : 0) + groups.filter(item => item.yes).reduce((sum, item) => sum + item.seats, 0), total, groups: [...((seats[partner] ?? 0) ? [{ id: partner, name: rival.name, seats: seats[partner], yes: near }] : []), ...groups] };
+}
+export const billsOpen = world => world.config.v === 2 && Boolean(world.election);
+// Why a bill cannot be presented now (null: it can). Without `id`: whether any can.
+export function billBlock(world, seat, id = null) {
+  if (!billsOpen(world)) return 'Le proposte di legge si presentano dopo le elezioni politiche.';
+  if (!(world.election.seats?.[seat] > 0)) return 'Alle ultime elezioni politiche non hai ottenuto seggi.';
+  const mine = (world.laws ?? []).filter(item => item.seat === seat), last = mine.at(-1);
+  if (last && world.week - last.week < BILL_RULES.every) return `Il calendario dell’Assemblea riapre alla settimana ${last.week + BILL_RULES.every}.`;
+  if (id === null) return null;
+  if (!BILLS.some(item => item.id === id)) return 'Proposta di legge non valida.';
+  if ((world.laws ?? []).some(item => item.id === id && item.passed && world.week - item.week < ENDLESS.term * 2)) return 'È già legge: serve un altro testo.';
+  if (mine.some(item => item.id === id && world.week - item.week < BILL_RULES.again)) return 'Respinta da poco: l’Assemblea non la riprende ancora.';
+  return null;
+}
+function settleBills(world, week, applied, whole, report) {
+  for (const seat of SEATS) {
+    const bill = BILLS.find(item => item.id === whole[seat].bill); if (!bill || !billsOpen(world)) continue;
+    const party = world.parties[seat], count = billSupport(world, seat, bill), passed = count.votes > count.total / 2, own = party.priorities.includes(bill.theme);
+    if (applied[seat].bill) party.res.capital -= BILL_RULES.capital;
+    if (passed) { gainStat(party, 'reputation', own ? 2 : 1.4); gainStat(party, 'consensus', 0.8); gainStat(party, 'influence', 1); party.heat.push({ territories: world.territories.map(item => item.id), bonus: own ? 0.03 : 0.02, until: week + 4 }); }
+    else { party.stats.reputation = clamp(party.stats.reputation - 0.8); if (own) gainStat(party, 'notoriety', 0.4); }
+    world.laws = [...(world.laws ?? []), { seat, id: bill.id, label: bill.label, theme: bill.theme, week, votes: count.votes, total: count.total, passed }].slice(-BILL_RULES.kept);
+    report.public.push({ kind: 'legge', seat, text: `${party.name} porta in Assemblea «${bill.label}»: ${count.votes} voti favorevoli su ${count.total}, ${passed ? 'è legge' : 'respinta'}.` });
+    report.private[seat].push(`Proposta di legge «${bill.label}»: ${passed ? `approvata con ${count.votes} voti. Crescono reputazione e influenza.` : `respinta, ${count.votes} voti su ${count.total}. ${count.groups.filter(item => !item.yes).sort((a, b) => b.seats - a.seats)[0]?.name ?? 'L’opposizione'} ha votato contro.`}`);
+  }
+}
+function settleReform(world, week, applied, whole, report) {
   if (world.config.objective !== 'riforma' || !world.election || week <= world.election.week) return;
   const reform = reformOf(world);
   for (const seat of SEATS) {
-    if (!applied[seat].reform) continue;
+    if (!whole[seat].reform) continue;
     const party = world.parties[seat]; const total = SCENARIOS[world.config.scenario].seats; const seats = world.election.seats;
-    party.res.capital -= 3;
+    if (applied[seat].reform) party.res.capital -= 3;
     let votes = seats[seat] ?? 0;
     const partner = other(seat);
     const live = world.deals.filter(item => item.status === 'accettata' && item.until >= week);
@@ -873,7 +998,7 @@ function govtDetail(world, seat, bloc, total) {
   return g.holder === seat ? `Hai l’incarico: blocco ${bloc.seats} seggi su ${need}; ${step}.` : `L’incarico è dell’avversario; il tuo blocco ha ${bloc.seats} seggi su ${need}.`;
 }
 // Consultations → mandate → programme → nomination → vote of confidence. Every step is an event of the engine: a majority of seats alone never makes a Government.
-function settleGovt(world, week, applied, report) {
+function settleGovt(world, week, applied, whole, report) {
   const g = world.govt;
   if (!g || ['formato', 'fallito'].includes(g.phase) || week <= g.since) return;
   const total = SCENARIOS[world.config.scenario].seats; const need = Math.floor(total / 2) + 1;
@@ -887,9 +1012,9 @@ function settleGovt(world, week, applied, report) {
     say('governo', `Consultazioni concluse: il Presidente affida l’incarico a ${name(g.holder)} (blocco di ${rows[0].bloc.seats} seggi su ${total}; ne servono ${need}).`);
     return;
   }
-  const holder = g.holder; const plan = applied[holder]?.govt; const party = world.parties[holder];
-  if (plan?.program && !g.program) { party.res.capital -= GOVT_LIMITS.program.capital; g.program = true; say('governo', `${name(holder)} presenta il programma di Governo.`); }
-  if (plan?.nominate && g.program && !g.nominated) { party.res.capital -= GOVT_LIMITS.nominate.capital; g.nominated = true; say('governo', `${name(holder)} scioglie la riserva e nomina i ministri.`); }
+  const holder = g.holder; const plan = whole[holder]?.govt, fresh = applied[holder]?.govt; const party = world.parties[holder];
+  if (plan?.program && !g.program) { if (fresh?.program) party.res.capital -= GOVT_LIMITS.program.capital; g.program = true; say('governo', `${name(holder)} presenta il programma di Governo.`); }
+  if (plan?.nominate && g.program && !g.nominated) { if (fresh?.nominate) party.res.capital -= GOVT_LIMITS.nominate.capital; g.nominated = true; say('governo', `${name(holder)} scioglie la riserva e nomina i ministri.`); }
   if (g.nominated) {
     const bloc = blocOf(world, holder, 'government');
     const passed = bloc.seats >= need;
@@ -1059,7 +1184,8 @@ const publicParty = (world, seat) => {
   const p = world.parties[seat];
   return { seat, kind: p.kind, name: p.name, abbr: p.abbr, color: p.color, logo: p.logo ?? null, leader: p.leader, profile: p.profile, priorities: p.priorities, ...(p.positions ? { positions: p.positions } : {}), ...(p.description ? { description: p.description } : {}), ...(p.orientation ? { orientation: p.orientation } : {}), stats: { reputation: r1(p.stats.reputation), notoriety: r1(p.stats.notoriety) }, org: { members: Math.round(p.org.members / 10) * 10, sections: p.org.sections }, staff: Object.fromEntries(Object.entries(p.staff).map(([role, person]) => [role, { name: person.name }])), slate: Object.fromEntries(Object.entries(p.slate).map(([tid, c]) => [tid, { name: c.name, type: c.type }])), level: p.level, lean: p.lean };
 };
-const privateParty = (world, seat) => { const p = world.parties[seat]; return { ...publicParty(world, seat), stats: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, r1(v)])), res: { funds: Math.round(p.res.funds), treasury: Math.round(p.res.treasury), capital: r1(p.res.capital), prep: r1(p.res.prep) }, org: { ...p.org, militants: r1(p.org.militants), members: Math.round(p.org.members) }, slate: p.slate, staff: p.staff, closeness: p.closeness, network: r1(p.network), uses: p.uses, missed: p.missed ?? 0, areas: Object.fromEntries(Object.keys(AREAS).map(id => [id, Math.round(areaOf(p, id))])), expertise: p.expertise ?? {}, pending: (p.pending ?? []).map(item => ({ id: item.id, since: item.since, due: item.due, hint: CATALOG[item.id]?.later?.hint ?? '' })) }; };
+const doneView = (world, seat) => { const done = doneOf(world, seat); return { ap: done?.ap ?? 0, left: apLeft(world, seat), count: done?.count ?? 0, items: done?.items ?? [], plan: done?.plan ?? emptyDecisions() }; };
+const privateParty = (world, seat) => { const p = world.parties[seat]; return { ...publicParty(world, seat), stats: Object.fromEntries(Object.entries(p.stats).map(([k, v]) => [k, r1(v)])), res: { funds: Math.round(p.res.funds), treasury: Math.round(p.res.treasury), capital: r1(p.res.capital), prep: r1(p.res.prep) }, org: { ...p.org, militants: r1(p.org.militants), members: Math.round(p.org.members) }, slate: p.slate, staff: p.staff, closeness: p.closeness, network: r1(p.network), uses: p.uses, done: doneView(world, seat), missed: p.missed ?? 0, areas: Object.fromEntries(Object.keys(AREAS).map(id => [id, Math.round(areaOf(p, id))])), expertise: p.expertise ?? {}, pending: (p.pending ?? []).map(item => ({ id: item.id, since: item.since, due: item.due, hint: CATALOG[item.id]?.later?.hint ?? '' })) }; };
 // What a player may see: everything public (both parties, the published poll, the projection in seats, events, deals, chronicle) and ONLY their own private data. The other plan, the other resources and
 // the true shares never leave the server.
 export function viewFor(world, seat) {
@@ -1071,8 +1197,9 @@ export function viewFor(world, seat) {
   return {
     seat, status: world.status, week: world.week, weeks: world.config.weeks, config: world.config, scenario: { id: scenario.id, label: scenario.label, unit: scenario.unit, seats: scenario.seats, bonus: scenario.bonus, threshold: scenario.threshold },
     objective: { ...OBJECTIVES[world.config.objective], reform: world.config.reform ? REFORMS.find(item => item.id === world.config.reform) : null }, mode: MODES[world.config.mode], electionWeek: world.electionWeek,
-    territories: world.territories, parties: { A: publicParty(world, 'A'), B: publicParty(world, 'B') }, me: privateParty(world, seat), ai: world.ai.map(item => ({ id: item.id, name: item.name, abbr: item.abbr, color: item.color, lean: item.lean })),
-    poll: { latest: world.poll.national, territorial: world.poll.territorial, history: world.poll.history.slice(-30) }, seats: seatsProjection, election: world.election, post: world.post,
+    territories: world.territories, parties: Object.fromEntries(SEATS.map(item => [item, item === seat ? publicParty(world, item) : doneOf(world, item)?.face ?? publicParty(world, item)])), me: privateParty(world, seat),   // what the other one has done this week is seen when the week closes
+    ai: world.ai.map(item => ({ id: item.id, name: item.name, abbr: item.abbr, color: item.color, lean: item.lean })),
+    poll: { latest: world.poll.national, territorial: world.poll.territorial, history: world.poll.history.slice(-30) }, seats: seatsProjection, election: world.election, post: world.post, ...(world.laws?.length ? { laws: world.laws } : {}),
     event, nextEvent: next ? { id: next.id, label: next.label, week: next.week } : null, status_by_seat: status, deals: world.deals, negotiations: world.negotiations, govt: world.govt ? { ...world.govt, label: GOVT_PHASES[world.govt.phase]?.label, detail: GOVT_PHASES[world.govt.phase]?.detail, limits: GOVT_LIMITS, need: Math.floor(SCENARIOS[world.config.scenario].seats / 2) + 1 } : null,
     log: world.log.slice(-30), reports: world.reports.slice(-6), myReport: world.private?.[seat]?.report ?? null, winner: world.winner, tiebreaks: world.endless ? ENDLESS_CRITERIA : TIEBREAKS, ...(world.endless ? { endless: endlessView(world), projection: seatsOfPoll(world) } : {}), baseline: baselineNote(world), stateHash: stableHash({ w: world.week, s: world.status, p: world.poll.national })
   };
@@ -1081,14 +1208,16 @@ export function optionsFor(world, seat) {
   const party = world.parties[seat];
   const scale = scaleOf(world);
   const event = eventOf(world, world.week);
+  const used = usesDone(doneOf(world, seat));
   return {
     ...(world.endless ? { program: { open: programOpen(world, party), cost: PROGRAM_COST } } : {}),
     // (the work of an elected group is offered where a match goes on after a national vote; the Government's own only to a party that has seats)
-    activities: DUEL_CATALOG.filter(item => !['seats', 'opposition', 'government'].includes(item.needs) || ((world.endless || world.config.game === 'corsa' || world.election) && (item.needs === 'seats' || world.election?.seats?.[seat]))).map(item => ({ id: item.id, label: item.label, detail: item.detail, category: item.category, cost: activityCost(world, item), effects: item.effects, risk: item.risk, weekly: item.weekly, minStats: item.minStats ?? null, blocked: activityBlock(world, seat, item), target: item.target ?? null, targetLabel: item.target ? TARGET_LABELS[item.target] : null, targets: activityTargets(world, seat, item), later: item.later ? { weeks: item.later.weeks, hint: item.later.hint } : null, scale, ...(world.endless ? { tired: Math.round(100 * (1 - tiredness(party, item.id))) } : {}) })),
+    activities: DUEL_CATALOG.filter(item => !['seats', 'opposition', 'government'].includes(item.needs) || ((world.endless || world.config.game === 'corsa' || world.election) && (item.needs === 'seats' || world.election?.seats?.[seat]))).map(item => ({ id: item.id, label: item.label, detail: item.detail, category: item.category, cost: activityCost(world, item), effects: item.effects, risk: item.risk, weekly: item.weekly, used: used[item.id] ?? 0, minStats: item.minStats ?? null, blocked: activityBlock(world, seat, item), target: item.target ?? null, targetLabel: item.target ? TARGET_LABELS[item.target] : null, targets: activityTargets(world, seat, item), later: item.later ? { weeks: item.later.weeks, hint: item.later.hint } : null, scale, ...(world.endless ? { tired: Math.round(100 * (1 - tiredness(party, item.id))) } : {}) })),
     event: event ? { id: event.id, label: event.label, detail: event.detail, theme: event.theme, territories: event.territories, responses: event.responses.map(item => ({ id: item.id, label: item.label, cost: costOfResponse(world, item), stats: item.stats })) } : null,
     slate: Object.fromEntries(world.territories.map(t => [t.id, candidatePool(world, seat, t.id)])),
     staff: Object.fromEntries(Object.keys(STAFF).map(role => [role, staffCandidates(world, seat, role)])),
     staffCost: { treasury: Math.round(STAFF_COST.treasury * scale), capital: STAFF_COST.capital },
+    ...(world.config.v === 2 ? { bills: { blocked: billBlock(world, seat), cost: { ap: BILL_RULES.ap, capital: BILL_RULES.capital }, list: billBlock(world, seat) ? [] : BILLS.map(item => { const blocked = billBlock(world, seat, item.id); return { id: item.id, label: item.label, theme: item.theme, blocked, ...(blocked ? {} : billSupport(world, seat, item)) }; }) } } : {}),
     courting: world.ai.map(item => ({ id: item.id, name: item.name, lean: item.lean, closeness: party.closeness[item.id] ?? 0, rival: world.parties[other(seat)].closeness[item.id] !== undefined ? 'contattato' : null })),
     contrastCost: Math.round(500 * scale), reformOpen: world.config.objective === 'riforma' && Boolean(world.election) && world.week > world.electionWeek
   };

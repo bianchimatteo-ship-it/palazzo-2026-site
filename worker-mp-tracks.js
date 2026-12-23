@@ -5,7 +5,7 @@
 //   · the end is decided here and only here: the first track that REALLY reaches the objective wins at once; otherwise, at the deadline (or when both tracks are over) the tracks are compared at the same week
 //     by `compareTracks` and the result carries the reason. The browser never declares a win, a week or a number.
 import { compareEndless, endlessSummary, thinHistory } from './duel/duel-endless.js';
-import { jsonClone, optionsFor, other, prudentDecisions, proposeDeal, respondDeal, revokeDeal, validateDecisions, viewFor } from './duel/duel-engine.js';
+import { applyNow, doneOf, jsonClone, missedNext, optionsFor, other, prudentDecisions, proposeDeal, respondDeal, revokeDeal, validateDecisions, viewFor } from './duel/duel-engine.js';
 import { EXTENSION_HOURS, LIVE_PRESENCE_SECONDS, MISSED_LIMIT } from './duel/duel-rules.js';
 import { FIELD, PLAYER, aiTrackDecisions, compareTracks, createTrack, fieldNegotiate, stepTrack, trackEnd, trackMetrics, trackProgress, weeksPlayed } from './duel/duel-tracks.js';
 
@@ -67,7 +67,7 @@ export async function startTracks(h, db, match, players, at) {
   const worlds = Object.fromEntries(SEATS.map(seat => [seat, createTrack({ seed: match.seed, config, seat, setups })]));
   const state = JSON.stringify({ v: 2, tracks: true });
   const patch = { at, set: { state, status: 'running', week: 1, started_at: at, deadline_at: matchDeadline(config, at) } };
-  const inserts = SEATS.map(seat => next => db.prepare('INSERT OR IGNORE INTO mp_tracks (match_id, seat, week, state, revision, status, played, history, ext_used, started_at, updated_at) SELECT ?, ?, 1, ?, 1, \'running\', 0, \'[]\', 0, ?, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ?').bind(match.id, seat, JSON.stringify(worlds[seat]), at, at, match.id, next));
+  const inserts = SEATS.map(seat => now => db.prepare('INSERT OR IGNORE INTO mp_tracks (match_id, seat, week, state, revision, status, played, history, ext_used, started_at, updated_at) SELECT ?, ?, 1, ?, 1, \'running\', 0, \'[]\', 0, ?, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ?').bind(match.id, seat, JSON.stringify(worlds[seat]), at, at, match.id, now));
   const written = await h.commit(db, match, patch, [h.snapshotStmt(db, match.id, 0, state, at), h.eventStmt(db, match.id, 1, null, 'inizio', config.format === 'live' ? 'La sessione live comincia: primo turno.' : hasTurnClock(config) ? 'La partita comincia: ognuno avanza con i propri tempi, con un tempo massimo per ogni settimana.' : 'La partita comincia: ognuno avanza con i propri tempi fino alla scadenza.', at), ...inserts]);
   if (written === null) return null;
   return h.matchRow(db, match.id);
@@ -77,7 +77,7 @@ export async function startTracks(h, db, match, players, at) {
 function stepRow(row, decisions, { auto = false, config } = {}) {
   const world = worldOfRow(row);
   const before = jsonClone(world);
-  before.parties[PLAYER].missed = auto ? (before.parties[PLAYER].missed ?? 0) + 1 : 0;
+  before.parties[PLAYER].missed = auto ? missedNext(before, PLAYER) : 0;
   const stepped = stepTrack(before, decisions);
   let next = stepped.world;
   // the field answers at once to what was proposed and makes its own proposals at the start of the new week
@@ -109,6 +109,37 @@ export async function saveDraft(h, db, match, seat, body, at) {
   const saved = await db.prepare("INSERT INTO mp_turns (match_id, week, seat, decisions, status, auto, key, updated_at) VALUES (?, ?, ?, ?, 'draft', NULL, NULL, ?) ON CONFLICT(match_id, week, seat) DO UPDATE SET decisions = excluded.decisions, updated_at = excluded.updated_at WHERE mp_turns.status = 'draft'").bind(match.id, row.week, seat, decisions, at).run();
   if (!saved?.meta?.changes) h.fail(409, 'Il turno è già stato confermato: non si modifica più.', { code: 'locked' });
   return { valid: check.ok, errors: check.errors, cost: check.cost };
+}
+// A decision taken now: applied to the track, paid and written before the answer leaves, whatever the other player is doing. `n` is how many decisions the player had seen as done: a request sent twice (a lost
+// answer, a double tap) finds a different number and changes nothing. In a session by rounds the write also goes through the revision of the match, so that it can never slip behind the close of the round.
+export async function actNow(h, db, id, seat, body, at) {
+  for (let guard = 0; guard < 5; guard++) {
+    const match = await h.matchRow(db, id), config = parse(match?.config), row = await rowOf(db, id, seat);
+    if (match?.status !== 'running') h.fail(409, 'La partita non è in corso.', { code: 'not-running' });
+    if (!row || row.status !== 'running') h.fail(409, 'Il tuo percorso è concluso.', { code: 'track-over' });
+    if (Number(body.week) !== row.week) h.fail(409, 'La settimana è già cambiata: ricarica la partita.', { code: 'stale-week', week: row.week });
+    const world = worldOfRow(row);
+    if (Number(body.n) !== (doneOf(world, PLAYER)?.count ?? 0)) h.fail(409, 'Questa azione è già stata registrata.', { code: 'stale-act' });
+    const out = applyNow(world, PLAYER, body.step);
+    if (!out.ok) h.fail(422, out.errors[0], { errors: out.errors, cost: out.cost });
+    const open = "NOT EXISTS (SELECT 1 FROM mp_turns WHERE match_id = ? AND week = ? AND seat = ? AND status = 'confirmed')", openArgs = [id, row.week, seat];
+    const mine = "EXISTS (SELECT 1 FROM mp_tracks WHERE match_id = ? AND seat = ? AND revision = ?)", mineArgs = [id, seat, row.revision + 1];
+    const track = (extra = '', args = []) => db.prepare(`UPDATE mp_tracks SET state = ?, revision = revision + 1, last_play_at = ?, updated_at = ? WHERE match_id = ? AND seat = ? AND revision = ? AND (SELECT status FROM mp_matches WHERE id = ?) = 'running' AND ${open}${extra}`).bind(JSON.stringify(out.world), at, at, id, seat, row.revision, id, ...openArgs, ...args);
+    const rest = [
+      ...out.act.lines.map(text => db.prepare(`INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) SELECT ?, ?, ?, 'privato', ?, NULL, ? WHERE ${mine}`).bind(id, row.week, seat, text, at, ...mineArgs)),
+      db.prepare(`DELETE FROM mp_turns WHERE match_id = ? AND week = ? AND seat = ? AND status = 'draft' AND ${mine}`).bind(id, row.week, seat, ...mineArgs)   // a plan prepared before acting would be done twice at the close
+    ];
+    if (config.pace === 'lockstep') {
+      // the match last, and only if the track has been written: both or neither
+      const results = await db.batch([track(' AND (SELECT revision FROM mp_matches WHERE id = ?) = ?', [id, match.revision]), ...rest, db.prepare(`UPDATE mp_matches SET revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND ${mine}`).bind(at, id, match.revision, ...mineArgs)]);
+      if (results.at(-1)?.meta?.changes) return out;
+    } else {
+      const results = await db.batch([track(), ...rest]);
+      if (results[0]?.meta?.changes) return out;
+    }
+    if ((await h.turnsOf(db, id, row.week)).some(item => item.seat === seat && item.status === 'confirmed')) h.fail(409, 'Il turno è già stato confermato: non si modifica più.', { code: 'locked' });
+  }
+  h.fail(409, 'La partita è cambiata: riprova.', { code: 'conflict' });
 }
 export async function confirmTurn(h, env, db, match, seat, body, at, clock) {
   const config = parse(match.config);
@@ -222,7 +253,7 @@ async function autoTurn(h, db, match, row, config, at) {
     trackUpdate(db, row, step, at, guard),
     db.prepare("INSERT INTO mp_turns (match_id, week, seat, decisions, status, auto, key, updated_at) SELECT ?, ?, ?, ?, 'confirmed', 'auto', NULL, ? WHERE EXISTS (SELECT 1 FROM mp_tracks WHERE match_id = ? AND seat = ? AND revision = ?) ON CONFLICT(match_id, week, seat) DO UPDATE SET decisions = excluded.decisions, status = 'confirmed', auto = 'auto', updated_at = excluded.updated_at").bind(match.id, row.week, row.seat, JSON.stringify(plan), at, match.id, row.seat, row.revision + 1),
     db.prepare('UPDATE mp_matches SET updated_at = ?, week = MAX(week, ?) WHERE id = ?').bind(at, step.world.week, match.id),
-    db.prepare("INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) SELECT ?, ?, ?, 'turno', 'Turno automatico: il tempo del turno è scaduto.', NULL, ? WHERE EXISTS (SELECT 1 FROM mp_tracks WHERE match_id = ? AND seat = ? AND revision = ?)").bind(match.id, row.week, row.seat, at, match.id, row.seat, row.revision + 1),
+    db.prepare("INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) SELECT ?, ?, ?, 'turno', ?, NULL, ? WHERE EXISTS (SELECT 1 FROM mp_tracks WHERE match_id = ? AND seat = ? AND revision = ?)").bind(match.id, row.week, row.seat, doneOf(world, PLAYER) ? 'Il tempo del turno è scaduto: la settimana si chiude con quello che hai fatto.' : 'Turno automatico: il tempo del turno è scaduto.', at, match.id, row.seat, row.revision + 1),
     ...eventsOf(h, db, row, step, at, row.week)
   ]);
   if (results[0]?.meta?.changes && step.end.state === 'reached') await finishWithWinner(h, db, match.id, at, { winner: row.seat, reason: 'obiettivo', detail: step.end.detail, week: step.end.week });
@@ -243,7 +274,7 @@ export async function settleTracks(h, env, db, id, clock) {
     if (hasTurnClock(config)) {
       const kinds = aiSeats(await h.playersOf(db, id)), late = running.filter(seat => kinds[seat] !== 'ai' && Date.parse(at) >= Date.parse(turnDeadlineOf(config, rows[seat])));
       if (!late.length) { if (overdue) await refreshClock(h, db, match); return h.matchRow(db, id); }
-      const missed = seat => (worldOfRow(rows[seat]).parties[PLAYER].missed ?? 0) + 1, out = config.timeout === 'forfeit' ? late.filter(seat => missed(seat) >= MISSED_LIMIT) : [];
+      const missed = seat => missedNext(worldOfRow(rows[seat]), PLAYER), out = config.timeout === 'forfeit' ? late.filter(seat => missed(seat) >= MISSED_LIMIT) : [];
       if (out.length === 2) {
         // both have left: what they really played decides; if nobody ever closed a week the match is void
         const own = (await db.prepare("SELECT COUNT(*) AS n FROM mp_turns WHERE match_id = ? AND status = 'confirmed' AND auto IS NULL").bind(id).first())?.n ?? 0;
@@ -268,7 +299,7 @@ export async function settleTracks(h, env, db, id, clock) {
     const plans = {};
     for (const seat of running) { const world = worldOfRow(rows[seat]); plans[seat] = turns[seat]?.status === 'confirmed' ? parse(turns[seat].decisions) : turns[seat] ? parse(turns[seat].decisions) : prudentDecisions(world, PLAYER); }
     // two rounds missed in a row (rule of the match, declared before it began): the one who is not there loses by forfeit
-    const missed = Object.fromEntries(running.map(seat => [seat, autos.includes(seat) ? (worldOfRow(rows[seat]).parties[PLAYER].missed ?? 0) + 1 : 0]));
+    const missed = Object.fromEntries(running.map(seat => [seat, autos.includes(seat) ? missedNext(worldOfRow(rows[seat]), PLAYER) : 0]));
     const forfeiters = config.timeout === 'forfeit' ? running.filter(seat => autos.includes(seat) && missed[seat] >= MISSED_LIMIT) : [];
     if (forfeiters.length === 2) return finishWithWinner(h, db, id, at, { winner: null, reason: 'annullata', detail: 'Nessuno dei due ha confermato un turno: la sessione è annullata.' });
     if (forfeiters.length === 1) return finishWithWinner(h, db, id, at, { winner: other(forfeiters[0]), reason: 'forfait', detail: 'Due turni saltati di seguito.' });
@@ -280,11 +311,11 @@ export async function settleTracks(h, env, db, id, clock) {
     const extra = [];
     for (const seat of running) {
       const row = rows[seat], step = steps[seat];
-      extra.push(next => db.prepare('UPDATE mp_tracks SET week = ?, state = ?, revision = revision + 1, status = ?, played = ?, history = ?, reached_at = ?, last_play_at = ?, updated_at = ? WHERE match_id = ? AND seat = ? AND revision = ? AND (SELECT revision FROM mp_matches WHERE id = ?) = ?')
-        .bind(step.world.week, JSON.stringify(step.world), step.end.state, weeksPlayed(step.world), JSON.stringify(step.history), step.end.state === 'reached' ? at : null, at, at, id, seat, row.revision, id, next));
-      extra.push(next => db.prepare("INSERT INTO mp_turns (match_id, week, seat, decisions, status, auto, key, updated_at) SELECT ?, ?, ?, ?, 'confirmed', ?, NULL, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ? ON CONFLICT(match_id, week, seat) DO UPDATE SET decisions = excluded.decisions, status = 'confirmed', auto = excluded.auto, updated_at = excluded.updated_at WHERE mp_turns.status = 'draft'").bind(id, row.week, seat, JSON.stringify(plans[seat]), autos.includes(seat) ? 'auto' : null, at, id, next));
-      for (const [kind, text] of [...step.report.public.map(item => ['cronaca', item.text]), ...step.report.private.A.map(line => ['privato', line]), ...(autos.includes(seat) ? [['turno', 'Turno automatico: nessun piano confermato in tempo.']] : [])]) {
-        extra.push(next => db.prepare('INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) SELECT ?, ?, ?, ?, ?, NULL, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ?').bind(id, row.week, seat, kind, text, at, id, next));
+      extra.push(now => db.prepare('UPDATE mp_tracks SET week = ?, state = ?, revision = revision + 1, status = ?, played = ?, history = ?, reached_at = ?, last_play_at = ?, updated_at = ? WHERE match_id = ? AND seat = ? AND revision = ? AND (SELECT revision FROM mp_matches WHERE id = ?) = ?')
+        .bind(step.world.week, JSON.stringify(step.world), step.end.state, weeksPlayed(step.world), JSON.stringify(step.history), step.end.state === 'reached' ? at : null, at, at, id, seat, row.revision, id, now));
+      extra.push(now => db.prepare("INSERT INTO mp_turns (match_id, week, seat, decisions, status, auto, key, updated_at) SELECT ?, ?, ?, ?, 'confirmed', ?, NULL, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ? ON CONFLICT(match_id, week, seat) DO UPDATE SET decisions = excluded.decisions, status = 'confirmed', auto = excluded.auto, updated_at = excluded.updated_at WHERE mp_turns.status = 'draft'").bind(id, row.week, seat, JSON.stringify(plans[seat]), autos.includes(seat) ? 'auto' : null, at, id, now));
+      for (const [kind, text] of [...step.report.public.map(item => ['cronaca', item.text]), ...step.report.private.A.map(line => ['privato', line]), ...(autos.includes(seat) ? [['turno', doneOf(worldOfRow(row), PLAYER) ? 'Il tempo del turno è scaduto: la settimana si chiude con quello che hai fatto.' : 'Turno automatico: nessun piano confermato in tempo.']] : [])]) {
+        extra.push(now => db.prepare('INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) SELECT ?, ?, ?, ?, ?, NULL, ? WHERE (SELECT revision FROM mp_matches WHERE id = ?) = ?').bind(id, row.week, seat, kind, text, at, id, now));
       }
     }
     const written = await h.commit(db, match, patch, extra);

@@ -10,7 +10,7 @@ import { avatarForGender } from '../core/avatar.js?v=20261222-7';
 import { realLogoOf } from './mp-parties.js?v=20261222-7';
 import { mpLink } from '../core/mp-client.js?v=20261222-7';
 import { modeLine } from './multiplayer-v2.js?v=20261222-7';
-import { S, WEEK_DAYS, planCost, planOver, planState, timer } from './mp-state.js?v=20261222-7';
+import { S, WEEK_DAYS, daysLeft, planState, timer } from './mp-state.js?v=20261222-7';
 import { itemInfo, portrait } from './profile-items.js?v=20261222-7';
 
 const line = d => (size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -95,8 +95,8 @@ function topbar(ctx) {
   const tools = `<div class="top-tools"><button type="button" class="icon-button menu-button" ${m ? 'data-mp-view="home" aria-label="Torna al Multiplayer" title="Torna al Multiplayer"' : `${ctx.exit.attrs} aria-label="${esc(ctx.exit.label)}" title="${esc(ctx.exit.label)}"`}>${home()}</button>${m ? '' : `<button type="button" class="icon-button" data-mp-view="settings" aria-label="Privacy" title="Privacy">${glyph('shield', 17)}</button>`}</div>`;
   let time = '';
   if (m?.game && !over(m)) {
-    const g = m.game, playable = Boolean(m.options) && !m.turn?.confirmed, left = playable ? Math.max(0, WEEK_DAYS - planCost(m, S.plan).ap) : 0, [text, tone] = planState(m);
-    time = `<div class="top-time"><span class="date-chip" title="Settimana di gioco">${glyph('clock', 16)}<span>${g.endless ? `Settimana ${g.week}` : `Settimana ${Math.min(g.week, g.weeks)} di ${g.weeks}`}</span></span><span class="week-chip">${left}/${WEEK_DAYS} giorni</span><span class="visually-hidden" role="status" data-mp-plan-state data-tone="${tone}">${esc(text)}</span><button type="button" class="advance-button" data-mp-confirm${!playable || planOver(m) || S.busy ? ' disabled' : ''}${S.busy === 'turn' ? ' aria-busy="true"' : ''}>${S.busy === 'turn' ? 'Invio…' : m.turn?.confirmed ? 'In attesa' : 'Chiudi settimana'} ${arrow()}</button></div>`;
+    const g = m.game, playable = Boolean(m.options) && !m.turn?.confirmed, left = daysLeft(m), [text, tone] = planState(m);
+    time = `<div class="top-time"><span class="date-chip" title="Settimana di gioco">${glyph('clock', 16)}<span>${g.endless ? `Settimana ${g.week}` : `Settimana ${Math.min(g.week, g.weeks)} di ${g.weeks}`}</span></span><span class="week-chip">${left}/${WEEK_DAYS} giorni</span><span class="visually-hidden" role="status" data-mp-plan-state data-tone="${tone}">${esc(text)}</span><button type="button" class="advance-button" data-mp-confirm${!playable || S.busy ? ' disabled' : ''}${S.busy === 'turn' ? ' aria-busy="true"' : ''}>${S.busy === 'turn' ? 'Invio…' : m.turn?.confirmed ? 'In attesa' : 'Chiudi settimana'} ${arrow()}</button></div>`;
   } else if (!m && S.rules && !['home', 'setup', 'queue', 'rematch', 'chat', 'report'].includes(S.view)) time = `<div class="top-time"><button type="button" class="advance-button" data-mp-new="">Nuova partita ${arrow()}</button></div>`;
   return `<div class="topbar-title"><span class="topbar-brands">${brand}${me ? topbarParty(identityOf(me)) : ''}</span><strong>${esc(ctx.title)}</strong></div><div class="top-actions">${tools}${time}</div>`;
 }

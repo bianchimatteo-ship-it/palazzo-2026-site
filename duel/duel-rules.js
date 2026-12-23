@@ -91,6 +91,16 @@ export const REFORMS = Object.freeze([
   { id: 'fisco-semplice', label: 'Riforma fiscale: meno aliquote', theme: 'fisco', lean: 0.35 },
   { id: 'scuola-tempo-pieno', label: 'Scuola a tempo pieno per tutti', theme: 'scuola', lean: -0.3 }
 ]);
+// The bills a party with seats can bring to the assembly once a national vote has been held. `lean` is where the text stands: the groups that think alike vote for it, the others only if they have been met.
+export const BILLS = Object.freeze([
+  { id: 'salario-minimo', label: 'Salario minimo per legge', theme: 'lavoro', lean: -0.5 }, { id: 'taglio-cuneo', label: 'Taglio del cuneo fiscale', theme: 'lavoro', lean: 0.15 },
+  { id: 'case-comunita', label: 'Case di comunità in ogni distretto', theme: 'sanita', lean: -0.25 }, { id: 'liste-attesa', label: 'Piano contro le liste d’attesa', theme: 'sanita', lean: 0.05 },
+  { id: 'tempo-pieno', label: 'Scuola a tempo pieno per tutti', theme: 'scuola', lean: -0.3 }, { id: 'autonomia-scuole', label: 'Più autonomia alle scuole', theme: 'scuola', lean: 0.35 },
+  { id: 'comunita-energetiche', label: 'Incentivi alle comunità energetiche', theme: 'ambiente', lean: -0.2 }, { id: 'dissesto', label: 'Fondo contro il dissesto idrogeologico', theme: 'ambiente', lean: 0 },
+  { id: 'imprese-innovazione', label: 'Credito d’imposta per l’innovazione', theme: 'economia', lean: 0.3 }, { id: 'concorrenza', label: 'Legge sulla concorrenza', theme: 'economia', lean: 0.1 },
+  { id: 'organici-polizia', label: 'Rinnovo degli organici di polizia', theme: 'sicurezza', lean: 0.4 }, { id: 'treni-regionali', label: 'Treni regionali e pendolari', theme: 'infrastrutture', lean: -0.1 }
+]);
+export const BILL_RULES = Object.freeze({ ap: 1, capital: 2, every: 5, again: 12, kept: 24 });
 export const TIEBREAKS = Object.freeze(['Valore dell’obiettivo', 'Voti ottenuti alle elezioni (o quota nel sondaggio)', 'Seggi', 'Reputazione', 'Sorteggio deterministico dal seme della partita, pubblicato a fine partita']);
 
 // The inside of a party (the three areas of the career: CURRENT_TEMPLATES) and what the activities with a target ask for. A match created before these existed has no areas: they are read as 50, which changes nothing.

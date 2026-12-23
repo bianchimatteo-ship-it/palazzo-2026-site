@@ -1,7 +1,7 @@
 // The endless length of a match: hundreds of weeks on the engine, then the server (the clock of 1, 3 and 7 days, the automatic turn, the forfeit, the end by agreement, the training). SIMULATED on a test database with a controlled clock.
 import { playEndless } from './sim-mp-endless.mjs';
-import { newMatchConfig, eventOf } from '../duel/duel-engine.js';
-import { ENDLESS, LONG_EVENTS, compareEndless, tiredness } from '../duel/duel-endless.js';
+import { newMatchConfig, eventOf, rngFor } from '../duel/duel-engine.js';
+import { ENDLESS, LONG_EVENTS, MORE_EVENTS, endlessEvent, compareEndless, tiredness } from '../duel/duel-endless.js';
 import { EVENTS } from '../duel/duel-rules.js';
 import { createHarness, samplePlayer } from './lib/mp-harness.mjs';
 let count = 0; const failures = [];
@@ -27,8 +27,10 @@ for (const [game, seed] of [['partito', 'k1'], ['partito', 'k2'], ['corsa', 'k1'
   is(late.every(item => item.capital <= 20 && item.members <= 5 && item.members > 0.5), `${name}: capitale e iscritti entro i limiti`);
   is(Math.max(...run.rows.map(item => item.bytes)) < 80000 && run.rows[WEEKS - 1].bytes < run.rows[99].bytes * 1.5, `${name}: il salvataggio resta leggero (${Math.round(run.rows[WEEKS - 1].bytes / 1024)} KB)`);
   is(run.idle.length === 0 && run.rows.every(item => item.activities > 0), `${name}: ogni settimana c’è qualcosa da fare`);
-  let near = 0; run.events.forEach((id, i) => { if (run.events.slice(Math.max(0, i - 7), i).includes(id)) near++; }); is(near === 0, `${name}: nessun evento si ripete entro otto settimane`);
-  is(new Set(run.events).size === EVENTS.length + LONG_EVENTS.length, `${name}: tutti gli eventi sono usati`); is(run.history.length <= 140 && run.history.at(-1).week === WEEKS, `${name}: la storia si assottiglia ma arriva a oggi`);
+  let near = 0; run.events.forEach((id, i) => { if (run.events.slice(Math.max(0, i - 13), i).includes(id)) near++; }); is(near === 0, `${name}: nessun evento si ripete entro quattordici settimane`);
+  { const before = { ...w, endless: { ...e, pool: undefined } }, ids = Array.from({ length: 72 }, (_, i) => endlessEvent(before, i + 1, rngFor).id); is(!ids.some(id => MORE_EVENTS.some(item => item.id === id)) && new Set(ids).size === 24, `${name}: una partita già aperta tiene i suoi eventi`); }
+  is(['influence', 'experience', 'notoriety'].every(key => w.parties.A.stats[key] < 99) && w.parties.A.network < 99, `${name}: dopo anni influenza, esperienza, notorietà e relazioni hanno ancora margine`);
+  is(new Set(run.events).size === EVENTS.length + LONG_EVENTS.length + MORE_EVENTS.length, `${name}: tutti gli eventi sono usati`); is(run.history.length <= 140 && run.history.at(-1).week === WEEKS, `${name}: la storia si assottiglia ma arriva a oggi`);
   leaders = new Set([...leaders, ...archive('nazionali').map(item => item.winner)]);
   is(JSON.stringify(eventOf(w, 300)) === JSON.stringify(eventOf(w, 300)), `${name}: gli eventi sono ripetibili`);
 }

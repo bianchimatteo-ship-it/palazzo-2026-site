@@ -33,9 +33,9 @@ try {
     ok((await call('marco', 'POST', '/friends/request', { username: 'giulia' })).status === 201, 'marco chiede l’amicizia a giulia');
     await page('home'); await pause(200); await goto(); await pause(1500); await click('.menu-multiplayer[data-menu="multiplayer"]'); await pause(1500);
     ok(await evaluate(`document.querySelectorAll('.mp-hub .mp-game').length === 2 && !!document.querySelector('.sidebar [data-mp-view="friends"]')`), 'hub: due modalità in primo piano, le sezioni sono nella navigazione');
-    ok(/DA LEGGERE/i.test(await text()) && /marco/.test(await text()), 'hub: la richiesta ricevuta compare fra le cose da leggere');
+    ok(await evaluate(`/1/.test(document.querySelector('.mp-way[data-mp-view="friends"] .mp-count')?.innerText ?? '')`), 'hub: la richiesta ricevuta è segnalata dove si legge');
     await measure('amici-hub-posta');
-    await click('[data-mp-fr-accept="marco"]'); await pause(1200);
+    await page('friends'); await waitFor(() => evaluate(`!!document.querySelector('[data-mp-fr-accept="marco"]')`)); await click('[data-mp-fr-accept="marco"]'); await pause(1200);
     ok(!/vuole aggiungerti/.test(await text()), 'accettata: esce dalla posta');
     await page('friends'); await pause(900);
     ok(/1 amico/.test(await text()) && /marco/.test(await text()), 'marco è nella lista amici');
@@ -51,9 +51,9 @@ try {
     await page('home'); await pause(900);
     ok((await call('paolo', 'GET', '/friends')).status === 200, 'paolo ha un account');
     ok((await call('paolo', 'POST', '/friends/request', { username: 'giulia' })).status === 201, 'paolo chiede l’amicizia a giulia mentre giulia guarda l’hub');
-    const arrived = await waitFor(async () => /paolo/.test(await text()), 40000).then(() => true, () => false);
+    const arrived = await waitFor(() => evaluate(`!!document.querySelector('.mp-way.has-news[data-mp-view="friends"]')`), 40000).then(() => true, () => false);
     ok(arrived && await evaluate(`/1/.test(document.querySelector('.sidebar [data-mp-view="friends"]').innerText)`), 'la posta e il contatore dell’hub si aggiornano da soli entro 40 secondi, senza toccare nulla');
-    await click('[data-mp-fr-decline="paolo"]'); await pause(800); await page('friends'); await pause(900);
+    await page('friends'); await waitFor(() => evaluate(`!!document.querySelector('[data-mp-fr-decline="paolo"]')`)); await click('[data-mp-fr-decline="paolo"]'); await pause(800); await page('friends'); await pause(900);
     // search + request to a second user
     ok((await call('lucia', 'GET', '/friends')).status === 200, 'lucia ha un account');
     await set('[data-mp-fsearch-form] input', 'luc'); await click('[data-mp-fsearch-form] button'); await pause(900);
@@ -82,7 +82,7 @@ try {
     const ch = await call('marco', 'POST', '/challenges', { username: 'giulia', config: { scenario: 'comunale', objective: 'vincere-elezioni', mode: 'deadline', weeks: 6, turnHours: 24, timeout: 'forfeit' }, player });
     ok(ch.status === 201, 'marco sfida giulia (server)');
     await goto(); await pause(1500); await click('.menu-multiplayer[data-menu="multiplayer"]'); await pause(1500);
-    ok(/ti sfida/.test(await text()), 'la sfida ricevuta compare nella posta');
+    ok(await evaluate(`!!document.querySelector('.mp-way.has-news[data-mp-view="invites"]')`), 'la sfida ricevuta è segnalata nella pagina Gioca'); await page('invites'); await pause(900); ok(/ti sfida/.test(await text()), 'e si legge in Inviti e codici');
     await measure('amici-posta-sfida');
     await click(`[data-mp-ch-decline="${ch.data.challengeId}"]`); await pause(1200);
     ok(!/ti sfida/.test(await text()), 'rifiutata: esce dalla posta');

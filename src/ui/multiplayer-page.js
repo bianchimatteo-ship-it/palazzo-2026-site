@@ -6,14 +6,14 @@ import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget } from '../core
 import { accountCall } from '../data/repositories/account-sync.js?v=20261222-7';
 import { esc, sectionHero } from './sections-kit.js?v=20261222-7';
 import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261222-7';
-import { FRESH, S, countdown, dealTerms, emptyPlan, histOf, planState } from './mp-state.js?v=20261222-7';
+import { FRESH, S, countdown, dealTerms, emptyPlan, histOf } from './mp-state.js?v=20261222-7';
 import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards } from './mp-shell.js?v=20261222-7';
 import { matchPage, onPointer, scrubTo } from './mp-match.js?v=20261222-7';
 import * as social from './mp-social.js?v=20261222-7';
 import * as chat from './mp-chat.js?v=20261222-7';
 
 let accountMark = null, wizard = null, photo = null, wizardTop = false;
-const hosts = new Set(); let timer = null, tick = null, saveTimer = null, loading = null;
+const hosts = new Set(); let timer = null, tick = null, loading = null;
 
 function syncAccount() {
   const mark = mpAccountKey();
@@ -52,11 +52,11 @@ async function openMatch(id, { quiet = false } = {}) {
   return data.match;
 }
 function adopt(match, quiet = false) {
-  const sig = x => x ? `${x.id}|${x.revision}|${x.status}|${x.week}|${x.turn?.opponentConfirmed}|${x.turn?.confirmed}|${x.extension?.status}|${x.conclude?.status}${x.conclude?.seat ?? ''}|${x.game?.negotiations?.length}|${x.game?.negotiations?.map(n => n.status).join('')}|${x.players?.length}|${x.players?.map(p => p.startConfirmed).join('')}` : '';
+  const sig = x => x ? `${x.id}|${x.revision}|${x.status}|${x.week}|${x.turn?.opponentConfirmed}|${x.turn?.confirmed}|${x.extension?.status}|${x.conclude?.status}${x.conclude?.seat ?? ''}|${x.game?.negotiations?.length}|${x.game?.negotiations?.map(n => n.status).join('')}|${x.players?.length}|${x.players?.map(p => p.startConfirmed).join('')}|${x.game?.me?.done?.count ?? 0}` : '';
   const changed = sig(S.match) !== sig(match);
   const weekChanged = !S.match || S.match.id !== match.id || S.match.week !== match.week;
   S.match = match;
-  if (weekChanged || !S.plan) { S.plan = match.turn?.draft && match.turn.draft.activities ? match.turn.draft : emptyPlan(); S.planKey = `${match.id}:${match.week}`; S.planErrors = []; }
+  if (weekChanged || !S.plan) { S.plan = emptyPlan(); S.acted = null; }
   if (match.status === 'lobby' && !S.waitSince[match.id]) S.waitSince[match.id] = Date.now();
   if (!quiet || changed) draw();
 }
@@ -92,25 +92,22 @@ function drawBusy() {
 }
 const selectorOf = (el, name) => `[${name}="${CSS.escape(el.getAttribute(name))}"]${el.dataset.act ? `[data-act="${CSS.escape(el.dataset.act)}"]` : ''}`;
 
-function scheduleSave() {
-  clearTimeout(saveTimer);
-  S.saved = 'Salvataggio della bozza…';
-  saveTimer = setTimeout(async () => {
-    const match = S.match; if (!match || match.status !== 'running' || match.turn.confirmed) return;
-    try { const data = await mpCall('PUT', `/matches/${match.id}/turn`, { week: match.week, decisions: S.plan }, { key: null }); S.planErrors = data.valid ? [] : data.errors; S.saved = 'Bozza salvata sul server: l’avversario non la vede.'; }
-    catch (error) { S.saved = ''; S.planErrors = [error.message]; }
-    updatePlanNote();
-  }, 900);
-}
-function mutatePlan(fn) { fn(S.plan); S.planErrors = []; scheduleSave(); draw(); }
-// the state of the draft is written in place: the page is not drawn again while the player is choosing
-function updatePlanNote() {
-  const m = S.match; if (!m) return;
-  for (const host of hosts) {
-    const state = host.querySelector('[data-mp-plan-state]'), box = host.querySelector('[data-mp-dock-note]'); if (state) state.textContent = planState(m)[0];
-    if (box) { box.textContent = S.planErrors[0] ?? S.saved; box.classList.toggle('is-error', S.planErrors.length > 0); }
+// A decision of the week: sent as soon as it is taken, applied by the server to the track of the player, shown at once with what it changed. It never waits for the opponent. `n` says how many decisions this page had
+// seen as done: if an answer was lost on the way the same request changes nothing twice, and the page reads the match again.
+const act = (key, step) => guarded('act', async () => {
+  const m = S.match, n = m.game.me.done.count;
+  try {
+    const r = await mpCall('POST', `/matches/${m.id}/turn/act`, { week: m.week, n, step }, { key: null });
+    S.acted = { key, act: r.act }; S.plan = emptyPlan(); adopt(r.match);
+  } catch (error) {
+    if (error.status === 422) throw error;   // refused, with its reason: nothing has changed
+    const now = await openMatch(m.id, { quiet: true }).catch(() => null), done = now?.game?.me?.done;
+    if (!error.code && done && now.week === m.week && done.count > n) { S.acted = { key, act: done.items.at(-1) }; S.plan = emptyPlan(); return; }   // it had been done: only the answer was lost
+    throw error;
   }
-}
+});
+// a form being filled in (nothing is sent until its own button)
+function stage(fn) { fn(S.plan); draw(); }
 
 // ---------- the guided path (mp-wizard.js is loaded only here; the hub asks for it when the browser is idle) ----------
 const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261222-7'));
@@ -343,6 +340,7 @@ async function openChat(name) { S.view = 'chat'; S.error = ''; S.chatFrom = null
 async function goTo(view) {
   S.view = view; S.error = '';
   const epoch = S.epoch;
+  if (view === 'games') { S.gamesTab = 'aperte'; S.gamesAll = false; }
   if (view === 'friends') {
     // the structure is drawn at ONCE (with what this account already has: stale-while-revalidate, never another account's data); the lists and the activity of the friends load independently of each other
     S.activityState = 'loading'; draw();
@@ -431,14 +429,21 @@ const ACTIONS = {
   },
   mpExt: (d, t, m) => guarded('ext', async () => { adopt((await post(`/matches/${m.id}/extension`, { action: d.mpExt })).match); }),
   // the week
-  mpConfirm: (d, t, m) => guarded('turn', async () => { clearTimeout(saveTimer); const r = await mpCall('POST', `/matches/${m.id}/turn/confirm`, { week: m.week, decisions: S.plan }, { key: `turn-${m.id}-${m.week}` }); S.plan = null; S.saved = ''; S.tab = 'turno'; adopt(r.match); S.notice = ''; }),
-  mpAdd: d => mutatePlan(p => { p.activities.push({ id: d.mpAdd, ...(d.target ? { target: d.target } : {}) }); }),
-  mpDel: d => mutatePlan(p => { const i = p.activities.map(x => x.id).lastIndexOf(d.mpDel); if (i >= 0) p.activities.splice(i, 1); }),
-  mpRespond: (d, t, m) => mutatePlan(p => { p.respond = d.mpRespond ? { eventId: m.options.event.id, responseId: d.mpRespond } : null; }),
-  mpCourt: d => mutatePlan(p => { const i = p.court.indexOf(d.mpCourt); if (i >= 0) p.court.splice(i, 1); else if (p.court.length < 2) p.court.push(d.mpCourt); }),
-  mpProgramSet: d => mutatePlan(p => { p.program = d.mpProgramSet === 'on' ? [...S.match.game.me.priorities].slice(0, 4) : null; }),
-  mpReform: () => mutatePlan(p => { p.reform = !p.reform; }),
-  mpGovt: d => mutatePlan(p => { p.govt = { ...(p.govt ?? {}) }; p.govt[d.mpGovt] = !p.govt[d.mpGovt]; if (d.mpGovt === 'program' && !p.govt.program) p.govt.nominate = false; if (!p.govt.program && !p.govt.nominate) p.govt = null; }),
+  mpConfirm: (d, t, m) => guarded('turn', async () => { const r = await mpCall('POST', `/matches/${m.id}/turn/confirm`, { week: m.week, decisions: emptyPlan() }, { key: `turn-${m.id}-${m.week}` }); S.plan = null; S.tab = 'turno'; adopt(r.match); S.notice = ''; }),
+  mpAdd: d => act(`a:${d.mpAdd}`, { activities: [{ id: d.mpAdd, ...(d.target ? { target: d.target } : {}) }] }),
+  mpRespond: (d, t, m) => act('respond', { respond: { eventId: m.options.event.id, responseId: d.mpRespond } }),
+  mpCourt: d => act('court', { court: [d.mpCourt] }),
+  mpContrastGo: () => act('focus', { contrast: S.plan.contrast }),
+  mpSlateGo: d => act('slate', { slate: { [d.mpSlateGo]: S.plan.slate[d.mpSlateGo] } }),
+  mpAppointGo: () => act('staff', { appoint: S.plan.appoint }),
+  mpBill: d => stage(p => { p.bill = p.bill === d.mpBill ? null : d.mpBill; }),
+  mpBillGo: () => act('bill', { bill: S.plan.bill }),
+  mpFeeGo: () => act('fee', { fee: S.plan.fee }),
+  mpProgramSet: d => stage(p => { p.program = d.mpProgramSet === 'on' ? [...S.match.game.me.priorities].slice(0, 4) : null; }),
+  mpProgramGo: () => act('program', { program: S.plan.program }),
+  mpReform: () => act('reform', { reform: true }),
+  mpGovt: d => act('govt', { govt: { [d.mpGovt]: true } }),
+  mpDraftGo: (d, t, m) => act('draft', m.turn.draft),
   // negotiations
   mpDealfilter: d => { S.dealFilter = d.mpDealfilter; draw(); },
   mpDeal: (d, t, m) => guarded('deal', async () => { adopt((await post(`/matches/${m.id}/negotiations/${d.mpDeal}`, { action: d.act, counter: d.act === 'controproposta' ? { type: S.deal.type, terms: dealTerms() } : undefined })).match); }),
@@ -468,14 +473,15 @@ function onInput(event) {
   const t = event.target;
   if (t.matches('[data-mp-chat-form] textarea')) return chat.onType(t);
   if (S.view === 'setup' && S.draft && wizard && wizard.handleInput(event, wizardContext(event.currentTarget))) return;
-  if (t.matches('[data-mp-focus]')) return mutatePlan(p => { p.focus = { ...(p.focus ?? { territory: '', theme: '' }), [t.dataset.mpFocus]: t.value }; if (!p.focus.territory) p.focus = null; });
-  if (t.matches('[data-mp-contrast]')) return mutatePlan(p => { p.contrast = t.value ? { territory: t.value } : null; });
-  if (t.matches('[data-mp-aim]')) { S.aims[t.dataset.mpAim] = t.value; const picked = S.plan.activities.findLast(x => x.id === t.dataset.mpAim); return picked ? mutatePlan(() => { picked.target = t.value; }) : draw(); }
-  if (t.matches('[data-mp-program]')) return mutatePlan(p => { p.program = t.checked ? [...(p.program ?? []), t.value].slice(0, 4) : (p.program ?? []).filter(id => id !== t.value); });
-  if (t.matches('[data-mp-slate]')) return mutatePlan(p => { if (t.value === S.match.game.me.slate[t.dataset.mpSlate].id) delete p.slate[t.dataset.mpSlate]; else p.slate[t.dataset.mpSlate] = t.value; });
-  if (t.matches('[data-mp-appoint]')) return mutatePlan(p => { p.appoint = t.value ? { role: t.dataset.mpAppoint, candidateId: t.value } : null; });
+  // where the campaign of the week goes: free, and the last choice before the close is the one that counts
+  if (t.matches('[data-mp-focus]')) { if (event.type !== 'change') return; pressed = `[data-mp-focus="${t.dataset.mpFocus}"]`; const now = S.match.game.me.done.plan.focus ?? { territory: '', theme: '' }; return act('focus', { focus: { ...now, [t.dataset.mpFocus]: t.value } }); }
+  if (t.matches('[data-mp-contrast]')) return stage(p => { p.contrast = t.value ? { territory: t.value } : null; });
+  if (t.matches('[data-mp-aim]')) { S.aims[t.dataset.mpAim] = t.value; return draw(); }
+  if (t.matches('[data-mp-program]')) return stage(p => { p.program = t.checked ? [...(p.program ?? []), t.value].slice(0, 4) : (p.program ?? []).filter(id => id !== t.value); });
+  if (t.matches('[data-mp-slate]')) return stage(p => { if (t.value === S.match.game.me.slate[t.dataset.mpSlate].id) delete p.slate[t.dataset.mpSlate]; else p.slate[t.dataset.mpSlate] = t.value; });
+  if (t.matches('[data-mp-appoint]')) return stage(p => { p.appoint = t.value ? { role: t.dataset.mpAppoint, candidateId: t.value } : null; });
   if (t.matches('[data-mp-scrub]')) { scrubTo(t.closest('[data-mp-chart-box]'), Number(t.value)); return; }
-  if (t.matches('[data-mp-fee]')) { S.plan.fee = Number(t.value); const label = t.closest('.mp-field')?.querySelector('[data-mp-feeval]'); if (label) label.textContent = `${t.value} €`; if (event.type === 'change') { scheduleSave(); } return; }
+  if (t.matches('[data-mp-fee]')) { S.plan.fee = Number(t.value); const label = t.closest('.mp-field')?.querySelector('[data-mp-feeval]'); if (label) label.textContent = `${t.value} €`; if (event.type === 'change') draw(); return; }
   if (t.matches('[data-mp-deal-type]')) { S.deal.type = t.value; draw(); return; }
   if (t.matches('[data-mp-deal-weeks]')) { S.deal.weeks = Number(t.value); t.closest('.mp-field').querySelector('b').textContent = t.value; return; }
   if (t.matches('[data-mp-deal-pay]')) { S.deal.payment = t.value; return; }

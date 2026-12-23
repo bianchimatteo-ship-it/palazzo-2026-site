@@ -99,7 +99,7 @@ try {
     // the end: marco leaves → the result with the reason, both players' figures and the evolution
     const left = await call('marco', 'POST', `/matches/${joined.id}/abandon`, {});
     ok(left.ok !== false && !left.error, 'l’avversario lascia la partita');
-    await page('home'); await pause(800); await click(`[data-mp-open="${joined.id}"]`); await waitFor(() => text().then(t => /VITTORIA|SCONFITTA/.test(t)), 20000);
+    await page('games'); await pause(800); await click('[data-mp-games="concluse"]'); await pause(200); await click(`[data-mp-open="${joined.id}"]`); await waitFor(() => text().then(t => /VITTORIA|SCONFITTA/.test(t)), 20000);
     ok(/ha lasciato la partita/.test(await text()), 'risultato: motivo specifico (abbandono)');
     ok(await evaluate(`document.querySelectorAll('.mp-race-result .mp-final-side').length === 2 && !!document.querySelector('.mp-race-result .mp-final-side dl') && !!document.querySelector('.mp-race-result [data-mp-rematch]')`), 'risultato: i due giocatori, le statistiche e la rivincita');
     await measure('v2-risultato'); await english('risultato');
@@ -134,7 +134,7 @@ try {
     ok(lm.ok && lm.id, 'live: partita creata');
     await call('marco', 'POST', '/join', { code: lm.code, player: player({ name: 'Lista Civica Padana', abbr: 'LCP', color: '#8a3b2e' }, 'Marco', 'Rossi') });
     await call('giulia', 'POST', `/matches/${lm.id}/confirm-start`, {}); await call('marco', 'POST', `/matches/${lm.id}/confirm-start`, {});
-    await page('friends'); await pause(800); await page('home'); await pause(1200);
+    await page('friends'); await pause(800); await page('games'); await pause(1200);
     await click(`[data-mp-open="${lm.id}"]`); await waitFor(() => text().then(t => /Race to|Corsa a Palazzo Chigi/i.test(t) && /di gioco|Settimana 1 di/.test(t)), 25000).catch(async e => { console.error('LIVE:', (await text()).slice(0, 600), JSON.stringify(errors).slice(0, 300)); throw e; });
     await waitFor(() => evaluate(`!!document.querySelector('.top-band [data-mp-countdown]')`), 10000).catch(() => {});
     ok(await evaluate(`!!document.querySelector('.top-band [data-mp-countdown]')`), 'live: orologio del turno visibile');
@@ -144,7 +144,7 @@ try {
     await call('marco', 'POST', `/matches/${lm.id}/abandon`, {});
 
     // --- the rankings: season and world
-    await page('home'); await pause(600); await page('stats'); await waitFor(() => text().then(t => /Il tuo profilo/.test(t)), 15000);
+    await page('home'); await pause(600); await page('stats'); await waitFor(() => text().then(t => /Il tuo punteggio/i.test(t)), 15000);
     ok(await evaluate(`!!document.querySelector('[data-mp-rk="season"]') && !!document.querySelector('[data-mp-rk="world"]')`), 'classifica: stagione e mondiale');
     await click('[data-mp-rk="world"]'); await waitFor(() => evaluate(`import('/src/ui/multiplayer-page.js?v=${version}').then(m => m.__mpState.ranking?.scope === 'world')`), 15000); await pause(300);
     const rkTitle = await evaluate(`document.querySelector('politicando-multiplayer .sx-hero h2, politicando-multiplayer h1, politicando-multiplayer h2')?.innerText ?? ''`); ok(/mondiale/i.test(await text()) && await evaluate(`import('/src/ui/multiplayer-page.js?v=${version}').then(m => m.__mpState.ranking.scope)`) === 'world', `classifica mondiale (${rkTitle})`);
