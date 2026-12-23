@@ -101,5 +101,7 @@ Solo dopo l'esito positivo di 3–5 su ciascuna piattaforma le notifiche possono
 - Nuova notifica `match_found`, nella categoria delle sfide: parte quando la ricerca del Multiplayer trova un avversario a gioco chiuso. Chiave unica per partita, quindi arriva una volta sola.
 - Il testo contiene soltanto il nome pubblico dell'avversario. Il tocco apre la partita; con la sessione scaduta passa prima dall'accesso.
 - La ricerca avanza anche con il cron. Con quello giornaliero attuale la notifica può arrivare con ore di ritardo: consigliato `*/15 * * * *` in `wrangler.jsonc`, decisione del titolare.
+- **Dal 23/12/2026 (ZIP56)** il lavoro programmato distingue i due ritmi: un cron che comincia con `*/` (per esempio `*/15 * * * *`) avanza soltanto ricerca, scadenze e notifiche del Multiplayer; pulizie, scadenze dei dati e chiusure restano al cron giornaliero. La pubblicazione su TEST usa `*/15 * * * *`; `wrangler.jsonc` (Production) non è stato toccato. Prova: `scripts/check-cron.mjs`.
+- **Stato della prova reale: BLOCKED.** Mancano credenziali Firebase e Apple e un telefono: su TEST `PUSH_ENABLED` non è impostato e nessuna notifica parte. Le prove fatte sono simulate.
 - Provato con provider simulati (`check:mp-search`, `check:push-server`, `check:push-client`). **Consegna su un telefono reale: NON ESEGUITO.** Servono credenziali, `PUSH_ENABLED=1` e un dispositivo registrato.
 

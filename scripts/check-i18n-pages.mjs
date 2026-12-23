@@ -5,7 +5,7 @@ import { COLLECT, PAGES, tourCareer } from './lib/i18n-tour.mjs';
 import { createIndependentDetector } from './lib/i18n-independent.mjs';
 if (!chromeAvailable) { console.log('Pagine in inglese saltate: Chrome non trovato.'); process.exit(0); }
 const detector = createIndependentDetector();
-const level = process.argv[2] ?? 'deputato';
+const level = process.argv.slice(2).find(arg => !arg.startsWith('--')) ?? 'deputato';
 const found = new Map();
 await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version }) => {
   await createCareerInPage({ evaluate, version }, { level, onboarding: true, weeks: 6, extra: '' });

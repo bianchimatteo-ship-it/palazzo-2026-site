@@ -141,7 +141,11 @@ store.clearCampaign();
 
 // 7. Elezione saltata: se non ti ricandidi, il mandato si chiude.
 store.fastForwardToElection('comunale');
+// (the term in office lasts until the day of the vote, never less: the candidacies close weeks before it)
+const missedVote = store.getState().game.elections.find(item => item.type === 'comunale' && item.status !== 'held').electionDate;
 for (let week = 0; week < 3; week++) store.advance(7);
+assert.equal(store.getState().dataset.offices.find(item => item.title === 'Sindaco').endDate ?? null, null, 'Fino al voto il sindaco resta in carica.');
+for (let week = 0; week < 40 && store.getState().game.elections.some(item => item.type === 'comunale' && item.electionDate === missedVote && item.status !== 'held'); week++) store.advance(7);
 state = store.getState();
 assert.ok(state.dataset.offices.find(item => item.title === 'Sindaco').endDate, 'Il sindaco che non si ricandida lascia l’incarico.');
 

@@ -709,4 +709,6 @@ export const ZIP56 = [
   ['Decidi tu chi vede la tua presenza e i tuoi risultati. Il testo libero è solo tra amici; con gli altri ci sono frasi e reazioni già pronte.', 'Tu décides qui voit ta présence et tes résultats. Le texte libre est réservé aux amis ; avec les autres, il y a des phrases et réactions prêtes.', 'Tú decides quién ve tu presencia y tus resultados. El texto libre es solo entre amigos; con los demás hay frases y reacciones ya hechas.', 'Ты решаешь, кто видит твоё присутствие и результаты. Свободный текст — только для друзей; с остальными — готовые фразы и реакции.'],
   ['# gratuite', '# gratuites', '# gratuitas', 'бесплатных: #'],
   ['# Premium', '# Premium', '# Premium', 'Премиум: #'],
+  ['Bilancio di un ente', 'Budget d’une collectivité', 'Presupuesto de una administración', 'Бюджет администрации'],
+  ['Le notizie della settimana', 'Les nouvelles de la semaine', 'Las noticias de la semana', 'Новости недели'],
 ];
