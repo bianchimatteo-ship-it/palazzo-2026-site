@@ -1276,6 +1276,20 @@ Schermate: `docs/qa/screenshots/zip55/`, con indice.
 - Il filtro delle parole non sostituisce chi legge le segnalazioni.
 - Telefoni veri, avvisi reali, store, annunci reali e DeepL reale: NON ESEGUITO.
 
+### 15. Pubblicazione su TEST (23/12/2026)
+
+| Passo | Esito |
+|---|---|
+| Ramo `feature/inmobi-integrazione` inviato, commit `6a18d007`; `main` non toccato | PASS |
+| Copia del database di TEST: `backup-politicando-test/politicando-accounts-test-20261223-zip55.sql` (58,2 MB), ripristinata in locale e integra | PASS |
+| Migrazione 0023 provata due volte sulla copia, poi applicata: 15 utenti, 27 righe del registro, 6 partite, come prima; 5 tabelle nuove | PASS |
+| Pubblicazione su `politicando-test`: versione `842286cb-740a-40bd-bd65-b7cf8543fafe`, timbro `20261223-2` | PASS |
+| Controllo dall'esterno: pagine e file chiusi dalla password, premi e casse chiedono l'accesso | PASS |
+| Production `palazzo-2026-site`: ancora la versione del 7/12/2026 | PASS |
+| Pagine di TEST dopo la password, account `qa.all.rewards` e `qa.normale` | NON ESEGUITO: password e registrazione sono del titolare |
+
+Per tornare indietro: ripubblicare la versione `9a8c961d-18a0-455f-8af2-27301bb0a5a0`. Le tabelle nuove possono restare: la versione precedente non le usa.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).
