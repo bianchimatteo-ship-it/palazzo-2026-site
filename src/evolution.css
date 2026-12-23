@@ -935,8 +935,6 @@ html[data-ui-motion="full"] .pp-cell{transition:transform .15s ease}html[data-ui
 .pp-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}.pp-cols>div{display:grid;gap:14px;min-width:0}
 @media (max-width:820px){.pp-cols{grid-template-columns:minmax(0,1fr)}}
 .pp-currents-chart{display:flex;justify-content:center;margin:0 0 12px}
-.profile-metrics-body{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(220px,.9fr);gap:20px;align-items:center}.profile-radar{display:flex;justify-content:center}
-@media (max-width:820px){.profile-metrics-body{grid-template-columns:minmax(0,1fr)}}
 
 /* Avatar editor: tools on their own row, a preview that stays in view, labels that never break mid-word */
 .avatar-random{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;border:1px solid rgba(196,166,106,.2);border-radius:var(--mu-radius);background:linear-gradient(180deg,rgba(196,166,106,.07),transparent)}

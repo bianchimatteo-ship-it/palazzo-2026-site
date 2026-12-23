@@ -12,7 +12,7 @@ import { rewardOffer } from './funds-ad.js?v=20261223-8';
 import { politicalPhase } from './game-mode.js?v=20261223-8';
 import { lineChart, SERIES } from './charts.js?v=20261223-8';
 import { glyph } from './visuals.js?v=20261223-8';
-import { faceOf } from './candidacy-cards.js?v=20261223-8';
+import { faceOf, playerOf } from './candidacy-cards.js?v=20261223-8';
 import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel, foldPanel } from './sections-kit.js?v=20261223-8';
 import { mandatePlace, renderElectionReport } from './election-report.js?v=20261223-8';
 import { renderNationalView } from './national-view.js?v=20261223-8';
@@ -284,6 +284,13 @@ function standingCard(state) {
   }).join('');
   return foldPanel({ id: 'candidatura-voti', icon: 'ballot', title: 'A quali voti puoi candidarti', summary: `${votes.length} in calendario`, body: `<ul class="eh-standing">${rows}</ul>`, open: 'always' });
 }
+// Who stands: the face of the career, the party with its colour, the next vote and how much the party is on their side.
+function standing(state, support = null, share = 0) {
+  const me = playerOf(state); if (!me) return '';
+  const party = state.game?.party, vote = upcomingElections(state.game ?? {}).find(entry => ['open', 'upcoming'].includes(entry.status));
+  const next = state.campaign?.status === 'active' ? state.campaign.electionLabel : vote ? `${vote.label} · ${shortDate(vote.electionDate)}` : '';
+  return `<div class="eh-poster"><span class="eh-poster-face" aria-hidden="true">${faceOf(state, { player: true }, 104)}</span><div><strong data-no-translate>${esc(me.displayName)}</strong><small>${esc(party ? party.label ?? 'Partito' : 'Indipendente')}</small>${next ? `<em>${glyph('ballot', 14)} ${esc(next)}</em>` : ''}</div>${support ? `<span class="eh-poster-support"><b>${support}</b><small>Sostegno interno</small>${bar(share, share >= 60 ? 'good' : share < 35 ? 'bad' : 'warn')}</span>` : ''}</div>`;
+}
 function candidacyCard(state) {
   const campaign = state.campaign;
   const game = state.game;
@@ -292,8 +299,8 @@ function candidacyCard(state) {
     const strongest = Math.max(0, ...(campaign.internalCandidates ?? []).map(item => item.internalSupport));
     const odds = nomination.decision?.odds ?? Math.max(.01, Math.min(.95, .5 + (nomination.internalSupport - nomination.requiredSupport) * .09 + (nomination.internalSupport - strongest) * .12));
     const status = nomination.status === 'approved' ? ['Candidatura confermata', 'good'] : nomination.status === 'excluded' ? ['Esclusa dalla candidatura', 'bad'] : ['Da conquistare entro il giorno ' + nomination.deadlineDay, 'warn'];
-    const rivals = (campaign.internalCandidates ?? []).map(item => `<li><span><strong>${esc(item.displayName)}</strong><small>${esc(item.lastAction ?? '')}</small></span><b>${num(item.internalSupport, 1)}/10</b>${bar(item.internalSupport * 10, 'bad')}</li>`).join('');
-    const body = `<div class="eh-nomination"><div class="eh-nomination-head">${badge(status[0], status[1])}${nomination.incumbent ? badge('Uscente: ricandidatura da negoziare', 'warn') : ''}</div>
+    const rivals = (campaign.internalCandidates ?? []).map(item => `<li><span class="eh-rival"><i class="eh-rival-face" aria-hidden="true">${faceOf(state, { role: 'rivale', id: item.id, name: item.displayName, gender: item.gender }, 34)}</i><span><strong>${esc(item.displayName)}</strong><small>${esc(item.lastAction ?? '')}</small></span></span><b>${num(item.internalSupport, 1)}/10</b>${bar(item.internalSupport * 10, 'bad')}</li>`).join('');
+    const body = `<div class="eh-nomination">${standing(state, `${num(nomination.internalSupport, 1)}/10`, nomination.internalSupport * 10)}<div class="eh-nomination-head">${badge(status[0], status[1])}${nomination.incumbent ? badge('Uscente: ricandidatura da negoziare', 'warn') : ''}</div>
       <ul class="eh-bars"><li class="is-player"><span><strong>Il tuo sostegno interno</strong><small>soglia richiesta ${nomination.requiredSupport}/10</small></span><b>${num(nomination.internalSupport, 1)}/10</b>${bar(nomination.internalSupport * 10, 'good')}</li>${rivals}</ul>
       <div class="eh-odds">${kpi({ label: nomination.status === 'pending' ? 'Probabilità stimata di candidatura' : 'Probabilità al momento della decisione', value: `${Math.round(odds * 100)}%`, bar: odds * 100, tone: odds >= .6 ? 'good' : odds >= .35 ? 'warn' : 'bad', note: 'Superare la soglia non basta: conta anche il distacco dai concorrenti interni.' })}${campaign.candidacy.role === 'uninominale' ? kpi({ label: 'Collegio uninominale', value: 'Nessuna lista', note: 'si vince il collegio: non c’è un posto in lista' }) : kpi({ label: 'Posizione in lista', value: `${campaign.candidacy.listPosition}ª`, note: nomination.decision?.lowerPlace ? 'più bassa di quella attesa' : 'si migliora con riunioni e costruzione della lista' })}</div>
       ${nomination.memoryNote ? `<p class="sx-note">${esc(nomination.memoryNote)}</p>` : ''}${nomination.incumbencyNote ? `<p class="sx-note">${esc(nomination.incumbencyNote)}</p>` : ''}
@@ -301,13 +308,12 @@ function candidacyCard(state) {
     return card({ kicker: 'CANDIDATURA INTERNA · SIMULAZIONE', title: campaign.electionLabel, body });
   }
   const party = game.party;
-  if (!party) return card({ kicker: 'CANDIDATURA', title: 'Corri da indipendente', body: '<p class="sx-note">Senza partito la candidatura è tua, ma parti senza la struttura, i fondi e i voti di lista di un partito. Puoi aderire a un partito dalla sezione Partito.</p>' });
+  if (!party) return card({ kicker: 'CANDIDATURA', title: 'Corri da indipendente', body: `${standing(state)}<p class="sx-note">Senza partito la candidatura è tua, ma parti senza la struttura, i fondi e i voti di lista di un partito. Puoi aderire a un partito dalla sezione Partito.</p>` });
   const rank = PARTY_RANKS[party.rank]?.title ?? party.rankTitle;
   const poll = playerPoll(state);
   const founder = party.affiliation === 'founder';
   const area = party.currents?.find(item => item.id === party.alignedCurrentId)?.label ?? 'nessuna';
   const facts = [
-    kpi({ label: 'Sostegno interno', value: `${num(party.support, 0)}/100`, bar: party.support, tone: party.support >= 60 ? 'good' : party.support < 35 ? 'bad' : 'warn', note: 'riunioni, assemblee, lealtà' }),
     kpi({ label: 'Il tuo grado', value: esc(rank), note: founder ? 'decidi tu le liste' : 'più sali, più pesi nelle liste' }),
     kpi({ label: 'La tua area interna', value: esc(area), note: 'se guida il partito, ti sostiene' }),
     kpi({ label: 'Il partito nei sondaggi', value: poll && poll.share !== null ? pct(poll.share) : '—', note: 'più voti, più posti in lista' }),
@@ -315,7 +321,7 @@ function candidacyCard(state) {
     kpi({ label: 'Capitale politico', value: num(game.resources?.politicalCapital ?? 0, 0), note: 'il 60% passa alla campagna' })
   ].join('');
   const how = founder ? 'Da fondatore sei candidato di diritto, ma il partito ha pochi voti di lista: coalizioni e territorio contano di più.' : `Oggi sei ${esc(rank.toLowerCase())}. All’avvio della campagna il partito valuta il tuo sostegno interno contro quello dei concorrenti: superare la soglia rende la candidatura probabile, non certa, e un margine stretto può costarti posti in lista.`;
-  return card({ kicker: 'CANDIDATURA', title: founder ? 'Da fondatore decidi tu le liste' : 'La candidatura si conquista nel partito', body: `<div class="sx-kpis eh-candidacy-kpis">${facts}</div><details class="eh-how" data-remember="candidatura-come"><summary>Come sceglie il partito</summary><p class="sx-note">${how}</p></details>` });
+  return card({ kicker: 'CANDIDATURA', title: founder ? 'Da fondatore decidi tu le liste' : 'La candidatura si conquista nel partito', body: `${standing(state, `${num(party.support, 0)}/100`, party.support)}<div class="sx-kpis eh-candidacy-kpis">${facts}</div><details class="eh-how" data-remember="candidatura-come"><summary>Come sceglie il partito</summary><p class="sx-note">${how}</p></details>` });
 }
 
 function rivals(state, parties, logoFor) {

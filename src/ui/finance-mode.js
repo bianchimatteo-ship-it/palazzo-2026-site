@@ -175,12 +175,33 @@ function weekAccount(outlook) {
   return `<dl class="fin-account">${row('Entrate', 'media delle ultime 6 settimane', `+${euro(outlook.income)}`, 'is-in')}${row('Spese ricorrenti', 'budget settimanale e mantenimento', fixed ? `−${euro(fixed)}` : euro(0), fixed ? 'is-out' : '')}${row('Altre uscite', 'attività, operazioni, imprevisti', other ? `−${euro(other)}` : euro(0), other ? 'is-out' : '')}${row('Interessi sul debito', outlook.debt ? `1% a settimana su ${euro(outlook.debt)}` : 'nessun debito', interest ? `−${euro(interest)}` : euro(0), interest ? 'is-out' : '')}${row('Risultato della settimana', outlook.net >= 0 ? 'la cassa cresce' : 'la cassa cala', `${signed(outlook.net, 0)} €`, `is-total ${outlook.net >= 0 ? 'is-in' : 'is-out'}`)}</dl>`;
 }
 
+// The dashboard at the head of the page: balance, income, spending and result of the last week closed, each beside the week before and with its own line of the last twelve weeks; then the comparison with the past
+// weeks and the categories the money came from and went to. Every number is read from the weekly accounts the game keeps (finance.history): with one week only, the comparison is not drawn.
+const mean = list => list.length ? Math.round(list.reduce((sum, value) => sum + value, 0) / list.length) : null;
+function financeDashboard(game) {
+  const history = game.finance.history, last = history.at(-1), before = history.at(-2), recent = history.slice(-12);
+  if (!last) return '<p class="fd-empty quiet-copy">Chiudi la prima settimana: entrate, uscite e andamento compaiono qui, con i numeri della tua cassa.</p>';
+  const tile = (tone, icon, label, value, key, goodUp) => {
+    const delta = before ? last[key] - before[key] : null, good = delta === null || delta === 0 ? '' : (delta > 0) === goodUp ? 'is-good' : 'is-bad';
+    return `<article class="fd-tile is-${tone}"><header>${glyph(icon, 18)}<small>${label}</small></header><strong>${value}</strong><p class="fd-delta ${good}">${delta === null ? 'primo confronto alla prossima chiusura' : delta === 0 ? 'come la settimana prima' : `<b>${delta > 0 ? '▲' : '▼'} ${signed(delta, 0)} €</b> <span>sulla settimana prima</span>`}</p>${sparkline(recent.map(item => item[key]), { saldo: '#C4A66A', entrate: '#7fd0a5', uscite: '#e58d7d', risultato: '#8EC3D6' }[tone])}</article>`;
+  };
+  const prior = history.slice(-5, -1), year = history.slice(-13, -1);
+  const rows = [['Ultima settimana', last.income, last.expense], ...(before ? [['Settimana prima', before.income, before.expense]] : []), ...(prior.length > 1 ? [[`Media di ${prior.length} settimane`, mean(prior.map(item => item.income)), mean(prior.map(item => item.expense))]] : []), ...(year.length > 4 ? [[`Media di ${year.length} settimane`, mean(year.map(item => item.income)), mean(year.map(item => item.expense))]] : [])];
+  const top = Math.max(1, ...rows.flatMap(row => [row[1], row[2]]));
+  const compare = `<table class="fd-compare"><thead><tr><th>Periodo</th><th>Entrate</th><th>Uscite</th><th>Risultato</th></tr></thead><tbody>${rows.map(([label, income, expense]) => `<tr><th>${esc(label)}</th><td class="is-in"><i style="--w:${Math.round(100 * income / top)}%"></i><b>${euro(income)}</b></td><td class="is-out"><i style="--w:${Math.round(100 * expense / top)}%"></i><b>${euro(expense)}</b></td><td class="${income >= expense ? 'is-in' : 'is-out'}"><b>${signed(income - expense, 0)} €</b></td></tr>`).join('')}</tbody></table>`;
+  const byCategory = {}; for (const week of history.slice(-4)) for (const [key, value] of Object.entries(week.byCategory ?? {})) byCategory[key] = (byCategory[key] ?? 0) + value;
+  const flows = categoryRows(byCategory, FINANCE_CATEGORIES), span = Math.min(4, history.length);
+  const flow = (title, list, none) => `<div><h4>${title}</h4>${list.length ? breakdown(list.slice(0, 4), { format: euro }) : `<p class="quiet-copy">${none}</p>`}</div>`;
+  return `<div class="fd" data-fin-part="mio" data-finance-dashboard><div class="fd-tiles">${tile('saldo', 'wallet', 'Saldo in cassa', euro(game.resources.funds), 'balance', true)}${tile('entrate', 'chart', 'Entrate della settimana', euro(last.income), 'income', true)}${tile('uscite', 'briefcase', 'Uscite della settimana', euro(last.expense), 'expense', false)}${tile('risultato', 'scales', 'Risultato della settimana', `${signed(last.net, 0)} €`, 'net', true)}</div>
+    <div class="fd-more"><section><h3>Confronto con le settimane precedenti</h3>${compare}</section><section><h3>${span === 1 ? 'Da dove arrivano e dove vanno: ultima settimana' : `Da dove arrivano e dove vanno: ultime ${span} settimane`}</h3><div class="fd-flows">${flow('Entrate', flows.income, 'Nessuna entrata.')}${flow('Uscite', flows.expense, 'Nessuna uscita.')}</div></section></div></div>`;
+}
+
 export function renderFinancePage(state, { view: asked = 'mio' } = {}) {
   const game = state.game, view = asked === 'partito' && game?.party?.org ? 'partito' : 'mio';
   if (!game?.finance) return '<p class="quiet-copy">Le finanze si attivano con la carriera.</p>';
   const finance = game.finance;
   const outlook = financeOutlook(game);
-  const history = finance.history.slice(-16);
+  const history = finance.history.slice(-16), all = finance.history;
   const panel = (kicker, title, body, extra = '') => `<section class="hq-panel"><div class="home-section-heading"><div><span class="section-kicker">${kicker}</span><h2>${title}</h2></div>${extra}</div>${body}</section>`;
   const year = categoryRows(finance.yearTotals.byCategory, FINANCE_CATEGORIES);
   const ledger = finance.ledger.slice(0, 18).map(entry => `<div class="ledger-row"><time>${entry.week ? `S${entry.week}` : ''}</time><span><strong>${esc(entry.label)}</strong><small>${esc(FINANCE_CATEGORIES[entry.category]?.label ?? entry.category)}</small></span><b class="${entry.amount >= 0 ? 'in' : 'out'}">${signed(entry.amount, 0)} €</b></div>`).join('');
@@ -191,8 +212,9 @@ export function renderFinancePage(state, { view: asked = 'mio' } = {}) {
   return `<div class="finance-page" data-fin-view="${view}">
     <section class="finance-hero">
       ${potTabs(state, game, outlook, view)}
+      ${financeDashboard(game)}
       <div class="fin-now" data-fin-part="mio">
-        <div class="fin-now-account"><header><span class="section-kicker">I TUOI FONDI · SIMULATI</span>${stateBadge(STATUS_KIND[outlook.status], outlook.statusLabel)}</header><h2>${euro(game.resources.funds)} in cassa</h2>${weekAccount(outlook)}${['rischio', 'crisi'].includes(outlook.status) ? fundsOffer('alert') : ''}</div>
+        <div class="fin-now-account"><header><span class="section-kicker">I TUOI FONDI · SIMULATI</span>${stateBadge(STATUS_KIND[outlook.status], outlook.statusLabel)}</header><h2>La tua settimana media</h2>${weekAccount(outlook)}${['rischio', 'crisi'].includes(outlook.status) ? fundsOffer('alert') : ''}</div>
         <div class="fin-now-chart"><h3>Dove va la cassa nelle prossime 12 settimane</h3>${cashChart(game, state)}</div>
       </div>
       <div class="finance-kpis" data-fin-part="mio">${kpi('clock', 'Autonomia', outlook.runway === null ? '—' : outlook.runway, outlook.runway === null ? 'nessuna uscita recente' : 'settimane senza nuove entrate', outlook.runway !== null && outlook.runway < 6 ? 'is-warn' : '')}${kpi('ballot', 'Fondo elettorale', euro(outlook.fund), 'vincolato alla prossima campagna')}${kpi('shield', 'Riserva', euro(outlook.reserve), 'copre gli imprevisti')}${kpi('briefcase', 'Investimenti', euro(outlook.assets), `${(finance.assets ?? []).length} beni in patrimonio`)}${kpi('scales', 'Debito', euro(outlook.debt), outlook.debt ? 'interessi 1% a settimana' : 'nessun debito', outlook.debt ? 'is-bad' : '')}${kpi('chart', 'Patrimonio netto', euro(outlook.netWorth), 'tutto, meno il debito')}</div>
@@ -201,7 +223,7 @@ export function renderFinancePage(state, { view: asked = 'mio' } = {}) {
     ${part('mio', foldPanel({ id: 'fin-panoramica', tone: 'oro', icon: 'scales', title: 'Che cosa conviene fare', summary: 'Consigli dai numeri di questa settimana', open: 'always', body: adviceList(game, state) }))}
     ${part('mio', foldPanel({ id: 'fin-andamento', tone: 'azzurro', icon: 'chart', title: 'Bilancio e andamento', summary: 'Entrate, uscite e saldo nel tempo', body: `<div class="society-grid">
       ${panel('FLUSSI', 'Entrate e uscite, settimana per settimana', flowChart(weeks) + `<details class="poll-table"><summary>Tabella dei dati</summary><div class="poll-table-scroll"><table><thead><tr><th>Settimana</th><th>Entrate</th><th>Uscite</th><th>Saldo</th></tr></thead><tbody>${history.map(item => `<tr><th>S${item.week}</th><td>${euro(item.income)}</td><td>${euro(item.expense)}</td><td>${euro(item.balance)}</td></tr>`).join('')}</tbody></table></div></details>`)}
-      ${panel('SALDO', 'Cassa nel tempo', lineChart({ series: [{ label: 'Saldo in cassa', short: 'Saldo', color: SERIES[0], values: history.map(item => item.balance), emphasis: true }, ...(history.some(item => item.debt) ? [{ label: 'Debito', color: SERIES[7], values: history.map(item => item.debt) }] : [])], labels: history.map(item => `S${item.week}`), tips: history.map(item => `Settimana ${item.week}`), unit: ' €', digits: 0, min: 0, ariaLabel: 'Saldo in cassa per settimana' }))}
+      ${panel('SALDO', 'Cassa nel tempo', lineChart({ series: [{ label: 'Saldo in cassa', short: 'Saldo', color: SERIES[0], values: all.map(item => item.balance), emphasis: true }, ...(all.some(item => item.debt) ? [{ label: 'Debito', color: SERIES[7], values: all.map(item => item.debt) }] : [])], labels: all.map(item => `S${item.week}`), tips: all.map(item => `Settimana ${item.week}`), unit: ' €', digits: 0, min: 0, ariaLabel: 'Saldo in cassa per settimana' }))}
     </div>` }))}
     ${part('mio', foldPanel({ id: 'fin-entrate-uscite', tone: 'oro', icon: 'scales', title: 'Entrate e uscite', summary: 'Budget settimanale e ripartizione della spesa', body: `${panel('BILANCIO SETTIMANALE', 'Le tue spese ricorrenti', budgetControls(game) + '<p class="parliament-note">Le scelte valgono dalla prossima chiusura di settimana. Se la cassa non basta, la differenza diventa debito; oltre 2.500 € scatta una crisi finanziaria.</p>', `<span class="hq-count">${euro(outlook.recurring)}/sett.</span>`)}
       <div class="society-grid">

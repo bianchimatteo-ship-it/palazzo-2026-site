@@ -10,6 +10,7 @@ export { HEMICYCLE_DEFAULTS, ARCHIVE_COLLECTIONS };
 const LOADERS = {
   'action-first': () => import('./action-first.js?v=20261223-8'),
   'chart-kit': () => import('./chart-kit.js?v=20261223-8'),
+  'profile-page': () => import('./profile-page.js?v=20261223-8'),
   'admin-panel': () => import('./admin-panel.js?v=20261223-8'),
   'agenda-page': () => import('./agenda-page.js?v=20261223-8'),
   'archive-hub': () => import('./archive-hub.js?v=20261223-8'),
@@ -103,6 +104,9 @@ export const renderGuideView = html('guide-view', 'renderGuideView');
 const sync = (name, fn, fallback = null) => (...args) => { const module = modules.get(name); return module ? module[fn](...args) : fallback; };
 
 // the command bar under the hero of the eight main pages: drawn as soon as its module is here (nothing is shown in its place until then)
+export const moveOnMap = sync('career-wizard', 'moveOnMap', null);
+export const renderProfilePage = html('profile-page', 'renderProfilePage');
+export const seatOf = sync('game-mode', 'seatOf', null);
 export const renderActionFirst = html('action-first', 'renderActionFirst', '');
 // the radar of the profile of a politician (ui/chart-kit.js): drawn when its module is here
 export const radar = html('chart-kit', 'radar', '');

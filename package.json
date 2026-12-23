@@ -412,6 +412,8 @@
     "check:billing-storekit": "node scripts/check-billing-storekit.mjs",
     "check:ads-mrec": "node scripts/check-ads-mrec.mjs",
     "check:chests": "node scripts/check-chests.mjs",
+    "check:css-balance": "node scripts/check-css-balance.mjs",
+    "check:wizard-map": "node scripts/check-wizard-map.mjs",
     "check:page-arrival": "node scripts/check-page-arrival.mjs",
     "measure:navigation": "node scripts/measure-navigation.mjs",
     "check:mp-more-menu": "node scripts/check-mp-more-menu.mjs --no-shots",

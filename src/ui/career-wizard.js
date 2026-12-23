@@ -1,4 +1,6 @@
 import { canStartMode } from '../data/mode-access.js?v=20261223-8';
+import { moveOnMap, renderWizardMap } from './wizard-map.js?v=20261223-8';
+export { moveOnMap };
 import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261223-8';
 import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261223-8';
 import { residentsText } from '../core/municipal-rules.js?v=20261223-8';
@@ -203,27 +205,28 @@ function whereStep(d, territory) {
   if (!territory?.municipalities?.length) return `<div class="wizard-form-grid">${regionSelect}</div>${territory?.status === 'error'
     ? `<div class="wizard-data-alert" role="alert"><span>L’elenco ISTAT dei comuni non è stato caricato${territory.error ? ` (${esc(territory.error)})` : ''}. Il comune va scelto da quell’elenco: controlla la connessione e riprova.</span><button type="button" class="secondary-button" data-wizard-retry-data>Riprova</button></div>`
     : '<div class="empty-inline" role="status">Caricamento dell’elenco ISTAT dei comuni…</div>'}${note}`;
-  if (!d.region) return `<div class="wizard-form-grid">${regionSelect}</div><div class="wizard-place-hint">${ico('pin', 18)}<span>Scegli prima la regione: poi puoi cercare il comune, anche filtrando per provincia o città metropolitana.</span></div>${note}`;
+  // The search by name works from the start, over the whole country; with a region chosen it looks there first, and widens to Italy when the region has no comune with that name.
+  const search = `<label class="wizard-full-field">Cerca il comune<input type="search" name="municipalityQuery" data-wizard-municipality-search value="${val(d, 'municipalityQuery')}" placeholder="Nome del comune…" autocomplete="off" /></label>`;
+  const query = fold(d.municipalityQuery), keys = keysOf(territory.municipalities), unitOf = new Map(territory.units.map(unit => [unit.code, unit])), limit = Math.max(40, Number(d.municipalityLimit) || 40);
+  const find = allowed => territory.municipalities.map((item, index) => [item, keys[index]]).filter(([item, key]) => (!allowed || allowed.has(item.unit)) && (!query || key.includes(query)))
+    .sort(([a, keyA], [b, keyB]) => (query ? Number(!keyB.startsWith(query)) - Number(!keyA.startsWith(query)) : 0) || a.name.localeCompare(b.name, 'it')).map(([item]) => item);
+  const option = (item, wide = false) => `<button type="button" class="municipality-option ${d.municipalityCode === item.code ? 'selected' : ''}" data-municipality-code="${esc(item.code)}" aria-pressed="${d.municipalityCode === item.code}"><strong>${esc(item.name)}${item.alt ? ` <em>/ ${esc(item.alt)}</em>` : ''}</strong><small>${esc(unitLabel(unitOf.get(item.unit) ?? { name: '' }))}${wide ? ` · ${esc(unitOf.get(item.unit)?.gameRegion ?? '')}` : ''}${item.capital ? ' · capoluogo' : ''} · ${esc(residentsText(item.code))}</small></button>`;
+  const countText = found => found.length ? `Mostrati ${Math.min(limit, found.length).toLocaleString('it-IT')} di ${found.length.toLocaleString('it-IT')} comuni` : 'Nessun comune corrisponde alla ricerca.';
+  const listOf = (found, wide) => `<div class="wizard-party-count">${countText(found)}</div><div class="municipality-list">${found.slice(0, limit).map(item => option(item, wide)).join('')}</div>${found.length > limit ? '<button type="button" class="wizard-show-more" data-wizard-show-municipalities>Mostra altri comuni</button>' : ''}`;
+  const layout = side => `<div class="wz-where">${renderWizardMap(d, territory, chosenPlace(d, territory))}<div class="wz-side">${side}</div></div>`;
+  if (!d.region) return layout(`<div class="wizard-form-grid wizard-where-grid">${regionSelect}${search}</div>${query.length > 1 ? listOf(find(null), true) : `<div class="wizard-place-hint">${ico('pin', 18)}<span>Scegli la regione sulla mappa o dall’elenco, oppure scrivi subito il nome del comune.</span></div><div class="wz-regions" role="group" aria-label="Regioni">${ITALIAN_REGIONS.map(name => `<button type="button" data-map-region="${esc(name)}">${esc(name)}</button>`).join('')}</div>`}`) + note;
   const units = territory.units.filter(unit => unit.gameRegion === d.region).sort((a, b) => a.name.localeCompare(b.name, 'it'));
   const unitSelect = `<label>Provincia o città metropolitana<select name="territorialUnit" data-wizard-unit><option value="">Tutte (${units.length})</option>${units.map(unit => `<option value="${esc(unit.code)}" ${d.territorialUnit === unit.code ? 'selected' : ''}>${esc(unitLabel(unit))} · ${esc(unit.type)}</option>`).join('')}</select></label>`;
   const allowed = new Set((d.territorialUnit ? units.filter(unit => unit.code === d.territorialUnit) : units).map(unit => unit.code));
-  const query = fold(d.municipalityQuery);
-  const keys = keysOf(territory.municipalities);
-  const matches = territory.municipalities.map((item, index) => [item, keys[index]]).filter(([item, key]) => allowed.has(item.unit) && (!query || key.includes(query)))
-    .sort(([a, keyA], [b, keyB]) => (query ? Number(!keyB.startsWith(query)) - Number(!keyA.startsWith(query)) : 0) || a.name.localeCompare(b.name, 'it')).map(([item]) => item);
-  const limit = Math.max(40, Number(d.municipalityLimit) || 40);
-  const unitByCode = new Map(units.map(unit => [unit.code, unit]));
-  const options = matches.slice(0, limit).map(item => `<button type="button" class="municipality-option ${d.municipalityCode === item.code ? 'selected' : ''}" data-municipality-code="${esc(item.code)}" aria-pressed="${d.municipalityCode === item.code}"><strong>${esc(item.name)}${item.alt ? ` <em>/ ${esc(item.alt)}</em>` : ''}</strong><small>${esc(unitLabel(unitByCode.get(item.unit) ?? { name: '' }))}${item.capital ? ' · capoluogo' : ''} · ${esc(residentsText(item.code))}</small></button>`).join('');
+  const here = find(allowed), elsewhere = !here.length && query.length > 1 ? find(null) : [], matches = here.length ? here : elsewhere;
   const place = chosenPlace(d, territory);
   const unitChosen = units.find(unit => unit.code === d.territorialUnit);
   const trail = `<nav class="wizard-place-trail" aria-label="Territorio scelto"><span>${esc(d.region)}</span>${unitChosen || place ? `<span>${esc(unitLabel(place?.unit ?? unitChosen))}</span>` : ''}${place ? `<span class="is-current">${esc(place.municipality.name)}</span>` : '<span class="is-pending">scegli il comune</span>'}</nav>`;
   const chosen = place ? `<div class="wizard-place-selected"><span class="source-pill">DATO REALE · ISTAT</span><strong>Comune di ${esc(place.municipality.name)}${place.municipality.alt ? ` / ${esc(place.municipality.alt)}` : ''}</strong><small>${esc(place.unit.type)} di ${esc(unitLabel(place.unit))} · ${esc(place.region)} · codice ISTAT ${esc(place.municipality.code)}</small><small class="wizard-residents" data-residents="${esc(place.municipality.code)}">${esc(residentsText(place.municipality.code))}</small><small>Sarà il territorio iniziale della tua carriera.</small></div>` : '<div class="wizard-place-selected is-empty">Nessun comune scelto: cercalo nell’elenco.</div>';
-  const count = matches.length ? `Mostrati ${Math.min(limit, matches.length).toLocaleString('it-IT')} di ${matches.length.toLocaleString('it-IT')} comuni` : 'Nessun comune corrisponde alla ricerca.';
-  const list = `<div class="wizard-party-count">${count}</div><div class="municipality-list">${options}</div>${matches.length > limit ? '<button type="button" class="wizard-show-more" data-wizard-show-municipalities>Mostra altri comuni</button>' : ''}`;
-  return `${trail}<div class="wizard-form-grid wizard-where-grid">${regionSelect}<label class="wizard-full-field">Cerca il comune<input type="search" name="municipalityQuery" data-wizard-municipality-search value="${val(d, 'municipalityQuery')}" placeholder="Nome del comune…" autocomplete="off" /></label></div>
+  return `${trail}${layout(`<div class="wizard-form-grid wizard-where-grid">${regionSelect}${search}</div>
     ${more(d, 'province', 'Filtra per provincia o città metropolitana', unitChosen ? esc(unitLabel(unitChosen)) : `tutte (${units.length})`, `<div class="wizard-form-grid">${unitSelect}</div>`, Boolean(d.territorialUnit))}
     ${chosen}
-    ${more(d, 'comuni', place ? 'Cambia comune' : 'Elenco dei comuni', esc(count), list, !place)}${note}`;
+    ${more(d, 'comuni', place ? 'Cambia comune' : 'Elenco dei comuni', esc(countText(matches)), `${elsewhere.length ? '<p class="wizard-place-hint">Nessun comune con questo nome qui: ecco quelli del resto d’Italia.</p>' : ''}${listOf(matches, elsewhere.length > 0)}`, !place || elsewhere.length > 0)}`)}${note}`;
 }
 // ---------- the opening poll: the real Supermedia, an invented but plausible picture drawn from a seed, or the numbers the player writes ----------
 const fmt1 = value => (Math.round(Number(value) * 10) / 10).toFixed(1).replace('.', ',');
