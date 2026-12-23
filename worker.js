@@ -6,6 +6,7 @@ import { handleTranslate } from './worker-translate.js';
 import { handleBilling, BILLING_SCHEMA } from './worker-billing.js';
 import { PROFILE_SCHEMA, PROFILE_TABLES, handleProfile } from './worker-profile.js';
 import { CHESTS_SCHEMA, CHESTS_TABLES, weeklyChests } from './worker-chests.js';
+import { PROMO_SCHEMA, PROMO_TABLES, handlePromo, purgePromos } from './worker-promo.js';
 import { PASS_SCHEMA, PASS_TABLES, handlePass, passAfterSave, passCards, passEnabled, settlePass, videoXp } from './worker-pass.js';
 import { handleRewards, afterCareerSaved, careersOf, issueStatements, videoVoucher, dailyVoucher, blockVoucher, communityVouchers, doubleStatements, DEPOSIT, LEDGER_COLUMNS, REWARDS_SCHEMA, REWARDS_TABLES } from './worker-rewards.js';
 import { handleTestLab } from './worker-testlab.js';
@@ -210,7 +211,7 @@ const SCHEMA = [
   // In-app purchases (migrations/0011_billing.sql has the same text, worker-billing.js): purchases, entitlements, funds credit ledger and the notifications received from Google Play.
   ...BILLING_SCHEMA, ...REWARDS_SCHEMA,
   // The global profile and the Politicando Pass (migrations/0020_reward_center_pass.sql has the same text; worker-profile.js, worker-pass.js).
-  ...PROFILE_SCHEMA, ...PASS_SCHEMA,
+  ...PROFILE_SCHEMA, ...PASS_SCHEMA, ...PROMO_SCHEMA,
   // The chests (migrations/0023_chests_chat.sql has the same text; worker-chests.js).
   ...CHESTS_SCHEMA
 ];
@@ -418,6 +419,7 @@ async function cleanupExpired(db, now = Date.now()) {
   // the claims of the daily reward are kept two months (the day is the key, nothing else is needed after it)
   await db.prepare('DELETE FROM reward_claims WHERE day < ?').bind(romeDay(now - 62 * 86_400_000)).run().catch(() => null);
   await db.prepare("DELETE FROM reward_time WHERE scope LIKE 'd:%' AND scope < ?").bind(`d:${romeDay(now - 62 * 86_400_000)}`).run().catch(() => null);
+  await purgePromos(db, now).catch(() => null);
   await db.prepare('DELETE FROM reward_ads WHERE day < ?').bind(romeDay(now - 62 * 86_400_000)).run().catch(() => null);
   await db.prepare('DELETE FROM reward_ad_funds WHERE claimed_at < ?').bind(new Date(now - 62 * 86_400_000).toISOString()).run().catch(() => null);
   await db.prepare('DELETE FROM reward_ad_extra WHERE claimed_at < ?').bind(new Date(now - 62 * 86_400_000).toISOString()).run().catch(() => null);
@@ -669,7 +671,7 @@ async function deleteAccountData(db, userId) {
     db.prepare('DELETE FROM reward_ad_extra WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM entitlements WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM credit_ledger WHERE user_id = ?').bind(userId),
-    ...[...REWARDS_TABLES, ...PROFILE_TABLES, ...PASS_TABLES, ...CHESTS_TABLES].map(table => db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId)),
+    ...[...REWARDS_TABLES, ...PROFILE_TABLES, ...PASS_TABLES, ...CHESTS_TABLES, ...PROMO_TABLES].map(table => db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(userId)),
     db.prepare('DELETE FROM purchases WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM purchase_apple WHERE user_id = ?').bind(userId),
     db.prepare('DELETE FROM users WHERE id = ?').bind(userId)
@@ -1177,6 +1179,7 @@ async function handleAccounts(request, env, url) {
   const reward = path.startsWith('/api/account/deposit') || path.startsWith('/api/account/achievements') ? await handleRewards(request, env, new URL(path, url), { json, account, db, unpackSave, romeRotation: dailyRotation(env) }) : null;
   if (reward) return reward;
   if (path === '/api/account/profile') return handleProfile(request, env, url, { json, account, db, guard: () => accountGuard(db, request, 'profilo', 40, false, account.id), levels: passLevels(env, db) });
+  if (path === '/api/account/promo' || path === '/api/account/promo/answer') return handlePromo(request, new URL(path, url), { json, account, db });
   if (path.startsWith('/api/account/pass')) return handlePass(request, env, new URL(path, url), { json, account, db, careers: () => careersOf(db, account.id, unpackSave) });
   if (path === '/api/logos' || path.startsWith('/api/logos/')) return handleLogos(request, env, db, account, path);
   if (path === '/api/saves' && request.method === 'GET') {

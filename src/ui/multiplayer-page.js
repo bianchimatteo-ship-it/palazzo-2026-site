@@ -354,7 +354,10 @@ const levelOf = t => t.closest('.mp-ai-pick')?.querySelector('[data-mp-ai-level]
 const joinWith = (ask, keep) => guarded('join', async () => { await loadRules(); S.joinPreview = (await post('/join/preview', ask)).preview; S.pendingJoin = null; S.pendingChallenge = null; Object.assign(S, keep); }).then(() => S.joinPreview && !S.error ? openSetup({ opponent: 'join' }) : null);
 const rivalName = m => m?.players?.find(p => p.seat !== m.me)?.name ?? '';
 async function openChat(name) { S.view = 'chat'; S.error = ''; S.chatFrom = null; await chat.openThread(name); if (!S.friends) await load(refreshLists); }
+// The result of a finished match was on screen and the player leaves it for the home (of the Multiplayer or of the game): said once for each match. The page only says it.
+const leftResult = m => { if (!m || !['finished', 'abandoned'].includes(m.status) || S.animatedResult !== m.id || S.closedResult === m.id) return; S.closedResult = m.id; setTimeout(() => globalThis.dispatchEvent?.(new CustomEvent('politicando:match-closed', { detail: { id: m.id } })), 350); };
 async function goTo(view) {
+  if (view === 'home' && S.view === 'match') leftResult(S.match);
   S.view = view; S.error = '';
   const epoch = S.epoch;
   if (view === 'games') { S.gamesTab = 'aperte'; S.gamesAll = false; }
@@ -563,6 +566,7 @@ class PoliticandoMultiplayer extends HTMLElement {
   }
   disconnectedCallback() {
     hosts.delete(this); this.unwatch?.(); for (const [name, handler, capture] of LISTEN) this.removeEventListener(name, handler, capture);
+    if (!hosts.size && S.view === 'match') setTimeout(() => { if (!hosts.size && S.view === 'match') leftResult(S.match); }, 0);   // out of the Multiplayer, back to the game
     if (!hosts.size) { clearInterval(timer); clearInterval(tick); document.removeEventListener('visibilitychange', onVisible); if (S.status === 'on' && mpSignedIn()) mpCall('DELETE', '/presence', null, { key: null }).catch(() => {}); }
   }
 }

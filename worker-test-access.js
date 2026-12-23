@@ -24,7 +24,7 @@ export const APP_API_ROUTES = Object.freeze([
   ['GET', /^\/api\/account\/rewards\/community\/(instagram|benvenuto)$/], ['POST', /^\/api\/account\/rewards\/community\/(instagram|benvenuto)$/],
   ['GET', '/api/account/deposit'], ['GET', '/api/account/deposit/history'], ['POST', '/api/account/deposit/claim'], ['POST', '/api/account/deposit/ack'], ['POST', '/api/account/deposit/release'], ['POST', '/api/account/deposit/chest/open'], ['POST', '/api/account/deposit/chest/seen'], ['GET', '/api/account/deposit/chest/shop'], ['POST', '/api/account/deposit/chest/test-buy'], ['GET', '/api/account/achievements'],
   // profile and Pass (pass/test: the simulated purchases, which the Worker answers only with PASS_TEST_PURCHASES="1")
-  ['GET', '/api/account/profile'], ['PUT', '/api/account/profile'], ['GET', '/api/account/pass'], ['POST', '/api/account/pass/claim'], ['POST', '/api/account/pass/test']
+  ['GET', '/api/account/profile'], ['PUT', '/api/account/profile'], ['GET', '/api/account/pass'], ['POST', '/api/account/pass/claim'], ['POST', '/api/account/pass/test'], ['GET', '/api/account/promo'], ['POST', '/api/account/promo'], ['POST', '/api/account/promo/answer']
 ]);
 const routeMatches = (route, path) => (typeof route === 'string' ? route === path : route.test(path));
 export const isOpenAppRoute = (method, path) => APP_API_ROUTES.some(([m, route]) => m === method && routeMatches(route, path));

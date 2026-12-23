@@ -252,3 +252,25 @@ html[data-ui-motion="reduced"] .hb-overlay *:not(.pv-live *), html[data-ui-motio
 }
 @media (max-width: 359px) { .hb-wear .hb-items { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .hb-quest b { overflow-wrap: normal; word-break: keep-all; hyphens: none; } @media (max-width: 1100px) { .hb-quest-tabs { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- the promotion of the day (ui/daily-promo.js): a window on the opening page, one a day ---------- */
+.pday-overlay { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: rgba(10, 8, 6, .72); overflow-y: auto; color: var(--hb-ink); font-family: var(--font-ui); }
+.pday-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: min(760px, 100%); overflow: hidden; border: 1px solid var(--hb-gold); border-radius: 16px; background: var(--hb-1); box-shadow: 0 30px 80px rgba(0, 0, 0, .6); animation: pday-in .3s cubic-bezier(.2, .8, .25, 1); }
+.pday-card.is-pass { grid-template-columns: minmax(0, 1fr); width: min(560px, 100%); }
+.pday-card::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, #2f9462 0 33.34%, #f3efe4 33.34% 66.67%, #cf4a3a 66.67%); }
+@keyframes pday-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+.pday-art { display: grid; align-items: end; min-height: 200px; background: radial-gradient(80% 110% at 50% 100%, #6d3129, #2b1714 74%); }
+.pday-stage { position: relative; display: grid; place-items: end center; height: 100%; min-height: 230px; overflow: hidden; } .pday-stage > svg { grid-area: 1 / 1; max-width: 100%; } .pday-mark { align-self: center; color: var(--hb-gold-2); }
+.pday-prizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 34px 20px 18px; list-style: none; }
+.pday-prizes li { display: grid; grid-template-rows: 96px auto auto; justify-items: center; gap: 6px; min-width: 0; text-align: center; } .pday-pic { display: grid; place-items: center; width: 96px; height: 96px; } .pday-pic svg { max-width: 96px; max-height: 96px; border-radius: 8px; }
+.pday-prizes b { font: 700 14px/1.3 var(--font-head); color: #fff; hyphens: auto; } .pday-prizes small { color: #f0ddd0; font-size: 12.5px; } .pday-prizes .is-premium small { color: #f0cf85; font-weight: 700; }
+.pday-text { display: grid; align-content: center; gap: 10px; padding: 24px; } .pday-text p { margin: 0; font-size: 15px; line-height: 1.5; } .pday-text .pday-name { color: var(--hb-gold-2); font: 700 14px/1.2 var(--font-head); }
+.pday-text h2 { margin: 0; font: 500 26px/1.18 var(--font-display, Georgia, serif); text-wrap: balance; } .pday-left { display: flex; align-items: center; gap: 8px; } .pday-left svg { flex: none; color: var(--hb-gold-2); } .pday-left small { color: var(--hb-ink-3); font-size: 13px; }
+.pday-price b { font: 800 24px/1.1 var(--font-head); font-variant-numeric: tabular-nums; } .pday-price small { color: var(--hb-ink-3); font-size: 14px; }
+.pday-do { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; margin-top: 6px; } .pday-do .hb-button { width: 100%; }
+.pday-off { justify-self: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--hb-ink-3); font: 500 13.5px/1.3 var(--font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .pday-off:hover { color: var(--hb-ink); }
+.pday-x { position: absolute; z-index: 2; right: 6px; top: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(10, 8, 6, .5); color: #fff; font-size: 24px; line-height: 1; cursor: pointer; } .pday-overlay button:focus-visible { outline: 3px solid var(--hb-gold-2); outline-offset: 2px; }
+@media (max-width: 640px) { .pday-card { grid-template-columns: minmax(0, 1fr); } .pday-text { padding: 18px 16px 12px; } .pday-text h2 { font-size: 23px; } .pday-prizes { padding: 48px 12px 14px; gap: 10px; } .pday-prizes li { grid-template-rows: 84px auto auto; } .pday-pic { width: 84px; height: 84px; } .pday-pic > * { max-width: 100%; max-height: 100%; } }
+@media (max-width: 360px) { .pday-prizes .is-free ~ .is-free { display: none; } .pday-do { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+@media (max-height: 520px) and (min-width: 641px) { .pday-card.is-pass { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: min(760px, 100%); } .pday-art { min-height: 0; } .pday-text { padding: 14px 18px; gap: 6px; } }
+@media (prefers-reduced-motion: reduce) { .pday-card { animation: none; } } @media (forced-colors: active) { .pday-card { border: 2px solid CanvasText; } }
