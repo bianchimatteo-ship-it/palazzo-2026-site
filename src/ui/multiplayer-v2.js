@@ -1,6 +1,7 @@
 // MULTIPLAYER 2.0 — what every screen of the second version says in the same words: the terms of a match, how the winner is decided, the final screen with the reason of the result, the rankings (season and world)
 // and the competitive profile. The browser draws what the server says: progress, weeks, values and reasons all come from the Worker (worker-mp-tracks.js); nothing here computes a result.
-import { esc, num, badge } from './sections-kit.js?v=20261222-7';
+import { esc, euro, num, badge } from './sections-kit.js?v=20261222-7';
+import { chestSvg } from './prize-art.js?v=20261222-7';
 import { localeOf } from '../core/i18n.js?v=20261222-7';
 
 const DECIDING = ['il valore dell’obiettivo', 'i voti (quota nazionale)', 'i seggi', 'la reputazione', 'il sorteggio deterministico'];
@@ -120,7 +121,8 @@ export function raceResult(m, rules, sideOf, actions) {
 }
 
 // ---------- rankings and the competitive profile ----------
-const BADGE = { 'stagione-oro': 'Oro', 'stagione-argento': 'Argento', 'stagione-bronzo': 'Bronzo' };
+const BADGE = { 'stagione-oro': 'Oro', 'stagione-argento': 'Argento', 'stagione-bronzo': 'Bronzo', 'stagione-dieci': 'Primi dieci' };
+const CHEST_NAME = { argento: ['Cassa Argento', 'Casse Argento'], tricolore: ['Cassa Tricolore', 'Casse Tricolore'] };
 const REASON = { obiettivo: 'traguardo raggiunto', punti: 'confronto alla scadenza', inattivita: 'avversario inattivo', forfait: 'forfait', abbandono: 'abbandono', accordo: 'chiusa di comune accordo', scadenza: 'scadenza' };
 // `face(name, size)`: the monogram of an account (the ranking carries no avatar). The first three on the podium, everybody in the table; the row of the player only when the server says his position.
 export function rankingPanels(st, rk, scope, rules, face) {
@@ -134,6 +136,10 @@ export function rankingPanels(st, rk, scope, rules, face) {
   const mine = (st.awards ?? []).filter(a => a.position > 0).map(a => `${BADGE[a.badge] ?? a.badge} (${a.season})`);
   const byGame = (st.byGame ?? []).length ? `<ul class="mp-list">${st.byGame.map(row => `<li><span><strong>${esc(row.game ? (rules.v2.games.find(g => g.id === row.game)?.label ?? row.game) : 'Prima versione')}</strong><small>${esc(row.format ? (rules.v2.formats.find(f => f.id === row.format)?.label ?? row.format) : 'a turni')}</small></span><b>${row.won} su ${row.played}</b></li>`).join('')}</ul>` : '<p class="mp-note">Nessuna partita conclusa ancora.</p>';
   const recent = (st.recent ?? []).length ? `<ul class="mp-list">${st.recent.map(row => `<li><span><strong>${esc(row.game ? (rules.v2.games.find(g => g.id === row.game)?.label ?? '') : 'Prima versione')}</strong><small>${esc([row.reason ? REASON[row.reason] ?? row.reason : '', new Date(row.at).toLocaleDateString(localeOf())].filter(Boolean).join(' · '))}</small></span>${badge(row.won ? 'Vittoria' : 'Sconfitta', row.won ? 'good' : 'bad')}</li>`).join('')}</ul>` : '';
-  return { tabs, board, parts, awards, mine, byGame, recent };
+  // the prizes of the season, with the band the player would be in today; who is out sees how many points are missing to the tenth
+  const here = r => you.position >= r.from && you.position <= r.to;
+  const giving = (rk.prizes ?? []).length ? `<ol class="mp-prize-list">${rk.prizes.map(r => `<li class="${here(r) ? 'is-you' : ''}"><b>${r.from === r.to ? `${r.from}°` : `${r.from}°–${r.to}°`}</b><span class="mp-prize-chest">${chestSvg(r.chest, { size: 74 })}<em>×${r.count}</em></span><span><strong>${r.count} ${CHEST_NAME[r.chest][r.count === 1 ? 0 : 1]}</strong><small>e un buono da ${euro(r.funds)} per la carriera che scegli${r.items?.length ? '. In più cornice e titolo «Primo in classifica», solo per chi vince' : ''}</small></span>${here(r) ? badge('Sei qui', 'good') : ''}</li>`).join('')}</ol><p class="mp-note">I premi arrivano nel Deposito quando la stagione è finita, una volta sola. Servono almeno ${rk.rules.minGames} partite competitive concluse. Non cambiano punteggi, abbinamenti o partite.</p>` : '';
+  const tenth = rk.board[9], chase = !you.position || !tenth || scope === 'world' ? '' : you.position > 10 ? `<p class="mp-chase">Sei ${you.position}° su chi è in classifica: ti mancano <b>${num(Math.max(1, tenth.score - you.score))}</b> punti per i primi dieci.</p>` : `<p class="mp-chase is-in">Sei ${you.position}°: oggi saresti tra i premiati.</p>`;
+  return { tabs, board, parts, awards, mine, byGame, recent, prizes: giving, chase };
 }
 export const rankingRules = rk => `<ul class="mp-rules"><li><b>Rating</b> <span>parte da ${rk.rules.start}, passo ${rk.rules.k}: conta il risultato e la forza dell’avversario battuto</span></li><li><b>Attività</b> <span>+${rk.rules.activityPerMatch} a partita valida, fino a +${rk.rules.activityCap}</span></li><li><b>Affidabilità</b> <span>−${String(rk.rules.reliabilityWeight).replace('.', ',')} punti per ogni punto percentuale di partite lasciate</span></li><li><b>Vittoria ai punti</b> <span>pesa il ${Math.round(rk.rules.pointsWeight * 100)}% di una per obiettivo</span></li><li><b>Stagione</b> <span>${rk.rules.seasonDays} giorni; la classifica mondiale non si azzera</span></li></ul>`;

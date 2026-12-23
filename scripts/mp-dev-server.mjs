@@ -3,18 +3,18 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-import { createD1 } from './lib/mp-harness.mjs';
+import { accountTables, createD1 } from './lib/mp-harness.mjs';
 import { nameLikeLogin } from './lib/local-worker.mjs';
-import { PROFILE_SCHEMA, handleProfile } from '../worker-profile.js';
+import { handleProfile } from '../worker-profile.js';
 import { handleMultiplayer } from '../worker-multiplayer.js';
 const port = Number(process.argv[2] || 8790);
 const root = new URL('../', import.meta.url).pathname;
-const db = createD1();
+export const db = createD1();   // a check that runs this file inside itself can prepare its rows
 const env = { ACCOUNTS: db, MULTIPLAYER_ENABLED: '1' };
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const json = (request, body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 db.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, iterations INTEGER NOT NULL, created_at TEXT NOT NULL)');
-for (const sql of PROFILE_SCHEMA) db.exec(sql);
+accountTables(db);
 nameLikeLogin(db.sqlite);   // the public name of these accounts is their token
 // any token is a user name; the account exists in the fake `users` table from its first request (like a registered account), so friends can search it
 const accountOf = async (_db, request) => { const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, ''); if (!token) return null; db.sqlite.prepare('INSERT OR IGNORE INTO users (id, username, salt, hash, iterations, created_at) VALUES (?, ?, ?, ?, 1, ?)').run(`u-${token}`, token, 'salt', 'hash', new Date().toISOString()); return { id: `u-${token}`, username: token }; };

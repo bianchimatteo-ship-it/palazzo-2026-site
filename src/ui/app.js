@@ -3971,6 +3971,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (group && event.target.matches('select[name=birthMonth]')) { group.querySelector('input[name=birthYear]')?.focus(); group.dispatchEvent(new Event('input', { bubbles: true })); }
   });
   root.addEventListener('change', async event => {
+    { const box = event.target.closest?.('[data-push-quiet]'); if (box) { const now = pushUi.quiet ?? { from: 22, to: 8 }, next = box.dataset.pushQuiet === 'on' ? box.checked ? now : null : { ...now, [box.dataset.pushQuiet]: Number(box.value) }; if (next && next.from === next.to) next.to = (next.to + 1) % 24; await setPushQuiet(next); return; } }
     { const box = event.target.closest?.('[data-push-category-set]'); if (box) { await setPushCategory(box.dataset.pushCategorySet, Boolean(box.checked)); return; } }
     const appointSelect = event.target.closest?.('[data-appoint-select]');
     if (appointSelect) { const slot = appointSelect.closest('.pp-slot'); const key = `${appointSelect.dataset.appointSelect}|${appointSelect.value}`; slot.querySelectorAll('.pp-cand').forEach(pick => { pick.hidden = pick.dataset.cand !== key; }); const go = slot.querySelector('[data-appoint-from]'); if (go) { const blocked = appointSelect.selectedOptions[0]?.dataset.blocked === '1'; go.disabled = blocked; go.toggleAttribute('aria-disabled', blocked); } return; }
@@ -4164,7 +4165,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // defaults of data/ads-config.js apply when it cannot be read. The banner follows the page (secondary pages only), the interstitial follows the closing of a week (data/repositories/ads-manager.js).
   // The native push notifications (core/push-client.js, Worker: worker-push.js). Only the installed app loads the module; the website has no push. The permission of the system is NEVER asked at the start:
   // only the button «Attiva le notifiche» of Impostazioni asks it. A tap on a notification opens the page of the event (also from a closed app); a message received while the game is open is shown once, in the game.
-  const pushUi = { supported: false, signedIn: false, loaded: false, available: false, enabled: false, permission: 'prompt', categories: {}, devices: 0, list: [], busy: false, message: '', at: 0 };
+  const pushUi = { supported: false, signedIn: false, loaded: false, available: false, enabled: false, permission: 'prompt', categories: {}, quiet: null, devices: 0, list: [], busy: false, message: '', at: 0 };
   let pushApi = null;
   setPushSnapshot(() => (isNativeApp() ? pushUi : null));
   const refreshPush = async ({ redraw = true } = {}) => {
@@ -4204,6 +4205,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       else if (action === 'test') { const result = await pushApi.sendTestPush(); pushUi.message = result.delivered ? 'Notifica di prova inviata: dovrebbe arrivare tra pochi secondi.' : 'Il servizio non ha potuto consegnare la prova (invio non ancora configurato o telefono non registrato).'; }
       else if (action === 'refresh') await refreshPush({ redraw: false });
     } catch (error) { pushUi.message = error.message; await refreshPush({ redraw: false }); }
+    pushUi.busy = false; render(store.getState(), store.getLastSaved());
+  };
+  const setPushQuiet = async quiet => {
+    if (!pushApi || pushUi.busy) return;
+    pushUi.quiet = quiet; pushUi.busy = true; render(store.getState(), store.getLastSaved());
+    try { Object.assign(pushUi, await pushApi.setPushQuiet(quiet), { list: pushApi.PUSH_CATEGORY_LIST, loaded: true }); pushUi.message = ''; } catch (error) { pushUi.message = error.message; await refreshPush({ redraw: false }); }
     pushUi.busy = false; render(store.getState(), store.getLastSaved());
   };
   const setPushCategory = async (id, value) => {

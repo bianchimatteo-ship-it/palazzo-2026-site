@@ -8,6 +8,8 @@ import { avatarFullSvg } from './stage-art.js?v=20261222-7';
 import { avatarForGender } from '../core/avatar.js?v=20261222-7';
 import * as v2 from './multiplayer-v2.js?v=20261222-7';
 import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, histOf, pct, planCost, planOver, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261222-7';
+import { reactionTray, thread, unreadBadge, conversationOf } from './mp-chat.js?v=20261222-7';
+import { reactionSvg } from './prize-art.js?v=20261222-7';
 import { accountLine, arrow, faceOf, matchPages, monogram, partyEmblem } from './mp-shell.js?v=20261222-7';
 
 const CATEGORY = { territorio: 'Territorio', media: 'Media', partito: 'Partito', relazioni: 'Relazioni', risorse: 'Risorse', elezioni: 'Preparazione elettorale', parlamento: 'Istituzioni' };
@@ -231,12 +233,14 @@ function govtPlan(m, plan) {
   const gv = m.game.govt, prog = plan.govt?.program, nom = plan.govt?.nominate;
   return `<div class="mp-choices"><button type="button" class="mp-choice${gv.program ? ' done' : prog ? ' active' : ''}" data-mp-govt="program"${gv.program ? ' disabled' : ''} aria-pressed="${Boolean(prog)}"><strong>${gv.program ? 'Programma presentato' : 'Presenta il programma'}</strong></button><button type="button" class="mp-choice${gv.nominated ? ' done' : nom ? ' active' : ''}" data-mp-govt="nominate"${gv.nominated || !(gv.program || prog) ? ' disabled' : ''} aria-pressed="${Boolean(nom)}"><strong>${gv.nominated ? 'Ministri nominati' : 'Nomina i ministri'}</strong><small>${gv.program || prog ? '' : 'prima il programma'}</small></button></div>`;
 }
-// quick messages and reactions instead of a free chat: a short list, rate limited by the server, visible only to the two players
+// The ready phrases and the reactions, for every opponent: a short list, rate limited by the server, visible only to the two players. Between two friends there is also their chat, closed until it is opened.
 export function quickBlock(m) {
-  if (m.mode !== 'human' || !['ready', 'running', 'finished'].includes(m.status) || (m.status === 'finished' && !S.quick.length)) return '';
-  const cat = S.rules.social ?? {}, chips = list => Object.entries(list ?? {}).map(([id, text]) => `<button type="button" class="mp-chip-btn" data-mp-say="${esc(id)}">${esc(text)}</button>`).join('');
-  const log = S.quick.slice(-4).map(x => `<li class="${x.mine ? 'mine' : ''}"><b>${x.mine ? 'Tu' : esc(x.from)}</b> <span>${esc(x.text)}</span></li>`).join('');
-  return band('MESSAGGI RAPIDI', 'Parla con l’avversario', 'Solo frasi e reazioni già pronte: non c’è una chat libera.', `${log ? `<ul class="mp-talk">${log}</ul>` : ''}${m.status === 'finished' ? '' : `<div class="mp-chips" role="group" aria-label="Messaggi rapidi">${chips(cat.quick)}</div><div class="mp-chips" role="group" aria-label="Reazioni">${chips(cat.reactions)}</div>`}`, { className: 'mp-quick', extra: `<button type="button" class="text-link" data-mp-report="${esc(rivalOf(m)?.name ?? '')}">Segnala o blocca</button>` });
+  if (m.mode !== 'human' || !['ready', 'running', 'finished'].includes(m.status) || (m.status === 'finished' && !S.quick.length && !m.chat)) return '';
+  const cat = S.rules.social ?? {}, name = rivalOf(m)?.name ?? '';
+  const log = S.quick.slice(-4).map(x => { const picture = cat.reactions?.[x.code] ? reactionSvg(x.code, 46, { still: x.id !== S.quickFresh }) : ''; return `<li class="${x.mine ? 'mine' : ''}${picture ? ' is-reaction' : ''}"><b>${x.mine ? 'Tu' : esc(x.from)}</b> ${picture}<span>${esc(x.text)}</span></li>`; }).join('');
+  const phrases = Object.entries(cat.quick ?? {}).map(([id, text]) => `<button type="button" class="mp-chip-btn" data-mp-say="${esc(id)}">${esc(text)}</button>`).join('');
+  const friendly = m.chat ? `<details class="mp-fold mpc-fold" data-mp-fold="match-chat"${S.expanded['match-chat'] ? ' open' : ''}><summary><strong>Chat con ${esc(name)}</strong>${unreadBadge(conversationOf(name)?.unread)}</summary><div class="mp-fold-body">${S.expanded['match-chat'] && S.chat?.with === name ? thread({ inline: true }) : ''}</div></details>` : '';
+  return band('MESSAGGI', 'Parla con l’avversario', m.chat ? 'Siete amici: oltre alle frasi pronte potete scrivervi.' : 'Frasi e reazioni già pronte. Il testo libero è solo tra amici.', `${log ? `<ul class="mp-talk">${log}</ul>` : ''}${m.status === 'finished' ? '' : `<div class="mp-chips" role="group" aria-label="Messaggi rapidi">${phrases}</div>${reactionTray('data-mp-say')}`}${friendly}`, { className: 'mp-quick', extra: `<button type="button" class="text-link" data-mp-report="${esc(name)}">Segnala o blocca</button>` });
 }
 function extensionBlock(m) {
   if (m.race && m.config.format === 'live') return '';

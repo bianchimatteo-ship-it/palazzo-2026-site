@@ -10,6 +10,7 @@ import { FRESH, S, countdown, dealTerms, emptyPlan, histOf, planState } from './
 import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards } from './mp-shell.js?v=20261222-7';
 import { matchPage, onPointer, scrubTo } from './mp-match.js?v=20261222-7';
 import * as social from './mp-social.js?v=20261222-7';
+import * as chat from './mp-chat.js?v=20261222-7';
 
 let accountMark = null, wizard = null, photo = null, wizardTop = false;
 const hosts = new Set(); let timer = null, tick = null, saveTimer = null, loading = null;
@@ -38,10 +39,12 @@ async function refreshLists() {
   const h = f?.counters ? null : await mpCall('GET', '/hub').catch(() => null);
   if (epoch !== S.epoch) return;
   S.matches = m.matches; S.open = o.matches; S.friends = f; S.hub = f?.counters ?? h?.counters ?? null; S.listAt = Date.now();
+  // the last word of each conversation, where it is shown
+  if (['friends', 'chat'].includes(S.view) || (S.hub?.chatUnread ?? 0) !== (S.chats ?? []).filter(x => x.unread && !x.muted).length) { try { await chat.loadConversations(); } catch { /* the friends are there all the same */ } if (epoch !== S.epoch) return; }
   // the search kept by the server: read only when the counters say that there is one, or something to tell about the last one
   if (S.hub?.mySearch || S.hub?.searchFound || S.hub?.searchClosed) { try { const q = await mpCall('GET', '/queue'); if (epoch === S.epoch) readSearch(q); } catch { /* the next refresh asks again */ } } else { S.searchNews = []; if (S.view !== 'queue') S.queue = null; }
 }
-const loadQuick = async id => { try { S.quick = (await mpCall('GET', `/matches/${id}/quick`)).messages; } catch { S.quick = []; } };
+const loadQuick = async id => { try { const r = await mpCall('GET', `/matches/${id}/quick`), before = S.quick.at(-1)?.id; S.quick = r.messages; S.reactions = r.reactions ?? S.reactions; if (before !== r.messages.at(-1)?.id) S.quickFresh = r.messages.at(-1)?.id ?? null; } catch { S.quick = []; } };
 async function openMatch(id, { quiet = false } = {}) {
   const data = await mpCall('GET', `/matches/${id}`);
   adopt(data.match, quiet);
@@ -199,9 +202,9 @@ function body(host) {
   if (!S.rules) return S.rulesError ? stop('Non riesco a caricare le regole', S.rulesError, RETRY, true) : skeleton();
   const view = S.view === 'setup' ? S.from ?? 'home' : S.view;
   if (view === 'match' && S.match) return matchPage(S.match);
-  return (({ friends: social.friendsPage, invites: social.invitesPage, queue: social.queuePage, stats: social.statsPage, tournaments: social.tournamentsPage, tournament: social.tournamentPage, settings: social.settingsPage, report: social.reportPage, rematch: social.rematchPage })[view] ?? social.hubPage)();
+  return (({ games: social.gamesPage, chat: chat.chatPage, friends: social.friendsPage, invites: social.invitesPage, queue: social.queuePage, stats: social.statsPage, tournaments: social.tournamentsPage, tournament: social.tournamentPage, settings: social.settingsPage, report: social.reportPage, rematch: social.rematchPage })[view] ?? social.hubPage)();
 }
-const TITLE = { friends: 'Amici', invites: 'Inviti e codici', queue: 'Ricerca di un avversario', stats: 'Classifiche e storico', tournaments: 'Tornei', tournament: 'Torneo', settings: 'Privacy', report: 'Segnala o blocca', rematch: 'Rivincita' };
+const TITLE = { games: 'Le mie partite', chat: 'Chat', friends: 'Amici', invites: 'Inviti e codici', queue: 'Ricerca di un avversario', stats: 'Classifiche', tournaments: 'Tornei', tournament: 'Torneo', settings: 'Privacy', report: 'Segnala o blocca', rematch: 'Rivincita' };
 const titleNow = () => { const m = S.view === 'match' ? S.match : null; if (!m) return TITLE[S.view] ?? 'Multiplayer'; const p = playing(); return p ? matchPages(p).find(([id]) => id === S.tab)?.[1] ?? 'Turno' : ['finished', 'abandoned'].includes(m.status) ? 'Risultato' : m.game ? 'Il tuo percorso' : 'Sala d’attesa'; };
 const EXIT = { menu: { label: 'Menu principale', attrs: 'data-menu="multiplayer"' }, career: { label: 'Torna alla carriera', attrs: 'data-nav="panoramica"' } };
 // A finger already down on a button: a drawing that comes from the network waits for the finger to leave, or the button would be replaced under it and the tap would be lost.
@@ -210,19 +213,19 @@ const onHold = () => { holding = Date.now(); };
 const onRelease = () => { holding = 0; if (waiting) setTimeout(() => { if (waiting && !holding) draw(); }, 0); };
 function draw() {
   keepNames('match', S.match ? [...(S.match.players ?? []), ...Object.values(S.match.game?.parties ?? {})].flatMap(p => [p.party, p.name, p.leader]) : []);
-  keepNames('giocatori', [S.me?.name, S.reportTo, ...Object.keys(S.cards ?? {}), ...wantedCards].filter(Boolean));
+  keepNames('giocatori', [S.me?.name, S.reportTo, S.chat?.with, ...Object.keys(S.cards ?? {}), ...wantedCards].filter(Boolean));
   if (holding && Date.now() - holding < 700) { if (!waiting) { waiting = true; setTimeout(() => { if (waiting) { holding = 0; draw(); } }, 720); } return; }
   waiting = false;
   syncAccount();
   for (const host of hosts) {
     const open = S.view === 'setup' && S.draft && wizard && available(), ctx = open ? wizardContext(host) : null;
     const notes = `${S.error && !open ? `<p class="mp-error" role="alert"><span>${esc(S.error)}</span><button type="button" data-mp-dismiss aria-label="Chiudi l’avviso">×</button></p>` : ''}${S.notice ? `<p class="mp-notice" role="status">${esc(S.notice)}</p>` : ''}`;
-    drawShell(host, { title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? S.me?.name ?? '' : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
+    drawShell(host, { title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? S.me?.name ?? '' : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'chat' ? S.chat?.with ?? '' : S.view === 'report' ? S.reportDone ? 'done' : '' : S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
     // the final screen is announced with its entry animation ONCE per match; a later redraw of the same result does not replay it
     const result = host.querySelector('.mp-final');
     if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261222-7').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
   }
-  wizardTop = false; drawBusy(); askCards();
+  wizardTop = false; drawBusy(); askCards(); for (const host of hosts) chat.settleChat(host);
 }
 // The portraits of the players named in what was just drawn: one request for all of them, once for each name (a name that does not answer stays a monogram).
 let askingCards = false;
@@ -250,6 +253,8 @@ async function applyPendingRoute() {
   if (!hasPendingRoute() || S.status !== 'on' || !mpSignedIn()) return;
   const target = takePendingRoute();
   if (!target) return;
+  if (target.view === 'chat') { await load(refreshLists); const next = S.chats?.find(x => x.unread) ?? S.chats?.[0]; if (next) return openChat(next.with); return goTo('friends'); }
+  if (target.view === 'tournaments') return goTo('tournaments');
   if (['friends', 'invites'].includes(target.view)) { S.view = target.view; S.error = ''; await load(refreshLists); return; }
   if (target.view === 'search') { await guarded('queue', openSearch); draw(); return; }
   if (target.view === 'match') {
@@ -299,14 +304,15 @@ function poll() {
     await beat();
     if (document.hidden) return;
     try {
-      if (S.view === 'match' && S.match && ['lobby', 'ready', 'running'].includes(S.match.status)) { const before = S.match; const m = await openMatch(S.match.id, { quiet: true }); if (m.status === 'lobby' && S.match.id === before.id) draw(); if (m.mode === 'human' && Date.now() - S.pollAt > 20000) { S.pollAt = Date.now(); await loadQuick(m.id); draw(); } }
+      if (S.view === 'match' && S.match && ['lobby', 'ready', 'running'].includes(S.match.status)) { const before = S.match; const m = await openMatch(S.match.id, { quiet: true }); if (m.status === 'lobby' && S.match.id === before.id) draw(); if (m.mode === 'human' && Date.now() - S.pollAt > 20000) { S.pollAt = Date.now(); await loadQuick(m.id); draw(); } if (m.chat && S.expanded['match-chat'] && S.chat?.with === rivalName(m) && await chat.pollThread()) draw(); }
       else if (S.view === 'queue') {
         const q = await mpCall('GET', '/queue');
         if (q.state === 'matched') { await enterFound(q.id); draw(); }
         else if (q.state === 'searching') { S.queue = q; draw(); }
         else { readSearch(q); S.view = 'home'; await refreshLists(); draw(); }
       }
-      else if (['friends', 'invites'].includes(S.view) && Date.now() - S.listAt > 20000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
+      else if (S.view === 'chat') { if (await chat.pollThread()) draw(); if (Date.now() - S.listAt > 20000) { await refreshLists(); draw(); } }
+      else if (['friends', 'invites', 'games'].includes(S.view) && Date.now() - S.listAt > 20000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
       else if (S.view === 'home' && Date.now() - S.listAt > 12000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
     } catch { /* offline: try again at the next beat */ }
   }, 3000);
@@ -314,7 +320,7 @@ function poll() {
   tick = setInterval(() => { for (const host of hosts) { host.querySelectorAll('[data-mp-countdown]').forEach(node => { node.textContent = countdown(node.dataset.mpCountdown); }); } if (S.match?.status === 'lobby') { const limit = JSON.parse(localStorage.getItem('politicando.mp.wait') || '{}')[S.match.id] ?? 45; if (Math.floor((Date.now() - (S.waitSince[S.match.id] ?? Date.now())) / 1000) === limit) draw(); } }, 1000);
   document.removeEventListener('visibilitychange', onVisible); document.addEventListener('visibilitychange', onVisible);
 }
-function onVisible() { if (!document.hidden && hosts.size && S.status === 'on' && mpSignedIn() && !S.busy) { S.beatAt = 0; beat(); if (['friends', 'invites', 'home'].includes(S.view)) refreshLists().then(draw).catch(() => {}); } }
+function onVisible() { if (!document.hidden && hosts.size && S.status === 'on' && mpSignedIn() && !S.busy) { S.beatAt = 0; beat(); if (['friends', 'invites', 'home', 'games', 'chat'].includes(S.view)) refreshLists().then(draw).catch(() => {}); } }
 
 // The confirmation is the game's own dialog (app.js: title, description, «Annulla» always there, focus on the safe button, Escape = cancel, keyboard trap): never the native browser dialog. After it the
 // focus returns to the button that asked, or to the page when the page was drawn again.
@@ -332,6 +338,8 @@ const post = (path, data = {}) => mpCall('POST', path, data);
 const friendsCall = (path, data, after) => guarded('social', async () => { await post(path, data); S.friends = await mpCall('GET', '/friends'); if (after) await after(); });
 const levelOf = t => t.closest('.mp-ai-pick')?.querySelector('[data-mp-ai-level]')?.value ?? 'medio';
 const joinWith = (ask, keep) => guarded('join', async () => { await loadRules(); S.joinPreview = (await post('/join/preview', ask)).preview; S.pendingJoin = null; S.pendingChallenge = null; Object.assign(S, keep); }).then(() => S.joinPreview && !S.error ? openSetup({ opponent: 'join' }) : null);
+const rivalName = m => m?.players?.find(p => p.seat !== m.me)?.name ?? '';
+async function openChat(name) { S.view = 'chat'; S.error = ''; S.chatFrom = null; await chat.openThread(name); if (!S.friends) await load(refreshLists); }
 async function goTo(view) {
   S.view = view; S.error = '';
   const epoch = S.epoch;
@@ -341,7 +349,8 @@ async function goTo(view) {
     mpCall('GET', '/friends/activity').then(r => { if (S.epoch === epoch) { S.activity = r.activity ?? []; S.activityState = 'ready'; draw(); } }).catch(() => { if (S.epoch === epoch) { S.activityState = 'error'; draw(); } });
     await load(refreshLists);
   }
-  if (view === 'invites') await load(refreshLists);
+  if (['invites', 'games'].includes(view)) await load(refreshLists);
+  if (view === 'chat') { await load(refreshLists); if (S.chat?.with) return openChat(S.chat.with); }
   if (view === 'home') { S.match = null; await load(refreshLists); }
   if (view === 'stats') { S.stats = null; S.ranking = null; await load(async () => { [S.stats, S.ranking] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), mpCall('GET', `/ranking${S.rkScope === 'world' ? '?season=world' : ''}`).then(r => r.ranking)]); }); }
   if (view === 'tournaments') await load(async () => { S.tournaments = await mpCall('GET', '/tournaments'); });
@@ -373,7 +382,18 @@ const ACTIONS = {
   mpFrDecline: d => friendsCall('/friends/respond', { username: d.mpFrDecline, accept: false }),
   mpFrCancel: d => friendsCall('/friends/cancel', { username: d.mpFrCancel }),
   mpFrRemove: async (d, t) => { if (await confirmAction(t, { kicker: 'AMICI', title: `Rimuovere ${d.mpFrRemove} dagli amici?`, body: 'Le sfide in attesa tra voi vengono annullate. Potrete sempre inviare una nuova richiesta.', confirmLabel: 'Rimuovi amico', tone: 'danger' })) return friendsCall('/friends/remove', { username: d.mpFrRemove }); },
-  mpReport: d => { S.reportTo = d.mpReport; S.reportFrom = S.view; S.view = 'report'; S.error = ''; draw(); },
+  mpReport: d => { S.reportTo = d.mpReport; S.reportFrom = S.view; S.reportDone = null; S.reportMessage = d.mpReportMessage ? S.chat?.messages.find(x => x.seq === Number(d.mpReportMessage)) ?? null : null; S.view = 'report'; S.error = ''; draw(); },
+  mpBlock: async (d, t) => { const name = d.mpBlock; if (await confirmAction(t, { kicker: 'BLOCCO', title: `Bloccare ${name}?`, body: 'Finisce l’amicizia, la chat si chiude e le sfide in attesa si annullano. Le partite cominciate continuano. Puoi sbloccare quando vuoi da Privacy.', confirmLabel: 'Blocca', tone: 'danger' })) return guarded('block', async () => { await post('/blocks', { username: name }); S.reportDone = { ...(S.reportDone ?? {}), blocked: true }; if (S.chat?.with === name) S.chat = null; S.view = 'report'; await refreshLists(); }); },
+  // the chat between friends
+  mpChat: (d, t, m, host) => { closeSheet(host); return openChat(d.mpChat); },
+  mpcOlder: () => chat.loadOlder(),
+  mpcTray: () => { const c = chat.chatNow(); c.tray = !c.tray; draw(); },
+  mpcReact: d => { chat.sendReaction(d.mpcReact); },
+  mpcRetry: d => chat.retry(d.mpcRetry), mpcBack: d => chat.takeBack(d.mpcBack),
+  mpcMute: d => guarded('chat', async () => { S.expanded['chat-menu'] = false; await chat.setMuted(d.mpcMute, d.value === '1'); flash(d.value === '1' ? 'Chat silenziata: niente avvisi per i suoi messaggi.' : 'Avvisi riattivati.'); }),
+  mpcClear: async (d, t) => { if (await confirmAction(t, { kicker: 'CHAT', title: 'Svuotare la chat?', body: 'I messaggi spariscono dalla tua lista. L’altra persona continua a vedere i suoi.', confirmLabel: 'Svuota', tone: 'danger' })) return guarded('chat', async () => { S.expanded['chat-menu'] = false; await chat.clearThread(d.mpcClear); }); },
+  mpReactLocked: d => { flash(chat.lockedNote(d.mpReactLocked), 4200); draw(); },
+  mpGames: d => { S.gamesTab = d.mpGames; draw(); }, mpGamesAll: () => { S.gamesAll = true; draw(); },
   mpUnblock: d => guarded('block', async () => { await mpCall('DELETE', `/blocks/${encodeURIComponent(d.mpUnblock)}`); S.blocks = (await mpCall('GET', '/blocks')).blocks ?? []; }),
   // the search of an opponent
   mpQueueWait: () => { S.queueKeep = true; draw(); },
@@ -439,12 +459,14 @@ async function onClick(event) {
   return ACTIONS[key](t.dataset, t, S.match, host);
 }
 function onKey(event) {
-  const host = event.currentTarget; if (event.key !== 'Escape' || event.defaultPrevented) return;
+  const host = event.currentTarget; if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.target.matches?.('[data-mp-chat-form] textarea') && !matchMedia('(pointer:coarse)').matches) { event.preventDefault(); return event.target.form.requestSubmit(); }
+  if (event.key !== 'Escape' || event.defaultPrevented) return;
   if (host.querySelector('[data-r="sheet"]:not([hidden])')) ACTIONS.mpLess(null, null, null, host);
   else { const menu = event.target.closest('.mp-menu[open]'); if (menu) { menu.open = false; menu.querySelector('summary').focus(); } }
 }
 function onInput(event) {
   const t = event.target;
+  if (t.matches('[data-mp-chat-form] textarea')) return chat.onType(t);
   if (S.view === 'setup' && S.draft && wizard && wizard.handleInput(event, wizardContext(event.currentTarget))) return;
   if (t.matches('[data-mp-focus]')) return mutatePlan(p => { p.focus = { ...(p.focus ?? { territory: '', theme: '' }), [t.dataset.mpFocus]: t.value }; if (!p.focus.territory) p.focus = null; });
   if (t.matches('[data-mp-contrast]')) return mutatePlan(p => { p.contrast = t.value ? { territory: t.value } : null; });
@@ -468,6 +490,7 @@ function onInput(event) {
   }
 }
 async function onSubmit(event) {
+  if (event.target.matches('[data-mp-chat-form]')) { event.preventDefault(); const area = event.target.elements.text; if (chat.sendText(area.value)) area.focus(); return; }
   const form0 = event.target, name = [...form0.attributes].find(item => /^data-mp-.*form$/.test(item.name))?.name; pressed = name ? `[${name}]` : '';
   const search = event.target.closest('[data-mp-fsearch-form]');
   if (search) { event.preventDefault(); S.fsearch.q = String(new FormData(search).get('q') ?? '').trim(); return guarded('search', async () => { const r = await mpCall('GET', `/users?q=${encodeURIComponent(S.fsearch.q)}`); S.fsearch.users = r.users; S.fsearch.hint = r.hint ?? ''; }); }
@@ -476,12 +499,19 @@ async function onSubmit(event) {
   const ti = event.target.closest('[data-mp-tinvite-form]');
   if (ti) { event.preventDefault(); const username = String(new FormData(ti).get('username') ?? '').trim(); if (!username) return; return guarded('tour', async () => { await mpCall('POST', `/tournaments/${S.tournament.id}/invite`, { username }); flash(`Invito inviato a ${username}.`); }); }
   const rf = event.target.closest('[data-mp-report-form]');
-  if (rf) { event.preventDefault(); const data = new FormData(rf); const act = event.submitter?.value ?? 'report'; return guarded('report', async () => { if (act === 'report') await mpCall('POST', '/reports', { username: S.reportTo, reason: data.get('reason'), note: String(data.get('note') ?? ''), block: true, matchId: S.match?.id }); else await mpCall('POST', '/blocks', { username: S.reportTo }); flash(act === 'report' ? 'Segnalazione inviata e giocatore bloccato.' : 'Giocatore bloccato.', 3500); S.view = 'home'; S.match = null; await refreshLists(); }); }
+  if (rf) {
+    event.preventDefault(); const data = new FormData(rf), note = String(data.get('note') ?? '').trim(), block = Boolean(data.get('block')), reason = String(data.get('reason') ?? '');
+    S.reportDraft = { reason, block, note };
+    return guarded('report', async () => { const r = await mpCall('POST', '/reports', { username: S.reportTo, reason, note, block, matchId: S.reportFrom === 'match' ? S.match?.id : undefined, ...(S.reportMessage ? { message: S.reportMessage.seq } : {}) }); S.reportDraft = null; S.reportDone = { reported: true, blocked: Boolean(r.blocked), withNote: Boolean(note), withMessage: Boolean(r.withMessage) }; if (r.blocked && S.chat?.with === S.reportTo) S.chat = null; if (r.blocked) await refreshLists().catch(() => {}); });
+  }
   const form = event.target.closest('[data-mp-join-form]'); if (!form) return;
   event.preventDefault(); S.joinCode = String(new FormData(form).get('code') ?? '').toUpperCase();
   return joinWith({ code: S.joinCode }, {});
 }
-function onToggle(event) { const d = event.target.closest?.('[data-mp-fold]'); if (d) S.expanded[d.dataset.mpFold] = d.open; }
+function onToggle(event) {
+  const d = event.target.closest?.('[data-mp-fold]'); if (!d) return; const was = S.expanded[d.dataset.mpFold]; S.expanded[d.dataset.mpFold] = d.open;
+  if (d.dataset.mpFold === 'match-chat' && d.open && !was && S.match) { const name = rivalName(S.match); if (S.chat?.with !== name || S.chat.state === 'error') chat.openThread(name); else draw(); }   // the conversation is read when it is opened
+}
 
 const LISTEN = [['click', onClick], ['keydown', onKey], ['input', onInput], ['change', onInput], ['submit', onSubmit], ['toggle', onToggle, true], ['pointermove', onPointer], ['pointerdown', onHold], ['pointerup', onRelease], ['pointercancel', onRelease], ['click', onPointer]];
 class PoliticandoMultiplayer extends HTMLElement {
@@ -500,5 +530,6 @@ class PoliticandoMultiplayer extends HTMLElement {
 }
 if (!customElements.get('politicando-multiplayer')) customElements.define('politicando-multiplayer', PoliticandoMultiplayer);
 export const multiplayerHtml = (from = 'career') => `<politicando-multiplayer data-from="${from}"></politicando-multiplayer>`;
+chat.wireChat(() => draw());
 export const __mpState = S;
 export const __mpDraw = () => draw();   // hook of the checks: draws a state prepared by the test

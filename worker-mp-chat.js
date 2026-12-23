@@ -9,7 +9,7 @@ import { fail } from './worker-mp-social.js';
 import { namesOfMany, userByName } from './worker-profile.js';
 import { ownedItems } from './worker-rewards.js';
 import { cleanText, nameKey } from './src/data/cosmetics.js';
-import { REACTION_BY_ID } from './src/data/reactions.js';
+import { REACTION_BY_ID, REACTIONS } from './src/data/reactions.js';
 
 export const CHAT = Object.freeze({ maxChars: 300, page: 30, perMinute: 12, perDay: 400, keepDays: 180, keepAfterDays: 30 });
 export const CHAT_SCHEMA = [
@@ -50,6 +50,9 @@ export async function assertReaction(db, userId, code) {
   return reaction;
 }
 
+// the ids a player may send now: the page shows the others as locked (the refusal is above, whatever the page shows)
+export async function reactionsOf(db, userId) { const owned = new Set((await ownedItems(db, userId).catch(() => [])).map(item => item.id)); return REACTIONS.filter(item => !item.item || owned.has(item.item)).map(item => item.id); }
+
 // ---------- who ----------
 // friends now, and no block in either direction: one statement
 export const mayChat = async (db, a, b) => Boolean(a && b && a !== b) && Boolean(await db.prepare('SELECT 1 AS one FROM mp_friends WHERE user_a = ? AND user_b = ? AND NOT EXISTS (SELECT 1 FROM mp_blocks WHERE (blocker = ? AND blocked = ?) OR (blocker = ? AND blocked = ?))').bind(...(a < b ? [a, b] : [b, a]), a, b, b, a).first());
@@ -81,7 +84,7 @@ async function conversations(db, userId) {
 export async function chatRoutes({ db, account, path, method, body, url, at, clock, limit, ok, notify = null }) {
   if (!path.startsWith('/api/mp/chat')) return null;
   const me = account.id;
-  if (path === '/api/mp/chat' && method === 'GET') return ok({ conversations: await conversations(db, me), rules: { maxChars: CHAT.maxChars, keepDays: CHAT.keepDays } });
+  if (path === '/api/mp/chat' && method === 'GET') return ok({ conversations: await conversations(db, me), reactions: await reactionsOf(db, me), rules: { maxChars: CHAT.maxChars, keepDays: CHAT.keepDays } });
   if (path === '/api/mp/chat/messages' && method === 'GET') {
     const peer = await peerOf(db, me, url.searchParams.get('with') ?? ''), state = await stateOf(db, me, peer.id);
     const whole = key => { const n = Number(url.searchParams.get(key)); return Number.isInteger(n) && n > 0 ? n : null; };
@@ -90,7 +93,7 @@ export async function chatRoutes({ db, account, path, method, body, url, at, clo
       ? await rows(db.prepare('SELECT * FROM mp_chat WHERE pair = ? AND seq > ? AND seq > ? ORDER BY seq LIMIT ?').bind(pair, after, state.cleared, CHAT.page + 1))
       : (await rows(db.prepare('SELECT * FROM mp_chat WHERE pair = ? AND seq > ? AND seq < ? ORDER BY seq DESC LIMIT ?').bind(pair, state.cleared, before ?? Number.MAX_SAFE_INTEGER, CHAT.page + 1)));
     const more = found.length > CHAT.page, page = found.slice(0, CHAT.page); if (!after) page.reverse();
-    return ok({ with: peer.username, messages: page.map(row => shown(row, me)), more, lastRead: state.last_read, muted: Boolean(state.muted), rules: { maxChars: CHAT.maxChars, keepDays: CHAT.keepDays } });
+    return ok({ with: peer.username, messages: page.map(row => shown(row, me)), more, lastRead: state.last_read, muted: Boolean(state.muted), ...(after ? {} : { reactions: await reactionsOf(db, me) }), rules: { maxChars: CHAT.maxChars, keepDays: CHAT.keepDays } });
   }
   if (path === '/api/mp/chat/messages' && method === 'POST') {
     const peer = await peerOf(db, me, body.with);

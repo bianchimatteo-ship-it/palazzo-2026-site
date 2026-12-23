@@ -10,7 +10,7 @@ import { forfeit, newMatchConfig, normalizePlayer, partiesClash } from './duel/d
 import { SEARCH, SEARCH_SCHEMA, searchRoutes, sweepSearches } from './worker-mp-search.js';
 import { finishWithWinner as finishTracks } from './worker-mp-tracks.js';
 import { LIVE_LOBBY_MINUTES } from './duel/duel-rules.js';
-import { assertReaction, evidenceStatement, purgeChat, sweepChat, UNREAD_SQL } from './worker-mp-chat.js';
+import { assertReaction, evidenceStatement, reactionsOf, purgeChat, sweepChat, UNREAD_SQL } from './worker-mp-chat.js';
 import { prizeStatements, SEASON_PRIZES } from './worker-mp-season.js';
 import { REACTIONS } from './src/data/reactions.js';
 import { nameOf, namesOfMany, userByName, withPublicNames } from './worker-profile.js';   // every name is the PUBLIC one: the login never leaves the account
@@ -535,7 +535,7 @@ export async function socialRoutes(ctx) {
   if (quickList && get) {
     const { players, seat } = await helpers.loadMatch(db, quickList[1], account.id);
     const rows = (await db.prepare('SELECT id, seat, code, at FROM mp_quick WHERE match_id = ? ORDER BY id DESC LIMIT 20').bind(quickList[1]).all()).results ?? [];
-    return ok({ messages: rows.reverse().map(row => ({ id: row.id, mine: row.seat === seat, from: players.find(item => item.seat === row.seat)?.name ?? '', text: QUICK_MESSAGES[row.code] ?? QUICK_REACTIONS[row.code] ?? '', code: row.code, at: row.at })), catalog: { messages: QUICK_MESSAGES, reactions: QUICK_REACTIONS } });
+    return ok({ messages: rows.reverse().map(row => ({ id: row.id, mine: row.seat === seat, from: players.find(item => item.seat === row.seat)?.name ?? '', text: QUICK_MESSAGES[row.code] ?? QUICK_REACTIONS[row.code] ?? '', code: row.code, at: row.at })), catalog: { messages: QUICK_MESSAGES, reactions: QUICK_REACTIONS }, reactions: await reactionsOf(db, account.id) });
   }
   // ----- the queue (quick match)
   if (path.startsWith('/api/mp/queue') && path !== '/api/mp/queue/ai') {

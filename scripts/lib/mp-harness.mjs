@@ -28,14 +28,18 @@ export function createD1() {
   };
 }
 const json = (request, body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
+// the tables that worker.js makes before the Multiplayer is asked anything
+export function accountTables(db) {
+  for (const sql of [...PROFILE_SCHEMA, ...BILLING_SCHEMA, ...REWARDS_SCHEMA, ...CHESTS_SCHEMA]) db.exec(sql);   // the tables worker.js makes first
+  for (const [name, ddl] of LEDGER_COLUMNS.credit_ledger) db.exec(`ALTER TABLE credit_ledger ADD COLUMN ${name} ${ddl}`);
+}
 export function createHarness({ start = '2027-01-10T08:00:00.000Z', enabled = true } = {}) {
   resetMpSchemaCache();
   const db = createD1();
   let time = Date.parse(start);
   const clock = () => new Date(time);
   db.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, iterations INTEGER NOT NULL, created_at TEXT NOT NULL)');
-  for (const sql of [...PROFILE_SCHEMA, ...BILLING_SCHEMA, ...REWARDS_SCHEMA, ...CHESTS_SCHEMA]) db.exec(sql);   // the tables worker.js makes first
-  for (const [name, ddl] of LEDGER_COLUMNS.credit_ledger) db.exec(`ALTER TABLE credit_ledger ADD COLUMN ${name} ${ddl}`);
+  accountTables(db);
   nameLikeLogin(db.sqlite);   // (the names of these suites are the public ones: scripts/check-profile.mjs has the real behaviour)
   const addUsers = (...names) => { for (const name of names) db.sqlite.prepare('INSERT OR IGNORE INTO users (id, username, salt, hash, iterations, created_at) VALUES (?, ?, ?, ?, 1, ?)').run(`u-${name}`, name, 'salt', 'hash', '2027-01-01T00:00:00.000Z'); };
   const env = { ACCOUNTS: db, MULTIPLAYER_ENABLED: enabled ? '1' : '0' };
