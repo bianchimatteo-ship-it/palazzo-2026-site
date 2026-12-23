@@ -1255,4 +1255,6 @@ export const PHRASES = [
   ['lo vede chi gioca con te in privato; con gli sconosciuti compare quello con forme e simboli', 'seen by people playing with you in private; strangers see the one made of shapes and symbols'],
   ['La classifica si apre con la Stagione.', 'The ranking opens with the Season.'],
   ['Ancora nessuno in classifica.', 'Nobody in the ranking yet.'],
+  ['Le due copie sono allo stesso punto o non si possono confrontare. Restano entrambe finché non scegli.', 'The two copies are at the same point or cannot be compared. Both stay until you choose.'],
+  ['Restano entrambe finché non scegli.', 'Both stay until you choose.'],
 ];

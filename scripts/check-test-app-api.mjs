@@ -26,10 +26,10 @@ const OPEN = [['GET', '/api/account/status'], ['POST', '/api/account/register'],
   ['POST', '/api/account/rewards/time'], ['POST', '/api/account/rewards/blocks'], ['POST', '/api/account/rewards/ad'], ['GET', '/api/account/rewards/daily'], ['POST', '/api/account/rewards/daily'],
   ['GET', '/api/account/rewards/community/instagram'], ['POST', '/api/account/rewards/community/benvenuto'],
   ['GET', '/api/account/deposit'], ['GET', '/api/account/deposit/history'], ['POST', '/api/account/deposit/claim'], ['POST', '/api/account/deposit/ack'], ['POST', '/api/account/deposit/release'], ['POST', '/api/account/deposit/chest/open'], ['POST', '/api/account/deposit/chest/seen'], ['GET', '/api/account/achievements'],
-  ['GET', '/api/account/deposit/chest/shop'], ['POST', '/api/account/deposit/chest/test-buy'], ['GET', '/api/account/profile'], ['PUT', '/api/account/profile'], ['GET', '/api/account/pass'], ['POST', '/api/account/pass/claim'], ['POST', '/api/account/pass/test']];
+  ['GET', '/api/account/deposit/chest/shop'], ['POST', '/api/account/deposit/chest/test-buy'], ['GET', '/api/account/profile'], ['PUT', '/api/account/profile'], ['GET', '/api/account/pass'], ['POST', '/api/account/pass/claim'], ['POST', '/api/account/pass/test'], ['GET', '/api/account/promo'], ['POST', '/api/account/promo'], ['POST', '/api/account/promo/answer']];
 assert.equal(APP_API_ROUTES.length, OPEN.length);
 for (const [method, path] of OPEN) { assert.ok(isOpenAppRoute(method, path), `${method} ${path}`); const r = await call(path, { method, raw: ['POST', 'PUT'].includes(method) ? '{}' : null }); assert.ok(!closedByGate(r), `${method} ${path} deve superare il cancello (stato ${r.status})`); }
-ok('the 35 routes of the app pass the site password (and are answered by the Worker)');
+ok(`the ${OPEN.length} routes of the app pass the site password (and are answered by the Worker)`);
 const CLOSED = [['GET', '/api/admin'], ['PUT', '/api/admin'], ['GET', '/api/admin/session'], ['POST', '/api/admin/session'], ['POST', '/api/admin/credential'], ['GET', '/api/admin/stats'], ['GET', '/api/admin/catalog-logos/x'],
   ['POST', '/api/translate'], ['GET', '/api/translate/status'], ['GET', '/api/logos'], ['PUT', '/api/logos/p1'], ['GET', '/api/ads/config'], ['GET', '/api/account/ads/config'], ['POST', '/api/account/ads/reward'],
   ['POST', '/api/account/email'], ['POST', '/api/account/email/resend'], ['POST', '/api/account/email/verify'], ['POST', '/api/account/recover'], ['POST', '/api/account/reset'], ['POST', '/api/account/reset/check'],

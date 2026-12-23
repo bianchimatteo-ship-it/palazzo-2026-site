@@ -23,8 +23,8 @@ await withBrowser(async browser => {
   check(c.wrapFull <= 1, `Parlamento, primo ingresso con moduli lazy da caricare: al più una entrata (${c.wrapFull}).`);
   check(!c.entering, 'Finita l’entrata la classe is-entering non resta sul contenitore.');
   await reset();
-  // redraws of the same page: inner tab, a settings write that redraws, a resize
-  for (let i = 0; i < 3; i++) { await evaluate(`(() => { const tabs = [...document.querySelectorAll('.page-wrap [data-section-tab]')]; (tabs[${i} % Math.max(1, tabs.length)] ?? document.body).click(); return true; })()`); await pause(500); }
+  // redraws of the same page (the two Chambers of the hemicycle; «Fattori e probabilità» goes to Carriera, which is another page and enters on its own): inner tab, a settings write that redraws, a resize
+  for (let i = 0; i < 3; i++) { await evaluate(`(() => { const tabs = [...document.querySelectorAll('.page-wrap [data-section-tab="parlamento"], .page-wrap [data-hemi-chamber]')]; (tabs[${i} % Math.max(1, tabs.length)] ?? document.body).click(); return true; })()`); await pause(500); }
   await evaluate(`(async () => { const { store } = await import('/src/core/store.js?v=${browser.version}'); store.dispatchEvent?.(new Event('change')); window.dispatchEvent(new Event('resize')); return true; })()`); await pause(500);
   c = await counts();
   check(c.wrapFull === 0 && c.wrapSoft === 0, `Redraw della stessa pagina (schede interne, ridimensionamento): nessuna nuova entrata (${c.wrapFull + c.wrapSoft}).`);
