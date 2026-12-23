@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { chromeAvailable, withBrowser } from './lib/browser.mjs';
-const { activeSeason, applySeason, romeDay } = await import('../src/core/season.js');
+const { activeSeason, applySeason, romeDay, untilChange } = await import('../src/core/season.js');
 let n = 0; const ok = text => { n++; console.log(`  ok  ${text}`); };
 
 // ---- dates (instants chosen at the Rome midnight, winter time = UTC+1) ----
@@ -19,6 +19,7 @@ assert.equal(activeSeason(at('2027-01-06T23:00:00Z')), null); ok('7 January 00:0
 assert.equal(activeSeason(at('2027-01-07T12:00:00Z')), null); ok('7 January: off');
 assert.equal(activeSeason(at('2027-07-15T12:00:00Z')), null); assert.equal(activeSeason(at('2026-11-30T12:00:00Z')), null); ok('summer and November: off');
 assert.equal(romeDay(at('2026-12-04T23:30:00Z')), '2026-12-05'); ok('the day is the one of Europe/Rome, not of UTC');
+{ const end = Date.parse('2027-01-06T23:00:00.000Z'); assert.deepEqual([end - 1, end, end + 1].map(ms => activeSeason(new Date(ms))), ['natale', null, null]); assert.deepEqual([untilChange(new Date(end - 1)), untilChange(new Date(end - 90_000)), untilChange(new Date(end - 86_400_000)), untilChange(new Date(end))], [1, 90_000, 600_000, 600_000]); ok('one millisecond before, at the instant, one after; an open page changes in that very moment'); }
 const fake = { dataset: {} }; assert.equal(applySeason(fake, at('2026-12-10T12:00:00Z')), 'natale'); assert.equal(fake.dataset.season, 'natale'); applySeason(fake, at('2027-02-01T12:00:00Z')); assert.equal(fake.dataset.season, undefined); ok('applySeason sets and removes data-season');
 
 // ---- the layer is separate, light and respects motion ----
@@ -35,7 +36,7 @@ await walk(new URL('../src', import.meta.url).pathname); assert.deepEqual(users.
 // ---- Chrome: on, then off ----
 if (chromeAvailable) {
   const shots = process.env.XMAS_SHOTS;
-  await withBrowser(async ({ evaluate, viewport, screenshot, waitFor: wait, errors, goto }) => {
+  await withBrowser(async ({ evaluate, viewport, screenshot, waitFor: wait, errors, goto, send, pause }) => {
     await viewport(390, 800, true);
     const season = () => evaluate(`document.documentElement.dataset.season ?? null`);
     const decor = () => evaluate(`document.querySelector('.xmas-lights') ? getComputedStyle(document.querySelector('.xmas-lights')).display : 'none'`);
@@ -50,6 +51,14 @@ if (chromeAvailable) {
     await evaluate(`document.documentElement.dataset.xmasSnow = 'on'`); assert.notEqual(await evaluate(`getComputedStyle(document.querySelector('.xmas-snow')).display`), 'none'); ok('snow on again');
     if (shots) { await screenshot(`${shots}/natale-attivo-390.png`); }
     assert.equal(await flip('2027-01-07T00:00:00+01:00'), null); assert.equal(await decor(), 'none'); ok('Chrome 7 January 00:00: off again');
+    // the real thing: the clock of the page stands two seconds before the end; the page is left open, then reloaded and moved around
+    const END = Date.parse('2027-01-06T23:00:00.000Z');
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const Real = Date, shift = ${END} + (Number(sessionStorage.getItem('prova-dopo')) || -8000) - Real.now(); globalThis.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super(Real.now() + shift); } static now() { return Real.now() + shift; } }; })();` });
+    const left = () => evaluate(`[document.documentElement.dataset.season ?? null, document.querySelectorAll('[class*="xmas"], [class*="natale"], [data-season="natale"]').length, document.getAnimations().filter(a => /xmas|neve|snow/i.test(a.animationName ?? '')).length]`);
+    await goto(); assert.equal(await season(), 'natale'); ok('eight seconds before the end: still on after a reload');
+    await wait(async () => (await season()) === null, 15000); assert.deepEqual(await left(), [null, 0, 0]); ok('at the end the open page loses lights, snow and animations by itself');
+    await evaluate(`sessionStorage.setItem('prova-dopo', '1000')`); await goto(); assert.deepEqual(await left(), [null, 0, 0]); ok('a reload after the end: nothing comes back');
+    for (const view of ['nuova', 'impostazioni', 'guida']) { await evaluate(`document.querySelector('[data-menu="${view}"]')?.click()`); await pause(400); assert.deepEqual(await left(), [null, 0, 0]); if (view === 'impostazioni') assert.ok(!/Neve natalizia/.test(await evaluate('document.body.innerText'))); await goto(); } ok('nor on the other screens; the snow setting goes away with the theme');
     assert.deepEqual(errors, [], 'Nessun errore in pagina.');
   }, { language: 'it' });
 }

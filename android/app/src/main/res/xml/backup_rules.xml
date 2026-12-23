@@ -7,6 +7,5 @@
     <exclude domain="sharedpref" path="appodeal.xml" />
     <exclude domain="database" path="inmobi" />
     <exclude domain="file" path="appodeal" />
-    <exclude domain="cache" path="." />
     <exclude domain="sharedpref" path="politicando_secure_session.xml" />
 </full-backup-content>

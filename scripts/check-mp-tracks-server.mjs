@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 const failures = []; let count = 0;
 const is = (cond, text) => { count++; if (!cond) { failures.push(text); console.log('  ✗', text); } };
 const eq = (a, b, text) => is(JSON.stringify(a) === JSON.stringify(b), `${text} (atteso ${JSON.stringify(b)}, ottenuto ${JSON.stringify(a)})`);
-const mk = options => { const harness = createHarness(options); harness.addUsers('anna', 'bruno', 'carla', 'dario', 'elena', 'fabio'); return harness; };
+const mk = options => { const harness = createHarness({ start: '2027-01-05T08:00:00.000Z', ...options }); harness.addUsers('anna', 'bruno', 'carla', 'dario', 'elena', 'fabio'); return harness; };
 const quiet = process.emitWarning; process.emitWarning = () => {};
 
 const plan = (extra = {}) => ({ activities: [{ id: 'cittadini' }, { id: 'ascolto' }, { id: 'intervista' }], ...extra });
@@ -379,7 +379,7 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
 // ---------- rankings, season, awards ----------
 {
   const h = mk({ start: '2027-02-05T08:00:00.000Z' });
-  eq([seasonOf('2026-12-01T00:00:00.000Z'), seasonOf('2027-01-29T23:59:59.000Z'), seasonOf('2027-01-30T00:00:00.000Z')], ['S1', 'S1', 'S2'], 'la stagione dura 60 giorni dall’epoca dichiarata');
+  eq([seasonOf('2026-12-25T11:58:59.999Z'), seasonOf('2026-12-25T11:59:00.000Z'), seasonOf('2027-02-23T11:58:59.999Z'), seasonOf('2027-02-23T11:59:00.000Z')], ['2026-Q4', 'S1', 'S1', 'S2'], 'la stagione comincia e finisce alle 12:59 di Roma, dopo 60 giorni');
   const winners = [];
   for (let i = 0; i < 3; i++) {
     const a = ['anna', 'carla', 'elena'][i], b = ['bruno', 'dario', 'fabio'][i];

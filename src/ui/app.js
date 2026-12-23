@@ -14,7 +14,7 @@ import { isRealCollectionLoaded, loadRealCollections, optionalDocumentStatus, lo
 import { addAdminParty, addRoleOverride, clearAdminArchive, exportAdminArchive, importAdminArchive, loadSharedArchive, removeRoleOverride, resetRecordOverride, saveRecordOverride, setRecordField, setRecordHidden } from '../data/repositories/admin-store.js?v=20261223-7';
 import { PLAN_MAX, accordWarning, applyLabFilter, budgetPreview, designFromForm, drawLogoEditor, exportLogo, isFloorOpen, labFilter, measureBackground, newsMedia, newsPopupHtml, panFromDrag, planConfirmLines, planFromForm, planKey, policyFields, policyPreview, popupItem, projectPreview, rangeText, renderCinematic, renderCivicPage, renderConsequencesPage, renderCountryScene, renderCountrySceneLauncher, renderOutcome, moveBeat, syncBeats, renderLabPage, renderLawCyclePage, renderLifePage, renderLogoEditor, renderPeoplePage, renderPlanTray, renderRegimeInstitution, renderRegimePage, renderRegimePeople, requestFromForm } from './lazy-views.js?v=20261223-7';
 import { renderAdminPanel } from './lazy-views.js?v=20261223-7';
-import { fetchAdminReports, fetchAdminStats, saveStoreInstalls, closeSharedSession, hasSharedSession, isAdminVerified, openSharedSession, rotateSharedCredential, publishSharedArchive, publishCatalogLogo, refreshSharedArchive, removeCatalogLogo, sharedApiUrl, sharedLogoUrl, sharedSyncStatus, verifySharedSession } from '../data/repositories/admin-sync.js?v=20261223-7';
+import { fetchAdminReports, fetchAdminStats, saveStoreInstalls, leaveSharedSession, hasSharedSession, isAdminVerified, openSharedSession, rotateSharedCredential, publishSharedArchive, publishCatalogLogo, refreshSharedArchive, removeCatalogLogo, sharedApiUrl, sharedLogoUrl, sharedSyncStatus, verifySharedSession } from '../data/repositories/admin-sync.js?v=20261223-7';
 // TEST build for Internal Testing (declared only by build-www with POLITICANDO_API_ORIGIN): a permanent label, so that nobody takes it for the store app. A store build never has the tag.
 if (globalThis.document?.querySelector?.('meta[name="politicando-build"][content="test-internal"]')) document.documentElement.dataset.build = 'test';
 const logoSyncApi = () => import('../data/repositories/logo-sync.js?v=20261223-7');
@@ -2739,7 +2739,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       try {
         if (sharedAction === 'publish') { const result = await publishSharedArchive(); admin.message = `Archivio pubblicato: ${result.parties} partiti, ${result.politicians} politici, ${result.logos} loghi.`; }
         else if (sharedAction === 'refresh') { await refreshSharedArchive(); refreshAdminOverrides(); refreshReference?.(); const sync = sharedSyncStatus(); admin.message = sync.ok ? 'Archivio condiviso aggiornato.' : `Archivio condiviso non raggiungibile (${sync.error}): resta la copia salvata${sync.copyUpdatedAt ? ` il ${String(sync.copyUpdatedAt).slice(0, 10)}` : ''}, che potrebbe non essere aggiornata.`; }
-        else if (sharedAction === 'logout') { closeSharedSession(); admin.message = 'Browser scollegato dall’archivio condiviso.'; }
+        else if (sharedAction === 'logout') { leaveSharedSession(); admin.message = 'Browser scollegato dall’archivio condiviso.'; }
       } catch (error) { admin.message = error.message; }
       render(store.getState(), store.getLastSaved()); return;
     }

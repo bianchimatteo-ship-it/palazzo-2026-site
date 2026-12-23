@@ -8,7 +8,6 @@
         <exclude domain="sharedpref" path="appodeal.xml" />
         <exclude domain="database" path="inmobi" />
         <exclude domain="file" path="appodeal" />
-        <exclude domain="cache" path="." />
         <exclude domain="sharedpref" path="politicando_secure_session.xml" />
     </cloud-backup>
     <device-transfer>
@@ -16,7 +15,8 @@
         <exclude domain="sharedpref" path="IABTCF.xml" />
         <exclude domain="sharedpref" path="APPODEAL.xml" />
         <exclude domain="sharedpref" path="appodeal.xml" />
-        <exclude domain="cache" path="." />
+        <exclude domain="database" path="inmobi" />
+        <exclude domain="file" path="appodeal" />
         <exclude domain="sharedpref" path="politicando_secure_session.xml" />
     </device-transfer>
 </data-extraction-rules>

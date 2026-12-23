@@ -8,6 +8,7 @@ import { createProfileService, forgetProfile } from './profile-service.js?v=2026
 import { stopPreview } from './preview-player.js?v=20261223-7';
 import { SHOWCASE_MAX } from '../data/cosmetics.js?v=20261223-7';
 import { empty, esc, glyph, loading, loadHubStyle } from './hub-kit.js?v=20261223-7';
+import { seasonNowOf, seasonPhase, seasonWhen } from './season-text.js?v=20261223-7';
 export { forgetProfile };
 
 export const HUB_TABS = Object.freeze([['profilo', 'Profilo', 'user'], ['pass', 'Politicando Pass', 'route'], ['premi', 'Deposito premi', 'bag'], ['traguardi', 'Traguardi', 'trophy']]);
@@ -155,12 +156,20 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if (next && HUB_TABS.some(([id]) => id === next)) tab = next;
     await loadHubStyle(doc); ensureHost();
     if (!opened) lastFocus = doc.activeElement;
-    opened = true; host.hidden = false; doc.documentElement.classList.add('shop-open'); try { onToggle(true); } catch { /* the ads follow the overlay: never a reason to fail */ }
+    opened = true; host.hidden = false; clock ??= setInterval(tick, 5000); doc.documentElement.classList.add('shop-open'); try { onToggle(true); } catch { /* the ads follow the overlay: never a reason to fail */ }
     draw(); host.querySelector('.hb-tab.is-on')?.focus({ preventScroll: true });
     await refresh();
   }
+  // The countdown of the season moves while the page is open; when it reaches one of its two instants the server is asked again (it alone opens and closes the season).
+  let clock = null, asked = '';
+  function tick() {
+    const pass = me.snapshot().pass; if (!opened || tab !== 'pass' || !pass?.season) return;
+    const now = seasonNowOf(pass.season.now, pass.receivedAt), phase = seasonPhase(pass.season, now), text = host.querySelector('[data-hub-season]'), said = seasonWhen(pass.season, now);
+    if (text && text.dataset.said !== said) { text.dataset.said = said; text.textContent = said; translate(text); }
+    if (phase !== pass.season.state && asked !== phase) { asked = phase; void me.refresh(); }
+  }
   function close() {
-    if (!opened) return; stopPreview();
+    if (!opened) return; stopPreview(); clearInterval(clock); clock = null; asked = '';
     opened = false; host.hidden = true; host.innerHTML = ''; view.confirm = null; view.tryOn = null; view.showcase = null; view.editing = false; view.draft = null; view.lane = null; view.cell = null; doc.documentElement.classList.remove('shop-open'); try { onToggle(false); } catch { /* as above */ }
     try { lastFocus?.focus?.({ preventScroll: true }); } catch { /* the opener may be gone */ }
   }

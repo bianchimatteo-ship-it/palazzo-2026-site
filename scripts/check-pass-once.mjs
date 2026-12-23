@@ -13,7 +13,7 @@ let checks = 0; const eq = (a, b, label) => { assert.deepEqual(a, b, label); che
 const env = { PASS_ENABLED: '1' }, NOW = Date.parse(D.SEASON.startsAt) + 20 * 86_400_000 + 12 * 3_600_000, S = D.SEASON.id;
 const fresh = () => {
   const { sqlite, d1: db } = createStandIns({ publicNames: false });
-  for (const sql of [...BILLING_SCHEMA, ...REWARDS_SCHEMA, ...CHESTS_SCHEMA, ...P.PASS_SCHEMA, 'CREATE TABLE IF NOT EXISTS reward_time (user_id TEXT NOT NULL, scope TEXT NOT NULL, total_ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, scope))', 'CREATE TABLE IF NOT EXISTS save_state (user_id TEXT, slot TEXT)', 'CREATE TABLE IF NOT EXISTS mp_ratings (user_id TEXT, completed INTEGER, won INTEGER)']) sqlite.exec(sql);
+  for (const sql of [...BILLING_SCHEMA, ...REWARDS_SCHEMA, ...CHESTS_SCHEMA, ...P.PASS_SCHEMA, 'CREATE TABLE IF NOT EXISTS reward_time (user_id TEXT NOT NULL, scope TEXT NOT NULL, spans TEXT NOT NULL DEFAULT \'[]\', total_ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, scope))', 'CREATE TABLE IF NOT EXISTS save_state (user_id TEXT, slot TEXT)', 'CREATE TABLE IF NOT EXISTS mp_ratings (user_id TEXT, completed INTEGER, won INTEGER)']) sqlite.exec(sql);
   for (const [table, columns] of Object.entries(LEDGER_COLUMNS)) for (const [name, ddl] of columns) try { sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`); } catch { /* already there */ }
   return { sqlite, db };
 };

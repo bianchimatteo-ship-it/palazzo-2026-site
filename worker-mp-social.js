@@ -12,6 +12,7 @@ import { finishWithWinner as finishTracks } from './worker-mp-tracks.js';
 import { LIVE_LOBBY_MINUTES } from './duel/duel-rules.js';
 import { assertReaction, evidenceStatement, reactionsOf, purgeChat, sweepChat, UNREAD_SQL } from './worker-mp-chat.js';
 import { prizeStatements, SEASON_PRIZES } from './worker-mp-season.js';
+import { phaseOf, SEASON_ONE, seasonNumberAt, seasonWindow } from './src/data/season-clock.js';
 import { REACTIONS } from './src/data/reactions.js';
 import { nameOf, namesOfMany, userByName, withPublicNames } from './worker-profile.js';   // every name is the PUBLIC one: the login never leaves the account
 export { namesOfMany };
@@ -45,8 +46,8 @@ export const SOCIAL = Object.freeze({
   readyExpireHours: 36, lobbyExpireHours: 72, inviteGraceDays: 7,
   retention: { snapshotsDays: 30, eventsDays: 120, finishedMatchesDays: 540, requestsDays: 3, challengesDays: 60, tournamentsDays: 540, reportsDays: 365 },
   rating: { start: 1000, k: 24, abandonPenalty: 10, pairWindowDays: 7, pairMax: 2, minWeeksShare: 1 / 3, rankedMinGames: 3, minReliability: 50, activityPerMatch: 3, activityCap: 45, reliabilityWeight: 0.4, pointsWeight: 0.75 },
-  // the seasonal ranking restarts every 60 days (the cycle of the Politicando Pass: one constant, one epoch); the permanent «world» ranking never restarts
-  season: { days: 60, epoch: '2026-12-01T00:00:00.000Z', awards: 10 },
+  // the ranking of the season opens and closes with the Politicando Pass (src/data/season-clock.js: one calendar for both); the permanent «world» ranking never restarts
+  season: { days: SEASON_ONE.days, epoch: SEASON_ONE.startsAt, awards: 10 },
   tournament: { sizes: [4, 8, 16], startByHours: 48, maxActive: 3, inviteDays: 7 }
 });
 export const QUICK_MESSAGES = Object.freeze({
@@ -72,11 +73,11 @@ const idOf = text => /^[a-z0-9]{8,32}$/.test(String(text ?? '')) ? String(text) 
 const tableExists = async (db, name) => Boolean(await db.prepare("SELECT 1 AS one FROM sqlite_master WHERE type = 'table' AND name = ?").bind(name).first());
 export const SEASON_WORLD = 'world';
 const legacySeasonOf = iso => { const d = new Date(iso); return `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`; };
-export const seasonIndex = iso => Math.floor((Date.parse(iso) - Date.parse(SOCIAL.season.epoch)) / (SOCIAL.season.days * 86400000));
+export const seasonIndex = iso => seasonNumberAt(Date.parse(iso)) - 1;   // -1 before Season 1
 // «S1», «S2»…: 60 days each from the epoch; before the epoch the old quarter name is kept (so the rows of the first version stay readable)
 export const seasonOf = iso => { const index = seasonIndex(iso); return index >= 0 ? `S${index + 1}` : legacySeasonOf(iso); };
 export const SEASON_ID = /^(world|S\d{1,3}|\d{4}-Q[1-4])$/;
-export const seasonRange = id => { const m = /^S(\d{1,3})$/.exec(id); if (!m) return null; const start = Date.parse(SOCIAL.season.epoch) + (Number(m[1]) - 1) * SOCIAL.season.days * 86400000; return { start: new Date(start).toISOString(), end: new Date(start + SOCIAL.season.days * 86400000).toISOString() }; };
+export const seasonRange = id => { const m = /^S(\d{1,3})$/.exec(id); if (!m) return null; if (Number(m[1]) < 1) return null; const { startsAt, endsAt } = seasonWindow(Number(m[1])); return { start: new Date(startsAt).toISOString(), end: new Date(endsAt).toISOString() }; };
 
 // ---------- settings, blocks ----------
 export async function settingsOf(db, userId) {
@@ -263,7 +264,7 @@ export const scoreOf = row => {
   const rating = Number(row?.rating ?? SOCIAL.rating.start);
   return { rating, activity, adjustment, score: rating + activity + adjustment };
 };
-const RANKING_TEXT = 'Il punteggio nasce dal risultato delle partite competitive contro un altro giocatore e dalla forza degli avversari battuti (rating), più un piccolo bonus di attività effettiva (con un tetto) e una correzione per l’affidabilità. Non conta quante partite inizi né quanto spendi: le coppie che giocano troppe volte tra loro, le partite troppo brevi e quelle abbandonate subito non fanno punti. La classifica di stagione riparte ogni 60 giorni; quella mondiale non si azzera.';
+const RANKING_TEXT = 'Il punteggio nasce dal risultato delle partite competitive contro un altro giocatore e dalla forza degli avversari battuti (rating), più un piccolo bonus di attività effettiva (con un tetto) e una correzione per l’affidabilità. Non conta quante partite inizi né quanto spendi: le coppie che giocano troppe volte tra loro, le partite troppo brevi e quelle abbandonate subito non fanno punti. La classifica di stagione dura 60 giorni, dalle 12:59 del primo alle 12:59 dell’ultimo, ora italiana; quella mondiale non si azzera.';
 async function boardRows(db, season) {
   const rows = (await db.prepare('SELECT r.user_id, r.rating, r.played, r.won, r.lost, r.completed, r.abandoned, r.ranked FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ? AND r.ranked >= ? AND COALESCE(s.ranking, 1) = 1 ORDER BY r.rating DESC, r.won DESC, r.user_id LIMIT 500').bind(season, SOCIAL.rating.rankedMinGames).all()).results ?? [];
   return rows.filter(row => { const rel = reliabilityOf(row); return rel === null || rel >= SOCIAL.rating.minReliability || row.played < 5; })
@@ -281,7 +282,7 @@ export async function rankingBoard(db, userId, season, at) {
   const given = (await db.prepare('SELECT position, badge, user_id FROM mp_season_awards WHERE season = ? ORDER BY position').bind(season).all().catch(() => ({ results: [] }))).results ?? [], winners = await namesOfMany(db, given.map(row => row.user_id));
   const awards = given.map(row => ({ position: row.position, badge: row.badge, username: winners.get(row.user_id) ?? null }));
   return {
-    season, scope: season === SEASON_WORLD ? 'world' : 'season', range, daysLeft: range && seasonOf(at) === season ? Math.max(0, Math.ceil((Date.parse(range.end) - Date.parse(at)) / 86400000)) : null,
+    season, scope: season === SEASON_WORLD ? 'world' : 'season', range, state: range ? phaseOf(Date.parse(at), { startsAt: Date.parse(range.start), endsAt: Date.parse(range.end) }) : null, daysLeft: range && seasonOf(at) === season ? Math.max(0, Math.ceil((Date.parse(range.end) - Date.parse(at)) / 86400000)) : null,
     rules: { minGames: SOCIAL.rating.rankedMinGames, start: SOCIAL.rating.start, k: SOCIAL.rating.k, activityPerMatch: SOCIAL.rating.activityPerMatch, activityCap: SOCIAL.rating.activityCap, reliabilityWeight: SOCIAL.rating.reliabilityWeight, pointsWeight: SOCIAL.rating.pointsWeight, seasonDays: SOCIAL.season.days, text: RANKING_TEXT },
     board, awards, prizes: season === SEASON_WORLD ? [] : SEASON_PRIZES,
     you: mine ? { rating: mine.rating, ...parts, played: mine.played, won: mine.won, lost: mine.lost, ranked: mine.ranked, reliability: reliabilityOf(mine), position, needed: Math.max(0, SOCIAL.rating.rankedMinGames - mine.ranked) } : { rating: SOCIAL.rating.start, ...parts, played: 0, won: 0, lost: 0, ranked: 0, reliability: null, position: null, needed: SOCIAL.rating.rankedMinGames },
@@ -568,7 +569,7 @@ export async function socialRoutes(ctx) {
   // ----- ranking and statistics
   if (path === '/api/mp/ranking' && get) {
     const asked = url.searchParams.get('season') ?? '';
-    const season = SEASON_ID.test(asked) ? asked : seasonOf(at);
+    const season = SEASON_ID.test(asked) ? asked : `S${Math.max(1, seasonNumberAt(Date.parse(at)))}`;   // before Season 1 the page shows the season that is about to open: empty, with its date
     return ok({ ranking: await rankingBoard(db, account.id, season, at) });
   }
   if (path === '/api/mp/stats' && get) return ok({ stats: await myStats(db, account.id) });

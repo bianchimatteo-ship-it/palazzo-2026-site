@@ -26,7 +26,7 @@ const between = (rand, [a, b]) => a + Math.floor(rand() * (b - a + 1));
 const romeDay = at => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(at);
 async function season({ player, seed, videos }) {
   const { sqlite, d1: db } = createStandIns({ publicNames: false });
-  for (const sql of [...BILLING_SCHEMA, ...REWARDS_SCHEMA, ...P.PASS_SCHEMA, ...CHESTS_SCHEMA, 'CREATE TABLE IF NOT EXISTS reward_time (user_id TEXT NOT NULL, scope TEXT NOT NULL, total_ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, scope))', 'CREATE TABLE IF NOT EXISTS save_state (user_id TEXT)']) sqlite.exec(sql);
+  for (const sql of [...BILLING_SCHEMA, ...REWARDS_SCHEMA, ...P.PASS_SCHEMA, ...CHESTS_SCHEMA, 'CREATE TABLE IF NOT EXISTS reward_time (user_id TEXT NOT NULL, scope TEXT NOT NULL, spans TEXT NOT NULL DEFAULT \'[]\', total_ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, scope))', 'CREATE TABLE IF NOT EXISTS save_state (user_id TEXT)']) sqlite.exec(sql);
   for (const [table, columns] of Object.entries(LEDGER_COLUMNS)) for (const [name, ddl] of columns) try { sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`); } catch { /* already there */ }
   const env = { PASS_ENABLED: '1' }, start = Date.parse(D.SEASON.startsAt), rand = seeded(`${player}|${seed}`), who = PLAYERS[player], user = 'u1', reached = {}, metric = Object.fromEntries(METRICS.map(key => [key, 0]));
   const role = rand() < who.roles ? ['sindaco', 'consigliere', 'parlamentare', 'ministro', 'segretario', 'amministratore'][Math.floor(rand() * 6)] : null, office = { sindaco: 'Sindaco', consigliere: 'Consigliere comunale', parlamentare: 'Deputato', ministro: 'Ministro', amministratore: 'Assessore' }[role] ?? null;

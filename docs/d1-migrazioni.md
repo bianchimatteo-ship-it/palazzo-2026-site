@@ -1,0 +1,37 @@
+# Database D1: un solo percorso per le migrazioni
+
+Tre cose raccontavano lo stesso database e potevano contraddirsi:
+
+| Che cosa | Chi la scrive | A che cosa serve oggi |
+| --- | --- | --- |
+| `migrations/*.sql` e tabella `d1_migrations` | `wrangler d1 migrations apply` o `scripts/d1-reconcile.mjs` | **il registro ufficiale**: quali file sono stati applicati |
+| `SCHEMA` in `worker.js` e gli `*_SCHEMA` dei moduli | il Worker, alla prima richiesta | rete di sicurezza: crea solo ciò che manca (`IF NOT EXISTS`), così un database nuovo o locale parte da solo |
+| `schema_migrations` | `migrateRewards()` | un solo segno (`0006-rewards`) per la conversione dei vecchi premi; non è un elenco delle migrazioni |
+
+`npm run check:d1-schema` esegue tutti i file su un database vuoto, poi il codice del Worker su un altro, e pretende le stesse tabelle, colonne, chiavi e indici.
+
+## Perché non si usa `wrangler d1 migrations apply` alla cieca
+
+Il Worker aveva già creato le tabelle delle migrazioni 0011–0023, ma il registro si fermava alla 0010. `0020_reward_center_pass.sql` contiene `ALTER TABLE … ADD COLUMN`, che SQLite non sa ripetere: `apply` si sarebbe fermato a metà.
+
+## Il percorso
+
+1. **Copia**: `npx wrangler d1 export politicando-accounts-test --remote -c wrangler.test.local.jsonc --output copia.sql`
+2. **Confronto sulla copia**: `node scripts/d1-reconcile.mjs --file copia.sql`. Per ogni file dice «applicata», «parziale» o «assente» guardando tabelle, colonne con tipo, valore predefinito e chiave, e indici. Per le istruzioni che cambiano righe il file porta una domanda `-- @verify`, che deve rispondere 0.
+3. **Confronto sul database vero, senza scrivere**: `node scripts/d1-reconcile.mjs --remote -c wrangler.test.local.jsonc`
+4. **Applicazione**: lo stesso comando con `--apply`. Esegue soltanto le istruzioni che mancano e registra un file solo quando tutti i suoi effetti si vedono nel database.
+5. **Prova di ripetizione**: di nuovo il comando del punto 4. Deve dire che non c'è nulla da fare, come `npx wrangler d1 migrations list`.
+
+Lo strumento rifiuta di scrivere su un database il cui nome non finisce in `-test`, a meno di `--confirm <nome>`. **Production non è stata toccata**: quando servirà, i passi sono gli stessi, con la sua copia e la tua conferma.
+
+## Che cosa è stato fatto su TEST (23/12/2026)
+
+- Copia prima dell'intervento: `politicando-accounts-test-20261223-zip57.sql` (58.488.960 byte, integrità verificata), nella cartella `backup-politicando-test` accanto al progetto.
+- Lo schema era già identico ai 23 file: **0 istruzioni eseguite, 13 nomi registrati** (0011–0023). Seconda esecuzione: nessuna modifica.
+- `0024_season_one.sql` (inizio comune della Stagione 1) rinomina le righe di prova precedenti al 25/12/2026 ore 12:59; non cancella nulla.
+
+## Tornare indietro
+
+- Registro: `DELETE FROM d1_migrations WHERE name >= '0011' AND name < '0024'` riporta il registro com'era; le tabelle non cambiano.
+- 0024: `UPDATE pass_xp_events SET season_id = 's1-istituzioni' WHERE season_id = 's1-istituzioni:prova'`, lo stesso per `pass_missions` e `pass_save_events`; `UPDATE mp_ratings SET season = 'S1' WHERE season = 'S0'`, lo stesso per `mp_rating_log`.
+- Tutto il database: si importa la copia in un D1 nuovo e si cambia l'id in `wrangler.test.local.jsonc`.

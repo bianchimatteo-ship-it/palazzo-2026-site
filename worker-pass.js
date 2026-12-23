@@ -88,14 +88,18 @@ async function advancePass(db, userId, season, cfg, family, now, plan) {
 }
 
 // ---------- the time of play ----------
+const spansInside = (text, from, to) => { try { return JSON.parse(text ?? '[]').reduce((sum, [start, end]) => sum + Math.max(0, Math.min(end, to) - Math.max(start, from)), 0); } catch { return 0; } };
 // The Worker already books the valid time in the foreground, tab by tab, for the daily prize (reward_time «d:<day>»): the XP of a day follow that number and can only grow.
 export async function syncPlay(db, userId, season, cfg, family, now) {
   if (season.state === 'futura') return;
   const from = `d:${romeDayOf(Date.parse(season.startsAt))}`, to = `d:${romeDayOf(Math.min(now, Date.parse(season.endsAt) - 1))}`;
-  const days = await all(db.prepare("SELECT scope, total_ms AS ms FROM reward_time WHERE user_id = ? AND scope >= ? AND scope <= ? AND scope LIKE 'd:%'").bind(userId, from, to));
+  const opens = Date.parse(season.startsAt), closes = Date.parse(season.endsAt);
+  const days = await all(db.prepare("SELECT scope, total_ms AS ms, spans FROM reward_time WHERE user_id = ? AND scope >= ? AND scope <= ? AND scope LIKE 'd:%'").bind(userId, from, to));
   let minutes = 0;
   for (const day of days) {
-    const played = Math.floor(Number(day.ms) / 60_000), xp = Math.min(cfg.playCapDay, Math.floor(played / cfg.minutesPerXp)); minutes += Math.min(played, 240);
+    // the season opens and closes at 12:59, not at midnight: of its first and of its last day only the minutes inside it count (the row keeps the single spans of the last thirty days)
+    const inside = day.scope === from || day.scope === `d:${romeDayOf(closes)}` ? spansInside(day.spans, opens, closes) : Number(day.ms);
+    const played = Math.floor(inside / 60_000), xp = Math.min(cfg.playCapDay, Math.floor(played / cfg.minutesPerXp)); minutes += Math.min(played, 240);
     if (xp > 0) await db.prepare("INSERT INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) VALUES (?, ?, ?, 'gioco', ?, ?, NULL, ?) ON CONFLICT(user_id, season_id, event_id) DO UPDATE SET xp = excluded.xp, at = excluded.at WHERE excluded.xp > pass_xp_events.xp").bind(userId, season.id, `play:${day.scope.slice(2)}`, xp, day.scope.slice(2), iso(now)).run();
   }
   // the minutes not yet counted for the missions: the row remembers how many were, and it moves on together with the missions they advance
@@ -164,7 +168,7 @@ export const hasPremium = async (env, db, userId, now = Date.now()) => passEnabl
 export async function grantPass(env, db, userId, { kind, ref, endsAt = null, source = 'test' }, now = Date.now()) {
   const season = currentSeason(env, now), cfg = configOf(env.PASS_CONFIG), at = iso(now), id = `${kind}:${ref}`;
   if (!['stagione', 'abbonamento', 'bundle'].includes(kind) || !/^[\w:.-]{4,100}$/.test(String(ref ?? ''))) return { ok: false, code: 'invalid' };
-  if (season.state === 'finita') return { ok: false, code: 'season' };
+  if (season.state !== 'in-corso') return { ok: false, code: season.state === 'futura' ? 'season-soon' : 'season' };   // nothing of a season is sold before it opens or after it closed
   if (await db.prepare('SELECT 1 AS yes FROM pass_rights WHERE id = ?').bind(id).first()) return { ok: true, repeated: true };
   if (kind === 'abbonamento') { await db.prepare("INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) VALUES (?, ?, 'abbonamento', NULL, ?, 'attivo', ?, ?, NULL, ?, ?)").bind(id, userId, source, now, endsAt ?? now + 61 * DAY, at, at).run(); return { ok: true }; }
   if ((await rightsOf(db, userId, season, cfg, now)).active) return { ok: false, code: 'owned' };   // never paid twice
@@ -216,6 +220,9 @@ async function snapshot(db, userId, season, cfg, now) { const [xp, rights, done]
 export async function claimPass(env, db, userId, body, now = Date.now(), auto = false) {
   const season = currentSeason(env, now), cfg = configOf(env.PASS_CONFIG); let state = await snapshot(db, userId, season, cfg, now);
   const track = String(body?.track ?? ''), level = Number(body?.level);
+  // [start, end): before the start nothing can be taken; from the end on nothing is claimed by hand, and what was reached has already gone to the deposit by itself (settlePass, `auto`)
+  if (!auto && season.state === 'futura') return [409, { error: 'La Stagione non è ancora cominciata.', code: 'season-soon', season }];
+  if (!auto && season.state === 'finita') { await settlePass(env, db, now, userId); return [409, { error: 'La Stagione è conclusa: i premi raggiunti sono già nel tuo deposito.', code: 'season', season }]; }
   if (!body?.all) {
     if (!['free', 'premium', 'bonus'].includes(track) || !Number.isInteger(level) || level < 1 || (track !== 'bonus' && !rewardAt(track, level))) return [400, { error: 'Richiesta non valida.', code: 'invalid' }];
     if (state.done[track].has(level)) { await passChestsDue(db, userId, iso(now)); return [200, { ok: true, claimed: [], repeated: true }]; }   // a lost answer asked again (or a level claimed before its chest was added)
@@ -252,7 +259,7 @@ export async function passState(env, db, userId, { facts = null, now = Date.now(
   return {
     ok: true, enabled: true, season: { ...season, now: iso(now) }, role: family, rules: { perLevel: cfg.perLevel, minutesPerXp: cfg.minutesPerXp, playCapDay: cfg.playCapDay, video: cfg.video, tier: cfg.tier, tierMax: cfg.tierMax, events: cfg.events, eventsMax: cfg.eventsMax },
     xp: state.xp, level: state.level, sources: Object.fromEntries(sources.map(row => [row.source, Number(row.xp)])),
-    claimed: { free: [...state.done.free], premium: [...state.done.premium], bonus: state.done.bonus.size }, claimable: state.list.map(([track, level]) => ({ track, level })),
+    claimed: { free: [...state.done.free], premium: [...state.done.premium], bonus: state.done.bonus.size }, claimable: season.state === 'in-corso' ? state.list.map(([track, level]) => ({ track, level })) : [],
     premium: { active: state.rights.active, kind: state.rights.kind, endsAt: state.rights.endsAt, cap: state.rights.cap }, bonus: { ...state.bonus, prize: cfg.bonus },
     missions: { daily: { ...group(open.daily, cfg.daily, cfg.dailyMax), endsAt: midnight }, weekly: { ...group(open.week.list, cfg.weekly, cfg.weeklyMax), week: season.week + 1 }, recover: open.recover ? { ...group(open.recover.list, cfg.weekly, cfg.weeklyMax), week: open.recover.week + 1 } : null, goals: group(open.goals, cfg.goal, open.goals.length) },
     video: { left, xp: cfg.video, max: cfg.videoMaxDay }, adFree: { queued: adfree.filter(row => row.state === 'in-coda').reduce((sum, row) => sum + Number(row.days), 0), until: adfree.find(row => row.state === 'attivo' && row.endsAt > now)?.endsAt ?? null },
@@ -276,7 +283,7 @@ export async function handlePass(request, env, url, { json, account, db, careers
   if (path === '/api/account/pass/claim') { await syncPlay(db, account.id, currentSeason(env), configOf(env.PASS_CONFIG), null, Date.now()); const [status, out] = await claimPass(env, db, account.id, body); return json(request, status === 200 ? { ...out, pass: await answer() } : out, status); }
   if (path === '/api/account/pass/test' && env.PASS_TEST_PURCHASES === '1') {
     const kind = String(body?.kind ?? ''), out = kind === 'fine-abbonamento' ? (await db.prepare("UPDATE pass_rights SET ends_at = ? WHERE user_id = ? AND kind = 'abbonamento' AND ends_at > ?").bind(Date.now(), account.id, Date.now()).run(), { ok: true }) : await grantPass(env, db, account.id, { kind, ref: `prova-${crypto.randomUUID()}` });
-    return out.ok ? json(request, { ok: true, pass: await answer() }) : json(request, { error: out.code === 'owned' ? 'Hai già il Pass Premium di questa stagione.' : 'Prova non riuscita.', code: out.code }, 409);
+    return out.ok ? json(request, { ok: true, pass: await answer() }) : json(request, { error: out.code === 'owned' ? 'Hai già il Pass Premium di questa stagione.' : out.code === 'season-soon' ? 'La Stagione non è ancora cominciata.' : out.code === 'season' ? 'La Stagione è conclusa.' : 'Prova non riuscita.', code: out.code }, 409);
   }
   return json(request, { error: 'Servizio non trovato.' }, 404);
 }

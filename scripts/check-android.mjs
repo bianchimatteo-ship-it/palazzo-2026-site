@@ -51,7 +51,22 @@ const manifest = await text('android/app/src/main/AndroidManifest.xml');
 // Backup: Auto Backup resta attivo (le carriere locali devono sopravvivere al ripristino), ma con regole esplicite che escludono gli identificativi degli SDK pubblicitari.
 if (/android:allowBackup="true"/.test(manifest)) {
   assert.ok(/android:fullBackupContent="@xml\/backup_rules"/.test(manifest) && /android:dataExtractionRules="@xml\/data_extraction_rules"/.test(manifest), 'allowBackup=true richiede backup_rules.xml e data_extraction_rules.xml (Android 6–11 e 12+).');
-  for (const file of ['backup_rules.xml', 'data_extraction_rules.xml']) assert.ok(/<exclude domain="sharedpref"/.test(await text(`android/app/src/main/res/xml/${file}`)), `${file} non esclude gli identificativi degli SDK.`);
+  // the domains Android knows: any other (as «cache», which is never in a backup) stops the release build at lintVital («FullBackupContent»)
+  const DOMAINS = ['root', 'file', 'database', 'sharedpref', 'external', 'device_root', 'device_file', 'device_database', 'device_sharedpref'];
+  const OUT = ['sharedpref/com.inmobi.sdk.xml', 'sharedpref/IABTCF.xml', 'sharedpref/APPODEAL.xml', 'sharedpref/appodeal.xml', 'database/inmobi', 'file/appodeal'];
+  const vault = /String PREFS = "([^"]+)"/.exec(await text('plugins/secure-session/android/src/main/java/it/matteobianchi/politicando/securesession/PoliticandoSecureSessionPlugin.java'))?.[1];
+  assert.ok(vault, 'Il nome dell’archivio della sessione sicura si legge nel plugin.');
+  for (const [file, groups] of [['backup_rules.xml', ['full-backup-content']], ['data_extraction_rules.xml', ['cloud-backup', 'device-transfer']]]) {
+    const xml = (await text(`android/app/src/main/res/xml/${file}`)).replace(/<!--[\s\S]*?-->/g, '');
+    for (const [, tag, domain] of xml.matchAll(/<(include|exclude)\b[^>]*?domain="([^"]*)"/g)) assert.ok(DOMAINS.includes(domain), `${file}: <${tag}> usa un dominio che Android non conosce («${domain}»).`);
+    for (const group of groups) {
+      const part = new RegExp(`<${group}[^>]*>([\\s\\S]*?)</${group}>`).exec(xml)?.[1] ?? '', rules = [...part.matchAll(/<exclude domain="([^"]+)" path="([^"]+)" \/>/g)].map(([, domain, path]) => `${domain}/${path}`);
+      for (const rule of [...OUT, `sharedpref/${vault}.xml`]) assert.ok(rules.includes(rule), `${file}, ${group}: manca l’esclusione di ${rule}.`);
+      // the careers live in the storage of the WebView (app_webview, under «root»): nothing may leave it out, and an <include> would leave out all the rest
+      assert.ok(!/<include\b/.test(part), `${file}, ${group}: con un <include> le carriere uscirebbero dal backup.`);
+      assert.ok(!rules.some(rule => /^(device_)?root\//.test(rule) || /\/\.?$/.test(rule) || /webview/i.test(rule)), `${file}, ${group}: le carriere locali (archivio del WebView) restano nel backup.`);
+    }
+  }
 }
 assert.deepEqual([...manifest.matchAll(/<uses-permission android:name="([^"]+)"/g)].map(match => match[1]).sort(), ['com.android.vending.BILLING', 'android.permission.INTERNET', 'android.permission.POST_NOTIFICATIONS'].sort(), 'I permessi dichiarati sono solo INTERNET, com.android.vending.BILLING (Google Play Billing, richiesto da Play Console) e POST_NOTIFICATIONS (le notifiche push, chieste solo quando il giocatore le attiva).');
 

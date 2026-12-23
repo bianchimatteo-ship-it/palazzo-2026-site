@@ -31,9 +31,16 @@ export function applySeason(html = globalThis.document?.documentElement, date = 
   syncDecor(html, id);
   return id;
 }
-// Keeps the page right if it stays open across midnight (checked when the page comes back to the foreground and every ten minutes).
+// How long until the season changes, looked for minute by minute inside the next ten (a page left open across midnight changes in that very second, not at the next check).
+export function untilChange(date = new Date(), span = 600_000) {
+  const now = date.getTime(), id = activeSeason(date); if (activeSeason(new Date(now + span)) === id) return span;
+  let low = 0, high = span; while (high - low > 1) { const mid = (low + high) >> 1; if (activeSeason(new Date(now + mid)) === id) low = mid; else high = mid; }
+  return high;
+}
+// Keeps the page right if it stays open across midnight (checked when the page comes back to the foreground, at the change itself and every ten minutes).
 export function watchSeason(html = globalThis.document?.documentElement) {
   applySeason(html);
   globalThis.document?.addEventListener?.('visibilitychange', () => { if (!globalThis.document.hidden) applySeason(html); });
-  globalThis.setInterval?.(() => applySeason(html), 600_000)?.unref?.();   // a courtesy timer: it never keeps a process alive (tests, tools)
+  const next = () => globalThis.setTimeout?.(() => { applySeason(html); next(); }, untilChange())?.unref?.();   // a courtesy timer: it never keeps a process alive (tests, tools)
+  next();
 }
