@@ -5,6 +5,7 @@ import { avatarFullSvg } from './stage-art.js?v=20261223-8';
 import { cardSvg, effectSvg, inRoom, itemInfo, portrait, badgeSvg } from './profile-items.js?v=20261223-8';
 import { profileHead } from './hub-profile.js?v=20261223-8';
 import { chip, esc, glyph, loadHubStyle } from './hub-kit.js?v=20261223-8';
+import { reactionSvg } from './prize-art.js?v=20261223-8';
 import { mountPreview, previewMarkup } from './preview-player.js?v=20261223-8';
 import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261223-8';
 import { trapFocus } from './focus-trap.js?v=20261223-8';
@@ -15,7 +16,7 @@ const MODELS = Object.freeze([['mio', 'Il tuo avatar'], ['maschile', 'Modello ma
 // `items`: the ids of the object (more than one for a set). `person`: { name, avatar, equipped, bio, level }. `facts`: [[title, text]]. `actions`: [{ id, label, quiet }]. Resolves with the id of the action chosen, or null.
 export async function openItemSheet({ items, title = '', kicker = '', person = {}, status = null, facts = [], actions = [], play = false, translate = () => {}, doc = globalThis.document }) {
   await loadHubStyle(doc); doc.querySelector('.hb-item-sheet')?.remove();
-  const clothes = items.filter(avatarItemOf), others = items.filter(id => !avatarItemOf(id)), main = others.find(id => slotOf(id) !== 'titolo') ?? others[0] ?? null, slot = clothes.length ? 'avatar' : slotOf(main), animated = !clothes.length && (['ingresso', 'vittoria'].includes(slot) || (LOOPS.has(slot) && itemInfo(main)?.animated));
+  const clothes = items.filter(avatarItemOf), others = items.filter(id => !avatarItemOf(id)), main = others.find(id => slotOf(id) !== 'titolo') ?? others[0] ?? null, slot = clothes.length ? 'avatar' : slotOf(main), animated = !clothes.length && (['reazione', 'ingresso', 'vittoria'].includes(slot) || (LOOPS.has(slot) && itemInfo(main)?.animated));
   const me = { name: person.name ?? 'Il tuo nome', avatar: person.avatar ?? {}, bio: person.bio ?? '', level: person.level ?? null, equipped: { cornice: 'frame-semplice', sfondo: 'card-antracite', ambiente: 'room-studio', titolo: 'title-cittadino', ...(person.equipped ?? {}) } };
   const view = { model: 'mio', after: true, close: false }, worn = { ...me, equipped: { ...me.equipped, ...Object.fromEntries(others.map(id => [slotOf(id), id])) } };
   const body = () => (view.model === 'mio' ? me.avatar : { ...me.avatar, face: view.model, beard: view.model === 'femminile' ? 'nessuna' : me.avatar.beard, moustache: view.model === 'femminile' ? 'nessuno' : me.avatar.moustache });
@@ -23,6 +24,7 @@ export async function openItemSheet({ items, title = '', kicker = '', person = {
   const row = () => `<div class="is-row">${portrait(worn.avatar, worn.equipped.cornice, { size: 64, preview: true })}<span><b data-no-translate>${esc(worn.name)}</b><small>${esc(itemInfo(worn.equipped.titolo)?.name ?? '')}</small></span></div>`;
   const scene = ({ still = false } = {}) => {
     if (slot === 'ingresso' || slot === 'vittoria') return `${effectSvg(main, { still })}<strong data-no-translate>${esc(me.name)}</strong>`;
+    if (slot === 'reazione') return `<div class="is-pair is-reaction">${reactionSvg(main, 170, { still, label: esc(itemInfo(main)?.name ?? '') })}</div>`;
     if (slot === 'ambiente') return inRoom(me.avatar, main, { size: 300, preview: true });
     if (slot === 'cornice') return `<div class="is-pair">${portrait(me.avatar, main, { size: 200, preview: true })}${row()}</div>`;
     if (slot === 'distintivo') return `<div class="is-pair">${badgeSvg(main, 150)}</div>${profileHead(worn, { scene: false })}`;
@@ -44,7 +46,7 @@ export async function openItemSheet({ items, title = '', kicker = '', person = {
         ${actions.length ? `<div class="hb-form-foot">${actions.map(item => `<button type="button" class="hb-button${item.quiet ? ' is-quiet' : ''}" data-is-action="${esc(item.id)}"${item.disabled ? ' disabled' : ''}>${esc(item.label)}</button>`).join('')}</div>` : ''}</div></div></div>`;
   doc.body.append(root); translate(root);
   let player = null;
-  if (animated) player = mountPreview(root.querySelector('[data-pv]'), { draw: ({ still }) => (still ? `<div class="pi-frozen">${scene({ still: true })}</div>` : scene()), duration: ['ingresso', 'vittoria'].includes(slot) ? 3000 : 6000, doc, translate });
+  if (animated) player = mountPreview(root.querySelector('[data-pv]'), { draw: ({ still }) => (still ? `<div class="pi-frozen">${scene({ still: true })}</div>` : scene()), duration: ['ingresso', 'vittoria'].includes(slot) ? 3000 : slot === 'reazione' ? 2200 : 6000, doc, translate });
   return new Promise(resolve => {
     let open = true, release = () => {};
     const finish = value => { if (!open) return; open = false; player?.destroy(); root.remove(); release(); resolve(value); };

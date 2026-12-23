@@ -2,11 +2,13 @@
 // account. The only draw is the one of the silver chest, and its odds stand beside the price with the rule for what is already owned. No price is written here: the store's, or on the private TEST site the trial one of the server.
 import { CHEST_PRODUCTS, CHEST_SALE_AUTHORIZED } from '../data/billing-catalog.js?v=20261223-8';
 import { CHEST_KINDS, COMPENSATION, COLLECTIONS, RARITY, promiseOf } from '../data/chests.js?v=20261223-8';
+import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261223-8';
 import { chestSvg } from './prize-art.js?v=20261223-8';
 import { itemPicture, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261223-8';
 import { pieceName } from './item-where.js?v=20261223-8';
 import { amountOf, esc, glyph, resourceName } from './hub-kit.js?v=20261223-8';
 
+const PLAY = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M4.500 2.800V13.200L13 8Z" fill="currentColor"/></svg>';
 const NATURE = Object.freeze({ true: ['Un premio certo e uno a sorte', 'is-draw'], false: ['Contenuto certo, nessuna estrazione', 'is-certain'] });
 const DUPLICATE = Object.freeze({
   argento: 'Un oggetto che hai già non esce di nuovo: l’estrazione sceglie solo fra quelli che ti mancano. Se li hai tutti, al posto dell’oggetto ricevi un buono di fondi.',
@@ -14,7 +16,7 @@ const DUPLICATE = Object.freeze({
   presidenziale: 'Se possiedi già uno dei tre pezzi, al suo posto ricevi un buono di fondi. Con tutti e tre non serve ricomprarla.'
 });
 export const offerOf = (view, product) => view.chests?.offers?.find(item => item.id === product.id) ?? { id: product.id, promise: promiseOf(product.chest, { edition: product.edition }), complete: false };
-const card = (prize, avatar, edition) => { const body = `<span class="sc-pic">${prizeArt(prize, avatar, 132)}</span><b>${esc(prizeName(prize))}</b><small>${esc(prizeKind(prize))}</small>${prize.compensation ? `<small class="sc-instead">${esc(prizeText(prize))}</small>` : ''}`; return prize.kind === 'oggetto' ? `<li class="sc-item"><button type="button" data-shop-sheet="cassa:${edition ?? 'argento'}:${esc(prize.id)}" aria-label="${esc(`${prizeName(prize)}, ${prizeKind(prize)}: vedi la scheda`)}">${body}</button></li>` : `<li class="sc-item"><div>${body}</div></li>`; };
+const card = (prize, avatar, edition) => { const move = prize.kind === 'oggetto' && ITEM_BY_ID[prize.id]?.animated, body = `<span class="sc-pic">${prizeArt(prize, avatar, 132)}</span><b>${esc(prizeName(prize))}</b><small>${esc(prizeKind(prize))}</small>${prize.compensation ? `<small class="sc-instead">${esc(prizeText(prize))}</small>` : ''}${move ? `<em class="sc-move">${PLAY}<span>Guarda animazione</span></em>` : ''}`; return prize.kind === 'oggetto' ? `<li class="sc-item"><button type="button" data-shop-sheet="cassa:${edition ?? 'argento'}:${esc(prize.id)}"${move ? ' data-shop-play' : ''} aria-label="${esc(`${prizeName(prize)}, ${prizeKind(prize)}: ${move ? 'guarda animazione' : 'vedi la scheda'}`)}">${body}</button></li>` : `<li class="sc-item"><div>${body}</div></li>`; };
 const odds = (promise, avatar) => `<div class="sc-odds"><h4>Il secondo premio, a sorte</h4><ul>${promise.odds.map(row => `<li><b>${row.percent}%</b><span class="sc-bar" aria-hidden="true"><i style="width:${row.percent}%"></i></span><span>${row.prize.kind === 'oggetto' ? (row.left.length ? 'Un oggetto Argento che non hai' : `${esc(amountOf(COMPENSATION.argento))}, perché hai già tutti gli oggetti`) : `${esc(amountOf(row.prize))} · ${esc(resourceName(row.prize.type))}`}</span></li>`).join('')}</ul>${(() => { const left = promise.odds.find(row => row.left)?.left ?? []; return left.length ? `<div class="sc-pool"><small>Gli oggetti possibili, tutti con la stessa probabilità</small><ul>${left.map(id => `<li><button type="button" data-shop-sheet="cassa:argento:${esc(id)}"><span>${itemPicture(id, avatar, 84)}</span><small>${esc(pieceName(id))}</small></button></li>`).join('')}</ul></div>` : ''; })()}</div>`;
 // price and button of a chest: bought from the store when its sale is open, tried without paying on the private TEST site, otherwise not on sale, with the ways to win one
 function action(product, offer, snap, view, buy) {

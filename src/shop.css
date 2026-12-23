@@ -2,7 +2,7 @@
    Negozio (ui/shop-view.js), pulsante nella barra e card nella home. Superfici antracite caldo, oro del gioco #C4A66A per ciò che conta, verde istituzionale solo per «Posseduto», tricolore come filo in testa.
    Gli abiti si vedono sul personaggio, davanti a una sala del palazzo (niche di ui/profile-art.js). Font del gioco: --font-ui, --font-head, --font-display. Niente aloni, sfocature o gradienti decorativi.
    =================================================================================================================================================== */
-.shop-overlay { --sh-bg: #1a1815; --sh-1: #2a2621; --sh-2: #39342d; --sh-3: #464038; --sh-line: rgba(196,166,106,.24); --sh-line-2: rgba(196,166,106,.5); --sh-ink: #f8f4ea; --sh-ink-2: #d9d2c3; --sh-ink-3: #b9b0a0; --sh-gold: #c4a66a; --sh-gold-2: #e0c68f; --sh-green: #8fbca2; --sh-green-bg: #24352c; }
+.shop-overlay { --sh-bg: #13110e; --sh-1: #1f1c18; --sh-2: #2b2721; --sh-3: #38322a; --sh-line: rgba(196,166,106,.24); --sh-line-2: rgba(196,166,106,.5); --sh-ink: #f8f4ea; --sh-ink-2: #d9d2c3; --sh-ink-3: #b9b0a0; --sh-gold: #c4a66a; --sh-gold-2: #e0c68f; --sh-green: #8fbca2; --sh-green-bg: #24352c; }
 .shop-chip, .menu-shop { --sh-gold: #c4a66a; --sh-gold-line: rgba(196,166,106,.62); --sh-hi: #1a5a40; --sh-mid: #10372a; --sh-deep: #0a2219; }
 html.shop-open, html.shop-open body { overflow: hidden; }
 .shop-overlay { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: rgba(10,9,7,.78); }

@@ -5,7 +5,7 @@ import { esc } from './charts.js?v=20261223-8';
 import { systemPrefersReducedMotion } from './motion-kit.js?v=20261223-8';
 
 const TEXT = Object.freeze({ pronta: 'Anteprima pronta', ferma: 'Il dispositivo chiede meno movimento: vedi un’immagine ferma.', corso: 'Anteprima in riproduzione', terminata: 'Anteprima terminata', interrotta: 'Anteprima interrotta', errore: 'L’anteprima non è partita: riprova.' });
-const LABEL = Object.freeze({ pronta: 'Avvia anteprima', ferma: 'Riproduci comunque questa anteprima', corso: 'Ferma', terminata: 'Rivedi', interrotta: 'Rivedi', errore: 'Riprova' });
+const LABEL = Object.freeze({ pronta: 'Guarda animazione', ferma: 'Riproduci comunque questa anteprima', corso: 'Ferma', terminata: 'Rivedi', interrotta: 'Rivedi', errore: 'Riprova' });
 let current = null;
 export const stopPreview = () => current?.stop('interrotta');
 export const previewRunning = () => Boolean(current);

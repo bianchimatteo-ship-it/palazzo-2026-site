@@ -311,7 +311,9 @@ export function avatarEditor(d, photo = null, { photo: withPhoto = true } = {}) 
   const FULL_CROP = { outfit: '-62 -300 124 306', accessory: '-52 -232 104 92', trousers: '-62 -124 124 134', shoes: '-62 -28 124 36', wrist: '-78 -140 72 56', earring: '-32 -286 64 64', piercing: '-32 -286 64 64', headwear: '-42 -314 84 84' };
   const premiumGroups = PREMIUM_FIELDS.map(field => {
     const owned = premiumAllowed(field);
-    const choices = PREMIUM_OPTIONS[field].filter(item => !isPassItem(field, item.id) || premiumItemAllowed(field, item.id) || seasonShown()).map(item => {
+    const usable = item => isFreeItem(field, item.id) || (isPassItem(field, item.id) ? premiumItemAllowed(field, item.id) : owned), every = PREMIUM_OPTIONS[field].filter(item => !isPassItem(field, item.id) || premiumItemAllowed(field, item.id) || seasonShown());
+    // what the player can wear now first, then what is still to be had
+    const choices = [...every.filter(usable), ...every.filter(item => !usable(item))].map(item => {
       const on = (avatar[field] ?? 'nessuno') === item.id;
       const free = isFreeItem(field, item.id), pass = isPassItem(field, item.id);
       const look = { ...avatar, [field]: item.id };

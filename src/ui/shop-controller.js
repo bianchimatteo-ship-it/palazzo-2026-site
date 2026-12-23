@@ -48,9 +48,9 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     if (focusedLook) host.querySelector(`[data-shop-look="${focusedLook}"]`)?.focus({ preventScroll: true });
   };
   // the sheet of a piece, the same of the profile and the Pass (ui/item-sheet.js): the figure is the player's own, the price is the one the store returned, and trying never gives anything
-  async function openSheet(value) {
+  async function openSheet(value, play = false) {
     const [pack, field, id] = value.split(':'), [{ openItemSheet }, { shopItemFacts }] = await Promise.all([import('./item-sheet.js?v=20261223-8'), import('./item-facts.js?v=20261223-8')]); if (!opened) return;
-    const answer = await openItemSheet({ ...shopItemFacts({ pack, field, id }, service, avatar()), translate, doc }); if (!opened || !answer) return;
+    const answer = await openItemSheet({ ...shopItemFacts({ pack, field, id }, service, avatar()), play, translate, doc }); if (!opened || !answer) return;
     if (answer.startsWith('buy:')) void buy(answer.slice(4), null); else if (answer === 'login') { close(); openAccount(); } else if (answer === 'pass') { close(); openHub('pass'); }
   }
   // what the shop shows of the account: read when it opens and after a chest; without network the pages stay complete, only without the player's own progress
@@ -70,8 +70,8 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
   async function openWon(id) {
     const [{ openChestScene }, chest] = await Promise.all([import('./chest-scene.js?v=20261223-8'), api('/api/account/deposit').then(out => out.chests.find(item => item.id === id))]); if (!opened || !chest) return;
     const post = (path, value) => api(`/api/account/deposit/chest/${path}`, { method: 'POST', body: { id: value } });
-    await openChestScene({ chest, avatar: avatar() ?? {}, translate, doc, seen: value => post('seen', value), open: value => post('open', value).catch(error => ({ ok: false, text: error?.status && error.status < 500 ? error.data?.error : null })) });
-    chestWon = null; afterChest(); await loadAccount(); draw(); host?.querySelector('.shop-tab.is-on')?.focus({ preventScroll: true });
+    const out = await openChestScene({ chest, avatar: avatar() ?? {}, translate, doc, seen: value => post('seen', value), open: value => post('open', value).catch(error => ({ ok: false, text: error?.status && error.status < 500 ? error.data?.error : null })) });
+    chestWon = null; afterChest(); if (out.item) { close(); return void openHub('profilo'); } await loadAccount(); draw(); host?.querySelector('.shop-tab.is-on')?.focus({ preventScroll: true });
   }
   const buy = async (id, offer) => { const out = await service.buy(id, offer); if (out?.chest) { chestWon = out.chest; tab = 'casse'; afterChest(); draw({ top: true }); void loadAccount(); } };
   function ensureHost() {
@@ -95,7 +95,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
       const side = t.closest('[data-shop-before]');
       if (side) { before = Boolean(side.dataset.shopBefore); draw(); return void host.querySelector(`[data-shop-before="${before ? '1' : ''}"]`)?.focus({ preventScroll: true }); }
       const sheet = t.closest('[data-shop-sheet]');
-      if (sheet) return void openSheet(sheet.dataset.shopSheet);
+      if (sheet) return void openSheet(sheet.dataset.shopSheet, sheet.dataset.shopPlay != null);
       const chest = t.closest('[data-shop-chest-try]');
       if (chest) return void tryChest(chest.dataset.shopChestTry);
       const won = t.closest('[data-shop-chest-open]');

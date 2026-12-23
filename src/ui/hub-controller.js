@@ -33,7 +33,7 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if (problem) return empty('alert', 'Servizio non disponibile', 'Non è stato possibile aprire questa pagina. I tuoi premi sono al sicuro sul tuo account.', '<button type="button" class="hb-button" data-hub-refresh>Riprova</button>');
     if (!deposit) return loading(4);
     const snap = deposit.snapshot();
-    return tab === 'traguardi' ? renderAchievements(snap, view) : renderDeposit(snap, rewards()?.snapshot?.() ?? null, view);
+    return tab === 'traguardi' ? renderAchievements(snap, view) : renderDeposit(snap, rewards()?.snapshot?.() ?? null, view, me.snapshot().pass);
   };
   function draw() {
     if (!host || !opened) return;
@@ -53,11 +53,13 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if (key) host.querySelector(`[${key.name}="${CSS.escape(key.value)}"]`)?.focus({ preventScroll: true });
     if (caret != null) try { doc.activeElement.setSelectionRange(caret, caret); } catch { /* a radio has no caret */ }
   }
+  // what the open page needs besides the deposit: the achievements, and the history for the counts of the prizes taken and expired
+  const readMore = () => (tab === 'traguardi' ? deposit?.loadAchievements() : tab === 'premi' ? Promise.all([deposit?.loadHistory(), deposit?.snapshot().achievements ? null : deposit?.loadAchievements()]) : null);
   async function refresh() {
     if (!username()) { draw(); return; }
     problem = null; void me.refresh();
     try { deposit = await rewards()?.openDeposit?.(); if (!deposit) problem = 'assente'; else if (deposit.snapshot().known === false) problem = 'assente'; } catch { problem = 'offline'; }
-    if (tab === 'traguardi') await deposit?.loadAchievements();
+    await readMore();
     draw();
   }
   function onClick(event) {
@@ -66,9 +68,12 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if (t.closest('[data-hub-login]')) { close(); return openAccount(); }
     if (t.closest('[data-hub-refresh]')) return void refresh();
     let value;
-    if ((value = data('tab')) != null) { tab = value; me.clearMessage(); draw(); if (tab === 'traguardi') deposit?.loadAchievements(); return; }
+    if ((value = data('tab')) != null) { tab = value; me.clearMessage(); draw(); if (tab === 'traguardi' || tab === 'premi') void Promise.resolve(readMore()).then(draw); return; }
     if ((value = data('career')) != null) { view.career = value; view.confirm = null; return draw(); }
     if ((value = data('filter')) != null) { view.filter = value; view.limit = 24; return draw(); }
+    if ((value = data('state')) != null) { view.state = value; view.confirm = null; return draw(); }
+    if (t.closest('[data-hub-next]')) { view.allNext = true; return draw(); }
+    if (t.closest('[data-hub-taken]')) { view.taken = (view.taken ?? 30) + 60; return draw(); }
     if ((value = data('category')) != null) { view.category = value; return draw(); }
     if (t.closest('[data-hub-limit]')) { view.limit += 48; return draw(); }
     if ((value = data('option')) != null) { const [id, index] = value.split('|'); view.options[id] = Number(index); return draw(); }
@@ -99,20 +104,21 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if ((value = data('test')) != null) return void me.test(value).then(out => { if (out.ok) { view.cell = firstSelection(me.snapshot().pass); view.lane = null; draw(); } });
     if (t.closest('[data-hub-xp]')) return void rewards()?.passVideo?.().then(out => { me.say(out?.status === 'completed' ? 'ok' : 'warn', out?.status === 'completed' ? 'Video completato: XP aggiunti al Pass.' : out?.reason === 'limite' ? 'Per oggi hai già ricevuto gli XP dei video.' : out?.reason === 'sospeso' ? 'Video completato: gli XP arrivano appena torna la rete.' : 'Il video non è stato completato: nessun XP assegnato.'); return me.refresh(); });
     const link = t.closest('[data-hub-link]'); if (link) { link.disabled = true; link.setAttribute('aria-busy', 'true'); return void linkCareer().then(refresh); }
-    if (t.closest('[data-hub-shop]')) { close(); openShop(); }
+    if ((value = data('shop')) != null) { close(); openShop(value || undefined); }
   }
   // the opening of a chest (ui/chest-scene.js); its objects are of the account at once, in the profile and in the wardrobe
   async function openChest(id) {
     const chest = deposit?.snapshot().data?.chests?.find(item => item.id === id); if (!chest) return;
     const { openChestScene } = await import('./chest-scene.js?v=20261223-8'); if (!opened) return;
     const out = await openChestScene({ chest, avatar: me.snapshot().profile?.avatar ?? {}, open: deposit.openChest, seen: deposit.seenChest, translate, doc });
-    if (out.opened) { void me.refresh(); await deposit.refresh(); } if (opened) { draw(); host.querySelector('.hb-chests [data-hub-chest], .hb-tab.is-on')?.focus({ preventScroll: true }); }
+    if (out.opened) { void me.refresh(); await deposit.refresh(); } if (opened && out.item) { await me.refresh(); draw(); return void openSheet(out.item); } if (opened) { draw(); host.querySelector('.hb-chests [data-hub-chest], .hb-state.is-on')?.focus({ preventScroll: true }); }
   }
   // the sheet of an object (ui/item-sheet.js): `id`, or «pass|track|level» for a reward of the track with everything it holds
   async function openSheet(value, play = false) {
     const [{ openItemSheet }, { itemFacts }] = await Promise.all([import('./item-sheet.js?v=20261223-8'), import('./item-facts.js?v=20261223-8')]); if (!opened) return;
     const answer = await openItemSheet({ ...itemFacts(value, me.snapshot()), play, translate, doc });
-    if (answer === 'pass') { tab = 'pass'; draw(); } else if (answer === 'profilo') { tab = 'profilo'; draw(); } else if (answer?.startsWith('claim:')) { const [track, level] = answer.slice(6).split('|'); void me.claim({ track, level: Number(level) }).then(out => { if (out.ok) void deposit?.refresh?.().then(draw); }); }
+    if (answer === 'pass') { tab = 'pass'; draw(); } else if (answer === 'profilo') { tab = 'profilo'; draw(); } else if (answer === 'avatar') { tab = 'profilo'; draw(); void editAvatar(); } else if (answer?.startsWith('shop:')) { close(); openShop(answer.slice(5)); } else if (answer?.startsWith('try:')) { const [slot, id] = answer.slice(4).split('|'); tab = 'profilo'; view.slot = slot; view.tryOn = { ...(view.tryOn ?? {}), [slot]: id }; draw(); host.querySelector('.hb-try')?.scrollIntoView({ block: 'nearest' }); }
+    else if (answer?.startsWith('claim:')) { const [track, level] = answer.slice(6).split('|'); void me.claim({ track, level: Number(level) }).then(out => { if (out.ok) void deposit?.refresh?.().then(draw); }); }
     else if (answer?.startsWith('wear:')) { const [slot, id] = answer.slice(5).split('|'); void me.save({ equipped: { ...me.snapshot().profile.equipped, [slot]: id } }, 'Stile aggiornato.').then(out => { if (out.ok) { view.tryOn = null; draw(); } }); }
   }
   // the portrait of the profile, in the editor of the game: another avatar, kept with the account, that never touches the one of a career

@@ -50,7 +50,7 @@ const STAR = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"
 // the four states of a piece: Gratis (everybody), Posseduto (premium and the pack is owned), Nel pacchetto (premium, NOT owned: it comes with the purchase of the pack named above, it is not unlocked by playing)
 const TAGS = Object.freeze({ free: ['Gratis', ''], owned: ['Posseduto', CHECK], locked: ['Nel pacchetto', LOCK] });
 function rail(pack, field, look, owned) {
-  const options = PREMIUM_OPTIONS[field].filter(item => !isPassItem(field, item.id));
+  const every = PREMIUM_OPTIONS[field].filter(item => !isPassItem(field, item.id)), options = owned ? every : [...every.filter(item => isFreeItem(field, item.id)), ...every.filter(item => !isFreeItem(field, item.id))];   // what can be worn now first
   const free = options.filter(item => isFreeItem(field, item.id)).length, premium = options.length - free;
   const items = options.map(option => {
     const state = isFreeItem(field, option.id) ? 'free' : owned ? 'owned' : 'locked';
