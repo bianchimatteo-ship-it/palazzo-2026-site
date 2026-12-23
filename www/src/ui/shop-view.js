@@ -1,14 +1,14 @@
 // The shop («Negozio»): pure rendering from a snapshot of the billing service (data/repositories/billing-service.js). A category at a time, each product with its real picture (the clothes on the character), what it is
 // (once, subscription, funds), its state and one action: «Acquista» only when the service says it can be bought, «Già tuo», «Anteprima», «Non disponibile» with the reason. The prices are the ones the store returned: none
 // is written here, and nothing is invented (no discount, no previous price, no timer).
-import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261222-7';
-import { MODE_PRODUCTS, modeOffer } from '../data/mode-access.js?v=20261222-7';
-import { PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, PREMIUM_ENTITLEMENT, DEFAULT_AVATAR, isFreeItem, isPassItem, paidItems } from '../core/avatar.js?v=20261222-7';
-import { avatarSvg } from './avatar-svg.js?v=20261222-7';
-import { avatarFullSvg } from './stage-art.js?v=20261222-7';
-import { niche } from './profile-art.js?v=20261222-7';
-import { glyph } from './visuals.js?v=20261222-7';
-import { esc } from './charts.js?v=20261222-7';
+import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261223-1';
+import { MODE_PRODUCTS, modeOffer } from '../data/mode-access.js?v=20261223-1';
+import { PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, PREMIUM_ENTITLEMENT, DEFAULT_AVATAR, isFreeItem, isPassItem, paidItems } from '../core/avatar.js?v=20261223-1';
+import { avatarSvg } from './avatar-svg.js?v=20261223-1';
+import { avatarFullSvg } from './stage-art.js?v=20261223-1';
+import { niche } from './profile-art.js?v=20261223-1';
+import { glyph } from './visuals.js?v=20261223-1';
+import { esc } from './charts.js?v=20261223-1';
 
 export const SHOP_TABS = Object.freeze([['evidenza', 'In evidenza', 'star'], ['pass', 'Pass', 'route'], ['personalizzazione', 'Avatar', 'user'], ['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'wallet'], ['archivio', 'Archivio', 'book'], ['modalita', 'Modalità', 'crown'], ['acquisti', 'Acquisti', 'trophy']]);
 // the product recommended in each category (a choice of the game, not a claim about savings)
@@ -19,7 +19,7 @@ const euro = value => `${String(Math.round(Number(value) || 0)).replace(/\B(?=(\
 const dateText = ms => Number.isFinite(ms) ? new Intl.DateTimeFormat(/^en/i.test(globalThis.document?.documentElement?.lang ?? '') ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(ms)) : '';
 const SAMPLE = { ...DEFAULT_AVATAR, face: 'maschile', skin: 'chiara', hair: 'castano', jacket: 'blu' };
 // what kind of purchase it is, said on every product
-const TYPE = Object.freeze({ once: ['Una tantum', 'shop-type is-once'], sub: ['Abbonamento', 'shop-type is-sub'], funds: ['Fondi personali', 'shop-type is-funds'], free: ['Gratis', 'shop-type is-free'], mode: ['Modalità', 'shop-type is-mode'], season: ['Stagione', 'shop-type is-sub'] });
+const TYPE = Object.freeze({ once: ['Una tantum', 'shop-type is-once'], sub: ['Abbonamento', 'shop-type is-sub'], funds: ['Fondi personali', 'shop-type is-funds'], free: ['Gratis', 'shop-type is-free'], mode: ['Modalità', 'shop-type is-mode'], season: ['Stagione', 'shop-type is-season'] });
 const type = key => `<span class="${TYPE[key][1]}">${TYPE[key][0]}</span>`;
 // the line under a button that cannot be pressed: why, and what to expect (the price above stays visible: it is the store's)
 const WHY_TEXT = Object.freeze({ closed: 'Acquisti non ancora attivi. Il prezzo è quello dello store.', soon: 'Questo prodotto non è ancora disponibile sullo store.', web: 'Si acquista dall’app per Android e iPhone.', partial: 'Possiedi già uno dei due pacchetti: ti basta l’altro.' });
@@ -65,13 +65,14 @@ function rail(pack, field, look, owned) {
 const legend = '<ul class="shop-legend" aria-label="Legenda"><li><span class="shop-tag is-free">Gratis</span> per tutti</li><li><span class="shop-tag is-owned">' + CHECK + 'Posseduto</span></li><li><span class="shop-tag is-locked">' + LOCK + 'Nel pacchetto</span> premium, si ottiene con l’acquisto del pacchetto</li></ul>';
 const SHOWCASE = Object.freeze({
   wardrobe_presidential: { outfit: 'doppiopetto', trousers: 'gessato', shoes: 'oxford-lucide' },
-  accessories: { outfit: 'doppiopetto', accessory: 'medaglia-merito', wrist: 'orologio-oro', earring: 'perla', piercing: 'helix' }
+  accessories: { outfit: 'nessuno', accessory: 'medaglia-merito', wrist: 'orologio-oro', earring: 'perla', piercing: 'helix' }
 });
 const BUNDLE_LOOK = Object.freeze({ outfit: 'presidenziale', trousers: 'gessato', shoes: 'oxford-lucide', accessory: 'spilla-tricolore', wrist: 'orologio-oro' });
 const PACK = Object.freeze({
-  wardrobe_presidential: { id: 'politicando_wardrobe_presidential', title: 'Guardaroba Presidenziale', text: 'Giacche, pantaloni e scarpe premium, coordinati tra loro: dal doppiopetto istituzionale allo smoking, dalle scarpe oxford a quelle di vernice da cerimonia, fino all’alta uniforme militare, al manto del sovrano e all’abito di corte della sovrana.', how: ['Tocca un pezzo per vederlo subito indosso: puoi provarlo prima di acquistare', 'Dopo l’acquisto lo scegli dall’editor dell’avatar', 'Cambia solo l’aspetto: gli abiti, i pantaloni e le scarpe gratuiti restano gratuiti'] },
-  accessories: { id: 'politicando_accessories', title: 'Accessori Politici', text: 'Spille, medaglie, cravatte e pochette, più orologi e bracciali da polso, orecchini e piercing, cappelli, berretti militari, feluche, diademi e corone per completare lo stile del tuo politico.', how: ['Tocca un accessorio per vederlo subito indosso: puoi provarlo prima di acquistare', 'Dopo l’acquisto lo scegli dall’editor dell’avatar', 'Cambia solo l’aspetto: gli accessori gratuiti restano gratuiti'] }
+  wardrobe_presidential: { id: 'politicando_wardrobe_presidential', title: 'Guardaroba Presidenziale', text: 'Giacche, pantaloni e scarpe premium, coordinati tra loro: dal doppiopetto istituzionale allo smoking, dalle scarpe oxford a quelle di vernice da cerimonia, fino all’alta uniforme militare, al manto del sovrano e all’abito di corte della sovrana.', buy: () => [`${countOf('wardrobe_presidential')} capi singoli, non un solo completo: giacche e abiti, pantaloni, scarpe`, 'Giacca, pantaloni e scarpe si scelgono uno per uno e si combinano con i capi gratuiti', 'Vestono il volto maschile e quello femminile'], how: ['Tocca un pezzo per vederlo subito indosso: puoi provarlo prima di acquistare', 'Dopo l’acquisto lo scegli dall’editor dell’avatar', 'Cambia solo l’aspetto: gli abiti, i pantaloni e le scarpe gratuiti restano gratuiti'] },
+  accessories: { id: 'politicando_accessories', title: 'Accessori Politici', text: 'Spille, medaglie, cravatte e pochette, più orologi e bracciali da polso, orecchini e piercing, cappelli, berretti militari, feluche, diademi e corone per completare lo stile del tuo politico.', buy: () => [`${countOf('accessories')} accessori singoli: niente abiti in questo pacchetto`, 'Si indossano sopra qualunque abito, anche gratuito', 'Uno per tipo alla volta: petto, polso, orecchini, piercing, copricapo'], how: ['Tocca un accessorio per vederlo subito indosso: puoi provarlo prima di acquistare', 'Dopo l’acquisto lo scegli dall’editor dell’avatar', 'Cambia solo l’aspetto: gli accessori gratuiti restano gratuiti'] }
 });
+const countOf = pack => PREMIUM_PACKS[pack].reduce((sum, field) => sum + paidItems(field).length, 0);
 const PERMANENT = ['Acquisto permanente: resta tuo', 'Lo ritrovi con «Ripristina acquisti»'];
 const BUNDLE = 'politicando_presidential_bundle';
 const priceOf = (snap, id) => snap.products[id]?.formattedPrice ?? null;
@@ -137,10 +138,14 @@ function trying(pack, look, view, have) {
   const state = isFreeItem(field, id) ? 'free' : have ? 'owned' : 'locked', [tag, icon] = TAGS[state];
   return `<div class="shop-trying" aria-live="polite"><div><small>Stai provando · ${esc(PREMIUM_LABELS[field])}</small><b>${esc(option.label)}</b><span class="shop-tag is-${state}">${icon}${esc(tag)}</span></div><button type="button" class="shop-buy ghost" data-shop-sheet="${pack}:${field}:${id}">Vedi la scheda</button></div>`;
 }
+// the same person without the pack and with it: what the money changes, on the whole figure
+const compare = view => `<div class="shop-compare" role="group" aria-label="Confronto">${[['1', 'Prima'], ['', 'Dopo']].map(([value, label]) => `<button type="button" data-shop-before="${value}" aria-pressed="${Boolean(view.before) === Boolean(value)}">${label}</button>`).join('')}</div>`;
+// what the picture shows, piece by piece: nothing in the image is outside the list
+const wearing = (fields, look, have) => { const rows = fields.map(field => [field, PREMIUM_OPTIONS[field].find(item => item.id === look[field])]).filter(([, item]) => item && item.id !== 'nessuno'); return rows.length ? `<p class="shop-wearing"><b>Nell’immagine</b> ${rows.map(([field, item]) => `<span class="${isFreeItem(field, item.id) ? 'is-free' : have ? 'is-owned' : ''}">${esc(item.label)}</span>`).join('')}</p>` : ''; };
 function packDetail(snap, service, pack, view) {
   const spec = PACK[pack], why = service.reason(spec.id), look = { ...(view.avatar ?? SAMPLE), ...SHOWCASE[pack], ...(view.looks?.[pack] ?? {}) }, fields = PREMIUM_PACKS[pack], have = packOwned(snap, pack);
-  return `<section class="shop-section shop-detail" aria-labelledby="shop-detail-h">${back}<div class="shop-detail-top"><div class="shop-fitting">${stage(look, { size: 340, label: `Anteprima: ${spec.title}` })}${trying(pack, look, view, have)}</div><div class="shop-detail-text" data-shop-product="${spec.id}">${type('once')}<h3 id="shop-detail-h">${esc(spec.title)}</h3><p>${esc(spec.text)}</p>${priceBlock(priceOf(snap, spec.id), 'una tantum')}<div class="shop-cta">${buyButton(spec.id, why)}</div>${whyLine(why)}
-      ${facts([['Come funziona', spec.how], ['Durata', PERMANENT]])}${contents([pack])}</div></div><div class="shop-gallery">${legend}${fields.map(field => rail(pack, field, look, have)).join('')}</div></section>`;
+  return `<section class="shop-section shop-detail" aria-labelledby="shop-detail-h">${back}<div class="shop-detail-top"><div class="shop-fitting">${stage(view.before ? { ...(view.avatar ?? SAMPLE), ...Object.fromEntries(fields.map(field => [field, 'nessuno'])) } : look, { size: 340, label: `Anteprima: ${spec.title}` })}${compare(view)}${view.before ? '' : wearing(fields, look, have)}${trying(pack, look, view, have)}</div><div class="shop-detail-text" data-shop-product="${spec.id}">${type('once')}<h3 id="shop-detail-h">${esc(spec.title)}</h3><p>${esc(spec.text)}</p>${priceBlock(priceOf(snap, spec.id), 'una tantum')}<div class="shop-cta">${buyButton(spec.id, why)}</div>${whyLine(why)}
+      ${facts([['Che cosa compri', spec.buy()], ['Come funziona', spec.how], ['Durata', PERMANENT]])}${contents([pack])}</div></div><div class="shop-gallery">${legend}${fields.map(field => rail(pack, field, look, have)).join('')}</div></section>`;
 }
 // every piece of a pack by name: who buys knows exactly what arrives
 const pieces = pack => PREMIUM_PACKS[pack].map(field => `<div><dt>${esc(PREMIUM_LABELS[field])} <b>${paidItems(field).length}</b></dt><dd>${paidItems(field).map(id => esc(PREMIUM_OPTIONS[field].find(item => item.id === (id.id ?? id))?.label ?? '')).filter(Boolean).join(', ')}</dd></div>`).join('');

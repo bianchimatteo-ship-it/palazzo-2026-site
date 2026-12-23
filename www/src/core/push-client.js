@@ -3,11 +3,12 @@
 //   · the token is the phone's address for a message: it goes to the Worker with the session of the account and is never shown, kept in a page, or written in a log.
 //   · a message that arrives while the game is open is shown once, inside the game (the system shows nothing then); a tap on a notification opens the page of the event, also from a closed app.
 //   · «dialogs inside the game» (toasts, weekly report, news popup) and «push on the phone» are two different things, and the settings say so.
-import { accountApiBase, currentAccount, isNativeApp, onAccountEnd } from '../data/repositories/account-sync.js?v=20261222-7';
+import { accountApiBase, currentAccount, isNativeApp, onAccountEnd } from '../data/repositories/account-sync.js?v=20261223-1';
 
 export const PUSH_CATEGORY_LIST = Object.freeze([
   { id: 'friend_request', label: 'Richieste di amicizia', hint: 'Qualcuno vuole aggiungerti agli amici.' },
   { id: 'challenge', label: 'Sfide e inviti', hint: 'Una sfida ricevuta, accettata o un giocatore entrato nella tua partita.' },
+  { id: 'chat', label: 'Messaggi degli amici', hint: 'Un amico ti ha scritto. L’avviso non mostra il testo. Spento finché non lo accendi.' },
   { id: 'negotiation', label: 'Trattative', hint: 'Una proposta ricevuta o la risposta alla tua.' },
   { id: 'turn_confirmed', label: 'Turno confermato dall’avversario', hint: 'L’avversario ha già deciso: manca il tuo turno.' },
   { id: 'turn_resolved', label: 'Turno risolto', hint: 'La settimana della partita è stata chiusa.' },
@@ -41,6 +42,7 @@ export function parseRoute(route) {
   if (match) return { page: 'multiplayer', view: 'match', match: match[1] };
   if (text === 'multiplayer:tournaments') return { page: 'multiplayer', view: 'tournaments' };
   if (text === 'multiplayer:search') return { page: 'multiplayer', view: 'search' };
+  if (text === 'multiplayer:chat') return { page: 'multiplayer', view: 'chat' };
   if (text === 'multiplayer:friends') return { page: 'multiplayer', view: 'friends' };
   if (text === 'multiplayer') return { page: 'multiplayer', view: 'home' };
   if (text === 'impostazioni') return { page: 'impostazioni', view: null };
@@ -82,13 +84,13 @@ export const pushServerStatus = () => fetch(`${accountApiBase() ?? ''}/api/push/
 // permission: 'unsupported' (the website), 'prompt', 'granted', 'denied'. server: what the account has stored (null until it is read).
 export async function pushState() {
   const supported = pushSupported();
-  const out = { supported, permission: 'unsupported', signedIn: Boolean(currentAccount()), available: false, enabled: false, categories: {}, providers: null, devices: 0, thisDevice: false, error: '' };
+  const out = { supported, permission: 'unsupported', signedIn: Boolean(currentAccount()), available: false, enabled: false, categories: {}, quiet: null, providers: null, devices: 0, thisDevice: false, error: '' };
   if (!supported) return out;
   try { const p = await plugin().checkPermissions(); out.permission = p.receive === 'granted' ? 'granted' : p.receive === 'denied' ? 'denied' : 'prompt'; } catch { out.permission = 'prompt'; }
   if (!out.signedIn) return out;
   try {
     const data = await api('GET', '/prefs');
-    out.available = data.available === true; out.enabled = data.enabled === true; out.categories = data.categories ?? {}; out.providers = data.providers ?? null; out.devices = data.devices?.length ?? 0;
+    out.available = data.available === true; out.enabled = data.enabled === true; out.categories = data.categories ?? {}; out.quiet = data.quiet ?? null; out.providers = data.providers ?? null; out.devices = data.devices?.length ?? 0;
     out.thisDevice = Boolean(data.devices?.some(item => item.deviceId === deviceId()));
   } catch (error) { out.error = error.code === 'disabled' ? '' : error.message; out.available = error.code === 'disabled' ? false : out.available; }
   return out;
@@ -161,6 +163,11 @@ export async function disablePush() {
 export async function setPushCategory(id, value) {
   if (!PUSH_CATEGORY_LIST.some(item => item.id === id)) throw new Error('Categoria sconosciuta.');
   await api('PUT', '/prefs', { categories: { [id]: Boolean(value) } });
+  return pushState();
+}
+// The hours without notifications, in the time zone of this phone: what arrives in the meantime waits for the end. `null` turns them off.
+export async function setPushQuiet(quiet) {
+  await api('PUT', '/prefs', { quiet: quiet ? { from: Number(quiet.from), to: Number(quiet.to), zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Rome' } : null });
   return pushState();
 }
 export async function sendTestPush() {

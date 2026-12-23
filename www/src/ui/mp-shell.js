@@ -1,17 +1,17 @@
 // MULTIPLAYER — the frame of the mode: it is the frame of the career (sidebar, bar of the phone, «Altro» sheet, band, top bar, row of the pages, container of the page), with the same classes and therefore the same
 // look, sizes, breakpoints and motion. What changes is only what the places contain: the destinations of the mode, and in a match its pages, the week of the match, its deadline and the link with the server.
 // Every region is redrawn on its own and only when its text changes: a poll that moves one figure does not touch the sidebar, the scroll or what the player is writing.
-import { esc } from './sections-kit.js?v=20261222-7';
-import { glyph, emblem } from './visuals.js?v=20261222-7';
-import { identityMark, identityVars, partyIdentity, topbarParty } from './party-identity.js?v=20261222-7';
-import { partyLogoDataUrl } from './party-logo.js?v=20261222-7';
-import { avatarSvg } from './avatar-svg.js?v=20261222-7';
-import { avatarForGender } from '../core/avatar.js?v=20261222-7';
-import { realLogoOf } from './mp-parties.js?v=20261222-7';
-import { mpLink } from '../core/mp-client.js?v=20261222-7';
-import { modeLine } from './multiplayer-v2.js?v=20261222-7';
-import { S, WEEK_DAYS, planCost, planOver, planState, timer } from './mp-state.js?v=20261222-7';
-import { itemInfo, portrait } from './profile-items.js?v=20261222-7';
+import { esc } from './sections-kit.js?v=20261223-1';
+import { glyph, emblem } from './visuals.js?v=20261223-1';
+import { identityMark, identityVars, partyIdentity, topbarParty } from './party-identity.js?v=20261223-1';
+import { partyLogoDataUrl } from './party-logo.js?v=20261223-1';
+import { avatarSvg } from './avatar-svg.js?v=20261223-1';
+import { avatarForGender } from '../core/avatar.js?v=20261223-1';
+import { realLogoOf } from './mp-parties.js?v=20261223-1';
+import { mpLink } from '../core/mp-client.js?v=20261223-1';
+import { modeLine } from './multiplayer-v2.js?v=20261223-1';
+import { S, WEEK_DAYS, daysLeft, planState, timer } from './mp-state.js?v=20261223-1';
+import { itemInfo, portrait } from './profile-items.js?v=20261223-1';
 
 const line = d => (size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const home = line('<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/>');
@@ -43,13 +43,13 @@ export const accountLine = p => (S.match?.mode === 'human' && p?.name ? `<span c
 export const faceOf = (p, size = 64) => p?.avatar ? `<div class="hero-avatar has-avatar mp-face-pic" style="--s:${size}px">${avatarSvg(avatarForGender(p.avatar, p.gender), { size, label: '' })}</div>` : monogram(p?.leader ?? p?.name ?? '?', size);
 
 // ---------- the destinations ----------
-const PLACES = [['home', 'Gioca', 'flag', 'Gioca'], ['friends', 'Amici', 'users', 'Amici'], ['invites', 'Inviti e codici', 'link', 'Inviti'], ['tournaments', 'Tornei', 'trophy', 'Tornei'], ['stats', 'Classifiche e storico', 'chart', 'Classifiche'], ['settings', 'Privacy', 'shield', 'Privacy']];
-const OWNER = { queue: 'home', rematch: 'home', setup: 'home', report: 'friends', tournament: 'tournaments' };
+const PLACES = [['home', 'Gioca', 'target', 'Gioca'], ['games', 'Le mie partite', 'flag', 'Partite'], ['friends', 'Amici', 'users', 'Amici'], ['invites', 'Inviti e codici', 'link', 'Inviti'], ['tournaments', 'Tornei', 'trophy', 'Tornei'], ['stats', 'Classifiche', 'chart', 'Classifiche'], ['settings', 'Privacy', 'shield', 'Privacy']];
+const OWNER = { queue: 'home', rematch: 'home', setup: 'home', report: 'friends', chat: 'friends', tournament: 'tournaments' };
 export const matchPages = m => {
   const deals = m.game?.negotiations?.some(n => n.status === 'proposta' && n.to === m.me);
   return [['turno', 'Turno', 'clock', 'Turno'], ['partito', 'Il tuo partito', 'flag', 'Partito'], ['trattative', 'Trattative', 'link', 'Trattative', deals ? 1 : 0], ['classifica', m.race ? 'Il tuo percorso' : 'Classifica', 'chart', m.race ? 'Percorso' : 'Classifica'], ['cronaca', 'Cronaca', 'news', 'Cronaca']];
 };
-const inbox = () => { const c = S.hub ?? {}, f = S.friends; return { friends: c.friendRequests ?? f?.incoming?.length ?? 0, invites: c.challenges ?? f?.challenges?.incoming?.length ?? 0, tournaments: c.tournamentInvites ?? 0, home: c.turnsToPlay ?? 0 }; };
+const inbox = () => { const c = S.hub ?? {}, f = S.friends; return { friends: (c.friendRequests ?? f?.incoming?.length ?? 0) + (c.chatUnread ?? 0), invites: c.challenges ?? f?.challenges?.incoming?.length ?? 0, tournaments: c.tournamentInvites ?? 0, games: c.turnsToPlay ?? 0 }; };
 const dot = n => n ? `<i class="mp-count" aria-label="${n} ${n === 1 ? 'novità' : 'novità'}">${n}</i>` : '';
 // a match is played (its pages are there) only once the server has made its world
 export const playing = () => { const m = S.match; return S.view === 'match' && m?.game && m.status === 'running' && m.result?.kind !== 'tracks' && !(m.race?.mine && m.race.mine.status !== 'running') ? m : null; };
@@ -67,8 +67,8 @@ function sidebar(ctx) {
 // the bar of the phone keeps four places one tap away; «Altro» holds the others, the hub and the way out
 function phone(ctx) {
   const m = playing(), at = OWNER[S.view] ?? S.view, news = inbox();
-  const bar = m ? matchPages(m).slice(0, 4).map(([id, , icon, short, n]) => [S.tab === id, `data-mp-tab="${id}"`, icon, short, n]) : ['home', 'friends', 'invites', 'stats'].map(id => { const p = PLACES.find(x => x[0] === id); return [S.view !== 'match' && at === id, `data-mp-view="${id}"`, p[2], p[3], news[id]]; });
-  const rest = [...(m ? matchPages(m).slice(4).map(([id, label, icon]) => [S.tab === id, `data-mp-tab="${id}"`, icon, label]) : []), ...PLACES.filter(([id]) => m || ['tournaments', 'settings'].includes(id)).map(([id, label, icon]) => [S.view !== 'match' && at === id, `data-mp-view="${id}"`, icon, label, news[id]])];
+  const bar = m ? matchPages(m).slice(0, 4).map(([id, , icon, short, n]) => [S.tab === id, `data-mp-tab="${id}"`, icon, short, n]) : ['home', 'games', 'friends', 'stats'].map(id => { const p = PLACES.find(x => x[0] === id); return [S.view !== 'match' && at === id, `data-mp-view="${id}"`, p[2], p[3], news[id]]; });
+  const rest = [...(m ? matchPages(m).slice(4).map(([id, label, icon]) => [S.tab === id, `data-mp-tab="${id}"`, icon, label]) : []), ...PLACES.filter(([id]) => m || ['invites', 'tournaments', 'settings'].includes(id)).map(([id, label, icon]) => [S.view !== 'match' && at === id, `data-mp-view="${id}"`, icon, label, news[id]])];
   const button = ([on, attrs, icon, label, n]) => `<button type="button" class="mobile-tab ${on ? 'active' : ''}" ${attrs} aria-current="${on ? 'page' : 'false'}">${glyph(icon, 21)}<span>${esc(label)}</span>${on ? '' : dot(n)}</button>`;
   const item = ([on, attrs, icon, label, n]) => `<div class="sheet-group is-direct"><button type="button" class="sheet-item sheet-direct ${on ? 'active' : ''}" ${attrs}><span class="sheet-group-icon">${typeof icon === 'string' ? glyph(icon, 18) : icon(18)}</span><strong>${esc(label)}</strong>${dot(n)}</button></div>`;
   return {
@@ -95,9 +95,9 @@ function topbar(ctx) {
   const tools = `<div class="top-tools"><button type="button" class="icon-button menu-button" ${m ? 'data-mp-view="home" aria-label="Torna al Multiplayer" title="Torna al Multiplayer"' : `${ctx.exit.attrs} aria-label="${esc(ctx.exit.label)}" title="${esc(ctx.exit.label)}"`}>${home()}</button>${m ? '' : `<button type="button" class="icon-button" data-mp-view="settings" aria-label="Privacy" title="Privacy">${glyph('shield', 17)}</button>`}</div>`;
   let time = '';
   if (m?.game && !over(m)) {
-    const g = m.game, playable = Boolean(m.options) && !m.turn?.confirmed, left = playable ? Math.max(0, WEEK_DAYS - planCost(m, S.plan).ap) : 0, [text, tone] = planState(m);
-    time = `<div class="top-time"><span class="date-chip" title="Settimana di gioco">${glyph('clock', 16)}<span>${g.endless ? `Settimana ${g.week}` : `Settimana ${Math.min(g.week, g.weeks)} di ${g.weeks}`}</span></span><span class="week-chip">${left}/${WEEK_DAYS} giorni</span><span class="visually-hidden" role="status" data-mp-plan-state data-tone="${tone}">${esc(text)}</span><button type="button" class="advance-button" data-mp-confirm${!playable || planOver(m) || S.busy ? ' disabled' : ''}${S.busy === 'turn' ? ' aria-busy="true"' : ''}>${S.busy === 'turn' ? 'Invio…' : m.turn?.confirmed ? 'In attesa' : 'Chiudi settimana'} ${arrow()}</button></div>`;
-  } else if (!m && S.rules && !['home', 'setup', 'queue', 'rematch'].includes(S.view)) time = `<div class="top-time"><button type="button" class="advance-button" data-mp-new="">Nuova partita ${arrow()}</button></div>`;
+    const g = m.game, playable = Boolean(m.options) && !m.turn?.confirmed, left = daysLeft(m), [text, tone] = planState(m);
+    time = `<div class="top-time"><span class="date-chip" title="Settimana di gioco">${glyph('clock', 16)}<span>${g.endless ? `Settimana ${g.week}` : `Settimana ${Math.min(g.week, g.weeks)} di ${g.weeks}`}</span></span><span class="week-chip">${left}/${WEEK_DAYS} giorni</span><span class="visually-hidden" role="status" data-mp-plan-state data-tone="${tone}">${esc(text)}</span><button type="button" class="advance-button" data-mp-confirm${!playable || S.busy ? ' disabled' : ''}${S.busy === 'turn' ? ' aria-busy="true"' : ''}>${S.busy === 'turn' ? 'Invio…' : m.turn?.confirmed ? 'In attesa' : 'Chiudi settimana'} ${arrow()}</button></div>`;
+  } else if (!m && S.rules && !['home', 'setup', 'queue', 'rematch', 'chat', 'report'].includes(S.view)) time = `<div class="top-time"><button type="button" class="advance-button" data-mp-new="">Nuova partita ${arrow()}</button></div>`;
   return `<div class="topbar-title"><span class="topbar-brands">${brand}${me ? topbarParty(identityOf(me)) : ''}</span><strong>${esc(ctx.title)}</strong></div><div class="top-actions">${tools}${time}</div>`;
 }
 function subnav() {
@@ -122,7 +122,7 @@ function back(root, where) {
   el.focus({ preventScroll: true }); if (where.caret?.[0] != null) try { el.setSelectionRange(...where.caret); } catch { /* not a text field */ }
 }
 // what the player has typed in the small forms (a code, a name to search) is not in the state: it survives the redraw of the same page
-const typed = root => [...root.querySelectorAll('form :is(input,textarea,select)[name]')].filter(el => el.type !== 'checkbox' && el.type !== 'radio' && el.value !== (el.tagName === 'SELECT' ? el.querySelector('option[selected]')?.value ?? el.options[0]?.value : el.defaultValue)).map(el => [el.closest('form').getAttributeNames().find(x => x.startsWith('data-mp-')), el.name, el.value]);
+const typed = root => [...root.querySelectorAll('form:not([data-mp-chat-form]) :is(input,textarea,select)[name]')].filter(el => el.type !== 'checkbox' && el.type !== 'radio' && el.value !== (el.tagName === 'SELECT' ? el.querySelector('option[selected]')?.value ?? el.options[0]?.value : el.defaultValue)).map(el => [el.closest('form').getAttributeNames().find(x => x.startsWith('data-mp-')), el.name, el.value]);
 const showActive = region => { for (const strip of region.querySelectorAll('.section-subnav')) { const on = strip.querySelector('.active,[aria-current="page"]'); if (!on || strip.scrollWidth <= strip.clientWidth) continue; const at = on.getBoundingClientRect(), box = strip.getBoundingClientRect(); if (at.left < box.left || at.right > box.right) strip.scrollLeft += at.left - box.left - (box.width - at.width) / 2; } };
 // the same when the phone is turned or the window changes width
 if (typeof window !== 'undefined') window.addEventListener('resize', () => { const host = document.querySelector('politicando-multiplayer'); if (host) requestAnimationFrame(() => showActive(host)); });

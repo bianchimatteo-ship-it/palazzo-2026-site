@@ -1,6 +1,6 @@
 // Network side of the shared admin archive: read it for every player, write it with the owner's session.
-import { loadAdminArchive, loadSharedArchive, setSharedArchiveTag, setSharedSessionToken, sharedArchiveTag, sharedCopyStored, sharedLogoRef, sharedSessionToken, storeSharedArchive } from './admin-store.js?v=20261222-7';
-import { isNativeApp, nativeApiOrigin } from './account-sync.js?v=20261222-7';
+import { loadAdminArchive, loadSharedArchive, setSharedArchiveTag, setSharedSessionToken, sharedArchiveTag, sharedCopyStored, sharedLogoRef, sharedSessionToken, storeSharedArchive } from './admin-store.js?v=20261223-1';
+import { isNativeApp, nativeApiOrigin } from './account-sync.js?v=20261223-1';
 
 const PRODUCTION_API = 'https://palazzo-2026-site.bianchimatteo657.workers.dev/api/admin';
 // On the Worker (and its local preview) the API is on the same site; GitHub Pages reads it from the Worker.
@@ -104,6 +104,13 @@ export async function fetchAdminStats(days = 90) {
   const token = sharedSessionToken();
   if (!token) throw new Error('Collega prima questo browser come proprietario.');
   try { return await call(`/stats?days=${encodeURIComponent(days)}`, { method: 'GET', cache: 'no-store', headers: { authorization: `Bearer ${token}` } }, 15000); }
+  catch (error) { if (error.status === 401) closeSharedSession(); throw error; }
+}
+// the reports sent by the players from the Multiplayer (names as the others see them, reason, note, the reported message when there is one)
+export async function fetchAdminReports() {
+  const token = sharedSessionToken();
+  if (!token) throw new Error('Collega prima questo browser come proprietario.');
+  try { return await call('/reports', { method: 'GET', cache: 'no-store', headers: { authorization: `Bearer ${token}` } }, 15000); }
   catch (error) { if (error.status === 401) closeSharedSession(); throw error; }
 }
 // The install figures come from the store consoles and are typed in by the owner with their source.

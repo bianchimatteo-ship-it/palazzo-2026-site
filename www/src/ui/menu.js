@@ -1,17 +1,17 @@
 // Main menu, how-to-play, settings, save slots and the end-of-week report.
-import { activeSeason } from '../core/season.js?v=20261222-7';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261222-7';
-import { menuArt } from './menu-art.js?v=20261222-7';
-import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261222-7';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261222-7';
-import { formatDate } from '../core/time.js?v=20261222-7';
-import { glyph } from './visuals.js?v=20261222-7';
-import { avatarSvg } from './avatar-svg.js?v=20261222-7';
-import { identityMark, identityVars } from './party-identity.js?v=20261222-7';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261222-7';
-import { esc, signed } from './chart-base.js?v=20261222-7';
-import { renderWeeklyPaper } from './lazy-views.js?v=20261222-7';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261222-7';
+import { activeSeason } from '../core/season.js?v=20261223-1';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261223-1';
+import { menuArt } from './menu-art.js?v=20261223-1';
+import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261223-1';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261223-1';
+import { formatDate } from '../core/time.js?v=20261223-1';
+import { glyph } from './visuals.js?v=20261223-1';
+import { avatarSvg } from './avatar-svg.js?v=20261223-1';
+import { identityMark, identityVars } from './party-identity.js?v=20261223-1';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261223-1';
+import { esc, signed } from './chart-base.js?v=20261223-1';
+import { renderWeeklyPaper } from './lazy-views.js?v=20261223-1';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261223-1';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -214,11 +214,18 @@ function accountView(account = {}) {
   const size = list.reduce((sum, save) => sum + (Number(save.size) || 0), 0), waiting = ops.filter(op => ['pending', 'retry', 'paused'].includes(op.status)).length, failed = ops.filter(op => ['error', 'session'].includes(op.status)).length;
   const reach = account.cloudDown ? ['Non raggiungibile adesso', 'bad'] : account.cloudAt ? ['Raggiungibile', 'ok'] : ['Verifica in corso…', 'wait'];
   const lastSync = account.lastSync ?? list.map(save => save.updatedAt).sort().at(-1) ?? null;
+  // one sentence first: how the copies are, the most urgent thing before the others; the numbers under it explain
+  const [stateTone, stateIcon, stateTitle, stateText] = conflicts ? ['bad', 'alert', 'Devi scegliere una copia', 'Esistono due versioni della stessa carriera. Nessuna viene toccata finché non decidi.']
+    : failed ? ['bad', 'alert', 'Un salvataggio non è andato online', 'La partita è al sicuro su questo dispositivo: riprova quando vuoi.']
+      : account.cloudDown ? ['wait', 'globe', 'Il servizio online non risponde', 'Continui a giocare: i salvataggi restano qui e partono da soli quando torna.']
+        : waiting ? ['wait', 'clock', waiting === 1 ? 'Un salvataggio in attesa' : `${waiting} salvataggi in attesa`, 'È già su questo dispositivo e va online appena possibile.']
+          : list.length ? ['ok', 'shield', 'Tutto salvato online', 'Le tue carriere sono qui e nel tuo account.'] : ['none', 'globe', account.cloudAt ? 'Ancora nulla online' : 'Controllo delle copie online', 'Qui compaiono le carriere salvate nel tuo account.'];
+  const state = `<div class="ac-state is-${stateTone}" role="status" data-acct-state="${stateTone}"><span aria-hidden="true">${glyph(stateIcon, 20)}</span><div><strong>${stateTitle}</strong><small>${stateText}</small></div></div>`;
   const fact = (label, value, tone = '') => `<div class="ac-fact${tone ? ` is-${tone}` : ''}"><dt>${label}</dt><dd>${value}</dd></div>`;
   const manage = list.map(save => `<li><div><strong${save.meta?.title ? ' data-no-translate' : ''}>${esc(save.name || save.meta?.player || 'Carriera')}</strong><small>Settimana ${esc(save.meta?.week ?? '—')} · aggiornata il ${esc(when(save.updatedAt))}</small></div><span class="slot-actions"><button class="secondary-button" data-history-open="${esc(save.slot)}" aria-expanded="${account.history?.slot === save.slot}">Versioni precedenti</button><button class="icon-text-button" data-cloud-delete="${esc(save.slot)}" aria-label="Elimina la copia online di ${esc(save.name || 'carriera')}">${glyph('alert', 15)} Elimina online</button></span>${historyList(account, save.slot)}</li>`).join('');
   return `<h2>Account e salvataggi online</h2>${note}
     <section class="acct-section ac-card" data-acct="account"><span class="ac-badge" aria-hidden="true">${glyph('user', 26)}</span><div><span class="ac-kicker">Connesso come</span><strong data-no-translate>${esc(account.user.username)}</strong><small>Sessione attiva su questo dispositivo${account.info?.email?.verified ? ' · email verificata' : ''}</small></div><button class="secondary-button" data-account-action="logout">Esci</button></section>
-    <section class="acct-section" data-acct="sync"><h3 class="acct-h">${glyph('globe', 16)} Salvataggi online</h3>
+    <section class="acct-section" data-acct="sync"><h3 class="acct-h">${glyph('globe', 16)} Salvataggi online</h3>${state}
       <dl class="ac-facts">${fact('Servizio', reach[0], reach[1])}${fact('Ultima sincronizzazione', lastSync ? esc(when(lastSync)) : 'Mai')}${fact('Carriere online', account.cloudAt || list.length ? String(list.length) : '—')}${size ? fact('Spazio usato', size >= 1e6 ? `${(size / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(size / 1e3))} kB`) : ''}${fact('In attesa', String(waiting), waiting ? 'wait' : '')}${failed ? fact('Con errori', String(failed), 'bad') : ''}${conflicts ? fact('Da decidere', String(ops.filter(op => op.status === 'conflict').length || 1), 'bad') : ''}</dl>
       ${account.sync ? `<p class="ac-label">Partita in corso</p>${syncStatusLine(account.sync)}` : ''}${conflicts}${conflicts ? '' : isolationCard(account.sync)}
       <div class="setting-actions"><button class="primary-button" data-account-action="sync" ${account.busy || !account.sync ? 'disabled' : ''}>${account.busy === 'sync' ? 'Sincronizzazione…' : failed || waiting ? 'Riprova la sincronizzazione' : 'Salva ora online'}</button><button class="secondary-button" data-account-action="refresh">Aggiorna</button><button class="secondary-button" data-menu="carica">Apri «Carica partita»</button></div>${account.sync ? '' : '<p class="ac-why">Nessuna partita aperta: apri una carriera per salvarla online.</p>'}</section>
@@ -280,7 +287,9 @@ export function pushSettings(push = pushSnapshotOf()) {
   if (push.permission === 'denied') return `${head}${intro}<p class="setting-hint" role="status" data-push-state="denied">Le notifiche sono bloccate nelle impostazioni del telefono. Per riceverle apri le impostazioni di sistema, scegli Politicando, poi Notifiche, e consentile; infine torna qui.</p><div class="setting-actions"><button class="secondary-button" data-push-action="refresh"${busy}>Ho cambiato le impostazioni: ricontrolla</button></div>${message}</section>`;
   if (!push.enabled || push.permission !== 'granted') return `${head}${intro}<p class="setting-hint" role="status" data-push-state="off">Spente su questo telefono. Quando le attivi, il telefono ti chiede il permesso (solo ora, mai prima).</p><div class="setting-actions"><button class="primary-button" data-push-action="enable"${busy}>Attiva le notifiche</button></div>${message}</section>`;
   const rows = (push.list ?? []).map(item => `<label class="confirm-option" data-push-category="${esc(item.id)}"><input type="checkbox" data-push-category-set="${esc(item.id)}" ${push.categories?.[item.id] === false ? '' : 'checked'}${busy} /> <span><strong>${esc(item.label)}</strong> <small>${esc(item.hint)}</small></span></label>`).join('');
-  return `${head}${intro}<p class="setting-hint" role="status" data-push-state="on">Accese su questo telefono. Scegli quali vuoi ricevere:</p>${push.devices > 1 ? `<p class="setting-hint">${push.devices} dispositivi collegati al tuo account.</p>` : ''}<div class="push-categories">${rows}</div>
+  const q = push.quiet, hours = (name, value, label) => `<label><span>${label}</span><select data-push-quiet="${name}" aria-label="Ore di silenzio, ${label.toLowerCase()}"${busy}>${Array.from({ length: 24 }, (_, h) => `<option value="${h}"${h === value ? ' selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('')}</select></label>`;
+  const quiet = `<div class="push-quiet"><label class="confirm-option"><input type="checkbox" data-push-quiet="on" ${q ? 'checked' : ''}${busy} /> <span><strong>Ore di silenzio</strong> <small>In queste ore il telefono non suona: gli avvisi arrivano alla fine.</small></span></label>${q ? `<div class="push-quiet-hours">${hours('from', q.from, 'Dalle')}${hours('to', q.to, 'Alle')}</div>` : ''}</div>`;
+  return `${head}${intro}<p class="setting-hint" role="status" data-push-state="on">Accese su questo telefono. Scegli quali vuoi ricevere:</p>${push.devices > 1 ? `<p class="setting-hint">${push.devices} dispositivi collegati al tuo account.</p>` : ''}<div class="push-categories">${rows}</div>${quiet}
     <div class="setting-actions"><button class="secondary-button" data-push-action="test"${busy}>Invia una notifica di prova</button><button class="secondary-button danger" data-push-action="disable"${busy}>Disattiva su questo telefono</button></div>${message}</section>`;
 }
 // The settings, by what they change. Every control says what it is set to now, in a sentence, and what that means; the keys and the values are the ones of core/settings.js (nothing a player chose is moved or lost).

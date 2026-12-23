@@ -1,18 +1,19 @@
 // MULTIPLAYER — the controller of the mode: one element, <politicando-multiplayer>, opened by the main menu and by the Carriera section. It talks to the Worker through core/mp-client.js, keeps the state (mp-state.js),
 // answers the controls and asks for the drawing; what one sees is in the other modules: the frame of the game (mp-shell.js), the pages of the match (mp-match.js), the social pages (mp-social.js) and the guided path
 // (mp-wizard.js, loaded when it is needed). The browser never computes a result, a share or a seat. Plans are private until the player closes the week.
-import { keepNames } from '../core/i18n.js?v=20261222-7';
-import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget } from '../core/mp-client.js?v=20261222-7';
-import { accountCall } from '../data/repositories/account-sync.js?v=20261222-7';
-import { esc, sectionHero } from './sections-kit.js?v=20261222-7';
-import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261222-7';
-import { FRESH, S, countdown, dealTerms, emptyPlan, histOf, planState } from './mp-state.js?v=20261222-7';
-import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards } from './mp-shell.js?v=20261222-7';
-import { matchPage, onPointer, scrubTo } from './mp-match.js?v=20261222-7';
-import * as social from './mp-social.js?v=20261222-7';
+import { keepNames } from '../core/i18n.js?v=20261223-1';
+import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget } from '../core/mp-client.js?v=20261223-1';
+import { accountCall } from '../data/repositories/account-sync.js?v=20261223-1';
+import { esc, sectionHero } from './sections-kit.js?v=20261223-1';
+import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261223-1';
+import { FRESH, S, countdown, dealTerms, emptyPlan, histOf } from './mp-state.js?v=20261223-1';
+import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards } from './mp-shell.js?v=20261223-1';
+import { matchPage, onPointer, scrubTo } from './mp-match.js?v=20261223-1';
+import * as social from './mp-social.js?v=20261223-1';
+import * as chat from './mp-chat.js?v=20261223-1';
 
 let accountMark = null, wizard = null, photo = null, wizardTop = false;
-const hosts = new Set(); let timer = null, tick = null, saveTimer = null, loading = null;
+const hosts = new Set(); let timer = null, tick = null, loading = null;
 
 function syncAccount() {
   const mark = mpAccountKey();
@@ -38,10 +39,12 @@ async function refreshLists() {
   const h = f?.counters ? null : await mpCall('GET', '/hub').catch(() => null);
   if (epoch !== S.epoch) return;
   S.matches = m.matches; S.open = o.matches; S.friends = f; S.hub = f?.counters ?? h?.counters ?? null; S.listAt = Date.now();
+  // the last word of each conversation, where it is shown
+  if (['friends', 'chat'].includes(S.view) || (S.hub?.chatUnread ?? 0) !== (S.chats ?? []).filter(x => x.unread && !x.muted).length) { try { await chat.loadConversations(); } catch { /* the friends are there all the same */ } if (epoch !== S.epoch) return; }
   // the search kept by the server: read only when the counters say that there is one, or something to tell about the last one
   if (S.hub?.mySearch || S.hub?.searchFound || S.hub?.searchClosed) { try { const q = await mpCall('GET', '/queue'); if (epoch === S.epoch) readSearch(q); } catch { /* the next refresh asks again */ } } else { S.searchNews = []; if (S.view !== 'queue') S.queue = null; }
 }
-const loadQuick = async id => { try { S.quick = (await mpCall('GET', `/matches/${id}/quick`)).messages; } catch { S.quick = []; } };
+const loadQuick = async id => { try { const r = await mpCall('GET', `/matches/${id}/quick`), before = S.quick.at(-1)?.id; S.quick = r.messages; S.reactions = r.reactions ?? S.reactions; if (before !== r.messages.at(-1)?.id) S.quickFresh = r.messages.at(-1)?.id ?? null; } catch { S.quick = []; } };
 async function openMatch(id, { quiet = false } = {}) {
   const data = await mpCall('GET', `/matches/${id}`);
   adopt(data.match, quiet);
@@ -49,11 +52,11 @@ async function openMatch(id, { quiet = false } = {}) {
   return data.match;
 }
 function adopt(match, quiet = false) {
-  const sig = x => x ? `${x.id}|${x.revision}|${x.status}|${x.week}|${x.turn?.opponentConfirmed}|${x.turn?.confirmed}|${x.extension?.status}|${x.conclude?.status}${x.conclude?.seat ?? ''}|${x.game?.negotiations?.length}|${x.game?.negotiations?.map(n => n.status).join('')}|${x.players?.length}|${x.players?.map(p => p.startConfirmed).join('')}` : '';
+  const sig = x => x ? `${x.id}|${x.revision}|${x.status}|${x.week}|${x.turn?.opponentConfirmed}|${x.turn?.confirmed}|${x.extension?.status}|${x.conclude?.status}${x.conclude?.seat ?? ''}|${x.game?.negotiations?.length}|${x.game?.negotiations?.map(n => n.status).join('')}|${x.players?.length}|${x.players?.map(p => p.startConfirmed).join('')}|${x.game?.me?.done?.count ?? 0}` : '';
   const changed = sig(S.match) !== sig(match);
   const weekChanged = !S.match || S.match.id !== match.id || S.match.week !== match.week;
   S.match = match;
-  if (weekChanged || !S.plan) { S.plan = match.turn?.draft && match.turn.draft.activities ? match.turn.draft : emptyPlan(); S.planKey = `${match.id}:${match.week}`; S.planErrors = []; }
+  if (weekChanged || !S.plan) { S.plan = emptyPlan(); S.acted = null; }
   if (match.status === 'lobby' && !S.waitSince[match.id]) S.waitSince[match.id] = Date.now();
   if (!quiet || changed) draw();
 }
@@ -89,28 +92,25 @@ function drawBusy() {
 }
 const selectorOf = (el, name) => `[${name}="${CSS.escape(el.getAttribute(name))}"]${el.dataset.act ? `[data-act="${CSS.escape(el.dataset.act)}"]` : ''}`;
 
-function scheduleSave() {
-  clearTimeout(saveTimer);
-  S.saved = 'Salvataggio della bozza…';
-  saveTimer = setTimeout(async () => {
-    const match = S.match; if (!match || match.status !== 'running' || match.turn.confirmed) return;
-    try { const data = await mpCall('PUT', `/matches/${match.id}/turn`, { week: match.week, decisions: S.plan }, { key: null }); S.planErrors = data.valid ? [] : data.errors; S.saved = 'Bozza salvata sul server: l’avversario non la vede.'; }
-    catch (error) { S.saved = ''; S.planErrors = [error.message]; }
-    updatePlanNote();
-  }, 900);
-}
-function mutatePlan(fn) { fn(S.plan); S.planErrors = []; scheduleSave(); draw(); }
-// the state of the draft is written in place: the page is not drawn again while the player is choosing
-function updatePlanNote() {
-  const m = S.match; if (!m) return;
-  for (const host of hosts) {
-    const state = host.querySelector('[data-mp-plan-state]'), box = host.querySelector('[data-mp-dock-note]'); if (state) state.textContent = planState(m)[0];
-    if (box) { box.textContent = S.planErrors[0] ?? S.saved; box.classList.toggle('is-error', S.planErrors.length > 0); }
+// A decision of the week: sent as soon as it is taken, applied by the server to the track of the player, shown at once with what it changed. It never waits for the opponent. `n` says how many decisions this page had
+// seen as done: if an answer was lost on the way the same request changes nothing twice, and the page reads the match again.
+const act = (key, step) => guarded('act', async () => {
+  const m = S.match, n = m.game.me.done.count;
+  try {
+    const r = await mpCall('POST', `/matches/${m.id}/turn/act`, { week: m.week, n, step }, { key: null });
+    S.acted = { key, act: r.act }; S.plan = emptyPlan(); adopt(r.match);
+  } catch (error) {
+    if (error.status === 422) throw error;   // refused, with its reason: nothing has changed
+    const now = await openMatch(m.id, { quiet: true }).catch(() => null), done = now?.game?.me?.done;
+    if (!error.code && done && now.week === m.week && done.count > n) { S.acted = { key, act: done.items.at(-1) }; S.plan = emptyPlan(); return; }   // it had been done: only the answer was lost
+    throw error;
   }
-}
+});
+// a form being filled in (nothing is sent until its own button)
+function stage(fn) { fn(S.plan); draw(); }
 
 // ---------- the guided path (mp-wizard.js is loaded only here; the hub asks for it when the browser is idle) ----------
-const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261222-7'));
+const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261223-1'));
 // `spec`: { opponent, game, friend }, or a draft already made (a rematch). The page underneath stays the one the player came from.
 async function openSetup(spec, draft = null) {
   const from = S.view === 'setup' ? S.from : S.view;
@@ -118,7 +118,7 @@ async function openSetup(spec, draft = null) {
     const [module] = await Promise.all([wizardModule(), loadRules()]);
     S.draft = draft ? await draft(module) : module.makeDraft(spec);
     S.from = ['match', 'report', 'queue'].includes(from) ? 'home' : from; S.view = 'setup'; wizardTop = true;
-    const store = await import('../core/photo-avatar-store.js?v=20261222-7').catch(() => null); photo = store?.photoAvatarOf(photoKey())?.photo ?? null;
+    const store = await import('../core/photo-avatar-store.js?v=20261223-1').catch(() => null); photo = store?.photoAvatarOf(photoKey())?.photo ?? null;
   });
   if (S.view === 'setup') focusWizard();
 }
@@ -134,7 +134,7 @@ const wizardContext = host => ({
 // under the key of THIS account on THIS device (core/photo-avatar-store.js). Only the illustrated avatar (its structured choices) goes into the draft and to the server: neither the original nor the crop ever leave the device.
 const photoKey = () => `mp:${mpAccountKey()}`;
 async function editPhotoAvatar(d, remove = false) {
-  const [{ openPhotoAvatar }, store] = await Promise.all([import('./photo-avatar.js?v=20261222-7'), import('../core/photo-avatar-store.js?v=20261222-7')]);
+  const [{ openPhotoAvatar }, store] = await Promise.all([import('./photo-avatar.js?v=20261223-1'), import('../core/photo-avatar-store.js?v=20261223-1')]);
   if (remove) { store.removePhotoAvatar(photoKey()); photo = null; return; }
   const result = await openPhotoAvatar({ avatar: d.avatar, gender: d.gender, source: store.photoAvatarOf(photoKey()) });
   if (!result?.avatar) return;
@@ -148,7 +148,7 @@ const enter = async (id, notice = '') => { await openMatch(id); S.view = 'match'
 // the match found by the server: opening it is also having read the notice about it
 const enterFound = async id => { S.queue = null; S.searchNews = []; mpCall('POST', '/queue/seen', { id }).catch(() => {}); await enter(id, 'Avversario trovato: controlla le regole e conferma.'); };
 // whether this phone will really be told (the website never is): only what the system and the account say, nothing is asked here
-async function askPush() { try { const push = await import('../core/push-client.js?v=20261222-7'); if (!push.pushSupported()) { S.pushOn = null; return; } const state = await push.pushState(); S.pushOn = Boolean(state.permission === 'granted' && state.enabled && state.thisDevice); if (S.view === 'queue') draw(); } catch { S.pushOn = null; } }
+async function askPush() { try { const push = await import('../core/push-client.js?v=20261223-1'); if (!push.pushSupported()) { S.pushOn = null; return; } const state = await push.pushState(); S.pushOn = Boolean(state.permission === 'granted' && state.enabled && state.thisDevice); if (S.view === 'queue') draw(); } catch { S.pushOn = null; } }
 async function openSearch() { const q = await mpCall('GET', '/queue'); if (q.state === 'matched') return enterFound(q.id); readSearch(q); S.view = S.queue ? 'queue' : 'home'; if (S.queue) askPush(); else await refreshLists(); }
 async function createMatch() {
   const d = S.draft, player = wizard.playerOf(d, { preview: S.joinPreview, rules: S.rules });
@@ -199,9 +199,9 @@ function body(host) {
   if (!S.rules) return S.rulesError ? stop('Non riesco a caricare le regole', S.rulesError, RETRY, true) : skeleton();
   const view = S.view === 'setup' ? S.from ?? 'home' : S.view;
   if (view === 'match' && S.match) return matchPage(S.match);
-  return (({ friends: social.friendsPage, invites: social.invitesPage, queue: social.queuePage, stats: social.statsPage, tournaments: social.tournamentsPage, tournament: social.tournamentPage, settings: social.settingsPage, report: social.reportPage, rematch: social.rematchPage })[view] ?? social.hubPage)();
+  return (({ games: social.gamesPage, chat: chat.chatPage, friends: social.friendsPage, invites: social.invitesPage, queue: social.queuePage, stats: social.statsPage, tournaments: social.tournamentsPage, tournament: social.tournamentPage, settings: social.settingsPage, report: social.reportPage, rematch: social.rematchPage })[view] ?? social.hubPage)();
 }
-const TITLE = { friends: 'Amici', invites: 'Inviti e codici', queue: 'Ricerca di un avversario', stats: 'Classifiche e storico', tournaments: 'Tornei', tournament: 'Torneo', settings: 'Privacy', report: 'Segnala o blocca', rematch: 'Rivincita' };
+const TITLE = { games: 'Le mie partite', chat: 'Chat', friends: 'Amici', invites: 'Inviti e codici', queue: 'Ricerca di un avversario', stats: 'Classifiche', tournaments: 'Tornei', tournament: 'Torneo', settings: 'Privacy', report: 'Segnala o blocca', rematch: 'Rivincita' };
 const titleNow = () => { const m = S.view === 'match' ? S.match : null; if (!m) return TITLE[S.view] ?? 'Multiplayer'; const p = playing(); return p ? matchPages(p).find(([id]) => id === S.tab)?.[1] ?? 'Turno' : ['finished', 'abandoned'].includes(m.status) ? 'Risultato' : m.game ? 'Il tuo percorso' : 'Sala d’attesa'; };
 const EXIT = { menu: { label: 'Menu principale', attrs: 'data-menu="multiplayer"' }, career: { label: 'Torna alla carriera', attrs: 'data-nav="panoramica"' } };
 // A finger already down on a button: a drawing that comes from the network waits for the finger to leave, or the button would be replaced under it and the tap would be lost.
@@ -210,19 +210,19 @@ const onHold = () => { holding = Date.now(); };
 const onRelease = () => { holding = 0; if (waiting) setTimeout(() => { if (waiting && !holding) draw(); }, 0); };
 function draw() {
   keepNames('match', S.match ? [...(S.match.players ?? []), ...Object.values(S.match.game?.parties ?? {})].flatMap(p => [p.party, p.name, p.leader]) : []);
-  keepNames('giocatori', [S.me?.name, S.reportTo, ...Object.keys(S.cards ?? {}), ...wantedCards].filter(Boolean));
+  keepNames('giocatori', [S.me?.name, S.reportTo, S.chat?.with, ...Object.keys(S.cards ?? {}), ...wantedCards].filter(Boolean));
   if (holding && Date.now() - holding < 700) { if (!waiting) { waiting = true; setTimeout(() => { if (waiting) { holding = 0; draw(); } }, 720); } return; }
   waiting = false;
   syncAccount();
   for (const host of hosts) {
     const open = S.view === 'setup' && S.draft && wizard && available(), ctx = open ? wizardContext(host) : null;
     const notes = `${S.error && !open ? `<p class="mp-error" role="alert"><span>${esc(S.error)}</span><button type="button" data-mp-dismiss aria-label="Chiudi l’avviso">×</button></p>` : ''}${S.notice ? `<p class="mp-notice" role="status">${esc(S.notice)}</p>` : ''}`;
-    drawShell(host, { title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? S.me?.name ?? '' : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
+    drawShell(host, { title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? S.me?.name ?? '' : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'chat' ? S.chat?.with ?? '' : S.view === 'report' ? S.reportDone ? 'done' : '' : S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
     // the final screen is announced with its entry animation ONCE per match; a later redraw of the same result does not replay it
     const result = host.querySelector('.mp-final');
-    if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261222-7').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
+    if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261223-1').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
   }
-  wizardTop = false; drawBusy(); askCards();
+  wizardTop = false; drawBusy(); askCards(); for (const host of hosts) chat.settleChat(host);
 }
 // The portraits of the players named in what was just drawn: one request for all of them, once for each name (a name that does not answer stays a monogram).
 let askingCards = false;
@@ -238,7 +238,7 @@ async function loadMe() { const epoch = S.epoch; try { const { profile } = await
 globalThis.addEventListener?.('politicando:profile', () => { if (!hosts.size || !mpSignedIn()) return; S.cards = {}; loadMe().then(() => draw()); });
 const relationWith = name => { const f = S.friends, is = list => (list ?? []).some(item => item.username === name); return name === S.me?.name ? 'me' : is(f?.friends) ? 'friend' : is(f?.outgoing) ? 'sent' : is(f?.incoming) ? 'received' : 'none'; };
 async function openWho(name) {
-  const { openPlayerSheet } = await import('./player-sheet.js?v=20261222-7');
+  const { openPlayerSheet } = await import('./player-sheet.js?v=20261223-1');
   const choice = await openPlayerSheet({ name, relation: relationWith(name), read: () => mpCall('GET', `/users/${encodeURIComponent(name)}/profile`, null, { fresh: true }) });
   if (choice === 'challenge') return ACTIONS.mpChallenge({ mpChallenge: name }); if (choice === 'report') return ACTIONS.mpReport({ mpReport: name });
   if (choice === 'add') return friendsCall('/friends/request', { username: name }, async () => { flash('Richiesta inviata.'); });
@@ -250,6 +250,8 @@ async function applyPendingRoute() {
   if (!hasPendingRoute() || S.status !== 'on' || !mpSignedIn()) return;
   const target = takePendingRoute();
   if (!target) return;
+  if (target.view === 'chat') { await load(refreshLists); const next = S.chats?.find(x => x.unread) ?? S.chats?.[0]; if (next) return openChat(next.with); return goTo('friends'); }
+  if (target.view === 'tournaments') return goTo('tournaments');
   if (['friends', 'invites'].includes(target.view)) { S.view = target.view; S.error = ''; await load(refreshLists); return; }
   if (target.view === 'search') { await guarded('queue', openSearch); draw(); return; }
   if (target.view === 'match') {
@@ -265,7 +267,7 @@ async function boot() {
   const epoch = S.epoch;
   loading = (async () => {
     try {
-      const { mpStatus } = await import('../core/mp-client.js?v=20261222-7');
+      const { mpStatus } = await import('../core/mp-client.js?v=20261223-1');
       const status = await mpStatus();
       if (epoch !== S.epoch) return;
       S.status = status.enabled ? 'on' : 'off'; S.link = status.state ?? (status.enabled ? 'on' : 'disabled');
@@ -299,14 +301,15 @@ function poll() {
     await beat();
     if (document.hidden) return;
     try {
-      if (S.view === 'match' && S.match && ['lobby', 'ready', 'running'].includes(S.match.status)) { const before = S.match; const m = await openMatch(S.match.id, { quiet: true }); if (m.status === 'lobby' && S.match.id === before.id) draw(); if (m.mode === 'human' && Date.now() - S.pollAt > 20000) { S.pollAt = Date.now(); await loadQuick(m.id); draw(); } }
+      if (S.view === 'match' && S.match && ['lobby', 'ready', 'running'].includes(S.match.status)) { const before = S.match; const m = await openMatch(S.match.id, { quiet: true }); if (m.status === 'lobby' && S.match.id === before.id) draw(); if (m.mode === 'human' && Date.now() - S.pollAt > 20000) { S.pollAt = Date.now(); await loadQuick(m.id); draw(); } if (m.chat && S.expanded['match-chat'] && S.chat?.with === rivalName(m) && await chat.pollThread()) draw(); }
       else if (S.view === 'queue') {
         const q = await mpCall('GET', '/queue');
         if (q.state === 'matched') { await enterFound(q.id); draw(); }
         else if (q.state === 'searching') { S.queue = q; draw(); }
         else { readSearch(q); S.view = 'home'; await refreshLists(); draw(); }
       }
-      else if (['friends', 'invites'].includes(S.view) && Date.now() - S.listAt > 20000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
+      else if (S.view === 'chat') { if (await chat.pollThread()) draw(); if (Date.now() - S.listAt > 20000) { await refreshLists(); draw(); } }
+      else if (['friends', 'invites', 'games'].includes(S.view) && Date.now() - S.listAt > 20000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
       else if (S.view === 'home' && Date.now() - S.listAt > 12000 && mpSignedIn() && S.status === 'on') { await refreshLists(); draw(); }
     } catch { /* offline: try again at the next beat */ }
   }, 3000);
@@ -314,7 +317,7 @@ function poll() {
   tick = setInterval(() => { for (const host of hosts) { host.querySelectorAll('[data-mp-countdown]').forEach(node => { node.textContent = countdown(node.dataset.mpCountdown); }); } if (S.match?.status === 'lobby') { const limit = JSON.parse(localStorage.getItem('politicando.mp.wait') || '{}')[S.match.id] ?? 45; if (Math.floor((Date.now() - (S.waitSince[S.match.id] ?? Date.now())) / 1000) === limit) draw(); } }, 1000);
   document.removeEventListener('visibilitychange', onVisible); document.addEventListener('visibilitychange', onVisible);
 }
-function onVisible() { if (!document.hidden && hosts.size && S.status === 'on' && mpSignedIn() && !S.busy) { S.beatAt = 0; beat(); if (['friends', 'invites', 'home'].includes(S.view)) refreshLists().then(draw).catch(() => {}); } }
+function onVisible() { if (!document.hidden && hosts.size && S.status === 'on' && mpSignedIn() && !S.busy) { S.beatAt = 0; beat(); if (['friends', 'invites', 'home', 'games', 'chat'].includes(S.view)) refreshLists().then(draw).catch(() => {}); } }
 
 // The confirmation is the game's own dialog (app.js: title, description, «Annulla» always there, focus on the safe button, Escape = cancel, keyboard trap): never the native browser dialog. After it the
 // focus returns to the button that asked, or to the page when the page was drawn again.
@@ -332,16 +335,20 @@ const post = (path, data = {}) => mpCall('POST', path, data);
 const friendsCall = (path, data, after) => guarded('social', async () => { await post(path, data); S.friends = await mpCall('GET', '/friends'); if (after) await after(); });
 const levelOf = t => t.closest('.mp-ai-pick')?.querySelector('[data-mp-ai-level]')?.value ?? 'medio';
 const joinWith = (ask, keep) => guarded('join', async () => { await loadRules(); S.joinPreview = (await post('/join/preview', ask)).preview; S.pendingJoin = null; S.pendingChallenge = null; Object.assign(S, keep); }).then(() => S.joinPreview && !S.error ? openSetup({ opponent: 'join' }) : null);
+const rivalName = m => m?.players?.find(p => p.seat !== m.me)?.name ?? '';
+async function openChat(name) { S.view = 'chat'; S.error = ''; S.chatFrom = null; await chat.openThread(name); if (!S.friends) await load(refreshLists); }
 async function goTo(view) {
   S.view = view; S.error = '';
   const epoch = S.epoch;
+  if (view === 'games') { S.gamesTab = 'aperte'; S.gamesAll = false; }
   if (view === 'friends') {
     // the structure is drawn at ONCE (with what this account already has: stale-while-revalidate, never another account's data); the lists and the activity of the friends load independently of each other
     S.activityState = 'loading'; draw();
     mpCall('GET', '/friends/activity').then(r => { if (S.epoch === epoch) { S.activity = r.activity ?? []; S.activityState = 'ready'; draw(); } }).catch(() => { if (S.epoch === epoch) { S.activityState = 'error'; draw(); } });
     await load(refreshLists);
   }
-  if (view === 'invites') await load(refreshLists);
+  if (['invites', 'games'].includes(view)) await load(refreshLists);
+  if (view === 'chat') { await load(refreshLists); if (S.chat?.with) return openChat(S.chat.with); }
   if (view === 'home') { S.match = null; await load(refreshLists); }
   if (view === 'stats') { S.stats = null; S.ranking = null; await load(async () => { [S.stats, S.ranking] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), mpCall('GET', `/ranking${S.rkScope === 'world' ? '?season=world' : ''}`).then(r => r.ranking)]); }); }
   if (view === 'tournaments') await load(async () => { S.tournaments = await mpCall('GET', '/tournaments'); });
@@ -373,7 +380,18 @@ const ACTIONS = {
   mpFrDecline: d => friendsCall('/friends/respond', { username: d.mpFrDecline, accept: false }),
   mpFrCancel: d => friendsCall('/friends/cancel', { username: d.mpFrCancel }),
   mpFrRemove: async (d, t) => { if (await confirmAction(t, { kicker: 'AMICI', title: `Rimuovere ${d.mpFrRemove} dagli amici?`, body: 'Le sfide in attesa tra voi vengono annullate. Potrete sempre inviare una nuova richiesta.', confirmLabel: 'Rimuovi amico', tone: 'danger' })) return friendsCall('/friends/remove', { username: d.mpFrRemove }); },
-  mpReport: d => { S.reportTo = d.mpReport; S.reportFrom = S.view; S.view = 'report'; S.error = ''; draw(); },
+  mpReport: d => { S.reportTo = d.mpReport; S.reportFrom = S.view; S.reportDone = null; S.reportMessage = d.mpReportMessage ? S.chat?.messages.find(x => x.seq === Number(d.mpReportMessage)) ?? null : null; S.view = 'report'; S.error = ''; draw(); },
+  mpBlock: async (d, t) => { const name = d.mpBlock; if (await confirmAction(t, { kicker: 'BLOCCO', title: `Bloccare ${name}?`, body: 'Finisce l’amicizia, la chat si chiude e le sfide in attesa si annullano. Le partite cominciate continuano. Puoi sbloccare quando vuoi da Privacy.', confirmLabel: 'Blocca', tone: 'danger' })) return guarded('block', async () => { await post('/blocks', { username: name }); S.reportDone = { ...(S.reportDone ?? {}), blocked: true }; if (S.chat?.with === name) S.chat = null; S.view = 'report'; await refreshLists(); }); },
+  // the chat between friends
+  mpChat: (d, t, m, host) => { closeSheet(host); return openChat(d.mpChat); },
+  mpcOlder: () => chat.loadOlder(),
+  mpcTray: () => { const c = chat.chatNow(); c.tray = !c.tray; draw(); },
+  mpcReact: d => { chat.sendReaction(d.mpcReact); },
+  mpcRetry: d => chat.retry(d.mpcRetry), mpcBack: d => chat.takeBack(d.mpcBack),
+  mpcMute: d => guarded('chat', async () => { S.expanded['chat-menu'] = false; await chat.setMuted(d.mpcMute, d.value === '1'); flash(d.value === '1' ? 'Chat silenziata: niente avvisi per i suoi messaggi.' : 'Avvisi riattivati.'); }),
+  mpcClear: async (d, t) => { if (await confirmAction(t, { kicker: 'CHAT', title: 'Svuotare la chat?', body: 'I messaggi spariscono dalla tua lista. L’altra persona continua a vedere i suoi.', confirmLabel: 'Svuota', tone: 'danger' })) return guarded('chat', async () => { S.expanded['chat-menu'] = false; await chat.clearThread(d.mpcClear); }); },
+  mpReactLocked: d => { flash(chat.lockedNote(d.mpReactLocked), 4200); draw(); },
+  mpGames: d => { S.gamesTab = d.mpGames; draw(); }, mpGamesAll: () => { S.gamesAll = true; draw(); },
   mpUnblock: d => guarded('block', async () => { await mpCall('DELETE', `/blocks/${encodeURIComponent(d.mpUnblock)}`); S.blocks = (await mpCall('GET', '/blocks')).blocks ?? []; }),
   // the search of an opponent
   mpQueueWait: () => { S.queueKeep = true; draw(); },
@@ -411,14 +429,21 @@ const ACTIONS = {
   },
   mpExt: (d, t, m) => guarded('ext', async () => { adopt((await post(`/matches/${m.id}/extension`, { action: d.mpExt })).match); }),
   // the week
-  mpConfirm: (d, t, m) => guarded('turn', async () => { clearTimeout(saveTimer); const r = await mpCall('POST', `/matches/${m.id}/turn/confirm`, { week: m.week, decisions: S.plan }, { key: `turn-${m.id}-${m.week}` }); S.plan = null; S.saved = ''; S.tab = 'turno'; adopt(r.match); S.notice = ''; }),
-  mpAdd: d => mutatePlan(p => { p.activities.push({ id: d.mpAdd, ...(d.target ? { target: d.target } : {}) }); }),
-  mpDel: d => mutatePlan(p => { const i = p.activities.map(x => x.id).lastIndexOf(d.mpDel); if (i >= 0) p.activities.splice(i, 1); }),
-  mpRespond: (d, t, m) => mutatePlan(p => { p.respond = d.mpRespond ? { eventId: m.options.event.id, responseId: d.mpRespond } : null; }),
-  mpCourt: d => mutatePlan(p => { const i = p.court.indexOf(d.mpCourt); if (i >= 0) p.court.splice(i, 1); else if (p.court.length < 2) p.court.push(d.mpCourt); }),
-  mpProgramSet: d => mutatePlan(p => { p.program = d.mpProgramSet === 'on' ? [...S.match.game.me.priorities].slice(0, 4) : null; }),
-  mpReform: () => mutatePlan(p => { p.reform = !p.reform; }),
-  mpGovt: d => mutatePlan(p => { p.govt = { ...(p.govt ?? {}) }; p.govt[d.mpGovt] = !p.govt[d.mpGovt]; if (d.mpGovt === 'program' && !p.govt.program) p.govt.nominate = false; if (!p.govt.program && !p.govt.nominate) p.govt = null; }),
+  mpConfirm: (d, t, m) => guarded('turn', async () => { const r = await mpCall('POST', `/matches/${m.id}/turn/confirm`, { week: m.week, decisions: emptyPlan() }, { key: `turn-${m.id}-${m.week}` }); S.plan = null; S.tab = 'turno'; adopt(r.match); S.notice = ''; }),
+  mpAdd: d => act(`a:${d.mpAdd}`, { activities: [{ id: d.mpAdd, ...(d.target ? { target: d.target } : {}) }] }),
+  mpRespond: (d, t, m) => act('respond', { respond: { eventId: m.options.event.id, responseId: d.mpRespond } }),
+  mpCourt: d => act('court', { court: [d.mpCourt] }),
+  mpContrastGo: () => act('focus', { contrast: S.plan.contrast }),
+  mpSlateGo: d => act('slate', { slate: { [d.mpSlateGo]: S.plan.slate[d.mpSlateGo] } }),
+  mpAppointGo: () => act('staff', { appoint: S.plan.appoint }),
+  mpBill: d => stage(p => { p.bill = p.bill === d.mpBill ? null : d.mpBill; }),
+  mpBillGo: () => act('bill', { bill: S.plan.bill }),
+  mpFeeGo: () => act('fee', { fee: S.plan.fee }),
+  mpProgramSet: d => stage(p => { p.program = d.mpProgramSet === 'on' ? [...S.match.game.me.priorities].slice(0, 4) : null; }),
+  mpProgramGo: () => act('program', { program: S.plan.program }),
+  mpReform: () => act('reform', { reform: true }),
+  mpGovt: d => act('govt', { govt: { [d.mpGovt]: true } }),
+  mpDraftGo: (d, t, m) => act('draft', m.turn.draft),
   // negotiations
   mpDealfilter: d => { S.dealFilter = d.mpDealfilter; draw(); },
   mpDeal: (d, t, m) => guarded('deal', async () => { adopt((await post(`/matches/${m.id}/negotiations/${d.mpDeal}`, { action: d.act, counter: d.act === 'controproposta' ? { type: S.deal.type, terms: dealTerms() } : undefined })).match); }),
@@ -439,21 +464,24 @@ async function onClick(event) {
   return ACTIONS[key](t.dataset, t, S.match, host);
 }
 function onKey(event) {
-  const host = event.currentTarget; if (event.key !== 'Escape' || event.defaultPrevented) return;
+  const host = event.currentTarget; if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.target.matches?.('[data-mp-chat-form] textarea') && !matchMedia('(pointer:coarse)').matches) { event.preventDefault(); return event.target.form.requestSubmit(); }
+  if (event.key !== 'Escape' || event.defaultPrevented) return;
   if (host.querySelector('[data-r="sheet"]:not([hidden])')) ACTIONS.mpLess(null, null, null, host);
   else { const menu = event.target.closest('.mp-menu[open]'); if (menu) { menu.open = false; menu.querySelector('summary').focus(); } }
 }
 function onInput(event) {
   const t = event.target;
+  if (t.matches('[data-mp-chat-form] textarea')) return chat.onType(t);
   if (S.view === 'setup' && S.draft && wizard && wizard.handleInput(event, wizardContext(event.currentTarget))) return;
-  if (t.matches('[data-mp-focus]')) return mutatePlan(p => { p.focus = { ...(p.focus ?? { territory: '', theme: '' }), [t.dataset.mpFocus]: t.value }; if (!p.focus.territory) p.focus = null; });
-  if (t.matches('[data-mp-contrast]')) return mutatePlan(p => { p.contrast = t.value ? { territory: t.value } : null; });
-  if (t.matches('[data-mp-aim]')) { S.aims[t.dataset.mpAim] = t.value; const picked = S.plan.activities.findLast(x => x.id === t.dataset.mpAim); return picked ? mutatePlan(() => { picked.target = t.value; }) : draw(); }
-  if (t.matches('[data-mp-program]')) return mutatePlan(p => { p.program = t.checked ? [...(p.program ?? []), t.value].slice(0, 4) : (p.program ?? []).filter(id => id !== t.value); });
-  if (t.matches('[data-mp-slate]')) return mutatePlan(p => { if (t.value === S.match.game.me.slate[t.dataset.mpSlate].id) delete p.slate[t.dataset.mpSlate]; else p.slate[t.dataset.mpSlate] = t.value; });
-  if (t.matches('[data-mp-appoint]')) return mutatePlan(p => { p.appoint = t.value ? { role: t.dataset.mpAppoint, candidateId: t.value } : null; });
+  // where the campaign of the week goes: free, and the last choice before the close is the one that counts
+  if (t.matches('[data-mp-focus]')) { if (event.type !== 'change') return; pressed = `[data-mp-focus="${t.dataset.mpFocus}"]`; const now = S.match.game.me.done.plan.focus ?? { territory: '', theme: '' }; return act('focus', { focus: { ...now, [t.dataset.mpFocus]: t.value } }); }
+  if (t.matches('[data-mp-contrast]')) return stage(p => { p.contrast = t.value ? { territory: t.value } : null; });
+  if (t.matches('[data-mp-aim]')) { S.aims[t.dataset.mpAim] = t.value; return draw(); }
+  if (t.matches('[data-mp-program]')) return stage(p => { p.program = t.checked ? [...(p.program ?? []), t.value].slice(0, 4) : (p.program ?? []).filter(id => id !== t.value); });
+  if (t.matches('[data-mp-slate]')) return stage(p => { if (t.value === S.match.game.me.slate[t.dataset.mpSlate].id) delete p.slate[t.dataset.mpSlate]; else p.slate[t.dataset.mpSlate] = t.value; });
+  if (t.matches('[data-mp-appoint]')) return stage(p => { p.appoint = t.value ? { role: t.dataset.mpAppoint, candidateId: t.value } : null; });
   if (t.matches('[data-mp-scrub]')) { scrubTo(t.closest('[data-mp-chart-box]'), Number(t.value)); return; }
-  if (t.matches('[data-mp-fee]')) { S.plan.fee = Number(t.value); const label = t.closest('.mp-field')?.querySelector('[data-mp-feeval]'); if (label) label.textContent = `${t.value} €`; if (event.type === 'change') { scheduleSave(); } return; }
+  if (t.matches('[data-mp-fee]')) { S.plan.fee = Number(t.value); const label = t.closest('.mp-field')?.querySelector('[data-mp-feeval]'); if (label) label.textContent = `${t.value} €`; if (event.type === 'change') draw(); return; }
   if (t.matches('[data-mp-deal-type]')) { S.deal.type = t.value; draw(); return; }
   if (t.matches('[data-mp-deal-weeks]')) { S.deal.weeks = Number(t.value); t.closest('.mp-field').querySelector('b').textContent = t.value; return; }
   if (t.matches('[data-mp-deal-pay]')) { S.deal.payment = t.value; return; }
@@ -468,6 +496,7 @@ function onInput(event) {
   }
 }
 async function onSubmit(event) {
+  if (event.target.matches('[data-mp-chat-form]')) { event.preventDefault(); const area = event.target.elements.text; if (chat.sendText(area.value)) area.focus(); return; }
   const form0 = event.target, name = [...form0.attributes].find(item => /^data-mp-.*form$/.test(item.name))?.name; pressed = name ? `[${name}]` : '';
   const search = event.target.closest('[data-mp-fsearch-form]');
   if (search) { event.preventDefault(); S.fsearch.q = String(new FormData(search).get('q') ?? '').trim(); return guarded('search', async () => { const r = await mpCall('GET', `/users?q=${encodeURIComponent(S.fsearch.q)}`); S.fsearch.users = r.users; S.fsearch.hint = r.hint ?? ''; }); }
@@ -476,12 +505,19 @@ async function onSubmit(event) {
   const ti = event.target.closest('[data-mp-tinvite-form]');
   if (ti) { event.preventDefault(); const username = String(new FormData(ti).get('username') ?? '').trim(); if (!username) return; return guarded('tour', async () => { await mpCall('POST', `/tournaments/${S.tournament.id}/invite`, { username }); flash(`Invito inviato a ${username}.`); }); }
   const rf = event.target.closest('[data-mp-report-form]');
-  if (rf) { event.preventDefault(); const data = new FormData(rf); const act = event.submitter?.value ?? 'report'; return guarded('report', async () => { if (act === 'report') await mpCall('POST', '/reports', { username: S.reportTo, reason: data.get('reason'), note: String(data.get('note') ?? ''), block: true, matchId: S.match?.id }); else await mpCall('POST', '/blocks', { username: S.reportTo }); flash(act === 'report' ? 'Segnalazione inviata e giocatore bloccato.' : 'Giocatore bloccato.', 3500); S.view = 'home'; S.match = null; await refreshLists(); }); }
+  if (rf) {
+    event.preventDefault(); const data = new FormData(rf), note = String(data.get('note') ?? '').trim(), block = Boolean(data.get('block')), reason = String(data.get('reason') ?? '');
+    S.reportDraft = { reason, block, note };
+    return guarded('report', async () => { const r = await mpCall('POST', '/reports', { username: S.reportTo, reason, note, block, matchId: S.reportFrom === 'match' ? S.match?.id : undefined, ...(S.reportMessage ? { message: S.reportMessage.seq } : {}) }); S.reportDraft = null; S.reportDone = { reported: true, blocked: Boolean(r.blocked), withNote: Boolean(note), withMessage: Boolean(r.withMessage) }; if (r.blocked && S.chat?.with === S.reportTo) S.chat = null; if (r.blocked) await refreshLists().catch(() => {}); });
+  }
   const form = event.target.closest('[data-mp-join-form]'); if (!form) return;
   event.preventDefault(); S.joinCode = String(new FormData(form).get('code') ?? '').toUpperCase();
   return joinWith({ code: S.joinCode }, {});
 }
-function onToggle(event) { const d = event.target.closest?.('[data-mp-fold]'); if (d) S.expanded[d.dataset.mpFold] = d.open; }
+function onToggle(event) {
+  const d = event.target.closest?.('[data-mp-fold]'); if (!d) return; const was = S.expanded[d.dataset.mpFold]; S.expanded[d.dataset.mpFold] = d.open;
+  if (d.dataset.mpFold === 'match-chat' && d.open && !was && S.match) { const name = rivalName(S.match); if (S.chat?.with !== name || S.chat.state === 'error') chat.openThread(name); else draw(); }   // the conversation is read when it is opened
+}
 
 const LISTEN = [['click', onClick], ['keydown', onKey], ['input', onInput], ['change', onInput], ['submit', onSubmit], ['toggle', onToggle, true], ['pointermove', onPointer], ['pointerdown', onHold], ['pointerup', onRelease], ['pointercancel', onRelease], ['click', onPointer]];
 class PoliticandoMultiplayer extends HTMLElement {
@@ -500,5 +536,6 @@ class PoliticandoMultiplayer extends HTMLElement {
 }
 if (!customElements.get('politicando-multiplayer')) customElements.define('politicando-multiplayer', PoliticandoMultiplayer);
 export const multiplayerHtml = (from = 'career') => `<politicando-multiplayer data-from="${from}"></politicando-multiplayer>`;
+chat.wireChat(() => draw());
 export const __mpState = S;
 export const __mpDraw = () => draw();   // hook of the checks: draws a state prepared by the test

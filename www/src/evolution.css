@@ -911,7 +911,7 @@ html[data-ui-motion="full"] .pp-cell{transition:transform .15s ease}html[data-ui
 @media (max-width:480px){.bill-glance{grid-template-columns:repeat(2,minmax(0,1fr))}.bill-glance>span{flex-wrap:wrap;overflow-wrap:anywhere}}
 
 /* ===== Master Upgrade III — Home: a board that reads in one pass ===== */
-.hqc-resources .hqc-resource-link{background:linear-gradient(180deg,var(--panel-2),var(--panel));border-radius:var(--mu-radius);box-shadow:var(--mu-shadow);position:relative}
+.hqc-resources .hqc-resource-link{background:linear-gradient(180deg,var(--panel-2),var(--panel));border-radius:var(--mu-radius);box-shadow:var(--mu-shadow);position:relative;overflow:hidden;isolation:isolate}
 .hqc-resources .hqc-resource-link::after{content:"";position:absolute;inset:auto 0 0 0;height:2px;background:linear-gradient(90deg,var(--ind,var(--gold)),transparent 70%);opacity:.55;pointer-events:none}
 .hqc-resources .hqc-resource strong{font-size:26px}
 .hqc-band{background:linear-gradient(180deg,var(--panel-2),var(--panel));border-color:rgba(196,166,106,.16);border-radius:var(--mu-radius);box-shadow:var(--mu-shadow)}

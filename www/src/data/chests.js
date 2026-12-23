@@ -1,0 +1,59 @@
+// THE CHESTS («casse»): what each one holds, with its real odds, and when it is given. No imports: the game shows this very table before the opening and the Worker draws from it (worker-chests.js). Nothing here is for sale:
+// a chest is earned — five daily prizes in a week, two levels of the Pass, the season ranking — and what is inside never reaches a Multiplayer match.
+//   argento    a fixed voucher and ONE more prize drawn by the Worker from POOL, with the odds written there
+//   tricolore  exactly three objects, no draw: the contents are known before the opening. From the Pass it holds the «Onori» collection; from the ranking, one object for each of three shelves (the first the account does not own)
+// An object already owned is never given twice and never lost: in its place comes the voucher of COMPENSATION, said before the opening and shown in the result.
+export const CHEST_KINDS = Object.freeze({
+  argento: Object.freeze({ id: 'argento', name: 'Cassa Argento', rarity: 'raro', text: 'Un buono di fondi garantito e un secondo premio estratto dal servizio.' }),
+  tricolore: Object.freeze({ id: 'tricolore', name: 'Cassa Tricolore', rarity: 'prestigioso', text: 'Tre oggetti importanti, tutti garantiti e già decisi: nessuna estrazione.' })
+});
+export const RARITY = Object.freeze({ comune: 'Comune', raro: 'Raro', prestigioso: 'Prestigioso', esclusivo: 'Esclusivo' });
+const V = (type, amount, rarity = 'comune') => Object.freeze({ kind: 'buono', type, amount, rarity });
+export const SILVER_FIXED = V('funds', 1500);
+// Weights out of 100. «oggetto»: one of SILVER_ITEMS the account does not own yet, all with the same chance; when it owns them all, the compensation.
+export const SILVER_ITEMS = Object.freeze(['frame-argento', 'card-marmo', 'badge-argento']);
+export const POOL = Object.freeze([
+  Object.freeze({ weight: 30, prize: V('capital', 6) }), Object.freeze({ weight: 30, prize: V('prep', 6) }), Object.freeze({ weight: 20, prize: V('treasury', 1500) }), Object.freeze({ weight: 20, prize: Object.freeze({ kind: 'oggetto', rarity: 'raro' }) })
+]);
+export const COMPENSATION = Object.freeze({ argento: V('funds', 2000, 'raro'), tricolore: V('funds', 2500, 'prestigioso') });
+export const HONOURS = Object.freeze(['avatar-accessory-collare-onore', 'avatar-headwear-basco-istituzionale', 'avatar-wrist-cronografo-aula']);
+export const SHELVES = Object.freeze([HONOURS, Object.freeze(['frame-tricolore', 'room-loggia', 'card-notte-repubblica']), Object.freeze(['win-frecce', 'badge-coccarda', 'title-alfiere'])]);
+export const CHEST_ITEMS = Object.freeze([...new Set([...SILVER_ITEMS, ...SHELVES.flat()])]);
+// What a voucher of a chest becomes in the Reward Center: a party without a treasury takes the same value as personal funds, a resource already full stays in the deposit until there is room.
+export const voucherPayload = prize => ({ options: prize.type === 'treasury' ? [{ type: 'treasury', amount: prize.amount }, { type: 'funds', amount: prize.amount }] : [{ type: prize.type, amount: prize.amount }], ...(prize.type === 'treasury' ? { alternative: true } : {}) });
+
+// ---------- the weekly chest ----------
+// One silver chest for each calendar week (Europe/Rome, Monday to Sunday) with five daily prizes out of seven: any five, never in a row. The daily rotation and its amounts stay as they are.
+export const WEEK_NEED = 5, WEEK_FROM = '2026-12-21';   // the Monday the rule begins: the weeks before it are not counted
+const DAY = 86_400_000;
+export const mondayOf = day => { const at = Date.parse(`${day}T12:00:00Z`); return new Date(at - ((new Date(at).getUTCDay() + 6) % 7) * DAY).toISOString().slice(0, 10); };
+export const plusDays = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+
+// ---------- the draw (the Worker passes a secure generator; the test a counted one) ----------
+// `random(n)` → an integer from 0 to n - 1, all equally likely. `owned`: a Set of the ids of the account. Returns the prizes, each { kind: 'buono' | 'oggetto', … , compensation? }.
+const object = (id, chest) => ({ kind: 'oggetto', id, rarity: chest === 'argento' ? 'raro' : 'prestigioso' });
+const instead = (chest, id = null) => ({ ...COMPENSATION[chest], ...(id ? { instead: id } : {}), compensation: true });
+export function contentsOf(chest, { owned = new Set(), random, edition = null }) {
+  if (chest === 'argento') {
+    let roll = random(100), prize = POOL.at(-1).prize;
+    for (const row of POOL) { if (roll < row.weight) { prize = row.prize; break; } roll -= row.weight; }
+    if (prize.kind === 'buono') return [{ ...SILVER_FIXED }, { ...prize }];
+    const free = SILVER_ITEMS.filter(id => !owned.has(id));
+    return [{ ...SILVER_FIXED }, free.length ? object(free[random(free.length)], chest) : instead(chest)];
+  }
+  if (edition === 'onori') return HONOURS.map(id => (owned.has(id) ? instead(chest, id) : object(id, chest)));
+  return SHELVES.map(shelf => { const id = shelf.find(item => !owned.has(item)); return id ? object(id, chest) : instead(chest, shelf.at(-1)); });
+}
+// What is written before the opening: the certain part and, for a draw, every outcome with its odds. For the objects of the ranking the shelves are shown with what this account would receive now.
+export function promiseOf(chest, { owned = new Set(), edition = null } = {}) {
+  if (chest !== 'argento') return { certain: contentsOf(chest, { owned, edition, random: () => 0 }), odds: [] };
+  return { certain: [{ ...SILVER_FIXED }], odds: POOL.map(row => ({ percent: row.weight, prize: row.prize, left: row.prize.kind === 'oggetto' ? SILVER_ITEMS.filter(id => !owned.has(id)) : null })) };
+}
+export const CHEST_SOURCES = Object.freeze({ settimana: 'Settimana di premi', pass: 'Politicando Pass', classifica: 'Classifica di stagione', qa: 'Account di prova' });
+
+// ---------- the prizes of the season ranking (positions one to ten) ----------
+// The amounts asked by the owner: parameters of TEST, not approved for production (docs/qa/master-upgrade-2026-12.md, ZIP55). Vouchers for ONE career each, chests and objects for the account.
+export const CHAMPION_ITEMS = Object.freeze(['frame-primato', 'title-primato']);
+const band = (from, to, chest, count, funds, items = []) => Object.freeze({ from, to, chest, count, funds, items: Object.freeze(items) });
+export const SEASON_PRIZES = Object.freeze([band(1, 1, 'tricolore', 3, 10_000, CHAMPION_ITEMS), band(2, 2, 'tricolore', 2, 8500), band(3, 3, 'tricolore', 1, 7500), band(4, 7, 'argento', 2, 5000), band(8, 10, 'argento', 1, 3500)]);
+export const seasonPrizeOf = position => SEASON_PRIZES.find(row => position >= row.from && position <= row.to) ?? null;

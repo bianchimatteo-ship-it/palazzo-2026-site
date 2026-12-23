@@ -3,7 +3,7 @@
 // The items of the wardrobe (avatar-<field>-<id>) are options of the avatar (core/avatar.js, `pass`): here only their names, for the lists.
 export const SLOTS = Object.freeze({ cornice: 'Cornice', sfondo: 'Sfondo del profilo', ambiente: 'Ambiente', titolo: 'Titolo', distintivo: 'Distintivo', ingresso: 'Animazione di ingresso', vittoria: 'Animazione di vittoria' });
 export const SLOT_IDS = Object.freeze(Object.keys(SLOTS));
-const PREFIX = Object.freeze({ frame: 'cornice', card: 'sfondo', room: 'ambiente', title: 'titolo', badge: 'distintivo', trophy: 'distintivo', intro: 'ingresso', win: 'vittoria', avatar: 'avatar' });
+const PREFIX = Object.freeze({ frame: 'cornice', card: 'sfondo', room: 'ambiente', title: 'titolo', badge: 'distintivo', trophy: 'distintivo', intro: 'ingresso', win: 'vittoria', avatar: 'avatar', react: 'reazione' });   // («reazione» is not worn: it is said in the Multiplayer, data/reactions.js)
 export const slotOf = id => PREFIX[String(id ?? '').split('-')[0]] ?? null;
 const I = (id, name, extra = {}) => Object.freeze({ id, name, slot: slotOf(id), ...extra });
 // Free for everybody: a profile is complete from the first day.
@@ -16,7 +16,15 @@ export const SEASON_ITEMS = Object.freeze([
   I('frame-territorio', 'Territorio'), I('card-tricolore', 'Drappo tricolore', { animated: true }), I('win-notte-elettorale', 'Notte elettorale', { animated: true }),
   I('trophy-prima-legislatura', 'Trofeo della Prima Legislatura'), I('title-prima-legislatura', 'Prima Legislatura'), I('win-legislatura', 'Festa della Legislatura', { animated: true })
 ]);
-export const PROFILE_ITEMS = Object.freeze([...FREE_ITEMS, ...SEASON_ITEMS]);
+// What the chests and the season ranking give (data/chests.js): never sold, never in the track of the Pass.
+export const CHEST_PROFILE_ITEMS = Object.freeze([
+  I('frame-argento', 'Argento'), I('card-marmo', 'Marmo'), I('badge-argento', 'Sigillo d’argento'),
+  I('frame-tricolore', 'Nastro tricolore', { animated: true }), I('room-loggia', 'Loggia delle bandiere'), I('card-notte-repubblica', 'Notte della Repubblica', { animated: true }),
+  I('win-frecce', 'Scie tricolori', { animated: true }), I('badge-coccarda', 'Coccarda', { animated: true }), I('title-alfiere', 'Alfiere della Repubblica')
+]);
+export const CHAMPION_PROFILE_ITEMS = Object.freeze([I('frame-primato', 'Primo in classifica', { animated: true }), I('title-primato', 'Primo in classifica')]);
+export const REACTION_ITEMS = Object.freeze([I('react-stretta', 'Stretta di mano'), I('react-idea', 'Buona idea'), I('react-campanella', 'Campanella dell’Aula', { animated: true }), I('react-ovazione', 'Ovazione', { animated: true })]);
+export const PROFILE_ITEMS = Object.freeze([...FREE_ITEMS, ...SEASON_ITEMS, ...CHEST_PROFILE_ITEMS, ...CHAMPION_PROFILE_ITEMS, ...REACTION_ITEMS]);
 export const ITEM_BY_ID = Object.freeze(Object.fromEntries(PROFILE_ITEMS.map(item => [item.id, item])));
 export const isFree = id => FREE_ITEMS.some(item => item.id === id);
 // An item of the wardrobe: avatar-outfit-rappresentanza ⇄ { field: 'outfit', id: 'rappresentanza' }

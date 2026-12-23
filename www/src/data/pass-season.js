@@ -6,33 +6,34 @@ export const SEASON = Object.freeze({ id: 's1-istituzioni', number: 1, title: 'L
 
 const F = amount => ({ type: 'funds', amount }), T = amount => ({ type: 'treasury', amount }), C = amount => ({ type: 'capital', amount }), P = amount => ({ type: 'prep', amount });
 const row = (level, name, extra) => Object.freeze({ level, name, ...extra });
-// Free: 15 prizes at the even levels. `voucher`: goes to the deposit of the account; `items`: permanent, on the profile or in the wardrobe.
+// Free: 15 prizes at the even levels. `voucher`: goes to the deposit of the account; `items`: permanent, on the profile or in the wardrobe; `chest`: a chest of data/chests.js, opened from the
+// deposit (`holds`: what is certainly inside).
 export const FREE = Object.freeze([
   row(2, 'Fondi', { voucher: F(750) }), row(4, 'Capitale politico', { voucher: C(4) }), row(6, 'Preparazione elettorale', { voucher: P(4) }), row(8, 'Fondi', { voucher: F(1000) }), row(10, 'Fondi', { voucher: F(1500) }),
-  row(12, 'Titolo «Impegno Civico»', { items: ['title-impegno-civico'] }), row(14, 'Tesoreria del partito', { voucher: T(1250) }), row(16, 'Capitale politico', { voucher: C(6) }), row(18, 'Preparazione elettorale', { voucher: P(6) }),
-  row(20, 'Fondi', { voucher: F(1500) }), row(22, 'Cornice «Territorio»', { items: ['frame-territorio'] }), row(24, 'Tesoreria del partito', { voucher: T(1500) }), row(26, 'Preparazione elettorale', { voucher: P(8) }), row(28, 'Fondi', { voucher: F(2000) }),
+  row(12, 'Titolo «Impegno Civico» e reazione «Stretta di mano»', { items: ['title-impegno-civico', 'react-stretta'] }), row(14, 'Tesoreria del partito', { voucher: T(1250) }), row(16, 'Capitale politico', { voucher: C(6) }), row(18, 'Preparazione elettorale', { voucher: P(6) }),
+  row(20, 'Fondi', { voucher: F(1500) }), row(22, 'Cornice «Territorio» e reazione «Buona idea»', { items: ['frame-territorio', 'react-idea'] }), row(24, 'Tesoreria del partito', { voucher: T(1500) }), row(26, 'Preparazione elettorale', { voucher: P(8) }), row(28, 'Cassa Argento', { chest: 'argento' }),
   row(30, 'Trofeo e titolo «Prima Legislatura»', { items: ['trophy-prima-legislatura', 'title-prima-legislatura'], top: true })
 ]);
-// Premium: 30 prizes, one for each level, on top of the free ones. 19 are cosmetics made for the season, 9 of them are worn by the avatar.
+// Premium: 30 prizes, one for each level, on top of the free ones. 18 are cosmetics made for the season and one is a chest with three more, 9 of them are worn by the avatar.
 export const PREMIUM = Object.freeze([
   row(1, 'Cornice animata «Aula»', { items: ['frame-aula'] }), row(2, 'Fondi', { voucher: F(1000) }),
   row(3, 'Completo «Rappresentanza»', { items: ['avatar-outfit-rappresentanza', 'avatar-trousers-rappresentanza', 'avatar-shoes-rappresentanza'] }), row(4, 'Capitale politico', { voucher: C(10) }),
   row(5, 'Distintivo e sfondo «Servizio Pubblico»', { items: ['badge-servizio-pubblico', 'card-servizio-pubblico'] }), row(6, 'Fondi', { voucher: F(3750) }),
   row(7, 'Ambiente «Sala del Consiglio»', { items: ['room-sala-consiglio'] }), row(8, 'Preparazione elettorale', { voucher: P(10) }),
   row(9, 'Accessori «Rappresentanza»', { items: ['avatar-accessory-fascia-rappresentanza', 'avatar-wrist-gemelli-rappresentanza'] }), row(10, 'Completo «Cerimoniale»', { items: ['avatar-outfit-cerimoniale', 'avatar-trousers-cerimoniale', 'avatar-shoes-cerimoniale'], top: true }),
-  row(11, 'Animazione «Ingresso in Aula»', { items: ['intro-aula'] }), row(12, 'Sfondo «Palazzo»', { items: ['card-palazzo'] }), row(13, 'Capitale politico', { voucher: C(12) }), row(14, 'Cornice animata «Istituzioni»', { items: ['frame-istituzioni'] }),
+  row(11, 'Animazione «Ingresso in Aula»', { items: ['intro-aula'] }), row(12, 'Sfondo «Palazzo»', { items: ['card-palazzo'] }), row(13, 'Capitale politico', { voucher: C(12) }), row(14, 'Cornice animata «Istituzioni» e reazione «Campanella»', { items: ['frame-istituzioni', 'react-campanella'] }),
   row(15, 'Completo «Alta Corte»', { items: ['avatar-outfit-alta-corte', 'avatar-trousers-alta-corte'] }), row(16, 'Copricapo «Tocco d’onore»', { items: ['avatar-headwear-tocco-onore'] }),
   row(17, 'Titolo e distintivo «Presidente di Commissione»', { items: ['title-presidente-commissione', 'badge-presidente-commissione'] }), row(18, 'Preparazione elettorale', { voucher: P(15) }),
   row(19, 'Stile «Cerimoniale di notte»', { items: ['avatar-outfit-cerimoniale-notte'] }), row(20, 'Collezione «Sala delle Istituzioni»', { items: ['room-sala-istituzioni', 'card-sala-istituzioni', 'title-custode-istituzioni'], top: true }),
-  row(21, 'Tesoreria del partito', { voucher: T(2000) }), row(22, 'Sfondo animato «Drappo tricolore»', { items: ['card-tricolore'] }), row(23, 'Capitale politico', { voucher: C(15) }), row(24, 'Animazione di vittoria «Notte elettorale»', { items: ['win-notte-elettorale'] }),
+  row(21, 'Tesoreria del partito', { voucher: T(2000) }), row(22, 'Sfondo animato «Drappo tricolore» e reazione «Ovazione»', { items: ['card-tricolore', 'react-ovazione'] }), row(23, 'Capitale politico', { voucher: C(15) }), row(24, 'Animazione di vittoria «Notte elettorale»', { items: ['win-notte-elettorale'] }),
   row(25, 'Completo «Abito di rappresentanza»', { items: ['avatar-outfit-abito-rappresentanza', 'avatar-trousers-abito-rappresentanza'] }), row(26, 'Fondi', { voucher: F(10000) }), row(27, 'Tesoreria del partito', { voucher: T(7500) }),
-  row(28, 'Collezione «Onori»', { items: ['avatar-accessory-collare-onore', 'avatar-headwear-basco-istituzionale', 'avatar-wrist-cronografo-aula'] }), row(29, 'Preparazione elettorale', { voucher: P(5) }),
+  row(28, 'Cassa Tricolore: collezione «Onori»', { chest: 'tricolore', edition: 'onori', holds: ['avatar-accessory-collare-onore', 'avatar-headwear-basco-istituzionale', 'avatar-wrist-cronografo-aula'], top: true }), row(29, 'Preparazione elettorale', { voucher: P(5) }),
   row(30, 'Look «Legislatura» con stile oro, festa e 30 giorni di Ad-Free', { items: ['avatar-outfit-legislatura', 'avatar-trousers-legislatura', 'avatar-shoes-legislatura', 'avatar-outfit-legislatura-oro', 'win-legislatura'], adFreeDays: 30, top: true })
 ]);
 export const TRACKS = Object.freeze({ free: FREE, premium: PREMIUM });
 export const rewardAt = (track, level) => TRACKS[track]?.find(item => item.level === level) ?? null;
 // Everything the season can give, once each (what the shop must never sell and the free player must never find open).
-export const seasonItems = track => TRACKS[track].flatMap(item => item.items ?? []);
+export const seasonItems = track => TRACKS[track].flatMap(item => [...(item.items ?? []), ...(item.holds ?? [])]);
 
 // ---------- the numbers ----------
 export const XP = Object.freeze({

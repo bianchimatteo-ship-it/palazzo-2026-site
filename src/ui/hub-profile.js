@@ -1,13 +1,13 @@
 // «Profilo»: who the player is for the others — the public name, the portrait, the title, what is worn, the numbers and the achievements shown — apart from the leader of any career. Drawn from GET /api/account/profile.
-import { ACHIEVEMENT_BY_ID, TIERS } from '../data/achievements.js?v=20261222-7';
-import { BIO_MAX, FREE_ITEMS, ITEM_BY_ID, NAME_MAX, NAME_MIN, PRIVACY, PROFILE_ITEMS, SHOWCASE_MAX, SLOTS } from '../data/cosmetics.js?v=20261222-7';
-import { medal } from './profile-art.js?v=20261222-7';
-import { badgeSvg, cardSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261222-7';
-import { WHERE } from './item-where.js?v=20261222-7';
-import { originOf } from './prize-view.js?v=20261222-7';
-import { reactionSvg } from './prize-art.js?v=20261222-7';
-import { REACTIONS } from '../data/reactions.js?v=20261222-7';
-import { dateText, esc, glyph, notice, number } from './hub-kit.js?v=20261222-7';
+import { ACHIEVEMENT_BY_ID, TIERS } from '../data/achievements.js?v=20261223-1';
+import { BIO_MAX, FREE_ITEMS, ITEM_BY_ID, NAME_MAX, NAME_MIN, PRIVACY, PROFILE_ITEMS, SHOWCASE_MAX, SLOTS } from '../data/cosmetics.js?v=20261223-1';
+import { medal } from './profile-art.js?v=20261223-1';
+import { badgeSvg, cardSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261223-1';
+import { WHERE } from './item-where.js?v=20261223-1';
+import { originOf } from './prize-view.js?v=20261223-1';
+import { reactionSvg } from './prize-art.js?v=20261223-1';
+import { REACTIONS } from '../data/reactions.js?v=20261223-1';
+import { dateText, esc, glyph, notice, number } from './hub-kit.js?v=20261223-1';
 
 export const titleOf = equipped => itemInfo(equipped?.titolo)?.name || 'Cittadinanza attiva';
 const stat = (label, value) => `<li><b>${esc(value)}</b><small>${esc(label)}</small></li>`;

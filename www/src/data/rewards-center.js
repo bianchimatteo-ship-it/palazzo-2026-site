@@ -11,7 +11,7 @@ export const RESOURCE = Object.freeze({
 });
 export const CAP = 100;
 export const SOURCES = Object.freeze({
-  iap: 'Acquisto nel Negozio', giornaliera: 'Premio del giorno', raddoppio: 'Raddoppio con video', tempo: 'Tempo di gioco', video: 'Video premiato', community: 'Community', traguardo: 'Traguardo', pass: 'Politicando Pass', bonus: 'Ricompensa bonus del Pass'
+  iap: 'Acquisto nel Negozio', giornaliera: 'Premio del giorno', raddoppio: 'Raddoppio con video', tempo: 'Tempo di gioco', video: 'Video premiato', community: 'Community', traguardo: 'Traguardo', pass: 'Politicando Pass', bonus: 'Ricompensa bonus del Pass', cassa: 'Cassa aperta', classifica: 'Classifica di stagione'
 });
 
 // ---------- the weekly rotation of the free prize (Europe/Rome, Monday first) ----------

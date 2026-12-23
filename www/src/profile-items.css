@@ -27,3 +27,29 @@
 @media (prefers-reduced-motion: reduce) { :is(.pi-portrait, .pi-card, .pi-room, .pi-badge, .pi-effect) *:not(.pv-live *) { animation: none !important; } }
 .pi-frozen * { animation: none !important; }
 html[data-ui-motion="reduced"] :is(.pi-portrait, .pi-card, .pi-room, .pi-badge, .pi-effect) *:not(.pv-live *), html[data-ui-motion="off"] :is(.pi-portrait, .pi-card, .pi-room, .pi-badge, .pi-effect) *:not(.pv-live *) { animation: none !important; }
+/* what is won in the chests and in the ranking (ui/prize-art.js) */
+.pi-orbit.is-slow { animation-duration: 14s; } .pi-gem { animation: pi-lamp 2.6s ease-in-out infinite; animation-delay: var(--d); }
+.pi-turn-slow { transform-origin: 32px 27px; animation: pi-orbit 24s linear infinite; }
+.pi-sway { transform-box: fill-box; transform-origin: 0 0; animation: pi-sway 4.5s ease-in-out infinite alternate; animation-delay: var(--d); } @keyframes pi-sway { from { transform: rotate(-3deg); } to { transform: rotate(5deg); } }
+.pi-burst { transform-box: fill-box; transform-origin: center; animation: pi-burst 3.6s ease-out infinite; animation-delay: var(--d); } @keyframes pi-burst { 0% { transform: scale(.1); opacity: 0; } 22% { transform: scale(1); opacity: 1; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1.12); opacity: 0; } }
+.pi-trail { stroke-dasharray: 1; animation: pi-trail 1.5s cubic-bezier(.3,.6,.3,1) both; animation-delay: var(--d); } @keyframes pi-trail { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.pi-jet { animation: pi-jet 1.5s cubic-bezier(.3,.6,.3,1) both; animation-delay: var(--d); } @keyframes pi-jet { from { transform: translate(-560px, 74px); } }
+/* the reactions: one gesture, once */
+.rx { display: block; flex: none; overflow: visible; }
+.rx g, .rx path, .rx ellipse, .rx circle { transform-box: fill-box; transform-origin: center; }
+.rx-clap { animation: rx-clap .3s ease-in-out 4 alternate; } @keyframes rx-clap { from { transform: rotate(-9deg); } to { transform: rotate(7deg) scale(1.05); } }
+.rx-flash { animation: rx-flash .5s ease-out 3; } @keyframes rx-flash { from { opacity: 0; transform: scale(.7); } 60% { opacity: 1; } to { opacity: 1; transform: scale(1.12); } }
+.rx-brow { animation: rx-brow .5s ease-out both; } @keyframes rx-brow { from { transform: translateY(5px); } } .rx-mouth { animation: rx-mouth .5s ease-out both; } @keyframes rx-mouth { from { transform: scaleY(.2); } }
+.rx-nod { transform-origin: 20% 100% !important; animation: rx-nod .55s cubic-bezier(.3,1.5,.5,1) both; } @keyframes rx-nod { from { transform: rotate(-34deg) scale(.8); } }
+.rx-calm { animation: rx-calm .7s ease-in-out 2; } @keyframes rx-calm { 50% { transform: translateY(4px); } }
+.rx-shake { animation: rx-shake .34s ease-in-out 4 alternate; } @keyframes rx-shake { from { transform: translateY(-3px) rotate(-2deg); } to { transform: translateY(3px) rotate(2deg); } }
+.rx-glow { animation: rx-glow .8s ease-out both; } @keyframes rx-glow { from { opacity: .25; transform: scale(.86); } 60% { transform: scale(1.07); } }
+.rx-ring { transform-origin: 50% 0 !important; animation: rx-ring .26s ease-in-out 6 alternate; } @keyframes rx-ring { from { transform: rotate(-13deg); } to { transform: rotate(13deg); } }
+.rx-rise { animation: rx-rise .7s cubic-bezier(.3,1.5,.5,1) both; } @keyframes rx-rise { from { transform: translateY(18px) scale(.6); } } .rx-conf { animation: rx-conf 1.1s ease-in both; animation-delay: var(--d); } @keyframes rx-conf { from { transform: translate(0, -14px); opacity: 0; } 30% { opacity: 1; } to { transform: translate(var(--x), 12px) rotate(180deg); } }
+.rx.is-still * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .rx * { animation: none !important; } }
+html[data-ui-motion="reduced"] .rx *, html[data-ui-motion="off"] .rx * { animation: none !important; }
+/* a chest, closed or open (ui/prize-art.js); the movement of the opening is in src/chest.css */
+.kc { display: block; } .kc :is(.kc-inner, .kc-mouth, .kc-lining, .kc-glow) { visibility: hidden; } .kc.is-open :is(.kc-inner, .kc-mouth, .kc-lining, .kc-glow) { visibility: visible; } .kc.is-open :is(.kc-lid, .kc-seal) { visibility: hidden; }
+
+.pi-light { display: none; } .pi-scene .pi-light { display: inline; }
