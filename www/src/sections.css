@@ -3113,4 +3113,6 @@ button.fin-pot { cursor: pointer; } button.fin-pot:hover { background: rgba(255,
 .finance-page .kit-donut { min-width: 0; } .finance-page .kit-donut > .kit-legend { flex: 1 1 200px; min-width: 0; max-width: 100%; } .finance-page .kit-legend li { min-width: 0; } .finance-page .kit-legend li b { white-space: nowrap; }
 .news-popup header, .news-popup footer { position: static; padding: 0; box-shadow: none; } .news-popup footer { padding-top: 2px; } .news-popup header .icon-button { width: 40px; border-color: transparent; background: none; }
 .news-popup .news-popup-optout small { display: block; padding: 0 4px 6px 37px; } .news-popup .news-popup-optout label { padding: 2px 4px; }
+/* open, the preference takes the whole row; closed, its text is really absent (it was measured beyond the edge of a phone) */
+.news-popup .news-popup-optout[open] { flex: 1 1 100%; min-width: 0; } .news-popup .news-popup-optout:not([open]) > :not(summary) { display: none; }
 @media (max-width: 900px) { .news-popup { gap: 2px; max-height: 66vh; padding: 4px 10px 4px 12px; } .news-popup .np-read { min-height: 44px; padding: 2px 0 6px; } }
