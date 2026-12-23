@@ -52,8 +52,8 @@ export function promiseOf(chest, { owned = new Set(), edition = null } = {}) {
 export const CHEST_SOURCES = Object.freeze({ settimana: 'Settimana di premi', pass: 'Politicando Pass', classifica: 'Classifica di stagione', qa: 'Account di prova' });
 
 // ---------- the prizes of the season ranking (positions one to ten) ----------
-// The amounts asked by the owner: parameters of TEST, not approved for production (docs/qa/master-upgrade-2026-12.md, ZIP55). Vouchers for ONE career each, chests and objects for the account.
+// The amounts decided by the owner (second and third corrected on 23/12/2026, so that a better place always gives more funds on average): on TEST, not yet approved for production (docs/qa/master-upgrade-2026-12.md, ZIP55). Vouchers for ONE career each, chests and objects for the account.
 export const CHAMPION_ITEMS = Object.freeze(['frame-primato', 'title-primato']);
 const band = (from, to, chest, count, funds, items = []) => Object.freeze({ from, to, chest, count, funds, items: Object.freeze(items) });
-export const SEASON_PRIZES = Object.freeze([band(1, 1, 'tricolore', 3, 10_000, CHAMPION_ITEMS), band(2, 2, 'tricolore', 2, 8500), band(3, 3, 'tricolore', 1, 7500), band(4, 7, 'argento', 2, 5000), band(8, 10, 'argento', 1, 3500)]);
+export const SEASON_PRIZES = Object.freeze([band(1, 1, 'tricolore', 3, 10_000, CHAMPION_ITEMS), band(2, 2, 'tricolore', 2, 9250), band(3, 3, 'tricolore', 1, 8500), band(4, 7, 'argento', 2, 5000), band(8, 10, 'argento', 1, 3500)]);
 export const seasonPrizeOf = position => SEASON_PRIZES.find(row => position >= row.from && position <= row.to) ?? null;

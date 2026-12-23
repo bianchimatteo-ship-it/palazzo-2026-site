@@ -1161,13 +1161,13 @@ Le tabelle mostrate al giocatore e quelle usate dal servizio sono lo stesso file
 
 ### 6. Premi dei primi dieci
 
-Valori della richiesta, **parametri di TEST da approvare** prima di Production. Servono almeno 3 partite competitive concluse. Una sola chiusura di stagione assegna tutto in un passaggio unico: due esecuzioni insieme o ripetute danno gli stessi premi una volta.
+Valori della richiesta, con 2° e 3° posto corretti dal titolare il 23/12/2026 (prima 8.500 € e 7.500 €). Sono attivi solo su TEST: **per Production serve un'approvazione a parte**. Servono almeno 3 partite competitive concluse. Una sola chiusura di stagione assegna tutto in un passaggio unico: due esecuzioni insieme o ripetute danno gli stessi premi una volta.
 
 | Posto | Casse | Buono | Altro |
 |---|---|---|---|
 | 1° | 3 Tricolore | 10.000 € | cornice e titolo «Primo in classifica» |
-| 2° | 2 Tricolore | 8.500 € | |
-| 3° | 1 Tricolore | 7.500 € | |
+| 2° | 2 Tricolore | 9.250 € | |
+| 3° | 1 Tricolore | 8.500 € | |
 | 4°–7° | 2 Argento | 5.000 € | |
 | 8°–10° | 1 Argento | 3.500 € | |
 
@@ -1176,12 +1176,14 @@ Quanto pesano sull'economia, in settimane di entrate della carriera (atteso → 
 | Posto | Comunale (524 €) | Regionale (710 €) | Deputato (1.122 €) |
 |---|---|---|---|
 | 1° | 19,1 → 33,4 | 14,1 → 24,7 | 8,9 → 15,6 |
-| 2° | 16,2 → 25,8 | 12 → 19 | 7,6 → 12 |
-| 3° | 14,3 → 19,1 | 10,6 → 14,1 | 6,7 → 8,9 |
+| 2° | 17,7 → 27,2 | 13 → 20,1 | 8,2 → 12,7 |
+| 3° | 16,2 → 21 | 12 → 15,5 | 7,6 → 9,8 |
 | 4°–7° | 15,3 → 22,9 | 11,3 → 16,9 | 7,1 → 10,7 |
 | 8°–10° | 9,5 → 13,4 | 7 → 9,9 | 4,5 → 6,2 |
 
-**Due rischi da decidere.** Una carriera comunale appena nata può ricevere da 3 a 7 volte i suoi fondi iniziali. Il 4°–7° posto vale in fondi (8.000 € attesi) più del 3° (7.500 €). **Proposta, non applicata:** 3° posto a 8.500 €, 2° a 9.250 €, oppure una sola Cassa Argento dal 4° al 7°.
+**Ordine corretto.** Fondi medi per posto: 10.000 → 9.250 → 8.500 → 8.000 → 5.000 €. L'ordine regge anche per chi possiede già tutti gli oggetti: 17.500 → 14.250 → 11.000 → 8.800 → 5.400 €. `check:season-prizes` lo controlla a ogni modifica. Solo il caso più fortunato di un 4°–7° posto (due compensazioni su due casse, 12.000 €) supera il massimo del 3° (11.000 €).
+
+**Rischio che resta.** Una carriera comunale appena nata può ricevere da 3 a 7 volte i suoi fondi iniziali.
 
 ### 7. Multiplayer: varietà
 

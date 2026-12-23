@@ -358,23 +358,23 @@
     },
     {
      "posti": "2",
-     "buono": 8500,
+     "buono": 9250,
      "casse": "2 tricolore",
-     "fondiAttesi": 8500,
-     "fondiMassimi": 13500,
-     "settimaneDiEntrate": 16.2,
-     "settimaneDiEntrateMassimo": 25.8,
-     "suiFondiIniziali": "567%"
+     "fondiAttesi": 9250,
+     "fondiMassimi": 14250,
+     "settimaneDiEntrate": 17.7,
+     "settimaneDiEntrateMassimo": 27.2,
+     "suiFondiIniziali": "617%"
     },
     {
      "posti": "3",
-     "buono": 7500,
+     "buono": 8500,
      "casse": "1 tricolore",
-     "fondiAttesi": 7500,
-     "fondiMassimi": 10000,
-     "settimaneDiEntrate": 14.3,
-     "settimaneDiEntrateMassimo": 19.1,
-     "suiFondiIniziali": "500%"
+     "fondiAttesi": 8500,
+     "fondiMassimi": 11000,
+     "settimaneDiEntrate": 16.2,
+     "settimaneDiEntrateMassimo": 21,
+     "suiFondiIniziali": "567%"
     },
     {
      "posti": "4-7",
@@ -485,23 +485,23 @@
     },
     {
      "posti": "2",
-     "buono": 8500,
+     "buono": 9250,
      "casse": "2 tricolore",
-     "fondiAttesi": 8500,
-     "fondiMassimi": 13500,
-     "settimaneDiEntrate": 12,
-     "settimaneDiEntrateMassimo": 19,
-     "suiFondiIniziali": "309%"
+     "fondiAttesi": 9250,
+     "fondiMassimi": 14250,
+     "settimaneDiEntrate": 13,
+     "settimaneDiEntrateMassimo": 20.1,
+     "suiFondiIniziali": "336%"
     },
     {
      "posti": "3",
-     "buono": 7500,
+     "buono": 8500,
      "casse": "1 tricolore",
-     "fondiAttesi": 7500,
-     "fondiMassimi": 10000,
-     "settimaneDiEntrate": 10.6,
-     "settimaneDiEntrateMassimo": 14.1,
-     "suiFondiIniziali": "273%"
+     "fondiAttesi": 8500,
+     "fondiMassimi": 11000,
+     "settimaneDiEntrate": 12,
+     "settimaneDiEntrateMassimo": 15.5,
+     "suiFondiIniziali": "309%"
     },
     {
      "posti": "4-7",
@@ -612,23 +612,23 @@
     },
     {
      "posti": "2",
-     "buono": 8500,
+     "buono": 9250,
      "casse": "2 tricolore",
-     "fondiAttesi": 8500,
-     "fondiMassimi": 13500,
-     "settimaneDiEntrate": 7.6,
-     "settimaneDiEntrateMassimo": 12,
-     "suiFondiIniziali": "213%"
+     "fondiAttesi": 9250,
+     "fondiMassimi": 14250,
+     "settimaneDiEntrate": 8.2,
+     "settimaneDiEntrateMassimo": 12.7,
+     "suiFondiIniziali": "231%"
     },
     {
      "posti": "3",
-     "buono": 7500,
+     "buono": 8500,
      "casse": "1 tricolore",
-     "fondiAttesi": 7500,
-     "fondiMassimi": 10000,
-     "settimaneDiEntrate": 6.7,
-     "settimaneDiEntrateMassimo": 8.9,
-     "suiFondiIniziali": "188%"
+     "fondiAttesi": 8500,
+     "fondiMassimi": 11000,
+     "settimaneDiEntrate": 7.6,
+     "settimaneDiEntrateMassimo": 9.8,
+     "suiFondiIniziali": "213%"
     },
     {
      "posti": "4-7",
@@ -657,5 +657,5 @@
    }
   }
  },
- "seconds": 13
+ "seconds": 12
 }

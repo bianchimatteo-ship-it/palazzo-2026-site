@@ -1,11 +1,11 @@
 // One prize of a chest, said and drawn the same way in the deposit, in the Pass and in the opening (ui/chest-scene.js): name, kind, rarity, what it is for, its picture. A prize is { kind: 'buono' | 'oggetto', … } of data/chests.js.
-import { CHAMPION_ITEMS, CHEST_ITEMS, COMPENSATION, RARITY } from '../data/chests.js?v=20261223-2';
-import { avatarItemOf, isFree, slotOf } from '../data/cosmetics.js?v=20261223-2';
-import { FREE, PREMIUM } from '../data/pass-season.js?v=20261223-2';
-import { avatarFullSvg } from './stage-art.js?v=20261223-2';
-import { itemArt } from './profile-items.js?v=20261223-2';
-import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261223-2';
-import { amountOf, esc, glyph, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261223-2';
+import { CHAMPION_ITEMS, CHEST_ITEMS, COMPENSATION, RARITY } from '../data/chests.js?v=20261223-3';
+import { avatarItemOf, isFree, slotOf } from '../data/cosmetics.js?v=20261223-3';
+import { FREE, PREMIUM } from '../data/pass-season.js?v=20261223-3';
+import { avatarFullSvg } from './stage-art.js?v=20261223-3';
+import { itemArt } from './profile-items.js?v=20261223-3';
+import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261223-3';
+import { amountOf, esc, glyph, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261223-3';
 
 export const CROP = { accessory: '-46 -210 92 84', wrist: '-78 -140 72 56', headwear: '-42 -314 84 84' };
 export const coin = option => `<span class="hb-coin is-${option.type}">${glyph(RESOURCE_GLYPH[option.type], 26)}<b>${esc(amountOf(option))}</b></span>`;

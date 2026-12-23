@@ -1,7 +1,7 @@
 // The official result of something decisive (core/celebration.js), told once in a card: a different scene for each result, drawn with the figures of the engine — bars of the vote, the assembly with its threshold, the seal of a Government, the act with
 // its stamp, the empty seat of who was not elected. The scene plays once, when the card is new, and follows «Animazioni delle scene»; without motion the last picture is there at once. A defeat has the same care as a victory.
-import { VERDICTS } from '../core/celebration.js?v=20261223-2';
-import { esc } from './charts.js?v=20261223-2';
+import { VERDICTS } from '../core/celebration.js?v=20261223-3';
+import { esc } from './charts.js?v=20261223-3';
 
 const num = value => String(Math.round(Number(value) * 10) / 10).replace('.', ',');
 const svg = (body, label, h = 150) => `<svg class="oc-svg" viewBox="0 0 360 ${h}" role="img" aria-label="${esc(label)}">${body}</svg>`;
