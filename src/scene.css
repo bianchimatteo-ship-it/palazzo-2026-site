@@ -391,3 +391,21 @@ html[data-scene-motion="reduced"] .st-actor .st-arm, html[data-scene-motion="red
 @media (max-width: 480px) { .scene-shell .scene-controls { gap: 6px; } .scene-shell .scene-controls .ghost-button, .scene-motion > summary { padding: 0 9px; font-size: 12.5px; } .scene-shell .night-menu-row { margin-bottom: 0; } .sb-face { width: 46px; height: 46px; } .sb-beat { gap: 10px; } .scene-shell .scene-dialogue { padding: 12px; } }
 @media (prefers-reduced-motion: no-preference) { html[data-scene-motion="full"] .sb-beat.is-now { animation: sb-in .28s ease-out both; } html[data-scene-motion="full"] .scene:not(.is-reading) .scene-choice { animation: sb-in .28s ease-out both; } }
 @keyframes sb-in { from { opacity: 0; transform: translateY(6px); } }
+
+.sb-beat p.sb-around { margin-top: 6px; color: var(--sb-soft); font-size: 14.5px; }
+/* the people of the scene as faces and names: on a phone, in place of the straps drawn in the picture */
+.scene-cast { display: none; margin: 0; padding: 0; list-style: none; }
+@media (max-width: 700px) {
+  .scene-shell .st-straps, .scene-shell .st-strap { display: none; }
+  .scene-cast { order: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+  .scene-cast li { display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 7px; align-items: start; min-width: 0; padding: 6px; border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 10px; background: rgba(255,255,255,.03); }
+  .scene-cast li.is-speaking { border-color: #c4a66a; background: rgba(196,166,106,.13); }
+  .scene-cast span { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: #2a2620; } .scene-cast svg { display: block; width: 100%; height: 100%; }
+  .scene-cast b { font: 700 12.5px/1.2 var(--font-ui); align-self: center; } .scene-cast small { grid-column: 1 / -1; margin-top: 4px; overflow-wrap: break-word; hyphens: auto; color: var(--ink-soft, #b9b2a4); font-size: 11.5px; line-height: 1.25; }
+}
+/* the scenes of the country open over the page with the same parts as the talk show */
+.cs-overlay.scene-shell { align-items: start; overflow: auto; padding: 14px; background: rgba(12, 11, 9, .9); }
+.cs-overlay .cs-panel.scene { width: min(1180px, 100%); max-height: none; margin: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.cs-overlay .scene-stage .cs-stage { border-radius: 0; } .cs-overlay .cs-panel .cs-q { font-weight: 500; } .cs-overlay .scene-dialogue .sb-beat + .sb-beat { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(196, 166, 106, .18); }
+.cs-overlay .cs-outcome { display: grid; gap: 6px; margin: 0; padding-left: 18px; } .cs-overlay .cs-fx { margin-top: 10px; }
+@media (max-width: 700px) { .cs-overlay.scene-shell { padding: 8px; } .cs-overlay .cs-tag { display: none; } }

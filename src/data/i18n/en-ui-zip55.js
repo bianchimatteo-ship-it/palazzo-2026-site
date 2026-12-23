@@ -865,4 +865,12 @@ export const PHRASES = [
   ['Vai al regime', 'Go to the regime'],
   ['si aprono tra {}', 'open in {}'],
   ['chiudono tra {}', 'close in {}'],
+  ['Vedi i traguardi da raggiungere', 'See the milestones to reach'],
+  ['Compaiono solo gli avvisi importanti, per esempio un’azione non riuscita. Il resto è in Informazione, alla voce Avvisi.', 'Only important notices appear, for example an action that failed. The rest is in News, under Notices.'],
+  ['Moderatrice', 'Moderator'],
+  ['Conduttrice', 'Host'],
+  ['Chi c’è nella scena', 'Who is in the scene'],
+  ['Dopo la tua scelta', 'After your choice'],
+  ['Com’è andata', 'How it went'],
+  ['Se te ne vai a metà resta quello che hai scelto finora.', 'If you leave halfway, what you have chosen so far stays.'],
 ];

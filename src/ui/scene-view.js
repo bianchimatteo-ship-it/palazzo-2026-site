@@ -8,6 +8,8 @@ import { ROOMS } from './room-art.js?v=20261223-3';
 export const SCENE_ROOMS = ROOMS; // the rooms of the optional scenes register themselves when room-art.js is imported
 import { ACTIVITY_SCENES } from '../core/activity-scenes.js?v=20261223-3';
 import { esc } from './charts.js?v=20261223-3';
+import { avatarSvg } from './avatar-svg.js?v=20261223-3';
+import { defaultAvatarFor } from '../core/avatar.js?v=20261223-3';
 import { renderBeats } from './scene-beats.js?v=20261223-3';
 export { moveBeat, syncBeats } from './scene-beats.js?v=20261223-3';
 import { DEBATE_CHOICES } from '../data/debate-choices.js?v=20261223-3';   // (loading it registers the choices of the debate in the scene engine)
@@ -30,6 +32,9 @@ function studioHead(scene) {
 }
 const MOTIONS = [['full', 'Complete'], ['reduced', 'Ridotte'], ['off', 'Disattivate']];
 
+// Who is on the stage, as a row of faces with name and role: on a phone it takes the place of the name straps of the picture, which would be too small to read there.
+const IN_CAST = ['giocatore', 'rivale', 'conduttore', 'ospite'];
+const castRow = (scene, speaker, poses = {}) => { const list = scene.cast.filter(item => IN_CAST.includes(item.role)).sort((a, b) => (poses[a.id]?.x ?? 0) - (poses[b.id]?.x ?? 0)); return list.length < 2 ? '' : `<ul class="scene-cast" aria-label="Chi c’è nella scena">${list.map(item => `<li class="${item.id === speaker?.id ? 'is-speaking' : ''}" data-cast="${esc(item.id)}"><span data-no-translate aria-hidden="true">${avatarSvg(item.avatar ?? defaultAvatarFor(item.id), { size: 40, label: '' })}</span><b data-no-translate>${esc(item.name)}</b><small>${esc(item.role === 'giocatore' ? 'Tu' : item.roleLabel ?? item.tag ?? '')}</small></li>`).join('')}</ul>`; };
 function stageData(scene, node) {
   const stage = stageOf(scene, node);
   const earlier = stageBefore(scene, sceneNode);
@@ -61,7 +66,7 @@ export function renderScene(state, { identity = null, motion = 'off' } = {}) {
   const dialogue = renderBeats(scene, node, { after: `${facts}${why}${result}`, stance: node.stance ? `<span class="scene-stance" data-stance="${esc(node.stance.id)}">Posizione: ${esc(node.stance.label)}</span>` : '', reaction: node.kind ? `<span class="scene-reaction" data-reaction="${esc(node.reaction ?? '')}">${esc(node.kind)}</span>` : '' });
   return `<section class="scene" data-scene-kind="${esc(scene.kind)}" data-scene-node="${esc(scene.nodeId)}" data-stage-seen="${scene.stageSeen === scene.nodeId ? 1 : 0}" aria-label="${esc(aria)}">
     <header class="scene-head"><div><span class="section-kicker">${esc(kicker)}</span><h2>${esc(titleOf(scene))}</h2></div><div class="scene-steps" role="img" aria-label="${esc(`Momento ${progress.index + 1} di ${progress.total}`)}"><span style="width:${Math.round((progress.index + 1) / progress.total * 100)}%"></span></div></header>
-    <div class="scene-left"><div class="scene-stage">${renderStageSvg(scene, stage, node, { identity, before, label, playerPhoto: null })}</div>
+    <div class="scene-left"><div class="scene-stage">${renderStageSvg(scene, stage, node, { identity, before, label, playerPhoto: null })}</div>${castRow(scene, speaker, stage.poses)}
     ${scene.kind === 'voto' ? '' : `<div class="scene-meter" role="img" aria-label="${esc(`Umore del pubblico ${Math.round(scene.audience.mood)} su 100`)}"><span>${scene.kind === 'attivita' ? 'Clima dell’incontro' : 'Pubblico'}</span><b><i style="width:${scene.audience.mood}%"></i></b><small class="scene-meter-values" data-scene-meter>${Math.round(scene.audience.mood)}/100 · ${Math.round(scene.audience.mood) === 50 ? 'neutro' : `${scene.audience.mood > 50 ? '+' : '−'}${Math.abs(Math.round(scene.audience.mood - 50))} dal neutro`}${(scene.audience.history ?? []).length > 1 ? ` · ultima mossa ${(() => { const h = scene.audience.history, d = Math.round(h.at(-1) - (h.at(-2) ?? 50)); return d > 0 ? `+${d}` : d < 0 ? `−${Math.abs(d)}` : '0'; })()}` : ''}</small></div>`}
     ${controls}${motionNote}</div>
     <div class="scene-right">${dialogue}

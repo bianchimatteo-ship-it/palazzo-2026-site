@@ -1224,7 +1224,7 @@ function buildTalkScene(s, source, showId = null) {
   const hostName = HOSTS[hashSeed(id) % HOSTS.length];
   const guestTag = `Ospite${rivalParty ? ` · ${rivalParty.label ?? rivalParty.name}` : ''}`;
   const { events, ticker } = studioTicker(s, { topic: topicLabel });
-  const tags = studioTags(s, { rivalTag: guestTag, hostTag: show.host === 'giornalista' ? 'Giornalista' : 'Conduttore' });
+  const tags = studioTags(s, { rivalTag: guestTag, hostTag: show.host === 'giornalista' ? 'Giornalista' : genderOf({ name: hostName }) === FEMALE_FACE ? 'Conduttrice' : 'Conduttore' });
   return createTalkShowScene({
     id, seed: `${s.career.id ?? 'carriera'}|${id}`, show: show.id, player: { name: player?.displayName ?? 'Tu', tag: tags.player }, playerAvatar: avatarOf(player), rival: { id: `ospite-${guestName.split(' ')[0].toLowerCase()}`, name: guestName, partyId: rivalParty?.id ?? null, tag: tags.rival },
     host: { id: `conduttore-${hostName}`, name: hostName, tag: tags.host }, topic: { id: talkTopicId, label: topicLabel }, promises: ctx.promises.filter(item => item.status !== 'non-mantenuta' || true).map(item => ({ ...item, topic: item.area })),
@@ -5279,7 +5279,7 @@ export const store = {
     const rivalAreas = rivalProgram(state.world, rival.partyId).map(areaId => AREA_BY_ID[areaId]?.label ?? areaId);
     const show = showFor(hashSeed(`${id}|show`) % 2 ? 'tribuna' : 'faccia-a-faccia');
     const { events, ticker } = studioTicker(state, { topic: main.label, rivalName: label, rivalProgramLabels: rivalAreas });
-    const tags = studioTags(state, { rivalTag: `${genderOf({ name: label }) === FEMALE_FACE ? 'Candidata' : 'Candidato'} · ${rival.partyLabel ?? state.world?.parties?.find(item => item.id === rival.partyId)?.label ?? 'Indipendente'}`, hostTag: 'Moderatore' });
+    const tags = studioTags(state, { rivalTag: `${genderOf({ name: label }) === FEMALE_FACE ? 'Candidata' : 'Candidato'} · ${rival.partyLabel ?? state.world?.parties?.find(item => item.id === rival.partyId)?.label ?? 'Indipendente'}`, hostTag: genderOf({ name: hosts[hashSeed(id) % hosts.length] }) === FEMALE_FACE ? 'Moderatrice' : 'Moderatore' });
     const scene = sceneWithStats(createDebateScene({
       id, seed: `${campaign.seed}|${id}`, show: show.id, ticker, events, rivalProgramLabels: rivalAreas, weakProposal: proposalContext(state.game, { society: state.society }).weak?.title ?? null, player: { name: player?.displayName ?? 'Tu', tag: tags.player }, playerAvatar: avatarOf(player), rival: { id: rival.id, name: label, gender: rival.gender ?? null, partyId: rival.partyId ?? null, tag: tags.rival }, host: { id: `conduttore-${hosts[hashSeed(id) % hosts.length]}`, name: hosts[hashSeed(id) % hosts.length], tag: tags.host },
       topic: main, secondTopic: second, salientTopic: campaign.nationalContext?.salientTopic ?? null, promises: promisesOf(state.game).filter(item => !['mantenuta', 'parzialmente-mantenuta', 'non-mantenuta', 'modificata'].includes(item.status) || item.status === 'non-mantenuta').map(item => ({ id: item.id, label: item.label, topic: topicOfArea(item.area), status: item.status, intervention: item.intervention, cost: item.cost })),

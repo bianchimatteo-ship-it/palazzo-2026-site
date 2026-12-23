@@ -176,7 +176,7 @@ export function countrySceneNode(scene) {
   const spec = COUNTRY_SCENES[scene?.kind];
   if (!spec) return null;
   const beat = spec.beats[scene.beat];
-  return { title: spec.title, intro: spec.intro, setting: spec.setting, crowd: spec.crowd, beat: scene.beat, beats: spec.beats.length, done: scene.done, question: beat ? beat.q.replace('{demand}', scene.demand || 'più attenzione.') : null, choices: beat ? beat.choices.map(item => ({ id: item.id, label: item.label })) : [], lines: scene.lines, groupLabel: scene.groupLabel, fx: scene.fx };
+  return { kind: scene.kind, title: spec.title, intro: spec.intro, setting: spec.setting, crowd: spec.crowd, beat: scene.beat, beats: spec.beats.length, done: scene.done, question: beat ? beat.q.replace('{demand}', scene.demand || 'più attenzione.') : null, choices: beat ? beat.choices.map(item => ({ id: item.id, label: item.label })) : [], lines: scene.lines, groupLabel: scene.groupLabel, fx: scene.fx };
 }
 // the effects of a scene on the engines (applied by the store once, at the end or when the player leaves)
 export function applyCountryScene(state, scene) {

@@ -9,6 +9,17 @@ const memory = new Map(), storage = { getItem: key => memory.get(key) ?? null, s
 let clock = 0; const at = { week: 3, career: 'c1' }, notices = createNotices({ now: () => clock, storage });
 assert.equal(notices.take('Salvato', at).text, 'Salvato'); clock = 2900; assert.equal(notices.take('Salvato', at).text, 'Salvato');
 clock = 3100; assert.equal(notices.take('Salvato', at), null, 'Un ridisegno non riavvia l’avviso già finito.');
+{ // the line of what waits: the important ones first, each once, nothing lost
+  let t = 0; const q = createNotices({ now: () => t, storage: { getItem: () => null, setItem: () => {} } }), say = x => q.take(x, at)?.text;
+  assert.equal(say(q.important('Errore A')), 'Errore A'); assert.equal(say('Nota 1'), 'Errore A'); assert.equal(say(q.important('Errore B')), 'Errore A', 'Un avviso importante non copre l’altro.'); assert.equal(say('Nota 2'), 'Errore A'); assert.equal(say('Nota 1'), 'Errore A');
+  const seen = ['Errore A']; for (let guard = 0; guard < 10 && !q.idle; guard++) { t += q.left() + 1; const next = q.current(); if (next) seen.push(next.text); } assert.deepEqual(seen, ['Errore A', 'Errore B', 'Nota 1', 'Nota 2'], 'La coda è in ordine e senza doppioni.');
+}
+{ // the line of the Multiplayer: put aside, it does not come back at the next visit; when it is about something else it is told again
+  const { createMpNews } = await load('ui/mp-notice.js'), kept = new Map(), box = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: k => kept.delete(k) }; let t = 1e6, counters = { challenges: 1 };
+  const visit = async () => { const n = createMpNews({ call: async () => ({ counters }), signedIn: () => 'x', changed: () => {}, now: () => t, storage: box }); await n.refresh({ force: true }); return n; };
+  const first = await visit(); assert.equal(first.current.id, 'challenges-1'); first.dismiss(); assert.equal(first.current, null); assert.equal((await visit()).current, null, 'Messo da parte, non torna al nuovo accesso.');
+  counters = { challenges: 2 }; assert.equal((await visit()).current.id, 'challenges-2'); counters = { challenges: 1 }; assert.equal((await visit()).current.id, 'challenges-1', 'Un fatto nuovo si dice.'); assert.ok(![...kept.values()].join('').includes('"x"'), 'Nessun nome resta sul dispositivo.');
+}
 notices.take(null, at); assert.equal(notices.take('Salvato', at).text, 'Salvato', 'Detto di nuovo dal gioco, torna.'); assert.equal(notices.history('c1')[0].times, 2, 'Nell’elenco è una riga sola, due volte.');
 notices.important('Fondi insufficienti'); assert.equal(notices.take('Fondi insufficienti', at).critical, true, 'L’avviso importante prende il posto di quello ordinario.');
 assert.equal(notices.take('Piano eseguito', at).text, 'Fondi insufficienti', 'Uno ordinario non lo copre.'); clock += 6100; assert.equal(notices.current().text, 'Piano eseguito', 'E compare dopo.');

@@ -8,7 +8,7 @@
 // Loaded on demand (it is not in the first screen): it registers itself in scene-engine.js and stage-script.js when imported.
 import { AVATAR_OPTIONS, EXTRA_NAMES, F, M, avatarForGender, defaultAvatarFor, genderOf, normalizeAvatar, roleGender } from './avatar.js?v=20261223-3';
 import { personName, registerSceneKind } from './scene-engine.js?v=20261223-3';
-import { SPEAK_GESTURES, LISTEN_GESTURES, pickGesture, registerStageScript, stagePose } from './stage-script.js?v=20261223-3';
+import { STAGE_H, STAGE_W, SPEAK_GESTURES, LISTEN_GESTURES, pickGesture, registerStageScript, stagePose } from './stage-script.js?v=20261223-3';
 import { ACTIVITY_SCENES, ACTIVITY_SCENE_UI } from '../data/activity-scene-lines.js?v=20261223-3';
 import { ACTIVITY_CONTEXT } from '../data/activity-scene-context.js?v=20261223-3';
 import { STAKES } from '../data/activity-scene-stakes.js?v=20261223-3';
@@ -89,6 +89,7 @@ export function pickFamily(spec, seed, recent = [], prefer = null, lean = null) 
   }
   return pickBy(pool, `${seed}|famiglia`);
 }
+const ONLY_SHORT = ['corto', 'stempiato', 'rasato', 'sfumato', 'undercut', 'cresta', 'indietro'], ONLY_LONG = ['caschetto', 'lungo', 'raccolto', 'frangia', 'treccine', 'ondulato', 'codino'];
 const character = (id, role, spec, seed, used, { roleLabel = null, partyLabel = '' } = {}) => {
   // The gender is explicit in the data: the role fixes it when its grammar does («Ministra», «Delegato», «Una maestra»), otherwise the seed chooses, and the name is taken from the pool of that gender (a name of the
   // other gender is never used for it); the avatar follows it, so «Ministra Livia Donati» is never drawn as a man.
@@ -106,11 +107,13 @@ const character = (id, role, spec, seed, used, { roleLabel = null, partyLabel = 
   const base = defaultAvatarFor(`${seed}|${id}`);
   const opt = (field, salt) => AVATAR_OPTIONS[field][hashOf(`${seed}|${id}|${salt}`) % AVATAR_OPTIONS[field].length].id;
   const face = gender;
+  // the cut goes with the person nine times out of ten, so that name, title and face are read together at a glance; the tenth is anybody's
+  const cuts = AVATAR_OPTIONS.hairstyle.map(item => item.id).filter(item => hashOf(`${seed}|${id}|taglio libero`) % 10 === 0 || !(gender === F ? ONLY_SHORT : ONLY_LONG).includes(item));
   const taken = used.avatars ?? (used.avatars = []);
   let avatar = null;
   for (let attempt = 0; attempt < 6 && !avatar; attempt++) {
     const h = hashOf(`${seed}|${id}|aspetto|${attempt}`);
-    const candidate = normalizeAvatar({ ...base, face, skin: opt('skin', `pelle${attempt}`), hair: opt('hair', `capelli${attempt}`), hairstyle: opt('hairstyle', `taglio${attempt}`), jacket: opt('jacket', `giacca${attempt}`), glasses: h % 4 === 0 ? 'tondi' : h % 7 === 0 ? 'rettangolari' : 'nessuno', beard: face === 'maschile' && h % 5 === 0 ? 'corta' : 'nessuna' });
+    const candidate = normalizeAvatar({ ...base, face, skin: opt('skin', `pelle${attempt}`), hair: opt('hair', `capelli${attempt}`), hairstyle: cuts[hashOf(`${seed}|${id}|taglio${attempt}`) % cuts.length], jacket: opt('jacket', `giacca${attempt}`), glasses: h % 4 === 0 ? 'tondi' : h % 7 === 0 ? 'rettangolari' : 'nessuno', beard: face === 'maschile' && h % 5 === 0 ? 'corta' : 'nessuna' });
     if (!taken.some(other => other.skin === candidate.skin && other.hair === candidate.hair && other.jacket === candidate.jacket)) avatar = candidate;
     else if (attempt === 5) avatar = candidate;
   }
@@ -348,8 +351,8 @@ export function activityNode(scene) {
   const citizens = isCitizens(scene);
   switch (scene.nodeId) {
     case 'apertura': return { ...base, speaker: me(scene).id, expression: pickGesture(scene, 'apertura', 'espressione', ['serena', 'sorridente', 'serena']), gesture: pickGesture(scene, 'apertura', 'giocatore', ['saluta', 'apre', 'saluta', 'palmi']), camera: 'wide', title: ACTIVITY_CONTEXT[scene.activityId]?.title[0] ?? scene.heading?.title ?? spec.title[0], text: (ACTIVITY_CONTEXT[scene.activityId]?.intro ?? (citizens ? CITIZENS.intro : (spec.intro[scene.variant] ?? spec.intro.default)))[0], lines: [atmosphereOf(scene), ...(scene.ref?.text ? [scene.ref.text] : [])].filter(Boolean), choices: [['continua', 'Continua']] };
-    case 'q1': return { ...base, speaker: guest(scene, 1).id, expression: 'determinata', gesture: pickGesture(scene, 'q1', 'ospite1', SPEAK_GESTURES), camera: 'wide', title: family.label[0], stance: stanceOf(scene, 1), preface: [stanceLineOf(scene, 1), threaded(scene) && roleKeyOf(scene) ? threadText(scene, 'ro', ROLE[roleKeyOf(scene)]) : '', leadinOf(scene, 'q1')].filter(Boolean), text: questionOf(scene, 'q1', family, citizens), choices: choicesOf(scene, 'q1') };
-    case 'q2': return { ...base, speaker: guest(scene, 2).id, expression: 'determinata', gesture: pickGesture(scene, 'q2', 'ospite2', SPEAK_GESTURES), camera: 'wide', title: family.label[0], stance: stanceOf(scene, 2), preface: [threaded(scene) ? threadText(scene, 'b2', BRIDGE[scene.history[0]?.band ?? 'mid']) : '', stanceLineOf(scene, 2), leadinOf(scene, 'q2')].filter(Boolean), text: questionOf(scene, 'q2', family, citizens), choices: choicesOf(scene, 'q2') };
+    case 'q1': return { ...base, speaker: guest(scene, 1).id, expression: 'determinata', gesture: pickGesture(scene, 'q1', 'ospite1', SPEAK_GESTURES), camera: 'wide', title: family.label[0], stance: stanceOf(scene, 1), voice: [stanceLineOf(scene, 1)], preface: [stanceLineOf(scene, 1), threaded(scene) && roleKeyOf(scene) ? threadText(scene, 'ro', ROLE[roleKeyOf(scene)]) : '', leadinOf(scene, 'q1')].filter(Boolean), text: questionOf(scene, 'q1', family, citizens), choices: choicesOf(scene, 'q1') };
+    case 'q2': return { ...base, speaker: guest(scene, 2).id, expression: 'determinata', gesture: pickGesture(scene, 'q2', 'ospite2', SPEAK_GESTURES), camera: 'wide', title: family.label[0], stance: stanceOf(scene, 2), voice: [threaded(scene) ? threadText(scene, 'b2', BRIDGE[scene.history[0]?.band ?? 'mid']) : '', stanceLineOf(scene, 2)].filter(Boolean), preface: [threaded(scene) ? threadText(scene, 'b2', BRIDGE[scene.history[0]?.band ?? 'mid']) : '', stanceLineOf(scene, 2), leadinOf(scene, 'q2')].filter(Boolean), text: questionOf(scene, 'q2', family, citizens), choices: choicesOf(scene, 'q2') };
     case 'q3': {
       const mood = scene.tally.tension >= 2 ? 'tense' : last?.band ?? 'mid';
       const text = threaded(scene) ? threadText(scene, 'd3', DECIDE[mood]) : (mood === 'tense' ? STAGE_TEXT.q3.tense : STAGE_TEXT.q3[mood])[0];
@@ -577,6 +580,13 @@ export const ROOM_SETTINGS = Object.freeze(Object.keys(LAYOUT));
 const STEP = Object.freeze({ contest: 110, mediate: 70, compromise: 90, announce: 60, propose: 45, assign: 50, vote: 0, involve: 40, fund: 70, story: 40 });
 // What the guest who does not speak does while the other reacts, by the kind of reaction.
 const SIDE_GESTURE = Object.freeze({ approvazione: 'ascolta', dissenso: 'dissenso', perplessita: 'esita', protesta: 'dissenso', soddisfazione: 'applaude', compromesso: 'ascolta', garanzie: 'appunti' });
+// A frame never cuts the head of anybody who is in it: it rises until the tallest one has some air above (the figure is 300 units high, a seated one 30 less), and goes on showing the one who speaks above the name straps.
+const cameraOnHeads = poses => camera => {
+  const at = /^at:(-?\d+):(-?\d+):([\d.]+)$/.exec(camera ?? ''); if (!at) return camera;
+  const s = Number(at[3]), half = STAGE_W / (2 * s), x = Math.min(STAGE_W - half, Math.max(half, Number(at[1])));
+  const tops = Object.values(poses).filter(p => p && Number.isFinite(p.x) && p.visible !== false && Math.abs(p.x - x) < half + 24).map(p => p.y - (p.posture === 'sit' ? 270 : 300) * p.s);
+  return tops.length ? `at:${at[1]}:${Math.round(Math.min(Number(at[2]), Math.min(...tops) + (STAGE_H / 2 - 20) / s))}:${at[3]}` : camera;
+};
 export function activityStage(scene, node) {
   const layout = LAYOUT[scene.setting] ?? LAYOUT.sala;
   const nodeId = scene.nodeId;
@@ -615,9 +625,10 @@ export function activityStage(scene, node) {
   // The camera follows the person: the one who speaks is framed where he really stands (the guests are not at the same place in every room), a reaction frames the two who face each other, a protest keeps the wide shot of the room.
   const spot = id => { const pose = out[id]; return pose && Number.isFinite(pose.x) ? pose : null; };
   const frame = (ids, closeness) => { const pts = ids.map(spot).filter(Boolean); if (!pts.length) return null; const xs = pts.map(p => p.x); const span = Math.max(...xs) - Math.min(...xs); const s = Math.min(1.8, Math.max(1.15, closeness / (span + 200))); return `at:${Math.round((Math.max(...xs) + Math.min(...xs)) / 2)}:${Math.round(pts.reduce((sum, p) => sum + p.y, 0) / pts.length - 62)}:${s.toFixed(2)}`; };
+  const inside = cameraOnHeads(out);
   const camera = nodeId === 'apertura' || nodeId === 'esito' ? 'wide'
-    : reacting ? (node?.reaction === 'protesta' ? 'protest' : frame(['giocatore', node?.speaker].filter(Boolean), 620) ?? 'stage')
-      : frame([node?.speaker].filter(Boolean), 330) ?? (node?.speaker === 'giocatore' ? 'left' : 'right');
+    : reacting ? (node?.reaction === 'protesta' ? 'protest' : inside(frame(['giocatore', node?.speaker].filter(Boolean), 620)) ?? 'stage')
+      : inside(frame([node?.speaker].filter(Boolean), 330)) ?? (node?.speaker === 'giocatore' ? 'left' : 'right');
   return { setting: scene.setting, poses: out, camera: ['q1', 'q2', 'q3', 'q4', 'r1', 'r2', 'r3', 'r4'].includes(nodeId) ? camera : 'wide', crowd: 'quiet', props: { room: scene.setting, mood: scene.audience.mood >= 58 ? 'warm' : scene.audience.mood < 45 ? 'cold' : 'mixed', light: ['day', 'evening', 'bright'][(variation >>> 16) % 3] } };
 }
 for (const setting of ROOM_SETTINGS) registerStageScript(setting, activityStage);

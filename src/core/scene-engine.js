@@ -71,7 +71,7 @@ export function createDebateScene({ id, seed, player, playerAvatar, rival, host,
   const cast = [
     { id: 'giocatore', role: 'giocatore', name: personName(player.name, 'Il candidato'), avatar: normalizeAvatar(playerAvatar), position: 'sinistra', tag: player.tag ?? '' },
     { id: rival.id, role: 'rivale', name: personName(rival.name, rival.tag?.startsWith('Ospite') ? 'L’ospite' : 'Lo sfidante'), gender: genderOf({ gender: rival.gender, name: rival.name }), avatar: characterAvatar({ id: rival.id, role: 'rivale', gender: rival.gender, name: rival.name }), position: 'destra', partyId: rival.partyId ?? null, tag: rival.tag ?? '' },
-    { id: host.id, role: 'conduttore', name: personName(host.name, host.tag === 'Giornalista' ? 'Il giornalista' : host.tag === 'Moderatore' ? 'Il moderatore' : 'Il conduttore'), gender: genderOf({ gender: host.gender, name: host.name }), avatar: characterAvatar({ id: host.id, role: 'conduttore', gender: host.gender, name: host.name }), position: 'centro', tag: host.tag ?? '' }
+    { id: host.id, role: 'conduttore', name: personName(host.name, host.tag === 'Giornalista' ? 'Il giornalista' : /^Moderat/.test(host.tag ?? '') ? 'Il moderatore' : 'Il conduttore'), gender: genderOf({ gender: host.gender, name: host.name }), avatar: characterAvatar({ id: host.id, role: 'conduttore', gender: host.gender, name: host.name }), position: 'centro', tag: host.tag ?? '' }
   ];
   const showSpec = showFor(show, 'faccia-a-faccia');
   const topicPromises = promises.filter(item => item.topic === topic.id);

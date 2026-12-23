@@ -303,7 +303,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const noticeScope = () => store.getState().career?.id ?? 'nessuna';
   const toastHtml = state => {
     const notice = notices.take(state.ui.toast, { week: state.game?.week?.index ?? 0, date: state.clock?.currentDate ?? null, page: state.ui.activePage, career: noticeScope(), length: settings.toastLength });
-    return notice && settings.toasts === 'on' ? `<div class="toast ${notice.critical ? 'is-critical' : ''}" role="${notice.critical ? 'alert' : 'status'}">${notice.critical ? glyph('alert', 17) : icon('spark', 17)}<span>${esc(notice.text)}</span><button type="button" data-toast-close aria-label="Chiudi l’avviso"><span aria-hidden="true">×</span></button></div>` : '';
+    return notice && (settings.toasts === 'on' || notice.critical) ? `<div class="toast ${notice.critical ? 'is-critical' : ''}" role="${notice.critical ? 'alert' : 'status'}">${notice.critical ? glyph('alert', 17) : icon('spark', 17)}<span>${esc(notice.text)}</span><button type="button" data-toast-close aria-label="Chiudi l’avviso"><span aria-hidden="true">×</span></button></div>` : '';
   };
   const settleToast = () => {
     const state = store.getState(), next = notices.current();
@@ -924,10 +924,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   };
   // The popup of the rewards: one notice at a time, the next after the player dismisses it; it waits while a wizard, the main menu, a confirmation or an outcome card is on screen.
   let shownNotices = '';
+  // An animation of the country, a short film or the night of the count: no window opens over them.
+  const onStage = state => Boolean(state.scene || state.night || store.countrySceneView?.() || store.cinematicView?.());
   const rewardNoticeOverlay = state => {
     const list = rewardsApi?.notices?.() ?? [];
     shownNotices = list.map(item => item.id).join('|');
-    if (!list.length || !state.game || wizard || menu.open || pendingConfirm || pendingCelebration(state.game) || newsPopup || reportOpen) return '';
+    if (!list.length || !state.game || wizard || menu.open || pendingConfirm || pendingCelebration(state.game) || newsPopup || reportOpen || onStage(state) || hasUnseenProtest(state)) return '';
     return renderRewardNotice(list[0], list.length);
   };
   let celebrationDrawn = null;
@@ -1072,7 +1074,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // The weekly pop-up of the newsroom: the week is looked at once (the save remembers it), never while something else asks for the player's attention and never if the player turned it off.
     // (one window at a time: the outcome of a vote and a protest that asks for an answer come first)
     const outcomeOpen = Boolean(pendingOutcome(state.game));
-    if (!newsPopup && !wizard && !reportOpen && !pendingConfirm && !outcomeOpen && !menu.open && state.game && state.ui.activePage !== 'notizie' && !state.scene && state.campaign?.status !== 'finished' && popupsReady() && !hasUnseenProtest(state)) {
+    if (!newsPopup && !wizard && !reportOpen && !pendingConfirm && !outcomeOpen && !menu.open && state.game && state.ui.activePage !== 'notizie' && !onStage(state) && state.campaign?.status !== 'finished' && popupsReady() && !hasUnseenProtest(state)) {
       const items = store.weeklyNewsPopup({ enabled: settings.newsPopup === 'on' && newsPopupHoldWeek !== state.game.week.index });
       if (items.length) newsPopup = { items: items.map(popupItem) };
     }

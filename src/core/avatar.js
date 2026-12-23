@@ -269,6 +269,8 @@ export function characterAvatar(character) {
   const base = { ...defaultAvatarFor(character.id), ...(gender ? { face: gender } : {}) };
   const h = textHash(`${character.id}|aspetto`);
   const out = { ...base, beard: base.face === 'maschile' && h % 5 === 0 ? 'corta' : base.beard, glasses: h % 4 === 0 ? 'tondi' : h % 7 === 0 ? 'rettangolari' : base.glasses, expression: character.role === 'rivale' && h % 3 === 0 ? 'determinata' : base.expression };
+  // name, title and face are read together at a glance: the cuts that say the opposite of the name are changed for near ones (only for people made up by the game, never for an avatar that was chosen)
+  if (gender) { const near = gender === F ? { rasato: 'caschetto', corto: 'ondulato', stempiato: 'lungo', undercut: 'frangia' } : { raccolto: 'indietro', caschetto: 'riga', lungo: 'ciuffo', frangia: 'corto', treccine: 'sfumato' }; out.hairstyle = near[out.hairstyle] ?? out.hairstyle; }
   if (character.role === 'conduttore') out.jacket = 'antracite';
   return normalizeAvatar(out);
 }
