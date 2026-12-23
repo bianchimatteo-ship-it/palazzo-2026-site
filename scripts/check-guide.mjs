@@ -109,6 +109,7 @@ await withBrowser(async browser => {
   await openCareer(browser);
   await click('[data-action=menu]'); await click('[data-menu=guida]');
   await wait(() => has('[data-guide-search]'), 8000);
+  await wait(() => evaluate(`document.querySelectorAll('[data-guide-card]').length >= ${21 + GUIDE_FUNCTIONS.length + GUIDE_SCENARIOS.length}`), 12000).catch(() => null);   // the functions and the scenarios arrive with their own module
   const total = await evaluate(`document.querySelectorAll('[data-guide-card]').length`);
   assert.ok(total >= 21 + GUIDE_FUNCTIONS.length + GUIDE_SCENARIOS.length, `Tutte le sezioni sono nella guida (${total}).`);
   assert.equal(await evaluate(`document.querySelectorAll('[data-guide-kind="funzione"]').length`), GUIDE_FUNCTIONS.length, 'Una scheda per ogni funzione.');

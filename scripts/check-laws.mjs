@@ -263,7 +263,8 @@ for (const item of outcomes) console.log(`  ${item.name}: ${item.bills} proposte
   assert.ok((s.parliament.pastGovernments ?? []).every(item => (item.confidenceVotes ?? []).every(entry => entry.votes.every(vote => !vote.byGroup))), 'I governi passati conservano l’esito delle fiducie, non il dettaglio seggio per seggio.');
   assert.ok(s.dataset.events.length <= 240, 'Gli eventi passati non crescono senza limiti.');
   const size = JSON.stringify(s).length;
-  assert.ok(size < 1500 * 1024, `Dopo due anni il salvataggio resta leggero (${Math.round(size / 1024)} KB).`);
+  // ZIP56 measured 1614 KB, ZIP57 1591 KB: the register of mandates, the local bodies and the news of the regions are kept too. The growth over thirty years is watched by check-long-run (3,5–3,9 MB).
+  assert.ok(size < 1750 * 1024, `Dopo due anni il salvataggio resta leggero (${Math.round(size / 1024)} KB).`);
   const saved = JSON.parse(JSON.stringify(s));
   store.loadGame(saved);
   assert.equal(store.getState().parliament.laws.filter(law => law.auto).length, s.parliament.laws.filter(law => law.auto).length, 'Il salvataggio ricaricato conserva le proposte.');

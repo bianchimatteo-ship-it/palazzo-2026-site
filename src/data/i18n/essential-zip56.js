@@ -923,4 +923,8 @@ export const ZIP56 = [
   ['Distintivo e {}', 'Insigne et {}', 'Insignia y {}', 'Значок и {}'],
   ['I premi raggiunti sono nel deposito e nel profilo.', 'Les prix obtenus sont dans le dépôt et dans le profil.', 'Los premios alcanzados están en el depósito y en el perfil.', 'Полученные награды — в хранилище и в профиле.'],
   ['Livelli, missioni e premi si aprono il {}. Intanto puoi guardare tutte le ricompense.', 'Niveaux, missions et prix s’ouvrent le {}. En attendant, tu peux regarder toutes les récompenses.', 'Los niveles, las misiones y los premios se abren el {}. Mientras tanto puedes ver todas las recompensas.', 'Уровни, задания и награды откроются {}. А пока ты можешь посмотреть все награды.'],
+  ['Media di «{}»', 'Moyenne de « {} »', 'Media de «{}»', 'Среднее по «{}»'],
+  ['Il file non si legge come immagine.', 'Le fichier ne se lit pas comme une image.', 'El archivo no se puede leer como imagen.', 'Файл не читается как изображение.'],
+  ['La classifica si apre con la Stagione.', 'Le classement s’ouvre avec la Saison.', 'La clasificación se abre con la Temporada.', 'Рейтинг откроется вместе с Сезоном.'],
+  ['Ancora nessuno in classifica.', 'Personne au classement pour l’instant.', 'Todavía no hay nadie en la clasificación.', 'В рейтинге пока никого.'],
 ];
