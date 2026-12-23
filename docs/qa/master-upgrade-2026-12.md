@@ -1290,7 +1290,9 @@ Schermate: `docs/qa/screenshots/zip55/`, con indice.
 | Production `palazzo-2026-site`: ancora la versione del 7/12/2026 | PASS |
 | Pagine di TEST dopo la password, account `qa.all.rewards` e `qa.normale` | NON ESEGUITO: password e registrazione sono del titolare |
 
-Per tornare indietro: ripubblicare la versione `9a8c961d-18a0-455f-8af2-27301bb0a5a0`. Le tabelle nuove possono restare: la versione precedente non le usa.
+**Seconda pubblicazione, stesso giorno**: premi del 2° e 3° posto corretti. Commit `93486f3e`, versione `ac5d55ad-cf4a-4a87-8826-626ef193349e`, timbro `20261223-3`, nessuna migrazione. Nessun premio di classifica era ancora stato assegnato; utenti (15) e registro (27 righe) invariati; controllo dall'esterno PASS; Production invariata.
+
+Per tornare a prima di ZIP55: ripubblicare la versione `9a8c961d-18a0-455f-8af2-27301bb0a5a0`; per tornare alla prima pubblicazione di ZIP55: `842286cb-740a-40bd-bd65-b7cf8543fafe`. Le tabelle nuove possono restare: la versione precedente non le usa.
 
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
