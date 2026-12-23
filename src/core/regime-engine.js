@@ -440,7 +440,7 @@ export function advanceRegime(regime, { date, week, rand, society = {} } = {}) {
       const support = clamp(c.support + 0.9 + (60 - m().stability) * 0.07 + (55 - m().loyalty) * 0.06 + noise() * 1.6);
       next = { ...next, coup: { ...c, support } };
       if (support < 9) { next = restored(next, date, week, 'La congiura si dissolve: ordine costituzionale ripristinato'); next = withMeters(next, { legitimacy: 6, stability: 10 }); next = sceneOf(next, 'ripristino', date, 'La congiura si dissolve'); emit('I congiurati restano senza appoggi: l’ordine costituzionale è ripristinato.', next.lastScene); } else
-      if (!next.pending && week - (c.week ?? week) >= 3 && week % 3 === 0) { next = { ...next, pending: { kind: 'golpe', week } }; emit('Gli ufficiali congiurati si muovono: serve una risposta.'); }
+      if (!next.pending && week - (c.week ?? week) >= 3 && week % 3 === 0) { const alarm = (next.flags?.alarms ?? 0); next = { ...next, flags: { ...(next.flags ?? {}), alarms: alarm + 1 }, pending: { kind: 'golpe', week } }; emit(['Gli ufficiali congiurati si muovono: serve una risposta.', 'Due reggimenti non rispondono agli ordini: la congiura non si è fermata.', 'Nei comandi si parla di una data: resta poco tempo per una risposta.'][alarm % 3]); }
       else if (week - (c.week ?? week) >= 12) {
         // the attempt: nobody stopped it
         const success = rand() * 100 < support * 0.7 + (100 - m().loyalty) * 0.3 - m().stability * 0.15;

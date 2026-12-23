@@ -302,4 +302,6 @@ export const PHRASES = [
   ['Affida la scelta a un collegio', 'Leave the choice to a panel'],
   ['Regole al posto di un nome: il potere si vede meno solo.', 'Rules in place of a name: power looks less alone.'],
   ['Un collegio di nove sceglierà il successore: per la prima volta c’è una regola scritta.', 'A panel of nine will choose the successor: for the first time there is a written rule.'],
+  ['Due reggimenti non rispondono agli ordini: la congiura non si è fermata.', 'Two regiments are not answering orders: the plot has not stopped.'],
+  ['Nei comandi si parla di una data: resta poco tempo per una risposta.', 'In the commands they are talking about a date: little time is left to respond.'],
 ];

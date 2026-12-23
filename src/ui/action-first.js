@@ -79,5 +79,7 @@ export const ACTION_FIRST_PAGES = Object.freeze(['partito', 'elezioni', 'parlame
 export function renderActionFirst(state, pageId) {
   const model = ACTION_FIRST_PAGES.includes(pageId) ? actionFirstModel(state, pageId) : null;
   if (!model) return '';
-  return `<section class="af-bar" aria-label="${esc(model.title)}"><div class="af-do"><span class="section-kicker">${esc(model.title.toUpperCase())}</span><ul>${model.actions.map(a => `<li><button type="button" class="af-go" data-nav="${esc(a.nav)}"><b>${esc(a.label)}</b><small>${esc(a.note)}</small><span aria-hidden="true">→</span></button></li>`).join('')}</ul></div><div class="af-viz">${model.chart}</div></section>`;
+  // The bar folds: open on a computer, closed on a phone (where it would push the page down by a screen), then as the player leaves it. A chart with nothing to show is not drawn: the moves take the row.
+  const chart = /af-empty/.test(model.chart) ? '' : model.chart;
+  return `<details class="af-bar${chart ? '' : ' is-plain'}" data-remember="adesso-${esc(pageId)}" data-fold-default="desktop" aria-label="${esc(model.title)}"><summary><strong>${esc(model.title)}</strong><small>${esc(model.actions[0]?.label ?? '')}</small><span class="fold-chevron" aria-hidden="true"></span></summary><div class="af-body"><div class="af-do"><ul>${model.actions.map(a => `<li><button type="button" class="af-go" data-nav="${esc(a.nav)}"><b>${esc(a.label)}</b><small>${esc(a.note)}</small><span aria-hidden="true">→</span></button></li>`).join('')}</ul></div>${chart ? `<div class="af-viz">${chart}</div>` : ''}</div></details>`;
 }

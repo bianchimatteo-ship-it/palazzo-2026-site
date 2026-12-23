@@ -26,7 +26,7 @@ await withBrowser(async ctx => {
   }
   // the Home at the eight widths: no pseudo-element, shadow or child of a card reaches past its box, no page wider than the screen, and the PIXELS of the space between the cards are the ones of the page with the cards hidden
   await evaluate(`(document.querySelector('[data-nav="panoramica"]') ?? document.body).click(), true`); await pause(900);
-  await evaluate(`(() => { const s = document.createElement('style'); s.id = 'kpi-test'; s.textContent = '.season-scene,[class*="season"],[class*="snow"]{visibility:hidden!important} *,*::before,*::after{animation:none!important;transition:none!important}'; document.head.append(s); })(), true`);
+  await evaluate(`(() => { const s = document.createElement('style'); s.id = 'kpi-test'; s.textContent = '.season-scene,[class*="season"],[class*="snow"],.news-popup{visibility:hidden!important} *,*::before,*::after{animation:none!important;transition:none!important}'; document.head.append(s); })(), true`);
   for (const width of [320, 360, 390, 430, 768, 1024, 1280, 1440]) {
     await viewport(width, 900); await pause(450); await evaluate(`document.querySelector('.hqc-resources').scrollIntoView({ block: 'center' }), true`); await pause(200);
     const seen = await evaluate(`(() => { const out = [], cards = [...document.querySelectorAll('.hqc-resource-link')];

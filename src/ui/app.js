@@ -1072,7 +1072,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // The weekly pop-up of the newsroom: the week is looked at once (the save remembers it), never while something else asks for the player's attention and never if the player turned it off.
     // (one window at a time: the outcome of a vote and a protest that asks for an answer come first)
     const outcomeOpen = Boolean(pendingOutcome(state.game));
-    if (!newsPopup && !wizard && !reportOpen && !pendingConfirm && !outcomeOpen && !menu.open && state.game && popupsReady() && !hasUnseenProtest(state)) {
+    if (!newsPopup && !wizard && !reportOpen && !pendingConfirm && !outcomeOpen && !menu.open && state.game && state.ui.activePage !== 'notizie' && !state.scene && state.campaign?.status !== 'finished' && popupsReady() && !hasUnseenProtest(state)) {
       const items = store.weeklyNewsPopup({ enabled: settings.newsPopup === 'on' && newsPopupHoldWeek !== state.game.week.index });
       if (items.length) newsPopup = { items: items.map(popupItem) };
     }
@@ -1144,6 +1144,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     playUiMotion(root, { motion: settings.interfaceMotion, key: `${state.ui.activePage}|${state.game?.week?.index ?? ''}|${state.career?.id ?? ''}` });
     // a long page gets its index («In questa pagina») once the page is drawn; a lazy page that is still loading is looked at again when it arrives (the next drawing)
     if (!wizard && !menu.open) import('./page-outline.js?v=20261223-3').then(module => module.addPageOutline(root)).catch(() => {});
+    import('./balance-grid.js?v=20261223-3').then(module => module.watchGrids(root)).catch(() => {});
     fadeScrollableTabs(root);
     // Impostazioni shows the state of the push notifications: it is read again when the section appears (at most every 15 seconds), never while a request is running.
     if (!wizard && state.ui.activePage === 'panoramica') { askMpNews(); startPassPromo(); }
@@ -4615,7 +4616,7 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
     get amministrazione() { return renderAdminPanel(options.admin, options.adminContext()); },
     get territori() { return renderAdministrationsPage(state, { ...options.territory, deputies: deputiesByRegion(realDatabase.politicians ?? []) }); },
     get paese() { return renderTerritoriesPage(state, { ...options.territory, deputies: deputiesByRegion(realDatabase.politicians ?? []) }); },
-    get finanze() { return renderFinancePage(state); },
+    get finanze() { return renderFinancePage(state, { view: options.tabFor?.('finanze', state) ?? 'mio' }); },
     get ricompense() { return renderRewardsPage(state, options.rewards?.() ?? null); },
     get multiplayer() { return ''; },   // drawn by renderFrame: the page of the Multiplayer has its own frame
     get parlamento() { return renderParliamentPage('parlamento', state, { party, player, status: catalogStatus, politicians: realDatabase.politicians ?? [], hemicycle: state.parliament ? renderHemicycle(state, { politicians: realDatabase.politicians ?? [], db: realDatabase, view: options.views?.hemicycle, logoFor: options.logoFor }) : '', featured: state.parliament ? renderFeaturedMembers(state, realDatabase, options.views?.hemicycle) : '' }) + `<section class="hq-panel contacts-panel"><div class="home-section-heading"><div><span class="section-kicker">${state.parliament?.legislature?.reference === 'simulation' ? 'PARLAMENTARI DELLA XIX LEGISLATURA (REALE) · RAPPORTI SIMULATI' : 'PARLAMENTARI REALI · RAPPORTI SIMULATI'}</span><h2>${state.parliament?.legislature?.reference === 'simulation' ? 'I tuoi contatti della legislatura reale' : 'I tuoi interlocutori in Parlamento'}</h2></div></div>${state.parliament?.legislature?.reference === 'simulation' ? '<p class="sx-note">Dopo il voto della partita le Camere sono simulate: queste persone reali non vi siedono e non intervengono sulle tue proposte; restano contatti politici con i dati della XIX legislatura.</p>' : ''}${renderContactsPanel(state)}</section>`; },

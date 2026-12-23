@@ -37,6 +37,7 @@ import { articleHtml, newsMedia, noticesHtml, renderNewsroomTabs } from './news-
 import { relevantArticles } from '../core/news-engine.js?v=20261223-3';
 import { identityMark, kindChip } from './party-identity.js?v=20261223-3';
 import { illustration } from './illustrations.js?v=20261223-3';
+import { seatScene } from './seat-art.js?v=20261223-3';
 import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261223-3';
 import { avatarOf } from '../core/avatar.js?v=20261223-3';
 import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261223-3';
@@ -134,12 +135,21 @@ function mainAction(state) {
   else if (game.week.ap > 0) next = ['GIORNI DA USARE', `Hai ancora ${game.week.ap} ${game.week.ap === 1 ? 'giorno' : 'giorni'} questa settimana`, 'Territorio, media, partito e Parlamento: ogni attività costa giorni e fondi e muove i tuoi numeri.', button('data-scroll="hq-planner"', 'Pianifica la settimana')];
   else next = ['SETTIMANA COMPLETA', 'Hai usato tutti i giorni', 'Chiudi la settimana per vedere cosa è cambiato: sondaggi, eventi e conseguenze arrivano con la nuova settimana.', ''];
   const [kicker, title, why, primary] = next;
-  return `<div class="hqc-action"><span class="section-kicker">${glyph('target', 14)} ${esc(kicker)}</span><strong>${esc(title)}</strong><p>${esc(why)}</p><div class="hqc-action-buttons">${primary}${game.status === 'ended' ? '' : advance(!primary)}</div></div>`;
+  return `<div class="hqc-action">${seatFigure(state)}<span class="section-kicker">${glyph('target', 14)} ${esc(kicker)}</span><strong>${esc(title)}</strong><p>${esc(why)}</p><div class="hqc-action-buttons">${primary}${game.status === 'ended' ? '' : advance(!primary)}</div></div>`;
 }
+// The building the career works in, by the highest office held today: the Quirinale, Palazzo Chigi, the Chamber, Strasbourg, the Region, the Province; the town hall of the own comune for everybody else.
+export function seatOf(state) {
+  const seat = state.parliament?.player, active = activeInstitutions(state), of = kind => active.find(inst => inst.kind === kind);
+  if (state.game?.flags?.president) return ['quirinale', 'Palazzo del Quirinale'];
+  if (state.parliament?.government?.primeMinister === 'player' && ['active', 'crisis', 'caretaker'].includes(state.parliament.government.status)) return ['governo', 'Palazzo Chigi'];
+  if (seat) return seat.chamber === 'senato' ? ['senato', 'Palazzo Madama'] : ['camera', 'Palazzo Montecitorio'];
+  const [kind, inst] = ['europa', 'regione', 'provincia', 'comune'].map(item => [item, of(item)]).find(([, item]) => item) ?? ['comune', null];
+  return [kind, inst ? institutionLabel(inst, active) : state.game?.place?.municipality ?? ''];
+}
+const seatFigure = state => { const [kind, label] = seatOf(state); return `<figure class="hqc-seat">${seatScene(kind, { date: state.clock?.currentDate, seed: state.career?.id ?? state.career?.playerId ?? 'carriera' })}${label ? `<figcaption>${esc(label)}</figcaption>` : ''}</figure>`; };
 // 1. Where you are: the politician, the country this week and the main action.
 function commandHeader(state, gc, options) {
   return `<section class="hqc-head" aria-label="La tua situazione">
-    ${illustration('palazzo', 'hq-hero-art')}
     <div class="hqc-who">${identity(state, gc, options)}${situationBar(state)}</div>
     ${mainAction(state)}
   </section>`;
@@ -513,7 +523,7 @@ function nextGoal(items) {
   const open = items.filter(item => !item.done);
   return [...open.filter(item => !item.waiting.length)].sort((a, b) => b.progress - a.progress)[0] ?? open[0] ?? null;
 }
-const goalLine = item => `<p class="hq-next-goal"><small>PROSSIMO TRAGUARDO${item.ambitionActive ? ' · DICHIARATO' : ''}</small><strong>${esc(item.label)}</strong><span>${esc(item.detail)}</span><small>${esc(item.rows.map(row => `${row.label} ${num(Math.min(row.value, row.target), row.target % 1 || row.value % 1 ? 1 : 0)}/${num(row.target, row.target % 1 ? 1 : 0)}`).join(' · '))}</small></p>`;
+const goalLine = item => `<p class="hq-next-goal"><small>PROSSIMO TRAGUARDO${item.ambitionActive ? ' · DICHIARATO' : ''}</small><strong>${esc(item.label)}</strong><span>${esc(item.detail)}</span><small>${esc(item.rows.map(row => row.target === 0 ? `${row.label}: ${signed(row.value)}` : `${row.label} ${num(Math.min(row.value, row.target), row.target % 1 || row.value % 1 ? 1 : 0)}/${num(row.target, row.target % 1 ? 1 : 0)}`).join(' · '))}</small></p>`;
 function objectivesPanel(gc) {
   const items = objectiveProgress(gc.ctx, gc.env).filter(item => item.available);
   const done = items.filter(item => item.done).length;

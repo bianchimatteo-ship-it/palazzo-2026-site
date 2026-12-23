@@ -198,7 +198,7 @@ const socWith = (articles, popup) => ({ ...society, media: { ...normalizeMedia(s
   assert.equal(weeklyPopup(socWith([]), { week: NaN }), null, 'Con una settimana non valida: niente.');
   // the view
   const html = newsPopupHtml({ items: first.articles.map(popupItem) });
-  assert.ok(/role="dialog"/.test(html) && /aria-modal="false"/.test(html) && (html.match(/<li/g) ?? []).length === first.articles.length && /data-news-popup-close/.test(html) && /data-nav="notizie"/.test(html) && /SIMULATA/.test(html), 'Il pop-up è una finestra non bloccante con le notizie, il pulsante per chiuderlo e quello per aprire Informazione.');
+  assert.ok(/role="dialog"/.test(html) && /aria-modal="false"/.test(html) && (html.match(/<li/g) ?? []).length === first.articles.length && /data-news-popup-close/.test(html) && /data-nav="notizie"/.test(html) && /SIMULATE/.test(html), 'Il pop-up è una finestra non bloccante con le notizie, il pulsante per chiuderlo e quello per aprire Informazione.');
   assert.equal(newsPopupHtml({ items: [] }), '', 'Senza notizie nessun pop-up.');
   assert.ok((newsPopupHtml({ items: many.map(popupItem) }).match(/<li/g) ?? []).length <= 3, 'Mai più di tre voci nella vista.');
   assert.equal(SETTINGS_SCHEMA.newsPopup.default, 'on', 'Di default è attivo.');

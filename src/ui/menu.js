@@ -1,7 +1,7 @@
 // Main menu, how-to-play, settings, save slots and the end-of-week report.
 import { activeSeason } from '../core/season.js?v=20261223-3';
 import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261223-3';
-import { menuArt } from './menu-art.js?v=20261223-3';
+import { seatScene } from './seat-art.js?v=20261223-3';
 import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261223-3';
 import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261223-3';
 import { formatDate } from '../core/time.js?v=20261223-3';
@@ -384,14 +384,13 @@ export function renderMainMenu(menu, context) {
   if (menu.view === 'lingua') return languageGate(context.settings);
   const { hasCareer, meta, lastSaved, unsaved, stats, settings, identity } = context;
   const facts = (stats ?? []).filter(([value]) => Number(value) > 0);
-  const home = `<span class="section-kicker">POLITICANDO 2026</span><h2>La politica italiana, settimana dopo settimana</h2><p class="section-subtitle">Un gestionale di carriera in un mondo politico vivo: partiti, parlamentari, governo e leggi reali; tutto ciò che accade in partita è simulazione dichiarata.</p>
+  const home = `<div class="menu-seat" aria-hidden="true">${seatScene('camera', { date: new Date().toISOString().slice(0, 10), seed: 'menu', align: 'xMidYMid' })}</div><span class="section-kicker">POLITICANDO 2026</span><h2>La politica italiana, settimana dopo settimana</h2><p class="section-subtitle">Un gestionale di carriera in un mondo politico vivo: partiti, parlamentari, governo e leggi reali; tutto ciò che accade in partita è simulazione dichiarata.</p>
     ${facts.length ? `<div class="menu-facts">${facts.map(([value, label]) => `<div><strong>${esc(value)}</strong><span>${esc(label)}</span></div>`).join('')}</div>` : ''}
     <ul class="menu-points"><li>${glyph('clock', 18)}<span><strong>Una settimana alla volta</strong> sei giorni da spendere, poi il mondo va avanti.</span></li><li>${glyph('route', 18)}<span><strong>Sei percorsi</strong> ${esc(Object.values(CAREER_LEVELS).map(level => level.shortLabel).join(', '))}.</span></li><li>${glyph('flag', 18)}<span><strong>Il tuo partito</strong> uno reale, uno fondato da te o nessuno: il gioco ne prende logo e colori.</span></li><li>${glyph('shield', 18)}<span><strong>Reale e simulato, sempre distinti</strong> i dati istituzionali sono verificati, il resto è dichiarato simulazione.</span></li></ul>`;
   const side = menu.view === 'benvenuto' ? welcomeView(context.account, menu) : menu.view === 'tour' ? tourView(menu.tourStep) : menu.view === 'carica' ? loadView(context) : menu.view === 'account' ? accountView(context.account ? { ...context.account, places: { device: (context.slots ?? []).filter(slot => !slot.autoPreserve).length + (hasCareer && !context.gate ? 1 : 0), backups: context.versions?.length ?? null } } : undefined) : menu.view === 'guida' ? renderGuideView(menu, context) : menu.view === 'hall' ? hallView(context.hall, { identityOf: context.hallIdentity }) : menu.view === 'loghi' ? renderLogoCatalog(context.logos ?? {}) : menu.view === 'impostazioni' ? settingsView(settings, context) : home;
   const popup = menu.view !== 'home' ? menuPopup(menu.view, side) : '';
   const group = ([title, items]) => `<nav class="menu-group" aria-label="${esc(title)}"><h2 class="menu-group-title">${esc(title)}</h2><div class="menu-list">${items.map(([id, icon, label, detail]) => `<button class="menu-item ${menu.view === id ? 'active' : ''}" data-menu="${id}">${glyph(icon, 18)}<span><strong>${esc(label)}</strong><small>${esc(detail)}</small></span></button>`).join('')}</div></nav>`;
   return `<div class="main-menu ${hasCareer ? 'has-career' : ''}">
-    ${menuArt('menu-art')}
     <div class="menu-column"${popup ? ' inert' : ''}>
       ${languageSwitch(settings)}
       <h1 class="menu-brand"><img class="brand-logo menu-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="(max-width:700px) 120px, 200px" width="200" height="200" alt="POLITICANDO 2026" decoding="async" /></h1>

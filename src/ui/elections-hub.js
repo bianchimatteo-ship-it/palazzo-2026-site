@@ -13,7 +13,7 @@ import { politicalPhase } from './game-mode.js?v=20261223-3';
 import { lineChart, SERIES } from './charts.js?v=20261223-3';
 import { glyph } from './visuals.js?v=20261223-3';
 import { faceOf } from './candidacy-cards.js?v=20261223-3';
-import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel } from './sections-kit.js?v=20261223-3';
+import { arrow, badge, bar, card, empty, esc, euro, kpi, num, pct, sectionHero, sectionTabs, signed, table, weeksLabel, foldPanel } from './sections-kit.js?v=20261223-3';
 import { mandatePlace, renderElectionReport } from './election-report.js?v=20261223-3';
 import { renderNationalView } from './national-view.js?v=20261223-3';
 import { renderQuirinale } from './presidency-view.js?v=20261223-3';
@@ -117,7 +117,7 @@ function calendar(state) {
   // The yearly round: in a year without a vote of the player's own, the amministrative where the party measures itself.
   const rounds = upcomingRounds(game).slice(0, 2).map(round => ({ date: round.windowOpensAt, html: `<li class="eh-cal-item status-${round.status === 'open' ? 'running' : 'upcoming'}"><span class="eh-cal-icon">${glyph('megaphone', 18)}</span><div class="eh-cal-body"><div class="eh-cal-title"><strong>${esc(round.label)} · tornata nei comuni</strong>${badge(round.status === 'open' ? 'Campagna per il partito' : 'In calendario', round.status === 'open' ? 'warn' : 'neutral')}</div><small>Voto ${esc(formatDate(round.electionDate))}${round.comuni ? ` in ${num(round.comuni, 0)} comuni` : ''} · non sei candidato: ${esc(game.party ? 'il partito' : 'le liste civiche')} ti chiede${game.party ? '' : 'no'} di fare campagna dal ${esc(shortDate(round.windowOpensAt))}</small></div><div class="eh-cal-action">${round.status === 'open' ? `<button class="text-link" data-section-tab="agenda" data-section-tab-value="settimana">Decidi in agenda ${arrow}</button>` : ''}</div></li>` }));
   const items = [...rows, ...rounds].sort((a, b) => a.date.localeCompare(b.date)).map(item => item.html).join('');
-  return `<ol class="eh-calendar">${items || '<li class="sx-empty">Nessuna elezione in calendario.</li>'}</ol><p class="sx-note">Politiche ed europee seguono il calendario reale (fine della legislatura, europee del 2029 e poi ogni cinque anni); comunali e regionali seguono il calendario reale del tuo comune e della tua regione (ultimo voto da Eligendo, cinque anni di mandato), le provinciali (secondo livello: votano sindaci e consiglieri) un ciclo semplificato di quattro anni, e ogni anno qualche regione o comune va al voto. Nessun anno passa senza un voto: quando non ce n’è uno tuo, le amministrative di primavera diventano la tua tornata. Se non ti candidi, un mandato dello stesso tipo si conclude. <button class="text-link" data-section-tab="elezioni" data-section-tab-value="nazionali">Ciclo nazionale ${arrow}</button></p>`;
+  return `<ol class="eh-calendar">${items || '<li class="sx-empty">Nessuna elezione in calendario.</li>'}</ol><details class="eh-how"><summary>Come funziona il calendario</summary><p class="sx-note">Politiche ed europee seguono il calendario reale (fine della legislatura, europee del 2029 e poi ogni cinque anni); comunali e regionali seguono il calendario reale del tuo comune e della tua regione (ultimo voto da Eligendo, cinque anni di mandato), le provinciali (secondo livello: votano sindaci e consiglieri) un ciclo semplificato di quattro anni, e ogni anno qualche regione o comune va al voto. Nessun anno passa senza un voto: quando non ce n’è uno tuo, le amministrative di primavera diventano la tua tornata. Se non ti candidi, un mandato dello stesso tipo si conclude. <button class="text-link" data-section-tab="elezioni" data-section-tab-value="nazionali">Ciclo nazionale ${arrow}</button></p></details>`;
 }
 
 function context(state) {
@@ -267,7 +267,22 @@ function candidateNow(state) {
   return `<section class="eh-candidate-now" data-candidate-now aria-label="Candidature aperte"><span class="section-kicker">${glyph('target', 14)} CANDIDATURE APERTE ORA</span><ul>${rows}</ul></section>`;
 }
 function candidacy(state, options = {}) {
-  return `${candidateNow(state)}${candidacyCard(state)}${raceSection(state, options.races ?? {})}`;
+  return `${candidateNow(state)}${candidacyCard(state)}${standingCard(state)}${raceSection(state, options.races ?? {})}`;
+}
+// Every vote of the calendar in order: when it is, when the lists close, for which roles the player passes the same checks the start of a campaign makes, and what is missing when they do not.
+function standingCard(state) {
+  if (!state.game || state.campaign?.status === 'active' || state.game.status === 'ended') return '';
+  const today = state.clock.currentDate;
+  const votes = upcomingElections(state.game).filter(entry => ['open', 'upcoming'].includes(entry.status)).slice(0, 6);
+  if (!votes.length) return '';
+  const rows = votes.map(entry => {
+    const access = candidacyAccess(state, entry);
+    const open = entry.status === 'open';
+    const when = open ? `chiudono tra ${weeksLabel(weeksUntil(today, entry.windowClosesAt))}` : `si aprono tra ${weeksLabel(weeksUntil(today, entry.windowOpensAt))}`;
+    const verdict = !access.ok ? ['Non puoi', 'bad'] : access.partial ? ['In parte', 'warn'] : ['Puoi candidarti', 'good'];
+    return `<li class="is-${verdict[1]}"><span class="eh-cal-icon">${glyph(TYPE_ICONS[entry.type] ?? 'ballot', 18)}</span><div><strong>${esc(entry.label)}</strong><small>Voto il ${esc(formatDate(entry.electionDate))} · candidature dal ${esc(shortDate(entry.windowOpensAt))} al ${esc(shortDate(entry.windowClosesAt))}, ${when}</small>${access.ok ? `<small class="eh-roles">Ruoli: ${esc(access.available.map(item => item.label).join(', '))}</small>` : `<small class="eh-why">${esc(access.reason)}</small>`}</div>${badge(verdict[0], verdict[1])}</li>`;
+  }).join('');
+  return foldPanel({ id: 'candidatura-voti', icon: 'ballot', title: 'A quali voti puoi candidarti', summary: `${votes.length} in calendario`, body: `<ul class="eh-standing">${rows}</ul>`, open: 'always' });
 }
 function candidacyCard(state) {
   const campaign = state.campaign;
@@ -288,7 +303,19 @@ function candidacyCard(state) {
   const party = game.party;
   if (!party) return card({ kicker: 'CANDIDATURA', title: 'Corri da indipendente', body: '<p class="sx-note">Senza partito la candidatura è tua, ma parti senza la struttura, i fondi e i voti di lista di un partito. Puoi aderire a un partito dalla sezione Partito.</p>' });
   const rank = PARTY_RANKS[party.rank]?.title ?? party.rankTitle;
-  return card({ kicker: 'CANDIDATURA · COME FUNZIONA', title: party.affiliation === 'founder' ? 'Da fondatore decidi tu le liste' : 'La candidatura si conquista nel partito', body: `<p class="sx-note">${party.affiliation === 'founder' ? 'Da fondatore sei candidato di diritto, ma il partito ha pochi voti di lista: coalizioni e territorio contano di più.' : `Oggi sei ${esc(rank.toLowerCase())}. All’avvio della campagna il partito valuta il tuo sostegno interno contro quello dei concorrenti: superare la soglia rende la candidatura probabile, non certa, e un margine stretto può costarti posti in lista.`}</p><ul class="eh-checklist"><li class="tone-${party.support >= 60 ? 'good' : 'warn'}"><span><strong>Sostegno interno</strong><small>riunioni, assemblee, lealtà</small></span><b>${num(party.support, 0)}/100</b></li><li class="tone-neutral"><span><strong>La tua area interna</strong><small>se guida il partito, ti sostiene</small></span><b>${esc(party.currents?.find(item => item.id === party.alignedCurrentId)?.label ?? 'nessuna')}</b></li></ul>` });
+  const poll = playerPoll(state);
+  const founder = party.affiliation === 'founder';
+  const area = party.currents?.find(item => item.id === party.alignedCurrentId)?.label ?? 'nessuna';
+  const facts = [
+    kpi({ label: 'Sostegno interno', value: `${num(party.support, 0)}/100`, bar: party.support, tone: party.support >= 60 ? 'good' : party.support < 35 ? 'bad' : 'warn', note: 'riunioni, assemblee, lealtà' }),
+    kpi({ label: 'Il tuo grado', value: esc(rank), note: founder ? 'decidi tu le liste' : 'più sali, più pesi nelle liste' }),
+    kpi({ label: 'La tua area interna', value: esc(area), note: 'se guida il partito, ti sostiene' }),
+    kpi({ label: 'Il partito nei sondaggi', value: poll && poll.share !== null ? pct(poll.share) : '—', note: 'più voti, più posti in lista' }),
+    kpi({ label: 'Fondo elettorale', value: euro(game.finance?.electionFund ?? 0), note: 'si usa in campagna' }),
+    kpi({ label: 'Capitale politico', value: num(game.resources?.politicalCapital ?? 0, 0), note: 'il 60% passa alla campagna' })
+  ].join('');
+  const how = founder ? 'Da fondatore sei candidato di diritto, ma il partito ha pochi voti di lista: coalizioni e territorio contano di più.' : `Oggi sei ${esc(rank.toLowerCase())}. All’avvio della campagna il partito valuta il tuo sostegno interno contro quello dei concorrenti: superare la soglia rende la candidatura probabile, non certa, e un margine stretto può costarti posti in lista.`;
+  return card({ kicker: 'CANDIDATURA', title: founder ? 'Da fondatore decidi tu le liste' : 'La candidatura si conquista nel partito', body: `<div class="sx-kpis eh-candidacy-kpis">${facts}</div><details class="eh-how" data-remember="candidatura-come"><summary>Come sceglie il partito</summary><p class="sx-note">${how}</p></details>` });
 }
 
 function rivals(state, parties, logoFor) {
@@ -351,7 +378,7 @@ export function renderElectionsHub(state, { parties = [], logoFor = () => null, 
   const formation = state.national?.formation;
   const counts = { quirinale: state.presidency?.election || state.presidency?.incumbent?.kind === 'giocatore' ? '●' : '', campagna: state.campaign?.status === 'active' ? '●' : '', nazionali: state.national?.campaign || (formation && !['completata', 'fallita'].includes(formation.phase)) ? '●' : '', storico: (state.career.electionHistory ?? []).length || '' };
   let body = '';
-  if (active === 'panoramica') body = `<div class="sx-grid two">${card({ kicker: 'CALENDARIO ELETTORALE', title: 'Quando si vota', body: calendar(state) })}${card({ kicker: 'CONTESTO POLITICO', title: 'Il clima del voto', body: context(state) })}</div><div class="sx-grid two">${card({ kicker: 'PREPARAZIONE', title: 'Quanto sei pronto', body: readiness(state) })}${card({ kicker: 'REGOLE DEL GIOCO', title: 'Come si assegnano i seggi', body: rules(state) })}</div>`;
+  if (active === 'panoramica') body = `<div class="sx-grid two eh-overview">${card({ kicker: 'CALENDARIO ELETTORALE', title: 'Quando si vota', body: calendar(state) })}<div class="eh-side">${card({ kicker: 'PREPARAZIONE', title: 'Quanto sei pronto', body: readiness(state) })}${card({ kicker: 'CONTESTO POLITICO', title: 'Il clima del voto', body: context(state) })}</div></div>${foldPanel({ id: 'elezioni-regole', icon: 'scales', title: 'Come si assegnano i seggi', summary: 'Le regole di ogni voto, con le fonti', open: 'closed', className: 'eh-rules-fold', body: rules(state) })}`;
   else if (active === 'candidatura') body = candidacy(state, { races: { races: state.races?.items ?? [], archive: state.races?.archive ?? [], raceOptions: races.raceOptions } });
   else if (active === 'campagna') body = `<div class="eh-campaign">${rewardOffer('preparazione', 'elezioni', state.game)}${renderCampaignPage(state, parties, logoFor, campaignPicks)}</div>`;
   else if (active === 'programma') body = renderProgram(state, program ?? { promises: [], accord: [], partyAreas: [], credibility: { score: 68, live: 0, kept: 0, broken: 0, cost: 0, room: 20, notes: [] }, suggestion: [], campaign: null }, filters);

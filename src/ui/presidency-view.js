@@ -31,7 +31,8 @@ function summary(state, view) {
   const incumbent = presidency.incumbent;
   const waiting = presidency.postponed ? `<p class="sx-note">${esc(presidency.postponed.reason)} Resta in carica il Presidente (prorogatio).</p>` : '';
   return `<div class="sx-kpis">${[
-    kpi({ label: 'Il Presidente in carica', value: esc(incumbent.kind === 'giocatore' ? 'Sei tu' : shortName(incumbent.label)), note: `dal ${day(incumbent.since)}` }),
+    kpi({ label: 'Il Presidente in carica', value: esc(incumbent.kind === 'giocatore' ? 'Sei tu' : shortName(incumbent.label).replace(/, Presidente della Repubblica$/, '')), note: `dal ${day(incumbent.since)}` }),
+    Number.isFinite(incumbent.credit) ? kpi({ label: 'Credito istituzionale', value: `${num(incumbent.credit, 0)}/100`, bar: incumbent.credit, tone: incumbent.credit >= 60 ? 'good' : incumbent.credit < 35 ? 'bad' : '', note: 'con le Camere e con il Paese' }) : '',
     kpi({ label: 'Il mandato scade', value: esc(day(termEndOf(incumbent))), note: `${PRESIDENCY_RULES.termYears} anni dal giuramento` }),
     kpi({ label: 'Si apre la corsa', value: esc(day(schedule.opensAt)), note: `tra ${weeksUntil(today, schedule.opensAt)} settimane`, tone: weeksUntil(today, schedule.opensAt) <= 12 ? 'warn' : '' }),
     kpi({ label: 'Tu al Quirinale', value: eligibility.eligible ? 'Eleggibile' : 'Non ancora', note: eligibility.eligible ? `${eligibility.age} anni` : esc(eligibility.problems[0] ?? ''), tone: eligibility.eligible ? 'good' : '' })
@@ -175,5 +176,5 @@ export function renderQuirinale(state, view) {
   }
   blocks.push(`<div class="sx-grid two">${chronicleCard(view.presidency)}${historyCard(view.presidency)}</div>`);
   blocks.push(rulesCard());
-  return blocks.join('');
+  return `<div class="qr-page">${blocks.join('')}</div>`;
 }

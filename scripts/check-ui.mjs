@@ -487,7 +487,7 @@ assert.ok(!page.includes('data-world-alliance') && page.includes('Alleanze e rot
   let home = await goto('panoramica');
   assert.ok(home.includes(`data-nav="territori" data-scroll="istituzione-${council.id}"`), 'La Home porta al consiglio comunale');
   let page = await goto('territori');
-  assert.ok(page.includes(`id="istituzione-${council.id}"`) && page.includes('LE TUE ISTITUZIONI') && page.includes('data-local-section="atti"') && clean(page), 'Territori: il consiglio comunale con le sue sezioni');
+  assert.ok(page.includes(`id="istituzione-${council.id}"`) && page.includes('data-admin-page="mandati"') && page.includes('data-local-section="atti"') && clean(page), 'Territori: il consiglio comunale con le sue sezioni');
   page = await click({ localSection: 'atti' });
   assert.ok(page.includes('data-local-question') && page.includes('data-local-propose-form') && clean(page), 'Territori, Consiglio e Giunta: le azioni del consigliere');
   await click({ localQuestion: '', instId: council.id });

@@ -91,7 +91,7 @@ function niceStep(raw) {
   const normal = raw / magnitude;
   return (normal <= 1 ? 1 : normal <= 2 ? 2 : normal <= 5 ? 5 : 10) * magnitude;
 }
-const compact = value => Math.abs(value) >= 10000 ? `${num(value / 1000, 1)}k` : num(value, 1);
+const compact = value => Math.abs(value) >= 10000 || (Math.abs(value) >= 1000 && value % 100 === 0) ? `${num(value / 1000, 1)}k` : num(value, 1);
 // Multi-series line chart with legend, direct end labels and a crosshair tooltip. It is drawn three times, at three widths, and the stylesheet shows the one that fits the block:
 // narrow (300 units, up to 380 px), medium (440 units, up to 600 px) and wide (640 units, the end labels in a column on the right). A single drawing scaled to a phone would shrink
 // its text to 5 px (and scaled up to a tablet it would swell): each one is shown at a scale between 0.85 and 1.4, so the ticks stay between 11.5 and 19 px. The legend (HTML) carries the

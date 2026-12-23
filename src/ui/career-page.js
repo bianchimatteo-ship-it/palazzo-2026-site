@@ -48,9 +48,13 @@ function actionButton(action, blocker, primary = true) {
   return `<button class="secondary-button" data-nav="${esc(action.page)}">${esc(action.label)} ${arrow}</button>`;
 }
 
-function stepper(steps) {
+function stepper(steps, id = '') {
   if (!steps.length) return '';
-  return `<ol class="cp-steps">${steps.map(step => `<li class="${step.current ? 'is-current' : step.done ? 'is-done' : ''}"><i aria-hidden="true">${step.done ? '✓' : step.current ? '●' : ''}</i><span>${esc(step.label)}${step.threshold ? `<small>soglia ${step.threshold}</small>` : ''}</span>${step.current ? '<em>ora</em>' : ''}</li>`).join('')}</ol>`;
+  // the road in three stops (the last one done, where the player is, the next one); the whole of it opens under them when it is longer than that
+  const item = step => `<li class="${step.current ? 'is-current' : step.done ? 'is-done' : ''}"><i aria-hidden="true">${step.done ? '✓' : step.current ? '●' : ''}</i><span>${esc(step.label)}${step.threshold ? `<small>soglia ${step.threshold}</small>` : ''}</span>${step.current ? '<em>ora</em>' : ''}</li>`;
+  if (steps.length < 4) return `<ol class="cp-steps cp-rail">${steps.map(item).join('')}</ol>`;
+  const here = steps.findIndex(step => step.current), from = here < 0 ? 0 : Math.min(Math.max(0, here - 1), steps.length - 3);
+  return `<ol class="cp-steps cp-rail">${steps.slice(from, from + 3).map(item).join('')}</ol><details class="cp-road" data-remember="percorso-${esc(id)}"><summary>Tutto il percorso (${steps.length})</summary><ol class="cp-steps">${steps.map(item).join('')}</ol></details>`;
 }
 
 function trackCard(track) {
@@ -58,7 +62,7 @@ function trackCard(track) {
   const next = track.next ? `<div class="cp-next"><small>PROSSIMO PASSO</small><strong>${esc(track.next.title)}</strong><span>${esc(track.next.when)}</span></div>` : '<div class="cp-next"><small>PROSSIMO PASSO</small><strong>Nessun passo ulteriore su questo percorso</strong></div>';
   return `<article class="cp-track track-${esc(track.id)}" data-track="${esc(track.id)}">
     <header><span class="cp-track-icon">${glyph(track.icon, 18)}</span><div><span class="section-kicker">${esc(track.label.toUpperCase())}</span><h3>${esc(track.position)}</h3></div></header>
-    ${stepper(track.steps)}
+    ${stepper(track.steps, track.id)}
     ${next}${odds}
     <p class="sx-note">${esc(track.requirement)}</p>
     ${track.problems?.length > 1 ? `<ul class="cp-problems">${track.problems.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}

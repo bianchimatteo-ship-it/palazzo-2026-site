@@ -113,7 +113,8 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, viewport, error
   await wait(() => evaluate('Boolean(document.querySelector(".local-institution"))'), 20000);
   // «Le mie amministrazioni e incarichi»: only the mandates the player holds (the mayor: the comune), with the office, the competences and the data of the body
   const levelNow = () => evaluate(`document.querySelector('.terr-page')?.dataset.territoryLevelNow`);
-  const held = await evaluate(`[...document.querySelectorAll('.terr-levels [data-territory-level]')].map(item => item.dataset.territoryLevel)`);
+  // (with one mandate there is nothing to choose: the buttons of the levels appear from the second)
+  const held = await evaluate(`(() => { const list = [...document.querySelectorAll('.terr-levels [data-territory-level]')].map(item => item.dataset.territoryLevel); return list.length ? list : [document.querySelector('.terr-page')?.dataset.territoryLevelNow]; })()`);
   assert.ok(held.includes('comune') && held.every(level => ['comune', 'provincia', 'regione', 'europa'].includes(level)), `solo i mandati che hai (${held.join(',')})`);
   assert.equal(await levelNow(), 'comune', 'si apre sul mandato più vicino');
   assert.ok(await evaluate(`/Il tuo incarico/.test(document.querySelector('.terr-head')?.textContent ?? '') && /Competenze/.test(document.querySelector('.terr-head')?.textContent ?? '') && Boolean(document.querySelector('.terr-badge.is-sim'))`), 'ogni ente dice il tuo incarico, le competenze e che i dati sono simulati');
