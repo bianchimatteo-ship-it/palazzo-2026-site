@@ -92,6 +92,7 @@
 .tile-map.is-compact .map-tile.is-home { box-shadow: 0 0 0 2px #433516; }
 .tile-map.is-compact .map-alert { width: 9px; height: 9px; top: -3px; right: -3px; }
 .tile-map.is-compact .map-alert .glyph { display: none; }
+@media (max-width: 820px) { .dash-territory { grid-template-columns: minmax(0, 1fr); } .tile-map.is-compact { width: 100%; max-width: 224px; gap: 4px; margin: 0 auto; } .tile-map.is-compact .map-tile { border-radius: 6px; cursor: pointer; } .tile-map.is-compact .map-tile b { font-size: 12px; } }
 .measure-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .chip-button { min-height: 32px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); color: var(--ink-2); font: 600 12px 'DM Sans', sans-serif; cursor: pointer; }
 .chip-button:hover { border-color: #64695b; }

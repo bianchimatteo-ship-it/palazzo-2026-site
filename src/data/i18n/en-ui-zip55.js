@@ -1242,4 +1242,7 @@ export const PHRASES = [
   ['Cinque slot manuali in più sul dispositivo.', 'Five more manual slots on the device.'],
   ['al mese', 'a month'],
   ['Di che cosa si tratta', 'What it is about'],
+  ['Distintivo e {}', 'Badge and {}'],
+  ['I premi raggiunti sono nel deposito e nel profilo.', 'The prizes you have reached are in the store room and in your profile.'],
+  ['Livelli, missioni e premi si aprono il {}. Intanto puoi guardare tutte le ricompense.', 'Levels, missions and prizes open on {}. Meanwhile you can look at every reward.'],
 ];

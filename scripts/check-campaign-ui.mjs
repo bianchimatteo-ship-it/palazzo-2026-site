@@ -197,9 +197,12 @@ try {
   ok(await valueOf(TOPIC) === topic, `La partita salvata nello slot riporta il tema scelto al momento del salvataggio (${await valueOf(TOPIC)}, atteso ${topic}).`);
 
   // 7. However many redraws, the page keeps one listener for each kind of event.
+  // The parts that arrive with the first page (the tap answer, the balanced grids) add their own once: the count is taken when they are there, and ten more redraws must not move it.
+  const settled = await listeners();
+  for (let i = 0; i < 10; i++) { await click(i % 2 ? '[data-nav=elezioni]' : '[data-nav=partito]'); await new Promise(resolve => setTimeout(resolve, 250)); }
   const finalListeners = await listeners();
   const sorted = value => JSON.stringify(Object.entries(value ?? {}).sort(([x], [y]) => x < y ? -1 : 1));   // the counts are compared, not the order in which the kinds were first registered
-  ok(sorted(finalListeners) === sorted(initialListeners), `Nessun ascoltatore duplicato dopo i ridisegni (${JSON.stringify(finalListeners)}).`);
+  ok(sorted(finalListeners) === sorted(settled) && Object.keys(initialListeners).every(type => finalListeners[type] - initialListeners[type] <= 1), `Nessun ascoltatore duplicato dopo i ridisegni (${JSON.stringify(finalListeners)}).`);
 } catch (error) {
   exitCode = 1;
   console.error(`Select della campagna: ${error.message}\nVerificati prima dell’errore:\n- ${checks.join('\n- ')}`);

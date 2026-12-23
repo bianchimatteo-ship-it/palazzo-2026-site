@@ -920,4 +920,7 @@ export const ZIP56 = [
   ['Cinque slot manuali in più sul dispositivo.', 'Cinq emplacements manuels de plus sur l’appareil.', 'Cinco ranuras manuales más en el dispositivo.', 'Ещё пять ручных слотов на устройстве.'],
   ['al mese', 'par mois', 'al mes', 'в месяц'],
   ['Di che cosa si tratta', 'De quoi il s’agit', 'De qué se trata', 'О чём речь'],
+  ['Distintivo e {}', 'Insigne et {}', 'Insignia y {}', 'Значок и {}'],
+  ['I premi raggiunti sono nel deposito e nel profilo.', 'Les prix obtenus sont dans le dépôt et dans le profil.', 'Los premios alcanzados están en el depósito y en el perfil.', 'Полученные награды — в хранилище и в профиле.'],
+  ['Livelli, missioni e premi si aprono il {}. Intanto puoi guardare tutte le ricompense.', 'Niveaux, missions et prix s’ouvrent le {}. En attendant, tu peux regarder toutes les récompenses.', 'Los niveles, las misiones y los premios se abren el {}. Mientras tanto puedes ver todas las recompensas.', 'Уровни, задания и награды откроются {}. А пока ты можешь посмотреть все награды.'],
 ];
