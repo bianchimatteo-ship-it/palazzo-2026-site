@@ -333,6 +333,11 @@ function languageState(settings) {
   const id = currentLanguage(settings), partial = id !== 'it' && id !== 'en', state = partial ? translationState() : null;
   return `<small class="setting-hint" role="status" data-setting-state="language"><b>${LANGS.find(([lang]) => lang === id)?.[2]}.</b> ${esc(partial ? LANGUAGE_NOTE.partial : LANGUAGE_NOTE[id])}</small>${state?.text ? `<small class="setting-hint setting-warn" role="status" data-language-gap="${esc(state.id)}">${glyph('alert', 14)} <span>${esc(state.text)}</span></small>` : ''}`;
 }
+// On a phone every group is a line that opens with a touch (the whole page was nine screens long); on a computer the groups stay open. What the player opens stays open (app.js restoreDetails).
+const foldGroups = html => {
+  const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
+  return html.replace(/(<section class="settings-group[^>]* data-settings-group="([^"]+)">)(<h3>.*?<\/h3>)([\s\S]*?)<\/section>/g, (_, open, id, title, body) => `${open}<details class="settings-fold" data-remember="impostazioni|${id}" data-fold-responsive data-fold-start="closed"${phone ? '' : ' open'}><summary>${title}</summary><div class="settings-fold-body">${body}</div></details></section>`);
+};
 export function settingsView(settings, { error = '', account = null, adsPrivacy = false, season = activeSeason() } = {}) {
   const shown = key => (key !== 'xmasSnow' || season) && (key !== 'haptics' || typeof globalThis.navigator?.vibrate === 'function');
   const data = `<div class="setting-actions"><button class="secondary-button" data-menu-action="export">Esporta la partita in corso</button><button class="secondary-button" data-menu-action="export-archive">Esporta l’archivio completo (.zip)</button><label class="secondary-button menu-import-inline"><input type="file" accept="application/json,.json,application/zip,.zip" data-menu-import />Importa una partita o un archivio</label></div>
@@ -340,13 +345,13 @@ export function settingsView(settings, { error = '', account = null, adsPrivacy 
     <div class="setting-actions"><button class="secondary-button" data-menu-action="reset-settings">Ripristina le impostazioni</button></div><p class="parliament-note">Riporta ogni scelta di questa pagina al valore iniziale. Partite, archivio dell’amministratore e loghi personali non vengono toccati.</p>`;
   const group = item => item.id === 'Notifiche push' ? pushSettings() : `<section class="settings-group" data-settings-group="${esc(item.id)}"><h3>${glyph(item.icon, 16)} ${esc(item.title ?? item.id)}</h3>${item.intro ? `<p class="parliament-note">${esc(item.intro)}</p>` : ''}${item.keys.filter(shown).map(key => settingRow(key, settings, account)).join('')}${item.id === 'Dati' ? data : ''}</section>`;
   const jumps = [...SETTINGS_GROUPS.map(item => [item.id, item.id === 'Notifiche push' ? 'Notifiche del telefono' : item.title ?? item.id])];
-  return `<h2>Impostazioni</h2><p class="section-subtitle">Valgono per tutte le partite in questo browser e si applicano subito; il popup delle notizie settimanali segue l’account con cui hai effettuato l’accesso.</p>
+  return foldGroups(`<h2>Impostazioni</h2><p class="section-subtitle">Valgono per tutte le partite in questo browser e si applicano subito; il popup delle notizie settimanali segue l’account con cui hai effettuato l’accesso.</p>
     <nav class="settings-index" aria-label="Sezioni delle impostazioni">${jumps.map(([id, label]) => `<button type="button" data-settings-jump="${esc(id)}">${esc(label)}</button>`).join('')}</nav>
     ${SETTINGS_GROUPS.map(group).join('')}
     ${adsPrivacy ? `<section class="settings-group" data-settings-group="Pubblicità"><h3>${glyph('shield', 16)} Pubblicità e privacy</h3><p class="parliament-note">Puoi rivedere o cambiare la scelta sui consensi per gli annunci in qualsiasi momento. Non inviamo posizione, data di nascita, genere né dati delle tue partite.</p><div class="setting-actions"><button class="secondary-button" data-menu-action="ads-privacy">Opzioni privacy della pubblicità</button></div></section>` : ''}
     <section class="settings-group" data-settings-group="Supporto"><h3>${glyph('users', 16)} Supporto</h3>${supportContact()}</section>
     <section class="settings-group settings-danger" data-settings-group="Pericolo"><h3>${glyph('alert', 16)} Zona pericolosa</h3><p class="parliament-note">Queste azioni sono definitive e chiedono una conferma.</p><div class="setting-actions"><button class="secondary-button danger" data-menu-action="clear-saves">Elimina tutti i salvataggi</button></div></section>
-    ${error ? `<p class="menu-error" role="alert">${esc(error)}</p>` : ''}`;
+    ${error ? `<p class="menu-error" role="alert">${esc(error)}</p>` : ''}`);
 }
 
 // Everything the main menu opens (saves, Hall of Fame, account, guide, settings, the first-run steps) is a dialog over the homepage, never a panel added under it. It closes with the

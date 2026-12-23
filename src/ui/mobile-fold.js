@@ -1,5 +1,5 @@
 // Less scrolling on a phone: the long lists of cards (people of the party, deputies' groups, ministers, institutes, countries, laws, the catalogue of politicians…) are one column of cards each, and a page of them is ten or
-// fourteen screens high. On a phone (≤600px) a list taller than a screen and a half is shown for the first screen and a bit, with a «Mostra tutto» button under it that opens it for good (remembered while the
+// fourteen screens high. On a phone (≤600px) a list taller than a screen and a fifth is shown for most of a screen, with a «Mostra tutto» button under it that opens it for good (remembered while the
 // page stays the same); the whole list is always in the page (a search, a check or a screen reader finds every card), only the height of the box is limited. On a computer nothing changes.
 // It runs after every drawing of the page, from app.js, and only on a phone: the module is not part of the first screen.
 const LISTS = '.pp-grid, .catalog-list, .obs-bars, .cabinet-grid, .contact-grid, .parliament-group-list, .dp-countries, .eu-grid, .law-board, .minister-list';
@@ -11,7 +11,7 @@ export const isPhone = () => typeof matchMedia === 'function' && matchMedia('(ma
 // Reading and writing are apart (ui/page-arrival.js reads the whole page once): `skip` says which lists are not looked at now.
 export function foldPlans(root, page = '', skip = () => false) {
   if (!isPhone() || !root?.querySelectorAll) return [];
-  const view = globalThis.innerHeight || 800, limit = Math.round(view * 1.1), threshold = Math.round(view * 1.5), plans = [];
+  const view = globalThis.innerHeight || 800, limit = Math.round(view * .85), threshold = Math.round(view * 1.2), plans = [];
   if (!wired) {
     wired = true;
     root.addEventListener('click', event => {

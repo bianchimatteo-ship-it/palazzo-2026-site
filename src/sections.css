@@ -773,7 +773,7 @@ html body .hq-activity-action select:not([multiple]) { width: 100%; max-width: 2
   .hemi-layout { order: 1; }
   .hemi-controls { order: 2; }
   .hemi-vote { order: 3; }
-  .hemi-controls label { flex-basis: 100%; }
+  .hemi-controls label { flex: 1 1 calc(50% - 6px); min-width: 0; } .hemi-controls label.hemi-search { flex-basis: 100%; }
   .hemi-switch { flex: 1 1 100%; }
   .hemi-switch button { flex: 1; }
   .hemi-seat { stroke-width: 1; }
@@ -2530,7 +2530,7 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .rg.tone-good { --rg-col: var(--good-ink, #6fcf97); } .rg.tone-warn { --rg-col: var(--gold-soft, #e0b84f); } .rg.tone-bad { --rg-col: var(--critical-ink, #ff8a80); } .rg.tone-neutral { --rg-col: var(--label, #9fb5a9); }
 .rg-sm { --rg-size: 52px; } .rg-md { --rg-size: 68px; } .rg-lg { --rg-size: 88px; }
 .rg-dial { display: grid; place-items: center; width: var(--rg-size); height: var(--rg-size); border-radius: 50%; background: radial-gradient(circle, var(--panel, #12251c) 61%, transparent 63%), conic-gradient(var(--rg-col) calc(var(--p, 0) * 1%), rgba(255,255,255,.13) 0); }
-.rg-dial b { font: 800 calc(var(--rg-size) * .30)/1 var(--font-head, system-ui); color: var(--ink, #f4f1e8); letter-spacing: -.02em; }
+.rg-dial b { font: 800 calc(var(--rg-size) * .30)/1 var(--font-head, system-ui); color: var(--ink, #f4f1e8); letter-spacing: -.02em; } .rg-dial.is-long b { font-size: calc(var(--rg-size) * .235); }
 .rg-label { color: var(--label, #9fb5a9); font: 750 12px/1.2 Manrope, system-ui, sans-serif; letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere; }
 .rg-sub { color: var(--muted, #8aa095); font-size: 12px; line-height: 1.25; }
 .rg-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 8px 6px; align-items: start; margin: 2px 0; }

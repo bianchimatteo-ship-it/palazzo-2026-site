@@ -1039,7 +1039,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const details = [...body.querySelectorAll('details')]; if (details.length === held.open.length) details.forEach((item, at) => { item.open = held.open[at]; });
     body.scrollTop = held.top;
     const group = settingsJumping && settingsJumping.until > Date.now() ? [...body.querySelectorAll('[data-settings-group]')].find(item => item.dataset.settingsGroup === settingsJumping.id) : null;
-    if (group) { group.tabIndex = -1; group.scrollIntoView({ block: 'start' }); group.focus({ preventScroll: true }); return; }
+    if (group) { const fold = group.querySelector('.settings-fold'); if (fold) fold.open = true; group.tabIndex = -1; group.scrollIntoView({ block: 'start' }); group.focus({ preventScroll: true }); return; }
     if (pendingConfirm) return;
     let target = null; try { target = held.focus ? body.querySelector(held.focus) : null; } catch { /* a value the selector cannot say */ }
     target?.focus?.({ preventScroll: true });
@@ -1720,7 +1720,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (settingsJump) {
       const group = [...(settingsJump.closest('.menu-popup-body, .settings-panel') ?? root).querySelectorAll('[data-settings-group]')].find(item => item.dataset.settingsGroup === settingsJump.dataset.settingsJump);
       const still = settings.interfaceMotion !== 'full' || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-      if (group) { settingsJumping = { id: group.dataset.settingsGroup, until: Date.now() + 1200 }; group.tabIndex = -1; group.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); group.focus({ preventScroll: true }); }
+      if (group) { const fold = group.querySelector('.settings-fold'); if (fold) fold.open = true; settingsJumping = { id: group.dataset.settingsGroup, until: Date.now() + 1200 }; group.tabIndex = -1; group.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' }); group.focus({ preventScroll: true }); }
       return;
     }
     let menuTarget =event.target.closest('[data-menu],[data-menu-close],[data-menu-action],[data-slot-load],[data-slot-delete],[data-slot-export],[data-version-restore],[data-version-export],[data-setting-key],[data-report-close],[data-account-action],[data-cloud-load],[data-cloud-delete],[data-conflict],[data-history-open],[data-history-restore]');
