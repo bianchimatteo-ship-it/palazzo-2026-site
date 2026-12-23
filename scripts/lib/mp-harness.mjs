@@ -3,6 +3,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { numberedToPlain } from './d1-params.mjs';
 import { nameLikeLogin } from './local-worker.mjs';
 import { PROFILE_SCHEMA } from '../../worker-profile.js';
+import { BILLING_SCHEMA } from '../../worker-billing.js';
+import { LEDGER_COLUMNS, REWARDS_SCHEMA } from '../../worker-rewards.js';
+import { CHESTS_SCHEMA } from '../../worker-chests.js';
 import { handleMultiplayer, resetMpSchemaCache } from '../../worker-multiplayer.js';
 
 export function createD1() {
@@ -31,7 +34,8 @@ export function createHarness({ start = '2027-01-10T08:00:00.000Z', enabled = tr
   let time = Date.parse(start);
   const clock = () => new Date(time);
   db.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, iterations INTEGER NOT NULL, created_at TEXT NOT NULL)');
-  for (const sql of PROFILE_SCHEMA) db.exec(sql);
+  for (const sql of [...PROFILE_SCHEMA, ...BILLING_SCHEMA, ...REWARDS_SCHEMA, ...CHESTS_SCHEMA]) db.exec(sql);   // the tables worker.js makes first
+  for (const [name, ddl] of LEDGER_COLUMNS.credit_ledger) db.exec(`ALTER TABLE credit_ledger ADD COLUMN ${name} ${ddl}`);
   nameLikeLogin(db.sqlite);   // (the names of these suites are the public ones: scripts/check-profile.mjs has the real behaviour)
   const addUsers = (...names) => { for (const name of names) db.sqlite.prepare('INSERT OR IGNORE INTO users (id, username, salt, hash, iterations, created_at) VALUES (?, ?, ?, ?, 1, ?)').run(`u-${name}`, name, 'salt', 'hash', '2027-01-01T00:00:00.000Z'); };
   const env = { ACCOUNTS: db, MULTIPLAYER_ENABLED: enabled ? '1' : '0' };

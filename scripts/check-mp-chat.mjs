@@ -12,7 +12,6 @@ const ok = (cond, label, extra = '') => { if (cond) { passed++; console.log(`  o
 try {
   const h = createHarness(), { db, call } = h;
   h.addUsers('ada', 'bea', 'cleo', 'dino');
-  db.exec('CREATE TABLE IF NOT EXISTS cosmetic_grants (user_id TEXT NOT NULL, item_id TEXT NOT NULL, source TEXT NOT NULL, season_id TEXT, granted_at TEXT NOT NULL, PRIMARY KEY (user_id, item_id))');
   let n = 0; const id = () => `msg-${String(++n).padStart(8, '0')}`;
   const send = (from, to, extra) => call(from, 'POST', '/api/mp/chat/messages', { with: to, id: id(), ...extra });
   const read = (who, to, q = '') => call(who, 'GET', `/api/mp/chat/messages?with=${encodeURIComponent(to)}${q}`);

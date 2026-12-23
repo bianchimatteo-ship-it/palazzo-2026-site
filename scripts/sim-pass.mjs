@@ -12,6 +12,8 @@ import { startCareer, playWeek } from './lib/long-run.mjs';
 import { createStandIns } from './lib/local-worker.mjs';
 import { REWARDS_SCHEMA, LEDGER_COLUMNS } from '../worker-rewards.js';
 import { BILLING_SCHEMA } from '../worker-billing.js';
+import { CHESTS_SCHEMA } from '../worker-chests.js';
+import { COMPENSATION, POOL, SEASON_PRIZES, SILVER_FIXED } from '../src/data/chests.js';
 const arg = (name, fallback) => Number(process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback), SEEDS = arg('seeds', 12), DAY = 86_400_000;
 const MINUTES_PER_WEEK = 4;   // one week of a career in the foreground, decisions included
 export const PLAYERS = {
@@ -24,7 +26,7 @@ const between = (rand, [a, b]) => a + Math.floor(rand() * (b - a + 1));
 const romeDay = at => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(at);
 async function season({ player, seed, videos }) {
   const { sqlite, d1: db } = createStandIns({ publicNames: false });
-  for (const sql of [...BILLING_SCHEMA, ...REWARDS_SCHEMA, ...P.PASS_SCHEMA, 'CREATE TABLE IF NOT EXISTS reward_time (user_id TEXT NOT NULL, scope TEXT NOT NULL, total_ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, scope))', 'CREATE TABLE IF NOT EXISTS save_state (user_id TEXT)']) sqlite.exec(sql);
+  for (const sql of [...BILLING_SCHEMA, ...REWARDS_SCHEMA, ...P.PASS_SCHEMA, ...CHESTS_SCHEMA, 'CREATE TABLE IF NOT EXISTS reward_time (user_id TEXT NOT NULL, scope TEXT NOT NULL, total_ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, scope))', 'CREATE TABLE IF NOT EXISTS save_state (user_id TEXT)']) sqlite.exec(sql);
   for (const [table, columns] of Object.entries(LEDGER_COLUMNS)) for (const [name, ddl] of columns) try { sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`); } catch { /* already there */ }
   const env = { PASS_ENABLED: '1' }, start = Date.parse(D.SEASON.startsAt), rand = seeded(`${player}|${seed}`), who = PLAYERS[player], user = 'u1', reached = {}, metric = Object.fromEntries(METRICS.map(key => [key, 0]));
   const role = rand() < who.roles ? ['sindaco', 'consigliere', 'parlamentare', 'ministro', 'segretario', 'amministratore'][Math.floor(rand() * 6)] : null, office = { sindaco: 'Sindaco', consigliere: 'Consigliere comunale', parlamentare: 'Deputato', ministro: 'Ministro', amministratore: 'Assessore' }[role] ?? null;
@@ -58,6 +60,10 @@ const sumOf = list => list.reduce((out, item) => ({ ...out, [item.type]: (out[it
 const week = Array.from({ length: 7 }, (_, k) => payloadOfDay(`2027-01-${String(11 + k).padStart(2, '0')}`).options[0]);
 const upTo = (track, level) => sumOf(D.TRACKS[track].filter(r => r.level <= level && r.voucher).map(r => r.voucher));
 report.economy.prizes = { settimanaDiAccessi: sumOf(week), passGratuito: upTo('free', 30), passPremium: upTo('premium', 30) };
+// The chests in funds: a silver one is its fixed voucher plus what the draw gives on average (every object already owned = its compensation, the worst case for the economy); a tricolore one only objects, so funds only as compensation.
+const silver = { atteso: SILVER_FIXED.amount, massimo: SILVER_FIXED.amount + COMPENSATION.argento.amount }, tricolore = { atteso: 0, massimo: COMPENSATION.tricolore.amount };
+report.economy.casse = { argento: silver, tricolore, estrazione: POOL };
+const topTen = SEASON_PRIZES.map(row => { const chest = row.chest === 'argento' ? silver : tricolore; return { posti: row.from === row.to ? `${row.from}` : `${row.from}-${row.to}`, buono: row.funds, casse: `${row.count} ${row.chest}`, fondiAttesi: row.funds + row.count * chest.atteso, fondiMassimi: row.funds + row.count * chest.massimo }; });
 for (const level of ['comunale', 'regionale', 'deputato']) {
   const run = await startCareer({ seed: 'economia', level, fast: true, territorial: level !== 'deputato' }), read = () => { const s = run.store.getState(); return { funds: s.game.resources.funds, capital: s.game.resources.politicalCapital, prep: s.game.prep ?? 0, treasury: Math.round(s.game.party?.org?.treasury?.balance ?? 0) }; };
   const first = read(); let income = 0, weeks = 26, last = first.funds; for (let k = 0; k < weeks; k++) { playWeek(run); const now = read(); if (now.funds > last) income += now.funds - last; last = now.funds; } const end = read();
@@ -66,6 +72,9 @@ for (const level of ['comunale', 'regionale', 'deputato']) {
   for (const player of Object.keys(PLAYERS)) { const p = report.seasons[player], lv = Math.floor(p.livelloMedio), days = p.sessioni, rot = round((report.economy.prizes.settimanaDiAccessi.funds ?? 0) / 7 * days), free = upTo('free', lv).funds ?? 0, prem = upTo('premium', lv).funds ?? 0, earned = Math.max(1, per * p.settimaneDiGioco); row[player] = { entrateDellaCarriera: round(earned), premiDellaSettimana: rot, passGratuito: free, passPremium: prem, quotaGratis: `${round((rot + free) / earned * 100)}%`, quotaConPremium: `${round((rot + free + prem) / earned * 100)}%` };
     // what the repeatable prize after level 30 adds, without and with the videos, next to the same income
     for (const [key, name] of [[player, 'oltreIl30'], [`${player}-con-video`, 'oltreIl30ConVideo']]) { const cycles = report.seasons[key].premiBonus, funds = round(cycles * D.XP.bonus.amount); row[player][name] = { cicli: cycles, fondi: funds, quota: `${round(funds / earned * 100, 1)}%` }; } }
+  // the prize of a season (one every 60 days) on ONE career: how many weeks of income it is worth, and next to the funds of the start
+  row.premiStagione = topTen.map(t => ({ ...t, settimaneDiEntrate: round(t.fondiAttesi / per, 1), settimaneDiEntrateMassimo: round(t.fondiMassimi / per, 1), suiFondiIniziali: `${round(t.fondiAttesi / first.funds * 100)}%` }));
+  row.cassaSettimanale = { settimaneDiEntrate: round(silver.atteso / per, 1), massimo: round(silver.massimo / per, 1) };
   report.economy[level] = row;
 }
 report.seconds = round((performance.now() - t0) / 1000);

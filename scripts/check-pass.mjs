@@ -74,6 +74,7 @@ try {
   // ---- 10. configuration, multiplayer, deletion
   env.PASS_CONFIG = JSON.stringify({ perLevel: 200, video: -4 }); eq([D.configOf(env.PASS_CONFIG).perLevel, D.configOf(env.PASS_CONFIG).video, D.configOf('rotto').perLevel], [200, 50, 100], 'I numeri si regolano dal server, solo entro limiti sensati.'); delete env.PASS_CONFIG;
   const code = ['duel/duel-engine.js', 'worker-mp-social.js', 'worker-mp-tracks.js'].map(f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join(''); ok(!/pass_|worker-pass|cosmetic_grants|entitlement/.test(code), 'Il Multiplayer non legge Pass, oggetti o acquisti: nessun effetto su punteggi, abbinamenti e partite.');
+  ok(!/\bFROM (cosmetic_grants|reward_chests|credit_ledger|pass_)/.test(readFileSync(new URL('../worker-mp-season.js', import.meta.url), 'utf8')), 'I premi della classifica si scrivono soltanto: nessuna lettura che torni in una partita.');
   await call(T.token, '/api/account', { method: 'DELETE', body: { confirm: 'ELIMINA', proof: 'a'.repeat(64) } }); eq(P.PASS_TABLES.map(t => one(`SELECT COUNT(*) AS n FROM ${t} WHERE user_id = ?`, T.id).n), [0, 0, 0, 0, 0, 0], 'Con l’account sparisce tutto del Pass.');
   console.log(`Politicando Pass verificato: ${checks} controlli.`);
 } finally { await local.close(); }

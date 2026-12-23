@@ -407,8 +407,8 @@ const matchRow = (h, id) => h.db.sqlite.prepare('SELECT * FROM mp_matches WHERE 
   h.advanceHours(24 * 70);
   const given = await awardSeasons(h.db, h.now());
   const awards = h.db.sqlite.prepare("SELECT * FROM mp_season_awards WHERE season = 'S1' ORDER BY position").all();
-  is(given === awards.filter(a => a.position > 0).length && awards.length <= 3, 'a fine stagione i primi tre ricevono un riconoscimento');
-  is(awards.filter(a => a.position > 0).every(a => /^stagione-(oro|argento|bronzo)$/.test(a.badge)), 'i riconoscimenti sono solo estetici (distintivi, nessun vantaggio)');
+  is(given === awards.filter(a => a.position > 0).length && awards.length <= 11, 'a fine stagione i primi dieci ricevono un riconoscimento');
+  is(awards.filter(a => a.position > 0).every(a => /^stagione-(oro|argento|bronzo|dieci)$/.test(a.badge)), 'i riconoscimenti sono solo estetici (distintivi, nessun vantaggio)');
   const second = await awardSeasons(h.db, h.now());
   is(second === 0, 'i riconoscimenti si assegnano una volta sola');
   const swept = await sweepMultiplayer(h.db, h.now(), { force: true });

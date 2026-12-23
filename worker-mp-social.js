@@ -11,6 +11,7 @@ import { SEARCH, SEARCH_SCHEMA, searchRoutes, sweepSearches } from './worker-mp-
 import { finishWithWinner as finishTracks } from './worker-mp-tracks.js';
 import { LIVE_LOBBY_MINUTES } from './duel/duel-rules.js';
 import { assertReaction, evidenceStatement, purgeChat, sweepChat, UNREAD_SQL } from './worker-mp-chat.js';
+import { prizeStatements, SEASON_PRIZES } from './worker-mp-season.js';
 import { REACTIONS } from './src/data/reactions.js';
 import { nameOf, namesOfMany, userByName, withPublicNames } from './worker-profile.js';   // every name is the PUBLIC one: the login never leaves the account
 export { namesOfMany };
@@ -45,7 +46,7 @@ export const SOCIAL = Object.freeze({
   retention: { snapshotsDays: 30, eventsDays: 120, finishedMatchesDays: 540, requestsDays: 3, challengesDays: 60, tournamentsDays: 540, reportsDays: 365 },
   rating: { start: 1000, k: 24, abandonPenalty: 10, pairWindowDays: 7, pairMax: 2, minWeeksShare: 1 / 3, rankedMinGames: 3, minReliability: 50, activityPerMatch: 3, activityCap: 45, reliabilityWeight: 0.4, pointsWeight: 0.75 },
   // the seasonal ranking restarts every 60 days (the cycle of the Politicando Pass: one constant, one epoch); the permanent «world» ranking never restarts
-  season: { days: 60, epoch: '2026-12-01T00:00:00.000Z', awards: 3 },
+  season: { days: 60, epoch: '2026-12-01T00:00:00.000Z', awards: 10 },
   tournament: { sizes: [4, 8, 16], startByHours: 48, maxActive: 3, inviteDays: 7 }
 });
 export const QUICK_MESSAGES = Object.freeze({
@@ -264,7 +265,7 @@ export const scoreOf = row => {
 };
 const RANKING_TEXT = 'Il punteggio nasce dal risultato delle partite competitive contro un altro giocatore e dalla forza degli avversari battuti (rating), più un piccolo bonus di attività effettiva (con un tetto) e una correzione per l’affidabilità. Non conta quante partite inizi né quanto spendi: le coppie che giocano troppe volte tra loro, le partite troppo brevi e quelle abbandonate subito non fanno punti. La classifica di stagione riparte ogni 60 giorni; quella mondiale non si azzera.';
 async function boardRows(db, season) {
-  const rows = (await db.prepare('SELECT r.user_id, r.rating, r.played, r.won, r.lost, r.completed, r.abandoned, r.ranked FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ? AND r.ranked >= ? AND COALESCE(s.ranking, 1) = 1 LIMIT 500').bind(season, SOCIAL.rating.rankedMinGames).all()).results ?? [];
+  const rows = (await db.prepare('SELECT r.user_id, r.rating, r.played, r.won, r.lost, r.completed, r.abandoned, r.ranked FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ? AND r.ranked >= ? AND COALESCE(s.ranking, 1) = 1 ORDER BY r.rating DESC, r.won DESC, r.user_id LIMIT 500').bind(season, SOCIAL.rating.rankedMinGames).all()).results ?? [];
   return rows.filter(row => { const rel = reliabilityOf(row); return rel === null || rel >= SOCIAL.rating.minReliability || row.played < 5; })
     .map(row => ({ row, ...scoreOf(row) })).sort((x, y) => y.score - x.score || y.row.won - x.row.won || (x.row.user_id < y.row.user_id ? -1 : 1));
 }
@@ -282,23 +283,31 @@ export async function rankingBoard(db, userId, season, at) {
   return {
     season, scope: season === SEASON_WORLD ? 'world' : 'season', range, daysLeft: range && seasonOf(at) === season ? Math.max(0, Math.ceil((Date.parse(range.end) - Date.parse(at)) / 86400000)) : null,
     rules: { minGames: SOCIAL.rating.rankedMinGames, start: SOCIAL.rating.start, k: SOCIAL.rating.k, activityPerMatch: SOCIAL.rating.activityPerMatch, activityCap: SOCIAL.rating.activityCap, reliabilityWeight: SOCIAL.rating.reliabilityWeight, pointsWeight: SOCIAL.rating.pointsWeight, seasonDays: SOCIAL.season.days, text: RANKING_TEXT },
-    board, awards,
+    board, awards, prizes: season === SEASON_WORLD ? [] : SEASON_PRIZES,
     you: mine ? { rating: mine.rating, ...parts, played: mine.played, won: mine.won, lost: mine.lost, ranked: mine.ranked, reliability: reliabilityOf(mine), position, needed: Math.max(0, SOCIAL.rating.rankedMinGames - mine.ranked) } : { rating: SOCIAL.rating.start, ...parts, played: 0, won: 0, lost: 0, ranked: 0, reliability: null, position: null, needed: SOCIAL.rating.rankedMinGames },
     at
   };
 }
-// At the end of a season the first three of the board receive a cosmetic badge (a title shown in the profile): no purchase, no advantage in a match. Once per season, idempotent.
+// At the end of a season the first ten of the board (fewer, when fewer are eligible) receive the prizes of data/chests.js: chests and vouchers in the deposit of the account, a title of the season, and for the first one the objects of the
+// champion. Nothing of it enters a match. ONCE for each season: the row of position 0 is written first by one run only, and every other statement of the same batch exists only if that row is of this run; two sweeps
+// at the same moment, or a retry, find it taken. An hour after the end, so that the matches closed in the last minute are counted. The permanent «world» ranking gives nothing.
+export const SEASON_BADGES = Object.freeze(['stagione-oro', 'stagione-argento', 'stagione-bronzo']);
 export async function awardSeasons(db, at) {
-  const current = seasonIndex(at);
+  const current = seasonIndex(plusH(at, -1));
   let given = 0;
   for (let index = Math.max(0, current - 3); index < current; index++) {
     const id = `S${index + 1}`;
-    if (await db.prepare('SELECT 1 AS one FROM mp_season_awards WHERE season = ?').bind(id).first()) continue;
-    const top = (await boardRows(db, id)).slice(0, SOCIAL.season.awards);
-    const badges = ['stagione-oro', 'stagione-argento', 'stagione-bronzo'];
-    const marker = db.prepare('INSERT OR IGNORE INTO mp_season_awards (season, position, user_id, rating, badge, at) VALUES (?, ?, ?, ?, ?, ?)');
-    if (!top.length) { await marker.bind(id, 0, '_nobody', 0, 'nessuno', at).run(); continue; }
-    for (let i = 0; i < top.length; i++) { await marker.bind(id, i + 1, top[i].row.user_id, top[i].score, badges[i], at).run(); given++; }
+    if (await db.prepare('SELECT 1 AS one FROM mp_season_awards WHERE season = ? LIMIT 1').bind(id).first()) continue;
+    const top = (await boardRows(db, id)).slice(0, SOCIAL.season.awards), run = top.length ? `_run:${randomHex(8)}` : '_nobody';
+    const mine = { sql: 'EXISTS (SELECT 1 FROM mp_season_awards WHERE season = ? AND position = 0 AND user_id = ?)', params: [id, run] };
+    const batch = [db.prepare("INSERT OR IGNORE INTO mp_season_awards (season, position, user_id, rating, badge, at) VALUES (?, 0, ?, 0, 'nessuno', ?)").bind(id, run, at)];
+    for (const [i, entry] of top.entries()) {
+      const position = i + 1, userId = entry.row.user_id;
+      batch.push(db.prepare(`INSERT OR IGNORE INTO mp_season_awards (season, position, user_id, rating, badge, at) SELECT ?, ?, ?, ?, ?, ? WHERE ${mine.sql}`).bind(id, position, userId, entry.score, SEASON_BADGES[i] ?? 'stagione-dieci', at, ...mine.params));
+      batch.push(...await prizeStatements(db, { season: id, position, userId, at, when: mine }));
+    }
+    const done = await db.batch(batch);
+    if (done[0]?.meta?.changes) given += top.length;
   }
   return given;
 }
