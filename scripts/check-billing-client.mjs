@@ -228,7 +228,7 @@ assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await 
   const shopCss = await read('src/shop.css'), views = await read('src/ui/shop-view.js');
   for (const token of ['--font-ui', '--font-head', '--font-display']) assert.ok(shopCss.includes(`var(${token}`), token);
   assert.ok(!/Playfair/i.test(shopCss + views) && !/@font-face|fonts\.googleapis/.test(shopCss)); ok('the shop uses the three fonts of the game (no Playfair, no new font)');
-  for (const v of ['#c4a66a', '#191714', '#211e1a']) assert.ok(shopCss.toLowerCase().includes(v), `the shop uses ${v}`);
+  for (const v of ['#c4a66a', '#2a2621', '#39342d']) assert.ok(shopCss.toLowerCase().includes(v), `the shop uses ${v}`);
   assert.ok(!/#f0cf85/i.test(shopCss)); assert.match(shopCss, /\.shop-sheet::before[^}]*#3f7458[^}]*#ece5d5[^}]*#a94a3c/); ok('warm charcoal surfaces, the gold of the game and the tricolour line');
   assert.ok(!/#f8e2a6|#fff2c6|#e0b960|#f6dc9a|#d9b45f|#e3c06a|#ffe|#ff0|#0ff|#00ffff|#39ff|#7fff00|lime|cyan|neon/i.test(shopCss), 'no lemon yellow, neon or cyan'); ok('no lemon yellow, neon or cyan in the shop styles');
   assert.ok(!/(#[0-9a-f]{6})[^;]*,\s*(#[0-9a-f]{6})[^;]*,\s*(#[0-9a-f]{6})[^;]*,\s*(#[0-9a-f]{6})[^;]*,\s*(#[0-9a-f]{6})/i.test(shopCss.replace(/linear-gradient\(90deg[^)]*\)/g, ''))); ok('no gradient piled on gradient');

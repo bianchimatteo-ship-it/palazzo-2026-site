@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { withBrowser } from './lib/browser.mjs';
 import { startLocalWorker } from './lib/local-worker.mjs';
 import { playedSave } from './lib/played-save.mjs';
-const SHOTS = !process.argv.includes('--no-shots'), OUT = new URL('../docs/qa/screenshots/monetizzazione/', import.meta.url).pathname; mkdirSync(OUT, { recursive: true });
+const SHOTS = !process.argv.includes('--no-shots'), OUT = new URL(`../docs/qa/screenshots/${process.argv.find(a => a.startsWith('--out='))?.slice(6) ?? 'monetizzazione'}/`, import.meta.url).pathname; mkdirSync(OUT, { recursive: true });
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const { save } = playedSave({ seed: 'salva', level: 'comunale', weeks: 5 });
 const local = await startLocalWorker({ port: 8844 });
@@ -61,8 +61,8 @@ try {
 
     // ---- the account ----
     await evaluate(`(async () => { const a = await import('/src/data/repositories/account-sync.js?v=${v}'); await a.register('salva.prova', 'PasswordDiProva1'); return true; })()`);
-    await menuPage('account'); ok(/Connesso come/.test(await text('[data-acct="account"]')) && /Mai/.test(await text('.ac-facts')), 'Account senza copie: ultima sincronizzazione mai.'); ok(!await count('[data-cloud-load]'), 'Non è un secondo elenco di partite.');
-    await click('[data-account-action="link"]'); await until(`document.querySelector('[data-sync-status="synced"]')`, 'sincronizzata'); ok(/Raggiungibile/.test(await text('.ac-facts')) && !/Mai/.test(await text('.ac-facts')), 'Ora l’ultima sincronizzazione c’è.'); await shot('dopo-account-1280');
+    await menuPage('account'); ok(/Connesso come/.test(await text('[data-acct="account"]')) && /Mai/.test(await text('.ac-facts')), 'Account senza copie: ultima sincronizzazione mai.'); ok(!await count('[data-cloud-load]'), 'Non è un secondo elenco di partite.'); ok(await count('[data-acct-state="none"]') === 1, 'Lo stato detto in una frase: ancora nulla online.');
+    await click('[data-account-action="link"]'); await until(`document.querySelector('[data-sync-status="synced"]')`, 'sincronizzata'); ok(/Raggiungibile/.test(await text('.ac-facts')) && !/Mai/.test(await text('.ac-facts')), 'Ora l’ultima sincronizzazione c’è.'); ok(/Tutto salvato online/.test(await text('[data-acct-state="ok"]')), 'Stato verde: tutto salvato online.'); await shot('dopo-account-1280');
     await play(); await openSave(); await type('name', 'Giunta nuova'); await type('note', 'Con la nota online'); await submit(); await until(`/Copia aggiornata sul tuo account/.test(document.querySelector('.sv-results')?.innerText ?? '')`, 'online confermato', 120); await shot('salva-online-1280');
     const cloud = local.sqlite.prepare('SELECT name, meta, revision, slot FROM saves').get(), meta = JSON.parse(cloud.meta); eq([cloud.name, meta.note, Boolean(meta.avatar?.face)], ['Giunta nuova', 'Con la nota online', true], 'Nome, nota e volto sono online.');
     await menuPage('carica'); await until(`document.querySelector('[data-cloud-row]')`, 'copie online'); ok(/Sincronizzata/.test(await text('[data-cloud-row]')) && /Con la nota online/.test(await text('[data-cloud-row]')), 'La scheda online.'); await shot('dopo-carica-1280');
@@ -73,7 +73,7 @@ try {
     // ---- the network is back, and another device has gone ahead: a conflict, both kept ----
     await evaluate(`globalThis.fetch = globalThis.__fetch; true`);
     await evaluate(`(async () => { const a = await import('/src/data/repositories/account-sync.js?v=${v}'); const now = (await a.listCloudSaves())[0], got = await a.downloadSave(now.slot, { commit: false }); const s = got.state; s.game.week.index += 3; s.game.week.number += 3; s.clock.currentDate = new Date(Date.parse(s.clock.currentDate) + 21 * 864e5).toISOString().slice(0, 10); await a.accountCall('/api/saves/' + now.slot, { method: 'PUT', body: { data: JSON.stringify(s), encoding: 'json', baseRevision: now.revision, name: 'Altro dispositivo', meta: { ...now.meta, week: s.game.week.index, gameDate: s.clock.currentDate } } }); return true; })()`);
-    await menuPage('account'); await click('[data-account-action="sync"]'); await until(`document.querySelector('[data-conflict-kind]')`, 'conflitto'); ok(/online è più avanti/.test(await text('.account-conflict')), 'Dice quale è più avanti.'); await shot('dopo-account-conflitto-1280');
+    await menuPage('account'); await click('[data-account-action="sync"]'); await until(`document.querySelector('[data-conflict-kind]')`, 'conflitto'); ok(/online è più avanti/.test(await text('.account-conflict')), 'Dice quale è più avanti.'); ok(/Devi scegliere una copia/.test(await text('[data-acct-state="bad"]')), 'Il conflitto viene prima di tutto.'); await shot('dopo-account-conflitto-1280');
     await menuPage('carica'); await until(`document.querySelector('[data-save-cloud="conflict"]')`, 'conflitto nella scheda'); ok(/Restano entrambe/.test(await text('[data-cloud-row]')), 'Le due copie restano.'); await shot('dopo-carica-conflitto-1280');
     const week = await inStore(`return store.getState().game.week.index;`); await click('[data-cloud-load]'); await until(`document.querySelector('.topbar')`, 'caricata da online'); eq(await inStore(`return [store.getState().game.week.index, store.listSlots().some(s => s.autoPreserve)];`), [week + 3, true], 'Caricare quella online conserva l’altra.'); await menuPage('account'); ok(!await count('[data-conflict-kind]'), 'Scelta fatta: nessun conflitto rimasto.');
     // ---- every width ----

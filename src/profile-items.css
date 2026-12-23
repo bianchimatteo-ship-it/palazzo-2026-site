@@ -51,3 +51,5 @@ html[data-ui-motion="reduced"] :is(.pi-portrait, .pi-card, .pi-room, .pi-badge, 
 html[data-ui-motion="reduced"] .rx *, html[data-ui-motion="off"] .rx * { animation: none !important; }
 /* a chest, closed or open (ui/prize-art.js); the movement of the opening is in src/chest.css */
 .kc { display: block; } .kc :is(.kc-inner, .kc-mouth, .kc-lining, .kc-glow) { visibility: hidden; } .kc.is-open :is(.kc-inner, .kc-mouth, .kc-lining, .kc-glow) { visibility: visible; } .kc.is-open :is(.kc-lid, .kc-seal) { visibility: hidden; }
+
+.pi-light { display: none; } .pi-scene .pi-light { display: inline; }

@@ -7,11 +7,12 @@ const FOCUSABLE = 'button:not([disabled]), [href], input, select, [tabindex]:not
 
 export function createShop({ avatar = () => null, translate = () => {}, service, careerLabel = () => null, openAccount = () => {}, openHub = () => {}, passView = () => null, onToggle = () => {}, doc = globalThis.document }) {
   let host = null, tab = 'evidenza', detail = null, opened = false, lastFocus = null, suppressClick = false;
+  let before = false;   // the fitting shows the person without the pack
   const looks = {};   // what the player tried on in the showcases of the packs: { pack: { field: id } }
   const railX = {};   // the horizontal position of every gallery (a new drawing must not send it back to the start)
   const reduced = () => Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
   let last = null;    // the piece touched last: named beside the figure
-  const view = () => ({ avatar: avatar(), last, tab, careerLabel: careerLabel(), looks, detail, ...(passView() ?? {}) });
+  const view = () => ({ avatar: avatar(), last, tab, careerLabel: careerLabel(), looks, detail, before, ...(passView() ?? {}) });
   // ---- the galleries: arrows, the fades at the edges and the little bar tell that there is more; the thumbs scroll with the finger, the wheel, the keys and a mouse drag ----
   function railState(railEl) {
     const strip = railEl.querySelector('.shop-thumbs'), bar = railEl.querySelector('.shop-rail-bar i');
@@ -57,14 +58,16 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
       const tabButton = t.closest('[data-shop-tab]');
       if (tabButton) { tab = tabButton.dataset.shopTab; detail = null; return draw({ top: true }); }
       const page = t.closest('[data-shop-detail]');
-      if (page) { detail = page.dataset.shopDetail || null; tab = 'personalizzazione'; draw({ top: true }); host.querySelector(detail ? '.shop-back' : '.shop-tab.is-on')?.focus({ preventScroll: true }); return; }
+      if (page) { before = false; detail = page.dataset.shopDetail || null; tab = 'personalizzazione'; draw({ top: true }); host.querySelector(detail ? '.shop-back' : '.shop-tab.is-on')?.focus({ preventScroll: true }); return; }
       const hub = t.closest('[data-shop-hub]');
       if (hub) { close(); openHub(hub.dataset.shopHub); return; }
       if (suppressClick) { suppressClick = false; event.preventDefault(); return; }
       const go = t.closest('[data-shop-rail-go]');
       if (go) { const strip = go.closest('[data-shop-rail]')?.querySelector('.shop-thumbs'); strip?.scrollBy({ left: Number(go.dataset.shopRailGo) * Math.max(120, strip.clientWidth * 0.8), behavior: reduced() ? 'auto' : 'smooth' }); return; }
       const look = t.closest('[data-shop-look]');
-      if (look) { const [pack, field, id] = look.dataset.shopLook.split(':'); looks[pack] = { ...(looks[pack] ?? {}), [field]: id }; last = { pack, field }; return draw(); }
+      if (look) { const [pack, field, id] = look.dataset.shopLook.split(':'); looks[pack] = { ...(looks[pack] ?? {}), [field]: id }; last = { pack, field }; before = false; return draw(); }
+      const side = t.closest('[data-shop-before]');
+      if (side) { before = Boolean(side.dataset.shopBefore); draw(); return void host.querySelector(`[data-shop-before="${before ? '1' : ''}"]`)?.focus({ preventScroll: true }); }
       const sheet = t.closest('[data-shop-sheet]');
       if (sheet) return void openSheet(sheet.dataset.shopSheet);
       const buy = t.closest('[data-shop-buy]');
