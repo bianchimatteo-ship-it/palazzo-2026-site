@@ -1,6 +1,8 @@
 // The persistent search for an opponent (worker-mp-search.js) on a test database with a controlled clock: the game is «closed» simply because nobody calls the server. SIMULATED: real accounts of the harness and the real outbox of
 // worker-push.js, but the provider of the notifications is a stand-in; the arrival on a physical phone is NOT proved here.
+import './lib/strict-sqlite.mjs';   // first: a numbered parameter that reached SQLite would stop the suite on every version of Node
 import { createHarness, samplePlayer } from './lib/mp-harness.mjs';
+import { numberedToPlain } from './lib/d1-params.mjs';
 import { handlePush, pushSweep, deliverPending } from '../worker-push.js';
 import { sweepMultiplayer } from '../worker-mp-social.js';
 import { searchPairing } from '../worker-multiplayer.js';
@@ -93,5 +95,9 @@ const outbox = like => rows('SELECT user_id, category, payload FROM push_outbox 
 { await h.call('elena', 'POST', '/api/mp/queue', { config: { game: 'partito', format: 'live', liveSeconds: 90 }, player: player('elena') }); const s = await h.call('elena', 'GET', '/api/mp/queue'); is(s.data.persistent === false, 'la diretta non promette di cercare a gioco chiuso');
   h.advanceSeconds(200); const f = await h.call('fabio', 'POST', '/api/mp/queue', { config: { game: 'partito', format: 'live', liveSeconds: 90 }, player: player('fabio') }); is(f.data.state === 'searching', 'chi ha chiuso la pagina non viene abbinato in diretta'); }
 for (const text of rows('SELECT payload FROM push_outbox').map(item => item.payload)) is(!/u-anna|u-bruno|@/.test(text), 'nessun ID interno o indirizzo nelle notifiche');
+// ---- 7. the stand-in speaks the dialect of D1: numbered parameters keep their meaning, none reaches SQLite as a name ----
+{ const [text, values] = numberedToPlain('SELECT ?1 AS a, ?2 AS b, ?1 AS c', ['x', 'y']); is(text === 'SELECT ? AS a, ? AS b, ? AS c' && values.join('') === 'xyx', 'un parametro numerato usato due volte ripete il suo valore');
+  const mixed = await h.db.prepare('SELECT ?2 AS a, ?1 AS b').bind('uno', 'due').first(); is(mixed.a === 'due' && mixed.b === 'uno', 'l’ordine dei numeri è rispettato, come su D1');
+  is(h.db.prepared.length > 100 && h.db.prepared.every(sql => !/\?\d/.test(sql)), 'nessun parametro numerato arriva a SQLite'); }
 if (failures.length) { console.log(`\nRicerca persistente: ${failures.length} controlli falliti su ${count}.`); process.exit(1); }
 console.log(`Ricerca persistente: ${count} controlli superati (server e notifiche simulati; la consegna su un telefono vero resta da provare).`);

@@ -6,6 +6,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { numberedToPlain } from './d1-params.mjs';
 import { nameKey } from '../../src/data/cosmetics.js';
 
 export function nameLikeLogin(sqlite) {
@@ -30,16 +31,8 @@ export function createStandIns({ publicNames = true } = {}) {
     async list({ prefix = '' } = {}) { return { keys: [...kvData.keys()].filter(name => name.startsWith(prefix)).map(name => ({ name })) }; }
   };
   const sqlite = new DatabaseSync(':memory:');
-  // D1 accepts numbered parameters (?1, ?2, the same one used twice); node:sqlite binds anonymous values in order, so a statement written with numbers is turned into plain «?» with its values
-  // repeated in the order they appear: the same meaning, nothing about the Worker changes (it is the stand-in that learns the dialect, the Worker is not at fault).
-  const numbered = (sql, params) => {
-    if (!/\?\d/.test(sql)) return [sql, params];
-    const values = [];
-    const plain = sql.replace(/\?(\d+)/g, (_, n) => { values.push(params[Number(n) - 1]); return '?'; });
-    return [plain, values];
-  };
   const statement = (sql, params = []) => {
-    const prepared = () => numbered(sql, params);
+    const prepared = () => numberedToPlain(sql, params);
     return {
       bind: (...values) => statement(sql, values),
       first: async () => { const [text, values] = prepared(); return sqlite.prepare(text).get(...values) ?? null; },

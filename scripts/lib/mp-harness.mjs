@@ -1,20 +1,25 @@
 // A Cloudflare D1 stand-in on node:sqlite and a driver for worker-multiplayer.js: the same SQL the Worker sends to D1 runs here, with a clock the test controls.
 import { DatabaseSync } from 'node:sqlite';
+import { numberedToPlain } from './d1-params.mjs';
 import { nameLikeLogin } from './local-worker.mjs';
 import { PROFILE_SCHEMA } from '../../worker-profile.js';
 import { handleMultiplayer, resetMpSchemaCache } from '../../worker-multiplayer.js';
 
 export function createD1() {
   const sqlite = new DatabaseSync(':memory:');
-  const statement = (sql, args = []) => ({
-    bind: (...values) => statement(sql, values),
-    run: async () => { const r = sqlite.prepare(sql).run(...args); return { success: true, meta: { changes: Number(r.changes) } }; },
-    first: async () => sqlite.prepare(sql).get(...args) ?? null,
-    all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
-    _exec: () => { const stmt = sqlite.prepare(sql); if (/^\s*(SELECT|WITH)/i.test(sql)) return { results: stmt.all(...args), meta: { changes: 0 } }; const r = stmt.run(...args); return { results: [], meta: { changes: Number(r.changes) } }; }
-  });
+  const prepared = [];   // the text that really reaches SQLite (a suite can look at it)
+  const statement = (sql, args = []) => {
+    const ready = () => { const [text, values] = numberedToPlain(sql, args); prepared.push(text); return [sqlite.prepare(text), values]; };
+    return {
+      bind: (...values) => statement(sql, values),
+      run: async () => { const [stmt, values] = ready(), r = stmt.run(...values); return { success: true, meta: { changes: Number(r.changes) } }; },
+      first: async () => { const [stmt, values] = ready(); return stmt.get(...values) ?? null; },
+      all: async () => { const [stmt, values] = ready(); return { results: stmt.all(...values) }; },
+      _exec: () => { const [stmt, values] = ready(); if (/^\s*(SELECT|WITH)/i.test(sql)) return { results: stmt.all(...values), meta: { changes: 0 } }; const r = stmt.run(...values); return { results: [], meta: { changes: Number(r.changes) } }; }
+    };
+  };
   return {
-    sqlite, prepare: sql => statement(sql),
+    sqlite, prepared, prepare: sql => statement(sql),
     batch: async list => { sqlite.exec('BEGIN'); try { const out = list.map(item => item._exec()); sqlite.exec('COMMIT'); return out; } catch (error) { sqlite.exec('ROLLBACK'); throw error; } },
     exec: sql => sqlite.exec(sql)
   };
