@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { createStandIns } from './lib/local-worker.mjs';
 
-const V = '?v=20261223-8';
+const V = '?v=20261223-9';
 const stand = createStandIns();
 const worker = (await import(`../worker.js?vault=${Date.now()}`)).default;
 const env = { ACCOUNTS: stand.d1, ADMIN_ARCHIVE: stand.kv, ASSETS: { fetch: async () => new Response('asset') } };

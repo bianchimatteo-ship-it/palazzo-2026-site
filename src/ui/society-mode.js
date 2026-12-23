@@ -1,19 +1,19 @@
 // Country, territories, citizens and media: the simulated society as the player sees it.
-import { formatDate } from '../core/time.js?v=20261223-8';
-import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261223-8';
-import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261223-8';
-import { illustration } from './illustrations.js?v=20261223-8';
-import { radar, rangeChart } from './chart-kit.js?v=20261223-8';
-import { artTile, contrastRatio, glyph } from './visuals.js?v=20261223-8';
+import { formatDate } from '../core/time.js?v=20261223-9';
+import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261223-9';
+import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261223-9';
+import { illustration } from './illustrations.js?v=20261223-9';
+import { radar, rangeChart } from './chart-kit.js?v=20261223-9';
+import { artTile, contrastRatio, glyph } from './visuals.js?v=20261223-9';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { breakdown, esc, levelState, lineChart, inkOn, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261223-8';
-import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261223-8';
-import { renderInstitutions } from './local-mode.js?v=20261223-8';
-import { kpiStrip } from './local-life-view.js?v=20261223-8';
-import { dashboardOf } from '../core/local-life-engine.js?v=20261223-8';
-import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261223-8';
-import { ringRow } from './rings.js?v=20261223-8';
-import { renderCountryDashboards } from './country-dashboards.js?v=20261223-8';
+import { breakdown, esc, levelState, lineChart, inkOn, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261223-9';
+import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261223-9';
+import { renderInstitutions } from './local-mode.js?v=20261223-9';
+import { kpiStrip } from './local-life-view.js?v=20261223-9';
+import { dashboardOf } from '../core/local-life-engine.js?v=20261223-9';
+import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261223-9';
+import { ringRow } from './rings.js?v=20261223-9';
+import { renderCountryDashboards } from './country-dashboards.js?v=20261223-9';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({

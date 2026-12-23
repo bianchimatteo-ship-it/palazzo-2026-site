@@ -1,17 +1,17 @@
 // MULTIPLAYER — the frame of the mode: its own, not the one of the career. A header across the whole width (the mark of the mode, its six places, who is playing, the way back to the game); in a match a scoreboard with the two
 // parties, the week and its clock, and the pages of the match right under it. On a phone the places are the bar at the bottom and its «Altro». The pages inside keep the cards, tables and KPIs of the career.
 // Every region is redrawn on its own and only when its text changes: a poll that moves one figure does not touch the header, the scroll or what the player is writing.
-import { esc } from './sections-kit.js?v=20261223-7';
-import { glyph, emblem } from './visuals.js?v=20261223-7';
-import { identityVars, partyIdentity } from './party-identity.js?v=20261223-7';
-import { partyLogoDataUrl } from './party-logo.js?v=20261223-7';
-import { avatarSvg } from './avatar-svg.js?v=20261223-7';
-import { avatarForGender } from '../core/avatar.js?v=20261223-7';
-import { realLogoOf } from './mp-parties.js?v=20261223-7';
-import { mpLink } from '../core/mp-client.js?v=20261223-7';
-import { modeLine } from './multiplayer-v2.js?v=20261223-7';
-import { S, WEEK_DAYS, daysLeft, planState, timer } from './mp-state.js?v=20261223-7';
-import { itemInfo, portrait } from './profile-items.js?v=20261223-7';
+import { esc } from './sections-kit.js?v=20261223-9';
+import { glyph, emblem } from './visuals.js?v=20261223-9';
+import { identityVars, partyIdentity } from './party-identity.js?v=20261223-9';
+import { partyLogoDataUrl } from './party-logo.js?v=20261223-9';
+import { avatarSvg } from './avatar-svg.js?v=20261223-9';
+import { avatarForGender } from '../core/avatar.js?v=20261223-9';
+import { realLogoOf } from './mp-parties.js?v=20261223-9';
+import { mpLink } from '../core/mp-client.js?v=20261223-9';
+import { modeLine } from './multiplayer-v2.js?v=20261223-9';
+import { S, WEEK_DAYS, daysLeft, planState, timer } from './mp-state.js?v=20261223-9';
+import { itemInfo, portrait } from './profile-items.js?v=20261223-9';
 
 const line = d => (size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const home = line('<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/>');
@@ -21,9 +21,16 @@ export const arrow = line('<path d="M5 12h14M13 6l6 6-6 6"/>');
 
 // ---------- who plays: the party and the politician of a seat, as every screen of the mode shows them ----------
 // `p` is a player as the server gives him (party, abbr, color, logo, ref, leader, avatar, gender) or the party of the game (name, abbr, color, logo, leader{}).
+// the logo of a party of one's own: the uploaded picture when it is here (the page asks for it once, `wantedLogos`), else the one drawn with shapes and symbols; of a real party, its own
+export const wantedLogos = new Set();
+export function logoOf(p) {
+  if (!p.logo) return realLogoOf(p.ref);
+  const id = p.logo.image; if (id && S.logos[id] === undefined) wantedLogos.add(id);
+  return (id && S.logos[id]) || partyLogoDataUrl({ ...p.logo, primary: p.color, text: p.abbr });
+}
 export function identityOf(p) {
   if (!p) return null;
-  const name = p.party ?? p.name ?? '', logo = p.logo ? partyLogoDataUrl({ ...p.logo, primary: p.color, text: p.abbr }) : realLogoOf(p.ref);
+  const name = p.party ?? p.name ?? '', logo = logoOf(p);
   return { ...partyIdentity({ party: { id: null, name, abbreviation: p.abbr, color: p.color }, logo }), name, abbreviation: p.abbr };
 }
 export const partyEmblem = (p, size = 'md') => { const x = identityOf(p); return x ? emblem({ label: x.name, abbreviation: x.abbreviation, color: x.accent, logo: x.logo }, size) : `<span class="emblem emblem-${size} emblem-ghost" aria-hidden="true">${glyph('user', 17)}</span>`; };

@@ -1,6 +1,6 @@
 // The shop overlay: opens from the top bar, the main menu and the avatar editor; keeps its own host element (outside the game's render cycle, so a game refresh never closes it) and talks to the billing service.
-import { renderShop, SHOP_TABS } from './shop-view.js?v=20261223-7';
-import { loadHubStyle } from './hub-kit.js?v=20261223-7';
+import { renderShop, SHOP_TABS } from './shop-view.js?v=20261223-9';
+import { loadHubStyle } from './hub-kit.js?v=20261223-9';
 
 const RETURN_KEY = 'politicando.shop.return';
 const DETAIL_OF = Object.freeze({ politicando_wardrobe_presidential: 'wardrobe_presidential', politicando_accessories: 'accessories', politicando_presidential_bundle: 'bundle' });
@@ -8,7 +8,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input, select, [tabindex]:not
 
 export function createShop({ avatar = () => null, translate = () => {}, service, careerLabel = () => null, openAccount = () => {}, openHub = () => {}, passView = () => null, api = null, afterChest = () => {}, onToggle = () => {}, doc = globalThis.document }) {
   // the two style sheets of the pages: fetched with the module, waited for by the app before the first opening
-  const styleReady = doc?.head ? Promise.all([loadHubStyle(doc), new Promise(done => { if (doc.querySelector('link[data-shop-pages]')) return done(); const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../shop-pages.css?v=20261223-7', import.meta.url).href; link.dataset.shopPages = '1'; link.onload = link.onerror = done; doc.head.append(link); })]) : Promise.resolve();
+  const styleReady = doc?.head ? Promise.all([loadHubStyle(doc), new Promise(done => { if (doc.querySelector('link[data-shop-pages]')) return done(); const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../shop-pages.css?v=20261223-9', import.meta.url).href; link.dataset.shopPages = '1'; link.onload = link.onerror = done; doc.head.append(link); })]) : Promise.resolve();
   let host = null, tab = 'evidenza', detail = null, opened = false, lastFocus = null, suppressClick = false;
   let before = false;   // the fitting shows the person without the pack
   const looks = {};   // what the player tried on in the showcases of the packs: { pack: { field: id } }
@@ -48,9 +48,9 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     if (focusedLook) host.querySelector(`[data-shop-look="${focusedLook}"]`)?.focus({ preventScroll: true });
   };
   // the sheet of a piece, the same of the profile and the Pass (ui/item-sheet.js): the figure is the player's own, the price is the one the store returned, and trying never gives anything
-  async function openSheet(value) {
-    const [pack, field, id] = value.split(':'), [{ openItemSheet }, { shopItemFacts }] = await Promise.all([import('./item-sheet.js?v=20261223-7'), import('./item-facts.js?v=20261223-7')]); if (!opened) return;
-    const answer = await openItemSheet({ ...shopItemFacts({ pack, field, id }, service, avatar()), translate, doc }); if (!opened || !answer) return;
+  async function openSheet(value, play = false) {
+    const [pack, field, id] = value.split(':'), [{ openItemSheet }, { shopItemFacts }] = await Promise.all([import('./item-sheet.js?v=20261223-9'), import('./item-facts.js?v=20261223-9')]); if (!opened) return;
+    const answer = await openItemSheet({ ...shopItemFacts({ pack, field, id }, service, avatar()), play, translate, doc }); if (!opened || !answer) return;
     if (answer.startsWith('buy:')) void buy(answer.slice(4), null); else if (answer === 'login') { close(); openAccount(); } else if (answer === 'pass') { close(); openHub('pass'); }
   }
   // what the shop shows of the account: read when it opens and after a chest; without network the pages stay complete, only without the player's own progress
@@ -68,10 +68,10 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     chestBusy = null; draw({ top: true }); void loadAccount();
   }
   async function openWon(id) {
-    const [{ openChestScene }, chest] = await Promise.all([import('./chest-scene.js?v=20261223-7'), api('/api/account/deposit').then(out => out.chests.find(item => item.id === id))]); if (!opened || !chest) return;
+    const [{ openChestScene }, chest] = await Promise.all([import('./chest-scene.js?v=20261223-9'), api('/api/account/deposit').then(out => out.chests.find(item => item.id === id))]); if (!opened || !chest) return;
     const post = (path, value) => api(`/api/account/deposit/chest/${path}`, { method: 'POST', body: { id: value } });
-    await openChestScene({ chest, avatar: avatar() ?? {}, translate, doc, seen: value => post('seen', value), open: value => post('open', value).catch(error => ({ ok: false, text: error?.status && error.status < 500 ? error.data?.error : null })) });
-    chestWon = null; afterChest(); await loadAccount(); draw(); host?.querySelector('.shop-tab.is-on')?.focus({ preventScroll: true });
+    const out = await openChestScene({ chest, avatar: avatar() ?? {}, translate, doc, seen: value => post('seen', value), open: value => post('open', value).catch(error => ({ ok: false, text: error?.status && error.status < 500 ? error.data?.error : null })) });
+    chestWon = null; afterChest(); if (out.item) { close(); return void openHub('profilo'); } await loadAccount(); draw(); host?.querySelector('.shop-tab.is-on')?.focus({ preventScroll: true });
   }
   const buy = async (id, offer) => { const out = await service.buy(id, offer); if (out?.chest) { chestWon = out.chest; tab = 'casse'; afterChest(); draw({ top: true }); void loadAccount(); } };
   function ensureHost() {
@@ -95,7 +95,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
       const side = t.closest('[data-shop-before]');
       if (side) { before = Boolean(side.dataset.shopBefore); draw(); return void host.querySelector(`[data-shop-before="${before ? '1' : ''}"]`)?.focus({ preventScroll: true }); }
       const sheet = t.closest('[data-shop-sheet]');
-      if (sheet) return void openSheet(sheet.dataset.shopSheet);
+      if (sheet) return void openSheet(sheet.dataset.shopSheet, sheet.dataset.shopPlay != null);
       const chest = t.closest('[data-shop-chest-try]');
       if (chest) return void tryChest(chest.dataset.shopChestTry);
       const won = t.closest('[data-shop-chest-open]');

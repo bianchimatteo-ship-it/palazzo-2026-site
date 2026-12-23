@@ -1,7 +1,7 @@
 // THE POLITICANDO PASS: one season (dates, levels, prizes), the missions, where the experience (XP) comes from and how much, the repeatable bonus after level 30. The dates are in season-clock.js; the game and the Worker read the same tables.
 // The Worker decides everything (worker-pass.js); PASS_CONFIG (a JSON variable) can change the numbers of XP and of the bonus without a new version, never the prizes already given.
 // The amounts were calibrated with scripts/sim-pass.mjs (docs/qa/pass-simulazione.json): they are parameters of TEST, not approved prices.
-import { SEASON_ONE, phaseOf, romeInstant } from './season-clock.js?v=20261223-8';
+import { SEASON_ONE, phaseOf, romeInstant } from './season-clock.js?v=20261223-9';
 export const LEVELS = 30;
 export const SEASON = Object.freeze({ id: 's1-istituzioni', number: 1, title: 'La vita delle Istituzioni', text: 'Dall’apertura dell’anno politico al lavoro in Aula: sessanta giorni di cerimonie, territorio e servizio pubblico.', startsAt: SEASON_ONE.startsAt, days: SEASON_ONE.days });
 

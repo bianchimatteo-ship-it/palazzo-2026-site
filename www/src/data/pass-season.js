@@ -1,8 +1,9 @@
-// THE POLITICANDO PASS: one season (dates, levels, prizes), the missions, where the experience (XP) comes from and how much, the repeatable bonus after level 30. No imports: the game and the Worker read the same tables.
+// THE POLITICANDO PASS: one season (dates, levels, prizes), the missions, where the experience (XP) comes from and how much, the repeatable bonus after level 30. The dates are in season-clock.js; the game and the Worker read the same tables.
 // The Worker decides everything (worker-pass.js); PASS_CONFIG (a JSON variable) can change the numbers of XP and of the bonus without a new version, never the prizes already given.
 // The amounts were calibrated with scripts/sim-pass.mjs (docs/qa/pass-simulazione.json): they are parameters of TEST, not approved prices.
+import { SEASON_ONE, phaseOf, romeInstant } from './season-clock.js?v=20261223-9';
 export const LEVELS = 30;
-export const SEASON = Object.freeze({ id: 's1-istituzioni', number: 1, title: 'La vita delle Istituzioni', text: 'Dall’apertura dell’anno politico al lavoro in Aula: sessanta giorni di cerimonie, territorio e servizio pubblico.', startsAt: '2027-01-10T23:00:00.000Z', days: 60 });
+export const SEASON = Object.freeze({ id: 's1-istituzioni', number: 1, title: 'La vita delle Istituzioni', text: 'Dall’apertura dell’anno politico al lavoro in Aula: sessanta giorni di cerimonie, territorio e servizio pubblico.', startsAt: SEASON_ONE.startsAt, days: SEASON_ONE.days });
 
 const F = amount => ({ type: 'funds', amount }), T = amount => ({ type: 'treasury', amount }), C = amount => ({ type: 'capital', amount }), P = amount => ({ type: 'prep', amount });
 const row = (level, name, extra) => Object.freeze({ level, name, ...extra });
@@ -108,6 +109,7 @@ export const seasonGoals = () => GOALS.map(item => ({ ...item, key: `g:${item.id
 // ---------- the calendar (UTC inside, Europe/Rome for whoever reads) ----------
 const DAY = 86_400_000;
 export function seasonNow(now = Date.now(), { startsAt = SEASON.startsAt, days = SEASON.days } = {}) {
-  const start = Date.parse(startsAt), end = start + days * DAY;
-  return { id: SEASON.id, number: SEASON.number, title: SEASON.title, startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString(), days, state: now < start ? 'futura' : now >= end ? 'finita' : 'in-corso', day: Math.max(0, Math.min(days - 1, Math.floor((now - start) / DAY))), week: Math.max(0, Math.min(Math.ceil(days / 7) - 1, Math.floor((now - start) / (7 * DAY)))) };
+  // the last day is counted on the calendar of Rome, so that the season closes at the hour it opened at even across the change of the clocks
+  const start = Date.parse(startsAt), end = startsAt === SEASON.startsAt ? romeInstant(SEASON_ONE.year, SEASON_ONE.month, SEASON_ONE.day + days) : start + days * DAY;
+  return { id: SEASON.id, number: SEASON.number, title: SEASON.title, startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString(), days, state: phaseOf(now, { startsAt: start, endsAt: end }), day: Math.max(0, Math.min(days - 1, Math.floor((now - start) / DAY))), week: Math.max(0, Math.min(Math.ceil(days / 7) - 1, Math.floor((now - start) / (7 * DAY)))) };
 }

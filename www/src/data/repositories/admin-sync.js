@@ -1,6 +1,6 @@
 // Network side of the shared admin archive: read it for every player, write it with the owner's session.
-import { loadAdminArchive, loadSharedArchive, setSharedArchiveTag, setSharedSessionToken, sharedArchiveTag, sharedCopyStored, sharedLogoRef, sharedSessionToken, storeSharedArchive } from './admin-store.js?v=20261223-7';
-import { isNativeApp, nativeApiOrigin } from './account-sync.js?v=20261223-7';
+import { loadAdminArchive, loadSharedArchive, setSharedArchiveTag, setSharedSessionToken, sharedArchiveTag, sharedCopyStored, sharedLogoRef, sharedSessionToken, storeSharedArchive } from './admin-store.js?v=20261223-9';
+import { isNativeApp, nativeApiOrigin } from './account-sync.js?v=20261223-9';
 
 const PRODUCTION_API = 'https://palazzo-2026-site.bianchimatteo657.workers.dev/api/admin';
 // On the Worker (and its local preview) the API is on the same site; GitHub Pages reads it from the Worker.
@@ -81,6 +81,11 @@ export async function verifySharedSession() {
   }
 }
 export function closeSharedSession() { setSharedSessionToken(null); verifiedToken = null; }
+// The owner leaves: the session ends on the server too, not only on this device (without the network it expires by itself after twelve hours).
+export function leaveSharedSession() {
+  const token = sharedSessionToken(); closeSharedSession();
+  if (token) void call('/session', { method: 'DELETE', headers: { authorization: `Bearer ${token}` } }, 8000).catch(() => null);
+}
 // Publishes the archive in use (corrections, added and hidden records) for every player. Logos are personal and are not part of it.
 export async function publishSharedArchive() {
   const token = sharedSessionToken();

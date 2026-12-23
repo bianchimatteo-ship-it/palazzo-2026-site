@@ -2,8 +2,9 @@
 //   · Banner: only on the secondary pages of BANNER_PAGES, never during a scene, the vote, the election night, the weekly report, a menu or the first start; hidden everywhere else.
 //   · Interstitial: only when the player closes a week (a natural pause), at most one every INTERSTITIAL.everyWeeks closed weeks, never within minGapMs of another interstitial or of a rewarded video, at most perDay a day,
 //     and never while an election, a campaign, the night, a scene or a vote is going on.
+//   · Multiplayer: no automatic format while one is there; one interstitial may follow a finished match, only when its result was closed and the player goes back to the home (onMatchClosed).
 //   · Rewarded video: always the player's choice (the button of the rewards page); this module only records the time it ended, to keep the interstitials away from it.
-import { BANNER_PAGES, INTERSTITIAL } from '../ads-config.js?v=20261223-7';
+import { BANNER_PAGES, INTERSTITIAL } from '../ads-config.js?v=20261223-9';
 
 const KEY = 'politicando.ads.v1';
 const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
@@ -191,6 +192,19 @@ export function createAdsManager({ adapter, autoAdsSuppressed = () => false, ban
       if (t - Math.max(memory.lastInterstitial ?? 0, memory.lastRewarded ?? 0) < rules.minGapMs) return false;
       const shown = await adapter.showInterstitial();
       if (shown) write({ weeks: 0, nextWeeks: Math.floor((Number.isFinite(rules.weeksMin) ? rules.weeksMin : rules.everyWeeks) + random() * ((Number.isFinite(rules.weeksMax) ? rules.weeksMax : rules.everyWeeks) - (Number.isFinite(rules.weeksMin) ? rules.weeksMin : rules.everyWeeks) + 1)), lastInterstitial: t, day: today, today: shownToday + 1 });
+      return shown;
+    },
+    // The only automatic ad that has to do with the Multiplayer: the result of a match that is over was read and closed, and the player chose to go back to the home. At most one for each match, and one chance only
+    // (a match read again later never brings another), within the same pause and the same daily ceiling of the interstitials of the career; the count of the weeks is not touched.
+    async onMatchClosed(id) {
+      const key = String(id ?? ''), seen = Array.isArray(memory.matches) ? memory.matches : [];
+      if (!key || seen.includes(key)) return false;
+      write({ matches: [...seen, key].slice(-60) });
+      if (!formatOn('interstitial') || autoAdsSuppressed()) return false;   // Ad-Free: nothing automatic
+      const rules = policyNow(), t = now(), today = dayOf(t), shownToday = memory.day === today ? (memory.today ?? 0) : 0;
+      if (shownToday >= rules.perDay || t - Math.max(memory.lastInterstitial ?? 0, memory.lastRewarded ?? 0) < rules.minGapMs) return false;
+      const shown = await adapter.showInterstitial();
+      if (shown) write({ lastInterstitial: t, day: today, today: shownToday + 1 });
       return shown;
     },
     noteRewarded() { write({ lastRewarded: now() }); },

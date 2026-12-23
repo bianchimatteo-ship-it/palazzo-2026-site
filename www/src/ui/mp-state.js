@@ -1,6 +1,6 @@
 // MULTIPLAYER — the state of the page and the small things every screen of the mode needs (money, times, costs of the plan of the week). One object, `S`, at module level: the element can be taken off the page and
 // put back (the menu, the career) without losing a match. Nothing here is saved in localStorage; the browser never computes a result, a share or a seat: it shows what the server says.
-import { esc, euro, num } from './sections-kit.js?v=20261223-7';
+import { esc, euro, num } from './sections-kit.js?v=20261223-9';
 
 export const STAT = { consensus: 'Consenso', popularity: 'Popolarità', reputation: 'Reputazione', notoriety: 'Notorietà', influence: 'Influenza', experience: 'Esperienza' };
 export const STATUS = { lobby: 'In attesa del secondo giocatore', ready: 'Da confermare', running: 'In corso', finished: 'Conclusa', abandoned: 'Annullata' };
@@ -10,12 +10,12 @@ export const DEAL_STATUS = { proposta: 'In attesa', accettata: 'In vigore', rifi
 export const S = {
   view: 'home', rules: null, matches: [], open: [], match: null, tab: 'turno', busy: '', error: '', notice: '', plan: null, acted: null,
   draft: null, joinCode: '', waitSince: {}, waitChoice: {}, listAt: 0, deal: { type: 'alleanza', weeks: 4, give: [], take: [], reform: '', payment: 0 }, expanded: {}, chart: { mode: 'share' }, dealFilter: 'tutte',
-  rkScope: 'season', friends: null, fsearch: { q: '', users: [], hint: '' }, profiles: {}, cards: {}, me: null, challengeId: null,
+  rkScope: 'season', history: null, friends: null, fsearch: { q: '', users: [], hint: '' }, profiles: {}, cards: {}, logos: {}, me: null, challengeId: null,
   aims: {}, epoch: 0, rulesError: '', hub: null, queue: null, searchNews: [], pushOn: null, stats: null, ranking: null, tournaments: null, tournament: null, settings: null, blocks: [], activity: [], quick: [], quickOf: null, quickFresh: null, talk: '', talkNews: 0, talkAt: 0, chat: null, chats: null, reactions: null, gamesTab: 'aperte', gamesAll: false, reportDone: null, reportMessage: null, reportDraft: null, rematch: null, beatAt: 0, pollAt: 0, tform: { size: 4, name: '' }, waitSeconds: 45
 };
 // What the page keeps for ONE account (lists, friends, stats, the open match, the draft…): at an account change (sign-out, another account) all of it is dropped, the in-flight requests are forgotten and the answers
 // still travelling are ignored (S.epoch).
-export const FRESH = { loading: false, joinPreview: null, rules: null, rulesError: '', matches: [], open: [], match: null, plan: null, acted: null, friends: null, hub: null, queue: null, searchNews: [], pushOn: null, stats: null, ranking: null, tournaments: null, tournament: null, tournamentCode: null, settings: null, blocks: [], activity: [], quick: [], quickOf: null, quickFresh: null, talk: '', talkNews: 0, talkAt: 0, chat: null, chats: null, reactions: null, gamesTab: 'aperte', gamesAll: false, reportTo: '', reportDone: null, reportMessage: null, reportDraft: null, rematch: null, profiles: {}, cards: {}, me: null, codeInfo: null, listAt: 0, view: 'home', joinCode: '', pendingJoin: null, pendingChallenge: null, status: undefined };
+export const FRESH = { loading: false, joinPreview: null, rules: null, rulesError: '', matches: [], open: [], match: null, plan: null, acted: null, friends: null, hub: null, queue: null, searchNews: [], pushOn: null, stats: null, ranking: null, tournaments: null, tournament: null, tournamentCode: null, settings: null, blocks: [], activity: [], quick: [], quickOf: null, quickFresh: null, talk: '', talkNews: 0, talkAt: 0, chat: null, chats: null, reactions: null, gamesTab: 'aperte', gamesAll: false, reportTo: '', reportDone: null, reportMessage: null, reportDraft: null, rematch: null, profiles: {}, cards: {}, logos: {}, me: null, codeInfo: null, listAt: 0, view: 'home', joinCode: '', pendingJoin: null, pendingChallenge: null, status: undefined };
 export const emptyPlan = () => ({ activities: [], respond: null, focus: null, slate: {}, appoint: null, contrast: null, court: [], reform: false, fee: null, govt: null, program: null, bill: null });
 
 export const pct = value => `${num(value, 1)}%`;

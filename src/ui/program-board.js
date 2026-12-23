@@ -1,10 +1,10 @@
 // What «Promesse» and «Programma» show at the top (Elezioni › Programma): the figures of the promises, their story, the filters; the figures of the programme, what does not hold in it, the path of a proposal. Everything is read from the
 // save (program-engine.js, program-proposals.js): a promise is a commitment the game checks, a proposal is a page of the programme, and the two are never counted together.
-import { PROMISE_SCOPES, PROMISE_SETTLED, PROMISE_RULES, PRIORITIES, clashesOf } from '../core/program-engine.js?v=20261223-8';
-import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261223-8';
-import { badge, card, esc, kpi, num } from './sections-kit.js?v=20261223-8';
-import { lineChart } from './charts.js?v=20261223-8';
-import { glyph } from './visuals.js?v=20261223-8';
+import { PROMISE_SCOPES, PROMISE_SETTLED, PROMISE_RULES, PRIORITIES, clashesOf } from '../core/program-engine.js?v=20261223-9';
+import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261223-9';
+import { badge, card, esc, kpi, num } from './sections-kit.js?v=20261223-9';
+import { lineChart } from './charts.js?v=20261223-9';
+import { glyph } from './visuals.js?v=20261223-9';
 
 const open = item => !PROMISE_SETTLED.includes(item.status);
 const weightOf = item => PRIORITIES[item.priority]?.weight ?? 1;

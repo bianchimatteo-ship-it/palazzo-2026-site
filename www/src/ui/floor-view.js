@@ -13,21 +13,23 @@ const proposerBlock = vote => `<dl class="floor-proposers">${partsOf(vote).map(i
 const LINE_LABELS = Object.freeze({ favorevole: 'a favore', contrario: 'contro', astenuto: 'per l’astensione' });
 
 // The notice of an open vote, with the two ways to attend it: on Home, in the bill's card, in the act's card. It names the measure and the assembly; it never tells a result (there is none yet).
-export function floorOffer(vote, { mode = null, compact = false } = {}) {
+export function floorOffer(vote, { mode = null, compact = false, row = false } = {}) {
   const resume = mode ? `<small data-floor-resume>${mode === 'diretta' ? 'Avevi scelto la diretta: la seduta riprende dal tuo voto.' : 'Avevi scelto la simulazione: manca solo il tuo voto.'}</small>` : '';
   const text = compact ? '' : `<small>${esc(vote.summary)}</small>`;
-  return `<section class="floor-offer${compact ? ' is-compact' : ''}" data-floor-offer="${esc(vote.id)}" data-floor-scope="${esc(vote.scope)}" aria-label="Votazione aperta">
-    <div><span class="section-kicker"><span>Votazione aperta</span> · <span>${esc(vote.reading)}</span></span><b class="floor-where"><span>${esc(vote.assemblyName)}</span>${vote.place ? ` · <span>${esc(vote.place)}</span>` : ''}</b><strong>${esc(vote.title)}</strong>${text}<small class="floor-meta"><span>${esc(vote.kindLabel)}</span> · ${proposerLine(vote)}</small><small>L’Aula attende il tuo voto: Favorevole, Contrario o Astenuto. La settimana non si chiude finché non hai votato.</small>${resume}</div>
+  const about = `<small class="floor-meta"><span>${esc(vote.kindLabel)}</span> · ${proposerLine(vote)}</small>`;
+  const lead = row ? `<details class="floor-more" data-remember="floor-${esc(vote.id)}"><summary>Di che cosa si tratta</summary>${text}${about}</details>` : `${text}${about}<small>L’Aula attende il tuo voto: Favorevole, Contrario o Astenuto. La settimana non si chiude finché non hai votato.</small>`;
+  return `<section class="floor-offer${compact ? ' is-compact' : ''}${row ? ' is-row' : ''}" data-floor-offer="${esc(vote.id)}" data-floor-scope="${esc(vote.scope)}" aria-label="Votazione aperta">
+    <div><span class="section-kicker"><span>Votazione aperta</span> · <span>${esc(vote.reading)}</span></span><b class="floor-where"><span>${esc(vote.assemblyName)}</span>${vote.place ? ` · <span>${esc(vote.place)}</span>` : ''}</b><strong>${esc(vote.title)}</strong>${lead}${resume}</div>
     <div class="floor-offer-actions">${vote.deferred ? '' : `<button type="button" class="primary-button floor-live" data-floor-open="${esc(vote.id)}" data-floor-mode="diretta">SEGUI IN DIRETTA</button>`}<button type="button" class="${vote.deferred ? 'primary-button floor-live' : 'secondary-button'}" data-floor-open="${esc(vote.id)}" data-floor-mode="simulata">${vote.deferred ? 'ESPRIMI IL TUO VOTO' : 'SIMULA VOTAZIONE'}</button></div>
   </section>`;
 }
-// All the open votes, as a band (Home).
+// All the open votes, as a band (Home): the first one in full, the others as short rows (the measure, the assembly, the two ways to vote; what it is about opens with a touch), so several votes in a week do not push the rest of Home away.
 export function floorBand(votes, modeOf = () => null) {
   if (!votes.length) return '';
-  return `<div class="floor-band" data-floor-band data-floor-count="${votes.length}">${votes.map(vote => floorOffer(vote, { mode: modeOf(vote.id) })).join('')}</div>`;
+  return `<div class="floor-band" data-floor-band data-floor-count="${votes.length}">${votes.map((vote, index) => floorOffer(vote, { mode: modeOf(vote.id), row: index > 0 })).join('')}</div>`;
 }
 
-import { trapFocus } from './focus-trap.js?v=20261223-7';
+import { trapFocus } from './focus-trap.js?v=20261223-9';
 let current = null, previousFocus = null;
 // Whether the floor-vote overlay is on screen right now (app.js: the ad banner is never shown while it is).
 export function isFloorOpen() { return current !== null; }

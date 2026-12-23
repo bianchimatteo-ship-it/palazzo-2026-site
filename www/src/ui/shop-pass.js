@@ -1,10 +1,13 @@
 // The Politicando Pass in the shop: the main offer of the first page and its own category. Level, claims and Premium are the answer of the Worker (GET /api/account/pass); without an account the season is shown as it is, with no invented
 // progress. Every picture is the reward itself (ui/hub-pass.js). No price is written: none is approved, so there is no button that promises a purchase.
-import { FREE, LEVELS, PREMIUM, chestLevels, rewardAt } from '../data/pass-season.js?v=20261223-7';
-import { avatarFullSvg } from './stage-art.js?v=20261223-7';
-import { chestSvg } from './prize-art.js?v=20261223-7';
-import { rewardArt, wear } from './hub-pass.js?v=20261223-7';
-import { bar, esc, glyph, number } from './hub-kit.js?v=20261223-7';
+import { FREE, LEVELS, PREMIUM, chestLevels, rewardAt } from '../data/pass-season.js?v=20261223-9';
+import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261223-9';
+import { itemArt } from './profile-items.js?v=20261223-9';
+import { pieceKind } from './item-where.js?v=20261223-9';
+import { avatarFullSvg } from './stage-art.js?v=20261223-9';
+import { chestSvg } from './prize-art.js?v=20261223-9';
+import { rewardArt, wear } from './hub-pass.js?v=20261223-9';
+import { bar, esc, glyph, number } from './hub-kit.js?v=20261223-9';
 
 const CHECK = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 8.4l3.2 3.2L13 4.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const LOCK = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.8" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -34,11 +37,15 @@ export function passHero(pass, avatar, { loggedIn = true } = {}) {
       <div class="sp-show"><span class="sp-rays" aria-hidden="true"></span><div class="sp-figure">${avatarFullSvg(wear(avatar, rewardAt('premium', LEVELS).items.slice(0, 3)), { size: 330, preview: true, label: 'Il look «Legislatura», premio del livello 30 Premium, sul tuo avatar' })}</div><div class="sp-chest">${chestSvg('tricolore', { size: 168 })}</div><p><b>${count.free} casse gratuite e ${count.premium} Premium</b><span>e il look completo del livello 30</span></p></div></div>
     <div class="sp-path"><div class="sp-lanes" aria-hidden="true"><span class="is-premium">Premium</span><span class="is-free">Gratis</span></div>${nearLevels(pass, avatar)}</div>${goals(pass, avatar)}</section>`;
 }
+// every object of the season that really moves, seen before anything is bought: the picture is still, the animation starts when it is asked for (ui/preview-player.js)
+const MOVING = Object.freeze([...FREE.map(row => ['free', row]), ...PREMIUM.map(row => ['premium', row])].sort((a, b) => a[1].level - b[1].level).flatMap(([track, row]) => (row.items ?? []).filter(id => ITEM_BY_ID[id]?.animated).map(id => ({ id, track, level: row.level }))));
+const PLAY = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M4.500 2.800V13.200L13 8Z" fill="currentColor"/></svg>';
+const moving = avatar => `<section class="sp-moving" aria-labelledby="sp-moving-h"><h3 id="sp-moving-h">Animazioni della stagione</h3><ul>${MOVING.map(({ id, track, level }) => `<li><button type="button" data-shop-sheet="oggetto:-:${esc(id)}" data-shop-play><span class="sp-moving-art">${itemArt(id, { avatar, size: 92 })}</span><b>${esc(ITEM_BY_ID[id].name)}</b><small>${esc(pieceKind(id))}</small><small>Livello ${level} · ${track === 'free' ? 'Gratis' : 'Premium'}</small><em class="sc-move">${PLAY}<span>Guarda animazione</span></em></button></li>`).join('')}</ul></section>`;
 const items = list => `<ul class="shop-list">${list.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
 export function passPage(pass, avatar, options) {
   const count = chestCount(), levels = track => chestLevels(track).map(row => row.level).join(', ');
   return `<div class="shop-section">${passHero(pass, avatar, options)}
     <div class="sp-tracks"><article class="sp-track is-free"><header><span>${chestSvg('argento', { size: 92 })}</span><div><h3>Percorso gratuito</h3><p>Per tutti, senza acquisti</p></div></header>${items([`${FREE.length} premi, uno ogni due livelli`, `${count.free} Casse Argento, ai livelli ${levels('free')}`, 'Fondi, capitale politico, preparazione e tesoreria per le tue carriere', 'Reazioni, una cornice e due titoli', 'Al livello 30 il trofeo della Prima Legislatura'])}</article>
-      <article class="sp-track is-premium"><header><span>${chestSvg('tricolore', { size: 92 })}</span><div><h3>Percorso Premium</h3><p>In più a quello gratuito</p></div></header>${items([`${PREMIUM.length} premi, uno a ogni livello`, `${count.premium} casse: una Argento al livello 18, due Tricolore ai livelli 24 e 28`, 'Tre completi interi, con pantaloni e scarpe, e altri tre abiti', 'Cornici, ambienti e animazioni che non sono in vendita nel Negozio', 'Al livello 30 il look Legislatura e 30 giorni di Ad-Free'])}${pass?.premium.active ? `<p class="shop-tile-state">${CHECK}<span>Premium attivo</span></p>` : `<p class="shop-tile-state is-locked">${LOCK}<span>Premium non è ancora in vendita</span></p>`}</article></div>
+      <article class="sp-track is-premium"><header><span>${chestSvg('tricolore', { size: 92 })}</span><div><h3>Percorso Premium</h3><p>In più a quello gratuito</p></div></header>${items([`${PREMIUM.length} premi, uno a ogni livello`, `${count.premium} casse: una Argento al livello 18, due Tricolore ai livelli 24 e 28`, 'Tre completi interi, con pantaloni e scarpe, e altri tre abiti', 'Cornici, ambienti e animazioni che non sono in vendita nel Negozio', 'Al livello 30 il look Legislatura e 30 giorni di Ad-Free'])}${pass?.premium.active ? `<p class="shop-tile-state">${CHECK}<span>Premium attivo</span></p>` : `<p class="shop-tile-state is-locked">${LOCK}<span>Premium non è ancora in vendita</span></p>`}</article></div>${moving(avatar)}
     <p class="shop-fine">Con Premium riscatti anche il percorso gratuito: in tutto ${count.free + count.premium} casse. Ogni ricompensa riscattata resta tua anche a stagione finita. Il Pass non vende livelli né XP e non dà vantaggi nelle partite Multiplayer.</p></div>`;
 }

@@ -21,7 +21,7 @@ export function createProfileService({ api, username = () => null, onChange = ()
     if (username() !== user) return;
     const next = { stale: false, error: null };
     if (profile) { next.profile = profile; onItems(profile.items.map(item => item.id).filter(id => id.startsWith('avatar-'))); }
-    if (pass) { next.passOn = pass.enabled !== false; next.pass = next.passOn ? pass : null; }
+    if (pass) { next.passOn = pass.enabled !== false; next.pass = next.passOn ? { ...pass, receivedAt: Date.now() } : null; }
     patch(next); keep();
   };
   const reason = error => (error?.status === 404 || error?.status === 405 ? 'assente' : error?.status === 401 ? 'session' : !error?.status || error.status >= 500 ? 'offline' : 'errore');

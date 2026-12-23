@@ -5,7 +5,7 @@
 //
 // Coordinates: the stage is 640 x 360 units; `x` is the centre of the figure, `y` the line of its feet (the lower, the nearer to the camera); `s` the scale of the figure (nearer = bigger).
 
-import { formatOf } from './studio-lines.js?v=20261223-7';
+import { formatOf } from './studio-lines.js?v=20261223-9';
 
 export const STAGE_W = 640, STAGE_H = 360;
 export const depthScale = y => Math.max(0.2, Math.min(0.72, 0.3 + (y - 170) / 190 * 0.34));
@@ -99,7 +99,7 @@ const RALLY_CAMERA = { arrivo: 'panorama', cammino: 'follow', saluto: 'stage', t
 const VOTE_POSES = {
   ingresso: { x: 560, y: 262, path: [{ x: 600, y: 262 }, { x: 560, y: 262 }], gesture: null, prop: 'desk', booth: 'open' },
   banco: { x: 300, y: 300, path: [{ x: 440, y: 300 }, { x: 300, y: 300 }], gesture: 'prende', prop: 'hand', booth: 'open' },
-  cabina: { x: 474, y: 286, path: [{ x: 400, y: 318 }, { x: 474, y: 300 }], gesture: null, prop: 'hand', booth: 'closed' },
+  cabina: { x: 474, y: 286, path: [{ x: 400, y: 318 }, { x: 474, y: 300 }], gesture: 'piega', prop: 'hand', booth: 'closed' },
   // in the booth the voter stays in view above the curtain (head, shoulders, hands): the ballot is in the hand that writes, then folded in both, never hidden or floating
   voto: { x: 474, y: 286, gesture: 'scrive', prop: 'hand', booth: 'closed' },
   piega: { x: 474, y: 286, gesture: 'piega', prop: 'folded', booth: 'closed' },

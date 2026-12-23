@@ -3,7 +3,7 @@
 // «Ridotte» or «Disattivate» (or when the system asks for less motion) nothing moves and the markup already shows the final values. A new page (or week) replaces the animation in progress; nothing keeps
 // running afterwards: no timer, no frame, no listener is left once the animation ends.
 const DURATION = 680;
-let frame = 0, lastKey = null, active = [];
+let frame = 0, lastKey = null, active = [], startedAt = 0;
 const raf = fn => (globalThis.requestAnimationFrame ?? (cb => setTimeout(() => cb(Date.now()), 16)))(fn);
 const caf = id => (globalThis.cancelAnimationFrame ?? clearTimeout)(id);
 const ease = t => 1 - (1 - t) ** 3;
@@ -27,7 +27,9 @@ watchSystemMotion();
 // `key` identifies what is on screen (page + week): the same key does not play again after a redraw.
 export function playUiMotion(root, { motion = 'off', key = '' } = {}) {
   if (!root || motion !== 'full' || reducedBySystem()) { stopUiMotion(); lastKey = key; return false; }
-  if (key === lastKey) return false;
+  // (the same page drawn again while its figures are still counting: the new elements go on from the same instant)
+  const resumed = key === lastKey && frame !== 0;
+  if (key === lastKey && !resumed) return false;
   stopUiMotion(); lastKey = key;
   const items = [];
   root.querySelectorAll('.page-wrap .rg-dial').forEach((dial, index) => {
@@ -47,8 +49,8 @@ export function playUiMotion(root, { motion = 'off', key = '' } = {}) {
   });
   if (!items.length) return false;
   active = items;
-  for (const item of items) item.update(0);
-  const start = performance.now();
+  const start = resumed ? startedAt : performance.now(); startedAt = start;
+  for (const item of items) item.update(resumed ? ease(Math.min(1, Math.max(0, (performance.now() - start - item.delay) / DURATION))) : 0);
   const tick = now => {
     frame = 0;
     let running = false;

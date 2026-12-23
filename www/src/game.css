@@ -78,7 +78,7 @@
 .hq-choice small { color:var(--muted); font-size:12px; line-height:1.4; }
 .hq-choice em,.hq-activity-action em { color:var(--bad-ink); font-size:12px; font-style:normal; }
 .hq-cost { display:flex; flex-wrap:wrap; gap:4px; }
-.hq-cost span { padding:2px 6px; border:1px solid var(--line); border-radius:3px; background:var(--panel); color:#c1c3b7; font-size:12px; white-space:nowrap; }
+.hq-cost span { display:inline-flex; align-items:center; gap:5px; line-height:1.35; padding:2px 7px; border:1px solid var(--line); border-radius:3px; background:var(--panel); color:#c1c3b7; font-size:12px; white-space:nowrap; } .hq-cost span i { display:inline-grid; place-items:center; flex:none; } .hq-cost span i svg { display:block; }
 
 .hq-note { padding:10px 12px; border-left:3px solid var(--gold-dim); background:var(--panel-3); color:var(--sage); font-size:12px; line-height:1.5; }
 .hq-note.danger { border-left-color:var(--terracotta-deep); background:var(--panel-3); color:#d5a08d; }

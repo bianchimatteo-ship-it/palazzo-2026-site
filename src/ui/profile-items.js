@@ -1,15 +1,15 @@
 // The drawings of what a PROFILE wears (data/cosmetics.js): frames, backgrounds, rooms, badges, trophies, entrances and victory effects. Every id has a drawing of its own (scripts/check-pass-assets.mjs draws them all); no image file.
 // The movement is in src/profile-items.css, asked for by this module, and stops with «reduced motion»: every drawing is complete also when still.
-import { ITEM_BY_ID, slotOf } from '../data/cosmetics.js?v=20261223-8';
-import { avatarFullSvg } from './stage-art.js?v=20261223-8';
-import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261223-8';
-import { CATEGORY_GLYPH, medal } from './profile-art.js?v=20261223-8';
-import { glyph } from './visuals.js?v=20261223-8';
-import { avatarSvg } from './avatar-svg.js?v=20261223-8';
-import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, leaf, polar, ribbon, starPath, uid } from './art-kit.js?v=20261223-8';
-import { PRIZE_BADGE, PRIZE_CARD, PRIZE_EFFECT, PRIZE_FRAME, PRIZE_ROOM, reactionSvg } from './prize-art.js?v=20261223-8';
+import { ITEM_BY_ID, slotOf } from '../data/cosmetics.js?v=20261223-9';
+import { avatarFullSvg } from './stage-art.js?v=20261223-9';
+import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261223-9';
+import { CATEGORY_GLYPH, medal } from './profile-art.js?v=20261223-9';
+import { glyph } from './visuals.js?v=20261223-9';
+import { avatarSvg } from './avatar-svg.js?v=20261223-9';
+import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, leaf, polar, ribbon, starPath, uid } from './art-kit.js?v=20261223-9';
+import { PRIZE_BADGE, PRIZE_CARD, PRIZE_EFFECT, PRIZE_FRAME, PRIZE_ROOM, reactionSvg } from './prize-art.js?v=20261223-9';
 
-export const loadItemStyle = (doc = globalThis.document) => { if (!doc?.head || doc.querySelector('link[data-items-css]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../profile-items.css?v=20261223-8', import.meta.url).href; link.dataset.itemsCss = '1'; doc.head.append(link); };
+export const loadItemStyle = (doc = globalThis.document) => { if (!doc?.head || doc.querySelector('link[data-items-css]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../profile-items.css?v=20261223-9', import.meta.url).href; link.dataset.itemsCss = '1'; doc.head.append(link); };
 
 // ---------- frames: 120 x 120, the portrait inside a circle of radius 44 ----------
 const FRAME = {

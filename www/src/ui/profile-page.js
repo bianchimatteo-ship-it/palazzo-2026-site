@@ -1,0 +1,19 @@
+// «Profilo»: the card of the politician. Who they are (portrait, profession, home), what they hold (office, territory, party: each opens its page) and the six numbers of the career, as measures and as one shape.
+// Every value comes from the statistics of the game; one that does not exist yet is shown as missing, never as zero. Loaded when the page is opened.
+import { radar } from './chart-kit.js?v=20261223-9';
+import { esc } from './charts.js?v=20261223-9';
+import { glyph } from './visuals.js?v=20261223-9';
+
+const STATS = Object.freeze([['popularity', 'Popolarità', 'heart', 'quanto piaci ai cittadini'], ['reputation', 'Reputazione', 'shield', 'quanto ti credono affidabile'], ['consensus', 'Consenso', 'chart', 'quanti ti voterebbero'], ['experience', 'Esperienza', 'book', 'gli anni e gli incarichi'], ['influence', 'Influenza', 'crown', 'quanto pesi nelle decisioni'], ['notoriety', 'Notorietà', 'news', 'quanti ti conoscono']]);
+const one = value => String(Math.round(Number(value) * 10) / 10).replace('.', ',');
+export function renderProfilePage({ player, portrait = '', office = '', territory = '', party = '', stats = {} }) {
+  if (!player) return '<div class="profile-page pf"><section class="pf-lead"><div class="pf-who"><span class="section-kicker">IL TUO POLITICO</span><h2>Nessun profilo creato</h2><p>Crea una carriera per definire il tuo profilo.</p><button class="primary-button" data-action="new-career">Nuova carriera</button></div></section></div>';
+  const fact = (icon, label, value, page, action) => `<button type="button" class="pf-fact" data-nav="${page}"><span class="pf-ico">${glyph(icon, 20)}</span><span><small>${label}</small><strong>${esc(value)}</strong><em>${action}</em></span><i class="pf-go" aria-hidden="true">→</i></button>`;
+  const known = STATS.map(([metric, label, icon, hint]) => ({ label, icon, hint, record: stats[metric] ?? null }));
+  const axes = known.filter(item => item.record).map(item => ({ label: item.label, value: Math.max(0, Math.min(100, Number(item.record.value) || 0)) }));
+  const row = ({ label, icon, hint, record }) => { const value = record ? Math.max(0, Math.min(100, Number(record.value) || 0)) : null; return `<li class="${value === null ? 'is-missing' : value >= 60 ? 'is-high' : value >= 30 ? 'is-mid' : 'is-low'}"><span class="pf-ico">${glyph(icon, 18)}</span><span class="pf-stat"><b>${label}</b><small>${hint}</small></span><strong>${value === null ? '—' : one(record.value)}${value === null ? '' : record.unit === '%' ? '<i>%</i>' : '<i>/100</i>'}</strong><span class="pf-bar" aria-hidden="true"><i style="--w:${value ?? 0}%"></i></span></li>`; };
+  return `<div class="profile-page pf"><section class="pf-lead profile-page-lead"><div class="hero-avatar has-avatar pf-portrait">${portrait}</div><div class="pf-who"><span class="section-kicker">IL TUO POLITICO</span><h2>${esc(player.displayName)}</h2><p>${esc(player.previousProfession)} · residente a ${esc(player.municipality)}, ${esc(player.region)}</p><div class="pf-actions"><button type="button" class="secondary-button compact" data-action="avatar-editor">Modifica avatar</button><button type="button" class="ghost-button compact" data-action="photo-avatar">Crea da una foto</button></div></div></section>
+    <div class="pf-facts">${fact('briefcase', 'Incarico', office || 'Da assegnare', 'carriera', 'Apri la carriera')}${fact('town', 'Territorio', territory || 'Italia', 'territori', 'Apri le amministrazioni')}${fact('flag', 'Partito', party || 'Indipendente', 'partito', 'Apri il partito')}</div>
+    <section class="pf-stats"><h3>Statistiche</h3><div class="pf-stats-body"><ul>${known.map(row).join('')}</ul>${axes.length > 2 && axes.some(item => item.value > 0) ? `<div class="pf-shape">${radar(axes, { label: 'Profilo del politico', size: 320 })}</div>` : ''}</div></section>
+    <button class="text-link" data-nav="politici">Esplora i profili politici</button></div>`;
+}

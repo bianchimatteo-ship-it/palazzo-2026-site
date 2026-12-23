@@ -2,8 +2,8 @@
 // headquarters, the committee room, the newsroom and the room of the Council of Ministers. Each room is a back layer (walls, windows, furniture), the characters (the same ones the other stages use,
 // made from the avatars of the game), and a front layer (the table in front of whoever sits). Name straps with the full name and the role of everyone are drawn over the camera (never cut: the text is
 // wrapped). Loaded with the scene page; it registers its settings in stage-art.js. Nothing here decides anything: it draws the poses that core/activity-scenes.js gives.
-import { actorSvg, inkOn, registerStageSetting, strap } from './stage-art.js?v=20261223-7';
-import { ambienceOf } from '../data/activity-scene-variety.js?v=20261223-7';
+import { actorSvg, inkOn, registerStageSetting, strapsInFrame } from './stage-art.js?v=20261223-9';
+import { ambienceOf } from '../data/activity-scene-variety.js?v=20261223-9';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const R = (x, y, w, h, fill, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${extra ? ` ${extra}` : ''}/>`;
@@ -126,13 +126,13 @@ const OPEN_AIR = new Set(['mercato', 'cantiere', 'piazza-comizio']);
 const DECOR = [
   setting => OPEN_AIR.has(setting)
     ? `<g class="rm-decor">${[[24, 190], [596, 196]].map(([x, y]) => `<g transform="translate(${x},${y})">${R(-4, 0, 8, 30, '#6b5a40')}<circle cx="0" cy="-6" r="20" fill="#5a8a4c"/><circle cx="-12" cy="4" r="13" fill="#4c7a40"/></g>`).join('')}</g>`
-    : `<g class="rm-decor">${[[30, 168], [604, 172]].map(([x, y]) => `<g transform="translate(${x},${y})">${R(-9, 20, 18, 22, '#8a5a3a')}<path d="M0 20C-14 6-12-8 0-18C12-8 14 6 0 20Z" fill="#4c8a52"/><path d="M0 20C-22 14-26 0-18-10" stroke="#3f7a47" stroke-width="3" fill="none"/></g>`).join('')}${R(268, 48, 104, 8, '#c9bfa6', 'opacity=".35"')}</g>`,
+    : `<g class="rm-decor">${[[30, 168], [604, 172]].map(([x, y]) => `<g transform="translate(${x},${y})">${R(-9, 20, 18, 22, '#8a5a3a')}<path d="M0 20C-14 6-12-8 0-18C12-8 14 6 0 20Z" fill="#4c8a52"/><path d="M0 20C-22 14-26 0-18-10" stroke="#3f7a47" stroke-width="3" fill="none"/></g>`).join('')}</g>`,
   setting => OPEN_AIR.has(setting)
     ? `<g class="rm-decor">${R(0, 20, 640, 5, '#7a6a52', 'opacity=".5"')}${Array.from({ length: 9 }, (_, i) => `<path d="M${30 + i * 72} 24l8 16l8-16z" fill="${['#cd2b35', '#f5f3ec', '#1f8a4c'][i % 3]}" opacity=".85"/>`).join('')}</g>`
-    : `<g class="rm-decor">${[110, 320, 530].map(x => `<g transform="translate(${x},0)">${R(-1, 0, 2, 22, '#554a3a')}<path d="M-16 22H16L10 38H-10Z" fill="#e9d79a"/><ellipse cx="0" cy="40" rx="9" ry="3" fill="#fff6c8" opacity=".7"/></g>`).join('')}${R(560, 70, 60, 44, '#f4efe0', 'stroke="#8f8573" opacity=".9"')}${R(566, 78, 22, 14, '#d9a05b')}${R(592, 78, 22, 14, '#7fb0c8')}</g>`,
+    : `<g class="rm-decor">${[110, 530].map(x => `<g transform="translate(${x},0)">${R(-1, 0, 2, 22, '#554a3a')}<path d="M-16 22H16L10 38H-10Z" fill="#e9d79a"/><ellipse cx="0" cy="40" rx="9" ry="3" fill="#fff6c8" opacity=".7"/></g>`).join('')}${R(560, 70, 60, 44, '#f4efe0', 'stroke="#8f8573" opacity=".9"')}${R(566, 78, 22, 14, '#d9a05b')}${R(592, 78, 22, 14, '#7fb0c8')}</g>`,
   setting => OPEN_AIR.has(setting)
-    ? `<g class="rm-decor">${R(250, 14, 140, 20, '#2f5d62', 'opacity=".9"')}<path d="M262 34v22M378 34v22" stroke="#554a3a" stroke-width="3"/></g>`
-    : `<g class="rm-decor">${R(0, 0, 40, 214, '#7a2d3a', 'opacity=".55"')}${R(600, 0, 40, 214, '#7a2d3a', 'opacity=".55"')}<g transform="translate(320,36)"><circle r="16" fill="#f4efe0" stroke="#554a3a" stroke-width="3"/><path d="M0 0V-10M0 0L8 4" stroke="#3a2f22" stroke-width="2"/></g></g>`
+    ? `<g class="rm-decor">${R(476, 14, 120, 20, '#2f5d62', 'opacity=".9"')}<path d="M488 34v22M584 34v22" stroke="#554a3a" stroke-width="3"/></g>`
+    : `<g class="rm-decor">${R(0, 0, 40, 214, '#7a2d3a', 'opacity=".55"')}${R(600, 0, 40, 214, '#7a2d3a', 'opacity=".55"')}<g transform="translate(510,40)"><circle r="16" fill="#f4efe0" stroke="#554a3a" stroke-width="3"/><path d="M0 0V-10M0 0L8 4" stroke="#3a2f22" stroke-width="2"/></g></g>`
 ];
 const TINT = ['rgba(255,225,170,.10)', 'rgba(150,190,230,.10)', 'rgba(210,150,150,.08)'];
 // the rooms of the profiles have their own furnishings (a second clock or a pair of curtains would fall on them): they take only the tint
@@ -153,7 +153,7 @@ const hourLayer = (scene, uid) => `<g class="rm-hour" data-hour="${hourOf(scene)
 // the cones and the crane of a building site, the awnings of a market. Two arrangements per place (by the seed).
 const FLAGS = (x, y) => `<g transform="translate(${x},${y})">${R(-1, 0, 2, 70, '#6b5a3a')}<path d="M1 2h14v22H1z" fill="#1f8a4c"/><path d="M15 2h14v22H15z" fill="#f5f3ec"/><path d="M29 2h14v22H29z" fill="#cd2b35"/></g><g transform="translate(${x + 54},${y})">${R(-1, 0, 2, 70, '#6b5a3a')}<path d="M1 2h40v26H1z" fill="#1f4fa0"/>${Array.from({ length: 8 }, (_, i) => `<circle cx="${21 + 8 * Math.cos(i * Math.PI / 4)}" cy="${15 + 8 * Math.sin(i * Math.PI / 4)}" r="1.4" fill="#f5d34a"/>`).join('')}</g>`;
 const PROPS = {
-  sala: [() => `<g class="rm-props">${R(296, 150, 48, 64, '#6b4a30')}${R(292, 146, 56, 8, '#8a6440')}<path d="M320 146v-18" stroke="#333" stroke-width="2"/><circle cx="320" cy="126" r="4" fill="#222"/>${FLAGS(560, 140)}</g>`, () => `<g class="rm-props">${FLAGS(36, 136)}${R(250, 30, 140, 50, '#22324a', 'rx="4"')}<text x="320" y="62" text-anchor="middle" font-size="13" font-family="Manrope, sans-serif" fill="#f0cf85">INCONTRO PUBBLICO</text></g>`],
+  sala: [() => `<g class="rm-props">${R(296, 150, 48, 64, '#6b4a30')}${R(292, 146, 56, 8, '#8a6440')}<path d="M320 146v-18" stroke="#333" stroke-width="2"/><circle cx="320" cy="126" r="4" fill="#222"/>${FLAGS(560, 140)}</g>`, () => `<g class="rm-props">${FLAGS(36, 136)}${R(262, 84, 116, 66, '#22324a', 'rx="4"')}${R(270, 92, 100, 50, '#2f5b7a', 'opacity=".7"')}${[0, 1, 2, 3].map(i => R(284 + i * 20, 134 - [12, 22, 17, 30][i], 11, [12, 22, 17, 30][i], '#f0cf85', 'opacity=".85"')).join('')}</g>`],
   commissione: [() => `<g class="rm-props">${[180, 300, 420].map(x => `${R(x - 26, 196, 52, 14, '#f2ead6', 'rx="2"')}${R(x - 18, 186, 36, 8, '#c9b58a')}`).join('')}${R(470, 176, 46, 30, '#8a2b2b', 'rx="2"')}</g>`, () => `<g class="rm-props">${FLAGS(560, 132)}${[130, 250].map(x => `${R(x, 184, 40, 26, '#e8e0cc', 'rx="2"')}${R(x + 4, 180, 40, 26, '#f6f0e0', 'rx="2"')}`).join('')}</g>`],
   consiglio: [() => `<g class="rm-props">${FLAGS(40, 130)}${R(200, 196, 240, 10, '#5a3a24', 'rx="3"')}${[230, 300, 370].map(x => R(x, 186, 34, 10, '#f3ecd8', 'rx="1"')).join('')}</g>`, () => `<g class="rm-props">${FLAGS(548, 128)}<circle cx="320" cy="58" r="22" fill="none" stroke="#c4a66a" stroke-width="3"/><path d="M308 58h24M320 46v24" stroke="#c4a66a" stroke-width="2"/></g>`],
   redazione: [() => `<g class="rm-props">${[120, 260, 400].map(x => `${R(x, 60, 90, 56, '#13202e', 'rx="3"')}${R(x + 6, 66, 78, 30, '#2f5b7a', 'opacity=".55"')}${R(x + 6, 100, 50, 4, '#c4a66a')}`).join('')}</g>`, () => `<g class="rm-props">${R(80, 186, 120, 24, '#ece4cf', 'rx="2"')}${R(90, 180, 100, 8, '#d8cdb0')}${R(470, 54, 120, 70, '#13202e', 'rx="3"')}<text x="530" y="96" text-anchor="middle" font-size="14" font-family="Manrope, sans-serif" fill="#e94b4b">ULTIM’ORA</text></g>`],
@@ -235,9 +235,8 @@ function roomSvg(scene, stage, node, uid, identity = null) {
   const speaking = id => node?.speaker === id;
   const [me, one, two] = [scene.cast.find(item => item.role === 'giocatore'), ...scene.cast.filter(item => item.role === 'ospite')];
   const body = scene.bodyLabel ?? '';
-  // the name straps follow where the two guests stand (the composition may swap them): the left strap is always the guest on the left
-  const [left, right] = [one, two].sort((a, b) => (stage.poses[a?.id]?.x ?? 0) - (stage.poses[b?.id]?.x ?? 0));
-  const straps = `${strap(me, 8, 204, 334, speaking(me.id), body)}${strap(left, 218, 204, 334, speaking(left.id), body)}${strap(right, 428, 204, 334, speaking(right.id), body)}`;
+  // the names stand under the people the shot really frames (stage-art.js strapsInFrame)
+  const straps = strapsInFrame([me, one, two], stage, 334, speaking, member => (member === me ? '' : body));
   const back = (setting === 'sede' ? partyHeadquarters(identity, { uid }) : BACK[setting](scene)) + decorOf(setting, scene) + propsOf(setting, scene) + hourLayer(scene, uid);
   const ambience = (AMBIENCE_ART[ambienceOf(scene.activityId)] ?? AMBIENCE_ART.carte)();
   return { body: `<g class="st-room" data-room="${esc(setting)}">${back}</g>${ambience}<g class="st-actors">${actors}</g><g class="st-room-front">${FRONT[setting]()}${depthOf(setting, scene)}</g>`, overlay: `<g class="st-straps">${straps}</g>` };

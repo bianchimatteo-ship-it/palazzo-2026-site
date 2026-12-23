@@ -480,7 +480,7 @@ html[data-ui-motion="reduced"] .menu-panel > * { animation-duration: .12s; }
 html[data-ui-motion="reduced"] .advance-button { animation: none; }
 /* The interface motion is OFF by default: no movement of panels, texts, notices, counters or decorative effects. The game scenes (stage, Aula, election night, scene windows) have their own preference
    (data-scene-motion) and are left out: the stage, the characters, the flags, the crowd, the studios, the vote and the Aula keep moving. */
-html[data-ui-motion="off"] :where(*, *::before, *::after):not(.scene *, .st-svg *, .aula-overlay *, .night *, .night, .protest-stage *, .pv-live *, .outcome-overlay, .outcome-overlay *) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+html[data-ui-motion="off"] :where(*, *::before, *::after):not(.scene *, .st-svg *, .aula-overlay *, .night *, .night, .protest-stage *, .pv-live *, .outcome-overlay, .outcome-overlay *, .mp-moment-art *, .kx-overlay *) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @media (prefers-reduced-motion: reduce) { :where(*:not(.pv-live *), *::before, *::after) { animation: none !important; } *, *::before, *::after { transition-duration: .01ms !important; } }
 html[data-contrast="high"] { --line: #5f6556; --line-strong: #8c907a; --muted: var(--ink-2); --ink-2: var(--ink); --panel: var(--paper); --panel-2: var(--panel); }
 html[data-contrast="high"] .hq-panel, html[data-contrast="high"] .menu-item, html[data-contrast="high"] .secretary-block { border-width: 2px; }
@@ -1237,8 +1237,8 @@ html.platform-ios body select:not([multiple]), html.platform-ios body input:not(
 
 /* ---------- The three menu pop-ups, regrouped: Load game, Account, Settings ---------- */
 .load-section, .acct-section, .settings-group { display: grid; gap: 10px; margin: 0 0 18px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--panel-2) 60%, transparent); }
-.load-section > h3, .acct-h, .settings-group > h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-hi); font: 700 15px/1.2 Manrope, sans-serif; letter-spacing: .02em; }
-.load-section > h3 svg, .acct-h svg, .settings-group > h3 svg { color: var(--gold-soft, #e7c98f); flex: none; }
+.load-section > h3, .acct-h, .settings-fold > summary > h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-hi); font: 700 15px/1.2 Manrope, sans-serif; letter-spacing: .02em; }
+.load-section > h3 svg, .acct-h svg, .settings-fold > summary > h3 svg { color: var(--gold-soft, #e7c98f); flex: none; }
 .load-group h4 { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; color: var(--ink-2); font: 800 12px/1 Manrope, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
 .load-count { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--panel-3, var(--panel-2)); color: var(--ink); font-size: 11px; letter-spacing: 0; }
 .load-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); color: var(--muted); font-size: 12.5px; }
@@ -1508,9 +1508,9 @@ html[data-ui-motion="off"] .review-card, html[data-scene-motion="off"] .review-c
 
 /* Immediate feedback on every press (the action itself may take a moment): the control gives way under the finger, no tap delay, and a gold flash instead of the browser's grey one. */
 button, a, summary, [role="button"], [data-nav], select, input[type="checkbox"], input[type="radio"] { touch-action: manipulation; -webkit-tap-highlight-color: rgba(240, 207, 133, .22); }
-button:not(:disabled):active, a.primary-button:active, a.secondary-button:active, [role="button"]:active, summary:active { transform: scale(.97); filter: brightness(.9); transition: transform .05s ease-out, filter .05s ease-out; }
-.main-nav .nav-item:active, .mobile-tab:active { transform: scale(.96); }
-@media (prefers-reduced-motion: reduce) { button:not(:disabled):active { transform: none; } }
+button:not(:disabled):active, a.primary-button:active, a.secondary-button:active, [role="button"]:active, summary:active, .is-pressed:not(:disabled) { transform: scale(.97); filter: brightness(.9); transition: transform .05s ease-out, filter .05s ease-out; }
+.main-nav .nav-item:active, .mobile-tab:active, .main-nav .nav-item.is-pressed, .mobile-tab.is-pressed { transform: scale(.96); }
+@media (prefers-reduced-motion: reduce) { button:not(:disabled):active, .is-pressed:not(:disabled) { transform: none; } }
 
 /* Iniziative: raccolta firme (popolare 50.000, referendum 500.000) */
 .ini-page { display: grid; gap: 14px; }
@@ -1929,3 +1929,47 @@ html[data-build="test"] body::after { content: "TEST · Worker di prova"; positi
 .career-wizard .wizard-party-entry .source-pill { max-width: 170px; line-height: 1.3; white-space: normal; }
 .career-wizard .avatar-random .secondary-button { height: auto; min-height: 44px; padding-block: 8px; }
 @media (max-width: 480px) { .wizard-chips { gap: 4px; } .wizard-chips li { padding-right: 6px; } .wizard-chips li.current { padding-right: 9px; } }
+
+@media (max-width: 360px) { .wizard-footer { gap: 8px; } .wizard-footer .primary-button { flex: 1 1 auto; min-width: 0; padding-left: 12px; padding-right: 12px; } .wizard-footer .secondary-button { padding-left: 10px; padding-right: 10px; } }
+/* The map of the territory in the career wizard (ui/wizard-map.js): the map on the left, the fields and the lists on the right; one column on a phone. */
+.wz-where { display: grid; grid-template-columns: minmax(250px, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; margin-bottom: 14px; } .wz-side { min-width: 0; display: grid; gap: 12px; align-content: start; } .wz-side > * { margin-top: 0; margin-bottom: 0; }
+.wz-map { position: relative; margin: 0; padding: 12px; min-height: 260px; border: 1px solid var(--line-strong); border-radius: 16px; background: radial-gradient(85% 70% at 45% 35%, rgba(47,122,85,.26), transparent 75%), linear-gradient(180deg, #0d1c22, #0a1512); }
+.wz-map.is-waiting { display: grid; place-items: center; color: var(--ink-3); }
+.wz-map svg { display: block; width: 100%; height: auto; max-height: min(54vh, 560px); margin: 0 auto; overflow: hidden; } .wz-map.is-region svg { animation: wz-in .32s cubic-bezier(.2,.7,.2,1) both; transform-origin: 50% 50%; } @keyframes wz-in { from { opacity: 0; transform: scale(.82); } }
+.wz-area { fill: #1f5a42; stroke: #0a1512; stroke-width: 2.4; stroke-linejoin: round; cursor: pointer; outline: none !important; box-shadow: none !important; transition: fill .14s ease; } .wz-area:nth-child(3n) { fill: #256b4e; } .wz-area:nth-child(3n + 1) { fill: #1b4f3b; }
+.wz-area:hover { fill: #3a8f69; } .wz-area:active { fill: #c4a66a; } .wz-area:focus-visible { fill: #3a8f69; stroke: #f0cf85; stroke-width: 5; } .wz-area.is-province { stroke-width: var(--wz-line); } .wz-area.is-province:focus-visible { stroke-width: calc(var(--wz-line) * 2.4); } .wz-area.is-chosen { fill: #c4a66a; } .wz-area.is-chosen:hover { fill: #d9bd7e; }
+.wz-around path { fill: #16221f; stroke: #24332e; stroke-width: 1; }
+.wz-names { pointer-events: none; } .wz-names text { fill: #f4efe2; font: 700 22px/1 Manrope, sans-serif; text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: rgba(8,18,15,.85); stroke-width: 5px; stroke-linejoin: round; } .wz-names .is-small { font-size: 18px; }
+.wz-map figcaption { margin-top: 8px; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); text-align: center; }
+.wz-back { display: block; margin: 0 0 8px; min-height: 44px; padding: 8px 14px; border: 1px solid rgba(240,207,133,.5); border-radius: 999px; background: rgba(10,34,25,.92); color: #f0cf85; font: 700 13px/1.2 "DM Sans", sans-serif; cursor: pointer; } .wz-back:hover { border-color: #f0cf85; } .wz-back:focus-visible { outline: 3px solid #f0cf85; outline-offset: 2px; }
+.wz-side .wizard-where-grid, .wz-side .wizard-form-grid { grid-template-columns: 1fr; } .wz-side .municipality-list { grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); }
+.wz-regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; } .wz-regions button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel-2); color: var(--ink); font: 600 14px/1.25 "DM Sans", sans-serif; text-align: left; cursor: pointer; } .wz-regions button:hover { border-color: var(--gold); color: var(--gold-light); } .wz-regions button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+@media (max-width: 860px) { .wz-where { grid-template-columns: 1fr; gap: 14px; } .wz-map { padding: 8px; } .wz-map svg { max-height: 58vh; } .wz-map.is-region svg { max-height: 36vh; } .wz-names text { font-size: 25px; } .wz-names .is-small { font-size: 21px; } .wz-regions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+html[data-ui-motion="off"] .wz-map svg { animation: none; } @media (prefers-reduced-motion: reduce) { .wz-map svg { animation: none !important; } }
+
+/* ---------- pages opened from the menu: «Come giocare» and «Loghi dei partiti» ---------- */
+.menu-popup:has(> .amb) { position: relative; isolation: isolate; width: min(940px, 100%); }
+.menu-popup > .amb.is-panorama { position: absolute; z-index: -1; inset: 0 0 auto; height: 230px; opacity: .3; background-size: cover; background-position: 50% 62%; -webkit-mask-image: linear-gradient(#000 35%, transparent); mask-image: linear-gradient(#000 35%, transparent); }
+[data-menu-popup="loghi"] .menu-popup-head .section-kicker { color: var(--ink-hi); font: 600 28px/1.15 var(--font-display); letter-spacing: -.01em; text-transform: none; }
+.menu-popup .section-subtitle, .menu-popup-head .section-kicker { text-shadow: 0 1px 8px rgba(5,14,11,.85); }
+.guide-path { --edge: #5fae86; border-color: color-mix(in srgb, var(--edge) 34%, var(--line)); background: radial-gradient(120% 100% at 0 0, color-mix(in srgb, var(--edge) 20%, transparent), transparent 60%), var(--panel-2); }
+.guide-path:nth-child(5n + 2) { --edge: #a99be8; } .guide-path:nth-child(5n + 3) { --edge: #d2836f; } .guide-path:nth-child(5n + 4) { --edge: #c4a66a; } .guide-path:nth-child(5n) { --edge: #8ec3d6; }
+.guide-path b { display: flex; align-items: center; gap: 9px; font: 700 16px/1.25 var(--font-ui); } .guide-path b i { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: color-mix(in srgb, var(--edge) 24%, #10201a); color: color-mix(in srgb, var(--edge) 60%, #fff); }
+.guide-section-title { margin-top: 22px; }
+.menu-popup .logo-layout { gap: 16px; } .menu-popup .logo-row-text strong { white-space: normal; line-height: 1.25; } .menu-popup .logo-row-state:not(.has-logo) { display: none; } .menu-popup .logo-row { grid-template-columns: 44px minmax(0, 1fr) auto; background: rgba(8,16,13,.6); }
+.menu-popup .logo-detail { border: 1px solid rgba(196,166,106,.34); border-radius: 14px; padding: 16px; background: radial-gradient(120% 60% at 0 0, rgba(95,174,134,.18), transparent 70%), rgba(8,16,13,.6); } .menu-popup .logo-archive { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+@media (min-width: 760px) { .menu-popup .logo-detail { position: sticky; top: 0; } }
+@media (max-width: 700px) { .menu-popup:has(> .amb) { width: 100%; } .menu-popup .logo-rows { max-height: 38vh; } .menu-popup .logo-layout { grid-template-columns: minmax(0, 1fr); } .menu-popup .ask-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .menu-popup .ask-chip { width: 100%; padding: 8px 10px; font-size: 13px; line-height: 1.25; } [data-menu-popup="loghi"] .menu-popup-head .section-kicker { font-size: 24px; } }
+/* the groups of the settings: lines that open on a phone, open blocks on a computer (ui/menu.js foldGroups) */
+.settings-fold > summary { list-style: none; pointer-events: none; } .settings-fold > summary::-webkit-details-marker { display: none; }
+.settings-fold > summary > h3 { flex: 1 1 auto; min-width: 0; }
+.settings-fold-body { display: grid; gap: 10px; margin-top: 10px; }
+@media (max-width: 600px) {
+  .settings-group { padding: 0 14px; margin-bottom: 10px; }
+  .settings-fold > summary { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 52px; }
+  .settings-fold > summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .settings-fold[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
+  .settings-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .settings-fold-body { margin-top: 0; padding: 2px 0 14px; }
+  .settings-index { display: none; } .settings-panel .section-subtitle, .menu-popup-body .section-subtitle { margin-bottom: 14px; }
+}

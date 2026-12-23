@@ -1,6 +1,6 @@
 // Weekly career gameplay. Every value, character and event below is simulation
 // content: no real person, party position or result is asserted here.
-import { ACTIVITY_DEPTH, ACTIVITY_LIMITS } from './activity-depth.js?v=20261223-8';
+import { ACTIVITY_DEPTH, ACTIVITY_LIMITS } from './activity-depth.js?v=20261223-9';
 export const WEEKLY_ACTION_POINTS = 6;
 export const BASE_WEEKLY_INCOME = 250;
 

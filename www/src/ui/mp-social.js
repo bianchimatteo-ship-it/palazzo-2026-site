@@ -1,13 +1,15 @@
 // MULTIPLAYER — the pages around the matches: the two modes and the matches in progress, the friends, the invites and their codes, the rankings, the tournaments, the privacy, the search of an opponent, the rematch.
 // The same section heroes, cards, tabs, tables and badges of the career (sections-kit.js). A player is the portrait of the public profile when its owner shows it, else a monogram, never an invented face. Codes are shown once and never kept.
-import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261223-7';
-import { glyph } from './visuals.js?v=20261223-7';
-import { localeOf } from '../core/i18n.js?v=20261223-7';
-import * as v2 from './multiplayer-v2.js?v=20261223-7';
-import { S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261223-7';
-import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261223-7';
-import { aiPick } from './mp-match.js?v=20261223-7';
-import { conversationOf, preview, unreadBadge } from './mp-chat.js?v=20261223-7';
+import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261223-9';
+import { glyph } from './visuals.js?v=20261223-9';
+import { localeOf } from '../core/i18n.js?v=20261223-9';
+import { romeMoment } from './season-text.js?v=20261223-9';
+import * as v2 from './multiplayer-v2.js?v=20261223-9';
+import { S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261223-9';
+import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261223-9';
+import { historyPage } from './mp-history.js?v=20261223-9';
+import { aiPick } from './mp-match.js?v=20261223-9';
+import { conversationOf, preview, unreadBadge } from './mp-chat.js?v=20261223-9';
 
 const LIVE = ['lobby', 'ready', 'running'];
 const PRESENCE = { online: ['Online', 'good'], 'in-game': ['In partita', 'warn'], unavailable: ['Non disponibile', 'warn'], offline: ['Offline', 'neutral'] };
@@ -116,8 +118,9 @@ export function statsPage() {
   const st = S.stats, rk = S.ranking;
   if (!st || !rk) return `${sectionHero({ kicker: 'CLASSIFICHE', title: 'La classifica', icon: 'trophy' })}<div class="mp-skeleton" aria-busy="true"><div class="mp-sk-row"></div><div class="mp-sk-row"></div><div class="mp-sk-row"></div><span class="visually-hidden">Carico la classifica…</span></div>`;
   const you = rk.you, p = v2.rankingPanels(st, rk, S.rkScope, S.rules, playerFace), world = rk.scope === 'world', done = S.matches.filter(m => !LIVE.includes(m.status));
+  if (S.rkScope === 'history') return historyPage(p.tabs);
   const records = [st.records.fastestWin ? `Vittoria più rapida: ${st.records.fastestWin.weeks} settimane.` : '', st.records.widestMargin ? `Margine più ampio: ${num(st.records.widestMargin.gap, 1)} punti.` : ''].filter(Boolean).join(' ');
-  return `${sectionHero({ kicker: 'CLASSIFICHE', title: world ? 'Classifica mondiale' : `Stagione ${String(rk.season).replace(/^S/, '')}`, lead: world ? 'Non si azzera mai: conta tutto quello che hai giocato.' : `${rk.range ? `Finisce il ${new Date(rk.range.end).toLocaleDateString(localeOf(), { day: 'numeric', month: 'long' })}` : `Dura ${rk.rules.seasonDays} giorni`}${rk.daysLeft != null ? `: ${rk.daysLeft === 1 ? 'manca un giorno' : `mancano ${rk.daysLeft} giorni`}` : ''}. Poi i punti ripartono per tutti.`, icon: 'trophy', kpis: [{ label: 'La tua posizione', value: you.position ? String(you.position) : '—', note: you.position ? 'in questa classifica' : `ancora ${you.needed} ${you.needed === 1 ? 'partita' : 'partite'} per entrare` }, { label: 'Punteggio', value: String(you.score) }, { label: 'Vinte e perse', value: `${st.won} / ${st.lost}`, note: `${st.completed} concluse` }, { label: 'Affidabilità', value: you.reliability == null ? '—' : `${you.reliability}%`, note: `${st.abandons} ${st.abandons === 1 ? 'abbandono' : 'abbandoni'}` }] })}
+  return `${sectionHero({ kicker: 'CLASSIFICHE', title: world ? 'Classifica mondiale' : `Stagione ${String(rk.season).replace(/^S/, '')}`, lead: world ? 'Non si azzera mai: conta tutto quello che hai giocato.' : rk.state === 'futura' ? `Comincia il ${romeMoment(rk.range.start)}, ora italiana, insieme al Politicando Pass. Le partite concluse prima contano solo per la classifica mondiale.` : `${rk.range ? `Finisce il ${romeMoment(rk.range.end)}, ora italiana` : `Dura ${rk.rules.seasonDays} giorni`}${rk.daysLeft != null ? `: ${rk.daysLeft === 1 ? 'manca meno di un giorno' : `mancano ${rk.daysLeft} giorni`}` : ''}. Poi i punti ripartono per tutti.`, icon: 'trophy', kpis: [{ label: 'La tua posizione', value: you.position ? String(you.position) : '—', note: you.position ? 'in questa classifica' : `ancora ${you.needed} ${you.needed === 1 ? 'partita' : 'partite'} per entrare` }, { label: 'Punteggio', value: String(you.score) }, { label: 'Vinte e perse', value: `${st.won} / ${st.lost}`, note: `${st.completed} concluse` }, { label: 'Affidabilità', value: you.reliability == null ? '—' : `${you.reliability}%`, note: `${st.abandons} ${st.abandons === 1 ? 'abbandono' : 'abbandoni'}` }] })}
   ${card({ kicker: 'CLASSIFICA', title: world ? 'I migliori di sempre' : 'I migliori della stagione', body: `${p.tabs}${p.chase}${p.board}${p.awards}` })}${p.prizes ? card({ kicker: 'PREMI DELLA STAGIONE', title: 'Ai primi dieci', className: 'mp-prizes', body: p.prizes }) : ''}
   <div class="mp-cols">${card({ kicker: 'IL TUO PUNTEGGIO', title: 'Da che cosa nasce', body: `${p.parts}<details class="mp-fold" data-mp-fold="rk-rules"${S.expanded['rk-rules'] ? ' open' : ''}><summary><strong>I criteri</strong></summary><div class="mp-fold-body">${v2.rankingRules(rk)}<p class="mp-note">Contano solo le partite competitive concluse fra due persone. Chi gioca sempre contro lo stesso avversario non guadagna oltre il limite. Niente si compra.</p></div></details>` })}${card({ kicker: 'COME GIOCHI', title: 'Il tuo profilo', body: `${v2.facts([['Serie di vittorie', String(st.bestStreak)], ['Partite tra giocatori', String(st.humanGames)], ['Valide per la classifica', String(st.rankedGames)], ['Punteggio mondiale', String(st.world?.score ?? '—')], p.mine.length ? ['I tuoi titoli', p.mine.join(', ')] : null])}${records ? `<p class="mp-note">${esc(records)}</p>` : ''}<h4>Per modalità</h4>${p.byGame}` })}${p.recent ? card({ kicker: 'STORICO', title: 'Le ultime partite valide', body: p.recent }) : ''}${st.opponents.length ? card({ kicker: 'AVVERSARI', title: 'Contro chi hai giocato', body: `<ul class="mp-list">${st.opponents.map(o => `<li><span class="mp-person">${playerFace(o.username, 36)}<strong>${esc(o.username)}</strong></span><small>${o.won} vinte · ${o.lost} perse</small></li>`).join('')}</ul>` }) : ''}${done.length ? card({ kicker: 'RISULTATI', title: 'Tutte le partite concluse', body: done.slice(0, 12).map(matchRow).join('') }) : ''}</div>`;
 }

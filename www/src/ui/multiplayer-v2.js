@@ -1,9 +1,10 @@
 // MULTIPLAYER 2.0 — what every screen of the second version says in the same words: the terms of a match, how the winner is decided, the final screen with the reason of the result, the rankings (season and world)
 // and the competitive profile. The browser draws what the server says: progress, weeks, values and reasons all come from the Worker (worker-mp-tracks.js); nothing here computes a result.
-import { esc, euro, num, badge } from './sections-kit.js?v=20261223-7';
-import { chestSvg } from './prize-art.js?v=20261223-7';
-import { seasonFunds } from '../data/chests.js?v=20261223-7';
-import { localeOf } from '../core/i18n.js?v=20261223-7';
+import { esc, euro, num, badge } from './sections-kit.js?v=20261223-9';
+import { finalScene } from './mp-scene.js?v=20261223-9';
+import { chestSvg } from './prize-art.js?v=20261223-9';
+import { seasonFunds } from '../data/chests.js?v=20261223-9';
+import { localeOf } from '../core/i18n.js?v=20261223-9';
 
 const DECIDING = ['il valore dell’obiettivo', 'i voti (quota nazionale)', 'i seggi', 'la reputazione', 'il sorteggio deterministico'];
 export const isRace = m => Boolean(m?.race);
@@ -115,7 +116,7 @@ export function raceResult(m, rules, sideOf, actions) {
   return `<section class="sx-card mp-final mp-race-result tone-${cancelled || draw ? 'neutral' : won ? 'good' : 'bad'}" aria-live="polite"><span class="section-kicker">${cancelled ? 'PARTITA ANNULLATA' : draw ? 'PAREGGIO' : won ? 'VITTORIA' : 'SCONFITTA'} · ${esc(gameOf(m.config, rules)?.label.toUpperCase() ?? '')}</span>
   <h2>${cancelled ? 'Nessun vincitore' : draw ? 'Due carriere alla pari' : `${esc(m.config.game === 'corsa' ? calledOf(won ? me : rival) : won ? me?.party : rival?.party)} vince la partita`}</h2>
   <ul class="mp-lines mp-reasons">${reasons.map(line => `<li>${esc(line)}</li>`).join('')}</ul>
-  <div class="mp-final-sides">${side('A', me, true)}<span class="mp-duel-vs" aria-hidden="true">VS</span>${side('B', rival, false)}</div>${actions}</section>
+  ${finalScene(m, won)}<div class="mp-final-sides">${side('A', me, true)}<span class="mp-duel-vs" aria-hidden="true">VS</span>${side('B', rival, false)}</div>${actions}</section>
   <div class="mp-cols"><section class="sx-card"><header class="sx-card-head"><div><span class="section-kicker">ANDAMENTO</span><h3>Come sono andati i due percorsi</h3></div></header>${evolution(r, color, rivalColor) || '<p class="mp-note">Troppe poche settimane giocate per disegnare l’andamento.</p>'}</section>
   <section class="sx-card"><header class="sx-card-head"><div><span class="section-kicker">LA PARTITA IN BREVE</span><h3>Numeri e regole</h3></div></header>${facts(stats)}<details class="mp-fold" data-mp-fold="race-how-end"><summary><strong>Come si decide la partita</strong></summary><div class="mp-fold-body">${criteriaBlock(m.config, rules)}</div></details>
   <p class="mp-note">Risultato registrato dal server: non è più modificabile.${m.seed ? ` Seme della partita (ora pubblico): ${esc(m.seed)}.` : ''}</p></section></div>${long ? longStory(long.A, me) : ''}`;
@@ -129,10 +130,10 @@ const REASON = { obiettivo: 'traguardo raggiunto', punti: 'confronto alla scaden
 // `face(name, size)`: the monogram of an account (the ranking carries no avatar). The first three on the podium, everybody in the table; the row of the player only when the server says his position.
 export function rankingPanels(st, rk, scope, rules, face) {
   const line = r => `${r.won} vinte · ${r.lost} perse${r.reliability != null ? ` · affidabilità ${r.reliability}%` : ''}`;
-  const tabs = `<nav class="sx-tabs" role="tablist" aria-label="Quale classifica">${[['season', rk.range && scope === 'season' && rk.daysLeft != null ? `Stagione · ${rk.daysLeft} giorni` : 'Stagione'], ['world', 'Mondiale']].map(([id, label]) => `<button type="button" role="tab" class="sx-tab${scope === id ? ' active' : ''}" data-mp-rk="${id}" aria-selected="${scope === id}">${label}</button>`).join('')}</nav>`;
+  const tabs = `<nav class="sx-tabs" role="tablist" aria-label="Quale classifica">${[['season', rk.range && scope === 'season' && rk.daysLeft != null ? `Stagione · ${rk.daysLeft} giorni` : 'Stagione'], ['world', 'Mondiale'], ['history', 'Storico classifiche']].map(([id, label]) => `<button type="button" role="tab" class="sx-tab${scope === id ? ' active' : ''}" data-mp-rk="${id}" aria-selected="${scope === id}">${label}</button>`).join('')}</nav>`;
   const top = rk.board.slice(0, 3);
   const podium = top.length === 3 ? `<ol class="mp-podium">${top.map(r => `<li class="p${r.position}${r.you ? ' you' : ''}">${face(r.username, 56)}<b>${r.position}</b><strong>${esc(r.username)}</strong><em>${r.score}</em><small>${line(r)}</small></li>`).join('')}</ol>` : '';
-  const board = rk.board.length ? `${podium}<div class="sx-table-wrap"><table class="sx-table mp-board"><thead><tr><th scope="col">Posto</th><th scope="col">Giocatore</th><th scope="col">Vinte e perse</th><th scope="col">Affidabilità</th><th scope="col">Punteggio</th></tr></thead><tbody>${rk.board.map(r => `<tr class="${r.you ? 'you' : ''}"><td data-label="Posto"><b>${r.position}</b></td><td data-label="Giocatore"><span class="mp-person">${face(r.username, 32)}<strong>${esc(r.username)}${r.you ? ' (tu)' : ''}</strong></span></td><td data-label="Vinte e perse">${r.won} / ${r.lost}</td><td data-label="Affidabilità">${r.reliability != null ? `${r.reliability}%` : '—'}</td><td data-label="Punteggio"><b>${r.score}</b></td></tr>`).join('')}</tbody></table></div>` : `<div class="sx-empty-block"><p>Ancora nessuno in classifica: si entra dopo ${rk.rules.minGames} partite competitive concluse e valide.</p></div>`;
+  const board = rk.board.length ? `${podium}<div class="sx-table-wrap"><table class="sx-table mp-board"><thead><tr><th scope="col">Posto</th><th scope="col">Giocatore</th><th scope="col">Vinte e perse</th><th scope="col">Affidabilità</th><th scope="col">Punteggio</th></tr></thead><tbody>${rk.board.map(r => `<tr class="${r.you ? 'you' : ''}"><td data-label="Posto"><b>${r.position}</b></td><td data-label="Giocatore"><span class="mp-person">${face(r.username, 32)}<strong>${esc(r.username)}${r.you ? ' (tu)' : ''}</strong></span></td><td data-label="Vinte e perse">${r.won} / ${r.lost}</td><td data-label="Affidabilità">${r.reliability != null ? `${r.reliability}%` : '—'}</td><td data-label="Punteggio"><b>${r.score}</b></td></tr>`).join('')}</tbody></table></div>` : `<div class="sx-empty-block"><p>${rk.state === 'futura' ? 'La classifica si apre con la Stagione.' : 'Ancora nessuno in classifica.'} Si entra dopo ${rk.rules.minGames} partite competitive concluse e valide.</p></div>`;
   const you = rk.you, parts = facts([['Rating', String(you.rating)], ['Attività', `+${you.activity}`], ['Affidabilità', String(you.adjustment || 0)], ['Punteggio', String(you.score)]]);
   const prizes = (rk.awards ?? []).filter(a => a.position > 0), awards = prizes.length ? `<ul class="mp-lines">${prizes.map(a => `<li><b>${esc(BADGE[a.badge] ?? a.badge)}</b> <span>${esc(a.username ?? '')}</span></li>`).join('')}</ul>` : '';
   const mine = (st.awards ?? []).filter(a => a.position > 0).map(a => `${BADGE[a.badge] ?? a.badge} (${a.season})`);

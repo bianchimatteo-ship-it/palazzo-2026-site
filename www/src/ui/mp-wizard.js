@@ -2,19 +2,18 @@
 // new party with logo, programme and positions, and the editor of the avatar are the SAME functions; what is written here is only the adapter (which steps, which texts, how the draft becomes the player the server
 // wants) and the two steps the career does not have (the opponent, the rules of the match). Nothing here creates or saves a career: the draft lives in the page and ends in the request to the Worker.
 // Scenario and Comune are not choices: the server gives both players the same ones (duel-engine newMatchConfig), so they are neither asked nor sent.
-import { makeCareerDraft, wizardShell, wizardBlock, renderPartyModes, renderPartyPicker, renderNewPartyFields, renderProgramFields, avatarEditor, wizardLogoPreview, removePartyCriterion, togglePartyOrientation } from './career-wizard.js?v=20261223-7';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261223-7';
-import { POSITION_LEAN, foldName } from '../data/mp-party-identity.js?v=20261223-7';
-import { archive, choiceOf, loadParties, realLogoOf } from './mp-parties.js?v=20261223-7';
-import { avatarForGender, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261223-7';
-import { avatarFullSvg } from './stage-art.js?v=20261223-7';
-import { partyLogoDataUrl } from './party-logo.js?v=20261223-7';
-import { esc } from './sections-kit.js?v=20261223-7';
-import { playerFace } from './mp-shell.js?v=20261223-7';
-import { criteriaBlock, facts, goalOf, hoursLabel, isEndless, longestOf, secondsLabel, termsOf } from './multiplayer-v2.js?v=20261223-7';
+import { makeCareerDraft, wizardShell, wizardBlock, renderPartyModes, renderPartyPicker, renderNewPartyFields, renderProgramFields, avatarEditor, wizardLogoPreview, removePartyCriterion, togglePartyOrientation } from './career-wizard.js?v=20261223-9';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261223-9';
+import { POSITION_LEAN, foldName } from '../data/mp-party-identity.js?v=20261223-9';
+import { archive, choiceOf, loadParties, realLogoOf } from './mp-parties.js?v=20261223-9';
+import { avatarForGender, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261223-9';
+import { avatarFullSvg } from './stage-art.js?v=20261223-9';
+import { esc } from './sections-kit.js?v=20261223-9';
+import { logoOf, playerFace } from './mp-shell.js?v=20261223-9';
+import { criteriaBlock, facts, goalOf, hoursLabel, isEndless, longestOf, secondsLabel, termsOf } from './multiplayer-v2.js?v=20261223-9';
 
-// the limits of the server (duel-engine normalizePlayer): the form never lets one write what would be cut
-const LIMITS = { name: 40, abbreviation: 6, description: 160 };
+// the limits of the server (duel-engine PARTY_LIMITS), the ones of the career: the form never lets one write what would be cut
+const LIMITS = { name: 60, abbreviation: 8, description: 240 };
 const POSITIONS = [['economia', 'Economia'], ['welfare', 'Welfare'], ['ambiente', 'Ambiente'], ['europa', 'Europa']];
 const areasOf = rules => POLICY_AREAS.filter(item => rules.themes[item.id]);
 
@@ -88,14 +87,14 @@ function rulesStep(d, ctx) {
 }
 // who invites: his leader and his party, as the server shows them
 function hostCard(host, preview) {
-  const logo = host.logo ? partyLogoDataUrl({ ...host.logo, primary: host.color, text: host.abbr }) : realLogoOf(host.ref);
+  const logo = logoOf(host);
   return `<section class="mpw-host" style="--party:${esc(host.color ?? '#c4a66a')}">${host.avatar ? `<div class="mpw-host-figure">${avatarFullSvg(avatarForGender(host.avatar, host.gender), { size: 150, label: 'Il leader avversario' })}</div>` : ''}<div class="mpw-host-copy"><span class="section-kicker">TI HA INVITATO</span><strong>${esc(host.name ?? 'Un giocatore')}</strong><p>${logo ? `<img src="${esc(logo)}" alt="" width="34" height="34" />` : `<b class="mpw-mark">${esc(host.abbr ?? '?')}</b>`}<span>${esc(host.party ?? '—')}</span></p>${host.leader ? `<small>Il leader dell’host: ${esc(host.leader)}</small>` : ''}<small>${preview.inherits ? 'Nella Corsa a Palazzo Chigi giocate con lo stesso partito: tu scegli il tuo politico.' : 'Tu scegli il tuo partito e il tuo politico: partite alla pari.'}</small></div></section>`;
 }
 function leaderStep(d, ctx) {
   const corsaGuest = inheritsParty(d, ctx.preview);
   return `<section class="summary-section wizard-profile"><div class="summary-section-heading"><div><span>CHI SEI</span><strong>Il tuo politico</strong></div></div><div class="wizard-form-grid">
-    <label>Nome<input name="firstName" value="${esc(d.firstName)}" autocomplete="off" maxlength="24" placeholder="Il tuo nome" /></label>
-    <label>Cognome<input name="lastName" value="${esc(d.lastName)}" autocomplete="off" maxlength="24" placeholder="Il tuo cognome" /></label>
+    <label>Nome<input name="firstName" value="${esc(d.firstName)}" autocomplete="off" maxlength="40" placeholder="Il tuo nome" /></label>
+    <label>Cognome<input name="lastName" value="${esc(d.lastName)}" autocomplete="off" maxlength="50" placeholder="Il tuo cognome" /></label>
     <label>Genere<select name="gender"><option value="uomo"${d.gender === 'uomo' ? ' selected' : ''}>Uomo</option><option value="donna"${d.gender === 'donna' ? ' selected' : ''}>Donna</option></select></label>
   </div><small class="wizard-hint">È il leader che l’avversario vedrà in questa partita. Le tue carriere non cambiano.</small></section>${avatarEditor(d, ctx.photo ?? null)}${corsaGuest ? '' : wizardBlock('STILE', 'Il profilo del leader', option('profile', ctx.rules.profiles, d.profile, 'Profilo del leader'))}`;
 }
@@ -108,14 +107,14 @@ function partyStep(d, ctx) {
     : archive.state === 'error' ? '<div class="wizard-data-alert" role="alert"><span>Non riesco a caricare l’elenco dei partiti. Puoi riprovare oppure crearne uno tuo.</span><button type="button" class="secondary-button" data-mpw-retry>Riprova</button></div>'
       : '<div class="mpw-loading" aria-busy="true"><div class="mp-sk-row"></div><div class="mp-sk-row"></div><div class="mp-sk-row"></div><span class="visually-hidden">Carico i partiti…</span></div>';
   const body = d.partyMode === 'new'
-    ? renderNewPartyFields(d, { upload: false, areas: areasOf(rules), limits: LIMITS, hint, note: 'Il partito esiste solo in questa partita: non entra nelle tue carriere e non è presentato come un’organizzazione reale.' })
+    ? renderNewPartyFields(d, { upload: 'lo vede chi gioca con te in privato; con gli sconosciuti compare quello con forme e simboli', areas: areasOf(rules), limits: LIMITS, hint, note: 'Il partito esiste solo in questa partita: non entra nelle tue carriere e non è presentato come un’organizzazione reale.' })
     : `${chosen ? `<div class="mpw-chosen" style="--party:${esc(chosen.color)}" role="status">${chosen.logo ? `<img src="${esc(chosen.logo)}" alt="" />` : `<b class="mpw-mark">${esc(chosen.abbr)}</b>`}<span><small>HAI SCELTO</small><strong>${esc(chosen.name)}</strong></span><a class="text-link" href="#mpw-programma" data-mpw-jump>Vai al programma ↓</a></div>` : ''}${picker}<div id="mpw-programma" tabindex="-1">${renderProgramFields(d, { areas: areasOf(rules), hint })}</div>`;
   const staff = `<div class="difficulty-grid mpw-grid" role="group" aria-label="Collaboratori">${rules.staff.map(item => `<label class="difficulty-card${d.staff.includes(item.id) ? ' selected' : ''}"><input type="checkbox" name="mp_staff" value="${esc(item.id)}"${d.staff.includes(item.id) ? ' checked' : ''} /><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small></label>`).join('')}</div>`;
   return modes + body + wizardBlock('SQUADRA', `I tuoi primi collaboratori: ${d.staff.length} di ${rules.staffFree}`, staff);
 }
 function partySummary(d, ctx) {
   const { rules, preview } = ctx;
-  if (inheritsParty(d, preview)) { const h = preview.host ?? {}; return { name: h.party ?? '—', abbr: h.abbr, color: h.color, logo: h.logo ? partyLogoDataUrl({ ...h.logo, primary: h.color, text: h.abbr }) : realLogoOf(h.ref), note: 'Il partito di chi ti ha invitato: nella Corsa a Palazzo Chigi è lo stesso per entrambi.' }; }
+  if (inheritsParty(d, preview)) { const h = preview.host ?? {}; return { name: h.party ?? '—', abbr: h.abbr, color: h.color, logo: logoOf(h), note: 'Il partito di chi ti ha invitato: nella Corsa a Palazzo Chigi è lo stesso per entrambi.' }; }
   if (d.partyMode === 'existing') { const c = choiceOf(d.partyId, rules); return c ? { ...c, note: c.position ? `Partito reale · ${c.position}` : 'Partito reale' } : { name: 'Partito da scegliere', abbr: '?', color: '#c4a66a', logo: null, note: '' }; }
   return { name: d.partyName.trim() || 'Nome da inserire', abbr: (d.partyAbbreviation || '—').toUpperCase(), color: d.partyColor, logo: wizardLogoPreview(d), note: `${d.partyOrientation} · ${d.partyPosition}`, description: d.partyDescription.trim() };
 }
@@ -172,7 +171,7 @@ export function playerOf(d, { preview = null, rules }) {
   }
   const chosen = d.partyMode === 'existing' ? choiceOf(d.partyId, rules) : null;
   const party = chosen ? (chosen.baselineId ? { baselineId: chosen.baselineId } : { name: chosen.name, abbr: chosen.abbr, color: chosen.color, catalogId: chosen.record.id })
-    : { name: d.partyName.trim(), abbr: d.partyAbbreviation.trim().toUpperCase(), color: d.partyColor, logo: { shape: d.partyLogoShape, symbol: d.partyLogoSymbol, secondary: d.partyLogoSecondaryColor }, ...(second ? { description: d.partyDescription.trim(), orientation: d.partyOrientation } : {}) };
+    : { name: d.partyName.trim(), abbr: d.partyAbbreviation.trim().toUpperCase(), color: d.partyColor, logo: { shape: d.partyLogoShape, symbol: d.partyLogoSymbol, secondary: d.partyLogoSecondaryColor, ...(d.partyLogoMode === 'upload' && d.partyLogoImage ? { image: d.partyLogoImage } : {}) }, ...(second ? { description: d.partyDescription.trim(), orientation: d.partyOrientation } : {}) };
   return { party, leader, profile: d.profile, priorities: d.partyProgram.slice(0, second ? 4 : 3), staff: d.staff, lean: chosen ? POSITION_LEAN[chosen.position] ?? 0 : POSITION_LEAN[d.partyPosition] ?? 0, ...(second ? { positions: { ...d.policyPositions } } : {}) };
 }
 // the checks of one step, with the words of the career; the server checks everything again
@@ -182,12 +181,13 @@ function problemsOf(d, view, ctx) {
   if (view === 'leader' && !d.firstName.trim()) out.push('Inserisci il nome del tuo politico.');
   if (view === 'leader' && !d.lastName.trim()) out.push('Inserisci il cognome del tuo politico.');
   if (view === 'party') {
+    if (d.partyMode === 'new' && !inheritsParty(d, preview) && d.partyLogoMode === 'upload' && !d.partyLogoPreview) out.push('Carica il file del logo oppure crealo con forme e simboli.');
     const chosen = d.partyMode === 'existing' ? choiceOf(d.partyId, rules) : null;
     if (d.partyMode === 'existing' && !chosen) out.push('Scegli un partito dall’elenco, oppure creane uno tuo.');
     if (d.partyMode === 'new') {
       const name = d.partyName.trim(), abbr = d.partyAbbreviation.trim();
       if (name.length < 3) out.push('Inserisci il nome del partito: almeno tre caratteri.');
-      if (!/^[A-Za-z0-9+]{2,6}$/.test(abbr)) out.push('Inserisci l’abbreviazione del partito: da due a sei lettere o numeri.');
+      if (!/^[A-Za-z0-9+]{2,8}$/.test(abbr)) out.push('Inserisci l’abbreviazione del partito: da due a otto lettere o numeri.');
       const clash = rules.v2.baseline.find(item => foldName(item.name) === foldName(name) || foldName(item.abbr) === foldName(abbr));
       if (clash && name && abbr) out.push('Nome o abbreviazione del partito sono già di una forza del quadro politico: cambiali, così nessuno li confonde.');
     }
@@ -216,6 +216,7 @@ function sync(d, root) {
 export async function handleClick(event, ctx) {
   const { d, root, draw } = ctx, hit = selector => event.target.closest(selector);
   if (!hit('.career-wizard')) return false;
+  if (logo) { const done = logo.logoClick(event, root, d); if (done) { if (done === 'draw') draw(); return true; } }
   if (hit('[data-mpw-cancel]')) { ctx.cancel(); return true; }
   const steps = stepsOf(d, ctx.preview), at = stepIndex(d, ctx.preview);
   if (hit('[data-mpw-next]')) { sync(d, root); d.errors = problemsOf(d, steps[at][3], ctx); if (!d.errors.length) { d.step = at + 1; if (steps[d.step]?.[3] === 'party') loadParties().then(() => draw()); } draw({ top: true }); if (d.errors.length) reveal(d, root); return true; }
@@ -247,6 +248,13 @@ function reveal(d, root) {
   for (const text of d.errors) { const name = names.find(([pattern]) => pattern.test(text))?.[1]; const field = name && root.querySelector(`.career-wizard [name="${name}"]`); if (field) { field.setAttribute('aria-invalid', 'true'); first ??= field; } }
   first?.focus({ preventScroll: true });
 }
+// the logo from a file: its editor arrives when it is asked for (ui/mp-logo.js)
+let logo = null;
+const logoTools = async () => (logo ??= await import('./mp-logo.js?v=20261223-9'));
+export const paintLogo = (root, d) => { if (logo && d?.partyMode === 'new' && d.partyLogoMode === 'upload') logo.paintLogo(root, d); };
+export const logoPointer = (event, root, d) => logo?.logoPointer(event, root, d);
+export const closeLogo = () => logo?.closeLogo();
+export const sendLogo = async d => { if (d.partyMode === 'new' && d.partyLogoMode === 'upload' && logo) await logo.sendLogo(d); };
 let searchTimer = null;
 export function handleInput(event, ctx) {
   const { d, root, draw } = ctx, field = event.target;
@@ -260,6 +268,8 @@ export function handleInput(event, ctx) {
     if (event.type === 'change') draw();
     return true;
   }
+  if (field.matches('[data-wizard-logo-upload]')) { const file = field.files?.[0]; if (file) { d.errors = []; logoTools().then(tools => tools.openLogo(file, d)).then(() => draw()); } return true; }
+  if (logo?.logoInput(event, root, d)) return true;
   if (!field.name || field.type === 'file') return false;
   if (field.name === 'mp_tname') { ctx.setTournamentName?.(field.value); return true; }
   // a fifth priority and a third collaborator are refused where they are ticked
@@ -280,7 +290,7 @@ export async function draftFromMatch(m, rules) {
   await loadParties();
   const record = archive.parties.find(item => { const x = choiceOf(item.id, rules); return x && foldName(x.name) === foldName(me.name); });
   if (record) Object.assign(d, { partyMode: 'existing', partyId: record.id });
-  else Object.assign(d, { partyMode: 'new', partyName: me.name ?? '', partyAbbreviation: me.abbr ?? '', partyColor: me.color ?? d.partyColor, partyDescription: me.description ?? '', partyOrientation: me.orientation ?? d.partyOrientation, partyPosition: Object.entries(POSITION_LEAN).sort((a, b) => Math.abs(a[1] - (me.lean ?? 0)) - Math.abs(b[1] - (me.lean ?? 0)))[0][0], ...(me.logo ? { partyLogoShape: me.logo.shape, partyLogoSymbol: me.logo.symbol, partyLogoSecondaryColor: me.logo.secondary } : {}) });
+  else Object.assign(d, { partyMode: 'new', partyName: me.name ?? '', partyAbbreviation: me.abbr ?? '', partyColor: me.color ?? d.partyColor, partyDescription: me.description ?? '', partyOrientation: me.orientation ?? d.partyOrientation, partyPosition: Object.entries(POSITION_LEAN).sort((a, b) => Math.abs(a[1] - (me.lean ?? 0)) - Math.abs(b[1] - (me.lean ?? 0)))[0][0], ...(me.logo?.image ? { partyLogoMode: 'upload', partyLogoImage: me.logo.image, partyLogoPreview: logoOf(me) } : {}), ...(me.logo ? { partyLogoShape: me.logo.shape, partyLogoSymbol: me.logo.symbol, partyLogoSecondaryColor: me.logo.secondary } : {}) });
   d.step = stepsOf(d).length - 1;
   return d;
 }

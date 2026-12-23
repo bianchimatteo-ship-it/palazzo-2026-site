@@ -484,7 +484,7 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
 .top-band::after { content: ""; position: absolute; left: 46px; right: 46px; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(214, 178, 94, .45) 18%, rgba(214, 178, 94, .45) 82%, transparent); }
 .top-band span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 28px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .top-band-left { color: var(--ink-hi, #e9edf5); opacity: .8; flex: 1 1 auto; display: block !important; line-height: 28px; }
-.top-band-right { flex: 0 0 auto; }
+.top-band-right { flex: 0 0 auto; padding-left: 8px; margin-left: -8px; }   /* (room for the ring of the dot, which the strip would cut on its left) */
 .top-band-dot { width: 5px; height: 5px; border-radius: 50%; background: #d6b25e; box-shadow: 0 0 0 0 rgba(214, 178, 94, .5); animation: top-band-pulse 3.2s ease-out 2; }
 @keyframes top-band-pulse { 0% { box-shadow: 0 0 0 0 rgba(214, 178, 94, .45); } 70%, 100% { box-shadow: 0 0 0 6px rgba(214, 178, 94, 0); } }
 @media (prefers-reduced-motion: reduce) { .top-band-dot { animation: none; } }
@@ -563,3 +563,24 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
 /* the two actions of «Da decidere»: one column, one edge */
 .hqc-action .hqc-action-buttons > button { margin: 0; }
 .hqc-action .hqc-action-buttons { gap: 10px; }
+
+/* The places of the game behind headings and opening screen (ui/ambience.js): one picture, about a third of its strength, faded towards the words. */
+.amb { position: absolute; z-index: 0; inset: 0 0 0 auto; width: min(64%, 620px); border-radius: inherit; background-size: cover; background-position: 50% 74%; opacity: .34; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 58%); mask-image: linear-gradient(90deg, transparent, #000 58%); }
+.amb.is-new { animation: amb-in .5s ease-out both; }
+@keyframes amb-in { from { opacity: 0; } }
+.page-wrap > .sub-welcome { min-height: 132px; align-items: center; } .page-wrap > .sub-welcome > :not(.amb) { position: relative; z-index: 1; }
+.sx-hero > .amb { bottom: auto; height: 176px; border-radius: 0 11px 0 0; opacity: .3; -webkit-mask-image: linear-gradient(90deg, transparent, #000 62%), linear-gradient(#000 45%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 62%), linear-gradient(#000 45%, transparent); mask-composite: intersect; }
+.sx-hero > :not(.amb) { position: relative; z-index: 1; }
+.menu-shell > .amb.is-panorama { position: fixed; inset: 0; width: 100%; border-radius: 0; background-size: cover; background-position: 50% 100%; opacity: .3; -webkit-mask-image: linear-gradient(transparent, #000 38%); mask-image: linear-gradient(transparent, #000 38%); }
+@media (max-width: 700px) { .amb { width: 82%; opacity: .28; } .page-wrap > .sub-welcome { min-height: 116px; align-items: flex-start; justify-content: center; } .menu-shell > .amb.is-panorama { inset: 0 0 auto 0; height: 440px; opacity: .3; background-size: auto 440px; background-position: 50% 0; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); } }
+html[data-ui-motion="off"] .amb.is-new { animation: none; } @media (prefers-reduced-motion: reduce) { .amb.is-new { animation: none; } } @media print { .amb { display: none; } }
+.menu-shell .menu-column > :is(.menu-continue, .menu-item, .menu-group, [data-menu]) { background-color: #121815; }
+/* Home: the square of the institutions behind who you are; the lower cards in the colour of their area; the drawers with an edge of their own */
+.hqc-head > .amb.is-panorama { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; opacity: .3; background-size: cover; background-position: 30% 62%; -webkit-mask-image: linear-gradient(180deg, #000 30%, rgba(0,0,0,.25)); mask-image: linear-gradient(180deg, #000 30%, rgba(0,0,0,.25)); }
+.hqc-who .hq-identity h1, .hqc-who .hq-role { text-shadow: 0 1px 10px rgba(5,14,11,.75); } .hqc .hqc-who .hq-chips span, .hqc-who .situation-bar > div { background: rgba(8,16,13,.72); }
+.hqc-decisions .hq-inbox-list > :only-child { grid-column: 1 / -1; } @media (min-width: 900px) { .hqc-decisions .hq-inbox-list > :only-child .hq-choices { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } }
+.hqc-details .hqc-card { border-color: color-mix(in srgb, var(--dash) 34%, var(--line)); background: radial-gradient(120% 90% at 100% 0, color-mix(in srgb, var(--dash) 20%, transparent), transparent 62%), var(--panel); }
+.hqc-details .hqc-card .dash-number strong { font-size: 25px; }
+.hqc-drawer { --edge: #c4a66a; position: relative; overflow: hidden; border-color: color-mix(in srgb, var(--edge) 32%, var(--line)); } .hqc-drawer:nth-child(5n + 2) { --edge: #5fae86; } .hqc-drawer:nth-child(5n + 3) { --edge: #8ec3d6; } .hqc-drawer:nth-child(5n + 4) { --edge: #d2836f; } .hqc-drawer:nth-child(5n) { --edge: #a99be8; }
+.hqc-drawer > summary { background: linear-gradient(100deg, color-mix(in srgb, var(--edge) 17%, transparent), transparent 62%); } .hqc-drawer > summary:hover { background: linear-gradient(100deg, color-mix(in srgb, var(--edge) 27%, transparent), transparent 72%); } .hqc-drawer > summary::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--edge); } .hqc-drawer > summary .section-kicker { color: color-mix(in srgb, var(--edge) 72%, #fff); } .hqc-drawer-toggle { border-color: color-mix(in srgb, var(--edge) 60%, transparent); color: color-mix(in srgb, var(--edge) 70%, #fff); }
+@media (max-width: 600px) { .hqc-who .hq-identity .hq-chips { margin-left: -58px; } .hqc-who .hq-identity .hq-institutions { margin-left: -58px; } .hqc-who .hq-chip-career span { padding: 4px 8px; } .hqc-head > .amb.is-panorama { height: 300px; bottom: auto; background-position: 44% 60%; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); } }

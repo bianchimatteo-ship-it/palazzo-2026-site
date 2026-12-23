@@ -14,6 +14,6 @@ export function ring({ value, label, sub = '', display = null, tone = null, size
   const colour = tone ?? (known ? ringTone(pct) : 'neutral');
   const centre = display ?? (known ? Math.round(pct) : '—');
   const text = `${label ?? ''}: ${known ? `${Math.round(pct)} su 100` : 'dato non disponibile'}`;
-  return `<div class="rg rg-${size} tone-${colour}" style="--p:${pct}${color ? `;--rg-col:${escape(color)}` : ''}" ${title ? `title="${escape(title)}"` : ''}><span class="rg-dial" role="img" aria-label="${escape(text)}"><b>${escape(centre)}</b></span>${label ? `<span class="rg-label">${escape(label)}</span>` : ''}${sub ? `<small class="rg-sub">${escape(sub)}</small>` : ''}</div>`;
+  return `<div class="rg rg-${size} tone-${colour}" style="--p:${pct}${color ? `;--rg-col:${escape(color)}` : ''}" ${title ? `title="${escape(title)}"` : ''}><span class="rg-dial${String(centre).length > 4 ? ' is-long' : ''}" role="img" aria-label="${escape(text)}"><b>${escape(centre)}</b></span>${label ? `<span class="rg-label">${escape(label)}</span>` : ''}${sub ? `<small class="rg-sub">${escape(sub)}</small>` : ''}</div>`;
 }
 export const ringRow = (items, { size = 'md', label = '' } = {}) => `<div class="rg-row" ${label ? `role="group" aria-label="${escape(label)}"` : ''}>${items.filter(Boolean).map(item => ring({ size, ...item })).join('')}</div>`;

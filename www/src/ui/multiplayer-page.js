@@ -1,16 +1,18 @@
 // MULTIPLAYER — the controller of the mode: one element, <politicando-multiplayer>, opened by the main menu and by the Carriera section. It talks to the Worker through core/mp-client.js, keeps the state (mp-state.js),
 // answers the controls and asks for the drawing; what one sees is in the other modules: the frame of the game (mp-shell.js), the pages of the match (mp-match.js), the social pages (mp-social.js) and the guided path
 // (mp-wizard.js, loaded when it is needed). The browser never computes a result, a share or a seat. Plans are private until the player closes the week.
-import { keepNames } from '../core/i18n.js?v=20261223-7';
-import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget } from '../core/mp-client.js?v=20261223-7';
-import { accountCall } from '../data/repositories/account-sync.js?v=20261223-7';
-import { esc, sectionHero } from './sections-kit.js?v=20261223-7';
-import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261223-7';
-import { FRESH, S, countdown, dealTerms, emptyPlan, histOf } from './mp-state.js?v=20261223-7';
-import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards } from './mp-shell.js?v=20261223-7';
-import { PAGE_OF, matchPage, onPointer, scrubTo, talkButton, talkPanel } from './mp-match.js?v=20261223-7';
-import * as social from './mp-social.js?v=20261223-7';
-import * as chat from './mp-chat.js?v=20261223-7';
+import { keepNames } from '../core/i18n.js?v=20261223-9';
+import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget } from '../core/mp-client.js?v=20261223-9';
+import { accountCall } from '../data/repositories/account-sync.js?v=20261223-9';
+import { esc, sectionHero } from './sections-kit.js?v=20261223-9';
+import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261223-9';
+import { FRESH, S, countdown, dealTerms, emptyPlan, histOf } from './mp-state.js?v=20261223-9';
+import { watchBack } from './mp-back.js?v=20261223-9';
+import { resumeScene } from './mp-scene.js?v=20261223-9';
+import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards, wantedLogos } from './mp-shell.js?v=20261223-9';
+import { PAGE_OF, matchPage, onPointer, scrubTo, talkButton, talkPanel } from './mp-match.js?v=20261223-9';
+import * as social from './mp-social.js?v=20261223-9';
+import * as chat from './mp-chat.js?v=20261223-9';
 
 let accountMark = null, wizard = null, photo = null, wizardTop = false;
 const hosts = new Set(); let timer = null, tick = null, loading = null;
@@ -122,7 +124,7 @@ const act = (key, step) => guarded('act', async () => {
 function stage(fn) { fn(S.plan); draw(); }
 
 // ---------- the guided path (mp-wizard.js is loaded only here; the hub asks for it when the browser is idle) ----------
-const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261223-7'));
+const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261223-9'));
 // `spec`: { opponent, game, friend }, or a draft already made (a rematch). The page underneath stays the one the player came from.
 async function openSetup(spec, draft = null) {
   const from = S.view === 'setup' ? S.from : S.view;
@@ -130,12 +132,12 @@ async function openSetup(spec, draft = null) {
     const [module] = await Promise.all([wizardModule(), loadRules()]);
     S.draft = draft ? await draft(module) : module.makeDraft(spec);
     S.from = ['match', 'report', 'queue'].includes(from) ? 'home' : from; S.view = 'setup'; wizardTop = true;
-    const store = await import('../core/photo-avatar-store.js?v=20261223-7').catch(() => null); photo = store?.photoAvatarOf(photoKey())?.photo ?? null;
+    const store = await import('../core/photo-avatar-store.js?v=20261223-9').catch(() => null); photo = store?.photoAvatarOf(photoKey())?.photo ?? null;
   });
   if (S.view === 'setup') focusWizard();
 }
 const focusWizard = () => { const title = [...hosts].map(host => host.querySelector('.career-wizard #wizard-title')).find(Boolean); if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); } };
-function closeSetup() { S.view = S.from ?? 'home'; S.draft = null; S.error = ''; S.joinPreview = null; S.pendingJoin = null; S.pendingChallenge = null; S.pendingTournamentCode = null; draw(); }
+function closeSetup() { wizard?.closeLogo(); S.view = S.from ?? 'home'; S.draft = null; S.error = ''; S.joinPreview = null; S.pendingJoin = null; S.pendingChallenge = null; S.pendingTournamentCode = null; draw(); }
 const wizardContext = host => ({
   d: S.draft, rules: S.rules, preview: S.joinPreview ?? null, friends: S.friends, photo, busy: S.busy === 'create', error: S.error, root: host,
   tournamentFields: S.draft?.opponent === 'tournament' ? `<label class="mpw-field">Nome del torneo<input name="mp_tname" maxlength="40" autocomplete="off" value="${esc(S.tform.name)}" placeholder="Per esempio: Coppa d’autunno" /></label><p class="wizard-hint">Tabellone da ${S.tform.size} partecipanti. Ricevi un codice da dare a chi vuoi.</p>` : '',
@@ -146,7 +148,7 @@ const wizardContext = host => ({
 // under the key of THIS account on THIS device (core/photo-avatar-store.js). Only the illustrated avatar (its structured choices) goes into the draft and to the server: neither the original nor the crop ever leave the device.
 const photoKey = () => `mp:${mpAccountKey()}`;
 async function editPhotoAvatar(d, remove = false) {
-  const [{ openPhotoAvatar }, store] = await Promise.all([import('./photo-avatar.js?v=20261223-7'), import('../core/photo-avatar-store.js?v=20261223-7')]);
+  const [{ openPhotoAvatar }, store] = await Promise.all([import('./photo-avatar.js?v=20261223-9'), import('../core/photo-avatar-store.js?v=20261223-9')]);
   if (remove) { store.removePhotoAvatar(photoKey()); photo = null; return; }
   const result = await openPhotoAvatar({ avatar: d.avatar, gender: d.gender, source: store.photoAvatarOf(photoKey()) });
   if (!result?.avatar) return;
@@ -160,10 +162,11 @@ const enter = async (id, notice = '') => { await openMatch(id); S.view = 'match'
 // the match found by the server: opening it is also having read the notice about it
 const enterFound = async id => { S.queue = null; S.searchNews = []; mpCall('POST', '/queue/seen', { id }).catch(() => {}); await enter(id, 'Avversario trovato: controlla le regole e conferma.'); };
 // whether this phone will really be told (the website never is): only what the system and the account say, nothing is asked here
-async function askPush() { try { const push = await import('../core/push-client.js?v=20261223-7'); if (!push.pushSupported()) { S.pushOn = null; return; } const state = await push.pushState(); S.pushOn = Boolean(state.permission === 'granted' && state.enabled && state.thisDevice); if (S.view === 'queue') draw(); } catch { S.pushOn = null; } }
+async function askPush() { try { const push = await import('../core/push-client.js?v=20261223-9'); if (!push.pushSupported()) { S.pushOn = null; return; } const state = await push.pushState(); S.pushOn = Boolean(state.permission === 'granted' && state.enabled && state.thisDevice); if (S.view === 'queue') draw(); } catch { S.pushOn = null; } }
 async function openSearch() { const q = await mpCall('GET', '/queue'); if (q.state === 'matched') return enterFound(q.id); readSearch(q); S.view = S.queue ? 'queue' : 'home'; if (S.queue) askPush(); else await refreshLists(); }
 async function createMatch() {
-  const d = S.draft, player = wizard.playerOf(d, { preview: S.joinPreview, rules: S.rules });
+  const d = S.draft; await wizard.sendLogo(d);
+  const player = wizard.playerOf(d, { preview: S.joinPreview, rules: S.rules });
   if (d.opponent === 'join') {
     const r = S.pendingChallenge ? await mpCall('POST', `/challenges/${S.pendingChallenge}/respond`, { accept: true, player }) : S.pendingJoin ? await mpCall('POST', `/matches/${S.pendingJoin}/join`, { player }) : await mpCall('POST', '/join', { code: S.joinCode, player });
     S.pendingChallenge = null; S.pendingJoin = null; S.joinCode = ''; return enter(r.id);
@@ -232,11 +235,13 @@ function draw() {
     drawShell(host, { ...(S.view === 'match' && S.match ? { talkButton: talkButton(S.match), talk: talkPanel(S.match) } : {}), title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? S.me?.name ?? '' : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'chat' ? S.chat?.with ?? '' : S.view === 'report' ? S.reportDone ? 'done' : '' : S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
     // the final screen is announced with its entry animation ONCE per match; a later redraw of the same result does not replay it
     const result = host.querySelector('.mp-final');
-    if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261223-7').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
+    if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261223-9').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
   }
-  wizardTop = false; drawBusy(); askCards(); for (const host of hosts) chat.settleChat(host);
+  wizardTop = false; drawBusy(); askCards(); askLogos(); for (const host of hosts) { chat.settleChat(host); resumeScene(host); if (S.view === 'setup') wizard?.paintLogo(host, S.draft); }
 }
 // The portraits of the players named in what was just drawn: one request for all of them, once for each name (a name that does not answer stays a monogram).
+// the uploaded logos of the parties on screen, asked once each (ui/mp-shell.js logoOf)
+function askLogos() { for (const id of [...wantedLogos].slice(0, 4)) { wantedLogos.delete(id); S.logos[id] = null; const epoch = S.epoch; mpCall('GET', `/logos/${id}`).then(r => { if (S.epoch !== epoch) return; S.logos[id] = r.image; draw(); }).catch(() => {}); } }
 let askingCards = false;
 async function askCards() {
   if (askingCards || !wantedCards.size || !mpSignedIn() || S.status !== 'on') return;
@@ -250,7 +255,7 @@ async function loadMe() { const epoch = S.epoch; try { const { profile } = await
 globalThis.addEventListener?.('politicando:profile', () => { if (!hosts.size || !mpSignedIn()) return; S.cards = {}; loadMe().then(() => draw()); });
 const relationWith = name => { const f = S.friends, is = list => (list ?? []).some(item => item.username === name); return name === S.me?.name ? 'me' : is(f?.friends) ? 'friend' : is(f?.outgoing) ? 'sent' : is(f?.incoming) ? 'received' : 'none'; };
 async function openWho(name) {
-  const { openPlayerSheet } = await import('./player-sheet.js?v=20261223-7');
+  const { openPlayerSheet } = await import('./player-sheet.js?v=20261223-9');
   const choice = await openPlayerSheet({ name, relation: relationWith(name), read: () => mpCall('GET', `/users/${encodeURIComponent(name)}/profile`, null, { fresh: true }) });
   if (choice === 'challenge') return ACTIONS.mpChallenge({ mpChallenge: name }); if (choice === 'report') return ACTIONS.mpReport({ mpReport: name });
   if (choice === 'add') return friendsCall('/friends/request', { username: name }, async () => { flash('Richiesta inviata.'); });
@@ -279,7 +284,7 @@ async function boot() {
   const epoch = S.epoch;
   loading = (async () => {
     try {
-      const { mpStatus } = await import('../core/mp-client.js?v=20261223-7');
+      const { mpStatus } = await import('../core/mp-client.js?v=20261223-9');
       const status = await mpStatus();
       if (epoch !== S.epoch) return;
       S.status = status.enabled ? 'on' : 'off'; S.link = status.state ?? (status.enabled ? 'on' : 'disabled');
@@ -349,7 +354,10 @@ const levelOf = t => t.closest('.mp-ai-pick')?.querySelector('[data-mp-ai-level]
 const joinWith = (ask, keep) => guarded('join', async () => { await loadRules(); S.joinPreview = (await post('/join/preview', ask)).preview; S.pendingJoin = null; S.pendingChallenge = null; Object.assign(S, keep); }).then(() => S.joinPreview && !S.error ? openSetup({ opponent: 'join' }) : null);
 const rivalName = m => m?.players?.find(p => p.seat !== m.me)?.name ?? '';
 async function openChat(name) { S.view = 'chat'; S.error = ''; S.chatFrom = null; await chat.openThread(name); if (!S.friends) await load(refreshLists); }
+// The result of a finished match was on screen and the player leaves it for the home (of the Multiplayer or of the game): said once for each match. The page only says it.
+const leftResult = m => { if (!m || !['finished', 'abandoned'].includes(m.status) || S.animatedResult !== m.id || S.closedResult === m.id) return; S.closedResult = m.id; setTimeout(() => globalThis.dispatchEvent?.(new CustomEvent('politicando:match-closed', { detail: { id: m.id } })), 350); };
 async function goTo(view) {
+  if (view === 'home' && S.view === 'match') leftResult(S.match);
   S.view = view; S.error = '';
   const epoch = S.epoch;
   if (view === 'games') { S.gamesTab = 'aperte'; S.gamesAll = false; }
@@ -362,10 +370,18 @@ async function goTo(view) {
   if (['invites', 'games'].includes(view)) await load(refreshLists);
   if (view === 'chat') { await load(refreshLists); if (S.chat?.with) return openChat(S.chat.with); }
   if (view === 'home') { S.match = null; await load(refreshLists); }
-  if (view === 'stats') { S.stats = null; S.ranking = null; await load(async () => { [S.stats, S.ranking] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), mpCall('GET', `/ranking${S.rkScope === 'world' ? '?season=world' : ''}`).then(r => r.ranking)]); }); }
+  if (view === 'stats') { S.stats = null; S.ranking = null; await load(async () => { [S.stats] = await Promise.all([mpCall('GET', '/stats').then(r => r.stats), loadRanking(S.rkScope)]); }); }
   if (view === 'tournaments') await load(async () => { S.tournaments = await mpCall('GET', '/tournaments'); });
   if (view === 'settings') await load(async () => { [S.settings, S.blocks] = await Promise.all([mpCall('GET', '/settings').then(r => r.settings), mpCall('GET', '/blocks').then(r => r.blocks ?? [])]); });
   draw();
+}
+// the ranking in progress and the permanent one come from one route, the seasons that are over from another: two archives that never mix
+const seasonBoard = async (season, page = 1) => (await mpCall('GET', `/ranking/history?season=${encodeURIComponent(season)}&page=${page}`)).history;
+async function loadRanking(scope) {
+  if (scope !== 'history') { S.ranking = (await mpCall('GET', `/ranking${scope === 'world' ? '?season=world' : ''}`)).ranking; return; }
+  const list = (await mpCall('GET', '/ranking/seasons')).history, wanted = list.seasons.find(item => item.season === S.history?.board?.season) ?? list.seasons[0];
+  S.history = { ...list, board: wanted ? await seasonBoard(wanted.season) : null };
+  S.ranking ??= (await mpCall('GET', '/ranking')).ranking;
 }
 const LEAVE = m => m?.game ? ['Lasciare questa partita?', 'Se la partita è in corso la perdi, e l’avversario vince a tavolino. La scelta non si può annullare.', 'Lascia la partita'] : ['Annullare questa partita?', 'Non è ancora cominciata: si chiude per entrambi e non conta per la classifica.', 'Annulla la partita'];
 // One entry for each control: the first attribute of the list found on the control is what it does. `d` is its dataset, `t` the control, `m` the match on screen.
@@ -418,7 +434,8 @@ const ACTIONS = {
   mpTour: d => guarded('tour', async () => { S.tournament = (await mpCall('GET', `/tournaments/${d.mpTour}`)).tournament; S.tournamentCode = null; S.view = 'tournament'; }),
   mpTdecline: d => guarded('tour', async () => { await post(`/tournaments/${d.mpTdecline}/decline`); S.tournaments = await mpCall('GET', '/tournaments'); S.view = 'tournaments'; }),
   mpTwithdraw: async (d, t) => { const owner = S.tournament?.owner; if (await confirmAction(t, { kicker: 'TORNEO', title: owner ? 'Annullare il torneo?' : 'Ritirarti dal torneo?', body: owner ? 'Il torneo viene annullato per tutti i partecipanti e le sfide non iniziate si chiudono.' : 'Se il torneo è in corso perdi la sfida del turno e vieni eliminato.', confirmLabel: owner ? 'Annulla il torneo' : 'Ritirati', tone: 'danger' })) return guarded('tour', async () => { await post(`/tournaments/${d.mpTwithdraw}/withdraw`); S.tournaments = await mpCall('GET', '/tournaments'); S.view = 'tournaments'; }); },
-  mpRk: d => guarded('ranking', async () => { S.rkScope = d.mpRk; S.ranking = (await mpCall('GET', `/ranking${d.mpRk === 'world' ? '?season=world' : ''}`)).ranking; }),
+  mpRk: d => guarded('ranking', async () => { await loadRanking(d.mpRk); S.rkScope = d.mpRk; }),
+  mpSeasonMore: () => guarded('ranking', async () => { const h = S.history.board, next = await seasonBoard(h.season, h.page + 1); if (S.history.board === h) S.history.board = { ...next, rows: [...h.rows, ...next.rows] }; }),
   // the room, the end, the rematch
   mpStart: d => guarded('start', async () => { adopt((await post(`/matches/${d.mpStart}/confirm-start`)).match); }),
   mpAbandon: async (d, t, m) => { const [title, text, label] = LEAVE(m); if (await confirmAction(t, { kicker: 'PARTITA', title, body: text, confirmLabel: label, tone: 'danger' })) return guarded('abandon', async () => { adopt((await post(`/matches/${d.mpAbandon}/abandon`)).match); }); },
@@ -503,6 +520,7 @@ function onInput(event) {
   if (t.matches('[data-mp-deal-pay]')) { S.deal.payment = t.value; return; }
   if (t.matches('[data-mp-deal-reform]')) { S.deal.reform = t.value; return; }
   if (t.matches('[data-mp-deal-t]')) { const key = t.dataset.mpDealT; const list = S.deal[key]; const i = list.indexOf(t.value); if (t.checked && i < 0) list.push(t.value); if (!t.checked && i >= 0) list.splice(i, 1); const other = key === 'give' ? 'take' : 'give'; S.deal[other] = S.deal[other].filter(x => !S.deal[key].includes(x)); draw(); return; }
+  if (t.matches('[data-mp-season]')) { if (event.type !== 'change') return; const season = t.value; pressed = '[data-mp-season]'; return guarded('ranking', async () => { S.history.board = await seasonBoard(season); }); }
   if (t.matches('[data-mp-setting]') && event.type === 'change') {
     const key = t.dataset.mpSetting; const next = { ...(S.settings ?? { presence: 'friends', lastSeen: true, activity: true, ranking: true }) };
     if (key === 'presence') next.presence = t.checked ? 'friends' : 'nobody'; else next[key] = t.checked;
@@ -535,18 +553,20 @@ function onToggle(event) {
   if (d.dataset.mpFold === 'match-chat' && d.open && !was && S.match) { const name = rivalName(S.match); if (S.chat?.with !== name || S.chat.state === 'error') chat.openThread(name); else draw(); }   // the conversation is read when it is opened
 }
 
-const LISTEN = [['click', onClick], ['keydown', onKey], ['input', onInput], ['change', onInput], ['submit', onSubmit], ['toggle', onToggle, true], ['pointermove', onPointer], ['pointerdown', onHold], ['pointerup', onRelease], ['pointercancel', onRelease], ['click', onPointer]];
+const onLogoPointer = function (event) { if (S.view === 'setup' && S.draft) wizard?.logoPointer(event, this, S.draft); };   // the frame of an uploaded logo is dragged as in the career
+const LISTEN = [['click', onClick], ['keydown', onKey], ['input', onInput], ['change', onInput], ['submit', onSubmit], ['toggle', onToggle, true], ['pointermove', onPointer], ['pointerdown', onHold], ['pointerup', onRelease], ['pointercancel', onRelease], ['click', onPointer], ...['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].map(name => [name, onLogoPointer])];
 class PoliticandoMultiplayer extends HTMLElement {
   connectedCallback() {
     hosts.add(this); this.classList.add('mp-host');
     for (const [name, handler, capture] of LISTEN) this.addEventListener(name, handler, capture);
     const link = new URLSearchParams(location.search).get('multiplayer'); if (link && !S.linkSeen) { S.linkSeen = true; S.joinCode = link.toUpperCase(); S.view = 'invites'; }   // a shared invite opens the section of the codes, already filled in
-    draw(); poll();
+    draw(); poll(); this.unwatch = watchBack(this, (key, value) => ACTIONS[key]({ [key]: value }, this, S.match, this));
     if (!S.rules || S.status === undefined) boot();
     else if (mpSignedIn() && S.status === 'on' && Date.now() - S.listAt > 5000) refreshLists().then(() => { draw(); return applyPendingRoute(); }).catch(() => {}); else applyPendingRoute();
   }
   disconnectedCallback() {
-    hosts.delete(this); for (const [name, handler, capture] of LISTEN) this.removeEventListener(name, handler, capture);
+    hosts.delete(this); this.unwatch?.(); for (const [name, handler, capture] of LISTEN) this.removeEventListener(name, handler, capture);
+    if (!hosts.size && S.view === 'match') setTimeout(() => { if (!hosts.size && S.view === 'match') leftResult(S.match); }, 0);   // out of the Multiplayer, back to the game
     if (!hosts.size) { clearInterval(timer); clearInterval(tick); document.removeEventListener('visibilitychange', onVisible); if (S.status === 'on' && mpSignedIn()) mpCall('DELETE', '/presence', null, { key: null }).catch(() => {}); }
   }
 }

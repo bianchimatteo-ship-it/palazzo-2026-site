@@ -1,9 +1,9 @@
 // What the sheet of an object says for the player who is looking at it: owned or not, where it comes from, how long it lasts, what can be done now. Drawn from the profile and the Pass of the account (nothing is decided here).
-import { isFree, slotOf } from '../data/cosmetics.js?v=20261223-7';
-import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem } from '../core/avatar.js?v=20261223-7';
-import { rewardAt } from '../data/pass-season.js?v=20261223-7';
-import { SETS } from '../data/chests.js?v=20261223-7';
-import { originOf } from './prize-view.js?v=20261223-7';
+import { isFree, slotOf } from '../data/cosmetics.js?v=20261223-9';
+import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem } from '../core/avatar.js?v=20261223-9';
+import { rewardAt } from '../data/pass-season.js?v=20261223-9';
+import { SETS } from '../data/chests.js?v=20261223-9';
+import { originOf } from './prize-view.js?v=20261223-9';
 
 const trackName = track => (track === 'free' ? 'percorso gratuito' : 'percorso Premium');
 
@@ -16,8 +16,11 @@ export function itemFacts(value, snap) {
   const has = items.every(id => isFree(id) || owned.has(id)), worn = Boolean(slot && slot !== 'avatar' && slot !== 'reazione' && equipped[slot] === one), ready = Boolean(reward && pass?.claimable.some(item => item.track === reward.track && item.level === reward.level));
   const source = reward ? `Livello ${reward.level}, ${trackName(reward.track)} del Politicando Pass` : origin.long;
   const status = worn ? ['In uso', 'ok'] : has ? [items.every(isFree) ? 'Gratuito' : 'Posseduto', 'ok'] : ready ? ['Da riscattare', 'gold'] : ['Bloccato', ''];
-  const actions = worn ? [] : ready && !has ? [{ id: `claim:${reward.track}|${reward.level}`, label: 'Riscatta' }] : has && one && slot === 'reazione' ? [] : has && one && slot !== 'avatar' ? [{ id: `wear:${slot}|${one}`, label: 'Usa nel profilo' }] : has ? [{ id: 'profilo', label: 'Usalo nel profilo' }] : reward || !origin.pass ? [] : [{ id: 'pass', label: 'Vai al Pass' }];
-  return { items, title: row?.name ?? '', person, status, facts: [['Come si ottiene', source], ['Durata', 'Permanente: resta tuo anche a stagione finita']], actions };
+  const actions = worn ? [] : has && one && slot === 'avatar' ? [{ id: 'avatar', label: 'Indossalo sull’avatar' }] : ready && !has ? [{ id: `claim:${reward.track}|${reward.level}`, label: 'Riscatta' }] : has && one && slot === 'reazione' ? [] : has && one && slot !== 'avatar' ? [{ id: `wear:${slot}|${one}`, label: 'Usa nel profilo' }] : has ? [{ id: 'profilo', label: 'Usalo nel profilo' }] : [...(!reward && origin.pass ? [{ id: 'pass', label: 'Vai al Pass' }] : origin.shop ? [{ id: `shop:${origin.shop}`, label: 'Vedi nel Negozio' }] : []), ...(one && !reward && !['avatar', 'reazione'].includes(slot) ? [{ id: `try:${slot}|${one}`, label: 'Provalo sul profilo', quiet: true }] : [])];
+  const level = reward?.level ?? origin.level ?? null, track = reward?.track ?? origin.track ?? null, need = has ? null : level ? `Raggiungere il livello ${level}${track === 'premium' && !pass?.premium?.active ? ' con il Pass Premium' : ''}${pass && pass.level < level ? `: sei al livello ${pass.level}` : ''}` : origin.shop ? 'Aprire una cassa che lo contiene' : origin.short === 'Traguardo' ? 'Raggiungere il traguardo' : origin.long;
+  // the price is said only for what it is: nothing here is sold alone, and no figure is written by the game
+  const cost = has ? null : level ? (track === 'premium' ? 'Non si vende da solo: è compreso nel Pass Premium' : 'Gratuito') : origin.shop ? 'Non si vende da solo: è compreso nella cassa' : 'Non è in vendita';
+  return { items, title: row?.name ?? '', person, status, facts: [['Come si ottiene', source], ...(need ? [['Requisito', need], ['Prezzo', cost]] : []), ['Durata', 'Permanente: resta tuo anche a stagione finita']], actions };
 }
 
 const NOT_NOW = Object.freeze({ web: 'Dall’app per Android e iPhone', closed: 'Non ancora attivo', soon: 'Non ancora disponibile sullo store' });
@@ -26,7 +29,9 @@ const PRODUCT = Object.freeze({ wardrobe_presidential: 'politicando_wardrobe_pre
 export function shopItemFacts({ pack, field, id }, service, avatar) {
   const person = { avatar: avatar ?? { ...DEFAULT_AVATAR } };
   if (pack === 'pass') { const row = rewardAt(field, Number(id)); return { items: row.items, title: row.name, kicker: 'POLITICANDO PASS', person, status: ['Anteprima', ''], facts: [['Come si ottiene', `Livello ${id}, ${trackName(field)} del Politicando Pass`], ['Durata', 'Permanente: resta tuo anche a stagione finita']], actions: [{ id: 'pass', label: 'Apri il Pass' }] }; }
-  if (pack === 'cassa') { const origin = originOf(id); return { items: [id, ...(SETS[id] ?? [])], person, status: ['Anteprima', ''], facts: [['Come si ottiene', origin.long], ['Durata', 'Permanente: resta tuo']], actions: [] }; }
+  // an object that is only looked at from the shop, with its animation before the choice
+  if (pack === 'oggetto') { const origin = originOf(id); return { items: [id], person, status: ['Anteprima', ''], facts: [['Come si ottiene', origin.long], ['Prezzo', origin.track === 'premium' ? 'Non si vende da solo: è compreso nel Pass Premium' : 'Gratuito'], ['Durata', 'Permanente: resta tuo anche a stagione finita']], actions: [{ id: 'pass', label: 'Apri il Pass' }] }; }
+  if (pack === 'cassa') { const origin = originOf(id); return { items: [id, ...(SETS[id] ?? [])], person, status: ['Anteprima', ''], facts: [['Come si ottiene', origin.long], ['Requisito', 'Aprire una cassa che lo contiene'], ['Prezzo', 'Non si vende da solo: è compreso nella cassa'], ['Durata', 'Permanente: resta tuo']], actions: [] }; }
   const snap = service.snapshot(), product = PRODUCT[pack], free = isFreeItem(field, id), have = Boolean(snap.entitlements?.[PREMIUM_ENTITLEMENT[field]]?.active), why = service.reason(product), price = snap.products?.[product]?.formattedPrice ?? null;
   return { items: [`avatar-${field}-${id}`], person, status: free ? ['Gratuito', 'ok'] : have ? ['Posseduto', 'ok'] : ['Nel pacchetto', 'gold'],
     facts: [['Come si ottiene', free ? 'Gratuito per tutti' : `Con il pacchetto ${PREMIUM_PACK_TITLES[pack]}`], ...(free ? [] : [['Tipo di acquisto', 'Una tantum'], ...(price ? [['Prezzo del pacchetto', price]] : []), ...(have || NOT_NOW[why] == null ? [] : [['Acquisto', NOT_NOW[why]]])]), ['Durata', 'Permanente']],

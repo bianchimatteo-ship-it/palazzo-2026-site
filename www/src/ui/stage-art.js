@@ -2,29 +2,32 @@
 // its person (avatar-svg.js: always the avatar saved for the player, a stable one for the others) plus a body drawn here — torso, two arms with an elbow, two legs — in separate groups, so that the
 // player (ui/stage-player.js) can make them walk, sit, gesture. Every group carries the data the player needs (class, data-*); the poses come from core/stage-script.js. No animation is started here:
 // what is drawn is the FINAL pose of the beat, so with the motion off or reduced, or in a scene resumed, the stage is already right.
-import { avatarColors, avatarParts, avatarSignature, legSvg, seasonSleeve, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261223-7';
-import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261223-7';
-import { defaultAvatarFor, genderOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261223-7';
-import { isEnglish, translateText } from '../core/i18n.js?v=20261223-7';
+import { avatarColors, avatarParts, avatarSignature, legSvg, seasonSleeve, shade, torsoSvg, wristSvg } from './avatar-svg.js?v=20261223-9';
+import { depthScale, STAGE_W, STAGE_H } from '../core/stage-script.js?v=20261223-9';
+import { characterAvatar, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261223-9';
+import { isEnglish, translateText } from '../core/i18n.js?v=20261223-9';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; };
 const unit = text => hash(text) / 4294967296;
 
 // ---------- the arms: [upper, fore] angles in degrees for the left and the right arm, by gesture ----------
+// The right arm opens outwards with negative angles, the left with positive ones; a forearm that comes in front of the body (hands that clap, write, fold, rest on the chest) turns the other way.
 export const GESTURES = Object.freeze({
   riposo: { l: [5, 3], r: [-5, -3] }, sottolinea: { l: [6, 4], r: [-38, -62] }, apre: { l: [40, 22], r: [-40, -22] }, indica: { l: [6, 4], r: [-74, -6] }, saluta: { l: [6, 4], r: [-148, -22] },
-  ascolta: { l: [8, 10], r: [-8, -10] }, pensa: { l: [6, 4], r: [-44, -132] }, prende: { l: [6, 4], r: [-46, -40] }, porge: { l: [6, 4], r: [-52, -30] }, scrive: { l: [8, 6], r: [-30, -78] },
-  piega: { l: [24, 76], r: [-24, -76] }, inserisce: { l: [6, 4], r: [-62, -24] }, applaude: { l: [16, 78], r: [-16, -78] }, sedutoRiposo: { l: [16, 56], r: [-16, -56] },
+  ascolta: { l: [8, 10], r: [-8, -10] }, pensa: { l: [6, 4], r: [10, 144] }, prende: { l: [6, 4], r: [-46, -40] }, porge: { l: [6, 4], r: [-52, -30] }, scrive: { l: [8, 6], r: [-10, 62] },
+  piega: { l: [14, -80], r: [-14, 80] }, inserisce: { l: [6, 4], r: [-62, -24] }, applaude: { l: [22, -112], r: [-22, 112] }, sedutoRiposo: { l: [10, -50], r: [-10, 50] },
   // the gestures added for the variety of the scenes: surprise, hesitation, disagreement, taking notes, a handshake, an interruption, both palms up, a hand on the chest
-  sorpresa: { l: [48, 30], r: [-48, -30] }, esita: { l: [6, 4], r: [-36, -112] }, dissenso: { l: [26, 62], r: [-26, -62] }, appunti: { l: [30, 84], r: [-22, -74] }, stretta: { l: [6, 4], r: [-64, -8] },
-  interrompe: { l: [6, 4], r: [-118, -6] }, palmi: { l: [34, 40], r: [-34, -40] }, petto: { l: [6, 4], r: [-36, -122] }, scuote: { l: [16, 50], r: [-16, -50] },
+  sorpresa: { l: [48, 30], r: [-48, -30] }, esita: { l: [6, 4], r: [-36, -112] }, dissenso: { l: [26, 62], r: [-26, -62] }, appunti: { l: [14, -62], r: [-14, 68] }, stretta: { l: [6, 4], r: [-64, -8] },
+  interrompe: { l: [6, 4], r: [-118, -6] }, palmi: { l: [34, 40], r: [-34, -40] }, petto: { l: [6, 4], r: [-20, 124] }, scuote: { l: [16, 50], r: [-16, -50] },
   // the gestures of the scenes that had none (they stood at rest): welcoming, asking, presenting someone, attacking a point
   accoglie: { l: [24, 14], r: [-80, -16] }, domanda: { l: [6, 4], r: [-70, -62] }, presenta: { l: [6, 4], r: [-92, -12] }, attacca: { l: [18, 40], r: [-98, -4] },
   // the body language added in the fifth round: arms folded, fist raised, looking at the watch, hand at the ear, inviting in, thanking with both hands on the chest, counting, hands forward (a pat, an embrace)
-  incrocia: { l: [34, 118], r: [-34, -118] }, pugno: { l: [6, 4], r: [-132, -64] }, orologio: { l: [32, 120], r: [-8, -6] }, chiama: { l: [6, 4], r: [-150, -130] },
-  invita: { l: [6, 4], r: [-94, -18] }, ringrazia: { l: [34, 112], r: [-34, -112] }, conta: { l: [30, 90], r: [-60, -90] }, avanti: { l: [62, 16], r: [-62, -16] }
+  incrocia: { l: [16, -108], r: [-16, 88] }, pugno: { l: [6, 4], r: [-132, -64] }, orologio: { l: [14, -106], r: [-8, -6] }, chiama: { l: [6, 4], r: [-150, -130] },
+  invita: { l: [6, 4], r: [-94, -18] }, ringrazia: { l: [20, -130], r: [-20, 130] }, conta: { l: [14, -78], r: [-18, 104] }, avanti: { l: [62, 16], r: [-62, -16] }
 });
+// Where the right hand is, from the shoulder and the elbow (the same joints as in scene.css): whatever somebody holds is drawn there, not at a fixed distance from the body.
+export const handOf = pose => { const [upper, fore] = gestureAngles(pose.gesture, pose.posture).r.map(angle => angle * Math.PI / 180), s = (pose.s ?? 1), x = 44 - 34 * Math.sin(upper) - 51 * Math.sin(upper + fore), y = -185 + 34 * Math.cos(upper) + 51 * Math.cos(upper + fore); return [pose.x + x * s * (pose.facing ?? 1), pose.y + y * s]; };
 export const gestureAngles = (name, posture) => GESTURES[name] ?? (posture === 'sit' ? GESTURES.sedutoRiposo : GESTURES.riposo);
 
 // ---------- a character ----------
@@ -34,7 +37,7 @@ let photoFace = null;
 const photoHead = uid => `<g class="st-photo-head" data-photo-face="1"><clipPath id="${uid}pf"><circle cx="0" cy="-232" r="37"/></clipPath><circle cx="0" cy="-232" r="40" fill="#f4efe0"/><image href="${esc(photoFace)}" x="-37" y="-269" width="74" height="74" clip-path="url(#${uid}pf)" preserveAspectRatio="xMidYMid slice"/><circle cx="0" cy="-232" r="38.5" fill="none" stroke="#c4a66a" stroke-width="2.5"/></g>`;
 export function actorSvg(member, pose, uid, { speaking = false, expression = null, preview = false } = {}) {
   // a character without a saved avatar (an older scene): the stable default of its id, with the face of its gender when the data gives it (gender field, title or first name)
-  const avatar = member.avatar ?? (() => { const gender = genderOf(member); return gender ? { ...defaultAvatarFor(member.id), face: gender } : defaultAvatarFor(member.id); })();
+  const avatar = member.avatar ?? characterAvatar(member);
   const parts = avatarParts(avatar, uid, { expression, preview });
   const { skin, jacket } = avatarColors(avatar, { preview });
   const worn = parts.avatar;   // (normalised: the traits the figure really wears)
@@ -222,23 +225,34 @@ export function strapLines(member, fallbackBody = '') {
   const party = member?.partyLabel ?? (parts.length > 1 ? parts.slice(1).join(' · ') : '') ?? '';
   return { name: String(member?.name ?? ''), role: tr(role), party: tr(party || fallbackBody || '') };
 }
-export function strap(member, x, w, bottom, active, fallbackBody = '') {
+export function strap(member, x, w, bottom, active, fallbackBody = '', at = null) {
   const lines = strapLines(member, fallbackBody);
   // sizes in stage units (the stage is 640 wide and is scaled to the screen: on a phone 12 units read as about 7 px, so the strap is set larger than it was)
   const nameLines = wrapText(lines.name, Math.floor((w - 18) / 7.4)), roleLines = wrapText(lines.role, Math.floor((w - 18) / 5.6)), partyLines = wrapText(lines.party, Math.floor((w - 18) / 5.8));
   const height = 8 + nameLines.length * 14 + roleLines.length * 11.5 + partyLines.length * 11.5 + 5, top = bottom - height;
   const nameY = i => top + 14 + i * 14, roleY = i => top + 14 + nameLines.length * 14 + 0.5 + i * 11.5, partyY = i => roleY(roleLines.length) + i * 11.5;
-  return `<g class="st-strap${active ? ' is-speaking' : ''}" data-strap="${esc(member?.id ?? '')}"><rect x="${x}" y="${top}" width="${w}" height="${height}" rx="3" fill="#0c1d2b" fill-opacity=".94" stroke="${active ? '#f0d68a' : '#3d6277'}" stroke-width="${active ? 1.6 : 1}"/><rect x="${x}" y="${top}" width="4" height="${height}" rx="1.5" fill="${active ? '#f0d68a' : '#58a3c4'}"/>`
+  return `<g class="st-strap${active ? ' is-speaking' : ''}" data-strap="${esc(member?.id ?? '')}"><rect x="${x}" y="${top}" width="${w}" height="${height}" rx="3" fill="#0c1d2b" fill-opacity=".94" stroke="${active ? '#f0d68a' : '#3d6277'}" stroke-width="${active ? 1.6 : 1}"/><rect x="${x}" y="${top}" width="4" height="${height}" rx="1.5" fill="${active ? '#f0d68a' : '#58a3c4'}"/>${at === null ? '' : `<path d="M${(at - 7).toFixed(1)} ${top + .5}l7 -8l7 8z" fill="${active ? '#f0d68a' : '#58a3c4'}"/>`}`
     + nameLines.map((text, i) => `<text class="st-strap-name" x="${x + 11}" y="${nameY(i)}" font-size="12.4" font-weight="800" fill="#fff">${esc(text)}</text>`).join('')
     + roleLines.map((text, i) => `<text class="st-strap-role" x="${x + 11}" y="${roleY(i)}" font-size="9.6" font-weight="600" fill="#bfd9e6">${esc(text)}</text>`).join('')
     + partyLines.map((text, i) => `<text class="st-strap-party" x="${x + 11}" y="${partyY(i)}" font-size="9.6" font-weight="800" fill="#f0d68a">${esc(text)}</text>`).join('') + '</g>';
 }
-export function studioOverlay(scene, node, uid) {
+// The names under the people who are really in the frame: each strap stands below its own character, with a small point towards him, and whoever the shot leaves out has none (his name would stand under somebody else).
+// Two people close together get narrower straps; a strap never leaves the picture and never covers another.
+export function strapsInFrame(people, stage, bottom, speaking, bodyOf = () => '') {
+  const c = shot(stage.camera), at = member => STAGE_W / 2 + c.s * ((stage.poses?.[member?.id]?.x ?? NaN) - c.x);
+  let seen = people.filter(Boolean).map(member => ({ member, x: at(member) })).filter(item => item.x > 14 && item.x < STAGE_W - 14 && stage.poses[item.member.id].visible !== false).sort((a, b) => a.x - b.x);
+  if (!seen.length) { const who = people.find(member => member && speaking(member.id)) ?? null; return who ? strap(who, 8, 226, bottom, true, bodyOf(who)) : ''; }
+  const gap = Math.min(...seen.slice(1).map((item, i) => item.x - seen[i].x), Infinity), w = Math.round(Math.max(146, Math.min(seen.length > 2 ? 204 : 226, gap - 8))), last = STAGE_W - 8 - w;
+  seen.forEach((item, i) => { item.left = Math.max(i ? seen[i - 1].left + w + 6 : 8, Math.min(last, item.x - w / 2)); });
+  for (let i = seen.length - 1, limit = last; i >= 0; i--) { seen[i].left = Math.max(8, Math.min(limit, seen[i].left)); limit = seen[i].left - w - 6; }
+  return seen.map(({ member, x, left }) => strap(member, Math.round(left), w, bottom, speaking(member.id), bodyOf(member), Math.max(left + 14, Math.min(left + w - 12, x)))).join('');
+}
+export function studioOverlay(scene, node, uid, stage = null) {
   const format = formatKey(scene);
   const member = role => scene.cast.find(item => item.role === role);
   const me = member('giocatore'), rival = member('rivale'), host = member('conduttore');
   const speaking = id => node?.speaker === id;
-  const straps = format === 'faccia'
+  const straps = stage ? strapsInFrame([me, rival, host], stage, 332, speaking, member => (member === host ? scene.show?.name ?? '' : '')) : format === 'faccia'
     ? `${strap(me, 8, 226, 332, speaking(me.id))}${strap(rival, 406, 226, 332, speaking(rival.id))}${speaking(host.id) ? strap(host, 238, 164, 332, true, scene.show?.name ?? '') : ''}`
     : `${strap(host, 8, 204, 332, speaking(host.id), scene.show?.name ?? '')}${strap(me, 218, 204, 332, speaking(me.id))}${strap(rival, 428, 204, 332, speaking(rival.id))}`;
   const slot = String(scene.show?.slot ?? 'In diretta').toUpperCase(), tab = Math.max(78, Math.round(slot.length * 5.8 + 18)), from = tab + 8, avail = 632 - from;
@@ -252,7 +266,7 @@ export function studioSvg(scene, stage, node, uid) {
   const format = formatKey(scene);
   const art = format === 'talk' ? studioTalk(scene, uid, stage.crowd) : format === 'intervista' ? studioIntervista(scene, uid) : studioFaccia(scene, uid, stage.crowd);
   const actors = [...scene.cast].sort((a, b) => (stage.poses[a.id]?.y ?? 0) - (stage.poses[b.id]?.y ?? 0)).map((member, index) => actorSvg(member, stage.poses[member.id], `${uid}a${index}`, { speaking: node.speaker === member.id, expression: node.speaker === member.id ? node.expression : null })).join('');
-  return { body: `${art.back}${art.audience}<g class="st-actors">${actors}</g>${art.front}`, overlay: studioOverlay(scene, node, uid) };
+  return { body: `${art.back}${art.audience}<g class="st-actors">${actors}</g>${art.front}`, overlay: studioOverlay(scene, node, uid, stage) };
 }
 
 // Text on the backdrop of the stage: words wrapped on as many lines as needed, the size lowered before a name is ever squeezed or cut (no textLength, no slice): the full name of the speaker and the full name
@@ -330,7 +344,7 @@ function stationSvgBase(scene, stage, node, uid) {
   const ballot = stage.props.ballot ?? 'none';
   // the ballot follows the hand of the voter (the same formula the player uses while it moves it); when the voter is out of sight in the booth, the ballot is out of sight with them
   const voter = scene.cast.find(item => item.role === 'giocatore'), vp = voter ? stage.poses[voter.id] : null;
-  const handAt = vp && vp.visible !== false ? [Math.round(vp.x + 30 * vp.s * (vp.facing ?? 1)), Math.round(vp.y - 140 * vp.s)] : [-99, -99];
+  const handAt = vp && vp.visible !== false ? handOf(vp).map(Math.round) : [-99, -99];
   const ballotPos = { desk: [scene.variant === 'b' ? 310 : 330, 262], hand: handAt, folded: handAt, urn: [scene.variant === 'b' ? 480 : 160, 236], none: [-99, -99] }[ballot] ?? [-99, -99];
   return { body: `<defs>${sky(`${uid}-wall`, '#d8d2c0', '#bdb59f')}${sky(`${uid}-fl`, '#8f8573', '#5c5448')}</defs>`
     + `<rect x="-200" y="-100" width="1040" height="300" fill="url(#${uid}-wall)"/><rect x="-200" y="200" width="1040" height="260" fill="url(#${uid}-fl)"/>`
@@ -350,7 +364,7 @@ function stationSvgBase(scene, stage, node, uid) {
 export const CAMERAS = Object.freeze({
   'booth-b': { x: 200, y: 222, s: 1.4 }, 'urn-b': { x: 420, y: 235, s: 1.35 },
   wide: { x: 320, y: 180, s: 1 }, panorama: { x: 320, y: 186, s: 1 }, host: { x: 320, y: 224, s: 1.3 }, left: { x: 150, y: 218, s: 1.7 }, right: { x: 490, y: 218, s: 1.7 }, crowd: { x: 320, y: 290, s: 1.5 },
-  follow: { x: 260, y: 270, s: 1.3 }, stage: { x: 330, y: 190, s: 1.45 }, protest: { x: 420, y: 205, s: 1.15 }, player: { x: 330, y: 182, s: 1.8 }, 'talk-host': { x: 190, y: 242, s: 1.6 }, 'talk-left': { x: 450, y: 252, s: 1.8 }, 'talk-right': { x: 560, y: 252, s: 1.8 }, 'intervista-host': { x: 215, y: 246, s: 1.6 }, 'intervista-left': { x: 442, y: 252, s: 1.8 }, 'intervista-right': { x: 558, y: 252, s: 1.8 }, booth: { x: 440, y: 222, s: 1.4 }, urn: { x: 220, y: 235, s: 1.35 }
+  follow: { x: 318, y: 174, s: 1.4 }, stage: { x: 330, y: 174, s: 1.4 }, protest: { x: 420, y: 205, s: 1.15 }, player: { x: 330, y: 178, s: 1.7 }, 'talk-host': { x: 190, y: 242, s: 1.6 }, 'talk-left': { x: 450, y: 252, s: 1.8 }, 'talk-right': { x: 560, y: 252, s: 1.8 }, 'intervista-host': { x: 215, y: 246, s: 1.6 }, 'intervista-left': { x: 442, y: 252, s: 1.8 }, 'intervista-right': { x: 558, y: 252, s: 1.8 }, booth: { x: 440, y: 222, s: 1.4 }, urn: { x: 220, y: 235, s: 1.35 }
 });
 // A camera is a named shot (CAMERAS) or a frame on the people themselves, «at:x:y:scale» (core/activity-scenes.js frames the one who speaks or reacts where he really stands: the rooms place the guests differently).
 // The frame is kept inside the stage, so it never shows what is outside the picture.

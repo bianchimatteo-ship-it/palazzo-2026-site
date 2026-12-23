@@ -1,10 +1,10 @@
 // MULTIPLAYER — the pages of a match that answer one question each: Sondaggi (how are we doing), Elezioni (when, where, with whom), Programma (what we promise), Parlamento (who votes with us), Governo (how one gets there).
 // Same cards, heroes and tables of the career; every figure is the one of the server. The decisions are the ones of the week (mp-match.js: decisions), each on the page it belongs to and paid at once.
-import { badge, card, empty, esc, euro, num, sectionHero } from './sections-kit.js?v=20261223-7';
-import { glyph } from './visuals.js?v=20261223-7';
-import { S, daysLeft, histOf, pct } from './mp-state.js?v=20261223-7';
-import { consensusChart, decisions, foeOf, govtPlan, govtSteps, mineOf, receipt, rivalOf, standingBody } from './mp-match.js?v=20261223-7';
-import { faceOf, partyEmblem } from './mp-shell.js?v=20261223-7';
+import { badge, card, empty, esc, euro, num, sectionHero } from './sections-kit.js?v=20261223-9';
+import { glyph } from './visuals.js?v=20261223-9';
+import { S, daysLeft, histOf, pct } from './mp-state.js?v=20261223-9';
+import { consensusChart, decisions, foeOf, govtPlan, govtSteps, mineOf, receipt, rivalOf, standingBody } from './mp-match.js?v=20261223-9';
+import { faceOf, partyEmblem } from './mp-shell.js?v=20261223-9';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const forces = m => { const g = m.game; return [...['A', 'B'].map(seat => ({ id: seat, name: g.parties[seat].name, abbr: g.parties[seat].abbr, color: g.parties[seat].color, lean: g.parties[seat].lean ?? 0, you: seat === m.me, foe: seat !== m.me })), ...g.ai.map(a => ({ id: a.id, name: a.name, abbr: a.abbr, color: a.color, lean: a.lean ?? 0 }))]; };
@@ -61,7 +61,7 @@ export function programPage(m) {
   const shared = same ? [] : foe.priorities?.filter(id => me.priorities.includes(id)) ?? [];
   return `${sectionHero({ kicker: 'PROGRAMMA', title: me.priorities.map(id => rules.themes[id]).join(', '), lead: 'Le tue priorità pesano sulle risposte agli eventi, sulla campagna a tema e sul voto delle leggi.', icon: 'book', kpis: [{ label: 'Priorità', value: String(me.priorities.length), note: 'dichiarate agli elettori' }, { label: 'Mantenute', value: `${me.priorities.filter(kept).length}/${me.priorities.length}`, note: 'con almeno una legge', bar: me.priorities.filter(kept).length / me.priorities.length * 100 }, { label: 'Leggi approvate', value: String(laws.filter(x => x.passed).length), note: `su ${laws.length} presentate` }, ...daysChip(m)] })}
   <div class="mp-cols">${card({ kicker: 'PROMESSE', title: 'Le priorità del partito', body: `<ul class="mp-promises">${me.priorities.map(promise).join('')}</ul>` })}${card({ kicker: 'POSIZIONI', title: 'Dove sta il partito', body: `${place}<h4>Che cosa sai degli altri settori</h4><ul class="mp-know">${others.map(([id, label]) => `<li><span>${esc(label)}</span>${lever(me.expertise?.[id] ?? 0, 6, '#8c988b')}<b>${num(me.expertise?.[id] ?? 0, 1)}</b></li>`).join('')}</ul><p class="mp-note">La competenza cresce con le attività di studio: rende di più le risposte agli eventi e la campagna su quel tema.</p>` })}</div>
-  ${same ? '' : card({ kicker: 'CONFRONTO', title: `Il programma pubblico di ${foe.name}`, body: `<div class="mp-chips">${(foe.priorities ?? []).map(id => `<span class="mp-chip${me.priorities.includes(id) ? '' : ' dim'}">${esc(rules.themes[id])}</span>`).join('') || '<span class="mp-note">Non ha dichiarato priorità.</span>'}</div><p class="mp-note">${shared.length ? `Avete in comune: ${esc(shared.map(id => rules.themes[id]).join(', '))}. Lì il voto si decide su chi è più credibile.` : 'Nessuna priorità in comune: parlate a elettori diversi.'}</p>` })}
+  ${same ? '' : card({ kicker: 'CONFRONTO', title: `Il programma pubblico di ${foe.name}`, body: `${rivalOf(m)?.description ? `<p class="mp-party-words">${esc(rivalOf(m).description)}</p>` : ''}<div class="mp-chips">${(foe.priorities ?? []).map(id => `<span class="mp-chip${me.priorities.includes(id) ? '' : ' dim'}">${esc(rules.themes[id])}</span>`).join('') || '<span class="mp-note">Non ha dichiarato priorità.</span>'}</div><p class="mp-note">${shared.length ? `Avete in comune: ${esc(shared.map(id => rules.themes[id]).join(', '))}. Lì il voto si decide su chi è più credibile.` : 'Nessuna priorità in comune: parlate a elettori diversi.'}</p>` })}
   ${decide(m, ['t-program'], { kicker: 'RINNOVO', none: 'In una partita con una settimana finale il programma resta quello dichiarato all’inizio: conta mantenerlo.' })}`;
 }
 
