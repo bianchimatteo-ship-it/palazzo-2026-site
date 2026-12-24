@@ -1458,6 +1458,166 @@ Il 23/12/2026 sono state eseguite tutte le 553 prove `scripts/check-*.mjs` del p
 
 Per tornare a prima di ZIP56: ripubblicare la versione `ac5d55ad-cf4a-4a87-8826-626ef193349e`. Il database non va toccato.
 
+## 6zd. ZIP57 — Upgrade completo: Stagione 1, area riservata, database, Multiplayer, navigazione, pagine, scene, promozioni (23–24/12/2026)
+
+Confronto con ZIP56 (commit `1e04943f`, timbro `20261223-7`). Timbro nuovo `20261224-1`. PASS vuol dire provato in Chrome e con un servizio locale; TIMEOUT, prove simulate e controlli mancanti non sono PASS. Schermate in `docs/qa/screenshots/zip57/`.
+
+### 1. Richiesta, stato, intervento, prova
+
+| Sezione | Stato | Che cosa è cambiato | Prova |
+|---|---|---|---|
+| 2 Navigazione | PASS | La pagina veniva riscritta fino a quattro volte per ogni cambio; ora una. Reazione del pulsante nello stesso fotogramma, parti fuori schermo disegnate subito dopo, ingresso mai interrotto. Misure al punto 5 | `measure-navigation`, `check-page-arrival`, `check-ui-motion` |
+| 3 Home e grafica | PASS | Piazza delle istituzioni con la sede di ogni carica, quattro card inferiori, luci e neve mai tagliate e mai sopra i testi | `check-kpi-accent`, `check-christmas-theme` |
+| 4–5 Negozio, Pass, Profilo | PASS | Pass come prima offerta, colori più scuri e leggibili, prima gli oggetti posseduti, animazioni da guardare prima di equipaggiarle. 15 premi Free e 30 Premium, 5 casse: invariati | `check-shop-ui`, `check-hub-ui`, `check-pass`, `check-pass-once`, `check-preview` |
+| 6 Casse | PASS su prova; vendita spenta | Apertura con luci diverse per rarità; il premio è deciso e registrato dal server prima dell'animazione | `check-chests`, `check-chests-ui` |
+| 7 Deposito, Traguardi, Finanze | PASS | Deposito diviso per stato, traguardi con il passo successivo, Finanze come cruscotto con il confronto fra settimane | `check-finance-order`, `check-funds`, `check-hub-ui` |
+| 8 Multiplayer | PASS | Creazione del partito con gli stessi limiti della carriera e logo da file; scene di voto, legge, fiducia e fine partita; «Altro» e indietro; percorsi esistenti conservati. Confronto con la carriera in `docs/multiplayer-equivalence.md` | `check-mp-party-parity`, `check-mp-scenes-ui`, `check-mp-more-menu`, `check-multiplayer-integrity` |
+| 8 Recupero delle partite | PASS nel browser con due account locali | Punto 4 | `check-lost-game-ui`, `docs/qa/recupero-partite.json` |
+| 9 Territorio | PASS | Mappa d'Italia da toccare nella nuova partita; l'elenco resta | `check-wizard-map`, `check-italy-map` |
+| 10 Modalità e continuità | PASS | 24 combinazioni scenario e ruolo senza periodi vuoti (al massimo 6 settimane tranquille) | `audit-modes`, `check-mode-matrix`, `sim-continuity`, `check-long-run` |
+| 11 Scene | PASS | Punto 6 | `check-gestures`, `check-stage-ui`, `check-scene-beats` |
+| 12 Natale | PASS | Date non toccate; allo scadere il tema si spegne all'istante anche a gioco aperto | `check-christmas-theme`, `check-christmas-snow-setting` |
+| 13 Stagione 1 | PASS | Pass, classifica, premi e missioni hanno un solo orologio: dal 25/12/2026 alle 12:59 (Roma), per sessanta giorni. Prima nulla è attivo; dopo, nulla resta aperto | `check-season-one`, `check-season-prizes` |
+| 13 bis Storico classifiche | PASS | Ogni stagione chiusa resta sul server con podio, classifica e menu delle stagioni. Il primo archivio nasce alla fine della Stagione 1, il 23/02/2027 | `check-season-history`, `check-season-history-ui` |
+| 14 Promozioni | PASS | Una sola al giorno per account, decisa dal server, dismissibile e disattivabile. L'invito al Pass usa la stessa coda: mai due popup | `check-daily-promo`, `check-pass-promo` |
+| 15 Annunci | PASS simulato | Un solo interstitial possibile dopo una partita Multiplayer conclusa; Ad-Free li toglie tutti | `check-ads-mrec`, `check-ads-states`, `check-ads-killswitch`, `check-appodeal-safety` |
+| 16 Telefono | PASS | Impostazioni da nove schermate a tre, filtri del Parlamento su due colonne, elenchi lunghi richiudibili, voti aperti compatti nella Home | `check-responsive` a 12 larghezze, orizzontale compreso. L'audit lungo `audit-responsive-ui` è TIMEOUT |
+| 17 Area amministrativa | PASS in locale; da attivare | Pagina `/admin` nuova, con registro. Guida: `docs/area-amministrativa.md` | `check-admin-area`, `check-admin-credential` |
+| 18 Database | PASS su TEST; Production non toccata | Un solo percorso e uno strumento che confronta prima di scrivere: `docs/d1-migrazioni.md` | `check-d1-schema` |
+| 19 Android e backup | PASS su emulatore; telefono vero BLOCKED | Tolta l'esclusione `domain="cache"`, che Android non ammette e fermava la build Release. Le altre esclusioni restano; le carriere sono nel backup. Prova al punto 5 bis | `check-android`, emulatore |
+| 20 Prove obsolete | PASS | Budget dell'avvio ragionato, indipendenti provati su venti carriere, soglie dei sondaggi senza arrotondamento, premio di benvenuto solo alle build autorizzate. Nessuna logica del gioco cambiata | `check-boot-splash`, `check-independent-path`, `check-poll-exits`, `check-welcome-reward` |
+| 21 Lavori periodici | PASS; push BLOCKED | Orario ogni 15 minuti scritto nella configurazione: `docs/lavori-periodici.md` | `check-cron`, `check-mp-search` |
+| 22 Lingue | PASS, con limiti | Inglese completo; francese, spagnolo e russo: schermate principali tradotte (14,1% delle frasi), il resto su richiesta | `check-i18n`, `check-i18n-coverage` |
+| 23 Acquisti | PASS simulato; store BLOCKED | Nessun prezzo o prodotto toccato | `check-billing-*` |
+| 24 Privacy | Aggiornata; da far leggere a un legale | Due voci nuove, italiano e inglese: logo del partito nel Multiplayer e promozione del giorno | `check-legal` |
+
+### 2. Problemi trovati e corretti
+
+| Problema | Causa | Correzione |
+|---|---|---|
+| Cambi di pagina lenti | Pagina riscritta fino a quattro volte e misure ripetute dopo ogni scrittura | Una sola scrittura, misure raggruppate |
+| Luci e righe dei riquadri tagliate | Il contenitore ritagliava l'alone insieme al contenuto | Il ritaglio vale solo per l'accento, l'alone resta fuori |
+| Dissolvenza dei resoconti sparita | Due animazioni con lo stesso nome in fogli diversi | Nomi separati |
+| Nomi sotto la persona sbagliata nelle scene | Le targhette seguivano l'ordine dell'elenco e non la posizione | Ogni targhetta sta sotto la sua persona, solo per chi è inquadrato |
+| Braccia staccate o piegate verso l'esterno | Perni delle articolazioni calcolati sul riquadro del disegno | Perni fissi; dieci gesti corretti |
+| Scheda elettorale sospesa nell'aria | Posizione scritta a mano | Segue la mano di chi vota |
+| Build Release ferma | `domain="cache"` nelle regole di backup | Riga tolta |
+| `/admin` rispondeva 404 | La pagina non esisteva | Pagina e servizio nuovi, chiusi senza sessione |
+| Caselle sovrapposte nella mappa piccola delle regioni sul telefono | Riquadro più stretto delle sue caselle | Mappa di 224 px con caselle da 53×48 |
+| Riassunto di una notizia tagliato anche ad articolo aperto | Il limite di righe restava attivo | Si legge intero quando si apre l'articolo |
+| Registro delle migrazioni di TEST fermo alla 0010 | Le tabelle erano state create dal servizio | Registro riallineato dopo il confronto, senza eseguire istruzioni |
+
+Non riprodotto: la perdita di una partita in corso, dopo le correzioni di ZIP55 e ZIP56 (punto 4).
+
+### 3. Migrazioni
+
+| File | Che cosa fa | TEST |
+|---|---|---|
+| 0011–0023 | Già presenti nel database: solo registrate | Registrate, 0 istruzioni |
+| 0024 `season_one` | Mette da parte le righe di prova precedenti alla Stagione 1, senza cancellarle | Da applicare dopo il deploy |
+| 0025 `season_history` | Due tabelle per lo storico, con protezione da cancellazioni | Da applicare dopo il deploy |
+| 0026 `party_logos` | Loghi caricati nel Multiplayer | Da applicare dopo il deploy |
+| 0027 `promo_daily` | Promozione del giorno | Da applicare dopo il deploy |
+
+Production: non toccata.
+
+### 4. Recupero delle partite
+
+Cinque percorsi, ciascuno con il servizio vero in locale: carriera, partita a turni, partita asincrona, partita contro l'AI, elenco e sessione. In ognuno: rete interrotta, sessione rinnovata con la risposta persa, ricarica, uscita e rientro, altre pagine, riconnessione. A ogni passo sono registrate la risposta del servizio, le righe del database e le voci di «Le mie partite» (`docs/qa/recupero-partite.json`). Nelle partite tra persone i due account sono distinti. Esito: 53 controlli superati, nessuna partita sparita.
+
+Limite: due account sullo stesso computer, non due telefoni con reti diverse. Per questo il problema segnalato è «non più riprodotto», non «certificato risolto».
+
+### 5. Prestazioni, stesso computer e stessi strumenti
+
+Cambio di pagina, processore 4× più lento, in millisecondi:
+
+| Misura | ZIP56 | ZIP57 |
+|---|---|---|
+| Telefono, mediana / p95 | 339 / 500 | 210 / 406 |
+| Computer, mediana / p95 | 132 / 494 | 126 / 257 |
+| Pagina completa, p95 telefono / computer | 770 / 478 | 743 / 229 |
+| Blocco più lungo, mediana | 216 | 127 |
+| Fotogrammi persi sul telefono, p95 | 42 | 23 |
+
+Avvio e pulsanti, versione ZIP56 e ZIP57 misurate una dopo l'altra con gli stessi strumenti:
+
+| Misura | ZIP56 | ZIP57 |
+|---|---|---|
+| Avvio, computer / telefono (ms) | 314 / 315 | 318 / 316 |
+| Richieste all'avvio; JavaScript; CSS (KB) | 233; 6456; 1346 | 234; 6471; 1379 |
+| Processore 4× più lento, clic → risposta p95: Home | 192 | 48 |
+| Elezioni | 128 | 48 |
+| Sondaggi | 160 | 48 |
+| Istituzioni | 288 | 48 |
+| Menu | 80 | 96 |
+| Elezioni → Nazionali | 104 | 168 |
+| Memoria dopo tre giri di tutte le pagine (MB) | 41,9 | 42,4 |
+
+Due voci sono peggiorate a processore rallentato: l'apertura del Menu e il passaggio a Elezioni → Nazionali. A velocità normale restano a 56 e 104 ms.
+
+`measure-performance` aspetta che tutto il testo della pagina smetta di cambiare, comprese le parti fuori schermo. Con questo metro quattro pagine finiscono più tardi (Partito 176 → 861 ms, Vita 95 → 595, Parlamento 181 → 714, Leggi 132 → 913), perché ora le parti lontane si disegnano nel tempo libero, dopo ciò che si vede. Le altre pagine sono uguali o più rapide.
+
+### 5 bis. Android su emulatore (senza rete, copia temporanea del dispositivo)
+
+| Passo | Esito |
+|---|---|
+| Build Release con controllo completo | Riuscita. AAB 23.739.193 byte (ZIP56 23.667.703, +0,30%), APK 26.263.959 |
+| Installazione di ZIP56 e nuova carriera senza account | Riuscita |
+| Aggiornamento a ZIP57 sopra ZIP56 | La carriera resta |
+| Copia di Android, disinstallazione, nuova installazione, ripristino | La carriera e la lingua tornano |
+| Tastiera aperta nella creazione del politico | «Continua» resta visibile |
+| Gettone di accesso escluso dalla copia | Verificato nelle regole, non dal vivo: sull'emulatore non c'era un accesso |
+
+I pacchetti sono firmati con una chiave di prova, non con quella dello store. Con la grafica software dell'emulatore gli sfondi verdi del menu risultano incompleti, anche in ZIP56; con la scheda grafica sono corretti.
+
+### 5 ter. Linea colorata dei riquadri, prima e dopo
+
+Misura a 320, 360, 390, 430, 768, 1024, 1280 e 1440 px. Prima della correzione (commit `2b2a5dbc`) la linea superava la curva dell'angolo di 12 px a tutte e otto le larghezze. In ZIP57 non esce mai. Confronto ingrandito: `zip57/passo11/riquadri-prima-sopra-dopo-sotto.png`.
+
+### 6. Scene
+
+Riviste a mano: 18 ambienti di attività, comizio, seggio, 6 luoghi di protesta, 12 esiti, 7 scene di regimi e Paese, aula, talk show, notte elettorale. Interventi: targhette, articolazioni, gesti, inquadratura che tiene sempre la testa nel riquadro, scheda in mano, insegne e orologi non più doppi, volto coerente con il nome. `check-gestures` misura 430 posizioni.
+
+### 7. Prove
+
+| Prova | Esito |
+|---|---|
+| Regressione: 541 controlli e audit, più 27 che girano da soli | PASS, salvo le righe TIMEOUT sotto. Le prove fermate dal carico del computer sono state ripetute da sole |
+| Quattro carriere da 30 anni e tre da 5 anni (`check-long-run`, modalità veloce) | PASS in 12 min 44 s, con controlli a 5, 10, 20 e 30 anni, salvataggio esportato e riletto. La scrittura nel browser non fa parte della modalità veloce |
+| Ripresa da un punto salvato (dal 20° al 30° anno) | PASS in 4 min 30 s: stesso stato della carriera in tutte e quattro |
+| Calendario su quattordici anni (`check-calendar-years`) | PASS, a pezzi: tre livelli e la parte di base in tre fette |
+| Cambio di lingua dal vivo | PASS eseguita da sola: 141 schermate, 0 problemi. Una corsa insieme all'emulatore e ad altre prove era fallita dalla pagina Sondaggi in poi; ripetuta da sola non si ripresenta |
+| Inglese, carriera da deputato a 60 settimane | PASS: 107 schermate, 49.371 testi, 0 in italiano |
+| Dodici larghezze da 320 px al computer, orizzontale compreso (`check-responsive`) | PASS |
+| 84 schermate a sette larghezze (`audit-ui-widths`) | PASS |
+| `audit-i18n-ui`, corsa intera | **TIMEOUT** oltre 25 minuti: non è un PASS |
+| `audit-responsive-ui`, corsa intera | **TIMEOUT** oltre 25 minuti: non è un PASS |
+| Notifiche, acquisti, annunci | Simulati: niente consegna vera, niente store, niente incassi |
+| iPhone, telefoni veri, due telefoni su reti diverse | Non eseguibili da qui |
+
+Alcune prove sono state aggiornate perché aspettavano il comportamento vecchio (colori del Negozio, moduli che arrivano dopo, limite del salvataggio, numero di campioni dei sondaggi portato da 48 a 72 con le stesse soglie: a 48 falliva allo stesso modo anche ZIP56). La logica del gioco non è stata cambiata per farle passare.
+
+### 8. Che cosa manca e a chi tocca
+
+| Voce | Stato | Chi |
+|---|---|---|
+| Attivare `/admin` su TEST: secret `ADMIN_SETUP_CODE`, poi il PIN | Da fare | Titolare, `docs/area-amministrativa.md` |
+| Account di prova `qa.all.rewards` e `qa.normale` | Da registrare | Titolare |
+| Notifiche vere: Firebase, Apple, un telefono | BLOCKED | Titolare |
+| Acquisti su Google Play e App Store, incassi Appodeal | BLOCKED | Titolare |
+| Prezzi e vendita delle casse | Spenta, prezzi solo ipotesi | Titolare |
+| Orario ogni 15 minuti su Production | Decisione aperta | Titolare |
+| I nove punti legali di `docs/legale-lista-titolare.md` | Aperti | Titolare e legale |
+| Chat, casse, classifiche, loghi caricati: testo della privacy | Scritto, da rivedere | Legale |
+| App per iPhone (IPA) e telefoni veri | BLOCKED | Firma e dispositivi |
+| Secret `TEST_SITE_PASSWORD` | Non usato, si può togliere | Titolare |
+
+Il Premium del Pass non ha ancora un prodotto negli store: la promozione porta alla pagina del Pass e non lo vende.
+
+### 9. Pubblicazione su TEST
+
+In corso.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).
