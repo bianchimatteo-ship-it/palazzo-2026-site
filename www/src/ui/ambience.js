@@ -1,6 +1,6 @@
 // The places of the game behind its pages: the building a page is about (ui/seat-art.js, the same drawings of the Home) at the right of its heading, and the square of the institutions behind the opening screen. Low in contrast (a quarter
 // to a third of its strength) and faded towards the words. Every drawing enters the page as ONE picture (a background, not three hundred nodes), is made once and is hidden from the screen readers. It says nothing and moves nothing.
-import { seatDefs, seatScene, SEATS, SKIES, lamp, palace, pine, seasonOf, seeded } from './seat-art.js?v=20261223-9';
+import { seatDefs, seatScene, SEATS, SKIES, lamp, palace, pine, seasonOf, seeded } from './seat-art.js?v=20261224-1';
 
 const PLACE = Object.freeze({ governo: 'governo', attuazione: 'governo', quirinale: 'quirinale', ordinamento: 'quirinale', parlamento: 'camera', iniziative: 'camera', referendum: 'camera', elezioni: 'camera', risultati: 'camera', societa: 'camera', leggi: 'senato', archivio: 'senato',
   rivoluzione: 'senato', diplomazia: 'europa', paese: 'comune', sondaggi: 'regione', notizie: 'governo', partito: 'provincia', persone: 'provincia', 'partiti-lista': 'provincia', politici: 'camera', impostazioni: null, amministrazione: null, multiplayer: null });

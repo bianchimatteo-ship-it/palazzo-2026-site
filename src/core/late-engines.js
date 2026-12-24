@@ -4,11 +4,11 @@
 //   · concurrent callers share one load; after a failure the next call tries again (the module that failed to load is requested again under a retry stamp);
 //   · in a Node script (the test suites, no page) the module waits for them while it evaluates, so a script can import the store and use it at once.
 const LOADERS = {
-  news: () => import('./news-engine.js?v=20261223-9'),
-  regime: () => import('./regime-engine.js?v=20261223-9'),
-  scene: () => import('./scene-engine.js?v=20261223-9'),
-  referendum: () => import('./referendum-engine.js?v=20261223-9'),
-  lab: () => import('./test-lab.js?v=20261223-9')
+  news: () => import('./news-engine.js?v=20261224-1'),
+  regime: () => import('./regime-engine.js?v=20261224-1'),
+  scene: () => import('./scene-engine.js?v=20261224-1'),
+  referendum: () => import('./referendum-engine.js?v=20261224-1'),
+  lab: () => import('./test-lab.js?v=20261224-1')
 };
 const FILES = { news: './news-engine.js', regime: './regime-engine.js', scene: './scene-engine.js', referendum: './referendum-engine.js', lab: './test-lab.js' };
 const loaded = {};

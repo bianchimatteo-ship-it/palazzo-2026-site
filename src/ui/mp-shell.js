@@ -1,17 +1,17 @@
 // MULTIPLAYER — the frame of the mode: its own, not the one of the career. A header across the whole width (the mark of the mode, its six places, who is playing, the way back to the game); in a match a scoreboard with the two
 // parties, the week and its clock, and the pages of the match right under it. On a phone the places are the bar at the bottom and its «Altro». The pages inside keep the cards, tables and KPIs of the career.
 // Every region is redrawn on its own and only when its text changes: a poll that moves one figure does not touch the header, the scroll or what the player is writing.
-import { esc } from './sections-kit.js?v=20261223-9';
-import { glyph, emblem } from './visuals.js?v=20261223-9';
-import { identityVars, partyIdentity } from './party-identity.js?v=20261223-9';
-import { partyLogoDataUrl } from './party-logo.js?v=20261223-9';
-import { avatarSvg } from './avatar-svg.js?v=20261223-9';
-import { avatarForGender } from '../core/avatar.js?v=20261223-9';
-import { realLogoOf } from './mp-parties.js?v=20261223-9';
-import { mpLink } from '../core/mp-client.js?v=20261223-9';
-import { modeLine } from './multiplayer-v2.js?v=20261223-9';
-import { S, WEEK_DAYS, daysLeft, planState, timer } from './mp-state.js?v=20261223-9';
-import { itemInfo, portrait } from './profile-items.js?v=20261223-9';
+import { esc } from './sections-kit.js?v=20261224-1';
+import { glyph, emblem } from './visuals.js?v=20261224-1';
+import { identityVars, partyIdentity } from './party-identity.js?v=20261224-1';
+import { partyLogoDataUrl } from './party-logo.js?v=20261224-1';
+import { avatarSvg } from './avatar-svg.js?v=20261224-1';
+import { avatarForGender } from '../core/avatar.js?v=20261224-1';
+import { realLogoOf } from './mp-parties.js?v=20261224-1';
+import { mpLink } from '../core/mp-client.js?v=20261224-1';
+import { modeLine } from './multiplayer-v2.js?v=20261224-1';
+import { S, WEEK_DAYS, daysLeft, planState, timer } from './mp-state.js?v=20261224-1';
+import { itemInfo, portrait } from './profile-items.js?v=20261224-1';
 
 const line = d => (size = 17) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const home = line('<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/>');

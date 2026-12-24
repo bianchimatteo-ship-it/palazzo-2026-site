@@ -3,18 +3,18 @@
 // Chambers and their groups, the formation of the Government. Everything that happens is simulation: the real data are
 // the geography, the seats and the 2022 results the vote starts from; parties, coalitions, votes and seats of the game
 // are estimates of the game and never presented as real results.
-import { jsonClone } from './json-clone.js?v=20261223-9';
-import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rules.js?v=20261223-9';
-import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261223-9';
-import { actualTurnout } from './electorate.js?v=20261223-9';
-import { uniqueId } from './ids.js?v=20261223-9';
-import { identityOf } from './identity.js?v=20261223-9';
-import { advanceDays, formatDate } from './time.js?v=20261223-9';
-import { axisOf, nationalShares } from './world-engine.js?v=20261223-9';
-import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261223-9';
-import { archiveGovernment, confidenceBallotMissing, voteGovernmentConfidence } from './parliament-engine.js?v=20261223-9';
-import { seededRandom } from './vote-engine.js?v=20261223-9';
-import { EUROPEAN_CONSTITUENCIES } from '../data/simulation/campaign-rules.js?v=20261223-9';
+import { jsonClone } from './json-clone.js?v=20261224-1';
+import { coalitionMembersFor, isElectoral, isElectoralFor } from './alliance-rules.js?v=20261224-1';
+import { populationReferenceDate, residentsOfItaly } from './municipal-rules.js?v=20261224-1';
+import { actualTurnout } from './electorate.js?v=20261224-1';
+import { uniqueId } from './ids.js?v=20261224-1';
+import { identityOf } from './identity.js?v=20261224-1';
+import { advanceDays, formatDate } from './time.js?v=20261224-1';
+import { axisOf, nationalShares } from './world-engine.js?v=20261224-1';
+import { MINISTRIES } from '../data/simulation/policy-rules.js?v=20261224-1';
+import { archiveGovernment, confidenceBallotMissing, voteGovernmentConfidence } from './parliament-engine.js?v=20261224-1';
+import { seededRandom } from './vote-engine.js?v=20261224-1';
+import { EUROPEAN_CONSTITUENCIES } from '../data/simulation/campaign-rules.js?v=20261224-1';
 
 const SIM = 'simulation';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
