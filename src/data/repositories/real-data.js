@@ -75,7 +75,11 @@ const dataUrl = file => { const url = new URL(`../real/${file}`, import.meta.url
 export const realDataUrls = () => ['manifest.json', ...Object.values(collectionFiles), ...Object.values(documentFiles), ...Object.values(optionalDocumentFiles)].map(file => dataUrl(file).href);
 // A request that never answers must not leave the screen waiting for ever: every file has a time limit, and a late answer is an error the game shows (with «Riprova»), not a hang.
 export const DATA_FILE_TIMEOUT_MS = 45000;
+// The server of the Multiplayer career reads the same files from its own assets (worker-mp-engine.js): it gives a reader here before it asks for anything.
+let reader = null;
+export const setDataReader = fn => { reader = typeof fn === 'function' ? fn : null; };
 async function fetchJson(file) {
+  if (reader) return reader(file);
   const url = dataUrl(file);
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), DATA_FILE_TIMEOUT_MS) : null;

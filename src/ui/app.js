@@ -21,6 +21,7 @@ const logoSyncApi = () => import('../data/repositories/logo-sync.js?v=20261224-1
 // the logo archive (zip import/export) is loaded the first time it is used
 const logoArchiveApi = () => import('../data/repositories/logo-archive.js?v=20261224-11');
 import { claimLegacyLogo, deleteLogo, discardLegacyLogo, importGuestLogo, importLogoFromUrl, listGuestLogos, listLegacyLogos, listLogoInfos, loadLogos, logoInfo, logosArePersistent, migrateLegacyLogos, onLogosChange, prepareLogo, releaseLegacyPreviews, resolveLogo, saveLogo } from '../data/repositories/personal-logos.js?v=20261224-11';
+import { deputiesByRegion } from '../data/repositories/deputies.js?v=20261224-11';
 import { PARTY_LINK_COLLECTIONS, forceKind, isCoalitionList, politicalForces } from '../data/repositories/party-links.js?v=20261224-11';
 import { altCareerDefaults, prefetchViews, radar, renderTutorialCard, tutorialAction, tutorialContext, tutorialState, tutorialStepsOf, renderActionFirst, renderScene, setLazyRender, wizardStepsOf } from './lazy-views.js?v=20261224-11';
 import { createRewardsService } from './rewards-service.js?v=20261224-11';
@@ -35,6 +36,7 @@ import { startDateProblem } from '../core/start-situations.js?v=20261224-11';
 import { parseBirth, parseTyped } from '../core/birth-date.js?v=20261224-11';
 const askApi = () => import('../core/ask-game.js?v=20261224-11');
 import { avatarForGender, avatarOf, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261224-11';
+import { MATCH, leaveMatch, matchBack } from '../core/match-guest.js?v=20261224-11';
 import { WELCOME_PROMO, buildInfoFromUserAgent, markCredited as markWelcomeCredited, welcomeEntry } from '../core/welcome-reward.js?v=20261224-11';
 import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261224-11';
 import { renderElectionsHub } from './lazy-views.js?v=20261224-11';
@@ -340,7 +342,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const sectionContext = (name, state) => name === 'elezioni' ? `${state.campaign?.id ?? 'nessuna'}|${state.campaign?.status ?? 'nessuna'}` : 'sempre';
   const tabFor = (name, state) => { const saved = views.tabs[name]; return saved && saved.context === sectionContext(name, state) ? saved.value : null; };
   // The game opens on its main menu, never straight on the dashboard.
-  const menu = { open: true, view: 'home', error: '', localStart: false };
+  const menu = { open: !MATCH, view: matchBack() ? 'multiplayer' : 'home', error: '', localStart: false };
   let rewardsApi = null;
   // Player account: the running career is kept online after each save and can be recovered on any device.
   // status: 'none' (no service for this copy of the game), 'checking', 'available' or 'unreachable'. An address alone
@@ -388,9 +390,9 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // path (the lists, the buttons and the handlers), keyed by the career's id (a slot is read for it: manual slots and automatic copies alike).
   const careerBlocked = careerId => Boolean(careerId) && Boolean(accountApi.careerGate(careerId, account.user?.username ?? null));
   const assertAvailable = careerId => { if (careerBlocked(careerId)) throw new Error(`Questa partita è collegata all’account «${accountApi.ownerOf(careerId)}»: accedi con quell’account, o usa la partita in corso con «Usa localmente».`); };
-  const cancelWizard = () => { wizard = null; wizardData.status = 'idle'; wizardData.failed = []; menu.open = true; menu.view = 'home'; menu.error = ''; };
+  const cancelWizard = () => { const inMp = wizard?.match; wizard = null; wizardData.status = 'idle'; wizardData.failed = []; if (inMp) { inMp.cancel?.(); return; } menu.open = true; menu.view = 'home'; menu.error = ''; };
   const closeMenuPopup = () => { if (menu.view === 'home') return false; menu.view = 'home'; menu.error = ''; account.error = ''; account.message = ''; return true; };
-  const gateOf = () => { const id = careerIdNow(); return id ? accountApi.careerGate(id, account.user?.username ?? null) : null; };
+  const gateOf = () => { if (MATCH) return null; const id = careerIdNow(); return id ? accountApi.careerGate(id, account.user?.username ?? null) : null; };
   // The states the player sees: saved in the browser, waiting to be synced, synced, conflict, error (and the isolation of a career that is not this account's).
   const syncViewOf = () => {
     const careerId = careerIdNow();
@@ -448,7 +450,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // The player asks to put the running career online: an explicit association with this account (never done on its own for a career that is not linked to it). A career linked to
   // another account is not touched: the isolation panel asks what to do.
   const syncCareer = async ({ silent = true, explicit = false } = {}) => {
-    if (!account.user || !store.hasCareer()) return false;
+    if (MATCH || !account.user || !store.hasCareer()) return false;
     // Only a game that is saved here goes online: changes not saved (manual or end-of-week autosave, a write that failed) stay in this browser.
     const state = store.cloudSnapshot();
     if (!state) {
@@ -474,7 +476,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // After every local save that went through: if this career belongs to the signed-in account (or the player asked for it) its save is written down in the queue.
   let newCareerForAccount = null;
   const queueAfterSave = () => {
-    if (!account.user || !store.hasCareer()) return;
+    if (MATCH || !account.user || !store.hasCareer()) return;
     const state = store.cloudSnapshot();
     if (!state) return;
     const careerId = state.career.id, pendingOp = syncEngine.read().ops[careerId];
@@ -638,10 +640,18 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const confirmThen = (options, action) => { askConfirm(options).then(async answer => { if (!answer.ok) return; try { await action(answer); } catch (error) { menu.error = error.message; admin.message = error.message; if (store.hasCareer()) store.getState().ui.toast = notices.important(error.message); } render(store.getState(), store.getLastSaved()); }); };
   // Advancing to a date goes on in pieces of 26 weeks, so the page stays alive; at every piece the store reads the state as it is (and stops before what needs the player unless it is delegated).
   let advancingToDate = false;
+  // In a match the server closes the weeks (core/mp-career-client.js): the page waits for the career that comes back.
+  const matchAdvance = async (name, args) => {
+    const notice = showWorking('Elaborazione della settimana…');
+    try { const { remote } = await import('../core/mp-career-client.js?v=20261224-11'); return await remote(name, args); }
+    catch (error) { if (!error.told) store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); return null; }
+    finally { notice.remove(); }
+  };
   const advanceToDate = async (target, delegate) => {
     if (advancingToDate) return;
     advancingToDate = true;
     try {
+      if (MATCH) { await matchAdvance('advanceToDate', [target, { delegate }]); return; }
       for (let piece = 0; piece < 200; piece++) {
         if (store.advanceToDate(target, { delegate, maxWeeks: 26 }).reason !== 'continua') break;
         await new Promise(resolve => setTimeout(resolve));
@@ -1058,7 +1068,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     // The Multiplayer draws the whole frame of the game by itself (ui/mp-shell.js: the same sidebar, bars and containers, with its own destinations), from the menu as well as from the career: here there are only its
     // element, never replaced while it stays on screen, and what every page shares (the confirmation, the short notes).
     const mpFrom = wizard ? null : menu.open ? (menu.view === 'multiplayer' ? 'menu' : null) : state.ui.activePage === 'multiplayer' && !state.scene && !state.night ? 'career' : null;
-    if (mpFrom) {
+    // inside a match the page of the Multiplayer is the dashboard of the challenge (ui/match-page.js)
+    if (mpFrom && !MATCH) {
       let host = root.querySelector?.(':scope > politicando-multiplayer');
       if (!host || host.dataset.from !== mpFrom) { root.innerHTML = `<politicando-multiplayer data-from="${mpFrom}"></politicando-multiplayer><div class="app-shell mp-app-extras"></div>`; import('./multiplayer-page.js?v=20261224-11').catch(() => {}); }
       root.lastElementChild.innerHTML = `${mpFrom === 'career' && state.game ? tutorialCard(state) : ''}${renderConfirmDialog(pendingConfirm)}${toastHtml(state)}`;
@@ -1590,8 +1601,22 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     else if (report.pending) say(`Il logo di «${partyName}» è in attesa di essere caricato.`);
     else say(`Il logo di «${partyName}» è salvato sul tuo account: lo ritrovi su ogni dispositivo.`);
   };
+  // The same creator makes the character of a Multiplayer career: at the end it hands the draft to the page of the Multiplayer (ui/mp-career.js) and nothing is created here.
+  globalThis.addEventListener?.('politicando:match-wizard', async event => {
+    const { preset, done, cancel } = event.detail;
+    askBackground(); wizard = { ...(await loadView('career-wizard')).makeCareerDraft(store.startDate(), store.getState().dataset.parties, []), ...preset };
+    Object.defineProperty(wizard, 'match', { value: { done, cancel }, enumerable: false });
+    render(store.getState(), store.getLastSaved()); await loadWizardData();
+  });
   const finishWizard = async () => {
     try {
+      if (wizard.match) {
+        const { match } = wizard; await loadRealCollections(['government', 'politicians', 'parliamentaryGroups']).catch(() => {});
+        if (wizard.modeFamily === 'alternativa') altCareerDefaults(wizard, realDatabase.parliamentaryGroups ?? []);
+        const { photoSource, hall, errors, lastErrors, partyLogoBlob, ...draft } = wizard;
+        if (draft.partyLogoMode === 'upload') draft.partyLogoMode = 'builder';   // (an uploaded picture stays on the device: in a match the party wears the mark drawn with its shape and colours)
+        await match.done(JSON.parse(JSON.stringify(draft))); wizard = null; playSound('success'); return;
+      }
       try { await loadRealCollections(['government','politicians','parliamentaryGroups']); store.setReferenceGovernment(referenceGovernmentSpec()); } catch { /* without the real Government the career starts without one */ }
       // The calendars, the electoral map and the population are part of the new career: they are waited for (at most 20 seconds; without them the game uses its declared fallbacks).
       await Promise.race([askBackground(), new Promise(resolve => setTimeout(resolve, 20000))]);
@@ -3002,7 +3027,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
           const info = event.target.closest('[data-game-fastforward]').dataset;
           const count = Number(info.fastforwardWeeks) || 0;
           const opens = info.fastforwardDate ? new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${info.fastforwardDate}T12:00:00`)) : '';
-          confirmThen({ kicker: 'AVANZAMENTO', title: 'Avanzare fino alle candidature?', body: `Il tempo scorrerà${count > 1 ? ` per circa ${count} settimane` : ''} fino all’apertura delle candidature${info.fastforwardLabel ? ` (${info.fastforwardLabel}${opens ? `, dal ${opens}` : ''})` : ''}.`, details: ['Attività, eventi e scadenze andranno avanti senza di te: le decisioni in agenda si chiuderanno con la scelta predefinita.', 'Il salto non si può annullare: se vuoi un punto a cui tornare, salva prima in uno slot dal menu.'], confirmLabel: 'Avanza fino alle candidature' }, () => store.fastForwardToElection(fastForward));
+          confirmThen({ kicker: 'AVANZAMENTO', title: 'Avanzare fino alle candidature?', body: `Il tempo scorrerà${count > 1 ? ` per circa ${count} settimane` : ''} fino all’apertura delle candidature${info.fastforwardLabel ? ` (${info.fastforwardLabel}${opens ? `, dal ${opens}` : ''})` : ''}.`, details: ['Attività, eventi e scadenze andranno avanti senza di te: le decisioni in agenda si chiuderanno con la scelta predefinita.', 'Il salto non si può annullare: se vuoi un punto a cui tornare, salva prima in uno slot dal menu.'], confirmLabel: 'Avanza fino alle candidature' }, () => MATCH ? matchAdvance('fastForwardToElection', [fastForward]) : store.fastForwardToElection(fastForward));
           return;
         }
         else if (partyCurrent) store.alignPartyCurrent(partyCurrent);
@@ -3060,7 +3085,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       else if (wizardAction === 'finish') {
         const failing = Array.from({ length: wizardStepsOf(wizard).length }, (_, index) => index + 1).map(step => [step, wizardStepErrors(step)]).find(([, errors]) => errors.length);
         if (failing) { wizard.step = failing[0]; wizard.errors = failing[1]; }
-        else if (store.hasCareer() && !wizard.confirmedReplace) {
+        else if (store.hasCareer() && !wizard.confirmedReplace && !wizard.match) {
           const kept = store.preserveCheck();
           if (!kept.ok) { wizard.errors = [kept.message]; wizard.lastErrors = wizard.errors; wizard.blocked = true; render(store.getState(), store.getLastSaved()); return; }
           const meta = store.currentMeta();
@@ -3256,18 +3281,18 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         for (const button of buttons) { button.setAttribute('aria-busy', 'true'); button.classList.add('is-busy'); }
         const notice = showWorking('Elaborazione della settimana…');
         let started = false;
-        const go = () => {
+        const go = async () => {
           if (started) return; started = true;
-          try { runNow(); } finally { advancing = false; lastTap = { el: 'advance', at: performance.now() }; /* a tap that queued up while the advance ran is the same tap: it is dropped */ notice.remove(); for (const button of buttons) { button.removeAttribute('aria-busy'); button.classList.remove('is-busy'); } resolve(); }
+          try { await runNow(); } finally { advancing = false; lastTap = { el: 'advance', at: performance.now() }; /* a tap that queued up while the advance ran is the same tap: it is dropped */ notice.remove(); for (const button of buttons) { button.removeAttribute('aria-busy'); button.classList.remove('is-busy'); } resolve(); }
         };
         globalThis.requestAnimationFrame ? globalThis.requestAnimationFrame(() => setTimeout(go, 0)) : setTimeout(go, 0);
         setTimeout(go, 160);
       });
-      const runNow = () => {
+      const runNow = async () => {
         // the player's own settings (account or guest) are passed in
         let out;
         renderHold++; renderSkipped = false;
-        try { out = store.advanceTurn(Number(settings.weeksPerTurn) || 1, { mode: settings.advanceMode, staffVotes: settings.staffVotes }); } catch (error) { renderHold--; store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); return; }
+        try { const how = { mode: settings.advanceMode, staffVotes: settings.staffVotes }; out = MATCH ? await (await import('../core/mp-career-client.js?v=20261224-11')).remote('advanceTurn', [1, how]) : store.advanceTurn(Number(settings.weeksPerTurn) || 1, how); } catch (error) { renderHold--; store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); return; }
         renderHold--;   // the screen is drawn once, below (the voting stop, the report or the plain redraw)
         if (out?.reason === 'voto') { playSound('alert'); if (store.getState().ui.activePage !== 'panoramica') setHash('panoramica'); render(store.getState(), store.getLastSaved()); (globalThis.requestAnimationFrame ?? setTimeout)(() => root.querySelector('[data-floor-band]')?.scrollIntoView({ block: 'center', behavior: 'auto' })); return; }
         const game = store.getState().game;
@@ -3281,7 +3306,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
         if (reportOpen || renderSkipped) render(store.getState(), store.getLastSaved());
       };
       // One week never asks; more than one week in a single action is confirmed (it can be turned off for the session).
-      const weeks = Number(settings.weeksPerTurn) || 1;
+      const weeks = MATCH ? 1 : Number(settings.weeksPerTurn) || 1;
       if (weeks > 1 && !skipMultiWeekConfirm) {
         askConfirm({ kicker: 'AVANZAMENTO', title: `Avanzare di ${weeks} settimane?`, body: `Il tempo scorrerà per ${weeks} settimane di fila: attività non svolte, scadenze ed eventi andranno avanti senza di te.`, details: [settings.advanceMode === 'delega' ? 'Delega tutto allo staff: lo staff decide anche fiducia, bilancio e le tue proposte, le questioni aperte prendono l’esito predefinito, la Notte Elettorale non si gioca; tutto va nel diario.' : 'Modalità «Fermati per le decisioni importanti»: la simulazione si ferma prima se arriva una votazione essenziale, una decisione urgente, una situazione da gestire o la Notte Elettorale.', 'Modalità e velocità si cambiano nelle impostazioni (Partita).'], option: 'Non chiedere più in questa sessione', confirmLabel: `Avanza di ${weeks} settimane` })
           .then(async answer => { if (!answer.ok) return; if (answer.option) skipMultiWeekConfirm = true; await run(); render(store.getState(), store.getLastSaved()); });
@@ -3325,6 +3350,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       confirmAdvanceTo(views.filters.advanceDate || root.querySelector('[data-view-filter-select="advanceDate"]')?.value || '');
     }
     else if (action === 'shop') shop.open('evidenza');
+    else if (action === 'menu' && MATCH) { leaveMatch(); return; }
     else if (action === 'menu') { navPress++; menu.open = true; menu.view = 'home'; render(store.getState(), store.getLastSaved()); }
     else if (action === 'hall') { menu.open = true; menu.view = 'hall'; render(store.getState(), store.getLastSaved()); }
     else if (action === 'account') { menu.open = true; menu.view = 'account'; await refreshCloud({ info: true }); render(store.getState(), store.getLastSaved()); }
@@ -4342,7 +4368,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       try { const out = await globalThis.Capacitor?.Plugins?.AppodealAds?.buildInfo?.(); return out ? { platform: 'android', version: String(out.version ?? ''), build: String(out.build ?? ''), debug: out.debug !== false } : null; } catch { return null; }
     };
     const settle = async () => {
-      if (welcome.busy || !nativePlatform) return;
+      if (MATCH || welcome.busy || !nativePlatform) return;
       welcome.busy = true;
       try {
         if (welcome.info === undefined) welcome.info = await buildInfo();
@@ -4380,7 +4406,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // In-app purchases (Android: Google Play Billing, iOS: StoreKit 2, both through plugins/politicando-billing; the Worker verifies and grants everything). Entitlements are asked in ONE place (core/entitlements.js):
   // Ad-Free switches the automatic ads off (ads-manager), Archive Plus adds 5 manual slots (core/storage.js), the wardrobe and accessories unlock the new avatar items (core/avatar.js).
   setPremiumGate(key => entitlements.has(key));
-  setModeRights(key => entitlements.has(key));   // the two special modes: every new career asks here (store.createCareer)
+  setModeRights(key => Boolean(MATCH) || entitlements.has(key));   // the two special modes: every new career asks here (store.createCareer)
   setGrantGate((field, id) => entitlements.hasItem(`avatar-${field}-${id}`), () => entitlements.seasonOn());
   globalThis.addEventListener?.('politicando:season-art', () => render(store.getState(), store.getLastSaved()));
   setSlotBonus(() => entitlements.slotBonus());
@@ -4454,7 +4480,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       adMob.warmUp({ auto: !entitlements.isAdFree() }).catch(() => {});   // a changed configuration (key, mode) re-initialises: the formats are asked again, once
     } catch { /* offline: the defaults stay (all formats off) */ }
   };
-  const rewards = createRewardsService({ store, ads: { config: () => adMob.ids, provider: adMob.rewardedProvider, native: adMob.native }, depositApi: accountApi.accountCall, beforeClaim: () => syncEngine.flush({ manual: true }).catch(() => null), claimAd: (id, careerId, device, reward, extra) => accountApi.claimAdRewardOnServer(id, careerId, device, nativePlatform, reward, extra), claimGuestAd: nativePlatform ? (id, careerId, device, reward) => accountApi.claimAdRewardForDevice(id, careerId, device, nativePlatform, reward) : null, onAdCompleted: () => adsManager.noteRewarded(), username: () => account.user?.username ?? null, claimDaily: (careerId, device, deposit) => accountApi.claimDailyReward(careerId, device, deposit), syncTime: body => accountApi.syncRewardTime(body), claimBlocks: body => accountApi.claimRewardBlocks(body), claimCommunity: (reward, careerId, device, deposit) => accountApi.claimCommunityReward(reward, careerId, device, deposit), env: { playing: () => !menu.open && !wizard } });
+  const rewards = createRewardsService({ store, env: { playing: () => !MATCH }, ads: { config: () => adMob.ids, provider: adMob.rewardedProvider, native: adMob.native }, depositApi: accountApi.accountCall, beforeClaim: () => syncEngine.flush({ manual: true }).catch(() => null), claimAd: (id, careerId, device, reward, extra) => accountApi.claimAdRewardOnServer(id, careerId, device, nativePlatform, reward, extra), claimGuestAd: nativePlatform ? (id, careerId, device, reward) => accountApi.claimAdRewardForDevice(id, careerId, device, nativePlatform, reward) : null, onAdCompleted: () => adsManager.noteRewarded(), username: () => account.user?.username ?? null, claimDaily: (careerId, device, deposit) => accountApi.claimDailyReward(careerId, device, deposit), syncTime: body => accountApi.syncRewardTime(body), claimBlocks: body => accountApi.claimRewardBlocks(body), claimCommunity: (reward, careerId, device, deposit) => accountApi.claimCommunityReward(reward, careerId, device, deposit), env: { playing: () => !menu.open && !wizard } });
   rewardsApi = rewards;
   rewards.onChange(() => {
     hub.sync();
@@ -4553,14 +4579,14 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   // handler) without ever going through render() or any tracked flag: read straight from the DOM, the only certain answer.
   const mobileSheetOpen = () => document.getElementById('mobile-sheet')?.hidden === false;
   // Why a banner must not be up right now (the names are written to logcat by the ads manager, so that a banner that does not appear is explained): a moment that must not be interrupted.
-  const adBlockers = () => { const state = store.getState(); const why = []; if (document.querySelector('politicando-multiplayer')) why.push('Multiplayer'); if (document.querySelector('.welcome-reward')) why.push('premio di benvenuto'); if (!state.game) why.push('nessuna carriera'); if (state.night) why.push('notte elettorale'); if (state.scene) why.push('scena'); if (state.campaign) why.push('campagna elettorale'); if (state.vote) why.push('voto'); if (state.floor) why.push('votazione in Aula'); if (state.wizard) why.push('creazione carriera'); if (state.ui?.outcome) why.push('esito'); if (reportOpen) why.push('rapporto'); if (menu.open) why.push('menu'); if (wizard) why.push('procedura guidata'); if (pendingConfirm) why.push('conferma'); if (newsPopup) why.push('notizie'); if (pendingOutcome(state.game)) why.push('esito in sospeso'); if (pendingCelebration(state.game)) why.push('celebrazione'); if (isFloorOpen()) why.push('Aula aperta'); if (isAulaOpen()) why.push('Aula'); if (mobileSheetOpen()) why.push('menu mobile'); if (shop.isOpen?.()) why.push('negozio'); if (director.isOpen?.()) why.push('scena regia'); if (hubReal?.isOpen?.()) why.push('profilo, Pass o casse'); if (saveDialog?.isOpen?.()) why.push('salvataggio'); return why; };
+  const adBlockers = () => { const state = store.getState(); const why = []; if (MATCH || document.querySelector('politicando-multiplayer')) why.push('Multiplayer'); if (document.querySelector('.welcome-reward')) why.push('premio di benvenuto'); if (!state.game) why.push('nessuna carriera'); if (state.night) why.push('notte elettorale'); if (state.scene) why.push('scena'); if (state.campaign) why.push('campagna elettorale'); if (state.vote) why.push('voto'); if (state.floor) why.push('votazione in Aula'); if (state.wizard) why.push('creazione carriera'); if (state.ui?.outcome) why.push('esito'); if (reportOpen) why.push('rapporto'); if (menu.open) why.push('menu'); if (wizard) why.push('procedura guidata'); if (pendingConfirm) why.push('conferma'); if (newsPopup) why.push('notizie'); if (pendingOutcome(state.game)) why.push('esito in sospeso'); if (pendingCelebration(state.game)) why.push('celebrazione'); if (isFloorOpen()) why.push('Aula aperta'); if (isAulaOpen()) why.push('Aula'); if (mobileSheetOpen()) why.push('menu mobile'); if (shop.isOpen?.()) why.push('negozio'); if (director.isOpen?.()) why.push('scena regia'); if (hubReal?.isOpen?.()) why.push('profilo, Pass o casse'); if (saveDialog?.isOpen?.()) why.push('salvataggio'); return why; };
   const adBlocked = () => adBlockers().length > 0;
   // the invitation to the Pass: the same reasons that keep the ads away, and anything open on top of the page (a dialog, the tutorial, a message)
   const loadPassPromo = lazyModule(() => import('./pass-promo.js?v=20261224-11'));
   const pageNow = () => String(globalThis.location?.hash ?? '').replace(/^#/, '').split(/[/?]/)[0];
   let promoAt = 0;
   const somethingOpen = () => [...document.querySelectorAll('[aria-modal="true"], [data-tutorial-panel], .tutorial-coach, .toast.is-error')].some(el => el.getClientRects().length);
-  startPassPromo = () => { if (!account.user || settings.promotions === 'off' || Date.now() - promoAt < 60_000) return; promoAt = Date.now(); (globalThis.requestIdleCallback ?? (fn => setTimeout(fn, 1500)))(() => { loadPassPromo().then(async m => {
+  startPassPromo = () => { if (MATCH || !account.user || settings.promotions === 'off' || Date.now() - promoAt < 60_000) return; promoAt = Date.now(); (globalThis.requestIdleCallback ?? (fn => setTimeout(fn, 1500)))(() => { loadPassPromo().then(async m => {
     passPromo ??= m.createPassPromo({ call: accountApi.accountCall, signedIn: () => account.user?.username ?? '', seasonOn: () => entitlements.seasonOn(), enabled: () => settings.promotions !== 'off', page: pageNow,
       blockers: () => { const why = adBlockers(); if (somethingOpen()) why.push('finestra aperta'); return why; },
       home: () => (!menu.open || menu.view !== 'home' || wizard ? null : !(pendingConfirm || dataLoading() || document.hidden || shop.isOpen?.() || hubReal?.isOpen?.() || saveDialog?.isOpen?.() || somethingOpen() || document.querySelector('.boot-splash:not([hidden])'))),
@@ -4631,18 +4657,6 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
 
 // Verified deputies in office elected in each region's circoscrizioni: a real reference next to the simulated indicators.
 // (memoised: the page of the territories asks it for every deputy against every region at each redraw)
-const regionKeys = new Map();
-const regionKey = value => { const text = String(value ?? ''); let key = regionKeys.get(text); if (key === undefined) { key = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('it-IT').replace(/[^a-z]/g, ''); if (regionKeys.size > 2000) regionKeys.clear(); regionKeys.set(text, key); } return key; };
-function deputiesByRegion(politicians) {
-  const counts = {};
-  const regions = ['Abruzzo', 'Basilicata', 'Calabria', 'Campania', 'Emilia-Romagna', 'Friuli-Venezia Giulia', 'Lazio', 'Liguria', 'Lombardia', 'Marche', 'Molise', 'Piemonte', 'Puglia', 'Sardegna', 'Sicilia', 'Toscana', 'Trentino-Alto Adige', 'Umbria', 'Valle d’Aosta', 'Veneto'];
-  for (const person of politicians) {
-    if (person.source !== DATA_SOURCES.REAL || person.verified !== true || person.chamber !== 'camera' || person.termEnd) continue;
-    const region = regions.find(name => regionKey(person.circoscription).startsWith(regionKey(name)));
-    if (region) counts[region] = (counts[region] ?? 0) + 1;
-  }
-  return counts;
-}
 // The real government in office, next to the one of the game: a reference, never edited by the simulation.
 function realGovernmentCard() {
   const government = (realDatabase.government ?? [])[0];
@@ -4679,7 +4693,7 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
     get paese() { return renderTerritoriesPage(state, { ...options.territory, deputies: deputiesByRegion(realDatabase.politicians ?? []) }); },
     get finanze() { return renderFinancePage(state, { view: options.tabFor?.('finanze', state) ?? 'mio' }); },
     get ricompense() { return renderRewardsPage(state, options.rewards?.() ?? null); },
-    get multiplayer() { return ''; },   // drawn by renderFrame: the page of the Multiplayer has its own frame
+    get multiplayer() { return MATCH ? '<politicando-match></politicando-match>' : ''; },   // drawn by renderFrame: the page of the Multiplayer has its own frame
     get parlamento() { return renderParliamentPage('parlamento', state, { party, player, status: catalogStatus, politicians: realDatabase.politicians ?? [], hemicycle: state.parliament ? renderHemicycle(state, { politicians: realDatabase.politicians ?? [], db: realDatabase, view: options.views?.hemicycle, logoFor: options.logoFor }) : '', featured: state.parliament ? renderFeaturedMembers(state, realDatabase, options.views?.hemicycle) : '' }) + `<section class="hq-panel contacts-panel"><div class="home-section-heading"><div><span class="section-kicker">${state.parliament?.legislature?.reference === 'simulation' ? 'PARLAMENTARI DELLA XIX LEGISLATURA (REALE) · RAPPORTI SIMULATI' : 'PARLAMENTARI REALI · RAPPORTI SIMULATI'}</span><h2>${state.parliament?.legislature?.reference === 'simulation' ? 'I tuoi contatti della legislatura reale' : 'I tuoi interlocutori in Parlamento'}</h2></div></div>${state.parliament?.legislature?.reference === 'simulation' ? '<p class="sx-note">Dopo il voto della partita le Camere sono simulate: queste persone reali non vi siedono e non intervengono sulle tue proposte; restano contatti politici con i dati della XIX legislatura.</p>' : ''}${renderContactsPanel(state)}</section>`; },
     get quirinale() { return state.game ? renderQuirinale(state, options.presidencyView?.() ?? null) : ''; },
     get diplomazia() { return renderDiplomacy(state); },
@@ -4715,7 +4729,7 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
   const entries = section ? sectionEntries(section, state) : [];
   const routes = entries.length > 1 ? entries : [];
   // The redesigned central sections open with their own hero: the generic page heading is not repeated.
-  const ownHero = ['elezioni', 'carriera', 'partito', 'calendario', ...(state.people && peopleMode(stateFormOf(state)) !== 'regime' ? ['persone'] : []), ...(state.regime ? ['regime'] : [])].includes(state.ui.activePage) && state.game;
+  const ownHero = [...(MATCH ? ['multiplayer'] : []), 'elezioni', 'carriera', 'partito', 'calendario', ...(state.people && peopleMode(stateFormOf(state)) !== 'regime' ? ['persone'] : []), ...(state.regime ? ['regime'] : [])].includes(state.ui.activePage) && state.game;
   return `${ownHero ? `<h1 class="visually-hidden">${page.title}</h1>` : `<section class="welcome-row sub-welcome" data-hero="${esc(state.ui.activePage)}"><div><div class="eyebrow">${page.eyebrow} <span class="eyebrow-line"></span></div><h1>${page.title}<span class="period">.</span></h1><p class="intro">${page.intro}</p></div>${state.ui.activePage === 'carriera' && player ? `<button class="secondary-button" data-action="new-career">Nuova carriera ${icon('plus', 16)}</button>` : ''}</section>`}${routes.length ? `<nav class="section-subnav" aria-label="${esc(section.label)}">${routes.map(entry => `<button type="button" class="subnav-tab ${entryOn(entry, entries, state.ui.activePage, options.territory) ? 'active' : ''}" ${entryAttrs(entry)} aria-current="${entryOn(entry, entries, state.ui.activePage, options.territory) ? 'page' : 'false'}">${esc(entry.label)}</button>`).join('')}</nav>` : ''}${ownHero ? '' : renderActionFirst(state, state.ui.activePage)}<section class="subpage-content">${override ?? listContents[state.ui.activePage] ?? ''}</section><footer class="page-footer"><span>POLITICANDO 2026 <i>·</i> ${['politici','partiti-lista','archivio'].includes(state.ui.activePage)?'DATI REALI VERIFICATI':'SIMULAZIONE'}</span><span>${['politici','partiti-lista','archivio'].includes(state.ui.activePage)?`${realDatabase.manifest?.collections?.politicians ?? 0} parlamentari · ${(realDatabase.manifest?.collections?.parties ?? 0)+(realDatabase.manifest?.collections?.politicalMovements ?? 0)} organizzazioni · snapshot ${esc(realDatabase.manifest?.snapshotDate ?? '—')}` :'Partiti e persone reali restano invariati · tutto ciò che accade in partita è simulazione'}</span></footer>`;
 }
 function stateCatalogContent(state, catalog, options = {}) {

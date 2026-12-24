@@ -3,7 +3,7 @@
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-import { accountTables, createD1 } from './lib/mp-harness.mjs';
+import { accountTables, createD1, localAssets } from './lib/mp-harness.mjs';
 import { nameLikeLogin } from './lib/local-worker.mjs';
 import { handleProfile } from '../worker-profile.js';
 import { handleMultiplayer } from '../worker-multiplayer.js';
@@ -11,7 +11,7 @@ const port = Number(process.argv[2] || 8790);
 const root = new URL('../', import.meta.url).pathname;
 export const db = createD1();   // a check that runs this file inside itself can prepare its rows
 export const time = { at: null };   // the instant of the Multiplayer, for a check that has to look at another day
-const env = { ACCOUNTS: db, MULTIPLAYER_ENABLED: '1' };
+const env = { ACCOUNTS: db, MULTIPLAYER_ENABLED: '1', ASSETS: localAssets };
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const json = (request, body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 db.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, iterations INTEGER NOT NULL, created_at TEXT NOT NULL)');

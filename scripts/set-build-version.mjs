@@ -13,7 +13,8 @@ const [currentDay = '', currentCount = '0'] = current.split('-');
 const version = process.argv[2] || (currentDay >= today ? `${currentDay}-${Number(currentCount) + 1}` : `${today}-1`);
 if (!/^\d{8}-\d+$/.test(version)) throw new Error(`Versione non valida: ${version} (formato AAAAMMGG-N).`);
 // static «from», dynamic «import(», and the bare side-effect import at the start of a line («import './ceremony-art.js?v=…';», which was left with an old stamp and broke the www build)
-const specifier = /(from\s+|import\s*\(\s*|^[ \t]*import\s+)(['"])(\.{1,2}\/[^'"]+?\.js)(\?v=[^'"]*)?\2/gm;
+// (and the dictionaries, whose address is given to bookFile in core/i18n.js)
+const specifier = /(from\s+|import\s*\(\s*|bookFile\(\s*|^[ \t]*import\s+)(['"])(\.{1,2}\/[^'"]+?\.js)(\?v=[^'"]*)?\2/gm;
 
 async function* files(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {

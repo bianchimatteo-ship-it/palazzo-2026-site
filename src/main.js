@@ -3,6 +3,7 @@ import { hydrateSession } from './data/repositories/session-vault.js?v=20261224-
 import { refreshSharedArchive } from './data/repositories/admin-sync.js?v=20261224-11';
 import { isNativeApp } from './data/repositories/account-sync.js?v=20261224-11';
 import { store } from './core/store.js?v=20261224-11';
+import { MATCH, leaveMatch } from './core/match-guest.js?v=20261224-11';
 import { ensureEngines } from './core/late-engines.js?v=20261224-11';
 import { isRealCollectionLoaded, loadRealCollectionsSettled, loadRealDatabase, loadOptionalRealDocument, loadRealDocument, realDatabase, realDataUrls, refreshAdminOverrides } from './data/repositories/real-data.js?v=20261224-11';
 import { PARTY_LINK_COLLECTIONS, governingEntityIds } from './data/repositories/party-links.js?v=20261224-11';
@@ -139,12 +140,23 @@ try {
 }
 // The session of the account is read from the native vault (Keychain/Keystore) before the interface asks who is signed in: one call to the app, nothing on the web.
 const sessionReady = hydrateSession().catch(() => 'local');
-if (store.hasCareer()) Promise.all([enginesLoading, sessionReady]).then(mountTheApp, error => { boot.error = error; bootError(error); }); else sessionReady.then(mountTheApp);
+// A Multiplayer career (core/match-guest.js): everything it needs is loaded first, then the career comes from the server and the same pages open on it.
+async function bootMatch() {
+  document.documentElement.classList.add('in-match');
+  await Promise.all([sessionReady, ensureEngines(), loadRealDatabase().then(() => loadRealCollectionsSettled(WORLD_COLLECTIONS))]);
+  store.setRealReference(reference()); await loadBackground();
+  const view = await import('./ui/match-page.js?v=20261224-11');
+  await view.openMatch(store, MATCH);
+  boot.phase = 'ready'; mountTheApp(); view.settle(() => refresh());
+}
+if (MATCH) bootMatch().catch(error => { console.error(error); bootError(error); root.querySelector('main')?.insertAdjacentHTML('beforeend', '<p><button type="button" class="secondary-button" data-match-leave>Torna al menu</button></p>'); root.querySelector('[data-match-leave]')?.addEventListener('click', leaveMatch); });
+else if (store.hasCareer()) Promise.all([enginesLoading, sessionReady]).then(mountTheApp, error => { boot.error = error; bootError(error); }); else sessionReady.then(mountTheApp);
 
 let touched = false;
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = true; }, { once: true, capture: true });
 
 (async () => {
+  if (MATCH) return;
   try {
     // The manifest is the index of the real data (counts, versions): without it no collection can be checked.
     await loadRealDatabase();

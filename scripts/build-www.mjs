@@ -109,7 +109,7 @@ const visit = (from, ref, kind) => {
 };
 const html = text('index.html');
 for (const match of html.matchAll(/\b(?:src|href)="([^"]+)"/g)) visit('index.html', match[1], 'riferimento');
-const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bbookFile\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
 const URL_REF = /new URL\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*,\s*import\.meta\.url/g;
 const CSS_URL = /url\(\s*['"]?(?!data:|https?:|#)([^'")]+)['"]?\s*\)/g;
 while (queue.length) {

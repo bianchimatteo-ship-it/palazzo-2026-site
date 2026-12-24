@@ -14,6 +14,13 @@ import { PAGE_OF, matchPage, onPointer, scrubTo, talkButton, talkPanel } from '.
 import * as social from './mp-social.js?v=20261224-11';
 import * as chat from './mp-chat.js?v=20261224-11';
 
+// the careers of the Multiplayer (ui/mp-career.js): a module of its own, asked once the service has answered
+let career = null;
+const careerView = view => ({ 'career-new': () => career.newPage(), 'career-room': () => career.roomPage(), 'career-preview': () => career.previewPage() })[view];
+async function openCareers() {
+  career ??= await import('./mp-career.js?v=20261224-11');
+  await career.connect({ draw: () => draw(), show: view => { S.view = view; S.error = ''; draw(); } }); await career.load(true); career.loadLadder().then(() => { if (S.view === 'stats') draw(); }).catch(() => {}); draw();
+}
 let accountMark = null, wizard = null, photo = null, wizardTop = false;
 const hosts = new Set(); let timer = null, tick = null, loading = null;
 
@@ -214,9 +221,11 @@ function body(host) {
   if (!S.rules) return S.rulesError ? stop('Non riesco a caricare le regole', S.rulesError, RETRY, true) : skeleton();
   const view = S.view === 'setup' ? S.from ?? 'home' : S.view;
   if (view === 'match' && S.match) return matchPage(S.match);
-  return (({ games: social.gamesPage, chat: chat.chatPage, friends: social.friendsPage, invites: social.invitesPage, queue: social.queuePage, stats: social.statsPage, tournaments: social.tournamentsPage, tournament: social.tournamentPage, settings: social.settingsPage, report: social.reportPage, rematch: social.rematchPage })[view] ?? social.hubPage)();
+  if (career && careerView(view)) return careerView(view)();
+  const extra = career ? { home: career.entry, games: career.gamesBlock, invites: career.invitesBlock, stats: career.laddersBlock }[view]?.() ?? '' : '';
+  return extra + (({ games: social.gamesPage, chat: chat.chatPage, friends: social.friendsPage, invites: social.invitesPage, queue: social.queuePage, stats: social.statsPage, tournaments: social.tournamentsPage, tournament: social.tournamentPage, settings: social.settingsPage, report: social.reportPage, rematch: social.rematchPage })[view] ?? (() => social.hubPage(Boolean(career))))();
 }
-const TITLE = { games: 'Le mie partite', chat: 'Chat', friends: 'Amici', invites: 'Inviti e codici', queue: 'Ricerca di un avversario', stats: 'Classifiche', tournaments: 'Tornei', tournament: 'Torneo', settings: 'Privacy', report: 'Segnala o blocca', rematch: 'Rivincita' };
+const TITLE = { 'career-new': 'Nuova partita', 'career-room': 'La partita', 'career-preview': 'Le regole', games: 'Le mie partite', chat: 'Chat', friends: 'Amici', invites: 'Inviti e codici', queue: 'Ricerca di un avversario', stats: 'Classifiche', tournaments: 'Tornei', tournament: 'Torneo', settings: 'Privacy', report: 'Segnala o blocca', rematch: 'Rivincita' };
 const titleNow = () => { const m = S.view === 'match' ? S.match : null; if (!m) return TITLE[S.view] ?? 'Multiplayer'; const p = playing(); return p ? matchPages(p).find(([id]) => id === S.tab)?.[1] ?? 'Turno' : ['finished', 'abandoned'].includes(m.status) ? 'Risultato' : m.game ? 'Il tuo percorso' : 'Sala d’attesa'; };
 const EXIT = { menu: { note: 'Torna al menu principale', attrs: 'data-menu="multiplayer"' }, career: { note: 'Torna alla carriera', attrs: 'data-nav="panoramica"' } };
 // A finger already down on a button: a drawing that comes from the network waits for the finger to leave, or the button would be replaced under it and the tap would be lost.
@@ -290,7 +299,7 @@ async function boot() {
       S.status = status.enabled ? 'on' : 'off'; S.link = status.state ?? (status.enabled ? 'on' : 'disabled');
       if (status.enabled && mpSignedIn()) {
         draw();
-        const [rules] = await Promise.allSettled([loadRules(), refreshLists().catch(error => { S.error = error.message; }), loadMe()]);
+        const [rules] = await Promise.allSettled([loadRules(), refreshLists().catch(error => { S.error = error.message; }), loadMe(), openCareers()]);
         if (rules.status === 'rejected') S.rulesError = rules.reason?.message || 'Non riesco a caricare le regole del multiplayer.';
         else S.rulesError = '';
       } else if (!status.enabled && status.state && status.state !== 'disabled') S.status = status.state;   // offline / timeout / error: not «not active»
@@ -493,6 +502,7 @@ const KEYS = Object.keys(ACTIONS), CONTROLS = KEYS.map(key => `[${attr(key)}]`).
 async function onClick(event) {
   const host = event.currentTarget;
   if (S.view === 'setup' && S.draft && wizard && event.target.closest('.career-wizard')) { await wizard.handleClick(event, wizardContext(host)); return; }
+  if (career && event.target.closest('[data-mc-new],.mc-root,.mc-list,.mc-actions') && await career.click(event)) return;
   if (event.target.matches('[data-r="sheet"]')) { closeSheet(host); return; }   // a tap outside the panel of «Altro»
   const t = event.target.closest(CONTROLS); if (!t) return;
   const key = KEYS.find(name => t.hasAttribute(attr(name))); pressed = selectorOf(t, attr(key));
@@ -507,6 +517,7 @@ function onKey(event) {
 }
 function onInput(event) {
   const t = event.target;
+  if (career && [...t.attributes ?? []].some(item => item.name.startsWith('data-mc-'))) { career.change(event); return; }
   if (t.matches('[data-mp-chat-form] textarea')) return chat.onType(t);
   if (S.view === 'setup' && S.draft && wizard && wizard.handleInput(event, wizardContext(event.currentTarget))) return;
   // where the campaign of the week goes: free, and the last choice before the close is the one that counts
@@ -534,6 +545,7 @@ function onInput(event) {
   }
 }
 async function onSubmit(event) {
+  if (career && event.target.closest('[data-mc-hub],[data-mc-form]')) { event.preventDefault(); await career.submit(event); return; }
   if (event.target.matches('[data-mp-chat-form]')) { event.preventDefault(); const area = event.target.elements.text; if (chat.sendText(area.value)) area.focus(); return; }
   const form0 = event.target, name = [...form0.attributes].find(item => /^data-mp-.*form$/.test(item.name))?.name; pressed = name ? `[${name}]` : '';
   const search = event.target.closest('[data-mp-fsearch-form]');

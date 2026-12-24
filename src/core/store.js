@@ -5121,6 +5121,32 @@ export const store = {
     persist({ force: true }); emit();
     return state;
   },
+  // ---------- a Multiplayer career (core/mp-engine.js on the server, core/mp-career-client.js in the browser) ----------
+  // The state of a match takes the place of whatever is here: nothing is kept in a slot and nothing is written (the server holds it; in the browser the page is a guest, core/match-guest.js).
+  openMatch(payload) {
+    if (!isRestorableSave(payload)) throw new Error('La carriera della partita non si può aprire.');
+    state = migrateDemoParty(prepareState(hydrateState(payload)));
+    if (latentOutOfDate(state.world)) state = { ...state, world: withLatentForces(state.world, realLatent) };
+    if (state.world) state = { ...state, world: alignWorld(state.world) };
+    timelineBase = state; unsaved = false; saveFailure = null; saveLock = null; careerAway = false; weekClosed = false; lastSaved = 'Salvata sul server';
+    emit();
+    return state;
+  },
+  // What another player of the match did reaches this career: small, bounded effects on the figures everybody has, with their line in the story of the career. Only the server calls it.
+  matchEvent({ stats = {}, capital = 0, support = 0, title, detail = null, tone = 'neutral' } = {}) {
+    requireCareer();
+    const bound = (value, max) => Math.max(-max, Math.min(max, Number(value) || 0));
+    const deltas = Object.fromEntries(Object.entries(stats).filter(([metric]) => ['popularity', 'reputation', 'influence', 'notoriety', 'experience'].includes(metric)).map(([metric, value]) => { const now = playerStat(state, metric); return [metric, Math.max(-now, Math.min(100 - now, bound(value, 4)))]; }));
+    let next = applyStatDeltas(state, deltas);
+    const game = deepCopy(next.game);
+    game.resources = { ...game.resources, politicalCapital: Math.max(0, game.resources.politicalCapital + bound(capital, 6)) };
+    if (game.party && Number.isFinite(game.party.support)) game.party = { ...game.party, support: Math.max(0, Math.min(100, round2(game.party.support + bound(support, 1)))) };
+    next = { ...next, game, parliament: withCapital(next.parliament, game) };
+    state = title ? addTimeline(next, [{ kind: 'sfida', title: String(title).slice(0, 160), detail: detail ? String(detail).slice(0, 240) : null, tone }]) : next;
+    timelineBase = state;
+    persist(); emit();
+    return true;
+  },
   // A file chosen by the player: like a slot, a copy older than a more advanced one of the same career never replaces it (a save never goes back): it comes in as a career of its own, and the
   // message says so. A file that is not a save throws with a clear message and nothing changes.
   importGame(payload, toast = 'Partita importata') {

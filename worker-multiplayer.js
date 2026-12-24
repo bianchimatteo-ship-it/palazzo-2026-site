@@ -20,6 +20,7 @@ import { cardsOf, nameOf, namesOfMany, PROFILE_SCHEMA, publicProfile, searchName
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel/duel-ai.js';
 import { DUEL_BASELINE } from './duel/baseline.generated.js';
 import { isAbsent as absentPlayer, TRACK_SCHEMA, abandon as abandonTrack, actNow as actTrack, conclude as concludeTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, myClock, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
+import { CAREER_SCHEMA, careerRoutes, sweepCareers } from './worker-mp-career.js';
 import { ENDLESS, ENDLESS_CRITERIA } from './duel/duel-endless.js';
 import { AREAS, ASYNC_HOURS, CORSA_DURATIONS, FORMATS, GAMES, GHOST_LEVEL, OBJECTIVE_BY_SCENARIO, PARTITO, LIVE_LOBBY_MINUTES, LIVE_PRESENCE_SECONDS, LIVE_SECONDS, LIVE_WEEKS } from './duel/duel-rules.js';
 import { AI_LEVELS, DEAL_TYPES, DURATIONS, EXTENSION_HOURS, MISSED_LIMIT, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_FREE, THEMES, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, DEAL_LIMITS } from './duel/duel-rules.js';
@@ -55,6 +56,7 @@ const INVITE_HOURS = 48;
 const STALE_REQUEST_SECONDS = 60;
 const MAX_ACTIVE = 5;
 const MAX_BODY = 40_000;
+const MAX_CAREER_BODY = 400_000;   // a batch of commands of a career (forty at most, each one bounded: src/core/mp-commands.js)
 const enc = new TextEncoder();
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 const sha = async text => hex(await crypto.subtle.digest('SHA-256', enc.encode(text)));
@@ -67,7 +69,7 @@ const plus = (iso, hours) => new Date(Date.parse(iso) + hours * 3600000).toISOSt
 const parse = text => { try { return JSON.parse(text); } catch { return null; } };
 
 let schemaReady = null;
-const ensureMpSchema = db => (schemaReady ??= db.batch([...PROFILE_SCHEMA, ...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...CHAT_SCHEMA, ...TRACK_SCHEMA].map(sql => db.prepare(sql))).then(() => db.batch(ARCHIVE_GUARDS.map(sql => db.prepare(sql))).catch(() => null)).catch(error => { schemaReady = null; throw error; }));
+const ensureMpSchema = db => (schemaReady ??= db.batch([...PROFILE_SCHEMA, ...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...CHAT_SCHEMA, ...TRACK_SCHEMA, ...CAREER_SCHEMA].map(sql => db.prepare(sql))).then(() => db.batch(ARCHIVE_GUARDS.map(sql => db.prepare(sql))).catch(() => null)).catch(error => { schemaReady = null; throw error; }));
 export const ensureMultiplayerSchema = db => ensureMpSchema(db);
 export const resetMpSchemaCache = () => { schemaReady = null; };
 
@@ -258,7 +260,7 @@ async function startMatch(env, db, match, players, clock) {
 // what the module of the tracks needs from this one (the writes that every change goes through, the readers, the rules of the answers)
 const H = { fail, commit, eventStmt, snapshotStmt, matchRow, playersOf, turnsOf, nowIso, afterMatchFinished, publicPlayer, sharedParty, settleLegacy: (env, db, id, clock) => settleWeeks(env, db, id, clock) };
 // the sweep of the running matches whose clock has passed (called by the cron of the Worker and, at most every 5 minutes, by a request)
-export async function sweepRunningMatches(env, db, at, clock = null) { return sweepRunning(H, env, db, at, clock); }
+export async function sweepRunningMatches(env, db, at, clock = null) { await sweepCareers(env, db, at).catch(() => null); return sweepRunning(H, env, db, at, clock); }
 // ---------- the API ----------
 export async function handleMultiplayer(request, env, url, { json, accountOf, ensureSchema, clock = null, levels = null }) {
   const path = url.pathname.replace(/\/+$/, '');
@@ -293,7 +295,7 @@ export async function handleMultiplayer(request, env, url, { json, accountOf, en
     let body = {};
     if (request.method === 'POST' || request.method === 'PUT') {
       const text = await request.text();
-      if (text.length > MAX_BODY) fail(413, 'Richiesta troppo grande.');
+      if (text.length > (path.startsWith('/api/mp/careers') ? MAX_CAREER_BODY : MAX_BODY)) fail(413, 'Richiesta troppo grande.');
       if (text) { body = parse(text); if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, 'Richiesta non valida.'); }
     }
     await limit(db, account.id, request.method === 'GET' ? 'read' : 'write', request.method === 'GET' ? 240 : 90, 60, clock);
@@ -555,6 +557,10 @@ async function route(request, env, db, account, url, path, body, clock, levels =
   const notify = env.PUSH_ENABLED === '1' ? async (to, dedupe) => { await ensurePushSchema(db); return pushNotify(db, to, 'chat_message', { route: 'multiplayer:chat', dedupe, clock }); } : null;
   const chat = await chatRoutes({ db, account, path, method, body, url, at, clock, limit, ok, notify });
   if (chat) return chat;
+  if (path === '/api/mp/careers' || path.startsWith('/api/mp/careers/')) {
+    const say = env.PUSH_ENABLED === '1' ? async (to, event, dedupe) => { await ensurePushSchema(db); return pushNotify(db, to, event, { vars: { name: account.username }, route: 'multiplayer', dedupe, clock }); } : null;
+    return careerRoutes({ env, db, account, path, method, body, url, at, limit: (bucket, max, seconds) => limit(db, account.id, bucket, max, seconds, clock), notify: say });
+  }
   const extra = await socialRoutes({ db, account, path, method, body, url, at, clock, limit, ok, helpers: { loadMatch, activeCount, MAX_ACTIVE, AI_LEVELS, aiSetup: aiPlayerSetup } });
   if (extra) return extra;
   // ----- lists

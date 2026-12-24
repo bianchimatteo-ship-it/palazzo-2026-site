@@ -617,11 +617,13 @@ export function watchTree(root) {
 
 // ---- the language itself ----
 const loading = new Map();
-const OTHERS = { fr: () => import('../data/i18n/fr-ui-book.js?v=20261224-11'), es: () => import('../data/i18n/es-ui-book.js?v=20261224-11'), ru: () => import('../data/i18n/ru-ui-book.js?v=20261224-11') };
+// (the addresses are built at run time on purpose: the server of the Multiplayer career bundles the engine, never the dictionaries: thirteen megabytes it would never read)
+const bookFile = path => import(/* @vite-ignore */ new URL(path, import.meta.url).href);
+const OTHERS = { fr: () => bookFile('../data/i18n/fr-ui-book.js?v=20261224-11'), es: () => bookFile('../data/i18n/es-ui-book.js?v=20261224-11'), ru: () => bookFile('../data/i18n/ru-ui-book.js?v=20261224-11') };
 export function loadBook(lang = 'en') {
   if (books.get(lang)?.loaded) return Promise.resolve(books.get(lang));
-  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? import('../data/i18n/index.js?v=20261224-11').then(module => module.install(installBook))
-    : Promise.all([OTHERS[lang](), import('../data/i18n/essential.js?v=20261224-11')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
+  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? bookFile('../data/i18n/index.js?v=20261224-11').then(module => module.install(installBook))
+    : Promise.all([OTHERS[lang](), bookFile('../data/i18n/essential.js?v=20261224-11')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
     .then(() => { books.get(lang).loaded = true; choose(); return books.get(lang); }).catch(error => { loading.delete(lang); throw error; }));
   return loading.get(lang);
 }

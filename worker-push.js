@@ -59,10 +59,15 @@ const TEXTS = Object.freeze({
   match_won: { it: ['Partita conclusa', 'Hai vinto la partita.'], en: ['Match over', 'You won the match.'] },
   match_lost: { it: ['Partita conclusa', 'La partita è finita: hai perso.'], en: ['Match over', 'The match is over: you lost.'] },
   match_over: { it: ['Partita conclusa', 'La partita è finita: apri il resoconto.'], en: ['Match over', 'The match is over: open the report.'] },
+  career_found: { it: ['Avversario trovato', '{name} è entrato nella tua carriera Multiplayer.'], en: ['Opponent found', '{name} joined your Multiplayer career.'] },
+  career_invite: { it: ['Invito a una carriera Multiplayer', '{name} ti ha invitato a una partita.'], en: ['Invitation to a Multiplayer career', '{name} invited you to a match.'] },
+  career_week: { it: ['Carriera Multiplayer', '{name} è andato avanti nella partita: tocca a te.'], en: ['Multiplayer career', '{name} has moved on in the match: your turn.'] },
+  career_pause: { it: ['Assenza annunciata', '{name} ha programmato una pausa: la scadenza si sposta per tutti.'], en: ['Planned absence', '{name} has planned a pause: the deadline moves for everybody.'] },
+  career_talk: { it: ['Carriera Multiplayer', '{name} ti ha fatto una proposta o ha risposto.'], en: ['Multiplayer career', '{name} made you a proposal or answered.'] },
   chat_message: { it: ['Nuovo messaggio', 'Un amico ti ha scritto: apri il gioco per leggere.'], en: ['New message', 'A friend wrote to you: open the game to read it.'] },
   test: { it: ['Notifica di prova', 'Le notifiche di Politicando 2026 funzionano su questo telefono.'], en: ['Test notification', 'Politicando 2026 notifications work on this phone.'] }
 });
-const CATEGORY_OF = Object.freeze({ chat_message: 'chat', challenge_accepted: 'challenge', challenge_declined: 'challenge', negotiation_proposal: 'negotiation', negotiation_answer: 'negotiation', tournament_invite: 'challenge', tournament_round: 'challenge', lobby_joined: 'challenge', match_found: 'challenge', search_expired: 'challenge', conclude_proposal: 'negotiation', match_started: 'turn_resolved', match_won: 'match_result', match_lost: 'match_result', match_over: 'match_result', test: null });
+const CATEGORY_OF = Object.freeze({ career_found: 'challenge', career_invite: 'challenge', career_week: 'turn', career_pause: 'deadline', career_talk: 'negotiation', chat_message: 'chat', challenge_accepted: 'challenge', challenge_declined: 'challenge', negotiation_proposal: 'negotiation', negotiation_answer: 'negotiation', tournament_invite: 'challenge', tournament_round: 'challenge', lobby_joined: 'challenge', match_found: 'challenge', search_expired: 'challenge', conclude_proposal: 'negotiation', match_started: 'turn_resolved', match_won: 'match_result', match_lost: 'match_result', match_over: 'match_result', test: null });
 const ICON = 'ic_stat_politicando';
 const GOLD = '#C4A66A';
 const MAX_DEVICES = 8;

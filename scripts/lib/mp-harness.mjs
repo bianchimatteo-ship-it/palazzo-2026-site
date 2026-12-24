@@ -1,5 +1,6 @@
 // A Cloudflare D1 stand-in on node:sqlite and a driver for worker-multiplayer.js: the same SQL the Worker sends to D1 runs here, with a clock the test controls.
 import { DatabaseSync } from 'node:sqlite';
+import { readFile } from 'node:fs/promises';
 import { numberedToPlain } from './d1-params.mjs';
 import { nameLikeLogin } from './local-worker.mjs';
 import { PROFILE_SCHEMA } from '../../worker-profile.js';
@@ -8,6 +9,8 @@ import { LEDGER_COLUMNS, REWARDS_SCHEMA } from '../../worker-rewards.js';
 import { CHESTS_SCHEMA } from '../../worker-chests.js';
 import { handleMultiplayer, resetMpSchemaCache } from '../../worker-multiplayer.js';
 
+// the data files of the game, as the ASSETS binding of the Worker gives them (the Multiplayer career reads them)
+export const localAssets = { fetch: async request => { try { return new Response(await readFile(new URL(`../../${decodeURIComponent(new URL(request.url).pathname).slice(1)}`, import.meta.url)), { status: 200 }); } catch { return new Response('not found', { status: 404 }); } } };
 export function createD1() {
   const sqlite = new DatabaseSync(':memory:');
   const prepared = [];   // the text that really reaches SQLite (a suite can look at it)
@@ -42,7 +45,7 @@ export function createHarness({ start = '2027-01-10T08:00:00.000Z', enabled = tr
   accountTables(db);
   nameLikeLogin(db.sqlite);   // (the names of these suites are the public ones: scripts/check-profile.mjs has the real behaviour)
   const addUsers = (...names) => { for (const name of names) db.sqlite.prepare('INSERT OR IGNORE INTO users (id, username, salt, hash, iterations, created_at) VALUES (?, ?, ?, ?, 1, ?)').run(`u-${name}`, name, 'salt', 'hash', '2027-01-01T00:00:00.000Z'); };
-  const env = { ACCOUNTS: db, MULTIPLAYER_ENABLED: enabled ? '1' : '0' };
+  const env = { ACCOUNTS: db, MULTIPLAYER_ENABLED: enabled ? '1' : '0', ASSETS: localAssets };
   const accountOf = async (_db, request) => { const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, ''); return token ? { id: `u-${token}`, username: token } : null; };
   async function call(user, method, path, body = undefined, headers = {}) {
     const url = new URL(`https://test.local${path}`);

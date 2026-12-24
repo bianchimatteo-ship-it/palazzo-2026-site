@@ -52,7 +52,7 @@ export const faceOf = (p, size = 64) => p?.avatar ? `<div class="hero-avatar has
 
 // ---------- the destinations ----------
 const PLACES = [['home', 'Gioca', 'target', 'Gioca'], ['games', 'Le mie partite', 'flag', 'Partite'], ['friends', 'Amici e chat', 'users', 'Amici'], ['invites', 'Inviti e codici', 'link', 'Inviti'], ['tournaments', 'Tornei', 'trophy', 'Tornei'], ['stats', 'Classifiche', 'chart', 'Classifiche'], ['settings', 'Privacy', 'shield', 'Privacy']];
-const OWNER = { queue: 'home', rematch: 'home', setup: 'home', report: 'friends', chat: 'friends', tournament: 'tournaments' };
+const OWNER = { 'career-new': 'home', 'career-room': 'games', 'career-preview': 'invites', queue: 'home', rematch: 'home', setup: 'home', report: 'friends', chat: 'friends', tournament: 'tournaments' };
 export const matchPages = m => {
   const deals = m.game?.negotiations?.some(n => n.status === 'proposta' && n.to === m.me);
   const govern = m.game && (m.game.govt || m.game.endless || m.game.objective?.id === 'governo');
