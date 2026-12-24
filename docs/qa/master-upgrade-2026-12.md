@@ -1514,10 +1514,10 @@ Non riprodotto: la perdita di una partita in corso, dopo le correzioni di ZIP55 
 | File | Che cosa fa | TEST |
 |---|---|---|
 | 0011–0023 | Già presenti nel database: solo registrate | Registrate, 0 istruzioni |
-| 0024 `season_one` | Mette da parte le righe di prova precedenti alla Stagione 1, senza cancellarle | Da applicare dopo il deploy |
-| 0025 `season_history` | Due tabelle per lo storico, con protezione da cancellazioni | Da applicare dopo il deploy |
-| 0026 `party_logos` | Loghi caricati nel Multiplayer | Da applicare dopo il deploy |
-| 0027 `promo_daily` | Promozione del giorno | Da applicare dopo il deploy |
+| 0024 `season_one` | Mette da parte le righe di prova precedenti alla Stagione 1, senza cancellarle | Applicata il 24/12/2026, riletta e registrata |
+| 0025 `season_history` | Due tabelle per lo storico, con protezione da cancellazioni | Applicata il 24/12/2026, riletta e registrata |
+| 0026 `party_logos` | Loghi caricati nel Multiplayer | Applicata il 24/12/2026, riletta e registrata |
+| 0027 `promo_daily` | Promozione del giorno | Applicata il 24/12/2026, riletta e registrata |
 
 Production: non toccata.
 
@@ -1614,9 +1614,22 @@ Alcune prove sono state aggiornate perché aspettavano il comportamento vecchio 
 
 Il Premium del Pass non ha ancora un prodotto negli store: la promozione porta alla pagina del Pass e non lo vende.
 
-### 9. Pubblicazione su TEST
+### 9. Pubblicazione su TEST (24/12/2026, ore 03:02)
 
-In corso.
+| Voce | Esito |
+|---|---|
+| Copia del database prima del deploy | `politicando-accounts-test-20261224-prima-deploy-zip57.sql`, 58,5 MB, fuori dal repository |
+| Migrazioni provate su quella copia | Riuscite, integrità corretta |
+| Codice pubblicato | commit `2d7f92d1`, timbro `20261224-1` |
+| Versione di TEST | `95f77cb0-6cfd-414b-a549-8282e98012ef`; prima era `f6beef00-66cf-4aa3-93ba-329a3fd2cbc6` |
+| Migrazioni 0024–0027 | Applicate dopo il deploy. 77 tabelle con lo stesso numero di righe prima e dopo; ripetere lo strumento non esegue nulla |
+| Accesso da fuori | Pagine, `/admin` e file: 401 «Accesso riservato». Account senza sessione: 401 |
+| Giro automatico delle 03:15 | Eseguito, esito `ok`, nessun errore |
+| Production | Versione `393bff42-ef48-46f4-9b7d-da75aa9cae0a`, invariata |
+
+Il gioco pubblicato non è stato percorso dall'interno: il sito di prova chiede una password che non è stata inserita. Le prove del gioco sono quelle locali sullo stesso codice.
+
+Sulla PR la build automatica «Workers Builds: palazzo-2026-site» risulta fallita, come già con ZIP56. Non ha modificato Production.
 
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
