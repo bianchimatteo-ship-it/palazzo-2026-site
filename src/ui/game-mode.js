@@ -339,7 +339,7 @@ export function renderInbox(state, { compact = false } = {}) {
 }
 
 // The weekly activities of the President of the Republic: the ones of the office (the party ones do not fit it), with what each asks and why it may be blocked now.
-function presidentPlanner(state) {
+function presidentPlanner(state, gc) {
   const game = state.game, incumbent = state.presidency?.incumbent ?? {}, week = game.week.index, ap = game.week.ap;
   const crisis = politicalCrisis(state.parliament);
   const rows = PRESIDENT_ACTIVITIES.map(activity => {
@@ -352,6 +352,11 @@ function presidentPlanner(state) {
     const costs = [activity.cost.ap ? chip(`${activity.cost.ap} ${activity.cost.ap === 1 ? 'giorno' : 'giorni'}`) : (activity.cost.capital ? '' : chip('Gratuita')), activity.cost.capital ? chip(`${activity.cost.capital} capitale`) : '', activity.cooldownWeeks ? chip(`non prima di ${activity.cooldownWeeks} ${activity.cooldownWeeks === 1 ? 'settimana' : 'settimane'} dalla precedente`) : ''].filter(Boolean).join(' · ');
     return { why, html: `<div class="hq-activity ${why ? 'is-blocked' : ''}"><div class="hq-activity-copy"><strong>${esc(activity.label)}</strong><small>${esc(activity.detail)}</small><span><b>Effetti</b> ${effects || chip('solo rappresentanza')}</span><span class="hq-req"><b>Costo</b> ${costs}</span></div><div class="hq-activity-action">${region}<button class="primary-button" data-presidency-action="activity" data-activity="${esc(activity.id)}" ${why ? 'disabled' : ''}>Fai</button>${why ? `<em>${esc(why)}</em>` : ''}</div></div>` };
   });
+  // the activities of the weekly catalogue that belong to the President
+  for (const activity of gc ? WEEKLY_ACTIVITIES.filter(item => item.meta?.caps?.includes('president')) : []) {
+    const why = activityProblem(gc.ctx, gc.env, activity, sitOf(gc));
+    rows.push({ why, html: `<div class="hq-activity ${why ? 'is-blocked' : ''}"><div class="hq-activity-copy"><strong>${esc(activity.label)}</strong><small>${esc(activity.detail)}</small><span><b>Effetti</b> ${esc(describeEffects(activity.effects))}</span><span class="hq-req"><b>Costo</b> <i>${activity.cost.ap} ${activity.cost.ap === 1 ? 'giorno' : 'giorni'}</i></span></div><div class="hq-activity-action"><button class="primary-button" data-game-activity="${esc(activity.id)}" ${why ? 'disabled' : ''}>Fai</button>${why ? `<em>${esc(why)}</em>` : ''}</div></div>` });
+  }
   const open = rows.filter(row => !row.why).map(row => row.html).join('');
   const closed = rows.filter(row => row.why);
   return `<div class="hq-note">Sei Presidente della Repubblica: le attività di partito non sono disponibili. Queste sono le attività del Quirinale; i poteri formali (consultazioni, rinvio delle leggi, scioglimento) sono nella sezione Elezioni → Quirinale.</div><div class="hq-planner"><details class="hq-category" data-remember="attivita-quirinale" open><summary><span class="cat-icon">${glyph('dome', 16)}</span><span>Quirinale</span></summary>${open || '<p class="quiet-copy hq-none">Nessuna attività disponibile adesso.</p>'}${closed.length ? `<details class="hq-blocked" data-remember="attivita-bloccate-quirinale"><summary>${glyph('clock', 14)} Non disponibili ora (${closed.length})</summary>${closed.map(row => row.html).join('')}</details>` : ''}</details></div>`;
@@ -463,7 +468,7 @@ function recommend(state, gc, pool, limit = 4) {
 const AIM_ICONS = Object.freeze({ consenso: 'users', partito: 'flag', territorio: 'pin', potere: 'dome' });
 const activityIcon = activity => AIM_ICONS[activityAim(activity)[0]] && activity.category !== 'media' && activity.category !== 'risorse' ? AIM_ICONS[activityAim(activity)[0]] : (CATEGORY_VISUALS[activity.category]?.icon ?? 'target');
 function planner(state, gc, { openLimit = Infinity } = {}) {
-  if (state.game?.flags?.president) return presidentPlanner(state);
+  if (state.game?.flags?.president) return presidentPlanner(state, gc);
   const { ctx, env } = gc;
   const game = state.game;
   const parliament = state.parliament;

@@ -798,6 +798,7 @@ const scrubSetup = text => { const setup = parse(text) ?? {}; return JSON.string
 // person — the result, the figures — stays, with the leaver's name, party, leader, avatar and private plans removed. Nothing personal remains linked to the deleted account.
 export async function purgeMultiplayerUser(db, userId, at) {
   await import('./worker-mp-career.js').then(careers => careers.purgeCareers(db, userId, at));
+  await import('./worker-mp-clubs.js').then(clubs => clubs.purgeClubs(db, userId, at));
   if (!(await tableExists(db, 'mp_matches'))) return { matches: 0 };
   const summary = { deleted: 0, anonymized: 0, closed: 0 };
   const mine = (await db.prepare('SELECT p.match_id AS id, p.seat AS seat, m.status AS status FROM mp_players p JOIN mp_matches m ON m.id = p.match_id WHERE p.user_id = ?').bind(userId).all()).results ?? [];

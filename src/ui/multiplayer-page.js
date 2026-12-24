@@ -15,10 +15,11 @@ import * as social from './mp-social.js?v=20261224-11';
 import * as chat from './mp-chat.js?v=20261224-11';
 
 // the careers of the Multiplayer (ui/mp-career.js): a module of its own, asked once the service has answered
-let career = null;
-const careerView = view => ({ 'career-new': () => career.newPage(), 'career-room': () => career.roomPage(), 'career-preview': () => career.previewPage() })[view];
+let career = null, clubs = null;
+const careerView = view => view === 'clubs' ? clubs?.clubsPage : ({ 'career-new': () => career.newPage(), 'career-room': () => career.roomPage(), 'career-preview': () => career.previewPage() })[view];
 async function openCareers() {
-  career ??= await import('./mp-career.js?v=20261224-11');
+  [career, clubs] = await Promise.all([import('./mp-career.js?v=20261224-11'), import('./mp-clubs.js?v=20261224-11')]);
+  clubs.connectClubs({ draw: () => draw(), openRoom: (id, watch) => watch ? career.openRoom(id, { watch: true }) : career.openTie(id) }); clubs.loadClubs().then(() => { if (['home', 'clubs', 'tournaments', 'stats'].includes(S.view)) draw(); }).catch(() => {});
   await career.connect({ draw: () => draw(), show: view => { S.view = view; S.error = ''; draw(); } }); await career.load(true); career.loadLadder().then(() => { if (S.view === 'stats') draw(); }).catch(() => {}); draw();
 }
 let accountMark = null, wizard = null, photo = null, wizardTop = false;
@@ -222,10 +223,10 @@ function body(host) {
   const view = S.view === 'setup' ? S.from ?? 'home' : S.view;
   if (view === 'match' && S.match) return matchPage(S.match);
   if (career && careerView(view)) return careerView(view)();
-  const extra = career ? { home: career.entry, games: career.gamesBlock, invites: career.invitesBlock, stats: career.laddersBlock }[view]?.() ?? '' : '';
+  const extra = career ? { home: career.entry, games: career.gamesBlock, invites: career.invitesBlock, stats: () => career.laddersBlock() + clubs.clubLadder(), tournaments: clubs.cupsBlock }[view]?.() ?? '' : '';
   return extra + (({ games: social.gamesPage, chat: chat.chatPage, friends: social.friendsPage, invites: social.invitesPage, queue: social.queuePage, stats: social.statsPage, tournaments: social.tournamentsPage, tournament: social.tournamentPage, settings: social.settingsPage, report: social.reportPage, rematch: social.rematchPage })[view] ?? (() => social.hubPage(Boolean(career))))();
 }
-const TITLE = { 'career-new': 'Nuova partita', 'career-room': 'La partita', 'career-preview': 'Le regole', games: 'Le mie partite', chat: 'Chat', friends: 'Amici', invites: 'Inviti e codici', queue: 'Ricerca di un avversario', stats: 'Classifiche', tournaments: 'Tornei', tournament: 'Torneo', settings: 'Privacy', report: 'Segnala o blocca', rematch: 'Rivincita' };
+const TITLE = { clubs: 'Club', 'career-new': 'Nuova partita', 'career-room': 'La partita', 'career-preview': 'Le regole', games: 'Le mie partite', chat: 'Chat', friends: 'Amici', invites: 'Inviti e codici', queue: 'Ricerca di un avversario', stats: 'Classifiche', tournaments: 'Tornei', tournament: 'Torneo', settings: 'Privacy', report: 'Segnala o blocca', rematch: 'Rivincita' };
 const titleNow = () => { const m = S.view === 'match' ? S.match : null; if (!m) return TITLE[S.view] ?? 'Multiplayer'; const p = playing(); return p ? matchPages(p).find(([id]) => id === S.tab)?.[1] ?? 'Turno' : ['finished', 'abandoned'].includes(m.status) ? 'Risultato' : m.game ? 'Il tuo percorso' : 'Sala d’attesa'; };
 const EXIT = { menu: { note: 'Torna al menu principale', attrs: 'data-menu="multiplayer"' }, career: { note: 'Torna alla carriera', attrs: 'data-nav="panoramica"' } };
 // A finger already down on a button: a drawing that comes from the network waits for the finger to leave, or the button would be replaced under it and the tap would be lost.
@@ -242,6 +243,7 @@ function draw() {
     const open = S.view === 'setup' && S.draft && wizard && available(), ctx = open ? wizardContext(host) : null;
     const notes = `${S.error && !open ? `<p class="mp-error" role="alert"><span>${esc(S.error)}</span><button type="button" data-mp-dismiss aria-label="Chiudi l’avviso">×</button></p>` : ''}${S.notice ? `<p class="mp-notice" role="status">${esc(S.notice)}</p>` : ''}`;
     drawShell(host, { ...(S.view === 'match' && S.match ? { talkButton: talkButton(S.match), talk: talkPanel(S.match) } : {}), title: titleNow(), body: notes + body(host), wizard: open ? wizard.wizardView(ctx) : '', exit: EXIT[host.dataset.from] ?? EXIT.career, user: mpSignedIn() ? S.me?.name ?? '' : '', page: `${S.view === 'setup' ? S.from ?? 'home' : S.view}|${S.view === 'chat' ? S.chat?.with ?? '' : S.view === 'report' ? S.reportDone ? 'done' : '' : S.view === 'match' ? `${S.match?.id}|${S.match?.status}|${S.tab}` : S.view === 'tournament' ? S.tournament?.id : ''}`, top: wizardTop });
+    clubs?.paintClubs(host);
     // the final screen is announced with its entry animation ONCE per match; a later redraw of the same result does not replay it
     const result = host.querySelector('.mp-final');
     if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261224-11').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
@@ -502,6 +504,7 @@ const KEYS = Object.keys(ACTIONS), CONTROLS = KEYS.map(key => `[${attr(key)}]`).
 async function onClick(event) {
   const host = event.currentTarget;
   if (S.view === 'setup' && S.draft && wizard && event.target.closest('.career-wizard')) { await wizard.handleClick(event, wizardContext(host)); return; }
+  if (clubs && await clubs.clickClubs(event)) return;
   if (career && event.target.closest('[data-mc-new],.mc-root,.mc-list,.mc-actions') && await career.click(event)) return;
   if (event.target.matches('[data-r="sheet"]')) { closeSheet(host); return; }   // a tap outside the panel of «Altro»
   const t = event.target.closest(CONTROLS); if (!t) return;
@@ -517,6 +520,7 @@ function onKey(event) {
 }
 function onInput(event) {
   const t = event.target;
+  if (clubs?.changeClubs(event)) return;
   if (career && [...t.attributes ?? []].some(item => item.name.startsWith('data-mc-'))) { career.change(event); return; }
   if (t.matches('[data-mp-chat-form] textarea')) return chat.onType(t);
   if (S.view === 'setup' && S.draft && wizard && wizard.handleInput(event, wizardContext(event.currentTarget))) return;
@@ -545,6 +549,7 @@ function onInput(event) {
   }
 }
 async function onSubmit(event) {
+  if (clubs && await clubs.submitClubs(event)) return;
   if (career && event.target.closest('[data-mc-hub],[data-mc-form]')) { event.preventDefault(); await career.submit(event); return; }
   if (event.target.matches('[data-mp-chat-form]')) { event.preventDefault(); const area = event.target.elements.text; if (chat.sendText(area.value)) area.focus(); return; }
   const form0 = event.target, name = [...form0.attributes].find(item => /^data-mp-.*form$/.test(item.name))?.name; pressed = name ? `[${name}]` : '';

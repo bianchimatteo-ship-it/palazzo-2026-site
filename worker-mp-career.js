@@ -197,7 +197,7 @@ async function settle(env, db, ctx, at) {
     }
   }
   const alive = ctx.seats.filter(item => item.status === 'running'), first = ctx.seats.filter(item => item.reached_at).sort((a, b) => a.reached_at.localeCompare(b.reached_at) || a.seat.localeCompare(b.seat))[0];
-  const gone = [1, 2].filter(team => ctx.seats.filter(item => item.team === team).every(item => item.status === 'uscito'));
+  const gone = [1, 2].filter(team => ctx.seats.filter(item => item.team === team).every(item => item.status === 'uscito' || (item.auto && !item.user_id && !config.computer)));
   if (first || !alive.length || gone.length || Date.parse(at) >= Date.parse(room.deadline_at)) await conclude(db, ctx, at, { first, gone });
   return ctx;
 }
@@ -310,7 +310,7 @@ export async function careerRoutes(ctx) {
     const open = ((await db.prepare("SELECT * FROM mp_rooms WHERE status = 'lobby' AND visibility = 'public' AND created_at > ? ORDER BY created_at DESC LIMIT 30").bind(plusMs(at, -hours(LIMITS.lobbyHours))).all()).results ?? []).filter(room => !mine.some(item => item.id === room.id)), rooms = [];
     for (const room of open) { const seats = await seatsOf(db, room.id); if (seats.some(item => item.user_id) && !(await Promise.all(seats.map(item => isBlocked(db, me, item.user_id)))).some(Boolean)) rooms.push(summary(room, seats, me)); }
     const invites = [];
-    for (const row of (await db.prepare("SELECT i.*, r.status AS room_status FROM mp_room_invites i JOIN mp_rooms r ON r.id = i.room_id WHERE i.user_id = ? AND i.status = 'aperto' AND r.status IN ('lobby', 'running') ORDER BY i.created_at DESC LIMIT 20").bind(me).all()).results ?? []) { const room = await roomRow(db, row.room_id); invites.push({ ...summary(room, await seatsOf(db, room.id), me), from: (await namesOfMany(db, [row.from_user]).then(n => n.get?.(row.from_user) ?? n[row.from_user])) ?? 'Giocatore', substitute: Boolean(row.seat) }); }
+    for (const row of (await db.prepare("SELECT i.*, r.status AS room_status FROM mp_room_invites i JOIN mp_rooms r ON r.id = i.room_id WHERE i.user_id = ? AND i.status = 'aperto' AND r.status IN ('lobby', 'running') ORDER BY i.created_at DESC LIMIT 20").bind(me).all()).results ?? []) { const room = await roomRow(db, row.room_id); invites.push({ ...summary(room, await seatsOf(db, room.id), me), from: (await namesOfMany(db, [row.from_user]).then(n => n.get?.(row.from_user) ?? n[row.from_user])) ?? (row.from_user === 'coppa' ? 'La coppa del tuo club' : 'Giocatore'), substitute: Boolean(row.seat) && row.room_status === 'running' }); }
     const live = ((await db.prepare("SELECT * FROM mp_rooms WHERE status = 'running' ORDER BY updated_at DESC LIMIT 30").all()).results ?? []).filter(room => parse(room.config).watch && !mine.some(item => item.id === room.id)), watch = [];
     for (const room of live.slice(0, 12)) { const seats = await seatsOf(db, room.id); if (!(await Promise.all(seats.map(item => item.user_id ? isBlocked(db, me, item.user_id) : false))).some(Boolean)) watch.push(summary(room, seats, me)); }
     return ok({ rooms: out, open: rooms, invites, watch, rules: careerRules() });
@@ -363,7 +363,7 @@ export async function careerRoutes(ctx) {
     if (body.preview === true) return ok({ preview: summary(room, seats, me) });
     if (await activeIn(db, me) >= LIMITS.open) fail(409, `Hai già ${LIMITS.open} partite aperte.`, { code: 'too-many' });
     const draft = await readyDraft(env, body.draft, config, at);
-    const seat = await takeSeat(db, room, config, seats, account, draft, at, Number(body.team) || null);
+    const seat = await takeSeat(db, room, config, seats, account, draft, at, Number(body.team) || null, invited?.seat ?? null);
     if (!seat) fail(409, 'I posti sono finiti.', { code: 'full' });
     if (invited) await db.prepare("UPDATE mp_room_invites SET status = 'accettato' WHERE room_id = ? AND user_id = ?").bind(room.id, me).run();
     await tell(seats, me, 'career_found', `career:${room.id}:${seat}`);
@@ -545,9 +545,9 @@ function computerDraft(seat, config) {
   const [firstName, lastName, gender, region, municipality, municipalityCode, provinceCode] = COMPUTER[SEATS.indexOf(seat) - 1];
   return { firstName, lastName, gender, region, municipality, municipalityCode, provinceCode, provinceName: municipality, provinceType: 'Provincia', birthDate: '1979-03-12', previousProfession: 'Insegnante', partyMode: 'independent', policyPositions: { economia: 3, welfare: 3, ambiente: 3, europa: 3 }, initialLevel: config.start };
 }
-async function takeSeat(db, room, config, seats, account, draft, at, team) {
+async function takeSeat(db, room, config, seats, account, draft, at, team, only = null) {
   for (const seat of SEATS.slice(0, config.teamSize * 2)) {
-    if (seats.some(item => item.seat === seat) || (team && teamOf(seat, config.teamSize) !== team)) continue;
+    if ((only && seat !== only) || seats.some(item => item.seat === seat) || (team && teamOf(seat, config.teamSize) !== team)) continue;
     const r = await db.prepare("INSERT OR IGNORE INTO mp_room_seats (room_id, seat, team, role, user_id, name, draft, status, joined_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, ?, 'attesa', ?, ? WHERE EXISTS (SELECT 1 FROM mp_rooms WHERE id = ? AND status = 'lobby') AND NOT EXISTS (SELECT 1 FROM mp_room_seats WHERE room_id = ? AND user_id = ?)").bind(room.id, seat, teamOf(seat, config.teamSize), roleOfSeat(seat, config.teamSize), account.id, account.username, JSON.stringify(draft), at, at, room.id, room.id, account.id).run();
     if (changed(r)) { await event(db, room.id, seat, 'tutti', 'stanza', `${account.username} entra nella partita.`, at).run(); return seat; }
   }

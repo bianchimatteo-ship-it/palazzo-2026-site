@@ -711,7 +711,7 @@ export function eventRelevant(template, sit) {
 // `sit`: the situation of the player when the caller already worked it out for the SAME ctx and env (the Home asks about every activity: it is computed once per drawing, not once per activity).
 export function activityProblem(ctx, env, activity, sit = situation(ctx, env)) {
   if (ctx.game.status === 'ended') return 'La carriera è conclusa.';
-  if (sit.president) return 'Da Presidente della Repubblica non fai attività di parte: usa le attività del Quirinale (sezione Elezioni → Quirinale).';
+  if (sit.president && !(activity.meta?.caps ?? []).includes('president')) return 'Da Presidente della Repubblica non fai attività di parte: usa le attività del Quirinale (sezione Elezioni → Quirinale).';
   // an activity of another office is not hidden by a reason: it does not belong to the player at all (the catalogue leaves it out and a forced call is refused)
   if (!activityRelevant(activity, sit)) return `Non è un’attività del tuo ruolo: serve ${[...new Set((activity.meta?.caps ?? []).map(cap => ROLE_LABELS[cap] ?? cap))].join(' o ')}.${meets(activity.requires, sit) ? '' : ` ${(sit.founder && activity.founderBlock) || requirementReason[activity.requires] || activity.requiresLabel || ''}`.trimEnd()}`;
   if (sit.campaignActive && activity.category !== 'parlamento') return 'In campagna: usa le attività della sezione Elezioni.';

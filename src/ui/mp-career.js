@@ -99,6 +99,8 @@ export function roomPage() {
   ${card({ title: free ? `${free === 1 ? 'Manca un giocatore' : `Mancano ${free} giocatori`}` : 'Ci siete tutti', body: `<div class="mc-list">${room.seats.map(seat => `<article>${face(seat, 44)}<div><strong data-no-translate>${esc(seat.name)}</strong><small>${seat.team === 1 ? 'Prima squadra' : 'Seconda squadra'}</small></div>${badge(seat.ready ? 'Pronto' : 'Sta scegliendo', seat.ready ? 'good' : 'warn')}</article>`).join('')}</div><form class="mc-write" data-mc-hub="invite"><input type="text" name="name" maxlength="40" autocomplete="off" placeholder="Invita un giocatore con il suo nome" aria-label="Nome del giocatore da invitare" /><button type="submit" class="secondary-button">Invita</button></form><p class="mc-note">La partita comincia da sola appena i posti sono pieni. Puoi chiudere il gioco: ti avvisiamo.</p>` })}
   <div class="mc-foot">${button('ghost-button danger', `data-mc-quit="${room.id}"`, room.owner ? 'Chiudi la stanza' : 'Lascia la stanza')}</div></div>`;
 }
+// the tie of a cup: whoever is in the line-up reads the rules and brings a character; whoever is already in finds the room
+export async function openTie(id) { try { await openRoom(id); } catch { C.preview = { target: { room: id }, room: (await mpCall('POST', '/careers/join', { room: id, preview: true })).preview }; go('career-preview'); } }
 export async function openRoom(id, { watch = false } = {}) { C.watch = watch; C.ui = { tab: 'confronto', metric: 's', error: '' }; C.room = (await mpCall('GET', `/careers/${id}${watch ? '/watch' : ''}`, null, { fresh: true })).room; go('career-room'); follow(); }
 function follow() {
   clearTimeout(timer); const id = C.room?.id;
