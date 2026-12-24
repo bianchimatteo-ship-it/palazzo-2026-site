@@ -9,7 +9,7 @@ import { fail } from './worker-mp-social.js';
 import { namesOfMany, userByName } from './worker-profile.js';
 import { ownedItems } from './worker-rewards.js';
 import { cleanText, nameKey } from './src/data/cosmetics.js';
-import { REACTION_BY_ID, REACTIONS } from './src/data/reactions.js';
+import { reactionAllowed, REACTION_BY_ID, REACTIONS } from './src/data/reactions.js';
 
 export const CHAT = Object.freeze({ maxChars: 300, page: 30, perMinute: 12, perDay: 400, keepDays: 180, keepAfterDays: 30 });
 export const CHAT_SCHEMA = [
@@ -44,14 +44,16 @@ export function messageProblem(value) {
 }
 
 // ---------- the right to a reaction ----------
+// the rights bought and still valid (a refund or a revoke switches them off: worker-billing.js), never what the page says
+const reactionRights = async (db, userId) => new Set(((await db.prepare('SELECT entitlement FROM entitlements WHERE user_id = ? AND active = 1 AND (expires_at IS NULL OR expires_at > ?)').bind(userId, Date.now()).all().catch(() => null))?.results ?? []).map(row => row.entitlement));
 export async function assertReaction(db, userId, code) {
-  const reaction = REACTION_BY_ID[code]; if (!reaction) fail(422, 'Reazione non prevista.', { code: 'bad-code' });
-  if (reaction.item && !(await ownedItems(db, userId).catch(() => [])).some(item => item.id === reaction.item)) fail(403, 'Questa reazione si sblocca con il Pass.', { code: 'locked', item: reaction.item });
+  const reaction = Object.hasOwn(REACTION_BY_ID, code) ? REACTION_BY_ID[code] : null; if (!reaction) fail(422, 'Reazione non prevista.', { code: 'bad-code' });
+  if (reaction.pack ? !(await reactionRights(db, userId)).has(reaction.pack) : reaction.item && !(await ownedItems(db, userId).catch(() => [])).some(item => item.id === reaction.item)) fail(403, reaction.pack ? 'Questa reazione fa parte del Pacchetto Reazioni.' : 'Questa reazione si sblocca con il Pass.', { code: 'locked', item: reaction.item ?? reaction.id });
   return reaction;
 }
 
 // the ids a player may send now: the page shows the others as locked (the refusal is above, whatever the page shows)
-export async function reactionsOf(db, userId) { const owned = new Set((await ownedItems(db, userId).catch(() => [])).map(item => item.id)); return REACTIONS.filter(item => !item.item || owned.has(item.item)).map(item => item.id); }
+export async function reactionsOf(db, userId) { const [items, rights] = await Promise.all([ownedItems(db, userId).catch(() => []), reactionRights(db, userId)]), owned = new Set(items.map(item => item.id)); return REACTIONS.filter(item => reactionAllowed(item, owned, rights)).map(item => item.id); }
 
 // ---------- who ----------
 // friends now, and no block in either direction: one statement

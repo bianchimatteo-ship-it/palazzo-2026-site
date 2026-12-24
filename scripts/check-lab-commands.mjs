@@ -1,6 +1,7 @@
 // The Test Lab commands that prepare a situation on the real state — party, leaders, polls, elections, Government, laws, diplomacy, shop, clock — each one changes what the simulation then reads, is validated
 // (a wrong type, range or choice is refused and nothing changes) and can be undone. Only on the TEST site (the global switch), never in production.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { startCareer } from './lib/long-run.mjs';
 globalThis.__politicandoLab = { allowed: true };
 const { store } = await startCareer({ seed: 'lab-comandi', level: 'deputato' });
@@ -64,6 +65,11 @@ assert.equal(get().radical.episode?.phase, 'scioperi', 'Rivoluzione: l’episodi
 assert.ok(get().society.trust <= 25 || get().society.satisfaction <= 25, 'Scontento: gli indicatori sono bassi.');
 // undo
 const depth = store.labUndoDepth(); assert.ok(depth >= 1); store.labUndo(); assert.equal(store.labUndoDepth(), depth - 1);
+// every office the career can take: the fact the engines read is there, and the week goes on with it
+{ const v = `?v=${(await readFile(new URL('../index.html', import.meta.url), 'utf8')).match(/main\.js\?v=([^"']+)/)[1]}`, { heldOfficesOf } = await import(`../src/core/roles.js${v}`), { describeCommand, labCommand } = await import(`../src/core/test-lab.js${v}`), offices = describeCommand(labCommand('office-set'), get()).fields[0].options.map(item => item.v);
+  assert.ok(offices.length >= 1, 'Almeno una carica da assumere.');
+  for (const office of offices) { run('office-set', { office }); const held = heldOfficesOf(get()), want = office.startsWith('guida:') ? ['sindaco', 'presidente-provincia', 'presidente-regione'] : office === 'quirinale' ? ['presidente-repubblica'] : [office]; assert.ok(want.some(id => held.includes(id)), `${office}: carica in mano (${held.join()}).`); }
+  run('advance', { weeks: 2 }); assert.ok(get().clock.currentDate, 'Il gioco va avanti con le cariche assunte.'); refuses('office-set', { office: 'imperatore' }, 'Una carica inventata è rifiutata.'); }
 // the lab refuses everything where it is not allowed
 globalThis.__politicandoLab = { allowed: false };
 assert.throws(() => run('party-standing', { support: 10, rank: 1, cohesion: 10 }), /non è disponibile/, 'Fuori dal sito di prova il Lab non c’è.');

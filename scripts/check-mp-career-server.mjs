@@ -92,6 +92,13 @@ check('i link non passano', (await h.call('anna', 'POST', `${P}/${tv.id}/say`, {
 check('non si sostituisce chi gioca', (await h.call('anna', 'POST', `${P}/${tv.id}/substitute`, { seat: 'B' })).status === 409);
 h.advanceHours(50); const sub = await h.call('anna', 'POST', `${P}/${tv.id}/substitute`, { seat: 'B', name: 'elena' }); check('dopo due giorni la guida chiama un sostituto', sub.status === 200, sub.text.slice(0, 200));
 const inv = (await h.call('elena', 'GET', P)).data.invites; check('il sostituto trova l’invito', inv.length === 1 && inv[0].substitute); const el = await h.call('elena', 'POST', `${P}/join`, { room: tv.id }); check('… e prende la carriera com’è', el.status === 200 && el.data.room.mine?.seat === 'B', el.text.slice(0, 200));
+// ---- reactions: to everybody in the match, with the right asked to the server, and nothing of the match changes ----
+{ const react = (who, code) => h.call(who, 'POST', `${P}/${tv.id}/react`, { code }), before = (await h.call('carla', 'GET', `${P}/${tv.id}`)).data.room, steps = room => JSON.stringify([room.totals, room.seats.map(s => [s.step, s.week])]);
+  check('una reazione gratuita arriva agli avversari', (await react('anna', 'applauso')).status === 200 && (await h.call('carla', 'GET', `${P}/${tv.id}`)).data.room.talk.at(-1)?.code === 'applauso');
+  check('una frase pronta pure', (await react('carla', 'ben-giocata')).data?.room?.talk?.at(-1)?.code === 'ben-giocata');
+  check('una del pacchetto non posseduto è rifiutata', (await react('anna', 'react-trionfo')).status === 403); check('una inventata pure', (await react('anna', 'costruttore')).status === 422 && (await react('anna', 'toString')).status === 422);
+  const after = (await h.call('carla', 'GET', `${P}/${tv.id}`)).data.room; check('la partita non cambia e la cronaca non le contiene', steps(after) === steps(before) && !after.events.some(e => e.kind === 'saluto')); check('l’elenco delle reazioni lo dà il server', (await h.call('anna', 'POST', `${P}/${tv.id}/reactions`)).data?.reactions?.length === 4);
+  let last = 200; for (let i = 0; i < 12 && last === 200; i++) last = (await react('anna', 'applauso')).status; check('dopo dieci di fila si aspetta', last === 429, String(last)); }
 // ---- alternative scenarios ----
 await h.db.prepare('CREATE TABLE IF NOT EXISTS entitlements (user_id TEXT, entitlement TEXT, active INTEGER, expires_at INTEGER, state TEXT)').run();
 check('uno scenario a parte chiede il suo diritto a chi apre', (await make('carla', { scenario: 'monarchia-assoluta', weeks: 26 })).status === 403);

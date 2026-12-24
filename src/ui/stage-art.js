@@ -49,7 +49,8 @@ export function actorSvg(member, pose, uid, { speaking = false, expression = nul
   const trousers = shade(jacket, -0.45), sleeve = jacket, forearm = jacket;
   // the trim of a paid outfit (pinstripes and gold cuffs on the sleeves) is drawn only for what the player owns, exactly like the torso (`usable` in avatar-svg.js); the shop preview shows it
   const outfitId = parts.avatar.outfit && (preview || premiumItemAllowed('outfit', parts.avatar.outfit)) ? parts.avatar.outfit : null;
-  const angles = gestureAngles(pose.gesture, pose.posture);
+  // (the reactions of the Multiplayer, ui/reaction-art.js, give their own angles, what each hand holds and no legs: `angles`, `hold`, `bust`)
+  const angles = pose.angles ?? gestureAngles(pose.gesture, pose.posture);
   const sitting = pose.posture === 'sit';
   const arm = (side, [upper, fore]) => {
     // the sleeve starts on the shoulder line of the jacket (the bust ends at the shoulder: no bulge above it) and a little inside its edge
@@ -60,14 +61,14 @@ export function actorSvg(member, pose, uid, { speaking = false, expression = nul
     const trim = seasonSleeve(outfitId, x, jacket);
     const fold = `<path d="M${x + 3} -150Q${x + 10} -147 ${x + 17} -150" stroke="${shade(jacket, -0.3)}" stroke-width="1" fill="none" opacity=".5"/>`;
     return `<g class="st-arm st-arm-${side}" style="transform:rotate(${upper}deg)"><path d="${side === 'l' ? `M${x + 20} -190C${x + 11} -191 ${x + 3} -186 ${x + 1} -176L${x + .5} -154Q${x + 10} -144 ${x + 19} -154L${x + 20} -170Z` : `M${x} -190C${x + 9} -191 ${x + 17} -186 ${x + 19} -176L${x + 19.5} -154Q${x + 10} -144 ${x + 1} -154L${x} -170Z`}" fill="${sleeve}"/>`
-      + `<g class="st-fore" style="transform:rotate(${fore}deg)">${handShape(x + 10, side, skin)}<rect x="${x + 4}" y="-107" width="12" height="5" rx="1.6" fill="#f1ede2"/><path d="M${x + 1} -152Q${x + 10} -160 ${x + 19} -152L${x + 17.4} -106Q${x + 10} -103.6 ${x + 2.6} -106Z" fill="${forearm}"/><path d="${side === 'l' ? `M${x + 19} -152L${x + 17.4} -106` : `M${x + 1} -152L${x + 2.6} -106`}" stroke="${shade(jacket, -0.45)}" stroke-width="1.3" fill="none" opacity=".55"/>${stripes}${fold}${cuff}${trim}${side === 'l' ? wristSvg(worn, x, { preview }) : ''}</g></g>`;
+      + `<g class="st-fore" style="transform:rotate(${fore}deg)">${handShape(x + 10, side, skin)}<rect x="${x + 4}" y="-107" width="12" height="5" rx="1.6" fill="#f1ede2"/><path d="M${x + 1} -152Q${x + 10} -160 ${x + 19} -152L${x + 17.4} -106Q${x + 10} -103.6 ${x + 2.6} -106Z" fill="${forearm}"/><path d="${side === 'l' ? `M${x + 19} -152L${x + 17.4} -106` : `M${x + 1} -152L${x + 2.6} -106`}" stroke="${shade(jacket, -0.45)}" stroke-width="1.3" fill="none" opacity=".55"/>${stripes}${fold}${cuff}${trim}${side === 'l' ? wristSvg(worn, x, { preview }) : ''}${pose.hold?.[side] ?? ''}</g></g>`;
   };
   const leg = side => legSvg(worn, side, trousers, { preview });
   const seat = sitting ? 'translateY(30px)' : 'none';
   return `<g class="st-actor role-${esc(member.role)}${speaking ? ' is-speaking' : ''}" data-gesture="${esc(pose.gesture ?? 'riposo')}" data-actor="${esc(member.id)}" data-avatar="${esc(Object.values(parts.avatar).join('.'))}" data-x="${pose.x}" data-y="${pose.y}" data-s="${pose.s}" data-posture="${pose.posture}" data-gesture="${esc(pose.gesture ?? '')}" data-visible="${pose.visible ? 1 : 0}" data-facing="${pose.facing}" data-path="${esc(JSON.stringify(pose.path ?? []))}" style="transform:translate(${pose.x}px,${pose.y}px) scale(${pose.s});${pose.visible ? '' : 'opacity:0'}">`
     + `<ellipse class="st-shadow" cx="0" cy="0" rx="52" ry="10" fill="#000" opacity=".28"/>`
     + `<g class="st-flip" style="transform:scaleX(${pose.facing})"><g class="st-body" style="transform:${seat}">`
-    + `${leg('l')}${leg('r')}`
+    + (pose.bust ? '' : `${leg('l')}${leg('r')}`)
     + `<g class="st-lean"><g class="st-breath">`
     + torsoSvg(worn, jacket, { preview })
     + `<g class="st-avatar" transform="translate(-60 -291)">${parts.figure}</g>`

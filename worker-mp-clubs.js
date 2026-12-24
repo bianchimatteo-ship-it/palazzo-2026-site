@@ -128,6 +128,7 @@ async function leaveClub(db, user, at) {
   else if (mine.role === 'capitano') await db.prepare("UPDATE mp_club_members SET role = 'capitano' WHERE user_id = ?").bind(next.user_id).run();
 }
 export async function purgeClubs(db, user, at) {
+  if (!(await db.prepare("SELECT 1 AS yes FROM sqlite_master WHERE type = 'table' AND name = 'mp_club_members'").first())) return;   // the Worker may be published before its migration: an account can always be deleted
   await leaveClub(db, user, at);
   await db.batch([db.prepare("UPDATE mp_club_messages SET user_id = NULL, text = 'Messaggio rimosso' WHERE user_id = ?").bind(user), db.prepare('DELETE FROM mp_club_invites WHERE user_id = ? OR from_user = ?').bind(user, user)]);
 }

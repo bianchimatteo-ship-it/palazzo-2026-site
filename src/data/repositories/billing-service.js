@@ -5,7 +5,7 @@
 // Funds, in order: (1) the Worker verifies the purchase and writes the credit in its ledger (`pending`); (2) the player chooses to apply it to the career that is open; (3) the credit is booked in the career
 // and saved; (4) the Worker is told it was delivered; (5) ONLY THEN the purchase is consumed (so it can be bought again). An interruption at any point is safe: the id of the credit is kept in the
 // save and on the device, the next attempt recognises it and goes on from the step it was at.
-import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261224-13';
+import { KIND, PRODUCT_IDS, getProduct, entitlementsOfProduct, missingInstead, AD_FREE, logicalBasePlan, STORE_APPLE, STORE_GOOGLE, resolveStoreProduct, storeProductIds, storeType } from '../billing-catalog.js?v=20261224-13';
 
 const DELIVERY_KEY = 'politicando.funds-delivery.v1';
 const readMap = () => { try { const value = JSON.parse(globalThis.localStorage?.getItem(DELIVERY_KEY) ?? 'null'); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
@@ -94,6 +94,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
     const product = getProduct(id);
     if (!product) return 'soon';
     if (product.kind === KIND.PERMANENT && entitlementsOfProduct(product).length && entitlementsOfProduct(product).every(key => entitlements.has(key))) return 'owned';
+    if (missingInstead(product, key => entitlements.has(key))) return 'partial';
     if (!native || !state.purchasesEnabled || !state.products[id]) return 'soon';
     if (product.kind === KIND.SUBSCRIPTION) return (state.products[id].offers ?? []).some(validOffer) ? 'available' : 'soon';
     return hasPrice(state.products[id]) ? 'available' : 'soon';
@@ -104,7 +105,8 @@ export function createBillingService({ plugin, api, entitlements, store, account
     const product = getProduct(id);
     if (!product) return 'soon';
     if (product.kind === KIND.PERMANENT && entitlementsOfProduct(product).length && entitlementsOfProduct(product).every(key => entitlements.has(key))) return 'owned';
-    if (!native) return 'web';
+    if (missingInstead(product, key => entitlements.has(key))) return 'partial';   // a part is already owned: the shop leads to what is missing, never to the whole again
+    if (!native) return product.toCreate ? 'soon' : 'web';
     if (!loggedIn()) return 'login';
     if (!state.purchasesEnabled) return 'closed';
     return availability(id) === 'available' ? 'available' : 'soon';
@@ -180,6 +182,7 @@ export function createBillingService({ plugin, api, entitlements, store, account
     if (!product) return { ok: false };
     if (!loggedIn()) { say('warn', MESSAGES.login); return { ok: false, needLogin: true }; }
     if (state.busy) { say('warn', MESSAGES.busy); return { ok: false }; }
+    if (availability(id) === 'partial') { say('warn', 'Possiedi già una parte di questo pacchetto: ti basta quello che manca.'); return { ok: false, partial: true }; }
     if (availability(id) !== 'available') { say('warn', MESSAGES.soon); return { ok: false, soon: true }; }
     const storeId = apple ? (id === AD_FREE.id ? offerToken : id) : id;   // (Apple: the offer of Ad-Free IS the id of the App Store product)
     if (!storeId) { say('warn', MESSAGES.soon); return { ok: false, soon: true }; }

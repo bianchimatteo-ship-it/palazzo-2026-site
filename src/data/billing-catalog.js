@@ -66,10 +66,28 @@ export const PRODUCTS = freeze([
   product({
     id: 'politicando_presidential_bundle', kind: KIND.PERMANENT, entitlement: 'wardrobe_presidential', entitlements: freeze(['wardrobe_presidential', 'accessories']),
     effect: freeze({ type: 'avatar-content', category: 'bundle', includes: freeze(['wardrobe', 'accessories']), newContentOnly: true })
+  }),
+  // The complete bundle: the avatar bundle above and Archivio Plus, nothing else (Ad-Free, the Pass, the funds and the chests stay apart). NOT yet created in the stores (`toCreate`, to be removed when the owner has created it): until a store returns it, no page offers it as buyable, and the web preview does not send anybody to the app for it.
+  product({
+    id: 'politicando_complete_bundle', kind: KIND.PERMANENT, toCreate: true, entitlement: 'wardrobe_presidential', entitlements: freeze(['wardrobe_presidential', 'accessories', 'archive_plus']),
+    effect: freeze({ type: 'bundle', includes: freeze(['politicando_presidential_bundle', 'politicando_archive_plus']), manualLocal: 5 }),
+    onRevoke: freeze({ deleteSaves: false, existingSavesReadable: true, blockNewSlotsBeyondFreeLimit: true })
+  }),
+  // The fifteen reactions of the Multiplayer (data/reactions.js, `pack`): pictures to send, no effect on a match. NOT yet created in the stores either.
+  product({
+    id: 'politicando_reactions_pack', kind: KIND.PERMANENT, toCreate: true, entitlement: 'reactions_pack',
+    effect: freeze({ type: 'reactions', count: 15 })
   })
 ]);
 // The entitlements a product grants (one, or several for the bundle).
 export const entitlementsOfProduct = item => item ? freeze(item.entitlements ? [...item.entitlements] : item.entitlement ? [item.entitlement] : []) : freeze([]);
+
+// NOBODY PAYS TWICE for the same right: for who already owns a part of a bundle, the products that give exactly what is missing (one when it exists, else one for each right). Null when nothing is owned, or everything.
+export function missingInstead(item, has) {
+  const keys = entitlementsOfProduct(item), missing = keys.filter(key => !has(key)); if (keys.length < 2 || !missing.length || missing.length === keys.length) return null;
+  const exact = PRODUCTS.find(other => { const own = entitlementsOfProduct(other); return own.length === missing.length && own.every(key => missing.includes(key)); });
+  return exact ? [exact.id] : missing.map(key => PRODUCTS.find(other => { const own = entitlementsOfProduct(other); return own.length === 1 && own[0] === key; }).id);
+}
 
 // THE CHESTS OF THE SHOP: three consumables, one purchase = ONE chest in the deposit of the account (worker-billing.js writes it, worker-chests.js opens it), never funds. Known here (id, kind, effect) but kept apart from PRODUCTS.
 //   argento        5.000 € of funds and two more prizes, one of them a Silver object still missing     tricolore  three resources in a declared range and at most one bonus     presidenziale  four objects, always the same, and at most one bonus
@@ -96,7 +114,7 @@ export const fundsLedgerId = purchaseTokenHash => {
 };
 
 // ---------- the ids of each store, mapped to the SAME logical products and entitlements ----------
-// Google Play: the seven single purchases have the ids above and Ad-Free is ONE subscription (`politicando_adfree`) with four base plans. Apple: the seven single purchases have the SAME ids, while Ad-Free
+// Google Play: the single purchases have the ids above and Ad-Free is ONE subscription (`politicando_adfree`) with four base plans. Apple: the single purchases have the SAME ids, while Ad-Free
 // is FOUR subscription products of ONE group («Politicando Ad-Free», same level), each of which grants the one entitlement `adfree`. The price of every id is always read from its store.
 export const APPLE_ADFREE = freeze({ weekly: 'politicando_adfree_weekly', monthly: 'politicando_adfree_monthly', 'six-months': 'politicando_adfree_six_months', yearly: 'politicando_adfree_yearly' });
 export const APPLE_SUBSCRIPTION_GROUP = 'Politicando Ad-Free';

@@ -73,6 +73,10 @@ try {
   ok((await send('ada', 'bea', { reaction: 'react-ovazione' })).status === 201, 'con il diritto passa');
   h.advanceHours(24 * 90); ok((await send('ada', 'bea', { reaction: 'react-ovazione' })).status === 201, 'resta anche a stagione finita');
   ok((await send('bea', 'ada', { reaction: 'react-ovazione' })).status === 403, 'chi la riceve non la possiede');
+  // the pack of the shop: one right for the fifteen, asked at every sending; a refund or a revoke switches them all off
+  { const pack = await send('ada', 'bea', { reaction: 'react-trionfo' }); ok(pack.status === 403 && pack.data.code === 'locked' && /Pacchetto Reazioni/.test(pack.data.error), 'senza il pacchetto il server rifiuta', JSON.stringify(pack.data));
+    const right = active => db.sqlite.prepare("INSERT INTO entitlements (user_id, entitlement, active, source_token_hash, expires_at, state, updated_at) VALUES ('u-ada', 'reactions_pack', ?, 'x', NULL, 'PURCHASED', ?) ON CONFLICT(user_id, entitlement) DO UPDATE SET active = excluded.active").run(active, h.now());
+    right(1); ok((await send('ada', 'bea', { reaction: 'react-trionfo' })).status === 201, 'con il pacchetto passa'); ok((await call('ada', 'GET', '/api/mp/chat')).data.reactions.length === 20, 'e la pagina le mostra tutte e quindici, con le altre possedute'); right(0); ok((await send('ada', 'bea', { reaction: 'react-trionfo' })).status === 403, 'dopo un rimborso non più'); ok((await read('ada', 'bea')).data.messages.some(m => m.reaction === 'react-trionfo'), 'quella già mandata resta nella conversazione'); }
   ok((await send('ada', 'bea', { reaction: '../x' })).status === 422, 'una reazione inventata è rifiutata');
 
   console.log('Segnalare, bloccare, cancellare');

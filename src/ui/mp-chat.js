@@ -5,7 +5,7 @@ import { glyph } from './visuals.js?v=20261224-13';
 import { localeOf } from '../core/i18n.js?v=20261224-13';
 import { mpCall } from '../core/mp-client.js?v=20261224-13';
 import { REACTIONS } from '../data/reactions.js?v=20261224-13';
-import { TRACKS } from '../data/pass-season.js?v=20261224-13';
+import { lockedNote, sourceOf } from './reaction-source.js?v=20261224-13';
 import { reactionSvg } from './prize-art.js?v=20261224-13';
 import { S } from './mp-state.js?v=20261224-13';
 import { playerFace, playerNote } from './mp-shell.js?v=20261224-13';
@@ -15,17 +15,17 @@ const fresh = () => ({ with: null, messages: [], more: false, state: 'idle', err
 let redraw = () => {};
 export const wireChat = draw => { redraw = draw; };
 export const chatNow = () => (S.chat ??= fresh());
-const unlocked = () => new Set(S.reactions ?? REACTIONS.filter(r => !r.item).map(r => r.id));
-const levelOf = item => { for (const [track, list] of Object.entries(TRACKS)) { const row = list.find(r => r.items?.includes(item)); if (row) return `Pass ${track === 'premium' ? 'Premium' : 'gratuito'}, livello ${row.level}`; } return 'Politicando Pass'; };
+const unlocked = () => new Set(S.reactions ?? REACTIONS.filter(r => !r.item && !r.pack).map(r => r.id));
+const levelOf = sourceOf;
 
 // ---------- the reactions, the same tray in the chat and in a match ----------
 export function reactionTray(attribute) {
   const mine = unlocked();
-  return `<div class="mpc-tray" role="group" aria-label="Reazioni">${REACTIONS.map(r => mine.has(r.id)
+  return `<div class="mpc-tray" role="group" aria-label="Reazioni">${[...REACTIONS].sort((a, b) => mine.has(b.id) - mine.has(a.id)).map(r => mine.has(r.id)
     ? `<button type="button" class="mpc-react" ${attribute}="${r.id}" aria-label="${esc(r.name)}" title="${esc(r.name)}">${reactionSvg(r.id, 44)}<small>${esc(r.name)}</small></button>`
     : `<button type="button" class="mpc-react is-locked" data-mp-react-locked="${r.id}" aria-label="${esc(r.name)}, da sbloccare: ${esc(levelOf(r.item))}">${reactionSvg(r.id, 44)}<small>${esc(levelOf(r.item))}</small></button>`).join('')}</div>`;
 }
-export const lockedNote = id => { const r = REACTIONS.find(x => x.id === id); return r ? `«${r.name}» si sblocca con ${levelOf(r.item)}. Poi resta tua anche a stagione finita.` : ''; };
+export { lockedNote };
 
 // ---------- the server ----------
 export async function loadConversations() { const r = await mpCall('GET', '/chat'); S.chats = r.conversations; S.reactions = r.reactions; return r; }

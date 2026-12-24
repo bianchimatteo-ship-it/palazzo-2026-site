@@ -14,8 +14,9 @@ import { assertReaction, evidenceStatement, reactionsOf, purgeChat, sweepChat, U
 import { prizeStatements, SEASON_PRIZES } from './worker-mp-season.js';
 import { ARCHIVE_SCHEMA, archiveSeasons, forgetInArchive, isArchived, seasonHistory, seasonList, winnersOf } from './worker-mp-archive.js';
 import { LOGO_SCHEMA, sweepLogos } from './worker-mp-logos.js';
-import { phaseOf, SEASON_ONE, seasonNumberAt, seasonWindow } from './src/data/season-clock.js';
-import { REACTIONS } from './src/data/reactions.js';
+import { phaseOf, SEASON_HOUR, SEASON_ONE, seasonNumberAt, seasonWindow } from './src/data/season-clock.js';
+import { qaUsers } from './worker-qa-mark.js';
+import { QUICK_MESSAGES, REACTIONS } from './src/data/reactions.js';
 import { nameOf, namesOfMany, userByName, withPublicNames } from './worker-profile.js';   // every name is the PUBLIC one: the login never leaves the account
 export { namesOfMany };
 
@@ -52,10 +53,7 @@ export const SOCIAL = Object.freeze({
   season: { days: SEASON_ONE.days, epoch: SEASON_ONE.startsAt, awards: 10 },
   tournament: { sizes: [4, 8, 16], startByHours: 48, maxActive: 3, inviteDays: 7 }
 });
-export const QUICK_MESSAGES = Object.freeze({
-  'buona-partita': 'Buona partita!', 'ben-giocata': 'Ben giocata.', 'serve-tempo': 'Mi serve ancora un po’ di tempo.', 'proposta-in-arrivo': 'Sto preparando una proposta.',
-  'disposto-a-trattare': 'Sono disposto a trattare.', 'rivincita': 'Giochiamo la rivincita?', 'grazie': 'Grazie, partita corretta.'
-});
+export { QUICK_MESSAGES };
 export const QUICK_REACTIONS = Object.freeze(Object.fromEntries(REACTIONS.map(item => [item.id, item.name])));
 export const REPORT_REASONS = Object.freeze({ offensivo: 'Linguaggio o nomi offensivi', minacce: 'Minacce o molestie', abuso: 'Comportamento scorretto in partita', imbroglio: 'Partita truccata o concordata', spam: 'Messaggi ripetuti o pubblicità', altro: 'Altro' });
 
@@ -266,20 +264,21 @@ export const scoreOf = row => {
   const rating = Number(row?.rating ?? SOCIAL.rating.start);
   return { rating, activity, adjustment, score: rating + activity + adjustment };
 };
-const RANKING_TEXT = 'Il punteggio nasce dal risultato delle partite competitive contro un altro giocatore e dalla forza degli avversari battuti (rating), più un piccolo bonus di attività effettiva (con un tetto) e una correzione per l’affidabilità. Non conta quante partite inizi né quanto spendi: le coppie che giocano troppe volte tra loro, le partite troppo brevi e quelle abbandonate subito non fanno punti. La classifica di stagione dura 60 giorni, dalle 12:59 del primo alle 12:59 dell’ultimo, ora italiana; quella mondiale non si azzera.';
+const RANKING_TEXT = `Il punteggio nasce dal risultato delle partite competitive contro un altro giocatore e dalla forza degli avversari battuti (rating), più un piccolo bonus di attività effettiva (con un tetto) e una correzione per l’affidabilità. Non conta quante partite inizi né quanto spendi: le coppie che giocano troppe volte tra loro, le partite troppo brevi e quelle abbandonate subito non fanno punti. La classifica di stagione dura ${SEASON_ONE.days} giorni e si chiude alle ${SEASON_HOUR.hour}:${SEASON_HOUR.minute}, ora italiana; quella mondiale non si azzera.`;
 async function boardRows(db, season) {
   const rows = (await db.prepare('SELECT r.user_id, r.rating, r.played, r.won, r.lost, r.completed, r.abandoned, r.ranked FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ? AND r.ranked >= ? AND COALESCE(s.ranking, 1) = 1 ORDER BY r.rating DESC, r.won DESC, r.user_id LIMIT 500').bind(season, SOCIAL.rating.rankedMinGames).all()).results ?? [];
-  return rows.filter(row => { const rel = reliabilityOf(row); return rel === null || rel >= SOCIAL.rating.minReliability || row.played < 5; })
+  const tests = await qaUsers(db);
+  return rows.filter(row => { if (tests.has(row.user_id)) return false; const rel = reliabilityOf(row); return rel === null || rel >= SOCIAL.rating.minReliability || row.played < 5; })
     .map(row => ({ row, ...scoreOf(row) })).sort((x, y) => y.score - x.score || y.row.won - x.row.won || (x.row.user_id < y.row.user_id ? -1 : 1));
 }
 // The final order of a season for its archive: first who is in the ranking, in the order of the board and of the prizes; then who played valid competitive matches without the numbers to enter it, with the reason. Without a limit.
 // Who chose not to appear in the rankings is not written: only how many they are.
 export async function finalStandings(db, season) {
-  const all = (await db.prepare('SELECT r.*, COALESCE(s.ranking, 1) AS shown FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ? AND r.ranked >= 1').bind(season).all()).results ?? [];
-  const list = all.filter(row => Number(row.shown) === 1).map(row => { const reliability = reliabilityOf(row), outside = row.ranked < SOCIAL.rating.rankedMinGames ? 'poche-partite' : reliability !== null && reliability < SOCIAL.rating.minReliability && row.played >= 5 ? 'affidabilita' : null;
+  const all = (await db.prepare('SELECT r.*, COALESCE(s.ranking, 1) AS shown FROM mp_ratings r JOIN users u ON u.id = r.user_id LEFT JOIN mp_settings s ON s.user_id = r.user_id WHERE r.season = ? AND r.ranked >= 1').bind(season).all()).results ?? [], tests = await qaUsers(db);
+  const list = all.filter(row => Number(row.shown) === 1 && !tests.has(row.user_id)).map(row => { const reliability = reliabilityOf(row), outside = row.ranked < SOCIAL.rating.rankedMinGames ? 'poche-partite' : reliability !== null && reliability < SOCIAL.rating.minReliability && row.played >= 5 ? 'affidabilita' : null;
     return { userId: row.user_id, ...scoreOf(row), played: row.played, won: row.won, lost: row.lost, matches: row.ranked, reliability, outside }; });
   list.sort((x, y) => Number(Boolean(x.outside)) - Number(Boolean(y.outside)) || y.score - x.score || y.won - x.won || (x.userId < y.userId ? -1 : 1));
-  return { list, hidden: all.length - list.length };
+  return { list, hidden: all.filter(row => Number(row.shown) !== 1 && !tests.has(row.user_id)).length };
 }
 export async function rankingBoard(db, userId, season, at) {
   const sorted = await boardRows(db, season);
@@ -529,7 +528,7 @@ export async function socialRoutes(ctx) {
     const rival = players.find(item => item.seat !== seat);
     if (rival?.user_id && await isBlocked(db, account.id, rival.user_id)) fail(403, BLOCKED_TEXT, { code: 'blocked' });
     const code = String(body.code ?? '');
-    if (!QUICK_MESSAGES[code] && !QUICK_REACTIONS[code]) fail(422, 'Messaggio non previsto.', { code: 'bad-code' });
+    if (!Object.hasOwn(QUICK_MESSAGES, code) && !Object.hasOwn(QUICK_REACTIONS, code)) fail(422, 'Messaggio non previsto.', { code: 'bad-code' });
     if (QUICK_REACTIONS[code]) await assertReaction(db, account.id, code);   // four are for everybody, the others are objects of the account
     await limit(db, account.id, `say:${say[1]}`, 8, 600, clock);
     let eventId = null;

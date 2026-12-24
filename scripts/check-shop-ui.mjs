@@ -21,7 +21,7 @@ await withBrowser(async ({ evaluate, viewport, goto, screenshot, errors }) => {
     window.T = { calls: [], subs: [], state: null, products };
     const service = {
       snapshot: () => T.state, subscribe: fn => T.subs.push(fn), refresh: async () => {}, start: async () => {},
-      reason: id => { const s = T.state, p = catalog.getProduct(id), keys = catalog.entitlementsOfProduct(p); if (p.kind === 'permanent' && keys.length && keys.every(k => s.entitlements[k]?.active)) return 'owned'; if (!s.native) return 'web'; if (!s.loggedIn) return 'login'; if (!s.purchasesEnabled) return 'closed'; return s.products[id] ? 'available' : 'soon'; },
+      reason: id => { const s = T.state, p = catalog.getProduct(id), keys = catalog.entitlementsOfProduct(p); if (p.kind === 'permanent' && keys.length && keys.every(k => s.entitlements[k]?.active)) return 'owned'; if (p.kind === 'permanent' && catalog.missingInstead(p, k => Boolean(s.entitlements[k]?.active))) return 'partial'; if (!s.native) return 'web'; if (!s.loggedIn) return 'login'; if (!s.purchasesEnabled) return 'closed'; return s.products[id] ? 'available' : 'soon'; },
       buy: (...a) => T.calls.push(['buy', ...a]), deliver: id => T.calls.push(['deliver', id]), restore: async () => { T.calls.push(['restore']); T.set({ message: { kind: 'ok', text: 'Acquisti ripristinati.' } }); }, manageSubscription: () => T.calls.push(['manage'])
     };
     T.set = patch => { T.state = { ...T.state, ...patch }; T.subs.forEach(fn => fn()); };

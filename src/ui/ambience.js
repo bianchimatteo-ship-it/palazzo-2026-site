@@ -22,7 +22,9 @@ const layer = (host, kind, date, where) => {
   if (!seats) import('./seat-art.js?v=20261224-13').then(module => { seats = module; put(); }).catch(() => {}); else put();
 };
 // `seat`: the institution open in «Le mie amministrazioni»; `chamber`: the one of the player
-export { cheer, cheerOffices } from './confetti.js?v=20261224-13';
+// the confetti come in with the first page of the game, not with the opening Home
+let rain = null; const falls = name => (...args) => { (rain ??= import('./confetti.js?v=20261224-13')).then(module => module[name](...args)).catch(() => { rain = null; }); };
+export const cheer = falls('cheer'), cheerOffices = falls('cheerOffices');
 export function paintAmbience(root, { page = '', seat = null, date = null, chamber = null } = {}) {
   watchStrips(); document.documentElement.dataset.place = root.querySelector(':scope > .menu-shell') ? 'menu' : page;
   const kind = page === 'territori' ? seat : ['parlamento', 'leggi'].includes(page) && chamber ? chamber : PLACE[page]; if (!kind) return;

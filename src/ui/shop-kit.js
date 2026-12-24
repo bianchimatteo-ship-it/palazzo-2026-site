@@ -1,5 +1,5 @@
 // What the pages of the shop share: the state of a product and its one action, the price returned by the store, the character on its stage, the two packs of the avatar.
-import { AD_FREE } from '../data/billing-catalog.js?v=20261224-13';
+import { AD_FREE, getProduct, missingInstead } from '../data/billing-catalog.js?v=20261224-13';
 import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACKS, paidItems } from '../core/avatar.js?v=20261224-13';
 import { avatarFullSvg } from './stage-art.js?v=20261224-13';
 import { niche } from './profile-art.js?v=20261224-13';
@@ -14,13 +14,14 @@ export const SAMPLE = { ...DEFAULT_AVATAR, face: 'maschile', skin: 'chiara', hai
 export const TYPE = Object.freeze({ once: ['Una tantum', 'shop-type is-once'], sub: ['Abbonamento', 'shop-type is-sub'], funds: ['Fondi personali', 'shop-type is-funds'], free: ['Gratis', 'shop-type is-free'], mode: ['Modalità', 'shop-type is-mode'], season: ['Stagione', 'shop-type is-season'] });
 export const type = key => `<span class="${TYPE[key][1]}">${TYPE[key][0]}</span>`;
 // the line under a button that cannot be pressed: why, and what to expect (the price above stays visible: it is the store's)
-export const WHY_TEXT = Object.freeze({ closed: 'Acquisti non ancora attivi. Il prezzo è quello dello store.', soon: 'Questo prodotto non è ancora disponibile sullo store.', web: 'Si acquista dall’app per Android e iPhone.', partial: 'Possiedi già uno dei due pacchetti: ti basta l’altro.' });
+export const WHY_TEXT = Object.freeze({ closed: 'Acquisti non ancora attivi. Il prezzo è quello dello store.', soon: 'Questo prodotto non è ancora disponibile sullo store.', web: 'Si acquista dall’app per Android e iPhone.', partial: 'Ne possiedi già una parte: ti basta quello che manca.' });
 // the word on a button that cannot be pressed: what is missing, when it is known
 const NOT_NOW = Object.freeze({ web: 'Nell’app', closed: 'Non ancora attivo' });
 export const whyLine = why => (WHY_TEXT[why] ? `<p class="shop-why">${esc(WHY_TEXT[why])}</p>` : '');
 export const owned = id => `<span class="shop-owned" data-shop-product="${esc(id)}">${glyph('shield', 16)}<span>Posseduto</span></span>`;
 // the button follows WHY the product can or cannot be bought (service.reason): never a buy button for a product the service does not offer
 export const buyButton = (id, why, { offer = null, label = 'Acquista' } = {}) => why === 'owned' ? owned(id)
+  : why === 'partial' ? partialButton(id)
   : why === 'login' ? `<button type="button" class="shop-buy" data-shop-login data-shop-product="${esc(id)}">Accedi per acquistare</button>`
   : why === 'available' ? `<button type="button" class="shop-buy" data-shop-buy="${esc(id)}" data-shop-product="${esc(id)}"${offer ? ` data-shop-offer="${esc(offer)}"` : ''}>${esc(label)}</button>`
   : `<button type="button" class="shop-buy" disabled aria-disabled="true" data-shop-product="${esc(id)}">${NOT_NOW[why] ?? 'Non disponibile'}</button>`;
@@ -44,9 +45,14 @@ export const PACK = Object.freeze({
 export const countOf = pack => PREMIUM_PACKS[pack].reduce((sum, field) => sum + paidItems(field).length, 0);
 export const FITS = ['Volti maschili e femminili, tutte le carriere, il profilo e il Multiplayer', 'Serve un account Politicando: l’acquisto resta legato a quello'];
 export const PERMANENT = ['Acquisto permanente: resta tuo', 'Lo ritrovi con «Ripristina acquisti»'];
-export const BUNDLE = 'politicando_presidential_bundle';
+export const BUNDLE = 'politicando_presidential_bundle', COMPLETE = 'politicando_complete_bundle', REACTIONS_PACK = 'politicando_reactions_pack';
+// who already owns a part of a bundle is led to the product that holds what is missing (data/billing-catalog.js missingInstead), with its own page and its own price from the store
+const PAGE_OF = Object.freeze({ politicando_wardrobe_presidential: ['data-shop-detail="wardrobe_presidential"', 'Vedi il Guardaroba'], politicando_accessories: ['data-shop-detail="accessories"', 'Vedi gli Accessori'], politicando_presidential_bundle: ['data-shop-detail="bundle"', 'Vedi il Pacchetto Avatar'], politicando_archive_plus: ['data-shop-tab="archivio"', 'Vedi Archivio Plus'] });
+let rightsNow = () => false;
+const partialButton = id => { const next = missingInstead(getProduct(id), rightsNow) ?? []; return next.map(item => `<button type="button" class="shop-buy" ${PAGE_OF[item][0]} data-shop-missing="${item}">${PAGE_OF[item][1]}</button>`).join(''); };
+export const setShopRights = snap => { rightsNow = key => Boolean(snap.entitlements?.[key]?.active); };
 export const priceOf = (snap, id) => snap.products[id]?.formattedPrice ?? null;
 export const packOwned = (snap, pack) => Boolean(snap.entitlements?.[PREMIUM_ENTITLEMENT[PREMIUM_PACKS[pack][0]]]?.active);
-// The bundle is not sold to who already owns one of its two packs: they would pay again for what they have. The other pack alone stays on sale.
-export const bundleWhy = (snap, service) => { const have = Object.keys(PACK).filter(pack => packOwned(snap, pack)).length, why = service.reason(BUNDLE); return why === 'available' && have === 1 ? 'partial' : why; };
+// A bundle is not sold to who already owns a part of it: they would pay again for what they have (service.reason says «partial»).
+export const bundleWhy = (snap, service, id = BUNDLE) => (missingInstead(getProduct(id), key => Boolean(snap.entitlements?.[key]?.active)) ? 'partial' : service.reason(id));
 export const planOffers = snap => AD_FREE.basePlans.map(plan => ({ plan, offer: (snap.products[AD_FREE.id]?.offers ?? []).find(item => item.basePlanId === plan.id) ?? null }));

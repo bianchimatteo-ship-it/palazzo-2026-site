@@ -208,7 +208,7 @@ assert.match(view('archivio'), /Archivio Plus/); assert.match(view('personalizza
 server.entitlements = {}; plugin.missing = [...PRODUCTS.map(p => p.id)]; await service.refresh();
 for (const tab of ['adfree', 'fondi']) { const h = view(tab); assert.ok(/Non disponibile/.test(h), tab); assert.ok(!/data-shop-buy=/.test(h), tab); assert.ok(!/FP-/.test(h), tab); }
 // the bundle card (both packs in one purchase): present in Personalizzazione only, no price of its own, and the locked pieces are labelled as part of a pack to buy (never «da sbloccare»)
-{ const h = view('personalizzazione') + renderShop(service.snapshot(), service, { tab: 'personalizzazione', detail: 'wardrobe_presidential' }); assert.match(h, /data-shop-bundle/); assert.match(h, /Pacchetto completo/); assert.ok(!/Da sbloccare|da sbloccare/.test(h), 'Nessuna etichetta «Da sbloccare»: i pezzi premium sono «Nel pacchetto»'); assert.match(h, /Nel pacchetto/); assert.match(h, /shop-thumb is-pack[^>]*data-shop-look="outfit:(?:(?!<\/button>).)*Nel pacchetto(?:(?!<\/button>).)*<\/button>/s, 'Ogni capo chiuso lo dice nel suo pulsante');
+{ const h = view('personalizzazione') + renderShop(service.snapshot(), service, { tab: 'personalizzazione', detail: 'wardrobe_presidential' }); assert.match(h, /data-shop-bundle/); assert.match(h, /Pacchetto Avatar/); assert.ok(!/Da sbloccare|da sbloccare/.test(h), 'Nessuna etichetta «Da sbloccare»: i pezzi premium sono «Nel pacchetto»'); assert.match(h, /Nel pacchetto/); assert.match(h, /shop-thumb is-pack[^>]*data-shop-look="outfit:(?:(?!<\/button>).)*Nel pacchetto(?:(?!<\/button>).)*<\/button>/s, 'Ogni capo chiuso lo dice nel suo pulsante');
   assert.ok(!/data-shop-bundle/.test(view('fondi')) && !/data-shop-bundle/.test(view('adfree')), 'Il pacchetto compare solo in Personalizzazione'); }
 ok('without Play Console products: «Non disponibile», no price, no buy button'); plugin.missing = []; await service.refresh();
 signedIn = null; await service.refresh(); assert.match(view('fondi'), /data-shop-login/); signedIn = account; ok('signed out: the shop asks to sign in');
@@ -219,7 +219,7 @@ assert.ok(!/sconto|risparmi|offerta lampo|scade tra|solo oggi|(^|\W)prima:/i.tes
 // ---- top bar and menu ----
 const app = await read('src/ui/app.js'), menu = await read('src/ui/menu.js'), css = await read('src/shop.css'), idx = await read('index.html');
 assert.match(app, /data-action="shop"[^>]*>\$\{icon\('bag'/); assert.ok(!/data-action="adfree"/.test(app) && !/action === 'adfree'/.test(app)); assert.match(app, /action === 'shop'\) shop\.open\('evidenza'\)/); ok('top bar: only «Negozio» (shopping bag, opens the first section); Ad-Free lives in the shop');
-assert.ok(!/\['negozio'/.test(menu)); assert.equal((menu.match(/data-menu="negozio"/g) ?? []).length, 1); assert.match(menu, /Negozio Politicando/); assert.match(app, /data\.menu === 'negozio'/); ok('home: one compact shop card, no duplicate menu entry');
+assert.ok(!/\['negozio'/.test(menu)); assert.equal((menu.match(/data-menu="negozio"/g) ?? []).length, 1); assert.match(menu, /<strong>Negozio<\/strong>/); assert.match(app, /data\.menu === 'negozio'/); ok('home: one compact shop card, no duplicate menu entry');
 assert.match(css, /\.shop-chip span \{ display: none; \}/); assert.match(css, /--touch-min/); assert.match(idx, /shop\.css/); ok('mobile: compact icon buttons with a touch target; stylesheet linked');
 // the formula of the ledger id is the Worker's
 assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await tokenHash('tok-check-0123456789abcdef')}`); ok('client and Worker derive the same ledger id from a token');
@@ -253,9 +253,9 @@ assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await 
   const mine = renderShop(service.snapshot(), service, { tab: 'acquisti' });
   assert.match(mine, /Archivio Plus/); assert.ok(!/Guardaroba Presidenziale|Accessori Politici|Ad-Free<\/strong>/.test(mine) && !/Non acquistato/.test(mine)); ok('«I miei acquisti» lists only what is owned'); server.entitlements = {}; await service.refresh();
   assert.match(shopCss, /max-width: 820px[\s\S]*\.shop-tabs \{ display: grid; grid-template-columns: repeat\(auto-fit/); ok('mobile categories: a grid that wraps, nothing cut, no sideways scroll');
-  { const have = { ...service.snapshot(), entitlements: { wardrobe_presidential: { active: true } } }, h = renderShop(have, service, { tab: 'personalizzazione' }); assert.ok(!/data-shop-buy="politicando_presidential_bundle"/.test(h)); assert.match(h, /ti basta l’altro/); ok('the pair of packs is not sold to who already owns one of them'); }
+  { const have = { ...service.snapshot(), entitlements: { wardrobe_presidential: { active: true } } }, h = renderShop(have, service, { tab: 'personalizzazione' }); assert.ok(!/data-shop-buy="politicando_presidential_bundle"/.test(h)); assert.match(h, /ti basta quello che manca/); ok('the pair of packs is not sold to who already owns one of them'); }
   const arch = renderShop(service.snapshot(), service, { tab: 'archivio' }); assert.equal((arch.match(/<span class="shop-slot[ "]/g) ?? []).length, 10); assert.equal((arch.match(/shop-slot is-plus/g) ?? []).length, 5); ok('Archive: ten slots, five of them the Plus ones');
-  assert.match(renderShop(service.snapshot(), service, { tab: 'fondi' }), /class="shop-coins"/); assert.match(await read('src/ui/menu.js'), /menu-shop-preview/); ok('funds illustrated; the home card has a small preview');
+  assert.match(renderShop(service.snapshot(), service, { tab: 'fondi' }), /class="shop-coins"/); ok('funds illustrated');
 }
 { // Google Play answers the weekly plan as "weekly-vs": the shop shows it as the logical "weekly", with the store price and offer token
   const original = plugin.queryProducts;

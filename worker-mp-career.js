@@ -4,10 +4,11 @@
 //   · a seat is written only on the revision it was read at: two devices, or a request sent twice, can never both count;
 //   · what one player does to another waits in mp_room_effects and enters his career when his week closes, so nobody's plan is ever interrupted;
 //   · the other players read the PUBLIC card (match-metrics.js) and the public events, never a state.
-import { fail, isBlocked, seasonOf } from './worker-mp-social.js';
+import { fail, isBlocked, QUICK_MESSAGES, seasonOf } from './worker-mp-social.js';
 import { entitlementLive } from './worker-billing.js';
 import { MODE_PRODUCTS, modeOfScenario } from './src/data/mode-access.js';
-import { messageProblem } from './worker-mp-chat.js';
+import { assertReaction, messageProblem, reactionsOf } from './worker-mp-chat.js';
+import { qaUsers } from './worker-qa-mark.js';
 import { namesOfMany, userByName } from './worker-profile.js';
 import { configKey, DEBATE, ELO, eloDelta, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, ladderLabel, ladderOf, LENGTHS, LIMITS, matchConfig, PACTS, PACT_LIMITS, pactTerms, PAUSE, ROLES, roleOfSeat, SCENARIOS, scoreOf, SEATS, STARTS, TEAM_SIZES, teamOf } from './src/data/match-rules.js';
 
@@ -93,12 +94,14 @@ const pactOver = (row, week) => row.status === 'attivo' && week - row.week > ter
 const termsText = (terms, seats) => `${terms.weeks} settimane${terms.capital ? `, ${seats.find(item => item.seat === terms.pays)?.name ?? ''} dà ${terms.capital} di capitale politico` : ''}${terms.guarantee ? ', con garanzia' : ''}`;
 async function view(db, { room, config, seats, mine }, at, { watcher = false } = {}) {
   const team = mine ? `team:${mine.team}` : '-', own = mine ? `seat:${mine.seat}` : '-';
-  const events = ((await db.prepare('SELECT id, seat, audience, kind, text, payload, at FROM mp_room_events WHERE room_id = ? AND audience IN (\'tutti\', ?, ?) ORDER BY id DESC LIMIT 80').bind(room.id, team, own).all()).results ?? []).map(row => ({ ...row, payload: parse(row.payload) }));
+  const events = ((await db.prepare('SELECT id, seat, audience, kind, text, payload, at FROM mp_room_events WHERE room_id = ? AND audience IN (\'tutti\', ?, ?) AND kind <> \'saluto\' ORDER BY id DESC LIMIT 80').bind(room.id, team, own).all()).results ?? []).map(row => ({ ...row, payload: parse(row.payload) }));
+  // the reactions and the ready-made sentences have a list of their own: they never push the facts of the match out of the chronicle
+  const talk = watcher ? [] : ((await db.prepare("SELECT id, seat, text AS code, at FROM mp_room_events WHERE room_id = ? AND kind = 'saluto' ORDER BY id DESC LIMIT 12").bind(room.id).all()).results ?? []).reverse();
   const deals = watcher ? [] : ((await db.prepare('SELECT * FROM mp_room_deals WHERE room_id = ? ORDER BY created_at DESC LIMIT 20').bind(room.id).all()).results ?? []).filter(row => row.status === 'attivo' || row.from_seat === mine?.seat || row.to_seat === mine?.seat).map(row => ({ id: row.id, kind: row.kind, from: row.from_seat, to: row.to_seat, status: pactOver(row, mine?.week ?? row.week) ? 'concluso' : row.status, week: row.week, at: row.created_at, ...([row.from_seat, row.to_seat].includes(mine?.seat) ? { terms: publicTerms(row) } : {}) }));
   const debates = ((await db.prepare('SELECT * FROM mp_room_debates WHERE room_id = ? ORDER BY created_at DESC LIMIT 6').bind(room.id).all()).results ?? []).map(row => publicDebate(row, mine?.seat ?? null));
   const watchers = Number((await db.prepare('SELECT COUNT(*) AS n FROM mp_room_watchers WHERE room_id = ? AND seen_at > ?').bind(room.id, plusMs(at, -90000)).first())?.n ?? 0);
   const totals = totalsOf(seats, config);
-  return { ...summary(room, seats, mine?.user_id ?? null), seats: seats.map(row => within(publicSeat(row), mine)), mine: mine ? { seat: mine.seat, team: mine.team, role: mine.role, step: mine.step, week: mine.week, status: mine.status, auto: Boolean(mine.auto) } : null, score: seats.filter(row => row.card).map(row => ({ seat: row.seat, ...scoreOf(parse(row.card), config, config.teamSize > 1 ? row.role : null) })), totals, events, deals, debates, watchers, watcher, code: mine && room.status === 'lobby' ? room.code : null, owner: Boolean(mine) && room.owner_id === mine.user_id, now: at };
+  return { ...summary(room, seats, mine?.user_id ?? null), seats: seats.map(row => within(publicSeat(row), mine)), mine: mine ? { seat: mine.seat, team: mine.team, role: mine.role, step: mine.step, week: mine.week, status: mine.status, auto: Boolean(mine.auto) } : null, score: seats.filter(row => row.card).map(row => ({ seat: row.seat, ...scoreOf(parse(row.card), config, config.teamSize > 1 ? row.role : null) })), totals, events, talk, deals, debates, watchers, watcher, code: mine && room.status === 'lobby' ? room.code : null, owner: Boolean(mine) && room.owner_id === mine.user_id, now: at };
 }
 
 // ---------- the beginning ----------
@@ -252,7 +255,7 @@ async function rate(db, { room, config, seats }, result, at) {
   await db.batch(writes);
 }
 async function ladder(db, ladderId, userId, at) {
-  const season = seasonOf(at), rows = (await db.prepare("SELECT holder, rating, played, won, lost, best FROM mp_room_ratings WHERE season = ? AND ladder = ? AND holder LIKE 'u:%' ORDER BY rating DESC, won DESC, played DESC, holder LIMIT 100").bind(season, ladderId).all()).results ?? [];
+  const season = seasonOf(at), tests = await qaUsers(db), rows = ((await db.prepare("SELECT holder, rating, played, won, lost, best FROM mp_room_ratings WHERE season = ? AND ladder = ? AND holder LIKE 'u:%' ORDER BY rating DESC, won DESC, played DESC, holder LIMIT 100").bind(season, ladderId).all()).results ?? []).filter(row => !tests.has(row.holder.slice(2)));
   const names = await namesOfMany(db, rows.map(row => row.holder.slice(2))), nameOf = id => (names.get?.(id) ?? names[id]) || 'Giocatore';
   const hidden = new Set(((await db.prepare(`SELECT user_id FROM mp_settings WHERE ranking = 0`).all()).results ?? []).map(row => row.user_id));
   const list = rows.map((row, i) => { const id = row.holder.slice(2), me = id === userId; return { position: i + 1, name: hidden.has(id) && !me ? 'Giocatore riservato' : nameOf(id), me, rating: row.rating, played: row.played, won: row.won, lost: row.lost, best: row.best }; });
@@ -295,6 +298,7 @@ export async function sweepCareers(env, db, at, max = 12) {
 }
 // An account that is closed: its seats lose name, person and career; the matches of the others end by the rules of who leaves.
 export async function purgeCareers(db, userId, at) {
+  if (!(await db.prepare("SELECT 1 AS yes FROM sqlite_master WHERE type = 'table' AND name = 'mp_rooms'").first())) return;   // the Worker may be published before its migration: an account can always be deleted
   await db.batch([
     db.prepare("UPDATE mp_rooms SET status = 'cancelled', updated_at = ?, code = NULL WHERE owner_id = ? AND status = 'lobby'").bind(at, userId),
     db.prepare("UPDATE mp_room_events SET text = 'Messaggio rimosso' WHERE kind = 'messaggio' AND EXISTS (SELECT 1 FROM mp_room_seats s WHERE s.room_id = mp_room_events.room_id AND s.seat = mp_room_events.seat AND s.user_id = ?)").bind(userId),
@@ -434,6 +438,15 @@ export async function careerRoutes(ctx) {
     }
     return ok({ left: true });
   }
+  // a reaction or a ready-made sentence, to everybody in the match: the right to the reaction is asked to the server every time; it changes nothing in the match
+  if (act === 'react') {
+    if (!['running', 'finished'].includes(room.status)) fail(409, 'Le reazioni si mandano a partita cominciata.');
+    const code = String(body.code ?? ''); if (!Object.hasOwn(QUICK_MESSAGES, code)) await assertReaction(db, me, code);
+    for (const rival of rivals) if (rival.user_id && await isBlocked(db, me, rival.user_id)) fail(403, 'Non puoi interagire con questo giocatore.', { code: 'blocked' });
+    await limit(`career-react:${id}`, 10, 300);
+    await event(db, id, mine.seat, 'tutti', 'saluto', code, at).run(); return done();
+  }
+  if (act === 'reactions') return ok({ reactions: await reactionsOf(db, me) });
   if (act === 'say') {
     if (config.teamSize < 2) fail(409, 'La chat di squadra esiste solo nelle partite a squadre.');
     const text = String(body.text ?? '').trim(), wrong = messageProblem(text); if (wrong) fail(422, wrong); await limit('career-say', 12, 60);

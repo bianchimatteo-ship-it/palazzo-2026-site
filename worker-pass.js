@@ -11,6 +11,7 @@
 // up to where that life was already counted; the row «_rev» of the missions changes at every step, and a request that read an older one starts again from what is there now. The same revision twice, a retry after a lost answer, an old copy
 // after a new one, two devices together: nothing is added. A save whose step was lost on the way is caught up by the next one, which counts from the last line written.
 // RESIDUAL RISK: careers are played on the device; the Worker reads the copy it holds. The caps (a day, a season, a kind) bound what an edited save could gain, and nothing here touches ratings, matchmaking or the Multiplayer.
+import { SEASON_ONE } from './src/data/season-clock.js';
 import { configOf, conditionFor, dailyMissions, bonusOf, LEVELS, levelOf, PREMIUM, FREE, rewardAt, roleFamily, SEASON, seasonGoals, seasonNow, weeklyMissions } from './src/data/pass-season.js';
 import { METRICS } from './src/data/achievements.js';
 import { grantStatement, issueStatements, romeDayOf } from './worker-rewards.js';
@@ -170,7 +171,7 @@ export async function grantPass(env, db, userId, { kind, ref, endsAt = null, sou
   if (!['stagione', 'abbonamento', 'bundle'].includes(kind) || !/^[\w:.-]{4,100}$/.test(String(ref ?? ''))) return { ok: false, code: 'invalid' };
   if (season.state !== 'in-corso') return { ok: false, code: season.state === 'futura' ? 'season-soon' : 'season' };   // nothing of a season is sold before it opens or after it closed
   if (await db.prepare('SELECT 1 AS yes FROM pass_rights WHERE id = ?').bind(id).first()) return { ok: true, repeated: true };
-  if (kind === 'abbonamento') { await db.prepare("INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) VALUES (?, ?, 'abbonamento', NULL, ?, 'attivo', ?, ?, NULL, ?, ?)").bind(id, userId, source, now, endsAt ?? now + 61 * DAY, at, at).run(); return { ok: true }; }
+  if (kind === 'abbonamento') { await db.prepare("INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) VALUES (?, ?, 'abbonamento', NULL, ?, 'attivo', ?, ?, NULL, ?, ?)").bind(id, userId, source, now, endsAt ?? now + SEASON_ONE.days * DAY, at, at).run(); return { ok: true }; }
   if ((await rightsOf(db, userId, season, cfg, now)).active) return { ok: false, code: 'owned' };   // never paid twice
   const made = "NOT EXISTS (SELECT 1 FROM pass_rights WHERE user_id = ? AND season_id = ? AND state = 'attivo' AND kind <> 'abbonamento')";
   const statements = [db.prepare(`INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) SELECT ?, ?, ?, ?, ?, 'attivo', ?, NULL, NULL, ?, ? WHERE ${made}`).bind(id, userId, kind, season.id, source, now, at, at, userId, season.id)];
