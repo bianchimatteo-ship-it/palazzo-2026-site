@@ -1476,4 +1476,10 @@ export const PHRASES = [
   ['{} è al Governo e ne risponde.', '{} is in government and answers for it.'],
   ['Disservizio denunciato in {}: cresce la notorietà.', 'Failure exposed in {}: your profile grows.'],
   ['Disservizio denunciato in {}: cresce la notorietà, e chi governa ne risponde.', 'Failure exposed in {}: your profile grows, and those in government answer for it.'],
+  ['Il tuo avatar con: {}', 'Your avatar with: {}'],
+  ['Livello #, Premium: {}, # premi, da raggiungere', 'Level #, Premium: {}, # prizes, to reach'],
+  ['Livello #, Premium: {}, # premi, da riscattare', 'Level #, Premium: {}, # prizes, to redeem'],
+  ['Livello #, Premium: {}, # premi, riscattato', 'Level #, Premium: {}, # prizes, redeemed'],
+  ['Livello #, Premium: {}, # premi, incluso con Premium', 'Level #, Premium: {}, # prizes, included with Premium'],
+  ['Accessori', 'Accessories'],
 ];

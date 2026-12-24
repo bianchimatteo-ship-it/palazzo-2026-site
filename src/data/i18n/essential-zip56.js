@@ -1145,4 +1145,10 @@ export const ZIP56 = [
   ['{} è al Governo e ne risponde.', '{} est au Gouvernement et en répond.', '{} está en el Gobierno y responde por ello.', '{} в правительстве и несёт за это ответственность.'],
   ['Disservizio denunciato in {}: cresce la notorietà.', 'Défaillance dénoncée en {} : la notoriété grandit.', 'Fallo denunciado en {}: crece la notoriedad.', 'О сбое заявлено, {}: известность растёт.'],
   ['Disservizio denunciato in {}: cresce la notorietà, e chi governa ne risponde.', 'Défaillance dénoncée en {} : la notoriété grandit, et ceux qui gouvernent en répondent.', 'Fallo denunciado en {}: crece la notoriedad, y quien gobierna responde.', 'О сбое заявлено, {}: известность растёт, а отвечает правящая партия.'],
+  ['Il tuo avatar con: {}', 'Votre avatar avec : {}', 'Tu avatar con: {}', 'Ваш аватар: {}'],
+  ['Livello #, Premium: {}, # premi, da raggiungere', 'Niveau #, Premium : {}, # récompenses, à atteindre', 'Nivel #, Premium: {}, # premios, por alcanzar', 'Уровень #, Premium: {}, наград: #, впереди'],
+  ['Livello #, Premium: {}, # premi, da riscattare', 'Niveau #, Premium : {}, # récompenses, à récupérer', 'Nivel #, Premium: {}, # premios, por canjear', 'Уровень #, Premium: {}, наград: #, можно получить'],
+  ['Livello #, Premium: {}, # premi, riscattato', 'Niveau #, Premium : {}, # récompenses, récupérées', 'Nivel #, Premium: {}, # premios, canjeado', 'Уровень #, Premium: {}, наград: #, получено'],
+  ['Livello #, Premium: {}, # premi, incluso con Premium', 'Niveau #, Premium : {}, # récompenses, incluses avec Premium', 'Nivel #, Premium: {}, # premios, incluido con Premium', 'Уровень #, Premium: {}, наград: #, входит в Premium'],
+  ['Accessori', 'Accessoires', 'Accesorios', 'Аксессуары'],
 ];

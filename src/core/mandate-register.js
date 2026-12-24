@@ -3,10 +3,10 @@
 // reads the state of the engines that exist (local-engine, parliament, ministry, party, regime) at every step of the career and at every save (store.js recordTimeline), and keeps what they forget when the office changes hands.
 // WHO ANSWERS FOR WHAT (ATTRIBUTION): the measures of a mandate depend on the office. Only who leads an executive has the state of the whole territory; a delegate has the own sectors; a councillor and a member of Parliament have acts and
 // votes, never the merit of the services; a minister has the own department; a party leader has the party; the roles of a regime have the measures of the regime, never those of a democracy.
-import { institutionOffice, officeLabel, playerPortfolio } from './office-engine.js?v=20261224-4';
-import { territoryOf } from './local-engine.js?v=20261224-4';
-import { areasOfPortfolio } from '../data/simulation/policy-rules.js?v=20261224-4';
-import { areaIndicator } from './program-engine.js?v=20261224-4';
+import { institutionOffice, officeLabel, playerPortfolio } from './office-engine.js?v=20261224-5';
+import { territoryOf } from './local-engine.js?v=20261224-5';
+import { areasOfPortfolio } from '../data/simulation/policy-rules.js?v=20261224-5';
+import { areaIndicator } from './program-engine.js?v=20261224-5';
 
 export const MANDATES_LIMIT = 60;   // mandates kept with their measures; the older ones keep office, institution, dates and outcome
 const VOTES_SEEN = 80;
