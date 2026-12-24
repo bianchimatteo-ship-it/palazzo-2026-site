@@ -1,15 +1,15 @@
 // The shop («Negozio»): pure rendering from a snapshot of the billing service (data/repositories/billing-service.js). A category at a time, each product with its real picture (the clothes on the character), what it is
 // (once, subscription, funds), its state and one action: «Acquista» only when the service says it can be bought, «Già tuo», «Anteprima», «Non disponibile» with the reason. The prices are the ones the store returned: none
 // is written here, and nothing is invented (no discount, no previous price, no timer).
-import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261224-11';
-import { paidItems } from '../core/avatar.js?v=20261224-11';
-import { glyph } from './visuals.js?v=20261224-11';
-import { passHero, passPage } from './shop-pass.js?v=20261224-11';
-import { chestSection, chestTiles } from './shop-chests.js?v=20261224-11';
-import { modesSection } from './shop-modes.js?v=20261224-11';
-import { detailSection, personalizationSection } from './shop-avatar.js?v=20261224-11';
-import { BUNDLE, BUNDLE_LOOK, PERMANENT, RECOMMENDED, SAMPLE, bundleWhy, buyButton, dateText, engraving, euro, facts, planOffers, priceBlock, priceOf, stage, type, whyLine } from './shop-kit.js?v=20261224-11';
-import { esc } from './charts.js?v=20261224-11';
+import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261224-12';
+import { paidItems } from '../core/avatar.js?v=20261224-12';
+import { glyph } from './visuals.js?v=20261224-12';
+import { passHero, passPage } from './shop-pass.js?v=20261224-12';
+import { chestSection, chestTiles } from './shop-chests.js?v=20261224-12';
+import { modesSection } from './shop-modes.js?v=20261224-12';
+import { detailSection, personalizationSection } from './shop-avatar.js?v=20261224-12';
+import { BUNDLE, BUNDLE_LOOK, PERMANENT, RECOMMENDED, SAMPLE, bundleWhy, buyButton, dateText, euro, facts, planOffers, priceBlock, priceOf, stage, type, whyLine } from './shop-kit.js?v=20261224-12';
+import { esc } from './charts.js?v=20261224-12';
 
 export const SHOP_TABS = Object.freeze([['evidenza', 'Consigliato', 'star'], ['pass', 'Pass', 'route'], ['casse', 'Casse', 'bag'], ['personalizzazione', 'Avatar', 'user'], ['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'wallet'], ['archivio', 'Archivio', 'book'], ['modalita', 'Modalità', 'crown'], ['acquisti', 'Acquisti', 'trophy']]);
 const PLAN_TEXT = Object.freeze({ weekly: ['Settimanale', 'ogni settimana'], monthly: ['Mensile', 'ogni mese'], 'six-months': ['Semestrale', 'ogni 6 mesi'], yearly: ['Annuale', 'ogni anno'] });
@@ -42,7 +42,7 @@ function adFreeSection(snap, service) {
     return `<article class="shop-card shop-plan${best ? ' is-recommended' : ''}" data-shop-plan="${plan.id}">${best ? '<span class="shop-badge">Consigliato</span>' : ''}<div class="shop-plan-name"><h3>${name}</h3><span class="shop-every">${esc(every)}</span></div>
       ${priceBlock(offer?.formattedPrice)}<p class="shop-desc">${esc(PLAN_NOTE[plan.id])}</p>${buyButton(AD_FREE.id, why, { offer: offer?.offerToken ?? null, label: active ? 'Cambia piano' : 'Acquista' })}</article>`;
   }).join('');
-  return `<section class="shop-section" aria-labelledby="shop-adfree-h"><header class="shop-lede">${engraving()}<div>${type('sub')}<h3 id="shop-adfree-h">Ad-Free</h3><p>Gioca senza pubblicità automatica. I video con premio restano disponibili, se vuoi, per i bonus e i fondi.</p></div><span class="shop-lede-art">${glyph('shield', 40)}</span></header>
+  return `<section class="shop-section" aria-labelledby="shop-adfree-h"><header class="shop-lede"><div>${type('sub')}<h3 id="shop-adfree-h">Ad-Free</h3><p>Gioca senza pubblicità automatica. I video con premio restano disponibili, se vuoi, per i bonus e i fondi.</p></div><span class="shop-lede-art">${glyph('shield', 40)}</span></header>
     ${active ? `<p class="shop-status">${glyph('shield', 16)}<span>${snap.entitlements.adfree.expiresAt ? `Ad-Free attivo fino al ${esc(dateText(snap.entitlements.adfree.expiresAt))}.` : 'Ad-Free attivo.'}</span> <button type="button" class="shop-link" data-shop-manage>Gestisci l’abbonamento</button></p>` : ''}
     <div class="shop-grid shop-plans">${plans}</div>${whyLine(base)}
     ${facts([['Che cosa cambia', ['Niente banner durante la partita', 'Niente annunci a schermo intero tra una settimana e l’altra', 'Niente riquadri pubblicitari nelle pagine di lettura']], ['Che cosa resta', ['I video con premio, solo se vuoi', 'Il gioco, i premi e le regole sono gli stessi per tutti']], ['Durata', ['Si rinnova da solo finché non lo annulli', apple ? 'Annulli quando vuoi dalle impostazioni dell’App Store' : 'Annulli quando vuoi da Google Play', 'Vale sul tuo account, su ogni dispositivo']]])}</section>`;
@@ -51,13 +51,13 @@ function fundsSection(snap, service, careerLabel) {
   const credits = (snap.credits ?? []).map(credit => `<div class="shop-credit"><div><strong>${euro(credit.amount)}</strong> <span>da accreditare</span></div><button type="button" class="shop-buy" data-shop-deliver="${esc(credit.ledgerId)}"${snap.busy === credit.ledgerId ? ' disabled aria-busy="true"' : ''}>${careerLabel ? `Accredita a ${esc(careerLabel)}` : 'Apri una carriera per accreditare'}</button></div>`).join('');
   const first = PRODUCTS.find(item => item.effect.type === 'personal-funds'), base = service.reason(first.id);
   const cards = PRODUCTS.filter(item => item.effect.type === 'personal-funds').map(item => { const why = service.reason(item.id), best = RECOMMENDED.fondi === item.id; return `<article class="shop-card shop-fund${best ? ' is-recommended' : ''}" data-shop-product="${item.id}">${best ? '<span class="shop-badge">Consigliato</span>' : ''}${coins(COIN_STACK[item.id] ?? 1)}<h3 class="shop-amount">${euro(item.effect.amount)}</h3>${priceBlock(priceOf(snap, item.id))}${buyButton(item.id, why)}${why === base ? '' : whyLine(why)}</article>`; }).join('');
-  return `<section class="shop-section" aria-labelledby="shop-funds-h"><header class="shop-lede">${engraving()}<div>${type('funds')}<h3 id="shop-funds-h">Fondi personali</h3><p>Soldi in più per il tuo politico, da usare come i fondi che già guadagni giocando.</p></div></header>${credits}
+  return `<section class="shop-section" aria-labelledby="shop-funds-h"><header class="shop-lede"><div>${type('funds')}<h3 id="shop-funds-h">Fondi personali</h3><p>Soldi in più per il tuo politico, da usare come i fondi che già guadagni giocando.</p></div></header>${credits}
     <div class="shop-grid shop-funds">${cards}</div>${whyLine(base)}
     ${facts([['Che cosa comprende', ['Un importo per il conto personale del tuo politico', 'Lo puoi trasferire alla tesoreria del partito']], ['Come funziona', ['Un acquisto vale un accredito, alla carriera che scegli tu', 'Se non hai una carriera aperta resta nel Deposito premi']], ['Durata', ['I fondi non scadono', 'Se lo store rimborsa un acquisto, i fondi già usati restano nel gioco']]])}</section>`;
 }
 function archiveSection(snap, service) {
   const id = 'politicando_archive_plus', why = service.reason(id);
-  return `<section class="shop-section" aria-labelledby="shop-arch-h"><header class="shop-lede" data-shop-product="${id}">${engraving()}<div>${type('once')}<h3 id="shop-arch-h">Archivio Plus</h3><p>Cinque slot manuali in più sul dispositivo, per conservare più partite tue. Le copie automatiche del gioco restano com’erano.</p>${priceBlock(priceOf(snap, id), 'una tantum')}<div class="shop-cta">${buyButton(id, why)}</div>${whyLine(why)}</div>
+  return `<section class="shop-section" aria-labelledby="shop-arch-h"><header class="shop-lede" data-shop-product="${id}"><div>${type('once')}<h3 id="shop-arch-h">Archivio Plus</h3><p>Cinque slot manuali in più sul dispositivo, per conservare più partite tue. Le copie automatiche del gioco restano com’erano.</p>${priceBlock(priceOf(snap, id), 'una tantum')}<div class="shop-cta">${buyButton(id, why)}</div>${whyLine(why)}</div>
       <div class="shop-shelf"><div class="shop-slots" role="img" aria-label="Da 5 a 10 slot manuali">${Array.from({ length: 10 }, (_, k) => `<span class="shop-slot${k >= 5 ? ' is-plus' : ''}">${k + 1}</span>`).join('')}</div><p class="shop-slots-key"><span><i class="shop-key"></i>Gratuiti: 5</span><span><i class="shop-key is-plus"></i>Con Archivio Plus: 10</span></p></div></header>
     ${facts([['Come funziona', ['Gli slot si trovano sul dispositivo, accanto a quelli gratuiti', 'Le copie automatiche e i salvataggi online restano com’erano']], ['Durata', PERMANENT], ['Se viene rimborsato', ['I salvataggi già fatti restano tutti consultabili', 'I nuovi slot oltre ai cinque gratuiti tornano con un nuovo acquisto']]])}</section>`;
 }

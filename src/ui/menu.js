@@ -1,31 +1,29 @@
 // Main menu, how-to-play, settings, save slots and the end-of-week report.
-import { activeSeason } from '../core/season.js?v=20261224-11';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261224-11';
-import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261224-11';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261224-11';
-import { formatDate } from '../core/time.js?v=20261224-11';
-import { glyph } from './visuals.js?v=20261224-11';
-import { avatarSvg } from './avatar-svg.js?v=20261224-11';
-import { identityMark, identityVars } from './party-identity.js?v=20261224-11';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261224-11';
-import { esc, signed } from './chart-base.js?v=20261224-11';
-import { renderWeeklyPaper } from './lazy-views.js?v=20261224-11';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261224-11';
+import { activeSeason } from '../core/season.js?v=20261224-12';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261224-12';
+import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261224-12';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261224-12';
+import { formatDate } from '../core/time.js?v=20261224-12';
+import { glyph } from './visuals.js?v=20261224-12';
+import { avatarSvg } from './avatar-svg.js?v=20261224-12';
+import { identityMark, identityVars } from './party-identity.js?v=20261224-12';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261224-12';
+import { esc, signed } from './chart-base.js?v=20261224-12';
+import { renderWeeklyPaper } from './lazy-views.js?v=20261224-12';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261224-12';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
 // careers already made, then the help. Every entry is a real function of the game.
 const MENU_GROUPS = [
-  ['Il tuo account', [
-    ['profilo', 'user', 'Profilo e premi', 'Nome pubblico, avatar, Pass, premi e traguardi']
-  ]],
   ['Le tue carriere', [
     ['carica', 'book', 'Carica partita', 'Sul dispositivo, online o da un file'],
     ['hall', 'crown', 'Hall of Fame', 'Le carriere concluse e la loro eredità'],
     ['loghi', 'flag', 'Loghi dei partiti', 'Il tuo catalogo personale, sul dispositivo'],
-    ['account', 'users', 'Account e salvataggi online', 'Sincronizzazione, recupero e accesso']
+    ['account', 'users', 'Account online', 'Salvataggi, recupero e accesso']
   ]],
-  ['Aiuto e opzioni', [
+  ['Tu e il gioco', [
+    ['profilo', 'user', 'Profilo e premi', 'Nome pubblico, avatar, Pass, premi e traguardi'],
     ['guida', 'target', 'Come giocare', 'Obiettivo, tempo, decisioni, elezioni'],
     ['impostazioni', 'shield', 'Impostazioni', 'Audio, animazioni, salvataggi, accessibilità']
   ]]
@@ -88,11 +86,11 @@ function newCareerCard(loading = false) {
 // Multiplayer is a destination of its own, beside «Nuova partita» and «Continua»: a card on the opening screen; when it is opened the page draws its own frame (ui/mp-shell.js).
 // `news`: the one thing of the mode that waits for the player (ui/mp-notice.js), in the place of the description.
 function multiplayerCard(news = null) {
-  return `<button type="button" class="menu-multiplayer" data-menu="multiplayer"><span class="menu-mp-icon">${glyph('users', 24)}</span><span class="menu-mp-body"><span class="menu-mp-kicker">MODALITÀ COMPETITIVA</span><strong>Multiplayer</strong><small${news ? ` class="menu-mp-news tone-${news.tone}" role="status"` : ''}>${news ? `<b>${esc(news.title)}.</b> ${esc(news.text)}` : 'Partito contro partito, oppure la corsa a Palazzo Chigi: stesse regole, un solo vincitore.'}</small></span><span class="menu-new-go" aria-hidden="true">${glyph('steady', 22)}</span></button>`;
+  return `<button type="button" class="menu-multiplayer" data-menu="multiplayer"><span class="menu-mp-icon">${glyph('users', 22)}</span><span class="menu-mp-body"><strong>Multiplayer</strong><small${news ? ` class="menu-mp-news tone-${news.tone}" role="status"` : ''}>${news ? `<b>${esc(news.title)}.</b> ${esc(news.text)}` : 'Un’intera carriera contro altri giocatori.'}</small></span></button>`;
 }
 // The shop, under «Nuova partita» and «Continua»: compact and quieter than both (no price, no offer: only what the shop holds). It opens the shop at its first section.
 function shopCard() {
-  return `<button type="button" class="menu-shop" data-menu="negozio"><span class="menu-shop-icon">${glyph('bag', 20)}</span><span class="menu-shop-body"><strong>Negozio Politicando</strong><small>Pass, casse, completi per l’avatar, fondi e nuove modalità.</small></span><span class="menu-shop-preview" aria-hidden="true">${avatarSvg({ face: 'maschile', skin: 'chiara', hair: 'castano', hairstyle: 'corto', beard: 'nessuna', glasses: 'nessuno', jacket: 'blu', eyes: 'marroni', expression: 'serena', moustache: 'nessuno', outfit: 'presidenziale', accessory: 'spilla-tricolore' }, { size: 44, label: '', focus: true, preview: true, crop: '12 34 96 90' })}</span><span class="menu-shop-go" aria-hidden="true">${glyph('steady', 20)}</span></button>`;
+  return `<button type="button" class="menu-shop" data-menu="negozio"><span class="menu-shop-icon">${glyph('bag', 20)}</span><span class="menu-shop-body"><strong>Negozio</strong><small>Pass, casse, completi e modalità.</small></span></button>`;
 }
 
 // Why the game kept a copy aside, in words.
@@ -401,16 +399,14 @@ export function renderMainMenu(menu, context) {
     <ul class="menu-points"><li>${glyph('clock', 18)}<span><strong>Una settimana alla volta</strong> sei giorni da spendere, poi il mondo va avanti.</span></li><li>${glyph('route', 18)}<span><strong>Sei percorsi</strong> ${esc(Object.values(CAREER_LEVELS).map(level => level.shortLabel).join(', '))}.</span></li><li>${glyph('flag', 18)}<span><strong>Il tuo partito</strong> uno reale, uno fondato da te o nessuno: il gioco ne prende logo e colori.</span></li><li>${glyph('shield', 18)}<span><strong>Reale e simulato, sempre distinti</strong> i dati istituzionali sono verificati, il resto è dichiarato simulazione.</span></li></ul>`;
   const side = menu.view === 'benvenuto' ? welcomeView(context.account, menu) : menu.view === 'tour' ? tourView(menu.tourStep) : menu.view === 'carica' ? loadView(context) : menu.view === 'account' ? accountView(context.account ? { ...context.account, places: { device: (context.slots ?? []).filter(slot => !slot.autoPreserve).length + (hasCareer && !context.gate ? 1 : 0), backups: context.versions?.length ?? null } } : undefined) : menu.view === 'guida' ? renderGuideView(menu, context) : menu.view === 'hall' ? hallView(context.hall, { identityOf: context.hallIdentity }) : menu.view === 'loghi' ? renderLogoCatalog(context.logos ?? {}) : menu.view === 'impostazioni' ? settingsView(settings, context) : home;
   const popup = menu.view !== 'home' ? menuPopup(menu.view, side) : '';
-  const group = ([title, items]) => `<nav class="menu-group" aria-label="${esc(title)}"><h2 class="menu-group-title">${esc(title)}</h2><div class="menu-list">${items.map(([id, icon, label, detail]) => `<button class="menu-item ${menu.view === id ? 'active' : ''}" data-menu="${id}">${glyph(icon, 18)}<span><strong>${esc(label)}</strong><small>${esc(detail)}</small></span></button>`).join('')}</div></nav>`;
+  const group = ([title, items]) => `<nav class="menu-group" aria-label="${esc(title)}"><h2 class="menu-group-title">${esc(title)}</h2><div class="menu-list">${items.map(([id, icon, label, detail]) => `<button class="menu-item ${menu.view === id ? 'active' : ''}" data-menu="${id}" title="${esc(detail)}">${glyph(icon, 18)}<span><strong>${esc(label)}</strong><small>${esc(detail)}</small></span></button>`).join('')}</div></nav>`;
   return `<div class="main-menu ${hasCareer ? 'has-career' : ''}">
     <div class="menu-column"${popup ? ' inert' : ''}>
-      ${languageSwitch(settings)}
-      <h1 class="menu-brand"><img class="brand-logo menu-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="(max-width:700px) 120px, 200px" width="200" height="200" alt="POLITICANDO 2026" decoding="async" /></h1>
-      <p class="menu-tagline">Una carriera nella politica italiana</p>
+      <header class="menu-head"><h1 class="menu-brand"><img class="brand-logo menu-logo" src="icons/logo-politicando-640.webp" srcset="icons/logo-politicando-240.webp 240w, icons/logo-politicando-640.webp 640w" sizes="(max-width:700px) 120px, 200px" width="200" height="200" alt="POLITICANDO 2026" decoding="async" /></h1><div class="menu-head-side"><p class="menu-tagline">Una carriera nella politica italiana</p>${languageSwitch(settings)}</div></header>
       ${newCareerCard(context.loading)}
       ${!hasCareer && context.protectedCount && !context.account?.user ? `<button class="menu-item menu-protected" type="button" data-menu="account" data-protected-home>${glyph('shield', 18)}<span><strong>Le tue carriere sono al sicuro</strong><small>Accedi con il tuo account per ritrovarle. Nulla è stato eliminato.</small></span></button>` : ''}${hasCareer ? continueCard(meta, lastSaved, unsaved, identity, context.gate) : ''}${hasCareer && !context.gate && context.account?.sync ? syncStatusLine(context.account.sync) : ''}
-      ${multiplayerCard(context.mpNews)}
-      ${context.passCard ?? ''}${shopCard()}
+      <div class="menu-pair">${multiplayerCard(context.mpNews)}${shopCard()}</div>
+      ${context.passCard ?? ''}
       ${MENU_GROUPS.map(group).join('')}
       ${supportContact('menu-support')}
       <p class="menu-footnote">Dati reali verificati · simulazione dichiarata · ${context.account?.user ? `salvataggi online come ${esc(context.account.user.username)}` : 'salvataggi nel browser, online con un account'}</p>

@@ -1,16 +1,16 @@
 // «Politicando Pass»: the season, the track of the 30 levels with its real rewards (worn by the player's own figure), the missions, where the experience comes from, the bonus that repeats after level 30. A drawing from
 // GET /api/account/pass: nothing is counted here, and no price is written (none is approved).
-import { FREE, PREMIUM, LEVELS, ROLES, XP, chestLevels, levelCost, rewardAt, xpAt } from '../data/pass-season.js?v=20261224-11';
-import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261224-11';
-import { itemOf } from '../core/avatar.js?v=20261224-11';
-import { avatarFullSvg } from './stage-art.js?v=20261224-11';
-import { cardSvg, effectSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261224-11';
-import { chestSvg } from './prize-art.js?v=20261224-11';
-import { CHEST_KINDS, promiseOf } from '../data/chests.js?v=20261224-11';
-import { WHERE } from './item-where.js?v=20261224-11';
-import { CROP, coin, itemPicture, promiseHtml } from './prize-view.js?v=20261224-11';
-import { amountOf, bar, chip, dateText, empty, esc, glyph, notice, number, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261224-11';
-import { romeMoment, seasonDates, seasonNowOf, seasonPhase, seasonWhen } from './season-text.js?v=20261224-11';
+import { FREE, PREMIUM, LEVELS, ROLES, XP, chestLevels, levelCost, rewardAt, xpAt } from '../data/pass-season.js?v=20261224-12';
+import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261224-12';
+import { itemOf } from '../core/avatar.js?v=20261224-12';
+import { avatarFullSvg } from './stage-art.js?v=20261224-12';
+import { cardSvg, effectSvg, inRoom, itemArt, itemInfo, portrait } from './profile-items.js?v=20261224-12';
+import { chestSvg } from './prize-art.js?v=20261224-12';
+import { CHEST_KINDS, promiseOf } from '../data/chests.js?v=20261224-12';
+import { WHERE } from './item-where.js?v=20261224-12';
+import { CROP, coin, itemPicture, promiseHtml } from './prize-view.js?v=20261224-12';
+import { amountOf, bar, chip, dateText, empty, esc, glyph, notice, number, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261224-12';
+import { romeMoment, seasonDates, seasonNowOf, seasonPhase, seasonWhen } from './season-text.js?v=20261224-12';
 
 const HOUR = 3_600_000;
 // the look of a set of rewards on a figure

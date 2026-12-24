@@ -1,11 +1,11 @@
 // Shared building blocks for the simulation screens: numbers, state badges, meters and charts.
 // Charts follow the same rules as the polls page: thin marks, one axis, legend + direct labels,
 // hover tooltips through data-trend / data-tip, text in ink rather than in the series colour.
-import { glyph } from './visuals.js?v=20261224-11';
-import { accentAsGraphic } from './party-identity.js?v=20261224-11';
+import { glyph } from './visuals.js?v=20261224-12';
+import { accentAsGraphic } from './party-identity.js?v=20261224-12';
 
-export { esc, euro, num, SERIES, signed } from './chart-base.js?v=20261224-11';
-import { esc, euro, format, num, SERIES, signed } from './chart-base.js?v=20261224-11';
+export { esc, euro, num, SERIES, signed } from './chart-base.js?v=20261224-12';
+import { esc, euro, format, num, SERIES, signed } from './chart-base.js?v=20261224-12';
 export const INCOME_COLOR = '#4C8F6B';
 export const EXPENSE_COLOR = '#C4684B';
 // Sequential ramp for the dark surface: low values recede toward the background, high values light up.

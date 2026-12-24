@@ -1,13 +1,12 @@
 // «Casse» in the shop: three products, each with what it gives BEFORE the price is accepted: the certain part (with its range, when the amount is drawn), every outcome left to chance with the odds this account has now (GET
 // /api/account/deposit/chest/shop; without an account the ones of a new account) and all the objects that can come out, each with its sheet and its animation. No price is written here: the store's, or on the private TEST site the trial one.
-import { CHEST_PRODUCTS, CHEST_SALE_AUTHORIZED } from '../data/billing-catalog.js?v=20261224-11';
-import { CHEST_KINDS, COMPENSATION, COLLECTIONS, RARITY, newItemsOf, promiseOf } from '../data/chests.js?v=20261224-11';
-import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261224-11';
-import { chestSvg } from './prize-art.js?v=20261224-11';
-import { itemPicture, natureOf, outcomeHtml, percent, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261224-11';
-import { pieceKind, pieceName } from './item-where.js?v=20261224-11';
-import { amountOf, esc, glyph } from './hub-kit.js?v=20261224-11';
-import { engraving } from './shop-kit.js?v=20261224-11';
+import { CHEST_PRODUCTS, CHEST_SALE_AUTHORIZED } from '../data/billing-catalog.js?v=20261224-12';
+import { CHEST_KINDS, COMPENSATION, COLLECTIONS, RARITY, newItemsOf, promiseOf } from '../data/chests.js?v=20261224-12';
+import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261224-12';
+import { chestSvg } from './prize-art.js?v=20261224-12';
+import { itemPicture, natureOf, outcomeHtml, percent, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261224-12';
+import { pieceKind, pieceName } from './item-where.js?v=20261224-12';
+import { amountOf, esc, glyph } from './hub-kit.js?v=20261224-12';
 
 const PLAY = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M4.500 2.800V13.200L13 8Z" fill="currentColor"/></svg>';
 const CERTAIN = Object.freeze({ argento: 'Il primo premio, sempre', tricolore: 'I tre premi, sempre', presidenziale: 'I quattro premi, sempre questi' });
@@ -42,7 +41,7 @@ export function chestSection(snap, view, { buy }) {
       <div class="sc-main"><h4>${CERTAIN[product.chest]}</h4><ul class="sc-items is-${certain.length}">${certain.map(prize => card(prize, avatar, product.chest)).join('')}</ul><div class="sc-draws">${draws.map(odds).join('')}</div>${pool(product, offer.promise, avatar)}
       <div class="sc-buy">${action(product, offer, snap, view, buy)}</div><p class="sc-rule"><b>Se hai già qualcosa</b> <span>${RULE[product.chest]} <em>Ogni buono vale ${esc(amountOf(COMPENSATION[product.chest]))}.</em></span></p></div></article>`;
   }).join('');
-  return `<section class="shop-section" aria-labelledby="shop-chests-h"><header class="shop-lede">${engraving()}<div><h3 id="shop-chests-h">Casse</h3><p>Ogni acquisto è una cassa nel tuo Deposito premi: la apri quando vuoi. Qui sotto c’è tutto quello che può contenere, con le probabilità valide per te adesso.</p></div></header>
+  return `<section class="shop-section" aria-labelledby="shop-chests-h"><header class="shop-lede"><div><h3 id="shop-chests-h">Casse</h3><p>Ogni acquisto è una cassa nel tuo Deposito premi: la apri quando vuoi. Qui sotto c’è tutto quello che può contenere, con le probabilità valide per te adesso.</p></div></header>
     ${won ? `<div class="shop-credit" role="status"><div><strong>${esc(CHEST_KINDS[won.kind].name)}</strong> <span>è nel tuo Deposito premi</span></div><button type="button" class="shop-buy" data-shop-chest-open="${esc(won.id)}">Apri ora</button></div>` : ''}${view.chestError ? `<p class="shop-notice is-error" role="alert">${esc(view.chestError)}</p>` : ''}${panels}
     <p class="shop-fine">Le casse si vincono anche giocando: con cinque premi del giorno in una settimana, con il Politicando Pass e con la classifica di stagione. Le due Casse Tricolore del Pass contengono i tre oggetti scritti nel loro livello. I buoni valgono per una carriera sola, che scegli tu. Nessuna cassa dà punti, azioni o vantaggi nel Multiplayer.</p></section>`;
 }

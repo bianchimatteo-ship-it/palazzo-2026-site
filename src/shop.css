@@ -2,7 +2,7 @@
    Negozio (ui/shop-view.js), pulsante nella barra e card nella home. Superfici antracite caldo, oro del gioco #C4A66A per ciò che conta, verde istituzionale solo per «Posseduto», tricolore come filo in testa.
    Gli abiti si vedono sul personaggio, davanti a una sala del palazzo (niche di ui/profile-art.js). Font del gioco: --font-ui, --font-head, --font-display. Niente aloni, sfocature o gradienti decorativi.
    =================================================================================================================================================== */
-.shop-overlay { --sh-bg: #141617; --sh-1: #1c1f20; --sh-2: #272b2c; --sh-3: #333839; --sh-line: rgba(214,205,184,.15); --sh-line-2: rgba(196,166,106,.46); --sh-deep-green: #14382b; --sh-ink: #f8f4ea; --sh-ink-2: #d9d2c3; --sh-ink-3: #b9b0a0; --sh-gold: #c4a66a; --sh-gold-2: #e0c68f; --sh-green: #8fbca2; --sh-green-bg: #24352c; }
+.shop-overlay { --sh-bg: #211a14; --sh-1: #2b231c; --sh-2: #382e25; --sh-3: #473b30; --sh-line: rgba(214,205,184,.15); --sh-line-2: rgba(196,166,106,.46); --sh-deep-green: #14382b; --sh-ink: #f8f4ea; --sh-ink-2: #d9d2c3; --sh-ink-3: #b9b0a0; --sh-gold: #c4a66a; --sh-gold-2: #e0c68f; --sh-green: #8fbca2; --sh-green-bg: #24352c; }
 .shop-chip, .menu-shop { --sh-gold: #c4a66a; --sh-gold-line: rgba(196,166,106,.62); --sh-hi: #1a5a40; --sh-mid: #10372a; --sh-deep: #0a2219; }
 html.shop-open, html.shop-open body { overflow: hidden; }
 .shop-overlay { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: rgba(9,10,10,.8); }
@@ -26,18 +26,18 @@ html.shop-open, html.shop-open body { overflow: hidden; }
 .shop-section p { margin: 0; }
 .shop-section h3 { margin: 0; color: var(--sh-ink); font: 700 18px/1.25 var(--font-head); }
 .shop-section h4 { margin: 0; color: var(--sh-gold-2); font: 700 13px/1.3 var(--font-head); }
-.shop-tab, .shop-tile, .shop-body { --ac: #c4a66a; --ac-deep: #262a2b; }
+.shop-tab, .shop-tile, .shop-body { --ac: #c4a66a; --ac-deep: #2f2822; }
 .shop-block { display: grid; gap: 12px; } .shop-block-h { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; } .shop-block-h h3 { font: 500 26px/1.15 var(--font-display); }
 /* what kind of purchase it is */
 .shop-type { display: inline-flex; align-self: flex-start; justify-self: start; padding: 5px 9px 4px; border-radius: 5px; border: 1px solid var(--sh-line-2); color: var(--sh-gold-2); font: 700 11.5px/1.1 var(--font-head); }
 .shop-type.is-free { border-color: rgba(143,188,162,.5); color: var(--sh-green); } .shop-type.is-mode { border-color: rgba(201,193,176,.4); color: var(--sh-ink-2); }
 /* the character in a hall of the palace */
-.shop-stage { isolation: isolate; position: relative; display: grid; place-items: end center; overflow: hidden; min-height: 250px; border-radius: 10px; border: 1px solid var(--sh-line); background: #181b1c; }
+.shop-stage { isolation: isolate; position: relative; display: grid; place-items: end center; overflow: hidden; min-height: 250px; border-radius: 10px; border: 1px solid var(--sh-line); background: #1e1a16; }
 .shop-stage > .pa-niche { position: absolute; inset: 0; width: 100%; height: 100%; }
 .shop-stage > .avatar-full { position: relative; display: block; height: 88%; width: auto; max-width: 100%; margin-bottom: 5%; }
 /* the first page */
 .shop-hero { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 1.15fr); border: 1px solid var(--sh-line-2); border-radius: 12px; overflow: hidden; background: var(--sh-1); }
-.shop-type.is-advice { border-color: var(--sh-gold); background: var(--sh-gold); color: #1d1a14; font-size: 12.5px; padding: 6px 10px 5px; } .shop-hero.is-advice { background: linear-gradient(110deg, var(--sh-1), #1c2b25); }
+.shop-type.is-advice { border-color: var(--sh-gold); background: var(--sh-gold); color: #1d1a14; font-size: 12.5px; padding: 6px 10px 5px; } .shop-hero.is-advice { background: linear-gradient(110deg, var(--sh-1), #2d2721); }
 .shop-hero .shop-stage { min-height: 350px; border: 0; border-radius: 0; border-right: 1px solid var(--sh-line); }
 .shop-hero .shop-stage > .avatar-full { height: 320px; margin-bottom: 14px; }
 .shop-hero-text { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 28px; }
@@ -52,8 +52,8 @@ html.shop-open, html.shop-open body { overflow: hidden; }
 .shop-tile-state svg { flex: none; }
 .shop-tile .shop-tile-price { color: var(--sh-ink); font: 700 17px/1.2 var(--font-head); } .shop-tile-price small { color: var(--sh-ink-3); font: 500 12.5px/1 var(--font-ui); }
 /* the head of a category */
-.shop-lede { position: relative; isolation: isolate; display: flex; justify-content: space-between; gap: 24px; align-items: center; padding: 24px 26px; border: 1px solid var(--sh-line-2); border-radius: 14px; overflow: hidden; background: linear-gradient(100deg, #1d2122 0 46%, #17352b); } .shop-engraving { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; color: var(--sh-gold); opacity: .34; -webkit-mask: linear-gradient(90deg, transparent 34%, #000 74%); mask: linear-gradient(90deg, transparent 34%, #000 74%); }
-.shop-lede:has(.shop-shelf) .shop-engraving { opacity: .12; } .shop-lede > div:not(.shop-shelf) { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.shop-lede { position: relative; isolation: isolate; display: flex; justify-content: space-between; gap: 24px; align-items: center; padding: 24px 26px; border: 1px solid var(--sh-line-2); border-radius: 14px; overflow: hidden; background: linear-gradient(100deg, #241f1a 0 46%, #362e27); }
+.shop-lede:has(.shop-shelf) .shop-lede > div:not(.shop-shelf) { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .shop-lede h3 { font: 500 34px/1.08 var(--font-display); }
 .shop-lede p { max-width: 58ch; color: #ece5d8; font-size: 14.5px; line-height: 1.55; }
 .shop-lede-art { flex: none; color: var(--ac); }
@@ -70,7 +70,7 @@ html.shop-open, html.shop-open body { overflow: hidden; }
 .shop-coins ellipse { fill: #d8bf88; stroke: #6f5a2e; stroke-width: 1.2; } .shop-coins path { fill: #a98a50; stroke: #6f5a2e; stroke-width: 1.2; }
 /* actions: one gold button to buy, an outline to look, a flat plate when nothing can be done */
 .shop-cta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.shop-buy { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 13px 22px 11px; overflow: hidden; border-radius: 11px; border: 1.5px solid var(--sh-gold); color: #fff; background: linear-gradient(160deg, #1d6246, #103a2b); font: 700 15px/1.2 var(--font-ui); cursor: pointer; transition: border-color .14s ease, transform .14s ease; } .shop-buy:not(.ghost):not(:disabled)::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, #3f9468 0 33.34%, #ece5d5 33.34% 66.67%, #c0503f 66.67% 100%); }
+.shop-buy { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 13px 22px 11px; overflow: hidden; border-radius: 11px; border: 1.5px solid var(--sh-gold); color: #fff; background: linear-gradient(160deg, #625447, #3a322a); font: 700 15px/1.2 var(--font-ui); cursor: pointer; transition: border-color .14s ease, transform .14s ease; } .shop-buy:not(.ghost):not(:disabled)::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, #3f9468 0 33.34%, #ece5d5 33.34% 66.67%, #c0503f 66.67% 100%); }
 .shop-buy:hover:not(:disabled) { border-color: #fff; transform: translateY(-1px); }
 .shop-buy.ghost { background: transparent; color: var(--sh-ink); border-color: var(--sh-line-2); }
 .shop-buy.ghost:hover:not(:disabled) { background: var(--sh-3); }
@@ -114,7 +114,7 @@ html.shop-open, html.shop-open body { overflow: hidden; }
 .shop-chip svg { color: var(--sh-gold); flex: none; }
 .shop-chip:hover { border-color: var(--sh-gold); transform: translateY(-1px); }
 /* home: the compact card under «Nuova partita» and «Continua» (smaller than both: the main action stays the main action) */
-.menu-shop { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 14px; width: 100%; padding: 15px 16px 13px; overflow: hidden; border-radius: 16px; border: 1.5px solid var(--sh-gold-line); background: radial-gradient(110% 150% at 0% 0%, rgba(196,166,106,.14), rgba(196,166,106,0) 58%), linear-gradient(135deg, #1f6a4b 0%, #14412f 55%, var(--sh-deep) 100%); color: #fff; text-align: left; cursor: pointer; box-shadow: 0 10px 24px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.1); transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.menu-shop { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 14px; width: 100%; padding: 15px 16px 13px; overflow: hidden; border-radius: 16px; border: 1.5px solid var(--sh-gold-line); background: radial-gradient(110% 150% at 0% 0%, rgba(196,166,106,.14), rgba(196,166,106,0) 58%), linear-gradient(135deg, var(--sh-hi), var(--sh-deep)); color: #fff; text-align: left; cursor: pointer; box-shadow: 0 10px 24px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.1); transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
 .menu-shop:hover { transform: translateY(-2px); border-color: var(--sh-gold); box-shadow: 0 16px 34px rgba(0,0,0,.4), 0 0 0 1px rgba(196,166,106,.22), inset 0 1px 0 rgba(255,255,255,.14); }
 .menu-shop-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid var(--sh-gold-line); background: rgba(196,166,106,.12); color: var(--sh-gold); }
 .menu-shop-body { min-width: 0; }

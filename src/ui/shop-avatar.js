@@ -1,18 +1,18 @@
 // «Avatar» in the shop, the fitting room: the player's own figure stays in view while the catalogue scrolls beside it (above it on a phone), a tap puts a piece on at once and changes nothing else on the page, and two looks can stand side by
 // side. Every category lists first what is already the player's, then what is not, each with where it comes from and its sheet. The objects of the profile are tried on the very surface where the game shows them (ui/item-scene.js).
 // Trying never gives anything: what is owned is the answer of the server (GET /api/account/profile, the entitlements).
-import { PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, accessoryShows, isFreeItem, isPassItem, paidItems } from '../core/avatar.js?v=20261224-11';
-import { PROFILE_ITEMS, SLOTS, avatarItemId, isFree } from '../data/cosmetics.js?v=20261224-11';
-import { avatarSvg } from './avatar-svg.js?v=20261224-11';
-import { avatarFullSvg } from './stage-art.js?v=20261224-11';
-import { niche } from './profile-art.js?v=20261224-11';
-import { itemArt } from './profile-items.js?v=20261224-11';
-import { WORN, isWide, itemScene, movesItem } from './item-scene.js?v=20261224-11';
-import { previewMarkup } from './preview-player.js?v=20261224-11';
-import { originOf } from './prize-view.js?v=20261224-11';
-import { glyph } from './visuals.js?v=20261224-11';
-import { esc } from './charts.js?v=20261224-11';
-import { BUNDLE, BUNDLE_LOOK, CHECK, FITS, LOCK, PACK, PERMANENT, SAMPLE, SHOWCASE, bundleWhy, buyButton, engraving, facts, packOwned, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261224-11';
+import { PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, accessoryShows, isFreeItem, isPassItem, paidItems } from '../core/avatar.js?v=20261224-12';
+import { PROFILE_ITEMS, SLOTS, avatarItemId, isFree } from '../data/cosmetics.js?v=20261224-12';
+import { avatarSvg } from './avatar-svg.js?v=20261224-12';
+import { avatarFullSvg } from './stage-art.js?v=20261224-12';
+import { niche } from './profile-art.js?v=20261224-12';
+import { itemArt } from './profile-items.js?v=20261224-12';
+import { WORN, isWide, itemScene, movesItem } from './item-scene.js?v=20261224-12';
+import { previewMarkup } from './preview-player.js?v=20261224-12';
+import { originOf } from './prize-view.js?v=20261224-12';
+import { glyph } from './visuals.js?v=20261224-12';
+import { esc } from './charts.js?v=20261224-12';
+import { BUNDLE, BUNDLE_LOOK, CHECK, FITS, LOCK, PACK, PERMANENT, SAMPLE, SHOWCASE, bundleWhy, buyButton, facts, packOwned, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261224-12';
 
 const SHORT = Object.freeze({ outfit: 'Abiti', trousers: 'Pantaloni', shoes: 'Scarpe', accessory: 'Accessori', wrist: 'Da polso', earring: 'Orecchini', piercing: 'Piercing', headwear: 'Copricapi', cornice: 'Cornici', sfondo: 'Sfondi', ambiente: 'Ambienti', distintivo: 'Distintivi', titolo: 'Titoli', ingresso: 'Ingressi', vittoria: 'Vittorie' });
 const SLOT_ORDER = Object.freeze(['cornice', 'sfondo', 'ambiente', 'distintivo', 'titolo', 'ingresso', 'vittoria']);
@@ -75,7 +75,7 @@ export const chipsHtml = chips;
 const count = fields => fields.reduce((sum, field) => sum + paidItems(field).length, 0);
 export function personalizationSection(snap, service, view) {
   const offer = (key, id, title, text, why) => `<article class="sf-offer${key === 'bundle' ? ' is-first' : ''}" data-shop-product="${id}"${key === 'bundle' ? ' data-shop-bundle' : ''}><div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>${priceBlock(priceOf(snap, id), 'una tantum')}<div class="shop-cta">${buyButton(id, why)}<button type="button" class="shop-buy ghost" data-shop-detail="${key}">Vedi i pezzi</button></div>${key === 'bundle' || why !== bundleWhy(snap, service) ? whyLine(why) : ''}</article>`;
-  const head = `<header class="shop-lede is-avatar">${engraving()}<div><h3 id="shop-looks-h">Il tuo avatar</h3><p>Prova tutto prima di scegliere: la figura cambia subito e resta sempre in vista.</p></div></header>
+  const head = `<header class="shop-lede is-avatar"><div><h3 id="shop-looks-h">Il tuo avatar</h3><p>Prova tutto prima di scegliere: la figura cambia subito e resta sempre in vista.</p></div></header>
     <div class="shop-looks">${offer('bundle', BUNDLE, 'Pacchetto completo', `Guardaroba e Accessori insieme: ${count(PREMIUM_FIELDS)} pezzi.`, bundleWhy(snap, service))}${offer('wardrobe_presidential', PACK.wardrobe_presidential.id, PACK.wardrobe_presidential.title, `${paidItems('outfit').length} giacche e abiti, ${paidItems('trousers').length} pantaloni, ${paidItems('shoes').length} scarpe.`, service.reason(PACK.wardrobe_presidential.id))}${offer('accessories', PACK.accessories.id, PACK.accessories.title, `${count(PREMIUM_PACKS.accessories)} pezzi tra spille, orologi, gioielli e copricapi.`, service.reason(PACK.accessories.id))}</div>`;
   return `<section class="shop-section" aria-labelledby="shop-looks-h">${room(snap, view, head, '<p class="shop-fine">Con «Ripristina acquisti» ritrovi tutto. I prezzi sono quelli indicati dallo store.</p>')}</section>`;
 }

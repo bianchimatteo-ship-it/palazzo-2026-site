@@ -163,7 +163,7 @@ export const LINES = Object.freeze({
   ]
 });
 
-import { TICKER } from './studio-ticker.js?v=20261224-11';
+import { TICKER } from './studio-ticker.js?v=20261224-12';
 export { TICKER };   // (the store builds the strip from the first screen: it loads only these few lines)
 
 

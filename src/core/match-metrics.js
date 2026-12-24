@@ -1,9 +1,9 @@
 // THE PUBLIC CARD OF A CAREER IN A MATCH: what the other players may read of it. Everything here is something the country of the simulation would know (offices, polls, votes, laws): never the money, the diary, the
 // plans, the talks, the notes or the private life. Built by the server from its own copy of the career.
-import { careerFacts } from './legacy-engine.js?v=20261224-11';
-import { nationalShares } from './world-engine.js?v=20261224-11';
-import { promisesOf } from './program-engine.js?v=20261224-11';
-import { powerProfile } from './powers.js?v=20261224-11';
+import { careerFacts } from './legacy-engine.js?v=20261224-12';
+import { nationalShares } from './world-engine.js?v=20261224-12';
+import { promisesOf } from './program-engine.js?v=20261224-12';
+import { powerProfile } from './powers.js?v=20261224-12';
 const r1 = value => Math.round(Number(value) * 10) / 10;
 export function publicCard(state) {
   const facts = careerFacts(state), game = state.game, power = powerProfile(state), own = state.world?.parties?.find(item => item.isPlayer) ?? null, shares = state.world ? nationalShares(state.world) : null;

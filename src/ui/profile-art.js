@@ -1,7 +1,7 @@
 // The art of the account: medals of the achievements, frames of the profile, banners, animated badges. Plain SVG drawn here (no image file, no icon used in place of a missing drawing): every id of data/achievements.js and
 // data/cosmetics.js has its own drawing, and scripts/check-pass-assets.mjs draws them all. Movement is CSS (src/hub.css) and stops with «reduced motion».
-import { glyph } from './visuals.js?v=20261224-11';
-import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261224-11';
+import { glyph } from './visuals.js?v=20261224-12';
+import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261224-12';
 
 export const METAL = Object.freeze([
   { name: 'Bronzo', light: '#d9a679', mid: '#a9713f', dark: '#5f3a1c', ink: '#2c1a0c' },

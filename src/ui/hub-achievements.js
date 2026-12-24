@@ -1,7 +1,7 @@
 // «Traguardi»: the ten categories, the goals by state (begun, to begin, complete) in short rows, each opening on its four tiers with what is missing and what it gives. A drawing from GET /api/account/achievements.
-import { ACHIEVEMENTS, CATEGORIES, TIERS, TIER_VOUCHERS, conditionText } from '../data/achievements.js?v=20261224-11';
-import { medal } from './profile-art.js?v=20261224-11';
-import { amountOf, bar, dateText, empty, esc, glyph, loading, number } from './hub-kit.js?v=20261224-11';
+import { ACHIEVEMENTS, CATEGORIES, TIERS, TIER_VOUCHERS, conditionText } from '../data/achievements.js?v=20261224-12';
+import { medal } from './profile-art.js?v=20261224-12';
+import { amountOf, bar, dateText, empty, esc, glyph, loading, number } from './hub-kit.js?v=20261224-12';
 
 export const tierPrize = tier => (tier === 0 ? `Distintivo e ${amountOf(TIER_VOUCHERS[0].options[0])}` : tier === 1 ? 'Distintivo e titolo' : tier === 2 ? 'Distintivo e un premio a scelta' : 'Distintivo e cornice della categoria');
 const CHECK = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 8.4l3.2 3.2L13 4.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
