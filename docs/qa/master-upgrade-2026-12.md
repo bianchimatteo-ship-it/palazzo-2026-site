@@ -1650,6 +1650,157 @@ Seconda pubblicazione, 24/12/2026: timbro `20261224-2`, commit `5f37c5d7`, versi
 
 Sulla PR la build automatica «Workers Builds: palazzo-2026-site» risulta fallita, come già con ZIP56. Non ha modificato Production.
 
+## 6ze. ZIP58 — Completamento: calendario, Pass, Negozio, casse, Multiplayer, lingue, prestazioni (24/12/2026)
+
+Confronto con ZIP57 (commit `325b074c`, timbro `20261224-2`). Timbro nuovo `20261224-11`. Schermate in `docs/qa/screenshots/zip58/`.
+
+Gli stati: **PASS** provato in Chrome e con un servizio locale; **PASS simulato** provato con store, telefono o fornitore finto, quindi **non** è una prova vera; **TIMEOUT** non concluso; **SKIPPED** non eseguito, con il motivo; **BLOCKED** non eseguibile da qui; **NEEDS OWNER** serve il titolare.
+
+### 1. Stato per sezione
+
+| Sezione | Stato | Che cosa è cambiato | Prova |
+|---|---|---|---|
+| 1 Calendario Stagione 1 | PASS | Dal 26/12/2026 alle 23:59 al 26/01/2027 alle 23:59, ora di Roma, con un solo orologio per Pass, classifica, missioni e premi. Migrazione `0028_season_one_dates.sql` | `check-season-one`, `check-season-prizes` |
+| 2 Politicando Pass | PASS | 15 premi Free e 30 Premium invariati, fondi raddoppiati, livelli ricalibrati su 31 giorni, più premi nello stesso livello tutti visibili, animazione del livello 30 | `check-pass`, `check-pass-ui`, `check-pass-once`, punto 4 |
+| 3 Storico delle stagioni | PASS | Ogni stagione chiusa resta consultabile. Il primo archivio nasce il 26/01/2027 | `check-season-history`, `check-season-history-ui` |
+| 4 Negozio | PASS | Sala di prova dell'avatar, archivio degli oggetti, anteprime condivise corrette | `check-shop-ui`, `check-avatar-previews`, `check-preview` |
+| 5 Casse | PASS su prova; vendita spenta | Contenuti nuovi, serie Argento, Loggia della bandiera, Salone delle Feste al posto della Sala degli specchi, probabilità dichiarate. Valori e ragioni: `casse-negozio.md` | `check-chests`, `check-chests-ui`, `check-qa-rewards` |
+| 6 Deposito e trofei | PASS | Cinque stati separati, origine e condizioni, nuovo Trofeo e titolo della Prima Legislatura. Requisiti invariati | `check-deposit`, `check-hub-ui` |
+| 7 Grafica della carriera | PASS | Via le fotografie di sfondo: incisione da carta valori ed emiciclo tricolore su superfici antracite | `check-career-surfaces`, `check-kpi-accent`, `check-chart-contrast` |
+| 8 Finanze e Territorio | PASS | Verificati grafici, mappa e pagine alle dieci larghezze | `check-chart-contrast`, `check-wizard-map` |
+| 9 Multiplayer | PASS; due telefoni veri BLOCKED | Iter completo delle leggi (commissione, emendamenti, Aula, attuazione), quattro servizi per ogni territorio, IA che li usa. Matrice: `docs/multiplayer-equivalence.md` | `check-mp-laws`, `check-duel-engine`, `check-duel-balance`, `check-mp-activities`, `check-mp-tracks` |
+| 10 Scene | PASS | Corretto un blocco vero: punto 2 | `check-scene-guard-ui`, `check-mp-scenes-ui`, `check-scene-beats` |
+| 11 Prestazioni | PASS in Chrome; telefono vero BLOCKED | Le due voci segnalate restano corrette. Tutti i numeri: `prestazioni-zip58.md` | `measure-navigation`, `measure-performance`, `check-load` |
+| 12 Responsive | PASS | `audit-responsive-ui`, prima sempre TIMEOUT, ora **completato** a pezzi: 20 formati da 320 a 1920 px, verticale e orizzontale, 17 pagine con le loro schede. Trovato e corretto un riquadro troppo largo a 320 px | `audit-responsive-ui`, `check-responsive`, `check-widths` |
+| 13 Lingue | PASS; traduzione vera con DeepL BLOCKED | Francese, spagnolo e russo dal 48% al 96–100% dei testi mostrati, senza rete. `/admin` in cinque lingue. Copertura per gruppo: `lingue-copertura.md` | `check-i18n*`, `check-language-live`, `check-admin-area` |
+| 14 Popup e annunci | PASS simulato | Regole già conformi: nessun annuncio nuovo | `check-daily-promo`, `check-pass-promo`, `check-ads-*` |
+| 15 Database e backup | PASS | Una migrazione additiva | `check-d1-schema`, `check-android` |
+| 16 Account, e-mail, amministrazione | PASS in locale; attivazione NEEDS OWNER | Prova di regressione sul contratto delle e-mail di recupero | `check-email-contract`, `check-admin-area` |
+| 17 Notifiche e lavori periodici | PASS simulato; consegna vera BLOCKED | Nessuna modifica all'orario di Production | `check-cron`, `check-push-*` |
+| 18 Collaudo generale | PASS, con le eccezioni dichiarate | Punto 5 | |
+| 19 Acquisti e Appodeal | PASS simulato; store BLOCKED | Nessun prezzo, prodotto o chiave toccati | `check-billing-*`, `check-appodeal*` |
+| 19 Build Cloudflare | NEEDS OWNER | Causa circoscritta al comando dei rami nella dashboard: `build-cloudflare.md` | 137 build confrontate |
+| 20 Privacy | PASS tecnico; conformità NEEDS OWNER | Termini corretti: ora tutte le casse hanno una parte a sorte. Punti aperti: `docs/legale-lista-titolare.md` | `check-legal` |
+
+### 2. Problemi trovati e corretti
+
+| Problema | Causa | Correzione | File | Prova | Esito |
+|---|---|---|---|---|---|
+| Notte elettorale e scene si fermavano se partivano con «Elezioni» aperta. Il difetto è anche nella versione di TEST di ZIP57 | La lettura della proiezione nazionale, aggiunta in ZIP57, non era fra quelle ammesse mentre una scena è in corso | Ammessa: è una sola lettura | `src/core/store.js` | `check-scene-guard-ui` (nuova), 21 schermate | PASS |
+| I termini dicevano che solo la Cassa Argento ha un premio a sorte | Testo rimasto ai contenuti vecchi | Riscritto in italiano e inglese | `termini.html`, `terms-en.html` | `check-legal` | PASS |
+| «Promesse / Programma» più largo dello schermo a 320 px | Colonne che non potevano restringersi | Colonne flessibili e margini ridotti sotto i 350 px | `src/sections.css` | `audit-responsive-ui` | PASS |
+| «Buono premio» tradotto come «buono» aggettivo in francese, spagnolo, russo | Una parola sola con due significati | Etichetta precisa | `src/ui/hub-pass.js` | `check-pass-ui` | PASS |
+| La simulazione economica usava i contenuti vecchi delle casse | File non rigenerato | Rigenerato | `pass-simulazione.json` | `sim-pass` | PASS |
+| Quattro prove leggevano una seconda copia dei moduli | Numero di versione scritto a mano | Lo leggono dal gioco | `scripts/lib/stamp.mjs` | `check-session-vault` e altre tre | PASS |
+| `check-campaign` e `check-laws` fallivano di rado | Non prevedevano esiti legittimi: candidatura rifiutata dal partito, giocatore entrato in maggioranza, elenco su più pagine | Le prove li riconoscono; nessuna regola del gioco cambiata | i due script | 14 e 6 ripetizioni | PASS |
+| Menu più largo dello schermo su un telefono girato, con una carriera salvata. Il difetto c'era già in ZIP57 | La stima di altezza di un riquadro valeva anche come larghezza: 900 px | Vale solo in altezza, colonne che possono restringersi | `src/theme.css` | `check-responsive`, `check-career-surfaces`: 8 formati nuovi | PASS |
+| A carriera avanzata restavano frasi in italiano nelle altre lingue: candidature «fra 1 settimana», leggi vecchie, coalizioni, ministri usciti, atti europei, richieste degli alleati | L'audit dell'inglese andava sempre in TIMEOUT, quindi nessuno le vedeva | Tradotte in quattro lingue; l'audit ora si fa a pezzi, sei livelli a 10 e 130 settimane, più controlli a 60, 200 e 260 | `src/data/i18n/`, `src/core/i18n.js` | `check-i18n-audit`, `check-i18n-late` (nuova) | PASS |
+| Sette frasi inglesi ripetevano un numero al posto di un testo, per esempio «Below the 3% threshold: 3» | Riferimento alla parte sbagliata della frase | Corretto; una prova controlla tutte le traduzioni | `en-ui-life.js`, `en-ui-consolidation.js`, `en-ui-round.js` | `check-i18n-late` | PASS |
+| Il partito «ORA!» diventava «now!» | Il nome era letto come parola comune | Il nome resta com'è | `src/data/i18n/` | `check-i18n-late` | PASS |
+| La pagina Eventi mostrava codici interni, come «fiducia-ottenuta», e date come «2029-05-21» | Il testo del motore arrivava alla pagina senza essere tradotto in parole | Parole e date leggibili | `src/ui/sections-kit.js`, `app.js`, `parliament-mode.js` | `check-i18n-late` | PASS |
+| Cartelli e striscioni delle proteste in italiano nelle altre lingue | Il testo era diviso in righe prima di essere tradotto | Tradotto intero, poi diviso; cartelli, cori e richieste in quattro lingue | `src/ui/protest-scene.js` | `check-i18n-late` | PASS |
+| In rari casi il gioco si apriva tutto in italiano con un'altra lingua scelta | Se un solo file del dizionario non arrivava, nessuno riprovava fino alla ricarica | Due nuovi tentativi subito; poi la lingua torna da sola. Chi sceglie l'italiano nel frattempo resta in italiano | `src/core/i18n.js` | `check-language-lost` (nuova), 20 controlli | PASS |
+| Date spagnole senza «de», mesi abbreviati con due punti fermi | Dodici righe del dizionario; doppia conversione | Corrette | `es-ui-book.js`, `src/core/i18n.js` | `check-i18n-late` | PASS |
+| Negozio, casse: «rappresentanza» e «12.000 €» spezzati a metà parola | Colonne strette | Sillabazione; cifra intera su una riga | `src/shop-pages.css` | `check-widths`: 728 pagine e schede | PASS |
+| Nei grafici delle alleanze si leggeva «Intesa simulata Fra…» | Il nome era tagliato prima dei partiti | Si leggono i partiti | `src/ui/chart-kit.js`, `observatory-view.js` | `check-i18n-audit` | PASS |
+
+### 3. Calendario della Stagione 1
+
+| Momento | Data, ora di Roma |
+|---|---|
+| Inizio di Pass, classifica, missioni e premi | 26/12/2026, 23:59 |
+| Fine, tutto insieme | 26/01/2027, 23:59 |
+| Durata | 31 giorni |
+| Primo storico consultabile | dopo la fine |
+
+Le stagioni dopo la prima non hanno ancora date approvate: **NEEDS OWNER**.
+
+### 4. Bilanciamento XP simulato (30 stagioni per profilo)
+
+| Profilo | Livello medio | Minimo | Arriva al 30 | Con due video al giorno |
+|---|---:|---:|---|---|
+| Occasionale, 8–10 giorni | 14,6 | 11 | mai | 17,1 |
+| Regolare, 16–20 giorni | 25,4 | 22 | mai | 29,1; al 30 in 14 su 30 |
+| Molto attivo, 20–24 giorni | 30 | 30 | sempre, verso il giorno 26 | giorno 22 |
+| Regolare che comincia il giorno 16 | 19,1 | 18 | mai | 21,8 |
+
+I profili sono ipotesi, non dati di giocatori. Il limite di due video al giorno è invariato.
+
+Quanto pesano i premi sulle entrate di una carriera, in fondi, per un giocatore regolare:
+
+| Carriera | Solo Pass gratuito | Con Premium | Cassa Argento settimanale, valore medio |
+|---|---:|---:|---|
+| Comunale | 20% | 35% | 11,8 settimane di entrate |
+| Regionale | 15% | 26% | 8,7 settimane |
+| Deputato | 10% | 16% | 5,5 settimane |
+
+**Da decidere.** La Cassa Argento a 5.000 € e il premio di 1.000 € ogni 250 XP dopo il livello 30 seguono la richiesta di raddoppiare i fondi. Nelle carriere comunali la cassa settimanale pesa molto: se si vuole contenerla, conviene agire su quella e non sul Pass.
+
+### 5. Collaudo generale
+
+**Giro completo delle prove automatiche** (versione `20261224-10`, 563 prove; la `-11` cambia solo due frasi tradotte):
+
+| Gruppo | Esito |
+|---|---|
+| Primo giro, quattro prove alla volta | 560 PASS su 563 |
+| Le tre rimaste, ripetute da sole | 3 PASS: `check-evolution-i18n` e `check-poll-election-consistency` erano cadute per il carico del Mac; `check-mp-activities-ui` aveva trovato una frase inglese mancante, corretta e riprovata sulla `-11` |
+| `check-app-identity`, `check-appodeal` | PASS, eseguite nella cartella principale perché nelle copie di prova manca il progetto iOS |
+| `check-published-site` | SKIPPED: chiede l'indirizzo di un sito pubblicato aperto, e TEST è protetto da password |
+| Dopo l'ultima correzione, sulla `-11` | 11 PASS su 11: timbro, pubblicazione, caricamento, lingue, Multiplayer, Android |
+
+**Prove lunghe**, eseguite sulle versioni da `-6` a `-9`. Dopo la `-6` i motori della carriera non sono cambiati: solo testi, traduzioni e aspetto.
+
+| Prova | Esito |
+|---|---|
+| `check-long-run`, 30 anni, sette carriere, modalità veloce (senza scrivere il salvataggio nel browser) | PASS |
+| `check-calendar-years`, a pezzi: in un colpo solo supera il limite di tempo | PASS in tre parti |
+| `check-responsive`, 12 larghezze per 83 schermate | PASS |
+| `check-widths`, 728 pagine e schede da 320 a 1440 px | PASS |
+| `audit-responsive-ui`, `audit-ui-widths`, `audit-modes`, `audit-buttons`, `audit-button-latency` | PASS |
+| `check-i18n-audit`, sei livelli a 10 e 130 settimane | PASS; ogni testo trovato è stato corretto e il livello ripetuto |
+| `check-i18n-audit`, campioni a 60, 200 e 260 settimane | PASS, tranne deputato a 260 settimane |
+| `check-language-live` | PASS su una parte su quattro della carriera comunale; il resto **non eseguito** |
+
+**Limite noto, minimo.** In inglese, a circa cinque anni di carriera, un elenco di coalizione molto lungo può mostrare in italiano il nome accorciato di un partito inventato («Nuova forza civic…»). Il nome intero è tradotto.
+
+Schermate nuove: `zip58/menu/` e `zip58/proteste/` (cinque lingue).
+
+### 6. Che cosa resta, e a chi tocca
+
+| Voce | Stato | Chi |
+|---|---|---|
+| Prezzo e prodotto del Pass Premium; i tre prezzi delle casse | NEEDS OWNER | Titolare |
+| Vendita delle casse: `CHEST_SALE_AUTHORIZED` e `CHEST_SALES_ENABLED` restano spente | NEEDS OWNER | Titolare e legale |
+| Acquisti veri su Google Play e App Store: rinnovo, rimborso, revoca, ripristino | BLOCKED | Prodotti negli store e account di prova |
+| Incassi, riempimento e impressioni Appodeal | BLOCKED | Dashboard del titolare |
+| Notifiche consegnate davvero | BLOCKED | Firebase, Apple e un telefono |
+| Partita interrotta e ripresa su due telefoni e due reti | BLOCKED | Due telefoni veri |
+| App per iPhone e pacchetto Android firmato per lo store | BLOCKED | Chiave di produzione e firma Apple |
+| Impostare `ADMIN_SETUP_CODE` su TEST, poi aprire `/admin` | NEEDS OWNER | Titolare, `docs/area-amministrativa.md` |
+| Registrare gli account di prova `qa.all.rewards` e `qa.normale` | NEEDS OWNER | Titolare |
+| Build dei rami nella dashboard Cloudflare | NEEDS OWNER | Titolare, `build-cloudflare.md` |
+| Quattro variabili di Production da registrare prima di unire in `main` | NEEDS OWNER | Titolare, `build-cloudflare.md` |
+| Orario dei lavori periodici su Production | NEEDS OWNER | Titolare |
+| Nove punti legali, privacy di chat e casse | NEEDS OWNER | Titolare e legale |
+| Rilettura di francese, spagnolo e russo da madrelingua | Consigliata | Titolare |
+| L'abbonamento dice «Ogni due mesi», ma le stagioni durano 31 giorni | NEEDS OWNER | Titolare |
+
+**Ordine di pubblicazione.** Prima il Worker e il database, poi l'app: l'app nuova usa risposte che il Worker vecchio non dà.
+
+### 7. Pubblicazione su TEST
+
+| Controllo | Risultato |
+|---|---|
+| Versione TEST | `c1c2e206-e9b8-4c1f-a0e3-39ca51cd1131`, timbro `20261224-11`, commit `8a1bb92d` |
+| Copia del database prima della pubblicazione | Fatta: 58,5 MB, riaperta e contata |
+| Migrazione 0028 | Provata due volte sulla copia. Su TEST non c'erano righe da spostare; registrata dopo averlo verificato |
+| Righe prima e dopo | 82 tabelle, nessuna riga persa; solo piccole attività nuove del Multiplayer |
+| Accesso da fuori | 401 «Accesso riservato» su gioco, API e `/admin` |
+| Lavori periodici | Eseguiti al quarto d'ora, senza errori |
+| Production | Invariata: versione `393bff42-ef48-46f4-9b7d-da75aa9cae0a` |
+
+Non provato: il gioco aperto sul sito TEST, perché serve la password del titolare.
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
 - **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).
