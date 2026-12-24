@@ -9,7 +9,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, send, version }
   await openCareer({ evaluate, goto, waitFor: wait });
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   let started = false;
-  for (const motion of ['complete', 'ridotte', 'off']) for (const slow of [1, 4]) {
+  for (const motion of ['full', 'reduced', 'off']) for (const slow of [1, 4]) {
     await evaluate(`localStorage.setItem('politicando.settings.v1', JSON.stringify({ newsPopup: 'off', language: 'it', weeklyReport: 'off', sceneMotion: ${JSON.stringify(motion)} })); true`);
     if (!started) {
       await openCareer({ evaluate, goto, waitFor: wait }); await pause(600);
@@ -25,4 +25,4 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, send, version }
   }
 });
 console.table(rows);
-if (process.argv.includes('--check')) { const c = rows['complete · CPU 1×']; assert.ok(c.fps >= 50, `Complete a velocità normale: almeno 50 fps (${c.fps}).`); assert.ok(rows['complete · CPU 4×'].fps >= 24, `Complete con CPU 4× rallentata: almeno 24 fps (${rows['complete · CPU 4×'].fps}).`); console.log('Prestazioni delle scene nei limiti.'); }
+if (process.argv.includes('--check')) { const c = rows['full · CPU 1×']; assert.ok(c.fps >= 50, `Complete a velocità normale: almeno 50 fps (${c.fps}).`); assert.ok(rows['full · CPU 4×'].fps >= 24, `Complete con CPU 4× rallentata: almeno 24 fps (${rows['full · CPU 4×'].fps}).`); console.log('Prestazioni delle scene nei limiti.'); }
