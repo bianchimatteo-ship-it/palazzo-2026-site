@@ -29,6 +29,7 @@ Lo strumento rifiuta di scrivere su un database il cui nome non finisce in `-tes
 - Copia prima dell'intervento: `politicando-accounts-test-20261223-zip57.sql` (58.488.960 byte, integrità verificata), nella cartella `backup-politicando-test` accanto al progetto.
 - Lo schema era già identico ai 23 file: **0 istruzioni eseguite, 13 nomi registrati** (0011–0023). Seconda esecuzione: nessuna modifica.
 - `0024_season_one.sql` (inizio comune della Stagione 1) rinomina le righe di prova precedenti al 25/12/2026 ore 12:59; non cancella nulla.
+- `0028_season_one_dates.sql` fa lo stesso con le date decise il 24/12/2026: la Stagione 1 comincia il 26/12/2026 alle 23:59 (Roma). Le righe di prova precedenti prendono il nome della prova; nessuna riga, premio o acquisto viene cancellato.
 - `0025_season_history.sql` aggiunge due tabelle nuove per lo storico delle classifiche (`mp_season_archive`, `mp_season_standings`), un indice e quattro trigger che rifiutano di cancellare una riga o di cambiare un punteggio. Non tocca ciò che esiste.
 - `0026_party_logos.sql` aggiunge una tabella nuova (`mp_logos`) per i loghi caricati nel Multiplayer: al massimo 24 KB l’uno e dodici per account, cancellati con l’account.
 

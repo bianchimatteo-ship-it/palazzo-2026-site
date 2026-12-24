@@ -19,7 +19,7 @@ Nessun prezzo è scritto nel codice: in vendita arriverebbe dallo store, su TEST
 | Cassa | Ipotesi | Ragione |
 |---|---|---|
 | Argento | 0,99 € | è l’unica con un’estrazione e dà soprattutto risorse di carriera che si ottengono anche giocando: deve restare la spesa minima |
-| Tricolore | 2,49 € | tre oggetti estetici certi: meno del Pass, che ne dà molti di più in sessanta giorni |
+| Tricolore | 2,49 € | tre oggetti estetici certi: meno del Pass, che ne dà molti di più in trentuno giorni |
 | Presidenziale | 4,99 € | un completo e due oggetti animati che non si trovano altrove: il prezzo più alto resta sotto quello di un Pass con molti più premi |
 
 I tre prezzi vanno approvati dal titolare insieme a quello del Pass: se il Pass costasse meno della Presidenziale, l’offerta migliore andrebbe comunque mostrata per prima.

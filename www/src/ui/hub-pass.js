@@ -25,13 +25,13 @@ export function levelProgress(pass) { const rules = rulesOf(pass), next = Math.m
 export const levelTotal = (pass, level) => xpAt(level, rulesOf(pass));
 // EVERYTHING a level gives, one entry for each thing, in the order they are said: the objects, the voucher, the chest, the days without ads
 export function partsOf(row) {
-  return [...(row.items ?? []).map(id => ({ kind: 'oggetto', id, name: itemName(id), what: kindOf(id), text: WHERE[slotOf(id)] ?? '' })),
+  return [...(row.items ?? []).map(id => ({ kind: 'oggetto', id, name: itemName(id), what: kindOf(id), text: avatarItemOf(id) ? '' : WHERE[slotOf(id)] ?? '' })),
     ...(row.voucher ? [{ kind: 'buono', option: row.voucher, name: `${amountOf(row.voucher)} · ${resourceName(row.voucher.type)}`, what: 'Buono', text: 'Va nel deposito premi: lo assegni a una carriera quando vuoi.' }] : []),
     ...(row.chest ? [{ kind: 'cassa', chest: row.chest, name: CHEST_KINDS[row.chest].name, what: 'Cassa', text: 'Va nel deposito premi e la apri quando vuoi.' }] : []),
     ...(row.adFreeDays ? [{ kind: 'adfree', days: row.adFreeDays, name: `${row.adFreeDays} giorni di Ad-Free`, what: 'Niente pubblicità', text: 'Partono al riscatto, o dopo l’abbonamento Ad-Free se ne hai uno attivo.' }] : [])];
 }
 const partArt = (part, avatar) => (part.kind === 'cassa' ? chestSvg(part.chest, { size: 64 }) : part.kind === 'buono' ? glyph(RESOURCE_GLYPH[part.option.type], 30) : part.kind === 'adfree' ? glyph('shield', 30) : itemPicture(part.id, avatar, 84));
-export const partsList = (row, avatar, state = '') => `<ul class="hb-parts">${partsOf(row).map(part => `<li class="hb-part is-${part.kind}"><span class="hb-part-art${part.option ? ` is-${part.option.type}` : ''}">${partArt(part, avatar)}</span><div><b>${esc(part.name)}</b><small>${esc(part.what)}</small><p>${esc(part.text)}</p></div>${state}</li>`).join('')}</ul>`;
+export const partsList = (row, avatar, state = '') => `<ul class="hb-parts">${partsOf(row).map(part => `<li class="hb-part is-${part.kind}"><span class="hb-part-art${part.option ? ` is-${part.option.type}` : ''}">${partArt(part, avatar)}</span><div><b>${esc(part.name)}</b><small>${esc(part.what)}</small>${part.text ? `<p>${esc(part.text)}</p>` : ''}</div>${state}</li>`).join('')}</ul>`;
 // the picture of a reward in the track: the thing itself, never a stand-in. A chest that shares its level with a voucher or an object shows both.
 const extraOf = (row, avatar) => (!row.chest ? '' : row.voucher ? `<span class="hb-cell-plus is-voucher">${coin(row.voucher)}</span>` : row.items?.length ? `<span class="hb-cell-plus">${itemArt(row.items[0], { avatar, size: 60 })}</span>` : '');
 export function rewardArt(row, avatar, size) {
