@@ -2021,6 +2021,16 @@ export function committeeAction(input, env, actionId, target = {}) {
   return { ctx, committee, lines };
 }
 // The party's parliamentarians are asked to follow the line: the group closes ranks, individual contacts cool.
+// A decision of the secretariat whose rules live in core/party-office.js: the engine checks who decides, takes the cost, applies what touches the player and writes the diary.
+export function secretariatWork(input, env, { cost = {}, title, tone = 'good', run }) {
+  const ctx = asSecretary(input, cost);
+  const result = run(ctx.game.party, { game: ctx.game, week: ctx.game.week.index, date: env.currentDate, book: treasuryBook }) ?? {};
+  const lines = [...(result.lines ?? [])];
+  if (result.currents) for (const current of ctx.game.party.currents ?? []) changeRelation(ctx.game, current.id, result.currents);
+  if (result.effects) applyEffects(ctx, result.effects, null, lines, { source: title });
+  addLog(ctx.game, env.currentDate, 'partito', title, lines, tone);
+  return { ctx, lines };
+}
 export function disciplineGroup(input, env) {
   const ctx = asSecretary(input, { ap: 1, capital: 3 });
   cooldown(ctx.game.party, 'discipline', 6, ctx.game.week.index);
@@ -2571,6 +2581,13 @@ function weeklySystems(ctx, env, date, closing, lines, specials) {
     const partyOps = settlePartyOps(party.org, { week: closing, date, rand: () => draw(game) });
     lines.push(...partyOps.lines.slice(0, 2));
     if (partyOps.support) applyEffects(ctx, { party: { support: partyOps.support } }, null, [], { source: 'Operazioni della tesoreria del partito' });
+    // The secretariat (core/party-office.js, handed over by the store): the membership card ages, the tasks that fall due are decided.
+    if (env.office) {
+      const office = env.office.officeWeek(party.org, { week: closing, roll: () => draw(game), appointments: game.appointments ?? {}, book: treasuryBook, addMembers });
+      lines.push(...office.lines.slice(0, 2));
+      if (office.lines.length) addLog(game, date, 'partito', 'Incarichi della segreteria', office.lines, 'neutral');
+      if (Object.keys(office.effects.stats).length || office.effects.prep) applyEffects(ctx, office.effects, null, [], { source: 'Lavoro della segreteria' });
+    }
     // Territorial committees: their week, and a decision when one of the player's own territory is in trouble.
     if (party.org.committees?.length) {
       const territory = advanceCommittees(party.org, { rand: () => draw(game), week: closing, regionalShares: env.regionalShares ?? {}, nationalShare: env.pollShare ?? null, currents: party.currents, campaignActive: env.campaign?.status === 'active', founder: party.affiliation === 'founder', line: party.line ?? null, preferredLines: CURRENT_LINES, homeRegion: game.place?.region ?? null, ownPerks: game.finance?.perks ?? {}, cadres: party.life?.cadres ?? [] });

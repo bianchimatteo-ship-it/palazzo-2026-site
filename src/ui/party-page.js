@@ -17,6 +17,8 @@ import { partyOpsAvailability } from '../core/career-engine.js?v=20261224-12';
 import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261224-12';
 import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261224-12';
 import { renderActionFirst } from './action-first.js?v=20261224-12';
+import { renderCardStudio, renderOperations, renderOrgDashboard } from './party-office-view.js?v=20261224-12';
+import { canPartyAct } from '../core/party-roles.js?v=20261224-12';
 import { donut } from './chart-kit.js?v=20261224-12';
 
 const SOURCE_LABELS = { real: 'Dato reale verificato', user: 'Creato da te', simulation: 'Simulazione' };
@@ -158,7 +160,7 @@ function independentPaths(state) {
     <div class="sx-actions"><button type="button" class="primary-button" data-action="scroll-to" data-target="fonda-partito">Fonda un nuovo partito ${arrow}</button><button type="button" class="secondary-button" data-action="scroll-to" data-target="aderisci-partito">Aderisci a un partito</button></div>` });
 }
 
-export function renderPartyPage(state, { tab = null, record = null, logoFor = () => null, selectable = [], territory = {}, filters = {}, leavePreview = null } = {}) {
+export function renderPartyPage(state, { tab = null, record = null, logoFor = () => null, selectable = [], territory = {}, filters = {}, leavePreview = null, office = null } = {}) {
   if (!state.game) return '';
   const party = state.game.party;
   const tabs = partyTabs(state);
@@ -169,9 +171,9 @@ export function renderPartyPage(state, { tab = null, record = null, logoFor = ()
   else if (active === 'panoramica') body = `${alerts(state)}<div class="pp-cols"><div>${card({ kicker: 'IDENTITÀ', title: partyName(record) || party.label, body: identity(party, record, logoFor) })}${card({ kicker: 'EQUILIBRI INTERNI · SIMULATI', title: 'Le aree del partito', body: currentsCard(party) })}</div><div>${card({ kicker: 'LA TUA POSIZIONE · SIMULAZIONE', title: party.rankTitle, body: positionCard(state, track) })}${card({ kicker: 'NEL PAESE', title: 'Il partito nei sondaggi', body: countryCard(state) })}</div></div>${membershipCard(state, leavePreview)}`;
   else if (active === 'ruoli') body = `${track?.odds ? renderOddsCard(track) : ''}${renderPartyPosition(state, { parties: selectable, withSecretary: false })}`;
   else if (active === 'vita') body = renderPartyLife(state, filters);
-  else if (active === 'organizzazione') body = party.org ? `<section class="sx-card pp-org">${renderOrganizationPanel(state)}</section>` : '<p class="sx-empty">Organizzazione non disponibile.</p>';
+  else if (active === 'organizzazione') body = party.org ? `<section class="sx-card pp-org">${renderOrganizationPanel(state, { dashboard: renderOrgDashboard(state), cardStudio: state.ui?.orgTab === 'tessera' ? renderCardStudio(state, { filters, record, logoFor, canDecide: canPartyAct(party, 'quota-tesseramento').ok }) : ' ' })}</section>` : '<p class="sx-empty">Organizzazione non disponibile.</p>';
   else if (active === 'territorio') body = renderCommitteesPanel(state, territory);
-  else if (active === 'segreteria') body = renderSecretaryDesk(state);
+  else if (active === 'segreteria') body = `${party.org ? renderOperations(state, office) : ''}${renderSecretaryDesk(state)}`;
   else body = historyTab(state);
   const troubled = (party?.org?.committees ?? []).filter(item => ['crisi', 'perdita-controllo'].includes(item.status)).length;
   const openRequests = (party?.life?.requests ?? []).filter(item => ['aperta', 'trattativa'].includes(item.stage)).length;

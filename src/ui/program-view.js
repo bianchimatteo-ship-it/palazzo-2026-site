@@ -2,6 +2,7 @@
 // the commitments of the coalition, and what the rivals promise. Every button here calls the store (makePromise, modifyPromise, withdrawPromise, announcePromise): nothing is decorative.
 import { AMBITIONS, COMMITMENT_KINDS, PROMISE_SCOPES, PROMISE_SETTLED, PROMISE_STATES, promiseLine } from '../core/program-engine.js?v=20261224-12';
 import { AREA_BY_ID, INSTRUMENT_KINDS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261224-12';
+import { chainBlock } from './promise-chain.js?v=20261224-12';
 import { badge, bar, card, empty, esc, kpi, num } from './sections-kit.js?v=20261224-12';
 import { glyph, inkOn } from './visuals.js?v=20261224-12';
 import { partyIdentity } from './party-identity.js?v=20261224-12';
@@ -70,7 +71,7 @@ function stagesBlock(promise, settled) {
     <p class="pp-verdict"><b>Verdetto</b> ${esc(promise.verdict ?? 'Non ancora valutata.')}</p></div>`;
 }
 const RESPONSIBLE = { candidato: 'Tu', partito: 'Il partito, con te', coalizione: 'Gli alleati, con te', governo: 'Il governo che guidi' };
-function promiseCard(promise, { campaign, allies = [], agenda = null, cover = null }) {
+function promiseCard(promise, { campaign, allies = [], agenda = null, cover = null, context = null }) {
   const settled = PROMISE_SETTLED.includes(promise.status);
   const weeksLeft = promise.dueWeek - (promise.currentWeek ?? promise.dueWeek);
   const scope = PROMISE_SCOPES[promise.scope]?.label ?? promise.scope;
@@ -104,7 +105,8 @@ function promiseCard(promise, { campaign, allies = [], agenda = null, cover = nu
       <div class="pp-meter"><span><b>Avanzamento effettivo</b><em>${num(promise.progress ?? 0, 0)}%</em></span>${bar(promise.progress ?? 0, progressTone)}</div>
       <div class="pp-meter"><span><b>Tempo</b><em class="is-${timeTone}">${esc(timeLabel)}</em></span>${bar(settled ? 100 : elapsed, timeTone === 'good' ? 'good' : timeTone)}</div>
     </div>
-    ${!settled && agenda ? `<p class="pb-next" data-promise-agenda="${esc(promise.id)}">${glyph('target', 16)}<span><b>Prossimo passo</b> ${esc(agenda.next.text)}</span><button type="button" class="secondary-button" data-ask-open="${esc(agenda.next.nav)}"${agenda.next.tab ? ` data-ask-tab="${esc(agenda.next.tab)}"` : ''}>Apri la schermata utile</button></p>` : settled && promise.evidence ? `<p class="pb-next is-closed"><span><b>Prova</b> ${esc(promise.evidence)}</span></p>` : ''}
+    ${context ? chainBlock(promise, context, { agenda, settled }) : ''}
+    ${settled && promise.evidence ? `<p class="pb-next is-closed"><span><b>Prova</b> ${esc(promise.evidence)}</span></p>` : ''}
     <details class="pb-full" data-remember="promessa-${esc(promise.id)}"><summary>Scheda completa: impegno, prove e ostacoli</summary>
     <div class="pp-grid">
       <section class="pp-block"><h4>Che cosa hai promesso</h4><p>${esc(promise.intervention)}</p>${promise.problem ? `<small><b>Problema</b> ${esc(promise.problem)}</small>` : ''}</section>
@@ -142,6 +144,7 @@ function proposalCard(view, item, index, count) {
       <button type="button" class="ghost-button" data-proposal-move="${esc(item.id)}" data-dir="-1" aria-label="Sposta in alto"${index === 0 ? ' disabled' : ''}>↑</button><button type="button" class="ghost-button" data-proposal-move="${esc(item.id)}" data-dir="1" aria-label="Sposta in basso"${index === count - 1 ? ' disabled' : ''}>↓</button>
       <button type="button" class="${item.status === 'bozza' ? 'primary-button' : 'ghost-button'}" data-proposal-state="${esc(item.id)}" data-state="${item.status === 'bozza' ? 'pubblicata' : 'bozza'}">${item.status === 'bozza' ? 'Pubblica nel programma' : 'Riporta in bozza'}</button>
       <details class="program-modify"><summary class="ghost-button">Modifica</summary><form data-proposal-edit-form data-proposal-id="${esc(item.id)}">${proposalFields(view, item)}<button type="submit" class="primary-button">Salva le modifiche</button></form></details>
+      ${item.status === 'pubblicata' && !item.linked ? `<button type="button" class="primary-button" data-office="proposal-promise" data-office-value="${esc(item.id)}">Fanne una promessa</button>` : ''}
       ${item.status === 'pubblicata' && !item.billId ? `<button type="button" class="ghost-button" data-proposal-bill="${esc(item.id)}" title="Un disegno di legge vero: commissione, emendamenti, voti. Non diventa legge da solo e non è una promessa.">Presenta come disegno di legge</button>` : item.billId ? '<small class="program-link-none">Presentata come disegno di legge</small>' : ''}
       <button type="button" class="ghost-button" data-proposal-delete="${esc(item.id)}">Elimina</button></div>
     ${linkForm}</div></details>`;
@@ -210,7 +213,7 @@ export function renderProgram(state, view, filters = {}) {
   const compare = closed.length ? card({ kicker: 'VERIFICA', title: 'Promesso e realizzato', body: `<div class="sx-table-wrap"><table class="sx-table"><thead><tr><th scope="col">Area</th><th scope="col">Promesso</th><th scope="col">Stato</th><th scope="col">Realizzato</th></tr></thead><tbody>${closed.map(item => `<tr><td data-label="Area">${esc(item.label)}</td><td data-label="Promesso">${esc(item.intervention)}</td><td data-label="Stato">${stateChip(item.status)}</td><td data-label="Realizzato">${esc(item.evidence ?? '—')}${item.outcome ? ` · ${esc(item.outcome)}` : ''}</td></tr>`).join('')}</tbody></table></div>` }) : '';
   // Two pages in one tab, both always built: what I promised (the game checks it) and what I propose (a document). The switch only hides the other one.
   const part = filters.programPart === 'programma' && view.proposals ? 'programma' : 'promesse', cover = coverageOf(promises, view.credibility.room), { bar: tools, shown, state: shownState } = promiseFilters(promises, filters), allies = alliesOf(state);
-  const list = shown.length ? `<div class="program-list">${shown.map(item => promiseCard(item, { campaign: view.campaign, allies, agenda: view.agenda?.[item.id] ?? null, cover: cover[item.id] })).join('')}</div>` : `<p class="sx-empty">${promises.length ? shownState === 'aperte' ? 'Nessuna promessa aperta. Ogni impegno è una responsabilità: sceglili con cura.' : 'Nessuna promessa con questi filtri.' : 'Non hai ancora preso impegni con gli elettori. La prima promessa si registra qui sotto.'}</p>`;
+  const list = shown.length ? `<div class="program-list">${shown.map(item => promiseCard(item, { campaign: view.campaign, allies, agenda: view.agenda?.[item.id] ?? null, cover: cover[item.id], context: { state, view, week } })).join('')}</div>` : `<p class="sx-empty">${promises.length ? shownState === 'aperte' ? 'Nessuna promessa aperta. Ogni impegno è una responsabilità: sceglili con cura.' : 'Nessuna promessa con questi filtri.' : 'Non hai ancora preso impegni con gli elettori. La prima promessa si registra qui sotto.'}</p>`;
   return `<div class="program-page">${view.proposals ? partSwitch(part, { promesse: live.length, programma: view.proposals.list.length }) : ''}
     <div class="pb-part" data-program-part="promesse" role="tabpanel"${part === 'promesse' ? '' : ' hidden'}>
       ${promiseBoard(view, promises)}

@@ -412,6 +412,7 @@
     "check:billing-storekit": "node scripts/check-billing-storekit.mjs",
     "check:ads-mrec": "node scripts/check-ads-mrec.mjs",
     "check:chests": "node scripts/check-chests.mjs",
+    "check:party-office": "node scripts/check-party-office.mjs",
     "check:mp-parity": "node scripts/check-mp-parity.mjs",
     "check:mp-clubs": "node scripts/check-mp-clubs.mjs",
     "check:mp-rooms-ui": "node scripts/check-mp-rooms-ui.mjs",

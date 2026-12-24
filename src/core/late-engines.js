@@ -8,9 +8,10 @@ const LOADERS = {
   regime: () => import('./regime-engine.js?v=20261224-12'),
   scene: () => import('./scene-engine.js?v=20261224-12'),
   referendum: () => import('./referendum-engine.js?v=20261224-12'),
-  lab: () => import('./test-lab.js?v=20261224-12')
+  lab: () => import('./test-lab.js?v=20261224-12'),
+  office: () => import('./party-office.js?v=20261224-12')
 };
-const FILES = { news: './news-engine.js', regime: './regime-engine.js', scene: './scene-engine.js', referendum: './referendum-engine.js', lab: './test-lab.js' };
+const FILES = { news: './news-engine.js', regime: './regime-engine.js', scene: './scene-engine.js', referendum: './referendum-engine.js', lab: './test-lab.js', office: './party-office.js' };
 const loaded = {};
 let pending = null;
 let attempts = 0;
@@ -42,7 +43,8 @@ export const late = {
   regime: () => need('regime'),
   scene: () => need('scene'),
   referendum: () => need('referendum'),
-  lab: () => need('lab')
+  lab: () => need('lab'),
+  office: () => need('office')
 };
 const call = (key, name) => (...args) => need(key)[name](...args);
 

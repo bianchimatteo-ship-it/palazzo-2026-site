@@ -111,7 +111,7 @@ function officialsPanel(state) {
 }
 
 const band = (id, number, title, hint) => `<div class="org-band" data-org-band="${id}"><span class="org-band-no">${number}</span><div><strong>${title}</strong><small>${hint}</small></div></div>`;
-export function renderOrganizationPanel(state) {
+export function renderOrganizationPanel(state, { dashboard = '', cardStudio = '' } = {}) {
   const game = state.game;
   const party = game?.party;
   const org = party?.org;
@@ -125,7 +125,7 @@ export function renderOrganizationPanel(state) {
   const selections = Object.values(org.selections ?? {}).slice(-4).reverse();
   const vitality = sections.length ? sections.reduce((sum, item) => sum + item.vitality * item.members, 0) / Math.max(1, org.members) : null;
   const organs = ORGANS.map(item => `<li class="${item.level === organ.level ? 'current' : item.level < organ.level ? 'done' : ''}"><span>${esc(item.label)}</span><small>${esc(item.scope)}</small></li>`).join('');
-  const tab = ['struttura', 'dirigenti', 'congresso'].includes(state.ui?.orgTab) ? state.ui.orgTab : 'struttura';
+  const tab = ['struttura', 'tessera', 'dirigenti', 'congresso'].includes(state.ui?.orgTab) ? state.ui.orgTab : 'struttura';
   const structureBlock = `    ${band('struttura', '2', 'Struttura', 'organi, congresso, selezioni e crescita degli iscritti')}
     <div class="org-grid">
       <div><div class="home-section-heading"><div><span class="section-kicker">ORGANI INTERNI</span></div></div><ol class="organ-ladder">${organs}</ol>
@@ -149,21 +149,15 @@ export function renderOrganizationPanel(state) {
     ${officialsPanel(state)}
 `;
   const congressBlock = congressPanel(state, org, weeksToCongress, selections);
-  const tabs = `<nav class="org-tabs" role="tablist" aria-label="Sezioni del partito">${[['struttura', 'Organizzazione e struttura'], ['dirigenti', 'Dirigenti e incarichi'], ['congresso', 'Congresso']].map(([id, label]) => `<button type="button" role="tab" class="org-tab${tab === id ? ' is-on' : ''}" aria-selected="${tab === id}" data-org-tab="${id}">${label}</button>`).join('')}</nav>`;
+  const tabs = `<nav class="org-tabs" role="tablist" aria-label="Sezioni del partito">${[['struttura', 'Organizzazione e struttura'], ...(cardStudio ? [['tessera', 'Tessera']] : []), ['dirigenti', 'Dirigenti e incarichi'], ['congresso', 'Congresso']].map(([id, label]) => `<button type="button" role="tab" class="org-tab${tab === id ? ' is-on' : ''}" aria-selected="${tab === id}" data-org-tab="${id}">${label}</button>`).join('')}</nav>`;
   return `<section class="party-org">
     ${illustration('piazza', 'org-art')}<div class="home-section-heading"><div><span class="section-kicker">IL PARTITO COME ORGANIZZAZIONE · SIMULAZIONE</span><h2>Siedi in: ${esc(organ.label)}</h2><p class="section-subtitle">${esc(organ.detail)}</p></div>${stateBadge(cohesionState, cohesionLabel)}</div>
     ${band('riepilogo', '1', 'Riepilogo', 'come sta il partito oggi')}
     ${ringRow([{ value: org.cohesion, label: 'Coesione', tone: ringTone(org.cohesion, { good: 65, bad: 45 }) }, { value: org.discipline, label: 'Disciplina', sub: 'personale', tone: ringTone(org.discipline, { good: 60, bad: 35 }) }, Number.isFinite(vitality) ? { value: vitality, label: 'Vitalità', sub: 'sezioni', tone: ringTone(vitality, { good: 60, bad: 25 }) } : null, Number.isFinite(party.support) ? { value: party.support, label: 'Sostegno', sub: 'interno', tone: ringTone(party.support) } : null], { label: 'Stato del partito' })}
-    <div class="org-kpis">
-      <div class="k-members"><small>ISCRITTI</small><strong>${num(org.members, 0)}</strong>${stateBadge(growthState, `${TREND_LABELS[growthState]} ${org.growth ? `${signed(org.growth)}%` : ''}`.trim())}</div>
-      <div class="k-militants"><small>MILITANTI ATTIVI</small><strong>${num(org.militants, 0)}</strong><span>${num(org.members ? org.militants / org.members * 100 : 0, 0)}% degli iscritti</span></div>
-      <div class="k-cadres"><small>DIRIGENTI</small><strong>${num(org.cadres, 0)}</strong><span>negli organi</span></div>
-      <div class="k-sections"><small>SEZIONI</small><strong>${org.sections.length}</strong><span>${org.founder ? 'sezioni territoriali' : 'federazioni regionali'}</span></div>
-      <div class="k-treasury"><small>TESORERIA</small><strong>${euro(org.treasury.balance)}</strong><span>${esc(treasuryOutlook(org).statusLabel)}</span></div>
-    </div>
+    ${dashboard}
     ${rewardOffer('tesoreria', 'organizzazione', game)}
     ${tabs}
-    ${tab === 'struttura' ? structureBlock : tab === 'dirigenti' ? leadersBlock : congressBlock}
+    ${tab === 'struttura' ? structureBlock : tab === 'tessera' ? cardStudio : tab === 'dirigenti' ? leadersBlock : congressBlock}
     <p class="parliament-note">Iscritti, sezioni, organi, conflitti e tesoreria sono una simulazione di gioco anche quando il partito è reale: non descrivono l’organizzazione effettiva del partito.</p>
   </section>`;
 }

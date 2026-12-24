@@ -33,9 +33,13 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version, errors
   const text = await evaluate(`(() => { const card = document.querySelector('[data-promise-agenda]').closest('.program-promise'); card.querySelector('.pb-full').open = true; return card.innerText; })()`);
   assert.match(text, /Strumento e responsabile/i); assert.match(text, /Costo e copertura/i); assert.match(text, /Avanzamento/); assert.match(text, /Prossimo passo/); assert.match(text, /alla scadenza|In ritardo/);
   assert.equal(await evaluate(`document.querySelectorAll('[data-promise-board] .sx-kpi').length`), 8, 'In alto le otto cifre delle promesse.');
-  const target = await evaluate(`document.querySelector('[data-promise-agenda] [data-ask-open]').dataset.askOpen`);
-  await evaluate(`document.querySelector('[data-promise-agenda] [data-ask-open]').click(), true`); await pause(1200);
-  assert.equal(await evaluate(`location.hash`), `#${target}`, 'Il pulsante apre la schermata utile.');
+  const steps = await evaluate(`[...document.querySelector('[data-promise-chain]').querySelectorAll('.pch-steps li')].map(item => ({ label: item.querySelector('strong').textContent, done: item.classList.contains('is-done') }))`);
+  assert.deepEqual(steps.map(item => item.label), ['Promessa', 'Proposta', 'Decisione', 'Legge', 'Attuazione', 'Risultato'], 'La catena della promessa ha sei passaggi.');
+  assert.ok(steps[0].done && !steps[5].done, 'Annunciare una promessa non la realizza.');
+  assert.ok(await evaluate(`document.querySelectorAll('[data-promise-chain] .pch-needs li').length >= 3 && document.querySelectorAll('[data-promise-chain] .pch-facts div').length >= 4`), 'Requisiti, destinatari, istituzione e costi sono nella scheda.');
+  const before = await evaluate(`location.hash + document.querySelector('.program-page')?.innerText.length`);
+  await evaluate(`document.querySelector('[data-promise-agenda] button').click(), true`); await pause(1200);
+  assert.notEqual(await evaluate(`location.hash + document.querySelector('.program-page')?.innerText.length`), before, 'Il pulsante porta direttamente all’azione.');
   assert.deepEqual(errors, [], 'Nessun errore JavaScript.');
   console.log('Agenda delle promesse (Chrome): scheda con area, avanzamento, scadenza, prossima azione e collegamento alla schermata.');
 });
