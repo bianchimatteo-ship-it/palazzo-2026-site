@@ -1,7 +1,7 @@
 // MULTIPLAYER — the decisive facts of a match told with the scenes of the career (ui/outcome-scene.js): the vote, the law in the assembly, the confidence, the end. The figures are the ones of the server; a scene plays once for each fact on this
 // device and then stays still (a redraw, another page or a new visit never start it again), and follows «Animazioni delle scene».
-import { outcomeArt } from './outcome-scene.js?v=20261224-13';
-import { esc } from './sections-kit.js?v=20261224-13';
+import { outcomeArt } from './outcome-scene.js?v=20261225-1';
+import { esc } from './sections-kit.js?v=20261225-1';
 const KEY = 'politicando.mp.scene';
 // the scene on its way: a redraw in the meantime (a portrait that arrives, the clock) goes on from the same instant instead of cutting it or starting again
 const LENGTH = 2200; let playing = null;

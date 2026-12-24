@@ -8,7 +8,7 @@
 const words = text => Object.freeze(text.trim().split(/\s+/));
 export const PLAY = words(`
   castOpenVote startDebateScene sceneChoose sceneAbandon sceneSkip startRallyScene startActivityScene startTalkShowScene countrySceneStart countrySceneChoose countrySceneClose cinematicDone euAct diplomacyAction
-  regimeOrgAct regimeDecide regimePush regimeAct civicAct personAct appoint figureAct composeList moveOnList lawCycleAct personalToggle personalAct personalDecide civicDecide radicalPromote radicalFound radicalMovementAct
+  regimeOrgAct regimeLand regimeDecide regimePush regimeAct civicAct personAct appoint figureAct composeList moveOnList lawCycleAct personalToggle personalAct personalDecide civicDecide radicalPromote radicalFound radicalMovementAct
   radicalMovementDecide radicalAction cabinetAction ministryAction markPromisesReminded actOnRequest startInitiative organizeInitiative depositInitiative withdrawInitiative startChallenge abandonChallenge addProposal editProposal
   setProposalState moveProposal deleteProposal linkProposal makePromise modifyPromise setPromisePriority negotiatePromise proposalToBill withdrawPromise announcePromise advanceElectionNight answerElectionNight concludeElectionNight
   clearCampaign dismissCelebration dismissOutcome setCampaignPicks openCandidacyRoute candidacyPrepAction clearCandidacyPrep startCampaign performCampaignActivity decideCampaignEvent setCampaignStrategy planCampaignActivity unplanCampaignActivity setCampaignGoal publishSocial replySocial manageSocial reactSocial socialGroup setSocialProfile openTalk moveTalk signTalk leaveTalk breakTalkPact negotiateCampaignAlliance

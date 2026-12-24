@@ -39,7 +39,7 @@ try {
     await goto(); await pause(1500);
     ok(await click('.menu-multiplayer[data-menu="multiplayer"]'), 'ingresso Multiplayer');
     await waitFor(() => evaluate(`Boolean(document.querySelector('.mp-hub'))`));
-    ok(await evaluate(`[...document.querySelectorAll('.mp-hub .mp-game strong')].map(b => b.innerText).join('|')`) === 'Partito contro partito|Corsa a Palazzo Chigi', 'hub: presenta i due modi di giocare');
+    ok(await evaluate(`[...document.querySelectorAll('.mp-hub.is-quick .mp-game strong')].map(b => b.innerText).join('|')`) === 'Partito contro partito|Corsa a Palazzo Chigi', 'hub: presenta i due duelli rapidi');
     await measure('v2-hub');
 
     // --- the creation: opponent, rules, politician, party, summary. Nothing is the AI unless chosen; the scenario and the Comune are the server's and are never asked

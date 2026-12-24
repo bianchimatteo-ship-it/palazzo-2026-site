@@ -1,12 +1,12 @@
 // «Persone e liste»: four rooms of the same page. The politicians around the player (cards with bond, ambition and strengths; the table to compare them), the posts of the party (who holds each one, what it needs,
 // what a nomination costs and does before confirming, what the last ones did), the lists of an election (a numbered ballot, moved by the secretary) and the figures of the other parties.
 // Nothing here computes: it draws peopleView, appointmentsView, partyLists and figuresView, and every button is one of the store's actions.
-import { avatarOf } from '../core/avatar.js?v=20261224-13';
-import { avatarSvg } from './avatar-svg.js?v=20261224-13';
-import { donut, radar, stackedBar } from './chart-kit.js?v=20261224-13';
-import { POSITIONS, listStrength, moveOnList, rememberListMove } from '../core/people-engine.js?v=20261224-13';
-import { badge, card, empty, esc, num, sectionHero, sectionTabs, signed } from './sections-kit.js?v=20261224-13';
-import { emblem, glyph } from './visuals.js?v=20261224-13';
+import { avatarOf } from '../core/avatar.js?v=20261225-1';
+import { avatarSvg } from './avatar-svg.js?v=20261225-1';
+import { donut, radar, stackedBar } from './chart-kit.js?v=20261225-1';
+import { POSITIONS, listStrength, moveOnList, rememberListMove } from '../core/people-engine.js?v=20261225-1';
+import { badge, card, empty, esc, num, sectionHero, sectionTabs, signed } from './sections-kit.js?v=20261225-1';
+import { emblem, glyph } from './visuals.js?v=20261225-1';
 
 // The face of a person: the avatar system of the game (stable by id, the base follows the stated gender; no gender → the neutral default), never a second engine.
 let GENDERS = new Map();
@@ -19,6 +19,8 @@ const button = (attr, value, action) => { const tag = action.priceText ?? (actio
 // The actions of a card: those possible now as buttons (each with its price); those blocked are not a column of grey buttons but one short line that still says why each is blocked.
 const actionBlock = (attr, id, actions) => {
   const open = actions.filter(action => action.available), shut = actions.filter(action => !action.available);
+  // one reason for all of them is said once
+  if (!open.length && shut.length > 1 && new Set(shut.map(action => action.reason)).size === 1) return `<p class="pp-blocked is-one"><i>Non ora</i><span><b>${shut.map(action => esc(action.label)).join(', ')}</b> <small>${esc(shut[0].reason ?? '')}</small></span></p>`;
   return `<div class="pp-actions">${open.map(action => button(attr, `${id}|${action.id}`, action)).join('')}</div>${shut.length ? `<p class="pp-blocked"><i>Non ora</i>${shut.map(action => `<span><b>${esc(action.label)}</b> <small>${esc(action.reason ?? '')}</small></span>`).join('')}</p>` : ''}`;
 };
 const SKILL_LABELS = { leadership: 'Leadership', organizzazione: 'Organizzazione', comunicazione: 'Comunicazione', territorio: 'Territorio', amministrazione: 'Amministrazione', parlamento: 'Parlamento', negoziazione: 'Negoziazione' };

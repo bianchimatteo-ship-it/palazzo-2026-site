@@ -1,13 +1,13 @@
 // The page «Social»: Piazza (what people write), Visione (short clips), Comunità (groups), the profile with its statistics and its settings, and the cards to take outside the game (share-card.js).
-import { CATEGORIES, CLIPS, GROUP_WORK, NETS, POST_KINDS, PRIVACY, REPLIES, SOCIAL, TONES } from '../data/simulation/social-rules.js?v=20261224-13';
-import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261224-13';
-import { avatarSvg } from './avatar-svg.js?v=20261224-13';
-import { sparkline } from './charts.js?v=20261224-13';
-import { glyph } from './visuals.js?v=20261224-13';
-import { esc, num, sectionHero, signed } from './sections-kit.js?v=20261224-13';
-import { keepNames } from '../core/i18n.js?v=20261224-13';
-import { MATCH } from '../core/match-guest.js?v=20261224-13';
-import { shareItems } from './share-card.js?v=20261224-13';
+import { CATEGORIES, CLIPS, GROUP_WORK, NETS, POST_KINDS, PRIVACY, REPLIES, SOCIAL, TONES } from '../data/simulation/social-rules.js?v=20261225-1';
+import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-1';
+import { avatarSvg } from './avatar-svg.js?v=20261225-1';
+import { sparkline } from './charts.js?v=20261225-1';
+import { glyph } from './visuals.js?v=20261225-1';
+import { esc, num, sectionHero, signed } from './sections-kit.js?v=20261225-1';
+import { keepNames } from '../core/i18n.js?v=20261225-1';
+import { MATCH } from '../core/match-guest.js?v=20261225-1';
+import { shareItems } from './share-card.js?v=20261225-1';
 
 const TABS = [['piazza', 'Piazza', 'megaphone'], ['visione', 'Visione', 'media'], ['comunita', 'Comunità', 'users'], ['profilo', 'Il tuo profilo', 'user'], ['condividi', 'Condividi fuori', 'link']];
 const STATS = { notoriety: 'Attenzione dei media', reputation: 'Credibilità', popularity: 'Consenso', influence: 'Influenza' };
@@ -21,7 +21,7 @@ const mark = (name, color, size = '') => `<span class="so2-mark ${size}" style="
 
 // what one is writing survives a redraw of the page (another tone, another subject) until it is published
 let draft = '', client = null;
-if (MATCH) import('../core/mp-career-client.js?v=20261224-13').then(module => { client = module; }).catch(() => {});
+if (MATCH) import('../core/mp-career-client.js?v=20261225-1').then(module => { client = module; }).catch(() => {});
 globalThis.document?.addEventListener?.('input', event => { if (event.target.matches?.('[data-social-text]')) draft = event.target.value; });
 
 function face(state, profile, logo, size = 46) {

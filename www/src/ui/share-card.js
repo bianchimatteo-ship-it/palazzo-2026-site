@@ -1,10 +1,10 @@
 // The cards a player can take outside the game: an electoral poster of the career, drawn on a canvas in the size each place wants. Nothing is published by the game: the system sheet opens when the device has one, otherwise the picture is saved.
 // The figures are those of the career at that moment; the footer says it is a simulation.
-import { avatarSvg } from './avatar-svg.js?v=20261224-13';
-import { esc, num } from './sections-kit.js?v=20261224-13';
-import { careerFacts } from '../core/legacy-engine.js?v=20261224-13';
-import { localeOf, translateText } from '../core/i18n.js?v=20261224-13';
-import { trapFocus } from './focus-trap.js?v=20261224-13';
+import { avatarSvg } from './avatar-svg.js?v=20261225-1';
+import { esc, num } from './sections-kit.js?v=20261225-1';
+import { careerFacts } from '../core/legacy-engine.js?v=20261225-1';
+import { localeOf, translateText } from '../core/i18n.js?v=20261225-1';
+import { trapFocus } from './focus-trap.js?v=20261225-1';
 
 export const FORMATS = Object.freeze({
   storia: { label: 'Storia di Instagram', size: [1080, 1920], safe: [250, 300], name: 'storia' },
@@ -21,7 +21,7 @@ export function shareItems(state) {
   const facts = careerFacts(state), out = [], party = state.world?.parties?.find(item => item.isPlayer) ?? null, record = state.dataset.parties?.find(item => item.id === state.career.partyId), player = state.dataset.politicians.find(item => item.id === state.career.playerId) ?? {};
   const base = { name: facts.name, avatar: player.avatar ?? null, party: facts.party?.label ?? null, color: record?.color ?? party?.color ?? null };
   const add = item => out.push({ ...base, ...item });
-  for (const [index, vote] of (state.career.electionHistory ?? []).entries()) if (vote.personalMandate) add({ id: `elezione-${index}`, kind: 'elezione', headline: 'Eletti!', big: `${num(vote.percent ?? 0, 1)}%`, text: vote.electionLabel ?? `Elezioni ${vote.electionType}`, detail: vote.seats ? `${vote.seats} seggi` : null, date: vote.date });
+  for (const [index, vote] of (state.career.electionHistory ?? []).entries()) if (vote.personalMandate) add({ id: `elezione-${index}`, kind: 'elezione', headline: 'Eletti!', big: `${num(vote.percent ?? 0, 1)}%`, text: vote.electionLabel ?? `Elezioni: ${vote.electionType}`, detail: vote.seats ? `${vote.seats} seggi` : null, date: vote.date });
   for (const office of state.dataset.offices.filter(item => item.politicianId === state.career.playerId && item.level !== 'partito')) add({ id: `incarico-${office.id}`, kind: 'incarico', headline: office.title.replace(/\s*\([^)]*\)\s*$/, ''), text: office.institution ?? '', date: office.startDate });
   for (const law of [...(state.parliament?.laws ?? []), ...(state.parliament?.lawArchive ?? [])].filter(item => item.stage === 'approved' && (!item.sponsor || item.sponsor.kind === 'giocatore'))) { const vote = (law.votes ?? []).filter(item => item.passed).at(-1); add({ id: `legge-${law.id}`, kind: 'legge', headline: 'È legge', big: vote?.yes ? String(vote.yes) : null, bigNote: vote?.yes ? 'voti a favore' : null, text: law.title, date: law.closedAt ?? law.updatedAt ?? law.introducedAt }); }
   for (const item of state.game.timeline ?? []) if (item.tone === 'good' && /congresso|segretari|guida del partito|Nuovo ruolo nel partito/i.test(`${item.title} ${item.detail ?? ''}`)) add({ id: `congresso-${item.id}`, kind: 'congresso', headline: 'Il partito ha scelto', text: item.title, date: item.date });

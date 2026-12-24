@@ -1,15 +1,15 @@
 // MULTIPLAYER — the pages around the matches: the two modes and the matches in progress, the friends, the invites and their codes, the rankings, the tournaments, the privacy, the search of an opponent, the rematch.
 // The same section heroes, cards, tabs, tables and badges of the career (sections-kit.js). A player is the portrait of the public profile when its owner shows it, else a monogram, never an invented face. Codes are shown once and never kept.
-import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261224-13';
-import { glyph } from './visuals.js?v=20261224-13';
-import { localeOf } from '../core/i18n.js?v=20261224-13';
-import { romeMoment } from './season-text.js?v=20261224-13';
-import * as v2 from './multiplayer-v2.js?v=20261224-13';
-import { S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261224-13';
-import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261224-13';
-import { historyPage } from './mp-history.js?v=20261224-13';
-import { aiPick } from './mp-match.js?v=20261224-13';
-import { conversationOf, preview, unreadBadge } from './mp-chat.js?v=20261224-13';
+import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261225-1';
+import { glyph } from './visuals.js?v=20261225-1';
+import { localeOf } from '../core/i18n.js?v=20261225-1';
+import { romeMoment } from './season-text.js?v=20261225-1';
+import * as v2 from './multiplayer-v2.js?v=20261225-1';
+import { S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261225-1';
+import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261225-1';
+import { historyPage } from './mp-history.js?v=20261225-1';
+import { aiPick } from './mp-match.js?v=20261225-1';
+import { conversationOf, preview, unreadBadge } from './mp-chat.js?v=20261225-1';
 
 const LIVE = ['lobby', 'ready', 'running'];
 const PRESENCE = { online: ['Online', 'good'], 'in-game': ['In partita', 'warn'], unavailable: ['Non disponibile', 'warn'], offline: ['Offline', 'neutral'] };
@@ -159,7 +159,7 @@ export function tournamentPage() {
   const reach = p => ties.reduce((far, x) => (x.a?.slot === p.slot || x.b?.slot === p.slot ? Math.max(far, x.at + (x.winner === p.slot ? 1 : 0)) : far), 0);
   const kpis = t.status === 'registration' ? [{ label: 'Iscritti', value: `${t.players.length} / ${t.size}`, bar: t.players.length / t.size * 100 }, { label: 'Turni', value: String(Math.log2(t.size)) }] : [{ label: 'Turno', value: `${Math.min(t.round, t.rounds.length)} / ${t.rounds.length}`, bar: t.round / t.rounds.length * 100 }, { label: 'Sfide giocate', value: `${played} / ${ties.length}`, bar: ties.length ? played / ties.length * 100 : null }, { label: 'Ancora in gara', value: String(t.players.filter(p => !p.out && !ties.some(x => x.status === 'finished' && x.winner !== p.slot && (x.a?.slot === p.slot || x.b?.slot === p.slot))).length), note: `su ${t.size}` }];
   const calendar = t.status === 'running' ? ties.filter(x => x.status !== 'finished' && x.startBy).sort((a, b) => String(a.startBy).localeCompare(String(b.startBy))) : [];
-  const more = t.status === 'registration' ? '' : `<div class="mp-cols">${card({ kicker: 'CALENDARIO', title: 'Le prossime sfide', body: calendar.length ? `<ul class="mp-list">${calendar.map(x => `<li><span><strong>${esc(x.a?.name ?? 'Da definire')} contro ${esc(x.b?.name ?? 'da definire')}</strong><small>${esc(x.label)}</small></span><small>entro ${dayTime(x.startBy)}</small></li>`).join('')}</ul>` : empty(t.status === 'finished' ? 'Il torneo è concluso.' : 'Nessuna sfida in attesa di cominciare.') })}${card({ kicker: 'CLASSIFICA', title: 'Fin dove è arrivato ciascuno', body: `<ol class="mp-list mp-reach">${[...t.players].sort((a, b) => reach(b) - reach(a)).map(p => `<li><span class="mp-person">${playerFace(p.name, 32)}<strong>${esc(p.name)}${p.you ? ' (tu)' : ''}</strong></span><small>${reach(p) >= t.rounds.length ? 'Vincitore' : esc(t.rounds[reach(p)]?.label ?? '')}</small></li>`).join('')}</ol>` })}</div>`;
+  const more = t.status === 'registration' ? '' : `<div class="mp-cols">${card({ kicker: 'CALENDARIO', title: 'Le prossime sfide', body: calendar.length ? `<ul class="mp-list">${calendar.map(x => `<li><span><strong>${esc(x.a?.name ?? 'Da definire')} contro ${esc(x.b?.name ?? 'da definire')}</strong><small>${esc(x.label)}</small></span><small>Scadenza: ${dayTime(x.startBy)}</small></li>`).join('')}</ul>` : empty(t.status === 'finished' ? 'Il torneo è concluso.' : 'Nessuna sfida in attesa di cominciare.') })}${card({ kicker: 'CLASSIFICA', title: 'Fin dove è arrivato ciascuno', body: `<ol class="mp-list mp-reach">${[...t.players].sort((a, b) => reach(b) - reach(a)).map(p => `<li><span class="mp-person">${playerFace(p.name, 32)}<strong>${esc(p.name)}${p.you ? ' (tu)' : ''}</strong></span><small>${reach(p) >= t.rounds.length ? 'Vincitore' : esc(t.rounds[reach(p)]?.label ?? '')}</small></li>`).join('')}</ol>` })}</div>`;
   const code = S.tournamentCode ? `<div class="mp-code"><span class="section-kicker">CODICE DEL TORNEO</span><strong>${esc(S.tournamentCode)}</strong><small>Lo vedi solo adesso: chi lo ha può iscriversi finché ci sono posti.</small><div class="mp-actions">${button('secondary-button', `data-mp-copy="${esc(S.tournamentCode)}"`, 'Copia il codice')}</div></div>` : '';
   const invite = t.owner && t.status === 'registration' ? '<form class="mp-inline" data-mp-tinvite-form><input name="username" autocomplete="off" maxlength="32" placeholder="Nome pubblico di un amico" aria-label="Invita un amico" /><button class="secondary-button" type="submit">Invita</button></form>' : '';
   const join = t.invited && !t.youIn ? `<div class="mp-offer"><strong>Ti hanno invitato</strong><p>Scegli il tuo politico e il tuo partito per iscriverti.</p><div class="mp-actions">${button('primary-button', `data-mp-new="tjoin" data-mp-tid="${esc(t.id)}"`, 'Iscriviti')}${button('ghost-button', `data-mp-tdecline="${esc(t.id)}"`, 'Rifiuta')}</div></div>` : '';

@@ -4,13 +4,16 @@
 // is not taken is taken by the staff after a few weeks (the default option), so the game never stops. A form of State can change (a constitution is granted, a coup succeeds, the order
 // is restored, a referendum ends the Crown): every change is written in `transitions` and in the log. Nothing here is decoration: every meter moves the society, the stability of the
 // Government or the next episode.
-import { SCENARIOS, FORMS, REGIME_ROLES, defaultRegimeRole, regimeRoleCaps } from './game-modes.js?v=20261224-13';
-import { BALLOT, HEAD_DECIDES_AFTER, PUSH_COST, advanceBallot, ballotStage, ensureBallot, goalsOf, headChoice, holdsConsultations, isHead, settleGoals } from './regime-course.js?v=20261224-13';
-import { priceOf, priceProblem, priceText } from './price.js?v=20261224-13';
+import { SCENARIOS, FORMS, REGIME_ROLES, defaultRegimeRole, regimeRoleCaps } from './game-modes.js?v=20261225-1';
+import { BALLOT, HEAD_DECIDES_AFTER, PUSH_COST, advanceBallot, ballotStage, ensureBallot, goalsOf, headChoice, holdsConsultations, isHead, settleGoals } from './regime-course.js?v=20261225-1';
+import { FORM_ACCESS, coupRoad, formActions, formMeter, formWeek, plotGuard } from './regime-forms.js?v=20261225-1';
+import { ensureLands, landsWeek } from './regime-lands.js?v=20261225-1';
+import { priceOf, priceProblem, priceText } from './price.js?v=20261225-1';
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round = value => Math.round(value * 10) / 10;
 const pick = (list, rand) => list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
+export { actOnLand, landsView } from './regime-lands.js?v=20261225-1';
 export const REGIME_VERSION = 1;
 export const DECISION_DEADLINE_WEEKS = 4;
 const SOVEREIGNS = ['Vittorio', 'Umberto', 'Carlo Alberto', 'Emanuele', 'Amedeo', 'Ferdinando', 'Alberto', 'Ludovico'];
@@ -48,7 +51,8 @@ export function createRegime({ scenario, date, week = 0, rand = Math.random, rol
   // a Sovereign played by the user has an heir of the next generation
   if (spec?.head && name && next.heir && player?.age) next = { ...next, heir: { ...next.heir, age: Math.max(4, Math.min(next.heir.age, player.age - 24)) } };
   if (spec?.heir && name && next.heir) next = { ...next, heir: { ...next.heir, name, player: true, age: player?.age ?? next.heir.age } };
-  return ensureBallot(next, week);
+  // the regions of the State, with the one the player comes from (regime-lands.js)
+  return ensureLands(ensureBallot(next, week), { seed: `${date ?? ''}|${next.head?.name ?? ''}|${name ?? ''}`, home: player?.home ?? null });
 }
 // what the player's role allows in the regime (capabilities: regime-head, regime-court...); a regime without a role (saved before the roles) allows everything as before
 export const playerRoleOf = regime => regime?.playerRole ?? 'legacy';
@@ -375,6 +379,11 @@ export function advanceRegime(regime, { date, week, rand, society = {} } = {}) {
   d.opposition = (clamp(14 + (m().dissent - 30) * 0.9 + m().resentment * 0.3 - m().repression * 0.14, 4, 80) - m().opposition) * 0.028 + noise() * 0.5;
   d.loyalty = (m().legitimacy - 50) * 0.02 + (62 - m().loyalty) * 0.012 + (m().repression > 60 ? 0.25 : 0) - (sat < 35 ? 0.35 : 0) + noise() * 0.4;
   d.stability = (0.4 * m().legitimacy + 0.3 * m().loyalty + 0.3 * (100 - m().dissent) - m().stability) * 0.12;
+  // the rule of this form of State and the regions: each one moves the indicators a little and says one line when something changes
+  const own = formWeek(next, { week, society }), lands = landsWeek(ensureLands(own.regime, { seed: `${next.startedOn ?? ''}|${next.head?.name ?? ''}` }), { week });
+  next = lands.regime;
+  for (const extra of [own.delta, lands.delta]) for (const [key, value] of Object.entries(extra)) d[key] = (d[key] ?? 0) + value;
+  for (const text of [own.line, ...lands.lines].filter(Boolean)) { lines.push(text); next = log(next, date, text, 'territorio'); }
   next = withMeters(next, d);
   fx = addFx(fx, { trust: round((m().legitimacy - 55) * 0.012), satisfaction: round(-(m().repression - 40) * 0.004), stability: round((m().stability - 50) * 0.01) });
   let event = null;
@@ -437,7 +446,7 @@ export function advanceRegime(regime, { date, week, rand, society = {} } = {}) {
   if (form === 'repubblica-in-crisi' && !event) {
     const c = next.coup;
     if (c.stage === 'plotting') {
-      const support = clamp(c.support + 0.9 + (60 - m().stability) * 0.07 + (55 - m().loyalty) * 0.06 + noise() * 1.6);
+      const support = clamp(c.support + 0.9 + plotGuard(next) + (60 - m().stability) * 0.07 + (55 - m().loyalty) * 0.06 + noise() * 1.6);
       next = { ...next, coup: { ...c, support } };
       if (support < 9) { next = restored(next, date, week, 'La congiura si dissolve: ordine costituzionale ripristinato'); next = withMeters(next, { legitimacy: 6, stability: 10 }); next = sceneOf(next, 'ripristino', date, 'La congiura si dissolve'); emit('I congiurati restano senza appoggi: l’ordine costituzionale è ripristinato.', next.lastScene); } else
       if (!next.pending && week - (c.week ?? week) >= 3 && week % 3 === 0) { const alarm = (next.flags?.alarms ?? 0); next = { ...next, flags: { ...(next.flags ?? {}), alarms: alarm + 1 }, pending: { kind: 'golpe', week } }; emit(['Gli ufficiali congiurati si muovono: serve una risposta.', 'Due reggimenti non rispondono agli ordini: la congiura non si è fermata.', 'Nei comandi si parla di una data: resta poco tempo per una risposta.'][alarm % 3]); }
@@ -546,11 +555,13 @@ export const ACTIONS = Object.freeze([
   act('informa-istituzioni', 'tentativi', CRISIS, 'Informa le istituzioni della congiura', 'Nomi e luoghi a chi può fermarla: i congiurati perdono appoggi, ma nei comandi qualcuno non te lo perdona.', 0, (r) => ({ regime: withMeters({ ...r, coup: { ...r.coup, support: clamp(r.coup.support - 2 - r.coup.support * 0.12) } }, { resentment: 2, loyalty: -1 }), flag: { backedCoup: false }, fx: { stability: 1 }, line: 'Il tuo rapporto riservato toglie appoggi ai congiurati.' }), { ap: 2, cooldown: 2, needs: r => r.coup?.stage === 'plotting', needsLabel: 'Serve una congiura in corso.' }),
   // the republic after the crisis
   act('patto-istituzionale', 'esiti', ['ordine-ripristinato'], 'Lavora a un patto tra le istituzioni', 'Regole comuni tra Governo, Parlamento e Quirinale: la fiducia torna un pezzo alla volta.', 0, (r) => ({ regime: withMeters(r, { legitimacy: 2, dissent: -2 }), fx: { trust: 0.8 }, line: 'Il patto tra le istituzioni raccoglie nuove firme.' }), { ap: 1, cooldown: 2 }),
+  ...formActions({ act, withMeters }),
   act('riforma-comandi', 'esiti', ['ordine-ripristinato'], 'Sostieni la riforma dei comandi', 'Controllo civile, nomine trasparenti, responsabilità: la crisi non deve ripetersi.', 3, (r) => ({ regime: withMeters(r, { loyalty: 3, stability: 3, legitimacy: 2 }), fx: { stability: 1 }, line: 'La riforma dei comandi rafforza il controllo delle istituzioni civili.' }))
 ]);
 // WHO can do each action (the capabilities of the player's role, game-modes REGIME_ROLES) and the cost review: days for what takes time, capital only for the exercise of power.
 // An action of the head (decrees, purges, the Council of the Crown) is not in the list of a court councillor; asking the Sovereign for an audience is not in the list of the Sovereign.
 const ACCESS = Object.freeze({
+  ...FORM_ACCESS,
   'udienza-sovrano': { caps: ['regime-heir', 'regime-court', 'regime-party', 'regime-opposition'], cost: 0, ap: 1 },
   'discorso-corona': { caps: ['regime-head', 'regime-court', 'regime-heir'] },
   'presenta-erede': { caps: ['regime-head', 'regime-heir'] },
@@ -634,5 +645,5 @@ export function regimeView(regime, { capital = 0, ap = Infinity, funds = Infinit
   if (regime.form === 'dittatura' || regime.form === 'regime-autoritario') institutions.push({ id: 'stampa', label: 'Stampa e informazione', value: Math.round(100 - regime.meters.repression), note: 'Libertà di informazione' });
   const coup = regime.coup?.stage === 'plotting' ? { support: Math.round(regime.coup.support), leader: regime.coup.leader } : null;
   const ballot = regime.ballot && holdsConsultations(regime) ? { ...regime.ballot, stage: ballotStage(regime.ballot, regime.week ?? 0), weeksLeft: Math.max(0, regime.ballot.week - (regime.week ?? 0)), filingLeft: Math.max(0, regime.ballot.week - BALLOT.filing - (regime.week ?? 0)) } : null;
-  return { ballot, ballots: regime.ballots ?? [], assembly: regime.assembly ?? null, goals: goalsOf(regime), outcomes: regime.outcomes ?? [], faction: regime.flags?.faction ?? 0, scenario: spec?.label, formId: regime.form, actions: regimeActionsView(regime, { capital, ap, funds }), playerRole: playerRoleOf(regime), roleLabel: REGIME_ROLES[playerRoleOf(regime)] ? (REGIME_ROLES[playerRoleOf(regime)].head ? regime.head?.title : REGIME_ROLES[playerRoleOf(regime)].label) : null, heir: regime.heir ?? null, house: regime.house ?? null, republicanism: regime.republicanism ?? null, courtFactions: regime.courtFactions ?? null, scenarioId: regime.scenario, form, ended: regime.ended, phase: regime.phase, head: regime.head, meters, decision, institutions, coup, log: (regime.log ?? []).slice(0, 12), transitions: regime.transitions ?? [], lastScene: regime.lastScene };
+  return { own: regime.ended ? null : formMeter(regime), road: regime.ended || !regime.coup ? null : coupRoad(regime), ballot, ballots: regime.ballots ?? [], assembly: regime.assembly ?? null, goals: goalsOf(regime), outcomes: regime.outcomes ?? [], faction: regime.flags?.faction ?? 0, scenario: spec?.label, formId: regime.form, actions: regimeActionsView(regime, { capital, ap, funds }), playerRole: playerRoleOf(regime), roleLabel: REGIME_ROLES[playerRoleOf(regime)] ? (REGIME_ROLES[playerRoleOf(regime)].head ? regime.head?.title : REGIME_ROLES[playerRoleOf(regime)].label) : null, heir: regime.heir ?? null, house: regime.house ?? null, republicanism: regime.republicanism ?? null, courtFactions: regime.courtFactions ?? null, scenarioId: regime.scenario, form, ended: regime.ended, phase: regime.phase, head: regime.head, meters, decision, institutions, coup, log: (regime.log ?? []).slice(0, 12), transitions: regime.transitions ?? [], lastScene: regime.lastScene };
 }

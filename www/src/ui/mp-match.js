@@ -1,18 +1,18 @@
 // MULTIPLAYER — the pages of a match (Turno, Il tuo partito, Trattative, Classifica / Il tuo percorso, Cronaca), the room before it and the final screen. They are pages of the game: the header with the politician
 // and the main action, the resources of the week, the catalogue of the activities, the drawers, the section heroes and the cards are the markup of the career (game-mode.js, sections-kit.js), filled with what the
 // server says of this match. Nothing here computes a result: every figure comes from the Worker, and what the engine does not have is not shown.
-import { sectionHero, badge, card, empty, esc, euro, kpi, num } from './sections-kit.js?v=20261224-13';
-import { CATEGORY_VISUALS, glyph } from './visuals.js?v=20261224-13';
-import { localeOf } from '../core/i18n.js?v=20261224-13';
-import { avatarFullSvg } from './stage-art.js?v=20261224-13';
-import { avatarForGender } from '../core/avatar.js?v=20261224-13';
-import { finalScene, momentScene } from './mp-scene.js?v=20261224-13';
-import * as v2 from './multiplayer-v2.js?v=20261224-13';
-import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, canPay, cannotPay, daysLeft, doneWeek, histOf, pct, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261224-13';
-import { reactionTray, thread, unreadBadge, conversationOf } from './mp-chat.js?v=20261224-13';
-import { reactionSvg } from './prize-art.js?v=20261224-13';
-import { accountLine, arrow, faceOf, matchPages, monogram, partyEmblem } from './mp-shell.js?v=20261224-13';
-import { decide, electionsPage, governmentPage, parliamentPage, pollsPage, programPage } from './mp-pages.js?v=20261224-13';
+import { sectionHero, badge, card, empty, esc, euro, kpi, num } from './sections-kit.js?v=20261225-1';
+import { CATEGORY_VISUALS, glyph } from './visuals.js?v=20261225-1';
+import { localeOf } from '../core/i18n.js?v=20261225-1';
+import { avatarFullSvg } from './stage-art.js?v=20261225-1';
+import { avatarForGender } from '../core/avatar.js?v=20261225-1';
+import { finalScene, momentScene } from './mp-scene.js?v=20261225-1';
+import * as v2 from './multiplayer-v2.js?v=20261225-1';
+import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, canPay, cannotPay, daysLeft, doneWeek, histOf, pct, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261225-1';
+import { reactionTray, thread, unreadBadge, conversationOf } from './mp-chat.js?v=20261225-1';
+import { reactionSvg } from './prize-art.js?v=20261225-1';
+import { accountLine, arrow, faceOf, matchPages, monogram, partyEmblem } from './mp-shell.js?v=20261225-1';
+import { decide, electionsPage, governmentPage, parliamentPage, pollsPage, programPage } from './mp-pages.js?v=20261225-1';
 
 const CATEGORY = { territorio: 'Territorio', media: 'Media', partito: 'Partito', relazioni: 'Relazioni', risorse: 'Risorse', elezioni: 'Preparazione elettorale', parlamento: 'Istituzioni' };
 const ACTIVITY_ICON = { territorio: 'pin', media: 'mic', partito: 'flag', relazioni: 'link', risorse: 'money', elezioni: 'ballot', parlamento: 'dome' };
@@ -436,7 +436,7 @@ export function resultPage(m) {
   const reasons = { obiettivo: 'Ha raggiunto il traguardo per primo.', scadenza: 'Nessuno ha raggiunto il traguardo: alla scadenza ha il risultato migliore.', forfait: 'L’avversario ha perso per forfait (turni non giocati).', abbandono: 'L’avversario ha lasciato la partita.' };
   const side = (p, seat) => { const st = g.status_by_seat[seat]; return finalSide({ p, you: seat === m.me, winner: w.seat === seat, rows: [[g.election ? 'Voti' : 'Consenso', pct((g.election ? g.election.national[seat] : last?.shares[seat]) ?? 0)], ['Seggi', String((g.election ? g.election.seats[seat] : g.seats[seat]) ?? 0)], ['Traguardo', st.reached ? 'raggiunto' : st.target ? `${num(st.value, 1)} su ${num(st.target, 0)}` : num(st.value, 1)]] }); };
   const deals = g.negotiations, signed = deals.filter(n => ['accettata', 'conclusa', 'revocata'].includes(n.status));
-  return `<section class="sx-card mp-final tone-${won ? 'good' : 'bad'}"><span class="section-kicker">${won ? 'VITTORIA' : 'SCONFITTA'} · PARTITA CONCLUSA</span><h2>${esc(g.parties[w.seat].name)} vince la partita</h2><p>${badge(end, tone)} ${esc(reasons[w.reason] ?? '')}</p>${w.objective ? `<p>${esc(w.objective)}</p>` : ''}${w.tiebreak ? `<p>Criterio decisivo: ${esc(w.tiebreak.toLowerCase())}.</p>` : ''}${finalScene(m, won)}<div class="mp-final-sides">${side(mineOf(m), m.me)}<span class="mp-duel-vs" aria-hidden="true">VS</span>${side(rivalOf(m), foe)}</div>${resultActions(m)}</section>
+  return `<section class="sx-card mp-final tone-${won ? 'good' : 'bad'}"${won ? ` data-confetti="partita-${esc(String(m.id ?? ''))}" data-confetti-once` : ''}><span class="section-kicker">${won ? 'VITTORIA' : 'SCONFITTA'} · PARTITA CONCLUSA</span><h2>${esc(g.parties[w.seat].name)} vince la partita</h2><p>${badge(end, tone)} ${esc(reasons[w.reason] ?? '')}</p>${w.objective ? `<p>${esc(w.objective)}</p>` : ''}${w.tiebreak ? `<p>Criterio decisivo: ${esc(w.tiebreak.toLowerCase())}.</p>` : ''}${finalScene(m, won)}<div class="mp-final-sides">${side(mineOf(m), m.me)}<span class="mp-duel-vs" aria-hidden="true">VS</span>${side(rivalOf(m), foe)}</div>${resultActions(m)}</section>
   <div class="mp-cols">${card({ kicker: 'ANDAMENTO', title: 'Come si è arrivati qui', body: consensusChart(m) })}${card({ kicker: 'CONFRONTO FINALE', title: 'I due partiti', body: comparisonTable(m) })}${card({ kicker: 'MOMENTI DECISIVI', title: 'Che cosa ha spostato la partita', body: momentsList(m) })}${card({ kicker: 'ACCORDI E NUMERI', title: 'La partita in breve', body: `${signed.length ? `<ul class="mp-lines">${signed.map(n => `<li><b>${esc(DEAL_STATUS[n.status])}</b> ${esc(S.rules.dealTypes.find(d => d.id === n.type)?.label ?? n.type)}: ${esc(g.parties[n.from].name)} e ${esc(g.parties[n.to].name)}</li>`).join('')}</ul>` : '<p class="mp-note">Nessun accordo è stato firmato.</p>'}${v2.facts([['Settimane giocate', `${Math.min(g.week, g.weeks)} di ${g.weeks}`], ['Trattative aperte', String(deals.length)], ['Accordi firmati', String(signed.length)], ['Seme della partita', m.seed ?? '']])}<p class="mp-note">Il risultato è registrato e non cambia più. Con il seme, ora pubblico, la partita si può ricostruire.</p>` })}</div>${quickBlock(m)}`;
 }
 

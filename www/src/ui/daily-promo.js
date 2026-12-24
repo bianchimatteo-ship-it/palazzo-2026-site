@@ -1,20 +1,20 @@
 // THE PROMOTION OF THE DAY on the opening page: what to propose (a pure choice) and its window. When it may appear and the note of the server are in ui/pass-promo.js: one a day for each account, one system for the
 // window and for the quiet bar of the game. The Pass comes first, always near its end; the other products only when the store really sells them, with the price the store gave. Nothing here invents a price or a deadline.
-import { AD_FREE } from '../data/billing-catalog.js?v=20261224-13';
-import { FREE, PREMIUM } from '../data/pass-season.js?v=20261224-13';
-import { trapFocus } from './focus-trap.js?v=20261224-13';
-import { amountOf, esc, glyph, loadHubStyle, resourceName } from './hub-kit.js?v=20261224-13';
-import { chestSvg } from './prize-art.js?v=20261224-13';
-import { prizeArt } from './prize-view.js?v=20261224-13';
-import { niche } from './profile-art.js?v=20261224-13';
-import { leftText, romeMoment, seasonNowOf } from './season-text.js?v=20261224-13';
-import { avatarFullSvg } from './stage-art.js?v=20261224-13';
+import { AD_FREE } from '../data/billing-catalog.js?v=20261225-1';
+import { FREE, PREMIUM } from '../data/pass-season.js?v=20261225-1';
+import { trapFocus } from './focus-trap.js?v=20261225-1';
+import { amountOf, esc, glyph, loadHubStyle, resourceName } from './hub-kit.js?v=20261225-1';
+import { chestSvg } from './prize-art.js?v=20261225-1';
+import { prizeArt } from './prize-view.js?v=20261225-1';
+import { niche } from './profile-art.js?v=20261225-1';
+import { leftText, romeMoment, seasonNowOf } from './season-text.js?v=20261225-1';
+import { avatarFullSvg } from './stage-art.js?v=20261225-1';
 
 const DAY = 86_400_000;
 export const NEAR_END_DAYS = 10, REST_DAYS = 6;   // the last days of a season; how long a product answered «Non ora» is left alone
 // The products of the shop that may be proposed: `why` is the answer of the billing service, so that nothing that cannot be bought now is ever shown.
 const PRODUCTS = Object.freeze([
-  { kind: 'pacchetto', id: 'politicando_presidential_bundle', tab: 'personalizzazione', title: 'Pacchetto completo', text: 'Il Guardaroba Presidenziale e gli Accessori Politici insieme: tutti i capi e gli accessori premium per il tuo avatar.', look: { outfit: 'presidenziale', trousers: 'gessato', shoes: 'oxford-lucide', accessory: 'spilla-tricolore', wrist: 'orologio-oro' } },
+  { kind: 'pacchetto', id: 'politicando_presidential_bundle', tab: 'personalizzazione', title: 'Pacchetto Avatar', text: 'Il Guardaroba Presidenziale e gli Accessori Politici insieme: tutti i capi e gli accessori premium per il tuo avatar.', look: { outfit: 'presidenziale', trousers: 'gessato', shoes: 'oxford-lucide', accessory: 'spilla-tricolore', wrist: 'orologio-oro' } },
   { kind: 'guardaroba', id: 'politicando_wardrobe_presidential', tab: 'personalizzazione', title: 'Guardaroba Presidenziale', text: 'Giacche, pantaloni e scarpe premium, coordinati tra loro.', look: { outfit: 'doppiopetto', trousers: 'gessato', shoes: 'oxford-lucide' } },
   { kind: 'accessori', id: 'politicando_accessories', tab: 'personalizzazione', title: 'Accessori Politici', text: 'Spille, medaglie, orologi, cappelli e gioielli per completare lo stile del tuo politico.', look: { accessory: 'medaglia-merito', wrist: 'orologio-oro' } },
   { kind: 'adfree', id: AD_FREE.id, tab: 'adfree', title: 'Ad-Free', text: 'Niente banner, riquadri e annunci a schermo intero. I video con premio restano una tua scelta.' },

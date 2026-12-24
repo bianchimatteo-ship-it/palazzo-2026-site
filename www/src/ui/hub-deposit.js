@@ -1,14 +1,14 @@
 // «Deposito premi»: the prize of the day and its week, the vouchers waiting, the career that receives them with what it would really get, the prizes by state (to take, to unlock, taken, expired). A drawing from the snapshot of deposit-service.js.
-import { REASONS, SOURCES, voucherFor } from '../data/rewards-center.js?v=20261224-13';
-import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261224-13';
-import { chestSvg } from './prize-art.js?v=20261224-13';
-import { coin, itemPicture, natureOf, originOf, prizeName } from './prize-view.js?v=20261224-13';
-import { FREE, rewardAt } from '../data/pass-season.js?v=20261224-13';
-import { levelTotal, partsOf, rewardArt } from './hub-pass.js?v=20261224-13';
-import { ACHIEVEMENTS, TIERS } from '../data/achievements.js?v=20261224-13';
-import { medal } from './profile-art.js?v=20261224-13';
-import { tierPrize } from './hub-achievements.js?v=20261224-13';
-import { amountOf, bar, chip, dateText, empty, esc, glyph, loading, notice, number, RESOURCE_GLYPH, resourceName } from './hub-kit.js?v=20261224-13';
+import { REASONS, SOURCES, voucherFor } from '../data/rewards-center.js?v=20261225-1';
+import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261225-1';
+import { chestSvg } from './prize-art.js?v=20261225-1';
+import { coin, itemPicture, natureOf, originOf, prizeName } from './prize-view.js?v=20261225-1';
+import { FREE, rewardAt } from '../data/pass-season.js?v=20261225-1';
+import { levelTotal, partsOf, rewardArt } from './hub-pass.js?v=20261225-1';
+import { ACHIEVEMENTS, TIERS } from '../data/achievements.js?v=20261225-1';
+import { medal } from './profile-art.js?v=20261225-1';
+import { tierPrize } from './hub-achievements.js?v=20261225-1';
+import { amountOf, bar, chip, dateText, empty, esc, glyph, loading, notice, number, RESOURCE_GLYPH, resourceName } from './hub-kit.js?v=20261225-1';
 
 const DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 const KIND = { emissione: 'Ricevuto', assegnazione: 'Assegnato', consegna: 'Accreditato', rifiuto: 'Non applicabile', rimborso: 'Rimborsato', trasferimento: 'Tornato nel deposito', scadenza: 'Scaduto' };
@@ -74,7 +74,7 @@ export function nextPrizes(snap, rewards, pass) {
   if (w?.enabled && !w.done) rows.push({ part: w.claims / w.need, art: chestSvg('argento', { size: 52 }), title: 'Cassa Argento della settimana', value: w.claims, max: w.need, text: `${w.claims} di ${w.need} premi del giorno`, gives: 'Cassa Argento' });
   if (pass?.season?.state === 'in-corso') { const row = FREE.find(item => item.level > pass.level); if (row) { const max = levelTotal(pass, row.level); rows.push({ part: pass.xp / max, art: glyph('route', 24), title: `Politicando Pass, livello ${row.level}`, value: pass.xp, max, text: `${number(pass.xp)} di ${number(max)} XP`, gives: row.voucher && !row.chest ? `${amountOf(row.voucher)} ${resourceName(row.voucher.type)}` : row.name, action: '<button type="button" class="hb-button is-quiet is-small" data-hub-tab="pass">Apri il Pass</button>' }); } }
   const known = snap.achievements;
-  if (known) for (const def of ACHIEVEMENTS) { const tier = known.unlocked.filter(item => item.id === def.id).length, value = known.values[def.id] ?? 0; if (tier > 3 || !value) continue; const max = def.steps[tier]; rows.push({ part: value / max, art: medal(def.category, tier, { size: 44 }), title: `${def.name}, ${TIERS[tier]}`, value, max, text: `${number(Math.min(value, max))} di ${number(max)}`, gives: tierPrize(tier), goal: true }); }
+  if (known) for (const def of ACHIEVEMENTS) { const tier = known.unlocked.filter(item => item.id === def.id).length, value = known.values[def.id] ?? 0; if (tier > 3 || !value) continue; const max = def.steps[tier]; rows.push({ part: value / max, art: medal(def.category, tier, { size: 44, id: def.id }), title: `${def.name}, ${TIERS[tier]}`, value, max, text: `${number(Math.min(value, max))} di ${number(max)}`, gives: tierPrize(tier), goal: true }); }
   rows.sort((a, b) => Number(Boolean(a.goal)) - Number(Boolean(b.goal)) || b.part - a.part);
   return rows;
 }

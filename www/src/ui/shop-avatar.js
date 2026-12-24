@@ -1,18 +1,18 @@
 // «Avatar» in the shop, the fitting room: the player's own figure stays in view while the catalogue scrolls beside it (above it on a phone), a tap puts a piece on at once and changes nothing else on the page, and two looks can stand side by
 // side. Every category lists first what is already the player's, then what is not, each with where it comes from and its sheet. The objects of the profile are tried on the very surface where the game shows them (ui/item-scene.js).
 // Trying never gives anything: what is owned is the answer of the server (GET /api/account/profile, the entitlements).
-import { PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, accessoryShows, isFreeItem, isPassItem, paidItems } from '../core/avatar.js?v=20261224-13';
-import { PROFILE_ITEMS, SLOTS, avatarItemId, isFree } from '../data/cosmetics.js?v=20261224-13';
-import { avatarSvg } from './avatar-svg.js?v=20261224-13';
-import { avatarFullSvg } from './stage-art.js?v=20261224-13';
-import { niche } from './profile-art.js?v=20261224-13';
-import { itemArt } from './profile-items.js?v=20261224-13';
-import { WORN, isWide, itemScene, movesItem } from './item-scene.js?v=20261224-13';
-import { previewMarkup } from './preview-player.js?v=20261224-13';
-import { originOf } from './prize-view.js?v=20261224-13';
-import { glyph } from './visuals.js?v=20261224-13';
-import { esc } from './charts.js?v=20261224-13';
-import { BUNDLE, BUNDLE_LOOK, CHECK, FITS, LOCK, PACK, PERMANENT, SAMPLE, SHOWCASE, bundleWhy, buyButton, facts, packOwned, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261224-13';
+import { PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, accessoryShows, isFreeItem, isPassItem, paidItems } from '../core/avatar.js?v=20261225-1';
+import { PROFILE_ITEMS, SLOTS, avatarItemId, isFree } from '../data/cosmetics.js?v=20261225-1';
+import { avatarSvg } from './avatar-svg.js?v=20261225-1';
+import { avatarFullSvg } from './stage-art.js?v=20261225-1';
+import { niche } from './profile-art.js?v=20261225-1';
+import { itemArt } from './profile-items.js?v=20261225-1';
+import { WORN, isWide, itemScene, movesItem } from './item-scene.js?v=20261225-1';
+import { previewMarkup } from './preview-player.js?v=20261225-1';
+import { originOf } from './prize-view.js?v=20261225-1';
+import { glyph } from './visuals.js?v=20261225-1';
+import { esc } from './charts.js?v=20261225-1';
+import { BUNDLE, BUNDLE_LOOK, CHECK, FITS, LOCK, PACK, PERMANENT, SAMPLE, SHOWCASE, bundleWhy, buyButton, facts, packOwned, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261225-1';
 
 const SHORT = Object.freeze({ outfit: 'Abiti', trousers: 'Pantaloni', shoes: 'Scarpe', accessory: 'Accessori', wrist: 'Da polso', earring: 'Orecchini', piercing: 'Piercing', headwear: 'Copricapi', cornice: 'Cornici', sfondo: 'Sfondi', ambiente: 'Ambienti', distintivo: 'Distintivi', titolo: 'Titoli', ingresso: 'Ingressi', vittoria: 'Vittorie' });
 const SLOT_ORDER = Object.freeze(['cornice', 'sfondo', 'ambiente', 'distintivo', 'titolo', 'ingresso', 'vittoria']);
@@ -76,14 +76,14 @@ const count = fields => fields.reduce((sum, field) => sum + paidItems(field).len
 export function personalizationSection(snap, service, view) {
   const offer = (key, id, title, text, why) => `<article class="sf-offer${key === 'bundle' ? ' is-first' : ''}" data-shop-product="${id}"${key === 'bundle' ? ' data-shop-bundle' : ''}><div><h3>${esc(title)}</h3><p>${esc(text)}</p></div>${priceBlock(priceOf(snap, id), 'una tantum')}<div class="shop-cta">${buyButton(id, why)}<button type="button" class="shop-buy ghost" data-shop-detail="${key}">Vedi i pezzi</button></div>${key === 'bundle' || why !== bundleWhy(snap, service) ? whyLine(why) : ''}</article>`;
   const head = `<header class="shop-lede is-avatar"><div><h3 id="shop-looks-h">Il tuo avatar</h3><p>Prova tutto prima di scegliere: la figura cambia subito e resta sempre in vista.</p></div></header>
-    <div class="shop-looks">${offer('bundle', BUNDLE, 'Pacchetto completo', `Guardaroba e Accessori insieme: ${count(PREMIUM_FIELDS)} pezzi.`, bundleWhy(snap, service))}${offer('wardrobe_presidential', PACK.wardrobe_presidential.id, PACK.wardrobe_presidential.title, `${paidItems('outfit').length} giacche e abiti, ${paidItems('trousers').length} pantaloni, ${paidItems('shoes').length} scarpe.`, service.reason(PACK.wardrobe_presidential.id))}${offer('accessories', PACK.accessories.id, PACK.accessories.title, `${count(PREMIUM_PACKS.accessories)} pezzi tra spille, orologi, gioielli e copricapi.`, service.reason(PACK.accessories.id))}</div>`;
+    <div class="shop-looks">${offer('bundle', BUNDLE, 'Pacchetto Avatar', `Guardaroba e Accessori insieme: ${count(PREMIUM_FIELDS)} pezzi.`, bundleWhy(snap, service))}${offer('wardrobe_presidential', PACK.wardrobe_presidential.id, PACK.wardrobe_presidential.title, `${paidItems('outfit').length} giacche e abiti, ${paidItems('trousers').length} pantaloni, ${paidItems('shoes').length} scarpe.`, service.reason(PACK.wardrobe_presidential.id))}${offer('accessories', PACK.accessories.id, PACK.accessories.title, `${count(PREMIUM_PACKS.accessories)} pezzi tra spille, orologi, gioielli e copricapi.`, service.reason(PACK.accessories.id))}</div>`;
   return `<section class="shop-section" aria-labelledby="shop-looks-h">${room(snap, view, head, '<p class="shop-fine">Con «Ripristina acquisti» ritrovi tutto. I prezzi sono quelli indicati dallo store.</p>')}</section>`;
 }
 const back = `<button type="button" class="shop-back" data-shop-detail="">${glyph('steady', 18)}<span>Torna a tutto il catalogo</span></button>`;
 const piecesList = pack => PREMIUM_PACKS[pack].map(field => `<div><dt>${esc(PREMIUM_LABELS[field])} <b>${paidItems(field).length}</b></dt><dd>${paidItems(field).map(item => esc(item.label)).join(', ')}</dd></div>`).join('');
 const contents = packs => packs.map(pack => `<details class="shop-contents"><summary>${esc(PREMIUM_PACK_TITLES[pack])}: tutti i pezzi</summary><p>Ogni capo è un pezzo singolo: lo combini come vuoi con gli altri.</p><dl>${piecesList(pack)}</dl></details>`).join('');
 export function detailSection(snap, service, view) {
-  const both = view.detail === 'bundle', spec = PACK[view.detail], id = both ? BUNDLE : spec.id, why = both ? bundleWhy(snap, service) : service.reason(id), title = both ? 'Pacchetto completo' : spec.title;
+  const both = view.detail === 'bundle', spec = PACK[view.detail], id = both ? BUNDLE : spec.id, why = both ? bundleWhy(snap, service) : service.reason(id), title = both ? 'Pacchetto Avatar' : spec.title;
   const buy = both ? Object.values(PREMIUM_PACKS).flat().map(field => `${PREMIUM_LABELS[field]}: ${paidItems(field).length} pezzi premium`) : spec.buy();
   const more = both ? [['Che cosa non comprende', ['I completi e gli accessori del Politicando Pass e delle casse']], ['Compatibilità', FITS], ['Durata', PERMANENT]] : [['Che cosa non comprende', spec.not], ['Come funziona', spec.how], ['Compatibilità', FITS], ['Durata', PERMANENT]];
   const rights = both ? `<ul class="shop-bundle-rights">${Object.keys(PACK).map(pack => `<li><span class="shop-tag is-${packOwned(snap, pack) ? 'owned' : 'locked'}">${packOwned(snap, pack) ? `${CHECK}<span>Posseduto</span>` : `${LOCK}<span>Incluso</span>`}</span> <span>${esc(PACK[pack].title)}</span></li>`).join('')}</ul>` : '';

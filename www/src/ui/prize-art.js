@@ -1,6 +1,7 @@
 // The drawings of what is WON and never sold: the objects of the chests, the frame of the first in the ranking, the reactions of the Multiplayer, the two chests. Same boxes as ui/profile-items.js (frames 120, backgrounds 640 x 240,
 // rooms 400 x 340, badges 64, victories 640 x 360); reactions 48; chests 360 x 300. The movement is in src/profile-items.css and src/chest.css; every drawing is complete also when still.
-import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, gradient, leaf, polar, starPath, uid } from './art-kit.js?v=20261224-13';
+import { PACK_REACTIONS, packReactionSvg } from './reaction-art.js?v=20261225-1';
+import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, gradient, leaf, polar, starPath, uid } from './art-kit.js?v=20261225-1';
 
 const SILVER = [[0, '#f4f5f2'], [.45, '#a9aeb0'], [.6, '#d6d9d8'], [1, '#6d7478']], METAL = [[0, '#f3e3b5'], [.5, GOLD], [1, DEEP]];
 // an arc of a ring between two angles (0 at the top), as a filled band
@@ -69,7 +70,7 @@ const REACTION = {
   'react-ovazione': () => `<path d="M4 47V33L7 29V22Q7 20 9 20T11 22V31L14 33V47Z" fill="${SKIN}" ${st(1.3)}/><path d="M44 47V33L41 29V22Q41 20 39 20T37 22V31L34 33V47Z" fill="${SKIN}" ${st(1.3)}/><g class="rx-rise"><path d="M15 34L10 47L16 45L19 48L24 37L29 48L32 45L38 47L33 34Z" fill="${TRE[2]}"/><circle cx="24" cy="23" r="14.6" fill="${TRE[0]}" ${st(1.2)}/><circle cx="24" cy="23" r="10.6" fill="${IVORY}"/><circle cx="24" cy="23" r="6.6" fill="${TRE[2]}"/><path d="${starPath(24, 23, 5)}" fill="#fff6da"/></g>${each(9, k => `<path class="rx-conf" style="--d:${f1(k * .06)}s;--x:${(k * 7) % 15 - 7}px" d="M${4 + k * 5} ${4 + (k * 5) % 11}l3 1.4l-1.4 3l-3-1.4z" fill="${[...TRE, GOLD][k % 4]}"/>`)}`
 };
 export const REACTION_IDS = Object.freeze(Object.keys(REACTION));
-export const reactionSvg = (id, size = 40, { still = true, label = '' } = {}) => (REACTION[id] ? `<svg class="rx${still ? ' is-still' : ''}" viewBox="0 0 48 48" width="${size}" height="${size}"${label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'} data-reaction="${id}">${REACTION[id]()}</svg>` : '');
+export const reactionSvg = (id, size = 40, { still = true, label = '' } = {}) => (PACK_REACTIONS.includes(id) ? packReactionSvg(id, size, { still, label }) : REACTION[id] ? `<svg class="rx${still ? ' is-still' : ''}" viewBox="0 0 48 48" width="${size}" height="${size}"${label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'} data-reaction="${id}">${REACTION[id]()}</svg>` : '');
 
 // ---------- the chests: 360 x 300. The case of a minister's papers: steel with a wax seal, or leather tied with the tricolour ribbon. The lid turns on its back edge (y 116): `.kc-lid` is its outside, `.kc-inner` its inside ----------
 const PAINT = Object.freeze({

@@ -4,7 +4,7 @@
 //   simulato    decided by the game (services, budget, works, satisfaction, votes)
 //   assente     nobody publishes it at this level, or the game has not produced it yet: it is said, never filled in
 // The same function serves the career and the Multiplayer (each player reads the chart of the own copy of the world) and gives the continuity of a territory: the real base plus how far the game has moved it.
-import { AREAS, ITALY, REGION_FACTS, TERRITORY_SOURCES } from '../data/territory-facts.js?v=20261224-13';
+import { AREAS, ITALY, REGION_FACTS, TERRITORY_SOURCES } from '../data/territory-facts.js?v=20261225-1';
 export const FACT_KINDS = Object.freeze({ reale: 'Dato reale', stima: 'Stima', simulato: 'Simulato', assente: 'Non disponibile' });
 export const FACT_GROUPS = Object.freeze({ popolazione: 'Popolazione ed età', movimento: 'Nascite e migrazioni', economia: 'Reddito e imprese', servizi: 'Servizi, bilancio e opere', voto: 'Soddisfazione e voto' });
 const finite = Number.isFinite;

@@ -9,6 +9,8 @@ import { SOCIAL_SCHEMA } from '../worker-mp-social.js';
 import { TRACK_SCHEMA } from '../worker-mp-tracks.js';
 import { SEARCH_SCHEMA } from '../worker-mp-search.js';
 import { CHAT_SCHEMA } from '../worker-mp-chat.js';
+import { CAREER_SCHEMA } from '../worker-mp-career.js';
+import { CLUB_SCHEMA } from '../worker-mp-clubs.js';
 import { PUSH_SCHEMA, PUSH_QUIET_SCHEMA } from '../worker-push.js';
 
 let checks = 0; const ok = (condition, text) => { assert.ok(condition, text); checks++; };
@@ -32,7 +34,7 @@ const dump = db => JSON.stringify(db.prepare("SELECT type, name, sql FROM sqlite
 const local = await startLocalWorker({ port: 8799 });
 await local.worker.fetch(new Request(`${local.origin}/api/account/status`), local.env);
 const made = local.sqlite;
-await made.exec([...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...TRACK_SCHEMA, ...SEARCH_SCHEMA, ...CHAT_SCHEMA, ...PUSH_SCHEMA, ...PUSH_QUIET_SCHEMA, ...ARCHIVE_GUARDS].join(';\n'));
+await made.exec([...MULTIPLAYER_SCHEMA, ...SOCIAL_SCHEMA, ...TRACK_SCHEMA, ...SEARCH_SCHEMA, ...CHAT_SCHEMA, ...CAREER_SCHEMA, ...CLUB_SCHEMA, ...PUSH_SCHEMA, ...PUSH_QUIET_SCHEMA, ...ARCHIVE_GUARDS].join(';\n'));
 const report = look(made);
 assert.deepEqual(report.filter(item => item.state !== 'applicata').map(item => [item.name, item.state, item.missing.map(effect => effect.column ?? effect.name), item.different]), [], 'il Worker crea le stesse tabelle, colonne e indici dei file'); checks++;
 ok(report.every(item => !item.registered), 'un database nato dal Worker non ha nulla nel registro di wrangler');

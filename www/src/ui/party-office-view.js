@@ -1,18 +1,18 @@
 // The working pages of the party: the numbers of the organisation with their direction, the studio of the membership card, the operations of the secretariat (meetings, tasks, deadlines, history). It draws what
 // core/party-office.js decides: every figure is read from the career, every button calls a command of the store and says before what it costs and what it does.
-import { cardPreview, cardOf, officeOf, CARD_COLORS, CARD_GROUPS, CARD_INKS } from '../core/party-office.js?v=20261224-13';
-import { TASK_BY_ID } from '../data/simulation/party-office-rules.js?v=20261224-13';
-import { POSITIONS } from '../core/people-engine.js?v=20261224-13';
-import { officialsOf } from '../core/party-roles.js?v=20261224-13';
-import { activeCampaigns } from '../core/membership-ops.js?v=20261224-13';
-import { CAMPAIGN_BY_ID } from '../data/simulation/membership-campaigns.js?v=20261224-13';
-import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261224-13';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261224-13';
-import { PROMISE_SETTLED, promisesOf } from '../core/program-engine.js?v=20261224-13';
-import { partyIdentity } from './party-identity.js?v=20261224-13';
-import { lineChart, sparkline } from './charts.js?v=20261224-13';
-import { glyph } from './visuals.js?v=20261224-13';
-import { arrow, esc, euro, num, signed } from './sections-kit.js?v=20261224-13';
+import { cardPreview, cardOf, officeOf, CARD_COLORS, CARD_GROUPS, CARD_INKS } from '../core/party-office.js?v=20261225-1';
+import { TASK_BY_ID } from '../data/simulation/party-office-rules.js?v=20261225-1';
+import { POSITIONS } from '../core/people-engine.js?v=20261225-1';
+import { officialsOf } from '../core/party-roles.js?v=20261225-1';
+import { activeCampaigns } from '../core/membership-ops.js?v=20261225-1';
+import { CAMPAIGN_BY_ID } from '../data/simulation/membership-campaigns.js?v=20261225-1';
+import { partyOp } from '../data/simulation/party-ops-rules.js?v=20261225-1';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-1';
+import { PROMISE_SETTLED, promisesOf } from '../core/program-engine.js?v=20261225-1';
+import { partyIdentity } from './party-identity.js?v=20261225-1';
+import { lineChart, sparkline } from './charts.js?v=20261225-1';
+import { glyph } from './visuals.js?v=20261225-1';
+import { arrow, esc, euro, num, signed } from './sections-kit.js?v=20261225-1';
 
 const weeksText = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
 const costText = (cost = {}) => [cost.ap ? `${cost.ap} ${cost.ap === 1 ? 'giorno' : 'giorni'}` : '', cost.capital ? `${cost.capital} capitale` : '', cost.treasury ? `${euro(cost.treasury)} dalla tesoreria` : ''].filter(Boolean).join(' · ') || 'nessun costo';
@@ -104,8 +104,8 @@ export function renderCardStudio(state, { filters = {}, record = null, logoFor =
   const inUse = org.card ?? null, asked = draftOf(filters, cardOf(org)), preview = cardPreview({ ...party, color: facts.partyColor }, asked, { week });
   const draw = (design, edition) => cardSvg(design, { ...facts, color: design.color ?? facts.partyColor, edition });
   const swatch = (key, value, color, label, on) => `<button type="button" class="tc-swatch${on ? ' is-on' : ''}" style="--sw:${esc(color)}" data-view-filter="tessera-${key}" data-view-filter-value="${esc(value)}" aria-pressed="${on}" aria-label="${esc(label)}" title="${esc(label)}"></button>`;
-  const colors = `<fieldset class="tc-group"><legend>Colore</legend><div class="tc-swatches">${swatch('color', 'partito', facts.partyColor, 'Il colore del partito', preview.design.color === null)}${CARD_COLORS.map(color => swatch('color', color, color, `Colore ${color}`, preview.design.color === color)).join('')}</div></fieldset>
-    <fieldset class="tc-group"><legend>Colore del testo</legend><div class="tc-swatches">${CARD_INKS.map(color => swatch('ink', color, color, `Testo ${color}`, preview.design.ink === color)).join('')}</div></fieldset>`;
+  const colors = `<fieldset class="tc-group"><legend>Colore</legend><div class="tc-swatches">${swatch('color', 'partito', facts.partyColor, 'Il colore del partito', preview.design.color === null)}${CARD_COLORS.map(color => swatch('color', color, color, `Colore della tessera: ${color}`, preview.design.color === color)).join('')}</div></fieldset>
+    <fieldset class="tc-group"><legend>Colore del testo</legend><div class="tc-swatches">${CARD_INKS.map(color => swatch('ink', color, color, `Colore delle parole: ${color}`, preview.design.ink === color)).join('')}</div></fieldset>`;
   const groups = CARD_GROUPS.map(group => `<fieldset class="tc-group"><legend>${group.label}</legend><div class="tc-options">${group.options.map(item => { const on = preview.design[group.id] === item.id; return `<button type="button" class="tc-option${on ? ' is-on' : ''}" data-view-filter="tessera-${group.id}" data-view-filter-value="${item.id}" aria-pressed="${on}"><strong>${item.label}</strong><small>${item.detail}</small></button>`; }).join('')}</div></fieldset>`).join('');
   const blocked = canDecide ? preview.blocked : 'La tessera la decide la direzione nazionale: tu non ne fai parte.';
   return `<section class="tc" data-card-studio>

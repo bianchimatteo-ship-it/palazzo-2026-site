@@ -1,16 +1,16 @@
 // The drawings of what a PROFILE wears (data/cosmetics.js): frames, backgrounds, rooms, badges, trophies, entrances and victory effects. Every id has a drawing of its own (scripts/check-pass-assets.mjs draws them all); no image file.
 // The movement is in src/profile-items.css, asked for by this module, and stops with «reduced motion»: every drawing is complete also when still.
-import { ITEM_BY_ID, slotOf } from '../data/cosmetics.js?v=20261224-13';
-import { avatarFullSvg } from './stage-art.js?v=20261224-13';
-import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261224-13';
-import { CATEGORY_GLYPH, medal } from './profile-art.js?v=20261224-13';
-import { glyph } from './visuals.js?v=20261224-13';
-import { avatarSvg } from './avatar-svg.js?v=20261224-13';
-import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, leaf, polar, ribbon, starPath, uid } from './art-kit.js?v=20261224-13';
-import { PRIZE_BADGE, PRIZE_CARD, PRIZE_EFFECT, PRIZE_FRAME, PRIZE_ROOM, reactionSvg } from './prize-art.js?v=20261224-13';
-import { GREAT_BADGE, GREAT_CARD, GREAT_EFFECT, GREAT_ROOM } from './prize-rooms.js?v=20261224-13';
+import { ITEM_BY_ID, slotOf } from '../data/cosmetics.js?v=20261225-1';
+import { avatarFullSvg } from './stage-art.js?v=20261225-1';
+import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261225-1';
+import { CATEGORY_GLYPH, medal } from './profile-art.js?v=20261225-1';
+import { glyph } from './visuals.js?v=20261225-1';
+import { avatarSvg } from './avatar-svg.js?v=20261225-1';
+import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, leaf, polar, ribbon, starPath, uid } from './art-kit.js?v=20261225-1';
+import { PRIZE_BADGE, PRIZE_CARD, PRIZE_EFFECT, PRIZE_FRAME, PRIZE_ROOM, reactionSvg } from './prize-art.js?v=20261225-1';
+import { GREAT_BADGE, GREAT_CARD, GREAT_EFFECT, GREAT_ROOM } from './prize-rooms.js?v=20261225-1';
 
-export const loadItemStyle = (doc = globalThis.document) => { if (!doc?.head || doc.querySelector('link[data-items-css]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../profile-items.css?v=20261224-13', import.meta.url).href; link.dataset.itemsCss = '1'; doc.head.append(link); };
+export const loadItemStyle = (doc = globalThis.document) => { if (!doc?.head || doc.querySelector('link[data-items-css]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../profile-items.css?v=20261225-1', import.meta.url).href; link.dataset.itemsCss = '1'; doc.head.append(link); };
 
 // ---------- frames: 120 x 120, the portrait inside a circle of radius 44 ----------
 const FRAME = {
@@ -97,7 +97,7 @@ const BADGE = {
     <path d="M31 41.600C27 41 24.400 43 22.600 47.600L20.600 45.800L19.400 49.400C24 49 28.600 46.600 31.600 43.200Z" fill="${TRE[0]}"/><path d="M33 41.600C37 41 39.600 43 41.400 47.600L43.400 45.800L44.600 49.400C40 49 35.400 46.600 32.400 43.200Z" fill="${TRE[2]}"/><path d="M29.400 40.700h5.200v3h-5.200z" fill="${TRE[1]}"/>
     <path d="M22.600 47.800H41.400L43 50.600H21Z" fill="url(#${g})"/><path d="M17 50.600H47L49.400 59.400H14.600Z" fill="url(#${m})"/><path d="M20 52.200L24 58M39.600 51.400Q42 55 45 55.400M27 51.600L25.600 54" stroke="#9cc4ac" stroke-width=".45" fill="none" opacity=".65"/><path d="M13 59.400H51V62H13Z" fill="url(#${g})"/><path d="M24.400 52.300H39.600V57.900H24.400Z" fill="url(#${v})" stroke="${DEEP}" stroke-width=".5"/><path d="M29.800 53.500h4.400M32 53.500v3.300M29.800 56.800h4.400" stroke="#4a3816" stroke-width="1.050" fill="none"/>`; }
 };
-export const badgeSvg = (id, size = 40, className = '') => { if (!BADGE[id]) { const info = itemInfo(id); return info?.tier != null ? medal(info.category, info.tier, { size }) : ''; } loadItemStyle(); return `<svg class="pi-badge ${className}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true" data-item="${id}">${BADGE[id]()}</svg>`; };
+export const badgeSvg = (id, size = 40, className = '') => { if (!BADGE[id]) { const info = itemInfo(id); return info?.tier != null ? medal(info.category, info.tier, { size, id: String(id).replace(/^badge-|-\d$/g, '') }) : ''; } loadItemStyle(); return `<svg class="pi-badge ${className}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true" data-item="${id}">${BADGE[id]()}</svg>`; };
 
 // ---------- entrances and victories: 640 x 360, played once over the page ----------
 const confetti = (n, colors) => each(n, k => `<path class="pi-fall" style="--d:${f1((k * 0.37) % 1.4)}s;--x:${((k * 53) % 60) - 30}px" d="M${(k * 97) % 640} ${20 + (k * 61) % 220}l7 3l-3 7l-7 -3z" fill="${colors[k % colors.length]}"/>`);

@@ -1,9 +1,9 @@
 // The operations room of a campaign (core/campaign-plan.js): the calendar with the activities to come, the goals, the risks to answer and what the activities already done really gave.
-import { campaignRoom, planPreview, PLAN_RULES } from '../core/campaign-plan.js?v=20261224-13';
-import { CAMPAIGN_ACTIVITIES, DEBATE_TOPICS } from '../data/simulation/campaign-rules.js?v=20261224-13';
-import { advanceDays, formatDate } from '../core/time.js?v=20261224-13';
-import { glyph } from './visuals.js?v=20261224-13';
-import { esc, euro, num, signed } from './sections-kit.js?v=20261224-13';
+import { campaignRoom, planPreview, PLAN_RULES } from '../core/campaign-plan.js?v=20261225-1';
+import { CAMPAIGN_ACTIVITIES, DEBATE_TOPICS } from '../data/simulation/campaign-rules.js?v=20261225-1';
+import { advanceDays, formatDate } from '../core/time.js?v=20261225-1';
+import { glyph } from './visuals.js?v=20261225-1';
+import { esc, euro, num, signed } from './sections-kit.js?v=20261225-1';
 
 const SPAN = 21;
 const GROUPS = [['territory', 'Territorio'], ['event', 'Eventi'], ['media', 'Comunicazione'], ['ads', 'Pubblicità'], ['internal', 'Partito e squadre'], ['resources', 'Fondi']];

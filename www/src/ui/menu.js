@@ -1,16 +1,16 @@
 // Main menu, how-to-play, settings, save slots and the end-of-week report.
-import { activeSeason } from '../core/season.js?v=20261224-13';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261224-13';
-import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261224-13';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261224-13';
-import { formatDate } from '../core/time.js?v=20261224-13';
-import { glyph } from './visuals.js?v=20261224-13';
-import { avatarSvg } from './avatar-svg.js?v=20261224-13';
-import { identityMark, identityVars } from './party-identity.js?v=20261224-13';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261224-13';
-import { esc, signed } from './chart-base.js?v=20261224-13';
-import { renderWeeklyPaper } from './lazy-views.js?v=20261224-13';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261224-13';
+import { activeSeason } from '../core/season.js?v=20261225-1';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261225-1';
+import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261225-1';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261225-1';
+import { formatDate } from '../core/time.js?v=20261225-1';
+import { glyph } from './visuals.js?v=20261225-1';
+import { avatarSvg } from './avatar-svg.js?v=20261225-1';
+import { identityMark, identityVars } from './party-identity.js?v=20261225-1';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261225-1';
+import { esc, signed } from './chart-base.js?v=20261225-1';
+import { renderWeeklyPaper } from './lazy-views.js?v=20261225-1';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261225-1';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -340,7 +340,7 @@ export function settingsView(settings, { error = '', account = null, adsPrivacy 
   const data = `<div class="setting-actions"><button class="secondary-button" data-menu-action="export">Esporta la partita in corso</button><button class="secondary-button" data-menu-action="export-archive">Esporta l’archivio completo (.zip)</button><label class="secondary-button menu-import-inline"><input type="file" accept="application/json,.json,application/zip,.zip" data-menu-import />Importa una partita o un archivio</label></div>
     <details class="settings-more" data-settings-more><summary>Strumenti di assistenza</summary><p class="parliament-note">Il registro diagnostico descrive gli ultimi errori del gioco: copialo se l’assistenza te lo chiede.</p><div class="setting-actions"><button class="secondary-button" data-menu-action="diag-copy">Copia il registro diagnostico</button><button class="secondary-button" data-menu-action="diag-clear">Svuota il registro diagnostico</button></div></details>
     <div class="setting-actions"><button class="secondary-button" data-menu-action="reset-settings">Ripristina le impostazioni</button></div><p class="parliament-note">Riporta ogni scelta di questa pagina al valore iniziale. Partite, archivio dell’amministratore e loghi personali non vengono toccati.</p>`;
-  const group = item => item.id === 'Notifiche push' ? pushSettings() : `<section class="settings-group" data-settings-group="${esc(item.id)}"><h3>${glyph(item.icon, 16)} ${esc(item.title ?? item.id)}</h3>${item.intro ? `<p class="parliament-note">${esc(item.intro)}</p>` : ''}${item.keys.filter(shown).map(key => settingRow(key, settings, account)).join('')}${item.id === 'Dati' ? data : ''}</section>`;
+  const group = item => item.id === 'Notifiche push' ? pushSettings() : `<section class="settings-group" data-settings-group="${esc(item.id)}"><h3>${glyph(item.icon, 16)} ${esc(item.title ?? item.id)}</h3>${item.intro ? `<p class="parliament-note">${esc(item.intro)}</p>` : ''}${item.keys.filter(shown).map(key => settingRow(key, settings, account)).join('')}${item.id === 'Dati' ? data : item.id === 'Scene' ? '<div class="setting-actions"><button type="button" class="secondary-button" data-confetti-again data-idle="Prova i coriandoli" aria-pressed="false">Prova i coriandoli</button></div>' : ''}</section>`;
   const jumps = [...SETTINGS_GROUPS.map(item => [item.id, item.id === 'Notifiche push' ? 'Notifiche del telefono' : item.title ?? item.id])];
   return foldGroups(`<h2>Impostazioni</h2><p class="section-subtitle">Valgono per tutte le partite in questo browser e si applicano subito; il popup delle notizie settimanali segue l’account con cui hai effettuato l’accesso.</p>
     <nav class="settings-index" aria-label="Sezioni delle impostazioni">${jumps.map(([id, label]) => `<button type="button" data-settings-jump="${esc(id)}">${esc(label)}</button>`).join('')}</nav>

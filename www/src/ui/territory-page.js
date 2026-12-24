@@ -1,15 +1,15 @@
 // The page «Risultati per territorio»: the last simulated general election of the game read by Region, Province and Comune, with search, filters, pages and a comparison between consultations. It never loads
 // all the 7,894 comuni at once: the hierarchy holds only names and inhabitants, and the votes of the comuni are drawn for ONE province at a time (core/territory-results.js), always adding up to the level above.
 // What is shown is SIMULATED and says so; the only official data are the real 2022 results by Region (the map of the national page) and what the sources document.
-import { addsUp, territoryBreakdown } from '../core/territory-results.js?v=20261224-13';
-import { OTHERS, hierarchyFor, localFor, territoryInputs } from './territory-results-card.js?v=20261224-13';
-import { badge, card, empty, esc, num, pct } from './sections-kit.js?v=20261224-13';
-import { formatDate } from '../core/time.js?v=20261224-13';
-import { ringRow } from './rings.js?v=20261224-13';
-import { emblem } from './visuals.js?v=20261224-13';
-import { territoryPaint } from './national-view.js?v=20261224-13';
-import { nationalIndicators } from '../core/society-engine.js?v=20261224-13';
-import { INDICATORS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261224-13';
+import { addsUp, territoryBreakdown } from '../core/territory-results.js?v=20261225-1';
+import { OTHERS, hierarchyFor, localFor, territoryInputs } from './territory-results-card.js?v=20261225-1';
+import { badge, card, empty, esc, num, pct } from './sections-kit.js?v=20261225-1';
+import { formatDate } from '../core/time.js?v=20261225-1';
+import { ringRow } from './rings.js?v=20261225-1';
+import { emblem } from './visuals.js?v=20261225-1';
+import { territoryPaint } from './national-view.js?v=20261225-1';
+import { nationalIndicators } from '../core/society-engine.js?v=20261225-1';
+import { INDICATORS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261225-1';
 
 export const PAGE_SIZE = 25;
 const SORTS = [['popolazione', 'più abitanti'], ['nome', 'ordine alfabetico'], ['voti', 'più voti simulati']];

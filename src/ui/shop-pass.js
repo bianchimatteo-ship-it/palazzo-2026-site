@@ -1,13 +1,13 @@
 // The Politicando Pass in the shop: the main offer of the first page and its own category. Level, claims and Premium are the answer of the Worker (GET /api/account/pass); without an account the season is shown as it is, with no invented
 // progress. Every picture is the reward itself (ui/hub-pass.js). No price is written: none is approved, so there is no button that promises a purchase.
-import { FREE, LEVELS, PREMIUM, chestLevels, rewardAt } from '../data/pass-season.js?v=20261224-13';
-import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261224-13';
-import { itemArt } from './profile-items.js?v=20261224-13';
-import { pieceKind } from './item-where.js?v=20261224-13';
-import { avatarFullSvg } from './stage-art.js?v=20261224-13';
-import { chestSvg } from './prize-art.js?v=20261224-13';
-import { levelProgress, partsOf, rewardArt, wear } from './hub-pass.js?v=20261224-13';
-import { bar, esc, glyph, number } from './hub-kit.js?v=20261224-13';
+import { FREE, LEVELS, PREMIUM, chestLevels, rewardAt } from '../data/pass-season.js?v=20261225-1';
+import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261225-1';
+import { itemArt } from './profile-items.js?v=20261225-1';
+import { pieceKind } from './item-where.js?v=20261225-1';
+import { avatarFullSvg } from './stage-art.js?v=20261225-1';
+import { chestSvg } from './prize-art.js?v=20261225-1';
+import { levelProgress, partsOf, rewardArt, wear } from './hub-pass.js?v=20261225-1';
+import { bar, esc, glyph, number } from './hub-kit.js?v=20261225-1';
 
 const CHECK = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 8.4l3.2 3.2L13 4.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const LOCK = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.8" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';

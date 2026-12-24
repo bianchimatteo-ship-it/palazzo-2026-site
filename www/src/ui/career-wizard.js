@@ -1,26 +1,26 @@
-import { canStartMode } from '../data/mode-access.js?v=20261224-13';
-import { moveOnMap, renderWizardMap } from './wizard-map.js?v=20261224-13';
+import { canStartMode } from '../data/mode-access.js?v=20261225-1';
+import { moveOnMap, renderWizardMap } from './wizard-map.js?v=20261225-1';
 export { moveOnMap };
-import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261224-13';
-import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261224-13';
-import { residentsText } from '../core/municipal-rules.js?v=20261224-13';
-import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261224-13';
-import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261224-13';
-import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261224-13';
-import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261224-13';
-import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261224-13';
-import { accessoryShows, AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed, premiumItemAllowed, isPassItem, seasonShown } from '../core/avatar.js?v=20261224-13';
-import { avatarSvg } from './avatar-svg.js?v=20261224-13';
-import { avatarFullSvg } from './stage-art.js?v=20261224-13';
-import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261224-13';
-import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261224-13';
-import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261224-13';
-import { startStep, startSummary } from './start-wizard.js?v=20261224-13';
-import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261224-13';
-import { normalizeStart } from '../core/start-engine.js?v=20261224-13';
-import { legacyBanner } from './hall-view.js?v=20261224-13';
-import { formatDate } from '../core/time.js?v=20261224-13';
-import { situationsOf, startSituation } from '../core/start-situations.js?v=20261224-13';
+import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261225-1';
+import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261225-1';
+import { residentsText } from '../core/municipal-rules.js?v=20261225-1';
+import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261225-1';
+import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261225-1';
+import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261225-1';
+import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-1';
+import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261225-1';
+import { accessoryShows, AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed, premiumItemAllowed, isPassItem, seasonShown } from '../core/avatar.js?v=20261225-1';
+import { avatarSvg } from './avatar-svg.js?v=20261225-1';
+import { avatarFullSvg } from './stage-art.js?v=20261225-1';
+import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261225-1';
+import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261225-1';
+import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261225-1';
+import { startStep, startSummary } from './start-wizard.js?v=20261225-1';
+import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261225-1';
+import { normalizeStart } from '../core/start-engine.js?v=20261225-1';
+import { legacyBanner } from './hall-view.js?v=20261225-1';
+import { formatDate } from '../core/time.js?v=20261225-1';
+import { situationsOf, startSituation } from '../core/start-situations.js?v=20261225-1';
 
 const POSITIONS = ['estrema sinistra', 'sinistra', 'centro-sinistra', 'centro', 'centro-destra', 'destra', 'estrema destra'];
 
@@ -35,7 +35,7 @@ const iconPaths = {
 };
 // The six screens of a new career, from the essential to the detail: who you are (with the avatar), the territory you start from, the career path, the party (or none), the advanced
 // settings (difficulty and starting conditions) and the summary. Each screen runs the checks it gathers (career-rules: WIZARD_CHECKS, which keeps its own numbering).
-import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults } from '../core/wizard-path.js?v=20261224-13';
+import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults } from '../core/wizard-path.js?v=20261225-1';
 export { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults };
 const LAST_STEP = WIZARD_STEPS.length;
 const ico = (name, size) => icon(iconPaths[name], size);
@@ -156,7 +156,8 @@ export function wizardShell({ step, steps, label, headline, about, foot, title, 
 
 function stepIntro(step, alt = false) {
   if (step === 'scenario') return 'La carica che ricopri decide poteri, mosse e prima pagina della carriera. Scegli anche in quale situazione trovi il Paese: la data di inizio è una sola per tutti.';
-  if (alt && step === 6) return 'Controlla le scelte: nello scenario alternativo territorio, candidatura e livello amministrativo non servono, li decide la carica.';
+  if (alt && step === 2) return 'Il comune da cui vieni. Il potere si gioca in tutto lo Stato, ma nella tua regione ti conoscono: lì ogni mossa vale di più. Roma è proposta, puoi cambiarla.';
+  if (alt && step === 6) return 'Controlla le scelte: nello scenario alternativo candidatura e livello amministrativo non servono, li decide la carica.';
   return [
     'Il tuo politico: nome, data di nascita, genere, il lavoro che facevi prima e il suo volto. I dati servono solo a questa carriera.',
     'Il territorio da cui parti: regione, provincia o città metropolitana e comune (elenco ufficiale ISTAT aggiornato al 21 febbraio 2026).',
@@ -585,7 +586,7 @@ function altSummaryStep(d, parties) {
   const party = d.altParty ? parties.find(item => item.id === d.altParty) : null;
   const section = (kicker, title, text, goto) => `<section class="summary-section"><div class="summary-section-heading"><div><span>${kicker}</span><strong>${esc(title)}</strong></div>${goto ? `<button type="button" data-wizard-goto="${goto}">Modifica</button>` : ''}</div>${text ? `<small>${esc(text)}</small>` : ''}</section>`;
   const identity = `<section class="summary-section summary-identity"><div class="summary-avatar">${avatarSvg(d.avatar, { size: 64, label: 'Avatar del tuo politico' })}</div><div class="summary-section-heading"><div><span>01 · IDENTITÀ</span><strong>${esc([d.firstName, d.lastName].filter(Boolean).join(' ') || 'Nome da inserire')}</strong></div><button type="button" data-wizard-goto="1">Modifica</button></div><small>${esc(d.previousProfession || '')}</small></section>`;
-  return `<div class="summary-sheet"><p class="summary-mode"><span>MODALITÀ DI GIOCO</span> <strong>${esc(modeProfile(d).label)}</strong></p>${identity}${section('02 · CARICA', role?.label ?? '', role?.text ?? '', 2)}${section('02 · SITUAZIONE', situation.label, `${situation.text} Inizio: ${d.startDate && d.startDate !== d.currentDate ? fmtDay(d.startDate) : `${fmtDay(d.currentDate)} (dati reali)`}.`, 2)}${party ? section('02 · PARTITO', party.officialName ?? party.name, 'Fai politica dentro il partito, sotto le regole dello scenario.', 2) : ''}${section('03 · DIFFICOLTÀ', setting.label, setting.short, 3)}${section('TERRITORIO', 'Deciso dallo scenario', 'Nessun comune, nessuna candidatura e nessun livello amministrativo da scegliere: la carriera vive nelle istituzioni dello scenario.', 0)}</div>`;
+  return `<div class="summary-sheet"><p class="summary-mode"><span>MODALITÀ DI GIOCO</span> <strong>${esc(modeProfile(d).label)}</strong></p>${identity}${section('02 · CARICA', role?.label ?? '', role?.text ?? '', 2)}${section('02 · SITUAZIONE', situation.label, `${situation.text} Inizio: ${d.startDate && d.startDate !== d.currentDate ? fmtDay(d.startDate) : `${fmtDay(d.currentDate)} (dati reali)`}.`, 2)}${party ? section('02 · PARTITO', party.officialName ?? party.name, 'Fai politica dentro il partito, sotto le regole dello scenario.', 2) : ''}${section('03 · TERRITORIO', [d.municipality, d.region].filter(Boolean).join(', '), 'Vieni da qui: in questa regione ogni tua mossa vale di più.', 3)}${section('04 · DIFFICOLTÀ', setting.label, setting.short, 4)}</div>`;
 }
 function summaryStep(d, parties, level, parliamentaryGroups, place = null, pollView = null) {
   const party = d.partyMode === 'existing' ? parties.find(p => p.id === d.partyId) : null;

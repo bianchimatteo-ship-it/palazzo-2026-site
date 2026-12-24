@@ -1,6 +1,6 @@
 // The avatar of the player, drawn as one local SVG from the chosen traits: no library, no request, no remote image. The same renderer draws it in the wizard (live preview), in the profile, in the
 // headquarters and in the Parliament, so that the player is the same face everywhere. The input is always cleaned first (an unknown value falls back to the default).
-import { accessoryShows, isPassItem, PREMIUM_FIELDS, AVATAR_FIELDS, AVATAR_OPTIONS, PREMIUM_OPTIONS, SHAPE_FIELDS, avatarOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261224-13';
+import { accessoryShows, isPassItem, PREMIUM_FIELDS, AVATAR_FIELDS, AVATAR_OPTIONS, PREMIUM_OPTIONS, SHAPE_FIELDS, avatarOf, normalizeAvatar, premiumItemAllowed } from '../core/avatar.js?v=20261225-1';
 
 const colorOf = (field, id) => AVATAR_OPTIONS[field].find(item => item.id === id)?.color ?? '#888888';
 // A colour made lighter (amount > 0) or darker (amount < 0).
@@ -12,7 +12,7 @@ export function shade(hex, amount) {
 // The clothes of the Pass are drawn by a module of their own, asked for the first time somebody wears one (ui/season-art.js); until it is here the plain garment is drawn, then the page is told to draw again.
 let seasonArt = null, asked = null;
 export const useSeasonArt = art => { seasonArt = art; };
-export const loadSeasonArt = () => (asked ??= import('./season-art.js?v=20261224-13').then(() => { globalThis.dispatchEvent?.(new Event('politicando:season-art')); return true; }).catch(() => { asked = null; return false; }));
+export const loadSeasonArt = () => (asked ??= import('./season-art.js?v=20261225-1').then(() => { globalThis.dispatchEvent?.(new Event('politicando:season-art')); return true; }).catch(() => { asked = null; return false; }));
 const season = (field, id) => { if (!id || !isPassItem(field, id)) return null; if (!seasonArt) loadSeasonArt(); return seasonArt; };
 export const seasonSleeve = (outfit, x, color) => season('outfit', outfit)?.sleeve(outfit, x, color) ?? '';
 export const wearsSeason = avatar => PREMIUM_FIELDS.some(field => isPassItem(field, avatar?.[field]));
@@ -265,7 +265,7 @@ export function legSvg(a, side, fallback, { preview = false } = {}) {
   const x = side === 'l' ? -31 : 5;
   const id = usable(a, 'trousers', preview) ? a.trousers : null;
   const shoe = shoeSvg(a, x + 13, side, { preview });
-  if (!id) return `<g class="st-leg st-leg-${side}">${shoe}<rect x="${x}" y="-108" width="26" height="103" rx="9" fill="${fallback}"/></g>`;
+  if (!id) return `<g class="st-leg st-leg-${side}">${shoe}<path d="M${x} -108H${x + 26}L${x + 23.4} -9Q${x + 13} -5.6 ${x + 2.6} -9Z" fill="${fallback}"/><path d="M${x + 13} -104V-12" stroke="${shade(fallback, .2)}" stroke-width=".9" opacity=".5"/><path d="${side === 'l' ? `M${x + 26} -108L${x + 23.4} -9H${x + 18}L${x + 20} -108Z` : `M${x} -108L${x + 2.6} -9H${x + 8}L${x + 6} -108Z`}" fill="#000" opacity=".16"/></g>`;
   const base = optionOf('trousers', id)?.color ?? fallback;
   const { inset = 1.6, cuff = 0 } = CUT[id] ?? {}, own = season('trousers', id);
   const bot = -11 - cuff, ink = shade(base, -.38), lit = shade(base, .24);

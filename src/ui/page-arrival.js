@@ -2,9 +2,9 @@
 //   - the parts of a new page far below the first screen wait for a moment (`content-visibility`: the browser neither styles nor lays them out) while the first picture is made; from the next frame they are drawn one at a time, and whoever scrolls
 //     down at once finds them all the same, because the browser draws them as they come near;
 //   - the three finishing touches of a page (long lists folded on a phone, rows of figures balanced, the index «In questa pagina») read the page once, all together, and write after: one layout instead of one each.
-import { foldPlans, applyFolds, isPhone } from './mobile-fold.js?v=20261224-13';
-import { gridPlans, applyGrids, watchGrids } from './balance-grid.js?v=20261224-13';
-import { addPageOutline, planOutline, pruneOutline } from './page-outline.js?v=20261224-13';
+import { foldPlans, applyFolds, isPhone } from './mobile-fold.js?v=20261225-1';
+import { gridPlans, applyGrids, watchGrids } from './balance-grid.js?v=20261225-1';
+import { addPageOutline, planOutline, pruneOutline } from './page-outline.js?v=20261225-1';
 
 const FIRST_NODES = 240, HEAVY = 420;   // about the elements of a first screen; a part heavier than this is looked into instead of being taken whole
 let far = [], ticket = 0;

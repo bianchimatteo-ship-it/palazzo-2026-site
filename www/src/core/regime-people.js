@@ -4,7 +4,7 @@
 // can act on them only with the powers his ROLE gives (a sovereign promotes and dismisses, an heir recruits in secret, a court councillor mediates, an opponent only listens and recruits).
 // Everything is simulated and deterministic for a career (seeded names): the same career has the same court. Pure functions on plain data (`regime.orgs`, additive: a save made before it gets its
 // organisations at the first week; a classic career has no regime and so none of this). No multiplayer.
-import { identityOf } from './identity.js?v=20261224-13';
+import { identityOf } from './identity.js?v=20261225-1';
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
@@ -175,7 +175,7 @@ export function orgsView(regime, { week = 0, caps = [], capital = 0 } = {}) {
     const leader = [...alive].sort((a, b) => b.influence - a.influence)[0] ?? null;
     return {
       id: org.id, label: org.label, text: org.text, hostile: org.hostile, influence: influenceOf(org), loyalty: loyaltyOf(org), resources: Math.round(org.resources), leader: leader ? { name: leader.name, title: leader.title } : null,
-      members: alive.map(member => ({ id: member.id, name: member.name, title: member.title, age: Math.floor(member.age), ambition: ORG_AMBITIONS[member.ambition]?.label ?? '', progress: Math.round(member.progress), influence: Math.round(member.influence), bond: Math.round(member.bond), grievance: Math.round(member.grievance), hostile: Boolean(member.hostile), watched: Boolean(member.watched), memory: (member.memory ?? []).slice(0, 3), actions: memberActions(member, week, caps).map(action => ({ ...action, available: action.available && capital >= action.cost, reason: action.available && capital < action.cost ? 'Capitale politico insufficiente.' : action.reason })) }))
+      members: alive.map(member => ({ id: member.id, name: member.name, gender: member.gender ?? null, title: member.title, age: Math.floor(member.age), ambition: ORG_AMBITIONS[member.ambition]?.label ?? '', progress: Math.round(member.progress), influence: Math.round(member.influence), bond: Math.round(member.bond), grievance: Math.round(member.grievance), hostile: Boolean(member.hostile), watched: Boolean(member.watched), memory: (member.memory ?? []).slice(0, 3), actions: memberActions(member, week, caps).map(action => ({ ...action, available: action.available && capital >= action.cost, reason: action.available && capital < action.cost ? 'Capitale politico insufficiente.' : action.reason })) }))
         .sort((a, b) => b.influence - a.influence)
     };
   });

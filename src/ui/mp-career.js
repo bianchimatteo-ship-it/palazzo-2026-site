@@ -1,11 +1,11 @@
 // THE MULTIPLAYER CAREERS in the pages of the mode: the choice of a match, its rules, the creator of the character (the one of the career), the room that waits for its players, the matches in progress, the
 // invitations, the ladders, the matches one may watch. Once a match runs it is played inside the career (core/match-guest.js).
-import { mpCall } from '../core/mp-client.js?v=20261224-13';
-import { enterMatch } from '../core/match-guest.js?v=20261224-13';
-import { FORMATS, GAMES, LENGTHS, SCENARIOS, STARTS } from '../data/match-rules.js?v=20261224-13';
-import { answer, clockText, dashboard, face, historyChart, matchStyle, modeText, submitted, tickClocks } from './mp-career-view.js?v=20261224-13';
-import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261224-13';
-import { glyph } from './visuals.js?v=20261224-13';
+import { mpCall } from '../core/mp-client.js?v=20261225-1';
+import { enterMatch } from '../core/match-guest.js?v=20261225-1';
+import { FORMATS, GAMES, LENGTHS, SCENARIOS, STARTS } from '../data/match-rules.js?v=20261225-1';
+import { answer, clockText, dashboard, face, historyChart, matchStyle, modeText, submitted, tickClocks } from './mp-career-view.js?v=20261225-1';
+import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261225-1';
+import { glyph } from './visuals.js?v=20261225-1';
 const KEEP = 'politicando.mp.person.v1';
 export const C = { data: null, at: 0, form: null, room: null, code: '', preview: null, ladder: null, ladderId: '', error: '', busy: '', ui: { tab: 'confronto', metric: 's', error: '' }, watch: false };
 let redraw = () => {}; let go = () => {}; let timer = null;

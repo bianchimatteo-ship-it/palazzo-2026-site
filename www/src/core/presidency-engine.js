@@ -4,15 +4,15 @@
 // Pure functions on a plain state (`state.presidency`): nothing here touches the store, the parliament or the world;
 // the store applies the consequences. Every draw comes from a seeded sequence: the same state gives the same vote.
 // Everything is simulation: the candidates are figures of the game and the incumbent is never named.
-import { identityOf } from './identity.js?v=20261224-13';
-import { uniqueId } from './ids.js?v=20261224-13';
-import { advanceDays, formatDate } from './time.js?v=20261224-13';
-import { seededRandom } from './vote-engine.js?v=20261224-13';
-import { campOfAxis } from './parliament-engine.js?v=20261224-13';
-import { linkGroupsToParties } from './lawmaking-engine.js?v=20261224-13';
-import { regionalShares } from './world-engine.js?v=20261224-13';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261224-13';
-import { AFFINITY, CAMP_LABELS, CANDIDATE_TYPES, LEDGER_KEEP, LEDGER_RULES, PRESIDENCY_RULES, PRESIDENT_ACTIVITIES, PRESIDENT_ACTS } from '../data/simulation/presidency-rules.js?v=20261224-13';
+import { identityOf } from './identity.js?v=20261225-1';
+import { uniqueId } from './ids.js?v=20261225-1';
+import { advanceDays, formatDate } from './time.js?v=20261225-1';
+import { seededRandom } from './vote-engine.js?v=20261225-1';
+import { campOfAxis } from './parliament-engine.js?v=20261225-1';
+import { linkGroupsToParties } from './lawmaking-engine.js?v=20261225-1';
+import { regionalShares } from './world-engine.js?v=20261225-1';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-1';
+import { AFFINITY, CAMP_LABELS, CANDIDATE_TYPES, LEDGER_KEEP, LEDGER_RULES, PRESIDENCY_RULES, PRESIDENT_ACTIVITIES, PRESIDENT_ACTS } from '../data/simulation/presidency-rules.js?v=20261225-1';
 
 const SIM = 'simulation';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -93,7 +93,7 @@ function simulatedIncumbent({ since, number, seed, electedOn = null }) {
   const camp = ['centro', 'centro', 'sinistra', 'destra'][Math.floor(rand() * 4)];
   return { id: `presidente-${number}`, kind: 'simulato', label: `${identityOf(`presidente|${seed}|${number}`).displayName}, Presidente della Repubblica`, since, number, camp, activism: round2(0.25 + rand() * 0.5), electedOn, source: SIM };
 }
-function playerIncumbent({ number, since, electedOn, politician, ballot = null, votes = null, reelected = false }) {
+export function playerIncumbent({ number, since, electedOn, politician, ballot = null, votes = null, reelected = false }) {
   return { id: `presidente-${number}`, kind: 'giocatore', label: politician?.displayName ?? 'Il giocatore', politicianId: politician?.id ?? null, since, number, camp: 'centro', electedOn, ballot, votes, credit: PRESIDENCY_RULES.creditStart, actions: {}, returned: [], dissolutions: 0, formations: 0, acts: [], lifeSenators: [], reelected, source: SIM };
 }
 export function createPresidency({ date = null, seed = 'quirinale' } = {}) {

@@ -45,3 +45,4 @@
 @media (max-width: 620px) { .kx-text h2 { font-size: 27px; } .kx-stage { gap: 10px; } .kx-text p { font-size: 14px; } .kx-reveal { height: 186px; } .is-premio .kx-case.is-low svg { width: 118px; } .kx-foot { width: 100%; } .kx-foot .hb-button { flex: 1 1 150px; min-width: 0; } }
 @media (max-height: 600px) { .is-premio .kx-case.is-low { display: none; } }
 @media (max-height: 480px) { .kx-case.is-low { display: none; } .kx-case svg { width: 190px; } .kx-reveal { height: 150px; } }
+/* a touch on the chest opens it, a touch on the prize goes on (ui/chest-scene.js) */ .kx-case.is-touch, .kx-stage.is-premio { cursor: pointer; } .kx-case.is-touch { transition: transform .18s ease-out; } @media (hover: hover) { .kx-overlay:not(.is-still) .kx-case.is-touch:hover { transform: translateY(-4px) scale(1.02); } }

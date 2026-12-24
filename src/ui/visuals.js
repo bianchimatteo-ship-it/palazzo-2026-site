@@ -3,6 +3,7 @@ const PATHS = Object.freeze({
   calendar: 'M5 5h14v15H5z M5 10h14 M9 3v4 M15 3v4 M9 14h.01 M12 14h.01 M15 14h.01 M9 17h.01 M12 17h.01',
   check: 'M4.5 12.5l5 5 10-11', duel: 'M5 4l9.5 9.5 M19 4L9.5 13.5 M12 16l3 3 M9 13l-3 3 M4 18l2 2 M20 18l-2 2', spark: 'M12 3v5 M12 16v5 M3 12h5 M16 12h5 M6 6l3 3 M15 15l3 3 M18 6l-3 3 M9 15l-3 3',
   building: 'M5 21V5l7-2v18 M12 8l7 2v11 M3 21h18 M8 8v.01 M8 12v.01 M8 16v.01 M15.5 13v.01 M15.5 17v.01', scroll: 'M7 4h11v13a3 3 0 0 1-3 3H6a2 2 0 0 0 2-2V6a2 2 0 1 0-4 0v2h4 M11 9h4 M11 13h4', comitato: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M2.5 19a5.5 5.5 0 0 1 11 0 M16 11a2.5 2.5 0 1 0 0-5 M16 14a5 5 0 0 1 5.5 5',
+  // the megaphone stands for a public word: a rally, a protest, a post
   megaphone: 'M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z M15 9a3 3 0 0 1 0 6 M18 6a7 7 0 0 1 0 12',
   storm: 'M7 16a4 4 0 1 1 .6-7.95A5 5 0 0 1 17 9a3.5 3.5 0 0 1 0 7 M12 13l-2 4h3l-2 4',
   scandal: 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z M20 20l-4-4 M11 8v4 M11 14.5h.01',

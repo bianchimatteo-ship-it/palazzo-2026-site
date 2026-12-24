@@ -2,8 +2,8 @@
 // keep, or a break. With a party, a parliamentary group or a politician. The other side decides on interests, relations, position, strength, programme and convenience: the same factors are shown to the player, and
 // the same state gives the same answer. An agreement always moves something the engines already read (relations, the vote on a bill, who belongs to a party, the figures of the player) and is judged at its deadline.
 // Kept in game.talks = { open: [talk], pacts: [agreement], closed: [summary], seq }.
-import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261224-13';
-import { groupProfile } from './parliament-engine.js?v=20261224-13';
+import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-1';
+import { groupProfile } from './parliament-engine.js?v=20261225-1';
 
 export const TALK_RULES = Object.freeze({ open: 3, pacts: 6, closed: 24, rounds: 6, moves: 2, expires: 5, accept: 0.6, near: 0.36, gap: 6 });
 export const PHASES = Object.freeze([['proposta', 'Proposta'], ['richiesta', 'Richiesta'], ['controproposta', 'Controproposta'], ['compromesso', 'Compromesso'], ['esito', 'Accordo o rottura']]);

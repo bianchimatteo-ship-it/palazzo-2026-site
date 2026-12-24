@@ -1,10 +1,10 @@
 // MULTIPLAYER 2.0 — what every screen of the second version says in the same words: the terms of a match, how the winner is decided, the final screen with the reason of the result, the rankings (season and world)
 // and the competitive profile. The browser draws what the server says: progress, weeks, values and reasons all come from the Worker (worker-mp-tracks.js); nothing here computes a result.
-import { esc, euro, num, badge, shareButton } from './sections-kit.js?v=20261224-13';
-import { finalScene } from './mp-scene.js?v=20261224-13';
-import { chestSvg } from './prize-art.js?v=20261224-13';
-import { seasonFunds } from '../data/chests.js?v=20261224-13';
-import { localeOf } from '../core/i18n.js?v=20261224-13';
+import { esc, euro, num, badge, shareButton } from './sections-kit.js?v=20261225-1';
+import { finalScene } from './mp-scene.js?v=20261225-1';
+import { chestSvg } from './prize-art.js?v=20261225-1';
+import { seasonFunds } from '../data/chests.js?v=20261225-1';
+import { localeOf } from '../core/i18n.js?v=20261225-1';
 
 const DECIDING = ['il valore dell’obiettivo', 'i voti (quota nazionale)', 'i seggi', 'la reputazione', 'il sorteggio deterministico'];
 export const isRace = m => Boolean(m?.race);
@@ -113,7 +113,7 @@ export function raceResult(m, rules, sideOf, actions) {
   const real = started && ended ? Math.max(1, Math.round((ended - started) / 3600000)) : null;
   const stats = [['Settimane giocate (tu)', String(r.tracks.A.played)], ['Settimane giocate (avversario)', String(r.tracks.B.played)], ['Tempo reale', real === null ? '—' : real === 1 ? '1 ora' : real < 48 ? `${real} ore` : `${Math.round(real / 24)} giorni`], ['Formato', formatOf(m.config, rules)?.label ?? '']];
   const reasons = reasonLines(m, rules, won, me, rival);
-  return `<section class="sx-card mp-final mp-race-result tone-${cancelled || draw ? 'neutral' : won ? 'good' : 'bad'}" aria-live="polite"><span class="section-kicker">${cancelled ? 'PARTITA ANNULLATA' : draw ? 'PAREGGIO' : won ? 'VITTORIA' : 'SCONFITTA'} · ${esc(gameOf(m.config, rules)?.label.toUpperCase() ?? '')}</span>
+  return `<section class="sx-card mp-final mp-race-result tone-${cancelled || draw ? 'neutral' : won ? 'good' : 'bad'}"${won && !draw ? ` data-confetti="partita-${esc(String(m.id ?? ''))}" data-confetti-once` : ''} aria-live="polite"><span class="section-kicker">${cancelled ? 'PARTITA ANNULLATA' : draw ? 'PAREGGIO' : won ? 'VITTORIA' : 'SCONFITTA'} · ${esc(gameOf(m.config, rules)?.label.toUpperCase() ?? '')}</span>
   <h2>${cancelled ? 'Nessun vincitore' : draw ? 'Due carriere alla pari' : `${esc(m.config.game === 'corsa' ? calledOf(won ? me : rival) : won ? me?.party : rival?.party)} vince la partita`}</h2>
   <ul class="mp-lines mp-reasons">${reasons.map(line => `<li>${esc(line)}</li>`).join('')}</ul>
   ${finalScene(m, won)}<div class="mp-final-sides">${side('A', me, true)}<span class="mp-duel-vs" aria-hidden="true">VS</span>${side('B', rival, false)}</div>${cancelled ? '' : `<p class="mp-share">${shareButton({ kind: 'partita', name: me?.leader ?? me?.party ?? 'Politicando 2026', avatar: me?.avatar ?? null, party: me?.party ?? null, color, headline: draw ? 'Pareggio' : won ? 'Vittoria' : 'Sconfitta', text: gameOf(m.config, rules)?.label ?? '', detail: `Contro ${calledOf(rival) ?? 'un avversario'}`, date: m.finished ?? null })}</p>`}${actions}</section>

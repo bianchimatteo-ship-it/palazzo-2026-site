@@ -3,30 +3,31 @@
 // free JSON: a value that is not of the declared type, outside its range or not among the options is refused before anything changes. The commands call the real engines (local life, civic, radical
 // change, regime, parliament, career calendar), so what they change is what the simulation then reads week after week. A career that went through the lab carries state.lab = { active: true, seed, log[] }:
 // the production archive refuses such a save, and the lab panels exist only when the server says «allowed». No multiplayer.
-import { forceProtest } from './local-life-engine.js?v=20261224-13';
-import { rescheduleElection } from './career-engine.js?v=20261224-13';
-import { CIVIC_DECISIONS, GROUPS } from './civic-engine.js?v=20261224-13';
-import { createRadical } from './radical-change.js?v=20261224-13';
-import { triggerGovernmentCrisis, canManageParliament, changePartner } from './parliament-engine.js?v=20261224-13';
-import { PROTEST_CAUSES, PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261224-13';
-import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261224-13';
-import { STAGE_ORDER } from '../data/simulation/movement-rules.js?v=20261224-13';
-import { AMBITIONS, createPeople } from './people-engine.js?v=20261224-13';
-import { STAGE_ORDER as LAW_STAGES, createLawCycle } from './law-cycle-engine.js?v=20261224-13';
-import { createPersonal } from './personal-engine.js?v=20261224-13';
-import { REGIME_ROLES, SCENARIO_ROLES } from './game-modes.js?v=20261224-13';
-import { forcePartyEvent, largestOtherParty } from './world-engine.js?v=20261224-13';
-import { FIGURE_ROLES, composeList as composePartyList, ensureFigures } from './people-engine.js?v=20261224-13';
-import { DIRECTIVE_TOPICS, EU_PROGRAMMES, INFRINGEMENT_STAGES, normalizeEu } from './eu-engine.js?v=20261224-13';
-import { COUNTRY_SCENES, CINEMATICS, cinematicOf, startCountryScene } from './civic-scenes.js?v=20261224-13';
-import { createDiplomacy } from './diplomacy-engine.js?v=20261224-13';
+import { forceProtest } from './local-life-engine.js?v=20261225-1';
+import { rescheduleElection } from './career-engine.js?v=20261225-1';
+import { CIVIC_DECISIONS, GROUPS } from './civic-engine.js?v=20261225-1';
+import { createRadical } from './radical-change.js?v=20261225-1';
+import { triggerGovernmentCrisis, canManageParliament, changePartner } from './parliament-engine.js?v=20261225-1';
+import { PROTEST_CAUSES, PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261225-1';
+import { PARTY_RANKS } from '../data/simulation/career-rules.js?v=20261225-1';
+import { STAGE_ORDER } from '../data/simulation/movement-rules.js?v=20261225-1';
+import { AMBITIONS, createPeople } from './people-engine.js?v=20261225-1';
+import { STAGE_ORDER as LAW_STAGES, createLawCycle } from './law-cycle-engine.js?v=20261225-1';
+import { createPersonal } from './personal-engine.js?v=20261225-1';
+import { REGIME_ROLES, SCENARIO_ROLES } from './game-modes.js?v=20261225-1';
+import { forcePartyEvent, largestOtherParty } from './world-engine.js?v=20261225-1';
+import { FIGURE_ROLES, composeList as composePartyList, ensureFigures } from './people-engine.js?v=20261225-1';
+import { DIRECTIVE_TOPICS, EU_PROGRAMMES, INFRINGEMENT_STAGES, normalizeEu } from './eu-engine.js?v=20261225-1';
+import { COUNTRY_SCENES, CINEMATICS, cinematicOf, startCountryScene } from './civic-scenes.js?v=20261225-1';
+import { playerIncumbent, termEndOf } from './presidency-engine.js?v=20261225-1';
+import { createDiplomacy } from './diplomacy-engine.js?v=20261225-1';
 
 export const LAB_VERSION = 2;
 export const MAX_ADVANCE_WEEKS = 520;
 const clamp = (value, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Number.isFinite(Number(value)) ? Number(value) : lo));
 const round1 = value => Math.round(value * 10) / 10;
 
-export const LAB_ENTITLEMENTS = Object.freeze([['adfree', 'Senza pubblicità'], ['archive_plus', 'Archivio Plus (5 slot in più)'], ['wardrobe_presidential', 'Guardaroba presidenziale'], ['accessories', 'Accessori']]);
+export const LAB_ENTITLEMENTS = Object.freeze([['adfree', 'Senza pubblicità'], ['reactions_pack', 'Pacchetto Reazioni (15 reazioni)'], ['archive_plus', 'Archivio Plus (5 slot in più)'], ['wardrobe_presidential', 'Guardaroba presidenziale'], ['accessories', 'Accessori']]);
 export const LAB_CATEGORIES = Object.freeze([
   ['tempo', 'Tempo e scenari'], ['carriera', 'Partito, politici e carriera'], ['elezioni', 'Elezioni e Parlamento'], ['governo', 'Governo e crisi'],
   ['proteste', 'Proteste, scioperi e rivoluzione'], ['regime', 'Regime e scenari alternativi'], ['societa', 'Società, economia e amministrazione'], ['scenari', 'Scenari personalizzati'], ['negozio', 'Negozio (sblocchi simulati)']
@@ -115,6 +116,34 @@ const noGame = state => state.game ? null : 'Serve una carriera.';
 const MOVE = (state, patch) => ({ ...state, ...patch });
 
 // The commands. `current(state)` says the values now (shown in the panel and used as the starting value of the fields); `apply(state, p, ctx)` returns { state, line }.
+// The offices the lab can give, from what the career has already: the institutions where the player sits, the seat in Parliament with a Government in charge, the Quirinale.
+const HEAD = Object.freeze({ comune: 'Sindaco', provincia: 'Presidente della Provincia', regione: 'Presidente della Regione' });
+const inForce = state => state.parliament?.government?.status === 'active' ? state.parliament.government : null;
+const officesFor = state => {
+  const locals = (state.local?.institutions ?? []).filter(item => item.status === 'active' && HEAD[item.kind]), seat = Boolean(state.parliament?.player?.groupId);
+  return [...locals.map(item => ({ v: `guida:${item.id}`, l: `${HEAD[item.kind]} · ${item.name}` })), ...(seat ? [{ v: 'capogruppo', l: 'Capogruppo in Parlamento' }] : []), ...(seat && inForce(state) ? [{ v: 'ministro', l: 'Ministro' }, { v: 'premier', l: 'Presidente del Consiglio' }] : []), ...(state.presidency?.incumbent && state.game ? [{ v: 'quirinale', l: 'Presidente della Repubblica' }] : [])];
+};
+function takeOffice(state, office) {
+  const date = state.clock?.currentDate, parliament = state.parliament, government = inForce(state), groupId = parliament?.player?.groupId;
+  if (office.startsWith('guida:')) {
+    const id = office.slice(6); let title = '';
+    const institutions = state.local.institutions.map(item => { if (item.id !== id) return item; title = HEAD[item.kind]; return { ...item, playerRole: item.kind === 'comune' ? 'sindaco' : 'presidente', playerSide: 'maggioranza', playerInMajority: true, executive: { ...item.executive, leader: 'player', label: `Tu, ${title.toLowerCase()}`, groupId: item.playerGroupId ?? item.executive?.groupId ?? null } }; });
+    return { state: { ...state, local: { ...state.local, institutions } }, line: `Carica assunta: ${title}.` };
+  }
+  if (office === 'capogruppo') return { state: { ...state, game: { ...state.game, flags: { ...state.game.flags, groupLeader: { groupId, since: date } } } }, line: 'Carica assunta: capogruppo.' };
+  if (office === 'quirinale') {
+    const number = (state.presidency.incumbent.number ?? 1) + 1, incumbent = playerIncumbent({ number, since: date, electedOn: date, politician: { id: state.career?.playerId ?? null, displayName: [state.career?.firstName, state.career?.lastName].filter(Boolean).join(' ') || 'Il giocatore' } });
+    return { state: { ...state, presidency: { ...state.presidency, incumbent }, game: { ...state.game, flags: { ...state.game.flags, president: { since: date, termEnds: termEndOf(incumbent) } } } }, line: 'Carica assunta: Presidente della Repubblica.' };
+  }
+  const coalition = government.coalitionGroupIds.includes(groupId) ? government.coalitionGroupIds : [...government.coalitionGroupIds, groupId], within = { ...government, coalitionGroupIds: coalition, supportingGroupIds: (government.supportingGroupIds ?? []).filter(id => id !== groupId) };
+  if (office === 'premier') return { state: { ...state, parliament: { ...parliament, government: { ...within, primeMinister: 'player', formedBy: 'player', ministers: within.ministers.map(item => (item.playerAppointed && !item.endedAt ? { ...item, endedAt: date, endReason: 'Diventa Presidente del Consiglio (Test Lab)' } : item)) } } }, line: 'Carica assunta: Presidente del Consiglio.' };
+  const old = within.ministers.find(item => !item.endedAt && !item.playerAppointed), group = parliament.chambers?.[parliament.player.chamber]?.groups?.find(item => item.groupId === groupId);
+  if (within.primeMinister === 'player') throw new Error('Guidi già il Governo.');
+  if (!old) throw new Error('Il Governo non ha ministeri da affidare.');
+  if (within.ministers.some(item => item.playerAppointed && !item.endedAt)) throw new Error('Sei già ministro.');
+  const post = { id: `nomina-lab-${date}`, portfolio: old.portfolio, groupId, groupName: group?.officialName ?? old.groupName, playerAppointed: true, appointeeLabel: 'Il tuo politico', loyalty: 100, competence: null, source: old.source, appointedAt: date };
+  return { state: { ...state, parliament: { ...parliament, government: { ...within, ministers: [...within.ministers.map(item => (item === old ? { ...item, endedAt: date, endReason: 'Rimpasto (Test Lab)' } : item)), post] } } }, line: `Carica assunta: ministro, ${old.portfolio}.` };
+}
 export const LAB_COMMANDS = Object.freeze([
   // ---- tempo ----
   { id: 'advance', cat: 'tempo', label: 'Avanza il tempo', help: 'Settimane, mesi o anni di simulazione vera, un passo alla volta; si ferma a scene, voti e campagne che aspettano una scelta.', exec: 'store',
@@ -262,6 +291,10 @@ export const LAB_COMMANDS = Object.freeze([
     fields: [num('support', 'Sostegno interno', 0, 100, { integer: true }), num('rank', 'Grado (0 iscritto … 5 segretario)', 0, 5, { integer: true }), num('cohesion', 'Coesione del partito', 0, 100, { integer: true })],
     current: state => ({ support: Math.round(state.game.party.support ?? 50), rank: state.game.party.rank ?? 0, cohesion: Math.round(state.game.party.org?.cohesion ?? 60) }),
     apply: (state, p) => ({ state: { ...state, game: { ...state.game, party: { ...state.game.party, support: p.support, rank: p.rank, rankTitle: PARTY_RANKS[p.rank]?.title ?? state.game.party.rankTitle, org: state.game.party.org ? { ...state.game.party.org, cohesion: p.cohesion } : state.game.party.org } } }, line: 'Partito modificato.' }) },
+  // every office of the career, one tap away: the same facts the engines write when the office is won, so its pages, powers and activities open as in a real mandate
+  { id: 'office-set', cat: 'carriera', label: 'Assumi una carica', help: 'Guida di una delle tue amministrazioni, capogruppo, ministro, Presidente del Consiglio o Presidente della Repubblica: si aprono pagine, poteri e attività di quella carica. Per il Consiglio, le Camere e l’Europa si comincia una nuova carriera dal ruolo scelto.',
+    needs: state => officesFor(state).length ? null : 'Serve un’amministrazione o un seggio in Parlamento.',
+    fields: [pick('office', 'Carica', state => officesFor(state))], current: state => ({ office: officesFor(state)[0]?.v }), apply: (state, p) => takeOffice(state, p.office) },
   { id: 'party-treasury', cat: 'carriera', label: 'Tesoreria del partito', help: 'Il saldo della cassa del partito (può diventare negativo: scattano debiti, sezioni che chiudono e coesione in calo).', needs: state => state.game?.party?.org?.treasury ? null : 'Il partito non ha una tesoreria.',
     fields: [num('balance', 'Saldo (€)', -1e7, 1e9, { integer: true })], current: state => ({ balance: Math.round(state.game.party.org.treasury.balance ?? 0) }),
     apply: (state, p) => ({ state: { ...state, game: { ...state.game, party: { ...state.game.party, org: { ...state.game.party.org, treasury: { ...state.game.party.org.treasury, balance: p.balance } } } } }, line: 'Tesoreria modificata.' }) },

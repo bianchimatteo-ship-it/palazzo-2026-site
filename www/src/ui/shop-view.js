@@ -1,17 +1,19 @@
 // The shop («Negozio»): pure rendering from a snapshot of the billing service (data/repositories/billing-service.js). A category at a time, each product with its real picture (the clothes on the character), what it is
 // (once, subscription, funds), its state and one action: «Acquista» only when the service says it can be bought, «Già tuo», «Anteprima», «Non disponibile» with the reason. The prices are the ones the store returned: none
 // is written here, and nothing is invented (no discount, no previous price, no timer).
-import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261224-13';
-import { paidItems } from '../core/avatar.js?v=20261224-13';
-import { glyph } from './visuals.js?v=20261224-13';
-import { passHero, passPage } from './shop-pass.js?v=20261224-13';
-import { chestSection, chestTiles } from './shop-chests.js?v=20261224-13';
-import { modesSection } from './shop-modes.js?v=20261224-13';
-import { detailSection, personalizationSection } from './shop-avatar.js?v=20261224-13';
-import { BUNDLE, BUNDLE_LOOK, PERMANENT, RECOMMENDED, SAMPLE, bundleWhy, buyButton, dateText, euro, facts, planOffers, priceBlock, priceOf, stage, type, whyLine } from './shop-kit.js?v=20261224-13';
-import { esc } from './charts.js?v=20261224-13';
+import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261225-1';
+import { paidItems } from '../core/avatar.js?v=20261225-1';
+import { glyph } from './visuals.js?v=20261225-1';
+import { passHero, passPage } from './shop-pass.js?v=20261225-1';
+import { chestSection, chestTiles } from './shop-chests.js?v=20261225-1';
+import { modesSection } from './shop-modes.js?v=20261225-1';
+import { detailSection, personalizationSection } from './shop-avatar.js?v=20261225-1';
+import { reactionsSection } from './shop-reactions.js?v=20261225-1';
+import { reactionSvg } from './prize-art.js?v=20261225-1';
+import { BUNDLE, BUNDLE_LOOK, COMPLETE, setShopRights, packOwned, PACK, CHECK, LOCK, PERMANENT, RECOMMENDED, SAMPLE, bundleWhy, buyButton, dateText, euro, facts, planOffers, priceBlock, priceOf, stage, type, whyLine } from './shop-kit.js?v=20261225-1';
+import { esc } from './charts.js?v=20261225-1';
 
-export const SHOP_TABS = Object.freeze([['evidenza', 'Consigliato', 'star'], ['pass', 'Pass', 'route'], ['casse', 'Casse', 'bag'], ['personalizzazione', 'Avatar', 'user'], ['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'wallet'], ['archivio', 'Archivio', 'book'], ['modalita', 'Modalità', 'crown'], ['acquisti', 'Acquisti', 'trophy']]);
+export const SHOP_TABS = Object.freeze([['evidenza', 'Consigliato', 'star'], ['pass', 'Pass', 'route'], ['casse', 'Casse', 'bag'], ['personalizzazione', 'Avatar', 'user'], ['reazioni', 'Reazioni', 'megaphone'], ['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'wallet'], ['archivio', 'Archivio', 'book'], ['modalita', 'Modalità', 'crown'], ['acquisti', 'Acquisti', 'trophy']]);
 const PLAN_TEXT = Object.freeze({ weekly: ['Settimanale', 'ogni settimana'], monthly: ['Mensile', 'ogni mese'], 'six-months': ['Semestrale', 'ogni 6 mesi'], yearly: ['Annuale', 'ogni anno'] });
 const PLAN_NOTE = Object.freeze({ weekly: 'Sette giorni alla volta: per provare.', monthly: 'Un mese alla volta.', 'six-months': 'Sei mesi di gioco senza pubblicità automatica.', yearly: 'Dodici mesi di gioco senza pubblicità automatica.' });
 
@@ -22,10 +24,15 @@ function featured(snap, service, view) {
   const count = fields => fields.reduce((sum, field) => sum + paidItems(field).length, 0);
   // why it is the advice: said in the card, from what it holds and what the account already owns, never from a price that cannot be compared
   const advice = `<div class="shop-hero is-advice">${stage({ ...SAMPLE, ...(view.avatar ?? {}), ...BUNDLE_LOOK }, { size: 330, wide: true, label: 'Il tuo politico con il Guardaroba Presidenziale e gli Accessori Politici' })}
-      <div class="shop-hero-text">${why === 'owned' ? type('once') : '<span class="shop-type is-advice">Il nostro consiglio per l’avatar</span>'}<h3 id="shop-top-h">Pacchetto completo</h3><p>${count(['outfit', 'trousers', 'shoes'])} capi singoli e ${count(['accessory', 'wrist', 'earring', 'piercing', 'headwear'])} accessori. Lo consigliamo perché comprende tutti e due i pacchetti dell’avatar in un acquisto solo.</p>${priceBlock(priceOf(snap, BUNDLE), 'una tantum')}<div class="shop-cta">${buyButton(BUNDLE, why)}<button type="button" class="shop-buy ghost" data-shop-detail="bundle">Provalo sulla figura</button></div>${whyLine(why)}</div></div>`;
+      <div class="shop-hero-text">${why === 'owned' ? type('once') : '<span class="shop-type is-advice">Il nostro consiglio per l’avatar</span>'}<h3 id="shop-top-h">Pacchetto Avatar</h3><p>${count(['outfit', 'trousers', 'shoes'])} capi singoli e ${count(['accessory', 'wrist', 'earring', 'piercing', 'headwear'])} accessori. Lo consigliamo perché comprende tutti e due i pacchetti dell’avatar in un acquisto solo.</p>${priceBlock(priceOf(snap, BUNDLE), 'una tantum')}<div class="shop-cta">${buyButton(BUNDLE, why)}<button type="button" class="shop-buy ghost" data-shop-detail="bundle">Provalo sulla figura</button></div>${whyLine(why)}</div></div>`;
+  // the complete bundle: the avatar bundle and Archivio Plus, each part with its own state; who has one part is led to the other
+  const whole = bundleWhy(snap, service, COMPLETE), part = (own, title, text) => `<li class="${own ? 'is-owned' : ''}"><span class="shop-tag is-${own ? 'owned' : 'locked'}">${own ? `${CHECK}<span>Posseduto</span>` : `${LOCK}<span>Incluso</span>`}</span><b>${esc(title)}</b><small>${esc(text)}</small></li>`;
+  const complete = `<article class="shop-complete" data-shop-product="${COMPLETE}"><div>${type('once')}<h3>Pacchetto Completo</h3><p>Tutti i pezzi premium dell’avatar e più spazio per le tue partite, in un acquisto solo.</p>${priceBlock(priceOf(snap, COMPLETE), 'una tantum')}<div class="shop-cta">${buyButton(COMPLETE, whole)}</div>${whyLine(whole)}</div>
+      <ul>${part(packOwned(snap, 'wardrobe_presidential'), PACK.wardrobe_presidential.title, `${count(['outfit', 'trousers', 'shoes'])} capi singoli`)}${part(packOwned(snap, 'accessories'), PACK.accessories.title, `${count(['accessory', 'wrist', 'earring', 'piercing', 'headwear'])} accessori`)}${part(Boolean(snap.entitlements?.archive_plus?.active), 'Archivio Plus', '5 slot manuali in più')}</ul></article>`;
   return `<section class="shop-section" aria-label="Consigliato">${view.pass ? passHero(view.passState, { ...SAMPLE, ...(view.avatar ?? {}) }, { loggedIn: snap.loggedIn }) : advice}
-    <div class="shop-block"><header class="shop-block-h"><h3>Casse</h3><button type="button" class="shop-link" data-shop-tab="casse">Vedi contenuti e probabilità</button></header>${chestTiles(view)}</div>${view.pass ? advice : ''}
+    <div class="shop-block"><header class="shop-block-h"><h3>Casse</h3><button type="button" class="shop-link" data-shop-tab="casse">Vedi contenuti e probabilità</button></header>${chestTiles(view)}</div>${view.pass ? advice : ''}${complete}
     <div class="shop-tiles">
+      ${tile('reazioni', reactionSvg('react-esultanza', 74), 'once', 'Reazioni', 'Quindici personaggi animati per la chat e per le partite Multiplayer. Provale tutte prima di scegliere.', '', 'data-shop-tab="reazioni">Provale')}
       ${tile('adfree', glyph('shield', 30), 'sub', 'Ad-Free', 'Niente banner, riquadri e annunci a schermo intero. I video con premio restano una tua scelta.', adfree?.active ? `<p class="shop-tile-state">${glyph('shield', 14)}<span>Attivo${adfree.expiresAt ? ` fino al ${esc(dateText(adfree.expiresAt))}` : ''}</span></p>` : monthly?.formattedPrice ? `<p class="shop-tile-price">${esc(monthly.formattedPrice)} <small>al mese</small></p>` : '', 'data-shop-tab="adfree">Vedi i piani')}
       ${tile('fondi', coins(3), 'funds', 'Fondi personali', 'Soldi per il conto del tuo politico. Non scadono e non danno vantaggi nelle partite Multiplayer.', (snap.credits ?? []).length ? `<p class="shop-tile-state">${glyph('wallet', 14)}<span>${snap.credits.length === 1 ? '1 acquisto da accreditare' : `${snap.credits.length} acquisti da accreditare`}</span></p>` : '', 'data-shop-tab="fondi">Vedi gli importi')}
       ${tile('modalita', glyph('crown', 30), 'mode', 'Modalità alternative', 'La Monarchia assoluta e la Crisi di regime: due carriere con regole e finali propri.', '', 'data-shop-tab="modalita">Scoprile')}
@@ -74,6 +81,7 @@ function purchasesSection(snap) {
     e.archive_plus?.active && ['book', 'Archivio Plus', '10 slot manuali', 'Permanente'],
     e.wardrobe_presidential?.active && ['user', 'Guardaroba Presidenziale', 'Abiti, pantaloni e scarpe sbloccati nell’editor dell’avatar', 'Permanente'],
     e.accessories?.active && ['trophy', 'Accessori Politici', 'Accessori, orologi, orecchini, piercing e copricapi sbloccati nell’editor dell’avatar', 'Permanente'],
+    e.reactions_pack?.active && ['megaphone', 'Pacchetto Reazioni', '15 reazioni per la chat e le partite Multiplayer', 'Permanente'],
     bought > 0 && ['wallet', 'Pacchetti di fondi', bought === 1 ? '1 acquisto registrato' : `${bought} acquisti registrati`, 'Fondi'],
     chests > 0 && ['bag', 'Casse', chests === 1 ? '1 cassa acquistata' : `${chests} casse acquistate`, 'Nel deposito']
   ].filter(Boolean);
@@ -88,7 +96,8 @@ function purchasesSection(snap) {
 // `view`: { tab, careerLabel, detail, looks, pass }. Returns the inside of the overlay. `view.pass` (ui/shop-pass.js) draws what concerns the Pass.
 export function renderShop(snap, service, view = {}) {
   const tab = SHOP_TABS.some(([id]) => id === view.tab && (id !== 'pass' || view.pass)) ? view.tab : 'evidenza', detail = tab === 'personalizzazione' && ['bundle', 'wardrobe_presidential', 'accessories'].includes(view.detail) ? view.detail : null;
-  const body = { evidenza: () => featured(snap, service, view), pass: () => passPage(view.passState, { ...SAMPLE, ...(view.avatar ?? {}) }, { loggedIn: snap.loggedIn }), casse: () => chestSection(snap, { ...view, avatar: { ...SAMPLE, ...(view.avatar ?? {}) } }, { buy: id => { const why = service.reason(id); return `${buyButton(id, why)}${whyLine(why)}`; } }), adfree: () => adFreeSection(snap, service), fondi: () => fundsSection(snap, service, view.careerLabel), archivio: () => archiveSection(snap, service), modalita: () => modesSection(snap), acquisti: () => purchasesSection(snap),
+  setShopRights(snap);
+  const body = { reazioni: () => reactionsSection(snap, service, view), evidenza: () => featured(snap, service, view), pass: () => passPage(view.passState, { ...SAMPLE, ...(view.avatar ?? {}) }, { loggedIn: snap.loggedIn }), casse: () => chestSection(snap, { ...view, avatar: { ...SAMPLE, ...(view.avatar ?? {}) } }, { buy: id => { const why = service.reason(id); return `${buyButton(id, why)}${whyLine(why)}`; } }), adfree: () => adFreeSection(snap, service), fondi: () => fundsSection(snap, service, view.careerLabel), archivio: () => archiveSection(snap, service), modalita: () => modesSection(snap), acquisti: () => purchasesSection(snap),
     personalizzazione: () => (detail ? detailSection(snap, service, { ...view, detail }) : personalizationSection(snap, service, { ...view, detail: null })) }[tab]();
   const gate = snap.native && !snap.loggedIn ? '<div class="shop-gate" role="note"><p>Per acquistare serve un account: gli acquisti restano legati a te e li ritrovi su ogni dispositivo.</p><button type="button" class="shop-buy" data-shop-login>Accedi o crea un account</button></div>' : '';
   const soon = !snap.native ? '<p class="shop-banner">Prezzi e acquisti disponibili nell’app</p>' : snap.loggedIn && !snap.purchasesEnabled ? '<p class="shop-banner">Acquisti non ancora attivi.</p>' : '';   // said once, beside the title

@@ -2,7 +2,7 @@
 // without a majority, an economic crisis, a party split, a change of leadership, an institutional crisis or (alternative scenarios) a regime in transition. Each situation is the SAME set of
 // engine changes the Test Lab presets apply (core/test-lab.js): one source, so the wizard and the lab never drift apart. Applied once, when the career is created, and written in the
 // career's memory; the career is NOT marked as a lab career (no state.lab), because these are choices of the creator, open to every player.
-import { labCommand } from './late-engines.js?v=20261224-13';
+import { labCommand } from './late-engines.js?v=20261225-1';
 
 export const START_SITUATIONS = Object.freeze([
   { id: 'ordinaria', label: 'Situazione ordinaria', text: 'Il Paese com’è oggi: Governo, Parlamento e sondaggi reali, nessuna crisi aperta.', families: ['classica', 'alternativa'], preset: null },

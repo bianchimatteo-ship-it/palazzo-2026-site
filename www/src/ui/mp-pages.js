@@ -1,10 +1,10 @@
 // MULTIPLAYER — the pages of a match that answer one question each: Sondaggi (how are we doing), Elezioni (when, where, with whom), Programma (what we promise), Parlamento (who votes with us), Governo (how one gets there).
 // Same cards, heroes and tables of the career; every figure is the one of the server. The decisions are the ones of the week (mp-match.js: decisions), each on the page it belongs to and paid at once.
-import { badge, card, empty, esc, euro, num, sectionHero } from './sections-kit.js?v=20261224-13';
-import { glyph } from './visuals.js?v=20261224-13';
-import { S, daysLeft, histOf, pct } from './mp-state.js?v=20261224-13';
-import { consensusChart, decisions, foeOf, govtPlan, govtSteps, mineOf, receipt, rivalOf, standingBody } from './mp-match.js?v=20261224-13';
-import { faceOf, partyEmblem } from './mp-shell.js?v=20261224-13';
+import { badge, card, empty, esc, euro, num, sectionHero } from './sections-kit.js?v=20261225-1';
+import { glyph } from './visuals.js?v=20261225-1';
+import { S, daysLeft, histOf, pct } from './mp-state.js?v=20261225-1';
+import { consensusChart, decisions, foeOf, govtPlan, govtSteps, mineOf, receipt, rivalOf, standingBody } from './mp-match.js?v=20261225-1';
+import { faceOf, partyEmblem } from './mp-shell.js?v=20261225-1';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const forces = m => { const g = m.game; return [...['A', 'B'].map(seat => ({ id: seat, name: g.parties[seat].name, abbr: g.parties[seat].abbr, color: g.parties[seat].color, lean: g.parties[seat].lean ?? 0, you: seat === m.me, foe: seat !== m.me })), ...g.ai.map(a => ({ id: a.id, name: a.name, abbr: a.abbr, color: a.color, lean: a.lean ?? 0 }))]; };

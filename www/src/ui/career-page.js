@@ -1,28 +1,28 @@
 // CARRIERA — the path and the progression: four tracks (institutions, party, Parliament, Government), the odds of
 // every next step with the factors that decide them, offices and powers, the timeline and the goals.
-import { renderIndependentPath } from './independent-view.js?v=20261224-13';
-import { goalsPanel } from './regime-view.js?v=20261224-13';
-import { goalsOf } from '../core/regime-course.js?v=20261224-13';
-import { FORMS, REGIME_ROLES, STATE_PLACE, formAllows, formOf, isScenarioStart, modeProfile, positionOf, startTitleOf } from '../core/game-modes.js?v=20261224-13';
-import { careerOverview } from '../core/career-overview.js?v=20261224-13';
-import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261224-13';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261224-13';
-import { careerLevelLabel } from '../data/regions.js?v=20261224-13';
-import { formatDate } from '../core/time.js?v=20261224-13';
-import { startOverview } from '../core/start-engine.js?v=20261224-13';
-import { renderCommitmentAgenda } from './commitments-view.js?v=20261224-13';
-import { commitmentAgenda } from '../core/commitments.js?v=20261224-13';
-import { renderGoals } from './goals-view.js?v=20261224-13';
-import { renderChallenges } from './challenge-view.js?v=20261224-13';
-import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261224-13';
-import { glyph, officeIcon } from './visuals.js?v=20261224-13';
-import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261224-13';
-import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261224-13';
-import { donut, radar } from './chart-kit.js?v=20261224-13';
-import { objectiveProgress } from '../core/career-engine.js?v=20261224-13';
-import { gameContext } from './game-mode.js?v=20261224-13';
-import { mandatesPanel } from './mandates-view.js?v=20261224-13';
-import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261224-13';
+import { renderIndependentPath } from './independent-view.js?v=20261225-1';
+import { goalsPanel } from './regime-view.js?v=20261225-1';
+import { goalsOf } from '../core/regime-course.js?v=20261225-1';
+import { FORMS, REGIME_ROLES, formAllows, homePlaceOf, formOf, isScenarioStart, modeProfile, positionOf, startTitleOf } from '../core/game-modes.js?v=20261225-1';
+import { careerOverview } from '../core/career-overview.js?v=20261225-1';
+import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261225-1';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261225-1';
+import { careerLevelLabel } from '../data/regions.js?v=20261225-1';
+import { formatDate } from '../core/time.js?v=20261225-1';
+import { startOverview } from '../core/start-engine.js?v=20261225-1';
+import { renderCommitmentAgenda } from './commitments-view.js?v=20261225-1';
+import { commitmentAgenda } from '../core/commitments.js?v=20261225-1';
+import { renderGoals } from './goals-view.js?v=20261225-1';
+import { renderChallenges } from './challenge-view.js?v=20261225-1';
+import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261225-1';
+import { glyph, officeIcon } from './visuals.js?v=20261225-1';
+import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261225-1';
+import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261225-1';
+import { donut, radar } from './chart-kit.js?v=20261225-1';
+import { objectiveProgress } from '../core/career-engine.js?v=20261225-1';
+import { gameContext } from './game-mode.js?v=20261225-1';
+import { mandatesPanel } from './mandates-view.js?v=20261225-1';
+import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261225-1';
 
 export const CAREER_TABS = Object.freeze([['percorso', 'Percorso'], ['progressione', 'Progressione'], ['incarichi', 'Incarichi e poteri'], ['impegni', 'Impegni'], ['cronologia', 'Cronologia'], ['obiettivi', 'Obiettivi']]);
 const STAT_ORDER = ['popularity', 'reputation', 'influence', 'experience', 'notoriety'];
@@ -95,7 +95,7 @@ function origin(state, player) {
   const directPresidency = state.career.startingOffice === 'presidenteRepubblica';
   const rows = [
     ...(isScenarioStart(state.career) ? [['Carica iniziale', esc(startTitleOf(state.career.scenario, state.career.alternativeStart?.role ?? state.career.regimeRole))], ['Carica attuale', esc(positionOf(state) ?? 'Istituzioni ordinarie')]] : [[directPresidency || state.career.startingOffice === 'iscritto' ? 'Percorso iniziale' : 'Livello iniziale', esc(directPresidency ? 'Presidente della Repubblica' : state.career.startingOffice === 'iscritto' ? 'Semplice iscritto · nessun incarico' : careerLevelLabel(state.career.initialLevel) ?? 'Da definire')]]),
-    ['Territorio', esc(isScenarioStart(state.career) ? STATE_PLACE : territory)],
+    ['Territorio', esc(isScenarioStart(state.career) ? homePlaceOf(state.career) : territory)],
     ['Professione precedente', esc(player?.previousProfession ?? '—')],
     ['Inizio della carriera', start?.date ? esc(formatDate(start.date)) : '—'],
     ['Settimane di carriera', num(state.game.week.index, 0)],
@@ -188,7 +188,7 @@ function hero(state, player, overview) {
   const stats = overview.stats;
   const office = state.dataset.offices.find(item => item.id === player?.roleId && !item.endDate) ?? state.dataset.offices.find(item => item.politicianId === player?.id && !item.endDate);
   const position = positionOf(state);
-  const territory = isScenarioStart(state.career) ? STATE_PLACE : state.dataset.territories.find(item => item.id === player?.territoryId)?.name ?? player?.region ?? 'Italia';
+  const territory = isScenarioStart(state.career) ? homePlaceOf(state.career) : state.dataset.territories.find(item => item.id === player?.territoryId)?.name ?? player?.region ?? 'Italia';
   const delta = metric => (stats[metric] ?? 0) - (game.weekStartStats?.[metric] ?? stats[metric] ?? 0) || game.lastReport?.deltas?.[metric] || 0;
   const status = game.flags?.comebackFrom ? ['Traversata nel deserto', 'bad'] : (stats.reputation ?? 50) < 20 || (game.party && game.party.support < 25) ? ['Carriera in pericolo', 'bad'] : ['Carriera attiva', 'good'];
   const focusTrack = overview.focus ? overview.tracks.find(track => track.id === overview.focus.track) : null;

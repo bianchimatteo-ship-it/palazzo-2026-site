@@ -2,7 +2,7 @@
 // and falls with rest; neglected family and exhausted health cost reputation and influence week after week; life events arrive (a birth, a relative who is ill, an anniversary, a health scare) and ask for a
 // choice. Time for the family costs days of the week. It is OFF by default, can be switched on and off at any time, changes nothing while off, is saved with the career and never touches the real persons: it is
 // all simulated. No multiplayer.
-import { priceText } from './price.js?v=20261224-13';
+import { priceText } from './price.js?v=20261225-1';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round1 = value => Math.round(value * 10) / 10;
 
@@ -28,6 +28,13 @@ const PARENT_NAMES = ['Franca', 'Gianni', 'Rosa', 'Mario'];
 const seedOf = (p, seed) => { let h = 7; for (const ch of String(seed ?? p.since ?? 'vita')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 // The week moves a bond by fractions of a point: they are kept (rounding every week turned −0.6 into −1 and +0.4 into 0: bonds fell twice as fast as written and never came back). The page shows whole numbers.
 const fine = value => Math.round(value * 100) / 100;
+// What time alone does to a bond. Every relationship has a depth of its own (`ROOT`): silence takes away what was built above it, quickly at first and then less and less, and never goes below it. Below it goes only who gave a reason
+// (an anniversary missed, a choice against that person, a home emptied by the work), and from there time heals a little by itself. So a bond has causes, a pace and a way back, and a quiet year does not cancel a parent or a child.
+const ROOT = Object.freeze({ partner: 30, figlio: 42, genitore: 46, scuola: 40, amico: 28, family: 34, friends: 30 });
+const HEAL = 0.12;
+export const ageBond = (bond, root, loss) => (bond >= root ? Math.max(root, bond - loss * Math.min(1, (bond - root) / 24)) : Math.min(root, bond + HEAL));
+// The closer two people already are, the less one more evening adds: nobody reaches the top with a phone call a week.
+const warm = (bond, gain) => clamp(bond + gain * (bond >= 92 ? 0.2 : bond >= 80 ? 0.45 : 1));
 const moodOf = bond => bond >= 75 ? 'vicino' : bond >= 55 ? 'sereno' : bond >= 35 ? 'teso' : 'distante';
 export const MOOD_LABELS = Object.freeze({ vicino: 'Vicino', sereno: 'Sereno', teso: 'Teso', distante: 'Distante' });
 // version 3: every person of the personal life has a profile (name, relationship, age, bond, mood, a history of the bond, the last time the player was there), the life has a calendar of
@@ -123,9 +130,10 @@ export function advancePersonal(state, { week, date, rand = Math.random, pressur
   let p = deepenPersonal({ ...state, partner: { ...state.partner } });
   // the job presses: the pressure of the week (0–100) raises stress; neglect lowers the family and the friends; a high stress eats health
   p.stress = clamp(p.stress + pressure / 40 - 0.6 + (p.family < 35 ? 0.4 : 0));
-  p.family = clamp(p.family - 0.7); p.friends = clamp(p.friends - 0.4);
+  p.family = clamp(ageBond(p.family, ROOT.family, 0.7)); p.friends = clamp(ageBond(p.friends, ROOT.friends, 0.4));
   if (p.stress > 70) p.health = clamp(p.health - 0.9); else if (p.stress < 40) p.health = clamp(p.health + 0.3);
-  if (p.partner.has) p.partner.bond = clamp(p.partner.bond - (p.family < 40 ? 0.8 : 0.1));
+  // the partner feels first a home left behind: with an exhausted life on top (stress) the depth of the bond does not hold any more
+  if (p.partner.has) p.partner.bond = clamp(p.family < 40 && p.stress >= 65 ? p.partner.bond - 0.5 : ageBond(p.partner.bond, ROOT.partner, p.family < 45 ? 0.6 : 0.15));
   // months of bad health leave a chronic condition (it doubles the decline until it is treated); the stress at the top for weeks is a burnout (an event asks for a choice)
   p.lowHealthWeeks = p.health <= 45 ? (p.lowHealthWeeks ?? 0) + 1 : 0;
   if (!p.condition && p.lowHealthWeeks >= 8) { p.condition = { id: 'ipertensione', label: 'Pressione alta', since: week, treated: 0 }; lines.push('Il medico ti diagnostica la pressione alta: serviranno cure regolari.'); }
@@ -133,7 +141,7 @@ export function advancePersonal(state, { week, date, rand = Math.random, pressur
   if (p.condition && (p.condition.treated ?? 0) >= 3 && p.health >= 70) { p.condition = null; lines.push('Le cure hanno funzionato: la pressione è tornata a posto.'); }
   p.burnoutWeeks = p.stress >= 85 ? (p.burnoutWeeks ?? 0) + 1 : 0;
   // the friends drift away when neglected; the children grow a year every 52 weeks
-  p.friendsList = (p.friendsList ?? []).map(f => ({ ...f, bond: clamp(f.bond - 0.25) }));
+  p.friendsList = (p.friendsList ?? []).map(f => ({ ...f, bond: clamp(ageBond(f.bond, ROOT[f.kind] ?? ROOT.amico, 0.3)) }));
   if (week % 52 === 0) p.childrenAges = (p.childrenAges ?? []).map(age => age + 1);
   if ((p.childrenAges ?? []).some(age => age < 0)) p.childrenAges = p.childrenAges.map(age => Math.abs(age));
   if ((p.childrenAges ?? []).length < (p.children ?? 0)) p.childrenAges = [...(p.childrenAges ?? []), 0];
@@ -179,6 +187,8 @@ function scheduled(p, week) {
   }
   return list;
 }
+// a child and a parent breathe the air of the house, but that alone never pulls them below the depth of the bond
+const follow = (bond, family, root, pace) => bond + (Math.max(family, Math.min(root, bond)) - bond) * pace;
 function advanceLife(p, { week, lines, fx }) {
   p = { ...p, people: (p.people ?? []).map(person => ({ ...person })), calendar: (p.calendar ?? []).map(item => ({ ...item })), later: [...(p.later ?? [])] };
   const by = id => p.people.find(person => person.id === id);
@@ -186,8 +196,8 @@ function advanceLife(p, { week, lines, fx }) {
   for (const person of p.people) {
     if (person.role === 'partner') person.bond = Math.round(p.partner?.has ? p.partner.bond : 0);
     else if (person.role === 'amico') person.bond = Math.round(p.friendsList?.find(f => `amico-${f.id}` === person.id)?.bond ?? person.bond);
-    else if (person.role === 'figlio') person.bond = fine(clamp(person.bond - 0.25 + (p.family - person.bond) * 0.04));
-    else if (person.role === 'genitore') person.bond = fine(clamp(person.bond - 0.15 + (p.family - person.bond) * 0.03));
+    else if (person.role === 'figlio') person.bond = fine(clamp(follow(ageBond(person.bond, ROOT.figlio, 0.2), p.family, ROOT.figlio, 0.04)));
+    else if (person.role === 'genitore') person.bond = fine(clamp(follow(ageBond(person.bond, ROOT.genitore, 0.15), p.family, ROOT.genitore, 0.03)));
     person.mood = moodOf(person.bond);
     if (week % 2 === 0) person.history = [...(person.history ?? []), Math.round(person.bond)].slice(-14);
   }
@@ -227,8 +237,8 @@ function touch(p, actionId, week) {
   if (!rule) return p;
   const roles = new Set(rule.who);
   // (the friends' bond lives in friendsList and the partner's in `partner`: the gain is written there too, or the next week would read the old value and the evening together would leave no trace)
-  const friendsList = roles.has('amico') ? (p.friendsList ?? []).map(friend => ({ ...friend, bond: clamp(friend.bond + rule.bond) })) : p.friendsList;
-  const bondOf = person => person.role === 'partner' && p.partner?.has ? Math.max(person.bond, Math.round(p.partner.bond)) : Math.min(100, person.bond + rule.bond);
+  const friendsList = roles.has('amico') ? (p.friendsList ?? []).map(friend => ({ ...friend, bond: warm(friend.bond, rule.bond) })) : p.friendsList;
+  const bondOf = person => person.role === 'partner' && p.partner?.has ? Math.max(person.bond, Math.round(p.partner.bond)) : warm(person.bond, rule.bond);
   const people = (p.people ?? []).map(person => roles.has(person.role) || roles.has(person.id) ? { ...person, bond: bondOf(person), last: week, mood: moodOf(bondOf(person)) } : person);
   const calendar = (p.calendar ?? []).map(item => !item.done && !item.missed && rule.kinds?.includes(item.kind) && Math.abs(item.due - week) <= 2 && (roles.has(people.find(person => person.id === item.who)?.role) || roles.has(item.who)) ? { ...item, done: true } : item);
   return { ...p, people, calendar, ...(friendsList ? { friendsList } : {}) };

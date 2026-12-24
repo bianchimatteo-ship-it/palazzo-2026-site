@@ -1,11 +1,12 @@
 // INSIDE A MULTIPLAYER CAREER: the pages are the ones of the career; here there is only what a match adds to them: the thin bar with the two sides, the clock and the way out, the page «La sfida»
 // (<politicando-match>, ui/mp-career-view.js) and the word of the server when it corrects something.
-import { act, canPlay, markRead, match, onMatch, openMatchCareer, refresh, remote, resync, serverNow, unread, waitingForOthers } from '../core/mp-career-client.js?v=20261224-13';
-import { leaveMatch } from '../core/match-guest.js?v=20261224-13';
-import { keepNames } from '../core/i18n.js?v=20261224-13';
-import { answer, clockText, dashboard, matchStyle, submitted, tickClocks } from './mp-career-view.js?v=20261224-13';
-import { esc, num } from './sections-kit.js?v=20261224-13';
-import { glyph } from './visuals.js?v=20261224-13';
+import { act, canPlay, markRead, match, onMatch, openMatchCareer, refresh, remote, resync, serverNow, unread, waitingForOthers } from '../core/mp-career-client.js?v=20261225-1';
+import { leaveMatch } from '../core/match-guest.js?v=20261225-1';
+import { keepNames } from '../core/i18n.js?v=20261225-1';
+import { answer, clockText, dashboard, matchStyle, submitted, tickClocks } from './mp-career-view.js?v=20261225-1';
+import { esc, num } from './sections-kit.js?v=20261225-1';
+import { glyph } from './visuals.js?v=20261225-1';
+let talk = null, talkSeen = null; const withTalk = fn => { if (talk) return fn(talk); import('./match-talk.js?v=20261225-1').then(module => { talk = module; fn(module); }).catch(() => {}); };
 let store = null, redraw = () => {}, bar = null, lastResult = false; const hosts = new Set(), ui = { tab: 'confronto', metric: 's', error: '' };
 export { act, match, refresh, remote, resync };
 export async function openMatch(theStore, target) {
@@ -16,7 +17,7 @@ export async function openMatch(theStore, target) {
 export function settle(draw) {
   redraw = draw;
   bar = document.createElement('div'); bar.className = 'mc-bar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'La partita in corso'); document.body.prepend(bar);
-  bar.addEventListener('click', event => { const go = event.target.closest('[data-mc-go]')?.dataset.mcGo; if (go === 'exit') leaveMatch(); if (go === 'open') openPage(event.target.closest('[data-mc-open-tab]')?.dataset.mcOpenTab); });
+  bar.addEventListener('click', event => { const go = event.target.closest('[data-mc-go]')?.dataset.mcGo; if (go === 'exit') leaveMatch(); if (go === 'talk') withTalk(module => { module.openTalk(); paint(); }); if (go === 'open') openPage(event.target.closest('[data-mc-open-tab]')?.dataset.mcOpenTab); });
   onMatch(paint); paint(); setInterval(tick, 1000);
 }
 function openPage(tab) { if (tab) ui.tab = tab; if (location.hash === '#multiplayer') paint(); else location.hash = 'multiplayer'; }
@@ -31,10 +32,11 @@ function paint() {
   const r = match.room; if (!r || !bar) return;
   keepNames('partita', r.seats.flatMap(item => [item.name, item.card?.leader?.name, item.card?.party?.name]).filter(Boolean));
   const [text, tone] = status(), time = timeLeft(), news = unread(), debate = r.debates.find(item => ['aperto', 'proposto'].includes(item.status) && (item.a === r.mine?.seat || item.b === r.mine?.seat));
-  const html = `<button type="button" class="mc-bar-exit" data-mc-go="exit" aria-label="Esci dalla partita: resta salvata sul server">${glyph('unlink', 16)}<span>Esci</span></button><button type="button" class="mc-bar-main" data-mc-go="open" data-mc-open-tab="confronto"><span class="is-1" data-no-translate>${names(1)}</span><b>${r.totals.map(value => num(value, 0)).join(' – ')}</b><span class="is-2" data-no-translate>${names(2)}</span></button><span class="mc-bar-state" data-tone="${tone}" role="status"><span>${esc(text)}</span>${time ? `<time data-mc-until="${time.until}">${time.text}</time>` : ''}</span><button type="button" class="mc-bar-open${debate ? ' is-hot' : ''}" data-mc-go="open" data-mc-open-tab="${debate ? 'dibattito' : 'cronaca'}">${glyph(debate ? 'mic' : 'target', 16)}<span>${debate ? 'Dibattito' : 'La sfida'}</span>${news ? `<i aria-label="${news} novità">${news}</i>` : ''}</button>`;
+  const html = `<button type="button" class="mc-bar-exit" data-mc-go="exit" aria-label="Esci dalla partita: resta salvata sul server">${glyph('unlink', 16)}<span>Esci</span></button><button type="button" class="mc-bar-main" data-mc-go="open" data-mc-open-tab="confronto"><span class="is-1" data-no-translate>${names(1)}</span><b>${r.totals.map(value => num(value, 0)).join(' – ')}</b><span class="is-2" data-no-translate>${names(2)}</span></button><span class="mc-bar-state" data-tone="${tone}" role="status"><span${/^Settimana \d/.test(text) ? ` data-short="${esc(text.replace('Settimana ', '').replace(' di ', '/'))}"` : ''}>${esc(text)}</span>${time ? `<time data-mc-until="${time.until}">${time.text}</time>` : ''}</span>${r.mine && !match.watch && ['running', 'finished'].includes(r.status) ? `<button type="button" class="mc-bar-talk" data-mc-go="talk" aria-label="Reazioni e chat">${glyph('megaphone', 17)}<span>Reazioni</span></button>` : ''}<button type="button" class="mc-bar-open${debate ? ' is-hot' : ''}" data-mc-go="open" data-mc-open-tab="${debate ? 'dibattito' : 'cronaca'}">${glyph(debate ? 'mic' : 'target', 16)}<span>${debate ? 'Dibattito' : 'La sfida'}</span>${news ? `<i aria-label="${news} novità">${news}</i>` : ''}</button>`;
   if (bar.dataset.html !== html) { bar.innerHTML = html; bar.dataset.html = html; }
   document.documentElement.classList.toggle('match-waiting', waitingForOthers() || match.busy || !canPlay());
   for (const host of hosts) draw(host);
+  if (talk) talk.paintTalk(); else if (talkSeen === null) talkSeen = r.talk?.at(-1)?.id ?? 0; else if ((r.talk?.at(-1)?.id ?? 0) > talkSeen) { const from = talkSeen; talkSeen = Infinity; withTalk(module => { module.startFrom(from); module.paintTalk(); }); }
   if (r.status === 'finished' && !lastResult) { lastResult = true; ui.tab = 'confronto'; openPage('confronto'); }
 }
 function draw(host) {

@@ -1,12 +1,12 @@
 // THE CHALLENGE — what the players of a Multiplayer career have in common, on one page: who is ahead and why, agreements and public attacks, the debate, the team, what happened, the rules and the pauses.
 // The same page is read by who plays (inside the career), by who watches and by who opens a match that is over. It draws; the answers of its buttons are given by whoever shows it (data-mc-*).
-import { badge, card, empty, esc, kpiStrip, num, pct, sectionHero, sectionTabs, shareButton, table } from './sections-kit.js?v=20261224-13';
-import { emblem, glyph } from './visuals.js?v=20261224-13';
-import { avatarSvg } from './avatar-svg.js?v=20261224-13';
-import { avatarForGender } from '../core/avatar.js?v=20261224-13';
-import { localeOf } from '../core/i18n.js?v=20261224-13';
-import { DEBATE_TOPICS, PHASES } from '../data/match-debate.js?v=20261224-13';
-import { DEBATE, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, PACTS, PACT_LIMITS, PARTS, PAUSE, ROLES, SCENARIOS, STARTS, ladderLabel } from '../data/match-rules.js?v=20261224-13';
+import { badge, card, empty, esc, kpiStrip, num, pct, sectionHero, sectionTabs, shareButton, table } from './sections-kit.js?v=20261225-1';
+import { emblem, glyph } from './visuals.js?v=20261225-1';
+import { avatarSvg } from './avatar-svg.js?v=20261225-1';
+import { avatarForGender } from '../core/avatar.js?v=20261225-1';
+import { localeOf } from '../core/i18n.js?v=20261225-1';
+import { DEBATE_TOPICS, PHASES } from '../data/match-debate.js?v=20261225-1';
+import { DEBATE, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, PACTS, PACT_LIMITS, PARTS, PAUSE, ROLES, SCENARIOS, STARTS, ladderLabel } from '../data/match-rules.js?v=20261225-1';
 
 const when = iso => new Date(iso).toLocaleString(localeOf(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 export const clockText = ms => { const s = Math.max(0, Math.round(ms / 1000)); if (s < 3600) return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; const h = Math.floor(s / 3600); return h < 48 ? `${h} ore` : `${Math.floor(h / 24)} giorni`; };
@@ -42,7 +42,7 @@ const comparison = (room, metric) => `${room.result ? resultCard(room) : ''}<sec
 const WHY = { punteggio: 'ha il punteggio più alto alla fine del calendario.', traguardo: 'è arrivato per primo a Palazzo Chigi.', ritiro: 'vince perché l’avversario si è ritirato.', assenza: 'vince perché l’avversario ha giocato meno di un terzo delle settimane.' };
 function resultCard(room) {
   const { result } = room, winners = room.seats.filter(item => item.team === result.winner).map(item => esc(item.name)).join(' e '), mine = room.mine ? result.winner === null ? 'Partita in parità' : result.winner === room.mine.team ? 'Hai vinto' : 'Hai perso' : 'Partita conclusa';
-  return `<section class="mc-result${room.mine && result.winner === room.mine.team ? ' is-won' : ''}" data-mc-result><strong>${mine}</strong><p>${result.winner ? `<span data-no-translate>${winners}</span> ${WHY[result.why] ?? WHY.punteggio}` : result.why === 'nessuno' ? 'Nessuno dei due ha giocato almeno un terzo delle settimane: la partita non conta per la classifica.' : 'Stesso punteggio: nessun vincitore.'}</p>${room.config.ranked ? `<small>${esc(room.ladderLabel)}</small>` : '<small>Partita amichevole, fuori classifica</small>'}${room.mine && result.winner ? shareButton({ kind: 'partita', headline: mine, big: `${num(room.totals[room.mine.team - 1], 0)} a ${num(room.totals[2 - room.mine.team], 0)}`, text: `Contro ${room.seats.filter(item => item.team !== room.mine.team).map(item => item.name).join(' e ')}`, detail: room.config.ranked ? room.ladderLabel : null }) : ''}</section>`;
+  return `<section class="mc-result${room.mine && result.winner === room.mine.team ? ' is-won' : ''}" data-mc-result${room.mine && result.winner === room.mine.team ? ` data-confetti="partita-${esc(String(room.id ?? ''))}" data-confetti-once` : ''}><strong>${mine}</strong><p>${result.winner ? `<span data-no-translate>${winners}</span> ${WHY[result.why] ?? WHY.punteggio}` : result.why === 'nessuno' ? 'Nessuno dei due ha giocato almeno un terzo delle settimane: la partita non conta per la classifica.' : 'Stesso punteggio: nessun vincitore.'}</p>${room.config.ranked ? `<small>${esc(room.ladderLabel)}</small>` : '<small>Partita amichevole, fuori classifica</small>'}${room.mine && result.winner ? shareButton({ kind: 'partita', headline: mine, big: `${num(room.totals[room.mine.team - 1], 0)} a ${num(room.totals[2 - room.mine.team], 0)}`, text: `Contro ${room.seats.filter(item => item.team !== room.mine.team).map(item => item.name).join(' e ')}`, detail: room.config.ranked ? room.ladderLabel : null }) : ''}${room.mine && result.winner === room.mine.team ? '<button type="button" class="outcome-again" data-confetti-again aria-pressed="false">Rivedi l’animazione</button>' : ''}</section>`;
 }
 
 // ---------- between the two ----------
@@ -144,4 +144,4 @@ export async function submitted(event, ui, api, redraw) {
   redraw(); return true;
 }
 export function tickClocks(root, now) { for (const el of root.querySelectorAll('[data-mc-until]')) { const left = Date.parse(el.dataset.mcUntil) - now; el.textContent = clockText(left); el.classList.toggle('is-short', left < 20000); } }
-export const matchStyle = (doc = document) => doc.querySelector('link[data-match-css]') ? Promise.resolve() : new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.dataset.matchCss = ''; link.href = new URL('../match.css?v=20261224-13', import.meta.url).href; link.onload = link.onerror = resolve; doc.head.append(link); });
+export const matchStyle = (doc = document) => doc.querySelector('link[data-match-css]') ? Promise.resolve() : new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.dataset.matchCss = ''; link.href = new URL('../match.css?v=20261225-1', import.meta.url).href; link.onload = link.onerror = resolve; doc.head.append(link); });
