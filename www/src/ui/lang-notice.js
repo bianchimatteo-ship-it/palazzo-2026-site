@@ -1,6 +1,6 @@
 // The texts that are still in Italian while the game is in another language, and why: said once, in the language in use, in a small notice that can be closed; the same sentence stays in Settings.
 // Nothing is translated here (the sentences below are written in each language) and nothing is asked to the service: the reasons come from the translator (core/i18n-auto.js, `code`).
-import { GAP_CLOSE as CLOSE, GAP_TEXT as TEXT } from '../data/i18n/gap-notice.js?v=20261224-9';
+import { GAP_CLOSE as CLOSE, GAP_TEXT as TEXT } from '../data/i18n/gap-notice.js?v=20261224-10';
 // the notice for a language and a state of the translator, or null when nothing is missing or it is simply being translated
 export function gapNotice(lang, missing, code) {
   const text = lang !== 'it' && missing > 0 ? TEXT[code]?.[lang] : null;

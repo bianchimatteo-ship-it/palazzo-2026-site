@@ -98,7 +98,7 @@ export function createIndependentDetector({ extraNames = [] } = {}) {
     /\b[A-ZÀ-Ù' .]{3,}: (?:CIRCOSCRIZIONE|MUNICIPIO|QUARTIERE|NIL|MUNICIPALITÀ|ZONA|CIRC\.|CONSIGLIO DI ZONA|UNITÀ URBANISTICA|AREA STATISTICA)[^·(]*(?:\([A-ZÀ-Ù0-9' .-]+\))?/g,
     /\b(?:Senate|Chamber of Deputies)\b[^·]*\bDemocrazia Ambiente Futuro\b|\bDemocrazia Ambiente Futuro\b|Rifondazione Comu…|Solidarietà - Lib…|Partito (?:Democrati|Socialist)…/g,
     // a name cut to fit a chart («Autonomie e Terri…», «Progetto… and allies») is still a name
-    /\bAutonomie e T[^\s·,]*…/g, /^[\p{L}’' +]{2,11}… and allies\b/gu, /^[\p{L}’' +]{2,12}…? – [\p{L}’' +]{2,12}…?$/gu,
+    /\bAutonomie e T[^\s·,]*…/g, /\bIDEA - Identità e…/g, /^[\p{L}’' +]{2,11}… and allies\b/gu, /^[\p{L}’' +]{2,12}…? – [\p{L}’' +]{2,12}…?$/gu,
     /^(?:Delega al Governo|Misure di |Norme |Interventi |Disciplina |Nuove norme |ESTRADIZIONE)[^·]*/,
     /\b(?:Verdi del Sudtirolo|Per le Autonomie|Vallée d’Aoste|America (?:Settentrionale|Meridionale)(?: E Centrale)?|Estero|Africa-Asia-Oceania-Antartide|Europa)\b[^·]*/g
   ];

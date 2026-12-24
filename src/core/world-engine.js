@@ -1,14 +1,14 @@
-import { jsonClone } from './json-clone.js?v=20261224-9';
-import { uniqueId } from './ids.js?v=20261224-9';
-import { identityOf } from './identity.js?v=20261224-9';
-import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261224-9';
-import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261224-9';
-import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261224-9';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261224-9';
-import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261224-9';
-import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261224-9';
-import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261224-9';
-import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261224-9';
+import { jsonClone } from './json-clone.js?v=20261224-10';
+import { uniqueId } from './ids.js?v=20261224-10';
+import { identityOf } from './identity.js?v=20261224-10';
+import { HARD_GAP, THEMES, THEME_BY_ID, compare as compareProgram, compromise as compromiseOn, positionOf as programPositionOf, refusalBlock, refusalKey, recordRefusal, coalitionBlock, coalitionDeadline, registrationsOf, pairKey as programPairKey } from './alliance-rules.js?v=20261224-10';
+import { NEGOTIATION_RULES, TALK_KINDS, negotiate as negotiateTalk, stakesOf } from './negotiation-engine.js?v=20261224-10';
+import { AD_REWARD } from '../data/simulation/reward-rules.js?v=20261224-10';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261224-10';
+import { APPROVAL_NEUTRAL, CHART_SLOTS, POLL_EXTENSIONS, CIVIC_FIGURE_LABEL, POLL_INSTITUTES, STRATEGIES, WORLD_CHAIN_STAGES, WORLD_EVENTS, WORLD_FOLLOWUPS, WORLD_PARTY_EVENTS } from '../data/simulation/polling-rules.js?v=20261224-10';
+import { AREA_BY_ID, CAMP_PRIORITIES } from '../data/simulation/policy-rules.js?v=20261224-10';
+import { advanceDays, nextMunicipalVote, nextRegionalVote, sundayOnOrBeforeDate } from './time.js?v=20261224-10';
+import { advanceObservatory, houseEffect, lawSurveys, normalizeObservatory, observatoryView, recordApproval, recordRegional, seedObservatory, settleReading, stanceOf, unit } from './poll-observatory.js?v=20261224-10';
 export { houseEffect };
 
 // The political world: real parties whose poll figures, strategies, alliances and reactions are simulated.

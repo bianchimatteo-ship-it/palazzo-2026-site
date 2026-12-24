@@ -1,19 +1,19 @@
 // Money of the career and of the party: balance, flows, budget, reports and sustainability.
-import { donut } from './chart-kit.js?v=20261224-9';
-import { BUDGET_LINES, FINANCE_CATEGORIES, financeAdvice, financeForecast, financeOutlook, hasAsset, INVESTMENTS, operationProblem, operationRange, operationStanding, partyRequestRules, RESERVE, TREASURY_OPERATIONS } from '../core/finance-engine.js?v=20261224-9';
-import { INVESTMENT_GROUPS, INVESTMENT_GROUP_OF, OPERATION_GROUPS, OPERATION_GROUP_OF, TRANSFERS } from '../data/simulation/finance-rules.js?v=20261224-9';
-import { costProblem } from '../core/career-engine.js?v=20261224-9';
-import { costText, planAddButton } from './plan-view.js?v=20261224-9';
-import { isPartyLeader, PARTY_PRIORITIES, TREASURY_LABELS, treasuryOutlook } from '../core/organization-engine.js?v=20261224-9';
-import { artTile, glyph } from './visuals.js?v=20261224-9';
-import { illustration } from './illustrations.js?v=20261224-9';
-import { foldPanel } from './sections-kit.js?v=20261224-9';
-import { breakdown, esc, euro, EXPENSE_COLOR, flowChart, INCOME_COLOR, lineChart, num, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261224-9';
-import { fundsOffer, rewardOffer } from './funds-ad.js?v=20261224-9';
-import { rememberPairs } from '../core/i18n.js?v=20261224-9';
-import { PARTY_OP_GROUPS, PARTY_OPS } from '../data/simulation/party-ops-rules.js?v=20261224-9';
-import { partyOpProblem, partyOpRange } from '../core/party-treasury-ops.js?v=20261224-9';
-import { ring } from './rings.js?v=20261224-9';
+import { donut } from './chart-kit.js?v=20261224-10';
+import { BUDGET_LINES, FINANCE_CATEGORIES, financeAdvice, financeForecast, financeOutlook, hasAsset, INVESTMENTS, operationProblem, operationRange, operationStanding, partyRequestRules, RESERVE, TREASURY_OPERATIONS } from '../core/finance-engine.js?v=20261224-10';
+import { INVESTMENT_GROUPS, INVESTMENT_GROUP_OF, OPERATION_GROUPS, OPERATION_GROUP_OF, TRANSFERS } from '../data/simulation/finance-rules.js?v=20261224-10';
+import { costProblem } from '../core/career-engine.js?v=20261224-10';
+import { costText, planAddButton } from './plan-view.js?v=20261224-10';
+import { isPartyLeader, PARTY_PRIORITIES, TREASURY_LABELS, treasuryOutlook } from '../core/organization-engine.js?v=20261224-10';
+import { artTile, glyph } from './visuals.js?v=20261224-10';
+import { illustration } from './illustrations.js?v=20261224-10';
+import { foldPanel } from './sections-kit.js?v=20261224-10';
+import { breakdown, esc, euro, EXPENSE_COLOR, flowChart, INCOME_COLOR, lineChart, num, SERIES, signed, sparkline, stateBadge } from './charts.js?v=20261224-10';
+import { fundsOffer, rewardOffer } from './funds-ad.js?v=20261224-10';
+import { rememberPairs } from '../core/i18n.js?v=20261224-10';
+import { PARTY_OP_GROUPS, PARTY_OPS } from '../data/simulation/party-ops-rules.js?v=20261224-10';
+import { partyOpProblem, partyOpRange } from '../core/party-treasury-ops.js?v=20261224-10';
+import { ring } from './rings.js?v=20261224-10';
 
 const STATUS_KIND = { solida: 'solida', calo: 'calo', rischio: 'rischio', crisi: 'crisi' };
 

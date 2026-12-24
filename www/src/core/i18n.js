@@ -5,7 +5,7 @@
 //     the phrase book (src/data/i18n/en-*.js): exact phrases, phrases with numbers (`#`) or free parts (`{}`), and the numbers, currency and dates in English form.
 //     Proper names (people, parties, places, official denominations) are never in the phrase book: they stay as they are. A phrase that is not in the book stays Italian, never wrong.
 // Nothing here touches a career: the language is a view of the same data.
-import { saveSetting, isLanguageAvailable } from './settings.js?v=20261224-9';
+import { saveSetting, isLanguageAvailable } from './settings.js?v=20261224-10';
 
 // Italian is the language of the game. English has a complete phrase book (src/data/i18n/en-*.js) plus the automatic translator for what is not in it. French, Spanish and Russian have a controlled phrase book of the
 // interface (src/data/i18n/<lang>-ui-book.js) and of the essential screens (essential.js); everything else is asked on request to the automatic translator (DeepL, through the Worker only), sentence by sentence and only for
@@ -617,11 +617,11 @@ export function watchTree(root) {
 
 // ---- the language itself ----
 const loading = new Map();
-const OTHERS = { fr: () => import('../data/i18n/fr-ui-book.js?v=20261224-9'), es: () => import('../data/i18n/es-ui-book.js?v=20261224-9'), ru: () => import('../data/i18n/ru-ui-book.js?v=20261224-9') };
+const OTHERS = { fr: () => import('../data/i18n/fr-ui-book.js?v=20261224-10'), es: () => import('../data/i18n/es-ui-book.js?v=20261224-10'), ru: () => import('../data/i18n/ru-ui-book.js?v=20261224-10') };
 export function loadBook(lang = 'en') {
   if (books.get(lang)?.loaded) return Promise.resolve(books.get(lang));
-  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? import('../data/i18n/index.js?v=20261224-9').then(module => module.install(installBook))
-    : Promise.all([OTHERS[lang](), import('../data/i18n/essential.js?v=20261224-9')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
+  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? import('../data/i18n/index.js?v=20261224-10').then(module => module.install(installBook))
+    : Promise.all([OTHERS[lang](), import('../data/i18n/essential.js?v=20261224-10')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
     .then(() => { books.get(lang).loaded = true; choose(); return books.get(lang); }).catch(error => { loading.delete(lang); throw error; }));
   return loading.get(lang);
 }
@@ -629,7 +629,21 @@ export function loadBook(lang = 'en') {
 let titleSource = null;
 function applyTitle() { try { if (typeof document === 'undefined') return; titleSource ??= document.title; document.title = translating() ? translateText(titleSource) : titleSource; } catch { /* no document */ } }
 // At start: a language needs its book before the first render, so the module waits for it (top level await); Italian loads nothing.
-if (language !== 'it') await loadBook(language).catch(() => { language = 'it'; apply(); });
+// (one file lost on a slow network must not leave the game in Italian for the whole session: the dictionary is asked for again at once, twice; if it still does not come the game opens in Italian
+// and takes the chosen language back by itself as soon as the dictionary arrives, unless the player has chosen Italian meanwhile)
+const rest = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function loadPatiently(lang) { for (const ms of [250, 900]) { try { return await loadBook(lang); } catch { await rest(ms); } } return loadBook(lang); }
+async function bringBack(wanted) {
+  if (typeof window === 'undefined') return;
+  for (const ms of [4000, 12000, 30000, 60000, 120000]) {
+    await new Promise(resolve => { const go = () => { clearTimeout(timer); window.removeEventListener('online', go); resolve(); }, timer = setTimeout(go, ms); window.addEventListener('online', go); });
+    if (language !== 'it' || readStored() !== wanted) return;
+    try { await loadBook(wanted); } catch { continue; }
+    if (language === 'it' && readStored() === wanted) await setLanguage(wanted);
+    return;
+  }
+}
+if (language !== 'it') await loadPatiently(language).catch(() => { const wanted = language; language = 'it'; apply(); bringBack(wanted); });
 applyTitle();
 
 export async function setLanguage(next, { scope = null } = {}) {

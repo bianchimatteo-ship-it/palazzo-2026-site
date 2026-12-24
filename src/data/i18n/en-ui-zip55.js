@@ -1755,4 +1755,5 @@ export const PHRASES = [
   ['premia chi governa', 'rewards those in government'],
   ['chi governa rischia', 'those in government are at risk'],
   ['Clima positivo', 'Positive climate'],
+  ['{} avanti di # su {}', '{} ahead by # over {}'],
 ];
