@@ -1,6 +1,7 @@
 // How far each language covers the game. Italian is the source; English has the complete phrase book; French, Spanish and Russian have the book of the interface (<lang>-ui-book.js) and the one of the ESSENTIAL SCREENS
 // (essential.js, essential-creator.js), and translate the rest on request: they are enabled only while the essential screens are covered whole — every row in the three languages, none empty, with the same numbers and
 // free parts, one form of address (tu / ты), no Russian text without Cyrillic — and the coverage of the whole game is printed as it is, never presented as complete.
+import { PROTEST_CAUSES, PROTEST_REACTIONS, PROTEST_SPECIAL, PROTEST_VOICES } from '../src/data/simulation/local-life.js';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { AVAILABLE_LANGUAGES } from '../src/core/settings.js';
@@ -25,12 +26,15 @@ for (const lang of ['fr', 'es', 'ru']) {
 const rows = [...ESSENTIAL, ...CREATOR], count = (text, mark) => text.split(mark).length - 1;
 assert.deepEqual([...LANGS], ['it', 'fr', 'es', 'ru']);
 assert.equal(new Set(rows.map(row => row[0])).size, rows.length, 'Nessuna frase ripetuta nelle schermate essenziali');
+// (the player is addressed as «tu»; a crowd that speaks to its institutions says «voi» in Italian too: only the slogans, signs and answers of the protests, taken from their own list)
+const crowdSays = new Set(); { const walk = value => typeof value === 'string' ? crowdSays.add(value) : value && typeof value === 'object' ? Object.values(value).forEach(walk) : null; [PROTEST_CAUSES.map(item => item.slogans), PROTEST_VOICES, PROTEST_SPECIAL, PROTEST_REACTIONS].forEach(walk); }
+const toPlayer = row => !crowdSays.has(row[0]);
 for (const row of rows) {
   assert.ok(row.length === 4 && row.every(cell => String(cell).trim()), `Riga incompleta: ${row[0]}`);
   for (const mark of ['#', '{}']) assert.ok(row.every(cell => count(cell, mark) === count(row[0], mark)), `Segnaposto diversi: ${row[0]}`);
-  assert.ok(!/(^|[\s’'-])(vous|votre|vos)(?=[\s,.!?]|$)/i.test(row[1]) || /de vous|que l’on/.test(row[1]), `Francese: si dà del tu — ${row[1]}`);
-  assert.ok(!/(^|\s)(usted|ustedes)(?=[\s,.!?]|$)/i.test(row[2]), `Spagnolo: si dà del tu — ${row[2]}`);
-  assert.ok(!/(^|\s)(ваш\p{L}*|вам|вами)(?=[\s,.!?:;]|$)/iu.test(row[3]), `Russo: si dà del tu — ${row[3]}`);
+  assert.ok(!toPlayer(row) || !/(^|[\s’'-])(vous|votre|vos)(?=[\s,.!?]|$)/i.test(row[1]) || /de vous|que l’on/.test(row[1]), `Francese: si dà del tu — ${row[1]}`);
+  assert.ok(!toPlayer(row) || !/(^|\s)(usted|ustedes)(?=[\s,.!?]|$)/i.test(row[2]), `Spagnolo: si dà del tu — ${row[2]}`);
+  assert.ok(!toPlayer(row) || !/(^|\s)(ваш\p{L}*|вам|вами)(?=[\s,.!?:;]|$)/iu.test(row[3]), `Russo: si dà del tu — ${row[3]}`);
 }
 const written = new Set(rows.map(row => row[0].replace(/\d+/g, '#')));
 const settingTexts = Object.entries(SETTINGS_SCHEMA).filter(([key]) => key !== 'language').flatMap(([, spec]) => [spec.label, ...spec.options.map(option => option[1]), ...(typeof spec.hint === 'string' ? [spec.hint] : Object.values(spec.hint ?? {}))]);

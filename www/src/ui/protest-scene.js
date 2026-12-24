@@ -2,8 +2,9 @@
 // road and its site, the industrial area, the transport hub — drawn in SVG from the record of the protest (its cause, its heat, its size, its slogans) and animated with CSS. Nothing is the same twice: the
 // crowd (its size, its people, its signs, its banner), the framing, the weather and the setting come from the seed of the protest, so two protests of the same cause do not look alike.
 // The motion follows the player's setting (html[data-scene-motion]: full / reduced / off, see protest.css): with the motion off the scene is simply the final picture.
-import { esc } from './charts.js?v=20261224-8';
-import { PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261224-8';
+import { esc } from './charts.js?v=20261224-9';
+import { translateText } from '../core/i18n.js?v=20261224-9'; // (a sign is translated whole, before it is broken into lines)
+import { PROTEST_SETTINGS } from '../data/simulation/local-life.js?v=20261224-9';
 
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const unit = text => hash(text) / 4294967296;
@@ -100,7 +101,7 @@ function person(seed, x, y, s, { heat, role = 'person', sign = null, umbrella = 
   return `<g class="pr-p pr-m-${heat < 0.35 && move === 'jump' ? 'bob' : move}" style="--pd:${delay}s;filter:brightness(${tone.toFixed(2)})" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(2)})"><ellipse cx="0" cy="1" rx="12" ry="3" fill="#000" opacity=".25"/><rect x="-6.4" y="-24" width="5.6" height="24" rx="2" fill="${legs}"/><rect x="0.8" y="-24" width="5.6" height="24" rx="2" fill="${legs}"/>
     <rect x="-9.5" y="-46" width="19" height="26" rx="7" fill="${top}"/>${other}${raised ? raisedArm : downArm}<circle cx="0" cy="-53" r="7.6" fill="${skin}"/>${hairShape}${kit.extra && unit(`${seed}x`) < 0.85 ? kit.extra() : ''}<circle cx="-2.6" cy="-53" r=".9" fill="#2b2118"/><circle cx="2.6" cy="-53" r=".9" fill="#2b2118"/>${heat > .55 ? `<path d="M-2.4 -49.6Q0 -47 2.4 -49.6" stroke="#6b2b2b" stroke-width="1.1" fill="none"/>` : ''}${brolly}</g>`;
 }
-const wrapLines = (text, width = 13) => { const words = String(text).split(/\s+/); const lines = ['']; for (const word of words) { const cur = lines.at(-1); if ((cur + ' ' + word).trim().length <= width || !cur) lines[lines.length - 1] = (cur + ' ' + word).trim(); else lines.push(word); } return lines.slice(0, 3); };
+const wrapLines = (text, width = 13) => { const words = String(text).split(/\s+(?![!?])/); const lines = ['']; for (const word of words) { const cur = lines.at(-1); if ((cur + ' ' + word).trim().length <= width || !cur) lines[lines.length - 1] = (cur + ' ' + word).trim(); else lines.push(word); } return lines.slice(0, 3); };
 function crowdOf(protest, weather) {
   const { id, crowd, heat, slogans } = protest;
   const rows = crowd <= 10 ? [[262, .84, crowd]] : crowd <= 22 ? [[240, .66, Math.round(crowd * .36)], [282, .9, crowd - Math.round(crowd * .36)]] : [[232, .56, Math.round(crowd * .28)], [262, .74, Math.round(crowd * .3)], [296, .94, Math.round(crowd * .42)]];
@@ -113,7 +114,7 @@ function crowdOf(protest, weather) {
       const x = 70 + (500) * (i + 0.5 + (unit(`${key}x`) - 0.5) * 0.7) / count;
       const wantsSign = signIndex < signsWanted && unit(`${key}g`) < 0.55;
       const words = protest.signs?.length ? protest.signs : slogans.map(text => text.toUpperCase());
-      const sign = wantsSign ? { lines: wrapLines(words[signIndex % words.length], 9), fill: pick(SIGN_FILL, `${key}sf`), ink: pick(['#2b2118', '#7a1f2b', '#1d4a37', '#1d2f55'], `${key}si`) } : null;
+      const sign = wantsSign ? { lines: wrapLines(translateText(words[signIndex % words.length]), 9), fill: pick(SIGN_FILL, `${key}sf`), ink: pick(['#2b2118', '#7a1f2b', '#1d4a37', '#1d2f55'], `${key}si`) } : null;
       if (sign) signIndex++;
       people.push({ y: y + (unit(`${key}y`) - 0.5) * 8, x, s, key, sign, mega: row === rows.length - 1 && i === Math.floor(count / 2) });
     }
@@ -122,7 +123,7 @@ function crowdOf(protest, weather) {
 }
 // the banner held by two people at the front: the main slogan
 const bannerOf = (protest, key) => {
-  const text = protest.slogans[0].toUpperCase();
+  const text = translateText(protest.slogans[0]).toUpperCase();
   const w = Math.min(380, 150 + text.length * 8.5);
   const x = 320 - w / 2 + (unit(`${key}bx`) - 0.5) * 60;
   return `<g class="pr-banner" style="--bd:${(unit(`${key}bd`) * 1.2).toFixed(2)}s"><rect x="${x}" y="266" width="${w}" height="36" rx="3" fill="#f3efe4" stroke="#8e7440" stroke-width="1.4"/><rect x="${x}" y="266" width="${w}" height="6" fill="#2f9462"/><rect x="${x + w / 3}" y="266" width="${w / 3}" height="6" fill="#f3efe4"/><rect x="${x + 2 * w / 3}" y="266" width="${w / 3}" height="6" fill="#cf4a3a"/><text x="${x + w / 2}" y="291" text-anchor="middle" font-size="${Math.min(17, (w - 24) / (text.length * .62))}" font-weight="800" fill="#2b2118" font-family="sans-serif">${esc(text)}</text><rect x="${x + 3}" y="302" width="3" height="40" fill="#5a3a24"/><rect x="${x + w - 6}" y="302" width="3" height="40" fill="#5a3a24"/></g>`;

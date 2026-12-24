@@ -1,26 +1,26 @@
-import { canStartMode } from '../data/mode-access.js?v=20261224-8';
-import { moveOnMap, renderWizardMap } from './wizard-map.js?v=20261224-8';
+import { canStartMode } from '../data/mode-access.js?v=20261224-9';
+import { moveOnMap, renderWizardMap } from './wizard-map.js?v=20261224-9';
 export { moveOnMap };
-import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261224-8';
-import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261224-8';
-import { residentsText } from '../core/municipal-rules.js?v=20261224-8';
-import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261224-8';
-import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261224-8';
-import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261224-8';
-import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261224-8';
-import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261224-8';
-import { accessoryShows, AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed, premiumItemAllowed, isPassItem, seasonShown } from '../core/avatar.js?v=20261224-8';
-import { avatarSvg } from './avatar-svg.js?v=20261224-8';
-import { avatarFullSvg } from './stage-art.js?v=20261224-8';
-import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261224-8';
-import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261224-8';
-import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261224-8';
-import { startStep, startSummary } from './start-wizard.js?v=20261224-8';
-import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261224-8';
-import { normalizeStart } from '../core/start-engine.js?v=20261224-8';
-import { legacyBanner } from './hall-view.js?v=20261224-8';
-import { formatDate } from '../core/time.js?v=20261224-8';
-import { situationsOf, startSituation } from '../core/start-situations.js?v=20261224-8';
+import { FAMILIES, cardsOf, defaultRegimeRole, modeIdOf, modeProfile, rolesOfScenario } from '../core/game-modes.js?v=20261224-9';
+import { BRIEFS, BRIEF_SECTIONS } from '../core/mode-briefs.js?v=20261224-9';
+import { residentsText } from '../core/municipal-rules.js?v=20261224-9';
+import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261224-9';
+import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261224-9';
+import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261224-9';
+import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261224-9';
+import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261224-9';
+import { accessoryShows, AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed, premiumItemAllowed, isPassItem, seasonShown } from '../core/avatar.js?v=20261224-9';
+import { avatarSvg } from './avatar-svg.js?v=20261224-9';
+import { avatarFullSvg } from './stage-art.js?v=20261224-9';
+import { DATA_SOURCES, isPendingReal, isSelectableParty } from '../data/schema.js?v=20261224-9';
+import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261224-9';
+import { POLL_SCENARIOS, SCENARIO_LIMITS } from '../core/poll-scenario.js?v=20261224-9';
+import { startStep, startSummary } from './start-wizard.js?v=20261224-9';
+import { START_PROFILES } from '../data/simulation/start-rules.js?v=20261224-9';
+import { normalizeStart } from '../core/start-engine.js?v=20261224-9';
+import { legacyBanner } from './hall-view.js?v=20261224-9';
+import { formatDate } from '../core/time.js?v=20261224-9';
+import { situationsOf, startSituation } from '../core/start-situations.js?v=20261224-9';
 
 const POSITIONS = ['estrema sinistra', 'sinistra', 'centro-sinistra', 'centro', 'centro-destra', 'destra', 'estrema destra'];
 
@@ -35,7 +35,7 @@ const iconPaths = {
 };
 // The six screens of a new career, from the essential to the detail: who you are (with the avatar), the territory you start from, the career path, the party (or none), the advanced
 // settings (difficulty and starting conditions) and the summary. Each screen runs the checks it gathers (career-rules: WIZARD_CHECKS, which keeps its own numbering).
-import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults } from '../core/wizard-path.js?v=20261224-8';
+import { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults } from '../core/wizard-path.js?v=20261224-9';
 export { WIZARD_STEPS, PARTY_ROLES, wizardStepsOf, altCareerDefaults };
 const LAST_STEP = WIZARD_STEPS.length;
 const ico = (name, size) => icon(iconPaths[name], size);

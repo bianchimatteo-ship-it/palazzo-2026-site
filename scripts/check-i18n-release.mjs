@@ -9,7 +9,7 @@ import { createIndependentDetector } from './lib/i18n-independent.mjs';
 if (!chromeAvailable) { console.log('Traduzioni della revisione nel browser saltate: Chrome non trovato.'); process.exit(0); }
 const detector = createIndependentDetector();
 const found = [];
-const knownNames = [];
+const knownNames = []; // (whole, and the surname alone: a place card says «Bassi», which is also an Italian word)
 const scan = async (name, evaluate, selector = 'body') => {
   const texts = await evaluate(`(() => { const root = document.querySelector(${JSON.stringify(selector)}) ?? document.body; const out = []; const walk = node => { if (node.nodeType === 3) { const t = node.nodeValue.replace(/\\s+/g, ' ').trim(); if (t && !node.parentElement?.closest('[data-no-translate], textarea, script, style')) out.push(t); return; } if (node.nodeType !== 1) return; for (const a of ['title', 'aria-label', 'placeholder', 'alt']) { const v = node.getAttribute(a); if (v && v.trim()) out.push(v.replace(/\\s+/g, ' ').trim()); } if (node.tagName === 'TEXTAREA') return; for (const c of node.childNodes) walk(c); }; walk(root); return out; })()`);
   for (const text of [...new Set(texts)]) { const clean = knownNames.reduce((acc, person) => acc.split(person).join(''), text); const reason = clean.trim() ? detector.reasonOf(clean) : null; if (reason) found.push(`${name}: ${text.slice(0, 160)}`); }
@@ -43,7 +43,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version }) => {
       const ok = await S(`try { await store.startActivityScene(${JSON.stringify(id)}, { quick: false${activity === 'cittadini' ? ", target: 'anziani'" : ''} }); return true; } catch (e) { return String(e.message); }`);
       if (ok !== true) { console.log(`(${id}: ${ok})`); break; }
       await wait(() => evaluate(`Boolean(document.querySelector('.st-svg'))`), 8000);
-      knownNames.push(...await evaluate(`import('/src/core/store.js?v=${version}').then(m => (m.store.getState().scene?.cast ?? []).map(c => c.name))`));
+      knownNames.push(...await evaluate(`import('/src/core/store.js?v=${version}').then(m => (m.store.getState().scene?.cast ?? []).flatMap(c => [c.name, c.name.split(' ').slice(1).join(' ')]).filter(Boolean))`));
       let step = 0;
       for (let guard = 0; guard < 14; guard++) {
         const node = await evaluate(`document.querySelector('.scene')?.dataset.sceneNode ?? ''`);
@@ -68,7 +68,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version }) => {
     }
   }
   await S(`store.advance(7); store.startTalkShowScene({ source: 'attivita', showId: 'tg-sera' }); return true;`); await wait(() => evaluate(`Boolean(document.querySelector('.st-svg'))`), 8000);
-  knownNames.push(...await evaluate(`import('/src/core/store.js?v=${version}').then(m => (m.store.getState().scene?.cast ?? []).map(c => c.name))`)); await scan('studio', evaluate, '.scene'); await S(`store.sceneAbandon(); return true;`); await pause(300);
+  knownNames.push(...await evaluate(`import('/src/core/store.js?v=${version}').then(m => (m.store.getState().scene?.cast ?? []).flatMap(c => [c.name, c.name.split(' ').slice(1).join(' ')]).filter(Boolean))`)); await scan('studio', evaluate, '.scene'); await S(`store.sceneAbandon(); return true;`); await pause(300);
   // ---- Home with the activities, the guide
   await evaluate(`location.hash = '#panoramica'; true`); await pause(1500);
   await evaluate(`document.querySelectorAll('details').forEach(d => d.open = true); true`);

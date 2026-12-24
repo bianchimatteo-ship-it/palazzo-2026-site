@@ -1,7 +1,7 @@
 // Small pieces shared by the pages of the account hub (the Reward Center, the achievements, the profile, the Pass): numbers, dates, amounts, states. Pure functions, no state.
-import { glyph } from './visuals.js?v=20261224-8';
-import { esc } from './charts.js?v=20261224-8';
-import { RESOURCE } from '../data/rewards-center.js?v=20261224-8';
+import { glyph } from './visuals.js?v=20261224-9';
+import { esc } from './charts.js?v=20261224-9';
+import { RESOURCE } from '../data/rewards-center.js?v=20261224-9';
 export { glyph, esc };
 
 export const english = () => /^en/i.test(globalThis.document?.documentElement?.lang ?? '');
@@ -17,4 +17,4 @@ export const chip = (text, tone = '') => `<span class="hb-chip${tone ? ` is-${to
 export const empty = (icon, title, text, action = '') => `<div class="hb-empty"><span class="hb-empty-mark">${glyph(icon, 28)}</span><h3>${esc(title)}</h3><p>${esc(text)}</p>${action}</div>`;
 export const loading = (rows = 3) => `<div class="hb-skel" role="status" aria-label="Caricamento in corso">${'<i></i>'.repeat(rows)}</div>`;
 export const notice = message => (message ? `<p class="hb-notice is-${message.tone === 'ok' ? 'ok' : 'warn'}" role="status">${glyph(message.tone === 'ok' ? 'shield' : 'alert', 16)}<span>${esc(message.text)}</span></p>` : '');
-export const loadHubStyle = doc => { if (doc.querySelector('link[data-hub-css]')) return Promise.resolve(); return new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../hub.css?v=20261224-8', import.meta.url).href; link.dataset.hubCss = '1'; link.onload = resolve; link.onerror = resolve; doc.head.append(link); }); };
+export const loadHubStyle = doc => { if (doc.querySelector('link[data-hub-css]')) return Promise.resolve(); return new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../hub.css?v=20261224-9', import.meta.url).href; link.dataset.hubCss = '1'; link.onload = resolve; link.onerror = resolve; doc.head.append(link); }); };

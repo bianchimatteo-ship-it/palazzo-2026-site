@@ -5,7 +5,7 @@
 //     the phrase book (src/data/i18n/en-*.js): exact phrases, phrases with numbers (`#`) or free parts (`{}`), and the numbers, currency and dates in English form.
 //     Proper names (people, parties, places, official denominations) are never in the phrase book: they stay as they are. A phrase that is not in the book stays Italian, never wrong.
 // Nothing here touches a career: the language is a view of the same data.
-import { saveSetting, isLanguageAvailable } from './settings.js?v=20261224-8';
+import { saveSetting, isLanguageAvailable } from './settings.js?v=20261224-9';
 
 // Italian is the language of the game. English has a complete phrase book (src/data/i18n/en-*.js) plus the automatic translator for what is not in it. French, Spanish and Russian have a controlled phrase book of the
 // interface (src/data/i18n/<lang>-ui-book.js) and of the essential screens (essential.js); everything else is asked on request to the automatic translator (DeepL, through the Worker only), sentence by sentence and only for
@@ -186,11 +186,12 @@ function lookup(text, depth = 0) {
   }
   // (a long sentence of the book with a long name in it is still a template: the limit keeps out only what no phrase of the book can be)
   if (key.length > 900) return null;
-  const compound = key.includes(' · ') || /[.!?…]\s+\S/.test(key);
+  const compound = key.includes(' · ') || /[.!?…]\s+\S/.test(key); const longSum = !compound && key.split(' + ').length > 4;
   for (const template of candidates(key)) {
     if (template.longest && !key.includes(template.longest)) continue;
     // a template made only of free parts and punctuation («{}, {} · {}») says nothing by itself: on a compound text the cuts do the work, piece by piece
-    if (compound) { if (template.pure === undefined) template.pure = !/\p{L}/u.test(template.en.replace(/\{\d?\}/g, '')); if (template.pure) continue; }
+    // (and an alliance of five parties or more, «A + B + C + D + E», is a list: taken two by two it would run out of depth before the last name)
+    if (compound || longSum) { if (template.pure === undefined) template.pure = !/\p{L}/u.test(template.en.replace(/\{\d?\}/g, '')); if (template.pure) continue; }
     let missing = false;
     for (const piece of template.literals) if (!key.includes(piece)) { missing = true; break; }
     if (missing) continue;
@@ -350,7 +351,7 @@ function translatePiece(text, depth = 0, level = 0) {
   if (level === 0 && depth < 3) { const listed = translateLabelList(text, depth); if (listed !== null) return listed; }
   // a list of known labels («sicurezza, natalità e demografia, giustizia»): translated only when EVERY item is a phrase of the book, so that a sentence with commas is never half translated
   const joint = [', ', ' + '].find(sign => text.includes(sign));   // («Lega + Nuova forza civica (simulata n.2)»: the parties of an alliance)
-  if (depth < (joint === ' + ' ? 4 : 2) && joint) {
+  if (depth < (joint === ' + ' ? 6 : 2) && joint) {
     const items = text.split(joint);
     // (an item that is a name — no Italian word in it — stays as it is: «Lega, Nuova forza civica (simulata n.2), Azione» is a list of parties, one of which the book knows)
     // (a label with its share, «Area movimentista 45%, Seconda linea 40,4%»: the label is looked up, the figure stays)
@@ -616,11 +617,11 @@ export function watchTree(root) {
 
 // ---- the language itself ----
 const loading = new Map();
-const OTHERS = { fr: () => import('../data/i18n/fr-ui-book.js?v=20261224-8'), es: () => import('../data/i18n/es-ui-book.js?v=20261224-8'), ru: () => import('../data/i18n/ru-ui-book.js?v=20261224-8') };
+const OTHERS = { fr: () => import('../data/i18n/fr-ui-book.js?v=20261224-9'), es: () => import('../data/i18n/es-ui-book.js?v=20261224-9'), ru: () => import('../data/i18n/ru-ui-book.js?v=20261224-9') };
 export function loadBook(lang = 'en') {
   if (books.get(lang)?.loaded) return Promise.resolve(books.get(lang));
-  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? import('../data/i18n/index.js?v=20261224-8').then(module => module.install(installBook))
-    : Promise.all([OTHERS[lang](), import('../data/i18n/essential.js?v=20261224-8')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
+  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? import('../data/i18n/index.js?v=20261224-9').then(module => module.install(installBook))
+    : Promise.all([OTHERS[lang](), import('../data/i18n/essential.js?v=20261224-9')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
     .then(() => { books.get(lang).loaded = true; choose(); return books.get(lang); }).catch(error => { loading.delete(lang); throw error; }));
   return loading.get(lang);
 }

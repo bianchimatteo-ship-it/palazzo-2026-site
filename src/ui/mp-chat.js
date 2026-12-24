@@ -1,14 +1,14 @@
 // MULTIPLAYER — the chat between two friends, in the page of the friends and inside a match against a friend: the list of the conversations, the messages, the reactions, the line where one writes. The server decides who may read and write
 // (worker-mp-chat.js); here a message is on screen at the touch, marked as leaving, and says if it did not arrive. What was written is kept until it is sent; nothing of a chat is stored in this browser.
-import { esc, badge, empty } from './sections-kit.js?v=20261224-8';
-import { glyph } from './visuals.js?v=20261224-8';
-import { localeOf } from '../core/i18n.js?v=20261224-8';
-import { mpCall } from '../core/mp-client.js?v=20261224-8';
-import { REACTIONS } from '../data/reactions.js?v=20261224-8';
-import { TRACKS } from '../data/pass-season.js?v=20261224-8';
-import { reactionSvg } from './prize-art.js?v=20261224-8';
-import { S } from './mp-state.js?v=20261224-8';
-import { playerFace, playerNote } from './mp-shell.js?v=20261224-8';
+import { esc, badge, empty } from './sections-kit.js?v=20261224-9';
+import { glyph } from './visuals.js?v=20261224-9';
+import { localeOf } from '../core/i18n.js?v=20261224-9';
+import { mpCall } from '../core/mp-client.js?v=20261224-9';
+import { REACTIONS } from '../data/reactions.js?v=20261224-9';
+import { TRACKS } from '../data/pass-season.js?v=20261224-9';
+import { reactionSvg } from './prize-art.js?v=20261224-9';
+import { S } from './mp-state.js?v=20261224-9';
+import { playerFace, playerNote } from './mp-shell.js?v=20261224-9';
 
 const LIMIT = 300, WARN = 240;
 const fresh = () => ({ with: null, messages: [], more: false, state: 'idle', error: '', muted: false, text: '', tray: false, stick: true, at: 0, atRead: 0 });
