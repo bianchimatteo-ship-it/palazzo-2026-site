@@ -16,8 +16,8 @@ const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, summ
 
 export function createHub({ rewards, api = null, onItems = () => {}, onRights = () => {}, username = () => null, openAccount = () => {}, openShop = () => {}, linkCareer = async () => {}, onToggle = () => {}, translate = () => {}, doc = globalThis.document }) {
   let host = null, opened = false, tab = 'profilo', lastFocus = null, deposit = null, scrolls = {}, problem = null;
-  const view = { options: {}, confirm: null, filter: null, career: null, limit: 24, category: null, factsOf: id => deposit?.factsOf(id) ?? null, claimable: id => deposit?.claimable(id) ?? [] };
-  const me = createProfileService({ api, username, onItems, onRights, onChange: () => { if (opened && (tab === 'profilo' || tab === 'pass')) draw(); } });
+  const view = { options: {}, confirm: null, filter: null, career: null, limit: 8, category: null, factsOf: id => deposit?.factsOf(id) ?? null, claimable: id => deposit?.claimable(id) ?? [] };
+  const me = createProfileService({ api, username, onItems, onRights, onChange: () => { if (opened && tab !== 'traguardi') draw(); } });
   const tabs = () => HUB_TABS.filter(([id]) => id !== 'pass' || me.snapshot().passOn !== false);
   const waiting = () => deposit?.waiting() ?? 0;
   const guest = () => empty('users', 'Accedi per aprire il tuo profilo', 'Premi, traguardi e oggetti appartengono al tuo account: li ritrovi su ogni dispositivo e in ogni carriera. Senza account i premi vanno subito alla carriera aperta.', '<button type="button" class="hb-button" data-hub-login>Accedi o crea un account</button>');
@@ -33,7 +33,7 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     if (problem) return empty('alert', 'Servizio non disponibile', 'Non è stato possibile aprire questa pagina. I tuoi premi sono al sicuro sul tuo account.', '<button type="button" class="hb-button" data-hub-refresh>Riprova</button>');
     if (!deposit) return loading(4);
     const snap = deposit.snapshot();
-    return tab === 'traguardi' ? renderAchievements(snap, view) : renderDeposit(snap, rewards()?.snapshot?.() ?? null, view, me.snapshot().pass);
+    return tab === 'traguardi' ? renderAchievements(snap, view) : renderDeposit(snap, rewards()?.snapshot?.() ?? null, view, me.snapshot().pass, me.snapshot().profile);
   };
   function draw() {
     if (!host || !opened) return;
@@ -70,12 +70,12 @@ export function createHub({ rewards, api = null, onItems = () => {}, onRights = 
     let value;
     if ((value = data('tab')) != null) { tab = value; me.clearMessage(); draw(); if (tab === 'traguardi' || tab === 'premi') void Promise.resolve(readMore()).then(draw); return; }
     if ((value = data('career')) != null) { view.career = value; view.confirm = null; return draw(); }
-    if ((value = data('filter')) != null) { view.filter = value; view.limit = 24; return draw(); }
+    if ((value = data('filter')) != null) { view.filter = value; view.limit = 8; return draw(); }
     if ((value = data('state')) != null) { view.state = value; view.confirm = null; return draw(); }
     if (t.closest('[data-hub-next]')) { view.allNext = true; return draw(); }
     if (t.closest('[data-hub-taken]')) { view.taken = (view.taken ?? 30) + 60; return draw(); }
     if ((value = data('category')) != null) { view.category = value; return draw(); }
-    if (t.closest('[data-hub-limit]')) { view.limit += 48; return draw(); }
+    if (t.closest('[data-hub-limit]')) { view.limit += 40; return draw(); }
     if ((value = data('option')) != null) { const [id, index] = value.split('|'); view.options[id] = Number(index); return draw(); }
     if ((value = data('assign')) != null) { view.confirm = value; draw(); host.querySelector('.hb-confirm .hb-button')?.focus({ preventScroll: true }); return; }
     if (t.closest('[data-hub-cancel]')) { const id = view.confirm; view.confirm = null; draw(); host.querySelector(`[data-hub-assign="${CSS.escape(id ?? '')}"]`)?.focus({ preventScroll: true }); return; }

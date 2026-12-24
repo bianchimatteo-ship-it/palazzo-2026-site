@@ -4,13 +4,17 @@
 .pi-portrait .pi-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pi-card, .pi-room, .pi-effect { display: block; width: 100%; height: 100%; }
 .pi-badge { display: block; flex: none; }
-.pi-title { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid #c4a66a; border-radius: 6px; background: #211e1a; color: #e0c68f; font: 600 14px/1.25 var(--font-head); text-align: center; }
+.pi-title { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid #c4a66a; border-radius: 6px; background: #1e2121; color: #e0c68f; font: 600 14px/1.25 var(--font-head); text-align: center; }
+.pi-title.is-legislatura { gap: 9px; padding: 8px 13px; border: 1px solid #d9bf85; border-radius: 4px; outline: 1px solid rgba(217,191,133,.5); outline-offset: -4px; background: linear-gradient(165deg, #2c6a50, #143a2a 58%, #1c4c38); color: #f3e4bd; font: 500 1.14em/1.15 var(--font-display); letter-spacing: .01em; } .pi-title.is-legislatura > svg { flex: none; color: #dcc081; } .pi-title.is-legislatura > svg:last-child { transform: scaleX(-1); }
+/* in a small picture the plate keeps its name and leaves the laurels */
+:is(.hb-honour-art, .hb-got-art, .hb-item-art, .hb-cell-art, .hb-part-art, .hb-ready-art, .shop-thumb-art, .hb-cell-plus, .kx-prize) > .pi-title.is-legislatura > svg { display: none; } :is(.hb-honour-art, .hb-got-art, .hb-item-art, .hb-cell-art, .hb-part-art, .hb-ready-art, .shop-thumb-art) > .pi-title.is-legislatura { max-width: 100%; box-sizing: border-box; }
 .pi-scene { position: relative; display: block; overflow: hidden; } .pi-scene .pi-room { position: absolute; inset: 0; } .pi-figure { position: relative; display: grid; place-items: end center; height: 100%; } .pi-figure svg { max-width: 100%; }
 .pi-stage { position: absolute; inset: 0; z-index: 20; overflow: hidden; background: #15110e; animation: pi-out .4s ease-in 2.6s both; cursor: pointer; }
 .pi-stage strong { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); max-width: 86%; padding: 10px 20px; border-radius: 8px; background: rgba(20,17,14,.86); color: #f3eee2; font: 500 26px/1.2 var(--font-display); text-align: center; overflow-wrap: anywhere; }
 @keyframes pi-out { to { opacity: 0; } }
 .pi-seat { animation: pi-seat 3s linear infinite; animation-delay: var(--d); } @keyframes pi-seat { 0%, 22%, 100% { fill: #9b3b30; } 8% { fill: #f0d28e; } }
 .pi-orbit { transform-origin: 60px 60px; animation: pi-orbit 6s linear infinite; } @keyframes pi-orbit { to { transform: rotate(360deg); } }
+.pi-drape { animation: pi-drape 5.6s ease-in-out infinite alternate; animation-delay: var(--d); } @keyframes pi-drape { from { transform: translateX(-9px) skewX(-1.6deg); } to { transform: translateX(9px) skewX(1.8deg); } }
 .pi-wave { animation: pi-wave 7s ease-in-out infinite alternate; animation-delay: var(--d); } @keyframes pi-wave { from { transform: translateX(-70px); } to { transform: translateX(70px); } }
 .pi-lamp { animation: pi-lamp 4s ease-in-out infinite; animation-delay: var(--d); } @keyframes pi-lamp { 50% { opacity: .65; } }
 .pi-shine { animation: pi-shine 5s ease-in-out infinite; } @keyframes pi-shine { 0%, 70% { transform: translateX(-34px); opacity: 0; } 80% { opacity: .4; } 95%, 100% { transform: translateX(26px); opacity: 0; } }
