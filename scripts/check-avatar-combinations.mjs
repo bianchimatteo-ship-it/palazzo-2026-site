@@ -1,8 +1,9 @@
 // Every piece of the avatar with every piece it touches (hat × hair, suit × accessory, beard × moustache, glasses × ears and piercings), on both faces and all the skins: the drawing has no broken value, the hair never
 // comes out of a hat, there is one tie at most, what an outfit has on the chest gives way to the accessory, the bust and the body are the same garment, and the same avatar is the same drawing in the editor, in the
 // portrait and in the full figure, also after a save. No browser.
+import { STAMP } from './lib/stamp.mjs';
 import assert from 'node:assert/strict';
-const v = '?v=20261224-3';
+const v = STAMP;
 const core = await import(`../src/core/avatar.js${v}`), art = await import(`../src/ui/avatar-svg.js${v}`), stage = await import(`../src/ui/stage-art.js${v}`), wizard = await import(`../src/ui/career-wizard.js${v}`);
 await art.loadSeasonArt();
 const { AVATAR_OPTIONS, PREMIUM_OPTIONS, PREMIUM_FIELDS, DEFAULT_AVATAR, accessoryShows, normalizeAvatar } = core;

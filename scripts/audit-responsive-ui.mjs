@@ -8,9 +8,11 @@ import { CLIPPED_TEXT, CLIP_FIXTURE, CLIP_FIXTURE_REMOVE } from './lib/clipped-t
 if (!chromeAvailable) { console.log('Audit responsive: SKIPPED (Chrome non trovato, imposta CHROME_PATH).'); process.exit(0); }
 const arg = name => process.argv.find(item => item.startsWith(`--${name}=`))?.split('=')[1];
 const SHOTS = arg('shots'), QUICK = process.argv.includes('--quick'), JSON_OUT = process.argv.includes('--json');
-const VIEWPORTS = [[375, 667, 2], [320, 700, 2], [360, 800, 3], [375, 812, 3], [390, 844, 3], [414, 896, 2], [430, 932, 3], [768, 1024, 2], [1024, 768, 2], [1280, 800, 1], [1440, 900, 1]];
+const VIEWPORTS = [[375, 667, 2], [320, 700, 2], [360, 800, 3], [375, 812, 3], [390, 844, 3], [414, 896, 2], [430, 932, 3], [768, 1024, 2], [1024, 768, 2], [1280, 800, 1], [1440, 900, 1], [1920, 1080, 1]];
 const ORIENT = (w, h) => [[w, h, 'portrait'], [h, w, 'landscape']];
 const PAGES = ['panoramica', 'carriera', 'calendario', 'finanze', 'partito', 'elezioni', 'sondaggi', 'parlamento', 'governo', 'quirinale', 'leggi', 'referendum', 'notizie', 'impostazioni', 'territori', 'politici', 'ricompense'];
+// The whole audit takes longer than a check may last: it is run in parts, --only=<sizes> and --pages=<pages> (the parts together are the audit; docs/qa/master-upgrade-2026-12.md says which were run).
+const PART = arg('pages')?.split(','), WALK = PART ? PAGES.filter(page => PART.includes(page)) : PAGES;
 const sizes = [];
 for (const [w, h] of VIEWPORTS) { if (w >= 768 && w >= h && h > 700 && w > 1000) sizes.push([w, h, 'desktop', 1]); else for (const [a, b, name] of ORIENT(w, h)) sizes.push([a, b, name]); }
 const ONLY = arg('only')?.split(',');
@@ -56,7 +58,7 @@ await withBrowser(async browser => {
   let measured = 0;
   for (const [w, h, name, dpr] of chosen) {
     await device(w, h, dpr ?? (w < 800 ? 2 : 1)); await dismiss();
-    for (const page of PAGES) {
+    for (const page of WALK) {
       await evaluate(`location.hash = '#${page}'; true`); await pause(QUICK ? 600 : 750); await dismiss();
       const tabs = await evaluate(`[...new Set([...document.querySelectorAll('.page-wrap [data-section-tab-value]')].map(b => b.dataset.sectionTab + '|' + b.dataset.sectionTabValue))]`);
       const views = [null, ...(QUICK ? tabs.slice(0, 3) : tabs)];
@@ -89,7 +91,7 @@ await withBrowser(async browser => {
     if (SHOTS) for (const page of ['panoramica', 'elezioni', 'impostazioni']) { await evaluate(`location.hash = '#${page}'; true`); await pause(600); await dismiss(); await shot(`${w}x${h}-${name}-${page}`); }
   }
   if (errors.length) findings.push({ where: 'console', kind: 'errori-js', detail: errors.slice(0, 3).join(' | '), offenders: [] });
-  console.log(`Audit responsive: ${measured} schermate misurate su ${chosen.length} viewport.`);
+  console.log(`Audit responsive: ${measured} schermate misurate su ${chosen.length} viewport (${chosen.map(([w, h]) => `${w}×${h}`).join(', ')}) e ${WALK.length} pagine.`);
 });
 if (JSON_OUT || findings.length) {
   const grouped = new Map();

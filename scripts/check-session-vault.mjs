@@ -2,10 +2,11 @@
 // Worker reale su D1 in memoria; il plugin nativo (Keychain/Keystore) è simulato con lo stesso contratto get/set/remove. Nessuna rete, nessuna produzione.
 // Copre: web invariato, migrazione dal WebView al deposito, rifiuto del deposito (ripiego dichiarato), ripristino su un altro telefono, reinstallazione,
 // logout/eliminazione/401, revoche in sospeso, rotazione (vecchio token non più valido), sessione non conservabile.
+import { STAMP } from './lib/stamp.mjs';
 import assert from 'node:assert/strict';
 import { createStandIns } from './lib/local-worker.mjs';
 
-const V = '?v=20261224-3';
+const V = STAMP;
 const stand = createStandIns();
 const worker = (await import(`../worker.js?vault=${Date.now()}`)).default;
 const env = { ACCOUNTS: stand.d1, ADMIN_ARCHIVE: stand.kv, ASSETS: { fetch: async () => new Response('asset') } };

@@ -31,3 +31,15 @@ Aggiornata il 17/12/2026 (Master Upgrade, Prompt 4). Nessun dato è stato invent
 
 Nessuna voce cambia stato: le informazioni riservate al titolare (indirizzo, DPA Cloudflare e fornitori, età minima e mercati, licenze di marchi/stemmi/foto, provider email, qualifica del trader e obblighi DSA, classificazione per età degli store, rappresentanza legale, scheda «Sicurezza dei dati»/App Privacy per Appodeal) restano **da fornire** e non bloccano gli interventi tecnici. Nessun dato è stato inventato. Dal punto di vista tecnico: la cancellazione dell'account (D1, R2, sessioni, push, Multiplayer) è verificata da `check:account-deletion` (PASS); il backup Android resta attivo per le carriere locali, con regole esplicite che escludono gli identificativi degli SDK pubblicitari (`android/app/src/main/res/xml/backup_rules.xml`, `data_extraction_rules.xml`): la scheda «Sicurezza dei dati» deve dichiarare che i dati dell'app possono essere inclusi nel backup di Google.
 
+## Verifica del 24/12/2026 (ZIP58)
+
+Le nove voci obbligatorie restano aperte: nessuna può essere chiusa senza il titolare o un legale. Le prove tecniche passate (`check:legal`, casse, chat, eliminazione dell'account) dicono che il gioco fa ciò che i testi dichiarano, **non** che i testi bastino per la legge.
+
+| Tema | Verificato nel codice | Resta al titolare o a un legale |
+|---|---|---|
+| Casse casuali | Garanzie e probabilità scritte prima dell'apertura, estrazione sul server, vendita spenta. I termini sono stati corretti: ora tutte e tre le casse hanno una parte a sorte, non più solo l'Argento | Classificazione per età, Belgio e Brasile, prezzi. Vale per tutte e tre se si vendono |
+| Chat e segnalazioni | Solo fra i due giocatori di una partita, si può bloccare e segnalare, le segnalazioni arrivano all'area amministrativa | Chi le legge, entro quanto tempo e il recapito per il DSA |
+| Conservazione | Sessioni e limiti scaduti si cancellano da soli; l'account cancella insieme messaggi, amicizie, premi e loghi | Cancellazione degli account inattivi (`RETENTION_ENABLED`, spenta) |
+| Acquisti | Verificati dal server, rimborso e revoca gestiti; prove solo simulate | Condizioni di vendita, recesso, venditore indicato negli store |
+| Classifiche passate | Restano anche dopo l'eliminazione dell'account, senza nome | Confermare che un posto anonimo può restare |
+| Traduzioni | Si inviano frasi del gioco senza nomi né numeri, mai i messaggi dei giocatori | Contratto con DeepL |

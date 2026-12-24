@@ -1,8 +1,8 @@
 // The essential screens in French, Spanish and Russian: the texts of the menu, the settings, the account, the main navigation and the first pages of a career that the phrase books of the interface (<lang>-ui-book.js)
 // do not have. One row for each text, [italiano, français, español, русский], written and read by hand; `#` a number, `{}` a free part, as in the other books. What is not here is translated on request (core/i18n-auto.js).
-import { glossaryFor } from './glossary.js?v=20261224-5';
-import { ZIP56 } from './essential-zip56.js?v=20261224-5';
-import { CREATOR } from './essential-creator.js?v=20261224-5';
+import { glossaryFor } from './glossary.js?v=20261224-6';
+import { ZIP56 } from './essential-zip56.js?v=20261224-6';
+import { CREATOR } from './essential-creator.js?v=20261224-6';
 export const LANGS = Object.freeze(['it', 'fr', 'es', 'ru']);
 export const ESSENTIAL = [
   // ---- main menu ----

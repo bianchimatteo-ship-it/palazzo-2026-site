@@ -1,10 +1,10 @@
 // What the pages of the shop share: the state of a product and its one action, the price returned by the store, the character on its stage, the two packs of the avatar.
-import { AD_FREE } from '../data/billing-catalog.js?v=20261224-5';
-import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACKS, paidItems } from '../core/avatar.js?v=20261224-5';
-import { avatarFullSvg } from './stage-art.js?v=20261224-5';
-import { niche } from './profile-art.js?v=20261224-5';
-import { glyph } from './visuals.js?v=20261224-5';
-import { esc } from './charts.js?v=20261224-5';
+import { AD_FREE } from '../data/billing-catalog.js?v=20261224-6';
+import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACKS, paidItems } from '../core/avatar.js?v=20261224-6';
+import { avatarFullSvg } from './stage-art.js?v=20261224-6';
+import { niche } from './profile-art.js?v=20261224-6';
+import { glyph } from './visuals.js?v=20261224-6';
+import { esc } from './charts.js?v=20261224-6';
 
 export const RECOMMENDED = Object.freeze({ adfree: 'six-months', fondi: 'politicando_funds_40000', archivio: 'politicando_archive_plus', personalizzazione: 'politicando_wardrobe_presidential' });
 export const euro = value => `${String(Math.round(Number(value) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
@@ -27,7 +27,7 @@ export const buyButton = (id, why, { offer = null, label = 'Acquista' } = {}) =>
 export const priceBlock = (price, per = '') => (price ? `<p class="shop-price">${esc(price)}${per ? `<small>${esc(per)}</small>` : ''}</p>` : '');
 export const list = items => `<ul class="shop-list">${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
 export const facts = rows => `<div class="shop-facts">${rows.map(([title, items]) => `<section><h4>${esc(title)}</h4>${list(items)}</section>`).join('')}</div>`;
-export { engraving } from './engraving.js?v=20261224-5';
+export { engraving } from './engraving.js?v=20261224-6';
 // the character on its stage: a niche of the palace, drawn here; the clothes are the ones of the game
 export const stage = (look, { size = 260, label = '', wide = false } = {}) => `<div class="shop-stage"${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}>${niche({ wide })}${avatarFullSvg(look, { size, label: '', preview: true })}</div>`;
 

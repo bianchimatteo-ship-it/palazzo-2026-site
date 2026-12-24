@@ -121,9 +121,10 @@ for (const [index, [level, groupId, name]] of [['deputato', 'cam-xix-01', 'Maggi
   let asked = 0, dissent = 0, voted = 0;
   let firstLawId = null;
   const choices = [];
+  let governed = false;   // a crisis during these weeks can bring the group of the player into the new majority
   for (let week = 0; week < 46; week++) {
     keepAlive();
-    const s = store.getState();
+    const s = store.getState(); governed ||= P.playerInMajority(s.parliament);
     assert.ok(!s.game.inbox.some(item => ['voto-aula', 'voto-fiducia'].includes(item.templateId)), 'Nessuna richiesta di voto con una scelta predefinita in agenda: si vota sulla votazione aperta.');
     // The votes that opened in the player's Chamber wait for the player's own ballot: the first against the line of the group, then with it.
     for (const open of store.openVotes().filter(item => item.scope === 'nazionale')) {
@@ -162,7 +163,8 @@ for (const [index, [level, groupId, name]] of [['deputato', 'cam-xix-01', 'Maggi
   const firstVote = first?.votes?.find(vote => vote.playerChoice && vote.playerChoice === choices[0]);
   if (firstVote && firstVote.playerLine && firstVote.playerChoice !== firstVote.playerLine) assert.ok(dissent >= 1, `${name}: il voto in dissenso resta nella memoria politica.`);
   // Who answers for the laws: the opposition does not take the credit of the Government's laws.
-  if (name === 'Opposizione') {
+  if (name === 'Opposizione' && governed) console.log('  Opposizione: una crisi ha portato il gruppo del giocatore al governo, la prova sui meriti non si applica a questa corsa.');
+  else if (name === 'Opposizione') {
     const credited = (s.game.memory ?? []).filter(item => item.kind === 'legge');
     assert.equal(credited.length, 0, 'Chi è all’opposizione non si intesta le leggi del governo e degli altri gruppi.');
     assert.ok(!(s.game.timeline ?? []).some(item => /^(Camera|Senato): (approvazione definitiva|primo sì|bocciatura) per/.test(item.title ?? '')), 'La cronologia della carriera non si riempie delle leggi degli altri.');
@@ -173,7 +175,8 @@ for (const [index, [level, groupId, name]] of [['deputato', 'cam-xix-01', 'Maggi
   const html = renderParliamentPage('leggi', s, { committees: db.committees, lawFilter: 'tutte' });
   clean(html, `Leggi (${name})`);
   for (const text of ['Scrivi una proposta', 'Le proposte di governo, gruppi e commissioni', 'data-view-filter="leggi"', 'bill-steps']) assert.ok(html.includes(text), `Leggi (${name}): manca ${text}`);
-  if (s.parliament.laws.some(law => law.auto && ['commission', 'amendments', 'final-vote'].includes(law.stage))) assert.ok(html.includes('PREVISIONE IN AULA'), `Leggi (${name}): manca la previsione del voto.`);
+  // the list goes by pages: the forecast is looked for in all of them
+  if (s.parliament.laws.some(law => law.auto && ['commission', 'amendments', 'final-vote'].includes(law.stage))) assert.ok(renderParliamentPage('leggi', s, { committees: db.committees, lawFilter: 'tutte', billPage: 99 }).includes('PREVISIONE IN AULA'), `Leggi (${name}): manca la previsione del voto.`);
   const governo = renderParliamentPage('leggi', s, { committees: db.committees, lawFilter: 'governo' });
   clean(governo, 'Leggi · filtro governo');
   outcomes.push({ name, bills: bills.length, approved: bills.filter(law => law.stage === 'approved').length, asked, voted, dissent, size: JSON.stringify(s).length });

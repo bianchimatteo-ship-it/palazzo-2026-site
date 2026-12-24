@@ -1,10 +1,11 @@
 // The dialogues, one line at a time: every beat says who speaks, no line of the engine is lost or said by the wrong person, the reactions do not repeat, back and forward never touch the choices, the choices come with the last line and
 // are always one press away, a reload keeps the decision; on the phone nothing covers faces, text or buttons. The debate, the rally and the six meetings.
+import { STAMP } from './lib/stamp.mjs';
 import assert from 'node:assert/strict';
 import { chromeAvailable, createCareerInPage, openCareer, withBrowser } from './lib/browser.mjs';
-import { ACTIVITY_SCENES, createActivityScene } from '../src/core/activity-scenes.js?v=20261224-3';
-import { chooseInScene, createDebateScene, createRallyScene, sceneNode } from '../src/core/scene-engine.js?v=20261224-3';
-import { beatsOf } from '../src/ui/scene-beats.js?v=20261224-3';
+const { ACTIVITY_SCENES, createActivityScene } = await import(`../src/core/activity-scenes.js${STAMP}`);
+const { chooseInScene, createDebateScene, createRallyScene, sceneNode } = await import(`../src/core/scene-engine.js${STAMP}`);
+const { beatsOf } = await import(`../src/ui/scene-beats.js${STAMP}`);
 let checks = 0; const ok = (v, label) => { assert.ok(v, label); checks++; }, eq = (a, b, label) => { assert.deepEqual(a, b, label); checks++; };
 const strip = text => String(text ?? '').replace(/[«»“”"\s]+/g, ' ').trim();
 let reactions = 0, repeated = 0, longest = 0;

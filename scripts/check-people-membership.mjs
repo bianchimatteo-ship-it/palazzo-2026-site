@@ -1,11 +1,12 @@
 // Whose people and whose posts, when the party changes. The people of «Persone e liste» are the player's entourage: they follow the player. The posts are the PARTY's: they end with the membership (leaving,
 // expulsion, secession, foundation of a new party) and stay through what does not change the party (a merger, its dissolution, a new name). Without a party no post can be given, and the page says why. Checked on the
 // real store, with the page drawn after every step, and with a save written and read again.
+import { STAMP } from './lib/stamp.mjs';
 import assert from 'node:assert/strict';
 const { startCareer, playWeek, seeded } = await import('./lib/long-run.mjs');
 const { mergeCandidates } = await import('../src/core/world-engine.js');
 const { isSelectableParty } = await import('../src/data/schema.js');
-const ui = await import('../src/ui/people-view.js?v=20261224-3');
+const ui = await import(`../src/ui/people-view.js${STAMP}`);
 let checks = 0;
 const ok = (value, message) => { assert.ok(value, message); checks += 1; };
 const bad = text => /undefined|NaN|\[object|Infinity/.test(text.replace(/data-[a-z-]+="[^"]*"/g, ''));

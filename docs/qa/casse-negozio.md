@@ -2,27 +2,52 @@
 
 Stato: **vendita spenta**. `CHEST_SALE_AUTHORIZED` è `false` nel catalogo e il Worker rifiuta gli acquisti finché manca `CHEST_SALES_ENABLED`. Sul sito privato di TEST le casse si provano senza pagare (`CHEST_TEST_PURCHASES`). Nessun prodotto è stato creato in Google Play Console o in App Store Connect.
 
-## Che cosa si compra
+## Che cosa si compra (contenuti del 24/12/2026)
 
-| Cassa | Identificativo logico | Contenuto | Estrazione |
+La tabella vera è `src/data/chests.js`: la legge la pagina prima dell’apertura e la usa il Worker per estrarre. Qui se ne spiega il perché.
+
+| Cassa | Identificativo logico | Sempre | A sorte |
 |---|---|---|---|
-| Argento | `politicando_chest_argento` | 1.500 € di fondi e un secondo premio | Sì: 30% capitale politico +6 · 30% preparazione +6 · 20% tesoreria 1.500 € · 20% un oggetto raro non ancora posseduto |
-| Tricolore | `politicando_chest_tricolore` | tre oggetti della collezione «Bandiera», i primi tre che mancano | No: i tre oggetti si vedono prima del pagamento |
-| Presidenziale | `politicando_chest_presidenziale` | abito «Gran gala» completo, cornice «Alta carica» animata, ambiente «Salone degli specchi» animato | No: sempre questi tre |
+| Argento | `politicando_chest_argento` | 5.000 € di fondi e, finché ne manca uno, un oggetto Argento che non hai (sei in tutto, stessa probabilità) | un terzo premio: 28% capitale politico +12 · 28% preparazione +12 · 24% tesoreria 5.000 € · 20% un secondo oggetto Argento |
+| Tricolore | `politicando_chest_tricolore` | capitale politico 20–30, preparazione 15–25, fondi 12.000–18.000 € | 75% un oggetto bonus della collezione «Bandiera», al massimo uno · 25% nessun bonus |
+| Presidenziale | `politicando_chest_presidenziale` | abito «Gran gala» completo, cornice «Alta carica» animata, ambiente «Salone delle Feste» animato, sfondo «Il Colle al tramonto» | 75% un oggetto bonus della collezione «Colle», al massimo uno · 25% nessun bonus |
 
-Un acquisto verificato vale una sola cassa, scritta sul server prima dell’animazione. Un oggetto già posseduto diventa un buono di fondi (Argento 2.000 €, Tricolore 2.500 €, Presidenziale 4.000 €), detto prima dell’acquisto. Se all’account non resta più nulla da ottenere, l’acquisto non viene proposto.
+Un acquisto verificato vale una sola cassa, scritta sul server prima dell’animazione. Le due casse Tricolore del Pass (livelli 24 e 28) non estraggono nulla: danno i tre oggetti dichiarati dal loro livello.
+
+Quando all’Argento mancano meno di due oggetti, il 20% dell’oggetto passa alle risorse: 35% capitale, 35% preparazione, 30% tesoreria. Se una famiglia di bonus è completa, la sua quota va alle altre: il totale resta 75%.
+
+## Se l’oggetto è già tuo
+
+Niente si ripete e niente si perde: al suo posto arriva un buono di fondi, detto prima dell’apertura e mostrato nel risultato.
+
+| Cassa | Buono | Perché questo valore |
+|---|---:|---|
+| Argento, collezione completa | 2.500 € | metà della parte garantita: la cassa resta conveniente, ma non più di quando dava un oggetto |
+| Tricolore, tutti i bonus presi | 2.500 € | è solo il bonus a mancare: le tre risorse arrivano comunque |
+| Presidenziale, per ogni pezzo | 4.000 € | sono oggetti esclusivi: con tutti e quattro posseduti la cassa vale 16.000 € |
+
+## Da dove vengono i numeri
+
+- **Capitale politico 20–30**: scelto dal titolare.
+- **Preparazione 15–25**: un quinto in meno, perché giocando cresce a metà della velocità del capitale.
+- **Fondi 12.000–18.000 €**: una Tricolore deve valere più di due Argento. Altrimenti il terzo posto della classifica renderebbe meno del quarto.
+- **Bonus al 75%**: con sei oggetti divisi in tre famiglie, bastano in media otto casse per averli tutti.
+
+Nella classifica di stagione, le quantità restano quelle decise dal titolare. In fondi, compreso il contenuto medio delle casse, un posto vale circa 55.000 € (1°), 39.250 € (2°), 23.500 € (3°), 17.400 € (4°–7°) e 9.700 € (8°–10°): un posto migliore dà sempre di più.
+
+**Da tenere d’occhio.** L’Argento settimanale ora porta 5.000 €, cioè 9–10 settimane di entrate lorde di chi fa politica in un Comune. È la quantità chiesta dal titolare. All’inizio della carriera pesa molto, dal Parlamento in su poco.
 
 ## Prezzi: ipotesi solo per TEST
 
 Nessun prezzo è scritto nel codice: in vendita arriverebbe dallo store, su TEST arriva dalla variabile `CHEST_TEST_PRICES` ed è etichettato come prova.
 
-| Cassa | Ipotesi | Ragione |
+| Cassa | Ipotesi | Che cosa valutare prima di approvarla |
 |---|---|---|
-| Argento | 0,99 € | è l’unica con un’estrazione e dà soprattutto risorse di carriera che si ottengono anche giocando: deve restare la spesa minima |
-| Tricolore | 2,49 € | tre oggetti estetici certi: meno del Pass, che ne dà molti di più in trentuno giorni |
-| Presidenziale | 4,99 € | un completo e due oggetti animati che non si trovano altrove: il prezzo più alto resta sotto quello di un Pass con molti più premi |
+| Argento | 0,99 € | dà almeno 5.000 € di fondi: va confrontata con il pacchetto da 6.000 €, che è già in vendita |
+| Tricolore | 2,49 € | dà 12.000–18.000 € più altre due risorse: va confrontata con il pacchetto da 15.000 € |
+| Presidenziale | 4,99 € | quattro oggetti che non si trovano altrove: il prezzo più alto resta sotto quello di un Pass con molti più premi |
 
-I tre prezzi vanno approvati dal titolare insieme a quello del Pass: se il Pass costasse meno della Presidenziale, l’offerta migliore andrebbe comunque mostrata per prima.
+I contenuti sono cresciuti dopo la prima ipotesi: **i tre prezzi vanno rivisti**. Se una cassa costa meno del pacchetto con gli stessi fondi, il pacchetto non serve più. Vanno approvati insieme a quello del Pass.
 
 ## Corrispondenza con gli store (da creare solo dopo l’autorizzazione)
 
@@ -36,14 +61,14 @@ I tre prezzi vanno approvati dal titolare insieme a quello del Pass: se il Pass 
 
 - [ ] Prezzi e prodotti approvati dal titolare
 - [ ] Prodotti creati e in stato attivo nei due store, prova con account di test
-- [ ] Probabilità della cassa Argento visibili accanto al prezzo nella versione inviata alla revisione (già presenti nella pagina)
-- [ ] Questionario sull’età aggiornato: dichiarare «oggetti casuali a pagamento» per la cassa Argento
-- [ ] Paesi esclusi decisi: Belgio e Brasile richiedono una scelta esplicita per la cassa Argento
+- [ ] Probabilità di tutte e tre le casse visibili prima del pagamento nella versione inviata alla revisione (già presenti nella pagina)
+- [ ] Questionario sull’età aggiornato: dichiarare «oggetti casuali a pagamento»: ora vale per tutte e tre le casse
+- [ ] Paesi esclusi decisi: Belgio e Brasile richiedono una scelta esplicita per tutte e tre le casse
 - [ ] Pubblico di destinazione: nessuna fascia sotto i 13 anni, acquisti disattivati per i minori dove richiesto
 - [ ] Testi e condizioni di vendita rivisti da un legale
 - [ ] Rimborso e revoca provati nei due ambienti di prova
 
-Alternativa più semplice: vendere solo Tricolore e Presidenziale, che non hanno estrazione, e lasciare l’Argento come premio di gioco. Toglie quasi tutte le voci su età e Paesi.
+Alternativa più semplice: vendere le casse senza estrazione, con un contenuto fisso dichiarato, e lasciare a sorte solo quelle che si vincono giocando. Oggi non è più possibile per Tricolore e Presidenziale così come sono, perché il bonus è a sorte. È una scelta del titolare.
 
 ## Regole consultate
 

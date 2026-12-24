@@ -215,6 +215,13 @@ if(currentCampaign.pendingEvents.length) {
 }
 store.advance(Math.max(0,store.getState().campaign.nomination.deadlineDay-store.getState().campaign.day));
 currentCampaign=store.getState().campaign;
+if(!currentCampaign) {
+  // The party may turn the candidacy down (the draw depends on the id of the career): the campaign closes and the history says so. That is checked here; the rest of this script needs a campaign that goes on, so it starts again with another career.
+  assert.equal(store.getState().career.electionHistory.at(-1)?.outcome,'escluso','Una campagna chiusa prima del voto è una candidatura non confermata, scritta nello storico.');
+  const {spawnSync}=await import('node:child_process'),turn=Number(process.env.CAMPAIGN_TURN??0)+1;
+  assert.ok(turn<8,'Otto candidature di fila non confermate dal partito.');
+  process.exit(spawnSync(process.execPath,process.argv.slice(1),{stdio:'inherit',env:{...process.env,CAMPAIGN_TURN:String(turn)}}).status??1);
+}
 assert.notEqual(currentCampaign.nomination.status,'pending','La candidatura interna deve essere risolta entro la scadenza.');
 if(currentCampaign.nomination.status==='approved'&&currentCampaign.day+3<currentCampaign.totalDays) {
   store.performCampaignActivity('debate_prep',{topicId:'servizi',territoryId:currentCampaign.territories[0].id});

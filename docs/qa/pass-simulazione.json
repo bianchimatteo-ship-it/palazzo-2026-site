@@ -1,102 +1,4 @@
 {
- "generated": "scripts/sim-pass.mjs",
- "seeds": 30,
- "assumptions": {
-  "minutesPerGameWeek": 4,
-  "players": {
-   "occasionale": {
-    "label": "Occasionale",
-    "days": [
-     8,
-     10
-    ],
-    "minutes": [
-     20,
-     30
-    ],
-    "roles": 0.5,
-    "target": [
-     10,
-     15
-    ]
-   },
-   "regolare": {
-    "label": "Regolare",
-    "days": [
-     16,
-     20
-    ],
-    "minutes": [
-     20,
-     35
-    ],
-    "roles": 0.8,
-    "target": [
-     24,
-     30
-    ]
-   },
-   "attivo": {
-    "label": "Molto attivo",
-    "days": [
-     20,
-     24
-    ],
-    "minutes": [
-     45,
-     75
-    ],
-    "roles": 0.95,
-    "target": [
-     30,
-     30
-    ]
-   },
-   "tardivo": {
-    "label": "Regolare che comincia il giorno 16",
-    "days": [
-     10,
-     12
-    ],
-    "minutes": [
-     20,
-     35
-    ],
-    "roles": 0.8,
-    "from": 15
-   }
-  },
-  "note": "ipotesi sul comportamento, non dati reali di gioco"
- },
- "rules": {
-  "levelFirst": 60,
-  "levelStep": 3,
-  "minutesPerXp": 1,
-  "playCapDay": 45,
-  "daily": 20,
-  "dailyMax": 2,
-  "weekly": 35,
-  "weeklyMax": 5,
-  "goal": 100,
-  "video": 15,
-  "videoMaxDay": 2,
-  "tier": 10,
-  "tierMax": 50,
-  "events": {
-   "winLocal": 40,
-   "winMid": 50,
-   "winNational": 60,
-   "majority": 25,
-   "law": 10,
-   "term": 30
-  },
-  "eventsMax": 500,
-  "bonusEvery": 250,
-  "bonus": {
-   "type": "funds",
-   "amount": 1000
-  }
- },
  "seasons": {
   "occasionale": {
    "xpMedio": 1237,
@@ -302,38 +204,42 @@
   },
   "casse": {
    "argento": {
-    "atteso": 1500,
-    "massimo": 3500
+    "minimo": 5000,
+    "atteso": 6200,
+    "conTuttiGliOggetti": 9000,
+    "massimo": 12500
    },
    "tricolore": {
-    "atteso": 0,
-    "massimo": 7500
+    "minimo": 12000,
+    "atteso": 15000,
+    "conTuttiGliOggetti": 16875,
+    "massimo": 20500
    },
    "estrazione": [
     {
-     "weight": 30,
+     "weight": 28,
      "prize": {
       "kind": "buono",
       "type": "capital",
-      "amount": 6,
+      "amount": 12,
       "rarity": "comune"
      }
     },
     {
-     "weight": 30,
+     "weight": 28,
      "prize": {
       "kind": "buono",
       "type": "prep",
-      "amount": 6,
+      "amount": 12,
       "rarity": "comune"
      }
     },
     {
-     "weight": 20,
+     "weight": 24,
      "prize": {
       "kind": "buono",
       "type": "treasury",
-      "amount": 1500,
+      "amount": 5000,
       "rarity": "comune"
      }
     },
@@ -343,6 +249,32 @@
       "kind": "oggetto",
       "rarity": "raro"
      }
+    }
+   ],
+   "intervalliTricolore": [
+    {
+     "kind": "buono",
+     "type": "capital",
+     "min": 20,
+     "max": 30,
+     "step": 1,
+     "rarity": "prestigioso"
+    },
+    {
+     "kind": "buono",
+     "type": "prep",
+     "min": 15,
+     "max": 25,
+     "step": 1,
+     "rarity": "prestigioso"
+    },
+    {
+     "kind": "buono",
+     "type": "funds",
+     "min": 12000,
+     "max": 18000,
+     "step": 500,
+     "rarity": "prestigioso"
     }
    ]
   },
@@ -439,71 +371,66 @@
      "posti": "1",
      "buono": 10000,
      "casse": "3 tricolore",
-     "fondiCerti": 10000,
-     "compensazioniMassime": 22500,
-     "fondiAttesi": 10000,
-     "fondiProbabiliConTuttiGliOggetti": 32500,
-     "fondiMassimi": 32500,
-     "settimaneDiEntrate": 19.1,
-     "settimaneDiEntrateMassimo": 62.1,
-     "suiFondiIniziali": "667%"
+     "minimo": 46000,
+     "atteso": 55000,
+     "conTuttiGliOggetti": 60625,
+     "massimo": 71500,
+     "settimaneDiEntrate": 105,
+     "settimaneDiEntrateMassimo": 136.6,
+     "suiFondiIniziali": "3667%"
     },
     {
      "posti": "2",
      "buono": 9250,
      "casse": "2 tricolore",
-     "fondiCerti": 9250,
-     "compensazioniMassime": 15000,
-     "fondiAttesi": 9250,
-     "fondiProbabiliConTuttiGliOggetti": 24250,
-     "fondiMassimi": 24250,
-     "settimaneDiEntrate": 17.7,
-     "settimaneDiEntrateMassimo": 46.3,
-     "suiFondiIniziali": "617%"
+     "minimo": 33250,
+     "atteso": 39250,
+     "conTuttiGliOggetti": 43000,
+     "massimo": 50250,
+     "settimaneDiEntrate": 75,
+     "settimaneDiEntrateMassimo": 96,
+     "suiFondiIniziali": "2617%"
     },
     {
      "posti": "3",
      "buono": 8500,
      "casse": "1 tricolore",
-     "fondiCerti": 8500,
-     "compensazioniMassime": 7500,
-     "fondiAttesi": 8500,
-     "fondiProbabiliConTuttiGliOggetti": 16000,
-     "fondiMassimi": 16000,
-     "settimaneDiEntrate": 16.2,
-     "settimaneDiEntrateMassimo": 30.6,
-     "suiFondiIniziali": "567%"
+     "minimo": 20500,
+     "atteso": 23500,
+     "conTuttiGliOggetti": 25375,
+     "massimo": 29000,
+     "settimaneDiEntrate": 44.9,
+     "settimaneDiEntrateMassimo": 55.4,
+     "suiFondiIniziali": "1567%"
     },
     {
      "posti": "4-7",
      "buono": 5000,
      "casse": "2 argento",
-     "fondiCerti": 8000,
-     "compensazioniMassime": 4000,
-     "fondiAttesi": 8000,
-     "fondiProbabiliConTuttiGliOggetti": 9400,
-     "fondiMassimi": 12000,
-     "settimaneDiEntrate": 15.3,
-     "settimaneDiEntrateMassimo": 22.9,
-     "suiFondiIniziali": "533%"
+     "minimo": 15000,
+     "atteso": 17400,
+     "conTuttiGliOggetti": 23000,
+     "massimo": 30000,
+     "settimaneDiEntrate": 33.2,
+     "settimaneDiEntrateMassimo": 57.3,
+     "suiFondiIniziali": "1160%"
     },
     {
      "posti": "8-10",
      "buono": 3500,
      "casse": "1 argento",
-     "fondiCerti": 5000,
-     "compensazioniMassime": 2000,
-     "fondiAttesi": 5000,
-     "fondiProbabiliConTuttiGliOggetti": 5700,
-     "fondiMassimi": 7000,
-     "settimaneDiEntrate": 9.5,
-     "settimaneDiEntrateMassimo": 13.4,
-     "suiFondiIniziali": "333%"
+     "minimo": 8500,
+     "atteso": 9700,
+     "conTuttiGliOggetti": 12500,
+     "massimo": 16000,
+     "settimaneDiEntrate": 18.5,
+     "settimaneDiEntrateMassimo": 30.6,
+     "suiFondiIniziali": "647%"
     }
    ],
    "cassaSettimanale": {
-    "settimaneDiEntrate": 2.9,
-    "massimo": 6.7
+    "settimaneDiEntrate": 11.8,
+    "massimo": 23.9
    }
   },
   "regionale": {
@@ -599,71 +526,66 @@
      "posti": "1",
      "buono": 10000,
      "casse": "3 tricolore",
-     "fondiCerti": 10000,
-     "compensazioniMassime": 22500,
-     "fondiAttesi": 10000,
-     "fondiProbabiliConTuttiGliOggetti": 32500,
-     "fondiMassimi": 32500,
-     "settimaneDiEntrate": 14.1,
-     "settimaneDiEntrateMassimo": 45.8,
-     "suiFondiIniziali": "364%"
+     "minimo": 46000,
+     "atteso": 55000,
+     "conTuttiGliOggetti": 60625,
+     "massimo": 71500,
+     "settimaneDiEntrate": 77.5,
+     "settimaneDiEntrateMassimo": 100.7,
+     "suiFondiIniziali": "2000%"
     },
     {
      "posti": "2",
      "buono": 9250,
      "casse": "2 tricolore",
-     "fondiCerti": 9250,
-     "compensazioniMassime": 15000,
-     "fondiAttesi": 9250,
-     "fondiProbabiliConTuttiGliOggetti": 24250,
-     "fondiMassimi": 24250,
-     "settimaneDiEntrate": 13,
-     "settimaneDiEntrateMassimo": 34.2,
-     "suiFondiIniziali": "336%"
+     "minimo": 33250,
+     "atteso": 39250,
+     "conTuttiGliOggetti": 43000,
+     "massimo": 50250,
+     "settimaneDiEntrate": 55.3,
+     "settimaneDiEntrateMassimo": 70.8,
+     "suiFondiIniziali": "1427%"
     },
     {
      "posti": "3",
      "buono": 8500,
      "casse": "1 tricolore",
-     "fondiCerti": 8500,
-     "compensazioniMassime": 7500,
-     "fondiAttesi": 8500,
-     "fondiProbabiliConTuttiGliOggetti": 16000,
-     "fondiMassimi": 16000,
-     "settimaneDiEntrate": 12,
-     "settimaneDiEntrateMassimo": 22.5,
-     "suiFondiIniziali": "309%"
+     "minimo": 20500,
+     "atteso": 23500,
+     "conTuttiGliOggetti": 25375,
+     "massimo": 29000,
+     "settimaneDiEntrate": 33.1,
+     "settimaneDiEntrateMassimo": 40.9,
+     "suiFondiIniziali": "855%"
     },
     {
      "posti": "4-7",
      "buono": 5000,
      "casse": "2 argento",
-     "fondiCerti": 8000,
-     "compensazioniMassime": 4000,
-     "fondiAttesi": 8000,
-     "fondiProbabiliConTuttiGliOggetti": 9400,
-     "fondiMassimi": 12000,
-     "settimaneDiEntrate": 11.3,
-     "settimaneDiEntrateMassimo": 16.9,
-     "suiFondiIniziali": "291%"
+     "minimo": 15000,
+     "atteso": 17400,
+     "conTuttiGliOggetti": 23000,
+     "massimo": 30000,
+     "settimaneDiEntrate": 24.5,
+     "settimaneDiEntrateMassimo": 42.3,
+     "suiFondiIniziali": "633%"
     },
     {
      "posti": "8-10",
      "buono": 3500,
      "casse": "1 argento",
-     "fondiCerti": 5000,
-     "compensazioniMassime": 2000,
-     "fondiAttesi": 5000,
-     "fondiProbabiliConTuttiGliOggetti": 5700,
-     "fondiMassimi": 7000,
-     "settimaneDiEntrate": 7,
-     "settimaneDiEntrateMassimo": 9.9,
-     "suiFondiIniziali": "182%"
+     "minimo": 8500,
+     "atteso": 9700,
+     "conTuttiGliOggetti": 12500,
+     "massimo": 16000,
+     "settimaneDiEntrate": 13.7,
+     "settimaneDiEntrateMassimo": 22.5,
+     "suiFondiIniziali": "353%"
     }
    ],
    "cassaSettimanale": {
-    "settimaneDiEntrate": 2.1,
-    "massimo": 4.9
+    "settimaneDiEntrate": 8.7,
+    "massimo": 17.6
    }
   },
   "deputato": {
@@ -759,73 +681,67 @@
      "posti": "1",
      "buono": 10000,
      "casse": "3 tricolore",
-     "fondiCerti": 10000,
-     "compensazioniMassime": 22500,
-     "fondiAttesi": 10000,
-     "fondiProbabiliConTuttiGliOggetti": 32500,
-     "fondiMassimi": 32500,
-     "settimaneDiEntrate": 8.9,
-     "settimaneDiEntrateMassimo": 29,
-     "suiFondiIniziali": "250%"
+     "minimo": 46000,
+     "atteso": 55000,
+     "conTuttiGliOggetti": 60625,
+     "massimo": 71500,
+     "settimaneDiEntrate": 49,
+     "settimaneDiEntrateMassimo": 63.7,
+     "suiFondiIniziali": "1375%"
     },
     {
      "posti": "2",
      "buono": 9250,
      "casse": "2 tricolore",
-     "fondiCerti": 9250,
-     "compensazioniMassime": 15000,
-     "fondiAttesi": 9250,
-     "fondiProbabiliConTuttiGliOggetti": 24250,
-     "fondiMassimi": 24250,
-     "settimaneDiEntrate": 8.2,
-     "settimaneDiEntrateMassimo": 21.6,
-     "suiFondiIniziali": "231%"
+     "minimo": 33250,
+     "atteso": 39250,
+     "conTuttiGliOggetti": 43000,
+     "massimo": 50250,
+     "settimaneDiEntrate": 35,
+     "settimaneDiEntrateMassimo": 44.8,
+     "suiFondiIniziali": "981%"
     },
     {
      "posti": "3",
      "buono": 8500,
      "casse": "1 tricolore",
-     "fondiCerti": 8500,
-     "compensazioniMassime": 7500,
-     "fondiAttesi": 8500,
-     "fondiProbabiliConTuttiGliOggetti": 16000,
-     "fondiMassimi": 16000,
-     "settimaneDiEntrate": 7.6,
-     "settimaneDiEntrateMassimo": 14.3,
-     "suiFondiIniziali": "213%"
+     "minimo": 20500,
+     "atteso": 23500,
+     "conTuttiGliOggetti": 25375,
+     "massimo": 29000,
+     "settimaneDiEntrate": 20.9,
+     "settimaneDiEntrateMassimo": 25.9,
+     "suiFondiIniziali": "588%"
     },
     {
      "posti": "4-7",
      "buono": 5000,
      "casse": "2 argento",
-     "fondiCerti": 8000,
-     "compensazioniMassime": 4000,
-     "fondiAttesi": 8000,
-     "fondiProbabiliConTuttiGliOggetti": 9400,
-     "fondiMassimi": 12000,
-     "settimaneDiEntrate": 7.1,
-     "settimaneDiEntrateMassimo": 10.7,
-     "suiFondiIniziali": "200%"
+     "minimo": 15000,
+     "atteso": 17400,
+     "conTuttiGliOggetti": 23000,
+     "massimo": 30000,
+     "settimaneDiEntrate": 15.5,
+     "settimaneDiEntrateMassimo": 26.7,
+     "suiFondiIniziali": "435%"
     },
     {
      "posti": "8-10",
      "buono": 3500,
      "casse": "1 argento",
-     "fondiCerti": 5000,
-     "compensazioniMassime": 2000,
-     "fondiAttesi": 5000,
-     "fondiProbabiliConTuttiGliOggetti": 5700,
-     "fondiMassimi": 7000,
-     "settimaneDiEntrate": 4.5,
-     "settimaneDiEntrateMassimo": 6.2,
-     "suiFondiIniziali": "125%"
+     "minimo": 8500,
+     "atteso": 9700,
+     "conTuttiGliOggetti": 12500,
+     "massimo": 16000,
+     "settimaneDiEntrate": 8.6,
+     "settimaneDiEntrateMassimo": 14.3,
+     "suiFondiIniziali": "242%"
     }
    ],
    "cassaSettimanale": {
-    "settimaneDiEntrate": 1.3,
-    "massimo": 3.1
+    "settimaneDiEntrate": 5.5,
+    "massimo": 11.1
    }
   }
- },
- "seconds": 19
+ }
 }

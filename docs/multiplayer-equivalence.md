@@ -8,10 +8,10 @@ Attività della settimana: 100 nella carriera, 56 nel Multiplayer. La differenza
 | Classe | Creazione e contorno | Sistemi | Aree | Pagine | Attività |
 |---|---|---|---|---|---|
 | Presente e completa | 6 | 3 | 4 | 8 | 32 |
-| Presente ma differente per scelta progettuale | 6 | 10 | 6 | 12 | 24 |
+| Presente ma differente per scelta progettuale | 6 | 10 | 6 | 13 | 24 |
 | Presente ma incompleta | 0 | 0 | 0 | 0 | 0 |
 | Mancante | 0 | 0 | 0 | 0 | 0 |
-| Non applicabile al Multiplayer | 0 | 1 | 0 | 11 | 44 |
+| Non applicabile al Multiplayer | 0 | 1 | 0 | 10 | 44 |
 
 «Presente ma incompleta» indica ciò che si può ancora ampliare senza cambiare le regole; «Mancante» ciò che servirebbe e non c’è. «Differente per scelta progettuale» non vuol dire uguale alla carriera: la colonna «Come» dice che cosa manca e perché.
 
@@ -90,12 +90,12 @@ Condivisa: stesse regole. Adattata: stessa funzione, forma diversa. Non pertinen
 | Governo | Presente e completa | Condivisa | Governo | Consultazioni, programma, ministri, fiducia e verifiche, quando la modalità li prevede. |
 | Quirinale | Non applicabile al Multiplayer | Non pertinente | — | Il Colle nella partita è arbitro: dà l’incarico secondo i numeri e non può essere conquistato da un giocatore. |
 | Leggi | Presente ma differente per scelta progettuale | Adattata | Parlamento | Proposte di legge per settore, con commissione, emendamenti, voto dell’Aula e attuazione; la riforma quando è l’obiettivo. |
-| Attuazione | Non applicabile al Multiplayer | Non pertinente | — | I tempi dell’attuazione superano la durata di una partita; gli effetti della riforma arrivano con il voto. |
+| Attuazione | Presente ma differente per scelta progettuale | Adattata | Parlamento | Una legge approvata si attua nei turni successivi e gli effetti arrivano a mano a mano; niente decreti attuativi separati. |
 | Iniziative | Presente ma differente per scelta progettuale | Adattata | Programma | Punti di programma con priorità e consenso, al posto delle iniziative popolari. |
 | Referendum | Non applicabile al Multiplayer | Non pertinente | — | Raccolta firme e calendario referendario durano più di una partita e non hanno un avversario diretto. |
 | Società e istituzioni | Presente ma differente per scelta progettuale | Adattata | Programma · Sondaggi | Le priorità del Paese orientano il programma e il consenso; non ci sono pagine separate per ogni gruppo. |
-| Territori e amministrazioni | Presente ma differente per scelta progettuale | Adattata | Elezioni · Sondaggi | Territori con sondaggi, liste e campagna; niente amministrazioni locali. |
-| Cittadini e territori | Presente ma differente per scelta progettuale | Adattata | Sondaggi | I territori contano per il voto; servizi e opere restano alla carriera. |
+| Territori e amministrazioni | Presente ma differente per scelta progettuale | Adattata | Elezioni · Sondaggi | Territori con sondaggi, liste, campagna e quattro servizi ciascuno; niente amministrazioni locali. |
+| Cittadini e territori | Presente ma differente per scelta progettuale | Adattata | Sondaggi | Ogni territorio ha quattro servizi che si possono migliorare e che contano per il voto; le opere restano alla carriera. |
 | Ordinamento | Non applicabile al Multiplayer | Non pertinente | — | Il Multiplayer si gioca nella Repubblica: i regimi alternativi hanno poteri diversi per ruolo e non sarebbero equi. |
 | Rivoluzione e transizione | Non applicabile al Multiplayer | Non pertinente | — | Come l’ordinamento: cambierebbe le regole a partita in corso. |
 | Diplomazia | Non applicabile al Multiplayer | Non pertinente | — | La politica estera richiede un governo stabile per anni; in partita non sposterebbe il confronto. |
