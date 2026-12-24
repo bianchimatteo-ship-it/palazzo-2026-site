@@ -1,8 +1,8 @@
 // The two special modes in the shop: a page for each, with a drawn scene, what the career holds and whether it is owned. No product exists for them in the stores (data/mode-access.js): nothing to buy, nothing promised.
-import { MODE_PRODUCTS, modeOffer } from '../data/mode-access.js?v=20261224-10';
-import { glyph } from './visuals.js?v=20261224-10';
-import { esc } from './charts.js?v=20261224-10';
-import { engraving } from './shop-kit.js?v=20261224-10';
+import { MODE_PRODUCTS, modeOffer } from '../data/mode-access.js?v=20261224-11';
+import { glyph } from './visuals.js?v=20261224-11';
+import { esc } from './charts.js?v=20261224-11';
+import { engraving } from './shop-kit.js?v=20261224-11';
 
 const wrap = (id, body) => `<svg class="sm-scene is-${id}" viewBox="0 0 480 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${body}</svg>`;
 const column = (x, fill, dark) => `<path d="M${x} 52h30v8h-30zM${x + 3} 60h24v142h-24zM${x - 2} 202h34v10h-34z" fill="${fill}"/><path d="M${x + 9} 62v138M${x + 16} 62v138" stroke="${dark}" stroke-width="2" opacity=".5"/>`;

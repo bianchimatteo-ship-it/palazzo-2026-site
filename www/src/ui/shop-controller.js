@@ -1,9 +1,9 @@
 // The shop overlay: opens from the top bar, the main menu and the avatar editor; keeps its own host element (outside the game's render cycle, so a game refresh never closes it) and talks to the billing service.
-import { renderShop, SHOP_TABS } from './shop-view.js?v=20261224-10';
-import { catOf, catalogueHtml, chipsHtml, fittingHtml, isWear, lookOf, personOf, piecesOf } from './shop-avatar.js?v=20261224-10';
-import { itemScene, sceneTime } from './item-scene.js?v=20261224-10';
-import { mountPreview } from './preview-player.js?v=20261224-10';
-import { loadHubStyle } from './hub-kit.js?v=20261224-10';
+import { renderShop, SHOP_TABS } from './shop-view.js?v=20261224-11';
+import { catOf, catalogueHtml, chipsHtml, fittingHtml, isWear, lookOf, personOf, piecesOf } from './shop-avatar.js?v=20261224-11';
+import { itemScene, sceneTime } from './item-scene.js?v=20261224-11';
+import { mountPreview } from './preview-player.js?v=20261224-11';
+import { loadHubStyle } from './hub-kit.js?v=20261224-11';
 
 const RETURN_KEY = 'politicando.shop.return';
 const DETAIL_OF = Object.freeze({ politicando_wardrobe_presidential: 'wardrobe_presidential', politicando_accessories: 'accessories', politicando_presidential_bundle: 'bundle' });
@@ -11,7 +11,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input, select, [tabindex]:not
 
 export function createShop({ avatar = () => null, translate = () => {}, service, careerLabel = () => null, openAccount = () => {}, openHub = () => {}, passView = () => null, api = null, afterChest = () => {}, onToggle = () => {}, doc = globalThis.document }) {
   // the two style sheets of the pages: fetched with the module, waited for by the app before the first opening
-  const styleReady = doc?.head ? Promise.all([loadHubStyle(doc), new Promise(done => { if (doc.querySelector('link[data-shop-pages]')) return done(); const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../shop-pages.css?v=20261224-10', import.meta.url).href; link.dataset.shopPages = '1'; link.onload = link.onerror = done; doc.head.append(link); })]) : Promise.resolve();
+  const styleReady = doc?.head ? Promise.all([loadHubStyle(doc), new Promise(done => { if (doc.querySelector('link[data-shop-pages]')) return done(); const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../shop-pages.css?v=20261224-11', import.meta.url).href; link.dataset.shopPages = '1'; link.onload = link.onerror = done; doc.head.append(link); })]) : Promise.resolve();
   let host = null, tab = 'evidenza', detail = null, opened = false, lastFocus = null;
   // the fitting room: the category open, the pieces tried on (one look for each page: { page: { field: id } }), the objects of the profile tried, how the figure is shown and the look kept beside it
   let cat = null, mode = 'dopo', pin = null, player = null, profile = null;
@@ -50,7 +50,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
   };
   // the sheet of a piece, the same of the profile and the Pass (ui/item-sheet.js): the figure is the player's own, the price is the one the store returned, and trying never gives anything
   async function openSheet(value, play = false) {
-    const [pack, field, id] = value.split(':'), [{ openItemSheet }, { shopItemFacts }] = await Promise.all([import('./item-sheet.js?v=20261224-10'), import('./item-facts.js?v=20261224-10')]); if (!opened) return;
+    const [pack, field, id] = value.split(':'), [{ openItemSheet }, { shopItemFacts }] = await Promise.all([import('./item-sheet.js?v=20261224-11'), import('./item-facts.js?v=20261224-11')]); if (!opened) return;
     const answer = await openItemSheet({ ...shopItemFacts({ pack, field, id }, service, avatar(), profile), play, translate, doc }); if (!opened || !answer) return;
     if (answer.startsWith('buy:')) void buy(answer.slice(4), null); else if (answer === 'login') { close(); openAccount(); } else if (answer === 'pass' || answer === 'profilo') { close(); openHub(answer); } else if (answer === 'casse') { tab = 'casse'; detail = null; draw({ top: true }); }
   }
@@ -69,7 +69,7 @@ export function createShop({ avatar = () => null, translate = () => {}, service,
     chestBusy = null; draw({ top: true }); void loadAccount();
   }
   async function openWon(id) {
-    const [{ openChestScene }, chest] = await Promise.all([import('./chest-scene.js?v=20261224-10'), api('/api/account/deposit').then(out => out.chests.find(item => item.id === id))]); if (!opened || !chest) return;
+    const [{ openChestScene }, chest] = await Promise.all([import('./chest-scene.js?v=20261224-11'), api('/api/account/deposit').then(out => out.chests.find(item => item.id === id))]); if (!opened || !chest) return;
     const post = (path, value) => api(`/api/account/deposit/chest/${path}`, { method: 'POST', body: { id: value } });
     const out = await openChestScene({ chest, avatar: avatar() ?? {}, translate, doc, seen: value => post('seen', value), open: value => post('open', value).catch(error => ({ ok: false, text: error?.status && error.status < 500 ? error.data?.error : null })) });
     chestWon = null; afterChest(); if (out.item) { close(); return void openHub('profilo'); } await loadAccount(); draw(); host?.querySelector('.shop-tab.is-on')?.focus({ preventScroll: true });

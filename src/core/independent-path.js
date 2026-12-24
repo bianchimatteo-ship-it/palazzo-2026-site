@@ -1,9 +1,9 @@
 // The road of who has no party, read from the state (nothing is decided here): what can be done now, what opens later and why, the preparation in progress and a few optional goals. One model for the
 // Home, the Career page and the Party page. The rules are the ones of candidacy-routes.js (how one stands), career-engine.js (the calendar) and party-ops-engine.js (the price of founding a party).
-import { ROUTES, missingOf, requirementsOf, routesFor } from './candidacy-routes.js?v=20261224-10';
-import { upcomingElections } from './career-engine.js?v=20261224-10';
-import { OP_COSTS } from './party-ops-engine.js?v=20261224-10';
-import { electoralModeOf, formOf, partyRoleBlock } from './game-modes.js?v=20261224-10';
+import { ROUTES, missingOf, requirementsOf, routesFor } from './candidacy-routes.js?v=20261224-11';
+import { upcomingElections } from './career-engine.js?v=20261224-11';
+import { OP_COSTS } from './party-ops-engine.js?v=20261224-11';
+import { electoralModeOf, formOf, partyRoleBlock } from './game-modes.js?v=20261224-11';
 
 const weeksBetween = (from, to) => Math.max(0, Math.ceil((Date.parse(`${to}T12:00:00`) - Date.parse(`${from}T12:00:00`)) / 6048e5));
 const share = (have, need) => need > 0 ? Math.min(1, have / need) : 1;

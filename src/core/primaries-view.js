@@ -1,6 +1,6 @@
 // Primarie, parte di sola interfaccia (fase della campagna, motivo per cui un'azione è chiusa, righe della guida): caricata con le pagine che la mostrano, non all'avvio.
 // Gli stessi controlli del motore (primaries-engine.js), senza modificare nulla.
-import { PRIMARIES_RULES } from './primaries-engine.js?v=20261224-10';
+import { PRIMARIES_RULES } from './primaries-engine.js?v=20261224-11';
 
 // Lo stato della campagna in una settimana, per la UI: 'campagna' (azioni possibili), 'voto' (si vota questa settimana: azioni chiuse), 'chiuse' (risultato proclamato).
 export function primariesPhase(primaries, week) {

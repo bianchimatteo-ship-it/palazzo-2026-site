@@ -1756,4 +1756,6 @@ export const PHRASES = [
   ['chi governa rischia', 'those in government are at risk'],
   ['Clima positivo', 'Positive climate'],
   ['{} avanti di # su {}', '{} ahead by # over {}'],
+  ['Maggiore variazione in una settimana: il distacco si allarga a tuo favore di 1 punto.', 'Biggest change in a week: the gap widens in your favour by 1 point.'],
+  ['Maggiore variazione in una settimana: il distacco cambia a tuo sfavore di 1 punto.', 'Biggest change in a week: the gap moves against you by 1 point.'],
 ];

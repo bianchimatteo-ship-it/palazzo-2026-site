@@ -1,10 +1,10 @@
 // The dialogue of a scene, one line at a time: who speaks (portrait, name, role), what they say, the lines around it told as narration. The lines are the ones of the engine (scene-engine.js, rally-scene.js, activity-scenes.js),
 // never rewritten: here they are only put in order and given to the person who says them. The choices wait for the last line, with a way to reach them at once; going back never undoes a choice. The place reached in the
 // reading is a matter of the screen (it is not saved): what is saved is the scene, with its choices.
-import { avatarSvg } from './avatar-svg.js?v=20261224-10';
-import { defaultAvatarFor } from '../core/avatar.js?v=20261224-10';
-import { isEnglish, translateText } from '../core/i18n.js?v=20261224-10';
-import { esc } from './charts.js?v=20261224-10';
+import { avatarSvg } from './avatar-svg.js?v=20261224-11';
+import { defaultAvatarFor } from '../core/avatar.js?v=20261224-11';
+import { isEnglish, translateText } from '../core/i18n.js?v=20261224-11';
+import { esc } from './charts.js?v=20261224-11';
 
 const QUOTED = /^\s*(.{2,80}?):\s*[«“"](.+?)[»”"]\s*$/s, clean = text => String(text ?? '').trim();
 // the phrase book knows the whole line («Name: «…»»): it is translated before the name is taken off

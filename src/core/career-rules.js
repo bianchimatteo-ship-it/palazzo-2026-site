@@ -1,10 +1,10 @@
-import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel } from '../data/regions.js?v=20261224-10';
-import { isSelectableParty } from '../data/schema.js?v=20261224-10';
-import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261224-10';
-import { startAgeProblems, startProblems } from './start-engine.js?v=20261224-10';
-import { presidentialEligibility } from './presidency-engine.js?v=20261224-10';
-import { avatarProblems } from './avatar.js?v=20261224-10';
-import { modeProblems } from './game-modes.js?v=20261224-10';
+import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel } from '../data/regions.js?v=20261224-11';
+import { isSelectableParty } from '../data/schema.js?v=20261224-11';
+import { DIFFICULTIES } from '../data/simulation/difficulty-rules.js?v=20261224-11';
+import { startAgeProblems, startProblems } from './start-engine.js?v=20261224-11';
+import { presidentialEligibility } from './presidency-engine.js?v=20261224-11';
+import { avatarProblems } from './avatar.js?v=20261224-11';
+import { modeProblems } from './game-modes.js?v=20261224-11';
 
 // The gender of the character: man or woman. A value of an older career (not specified, non-binary…) is brought to one of the two when the career is loaded, keeping the original in `legacyGender`.
 export const GENDERS = Object.freeze(['uomo', 'donna']);

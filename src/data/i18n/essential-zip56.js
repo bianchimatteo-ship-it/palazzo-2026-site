@@ -5966,4 +5966,6 @@ export const ZIP56 = [
   ['dal # ott #', 'depuis le # oct. #', 'desde el # oct. #', 'с # окт. #'],
   ['dal # nov #', 'depuis le # nov. #', 'desde el # nov. #', 'с # нояб. #'],
   ['dal # dic #', 'depuis le # déc. #', 'desde el # dic. #', 'с # дек. #'],
+  ['Maggiore variazione in una settimana: il distacco si allarga a tuo favore di 1 punto.', 'Plus forte variation en une semaine : l’écart se creuse de 1 point en ta faveur.', 'Mayor cambio en una semana: la diferencia crece 1 punto a tu favor.', 'Крупнейшее изменение за неделю: отрыв вырос на 1 пункт в твою пользу.'],
+  ['Maggiore variazione in una settimana: il distacco cambia a tuo sfavore di 1 punto.', 'Plus forte variation en une semaine : l’écart change de 1 point en ta défaveur.', 'Mayor cambio en una semana: la diferencia cambia 1 punto en tu contra.', 'Крупнейшее изменение за неделю: отрыв сдвинулся на 1 пункт не в твою пользу.'],
 ];

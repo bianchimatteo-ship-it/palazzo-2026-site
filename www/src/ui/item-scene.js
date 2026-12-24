@@ -1,10 +1,10 @@
 // An object of the account ON THE SURFACE WHERE THE GAME SHOWS IT — the head of a profile, the room of the figure, the row of a list, the stage of an effect: one drawing for the sheet of the object (ui/item-sheet.js), the profile and the
 // fitting room of the shop (ui/shop-avatar.js), so that what is seen before is what is worn after.
-import { slotOf } from '../data/cosmetics.js?v=20261224-10';
-import { badgeSvg, cardSvg, effectSvg, inRoom, itemInfo, portrait } from './profile-items.js?v=20261224-10';
-import { profileHead } from './hub-profile.js?v=20261224-10';
-import { reactionSvg } from './prize-art.js?v=20261224-10';
-import { esc } from './charts.js?v=20261224-10';
+import { slotOf } from '../data/cosmetics.js?v=20261224-11';
+import { badgeSvg, cardSvg, effectSvg, inRoom, itemInfo, portrait } from './profile-items.js?v=20261224-11';
+import { profileHead } from './hub-profile.js?v=20261224-11';
+import { reactionSvg } from './prize-art.js?v=20261224-11';
+import { esc } from './charts.js?v=20261224-11';
 
 const LOOPS = new Set(['cornice', 'sfondo', 'ambiente', 'distintivo']);
 export const movesItem = id => { const slot = slotOf(id); return ['reazione', 'ingresso', 'vittoria'].includes(slot) || (LOOPS.has(slot) && Boolean(itemInfo(id)?.animated)); };
