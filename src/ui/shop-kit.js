@@ -1,10 +1,10 @@
 // What the pages of the shop share: the state of a product and its one action, the price returned by the store, the character on its stage, the two packs of the avatar.
-import { AD_FREE } from '../data/billing-catalog.js?v=20261224-2';
-import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACKS, paidItems } from '../core/avatar.js?v=20261224-2';
-import { avatarFullSvg } from './stage-art.js?v=20261224-2';
-import { niche } from './profile-art.js?v=20261224-2';
-import { glyph } from './visuals.js?v=20261224-2';
-import { esc } from './charts.js?v=20261224-2';
+import { AD_FREE } from '../data/billing-catalog.js?v=20261224-3';
+import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACKS, paidItems } from '../core/avatar.js?v=20261224-3';
+import { avatarFullSvg } from './stage-art.js?v=20261224-3';
+import { niche } from './profile-art.js?v=20261224-3';
+import { glyph } from './visuals.js?v=20261224-3';
+import { esc } from './charts.js?v=20261224-3';
 
 export const RECOMMENDED = Object.freeze({ adfree: 'six-months', fondi: 'politicando_funds_40000', archivio: 'politicando_archive_plus', personalizzazione: 'politicando_wardrobe_presidential' });
 export const euro = value => `${String(Math.round(Number(value) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
@@ -27,13 +27,7 @@ export const buyButton = (id, why, { offer = null, label = 'Acquista' } = {}) =>
 export const priceBlock = (price, per = '') => (price ? `<p class="shop-price">${esc(price)}${per ? `<small>${esc(per)}</small>` : ''}</p>` : '');
 export const list = items => `<ul class="shop-list">${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
 export const facts = rows => `<div class="shop-facts">${rows.map(([title, items]) => `<section><h4>${esc(title)}</h4>${list(items)}</section>`).join('')}</div>`;
-// the engraving of the headings: the rosette and the waves of security paper (certificates, state stamps), in thin lines of the game's gold; decorative, one drawing for every page
-const polar = (r, a) => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
-const rosette = (radius, depth, petals, turn, points = petals * 12) => `M${Array.from({ length: points + 1 }, (_, k) => { const a = (k / points) * Math.PI * 2; return polar(radius + depth * Math.cos(petals * a + turn), a); }).join('L')}`;
-const ring = (radius, depth, petals, lines) => Array.from({ length: lines }, (_, k) => `<path d="${rosette(radius, depth, petals, (k / lines) * Math.PI * 2)}"/>`).join('');
-const ROSETTE = ring(76, 15, 9, 8) + ring(43, 11, 7, 6) + '<circle r="26"/><circle r="22"/>' + ring(12, 6, 5, 4);
-const WAVES = Array.from({ length: 9 }, (_, k) => `<path d="M-900 ${-72 + k * 18}${Array.from({ length: 26 }, (_, i) => `q17.500 ${i % 2 ? 11 - k : k - 11} 35 0`).join('')}"/>`).join('');
-export const engraving = () => `<svg class="shop-engraving" viewBox="-560 -100 680 200" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width=".8"><g opacity=".5">${WAVES}</g>${ROSETTE}</g></svg>`;
+export { engraving } from './engraving.js?v=20261224-3';
 // the character on its stage: a niche of the palace, drawn here; the clothes are the ones of the game
 export const stage = (look, { size = 260, label = '', wide = false } = {}) => `<div class="shop-stage"${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}>${niche({ wide })}${avatarFullSvg(look, { size, label: '', preview: true })}</div>`;
 

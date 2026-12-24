@@ -1,49 +1,48 @@
-import { renderIndependentPath } from './independent-view.js?v=20261224-2';
-import { FORMS, STATE_PLACE, partyRoleBlock, electoralModeOf, formAllows, formOf, isScenarioStart, modeProfile, positionOf } from '../core/game-modes.js?v=20261224-2';
-import { renderConsequencesSummary } from './civic-view.js?v=20261224-2';
-import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261224-2';
-import { renderPowerHome } from './power-home.js?v=20261224-2';
-import { ringRow, ringTone } from './rings.js?v=20261224-2';
-import { invitedShows } from '../core/scene-engine.js?v=20261224-2';
-import { voteCatalog } from '../core/vote-engine.js?v=20261224-2';
-import { openVotesOf } from '../core/lawmaking-engine.js?v=20261224-2';
-import { floorBand } from './floor-view.js?v=20261224-2';
-import { endedHeadline } from './hall-view.js?v=20261224-2';
-import { activityFor, activityForMyRole, activityProblem, activityRelevant, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261224-2';
-import { playerRoles } from '../core/roles.js?v=20261224-2';
-import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261224-2';
-import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261224-2';
-import { AREA_BY_ID, AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261224-2';
-import { memoryBalance, MEMORY_KINDS } from '../core/career-engine.js?v=20261224-2';
-import { careerLevelLabel } from '../data/regions.js?v=20261224-2';
-import { advanceDays, formatDate } from '../core/time.js?v=20261224-2';
-import { renderBarometerPanel } from './polls-mode.js?v=20261224-2';
-import { PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261224-2';
-import { politicalCrisis } from '../core/presidency-engine.js?v=20261224-2';
-import { candidacyAccess } from './campaign-mode.js?v=20261224-2';
-import { artTile, CATEGORY_VISUALS, EVENT_ICONS, glyph, officeIcon } from './visuals.js?v=20261224-2';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261224-2';
-import { societyMood } from '../core/society-engine.js?v=20261224-2';
-import { financeOutlook } from '../core/finance-engine.js?v=20261224-2';
-import { isPartyLeader, organOf } from '../core/organization-engine.js?v=20261224-2';
-import { renderCountryCard, renderTerritoryCard } from './society-mode.js?v=20261224-2';
-import { activeInstitutions, institutionLabel } from './local-mode.js?v=20261224-2';
-import { renderFinanceCard } from './finance-mode.js?v=20261224-2';
-import { renderStaffBand } from './staff-view.js?v=20261224-2';
-import { planAddButton } from './plan-view.js?v=20261224-2';
-import { renderContactsPanel, renderPartyCard } from './organization-mode.js?v=20261224-2';
-import { stateBadge, statusChip } from './charts.js?v=20261224-2';
-import { articleHtml, newsMedia, noticesHtml, renderNewsroomTabs } from './news-view.js?v=20261224-2';
-import { relevantArticles } from '../core/news-engine.js?v=20261224-2';
-import { identityMark, kindChip } from './party-identity.js?v=20261224-2';
-import { illustration } from './illustrations.js?v=20261224-2';
-import { seatScene } from './seat-art.js?v=20261224-2';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261224-2';
-import { avatarOf } from '../core/avatar.js?v=20261224-2';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261224-2';
-import { candidacyCards, candidacyItems } from './candidacy-cards.js?v=20261224-2';
-import { regionPriorities } from '../core/society-engine.js?v=20261224-2';
-import { fundsOffer } from './funds-ad.js?v=20261224-2';
+import { renderIndependentPath } from './independent-view.js?v=20261224-3';
+import { FORMS, STATE_PLACE, partyRoleBlock, electoralModeOf, formAllows, formOf, isScenarioStart, modeProfile, positionOf } from '../core/game-modes.js?v=20261224-3';
+import { renderConsequencesSummary } from './civic-view.js?v=20261224-3';
+import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261224-3';
+import { renderPowerHome } from './power-home.js?v=20261224-3';
+import { ringRow, ringTone } from './rings.js?v=20261224-3';
+import { invitedShows } from '../core/scene-engine.js?v=20261224-3';
+import { voteCatalog } from '../core/vote-engine.js?v=20261224-3';
+import { openVotesOf } from '../core/lawmaking-engine.js?v=20261224-3';
+import { floorBand } from './floor-view.js?v=20261224-3';
+import { endedHeadline } from './hall-view.js?v=20261224-3';
+import { activityFor, activityForMyRole, activityProblem, activityRelevant, CANDIDACY_RULES, costProblem, describeChoice, describeEffects, nextPartyRank, objectiveProgress, partyAdvancementOdds, situation, upcomingElections } from '../core/career-engine.js?v=20261224-3';
+import { playerRoles } from '../core/roles.js?v=20261224-3';
+import { activeMinisters, CHAMBERS, parliamentGroupFacts } from '../core/parliament-engine.js?v=20261224-3';
+import { ACTIVITY_CATEGORIES, COMMUNICATION_STYLES, CURRENT_AREAS, currentObjectiveLabel, PARTY_INVESTMENTS, PARTY_LINES, PARTY_RANKS, STAT_LABELS, WEEKLY_ACTIVITIES } from '../data/simulation/career-rules.js?v=20261224-3';
+import { AREA_BY_ID, AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261224-3';
+import { memoryBalance, MEMORY_KINDS } from '../core/career-engine.js?v=20261224-3';
+import { careerLevelLabel } from '../data/regions.js?v=20261224-3';
+import { advanceDays, formatDate } from '../core/time.js?v=20261224-3';
+import { renderBarometerPanel } from './polls-mode.js?v=20261224-3';
+import { PRESIDENT_ACTIVITIES } from '../data/simulation/presidency-rules.js?v=20261224-3';
+import { politicalCrisis } from '../core/presidency-engine.js?v=20261224-3';
+import { candidacyAccess } from './campaign-mode.js?v=20261224-3';
+import { artTile, CATEGORY_VISUALS, EVENT_ICONS, glyph, officeIcon } from './visuals.js?v=20261224-3';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261224-3';
+import { societyMood } from '../core/society-engine.js?v=20261224-3';
+import { financeOutlook } from '../core/finance-engine.js?v=20261224-3';
+import { isPartyLeader, organOf } from '../core/organization-engine.js?v=20261224-3';
+import { renderCountryCard, renderTerritoryCard } from './society-mode.js?v=20261224-3';
+import { activeInstitutions, institutionLabel } from './local-mode.js?v=20261224-3';
+import { renderFinanceCard } from './finance-mode.js?v=20261224-3';
+import { renderStaffBand } from './staff-view.js?v=20261224-3';
+import { planAddButton } from './plan-view.js?v=20261224-3';
+import { renderContactsPanel, renderPartyCard } from './organization-mode.js?v=20261224-3';
+import { stateBadge, statusChip } from './charts.js?v=20261224-3';
+import { articleHtml, newsMedia, noticesHtml, renderNewsroomTabs } from './news-view.js?v=20261224-3';
+import { relevantArticles } from '../core/news-engine.js?v=20261224-3';
+import { identityMark, kindChip } from './party-identity.js?v=20261224-3';
+import { illustration } from './illustrations.js?v=20261224-3';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261224-3';
+import { avatarOf } from '../core/avatar.js?v=20261224-3';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261224-3';
+import { candidacyCards, candidacyItems } from './candidacy-cards.js?v=20261224-3';
+import { regionPriorities } from '../core/society-engine.js?v=20261224-3';
+import { fundsOffer } from './funds-ad.js?v=20261224-3';
 
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -119,6 +118,8 @@ function consensusOf(state, gc) {
   const change = (stats.consensus ?? 0) - (game.weekStartStats?.consensus ?? stats.consensus ?? 0) || game.lastReport?.deltas?.consensus || 0;
   return { value: partyConsensus?.value ?? stats.consensus ?? 0, unit: partyConsensus?.unit ?? units.consensus, note: partyConsensus ? 'consenso del partito' : change ? `${signed(change)} questa settimana` : 'stabile questa settimana' };
 }
+// the day of the week a decision falls on
+const dayLabel = (item, game) => Number.isInteger(item.day) && game.week?.startedAt ? new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(`${advanceDays(game.week.startedAt, item.day)}T12:00:00`)) : '';
 // The main action of the moment: the one thing to do first, with the reason, and closing the week always at hand.
 function mainAction(state) {
   const game = state.game;
@@ -135,7 +136,9 @@ function mainAction(state) {
   else if (game.week.ap > 0) next = ['GIORNI DA USARE', `Hai ancora ${game.week.ap} ${game.week.ap === 1 ? 'giorno' : 'giorni'} questa settimana`, 'Territorio, media, partito e Parlamento: ogni attività costa giorni e fondi e muove i tuoi numeri.', button('data-scroll="hq-planner"', 'Pianifica la settimana')];
   else next = ['SETTIMANA COMPLETA', 'Hai usato tutti i giorni', 'Chiudi la settimana per vedere cosa è cambiato: sondaggi, eventi e conseguenze arrivano con la nuova settimana.', ''];
   const [kicker, title, why, primary] = next;
-  return `<div class="hqc-action">${seatFigure(state)}<span class="section-kicker">${glyph('target', 14)} ${esc(kicker)}</span><strong>${esc(title)}</strong><p>${esc(why)}</p><div class="hqc-action-buttons">${primary}${game.status === 'ended' ? '' : advance(!primary)}</div></div>`;
+  // what waits, by name (on a computer: on a phone the decisions themselves come right below)
+  const waiting = game.status === 'ended' || state.campaign?.status === 'active' ? [] : game.inbox.filter(item => item.title !== title).slice(0, 3);
+  return `<div class="hqc-action">${seatFigure(state)}<span class="section-kicker">${glyph('target', 14)} ${esc(kicker)}</span><strong>${esc(title)}</strong><p>${esc(why)}</p>${waiting.length ? `<ul class="hqc-waiting">${waiting.map(item => `<li>${glyph(EVENT_ICONS[item.templateId] ?? CATEGORY_VISUALS[item.category]?.icon ?? 'star', 15)}<span>${esc(item.title)}</span>${dayLabel(item, game) ? `<em>${esc(dayLabel(item, game))}</em>` : ''}</li>`).join('')}</ul>` : ''}<div class="hqc-action-buttons">${primary}${game.status === 'ended' ? '' : advance(!primary)}</div></div>`;
 }
 // The building the career works in, by the highest office held today: the Quirinale, Palazzo Chigi, the Chamber, Strasbourg, the Region, the Province; the town hall of the own comune for everybody else.
 export function seatOf(state) {
@@ -146,7 +149,7 @@ export function seatOf(state) {
   const [kind, inst] = ['europa', 'regione', 'provincia', 'comune'].map(item => [item, of(item)]).find(([, item]) => item) ?? ['comune', null];
   return [kind, inst ? institutionLabel(inst, active) : state.game?.place?.municipality ?? ''];
 }
-const seatFigure = state => { const [kind, label] = seatOf(state); return `<figure class="hqc-seat">${seatScene(kind, { date: state.clock?.currentDate, seed: state.career?.id ?? state.career?.playerId ?? 'carriera' })}${label ? `<figcaption>${esc(label)}</figcaption>` : ''}</figure>`; };
+const seatFigure = state => { const label = seatOf(state)[1]; return label ? `<span class="hqc-place">${glyph('town', 15)}<span>${esc(label)}</span></span>` : ''; };
 // 1. Where you are: the politician, the country this week and the main action.
 function commandHeader(state, gc, options) {
   return `<section class="hqc-head" aria-label="La tua situazione">
@@ -322,7 +325,6 @@ export function renderInbox(state, { compact = false } = {}) {
   const kinds = { evento: 'EVENTO', appuntamento: 'APPUNTAMENTO', urgente: 'URGENTE', situazione: 'DALLA SITUAZIONE' };
   // The decisions of the situation come first; appointments and events follow in the order of the days of the week.
   const ordered = game.inbox.map((item, index) => ({ item, index })).sort((a, b) => (a.item.day ?? -1) - (b.item.day ?? -1) || a.index - b.index).map(entry => entry.item);
-  const dayLabel = item => Number.isInteger(item.day) && game.week?.startedAt ? new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(`${advanceDays(game.week.startedAt, item.day)}T12:00:00`)) : '';
   return `<div class="hq-inbox-list">${ordered.map(item => {
     const fallback = item.choices.find(choice => choice.id === item.defaultChoice)?.label ?? '';
     const mainId = (item.choices.find(choice => choice.id !== item.defaultChoice && !costProblem(game, choice.cost ?? {})) ?? item.choices[0])?.id;   // the one to take if you act: the first answer that is not the «do nothing» default
@@ -332,7 +334,7 @@ export function renderInbox(state, { compact = false } = {}) {
       return `<button class="hq-choice${choice.id === mainId ? ' is-main' : ''}" data-agenda-item="${esc(item.id)}" data-agenda-choice="${esc(choice.id)}" ${problem || game.status === 'ended' ? `disabled title="${esc(problem)}"` : ''}><strong>${esc(choice.label)}</strong><span class="hq-cost">${costChips(choice.cost ?? {})}</span>${info.effects || info.risk ? `<small>${esc([info.effects, info.risk].filter(Boolean).join(' · '))}</small>` : ''}${problem ? `<em>${esc(problem)}</em>` : ''}</button>`;
     }).join('');
     const tone = item.kind === 'urgente' ? '#C4574A' : item.kind === 'situazione' ? '#D6853F' : item.kind === 'evento' ? '#C4A66A' : '#4C8F6B';
-    return `<article class="hq-card kind-${esc(item.kind)}"><div class="hq-card-head">${artTile(EVENT_ICONS[item.templateId] ?? CATEGORY_VISUALS[item.category]?.icon ?? 'star', tone)}<div><header>${statusChip(STATUS_OF_INBOX[item.kind] ?? 'informazione', kinds[item.kind] ?? 'DECISIONE', 'hq-tag')}${dayLabel(item) ? `<span class="hq-day">${esc(dayLabel(item))}</span>` : ''}<small>Entro fine settimana · senza scelta: “${esc(fallback)}”</small></header><h3>${esc(item.title)}</h3>${compact ? '' : `<p>${esc(item.body)}</p>`}</div></div><div class="hq-choices">${choices}</div></article>`;
+    return `<article class="hq-card kind-${esc(item.kind)}"><div class="hq-card-head">${artTile(EVENT_ICONS[item.templateId] ?? CATEGORY_VISUALS[item.category]?.icon ?? 'star', tone)}<div><header>${statusChip(STATUS_OF_INBOX[item.kind] ?? 'informazione', kinds[item.kind] ?? 'DECISIONE', 'hq-tag')}${dayLabel(item, game) ? `<span class="hq-day">${esc(dayLabel(item, game))}</span>` : ''}<small>Entro fine settimana · senza scelta: “${esc(fallback)}”</small></header><h3>${esc(item.title)}</h3>${compact ? '' : `<p>${esc(item.body)}</p>`}</div></div><div class="hq-choices">${choices}</div></article>`;
   }).join('')}</div>`;
 }
 

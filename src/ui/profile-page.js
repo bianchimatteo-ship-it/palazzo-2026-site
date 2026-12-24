@@ -1,8 +1,8 @@
 // «Profilo»: the card of the politician. Who they are (portrait, profession, home), what they hold (office, territory, party: each opens its page) and the six numbers of the career, as measures and as one shape.
 // Every value comes from the statistics of the game; one that does not exist yet is shown as missing, never as zero. Loaded when the page is opened.
-import { radar } from './chart-kit.js?v=20261224-2';
-import { esc } from './charts.js?v=20261224-2';
-import { glyph } from './visuals.js?v=20261224-2';
+import { radar } from './chart-kit.js?v=20261224-3';
+import { esc } from './charts.js?v=20261224-3';
+import { glyph } from './visuals.js?v=20261224-3';
 
 const STATS = Object.freeze([['popularity', 'Popolarità', 'heart', 'quanto piaci ai cittadini'], ['reputation', 'Reputazione', 'shield', 'quanto ti credono affidabile'], ['consensus', 'Consenso', 'chart', 'quanti ti voterebbero'], ['experience', 'Esperienza', 'book', 'gli anni e gli incarichi'], ['influence', 'Influenza', 'crown', 'quanto pesi nelle decisioni'], ['notoriety', 'Notorietà', 'news', 'quanti ti conoscono']]);
 const one = value => String(Math.round(Number(value) * 10) / 10).replace('.', ',');

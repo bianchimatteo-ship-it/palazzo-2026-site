@@ -1948,9 +1948,12 @@ html[data-build="test"] body::after { content: "TEST · Worker di prova"; positi
 html[data-ui-motion="off"] .wz-map svg { animation: none; } @media (prefers-reduced-motion: reduce) { .wz-map svg { animation: none !important; } }
 
 /* ---------- pages opened from the menu: «Come giocare» and «Loghi dei partiti» ---------- */
-.menu-popup:has(> .amb) { position: relative; isolation: isolate; width: min(940px, 100%); }
-.menu-popup > .amb.is-panorama { position: absolute; z-index: -1; inset: 0 0 auto; height: 230px; opacity: .3; background-size: cover; background-position: 50% 62%; -webkit-mask-image: linear-gradient(#000 35%, transparent); mask-image: linear-gradient(#000 35%, transparent); }
-[data-menu-popup="loghi"] .menu-popup-head .section-kicker { color: var(--ink-hi); font: 600 28px/1.15 var(--font-display); letter-spacing: -.01em; text-transform: none; }
+.menu-popup:has(> .amb) { position: relative; isolation: isolate; } :is([data-menu-popup="guida"], [data-menu-popup="loghi"]) > .menu-popup:has(> .amb) { width: min(940px, 100%); }
+.menu-popup > .amb.is-engraving { position: absolute; z-index: -1; inset: 0 0 auto auto; width: min(620px, 100%); height: 210px; opacity: .2; background-size: auto 130%; }
+[data-menu-popup="loghi"] .menu-popup-head .section-kicker, [data-menu-popup="guida"] .menu-popup-body > h2, [data-menu-popup="guida"] .menu-popup-body > :first-child > h2 { color: var(--ink-hi); font: 500 34px/1.15 var(--font-display); letter-spacing: -.01em; text-transform: none; }
+[data-menu-popup="loghi"] .menu-popup-head .section-kicker { display: block; text-transform: lowercase; } [data-menu-popup="loghi"] .menu-popup-head .section-kicker::first-letter { text-transform: uppercase; }
+:is([data-menu-popup="guida"], [data-menu-popup="loghi"]) > .menu-popup { background: linear-gradient(180deg, #202425, #171b1b); }
+.ask-form input { border: 1px solid var(--line-strong); background: #111615; color: var(--ink); }
 .menu-popup .section-subtitle, .menu-popup-head .section-kicker { text-shadow: 0 1px 8px rgba(5,14,11,.85); }
 .guide-path { --edge: #5fae86; border-color: color-mix(in srgb, var(--edge) 34%, var(--line)); background: radial-gradient(120% 100% at 0 0, color-mix(in srgb, var(--edge) 20%, transparent), transparent 60%), var(--panel-2); }
 .guide-path:nth-child(5n + 2) { --edge: #a99be8; } .guide-path:nth-child(5n + 3) { --edge: #d2836f; } .guide-path:nth-child(5n + 4) { --edge: #c4a66a; } .guide-path:nth-child(5n) { --edge: #8ec3d6; }

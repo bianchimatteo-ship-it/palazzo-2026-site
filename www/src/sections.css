@@ -2496,7 +2496,7 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 .gov-bar.bad i { background: #c0564a; }
 
 /* ---------- Testate delle sezioni: meno scure, un accento per sezione (il tricolore resta nei dettagli) ---------- */
-.welcome-row.sub-welcome[data-hero] { --hero: #c8a95a; position: relative; padding: 16px 18px 14px 20px; border: 1px solid color-mix(in srgb, var(--hero) 28%, transparent); border-left: 4px solid var(--hero); border-radius: 14px; background: linear-gradient(100deg, color-mix(in srgb, var(--hero) 20%, transparent), color-mix(in srgb, var(--hero) 5%, transparent) 62%, transparent); }
+.welcome-row.sub-welcome[data-hero] { --hero: #c8a95a; position: relative; padding: 16px 18px 14px 20px; border: 1px solid color-mix(in srgb, var(--hero) 28%, transparent); border-left: 4px solid var(--hero); border-radius: 14px; background: linear-gradient(100deg, #1e2323 0 40%, color-mix(in srgb, var(--hero) 9%, #18332a)); }
 .welcome-row.sub-welcome[data-hero] .eyebrow { color: color-mix(in srgb, var(--hero) 78%, #fff); }
 .welcome-row.sub-welcome[data-hero] h1 .period { color: var(--hero); }
 .welcome-row.sub-welcome[data-hero] .intro { max-width: 70ch; }

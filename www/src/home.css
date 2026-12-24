@@ -47,16 +47,13 @@
 .hqc-indicators .hq-meters { grid-column: auto; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .hqc-indicators .hq-meter { padding: 12px 16px; }
 
-/* the building of the office held today, at the head of the main action (ui/seat-art.js) */
-.hqc-action { align-content: start; padding-top: 0; overflow: hidden; --hqc-pad: 20px; }
-.hqc-seat { position: relative; margin: 0 calc(-1 * var(--hqc-pad)) 6px; height: 168px; overflow: hidden; }
-.hqc-seat .seat-scene { display: block; width: 100%; height: 100%; }
-.hqc-seat::after { content: ""; position: absolute; inset: auto 0 0; height: 56px; background: linear-gradient(transparent, #0a100e); }
-.hqc-seat figcaption { position: absolute; left: 20px; right: 20px; bottom: 6px; z-index: 1; color: #f3ead3; font: 600 italic 14px/1.2 var(--font-display); text-shadow: 0 1px 6px #000; }
-@media (max-width: 820px) { .hqc-seat { height: 128px; } }
-.menu-seat { height: clamp(150px, 19vw, 260px); margin: -26px -28px 20px; overflow: hidden; border-radius: 13px 13px 0 0; -webkit-mask-image: linear-gradient(#000 72%, transparent); mask-image: linear-gradient(#000 72%, transparent); }
-.menu-seat .seat-scene { display: block; width: 100%; height: 100%; }
-@media (max-width: 820px) { .menu-seat { margin: -20px -20px 14px; } }
+/* the seat of the office held today, at the head of the main action */
+.hqc-waiting { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); } .hqc-waiting li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 36px; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 13.5px; line-height: 1.3; } .hqc-waiting svg { color: var(--accent); } .hqc-waiting em { color: var(--ink-2); font-style: normal; font-size: 12px; white-space: nowrap; }
+@media (max-width: 820px) { .hqc-waiting { display: none; } }
+.hqc-place { display: inline-flex; align-items: center; gap: 7px; justify-self: start; color: var(--ink-2); font: 600 italic 14px/1.2 var(--font-display); } .hqc-place svg { color: var(--accent); }
+.menu-hemi { display: grid; place-items: end center; height: clamp(130px, 16vw, 212px); margin: -26px -28px 20px; padding-top: 20px; overflow: hidden; border-radius: 13px 13px 0 0; background: radial-gradient(70% 120% at 50% 100%, #24503f, transparent 74%), linear-gradient(180deg, #1a1f1f, #15201b); border-bottom: 1px solid rgba(196,166,106,.34); }
+.menu-hemi svg { display: block; height: 100%; width: auto; max-width: 92%; } .menu-hemi .is-g { stroke: #3a8f67; } .menu-hemi .is-w { stroke: #ece5d5; } .menu-hemi .is-r { stroke: #bb4a3c; } .menu-hemi .is-desk { fill: #c4a66a; }
+@media (max-width: 820px) { .menu-hemi { margin: -20px -20px 14px; } }
 
 /* 2. resources of the week: each tile opens the section that explains it */
 .hqc-resources { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
@@ -195,7 +192,7 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
   .hqc-who .situation-bar em { display: none; }
   .hqc-who .situation-bar strong { font-size: 12.5px; }
   .hqc-who .situation-bar small { font-size: 12px; letter-spacing: .06em; }
-  .hqc-action { margin: 0 12px 12px; padding: 0 14px 14px; --hqc-pad: 14px; }
+  .hqc-action { margin: 0 12px 12px; padding: 14px; }
   .hqc-action > strong { font-size: 17px; }
 
   .hqc-resources { gap: 8px; }
@@ -465,7 +462,7 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
   .hqc-who .hq-identity { padding: 12px 16px 6px; }
   .hqc-who .situation-bar { display: none; }
   .hqc-who { padding-bottom: 8px; }
-  .hqc-action { margin: 10px 10px 10px 0; padding: 0 14px 12px; --hqc-pad: 14px; }
+  .hqc-action { margin: 10px 10px 10px 0; padding: 12px 14px; }
 }
 
 
@@ -564,23 +561,24 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
 .hqc-action .hqc-action-buttons > button { margin: 0; }
 .hqc-action .hqc-action-buttons { gap: 10px; }
 
-/* The places of the game behind headings and opening screen (ui/ambience.js): one picture, about a third of its strength, faded towards the words. */
+/* Behind the headings (ui/ambience.js): the engraving of the game; a building, a third of its strength, only where the page is that place. */
 .amb { position: absolute; z-index: 0; inset: 0 0 0 auto; width: min(64%, 620px); border-radius: inherit; background-size: cover; background-position: 50% 74%; opacity: .34; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 58%); mask-image: linear-gradient(90deg, transparent, #000 58%); }
 .amb.amb-fresh { animation: amb-in .5s ease-out both; }
 @keyframes amb-in { from { opacity: 0; } }
+.amb.is-engraving { width: min(78%, 900px); background-size: auto 172%; background-position: 100% 50%; background-repeat: no-repeat; opacity: .26; -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%); mask-image: linear-gradient(90deg, transparent, #000 70%); }
 .page-wrap > .sub-welcome { min-height: 132px; align-items: center; } .page-wrap > .sub-welcome > :not(.amb) { position: relative; z-index: 1; }
 .sx-hero > .amb { bottom: auto; height: 176px; border-radius: 0 11px 0 0; opacity: .3; -webkit-mask-image: linear-gradient(90deg, transparent, #000 62%), linear-gradient(#000 45%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 62%), linear-gradient(#000 45%, transparent); mask-composite: intersect; }
 .sx-hero > :not(.amb) { position: relative; z-index: 1; }
-.menu-shell > .amb.is-panorama { position: fixed; inset: 0; width: 100%; border-radius: 0; background-size: cover; background-position: 50% 100%; opacity: .3; -webkit-mask-image: linear-gradient(transparent, #000 38%); mask-image: linear-gradient(transparent, #000 38%); }
-@media (max-width: 700px) { .amb { width: 82%; opacity: .28; } .page-wrap > .sub-welcome { min-height: 116px; align-items: flex-start; justify-content: center; } .menu-shell > .amb.is-panorama { inset: 0 0 auto 0; height: 440px; opacity: .3; background-size: auto 440px; background-position: 50% 0; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); } }
+.menu-shell > .amb.is-engraving { position: fixed; inset: auto 0 0 auto; width: min(1500px, 100%); height: min(620px, 72vh); border-radius: 0; background-size: auto 150%; background-position: 100% 100%; opacity: .13; -webkit-mask-image: linear-gradient(120deg, transparent 20%, #000); mask-image: linear-gradient(120deg, transparent 20%, #000); }
+@media (max-width: 700px) { .amb { width: 82%; opacity: .28; } .page-wrap > .sub-welcome { min-height: 116px; align-items: flex-start; justify-content: center; } .amb.is-engraving { width: 100%; opacity: .2; } .menu-shell > .amb.is-engraving { height: 360px; opacity: .1; } }
 html[data-ui-motion="off"] .amb.amb-fresh { animation: none; } @media (prefers-reduced-motion: reduce) { .amb.amb-fresh { animation: none; } } @media print { .amb { display: none; } }
 .menu-shell .menu-column > :is(.menu-continue, .menu-item, .menu-group, [data-menu]) { background-color: #121815; }
-/* Home: the square of the institutions behind who you are; the lower cards in the colour of their area; the drawers with an edge of their own */
-.hqc-head > .amb.is-panorama { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; opacity: .3; background-size: cover; background-position: 30% 62%; -webkit-mask-image: linear-gradient(180deg, #000 30%, rgba(0,0,0,.25)); mask-image: linear-gradient(180deg, #000 30%, rgba(0,0,0,.25)); }
+/* Home: the engraving behind who you are; the lower cards in the colour of their area; the drawers with an edge of their own */
+.hqc-head > .amb.is-engraving { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; opacity: .16; background-size: auto 128%; background-position: 46% 50%; -webkit-mask-image: linear-gradient(90deg, transparent 6%, #000 60%); mask-image: linear-gradient(90deg, transparent 6%, #000 60%); }
 .hqc-who .hq-identity h1, .hqc-who .hq-role { text-shadow: 0 1px 10px rgba(5,14,11,.75); } .hqc .hqc-who .hq-chips span, .hqc-who .situation-bar > div { background: rgba(8,16,13,.72); }
 .hqc-decisions .hq-inbox-list > :only-child { grid-column: 1 / -1; } @media (min-width: 900px) { .hqc-decisions .hq-inbox-list > :only-child .hq-choices { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); } }
 .hqc-details .hqc-card { border-color: color-mix(in srgb, var(--dash) 34%, var(--line)); background: radial-gradient(120% 90% at 100% 0, color-mix(in srgb, var(--dash) 20%, transparent), transparent 62%), var(--panel); }
 .hqc-details .hqc-card .dash-number strong { font-size: 25px; }
 .hqc-drawer { --edge: #c4a66a; position: relative; overflow: hidden; border-color: color-mix(in srgb, var(--edge) 32%, var(--line)); } .hqc-drawer:nth-child(5n + 2) { --edge: #5fae86; } .hqc-drawer:nth-child(5n + 3) { --edge: #8ec3d6; } .hqc-drawer:nth-child(5n + 4) { --edge: #d2836f; } .hqc-drawer:nth-child(5n) { --edge: #a99be8; }
 .hqc-drawer > summary { background: linear-gradient(100deg, color-mix(in srgb, var(--edge) 17%, transparent), transparent 62%); } .hqc-drawer > summary:hover { background: linear-gradient(100deg, color-mix(in srgb, var(--edge) 27%, transparent), transparent 72%); } .hqc-drawer > summary::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--edge); } .hqc-drawer > summary .section-kicker { color: color-mix(in srgb, var(--edge) 72%, #fff); } .hqc-drawer-toggle { border-color: color-mix(in srgb, var(--edge) 60%, transparent); color: color-mix(in srgb, var(--edge) 70%, #fff); }
-@media (max-width: 600px) { .hqc-who .hq-identity .hq-chips { margin-left: -58px; } .hqc-who .hq-identity .hq-institutions { margin-left: -58px; } .hqc-who .hq-chip-career span { padding: 4px 8px; } .hqc-head > .amb.is-panorama { height: 300px; bottom: auto; background-position: 44% 60%; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); } }
+@media (max-width: 600px) { .hqc-who .hq-identity .hq-chips { margin-left: -58px; } .hqc-who .hq-identity .hq-institutions { margin-left: -58px; } .hqc-who .hq-chip-career span { padding: 4px 8px; } .hqc-head > .amb.is-engraving { height: 300px; bottom: auto; } }

@@ -72,14 +72,13 @@ export const PRODUCTS = freeze([
 export const entitlementsOfProduct = item => item ? freeze(item.entitlements ? [...item.entitlements] : item.entitlement ? [item.entitlement] : []) : freeze([]);
 
 // THE CHESTS OF THE SHOP: three consumables, one purchase = ONE chest in the deposit of the account (worker-billing.js writes it, worker-chests.js opens it), never funds. Known here (id, kind, effect) but kept apart from PRODUCTS.
-//   argento        a fixed voucher and one prize DRAWN with the odds of data/chests.js: the only one with a draw, so the odds stand beside the price
-//   tricolore      three pieces of the collection «Bandiera», the first three the account does not own: known before paying, no draw
-//   presidenziale  the three pieces of the collection «Palazzo», found nowhere else: always the same, no draw
+//   argento        5.000 € of funds and two more prizes, one of them a Silver object still missing     tricolore  three resources in a declared range and at most one bonus     presidenziale  four objects, always the same, and at most one bonus
+// All three have a part left to chance (`draw`), so all three show their real odds beside the price: data/chests.js, promiseOf.
 // CHEST_SALE_AUTHORIZED stays false until the owner authorises the sale and the list in docs/qa/casse-negozio.md is settled (products created in the stores, age rating, countries, target, review of the texts). Until then the stores are
 // never asked for these ids and the Worker refuses them (CHEST_SALES_ENABLED, fail closed). On the private TEST site they are tried without paying (CHEST_TEST_PURCHASES).
 export const CHEST_SALE_AUTHORIZED = false;
 const chest = (kind, edition, draw) => product({ id: `politicando_chest_${kind}`, kind: KIND.CONSUMABLE, chest: kind, edition, draw, effect: freeze({ type: 'chest', chest: kind, edition }) });
-export const CHEST_PRODUCTS = freeze([chest('argento', null, true), chest('tricolore', 'bandiera', false), chest('presidenziale', 'palazzo', false)]);
+export const CHEST_PRODUCTS = freeze([chest('argento', null, true), chest('tricolore', 'bandiera', true), chest('presidenziale', 'palazzo', true)]);
 export const chestProduct = id => CHEST_PRODUCTS.find(item => item.id === id) ?? null;
 const BY_ID = new Map([...PRODUCTS, ...CHEST_PRODUCTS].map(item => [item.id, item]));
 export const PRODUCT_IDS = freeze(PRODUCTS.map(item => item.id));

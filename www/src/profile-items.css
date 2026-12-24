@@ -4,13 +4,17 @@
 .pi-portrait .pi-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pi-card, .pi-room, .pi-effect { display: block; width: 100%; height: 100%; }
 .pi-badge { display: block; flex: none; }
-.pi-title { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid #c4a66a; border-radius: 6px; background: #211e1a; color: #e0c68f; font: 600 14px/1.25 var(--font-head); text-align: center; }
+.pi-title { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid #c4a66a; border-radius: 6px; background: #1e2121; color: #e0c68f; font: 600 14px/1.25 var(--font-head); text-align: center; }
+.pi-title.is-legislatura { gap: 9px; padding: 8px 13px; border: 1px solid #d9bf85; border-radius: 4px; outline: 1px solid rgba(217,191,133,.5); outline-offset: -4px; background: linear-gradient(165deg, #2c6a50, #143a2a 58%, #1c4c38); color: #f3e4bd; font: 500 1.14em/1.15 var(--font-display); letter-spacing: .01em; } .pi-title.is-legislatura > svg { flex: none; color: #dcc081; } .pi-title.is-legislatura > svg:last-child { transform: scaleX(-1); }
+/* in a small picture the plate keeps its name and leaves the laurels */
+:is(.hb-honour-art, .hb-got-art, .hb-item-art, .hb-cell-art, .hb-part-art, .hb-ready-art, .shop-thumb-art, .hb-cell-plus, .kx-prize) > .pi-title.is-legislatura > svg { display: none; } :is(.hb-honour-art, .hb-got-art, .hb-item-art, .hb-cell-art, .hb-part-art, .hb-ready-art, .shop-thumb-art) > .pi-title.is-legislatura { max-width: 100%; box-sizing: border-box; }
 .pi-scene { position: relative; display: block; overflow: hidden; } .pi-scene .pi-room { position: absolute; inset: 0; } .pi-figure { position: relative; display: grid; place-items: end center; height: 100%; } .pi-figure svg { max-width: 100%; }
 .pi-stage { position: absolute; inset: 0; z-index: 20; overflow: hidden; background: #15110e; animation: pi-out .4s ease-in 2.6s both; cursor: pointer; }
 .pi-stage strong { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); max-width: 86%; padding: 10px 20px; border-radius: 8px; background: rgba(20,17,14,.86); color: #f3eee2; font: 500 26px/1.2 var(--font-display); text-align: center; overflow-wrap: anywhere; }
 @keyframes pi-out { to { opacity: 0; } }
 .pi-seat { animation: pi-seat 3s linear infinite; animation-delay: var(--d); } @keyframes pi-seat { 0%, 22%, 100% { fill: #9b3b30; } 8% { fill: #f0d28e; } }
 .pi-orbit { transform-origin: 60px 60px; animation: pi-orbit 6s linear infinite; } @keyframes pi-orbit { to { transform: rotate(360deg); } }
+.pi-drape { animation: pi-drape 5.6s ease-in-out infinite alternate; animation-delay: var(--d); } @keyframes pi-drape { from { transform: translateX(-9px) skewX(-1.6deg); } to { transform: translateX(9px) skewX(1.8deg); } }
 .pi-wave { animation: pi-wave 7s ease-in-out infinite alternate; animation-delay: var(--d); } @keyframes pi-wave { from { transform: translateX(-70px); } to { transform: translateX(70px); } }
 .pi-lamp { animation: pi-lamp 4s ease-in-out infinite; animation-delay: var(--d); } @keyframes pi-lamp { 50% { opacity: .65; } }
 .pi-shine { animation: pi-shine 5s ease-in-out infinite; } @keyframes pi-shine { 0%, 70% { transform: translateX(-34px); opacity: 0; } 80% { opacity: .4; } 95%, 100% { transform: translateX(26px); opacity: 0; } }
@@ -34,6 +38,20 @@ html[data-ui-motion="reduced"] :is(.pi-portrait, .pi-card, .pi-room, .pi-badge, 
 .pi-burst { transform-box: fill-box; transform-origin: center; animation: pi-burst 3.6s ease-out infinite; animation-delay: var(--d); } @keyframes pi-burst { 0% { transform: scale(.1); opacity: 0; } 22% { transform: scale(1); opacity: 1; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1.12); opacity: 0; } }
 .pi-trail { stroke-dasharray: 1; animation: pi-trail 1.5s cubic-bezier(.3,.6,.3,1) both; animation-delay: var(--d); } @keyframes pi-trail { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .pi-jet { animation: pi-jet 1.5s cubic-bezier(.3,.6,.3,1) both; animation-delay: var(--d); } @keyframes pi-jet { from { transform: translate(-560px, 74px); } }
+/* the great drawings (ui/prize-rooms.js): the cloth of a flag, slice by slice on one wave (`--s` `--c`: where it rests when still), the light of a room, the halves of a door */
+.fl-s { transform: translateY(calc(var(--a) * var(--s) * 1px)) skewY(calc(var(--g) * var(--c) * -1deg)); animation: fl-wave var(--t) linear infinite; animation-delay: var(--d); }
+.fl-dark { opacity: calc(.09 + .09 * var(--c)); animation: fl-fold var(--t) linear infinite; animation-delay: var(--d); }
+@keyframes fl-wave { 0%, 100% { transform: translateY(0) skewY(calc(var(--g) * -1deg)); } 12.5% { transform: translateY(calc(var(--a) * .707px)) skewY(calc(var(--g) * -.707deg)); } 25% { transform: translateY(calc(var(--a) * 1px)) skewY(0deg); } 37.5% { transform: translateY(calc(var(--a) * .707px)) skewY(calc(var(--g) * .707deg)); } 50% { transform: translateY(0) skewY(calc(var(--g) * 1deg)); } 62.5% { transform: translateY(calc(var(--a) * -.707px)) skewY(calc(var(--g) * .707deg)); } 75% { transform: translateY(calc(var(--a) * -1px)) skewY(0deg); } 87.5% { transform: translateY(calc(var(--a) * -.707px)) skewY(calc(var(--g) * -.707deg)); } }
+@keyframes fl-fold { 0%, 100% { opacity: .18; } 25% { opacity: .09; } 50% { opacity: 0; } 75% { opacity: .09; } }
+.rm-breathe { animation: rm-breathe 6s ease-in-out infinite alternate; } @keyframes rm-breathe { from { transform: skewX(-1.2deg); } to { transform: skewX(1.6deg); } }
+.rm-ray { animation: rm-ray 9s ease-in-out infinite alternate; } @keyframes rm-ray { from { opacity: .62; } to { opacity: 1; } }
+.rm-glow { animation: rm-ray 7s ease-in-out infinite alternate; }
+.rm-cloud { animation: rm-cloud 34s ease-in-out infinite alternate; animation-delay: var(--d); } @keyframes rm-cloud { from { transform: translateX(-10px); } to { transform: translateX(16px); } }
+.rm-mote { opacity: .55; animation: rm-mote 11s linear infinite; animation-delay: var(--d); } @keyframes rm-mote { 0% { transform: translate(0, 14px); opacity: 0; } 30% { opacity: .8; } 75% { opacity: .6; } 100% { transform: translate(var(--x), -26px); opacity: 0; } }
+.pi-door.is-la { transform-origin: 130px 0; animation-name: pi-door; } .pi-door.is-ra { transform-origin: 510px 0; animation-name: pi-door; } .pi-effect.is-still :is(.pi-door.is-la, .pi-door.is-ra) { transform: scaleX(.42); }
+.pi-seal-off { transform-box: fill-box; transform-origin: center; animation: pi-seal-off .5s ease-in .1s both; } @keyframes pi-seal-off { from { transform: scale(1); opacity: 1; } 40% { transform: scale(1.12); opacity: 1; } to { transform: scale(1.5) rotate(40deg); opacity: 0; } }
+.pi-sweep-c { animation: pi-sweep-c 2.6s ease-in-out infinite alternate; animation-delay: var(--d); } @keyframes pi-sweep-c { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+.pi-turn-star { transform-origin: 32px 32px; animation: pi-orbit 9s linear infinite; }
 /* the reactions: one gesture, once */
 .rx { display: block; flex: none; overflow: visible; }
 .rx g, .rx path, .rx ellipse, .rx circle { transform-box: fill-box; transform-origin: center; }

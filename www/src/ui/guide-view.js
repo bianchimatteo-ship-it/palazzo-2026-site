@@ -1,9 +1,9 @@
 // «Come giocare» (the guide of the menu): the essential rules, the paths, the manual in 14 chapters, the guided scenarios and «Chiedi al gioco». A module of its own, loaded when the guide is
 // opened (lazy-views.js), not with the first screen: the menu draws the loading block until it arrives.
-import { pageAvailability } from '../core/mode-matrix.js?v=20261224-2';
-import { guideManual, LOADING_HTML, renderTutorialInvite } from './lazy-views.js?v=20261224-2';
-import { glyph } from './visuals.js?v=20261224-2';
-import { esc } from './charts.js?v=20261224-2';
+import { pageAvailability } from '../core/mode-matrix.js?v=20261224-3';
+import { guideManual, LOADING_HTML, renderTutorialInvite } from './lazy-views.js?v=20261224-3';
+import { glyph } from './visuals.js?v=20261224-3';
+import { esc } from './charts.js?v=20261224-3';
 // the three notices of the assistant (the same texts as core/ask-game.js, which is loaded only when a question is asked)
 const NOT_KNOWN = 'Non lo so: nel gioco non trovo una funzione che risponda a questa domanda. Prova con altre parole (candidatura, alleanza, promessa, staff, sondaggi, leggi, referendum…) oppure apri il manuale qui sotto.';
 const NOT_KNOWN_EN = 'I do not know: I cannot find a feature in the game that answers this. Try other words (candidacy, alliance, promise, staff, polls, laws, referendum…) or open the manual below.';

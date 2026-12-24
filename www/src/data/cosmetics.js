@@ -18,11 +18,13 @@ export const SEASON_ITEMS = Object.freeze([
 ]);
 // What the chests and the season ranking give (data/chests.js): never sold, never in the track of the Pass.
 export const CHEST_PROFILE_ITEMS = Object.freeze([
-  I('frame-argento', 'Argento'), I('card-marmo', 'Marmo'), I('badge-argento', 'Sigillo d’argento'),
-  I('frame-tricolore', 'Nastro tricolore', { animated: true }), I('room-loggia', 'Loggia delle bandiere'), I('card-notte-repubblica', 'Notte della Repubblica', { animated: true }),
+  I('frame-argento', 'Argento'), I('card-marmo', 'Marmo'), I('badge-argento', 'Sigillo d’argento'), I('card-filigrana', 'Filigrana d’argento'), I('intro-argento', 'Portone d’argento', { animated: true }), I('win-argento', 'Alloro d’argento', { animated: true }),
+  I('frame-tricolore', 'Nastro tricolore', { animated: true }), I('room-loggia', 'Loggia della bandiera', { animated: true }), I('card-notte-repubblica', 'Notte della Repubblica', { animated: true }),
   I('win-frecce', 'Scie tricolori', { animated: true }), I('badge-coccarda', 'Coccarda', { animated: true }), I('title-alfiere', 'Alfiere della Repubblica'),
   I('frame-cordone', 'Cordone d’onore', { animated: true }), I('room-cortile-onore', 'Cortile d’onore', { animated: true }), I('intro-picchetto', 'Picchetto d’onore', { animated: true }),
-  I('frame-alta-carica', 'Alta carica', { animated: true }), I('room-salone-specchi', 'Salone degli Specchi', { animated: true })
+  I('frame-alta-carica', 'Alta carica', { animated: true }), I('room-salone-feste', 'Salone delle Feste', { animated: true }), I('card-quirinale', 'Il Colle al tramonto', { animated: true }),
+  I('badge-stella-colle', 'Stella del Colle', { animated: true }), I('win-luci-colle', 'Luci sul Colle', { animated: true }), I('title-alta-rappresentanza', 'Alta rappresentanza'),
+  I('room-salone-specchi', 'Salone degli Specchi', { animated: true, retired: true })
 ]);
 export const CHAMPION_PROFILE_ITEMS = Object.freeze([I('frame-primato', 'Primo in classifica', { animated: true }), I('title-primato', 'Primo in classifica')]);
 export const REACTION_ITEMS = Object.freeze([I('react-stretta', 'Stretta di mano'), I('react-idea', 'Buona idea'), I('react-campanella', 'Campanella dell’Aula', { animated: true }), I('react-ovazione', 'Ovazione', { animated: true })]);

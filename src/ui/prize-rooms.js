@@ -1,6 +1,6 @@
 // The great drawings of the chests: the Loggia with its flag in the wind, the reception hall of the Presidenziale, the palace at dusk, the Silver set, the bonuses of the Colle. Same boxes and same rules as ui/prize-art.js: every drawing is
 // complete also when still; the movement is in src/profile-items.css (`.fl-*` the cloth, `.rm-*` the light of a room). Rooms are drawn from the back to the front, with ONE vanishing point, and leave the middle quiet: a person stands there.
-import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, gradient, polar, starPath, uid } from './art-kit.js?v=20261224-2';
+import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, gradient, polar, starPath, uid } from './art-kit.js?v=20261224-3';
 
 const radial = (id, stops, cx = .5, cy = .5, r = .5) => `<defs><radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops.map(([at, color, o = 1]) => `<stop offset="${at}" stop-color="${color}" stop-opacity="${o}"/>`).join('')}</radialGradient></defs>`;
 const fade = (id, color, from, to, x2 = 0, y2 = 1) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${color}" stop-opacity="${from}"/><stop offset="1" stop-color="${color}" stop-opacity="${to}"/></linearGradient></defs>`;

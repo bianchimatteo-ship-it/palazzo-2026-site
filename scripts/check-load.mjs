@@ -92,7 +92,7 @@ else {
     const withPreload = await best('index.html');
     const without = await best('nopreload.html');
     // what is downloaded on purpose after the menu (core/late-engines.js, asked by main.js) and the guard of the start: named one by one, so that anything else in excess is still a failure
-    const inGraph = new Set(graph.list.map(item => item.path)), late = new Set(['src/boot-guard.js', 'src/ui/ambience.js']); // ambience: the picture behind the opening screen, asked after the first paint
+    const inGraph = new Set(graph.list.map(item => item.path)), late = new Set(['src/boot-guard.js', 'src/ui/ambience.js', 'src/ui/engraving.js']); // ambience and its engraving: the drawing behind the opening screen, asked after the first paint
     for (const entry of [...(await readFile(join(root, 'src/core/late-engines.js'), 'utf8')).matchAll(/import\('\.\/([\w-]+\.js)/g)].map(item => `src/core/${item[1]}`)) for (const item of (await moduleGraph(entry)).list) if (!inGraph.has(item.path)) late.add(item.path);
     for (const result of [withPreload, without]) {
       const extra = result.paths.filter(path => !inGraph.has(path) && !late.has(path)), missing = [...inGraph].filter(path => !result.paths.includes(path));

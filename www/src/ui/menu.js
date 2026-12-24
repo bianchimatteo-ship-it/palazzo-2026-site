@@ -1,17 +1,16 @@
 // Main menu, how-to-play, settings, save slots and the end-of-week report.
-import { activeSeason } from '../core/season.js?v=20261224-2';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261224-2';
-import { seatScene } from './seat-art.js?v=20261224-2';
-import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261224-2';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261224-2';
-import { formatDate } from '../core/time.js?v=20261224-2';
-import { glyph } from './visuals.js?v=20261224-2';
-import { avatarSvg } from './avatar-svg.js?v=20261224-2';
-import { identityMark, identityVars } from './party-identity.js?v=20261224-2';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261224-2';
-import { esc, signed } from './chart-base.js?v=20261224-2';
-import { renderWeeklyPaper } from './lazy-views.js?v=20261224-2';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261224-2';
+import { activeSeason } from '../core/season.js?v=20261224-3';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261224-3';
+import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261224-3';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261224-3';
+import { formatDate } from '../core/time.js?v=20261224-3';
+import { glyph } from './visuals.js?v=20261224-3';
+import { avatarSvg } from './avatar-svg.js?v=20261224-3';
+import { identityMark, identityVars } from './party-identity.js?v=20261224-3';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261224-3';
+import { esc, signed } from './chart-base.js?v=20261224-3';
+import { renderWeeklyPaper } from './lazy-views.js?v=20261224-3';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261224-3';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -385,11 +384,19 @@ export function languageGate(settings = null) {
     </div>
   </div>`;
 }
+// The hemicycle of the logo, seat by seat: the 400 of the Chamber in the three colours of the flag. Three paths (a seat is a point with a round end), drawn once.
+let benches = '';
+function hemicycle() {
+  if (benches) return benches;
+  const rows = Array.from({ length: 11 }, (_, k) => 150 + k * 22), total = rows.reduce((sum, r) => sum + r, 0), parts = ['', '', '']; let left = 400;
+  rows.forEach((r, k) => { const n = k === rows.length - 1 ? left : Math.round(400 * r / total); left -= n; for (let i = 0; i < n; i++) { const t = i / (n - 1), a = Math.PI * (1 - t); parts[Math.min(2, Math.floor(t * 3))] += `M${(400 + r * Math.cos(a)).toFixed(1)} ${(392 - r * Math.sin(a)).toFixed(1)}h.01`; } });
+  return benches = `<svg viewBox="0 0 800 400" focusable="false"><g fill="none" stroke-width="12.500" stroke-linecap="round"><path class="is-g" d="${parts[0]}"/><path class="is-w" d="${parts[1]}"/><path class="is-r" d="${parts[2]}"/></g><path class="is-desk" d="M352 392v-26q48-22 96 0v26z"/></svg>`;
+}
 export function renderMainMenu(menu, context) {
   if (menu.view === 'lingua') return languageGate(context.settings);
   const { hasCareer, meta, lastSaved, unsaved, stats, settings, identity } = context;
   const facts = (stats ?? []).filter(([value]) => Number(value) > 0);
-  const home = `<div class="menu-seat" aria-hidden="true">${seatScene('camera', { date: new Date().toISOString().slice(0, 10), seed: 'menu', align: 'xMidYMid' })}</div><span class="section-kicker">POLITICANDO 2026</span><h2>La politica italiana, settimana dopo settimana</h2><p class="section-subtitle">Un gestionale di carriera in un mondo politico vivo: partiti, parlamentari, governo e leggi reali; tutto ciò che accade in partita è simulazione dichiarata.</p>
+  const home = `<div class="menu-hemi" aria-hidden="true">${hemicycle()}</div><span class="section-kicker">POLITICANDO 2026</span><h2>La politica italiana, settimana dopo settimana</h2><p class="section-subtitle">Un gestionale di carriera in un mondo politico vivo: partiti, parlamentari, governo e leggi reali; tutto ciò che accade in partita è simulazione dichiarata.</p>
     ${facts.length ? `<div class="menu-facts">${facts.map(([value, label]) => `<div><strong>${esc(value)}</strong><span>${esc(label)}</span></div>`).join('')}</div>` : ''}
     <ul class="menu-points"><li>${glyph('clock', 18)}<span><strong>Una settimana alla volta</strong> sei giorni da spendere, poi il mondo va avanti.</span></li><li>${glyph('route', 18)}<span><strong>Sei percorsi</strong> ${esc(Object.values(CAREER_LEVELS).map(level => level.shortLabel).join(', '))}.</span></li><li>${glyph('flag', 18)}<span><strong>Il tuo partito</strong> uno reale, uno fondato da te o nessuno: il gioco ne prende logo e colori.</span></li><li>${glyph('shield', 18)}<span><strong>Reale e simulato, sempre distinti</strong> i dati istituzionali sono verificati, il resto è dichiarato simulazione.</span></li></ul>`;
   const side = menu.view === 'benvenuto' ? welcomeView(context.account, menu) : menu.view === 'tour' ? tourView(menu.tourStep) : menu.view === 'carica' ? loadView(context) : menu.view === 'account' ? accountView(context.account ? { ...context.account, places: { device: (context.slots ?? []).filter(slot => !slot.autoPreserve).length + (hasCareer && !context.gate ? 1 : 0), backups: context.versions?.length ?? null } } : undefined) : menu.view === 'guida' ? renderGuideView(menu, context) : menu.view === 'hall' ? hallView(context.hall, { identityOf: context.hallIdentity }) : menu.view === 'loghi' ? renderLogoCatalog(context.logos ?? {}) : menu.view === 'impostazioni' ? settingsView(settings, context) : home;
