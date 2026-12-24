@@ -1,15 +1,15 @@
 // The page «Risultati per territorio»: the last simulated general election of the game read by Region, Province and Comune, with search, filters, pages and a comparison between consultations. It never loads
 // all the 7,894 comuni at once: the hierarchy holds only names and inhabitants, and the votes of the comuni are drawn for ONE province at a time (core/territory-results.js), always adding up to the level above.
 // What is shown is SIMULATED and says so; the only official data are the real 2022 results by Region (the map of the national page) and what the sources document.
-import { addsUp, territoryBreakdown } from '../core/territory-results.js?v=20261224-7';
-import { OTHERS, hierarchyFor, localFor, territoryInputs } from './territory-results-card.js?v=20261224-7';
-import { badge, card, empty, esc, num, pct } from './sections-kit.js?v=20261224-7';
-import { formatDate } from '../core/time.js?v=20261224-7';
-import { ringRow } from './rings.js?v=20261224-7';
-import { emblem } from './visuals.js?v=20261224-7';
-import { territoryPaint } from './national-view.js?v=20261224-7';
-import { nationalIndicators } from '../core/society-engine.js?v=20261224-7';
-import { INDICATORS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261224-7';
+import { addsUp, territoryBreakdown } from '../core/territory-results.js?v=20261224-8';
+import { OTHERS, hierarchyFor, localFor, territoryInputs } from './territory-results-card.js?v=20261224-8';
+import { badge, card, empty, esc, num, pct } from './sections-kit.js?v=20261224-8';
+import { formatDate } from '../core/time.js?v=20261224-8';
+import { ringRow } from './rings.js?v=20261224-8';
+import { emblem } from './visuals.js?v=20261224-8';
+import { territoryPaint } from './national-view.js?v=20261224-8';
+import { nationalIndicators } from '../core/society-engine.js?v=20261224-8';
+import { INDICATORS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261224-8';
 
 export const PAGE_SIZE = 25;
 const SORTS = [['popolazione', 'più abitanti'], ['nome', 'ordine alfabetico'], ['voti', 'più voti simulati']];
@@ -127,7 +127,7 @@ function comparisonCard(votes, selected) {
   const name = vote => `${vote.type === 'europee' ? 'Europee' : 'Politiche'} del ${formatDate(vote.date)}`;
   const options = list.map((vote, index) => `<option value="${index}">${esc(name(vote))}</option>`).join('');
   const body = rows.map(row => `<tr data-territory-compare-row><th scope="row">${esc(row.label)}</th><td class="num">${Number.isFinite(row.a) ? pct(row.a) : '—'}</td><td class="num">${Number.isFinite(row.b) ? pct(row.b) : '—'}</td><td class="num ${Number.isFinite(row.a) && Number.isFinite(row.b) ? (row.b - row.a >= 0 ? 'tone-good' : 'tone-bad') : ''}">${Number.isFinite(row.a) && Number.isFinite(row.b) ? `${row.b - row.a >= 0 ? '+' : '−'}${pct(Math.abs(row.b - row.a)).replace('%', '')} pt` : '—'}</td></tr>`).join('');
-  return card({ kicker: 'CONFRONTO TRA CONSULTAZIONI · SIMULATO', title: `${name(first)} e ${name(second)}`, body: `<form class="tp-compare" data-territory-compare-form><label>Primo voto<select name="a">${options.replace(`value="${list.indexOf(first)}"`, `value="${list.indexOf(first)}" selected`)}</select></label><label>Secondo voto<select name="b">${options.replace(`value="${list.indexOf(second)}"`, `value="${list.indexOf(second)}" selected`)}</select></label><button type="submit" class="secondary-button">Confronta</button></form><div class="sx-table-wrap"><table class="sx-table" data-territory-compare="table"><thead><tr><th scope="col">Lista</th><th scope="col" class="num">${esc(formatDate(first.date))}</th><th scope="col" class="num">${esc(formatDate(second.date))}</th><th scope="col" class="num">Differenza</th></tr></thead><tbody>${body}</tbody></table></div><p class="sx-note">Le liste sono confrontate per nome; chi non c’era in uno dei due voti ha un trattino. Dato simulato dalla partita.</p>` });
+  return card({ kicker: 'CONFRONTO TRA CONSULTAZIONI · SIMULATO', title: `${name(first)} · ${name(second)}`, body: `<form class="tp-compare" data-territory-compare-form><label>Primo voto<select name="a">${options.replace(`value="${list.indexOf(first)}"`, `value="${list.indexOf(first)}" selected`)}</select></label><label>Secondo voto<select name="b">${options.replace(`value="${list.indexOf(second)}"`, `value="${list.indexOf(second)}" selected`)}</select></label><button type="submit" class="secondary-button">Confronta</button></form><div class="sx-table-wrap"><table class="sx-table" data-territory-compare="table"><thead><tr><th scope="col">Lista</th><th scope="col" class="num">${esc(formatDate(first.date))}</th><th scope="col" class="num">${esc(formatDate(second.date))}</th><th scope="col" class="num">Differenza</th></tr></thead><tbody>${body}</tbody></table></div><p class="sx-note">Le liste sono confrontate per nome; chi non c’era in uno dei due voti ha un trattino. Dato simulato dalla partita.</p>` });
 }
 
 // Regional, provincial and municipal votes of the game (state.races): the game keeps for each one the lists with their shares (top six + winner), not every comune, so the comparison is by consultation and place — never a made-up

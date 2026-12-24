@@ -7,8 +7,8 @@
 //     `warnings` (imported, with something left out and said).
 //   - Import, step 2 `applyCareerArchive`: only an analysis without errors. The save goes in through store.importGame (the usual rules: a copy never goes back over a more advanced one);
 //     only if that succeeded are the logos (policy: an existing different logo is kept) and the photo written. What could not be written is reported, never hidden.
-import { readZip, zipStore, analyzeLogoArchive, applyLogoImport, exportLogosZip } from './logo-archive.js?v=20261224-7';
-import { logoStore, scopeNow } from './personal-logos.js?v=20261224-7';
+import { readZip, zipStore, analyzeLogoArchive, applyLogoImport, exportLogosZip } from './logo-archive.js?v=20261224-8';
+import { logoStore, scopeNow } from './personal-logos.js?v=20261224-8';
 
 export const CAREER_ARCHIVE_FORMAT = 'politicando-carriera';
 export const CAREER_ARCHIVE_VERSION = 1;

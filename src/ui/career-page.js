@@ -1,28 +1,28 @@
 // CARRIERA — the path and the progression: four tracks (institutions, party, Parliament, Government), the odds of
 // every next step with the factors that decide them, offices and powers, the timeline and the goals.
-import { renderIndependentPath } from './independent-view.js?v=20261224-7';
-import { goalsPanel } from './regime-view.js?v=20261224-7';
-import { goalsOf } from '../core/regime-course.js?v=20261224-7';
-import { FORMS, REGIME_ROLES, STATE_PLACE, formAllows, formOf, isScenarioStart, modeProfile, positionOf, startTitleOf } from '../core/game-modes.js?v=20261224-7';
-import { careerOverview } from '../core/career-overview.js?v=20261224-7';
-import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261224-7';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261224-7';
-import { careerLevelLabel } from '../data/regions.js?v=20261224-7';
-import { formatDate } from '../core/time.js?v=20261224-7';
-import { startOverview } from '../core/start-engine.js?v=20261224-7';
-import { renderCommitmentAgenda } from './commitments-view.js?v=20261224-7';
-import { commitmentAgenda } from '../core/commitments.js?v=20261224-7';
-import { renderGoals } from './goals-view.js?v=20261224-7';
-import { renderChallenges } from './challenge-view.js?v=20261224-7';
-import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261224-7';
-import { glyph, officeIcon } from './visuals.js?v=20261224-7';
-import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261224-7';
-import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261224-7';
-import { donut, radar } from './chart-kit.js?v=20261224-7';
-import { objectiveProgress } from '../core/career-engine.js?v=20261224-7';
-import { gameContext } from './game-mode.js?v=20261224-7';
-import { mandatesPanel } from './mandates-view.js?v=20261224-7';
-import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261224-7';
+import { renderIndependentPath } from './independent-view.js?v=20261224-8';
+import { goalsPanel } from './regime-view.js?v=20261224-8';
+import { goalsOf } from '../core/regime-course.js?v=20261224-8';
+import { FORMS, REGIME_ROLES, STATE_PLACE, formAllows, formOf, isScenarioStart, modeProfile, positionOf, startTitleOf } from '../core/game-modes.js?v=20261224-8';
+import { careerOverview } from '../core/career-overview.js?v=20261224-8';
+import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261224-8';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261224-8';
+import { careerLevelLabel } from '../data/regions.js?v=20261224-8';
+import { formatDate } from '../core/time.js?v=20261224-8';
+import { startOverview } from '../core/start-engine.js?v=20261224-8';
+import { renderCommitmentAgenda } from './commitments-view.js?v=20261224-8';
+import { commitmentAgenda } from '../core/commitments.js?v=20261224-8';
+import { renderGoals } from './goals-view.js?v=20261224-8';
+import { renderChallenges } from './challenge-view.js?v=20261224-8';
+import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261224-8';
+import { glyph, officeIcon } from './visuals.js?v=20261224-8';
+import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261224-8';
+import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261224-8';
+import { donut, radar } from './chart-kit.js?v=20261224-8';
+import { objectiveProgress } from '../core/career-engine.js?v=20261224-8';
+import { gameContext } from './game-mode.js?v=20261224-8';
+import { mandatesPanel } from './mandates-view.js?v=20261224-8';
+import { arrow, badge, bar, card, empty, esc, num, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261224-8';
 
 export const CAREER_TABS = Object.freeze([['percorso', 'Percorso'], ['progressione', 'Progressione'], ['incarichi', 'Incarichi e poteri'], ['impegni', 'Impegni'], ['cronologia', 'Cronologia'], ['obiettivi', 'Obiettivi']]);
 const STAT_ORDER = ['popularity', 'reputation', 'influence', 'experience', 'notoriety'];
@@ -175,7 +175,7 @@ function officesCard(state, player) {
   const offices = state.dataset.offices.filter(item => item.politicianId === player?.id).sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)));
   const current = offices.filter(item => !item.endDate);
   const past = offices.filter(item => item.endDate);
-  const row = item => `<li><span class="cp-office-icon">${glyph(officeIcon(item), 16)}</span><span><strong>${esc(item.title)}</strong><small>${esc(item.institution ?? '')} · dal ${esc(formatDate(item.startDate, { day: 'numeric', month: 'short', year: 'numeric' }))}${item.endDate ? ` al ${esc(formatDate(item.endDate, { day: 'numeric', month: 'short', year: 'numeric' }))}${item.endReason ? ` · ${esc(item.endReason)}` : ''}` : ''}</small></span>${item.endDate ? badge('Concluso', 'neutral') : badge('In corso', 'good')}</li>`;
+  const row = item => `<li><span class="cp-office-icon">${glyph(officeIcon(item), 16)}</span><span><strong>${esc(item.title)}</strong><small>${esc(item.institution ?? '')} · dal ${esc(formatDate(item.startDate, { day: 'numeric', month: 'short', year: 'numeric' }))}${item.endDate ? ` al ${esc(formatDate(item.endDate, { day: 'numeric', month: 'short', year: 'numeric' }))}${item.endReason ? ` · ${esc(String(item.endReason).replace('altra-causa', 'altra causa'))}` : ''}` : ''}</small></span>${item.endDate ? badge('Concluso', 'neutral') : badge('In corso', 'good')}</li>`;
   const minor = state.game.party?.minorRoles ?? [];
   return `${current.length ? `<ul class="cp-offices">${current.map(row).join('')}</ul>` : positionOf(state) ? `<ul class="cp-offices"><li><span class="cp-office-icon">${glyph('crown', 16)}</span><span><strong>${esc(positionOf(state))}</strong><small>${esc(modeProfile(state.career).label)} · carica nello scenario</small></span></li></ul>` : '<p class="sx-empty">Nessun incarico in corso: si conquistano alle elezioni, nel partito e in Parlamento.</p>'}
     ${minor.length ? `<h4 class="cp-sub">Incarichi minori ottenuti</h4><ul class="cp-offices is-minor">${minor.map(item => `<li><span class="cp-office-icon">${glyph('flag', 16)}</span><span><strong>${esc(item.title)}</strong><small>settimana ${item.week} · simulazione</small></span></li>`).join('')}</ul>` : ''}

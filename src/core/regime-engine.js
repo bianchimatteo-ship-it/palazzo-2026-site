@@ -4,9 +4,9 @@
 // is not taken is taken by the staff after a few weeks (the default option), so the game never stops. A form of State can change (a constitution is granted, a coup succeeds, the order
 // is restored, a referendum ends the Crown): every change is written in `transitions` and in the log. Nothing here is decoration: every meter moves the society, the stability of the
 // Government or the next episode.
-import { SCENARIOS, FORMS, REGIME_ROLES, defaultRegimeRole, regimeRoleCaps } from './game-modes.js?v=20261224-7';
-import { BALLOT, HEAD_DECIDES_AFTER, PUSH_COST, advanceBallot, ballotStage, ensureBallot, goalsOf, headChoice, holdsConsultations, isHead, settleGoals } from './regime-course.js?v=20261224-7';
-import { priceOf, priceProblem, priceText } from './price.js?v=20261224-7';
+import { SCENARIOS, FORMS, REGIME_ROLES, defaultRegimeRole, regimeRoleCaps } from './game-modes.js?v=20261224-8';
+import { BALLOT, HEAD_DECIDES_AFTER, PUSH_COST, advanceBallot, ballotStage, ensureBallot, goalsOf, headChoice, holdsConsultations, isHead, settleGoals } from './regime-course.js?v=20261224-8';
+import { priceOf, priceProblem, priceText } from './price.js?v=20261224-8';
 
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round = value => Math.round(value * 10) / 10;

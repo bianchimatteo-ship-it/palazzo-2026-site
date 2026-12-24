@@ -1,6 +1,6 @@
 // How a season is told on the pages that show it (the Pass and the ranking): its two instants at the hour of Rome, and a countdown that follows the time of the server.
-import { localeOf } from '../core/i18n.js?v=20261224-7';
-import { clockSkew, phaseOf } from '../data/season-clock.js?v=20261224-7';
+import { localeOf } from '../core/i18n.js?v=20261224-8';
+import { clockSkew, phaseOf } from '../data/season-clock.js?v=20261224-8';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export function leftText(ms) {

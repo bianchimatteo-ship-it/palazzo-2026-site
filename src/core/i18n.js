@@ -5,7 +5,7 @@
 //     the phrase book (src/data/i18n/en-*.js): exact phrases, phrases with numbers (`#`) or free parts (`{}`), and the numbers, currency and dates in English form.
 //     Proper names (people, parties, places, official denominations) are never in the phrase book: they stay as they are. A phrase that is not in the book stays Italian, never wrong.
 // Nothing here touches a career: the language is a view of the same data.
-import { saveSetting, isLanguageAvailable } from './settings.js?v=20261224-7';
+import { saveSetting, isLanguageAvailable } from './settings.js?v=20261224-8';
 
 // Italian is the language of the game. English has a complete phrase book (src/data/i18n/en-*.js) plus the automatic translator for what is not in it. French, Spanish and Russian have a controlled phrase book of the
 // interface (src/data/i18n/<lang>-ui-book.js) and of the essential screens (essential.js); everything else is asked on request to the automatic translator (DeepL, through the Worker only), sentence by sentence and only for
@@ -111,7 +111,7 @@ function localDates(text) {
     .replace(new RegExp(`${L}(${days.join('|')})${R}`, 'giu'), m => { const word = LOCAL_DAYS[language][days.indexOf(m.toLowerCase())]; return m[0] === m[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word; })
     .replace(new RegExp(`${L}(\\d{1,2})[º°]? (${names.join('|')})(?: (\\d{4}))?${R}`, 'giu'), (m, d, name, year) => `${day(d)}${of}${month(name)}${year ? of + year : ''}`)
     .replace(new RegExp(`${L}(${names.join('|')}) (\\d{4})\\b`, 'giu'), (m, name, year) => { const word = LOCAL_MONTHS[language][names.indexOf(name.toLowerCase())]; return `${name[0] === name[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word}${of}${year}`; })
-    .replace(new RegExp(`${L}(\\d{1,2}) (${short.join('|')})${R}`, 'gu'), (m, d, name) => `${day(d)} ${LOCAL_SHORT[language][short.indexOf(name)]}`);
+    .replace(new RegExp(`${L}(\\d{1,2}) (${short.join('|')})${R}(\\.?)`, 'gu'), (m, d, name, dot) => { const word = LOCAL_SHORT[language][short.indexOf(name)]; return `${day(d)} ${word}${word.endsWith('.') ? '' : dot}`; });
 }
 function englishDates(text) {
   const months = Object.keys(MONTHS).join('|'), short = Object.keys(SHORT_MONTHS).join('|'), days = Object.keys(WEEKDAYS).join('|');
@@ -616,11 +616,11 @@ export function watchTree(root) {
 
 // ---- the language itself ----
 const loading = new Map();
-const OTHERS = { fr: () => import('../data/i18n/fr-ui-book.js?v=20261224-7'), es: () => import('../data/i18n/es-ui-book.js?v=20261224-7'), ru: () => import('../data/i18n/ru-ui-book.js?v=20261224-7') };
+const OTHERS = { fr: () => import('../data/i18n/fr-ui-book.js?v=20261224-8'), es: () => import('../data/i18n/es-ui-book.js?v=20261224-8'), ru: () => import('../data/i18n/ru-ui-book.js?v=20261224-8') };
 export function loadBook(lang = 'en') {
   if (books.get(lang)?.loaded) return Promise.resolve(books.get(lang));
-  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? import('../data/i18n/index.js?v=20261224-7').then(module => module.install(installBook))
-    : Promise.all([OTHERS[lang](), import('../data/i18n/essential.js?v=20261224-7')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
+  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? import('../data/i18n/index.js?v=20261224-8').then(module => module.install(installBook))
+    : Promise.all([OTHERS[lang](), import('../data/i18n/essential.js?v=20261224-8')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
     .then(() => { books.get(lang).loaded = true; choose(); return books.get(lang); }).catch(error => { loading.delete(lang); throw error; }));
   return loading.get(lang);
 }
