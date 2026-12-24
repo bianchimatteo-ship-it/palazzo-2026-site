@@ -1,7 +1,7 @@
 // Shared building blocks of the main sections (Elezioni, Carriera, Partito, Agenda): hero, internal tabs,
 // indicators, cards and tables with the same visual language as the rest of POLITICANDO 2026.
-import { glyph } from './visuals.js?v=20261224-11';
-import { ring } from './rings.js?v=20261224-11';
+import { glyph } from './visuals.js?v=20261224-13';
+import { ring } from './rings.js?v=20261224-13';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const numFormats = new Map();
@@ -97,3 +97,5 @@ export const chronicleLabel = status => { const code = String(status ?? ''); if 
 // (and the days it wrote as «2029-05-21» are read as days)
 const CHRONICLE_MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 export const chronicleText = text => String(text ?? '').replace(/\b(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/g, (whole, year, month, day) => `${Number(day)} ${CHRONICLE_MONTHS[month - 1]} ${year}`);
+// a button that opens the window of the cards to share (ui/share-card.js): a moment of the career by its id, or something this page shows (kind, headline, big, text, rows)
+export const shareButton = (what, { label = 'Condividi', className = 'secondary-button' } = {}) => `<button type="button" class="${className}" ${typeof what === 'string' ? `data-share-card="${esc(what)}"` : `data-share-json="${esc(JSON.stringify(what))}"`}>${label}</button>`;

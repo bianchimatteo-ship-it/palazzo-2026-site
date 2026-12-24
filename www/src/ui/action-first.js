@@ -3,10 +3,10 @@
 // something useful (the trend of the party, the calendar of the votes, the bills by phase, the promises of the Government, the money, the services of the region, the tone of
 // the press). The heroes stay as they are. Every chart is an SVG with its own width and height (it reads well even without the stylesheet) and a text for screen readers.
 // Identity: anthracite, dark green, gold, a thread of tricolour. Nothing here computes the game: it reads the state.
-import { esc } from './charts.js?v=20261224-11';
-import { INDICATORS } from '../data/simulation/society-rules.js?v=20261224-11';
-import { formAllows } from '../core/game-modes.js?v=20261224-11';
-import { promisesOf } from '../core/program-engine.js?v=20261224-11';
+import { esc } from './charts.js?v=20261224-13';
+import { INDICATORS } from '../data/simulation/society-rules.js?v=20261224-13';
+import { formAllows } from '../core/game-modes.js?v=20261224-13';
+import { promisesOf } from '../core/program-engine.js?v=20261224-13';
 
 // the tracks and the baseline are structure (class grid / data-no-contrast: not marks for check-chart-contrast); the bars, the line, the dial and the points are the marks
 const GOLD = '#C4A66A', GREEN = '#3f7a5a', RED = '#c0584c', INK = '#b9beb8', GRID = '#2b302d';

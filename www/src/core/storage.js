@@ -1,4 +1,5 @@
-import { createTier } from './tiered-storage.js?v=20261224-11';
+import { createTier } from './tiered-storage.js?v=20261224-13';
+import { MATCH, memoryStorage } from './match-guest.js?v=20261224-13';
 const STORAGE_KEY = 'palazzo-2026.career.v1';
 const BACKUP_KEY = `${STORAGE_KEY}.backup`;
 const HISTORY_KEY = `${STORAGE_KEY}.history`;
@@ -25,7 +26,9 @@ const HALL_KEY = 'politicando.hall.v1';
 // The saves live in two tiers (see tiered-storage.js): localStorage as before, and IndexedDB for what localStorage cannot hold. From here on `localStorage` is that tier's surface:
 // the same getItem/setItem/removeItem/key/length, so everything below reads and writes as it always did.
 const isBulkKey = key => key === STORAGE_KEY || key === BACKUP_KEY || key === HISTORY_KEY || String(key).startsWith(SLOT_PREFIX);
-const tier = createTier({ real: () => globalThis.localStorage, isBulk: isBulkKey });
+// (a Multiplayer career is a guest: match-guest.js)
+const guest = MATCH ? memoryStorage() : null;
+const tier = createTier(guest ? { real: () => guest, isBulk: isBulkKey, backend: null, channel: () => null } : { real: () => globalThis.localStorage, isBulk: isBulkKey });
 tier.setPrimaryKey(STORAGE_KEY);
 const localStorage = tier.facade;
 

@@ -1,7 +1,7 @@
 // What an object of the account is and where the game shows it: the one place where these words are written (profile, Pass, shop, sheet of the object).
-import { SLOTS, avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261224-12';
-import { AVATAR_LABELS, PREMIUM_LABELS, itemOf } from '../core/avatar.js?v=20261224-12';
-import { itemInfo } from './profile-items.js?v=20261224-12';
+import { SLOTS, avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261224-13';
+import { AVATAR_LABELS, PREMIUM_LABELS, itemOf } from '../core/avatar.js?v=20261224-13';
+import { itemInfo } from './profile-items.js?v=20261224-13';
 
 export const WHERE = Object.freeze({
   cornice: 'Attorno al tuo ritratto: nel profilo, tra gli amici e nelle liste del Multiplayer.',

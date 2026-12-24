@@ -9,7 +9,7 @@ import { entitlementLive } from './worker-billing.js';
 import { MODE_PRODUCTS, modeOfScenario } from './src/data/mode-access.js';
 import { messageProblem } from './worker-mp-chat.js';
 import { namesOfMany, userByName } from './worker-profile.js';
-import { configKey, DEBATE, ELO, eloDelta, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, ladderLabel, ladderOf, LENGTHS, LIMITS, matchConfig, PACTS, PACT_LIMITS, PAUSE, ROLES, roleOfSeat, SCENARIOS, scoreOf, SEATS, STARTS, TEAM_SIZES, teamOf } from './src/data/match-rules.js';
+import { configKey, DEBATE, ELO, eloDelta, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, ladderLabel, ladderOf, LENGTHS, LIMITS, matchConfig, PACTS, PACT_LIMITS, pactTerms, PAUSE, ROLES, roleOfSeat, SCENARIOS, scoreOf, SEATS, STARTS, TEAM_SIZES, teamOf } from './src/data/match-rules.js';
 
 export const CAREER_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS mp_rooms (id TEXT PRIMARY KEY, owner_id TEXT, status TEXT NOT NULL, visibility TEXT NOT NULL, config TEXT NOT NULL, key TEXT NOT NULL, ladder TEXT NOT NULL, code TEXT, secret TEXT NOT NULL, clock TEXT, revision INTEGER NOT NULL DEFAULT 1, cup_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, started_at TEXT, deadline_at TEXT, finished_at TEXT, result TEXT)",
@@ -82,16 +82,23 @@ async function load(db, id, userId, { need = true } = {}) {
 }
 const activeIn = async (db, user) => Number((await db.prepare("SELECT COUNT(*) AS n FROM mp_room_seats s JOIN mp_rooms r ON r.id = s.room_id WHERE s.user_id = ? AND r.status IN ('lobby', 'running') AND s.status <> 'uscito'").bind(user).first())?.n ?? 0);
 const publicSeat = (row, { full = true } = {}) => { const card = parse(row.card); return { seat: row.seat, team: row.team, role: row.role, name: row.name, ready: Boolean(row.ready), status: row.status, week: row.week, score: row.score, auto: Boolean(row.auto), lastPlay: row.last_play_at, reachedAt: row.reached_at, pauses: parse(row.pauses) ?? [], card: full ? card : card && { leader: card.leader, party: card.party, role: card.role, poll: card.poll, power: card.power }, history: full ? parse(row.history) ?? [] : undefined }; };
+// what a player published on the social networks of the game stays inside the match, and inside the team when the profile asks for it: a spectator never receives it
+const within = (seat, mine) => { const social = seat.card?.social; if (!social || (mine && (social.reach === 'partita' || seat.team === mine.team))) return seat; return { ...seat, card: { ...seat.card, social: null } }; };
 const summary = (room, seats, userId) => { const config = parse(room.config), mine = seats.find(item => item.user_id === userId); return { id: room.id, status: room.status, config, ladder: room.ladder, ladderLabel: ladderLabel(room.ladder), seat: mine?.seat ?? null, team: mine?.team ?? null, created: room.created_at, started: room.started_at, deadline: room.deadline_at, finished: room.finished_at, clock: parse(room.clock), result: parse(room.result), seats: seats.map(item => publicSeat(item, { full: false })), places: config.teamSize * 2, cup: room.cup_id ?? null, toPlay: room.status === 'running' && mine?.status === 'running' && (config.format === 'async' || mine.week <= (parse(room.clock)?.week ?? 0)) }; };
 const totalsOf = (seats, config) => [1, 2].map(team => { const list = seats.filter(item => item.team === team); return list.length ? Math.round(list.reduce((sum, item) => sum + item.score, 0) / config.teamSize) : 0; });
+// the terms of a pact as they stand (a pact written before the counter-proposals has none: its ordinary length, no exchange, the other side answers)
+const termsOf = row => { const saved = parse(row.terms) ?? {}; return { weeks: saved.weeks ?? PACTS[row.kind].weeks, capital: saved.capital ?? 0, pays: saved.pays ?? null, guarantee: Boolean(saved.guarantee), turn: saved.turn ?? row.to_seat, round: saved.round ?? 1, log: saved.log ?? [] }; };
+const publicTerms = termsOf;
+const pactOver = (row, week) => row.status === 'attivo' && week - row.week > termsOf(row).weeks;
+const termsText = (terms, seats) => `${terms.weeks} settimane${terms.capital ? `, ${seats.find(item => item.seat === terms.pays)?.name ?? ''} dà ${terms.capital} di capitale politico` : ''}${terms.guarantee ? ', con garanzia' : ''}`;
 async function view(db, { room, config, seats, mine }, at, { watcher = false } = {}) {
   const team = mine ? `team:${mine.team}` : '-', own = mine ? `seat:${mine.seat}` : '-';
   const events = ((await db.prepare('SELECT id, seat, audience, kind, text, payload, at FROM mp_room_events WHERE room_id = ? AND audience IN (\'tutti\', ?, ?) ORDER BY id DESC LIMIT 80').bind(room.id, team, own).all()).results ?? []).map(row => ({ ...row, payload: parse(row.payload) }));
-  const deals = watcher ? [] : ((await db.prepare('SELECT * FROM mp_room_deals WHERE room_id = ? ORDER BY created_at DESC LIMIT 20').bind(room.id).all()).results ?? []).filter(row => row.status === 'attivo' || row.from_seat === mine?.seat || row.to_seat === mine?.seat).map(row => ({ id: row.id, kind: row.kind, from: row.from_seat, to: row.to_seat, status: row.status, week: row.week, at: row.created_at }));
+  const deals = watcher ? [] : ((await db.prepare('SELECT * FROM mp_room_deals WHERE room_id = ? ORDER BY created_at DESC LIMIT 20').bind(room.id).all()).results ?? []).filter(row => row.status === 'attivo' || row.from_seat === mine?.seat || row.to_seat === mine?.seat).map(row => ({ id: row.id, kind: row.kind, from: row.from_seat, to: row.to_seat, status: pactOver(row, mine?.week ?? row.week) ? 'concluso' : row.status, week: row.week, at: row.created_at, ...([row.from_seat, row.to_seat].includes(mine?.seat) ? { terms: publicTerms(row) } : {}) }));
   const debates = ((await db.prepare('SELECT * FROM mp_room_debates WHERE room_id = ? ORDER BY created_at DESC LIMIT 6').bind(room.id).all()).results ?? []).map(row => publicDebate(row, mine?.seat ?? null));
   const watchers = Number((await db.prepare('SELECT COUNT(*) AS n FROM mp_room_watchers WHERE room_id = ? AND seen_at > ?').bind(room.id, plusMs(at, -90000)).first())?.n ?? 0);
   const totals = totalsOf(seats, config);
-  return { ...summary(room, seats, mine?.user_id ?? null), seats: seats.map(row => publicSeat(row)), mine: mine ? { seat: mine.seat, team: mine.team, role: mine.role, step: mine.step, week: mine.week, status: mine.status, auto: Boolean(mine.auto) } : null, score: seats.filter(row => row.card).map(row => ({ seat: row.seat, ...scoreOf(parse(row.card), config, config.teamSize > 1 ? row.role : null) })), totals, events, deals, debates, watchers, watcher, code: mine && room.status === 'lobby' ? room.code : null, owner: Boolean(mine) && room.owner_id === mine.user_id, now: at };
+  return { ...summary(room, seats, mine?.user_id ?? null), seats: seats.map(row => within(publicSeat(row), mine)), mine: mine ? { seat: mine.seat, team: mine.team, role: mine.role, step: mine.step, week: mine.week, status: mine.status, auto: Boolean(mine.auto) } : null, score: seats.filter(row => row.card).map(row => ({ seat: row.seat, ...scoreOf(parse(row.card), config, config.teamSize > 1 ? row.role : null) })), totals, events, deals, debates, watchers, watcher, code: mine && room.status === 'lobby' ? room.code : null, owner: Boolean(mine) && room.owner_id === mine.user_id, now: at };
 }
 
 // ---------- the beginning ----------
@@ -467,25 +474,47 @@ export async function careerRoutes(ctx) {
     return done();
   }
   const to = rivals.find(item => item.seat === body.to) ?? (rivals.length === 1 ? rivals[0] : null);
+  const capitalOf = async seat => (await unpack((await db.prepare('SELECT state FROM mp_room_seats WHERE room_id = ? AND seat = ?').bind(id, seat).first())?.state))?.game?.resources?.politicalCapital ?? 0;
   if (act === 'pact') {
     const pact = PACTS[body.kind]; if (!pact || !to) fail(422, 'Scegli un accordo e un avversario.');
-    const open = (await db.prepare("SELECT * FROM mp_room_deals WHERE room_id = ? AND status IN ('proposto', 'attivo')").bind(id).all()).results ?? [];
+    const terms = pactTerms(pact.id, body.terms ?? {}, [mine.seat, to.seat]); if (terms.error) fail(422, terms.error);
+    const open = ((await db.prepare("SELECT * FROM mp_room_deals WHERE room_id = ? AND status IN ('proposto', 'attivo')").bind(id).all()).results ?? []).filter(row => !pactOver(row, mine.week) && !(row.status === 'proposto' && Date.parse(at) - Date.parse(row.updated_at) > hours(PACT_LIMITS.answerHours)));
     if (open.filter(row => row.from_seat === mine.seat && row.status === 'proposto').length >= PACT_LIMITS.open) fail(409, 'Hai già troppe proposte in attesa.');
     if (open.some(row => row.kind === pact.id && [row.from_seat, row.to_seat].includes(mine.seat) && [row.from_seat, row.to_seat].includes(to.seat))) fail(409, 'C’è già un accordo di questo tipo fra voi.');
-    await db.batch([db.prepare("INSERT INTO mp_room_deals (id, room_id, kind, from_seat, to_seat, status, week, terms, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposto', ?, '{}', ?, ?)").bind(hex(8), id, pact.id, mine.seat, to.seat, mine.week, at, at), event(db, id, mine.seat, `seat:${to.seat}`, 'accordo', `${mine.name} propone: ${pact.label.toLowerCase()}.`, at)]);
+    const saved = { ...terms, turn: to.seat, round: 1, log: [{ seat: mine.seat, at, ...terms }] };
+    await db.batch([db.prepare("INSERT INTO mp_room_deals (id, room_id, kind, from_seat, to_seat, status, week, terms, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposto', ?, ?, ?, ?)").bind(hex(8), id, pact.id, mine.seat, to.seat, mine.week, JSON.stringify(saved), at, at), event(db, id, mine.seat, `seat:${to.seat}`, 'accordo', `${mine.name} propone: ${pact.label.toLowerCase()}, ${termsText(terms, seats)}.`, at)]);
     await tell([to], me, 'career_talk', `career-pact:${id}:${at}`); return done();
   }
   if (act === 'answer') {
     const deal = await db.prepare("SELECT * FROM mp_room_deals WHERE id = ? AND room_id = ?").bind(String(body.id ?? ''), id).first(); if (!deal || ![deal.from_seat, deal.to_seat].includes(mine.seat)) fail(404, 'Proposta non trovata.');
-    const pact = PACTS[deal.kind], other = seats.find(item => item.seat === (deal.from_seat === mine.seat ? deal.to_seat : deal.from_seat));
+    const pact = PACTS[deal.kind], other = seats.find(item => item.seat === (deal.from_seat === mine.seat ? deal.to_seat : deal.from_seat)), terms = termsOf(deal);
     if (body.answer === 'rompi') {
+      if (pactOver(deal, mine.week)) fail(409, 'L’accordo è già concluso.');
       const r = await db.prepare("UPDATE mp_room_deals SET status = 'rotto', updated_at = ? WHERE id = ? AND status = 'attivo'").bind(at, deal.id).run(); if (!changed(r)) fail(409, 'L’accordo non è più in corso.');
-      await db.batch([effect(db, id, mine.seat, { stats: { reputation: PACT_LIMITS.breakReputation }, title: `Accordo rotto: ${pact.label.toLowerCase()}`, tone: 'bad' }, at), event(db, id, mine.seat, 'tutti', 'accordo', `${mine.name} rompe l’accordo con ${other.name}.`, at)]); return done();
+      await db.batch([effect(db, id, mine.seat, { stats: { reputation: PACT_LIMITS.breakReputation * (terms.guarantee ? 2 : 1) }, title: `Accordo rotto: ${pact.label.toLowerCase()}`, tone: 'bad' }, at), event(db, id, mine.seat, 'tutti', 'accordo', `${mine.name} rompe l’accordo con ${other.name}.`, at)]); return done();
     }
-    if (deal.to_seat !== mine.seat || deal.status !== 'proposto') fail(409, 'Questa proposta è già chiusa.');
-    if (Date.parse(at) - Date.parse(deal.created_at) > hours(PACT_LIMITS.answerHours)) { await db.prepare("UPDATE mp_room_deals SET status = 'scaduto', updated_at = ? WHERE id = ?").bind(at, deal.id).run(); fail(409, 'La proposta è scaduta.'); }
-    const yes = body.answer === 'accetta', r = await db.prepare("UPDATE mp_room_deals SET status = ?, week = ?, updated_at = ? WHERE id = ? AND status = 'proposto'").bind(yes ? 'attivo' : 'rifiutato', mine.week, at, deal.id).run(); if (!changed(r)) fail(409, 'Questa proposta è già chiusa.');
-    if (yes) await db.batch([...[mine.seat, other.seat].map(seat => effect(db, id, seat, { stats: pact.stats, title: `Accordo con l’avversario: ${pact.label.toLowerCase()}`, tone: 'good' }, at)), event(db, id, mine.seat, 'tutti', 'accordo', `${mine.name} e ${other.name}: ${pact.label.toLowerCase()}.`, at)]);
+    if (deal.status !== 'proposto') fail(409, 'Questa proposta è già chiusa.');
+    if (body.answer === 'ritira' && terms.turn !== mine.seat) {
+      const r = await db.prepare("UPDATE mp_room_deals SET status = 'ritirato', updated_at = ? WHERE id = ? AND status = 'proposto'").bind(at, deal.id).run(); if (!changed(r)) fail(409, 'Questa proposta è già chiusa.');
+      await event(db, id, mine.seat, `seat:${other.seat}`, 'accordo', `${mine.name} ritira la proposta.`, at).run(); return done();
+    }
+    if (terms.turn !== mine.seat) fail(409, 'Tocca all’altro rispondere.');
+    if (Date.parse(at) - Date.parse(deal.updated_at) > hours(PACT_LIMITS.answerHours)) { await db.prepare("UPDATE mp_room_deals SET status = 'scaduto', updated_at = ? WHERE id = ?").bind(at, deal.id).run(); fail(409, 'La proposta è scaduta.'); }
+    // the terms read are the terms answered: the row is written only if nobody changed it in the meantime
+    const write = (status, week, next) => db.prepare("UPDATE mp_room_deals SET status = ?, week = ?, terms = ?, updated_at = ? WHERE id = ? AND status = 'proposto' AND terms = ?").bind(status, week, JSON.stringify(next), at, deal.id, deal.terms).run();
+    if (body.answer === 'controproposta') {
+      if (terms.round >= PACT_LIMITS.rounds) fail(409, 'Avete già discusso a lungo: accetta o rifiuta.');
+      const next = pactTerms(deal.kind, body.terms ?? {}, [deal.from_seat, deal.to_seat]); if (next.error) fail(422, next.error);
+      if (['weeks', 'capital', 'pays', 'guarantee'].every(key => next[key] === terms[key])) fail(422, 'Cambia almeno una condizione.');
+      if (!changed(await write('proposto', deal.week, { ...next, turn: other.seat, round: terms.round + 1, log: [...terms.log, { seat: mine.seat, at, ...next }].slice(-PACT_LIMITS.rounds) }))) fail(409, 'La proposta è appena cambiata: rileggila.');
+      await event(db, id, mine.seat, `seat:${other.seat}`, 'accordo', `${mine.name} risponde con altre condizioni: ${termsText(next, seats)}.`, at).run(); await tell([other], me, 'career_talk', `career-counter:${deal.id}:${terms.round}`); return done();
+    }
+    const yes = body.answer === 'accetta'; if (!yes && body.answer !== 'rifiuta') fail(422, 'Risposta non riconosciuta.');
+    if (yes && body.round !== undefined && Number(body.round) !== terms.round) fail(409, 'La proposta è appena cambiata: rileggila.');
+    if (yes && terms.capital && await capitalOf(terms.pays) < terms.capital) fail(409, terms.pays === mine.seat ? `Servono ${terms.capital} punti di capitale politico.` : 'L’altro non ha più il capitale politico promesso.');
+    if (!changed(await write(yes ? 'attivo' : 'rifiutato', mine.week, { ...terms, turn: null }))) fail(409, 'Questa proposta è già chiusa.');
+    const share = seat => terms.capital ? { capital: seat === terms.pays ? -terms.capital : terms.capital } : {};
+    if (yes) await db.batch([...[mine.seat, other.seat].map(seat => effect(db, id, seat, { ...share(seat), stats: pact.stats, title: `Accordo con l’avversario: ${pact.label.toLowerCase()}`, tone: 'good' }, at)), event(db, id, mine.seat, 'tutti', 'accordo', `${mine.name} e ${other.name}: ${pact.label.toLowerCase()}.`, at)]);
     else await event(db, id, mine.seat, `seat:${other.seat}`, 'accordo', `${mine.name} rifiuta la proposta.`, at).run();
     await tell([other], me, 'career_talk', `career-answer:${deal.id}`); return done();
   }
@@ -493,10 +522,10 @@ export async function careerRoutes(ctx) {
     const jab = JABS[body.kind]; if (!jab || !to) fail(422, 'Scegli un’azione e un avversario.');
     const last = await db.prepare("SELECT payload FROM mp_room_events WHERE room_id = ? AND seat = ? AND kind = 'attacco' ORDER BY id DESC LIMIT 1").bind(id, mine.seat).first(); if (last && mine.week - (parse(last.payload)?.week ?? -99) < JAB_GAP_WEEKS) fail(409, `Puoi farlo una volta ogni ${JAB_GAP_WEEKS} settimane di gioco.`);
     const state = await unpack((await db.prepare('SELECT state FROM mp_room_seats WHERE room_id = ? AND seat = ?').bind(id, mine.seat).first()).state); if ((state?.game?.resources?.politicalCapital ?? 0) < jab.capital) fail(409, `Servono ${jab.capital} punti di capitale politico.`);
-    const a = parse(mine.card), b = parse(to.card), pact = await db.prepare("SELECT * FROM mp_room_deals WHERE room_id = ?1 AND kind = 'non-aggressione' AND status = 'attivo' AND ((from_seat = ?2 AND to_seat = ?3) OR (from_seat = ?3 AND to_seat = ?2))").bind(id, mine.seat, to.seat).first(), held = pact && mine.week - pact.week <= PACTS['non-aggressione'].weeks;
+    const a = parse(mine.card), b = parse(to.card), pact = await db.prepare("SELECT * FROM mp_room_deals WHERE room_id = ?1 AND kind = 'non-aggressione' AND status = 'attivo' AND ((from_seat = ?2 AND to_seat = ?3) OR (from_seat = ?3 AND to_seat = ?2))").bind(id, mine.seat, to.seat).first(), held = pact && !pactOver(pact, mine.week), price = held ? PACT_LIMITS.breakReputation * (termsOf(pact).guarantee ? 2 : 1) : 0;
     const gap = jab.id === 'sfida' ? Math.max(-1, Math.min(1, (scoreOf(a, config).total - scoreOf(b, config).total) / 150)) : Math.max(-1, Math.min(1, (a.stats.reputation - b.stats.reputation) / 40)), good = gap >= -0.2, hit = Math.round((0.6 + Math.max(0, gap) * 0.9) * 100) / 100;
     await db.batch([
-      effect(db, id, mine.seat, { capital: -jab.capital, stats: { ...(good ? { notoriety: 0.8, popularity: 0.3 } : { reputation: -0.8 }), ...(held ? { reputation: PACT_LIMITS.breakReputation } : {}) }, title: good ? `${jab.label}: il messaggio passa` : `${jab.label}: ti si ritorce contro`, detail: held ? 'Hai rotto il patto di non aggressione.' : null, tone: good && !held ? 'good' : 'bad' }, at),
+      effect(db, id, mine.seat, { capital: -jab.capital, stats: { ...(good ? { notoriety: 0.8, popularity: 0.3 } : { reputation: -0.8 }), ...(held ? { reputation: price } : {}) }, title: good ? `${jab.label}: il messaggio passa` : `${jab.label}: ti si ritorce contro`, detail: held ? 'Hai rotto il patto di non aggressione.' : null, tone: good && !held ? 'good' : 'bad' }, at),
       effect(db, id, to.seat, good ? { stats: { popularity: -hit, reputation: -hit / 2 }, title: `${mine.name} ti attacca in pubblico`, tone: 'bad' } : { stats: { reputation: 0.5 }, title: `${mine.name} ti attacca, ma senza argomenti`, tone: 'good' }, at),
       ...(held ? [db.prepare("UPDATE mp_room_deals SET status = 'rotto', updated_at = ? WHERE id = ?").bind(at, pact.id)] : []), event(db, id, mine.seat, 'tutti', 'attacco', `${mine.name} contro ${to.name}: ${jab.label.toLowerCase()}.`, at, { week: mine.week })
     ]);

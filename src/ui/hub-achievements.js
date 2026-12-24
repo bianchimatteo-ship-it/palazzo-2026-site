@@ -1,7 +1,8 @@
 // «Traguardi»: the ten categories, the goals by state (begun, to begin, complete) in short rows, each opening on its four tiers with what is missing and what it gives. A drawing from GET /api/account/achievements.
-import { ACHIEVEMENTS, CATEGORIES, TIERS, TIER_VOUCHERS, conditionText } from '../data/achievements.js?v=20261224-12';
-import { medal } from './profile-art.js?v=20261224-12';
-import { amountOf, bar, dateText, empty, esc, glyph, loading, number } from './hub-kit.js?v=20261224-12';
+import { ACHIEVEMENTS, CATEGORIES, TIERS, TIER_VOUCHERS, conditionText } from '../data/achievements.js?v=20261224-13';
+import { medal } from './profile-art.js?v=20261224-13';
+import { amountOf, bar, dateText, empty, esc, glyph, loading, number } from './hub-kit.js?v=20261224-13';
+import { shareButton } from './sections-kit.js?v=20261224-13';
 
 export const tierPrize = tier => (tier === 0 ? `Distintivo e ${amountOf(TIER_VOUCHERS[0].options[0])}` : tier === 1 ? 'Distintivo e titolo' : tier === 2 ? 'Distintivo e un premio a scelta' : 'Distintivo e cornice della categoria');
 const CHECK = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 8.4l3.2 3.2L13 4.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -21,7 +22,7 @@ export function renderAchievements(snap, view) {
     return `<details class="hb-goal${closed ? ' is-full' : ''}${tier ? '' : ' is-new'}" data-goal="${esc(def.id)}"><summary>${medal(def.category, last ? last.tier : null, { size: 50 })}<span class="hb-goal-text"><b>${esc(def.name)}</b><small>${esc(conditionText(def, closed ? def.steps[3] : step, number(closed ? def.steps[3] : step)))}</small>${closed ? '' : bar(near, step, def.name)}</span>
       <span class="hb-goal-side">${closed ? `<em class="is-done">${CHECK}<span>Completato</span></em><small>${esc(dateText(last.at))}</small>` : `<em>${number(near)} di ${number(step)}</em><small>${TIERS[tier]}</small>`}</span></summary>
       <ol class="hb-tiers" aria-label="Livelli">${TIERS.map((name, index) => `<li class="is-t${index}${index < tier ? ' is-got' : index === tier ? ' is-next' : ''}"><i aria-hidden="true">${index < tier ? CHECK : ''}</i><span><b>${name}</b><small>${esc(conditionText(def, def.steps[index], number(def.steps[index])))}</small></span><span class="hb-tier-gives">${esc(tierPrize(index))}</span><small class="hb-tier-when">${index < tier ? esc(dateText(got[index].at)) : index === tier ? `${number(near)} di ${number(step)}` : 'Da raggiungere'}</small></li>`).join('')}</ol>
-      <p class="hb-goal-scope">${def.scope === 'account' ? 'Conta la somma di tutte le tue carriere.' : 'Conta la migliore delle tue carriere.'}${last?.retro ? ' <span>In parte riconosciuto dai salvataggi già fatti.</span>' : ''}</p></details>`;
+      <p class="hb-goal-scope">${def.scope === 'account' ? 'Conta la somma di tutte le tue carriere.' : 'Conta la migliore delle tue carriere.'}${last?.retro ? ' <span>In parte riconosciuto dai salvataggi già fatti.</span>' : ''}</p>${last ? shareButton({ kind: 'trofeo', headline: def.name, big: TIERS[last.tier], text: conditionText(def, def.steps[last.tier], number(def.steps[last.tier])), date: last.at }, { className: 'hb-button' }) : ''}</details>`;
   };
   const list = all.filter(item => category === 'tutte' || item.def.category === category);
   const group = (id, title, note, open) => { const rows = list.filter(item => item.where === id).sort((a, b) => b.part - a.part); if (!rows.length) return ''; return `<details class="hb-goal-group is-${id}" data-goal-group="${id}"${open ? ' open' : ''}><summary><h3>${title} <span class="hb-count">${rows.length}</span></h3><small>${note}</small></summary><div class="hb-goals">${rows.map(row).join('')}</div></details>`; };

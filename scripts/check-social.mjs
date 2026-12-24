@@ -1,0 +1,52 @@
+// The social networks of a career (core/social-engine.js + store): posts, clips, comments, groups, what the others publish, followers, weekly effects and their caps, privacy inside a match.
+import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+const stamp = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/main\.js\?v=([^"']+)/)[1], v = `?v=${stamp}`;
+const memory = new Map(); globalThis.localStorage ??= { getItem: k => memory.get(k) ?? null, setItem: (k, val) => memory.set(k, String(val)), removeItem: k => memory.delete(k) };
+globalThis.fetch = async url => { const body = await readFile(fileURLToPath(new URL(url)), 'utf8'); return { ok: true, status: 200, json: async () => JSON.parse(body) }; };
+const real = await import(`../src/data/repositories/real-data.js${v}`);
+await real.loadRealDatabase(); await real.loadRealCollections(['parties', 'politicalMovements', 'parliamentaryGroups', 'politicians', 'government']);
+const { store } = await import(`../src/core/store.js${v}`);
+const E = await import(`../src/core/social-engine.js${v}`), R = await import(`../src/data/simulation/social-rules.js${v}`);
+let passed = 0; const failures = [];
+const check = (label, ok) => { if (ok) passed++; else failures.push(label); };
+const refused = (label, fn, pattern = /./) => { try { fn(); failures.push(`${label}: accettato`); } catch (error) { check(`${label} (${error.message})`, pattern.test(error.message)); } };
+const DRAFT = { firstName: 'Paola', lastName: 'Serena', birthDate: '1979-07-07', gender: 'donna', region: 'Toscana', municipality: 'Siena', previousProfession: 'Insegnante', initialLevel: 'deputato', parliamentaryGroupId: 'cam-xix-02', parliamentStartMode: 'real-context', partyMode: 'new', partyName: 'Lista di prova', partyAbbreviation: 'LDP', partyColor: '#285c42', partyDescription: 'Prova.', partyOrientation: 'Altro', partyPosition: 'centro', policyPositions: { economia: 3, welfare: 3, ambiente: 3, europa: 3 } };
+{ const engine = await import(`../src/core/mp-engine.js${v}`); await engine.openEngine(async file => JSON.parse(await readFile(new URL(`../src/data/real/${file}`, import.meta.url), 'utf8'))); }
+store.createCareer(DRAFT, real.realDatabase.parties, real.realDatabase.parliamentaryGroups);
+store.setHeadlessVoter(() => 'favorevole');
+const st = () => store.getState(), rich = () => { const g = st().game; g.week.ap = 6; g.resources.politicalCapital = 60; };
+const week = () => store.advanceTurn(1, { mode: 'delega', delegate: true });
+week(); week(); rich();
+let w = store.socialView(); const view = () => store.socialView(), stat = metric => st().dataset.statistics.find(item => item.subjectId === st().career.playerId && item.metric === metric).value;
+check('le tendenze hanno un tema e un calore', w.trends.length === 5 && w.trends.every(item => item.heat >= 5 && item.heat <= 100));
+check('gli altri pubblicano ogni settimana', w.feed.length >= 5 && w.feed.every(item => item.text && item.author && !item.text.includes('{}')));
+check('partiti di governo e di opposizione dicono cose diverse', w.feed.filter(item => item.situation === 'governo').every(item => st().world.parties.find(p => p.id === item.partyId)?.governing) && w.feed.filter(item => item.situation === 'opposizione').every(item => !st().world.parties.find(p => p.id === item.partyId)?.governing));
+const hot = w.trends[0].area, calm = E.forecast(st(), { kind: 'dichiarazione', tone: 'misurato', area: hot }), loud = E.forecast(st(), { kind: 'dichiarazione', tone: 'polemico', area: hot });
+check('il tono polemico arriva più lontano ma costa fiducia', loud.views > calm.views && loud.trust < calm.trust && loud.heat > calm.heat);
+check('una proposta senza programma perde credibilità', E.forecast(st(), { kind: 'proposta', tone: 'misurato', area: 'turismo' }).trust < 0);
+const before = ['popularity', 'reputation', 'notoriety'].map(stat);
+store.publishSocial({ kind: 'dichiarazione', tone: 'misurato', area: hot }); store.publishSocial({ kind: 'domanda', tone: 'misurato', area: 'scuola' }); store.publishSocial({ kind: 'racconto', tone: 'polemico', area: 'casa', text: 'Oggi in periferia ho ascoltato chi aspetta una casa.' });
+check('pubblicare non regala subito nulla', JSON.stringify(['popularity', 'reputation', 'notoriety'].map(stat)) === JSON.stringify(before));
+refused('quarto post', () => store.publishSocial({ kind: 'domanda', tone: 'misurato', area: 'scuola' }), /già pubblicato/);
+refused('link nel testo', () => { const s = structuredClone(st()); s.game.social.used.posts = 0; E.publish(s, { kind: 'domanda', area: 'scuola', text: 'guardate https://esempio' }); }, /link/);
+rich(); const ap = st().game.week.ap; store.publishSocial({ net: 'visione', kind: 'territorio', area: 'lavoro' }); check('una clip costa un giorno', st().game.week.ap === ap - 1 && view().posts[0].lines.length === 3);
+refused('risultato inventato', () => { const s = structuredClone(st()); s.game.social.used.clips = 0; E.publish(s, { net: 'visione', kind: 'risultato', moment: 'niente' }); }, /risultato vero/);
+const post = view().posts.find(item => item.comments.length > 1), [c1, c2] = post.comments;
+store.replySocial(c1.id, 'spiega'); refused('rispondere due volte', () => store.replySocial(c1.id, 'spiega'), /già risposto/); store.manageSocial('nascondi', c2.id); check('si nasconde un commento', view().posts.find(item => item.id === post.id).comments[1].hidden);
+store.manageSocial('fissa', post.id); check('si fissa un post', view().posts.find(item => item.id === post.id).pinned);
+const other = view().feed.find(item => item.partyId && item.partyId !== st().world.playerPartyId), rel = st().world.parties.find(p => p.id === other.partyId).playerRelation; store.reactSocial(other.id, 'condividi'); check('condividere migliora i rapporti', st().world.parties.find(p => p.id === other.partyId).playerRelation > rel); refused('reagire due volte', () => store.reactSocial(other.id, 'critica'), /già reagito/);
+const g = view().groups[0]; store.socialGroup('entra', g.id); store.socialGroup('discussione', g.id, { area: 'casa' }); refused('due attività nella stessa settimana', () => store.socialGroup('incontro', g.id), /già fatto/); rich(); store.socialGroup('crea', null, { name: 'Amici del centro storico', category: 'cultura' }); check('si crea un gruppo', view().groups[0].mine && view().groups[0].name === 'Amici del centro storico');
+store.setSocialProfile({ name: 'Paola per Siena', bio: 'Ascolto prima, decido dopo.', privacy: { numeri: 'io', partita: 'squadra' } }); check('il profilo si modifica', view().profile.name === 'Paola per Siena' && view().profile.privacy.numeri === 'io'); refused('contatti nella descrizione', () => store.setSocialProfile({ bio: 'scrivete a www.esempio' }), /link/);
+check('la partita non riceve i numeri privati né i testi liberi', (pub => pub.followers === null && pub.posts.every(item => item.views === null) && !pub.posts.some(item => /periferia/.test(item.text)))(E.publicSocial(st(), { mate: true })) && E.publicSocial(st(), { mate: false }) === null);
+const followers = view().followers.piazza; week(); w = view(); const last = w.history.at(-1);
+check('la settimana assesta visualizzazioni e seguaci', last.views > 0 && w.followers.piazza !== followers);
+check('gli effetti stanno nei limiti settimanali', Object.entries(last.stats).every(([key, value]) => Math.abs(value) <= R.SOCIAL.caps[key]));
+{ const s = structuredClone(st()); s.game.social.followers = { piazza: 5000000, visione: 5000000 }; s.game.social.week = 0; s.game.social.posts = Array.from({ length: 12 }, (_, i) => ({ id: `post-${900 + i}`, net: 'piazza', kind: 'dichiarazione', week: s.game.week.index, trust: 1, heat: 0.1, views: 0, target: 9e6, settled: 0, comments: [] })); const out = E.socialWeek(s); check('milioni di seguaci non comprano voti', out.stats.popularity <= 0.35 && out.stats.notoriety <= 1.2); }
+{ const s = structuredClone(st()); s.game.social.week = 0; s.game.social.posts = [{ id: 'post-999', net: 'piazza', kind: 'dichiarazione', week: s.game.week.index, trust: -0.9, heat: 0.9, views: 0, target: 40000, settled: 0, comments: [] }]; const out = E.socialWeek(s); check('un post che divide porta attenzione e toglie fiducia', out.stats.notoriety > 0 && out.stats.reputation < 0 && (out.stats.popularity ?? 0) <= 0); }
+check('stesso stato, stessa settimana', JSON.stringify(E.npcPosts(st())) === JSON.stringify(E.npcPosts(st())));
+for (let i = 0; i < 12; i++) week(); w = view(); check('dopo mesi i dati restano contenuti', w.feed.length <= R.SOCIAL.feed && JSON.stringify(st().game.social).length < 60000, JSON.stringify(st().game.social).length);
+const texts = w.feed.map(item => `${item.author}: ${item.text}`); check(`i contenuti variano (${new Set(texts).size} su ${texts.length})`, new Set(texts).size >= texts.length * 0.85);
+check('chi smette di scrivere perde lentamente seguaci', w.history.at(-1).piazza < w.history.at(-6).piazza);
+console.log(`check-social: ${passed} superati, ${failures.length} falliti (${JSON.stringify(st().game.social).length} byte)`); for (const item of failures) console.log('KO', item); process.exit(failures.length ? 1 : 0);

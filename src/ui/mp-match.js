@@ -1,18 +1,18 @@
 // MULTIPLAYER — the pages of a match (Turno, Il tuo partito, Trattative, Classifica / Il tuo percorso, Cronaca), the room before it and the final screen. They are pages of the game: the header with the politician
 // and the main action, the resources of the week, the catalogue of the activities, the drawers, the section heroes and the cards are the markup of the career (game-mode.js, sections-kit.js), filled with what the
 // server says of this match. Nothing here computes a result: every figure comes from the Worker, and what the engine does not have is not shown.
-import { sectionHero, badge, card, empty, esc, euro, kpi, num } from './sections-kit.js?v=20261224-12';
-import { CATEGORY_VISUALS, glyph } from './visuals.js?v=20261224-12';
-import { localeOf } from '../core/i18n.js?v=20261224-12';
-import { avatarFullSvg } from './stage-art.js?v=20261224-12';
-import { avatarForGender } from '../core/avatar.js?v=20261224-12';
-import { finalScene, momentScene } from './mp-scene.js?v=20261224-12';
-import * as v2 from './multiplayer-v2.js?v=20261224-12';
-import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, canPay, cannotPay, daysLeft, doneWeek, histOf, pct, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261224-12';
-import { reactionTray, thread, unreadBadge, conversationOf } from './mp-chat.js?v=20261224-12';
-import { reactionSvg } from './prize-art.js?v=20261224-12';
-import { accountLine, arrow, faceOf, matchPages, monogram, partyEmblem } from './mp-shell.js?v=20261224-12';
-import { decide, electionsPage, governmentPage, parliamentPage, pollsPage, programPage } from './mp-pages.js?v=20261224-12';
+import { sectionHero, badge, card, empty, esc, euro, kpi, num } from './sections-kit.js?v=20261224-13';
+import { CATEGORY_VISUALS, glyph } from './visuals.js?v=20261224-13';
+import { localeOf } from '../core/i18n.js?v=20261224-13';
+import { avatarFullSvg } from './stage-art.js?v=20261224-13';
+import { avatarForGender } from '../core/avatar.js?v=20261224-13';
+import { finalScene, momentScene } from './mp-scene.js?v=20261224-13';
+import * as v2 from './multiplayer-v2.js?v=20261224-13';
+import { DEAL_STATUS, S, STAT, WEEK_DAYS, dealTerms, effectText, canPay, cannotPay, daysLeft, doneWeek, histOf, pct, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261224-13';
+import { reactionTray, thread, unreadBadge, conversationOf } from './mp-chat.js?v=20261224-13';
+import { reactionSvg } from './prize-art.js?v=20261224-13';
+import { accountLine, arrow, faceOf, matchPages, monogram, partyEmblem } from './mp-shell.js?v=20261224-13';
+import { decide, electionsPage, governmentPage, parliamentPage, pollsPage, programPage } from './mp-pages.js?v=20261224-13';
 
 const CATEGORY = { territorio: 'Territorio', media: 'Media', partito: 'Partito', relazioni: 'Relazioni', risorse: 'Risorse', elezioni: 'Preparazione elettorale', parlamento: 'Istituzioni' };
 const ACTIVITY_ICON = { territorio: 'pin', media: 'mic', partito: 'flag', relazioni: 'link', risorse: 'money', elezioni: 'ballot', parlamento: 'dome' };

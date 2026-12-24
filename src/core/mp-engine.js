@@ -3,18 +3,18 @@
 //   · every command runs SEALED (sealed-run.js): the browser can repeat it and see the same result at once, but what counts is the state that comes out here;
 //   · what makes time pass runs with dice mixed with the SECRET of the match: the browser cannot foresee a week.
 // The data come from the files of the game through `read(file)` (the assets of the Worker, the disk in the tests).
-import { store } from './store.js?v=20261224-12';
-import { ensureEngines } from './late-engines.js?v=20261224-12';
-import { argsProblem, classOf, weekOptions } from './mp-commands.js?v=20261224-12';
-import { publicCard } from './match-metrics.js?v=20261224-12';
-import { commandSeed, commandTime, fingerprint, hash32, sealed } from './sealed-run.js?v=20261224-12';
-import { loadOptionalRealDocument, loadRealCollections, loadRealDocument, realDatabase, setDataReader } from '../data/repositories/real-data.js?v=20261224-12';
-import { PARTY_LINK_COLLECTIONS, governingEntityIds, politicalForces } from '../data/repositories/party-links.js?v=20261224-12';
-import { referenceGovernmentSpec } from '../data/repositories/government-reference.js?v=20261224-12';
-import { deputiesByRegion } from '../data/repositories/deputies.js?v=20261224-12';
-import { setModeRights } from '../data/mode-access.js?v=20261224-12';
-import './activity-scenes.js?v=20261224-12';
-import './merger-dissolution.js?v=20261224-12';
+import { store } from './store.js?v=20261224-13';
+import { ensureEngines } from './late-engines.js?v=20261224-13';
+import { argsProblem, classOf, weekOptions } from './mp-commands.js?v=20261224-13';
+import { publicCard } from './match-metrics.js?v=20261224-13';
+import { commandSeed, commandTime, fingerprint, hash32, sealed } from './sealed-run.js?v=20261224-13';
+import { loadOptionalRealDocument, loadRealCollections, loadRealDocument, realDatabase, setDataReader } from '../data/repositories/real-data.js?v=20261224-13';
+import { PARTY_LINK_COLLECTIONS, governingEntityIds, politicalForces } from '../data/repositories/party-links.js?v=20261224-13';
+import { referenceGovernmentSpec } from '../data/repositories/government-reference.js?v=20261224-13';
+import { deputiesByRegion } from '../data/repositories/deputies.js?v=20261224-13';
+import { setModeRights } from '../data/mode-access.js?v=20261224-13';
+import './activity-scenes.js?v=20261224-13';
+import './merger-dissolution.js?v=20261224-13';
 
 export const ENGINE_COLLECTIONS = [...new Set(['parties', 'politicalMovements', 'coalitions', 'twoPerThousand', 'realPolls', 'government', 'politicians', 'politicalFigures', 'parliamentaryGroups', ...PARTY_LINK_COLLECTIONS, 'offices', 'territorialUnits', 'municipalities'])];
 export const reference = governingIds => ({ twoPerThousand: realDatabase.twoPerThousand ?? [], parties: realDatabase.parties ?? [], movements: realDatabase.politicalMovements ?? [], coalitions: realDatabase.coalitions ?? [], polls: realDatabase.realPolls ?? [], electoralLists: realDatabase.electoralLists ?? [], governingIds, startDate: realDatabase.manifest?.scenarioDate ?? realDatabase.manifest?.snapshotDate });
@@ -111,7 +111,7 @@ export async function runMatchCommands({ state, commands, salt, secret, startedA
 const plain = value => { try { return value === undefined ? null : JSON.parse(JSON.stringify(value)); } catch { return null; } };
 // an asynchronous command stays sealed until its last step
 async function runLoaded(seed, now, work) { let open; const gate = new Promise(resolve => { open = resolve; }); let out; sealedAsync(seed, now, work).then(value => { out = { value }; open(); }, error => { out = { error }; open(); }); await gate; if (out.error) throw out.error; return out.value; }
-async function sealedAsync(seed, now, work) { const { sealOpen } = await import('./sealed-run.js?v=20261224-12'); const close = sealOpen(seed, now); try { return await work(); } finally { close(); } }
+async function sealedAsync(seed, now, work) { const { sealOpen } = await import('./sealed-run.js?v=20261224-13'); const close = sealOpen(seed, now); try { return await work(); } finally { close(); } }
 
 // The eve of a vote (live matches): the weeks run entrusted to the staff until the candidacies for that vote open, or for a year at most. A blocked calendar leaves the career where it is.
 export function reachElection({ state, type, salt, secret, startedAt }) {

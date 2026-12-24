@@ -4,13 +4,18 @@
 //   · concurrent callers share one load; after a failure the next call tries again (the module that failed to load is requested again under a retry stamp);
 //   · in a Node script (the test suites, no page) the module waits for them while it evaluates, so a script can import the store and use it at once.
 const LOADERS = {
-  news: () => import('./news-engine.js?v=20261224-11'),
-  regime: () => import('./regime-engine.js?v=20261224-11'),
-  scene: () => import('./scene-engine.js?v=20261224-11'),
-  referendum: () => import('./referendum-engine.js?v=20261224-11'),
-  lab: () => import('./test-lab.js?v=20261224-11')
+  news: () => import('./news-engine.js?v=20261224-13'),
+  regime: () => import('./regime-engine.js?v=20261224-13'),
+  scene: () => import('./scene-engine.js?v=20261224-13'),
+  referendum: () => import('./referendum-engine.js?v=20261224-13'),
+  lab: () => import('./test-lab.js?v=20261224-13'),
+  office: () => import('./party-office.js?v=20261224-13'),
+  plan: () => import('./campaign-plan.js?v=20261224-13'),
+  talks: () => import('./talks-engine.js?v=20261224-13'),
+  social: () => import('./social-engine.js?v=20261224-13'),
+  radical: () => import('./radical-change.js?v=20261224-13')
 };
-const FILES = { news: './news-engine.js', regime: './regime-engine.js', scene: './scene-engine.js', referendum: './referendum-engine.js', lab: './test-lab.js' };
+const FILES = { news: './news-engine.js', regime: './regime-engine.js', scene: './scene-engine.js', referendum: './referendum-engine.js', lab: './test-lab.js', office: './party-office.js', plan: './campaign-plan.js', talks: './talks-engine.js', social: './social-engine.js', radical: './radical-change.js' };
 const loaded = {};
 let pending = null;
 let attempts = 0;
@@ -42,7 +47,12 @@ export const late = {
   regime: () => need('regime'),
   scene: () => need('scene'),
   referendum: () => need('referendum'),
-  lab: () => need('lab')
+  lab: () => need('lab'),
+  office: () => need('office'),
+  plan: () => need('plan'),
+  talks: () => need('talks'),
+  social: () => need('social'),
+  radical: () => need('radical')
 };
 const call = (key, name) => (...args) => need(key)[name](...args);
 
@@ -92,3 +102,16 @@ export const fileRequest = call('referendum', 'fileRequest');
 export const isActive = call('referendum', 'isActive');
 export const maybeRevision = call('referendum', 'maybeRevision');
 export const requestConstitutional = call('referendum', 'requestConstitutional');
+
+// The edge of the system (radical-change.js): the pressure, the episodes, the movements.
+export const advanceMovement = call('radical', 'advanceMovement');
+export const advanceRadical = call('radical', 'advanceRadical');
+export const answerRadical = call('radical', 'answerRadical');
+export const createRadical = call('radical', 'createRadical');
+export const foundMovement = call('radical', 'foundMovement');
+export const legacyEffects = call('radical', 'legacyEffects');
+export const movementAct = call('radical', 'movementAct');
+export const movementDecide = call('radical', 'movementDecide');
+export const movementView = call('radical', 'movementView');
+export const promoteRadical = call('radical', 'promoteRadical');
+export const radicalView = call('radical', 'radicalView');

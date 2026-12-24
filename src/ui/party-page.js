@@ -1,25 +1,25 @@
 // PARTITO — the organisation seen from inside: identity, the player's role and odds, internal areas, members and
 // sections, the secretary's desk and the history. The real party stays a reference; everything inside is simulated.
-import { renderIndependentPath } from './independent-view.js?v=20261224-12';
-import { careerOverview } from '../core/career-overview.js?v=20261224-12';
-import { organOf, treasuryOutlook } from '../core/organization-engine.js?v=20261224-12';
-import { playerRoles } from '../core/roles.js?v=20261224-12';
-import { currentObjectiveLabel } from '../data/simulation/career-rules.js?v=20261224-12';
-import { formatDate } from '../core/time.js?v=20261224-12';
-import { lineChart, SERIES } from './charts.js?v=20261224-12';
-import { glyph } from './visuals.js?v=20261224-12';
-import { renderPartyPosition, renderSecretaryDesk } from './game-mode.js?v=20261224-12';
-import { renderOrganizationPanel } from './organization-mode.js?v=20261224-12';
-import { renderOddsCard } from './career-page.js?v=20261224-12';
-import { renderCommitteesPanel } from './committees-view.js?v=20261224-12';
-import { renderPartyLife } from './party-life-view.js?v=20261224-12';
-import { partyOpsAvailability } from '../core/career-engine.js?v=20261224-12';
-import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261224-12';
-import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261224-12';
-import { renderActionFirst } from './action-first.js?v=20261224-12';
-import { renderCardStudio, renderOperations, renderOrgDashboard } from './party-office-view.js?v=20261224-12';
-import { canPartyAct } from '../core/party-roles.js?v=20261224-12';
-import { donut } from './chart-kit.js?v=20261224-12';
+import { renderIndependentPath } from './independent-view.js?v=20261224-13';
+import { careerOverview } from '../core/career-overview.js?v=20261224-13';
+import { organOf, treasuryOutlook } from '../core/organization-engine.js?v=20261224-13';
+import { playerRoles } from '../core/roles.js?v=20261224-13';
+import { currentObjectiveLabel } from '../data/simulation/career-rules.js?v=20261224-13';
+import { formatDate } from '../core/time.js?v=20261224-13';
+import { lineChart, SERIES } from './charts.js?v=20261224-13';
+import { glyph } from './visuals.js?v=20261224-13';
+import { renderPartyPosition, renderSecretaryDesk } from './game-mode.js?v=20261224-13';
+import { renderOrganizationPanel } from './organization-mode.js?v=20261224-13';
+import { renderOddsCard } from './career-page.js?v=20261224-13';
+import { renderCommitteesPanel } from './committees-view.js?v=20261224-13';
+import { renderPartyLife } from './party-life-view.js?v=20261224-13';
+import { partyOpsAvailability } from '../core/career-engine.js?v=20261224-13';
+import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261224-13';
+import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261224-13';
+import { renderActionFirst } from './action-first.js?v=20261224-13';
+import { renderCardStudio, renderOperations, renderOrgDashboard } from './party-office-view.js?v=20261224-13';
+import { canPartyAct } from '../core/party-roles.js?v=20261224-13';
+import { donut } from './chart-kit.js?v=20261224-13';
 
 const SOURCE_LABELS = { real: 'Dato reale verificato', user: 'Creato da te', simulation: 'Simulazione' };
 const partyName = party => party?.officialName ?? party?.name ?? 'Partito';

@@ -1,18 +1,18 @@
 // THE ONE MATRIX: Mode → Form of State → Role → Powers → Institutions → Organisations → Pages. Every screen asks this module what exists in the career, so no page keeps its own (and contradictory) rule:
 // the institutions of a form come from game-modes.js (FORM_INSTITUTIONS), the roles and their powers from REGIME_ROLES, the organisations from regime-people.js (ORG_SPECS); what this file adds is which PAGES
 // the form really has, what each is called there and where the person goes when a page does not exist. A classic career (no form, or a form that is a republic) is never touched: everything stays.
-import { FORMS, FORM_INSTITUTIONS, SCENARIOS, SCENARIO_ROLES, REGIME_ROLES, formAllows } from './game-modes.js?v=20261224-11';
-import { orgSpecsOf } from './regime-people.js?v=20261224-11';
+import { FORMS, FORM_INSTITUTIONS, SCENARIOS, SCENARIO_ROLES, REGIME_ROLES, formAllows } from './game-modes.js?v=20261224-13';
+import { orgSpecsOf } from './regime-people.js?v=20261224-13';
 
 // The page → the institution it needs. A page whose institution the form does not have is not listed, and when reached by address it says so and points to the page that replaces it.
 export const PAGE_REQUIRES = Object.freeze({
-  partito: 'parties', 'partiti-lista': 'parties', sondaggi: 'parties',
+  partito: 'parties', trattative: 'parties', 'partiti-lista': 'parties', sondaggi: 'parties',
   elezioni: 'elections', risultati: 'elections',
   leggi: 'parliament', attuazione: 'parliament', iniziative: 'parliament', referendum: 'parliament'
 });
 const NEED_TEXT = Object.freeze({ parties: 'non ci sono partiti liberi', elections: 'non si tengono elezioni libere', parliament: 'non c’è un Parlamento che vota le leggi' });
 // where the person goes instead (the page that holds what the regime has in place of it)
-const INSTEAD = Object.freeze({ partito: 'persone', 'partiti-lista': 'persone', sondaggi: 'regime', elezioni: 'regime', risultati: 'regime', leggi: 'governo', attuazione: 'governo', iniziative: 'governo', referendum: 'governo' });
+const INSTEAD = Object.freeze({ partito: 'persone', trattative: 'persone', 'partiti-lista': 'persone', sondaggi: 'regime', elezioni: 'regime', risultati: 'regime', leggi: 'governo', attuazione: 'governo', iniziative: 'governo', referendum: 'governo' });
 const INSTEAD_LABEL = Object.freeze({ persone: 'le organizzazioni del regime', regime: 'la pagina dell’ordinamento', governo: 'il Governo e gli apparati' });
 export function pageAvailability(form, page) {
   const need = PAGE_REQUIRES[page];

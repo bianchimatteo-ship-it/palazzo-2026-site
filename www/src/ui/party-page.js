@@ -1,23 +1,25 @@
 // PARTITO — the organisation seen from inside: identity, the player's role and odds, internal areas, members and
 // sections, the secretary's desk and the history. The real party stays a reference; everything inside is simulated.
-import { renderIndependentPath } from './independent-view.js?v=20261224-11';
-import { careerOverview } from '../core/career-overview.js?v=20261224-11';
-import { organOf, treasuryOutlook } from '../core/organization-engine.js?v=20261224-11';
-import { playerRoles } from '../core/roles.js?v=20261224-11';
-import { currentObjectiveLabel } from '../data/simulation/career-rules.js?v=20261224-11';
-import { formatDate } from '../core/time.js?v=20261224-11';
-import { lineChart, SERIES } from './charts.js?v=20261224-11';
-import { glyph } from './visuals.js?v=20261224-11';
-import { renderPartyPosition, renderSecretaryDesk } from './game-mode.js?v=20261224-11';
-import { renderOrganizationPanel } from './organization-mode.js?v=20261224-11';
-import { renderOddsCard } from './career-page.js?v=20261224-11';
-import { renderCommitteesPanel } from './committees-view.js?v=20261224-11';
-import { renderPartyLife } from './party-life-view.js?v=20261224-11';
-import { partyOpsAvailability } from '../core/career-engine.js?v=20261224-11';
-import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261224-11';
-import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261224-11';
-import { renderActionFirst } from './action-first.js?v=20261224-11';
-import { donut } from './chart-kit.js?v=20261224-11';
+import { renderIndependentPath } from './independent-view.js?v=20261224-13';
+import { careerOverview } from '../core/career-overview.js?v=20261224-13';
+import { organOf, treasuryOutlook } from '../core/organization-engine.js?v=20261224-13';
+import { playerRoles } from '../core/roles.js?v=20261224-13';
+import { currentObjectiveLabel } from '../data/simulation/career-rules.js?v=20261224-13';
+import { formatDate } from '../core/time.js?v=20261224-13';
+import { lineChart, SERIES } from './charts.js?v=20261224-13';
+import { glyph } from './visuals.js?v=20261224-13';
+import { renderPartyPosition, renderSecretaryDesk } from './game-mode.js?v=20261224-13';
+import { renderOrganizationPanel } from './organization-mode.js?v=20261224-13';
+import { renderOddsCard } from './career-page.js?v=20261224-13';
+import { renderCommitteesPanel } from './committees-view.js?v=20261224-13';
+import { renderPartyLife } from './party-life-view.js?v=20261224-13';
+import { partyOpsAvailability } from '../core/career-engine.js?v=20261224-13';
+import { OP_COSTS, OP_COOLDOWNS } from '../core/party-ops-engine.js?v=20261224-13';
+import { arrow, badge, bar, card, esc, euro, num, pct, sectionHero, sectionTabs, signed, table } from './sections-kit.js?v=20261224-13';
+import { renderActionFirst } from './action-first.js?v=20261224-13';
+import { renderCardStudio, renderOperations, renderOrgDashboard } from './party-office-view.js?v=20261224-13';
+import { canPartyAct } from '../core/party-roles.js?v=20261224-13';
+import { donut } from './chart-kit.js?v=20261224-13';
 
 const SOURCE_LABELS = { real: 'Dato reale verificato', user: 'Creato da te', simulation: 'Simulazione' };
 const partyName = party => party?.officialName ?? party?.name ?? 'Partito';
@@ -158,7 +160,7 @@ function independentPaths(state) {
     <div class="sx-actions"><button type="button" class="primary-button" data-action="scroll-to" data-target="fonda-partito">Fonda un nuovo partito ${arrow}</button><button type="button" class="secondary-button" data-action="scroll-to" data-target="aderisci-partito">Aderisci a un partito</button></div>` });
 }
 
-export function renderPartyPage(state, { tab = null, record = null, logoFor = () => null, selectable = [], territory = {}, filters = {}, leavePreview = null } = {}) {
+export function renderPartyPage(state, { tab = null, record = null, logoFor = () => null, selectable = [], territory = {}, filters = {}, leavePreview = null, office = null } = {}) {
   if (!state.game) return '';
   const party = state.game.party;
   const tabs = partyTabs(state);
@@ -169,9 +171,9 @@ export function renderPartyPage(state, { tab = null, record = null, logoFor = ()
   else if (active === 'panoramica') body = `${alerts(state)}<div class="pp-cols"><div>${card({ kicker: 'IDENTITÀ', title: partyName(record) || party.label, body: identity(party, record, logoFor) })}${card({ kicker: 'EQUILIBRI INTERNI · SIMULATI', title: 'Le aree del partito', body: currentsCard(party) })}</div><div>${card({ kicker: 'LA TUA POSIZIONE · SIMULAZIONE', title: party.rankTitle, body: positionCard(state, track) })}${card({ kicker: 'NEL PAESE', title: 'Il partito nei sondaggi', body: countryCard(state) })}</div></div>${membershipCard(state, leavePreview)}`;
   else if (active === 'ruoli') body = `${track?.odds ? renderOddsCard(track) : ''}${renderPartyPosition(state, { parties: selectable, withSecretary: false })}`;
   else if (active === 'vita') body = renderPartyLife(state, filters);
-  else if (active === 'organizzazione') body = party.org ? `<section class="sx-card pp-org">${renderOrganizationPanel(state)}</section>` : '<p class="sx-empty">Organizzazione non disponibile.</p>';
+  else if (active === 'organizzazione') body = party.org ? `<section class="sx-card pp-org">${renderOrganizationPanel(state, { dashboard: renderOrgDashboard(state), cardStudio: state.ui?.orgTab === 'tessera' ? renderCardStudio(state, { filters, record, logoFor, canDecide: canPartyAct(party, 'quota-tesseramento').ok }) : ' ' })}</section>` : '<p class="sx-empty">Organizzazione non disponibile.</p>';
   else if (active === 'territorio') body = renderCommitteesPanel(state, territory);
-  else if (active === 'segreteria') body = renderSecretaryDesk(state);
+  else if (active === 'segreteria') body = `${party.org ? renderOperations(state, office) : ''}${renderSecretaryDesk(state)}`;
   else body = historyTab(state);
   const troubled = (party?.org?.committees ?? []).filter(item => ['crisi', 'perdita-controllo'].includes(item.status)).length;
   const openRequests = (party?.life?.requests ?? []).filter(item => ['aperta', 'trattativa'].includes(item.stage)).length;

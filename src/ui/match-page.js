@@ -1,11 +1,11 @@
 // INSIDE A MULTIPLAYER CAREER: the pages are the ones of the career; here there is only what a match adds to them: the thin bar with the two sides, the clock and the way out, the page «La sfida»
 // (<politicando-match>, ui/mp-career-view.js) and the word of the server when it corrects something.
-import { act, canPlay, markRead, match, onMatch, openMatchCareer, refresh, remote, resync, serverNow, unread, waitingForOthers } from '../core/mp-career-client.js?v=20261224-12';
-import { leaveMatch } from '../core/match-guest.js?v=20261224-12';
-import { keepNames } from '../core/i18n.js?v=20261224-12';
-import { answer, clockText, dashboard, matchStyle, submitted, tickClocks } from './mp-career-view.js?v=20261224-12';
-import { esc, num } from './sections-kit.js?v=20261224-12';
-import { glyph } from './visuals.js?v=20261224-12';
+import { act, canPlay, markRead, match, onMatch, openMatchCareer, refresh, remote, resync, serverNow, unread, waitingForOthers } from '../core/mp-career-client.js?v=20261224-13';
+import { leaveMatch } from '../core/match-guest.js?v=20261224-13';
+import { keepNames } from '../core/i18n.js?v=20261224-13';
+import { answer, clockText, dashboard, matchStyle, submitted, tickClocks } from './mp-career-view.js?v=20261224-13';
+import { esc, num } from './sections-kit.js?v=20261224-13';
+import { glyph } from './visuals.js?v=20261224-13';
 let store = null, redraw = () => {}, bar = null, lastResult = false; const hosts = new Set(), ui = { tab: 'confronto', metric: 's', error: '' };
 export { act, match, refresh, remote, resync };
 export async function openMatch(theStore, target) {

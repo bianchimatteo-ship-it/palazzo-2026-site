@@ -1,12 +1,12 @@
 // THE CHALLENGE — what the players of a Multiplayer career have in common, on one page: who is ahead and why, agreements and public attacks, the debate, the team, what happened, the rules and the pauses.
 // The same page is read by who plays (inside the career), by who watches and by who opens a match that is over. It draws; the answers of its buttons are given by whoever shows it (data-mc-*).
-import { badge, card, empty, esc, kpiStrip, num, pct, sectionHero, sectionTabs, table } from './sections-kit.js?v=20261224-12';
-import { emblem, glyph } from './visuals.js?v=20261224-12';
-import { avatarSvg } from './avatar-svg.js?v=20261224-12';
-import { avatarForGender } from '../core/avatar.js?v=20261224-12';
-import { localeOf } from '../core/i18n.js?v=20261224-12';
-import { DEBATE_TOPICS, PHASES } from '../data/match-debate.js?v=20261224-12';
-import { DEBATE, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, PACTS, PARTS, PAUSE, ROLES, SCENARIOS, STARTS, ladderLabel } from '../data/match-rules.js?v=20261224-12';
+import { badge, card, empty, esc, kpiStrip, num, pct, sectionHero, sectionTabs, shareButton, table } from './sections-kit.js?v=20261224-13';
+import { emblem, glyph } from './visuals.js?v=20261224-13';
+import { avatarSvg } from './avatar-svg.js?v=20261224-13';
+import { avatarForGender } from '../core/avatar.js?v=20261224-13';
+import { localeOf } from '../core/i18n.js?v=20261224-13';
+import { DEBATE_TOPICS, PHASES } from '../data/match-debate.js?v=20261224-13';
+import { DEBATE, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, PACTS, PACT_LIMITS, PARTS, PAUSE, ROLES, SCENARIOS, STARTS, ladderLabel } from '../data/match-rules.js?v=20261224-13';
 
 const when = iso => new Date(iso).toLocaleString(localeOf(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 export const clockText = ms => { const s = Math.max(0, Math.round(ms / 1000)); if (s < 3600) return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; const h = Math.floor(s / 3600); return h < 48 ? `${h} ore` : `${Math.floor(h / 24)} giorni`; };
@@ -42,17 +42,34 @@ const comparison = (room, metric) => `${room.result ? resultCard(room) : ''}<sec
 const WHY = { punteggio: 'ha il punteggio più alto alla fine del calendario.', traguardo: 'è arrivato per primo a Palazzo Chigi.', ritiro: 'vince perché l’avversario si è ritirato.', assenza: 'vince perché l’avversario ha giocato meno di un terzo delle settimane.' };
 function resultCard(room) {
   const { result } = room, winners = room.seats.filter(item => item.team === result.winner).map(item => esc(item.name)).join(' e '), mine = room.mine ? result.winner === null ? 'Partita in parità' : result.winner === room.mine.team ? 'Hai vinto' : 'Hai perso' : 'Partita conclusa';
-  return `<section class="mc-result${room.mine && result.winner === room.mine.team ? ' is-won' : ''}" data-mc-result><strong>${mine}</strong><p>${result.winner ? `<span data-no-translate>${winners}</span> ${WHY[result.why] ?? WHY.punteggio}` : result.why === 'nessuno' ? 'Nessuno dei due ha giocato almeno un terzo delle settimane: la partita non conta per la classifica.' : 'Stesso punteggio: nessun vincitore.'}</p>${room.config.ranked ? `<small>${esc(room.ladderLabel)}</small>` : '<small>Partita amichevole, fuori classifica</small>'}</section>`;
+  return `<section class="mc-result${room.mine && result.winner === room.mine.team ? ' is-won' : ''}" data-mc-result><strong>${mine}</strong><p>${result.winner ? `<span data-no-translate>${winners}</span> ${WHY[result.why] ?? WHY.punteggio}` : result.why === 'nessuno' ? 'Nessuno dei due ha giocato almeno un terzo delle settimane: la partita non conta per la classifica.' : 'Stesso punteggio: nessun vincitore.'}</p>${room.config.ranked ? `<small>${esc(room.ladderLabel)}</small>` : '<small>Partita amichevole, fuori classifica</small>'}${room.mine && result.winner ? shareButton({ kind: 'partita', headline: mine, big: `${num(room.totals[room.mine.team - 1], 0)} a ${num(room.totals[2 - room.mine.team], 0)}`, text: `Contro ${room.seats.filter(item => item.team !== room.mine.team).map(item => item.name).join(' e ')}`, detail: room.config.ranked ? room.ladderLabel : null }) : ''}</section>`;
 }
 
 // ---------- between the two ----------
-const STATE = { proposto: ['In attesa', 'warn'], attivo: ['In corso', 'good'], rifiutato: ['Rifiutato', 'neutral'], scaduto: ['Scaduto', 'neutral'], rotto: ['Rotto', 'bad'] };
+const STATE = { proposto: ['In attesa', 'warn'], attivo: ['In corso', 'good'], rifiutato: ['Rifiutato', 'neutral'], scaduto: ['Scaduto', 'neutral'], rotto: ['Rotto', 'bad'], ritirato: ['Ritirato', 'neutral'], concluso: ['Concluso', 'neutral'] };
+const termsLine = (terms, room) => `${terms.weeks} settimane${terms.capital ? `; ${terms.pays === room.mine?.seat ? 'dai tu' : `dà ${esc(room.seats.find(seat => seat.seat === terms.pays)?.name ?? '')}`} ${terms.capital} di capitale politico` : ''}${terms.guarantee ? '; con garanzia: chi rompe paga il doppio' : ''}`;
+// the terms of a pact, to propose or to answer: how long, who gives political capital to whom, the guarantee
+function termsForm(kind, terms, { mine, other }) {
+  const spans = PACT_LIMITS.spans[kind];
+  return `<div class="mc-terms" data-mc-terms><label class="mc-field"><span>Durata</span><select data-term="weeks">${spans.map(weeks => `<option value="${weeks}"${weeks === terms.weeks ? ' selected' : ''}>${weeks} settimane</option>`).join('')}</select></label>
+    <label class="mc-field"><span>In cambio</span><select data-term="exchange"><option value="">Niente</option>${[[mine, 'Dai tu'], [other, 'Ricevi']].map(([seat, label]) => Array.from({ length: PACT_LIMITS.capital }, (_, index) => index + 1).map(points => `<option value="${seat}|${points}"${terms.capital === points && terms.pays === seat ? ' selected' : ''}>${label} ${points} di capitale politico</option>`).join('')).join('')}</select></label>
+    <label class="mc-check"><input type="checkbox" data-term="guarantee"${terms.guarantee ? ' checked' : ''}> <span>Con garanzia: chi rompe paga il doppio</span></label></div>`;
+}
+const readTerms = box => { if (!box) return undefined; const [pays, capital] = (box.querySelector('[data-term="exchange"]').value || '|0').split('|'); return { weeks: Number(box.querySelector('[data-term="weeks"]').value), capital: Number(capital), pays: pays || null, guarantee: box.querySelector('[data-term="guarantee"]').checked }; };
+function dealCard(deal, room, open, other) {
+  const [label, tone] = STATE[deal.status], mine = room.mine?.seat, terms = deal.terms, turn = open && deal.status === 'proposto' && terms?.turn === mine, waiting = open && deal.status === 'proposto' && terms && !turn, last = terms && terms.round >= PACT_LIMITS.rounds;
+  const log = terms?.log?.length > 1 ? `<details class="mc-log"><summary>Le proposte (${terms.log.length})</summary><ol>${terms.log.map(item => `<li><b>${item.seat === mine ? 'Tu' : esc(room.seats.find(seat => seat.seat === item.seat)?.name ?? '')}</b> ${termsLine(item, room)}</li>`).join('')}</ol></details>` : '';
+  const act = (answer, text, kind) => `<button type="button" class="${kind}-button" data-mc-answer="${answer}" data-id="${deal.id}" data-round="${terms?.round ?? 1}">${text}</button>`;
+  return `<article class="mc-deal"><div><strong>${esc(PACTS[deal.kind].label)}</strong><small>${deal.from === mine ? 'Proposto da te a' : 'Proposto da'} ${name(other)}</small>${terms ? `<p>${termsLine(terms, room)}</p>` : ''}</div>${badge(turn ? 'Tocca a te' : label, tone)}
+    ${turn ? `<span class="mc-actions">${act('accetta', 'Accetta', 'primary')}${act('rifiuta', 'Rifiuta', 'ghost')}</span>${last ? '' : `<details class="mc-counter"><summary>Rispondi con altre condizioni</summary>${termsForm(deal.kind, terms, { mine, other: other.seat })}${act('controproposta', 'Invia la controproposta', 'secondary')}</details>`}` : waiting ? `<span class="mc-actions"><small>Aspetti la risposta</small>${act('ritira', 'Ritira', 'ghost')}</span>` : open && deal.status === 'attivo' && terms ? act('rompi', 'Rompi l’accordo', 'ghost danger').replace('ghost danger-button', 'ghost-button danger') : ''}${log}</article>`;
+}
 function relations(room, ui) {
   const rivals = room.seats.filter(item => !mateOf(room, item) && item.status !== 'uscito'), of = seat => room.seats.find(item => item.seat === seat), open = room.status === 'running' && room.mine;
   const pick = rivals.length > 1 ? `<label class="mc-field"><span>Con chi</span><select data-mc-to>${rivals.map(seat => `<option value="${seat.seat}"${ui.to === seat.seat ? ' selected' : ''}>${esc(seat.name)}</option>`).join('')}</select></label>` : '';
-  return `${open ? card({ title: 'Proponi un accordo', body: `${pick}<div class="mc-cards">${Object.values(PACTS).map(pact => `<button type="button" class="mc-act" data-mc-pact="${pact.id}">${glyph('link', 20)}<strong>${esc(pact.label)}</strong><small>${esc(pact.text)}</small></button>`).join('')}</div>` }) : ''}
+  const against = rivals.find(seat => seat.seat === ui.to) ?? rivals[0];
+  return `${open && against ? card({ title: 'Proponi un accordo', body: `${pick}<div class="mc-cards">${Object.values(PACTS).map(pact => `<article class="mc-act mc-offer">${glyph('link', 20)}<strong>${esc(pact.label)}</strong><small>${esc(pact.text)}</small><details><summary>Condizioni</summary>${termsForm(pact.id, { weeks: pact.weeks, capital: 0, pays: null, guarantee: false }, { mine: room.mine.seat, other: against.seat })}</details><button type="button" class="secondary-button" data-mc-pact="${pact.id}">Proponi</button></article>`).join('')}</div>` }) : ''}
   ${open ? card({ title: 'Attacca in pubblico', body: `<div class="mc-cards">${Object.values(JABS).map(jab => `<button type="button" class="mc-act" data-mc-jab="${jab.id}">${glyph('megaphone', 20)}<strong>${esc(jab.label)}</strong><small>${esc(jab.text)}</small><small class="mc-cost">${jab.capital} di capitale politico</small></button>`).join('')}</div><p class="mc-note">Una volta ogni ${JAB_GAP_WEEKS} settimane. L’effetto arriva quando si chiude la settimana di ciascuno.</p>` }) : ''}
-  ${card({ title: 'Accordi della partita', body: room.deals.length ? `<div class="mc-list">${room.deals.map(deal => { const [label, tone] = STATE[deal.status], other = of(deal.from === room.mine?.seat ? deal.to : deal.from); return `<article><div><strong>${esc(PACTS[deal.kind].label)}</strong><small>${deal.from === room.mine?.seat ? 'Proposto da te a' : 'Proposto da'} ${name(other)}</small></div>${badge(label, tone)}${open && deal.status === 'proposto' && deal.to === room.mine.seat ? `<span class="mc-actions"><button type="button" class="primary-button" data-mc-answer="accetta" data-id="${deal.id}">Accetta</button><button type="button" class="ghost-button" data-mc-answer="rifiuta" data-id="${deal.id}">Rifiuta</button></span>` : open && deal.status === 'attivo' ? `<button type="button" class="ghost-button danger" data-mc-answer="rompi" data-id="${deal.id}">Rompi l’accordo</button>` : ''}</article>`; }).join('')}</div>` : empty('Nessun accordo fra voi, per ora.') })}`;
+  ${card({ title: 'Accordi della partita', body: room.deals.length ? `<div class="mc-list">${room.deals.map(deal => dealCard(deal, room, open, of(deal.from === room.mine?.seat ? deal.to : deal.from))).join('')}</div>` : empty('Nessun accordo fra voi, per ora.') })}`;
 }
 
 // ---------- the debate ----------
@@ -111,8 +128,8 @@ export async function answer(event, room, ui, api, redraw) {
   if (d.mcLeave !== undefined && !ui.leaving) { ui.leaving = true; el.textContent = 'Conferma: mi ritiro'; return true; }
   el.disabled = true; ui.error = '';
   try {
-    if (d.mcPact) await api('pact', { kind: d.mcPact, to }); else if (d.mcJab) await api('jab', { kind: d.mcJab, to });
-    else if (d.mcAnswer) await api('answer', { id: d.id, answer: d.mcAnswer }); else if (d.mcSay) await api('debate', { id: d.id, phase: Number(d.phase), choice: d.mcSay });
+    if (d.mcPact) await api('pact', { kind: d.mcPact, to, terms: readTerms(el.closest('.mc-offer')?.querySelector('[data-mc-terms]')) }); else if (d.mcJab) await api('jab', { kind: d.mcJab, to });
+    else if (d.mcAnswer) await api('answer', { id: d.id, answer: d.mcAnswer, round: Number(d.round), terms: d.mcAnswer === 'controproposta' ? readTerms(el.closest('.mc-counter')?.querySelector('[data-mc-terms]')) : undefined }); else if (d.mcSay) await api('debate', { id: d.id, phase: Number(d.phase), choice: d.mcSay });
     else if (d.mcDebateNew !== undefined) await api('debate', { topic: root.querySelector('[data-mc-topic]')?.value, to }); else if (d.mcDebateAnswer) await api('debate', { id: d.id, accept: d.mcDebateAnswer === 'si' });
     else if (d.mcPauseLive !== undefined) await api('pause', {}); else if (d.mcSubstitute) await api('substitute', { seat: d.mcSubstitute, name: root.querySelector(`[data-mc-sub="${d.mcSubstitute}"]`)?.value.trim() || undefined });
     else if (d.mcLeave !== undefined) { ui.leaving = false; await api('leave'); }
@@ -127,4 +144,4 @@ export async function submitted(event, ui, api, redraw) {
   redraw(); return true;
 }
 export function tickClocks(root, now) { for (const el of root.querySelectorAll('[data-mc-until]')) { const left = Date.parse(el.dataset.mcUntil) - now; el.textContent = clockText(left); el.classList.toggle('is-short', left < 20000); } }
-export const matchStyle = (doc = document) => doc.querySelector('link[data-match-css]') ? Promise.resolve() : new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.dataset.matchCss = ''; link.href = new URL('../match.css?v=20261224-12', import.meta.url).href; link.onload = link.onerror = resolve; doc.head.append(link); });
+export const matchStyle = (doc = document) => doc.querySelector('link[data-match-css]') ? Promise.resolve() : new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.dataset.matchCss = ''; link.href = new URL('../match.css?v=20261224-13', import.meta.url).href; link.onload = link.onerror = resolve; doc.head.append(link); });

@@ -49,7 +49,17 @@ export const PACTS = Object.freeze({
   'agenda-comune': { id: 'agenda-comune', label: 'Agenda comune', weeks: 8, text: 'Un tema portato avanti insieme: un po’ di influenza per entrambi, subito.', stats: { influence: 1 } },
   'confronto-pubblico': { id: 'confronto-pubblico', label: 'Confronto pubblico', weeks: 2, text: 'Un incontro davanti al pubblico: notorietà per entrambi.', stats: { notoriety: 1.2 } }
 });
-export const PACT_LIMITS = Object.freeze({ open: 3, answerHours: 48, breakReputation: -2 });
+// A pact is negotiated: whoever has the turn accepts, refuses or answers with other terms. The server checks every value and keeps the rounds; `weeks` is the length each pact may have, `capital` what one side may give the other to
+// balance it (it leaves one career and enters the other when their weeks close), `guarantee` doubles what breaking it costs.
+export const PACT_LIMITS = Object.freeze({ open: 3, answerHours: 48, breakReputation: -2, rounds: 6, capital: 4, spans: Object.freeze({ 'non-aggressione': [3, 6, 10], 'agenda-comune': [4, 8, 12], 'confronto-pubblico': [2] }) });
+export function pactTerms(kind, raw = {}, seats = []) {
+  const pact = PACTS[kind], spans = PACT_LIMITS.spans[kind]; if (!pact) return null;
+  const weeks = raw.weeks === undefined || raw.weeks === null || raw.weeks === '' ? pact.weeks : Number(raw.weeks), capital = Number(raw.capital ?? 0) || 0, pays = capital ? String(raw.pays ?? '') : null;
+  if (!spans.includes(weeks)) return { error: `La durata può essere di ${spans.join(', ')} settimane.` };
+  if (!Number.isInteger(capital) || capital < 0 || capital > PACT_LIMITS.capital) return { error: `Il capitale politico in cambio va da 0 a ${PACT_LIMITS.capital} punti.` };
+  if (capital && !seats.includes(pays)) return { error: 'Scegli chi dà il capitale politico.' };
+  return { weeks, capital, pays, guarantee: raw.guarantee === true };
+}
 export const JABS = Object.freeze({
   critica: { id: 'critica', label: 'Critica pubblica', capital: 3, text: 'Metti in dubbio una scelta pubblica dell’avversario.' },
   sfida: { id: 'sfida', label: 'Sfida sui risultati', capital: 4, text: 'Chiedi conto dei risultati: pesa di più se i tuoi sono migliori.' }

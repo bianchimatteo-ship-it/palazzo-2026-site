@@ -1,18 +1,18 @@
 // «Avatar» in the shop, the fitting room: the player's own figure stays in view while the catalogue scrolls beside it (above it on a phone), a tap puts a piece on at once and changes nothing else on the page, and two looks can stand side by
 // side. Every category lists first what is already the player's, then what is not, each with where it comes from and its sheet. The objects of the profile are tried on the very surface where the game shows them (ui/item-scene.js).
 // Trying never gives anything: what is owned is the answer of the server (GET /api/account/profile, the entitlements).
-import { PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, accessoryShows, isFreeItem, isPassItem, paidItems } from '../core/avatar.js?v=20261224-12';
-import { PROFILE_ITEMS, SLOTS, avatarItemId, isFree } from '../data/cosmetics.js?v=20261224-12';
-import { avatarSvg } from './avatar-svg.js?v=20261224-12';
-import { avatarFullSvg } from './stage-art.js?v=20261224-12';
-import { niche } from './profile-art.js?v=20261224-12';
-import { itemArt } from './profile-items.js?v=20261224-12';
-import { WORN, isWide, itemScene, movesItem } from './item-scene.js?v=20261224-12';
-import { previewMarkup } from './preview-player.js?v=20261224-12';
-import { originOf } from './prize-view.js?v=20261224-12';
-import { glyph } from './visuals.js?v=20261224-12';
-import { esc } from './charts.js?v=20261224-12';
-import { BUNDLE, BUNDLE_LOOK, CHECK, FITS, LOCK, PACK, PERMANENT, SAMPLE, SHOWCASE, bundleWhy, buyButton, facts, packOwned, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261224-12';
+import { PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_PACKS, PREMIUM_PACK_TITLES, accessoryShows, isFreeItem, isPassItem, paidItems } from '../core/avatar.js?v=20261224-13';
+import { PROFILE_ITEMS, SLOTS, avatarItemId, isFree } from '../data/cosmetics.js?v=20261224-13';
+import { avatarSvg } from './avatar-svg.js?v=20261224-13';
+import { avatarFullSvg } from './stage-art.js?v=20261224-13';
+import { niche } from './profile-art.js?v=20261224-13';
+import { itemArt } from './profile-items.js?v=20261224-13';
+import { WORN, isWide, itemScene, movesItem } from './item-scene.js?v=20261224-13';
+import { previewMarkup } from './preview-player.js?v=20261224-13';
+import { originOf } from './prize-view.js?v=20261224-13';
+import { glyph } from './visuals.js?v=20261224-13';
+import { esc } from './charts.js?v=20261224-13';
+import { BUNDLE, BUNDLE_LOOK, CHECK, FITS, LOCK, PACK, PERMANENT, SAMPLE, SHOWCASE, bundleWhy, buyButton, facts, packOwned, priceBlock, priceOf, type, whyLine } from './shop-kit.js?v=20261224-13';
 
 const SHORT = Object.freeze({ outfit: 'Abiti', trousers: 'Pantaloni', shoes: 'Scarpe', accessory: 'Accessori', wrist: 'Da polso', earring: 'Orecchini', piercing: 'Piercing', headwear: 'Copricapi', cornice: 'Cornici', sfondo: 'Sfondi', ambiente: 'Ambienti', distintivo: 'Distintivi', titolo: 'Titoli', ingresso: 'Ingressi', vittoria: 'Vittorie' });
 const SLOT_ORDER = Object.freeze(['cornice', 'sfondo', 'ambiente', 'distintivo', 'titolo', 'ingresso', 'vittoria']);

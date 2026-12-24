@@ -1,10 +1,10 @@
 // The mandates of a career and the administrations of a territory, drawn from the registers (core/mandate-register.js): what was held, for how long, how it ended and which results belong to that office. Nothing is worked out here.
-import { administrationsOf, mandateRows } from '../core/mandate-register.js?v=20261224-12';
-import { administrationSummary } from '../core/local-engine.js?v=20261224-12';
-import { FORMS, REGIME_ROLES } from '../core/game-modes.js?v=20261224-12';
-import { formatDate } from '../core/time.js?v=20261224-12';
-import { officeIcon, glyph } from './visuals.js?v=20261224-12';
-import { esc } from './charts.js?v=20261224-12';
+import { administrationsOf, mandateRows } from '../core/mandate-register.js?v=20261224-13';
+import { administrationSummary } from '../core/local-engine.js?v=20261224-13';
+import { FORMS, REGIME_ROLES } from '../core/game-modes.js?v=20261224-13';
+import { formatDate } from '../core/time.js?v=20261224-13';
+import { officeIcon, glyph } from './visuals.js?v=20261224-13';
+import { esc } from './charts.js?v=20261224-13';
 
 const day = date => formatDate(date, { month: 'short', year: 'numeric' }), num = value => String(Math.round(Number(value) * 10) / 10).replace('.', ',');
 const span = (from, to) => { const months = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 2629800000)); return months < 1 ? 'meno di un mese' : months < 12 ? `${months} ${months === 1 ? 'mese' : 'mesi'}` : `${Math.floor(months / 12)} ${Math.floor(months / 12) === 1 ? 'anno' : 'anni'}${months % 12 ? ` e ${months % 12} ${months % 12 === 1 ? 'mese' : 'mesi'}` : ''}`; };

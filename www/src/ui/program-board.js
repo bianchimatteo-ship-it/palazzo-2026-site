@@ -1,10 +1,11 @@
 // What «Promesse» and «Programma» show at the top (Elezioni › Programma): the figures of the promises, their story, the filters; the figures of the programme, what does not hold in it, the path of a proposal. Everything is read from the
 // save (program-engine.js, program-proposals.js): a promise is a commitment the game checks, a proposal is a page of the programme, and the two are never counted together.
-import { PROMISE_SCOPES, PROMISE_SETTLED, PROMISE_RULES, PRIORITIES, clashesOf } from '../core/program-engine.js?v=20261224-11';
-import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261224-11';
-import { badge, card, esc, kpi, num } from './sections-kit.js?v=20261224-11';
-import { lineChart } from './charts.js?v=20261224-11';
-import { glyph } from './visuals.js?v=20261224-11';
+import { PROMISE_SCOPES, PROMISE_SETTLED, PROMISE_RULES, PRIORITIES, areaIndicator, clashesOf } from '../core/program-engine.js?v=20261224-13';
+import { AREA_BY_ID } from '../data/simulation/policy-rules.js?v=20261224-13';
+import { CURRENT_AREAS } from '../data/simulation/career-rules.js?v=20261224-13';
+import { badge, card, esc, kpi, num } from './sections-kit.js?v=20261224-13';
+import { lineChart } from './charts.js?v=20261224-13';
+import { glyph } from './visuals.js?v=20261224-13';
 
 const open = item => !PROMISE_SETTLED.includes(item.status);
 const weightOf = item => PRIORITIES[item.priority]?.weight ?? 1;
@@ -79,6 +80,17 @@ export function programWarnings(view, state) {
   if (!seat && !(roles.difficulty === 0)) for (const item of list) if (item.territory === 'nazionale') out.push(['warning', item, 'È una misura nazionale: con la carica di oggi puoi sostenerla, non approvarla. La decide il Parlamento.']);
   return out;
 }
+// How the published programme is read from inside the party and outside: each internal area looks for its own subjects, the voters look at what works worst today.
+function readings(view, state, live) {
+  const currents = state.game?.party?.currents ?? [], areas = [...new Set(live.map(item => item.area))];
+  if (!areas.length) return '';
+  const inside = currents.map(item => { const wanted = CURRENT_AREAS[item.id] ?? [], hits = wanted.filter(id => areas.includes(id)); return { label: item.label, strength: item.strength, hits, wanted, share: wanted.length ? Math.min(1, hits.length / Math.min(2, wanted.length)) : 0.5 }; });
+  const weight = inside.reduce((sum, item) => sum + item.strength, 0) || 1, support = inside.length ? Math.round(inside.reduce((sum, item) => sum + item.share * item.strength, 0) / weight * 100) : null;
+  const felt = areas.map(id => ({ id, label: AREA_BY_ID[id]?.label ?? id, value: areaIndicator(state.society, id) })).filter(item => Number.isFinite(item.value)).sort((x, y) => x.value - y.value);
+  const missing = [...inside].filter(item => !item.hits.length && item.wanted.length).sort((x, y) => y.strength - x.strength)[0] ?? null;
+  return `<div class="pb-read"><section><h4>Sostegno interno${support === null ? '' : ` <b class="tone-${support >= 60 ? 'good' : support >= 35 ? 'warn' : 'bad'}">${support}%</b>`}</h4>${inside.length ? `<ul>${inside.map(item => `<li><span>${esc(item.label)}</span><small>${item.hits.length ? esc(item.hits.map(id => AREA_BY_ID[id]?.label ?? id).join(', ')) : 'nessuno dei suoi temi'}</small></li>`).join('')}</ul>${missing ? `<p>Per convincere ${esc(missing.label)} serve una proposta su ${esc(missing.wanted.slice(0, 3).map(id => (AREA_BY_ID[id]?.label ?? id).toLowerCase()).join(', '))}.</p>` : ''}` : '<p>Il partito non ha ancora aree interne.</p>'}</section>
+    <section><h4>Quanto il Paese lo sente urgente</h4><ul>${felt.slice(0, 5).map(item => `<li><span>${esc(item.label)}</span><small>${item.value < 42 ? 'va male: tema molto sentito' : item.value < 55 ? 'così così: tema sentito' : 'va bene: sposta pochi voti'} (${num(item.value, 0)}/100)</small></li>`).join('')}</ul></section></div>`;
+}
 export function programBoard(view, state) {
   const info = view.proposals, list = info.list, live = list.filter(item => item.status === 'pubblicata'), warnings = programWarnings(view, state);
   const cost = live.reduce((sum, item) => sum + item.cost, 0), budget = live.filter(item => item.financing === 'bilancio').reduce((sum, item) => sum + item.cost, 0), promised = view.promises.filter(item => open(item) && !list.some(row => row.linkedPromiseId === item.id)).reduce((sum, item) => sum + (item.cost ?? 0), 0);
@@ -91,5 +103,5 @@ export function programBoard(view, state) {
     { label: 'Legate a una promessa', value: String(list.filter(item => item.linked).length), note: 'le altre restano pagine del programma' },
     { label: 'Ambiti', value: String(areas.length), note: areas.length ? esc(areas.slice(0, 3).map(id => AREA_BY_ID[id]?.label ?? id).join(', ')) : 'ancora nessuno' }
   ];
-  return `<section class="pb-board" data-program-board aria-label="Il programma in numeri"><div class="sx-kpis pb-kpis">${kpis.map(kpi).join('')}</div>${warnings.length ? `<ul class="pb-warnings">${warnings.slice(0, 5).map(([tone, item, text]) => `<li class="is-${tone}">${glyph('alert', 16)}<span><b>${esc(item.title)}</b> <span>${esc(text)}</span></span></li>`).join('')}</ul>` : live.length ? '<p class="sx-note">Nessuna contraddizione tra le proposte pubblicate.</p>' : ''}</section>`;
+  return `<section class="pb-board" data-program-board aria-label="Il programma in numeri"><div class="sx-kpis pb-kpis">${kpis.map(kpi).join('')}</div>${readings(view, state, live)}${warnings.length ? `<ul class="pb-warnings">${warnings.slice(0, 5).map(([tone, item, text]) => `<li class="is-${tone}">${glyph('alert', 16)}<span><b>${esc(item.title)}</b> <span>${esc(text)}</span></span></li>`).join('')}</ul>` : live.length ? '<p class="sx-note">Nessuna contraddizione tra le proposte pubblicate.</p>' : ''}</section>`;
 }

@@ -35,6 +35,15 @@ const jump = await send('anna', [{ name: 'advanceTurn', args: [40, { mode: 'dele
 // ---- between the two ----
 const pact = await h.call('anna', 'POST', `${P}/${id}/pact`, { kind: 'agenda-comune' }); check('un accordo si propone', pact.status === 200 && pact.data.room.deals[0]?.status === 'proposto', pact.text.slice(0, 200));
 check('non ci si risponde da soli', (await h.call('anna', 'POST', `${P}/${id}/answer`, { id: pact.data.room.deals[0].id, answer: 'accetta' })).status === 409);
+{ const deal = pact.data.room.deals[0], say = (who, body) => h.call(who, 'POST', `${P}/${id}/answer`, { id: deal.id, ...body }), [a, b] = [deal.from, deal.to];
+  check('le condizioni della proposta sono scritte', deal.terms?.weeks === 8 && deal.terms.turn === b && deal.terms.log.length === 1);
+  check('una durata inventata è rifiutata dal server', (await say('bruno', { answer: 'controproposta', terms: { weeks: 99 } })).status === 422);
+  check('un compenso inventato è rifiutato dal server', (await say('bruno', { answer: 'controproposta', terms: { weeks: 12, capital: 50, pays: a } })).status === 422);
+  check('una controproposta uguale non passa', (await say('bruno', { answer: 'controproposta', terms: { weeks: 8 } })).status === 422);
+  const counter = await say('bruno', { answer: 'controproposta', terms: { weeks: 12, guarantee: true } }); check('l’altro risponde con altre condizioni', counter.status === 200 && counter.data.room.deals[0].terms.weeks === 12 && counter.data.room.deals[0].terms.turn === a && counter.data.room.deals[0].terms.round === 2, counter.text.slice(0, 200));
+  check('chi ha appena risposto non può accettare da solo', (await say('bruno', { answer: 'accetta' })).status === 409);
+  check('non si accetta una proposta già cambiata', (await say('anna', { answer: 'accetta', round: 1 })).status === 409);
+  const again = await say('anna', { answer: 'controproposta', terms: { weeks: 4, guarantee: true } }); check('la trattativa continua e tiene lo storico', again.status === 200 && again.data.room.deals[0].terms.log.length === 3); }
 const yes = await h.call('bruno', 'POST', `${P}/${id}/answer`, { id: pact.data.room.deals[0].id, answer: 'accetta' }); check('l’altro accetta', yes.status === 200 && yes.data.room.deals[0].status === 'attivo', yes.text.slice(0, 200));
 const inf = s => s.dataset.statistics.find(x => x.metric === 'influence').value;
 const next = await send('anna', [WEEK], step); step = next.data.step; check('l’effetto entra alla chiusura della settimana', next.data.save.game.timeline.some(x => x.kind === 'sfida' && /agenda comune/.test(x.title)), JSON.stringify(next.data.save.game.timeline.slice(-2)));

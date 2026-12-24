@@ -1,13 +1,13 @@
 // THE SHEET of an object, the same from the profile, the Pass and the shop: what it is, where it will be seen (drawn with the very component of that page), how it is got, how long it lasts, and its preview. Trying is never owning: nothing is
 // granted here; the choice made (use it, go to the Pass…) goes back to who opened the sheet.
-import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261224-11';
-import { avatarFullSvg } from './stage-art.js?v=20261224-11';
-import { effectSvg, inRoom } from './profile-items.js?v=20261224-11';
-import { WORN, isWide, itemScene, movesItem, sceneTime } from './item-scene.js?v=20261224-11';
-import { chip, esc, glyph, loadHubStyle } from './hub-kit.js?v=20261224-11';
-import { mountPreview, previewMarkup } from './preview-player.js?v=20261224-11';
-import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261224-11';
-import { trapFocus } from './focus-trap.js?v=20261224-11';
+import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261224-13';
+import { avatarFullSvg } from './stage-art.js?v=20261224-13';
+import { effectSvg, inRoom } from './profile-items.js?v=20261224-13';
+import { WORN, isWide, itemScene, movesItem, sceneTime } from './item-scene.js?v=20261224-13';
+import { chip, esc, glyph, loadHubStyle } from './hub-kit.js?v=20261224-13';
+import { mountPreview, previewMarkup } from './preview-player.js?v=20261224-13';
+import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261224-13';
+import { trapFocus } from './focus-trap.js?v=20261224-13';
 
 const MODELS = Object.freeze([['mio', 'Il tuo avatar'], ['maschile', 'Modello maschile'], ['femminile', 'Modello femminile']]);
 

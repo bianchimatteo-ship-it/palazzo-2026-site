@@ -29,3 +29,8 @@
   .main-area > .topbar .top-time > :not(.advance-button) { min-width: 0; flex: 0 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .main-area > .topbar .top-time > .advance-button { flex: none; }
 }
+
+/* A strip of tabs that goes on beyond the edge (ui/strips.js): the hidden side fades into the page and shows a gold arrow; the strip keeps its height and the arrow takes no room. */
+.section-subnav, .mpn-places, .sx-tabs { --strip: var(--paper); } .mpn-places { --strip: #0d1114; } .sx-tabs { --strip: #151513; } .mp-shell .section-subnav { --strip: #10151b; }
+:is(.section-subnav, .mpn-places, .sx-tabs)[data-more~="r"]::after, :is(.section-subnav, .mpn-places, .sx-tabs)[data-more~="l"]::before { content: "›" / ""; position: sticky; z-index: 2; right: 0; flex: none; align-self: stretch; display: grid; place-items: center end; box-sizing: border-box; width: 44px; margin-left: -44px; padding-right: 6px; background: linear-gradient(90deg, transparent, var(--strip) 58%); color: var(--gold); font: 700 26px/1 var(--font-ui); pointer-events: none; }
+:is(.section-subnav, .mpn-places, .sx-tabs)[data-more~="l"]::before { content: "‹" / ""; right: auto; left: 0; place-items: center start; margin: 0 -44px 0 0; padding: 0 0 0 6px; background: linear-gradient(270deg, transparent, var(--strip) 58%); }

@@ -1,21 +1,22 @@
-import { candidacyRoleBlock } from '../core/game-modes.js?v=20261224-12';
-import { PREP_ACTIONS, missingOf, requirementsOf, routeEffects, routesFor } from '../core/candidacy-routes.js?v=20261224-12';
-import { bandDescription, bandOfMunicipality, MUNICIPAL_LEGAL_REFERENCES } from '../core/municipal-rules.js?v=20261224-12';
-import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PHASES, CAMPAIGN_STRATEGIES, DEBATE_TOPICS, ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261224-12';
-import { affiliationOf, markForPerson } from './person-marks.js?v=20261224-12';
-import { campaignActivities, campaignMetrics, campaignOpeningNotes, campaignScope, campaignSummary, listStanding, strategyAvailable, strategyFit, strategyOf, strategyStages } from '../core/campaign-engine.js?v=20261224-12';
-import { resultDescription } from '../core/election-engine.js?v=20261224-12';
-import { formatDate } from '../core/time.js?v=20261224-12';
-import { careerLevelLabel } from '../data/regions.js?v=20261224-12';
-import { upcomingElections, CANDIDACY_RULES } from '../core/career-engine.js?v=20261224-12';
-import { SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261224-12';
-import { SITUATION_EVENTS } from '../data/simulation/career-rules.js?v=20261224-12';
-import { selectionGuideRows } from '../core/primaries-view.js?v=20261224-12';
-import { candidacyBlock, candidacyLapses, personalCandidacies } from '../core/office-engine.js?v=20261224-12';
-import { candidacyFacts, heldOfficesOf } from '../core/roles.js?v=20261224-12';
-import { mandatePlace, renderElectionReport } from './election-report.js?v=20261224-12';
-import { glyph } from './visuals.js?v=20261224-12';
-import { ring, ringRow } from './rings.js?v=20261224-12';
+import { candidacyRoleBlock } from '../core/game-modes.js?v=20261224-13';
+import { PREP_ACTIONS, missingOf, requirementsOf, routeEffects, routesFor } from '../core/candidacy-routes.js?v=20261224-13';
+import { bandDescription, bandOfMunicipality, MUNICIPAL_LEGAL_REFERENCES } from '../core/municipal-rules.js?v=20261224-13';
+import { CAMPAIGN_OBJECTIVES, CAMPAIGN_PHASES, CAMPAIGN_STRATEGIES, DEBATE_TOPICS, ELECTION_MODELS } from '../data/simulation/campaign-rules.js?v=20261224-13';
+import { affiliationOf, markForPerson } from './person-marks.js?v=20261224-13';
+import { campaignActivities, campaignMetrics, campaignOpeningNotes, campaignScope, campaignSummary, listStanding, strategyAvailable, strategyFit, strategyOf, strategyStages } from '../core/campaign-engine.js?v=20261224-13';
+import { resultDescription } from '../core/election-engine.js?v=20261224-13';
+import { formatDate } from '../core/time.js?v=20261224-13';
+import { careerLevelLabel } from '../data/regions.js?v=20261224-13';
+import { upcomingElections, CANDIDACY_RULES } from '../core/career-engine.js?v=20261224-13';
+import { SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261224-13';
+import { SITUATION_EVENTS } from '../data/simulation/career-rules.js?v=20261224-13';
+import { selectionGuideRows } from '../core/primaries-view.js?v=20261224-13';
+import { candidacyBlock, candidacyLapses, personalCandidacies } from '../core/office-engine.js?v=20261224-13';
+import { candidacyFacts, heldOfficesOf } from '../core/roles.js?v=20261224-13';
+import { mandatePlace, renderElectionReport } from './election-report.js?v=20261224-13';
+import { renderCampaignRoom } from './campaign-room.js?v=20261224-13';
+import { glyph } from './visuals.js?v=20261224-13';
+import { ring, ringRow } from './rings.js?v=20261224-13';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const roleLabels={sindaco:'Candidatura a sindaco',consigliere:'Candidato in lista per il consiglio',presidente:'Candidato alla presidenza (Regione o Provincia)',deputato:'Candidato alla Camera',senatore:'Candidato al Senato',uninominale:'Collegio uninominale simulato',eurodeputato:'Candidato al Parlamento europeo'};
@@ -239,8 +240,8 @@ function metricBar(value,delta=false) {
   if (delta) { const v=Math.max(-5,Math.min(5,Number(value))); const width=Math.abs(v)/5*50; return `<div class="metric-bar is-delta ${v<0?'is-down':'is-up'}" aria-hidden="true"><i style="width:${width}%;${v<0?`right:50%`:`left:50%`}"></i></div>`; }
   return `<div class="metric-bar" aria-hidden="true"><i style="width:${Math.max(1,Math.min(100,Number(value)))}%"></i></div>`;
 }
-// The eleven blocks of the running campaign, in the order the page shows them; each button scrolls to its block (data-scroll opens a folded one).
-const CAMP_BLOCKS=[['camp-panoramica','Panoramica'],['camp-candidatura','Candidatura'],['camp-strategia','Strategia'],['camp-risorse','Risorse'],['camp-attivita','Attività'],['camp-consenso','Consenso e sondaggi'],['camp-geografia','Territori'],['camp-contendenti','Avversari'],['camp-alleati','Candidati e alleati'],['camp-notizie','Notizie ed eventi'],['camp-andamento','Risultati e andamento']];
+// The blocks of the running campaign, in the order the page shows them; each button scrolls to its block (data-scroll opens a folded one).
+const CAMP_BLOCKS=[['camp-panoramica','Panoramica'],['camp-candidatura','Candidatura'],['camp-strategia','Strategia'],['camp-risorse','Risorse'],['camp-sala','Sala operativa'],['camp-attivita','Attività'],['camp-consenso','Consenso e sondaggi'],['camp-geografia','Territori'],['camp-contendenti','Avversari'],['camp-alleati','Candidati e alleati'],['camp-notizie','Notizie ed eventi'],['camp-andamento','Risultati e andamento']];
 const campNav=()=>`<nav class="camp-nav" aria-label="Sezioni della campagna">${CAMP_BLOCKS.map(([id,label],index)=>`<button type="button" class="camp-chip" data-scroll="${id}"><i>${index+1}</i>${esc(label)}</button>`).join('')}</nav>`;
 // The campaign at a glance: normalised 0–100 figures as rings (the shared indicator); amounts and counts stay in the tiles below.
 function campOverview(campaign,summary,metrics,player) {
@@ -326,6 +327,7 @@ function renderActive(campaign,parties,logoFor,picks={},state=null) {
   <div id="camp-candidatura">${nominationPanel}</div>
   ${strategyPanel(campaign,picks)}
   <section class="campaign-resource-line" id="camp-risorse" aria-label="Risorse della campagna">${resources.map(([label,value])=>`<div><small>${label}</small><strong>${value}</strong></div>`).join('')}</section>
+  ${player.status==='eliminated'?'':renderCampaignRoom(campaign,{filters:picks.filters??{}})}
   <section class="campaign-block campaign-activities" id="camp-attivita"><div class="campaign-section-head"><div><span class="campaign-kicker">DECIDI COME IMPIEGARE LE RISORSE</span><h3>Attività di campagna</h3></div><small>Giorni, denaro, organizzazione e rischio sono limitati; l’effetto dipende da fase, elezione, strategia e ripetizione</small></div><div class="campaign-activity-controls"><label>Territorio<select data-campaign-territory>${territoryOptions}</select></label><label>Tema<select data-campaign-topic>${debateOptions}</select></label>${allyOptions?`<label>${campaign.stage==='ballottaggio'?(player.status==='active'?'Candidato escluso (apparentamento)':'Finalista da sostenere'):'Avversario o possibile alleato'}${allies.length>6?`<input type="search" class="select-search" data-select-search="ally" placeholder="Cerca un candidato…" aria-label="Cerca un candidato" autocomplete="off" />`:''}<select data-campaign-ally>${allyOptions}</select></label>`:''}</div><div class="campaign-activity-groups">${activityGroups}</div></section>
   <section class="campaign-consensus-trend campaign-metrics" id="camp-consenso" aria-label="Le percentuali della campagna e che cosa misurano">
     <div class="campaign-metric" data-metric="consenso-territoriale"><small>CONSENSO TERRITORIALE</small><strong>${pct(metrics.territorialConsensus.value)}</strong>${metricBar(metrics.territorialConsensus.value)}<span>${esc(metrics.territorialConsensus.scope)}.${metrics.stage==='ballottaggio'?' Resta la misura del primo turno: al ballottaggio conta la proiezione.':''}</span></div>
