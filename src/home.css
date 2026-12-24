@@ -566,14 +566,14 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
 
 /* The places of the game behind headings and opening screen (ui/ambience.js): one picture, about a third of its strength, faded towards the words. */
 .amb { position: absolute; z-index: 0; inset: 0 0 0 auto; width: min(64%, 620px); border-radius: inherit; background-size: cover; background-position: 50% 74%; opacity: .34; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 58%); mask-image: linear-gradient(90deg, transparent, #000 58%); }
-.amb.is-new { animation: amb-in .5s ease-out both; }
+.amb.amb-fresh { animation: amb-in .5s ease-out both; }
 @keyframes amb-in { from { opacity: 0; } }
 .page-wrap > .sub-welcome { min-height: 132px; align-items: center; } .page-wrap > .sub-welcome > :not(.amb) { position: relative; z-index: 1; }
 .sx-hero > .amb { bottom: auto; height: 176px; border-radius: 0 11px 0 0; opacity: .3; -webkit-mask-image: linear-gradient(90deg, transparent, #000 62%), linear-gradient(#000 45%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 62%), linear-gradient(#000 45%, transparent); mask-composite: intersect; }
 .sx-hero > :not(.amb) { position: relative; z-index: 1; }
 .menu-shell > .amb.is-panorama { position: fixed; inset: 0; width: 100%; border-radius: 0; background-size: cover; background-position: 50% 100%; opacity: .3; -webkit-mask-image: linear-gradient(transparent, #000 38%); mask-image: linear-gradient(transparent, #000 38%); }
 @media (max-width: 700px) { .amb { width: 82%; opacity: .28; } .page-wrap > .sub-welcome { min-height: 116px; align-items: flex-start; justify-content: center; } .menu-shell > .amb.is-panorama { inset: 0 0 auto 0; height: 440px; opacity: .3; background-size: auto 440px; background-position: 50% 0; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); } }
-html[data-ui-motion="off"] .amb.is-new { animation: none; } @media (prefers-reduced-motion: reduce) { .amb.is-new { animation: none; } } @media print { .amb { display: none; } }
+html[data-ui-motion="off"] .amb.amb-fresh { animation: none; } @media (prefers-reduced-motion: reduce) { .amb.amb-fresh { animation: none; } } @media print { .amb { display: none; } }
 .menu-shell .menu-column > :is(.menu-continue, .menu-item, .menu-group, [data-menu]) { background-color: #121815; }
 /* Home: the square of the institutions behind who you are; the lower cards in the colour of their area; the drawers with an edge of their own */
 .hqc-head > .amb.is-panorama { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; opacity: .3; background-size: cover; background-position: 30% 62%; -webkit-mask-image: linear-gradient(180deg, #000 30%, rgba(0,0,0,.25)); mask-image: linear-gradient(180deg, #000 30%, rgba(0,0,0,.25)); }

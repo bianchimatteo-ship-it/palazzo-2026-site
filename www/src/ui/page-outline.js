@@ -25,13 +25,17 @@ export function pruneOutline(root) {
   for (const chip of gone) chip.remove();
   const count = nav.querySelector('summary b'); if (count) count.textContent = String(nav.querySelectorAll('[data-outline-target]').length);
 }
-export function addPageOutline(root, { minScreens = 1.6 } = {}) {
+// Reading and writing are apart: `planOutline` only reads (with the rest of the page, before anything is written), `addPageOutline` only writes. `saved`: the height taken away by the long lists folded in between.
+export function planOutline(root) {
   const wrap = root?.querySelector?.('.page-wrap');
   const content = wrap?.querySelector(':scope > .subpage-content');
-  if (!content || content.querySelector('[data-page-outline]') || !outlineApplies()) return 0;
-  if (content.scrollHeight < (globalThis.innerHeight || 800) * minScreens) return 0;
+  if (!content || content.querySelector('[data-page-outline]') || !outlineApplies()) return null;
   const sections = sectionsOf(content);
-  if (sections.length < MIN_SECTIONS) return 0;
+  return sections.length < MIN_SECTIONS ? null : { wrap, content, sections, height: content.scrollHeight };
+}
+export function addPageOutline(root, plan = planOutline(root), saved = 0, { minScreens = 1.6 } = {}) {
+  if (!plan || plan.height - saved < (globalThis.innerHeight || 800) * minScreens) return 0;
+  const { wrap, content, sections } = plan;
   const page = wrap.dataset?.page ?? 'pagina';
   sections.forEach((item, index) => { if (!item.el.id) item.el.id = `po-${page}-${index}`; item.el.setAttribute('tabindex', '-1'); item.el.classList.add('po-target'); });
   const nav = document.createElement('nav');

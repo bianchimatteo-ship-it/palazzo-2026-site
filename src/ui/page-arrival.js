@@ -2,9 +2,9 @@
 //   - the parts of a new page far below the first screen wait for a moment (`content-visibility`: the browser neither styles nor lays them out) while the first picture is made; from the next frame they are drawn one at a time, and whoever scrolls
 //     down at once finds them all the same, because the browser draws them as they come near;
 //   - the three finishing touches of a page (long lists folded on a phone, rows of figures balanced, the index «In questa pagina») read the page once, all together, and write after: one layout instead of one each.
-import { foldPlans, applyFolds, isPhone } from './mobile-fold.js?v=20261224-1';
-import { gridPlans, applyGrids, watchGrids } from './balance-grid.js?v=20261224-1';
-import { addPageOutline, pruneOutline } from './page-outline.js?v=20261224-1';
+import { foldPlans, applyFolds, isPhone } from './mobile-fold.js?v=20261224-2';
+import { gridPlans, applyGrids, watchGrids } from './balance-grid.js?v=20261224-2';
+import { addPageOutline, planOutline, pruneOutline } from './page-outline.js?v=20261224-2';
 
 const FIRST_NODES = 240, HEAVY = 420;   // about the elements of a first screen; a part heavier than this is looked into instead of being taken whole
 let far = [], ticket = 0;
@@ -39,12 +39,14 @@ export function showAll() { ticket++; for (const el of far) el.classList.remove(
 const touch = (root, page, scope, { fold = isPhone() } = {}) => {
   const folds = fold ? foldPlans(root, page, el => isFar(el) || !scope.contains(el)) : [], grids = gridPlans(scope, isFar);
   applyFolds(folds); applyGrids(grids);
+  return folds.reduce((sum, item) => sum + (item.capped ? item.height - item.limit : 0), 0);   // how much shorter the page has become
 };
 const idle = fn => (globalThis.requestIdleCallback ? requestIdleCallback(fn, { timeout: 320 }) : setTimeout(fn, 34));
 export function dress(root, page, { outline = true } = {}) {
   const wrap = root?.querySelector?.('.page-wrap'); if (!wrap) return;
-  watchGrids(root); showNear(); touch(root, page, wrap);
-  if (outline) addPageOutline(root);
+  watchGrids(root); showNear();
+  const plan = outline ? planOutline(root) : null, saved = touch(root, page, wrap);   // (the index is read together with the rest, before the first writing: the page is laid out once)
+  if (plan) addPageOutline(root, plan, saved);
   const mine = ticket;
   const next = () => {
     if (mine !== ticket || !wrap.isConnected) return;
@@ -76,5 +78,15 @@ export function markDestination(root, el, page) {
   const bar = el.closest('.mobile-tabbar, .main-nav');
   if (bar) { for (const item of bar.querySelectorAll('.active')) item.classList.remove('active'); el.classList.add('active'); }
   if (page) root.querySelector('.page-wrap')?.classList.add('is-leaving');
+  return oneFrame();
+}
+// The same for a tab of the page already open: the tab chosen lights up in its strip.
+export function markTab(el) {
+  const strip = el.closest('[role="tablist"]');
+  if (strip) { for (const item of strip.querySelectorAll('.active')) item.classList.remove('active'); el.classList.add('active'); }
+  return oneFrame();
+}
+// One frame for the browser, then on (a page in the background draws none: a short timer goes on anyway).
+export function oneFrame() {
   return new Promise(resolve => { const timer = setTimeout(resolve, 60); requestAnimationFrame(() => { const channel = new MessageChannel(); channel.port1.onmessage = () => { clearTimeout(timer); channel.port1.close(); resolve(); }; channel.port2.postMessage(0); }); });
 }

@@ -1,14 +1,14 @@
 // THE SHEET of an object, the same from the profile, the Pass and the shop: what it is, where it will be seen (drawn with the very component of that page), how it is got, how long it lasts, and its preview. Trying is never owning: nothing is
 // granted here; the choice made (use it, go to the Pass…) goes back to who opened the sheet.
-import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261224-1';
-import { avatarFullSvg } from './stage-art.js?v=20261224-1';
-import { cardSvg, effectSvg, inRoom, itemInfo, portrait, badgeSvg } from './profile-items.js?v=20261224-1';
-import { profileHead } from './hub-profile.js?v=20261224-1';
-import { chip, esc, glyph, loadHubStyle } from './hub-kit.js?v=20261224-1';
-import { reactionSvg } from './prize-art.js?v=20261224-1';
-import { mountPreview, previewMarkup } from './preview-player.js?v=20261224-1';
-import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261224-1';
-import { trapFocus } from './focus-trap.js?v=20261224-1';
+import { avatarItemOf, slotOf } from '../data/cosmetics.js?v=20261224-2';
+import { avatarFullSvg } from './stage-art.js?v=20261224-2';
+import { cardSvg, effectSvg, inRoom, itemInfo, portrait, badgeSvg } from './profile-items.js?v=20261224-2';
+import { profileHead } from './hub-profile.js?v=20261224-2';
+import { chip, esc, glyph, loadHubStyle } from './hub-kit.js?v=20261224-2';
+import { reactionSvg } from './prize-art.js?v=20261224-2';
+import { mountPreview, previewMarkup } from './preview-player.js?v=20261224-2';
+import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261224-2';
+import { trapFocus } from './focus-trap.js?v=20261224-2';
 
 const LOOPS = new Set(['cornice', 'sfondo', 'ambiente', 'distintivo']);
 const MODELS = Object.freeze([['mio', 'Il tuo avatar'], ['maschile', 'Modello maschile'], ['femminile', 'Modello femminile']]);

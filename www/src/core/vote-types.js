@@ -5,8 +5,8 @@
 //   stima      — a number the model derives for a vote the institutes do not measure (the vote for the European Parliament, a council, a mayor): said as an estimate, with its wider margin
 //   proiezione — what a count of seats or a ballot would give if the readings were the result: never a result
 // Nothing here changes the game: it reads the report of the observatory and writes nothing. Pure functions, deterministic for the same week and the same world.
-import { hash, marginOf, unit } from './poll-observatory.js?v=20261224-1';
-import { forceRegionalVote2022 } from './regional-vote.js?v=20261224-1';
+import { hash, marginOf, unit } from './poll-observatory.js?v=20261224-2';
+import { forceRegionalVote2022 } from './regional-vote.js?v=20261224-2';
 
 const round1 = value => Math.round(value * 10) / 10;
 const round2 = value => Math.round(value * 100) / 100;

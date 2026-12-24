@@ -491,7 +491,7 @@ html[data-density="compact"] .hq-grid, html[data-density="compact"] .dash-grid {
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
   .main-menu { grid-template-columns: 1fr; }
-  .menu-panel { min-height: 0; padding: 20px; }
+  .menu-panel { min-height: 0; padding: 20px; content-visibility: auto; contain-intrinsic-size: auto 900px; }   /* a screen and a half below the buttons: drawn when it comes near */
   .slot-row { grid-template-columns: 1fr; }
   .menu-button { display: inline-flex; }
 }

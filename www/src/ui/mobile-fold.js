@@ -28,17 +28,17 @@ export function foldPlans(root, page = '', skip = () => false) {
   root.querySelectorAll('.page-wrap').forEach(wrap => {
     [...wrap.querySelectorAll(LISTS)].forEach((list, index) => {
       if (skip(list) || list.closest('[data-fold-list-host]') || list.nextElementSibling?.matches?.('[data-fold-list]')) return;
-      if (list.children.length < 6 || list.getBoundingClientRect().height < threshold) return;
-      plans.push({ list, limit, key: `${page}|${index}|${list.className}` });
+      if (list.children.length < 6) return;
+      const height = list.getBoundingClientRect().height; if (height < threshold) return;
+      const key = `${page}|${index}|${list.className}`; plans.push({ list, limit, height, key, capped: !open.has(key) });
     });
   });
   return plans;
 }
 export function applyFolds(plans) {
-  for (const { list, limit, key } of plans) {
+  for (const { list, limit, key, capped } of plans) {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'fold-list-button'; button.dataset.foldList = key; button.dataset.foldAll = label(list, list.children.length);
-      const capped = !open.has(key);
       list.classList.add('fold-list'); list.style.setProperty('--fold-limit', `${limit}px`);
       list.classList.toggle('is-capped', capped);
       button.textContent = capped ? button.dataset.foldAll : 'Mostra meno'; button.setAttribute('aria-expanded', String(!capped));

@@ -1,6 +1,6 @@
 // The places of the game behind its pages: the building a page is about (ui/seat-art.js, the same drawings of the Home) at the right of its heading, and the square of the institutions behind the opening screen. Low in contrast (a quarter
 // to a third of its strength) and faded towards the words. Every drawing enters the page as ONE picture (a background, not three hundred nodes), is made once and is hidden from the screen readers. It says nothing and moves nothing.
-import { seatDefs, seatScene, SEATS, SKIES, lamp, palace, pine, seasonOf, seeded } from './seat-art.js?v=20261224-1';
+import { seatDefs, seatScene, SEATS, SKIES, lamp, palace, pine, seasonOf, seeded } from './seat-art.js?v=20261224-2';
 
 const PLACE = Object.freeze({ governo: 'governo', attuazione: 'governo', quirinale: 'quirinale', ordinamento: 'quirinale', parlamento: 'camera', iniziative: 'camera', referendum: 'camera', elezioni: 'camera', risultati: 'camera', societa: 'camera', leggi: 'senato', archivio: 'senato',
   rivoluzione: 'senato', diplomazia: 'europa', paese: 'comune', sondaggi: 'regione', notizie: 'governo', partito: 'provincia', persone: 'provincia', 'partiti-lista': 'provincia', politici: 'camera', impostazioni: null, amministrazione: null, multiplayer: null });
@@ -29,8 +29,15 @@ function picture(kind, date) {
 // `where`: the page it is drawn for; the picture fades in when the page opens and stays still when the same page is drawn again
 const layer = (host, kind, date, where) => {
   if (!kind || host.querySelector(':scope > .amb')) return;
-  const el = document.createElement('i'), key = `${where}|${kind}`; el.className = `amb${kind === 'panorama' ? ' is-panorama' : ''}${shown === key ? '' : ' is-new'}`; shown = key;
-  el.dataset.amb = kind; el.style.backgroundImage = `url("${picture(kind, date)}")`; el.setAttribute('aria-hidden', 'true'); host.prepend(el);
+  const key = `${where}|${kind}`, fresh = shown !== key;
+  const put = () => {
+    if (!host.isConnected || host.querySelector(':scope > .amb')) return;
+    // (`amb-fresh`, a name of its own: `is-new` is the pulse of the news of the game, which paints the whole picture again at every frame)
+    const el = document.createElement('i'); el.className = `amb${kind === 'panorama' ? ' is-panorama' : ''}${fresh ? ' amb-fresh' : ''}`; shown = key;
+    el.dataset.amb = kind; el.style.backgroundImage = `url("${picture(kind, date)}")`; el.setAttribute('aria-hidden', 'true'); host.prepend(el);
+  };
+  // the opening screen answers the press first; its square, which fades in anyway, comes with the next frame (a picture already there is put back at once)
+  if (fresh && where === 'menu') requestAnimationFrame(() => setTimeout(put, 0)); else put();
 };
 // `own`: the building of the office held today; `seat`: the institution open in «Le mie amministrazioni»
 export function paintAmbience(root, { page = '', own = 'comune', seat = null, date = null, chamber = null } = {}) {

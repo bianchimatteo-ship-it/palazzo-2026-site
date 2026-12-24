@@ -1,11 +1,11 @@
 // THE OPENING of a chest: the closed case with what it holds, the lid, the light, the prizes one at a time and then together. Everything shown comes from the Worker's answer, which arrives and is saved BEFORE the lid moves: closing the
 // app half way, opening again or asking twice shows the same prizes, already in the account. Loaded when a chest is touched; no sound, no library. It is a scene, so it follows
 // «Animazioni delle scene di gioco» and the choice of the device: with less motion the pictures follow one another without movement.
-import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261224-1';
-import { chestSvg } from './prize-art.js?v=20261224-1';
-import { prizeArt, prizeCard, prizeKind, prizeName, prizeRarity, prizeText, promiseHtml } from './prize-view.js?v=20261224-1';
-import { esc, loadHubStyle } from './hub-kit.js?v=20261224-1';
-import { trapFocus } from './focus-trap.js?v=20261224-1';
+import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261224-2';
+import { chestSvg } from './prize-art.js?v=20261224-2';
+import { prizeArt, prizeCard, prizeKind, prizeName, prizeRarity, prizeText, promiseHtml } from './prize-view.js?v=20261224-2';
+import { esc, loadHubStyle } from './hub-kit.js?v=20261224-2';
+import { trapFocus } from './focus-trap.js?v=20261224-2';
 
 const LID_MS = Object.freeze({ argento: 1500, tricolore: 1700, presidenziale: 1900 });
 // what flies out with the light, by kind of chest: silver sparks, tricolour ribbons, gold stars. Positions are fixed by the number, so that every opening is composed the same way; transform and opacity only
@@ -16,7 +16,7 @@ export function burst(kind) {
   return `<span class="kx-burst" aria-hidden="true">${Array.from({ length: n }, (_, k) => { const angle = (-170 + (160 / (n - 1)) * k) * Math.PI / 180, far = 120 + ((k * 47) % 90); return `<i style="--x:${Math.round(Math.cos(angle) * far)}px;--y:${Math.round(Math.sin(angle) * far)}px;--r:${(k * 83) % 360}deg;--d:${((k * 37) % 26) / 100}s"><svg viewBox="0 0 20 20" width="${10 + (k * 5) % 9}" height="${10 + (k * 5) % 9}" fill="${colors[k % colors.length]}">${SHAPE[shapes[k % shapes.length]]}</svg></i>`; }).join('')}</span>`;
 }
 const RARE = new Set(['prestigioso', 'esclusivo']);
-const loadStyle = doc => (doc.querySelector('link[data-chest-css]') ? Promise.resolve() : new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../chest.css?v=20261224-1', import.meta.url).href; link.dataset.chestCss = '1'; link.onload = resolve; link.onerror = resolve; doc.head.append(link); }));
+const loadStyle = doc => (doc.querySelector('link[data-chest-css]') ? Promise.resolve() : new Promise(resolve => { const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../chest.css?v=20261224-2', import.meta.url).href; link.dataset.chestCss = '1'; link.onload = resolve; link.onerror = resolve; doc.head.append(link); }));
 const calm = doc => ['reduced', 'off'].includes(doc.documentElement.dataset.sceneMotion) || Boolean(doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 // `chest`: a row of the deposit. `open(id)` → { ok, chest } | { ok: false, text }. `seen(id)`: said once, when the prizes have been shown. Resolves when it closes: { opened, item } (`item`: the object whose sheet was asked for, to use it).
