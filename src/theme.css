@@ -192,7 +192,7 @@ h1, h2, h3, h4 { color: var(--ink); }
 .wizard-mode-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .wizard-mode-card:active { transform: translateY(0); }
 .wizard-mode-card.selected { border-color: var(--gold); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--gold), 0 8px 22px rgba(0, 0, 0, .35); }
-.wizard-mode-card.selected::after { content: "\2713"; position: absolute; top: 14px; right: 16px; color: var(--gold-soft); font-weight: 800; }
+.wizard-mode-card.selected::after { content: "\2713"; position: absolute; top: 7px; right: 9px; font-size: 13px; color: var(--gold-soft); font-weight: 800; }
 @media (max-width: 720px) { .wizard-mode-cards { grid-template-columns: 1fr; gap: 12px; } .wizard-mode-card { min-height: 0; padding: 16px; } .wizard-mode-gate .wizard-body { padding: 16px 18px 18px; } }
 /* five segments for the phone, where the side list of the steps is not shown */
 .wizard-progress { display: none; gap: 5px; margin: 0 0 12px; }
