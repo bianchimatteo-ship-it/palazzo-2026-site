@@ -105,3 +105,12 @@ Solo dopo l'esito positivo di 3–5 su ciascuna piattaforma le notifiche possono
 - **Stato della prova reale: BLOCKED.** Mancano credenziali Firebase e Apple e un telefono: su TEST `PUSH_ENABLED` non è impostato e nessuna notifica parte. Le prove fatte sono simulate.
 - Provato con provider simulati (`check:mp-search`, `check:push-server`, `check:push-client`). **Consegna su un telefono reale: NON ESEGUITO.** Servono credenziali, `PUSH_ENABLED=1` e un dispositivo registrato.
 
+
+## Aggiornamento del 24/12/2026 (ZIP59): Carriera Multiplayer, club, cinque lingue
+
+- **Eventi nuovi**: invito a una carriera (`career_invite`), ingresso di un giocatore (`career_found`), settimana confermata dall'avversario (`career_week`), proposta di accordo o di confronto (`career_talk`), carriera finita (`career_over`), scadenza vicina (`career_deadline`), invito in un club (`club_invite`). Ognuno appartiene a una categoria che il giocatore può spegnere e ha una chiave che lo fa arrivare una volta sola.
+- **Difetto corretto**: `career_week` puntava a una categoria inesistente, quindi non entrava mai in coda. Ora è in `turn_confirmed`.
+- **Lingue**: ogni testo esiste in italiano, inglese, francese, spagnolo e russo. Il telefono registra la lingua scelta nel gioco; una lingua sconosciuta torna all'italiano.
+- **Tocco**: `multiplayer:career:<id>` apre quella partita; se la partita non c'è più, il gioco lo dice e resta nella Home del Multiplayer.
+- **Promesse, leggi ed eventi della carriera da soli** restano messaggi dentro il gioco: la carriera sta sul telefono e il server non la legge, quindi non può avvisare a gioco chiuso.
+- Provato con `scripts/check-mp-career-push.mjs`, `check-push-server.mjs` e `check-push-client.mjs`, tutti con provider simulati. **Consegna su un telefono reale: BLOCKED** (credenziali Firebase e Apple, `google-services.json`, capability di Xcode).

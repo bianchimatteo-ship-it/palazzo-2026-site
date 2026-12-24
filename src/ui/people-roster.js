@@ -19,6 +19,8 @@ const button = (attr, value, action) => { const tag = action.priceText ?? (actio
 // The actions of a card: those possible now as buttons (each with its price); those blocked are not a column of grey buttons but one short line that still says why each is blocked.
 const actionBlock = (attr, id, actions) => {
   const open = actions.filter(action => action.available), shut = actions.filter(action => !action.available);
+  // one reason for all of them is said once
+  if (!open.length && shut.length > 1 && new Set(shut.map(action => action.reason)).size === 1) return `<p class="pp-blocked is-one"><i>Non ora</i><span><b>${shut.map(action => esc(action.label)).join(', ')}</b> <small>${esc(shut[0].reason ?? '')}</small></span></p>`;
   return `<div class="pp-actions">${open.map(action => button(attr, `${id}|${action.id}`, action)).join('')}</div>${shut.length ? `<p class="pp-blocked"><i>Non ora</i>${shut.map(action => `<span><b>${esc(action.label)}</b> <small>${esc(action.reason ?? '')}</small></span>`).join('')}</p>` : ''}`;
 };
 const SKILL_LABELS = { leadership: 'Leadership', organizzazione: 'Organizzazione', comunicazione: 'Comunicazione', territorio: 'Territorio', amministrazione: 'Amministrazione', parlamento: 'Parlamento', negoziazione: 'Negoziazione' };

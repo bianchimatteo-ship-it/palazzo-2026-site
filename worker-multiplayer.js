@@ -560,7 +560,7 @@ async function route(request, env, db, account, url, path, body, clock, levels =
   const chat = await chatRoutes({ db, account, path, method, body, url, at, clock, limit, ok, notify });
   if (chat) return chat;
   if (/^\/api\/mp\/(careers|clubs|cups)(\/|$)/.test(path)) {
-    const say = env.PUSH_ENABLED === '1' ? async (to, event, dedupe) => { await ensurePushSchema(db); return pushNotify(db, to, event, { vars: { name: account.username }, route: 'multiplayer', dedupe, clock }); } : null;
+    const say = env.PUSH_ENABLED === '1' ? async (to, event, dedupe, route = 'multiplayer') => { await ensurePushSchema(db); return pushNotify(db, to, event, { vars: { name: account.username }, route, dedupe, clock }); } : null;
     if (!path.startsWith('/api/mp/careers')) return clubRoutes({ db, account, path, method, body, at, limit: (bucket, max, seconds) => limit(db, account.id, bucket, max, seconds, clock), notify: say });
     return careerRoutes({ env, db, account, path, method, body, url, at, limit: (bucket, max, seconds) => limit(db, account.id, bucket, max, seconds, clock), notify: say });
   }

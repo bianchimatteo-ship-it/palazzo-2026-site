@@ -12,6 +12,9 @@ import { renderInstitutions } from './local-mode.js?v=20261224-13';
 import { kpiStrip } from './local-life-view.js?v=20261224-13';
 import { dashboardOf } from '../core/local-life-engine.js?v=20261224-13';
 import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261224-13';
+import { placeFigures } from '../core/territory-model.js?v=20261224-13';
+import { municipalPopulationIndex } from '../core/municipal-rules.js?v=20261224-13';
+import { renderTerritoryChart } from './territory-chart-view.js?v=20261224-13';
 import { ringRow } from './rings.js?v=20261224-13';
 import { renderCountryDashboards } from './country-dashboards.js?v=20261224-13';
 
@@ -270,6 +273,12 @@ function trustPanel(society) {
   const rows = history.map(entry => `<li class="trust-week" data-trust-week="${entry.week}"><header><strong>Settimana ${entry.week}</strong><span>${num(entry.from, 1)} → ${num(entry.to, 1)} <b class="${entry.delta < 0 ? 'bad' : entry.delta > 0 ? 'good' : ''}">${sign(entry.delta)}</b></span></header><ul>${[...entry.parts].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 5).map(part => `<li><span>${esc(part.label)}</span><b class="${part.delta < 0 ? 'bad' : part.delta > 0 ? 'good' : ''}">${sign(part.delta)}</b></li>`).join('')}</ul></li>`).join('');
   return `<ol class="trust-weeks">${rows}</ol><p class="poll-footnote">I colpi che abbassano la fiducia pesano meno quando è già bassa e, tutti insieme, non possono toglierne più di sei punti in una settimana. Quando è bassa, risale un po’ più in fretta.</p>`;
 }
+// the chart reads the dashboard of the entity the player sits in at that level (the European Parliament has none)
+function chartFor(level, state, ui) {
+  const inst = level === 'nazionale' ? null : (state.local?.institutions ?? []).find(item => item.status === 'active' && item.kind === KIND_OF[level]);
+  const own = level !== 'regione' || !ui.region || ui.region === state.game?.place?.region;
+  return renderTerritoryChart(state, level, { filter: ui.facts, regionName: level === 'regione' ? ui.region : null, local: inst && own ? dashboardOf(inst, { date: state.clock?.currentDate ?? null, capital: state.game?.resources?.politicalCapital ?? 0 }) : null });
+}
 export function renderTerritoriesPage(state, ui = {}) {
   const society = state.society;
   if (!society) return `<p class="quiet-copy">La simulazione del Paese si attiva alla prossima settimana.</p>`;
@@ -277,16 +286,26 @@ export function renderTerritoriesPage(state, ui = {}) {
   // the level at first: the one of the mandate the player holds (the lowest), else the region
   const first = ['comune', 'provincia', 'regione', 'europa'].map(kind => kind === 'europa' ? 'nazionale' : kind).find(id => mine.has(KIND_OF[id])) ?? 'regione';
   const level = LEVELS.some(([id]) => id === ui.level) ? ui.level : first;
-  return `${countryStrip(state)}<div class="society-page terr-page" data-territory-level-now="${level}">${hierarchyLine(state)}${levelNav(level, state)}${levelHeader(level, state)}${pathStrip(level, state)}<div class="terr-body" role="tabpanel">${levelSection(level, state, ui)}</div></div>`;
+  return `${countryStrip(state)}<div class="society-page terr-page" data-territory-level-now="${level}">${hierarchyLine(state)}${levelNav(level, state)}${levelHeader(level, state)}${pathStrip(level, state)}<div class="terr-body" role="tabpanel">${chartFor(level, state, ui)}${levelSection(level, state, ui)}</div></div>`;
 }
 
 // ---------- the page «Le mie amministrazioni e incarichi»: only the entities the player really holds a mandate in ----------
 const MANDATES = Object.freeze([['comune', 'Comune', 'town'], ['provincia', 'Provincia', 'pin'], ['regione', 'Regione', 'map'], ['europa', 'Parlamento europeo', 'flag']]);
 const MANDATE_COMPETENCES = Object.freeze({ ...Object.fromEntries(['comune', 'provincia', 'regione'].map(id => [id, COMPETENCES[id].text])), europa: 'Come deputato europeo voti i testi in commissione e in aula, scrivi relazioni e presenti emendamenti; non governi un territorio: rappresenti un mandato europeo.' });
+// Without a mandate the page still says where one can be won: the four levels of the own territory, the next vote of each from the calendar of the career and what the seat decides.
+function routesToOffice(state) {
+  const place = state.game?.place ?? {}, today = state.clock?.currentDate ?? '';
+  const next = type => (state.game?.elections ?? []).filter(item => item.type === type && item.electionDate >= today && item.status !== 'closed').sort((a, b) => a.electionDate.localeCompare(b.electionDate))[0] ?? null;
+  const rows = [['comune', 'comunale', place.municipality, 'town'], ['provincia', 'provinciale', place.provinceName ?? place.province, 'pin'], ['regione', 'regionale', place.region, 'map'], ['europa', 'europee', 'Parlamento europeo', 'flag']].map(([kind, type, name, ico]) => {
+    const vote = next(type) ?? (type === 'europee' ? next('europea') : null), residents = kind === 'europa' ? null : placeFigures(kind, place, municipalPopulationIndex()).residents;
+    return name ? `<li data-office-route="${kind}">${glyph(ico, 20)}<div><b>${esc(name)}</b><small>${esc(MANDATE_COMPETENCES[kind])}</small></div><dl>${residents ? `<div><dt>Residenti</dt><dd>${residents.toLocaleString('it-IT')}</dd></div>` : ''}<div><dt>Prossimo voto</dt><dd>${vote ? esc(formatDate(vote.electionDate)) : 'non ancora in calendario'}</dd></div></dl></li>` : '';
+  }).join('');
+  return `<section class="hq-panel"><div class="home-section-heading"><div><span class="section-kicker">Dove puoi ottenere un incarico</span><h2>Gli enti del tuo territorio</h2></div></div><ul class="terr-routes">${rows}</ul></section>`;
+}
 export function renderAdministrationsPage(state, ui = {}) {
   const active = (state.local?.institutions ?? []).filter(item => item.status === 'active');
   const held = MANDATES.filter(([id]) => active.some(item => item.kind === id));
-  if (!held.length) return `${administrationsStrip(state)}<div class="society-page terr-page" data-admin-page="vuota"><section class="hq-panel"><div class="home-section-heading"><div><span class="section-kicker">LE MIE AMMINISTRAZIONI E INCARICHI</span><h2>Non hai ancora un incarico in un ente</h2></div></div><p class="quiet-copy">Qui compaiono solo gli enti in cui hai davvero un mandato: Comune, Provincia, Regione o Parlamento europeo, con il tuo ruolo, le competenze, il consiglio, il bilancio, i progetti e le decisioni. Per ottenerne uno candidati dalla Centrale elettorale. I dati dei cittadini e del territorio sono nella pagina «Cittadini e paese».</p><button type="button" class="secondary-button" data-nav="paese">Apri Cittadini e paese</button> <button type="button" class="secondary-button" data-nav="elezioni">Vai alla Centrale elettorale</button></section></div>`;
+  if (!held.length) return `${administrationsStrip(state)}<div class="society-page terr-page" data-admin-page="vuota">${routesToOffice(state)}<section class="hq-panel"><div class="home-section-heading"><div><span class="section-kicker">LE MIE AMMINISTRAZIONI E INCARICHI</span><h2>Non hai ancora un incarico in un ente</h2></div></div><p class="quiet-copy">Qui compaiono solo gli enti in cui hai davvero un mandato: Comune, Provincia, Regione o Parlamento europeo, con il tuo ruolo, le competenze, il consiglio, il bilancio, i progetti e le decisioni. Per ottenerne uno candidati dalla Centrale elettorale. I dati dei cittadini e del territorio sono nella pagina «Cittadini e paese».</p><button type="button" class="secondary-button" data-nav="paese">Apri Cittadini e paese</button> <button type="button" class="secondary-button" data-nav="elezioni">Vai alla Centrale elettorale</button></section></div>`;
   const level = held.some(([id]) => id === ui.level) ? ui.level : held[0][0];
   const nav = held.length < 2 ? '' : `<nav class="terr-levels" role="tablist" aria-label="I miei mandati">${held.map(([id, label, ico]) => `<button type="button" role="tab" class="terr-level${id === level ? ' is-on' : ''}" data-territory-level="${id}" aria-selected="${id === level}" data-level="${id}">${glyph(ico, 18)}<span>${esc(label)}</span></button>`).join('')}</nav>`;
   const mine = active.filter(item => item.kind === level);

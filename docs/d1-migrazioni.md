@@ -32,9 +32,11 @@ Lo strumento rifiuta di scrivere su un database il cui nome non finisce in `-tes
 - `0028_season_one_dates.sql` fa lo stesso con le date decise il 24/12/2026: la Stagione 1 comincia il 26/12/2026 alle 23:59 (Roma). Le righe di prova precedenti prendono il nome della prova; nessuna riga, premio o acquisto viene cancellato.
 - `0025_season_history.sql` aggiunge due tabelle nuove per lo storico delle classifiche (`mp_season_archive`, `mp_season_standings`), un indice e quattro trigger che rifiutano di cancellare una riga o di cambiare un punteggio. Non tocca ciò che esiste.
 - `0026_party_logos.sql` aggiunge una tabella nuova (`mp_logos`) per i loghi caricati nel Multiplayer: al massimo 24 KB l’uno e dodici per account, cancellati con l’account.
+- `0029_multiplayer_career.sql` (ZIP59) aggiunge soltanto tabelle e indici nuovi della Carriera Multiplayer, dei club e delle coppe (`mp_room*`, `mp_club*`): 34 istruzioni, tutte `CREATE … IF NOT EXISTS`. Nessuna riga e nessuna tabella esistente viene toccata.
 
 ## Tornare indietro
 
 - Registro: `DELETE FROM d1_migrations WHERE name >= '0011' AND name < '0024'` riporta il registro com'era; le tabelle non cambiano.
 - 0024: `UPDATE pass_xp_events SET season_id = 's1-istituzioni' WHERE season_id = 's1-istituzioni:prova'`, lo stesso per `pass_missions` e `pass_save_events`; `UPDATE mp_ratings SET season = 'S1' WHERE season = 'S0'`, lo stesso per `mp_rating_log`.
+- 0029: riportando il Worker alla versione precedente le tabelle nuove restano inutilizzate e non danno fastidio. Si possono togliere con `DROP TABLE` solo se nessuno ha partite, club o coppe da conservare; poi `DELETE FROM d1_migrations WHERE name = '0029_multiplayer_career.sql'`.
 - Tutto il database: si importa la copia in un D1 nuovo e si cambia l'id in `wrangler.test.local.jsonc`.

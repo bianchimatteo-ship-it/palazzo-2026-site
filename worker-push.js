@@ -38,36 +38,39 @@ export const PUSH_CATEGORIES = Object.freeze({
 });
 export const CATEGORY_IDS = Object.freeze(Object.keys(PUSH_CATEGORIES));
 const defaultCategories = () => Object.fromEntries(CATEGORY_IDS.map(id => [id, !PUSH_CATEGORIES[id].optIn]));
-// Title and body, Italian then English; `{name}` is the user name of the other player, `{week}` and `{hours}` numbers. Short on purpose: the system draws them.
+// Title and body in the five languages of the game; `{name}` is the user name of the other player, `{week}` and `{hours}` numbers. Short on purpose: the system draws them.
 const TEXTS = Object.freeze({
-  friend_request: { it: ['Richiesta di amicizia', '{name} vuole aggiungerti agli amici.'], en: ['Friend request', '{name} wants to add you as a friend.'] },
-  challenge: { it: ['Nuova sfida', '{name} ti ha sfidato in multiplayer.'], en: ['New challenge', '{name} challenged you to a multiplayer match.'] },
-  challenge_accepted: { it: ['Sfida accettata', '{name} ha accettato la tua sfida.'], en: ['Challenge accepted', '{name} accepted your challenge.'] },
-  lobby_joined: { it: ['Un giocatore è entrato', '{name} è entrato nella tua partita: confermate le regole.'], en: ['A player joined', '{name} joined your match: confirm the rules.'] },
-  match_found: { it: ['Avversario trovato', 'La tua ricerca ha trovato {name}: apri la partita e conferma le regole.'], en: ['Opponent found', 'Your search found {name}: open the match and confirm the rules.'] },
-  search_expired: { it: ['Ricerca conclusa', 'Nessun avversario nel tempo che avevi scelto. Puoi riprovare con le stesse impostazioni.'], en: ['Search over', 'No opponent within the time you chose. You can try again with the same settings.'] },
-  conclude_proposal: { it: ['Proposta di chiusura', '{name} propone di concludere la partita.'], en: ['Proposal to close', '{name} proposes to end the match.'] },
-  match_started: { it: ['La partita comincia', 'Il primo turno è aperto.'], en: ['The match begins', 'The first turn is open.'] },
-  turn_confirmed: { it: ['Turno confermato', '{name} ha confermato il turno. Tocca a te.'], en: ['Turn confirmed', '{name} confirmed the turn. Your move.'] },
-  turn_resolved: { it: ['Settimana risolta', 'La settimana {week} è chiusa: guarda il resoconto.'], en: ['Week resolved', 'Week {week} is closed: see the report.'] },
-  deadline: { it: ['Turno in scadenza', 'Restano circa {hours} ore per confermare il turno.'], en: ['Turn deadline', 'About {hours} hours left to confirm the turn.'] },
-  challenge_declined: { it: ['Sfida rifiutata', '{name} ha rifiutato la tua sfida.'], en: ['Challenge declined', '{name} declined your challenge.'] },
-  negotiation_proposal: { it: ['Nuova trattativa', '{name} ti ha fatto una proposta: rispondi prima della scadenza.'], en: ['New negotiation', '{name} sent you a proposal: answer before it expires.'] },
-  negotiation_answer: { it: ['Risposta alla tua proposta', '{name}: {answer}.'], en: ['Reply to your proposal', '{name}: {answer}.'] },
-  tournament_invite: { it: ['Invito a un torneo', '{name} ti ha invitato a un torneo.'], en: ['Tournament invitation', '{name} invited you to a tournament.'] },
-  tournament_round: { it: ['Torneo: sfida pronta', 'La tua sfida del torneo è pronta: confermate le regole.'], en: ['Tournament: match ready', 'Your tournament match is ready: confirm the rules.'] },
-  match_won: { it: ['Partita conclusa', 'Hai vinto la partita.'], en: ['Match over', 'You won the match.'] },
-  match_lost: { it: ['Partita conclusa', 'La partita è finita: hai perso.'], en: ['Match over', 'The match is over: you lost.'] },
-  match_over: { it: ['Partita conclusa', 'La partita è finita: apri il resoconto.'], en: ['Match over', 'The match is over: open the report.'] },
-  career_found: { it: ['Avversario trovato', '{name} è entrato nella tua carriera Multiplayer.'], en: ['Opponent found', '{name} joined your Multiplayer career.'] },
-  career_invite: { it: ['Invito a una carriera Multiplayer', '{name} ti ha invitato a una partita.'], en: ['Invitation to a Multiplayer career', '{name} invited you to a match.'] },
-  career_week: { it: ['Carriera Multiplayer', '{name} è andato avanti nella partita: tocca a te.'], en: ['Multiplayer career', '{name} has moved on in the match: your turn.'] },
-  career_pause: { it: ['Assenza annunciata', '{name} ha programmato una pausa: la scadenza si sposta per tutti.'], en: ['Planned absence', '{name} has planned a pause: the deadline moves for everybody.'] },
-  career_talk: { it: ['Carriera Multiplayer', '{name} ti ha fatto una proposta o ha risposto.'], en: ['Multiplayer career', '{name} made you a proposal or answered.'] },
-  chat_message: { it: ['Nuovo messaggio', 'Un amico ti ha scritto: apri il gioco per leggere.'], en: ['New message', 'A friend wrote to you: open the game to read it.'] },
-  test: { it: ['Notifica di prova', 'Le notifiche di Politicando 2026 funzionano su questo telefono.'], en: ['Test notification', 'Politicando 2026 notifications work on this phone.'] }
+  friend_request: { it: ['Richiesta di amicizia', '{name} vuole aggiungerti agli amici.'], en: ['Friend request', '{name} wants to add you as a friend.'], fr: ['Demande d’ami', '{name} veut t’ajouter à ses amis.'], es: ['Solicitud de amistad', '{name} quiere añadirte a sus amigos.'], ru: ['Запрос в друзья', '{name} хочет добавить тебя в друзья.'] },
+  challenge: { it: ['Nuova sfida', '{name} ti ha sfidato in multiplayer.'], en: ['New challenge', '{name} challenged you to a multiplayer match.'], fr: ['Nouveau défi', '{name} t’a défié en multijoueur.'], es: ['Nuevo reto', '{name} te ha retado en multijugador.'], ru: ['Новый вызов', '{name} бросает тебе вызов в сетевой игре.'] },
+  challenge_accepted: { it: ['Sfida accettata', '{name} ha accettato la tua sfida.'], en: ['Challenge accepted', '{name} accepted your challenge.'], fr: ['Défi accepté', '{name} a accepté ton défi.'], es: ['Reto aceptado', '{name} ha aceptado tu reto.'], ru: ['Вызов принят', '{name} принимает твой вызов.'] },
+  lobby_joined: { it: ['Un giocatore è entrato', '{name} è entrato nella tua partita: confermate le regole.'], en: ['A player joined', '{name} joined your match: confirm the rules.'], fr: ['Un joueur est entré', '{name} a rejoint ta partie : confirmez les règles.'], es: ['Ha entrado un jugador', '{name} ha entrado en tu partida: confirmad las reglas.'], ru: ['Игрок вошёл', '{name} входит в твою партию: подтвердите правила.'] },
+  match_found: { it: ['Avversario trovato', 'La tua ricerca ha trovato {name}: apri la partita e conferma le regole.'], en: ['Opponent found', 'Your search found {name}: open the match and confirm the rules.'], fr: ['Adversaire trouvé', 'Ta recherche a trouvé {name} : ouvre la partie et confirme les règles.'], es: ['Rival encontrado', 'Tu búsqueda ha encontrado a {name}: abre la partida y confirma las reglas.'], ru: ['Соперник найден', 'Поиск нашёл игрока {name}: открой партию и подтверди правила.'] },
+  search_expired: { it: ['Ricerca conclusa', 'Nessun avversario nel tempo che avevi scelto. Puoi riprovare con le stesse impostazioni.'], en: ['Search over', 'No opponent within the time you chose. You can try again with the same settings.'], fr: ['Recherche terminée', 'Aucun adversaire dans le temps choisi. Tu peux réessayer avec les mêmes réglages.'], es: ['Búsqueda terminada', 'Ningún rival en el tiempo elegido. Puedes volver a intentarlo con los mismos ajustes.'], ru: ['Поиск окончен', 'За выбранное время соперник не найден. Можно повторить с теми же настройками.'] },
+  conclude_proposal: { it: ['Proposta di chiusura', '{name} propone di concludere la partita.'], en: ['Proposal to close', '{name} proposes to end the match.'], fr: ['Proposition de fin', '{name} propose de terminer la partie.'], es: ['Propuesta de cierre', '{name} propone terminar la partida.'], ru: ['Предложение закончить', '{name} предлагает завершить партию.'] },
+  match_started: { it: ['La partita comincia', 'Il primo turno è aperto.'], en: ['The match begins', 'The first turn is open.'], fr: ['La partie commence', 'Le premier tour est ouvert.'], es: ['Empieza la partida', 'El primer turno está abierto.'], ru: ['Партия начинается', 'Первый ход открыт.'] },
+  turn_confirmed: { it: ['Turno confermato', '{name} ha confermato il turno. Tocca a te.'], en: ['Turn confirmed', '{name} confirmed the turn. Your move.'], fr: ['Tour confirmé', '{name} a confirmé le tour. À toi de jouer.'], es: ['Turno confirmado', '{name} ha confirmado el turno. Te toca.'], ru: ['Ход подтверждён', '{name} подтверждает ход. Твоя очередь.'] },
+  turn_resolved: { it: ['Settimana risolta', 'La settimana {week} è chiusa: guarda il resoconto.'], en: ['Week resolved', 'Week {week} is closed: see the report.'], fr: ['Semaine terminée', 'La semaine {week} est close : regarde le bilan.'], es: ['Semana resuelta', 'La semana {week} está cerrada: mira el resumen.'], ru: ['Неделя завершена', 'Неделя {week} закрыта: смотри итоги.'] },
+  deadline: { it: ['Turno in scadenza', 'Restano circa {hours} ore per confermare il turno.'], en: ['Turn deadline', 'About {hours} hours left to confirm the turn.'], fr: ['Échéance proche', 'Il reste environ {hours} heures pour confirmer le tour.'], es: ['Turno a punto de vencer', 'Quedan unas {hours} horas para confirmar el turno.'], ru: ['Срок хода истекает', 'Осталось около {hours} ч., чтобы подтвердить ход.'] },
+  challenge_declined: { it: ['Sfida rifiutata', '{name} ha rifiutato la tua sfida.'], en: ['Challenge declined', '{name} declined your challenge.'], fr: ['Défi refusé', '{name} a refusé ton défi.'], es: ['Reto rechazado', '{name} ha rechazado tu reto.'], ru: ['Вызов отклонён', '{name} отклоняет твой вызов.'] },
+  negotiation_proposal: { it: ['Nuova trattativa', '{name} ti ha fatto una proposta: rispondi prima della scadenza.'], en: ['New negotiation', '{name} sent you a proposal: answer before it expires.'], fr: ['Nouvelle négociation', '{name} t’a fait une proposition : réponds avant l’échéance.'], es: ['Nueva negociación', '{name} te ha hecho una propuesta: responde antes de que venza.'], ru: ['Новые переговоры', '{name} делает тебе предложение: ответь до истечения срока.'] },
+  negotiation_answer: { it: ['Risposta alla tua proposta', '{name}: {answer}.'], en: ['Reply to your proposal', '{name}: {answer}.'], fr: ['Réponse à ta proposition', '{name} : {answer}.'], es: ['Respuesta a tu propuesta', '{name}: {answer}.'], ru: ['Ответ на твоё предложение', '{name}: {answer}.'] },
+  tournament_invite: { it: ['Invito a un torneo', '{name} ti ha invitato a un torneo.'], en: ['Tournament invitation', '{name} invited you to a tournament.'], fr: ['Invitation à un tournoi', '{name} t’a invité à un tournoi.'], es: ['Invitación a un torneo', '{name} te ha invitado a un torneo.'], ru: ['Приглашение на турнир', '{name} приглашает тебя на турнир.'] },
+  tournament_round: { it: ['Torneo: sfida pronta', 'La tua sfida del torneo è pronta: confermate le regole.'], en: ['Tournament: match ready', 'Your tournament match is ready: confirm the rules.'], fr: ['Tournoi : match prêt', 'Ton match du tournoi est prêt : confirmez les règles.'], es: ['Torneo: reto listo', 'Tu reto del torneo está listo: confirmad las reglas.'], ru: ['Турнир: матч готов', 'Твой матч турнира готов: подтвердите правила.'] },
+  match_won: { it: ['Partita conclusa', 'Hai vinto la partita.'], en: ['Match over', 'You won the match.'], fr: ['Partie terminée', 'Tu as gagné la partie.'], es: ['Partida terminada', 'Has ganado la partida.'], ru: ['Партия окончена', 'Победа за тобой.'] },
+  match_lost: { it: ['Partita conclusa', 'La partita è finita: hai perso.'], en: ['Match over', 'The match is over: you lost.'], fr: ['Partie terminée', 'La partie est finie : tu as perdu.'], es: ['Partida terminada', 'La partida ha terminado: has perdido.'], ru: ['Партия окончена', 'Партия завершена: поражение.'] },
+  match_over: { it: ['Partita conclusa', 'La partita è finita: apri il resoconto.'], en: ['Match over', 'The match is over: open the report.'], fr: ['Partie terminée', 'La partie est finie : ouvre le bilan.'], es: ['Partida terminada', 'La partida ha terminado: abre el resumen.'], ru: ['Партия окончена', 'Партия завершена: открой итоги.'] },
+  career_found: { it: ['Avversario trovato', '{name} è entrato nella tua carriera Multiplayer.'], en: ['Opponent found', '{name} joined your Multiplayer career.'], fr: ['Adversaire trouvé', '{name} a rejoint ta carrière Multijoueur.'], es: ['Rival encontrado', '{name} ha entrado en tu carrera Multijugador.'], ru: ['Соперник найден', '{name} входит в твою сетевую карьеру.'] },
+  career_invite: { it: ['Invito a una carriera Multiplayer', '{name} ti ha invitato a una partita.'], en: ['Invitation to a Multiplayer career', '{name} invited you to a match.'], fr: ['Invitation à une carrière Multijoueur', '{name} t’a invité à une partie.'], es: ['Invitación a una carrera Multijugador', '{name} te ha invitado a una partida.'], ru: ['Приглашение в сетевую карьеру', '{name} приглашает тебя в партию.'] },
+  career_week: { it: ['Carriera Multiplayer', '{name} è andato avanti nella partita: tocca a te.'], en: ['Multiplayer career', '{name} has moved on in the match: your turn.'], fr: ['Carrière Multijoueur', '{name} a avancé dans la partie : à toi.'], es: ['Carrera Multijugador', '{name} ha avanzado en la partida: te toca.'], ru: ['Сетевая карьера', '{name} продвигается в партии: твоя очередь.'] },
+  career_pause: { it: ['Assenza annunciata', '{name} ha programmato una pausa: la scadenza si sposta per tutti.'], en: ['Planned absence', '{name} has planned a pause: the deadline moves for everybody.'], fr: ['Absence annoncée', '{name} a prévu une pause : l’échéance est repoussée pour tous.'], es: ['Ausencia anunciada', '{name} ha programado una pausa: el plazo se mueve para todos.'], ru: ['Объявлена пауза', '{name} берёт паузу: срок сдвигается для всех.'] },
+  career_talk: { it: ['Carriera Multiplayer', '{name} ti ha fatto una proposta o ha risposto.'], en: ['Multiplayer career', '{name} made you a proposal or answered.'], fr: ['Carrière Multijoueur', '{name} t’a fait une proposition ou a répondu.'], es: ['Carrera Multijugador', '{name} te ha hecho una propuesta o ha respondido.'], ru: ['Сетевая карьера', '{name} присылает предложение или ответ.'] },
+  career_over: { it: ['Carriera Multiplayer finita', 'La partita è finita: apri il risultato.'], en: ['Multiplayer career over', 'The match is over: open the result.'], fr: ['Carrière Multijoueur terminée', 'La partie est finie : ouvre le résultat.'], es: ['Carrera Multijugador terminada', 'La partida ha terminado: abre el resultado.'], ru: ['Сетевая карьера завершена', 'Партия окончена: открой результат.'] },
+  career_deadline: { it: ['Carriera in scadenza', 'Restano circa {hours} ore per finire le tue settimane.'], en: ['Career deadline', 'About {hours} hours left to finish your weeks.'], fr: ['Échéance de la carrière', 'Il reste environ {hours} heures pour finir tes semaines.'], es: ['La carrera vence pronto', 'Quedan unas {hours} horas para terminar tus semanas.'], ru: ['Срок карьеры истекает', 'Осталось около {hours} ч., чтобы доиграть свои недели.'] },
+  club_invite: { it: ['Invito in un club', '{name} ti ha invitato nel suo club.'], en: ['Club invitation', '{name} invited you to their club.'], fr: ['Invitation dans un club', '{name} t’a invité dans son club.'], es: ['Invitación a un club', '{name} te ha invitado a su club.'], ru: ['Приглашение в клуб', '{name} приглашает тебя в свой клуб.'] },
+  chat_message: { it: ['Nuovo messaggio', 'Un amico ti ha scritto: apri il gioco per leggere.'], en: ['New message', 'A friend wrote to you: open the game to read it.'], fr: ['Nouveau message', 'Un ami t’a écrit : ouvre le jeu pour lire.'], es: ['Nuevo mensaje', 'Un amigo te ha escrito: abre el juego para leerlo.'], ru: ['Новое сообщение', 'Тебе написал друг: открой игру, чтобы прочитать.'] },
+  test: { it: ['Notifica di prova', 'Le notifiche di Politicando 2026 funzionano su questo telefono.'], en: ['Test notification', 'Politicando 2026 notifications work on this phone.'], fr: ['Notification d’essai', 'Les notifications de Politicando 2026 fonctionnent sur ce téléphone.'], es: ['Notificación de prueba', 'Las notificaciones de Politicando 2026 funcionan en este teléfono.'], ru: ['Пробное уведомление', 'Уведомления Politicando 2026 на этом телефоне работают.'] }
 });
-const CATEGORY_OF = Object.freeze({ career_found: 'challenge', career_invite: 'challenge', career_week: 'turn', career_pause: 'deadline', career_talk: 'negotiation', chat_message: 'chat', challenge_accepted: 'challenge', challenge_declined: 'challenge', negotiation_proposal: 'negotiation', negotiation_answer: 'negotiation', tournament_invite: 'challenge', tournament_round: 'challenge', lobby_joined: 'challenge', match_found: 'challenge', search_expired: 'challenge', conclude_proposal: 'negotiation', match_started: 'turn_resolved', match_won: 'match_result', match_lost: 'match_result', match_over: 'match_result', test: null });
+const CATEGORY_OF = Object.freeze({ career_found: 'challenge', career_invite: 'challenge', career_week: 'turn_confirmed', career_over: 'match_result', career_deadline: 'deadline', club_invite: 'challenge', career_pause: 'deadline', career_talk: 'negotiation', chat_message: 'chat', challenge_accepted: 'challenge', challenge_declined: 'challenge', negotiation_proposal: 'negotiation', negotiation_answer: 'negotiation', tournament_invite: 'challenge', tournament_round: 'challenge', lobby_joined: 'challenge', match_found: 'challenge', search_expired: 'challenge', conclude_proposal: 'negotiation', match_started: 'turn_resolved', match_won: 'match_result', match_lost: 'match_result', match_over: 'match_result', test: null });
 const ICON = 'ic_stat_politicando';
 const GOLD = '#C4A66A';
 const MAX_DEVICES = 8;
@@ -93,11 +96,21 @@ export const resetPushSchemaCache = () => { schemaReady = null; tokenCache.fcm =
 // A message that could carry a token never goes to a log: tokens and keys are replaced before anything is written.
 export const redact = value => String(value ?? '').replace(/[A-Za-z0-9_\-:.]{40,}/g, '[token]').replace(/-----BEGIN[\s\S]*?END [A-Z ]+-----/g, '[key]').slice(0, 300);
 _internals.redact = redact;
+const LOCALES = ['it', 'en', 'fr', 'es', 'ru'];
+const localeOf = value => LOCALES.find(id => String(value ?? '').toLowerCase().startsWith(id)) ?? 'it';
+// the answer to a proposal is a fixed word of the game: it is kept as a code and written in the language of the phone (rows queued before this rule hold the Italian words, shown as they are)
+const ANSWERS = Object.freeze({
+  accettata: { it: 'ha accettato', en: 'accepted', fr: 'a accepté', es: 'ha aceptado', ru: 'согласие' },
+  rifiutata: { it: 'ha rifiutato', en: 'declined', fr: 'a refusé', es: 'ha rechazado', ru: 'отказ' },
+  controproposta: { it: 'ha risposto con una controproposta', en: 'answered with a counter-proposal', fr: 'a répondu par une contre-proposition', es: 'ha respondido con una contrapropuesta', ru: 'встречное предложение' }
+});
 const textOf = (id, locale, vars = {}) => {
-  const entry = TEXTS[id]?.[locale === 'en' ? 'en' : 'it'] ?? TEXTS[id].it;
-  const fill = text => text.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ''));
+  const lang = localeOf(locale), entry = TEXTS[id]?.[lang] ?? TEXTS[id].it;
+  const fill = text => text.replace(/\{(\w+)\}/g, (_, key) => String((key === 'answer' ? ANSWERS[vars.answer]?.[lang] : null) ?? vars[key] ?? ''));
   return { title: fill(entry[0]), body: fill(entry[1]) };
 };
+
+Object.assign(_internals, { TEXTS, CATEGORY_OF, textOf });
 
 // ---------- small base64url / PEM helpers for the two signed tokens ----------
 const b64url = data => { const bytes = typeof data === 'string' ? enc.encode(data) : new Uint8Array(data); let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -336,7 +349,7 @@ export async function pushSweep(env, db, { clock } = {}) {
       if (!from || !to) continue;   // an offer of the AI is never a notification
       const route = `multiplayer:match:${deal.match_id}`;
       if (deal.status === 'proposta') await q(to.user_id, 'negotiation_proposal', { vars: { name: await nameOf(db, from.user_id) }, route, dedupe: `np:${deal.match_id}:${deal.id}:${deal.updated_at}` });
-      else await q(from.user_id, 'negotiation_answer', { vars: { name: await nameOf(db, to.user_id), answer: deal.status === 'accettata' ? 'ha accettato' : deal.status === 'rifiutata' ? 'ha rifiutato' : 'ha risposto con una controproposta' }, route, dedupe: `na:${deal.match_id}:${deal.id}:${deal.status}` });
+      else await q(from.user_id, 'negotiation_answer', { vars: { name: await nameOf(db, to.user_id), answer: deal.status === 'accettata' || deal.status === 'rifiutata' ? deal.status : 'controproposta' }, route, dedupe: `na:${deal.match_id}:${deal.id}:${deal.status}` });
     }
   }
   // 5c. tournaments: an invitation, a tie ready to play
@@ -362,6 +375,12 @@ export async function pushSweep(env, db, { clock } = {}) {
       const hours = Math.max(1, Math.round((Date.parse(mine?.deadline ?? match.deadline_at) - Date.parse(at)) / 3600000));
       await q(player.user_id, 'deadline', { vars: { hours }, route: `multiplayer:match:${match.id}`, dedupe: mine ? `dl:${match.id}:${mine.week}:${player.user_id}` : config?.pace === 'free' ? `dl:${match.id}:${player.user_id}` : `dl:${match.id}:${match.week}:${player.user_id}` });
     }
+  }
+  // 7. the Multiplayer careers (worker-mp-career.js): the end of a match, and the deadline for who still has weeks to play (once per player)
+  if ((await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('mp_rooms', 'mp_room_seats')").first())?.n === 2) {
+    const seated = async (id, only = '') => (await db.prepare(`SELECT user_id FROM mp_room_seats WHERE room_id = ? AND user_id IS NOT NULL ${only}`).bind(id).all()).results ?? [];
+    for (const room of (await db.prepare("SELECT id FROM mp_rooms WHERE status = 'finished' AND finished_at >= ? ORDER BY finished_at DESC LIMIT 200").bind(since).all()).results ?? []) for (const row of await seated(room.id)) await q(row.user_id, 'career_over', { route: `multiplayer:career:${room.id}`, dedupe: `co:${room.id}:${row.user_id}` });
+    for (const room of (await db.prepare("SELECT id, deadline_at FROM mp_rooms WHERE status = 'running' AND clock IS NULL AND deadline_at > ? AND deadline_at <= ? LIMIT 200").bind(at, horizon).all()).results ?? []) for (const row of await seated(room.id, "AND status = 'running' AND auto = 0")) await q(row.user_id, 'career_deadline', { vars: { hours: Math.max(1, Math.round((Date.parse(room.deadline_at) - Date.parse(at)) / 3600000)) }, route: `multiplayer:career:${room.id}`, dedupe: `cd:${room.id}:${room.deadline_at}:${row.user_id}` });
   }
   return { queued };
 }
@@ -425,7 +444,7 @@ export async function handlePush(request, env, url, { json, accountOf, ensureSch
       if (!DEVICE_ID.test(String(body.deviceId ?? ''))) fail(422, 'Identificativo del dispositivo non valido.', { code: 'device' });
       if (!(platform === 'ios' ? APNS_TOKEN : FCM_TOKEN).test(token)) fail(422, 'Il token del dispositivo non è valido.', { code: 'token' });
       const tokenHash = await sha(token);
-      const locale = body.locale === 'en' ? 'en' : 'it';
+      const locale = localeOf(body.locale);
       const appVersion = typeof body.appVersion === 'string' ? body.appVersion.slice(0, 20) : null;
       // the same token on another account (the phone changed hands, or the player switched account): it follows the account that is signed in now
       await db.prepare('DELETE FROM push_devices WHERE token_hash = ? AND NOT (user_id = ? AND device_id = ?)').bind(tokenHash, account.id, body.deviceId).run();

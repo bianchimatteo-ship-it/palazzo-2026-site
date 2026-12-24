@@ -40,6 +40,8 @@ export function parseRoute(route) {
   const text = String(route ?? '');
   const match = /^multiplayer:match:([a-z0-9]{12,32})$/.exec(text);
   if (match) return { page: 'multiplayer', view: 'match', match: match[1] };
+  const career = /^multiplayer:career:([A-Za-z0-9-]{8,40})$/.exec(text);
+  if (career) return { page: 'multiplayer', view: 'career', room: career[1] };
   if (text === 'multiplayer:tournaments') return { page: 'multiplayer', view: 'tournaments' };
   if (text === 'multiplayer:search') return { page: 'multiplayer', view: 'search' };
   if (text === 'multiplayer:chat') return { page: 'multiplayer', view: 'chat' };
@@ -101,7 +103,7 @@ let wired = false, lastToken = null;
 async function sendToken(token) {
   if (!token || !currentAccount()) return;
   lastToken = token;
-  await api('POST', '/register', { platform: platformOf(), token, deviceId: deviceId(), locale: (globalThis.document?.documentElement?.lang ?? 'it').startsWith('en') ? 'en' : 'it', appVersion: globalThis.__politicandoBuild ?? null });
+  await api('POST', '/register', { platform: platformOf(), token, deviceId: deviceId(), locale: String(globalThis.document?.documentElement?.lang || 'it').slice(0, 2), appVersion: globalThis.__politicandoBuild ?? null });
 }
 async function createChannels() {
   if (platformOf() !== 'android' || !plugin()?.createChannel) return;

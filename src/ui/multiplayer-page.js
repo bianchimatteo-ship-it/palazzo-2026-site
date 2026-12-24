@@ -282,6 +282,10 @@ async function applyPendingRoute() {
   if (target.view === 'tournaments') return goTo('tournaments');
   if (['friends', 'invites'].includes(target.view)) { S.view = target.view; S.error = ''; await load(refreshLists); return; }
   if (target.view === 'search') { await guarded('queue', openSearch); draw(); return; }
+  if (target.view === 'career') { 
+    try { if (!career) await openCareers(); await career.openTie(target.room); } catch { S.view = 'home'; S.notice = 'La partita della notifica non è più disponibile.'; }
+    draw(); return;
+  }
   if (target.view === 'match') {
     await guarded('open', async () => { await openMatch(target.match); S.view = 'match'; S.tab = 'turno'; });
     if (S.error) { S.view = 'home'; S.match = null; S.notice = 'La partita della notifica non è più disponibile.'; S.error = ''; }

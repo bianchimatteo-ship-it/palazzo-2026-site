@@ -73,7 +73,7 @@ async function openTies(db, cup, round, pairs, at, notify) {
       db.prepare("INSERT INTO mp_rooms (id, owner_id, status, visibility, config, key, ladder, code, secret, cup_id, created_at, updated_at) SELECT ?, NULL, 'lobby', 'private', ?, ?, ?, NULL, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM mp_club_cup_ties WHERE room_id = ?)").bind(room, cup.config, configKey(config), ladderOf(config), hex(16), cup.id, at, at, room),
       ...invited.map(([user, seat]) => db.prepare("INSERT OR IGNORE INTO mp_room_invites (room_id, user_id, from_user, seat, status, created_at) SELECT ?, ?, 'coppa', ?, 'aperto', ? WHERE EXISTS (SELECT 1 FROM mp_rooms WHERE id = ?)").bind(room, user, seat, at, room))
     ]);
-    if (changed(first)) for (const [user] of invited) await notify?.(user, 'career_invite', `cup:${room}:${user}`).catch(() => null);
+    if (changed(first)) for (const [user] of invited) await notify?.(user, 'career_invite', `cup:${room}:${user}`, `multiplayer:career:${room}`).catch(() => null);
   }
 }
 async function closeTie(db, tie, winner, why, at, notify) {
@@ -219,7 +219,7 @@ export async function clubRoutes({ db, account, path, method, body, at, limit, n
   if (rest[0] === 'update') { if (mine.role !== 'capitano') fail(403, 'I dati del club li cambia il capitano.'); const f = await fields(); await db.prepare('UPDATE mp_clubs SET name = ?, name_norm = ?, abbr = ?, color = ?, motto = ?, open = ?, updated_at = ? WHERE id = ?').bind(f.name, norm(f.name), f.abbr, f.color, f.motto, f.open, at, club.id).run(); return home(); }
   if (rest[0] === 'invite') {
     const user = await userByName(db, clean(body.name, 60)); if (!user || user.id === me) fail(404, 'Giocatore non trovato.'); if (await isBlocked(db, me, user.id)) fail(403, 'Non puoi invitare questo giocatore.', { code: 'blocked' }); if (await memberOf(db, user.id)) fail(409, 'Questo giocatore fa già parte di un club.');
-    await db.prepare("INSERT INTO mp_club_invites (club_id, user_id, from_user, status, created_at) VALUES (?, ?, ?, 'aperto', ?) ON CONFLICT(club_id, user_id) DO UPDATE SET status = 'aperto', created_at = excluded.created_at").bind(club.id, user.id, me, at).run(); await notify?.(user.id, 'career_invite', `club:${club.id}:${user.id}`).catch(() => null); return ok({ ...(await home()).body, sent: true });
+    await db.prepare("INSERT INTO mp_club_invites (club_id, user_id, from_user, status, created_at) VALUES (?, ?, ?, 'aperto', ?) ON CONFLICT(club_id, user_id) DO UPDATE SET status = 'aperto', created_at = excluded.created_at").bind(club.id, user.id, me, at).run(); await notify?.(user.id, 'club_invite', `club:${club.id}:${user.id}`).catch(() => null); return ok({ ...(await home()).body, sent: true });
   }
   if (rest[0] === 'member') {
     const target = (await membersOf(db, club.id)).find(item => item.name === String(body.name ?? '')); if (!target || target.user_id === me) fail(404, 'Scegli un altro membro del club.');

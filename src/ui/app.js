@@ -215,7 +215,7 @@ const pages = {
   societa: { title: 'Società e istituzioni', eyebrow: 'ISTITUZIONI · SOCIETÀ CIVILE', intro: 'Gruppi di pressione, pubblica amministrazione, media, giustizia e benessere del territorio: le parti della società che rispondono alle tue scelte.' },
   cruscotto: { title: 'Cruscotto delle conseguenze', eyebrow: 'ISTITUZIONI · CONSEGUENZE', intro: 'Fiducia, soddisfazione, benessere, capitale politico e stabilità: come si sono mossi e che cosa li ha mossi.' },
   persone: { title: 'Persone e liste', eyebrow: 'PARTITO · POLITICI E LISTE', intro: 'I politici del partito con le loro ambizioni, i loro rapporti con te e la memoria di ciò che hai fatto; le liste per le elezioni.' },
-  social: { title: 'Social', eyebrow: 'INFORMAZIONE · PIAZZA, VISIONE, COMUNITÀ', intro: 'I tre social del gioco, il tuo profilo e le immagini da condividere.' },
+  social: { title: 'Social', eyebrow: 'INFORMAZIONE · I TRE SOCIAL', intro: 'I tre social del gioco, il tuo profilo e le immagini da condividere.' },
   trattative: { title: 'Trattative', eyebrow: 'PARTITO · ACCORDI E CONCESSIONI', intro: 'Tratta con partiti, gruppi parlamentari e politici: proposte, richieste, controproposte e accordi da rispettare.' },
   attuazione: { title: 'Attuazione delle leggi', eyebrow: 'ISTITUZIONI · DALL’APPROVAZIONE AI RISULTATI', intro: 'Promulgazione, decreti attuativi, attuazione e risultati: che cosa succede a una legge dopo il voto.' },
   vita: { title: 'Vita personale', eyebrow: 'CARRIERA · FACOLTATIVA', intro: 'Famiglia, salute, stress e amici: una parte facoltativa della carriera, che puoi accendere e spegnere.' },
@@ -4701,7 +4701,7 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
   const listContents = {
     get amministrazione() { return renderAdminPanel(options.admin, options.adminContext()); },
     get territori() { return renderAdministrationsPage(state, { ...options.territory, deputies: deputiesByRegion(realDatabase.politicians ?? []) }); },
-    get paese() { return renderTerritoriesPage(state, { ...options.territory, deputies: deputiesByRegion(realDatabase.politicians ?? []) }); },
+    get paese() { return renderTerritoriesPage(state, { ...options.territory, facts: options.views?.filters?.terrFacts, deputies: deputiesByRegion(realDatabase.politicians ?? []) }); },
     get finanze() { return renderFinancePage(state, { view: options.tabFor?.('finanze', state) ?? 'mio' }); },
     get ricompense() { return renderRewardsPage(state, options.rewards?.() ?? null); },
     get multiplayer() { return MATCH ? '<politicando-match></politicando-match>' : ''; },   // drawn by renderFrame: the page of the Multiplayer has its own frame

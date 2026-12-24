@@ -91,7 +91,7 @@ const totalsOf = (seats, config) => [1, 2].map(team => { const list = seats.filt
 const termsOf = row => { const saved = parse(row.terms) ?? {}; return { weeks: saved.weeks ?? PACTS[row.kind].weeks, capital: saved.capital ?? 0, pays: saved.pays ?? null, guarantee: Boolean(saved.guarantee), turn: saved.turn ?? row.to_seat, round: saved.round ?? 1, log: saved.log ?? [] }; };
 const publicTerms = termsOf;
 const pactOver = (row, week) => row.status === 'attivo' && week - row.week > termsOf(row).weeks;
-const termsText = (terms, seats) => `${terms.weeks} settimane${terms.capital ? `, ${seats.find(item => item.seat === terms.pays)?.name ?? ''} dà ${terms.capital} di capitale politico` : ''}${terms.guarantee ? ', con garanzia' : ''}`;
+const termsText = (terms, seats) => `${terms.weeks} settimane${terms.capital ? `; ${seats.find(item => item.seat === terms.pays)?.name ?? ''} dà ${terms.capital} di capitale politico` : ''}${terms.guarantee ? '; con garanzia' : ''}`;
 async function view(db, { room, config, seats, mine }, at, { watcher = false } = {}) {
   const team = mine ? `team:${mine.team}` : '-', own = mine ? `seat:${mine.seat}` : '-';
   const events = ((await db.prepare('SELECT id, seat, audience, kind, text, payload, at FROM mp_room_events WHERE room_id = ? AND audience IN (\'tutti\', ?, ?) AND kind <> \'saluto\' ORDER BY id DESC LIMIT 80').bind(room.id, team, own).all()).results ?? []).map(row => ({ ...row, payload: parse(row.payload) }));
@@ -155,9 +155,9 @@ function newsOf(before, after, name) {
   if (after.premier && !before.premier) out.push(['incarico', `${name} è Presidente del Consiglio.`]);
   else if (after.president && !before.president) out.push(['incarico', `${name} è Presidente della Repubblica.`]);
   else if (after.role !== before.role) out.push(['incarico', `${name}: ${after.role}.`]);
-  if ((after.campaigns ?? 0) > (before.campaigns ?? 0) && after.lastVote) out.push(['elezione', `${name} chiude le elezioni ${after.lastVote.label} con il ${String(after.lastVote.percent).replace('.', ',')}%${after.lastVote.won ? ' e conquista il mandato' : ''}.`]);
+  if ((after.campaigns ?? 0) > (before.campaigns ?? 0) && after.lastVote) out.push(['elezione', `${name} chiude le elezioni ${after.lastVote.label} con il ${String(after.lastVote.percent).replace('.', ',')}%.${after.lastVote.won ? ' Conquista il mandato.' : ''}`]);
   if ((after.laws ?? 0) > (before.laws ?? 0)) out.push(['legge', `Approvata una legge firmata da ${name}.`]);
-  if (after.party?.id !== before.party?.id && after.party) out.push(['partito', `${name} entra in ${after.party.name}.`]);
+  if (after.party?.id !== before.party?.id && after.party) out.push(['partito', `Nuovo partito per ${name}: ${after.party.name}.`]);
   if ((after.scandals ?? 0) > (before.scandals ?? 0)) out.push(['scandalo', `Uno scandalo colpisce ${name}.`]);
   if (after.regime?.form && before.regime?.form && after.regime.form !== before.regime.form) out.push(['regime', `Nel Paese di ${name} cambia la forma dello Stato.`]);
   if (after.ended && !before.ended) out.push(['fine', `La carriera di ${name} si chiude: ${after.ended}.`]);
@@ -280,7 +280,7 @@ async function stepDebate(db, { room, config, seats }, row, at, { force = false 
   const done = await db.prepare('UPDATE mp_room_debates SET phase = ?, status = ?, state = ?, due_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?').bind(last ? row.phase : row.phase + 1, last ? 'concluso' : 'aperto', JSON.stringify(next), last ? null : debateDue(config, at), at, row.id, row.revision).run();
   if (changed(done) && outcome) {
     const names = Object.fromEntries(seats.map(item => [item.seat, item.name]));
-    await db.batch([...pair.map(seat => effect(db, room.id, seat, { ...outcome.effects[seat], detail: `Confronto con ${names[pair.find(item => item !== seat)]}` }, at)), event(db, room.id, null, 'tutti', 'dibattito', outcome.winner ? `Dibattito: prevale ${names[outcome.winner]}.` : 'Dibattito: nessuno prevale.', at, { debate: row.id })]);
+    await db.batch([...pair.map(seat => effect(db, room.id, seat, { ...outcome.effects[seat], detail: `Dibattito pubblico con ${names[pair.find(item => item !== seat)]}` }, at)), event(db, room.id, null, 'tutti', 'dibattito', outcome.winner ? `Dibattito: prevale ${names[outcome.winner]}.` : 'Dibattito: nessuno prevale.', at, { debate: row.id })]);
   }
   return db.prepare('SELECT * FROM mp_room_debates WHERE id = ?').bind(row.id).first();
 }
@@ -313,7 +313,7 @@ export const careerRules = () => ({ games: Object.values(GAMES), scenarios: Obje
 export async function careerRoutes(ctx) {
   const { env, db, account, path, method, body, url, at, limit, notify = null } = ctx, me = account.id, ok = (data, status = 200) => ({ status, body: { ok: true, ...data } });
   const rest = path.slice('/api/mp/careers'.length).split('/').filter(Boolean), get = method === 'GET';
-  const tell = async (seats, except, eventName, dedupe) => { if (notify) for (const row of seats) if (row.user_id && row.user_id !== except) await notify(row.user_id, eventName, dedupe).catch(() => null); };
+  const tell = async (seats, except, eventName, dedupe, roomId) => { if (notify) for (const row of seats) if (row.user_id && row.user_id !== except) await notify(row.user_id, eventName, dedupe, `multiplayer:career:${roomId}`).catch(() => null); };
 
   if (!rest.length && get) {
     const mine = (await db.prepare("SELECT r.* FROM mp_rooms r JOIN mp_room_seats s ON s.room_id = r.id WHERE s.user_id = ? AND r.status <> 'cancelled' ORDER BY CASE r.status WHEN 'running' THEN 0 WHEN 'lobby' THEN 1 ELSE 2 END, r.updated_at DESC LIMIT 40").bind(me).all()).results ?? [], out = [];
@@ -342,7 +342,7 @@ export async function careerRoutes(ctx) {
     if (rest[0] === 'quick') {
       for (const room of (await db.prepare("SELECT * FROM mp_rooms WHERE status = 'lobby' AND visibility = 'public' AND key = ? AND created_at > ? ORDER BY created_at LIMIT 20").bind(key, plusMs(at, config.format === 'live' ? -LIMITS.liveLobbyMinutes * 60000 : -hours(LIMITS.lobbyHours))).all()).results ?? []) {
         const seats = await seatsOf(db, room.id); if (seats.some(item => item.user_id === me) || (await Promise.all(seats.map(item => isBlocked(db, me, item.user_id)))).some(Boolean)) continue;
-        const seat = await takeSeat(db, room, config, seats, account, draft, at, null); if (seat) { await tell(seats, me, 'career_found', `career:${room.id}:${seat}`); return ok({ room: await opened(env, db, room.id, me, at), matched: true }); }
+        const seat = await takeSeat(db, room, config, seats, account, draft, at, null); if (seat) { await tell(seats, me, 'career_found', `career:${room.id}:${seat}`, room.id); return ok({ room: await opened(env, db, room.id, me, at), matched: true }); }
       }
     }
     const bots = body.computer === true && rest[0] !== 'quick'; if (bots) Object.assign(config, { ranked: false, computer: true });
@@ -377,7 +377,7 @@ export async function careerRoutes(ctx) {
     const seat = await takeSeat(db, room, config, seats, account, draft, at, Number(body.team) || null, invited?.seat ?? null);
     if (!seat) fail(409, 'I posti sono finiti.', { code: 'full' });
     if (invited) await db.prepare("UPDATE mp_room_invites SET status = 'accettato' WHERE room_id = ? AND user_id = ?").bind(room.id, me).run();
-    await tell(seats, me, 'career_found', `career:${room.id}:${seat}`);
+    await tell(seats, me, 'career_found', `career:${room.id}:${seat}`, room.id);
     return ok({ room: await opened(env, db, room.id, me, at) });
   }
 
@@ -411,7 +411,7 @@ export async function careerRoutes(ctx) {
     const out = await runSeat(env, db, c, c.mine, list, at);
     if (out.conflict) fail(409, 'La partita è andata avanti su un altro dispositivo: ti riporto al punto giusto.', { code: 'resync' });
     const same = !out.run.weeks && !out.run.usedEvents && body.print === out.run.print && out.run.results.every(item => item.ok);
-    if (out.run.weeks) { c = fresh(await settle(env, db, c, at), me); if (c.config.format === 'async') await tell(c.seats.filter(item => item.team !== c.mine.team), me, 'career_week', `career-week:${id}:${c.mine.seat}:${Math.floor(out.week / 13)}`); }
+    if (out.run.weeks) { c = fresh(await settle(env, db, c, at), me); if (c.config.format === 'async') await tell(c.seats.filter(item => item.team !== c.mine.team), me, 'career_week', `career-week:${id}:${c.mine.seat}:${Math.floor(out.week / 13)}`, id); }
     return ok({ step: out.step, print: out.run.print, results: out.run.results, weeks: out.run.weeks, week: out.week, score: out.score, ...(same ? {} : { save: out.run.state }), ...(out.run.weeks ? { room: await view(db, c, at) } : {}) });
   }
   await limit('career-act', 60, 60);
@@ -474,7 +474,7 @@ export async function careerRoutes(ctx) {
     const moved = await db.prepare('UPDATE mp_rooms SET deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?').bind(plusMs(room.deadline_at, to - from), at, id, room.revision).run();
     if (!changed(moved)) fail(409, 'La partita è appena cambiata: riprova.');
     await db.batch([db.prepare('UPDATE mp_room_seats SET pauses = ? WHERE room_id = ? AND seat = ?').bind(JSON.stringify([...list, { from: new Date(from).toISOString(), to: new Date(to).toISOString() }]), id, mine.seat), event(db, id, mine.seat, 'tutti', 'pausa', `${mine.name} annuncia un’assenza: la scadenza si sposta di ${Math.round((to - from) / 3600000)} ore per tutti.`, at)]);
-    await tell(seats, me, 'career_pause', `career-pause:${id}:${mine.seat}:${list.length}`);
+    await tell(seats, me, 'career_pause', `career-pause:${id}:${mine.seat}:${list.length}`, id);
     return done();
   }
   if (act === 'substitute') {
@@ -495,8 +495,8 @@ export async function careerRoutes(ctx) {
     if (open.filter(row => row.from_seat === mine.seat && row.status === 'proposto').length >= PACT_LIMITS.open) fail(409, 'Hai già troppe proposte in attesa.');
     if (open.some(row => row.kind === pact.id && [row.from_seat, row.to_seat].includes(mine.seat) && [row.from_seat, row.to_seat].includes(to.seat))) fail(409, 'C’è già un accordo di questo tipo fra voi.');
     const saved = { ...terms, turn: to.seat, round: 1, log: [{ seat: mine.seat, at, ...terms }] };
-    await db.batch([db.prepare("INSERT INTO mp_room_deals (id, room_id, kind, from_seat, to_seat, status, week, terms, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposto', ?, ?, ?, ?)").bind(hex(8), id, pact.id, mine.seat, to.seat, mine.week, JSON.stringify(saved), at, at), event(db, id, mine.seat, `seat:${to.seat}`, 'accordo', `${mine.name} propone: ${pact.label.toLowerCase()}, ${termsText(terms, seats)}.`, at)]);
-    await tell([to], me, 'career_talk', `career-pact:${id}:${at}`); return done();
+    await db.batch([db.prepare("INSERT INTO mp_room_deals (id, room_id, kind, from_seat, to_seat, status, week, terms, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposto', ?, ?, ?, ?)").bind(hex(8), id, pact.id, mine.seat, to.seat, mine.week, JSON.stringify(saved), at, at), event(db, id, mine.seat, `seat:${to.seat}`, 'accordo', `${mine.name} propone: ${pact.label.toLowerCase()}; ${termsText(terms, seats)}.`, at)]);
+    await tell([to], me, 'career_talk', `career-pact:${id}:${at}`, id); return done();
   }
   if (act === 'answer') {
     const deal = await db.prepare("SELECT * FROM mp_room_deals WHERE id = ? AND room_id = ?").bind(String(body.id ?? ''), id).first(); if (!deal || ![deal.from_seat, deal.to_seat].includes(mine.seat)) fail(404, 'Proposta non trovata.');
@@ -520,7 +520,7 @@ export async function careerRoutes(ctx) {
       const next = pactTerms(deal.kind, body.terms ?? {}, [deal.from_seat, deal.to_seat]); if (next.error) fail(422, next.error);
       if (['weeks', 'capital', 'pays', 'guarantee'].every(key => next[key] === terms[key])) fail(422, 'Cambia almeno una condizione.');
       if (!changed(await write('proposto', deal.week, { ...next, turn: other.seat, round: terms.round + 1, log: [...terms.log, { seat: mine.seat, at, ...next }].slice(-PACT_LIMITS.rounds) }))) fail(409, 'La proposta è appena cambiata: rileggila.');
-      await event(db, id, mine.seat, `seat:${other.seat}`, 'accordo', `${mine.name} risponde con altre condizioni: ${termsText(next, seats)}.`, at).run(); await tell([other], me, 'career_talk', `career-counter:${deal.id}:${terms.round}`); return done();
+      await event(db, id, mine.seat, `seat:${other.seat}`, 'accordo', `${mine.name} risponde con altre condizioni: ${termsText(next, seats)}.`, at).run(); await tell([other], me, 'career_talk', `career-counter:${deal.id}:${terms.round}`, id); return done();
     }
     const yes = body.answer === 'accetta'; if (!yes && body.answer !== 'rifiuta') fail(422, 'Risposta non riconosciuta.');
     if (yes && body.round !== undefined && Number(body.round) !== terms.round) fail(409, 'La proposta è appena cambiata: rileggila.');
@@ -529,7 +529,7 @@ export async function careerRoutes(ctx) {
     const share = seat => terms.capital ? { capital: seat === terms.pays ? -terms.capital : terms.capital } : {};
     if (yes) await db.batch([...[mine.seat, other.seat].map(seat => effect(db, id, seat, { ...share(seat), stats: pact.stats, title: `Accordo con l’avversario: ${pact.label.toLowerCase()}`, tone: 'good' }, at)), event(db, id, mine.seat, 'tutti', 'accordo', `${mine.name} e ${other.name}: ${pact.label.toLowerCase()}.`, at)]);
     else await event(db, id, mine.seat, `seat:${other.seat}`, 'accordo', `${mine.name} rifiuta la proposta.`, at).run();
-    await tell([other], me, 'career_talk', `career-answer:${deal.id}`); return done();
+    await tell([other], me, 'career_talk', `career-answer:${deal.id}`, id); return done();
   }
   if (act === 'jab') {
     const jab = JABS[body.kind]; if (!jab || !to) fail(422, 'Scegli un’azione e un avversario.');
@@ -571,7 +571,7 @@ export async function careerRoutes(ctx) {
     const held = past.filter(row => row.status === 'concluso'); if (held.length >= DEBATE.perMatch) fail(409, `Al massimo ${DEBATE.perMatch} confronti per partita.`);
     if (held.some(row => (parse(row.state)?.week ?? -99) > mine.week - (config.format === 'live' ? 3 : DEBATE.gapWeeks) && row.a_seat === mine.seat)) fail(409, 'È presto per un altro confronto.');
     await db.batch([db.prepare("INSERT INTO mp_room_debates (id, room_id, topic, a_seat, b_seat, status, phase, state, due_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposto', 0, ?, ?, ?, ?)").bind(hex(8), id, body.topic, mine.seat, to.seat, JSON.stringify({ week: mine.week, answers: {}, rounds: [] }), plusMs(at, config.format === 'live' ? 60000 : hours(DEBATE.answerHours)), at, at), event(db, id, mine.seat, 'tutti', 'dibattito', `${mine.name} sfida ${to.name} a un confronto pubblico.`, at)]);
-    await tell([to], me, 'career_talk', `career-debate:${id}:${at}`); return done();
+    await tell([to], me, 'career_talk', `career-debate:${id}:${at}`, id); return done();
   }
   fail(404, 'Pagina non trovata.');
 }
@@ -599,5 +599,5 @@ async function inviteOne(db, roomId, from, name, seat, at, notify) {
   const user = await userByName(db, String(name ?? '').trim()); if (!user || user.id === from) fail(404, 'Giocatore non trovato.');
   if (await isBlocked(db, from, user.id)) fail(403, 'Non puoi invitare questo giocatore.', { code: 'blocked' });
   await db.prepare("INSERT INTO mp_room_invites (room_id, user_id, from_user, seat, status, created_at) VALUES (?, ?, ?, ?, 'aperto', ?) ON CONFLICT(room_id, user_id) DO UPDATE SET status = 'aperto', seat = excluded.seat, created_at = excluded.created_at").bind(roomId, user.id, from, seat, at).run();
-  await notify?.(user.id, 'career_invite', `career-invite:${roomId}:${user.id}`).catch(() => null);
+  await notify?.(user.id, 'career_invite', `career-invite:${roomId}:${user.id}`, `multiplayer:career:${roomId}`).catch(() => null);
 }
