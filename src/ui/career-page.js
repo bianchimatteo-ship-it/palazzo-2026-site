@@ -3,7 +3,7 @@
 import { renderIndependentPath } from './independent-view.js?v=20261224-13';
 import { goalsPanel } from './regime-view.js?v=20261224-13';
 import { goalsOf } from '../core/regime-course.js?v=20261224-13';
-import { FORMS, REGIME_ROLES, STATE_PLACE, formAllows, formOf, isScenarioStart, modeProfile, positionOf, startTitleOf } from '../core/game-modes.js?v=20261224-13';
+import { FORMS, REGIME_ROLES, formAllows, homePlaceOf, formOf, isScenarioStart, modeProfile, positionOf, startTitleOf } from '../core/game-modes.js?v=20261224-13';
 import { careerOverview } from '../core/career-overview.js?v=20261224-13';
 import { ADVANCEMENT_OUTCOMES } from '../core/progression-engine.js?v=20261224-13';
 import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261224-13';
@@ -95,7 +95,7 @@ function origin(state, player) {
   const directPresidency = state.career.startingOffice === 'presidenteRepubblica';
   const rows = [
     ...(isScenarioStart(state.career) ? [['Carica iniziale', esc(startTitleOf(state.career.scenario, state.career.alternativeStart?.role ?? state.career.regimeRole))], ['Carica attuale', esc(positionOf(state) ?? 'Istituzioni ordinarie')]] : [[directPresidency || state.career.startingOffice === 'iscritto' ? 'Percorso iniziale' : 'Livello iniziale', esc(directPresidency ? 'Presidente della Repubblica' : state.career.startingOffice === 'iscritto' ? 'Semplice iscritto · nessun incarico' : careerLevelLabel(state.career.initialLevel) ?? 'Da definire')]]),
-    ['Territorio', esc(isScenarioStart(state.career) ? STATE_PLACE : territory)],
+    ['Territorio', esc(isScenarioStart(state.career) ? homePlaceOf(state.career) : territory)],
     ['Professione precedente', esc(player?.previousProfession ?? '—')],
     ['Inizio della carriera', start?.date ? esc(formatDate(start.date)) : '—'],
     ['Settimane di carriera', num(state.game.week.index, 0)],
@@ -188,7 +188,7 @@ function hero(state, player, overview) {
   const stats = overview.stats;
   const office = state.dataset.offices.find(item => item.id === player?.roleId && !item.endDate) ?? state.dataset.offices.find(item => item.politicianId === player?.id && !item.endDate);
   const position = positionOf(state);
-  const territory = isScenarioStart(state.career) ? STATE_PLACE : state.dataset.territories.find(item => item.id === player?.territoryId)?.name ?? player?.region ?? 'Italia';
+  const territory = isScenarioStart(state.career) ? homePlaceOf(state.career) : state.dataset.territories.find(item => item.id === player?.territoryId)?.name ?? player?.region ?? 'Italia';
   const delta = metric => (stats[metric] ?? 0) - (game.weekStartStats?.[metric] ?? stats[metric] ?? 0) || game.lastReport?.deltas?.[metric] || 0;
   const status = game.flags?.comebackFrom ? ['Traversata nel deserto', 'bad'] : (stats.reputation ?? 50) < 20 || (game.party && game.party.support < 25) ? ['Carriera in pericolo', 'bad'] : ['Carriera attiva', 'good'];
   const focusTrack = overview.focus ? overview.tracks.find(track => track.id === overview.focus.track) : null;

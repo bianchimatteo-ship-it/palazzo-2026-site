@@ -6,7 +6,7 @@ const measure = el => {
   if ((el.dataset.more ?? '') !== more) { if (more) el.dataset.more = more; else delete el.dataset.more; }
 };
 let queued = 0; const all = () => { queued = 0; for (const el of document.querySelectorAll(STRIPS)) measure(el); };
-const later = () => { queued ||= requestAnimationFrame(all); };
+const later = () => { queued ||= (globalThis.requestAnimationFrame ?? (run => setTimeout(run, 16)))(all); };
 let on = false;
 export function watchStrips() {
   if (!on && typeof document !== 'undefined') {

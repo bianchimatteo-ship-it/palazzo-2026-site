@@ -1,27 +1,13 @@
 // The art of the account: medals of the achievements, frames of the profile, banners, animated badges. Plain SVG drawn here (no image file, no icon used in place of a missing drawing): every id of data/achievements.js and
 // data/cosmetics.js has its own drawing, and scripts/check-pass-assets.mjs draws them all. Movement is CSS (src/hub.css) and stops with «reduced motion».
 import { glyph } from './visuals.js?v=20261224-13';
+import { METAL, medal } from './medal-art.js?v=20261224-13';
+export { METAL, medal };
 import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261224-13';
 
-export const METAL = Object.freeze([
-  { name: 'Bronzo', light: '#d9a679', mid: '#a9713f', dark: '#5f3a1c', ink: '#2c1a0c' },
-  { name: 'Argento', light: '#e8e6df', mid: '#a9aaa6', dark: '#5d605f', ink: '#232524' },
-  { name: 'Oro', light: '#ecd9a6', mid: '#c4a66a', dark: '#77602f', ink: '#2b2210' },
-  { name: 'Platino', light: '#f4f7f5', mid: '#b9cdc4', dark: '#4f6f62', ink: '#142a21' }
-]);
 export const CATEGORY_GLYPH = Object.freeze({ incarichi: 'briefcase', elezioni: 'ballot', partito: 'flag', governo: 'ministry', parlamento: 'dome', leggi: 'law', territorio: 'town', diplomazia: 'globe', vita: 'heart', multiplayer: 'users' });
 let serial = 0;
 const inner = (name, size, stroke = 1.6) => glyph(name, size, stroke).replace(/^<svg[^>]*>|<\/svg>$/g, '');
-// A medal: a ribbon with the three colours, a milled rim of the metal of the tier and the mark of the category. `tier` null = still closed (outline only).
-export function medal(category, tier = null, { size = 64, label = '' } = {}) {
-  const uid = `md${++serial}`, m = METAL[tier] ?? { light: '#4a463c', mid: '#38352d', dark: '#26241e', ink: '#8b8472' }, closed = tier == null;
-  const teeth = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2, r = i % 2 ? 20.4 : 22; return `${(32 + Math.cos(a) * r).toFixed(1)},${(38 + Math.sin(a) * r).toFixed(1)}`; }).join(' ');
-  return `<svg class="pa-medal${closed ? ' is-closed' : ''}" viewBox="0 0 64 64" width="${size}" height="${size}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><defs><linearGradient id="${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${m.light}"/><stop offset=".55" stop-color="${m.mid}"/><stop offset="1" stop-color="${m.dark}"/></linearGradient></defs>
-    ${closed ? '<path d="M20 2h24l-5 18H25z" fill="none" stroke="#4a463c" stroke-width="1.4" stroke-dasharray="3 3"/>' : '<path d="M19 1h9l4 19-6 2z" fill="#2f7a55"/><path d="M28 1h8l-2 21h-4z" fill="#efe9da"/><path d="M36 1h9l-7 21-6-2z" fill="#b8473a"/>'}
-    <polygon points="${teeth}" fill="${closed ? 'none' : `url(#${uid})`}" stroke="${m.dark}" stroke-width="1"/><circle cx="32" cy="38" r="16.6" fill="${closed ? 'none' : `url(#${uid})`}" stroke="${closed ? m.light : m.light}" stroke-width="1.2" ${closed ? 'stroke-dasharray="3 3"' : ''}/>
-    <g transform="translate(20.6 26.6) scale(.95)" fill="none" stroke="${m.ink}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${inner(CATEGORY_GLYPH[category] ?? 'star', 24, 1.9)}</g>
-    ${tier === 3 ? '<path class="pa-glint" d="M22 27l8-6" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>' : ''}</svg>`;
-}
 export const achievementName = (id, tier) => `${ACHIEVEMENT_BY_ID[id]?.name ?? id} · ${TIERS[tier] ?? ''}`;
 export const categoryName = id => CATEGORIES.find(([key]) => key === id)?.[1] ?? id;
 

@@ -2,7 +2,7 @@
 // never rewritten: here they are only put in order and given to the person who says them. The choices wait for the last line, with a way to reach them at once; going back never undoes a choice. The place reached in the
 // reading is a matter of the screen (it is not saved): what is saved is the scene, with its choices.
 import { avatarSvg } from './avatar-svg.js?v=20261224-13';
-import { defaultAvatarFor } from '../core/avatar.js?v=20261224-13';
+import { characterAvatar } from '../core/avatar.js?v=20261224-13';
 import { isEnglish, translateText } from '../core/i18n.js?v=20261224-13';
 import { esc } from './charts.js?v=20261224-13';
 
@@ -36,7 +36,7 @@ const reading = { key: null, at: 0, all: false };
 export const readingKey = scene => `${scene.id ?? scene.kind}|${scene.nodeId}|${scene.history?.length ?? 0}`;
 // the page puts the marks around what is said: a title quoted inside takes the second kind
 const nested = text => text.replace(/«/g, '“').replace(/»/g, '”');
-const portrait = member => `<span class="sb-face" aria-hidden="true" data-no-translate>${avatarSvg(member.avatar ?? defaultAvatarFor(member.id), { size: 56, label: '' })}</span>`;
+const portrait = member => `<span class="sb-face" aria-hidden="true" data-no-translate>${avatarSvg(characterAvatar(member), { size: 56, label: '' })}</span>`;
 
 // `after` is what belongs to the whole moment (facts, reasons, result): it comes with the last line
 export function renderBeats(scene, node, { after = '', stance = '', reaction = '' } = {}) {

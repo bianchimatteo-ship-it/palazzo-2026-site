@@ -163,6 +163,7 @@ export function drawShell(host, ctx) {
   put(page, `<div class="mp-root">${subnav()}${ctx.body}</div>`, ctx.page);
   put(r('wizard'), ctx.wizard ?? '');
   for (const name of ['side', 'bar', 'sheet']) r(name).inert = Boolean(ctx.wizard); root.querySelector('.main-area').inert = Boolean(ctx.wizard);
+  if (root.querySelector('[data-confetti]')) import('./confetti.js?v=20261224-13').then(module => module.cheer(root)).catch(() => {});   // the match just won (once for each match on this device)
   if (ctx.top) root.querySelectorAll('.wizard-body,.wizard-main').forEach(el => { el.scrollTop = 0; });
   if (fresh) {
     if (host.__page !== null) { closeSheet(host); if (!ctx.wizard) globalThis.scrollTo?.({ top: 0, behavior: 'instant' }); }

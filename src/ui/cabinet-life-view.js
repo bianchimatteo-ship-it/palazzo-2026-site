@@ -6,7 +6,7 @@ import { esc } from './charts.js?v=20261224-13';
 import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261224-13';
 import { glyph } from './visuals.js?v=20261224-13';
 import { avatarSvg } from './avatar-svg.js?v=20261224-13';
-import { defaultAvatarFor } from '../core/avatar.js?v=20261224-13';
+import { characterAvatar } from '../core/avatar.js?v=20261224-13';
 
 const meter = (value, tone = '') => `<b class="cl-meter ${tone}" role="img" aria-label="${esc(String(Math.round(value ?? 0)))}"><i style="width:${Math.max(0, Math.min(100, Number(value) || 0))}%"></i></b>`;
 const gradeChip = grade => grade ? `<span class="cl-grade grade-${esc(grade)}">${esc(GRADE_LABELS[grade])}</span>` : '<span class="cl-grade grade-none">Non ancora valutato</span>';
@@ -35,7 +35,7 @@ export function renderCabinetLife(state) {
     return lines.length ? lines : ['Nessun problema particolare: lavora nel suo settore.'];
   };
   const rows = view.ministers.map(item => `<li class="cl-minister${item.playerAppointed ? ' is-player' : ''}" data-minister="${esc(item.id)}">
-    <div class="cl-head"><span class="cl-avatar">${avatarSvg(defaultAvatarFor(item.id), { size: 52, label: '' })}</span><div class="cl-id"><strong>${esc(identityOf(`ministro|${item.id}`).displayName)}</strong><small>${esc(item.groupName ?? 'Senza gruppo')}${item.playerAppointed ? ' · nominato da te' : ` · Ministro ${item.portfolio}`}</small></div>${gradeChip(item.grade)}</div>
+    <div class="cl-head"><span class="cl-avatar">${avatarSvg(characterAvatar({ id: item.id, ...(({ displayName, gender }) => ({ name: displayName, gender }))(identityOf(`ministro|${item.id}`)) }), { size: 52, label: '', preview: true })}</span><div class="cl-id"><strong>${esc(identityOf(`ministro|${item.id}`).displayName)}</strong><small>${esc(item.groupName ?? 'Senza gruppo')}${item.playerAppointed ? ' · nominato da te' : ` · Ministro ${item.portfolio}`}</small></div>${gradeChip(item.grade)}</div>
     <dl class="cl-traits"><div><dt>Competenza</dt><dd>${meter(item.competence ?? 50)}</dd></div><div><dt>Lealtà</dt><dd>${meter(item.loyalty ?? 50, (item.loyalty ?? 50) < 35 ? 'bad' : '')}</dd></div>
     <div><dt>Rapporto con il Presidente del Consiglio</dt><dd>${meter(item.bond)}</dd></div><div><dt>Ambizione</dt><dd>${meter(item.ambition, 'warm')}</dd></div><div><dt>Pressione politica</dt><dd>${meter(Math.min(100, (item.pressure ?? 0) * 20), (item.pressure ?? 0) >= 3 ? 'bad' : '')}</dd></div></dl>
     ${sparkline(item.evaluations)}<ul class="cl-situation">${situationOf(item).map(line => `<li>${esc(line)}</li>`).join('')}</ul></li>`).join('');

@@ -9,7 +9,7 @@ export const SCENE_ROOMS = ROOMS; // the rooms of the optional scenes register t
 import { ACTIVITY_SCENES } from '../core/activity-scenes.js?v=20261224-13';
 import { esc } from './charts.js?v=20261224-13';
 import { avatarSvg } from './avatar-svg.js?v=20261224-13';
-import { defaultAvatarFor } from '../core/avatar.js?v=20261224-13';
+import { characterAvatar } from '../core/avatar.js?v=20261224-13';
 import { renderBeats } from './scene-beats.js?v=20261224-13';
 export { moveBeat, syncBeats } from './scene-beats.js?v=20261224-13';
 import { DEBATE_CHOICES } from '../data/debate-choices.js?v=20261224-13';   // (loading it registers the choices of the debate in the scene engine)
@@ -34,7 +34,7 @@ const MOTIONS = [['full', 'Complete'], ['reduced', 'Ridotte'], ['off', 'Disattiv
 
 // Who is on the stage, as a row of faces with name and role: on a phone it takes the place of the name straps of the picture, which would be too small to read there.
 const IN_CAST = ['giocatore', 'rivale', 'conduttore', 'ospite'];
-const castRow = (scene, speaker, poses = {}) => { const list = scene.cast.filter(item => IN_CAST.includes(item.role)).sort((a, b) => (poses[a.id]?.x ?? 0) - (poses[b.id]?.x ?? 0)); return list.length < 2 ? '' : `<ul class="scene-cast" aria-label="Chi c’è nella scena">${list.map(item => `<li class="${item.id === speaker?.id ? 'is-speaking' : ''}" data-cast="${esc(item.id)}"><span data-no-translate aria-hidden="true">${avatarSvg(item.avatar ?? defaultAvatarFor(item.id), { size: 40, label: '' })}</span><b data-no-translate>${esc(item.name)}</b><small>${esc(item.role === 'giocatore' ? 'Tu' : item.roleLabel ?? item.tag ?? '')}</small></li>`).join('')}</ul>`; };
+const castRow = (scene, speaker, poses = {}) => { const list = scene.cast.filter(item => IN_CAST.includes(item.role)).sort((a, b) => (poses[a.id]?.x ?? 0) - (poses[b.id]?.x ?? 0)); return list.length < 2 ? '' : `<ul class="scene-cast" aria-label="Chi c’è nella scena">${list.map(item => `<li class="${item.id === speaker?.id ? 'is-speaking' : ''}" data-cast="${esc(item.id)}"><span data-no-translate aria-hidden="true">${avatarSvg(characterAvatar(item), { size: 40, label: '' })}</span><b data-no-translate>${esc(item.name)}</b><small>${esc(item.role === 'giocatore' ? 'Tu' : item.roleLabel ?? item.tag ?? '')}</small></li>`).join('')}</ul>`; };
 function stageData(scene, node) {
   const stage = stageOf(scene, node);
   const earlier = stageBefore(scene, sceneNode);

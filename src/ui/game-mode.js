@@ -1,5 +1,5 @@
 import { renderIndependentPath } from './independent-view.js?v=20261224-13';
-import { FORMS, STATE_PLACE, partyRoleBlock, electoralModeOf, formAllows, formOf, isScenarioStart, modeProfile, positionOf } from '../core/game-modes.js?v=20261224-13';
+import { FORMS, homePlaceOf, partyRoleBlock, electoralModeOf, formAllows, formOf, isScenarioStart, modeProfile, positionOf } from '../core/game-modes.js?v=20261224-13';
 import { renderConsequencesSummary } from './civic-view.js?v=20261224-13';
 import { regimeView as regimeViewOf } from '../core/regime-engine.js?v=20261224-13';
 import { renderPowerHome } from './power-home.js?v=20261224-13';
@@ -59,7 +59,7 @@ export function gameContext(state) {
   const stats = Object.fromEntries(state.dataset.statistics.filter(item => item.subjectId === player?.id).map(item => [item.metric, item.value]));
   const units = Object.fromEntries(state.dataset.statistics.filter(item => item.subjectId === player?.id).map(item => [item.metric, item.unit]));
   const ctx = { game: state.game, stats, parliament: state.parliament };
-  const env = { career: state.career, offices: state.dataset.offices, campaign: state.campaign, player, currentDate: state.clock.currentDate, institutions: state.local?.institutions ?? [], presidency: state.presidency?.incumbent ? { kind: state.presidency.incumbent.kind, credit: state.presidency.incumbent.credit ?? 0 } : null };
+  const env = { career: state.career, regime: state.regime ?? null, offices: state.dataset.offices, campaign: state.campaign, player, currentDate: state.clock.currentDate, institutions: state.local?.institutions ?? [], presidency: state.presidency?.incumbent ? { kind: state.presidency.incumbent.kind, credit: state.presidency.incumbent.credit ?? 0 } : null };
   return { player, stats, units, ctx, env, sit: situation(ctx, env) };
 }
 function costChips(cost = {}) {
@@ -86,7 +86,7 @@ function identity(state, gc, options) {
   // an office that ended with nothing open after it (a resignation, a plain member) is no office: «Nessun incarico»
   const office = roleOffice?.endDate && !state.dataset.offices.some(item => item.politicianId === player?.id && !item.endDate && item.level !== 'partito') && state.game?.status !== 'ended' ? null : roleOffice;
   const position = positionOf(state);
-  const territory = isScenarioStart(state.career) ? STATE_PLACE : state.dataset.territories.find(item => item.id === player?.territoryId)?.name ?? player?.region ?? 'Italia';
+  const territory = isScenarioStart(state.career) ? homePlaceOf(state.career) : state.dataset.territories.find(item => item.id === player?.territoryId)?.name ?? player?.region ?? 'Italia';
   const status = game.flags?.comebackFrom ? ['Traversata nel deserto', 'danger'] : (stats.reputation ?? 50) < 20 || (game.party && game.party.support < 25) ? ['Carriera in pericolo', 'danger'] : ['Carriera attiva', 'ok'];
   // What each chip speaks of, with the glyph of its kind: the party (in the colour of the career), the parliamentary group, the institution. The party is the one of the game, with its
   // logo or its mark; an independent has the neutral one.

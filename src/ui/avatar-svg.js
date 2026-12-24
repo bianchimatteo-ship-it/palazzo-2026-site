@@ -265,7 +265,7 @@ export function legSvg(a, side, fallback, { preview = false } = {}) {
   const x = side === 'l' ? -31 : 5;
   const id = usable(a, 'trousers', preview) ? a.trousers : null;
   const shoe = shoeSvg(a, x + 13, side, { preview });
-  if (!id) return `<g class="st-leg st-leg-${side}">${shoe}<rect x="${x}" y="-108" width="26" height="103" rx="9" fill="${fallback}"/></g>`;
+  if (!id) return `<g class="st-leg st-leg-${side}">${shoe}<path d="M${x} -108H${x + 26}L${x + 23.4} -9Q${x + 13} -5.6 ${x + 2.6} -9Z" fill="${fallback}"/><path d="M${x + 13} -104V-12" stroke="${shade(fallback, .2)}" stroke-width=".9" opacity=".5"/><path d="${side === 'l' ? `M${x + 26} -108L${x + 23.4} -9H${x + 18}L${x + 20} -108Z` : `M${x} -108L${x + 2.6} -9H${x + 8}L${x + 6} -108Z`}" fill="#000" opacity=".16"/></g>`;
   const base = optionOf('trousers', id)?.color ?? fallback;
   const { inset = 1.6, cuff = 0 } = CUT[id] ?? {}, own = season('trousers', id);
   const bot = -11 - cuff, ink = shade(base, -.38), lit = shade(base, .24);

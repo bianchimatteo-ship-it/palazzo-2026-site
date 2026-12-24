@@ -26,7 +26,7 @@ const CARDS = [
 ];
 const shape = html => html.replace(/[\d.,%-]+/g, '').slice(0, 5000), arts = CARDS.map(card => shape(outcomeArt(card)));
 eq(new Set(['vittoria-piena', 'vittoria-parziale', 'pareggio', 'sconfitta', 'mancata-elezione', 'perdita-maggioranza', 'sfiducia', 'fiducia', 'approvazione', 'bocciatura'].map(v => arts[CARDS.findIndex(card => card.verdict === v)])).size, 10, 'Dieci esiti, dieci scene.');
-for (const card of CARDS) { const html = renderOutcome(card, { fresh: true }); ok(html.includes(VERDICTS[card.verdict]) && !/undefined|NaN|null/.test(html), `${card.verdict}: completa.`); ok(/<svg/.test(html), `${card.verdict}: disegnata.`); eq(html.includes('outcome-confetti'), card.verdict === 'vittoria-piena', 'I coriandoli solo per una vittoria piena.'); }
+for (const card of CARDS) { const html = renderOutcome(card, { fresh: true }); ok(html.includes(VERDICTS[card.verdict]) && !/undefined|NaN|null/.test(html), `${card.verdict}: completa.`); ok(/<svg/.test(html), `${card.verdict}: disegnata.`); eq(html.includes('data-confetti='), card.tone === 'win', 'I coriandoli per ogni vittoria vera, mai per una sconfitta o un esito neutro.'); }
 ok(outcomeArt(CARDS[8]).includes('212') && outcomeArt(CARDS[8]).includes('180') && outcomeArt(CARDS[0]).includes('52,4%'), 'Le cifre sono quelle del motore.');
 await withBrowser(async ({ evaluate, viewport, goto, screenshot, version, errors, pause }) => {
   await goto(''); await evaluate(`import('/src/ui/outcome-scene.js?v=${version}').then(m => { window.O = m; return true; })`);

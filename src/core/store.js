@@ -45,7 +45,7 @@ import { actRegime, advanceRegime, createRegime, decideRegime, pushRegime, regim
 import { actOnMember, advanceOrgs, orgsView } from './regime-people.js?v=20261224-13';
 import { canStartMode } from '../data/mode-access.js?v=20261224-13';
 import { settleMinistry, syncMandates } from './mandate-register.js?v=20261224-13';
-import { FORMS, REGIME_ROLES as REGIME_ROLE_SPECS, candidacyRoleBlock, partyRoleBlock, STATE_PLACE, altStartOf, careerFieldsOf, electoralModeOf, formHasPresident, formOf, formAllows, isScenarioStart, modeProfile, positionOf, regimeRoleCaps, regimeRoleOf, startTitleOf } from './game-modes.js?v=20261224-13';
+import { FORMS, REGIME_ROLES as REGIME_ROLE_SPECS, candidacyRoleBlock, partyRoleBlock, homePlaceOf, altStartOf, careerFieldsOf, electoralModeOf, formHasPresident, formOf, formAllows, isScenarioStart, modeProfile, positionOf, regimeRoleCaps, regimeRoleOf, startTitleOf } from './game-modes.js?v=20261224-13';
 import { actOnFigure, actOnPerson, advanceFigures, advancePeople, appointInRoster, candidatesFor, compatibility, refreshAppointments, POSITIONS as PEOPLE_POSITIONS, POSITION_BY_ID as PEOPLE_POSITION_BY_ID, composeList as composeListOf, createPeople, figuresView, listStrength, moveOnList as moveOnListOf, peopleView as peopleViewOf, rememberListMove } from './people-engine.js?v=20261224-13';
 import { actOnLaw, advanceLawCycle, createLawCycle, lawCycleView as lawCycleViewOf } from './law-cycle-engine.js?v=20261224-13';
 import { advancePersonal, createPersonal, decidePersonal, doPersonal, personalView as personalViewOf } from './personal-engine.js?v=20261224-13';
@@ -699,7 +699,7 @@ function restoreOlderOrSame(payload, toast) {
 }
 // What a save slot shows before it is opened.
 // How an alternative career begins in its own history: the office in the scenario and the State, never a post or a place of the classic start.
-const altStartEntry = (career, party) => ({ title: `Inizia la carriera: ${startTitleOf(career.scenario, career.alternativeStart?.role ?? career.regimeRole)}`, detail: `${modeProfile(career).label} · ${STATE_PLACE}${party ? ` · ${party.officialName ?? party.name}` : ''}` });
+const altStartEntry = (career, party) => ({ title: `Inizia la carriera: ${startTitleOf(career.scenario, career.alternativeStart?.role ?? career.regimeRole)}`, detail: `${modeProfile(career).label} · ${homePlaceOf(career)}${party ? ` · ${party.officialName ?? party.name}` : ''}` });
 // The alternative careers saved before the explicit start kept «Semplice iscritto» (the way the wizard had to start them): they get the office they really held.
 function relabelAltStart(s) {
   if (!isScenarioStart(s.career) || s.career.alternativeStart) return s;
@@ -5623,6 +5623,24 @@ export const store = {
     persist(); emit();
     return result;
   },
+  // the regions of the regime (core/regime-lands.js): who governs them, how much they hold, the moves of the player's office; the region of origin answers more
+  regimeLandsView() { return state.regime ? late.regime().landsView({ ...state.regime, week: state.game?.week?.index ?? 0 }, { caps: regimeRoleCaps(regimeRoleOf(state.career, state.regime)), capital: state.game?.resources?.politicalCapital ?? 0, ap: state.game?.week?.ap ?? 0 }) : null; },
+  regimeLand(region, moveId) {
+    requireCareer();
+    if (!state.regime || state.regime.ended) throw new Error('Questa carriera non ha un regime.');
+    const week = state.game.week.index, date = state.clock.currentDate, capital = state.game.resources.politicalCapital;
+    const result = late.regime().actOnLand({ ...state.regime, week }, region, moveId, { week, capital, ap: state.game.week.ap, caps: regimeRoleCaps(regimeRoleOf(state.career, state.regime)) });
+    const game = chargePrice(deepCopy(state.game), result.price, { label: result.line, date });
+    remember(game, { date, kind: 'regime', text: result.line, weight: 1 });
+    let next = syncRegime({ ...state, regime: result.regime, game, society: applyDiplomacyEffects(state.society, gentleEffects(result.fx)) }, date);
+    // seen on the spot: a little known more, and at home a little loved more
+    const stats = { ...statsOf(next) };
+    if (moveId === 'visita' || moveId === 'radica') { stats.notoriety = Math.min(100, (stats.notoriety ?? 0) + 0.2); if (result.home) stats.popularity = Math.min(100, (stats.popularity ?? 0) + 0.2); }
+    next = { ...next, dataset: { ...next.dataset, statistics: writeStats(next, stats) } };
+    state = { ...next, ui: { ...next.ui, toast: result.line } };
+    persist(); emit();
+    return result;
+  },
   regimeDecide(optionId) {
     requireCareer();
     if (!state.regime?.pending) throw new Error('Nessuna decisione da prendere.');
@@ -8900,7 +8918,7 @@ export const store = {
     const career = {
       id, name: player.displayName + ' — ' + (alternative ? startTitleOf(draft.scenario, draft.regimeRole) : draft.startingOffice ? STARTING_OFFICES[draft.startingOffice]?.label ?? level.shortLabel : level.shortLabel), playerId, partyId,
       initialLevel: draft.initialLevel, territoryId, statisticsIds: statisticIds,
-      startedAt: today, createdAt: new Date().toISOString(), status: 'active', parliamentContext, difficulty, ...careerFieldsOf(draft.modeFamily === 'alternativa' && draft.scenario ? `alt:${draft.scenario}` : draft.gameMode), ...(alternative ? { regimeRole: draft.regimeRole, alternativeStart: { scenario: draft.scenario, role: draft.regimeRole } } : {}),
+      startedAt: today, createdAt: new Date().toISOString(), status: 'active', parliamentContext, difficulty, ...careerFieldsOf(draft.modeFamily === 'alternativa' && draft.scenario ? `alt:${draft.scenario}` : draft.gameMode), ...(alternative ? { regimeRole: draft.regimeRole, alternativeStart: { scenario: draft.scenario, role: draft.regimeRole, home: { region: draft.region, municipality: draft.municipality } } } : {}),
       startingRole: draft.startingRole,
       startingOffice: draft.startingOffice,
       // The scenario of the opening poll (null: the real Supermedia, as always).
@@ -8973,7 +8991,7 @@ export const store = {
     }
     state = { ...base, game, world, society, national, presidency, parliament: withCapital(parliament, game) };
     // An ALTERNATIVA career has a regime (monarchy, authoritarian regime, crisis); a classic one never does.
-    if (modeProfile(career).alternative) state = { ...state, regime: createRegime({ scenario: career.scenario, date: today, week: 1, rand: seededRandom(`${id}|regime|inizio`), role: career.regimeRole, player: { name: `${draft.firstName ?? ''} ${draft.lastName ?? ''}`.trim(), age: ageOn(draft.birthDate, today) } }) };
+    if (modeProfile(career).alternative) state = { ...state, regime: createRegime({ scenario: career.scenario, date: today, week: 1, rand: seededRandom(`${id}|regime|inizio`), role: career.regimeRole, player: { name: `${draft.firstName ?? ''} ${draft.lastName ?? ''}`.trim(), age: ageOn(draft.birthDate, today), home: { region: draft.region, municipality: draft.municipality } } }) };
     if (alternative) state = syncRegime(state, today);
     // A local career starts with a council seat (a plain member has none).
     const member = draft.startingOffice === 'iscritto' || draft.startingOffice === 'scenario';

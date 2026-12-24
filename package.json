@@ -412,6 +412,7 @@
     "check:billing-storekit": "node scripts/check-billing-storekit.mjs",
     "check:ads-mrec": "node scripts/check-ads-mrec.mjs",
     "check:chests": "node scripts/check-chests.mjs",
+    "check:regime-lands": "node scripts/check-regime-lands.mjs",
     "check:campaign-plan": "node scripts/check-campaign-plan.mjs",
     "check:talks": "node scripts/check-talks.mjs",
     "check:social": "node scripts/check-social.mjs",

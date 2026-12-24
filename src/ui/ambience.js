@@ -22,6 +22,7 @@ const layer = (host, kind, date, where) => {
   if (!seats) import('./seat-art.js?v=20261224-13').then(module => { seats = module; put(); }).catch(() => {}); else put();
 };
 // `seat`: the institution open in «Le mie amministrazioni»; `chamber`: the one of the player
+export { cheer, cheerOffices } from './confetti.js?v=20261224-13';
 export function paintAmbience(root, { page = '', seat = null, date = null, chamber = null } = {}) {
   watchStrips(); document.documentElement.dataset.place = root.querySelector(':scope > .menu-shell') ? 'menu' : page;
   const kind = page === 'territori' ? seat : ['parlamento', 'leggi'].includes(page) && chamber ? chamber : PLACE[page]; if (!kind) return;

@@ -159,18 +159,20 @@ export const startTitleOf = (scenario, role) => rolesOfScenario(scenario).find(i
 // The country as a place: an alternative career is lived in the State, not in a comune (Rome is only where the engine anchors it).
 export const STATE_PLACE = 'Italia';
 // Did this career start from the office of a scenario? (the family says it, not the path of the classic wizard)
+// The place the player comes from, when it was chosen in the creator («Siena, Toscana»); a career made before that choice existed lives in the whole State.
+export const homePlaceOf = career => career?.alternativeStart?.home?.region ? [career.alternativeStart.home.municipality, career.alternativeStart.home.region].filter(Boolean).join(', ') : STATE_PLACE;
 export const isScenarioStart = career => career?.modeFamily === 'alternativa' && isScenarioId(career.scenario);
 // The roles of a scenario that do politics in a party or in a group: the others hold no party card (and a regime without free parties has none to give).
 export const PARTY_ROLES = Object.freeze(['dirigente', 'parlamentare']);
-// The start of an alternative career. `startingOffice: 'scenario'` says it once: no candidacy, no council, no party card, no home town (Rome is only where the engine keeps its
-// records). Two roles hold a real office of the Republic in crisis: the member of Parliament a seat (in the chosen group, else in the Misto), the head of State the Quirinale.
+// The start of an alternative career. `startingOffice: 'scenario'` says it once: no candidacy, no council, no party card. The home town is the one chosen in the creator (it gives the region where the
+// player counts more, core/regime-lands.js); a draft without one starts in Rome. Two roles hold a real office of the Republic in crisis: the member of Parliament a seat (in the chosen group, else in the Misto), the head of State the Quirinale.
 export function altStartOf(draft, { groups = [] } = {}) {
   const role = (SCENARIO_ROLES[draft.scenario] ?? []).includes(draft.regimeRole) ? draft.regimeRole : defaultRegimeRole(draft.scenario);
   const party = PARTY_ROLES.includes(role) ? draft.altParty || (draft.partyMode === 'existing' ? draft.partyId : null) || null : null;
   const camera = groups.filter(group => group.chamber === 'camera' && group.source === 'real' && group.verified === true);
   const group = camera.find(item => item.id === (draft.altGroup || draft.parliamentaryGroupId)) ?? camera.find(item => /^misto$/i.test(item.officialName ?? '')) ?? camera[0] ?? null;
   const seated = role === 'parlamentare' && Boolean(group);
-  return { ...draft, regimeRole: role, ...(draft.region ? {} : { region: 'Lazio' }), ...(draft.municipality ? {} : { municipality: 'Roma', municipalityCode: '058091', provinceCode: '258', provinceName: 'Roma', provinceType: 'Città metropolitana' }),
+  return { ...draft, regimeRole: role, ...(draft.region && draft.municipality ? {} : { region: 'Lazio', municipality: 'Roma', municipalityCode: '058091', provinceCode: '258', provinceName: 'Roma', provinceType: 'Città metropolitana' }),
     initialLevel: seated ? 'deputato' : 'comunale', startingOffice: role === 'capo-stato' ? 'presidenteRepubblica' : seated ? null : 'scenario', parliamentStartMode: 'real-context', parliamentaryGroupId: seated ? group.id : '',
     partyMode: party ? 'existing' : 'independent', partyId: party ?? '', startingRole: party ? (role === 'dirigente' ? 'direzioneNazionale' : 'militante') : null };
 }

@@ -30,6 +30,9 @@ export const GESTURES = Object.freeze({
 export const handOf = pose => { const [upper, fore] = gestureAngles(pose.gesture, pose.posture).r.map(angle => angle * Math.PI / 180), s = (pose.s ?? 1), x = 44 - 34 * Math.sin(upper) - 51 * Math.sin(upper + fore), y = -185 + 34 * Math.cos(upper) + 51 * Math.cos(upper + fore); return [pose.x + x * s * (pose.facing ?? 1), pose.y + y * s]; };
 export const gestureAngles = (name, posture) => GESTURES[name] ?? (posture === 'sit' ? GESTURES.sedutoRiposo : GESTURES.riposo);
 
+// The hand: a palm with the fingers together and the thumb on the inner side, a line of light under the wrist. Same centre as before (the joints and whatever is held do not move).
+const handShape = (cx, side, skin) => { const d = side === 'l' ? 1 : -1; return `<g class="st-hand"><path d="M${cx + d * 4.4} -103Q${cx + d * 9.4} -99 ${cx + d * 7.6} -92.4Q${cx + d * 5.6} -91 ${cx + d * 4.6} -95Z" fill="${shade(skin, -.12)}"/><path d="M${cx - 5.4} -104H${cx + 5.4}Q${cx + 7} -97 ${cx + 5.4} -91Q${cx} -86.4 ${cx - 5.4} -91Q${cx - 7} -97 ${cx - 5.4} -104Z" fill="${skin}"/><path d="M${cx - 1.8} -92.6V-89.4M${cx + 1.8} -92.6V-89.4" stroke="${shade(skin, -.28)}" stroke-width=".7" stroke-linecap="round" opacity=".7"/></g>`; };
+
 // ---------- a character ----------
 // Local coordinates: the feet at (0, 0), the figure about 270 units tall, the shoulders at y = -200, the hips at y = -105. `pose` is the final pose of the beat.
 // The player's face from a photo (on this device only), over the drawn head; never in the scene or the save.
@@ -52,12 +55,12 @@ export function actorSvg(member, pose, uid, { speaking = false, expression = nul
     // the sleeve starts on the shoulder line of the jacket (the bust ends at the shoulder: no bulge above it) and a little inside its edge
     const x = side === 'l' ? -54 : 34;
     // the pattern and the trim of the outfit continue on the sleeve: pinstripes along the arm, the gold cuff of the presidential outfits
-    const stripes = outfitId === 'gessato' ? [4, 10, 16].map(dx => `<path d="M${x + dx} -192V-150M${x + dx + 1} -152V-104" stroke="#c9d0dd" stroke-width="1" opacity=".42"/>`).join('') : '';
+    const stripes = outfitId === 'gessato' ? [4, 10, 16].map(dx => `<path d="M${x + dx} ${dx === 10 ? -186 : (side === 'l') === (dx === 4) ? -179 : -187}V-150M${x + dx + 1} -152V-104" stroke="#c9d0dd" stroke-width="1" opacity=".42"/>`).join('') : '';
     const cuff = outfitId === 'presidenziale' || outfitId === 'giacca-presidenziale' ? `<path d="M${x + 2} -112H${x + 18}" stroke="#d9bb6a" stroke-width="2.2" stroke-linecap="round"/>` : '';
     const trim = seasonSleeve(outfitId, x, jacket);
     const fold = `<path d="M${x + 3} -150Q${x + 10} -147 ${x + 17} -150" stroke="${shade(jacket, -0.3)}" stroke-width="1" fill="none" opacity=".5"/>`;
-    return `<g class="st-arm st-arm-${side}" style="transform:rotate(${upper}deg)"><rect x="${x}" y="-194" width="20" height="46" rx="9" fill="${sleeve}"/>`
-      + `<g class="st-fore" style="transform:rotate(${fore}deg)"><rect x="${x + 1.5}" y="-154" width="17" height="52" rx="8" fill="${forearm}"/>${stripes}${fold}${cuff}${trim}<circle cx="${x + 10}" cy="-100" r="9" fill="${skin}"/>${side === 'l' ? wristSvg(worn, x, { preview }) : ''}</g></g>`;
+    return `<g class="st-arm st-arm-${side}" style="transform:rotate(${upper}deg)"><path d="${side === 'l' ? `M${x + 20} -190C${x + 11} -191 ${x + 3} -186 ${x + 1} -176L${x + .5} -154Q${x + 10} -144 ${x + 19} -154L${x + 20} -170Z` : `M${x} -190C${x + 9} -191 ${x + 17} -186 ${x + 19} -176L${x + 19.5} -154Q${x + 10} -144 ${x + 1} -154L${x} -170Z`}" fill="${sleeve}"/>`
+      + `<g class="st-fore" style="transform:rotate(${fore}deg)">${handShape(x + 10, side, skin)}<rect x="${x + 4}" y="-107" width="12" height="5" rx="1.6" fill="#f1ede2"/><path d="M${x + 1} -152Q${x + 10} -160 ${x + 19} -152L${x + 17.4} -106Q${x + 10} -103.6 ${x + 2.6} -106Z" fill="${forearm}"/><path d="${side === 'l' ? `M${x + 19} -152L${x + 17.4} -106` : `M${x + 1} -152L${x + 2.6} -106`}" stroke="${shade(jacket, -0.45)}" stroke-width="1.3" fill="none" opacity=".55"/>${stripes}${fold}${cuff}${trim}${side === 'l' ? wristSvg(worn, x, { preview }) : ''}</g></g>`;
   };
   const leg = side => legSvg(worn, side, trousers, { preview });
   const seat = sitting ? 'translateY(30px)' : 'none';

@@ -3,6 +3,9 @@
 // Everything shown comes from core/regime-engine.js (regimeView); the buttons only call the store.
 import { ringTone } from './rings.js?v=20261224-13';
 import { esc } from './charts.js?v=20261224-13';
+import { sectionHero } from './sections-kit.js?v=20261224-13';
+import { playerOf } from './candidacy-cards.js?v=20261224-13';
+import { face, facePlate, titleFor } from './regime-faces.js?v=20261224-13';
 import { FORM_INSTITUTIONS, electoralModeOf, modeProfile } from '../core/game-modes.js?v=20261224-13';
 
 const tone = item => ringTone(item.value, { invert: item.good === 'low', good: item.good === 'low' ? 45 : 60, bad: item.good === 'low' ? 65 : 35 });
@@ -41,7 +44,30 @@ export function goalsPanel({ goals = [], outcomes = [] }) {
   if (!goals.length && !outcomes.length) return '';
   return `<section class="rg-goals"><span class="section-kicker">I TUOI OBIETTIVI</span>${goals.length ? `<ul>${goals.map(goal => `<li class="${goal.done ? 'is-done' : ''}"><span>${esc(goal.label)}</span>${bar(goal.progress)}<b>${goal.done ? 'Raggiunto' : goal.weeks ? `${goal.weeks.done}/${goal.weeks.need} settimane` : `${goal.progress}%`}</b></li>`).join('')}</ul>` : ''}${outcomes.length ? `<ol class="rg-timeline">${outcomes.slice().reverse().map(item => `<li data-kind="${esc(item.kind)}"><time>${esc(item.date)}</time><span>${esc(item.text)}</span></li>`).join('')}</ol>` : ''}</section>`;
 }
-export function renderRegimePage(state, view) {
+// The indicator that only this form of State has (core/regime-forms.js), under the page title.
+const ownPanel = own => own ? `<section class="rg-own" data-tone="${ringTone(own.value)}"><div><h3>${esc(own.label)}</h3><p>${esc(own.hint)}</p></div><b>${own.value}</b>${bar(own.value)}</section>` : '';
+// Where a plot has arrived: the steps with what each one asks, the sides, and the chance the engine would give it today.
+export const roadPanel = road => road ? `<section class="rg-road"><ol>${road.steps.map(step => `<li class="${step.ok ? 'is-ok' : ''}"><i aria-hidden="true"></i><b>${esc(step.label)}</b><small>${esc(step.need)}</small></li>`).join('')}</ol><ul class="rg-sides">${road.sides.map(side => `<li data-side="${esc(side.id)}"><span>${esc(side.label)}</span>${bar(side.value)}<b>${side.value}</b><small>${esc(side.note)}</small></li>`).join('')}</ul>${road.chance === null ? '' : `<p class="rg-chance">Se tentassero oggi riuscirebbero ${road.chance} volte su 100. Sono in moto da ${weeksText(road.weeks)}.</p>`}</section>` : '';
+// The regions: the map coloured by how much each one holds to the power, the region picked with who governs it and the moves of the office held, the list from the farthest to the nearest.
+const HOLDS = [[60, 'salda', '#2f8a5f'], [45, 'tiepida', '#8f9a4c'], [32, 'incerta', '#c08a35'], [20, 'lontana', '#b8563a'], [-1, 'perduta', '#7d2430']];
+const holdOf = value => HOLDS.find(([min]) => value >= min);
+export function landsPanel(view, picked, boundaries) {
+  if (!view) return '<p class="quiet-copy">Le istituzioni ordinarie sono tornate: le regioni si governano con il voto.</p>';
+  const land = view.rows.find(item => item.name === picked) ?? view.rows.find(item => item.home) ?? view.rows[0], [, word] = holdOf(land.hold), byName = new Map(view.rows.map(item => [item.name, item]));
+  const [, , w, h] = boundaries?.viewBox ?? [0, 0, 1, 1];
+  const map = boundaries?.regions?.length ? `<svg class="rl-map" viewBox="-6 -6 ${w + 12} ${h + 12}" role="group" aria-label="Le regioni e la loro vicinanza al potere">${boundaries.regions.map(item => { const row = byName.get(item.name); return row ? `<path d="${item.d}" fill="${holdOf(row.hold)[2]}" class="${row === land ? 'is-on' : ''}${row.home ? ' is-home' : ''}" data-view-filter="regime-land" data-view-filter-value="${esc(item.name)}" role="button" tabindex="0" aria-label="${esc(item.name)}, tenuta ${row.hold} su 100"><title>${esc(item.name)}: ${row.hold}</title></path>` : ''; }).join('')}</svg>` : '';
+  const moves = land.moves.map(move => `<button type="button" class="rg-action${move.available ? '' : ' is-wait'}" data-office="regime-land" data-office-from="regime" data-office-value="${esc(`${land.name}|${move.id}`)}"${move.available ? '' : ' disabled'}><strong>${esc(move.label)}</strong><small>${esc(move.detail)}</small><em>${move.available ? `${move.gain > 0 ? '+' : '−'}${Math.abs(move.gain)} tenuta, ${[move.ap ? `${move.ap} ${move.ap === 1 ? 'giorno' : 'giorni'}` : '', move.cost ? `${move.cost} capitale politico` : ''].filter(Boolean).join(' e ') || 'gratis'}` : esc(move.reason)}</em></button>`).join('');
+  return `<section class="rl-page"><p class="rl-sum"><b>${view.firm}</b> ${view.firm === 1 ? 'regione salda' : 'regioni salde'}, <b>${view.lost}</b> ${view.lost === 1 ? 'fuori controllo' : 'fuori controllo'}, tenuta media <b>${view.average}</b> su 100.${view.home ? ` Vieni da ${esc([view.home.municipality, view.home.region].filter(Boolean).join(', '))}: lì ogni tua mossa vale una volta e mezza.` : ''}</p>
+    <div class="rl-cols">${map ? `<figure>${map}<figcaption>${HOLDS.map(([, label, color]) => `<span><i style="background:${color}"></i>${label}</span>`).join('')}</figcaption></figure>` : ''}
+    <article class="rl-land"><header><div><h3>${esc(land.name)}</h3><p>${land.home ? 'La tua regione. ' : ''}${land.revolt ? 'Non obbedisce più.' : `Regione ${word}.`}</p></div><b data-tone="${ringTone(land.hold)}">${land.hold}</b></header>${bar(land.hold)}${facePlate(land.governor, { size: 64, note: `Fedeltà al potere ${Math.round(land.governor.loyal)} su 100` })}<div class="rg-actions">${moves || '<p class="quiet-copy">La tua carica non ha mosse nelle regioni.</p>'}</div></article></div>
+    <ul class="rl-list">${view.rows.slice().sort((a, b) => a.hold - b.hold).map(row => `<li><button type="button" class="${row === land ? 'is-on' : ''}" data-view-filter="regime-land" data-view-filter-value="${esc(row.name)}"><span>${esc(row.name)}${row.home ? ' (tua)' : ''}</span>${bar(row.hold)}<b>${row.hold}</b></button></li>`).join('')}</ul></section>`;
+}
+export function officeAct(button, { store }) {
+  const [region, move] = button.dataset.officeValue.split('|');
+  if (button.dataset.office === 'regime-land') return store.regimeLand(region, move);
+  return null;
+}
+export function renderRegimePage(state, view, { lands = null, boundaries = null, views = {} } = {}) {
   if (!state?.game) return '<section class="hq-panel"><p class="quiet-copy">Crea una carriera per vedere il regime.</p></section>';
   if (!view) return '<section class="hq-panel"><p class="quiet-copy">Questa carriera appartiene alla famiglia Classica: non ha un regime alternativo.</p></section>';
   const profile = modeProfile(state.career);
@@ -49,7 +75,6 @@ export function renderRegimePage(state, view) {
   const pairs = DUELS.filter(([a, b]) => byId[a] && byId[b]);
   const used = new Set(pairs.flat());
   const balance = `<section class="rg-balance"><span class="section-kicker">BILANCIA DEI POTERI</span><ul class="rg-duels">${pairs.map(([a, b]) => duel(byId[a], byId[b])).join('')}</ul>${view.meters.filter(item => !used.has(item.id)).map(item => `<p class="rg-lone" data-tone="${tone(item)}"><span>${esc(item.label)}</span>${bar(item.value)}<b>${item.value}</b></p>`).join('')}</section>`;
-  const head = view.head ? `${esc(view.head.title)} <strong>${esc(view.head.name)}</strong>` : '';
   const ended = view.ended ? `<p class="rg-ended" role="status">Il regime è finito: ${esc(view.form)}. Gli indicatori restano consultabili, ma non cambiano più.</p>` : '';
   const decision = view.decision ? `<section class="cv-dispatch rg-decision" aria-labelledby="rg-dec-title"><span class="section-kicker">DECISIONE · ${esc(weeksText(view.decision.weeksLeft).toUpperCase())}</span><h3 id="rg-dec-title">${esc(view.decision.title)}</h3><p>${esc(view.decision.text)}</p><p class="rg-note">${esc(decisionText(view.decision))}</p><div class="rg-options">${view.decision.options.map(option => `<button type="button" class="rg-option${option.default ? ' is-default' : ''}" ${decisionAttrs(view.decision, option)}><strong>${esc(option.label)}</strong><small>${esc(option.detail)}</small><em>${esc(decisionPrice(view.decision, option))}</em></button>`).join('')}</div></section>` : '';
   const coup = view.coup ? `<section class="rg-alert rg-coup"><span class="section-kicker">COLPO DI STATO</span><h3>${esc(view.coup.leader ?? 'Un gruppo di ufficiali')} prepara una svolta</h3><p>${esc(`Appoggi ai congiurati: ${view.coup.support}%.`)}</p>${bar(view.coup.support)}</section>` : '';
@@ -67,8 +92,8 @@ export function renderRegimePage(state, view) {
   const metersOf = ids => ids.filter(id => byId[id]).map(id => `<p class="rg-lone" data-tone="${tone(byId[id])}"><span>${esc(byId[id].label)}</span>${bar(byId[id].value)}<b>${byId[id].value}</b></p>`).join('');
   const actionsOf = area => { const list = (view.actions ?? []).filter(item => item.area === area); return list.length ? `<div class="rg-actions" data-area="${esc(area)}">${list.map(item => `<button type="button" class="rg-action${item.available ? '' : ' is-wait'}" data-regime-act="${esc(item.id)}"${item.available ? '' : ' disabled'}><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small><em>${item.available ? esc(item.priceText ?? `${item.cost} capitale politico`) : esc(item.reason)}</em></button>`).join('')}</div>` : ''; };
   const dynasty = () => view.heir ? `<p class="rg-dyn"><b>${esc(view.house ?? 'La dinastia')}</b> · <span>Erede</span> ${esc(view.heir.name)} · ${Math.floor(view.heir.age)} <span>anni</span> · <span>Gradimento</span> ${Math.round(view.heir.approval)}%${view.republicanism != null ? ` · <span>Consenso repubblicano</span> ${Math.round(view.republicanism)}%` : ''}</p>` : '';
-  const coupBlock = () => lensKey !== 'crisi' ? '' : view.coup ? coup : '<p class="quiet-copy">Nessuna congiura attiva: gli appoggi dei congiurati sono sotto controllo.</p>';
-  const BLOCKS = { ballot: () => ballotPanel(view), decision: () => lensKey === 'crisi' ? (decision || '<p class="quiet-copy">Nessuna decisione urgente: le scelte arrivano quando la situazione lo richiede.</p>') : '', transitions: () => transitions, log: () => log, coup: coupBlock, dynasty, replay: () => replay };
+  const coupBlock = () => lensKey !== 'crisi' ? '' : view.coup ? (view.road ? '' : coup) : '<p class="quiet-copy">Nessuna congiura attiva: gli appoggi dei congiurati sono sotto controllo.</p>';
+  const BLOCKS = { ballot: () => ballotPanel(view), decision: () => lensKey === 'crisi' ? decision : '', transitions: () => transitions, log: () => log, coup: coupBlock, dynasty, replay: () => replay };
   const LENSES = {
     'monarchia-costituzionale': [
       ['corona', 'Corona e Sovrano', 'Chi regna, quanto è amato e che cosa può fare la Corona senza uscire dal suo ruolo.', ['inst:corona', 'act:corona']],
@@ -85,23 +110,29 @@ export function renderRegimePage(state, view) {
       ['fazioni', 'Fazioni e successione', 'Le fazioni di corte si contendono l’erede e il futuro della dinastia.', ['dynasty', 'inst:erede', 'act:dinastia', 'act:fazioni']],
       ['dissenso', 'Dissenso e stabilità', 'Il dissenso, i repubblicani e la richiesta di una Costituzione.', ['duel:legitimacy:dissent', 'duel:stability:resentment', 'inst:repubblicani', 'inst:opposizione', 'decision', 'act:rapporti']]
     ],
+    dittatura: [
+      ['capo', 'Il Capo e il suo mito', 'Tutto passa da una persona: quanto è creduta, quanto è temuta.', ['inst:capo', 'act:capo']],
+      ['apparati', 'Apparato, milizia e piani', 'Chi esegue, chi controlla chi esegue e i piani che devono riuscire.', ['inst:governo', 'inst:apparato', 'duel:loyalty:opposition', 'act:apparati']],
+      ['clandestini', 'Clandestini e repressione', 'Nessun partito, nessuna lista: chi si oppone lo fa di nascosto e rischia tutto.', ['inst:opposizione', 'meter:repression', 'act:opposizione', 'decision']],
+      ['tenuta', 'Paura e consenso', 'Quanto regge un potere che nessuno può cambiare con il voto.', ['duel:legitimacy:dissent', 'duel:stability:resentment', 'coup']],
+      ['istituzioni', 'Propaganda e mondo esterno', 'Una sola voce dentro, pochi amici fuori.', ['inst:stampa', 'act:istituzioni']]
+    ],
     autoritario: [
       ['capo', 'Capo del regime', 'Chi comanda e quanto regge il suo prestigio.', ['inst:capo']],
       ['apparati', 'Governo e apparati', 'Forze armate, polizia e amministrazione: la fedeltà dell’apparato è la base del potere.', ['inst:governo', 'inst:apparato', 'duel:loyalty:opposition', 'act:apparati']],
       ...(view.ballot ? [['consultazioni', 'Consultazioni del regime', 'Il voto che il regime concede: chi può presentarsi, chi conta le schede e che cosa cambia dopo.', ['ballot', 'act:consultazioni']]] : []),
       ['opposizione', 'Opposizione e dissenso', 'Chi si oppone, quanto è organizzato e quanto rancore si accumula.', ['inst:opposizione', 'meter:repression', 'act:opposizione', 'decision']],
       ['legittimita', 'Legittimità e stabilità', 'Il consenso che il regime riesce a ottenere e quanto reggono le istituzioni.', ['duel:legitimacy:dissent', 'duel:stability:resentment', 'coup']],
-      ['istituzioni', 'Controllo istituzionale e rapporti internazionali', 'Informazione, controllo delle istituzioni e riconoscimento degli altri Paesi.', ['inst:stampa', 'act:istituzioni', 'transitions']]
+      ['istituzioni', 'Controllo istituzionale e rapporti internazionali', 'Informazione, controllo delle istituzioni e riconoscimento degli altri Paesi.', ['inst:stampa', 'act:istituzioni']]
     ],
     crisi: [
       ['stato', 'Stato della crisi', 'Quanto è grave la crisi e quanto è vicina una svolta.', ['duel:stability:resentment', 'duel:legitimacy:dissent', 'coup']],
       ['attori', 'Attori e istituzioni coinvolte', 'Chi può fermare o spingere la svolta: Governo, apparato militare, opposizione.', ['inst:capo', 'inst:governo', 'inst:apparato', 'inst:opposizione', 'act:attori']],
-      ['tentativi', 'Tentativi, fallimenti e transizioni', 'Che cosa è stato tentato e come è andata; cosa puoi fare adesso.', ['act:tentativi', 'transitions']],
-      ['decisioni', 'Decisioni disponibili', 'La decisione che aspetta una risposta e le mosse a tua disposizione.', ['decision', 'act:esiti']],
-      ['esiti', 'Esiti e conseguenze', 'Il registro di ciò che è accaduto e le scene da rivedere.', ['log', 'replay']]
+      ['tentativi', 'Tentativi, fallimenti e transizioni', 'Che cosa è stato tentato e come è andata; cosa puoi fare adesso.', ['act:tentativi']],
+      ['decisioni', 'Decisioni disponibili', 'La decisione che aspetta una risposta e le mosse a tua disposizione.', ['decision', 'act:esiti', 'replay']]
     ]
   };
-  const lensKey = view.formId === 'monarchia-costituzionale' || view.formId === 'monarchia-assoluta' ? view.formId : view.formId === 'repubblica-in-crisi' || view.formId === 'ordine-ripristinato' ? 'crisi' : 'autoritario';
+  const lensKey = view.formId === 'monarchia-costituzionale' || view.formId === 'monarchia-assoluta' ? view.formId : view.formId === 'repubblica-in-crisi' || view.formId === 'ordine-ripristinato' ? 'crisi' : view.formId === 'dittatura' ? 'dittatura' : 'autoritario';
   const renderBlock = block => {
     const [kind, a, b] = block.split(':');
     if (kind === 'inst') return tilesOf([a]);
@@ -114,9 +145,19 @@ export function renderRegimePage(state, view) {
     // consecutive tiles share one tree, so the institutions of a section read as an organisation chart
     const tiles = blocks.filter(item => item.startsWith('inst:')).map(item => item.slice(5)); const rest = blocks.filter(item => !item.startsWith('inst:'));
     const body = `${tilesOf(tiles)}${rest.map(renderBlock).join('')}`;
-    return `<section class="rg-dossier" data-area="${esc(id)}" aria-labelledby="rg-d-${esc(id)}"><header><span class="section-kicker">${esc(title.toUpperCase())}</span><h3 id="rg-d-${esc(id)}">${esc(title)}</h3><p class="rg-intro">${esc(intro)}</p></header>${body}</section>`;
+    if (!body.trim()) return '';   // nothing to read and nothing to do here now: no empty card
+    return `<section class="rg-dossier" data-area="${esc(id)}" aria-labelledby="rg-d-${esc(id)}"><header><h3 id="rg-d-${esc(id)}">${esc(title)}</h3><p class="rg-intro">${esc(intro)}</p></header>${body}</section>`;
   }).join('');
   const topDecision = lensKey === 'crisi' ? '' : (view.decision ? decision : '');
-  const topCoup = lensKey === 'crisi' ? '' : (view.coup ? coup : '');
-  return `<section class="rg-page" data-regime-form="${esc(state.regime?.form ?? '')}" data-regime-lens="${esc(lensKey)}"><header class="rg-palace"><div class="rg-crest" aria-hidden="true"><b>${esc((view.head?.name ?? view.form).slice(0, 1))}</b></div><div class="rg-palace-body"><span class="section-kicker">${esc(profile.familyLabel.toUpperCase())} · ${esc(view.scenario ?? '')}</span><h2>${esc(view.form)}</h2><p>${head}</p></div>${lensKey === 'crisi' ? '' : replay}</header>${formRules(state.regime?.form)}${ended}${goalsPanel(view)}${topDecision}${topCoup}<div class="rg-dossiers">${dossiers}</div>${hints}</section>`;
+  const tab = ['potere', 'regioni', 'registro'].includes(views.filters?.['regime-tab']) ? views.filters['regime-tab'] : 'potere', me = playerOf(state), reigning = lensKey.startsWith('monarchia');
+  const headNow = view.head ? { ...view.head, gender: view.head.gender ?? (view.head.player ? me?.gender : null) } : null, heirNow = view.heir ? { ...view.heir, title: 'Principe ereditario', gender: view.heir.gender ?? (view.heir.player ? me?.gender : null) } : null;
+  const seat = (who, extra) => face(who, { size: 104, ...extra, player: who.player ? me : null });
+  const cast = view.head ? `<div class="rg-cast"><figure>${seat({ ...headNow, id: `vertice|${view.head.name}` }, { crown: reigning })}<figcaption><b data-no-translate>${esc(view.head.name)}</b><small>${esc(titleFor(headNow))}</small></figcaption></figure>${view.heir && reigning ? `<figure>${seat({ ...heirNow, id: `erede|${view.heir.name}` })}<figcaption><b data-no-translate>${esc(view.heir.name)}</b><small>${esc(titleFor(heirNow))}</small></figcaption></figure>` : ''}${view.coup?.leader ? `<figure>${seat({ id: `congiura|${view.coup.leader}`, name: view.coup.leader.replace(/^Gen(?:erale|\.) /, ''), title: 'Generale', age: 56 })}<figcaption><b data-no-translate>${esc(view.coup.leader)}</b><small>Guida la congiura</small></figcaption></figure>` : ''}${me && !view.head.player && !view.heir?.player ? `<figure>${seat({ id: me.id, name: me.displayName, player: true })}<figcaption><b data-no-translate>${esc(me.displayName)}</b><small>Tu: ${esc((view.roleLabel ?? '').toLowerCase())}</small></figcaption></figure>` : ''}</div>` : '';
+  const hero = sectionHero({ kicker: view.scenario && view.scenario !== view.form ? view.scenario : 'Ordinamento', title: view.form, lead: view.ended ? 'Le istituzioni ordinarie sono tornate.' : view.roleLabel ? `La tua carica: ${titleFor({ title: view.roleLabel, gender: me?.gender, name: me ? `${me.firstName ?? ''} ${me.lastName ?? ''}` : '' })}.` : '', icon: reigning ? 'crown' : 'shield', tone: reigning ? 'default' : 'alert', aside: cast,
+    kpis: ['legitimacy', 'stability', 'loyalty', 'dissent'].filter(id => byId[id]).map(id => ({ label: byId[id].label, value: String(byId[id].value), bar: byId[id].value, tone: tone(byId[id]) })), actions: lensKey === 'crisi' ? '' : replay });
+  const tabs = view.ended ? '' : `<nav class="so2-tabs rg-tabs" role="tablist" aria-label="Pagine del regime">${[['potere', 'Il potere'], ['regioni', 'Le regioni'], ['registro', 'Registro e svolte']].map(([id, label]) => `<button type="button" role="tab" class="${id === tab ? 'is-on' : ''}" aria-selected="${id === tab}" data-view-filter="regime-tab" data-view-filter-value="${id}">${label}</button>`).join('')}</nav>`;
+  const body = tab === 'regioni' && !view.ended ? landsPanel(lands, views.filters?.['regime-land'], boundaries)
+    : tab === 'registro' && !view.ended ? `<section class="rg-dossier"><header><h3>Che cosa è accaduto</h3></header>${log}</section><section class="rg-dossier"><header><h3>Cambi di forma</h3></header>${transitions}</section>`
+      : `${ended}${topDecision}${ownPanel(view.own)}${view.ended ? '' : roadPanel(view.coup || lensKey === 'crisi' ? view.road : null)}${goalsPanel(view)}<div class="rg-dossiers">${dossiers}</div>${formRules(state.regime?.form)}${hints}`;
+  return `<section class="rg-page" data-regime-form="${esc(state.regime?.form ?? '')}" data-regime-lens="${esc(lensKey)}">${hero}${tabs}${body}</section>`;
 }
