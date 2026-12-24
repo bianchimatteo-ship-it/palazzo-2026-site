@@ -6,7 +6,7 @@ import { itemArt } from './profile-items.js?v=20261224-2';
 import { pieceKind } from './item-where.js?v=20261224-2';
 import { avatarFullSvg } from './stage-art.js?v=20261224-2';
 import { chestSvg } from './prize-art.js?v=20261224-2';
-import { rewardArt, wear } from './hub-pass.js?v=20261224-2';
+import { levelProgress, partsOf, rewardArt, wear } from './hub-pass.js?v=20261224-2';
 import { bar, esc, glyph, number } from './hub-kit.js?v=20261224-2';
 
 const CHECK = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 8.4l3.2 3.2L13 4.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -15,8 +15,8 @@ const stateOf = (pass, track, level) => (!pass ? 'closed' : pass.claimed[track].
 const SAID = Object.freeze({ got: 'riscattato', ready: 'da riscattare', closed: 'da raggiungere' });
 function prize(pass, track, level, avatar, size) {
   const row = rewardAt(track, level); if (!row) return '';
-  const state = stateOf(pass, track, level);
-  return `<button type="button" class="sp-prize is-${track} is-${state}${row.chest ? ` is-chest is-${row.chest}` : ''}" data-shop-sheet="pass:${track}:${level}" aria-label="${esc(`Livello ${level}, ${track === 'free' ? 'gratuito' : 'Premium'}: ${row.name}, ${SAID[state]}`)}"><span class="sp-prize-art">${rewardArt(row, avatar, size)}</span>${state === 'closed' && track === 'free' ? '' : `<i>${state === 'got' ? CHECK : state === 'ready' ? '' : LOCK}</i>`}</button>`;
+  const state = stateOf(pass, track, level), many = partsOf(row).length;
+  return `<button type="button" class="sp-prize is-${track} is-${state}${row.chest ? ` is-chest is-${row.chest}` : ''}" data-shop-sheet="pass:${track}:${level}" aria-label="${esc(`Livello ${level}, ${track === 'free' ? 'gratuito' : 'Premium'}: ${row.name}, ${many > 1 ? `${many} premi, ` : ''}${SAID[state]}`)}"><span class="sp-prize-art">${rewardArt(row, avatar, size)}</span>${many > 1 ? `<em class="hb-cell-many">${many} premi</em>` : ''}${state === 'closed' && track === 'free' ? '' : `<i>${state === 'got' ? CHECK : state === 'ready' ? '' : LOCK}</i>`}</button>`;
 }
 // the five levels around the player, both tracks: what is coming next, not the whole path
 export function nearLevels(pass, avatar) {
@@ -26,13 +26,13 @@ export function nearLevels(pass, avatar) {
 const GOALS = Object.freeze([['premium', 18], ['premium', 24], ['premium', 28], ['premium', 30]]);
 export const chestCount = () => ({ free: chestLevels('free').length, premium: chestLevels('premium').length });
 const goals = (pass, avatar) => `<ul class="sp-goals">${GOALS.map(([track, level]) => { const row = rewardAt(track, level); return `<li>${prize(pass, track, level, avatar, 104)}<span><small>Livello ${level}</small><b>${esc(row.name)}</b></span></li>`; }).join('')}</ul>`;
-const status = pass => (!pass ? '' : `<div class="sp-level"><span class="sp-level-n"><small>Livello</small><b>${pass.level}</b></span><div><p><span>${pass.level >= LEVELS ? 'Hai completato i 30 livelli' : `${number(pass.xp - pass.level * pass.rules.perLevel)} di ${number(pass.rules.perLevel)} XP per il livello ${pass.level + 1}`}</span></p>${bar(pass.level >= LEVELS ? 1 : pass.xp - pass.level * pass.rules.perLevel, pass.level >= LEVELS ? 1 : pass.rules.perLevel, 'Esperienza del livello')}</div></div>`);
+const status = pass => (!pass ? '' : `<div class="sp-level"><span class="sp-level-n"><small>Livello</small><b>${pass.level}</b></span><div><p><span>${pass.level >= LEVELS ? 'Hai completato i 30 livelli' : `${number(levelProgress(pass).into)} di ${number(levelProgress(pass).need)} XP per il livello ${pass.level + 1}`}</span></p>${bar(levelProgress(pass).into, levelProgress(pass).need, 'Esperienza del livello')}</div></div>`);
 const badges = pass => `<p class="sp-badges"><span class="is-free">${CHECK}Percorso gratuito attivo</span><span class="is-premium${pass?.premium.active ? ' is-on' : ''}">${pass?.premium.active ? CHECK : LOCK}${pass?.premium.active ? 'Premium attivo' : 'Premium non attivo'}</span></p>`;
 
 // the offer at the top of the shop: the season, where the player is, the look of the last level, the levels nearby and the four prizes that matter
 export function passHero(pass, avatar, { loggedIn = true } = {}) {
   const ready = pass?.claimable.length ?? 0, count = chestCount();
-  return `<section class="sp-hero" aria-labelledby="sp-h"><div class="sp-top"><div class="sp-text"><h3 id="sp-h">Politicando Pass</h3><p class="sp-lead">Trenta livelli di premi in una stagione di sessanta giorni. Sali giocando le tue carriere: il percorso gratuito è già tuo, con Premium hai un premio a ogni livello.</p>${badges(pass)}${status(pass)}
+  return `<section class="sp-hero" aria-labelledby="sp-h"><div class="sp-top"><div class="sp-text"><h3 id="sp-h">Politicando Pass</h3><p class="sp-lead">Trenta livelli di premi in una stagione di trentuno giorni. Sali giocando le tue carriere: il percorso gratuito è già tuo, con Premium hai un premio a ogni livello.</p>${badges(pass)}${status(pass)}
       <div class="shop-cta"><button type="button" class="shop-buy" data-shop-hub="pass">${ready ? `Riscatta i premi (${ready})` : 'Apri il Pass'}</button><button type="button" class="shop-buy ghost" data-shop-tab="pass">Che cosa comprende</button></div>${loggedIn ? '' : '<p class="shop-why">Accedi al tuo account per salire di livello e riscattare i premi.</p>'}</div>
       <div class="sp-show"><span class="sp-rays" aria-hidden="true"></span><div class="sp-figure">${avatarFullSvg(wear(avatar, rewardAt('premium', LEVELS).items.slice(0, 3)), { size: 330, preview: true, label: 'Il look «Legislatura», premio del livello 30 Premium, sul tuo avatar' })}</div><div class="sp-chest">${chestSvg('tricolore', { size: 168 })}</div><p><b>${count.free} casse gratuite e ${count.premium} Premium</b><span>e il look completo del livello 30</span></p></div></div>
     <div class="sp-path"><div class="sp-lanes" aria-hidden="true"><span class="is-premium">Premium</span><span class="is-free">Gratis</span></div>${nearLevels(pass, avatar)}</div>${goals(pass, avatar)}</section>`;

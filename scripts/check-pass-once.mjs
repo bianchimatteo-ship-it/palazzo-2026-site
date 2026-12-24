@@ -67,7 +67,7 @@ for (const times of [2, 5, 10]) { const w = fresh(); await send(w.db, step({}, G
 // ---- claims: a level, a cycle of the bonus, everything: once, whoever asks
 {
   const w = fresh(), give = xp => w.sqlite.prepare("INSERT INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, at) VALUES ('u1', ?, ?, 'prova', ?, '2027-01-01', '2027-01-20T00:00:00.000Z')").run(S, `x${Math.random()}`, xp), vouchers = source => ({ ...w.sqlite.prepare('SELECT COUNT(*) AS n, COUNT(DISTINCT cycle_index) AS c FROM credit_ledger WHERE source = ?').get(source) });
-  give(3000 + 2 * D.XP.bonusEvery); const claim = body => P.claimPass(env, w.db, 'u1', body, NOW);
+  give(D.xpAt(30) + 2 * D.XP.bonusEvery); const claim = body => P.claimPass(env, w.db, 'u1', body, NOW);
   const level = await Promise.all(Array.from({ length: 10 }, () => claim({ track: 'free', level: 2 }))); eq(level.filter(([, r]) => r.claimed.length).length, 1, 'Doppio clic e due dispositivi: un solo riscatto.'); eq(vouchers('pass').n, 1, 'Un solo premio nel deposito.');
   await Promise.all([claim({ all: true }), claim({ all: true }), claim({ track: 'free', level: 30 })]); await Promise.all([claim({ track: 'bonus', level: 1 }), claim({ track: 'bonus', level: 1 }), claim({ all: true })]); eq(vouchers('bonus'), { n: 2, c: 2 }, 'Due cicli del bonus: due premi, uno per ciclo.');
   eq((await claim({ track: 'bonus', level: 2 }))[1].repeated, true, 'Lo stesso ciclo non si riscatta due volte.'); give(D.XP.bonusEvery); await claim({ track: 'bonus', level: 3 }); eq(vouchers('bonus'), { n: 3, c: 3 }, 'Un ciclo nuovo dà di nuovo lo stesso premio.');

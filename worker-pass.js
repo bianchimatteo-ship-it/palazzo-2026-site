@@ -97,7 +97,7 @@ export async function syncPlay(db, userId, season, cfg, family, now) {
   const days = await all(db.prepare("SELECT scope, total_ms AS ms, spans FROM reward_time WHERE user_id = ? AND scope >= ? AND scope <= ? AND scope LIKE 'd:%'").bind(userId, from, to));
   let minutes = 0;
   for (const day of days) {
-    // the season opens and closes at 12:59, not at midnight: of its first and of its last day only the minutes inside it count (the row keeps the single spans of the last thirty days)
+    // the season opens and closes at 23:59, not at midnight: of its first and of its last day only the minutes inside it count (the row keeps the single spans of the last thirty days)
     const inside = day.scope === from || day.scope === `d:${romeDayOf(closes)}` ? spansInside(day.spans, opens, closes) : Number(day.ms);
     const played = Math.floor(inside / 60_000), xp = Math.min(cfg.playCapDay, Math.floor(played / cfg.minutesPerXp)); minutes += Math.min(played, 240);
     if (xp > 0) await db.prepare("INSERT INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) VALUES (?, ?, ?, 'gioco', ?, ?, NULL, ?) ON CONFLICT(user_id, season_id, event_id) DO UPDATE SET xp = excluded.xp, at = excluded.at WHERE excluded.xp > pass_xp_events.xp").bind(userId, season.id, `play:${day.scope.slice(2)}`, xp, day.scope.slice(2), iso(now)).run();
@@ -159,7 +159,7 @@ async function rightsOf(db, userId, season, cfg, now) {
     if (row.startsAt >= end || row.endsAt <= start) continue;
     if (row.endsAt >= Math.min(now, end) || row === live) { cap = LEVELS; continue; }
     const then = await db.prepare('SELECT COALESCE(SUM(xp), 0) AS xp FROM pass_xp_events WHERE user_id = ? AND season_id = ? AND at <= ?').bind(userId, season.id, iso(row.endsAt)).first();
-    cap = Math.max(cap, levelOf(Number(then?.xp ?? 0), cfg.perLevel), Number(row.cap ?? 0));
+    cap = Math.max(cap, levelOf(Number(then?.xp ?? 0), cfg), Number(row.cap ?? 0));
   }
   return { active: Boolean(single || live), kind: single?.kind ?? (live ? 'abbonamento' : subs.length ? 'scaduto' : null), endsAt: single ? season.endsAt : live ? iso(live.endsAt) : null, cap, live };
 }
@@ -209,7 +209,7 @@ async function claimStatements(db, userId, season, cfg, track, level, now, auto)
 }
 // What can be claimed now, in order. The bonus opens only after every prize of level 30 this player can have was claimed.
 function claimables({ xp, cfg, rights, done }) {
-  const level = levelOf(xp, cfg.perLevel), out = [];
+  const level = levelOf(xp, cfg), out = [];
   for (const reward of FREE) if (reward.level <= level && !done.free.has(reward.level)) out.push(['free', reward.level]);
   for (const reward of PREMIUM) if (reward.level <= Math.min(level, rights.cap) && !done.premium.has(reward.level)) out.push(['premium', reward.level]);
   const open = level >= LEVELS && done.free.has(LEVELS) && (rights.cap < LEVELS || done.premium.has(LEVELS)), bonus = bonusOf(xp, done.bonus.size, cfg);
@@ -257,7 +257,7 @@ export async function passState(env, db, userId, { facts = null, now = Date.now(
   const group = (list, xp, max) => { const paid = list.filter(item => open.rows.get(item.key)?.xp > 0).length; return { paid, max, list: list.map(item => view(item, xp)) }; };
   const midnight = (() => { const day = romeDayOf(now); let t = now; while (romeDayOf(t) === day) t += 15 * 60_000; return iso(Math.floor(t / 900_000) * 900_000); })();
   return {
-    ok: true, enabled: true, season: { ...season, now: iso(now) }, role: family, rules: { perLevel: cfg.perLevel, minutesPerXp: cfg.minutesPerXp, playCapDay: cfg.playCapDay, video: cfg.video, tier: cfg.tier, tierMax: cfg.tierMax, events: cfg.events, eventsMax: cfg.eventsMax },
+    ok: true, enabled: true, season: { ...season, now: iso(now) }, role: family, rules: { levelFirst: cfg.levelFirst, levelStep: cfg.levelStep, minutesPerXp: cfg.minutesPerXp, playCapDay: cfg.playCapDay, video: cfg.video, tier: cfg.tier, tierMax: cfg.tierMax, events: cfg.events, eventsMax: cfg.eventsMax },
     xp: state.xp, level: state.level, sources: Object.fromEntries(sources.map(row => [row.source, Number(row.xp)])),
     claimed: { free: [...state.done.free], premium: [...state.done.premium], bonus: state.done.bonus.size }, claimable: season.state === 'in-corso' ? state.list.map(([track, level]) => ({ track, level })) : [],
     premium: { active: state.rights.active, kind: state.rights.kind, endsAt: state.rights.endsAt, cap: state.rights.cap }, bonus: { ...state.bonus, prize: cfg.bonus },
@@ -270,7 +270,7 @@ export async function passState(env, db, userId, { facts = null, now = Date.now(
 export async function passCards(env, db, ids, now = Date.now()) {
   const out = new Map(); if (!passEnabled(env) || !ids.length) return out;
   const season = currentSeason(env, now), cfg = configOf(env.PASS_CONFIG);
-  for (let k = 0; k < ids.length; k += 90) { const part = ids.slice(k, k + 90); for (const row of await all(db.prepare(`SELECT user_id AS id, SUM(xp) AS xp FROM pass_xp_events WHERE season_id = ? AND user_id IN (${part.map(() => '?').join(',')}) GROUP BY user_id`).bind(season.id, ...part))) out.set(row.id, { level: levelOf(Number(row.xp), cfg.perLevel), season: season.number }); }
+  for (let k = 0; k < ids.length; k += 90) { const part = ids.slice(k, k + 90); for (const row of await all(db.prepare(`SELECT user_id AS id, SUM(xp) AS xp FROM pass_xp_events WHERE season_id = ? AND user_id IN (${part.map(() => '?').join(',')}) GROUP BY user_id`).bind(season.id, ...part))) out.set(row.id, { level: levelOf(Number(row.xp), cfg), season: season.number }); }
   return out;
 }
 export async function handlePass(request, env, url, { json, account, db, careers }) {

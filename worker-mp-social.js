@@ -76,7 +76,7 @@ const tableExists = async (db, name) => Boolean(await db.prepare("SELECT 1 AS on
 export const SEASON_WORLD = 'world';
 const legacySeasonOf = iso => { const d = new Date(iso); return `${d.getUTCFullYear()}-Q${Math.floor(d.getUTCMonth() / 3) + 1}`; };
 export const seasonIndex = iso => seasonNumberAt(Date.parse(iso)) - 1;   // -1 before Season 1
-// «S1», «S2»…: 60 days each from the epoch; before the epoch the old quarter name is kept (so the rows of the first version stay readable)
+// «S1», «S2»…: the seasons of src/data/season-clock.js, from the epoch; before the epoch the old quarter name is kept (so the rows of the first version stay readable)
 export const seasonOf = iso => { const index = seasonIndex(iso); return index >= 0 ? `S${index + 1}` : legacySeasonOf(iso); };
 export const SEASON_ID = /^(world|S\d{1,3}|\d{4}-Q[1-4])$/;
 export const seasonRange = id => { const m = /^S(\d{1,3})$/.exec(id); if (!m) return null; if (Number(m[1]) < 1) return null; const { startsAt, endsAt } = seasonWindow(Number(m[1])); return { start: new Date(startsAt).toISOString(), end: new Date(endsAt).toISOString() }; };

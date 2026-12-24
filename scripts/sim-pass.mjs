@@ -1,4 +1,4 @@
-// Sixty days of the Politicando Pass, played by three kinds of player against the REAL rules (worker-pass.js on a local database, with its own clock): how much XP comes from where, on which day each level is reached, whether a steady
+// The thirty-one days of the Politicando Pass, played by three kinds of player against the REAL rules (worker-pass.js on a local database, with its own clock): how much XP comes from where, on which day each level is reached, whether a steady
 // player gets to level 30 without videos and without a daily login. Then what all the prizes together (week, achievements, Pass) are worth next to the salary of a municipal, a regional and a national career, measured on the real engine.
 //   node scripts/sim-pass.mjs [--seeds=12] [--write]      --write: docs/qa/pass-simulazione.json
 // The assumptions about people (sessions, minutes, weeks of the game in a session) are assumptions: they are printed with the result.
@@ -17,9 +17,12 @@ import { CHEST_FUNDS, POOL, SEASON_PRIZES, seasonFunds } from '../src/data/chest
 const arg = (name, fallback) => Number(process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback), SEEDS = arg('seeds', 12), DAY = 86_400_000;
 const MINUTES_PER_WEEK = 4;   // one week of a career in the foreground, decisions included
 export const PLAYERS = {
-  casual: { label: 'Casual', sessions: [2, 3], minutes: [20, 30], roles: 0.5 },
-  medio: { label: 'Medio costante', sessions: [4, 5], minutes: [20, 30], roles: 0.8 },
-  assiduo: { label: 'Assiduo', sessions: [6, 7], minutes: [45, 75], roles: 0.95 }
+  // `days`: how many of the 31 days are played (the three profiles asked for by the owner); `minutes`: the length of a day of play, an assumption
+  occasionale: { label: 'Occasionale', days: [8, 10], minutes: [20, 30], roles: 0.5, target: [10, 15] },
+  regolare: { label: 'Regolare', days: [16, 20], minutes: [20, 35], roles: 0.8, target: [24, 30] },
+  attivo: { label: 'Molto attivo', days: [20, 24], minutes: [45, 75], roles: 0.95, target: [30, 30] },
+  // who opens the game for the first time in the middle of the season and plays as a regular from then on: what can still be recovered
+  tardivo: { label: 'Regolare che comincia il giorno 16', days: [10, 12], minutes: [20, 35], roles: 0.8, from: 15 }
 };
 const seeded = text => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return () => { h = (h + 0x6d2b79f5) >>> 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const between = (rand, [a, b]) => a + Math.floor(rand() * (b - a + 1));
@@ -30,15 +33,14 @@ async function season({ player, seed, videos }) {
   for (const [table, columns] of Object.entries(LEDGER_COLUMNS)) for (const [name, ddl] of columns) try { sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`); } catch { /* already there */ }
   const env = { PASS_ENABLED: '1' }, start = Date.parse(D.SEASON.startsAt), rand = seeded(`${player}|${seed}`), who = PLAYERS[player], user = 'u1', reached = {}, metric = Object.fromEntries(METRICS.map(key => [key, 0]));
   const role = rand() < who.roles ? ['sindaco', 'consigliere', 'parlamentare', 'ministro', 'segretario', 'amministratore'][Math.floor(rand() * 6)] : null, office = { sindaco: 'Sindaco', consigliere: 'Consigliere comunale', parlamentare: 'Deputato', ministro: 'Ministro', amministratore: 'Assessore' }[role] ?? null;
-  let weeks = 0, sessions = 0;
-  for (let day = 0; day < 60; day++) {
-    if (day % 7 === 0) { const left = between(rand, who.sessions), days = [0, 1, 2, 3, 4, 5, 6].sort(() => rand() - 0.5).slice(0, left); season.days = new Set(days); }
-    const now = start + day * DAY + 20 * 3_600_000; if (!season.days.has(day % 7)) continue;
-    const minutes = between(rand, who.minutes), played = Math.max(1, Math.round(minutes / MINUTES_PER_WEEK)); sessions++;
+  let weeks = 0, sessions = 0; const from = who.from ?? 0, mixed = Array.from({ length: D.SEASON.days - from }, (_, k) => [rand(), from + k]).sort((a, b) => a[0] - b[0]).map(item => item[1]), played = new Set(mixed.slice(0, between(rand, who.days)));
+  for (let day = 0; day < D.SEASON.days; day++) {
+    const now = start + day * DAY + 20 * 3_600_000; if (!played.has(day)) continue;
+    const minutes = between(rand, who.minutes), turns = Math.max(1, Math.round(minutes / MINUTES_PER_WEEK)); sessions++;
     sqlite.prepare("INSERT INTO reward_time (user_id, scope, total_ms) VALUES (?, ?, ?)").run(user, `d:${romeDay(now)}`, minutes * 60_000);
-    const count = (chance, times = played) => { let n = 0; for (let k = 0; k < times; k++) if (rand() < chance) n++; return n; }, from = weeks; weeks += played;
-    const campaigns = Math.floor(weeks / 45) - Math.floor(from / 45), wins = count(0.55, campaigns), level = ['winsLocal', 'winsLocal', 'winsMid', 'winsNational'][Math.floor(rand() * 4)];
-    const d = { weeks: played, decisions: count(0.8), assemblyVotes: office && role !== 'ministro' ? count(0.45) : 0, executiveWeeks: ['sindaco', 'ministro', 'amministratore'].includes(role) ? played : 0, proposals: count(0.12), approved: count(0.05), works: role === 'sindaco' ? count(0.05) : 0, sections: count(0.08), campaigns, winsLocal: 0, winsMid: 0, winsNational: 0, majorities: count(0.01), terms: count(0.01) };
+    const count = (chance, times = turns) => { let n = 0; for (let k = 0; k < times; k++) if (rand() < chance) n++; return n; }, before = weeks; weeks += turns;
+    const campaigns = Math.floor(weeks / 45) - Math.floor(before / 45), wins = count(0.55, campaigns), level = ['winsLocal', 'winsLocal', 'winsMid', 'winsNational'][Math.floor(rand() * 4)];
+    const d = { weeks: turns, decisions: count(0.8), assemblyVotes: office && role !== 'ministro' ? count(0.45) : 0, executiveWeeks: ['sindaco', 'ministro', 'amministratore'].includes(role) ? turns : 0, proposals: count(0.12), approved: count(0.05), works: role === 'sindaco' ? count(0.05) : 0, sections: count(0.08), campaigns, winsLocal: 0, winsMid: 0, winsNational: 0, majorities: count(0.01), terms: count(0.01) };
     d[level] = wins;
     await P.passAfterSave(env, db, user, { facts: { careerId: 'c1', office, role: role === 'segretario' ? 'partito' : 'altro' }, lineageKey: 'l1', known: { ...metric }, deltas: d }, now); for (const key of Object.keys(metric)) metric[key] += d[key] ?? 0;
     if (videos) for (let v = 0; v < 2; v++) await P.videoXp(env, db, user, `video-${day}-${v}-000000`, now);
@@ -53,7 +55,7 @@ const report = { generated: 'scripts/sim-pass.mjs', seeds: SEEDS, assumptions: {
 for (const videos of [false, true]) for (const player of Object.keys(PLAYERS)) {
   const runs = []; for (let seed = 0; seed < SEEDS; seed++) runs.push(await season({ player, seed, videos }));
   const keys = [...new Set(runs.flatMap(r => Object.keys(r.sources)))], at30 = runs.map(r => r.reached[30]).filter(Boolean);
-  report.seasons[`${player}${videos ? '-con-video' : ''}`] = { xpMedio: round(mean(runs.map(r => r.xp))), xpMin: Math.min(...runs.map(r => r.xp)), xpMax: Math.max(...runs.map(r => r.xp)), livelloMedio: round(mean(runs.map(r => r.level)), 1), livelloMinimo: Math.min(...runs.map(r => r.level)), arrivaAl30: `${at30.length}/${SEEDS}`, giornoDel30: at30.length ? round(mean(at30)) : null, giornoDel15: round(mean(runs.map(r => r.reached[15] ?? 61))), sessioni: round(mean(runs.map(r => r.sessions))), settimaneDiGioco: round(mean(runs.map(r => r.weeks))), premiBonus: round(mean(runs.map(r => r.bonus)), 1), xpPerFonte: Object.fromEntries(keys.map(k => [k, round(mean(runs.map(r => r.sources[k] ?? 0)))])), p10: pct(runs.map(r => r.xp), 0.1) };
+  report.seasons[`${player}${videos ? '-con-video' : ''}`] = { xpMedio: round(mean(runs.map(r => r.xp))), xpMin: Math.min(...runs.map(r => r.xp)), xpMax: Math.max(...runs.map(r => r.xp)), livelloMedio: round(mean(runs.map(r => r.level)), 1), livelloMinimo: Math.min(...runs.map(r => r.level)), arrivaAl30: `${at30.length}/${SEEDS}`, giornoDel30: at30.length ? round(mean(at30)) : null, giornoDel15: round(mean(runs.map(r => r.reached[15] ?? D.SEASON.days + 1))), sessioni: round(mean(runs.map(r => r.sessions))), settimaneDiGioco: round(mean(runs.map(r => r.weeks))), premiBonus: round(mean(runs.map(r => r.bonus)), 1), xpPerFonte: Object.fromEntries(keys.map(k => [k, round(mean(runs.map(r => r.sources[k] ?? 0)))])), p10: pct(runs.map(r => r.xp), 0.1) };
 }
 // ---------- the prizes next to a career ----------
 const sumOf = list => list.reduce((out, item) => ({ ...out, [item.type]: (out[item.type] ?? 0) + item.amount }), {});
@@ -68,11 +70,11 @@ for (const level of ['comunale', 'regionale', 'deputato']) {
   const run = await startCareer({ seed: 'economia', level, fast: true, territorial: level !== 'deputato' }), read = () => { const s = run.store.getState(); return { funds: s.game.resources.funds, capital: s.game.resources.politicalCapital, prep: s.game.prep ?? 0, treasury: Math.round(s.game.party?.org?.treasury?.balance ?? 0) }; };
   const first = read(); let income = 0, weeks = 26, last = first.funds; for (let k = 0; k < weeks; k++) { playWeek(run); const now = read(); if (now.funds > last) income += now.funds - last; last = now.funds; } const end = read();
   const per = income / weeks, row = { fondiIniziali: round(first.funds), fondiDopo26Settimane: round(end.funds), entrateLordePerSettimana: round(per), capitale: [first.capital, end.capital].map(n => round(n)), preparazione: [first.prep, end.prep].map(n => round(n)), tesoreria: [first.treasury, end.treasury] };
-  // a season of 60 days of each player next to the income of the weeks of the game it plays
+  // a season of each player next to the income of the weeks of the game it plays
   for (const player of Object.keys(PLAYERS)) { const p = report.seasons[player], lv = Math.floor(p.livelloMedio), days = p.sessioni, rot = round((report.economy.prizes.settimanaDiAccessi.funds ?? 0) / 7 * days), free = upTo('free', lv).funds ?? 0, prem = upTo('premium', lv).funds ?? 0, earned = Math.max(1, per * p.settimaneDiGioco); row[player] = { entrateDellaCarriera: round(earned), premiDellaSettimana: rot, passGratuito: free, passPremium: prem, quotaGratis: `${round((rot + free) / earned * 100)}%`, quotaConPremium: `${round((rot + free + prem) / earned * 100)}%` };
     // what the repeatable prize after level 30 adds, without and with the videos, next to the same income
     for (const [key, name] of [[player, 'oltreIl30'], [`${player}-con-video`, 'oltreIl30ConVideo']]) { const cycles = report.seasons[key].premiBonus, funds = round(cycles * D.XP.bonus.amount); row[player][name] = { cicli: cycles, fondi: funds, quota: `${round(funds / earned * 100, 1)}%` }; } }
-  // the prize of a season (one every 60 days) on ONE career: how many weeks of income it is worth, and next to the funds of the start
+  // the prize of a season (one for each season) on ONE career: how many weeks of income it is worth, and next to the funds of the start
   row.premiStagione = topTen.map(t => ({ ...t, settimaneDiEntrate: round(t.fondiAttesi / per, 1), settimaneDiEntrateMassimo: round(t.fondiMassimi / per, 1), suiFondiIniziali: `${round(t.fondiAttesi / first.funds * 100)}%` }));
   row.cassaSettimanale = { settimaneDiEntrate: round(silver.atteso / per, 1), massimo: round(silver.massimo / per, 1) };
   report.economy[level] = row;

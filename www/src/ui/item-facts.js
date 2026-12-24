@@ -4,6 +4,7 @@ import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem } 
 import { rewardAt } from '../data/pass-season.js?v=20261224-2';
 import { SETS } from '../data/chests.js?v=20261224-2';
 import { originOf } from './prize-view.js?v=20261224-2';
+import { partsList, partsOf, rewardArt } from './hub-pass.js?v=20261224-2';
 
 const trackName = track => (track === 'free' ? 'percorso gratuito' : 'percorso Premium');
 
@@ -20,7 +21,7 @@ export function itemFacts(value, snap) {
   const level = reward?.level ?? origin.level ?? null, track = reward?.track ?? origin.track ?? null, need = has ? null : level ? `Raggiungere il livello ${level}${track === 'premium' && !pass?.premium?.active ? ' con il Pass Premium' : ''}${pass && pass.level < level ? `: sei al livello ${pass.level}` : ''}` : origin.shop ? 'Aprire una cassa che lo contiene' : origin.short === 'Traguardo' ? 'Raggiungere il traguardo' : origin.long;
   // the price is said only for what it is: nothing here is sold alone, and no figure is written by the game
   const cost = has ? null : level ? (track === 'premium' ? 'Non si vende da solo: è compreso nel Pass Premium' : 'Gratuito') : origin.shop ? 'Non si vende da solo: è compreso nella cassa' : 'Non è in vendita';
-  return { items, title: row?.name ?? '', person, status, facts: [['Come si ottiene', source], ...(need ? [['Requisito', need], ['Prezzo', cost]] : []), ['Durata', 'Permanente: resta tuo anche a stagione finita']], actions };
+  return { items, title: row?.name ?? '', extras: row && partsOf(row).length > 1 ? partsList(row, person.avatar ?? {}) : '', person, status, facts: [['Come si ottiene', source], ...(need ? [['Requisito', need], ['Prezzo', cost]] : []), ['Durata', 'Permanente: resta tuo anche a stagione finita']], actions };
 }
 
 const NOT_NOW = Object.freeze({ web: 'Dall’app per Android e iPhone', closed: 'Non ancora attivo', soon: 'Non ancora disponibile sullo store' });
@@ -28,7 +29,7 @@ const PRODUCT = Object.freeze({ wardrobe_presidential: 'politicando_wardrobe_pre
 // the same sheet for a piece of the shop: `piece` { pack, field, id }, or the look of a level of the Pass ({ pack: 'pass', field: track, id: level })
 export function shopItemFacts({ pack, field, id }, service, avatar) {
   const person = { avatar: avatar ?? { ...DEFAULT_AVATAR } };
-  if (pack === 'pass') { const row = rewardAt(field, Number(id)); return { items: row.items, title: row.name, kicker: 'POLITICANDO PASS', person, status: ['Anteprima', ''], facts: [['Come si ottiene', `Livello ${id}, ${trackName(field)} del Politicando Pass`], ['Durata', 'Permanente: resta tuo anche a stagione finita']], actions: [{ id: 'pass', label: 'Apri il Pass' }] }; }
+  if (pack === 'pass') { const row = rewardAt(field, Number(id)); return { items: row.items ?? row.holds ?? [], title: row.name, kicker: 'POLITICANDO PASS', extras: partsList(row, person.avatar), art: row.items || row.holds ? '' : rewardArt(row, person.avatar, 200), person, status: ['Anteprima', ''], facts: [['Come si ottiene', `Livello ${id}, ${trackName(field)} del Politicando Pass`], ['Durata', row.items || row.holds ? 'Permanente: resta tuo anche a stagione finita' : 'Resta nel deposito anche a stagione finita']], actions: [{ id: 'pass', label: 'Apri il Pass' }] }; }
   // an object that is only looked at from the shop, with its animation before the choice
   if (pack === 'oggetto') { const origin = originOf(id); return { items: [id], person, status: ['Anteprima', ''], facts: [['Come si ottiene', origin.long], ['Prezzo', origin.track === 'premium' ? 'Non si vende da solo: è compreso nel Pass Premium' : 'Gratuito'], ['Durata', 'Permanente: resta tuo anche a stagione finita']], actions: [{ id: 'pass', label: 'Apri il Pass' }] }; }
   if (pack === 'cassa') { const origin = originOf(id); return { items: [id, ...(SETS[id] ?? [])], person, status: ['Anteprima', ''], facts: [['Come si ottiene', origin.long], ['Requisito', 'Aprire una cassa che lo contiene'], ['Prezzo', 'Non si vende da solo: è compreso nella cassa'], ['Durata', 'Permanente: resta tuo']], actions: [] }; }

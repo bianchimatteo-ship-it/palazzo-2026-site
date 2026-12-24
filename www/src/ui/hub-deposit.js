@@ -4,6 +4,7 @@ import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261224-2';
 import { chestSvg } from './prize-art.js?v=20261224-2';
 import { prizeName } from './prize-view.js?v=20261224-2';
 import { FREE } from '../data/pass-season.js?v=20261224-2';
+import { levelTotal } from './hub-pass.js?v=20261224-2';
 import { ACHIEVEMENTS, TIERS } from '../data/achievements.js?v=20261224-2';
 import { medal } from './profile-art.js?v=20261224-2';
 import { tierPrize } from './hub-achievements.js?v=20261224-2';
@@ -67,7 +68,7 @@ export function nextPrizes(snap, rewards, pass) {
   const rows = [], { data } = snap, daily = rewards?.daily, w = data?.weekly, taken = data?.today?.claimed || ['claimed', 'claimed-elsewhere'].includes(daily?.state);
   if (data?.today && !taken) { const max = (daily?.minutes ?? 5) * 60000, value = Math.min(daily?.ms ?? 0, max); rows.push({ part: value / max, art: glyph('clock', 24), title: 'Premio del giorno', value, max, text: `${clock(value)} di ${daily?.minutes ?? 5}:00 minuti di gioco`, gives: data.today.title }); }
   if (w?.enabled && !w.done) rows.push({ part: w.claims / w.need, art: chestSvg('argento', { size: 52 }), title: 'Cassa Argento della settimana', value: w.claims, max: w.need, text: `${w.claims} di ${w.need} premi del giorno`, gives: 'Cassa Argento' });
-  if (pass?.season?.state === 'in-corso') { const row = FREE.find(item => item.level > pass.level); if (row) { const max = pass.rules.perLevel * row.level; rows.push({ part: pass.xp / max, art: glyph('route', 24), title: `Politicando Pass, livello ${row.level}`, value: pass.xp, max, text: `${number(pass.xp)} di ${number(max)} XP`, gives: row.voucher && !row.chest ? `${amountOf(row.voucher)} ${resourceName(row.voucher.type)}` : row.name, action: '<button type="button" class="hb-button is-quiet is-small" data-hub-tab="pass">Apri il Pass</button>' }); } }
+  if (pass?.season?.state === 'in-corso') { const row = FREE.find(item => item.level > pass.level); if (row) { const max = levelTotal(pass, row.level); rows.push({ part: pass.xp / max, art: glyph('route', 24), title: `Politicando Pass, livello ${row.level}`, value: pass.xp, max, text: `${number(pass.xp)} di ${number(max)} XP`, gives: row.voucher && !row.chest ? `${amountOf(row.voucher)} ${resourceName(row.voucher.type)}` : row.name, action: '<button type="button" class="hb-button is-quiet is-small" data-hub-tab="pass">Apri il Pass</button>' }); } }
   const known = snap.achievements;
   if (known) for (const def of ACHIEVEMENTS) { const tier = known.unlocked.filter(item => item.id === def.id).length, value = known.values[def.id] ?? 0; if (tier > 3 || !value) continue; const max = def.steps[tier]; rows.push({ part: value / max, art: medal(def.category, tier, { size: 44 }), title: `${def.name}, ${TIERS[tier]}`, value, max, text: `${number(Math.min(value, max))} di ${number(max)}`, gives: tierPrize(tier), goal: true }); }
   rows.sort((a, b) => Number(Boolean(a.goal)) - Number(Boolean(b.goal)) || b.part - a.part);

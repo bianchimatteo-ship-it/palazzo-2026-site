@@ -1,13 +1,14 @@
 // THE CLOCK OF THE SEASONS. One place says when a season of POLITICANDO begins and ends: the Pass, its missions, goals and prizes, the ranking of the season and its prizes read it from here (the game and the Worker, the same file).
-// Season 1 begins on 25 December 2026 at 12:59 in Rome. Every season lasts 60 days of the calendar and ends at 12:59 in Rome of its last day, whatever the time zone and the summer time of the moment; the next one begins at that very instant.
+// Season 1 runs from 26 December 2026 at 23:59 to 26 January 2027 at 23:59 in Rome: 31 days (decision of the owner, 24 December 2026; it replaces every earlier date). The seasons after it have no approved date yet: until they do, each one
+// begins at the very instant the one before it ends and lasts as long, always closing at 23:59 in Rome whatever the summer time of the moment. The Christmas theme (core/season.js) has a calendar of its own and never reads this one.
 // Instants are UTC milliseconds or ISO texts; a window is [start, end): the start belongs to it, the end does not. Whoever decides passes the time of the SERVER: nothing here reads the clock of the device.
-export const SEASON_HOUR = Object.freeze({ hour: 12, minute: 59, zone: 'Europe/Rome' });
-export const SEASON_ONE = Object.freeze({ year: 2026, month: 12, day: 25, days: 60, startsAt: '2026-12-25T11:59:00.000Z' });
+export const SEASON_HOUR = Object.freeze({ hour: 23, minute: 59, zone: 'Europe/Rome' });
+export const SEASON_ONE = Object.freeze({ year: 2026, month: 12, day: 26, days: 31, startsAt: '2026-12-26T22:59:00.000Z', endsAt: '2027-01-26T22:59:00.000Z' });
 
 // Rome is one hour ahead of UTC, two from the last Sunday of March to the last Sunday of October (both changes at 01:00 UTC): the rule of the European Union, written out so that it is the same on every device and on the Worker.
 const lastSunday = (year, month) => { const last = new Date(Date.UTC(year, month, 0)); return Date.UTC(year, month - 1, last.getUTCDate() - last.getUTCDay(), 1); };
 export const romeOffset = ms => { const year = new Date(ms).getUTCFullYear(); return ms >= lastSunday(year, 3) && ms < lastSunday(year, 10) ? 2 : 1; };
-// The instant of a day of the calendar at an hour of Rome (12:59 is never inside the hour that is skipped or repeated). `day` may run over the month: Date.UTC carries it.
+// The instant of a day of the calendar at an hour of Rome (23:59 is never inside the hour that is skipped or repeated). `day` may run over the month: Date.UTC carries it.
 export function romeInstant(year, month, day, hour = SEASON_HOUR.hour, minute = SEASON_HOUR.minute) {
   const local = Date.UTC(year, month - 1, day, hour, minute);
   return local - romeOffset(local - 3_600_000) * 3_600_000;

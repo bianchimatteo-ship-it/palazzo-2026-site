@@ -8,7 +8,7 @@
 import { PROFILE_ITEMS, isFree } from './src/data/cosmetics.js';
 import { COLLECTIONS, SETS, SHELVES } from './src/data/chests.js';
 import { ACHIEVEMENTS, tierItems } from './src/data/achievements.js';
-import { FREE, LEVELS, PREMIUM, configOf } from './src/data/pass-season.js';
+import { FREE, LEVELS, PREMIUM, configOf, xpAt } from './src/data/pass-season.js';
 import { MODE_PRODUCTS } from './src/data/mode-access.js';
 import { grantStatement } from './worker-rewards.js';
 import { currentSeason } from './worker-pass.js';
@@ -38,7 +38,7 @@ async function grant(env, db, userId, now) {
   for (const key of QA_ENTITLEMENTS) statements.push(db.prepare("INSERT INTO entitlements (user_id, entitlement, active, source_token_hash, expires_at, state, updated_at) VALUES (?, ?, 1, ?, NULL, 'QA_TEST', ?) ON CONFLICT(user_id, entitlement) DO UPDATE SET active = 1, source_token_hash = excluded.source_token_hash, expires_at = NULL, state = 'QA_TEST', updated_at = excluded.updated_at WHERE entitlements.active = 0").bind(userId, key, QA_MARK, at));
   for (const item of qaItems()) statements.push(grantStatement(db, userId, item, QA_MARK, season.id, at));
   statements.push(db.prepare("INSERT OR IGNORE INTO pass_rights (id, user_id, kind, season_id, source, state, starts_at, ends_at, level_cap, created_at, updated_at) SELECT ?, ?, 'stagione', ?, ?, 'attivo', ?, NULL, NULL, ?, ? WHERE NOT EXISTS (SELECT 1 FROM pass_rights WHERE user_id = ? AND season_id = ? AND state = 'attivo' AND kind <> 'abbonamento')").bind(`${QA_MARK}:${season.id}:${userId}`, userId, season.id, QA_MARK, now, at, at, userId, season.id));
-  statements.push(db.prepare("INSERT OR IGNORE INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) VALUES (?, ?, ?, 'qa', ?, ?, NULL, ?)").bind(userId, season.id, `${QA_MARK}:livelli`, LEVELS * cfg.perLevel + 3 * cfg.bonusEvery, at.slice(0, 10), at));
+  statements.push(db.prepare("INSERT OR IGNORE INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, career_id, at) VALUES (?, ?, ?, 'qa', ?, ?, NULL, ?)").bind(userId, season.id, `${QA_MARK}:livelli`, xpAt(LEVELS, cfg) + 3 * cfg.bonusEvery, at.slice(0, 10), at));
   for (const [kind, count] of QA_CHESTS) for (let index = 1; index <= count; index++) statements.push(await chestStatement(db, userId, { kind, source: 'qa', sourceId: `${kind}:${index}`, seasonId: season.id }, { at }));
   await db.batch(statements);
   if (!await env.ADMIN_ARCHIVE.get(noteKey(userId), 'json')) await env.ADMIN_ARCHIVE.put(noteKey(userId), JSON.stringify({ at }));

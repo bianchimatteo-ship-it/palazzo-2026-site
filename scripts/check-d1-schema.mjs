@@ -54,11 +54,11 @@ for (const sql of migrations.find(item => item.name.startsWith('0020')).statemen
 const state = look(half).find(item => item.name.startsWith('0020')); ok(state.state === 'parziale' && !planOf(look(half)).statements.some(sql => /ADD COLUMN source TEXT/.test(sql)), 'una 0020 a metà si riconosce e non si ripete');
 reconcile(half); ok(look(half).every(item => item.state === 'applicata' && item.registered), 'e si completa');
 
-// 3 bis. the rehearsal before Season 1 (0024): the rows change name once, nothing is deleted, what comes after the start is not touched
+// 3 bis. the rehearsal before Season 1 (0024, then 0028 with the dates of the owner): the rows change name once, nothing is deleted, what comes after the start is not touched
 const season = new DatabaseSync(':memory:'); for (const item of migrations.filter(entry => entry.name < '0024')) for (const sql of item.statements) season.exec(sql);
 const xp = (id, source, at) => season.exec(`INSERT INTO pass_xp_events (user_id, season_id, event_id, source, xp, day, at) VALUES ('u1', 's1-istituzioni', '${id}', '${source}', 5, 'x', '${at}')`);
-xp('play:1', 'gioco', '2026-12-23T10:00:00.000Z'); xp('play:2', 'gioco', '2026-12-25T11:59:00.000Z'); xp('qa', 'qa', '2026-12-23T10:00:00.000Z');
-season.exec("INSERT INTO mp_ratings (user_id, season, updated_at) VALUES ('u1', 'S1', '2026-12-19T00:00:00.000Z'), ('u1', 'world', '2026-12-19T00:00:00.000Z'), ('u2', 'S1', '2026-12-25T11:59:00.000Z')");
+xp('play:1', 'gioco', '2026-12-23T10:00:00.000Z'); xp('play:2', 'gioco', '2026-12-26T22:59:00.000Z'); xp('qa', 'qa', '2026-12-23T10:00:00.000Z');
+season.exec("INSERT INTO mp_ratings (user_id, season, updated_at) VALUES ('u1', 'S1', '2026-12-19T00:00:00.000Z'), ('u1', 'world', '2026-12-19T00:00:00.000Z'), ('u2', 'S1', '2026-12-26T22:59:00.000Z')");
 ok(look(season).find(item => item.name.startsWith('0024')).state === 'parziale', 'righe da rinominare: la 0024 non risulta applicata');
 reconcile(season); reconcile(season);
 assert.deepEqual(season.prepare('SELECT event_id AS id, season_id AS s FROM pass_xp_events ORDER BY event_id').all().map(row => `${row.id} ${row.s}`), ['play:1 s1-istituzioni:prova', 'play:2 s1-istituzioni', 'qa s1-istituzioni']); checks++;
