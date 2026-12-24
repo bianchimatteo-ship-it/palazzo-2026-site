@@ -8,12 +8,12 @@ Attività della settimana: 100 nella carriera, 56 nel Multiplayer. La differenza
 | Classe | Creazione e contorno | Sistemi | Aree | Pagine | Attività |
 |---|---|---|---|---|---|
 | Presente e completa | 6 | 3 | 4 | 8 | 32 |
-| Presente ma differente per scelta progettuale | 6 | 2 | 5 | 12 | 24 |
-| Presente ma incompleta | 0 | 8 | 1 | 0 | 0 |
+| Presente ma differente per scelta progettuale | 6 | 10 | 6 | 12 | 24 |
+| Presente ma incompleta | 0 | 0 | 0 | 0 | 0 |
 | Mancante | 0 | 0 | 0 | 0 | 0 |
 | Non applicabile al Multiplayer | 0 | 1 | 0 | 11 | 44 |
 
-«Presente ma incompleta» indica ciò che si può ancora ampliare senza cambiare le regole; «Mancante» ciò che servirebbe e non c’è.
+«Presente ma incompleta» indica ciò che si può ancora ampliare senza cambiare le regole; «Mancante» ciò che servirebbe e non c’è. «Differente per scelta progettuale» non vuol dire uguale alla carriera: la colonna «Come» dice che cosa manca e perché.
 
 ## Creazione della partita e contorno
 
@@ -36,20 +36,20 @@ Attività della settimana: 100 nella carriera, 56 nel Multiplayer. La differenza
 
 | Sistema | Classe | Stato | Come |
 |---|---|---|---|
-| Attività settimanali | Presente ma incompleta | Parziale | 56 di 100: quelle di un capo partito, del suo gruppo quando ha ottenuto seggi e del Governo quando lo guida, con costi, effetti, rischi e limiti identici (generate dal catalogo della carriera; `check-duel-career-coherence`). |
-| Ruoli e incarichi | Presente ma incompleta | Parziale | Nel Multiplayer si guida un partito: i seggi ottenuti aprono il lavoro del gruppo, la fiducia apre quello del Governo. Gli incarichi personali in Comuni, Province, Regioni ed Europa restano fuori, con le loro attività. |
+| Attività settimanali | Presente ma differente per scelta progettuale | Adattata | 56 di 100: quelle di un capo partito, del suo gruppo quando ha ottenuto seggi e del Governo quando lo guida, con costi, effetti, rischi e limiti identici (generate dal catalogo della carriera; `check-duel-career-coherence`). Le altre dipendono da un incarico personale o da effetti che il duello non ha: la tabella in fondo dà il motivo di ognuna. |
+| Ruoli e incarichi | Presente ma differente per scelta progettuale | Adattata | Scelta di progetto: i due giocatori guidano un partito per tutta la partita, così le mosse sono le stesse. I seggi ottenuti aprono il lavoro del gruppo, la fiducia apre quello del Governo; gli incarichi personali in Comuni, Province, Regioni ed Europa restano alla carriera, con le loro attività. |
 | Requisiti | Presente e completa | Equivalente | Le soglie di statistica della carriera viaggiano con l’attività (`minStats`) e il generatore si ferma se la carriera le cambia. |
 | Istituzioni | Presente ma differente per scelta progettuale | Adattata | Un’assemblea unica con seggi ripartiti (D’Hondt, soglia, premio) per scenario comparabile; non Camera e Senato separati, perché due maggioranze diverse allungherebbero la partita senza aggiungere scelte. |
 | Candidature | Presente ma differente per scelta progettuale | Adattata | Liste e candidati per territorio, con costo e qualità; vale quanto nella carriera per l’effetto sul voto. |
-| Campagne | Presente ma incompleta | Parziale | Concentrazione su un territorio e contrasto a un avversario; non le campagne elettorali complete della carriera. |
-| Elezioni | Presente ma incompleta | Parziale | Nelle partite a durata fissa una elezione finale con risultato dai sondaggi e dai territori; nella durata illimitata politiche, regionali e comunali tornano secondo il calendario della partita. |
-| Parlamento | Presente ma incompleta | Parziale | Seggi, avvicinamento ai gruppi presenti, maggioranze, voto delle proposte di legge una alla volta e lavoro del gruppo (Aula, commissioni, interrogazioni, vertici) per chi ha seggi; mancano emendamenti e lettura nelle commissioni. |
+| Campagne | Presente ma differente per scelta progettuale | Adattata | Concentrazione su un territorio e un tema, liste per territorio, comizi, manifesti, volontari, contrasto all’avversario e servizi del territorio: ogni voce ha un costo e un effetto sul voto. La carriera ha in più la campagna della propria candidatura personale, che qui non esiste. |
+| Elezioni | Presente ma differente per scelta progettuale | Adattata | Nelle partite a durata fissa un’elezione finale, con risultato dai sondaggi e dai territori; nella durata illimitata politiche, regionali e comunali tornano secondo il calendario della partita. Europee e referendum restano alla carriera. |
+| Parlamento | Presente ma differente per scelta progettuale | Adattata | Un’assemblea con seggi, gruppi da avvicinare e maggioranze. Nella durata illimitata ogni testo passa due settimane in commissione, dove chi lo propone accoglie emendamenti e l’avversario ne presenta uno, prima del voto dell’Aula (`duel/duel-laws.js`, `check-mp-laws`). Una sola Camera, per scelta. |
 | Governo | Presente e completa | Equivalente (Corsa) | Consultazioni, incarico, programma, ministri e fiducia; vittoria solo con Governo e fiducia. Nella durata illimitata il Governo lavora ogni settimana, affronta verifiche di maggioranza e può cadere. |
-| Leggi | Presente ma incompleta | Parziale | Proposte di legge per settore, con voti stimati, esito dell’Aula e promessa mantenuta o respinta; mancano navetta, emendamenti e attuazione, che durano più di una partita. |
+| Leggi | Presente ma differente per scelta progettuale | Adattata | Commissione, emendamenti, Aula, secondo passaggio quando mancano pochi voti e attuazione in quattro settimane, piena con un proprio Governo o se la si segue. Nelle partite a durata fissa resta la procedura d’urgenza: si vota alla chiusura della settimana, perché l’iter durerebbe più del tempo rimasto. Le pregiudiziali e il voto articolo per articolo restano alla carriera. |
 | Diplomazia | Non applicabile al Multiplayer | Non pertinente | Nessuna politica estera: gli accordi si fanno con l’altro giocatore e con i gruppi. |
 | Finanze | Presente e completa | Equivalente | Fondi personali e tesoreria del partito, costi e rate come nella carriera. |
-| Territorio | Presente ma incompleta | Parziale | Territori con sondaggi, candidati e campagna propri; mancano i Comuni con i loro servizi. |
-| Progressione | Presente ma incompleta | Parziale | Statistiche, capitale politico e collaboratori; non livelli di carriera. I premi della classifica arrivano a fine stagione e non cambiano nessuna partita. |
+| Territorio | Presente ma differente per scelta progettuale | Adattata | Territori con sondaggi, candidati, campagna e quattro servizi ciascuno (trasporti, asili, rifiuti, assistenza) su cui proporre una soluzione o denunciare un disservizio, con effetti sul voto e sulle comunali (`duel/duel-services.js`). I singoli Comuni si amministrano solo nella carriera. |
+| Progressione | Presente ma differente per scelta progettuale | Adattata | Statistiche, competenze, capitale politico e collaboratori crescono dentro la partita e finiscono con essa: portarli da una partita all’altra darebbe un vantaggio a chi ha giocato di più. I premi della classifica arrivano a fine stagione e non cambiano nessuna partita. |
 
 ## Le funzioni richieste, area per area
 
@@ -61,10 +61,10 @@ Attività della settimana: 100 nella carriera, 56 nel Multiplayer. La differenza
 | Comitati e responsabili | Presente ma differente per scelta progettuale | Adattata | Assegnazione delle responsabilità; Scuola di formazione per militanti; Apri o rilancia una sezione; incarichi nel partito con nomina, costo, competenza e scadenza al congresso. I comitati di quartiere della carriera sono esclusi: dipendono da un Comune. |
 | Campagna, manifestazioni e comunicazione | Presente e completa | Condivisa | Pianificazione della campagna; Comizio in piazza; Tour in un’altra regione; Campagna social; Campagna di comunicazione del partito; Giornata di volontariato; Giro di ascolto; concentrazione su un territorio e su un tema. |
 | Strategie, dichiarazioni, repliche e conferenze stampa | Presente e completa | Condivisa e adattata | Conferenza stampa; Intervista a un quotidiano; Ospite in un talk show; Diretta con le domande dei cittadini; Replica a una polemica; Conferenza stampa del governo; risposta all’evento della settimana e campagna di contrasto. |
-| Programma e proposte | Presente ma differente per scelta progettuale | Adattata | Priorità scelte all’inizio e rinnovate una volta per legislatura nella durata illimitata (1 giorno, 2 di capitale); riforma quando è l’obiettivo; Verifica del programma di governo; Interrogazione sul tuo territorio; Chiedi un’audizione in commissione. L’iter completo delle leggi della carriera è escluso: chiede l’Aula simulata voto per voto. |
+| Programma e proposte | Presente ma differente per scelta progettuale | Adattata | Priorità scelte all’inizio e rinnovate una volta per legislatura nella durata illimitata (1 giorno, 2 di capitale); riforma quando è l’obiettivo; Verifica del programma di governo; Interrogazione sul tuo territorio; Chiedi un’audizione in commissione. Le proposte di legge passano da commissione, Aula e attuazione. |
 | Alleanze e trattative | Presente ma differente per scelta progettuale | Adattata | Desistenza, alleanza, sostegno e accordo di Governo fra i due partiti, con scadenza e costo di rottura; vicinanza ai gruppi presenti. |
 | Priorità, responsabilità e reputazione | Presente e completa | Condivisa | Reputazione, influenza, esperienza e capitale politico con gli stessi effetti; Studio dei dossier; Corso di politiche pubbliche; Studio del bilancio con gli uffici; Organizzazione degli impegni. |
-| Iniziative sul territorio | Presente ma incompleta | Parziale | Progetto per il territorio; Rete con associazioni e comitati; Visita a un’azienda in difficoltà; Consultazione territoriale. Le opere e i servizi di un ente sono esclusi: nella carriera li decide chi lo amministra. |
+| Iniziative sul territorio | Presente ma differente per scelta progettuale | Adattata | Progetto per il territorio; Rete con associazioni e comitati; Visita a un’azienda in difficoltà; Consultazione territoriale; ogni settimana una soluzione o una denuncia su un servizio di un territorio. Le opere di un ente restano a chi lo amministra, nella carriera. |
 
 ## Pagina per pagina
 
@@ -89,7 +89,7 @@ Condivisa: stesse regole. Adattata: stessa funzione, forma diversa. Non pertinen
 | Camere | Presente ma differente per scelta progettuale | Adattata | Parlamento | Un’assemblea con emiciclo, gruppi e maggioranze; non due Camere. |
 | Governo | Presente e completa | Condivisa | Governo | Consultazioni, programma, ministri, fiducia e verifiche, quando la modalità li prevede. |
 | Quirinale | Non applicabile al Multiplayer | Non pertinente | — | Il Colle nella partita è arbitro: dà l’incarico secondo i numeri e non può essere conquistato da un giocatore. |
-| Leggi | Presente ma differente per scelta progettuale | Adattata | Parlamento | Proposte di legge per settore, con costo, voti stimati ed esito dell’Aula; la riforma quando è l’obiettivo. |
+| Leggi | Presente ma differente per scelta progettuale | Adattata | Parlamento | Proposte di legge per settore, con commissione, emendamenti, voto dell’Aula e attuazione; la riforma quando è l’obiettivo. |
 | Attuazione | Non applicabile al Multiplayer | Non pertinente | — | I tempi dell’attuazione superano la durata di una partita; gli effetti della riforma arrivano con il voto. |
 | Iniziative | Presente ma differente per scelta progettuale | Adattata | Programma | Punti di programma con priorità e consenso, al posto delle iniziative popolari. |
 | Referendum | Non applicabile al Multiplayer | Non pertinente | — | Raccolta firme e calendario referendario durano più di una partita e non hanno un avversario diretto. |

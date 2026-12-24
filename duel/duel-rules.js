@@ -100,7 +100,6 @@ export const BILLS = Object.freeze([
   { id: 'imprese-innovazione', label: 'Credito d’imposta per l’innovazione', theme: 'economia', lean: 0.3 }, { id: 'concorrenza', label: 'Legge sulla concorrenza', theme: 'economia', lean: 0.1 },
   { id: 'organici-polizia', label: 'Rinnovo degli organici di polizia', theme: 'sicurezza', lean: 0.4 }, { id: 'treni-regionali', label: 'Treni regionali e pendolari', theme: 'infrastrutture', lean: -0.1 }
 ]);
-export const BILL_RULES = Object.freeze({ ap: 1, capital: 2, every: 5, again: 12, kept: 24 });
 export const TIEBREAKS = Object.freeze(['Valore dell’obiettivo', 'Voti ottenuti alle elezioni (o quota nel sondaggio)', 'Seggi', 'Reputazione', 'Sorteggio deterministico dal seme della partita, pubblicato a fine partita']);
 
 // The inside of a party (the three areas of the career: CURRENT_TEMPLATES) and what the activities with a target ask for. A match created before these existed has no areas: they are read as 50, which changes nothing.

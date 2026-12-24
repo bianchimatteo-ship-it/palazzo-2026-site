@@ -1,8 +1,8 @@
 // THE PREVIEW of something that moves (an entrance, a victory, a frame, a banner), one controller for the whole game: the profile, the Pass, the shop and the sheet of an object (ui/item-sheet.js). It plays ONLY when the player asks,
 // one preview at a time, for a known time, and says where it is: pronta → in riproduzione → terminata. A preview asked for by hand is not the motion of the interface: it plays once also with «Animazioni dell’interfaccia» reduced or
 // off, and the preference stays as it is. When the DEVICE asks for less motion the still picture is shown and declared, and only a second, explicit choice plays it.
-import { esc } from './charts.js?v=20261224-3';
-import { systemPrefersReducedMotion } from './motion-kit.js?v=20261224-3';
+import { esc } from './charts.js?v=20261224-4';
+import { systemPrefersReducedMotion } from './motion-kit.js?v=20261224-4';
 
 const TEXT = Object.freeze({ pronta: 'Anteprima pronta', ferma: 'Il dispositivo chiede meno movimento: vedi un’immagine ferma.', corso: 'Anteprima in riproduzione', terminata: 'Anteprima terminata', interrotta: 'Anteprima interrotta', errore: 'L’anteprima non è partita: riprova.' });
 const LABEL = Object.freeze({ pronta: 'Guarda animazione', ferma: 'Riproduci comunque questa anteprima', corso: 'Ferma', terminata: 'Rivedi', interrotta: 'Rivedi', errore: 'Riprova' });

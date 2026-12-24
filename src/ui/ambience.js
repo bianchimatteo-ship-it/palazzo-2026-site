@@ -1,6 +1,6 @@
 // What stands behind a heading. Everywhere the engraving of the game (ui/engraving.js), thin and low; the building only where the page IS that place: the institution of «Le mie amministrazioni», the Chamber one sits in, the Quirinale.
 // Every drawing enters the page as ONE picture (a background, not three hundred nodes), is made once and is hidden from the screen readers. It says nothing and moves nothing.
-import { engravingPicture } from './engraving.js?v=20261224-3';
+import { engravingPicture } from './engraving.js?v=20261224-4';
 
 const PLACE = Object.freeze({ quirinale: 'quirinale', parlamento: 'camera' });
 const pictures = new Map(); let shown = '', seats = null;
@@ -20,7 +20,7 @@ const layer = (host, kind, date, where) => {
     el.dataset.amb = kind; el.style.backgroundImage = `url("${picture(kind, date)}")`; el.setAttribute('aria-hidden', 'true'); host.prepend(el);
   };
   // the buildings are fetched the first time a page needs one; the opening screen answers the press first, its engraving comes with the next frame (a picture already there is put back at once)
-  if (kind !== 'incisione' && !seats) import('./seat-art.js?v=20261224-3').then(module => { seats = module; put(); }).catch(() => {});
+  if (kind !== 'incisione' && !seats) import('./seat-art.js?v=20261224-4').then(module => { seats = module; put(); }).catch(() => {});
   else if (fresh && where === 'menu') requestAnimationFrame(() => setTimeout(put, 0)); else put();
 };
 // `seat`: the institution open in «Le mie amministrazioni»; `chamber`: the one of the player

@@ -10,8 +10,8 @@
 // The last one is kept per CAREER (not per slot name and not per account) together with what the copy was when it was synced (its local revision and how far it had got). A copy
 // goes online only if it descends from that: an older copy with the same name does not inherit the newest revision. Without that proof (a copy that was never linked, a record written by
 // the old protocol) nothing is uploaded automatically: the player reconciles first.
-import { hiddenOwner, releaseCareersOf } from './career-visibility.js?v=20261224-3';
-import { sessionAccount, storeSession, replaceToken, clearSession, pendingRevocations, addPendingRevocation, removePendingRevocations, vaultMode, vaultIssue, hydrateSession, rememberedUsername } from './session-vault.js?v=20261224-3';
+import { hiddenOwner, releaseCareersOf } from './career-visibility.js?v=20261224-4';
+import { sessionAccount, storeSession, replaceToken, clearSession, pendingRevocations, addPendingRevocation, removePendingRevocations, vaultMode, vaultIssue, hydrateSession, rememberedUsername } from './session-vault.js?v=20261224-4';
 export { hydrateSession, vaultMode, vaultIssue, rememberedUsername };
 const PRODUCTION_ORIGIN = 'https://palazzo-2026-site.bianchimatteo657.workers.dev';
 // The old record (revision per slot and per account, with no provenance): never trusted again to authorize an upload; kept only so that nothing is erased.

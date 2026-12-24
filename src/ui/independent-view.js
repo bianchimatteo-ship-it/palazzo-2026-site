@@ -1,8 +1,8 @@
 // «Senza partito»: the card that says to who has no party what can be done now, what opens later and why, with the preparation in progress. Every road is open and none is compulsory. Shown on the Home,
 // in Carriera and in Partito from the same model (core/independent-path.js).
-import { independentPath } from '../core/independent-path.js?v=20261224-3';
-import { formatDate } from '../core/time.js?v=20261224-3';
-import { glyph } from './visuals.js?v=20261224-3';
+import { independentPath } from '../core/independent-path.js?v=20261224-4';
+import { formatDate } from '../core/time.js?v=20261224-4';
+import { glyph } from './visuals.js?v=20261224-4';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const arrow = '<span aria-hidden="true">→</span>';

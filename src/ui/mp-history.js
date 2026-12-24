@@ -1,11 +1,11 @@
 // MULTIPLAYER — «Storico classifiche»: the final ranking of every season that is over, as the server closed it that day (worker-mp-archive.js). A menu picks the season; then the podium, then everybody who took part.
 // Names and portraits are the ones of that day; whoever deleted the account or does not want to appear is a place without a name. Nothing here is computed again from the matches.
-import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261224-3';
-import { localeOf } from '../core/i18n.js?v=20261224-3';
-import { romeMoment } from './season-text.js?v=20261224-3';
-import { S } from './mp-state.js?v=20261224-3';
-import { monogram } from './mp-shell.js?v=20261224-3';
-import { portrait } from './profile-items.js?v=20261224-3';
+import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261224-4';
+import { localeOf } from '../core/i18n.js?v=20261224-4';
+import { romeMoment } from './season-text.js?v=20261224-4';
+import { S } from './mp-state.js?v=20261224-4';
+import { monogram } from './mp-shell.js?v=20261224-4';
+import { portrait } from './profile-items.js?v=20261224-4';
 
 const WHO = { eliminato: 'Account eliminato', riservato: 'Giocatore riservato' };
 const OUTSIDE = { 'poche-partite': 'Fuori classifica: poche partite', affidabilita: 'Fuori classifica: troppe partite lasciate' };

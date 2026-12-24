@@ -3,7 +3,9 @@
 // of the rival with what is public, and scripts/check-duel-ai.mjs proves that changing the rival's secrets changes nothing. The levels only change the QUALITY of the decisions, never the resources (every level has the same 6 action points every week: scripts/check-duel-balance.mjs proves it).
 import { staffCandidates, partyClash, activityBlock, activityTargets, PROGRAM_COST, programOpen, CATALOG, SEATS, meetsMinStats, activityCost, candidatePool, clamp, eventOf, jsonClone, nationalShares, normalizeDecisions, optionsFor, other, prudentDecisions, resolveWeek, rngFor, validateDecisions, blocFor, proposeDeal, respondDeal, normalizeTerms, dealCost, seatsOfPoll, stableHash, billBlock, billSupport } from './duel-engine.js';
 import { ENDLESS, tiredness } from './duel-endless.js';
-import { SCENARIOS, WEEKLY_AP, DEAL_TYPES, REFORMS, GOVT_LIMITS, STAFF, STAFF_COST, BILLS, BILL_RULES } from './duel-rules.js';
+import { SCENARIOS, WEEKLY_AP, DEAL_TYPES, REFORMS, GOVT_LIMITS, STAFF, STAFF_COST, BILLS } from './duel-rules.js';
+import { BILL_RULES, billOptions, LAW_OPS } from './duel-laws.js';
+import { serviceCost, servicesOf, serviceBlock } from './duel-services.js';
 
 const NAMES = ['Nuova Alleanza Civica', 'Primavera Italiana', 'Orizzonte Democratico', 'Patto per il Territorio', 'Italia Concreta', 'Rete dei Comuni'];
 const FIRST = ['Marco', 'Giulia', 'Luca', 'Elena', 'Paolo', 'Sara'], LAST = ['Rinaldi', 'Moretti', 'Bellini', 'Ferraro', 'Colombo', 'Greco'];
@@ -26,6 +28,7 @@ export function redactedWorld(world, seat) {
   const w = jsonClone(world);
   w.seed = `ai-${stableHash(`${world.seed}|${seat}`)}`;   // the real seed decides the elections: the AI gets only a one-way derivative, good for its own habits
   if (world.endless) w.events = [eventOf(world, world.week), eventOf(world, world.week + 1)];   // the public events of this week and of the next one, as every player sees them
+  w.services = servicesOf(world, rngFor);   // the services of the territories are public
   const rival = other(seat);
   const scenario = SCENARIOS[w.config.scenario];
   const p = w.parties[rival];
@@ -33,7 +36,7 @@ export function redactedWorld(world, seat) {
   p.res = { funds: scenario.funds, treasury: scenario.treasury, capital: 6, prep: 10 };
   p.org = { ...p.org, members: p.org.members0, militants: p.org.militants0, cohesion: 60, discipline: 55, communication: 40, conflicts: 20 };
   if (p.done) { p.stats.notoriety = p.done.face.stats.notoriety; p.stats.reputation = p.done.face.stats.reputation; p.done = undefined; }   // what the other party did this week is not known yet
-  p.areas = undefined; p.expertise = undefined; p.pending = undefined; p.setback = undefined;
+  p.areas = undefined; p.expertise = undefined; p.pending = undefined; p.setback = undefined; p.credit = undefined;
   p.closeness = {}; p.heat = []; p.afflictions = []; p.uses = {}; p.supportBonus = 0;
   for (const t of w.territories) { w.latent[t.id] = { ...w.poll.territorial[t.id] }; }
   w.private = { A: {}, B: {} };
@@ -149,6 +152,12 @@ function buildPlan(world, seat, level, rand, variant = 0) {
     const ready = BILLS.filter(item => !billBlock(world, seat, item.id)).map(item => ({ item, count: billSupport(world, seat, item) })).filter(x => x.count.votes > x.count.total / 2).sort((a, b) => Number(party.priorities.includes(b.item.theme)) - Number(party.priorities.includes(a.item.theme)) || b.count.votes - a.count.votes)[0];
     if (ready) { plan.bill = ready.item.id; reserve += BILL_RULES.ap; left.capital -= BILL_RULES.capital; }
   }
+  // the text in committee: an amendment taken in when the count is short, one of its own against the other party's when the committee would pass it, the implementation followed when nobody else does it
+  if (world.endless && level !== 'base' && reserve + 1 <= WEEKLY_AP - 3) {
+    const moves = billOptions(world, seat).moves, short = id => { const bill = (world.bills ?? []).find(item => item.id === id), count = billSupport(world, seat, bill); return count.votes <= count.total / 2; };
+    const step = moves.find(item => item.op === 'accogli' && short(item.id) && item.votes > billSupport(world, seat, world.bills.find(x => x.id === item.id)).votes) ?? moves.find(item => item.op === 'emenda' && item.votes > item.total / 2) ?? (rand() < 0.6 ? moves.find(item => item.op === 'segui') : null);
+    if (step && left.capital >= LAW_OPS[step.op].capital + 2) { plan.law = { op: step.op, id: step.id, ...(step.group ? { group: step.group } : {}) }; reserve += LAW_OPS[step.op].ap; left.capital -= LAW_OPS[step.op].capital; }
+  }
   // the territory: where the published poll leaves the most to gain
   if (level !== 'base') {
     let pick = null;
@@ -176,6 +185,11 @@ function buildPlan(world, seat, level, rand, variant = 0) {
   // a contrast campaign when behind and rich enough
   if (level === 'difficile' && left.treasury > 4000 * scale && (world.poll.national[other(seat)] ?? 0) > (world.poll.national[seat] ?? 0) && world.week % 3 === 0 && reserve < 4) {
     plan.contrast = { territory: world.territories.slice().sort((a, b) => b.weight - a.weight)[0].id }; reserve += 1; left.treasury -= 500 * scale;
+  }
+  // the services: a solution where the campaign is, when the service is failing and the treasury can bear it
+  if (level !== 'base' && world.week % 3 === 1 && reserve + 1 <= WEEKLY_AP - 3 && left.treasury > 2500 * scale) {
+    const weak = Object.entries(servicesOf(world, rngFor)[plan.focus.territory]).sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1))[0], step = { op: 'proponi', territory: plan.focus.territory, service: weak[0] };
+    if (weak[1] < 45 && !serviceBlock(world, step, rngFor)) { plan.service = step; reserve += 1; left.treasury -= serviceCost(world, 'proponi').treasury; }
   }
   // the candidates: improve the list in the heaviest territory while the treasury can bear it
   if (level !== 'base' && (world.week <= 3 || (world.endless && (world.week - 1) % ENDLESS.term >= 11))) {

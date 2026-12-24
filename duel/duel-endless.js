@@ -7,6 +7,7 @@
 //   · the shares a party won at the polls become, in part, its new base: a career can grow, and lose, over the years;
 //   · the facts that matter stay in an archive (elections, governments, congresses), the rest of the weekly chronicle keeps its usual short length.
 import { EVENTS, GOVT_LIMITS, SCENARIOS, STAFF } from './duel-rules.js';
+import { creditOf } from './duel-services.js';   // what a party did for the services counts when the towns vote
 
 export const ENDLESS = Object.freeze({ weeks: 0, term: 20, town: 5, region: 10, congressEvery: 26, congressFirst: 13, checkEvery: 6, retryAfter: 4, climateEvery: 13, reserveWeeks: 14, memberRoom: 4, rebase: 0.4, roots: 0.15, habit: 0.022, tide: 0.16, archiveMax: 260, dealsKept: 30 });
 export const isEndless = config => Boolean(config?.endless);
@@ -108,7 +109,7 @@ export function endlessHabits(party, uses) {
 
 // ---------- the votes ----------
 function townElections(world, week, report, rngFor) {
-  const strength = seat => { const p = world.parties[seat], o = p.org; return 0.5 * (world.poll.national[seat] ?? 0) + 6 * Math.min(2, o.members / o.members0) + 0.08 * o.cohesion + 0.25 * o.sections + rngFor(world.seed, 'towns', week, seat)() * 6; };
+  const strength = seat => { const p = world.parties[seat], o = p.org; return 0.5 * (world.poll.national[seat] ?? 0) + 6 * Math.min(2, o.members / o.members0) + 0.08 * o.cohesion + 0.25 * o.sections + Math.min(6, 1.5 * creditOf(p)) + rngFor(world.seed, 'towns', week, seat)() * 6; };
   const total = 40, a = strength('A'), b = strength('B'), rest = 34;
   const won = { A: Math.round(total * a / (a + b + rest)), B: Math.round(total * b / (a + b + rest)) };
   for (const seat of SEATS) { const p = world.parties[seat]; world.endless.tally[seat].towns += won[seat]; p.stats.influence = clamp(p.stats.influence + won[seat] * 0.12); p.org.members = Math.round(p.org.members * (1 + memberGrowth(p, won[seat] * 0.0012))); report.private[seat].push(`Elezioni comunali: ${won[seat]} comuni su ${total} scelgono un tuo candidato. Crescono influenza e iscritti.`); }

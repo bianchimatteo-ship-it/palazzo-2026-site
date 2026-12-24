@@ -59,20 +59,20 @@ const making = [
   ['Salvataggi e recupero', 'Adattata', 'La partita vive sul server e si riapre da ogni dispositivo; non si caricano salvataggi, che permetterebbero di rigiocare una settimana.']
 ];
 const systems = [
-  ['Attività settimanali', 'Parziale', `${DUEL_CATALOG.length} di ${WEEKLY_ACTIVITIES.length}: quelle di un capo partito, del suo gruppo quando ha ottenuto seggi e del Governo quando lo guida, con costi, effetti, rischi e limiti identici (generate dal catalogo della carriera; \`check-duel-career-coherence\`).`],
-  ['Ruoli e incarichi', 'Parziale', 'Nel Multiplayer si guida un partito: i seggi ottenuti aprono il lavoro del gruppo, la fiducia apre quello del Governo. Gli incarichi personali in Comuni, Province, Regioni ed Europa restano fuori, con le loro attività.'],
+  ['Attività settimanali', 'Adattata', `${DUEL_CATALOG.length} di ${WEEKLY_ACTIVITIES.length}: quelle di un capo partito, del suo gruppo quando ha ottenuto seggi e del Governo quando lo guida, con costi, effetti, rischi e limiti identici (generate dal catalogo della carriera; \`check-duel-career-coherence\`). Le altre dipendono da un incarico personale o da effetti che il duello non ha: la tabella in fondo dà il motivo di ognuna.`],
+  ['Ruoli e incarichi', 'Adattata', 'Scelta di progetto: i due giocatori guidano un partito per tutta la partita, così le mosse sono le stesse. I seggi ottenuti aprono il lavoro del gruppo, la fiducia apre quello del Governo; gli incarichi personali in Comuni, Province, Regioni ed Europa restano alla carriera, con le loro attività.'],
   ['Requisiti', 'Equivalente', 'Le soglie di statistica della carriera viaggiano con l’attività (`minStats`) e il generatore si ferma se la carriera le cambia.'],
   ['Istituzioni', 'Adattata', 'Un’assemblea unica con seggi ripartiti (D’Hondt, soglia, premio) per scenario comparabile; non Camera e Senato separati, perché due maggioranze diverse allungherebbero la partita senza aggiungere scelte.'],
   ['Candidature', 'Adattata', 'Liste e candidati per territorio, con costo e qualità; vale quanto nella carriera per l’effetto sul voto.'],
-  ['Campagne', 'Parziale', 'Concentrazione su un territorio e contrasto a un avversario; non le campagne elettorali complete della carriera.'],
-  ['Elezioni', 'Parziale', 'Nelle partite a durata fissa una elezione finale con risultato dai sondaggi e dai territori; nella durata illimitata politiche, regionali e comunali tornano secondo il calendario della partita.'],
-  ['Parlamento', 'Parziale', 'Seggi, avvicinamento ai gruppi presenti, maggioranze, voto delle proposte di legge una alla volta e lavoro del gruppo (Aula, commissioni, interrogazioni, vertici) per chi ha seggi; mancano emendamenti e lettura nelle commissioni.'],
+  ['Campagne', 'Adattata', 'Concentrazione su un territorio e un tema, liste per territorio, comizi, manifesti, volontari, contrasto all’avversario e servizi del territorio: ogni voce ha un costo e un effetto sul voto. La carriera ha in più la campagna della propria candidatura personale, che qui non esiste.'],
+  ['Elezioni', 'Adattata', 'Nelle partite a durata fissa un’elezione finale, con risultato dai sondaggi e dai territori; nella durata illimitata politiche, regionali e comunali tornano secondo il calendario della partita. Europee e referendum restano alla carriera.'],
+  ['Parlamento', 'Adattata', `Un’assemblea con seggi, gruppi da avvicinare e maggioranze. Nella durata illimitata ogni testo passa due settimane in commissione, dove chi lo propone accoglie emendamenti e l’avversario ne presenta uno, prima del voto dell’Aula (\`duel/duel-laws.js\`, \`check-mp-laws\`). Una sola Camera, per scelta.`],
   ['Governo', 'Equivalente (Corsa)', 'Consultazioni, incarico, programma, ministri e fiducia; vittoria solo con Governo e fiducia. Nella durata illimitata il Governo lavora ogni settimana, affronta verifiche di maggioranza e può cadere.'],
-  ['Leggi', 'Parziale', 'Proposte di legge per settore, con voti stimati, esito dell’Aula e promessa mantenuta o respinta; mancano navetta, emendamenti e attuazione, che durano più di una partita.'],
+  ['Leggi', 'Adattata', 'Commissione, emendamenti, Aula, secondo passaggio quando mancano pochi voti e attuazione in quattro settimane, piena con un proprio Governo o se la si segue. Nelle partite a durata fissa resta la procedura d’urgenza: si vota alla chiusura della settimana, perché l’iter durerebbe più del tempo rimasto. Le pregiudiziali e il voto articolo per articolo restano alla carriera.'],
   ['Diplomazia', 'Non pertinente', 'Nessuna politica estera: gli accordi si fanno con l’altro giocatore e con i gruppi.'],
   ['Finanze', 'Equivalente', 'Fondi personali e tesoreria del partito, costi e rate come nella carriera.'],
-  ['Territorio', 'Parziale', 'Territori con sondaggi, candidati e campagna propri; mancano i Comuni con i loro servizi.'],
-  ['Progressione', 'Parziale', 'Statistiche, capitale politico e collaboratori; non livelli di carriera. I premi della classifica arrivano a fine stagione e non cambiano nessuna partita.']
+  ['Territorio', 'Adattata', `Territori con sondaggi, candidati, campagna e quattro servizi ciascuno (trasporti, asili, rifiuti, assistenza) su cui proporre una soluzione o denunciare un disservizio, con effetti sul voto e sulle comunali (\`duel/duel-services.js\`). I singoli Comuni si amministrano solo nella carriera.`],
+  ['Progressione', 'Adattata', 'Statistiche, competenze, capitale politico e collaboratori crescono dentro la partita e finiscono con essa: portarli da una partita all’altra darebbe un vantaggio a chi ha giocato di più. I premi della classifica arrivano a fine stagione e non cambiano nessuna partita.']
 ];
 // The areas asked for with ZIP54, with where each one lives in a match; the ids are read from the catalogue, so a removed activity breaks the generation instead of leaving a false line.
 const L = (...ids) => ids.map(id => { const a = DUEL_CATALOG.find(item => item.id === id); if (!a) throw new Error(`Attività assente dal duello: ${id}`); return a.label; }).join('; ');
@@ -83,10 +83,10 @@ const areas = [
   ['Comitati e responsabili', 'Adattata', `${L('assegnazione-responsabilita', 'formazione', 'sezione')}; incarichi nel partito con nomina, costo, competenza e scadenza al congresso. I comitati di quartiere della carriera sono esclusi: dipendono da un Comune.`],
   ['Campagna, manifestazioni e comunicazione', 'Condivisa', `${L('pianificazione-campagna', 'comizio-piazza', 'tour-regione', 'social', 'campagna-partito', 'volontariato', 'ascolto')}; concentrazione su un territorio e su un tema.`],
   ['Strategie, dichiarazioni, repliche e conferenze stampa', 'Condivisa e adattata', `${L('conferenza', 'intervista', 'talk', 'diretta-domande', 'replica-polemica', 'conferenza-stampa-governo')}; risposta all’evento della settimana e campagna di contrasto.`],
-  ['Programma e proposte', 'Adattata', `Priorità scelte all’inizio e rinnovate una volta per legislatura nella durata illimitata (1 giorno, 2 di capitale); riforma quando è l’obiettivo; ${L('verifica-programma', 'interrogazione', 'audizione-commissione')}. L’iter completo delle leggi della carriera è escluso: chiede l’Aula simulata voto per voto.`],
+  ['Programma e proposte', 'Adattata', `Priorità scelte all’inizio e rinnovate una volta per legislatura nella durata illimitata (1 giorno, 2 di capitale); riforma quando è l’obiettivo; ${L('verifica-programma', 'interrogazione', 'audizione-commissione')}. Le proposte di legge passano da commissione, Aula e attuazione.`],
   ['Alleanze e trattative', 'Adattata', 'Desistenza, alleanza, sostegno e accordo di Governo fra i due partiti, con scadenza e costo di rottura; vicinanza ai gruppi presenti.'],
   ['Priorità, responsabilità e reputazione', 'Condivisa', `Reputazione, influenza, esperienza e capitale politico con gli stessi effetti; ${L('dossier', 'corso-politiche', 'studio-bilancio', 'organizza-impegni')}.`],
-  ['Iniziative sul territorio', 'Parziale', `${L('progetto', 'associazioni', 'visita-azienda', 'consultazione-territoriale')}. Le opere e i servizi di un ente sono esclusi: nella carriera li decide chi lo amministra.`]
+  ['Iniziative sul territorio', 'Adattata', `${L('progetto', 'associazioni', 'visita-azienda', 'consultazione-territoriale')}; ogni settimana una soluzione o una denuncia su un servizio di un territorio. Le opere di un ente restano a chi lo amministra, nella carriera.`]
 ];
 // The status of every activity (P3, matrice delle attività): condivisa = the same activity with identical numbers; adattata = in the Multiplayer with a condition stated in another way
 // (a stat threshold of the career travels as `minStats`); non applicabile = the career keeps it for an office or a situation the leader of a party never has in a match;
@@ -122,7 +122,7 @@ export const PAGES = Object.freeze([
   ['parlamento', 'Adattata', 'Parlamento', 'Un’assemblea con emiciclo, gruppi e maggioranze; non due Camere.'],
   ['governo', 'Condivisa', 'Governo', 'Consultazioni, programma, ministri, fiducia e verifiche, quando la modalità li prevede.'],
   ['quirinale', 'Non pertinente', '—', 'Il Colle nella partita è arbitro: dà l’incarico secondo i numeri e non può essere conquistato da un giocatore.'],
-  ['leggi', 'Adattata', 'Parlamento', 'Proposte di legge per settore, con costo, voti stimati ed esito dell’Aula; la riforma quando è l’obiettivo.'],
+  ['leggi', 'Adattata', 'Parlamento', 'Proposte di legge per settore, con commissione, emendamenti, voto dell’Aula e attuazione; la riforma quando è l’obiettivo.'],
   ['attuazione', 'Non pertinente', '—', 'I tempi dell’attuazione superano la durata di una partita; gli effetti della riforma arrivano con il voto.'],
   ['iniziative', 'Adattata', 'Programma', 'Punti di programma con priorità e consenso, al posto delle iniziative popolari.'],
   ['referendum', 'Non pertinente', '—', 'Raccolta firme e calendario referendario durano più di una partita e non hanno un avversario diretto.'],
@@ -151,7 +151,7 @@ Attività della settimana: ${WEEKLY_ACTIVITIES.length} nella carriera, ${DUEL_CA
 |---|---|---|---|---|---|
 ${Object.values(CLASSES).map(name => `| ${name} | ${[making, systems, areas].map(list => list.filter(item => classOf(item[1]) === name).length).join(' | ')} | ${menu.filter(([id]) => classOf(PAGES.find(item => item[0] === id)[1]) === name).length} | ${WEEKLY_ACTIVITIES.filter(a => classOf(STATUS_LABEL[activityStatus(a)]) === name).length} |`).join('\n')}
 
-«Presente ma incompleta» indica ciò che si può ancora ampliare senza cambiare le regole; «Mancante» ciò che servirebbe e non c’è.
+«Presente ma incompleta» indica ciò che si può ancora ampliare senza cambiare le regole; «Mancante» ciò che servirebbe e non c’è. «Differente per scelta progettuale» non vuol dire uguale alla carriera: la colonna «Come» dice che cosa manca e perché.
 
 ## Creazione della partita e contorno
 
