@@ -10,7 +10,10 @@ const fmt = (value, digits = 1) => Number.isFinite(Number(value)) ? Number(value
 // A row label of 20 characters at most, never a half sentence: «Coalizione guidata da X» becomes «X e alleati» (translated whole), with only the name shortened (P2-ALL-5).
 const RANGE_LED = /^(?:Coalizione|Alleanza) guidata da (.+)$/;
 const clip = (text, max) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
-const rangeLabel = label => { const text = String(label ?? ''); const led = RANGE_LED.exec(text); return led ? `${clip(led[1], 10)} e alleati` : clip(text, 20); };
+// («Intesa simulata Fratelli d’Italia – Lega» becomes «Fratell… – Lega»: who is in it, not the word «intesa» cut before the first name)
+const PAIR = /^(?:Intesa simulata|Alleanza) (.+?) – (.+)$/;
+export const pairLabel = label => { const pair = PAIR.exec(String(label ?? '')); return pair ? `${clip(pair[1], 8)} – ${clip(pair[2], 8)}` : null; };
+const rangeLabel = label => { const text = String(label ?? ''), pair = pairLabel(text); if (pair) return pair; const led = RANGE_LED.exec(text); return led ? `${clip(led[1], 10)} e alleati` : clip(text, 20); };
 export const KIT_COLORS = Object.freeze(['#C4A66A', '#8EC3D6', '#6FAE8A', '#B86F52', '#6F8F78', '#E3A58C', '#B5BDA9', '#D2BC85']);
 const colorAt = (item, index) => item.color ?? KIT_COLORS[index % KIT_COLORS.length];
 

@@ -1,6 +1,6 @@
 // MULTIPLAYER — the «back» of the phone and of the browser, one level at a time: what is open over the page (a dialog, the menu «Altro», the talk with the opponent), then the page above this one, then out of the Multiplayer.
 // While the mode is on screen the history holds one entry more than the game had: «back» consumes it, the level is closed, and the entry is put there again; whoever leaves with a button takes it away.
-import { S } from './mp-state.js?v=20261224-6';
+import { S } from './mp-state.js?v=20261224-7';
 
 const KEY = 'mpBack', UP = { queue: 'home', rematch: 'home', report: 'friends', chat: 'friends', tournament: 'tournaments', match: 'games' };
 const held = () => globalThis.history?.state?.[KEY] === true;

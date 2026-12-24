@@ -1,10 +1,10 @@
 // Pagina di competizione delle primarie interne (organizzazione del partito): identità dei candidati, area, fattori, sostegni, timeline delle fasi, campagna e spese,
 // affluenza, primo turno e ballottaggio. Tutto letto dallo stato del motore (core/primaries-engine.js): nessun numero calcolato qui che il motore non abbia già deciso,
 // salvo la stima della spinta all'affluenza, dichiarata come tale. Stessi componenti della pagina Alleanze (al-kpi, al-chip) e i colori di Politicando.
-import { PRIMARIES_RULES } from '../core/primaries-engine.js?v=20261224-6';
-import { primariesActionBlock, primariesPhase } from '../core/primaries-view.js?v=20261224-6';
-import { esc } from './charts.js?v=20261224-6';
-import { playerPortrait } from './avatar-svg.js?v=20261224-6';
+import { PRIMARIES_RULES } from '../core/primaries-engine.js?v=20261224-7';
+import { primariesActionBlock, primariesPhase } from '../core/primaries-view.js?v=20261224-7';
+import { esc } from './charts.js?v=20261224-7';
+import { playerPortrait } from './avatar-svg.js?v=20261224-7';
 
 const FACTORS = [['consensus', 'Consenso interno'], ['preparation', 'Preparazione'], ['quality', 'Qualità'], ['activity', 'Attività recenti'], ['relations', 'Rapporti con le aree']];
 // Stessi pesi del motore (strengthOf): la forza mostrata è quella che entra nel voto, senza lo scarto di giornata.

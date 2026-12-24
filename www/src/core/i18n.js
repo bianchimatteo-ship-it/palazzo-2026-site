@@ -5,7 +5,7 @@
 //     the phrase book (src/data/i18n/en-*.js): exact phrases, phrases with numbers (`#`) or free parts (`{}`), and the numbers, currency and dates in English form.
 //     Proper names (people, parties, places, official denominations) are never in the phrase book: they stay as they are. A phrase that is not in the book stays Italian, never wrong.
 // Nothing here touches a career: the language is a view of the same data.
-import { saveSetting, isLanguageAvailable } from './settings.js?v=20261224-6';
+import { saveSetting, isLanguageAvailable } from './settings.js?v=20261224-7';
 
 // Italian is the language of the game. English has a complete phrase book (src/data/i18n/en-*.js) plus the automatic translator for what is not in it. French, Spanish and Russian have a controlled phrase book of the
 // interface (src/data/i18n/<lang>-ui-book.js) and of the essential screens (essential.js); everything else is asked on request to the automatic translator (DeepL, through the Worker only), sentence by sentence and only for
@@ -311,7 +311,10 @@ function translatePiece(text, depth = 0, level = 0) {
   // a list item that starts with its bullet («· giovani 18–34»): the bullet stays, the rest is translated
   if (level === 0) { const bullet = text.match(/^([·•]\s+)([\s\S]+)$/); if (bullet) { const rest = translatePiece(bullet[2], depth); if (rest !== bullet[2]) return bullet[1] + rest; } }
   if (level === 0) { const found = lookup(text, depth); if (found !== null) return found; }
-  if (level === 0 && text.endsWith('…') && text.length > 9) { const clipped = translateClipped(text, depth); if (clipped !== null) return clipped; }
+  // a link that leaves the game («Ministero dell’Interno — dossier ↗»): the arrow stays, the name of the source is translated whole
+  if (level === 0 && /\S ↗$/.test(text)) { const source = text.slice(0, -2), said = translatePiece(source, depth); if (said !== source) return `${said} ↗`; }
+  // (a list whose last item is a label cut short that the book knows as such, «Lega, Azione, Nuova forza civic…», is a list: it is not shortened to its first item)
+  if (level === 0 && text.endsWith('…') && text.length > 9 && !(/, |: | · /.test(text) && lookup(text.split(/, |: | · /).at(-1), depth + 1) !== null)) { const clipped = translateClipped(text, depth); if (clipped !== null) return clipped; }
   // a title in quotes («Riforma dei servizi per l’infanzia»): the quotes stay, the title inside is translated
   { const quoted = text.match(/^([«“])([^«»“”]{3,200})([»”])$/); if (quoted) { const inner = translatePiece(quoted[2], depth + 1); if (inner !== quoted[2]) return quoted[1] + inner + quoted[3]; } }
   let first = null;
@@ -346,12 +349,14 @@ function translatePiece(text, depth = 0, level = 0) {
   // longest labels the book knows; translated only when EVERY label is known
   if (level === 0 && depth < 3) { const listed = translateLabelList(text, depth); if (listed !== null) return listed; }
   // a list of known labels («sicurezza, natalità e demografia, giustizia»): translated only when EVERY item is a phrase of the book, so that a sentence with commas is never half translated
-  if (depth < 2 && text.includes(', ')) {
-    const items = text.split(', ');
+  const joint = [', ', ' + '].find(sign => text.includes(sign));   // («Lega + Nuova forza civica (simulata n.2)»: the parties of an alliance)
+  if (depth < (joint === ' + ' ? 4 : 2) && joint) {
+    const items = text.split(joint);
     // (an item that is a name — no Italian word in it — stays as it is: «Lega, Nuova forza civica (simulata n.2), Azione» is a list of parties, one of which the book knows)
-    const known = items.map(item => lookup(item, depth + 1));
+    // (a label with its share, «Area movimentista 45%, Seconda linea 40,4%»: the label is looked up, the figure stays)
+    const known = items.map(item => { const hit = lookup(item, depth + 1); if (hit !== null) return hit; const share = item.match(/^(.*\S) ([+−-]?\d[\d.,]*%)$/u), head = share && lookup(share[1], depth + 1); return head ? `${head} ${share[2]}` : null; });
     const found = known.map((hit, index) => hit !== null ? hit : (items[index].trim() && residualItalian(items[index]) === null ? items[index] : null));
-    if (items.length >= 2 && found.every(item => item !== null) && known.some(hit => hit !== null)) return found.join(', ');
+    if (items.length >= 2 && found.every(item => item !== null) && known.some(hit => hit !== null)) return found.join(joint);
   }
   return text;
 }
@@ -611,11 +616,11 @@ export function watchTree(root) {
 
 // ---- the language itself ----
 const loading = new Map();
-const OTHERS = { fr: () => import('../data/i18n/fr-ui-book.js?v=20261224-6'), es: () => import('../data/i18n/es-ui-book.js?v=20261224-6'), ru: () => import('../data/i18n/ru-ui-book.js?v=20261224-6') };
+const OTHERS = { fr: () => import('../data/i18n/fr-ui-book.js?v=20261224-7'), es: () => import('../data/i18n/es-ui-book.js?v=20261224-7'), ru: () => import('../data/i18n/ru-ui-book.js?v=20261224-7') };
 export function loadBook(lang = 'en') {
   if (books.get(lang)?.loaded) return Promise.resolve(books.get(lang));
-  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? import('../data/i18n/index.js?v=20261224-6').then(module => module.install(installBook))
-    : Promise.all([OTHERS[lang](), import('../data/i18n/essential.js?v=20261224-6')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
+  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? import('../data/i18n/index.js?v=20261224-7').then(module => module.install(installBook))
+    : Promise.all([OTHERS[lang](), import('../data/i18n/essential.js?v=20261224-7')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
     .then(() => { books.get(lang).loaded = true; choose(); return books.get(lang); }).catch(error => { loading.delete(lang); throw error; }));
   return loading.get(lang);
 }

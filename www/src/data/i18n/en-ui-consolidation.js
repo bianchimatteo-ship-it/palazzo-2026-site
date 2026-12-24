@@ -812,7 +812,7 @@ export const PHRASES = [
   ["È una proiezione delle intenzioni di voto con ripartizione dei resti più alti: non è un risultato e non tiene conto dei collegi uninominali.", "It is a projection of voting intentions with largest-remainder allocation: it is not a result and does not account for single-member districts."],
   ["Base:", "Basis:"],
   ["Il premio di maggioranza porterebbe lo schieramento in testa ({}) ad almeno # seggi su #.", "The majority bonus would bring the leading bloc ({1}) to at least # seats out of #."],
-  ["Sotto la soglia del #%: {}.", "Below the #% threshold: {1}."],
+  ["Sotto la soglia del #%: {}.", "Below the #% threshold: {}."],
   ["Nessuno supera il #%: servirebbe il ballottaggio tra {} e {}.", "Nobody exceeds #%: a run-off between {1} and {2} would be needed."],
   ["{} supera il #% al primo turno.", "{1} exceeds #% in the first round."],
   ["Rispetto all’ultima volta", "Compared with last time"],

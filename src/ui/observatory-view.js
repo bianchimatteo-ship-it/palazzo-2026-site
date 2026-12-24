@@ -4,23 +4,23 @@
 // of the campaign (renderCampaignObservatory): what `campaignObservatory()` reads from a valid campaign, and nothing when there is none.
 // Everything here is read from what the game has saved (the world, its observatory, the campaign) and measures the simulation: no number on these
 // pages gives a bonus, and the real parties stay real (their candidates, voters and readings are simulated, source: simulation).
-import { latestPoll, observatoryReport } from '../core/world-engine.js?v=20261224-6';
-import { campaignObservatory } from '../core/campaign-engine.js?v=20261224-6';
-import { coalitionScenario, resultPotential } from '../core/poll-observatory.js?v=20261224-6';
-import { POLL_EXTENSIONS } from '../data/simulation/polling-rules.js?v=20261224-6';
-import { observatorySociety } from '../core/society-engine.js?v=20261224-6';
-import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261224-6';
-import { formatDate } from '../core/time.js?v=20261224-6';
-import { breakdown, lineChart, SERIES } from './charts.js?v=20261224-6';
-import { emblem, glyph, partyMarkText } from './visuals.js?v=20261224-6';
-import { arrow, bar, card, empty, esc, foldPanel, kpi, num, table } from './sections-kit.js?v=20261224-6';
-import { alliancesList, alliancesOverview, barometer, pollAdOffer, myCoalitionPanel, chronicle, dataTable, forcesGrid, partyIndex, pct, pollPanel, presencePanel, shortDate, signed, strategyList } from './polls-mode.js?v=20261224-6';
-import { heatmap, italyMap, MACRO_AREAS, partyBars, provenance, regionAbbreviation, regionBars, regionsOfArea, TERRITORY_MEASURES } from './territory-charts.js?v=20261224-6';
-import { renderVoteTypes } from './vote-types-view.js?v=20261224-6';
-import { donut, rangeChart, stackedBar } from './chart-kit.js?v=20261224-6';
-import { forceRegionalVote2022 } from '../core/regional-vote.js?v=20261224-6';
-import { STATUS_TEXT as PROGRAM_STATUS } from '../data/party-programs.js?v=20261224-6'; void PROGRAM_STATUS;
-import { provenance as programProvenance } from './program-provenance.js?v=20261224-6'; void programProvenance;   // the texts of the programmes (summaries, documents): loaded with the alliances page, registered for the panels of polls-mode.js
+import { latestPoll, observatoryReport } from '../core/world-engine.js?v=20261224-7';
+import { campaignObservatory } from '../core/campaign-engine.js?v=20261224-7';
+import { coalitionScenario, resultPotential } from '../core/poll-observatory.js?v=20261224-7';
+import { POLL_EXTENSIONS } from '../data/simulation/polling-rules.js?v=20261224-7';
+import { observatorySociety } from '../core/society-engine.js?v=20261224-7';
+import { POLL_INSTITUTES } from '../data/simulation/polling-rules.js?v=20261224-7';
+import { formatDate } from '../core/time.js?v=20261224-7';
+import { breakdown, lineChart, SERIES } from './charts.js?v=20261224-7';
+import { emblem, glyph, partyMarkText } from './visuals.js?v=20261224-7';
+import { arrow, bar, card, empty, esc, foldPanel, kpi, num, table } from './sections-kit.js?v=20261224-7';
+import { alliancesList, alliancesOverview, barometer, pollAdOffer, myCoalitionPanel, chronicle, dataTable, forcesGrid, partyIndex, pct, pollPanel, presencePanel, shortDate, signed, strategyList } from './polls-mode.js?v=20261224-7';
+import { heatmap, italyMap, MACRO_AREAS, partyBars, provenance, regionAbbreviation, regionBars, regionsOfArea, TERRITORY_MEASURES } from './territory-charts.js?v=20261224-7';
+import { renderVoteTypes } from './vote-types-view.js?v=20261224-7';
+import { donut, rangeChart, stackedBar, pairLabel } from './chart-kit.js?v=20261224-7';
+import { forceRegionalVote2022 } from '../core/regional-vote.js?v=20261224-7';
+import { STATUS_TEXT as PROGRAM_STATUS } from '../data/party-programs.js?v=20261224-7'; void PROGRAM_STATUS;
+import { provenance as programProvenance } from './program-provenance.js?v=20261224-7'; void programProvenance;   // the texts of the programmes (summaries, documents): loaded with the alliances page, registered for the panels of polls-mode.js
 // On a phone the secondary panels of the barometer are folded until the player opens them (a computer shows them open): one screen less of scrolling, nothing removed.
 const pollFold = (id, title, body, summary = '') => foldPanel({ id: `sondaggi-${id}`, title, summary, body, open: 'desktop', className: 'poll-panel' });
 
@@ -40,7 +40,7 @@ const INSIGHT_LABELS = Object.freeze({ 'forte-tra': 'Forte tra', 'debole-tra': '
 // Short names for the headings of the tables (the full names of the segments are in their own table).
 const SHORT_SEGMENTS = Object.freeze({ giovani: 'Giovani', famiglie: 'Famiglie', anziani: 'Pensionati', imprese: 'Autonomi', fragili: 'Redditi bassi' });
 const segmentLabel = segment => SHORT_SEGMENTS[segment.id] ?? segment.label;
-const shortOf = force => force.isPlayer ? 'Il tuo partito' : force.abbreviation || (String(force.label).length > 18 ? `${String(force.label).slice(0, 17)}…` : force.label);
+const shortOf = force => force.isPlayer ? 'Il tuo partito' : force.abbreviation || pairLabel(force.label) || (String(force.label).length > 18 ? `${String(force.label).slice(0, 17)}…` : force.label);
 // Shares under 1% need the second decimal to say anything.
 const digitsFor = share => Number(share) < 1 ? 2 : 1;
 const twoLines = (title, note) => `<span class="obs-two"><strong>${title}</strong>${note ? `<small>${note}</small>` : ''}</span>`;

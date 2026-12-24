@@ -513,7 +513,7 @@ export const PHRASES = [
   ["{} · Rivale interno", "{1} · Internal rival"],
   ["# del mandato · avviata il # ottobre #", "# of the term · started on # October #"],
   ["#% del mandato · avviata il 13 ottobre 2022", "#% of the term · started on 13 October 2022"],
-  ["#% del mandato · dal voto del {} (simulazione)", "#% of the term · since the vote of {1} (simulation)"],
+  ["#% del mandato · dal voto del {} (simulazione)", "#% of the term · since the vote of {} (simulation)"],
   ["#% del mandato · avviata il # ottobre #", "#% of the term · started on # October #"],
   ["primo: {}", "first: {1}"],
   ["tra # settimane", "in # weeks"],

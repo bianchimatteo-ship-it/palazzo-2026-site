@@ -23,6 +23,9 @@ export function generatedPersonNames() {
   const firsts = [...list(identity, 'IT_M'), ...list(identity, 'IT_F'), ...list(seats, 'FIRST_NAMES'), ...list(campaign, 'FIRST_NAMES')];
   const lasts = [...list(identity, 'IT_L'), ...regional, ...list(seats, 'LAST_NAMES'), ...list(campaign, 'SURNAMES')];
   const out = new Set(['Prova Verifica']);   /* the politician of the suites */ for (const first of new Set(firsts)) for (const last of new Set(lasts)) out.add(`${first} ${last}`);
+  // the members of the European Parliament: first names and surnames of each country («Élodie Lefèvre», «Gábor Németh»)
+  const europe = identity.match(/const EU = \{([\s\S]*?)\n\};/)?.[1] ?? '', pool = (row, name) => [...(row.match(new RegExp(`\\b${name}: \\[([^\\]]*)\\]`))?.[1] ?? '').matchAll(/'([^']+)'/g)].map(x => x[1]);
+  for (const row of europe.split('\n')) for (const first of [...pool(row, 'm'), ...pool(row, 'f')]) for (const last of pool(row, 'l')) out.add(`${first} ${last}`);
   return [...out];
 }
 export const STOPWORDS = new Set(`il lo gli del dello della dei degli delle al allo alla ai agli alle dal dallo dalla dai dagli dalle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle col coi
@@ -94,6 +97,8 @@ export function createIndependentDetector({ extraNames = [] } = {}) {
     /\b(Il Meridiano|La Gazzetta del Territorio|La Politica \d*|LA POLITICA \d*|Radio La Politica \d*|Piazza Digitale|Rete Quartiere|Più Europa|Alleanza dei Territori|Rifondazione Comu…|Misto|Autonomie e Territori|Rete Civica|Voce del Popolo|Il Corriere del Territorio)\b/gi,
     /\b[A-ZÀ-Ù' .]{3,}: (?:CIRCOSCRIZIONE|MUNICIPIO|QUARTIERE|NIL|MUNICIPALITÀ|ZONA|CIRC\.|CONSIGLIO DI ZONA|UNITÀ URBANISTICA|AREA STATISTICA)[^·(]*(?:\([A-ZÀ-Ù0-9' .-]+\))?/g,
     /\b(?:Senate|Chamber of Deputies)\b[^·]*\bDemocrazia Ambiente Futuro\b|\bDemocrazia Ambiente Futuro\b|Rifondazione Comu…|Solidarietà - Lib…|Partito (?:Democrati|Socialist)…/g,
+    // a name cut to fit a chart («Autonomie e Terri…», «Progetto… and allies») is still a name
+    /\bAutonomie e T[^\s·,]*…/g, /^[\p{L}’' +]{2,11}… and allies\b/gu, /^[\p{L}’' +]{2,12}…? – [\p{L}’' +]{2,12}…?$/gu,
     /^(?:Delega al Governo|Misure di |Norme |Interventi |Disciplina |Nuove norme |ESTRADIZIONE)[^·]*/,
     /\b(?:Verdi del Sudtirolo|Per le Autonomie|Vallée d’Aoste|America (?:Settentrionale|Meridionale)(?: E Centrale)?|Estero|Africa-Asia-Oceania-Antartide|Europa)\b[^·]*/g
   ];

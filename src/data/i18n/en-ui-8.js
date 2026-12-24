@@ -1,6 +1,6 @@
 // English phrase book, part 8 of 8: the administrative area, the account and sign-out screens, the personal logo catalogue, the tutorial invitation and the engine's law-effect and government lines. Same format as part 6: [Italian as shown, English]; `#` stands for a number, `{}` for a free part; in the English a free part is named by its position (`{2}` for the second one).
-import { ALL_PAIRS } from '../studio-lines.js?v=20261224-6';
-import { ALL_PAIRS as ACTIVITY_SCENE_PAIRS } from '../activity-scene-lines.js?v=20261224-6';
+import { ALL_PAIRS } from '../studio-lines.js?v=20261224-7';
+import { ALL_PAIRS as ACTIVITY_SCENE_PAIRS } from '../activity-scene-lines.js?v=20261224-7';
 
 // The explanations of the opening of a general or European campaign (campaign-engine.js campaignOpeningNotes): signed numbers come in both signs.
 function campaignNotePairs() {
@@ -4632,7 +4632,6 @@ export const PHRASES = [
   ["mandato fino al voto del {}", "term until the vote of {1}"],
   ["scadenza", "expiry"],
   ["Area dei territori si offre di spingere la tua candidatura —", "Territories area offers to push your candidacy —"],
-  ["Area {} si offre di spingere la tua candidatura —", "{1} area offers to push your candidacy —"],
   ["Support in the group +# · Stabilità governo +#", "Support in the group +# · Government stability +#"],
   ["Stabilità governo +#", "Government stability +#"],
   ["Stabilità governo -#", "Government stability −#"],

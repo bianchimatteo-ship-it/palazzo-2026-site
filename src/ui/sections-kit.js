@@ -1,7 +1,7 @@
 // Shared building blocks of the main sections (Elezioni, Carriera, Partito, Agenda): hero, internal tabs,
 // indicators, cards and tables with the same visual language as the rest of POLITICANDO 2026.
-import { glyph } from './visuals.js?v=20261224-6';
-import { ring } from './rings.js?v=20261224-6';
+import { glyph } from './visuals.js?v=20261224-7';
+import { ring } from './rings.js?v=20261224-7';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const numFormats = new Map();
@@ -79,3 +79,21 @@ export function weeksLabel(count) {
 export function foldPanel({ id, title, kicker = '', summary = '', body = '', icon = '', tone = '', open = 'desktop', className = '' }) {
   return `<details class="fold-panel ${esc(className)}" ${tone ? `data-tone="${esc(tone)}"` : ''} data-remember="${esc(id)}" data-fold-default="${esc(open)}" ${open === 'always' ? 'open' : ''}><summary class="fold-head">${icon ? `<span class="fold-icon">${glyph(icon, 18)}</span>` : ''}<span class="fold-title">${kicker ? `<span class="section-kicker">${esc(kicker)}</span>` : ''}<strong>${esc(title)}</strong></span>${summary ? `<span class="fold-summary">${summary}</span>` : ''}<span class="fold-chevron" aria-hidden="true"></span></summary><div class="fold-body">${body}</div></details>`;
 }
+// What the chronicle of the career recorded, in words: the engine keeps a short code («fiducia-ottenuta»), a page never shows it. A text already written for the reader stays as it is.
+const CHRONICLE = {
+  'accordo-concessione': 'Accordo', 'accordo-firmato': 'Accordo firmato', 'accordo-impegno': 'Impegno dell’accordo', 'accordo-risposta': 'Accordo', 'accordo-trattativa': 'Trattativa', 'adesione-gruppo': 'Adesione al gruppo',
+  'cambio-gruppo': 'Cambio di gruppo', 'cambio-maggioranza': 'Cambio di maggioranza', 'coalizione-modificata': 'Coalizione modificata', compromesso: 'Compromesso', 'crisi-governo': 'Crisi di governo', 'crisi-spontanea': 'Crisi di governo',
+  'decreto-adottato': 'Decreto adottato', 'decreto-decaduto': 'Decreto decaduto', 'dimissioni-governo': 'Dimissioni del governo', 'dissenso-maggioranza': 'Dissenso in maggioranza', 'dossier-aperto': 'Dossier aperto', 'dossier-esito': 'Dossier concluso',
+  'dossier-rinvio': 'Dossier rinviato', emendamento: 'Emendamento', 'emendamento-approvato': 'Emendamento approvato', 'emendamento-contenuto': 'Emendamento', 'emendamento-respinto': 'Emendamento respinto', fallen: 'Governo caduto',
+  'fiducia-negata': 'Fiducia negata', 'fiducia-ottenuta': 'Fiducia ottenuta', 'fiducia-posta': 'Questione di fiducia', 'fiducia-richiesta': 'Fiducia richiesta', 'fine-mandato': 'Fine del mandato', 'governo-proposto': 'Governo proposto',
+  'governo-riferimento': 'Governo in carica', 'incarico-conquistato': 'Incarico ottenuto', ingresso: 'Ingresso in Aula', 'intervento-aula': 'Intervento in Aula', 'legge-arenata': 'Legge arenata', 'legge-in-vigore': 'Legge in vigore',
+  'legge-presentata': 'Legge presentata', 'legge-proposta': 'Legge proposta', 'legge-rinviata': 'Legge rinviata', 'legge-ritirata': 'Legge ritirata', negoziato: 'Negoziato', 'negoziato-rifiutato': 'Negoziato rifiutato',
+  'nomina-ministro': 'Nomina di un ministro', 'nomina-ministro-giocatore': 'Nomina a ministro', 'nuovo-ministro': 'Nuovo ministro', ostruzionismo: 'Ostruzionismo', 'programma-bilancio': 'Programma di bilancio', 'programma-governo': 'Programma di governo',
+  'revisione-spesa': 'Revisione della spesa', 'richiesta-accolta': 'Richiesta accolta', 'richiesta-alleato': 'Richiesta di un alleato', 'richiesta-incarico-respinta': 'Richiesta respinta', 'richiesta-respinta': 'Richiesta respinta', rielezione: 'Rielezione',
+  rimpasto: 'Rimpasto', 'seconda-lettura': 'Seconda lettura', sfiducia: 'Sfiducia', 'sostegno-esterno': 'Sostegno esterno', 'sostegno-governo': 'Sostegno al governo', 'sostegno-negato': 'Sostegno negato',
+  'sostegno-respinto': 'Sostegno respinto', 'verifica-maggioranza': 'Verifica di maggioranza', 'vertice-maggioranza': 'Vertice di maggioranza'
+};
+export const chronicleLabel = status => { const code = String(status ?? ''); if (Object.hasOwn(CHRONICLE, code)) return CHRONICLE[code]; return /^[a-zà-ù]+(-[a-zà-ù]+)*$/.test(code) ? code.charAt(0).toUpperCase() + code.slice(1).replaceAll('-', ' ') : code; };
+// (and the days it wrote as «2029-05-21» are read as days)
+const CHRONICLE_MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+export const chronicleText = text => String(text ?? '').replace(/\b(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/g, (whole, year, month, day) => `${Number(day)} ${CHRONICLE_MONTHS[month - 1]} ${year}`);

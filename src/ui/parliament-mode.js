@@ -1,28 +1,28 @@
-import { activeMinisters, canManageParliament, CHAMBERS, CONTEST_COST, CONTEST_WINDOW_DAYS, GOVERNMENT_POST_REQUIREMENTS, governingGroupIds, governmentPostProblems, groupDirectiveEffect, MINISTERIAL_PORTFOLIOS, nextParliamentaryRole, parliamentGroupFacts, playerInMajority } from '../core/parliament-engine.js?v=20261224-6';
-import { amendmentOdds, forecastVote, LAW_SPONSORS, openVotesOf, PLAYER_VOTE_CHOICES, statuteContent } from '../core/lawmaking-engine.js?v=20261224-6';
-import { formatDate } from '../core/time.js?v=20261224-6';
-import { isEnglish } from '../core/i18n.js?v=20261224-6';
-import { foldPanel } from './sections-kit.js?v=20261224-6';
-import { floorOffer } from './floor-view.js?v=20261224-6';
-import { competenceIn } from '../core/standing-engine.js?v=20261224-6';
-import { heldOfficesOf } from '../core/roles.js?v=20261224-6';
-import { AREA_BY_ID, FINANCING, GOVERNMENT_LINES, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261224-6';
+import { activeMinisters, canManageParliament, CHAMBERS, CONTEST_COST, CONTEST_WINDOW_DAYS, GOVERNMENT_POST_REQUIREMENTS, governingGroupIds, governmentPostProblems, groupDirectiveEffect, MINISTERIAL_PORTFOLIOS, nextParliamentaryRole, parliamentGroupFacts, playerInMajority } from '../core/parliament-engine.js?v=20261224-7';
+import { amendmentOdds, forecastVote, LAW_SPONSORS, openVotesOf, PLAYER_VOTE_CHOICES, statuteContent } from '../core/lawmaking-engine.js?v=20261224-7';
+import { formatDate } from '../core/time.js?v=20261224-7';
+import { isEnglish } from '../core/i18n.js?v=20261224-7';
+import { chronicleText, foldPanel } from './sections-kit.js?v=20261224-7';
+import { floorOffer } from './floor-view.js?v=20261224-7';
+import { competenceIn } from '../core/standing-engine.js?v=20261224-7';
+import { heldOfficesOf } from '../core/roles.js?v=20261224-7';
+import { AREA_BY_ID, FINANCING, GOVERNMENT_LINES, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261224-7';
 const GOVERNMENT_LINE_LABELS = Object.fromEntries(Object.entries(GOVERNMENT_LINES).map(([id, item]) => [id, item.label]));
-import { AMENDMENT_CAPITAL_COST, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261224-6';
-import { DATA_SOURCES } from '../data/schema.js?v=20261224-6';
-import { careerOverview } from '../core/career-overview.js?v=20261224-6';
-import { voteSummary } from '../core/vote-engine.js?v=20261224-6';
-import { artTile, glyph, LAW_ICONS } from './visuals.js?v=20261224-6';
-import { measureDesign, projectLaw } from '../core/society-engine.js?v=20261224-6';
-import { dossierPanel } from './dossier-view.js?v=20261224-6';
-import { ministryPanel } from './ministry-view.js?v=20261224-6';
-import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, radicalPanel, renderRevolutionPage, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261224-6';
-import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261224-6';
-import { avatarOf } from '../core/avatar.js?v=20261224-6';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261224-6';
-import { legislatureLabel } from '../core/legislature-engine.js?v=20261224-6';
-import { chamberBalance, chambersStrip, lawsStrip } from './fm-strips.js?v=20261224-6';
-import { donut, stackedBar } from './chart-kit.js?v=20261224-6';
+import { AMENDMENT_CAPITAL_COST, PARLIAMENT_TIME_COSTS } from '../data/simulation/career-rules.js?v=20261224-7';
+import { DATA_SOURCES } from '../data/schema.js?v=20261224-7';
+import { careerOverview } from '../core/career-overview.js?v=20261224-7';
+import { voteSummary } from '../core/vote-engine.js?v=20261224-7';
+import { artTile, glyph, LAW_ICONS } from './visuals.js?v=20261224-7';
+import { measureDesign, projectLaw } from '../core/society-engine.js?v=20261224-7';
+import { dossierPanel } from './dossier-view.js?v=20261224-7';
+import { ministryPanel } from './ministry-view.js?v=20261224-7';
+import { accordPanel, govNav, govSectionClose, govSectionOpen, governmentDesk, governmentGlance, radicalPanel, renderRevolutionPage, lawContent, policyFields, policyPreview } from './policy-mode.js?v=20261224-7';
+import { SEGMENTS } from '../data/simulation/society-rules.js?v=20261224-7';
+import { avatarOf } from '../core/avatar.js?v=20261224-7';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261224-7';
+import { legislatureLabel } from '../core/legislature-engine.js?v=20261224-7';
+import { chamberBalance, chambersStrip, lawsStrip } from './fm-strips.js?v=20261224-7';
+import { donut, stackedBar } from './chart-kit.js?v=20261224-7';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const icon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -170,7 +170,7 @@ function formationPanel(parliament, national) {
   const formation = national?.formation;
   if (!formation || formation.phase === 'completata') return '';
   const caretaker = parliament.government?.status === 'caretaker' ? '<p class="parliament-note">' + esc(parliament.government.name) + ' resta in carica per gli affari correnti fino al giuramento del nuovo governo.</p>' : '';
-  const steps = (formation.steps ?? []).slice(-5).reverse().map(item => '<li><time>' + esc(item.date) + '</time><span>' + esc(item.text) + '</span></li>').join('');
+  const steps = (formation.steps ?? []).slice(-5).reverse().map(item => '<li><time>' + esc(dayOf(item.date)) + '</time><span>' + esc(chronicleText(item.text)) + '</span></li>').join('');
   const majority = formation.majority ? '<p class="parliament-note">Maggioranza in formazione: <b>' + esc(formation.majority.label ?? 'nuova maggioranza') + '</b>.</p>' : '';
   return '<section class="government-current formation-panel"><div class="home-section-heading"><div><span class="section-kicker">' + (formation.crisis ? 'CRISI DI GOVERNO' : 'DOPO IL VOTO') + ' · ' + esc(FORMATION_LABELS[formation.phase] ?? formation.phase) + '</span><h2>' + (formation.phase === 'fallita' ? 'Camere sciolte' : 'Si forma il nuovo governo') + '</h2></div>' + dataMarker(DATA_SOURCES.SIMULATION) + '</div>' + caretaker + majority + '<ol class="formation-steps">' + steps + '</ol><p class="parliament-note">' + (formation.phase === 'fallita' ? 'Nessuna maggioranza: si torna al voto con le elezioni anticipate.' : 'Consultazioni, incarico e fiducia seguono il calendario: se l’incarico tocca a te arriva in agenda.') + ' <button class="text-link" data-section-tab="elezioni" data-section-tab-value="nazionali">Ciclo nazionale ' + icon + '</button></p></section>';
 }
@@ -180,7 +180,7 @@ const dayOf = value => /^\d{4}-\d\d-\d\d$/.test(value ?? '') ? formatDate(value)
 function cabinetLife(parliament, government) {
   const program = government.program ? '<div class="cabinet-program"><span class="section-kicker">PROGRAMMA</span><strong>' + esc(GOVERNMENT_LINE_LABELS[government.program.line] ?? government.program.line) + '</strong><span>' + (government.program.priorities ?? []).map(id => '<em>' + esc(AREA_BY_ID[id]?.label ?? id) + '</em>').join('') + '</span><small>fissato il ' + esc(dayOf(government.program.setAt)) + '</small></div>' : '';
   const entries = (parliament.history ?? []).filter(entry => CABINET_EVENTS.includes(entry.type) && (!entry.details?.governmentId || entry.details.governmentId === government.id)).slice(-6).reverse();
-  const life = entries.length ? '<ul class="cabinet-life">' + entries.map(entry => '<li class="cabinet-' + esc(entry.type) + '"><time>' + esc(dayOf(entry.date)) + '</time> ' + esc(entry.text) + '</li>').join('') + '</ul>' : '';
+  const life = entries.length ? '<ul class="cabinet-life">' + entries.map(entry => '<li class="cabinet-' + esc(entry.type) + '"><time>' + esc(dayOf(entry.date)) + '</time> ' + esc(chronicleText(entry.text)) + '</li>').join('') + '</ul>' : '';
   return program || life ? '<div class="cabinet-panel">' + program + (life ? '<span class="section-kicker">VITA DEL GOVERNO</span>' + life : '') + '</div>' : '';
 }
 const directiveRow = (parliament, vote) => {
@@ -456,7 +456,7 @@ function statutesBoard(parliament, canAct, society = null) {
     const actions = canAct && item.status === 'vigente' ? form + '<div class="statute-actions"><button type="button" class="secondary-button" data-statute-change="modifica" data-statute-id="' + esc(item.id) + '">Proponi una modifica</button><button type="button" class="secondary-button danger" data-statute-change="abrogazione" data-statute-id="' + esc(item.id) + '">Proponi l’abrogazione</button></div>' : '';
     return '<li class="statute-row is-' + esc(item.status) + '" data-statute="' + esc(item.id) + '"><details class="statute-fold" data-remember="statuto-' + esc(item.id) + '"><summary><span class="statute-title"><strong>' + esc(item.title) + '</strong><small>' + esc(item.origin) + ' · ' + when + changes + '</small></span><span class="bill-flag ' + (item.status === 'vigente' ? 'good' : 'bad') + '">' + (item.status === 'vigente' ? 'In vigore' : 'Abrogata') + '</span><span class="fold-chevron" aria-hidden="true"></span></summary><div class="statute-body">' + (item.summary ? '<p>' + esc(item.summary) + '</p>' : '') + ((details || history) ? '<dl class="statute-facts">' + details + history + '</dl>' : '') + actions + '</div></details></li>';
   }).join('');
-  return '<section class="law-board statute-board">' + head + '<ul class="statute-list">' + rows + '</ul>' + (list.length > 30 ? '<p class="quiet-copy">Le ' + (list.length - 30) + ' leggi più vecchie restano nell’archivio storico.</p>' : '') + '</section>';
+  return '<section class="law-board statute-board">' + head + '<ul class="statute-list">' + rows + '</ul>' + (list.length > 30 ? '<p class="quiet-copy">' + (list.length === 31 ? 'La legge più vecchia resta nell’archivio storico.' : 'Le ' + (list.length - 30) + ' leggi più vecchie restano nell’archivio storico.') + '</p>' : '') + '</section>';
 }
 // The legislative activity in pictures: who is carrying the open bills, where they are on the way, and how the closed ones ended (all simulated).
 function legislativeCharts(parliament) {

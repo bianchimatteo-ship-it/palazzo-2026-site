@@ -8,6 +8,7 @@ const read = file => readFile(new URL(`../src/${file}`, import.meta.url), 'utf8'
 is(!/seat-art/.test(await read('ui/menu.js')) && !/seat-art/.test(await read('ui/game-mode.js')), 'menu e Home non caricano i disegni degli edifici');
 const css = (await Promise.all(['home.css', 'theme.css', 'sections.css', 'saves.css', 'evolution.css'].map(read))).join('\n').replace(/\.avatar-editor::before \{[^}]*\}/, '');   // (the room of the avatar editor is a preview: an environment with a function)
 is(!/url\([^)]*\.(jpe?g|png|webp|avif)/i.test(css), 'nessuna fotografia come sfondo nei fogli di stile della carriera');
+is(!/contain-intrinsic-size:\s*(auto\s+)?\d+px\s*[;}]/.test(css), 'nessuna stima di altezza che valga anche come larghezza (allargava il menu di un telefono girato)');
 const PLACES = { parlamento: ['camera', 'senato', 'incisione'], quirinale: ['quirinale'] };
 const PAGES = ['panoramica', 'carriera', 'calendario', 'partito', 'partiti-lista', 'finanze', 'elezioni', 'risultati', 'sondaggi', 'parlamento', 'governo', 'quirinale', 'leggi', 'iniziative', 'referendum', 'territori', 'paese', 'societa', 'diplomazia', 'persone', 'notizie', 'archivio', 'politici', 'profilo', 'impostazioni'];
 await withBrowser(async ctx => {
@@ -17,6 +18,12 @@ await withBrowser(async ctx => {
   let seen = await evaluate(scan); is(seen.kinds.every(k => k === 'incisione') && !seen.scenes, `schermata iniziale: ${JSON.stringify(seen)}`);
   is(await evaluate(`document.querySelectorAll('.menu-hemi path').length === 4 && document.querySelector('.menu-hemi').getAttribute('aria-hidden') === 'true'`), 'la presentazione apre con l’emiciclo a tre colori');
   is(await evaluate(`[...document.querySelectorAll('.menu-hemi g path')].reduce((n, p) => n + (p.getAttribute('d').match(/M/g) ?? []).length, 0)`) === 400, 'l’emiciclo ha i 400 seggi della Camera');
+  for (const [width, height] of [[320, 640], [390, 844], [568, 320], [667, 375], [812, 375], [932, 430], [768, 1024], [1280, 860]]) {
+    await viewport(width, height, width < 1000); await pause(350);
+    const wide = await evaluate(`[...document.querySelectorAll('.main-menu, .main-menu *')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 1).map(e => e.className || e.tagName).slice(0, 5)`);
+    is(!wide.length, `schermata iniziale ${width}x${height}: tutto dentro lo schermo (${wide})`);
+  }
+  await viewport(1280, 860);
   for (const view of ['account', 'carica', 'guida', 'loghi']) {
     await goto(''); await waitFor(() => evaluate(`!!document.querySelector('[data-menu="${view}"]')`)); await evaluate(`document.querySelector('[data-menu="${view}"]').click(), true`); await waitFor(() => evaluate(`!!document.querySelector('.menu-popup > .amb')`));
     seen = await evaluate(scan); is(seen.kinds.length && seen.kinds.every(k => k === 'incisione') && !seen.scenes, `${view}: ${JSON.stringify(seen)}`);
