@@ -55,7 +55,8 @@ for (const level of levels) {
       const itSet = new Set(it0);
       for (const text of new Set(en)) if (itSet.has(text) && /\p{L}{3}/u.test(text) && untranslated(text)) { const item = unchanged.get(text) ?? new Set(); item.add(`${level}/${screen}`); unchanged.set(text, item); }
       const a = new Set(it0), b = new Set(it1);
-      for (const text of b) if (!a.has(text) && !/\d/.test(text)) problems.push(`${level}/${screen} [IT dopo EN] testo diverso da prima: «${text.slice(0, 110)}»`);
+      const counted = /^notizi[ae] nuov[ae]$/;   // the word beside the counter of the unread news: it goes from plural to singular as the pages are read (the number is a text of its own)
+      for (const text of b) if (!a.has(text) && !/\d/.test(text) && !counted.test(text)) problems.push(`${level}/${screen} [IT dopo EN] testo diverso da prima: «${text.slice(0, 110)}»`);
     };
     for (const page of pagesHere) {
       await evaluate(`location.hash = '#${page}'; true`); await pause(900);

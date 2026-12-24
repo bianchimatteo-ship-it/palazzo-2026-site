@@ -2209,7 +2209,7 @@ details[open].program-proposal > .program-proposal-head::after { transform: rota
 /* Front page: the lead with its side column; on a phone the pictures of the other stories are small and beside the text */
 .paper-side { display: grid; gap: 22px; align-content: start; min-width: 0; }
 .news-weight { padding: 1px 8px; border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 999px; color: var(--gold-soft); font-size: 11.5px; font-weight: 700; }
-@media (max-width: 640px) { .paper-grid .news-card { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; } .paper-grid .news-art { aspect-ratio: 1; } .paper-grid .news-art svg { width: 100%; height: 100%; object-fit: cover; } .paper-grid .news-card .news-headline { font-size: 16px; } .paper-grid .news-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
+@media (max-width: 640px) { .paper-grid .news-card { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; } .paper-grid .news-art { aspect-ratio: 1; } .paper-grid .news-art svg { width: 100%; height: 100%; object-fit: cover; } .paper-grid .news-card .news-headline { font-size: 16px; } .paper-grid .news-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .paper-grid .news-card:has(.news-article[open]) .news-summary { display: block; overflow: visible; } }
 .campaign-setup-fold > summary.campaign-section-head { flex-direction: row; align-items: center; }
 /* ---- Referendum page (24/11/2026): the two procedures told apart by two warm tones of the palette (abrogative: terracotta; constitutional: sage green), a connected phase stepper,
    clearer headers. Rules and engine unchanged. ---- */

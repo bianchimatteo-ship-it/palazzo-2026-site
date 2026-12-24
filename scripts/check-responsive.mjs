@@ -103,6 +103,8 @@ try {
           if (ok) continue;
           issues.push({ kind: 'lista ripiegata senza comando valido', el: describe(el), detail: text.slice(0, 50) }); continue;
         }
+        // The summary of an article on a phone is two lines on purpose (the whole text is one tap away): accepted only with the ellipsis of the clamp and the button that opens the article in the same card
+        if (el.matches('.news-summary') && Number(style.webkitLineClamp) >= 2 && el.closest('.news-card')?.querySelector('button, [data-article], summary, a')) continue;
         issues.push({ kind: 'nascosto', el: describe(el), detail: text.slice(0, 50) });
       }
       if (style.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) issues.push({ kind: 'troncato', el: describe(el), detail: text.slice(0, 50) });
