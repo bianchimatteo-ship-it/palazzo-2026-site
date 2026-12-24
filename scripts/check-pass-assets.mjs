@@ -13,7 +13,7 @@ const premium = [...new Set(PREMIUM.flatMap(row => row.items ?? row.holds ?? [])
 ok(PREMIUM.filter(row => (row.items ?? row.holds)?.length).length >= 18, 'Almeno 18 ricompense Premium con cosmetici.'); ok(PREMIUM.filter(row => (row.items ?? row.holds)?.some(avatarItemOf)).length >= 8, 'Almeno 8 indossabili dall’avatar.'); eq(premium.filter(id => free.includes(id)), [], 'Nessun oggetto Premium è anche gratuito.');
 const optionsOf = avatar.PREMIUM_OPTIONS, find = ({ field, id }) => optionsOf[field]?.find(option => option.id === id), used = new Set();
 const base = avatar.normalizeAvatar({ outfit: 'completo-blu' });
-const won = [...K.CHEST_ITEMS.filter(id => !premium.includes(id)), ...K.CHAMPION_ITEMS];
+const won = [...K.CHEST_ITEMS.filter(id => !premium.includes(id)), ...K.CHAMPION_ITEMS, ...K.RETIRED_ITEMS];
 for (const id of [...premium, ...free, ...won]) {
   const wear = avatarItemOf(id);
   if (wear) {

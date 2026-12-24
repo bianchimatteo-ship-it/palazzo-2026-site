@@ -34,6 +34,20 @@ html[data-ui-motion="reduced"] :is(.pi-portrait, .pi-card, .pi-room, .pi-badge, 
 .pi-burst { transform-box: fill-box; transform-origin: center; animation: pi-burst 3.6s ease-out infinite; animation-delay: var(--d); } @keyframes pi-burst { 0% { transform: scale(.1); opacity: 0; } 22% { transform: scale(1); opacity: 1; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1.12); opacity: 0; } }
 .pi-trail { stroke-dasharray: 1; animation: pi-trail 1.5s cubic-bezier(.3,.6,.3,1) both; animation-delay: var(--d); } @keyframes pi-trail { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .pi-jet { animation: pi-jet 1.5s cubic-bezier(.3,.6,.3,1) both; animation-delay: var(--d); } @keyframes pi-jet { from { transform: translate(-560px, 74px); } }
+/* the great drawings (ui/prize-rooms.js): the cloth of a flag, slice by slice on one wave (`--s` `--c`: where it rests when still), the light of a room, the halves of a door */
+.fl-s { transform: translateY(calc(var(--a) * var(--s) * 1px)) skewY(calc(var(--g) * var(--c) * -1deg)); animation: fl-wave var(--t) linear infinite; animation-delay: var(--d); }
+.fl-dark { opacity: calc(.09 + .09 * var(--c)); animation: fl-fold var(--t) linear infinite; animation-delay: var(--d); }
+@keyframes fl-wave { 0%, 100% { transform: translateY(0) skewY(calc(var(--g) * -1deg)); } 12.5% { transform: translateY(calc(var(--a) * .707px)) skewY(calc(var(--g) * -.707deg)); } 25% { transform: translateY(calc(var(--a) * 1px)) skewY(0deg); } 37.5% { transform: translateY(calc(var(--a) * .707px)) skewY(calc(var(--g) * .707deg)); } 50% { transform: translateY(0) skewY(calc(var(--g) * 1deg)); } 62.5% { transform: translateY(calc(var(--a) * -.707px)) skewY(calc(var(--g) * .707deg)); } 75% { transform: translateY(calc(var(--a) * -1px)) skewY(0deg); } 87.5% { transform: translateY(calc(var(--a) * -.707px)) skewY(calc(var(--g) * -.707deg)); } }
+@keyframes fl-fold { 0%, 100% { opacity: .18; } 25% { opacity: .09; } 50% { opacity: 0; } 75% { opacity: .09; } }
+.rm-breathe { animation: rm-breathe 6s ease-in-out infinite alternate; } @keyframes rm-breathe { from { transform: skewX(-1.2deg); } to { transform: skewX(1.6deg); } }
+.rm-ray { animation: rm-ray 9s ease-in-out infinite alternate; } @keyframes rm-ray { from { opacity: .62; } to { opacity: 1; } }
+.rm-glow { animation: rm-ray 7s ease-in-out infinite alternate; }
+.rm-cloud { animation: rm-cloud 34s ease-in-out infinite alternate; animation-delay: var(--d); } @keyframes rm-cloud { from { transform: translateX(-10px); } to { transform: translateX(16px); } }
+.rm-mote { opacity: .55; animation: rm-mote 11s linear infinite; animation-delay: var(--d); } @keyframes rm-mote { 0% { transform: translate(0, 14px); opacity: 0; } 30% { opacity: .8; } 75% { opacity: .6; } 100% { transform: translate(var(--x), -26px); opacity: 0; } }
+.pi-door.is-la { transform-origin: 130px 0; animation-name: pi-door; } .pi-door.is-ra { transform-origin: 510px 0; animation-name: pi-door; } .pi-effect.is-still :is(.pi-door.is-la, .pi-door.is-ra) { transform: scaleX(.42); }
+.pi-seal-off { transform-box: fill-box; transform-origin: center; animation: pi-seal-off .5s ease-in .1s both; } @keyframes pi-seal-off { from { transform: scale(1); opacity: 1; } 40% { transform: scale(1.12); opacity: 1; } to { transform: scale(1.5) rotate(40deg); opacity: 0; } }
+.pi-sweep-c { animation: pi-sweep-c 2.6s ease-in-out infinite alternate; animation-delay: var(--d); } @keyframes pi-sweep-c { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+.pi-turn-star { transform-origin: 32px 32px; animation: pi-orbit 9s linear infinite; }
 /* the reactions: one gesture, once */
 .rx { display: block; flex: none; overflow: visible; }
 .rx g, .rx path, .rx ellipse, .rx circle { transform-box: fill-box; transform-origin: center; }

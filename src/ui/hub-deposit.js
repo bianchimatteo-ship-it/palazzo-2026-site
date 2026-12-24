@@ -2,7 +2,7 @@
 import { REASONS, SOURCES, voucherFor } from '../data/rewards-center.js?v=20261224-2';
 import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261224-2';
 import { chestSvg } from './prize-art.js?v=20261224-2';
-import { prizeName } from './prize-view.js?v=20261224-2';
+import { natureOf, prizeName } from './prize-view.js?v=20261224-2';
 import { FREE } from '../data/pass-season.js?v=20261224-2';
 import { levelTotal } from './hub-pass.js?v=20261224-2';
 import { ACHIEVEMENTS, TIERS } from '../data/achievements.js?v=20261224-2';
@@ -28,7 +28,7 @@ function todayCard(data, rewards) {
 // The chests: the ones to open, the way to the next silver one, and the ones already opened with what they gave (ui/chest-scene.js shows the opening).
 function chestCard(chest, busy) {
   const kind = CHEST_KINDS[chest.kind], left = chest.state !== 'disponibile';
-  return `<li class="hb-chest is-${esc(chest.kind)}">${chestSvg(chest.kind, { size: 176, open: left })}<div class="hb-chest-text"><h4>${esc(kind.name)}</h4><small>${esc(CHEST_SOURCES[chest.source] ?? '')} · ${esc(dateText(chest.createdAt))}</small><small>${left ? 'Aperta a metà: i premi sono già tuoi.' : chest.kind === 'argento' ? 'Un buono sicuro e un premio estratto' : chest.kind === 'presidenziale' ? 'Abito completo, cornice e ambiente animati' : 'Tre oggetti importanti, garantiti'}</small></div><button type="button" class="hb-button is-main" data-hub-chest="${esc(chest.id)}"${busy ? ' disabled' : ''}>${left ? 'Guarda i premi' : 'Apri'}</button></li>`;
+  return `<li class="hb-chest is-${esc(chest.kind)}">${chestSvg(chest.kind, { size: 176, open: left })}<div class="hb-chest-text"><h4>${esc(kind.name)}</h4><small>${esc(CHEST_SOURCES[chest.source] ?? '')} · ${esc(dateText(chest.createdAt))}</small><small>${left ? 'Aperta a metà: i premi sono già tuoi.' : natureOf(chest.kind, chest.edition)}</small></div><button type="button" class="hb-button is-main" data-hub-chest="${esc(chest.id)}"${busy ? ' disabled' : ''}>${left ? 'Guarda i premi' : 'Apri'}</button></li>`;
 }
 // the way to the silver chest of the week, under the prizes of the days that fill it
 function weekChest(w) {

@@ -13,7 +13,7 @@ import { createStandIns } from './lib/local-worker.mjs';
 import { REWARDS_SCHEMA, LEDGER_COLUMNS } from '../worker-rewards.js';
 import { BILLING_SCHEMA } from '../worker-billing.js';
 import { CHESTS_SCHEMA } from '../worker-chests.js';
-import { CHEST_FUNDS, POOL, SEASON_PRIZES, seasonFunds } from '../src/data/chests.js';
+import { CHEST_FUNDS, POOL, SEASON_PRIZES, TRICOLORE, seasonFunds } from '../src/data/chests.js';
 const arg = (name, fallback) => Number(process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback), SEEDS = arg('seeds', 12), DAY = 86_400_000;
 const MINUTES_PER_WEEK = 4;   // one week of a career in the foreground, decisions included
 export const PLAYERS = {
@@ -62,10 +62,10 @@ const sumOf = list => list.reduce((out, item) => ({ ...out, [item.type]: (out[it
 const week = Array.from({ length: 7 }, (_, k) => payloadOfDay(`2027-01-${String(11 + k).padStart(2, '0')}`).options[0]);
 const upTo = (track, level) => sumOf(D.TRACKS[track].filter(r => r.level <= level && r.voucher).map(r => r.voucher));
 report.economy.prizes = { settimanaDiAccessi: sumOf(week), passGratuito: upTo('free', 30), passPremium: upTo('premium', 30) };
-// The chests in funds (data/chests.js, seasonFunds): what is certain, and the ceiling of an account that owns every object already. A Tricolore holds three objects, so up to THREE compensations each, not one.
-const [silver, tricolore] = ['argento', 'tricolore'].map(kind => ({ atteso: CHEST_FUNDS[kind].certain, massimo: CHEST_FUNDS[kind].certain + CHEST_FUNDS[kind].compensation }));
-report.economy.casse = { argento: silver, tricolore, estrazione: POOL };
-const topTen = SEASON_PRIZES.map(row => { const f = seasonFunds(row); return { posti: row.from === row.to ? `${row.from}` : `${row.from}-${row.to}`, buono: row.funds, casse: `${row.count} ${row.chest}`, fondiCerti: f.least, compensazioniMassime: f.compensation, fondiAttesi: f.least, fondiProbabiliConTuttiGliOggetti: f.likely, fondiMassimi: f.most }; });
+// The chests in funds (data/chests.js, seasonFunds): the lowest that can come out, the average with objects still to win and with all of them owned, the ceiling.
+const inFunds = f => ({ minimo: f.least, atteso: f.likely, conTuttiGliOggetti: f.full, massimo: f.most }), [silver, tricolore] = ['argento', 'tricolore'].map(kind => inFunds(CHEST_FUNDS[kind]));
+report.economy.casse = { argento: silver, tricolore, estrazione: POOL, intervalliTricolore: TRICOLORE };
+const topTen = SEASON_PRIZES.map(row => ({ posti: row.from === row.to ? `${row.from}` : `${row.from}-${row.to}`, buono: row.funds, casse: `${row.count} ${row.chest}`, ...inFunds(seasonFunds(row)) }));
 for (const level of ['comunale', 'regionale', 'deputato']) {
   const run = await startCareer({ seed: 'economia', level, fast: true, territorial: level !== 'deputato' }), read = () => { const s = run.store.getState(); return { funds: s.game.resources.funds, capital: s.game.resources.politicalCapital, prep: s.game.prep ?? 0, treasury: Math.round(s.game.party?.org?.treasury?.balance ?? 0) }; };
   const first = read(); let income = 0, weeks = 26, last = first.funds; for (let k = 0; k < weeks; k++) { playWeek(run); const now = read(); if (now.funds > last) income += now.funds - last; last = now.funds; } const end = read();
@@ -75,7 +75,7 @@ for (const level of ['comunale', 'regionale', 'deputato']) {
     // what the repeatable prize after level 30 adds, without and with the videos, next to the same income
     for (const [key, name] of [[player, 'oltreIl30'], [`${player}-con-video`, 'oltreIl30ConVideo']]) { const cycles = report.seasons[key].premiBonus, funds = round(cycles * D.XP.bonus.amount); row[player][name] = { cicli: cycles, fondi: funds, quota: `${round(funds / earned * 100, 1)}%` }; } }
   // the prize of a season (one for each season) on ONE career: how many weeks of income it is worth, and next to the funds of the start
-  row.premiStagione = topTen.map(t => ({ ...t, settimaneDiEntrate: round(t.fondiAttesi / per, 1), settimaneDiEntrateMassimo: round(t.fondiMassimi / per, 1), suiFondiIniziali: `${round(t.fondiAttesi / first.funds * 100)}%` }));
+  row.premiStagione = topTen.map(t => ({ ...t, settimaneDiEntrate: round(t.atteso / per, 1), settimaneDiEntrateMassimo: round(t.massimo / per, 1), suiFondiIniziali: `${round(t.atteso / first.funds * 100)}%` }));
   row.cassaSettimanale = { settimaneDiEntrate: round(silver.atteso / per, 1), massimo: round(silver.massimo / per, 1) };
   report.economy[level] = row;
 }

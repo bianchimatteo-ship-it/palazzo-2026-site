@@ -3,7 +3,7 @@ import { createHarness } from './lib/mp-harness.mjs';
 import { awardSeasons, purgeMultiplayerUser, rankingBoard, seasonRange } from '../worker-mp-social.js';
 import { openChest } from '../worker-chests.js';
 import { CHEST_TOOLS } from '../worker-rewards.js';
-import { COMPENSATION, PIECES, POOL, SEASON_PRIZES, SILVER_FIXED, seasonFunds, seasonPrizeOf } from '../src/data/chests.js';
+import { SEASON_PRIZES, seasonFunds, seasonPrizeOf } from '../src/data/chests.js';
 
 let passed = 0; const failed = []; const ok = (cond, label, extra = '') => { if (cond) { passed++; console.log(`  ok  ${label}`); } else { failed.push(label); console.log(`FAIL  ${label} ${extra}`); } };
 try {
@@ -41,10 +41,9 @@ try {
   await purgeMultiplayerUser(db, 'u-g01', s3); const before = q('SELECT COUNT(*) AS n FROM reward_chests')[0].n; await awardSeasons(db, s3); ok(q('SELECT COUNT(*) AS n FROM reward_chests')[0].n === before, 'un account eliminato non riapre l’assegnazione');
   ok(seasonPrizeOf(11) === null && SEASON_PRIZES.every((p, i) => !i || p.from === SEASON_PRIZES[i - 1].to + 1), 'le fasce coprono dal primo al decimo, senza buchi');
   // in the personal funds of a career: with the objects still to win, and when the account owns them all (compensation in funds)
-  const luck = POOL.find(row => row.prize.kind === 'oggetto').weight / 100, orderedBy = (silver, tricolore) => SEASON_PRIZES.map(p => p.funds + p.count * (p.chest === 'argento' ? silver : tricolore)), falls = list => list.every((value, i) => !i || value < list[i - 1]);
-  const fresh = orderedBy(SILVER_FIXED.amount, 0), full = orderedBy(SILVER_FIXED.amount + luck * COMPENSATION.argento.amount, PIECES * COMPENSATION.tricolore.amount);
-  ok(falls(fresh) && falls(full), 'un posto migliore dà sempre più fondi, in media, anche a chi ha già tutti gli oggetti', `${fresh.join(' > ')} · ${full.join(' > ')}`); console.log(`      fondi medi per fascia: ${fresh.join(' > ')}; con tutti gli oggetti: ${full.join(' > ')}`);
+  const falls = list => list.every((value, i) => !i || value < list[i - 1]), table = Object.fromEntries(['least', 'likely', 'full', 'most'].map(key => [key, SEASON_PRIZES.map(p => seasonFunds(p)[key])]));
+  ok(falls(table.least) && falls(table.likely) && falls(table.full), 'un posto migliore dà sempre più fondi: nel caso peggiore, in media, anche a chi ha già tutti gli oggetti', JSON.stringify(table)); for (const [key, list] of Object.entries(table)) console.log(`      ${key}: ${list.join(' > ')}`);
   ok(JSON.stringify(SEASON_PRIZES.map(p => [p.funds, p.count, p.chest])) === JSON.stringify([[10000, 3, 'tricolore'], [9250, 2, 'tricolore'], [8500, 1, 'tricolore'], [5000, 2, 'argento'], [3500, 1, 'argento']]), 'gli importi e le casse sono quelli approvati');
-  const most = SEASON_PRIZES.map(p => seasonFunds(p).most); ok(most.join() === '32500,24250,16000,12000,7000', 'il massimale conta una compensazione per ogni oggetto, tre per ogni Tricolore', most.join());
+  ok(table.most.join() === '71500,50250,29000,30000,16000', 'il massimale somma il valore più alto dell’intervallo e la compensazione del bonus', table.most.join());
 } catch (error) { failed.push(error.message); console.error(error.stack); }
 console.log(`\nseason prizes: ${passed} checks passed, ${failed.length} failed`); process.exit(failed.length ? 1 : 0);

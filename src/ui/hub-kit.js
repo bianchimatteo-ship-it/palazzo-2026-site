@@ -9,7 +9,8 @@ export const number = value => String(Math.round(Number(value) || 0)).replace(/\
 export const money = value => (english() ? `€${number(value)}` : `${number(value)} €`);
 export const dateText = (at, withTime = false) => { const date = new Date(at); return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat(english() ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'short', year: 'numeric', ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}), timeZone: 'Europe/Rome' }).format(date) : ''; };
 export const RESOURCE_GLYPH = Object.freeze({ funds: 'wallet', treasury: 'town', capital: 'scales', prep: 'megaphone', adfree: 'shield', cosmetic: 'user' });
-export const amountOf = option => (RESOURCE[option?.type]?.unit === 'euro' ? money(option.amount) : `+${number(option?.amount)}`);
+// a prize whose amount is drawn says its range until it is opened
+export const amountOf = option => { const euro = RESOURCE[option?.type]?.unit === 'euro'; return option?.min !== undefined ? (euro ? `${money(option.min)} – ${money(option.max)}` : `+${number(option.min)}–${number(option.max)}`) : euro ? money(option.amount) : `+${number(option?.amount)}`; };
 export const resourceName = type => RESOURCE[type]?.label ?? '';
 export const bar = (value, max, label = '') => { const part = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0; return `<span class="hb-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${esc(max)}" aria-valuenow="${esc(Math.min(value, max))}"${label ? ` aria-label="${esc(label)}"` : ''}><i style="width:${(part * 100).toFixed(1)}%"></i></span>`; };
 export const chip = (text, tone = '') => `<span class="hb-chip${tone ? ` is-${tone}` : ''}">${esc(text)}</span>`;

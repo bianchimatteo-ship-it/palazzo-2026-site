@@ -1,6 +1,6 @@
 // THE CLOCK OF THE SEASONS. One place says when a season of POLITICANDO begins and ends: the Pass, its missions, goals and prizes, the ranking of the season and its prizes read it from here (the game and the Worker, the same file).
 // Season 1 runs from 26 December 2026 at 23:59 to 26 January 2027 at 23:59 in Rome: 31 days (decision of the owner, 24 December 2026; it replaces every earlier date). The seasons after it have no approved date yet: until they do, each one
-// begins at the very instant the one before it ends and lasts as long, always closing at 23:59 in Rome whatever the summer time of the moment. The Christmas theme (core/season.js) has a calendar of its own and never reads this one.
+// begins at the very instant the one before it ends and lasts as long, always closing at 23:59 in Rome whatever the summer time of the moment. The Christmas theme (core/season) has a calendar of its own and never reads this one.
 // Instants are UTC milliseconds or ISO texts; a window is [start, end): the start belongs to it, the end does not. Whoever decides passes the time of the SERVER: nothing here reads the clock of the device.
 export const SEASON_HOUR = Object.freeze({ hour: 23, minute: 59, zone: 'Europe/Rome' });
 export const SEASON_ONE = Object.freeze({ year: 2026, month: 12, day: 26, days: 31, startsAt: '2026-12-26T22:59:00.000Z', endsAt: '2027-01-26T22:59:00.000Z' });

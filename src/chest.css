@@ -39,7 +39,8 @@
 .is-premio .kx-prize { animation: kx-rise .62s cubic-bezier(.2,1.2,.35,1) both; } @keyframes kx-rise { from { transform: translateY(190px) scale(.3); opacity: 0; } 40% { opacity: 1; } }
 .is-premio .kx-rays { animation: kx-rays 24s linear infinite, kx-fade .5s ease-out .25s both; } @keyframes kx-rays { to { transform: rotate(360deg); } } @keyframes kx-fade { from { opacity: 0; } }
 .is-premio .kx-text { animation: kx-fade .35s ease-out .3s both; }
-.is-riepilogo .hb-prize-card { animation: kx-in .4s cubic-bezier(.2,.9,.3,1) both; } .is-riepilogo .hb-prize-card:nth-child(2) { animation-delay: .09s; } .is-riepilogo .hb-prize-card:nth-child(3) { animation-delay: .18s; }
+.is-riepilogo .hb-prize-card { animation: kx-in .4s cubic-bezier(.2,.9,.3,1) both; } .is-riepilogo .hb-prize-card:nth-child(2) { animation-delay: .09s; } .is-riepilogo .hb-prize-card:nth-child(3) { animation-delay: .18s; } .is-riepilogo .hb-prize-card:nth-child(4) { animation-delay: .27s; } .is-riepilogo .hb-prize-card:nth-child(5) { animation-delay: .36s; }
+@media (min-width: 900px) { .kx-stage.is-riepilogo { max-width: 1060px; } .is-riepilogo .hb-prize-card { flex: 0 1 184px; } }
 .kx-overlay.is-still * { animation: none !important; } .kx-overlay.is-still .kx-burst { display: none; } .kx-overlay.is-still :is(.kc-seal, .kc-lid) { visibility: inherit; } .kx-overlay.is-still .is-open :is(.kc-seal, .kc-lid) { visibility: hidden; }
 @media (max-width: 620px) { .kx-text h2 { font-size: 27px; } .kx-stage { gap: 10px; } .kx-text p { font-size: 14px; } .kx-reveal { height: 186px; } .is-premio .kx-case.is-low svg { width: 118px; } .kx-foot { width: 100%; } .kx-foot .hb-button { flex: 1 1 150px; min-width: 0; } }
 @media (max-height: 600px) { .is-premio .kx-case.is-low { display: none; } }

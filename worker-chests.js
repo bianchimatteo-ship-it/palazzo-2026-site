@@ -13,7 +13,7 @@
 //   POST /api/account/deposit/chest/test-buy   { product, requestId }   TEST only
 import { CHEST_PRODUCTS, chestProduct } from './src/data/billing-catalog.js';
 import { chestLevels, SEASON } from './src/data/pass-season.js';
-import { CHEST_KINDS, COMPENSATION, WEEK_FROM, WEEK_NEED, contentsOf, mondayOf, plusDays, promiseOf, voucherPayload } from './src/data/chests.js';
+import { CHEST_KINDS, COMPENSATION, WEEK_FROM, WEEK_NEED, contentsOf, mondayOf, newItemsOf, plusDays, promiseOf, voucherPayload } from './src/data/chests.js';
 
 export const CHESTS_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS reward_chests (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, edition TEXT, source TEXT NOT NULL, source_id TEXT NOT NULL, season_id TEXT, state TEXT NOT NULL DEFAULT 'disponibile', contents TEXT, created_at TEXT NOT NULL, opened_at TEXT, delivered_at TEXT, seen_at TEXT)",
@@ -113,13 +113,14 @@ export function chestTestOpen(env) {
   if (env?.TEST_ACCESS_ENABLED !== '1' || env?.CHEST_TEST_PURCHASES !== '1') return false;
   try { return /(^|[.-])test([.-]|$)/.test(new URL(env.PUBLIC_BASE_URL).hostname); } catch { return false; }
 }
-// What the account will own once every chest it has not opened yet is opened: a second chest is offered for what would really be new.
+// What the account will certainly own once every chest it has not opened yet is opened: a second chest is offered for what would really be new. What is left to chance (a bonus, a Silver object) is not counted.
 async function comingOf(db, userId) {
   const owned = await ownedOf(db, userId);
-  for (const row of await all(db.prepare("SELECT kind, edition FROM reward_chests WHERE user_id = ? AND state = 'disponibile' AND kind <> 'argento' ORDER BY created_at, id").bind(userId))) for (const prize of contentsOf(row.kind, { owned, edition: row.edition, random: () => 0 })) if (prize.kind === 'oggetto') owned.add(prize.id);
+  for (const row of await all(db.prepare("SELECT kind, edition FROM reward_chests WHERE user_id = ? AND state = 'disponibile' AND kind <> 'argento' ORDER BY created_at, id").bind(userId))) for (const prize of promiseOf(row.kind, { owned, edition: row.edition }).certain) if (prize.kind === 'oggetto') owned.add(prize.id);
   return owned;
 }
-const spent = (product, promise) => !product.draw && promise.certain.every(prize => prize.compensation);
+// Nothing new could come out: a chest made of objects only is not sold again. The Argento and the Tricolore always hold resources, so they are.
+const spent = (product, promise) => product.chest === 'presidenziale' && !newItemsOf(promise).length;
 export async function chestShop(env, db, userId) {
   const owned = await comingOf(db, userId), test = chestTestOpen(env), prices = parse(env.CHEST_TEST_PRICES) ?? {};
   return { ok: true, test, open: chestSalesOpen(env), offers: CHEST_PRODUCTS.map(product => { const promise = promiseOf(product.chest, { owned, edition: product.edition }); return { id: product.id, promise, complete: spent(product, promise), ...(test && typeof prices[product.chest] === 'string' ? { trialPrice: prices[product.chest].slice(0, 20) } : {}) }; }) };

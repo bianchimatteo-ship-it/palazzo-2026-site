@@ -6,7 +6,7 @@
 // Every row carries the mark «qa-test» and is not a purchase: nothing is written in `purchases`, and the prizes claimed with it, chests included, stay in the deposit of that account of TEST. `revoke` takes all of it back, claims and waiting vouchers included,
 // so that the claims can be tried again. No migration, no catalogue and no table of its own: only a note in the KV of TEST says since when an account has it.
 import { PROFILE_ITEMS, isFree } from './src/data/cosmetics.js';
-import { COLLECTIONS, SETS, SHELVES } from './src/data/chests.js';
+import { COLLECTIONS, RETIRED_ITEMS, SETS } from './src/data/chests.js';
 import { ACHIEVEMENTS, tierItems } from './src/data/achievements.js';
 import { FREE, LEVELS, PREMIUM, configOf, xpAt } from './src/data/pass-season.js';
 import { MODE_PRODUCTS } from './src/data/mode-access.js';
@@ -26,10 +26,10 @@ export function qaProfile(env, account) {
   return names(env.QA_NO_ENTITLEMENTS_ACCOUNTS).includes(name) ? 'NORMAL_NO_ENTITLEMENTS' : names(env.QA_ALL_REWARDS_ACCOUNTS).includes(name) ? 'QA_ALL_REWARDS' : null;
 }
 export const QA_ENTITLEMENTS = Object.freeze([...MODE_PRODUCTS.map(item => item.entitlement), 'wardrobe_presidential', 'accessories', 'archive_plus']);
-// Everything the account can own — the objects of the season, of the ranking, of the silver chests, the reactions — except the pieces of the Tricolore and Presidenziale chests: those are inside the chests given here, so that an opening can be seen
-// with its real prizes (and, opening the one of the Pass after them, with its compensations).
+// Everything the account can own — the objects of the season, of the ranking, of the silver chests, the bonuses, the reactions — except what a chest always holds (the Presidenziale given here, the two Tricolori claimed with the Pass): those objects come out of the
+// opening, so that it can be seen with its real prizes; the draws of the others show their compensations.
 const QA_CHESTS = Object.freeze([['tricolore', 3], ['argento', 2], ['presidenziale', 1]]);
-const inside = new Set([...SHELVES.flat(), ...Object.values(COLLECTIONS).flatMap(c => c.items), ...Object.values(SETS).flat()]);
+const inside = new Set([...['onori', 'picchetto', 'palazzo'].flatMap(key => COLLECTIONS[key].items), ...Object.values(SETS).flat(), ...RETIRED_ITEMS]);
 export const qaItems = () => [...new Set([...PROFILE_ITEMS.filter(item => !isFree(item.id) && !inside.has(item.id)).map(item => item.id), ...[...FREE, ...PREMIUM].flatMap(item => item.items ?? []), ...ACHIEVEMENTS.flatMap(def => [0, 1, 2, 3].flatMap(tier => tierItems(def, tier)))])];
 const noteKey = userId => `qa:${userId}`;
 

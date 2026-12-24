@@ -1,5 +1,5 @@
 // One prize of a chest, said and drawn the same way in the deposit, in the Pass and in the opening (ui/chest-scene.js): name, kind, rarity, what it is for, its picture. A prize is { kind: 'buono' | 'oggetto', … } of data/chests.js.
-import { CHAMPION_ITEMS, CHEST_ITEMS, COLLECTIONS, COMPENSATION, RARITY, SETS } from '../data/chests.js?v=20261224-2';
+import { BONUS, CHAMPION_ITEMS, COLLECTIONS, RARITY, RETIRED_ITEMS, SETS, SILVER_ITEMS } from '../data/chests.js?v=20261224-2';
 import { avatarItemOf, isFree, slotOf } from '../data/cosmetics.js?v=20261224-2';
 import { FREE, PREMIUM } from '../data/pass-season.js?v=20261224-2';
 import { avatarFullSvg } from './stage-art.js?v=20261224-2';
@@ -30,13 +30,30 @@ export function originOf(id) {
   if (isFree(id)) return { short: 'Gratis', long: 'Gratuito per tutti', pass: false };
   for (const [name, list] of [['gratuito', FREE], ['Premium', PREMIUM]]) { const row = list.find(item => item.items?.includes(id) || item.holds?.includes(id)); if (row) return { short: `Pass, livello ${row.level}`, long: `Livello ${row.level}, percorso ${name} del Politicando Pass`, pass: true, track: name === 'gratuito' ? 'free' : 'premium', level: row.level }; }
   if (CHAMPION_ITEMS.includes(id)) return { short: 'Primo in classifica', long: 'Solo a chi chiude al primo posto una stagione del Multiplayer', pass: false };
-  if (COLLECTIONS.palazzo.items.includes(id) || Object.values(SETS).flat().includes(id)) return { short: 'Cassa Presidenziale', long: 'Solo nella Cassa Presidenziale', pass: false, shop: 'casse' };
-  if (CHEST_ITEMS.includes(id)) return { short: 'Nelle casse', long: 'Nelle casse: premi del giorno, Politicando Pass e classifica di stagione', pass: false, shop: 'casse' };
+  if (RETIRED_ITEMS.includes(id)) return { short: 'Non più disponibile', long: 'Nelle prime Casse Presidenziali: oggi non si ottiene più', pass: false };
+  if (COLLECTIONS.palazzo.items.includes(id) || Object.values(SETS).flat().includes(id)) return { short: 'Cassa Presidenziale', long: 'Sempre nella Cassa Presidenziale', pass: false, shop: 'casse' };
+  if (BONUS.presidenziale.flat().includes(id)) return { short: 'Bonus Presidenziale', long: 'Premio bonus della Cassa Presidenziale', pass: false, shop: 'casse' };
+  if (BONUS.tricolore.flat().includes(id)) return { short: 'Bonus Tricolore', long: 'Premio bonus della Cassa Tricolore: classifica di stagione e Negozio', pass: false, shop: 'casse' };
+  if (SILVER_ITEMS.includes(id)) return { short: 'Cassa Argento', long: 'Nella Cassa Argento: premi del giorno, Politicando Pass, classifica di stagione e Negozio', pass: false, shop: 'casse' };
   return { short: 'Traguardo', long: 'Un traguardo raggiunto', pass: false };
 }
 export const prizeCard = (prize, avatar, { size = 96, action = '' } = {}) => `<li class="hb-prize-card is-${esc(prize.rarity ?? 'comune')}"><span class="hb-prize-pic">${prizeArt(prize, avatar, size)}</span><b>${esc(prizeName(prize))}</b><small>${esc(prizeKind(prize))}</small>${prize.compensation ? `<small class="hb-instead">${esc(prizeText(prize))}</small>` : ''}${action}</li>`;
-// what is inside before the opening: the certain part and, for a draw, every outcome with its real odds
-export function promiseHtml(chest, avatar) {
-  const { certain, odds } = chest.promise, joined = odds.length ? 'Sempre' : 'Sempre, tutti e tre';
-  return `<div class="hb-promise"><h4>${joined}</h4><ul class="hb-prize-cards">${certain.map(prize => prizeCard(prize, avatar)).join('')}</ul>${odds.length ? `<h4>E uno di questi, estratto dal servizio</h4><ul class="hb-odds">${odds.map(row => `<li><b>${row.percent}%</b><span>${row.prize.kind === 'oggetto' ? (row.left.length ? `Un oggetto che non hai: ${row.left.map(id => esc(`${pieceKind(id)} «${pieceName(id)}»`)).join(', ')}` : `${esc(amountOf(COMPENSATION.argento))}, perché hai già tutti gli oggetti`) : `${esc(amountOf(row.prize))} · ${esc(resourceName(row.prize.type))}`}</span></li>`).join('')}</ul>` : ''}</div>`;
+// ---------- what is inside before the opening ----------
+export const percent = value => `${String(value).replace('.', ',')}%`;
+// one outcome of a draw, in words (each part on its own, so that every language finds it); `left`: the objects among which its share is divided equally
+const named = id => `<span>${esc(pieceKind(id))}</span> «<span>${esc(pieceName(id))}</span>»`;
+export function outcomeHtml(row) {
+  if (!row.prize) return '<span>Nessun premio in più</span>';
+  if (row.left) return row.left.length === 1 ? named(row.left[0]) : '<span>Un oggetto Argento che non hai</span>';
+  if (row.prize.compensation) return `<span>${esc(amountOf(row.prize))}</span>, <span>perché hai già tutti gli oggetti</span>`;
+  return row.prize.kind === 'oggetto' ? named(row.prize.id) : `<span>${esc(amountOf(row.prize))}</span> <span>${esc(resourceName(row.prize.type))}</span>`;
 }
+const COUNT = Object.freeze({ 1: 'Sempre', 3: 'Sempre, tutti e tre', 4: 'Sempre, tutti e quattro' });
+// the certain part and, for each prize left to chance, every outcome with the odds this account has now
+export function promiseHtml(chest, avatar) {
+  const { certain, draws = [] } = chest.promise;
+  return `<div class="hb-promise"><h4>${COUNT[certain.length] ?? 'Sempre'}</h4><ul class="hb-prize-cards">${certain.map(prize => prizeCard(prize, avatar)).join('')}</ul>${draws.map(draw => `<h4>${esc(draw.title)}</h4><ul class="hb-odds">${draw.odds.map(row => `<li><b>${percent(row.percent)}</b><span>${outcomeHtml(row)}</span></li>`).join('')}</ul>`).join('')}</div>`;
+}
+// what a chest holds, in one line: on the deposit, on the shop's first page
+const NATURE = Object.freeze({ argento: '3 premi: uno certo, due a sorte', tricolore: '3 premi certi e un bonus possibile', presidenziale: '4 premi certi e un bonus possibile' });
+export const natureOf = (kind, edition = '') => ['onori', 'picchetto'].includes(edition) ? 'Tre oggetti importanti, garantiti' : NATURE[kind];
