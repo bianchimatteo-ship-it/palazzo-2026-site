@@ -1553,7 +1553,7 @@ Avvio e pulsanti, versione ZIP56 e ZIP57 misurate una dopo l'altra con gli stess
 | Elezioni → Nazionali | 104 | 168 |
 | Memoria dopo tre giri di tutte le pagine (MB) | 41,9 | 42,4 |
 
-Due voci sono peggiorate a processore rallentato: l'apertura del Menu e il passaggio a Elezioni → Nazionali. A velocità normale restano a 56 e 104 ms.
+Due voci sono peggiorate a processore rallentato: l'apertura del Menu e il passaggio a Elezioni → Nazionali. A velocità normale restano a 56 e 104 ms. Riprese e corrette subito dopo: punto 5 quater.
 
 `measure-performance` aspetta che tutto il testo della pagina smetta di cambiare, comprese le parti fuori schermo. Con questo metro quattro pagine finiscono più tardi (Partito 176 → 861 ms, Vita 95 → 595, Parlamento 181 → 714, Leggi 132 → 913), perché ora le parti lontane si disegnano nel tempo libero, dopo ciò che si vede. Le altre pagine sono uguali o più rapide.
 
@@ -1573,6 +1573,23 @@ I pacchetti sono firmati con una chiave di prova, non con quella dello store. Co
 ### 5 ter. Linea colorata dei riquadri, prima e dopo
 
 Misura a 320, 360, 390, 430, 768, 1024, 1280 e 1440 px. Prima della correzione (commit `2b2a5dbc`) la linea superava la curva dell'angolo di 12 px a tutte e otto le larghezze. In ZIP57 non esce mai. Confronto ingrandito: `zip57/passo11/riquadri-prima-sopra-dopo-sotto.png`.
+
+### 5 quater. Menu ed Elezioni → Nazionali (versione `20261224-2`)
+
+Telefono da 390 px, processore 4× più lento, millisecondi. «ZIP57 prima» è la versione `20261224-1`.
+
+| Misura | ZIP56 | ZIP57 prima | ZIP57 ora |
+|---|---|---|---|
+| Menu: risposta al tocco, mediana di 22 aperture | 72 | 72 | 72 |
+| Menu: lavoro del telefono nel secondo dopo l'apertura, mediana di 11 | 88 | 225 | 112 |
+| Nazionali: risposta al tocco, mediana di 14 | 100 | 160–170 | 24 |
+| Nazionali: contenuto visibile, mediana di 14 | 165 | 160 | 168 |
+| Nazionali, prima apertura: risposta / contenuto | 232–288 / 309–368 | 328–384 / 307–363 | 40–48 / 239–272 |
+
+- **Menu.** Con più misure il peggioramento della risposta (80 → 96) non si conferma: era variabilità. C'era però un difetto: lo sfondo ereditava per errore l'animazione delle novità e ridisegnava la schermata per quasi un secondo. Ora ha la sua dissolvenza, arriva un fotogramma dopo, e sul telefono la parte sotto i pulsanti si disegna quando ci si avvicina.
+- **Nazionali.** La scheda scelta si accende subito, la proiezione è già calcolata mentre si legge la prima scheda e la pagina si impagina una volta in meno. A parte la prima apertura, il contenuto completo compare negli stessi tempi di prima.
+
+Prove ripetute, tutte PASS: arrivo e ingresso delle pagine, indice, menu orizzontali, menu «Altro», Nazionali, animazioni, tema natalizio, lingue, otto larghezze (728 pagine e schede) e la prova responsive a 320 e 390 px. La regressione intera non è stata rilanciata. I pacchetti Android misurati al punto 5 bis sono della versione precedente.
 
 ### 6. Scene
 
