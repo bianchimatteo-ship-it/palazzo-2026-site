@@ -1646,6 +1646,8 @@ Il Premium del Pass non ha ancora un prodotto negli store: la promozione porta a
 
 Il gioco pubblicato non è stato percorso dall'interno: il sito di prova chiede una password che non è stata inserita. Le prove del gioco sono quelle locali sullo stesso codice.
 
+Seconda pubblicazione, 24/12/2026: timbro `20261224-2`, commit `5f37c5d7`, versione di TEST `bbdd5506-3bda-4a64-be05-0e983e239b86`. Copia del database fatta prima; nessuna migrazione da eseguire. Pagine, `/admin` e API da fuori: 401. Production invariata.
+
 Sulla PR la build automatica «Workers Builds: palazzo-2026-site» risulta fallita, come già con ZIP56. Non ha modificato Production.
 
 ## 9. Non fatto / limiti (dichiarati)
