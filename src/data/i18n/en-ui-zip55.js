@@ -1257,4 +1257,10 @@ export const PHRASES = [
   ['Ancora nessuno in classifica.', 'Nobody in the ranking yet.'],
   ['Le due copie sono allo stesso punto o non si possono confrontare. Restano entrambe finché non scegli.', 'The two copies are at the same point or cannot be compared. Both stay until you choose.'],
   ['Restano entrambe finché non scegli.', 'Both stay until you choose.'],
+  ['# mantenuto', '# kept'],
+  ['# rinviato', '# postponed'],
+  ['# tradito', '# broken'],
+  ['# respinta', '# rejected'],
+  ['# decaduto', '# lapsed'],
+  ['# respinto', '# rejected'],
 ];

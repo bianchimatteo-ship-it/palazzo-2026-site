@@ -928,4 +928,10 @@ export const ZIP56 = [
   ['La classifica si apre con la Stagione.', 'Le classement s’ouvre avec la Saison.', 'La clasificación se abre con la Temporada.', 'Рейтинг откроется вместе с Сезоном.'],
   ['Ancora nessuno in classifica.', 'Personne au classement pour l’instant.', 'Todavía no hay nadie en la clasificación.', 'В рейтинге пока никого.'],
   ['Le due copie sono allo stesso punto o non si possono confrontare. Restano entrambe finché non scegli.', 'Les deux copies en sont au même point ou ne peuvent pas être comparées. Elles restent toutes les deux tant que tu ne choisis pas.', 'Las dos copias están en el mismo punto o no se pueden comparar. Se quedan las dos hasta que elijas.', 'Обе копии на одном этапе или их нельзя сравнить. Обе останутся, пока ты не выберешь.'],
+  ['# mantenuto', '# tenu', '# cumplido', 'выполнено: #'],
+  ['# rinviato', '# reporté', '# aplazado', 'отложено: #'],
+  ['# tradito', '# trahi', '# incumplido', 'нарушено: #'],
+  ['# respinta', '# rejeté', '# rechazado', 'отклонено: #'],
+  ['# decaduto', '# caduc', '# caducado', 'утратило силу: #'],
+  ['# respinto', '# rejeté', '# rechazado', 'отклонено: #'],
 ];
