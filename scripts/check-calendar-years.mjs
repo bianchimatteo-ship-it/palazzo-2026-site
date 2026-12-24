@@ -24,6 +24,8 @@ const { checkInvariants } = await import(`../src/core/invariants.js${v}`);
 const { CALENDAR_RULES, distinctRounds } = await import(`../src/core/calendar-planner.js${v}`);
 
 // CALENDAR_ONLY: one part of the check, so that the parts can run together («base» = the rules and the old saves; «provinciale», «regionale», «deputato» = one of the three real careers). Without it: everything.
+// CALENDAR_SLICE=1/3: only a third of the careers of part 4, so that the long part can run as three processes (all three are needed for a complete run)
+const [SLICE, SLICES] = (process.env.CALENDAR_SLICE || '1/1').split('/').map(Number);
 const ONLY = process.env.CALENDAR_ONLY || '', RULES = !ONLY || ONLY === 'base';
 if (ONLY && !['base', 'provinciale', 'regionale', 'deputato'].includes(ONLY)) throw new Error(`CALENDAR_ONLY sconosciuto: ${ONLY}`);
 const START = '2026-10-05';
@@ -219,7 +221,7 @@ if (RULES) {
   const VARIANTS = [
     ['comunale', 'Toscana', '2026-10-05', 'a'], ['comunale', 'Lombardia', '2027-03-15', 'b'], ['provinciale', 'Toscana', '2026-10-12', 'c'], ['provinciale', 'Sicilia', '2028-09-01', 'd'],
     ['regionale', 'Lombardia', '2026-10-12', 'e'], ['regionale', 'Campania', '2027-06-07', 'f'], ['deputato', 'Lazio', '2026-10-12', 'g'], ['senatore', 'Toscana', '2029-01-08', 'h'], ['europeo', 'Lombardia', '2026-10-12', 'i']
-  ];
+  ].filter((_, index) => index % SLICES === SLICE - 1);
   let accepted = 0, refused = 0, years = 0;
   for (const [level, regionName, start, tag] of VARIANTS) for (const order of ['prima-il-proprio-livello', 'prima-il-nazionale', 'ultima-finestra']) {
     const place = PLACES[regionName];
@@ -269,4 +271,5 @@ if (RULES) {
 }
 
 if (ONLY) console.log(`(eseguita solo la parte «${ONLY}»)`);
+if (SLICES > 1) console.log(`(candidature: eseguita la fetta ${SLICE} di ${SLICES})`);
 console.log(`Calendario negli anni verificato: ${CASES.length} carriere di livelli e regioni diversi per quattordici anni (${totalVotes} voti, ${totalRounds} tornate amministrative al posto degli anni vuoti), sempre un voto previsto entro ${worstGap} giorni e un appuntamento giocabile ogni anno; cicli di cinque anni (provinciali quattro), politiche anticipate e cambio di legislatura, comuni e province sciolti che votano di nuovo, vecchi salvataggi e tre partite vere di otto anni.`);
