@@ -199,8 +199,8 @@ function lookup(text, depth = 0) {
     // the free parts are translated too when they are phrases of the book (roles, labels); names stay as they are.
     // `{}` and `#` take the free parts and the numbers in order; `{2}` names one by its position (when the English puts them in another order).
     const parts = match.slice(1);
-    // a free part never swallows the pieces of a compound text («a · b», «first sentence. second sentence»): it would hide them from the cuts, and what the template does not name would stay in Italian. Such a text is cut first
-    if (/\{\}|\{\d\}/.test(template.en) && template.en.indexOf(' · ') < 0 && parts.some(part => typeof part === 'string' && (part.includes(' · ') || (part.includes(' — ') && !template.en.includes(' — ')) || /[.!?…]\s+\S/.test(part)))) continue;
+    // a free part never swallows the pieces of a compound text («a · b», «first sentence. second sentence»): it would hide them from the cuts, and what the template does not name would stay in Italian. Such a text is cut first (the «г.» of a Russian date ends no sentence)
+    if (/\{\}|\{\d\}/.test(template.en) && template.en.indexOf(' · ') < 0 && parts.some(part => typeof part === 'string' && (part.includes(' · ') || (part.includes(' — ') && !template.en.includes(' — ')) || /(?<!\sг)[.!?…]\s+\S/.test(part)))) continue;
     // the template «Governo {}» is for the name of a government: a free part of five words or more is a sentence of its own, which the cuts and the other phrases translate
     if (template.literals.length === 1 && template.literals[0].trim() === 'Governo' && parts.some(part => typeof part === 'string' && part.trim().split(/\s+/).length >= 5)) continue;
     let next = 0;
@@ -381,8 +381,11 @@ function italianOnlyWords() {
   book.small = new Set([...SMALL_ITALIAN].filter(word => language === 'en' || language === 'it' || !english.has(word)));
   return book.lexicon = new Set([...italian].filter(word => !english.has(word) && !LOANWORDS.has(word)));
 }
+// (names of lists with small Italian words inside: they are names, not Italian left behind)
+const LIST_NAMES = /Movimento Associativo Italiani all['’]Estero/g;
 export function residualItalian(text) {
   if (!book || typeof text !== 'string') return null;
+  text = text.replace(LIST_NAMES, 'MAIE');
   const only = italianOnlyWords();
   let first = true;
   // (the first word of a text is read as the start of a sentence — unless it opens a run of capitalised words: «Roma Capitale Government» starts with a name)

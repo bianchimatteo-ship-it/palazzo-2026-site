@@ -228,7 +228,7 @@ assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await 
   const shopCss = await read('src/shop.css'), views = await read('src/ui/shop-view.js');
   for (const token of ['--font-ui', '--font-head', '--font-display']) assert.ok(shopCss.includes(`var(${token}`), token);
   assert.ok(!/Playfair/i.test(shopCss + views) && !/@font-face|fonts\.googleapis/.test(shopCss)); ok('the shop uses the three fonts of the game (no Playfair, no new font)');
-  for (const v of ['#c4a66a', '#13110e', '#2b2721']) assert.ok(shopCss.toLowerCase().includes(v), `the shop uses ${v}`);
+  for (const v of ['#c4a66a', '#1a1815', '#3f7458']) assert.ok(shopCss.toLowerCase().includes(v), `the shop uses ${v}`);
   assert.ok(!/#f0cf85/i.test(shopCss)); assert.match(shopCss, /\.shop-sheet::before[^}]*#3f7458[^}]*#ece5d5[^}]*#a94a3c/); ok('warm charcoal surfaces, the gold of the game and the tricolour line');
   assert.ok(!/#f8e2a6|#fff2c6|#e0b960|#f6dc9a|#d9b45f|#e3c06a|#ffe|#ff0|#0ff|#00ffff|#39ff|#7fff00|lime|cyan|neon/i.test(shopCss), 'no lemon yellow, neon or cyan'); ok('no lemon yellow, neon or cyan in the shop styles');
   assert.ok(!/(#[0-9a-f]{6})[^;]*,\s*(#[0-9a-f]{6})[^;]*,\s*(#[0-9a-f]{6})[^;]*,\s*(#[0-9a-f]{6})[^;]*,\s*(#[0-9a-f]{6})/i.test(shopCss.replace(/linear-gradient\(90deg[^)]*\)/g, ''))); ok('no gradient piled on gradient');
@@ -237,7 +237,7 @@ assert.equal(await ledgerIdOf('tok-check-0123456789abcdef'), `iap-funds-${await 
   entitlements.set(account.username, {});
   const web = createBillingService({ plugin, api, entitlements, store, account: () => account, native: false });
   await web.refresh(); const w = renderShop(web.snapshot(), web, { tab: 'fondi' });
-  assert.equal((w.match(/Prezzi e acquisti disponibili nell’app/g) ?? []).length, 1); assert.match(w, /class="shop-buy" disabled aria-disabled="true"[^>]*>Non disponibile/); assert.ok(!/data-shop-buy=/.test(w) && !/FP-/.test(w)); assert.equal((renderShop(web.snapshot(), web, { tab: 'adfree' }).match(/Prezzi e acquisti disponibili/g) ?? []).length, 1);
+  assert.equal((w.match(/Prezzi e acquisti disponibili nell’app/g) ?? []).length, 1); assert.match(w, /class="shop-buy" disabled aria-disabled="true"[^>]*>Nell’app<\//); assert.ok(!/data-shop-buy=/.test(w) && !/FP-/.test(w)); assert.equal((renderShop(web.snapshot(), web, { tab: 'adfree' }).match(/Prezzi e acquisti disponibili/g) ?? []).length, 1);
   ok('web preview: no prices, no buy button, says that purchases are in the Android app');
   server.enabled = false; await service.refresh(); const closed = renderShop(service.snapshot(), service, { tab: 'fondi' });
   assert.match(closed, /Acquisti non ancora attivi/); assert.ok(!/data-shop-buy=/.test(closed)); assert.match(closed, /FP-politicando_funds_6000/); server.enabled = true; await service.refresh(); ok('purchases closed on the server: quiet note, prices shown, nothing buyable');

@@ -5,7 +5,7 @@
 //     the phrase book (src/data/i18n/en-*.js): exact phrases, phrases with numbers (`#`) or free parts (`{}`), and the numbers, currency and dates in English form.
 //     Proper names (people, parties, places, official denominations) are never in the phrase book: they stay as they are. A phrase that is not in the book stays Italian, never wrong.
 // Nothing here touches a career: the language is a view of the same data.
-import { saveSetting, isLanguageAvailable } from './settings.js?v=20261224-3';
+import { saveSetting, isLanguageAvailable } from './settings.js?v=20261224-5';
 
 // Italian is the language of the game. English has a complete phrase book (src/data/i18n/en-*.js) plus the automatic translator for what is not in it. French, Spanish and Russian have a controlled phrase book of the
 // interface (src/data/i18n/<lang>-ui-book.js) and of the essential screens (essential.js); everything else is asked on request to the automatic translator (DeepL, through the Worker only), sentence by sentence and only for
@@ -190,7 +190,7 @@ function lookup(text, depth = 0) {
   for (const template of candidates(key)) {
     if (template.longest && !key.includes(template.longest)) continue;
     // a template made only of free parts and punctuation («{}, {} · {}») says nothing by itself: on a compound text the cuts do the work, piece by piece
-    if (compound) { if (template.pure === undefined) template.pure = !/[A-Za-zÀ-ÿ]/.test(template.en.replace(/\{\d?\}/g, '')); if (template.pure) continue; }
+    if (compound) { if (template.pure === undefined) template.pure = !/\p{L}/u.test(template.en.replace(/\{\d?\}/g, '')); if (template.pure) continue; }
     let missing = false;
     for (const piece of template.literals) if (!key.includes(piece)) { missing = true; break; }
     if (missing) continue;
@@ -199,8 +199,8 @@ function lookup(text, depth = 0) {
     // the free parts are translated too when they are phrases of the book (roles, labels); names stay as they are.
     // `{}` and `#` take the free parts and the numbers in order; `{2}` names one by its position (when the English puts them in another order).
     const parts = match.slice(1);
-    // a free part never swallows the pieces of a compound text («a · b», «first sentence. second sentence»): it would hide them from the cuts, and what the template does not name would stay in Italian. Such a text is cut first
-    if (/\{\}|\{\d\}/.test(template.en) && template.en.indexOf(' · ') < 0 && parts.some(part => typeof part === 'string' && (part.includes(' · ') || (part.includes(' — ') && !template.en.includes(' — ')) || /[.!?…]\s+\S/.test(part)))) continue;
+    // a free part never swallows the pieces of a compound text («a · b», «first sentence. second sentence»): it would hide them from the cuts, and what the template does not name would stay in Italian. Such a text is cut first (the «г.» of a Russian date ends no sentence)
+    if (/\{\}|\{\d\}/.test(template.en) && template.en.indexOf(' · ') < 0 && parts.some(part => typeof part === 'string' && (part.includes(' · ') || (part.includes(' — ') && !template.en.includes(' — ')) || /(?<!\sг)[.!?…]\s+\S/.test(part)))) continue;
     // the template «Governo {}» is for the name of a government: a free part of five words or more is a sentence of its own, which the cuts and the other phrases translate
     if (template.literals.length === 1 && template.literals[0].trim() === 'Governo' && parts.some(part => typeof part === 'string' && part.trim().split(/\s+/).length >= 5)) continue;
     let next = 0;
@@ -381,8 +381,11 @@ function italianOnlyWords() {
   book.small = new Set([...SMALL_ITALIAN].filter(word => language === 'en' || language === 'it' || !english.has(word)));
   return book.lexicon = new Set([...italian].filter(word => !english.has(word) && !LOANWORDS.has(word)));
 }
+// (names of lists with small Italian words inside: they are names, not Italian left behind)
+const LIST_NAMES = /Movimento Associativo Italiani all['’]Estero/g;
 export function residualItalian(text) {
   if (!book || typeof text !== 'string') return null;
+  text = text.replace(LIST_NAMES, 'MAIE');
   const only = italianOnlyWords();
   let first = true;
   // (the first word of a text is read as the start of a sentence — unless it opens a run of capitalised words: «Roma Capitale Government» starts with a name)
@@ -608,11 +611,11 @@ export function watchTree(root) {
 
 // ---- the language itself ----
 const loading = new Map();
-const OTHERS = { fr: () => import('../data/i18n/fr-ui-book.js?v=20261224-3'), es: () => import('../data/i18n/es-ui-book.js?v=20261224-3'), ru: () => import('../data/i18n/ru-ui-book.js?v=20261224-3') };
+const OTHERS = { fr: () => import('../data/i18n/fr-ui-book.js?v=20261224-5'), es: () => import('../data/i18n/es-ui-book.js?v=20261224-5'), ru: () => import('../data/i18n/ru-ui-book.js?v=20261224-5') };
 export function loadBook(lang = 'en') {
   if (books.get(lang)?.loaded) return Promise.resolve(books.get(lang));
-  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? import('../data/i18n/index.js?v=20261224-3').then(module => module.install(installBook))
-    : Promise.all([OTHERS[lang](), import('../data/i18n/essential.js?v=20261224-3')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
+  if (!loading.has(lang)) loading.set(lang, (lang === 'en' ? import('../data/i18n/index.js?v=20261224-5').then(module => module.install(installBook))
+    : Promise.all([OTHERS[lang](), import('../data/i18n/essential.js?v=20261224-5')]).then(([module, essential]) => { installBook(module.PHRASES, {}, lang); installBook(essential.pairsOf(lang), {}, lang); }))
     .then(() => { books.get(lang).loaded = true; choose(); return books.get(lang); }).catch(error => { loading.delete(lang); throw error; }));
   return loading.get(lang);
 }

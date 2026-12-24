@@ -55,3 +55,7 @@ Non ci sono account amministrativi: si entra con un PIN, e il ruolo è uno solo,
 - TEST e Production hanno archivi e secret separati: un PIN di TEST non apre Production.
 
 Perché `/admin` dava 404: la pagina non esisteva. L'area era raggiungibile solo dentro il gioco a `/#amministrazione`, e il Worker di Production serve soltanto il portale. Prove: `npm run check:admin-area`, `npm run check:admin-credential`.
+
+## Lingue
+
+La pagina `/admin` è in italiano, inglese, francese, spagnolo e russo. Si apre nella lingua del browser; i collegamenti in alto la cambiano (`/admin?lang=fr`). Le parole sono in `worker-admin-words.js`; `check-admin-area` rifiuta un testo della pagina senza le sue traduzioni.

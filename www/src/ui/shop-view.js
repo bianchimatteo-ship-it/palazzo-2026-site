@@ -1,15 +1,15 @@
 // The shop («Negozio»): pure rendering from a snapshot of the billing service (data/repositories/billing-service.js). A category at a time, each product with its real picture (the clothes on the character), what it is
 // (once, subscription, funds), its state and one action: «Acquista» only when the service says it can be bought, «Già tuo», «Anteprima», «Non disponibile» with the reason. The prices are the ones the store returned: none
 // is written here, and nothing is invented (no discount, no previous price, no timer).
-import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261224-3';
-import { paidItems } from '../core/avatar.js?v=20261224-3';
-import { glyph } from './visuals.js?v=20261224-3';
-import { passHero, passPage } from './shop-pass.js?v=20261224-3';
-import { chestSection, chestTiles } from './shop-chests.js?v=20261224-3';
-import { modesSection } from './shop-modes.js?v=20261224-3';
-import { detailSection, personalizationSection } from './shop-avatar.js?v=20261224-3';
-import { BUNDLE, BUNDLE_LOOK, PERMANENT, RECOMMENDED, SAMPLE, bundleWhy, buyButton, dateText, engraving, euro, facts, planOffers, priceBlock, priceOf, stage, type, whyLine } from './shop-kit.js?v=20261224-3';
-import { esc } from './charts.js?v=20261224-3';
+import { AD_FREE, KIND, PRODUCTS, getProduct } from '../data/billing-catalog.js?v=20261224-5';
+import { paidItems } from '../core/avatar.js?v=20261224-5';
+import { glyph } from './visuals.js?v=20261224-5';
+import { passHero, passPage } from './shop-pass.js?v=20261224-5';
+import { chestSection, chestTiles } from './shop-chests.js?v=20261224-5';
+import { modesSection } from './shop-modes.js?v=20261224-5';
+import { detailSection, personalizationSection } from './shop-avatar.js?v=20261224-5';
+import { BUNDLE, BUNDLE_LOOK, PERMANENT, RECOMMENDED, SAMPLE, bundleWhy, buyButton, dateText, engraving, euro, facts, planOffers, priceBlock, priceOf, stage, type, whyLine } from './shop-kit.js?v=20261224-5';
+import { esc } from './charts.js?v=20261224-5';
 
 export const SHOP_TABS = Object.freeze([['evidenza', 'Consigliato', 'star'], ['pass', 'Pass', 'route'], ['casse', 'Casse', 'bag'], ['personalizzazione', 'Avatar', 'user'], ['adfree', 'Ad-Free', 'shield'], ['fondi', 'Fondi', 'wallet'], ['archivio', 'Archivio', 'book'], ['modalita', 'Modalità', 'crown'], ['acquisti', 'Acquisti', 'trophy']]);
 const PLAN_TEXT = Object.freeze({ weekly: ['Settimanale', 'ogni settimana'], monthly: ['Mensile', 'ogni mese'], 'six-months': ['Semestrale', 'ogni 6 mesi'], yearly: ['Annuale', 'ogni anno'] });

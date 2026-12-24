@@ -73,7 +73,7 @@ export const entitlementsOfProduct = item => item ? freeze(item.entitlements ? [
 
 // THE CHESTS OF THE SHOP: three consumables, one purchase = ONE chest in the deposit of the account (worker-billing.js writes it, worker-chests.js opens it), never funds. Known here (id, kind, effect) but kept apart from PRODUCTS.
 //   argento        5.000 € of funds and two more prizes, one of them a Silver object still missing     tricolore  three resources in a declared range and at most one bonus     presidenziale  four objects, always the same, and at most one bonus
-// All three have a part left to chance (`draw`), so all three show their real odds beside the price: data/chests.js, promiseOf.
+// All three have a part left to chance (`draw`), so all three show their real odds where they are sold (data/chests.js, promiseOf).
 // CHEST_SALE_AUTHORIZED stays false until the owner authorises the sale and the list in docs/qa/casse-negozio.md is settled (products created in the stores, age rating, countries, target, review of the texts). Until then the stores are
 // never asked for these ids and the Worker refuses them (CHEST_SALES_ENABLED, fail closed). On the private TEST site they are tried without paying (CHEST_TEST_PURCHASES).
 export const CHEST_SALE_AUTHORIZED = false;

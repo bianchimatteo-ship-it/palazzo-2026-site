@@ -412,6 +412,7 @@
     "check:billing-storekit": "node scripts/check-billing-storekit.mjs",
     "check:ads-mrec": "node scripts/check-ads-mrec.mjs",
     "check:chests": "node scripts/check-chests.mjs",
+    "check:scene-guard-ui": "node scripts/check-scene-guard-ui.mjs",
     "check:email-contract": "node scripts/check-email-contract.mjs",
     "check:career-surfaces": "node scripts/check-career-surfaces.mjs",
     "check:mp-laws": "node scripts/check-mp-laws.mjs && node scripts/check-mp-laws-ui.mjs",

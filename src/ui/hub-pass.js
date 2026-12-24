@@ -26,7 +26,7 @@ export const levelTotal = (pass, level) => xpAt(level, rulesOf(pass));
 // EVERYTHING a level gives, one entry for each thing, in the order they are said: the objects, the voucher, the chest, the days without ads
 export function partsOf(row) {
   return [...(row.items ?? []).map(id => ({ kind: 'oggetto', id, name: itemName(id), what: kindOf(id), text: avatarItemOf(id) ? '' : WHERE[slotOf(id)] ?? '' })),
-    ...(row.voucher ? [{ kind: 'buono', option: row.voucher, name: `${amountOf(row.voucher)} · ${resourceName(row.voucher.type)}`, what: 'Buono', text: 'Va nel deposito premi: lo assegni a una carriera quando vuoi.' }] : []),
+    ...(row.voucher ? [{ kind: 'buono', option: row.voucher, name: `${amountOf(row.voucher)} · ${resourceName(row.voucher.type)}`, what: 'Buono premio', text: 'Va nel deposito premi: lo assegni a una carriera quando vuoi.' }] : []),
     ...(row.chest ? [{ kind: 'cassa', chest: row.chest, name: CHEST_KINDS[row.chest].name, what: 'Cassa', text: 'Va nel deposito premi e la apri quando vuoi.' }] : []),
     ...(row.adFreeDays ? [{ kind: 'adfree', days: row.adFreeDays, name: `${row.adFreeDays} giorni di Ad-Free`, what: 'Niente pubblicità', text: 'Partono al riscatto, o dopo l’abbonamento Ad-Free se ne hai uno attivo.' }] : [])];
 }

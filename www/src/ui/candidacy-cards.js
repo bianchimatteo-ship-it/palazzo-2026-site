@@ -1,12 +1,12 @@
 // The candidatures of the Home, one card each: the vote, the role, where the candidature stands, the list, the date that matters and the next step (with the page and the tab it is done on). The face is the saved avatar of who
 // stands: the player's own, or the one the game gives that person by id everywhere (Persone, dialogues, Aula); initials only when nobody is known. The same `faceOf` draws the faces of the Elezioni pages. Nothing is computed here.
-import { avatarOf, characterAvatar } from '../core/avatar.js?v=20261224-3';
-import { isSecretary, upcomingElections } from '../core/career-engine.js?v=20261224-3';
-import { formatDate } from '../core/time.js?v=20261224-3';
-import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261224-3';
-import { candidacyAccess } from './campaign-mode.js?v=20261224-3';
-import { arrow, esc, weeksLabel } from './sections-kit.js?v=20261224-3';
-import { glyph } from './visuals.js?v=20261224-3';
+import { avatarOf, characterAvatar } from '../core/avatar.js?v=20261224-5';
+import { isSecretary, upcomingElections } from '../core/career-engine.js?v=20261224-5';
+import { formatDate } from '../core/time.js?v=20261224-5';
+import { avatarSvg, playerPortrait } from './avatar-svg.js?v=20261224-5';
+import { candidacyAccess } from './campaign-mode.js?v=20261224-5';
+import { arrow, esc, weeksLabel } from './sections-kit.js?v=20261224-5';
+import { glyph } from './visuals.js?v=20261224-5';
 
 export const playerOf = state => state.dataset?.politicians?.find(item => item.id === (state.career?.playerId ?? state.player?.id)) ?? null;
 export const initialsOf = label => String(label ?? '').split(/[\s·]+/).filter(word => /^[A-ZÀ-Ý]/.test(word)).slice(0, 2).map(word => word[0]).join('');

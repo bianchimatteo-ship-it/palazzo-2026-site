@@ -54,4 +54,15 @@ const log = (await ask('/api/admin/audit', { cookie: c })).body.entries, kinds =
 for (const kind of ['accesso:true', 'accesso:false', 'uscita:true', 'credenziale:true', 'archivio:true']) ok(kinds.includes(kind), `nel registro: ${kind}`); ok(log.some(e => e.detail === 'troppi tentativi'), 'e il blocco');
 const all = [...data].map(([k, e]) => k + e.value + JSON.stringify(e.metadata ?? '')).filter(text => text.startsWith('audit:')).join('\n'); ok(![SETUP, PIN, NEXT, a, b, c, '198.51.100.7', '203.0.113.'].some(secret => all.includes(secret)), 'nessun PIN, token o indirizzo nel registro');
 ok([...data.values()].every(e => ![SETUP, PIN, NEXT].some(secret => e.value.includes(secret))), 'né altrove');
-console.log(`Area riservata: ${checks} controlli — pagina, sessione in cookie, richieste da altri siti, uscita, cambio PIN, tentativi, registro.`); process.exit(0);
+// 11. the five languages: the page comes in the one asked for, else in the one of the browser, else in Italian; every text it writes has its words in the list
+{ const { ADMIN_WORDS } = await import('../worker-admin-words.js'), { readFileSync } = await import('node:fs'), known = new Set(ADMIN_WORDS.map(row => row[0]));
+  ok(ADMIN_WORDS.every(row => row.length === 5 && row.every(text => typeof text === 'string' && text.trim())), 'cinque lingue per ogni testo');
+  const italian = await ask('/admin', { page: false }), written = html => [...html.slice(html.indexOf('<body>'), html.lastIndexOf('<script')).matchAll(/>([^<>]*\p{L}{2}[^<>]*)</gu)].map(match => match[1].trim()), NAMES = new Set(['PIN', 'Italiano', 'English', 'Français', 'Español', 'Русский']);
+  ok(/<html lang="it">/.test(italian.text) && !/%[A-Z]+%/.test(italian.text), 'in italiano, senza segnaposto'); for (const text of written(italian.text)) ok(known.has(text) || NAMES.has(text), `da tradurre: ${text}`);
+  for (const [at, language] of ['en', 'fr', 'es', 'ru'].entries()) { const page = await ask(`/admin?lang=${language}`, { page: false }), texts = written(page.text), said = new Set(ADMIN_WORDS.map(row => row[at + 1]));
+    ok(page.text.includes(`<html lang="${language}">`) && texts.every(text => said.has(text) || NAMES.has(text)), `tutta in ${language}: ${texts.filter(text => !said.has(text) && !NAMES.has(text))}`);
+    new Function(page.text.slice(page.text.lastIndexOf('<script')).replace(/<script[^>]*>|<\/script>[\s\S]*/g, ''));
+    ok((await ask('/admin', { page: false, headers: { 'accept-language': `${language};q=1` } })).text.includes(`<html lang="${language}">`), `la lingua del browser: ${language}`); }
+  ok((await ask('/admin?lang=xx', { page: false })).text.includes('<html lang="it">'), 'una lingua sconosciuta: italiano');
+  const source = readFileSync(new URL('../worker.js', import.meta.url), 'utf8'), from = source.indexOf("url.pathname === '/api/admin/session'"); for (const match of source.slice(from, source.indexOf("'/api/admin/reports'", from)).matchAll(/(?:error: |fail\()'([^']+)'/g)) if (/PIN|credenzial|tentativi|attivazione|amministrativa/i.test(match[1])) ok(known.has(match[1]), `da tradurre: ${match[1]}`); }
+console.log(`Area riservata: ${checks} controlli — pagina, sessione in cookie, richieste da altri siti, uscita, cambio PIN, tentativi, registro, cinque lingue.`); process.exit(0);

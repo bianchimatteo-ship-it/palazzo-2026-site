@@ -1,10 +1,10 @@
 // MULTIPLAYER — the pages of a match that answer one question each: Sondaggi (how are we doing), Elezioni (when, where, with whom), Programma (what we promise), Parlamento (who votes with us), Governo (how one gets there).
 // Same cards, heroes and tables of the career; every figure is the one of the server. The decisions are the ones of the week (mp-match.js: decisions), each on the page it belongs to and paid at once.
-import { badge, card, empty, esc, euro, num, sectionHero } from './sections-kit.js?v=20261224-3';
-import { glyph } from './visuals.js?v=20261224-3';
-import { S, daysLeft, histOf, pct } from './mp-state.js?v=20261224-3';
-import { consensusChart, decisions, foeOf, govtPlan, govtSteps, mineOf, receipt, rivalOf, standingBody } from './mp-match.js?v=20261224-3';
-import { faceOf, partyEmblem } from './mp-shell.js?v=20261224-3';
+import { badge, card, empty, esc, euro, num, sectionHero } from './sections-kit.js?v=20261224-5';
+import { glyph } from './visuals.js?v=20261224-5';
+import { S, daysLeft, histOf, pct } from './mp-state.js?v=20261224-5';
+import { consensusChart, decisions, foeOf, govtPlan, govtSteps, mineOf, receipt, rivalOf, standingBody } from './mp-match.js?v=20261224-5';
+import { faceOf, partyEmblem } from './mp-shell.js?v=20261224-5';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const forces = m => { const g = m.game; return [...['A', 'B'].map(seat => ({ id: seat, name: g.parties[seat].name, abbr: g.parties[seat].abbr, color: g.parties[seat].color, lean: g.parties[seat].lean ?? 0, you: seat === m.me, foe: seat !== m.me })), ...g.ai.map(a => ({ id: a.id, name: a.name, abbr: a.abbr, color: a.color, lean: a.lean ?? 0 }))]; };
@@ -47,7 +47,7 @@ export function electionsPage(m) {
   return `${sectionHero({ kicker: 'ELEZIONI', title, lead: voted ? `Ha votato il ${pct(g.election.turnout ?? 0)} degli aventi diritto, alla settimana ${g.election.week}.` : 'Contano il consenso nei territori con più seggi, la forza dei candidati e la preparazione della macchina elettorale.', icon: 'ballot', kpis: [{ label: 'Preparazione', value: `${num(me.res.prep, 0)}/100`, note: 'la fanno le attività elettorali', bar: me.res.prep }, { label: 'Forza delle liste', value: num(avg, 0), note: 'media dei candidati', bar: avg }, { label: voted ? 'I tuoi seggi' : 'Seggi stimati', value: String((voted ? g.election.seats?.[m.me] : null) ?? g.seats[m.me] ?? 0), note: `su ${g.scenario.seats}` }, { label: 'Cassa', value: euro(me.res.treasury), note: 'per la campagna', tone: me.res.treasury < 0 ? 'bad' : '' }] })}
   ${voted ? card({ kicker: 'RISULTATI', title: 'Voti e seggi', body: standingBody(m) }) : ''}
   <div class="mp-cols">${card({ kicker: 'CALENDARIO', title: 'Che cosa arriva', body: calendar(m) })}${card({ kicker: voted ? 'COME SI È VOTATO' : 'PROIEZIONE', title: 'Territorio per territorio', body: table })}</div>
-  ${m.options && !m.turn.confirmed ? `<div class="mp-cols">${decide(m, ['t-camp'], { kicker: 'CAMPAGNA' })}${decide(m, ['t-list'], { kicker: 'LISTE' })}</div>` : decide(m, [])}`;
+  ${m.options && !m.turn.confirmed ? `<div class="mp-cols">${decide(m, ['t-camp'], { kicker: 'CAMPAGNA' })}${decide(m, ['t-list'], { kicker: 'LISTE' })}</div>${decide(m, ['t-town'], { kicker: 'TERRITORIO' })}` : decide(m, [])}`;
 }
 
 // ---------- the programme ----------
@@ -81,7 +81,7 @@ export function parliamentPage(m) {
   const history = laws.length ? `<ul class="mp-list">${laws.slice(0, 12).map(x => `<li><span><strong>${esc(x.label)}</strong><small>Settimana ${x.week}, ${x.seat === m.me ? 'proposta tua' : `proposta di ${esc(g.parties[x.seat]?.name ?? '')}`}: ${x.votes} voti su ${x.total}</small></span>${badge(x.passed ? 'È legge' : 'Respinta', x.passed ? 'good' : 'bad')}</li>`).join('')}</ul>` : empty(g.election ? 'Nessuna legge votata finora.' : 'Le leggi si votano dopo le elezioni politiche.');
   return `${sectionHero({ kicker: 'PARLAMENTO', title: g.election ? `${plural(own, 'seggio', 'seggi')} in Assemblea` : 'L’Assemblea si rinnova col voto', lead: 'Leggi, riforme e fiducia passano da qui: contano i tuoi seggi, gli accordi e i partiti che hai avvicinato.', icon: 'dome', kpis: [{ label: 'I tuoi seggi', value: String(own), note: g.election ? 'eletti' : 'stimati oggi' }, { label: 'Con gli accordi', value: String(bloc), note: with_.length ? 'insieme all’avversario' : 'nessun accordo in vigore', bar: Math.min(100, bloc / need * 100) }, { label: 'Alla maggioranza', value: bloc >= need ? 'Raggiunta' : String(need - bloc), note: bloc >= need ? `servono ${need} seggi` : 'seggi che mancano', tone: bloc >= need ? 'good' : '' }, { label: 'Capitale politico', value: num(g.me.res.capital, 1), note: 'per trattare e proporre' }] })}
   <div class="mp-cols">${card({ kicker: 'EMICICLO', title: 'Chi siede dove', body: chamber(m, with_) })}${o ? decide(m, ['t-court'], { kicker: 'ALLEATI POSSIBILI' }) : card({ kicker: 'ALLEATI POSSIBILI', title: 'I partiti che hai avvicinato', body: near.length ? `<ul class="mp-list">${near.map(([id, v]) => `<li><span><strong>${esc(g.ai.find(a => a.id === id)?.name ?? '')}</strong><small>vicinanza ${num(v, 1)}</small></span></li>`).join('')}</ul>` : empty('Non ne hai ancora incontrato nessuno.') })}</div>
-  <div class="mp-cols">${o ? decide(m, ['t-bill', 't-reform'], { kicker: 'LEGGI' }) : ''}${card({ kicker: 'STORICO', title: 'Le leggi votate', body: history })}</div>`;
+  ${o ? decide(m, ['t-law'], { kicker: 'ITER DELLE LEGGI' }) : ''}<div class="mp-cols">${o ? decide(m, ['t-bill', 't-reform'], { kicker: 'LEGGI' }) : ''}${card({ kicker: 'STORICO', title: 'Le leggi votate', body: history })}</div>`;
 }
 
 // ---------- the Government ----------

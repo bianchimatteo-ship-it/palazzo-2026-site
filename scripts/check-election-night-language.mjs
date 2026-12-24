@@ -52,3 +52,4 @@ if (process.env.NIGHT_OUT) writeFileSync(process.env.NIGHT_OUT, JSON.stringify(p
 for (const line of problems.slice(0, 60)) console.log(line);
 assert.equal(problems.length, 0, `${problems.length} problemi di lingua nella Notte Elettorale`);
 console.log(`Notte elettorale in inglese verificata: ${screens} schermate, ${texts} testi analizzati, nessun italiano rimasto e ritorno all’italiano identico.`);
+process.exit(0); // (a connection of the browser may stay open and keep the process alive after the result)
