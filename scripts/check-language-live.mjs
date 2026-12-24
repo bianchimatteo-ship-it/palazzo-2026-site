@@ -74,3 +74,4 @@ if (process.env.LIVE_OUT) writeFileSync(process.env.LIVE_OUT, JSON.stringify(pro
 console.log(`Cambio lingua dal vivo: ${stats.screens} schermate, ${stats.texts} testi inglesi analizzati, ${problems.length} problemi.`);
 for (const p of problems.slice(0, 60)) console.log(' -', p);
 assert.equal(problems.length, 0, `${problems.length} problemi nel cambio lingua`);
+console.log('PASS'); process.exit(0); // (a connection of the browser may stay open and keep the process alive after the result)
