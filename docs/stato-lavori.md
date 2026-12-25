@@ -1,6 +1,6 @@
 # Stato dei lavori — evoluzione di POLITICANDO 2026
 
-> Ultima consegna: ZIP61, 25/12/2026 — `docs/qa/consegna-zip61.md`. Difetti e correzioni: `docs/audit-cumulativo.md`.
+> Ultima consegna: REV4, 25/12/2026 — `docs/qa/consegna-rev4.md`. Precedente: `docs/qa/consegna-zip61.md`. Difetti e correzioni: `docs/audit-cumulativo.md`.
 
 Documento sintetico: cosa è stato fatto, le decisioni tecniche, cosa resta. Aggiornato a ogni milestone.
 

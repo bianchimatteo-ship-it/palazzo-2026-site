@@ -20,13 +20,16 @@ Difetti confermati sul codice, dal più recente. Per ognuno: dove, perché, come
 | `party-roles.js`, `people-engine.js` | incarichi senza scadenza né conferma, stessa persona in molti posti | mandato di due anni, una conferma, proroga di sei mesi, due incarichi al massimo; costo ed effetti prima della conferma | `check-party-roles`, `check-posts-ui` |
 | `social-engine.js` | gli effetti dei post non si capivano | previsione prima, «Che cosa ha lasciato» e perché dopo, credibilità per tema, critiche senza risposta che diventano un caso | `check-social`, `check-social-ui` |
 | `profile-items.js`, `hub.css` | sfondi tagliati al centro: bandiere, cupola e frontone fuori dal riquadro | il soggetto misurato immagine per immagine resta sempre nel ritaglio | `check-profile-focus` |
-| `art/blender/` | mani a salsicciotto, bandiere piantate nel muro, ante che non combaciavano con l'arco, ombre diverse da una scena all'altra, finestre nere, picchetto disegnato a mano, bandiera europea con sette punti | 27 immagini rifatte o nuove con lo stesso schema di luci; dodici stelle nel Salone delle feste | `check-assets`, `check-profile-focus`, immagini prima e dopo |
+| `hub.css`, profilo sui tablet | la stanza era bassa e tagliava porta e bandiere | la stanza cresce con la larghezza | immagini a 768 px |
+| `art/blender/` | mani tozze, bandiere piantate nel muro, ante che non combaciavano con l'arco, ombre diverse da una scena all'altra, finestre nere, picchetto disegnato a mano, bandiera europea con sette punti | 27 immagini rifatte o nuove con lo stesso schema di luci; dodici stelle nel Salone delle feste | `check-assets`, `check-profile-focus`, immagini prima e dopo |
 
 ### Prove instabili corrette
 
 | Prova | Perché | Correzione |
 |---|---|---|
 | `check-social` | la carriera di prova a volte aveva già cinque temi più caldi del tema cercato | la prova parte da una settimana senza notizie |
+| `check-thanks-ui` | contava anche i giri di un altro account di prova | conta solo quelli del suo account |
+| `check-people-appointments-ui` | non premeva la conferma nuova | ora la preme |
 | `check-multiplayer-v2-ui`, `check-sixth-round-ui` | cercavano un titolo spostato o rinominato | aspettative aggiornate; il gioco non è stato cambiato per farle passare |
 
 ## ZIP61 (25/12/2026)
