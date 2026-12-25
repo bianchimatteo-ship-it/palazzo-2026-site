@@ -1,4 +1,4 @@
-import { identityOf } from './identity.js?v=20261225-1';
+import { identityOf } from './identity.js?v=20261225-2';
 // The institutions where a local or European career is played: the consiglio comunale with its giunta and mayor, the
 // consiglio regionale with its giunta and president, the European Parliament with its political groups. Each has
 // groups of majority and opposition, an executive that proposes acts (deliberations, regional laws, the budget; the
@@ -6,19 +6,19 @@ import { identityOf } from './identity.js?v=20261225-1';
 // deadline, votes with individual dissent, and a player who proposes, votes, negotiates or governs. A council that loses
 // its majority is dissolved and votes early. Everything is simulation; the European groups start from their real size
 // at the constitutive session of 2024 (europarl), then evolve in the game.
-import { uniqueId } from './ids.js?v=20261225-1';
-import { DATA_SOURCES } from '../data/schema.js?v=20261225-1';
-import { AREA_BY_ID, CAMP_PRIORITIES, INTENSITY } from '../data/simulation/policy-rules.js?v=20261225-1';
-import { regionShareOf } from './territory-share.js?v=20261225-1';
-import { ACT_TYPES, AREA_BREADTH, AREA_LEANS, CITY_INDICATORS, CITY_SHARE_OF_REGION, PROVINCE_SHARE_OF_REGION, actTitle, actTypeOf, legalNumber, naturalType, neededYes, regionalWeights, proposableTypes, serviceIndicatorOf, serviceIndicatorsOf, typeFitsArea } from '../data/simulation/local-acts.js?v=20261225-1';
-import { activeWorks, advanceWorks, applyWorkActivity, availableWorkTypes, cofinRequest, emptyWorksRecord, executiveWorkChoice, planWork, startWork, workGap, worksOf } from './local-works-engine.js?v=20261225-1';
-import { WORK_RULES } from '../data/simulation/local-works.js?v=20261225-1';
-import { DELEGA_RULES, PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261225-1';
-import { cohesiveShare } from './parliament-engine.js?v=20261225-1';
-import { groupLine, seededRandom, splitGroupVote } from './vote-engine.js?v=20261225-1';
-import { advanceDays } from './time.js?v=20261225-1';
-import { INCUMBENCY_RULES } from '../data/simulation/campaign-rules.js?v=20261225-1';
-import { lifeWeek, objectiveScore, startLife } from './local-life-engine.js?v=20261225-1';
+import { uniqueId } from './ids.js?v=20261225-2';
+import { DATA_SOURCES } from '../data/schema.js?v=20261225-2';
+import { AREA_BY_ID, CAMP_PRIORITIES, INTENSITY } from '../data/simulation/policy-rules.js?v=20261225-2';
+import { regionShareOf } from './territory-share.js?v=20261225-2';
+import { ACT_TYPES, AREA_BREADTH, AREA_LEANS, CITY_INDICATORS, CITY_SHARE_OF_REGION, PROVINCE_SHARE_OF_REGION, actTitle, actTypeOf, legalNumber, naturalType, neededYes, regionalWeights, proposableTypes, serviceIndicatorOf, serviceIndicatorsOf, typeFitsArea } from '../data/simulation/local-acts.js?v=20261225-2';
+import { activeWorks, advanceWorks, applyWorkActivity, availableWorkTypes, cofinRequest, emptyWorksRecord, executiveWorkChoice, planWork, startWork, workGap, worksOf } from './local-works-engine.js?v=20261225-2';
+import { WORK_RULES } from '../data/simulation/local-works.js?v=20261225-2';
+import { DELEGA_RULES, PORTFOLIO_AREAS } from '../data/simulation/office-rules.js?v=20261225-2';
+import { cohesiveShare } from './parliament-engine.js?v=20261225-2';
+import { groupLine, seededRandom, splitGroupVote } from './vote-engine.js?v=20261225-2';
+import { advanceDays } from './time.js?v=20261225-2';
+import { INCUMBENCY_RULES } from '../data/simulation/campaign-rules.js?v=20261225-2';
+import { lifeWeek, objectiveScore, startLife } from './local-life-engine.js?v=20261225-2';
 
 const SIM = DATA_SOURCES.SIMULATION;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -470,8 +470,11 @@ export function compactClosedInstitution(inst) {
   if (next.worksRecord && Array.isArray(next.worksArchive) && (next.worksRecord.archived ?? 0) !== next.worksArchive.length) { next.worksRecord = { ...next.worksRecord, archived: next.worksArchive.length }; changed = true; }
   if (next.life && typeof next.life === 'object') {
     const life = { ...next.life };
-    for (const [key, n] of Object.entries(CLOSED_LIFE_KEEP)) if (key in life) life[key] = tail(life[key], n);
-    if (life.protests && typeof life.protests === 'object') { const protests = { ...life.protests, history: tail(life.protests.history, 3) }; if ((protests.active ?? []).length) { protests.active = []; changed = true; } life.protests = protests; }
+    for (const [key, n] of Object.entries(CLOSED_LIFE_KEEP)) if (key in life) life[key] = tail(life[key], key === 'snaps' && inst.carriedTo ? 2 : n);
+    // of a goal that is over stay what it was and how it ended; of a protest its story: the working figures and the voices of the day served the weeks of the term
+    const lighter = (list, drop) => { if (!Array.isArray(list) || !list.some(item => drop.some(key => key in (item ?? {})))) return list; changed = true; return list.map(item => Object.fromEntries(Object.entries(item).filter(([key]) => !drop.includes(key)))); };
+    if ('objectives' in life) life.objectives = lighter(life.objectives, ['metric', 'reward', 'penalty', 'baseline']);
+    if (life.protests && typeof life.protests === 'object') { const protests = { ...life.protests, history: lighter(tail(life.protests.history, 3), ['reactions']) }; if ((protests.active ?? []).length) { protests.active = []; changed = true; } life.protests = protests; }
     if (life.oppo && typeof life.oppo === 'object' && Array.isArray(life.oppo.feed)) life.oppo = { ...life.oppo, feed: tail(life.oppo.feed, 4), ...(Array.isArray(life.oppo.history) ? { history: tail(life.oppo.history, 3) } : {}) };
     next.life = life;
   }

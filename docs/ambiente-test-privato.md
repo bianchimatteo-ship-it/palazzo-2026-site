@@ -29,3 +29,11 @@ Il portale mostra su Android il pulsante «Apri l'app» (`intent://…;package=i
 
 ## Cosa è stato verificato dai test (senza rete né risorse reali)
 App Android → Worker di produzione; 404 per il gioco in produzione; portale servito; API e origini Android; portale identico ai sorgenti; link e-mail invariati; sito di prova con risorse, nomi e URL diversi dalla produzione, id segnaposto, nessun gateway e-mail, nessun segreto.
+
+## Account di prova, Test Lab e area riservata (ZIP59)
+
+- **Account con tutto aperto e account senza nulla** (`qa.all.rewards`, `qa.normale`): i diritti li concede il server, si tolgono con lo stesso pulsante, sono marcati «Diritto temporaneo di prova», non entrano nel registro degli acquisti né nelle classifiche. Valgono solo se il Worker ha `TEST_ACCESS_ENABLED="1"`, `QA_FIXTURE_ENABLED="1"` e un indirizzo che contiene «test».
+- **Test Lab**: solo con `TEST_LAB_ENABLED="1"`. I suoi salvataggi sono marcati e Production li rifiuta.
+- **Area riservata** `/admin`: serve il segreto `ADMIN_SETUP_CODE`, che sceglie il titolare.
+
+I passi esatti, insieme al collaudo su due telefoni, sono in [qa/collaudo-titolare.md](qa/collaudo-titolare.md).

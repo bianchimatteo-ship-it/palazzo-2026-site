@@ -1,12 +1,12 @@
 // REACTIONS AND CHAT inside a Multiplayer career, opened from the bar of the match on EVERY page: the reactions the account owns (the server says which), the ready-made sentences, and the free text where it is allowed, that is inside
 // the team or between two friends. Nothing here touches the match: no figure, no week, no advantage. Loaded at the first touch, or when somebody sends something.
-import { act, match } from '../core/mp-career-client.js?v=20261225-1';
-import { mpCall } from '../core/mp-client.js?v=20261225-1';
-import { QUICK_MESSAGES, REACTIONS, REACTION_BY_ID } from '../data/reactions.js?v=20261225-1';
-import { loadItemStyle } from './profile-items.js?v=20261225-1';
-import { reactionSvg } from './prize-art.js?v=20261225-1';
-import { freeReactions, lockedNote, sourceOf } from './reaction-source.js?v=20261225-1';
-import { esc } from './sections-kit.js?v=20261225-1';
+import { act, match } from '../core/mp-career-client.js?v=20261225-2';
+import { mpCall } from '../core/mp-client.js?v=20261225-2';
+import { QUICK_MESSAGES, REACTIONS, REACTION_BY_ID } from '../data/reactions.js?v=20261225-2';
+import { loadItemStyle } from './profile-items.js?v=20261225-2';
+import { reactionSvg } from './prize-art.js?v=20261225-2';
+import { freeReactions, lockedNote, sourceOf } from './reaction-source.js?v=20261225-2';
+import { esc } from './sections-kit.js?v=20261225-2';
 const T = { box: null, pop: null, tab: 'reazioni', mine: null, note: '', text: '', sending: false, chat: null, seen: 0, popAt: 0 };
 const team = () => match.room.config.teamSize > 1, rivals = () => match.room.seats.filter(item => item.team !== match.room.mine?.team), nameOf = seat => match.room.seats.find(item => item.seat === seat)?.name ?? '';
 const say = (code, size, still = false) => `${REACTION_BY_ID[code] ? reactionSvg(code, size, { still }) : ''}<span>${esc(REACTION_BY_ID[code]?.name ?? QUICK_MESSAGES[code] ?? '')}</span>`;

@@ -61,7 +61,10 @@ assert.ok(st().presidency.incumbent.credit > credit0, 'Le giornate istituzionali
 // ---------- 4. the Home shows the activities of the role ----------
 const text = gameMode.renderPlanner(st());
 assert.ok(/data-presidency-action="activity"/.test(text) && /Visita a una scuola/.test(text), 'La Home mostra le attività del Quirinale.');
-assert.ok(!/data-scene-activity=|data-game-activity=/.test(text), 'E non una fila di attività di partito bloccate.');
+// (the activities of the weekly catalogue that belong to the President, such as the informal talks on the institutions, are there by right)
+const { WEEKLY_ACTIVITIES } = await import(`../src/data/simulation/career-rules.js${v}`);
+const foreign = [...text.matchAll(/data-(?:scene|game)-activity="([^"]+)"/g)].map(m => m[1]).filter(id => !WEEKLY_ACTIVITIES.find(item => item.id === id)?.meta?.caps?.includes('president'));
+assert.deepEqual(foreign, [], 'E non una fila di attività di partito bloccate.');
 // (the store is one: the incoherent career comes last)
 // ---------- 4. a career saved in an incoherent state ----------
 const other = await startCareer({ seed: 'quirinale-incoerente', level: 'deputato', partyId: 'party-registro-p1-2019-51-ir', fast: true });

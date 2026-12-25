@@ -1,14 +1,14 @@
 // THE PROMOTION OF THE DAY on the opening page: what to propose (a pure choice) and its window. When it may appear and the note of the server are in ui/pass-promo.js: one a day for each account, one system for the
 // window and for the quiet bar of the game. The Pass comes first, always near its end; the other products only when the store really sells them, with the price the store gave. Nothing here invents a price or a deadline.
-import { AD_FREE } from '../data/billing-catalog.js?v=20261225-1';
-import { FREE, PREMIUM } from '../data/pass-season.js?v=20261225-1';
-import { trapFocus } from './focus-trap.js?v=20261225-1';
-import { amountOf, esc, glyph, loadHubStyle, resourceName } from './hub-kit.js?v=20261225-1';
-import { chestSvg } from './prize-art.js?v=20261225-1';
-import { prizeArt } from './prize-view.js?v=20261225-1';
-import { niche } from './profile-art.js?v=20261225-1';
-import { leftText, romeMoment, seasonNowOf } from './season-text.js?v=20261225-1';
-import { avatarFullSvg } from './stage-art.js?v=20261225-1';
+import { AD_FREE } from '../data/billing-catalog.js?v=20261225-2';
+import { FREE, PREMIUM } from '../data/pass-season.js?v=20261225-2';
+import { trapFocus } from './focus-trap.js?v=20261225-2';
+import { amountOf, esc, glyph, loadHubStyle, resourceName } from './hub-kit.js?v=20261225-2';
+import { chestSvg } from './prize-art.js?v=20261225-2';
+import { prizeArt } from './prize-view.js?v=20261225-2';
+import { niche } from './profile-art.js?v=20261225-2';
+import { leftText, romeMoment, seasonNowOf } from './season-text.js?v=20261225-2';
+import { avatarFullSvg } from './stage-art.js?v=20261225-2';
 
 const DAY = 86_400_000;
 export const NEAR_END_DAYS = 10, REST_DAYS = 6;   // the last days of a season; how long a product answered «Non ora» is left alone

@@ -43,7 +43,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version }) => {
       const ok = await S(`try { await store.startActivityScene(${JSON.stringify(id)}, { quick: false${activity === 'cittadini' ? ", target: 'anziani'" : ''} }); return true; } catch (e) { return String(e.message); }`);
       if (ok !== true) { console.log(`(${id}: ${ok})`); break; }
       await wait(() => evaluate(`Boolean(document.querySelector('.st-svg'))`), 8000);
-      knownNames.push(...await evaluate(`import('/src/core/store.js?v=${version}').then(m => (m.store.getState().scene?.cast ?? []).flatMap(c => [c.name, c.name.split(' ').slice(1).join(' ')]).filter(Boolean))`));
+      knownNames.push(...await evaluate(`import('/src/core/store.js?v=${version}').then(m => (m.store.getState().scene?.cast ?? []).flatMap(c => [c.name, c.name.split(' ').slice(1).join(' '), c.name.split(' ').at(-1)]).filter(Boolean))`));
       let step = 0;
       for (let guard = 0; guard < 14; guard++) {
         const node = await evaluate(`document.querySelector('.scene')?.dataset.sceneNode ?? ''`);
@@ -68,7 +68,7 @@ await withBrowser(async ({ evaluate, goto, waitFor: wait, pause, version }) => {
     }
   }
   await S(`store.advance(7); store.startTalkShowScene({ source: 'attivita', showId: 'tg-sera' }); return true;`); await wait(() => evaluate(`Boolean(document.querySelector('.st-svg'))`), 8000);
-  knownNames.push(...await evaluate(`import('/src/core/store.js?v=${version}').then(m => (m.store.getState().scene?.cast ?? []).flatMap(c => [c.name, c.name.split(' ').slice(1).join(' ')]).filter(Boolean))`)); await scan('studio', evaluate, '.scene'); await S(`store.sceneAbandon(); return true;`); await pause(300);
+  knownNames.push(...await evaluate(`import('/src/core/store.js?v=${version}').then(m => (m.store.getState().scene?.cast ?? []).flatMap(c => [c.name, c.name.split(' ').slice(1).join(' '), c.name.split(' ').at(-1)]).filter(Boolean))`)); await scan('studio', evaluate, '.scene'); await S(`store.sceneAbandon(); return true;`); await pause(300);
   // ---- Home with the activities, the guide
   await evaluate(`location.hash = '#panoramica'; true`); await pause(1500);
   await evaluate(`document.querySelectorAll('details').forEach(d => d.open = true); true`);

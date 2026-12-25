@@ -1,9 +1,9 @@
-import { DATA_SOURCES } from '../data/schema.js?v=20261225-1';
-import { formatDate } from './time.js?v=20261225-1';
-import { AREA_BY_ID, CAMP_PRIORITIES, DECREE_RULES, FINANCING, GOVERNMENT_LINES, MINISTRIES, POLICY_AREAS, SPENDING_REVIEW, STAGE_WEEKS, areaOf, governmentKindOf } from '../data/simulation/policy-rules.js?v=20261225-1';
-import { BUDGET_SECTORS } from '../data/simulation/project-rules.js?v=20261225-1';
-import { evaluateAdvancement } from './progression-engine.js?v=20261225-1';
-import { absentOf, groupLine, spreadAbsent, splitGroupVote } from './vote-engine.js?v=20261225-1';
+import { DATA_SOURCES } from '../data/schema.js?v=20261225-2';
+import { formatDate } from './time.js?v=20261225-2';
+import { AREA_BY_ID, CAMP_PRIORITIES, DECREE_RULES, FINANCING, GOVERNMENT_LINES, MINISTRIES, POLICY_AREAS, SPENDING_REVIEW, STAGE_WEEKS, areaOf, governmentKindOf } from '../data/simulation/policy-rules.js?v=20261225-2';
+import { BUDGET_SECTORS } from '../data/simulation/project-rules.js?v=20261225-2';
+import { evaluateAdvancement } from './progression-engine.js?v=20261225-2';
+import { absentOf, groupLine, spreadAbsent, splitGroupVote } from './vote-engine.js?v=20261225-2';
 
 export const CHAMBERS = Object.freeze({
   camera: { label: 'Camera dei deputati', shortLabel: 'Camera', source: DATA_SOURCES.REAL },
@@ -240,7 +240,8 @@ const weeksBetweenDates = (from, to) => Math.floor((Date.parse(`${to}T12:00:00Z`
 export const PAST_GOVERNMENTS_LIMIT = 12;
 const HISTORY_LIMIT = 700;
 // A Government that has ended is kept small: the evaluations of the ministers shrink to the last one, the dossiers to what they came to, the life of the cabinet (requests, clashes, Councils) to the last few: they are told by the history, and the state of a career of thirty years must stay within what the browser can store.
-const compactMinister = minister => ({ ...minister, ...(minister.traits ? { traits: { ...minister.traits, evaluations: (minister.traits.evaluations ?? []).slice(-1) } } : {}) });
+// A minister of a Government that has ended keeps who they were, how they were judged and why they left; what only served the weeks in office (the mood towards the player, the pressure, the next dossier) goes.
+const compactMinister = ({ nextDossierWeek, pressure, traits, ...minister }) => ({ ...minister, ...(traits?.evaluations?.length ? { traits: { evaluations: traits.evaluations.slice(-1) } } : {}) });
 const compactDossiers = list => (list ?? []).slice(-8).map(item => ({ id: item.id, kind: item.kind, area: item.area, title: item.title, portfolio: item.portfolio, openedDate: item.openedDate, due: item.due, status: item.status === 'aperto' ? 'decaduto' : item.status, progress: item.progress, source: item.source }));
 const pastGovernment = government => ({ ...government, ...(government.accord ? { accord: compactAccord(government.accord) } : {}), ...(Array.isArray(government.ministers) ? { ministers: government.ministers.map(compactMinister) } : {}), ...(Array.isArray(government.dossiers) ? { dossiers: compactDossiers(government.dossiers) } : {}), ...(government.life ? { life: { ...government.life, requests: [], conflicts: (government.life.conflicts ?? []).slice(-3), meetings: (government.life.meetings ?? []).slice(-3) } } : {}), confidenceVotes: (government.confidenceVotes ?? []).map(entry => ({ date: entry.date, result: entry.result, votes: (entry.votes ?? []).map(vote => ({ chamber: vote.chamber, yes: vote.yes, needed: vote.needed, total: vote.total, passed: vote.passed })), source: DATA_SOURCES.SIMULATION })) });
 export function archiveGovernment(parliament, patch = {}) {

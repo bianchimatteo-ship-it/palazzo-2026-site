@@ -7851,4 +7851,11 @@ export const ZIP56 = [
   ['consenso nel gruppo coinvolto +#', 'soutien dans le groupe concerné +#', 'apoyo en el grupo implicado +#', 'поддержка в затронутой группе +#'],
   ['visibilità fino a +#', 'visibilité jusqu’à +#', 'visibilidad hasta +#', 'известность до +#'],
   ['popolarità fino a +#', 'popularité jusqu’à +#', 'popularidad hasta +#', 'популярность до +#'],
+  ['al 31 dicembre 2025', 'au 31 décembre 2025', 'a 31 de diciembre de 2025', 'на 31 декабря 2025 года'],
+  ['al 1° gennaio 2026', 'au 1er janvier 2026', 'a 1 de enero de 2026', 'на 1 января 2026 года'],
+  ['ISTAT, popolazione residente 2026', 'ISTAT, population résidente 2026', 'ISTAT, población residente 2026', 'ISTAT, постоянное население, 2026'],
+  ['ISTAT, Indicatori demografici 2025', 'ISTAT, Indicateurs démographiques 2025', 'ISTAT, Indicadores demográficos 2025', 'ISTAT, Демографические показатели, 2025'],
+  ['ISTAT, Conti economici territoriali 2024', 'ISTAT, Comptes économiques territoriaux 2024', 'ISTAT, Cuentas económicas territoriales 2024', 'ISTAT, Региональные экономические счета, 2024'],
+  ['Adesioni #', 'Adhésions #', 'Altas #', 'Вступления: #'],
+  ['Abbandoni #', 'Départs #', 'Bajas #', 'Уходы: #'],
 ];

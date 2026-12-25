@@ -1,8 +1,8 @@
 // CLUBS AND TEAM CUPS in the pages of the Multiplayer: the club of the player (members, roles, messages, results), the clubs one may enter, the ladder of the clubs, the cups with their bracket. Real data only (worker-mp-clubs.js).
-import { mpCall } from '../core/mp-client.js?v=20261225-1';
-import { GAMES, LENGTHS } from '../data/match-rules.js?v=20261225-1';
-import { modeText } from './mp-career-view.js?v=20261225-1';
-import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261225-1';
+import { mpCall } from '../core/mp-client.js?v=20261225-2';
+import { GAMES, LENGTHS } from '../data/match-rules.js?v=20261225-2';
+import { modeText } from './mp-career-view.js?v=20261225-2';
+import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261225-2';
 const K = { data: null, cups: null, error: '', form: null, open: null, lineup: [], sent: '' };
 let redraw = () => {}, room = () => {};
 export const connectClubs = ({ draw, openRoom }) => { redraw = draw; room = openRoom; };
@@ -51,8 +51,9 @@ export function cupsBlock() {
 export const hub = () => { const c = K.data?.club; return c ? `${c.members.length} ${c.members.length === 1 ? 'membro' : 'membri'}` : K.data?.invites.length ? 'Hai un invito' : 'Fondane uno'; };
 const run = async (task, sent = '') => { K.error = ''; K.sent = ''; try { await task(); await loadClubs(); K.sent = sent; } catch (error) { K.error = error.message; } redraw(); return true; };
 const post = (path, body = {}) => mpCall('POST', path, body);
+export const CLUB_CONTROLS = '[data-cl-member],[data-cl-leave],[data-cl-join],[data-cl-refuse],[data-cl-open],[data-cl-enter],[data-cl-withdraw],[data-cl-tie],[data-cl-watch]';   // asked before waiting: a press on anything else is answered at once
 export async function clickClubs(event) {
-  const el = event.target.closest('[data-cl-member],[data-cl-leave],[data-cl-join],[data-cl-refuse],[data-cl-open],[data-cl-enter],[data-cl-withdraw],[data-cl-tie],[data-cl-watch]'); if (!el) return false; const d = el.dataset;
+  const el = event.target.closest(CLUB_CONTROLS); if (!el) return false; const d = el.dataset;
   if (d.clMember) return run(() => post('/clubs/member', { name: d.clMember, act: d.act }));
   if (d.clLeave !== undefined) { if (!K.leaving) { K.leaving = true; setTimeout(() => { K.leaving = false; }, 6000); redraw(); return true; } K.leaving = false; return run(() => post('/clubs/leave')); }
   if (d.clJoin || d.clRefuse) return run(() => post('/clubs/join', { club: d.clJoin ?? d.clRefuse, ...(d.clRefuse ? { refuse: true } : {}) }));

@@ -10,7 +10,7 @@ const arg = name => process.argv.find(item => item.startsWith(`--${name}=`))?.sp
 const SHOTS = arg('shots'), QUICK = process.argv.includes('--quick'), JSON_OUT = process.argv.includes('--json');
 const VIEWPORTS = [[375, 667, 2], [320, 700, 2], [360, 800, 3], [375, 812, 3], [390, 844, 3], [414, 896, 2], [430, 932, 3], [768, 1024, 2], [1024, 768, 2], [1280, 800, 1], [1440, 900, 1], [1920, 1080, 1]];
 const ORIENT = (w, h) => [[w, h, 'portrait'], [h, w, 'landscape']];
-const PAGES = ['panoramica', 'carriera', 'calendario', 'finanze', 'partito', 'elezioni', 'sondaggi', 'parlamento', 'governo', 'quirinale', 'leggi', 'referendum', 'notizie', 'impostazioni', 'territori', 'politici', 'ricompense'];
+const PAGES = ['panoramica', 'carriera', 'calendario', 'finanze', 'partito', 'elezioni', 'sondaggi', 'parlamento', 'governo', 'quirinale', 'leggi', 'referendum', 'notizie', 'impostazioni', 'territori', 'politici', 'ricompense', 'social', 'trattative', 'paese', 'persone', 'vita', 'attuazione'];
 // The whole audit takes longer than a check may last: it is run in parts, --only=<sizes> and --pages=<pages> (the parts together are the audit; docs/qa/master-upgrade-2026-12.md says which were run).
 const PART = arg('pages')?.split(','), WALK = PART ? PAGES.filter(page => PART.includes(page)) : PAGES;
 const sizes = [];

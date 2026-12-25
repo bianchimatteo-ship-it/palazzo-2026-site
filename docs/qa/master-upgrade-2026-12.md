@@ -1801,10 +1801,28 @@ Schermate nuove: `zip58/menu/` e `zip58/proteste/` (cinque lingue).
 
 Non provato: il gioco aperto sul sito TEST, perché serve la password del titolare.
 
+## 6zf. ZIP59 — Master Release Completion (25/12/2026)
+
+Il rapporto di questo intervento, con i 19 punti richiesti, è **[consegna-zip59.md](consegna-zip59.md)**. Le prove che toccano al titolare sono in [collaudo-titolare.md](collaudo-titolare.md).
+
+In breve:
+
+| Parte | Stato |
+|---|---|
+| Multiplayer equivalente alla carriera | PASS in Chrome e sul servizio locale: 100 attività su 100, 31 pagine su 31 uguali. Due telefoni veri: BLOCKED |
+| 2 contro 2, 3 contro 3, spettatori, club e coppe | PASS in locale |
+| Scenari alternativi con regole, regioni e volti propri | PASS |
+| Partito, campagna, trattative, social, territorio | PASS |
+| Pacchetto Completo, quindici reazioni, casse | PASS simulato; prodotti negli store da creare |
+| Pass e stagione | Premi e durata invariati; date da confermare |
+| Lingue | PASS: nessuna frase italiana nei controlli delle altre quattro lingue |
+| Scene | 60 fotogrammi al secondo in Chrome, anche con il processore quattro volte più lento |
+| Production | Non modificata |
+
 ## 9. Non fatto / limiti (dichiarati)
 - **Persone e liste, Organizzazione, Sondaggi, Territori, Leggi e Attuazione, Finanze, Percorso**: ricevono lo strato globale (palette, pulsanti, schede) e i miglioramenti puntuali elencati in §6 e §6c; **non** una ristrutturazione completa di ogni sottopagina (non ho ridisegnato da zero ogni scheda: ho aggiunto riepiloghi, grafici e azioni dirette dove mancavano). Sondaggi ha già grafici per tipo di voto (ciambelle, barre impilate, forbici): non ne ho aggiunti altri.
-- **Territori**: nessuna demografia estesa (natalità, migrazioni, reddito, imprese): il motore sociale non ha queste serie e non si inventano dati. Il confronto comunale/provinciale è fatto al livello della regione (i comuni e le province non hanno indicatori propri nel motore).
-- **Animazioni**: aggiornato nel §6d (gesti dei personaggi, ascolto del Director). Scene a piena animazione non misurate in FPS sotto throttling; nessuna prova su telefono reale.
+- **Territori**: da ZIP59 ci sono popolazione, nascite, migrazioni, redditi e imprese da fonti ufficiali, con anno e fonte. Alcune voci esistono solo per area o per l'Italia e lo dicono; i valori dei comuni sono stime dichiarate.
+- **Animazioni**: misurate in ZIP59 (60 fotogrammi al secondo in Chrome, anche rallentato quattro volte). Nessuna prova su un telefono vero.
 - **Attività e decisioni**: bilanciamento rivisto nel §6d (limiti settimanali, `check-activity-balance`); costi, requisiti, ruoli e livelli non modificati (coerenti per script).
-- **Vita personale**: bilanciamento dei legami con giocatore negligente da rivedere (scendono a «Distante» in modo deciso).
+- **Vita personale**: legami riequilibrati in ZIP59.
 - Scatti a schermo intero e dispositivi fisici: non eseguiti da me; verifica autenticata del TEST: da eseguire a cura dell’utente (`verify:test-deploy`).

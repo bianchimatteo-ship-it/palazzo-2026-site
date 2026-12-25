@@ -157,3 +157,6 @@ Suite nuove: `check-mp-tracks` (motore e regole), `check-mp-tracks-server` (Work
 | Tempo | a turni, senza scadenze reali | a turni con scadenza, in diretta o senza fine |
 | Premi del Pass e oggetti | solo estetici | solo estetici |
 
+## 10. ZIP59 (25/12/2026): la Carriera Multiplayer
+
+Le righe sopra che dicono «2 contro 2, club e spettatori non realizzati» e «nessuna pausa» valgono per i duelli rapidi. Dalla ZIP59 esiste la **Carriera Multiplayer** (`worker-mp-career.js`, `worker-mp-clubs.js`, `src/core/mp-engine.js`): carriera intera sul server, squadre, spettatori, club, coppe, pause e sostituti. Matrice: [multiplayer-equivalence.md](multiplayer-equivalence.md). Rapporto: [qa/consegna-zip59.md](qa/consegna-zip59.md).

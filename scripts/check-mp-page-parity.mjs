@@ -1,0 +1,54 @@
+// EVERY PAGE OF THE CAREER, TWICE: inside a Multiplayer match and as a career played alone, on the SAME state (the career of the match, carried into a career of the browser). For each page the two are compared for what the player gets:
+// components, fonts, avatars, figures (KPI), charts, animations, numbers written, actions, closed actions with their reason. What may differ is written in ALLOWED, with the reason. The result feeds docs/multiplayer-equivalence.md.
+//   node scripts/check-mp-page-parity.mjs [--write] [--start=comunale|provinciale|regionale|deputato|senatore|europeo] [--scenario=repubblica|dittatura|…]
+import { readFile, writeFile } from 'node:fs/promises';
+import { chromeAvailable, pause, waitFor, withBrowser } from './lib/browser.mjs';
+if (!chromeAvailable) { console.log('Chrome non disponibile: NON ESEGUITO.'); process.exit(0); }
+const opt = (name, other) => process.argv.find(item => item.startsWith(`--${name}=`))?.split('=')[1] ?? other, START = opt('start', 'comunale'), SCENARIO = opt('scenario', 'repubblica'), WRITE = process.argv.includes('--write');
+const port = 20000 + Math.floor(Math.random() * 9000); process.argv[2] = String(port); const { db } = await import('./mp-dev-server.mjs');
+const ui = await readFile(new URL('./check-mp-career-ui.mjs', import.meta.url), 'utf8'), PAGES = JSON.parse(`[${ui.match(/const PAGES = \[([^\]]+)\]/)[1].replaceAll("'", '"')}]`).filter(id => id !== 'multiplayer');
+let passed = 0; const failures = [], ok = (cond, label, extra = '') => { if (cond) passed++; else { failures.push(label); console.log(`FAIL ${label} ${extra}`); } };
+const P = '/careers', api = (who, method, path, body) => fetch(`http://127.0.0.1:${port}/api/mp${path}`, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${who}`, 'idempotency-key': Math.random().toString(36).slice(2).padEnd(12, 'x') }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+const draftOf = (firstName, region, municipality, code, province) => ({ firstName, lastName: 'Prova', birthDate: '1980-05-05', gender: 'donna', region, municipality, municipalityCode: code, provinceCode: province, provinceName: municipality, provinceType: 'Provincia', previousProfession: 'Insegnante', partyMode: 'existing', partyId: 'party-registro-p1-2017-41-ir', policyPositions: { economia: 3, welfare: 3, ambiente: 3, europa: 3 }, initialLevel: 'comunale', ...(START === 'deputato' ? { parliamentStartMode: 'real-context', parliamentaryGroupId: 'cam-xix-02' } : START === 'senatore' ? { parliamentStartMode: 'real-context', parliamentaryGroupId: 'senato-xix-gruppo-49' } : {}) });
+// what a page gives to the player (read in the page)
+const READ = `(() => { const w = document.querySelector('.page-wrap'), seen = [...w.querySelectorAll('*')].filter(e => e.getClientRects().length), text = w.innerText, names = new Set();
+  for (const e of seen) for (const c of e.classList) if (!/^(is|has|tone|mood)-|-\\d+$/.test(c)) names.add(c);
+  const fonts = new Set(seen.filter(e => e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())).map(e => getComputedStyle(e).fontFamily.split(',')[0].replace(/"/g, '')));
+  const act = seen.filter(e => e.matches('button, a[href], select, input, textarea, summary, [role=button]')), kind = e => [...e.attributes].filter(a => a.name.startsWith('data-') && !/i18n|remember|fold/.test(a.name)).map(a => a.name).sort().join('+') || e.tagName;
+  return { names: [...names].sort(), fonts: [...fonts].sort(), avatars: seen.filter(e => e.matches('svg.avatar, .avatar svg, [class*=avatar], [class*=portrait]')).length, charts: seen.filter(e => e.tagName === 'svg' && (e.querySelectorAll('path,rect,circle,line').length > 5)).length,
+    figures: (text.match(/\\d+(?:[.,]\\d+)*/g) ?? []).length, text, words: text.split(/\\s+/).length, actions: act.length, kinds: [...new Set(act.map(kind))].sort(), closed: act.filter(e => e.disabled || e.getAttribute('aria-disabled') === 'true').length, motion: seen.filter(e => { const s = getComputedStyle(e); return s.animationName !== 'none' || s.transitionDuration.split(',').some(d => parseFloat(d) > 0); }).length, bg: getComputedStyle(document.body).backgroundColor }; })()`;
+const result = {};
+await waitFor(() => fetch(`http://127.0.0.1:${port}/api/mp/status`).then(r => r.ok));
+// who opens a match in a special mode needs its right: the row a purchase would write
+await api('marco', 'GET', P); db.sqlite.exec('CREATE TABLE IF NOT EXISTS entitlements (user_id TEXT, entitlement TEXT, active INTEGER, source_token_hash TEXT, expires_at INTEGER, state TEXT, updated_at TEXT)');
+for (const key of ['mode_monarchia', 'mode_crisi']) db.sqlite.prepare('INSERT INTO entitlements (user_id, entitlement, active, expires_at, state, updated_at) VALUES (?, ?, 1, NULL, NULL, ?)').run('u-marco', key, new Date().toISOString());
+const made = await api('marco', 'POST', P, { config: { game: 'carriera', weeks: 26, start: START, scenario: SCENARIO }, draft: draftOf('Marco', 'Lombardia', 'Bergamo', '016024', '016') }); if (!made.room) throw new Error(made.error);
+const joined = await api('giulia', 'POST', `${P}/join`, { code: made.room.code, draft: draftOf('Giulia', 'Toscana', 'Siena', '052032', '052') }), id = joined.room.id;
+try {
+  await withBrowser(async ({ evaluate, send, viewport, goto, errors }) => {
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('politicando.account.v1', JSON.stringify({ username: 'giulia', token: 'giulia' })); localStorage.setItem('politicando.settings.v1', JSON.stringify({ newsPopup: 'off', language: 'it', weeklyReport: 'off', interfaceMotion: 'full', sceneMotion: 'full' })); } catch {}` });
+    const has = sel => evaluate(`!!document.querySelector(${JSON.stringify(sel)})`), click = sel => evaluate(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true; })()`), wait = (test, ms = 15000) => waitFor(test, ms).then(() => true, () => false);
+    const S = body => evaluate(`(async () => { const v = document.querySelector('script[type=module]').src.split('v=')[1], { store } = await import('/src/core/store.js?v=' + v); ${body} })()`);
+    const look = async side => { for (const page of PAGES) { await evaluate(`document.querySelectorAll('[data-report-close],[data-news-popup-close]').forEach(b => b.click()); location.hash = ${JSON.stringify(page)}; true`); await wait(() => evaluate(`document.querySelector('.page-wrap')?.innerText.length > 60 && !/Carico la pagina/.test(document.querySelector('.page-wrap').innerText)`), 6000);
+      let size = -1; for (let i = 0; i < 25; i++) { await pause(110); const now = await evaluate(`document.querySelector('.page-wrap').innerHTML.length`); if (now === size) break; size = now; } let read = await evaluate(READ); for (let i = 0; i < 8; i++) { await pause(160); const again = await evaluate(READ); const still = again.motion === read.motion; read = again; if (still) break; } (result[page] ??= {})[side] = read; } };
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] }); await viewport(1280, 900, false); await goto(); await waitFor(() => has('[data-menu="multiplayer"]')); await click('[data-menu="multiplayer"]'); await wait(() => has(`[data-mc-enter="${id}"]`)); await click(`[data-mc-enter="${id}"]`);
+    ok(await wait(() => has('.mc-bar'), 20000) && await wait(() => has('.hqc, .home-section-heading')), 'la partita si apre');
+    await S(`for (const name of ['ascolto', 'associazioni']) try { store.performWeeklyActivity(name); } catch {} return true;`); await pause(1300); await look('partita');
+    const save = await S("return JSON.stringify({ ...store.getState(), exportedAt: new Date().toISOString(), exportedBy: 'POLITICANDO 2026' });"); ok(typeof save === 'string' && save.length > 1000, 'la carriera della partita si legge');
+    await click('[data-mc-go="exit"]'); await wait(async () => !await has('.mc-bar')); const fresh = async () => { await evaluate(`sessionStorage.clear(); history.replaceState(null, '', '/'); true`); await goto(''); await waitFor(() => has('[data-menu]')); }; await fresh();
+    const put = await S(`const save = JSON.parse(${JSON.stringify(save)}); try { store.importGame(JSON.stringify(save)); store.save?.(); return 'ok'; } catch (error) { return error.message; }`); ok(put === 'ok', 'la stessa carriera si apre da soli', put);
+    await pause(900); await fresh(); await waitFor(() => has('[data-menu="continua"]')); await click('[data-menu="continua"]'); ok(await wait(() => has('.page-wrap')) && !await has('.mc-bar'), 'è una carriera da soli'); await look('da soli');
+    ok(errors.length === 0, 'nessun errore', errors.slice(0, 2).join(' | ').slice(0, 400));
+  }, { serverPort: port, language: 'it', voter: false, night: true });
+} catch (error) { failures.push(error.message); console.log('ERR', error.stack?.slice(0, 500)); }
+// what a match may lack (off on purpose, docs/multiplayer-equivalence.md) and what it may add
+const ALLOWED = { names: /^(mc-|mrec|ad-|ads|promo|reward|premio|save|slot|cloud|account)/, kinds: /ad|reward|promo|save|slot|cloud|account|version|export|import|menu|setting/ };
+const rows = PAGES.map(page => { const a = result[page]?.partita, b = result[page]?.['da soli']; if (!a || !b) { ok(false, `${page}: letta due volte`); return null; }
+  const missing = b.names.filter(n => !a.names.includes(n) && !ALLOWED.names.test(n)), lost = b.kinds.filter(k => !a.kinds.includes(k) && !ALLOWED.kinds.test(k)), near = (x, y) => Math.abs(x - y) <= Math.max(3, y * 0.08);
+  ok(missing.length === 0, `${page}: stessi componenti`, missing.join()); ok(lost.length === 0, `${page}: stesse azioni`, lost.join()); ok(a.fonts.join() === b.fonts.join(), `${page}: stessi caratteri`, `${a.fonts} / ${b.fonts}`); ok(a.bg === b.bg, `${page}: stesso sfondo`, `${a.bg} / ${b.bg}`);
+  for (const key of ['avatars', 'charts', 'figures', 'actions', 'closed', 'motion']) ok(near(a[key], b[key]) || (key === 'motion' && a[key] > b[key]) /* bars still moving when read: the match must not have less */, `${page}: ${key}`, `${a[key]} / ${b[key]}`);
+  return { page, componenti: a.names.length, caratteri: a.fonts.length, volti: a.avatars, disegni: a.charts, cifre: a.figures, azioni: a.actions, chiuse: a.closed, movimento: a.motion }; }).filter(Boolean);
+if (process.env.SHOW) for (const side of ['partita', 'da soli']) console.log(`== ${side}\n${result[process.env.SHOW]?.[side]?.text}`);
+console.table(rows);
+if (WRITE && !failures.length) await writeFile(new URL('../docs/qa/parita-pagine.json', import.meta.url), `${JSON.stringify(rows, null, 1)}\n`);
+console.log(`check-mp-page-parity (${SCENARIO}, ${START}): ${passed} superati, ${failures.length} falliti`); process.exit(failures.length ? 1 : 0);

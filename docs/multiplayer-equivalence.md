@@ -4,7 +4,7 @@
 Nella carriera Multiplayer ogni giocatore ha una carriera intera, calcolata sul server con lo stesso motore della carriera singola (`src/core/store.js`, aperto da `src/core/mp-engine.js`). Le pagine sono le stesse, sullo stesso stato; il browser manda solo comandi e il server li ripete e li verifica.
 
 - Attività della settimana: **100 su 100** eseguite davvero in una partita di prova, con il ruolo che ciascuna richiede.
-- Pagine: **30**, tutte aperte in un browser dentro una partita (`scripts/check-mp-career-ui.mjs`).
+- Pagine: **32**, tutte aperte in un browser dentro una partita (`scripts/check-mp-career-ui.mjs`).
 - Chi non ha il ruolo vede l’attività e la pagina come nella carriera, con il requisito e il modo di arrivarci.
 - I duelli rapidi (Partito contro partito e Corsa a Palazzo Chigi, motore `duel/`) restano com’erano, con 56 attività: sono partite brevi su una sola plancia, non un sostituto della carriera.
 
@@ -115,38 +115,42 @@ Nella carriera Multiplayer ogni giocatore ha una carriera intera, calcolata sul 
 
 ## Pagine
 
-| Pagina | Indirizzo | Stato |
-|---|---|---|
-| Panoramica | `#panoramica` | Presente |
-| Percorso | `#carriera` | Presente |
-| Agenda | `#calendario` | Presente |
-| Eventi | `#eventi` | Presente |
-| Vita personale | `#vita` | Presente |
-| La sfida (solo in partita) | `#multiplayer` | Presente |
-| Il tuo partito | `#partito` | Presente |
-| Persone e rapporti | `#persone` | Presente |
-| Finanze | `#finanze` | Presente |
-| Partiti | `#partiti-lista` | Presente |
-| Elezioni | `#elezioni` | Presente |
-| Risultati | `#risultati` | Presente |
-| Sondaggi | `#sondaggi` | Presente |
-| Parlamento | `#parlamento` | Presente |
-| Governo | `#governo` | Presente |
-| Quirinale | `#quirinale` | Presente |
-| Leggi | `#leggi` | Presente |
-| Attuazione | `#attuazione` | Presente |
-| Iniziative | `#iniziative` | Presente |
-| Referendum | `#referendum` | Presente |
-| Territori | `#territori` | Presente |
-| Paese | `#paese` | Presente |
-| Società | `#societa` | Presente |
-| Diplomazia | `#diplomazia` | Presente |
-| Notizie | `#notizie` | Presente |
-| Politici | `#politici` | Presente |
-| Archivio | `#archivio` | Presente |
-| Cruscotto | `#cruscotto` | Presente |
-| Profilo | `#profilo` | Presente |
-| Impostazioni | `#impostazioni` | Presente |
+Ogni pagina è stata aperta due volte sullo stesso stato, dentro una partita e in una carriera da soli, e letta (`scripts/check-mp-page-parity.mjs`): stessi componenti, stessi caratteri, stesso sfondo, stessi volti, disegni, cifre, azioni, azioni chiuse e movimento. I numeri sono quelli della partita, alla prima settimana di un consigliere comunale.
+
+| Pagina | Indirizzo | Componenti | Volti | Disegni | Cifre | Azioni | Chiuse | In movimento | Rispetto alla carriera |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Panoramica | `#panoramica` | 198 | 5 | 4 | 157 | 245 | 1 | 157 | Uguale |
+| Percorso | `#carriera` | 68 | 0 | 0 | 77 | 26 | 1 | 27 | Uguale |
+| Agenda | `#calendario` | 46 | 0 | 0 | 36 | 20 | 0 | 17 | Uguale |
+| Eventi | `#eventi` | 17 | 0 | 0 | 2 | 5 | 0 | 0 | Uguale |
+| Vita personale | `#vita` | 16 | 0 | 0 | 1 | 6 | 0 | 1 | Uguale |
+| La sfida (solo in partita) | `#multiplayer` | — | — | — | — | — | — | — | Solo in partita |
+| Il tuo partito | `#partito` | 58 | 0 | 0 | 32 | 24 | 0 | 28 | Uguale |
+| Persone e rapporti | `#persone` | 12 | 0 | 0 | 1 | 5 | 0 | 0 | Uguale |
+| Finanze | `#finanze` | 95 | 0 | 0 | 73 | 122 | 32 | 55 | Uguale |
+| Partiti | `#partiti-lista` | 30 | 0 | 0 | 20 | 51 | 0 | 0 | Uguale |
+| Elezioni | `#elezioni` | 60 | 0 | 1 | 53 | 32 | 0 | 15 | Uguale |
+| Risultati | `#risultati` | 27 | 0 | 1 | 8 | 7 | 0 | 3 | Uguale |
+| Sondaggi | `#sondaggi` | 86 | 0 | 0 | 99 | 24 | 0 | 27 | Uguale |
+| Parlamento | `#parlamento` | 123 | 2 | 3 | 319 | 127 | 1 | 422 | Uguale |
+| Governo | `#governo` | 64 | 0 | 0 | 25 | 15 | 0 | 5 | Uguale |
+| Quirinale | `#quirinale` | 34 | 1 | 1 | 14 | 7 | 0 | 1 | Uguale |
+| Leggi | `#leggi` | 96 | 0 | 0 | 10 | 43 | 1 | 5 | Uguale |
+| Attuazione | `#attuazione` | 37 | 0 | 1 | 26 | 9 | 0 | 11 | Uguale |
+| Iniziative | `#iniziative` | 44 | 0 | 0 | 32 | 16 | 0 | 5 | Uguale |
+| Referendum | `#referendum` | 45 | 0 | 0 | 16 | 10 | 0 | 4 | Uguale |
+| Territori | `#territori` | 73 | 0 | 1 | 50 | 43 | 0 | 44 | Uguale |
+| Paese | `#paese` | 57 | 0 | 2 | 119 | 36 | 0 | 24 | Uguale |
+| Società | `#societa` | 36 | 0 | 0 | 4 | 9 | 0 | 3 | Uguale |
+| Diplomazia | `#diplomazia` | 12 | 0 | 0 | 1 | 0 | 0 | 0 | Uguale |
+| Notizie | `#notizie` | 27 | 0 | 0 | 5 | 17 | 0 | 2 | Uguale |
+| Politici | `#politici` | 28 | 0 | 0 | 145 | 57 | 0 | 0 | Uguale |
+| Archivio | `#archivio` | 33 | 0 | 0 | 26 | 57 | 0 | 0 | Uguale |
+| Cruscotto | `#cruscotto` | 36 | 0 | 0 | 4 | 9 | 0 | 3 | Uguale |
+| Profilo | `#profilo` | 41 | 2 | 2 | 13 | 7 | 0 | 7 | Uguale |
+| Impostazioni | `#impostazioni` | 38 | 0 | 0 | 10 | 83 | 0 | 22 | Uguale |
+| Trattative | `#trattative` | 25 | 0 | 0 | 30 | 25 | 0 | 5 | Uguale |
+| Social | `#social` | 33 | 0 | 0 | 20 | 33 | 9 | 6 | Uguale |
 
 ## Differenze volute
 

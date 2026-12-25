@@ -29,7 +29,7 @@ await withBrowser(async browser => {
   await evaluate(`localStorage.setItem('politicando.settings.v1', JSON.stringify({ newsPopup: 'off', sceneMotion: 'off', language: 'it', weeklyReport: 'on', weeksPerTurn: 1 })); true`);
   await goto(); await wait(() => evaluate('Boolean(document.querySelector("[data-menu=continua]"))')); await evaluate('document.querySelector("[data-menu=continua]").click(), true'); await wait(() => evaluate('Boolean(document.querySelector("[data-action=advance]"))'));
   await evaluate(`document.querySelector('[data-action="advance"]').click(); true`);
-  await wait(() => evaluate('Boolean(document.querySelector(".weekly-report"))'), 20000); await pause(800);
+  await wait(() => evaluate('Boolean(document.querySelector(".weekly-report .weekly-head"))'), 20000); await pause(800);
   for (const platform of ['android', 'ios']) {
     await evaluate(`document.documentElement.classList.remove('platform-ios', 'platform-android'); document.documentElement.classList.add('platform-${platform}'); true`);
     for (const [w, h, insets, label] of CASES) {

@@ -12,7 +12,7 @@ await withBrowser(async ({ evaluate, viewport, goto, pause, version }) => {
       const pose = { x: 300, y: 330, s: 1, posture, gesture, facing, visible: true };
       box.innerHTML = '<svg viewBox="0 0 600 400" width="600" height="400">' + m.actorSvg({ id: 'a', role: 'ospite', name: 'A' }, { ...pose, posture: 'stand' }, 'g') + '</svg>';
       const at = (el, x, y) => { const p = new DOMPoint(x, y).matrixTransform(el.getScreenCTM()); return [p.x, p.y]; };
-      const arm = box.querySelector('.st-arm-r'), fore = arm.querySelector('.st-fore'), hand = fore.querySelector('circle:last-of-type');
+      const arm = box.querySelector('.st-arm-r'), fore = arm.querySelector('.st-fore'), hand = fore.querySelector('.st-hand');
       out.push({ gesture, facing, posture, shoulder: at(arm, 44, -185), elbowUp: at(arm, 44, -151), elbowDown: at(fore, 44, -151), hand: at(hand, 44, -100), want: m.handOf({ ...pose, posture: 'stand' }), left: at(box.querySelector('.st-arm-l .st-fore'), -44, -100) });
     } box.remove(); return out; })`);
   const near = (a, b, d) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= d;

@@ -3528,4 +3528,11 @@ export const PHRASES = [
   ['notorietà fino a +#', 'visibility up to +#'],
   ['popolarità fino a +#', 'popularity up to +#'],
   ['reputazione fino a +#', 'reputation up to +#'],
+  ['al 31 dicembre 2025', 'on 31 December 2025'],
+  ['al 1° gennaio 2026', 'on 1 January 2026'],
+  ['ISTAT, popolazione residente 2026', 'ISTAT, resident population 2026'],
+  ['ISTAT, Indicatori demografici 2025', 'ISTAT, Demographic indicators 2025'],
+  ['ISTAT, Conti economici territoriali 2024', 'ISTAT, Regional economic accounts 2024'],
+  ['Adesioni #', 'Sign-ups #'],
+  ['Abbandoni #', 'Departures #'],
 ];

@@ -1,7 +1,7 @@
 // THE FIFTEEN REACTIONS OF THE PACK (data/reactions.js, `pack`): small scenes with a character of the game, drawn by the same hand as every avatar (ui/stage-art.js actorSvg), never an emoji and never one of the eight that were already there.
 // 150 x 150: a disc in the colour of the collection, the character that comes out of it, what the hands hold (it moves with the arm) and one movement each (`.go-*` in src/profile-items.css). Complete also when still.
-import { actorSvg } from './stage-art.js?v=20261225-1';
-import { DEFAULT_AVATAR } from '../core/avatar.js?v=20261225-1';
+import { actorSvg } from './stage-art.js?v=20261225-2';
+import { DEFAULT_AVATAR } from '../core/avatar.js?v=20261225-2';
 
 const TRE = ['#2f9566', '#f4f0e4', '#c8473a'], GOLD = '#d9b56b', PALE = '#f6e4b2', INK = '#1d1a16', PAPER = '#f7f1e2', SKIN = '#e6b48c';
 let serial = 0;

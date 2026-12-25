@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { playNewParts } from './new-parts.mjs';
 
 const root = new URL('../../', import.meta.url);
 const hashText = text => { let h = 2166136261; for (const char of String(text)) { h ^= char.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
@@ -257,7 +258,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (options.verify) { console.log(JSON.stringify(await verifyRoundtripFile({ file: options.verify, expected: options.expected ?? null, fast: options.fast !== false, seed: options.seed ?? null }))); process.exit(0); }
   const { seed = 'a', level = 'deputato', years = 5, checkpoints = [years], checkEvery = 13, fast = false, outDir = null, saveStates = false, resumeFrom = null, roundtrip = false } = options;
   const { checkInvariants } = await import(new URL('src/core/invariants.js', root));
-  const run = resumeFrom ? await resumeCareer({ seed, file: resumeFrom, fast }) : await startCareer({ seed, level, fast });
+  const run = resumeFrom ? await resumeCareer({ seed, file: resumeFrom, fast }) : await startCareer({ seed, level, fast, draft: options.founder ? { partyMode: 'new', partyId: '', partyName: 'Partito della Prova', partyAbbreviation: 'PDP', partyDescription: 'Partito simulato di prova', partyColor: '#264d82', partyOrientation: 'Centrismo civico', startingRole: null } : {} });
   const started = Date.now();
   const weeks = Math.round(years * 52.18);
   const marks = new Map(checkpoints.map(year => [Math.round(year * 52.18), year]));
@@ -275,7 +276,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     run.env.counter.calls = saved.mathRandom;
   }
   if (outDir) mkdirSync(outDir, { recursive: true });
+  // the newer parts (scripts/lib/new-parts.mjs) are played too; LONG_RUN_PARTS=0 leaves them out, to tell what they change
+  const parts = run.snapshot?.accumulators.parts ?? {}, withParts = process.env.LONG_RUN_PARTS !== '0';
   for (let week = from; week <= weeks; week++) {
+    if (withParts) playNewParts({ ...run, counts: parts });
     playWeek(run);
     const state = run.store.getState();
     // A game that stops moving (the clock or the weeks) is a block.
@@ -300,10 +304,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     // Progress for whoever watches the run (a stalled career is told from a slow one): one line every quarter of game time.
     if (week % 13 === 0) process.stdout.write(`${JSON.stringify({ type: 'progress', seed, level, week, weeks, date: state.clock?.currentDate ?? null, ms: Date.now() - started })}\n`);
     if (marks.has(week)) {
-      const checkpoint = { type: 'checkpoint', seed, level, years: marks.get(week), week, ms: Date.now() - started, fast: Boolean(fast), fingerprint: fingerprint(state), health: health(state), issues: [...seenIssues.values()].slice(0, 60), issueCount: seenIssues.size, mathRandom: run.env.counter.calls, activity: { lawsClosed: activity.lawsClosed.size, worldEvents: activity.worldEvents.size, governments: activity.governments.size, polls: activity.polls, longestWithoutGovernment: activity.longestWithoutGovernment } };
+      const checkpoint = { type: 'checkpoint', seed, level, years: marks.get(week), week, ms: Date.now() - started, fast: Boolean(fast), fingerprint: fingerprint(state), health: health(state), issues: [...seenIssues.values()].slice(0, 60), issueCount: seenIssues.size, mathRandom: run.env.counter.calls, parts: { ...parts }, partsSize: JSON.stringify([state.game?.social ?? 0, state.game?.talks ?? 0, state.game?.party?.org?.office ?? 0]).length, activity: { lawsClosed: activity.lawsClosed.size, worldEvents: activity.worldEvents.size, governments: activity.governments.size, polls: activity.polls, longestWithoutGovernment: activity.longestWithoutGovernment } };
       // The state file of this checkpoint: for resuming and for the export/import check (which is made by another process, and the run goes on untouched).
       const stateFile = outDir && saveStates ? checkpointFile(outDir, options, checkpoint.years, 'state') : null;
-      const snapshotText = () => JSON.stringify({ schema: STATE_SCHEMA, seed, level, years: checkpoint.years, week, streams: { id: run.env.idRand.getState(), decide: run.decide.getState() }, accumulators: { lawsClosed: [...activity.lawsClosed], worldEvents: [...activity.worldEvents], governments: [...activity.governments], polls: activity.polls, lastPollWeek: activity.lastPollWeek, withoutGovernment: activity.withoutGovernment, longestWithoutGovernment: activity.longestWithoutGovernment, seenIssues: [...seenIssues], lastWeekIndex, frozen, mathRandom: run.env.counter.calls }, save: run.store.exportSave() });
+      const snapshotText = () => JSON.stringify({ schema: STATE_SCHEMA, seed, level, years: checkpoint.years, week, streams: { id: run.env.idRand.getState(), decide: run.decide.getState() }, accumulators: { parts, lawsClosed: [...activity.lawsClosed], worldEvents: [...activity.worldEvents], governments: [...activity.governments], polls: activity.polls, lastPollWeek: activity.lastPollWeek, withoutGovernment: activity.withoutGovernment, longestWithoutGovernment: activity.longestWithoutGovernment, seenIssues: [...seenIssues], lastWeekIndex, frozen, mathRandom: run.env.counter.calls }, save: run.store.exportSave() });
       if (stateFile) writeAtomic(stateFile, snapshotText());
       if (roundtrip) {
         const file = stateFile ?? join(tmpdir(), `long-run-${process.pid}-${checkpoint.years}.state.json`);

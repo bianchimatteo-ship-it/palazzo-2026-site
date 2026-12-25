@@ -1,6 +1,7 @@
 // A real browser for the checks that need one: headless Chrome over the DevTools protocol, the game served by server.mjs on a free port, a clean profile (nothing of the
 // player's is touched). `withBrowser(callback)` gives the callback { evaluate, send, viewport, goto, waitFor, pause, errors, base, version } and cleans up. When Chrome is not
 // installed `chromeAvailable` is false: the checks skip themselves with a message.
+import { connect } from 'node:net';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -17,10 +18,14 @@ const mayNotWrite = file => process.argv.includes('--no-shots') || (!process.arg
 export const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const waitFor = async (check, timeout = 25000) => { const start = Date.now(); for (;;) { try { const value = await check(); if (value) return value; } catch { /* not yet */ } if (Date.now() - start > timeout) throw new Error('Tempo scaduto'); await pause(150); } };
 
+// A port nobody listens on: a browser or a server left behind by an interrupted check on the same number would answer in the place of the new one, and the check would talk to it and never end.
+const listening = port => new Promise(done => { const probe = connect({ port, host: '127.0.0.1' }); probe.once('connect', () => { probe.destroy(); done(true); }); probe.once('error', () => done(false)); });
+const freePort = async from => { for (let i = 0; i < 60; i++) { const port = from + Math.floor(Math.random() * 300); if (!await listening(port)) return port; } throw new Error(`Nessuna porta libera da ${from}`); };
+
 // `serverPort`: the game is already served there (a test that runs its own server, such as the local Worker of scripts/lib/local-worker.mjs); then no server.mjs is started.
 // `fresh`: a new clean Chrome profile is the default; two calls of withBrowser are two browsers that share nothing (no cache, no storage).
 export async function withBrowser(callback, { root = fileURLToPath(new URL('../..', import.meta.url)), serverPort = null, language = null, night = false, voter = true } = {}) {
-  const port = serverPort ?? 4600 + Math.floor(Math.random() * 300), debug = 9700 + Math.floor(Math.random() * 300);
+  const port = serverPort ?? await freePort(4600), debug = await freePort(9700);
   const server = serverPort ? { kill() {} } : spawn(process.execPath, ['server.mjs'], { cwd: root, env: { ...process.env, PORT: String(port) }, stdio: 'ignore' });
   const profile = await mkdtemp(join(tmpdir(), 'politicando-browser-'));
   // Chrome refuses to start its sandbox as root (containers, CI): there it runs without it.

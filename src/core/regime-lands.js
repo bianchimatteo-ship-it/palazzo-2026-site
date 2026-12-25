@@ -1,7 +1,7 @@
 // The regions under a regime. An alternative career is lived in a State, but the power has a geography: every region holds more or less to who commands, someone governs it in the name of the power, and the player
 // comes from one of them (the comune chosen in the creator): there every move counts more. Lands follow the same week as the regime; nothing here is a measure of the real regions: they are figures of the game.
-import { identityOf } from './identity.js?v=20261225-1';
-import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-1';
+import { identityOf } from './identity.js?v=20261225-2';
+import { ITALIAN_REGIONS } from '../data/regions.js?v=20261225-2';
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 const round = value => Math.round(value * 10) / 10;
 const hash = text => { let h = 2166136261; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };

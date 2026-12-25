@@ -1,8 +1,8 @@
 // The profile of ANOTHER player, read only (GET /api/mp/users/<public name>/profile): what its owner lets this person see, the matches between players, and what can be done — challenge, add, report or block. Loaded the first time it is opened.
-import { publicBody } from './hub-profile.js?v=20261225-1';
-import { playEffect } from './profile-items.js?v=20261225-1';
-import { empty, esc, glyph, loading, loadHubStyle, number } from './hub-kit.js?v=20261225-1';
-import { trapFocus } from './focus-trap.js?v=20261225-1';
+import { publicBody } from './hub-profile.js?v=20261225-2';
+import { playEffect } from './profile-items.js?v=20261225-2';
+import { empty, esc, glyph, loading, loadHubStyle, number } from './hub-kit.js?v=20261225-2';
+import { trapFocus } from './focus-trap.js?v=20261225-2';
 
 // `read` → { profile } or throws; `relation`: 'friend' | 'sent' | 'received' | 'none' | 'me'. Resolves with what the player chose: 'challenge', 'add', 'report' or null.
 export async function openPlayerSheet({ name, read, relation = 'none', translate = () => {}, doc = globalThis.document }) {
