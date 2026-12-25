@@ -1,6 +1,6 @@
 // MULTIPLAYER — the parties of the archive of the career, for the screens of a match: loaded once, only when somebody needs them (the choice of the party, or the logo of a real party on a match screen).
 // The server speaks of a real party by its id only (an established one, or a record of the archive): here the id finds its record, its usual mark and its logo.
-import { catalogIdentity, isCatalogParty } from '../data/mp-party-identity.js?v=20261225-4';
+import { catalogIdentity, isCatalogParty } from '../data/mp-party-identity.js?v=20261225-5';
 
 // The records of the archive that ARE one of the established parties of the match under another registered name: chosen, they play as that party (its usual name, mark and colour)
 const ARCHIVE_BASELINE = Object.freeze({ 'party-registro-p1-2014-04-ir': 'ai-fdi', 'party-registro-p1-2015-20-ir': 'ai-fi', 'party-registro-p1-2017-41-ir': 'ai-lega', 'coalition-alleanza-verdi-sinistra': 'ai-avs' });
@@ -10,7 +10,7 @@ export async function loadParties() {
   archive.state = 'loading';
   archive.promise = (async () => {
     try {
-      const [data, logos, shared] = await Promise.all([import('../data/repositories/real-data.js?v=20261225-4'), import('../data/repositories/personal-logos.js?v=20261225-4'), import('../data/repositories/admin-sync.js?v=20261225-4')]);
+      const [data, logos, shared] = await Promise.all([import('../data/repositories/real-data.js?v=20261225-5'), import('../data/repositories/personal-logos.js?v=20261225-5'), import('../data/repositories/admin-sync.js?v=20261225-5')]);
       await data.loadRealCollections(['parties', 'politicalMovements', 'coalitions', 'partyLeaderships', 'politicalFigures']);
       const db = data.realDatabase;
       archive.parties = [...(db.parties ?? []), ...(db.politicalMovements ?? []), ...(db.coalitions ?? []).filter(item => ARCHIVE_BASELINE[item.id])].filter(isCatalogParty);

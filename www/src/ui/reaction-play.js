@@ -1,6 +1,6 @@
 // A reaction moves once, when it is sent or when it arrives, for as long as its gesture lasts: the pages that show it can be drawn again in the meantime (a message, a poll, the keyboard) and it goes on from where it was, it never
 // starts over by itself. A touch on the picture plays it again. Nothing is kept after the page is closed: whoever comes back finds the messages still.
-import { reactionSvg } from './prize-art.js?v=20261225-4';
+import { reactionSvg } from './prize-art.js?v=20261225-5';
 export const REACTION_TIME = 3000;
 const since = new Map(), clock = () => performance.now();
 export const isPlaying = (key, length = REACTION_TIME) => since.has(key) && clock() - since.get(key) < length;

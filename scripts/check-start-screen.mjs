@@ -42,7 +42,7 @@ await withBrowser(async browser => {
   let state = await menu();
   check(state.order[0] === 'nuova', `Senza carriera la prima azione è «Nuova partita» (ordine: ${state.order.join(', ')}).`);
   check(!state.order.includes('continua') && !state.continueCard, 'Senza carriera non c’è «Continua»: nessun pannello vuoto o finto.');
-  check(JSON.stringify(state.order.slice(1)) === JSON.stringify(['multiplayer', 'negozio', 'profilo', 'carica', 'hall', 'loghi', 'account', 'guida', 'impostazioni']), `Poi le carriere già fatte, i loghi personali e l’aiuto: ${state.order.slice(1).join(', ')}.`);
+  check(JSON.stringify(state.order.slice(1)) === JSON.stringify(['multiplayer', 'negozio', 'ricompense', 'profilo', 'carica', 'hall', 'loghi', 'account', 'guida', 'impostazioni']), `Poi le carriere già fatte, i loghi personali e l’aiuto: ${state.order.slice(1).join(', ')}.`);
   check(state.groups.join('|') === 'Il tuo account|Le tue carriere|Aiuto e opzioni', `Gruppi: ${state.groups.join(' | ')}.`);
   check(await evaluate(`[...document.querySelectorAll('.menu-group')].every(el => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)') && !document.querySelector('.menu-shell .is-engraving')`), 'Nessun riquadro grigio dietro ai gruppi e nessun grande cerchio.');
   check(state.facts.length > 0 && state.facts.every(value => Number(value.replace(/\D/g, '')) > 0), `I numeri del gioco sono quelli dei dati caricati, mai zero o vuoti (${state.facts.join(', ')}).`);

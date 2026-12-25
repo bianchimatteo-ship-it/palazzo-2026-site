@@ -50,8 +50,8 @@ const members = async (campaigns) => {
   const body = src.slice(src.indexOf('export function renderOrganizationPanel'), src.indexOf('// The secretariat and the committees'));
   // the panel is now three tabs: Organizzazione e struttura (Struttura → Tesseramento → Decisioni e conflitti → Sezioni e territorio), Dirigenti e incarichi (Segreteria e incarichi), Congresso; the summary stays above the tabs
   const at = token => body.indexOf(token);
-  const structure = ['band(\'struttura\'', 'band(\'tesseramento\'', 'band(\'decisioni\'', 'band(\'attivita\''].map(at);
+  const structure = ['part(\'struttura\'', 'part(\'tesseramento\'', 'part(\'decisioni\'', 'part(\'attivita\''].map(at);
   ok(structure.every(i => i > 0) && structure.every((v, i) => !i || v > structure[i - 1]), 'Organizzazione e struttura: Struttura, Tesseramento, Decisioni e conflitti, Sezioni e territorio, in quest’ordine.');
-  ok(at('const leadersBlock') > at('const structureBlock') && at('${staffingBand(') > at('const leadersBlock') && at('${officialsPanel(') > at('${staffingBand('), 'Dirigenti e incarichi: Segreteria e incarichi, poi i dirigenti territoriali.');
-  ok(at('band(\'riepilogo\'') > 0 && at('band(\'riepilogo\'') < at('${tabs}') && at('${tabs}') < at('${tab === \'struttura\''), 'Il riepilogo resta sopra le tre schede (Organizzazione e struttura, Dirigenti e incarichi, Congresso).'); }
+  ok(at('const leadersBlock') > at('const structureBlock') && at('${staffingBand(') > at('const leadersBlock') && at('officialsPanel(state)') > at('${staffingBand('), 'Dirigenti e incarichi: Segreteria e incarichi, poi i dirigenti territoriali.');
+  ok(at('data-org-band="riepilogo"') > 0 && at('data-org-band="riepilogo"') < at('${tabs}') && at('${tabs}') < at('${tab === \'struttura\''), 'Il riepilogo resta sopra le tre schede (Organizzazione e struttura, Dirigenti e incarichi, Congresso).'); }
 console.log(`Tesseramento verificato: ${checks} controlli superati.`);

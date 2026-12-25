@@ -1,7 +1,7 @@
 // Before a Premium day is paid (and only there): what is bought, when it expires, and the odds of every prize. Both stores ask that the odds of a random prize are told before the purchase and next to it; the page of the wheel does not carry them.
 // The numbers are the ones the Worker draws from (data/wheel.js). `openWheelOdds()` answers true when the player goes on.
-import { WHEEL, WHEEL_TOTAL } from '../data/wheel.js?v=20261225-4';
-import { amountOf, esc, glyph, loadHubStyle, resourceArt, resourceName } from './hub-kit.js?v=20261225-4';
+import { WHEEL, WHEEL_TOTAL } from '../data/wheel.js?v=20261225-5';
+import { amountOf, esc, glyph, loadHubStyle, resourceArt, resourceName } from './hub-kit.js?v=20261225-5';
 const percent = weight => `${(weight / WHEEL_TOTAL * 100).toFixed(1).replace('.', ',')} %`;
 export const oddsList = kind => `<ul class="wo-list">${['funds', 'treasury', 'capital', 'prep'].map(type => `<li>${resourceArt(type, 48)}<b>${esc(resourceName(type))}</b><dl>${WHEEL[kind].filter(item => item.type === type).sort((a, b) => a.amount - b.amount).map(item => `<div><dt data-no-translate>${esc(amountOf(item))}</dt><dd data-no-translate>${percent(item.weight)}</dd></div>`).join('')}</dl></li>`).join('')}</ul>`;
 export async function openWheelOdds({ price = null, action = '', note = '', translate = () => {}, doc = document }) {

@@ -1,14 +1,14 @@
 // «Deposito premi»: the prize of the day and its week, the vouchers waiting, the career that receives them with what it would really get, the prizes by state (to take, to unlock, taken, expired). A drawing from the snapshot of deposit-service.js.
-import { REASONS, SOURCES, voucherFor } from '../data/rewards-center.js?v=20261225-4';
-import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261225-4';
-import { chestSvg } from './prize-art.js?v=20261225-4';
-import { coin, itemPicture, natureOf, originOf, prizeName } from './prize-view.js?v=20261225-4';
-import { FREE, rewardAt } from '../data/pass-season.js?v=20261225-4';
-import { levelTotal, partsOf, rewardArt } from './hub-pass.js?v=20261225-4';
-import { ACHIEVEMENTS, TIERS } from '../data/achievements.js?v=20261225-4';
-import { medal } from './profile-art.js?v=20261225-4';
-import { tierPrize } from './hub-achievements.js?v=20261225-4';
-import { amountOf, bar, chip, dateText, empty, esc, glyph, loading, notice, number, resourceArt, RESOURCE_GLYPH, resourceName } from './hub-kit.js?v=20261225-4';
+import { REASONS, SOURCES, voucherFor } from '../data/rewards-center.js?v=20261225-5';
+import { CHEST_KINDS, CHEST_SOURCES } from '../data/chests.js?v=20261225-5';
+import { chestSvg } from './prize-art.js?v=20261225-5';
+import { coin, itemPicture, natureOf, originOf, prizeName } from './prize-view.js?v=20261225-5';
+import { FREE, rewardAt } from '../data/pass-season.js?v=20261225-5';
+import { levelTotal, partsOf, rewardArt } from './hub-pass.js?v=20261225-5';
+import { ACHIEVEMENTS, TIERS } from '../data/achievements.js?v=20261225-5';
+import { medal } from './profile-art.js?v=20261225-5';
+import { tierPrize } from './hub-achievements.js?v=20261225-5';
+import { amountOf, bar, chip, dateText, empty, esc, glyph, loading, notice, number, resourceArt, RESOURCE_GLYPH, resourceName } from './hub-kit.js?v=20261225-5';
 
 const DAYS = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 const KIND = { emissione: 'Ricevuto', assegnazione: 'Assegnato', consegna: 'Accreditato', rifiuto: 'Non applicabile', rimborso: 'Rimborsato', trasferimento: 'Tornato nel deposito', scadenza: 'Scaduto' };

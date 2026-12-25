@@ -1,9 +1,9 @@
 // MULTIPLAYER — the logo of one's own party from a file, with the SAME editor of the new career (ui/logo-editor-view.js, core/logo-editor.js): crop, zoom, transparency, dominant colour. What leaves the device is only the
 // finished picture, reduced to at most 192 pixels and 24 KB; the original file stays here. Loaded when the player chooses «Carica un file».
-import { drawLogoEditor, exportLogo, measureBackground, panFromDrag, renderLogoEditor } from './logo-editor-view.js?v=20261225-4';
-import { createEditorState } from '../core/logo-editor.js?v=20261225-4';
-import { prepareLogo } from '../data/repositories/personal-logos.js?v=20261225-4';
-import { mpCall } from '../core/mp-client.js?v=20261225-4';
+import { drawLogoEditor, exportLogo, measureBackground, panFromDrag, renderLogoEditor } from './logo-editor-view.js?v=20261225-5';
+import { createEditorState } from '../core/logo-editor.js?v=20261225-5';
+import { prepareLogo } from '../data/repositories/personal-logos.js?v=20261225-5';
+import { mpCall } from '../core/mp-client.js?v=20261225-5';
 
 const SIDE = 192, BYTES = 24 * 1024;
 let editor = null, image = null, original = null, drag = null;

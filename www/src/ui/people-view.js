@@ -1,11 +1,11 @@
 // Pages on what lives around the player («Persone e liste» has its own module, people-roster.js): «Attuazione delle leggi» is a pipeline board (each law on its four stations, from promulgation to the verdict); «Vita personale» is a quiet home page (optional: a switch, four gauges, the evening
 // choices and the life events). Nothing here computes: it draws peopleView / lawCycleView / personalView.
-export { BOND_BANDS, peopleFilters, renderPeoplePage } from './people-roster.js?v=20261225-4';
-import { esc } from './charts.js?v=20261225-4';
-import { donut, radar, rangeChart, stackedBar } from './chart-kit.js?v=20261225-4';
-import { LAW_CYCLE_ACTIONS, STAGES } from '../core/law-cycle-engine.js?v=20261225-4';
-import { priceOf, priceText } from '../core/price.js?v=20261225-4';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-4';
+export { BOND_BANDS, peopleFilters, renderPeoplePage } from './people-roster.js?v=20261225-5';
+import { esc } from './charts.js?v=20261225-5';
+import { donut, radar, rangeChart, stackedBar } from './chart-kit.js?v=20261225-5';
+import { LAW_CYCLE_ACTIONS, STAGES } from '../core/law-cycle-engine.js?v=20261225-5';
+import { priceOf, priceText } from '../core/price.js?v=20261225-5';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-5';
 
 const clamp = value => Math.max(0, Math.min(100, Number(value) || 0));
 const gauge = (value, tone = '') => `<span class="pp-gauge ${tone}" role="img" aria-label="${Math.round(value)}/100"><i data-grow style="width:${clamp(value)}%"></i></span>`;

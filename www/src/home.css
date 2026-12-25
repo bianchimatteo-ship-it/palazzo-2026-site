@@ -191,7 +191,8 @@ html[data-ui-motion="reduced"] .hqc-drawer-toggle, html[data-ui-motion="reduced"
   .hqc-who .situation-bar > div > .glyph { display: none; }
   .hqc-who .situation-bar em { display: none; }
   .hqc-who .situation-bar strong { font-size: 12.5px; }
-  .hqc-who .situation-bar small { font-size: 12px; letter-spacing: .06em; }
+  .hqc-who .situation-bar small { font-size: 12px; letter-spacing: .06em; overflow-wrap: anywhere; }
+  .hqc-who .situation-bar > div > span { min-width: 0; }
   .hqc-action { margin: 0 12px 12px; padding: 14px; }
   .hqc-action > strong { font-size: 17px; }
 
