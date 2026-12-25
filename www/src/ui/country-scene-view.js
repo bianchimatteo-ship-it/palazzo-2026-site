@@ -1,12 +1,12 @@
 // The scenes of the country (core/civic-scenes.js) on screen: the launcher on the Società and Regime pages, the scene itself as a dialog over the page (a stage drawn in SVG,
 // with a crowd that moves when the scene motion is on), and the cinematics (coronation, succession, oath, inauguration) as a sequence of frames that appear one after the
 // other by CSS alone — «Salta» closes it at any moment; with the motion off or prefers-reduced-motion every frame is simply there. Nothing here computes: it draws the views.
-import { esc } from './charts.js?v=20261225-3';
-import { actorSvg } from './stage-art.js?v=20261225-3';
-import { avatarParts } from './avatar-svg.js?v=20261225-3';
-import { avatarSvg } from './avatar-svg.js?v=20261225-3';
-import { hasRoom, roomBackdrop } from './room-art.js?v=20261225-3';
-import { characterAvatar, normalizeAvatar } from '../core/avatar.js?v=20261225-3';
+import { esc } from './charts.js?v=20261225-4';
+import { actorSvg } from './stage-art.js?v=20261225-4';
+import { avatarParts } from './avatar-svg.js?v=20261225-4';
+import { avatarSvg } from './avatar-svg.js?v=20261225-4';
+import { hasRoom, roomBackdrop } from './room-art.js?v=20261225-4';
+import { characterAvatar, normalizeAvatar } from '../core/avatar.js?v=20261225-4';
 
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const TOPS = ['#2f6f5a', '#8a3b3b', '#2d4a7a', '#c9a24a', '#5a4a7a', '#e8e2d0', '#46433B', '#b5563a', '#4a7a8a', '#6e8f4a'];
@@ -100,7 +100,7 @@ export function renderCountryScene(view) {
   }
   const choices = view.done ? '<button type="button" class="scene-choice primary-button" data-country-scene-close="fine"><strong>Torna al gioco</strong></button>'
     : view.choices.map(choice => `<button type="button" class="scene-choice cs-choice" data-country-scene-choice="${esc(choice.id)}"><strong>${esc(choice.label)}</strong></button>`).join('');
-  return `<div class="cs-overlay scene-shell" role="dialog" aria-modal="true" aria-labelledby="cs-title"><section class="scene cs-panel" data-scene-kind="paese">
+  return `<div class="cs-overlay scene-shell" data-scene-of="${esc(view.title)}" data-scene-beat="${view.done ? 'fine' : view.beat}" role="dialog" aria-modal="true" aria-labelledby="cs-title"><section class="scene cs-panel" data-scene-kind="paese">
     <header class="scene-head"><div><span class="section-kicker">${view.groupLabel ? `INCONTRO · ${esc(view.groupLabel.toUpperCase())}` : 'SCENA'}</span><h2 id="cs-title">${esc(view.title)}</h2></div><div class="scene-steps" role="img" aria-label="Momento ${step} di ${view.beats}"><span style="width:${percent}%"></span></div></header>
     <div class="scene-left"><div class="scene-stage">${stage(view)}</div>${people}</div>
     <div class="scene-right"><div class="scene-dialogue is-last"><div class="sb-lines" aria-live="polite">${items.join('')}</div></div><div class="scene-choices cs-choices" role="group" aria-label="Le tue scelte">${choices}</div></div>
@@ -111,5 +111,5 @@ export function renderCountryScene(view) {
 export function renderCinematic(shot) {
   if (!shot) return '';
   const n = shot.frames.length;
-  return `<div class="cine-overlay" role="dialog" aria-modal="true" aria-labelledby="cine-title" style="--frames:${n}"><div class="cine-panel"><span class="section-kicker">CERIMONIA</span><h2 id="cine-title" class="cine-title">${esc(shot.title)}</h2>${shot.cast?.length ? cineStage(shot) : `<div class="cine-emblem" aria-hidden="true"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="54" fill="none" stroke="#c9a24a" stroke-width="3"/><circle cx="60" cy="60" r="44" fill="none" stroke="#c9a24a" stroke-width="1" opacity=".5"/><path d="M34 74 L40 46 L52 62 L60 40 L68 62 L80 46 L86 74 Z" fill="#c9a24a"/><rect x="34" y="76" width="52" height="8" fill="#c9a24a"/></svg></div>`}<ol class="cine-frames">${shot.frames.map((text, i) => `<li style="--i:${i}">${esc(text)}</li>`).join('')}</ol><div class="cine-actions"><button type="button" class="ghost-button" data-cinematic-done="salta">Salta</button><button type="button" class="primary-button cine-continue" data-cinematic-done="continua">Continua</button></div></div></div>`;
+  return `<div class="cine-overlay" data-scene-of="${esc(shot.id)}" data-scene-beat="0" role="dialog" aria-modal="true" aria-labelledby="cine-title" style="--frames:${n}"><div class="cine-panel"><span class="section-kicker">CERIMONIA</span><h2 id="cine-title" class="cine-title">${esc(shot.title)}</h2>${shot.cast?.length ? cineStage(shot) : `<div class="cine-emblem" aria-hidden="true"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="54" fill="none" stroke="#c9a24a" stroke-width="3"/><circle cx="60" cy="60" r="44" fill="none" stroke="#c9a24a" stroke-width="1" opacity=".5"/><path d="M34 74 L40 46 L52 62 L60 40 L68 62 L80 46 L86 74 Z" fill="#c9a24a"/><rect x="34" y="76" width="52" height="8" fill="#c9a24a"/></svg></div>`}<ol class="cine-frames">${shot.frames.map((text, i) => `<li style="--i:${i}">${esc(text)}</li>`).join('')}</ol><div class="cine-actions"><button type="button" class="ghost-button" data-cinematic-done="salta">Salta</button><button type="button" class="primary-button cine-continue" data-cinematic-done="continua">Continua</button></div></div></div>`;
 }

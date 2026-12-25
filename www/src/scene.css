@@ -275,7 +275,7 @@ html[data-scene-motion="reduced"] .rm-live, html[data-scene-motion="reduced"] .r
 .scene-stage:has(svg[data-setting="seggio"])::after { background: linear-gradient(90deg, rgba(240,235,210,.4), rgba(240,235,210,0)); opacity: .5; }
 .scene-stage:has(svg[data-setting="commissione"])::after, .scene-stage:has(svg[data-setting="sala"])::after, .scene-stage:has(svg[data-setting="palazzo"])::after { background: radial-gradient(80% 70% at 50% 0%, rgba(232,205,138,.5), rgba(232,205,138,0) 70%); opacity: .5; }
 .scene-stage:has(svg[data-setting="regia"])::after { background: linear-gradient(0deg, rgba(201,162,74,.35), rgba(201,162,74,0) 50%); opacity: .5; }
-html[data-scene-motion="full"] .scene-stage::after { animation: mu-light 9s ease-in-out infinite alternate; }
+html[data-scene-motion="full"] .scene-stage::after { animation: mu-light 9s ease-in-out 4 alternate; }
 html[data-scene-motion="full"] .scene-stage:has(svg[data-setting="piazza"])::after { animation-duration: 14s; }
 html[data-scene-motion="full"] .scene-stage:has(svg[data-setting="studio-televisivo"])::after { animation-duration: 6s; }
 @keyframes mu-light { from { opacity: .35; transform: translateX(-2%); } to { opacity: .7; transform: translateX(2%); } }
@@ -311,14 +311,13 @@ html[data-scene-motion="off"] .st-breath, html[data-scene-motion="reduced"] .st-
 
 /* Master Upgrade III · scene del Paese (comizi, Aula, palazzo): lenta spinta di camera, attori con stacco d'ingresso a turno, folla che non si muove tutta insieme */
 html[data-scene-motion="full"] .cs-stage { transform-origin: 50% 70%; animation: cs-push 16s cubic-bezier(.3,.1,.3,1) both; }
-html[data-scene-motion="full"] .cs-cast > g:first-child { animation: cs-enter-l .7s cubic-bezier(.2,.8,.2,1) both; }
-html[data-scene-motion="full"] .cs-cast > g:nth-child(2) { animation: cs-enter-r .7s cubic-bezier(.2,.8,.2,1) .18s both; }
+html[data-scene-motion="full"] .cs-cast:not(.cine-cast) > .st-actor:nth-of-type(1) { --ex: -26px; animation: cs-enter .7s cubic-bezier(.2,.8,.2,1) both; }
+html[data-scene-motion="full"] .cs-cast:not(.cine-cast) > .st-actor:nth-of-type(2) { --ex: 26px; animation: cs-enter .7s cubic-bezier(.2,.8,.2,1) .18s both; }
 html[data-scene-motion="full"] .cs-tag { animation: cs-tag-in .5s ease-out .5s both; }
 html[data-scene-motion="full"] .cs-person:nth-child(3n) { animation-duration: 2.1s; }
 html[data-scene-motion="full"] .cs-person:nth-child(4n+1) { animation-duration: 1.3s; }
 @keyframes cs-push { from { transform: scale(1); } to { transform: scale(1.035); } }
-@keyframes cs-enter-l { from { translate: -26px 0; } to { translate: 0 0; } }
-@keyframes cs-enter-r { from { translate: 26px 0; } to { translate: 0 0; } }
+@keyframes cs-enter { from { translate: var(--ex) 0; } to { translate: 0 0; } }   /* each one from the side where they stand; at the end of a scene, from the place they had (--ex is set by motion-kit.js) */
 @keyframes cs-tag-in { from { translate: 0 8px; } to { translate: 0 0; } }
 html[data-scene-motion="reduced"] .cs-stage, html[data-scene-motion="reduced"] .cs-cast > g, html[data-scene-motion="reduced"] .cs-tag { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cs-stage, .cs-cast > g, .cs-tag { animation: none !important; } }
@@ -329,15 +328,15 @@ html[data-scene-motion="full"] .cs-stage[data-shot="left"] { --z: 1.16; --o: 30%
 html[data-scene-motion="full"] .cs-stage[data-shot="right"] { --z: 1.16; --o: 70% 74%; }
 html[data-scene-motion="full"] .cs-stage[data-shot="two"] { --z: 1.08; --o: 50% 78%; }
 html[data-scene-motion="full"] .cs-stage.is-done { --z: 1; }
-@keyframes cs-shot { from { transform: scale(1); } to { transform: scale(var(--z)); } }
+@keyframes cs-shot { from { transform: var(--cam, scale(1)); } to { transform: scale(var(--z)); } }
 html[data-scene-motion="full"] .cs-stage.is-done .cs-crowd { animation: cs-cheer .46s ease-in-out 3 .2s both; }
 @keyframes cs-cheer { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
 html[data-scene-motion="full"] .cs-panel .cs-q { animation: cs-text-in .5s ease-out .15s both; }
 html[data-scene-motion="full"] .cs-panel .cs-last { animation: cs-text-in .5s ease-out .05s both; }
-html[data-scene-motion="full"] .cs-panel .cs-choice { animation: cs-text-in .45s ease-out both; }
-html[data-scene-motion="full"] .cs-panel .cs-choice:nth-child(1) { animation-delay: .35s; }
-html[data-scene-motion="full"] .cs-panel .cs-choice:nth-child(2) { animation-delay: .5s; }
-html[data-scene-motion="full"] .cs-panel .cs-choice:nth-child(3) { animation-delay: .65s; }
+html[data-scene-motion="full"] .cs-panel .cs-choice { animation: cs-text-in .3s ease-out both; }
+html[data-scene-motion="full"] .cs-panel .cs-choice:nth-child(1) { animation-delay: 0.00s; }
+html[data-scene-motion="full"] .cs-panel .cs-choice:nth-child(2) { animation-delay: 0.06s; }
+html[data-scene-motion="full"] .cs-panel .cs-choice:nth-child(3) { animation-delay: 0.12s; }
 html[data-scene-motion="full"] .cs-panel .cs-outcome li { animation: cs-text-in .5s ease-out both; }
 html[data-scene-motion="full"] .cs-panel .cs-outcome li:nth-child(2) { animation-delay: .25s; }
 html[data-scene-motion="full"] .cs-panel .cs-outcome li:nth-child(3) { animation-delay: .5s; }
@@ -374,7 +373,7 @@ html[data-scene-motion="reduced"] .st-actor .st-arm, html[data-scene-motion="red
 .scene.is-stage-paused *, .scene.is-stage-paused *::before, .scene.is-stage-paused *::after { animation-play-state: paused !important; }
 
 /* ---- the dialogue, one line at a time (ui/scene-beats.js) ---- */
-.scene-shell { --sb-ground: #1f1c18; --sb-panel: #2f2b26; --sb-raise: #3b362f; --sb-line: rgba(196, 166, 106, .32); --sb-gold: #d9b878; --sb-ink: #f8f4ea; --sb-soft: #d3cbbb; background: var(--sb-ground); }
+.scene-shell { --sb-ground: #1f1c18; --sb-panel: #2b2c27; --sb-raise: #373833; --sb-line: rgba(196, 166, 106, .32); --sb-gold: #d9b878; --sb-ink: #f8f4ea; --sb-soft: #d3cbbb; background: var(--sb-ground); }
 .scene-shell .scene-head { background: var(--sb-panel); border-color: var(--sb-line); padding: 10px 14px 12px; } .scene-shell .scene-head h2 { font: 500 clamp(20px, 3vw, 27px)/1.15 var(--font-display, Georgia, serif); color: #fff; } .scene-shell .scene-steps { height: 4px; background: var(--sb-raise); } .scene-shell .scene-steps span { background: var(--sb-gold); }
 .scene-left, .scene-right { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .scene-shell .scene-dialogue { position: relative; gap: 10px; padding: 14px; background: var(--sb-panel); border-color: var(--sb-line); color: var(--sb-ink); }
@@ -390,7 +389,7 @@ html[data-scene-motion="reduced"] .st-actor .st-arm, html[data-scene-motion="red
 .sb-back { width: 44px; border: 1px solid var(--sb-line); border-radius: 10px; background: transparent; color: var(--sb-ink); font-size: 22px; line-height: 1; } .sb-back:disabled { opacity: .35; } .sb-nav .sb-all { margin-left: auto; padding: 0 12px; background: transparent; border-color: transparent; color: var(--sb-soft); }
 .sb-next { padding: 0 20px; border: 1px solid var(--sb-gold); border-radius: 10px; background: #c4a66a; color: #1d1a14; font: 700 15px var(--font-ui); }
 .scene.is-reading .scene-choices { display: none; }
-.scene-shell .scene-choices { grid-template-columns: minmax(0, 1fr); } .scene-shell .scene-choice { background: var(--sb-raise); border-color: var(--sb-line); color: var(--sb-ink); } .scene-shell .scene-choice small { color: var(--sb-soft); font-size: 13.5px; } .scene-shell .scene-choice:hover:not([disabled]), .scene-shell .scene-choice:focus-visible { background: #4a443b; border-color: var(--sb-gold); }
+.scene-shell .scene-choices { grid-template-columns: minmax(0, 1fr); } .scene-shell .scene-choice { background: var(--sb-raise); border-color: var(--sb-line); color: var(--sb-ink); } .scene-shell .scene-choice small { color: var(--sb-soft); font-size: 13.5px; } .scene-shell .scene-choice:hover:not([disabled]), .scene-shell .scene-choice:focus-visible { background: #454640; border-color: var(--sb-gold); }
 .scene-shell .scene-choice.primary-button { position: relative; min-height: 50px; color: #f8f5ec; background: #10372a linear-gradient(180deg, #1c5440, #10372a); border: 1px solid rgba(196, 166, 106, .7); } .scene-shell .scene-choice.primary-button::before { content: ""; position: absolute; inset: 0 8px auto; height: 3px; background: linear-gradient(90deg, #2f9462 0 33.34%, #f3efe4 33.34% 66.67%, #cf4a3a 66.67%); }
 .scene-shell .scene-controls .ghost-button, .scene-motion > summary { min-height: 40px; background: transparent; border: 1px solid var(--sb-line); border-radius: 10px; color: var(--sb-soft); }
 .scene-shell .scene-motion { display: block; position: relative; margin-left: auto; } .scene-motion > summary { display: flex; align-items: center; padding: 0 12px; font: 600 13px var(--font-ui); cursor: pointer; list-style: none; } .scene-motion > summary::-webkit-details-marker { display: none; } .scene-motion > span { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 3; display: grid; gap: 4px; min-width: 150px; padding: 8px; border: 1px solid var(--sb-line); border-radius: 12px; background: var(--sb-panel); box-shadow: 0 14px 34px rgba(0, 0, 0, .45); }
@@ -411,7 +410,7 @@ html[data-scene-motion="reduced"] .st-actor .st-arm, html[data-scene-motion="red
   .scene-cast { order: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
   .scene-cast li { display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 7px; align-items: start; min-width: 0; padding: 6px; border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 10px; background: rgba(255,255,255,.03); }
   .scene-cast li.is-speaking { border-color: #c4a66a; background: rgba(196,166,106,.13); }
-  .scene-cast span { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: #2a2620; } .scene-cast svg { display: block; width: 100%; height: 100%; }
+  .scene-cast span { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: #262722; } .scene-cast svg { display: block; width: 100%; height: 100%; }
   .scene-cast b { font: 700 12.5px/1.2 var(--font-ui); align-self: center; } .scene-cast small { grid-column: 1 / -1; margin-top: 4px; overflow-wrap: break-word; hyphens: auto; color: var(--ink-soft, #b9b2a4); font-size: 11.5px; line-height: 1.25; }
 }
 /* the scenes of the country open over the page with the same parts as the talk show */

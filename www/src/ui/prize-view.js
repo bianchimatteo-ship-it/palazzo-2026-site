@@ -1,14 +1,14 @@
 // One prize of a chest, said and drawn the same way in the deposit, in the Pass and in the opening (ui/chest-scene.js): name, kind, rarity, what it is for, its picture. A prize is { kind: 'buono' | 'oggetto', … } of data/chests.js.
-import { BONUS, CHAMPION_ITEMS, COLLECTIONS, RARITY, RETIRED_ITEMS, SETS, SILVER_ITEMS } from '../data/chests.js?v=20261225-3';
-import { avatarItemOf, isFree, slotOf } from '../data/cosmetics.js?v=20261225-3';
-import { FREE, PREMIUM } from '../data/pass-season.js?v=20261225-3';
-import { avatarFullSvg } from './stage-art.js?v=20261225-3';
-import { itemArt } from './profile-items.js?v=20261225-3';
-import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261225-3';
-import { amountOf, esc, glyph, resourceName, RESOURCE_GLYPH } from './hub-kit.js?v=20261225-3';
+import { BONUS, CHAMPION_ITEMS, COLLECTIONS, RARITY, RETIRED_ITEMS, SETS, SILVER_ITEMS } from '../data/chests.js?v=20261225-4';
+import { avatarItemOf, isFree, slotOf } from '../data/cosmetics.js?v=20261225-4';
+import { FREE, PREMIUM } from '../data/pass-season.js?v=20261225-4';
+import { avatarFullSvg } from './stage-art.js?v=20261225-4';
+import { itemArt } from './profile-items.js?v=20261225-4';
+import { WHERE, dress, pieceKind, pieceName } from './item-where.js?v=20261225-4';
+import { amountOf, esc, glyph, resourceArt, resourceName } from './hub-kit.js?v=20261225-4';
 
 export const CROP = { accessory: '-46 -210 92 84', wrist: '-78 -140 72 56', headwear: '-42 -314 84 84', trousers: '-62 -128 124 132', shoes: '-62 -30 124 38' };
-export const coin = option => `<span class="hb-coin is-${option.type}">${glyph(RESOURCE_GLYPH[option.type], 26)}<b>${esc(amountOf(option))}</b></span>`;
+export const coin = option => `<span class="hb-coin is-${option.type}">${resourceArt(option.type, 56)}<b>${esc(amountOf(option))}</b></span>`;
 export const prizeName = prize => (prize.kind === 'buono' ? amountOf(prize) : pieceName(prize.id));
 export const prizeKind = prize => (prize.kind === 'buono' ? `Buono: ${resourceName(prize.type)}` : SETS[prize.id] ? 'Completo: giacca, pantaloni e scarpe' : pieceKind(prize.id));
 export const prizeRarity = prize => RARITY[prize.rarity] ?? RARITY.comune;
@@ -24,7 +24,7 @@ export function itemPicture(id, avatar, size = 150) {
   if (SETS[id]) return avatarFullSvg(dress(avatar, [id, ...SETS[id]]), { size, preview: true, label: '', crop: '-68 -304 136 314' });
   return avatarFullSvg(dress(avatar, [id]), { size, preview: true, label: '', crop: CROP[piece.field] ?? '-68 -304 136 214' });
 }
-export const prizeArt = (prize, avatar, size = 150) => (prize.kind === 'buono' ? `<span class="hb-coin is-${prize.type} is-mark">${glyph(RESOURCE_GLYPH[prize.type], 40)}</span>` : itemPicture(prize.id, avatar, size));
+export const prizeArt = (prize, avatar, size = 150) => (prize.kind === 'buono' ? `<span class="hb-coin is-${prize.type} is-mark">${resourceArt(prize.type, 72)}</span>` : itemPicture(prize.id, avatar, size));
 // where an object comes from, for who does not own it: { short (for a card), long (for a sentence) }
 export function originOf(id) {
   if (isFree(id)) return { short: 'Gratis', long: 'Gratuito per tutti', pass: false };

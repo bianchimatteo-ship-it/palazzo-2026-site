@@ -1,16 +1,16 @@
 // The drawings of what a PROFILE wears (data/cosmetics.js): frames, backgrounds, rooms, badges, trophies, entrances and victory effects. Every id has a drawing of its own (scripts/check-pass-assets.mjs draws them all); no image file.
 // The movement is in src/profile-items.css, asked for by this module, and stops with «reduced motion»: every drawing is complete also when still.
-import { ITEM_BY_ID, slotOf } from '../data/cosmetics.js?v=20261225-3';
-import { avatarFullSvg } from './stage-art.js?v=20261225-3';
-import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261225-3';
-import { CATEGORY_GLYPH, medal } from './profile-art.js?v=20261225-3';
-import { glyph } from './visuals.js?v=20261225-3';
-import { avatarSvg } from './avatar-svg.js?v=20261225-3';
-import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, leaf, polar, ribbon, starPath, uid } from './art-kit.js?v=20261225-3';
-import { PRIZE_BADGE, PRIZE_CARD, PRIZE_EFFECT, PRIZE_FRAME, PRIZE_ROOM, reactionSvg } from './prize-art.js?v=20261225-3';
-import { GREAT_BADGE, GREAT_CARD, GREAT_EFFECT, GREAT_ROOM } from './prize-rooms.js?v=20261225-3';
+import { ITEM_BY_ID, slotOf } from '../data/cosmetics.js?v=20261225-4';
+import { avatarFullSvg } from './stage-art.js?v=20261225-4';
+import { ACHIEVEMENT_BY_ID, CATEGORIES, TIERS } from '../data/achievements.js?v=20261225-4';
+import { CATEGORY_GLYPH, medal } from './profile-art.js?v=20261225-4';
+import { glyph } from './visuals.js?v=20261225-4';
+import { avatarSvg } from './avatar-svg.js?v=20261225-4';
+import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, leaf, polar, ribbon, starPath, uid } from './art-kit.js?v=20261225-4';
+import { PRIZE_BADGE, PRIZE_CARD, PRIZE_EFFECT, PRIZE_FRAME, PRIZE_ROOM, reactionSvg } from './prize-art.js?v=20261225-4';
+import { GREAT_BADGE, GREAT_CARD, GREAT_EFFECT, GREAT_ROOM } from './prize-rooms.js?v=20261225-4';
 
-export const loadItemStyle = (doc = globalThis.document) => { if (!doc?.head || doc.querySelector('link[data-items-css]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../profile-items.css?v=20261225-3', import.meta.url).href; link.dataset.itemsCss = '1'; doc.head.append(link); };
+export const loadItemStyle = (doc = globalThis.document) => { if (!doc?.head || doc.querySelector('link[data-items-css]')) return; const link = doc.createElement('link'); link.rel = 'stylesheet'; link.href = new URL('../profile-items.css?v=20261225-4', import.meta.url).href; link.dataset.itemsCss = '1'; doc.head.append(link); };
 
 // ---------- frames: 120 x 120, the portrait inside a circle of radius 44 ----------
 const FRAME = {
@@ -118,6 +118,9 @@ export function playEffect(id, { host, caption = '', doc = globalThis.document }
   host.querySelector(':scope > .pi-stage')?.remove();
   return new Promise(resolve => {
     const box = doc.createElement('div'); box.className = 'pi-stage'; box.innerHTML = `${effectSvg(id)}${caption ? '<strong></strong>' : ''}`; if (caption) box.querySelector('strong').textContent = caption;
+    // over the part of the host that is on the screen (a result on a phone is taller than the screen), and never cut at the sides: a tall host shows the scene as a band
+    const r = host.getBoundingClientRect(), view = doc.defaultView?.innerHeight || r.height, from = Math.max(0, -r.top), tall = Math.max(120, Math.min(r.bottom, view) - Math.max(0, r.top)); if (tall < r.height - 1) Object.assign(box.style, { top: `${from}px`, bottom: 'auto', height: `${tall}px` });
+    box.querySelector('svg').style.height = `${Math.round(Math.min(tall, r.width * .68))}px`;
     let done = false; const end = () => { if (done) return; done = true; clearTimeout(timer); doc.removeEventListener('keydown', end, true); box.remove(); resolve(true); };
     const timer = setTimeout(end, 3000);
     box.addEventListener('click', event => { event.stopPropagation(); end(); }); doc.addEventListener('keydown', end, true); host.append(box);

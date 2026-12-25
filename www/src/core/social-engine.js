@@ -1,6 +1,6 @@
 // The social networks of a career (data/simulation/social-rules.js): what the player publishes, who answers, what the others say in the same days, the groups, the followers. It lives in game.social and moves only with a week or a command.
-import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-3';
-import { CATEGORIES, CATEGORY_AREAS, CLIPS, CLIP_LINES, COMMENTS, GROUP_WORK, MY_TEXTS, NETS, NPC_TEXTS, OPEN_GROUPS, PEOPLE, POST_KINDS, PRIVACY, REPLIES, SOCIAL, THREADS, TONES } from '../data/simulation/social-rules.js?v=20261225-3';
+import { AREA_BY_ID, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-4';
+import { CATEGORIES, CATEGORY_AREAS, CLIPS, CLIP_LINES, COMMENTS, GROUP_WORK, MY_TEXTS, NETS, NPC_TEXTS, OPEN_GROUPS, PEOPLE, POST_KINDS, PRIVACY, REPLIES, SOCIAL, THREADS, TONES } from '../data/simulation/social-rules.js?v=20261225-4';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value)), round1 = value => Math.round(value * 10) / 10, round2 = value => Math.round(value * 100) / 100;
 const clone = value => typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value));
@@ -135,7 +135,7 @@ export function npcPosts(s, social = socialOf(s)) {
   const recent = [...(s.parliament?.laws ?? []), ...(s.parliament?.lawArchive ?? [])].filter(law => ['approved', 'rejected'].includes(law.stage)).at(-1), fresh = law => { const gap = Date.parse(s.clock?.currentDate) - Date.parse(law.closedAt ?? law.updatedAt); return gap >= 0 && gap <= 8 * 864e5; }, known = new Set(social.feed.map(item => item.text)), name = social.profile.name, myLast = social.posts.find(post => week - post.week <= 1 && post.net === 'piazza');
   const add = (author, situation, subject, extra = {}) => {
     const lines = NPC_TEXTS[situation], text = fill(lines[hash(`${key}|${author.label}|${situation}`) % lines.length], subject); if (known.has(`${author.label}: ${text}`) || out.some(item => item.text === text)) return;
-    const net = extra.net ?? (chance(`${key}|${author.label}|rete`) < 0.22 ? 'visione' : 'piazza'), weight = 900 + (author.weight ?? 10) * 420, views = Math.round(weight * (0.5 + chance(`${key}|${author.label}|viste`))), heat = situation === 'opposizione' || situation === 'verso' ? 0.42 : 0.24;
+    const net = extra.net ?? (chance(`${key}|${author.label}|rete`) < 0.22 ? 'visione' : 'piazza'), weight = 900 + (author.weight ?? 10) * 420, views = Math.round(weight * (0.5 + chance(`${key}|${author.label}|viste`))), heat = (situation === 'opposizione' || situation === 'verso' ? 0.42 : 0.24) + (chance(`${key}|${author.label}|umore`) - 0.5) * 0.24;
     out.push({ id: `altri-${week}-${out.length + 1}`, net, author: author.label, role: author.role ?? null, partyId: author.partyId, figureId: author.figureId ?? null, color: author.color ?? null, week, date: s.clock?.currentDate ?? null, situation, area: extra.area ?? null, text, about: Boolean(extra.about), views, likes: Math.round(views * 0.05 * (1 - heat)), against: Math.round(views * 0.03 * heat), shares: Math.round(views * 0.008), mine: null });
   };
   for (const [index, party] of top.entries()) {

@@ -1,17 +1,22 @@
 // THE MULTIPLAYER CAREERS in the pages of the mode: the choice of a match, its rules, the creator of the character (the one of the career), the room that waits for its players, the matches in progress, the
 // invitations, the ladders, the matches one may watch. Once a match runs it is played inside the career (core/match-guest.js).
-import { mpCall } from '../core/mp-client.js?v=20261225-3';
-import { enterMatch } from '../core/match-guest.js?v=20261225-3';
-import { FORMATS, GAMES, LENGTHS, SCENARIOS, STARTS } from '../data/match-rules.js?v=20261225-3';
-import { answer, clockText, dashboard, face, historyChart, matchStyle, modeText, submitted, tickClocks } from './mp-career-view.js?v=20261225-3';
-import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261225-3';
-import { glyph } from './visuals.js?v=20261225-3';
+import { mpCall } from '../core/mp-client.js?v=20261225-4';
+import { enterMatch } from '../core/match-guest.js?v=20261225-4';
+import { MODE_PRODUCTS, modeOfScenario } from '../data/mode-access.js?v=20261225-4';
+import { FORMATS, GAMES, LENGTHS, MATCH_DAYS, SCENARIOS, STARTS, TURN_DAYS } from '../data/match-rules.js?v=20261225-4';
+import { answer, clockText, dashboard, face, historyChart, matchStyle, modeText, submitted, tickClocks } from './mp-career-view.js?v=20261225-4';
+import { badge, card, empty, esc, kpiStrip, num, sectionHero, table } from './sections-kit.js?v=20261225-4';
+import { glyph } from './visuals.js?v=20261225-4';
 const KEEP = 'politicando.mp.person.v1';
 export const C = { data: null, at: 0, form: null, room: null, code: '', preview: null, ladder: null, ladderId: '', error: '', busy: '', ui: { tab: 'confronto', metric: 's', error: '' }, watch: false };
 let redraw = () => {}; let go = () => {}; let timer = null;
 export const connect = ({ draw, show }) => { redraw = draw; go = show; return matchStyle(); };
 const person = () => { try { return JSON.parse(localStorage.getItem(KEEP) ?? 'null'); } catch { return null; } };
 const button = (kind, attrs, label, off = false) => `<button type="button" class="${kind}" ${attrs}${off ? ' disabled' : ''}>${label}</button>`;
+// A scenario that is a mode of its own is closed without its right: the server says which rights the account has (GET /careers), and it checks them again whatever this page shows. Until it answers, the scenario stays closed.
+const lockOf = scenario => { const mode = modeOfScenario(scenario); return mode && !C.data?.modes?.[mode] ? MODE_PRODUCTS.find(item => item.id === mode) : null; };
+const lockBadge = () => `<span class="mc-lock">${glyph('lock', 14)}Da sbloccare</span>`;
+const lockNote = scenario => { const lock = lockOf(scenario); return lock ? `<p class="mc-note is-locked">${glyph('lock', 16)}<span>Serve la modalità «${esc(lock.title)}», e serve a ogni giocatore: un invito non la sblocca.</span></p>` : ''; };
 const note = () => (C.error ? `<p class="mp-error" role="alert"><span>${esc(C.error)}</span></p>` : '');
 export async function load(force = false) { if (!force && C.data && Date.now() - C.at < 8000) return; C.data = await mpCall('GET', '/careers'); C.at = Date.now(); }
 export async function loadLadder(id = C.ladderId) { C.ladder = await mpCall('GET', `/careers/ladders${id ? `?ladder=${encodeURIComponent(id)}` : ''}`); C.ladderId = C.ladder.ladder; }
@@ -31,18 +36,18 @@ function state(room) {
   return room.result?.winner === null ? ['Parità', 'neutral'] : room.team ? (room.result.winner === room.team ? ['Vittoria', 'good'] : ['Sconfitta', 'bad']) : ['Conclusa', 'neutral'];
 }
 function row(room) {
-  const [label, tone] = state(room), mine = room.seats.find(item => item.seat === room.seat), left = room.status === 'running' && room.deadline ? `scade fra ${clockText(Date.parse(room.deadline) - Date.now())}` : '';
+  const [label, tone] = state(room), mine = room.seats.find(item => item.seat === room.seat), left = room.status !== 'running' ? '' : room.turnDue ? `il tuo turno scade fra ${clockText(Date.parse(room.turnDue) - Date.now())}` : room.deadline ? `scade fra ${clockText(Date.parse(room.deadline) - Date.now())}` : '';
   return `<article data-mc-room-row="${room.id}">${face(mine ?? room.seats[0], 44)}<div><strong>${people(room)}</strong><small>${esc(modeText(room.config))}</small><small>${[mine && room.status === 'running' ? `Settimana ${Math.min(mine.week, room.config.weeks)} di ${room.config.weeks}` : '', room.status !== 'lobby' && mine ? `${mine.score} punti` : '', left].filter(Boolean).join(' · ')}</small></div>${badge(label, tone)}<span class="mc-actions">${room.status === 'running' ? button('primary-button', `data-mc-enter="${room.id}"`, 'Gioca') : button('secondary-button', `data-mc-room="${room.id}"`, room.status === 'lobby' ? 'Apri la stanza' : 'Rivedi')}</span></article>`;
 }
-const inviteRow = room => `<article>${face(room.seats[0], 44)}<div><strong><span data-no-translate>${esc(room.from)}</span> ti invita</strong><small>${esc(modeText(room.config))}</small>${room.substitute ? '<small>Prendi il posto di chi ha lasciato, con la carriera com’è</small>' : ''}</div><span class="mc-actions">${button('primary-button', `data-mc-accept="${room.id}"${room.substitute ? ' data-substitute' : ''}`, 'Accetta')}</span></article>`;
-const openRow = room => `<article>${face(room.seats[0], 44)}<div><strong data-no-translate>${esc(room.seats.map(item => item.name).join(', '))}</strong><small>${esc(modeText(room.config))}</small><small>${room.places - room.seats.length} ${room.places - room.seats.length === 1 ? 'posto libero' : 'posti liberi'}</small></div><span class="mc-actions">${button('secondary-button', `data-mc-join="${room.id}"`, 'Unisciti')}</span></article>`;
+const inviteRow = room => `<article>${face(room.seats[0], 44)}<div><strong><span data-no-translate>${esc(room.from)}</span> ti invita</strong><small>${esc(modeText(room.config))}</small>${room.substitute ? '<small>Prendi il posto di chi ha lasciato, con la carriera com’è</small>' : ''}${lockNote(room.config.scenario)}</div><span class="mc-actions">${button(lockOf(room.config.scenario) ? 'secondary-button' : 'primary-button', `data-mc-accept="${room.id}"${room.substitute ? ' data-substitute' : ''}`, lockOf(room.config.scenario) ? 'Leggi le regole' : 'Accetta', Boolean(room.substitute && lockOf(room.config.scenario)))}</span></article>`;
+const openRow = room => `<article>${face(room.seats[0], 44)}<div><strong data-no-translate>${esc(room.seats.map(item => item.name).join(', '))}</strong><small>${esc(modeText(room.config))}</small><small>${room.places - room.seats.length} ${room.places - room.seats.length === 1 ? 'posto libero' : 'posti liberi'}</small>${lockNote(room.config.scenario)}</div><span class="mc-actions">${button('secondary-button', `data-mc-join="${room.id}"`, lockOf(room.config.scenario) ? 'Leggi le regole' : 'Unisciti')}</span></article>`;
 const watchRow = room => `<article>${face(room.seats[0], 44)}<div><strong>${people(room)}</strong><small>${esc(modeText(room.config))}</small></div><span class="mc-actions">${button('ghost-button', `data-mc-watch="${room.id}"`, 'Guarda')}</span></article>`;
 
 // ---------- my matches ----------
 export function gamesBlock() {
-  const rooms = C.data?.rooms ?? [], open = rooms.filter(item => ['running', 'lobby'].includes(item.status)), over = rooms.filter(item => item.status === 'finished'), won = over.filter(item => item.team && item.result?.winner === item.team).length, played = over.filter(item => item.result?.winner !== null && item.team), soon = open.filter(item => item.deadline).sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
+  const rooms = C.data?.rooms ?? [], open = rooms.filter(item => ['running', 'lobby'].includes(item.status)), over = rooms.filter(item => item.status === 'finished'), won = over.filter(item => item.team && item.result?.winner === item.team).length, played = over.filter(item => item.result?.winner !== null && item.team), due = item => item.turnDue ?? item.deadline, soon = open.filter(due).sort((a, b) => due(a).localeCompare(due(b)))[0];
   let streak = 0; for (const item of over) { if (item.result?.winner === item.team) streak++; else break; }
-  return `${card({ title: 'Carriere Multiplayer', body: `${kpiStrip([{ label: 'Tocca a te', value: String(open.filter(item => item.toPlay).length) }, { label: 'In corso', value: String(open.length) }, { label: 'Prossima scadenza', value: soon ? clockText(Date.parse(soon.deadline) - Date.now()) : '—' }, { label: 'Concluse', value: String(over.length) }, { label: 'Vittorie', value: played.length ? `${num(won / played.length * 100, 0)}%` : '—', note: played.length ? `${won} su ${played.length}` : '' }, { label: 'Vittorie di fila', value: String(streak) }], { label: 'Le tue carriere Multiplayer' })}${open.length ? `<div class="mc-list">${open.map(row).join('')}</div>` : empty('Nessuna carriera Multiplayer aperta.', button('primary-button', 'data-mc-new="carriera"', 'Comincia una partita'))}` })}${over.length ? card({ title: 'Carriere concluse', body: `<div class="mc-list">${over.map(row).join('')}</div>` }) : ''}`;
+  return `${card({ title: 'Carriere Multiplayer', body: `${kpiStrip([{ label: 'Tocca a te', value: String(open.filter(item => item.toPlay).length) }, { label: 'In corso', value: String(open.length) }, { label: 'Prossima scadenza', value: soon ? clockText(Date.parse(due(soon)) - Date.now()) : '—' }, { label: 'Concluse', value: String(over.length) }, { label: 'Vittorie', value: played.length ? `${num(won / played.length * 100, 0)}%` : '—', note: played.length ? `${won} su ${played.length}` : '' }, { label: 'Vittorie di fila', value: String(streak) }], { label: 'Le tue carriere Multiplayer' })}${open.length ? `<div class="mc-list">${open.map(row).join('')}</div>` : empty('Nessuna carriera Multiplayer aperta.', button('primary-button', 'data-mc-new="carriera"', 'Comincia una partita'))}` })}${over.length ? card({ title: 'Carriere concluse', body: `<div class="mc-list">${over.map(row).join('')}</div>` }) : ''}`;
 }
 export function invitesBlock() {
   const d = C.data ?? {};
@@ -55,17 +60,17 @@ export function laddersBlock() {
 }
 
 // ---------- the rules of a new match ----------
-export function newForm(game = 'carriera') { C.error = ''; C.form = { game, scenario: 'repubblica', format: 'async', weeks: 26, teamSize: 1, start: 'comunale', ranked: true, watch: true, opponent: 'quick', friend: '' }; go('career-new'); }
-const pick = (name, items, value, off = () => false) => `<div class="mc-options" role="group">${items.map(([id, label, text]) => `<button type="button" class="mc-option${String(value) === String(id) ? ' is-on' : ''}" data-mc-set="${name}" data-value="${esc(id)}" aria-pressed="${String(value) === String(id)}"${off(id) ? ' disabled' : ''}><strong>${esc(label)}</strong>${text ? `<small>${esc(text)}</small>` : ''}</button>`).join('')}</div>`;
+export function newForm(game = 'carriera') { C.error = ''; C.form = { game, scenario: 'repubblica', format: 'async', weeks: 26, teamSize: 1, start: 'comunale', ranked: true, watch: true, opponent: 'quick', friend: '' }; C.asked = ''; if (!C.data?.modes) load(true).then(() => redraw()).catch(() => null); go('career-new'); }
+const pick = (name, items, value, off = () => false, lock = () => null) => `<div class="mc-options" role="group">${items.map(([id, label, text]) => `<button type="button" class="mc-option${String(value) === String(id) ? ' is-on' : ''}${lock(id) ? ' is-locked' : ''}" data-mc-set="${name}" data-value="${esc(id)}" aria-pressed="${String(value) === String(id)}"${lock(id) ? ' aria-disabled="true"' : off(id) ? ' disabled' : ''}><strong>${esc(label)}</strong>${lock(id) ? lockBadge() : ''}${text ? `<small>${esc(text)}</small>` : ''}</button>`).join('')}</div>`;
 const lengthLabel = (f, item) => [item.weeks, `${item.weeks} settimane`, f === 'live' ? `${item.seconds} secondi l’una` : `entro ${item.days} giorni`];
 export function newPage() {
   const f = C.form, p = person(), republic = f.scenario === 'repubblica', usable = p && (republic ? p.scenario === 'repubblica' && p.initialLevel === f.start : p.scenario === f.scenario);
   const section = (title, body, text = '') => `<section class="mc-step"><h3>${title}</h3>${text ? `<p class="mc-note">${text}</p>` : ''}${body}</section>`;
   return `<div class="mc-root">${sectionHero({ kicker: 'MULTIPLAYER', title: 'Le regole della partita', lead: 'Valgono per tutti i giocatori. Poi crei il personaggio, come in una carriera.', icon: 'target', actions: button('ghost-button', 'data-mc-back', 'Annulla') })}${note()}
   ${section('Che cosa si gioca', pick('game', Object.values(GAMES).map(g => [g.id, g.label, g.goal]), f.game, id => id === 'corsa' && !['repubblica', 'monarchia-costituzionale'].includes(f.scenario)))}
-  ${section('In quale Stato', pick('scenario', Object.values(SCENARIOS).map(s => [s.id, s.label, s.win]), f.scenario), 'Ogni scenario ha la sua classifica.')}
+  ${section('In quale Stato', pick('scenario', Object.values(SCENARIOS).map(s => [s.id, s.label, s.win]), f.scenario, undefined, lockOf) + (C.asked && lockOf(C.asked) ? `<div role="status">${lockNote(C.asked)}</div>` : ''), 'Ogni scenario ha la sua classifica.')}
   ${republic ? section('Da dove si parte', pick('start', STARTS.map(s => [s.id, s.label]), f.start), 'Lo stesso gradino per tutti.') : ''}
-  ${section('Con quali tempi', pick('format', Object.values(FORMATS).map(x => [x.id, x.label, x.text]), f.format) + pick('weeks', LENGTHS[f.format].map(item => lengthLabel(f.format, item)), f.weeks), f.format === 'live' ? 'Una partita live comincia quando si aprono le candidature per le politiche: campagna, voto e insediamento stanno tutti nella partita.' : '')}
+  ${section('Con quali tempi', pick('format', Object.values(FORMATS).map(x => [x.id, x.label, x.text]), f.format) + pick('weeks', LENGTHS[f.format].map(item => lengthLabel(f.format, item)), f.weeks), f.format === 'live' ? 'Una partita live comincia quando si aprono le candidature per le politiche: campagna, voto e insediamento stanno tutti nella partita. La settimana si chiude da sola allo scadere, anche se qualcuno non c’è.' : `Hai ${TURN_DAYS} giorni per ogni settimana di gioco, poi la chiude lo staff. Nessuna partita supera i ${MATCH_DAYS} giorni, pause comprese.`)}
   ${section('In quanti', pick('teamSize', [[1, '1 contro 1'], [2, '2 contro 2', 'Guida politica e organizzazione'], [3, '3 contro 3', 'Anche un responsabile delle istituzioni']], f.teamSize))}
   ${section('Contro chi', pick('opponent', [['quick', 'Chi vuole le stesse regole', 'Entri nella prima partita uguale, o ne apri una'], ['private', 'Chi ha il codice', 'Ti diamo un codice da inviare'], ['friend', 'Un amico', 'Riceve l’invito nel gioco'], ['computer', 'Il computer', 'Per allenarti, fuori classifica']], f.opponent) + (f.opponent === 'friend' ? `<label class="mc-field"><span>Nome pubblico dell’amico</span><input type="text" data-mc-friend maxlength="40" autocomplete="off" value="${esc(f.friend)}" /></label>` : ''))}
   ${f.opponent === 'computer' ? '' : `<section class="mc-step"><label class="mp-check"><input type="checkbox" data-mc-flag="ranked"${f.ranked ? ' checked' : ''} /> Partita classificata</label><label class="mp-check"><input type="checkbox" data-mc-flag="watch"${f.watch ? ' checked' : ''} /> Altri giocatori possono guardare i dati pubblici</label></section>`}
@@ -88,7 +93,7 @@ async function join(target, config, draft) { await afterEntry((await mpCall('POS
 // ---------- the room ----------
 export function previewPage() {
   const { room } = C.preview;
-  return `<div class="mc-root">${sectionHero({ kicker: 'MULTIPLAYER', title: 'Leggi le regole prima di entrare', lead: modeText(room.config), icon: 'target', actions: button('ghost-button', 'data-mc-back', 'Annulla') })}${note()}${card({ title: 'Chi c’è già', body: `<div class="mc-list">${room.seats.map(seat => `<article>${face(seat, 44)}<div><strong data-no-translate>${esc(seat.name)}</strong><small>${seat.team === 1 ? 'Prima squadra' : 'Seconda squadra'}</small></div></article>`).join('')}</div><p class="mc-note">${esc(GAMES[room.config.game].text)} ${esc(SCENARIOS[room.config.scenario].win)}</p>` })}<div class="mc-foot">${button('primary-button', 'data-mc-enter-preview', 'Crea il personaggio ed entra', Boolean(C.busy))}</div></div>`;
+  return `<div class="mc-root">${sectionHero({ kicker: 'MULTIPLAYER', title: 'Leggi le regole prima di entrare', lead: modeText(room.config), icon: 'target', actions: button('ghost-button', 'data-mc-back', 'Annulla') })}${note()}${card({ title: 'Chi c’è già', body: `<div class="mc-list">${room.seats.map(seat => `<article>${face(seat, 44)}<div><strong data-no-translate>${esc(seat.name)}</strong><small>${seat.team === 1 ? 'Prima squadra' : 'Seconda squadra'}</small></div></article>`).join('')}</div><p class="mc-note">${esc(GAMES[room.config.game].text)} ${esc(SCENARIOS[room.config.scenario].win)}</p>${room.locked ? lockNote(room.config.scenario) : ''}` })}<div class="mc-foot">${button('primary-button', 'data-mc-enter-preview', 'Crea il personaggio ed entra', Boolean(C.busy) || Boolean(room.locked))}</div></div>`;
 }
 export function roomPage() {
   const room = C.room; if (!room) return '';
@@ -115,7 +120,7 @@ export async function click(event) {
   const d = el.dataset; C.error = '';
   try {
     if (d.mcNew) newForm(d.mcNew);
-    else if (d.mcSet) { const f = C.form; f[d.mcSet] = d.value; if (d.mcSet === 'format') f.weeks = LENGTHS[f.format][0].weeks; if (!['repubblica', 'monarchia-costituzionale'].includes(f.scenario) && f.game === 'corsa') f.game = 'carriera'; redraw(); }
+    else if (d.mcSet) { const f = C.form; if (d.mcSet === 'scenario') { C.asked = d.value; if (lockOf(d.value)) { redraw(); return true; } } f[d.mcSet] = d.value; if (d.mcSet === 'format') f.weeks = LENGTHS[f.format][0].weeks; if (!['repubblica', 'monarchia-costituzionale'].includes(f.scenario) && f.game === 'corsa') f.game = 'carriera'; redraw(); }
     else if (d.mcBack !== undefined) { const watching = C.watch && C.room; if (watching) mpCall('POST', `/careers/${C.room.id}/watch`, {}).catch(() => {}); C.room = null; C.preview = null; C.watch = false; clearTimeout(timer); await load(true); go(watching ? 'invites' : 'home'); }
     else if (d.mcEnter) enterMatch(d.mcEnter);
     else if (d.mcRoom) await openRoom(d.mcRoom); else if (d.mcWatch) await openRoom(d.mcWatch, { watch: true });

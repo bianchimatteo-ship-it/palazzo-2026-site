@@ -1,13 +1,13 @@
 // The Politicando Pass in the shop: the main offer of the first page and its own category. Level, claims and Premium are the answer of the Worker (GET /api/account/pass); without an account the season is shown as it is, with no invented
 // progress. Every picture is the reward itself (ui/hub-pass.js). No price is written: none is approved, so there is no button that promises a purchase.
-import { FREE, LEVELS, PREMIUM, chestLevels, rewardAt } from '../data/pass-season.js?v=20261225-3';
-import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261225-3';
-import { itemArt } from './profile-items.js?v=20261225-3';
-import { pieceKind } from './item-where.js?v=20261225-3';
-import { avatarFullSvg } from './stage-art.js?v=20261225-3';
-import { chestSvg } from './prize-art.js?v=20261225-3';
-import { levelProgress, partsOf, rewardArt, wear } from './hub-pass.js?v=20261225-3';
-import { bar, esc, glyph, number } from './hub-kit.js?v=20261225-3';
+import { FREE, LEVELS, PREMIUM, chestLevels, rewardAt } from '../data/pass-season.js?v=20261225-4';
+import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261225-4';
+import { itemArt } from './profile-items.js?v=20261225-4';
+import { pieceKind } from './item-where.js?v=20261225-4';
+import { avatarFullSvg } from './stage-art.js?v=20261225-4';
+import { chestSvg } from './prize-art.js?v=20261225-4';
+import { levelProgress, partsOf, rewardArt, wear } from './hub-pass.js?v=20261225-4';
+import { bar, esc, glyph, number } from './hub-kit.js?v=20261225-4';
 
 const CHECK = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3 8.4l3.2 3.2L13 4.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const LOCK = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.8" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -33,7 +33,7 @@ const badges = pass => `<p class="sp-badges"><span class="is-free">${CHECK}Perco
 export function passHero(pass, avatar, { loggedIn = true } = {}) {
   const ready = pass?.claimable.length ?? 0, count = chestCount();
   return `<section class="sp-hero" aria-labelledby="sp-h"><div class="sp-top"><div class="sp-text"><h3 id="sp-h">Politicando Pass</h3><p class="sp-lead">Trenta livelli di premi in una stagione di trentuno giorni. Sali giocando le tue carriere: il percorso gratuito è già tuo, con Premium hai un premio a ogni livello.</p>${badges(pass)}${status(pass)}
-      <div class="shop-cta"><button type="button" class="shop-buy" data-shop-hub="pass">${ready ? `Riscatta i premi (${ready})` : 'Apri il Pass'}</button><button type="button" class="shop-buy ghost" data-shop-tab="pass">Che cosa comprende</button></div>${loggedIn ? '' : '<p class="shop-why">Accedi al tuo account per salire di livello e riscattare i premi.</p>'}</div>
+      <div class="shop-cta"><button type="button" class="primary-button is-hero sp-open" data-shop-hub="pass">${ready ? `Riscatta i premi (${ready})` : 'Apri il Pass'}</button><button type="button" class="shop-buy ghost" data-shop-tab="pass">Che cosa comprende</button></div>${loggedIn ? '' : '<p class="shop-why">Accedi al tuo account per salire di livello e riscattare i premi.</p>'}</div>
       <div class="sp-show"><span class="sp-rays" aria-hidden="true"></span><div class="sp-figure">${avatarFullSvg(wear(avatar, rewardAt('premium', LEVELS).items.slice(0, 3)), { size: 330, preview: true, label: 'Il look «Legislatura», premio del livello 30 Premium, sul tuo avatar' })}</div><div class="sp-chest">${chestSvg('tricolore', { size: 168 })}</div><p><b>${count.free} casse gratuite e ${count.premium} Premium</b><span>e il look completo del livello 30</span></p></div></div>
     <div class="sp-path"><div class="sp-lanes" aria-hidden="true"><span class="is-premium">Premium</span><span class="is-free">Gratis</span></div>${nearLevels(pass, avatar)}</div>${goals(pass, avatar)}</section>`;
 }

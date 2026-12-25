@@ -1,12 +1,12 @@
 // «Ricompense»: the daily reward, the time played, the rewarded videos and what was received. A video says what it gives and when: +points on the next national polls (three of them, one a week),
 // counted only when really added; a video waiting (no party yet, no room on the poll) says so. Where the points come from is not told (no donors anywhere in the game).
-import { rotationOf } from '../data/rewards-center.js?v=20261225-3';
-import { AD_REWARD, COMMUNITY_PLATFORM, DAILY_REWARD, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261225-3';
-import { t } from '../core/i18n.js?v=20261225-3';
-import { glyph } from './visuals.js?v=20261225-3';
-import { esc } from './charts.js?v=20261225-3';
-import { fundsOffer } from './funds-ad.js?v=20261225-3';
-import { adExpiredView, adTransfersView } from '../core/world-engine.js?v=20261225-3';
+import { rotationOf } from '../data/rewards-center.js?v=20261225-4';
+import { AD_REWARD, COMMUNITY_PLATFORM, DAILY_REWARD, PLAY_REWARDS } from '../data/simulation/reward-rules.js?v=20261225-4';
+import { t } from '../core/i18n.js?v=20261225-4';
+import { glyph } from './visuals.js?v=20261225-4';
+import { esc } from './charts.js?v=20261225-4';
+import { fundsOffer } from './funds-ad.js?v=20261225-4';
+import { adExpiredView, adTransfersView } from '../core/world-engine.js?v=20261225-4';
 // euros with the thousands point also for four digits (toLocaleString('it-IT') writes 1500): the amounts here are 500 and 1.500
 const euro = value => `${String(Math.round(Number(value) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
 
@@ -97,7 +97,7 @@ export function renderRewardsPage(state, snapshot = null) {
   return `<div class="rewards-page" data-rewards-page>
     <section class="reward-hero"><div class="reward-hero-mark">${glyph('trophy', 34)}</div><div class="reward-hero-copy"><span class="section-kicker">RICOMPENSE · SIMULAZIONE</span><h2>Giocare ti premia</h2><p class="section-subtitle">Un premio al giorno, uno ogni mezz’ora e uno ogni ora di gioco, e i video premiati. Il tempo conta solo quando giochi davvero: la partita aperta, la pagina in primo piano.</p></div>
       <dl class="reward-hero-stats"><div><dt>Tempo di gioco</dt><dd data-reward-text="total">${esc(durationText(play.totalMs))}</dd></div><div><dt>Premi ottenuti</dt><dd>${history.filter(entry => entry.amount > 0).length}</dd></div></dl></section>
-    ${snapshot.deposit ? `<section class="reward-card is-neutral reward-deposit-link"><div class="reward-deposit-copy"><span class="section-kicker">DEPOSITO PREMI</span><h2>I premi aspettano te</h2><p>Premi del giorno, video e tempo di gioco arrivano nel deposito del tuo account. Scegli tu a quale carriera assegnarli.</p>${snapshot.pendingAds ? `<p class="quiet-copy">${snapshot.pendingAds === 1 ? 'Un video completato aspetta la conferma.' : `${snapshot.pendingAds} video completati aspettano la conferma.`}</p>` : ''}</div><div class="reward-actions"><button type="button" class="primary-button" data-hub-open="premi">Apri il deposito</button><button type="button" class="secondary-button" data-hub-open="traguardi">Traguardi</button></div></section>` : ''}
+    ${snapshot.deposit ? `<section class="reward-card is-neutral reward-deposit-link"><div class="reward-deposit-copy"><span class="section-kicker">DEPOSITO PREMI</span><h2>I premi aspettano te</h2><p>Premi del giorno, video e tempo di gioco arrivano nel deposito del tuo account. Scegli tu a quale carriera assegnarli.</p>${snapshot.pendingAds ? `<p class="quiet-copy">${snapshot.pendingAds === 1 ? 'Un video completato aspetta la conferma.' : `${snapshot.pendingAds} video completati aspettano la conferma.`}</p>` : ''}</div><div class="reward-actions"><button type="button" class="primary-button" data-hub-open="premi">Apri il deposito</button><button type="button" class="secondary-button" data-hub-open="ricompense">Ruota e ricompense</button><button type="button" class="secondary-button" data-hub-open="traguardi">Traguardi</button></div></section>` : ''}
     <div class="reward-grid">
       ${card('gold', 'OGNI GIORNO', 'Ricompensa giornaliera', `<div class="reward-daily" data-reward-daily="${esc(daily.state)}"><div class="reward-amount">${snapshot.deposit ? `<strong>${esc(rotationOf(daily.day ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date())).title)}</strong><small>premio di oggi: arriva nel Deposito premi</small>` : `<strong>+${euro(DAILY_REWARD.amount)}</strong><small>ai tuoi fondi personali (non alla tesoreria del partito)</small>`}</div><div class="reward-state"><span class="badge badge-${dailyTone}" data-reward-state>${esc(dailyLabel)}</span>${bar(dailyFraction, 'daily', 'Avanzamento della ricompensa giornaliera')}<span class="reward-meta"><b data-reward-text="daily">${taken ? 'Già riscossa nella giornata' : `${clockText(daily.ms)} di ${daily.minutes}:00`}</b><small>${daily.guest ? 'Senza accesso vale per questo dispositivo.' : 'Una sola volta al giorno per account, su qualunque carriera e dispositivo.'} Il giorno cambia a mezzanotte, ora di Roma.</small></span></div></div>`)}
       ${card('blue', 'LA TUA CARRIERA', 'Tempo di gioco', `${block(PLAY_REWARDS.capital, play.capital, 'capital', 'Prossimo capitale politico')}${block(PLAY_REWARDS.preparation, play.preparation, 'preparation', 'Prossima preparazione elettorale')}<p class="quiet-copy">Il tempo si somma tra una sessione e l’altra e non si perde. Capitale e preparazione non superano mai 100: se sei già al massimo il premio si ferma lì e lo storico lo dice.</p>${lost?.ms > 0 ? `<p class="quiet-copy" data-reward-lost>${esc(durationText(lost.ms))} di gioco non è stato possibile registrare sul tuo account: il premio locale resta.</p>` : ''}`)}

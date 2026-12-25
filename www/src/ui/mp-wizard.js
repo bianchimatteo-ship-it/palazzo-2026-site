@@ -2,15 +2,15 @@
 // new party with logo, programme and positions, and the editor of the avatar are the SAME functions; what is written here is only the adapter (which steps, which texts, how the draft becomes the player the server
 // wants) and the two steps the career does not have (the opponent, the rules of the match). Nothing here creates or saves a career: the draft lives in the page and ends in the request to the Worker.
 // Scenario and Comune are not choices: the server gives both players the same ones (duel-engine newMatchConfig), so they are neither asked nor sent.
-import { makeCareerDraft, wizardShell, wizardBlock, renderPartyModes, renderPartyPicker, renderNewPartyFields, renderProgramFields, avatarEditor, wizardLogoPreview, removePartyCriterion, togglePartyOrientation } from './career-wizard.js?v=20261225-3';
-import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-3';
-import { POSITION_LEAN, foldName } from '../data/mp-party-identity.js?v=20261225-3';
-import { archive, choiceOf, loadParties, realLogoOf } from './mp-parties.js?v=20261225-3';
-import { avatarForGender, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261225-3';
-import { avatarFullSvg } from './stage-art.js?v=20261225-3';
-import { esc } from './sections-kit.js?v=20261225-3';
-import { logoOf, playerFace } from './mp-shell.js?v=20261225-3';
-import { criteriaBlock, facts, goalOf, hoursLabel, isEndless, longestOf, secondsLabel, termsOf } from './multiplayer-v2.js?v=20261225-3';
+import { makeCareerDraft, wizardShell, wizardBlock, renderPartyModes, renderPartyPicker, renderNewPartyFields, renderProgramFields, avatarEditor, wizardLogoPreview, removePartyCriterion, togglePartyOrientation } from './career-wizard.js?v=20261225-4';
+import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-4';
+import { POSITION_LEAN, foldName } from '../data/mp-party-identity.js?v=20261225-4';
+import { archive, choiceOf, loadParties, realLogoOf } from './mp-parties.js?v=20261225-4';
+import { avatarForGender, normalizeAvatar, randomAvatar } from '../core/avatar.js?v=20261225-4';
+import { avatarFullSvg } from './stage-art.js?v=20261225-4';
+import { esc } from './sections-kit.js?v=20261225-4';
+import { logoOf, playerFace } from './mp-shell.js?v=20261225-4';
+import { criteriaBlock, facts, goalOf, hoursLabel, isEndless, longestOf, secondsLabel, termsOf } from './multiplayer-v2.js?v=20261225-4';
 
 // the limits of the server (duel-engine PARTY_LIMITS), the ones of the career: the form never lets one write what would be cut
 const LIMITS = { name: 60, abbreviation: 8, description: 240 };
@@ -69,7 +69,7 @@ function opponentStep(d, ctx) {
 const goalBox = (game, rules, objective = null) => { const goal = goalOf({ game, objective }, rules); return goal ? `<div class="mpw-goal" data-mp-objective="${esc(goal.id)}"><span>IL TRAGUARDO</span><strong>${esc(goal.label)}</strong><p>${esc(goal.detail)}</p></div>` : ''; };
 const howWon = (config, rules) => `<details class="wizard-more" data-mp-fold="wz-how"><summary><span>Come si decide chi vince</span><small>i criteri, nell’ordine</small></summary><div class="wizard-more-body">${criteriaBlock(config, rules)}</div></details>`;
 // what a match without a last week is, in the words of the rules of the server
-const endlessBox = rules => { const e = rules.v2.endless ?? {}; return `<div class="mpw-goal" data-mp-endless><span>SENZA SETTIMANA FINALE</span><strong>Finisce solo quando lo decidete insieme</strong><p>Elezioni politiche ogni ${e.term} settimane, comunali e regionali in mezzo, un congresso ogni ${e.congressEvery}, governi che possono cadere. Le settimane sono illimitate, il tempo reale no: ogni settimana ha la sua scadenza. Non conta per la classifica.</p></div>`; };
+const endlessBox = rules => { const e = rules.v2.endless ?? {}; return `<div class="mpw-goal" data-mp-endless><span>SENZA SETTIMANA FINALE</span><strong>Finisce solo quando lo decidete insieme</strong><p>Elezioni politiche ogni ${e.term} settimane, comunali e regionali in mezzo, un congresso ogni ${e.congressEvery}, governi che possono cadere. Le settimane sono illimitate, il tempo reale no: ogni settimana ha la sua scadenza e la partita si chiude comunque dopo 60 giorni, con il bilancio delle due carriere. Non conta per la classifica.</p></div>`; };
 function rulesStep(d, ctx) {
   const { rules, preview } = ctx, v2 = rules.v2;
   if (d.opponent === 'join') {
@@ -250,7 +250,7 @@ function reveal(d, root) {
 }
 // the logo from a file: its editor arrives when it is asked for (ui/mp-logo.js)
 let logo = null;
-const logoTools = async () => (logo ??= await import('./mp-logo.js?v=20261225-3'));
+const logoTools = async () => (logo ??= await import('./mp-logo.js?v=20261225-4'));
 export const paintLogo = (root, d) => { if (logo && d?.partyMode === 'new' && d.partyLogoMode === 'upload') logo.paintLogo(root, d); };
 export const logoPointer = (event, root, d) => logo?.logoPointer(event, root, d);
 export const closeLogo = () => logo?.closeLogo();

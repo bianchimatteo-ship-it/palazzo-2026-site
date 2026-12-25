@@ -1,7 +1,7 @@
 // The drawings of what is WON and never sold: the objects of the chests, the frame of the first in the ranking, the reactions of the Multiplayer, the two chests. Same boxes as ui/profile-items.js (frames 120, backgrounds 640 x 240,
 // rooms 400 x 340, badges 64, victories 640 x 360); reactions 48; chests 360 x 300. The movement is in src/profile-items.css and src/chest.css; every drawing is complete also when still.
-import { PACK_REACTIONS, packReactionSvg } from './reaction-art.js?v=20261225-3';
-import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, gradient, leaf, polar, starPath, uid } from './art-kit.js?v=20261225-3';
+import { PACK_REACTIONS, packReactionSvg } from './reaction-art.js?v=20261225-4';
+import { DEEP, GOLD, IVORY, PALE, TRE, each, f1, gradient, leaf, polar, starPath, uid } from './art-kit.js?v=20261225-4';
 
 const SILVER = [[0, '#f4f5f2'], [.45, '#a9aeb0'], [.6, '#d6d9d8'], [1, '#6d7478']], METAL = [[0, '#f3e3b5'], [.5, GOLD], [1, DEEP]];
 // an arc of a ring between two angles (0 at the top), as a filled band

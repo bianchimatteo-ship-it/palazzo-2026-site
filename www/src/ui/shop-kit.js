@@ -1,17 +1,17 @@
 // What the pages of the shop share: the state of a product and its one action, the price returned by the store, the character on its stage, the two packs of the avatar.
-import { AD_FREE, getProduct, missingInstead } from '../data/billing-catalog.js?v=20261225-3';
-import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACKS, paidItems } from '../core/avatar.js?v=20261225-3';
-import { avatarFullSvg } from './stage-art.js?v=20261225-3';
-import { niche } from './profile-art.js?v=20261225-3';
-import { glyph } from './visuals.js?v=20261225-3';
-import { esc } from './charts.js?v=20261225-3';
+import { AD_FREE, getProduct, missingInstead } from '../data/billing-catalog.js?v=20261225-4';
+import { DEFAULT_AVATAR, PREMIUM_ENTITLEMENT, PREMIUM_PACKS, paidItems } from '../core/avatar.js?v=20261225-4';
+import { avatarFullSvg } from './stage-art.js?v=20261225-4';
+import { niche } from './profile-art.js?v=20261225-4';
+import { glyph } from './visuals.js?v=20261225-4';
+import { esc } from './charts.js?v=20261225-4';
 
 export const RECOMMENDED = Object.freeze({ adfree: 'six-months', fondi: 'politicando_funds_40000', archivio: 'politicando_archive_plus', personalizzazione: 'politicando_wardrobe_presidential' });
 export const euro = value => `${String(Math.round(Number(value) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
 export const dateText = ms => Number.isFinite(ms) ? new Intl.DateTimeFormat(/^en/i.test(globalThis.document?.documentElement?.lang ?? '') ? 'en-GB' : 'it-IT', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(ms)) : '';
 export const SAMPLE = { ...DEFAULT_AVATAR, face: 'maschile', skin: 'chiara', hair: 'castano', jacket: 'blu' };
 // what kind of purchase it is, said on every product
-export const TYPE = Object.freeze({ once: ['Una tantum', 'shop-type is-once'], sub: ['Abbonamento', 'shop-type is-sub'], funds: ['Fondi personali', 'shop-type is-funds'], free: ['Gratis', 'shop-type is-free'], mode: ['Modalità', 'shop-type is-mode'], season: ['Stagione', 'shop-type is-season'] });
+export const TYPE = Object.freeze({ once: ['Una tantum', 'shop-type is-once'], sub: ['Abbonamento', 'shop-type is-sub'], funds: ['Fondi personali', 'shop-type is-funds'], free: ['Gratis', 'shop-type is-free'], mode: ['Modalità', 'shop-type is-mode'], day: ['Una giornata', 'shop-type is-free'], season: ['Stagione', 'shop-type is-season'] });
 export const type = key => `<span class="${TYPE[key][1]}">${TYPE[key][0]}</span>`;
 // the line under a button that cannot be pressed: why, and what to expect (the price above stays visible: it is the store's)
 export const WHY_TEXT = Object.freeze({ closed: 'Acquisti non ancora attivi. Il prezzo è quello dello store.', soon: 'Questo prodotto non è ancora disponibile sullo store.', web: 'Si acquista dall’app per Android e iPhone.', partial: 'Ne possiedi già una parte: ti basta quello che manca.' });

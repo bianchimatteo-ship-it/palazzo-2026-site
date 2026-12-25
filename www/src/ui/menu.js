@@ -1,16 +1,16 @@
 // Main menu, how-to-play, settings, save slots and the end-of-week report.
-import { activeSeason } from '../core/season.js?v=20261225-3';
-import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261225-3';
-import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261225-3';
-import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261225-3';
-import { formatDate } from '../core/time.js?v=20261225-3';
-import { glyph } from './visuals.js?v=20261225-3';
-import { avatarSvg } from './avatar-svg.js?v=20261225-3';
-import { identityMark, identityVars } from './party-identity.js?v=20261225-3';
-import { CAREER_LEVELS } from '../data/regions.js?v=20261225-3';
-import { esc, signed } from './chart-base.js?v=20261225-3';
-import { renderWeeklyPaper } from './lazy-views.js?v=20261225-3';
-import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261225-3';
+import { activeSeason } from '../core/season.js?v=20261225-4';
+import { SETTINGS_SCHEMA, isLanguageAvailable } from '../core/settings.js?v=20261225-4';
+import { hallView, renderGuideView, renderLogoCatalog } from './lazy-views.js?v=20261225-4';
+import { STAT_LABELS } from '../data/simulation/career-rules.js?v=20261225-4';
+import { formatDate } from '../core/time.js?v=20261225-4';
+import { glyph } from './visuals.js?v=20261225-4';
+import { avatarSvg } from './avatar-svg.js?v=20261225-4';
+import { identityMark, identityVars } from './party-identity.js?v=20261225-4';
+import { CAREER_LEVELS } from '../data/regions.js?v=20261225-4';
+import { esc, signed } from './chart-base.js?v=20261225-4';
+import { renderWeeklyPaper } from './lazy-views.js?v=20261225-4';
+import { publicSiteBase } from '../data/repositories/account-sync.js?v=20261225-4';
 
 const when = iso => { try { return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch { return ''; } };
 // The actions of the opening screen, in order of importance: starting a career and resuming one are the two main ones (drawn apart, below); then what concerns the
@@ -93,6 +93,15 @@ function multiplayerCard(news = null) {
 // The shop, under «Nuova partita» and «Continua»: compact and quieter than both (no price, no offer: only what the shop holds). It opens the shop at its first section.
 function shopCard() {
   return `<button type="button" class="menu-shop" data-menu="negozio"><span class="menu-shop-icon">${glyph('bag', 20)}</span><span class="menu-shop-body"><strong>Negozio Politicando</strong><small>Pass, casse, completi per l’avatar, fondi e nuove modalità.</small></span><span class="menu-shop-preview" aria-hidden="true">${avatarSvg({ face: 'maschile', skin: 'chiara', hair: 'castano', hairstyle: 'corto', beard: 'nessuna', glasses: 'nessuno', jacket: 'blu', eyes: 'marroni', expression: 'serena', moustache: 'nessuno', outfit: 'presidenziale', accessory: 'spilla-tricolore' }, { size: 44, label: '', focus: true, preview: true, crop: '12 34 96 90' })}</span><span class="menu-shop-go" aria-hidden="true">${glyph('steady', 20)}</span></button>`;
+}
+
+// «Ricompense»: what waits today, in one card under the shop — the prize of the day and the spins of the wheel as the services give them (`state`: { daily, wheel }, ui/app.js); a guest is told what an account adds. It opens the page of the prizes.
+function rewardsCard(state = null, signedIn = false) {
+  const { daily = null, wheel = null } = state ?? {}, minutes = daily?.minutes ?? 5, taken = ['claimed', 'claimed-elsewhere'].includes(daily?.state), free = wheel?.free.left ?? 0, premium = wheel?.premium.left ?? 0, ready = free + premium;
+  const line = (on, name, text) => `<span class="menu-rw-line${on ? ' is-on' : ''}"><b>${name}</b> <span>${text}</span></span>`;
+  const day = line(!taken, 'Premio del giorno', taken ? 'già tuo' : daily?.ms ? `${Math.floor(daily.ms / 60000)} di ${minutes} minuti giocati` : `dopo ${minutes} minuti di gioco`);
+  const spin = wheel ? line(ready > 0, 'Ruota', premium ? (ready === 1 ? '1 giro pronto' : `${ready} giri pronti`) : free ? 'giro gratuito pronto' : wheel.premium.active ? 'giri di oggi finiti' : wheel.premium.tokens ? 'hai un gettone Premium' : 'torna domani') : '';
+  return `<button type="button" class="menu-rewards" data-menu="ricompense"><img class="menu-rw-art" src="${new URL('../art/gettone-ruota.webp?v=20261225-4', import.meta.url).href}" width="46" height="46" alt="" decoding="async"><span class="menu-rw-body"><strong>Ricompense</strong>${signedIn ? `${day}${spin}` : '<span class="menu-rw-line">Un premio e un giro di ruota al giorno, con un account gratuito.</span>'}</span>${ready ? `<em class="menu-rw-n" aria-label="Giri della ruota pronti">${ready}</em>` : ''}<span class="menu-shop-go" aria-hidden="true">${glyph('steady', 20)}</span></button>`;
 }
 
 // Why the game kept a copy aside, in words.
@@ -412,7 +421,7 @@ export function renderMainMenu(menu, context) {
       ${newCareerCard(context.loading)}
       ${!hasCareer && context.protectedCount && !context.account?.user ? `<button class="menu-item menu-protected" type="button" data-menu="account" data-protected-home>${glyph('shield', 18)}<span><strong>Le tue carriere sono al sicuro</strong><small>Accedi con il tuo account per ritrovarle. Nulla è stato eliminato.</small></span></button>` : ''}${hasCareer ? continueCard(meta, lastSaved, unsaved, identity, context.gate) : ''}${hasCareer && !context.gate && SYNC_ALERTS.has(context.account?.sync?.kind) ? syncStatusLine(context.account.sync) : ''}
       ${multiplayerCard(context.mpNews)}
-      ${context.passCard ?? ''}${shopCard()}
+      ${context.passCard ?? ''}${shopCard()}${rewardsCard(context.rewards, Boolean(context.account?.user))}
       ${MENU_GROUPS.map(group).join('')}
       ${supportContact('menu-support')}
       <p class="menu-footnote">Dati reali verificati · simulazione dichiarata · ${context.account?.user ? `salvataggi online come ${esc(context.account.user.username)}` : 'salvataggi nel browser, online con un account'}</p>

@@ -1,7 +1,7 @@
 // THE FIFTEEN REACTIONS OF THE PACK (data/reactions.js, `pack`): small scenes with a character of the game, drawn by the same hand as every avatar (ui/stage-art.js actorSvg), never an emoji and never one of the eight that were already there.
 // 150 x 150: a disc in the colour of the collection, the character that comes out of it, what the hands hold (it moves with the arm) and one movement each (`.go-*` in src/profile-items.css). Complete also when still.
-import { actorSvg } from './stage-art.js?v=20261225-3';
-import { DEFAULT_AVATAR } from '../core/avatar.js?v=20261225-3';
+import { actorSvg } from './stage-art.js?v=20261225-4';
+import { DEFAULT_AVATAR } from '../core/avatar.js?v=20261225-4';
 
 const TRE = ['#2f9566', '#f4f0e4', '#c8473a'], GOLD = '#d9b56b', PALE = '#f6e4b2', INK = '#1d1a16', PAPER = '#f7f1e2', SKIN = '#e6b48c';
 let serial = 0;
@@ -61,5 +61,5 @@ export const PACK_REACTIONS = Object.freeze(Object.keys(SCENE));
 export function packReactionSvg(id, size = 40, { still = true, label = '' } = {}) {
   const entry = SCENE[id]; if (!entry) return '';
   const [collection, move, draw] = entry, u = `rx${(serial = (serial + 1) % 100000)}`, [light, dark] = DISC[collection];
-  return `<svg class="rxp go-${move}${still ? ' is-still' : ''}" viewBox="0 0 150 150" width="${size}" height="${size}"${label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'} data-reaction="${id}"><defs><radialGradient id="${u}g" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></radialGradient><clipPath id="${u}c"><path d="M-12 -26H162V80H144A69 69 0 0 1 6 80H-12Z"/></clipPath></defs><circle cx="75" cy="80" r="69" fill="url(#${u}g)"/><circle cx="75" cy="80" r="65" fill="none" stroke="${PALE}" stroke-opacity=".45" stroke-width="1.600"/><g clip-path="url(#${u}c)"><g transform="translate(75 262) scale(.86)">${draw(u)}</g></g></svg>`;
+  return `<svg class="rxp go-${move}${still ? ' is-still' : ''}" viewBox="0 0 150 150" width="${size}" height="${size}"${label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'} data-reaction="${id}"><defs><radialGradient id="${u}g" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></radialGradient><clipPath id="${u}c"><path d="M-70 -70H220V80H144A69 69 0 0 1 6 80H-70Z"/></clipPath></defs><circle cx="75" cy="80" r="69" fill="url(#${u}g)"/><circle cx="75" cy="80" r="65" fill="none" stroke="${PALE}" stroke-opacity=".45" stroke-width="1.600"/><g clip-path="url(#${u}c)"><g transform="translate(75 262) scale(.86)">${draw(u)}</g></g></svg>`;
 }

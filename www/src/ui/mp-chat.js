@@ -1,14 +1,15 @@
 // MULTIPLAYER — the chat between two friends, in the page of the friends and inside a match against a friend: the list of the conversations, the messages, the reactions, the line where one writes. The server decides who may read and write
 // (worker-mp-chat.js); here a message is on screen at the touch, marked as leaving, and says if it did not arrive. What was written is kept until it is sent; nothing of a chat is stored in this browser.
-import { esc, badge, empty } from './sections-kit.js?v=20261225-3';
-import { glyph } from './visuals.js?v=20261225-3';
-import { localeOf } from '../core/i18n.js?v=20261225-3';
-import { mpCall } from '../core/mp-client.js?v=20261225-3';
-import { REACTIONS } from '../data/reactions.js?v=20261225-3';
-import { lockedNote, sourceOf } from './reaction-source.js?v=20261225-3';
-import { reactionSvg } from './prize-art.js?v=20261225-3';
-import { S } from './mp-state.js?v=20261225-3';
-import { playerFace, playerNote } from './mp-shell.js?v=20261225-3';
+import { esc, badge, empty } from './sections-kit.js?v=20261225-4';
+import { glyph } from './visuals.js?v=20261225-4';
+import { localeOf } from '../core/i18n.js?v=20261225-4';
+import { mpCall } from '../core/mp-client.js?v=20261225-4';
+import { REACTIONS } from '../data/reactions.js?v=20261225-4';
+import { lockedNote, sourceOf } from './reaction-source.js?v=20261225-4';
+import { reactionSvg } from './prize-art.js?v=20261225-4';
+import { isPlaying, playedSvg, renameReaction, startReaction } from './reaction-play.js?v=20261225-4';
+import { S } from './mp-state.js?v=20261225-4';
+import { playerFace, playerNote } from './mp-shell.js?v=20261225-4';
 
 const LIMIT = 300, WARN = 240;
 const fresh = () => ({ with: null, messages: [], more: false, state: 'idle', error: '', muted: false, text: '', tray: false, stick: true, at: 0, atRead: 0 });
@@ -33,7 +34,9 @@ const query = (name, extra = '') => `/chat/messages?with=${encodeURIComponent(na
 const lastSeq = c => c.messages.findLast(m => m.seq)?.seq ?? 0;
 export async function openThread(name) {
   const c = S.chat = { ...fresh(), with: name, state: 'loading' }; redraw();
-  try { const r = await mpCall('GET', query(name)); if (S.chat !== c) return; Object.assign(c, { messages: r.messages, more: r.more, muted: r.muted, state: 'ready', at: Date.now() }); S.reactions = r.reactions ?? S.reactions; markRead(c); }
+  const waiting = S.chats?.find(x => x.with === name)?.unread ?? 0;
+  try { const r = await mpCall('GET', query(name)); if (S.chat !== c) return; const last = r.messages.at(-1); if (waiting && last && !last.mine) startReaction(`chat|${last.seq}`);   // what arrived while the page was closed plays when it is seen for the first time
+    Object.assign(c, { messages: r.messages, more: r.more, muted: r.muted, state: 'ready', at: Date.now() }); S.reactions = r.reactions ?? S.reactions; markRead(c); }
   catch (error) { if (S.chat !== c) return; Object.assign(c, { state: error.code === 'not-friends' ? 'closed' : 'error', error: error.message }); }
   redraw();
 }
@@ -46,7 +49,7 @@ function markRead(c) {
 export async function pollThread() {
   const c = S.chat; if (!c?.with || c.state !== 'ready' || document.hidden || Date.now() - c.at < 3500) return false;
   c.at = Date.now();
-  try { const r = await mpCall('GET', query(c.with, `&after=${lastSeq(c)}`)); if (S.chat !== c || !r.messages.length) return false; const had = new Set(c.messages.map(m => m.seq)); c.messages.push(...r.messages.filter(m => !had.has(m.seq))); c.messages.sort((a, b) => (a.seq ?? 1e15) - (b.seq ?? 1e15)); c.fresh = r.messages.at(-1).seq; markRead(c); return true; }
+  try { const r = await mpCall('GET', query(c.with, `&after=${lastSeq(c)}`)); if (S.chat !== c || !r.messages.length) return false; const had = new Set(c.messages.map(m => m.seq)), arrived = r.messages.filter(m => !had.has(m.seq)); for (const m of arrived) { startReaction(`chat|${m.seq}`); startReaction(`new|${m.seq}`); } c.messages.push(...arrived); c.messages.sort((a, b) => (a.seq ?? 1e15) - (b.seq ?? 1e15)); c.fresh = r.messages.at(-1).seq; markRead(c); return true; }
   catch (error) { if (S.chat === c && error.code === 'not-friends') { c.state = 'closed'; return true; } return false; }
 }
 export async function loadOlder() {
@@ -56,8 +59,8 @@ export async function loadOlder() {
 }
 const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
 async function deliver(c, message) {
-  message.failed = ''; redraw();
-  try { const r = await mpCall('POST', '/chat/messages', { with: c.with, id: message.id, ...(message.reaction ? { reaction: message.reaction } : { text: message.text }) }, { key: null }); c.messages = c.messages.filter(m => m !== message && m.seq !== r.message.seq); c.messages.push(r.message); c.fresh = r.message.seq; const row = S.chats?.find(x => x.with === c.with); if (row) row.last = r.message; else S.chats = [{ with: c.with, muted: false, unread: 0, last: r.message }, ...(S.chats ?? [])]; }
+  message.failed = ''; if (message.reaction) startReaction(`chat|${message.id}`); redraw();
+  try { const r = await mpCall('POST', '/chat/messages', { with: c.with, id: message.id, ...(message.reaction ? { reaction: message.reaction } : { text: message.text }) }, { key: null }); c.messages = c.messages.filter(m => m !== message && m.seq !== r.message.seq); c.messages.push(r.message); c.fresh = r.message.seq; startReaction(`new|${r.message.seq}`); if (message.reaction) renameReaction(`chat|${message.id}`, `chat|${r.message.seq}`); const row = S.chats?.find(x => x.with === c.with); if (row) row.last = r.message; else S.chats = [{ with: c.with, muted: false, unread: 0, last: r.message }, ...(S.chats ?? [])]; }
   catch (error) { message.failed = error.message; message.refused = error.status === 422 || error.status === 403; if (error.code === 'not-friends') c.state = 'closed'; }
   redraw();
 }
@@ -82,10 +85,10 @@ export const preview = last => (last ? `${last.mine ? 'Tu: ' : ''}${last.kind ==
 
 function bubble(m, c) {
   const time = m.failed ? '' : `<time datetime="${esc(m.at)}">${m.seq ? esc(hour(m.at)) : 'Invio…'}</time>`;
-  const body = m.kind === 'reaction' ? `<span class="mpc-picture">${reactionSvg(m.reaction, 72, { still: m.seq !== c.fresh, label: esc(m.text) })}</span>` : `<p data-no-translate>${esc(m.text)}</p>`;
+  const body = m.kind === 'reaction' ? `<button type="button" class="mpc-picture" data-replay aria-label="${esc(m.text)}" title="Tocca per rivederla">${playedSvg(`chat|${m.seq ?? m.id}`, m.reaction, 72)}</button>` : `<p data-no-translate>${esc(m.text)}</p>`;
   const failed = m.failed ? `<span class="mpc-failed" role="alert">${esc(m.failed)} ${m.refused ? `<button type="button" data-mpc-back="${m.id}">${m.kind === 'text' ? 'Modifica' : 'Togli'}</button>` : `<button type="button" data-mpc-retry="${m.id}">Riprova</button><button type="button" data-mpc-back="${m.id}">Annulla</button>`}</span>` : '';
   const report = m.mine || !m.seq ? '' : `<button type="button" class="mpc-flag" data-mp-report="${esc(c.with)}" data-mp-report-message="${m.seq}" aria-label="Segnala questo messaggio" title="Segnala questo messaggio">${glyph('alert', 15)}</button>`;
-  return `<li class="mpc-msg${m.mine ? ' is-mine' : ''}${m.kind === 'reaction' ? ' is-reaction' : ''}${m.seq ? '' : ' is-leaving'}${m.failed ? ' is-failed' : ''}${m.seq && m.seq === c.fresh ? ' is-new' : ''}"><div class="mpc-bubble">${body}${time}</div>${report}${failed}</li>`;
+  return `<li class="mpc-msg${m.mine ? ' is-mine' : ''}${m.kind === 'reaction' ? ' is-reaction' : ''}${m.seq ? '' : ' is-leaving'}${m.failed ? ' is-failed' : ''}${m.seq && isPlaying(`new|${m.seq}`, 600) ? ' is-new' : ''}"><div class="mpc-bubble">${body}${time}</div>${report}${failed}</li>`;
 }
 // `inline`: inside a match, without the head
 export function thread({ inline = false } = {}) {

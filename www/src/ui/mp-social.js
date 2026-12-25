@@ -1,15 +1,15 @@
 // MULTIPLAYER — the pages around the matches: the two modes and the matches in progress, the friends, the invites and their codes, the rankings, the tournaments, the privacy, the search of an opponent, the rematch.
 // The same section heroes, cards, tabs, tables and badges of the career (sections-kit.js). A player is the portrait of the public profile when its owner shows it, else a monogram, never an invented face. Codes are shown once and never kept.
-import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261225-3';
-import { glyph } from './visuals.js?v=20261225-3';
-import { localeOf } from '../core/i18n.js?v=20261225-3';
-import { romeMoment } from './season-text.js?v=20261225-3';
-import * as v2 from './multiplayer-v2.js?v=20261225-3';
-import { S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261225-3';
-import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261225-3';
-import { historyPage } from './mp-history.js?v=20261225-3';
-import { aiPick } from './mp-match.js?v=20261225-3';
-import { conversationOf, preview, unreadBadge } from './mp-chat.js?v=20261225-3';
+import { sectionHero, badge, card, empty, esc, num } from './sections-kit.js?v=20261225-4';
+import { glyph } from './visuals.js?v=20261225-4';
+import { localeOf } from '../core/i18n.js?v=20261225-4';
+import { romeMoment } from './season-text.js?v=20261225-4';
+import * as v2 from './multiplayer-v2.js?v=20261225-4';
+import { S, STATUS, scenarioLabel, timer, turnLabel } from './mp-state.js?v=20261225-4';
+import { arrow, partyEmblem, playerFace, playerNote } from './mp-shell.js?v=20261225-4';
+import { historyPage } from './mp-history.js?v=20261225-4';
+import { aiPick } from './mp-match.js?v=20261225-4';
+import { conversationOf, preview, unreadBadge } from './mp-chat.js?v=20261225-4';
 
 const LIVE = ['lobby', 'ready', 'running'];
 const PRESENCE = { online: ['Online', 'good'], 'in-game': ['In partita', 'warn'], unavailable: ['Non disponibile', 'warn'], offline: ['Offline', 'neutral'] };
@@ -25,7 +25,7 @@ const friendsNow = () => S.friends ?? { friends: [], incoming: [], outgoing: [],
 // a match as one row: the two marks, who against whom, where it stands and the one button
 function matchRow(m) {
   const me = m.players.find(p => p.seat === m.seat), rival = m.players.find(p => p.seat !== m.seat), over = !LIVE.includes(m.status);
-  const state = m.status === 'finished' ? (m.winner ? (m.winner === m.seat ? ['Vittoria', 'good'] : ['Sconfitta', 'bad']) : m.reason === 'accordo' ? ['Pareggio', 'neutral'] : ['Annullata', 'neutral']) : m.status === 'running' ? [v2.isEndless(m.config) ? `Settimana ${m.week}` : `Settimana ${m.week} di ${m.config.weeks}`, 'good'] : m.status === 'abandoned' ? ['Annullata', 'neutral'] : [STATUS[m.status], 'warn'];
+  const state = m.status === 'finished' ? (m.winner ? (m.winner === m.seat ? ['Vittoria', 'good'] : ['Sconfitta', 'bad']) : ['accordo', 'durata'].includes(m.reason) ? ['Pareggio', 'neutral'] : ['Annullata', 'neutral']) : m.status === 'running' ? [v2.isEndless(m.config) ? `Settimana ${m.week}` : `Settimana ${m.week} di ${m.config.weeks}`, 'good'] : m.status === 'abandoned' ? ['Annullata', 'neutral'] : [STATUS[m.status], 'warn'];
   return `<article class="mp-match${over ? ' is-over' : ''}" data-status="${esc(m.status)}"><span class="mp-match-marks">${partyEmblem(me, 'md')}${partyEmblem(rival ?? null, 'md')}</span><div><strong>${esc(me?.party ?? 'Il tuo partito')} contro ${esc(rival?.party ?? 'un avversario da trovare')}</strong><small>${esc([termsLine(m.config), m.mode === 'ai' ? 'contro l’AI' : rival?.name ?? ''].filter(Boolean).join(' · '))}</small><span class="mp-match-state">${badge(...state)}${m.deadline && !over ? `<small>${timer(m.deadline)}</small>` : ''}</span>${m.status === 'running' && !v2.isEndless(m.config) ? `<span class="mp-bar" aria-hidden="true"><i style="width:${Math.round(Math.min(1, m.week / m.config.weeks) * 100)}%"></i></span>` : ''}</div>${button(over ? 'secondary-button' : 'primary-button', `data-mp-open="${esc(m.id)}"`, over ? 'Risultato' : m.status === 'running' ? 'Riprendi' : 'Apri')}</article>`;
 }
 const challengeIn = c => `<article class="mp-match" data-mp-challenge-card="${esc(c.id)}">${playerFace(c.from, 44)}<div><strong>${esc(c.from)} ti sfida</strong><small>${esc(termsLine(c.config))}</small><small>Scade fra ${timer(c.expires)}</small></div><div class="mp-actions">${button('primary-button', `data-mp-ch-accept="${esc(c.id)}"`, 'Leggi le regole')}${button('ghost-button', `data-mp-ch-decline="${esc(c.id)}"`, 'Rifiuta')}</div></article>`;

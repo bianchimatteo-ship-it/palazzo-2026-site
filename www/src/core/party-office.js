@@ -1,8 +1,8 @@
 // THE NATIONAL SECRETARIAT AS A WORKING ROOM: the membership card and what its design does, the meetings, the tasks with a person in charge and a deadline. Pure rules on the organisation of the party: the career
 // engine pays the costs, draws the outcomes and writes the diary; the store checks who may decide; the Multiplayer server runs the same functions. The weekly engine of the organisation only reads the
 // three numbers left in org.card.effects.
-import { CARD_COLORS, CARD_GROUPS, CARD_INKS, CARD_RULES, MEETINGS, MEETING_RULES, TASKS, TASK_BY_ID, TASK_RULES } from '../data/simulation/party-office-rules.js?v=20261225-3';
-import { sizeFactor } from './membership-ops.js?v=20261225-3';
+import { CARD_COLORS, CARD_GROUPS, CARD_INKS, CARD_RULES, MEETINGS, MEETING_RULES, TASKS, TASK_BY_ID, TASK_RULES } from '../data/simulation/party-office-rules.js?v=20261225-4';
+import { sizeFactor } from './membership-ops.js?v=20261225-4';
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const round = (value, digits = 3) => Math.round(value * 10 ** digits) / 10 ** digits;

@@ -1,24 +1,25 @@
 // MULTIPLAYER — the controller of the mode: one element, <politicando-multiplayer>, opened by the main menu and by the Carriera section. It talks to the Worker through core/mp-client.js, keeps the state (mp-state.js),
 // answers the controls and asks for the drawing; what one sees is in the other modules: the frame of the game (mp-shell.js), the pages of the match (mp-match.js), the social pages (mp-social.js) and the guided path
 // (mp-wizard.js, loaded when it is needed). The browser never computes a result, a share or a seat. Plans are private until the player closes the week.
-import { keepNames } from '../core/i18n.js?v=20261225-3';
-import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget } from '../core/mp-client.js?v=20261225-3';
-import { accountCall } from '../data/repositories/account-sync.js?v=20261225-3';
-import { esc, sectionHero } from './sections-kit.js?v=20261225-3';
-import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261225-3';
-import { FRESH, S, countdown, dealTerms, emptyPlan, histOf } from './mp-state.js?v=20261225-3';
-import { watchBack } from './mp-back.js?v=20261225-3';
-import { resumeScene } from './mp-scene.js?v=20261225-3';
-import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards, wantedLogos } from './mp-shell.js?v=20261225-3';
-import { PAGE_OF, matchPage, onPointer, scrubTo, talkButton, talkPanel } from './mp-match.js?v=20261225-3';
-import * as social from './mp-social.js?v=20261225-3';
-import * as chat from './mp-chat.js?v=20261225-3';
+import { keepNames } from '../core/i18n.js?v=20261225-4';
+import { mpCall, mpAvailable, mpSignedIn, mpAccountKey, mpForget } from '../core/mp-client.js?v=20261225-4';
+import { accountCall } from '../data/repositories/account-sync.js?v=20261225-4';
+import { esc, sectionHero } from './sections-kit.js?v=20261225-4';
+import { hasPendingRoute, takePendingRoute } from '../core/push-client.js?v=20261225-4';
+import { FRESH, S, countdown, dealTerms, emptyPlan, histOf } from './mp-state.js?v=20261225-4';
+import { watchBack } from './mp-back.js?v=20261225-4';
+import { resumeScene } from './mp-scene.js?v=20261225-4';
+import { resumeReactions, startReaction } from './reaction-play.js?v=20261225-4';
+import { closeSheet, drawShell, matchPages, openSheet, playing, wantedCards, wantedLogos } from './mp-shell.js?v=20261225-4';
+import { PAGE_OF, matchPage, onPointer, scrubTo, talkButton, talkPanel } from './mp-match.js?v=20261225-4';
+import * as social from './mp-social.js?v=20261225-4';
+import * as chat from './mp-chat.js?v=20261225-4';
 
 // the careers of the Multiplayer (ui/mp-career.js): a module of its own, asked once the service has answered
 let career = null, clubs = null;
 const careerView = view => view === 'clubs' ? clubs?.clubsPage : ({ 'career-new': () => career.newPage(), 'career-room': () => career.roomPage(), 'career-preview': () => career.previewPage() })[view];
 async function openCareers() {
-  [career, clubs] = await Promise.all([import('./mp-career.js?v=20261225-3'), import('./mp-clubs.js?v=20261225-3')]);
+  [career, clubs] = await Promise.all([import('./mp-career.js?v=20261225-4'), import('./mp-clubs.js?v=20261225-4')]);
   clubs.connectClubs({ draw: () => draw(), openRoom: (id, watch) => watch ? career.openRoom(id, { watch: true }) : career.openTie(id) }); clubs.loadClubs().then(() => { if (['home', 'clubs', 'tournaments', 'stats'].includes(S.view)) draw(); }).catch(() => {});
   await career.connect({ draw: () => draw(), show: view => { S.view = view; S.error = ''; draw(); } }); await career.load(true); career.loadLadder().then(() => { if (S.view === 'stats') draw(); }).catch(() => {}); draw();
 }
@@ -58,7 +59,7 @@ const loadQuick = async id => {
   try {
     const r = await mpCall('GET', `/matches/${id}/quick`), same = S.quickOf === id, seen = same ? S.quick.at(-1)?.id ?? 0 : null; S.quick = r.messages; S.quickOf = id; S.reactions = r.reactions ?? S.reactions;
     if (!same) { S.talk = ''; S.talkNews = 0; S.quickFresh = null; return; }
-    const fresh = r.messages.filter(x => x.id > seen); if (!fresh.length) return; S.quickFresh = fresh.at(-1).id;
+    const fresh = r.messages.filter(x => x.id > seen); if (!fresh.length) return; S.quickFresh = fresh.at(-1).id; for (const x of fresh) startReaction(`quick|${x.id}`);
     const theirs = fresh.filter(x => !x.mine).length; if (theirs && S.talk !== 'reazioni') { S.talkNews = (S.talkNews ?? 0) + theirs; S.talkAt = Date.now(); setTimeout(draw, 9100); }   // the small cloud beside the button goes away by itself
   } catch { if (S.quickOf !== id) { S.quick = []; S.quickOf = null; } }
 };
@@ -132,7 +133,7 @@ const act = (key, step) => guarded('act', async () => {
 function stage(fn) { fn(S.plan); draw(); }
 
 // ---------- the guided path (mp-wizard.js is loaded only here; the hub asks for it when the browser is idle) ----------
-const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261225-3'));
+const wizardModule = async () => (wizard ??= await import('./mp-wizard.js?v=20261225-4'));
 // `spec`: { opponent, game, friend }, or a draft already made (a rematch). The page underneath stays the one the player came from.
 async function openSetup(spec, draft = null) {
   const from = S.view === 'setup' ? S.from : S.view;
@@ -140,7 +141,7 @@ async function openSetup(spec, draft = null) {
     const [module] = await Promise.all([wizardModule(), loadRules()]);
     S.draft = draft ? await draft(module) : module.makeDraft(spec);
     S.from = ['match', 'report', 'queue'].includes(from) ? 'home' : from; S.view = 'setup'; wizardTop = true;
-    const store = await import('../core/photo-avatar-store.js?v=20261225-3').catch(() => null); photo = store?.photoAvatarOf(photoKey())?.photo ?? null;
+    const store = await import('../core/photo-avatar-store.js?v=20261225-4').catch(() => null); photo = store?.photoAvatarOf(photoKey())?.photo ?? null;
   });
   if (S.view === 'setup') focusWizard();
 }
@@ -156,7 +157,7 @@ const wizardContext = host => ({
 // under the key of THIS account on THIS device (core/photo-avatar-store.js). Only the illustrated avatar (its structured choices) goes into the draft and to the server: neither the original nor the crop ever leave the device.
 const photoKey = () => `mp:${mpAccountKey()}`;
 async function editPhotoAvatar(d, remove = false) {
-  const [{ openPhotoAvatar }, store] = await Promise.all([import('./photo-avatar.js?v=20261225-3'), import('../core/photo-avatar-store.js?v=20261225-3')]);
+  const [{ openPhotoAvatar }, store] = await Promise.all([import('./photo-avatar.js?v=20261225-4'), import('../core/photo-avatar-store.js?v=20261225-4')]);
   if (remove) { store.removePhotoAvatar(photoKey()); photo = null; return; }
   const result = await openPhotoAvatar({ avatar: d.avatar, gender: d.gender, source: store.photoAvatarOf(photoKey()) });
   if (!result?.avatar) return;
@@ -170,7 +171,7 @@ const enter = async (id, notice = '') => { await openMatch(id); S.view = 'match'
 // the match found by the server: opening it is also having read the notice about it
 const enterFound = async id => { S.queue = null; S.searchNews = []; mpCall('POST', '/queue/seen', { id }).catch(() => {}); await enter(id, 'Avversario trovato: controlla le regole e conferma.'); };
 // whether this phone will really be told (the website never is): only what the system and the account say, nothing is asked here
-async function askPush() { try { const push = await import('../core/push-client.js?v=20261225-3'); if (!push.pushSupported()) { S.pushOn = null; return; } const state = await push.pushState(); S.pushOn = Boolean(state.permission === 'granted' && state.enabled && state.thisDevice); if (S.view === 'queue') draw(); } catch { S.pushOn = null; } }
+async function askPush() { try { const push = await import('../core/push-client.js?v=20261225-4'); if (!push.pushSupported()) { S.pushOn = null; return; } const state = await push.pushState(); S.pushOn = Boolean(state.permission === 'granted' && state.enabled && state.thisDevice); if (S.view === 'queue') draw(); } catch { S.pushOn = null; } }
 async function openSearch() { const q = await mpCall('GET', '/queue'); if (q.state === 'matched') return enterFound(q.id); readSearch(q); S.view = S.queue ? 'queue' : 'home'; if (S.queue) askPush(); else await refreshLists(); }
 async function createMatch() {
   const d = S.draft; await wizard.sendLogo(d);
@@ -246,9 +247,9 @@ function draw() {
     clubs?.paintClubs(host);
     // the final screen is announced with its entry animation ONCE per match; a later redraw of the same result does not replay it
     const result = host.querySelector('.mp-final');
-    if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261225-3').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
+    if (result && S.match?.id && S.animatedResult !== S.match.id) { S.animatedResult = S.match.id; result.classList.add('is-new'); if (result.classList.contains('tone-good') && S.me?.equipped?.vittoria) import('./profile-items.js?v=20261225-4').then(m => m.playEffect(S.me.equipped.vittoria, { host: result, caption: S.me.name })).catch(() => {}); }
   }
-  wizardTop = false; drawBusy(); askCards(); askLogos(); for (const host of hosts) { chat.settleChat(host); resumeScene(host); if (S.view === 'setup') wizard?.paintLogo(host, S.draft); }
+  wizardTop = false; drawBusy(); askCards(); askLogos(); for (const host of hosts) { chat.settleChat(host); resumeScene(host); resumeReactions(host); if (S.view === 'setup') wizard?.paintLogo(host, S.draft); }
 }
 // The portraits of the players named in what was just drawn: one request for all of them, once for each name (a name that does not answer stays a monogram).
 // the uploaded logos of the parties on screen, asked once each (ui/mp-shell.js logoOf)
@@ -266,7 +267,7 @@ async function loadMe() { const epoch = S.epoch; try { const { profile } = await
 globalThis.addEventListener?.('politicando:profile', () => { if (!hosts.size || !mpSignedIn()) return; S.cards = {}; loadMe().then(() => draw()); });
 const relationWith = name => { const f = S.friends, is = list => (list ?? []).some(item => item.username === name); return name === S.me?.name ? 'me' : is(f?.friends) ? 'friend' : is(f?.outgoing) ? 'sent' : is(f?.incoming) ? 'received' : 'none'; };
 async function openWho(name) {
-  const { openPlayerSheet } = await import('./player-sheet.js?v=20261225-3');
+  const { openPlayerSheet } = await import('./player-sheet.js?v=20261225-4');
   const choice = await openPlayerSheet({ name, relation: relationWith(name), read: () => mpCall('GET', `/users/${encodeURIComponent(name)}/profile`, null, { fresh: true }) });
   if (choice === 'challenge') return ACTIONS.mpChallenge({ mpChallenge: name }); if (choice === 'report') return ACTIONS.mpReport({ mpReport: name });
   if (choice === 'add') return friendsCall('/friends/request', { username: name }, async () => { flash('Richiesta inviata.'); });
@@ -299,7 +300,7 @@ async function boot() {
   const epoch = S.epoch;
   loading = (async () => {
     try {
-      const { mpStatus } = await import('../core/mp-client.js?v=20261225-3');
+      const { mpStatus } = await import('../core/mp-client.js?v=20261225-4');
       const status = await mpStatus();
       if (epoch !== S.epoch) return;
       S.status = status.enabled ? 'on' : 'off'; S.link = status.state ?? (status.enabled ? 'on' : 'disabled');

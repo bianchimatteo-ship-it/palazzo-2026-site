@@ -1,12 +1,12 @@
 // «Casse» in the shop: three products, each with what it gives BEFORE the price is accepted: the certain part (with its range, when the amount is drawn), every outcome left to chance with the odds this account has now (GET
 // /api/account/deposit/chest/shop; without an account the ones of a new account) and all the objects that can come out, each with its sheet and its animation. No price is written here: the store's, or on the private TEST site the trial one.
-import { CHEST_PRODUCTS, CHEST_SALE_AUTHORIZED } from '../data/billing-catalog.js?v=20261225-3';
-import { CHEST_KINDS, COMPENSATION, COLLECTIONS, RARITY, newItemsOf, promiseOf } from '../data/chests.js?v=20261225-3';
-import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261225-3';
-import { chestSvg } from './prize-art.js?v=20261225-3';
-import { itemPicture, natureOf, outcomeHtml, percent, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261225-3';
-import { pieceKind, pieceName } from './item-where.js?v=20261225-3';
-import { amountOf, esc, glyph } from './hub-kit.js?v=20261225-3';
+import { CHEST_PRODUCTS, CHEST_SALE_AUTHORIZED } from '../data/billing-catalog.js?v=20261225-4';
+import { CHEST_KINDS, COMPENSATION, COLLECTIONS, RARITY, newItemsOf, promiseOf } from '../data/chests.js?v=20261225-4';
+import { ITEM_BY_ID } from '../data/cosmetics.js?v=20261225-4';
+import { chestSvg } from './prize-art.js?v=20261225-4';
+import { itemPicture, natureOf, outcomeHtml, percent, prizeArt, prizeKind, prizeName, prizeText } from './prize-view.js?v=20261225-4';
+import { pieceKind, pieceName } from './item-where.js?v=20261225-4';
+import { amountOf, esc, glyph } from './hub-kit.js?v=20261225-4';
 
 const PLAY = '<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M4.500 2.800V13.200L13 8Z" fill="currentColor"/></svg>';
 const CERTAIN = Object.freeze({ argento: 'Il primo premio, sempre', tricolore: 'I tre premi, sempre', presidenziale: 'I quattro premi, sempre questi' });
@@ -16,10 +16,12 @@ const RULE = Object.freeze({
   tricolore: 'Un oggetto che hai già non esce di nuovo. Quando li hai tutti, la quota del bonus diventa un buono di fondi. Esce al massimo un bonus per cassa.',
   presidenziale: 'Se possiedi già uno dei quattro oggetti, al suo posto ricevi un buono di fondi. Esce al massimo un bonus per cassa, sempre fra quelli che non hai.'
 });
+// the one we suggest: three certain resources, useful in every career, and the chance of an object
+const ADVISED = 'tricolore', ADVICE = '<span class="sc-advice">Consigliata</span>';
 export const offerOf = (view, product) => view.chests?.offers?.find(item => item.id === product.id) ?? { id: product.id, promise: promiseOf(product.chest, { edition: product.edition }), complete: false };
 const moves = id => ITEM_BY_ID[id]?.animated || id === 'win-argento';
 const card = (prize, avatar, kind) => { const move = prize.kind === 'oggetto' && moves(prize.id), body = `<span class="sc-pic">${prizeArt(prize, avatar, 132)}</span><b>${esc(prizeName(prize))}</b><small>${esc(prizeKind(prize))}</small>${prize.compensation ? `<small class="sc-instead">${esc(prizeText(prize))}</small>` : ''}${move ? `<em class="sc-move">${PLAY}<span>Guarda animazione</span></em>` : ''}`; return prize.kind === 'oggetto' ? `<li class="sc-item"><button type="button" data-shop-sheet="cassa:${kind}:${esc(prize.id)}"${move ? ' data-shop-play' : ''} aria-label="${esc(`${prizeName(prize)}, ${prizeKind(prize)}: ${move ? 'guarda animazione' : 'vedi la scheda'}`)}">${body}</button></li>` : `<li class="sc-item is-${prize.type}"><div>${body}</div></li>`; };
-const odds = draw => `<div class="sc-odds"><h4>${esc(draw.title)}</h4><ul>${draw.odds.map(row => `<li${row.prize ? '' : ' class="is-none"'}><b>${percent(row.percent)}</b><span class="sc-bar" aria-hidden="true"><i style="width:${row.percent}%"></i></span><span>${outcomeHtml(row)}</span></li>`).join('')}</ul></div>`;
+const odds = draw => `<div class="sc-odds"><h4>${esc(draw.title)}</h4><ul>${draw.odds.map(row => `<li${row.prize ? '' : ' class="is-none"'}><b>${percent(row.percent)}</b><span class="sc-what">${outcomeHtml(row)}</span><span class="sc-bar" aria-hidden="true"><i style="width:${row.percent}%"></i></span></li>`).join('')}</ul></div>`;
 // every object of the collection, the ones that can come out now first: each opens its sheet, where it moves
 function pool(product, promise, avatar) {
   const [collection, title] = SET[product.chest], now = new Set(newItemsOf(promise)), all = COLLECTIONS[collection].items, list = [...all.filter(id => now.has(id)), ...all.filter(id => !now.has(id))];
@@ -37,7 +39,7 @@ export function chestSection(snap, view, { buy }) {
   const avatar = view.avatar ?? {}, won = view.chestWon;
   const panels = CHEST_PRODUCTS.map(product => {
     const kind = CHEST_KINDS[product.chest], offer = offerOf(view, product), { certain, draws } = offer.promise;
-    return `<article class="sc-panel is-${product.chest}" data-shop-chest="${product.id}" aria-labelledby="sc-${product.chest}"><div class="sc-side"><div class="sc-art">${chestSvg(product.chest, { size: 216 })}</div><span class="sc-rarity">${esc(RARITY[kind.rarity])}</span><h3 id="sc-${product.chest}">${esc(kind.name)}</h3><p>${esc(kind.text)}</p></div>
+    return `<article class="sc-panel is-${product.chest}${product.chest === ADVISED ? ' is-advised' : ''}" data-shop-chest="${product.id}" aria-labelledby="sc-${product.chest}"><div class="sc-side">${product.chest === ADVISED ? ADVICE : ''}<div class="sc-art">${chestSvg(product.chest, { size: 216 })}</div><span class="sc-rarity">${esc(RARITY[kind.rarity])}</span><h3 id="sc-${product.chest}">${esc(kind.name)}</h3><p>${esc(kind.text)}</p></div>
       <div class="sc-main"><h4>${CERTAIN[product.chest]}</h4><ul class="sc-items is-${certain.length}">${certain.map(prize => card(prize, avatar, product.chest)).join('')}</ul><div class="sc-draws">${draws.map(odds).join('')}</div>${pool(product, offer.promise, avatar)}
       <div class="sc-buy">${action(product, offer, snap, view, buy)}</div><p class="sc-rule"><b>Se hai già qualcosa</b> <span>${RULE[product.chest]} <em>Ogni buono vale ${esc(amountOf(COMPENSATION[product.chest]))}.</em></span></p></div></article>`;
   }).join('');
@@ -46,4 +48,4 @@ export function chestSection(snap, view, { buy }) {
     <p class="shop-fine">Le casse si vincono anche giocando: con cinque premi del giorno in una settimana, con il Politicando Pass e con la classifica di stagione. Le due Casse Tricolore del Pass contengono i tre oggetti scritti nel loro livello. I buoni valgono per una carriera sola, che scegli tu. Nessuna cassa dà punti, azioni o vantaggi nel Multiplayer.</p></section>`;
 }
 // the three chests on the first page: the way to the section, with the nature of the contents already said
-export const chestTiles = view => `<div class="sc-tiles">${CHEST_PRODUCTS.map(product => { const kind = CHEST_KINDS[product.chest]; return `<button type="button" class="sc-tile is-${product.chest}" data-shop-tab="casse"><span>${chestSvg(product.chest, { size: 132 })}</span><b>${esc(kind.name)}</b><small>${natureOf(product.chest)}</small>${offerOf(view, product).complete ? '<em>Hai già tutti gli oggetti</em>' : ''}</button>`; }).join('')}</div>`;
+export const chestTiles = view => `<div class="sc-tiles">${CHEST_PRODUCTS.map(product => { const kind = CHEST_KINDS[product.chest]; return `<button type="button" class="sc-tile is-${product.chest}${product.chest === ADVISED ? ' is-advised' : ''}" data-shop-tab="casse">${product.chest === ADVISED ? ADVICE : ''}<span class="sc-tile-art">${chestSvg(product.chest, { size: 132 })}</span><b>${esc(kind.name)}</b><small>${natureOf(product.chest)}</small>${offerOf(view, product).complete ? '<em>Hai già tutti gli oggetti</em>' : ''}</button>`; }).join('')}</div>`;

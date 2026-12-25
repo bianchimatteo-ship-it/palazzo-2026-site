@@ -1,22 +1,22 @@
 // Country, territories, citizens and media: the simulated society as the player sees it.
-import { formatDate } from '../core/time.js?v=20261225-3';
-import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261225-3';
-import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261225-3';
-import { illustration } from './illustrations.js?v=20261225-3';
-import { radar, rangeChart } from './chart-kit.js?v=20261225-3';
-import { artTile, contrastRatio, glyph } from './visuals.js?v=20261225-3';
+import { formatDate } from '../core/time.js?v=20261225-4';
+import { INDICATORS, MEDIA_OUTLETS, SEGMENTS } from '../data/simulation/society-rules.js?v=20261225-4';
+import { marginReport, nationalIndicators, regionPriorities, societyMood } from '../core/society-engine.js?v=20261225-4';
+import { illustration } from './illustrations.js?v=20261225-4';
+import { radar, rangeChart } from './chart-kit.js?v=20261225-4';
+import { artTile, contrastRatio, glyph } from './visuals.js?v=20261225-4';
 const weeks = count => `${count} ${count === 1 ? 'settimana' : 'settimane'}`;
-import { breakdown, esc, levelState, lineChart, inkOn, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261225-3';
-import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261225-3';
-import { renderInstitutions } from './local-mode.js?v=20261225-3';
-import { kpiStrip } from './local-life-view.js?v=20261225-3';
-import { dashboardOf } from '../core/local-life-engine.js?v=20261225-3';
-import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261225-3';
-import { placeFigures } from '../core/territory-model.js?v=20261225-3';
-import { municipalPopulationIndex } from '../core/municipal-rules.js?v=20261225-3';
-import { renderTerritoryChart } from './territory-chart-view.js?v=20261225-3';
-import { ringRow } from './rings.js?v=20261225-3';
-import { renderCountryDashboards } from './country-dashboards.js?v=20261225-3';
+import { breakdown, esc, levelState, lineChart, inkOn, meter, num, rampColor, SERIES, signed, sparkline, stateBadge, trendState, GREEN_RAMP } from './charts.js?v=20261225-4';
+import { areasPanel, publicFinancePanel, securityPanel } from './policy-mode.js?v=20261225-4';
+import { renderInstitutions } from './local-mode.js?v=20261225-4';
+import { kpiStrip } from './local-life-view.js?v=20261225-4';
+import { dashboardOf } from '../core/local-life-engine.js?v=20261225-4';
+import { administrationsStrip, countryStrip } from './fm-strips.js?v=20261225-4';
+import { placeFigures } from '../core/territory-model.js?v=20261225-4';
+import { municipalPopulationIndex } from '../core/municipal-rules.js?v=20261225-4';
+import { renderTerritoryChart } from './territory-chart-view.js?v=20261225-4';
+import { ringRow } from './rings.js?v=20261225-4';
+import { renderCountryDashboards } from './country-dashboards.js?v=20261225-4';
 
 // Tile cartogram of the regions: a recognisable boot, one tile per region.
 const TILES = Object.freeze({
@@ -140,7 +140,7 @@ function nationalAndRegionalBlocks(state, ui = {}, { part = 'tutto' } = {}) {
       ${economyStrip(society)}
     </section>`;
   const mapHtml = `    <div class="society-grid">
-      ${panel('MAPPA DEI TERRITORI · SIMULATA', 'L’Italia regione per regione', `<div class="measure-picker" role="group" aria-label="Indicatore della mappa">${MAP_MEASURES.map(item => `<button class="chip-button ${item.id === measure ? 'active' : ''}" data-territory-measure="${esc(item.id)}">${esc(item.label)}</button>`).join('')}</div>${territoryMap(society, { measure, selected, home })}<p class="poll-footnote">Scegli una regione per il dettaglio. Il segnale rosso indica un problema aperto; il bordo dorato la tua regione.</p>`, '', 'map-panel')}
+      ${panel('MAPPA DEI TERRITORI · SIMULATA', 'L’Italia regione per regione', `<label class="tc-pick is-phone"><span>Che cosa mostra la mappa</span><select data-territory-measure-select>${MAP_MEASURES.map(item => `<option value="${esc(item.id)}"${item.id === measure ? ' selected' : ''}>${esc(item.label)}</option>`).join('')}</select></label><div class="measure-picker is-desk" role="group" aria-label="Indicatore della mappa">${MAP_MEASURES.map(item => `<button class="chip-button ${item.id === measure ? 'active' : ''}" data-territory-measure="${esc(item.id)}">${esc(item.label)}</button>`).join('')}</div>${territoryMap(society, { measure, selected, home })}<p class="poll-footnote">Scegli una regione per il dettaglio. Il segnale rosso indica un problema aperto; il bordo dorato la tua regione.</p>`, '', 'map-panel')}
       ${panel('DETTAGLIO', 'Indicatori, problemi, effetti', regionDetail(society, selected, home, ui.deputies?.[selected] ?? null))}
     </div>
     ${panel('CONFRONTO TRA REGIONI · SIMULATO', 'Le regioni a confronto, indicatore per indicatore', regionHeat(society, home, selected))}`;
@@ -277,7 +277,7 @@ function trustPanel(society) {
 function chartFor(level, state, ui) {
   const inst = level === 'nazionale' ? null : (state.local?.institutions ?? []).find(item => item.status === 'active' && item.kind === KIND_OF[level]);
   const own = level !== 'regione' || !ui.region || ui.region === state.game?.place?.region;
-  return renderTerritoryChart(state, level, { filter: ui.facts, regionName: level === 'regione' ? ui.region : null, local: inst && own ? dashboardOf(inst, { date: state.clock?.currentDate ?? null, capital: state.game?.resources?.politicalCapital ?? 0 }) : null });
+  return renderTerritoryChart(state, level, { filter: ui.facts, group: ui.factGroup, regionName: level === 'regione' ? ui.region : null, local: inst && own ? dashboardOf(inst, { date: state.clock?.currentDate ?? null, capital: state.game?.resources?.politicalCapital ?? 0 }) : null });
 }
 export function renderTerritoriesPage(state, ui = {}) {
   const society = state.society;

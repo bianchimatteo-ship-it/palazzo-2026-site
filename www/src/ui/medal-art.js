@@ -3,12 +3,13 @@
 //   Argento  the coin inside a laurel wreath, ribbon with two edges;
 //   Oro      an eight-pointed star with rays behind the coin, the tricolour and a clasp;
 //   Platino  a double star with an enamel ring in the colour of the category, four stones, and a light that crosses it.
+// The symbol at the centre is polished metal raised on a deep field (burnished for bronze and silver, enamel in the colour of the category for gold and platinum), with a cut edge and its shadow: it is read before everything else, at every size.
 // Under 44 px the fine work (beads, rays, leaves) gives way to a bigger relief. Ids, thresholds and rewards live in data/achievements.js: nothing of them is here. Movement is CSS (src/hub.css), off with «reduced motion».
 export const METAL = Object.freeze([
-  { name: 'Bronzo', light: '#f0c39a', mid: '#b5774a', dark: '#5a3317', ink: '#3a200e', field: ['#8d5832', '#c98d5f'] },
-  { name: 'Argento', light: '#ffffff', mid: '#b4b8b8', dark: '#565b5e', ink: '#34393c', field: ['#83898c', '#ced2d2'] },
-  { name: 'Oro', light: '#fff1bd', mid: '#d6ab4b', dark: '#7a5717', ink: '#4d350b', field: ['#a87c26', '#e8c66e'] },
-  { name: 'Platino', light: '#ffffff', mid: '#c5dcd6', dark: '#49716a', ink: '#1d3b38', field: ['#7ea8a0', '#dff0ec'] }
+  { name: 'Bronzo', light: '#f0c39a', mid: '#b5774a', dark: '#5a3317', ink: '#3a200e', field: ['#24130b', '#5b3520'] },
+  { name: 'Argento', light: '#ffffff', mid: '#b4b8b8', dark: '#565b5e', ink: '#34393c', field: ['#1c2022', '#4b5255'] },
+  { name: 'Oro', light: '#fff1bd', mid: '#d6ab4b', dark: '#7a5717', ink: '#4d350b', field: null },
+  { name: 'Platino', light: '#ffffff', mid: '#c5dcd6', dark: '#49716a', ink: '#1d3b38', field: null }
 ]);
 // The enamel of each category (deep, so that the metal stands out)
 const ENAMEL = Object.freeze({ incarichi: '#7a2f2a', elezioni: '#1f5b43', partito: '#8a3a24', governo: '#5b2c4a', parlamento: '#2f4f3a', leggi: '#6b4a1c', territorio: '#3c5a2a', diplomazia: '#1f5560', vita: '#8a2f45', multiplayer: '#4a3a6b' });
@@ -56,6 +57,8 @@ const RELIEF = Object.freeze({
   // the cup
   sfide: 'M10 4h20v4h6c0 7-3 10.500-8 11-1.500 3-3.500 4.500-6 5v5h4l2 4v3H12v-3l2-4h4v-5c-2.500-.5-4.500-2-6-5-5-.5-8-4-8-11h6zM7 11c.4 2.600 1.500 4 3.700 4.700L10 11zM33 11h-3l-.7 4.700C31.500 15 32.600 13.600 33 11z'
 });
+// The enamel at the centre: the colour of the category, brought down until the metal stands out on it, with the light on one side
+const shade = (hex, k) => `#${[1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`, enamelled = color => [shade(color, .42), shade(color, .98)];
 export const MEDAL_RELIEFS = Object.freeze(Object.keys(RELIEF));
 let serial = 0;
 const f = n => Number(n.toFixed(2)), at = (r, deg, cx = 48, cy = 57) => [f(cx + Math.cos((deg - 90) * Math.PI / 180) * r), f(cy + Math.sin((deg - 90) * Math.PI / 180) * r)];
@@ -71,20 +74,20 @@ const ribbon = (tier, enamel) => {
 };
 export function medal(category, tier = null, { size = 64, label = '', id = null } = {}) {
   const u = `md${++serial}`, closed = tier == null, m = METAL[tier] ?? METAL[1], enamel = ENAMEL[category] ?? '#2f4f3a', small = size < 44, shape = RELIEF[id] ?? RELIEF[OF_CATEGORY[category]] ?? RELIEF.sfide, name = label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"';
-  const scale = small ? 1.16 : tier === 3 ? .74 : tier === 1 ? .78 : tier === 2 ? .8 : .92, relief = (dx, dy, paint) => `<path transform="translate(${f(48 - 20 * scale + dx)} ${f(57 - 20 * scale + dy)}) scale(${scale})" d="${shape}" fill="${paint}" fill-rule="evenodd"/>`;
+  const scale = small ? 1.12 : closed ? .98 : tier === 3 ? .88 : tier === 1 ? .92 : tier === 2 ? .95 : 1.08, relief = (dx, dy, paint, cut = 0) => `<path transform="translate(${f(48 - 20 * scale + dx)} ${f(57 - 20 * scale + dy)}) scale(${scale})" d="${shape}" fill="${paint}" fill-rule="evenodd"${cut ? ` stroke="${paint}" stroke-width="${f(cut / scale)}" stroke-linejoin="round"` : ''}/>`;
   const open = `<svg class="pa-medal${closed ? ' is-closed' : ` is-tier-${tier}`}" viewBox="0 0 96 96" width="${size}" height="${size}" data-medal="${id ?? category}" ${name}>`;
   // not won yet: the mould, with its relief barely visible (what it will be, without its metal)
-  if (closed) return `${open}<path d="M27 0h15l8 27-9 4zM54 0h15L55 31l-9-4z" fill="#2b2923"/><circle cx="48" cy="57" r="33" fill="#24221d" stroke="#4d493d" stroke-width="1.6"/><circle cx="48" cy="57" r="27" fill="#1d1b17" stroke="#3b382f"/>${relief(0, .8, '#0f0e0c')}${relief(0, 0, '#5d584a')}</svg>`;
-  const face = tier === 0 ? 27.5 : tier === 1 ? 22.5 : tier === 2 ? 23.5 : 21, metal = `url(#${u}m)`;
+  if (closed) return `${open}<path d="M27 0h15l8 27-9 4zM54 0h15L55 31l-9-4z" fill="#2b2923"/><circle cx="48" cy="57" r="33" fill="#24221d" stroke="#4d493d" stroke-width="1.6"/><circle cx="48" cy="57" r="27" fill="#1d1b17" stroke="#3b382f"/>${relief(.4, 1.1, '#0b0a08', 1)}${relief(0, 0, '#8f8872')}</svg>`;
+  const [deep, lit] = m.field ?? enamelled(enamel), face = tier === 0 ? 27.5 : tier === 1 ? 22.5 : tier === 2 ? 23.5 : 21, metal = `url(#${u}m)`;
   const beads = (r, n, w) => Array.from({ length: n }, (_, i) => { const [x, y] = at(r, i * 360 / n); return `<circle cx="${x}" cy="${y}" r="${w}"/>`; }).join('');
   const back = tier === 0 ? `<circle cx="48" cy="57" r="33.500" fill="${metal}" stroke="${m.dark}" stroke-width="1.2"/>${small ? '' : `<g fill="${m.light}" opacity=".85">${beads(30.6, 40, 1.15)}</g>`}`
     : tier === 1 ? `<circle cx="48" cy="57" r="34.500" fill="${metal}" stroke="${m.dark}" stroke-width="1.2"/><circle cx="48" cy="57" r="31.800" fill="#454b4d" opacity=".5"/>${small ? '' : `<g fill="${m.light}" stroke="${m.dark}" stroke-width=".6">${wreath(27.4)}</g>`}`
       : tier === 2 ? `<path d="${star(8, 38, 27, 22.5)}" fill="${m.dark}"/><path d="${star(8, 37, 26)}" fill="${metal}" stroke="${m.dark}" stroke-width=".9"/>${small ? '' : `<g stroke="${m.light}" stroke-width=".9" opacity=".7">${Array.from({ length: 24 }, (_, i) => { const [a, b] = at(26, i * 15), [c, d] = at(i % 3 ? 30 : 35, i * 15); return `<path d="M${a} ${b}L${c} ${d}"/>`; }).join('')}</g>`}`
         : `<path d="${star(16, 38.5, 30)}" fill="${m.dark}"/><path d="${star(8, 38, 25)}" fill="${metal}" stroke="${m.dark}" stroke-width=".8"/><circle cx="48" cy="57" r="29.500" fill="${metal}" stroke="${m.dark}" stroke-width=".8"/><circle cx="48" cy="57" r="25.600" fill="none" stroke="${enamel}" stroke-width="5"/><circle cx="48" cy="57" r="28.300" fill="none" stroke="${m.light}" stroke-width=".8"/>${small ? '' : [45, 135, 225, 315].map(deg => { const [x, y] = at(25.6, deg); return `<path d="M${x} ${f(y - 3.1)}l3.100 3.100-3.100 3.100-3.100-3.100z" fill="#f7ffff" stroke="${m.dark}" stroke-width=".6"/><path d="M${x} ${f(y - 3.1)}l3.100 3.100h-6.200z" fill="#9fd6cf"/>`; }).join('')}`;
   const clasp = tier >= 2 ? `<path d="M40 19h16l2 6-4 4H42l-4-4z" fill="${metal}" stroke="${m.dark}" stroke-width=".9"/><circle cx="48" cy="24" r="2.100" fill="${tier === 3 ? '#9fd6cf' : enamel}"/>` : `<rect x="42.500" y="21" width="11" height="4.500" rx="2" fill="${metal}" stroke="${m.dark}" stroke-width=".9"/>`;
-  return `${open}<defs><linearGradient id="${u}m" x1=".12" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="${m.light}"/><stop offset=".34" stop-color="${m.mid}"/><stop offset=".58" stop-color="${m.dark}"/><stop offset=".78" stop-color="${m.mid}"/><stop offset="1" stop-color="${m.dark}"/></linearGradient><radialGradient id="${u}f" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="${m.field[1]}"/><stop offset="1" stop-color="${m.field[0]}"/></radialGradient><linearGradient id="${u}r" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="${m.light}"/><stop offset="1" stop-color="${m.mid}"/></linearGradient></defs>
+  return `${open}<defs><linearGradient id="${u}m" x1=".12" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="${m.light}"/><stop offset=".34" stop-color="${m.mid}"/><stop offset=".58" stop-color="${m.dark}"/><stop offset=".78" stop-color="${m.mid}"/><stop offset="1" stop-color="${m.dark}"/></linearGradient><radialGradient id="${u}f" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="${lit}"/><stop offset="1" stop-color="${deep}"/></radialGradient><linearGradient id="${u}r" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="${m.light}"/><stop offset=".55" stop-color="${m.light}"/><stop offset="1" stop-color="${m.mid}"/></linearGradient></defs>
     ${ribbon(tier, enamel)}${back}${clasp}
     <circle cx="48" cy="57" r="${small ? 26 : face + 1.6}" fill="${m.dark}"/><circle cx="48" cy="57" r="${small ? 25 : face}" fill="url(#${u}f)"/><circle cx="48" cy="57" r="${small ? 24 : face - 1.4}" fill="none" stroke="${m.light}" stroke-width=".7" opacity=".6"/>
-    ${relief(.9, 1.2, m.ink)}${relief(-.5, -.6, m.light)}${relief(0, 0, `url(#${u}r)`)}
-    ${tier === 3 ? '<path class="pa-glint" d="M33 47l13-10" stroke="#fff" stroke-width="2.400" stroke-linecap="round" opacity=".8"/>' : ''}</svg>`;
+    ${relief(.7, 1.7, '#000000', small ? 1 : .8)}${relief(.1, .2, m.ink, small ? 2.2 : 1.8)}${relief(.35, .5, m.dark)}${relief(-.15, -.2, `url(#${u}r)`, small ? .5 : 0)}
+    ${tier === 3 ? '<path class="pa-glint" d="M26 52l9-13" stroke="#fff" stroke-width="2.400" stroke-linecap="round" opacity=".8"/>' : ''}</svg>`;
 }

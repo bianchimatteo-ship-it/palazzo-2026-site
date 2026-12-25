@@ -476,7 +476,7 @@
 .org-kpis > div { border: 1px solid var(--line); border-top: 3px solid var(--k, var(--line-strong)); border-radius: 8px; background: color-mix(in srgb, var(--k, transparent) 7%, var(--panel)); }
 .org-kpis > div + div { border-left: 1px solid var(--line); }
 .org-kpis .k-members { --k: #8EC3D6; } .org-kpis .k-militants { --k: #5fae7e; } .org-kpis .k-cadres { --k: #8EC3D6; } .org-kpis .k-sections { --k: #d1a24a; } .org-kpis .k-discipline { --k: #c9794a; } .org-kpis .k-treasury { --k: #4aa38f; }
-.membership-card { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--line-strong); border-left: 5px solid #8EC3D6; border-radius: 10px; background: color-mix(in srgb, #8EC3D6 6%, var(--panel)); }
+.membership-card { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--line-strong); border-left: 3px solid var(--gold, #c4a66a); border-radius: 10px; background: var(--panel); }
 .membership-card h3 { margin: 2px 0 0; font: 750 20px/1.2 var(--font-head, Manrope, sans-serif); }
 .membership-card > .home-section-heading { align-items: flex-start; margin: 0; }
 .fee-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -485,7 +485,7 @@
 .fee-kpis strong { font: 750 20px Manrope, sans-serif; letter-spacing: -.02em; }
 .fee-kpis strong.good { color: #6fc28f; } .fee-kpis strong.bad { color: #e0806f; }
 .fee-kpis span { color: var(--muted); font-size: 12.5px; }
-.fee-kpis .k-members { --k: #8EC3D6; } .fee-kpis .k-week { --k: #5fae7e; } .fee-kpis .k-income { --k: #d1a24a; } .fee-kpis .k-year { --k: #8EC3D6; }
+.fee-kpis .k-members { --k: var(--gold, #c4a66a); } .fee-kpis .k-week { --k: #5fae7e; } .fee-kpis .k-income { --k: var(--gold, #c4a66a); } .fee-kpis .k-year { --k: var(--line-strong); }
 .fee-drivers { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .driver { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--panel); font-size: 12.5px; color: var(--ink-2); }
 .driver b { font-weight: 750; }
@@ -496,7 +496,7 @@
 .fee-option { display: grid; gap: 6px; align-content: start; min-height: 44px; padding: 10px 11px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--panel); color: var(--ink-2); text-align: left; cursor: pointer; font: inherit; }
 .fee-option:hover:not(:disabled) { border-color: var(--accent); background: var(--panel-2); }
 .fee-option:disabled { cursor: default; opacity: .75; }
-.fee-option.is-current { border-color: #8EC3D6; box-shadow: inset 0 0 0 2px #8EC3D6; opacity: 1; }
+.fee-option.is-current { border-color: var(--gold, #c4a66a); box-shadow: inset 0 0 0 1px var(--gold, #c4a66a); opacity: 1; }
 .fee-top { display: flex; align-items: center; gap: 6px; } .fee-top b { margin-left: auto; font: 750 16px Manrope, sans-serif; color: var(--ink); }
 .fee-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .fee-chip { padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; background: var(--panel-2); }

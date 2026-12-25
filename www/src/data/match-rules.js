@@ -41,7 +41,17 @@ export const SEATS = 'ABCDEF';
 export const teamOf = (seat, size) => (SEATS.indexOf(seat) < size ? 1 : 2);
 export const roleOfSeat = (seat, size) => ROLE_ORDER[SEATS.indexOf(seat) % size];
 
-export const PAUSE = Object.freeze({ maxHours: 72, perMatch: 2, minHours: 12, noticeHours: 6, gapHours: 24, liveSeconds: 120, livePerMatch: 1 });
+export const PAUSE = Object.freeze({ maxHours: 72, perMatch: 2, minHours: 12, noticeHours: 6, gapHours: 24, liveSeconds: 120, livePerMatch: 1, addedHours: 144 });
+// THE CLOCKS OF AN ASYNCHRONOUS MATCH, two and distinct: the whole match never lasts more than MATCH_DAYS from its start, whatever is paused; each player has TURN_DAYS for each of his weeks, counted from the moment that week began for
+// him. A pause announced in time stops the clock of the turn of who asked it and moves the shared end by the hours in which at least one player is away: the same hours are never given twice, never more than `addedHours` in a match.
+export const MATCH_DAYS = 60, TURN_DAYS = 7;
+const HOUR = 3_600_000, ms = value => Date.parse(value);
+const spans = pauses => (pauses ?? []).map(item => [ms(item.from), ms(item.to)]).filter(([from, to]) => to > from).sort((a, b) => a[0] - b[0]);
+export function awayMs(pauses) { let total = 0, end = -Infinity; for (const [from, to] of spans(pauses)) { total += Math.max(0, to - Math.max(from, end)); end = Math.max(end, to); } return total; }
+export const matchLimit = startedAt => new Date(ms(startedAt) + MATCH_DAYS * 24 * HOUR).toISOString();
+export const matchEnd = ({ startedAt, days, pauses = [] }) => new Date(Math.min(ms(startedAt) + days * 24 * HOUR + Math.min(PAUSE.addedHours * HOUR, awayMs(pauses)), ms(startedAt) + MATCH_DAYS * 24 * HOUR)).toISOString();
+// when the week of a player must be closed: his own pauses stop the count (a pause that begins inside the turn lengthens it, one after another), the end of the match closes it in any case
+export function turnDue({ since, pauses = [], end }) { let due = ms(since) + TURN_DAYS * 24 * HOUR; for (const [from, to] of spans(pauses)) if (to > ms(since) && from < due) due += to - Math.max(from, ms(since)); return new Date(Math.min(due, ms(end))).toISOString(); }
 export const LIMITS = Object.freeze({ open: 8, lobbyHours: 72, liveLobbyMinutes: 60, watchers: 50, minShare: 1 / 3, pairsPerWeek: 2, weeksPerHour: 60, commandsPerMinute: 240 });
 // Between two players: bounded, answered by the other one, with the same effect on both sides or a price for who breaks the word.
 export const PACTS = Object.freeze({
@@ -65,7 +75,10 @@ export const JABS = Object.freeze({
   sfida: { id: 'sfida', label: 'Sfida sui risultati', capital: 4, text: 'Chiedi conto dei risultati: pesa di più se i tuoi sono migliori.' }
 });
 export const JAB_GAP_WEEKS = 4;
-export const DEBATE = Object.freeze({ rounds: 3, answerSeconds: 45, answerHours: 24, gapWeeks: 6, perMatch: 4 });
+export const DEBATE = Object.freeze({ rounds: 5, answerSeconds: 45, minSeconds: 15, askSeconds: 20, tailSeconds: 8, answerHours: 24, gapWeeks: 6, perMatch: 4 });
+// A live debate lives inside its week: the seconds of each answer are what is left of the week, shared among the phases still to come (45 at most). Under `minSeconds` for each it cannot begin: null.
+export function liveAnswerMs(at, endsAt, phasesLeft = DEBATE.rounds) { const each = (ms(endsAt) - ms(at) - DEBATE.tailSeconds * 1000) / Math.max(1, phasesLeft); return each < DEBATE.minSeconds * 1000 ? null : Math.min(DEBATE.answerSeconds * 1000, Math.floor(each)); }
+export const LIVE = Object.freeze({ firstExtraSeconds: 60, closingSeconds: 60, marginMinutes: 15 });
 
 export const ladderOf = config => [config.teamSize > 1 ? `squadre${config.teamSize}` : 'singolo', config.scenario === 'repubblica' ? config.game : config.scenario, config.format].join(':');
 export const ladderLabel = ladder => { const [size, what, format] = String(ladder).split(':'); return `${GAMES[what]?.label ?? SCENARIOS[what]?.label ?? what} · ${size === 'singolo' ? '1 contro 1' : size === 'squadre2' ? '2 contro 2' : '3 contro 3'} · ${FORMATS[format]?.label ?? format}`; };
