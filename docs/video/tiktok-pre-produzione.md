@@ -150,7 +150,7 @@ Ho cercato in `docs/qa/screenshots/`. Le immagini ferme in italiano ci sono. **M
 | Lobby delle sfide aperte e regole | `src/ui/mp-lobby.js` | `check-mp-lobby-ui` |
 | «Partito contro partito» e «Corsa a Palazzo Chigi» | `src/data/match-rules.js` | `check-mp-lobby-ui`, `check-mp-career-ui` |
 | Un turno ogni 7 giorni reali, 60 giorni in tutto | `src/data/match-rules.js` | `check-mp-timing` |
-| Comizi, leggi, alleanze e critiche nella partita | `src/ui/mp-career.js` | `check-mp-career-ui`, `check-mp-laws-ui` |
+| Comizi, leggi, alleanze e critiche nella partita | `src/core/mp-engine.js`, `src/ui/mp-career.js` | `check-mp-parity` (100 attività su 100, comizio in piazza compreso), `check-mp-career-ui`, `check-mp-laws-ui` |
 | Politigram e Facepolis con cause ed effetti | `src/core/social-engine.js` | `check-social`, `check-social-ui` |
 | Scene di «Società e istituzioni» | `src/ui/country-scene-view.js` | `check-country-scenes` |
 | Rivoluzione, monarchie e regimi | `src/core/` e `docs/audit-modalita-alternative.md` | `check-country-motion-ui` |

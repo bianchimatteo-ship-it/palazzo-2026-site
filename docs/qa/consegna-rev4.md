@@ -80,7 +80,7 @@ Prove mirate, come richiesto. La regressione di 599 suite **non** è stata ripet
 
 Nessuna prova saltata (SKIPPED) o scaduta (TIMEOUT) nell'ultimo giro. La regressione completa di 599 suite è quella di ZIP60 e non è stata rifatta.
 
-**Dopo la pubblicazione su TEST**: le tabelle esistenti hanno le stesse righe di prima, salvo le due migrazioni registrate; senza password il sito e le API rispondono 401; Production ha la stessa versione di prima.
+**Dopo la pubblicazione su TEST**: le tabelle esistenti hanno le stesse righe di prima, salvo le due migrazioni registrate; senza password il sito e le API rispondono 401; Production ha la stessa versione di prima. I sei lavori periodici sono partiti alle 18:30 UTC con la versione nuova e sono finiti senza errori (premi dei club, duelli, partite live, Pass, ricerche, turni).
 
 ## 4. BLOCKED: che cosa non si può provare da qui
 
