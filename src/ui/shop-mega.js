@@ -11,7 +11,7 @@ const REASON = Object.freeze({ partial: 'Possiedi già una parte di questi conte
 // one row for each content; `key` is the one of the delivery the Worker reads back
 const ROWS = [
   ['pass', () => glyph('route', 24), 'Politicando Pass Premium', 'Tutta la Stagione 1, solo quella'], ['wheel', () => token, 'Una giornata di Ruota Premium', 'Quattro giri in più, nel giorno che scegli tu'],
-  ['funds', () => glyph('wallet', 24), `${euro(FX.funds)} di fondi personali`, 'Nel Deposito premi, per una carriera a scelta'], ['adfree', () => glyph('shield', 24), 'Un anno di Ad-Free', 'Niente pubblicità automatica per 365 giorni'],
+  ['funds', () => glyph('res:funds', 26), `${euro(FX.funds)} di fondi personali`, 'Nel Deposito premi, per una carriera a scelta'], ['adfree', () => glyph('shield', 24), 'Un anno di Ad-Free', 'Niente pubblicità automatica per 365 giorni'],
   ['wardrobe_presidential', () => glyph('user', 24), 'Guardaroba Presidenziale', 'Giacche, pantaloni e scarpe premium'], ['accessories', () => glyph('trophy', 24), 'Accessori Politici', 'Spille, medaglie, orologi, copricapi'],
   ['reactions_pack', () => reactionSvg('react-esultanza', 36), 'Pacchetto Reazioni', '15 reazioni animate'], ['chests', () => chestSvg('tricolore', { size: 40 }), 'Tre casse', 'Una Argento, una Tricolore, una Presidenziale'],
   ['archive_plus', () => glyph('book', 24), 'Archivio Plus', '5 slot manuali in più'], ['mode_monarchia', () => glyph('crown', 24), 'Monarchia assoluta', 'Modalità alternativa'], ['mode_crisi', () => glyph('alert', 24), 'Crisi di regime e colpo di Stato', 'Modalità alternativa']

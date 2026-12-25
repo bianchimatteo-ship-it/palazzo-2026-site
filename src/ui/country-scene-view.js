@@ -1,11 +1,13 @@
 // The scenes of the country (core/civic-scenes.js) on screen: the launcher on the Società and Regime pages, the scene itself as a dialog over the page (a stage drawn in SVG,
 // with a crowd that moves when the scene motion is on), and the cinematics (coronation, succession, oath, inauguration) as a sequence of frames that appear one after the
 // other by CSS alone — «Salta» closes it at any moment; with the motion off or prefers-reduced-motion every frame is simply there. Nothing here computes: it draws the views.
+import { glyph } from './visuals.js?v=20261225-6';
 import { esc } from './charts.js?v=20261225-6';
 import { actorSvg } from './stage-art.js?v=20261225-6';
 import { avatarParts } from './avatar-svg.js?v=20261225-6';
 import { avatarSvg } from './avatar-svg.js?v=20261225-6';
 import { hasRoom, roomBackdrop } from './room-art.js?v=20261225-6';
+import { photo } from '../data/assets.js?v=20261225-6';
 import { characterAvatar, normalizeAvatar } from '../core/avatar.js?v=20261225-6';
 
 const hash = text => { let h = 2166136261 >>> 0; for (const ch of String(text)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
@@ -19,8 +21,10 @@ const BACKDROP = {
 };
 // The room of each moment is one of the rooms of the other scenes (room-art.js), so an audition, a square or a palace look the same wherever they are met; the night of a coup is the same room in the dark.
 const ROOM_OF = { sciopero: 'piazza-comizio', inchiesta: 'redazione', fuga: 'sede', riformaPa: 'consiglio', 'mv-fondazione': 'sala', 'mv-organizzazione': 'sede', 'mv-diffusione': 'mercato', 'mv-alleanze': 'trattativa', 'mv-mobilitazione': 'piazza-comizio', 'mv-istituzioni': 'commissione', 'mv-trattativa': 'consiglio', 'mv-esito': 'aula-camera', udienza: 'commissione', 'incontro-gruppo': 'sala', assemblea: 'mercato', piazza: 'piazza-comizio', trattativa: 'trattativa', golpe: 'consiglio', 'crisi-palazzo': 'consiglio', giuramento: 'consiglio', insediamento: 'aula-camera', transizione: 'piazza-comizio' };
+// the places made with Blender (art/blender/ambienti.py), over the drawn room of the same moment; the people, the votes and the words stay drawn and moved by the game
+const PLACE_OF = { commissione: 'commissione', 'piazza-comizio': 'piazza', consiglio: 'palazzo', trattativa: 'trattativa' };
 const NIGHT = '<rect width="640" height="360" fill="#061226" opacity=".34"/>';
-const backdrop = (kind, setting, id) => ROOM_OF[kind] && hasRoom(ROOM_OF[kind]) ? `<g data-room="${ROOM_OF[kind]}">${roomBackdrop(ROOM_OF[kind], { id, seed: id, activityId: '', heading: null })}</g>${kind === 'golpe' ? NIGHT : ''}` : BACKDROP[setting] ?? BACKDROP.sala;
+const backdrop = (kind, setting, id) => ROOM_OF[kind] && hasRoom(ROOM_OF[kind]) ? `<g data-room="${ROOM_OF[kind]}">${roomBackdrop(ROOM_OF[kind], { id, seed: id, activityId: '', heading: null })}${PLACE_OF[ROOM_OF[kind]] ? photo(`ambiente-${PLACE_OF[ROOM_OF[kind]]}`, 0, 0, 640, 360) : ''}</g>${kind === 'golpe' ? NIGHT : ''}` : BACKDROP[setting] ?? BACKDROP.sala;
 // The people who watch, seen from behind along the lower edge: a full square is two rows with a few signs, a room is a handful of heads.
 const HAIR = ['#17110f', '#3a2618', '#5a3a24', '#8a5a34', '#b98a4a', '#8d8a86', '#2b2118'];
 function crowd(scene, n) {
@@ -98,7 +102,7 @@ function cineStage(shot) {
 
 // The effects, the cost and the risk of a choice as small labels: green helps, red weighs; the same component in the scenes, on the civic page and in the Revolution.
 export const fxChips = list => (list ?? []).map(item => `<span class="fx-chip" data-good="${item.good ? 'si' : 'no'}"><i>${esc(item.label)}</i> <b>${esc(item.text)}</b></span>`).join('');
-const termsOf = choice => `<span class="cs-terms">${choice.effects.length ? fxChips(choice.effects) : '<span class="fx-chip is-none">Nessun effetto diretto</span>'}${choice.cost ? `<span class="fx-chip is-cost"><i>Costa</i> <b>${choice.cost}</b> <i>capitale politico</i></span>` : ''}${choice.risk ? `<span class="fx-chip is-risk"><i>Rischio</i> <b>${choice.risk.percent}%</b></span>${choice.risk.effects.length ? `<span class="cs-if"><i>Se va male:</i> ${fxChips(choice.risk.effects)}</span>` : ''}` : ''}${choice.need ? `<span class="fx-chip is-need"><i>Serve ${esc(choice.need.word)}</i> <b>${choice.need.min}</b></span>` : ''}</span>`;
+const termsOf = choice => `<span class="cs-terms">${choice.effects.length ? fxChips(choice.effects) : '<span class="fx-chip is-none">Nessun effetto diretto</span>'}${choice.cost ? `<span class="fx-chip is-cost">${glyph('res:capital', 13)}<i>Costa</i> <b>${choice.cost}</b> <i>capitale politico</i></span>` : ''}${choice.risk ? `<span class="fx-chip is-risk"><i>Rischio</i> <b>${choice.risk.percent}%</b></span>${choice.risk.effects.length ? `<span class="cs-if"><i>Se va male:</i> ${fxChips(choice.risk.effects)}</span>` : ''}` : ''}${choice.need ? `<span class="fx-chip is-need"><i>Serve ${esc(choice.need.word)}</i> <b>${choice.need.min}</b></span>` : ''}</span>`;
 
 // The scenes on a page: who you meet and where (a small still of the real stage), what may come out of it, the price, and — when it is closed — why and how it opens again.
 export function renderCountrySceneLauncher(list, { kicker = 'SCENE', title = 'Vivi la scena', cast = null, groups = null } = {}) {
@@ -119,7 +123,7 @@ export function renderCountryScene(view) {
   const { player, other } = view.cast ?? {}, step = Math.min(view.beat + 1, view.beats), percent = view.done ? 100 : Math.round(step / (view.beats + 1) * 100);
   const people = player && other ? `<ul class="scene-cast" aria-label="Chi c’è nella scena">${[player, other].map(member => `<li class="${!view.done && member === other ? 'is-speaking' : ''}"><span data-no-translate aria-hidden="true">${avatarSvg(dressed(member), { size: 40, label: '', preview: true })}</span><b data-no-translate>${esc(member.name)}</b><small>${esc(member.title)}</small></li>`).join('')}</ul>` : '';
   const last = view.lines.at(-1), items = [], end = view.result;
-  if (view.done) items.push(line({ k: 0, name: 'Com’è andata', text: `${end ? `<p class="cs-verdict" data-level="${esc(end.level)}"><b>${esc(end.title)}</b> <span>${esc(end.text)}</span></p>${Number.isFinite(end.yes) ? `<p class="cs-count"><b>${end.yes}</b> <span>a favore</span> <b>${end.no}</b> <span>contro</span></p>` : ''}` : ''}<ul class="scene-result cs-outcome">${view.lines.map(text => `<li>${esc(text)}</li>`).join('')}</ul>${end ? `<div class="cs-fx"><b>Effetti sulla partita</b><span class="cs-terms">${fxChips(end.effects) || '<span class="fx-chip is-none">Nessun effetto</span>'}</span>${view.spent ? `<small>Capitale politico speso: ${view.spent}</small>` : ''}</div>` : view.summary ? `<p class="cs-fx"><b>Effetti</b> ${esc(view.summary)}</p>` : ''}` }));
+  if (view.done) items.push(line({ k: 0, name: 'Com’è andata', text: `${end ? `<p class="cs-verdict" data-level="${esc(end.level)}"><b>${esc(end.title)}</b> <span>${esc(end.text)}</span></p>${Number.isFinite(end.yes) ? `<p class="cs-count"><b>${end.yes}</b> <span>a favore</span> <b>${end.no}</b> <span>contro</span></p>` : ''}` : ''}<ul class="scene-result cs-outcome">${view.lines.map(text => `<li>${esc(text)}</li>`).join('')}</ul>${end ? `<div class="cs-fx"><b>Effetti sulla partita</b><span class="cs-terms">${fxChips(end.effects) || '<span class="fx-chip is-none">Nessun effetto</span>'}</span>${view.spent ? `<small>${glyph('res:capital', 13)}Capitale politico speso: ${view.spent}</small>` : ''}</div>` : view.summary ? `<p class="cs-fx"><b>Effetti</b> ${esc(view.summary)}</p>` : ''}` }));
   else {
     items.push(line({ k: 0, name: last ? 'Dopo la tua scelta' : 'In sala', text: `<p class="${last ? 'cs-last' : 'cs-intro'}">${esc(last ?? view.intro)}</p>` }));
     items.push(line({ k: 1, name: 'Tocca a te', text: `<p class="cs-q">${esc(view.question)}</p>` }));

@@ -4,6 +4,7 @@
 //   · Credited only on the SDK's own completion (onRewardedVideoFinished, in the native bridge), after the Worker has booked the completion id once for the account (or the device of a guest) — an id
 //     booked as a poll bonus is refused here and the other way round; never on a close, a failure, a timeout or a missing answer. 1.000 € to the personal funds of the career, never to the party's treasury.
 //   · No daily limit, no total limit, no cooldown of the game: one video at a time (the shared busy guard and the native one), as many as the ad network gives.
+import { glyph } from './visuals.js?v=20261225-6';
 import { esc } from './sections-kit.js?v=20261225-6';
 import { adExtraState, AD_TREASURY, AD_PREP } from '../data/simulation/funds-ad-rules.js?v=20261225-6';
 
@@ -56,7 +57,7 @@ export function rewardOffer(kind, where, game) {
   const rule = current?.deposit?.() ? { ok: true } : adExtraState(game, kind);
   const label = !rule.ok && copy.why[rule.reason] ? copy.why[rule.reason] : status.label;
   const available = status.available && rule.ok;
-  return `<div class="funds-ad is-${esc(kind)}" data-funds-offer="${esc(where)}" data-reward-offer="${esc(kind)}" data-funds-state="${esc(rule.ok ? status.code : rule.reason)}"><div class="funds-ad-copy"><strong>${esc(copy.title)}</strong><small>${esc(copy.text)}</small></div><span class="badge badge-${available ? 'good' : 'neutral'}" data-funds-label>${esc(label)}</span><button type="button" class="primary-button" data-funds-ad="${esc(where)}" data-reward-kind="${esc(kind)}" ${available ? '' : 'disabled aria-disabled="true"'}>GUARDA IL VIDEO</button>${status.last?.kind === kind ? `<small class="funds-ad-last" role="status">${esc(status.last.message)}</small>` : ''}</div>`;
+  return `<div class="funds-ad is-${esc(kind)}" data-funds-offer="${esc(where)}" data-reward-offer="${esc(kind)}" data-funds-state="${esc(rule.ok ? status.code : rule.reason)}"><div class="funds-ad-copy"><strong>${glyph(kind === 'tesoreria' ? 'res:treasury' : 'res:prep', 18)} ${esc(copy.title)}</strong><small>${esc(copy.text)}</small></div><span class="badge badge-${available ? 'good' : 'neutral'}" data-funds-label>${esc(label)}</span><button type="button" class="primary-button" data-funds-ad="${esc(where)}" data-reward-kind="${esc(kind)}" ${available ? '' : 'disabled aria-disabled="true"'}>GUARDA IL VIDEO</button>${status.last?.kind === kind ? `<small class="funds-ad-last" role="status">${esc(status.last.message)}</small>` : ''}</div>`;
 }
 
 // `rewarded`: the one rewarded service of the session (createRewardedAds of rewards-service.js), shared with the poll bonus.

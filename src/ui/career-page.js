@@ -15,7 +15,7 @@ import { commitmentAgenda } from '../core/commitments.js?v=20261225-6';
 import { renderGoals } from './goals-view.js?v=20261225-6';
 import { renderChallenges } from './challenge-view.js?v=20261225-6';
 import { renderRetirement, resignationsPanel } from './hall-view.js?v=20261225-6';
-import { glyph, officeIcon } from './visuals.js?v=20261225-6';
+import { glyph, officeIcon, resText } from './visuals.js?v=20261225-6';
 import { REPUTATIONS, REPUTATION_IDS } from '../data/simulation/standing-rules.js?v=20261225-6';
 import { renderCareerTimeline, renderMemoryPanel, renderRolesPanel, renderWhyPanel } from './game-mode.js?v=20261225-6';
 import { donut, radar } from './chart-kit.js?v=20261225-6';
@@ -152,7 +152,7 @@ export function renderStandingPanel(view) {
   const sectors = view.sectors.map(item => `<li class="cp-sector"><span>${esc(item.label)}</span><b>${num(item.value, 0)}</b>${bar(item.value, item.value >= 50 ? 'good' : '')}${item.floor > item.earned ? '<small>dall’incarico</small>' : ''}</li>`).join('');
   const recent = (view.log ?? []).slice(0, 5).map(item => `<li><small>sett. ${item.week}</small> ${item.kind === 'settore' ? `Influenza ${esc((view.sectors.find(row => row.id === item.target)?.label ?? item.target).toLowerCase())}` : esc(REPUTATIONS[item.target]?.label ?? item.target)} <b class="tone-${item.delta >= 0 ? 'good' : 'bad'}">${signed(item.delta, 1)}</b>${item.cause ? ` · ${esc(item.cause)}` : ''}</li>`).join('');
   return `<div class="cp-profile">
-    <dl class="cp-capital"><div><dt>Capitale politico</dt><dd>${num(view.capital, 0)}</dd></div><div><dt>Notorietà</dt><dd>${num(view.notoriety, 0)}</dd></div><div><dt>Influenza</dt><dd>${num(view.influence, 0)}</dd></div><div><dt>Reputazione generale</dt><dd>${num(view.base, 0)}</dd></div></dl>
+    <dl class="cp-capital"><div><dt>${resText('Capitale politico')}</dt><dd>${num(view.capital, 0)}</dd></div><div><dt>Notorietà</dt><dd>${num(view.notoriety, 0)}</dd></div><div><dt>Influenza</dt><dd>${num(view.influence, 0)}</dd></div><div><dt>Reputazione generale</dt><dd>${num(view.base, 0)}</dd></div></dl>
     <h4 class="cp-sub">Le quattro reputazioni</h4><ul class="cp-reps">${reps}</ul>
     <h4 class="cp-sub">Influenza per settore</h4><ul class="cp-sectors">${sectors}</ul>
     ${recent ? `<h4 class="cp-sub">Cosa l’ha mossa di recente</h4><ul class="cp-start-history">${recent}</ul>` : ''}

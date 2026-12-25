@@ -93,7 +93,7 @@ import { labItems, labPutItem, labGetItem, labDeleteItem } from '../data/reposit
 import { setGrantGate, setPremiumGate } from '../core/avatar.js?v=20261225-6';
 import { setSlotBonus, setArchiveScheduler, flushArchives, slotLimit } from '../core/storage.js?v=20261225-6';
 import { sectionHero, chronicleLabel, chronicleText } from './sections-kit.js?v=20261225-6';
-import { PROFESSIONS, chosenPlace, loadView, pollScenarioOf, removePartyCriterion, renderCareerWizard, togglePartyOrientation, wizardLogoPreview } from './lazy-views.js?v=20261225-6';
+import { PROFESSIONS, chosenPlace, loadView, pollScenarioOf, removePartyCriterion, renderCareerWizard, togglePartyOrientation, paintPartyLogo, paintWizardLogo } from './lazy-views.js?v=20261225-6';
 const chartTipsApi = () => import('./chart-tips.js?v=20261225-6');
 let chartTips = null;
 import { patchRewardsPage, renderPartyArchive, renderPartyProfile, renderPoliticianArchive, renderPoliticianProfile, renderRewardNotice, renderRewardsPage } from './lazy-views.js?v=20261225-6';
@@ -1259,9 +1259,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (submit) { submit.disabled = !ok; submit.title = ok ? '' : n > 5 ? 'Più di cinque priorità: togline qualcuna.' : 'Servono almeno due priorità.'; }
   };
   const updateWizardLogo = () => {
-    const box = root.querySelector('[data-wizard-logo-preview]');
-    const src = wizard ? wizardLogoPreview(wizard) : null;
-    if (box) box.innerHTML = src ? `<img src="${esc(src)}" alt="Anteprima del logo" />` : '<span>Logo</span>';
+    if (wizard) paintWizardLogo(root, wizard);
   };
   const preserveFocusRender = (selector) => {
     const field = selector ? root.querySelector(selector) : null;
@@ -3993,8 +3991,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       const field = name => form.querySelector(`[name="${name}"]`);
       const secondary = field('partyLogoSecondaryColor')?.value;
       const url = partyLogoDataUrl({ shape: field('partyLogoShape')?.value || 'cerchio', symbol: field('partyLogoSymbol')?.value || 'freccia', primary: field('partyColor')?.value, secondary, text: field('partyAbbreviation')?.value?.trim() || field('partyName')?.value?.trim()?.slice(0, 3) || '' });
-      const box = form.querySelector('[data-wizard-logo-preview]');
-      if (box && url) { const img = box.querySelector('img'); if (img) { if (img.getAttribute('src') !== url) img.setAttribute('src', url); } else box.innerHTML = `<img src="${url.replace(/"/g, '&quot;')}" alt="Anteprima del logo" />`; }
+      if (url) paintPartyLogo(form, { src: url, shape: field('partyLogoShape')?.value, primary: field('partyColor')?.value, secondary });
       for (const input of form.querySelectorAll('input[type="color"]')) { const hex = input.closest('.color-input-wrap')?.querySelector('span'); if (hex) hex.textContent = input.value; }
       form.querySelectorAll('[data-logo-secondary]').forEach(button => { const same = button.dataset.logoSecondary.toLowerCase() === String(secondary ?? '').toLowerCase(); button.classList.toggle('selected', same); button.setAttribute('aria-pressed', String(same)); });
     } catch { /* drawn again at the next change */ }

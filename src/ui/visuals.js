@@ -1,4 +1,5 @@
-// Inline SVG visuals: every glyph is drawn here, no external image is loaded.
+// The icons. Every glyph is drawn here; the four resources of the game (`res:funds`, `res:capital`, `res:prep`, `res:treasury`) are the small Blender pictures of the registry (data/assets.js), the same on every page.
+import { ASSETS, RESOURCE_ASSET, assetUrl, resourceOfText } from '../data/assets.js?v=20261225-6';
 const PATHS = Object.freeze({
   calendar: 'M5 5h14v15H5z M5 10h14 M9 3v4 M15 3v4 M9 14h.01 M12 14h.01 M15 14h.01 M9 17h.01 M12 17h.01',
   check: 'M4.5 12.5l5 5 10-11', duel: 'M5 4l9.5 9.5 M19 4L9.5 13.5 M12 16l3 3 M9 13l-3 3 M4 18l2 2 M20 18l-2 2', spark: 'M12 3v5 M12 16v5 M3 12h5 M16 12h5 M6 6l3 3 M15 15l3 3 M18 6l-3 3 M9 15l-3 3',
@@ -59,8 +60,20 @@ const PATHS = Object.freeze({
 });
 
 export function glyph(name, size = 20, stroke = 1.7) {
+  const res = typeof name === 'string' && name.startsWith('res:') ? RESOURCE_ASSET[name.slice(4)] : null;
+  if (res) { const px = Math.max(16, Math.round(size * 1.2)); return `<img class="glyph res-ico" data-asset="${res}" src="${assetUrl(res)}" width="${px}" height="${px}" alt="" decoding="async">`; }
   return `<svg class="glyph" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[name] ?? PATHS.star}"/></svg>`;
 }
+
+// A written price or a label with the picture of the resource it speaks of («3 capitale politico», «1.500 € dal partito»): text in, safe HTML out. Without a resource in the words it is only the text.
+export const resText = (text, size = 13) => { const kind = resourceOfText(text); return `${kind ? glyph(`res:${kind}`, size) : ''}${esc(text)}`; };
+// A picture that does not arrive (offline, an old copy) leaves its place to what was drawn before it: an icon to its glyph, a layer of a drawing to the drawing itself, a chest to its own (ui/prize-art.js listens to `photo-missing`).
+globalThis.document?.addEventListener?.('error', event => {
+  const at = event.target, item = ASSETS[at?.dataset?.asset]; if (!item) return;
+  if (at.tagName === 'IMG' && item.fallback && item.fallback !== 'drawn') { const box = at.ownerDocument.createElement('span'); box.innerHTML = glyph(item.fallback, at.width || 18); return at.replaceWith(box.firstElementChild); }
+  if (at.tagName !== 'image') return;
+  const holder = at.closest('[data-photo]'), drawn = holder?.querySelector(':scope > .ph-or'); if (drawn) drawn.removeAttribute('display'); else if (holder?.dataset.photo === 'nascondi') holder.hidden = true; else holder?.dispatchEvent(new CustomEvent('photo-missing', { bubbles: true })); at.remove();
+}, true);
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 

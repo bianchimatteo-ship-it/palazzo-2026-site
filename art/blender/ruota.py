@@ -1,63 +1,10 @@
 # Politicando 2026: the frame of the wheel and its token, modelled and rendered from this script alone (no add-on, no external file).
 #   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P art/blender/ruota.py -- <output folder> [name ...]
 # Every object is a scene built from nothing; the .blend of each one is written beside its picture, so that it can be opened and changed by hand. The game uses only the .webp made from the pictures (scripts/build-ruota.py).
-import bpy, math, sys, os
+import os, sys, math, bpy
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from comune import *
 from mathutils import Vector
-argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['out']
-OUT = os.path.abspath(argv[0]); ONLY = argv[1:]; os.makedirs(OUT, exist_ok=True)
-hexc = lambda h: tuple(((int(h[i:i+2], 16) / 255) ** 2.2) for i in (1, 3, 5)) + (1,)
-GOLD, GOLD_L, GOLD_D, GREEN, GREEN_D, IVORY, RED, COAL, STEEL = '#c4a66a', '#e3d2a8', '#8e7440', '#1f6a4a', '#10372a', '#efe9d8', '#a63a32', '#1d1e1a', '#4b5250'
-
-def reset():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = 72; s.cycles.use_denoising = True; s.cycles.max_bounces = 6
-    try:
-        p = bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type = 'METAL'; p.get_devices(); [setattr(d, 'use', True) for d in p.devices]; s.cycles.device = 'GPU'
-    except Exception: pass
-    s.render.film_transparent = True; s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'; s.view_settings.view_transform = 'AgX'; s.view_settings.look = 'AgX - Medium High Contrast'
-    w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.55, .57, .52, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .42
-MATS = {}
-def mat(color, metal=0.0, rough=.42, coat=0.0):
-    key = (color, metal, rough, coat)
-    m = bpy.data.materials.new(str(key)); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
-    b.inputs['Base Color'].default_value = hexc(color); b.inputs['Metallic'].default_value = metal; b.inputs['Roughness'].default_value = rough
-    if 'Coat Weight' in b.inputs: b.inputs['Coat Weight'].default_value = coat
-    return m
-METAL = [GOLD, GOLD_L]   # the frame of the free wheel is the same object in silver
-gold = lambda r=.32: mat(METAL[0], .92, r)
-def put(o, m, bevel=0, seg=3, smooth=True):
-    if m: o.data.materials.clear(); o.data.materials.append(m)
-    if bevel: b = o.modifiers.new('b', 'BEVEL'); b.width = bevel; b.segments = seg; b.limit_method = 'ANGLE'; b.angle_limit = math.radians(40)
-    if smooth:
-        for p in o.data.polygons: p.use_smooth = True
-        n = o.modifiers.new('n', 'WEIGHTED_NORMAL') if bevel else None
-        if n: n.keep_sharp = True
-    return o
-def box(size, at, m, bevel=.03, rot=(0, 0, 0)):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=at, rotation=rot); o = bpy.context.object; o.scale = size; bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); return put(o, m, bevel)
-def cyl(r, h, at, m, bevel=.02, rot=(0, 0, 0), v=96):
-    bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=h, location=at, rotation=rot, vertices=v); return put(bpy.context.object, m, bevel)
-def ring(R, r, at, m, rot=(0, 0, 0)):
-    bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, location=at, rotation=rot, major_segments=160, minor_segments=20); return put(bpy.context.object, m)
-def ball(r, at, m):
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=at, segments=32, ring_count=16); return put(bpy.context.object, m)
-def poly(points, depth, at, m, bevel=.03, rot=(0, 0, 0)):
-    c = bpy.data.curves.new('p', 'CURVE'); c.dimensions = '2D'; c.fill_mode = 'BOTH'; c.extrude = depth / 2; c.bevel_depth = bevel; c.bevel_resolution = 3
-    s = c.splines.new('POLY'); s.points.add(len(points) - 1); s.use_cyclic_u = True
-    for q, p in zip(s.points, points): q.co = (p[0], p[1], 0, 1)
-    o = bpy.data.objects.new('p', c); bpy.context.collection.objects.link(o); o.location = at; o.rotation_euler = rot; c.materials.append(m); return o
-star = lambda R, r=.4, n=5: [(math.sin(k * math.pi / n) * (R if k % 2 == 0 else R * r), math.cos(k * math.pi / n) * (R if k % 2 == 0 else R * r)) for k in range(2 * n)]
-def light(at, energy, size, color=(1, 1, 1), aim=(0, 0, 0)):
-    d = bpy.data.lights.new('l', 'AREA'); d.energy = energy; d.size = size; d.color = color; o = bpy.data.objects.new('l', d); bpy.context.collection.objects.link(o); o.location = at; o.rotation_euler = (Vector(aim) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()
-def camera(at, aim, lens=70, ortho=None):
-    d = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', d); bpy.context.collection.objects.link(o); o.location = at; o.rotation_euler = (Vector(aim) - Vector(at)).to_track_quat('-Z', 'Y').to_euler(); d.lens = lens
-    if ortho: d.type = 'ORTHO'; d.ortho_scale = ortho
-    bpy.context.scene.camera = o
-def studio(aim=(0, 0, .8)):
-    light((-4, -5, 6), 520, 3.2, (1, .97, .9), aim); light((5, -3, 3.4), 190, 4, (.92, .97, 1), aim); light((1, 5, 5), 420, 2.4, (1, .95, .84), aim); light((0, -6, 1.2), 70, 5, (1, 1, 1), aim)
-def shoot(name, w=760, h=640):
-    s = bpy.context.scene; s.render.resolution_x = w; s.render.resolution_y = h; s.render.filepath = os.path.join(OUT, name + '.png')
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, name + '.blend'), compress=True); bpy.ops.render.render(write_still=True)
 
 # ---------- pieces ----------
 def gettone():
@@ -118,5 +65,4 @@ def preparazione():
     frame('premio-preparazione', (-.25, 0, 1.12), 82)
 
 ALL = {'premio-fondi': fondi, 'premio-tesoreria': tesoreria, 'premio-capitale': capitale, 'premio-preparazione': preparazione, 'ruota-cornice-argento': argento, 'gettone-ruota': gettone, 'ruota-cornice': ruota}
-for name, make in ALL.items():
-    if not ONLY or name in ONLY: reset(); make(); print('RENDER', name, flush=True)
+run(ALL)

@@ -8,7 +8,7 @@ export const LOGO_SHAPES = Object.freeze({
   scudo: { label: 'Scudo', path: '<path d="M60 6 106 22v34c0 30-20 48-46 58C34 104 14 86 14 56V22z"/>' },
   quadrato: { label: 'Quadrato', path: '<rect x="8" y="8" width="104" height="104" rx="18"/>' },
   esagono: { label: 'Esagono', path: '<path d="M60 4 108 32v56L60 116 12 88V32z"/>' },
-  goccia: { label: 'Goccia', path: '<path d="M60 6c26 30 46 50 46 72a46 46 0 0 1-92 0C14 56 34 36 60 6z"/>' },
+  goccia: { label: 'Goccia', path: '<path d="M60 5c25 28 43 47 43 68a43 43 0 0 1-86 0C17 52 35 33 60 5z"/>' },
   rombo: { label: 'Rombo', path: '<path d="M60 4 112 60 60 116 8 60z"/>' },
   ottagono: { label: 'Ottagono', path: '<path d="M38 6h44l32 32v44l-32 32H38L6 82V38z"/>' },
   arco: { label: 'Arco', path: '<path d="M16 112V56a44 44 0 0 1 88 0v56z"/>' },

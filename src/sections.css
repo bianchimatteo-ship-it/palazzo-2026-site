@@ -831,7 +831,7 @@ html body .hq-activity-action select:not([multiple]) { width: 100%; max-width: 2
 .pl-followers label, .pl-check, .pl-op > label.pl-check { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink); }
 .pl-neighbour { display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line-strong); }
 .pl-neighbour small, .pl-reason { color: var(--ink-2); display: block; font-size: 12px; }
-.pl-ops { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.pl-ops { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); } .pl-ops { align-items: start; } .pl-ops > details[open] { grid-column: 1 / -1; }
 @media (max-width: 720px) { .pl-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pl-meter { grid-template-columns: 1fr 1fr 30px; } .pl-rank li { grid-template-columns: 1fr 1fr 44px; } }
 /* the day of the week on the decisions of the agenda */
 .hq-day { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }

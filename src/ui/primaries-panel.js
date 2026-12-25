@@ -1,6 +1,7 @@
 // Pagina di competizione delle primarie interne (organizzazione del partito): identità dei candidati, area, fattori, sostegni, timeline delle fasi, campagna e spese,
 // affluenza, primo turno e ballottaggio. Tutto letto dallo stato del motore (core/primaries-engine.js): nessun numero calcolato qui che il motore non abbia già deciso,
 // salvo la stima della spinta all'affluenza, dichiarata come tale. Stessi componenti della pagina Alleanze (al-kpi, al-chip) e i colori di Politicando.
+import { resText } from './visuals.js?v=20261225-6';
 import { PRIMARIES_RULES } from '../core/primaries-engine.js?v=20261225-6';
 import { primariesActionBlock, primariesPhase } from '../core/primaries-view.js?v=20261225-6';
 import { esc } from './charts.js?v=20261225-6';
@@ -56,10 +57,10 @@ function movesBlock(state, primaries) {
   const rivals = primaries.candidates.filter(c => !c.isPlayer);
   const rows = Object.entries(PRIMARIES_RULES.actions).map(([id, action]) => {
     const why = primariesActionBlock(primaries, id, { funds, politicalCapital: capital, week });
-    const cost = [action.cost.funds ? `${action.cost.funds} €` : '', action.cost.politicalCapital ? `${action.cost.politicalCapital} capitale politico` : ''].filter(Boolean).join(' · ') || 'gratis';
+    const cost = [action.cost.funds ? `${action.cost.funds} €` : '', action.cost.politicalCapital ? `${action.cost.politicalCapital} capitale politico` : ''].filter(Boolean).map(text => resText(text)).join(' · ') || 'gratis';
     const effect = [`preparazione +${action.prep}`, action.turnout ? `affluenza +${action.turnout} punti` : ''].filter(Boolean).join(' · ');
     const target = id === 'endorsement' && rivals.length ? `<label class="pr-target"><span>Area a cui chiederlo</span><select data-primaries-target ${why ? 'disabled' : ''}>${rivals.map(c => `<option value="${esc(c.id)}">${esc(c.label)} · rapporti ${Math.round(c.factors.relations ?? 0)}</option>`).join('')}</select></label>` : '';
-    return `<li class="${why ? 'is-blocked' : ''}"><div><strong>${esc(action.label)}</strong><small>${esc(action.hint)}</small><small class="pr-cost">Costo: ${esc(cost)} · Effetto: ${esc(effect)}</small>${target}</div><button type="button" class="secondary-button compact" data-primaries-action="${esc(primaries.id)}|${esc(id)}" ${why ? 'disabled aria-disabled="true"' : ''} ${why ? `title="${esc(why)}"` : ''}>${why ? 'Non disponibile' : 'Fai'}</button>${why ? `<small class="pr-why" data-primaries-why>${esc(why)}</small>` : ''}</li>`;
+    return `<li class="${why ? 'is-blocked' : ''}"><div><strong>${esc(action.label)}</strong><small>${esc(action.hint)}</small><small class="pr-cost">Costo: ${cost} · Effetto: ${esc(effect)}</small>${target}</div><button type="button" class="secondary-button compact" data-primaries-action="${esc(primaries.id)}|${esc(id)}" ${why ? 'disabled aria-disabled="true"' : ''} ${why ? `title="${esc(why)}"` : ''}>${why ? 'Non disponibile' : 'Fai'}</button>${why ? `<small class="pr-why" data-primaries-why>${esc(why)}</small>` : ''}</li>`;
   }).join('');
   return `<ul class="pr-moves" data-primaries-moves>${rows}</ul>`;
 }

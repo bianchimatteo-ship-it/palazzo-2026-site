@@ -23,7 +23,7 @@ function running(state) {
   const { game } = state, org = game.party.org, week = game.week.index;
   return [
     ...activeCampaigns(org, week).map(item => ({ icon: 'users', label: CAMPAIGN_BY_ID[item.id]?.label ?? item.id, kind: 'Tesseramento', left: item.untilWeek - week + 1 })),
-    ...(org.treasury?.ops ?? []).filter(item => item.status === 'in-corso' && item.dueWeek >= week).map(item => ({ icon: 'money', label: partyOp(item.opId)?.label ?? 'Operazione della tesoreria', kind: 'Tesoreria', left: item.dueWeek - week })),
+    ...(org.treasury?.ops ?? []).filter(item => item.status === 'in-corso' && item.dueWeek >= week).map(item => ({ icon: 'res:treasury', label: partyOp(item.opId)?.label ?? 'Operazione della tesoreria', kind: 'Tesoreria', left: item.dueWeek - week })),
     ...officeOf(org).tasks.map(item => ({ icon: TASK_BY_ID[item.id].icon, label: TASK_BY_ID[item.id].label, kind: item.name === 'Tu' ? 'Incarico tuo' : `Incarico di ${item.name}`, left: item.dueWeek - week }))
   ].sort((a, b) => a.left - b.left);
 }

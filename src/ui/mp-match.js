@@ -2,7 +2,7 @@
 // and the main action, the resources of the week, the catalogue of the activities, the drawers, the section heroes and the cards are the markup of the career (game-mode.js, sections-kit.js), filled with what the
 // server says of this match. Nothing here computes a result: every figure comes from the Worker, and what the engine does not have is not shown.
 import { sectionHero, badge, card, empty, esc, euro, kpi, num } from './sections-kit.js?v=20261225-6';
-import { CATEGORY_VISUALS, glyph } from './visuals.js?v=20261225-6';
+import { CATEGORY_VISUALS, glyph, resText } from './visuals.js?v=20261225-6';
 import { localeOf } from '../core/i18n.js?v=20261225-6';
 import { avatarFullSvg } from './stage-art.js?v=20261225-6';
 import { avatarForGender } from '../core/avatar.js?v=20261225-6';
@@ -122,7 +122,7 @@ function comparisonTable(m) {
 // ---------- the header of the week: who I am, how the match stands, the one thing to do now ----------
 const costChips = (cost = {}) => {
   const chip = (icon, text, label) => `<span title="${esc(label)}"><i aria-hidden="true">${glyph(icon, 13)}</i>${esc(text)}</span>`;
-  return [cost.ap ? chip('clock', `${cost.ap} ${cost.ap === 1 ? 'giorno' : 'giorni'}`, 'Giorni della settimana') : '', cost.funds ? chip('money', euro(cost.funds), 'Fondi') : '', cost.capital ? chip('scales', `${cost.capital} cap.`, 'Capitale politico') : '', cost.treasury ? chip('flag', `${euro(cost.treasury)} dal partito`, 'Dalla cassa del partito') : ''].join('') || '<span class="is-free">Gratuita</span>';
+  return [cost.ap ? chip('clock', `${cost.ap} ${cost.ap === 1 ? 'giorno' : 'giorni'}`, 'Giorni della settimana') : '', cost.funds ? chip('res:funds', euro(cost.funds), 'Fondi') : '', cost.capital ? chip('res:capital', `${cost.capital} cap.`, 'Capitale politico') : '', cost.treasury ? chip('res:treasury', `${euro(cost.treasury)} dal partito`, 'Dalla cassa del partito') : ''].join('') || '<span class="is-free">Gratuita</span>';
 };
 function goalState(m) {
   if (m.game.endless) { const e = m.game.endless, r = Math.round(100 * (e.weekOfTerm - 1) / e.termWeeks); return { st: m.game.status_by_seat[m.me], ratio: r, text: `Settimana ${e.weekOfTerm} di ${e.termWeeks}` }; }   // without a last week the measure is the legislature
@@ -165,7 +165,7 @@ function weekHeader(m) {
 // The resources of the week, as the server has them now: every action has already been paid
 function resourcesBar(m) {
   const res = m.game.me.res, days = daysLeft(m), done = doneWeek(m), last = S.acted?.act?.changes ?? [];
-  const tile = (key, label, value, note, extra = '') => { const moved = last.find(item => item.key === key); return `<div class="hqc-resource"><div class="hqc-resource-link"><small>${esc(label)}</small><strong data-mp-c="${key}">${value}</strong>${extra}<em>${moved ? `<b class="${moved.to < moved.from ? 'down' : 'up'}">${delta(moved)}</b> con l’ultima azione` : note}</em></div></div>`; };
+  const tile = (key, label, value, note, extra = '') => { const moved = last.find(item => item.key === key); return `<div class="hqc-resource"><div class="hqc-resource-link"><small>${resText(label, 15)}</small><strong data-mp-c="${key}">${value}</strong>${extra}<em>${moved ? `<b class="${moved.to < moved.from ? 'down' : 'up'}">${delta(moved)}</b> con l’ultima azione` : note}</em></div></div>`; };
   return `<section class="hqc-resources" aria-label="Risorse della settimana">${tile('ap', 'Giorni disponibili', `${days}<i>/${WEEK_DAYS}</i>`, done.ap ? `${done.ap} ${done.ap === 1 ? 'usato' : 'usati'} finora` : 'le attività ne usano', `<span class="hq-dots" aria-label="${days} giorni su ${WEEK_DAYS}">${Array.from({ length: WEEK_DAYS }, (_, i) => `<i class="${i < days ? 'on' : ''}"></i>`).join('')}</span>`)}${tile('funds', 'Fondi', euro(res.funds), 'personali')}${tile('capital', 'Capitale politico', num(res.capital, 1), 'al massimo 20')}${tile('treasury', 'Cassa del partito', euro(res.treasury), res.treasury < 0 ? 'in rosso' : 'del partito')}</section>`;
 }
 // ---------- what an action has done ----------

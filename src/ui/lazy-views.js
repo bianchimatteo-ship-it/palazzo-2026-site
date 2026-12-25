@@ -136,6 +136,8 @@ export const renderQuirinale = html('presidency-view', 'renderQuirinale');
 // The wizard of a new career (a heavy module, only needed when one is started): the page and its helpers; the helpers are called only once the wizard is drawn, so the module is already here.
 export const renderCareerWizard = html('career-wizard', 'renderCareerWizard');
 export const wizardLogoPreview = sync('career-wizard', 'wizardLogoPreview', null);
+export const paintWizardLogo = sync('career-wizard', 'paintWizardLogo', null);
+export const paintPartyLogo = sync('career-wizard', 'paintPartyLogo', null);
 export const pollScenarioOf = sync('career-wizard', 'pollScenarioOf', null);
 export const removePartyCriterion = sync('career-wizard', 'removePartyCriterion', null);
 // the path of the steps of a career (core/wizard-path.js, imported by the wizard module): only asked while the wizard is on screen, so its module is here

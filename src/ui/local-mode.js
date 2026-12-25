@@ -319,7 +319,7 @@ function actionsPanel(inst, capital) {
   const question = leads || actor === 'assessore' ? '' : inst.kind === 'europa'
     ? `<div class="bill-speak"><button class="secondary-button" data-local-question data-inst-id="${esc(inst.id)}">${glyph('mic', 14)} Interrogazione alla ${esc(rules.executive)} · 1 giorno</button></div>`
     : `<div class="local-inline-form local-question" data-local-question-box><label>Interrogazione sul tema<select name="question-area">${areaOptions}</select></label><button class="secondary-button" data-local-question data-inst-id="${esc(inst.id)}">${glyph('mic', 14)} Interrogazione alla ${esc(rules.executive.toLowerCase())} · 1 giorno</button></div>`;
-  return `${propose}${question}<p class="poll-footnote">Capitale politico disponibile: ${num(capital, 0)}.</p>`;
+  return `${propose}${question}<p class="poll-footnote">${glyph('res:capital', 13)} Capitale politico disponibile: ${num(capital, 0)}.</p>`;
 }
 // The kinds of act of the institution: what each is for, who decides, how and with which majority, what it changes,
 // what follows if it passes or not.

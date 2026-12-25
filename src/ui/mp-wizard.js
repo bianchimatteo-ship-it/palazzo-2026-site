@@ -2,7 +2,7 @@
 // new party with logo, programme and positions, and the editor of the avatar are the SAME functions; what is written here is only the adapter (which steps, which texts, how the draft becomes the player the server
 // wants) and the two steps the career does not have (the opponent, the rules of the match). Nothing here creates or saves a career: the draft lives in the page and ends in the request to the Worker.
 // Scenario and Comune are not choices: the server gives both players the same ones (duel-engine newMatchConfig), so they are neither asked nor sent.
-import { makeCareerDraft, wizardShell, wizardBlock, renderPartyModes, renderPartyPicker, renderNewPartyFields, renderProgramFields, avatarEditor, wizardLogoPreview, removePartyCriterion, togglePartyOrientation } from './career-wizard.js?v=20261225-6';
+import { makeCareerDraft, wizardShell, wizardBlock, renderPartyModes, renderPartyPicker, renderNewPartyFields, renderProgramFields, avatarEditor, paintWizardLogo, wizardLogoPreview, removePartyCriterion, togglePartyOrientation } from './career-wizard.js?v=20261225-6';
 import { POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-6';
 import { POSITION_LEAN, foldName } from '../data/mp-party-identity.js?v=20261225-6';
 import { archive, choiceOf, loadParties, realLogoOf } from './mp-parties.js?v=20261225-6';
@@ -278,7 +278,7 @@ export function handleInput(event, ctx) {
   sync(d, root);
   if (field.closest('.policy-slider')) { const out = field.closest('.policy-slider').querySelector('output'); if (out) out.textContent = field.value; return true; }
   if (field.type === 'color') { const hex = field.closest('.color-input-wrap')?.querySelector('span'); if (hex) hex.textContent = field.value; }
-  if (/^partyLogo|^partyColor|^partyAbbreviation/.test(field.name)) { const box = root.querySelector('[data-wizard-logo-preview]'), src = wizardLogoPreview(d); if (box) box.innerHTML = src ? `<img src="${esc(src)}" alt="Anteprima del logo" />` : ''; }
+  if (/^partyLogo|^partyColor|^partyAbbreviation/.test(field.name)) paintWizardLogo(root, d);
   if (field.matches('[data-wizard-party-search]')) { d.partyListLimit = 12; clearTimeout(searchTimer); searchTimer = setTimeout(() => draw(), 140); return true; }
   if (event.type === 'change' && (field.type === 'radio' || field.tagName === 'SELECT' || field.name === 'mp_staff')) { if (field.matches('[data-wizard-party-facet], [data-wizard-party-filter]')) d.partyListLimit = 12; d.errors = []; draw(); }
   return true;

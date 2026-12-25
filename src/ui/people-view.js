@@ -1,6 +1,7 @@
 // Pages on what lives around the player («Persone e liste» has its own module, people-roster.js): «Attuazione delle leggi» is a pipeline board (each law on its four stations, from promulgation to the verdict); «Vita personale» is a quiet home page (optional: a switch, four gauges, the evening
 // choices and the life events). Nothing here computes: it draws peopleView / lawCycleView / personalView.
 export { BOND_BANDS, peopleFilters, renderPeoplePage } from './people-roster.js?v=20261225-6';
+import { resText } from './visuals.js?v=20261225-6';
 import { esc } from './charts.js?v=20261225-6';
 import { donut, radar, rangeChart, stackedBar } from './chart-kit.js?v=20261225-6';
 import { LAW_CYCLE_ACTIONS, STAGES } from '../core/law-cycle-engine.js?v=20261225-6';
@@ -15,7 +16,7 @@ const actionBlock = (attr, id, actions) => {
   const open = actions.filter(action => action.available), shut = actions.filter(action => !action.available);
   return `<div class="pp-actions">${open.map(action => button(attr, `${id}|${action.id}`, action)).join('')}</div>${shut.length ? `<p class="pp-blocked"><i>Non ora</i>${shut.map(action => `<span><b>${esc(action.label)}</b> <small>${esc(action.reason ?? '')}</small></span>`).join('')}</p>` : ''}`;
 };
-const button = (attr, value, action) => { const tag = action.priceText ?? (action.cost ? `${action.cost} capitale politico` : 'Gratuita'); return `<button type="button" class="pp-act${tag === 'Gratuita' ? ' is-free' : ''}" ${attr}="${esc(value)}"${action.available ? '' : ' disabled'}${action.reason ? ` title="${esc(action.reason)}"` : ''}><span>${esc(action.label)}</span><small>${esc(action.available ? tag : action.reason)}</small></button>`; };
+const button = (attr, value, action) => { const tag = action.priceText ?? (action.cost ? `${action.cost} capitale politico` : 'Gratuita'); return `<button type="button" class="pp-act${tag === 'Gratuita' ? ' is-free' : ''}" ${attr}="${esc(value)}"${action.available ? '' : ' disabled'}${action.reason ? ` title="${esc(action.reason)}"` : ''}><span>${esc(action.label)}</span><small>${action.available ? resText(tag) : esc(action.reason)}</small></button>`; };
 
 // Attuazione as an operations dashboard: what is in each phase, who answers for it, what is due and when, what it costs, how far it has got and what it is late on.
 function implementationDashboard(view) {

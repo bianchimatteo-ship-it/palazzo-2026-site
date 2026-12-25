@@ -7,6 +7,7 @@ import { residentsText } from '../core/municipal-rules.js?v=20261225-6';
 import { MONTHS, parseBirth, splitBirth } from '../core/birth-date.js?v=20261225-6';
 import { CAREER_LEVELS, ITALIAN_REGIONS, PROVINCIAL_LEVEL_PROBLEM, hasProvincialLevel, initialCareerStatistics } from '../data/regions.js?v=20261225-6';
 import { DEFAULT_LOGO_SECONDARY, LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS, isLogoColor, partyLogoDataUrl } from './party-logo.js?v=20261225-6';
+import { assetUrl, photo } from '../data/assets.js?v=20261225-6';
 import { AREA_GROUPS, POLICY_AREAS } from '../data/simulation/policy-rules.js?v=20261225-6';
 import { STARTING_ROLES, validateCareerStep } from '../core/career-rules.js?v=20261225-6';
 import { accessoryShows, AVATAR_GROUPS, AVATAR_LABELS, AVATAR_OPTIONS, DEFAULT_AVATAR, PREMIUM_FIELDS, PREMIUM_LABELS, PREMIUM_OPTIONS, PREMIUM_ENTITLEMENT, PREMIUM_PACK_TITLES, isFreeItem, SHAPE_FIELDS, SHAPE_LABELS, SHAPE_LIMIT, normalizeAvatar, avatarForGender, premiumAllowed, premiumItemAllowed, isPassItem, seasonShown } from '../core/avatar.js?v=20261225-6';
@@ -523,6 +524,23 @@ export function wizardLogoPreview(d) {
   if (d.partyLogoMode === 'upload') return d.partyLogoPreview ?? null;
   return partyLogoDataUrl({ shape: d.partyLogoShape, symbol: d.partyLogoSymbol, primary: d.partyColor, secondary: d.partyLogoSecondaryColor, text: d.partyAbbreviation });
 }
+// How the logo looks once made: an enamel pin (the light of its shape, art/blender/partito.py, over the colours chosen) and the stage of the first assembly, with the banners in the colour of the party. The pictures are white: every colour comes from here,
+// so the same two files serve every party. Changed in place at every touch (`paintPartyLogo`), never drawn again: the fields keep the focus.
+const PIN = shape => `<i class="lp-light" data-lp-light style="background-image:url(${assetUrl(`rilievo-${LOGO_SHAPES[shape] ? shape : 'cerchio'}`)})" aria-hidden="true"></i>`;
+const STAGE = Object.freeze({ banners: [[47.5, 0, 106.4, 257.4], [486.1, 0, 106.4, 257.4]], panel: [220.7, 20.2, 198.6, 163.6], desk: [282.7, 251.4, 74.6, 62.5] }); // where the white cloths are in the picture (the script prints them: «DOVE»)
+function partyStage(src, look) {
+  const on = ([x, y, w, h], k, top = .5) => { const side = Math.min(w, h) * k; return `<image data-lp-on href="${esc(src ?? '')}" x="${(x + (w - side) / 2).toFixed(1)}" y="${(y + (h - side) * top).toFixed(1)}" width="${side.toFixed(1)}" height="${side.toFixed(1)}"/>`; };
+  const paint = ([x, y, w, h], c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(${c})" style="mix-blend-mode:multiply"/>`;
+  return `<figure class="lp-stage" data-photo="nascondi" data-party-stage style="--pc:${esc(look.primary)};--ps:${esc(look.secondary)}"><svg viewBox="0 0 640 320" role="img" aria-label="Il partito sul palco della prima assemblea">${photo('partito-palco', 0, 0, 640, 320)}${STAGE.banners.map(b => paint(b, '--pc') + on(b, .78, .2)).join('')}${paint(STAGE.panel, '--pc')}${on(STAGE.panel, .84)}${paint(STAGE.desk, '--pc')}${on(STAGE.desk, .8)}</svg></figure>`;
+}
+export function paintPartyLogo(root, { src, shape, primary, secondary, builder = true } = {}) {
+  const box = root?.querySelector?.('[data-wizard-logo-preview]'); if (!box) return;
+  if (!src) box.innerHTML = '<span>Logo</span>'; else { let img = box.querySelector('img'); if (!img) { box.innerHTML = '<img alt="Anteprima del logo" />'; img = box.firstElementChild; } if (img.getAttribute('src') !== src) img.setAttribute('src', src); }
+  box.querySelector('[data-lp-light]')?.remove(); if (src && builder) box.insertAdjacentHTML('beforeend', PIN(shape));
+  const stage = root.querySelector('[data-party-stage]'); if (!stage) return;
+  if (isLogoColor(primary)) stage.style.setProperty('--pc', primary); if (isLogoColor(secondary)) stage.style.setProperty('--ps', secondary); stage.querySelectorAll('[data-lp-on]').forEach(item => item.setAttribute('href', src ?? ''));
+}
+export const paintWizardLogo = (root, d) => paintPartyLogo(root, { src: wizardLogoPreview(d), shape: d.partyLogoShape, primary: d.partyColor, secondary: d.partyLogoSecondaryColor, builder: d.partyLogoMode !== 'upload' });
 // The second colour of the logo: the picker, its hexadecimal value (always in view) and a palette of ready colours. The main colour of the party stays its own field (partyColor).
 function secondaryColor(d) {
   const value = isLogoColor(d.partyLogoSecondaryColor) ? d.partyLogoSecondaryColor : DEFAULT_LOGO_SECONDARY;
@@ -545,7 +563,7 @@ function logoBuilder(d, allowUpload = true) {
   const url = '';
   // After choosing the file the editor opens in its slot: crop, ratio, zoom, transparency, dominant colour.
   const upload = mode === 'upload' ? '<label class="wizard-full-field logo-admin-upload">File PNG, JPEG o WebP (' + (typeof allowUpload === 'string' ? allowUpload : 'resta su questo dispositivo, nel tuo catalogo dei loghi') + ')<input type="file" accept="image/png,image/jpeg,image/webp" data-wizard-logo-upload /></label>' + (d.partyLogoError ? '<small class="menu-error">' + esc(d.partyLogoError) + '</small>' : '') + '<div class="wizard-full-field" data-logo-editor-slot></div>' : '';
-  return '<section class="wizard-section wizard-logo-section" aria-label="Logo del partito"><div class="policy-heading"><strong>Logo del partito</strong><small>Anteprima e strumenti per crearlo o caricarlo.</small></div><div class="wizard-logo-builder"><div class="wizard-logo-preview" data-wizard-logo-preview>' + (preview ? '<img src="' + esc(preview) + '" alt="Anteprima del logo" />' : '<span>Logo</span>') + '</div><div class="wizard-logo-controls"><div class="segmented" role="group" aria-label="Tipo di logo">' + modes + '</div><div class="wizard-form-grid">' + builder + url + upload + '</div><small>I simboli disponibili sono segni grafici generici, diversi dagli emblemi dei partiti esistenti. Il logo è un dato dell’utente.</small></div></div></section>';
+  return '<section class="wizard-section wizard-logo-section" aria-label="Logo del partito"><div class="policy-heading"><strong>Logo del partito</strong><small>Anteprima e strumenti per crearlo o caricarlo.</small></div>' + partyStage(preview, { primary: isLogoColor(d.partyColor) ? d.partyColor : '#264d82', secondary: isLogoColor(d.partyLogoSecondaryColor) ? d.partyLogoSecondaryColor : DEFAULT_LOGO_SECONDARY }) + '<div class="wizard-logo-builder"><div class="wizard-logo-preview" data-wizard-logo-preview>' + (preview ? '<img src="' + esc(preview) + '" alt="Anteprima del logo" />' + (mode === 'builder' ? PIN(d.partyLogoShape) : '') : '<span>Logo</span>') + '</div><div class="wizard-logo-controls"><div class="segmented" role="group" aria-label="Tipo di logo">' + modes + '</div><div class="wizard-form-grid">' + builder + url + upload + '</div><small>I simboli disponibili sono segni grafici generici, diversi dagli emblemi dei partiti esistenti. Il logo è un dato dell’utente.</small></div></div></section>';
 }
 // The situation the country is in on day one and the date the career enters the scene (core/start-situations.js): cards with a radio each, and a date within a year of the real data.
 function situationBlock(d, family) {

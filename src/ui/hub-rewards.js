@@ -2,7 +2,8 @@
 // week, where the other prizes are, the last spins. A drawing from the snapshots of wheel-service.js and deposit-service.js: nothing is decided here, and no odds are written here: they are told where a purchase is confirmed (wheel-odds.js).
 import { WHEEL, PREMIUM_SPINS } from '../data/wheel.js?v=20261225-6';
 import { todayCard } from './hub-deposit.js?v=20261225-6';
-import { amountOf, artUrl, chip, dateText, empty, esc, glyph, loading, notice, number, resourceArt, RESOURCE_GLYPH, resourceName } from './hub-kit.js?v=20261225-6';
+import { amountOf, artUrl, chip, dateText, empty, esc, glyph, loading, notice, number, resourceArt, resourceName } from './hub-kit.js?v=20261225-6';
+import { assetUrl, RESOURCE_ASSET } from '../data/assets.js?v=20261225-6';
 
 const SLICES = WHEEL.free.length, TURN = 360 / SLICES, R = 206, rad = degrees => (degrees - 90) * Math.PI / 180, at = (degrees, radius) => `${(Math.cos(rad(degrees)) * radius).toFixed(2)} ${(Math.sin(rad(degrees)) * radius).toFixed(2)}`;
 export const leftText = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), two = n => String(n).padStart(2, '0'); return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
@@ -14,7 +15,7 @@ const topOf = kind => Math.max(...WHEEL[kind].filter(item => item.type === 'fund
 function disc(kind) {
   const best = topOf(kind);
   return `<svg class="wh-disc" viewBox="-210 -210 420 420" aria-hidden="true" focusable="false">${WHEEL[kind].map((item, k) => { const mid = k * TURN, top = item.type === 'funds' && item.amount === best, euro = item.type === 'funds' || item.type === 'treasury';
-    return `<g class="wh-slice is-${top ? 'best' : item.type}"><path d="M0 0L${at(mid - TURN / 2, R)}A${R} ${R} 0 0 1 ${at(mid + TURN / 2, R)}Z"/><g transform="rotate(${mid.toFixed(3)}) translate(0 -${R})"><g class="wh-ico" transform="translate(-14 19)">${glyph(top ? 'star' : RESOURCE_GLYPH[item.type], 28)}</g>${euro ? `<text transform="translate(0 54) rotate(90)" class="wh-amount" data-no-translate>${number(item.amount)}</text>` : `<text y="84" class="wh-amount is-points" data-no-translate>+${number(item.amount)}</text>`}</g></g>`; }).join('')}</svg>`;
+    return `<g class="wh-slice is-${top ? 'best' : item.type}"><path d="M0 0L${at(mid - TURN / 2, R)}A${R} ${R} 0 0 1 ${at(mid + TURN / 2, R)}Z"/><g transform="rotate(${mid.toFixed(3)}) translate(0 -${R})"><g class="wh-ico" transform="translate(-14 19)">${top ? glyph('star', 28) : `<image href="${assetUrl(RESOURCE_ASSET[item.type])}" x="-4" y="-4" width="36" height="36"/>`}</g>${euro ? `<text transform="translate(0 54) rotate(90)" class="wh-amount" data-no-translate>${number(item.amount)}</text>` : `<text y="84" class="wh-amount is-points" data-no-translate>+${number(item.amount)}</text>`}</g></g>`; }).join('')}</svg>`;
 }
 
 const spinRow = spin => `<li>${resourceArt(spin.prize.type, 44)}<span><b>${esc(amountOf(spin.prize))}</b><span>${esc(resourceName(spin.prize.type))}</span><small>${esc(dateText(spin.at, true))}</small></span><span class="wh-tag is-${spin.kind}">${spin.kind === 'free' ? 'Gratis' : `Premium ${spin.n + 1}/${PREMIUM_SPINS}`}</span>${spin.doubled ? chip('Raddoppiato', 'gold') : ''}</li>`;

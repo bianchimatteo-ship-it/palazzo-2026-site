@@ -5,7 +5,7 @@ import { affiliationOf, markForPerson } from './person-marks.js?v=20261225-6';
 import { contactStance } from '../core/contacts-engine.js?v=20261225-6';
 import { primariesPanel } from './primaries-panel.js?v=20261225-6';
 import { MEMBERSHIP, SELECTION_METHODS } from '../data/simulation/organization-rules.js?v=20261225-6';
-import { artTile, glyph } from './visuals.js?v=20261225-6';
+import { artTile, glyph, resText } from './visuals.js?v=20261225-6';
 import { foldTools, phoneFold } from './sections-kit.js?v=20261225-6';
 import { PARTY_ROLE_LADDER, officialsViewOf, partyRoleViewOf } from '../core/party-roles.js?v=20261225-6';
 import { MEMBERSHIP_CAMPAIGNS, campaignPreview, activeCampaigns, membershipSegments } from '../core/membership-ops.js?v=20261225-6';
@@ -42,7 +42,7 @@ function membershipCard(state, org, party) {
   }).join('');
   const drivers = weekly?.drivers;
   const chip = (label, value, positive, negative) => `<li class="driver ${value > 0.15 ? 'up' : value < -0.15 ? 'down' : ''}"><span>${esc(label)}</span><b>${value > 0.15 ? esc(positive) : value < -0.15 ? esc(negative) : 'neutro'}</b></li>`;
-  const driverList = drivers ? `<ul class="fee-drivers" aria-label="Che cosa muove gli iscritti">${chip('Consenso e clima', drivers.climate, 'favorevole', 'sfavorevole')}${chip('Vitalità delle sezioni', drivers.sections, 'alta', 'bassa')}${chip('Coesione del partito', drivers.unity, 'alta', 'bassa')}<li class="driver ${drivers.treasuryRed ? 'down' : ''}"><span>Tesoreria</span><b>${drivers.treasuryRed ? 'in rosso' : 'in ordine'}</b></li><li class="driver ${drivers.conflict ? 'down' : ''}"><span>Scontri interni</span><b>${drivers.conflict ? 'accesi' : 'sotto controllo'}</b></li></ul>` : '<p class="parliament-note">Le cause si leggono dopo la prima settimana di gioco.</p>';
+  const driverList = drivers ? `<ul class="fee-drivers" aria-label="Che cosa muove gli iscritti">${chip('Consenso e clima', drivers.climate, 'favorevole', 'sfavorevole')}${chip('Vitalità delle sezioni', drivers.sections, 'alta', 'bassa')}${chip('Coesione del partito', drivers.unity, 'alta', 'bassa')}<li class="driver ${drivers.treasuryRed ? 'down' : ''}"><span>${resText('Tesoreria')}</span><b>${drivers.treasuryRed ? 'in rosso' : 'in ordine'}</b></li><li class="driver ${drivers.conflict ? 'down' : ''}"><span>Scontri interni</span><b>${drivers.conflict ? 'accesi' : 'sotto controllo'}</b></li></ul>` : '<p class="parliament-note">Le cause si leggono dopo la prima settimana di gioco.</p>';
   const weekText = weekly ? `<strong class="${weekly.net > 0 ? 'good' : weekly.net < 0 ? 'bad' : ''}">${weekly.net > 0 ? '+' : weekly.net < 0 ? '−' : ''}${num(Math.abs(weekly.net), 0)}</strong><span>${num(weekly.joins, 0)} adesioni · ${num(weekly.leaves, 0)} abbandoni</span>` : '<strong>—</strong><span>prima settimana in corso</span>';
   const custom = leader ? `<div class="fee-custom"><label>Un’altra cifra<input type="number" inputmode="numeric" min="${MEMBERSHIP.min}" max="${MEMBERSHIP.max}" step="1" value="${membership.fee}" data-membership-custom ${wait ? 'disabled' : ''} /></label><button type="button" class="secondary-button" data-membership-apply ${wait ? 'disabled' : ''}>Applica quota</button></div>` : '';
   const last = membership.history.at(-1);
@@ -104,7 +104,7 @@ function officialsPanel(state) {
   }).join('');
   const holders = view.sections.map(section => { const posts = section.posts.filter(post => post.holder).map(post => `<li><span>${esc(post.holder.name)}</span><small>${esc(view.tiers.find(t => t.tier === post.tier)?.label ?? post.tier)} · dal ${post.holder.since ? `sett. ${post.holder.since}` : '—'} · compat. ${post.holder.fit}</small><button type="button" class="ghost-button" data-official-revoke="${esc(post.slot)}" aria-label="Togli ${esc(post.holder.name)}">Togli</button></li>`).join(''); return posts ? `<div class="of-section"><h5>${esc(section.label)}</h5><ul>${posts}</ul></div>` : ''; }).join('');
   return `<section class="officials-panel" data-officials aria-label="Ruolo nel partito e dirigenti territoriali">
-    <div class="home-section-heading"><div><span class="section-kicker">I TUOI RUOLI E I DIRIGENTI DEL TERRITORIO · SIMULAZIONE</span><h3>Dal tesseramento alla segreteria</h3><p class="section-subtitle">Oggi sei: <strong>${esc(roleView.role.label)}</strong>. Cosa puoi fare dipende dal ruolo; capitale politico e tesoreria: ${num(view.capital, 1)} cap. · ${euro(view.treasury)}.</p></div></div>
+    <div class="home-section-heading"><div><span class="section-kicker">I TUOI RUOLI E I DIRIGENTI DEL TERRITORIO · SIMULAZIONE</span><h3>Dal tesseramento alla segreteria</h3><p class="section-subtitle">Oggi sei: <strong>${esc(roleView.role.label)}</strong>. Cosa puoi fare dipende dal ruolo; capitale politico e tesoreria: ${glyph('res:capital', 13)}${num(view.capital, 1)} cap. · ${glyph('res:treasury', 13)}${euro(view.treasury)}.</p></div></div>
     <ol class="of-ladder">${ladder}</ol>
     <div class="of-grid">${tiers}</div>
     ${holders ? `<h4 class="fee-heading">Chi è in carica</h4><div class="of-holders">${holders}</div>` : ''}
@@ -205,7 +205,7 @@ export function renderPartyCard(state) {
   const organ = organOf(party);
   const growthState = trendState(org.growth, { threshold: 0.05 });
   const tension = org.conflicts.some(item => item.intensity >= 70) ? ['crisi', 'Scontro interno'] : org.conflicts.length ? ['rischio', 'Tensioni'] : levelState(org.cohesion, { crisis: 30, risk: 45, good: 65 });
-  return `<div class="dash-body"><div class="dash-number"><strong>${num(party.support, 0)}</strong><small>/100 sostegno interno</small>${stateBadge(tension[0], tension[1])}</div><p class="dash-role">${glyph('flag', 14)} ${esc(party.rankTitle)} · ${esc(organ.label)}</p><dl class="dash-facts"><div><dt>Iscritti</dt><dd>${num(org.members, 0)} ${org.growth ? `<em class="${growthState}">${signed(org.growth)}%</em>` : ''}</dd></div><div><dt>Sezioni</dt><dd>${org.sections.length}</dd></div><div><dt>Coesione</dt><dd>${num(org.cohesion, 0)}</dd></div><div><dt>Tesoreria</dt><dd>${euro(org.treasury.balance)}</dd></div></dl>${sparkline((org.membersHistory ?? []).slice(-12).map(item => item.members))}</div>`;
+  return `<div class="dash-body"><div class="dash-number"><strong>${num(party.support, 0)}</strong><small>/100 sostegno interno</small>${stateBadge(tension[0], tension[1])}</div><p class="dash-role">${glyph('flag', 14)} ${esc(party.rankTitle)} · ${esc(organ.label)}</p><dl class="dash-facts"><div><dt>Iscritti</dt><dd>${num(org.members, 0)} ${org.growth ? `<em class="${growthState}">${signed(org.growth)}%</em>` : ''}</dd></div><div><dt>Sezioni</dt><dd>${org.sections.length}</dd></div><div><dt>Coesione</dt><dd>${num(org.cohesion, 0)}</dd></div><div><dt>${resText('Tesoreria')}</dt><dd>${euro(org.treasury.balance)}</dd></div></dl>${sparkline((org.membersHistory ?? []).slice(-12).map(item => item.members))}</div>`;
 }
 
 const REASONS = { territorio: 'Eletto nel tuo territorio', gruppo: 'Collega di gruppo', capogruppo: 'Presidente di gruppo' };
