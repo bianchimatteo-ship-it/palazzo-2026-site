@@ -1,15 +1,26 @@
-# Quattro video TikTok — pre-produzione (25/12/2026)
+# Quattro video TikTok — copioni e produzione (25/12/2026)
 
-**Stato: in attesa dell'approvazione del titolare.** Nessun video è stato renderizzato, montato o doppiato.
+**Stato: copioni approvati dal titolare il 25/12/2026, con la richiesta di aperture più forti.** I quattro video sono prodotti con musica, effetti e sottotitoli. **La voce non c'è ancora** (§8). Il testo definitivo, fotogramma per fotogramma, è in `art/blender/video/copioni.py`.
 
 | | Titolo di lavoro | Lingua | Tema | Durata | Idea in una riga |
 |---|---|---|---|---:|---|
-| V1 | Due sedie | italiano | Multiplayer | 40 s | Due persone, lo stesso comune, una sola poltrona a Palazzo Chigi |
-| V2 | Una porta dopo l'altra | italiano | Gioco e aggiornamento | 42 s | Un'unica camminata: ogni porta è una pagina vera del gioco |
-| V3 | Your move by Sunday | inglese | Multiplayer | 38 s | Una sfida che vive nei ritagli di tempo, raccontata come un duello di messaggi |
-| V4 | The little republic | inglese | Gioco e aggiornamento | 42 s | Un plastico su una scrivania: ogni scelta lo cambia sotto i tuoi occhi |
+| V1 | Due sedie | italiano | Multiplayer | 40,9 s | Due persone, lo stesso comune, una sola poltrona a Palazzo Chigi |
+| V2 | Una porta dopo l'altra | italiano | Gioco e aggiornamento | 43,7 s | Un'unica camminata: ogni porta è una pagina vera del gioco |
+| V3 | Your move by Sunday | inglese | Multiplayer | 36,7 s | Una sfida che vive nei ritagli di tempo, raccontata come un duello di messaggi |
+| V4 | The little republic | inglese | Gioco e aggiornamento | 42,4 s | Un plastico su una scrivania: ogni scelta lo cambia sotto i tuoi occhi |
 
 **Formato comune**: 1080 × 1920, 30 fps, sottotitoli incorporati, una scritta breve già nel primo secondo.
+
+### Le nuove aperture
+
+Le prime versioni cominciavano con un'atmosfera. Queste cominciano con qualcosa che **succede**, già nel primo fotogramma, e con una frase grande in alto.
+
+| | Che cosa succede | 0–1,7 s | Subito dopo |
+|---|---|---|---|
+| V1 | Una poltrona dorata cade dall'alto fra due amici; si guardano, poi l'afferrano insieme | **Una poltrona. Due amici.** | **Uno la perde.** |
+| V2 | Qualcuno batte alla porta, sempre più forte; la porta si spalanca e arrivano i microfoni | **Non aprire.** | **Troppo tardi. Sei in politica.** |
+| V3 | Marta si gode la poltrona, l'amico gliela sfila da sotto e si siede al suo posto | **Your friend wants your job.** | **Too late. Your seat's taken.** |
+| V4 | Marta inciampa con un vassoio: sopra c'è un Paese in miniatura, e tutti gli edifici scivolano | **This is your country.** | **Don't drop it.** |
 
 ## 1. Regole comuni
 
@@ -18,7 +29,7 @@
 - **Niente numeri vantati**: né download, né recensioni, né giocatori collegati, né posizioni in classifica.
 - **Casse e Ruota**: compaiono per poco, senza mostrare acquisti, prezzi o promesse di vincita.
 - **Zona sicura** (misura prudente, da ricontrollare nell'anteprima di TikTok Ads): testo fra 150 e 1.400 px dall'alto, 80 px liberi a sinistra e 160 a destra. Il marchio e la chiusura stanno al centro.
-- **Sottotitoli**: due righe al massimo, 5-7 parole per riga, 64 px, avorio `#F2ECDC` su fascia antracite al 78 %. Una sola parola per frase in oro `#C4A66A`.
+- **Sottotitoli**: due righe al massimo, 5-7 parole per riga, 64 px, avorio `#F2ECDC` su fascia antracite al 92 % con un filo d'oro: al 78 % il testo del gioco si leggeva sotto. Una sola parola per frase in oro `#C4A66A`.
 - **Colori**: verde notte, antracite, oro opaco, avorio, tricolore solo nei dettagli. Per il Multiplayer il blu resta sul solo «Partito contro partito», il rosso sulla «Corsa a Palazzo Chigi», come nel gioco.
 - **Movimento**: un solo movimento di camera per scena, con partenza e arrivo morbidi. Tagli sul gesto (una porta, un timbro, una mano). Niente zoom improvvisi, bagliori o vibrazioni.
 
@@ -28,8 +39,8 @@
 
 | # | Tempo | Immagine | Voce | Scritta |
 |---:|---|---|---|---|
-| 1 | 0–2 s | *Blender*: aula di un piccolo comune, due sedie identiche. Si accende una lampada | Stesso comune. Due sedie. | **Una sola poltrona** |
-| 2 | 2–7 s | *Blender*: entrano due avatar, uno da destra e uno da sinistra, e si siedono nello stesso istante | Stesso giorno, stesse risorse, stesso Consiglio comunale. Nessuno parte avanti. | Si parte alla pari |
+| 1 | 0–3,4 s | *Blender*: la poltrona cade fra i due amici, che la afferrano nello stesso momento | Una poltrona, due amici. Uno la perde. | **Una poltrona. Due amici.** · **Uno la perde.** |
+| 2 | 3,4–8 s | *Blender*: tirano la poltrona ognuno dalla sua parte, con la stessa forza | Stesso giorno, stesse risorse, stesso Consiglio comunale. Nessuno parte avanti. | Si parte alla pari |
 | 3 | 7–12 s | *Gioco*: riepilogo di «Nuova partita», riga «Consiglio comunale, stesso comune, stesse risorse» | Il comune lo sceglie il server. Il resto lo decidete voi. | Registrazione dal gioco |
 | 4 | 12–18 s | *Gioco*: lobby con le sfide aperte, si tocca «Leggi le regole» | Apri una sfida, oppure rispondi a chi ti sta già aspettando. | Sfide aperte |
 | 5 | 18–24 s | *Gioco*: le due modalità. Si tocca «Partito contro partito», poi «Corsa a Palazzo Chigi» | Partito contro partito: vince il più forte. Corsa a Palazzo Chigi: vince chi arriva per primo. | Due modi di vincere |
@@ -46,7 +57,7 @@
 
 | # | Tempo | Immagine | Voce | Scritta |
 |---:|---|---|---|---|
-| 1 | 0–2 s | *Blender*: una mano sulla maniglia di una porta comune, luce sotto la soglia | Tutto comincia da una porta così. | **Tu dove arriveresti?** |
+| 1 | 0–4,2 s | *Blender*: colpi alla porta, poi la porta si spalanca su tre persone con i microfoni e i flash | Non aprire. Troppo tardi: sei in politica. | **Non aprire.** · **Troppo tardi. Sei in politica.** |
 | 2 | 2–8 s | *Blender*: si apre sulla sala di un consiglio comunale. L'avatar entra e posa la borsa | Un consiglio comunale, pochi fondi, un'idea. | — |
 | 3 | 8–14 s | *Gioco*: una settimana di carriera, si sceglie un'attività e si chiude la settimana | Ogni settimana scegli che cosa fare, e che cosa lasciare. | Registrazione dal gioco |
 | 4 | 14–20 s | *Blender*: seconda porta, la piazza con il palazzo. Poi *gioco*: Politigram e Facepolis, il riquadro «Che cosa ha lasciato» | Quello che scrivi lascia un segno. Se non rispondi alle critiche, anche. | Politigram e Facepolis |
@@ -64,7 +75,7 @@
 
 | # | Time | Picture | Voice | On screen |
 |---:|---|---|---|---|
-| 1 | 0–2 s | *Blender*: a dark desk, a phone lights up beside an espresso | Your friend just called an election. | **You have seven days** |
+| 1 | 0–3,2 s | *Blender*: the chair is pulled away from under Marta; her friend sits down in it, her head comes up behind the desk | Your best friend just took your seat. | **Your friend wants your job.** · **Too late. Your seat's taken.** |
 | 2 | 2–7 s | *Blender*: two desks, two cities at night, one avatar at each | This is a rivalry you play in spare minutes. | — |
 | 3 | 7–13 s | *Game, English*: the summary of a new match | Same Italian town. Same money. Same seat on the council. | Real gameplay |
 | 4 | 13–19 s | *Game, English*: a week of the match; an activity is chosen, the week is closed | Pick your moves, close your week, get on with your day. | Play when you want |
@@ -84,42 +95,37 @@ Precisazione: nel formato «Con i propri tempi» ogni turno ha una scadenza di 7
 
 | # | Time | Picture | Voice | On screen |
 |---:|---|---|---|---|
-| 1 | 0–2 s | *Blender*: macro shot of a tiny town square; a lamp switches on above it | What if you ran the place? | **Run a country. Start small.** |
+| 1 | 0–3,4 s | *Blender*: Marta stumbles with a tray; the tiny country on it slides from one edge to the other | This is your country. Don't drop it. | **This is your country.** · **Don't drop it.** |
 | 2 | 2–8 s | *Blender*: the camera rises: town hall, parliament, palace, all on one desk | You begin here, in a town council nobody has heard of. | — |
 | 3 | 8–14 s | *Game, English*: a career week, one choice with its cost | You get one week, a few resources and too many problems. | Real gameplay |
 | 4 | 14–20 s | *Blender*: a stamp comes down, tiny lights spread across the model; *game*: a law and its vote | Pass a law, and something changes. Break a promise, and people remember. | Every choice leaves a mark |
 | 5 | 20–26 s | *Game, English*: Politigram and Facepolis, then a scene of the institutions | Win over the feed, the committee room and your own party. | Politigram · Facepolis |
-| 6 | 26–32 s | *Blender*: the model goes dark, two searchlights cross the palace; *game*: a Revolution decision | Or tear up the rulebook. Kingdoms and coups included. | Alternative histories |
+| 6 | 26–32 s | *Blender*: the model goes dark, two searchlights cross the palace; *game*: a Revolution decision | Or tear up the rulebook altogether. | Alternative histories |
 | 7 | 32–37 s | *Game, English*: the Wheel stops, the Pass, a profile background | New update: a prize wheel, a season pass and new looks for your profile. | The new update |
-| 8 | 37–42 s | *Blender*: the avatar places the last piece, the flag goes up; logo | Politicando 2026. It's a small republic. Try not to drop it. | **Politicando 2026** · Start your career |
+| 8 | 37–42 s | *Blender*: the avatar places the last piece, the flag goes up; logo | Politicando 2026. It's a small republic. Somebody has to run it. | **Politicando 2026** · Start your career |
 
 **Alternative openings**: "This country fits on a desk. Running it doesn't." · "One town council. One very bad idea."
 **Alternative endings**: "Politicando 2026. You break it, you govern it." · "Somebody has to run it."
 
-## 6. Blender: che cosa c'è e che cosa manca
+## 6. Blender: le scene fatte
 
-| Elemento | Video | Stato |
-|---|---|---|
-| Aula, piazza, palazzo, stanza della trattativa, portone, cortile | tutti | **Ci sono** in `art/blender/`, corretti in questo lavoro. Vanno adattati al verticale |
-| Crisi di regime (notte, fari, folla) | V2, V4 | **C'è** |
-| Mani, stretta di mano | V1 | **C'è** |
-| Usciere, guardia, persone di spalle | V1, V2 | **Ci sono**; servono pose sedute e in cammino |
-| Quattro avatar, uguali a quelli del gioco | tutti | Da modellare a partire dal disegno del gioco. Lo stile va approvato prima |
-| Sala piccola di un comune con due sedie | V1 | Da comporre con pezzi esistenti |
-| Tre porte diverse e il percorso di camera | V2 | Da fare; il portone c'è |
-| Due scrivanie, telefono, tazzina, due città di notte | V3 | Da fare |
-| Plastico con edifici, luci e timbro | V4 | Da fare; gli edifici ci sono |
-| Telefono con lo schermo in cui entra la registrazione vera | tutti | Da fare |
+Le diciannove scene sono in `art/blender/video/scene.py`; i personaggi, con le articolazioni e le espressioni, in `art/blender/video/attori.py`. Riprendono i pezzi già modellati per il gioco (palazzo, piazza, portone, banchi, bandiere, stanza della trattativa) e gli avatar del gioco, senza marrone.
 
-**Luce**: lo stesso schema delle immagini del gioco (principale calda, riempimento freddo, controluce, luci d'ambiente con nome).
+| Video | Scene |
+|---|---|
+| V1 | la poltrona che cade, il tiro alla poltrona, il comizio, la stretta di mano, il portone |
+| V2 | i colpi alla porta, il consiglio comunale, la piazza, la notte della crisi, l'aula |
+| V3 | la sedia sottratta, le due scrivanie di notte, il comizio, la stretta di mano, il telefono che si accende |
+| V4 | il vassoio, il plastico, il timbro e le luci, il plastico al buio, la bandiera |
+| tutti | il telefono con la registrazione vera dentro, la chiusura con il marchio |
 
-**Lavoro di macchina**: circa 80 secondi di scene Blender in tutto, cioè 2.400 fotogrammi. Un fotogramma fermo del gioco chiede 10-20 secondi: a quella velocità sono 7-13 ore di calcolo, più le prove. Prima farei un'anteprima a bassa qualità di ogni video, da approvare.
+**Per rifare un video**: `scripts/registra-video.mjs` (schermate vere) → `copioni.py` (scaletta e testi) → `scene.py` (fotogrammi) → `suono.py` (musica ed effetti) → `montaggio.py` (scritte e codifica). Ogni passo riprende da dove si era fermato. EEVEE chiede 1,5-3 secondi per fotogramma su questo Mac.
 
 ## 7. Schermate e registrazioni
 
-Ho cercato in `docs/qa/screenshots/`. Le immagini ferme in italiano ci sono. **Mancano le registrazioni in movimento** e quasi tutte le schermate in inglese: posso farle io sulla build locale, uguale a quella di TEST, con carriere di fantasia. Nessuna serve da te.
+Le registrazioni sono **vere**: la build locale del gioco, con carriere, partiti e avversari inventati per l'occasione, filmata a 1170 × 2532 e 30 fotogrammi al secondo. Le due partite Multiplayer sono state giocate da due account di prova locali. Nessuna schermata è ricostruita. L'unico avviso chiuso prima di filmare è quello del traduttore, che sul server locale non è collegato.
 
-| Schermata | Video | Già in archivio | Da registrare (verticale 390 × 844, triplo) |
+| Schermata | Video | Già in archivio | Registrata per i video |
 |---|---|---|---|
 | Riepilogo di una nuova partita | V1, V3 | `rev4/multiplayer/`, italiano | italiano e inglese, 6 s |
 | Lobby e regole di una sfida | V1 | `zip61/multiplayer/mp-lobby-390.png` | italiano, 6 s |
@@ -131,14 +137,13 @@ Ho cercato in `docs/qa/screenshots/`. Le immagini ferme in italiano ci sono. **M
 | Rivoluzione, una decisione | V2, V4 | `zip61/dopo/movimento-decisione-390.png` | italiano e inglese, 5 s |
 | Ruota che si ferma | V2, V4 | `rev4/popup-ruota/` | italiano e inglese, 4 s |
 | Pass e sfondo del profilo | V2, V4 | `zip61/dopo/pass-390.png`, `rev4/immagini/` | italiano e inglese, 4 s |
-| Voto di una legge | V4 | da cercare fra le schermate dell'aula | inglese, 4 s |
+| Rassegna stampa della settimana | V4 | — | inglese, 4 s (al posto del voto di una legge) |
 
 ## 8. Voce, suono, montaggio
 
-- **Voce**: V1 donna 30-40 anni, bassa e ironica; V2 uomo 35-45, calda; V3 donna 25-35, asciutta, inglese britannico; V4 uomo 40-50, da narratore, inglese neutro. Consiglio attori con licenza per la pubblicità. Se preferisci una voce sintetica, serve una licenza commerciale e l'etichetta «AI» dove TikTok la chiede.
+- **Voce: da decidere.** I video si capiscono già senza, perché tutto il testo è nei sottotitoli. Le voci del Mac non si possono usare in pubblicità: la licenza le riserva all'uso personale. Restano tre strade: attori con licenza per la pubblicità, una voce sintetica con licenza commerciale, oppure la voce di TikTok aggiunta al momento della campagna. Le indicazioni di voce restano: V1 donna 30-40 anni, bassa e ironica; V2 uomo 35-45, calda; V3 donna 25-35, inglese britannico; V4 uomo 40-50, da narratore. Con una voce sintetica serve l'etichetta «AI» dove TikTok la chiede.
 - **Parole**: circa 80-90 per video, cioè un ritmo tranquillo che lascia respirare le immagini.
-- **Musica**: originale o da una libreria con licenza per la pubblicità, mai un audio di tendenza. V1 pizzicato e contrabbasso; V2 pianoforte e archi che crescono a ogni porta; V3 ritmo leggero con ticchettio; V4 carillon che diventa orchestra.
-- **Effetti**: porta, timbro, campanella, folla lontana, notifica del telefono. Originali o con licenza.
+- **Musica ed effetti: originali.** Li calcola nota per nota `art/blender/video/suono.py`, senza campioni né registrazioni di altri: non c'è nulla da licenziare. V1 pizzicato e contrabbasso; V2 pianoforte e archi; V3 ritmo leggero con ticchettio; V4 carillon che diventa orchestra. Le ultime quattro note sono uguali in tutti i video.
 - **Transizioni**: il gesto che apre la scena dopo (porta, timbro, telefono girato). Niente effetti pronti.
 - **CTA**: scritta ferma per almeno 3 secondi, voce e scritta insieme. Il pulsante vero è quello di TikTok Ads.
 
@@ -156,20 +161,16 @@ Ho cercato in `docs/qa/screenshots/`. Le immagini ferme in italiano ci sono. **M
 | Rivoluzione, monarchie e regimi | `src/core/` e `docs/audit-modalita-alternative.md` | `check-country-motion-ui` |
 | Ruota, Pass, sfondi del profilo | `src/ui/hub-rewards.js`, `hub-pass.js`, `profile-items.js` | `check-wheel-ui`, `check-pass-ui`, `check-profile-focus` |
 
-Da ricordare: «Kingdoms and coups» rimanda a modalità speciali che in parte si sbloccano nel Negozio. Se vuoi evitare equivoci, la frase diventa «Or tear up the rulebook altogether.»
+La frase «Kingdoms and coups included» è stata tolta: rimandava a modalità che in parte si sbloccano nel Negozio.
 
 ## 10. Da controllare prima di spendere in pubblicità
 
-- **Regole di TikTok sulla politica**: la piattaforma non accetta pubblicità politica a pagamento. Un gioco di fantasia non è propaganda, ma il tema può far scattare un controllo. Per questo non compaiono partiti, simboli o persone reali. Va comunque chiesta conferma a TikTok Ads prima di produrre tutti e quattro i video.
+- **Regole di TikTok sulla politica**: la piattaforma non accetta pubblicità politica a pagamento. Un gioco di fantasia non è propaganda, ma il tema può far scattare un controllo. Per questo non compaiono partiti, simboli o persone reali. Va comunque chiesta conferma a TikTok Ads prima di avviare la campagna.
 - **Casse e Ruota**: contengono premi casuali. Il pubblico della campagna va impostato in base alla classificazione d'età del gioco.
 - **Store**: la chiusura «Scarica» si può usare solo se il gioco è già scaricabile nel Paese della campagna. Per ora le chiusure dicono «Sfida un amico» e «Comincia la carriera».
 
-## 11. Che cosa serve da te
+## 11. Che cosa serve ancora da te
 
-1. **Approvazione dei quattro concept e dei testi**, o le correzioni.
-2. **Voce**: attori o voce sintetica con licenza?
-3. **Avatar**: quattro personaggi nuovi di fantasia, oppure quattro avatar del gioco scelti da te?
-4. **CTA**: «Scarica» o «Gioca»? Con quale link, e in quali Paesi?
-5. **Durata**: vanno bene 38-42 secondi, o preferisci anche un taglio da 15?
-
-Da te non servono schermate: quelle mancanti le registro dal gioco dopo l'approvazione.
+1. **Voce**: attori, voce sintetica con licenza commerciale, oppure nessuna.
+2. **CTA**: «Scarica» o «Gioca»? Con quale link, e in quali Paesi? Oggi i video dicono «Sfida un amico» e «Comincia la carriera».
+3. **Conferma di TikTok Ads** sul tema politico (§10).

@@ -28,3 +28,6 @@ ios/build-test/
 
 # compilati di Python (art/blender)
 __pycache__/
+
+# the finished adverts: heavy, rebuilt with art/blender/video/
+docs/video/finali/

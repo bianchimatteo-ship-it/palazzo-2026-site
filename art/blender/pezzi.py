@@ -40,7 +40,7 @@ def person(at, coat='#2b2d2a', skin='#d8a884', hair='#2a1c14', s=1.0, turn=0.0, 
     elif hair: o = ball(.152, (0, .028, 1.722), mat(hair, 0, .8)); o.scale = (.95, .95, .98)
     for x in (-.05, .05): ball(.017, (x, -.131, 1.695), mat('#1b1512', 0, .3)); box((.045, .012, .01), (x, -.137, 1.735), mat(hair or '#2a1c14', 0, .8), .002)
     ball(.022, (0, -.142, 1.665), k); box((.05, .01, .009), (0, -.133, 1.615), mat('#8f4a3c', 0, .6), .002)
-    group(before, at, s, turn)
+    return group(before, at, s, turn)
 def group(before, at, s=1.0, turn=0.0):
     e = bpy.data.objects.new('gruppo', None); bpy.context.collection.objects.link(e)
     for o in set(bpy.data.objects) - before - {e}:
