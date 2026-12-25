@@ -58,9 +58,11 @@ export function card({ kicker = '', title = '', body = '', action = '', tone = '
 }
 // A block that is a panel to open on a phone (title, a line on what is inside, the arrow that says whether it is open) and the block it always was on a computer. The state is remembered (ui/app.js, restoreDetails);
 // `lead` is the heading of the block on a computer, hidden on a phone where the summary already says it.
-export function phoneFold(id, { title, hint = '', icon = '', start = 'closed', lead = '', className = '' }, body) {
-  return `<details class="ph-fold ${esc(className)}" data-remember="tenda-${esc(id)}" data-fold-responsive data-fold-start="${start === 'open' ? 'open' : 'closed'}"><summary>${icon ? `<span class="ph-ico">${glyph(icon, 20)}</span>` : ''}<span class="ph-text"><strong>${esc(title)}</strong>${hint ? `<small>${esc(hint)}</small>` : ''}</span><span class="fold-chevron" aria-hidden="true"></span></summary><div class="ph-body">${lead ? `<div class="ph-lead">${lead}</div>` : ''}${body}</div></details>`;
+export function phoneFold(id, { title, hint = '', icon = '', start = 'closed', lead = '', className = '', wide = '' }, body) {
+  return `<details class="ph-fold ${wide ? 'is-page ' : ''}${esc(className)}"${wide ? ` data-fold-wide="${wide === 'open' ? 'open' : 'closed'}"` : ''} data-remember="tenda-${esc(id)}" data-fold-responsive data-fold-start="${start === 'open' ? 'open' : 'closed'}"><summary>${icon ? `<span class="ph-ico">${glyph(icon, 20)}</span>` : ''}<span class="ph-text"><strong>${esc(title)}</strong>${hint ? `<small>${esc(hint)}</small>` : ''}</span><span class="fold-chevron" aria-hidden="true"></span></summary><div class="ph-body">${lead ? `<div class="ph-lead">${lead}</div>` : ''}${body}</div></details>`;
 }
+// The accordions of a page (`wide` in phoneFold): panels one opens and closes at every width, with the first ones already open, and the two commands for all of them (ui/app.js, data-fold-all)
+export const foldTools = (label = 'Sezioni della pagina') => `<div class="fold-tools" role="group" aria-label="${esc(label)}"><button type="button" class="text-button" data-fold-all="open">Apri tutte</button><button type="button" class="text-button" data-fold-all="closed">Chiudi tutte</button></div>`;
 export function badge(label, tone = 'neutral') {
   return `<span class="sx-badge tone-${esc(tone)}">${esc(label)}</span>`;
 }

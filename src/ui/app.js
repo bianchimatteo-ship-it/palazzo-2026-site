@@ -910,8 +910,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
     for (const element of root.querySelectorAll?.('details[data-remember]') ?? []) {
       const saved = views.open?.[element.dataset.remember];
-      // A responsive accordion (data-fold-responsive) is always open on a computer, whatever was remembered on a phone; on a phone it follows the player's choice, else its starting state.
-      const wanted = element.hasAttribute('data-fold-responsive') ? (phone ? (typeof saved === 'boolean' ? saved : element.dataset.foldStart === 'open') : true)
+      // A responsive accordion (data-fold-responsive) is always open on a computer, whatever was remembered on a phone, unless it is an accordion of the page (data-fold-wide), that opens and closes everywhere; on a phone it follows the player's choice, else its starting state.
+      const wanted = element.hasAttribute('data-fold-responsive') ? (phone ? (typeof saved === 'boolean' ? saved : element.dataset.foldStart === 'open') : element.dataset.foldWide ? (typeof saved === 'boolean' ? saved : element.dataset.foldWide === 'open') : true)
         : typeof saved === 'boolean' ? saved : element.dataset.foldDefault === 'desktop' ? !phone : null;
       if (typeof wanted === 'boolean' && element.open !== wanted) { if (typeof saved !== 'boolean' || element.hasAttribute('data-fold-responsive')) element.dataset.autoToggle = '1'; element.open = wanted; }
       element.querySelector(':scope > summary')?.setAttribute('aria-expanded', String(element.open)); element.shownAs = element.open;
@@ -2098,6 +2098,9 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       render(store.getState(), store.getLastSaved()); return;
     }
     if (event.target.closest('[data-territory-reset]')) { Object.assign(views.filters, { terr: '', terrQ: '', terrSort: 'popolazione', terrPage: 1, terrParty: '', terrComune: '', terrWinPage: 1 }); render(store.getState(), store.getLastSaved()); return; }
+    // «Apri tutte / Chiudi tutte»: the panels of that group, each remembered as if it had been opened or closed by hand
+    const foldAll = event.target.closest('[data-fold-all]');
+    if (foldAll) { const open = foldAll.dataset.foldAll === 'open'; foldAll.closest('[data-fold-group]')?.querySelectorAll('details:is(.ph-fold, .tc-group)').forEach(item => { item.open = open; }); return; }
     const viewFilterChoice = event.target.closest('[data-view-filter]');
     if (viewFilterChoice) {
       // regions and provinces are two readings of the map: a pick of one is not carried over to the other
@@ -4151,6 +4154,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (field.matches('[data-news-category-pick]')) { views.newsCategory = field.value; saveViews(); render(store.getState(), store.getLastSaved()); return; }
     if (field.matches('[data-news-outlet-pick]')) { views.newsOutlet = field.value; saveViews(); render(store.getState(), store.getLastSaved()); return; }
     if (field.matches('[data-view-filter-text]')) { views.filters[field.dataset.viewFilterText] = field.value.slice(0, 60); saveViews(); render(store.getState(), store.getLastSaved()); return; }
+    if (field.matches('[data-territory-level-select]')) { territory.level = field.value; territory.localSection = null; territory.localSeat = null; saveViews(); render(store.getState(), store.getLastSaved()); root.querySelector('[data-territory-level-select]')?.focus({ preventScroll: true }); return; }
+    if (field.matches('[data-territory-region-select]')) { territory.region = field.value; saveViews(); render(store.getState(), store.getLastSaved()); root.querySelector('[data-territory-region-select]')?.focus({ preventScroll: true }); return; }
     if (field.matches('[data-territory-measure-select]')) { territory.measure = field.value; render(store.getState(), store.getLastSaved()); return; }
     if (field.matches('[data-view-filter-select]')) {
       views.filters[field.dataset.viewFilterSelect] = field.value;

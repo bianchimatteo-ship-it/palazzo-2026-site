@@ -140,7 +140,7 @@ function nationalAndRegionalBlocks(state, ui = {}, { part = 'tutto' } = {}) {
       ${economyStrip(society)}
     </section>`;
   const mapHtml = `    <div class="society-grid">
-      ${panel('MAPPA DEI TERRITORI · SIMULATA', 'L’Italia regione per regione', `<label class="tc-pick is-phone"><span>Che cosa mostra la mappa</span><select data-territory-measure-select>${MAP_MEASURES.map(item => `<option value="${esc(item.id)}"${item.id === measure ? ' selected' : ''}>${esc(item.label)}</option>`).join('')}</select></label><div class="measure-picker is-desk" role="group" aria-label="Indicatore della mappa">${MAP_MEASURES.map(item => `<button class="chip-button ${item.id === measure ? 'active' : ''}" data-territory-measure="${esc(item.id)}">${esc(item.label)}</button>`).join('')}</div>${territoryMap(society, { measure, selected, home })}<p class="poll-footnote">Scegli una regione per il dettaglio. Il segnale rosso indica un problema aperto; il bordo dorato la tua regione.</p>`, '', 'map-panel')}
+      ${panel('MAPPA DEI TERRITORI · SIMULATA', 'L’Italia regione per regione', `<label class="tc-pick"><span>Che cosa mostra la mappa</span><select data-territory-measure-select>${MAP_MEASURES.map(item => `<option value="${esc(item.id)}"${item.id === measure ? ' selected' : ''}>${esc(item.label)}</option>`).join('')}</select></label>${territoryMap(society, { measure, selected, home })}<p class="poll-footnote">Scegli una regione per il dettaglio. Il segnale rosso indica un problema aperto; il bordo dorato la tua regione.</p>`, '', 'map-panel')}
       ${panel('DETTAGLIO', 'Indicatori, problemi, effetti', regionDetail(society, selected, home, ui.deputies?.[selected] ?? null))}
     </div>
     ${panel('CONFRONTO TRA REGIONI · SIMULATO', 'Le regioni a confronto, indicatore per indicatore', regionHeat(society, home, selected))}`;
@@ -277,7 +277,7 @@ function trustPanel(society) {
 function chartFor(level, state, ui) {
   const inst = level === 'nazionale' ? null : (state.local?.institutions ?? []).find(item => item.status === 'active' && item.kind === KIND_OF[level]);
   const own = level !== 'regione' || !ui.region || ui.region === state.game?.place?.region;
-  return renderTerritoryChart(state, level, { filter: ui.facts, group: ui.factGroup, regionName: level === 'regione' ? ui.region : null, local: inst && own ? dashboardOf(inst, { date: state.clock?.currentDate ?? null, capital: state.game?.resources?.politicalCapital ?? 0 }) : null });
+  return renderTerritoryChart(state, level, { filter: ui.facts, group: ui.factGroup, regionName: level === 'regione' ? ui.region : null, levels: LEVELS.map(([id, label]) => [id, label]), regions: Object.keys(state.society?.regions ?? {}).sort((a, b) => a.localeCompare(b, 'it')), local: inst && own ? dashboardOf(inst, { date: state.clock?.currentDate ?? null, capital: state.game?.resources?.politicalCapital ?? 0 }) : null });
 }
 export function renderTerritoriesPage(state, ui = {}) {
   const society = state.society;
