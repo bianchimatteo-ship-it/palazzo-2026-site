@@ -47,6 +47,7 @@ export const objectiveFor = (game, scenario) => game === 'corsa' ? CORSA.objecti
 export const GHOST_LEVEL = 'base';                           // the field that plays the other seat of a personal track: the same for everybody, never chosen
 export const MISSED_LIMIT = 2;
 export const EXTENSION_HOURS = 24;
+export const TURN_MAX_HOURS = 168, MATCH_MAX_DAYS = 60;   // an asynchronous match: seven days at most for a week, extension included; sixty days at most for the whole match (matches created before this rule have no `maxDays` and keep theirs)
 export const AI_LEVELS = Object.freeze({
   base: { id: 'base', label: 'Base', detail: 'Decide in fretta, sbaglia le priorità e reagisce poco.' },
   medio: { id: 'medio', label: 'Medio', detail: 'Pianifica bene la settimana e risponde agli eventi pubblici.' },

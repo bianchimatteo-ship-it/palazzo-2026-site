@@ -110,3 +110,6 @@ politicando-match{display:block}
 @media(max-width:760px){.mc-bar-talk span{display:none}.mt-box.mpt{right:8px;left:8px;width:auto;height:min(560px,calc(100dvh - var(--mc-bar) - 84px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));border-bottom:1px solid var(--line-strong);border-inline:1px solid var(--line-strong)}}
 .mt-more{margin:4px 0 -4px;font-size:15px}
 @media(max-width:430px){.mc-bar-state>span{max-width:84px}.mc-bar-state>span[data-short]{font-size:0}.mc-bar-state>span[data-short]::after{content:attr(data-short);font-size:13px;font-variant-numeric:tabular-nums}.mc-bar button{padding:0 7px}}@media(max-width:350px){.mc-bar-main span{display:none}}
+/* a scenario that is a mode of its own, without its right: readable, never chosen (mp-career.js, lockOf) */
+.mc-option.is-locked{border-style:dashed;background:none;cursor:default}.mc-option.is-locked strong{color:var(--ink-2)}.mc-option.is-locked:hover{border-color:var(--line-strong);background:none}
+.mc-lock{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;color:var(--gold-light,#e3d2a8);font-size:12.5px;font-weight:700}.mc-note.is-locked{display:flex;gap:8px;align-items:flex-start;margin-top:9px;color:var(--ink)}.mc-note.is-locked svg{flex:none;margin-top:2px;color:var(--gold-light,#e3d2a8)}

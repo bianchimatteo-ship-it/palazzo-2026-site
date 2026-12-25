@@ -20,7 +20,7 @@ import { cardsOf, nameOf, namesOfMany, PROFILE_SCHEMA, publicProfile, searchName
 import { aiDecide, aiPlayerSetup, aiProposals, aiRespond } from './duel/duel-ai.js';
 import { DUEL_BASELINE } from './duel/baseline.generated.js';
 import { isAbsent as absentPlayer, TRACK_SCHEMA, abandon as abandonTrack, actNow as actTrack, conclude as concludeTrack, confirmTurn as confirmTrackTurn, extension as trackExtension, isTracksMatch, negotiate as trackNegotiate, revoke as trackRevoke, saveDraft as saveTrackDraft, settleTracks, myClock, startTracks, sweepRunning, tracksOf, viewTrack } from './worker-mp-tracks.js';
-import { CAREER_SCHEMA, careerRoutes, sweepCareers, _hooks as careerHooks } from './worker-mp-career.js';
+import { CAREER_SCHEMA, careerRoutes, liveTick, sweepCareers, _hooks as careerHooks } from './worker-mp-career.js';
 import { CLUB_SCHEMA, clubFinished, clubRoutes, sweepClubs } from './worker-mp-clubs.js';
 careerHooks.finished = clubFinished;   // the end of a room decides the tie of a cup and moves the ladder of the clubs
 import { ENDLESS, ENDLESS_CRITERIA } from './duel/duel-endless.js';
@@ -262,6 +262,11 @@ async function startMatch(env, db, match, players, clock) {
 // what the module of the tracks needs from this one (the writes that every change goes through, the readers, the rules of the answers)
 const H = { fail, commit, eventStmt, snapshotStmt, matchRow, playersOf, turnsOf, nowIso, afterMatchFinished, publicPlayer, sharedParty, settleLegacy: (env, db, id, clock) => settleWeeks(env, db, id, clock) };
 // the sweep of the running matches whose clock has passed (called by the cron of the Worker and, at most every 5 minutes, by a request)
+// Every minute: the weeks of the live matches, careers and duels, at their second (worker-mp-career.js, liveTick)
+export const tickLive = (env, db, options = {}) => liveTick(env, db, { ...options, also: {
+  due: async (until, max) => (await db.prepare("SELECT id, deadline_at AS at FROM mp_matches WHERE status = 'running' AND deadline_at <= ? AND json_extract(config, '$.format') = 'live' ORDER BY deadline_at LIMIT ?").bind(until, max).all()).results ?? [],
+  run: (id, at) => settleWeeks(env, db, id, () => new Date(at))
+} });
 export async function sweepRunningMatches(env, db, at, clock = null) { await sweepCareers(env, db, at).catch(() => null); await sweepClubs(db, at).catch(() => null); return sweepRunning(H, env, db, at, clock); }
 // ---------- the API ----------
 export async function handleMultiplayer(request, env, url, { json, accountOf, ensureSchema, clock = null, levels = null }) {

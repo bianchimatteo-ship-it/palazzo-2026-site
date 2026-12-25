@@ -56,6 +56,11 @@ export function card({ kicker = '', title = '', body = '', action = '', tone = '
   }
   return `<section class="sx-card ${tone ? `tone-${esc(tone)}` : ''} ${esc(className)}" ${id ? `id="${esc(id)}"` : ''}>${head}${body}</section>`;
 }
+// A block that is a panel to open on a phone (title, a line on what is inside, the arrow that says whether it is open) and the block it always was on a computer. The state is remembered (ui/app.js, restoreDetails);
+// `lead` is the heading of the block on a computer, hidden on a phone where the summary already says it.
+export function phoneFold(id, { title, hint = '', icon = '', start = 'closed', lead = '', className = '' }, body) {
+  return `<details class="ph-fold ${esc(className)}" data-remember="tenda-${esc(id)}" data-fold-responsive data-fold-start="${start === 'open' ? 'open' : 'closed'}"><summary>${icon ? `<span class="ph-ico">${glyph(icon, 20)}</span>` : ''}<span class="ph-text"><strong>${esc(title)}</strong>${hint ? `<small>${esc(hint)}</small>` : ''}</span><span class="fold-chevron" aria-hidden="true"></span></summary><div class="ph-body">${lead ? `<div class="ph-lead">${lead}</div>` : ''}${body}</div></details>`;
+}
 export function badge(label, tone = 'neutral') {
   return `<span class="sx-badge tone-${esc(tone)}">${esc(label)}</span>`;
 }

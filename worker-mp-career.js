@@ -10,7 +10,7 @@ import { MODE_PRODUCTS, modeOfScenario } from './src/data/mode-access.js';
 import { assertReaction, messageProblem, reactionsOf } from './worker-mp-chat.js';
 import { qaUsers } from './worker-qa-mark.js';
 import { namesOfMany, userByName } from './worker-profile.js';
-import { configKey, DEBATE, ELO, eloDelta, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, ladderLabel, ladderOf, LENGTHS, LIMITS, matchConfig, PACTS, PACT_LIMITS, pactTerms, PAUSE, ROLES, roleOfSeat, SCENARIOS, scoreOf, SEATS, STARTS, TEAM_SIZES, teamOf } from './src/data/match-rules.js';
+import { configKey, DEBATE, ELO, eloDelta, FORMATS, GAMES, JABS, JAB_GAP_WEEKS, ladderLabel, ladderOf, LENGTHS, LIMITS, matchConfig, PACTS, PACT_LIMITS, pactTerms, PAUSE, LIVE, liveAnswerMs, MATCH_DAYS, matchEnd, matchLimit, TURN_DAYS, turnDue, ROLES, roleOfSeat, SCENARIOS, scoreOf, SEATS, STARTS, TEAM_SIZES, teamOf } from './src/data/match-rules.js';
 
 export const CAREER_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS mp_rooms (id TEXT PRIMARY KEY, owner_id TEXT, status TEXT NOT NULL, visibility TEXT NOT NULL, config TEXT NOT NULL, key TEXT NOT NULL, ladder TEXT NOT NULL, code TEXT, secret TEXT NOT NULL, clock TEXT, revision INTEGER NOT NULL DEFAULT 1, cup_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, started_at TEXT, deadline_at TEXT, finished_at TEXT, result TEXT)",
@@ -29,6 +29,8 @@ export const CAREER_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS mp_room_watchers (room_id TEXT NOT NULL, user_id TEXT NOT NULL, seen_at TEXT NOT NULL, PRIMARY KEY (room_id, user_id))',
   'CREATE TABLE IF NOT EXISTS mp_room_invites (room_id TEXT NOT NULL, user_id TEXT NOT NULL, from_user TEXT NOT NULL, seat TEXT, status TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (room_id, user_id))',
   'CREATE INDEX IF NOT EXISTS mp_room_invites_user ON mp_room_invites (user_id, status)',
+  'CREATE TABLE IF NOT EXISTS mp_room_turns (room_id TEXT NOT NULL, seat TEXT NOT NULL, since TEXT NOT NULL, late INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (room_id, seat))',
+  'CREATE INDEX IF NOT EXISTS mp_room_turns_since ON mp_room_turns (since)',
   'CREATE TABLE IF NOT EXISTS mp_room_ratings (holder TEXT NOT NULL, season TEXT NOT NULL, ladder TEXT NOT NULL, rating INTEGER NOT NULL DEFAULT 1000, played INTEGER NOT NULL DEFAULT 0, won INTEGER NOT NULL DEFAULT 0, lost INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY (holder, season, ladder))',
   'CREATE INDEX IF NOT EXISTS mp_room_ratings_board ON mp_room_ratings (season, ladder, rating)',
   'CREATE TABLE IF NOT EXISTS mp_room_rating_log (room_id TEXT NOT NULL, holder TEXT NOT NULL, ladder TEXT NOT NULL, delta INTEGER NOT NULL, counted INTEGER NOT NULL, reason TEXT, at TEXT NOT NULL, PRIMARY KEY (room_id, holder))'
@@ -68,9 +70,9 @@ export async function engineOf(env) {
 
 // ---------- reading ----------
 const roomRow = (db, id) => db.prepare('SELECT * FROM mp_rooms WHERE id = ?').bind(id).first();
-const LIGHT = 'room_id, seat, team, role, user_id, name, step, revision, week, status, print, card, score, history, pauses, auto, reached_at, joined_at, last_play_at, seen_at, updated_at';
+const LIGHT = 's.room_id, s.seat, team, role, user_id, name, step, revision, week, status, print, card, score, history, pauses, auto, reached_at, joined_at, last_play_at, seen_at, updated_at';
 async function seatsOf(db, id) {
-  const rows = (await db.prepare(`SELECT ${LIGHT}, draft IS NOT NULL AS ready FROM mp_room_seats WHERE room_id = ? ORDER BY seat`).bind(id).all()).results ?? [];
+  const rows = (await db.prepare(`SELECT ${LIGHT}, s.draft IS NOT NULL AS ready, t.since AS turn_since, t.late AS turn_late FROM mp_room_seats s LEFT JOIN mp_room_turns t ON t.room_id = s.room_id AND t.seat = s.seat WHERE s.room_id = ? ORDER BY s.seat`).bind(id).all()).results ?? [];
   const names = await namesOfMany(db, rows.map(row => row.user_id).filter(Boolean)).catch(() => new Map());
   return rows.map(row => ({ ...row, name: (names.get?.(row.user_id) ?? names[row.user_id]) || row.name }));
 }
@@ -81,11 +83,14 @@ async function load(db, id, userId, { need = true } = {}) {
   if (need && !mine) fail(404, 'Partita non trovata.');
   return { room, config: parse(room.config), seats, mine };
 }
+// the turn of a player in an asynchronous match: since when he is on this week (a match begun before this count starts from his last move), until when he may close it
+const turnOf = (room, config, row) => (config.format === 'async' && room.status === 'running' && row.status === 'running' && !row.auto ? turnDue({ since: row.turn_since ?? row.last_play_at ?? room.started_at, pauses: parse(row.pauses) ?? [], end: room.deadline_at }) : null);
+const turnStmt = (db, room, seat, since, late = 0) => db.prepare('INSERT INTO mp_room_turns (room_id, seat, since, late) VALUES (?, ?, ?, ?) ON CONFLICT(room_id, seat) DO UPDATE SET since = excluded.since, late = excluded.late').bind(room, seat, since, late);
 const activeIn = async (db, user) => Number((await db.prepare("SELECT COUNT(*) AS n FROM mp_room_seats s JOIN mp_rooms r ON r.id = s.room_id WHERE s.user_id = ? AND r.status IN ('lobby', 'running') AND s.status <> 'uscito'").bind(user).first())?.n ?? 0);
 const publicSeat = (row, { full = true } = {}) => { const card = parse(row.card); return { seat: row.seat, team: row.team, role: row.role, name: row.name, ready: Boolean(row.ready), status: row.status, week: row.week, score: row.score, auto: Boolean(row.auto), lastPlay: row.last_play_at, reachedAt: row.reached_at, pauses: parse(row.pauses) ?? [], card: full ? card : card && { leader: card.leader, party: card.party, role: card.role, poll: card.poll, power: card.power }, history: full ? parse(row.history) ?? [] : undefined }; };
 // what a player published on the social networks of the game stays inside the match, and inside the team when the profile asks for it: a spectator never receives it
 const within = (seat, mine) => { const social = seat.card?.social; if (!social || (mine && (social.reach === 'partita' || seat.team === mine.team))) return seat; return { ...seat, card: { ...seat.card, social: null } }; };
-const summary = (room, seats, userId) => { const config = parse(room.config), mine = seats.find(item => item.user_id === userId); return { id: room.id, status: room.status, config, ladder: room.ladder, ladderLabel: ladderLabel(room.ladder), seat: mine?.seat ?? null, team: mine?.team ?? null, created: room.created_at, started: room.started_at, deadline: room.deadline_at, finished: room.finished_at, clock: parse(room.clock), result: parse(room.result), seats: seats.map(item => publicSeat(item, { full: false })), places: config.teamSize * 2, cup: room.cup_id ?? null, toPlay: room.status === 'running' && mine?.status === 'running' && (config.format === 'async' || mine.week <= (parse(room.clock)?.week ?? 0)) }; };
+const summary = (room, seats, userId) => { const config = parse(room.config), mine = seats.find(item => item.user_id === userId); return { id: room.id, status: room.status, config, ladder: room.ladder, ladderLabel: ladderLabel(room.ladder), seat: mine?.seat ?? null, team: mine?.team ?? null, created: room.created_at, started: room.started_at, deadline: room.deadline_at, finished: room.finished_at, clock: parse(room.clock), result: parse(room.result), turnDue: mine ? turnOf(room, config, mine) : null, seats: seats.map(item => publicSeat(item, { full: false })), places: config.teamSize * 2, cup: room.cup_id ?? null, toPlay: room.status === 'running' && mine?.status === 'running' && (config.format === 'async' || mine.week <= (parse(room.clock)?.week ?? 0)) }; };
 const totalsOf = (seats, config) => [1, 2].map(team => { const list = seats.filter(item => item.team === team); return list.length ? Math.round(list.reduce((sum, item) => sum + item.score, 0) / config.teamSize) : 0; });
 // the terms of a pact as they stand (a pact written before the counter-proposals has none: its ordinary length, no exchange, the other side answers)
 const termsOf = row => { const saved = parse(row.terms) ?? {}; return { weeks: saved.weeks ?? PACTS[row.kind].weeks, capital: saved.capital ?? 0, pays: saved.pays ?? null, guarantee: Boolean(saved.guarantee), turn: saved.turn ?? row.to_seat, round: saved.round ?? 1, log: saved.log ?? [] }; };
@@ -101,7 +106,7 @@ async function view(db, { room, config, seats, mine }, at, { watcher = false } =
   const debates = ((await db.prepare('SELECT * FROM mp_room_debates WHERE room_id = ? ORDER BY created_at DESC LIMIT 6').bind(room.id).all()).results ?? []).map(row => publicDebate(row, mine?.seat ?? null));
   const watchers = Number((await db.prepare('SELECT COUNT(*) AS n FROM mp_room_watchers WHERE room_id = ? AND seen_at > ?').bind(room.id, plusMs(at, -90000)).first())?.n ?? 0);
   const totals = totalsOf(seats, config);
-  return { ...summary(room, seats, mine?.user_id ?? null), seats: seats.map(row => within(publicSeat(row), mine)), mine: mine ? { seat: mine.seat, team: mine.team, role: mine.role, step: mine.step, week: mine.week, status: mine.status, auto: Boolean(mine.auto) } : null, score: seats.filter(row => row.card).map(row => ({ seat: row.seat, ...scoreOf(parse(row.card), config, config.teamSize > 1 ? row.role : null) })), totals, events, talk, deals, debates, watchers, watcher, code: mine && room.status === 'lobby' ? room.code : null, owner: Boolean(mine) && room.owner_id === mine.user_id, now: at };
+  return { ...summary(room, seats, mine?.user_id ?? null), seats: seats.map(row => ({ ...within(publicSeat(row), mine), turnDue: turnOf(room, config, row) })), limit: room.started_at && config.format === 'async' ? matchLimit(room.started_at) : null, mine: mine ? { turnDue: turnOf(room, config, mine), late: Number(mine.turn_late ?? 0), seat: mine.seat, team: mine.team, role: mine.role, step: mine.step, week: mine.week, status: mine.status, auto: Boolean(mine.auto) } : null, score: seats.filter(row => row.card).map(row => ({ seat: row.seat, ...scoreOf(parse(row.card), config, config.teamSize > 1 ? row.role : null) })), totals, events, talk, deals, debates, watchers, watcher, code: mine && room.status === 'lobby' ? room.code : null, owner: Boolean(mine) && room.owner_id === mine.user_id, now: at };
 }
 
 // ---------- the beginning ----------
@@ -113,11 +118,13 @@ async function readyDraft(env, raw, config, at) {
   try { engine.createMatchCareer({ draft, id: 'mc-prova', salt: 'prova', startedAt: at, config }); } catch (error) { fail(422, error.message, { code: 'draft' }); }
   return draft;
 }
-// Two scenarios are modes of their own (data/mode-access.js): whoever OPENS a match in one of them needs its right, whoever is invited does not. No right gives an advantage inside the match.
-async function modeRight(db, userId, config) {
+// Two scenarios are modes of their own (data/mode-access.js): whoever opens a match in one of them needs its right, and so does whoever enters it, by code, invitation, cup or as a substitute: an invitation never opens a closed mode.
+// A match already begun goes on whatever happens to the right. No right gives an advantage inside the match.
+export async function modesOf(db, userId) { const out = {}; for (const item of MODE_PRODUCTS) { const row = await db.prepare('SELECT active, expires_at, state FROM entitlements WHERE user_id = ? AND entitlement = ?').bind(userId, item.entitlement).first().catch(() => null); out[item.id] = Boolean(entitlementLive(row)); } return out; }
+async function modeRight(db, userId, config, joining = false) {
   const mode = modeOfScenario(config.scenario); if (!mode) return;
   const key = MODE_PRODUCTS.find(item => item.id === mode)?.entitlement, row = await db.prepare('SELECT active, expires_at, state FROM entitlements WHERE user_id = ? AND entitlement = ?').bind(userId, key).first().catch(() => null);
-  if (!entitlementLive(row)) fail(403, 'Per aprire una partita in questo scenario serve la sua modalità. Puoi comunque entrare in quelle create da altri.', { code: 'mode' });
+  if (!entitlementLive(row)) fail(403, joining ? 'Per entrare in questa partita serve la modalità del suo scenario.' : 'Per aprire una partita in questo scenario serve la sua modalità.', { code: 'mode', mode });
 }
 // (what a career of the device may bring and a match may not: an inheritance, a difficulty of one's own, a different start or a poll written by hand)
 export function cleanDraft(raw, config) {
@@ -139,13 +146,15 @@ async function startRoom(env, db, ctx, at) {
     const score = scoreOf(made.card, config, config.teamSize > 1 ? row.role : null).total, week = made.card.week;
     writes.push(db.prepare("UPDATE mp_room_seats SET state = ?, step = 1, revision = 1, week = 1, status = 'running', print = ?, card = ?, score = ?, history = ?, updated_at = ?, last_play_at = ? WHERE room_id = ? AND seat = ?").bind(await pack({ ...made.state, matchBase: week }), made.print, JSON.stringify({ ...made.card, base: week }), score, JSON.stringify([point(1, score, made.card)]), at, at, room.id, row.seat));
   }
-  const deadline = live ? plusMs(at, config.weeks * config.seconds * 1000 + 15 * 60000) : plusMs(at, hours(config.days * 24));
-  const clock = live ? JSON.stringify({ week: 1, endsAt: plusMs(at, (config.seconds + 60) * 1000) }) : null;
+  const deadline = live ? liveEnd(config, 1, plusMs(at, (config.seconds + LIVE.firstExtraSeconds) * 1000)) : matchEnd({ startedAt: at, days: config.days });
+  const clock = live ? JSON.stringify({ week: 1, endsAt: plusMs(at, (config.seconds + LIVE.firstExtraSeconds) * 1000) }) : null;
   const [first] = await db.batch([db.prepare("UPDATE mp_rooms SET status = 'running', started_at = ?, updated_at = ?, deadline_at = ?, clock = ?, revision = revision + 1 WHERE id = ? AND status = 'lobby' AND (SELECT COUNT(*) FROM mp_room_seats WHERE room_id = ? AND draft IS NOT NULL) = ?").bind(at, at, deadline, clock, room.id, room.id, config.teamSize * 2)]);
   if (!changed(first)) return false;
-  await db.batch([...writes, event(db, room.id, null, 'tutti', 'inizio', live ? 'La partita live comincia adesso.' : 'La partita comincia: ognuno gioca con i propri tempi.', at)]);
+  await db.batch([...writes, ...(live ? [] : seats.map(row => turnStmt(db, room.id, row.seat, at))), event(db, room.id, null, 'tutti', 'inizio', live ? 'La partita live comincia adesso.' : 'La partita comincia: ognuno gioca con i propri tempi.', at)]);
   return true;
 }
+// the end of a live match follows its clock: the weeks still to play and a margin, so that a service that stopped for a while never cuts the match short; never beyond the limit of every match (settle)
+const liveEnd = (config, week, endsAt) => plusMs(endsAt, Math.max(0, config.weeks - week) * config.seconds * 1000 + LIVE.marginMinutes * 60000);
 const point = (week, score, card) => ({ w: week, s: score, p: card.poll, c: Math.round(((card.stats.popularity + card.stats.reputation + card.stats.influence) / 3) * 10) / 10, o: card.office?.value ?? 0 });
 
 // ---------- the week of a player ----------
@@ -164,7 +173,7 @@ function newsOf(before, after, name) {
   return out;
 }
 const lastWeek = (config, room) => (config.format === 'live' ? Math.min(config.weeks, parse(room.clock)?.week ?? 0) : config.weeks);
-export async function runSeat(env, db, { room, config, seats }, row, commands, at) {
+export async function runSeat(env, db, { room, config, seats }, row, commands, at, { since = at, late = 0 } = {}) {
   const engine = await engineOf(env), full = await db.prepare('SELECT state, step, revision FROM mp_room_seats WHERE room_id = ? AND seat = ?').bind(room.id, row.seat).first();
   if (full.step !== row.step || full.revision !== row.revision) return { conflict: true };
   const state = await unpack(full.state), base = state.matchBase ?? 1; delete state.matchBase;
@@ -177,6 +186,7 @@ export async function runSeat(env, db, { room, config, seats }, row, commands, a
   const writes = [db.prepare('UPDATE mp_room_seats SET state = ?, step = ?, revision = revision + 1, week = ?, status = ?, print = ?, card = ?, score = ?, history = ?, reached_at = ?, last_play_at = ?, updated_at = ? WHERE room_id = ? AND seat = ? AND revision = ?').bind(await pack({ ...run.state, matchBase: base }), step, week, over ? 'finito' : row.status, run.print, JSON.stringify({ ...run.card, base }), score, JSON.stringify(history.slice(-280)), reached, at, at, room.id, row.seat, row.revision)];
   const [written] = await db.batch(writes); if (!changed(written)) return { conflict: true };
   const after = [...(run.usedEvents ? waiting.map(item => db.prepare('UPDATE mp_room_effects SET used_step = ? WHERE id = ?').bind(step, item.id)) : []), ...newsOf(before, run.card, row.name).map(([kind, text]) => event(db, room.id, row.seat, 'tutti', kind, text, at))];
+  if (run.weeks && config.format === 'async') { after.push(turnStmt(db, room.id, row.seat, since, late)); Object.assign(row, { turn_since: since, turn_late: late }); }
   if (after.length) await db.batch(after);
   Object.assign(row, { step, revision: row.revision + 1, week, status: over ? 'finito' : row.status, print: run.print, card: JSON.stringify({ ...run.card, base }), score, reached_at: reached, last_play_at: at });
   return { run, step, week, over, score, reached };
@@ -190,16 +200,20 @@ async function settle(env, db, ctx, at) {
   if (room.status !== 'running') return ctx;
   await settleDebates(db, ctx, at);
   for (const row of ctx.seats) if (row.auto && row.status === 'running' && config.format === 'async') { const mates = ctx.seats.filter(item => item !== row && !item.auto && item.status !== 'uscito').map(item => item.week), goal = Math.min(config.weeks + 1, mates.length ? Math.min(...mates) : config.weeks + 1); let guard = 0; while (row.week < goal && row.status === 'running' && guard++ < 6) if ((await runSeat(env, db, ctx, row, [STAFF_WEEK], at)).conflict) break; }
+  // Asynchronous: a week left open for TURN_DAYS is closed by the staff, for that player only; the next one starts counting from when the first should have ended, so an absence found late is not a gift nor a double penalty
+  if (config.format === 'async') for (const row of ctx.seats) { let closed = 0; for (let guard = 0; guard < 4; guard++) { const due = turnOf(room, config, row); if (!due || at < due || at >= room.deadline_at) break; const out = await runSeat(env, db, ctx, row, [STAFF_WEEK], at, { since: due, late: Number(row.turn_late ?? 0) + 1 }); if (out.conflict || !out.run?.weeks) break; closed++; }
+    if (closed) await event(db, room.id, row.seat, 'tutti', 'tempo', `${row.name}: ${TURN_DAYS} giorni senza chiudere la settimana. La chiude lo staff.`, at).run(); }
   if (config.format === 'live') {
     for (let guard = 0; guard < 3; guard++) {
       const clock = parse(room.clock), playing = ctx.seats.filter(item => item.status === 'running'); if (!clock || !playing.length) break;
       const late = playing.filter(item => item.week <= clock.week);
       if (late.length && Date.parse(at) < Date.parse(clock.endsAt)) break;
       // one request only closes the week: the one that moves the clock
-      const next = clock.week >= config.weeks ? { ...clock, week: clock.week, closing: true, endsAt: plusMs(at, 60000) } : { week: clock.week + 1, endsAt: plusMs(at, config.seconds * 1000) };
-      const text = JSON.stringify({ ...next, pausedBy: null });
-      const [won] = await db.batch([db.prepare('UPDATE mp_rooms SET clock = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND status = \'running\'').bind(text, at, room.id, room.revision)]);
+      const next = clock.week >= config.weeks ? { ...clock, week: clock.week, closing: true, endsAt: plusMs(at, LIVE.closingSeconds * 1000) } : { week: clock.week + 1, endsAt: plusMs(at, config.seconds * 1000) };
+      const text = JSON.stringify({ ...next, pausedBy: null }), end = [liveEnd(config, next.week, next.endsAt), matchLimit(room.started_at)].sort()[0];
+      const [won] = await db.batch([db.prepare('UPDATE mp_rooms SET clock = ?, deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ? AND status = \'running\'').bind(text, end, at, room.id, room.revision)]);
       if (!changed(won)) { const fresh = await load(db, room.id, null, { need: false }); Object.assign(room, fresh.room); ctx.seats = fresh.seats; break; }
+      room.deadline_at = end; await closeDebates(db, ctx, at);   // a debate never outlives its week: it ends now, and its consequences enter the week that closes
       for (const row of late) for (let tries = 0; tries < 2; tries++) { const out = await runSeat(env, db, ctx, row, [STAFF_WEEK], at); if (!out.conflict) break; const again = (await seatsOf(db, room.id)).find(item => item.seat === row.seat); Object.assign(row, again); if (row.week > clock.week || row.status !== 'running') break; }
       Object.assign(room, { clock: text, revision: room.revision + 1 });
       if (late.length) await event(db, room.id, null, 'tutti', 'tempo', `Tempo scaduto: ${late.length === 1 ? 'una settimana è stata chiusa' : `${late.length} settimane sono state chiuse`} dallo staff.`, at).run();
@@ -208,7 +222,7 @@ async function settle(env, db, ctx, at) {
   }
   const alive = ctx.seats.filter(item => item.status === 'running'), first = ctx.seats.filter(item => item.reached_at).sort((a, b) => a.reached_at.localeCompare(b.reached_at) || a.seat.localeCompare(b.seat))[0];
   const gone = [1, 2].filter(team => ctx.seats.filter(item => item.team === team).every(item => item.status === 'uscito' || (item.auto && !item.user_id && !config.computer)));
-  if (first || !alive.length || gone.length || Date.parse(at) >= Date.parse(room.deadline_at)) await conclude(db, ctx, at, { first, gone });
+  if (first || !alive.length || gone.length || Date.parse(at) >= Math.min(Date.parse(room.deadline_at), Date.parse(matchLimit(room.started_at)))) await conclude(db, ctx, at, { first, gone });
   return ctx;
 }
 const STAFF_WEEK = Object.freeze({ name: 'advanceTurn', args: [1, { mode: 'delega', delegate: true }] });
@@ -265,7 +279,7 @@ async function ladder(db, ladderId, userId, at) {
 }
 
 // ---------- the debate ----------
-const debateDue = (config, at) => plusMs(at, config.format === 'live' ? DEBATE.answerSeconds * 1000 : hours(DEBATE.answerHours));
+const debateDue = (room, config, at, phase = 0) => plusMs(at, config.format === 'live' ? liveAnswerMs(at, parse(room.clock)?.endsAt ?? at, DEBATE.rounds - phase) ?? 1000 : hours(DEBATE.answerHours));
 function publicDebate(row, seat) {
   const state = parse(row.state) ?? {}, rounds = state.rounds ?? [], waiting = state.answers ?? {};
   return { id: row.id, topic: row.topic, a: row.a_seat, b: row.b_seat, status: row.status, phase: row.phase, due: row.due_at, at: row.created_at, rounds: rounds.map(item => ({ phase: item.phase, answers: item.answers, result: item.result })), answered: Object.fromEntries([row.a_seat, row.b_seat].map(s => [s, Boolean(waiting[s])])), mine: seat ? waiting[seat] ?? null : null, outcome: state.outcome ?? null };
@@ -277,7 +291,7 @@ async function stepDebate(db, { room, config, seats }, row, at, { force = false 
   const result = rules.judgePhase({ phase: row.phase, topic: row.topic, cards, answers: state.answers ?? {}, past: state.rounds ?? [], roll: dice(`${room.secret}|${row.id}|${row.phase}`) });
   const rounds = [...(state.rounds ?? []), { phase: row.phase, answers: state.answers ?? {}, result }], last = row.phase >= rules.PHASES.length - 1, outcome = last ? rules.concludeDebate(rounds, pair) : null;
   const next = { rounds, answers: {}, ...(outcome ? { outcome: { totals: outcome.totals, winner: outcome.winner } } : {}) };
-  const done = await db.prepare('UPDATE mp_room_debates SET phase = ?, status = ?, state = ?, due_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?').bind(last ? row.phase : row.phase + 1, last ? 'concluso' : 'aperto', JSON.stringify(next), last ? null : debateDue(config, at), at, row.id, row.revision).run();
+  const done = await db.prepare('UPDATE mp_room_debates SET phase = ?, status = ?, state = ?, due_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?').bind(last ? row.phase : row.phase + 1, last ? 'concluso' : 'aperto', JSON.stringify(next), last ? null : debateDue(room, config, at, row.phase + 1), at, row.id, row.revision).run();
   if (changed(done) && outcome) {
     const names = Object.fromEntries(seats.map(item => [item.seat, item.name]));
     await db.batch([...pair.map(seat => effect(db, room.id, seat, { ...outcome.effects[seat], detail: `Dibattito pubblico con ${names[pair.find(item => item !== seat)]}` }, at)), event(db, room.id, null, 'tutti', 'dibattito', outcome.winner ? `Dibattito: prevale ${names[outcome.winner]}.` : 'Dibattito: nessuno prevale.', at, { debate: row.id })]);
@@ -289,12 +303,37 @@ async function settleDebates(db, ctx, at) {
   for (const row of rows) { if (row.status === 'proposto') await db.prepare("UPDATE mp_room_debates SET status = 'scaduto', updated_at = ? WHERE id = ? AND status = 'proposto'").bind(at, row.id).run(); else await stepDebate(db, ctx, row, at, { force: true }); }
 }
 
+// the week of a live match is over: an open debate goes to its conclusion with the answers given, a challenge without an answer lapses
+async function closeDebates(db, ctx, at) {
+  for (let row of (await db.prepare("SELECT * FROM mp_room_debates WHERE room_id = ? AND status IN ('proposto', 'aperto')").bind(ctx.room.id).all()).results ?? []) {
+    if (row.status === 'proposto') { await db.prepare("UPDATE mp_room_debates SET status = 'scaduto', updated_at = ? WHERE id = ? AND status = 'proposto'").bind(at, row.id).run(); continue; }
+    for (let guard = 0; row?.status === 'aperto' && guard < DEBATE.rounds + 1; guard++) row = await stepDebate(db, ctx, row, at, { force: true });
+  }
+}
+
 // ---------- the sweep: rooms nobody is looking at also reach their end ----------
 export async function sweepCareers(env, db, at, max = 12) {
-  const rows = (await db.prepare("SELECT id FROM mp_rooms WHERE (status = 'running' AND (deadline_at <= ?1 OR (clock IS NOT NULL AND updated_at < ?2))) OR (status = 'lobby' AND created_at < ?3) ORDER BY updated_at LIMIT ?4").bind(at, plusMs(at, -300000), plusMs(at, -hours(LIMITS.lobbyHours)), max).all()).results ?? [];
+  const rows = (await db.prepare("SELECT id FROM mp_rooms WHERE (status = 'running' AND (deadline_at <= ?1 OR (clock IS NOT NULL AND json_extract(clock, '$.endsAt') <= ?1) OR (clock IS NULL AND EXISTS (SELECT 1 FROM mp_room_turns t JOIN mp_room_seats s ON s.room_id = t.room_id AND s.seat = t.seat WHERE t.room_id = mp_rooms.id AND t.since <= ?2 AND s.status = 'running' AND s.auto = 0)))) OR (status = 'lobby' AND (created_at < ?3 OR (created_at < ?5 AND json_extract(config, '$.format') = 'live'))) ORDER BY updated_at LIMIT ?4").bind(at, plusMs(at, -hours(TURN_DAYS * 24)), plusMs(at, -hours(LIMITS.lobbyHours)), max, plusMs(at, -LIMITS.liveLobbyMinutes * 60000)).all()).results ?? [];
   for (const { id } of rows) { try { await settle(env, db, await load(db, id, null, { need: false }), at); } catch { /* the next sweep tries again */ } }
   await db.batch([db.prepare('DELETE FROM mp_room_watchers WHERE seen_at < ?').bind(plusMs(at, -hours(24))), db.prepare("DELETE FROM mp_room_events WHERE at < ? AND room_id IN (SELECT id FROM mp_rooms WHERE status <> 'running')").bind(plusMs(at, -hours(24 * 180))), db.prepare("UPDATE mp_room_seats SET state = NULL WHERE state IS NOT NULL AND room_id IN (SELECT id FROM mp_rooms WHERE status IN ('finished', 'expired', 'cancelled') AND updated_at < ?)").bind(plusMs(at, -hours(24 * 90)))]);
   return rows.length;
+}
+// LIVE, on time and without anybody looking: a week lasts minutes, a timetable of a quarter of an hour would leave it still. Called every minute (worker.js, cron «* * * * *»): ONE read tells which live matches have something due within
+// this minute; none, and it is over. Otherwise it waits for each instant and moves that match only: the week closes at its second, the debate goes on, the end is written. Two calls together cannot close a week twice (settle: revision).
+// `also`: other live matches with a clock of their own (the duels, worker-multiplayer.js): { due: until => [{ id, at }], run: (id, at) => … }.
+export async function liveTick(env, db, { now = () => Date.now(), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), windowMs = 55_000, max = 40, also = null } = {}) {
+  const until = now() + windowMs, iso = value => new Date(value).toISOString(), seen = new Map(); let moved = 0;
+  const rooms = async () => ((await db.prepare("SELECT id, MIN(COALESCE(json_extract(clock, '$.endsAt'), deadline_at), deadline_at, COALESCE((SELECT MIN(due_at) FROM mp_room_debates d WHERE d.room_id = mp_rooms.id AND d.status IN ('proposto', 'aperto')), deadline_at)) AS at FROM mp_rooms WHERE status = 'running' AND clock IS NOT NULL ORDER BY at LIMIT ?").bind(max).all()).results ?? []).map(row => ({ ...row, run: async at => settle(env, db, await load(db, row.id, null, { need: false }), at) }));
+  const others = async () => (also ? ((await also.due(iso(until), max)) ?? []).map(row => ({ ...row, run: at => also.run(row.id, at) })) : []);
+  for (let guard = 0; guard < 400; guard++) {
+    // the first instant still to come among all; a match that did not move when it was called is left to the next minute, so that it never holds up the others
+    const list = [...await rooms(), ...await others()].filter(row => row.at && Date.parse(row.at) <= until && seen.get(row.id) !== row.at).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)), next = list[0]; if (!next) break;
+    const wait = Date.parse(next.at) - now(); if (wait > 0) await sleep(wait + 50);
+    if (now() > until + 5000) break;
+    seen.set(next.id, next.at);
+    try { await next.run(iso(now())); moved++; } catch { /* the next minute tries again */ }
+  }
+  return moved;
 }
 // An account that is closed: its seats lose name, person and career; the matches of the others end by the rules of who leaves.
 export async function purgeCareers(db, userId, at) {
@@ -309,7 +348,7 @@ export async function purgeCareers(db, userId, at) {
 }
 
 // ---------- the routes ----------
-export const careerRules = () => ({ games: Object.values(GAMES), scenarios: Object.values(SCENARIOS), starts: STARTS, formats: Object.values(FORMATS), lengths: LENGTHS, teamSizes: TEAM_SIZES, roles: Object.values(ROLES), pause: PAUSE, pacts: Object.values(PACTS), jabs: Object.values(JABS), limits: LIMITS, debate: DEBATE });
+export const careerRules = () => ({ games: Object.values(GAMES), scenarios: Object.values(SCENARIOS), starts: STARTS, formats: Object.values(FORMATS), lengths: LENGTHS, teamSizes: TEAM_SIZES, roles: Object.values(ROLES), pause: PAUSE, pacts: Object.values(PACTS), jabs: Object.values(JABS), limits: LIMITS, debate: DEBATE, matchDays: MATCH_DAYS, turnDays: TURN_DAYS });
 export async function careerRoutes(ctx) {
   const { env, db, account, path, method, body, url, at, limit, notify = null } = ctx, me = account.id, ok = (data, status = 200) => ({ status, body: { ok: true, ...data } });
   const rest = path.slice('/api/mp/careers'.length).split('/').filter(Boolean), get = method === 'GET';
@@ -324,7 +363,7 @@ export async function careerRoutes(ctx) {
     for (const row of (await db.prepare("SELECT i.*, r.status AS room_status FROM mp_room_invites i JOIN mp_rooms r ON r.id = i.room_id WHERE i.user_id = ? AND i.status = 'aperto' AND r.status IN ('lobby', 'running') ORDER BY i.created_at DESC LIMIT 20").bind(me).all()).results ?? []) { const room = await roomRow(db, row.room_id); invites.push({ ...summary(room, await seatsOf(db, room.id), me), from: (await namesOfMany(db, [row.from_user]).then(n => n.get?.(row.from_user) ?? n[row.from_user])) ?? (row.from_user === 'coppa' ? 'La coppa del tuo club' : 'Giocatore'), substitute: Boolean(row.seat) && row.room_status === 'running' }); }
     const live = ((await db.prepare("SELECT * FROM mp_rooms WHERE status = 'running' ORDER BY updated_at DESC LIMIT 30").all()).results ?? []).filter(room => parse(room.config).watch && !mine.some(item => item.id === room.id)), watch = [];
     for (const room of live.slice(0, 12)) { const seats = await seatsOf(db, room.id); if (!(await Promise.all(seats.map(item => item.user_id ? isBlocked(db, me, item.user_id) : false))).some(Boolean)) watch.push(summary(room, seats, me)); }
-    return ok({ rooms: out, open: rooms, invites, watch, rules: careerRules() });
+    return ok({ rooms: out, open: rooms, invites, watch, modes: await modesOf(db, me), rules: careerRules() });
   }
   if (rest[0] === 'rules' && get) return ok({ rules: careerRules() });
   if (rest[0] === 'ladders' && get) {
@@ -364,14 +403,16 @@ export async function careerRoutes(ctx) {
     if (seats.some(item => item.user_id === me)) return ok({ room: await opened(env, db, room.id, me, at) });
     if (!code && room.visibility !== 'public' && !invited) fail(404, 'Partita non trovata.');
     if ((await Promise.all(seats.map(item => item.user_id ? isBlocked(db, me, item.user_id) : false))).some(Boolean)) fail(403, 'Non puoi entrare in questa partita.', { code: 'blocked' });
+    if (body.preview !== true) await modeRight(db, me, config, true);
     if (room.status === 'running' && invited?.seat) {   // a substitute takes the career as it is
       const taken = await db.prepare("UPDATE mp_room_seats SET user_id = ?, name = ?, auto = 0, status = 'running', revision = revision + 1, last_play_at = ?, updated_at = ? WHERE room_id = ? AND seat = ? AND status IN ('running', 'uscito') AND auto = 1").bind(me, account.username, at, at, room.id, invited.seat).run();
       if (!changed(taken)) fail(409, 'Il posto non è più libero.');
+      await turnStmt(db, room.id, invited.seat, at).run();
       await db.batch([db.prepare("UPDATE mp_room_invites SET status = 'accettato' WHERE room_id = ? AND user_id = ?").bind(room.id, me), event(db, room.id, invited.seat, 'tutti', 'sostituzione', `${account.username} entra al posto di chi ha lasciato.`, at)]);
       return ok({ room: await opened(env, db, room.id, me, at) });
     }
     if (room.status !== 'lobby') fail(409, 'La partita è già cominciata.');
-    if (body.preview === true) return ok({ preview: summary(room, seats, me) });
+    if (body.preview === true) return ok({ preview: { ...summary(room, seats, me), locked: Boolean(modeOfScenario(config.scenario)) && !(await modesOf(db, me))[modeOfScenario(config.scenario)] } });
     if (await activeIn(db, me) >= LIMITS.open) fail(409, `Hai già ${LIMITS.open} partite aperte.`, { code: 'too-many' });
     const draft = await readyDraft(env, body.draft, config, at);
     const seat = await takeSeat(db, room, config, seats, account, draft, at, Number(body.team) || null, invited?.seat ?? null);
@@ -457,6 +498,7 @@ export async function careerRoutes(ctx) {
     const list = parse(mine.pauses) ?? [];
     if (config.format === 'live') {
       if (list.length >= PAUSE.livePerMatch) fail(409, 'Hai già usato la pausa di questa partita.');
+      if (parse(room.clock)?.pausedBy) fail(409, 'Questa settimana ha già avuto la sua pausa: riprova nella prossima.');
       const clock = parse(room.clock), until = plusMs(clock.endsAt, PAUSE.liveSeconds * 1000);
       const moved = await db.batch([db.prepare('UPDATE mp_rooms SET clock = ?, deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?').bind(JSON.stringify({ ...clock, endsAt: until, pausedBy: mine.seat }), plusMs(room.deadline_at, PAUSE.liveSeconds * 1000), at, id, room.revision)]);
       if (!changed(moved[0])) fail(409, 'La settimana è appena cambiata: riprova.');
@@ -470,10 +512,11 @@ export async function careerRoutes(ctx) {
     if (to - from < hours(PAUSE.minHours) || to - from > hours(PAUSE.maxHours)) fail(422, `Una pausa dura da ${PAUSE.minHours} a ${PAUSE.maxHours} ore.`);
     if (from >= Date.parse(room.deadline_at)) fail(422, 'La pausa comincerebbe dopo la fine della partita.');
     if (list.some(item => from < Date.parse(item.to) + hours(PAUSE.gapHours) && to > Date.parse(item.from) - hours(PAUSE.gapHours))) fail(409, 'Fra una pausa e l’altra serve almeno un giorno.');
-    // the time of a pause is given back to EVERYBODY: the deadline of the match moves by its length
-    const moved = await db.prepare('UPDATE mp_rooms SET deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?').bind(plusMs(room.deadline_at, to - from), at, id, room.revision).run();
+    // the shared end moves by the hours in which somebody is away, each hour once (match-rules.js, matchEnd), and never beyond the sixtieth day; a match begun with the old rule keeps the end it already had
+    const all = [...seats.flatMap(item => parse(item.pauses) ?? []), { from: new Date(from).toISOString(), to: new Date(to).toISOString() }], end = [[matchEnd({ startedAt: room.started_at, days: config.days, pauses: all }), room.deadline_at].sort()[1], matchLimit(room.started_at)].sort()[0], added = Math.round((Date.parse(end) - Date.parse(room.deadline_at)) / 3600000);
+    const moved = await db.prepare('UPDATE mp_rooms SET deadline_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?').bind(end, at, id, room.revision).run();
     if (!changed(moved)) fail(409, 'La partita è appena cambiata: riprova.');
-    await db.batch([db.prepare('UPDATE mp_room_seats SET pauses = ? WHERE room_id = ? AND seat = ?').bind(JSON.stringify([...list, { from: new Date(from).toISOString(), to: new Date(to).toISOString() }]), id, mine.seat), event(db, id, mine.seat, 'tutti', 'pausa', `${mine.name} annuncia un’assenza: la scadenza si sposta di ${Math.round((to - from) / 3600000)} ore per tutti.`, at)]);
+    await db.batch([db.prepare('UPDATE mp_room_seats SET pauses = ? WHERE room_id = ? AND seat = ?').bind(JSON.stringify([...list, { from: new Date(from).toISOString(), to: new Date(to).toISOString() }]), id, mine.seat), event(db, id, mine.seat, 'tutti', 'pausa', added > 0 ? `${mine.name} annuncia un’assenza: la scadenza si sposta di ${added} ore per tutti.` : `${mine.name} annuncia un’assenza: la fine della partita non cambia, il suo turno sì.`, at)]);
     await tell(seats, me, 'career_pause', `career-pause:${id}:${mine.seat}:${list.length}`, id);
     return done();
   }
@@ -550,7 +593,8 @@ export async function careerRoutes(ctx) {
       let row = await db.prepare('SELECT * FROM mp_room_debates WHERE id = ? AND room_id = ?').bind(String(body.id), id).first(); if (!row || ![row.a_seat, row.b_seat].includes(mine.seat)) fail(404, 'Dibattito non trovato.');
       if (row.status === 'proposto') {
         if (row.b_seat !== mine.seat) fail(409, 'Aspetta la risposta dell’avversario.');
-        const yes = body.accept === true; await db.prepare("UPDATE mp_room_debates SET status = ?, due_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND status = 'proposto'").bind(yes ? 'aperto' : 'rifiutato', yes ? debateDue(config, plusMs(at, config.format === 'live' ? 10000 : 0)) : null, at, row.id).run();
+        const yes = body.accept === true; if (yes && config.format === 'live' && !liveAnswerMs(at, parse(room.clock)?.endsAt ?? at)) { await db.prepare("UPDATE mp_room_debates SET status = 'scaduto', updated_at = ? WHERE id = ? AND status = 'proposto'").bind(at, row.id).run(); fail(409, 'In questa settimana non resta abbastanza tempo per il confronto: proponilo all’inizio della prossima.', { code: 'late' }); }
+        await db.prepare("UPDATE mp_room_debates SET status = ?, due_at = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND status = 'proposto'").bind(yes ? 'aperto' : 'rifiutato', yes ? debateDue(room, config, at) : null, at, row.id).run();
         await event(db, id, mine.seat, 'tutti', 'dibattito', yes ? `${mine.name} accetta il confronto pubblico.` : `${mine.name} rifiuta il confronto pubblico.`, at).run(); if (!yes) await effect(db, id, mine.seat, { stats: { reputation: -0.4 }, title: 'Hai rifiutato un confronto pubblico', tone: 'bad' }, at).run();
         return done();
       }
@@ -570,7 +614,8 @@ export async function careerRoutes(ctx) {
     if (past.some(row => ['proposto', 'aperto'].includes(row.status))) fail(409, 'C’è già un confronto aperto.');
     const held = past.filter(row => row.status === 'concluso'); if (held.length >= DEBATE.perMatch) fail(409, `Al massimo ${DEBATE.perMatch} confronti per partita.`);
     if (held.some(row => (parse(row.state)?.week ?? -99) > mine.week - (config.format === 'live' ? 3 : DEBATE.gapWeeks) && row.a_seat === mine.seat)) fail(409, 'È presto per un altro confronto.');
-    await db.batch([db.prepare("INSERT INTO mp_room_debates (id, room_id, topic, a_seat, b_seat, status, phase, state, due_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposto', 0, ?, ?, ?, ?)").bind(hex(8), id, body.topic, mine.seat, to.seat, JSON.stringify({ week: mine.week, answers: {}, rounds: [] }), plusMs(at, config.format === 'live' ? 60000 : hours(DEBATE.answerHours)), at, at), event(db, id, mine.seat, 'tutti', 'dibattito', `${mine.name} sfida ${to.name} a un confronto pubblico.`, at)]);
+    if (config.format === 'live' && !liveAnswerMs(plusMs(at, DEBATE.askSeconds * 1000), parse(room.clock)?.endsAt ?? at)) fail(409, 'In questa settimana non resta abbastanza tempo per il confronto: proponilo all’inizio della prossima.', { code: 'late' });
+    await db.batch([db.prepare("INSERT INTO mp_room_debates (id, room_id, topic, a_seat, b_seat, status, phase, state, due_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposto', 0, ?, ?, ?, ?)").bind(hex(8), id, body.topic, mine.seat, to.seat, JSON.stringify({ week: mine.week, answers: {}, rounds: [] }), plusMs(at, config.format === 'live' ? DEBATE.askSeconds * 1000 : hours(DEBATE.answerHours)), at, at), event(db, id, mine.seat, 'tutti', 'dibattito', `${mine.name} sfida ${to.name} a un confronto pubblico.`, at)]);
     await tell([to], me, 'career_talk', `career-debate:${id}:${at}`, id); return done();
   }
   fail(404, 'Pagina non trovata.');

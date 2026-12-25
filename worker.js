@@ -14,7 +14,7 @@ import { handleRewards, afterCareerSaved, careersOf, issueStatements, videoVouch
 import { handleTestLab } from './worker-testlab.js';
 import { handleQa } from './worker-qa.js';
 import { ADMIN_PATH, adminPage, handleAdmin } from './worker-admin.js';
-import { searchPairing, sweepRunningMatches, handleMultiplayer, ensureMultiplayerSchema, multiplayerEnabled } from './worker-multiplayer.js';
+import { searchPairing, sweepRunningMatches, tickLive, handleMultiplayer, ensureMultiplayerSchema, multiplayerEnabled } from './worker-multiplayer.js';
 import { reportsForStaff } from './worker-mp-chat.js';
 import { purgeMultiplayerUser, sweepMultiplayer } from './worker-mp-social.js';
 import { handlePush, pushSweep, deliverPending, forgetSession, purgeUserPush, cleanupPush } from './worker-push.js';
@@ -1463,6 +1463,8 @@ export default {
   // Daily (wrangler.jsonc, triggers.crons): expired sessions and old attempts go even when nobody logs in.
   async scheduled(event, env, ctx) {
     if (!env.ACCOUNTS) return;
+    // Every minute ("* * * * *"): only the weeks of the LIVE matches, on time (worker-mp-career.js, liveTick). One read when nobody plays live; no housekeeping, no notifications, no schema.
+    if (String(event?.cron ?? '') === '* * * * *') { if (multiplayerEnabled(env)) ctx.waitUntil(tickLive(env, env.ACCOUNTS).catch(() => 0)); return; }
     // A timetable of every few minutes (it starts with "*/") only moves the Multiplayer and the notifications on: a search goes on, a turn expires and the message leaves with the game closed. The housekeeping stays daily.
     const often = String(event?.cron ?? '').startsWith('*/');
     ctx.waitUntil((async () => { await ensureSchema(env.ACCOUNTS); if (!often) { await cleanupExpired(env.ACCOUNTS); await runRetention(env); } try { await settlePass(env, env.ACCOUNTS); } catch (error) { console.error('settlePass', String(error?.message ?? error).slice(0, 120)); } if (multiplayerEnabled(env)) { try { await ensureMultiplayerSchema(env.ACCOUNTS); await sweepMultiplayer(env.ACCOUNTS, new Date().toISOString(), { force: true, pairing: searchPairing }); await sweepRunningMatches(env, env.ACCOUNTS, new Date().toISOString()); } catch { /* the next run tries again */ } } if (env.PUSH_ENABLED === '1') { try { if (!often) await cleanupPush(env.ACCOUNTS); await pushSweep(env, env.ACCOUNTS); await deliverPending(env, env.ACCOUNTS); } catch { /* the next run tries again */ } } })());

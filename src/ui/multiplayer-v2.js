@@ -35,12 +35,14 @@ export const turnClock = config => config.format === 'async' && (config.clock ??
 export const isEndless = config => Boolean(config && config.format !== 'live' && (config.endless || (config.game && Number(config.weeks) === 0)));
 export const lengthOf = (config, rules) => isEndless(config) ? 'illimitata' : `${rules ? weeksOf(config, rules) : config.weeks} settimane`;
 export const weeksOf = (config, rules) => config.format === 'live' ? rules.v2.liveWeeks?.[config.game] ?? config.weeks : config.weeks;
+// sixty days of real time at most for a match between two people; the matches created before this rule carry no `maxDays` and keep theirs (duel-rules.js, MATCH_MAX_DAYS)
+const MATCH_DAYS = 60, capped = config => config.format !== 'live' && Boolean(config.maxDays || !config.v);
 export function longestOf(config, rules) {
-  if (isEndless(config)) return 'nessuna: finisce quando lo decidete insieme';
+  if (isEndless(config)) return capped(config) ? `${MATCH_DAYS} giorni: prima, quando lo decidete insieme` : 'nessuna: finisce quando lo decidete insieme';
   const weeks = weeksOf(config, rules);
   if (config.format === 'live') return `${Math.ceil(weeks * (config.liveSeconds ?? 90) / 60)} minuti (${weeks} × ${config.liveSeconds ?? 90} secondi)`;
   const days = (config.asyncHours ?? 72) / 24;
-  return `${weeks * days} giorni (${weeks} × ${days})`;
+  return capped(config) && weeks * days > MATCH_DAYS ? `${MATCH_DAYS} giorni in tutto, anche se restano settimane` : `${weeks * days} giorni (${weeks} × ${days})`;
 }
 // ONE function for the host (his choices), the guest (what the server says), the room, the search and the rematch: everybody always reads the same thing
 export function termsOf(config, rules) {
@@ -52,7 +54,7 @@ export function termsOf(config, rules) {
     ['Settimane di gioco', endless ? 'Illimitate: nessuna settimana finale' : `${weeksOf(config, rules)} settimane`],
     endless ? ['Elezioni politiche', `ogni ${rules.v2.endless?.term ?? 20} settimane di gioco`] : null,
     live ? ['Tempo massimo per turno', secondsLabel(config.liveSeconds ?? 90)] : turnClock(config) ? ['Tempo massimo per turno', `${hoursLabel(config.asyncHours ?? 72)} per ogni settimana`] : config.asyncHours ? ['Scadenza della partita', hoursLabel(config.asyncHours)] : ['Tempo massimo per turno', hoursLabel(config.turnHours ?? 24)],
-    endless ? ['Come finisce', 'Di comune accordo, con il bilancio delle due carriere'] : live || turnClock(config) ? ['Durata reale massima', longestOf(config, rules)] : null,
+    endless ? ['Come finisce', capped(config) ? 'Di comune accordo, o dopo 60 giorni di tempo reale, con il bilancio delle due carriere' : 'Di comune accordo, con il bilancio delle due carriere'] : live || turnClock(config) ? ['Durata reale massima', longestOf(config, rules)] : null,
     ['Classifica', config.rules?.ranked ?? config.ranked ? 'Competitiva: conta per la classifica' : 'Amichevole: non conta per la classifica']
   ].filter(Boolean);
 }
@@ -83,8 +85,8 @@ function reasonLines(m, rules, won, me, rival) {
     lines.push(`Alla fine nessuno aveva raggiunto l’obiettivo: i due percorsi sono stati confrontati alla settimana ${c.referenceWeek}, la più avanzata giocata da entrambi.`);
     lines.push(c.deciding < 4 ? `Ha deciso ${DECIDING[c.deciding]}: ${num(c.deciding === 0 ? c.metrics[w.seat].value : c.deciding === 1 ? c.metrics[w.seat].share : c.deciding === 2 ? c.metrics[w.seat].seats : c.metrics[w.seat].rep, 1)} contro ${num(c.deciding === 0 ? c.metrics[w.seat === 'A' ? 'B' : 'A'].value : c.deciding === 1 ? c.metrics[w.seat === 'A' ? 'B' : 'A'].share : c.deciding === 2 ? c.metrics[w.seat === 'A' ? 'B' : 'A'].seats : c.metrics[w.seat === 'A' ? 'B' : 'A'].rep, 1)}.` : 'Parità assoluta su tutti i criteri: ha deciso il sorteggio deterministico dal seme della partita, che è pubblico e si può ricalcolare.');
     lines.push('Le settimane giocate non hanno pesato sul risultato.');
-  } else if (w.reason === 'accordo') {
-    lines.push(`${m.mode === 'ai' ? 'Hai chiuso tu la partita.' : 'Avete deciso insieme di fermarvi.'} Le due carriere sono state confrontate alla settimana ${c?.referenceWeek ?? w.week}, la più avanzata giocata da entrambi.`);
+  } else if (w.reason === 'accordo' || w.reason === 'durata') {
+    lines.push(`${w.reason === 'durata' ? 'Sono passati i 60 giorni di tempo reale di ogni partita.' : m.mode === 'ai' ? 'Hai chiuso tu la partita.' : 'Avete deciso insieme di fermarvi.'} Le due carriere sono state confrontate alla settimana ${c?.referenceWeek ?? w.week}, la più avanzata giocata da entrambi.`);
     const at = c?.deciding ?? null, value = seat => num(c.metrics[seat]?.[LONG_KEYS[at]] ?? 0, at === 3 || at === 5 ? 1 : 0);
     lines.push(at === null ? 'Il bilancio è identico su ogni voce: la partita finisce in pareggio.' : `Ha deciso: ${(rules?.v2?.endless?.criteria?.[at] ?? '').toLowerCase()}, ${value(w.seat)} contro ${value(w.seat === 'A' ? 'B' : 'A')}.`);
   } else if (w.reason === 'inattivita') lines.push(`${loserName} non ha giocato nessuna settimana entro la scadenza: vince ${winnerName}.`);
@@ -126,7 +128,7 @@ export function raceResult(m, rules, sideOf, actions) {
 const BADGE = { 'stagione-oro': 'Oro', 'stagione-argento': 'Argento', 'stagione-bronzo': 'Bronzo', 'stagione-dieci': 'Primi dieci' };
 // the money of a place, ceiling included, comes from one function only (data/chests.js)
 const CHEST_NAME = { argento: ['Cassa Argento', 'Casse Argento'], tricolore: ['Cassa Tricolore', 'Casse Tricolore'] };
-const REASON = { obiettivo: 'traguardo raggiunto', punti: 'confronto alla scadenza', inattivita: 'avversario inattivo', forfait: 'forfait', abbandono: 'abbandono', accordo: 'chiusa di comune accordo', scadenza: 'scadenza' };
+const REASON = { obiettivo: 'traguardo raggiunto', punti: 'confronto alla scadenza', inattivita: 'avversario inattivo', forfait: 'forfait', abbandono: 'abbandono', accordo: 'chiusa di comune accordo', durata: 'finiti i 60 giorni', scadenza: 'scadenza' };
 // `face(name, size)`: the monogram of an account (the ranking carries no avatar). The first three on the podium, everybody in the table; the row of the player only when the server says his position.
 export function rankingPanels(st, rk, scope, rules, face) {
   const line = r => `${r.won} vinte · ${r.lost} perse${r.reliability != null ? ` · affidabilità ${r.reliability}%` : ''}`;

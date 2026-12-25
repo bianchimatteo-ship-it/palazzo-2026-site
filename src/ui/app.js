@@ -641,6 +641,12 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   };
   // Runs the action only after the confirmation; the click handler returns at once (the dialog stays open).
   const confirmThen = (options, action) => { askConfirm(options).then(async answer => { if (!answer.ok) return; try { await action(answer); } catch (error) { menu.error = error.message; admin.message = error.message; if (store.hasCareer()) store.getState().ui.toast = notices.important(error.message); } render(store.getState(), store.getLastSaved()); }); };
+  // A choice that costs relations carries its own question (data-office-confirm): the same dialog, then the same button (or its twin in the page drawn again) runs.
+  const askBefore = button => {
+    let options; try { options = JSON.parse(button.dataset.officeConfirm); } catch { options = { title: 'Confermi?', body: '' }; }
+    const twin = `[data-office-confirm]${['office', 'officeValue', 'diplomacyKind', 'diplomacyArgs'].filter(key => button.dataset[key]).map(key => `[data-${key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}="${CSS.escape(button.dataset[key])}"]`).join('')}`;
+    askConfirm(options).then(answer => { if (!answer.ok) return; const again = root.querySelector(twin); if (!again || again.disabled) return; again.dataset.confirmed = '1'; again.click(); delete again.dataset.confirmed; });
+  };
   // Advancing to a date goes on in pieces of 26 weeks, so the page stays alive; at every piece the store reads the state as it is (and stops before what needs the player unless it is delegated).
   let advancingToDate = false;
   // In a match the server closes the weeks (core/mp-career-client.js): the page waits for the career that comes back.
@@ -907,7 +913,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       const wanted = element.hasAttribute('data-fold-responsive') ? (phone ? (typeof saved === 'boolean' ? saved : element.dataset.foldStart === 'open') : true)
         : typeof saved === 'boolean' ? saved : element.dataset.foldDefault === 'desktop' ? !phone : null;
       if (typeof wanted === 'boolean' && element.open !== wanted) { if (typeof saved !== 'boolean' || element.hasAttribute('data-fold-responsive')) element.dataset.autoToggle = '1'; element.open = wanted; }
-      element.querySelector(':scope > summary')?.setAttribute('aria-expanded', String(element.open));
+      element.querySelector(':scope > summary')?.setAttribute('aria-expanded', String(element.open)); element.shownAs = element.open;
     }
   };
   // The choices in the campaign's selects (setup, theme, territory, rival, strategy) are saved with the game
@@ -934,7 +940,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
   const mpNews = createMpNews({ call: async path => { const { mpCall } = await import('../core/mp-client.js?v=20261225-3'); return mpCall('GET', path); }, signedIn: () => (accountApiBase() && currentAccount()?.username) || '', changed: () => softRender() });
   // the wheel on the opening page: read once a minute at most, again when the page of the prizes is closed and at midnight in Italy; without an answer the card speaks of the prize of the day only
   const readHomeWheel = (force = false) => { const user = account.user?.username; if (MATCH || !menu.open || !user) return; const due = homeWheel.user !== user || Date.now() - homeWheel.at > 60_000 || (homeWheel.data && Date.now() > homeWheel.data.resetAt); if (!force && !due) return; homeWheel.user = user; homeWheel.at = Date.now(); const before = JSON.stringify(homeWheel.data?.free) + JSON.stringify(homeWheel.data?.premium);
-    accountApi.accountCall('/api/account/wheel').then(data => { homeWheel.data = data; }, error => { if (error?.status === 404) homeWheel.data = null; }).then(() => { if (menu.open && account.user?.username === user && JSON.stringify(homeWheel.data?.free) + JSON.stringify(homeWheel.data?.premium) !== before) render(store.getState(), store.getLastSaved()); }); };
+    accountApi.accountCall('/api/account/wheel').then(data => { homeWheel.data = data?.free && data?.premium ? data : null; }, error => { if (error?.status === 404) homeWheel.data = null; }).then(() => { if (menu.open && account.user?.username === user && JSON.stringify(homeWheel.data?.free) + JSON.stringify(homeWheel.data?.premium) !== before) render(store.getState(), store.getLastSaved()); }); };
   let passPromo = null, startPassPromo = () => {};   // the invitation to the Pass (ui/pass-promo.js), loaded when the game is at rest
   const askMpNews = () => (globalThis.requestIdleCallback ?? (fn => setTimeout(fn, 1200)))(() => mpNews.refresh(), { timeout: 2500 });
   // What the tutorial's practice needs to know that the interface does not keep (the explicit save): a memory of this session only, cleared at every step; nothing of it is saved.
@@ -2337,6 +2343,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
       return;
     }
     const diplomacyControl = event.target.closest('[data-diplomacy-kind]');
+    if (diplomacyControl?.dataset.officeConfirm && !diplomacyControl.dataset.confirmed) { askBefore(diplomacyControl); return; }
     if (diplomacyControl) {
       try { store.diplomacyAction(diplomacyControl.dataset.diplomacyKind, ...String(diplomacyControl.dataset.diplomacyArgs ?? '').split('|')); playSound('confirm'); }
       catch (error) { playSound('failure'); store.getState().ui.toast = notices.important(error.message); render(store.getState(), store.getLastSaved()); }
@@ -2405,6 +2412,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (primariesBtn) { if (primariesBtn.disabled || primariesBtn.getAttribute('aria-busy') === 'true') return; primariesBtn.setAttribute('aria-busy', 'true'); const [electionId, kind] = primariesBtn.dataset.primariesAction.split('|'); const target = kind === 'endorsement' ? primariesBtn.closest('[data-primaries]')?.querySelector('[data-primaries-target]')?.value || null : null; doStore(() => store.primariesCampaign(electionId, kind, target)); return; }
     // the working pages of the party and of the promises: the button carries what it asks, ui/party-office-view.js turns it into a command of the store
     const officeButton = event.target.closest('[data-office]');
+    if (officeButton?.dataset.officeConfirm && !officeButton.dataset.confirmed) { askBefore(officeButton); return; }
     if (officeButton) { const { officeAct } = await ({ campagna: () => import('./campaign-room.js?v=20261225-3'), trattative: () => import('./talks-view.js?v=20261225-3'), regime: () => import('./regime-view.js?v=20261225-3'), social: () => import('./social-page.js?v=20261225-3') }[officeButton.dataset.officeFrom] ?? (() => import('./party-office-view.js?v=20261225-3')))(); const keep = window.scrollY; doStore(() => officeAct(officeButton, { store, root })); window.scrollTo(0, keep); return; }
     const orgTab = event.target.closest('[data-org-tab]');
     if (orgTab) { store.getState().ui.orgTab = orgTab.dataset.orgTab; const keep = window.scrollY; render(store.getState(), store.getLastSaved()); window.scrollTo(0, keep); return; }
@@ -3734,6 +3742,8 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (!element?.matches?.('details[data-remember]')) return;
     element.querySelector(':scope > summary')?.setAttribute('aria-expanded', String(element.open));
     if (element.dataset.autoToggle) { delete element.dataset.autoToggle; return; }
+    if (element.shownAs === element.open) return;   // the browser also announces a block that was drawn open: that is not a choice of the player
+    element.shownAs = element.open;
     views.open = { ...(views.open ?? {}), [element.dataset.remember]: element.open };
     saveViews();
   }, true);
@@ -4138,6 +4148,7 @@ export function mountApp(root, store, { retryData = null, refreshReference = nul
     if (field.matches('[data-news-category-pick]')) { views.newsCategory = field.value; saveViews(); render(store.getState(), store.getLastSaved()); return; }
     if (field.matches('[data-news-outlet-pick]')) { views.newsOutlet = field.value; saveViews(); render(store.getState(), store.getLastSaved()); return; }
     if (field.matches('[data-view-filter-text]')) { views.filters[field.dataset.viewFilterText] = field.value.slice(0, 60); saveViews(); render(store.getState(), store.getLastSaved()); return; }
+    if (field.matches('[data-territory-measure-select]')) { territory.measure = field.value; render(store.getState(), store.getLastSaved()); return; }
     if (field.matches('[data-view-filter-select]')) {
       views.filters[field.dataset.viewFilterSelect] = field.value;
       // the territory chosen to found a committee is a chain: a new region clears the province and the comune, a new province the comune
@@ -4707,7 +4718,7 @@ function subpage(state, page, player, party, events, catalog, options = {}) {
   const listContents = {
     get amministrazione() { return renderAdminPanel(options.admin, options.adminContext()); },
     get territori() { return renderAdministrationsPage(state, { ...options.territory, deputies: deputiesByRegion(realDatabase.politicians ?? []) }); },
-    get paese() { return renderTerritoriesPage(state, { ...options.territory, facts: options.views?.filters?.terrFacts, deputies: deputiesByRegion(realDatabase.politicians ?? []) }); },
+    get paese() { return renderTerritoriesPage(state, { ...options.territory, facts: options.views?.filters?.terrFacts, factGroup: options.views?.filters?.terrGroup, deputies: deputiesByRegion(realDatabase.politicians ?? []) }); },
     get finanze() { return renderFinancePage(state, { view: options.tabFor?.('finanze', state) ?? 'mio' }); },
     get ricompense() { return renderRewardsPage(state, options.rewards?.() ?? null); },
     get multiplayer() { return MATCH ? '<politicando-match></politicando-match>' : ''; },   // drawn by renderFrame: the page of the Multiplayer has its own frame

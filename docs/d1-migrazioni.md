@@ -35,6 +35,7 @@ Lo strumento rifiuta di scrivere su un database il cui nome non finisce in `-tes
 - `0029_multiplayer_career.sql` (ZIP59) aggiunge soltanto tabelle e indici nuovi della Carriera Multiplayer, dei club e delle coppe (`mp_room*`, `mp_club*`): 34 istruzioni, tutte `CREATE … IF NOT EXISTS`. Nessuna riga e nessuna tabella esistente viene toccata.
 - `0030_season_one_final_dates.sql` (ZIP60) fa lo stesso di 0028 con le date definitive: Stagione 1 dal 27/12/2026 al 27/01/2027, ore 23:59 di Roma. Nessuna riga eliminata. Per tornare indietro basta rinominare `s1-istituzioni:prova` e `S0`, ma sono solo prove.
 - `0031_wheel_and_bundle.sql` (ZIP60) crea `wheel_spins`, `wheel_days` e `bundle_deliveries` con i loro indici: solo `CREATE … IF NOT EXISTS`, nessuna riga o colonna esistente toccata. Il Worker crea le stesse tabelle da sé se mancano. Per tornare indietro: pubblicare la versione precedente del Worker e lasciare le tabelle dove sono (nessun altro le legge); si eliminano solo dopo un'esportazione, perché contengono giri e consegne degli account.
+- `0032_multiplayer_turns.sql` (ZIP60) crea `mp_room_turns` (da quando ogni giocatore è sulla sua settimana, per i 7 giorni del turno) con il suo indice: solo `CREATE … IF NOT EXISTS`. Una partita già in corso senza una riga qui conta dall'ultima mossa. Per tornare indietro: pubblicare la versione precedente del Worker e, se si vuole, `DROP TABLE mp_room_turns` (non contiene altro che orari).
 
 ## Tornare indietro
 

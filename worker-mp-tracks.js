@@ -6,7 +6,7 @@
 //     by `compareTracks` and the result carries the reason. The browser never declares a win, a week or a number.
 import { compareEndless, endlessSummary, thinHistory } from './duel/duel-endless.js';
 import { applyNow, doneOf, jsonClone, missedNext, optionsFor, other, prudentDecisions, proposeDeal, respondDeal, revokeDeal, validateDecisions, viewFor } from './duel/duel-engine.js';
-import { EXTENSION_HOURS, LIVE_PRESENCE_SECONDS, MISSED_LIMIT } from './duel/duel-rules.js';
+import { EXTENSION_HOURS, LIVE_PRESENCE_SECONDS, MISSED_LIMIT, TURN_MAX_HOURS } from './duel/duel-rules.js';
 import { FIELD, PLAYER, aiTrackDecisions, compareTracks, createTrack, fieldNegotiate, stepTrack, trackEnd, trackMetrics, trackProgress, weeksPlayed } from './duel/duel-tracks.js';
 
 export const TRACK_SCHEMA = [
@@ -35,7 +35,7 @@ export const hasTurnClock = config => config?.pace === 'free' && config.clock ==
 const turnDeadlineOf = (config, row) => {
   if (!row || row.status !== 'running') return null;
   const extra = parse(row.state)?.track?.extra;
-  return plusH(row.last_play_at ?? row.started_at, (config.asyncHours ?? 72) + (extra?.week === row.week ? extra.hours : 0));
+  return plusH(row.last_play_at ?? row.started_at, Math.min(Math.max(TURN_MAX_HOURS, config.asyncHours ?? 0), (config.asyncHours ?? 72) + (extra?.week === row.week ? extra.hours : 0)));
 };
 // the two clocks of a match without its worlds: for the list of the matches and for the reminders
 export async function clocksOf(db, id, config) {
@@ -52,9 +52,11 @@ const nearestClock = (config, rows, kinds = {}) => SEATS.filter(seat => kinds[se
 const aiSeats = players => Object.fromEntries(players.map(item => [item.seat, item.kind]));
 async function refreshClock(h, db, match) {
   const config = parse(match.config); if (!hasTurnClock(config)) return;
-  const next = nearestClock(config, await tracksOf(db, match.id), aiSeats(await h.playersOf(db, match.id)));
+  const kinds = aiSeats(await h.playersOf(db, match.id)), last = lastInstant(match, config, kinds), clockAt = nearestClock(config, await tracksOf(db, match.id), kinds), next = clockAt && last && last < clockAt ? last : clockAt;
   if (next) await db.prepare("UPDATE mp_matches SET deadline_at = ? WHERE id = ? AND status = 'running'").bind(next, match.id).run();
 }
+// the last instant of a match between two people: sixty days after its start, however many weeks are left. A training with the AI keeps nobody waiting and has none; nor has a match created before the rule.
+const lastInstant = (match, config, kinds) => (config.maxDays && match.started_at && !Object.values(kinds).includes('ai') ? plusH(match.started_at, config.maxDays * 24) : null);
 const matchDeadline = (config, at) => config.pace === 'free' ? plusH(at, config.asyncHours ?? 72) : plusS(at, config.liveSeconds ?? 90);
 export const isAbsent = (player, at) => Boolean(player?.user_id) && (!player.last_seen_at || (Date.parse(at) - Date.parse(player.last_seen_at)) / 1000 > LIVE_PRESENCE_SECONDS);
 
@@ -231,7 +233,7 @@ export async function finishWithWinner(h, db, id, at, outcome) {
   const done = await db.prepare(`UPDATE mp_matches SET status = ?, state = ?, finished_at = ?, deadline_at = NULL, winner_seat = ?, result = ?, updated_at = ?, revision = revision + 1 WHERE id = ? AND status = 'running'`).bind(cancelled ? 'abandoned' : 'finished', state, at, cancelled ? null : outcome.winner, JSON.stringify(result), at, id).run();
   if (!done?.meta?.changes) return h.matchRow(db, id);
   const name = seat => players.find(item => item.seat === seat)?.name ?? 'Un giocatore';
-  const text = cancelled ? 'La partita è annullata: nessuno dei due ha giocato.' : outcome.reason === 'obiettivo' ? `${name(outcome.winner)} raggiunge l’obiettivo per primo e vince.` : outcome.reason === 'punti' ? `Scadenza: vince ${name(outcome.winner)} al confronto dei due percorsi.` : outcome.reason === 'inattivita' ? `${name(other(outcome.winner))} non ha giocato nessuna settimana: vince ${name(outcome.winner)}.` : outcome.reason === 'accordo' ? (outcome.winner ? `I giocatori chiudono la partita di comune accordo: il bilancio premia ${name(outcome.winner)}.` : 'I giocatori chiudono la partita di comune accordo: il bilancio è in parità.') : `${name(other(outcome.winner))} ${outcome.reason === 'abbandono' ? 'abbandona' : 'perde per forfait'}: vince ${name(outcome.winner)}.`;
+  const text = cancelled ? 'La partita è annullata: nessuno dei due ha giocato.' : outcome.reason === 'obiettivo' ? `${name(outcome.winner)} raggiunge l’obiettivo per primo e vince.` : outcome.reason === 'punti' ? `Scadenza: vince ${name(outcome.winner)} al confronto dei due percorsi.` : outcome.reason === 'inattivita' ? `${name(other(outcome.winner))} non ha giocato nessuna settimana: vince ${name(outcome.winner)}.` : outcome.reason === 'durata' ? (outcome.winner ? `Sono passati ${config.maxDays ?? 60} giorni, il massimo di una partita: il bilancio premia ${name(outcome.winner)}.` : `Sono passati ${config.maxDays ?? 60} giorni, il massimo di una partita: il bilancio è in parità.`) : outcome.reason === 'accordo' ? (outcome.winner ? `I giocatori chiudono la partita di comune accordo: il bilancio premia ${name(outcome.winner)}.` : 'I giocatori chiudono la partita di comune accordo: il bilancio è in parità.') : `${name(other(outcome.winner))} ${outcome.reason === 'abbandono' ? 'abbandona' : 'perde per forfait'}: vince ${name(outcome.winner)}.`;
   await db.prepare('INSERT INTO mp_events (match_id, week, seat, kind, text, payload, at) VALUES (?, ?, NULL, ?, ?, NULL, ?)').bind(id, result.weeks || 1, 'fine', text, at).run();
   await h.afterMatchFinished(db, id, at).catch(() => null);
   return h.matchRow(db, id);
@@ -272,7 +274,8 @@ export async function settleTracks(h, env, db, id, clock) {
     if (!running.length) return finishByComparison(h, db, id, at, rows);
     const overdue = match.deadline_at && Date.parse(at) >= Date.parse(match.deadline_at);
     if (hasTurnClock(config)) {
-      const kinds = aiSeats(await h.playersOf(db, id)), late = running.filter(seat => kinds[seat] !== 'ai' && Date.parse(at) >= Date.parse(turnDeadlineOf(config, rows[seat])));
+      const kinds = aiSeats(await h.playersOf(db, id)), last = lastInstant(match, config, kinds); if (last && at >= last) return finishByComparison(h, db, id, at, rows, config.endless ? 'durata' : null);
+      const late = running.filter(seat => kinds[seat] !== 'ai' && Date.parse(at) >= Date.parse(turnDeadlineOf(config, rows[seat])));
       if (!late.length) { if (overdue) await refreshClock(h, db, match); return h.matchRow(db, id); }
       const missed = seat => missedNext(worldOfRow(rows[seat]), PLAYER), out = config.timeout === 'forfeit' ? late.filter(seat => missed(seat) >= MISSED_LIMIT) : [];
       if (out.length === 2) {
@@ -375,6 +378,7 @@ export async function extension(h, db, match, seat, action, at) {
     const world = config.endless ? worldOfRow(row) : null;
     if (world ? world.track.extraTerm === world.endless.term : row.ext_used) h.fail(409, world ? 'Hai già usato la proroga di questa legislatura.' : 'Hai già usato la tua proroga.', { code: 'used' });
     if (state?.status === 'pending') h.fail(409, 'C’è già una richiesta in attesa.');
+    if (hasTurnClock(config) && (config.asyncHours ?? 72) >= TURN_MAX_HOURS) h.fail(409, 'Il turno dura già il massimo: sette giorni.', { code: 'max' });
     const written = await h.commit(db, match, { at, set: { extension: JSON.stringify({ seat, status: 'pending', at }) } }, [h.eventStmt(db, match.id, match.week, null, 'turno', `Un giocatore chiede una proroga di ${EXTENSION_HOURS} ore.`, at)]);
     if (written === null) h.fail(409, 'La partita è cambiata: riprova.', { code: 'conflict' });
   } else if (action === 'accept' || action === 'decline') {

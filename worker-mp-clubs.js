@@ -3,6 +3,7 @@
 //   · one club for each player; the captain and the deputies invite, choose the line-ups and enter the cups; everybody can leave at any moment;
 //   · a tie is won by the room it opened; a team that does not show up in time loses the tie, and the reason stays written;
 //   · members are seen by their public name only.
+import { modeOfScenario } from './src/data/mode-access.js';
 import { fail, isBlocked, seasonOf } from './worker-mp-social.js';
 import { messageProblem } from './worker-mp-chat.js';
 import { namesOfMany, userByName } from './worker-profile.js';
@@ -142,7 +143,10 @@ export async function clubRoutes({ db, account, path, method, body, at, limit, n
     if (!rest.length && get) { const rows = await many(db.prepare("SELECT * FROM mp_club_cups WHERE status = 'iscrizioni' OR id IN (SELECT cup_id FROM mp_club_cup_entries WHERE club_id = ?) ORDER BY CASE status WHEN 'in-corso' THEN 0 WHEN 'iscrizioni' THEN 1 ELSE 2 END, updated_at DESC LIMIT 30"), club?.id ?? ''); return ok({ cups: await Promise.all(rows.map(row => cupView(db, row, club?.id ?? null))) }); }
     const lineupOf = async config => {
       const members = await membersOf(db, club.id), names = Array.isArray(body.lineup) ? [...new Set(body.lineup.map(String))] : [], list = names.map(name => members.find(item => item.name === name)?.user_id).filter(Boolean);
-      if (names.length !== config.teamSize || list.length !== names.length) fail(422, `Scegli ${config.teamSize} giocatori del club.`); return list;
+      if (names.length !== config.teamSize || list.length !== names.length) fail(422, `Scegli ${config.teamSize} giocatori del club.`);
+      // a cup never opens a closed mode: in a scenario of its own every player of the line-up has the right to it
+      const mode = modeOfScenario(config.scenario); if (mode) { const { modesOf } = await import('./worker-mp-career.js'); for (const [i, user] of list.entries()) if (!(await modesOf(db, user))[mode]) fail(403, `Per questo scenario serve la sua modalità, che ${names[i]} non ha.`, { code: 'mode', mode }); }
+      return list;
     };
     if (!rest.length && method === 'POST') {
       lead(); await limit('cup-create', 5, 86400);

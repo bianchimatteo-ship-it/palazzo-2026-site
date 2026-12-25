@@ -333,7 +333,7 @@ export async function myStats(db, userId) {
     if (row.status !== 'finished') continue;
     const state = parse(row.state);
     const win = row.winner_seat === row.seat;
-    if (!row.winner_seat && state?.winner?.reason === 'accordo') { drawn++; continue; }   // a match without a length closed by agreement with equal balances: nobody lost
+    if (!row.winner_seat && ['accordo', 'durata'].includes(state?.winner?.reason)) { drawn++; continue; }   // a match without a length closed by agreement with equal balances: nobody lost
     if (win) { won++; streak++; bestStreak = Math.max(bestStreak, streak); const weeks = state?.winner?.week ?? null; if (weeks && (!fastest || weeks < fastest.weeks)) fastest = { weeks, matchId: row.id }; const values = state?.winner?.values; if (values) { const gap = Math.abs((values[row.seat] ?? 0) - (values[row.seat === 'A' ? 'B' : 'A'] ?? 0)); if (!widest || gap > widest.gap) widest = { gap: Math.round(gap * 10) / 10, matchId: row.id }; } } else { lost++; streak = 0; }
     if (state?.winner?.reason === 'abbandono' && !win) abandons++;
     if (row.mode === 'human') {

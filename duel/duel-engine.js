@@ -7,7 +7,7 @@ import { DUEL_PARTY_CATALOG, DUEL_PARTY_SOURCE } from './party-catalog.generated
 import { ENDLESS, ENDLESS_CRITERIA, endlessCloseWeek, endlessEvent, endlessFinances, endlessOpenWeek, endlessView, isEndless, endlessHabits, endlessFade, memberGrowth, openEndless, tiredEffects, tiredness, usualOf } from './duel-endless.js';
 import { LOGO_SECONDARY_PALETTE, LOGO_SHAPES, LOGO_SYMBOLS } from '../src/ui/party-logo.js';
 import {
-  AI_LEVELS, AREAS, ASYNC_HOURS, EXPERTISE_MAX, LISTS_WEEKS, TARGET_LABELS, BASE_WEEKLY_INCOME, CONFIG_VERSION, CORSA, PARTITO, CORSA_DURATIONS, objectiveFor, DEAL_LIMITS, FORMATS, GAMES, LIVE_SECONDS, LIVE_WEEKS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES, BILLS
+  AI_LEVELS, MATCH_MAX_DAYS, AREAS, ASYNC_HOURS, EXPERTISE_MAX, LISTS_WEEKS, TARGET_LABELS, BASE_WEEKLY_INCOME, CONFIG_VERSION, CORSA, PARTITO, CORSA_DURATIONS, objectiveFor, DEAL_LIMITS, FORMATS, GAMES, LIVE_SECONDS, LIVE_WEEKS, DEAL_TYPES, DURATIONS, EVENTS, MODES, OBJECTIVES, PROFILES, REFORMS, SCENARIOS, STAFF, STAFF_COST, STAFF_FREE, THEMES, TIEBREAKS, TIMEOUT_RULES, TURN_HOURS, WEEKLY_AP, GOVT_LIMITS, GOVT_PHASES, BILLS
 } from './duel-rules.js';
 import { BILL_RULES, LAW_OPS, billBlock, billOptions, billSupport, lawBlock, lawsView, settleLaws } from './duel-laws.js';
 import { serviceBlock, serviceCost, serviceOptions, settleServices } from './duel-services.js';
@@ -80,7 +80,7 @@ export function normalizeConfig(raw = {}) {
     const tracks = format === 'async' || game === 'corsa';
     Object.assign(config, {
       v: CONFIG_VERSION, game, format, resolution: tracks ? 'tracks' : 'shared', pace: format === 'async' ? 'free' : tracks ? 'lockstep' : 'turns',
-      ...(format === 'async' ? { clock: 'turn' } : {}),
+      ...(format === 'async' ? { clock: 'turn', maxDays: MATCH_MAX_DAYS } : {}),
       asyncHours: format === 'async' ? (ASYNC_HOURS.includes(Number(input.asyncHours)) ? Number(input.asyncHours) : 72) : null,
       liveSeconds: format === 'live' ? (LIVE_SECONDS.includes(Number(input.liveSeconds)) ? Number(input.liveSeconds) : 90) : null,
       place: cleanPlace(input.place)
