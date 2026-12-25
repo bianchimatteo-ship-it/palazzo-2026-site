@@ -1,9 +1,9 @@
-// The three social networks inside the game: Piazza (short posts), Visione (short clips), Comunità (groups). Everything here is simulated and says so on the page. The numbers that matter to the career are small and capped every week: followers
+// The two social networks inside the game, Politigram (short posts; its key in the saves is still `piazza`) and Facepolis (short clips; `visione`), and the groups, which serve both. Everything here is simulated and says so on the page. The numbers that matter to the career are small and capped every week: followers
 // and views are attention, not votes; what a post leaves behind depends on who says it, on what, and in which tone.
 export const SOCIAL = Object.freeze({ posts: 3, clips: 1, replies: 6, reacts: 6, kept: 40, feed: 36, comments: 6, groups: 6, mine: 2, bio: 160, name: 40, own: 240, caps: Object.freeze({ notoriety: 1.2, reputation: 0.9, popularity: 0.35, influence: 0.5 }) });
 export const NETS = Object.freeze({
-  piazza: { id: 'piazza', label: 'Piazza', icon: 'megaphone', text: 'Post brevi, dichiarazioni, risposte.' },
-  visione: { id: 'visione', label: 'Visione', icon: 'media', text: 'Clip brevi della tua carriera.' },
+  piazza: { id: 'piazza', label: 'Politigram', icon: 'megaphone', text: 'Post brevi, dichiarazioni, risposte.' },
+  visione: { id: 'visione', label: 'Facepolis', icon: 'media', text: 'Clip brevi della tua carriera.' },
   comunita: { id: 'comunita', label: 'Comunità', icon: 'users', text: 'Gruppi, discussioni, attività sul territorio.' }
 });
 // what a post is. `reach` = how far it goes, `trust` = what it does to credibility, `heat` = how much it divides
@@ -53,23 +53,57 @@ export const CLIP_LINES = Object.freeze({
 });
 // what the others publish: by situation; {} = a subject or a title
 export const NPC_TEXTS = Object.freeze({
-  governo: ['Il Governo sta lavorando: {}. I risultati si vedranno, le polemiche passano.', 'Abbiamo ereditato una situazione difficile: {}. Un passo alla volta la stiamo cambiando.', 'Meno parole e più decreti: {}. Avanti così.'],
-  opposizione: ['Il Governo non ha un’idea: {}. In Parlamento daremo battaglia.', 'Chiediamo risposte da mesi: {}. Ancora silenzio.', 'C’è un’altra strada: {}. La presenteremo in Aula.'],
-  evento: ['«{}»: servono misure immediate, non annunci.', '«{}»: il Paese merita serietà. Noi ci siamo.', '«{}»: ne parliamo con sindaci e imprese già da oggi.'],
-  sale: ['I sondaggi ci premiano. Restiamo con i piedi per terra e continuiamo ad ascoltare.', 'Cresciamo perché parliamo delle cose vere. Grazie a chi ci dà fiducia.'],
-  scende: ['I sondaggi vanno e vengono. Le nostre idee restano.', 'Dobbiamo ascoltare di più. Da domani ripartiamo dai territori.'],
-  approvata: ['«{}» è legge. Adesso va fatta funzionare.', '«{}» è passata: la giudicheremo dai risultati.'],
-  bocciata: ['«{}» non è passata. Il Parlamento ha detto la sua.', 'Bocciata «{}». Chi l’ha voluta ne tragga le conseguenze.'],
-  leader: ['Una comunità politica si riconosce nei momenti difficili: {}. Noi ci siamo.', 'Ho chiesto ai nostri di preparare un piano: {}.'],
-  aspirante: ['Nel mio partito serve più spazio per chi ha idee nuove: {}.', 'Io ci sono, con proposte e senza padrini: {}.'],
-  capogruppo: ['In Aula faremo pesare i nostri voti: {}.', 'Emendamenti pronti: {}. Ora si vota.'],
+  governo: ['Il Governo sta lavorando: {}. I risultati si vedranno, le polemiche passano.', 'Abbiamo ereditato una situazione difficile: {}. Un passo alla volta la stiamo cambiando.', 'Meno parole e più decreti: {}. Avanti così.', 'Ci chiedono tempi certi su un punto: {}. Entro l’autunno portiamo il testo in Consiglio dei ministri.', 'Governare vuol dire anche dire dei no. Su un tema però non torniamo indietro: {}.'],
+  opposizione: ['Il Governo non ha un’idea: {}. In Parlamento daremo battaglia.', 'Chiediamo risposte da mesi: {}. Ancora silenzio.', 'C’è un’altra strada: {}. La presenteremo in Aula.', 'Abbiamo letto i numeri del ministero: {}. Non tornano, e lo dimostreremo in commissione.', 'Su questo siamo pronti a votare insieme, se il testo cambia davvero: {}.'],
+  evento: ['«{}»: servono misure immediate, non annunci.', '«{}»: il Paese merita serietà. Noi ci siamo.', '«{}»: ne parliamo con sindaci e imprese già da oggi.', '«{}»: prima le persone coinvolte, poi le dichiarazioni.'],
+  sale: ['I sondaggi ci premiano. Restiamo con i piedi per terra e continuiamo ad ascoltare.', 'Cresciamo perché parliamo delle cose vere. Grazie a chi ci dà fiducia.', 'Qualche decimale in più non fa una vittoria. Domani si riparte dai circoli.'],
+  scende: ['I sondaggi vanno e vengono. Le nostre idee restano.', 'Dobbiamo ascoltare di più. Da domani ripartiamo dai territori.', 'Abbiamo sbagliato qualcosa e lo diciamo. Ci vediamo in assemblea.'],
+  approvata: ['«{}» è legge. Adesso va fatta funzionare.', '«{}» è passata: la giudicheremo dai risultati.', '«{}» c’è. Ora servono i decreti attuativi, e li controlleremo uno per uno.'],
+  bocciata: ['«{}» non è passata. Il Parlamento ha detto la sua.', 'Bocciata «{}». Chi l’ha voluta ne tragga le conseguenze.', '«{}» si ferma qui. Il problema che voleva risolvere, invece, resta.'],
+  leader: ['Una comunità politica si riconosce nei momenti difficili: {}. Noi ci siamo.', 'Ho chiesto ai nostri di preparare un piano: {}.', 'Mi scrivete in tanti sullo stesso tema: {}. Venerdì rispondo, punto per punto.'],
+  aspirante: ['Nel mio partito serve più spazio per chi ha idee nuove: {}.', 'Io ci sono, con proposte e senza padrini: {}.', 'Una linea si discute prima, non si subisce dopo: {}. Chiedo un confronto vero.'],
+  capogruppo: ['In Aula faremo pesare i nostri voti: {}.', 'Emendamenti pronti: {}. Ora si vota.', 'Abbiamo chiesto la calendarizzazione: {}. Se slitta ancora, saprete chi lo ha deciso.'],
   verso: ['{} parla molto sui social. Aspettiamo i fatti.', 'A {} rispondo con i numeri, non con gli slogan.', 'Su questo tema {} ha ragione. Quando si può, si lavora insieme.']
 });
-export const COMMENTS = Object.freeze({
-  bene: ['Finalmente qualcuno che lo dice.', 'Se lo fate davvero, avete il mio voto.', 'Concordo, ma tenete il punto.', 'Mi ha convinto il modo in cui lo spiega.', 'Lo condivido con i miei colleghi.'],
-  male: ['Parole. Aspetto i fatti.', 'E i soldi dove li trovate?', 'Dite tutti la stessa cosa.', 'Qui da noi non si è visto nessuno.', 'Sempre polemiche, mai soluzioni.'],
-  chiede: ['Quando la presentate?', 'Vale anche per i piccoli comuni?', 'Potete spiegarlo con un esempio?', 'E chi è già in lista d’attesa?', 'Come si può dare una mano?']
+// what the others film on Facepolis: three captions, one after the other. It is not a post read aloud: a place, somebody met, what comes of it
+export const NPC_CLIPS = Object.freeze({
+  governo: [['Dentro il ministero, ore otto.', 'Sul tavolo c’è un solo fascicolo: {}.', 'Chi ci lavora non finisce mai in un titolo. Oggi sì.'], ['Vi faccio vedere una stanza dove non entra nessuno.', 'Qui si scrive la norma: {}.', 'Quando esce, la spiego io.']],
+  opposizione: [['Siamo davanti a uno sportello chiuso.', 'La gente chiede una cosa: {}.', 'Porto questo video in Aula.'], ['Tre persone, tre storie.', 'Lo stesso problema: {}.', 'Chi governa le ha mai incontrate?']],
+  evento: [['Siamo arrivati stamattina.', '«{}».', 'Prima ascoltiamo, poi parliamo.']],
+  sale: [['La sede, ieri sera.', 'Sedie finite, gente in piedi.', 'Grazie. Domani si lavora come prima.']],
+  scende: [['Niente musica, oggi.', 'Ho chiesto ai volontari che cosa non va.', 'Hanno risposto. Ne terremo conto.']],
+  approvata: [['Il tabellone si accende.', '«{}»: approvata.', 'Adesso vediamo se funziona.']],
+  bocciata: [['Il tabellone, poi il silenzio.', '«{}»: respinta.', 'Fuori dall’Aula se ne parla ancora.']],
+  leader: [['In treno, tra una città e l’altra.', 'Mi fermano tutti per parlare di {}.', 'Prendo appunti. Li leggo stasera ai miei.'], ['Un caffè con chi non mi vota.', 'Abbiamo parlato di {}.', 'Non ci siamo messi d’accordo. È andata bene lo stesso.']],
+  aspirante: [['Il circolo, giovedì sera.', 'Quindici persone e un tema: {}.', 'La linea si costruisce anche qui.']],
+  capogruppo: [['Il corridoio che porta all’Aula.', 'Ultima conta prima del voto su {}.', 'Mancano due voti. Vado a cercarli.']]
 });
-export const REPLIES = Object.freeze({ spiega: { label: 'Spiega', text: 'Giusta domanda: provo a spiegarlo meglio, con i numeri.' }, ringrazia: { label: 'Ringrazia', text: 'Grazie, ne terrò conto.' }, ribatti: { label: 'Ribatti', text: 'Non sono d’accordo, e i fatti dicono altro.' } });
+// Who answers a post argues; who answers a clip talks about what was seen
+export const COMMENTS = Object.freeze({
+  bene: ['Finalmente qualcuno che lo dice.', 'Se lo fate davvero, avete il mio voto.', 'Concordo, ma tenete il punto.', 'Mi ha convinto il modo in cui lo spiega.', 'Lo condivido con i miei colleghi.', 'Non vi ho mai votato, ma qui avete ragione.', 'Chiaro e senza giri di parole. Bene così.'],
+  male: ['Parole. Aspetto i fatti.', 'E i soldi dove li trovate?', 'Dite tutti la stessa cosa.', 'Qui da noi non si è visto nessuno.', 'Sempre polemiche, mai soluzioni.', 'L’avevate promesso anche l’altra volta.', 'Bella frase. E lunedì che cosa succede?'],
+  chiede: ['Quando la presentate?', 'Vale anche per i piccoli comuni?', 'Potete spiegarlo con un esempio?', 'E chi è già in lista d’attesa?', 'Come si può dare una mano?', 'C’è un testo da leggere?', 'Chi paga, alla fine?']
+});
+export const CLIP_COMMENTS = Object.freeze({
+  bene: ['Bello vedere le persone, non solo le facce dei politici.', 'La signora al mercato ha detto tutto lei.', 'Un minuto, e ho capito più che in un’ora di dibattito.', 'Fatene altre così.', 'Si vede che non era preparato. Meglio.'],
+  male: ['Bravo a farsi riprendere. E poi?', 'Troppo montaggio, poca sostanza.', 'La mia strada non l’avete inquadrata.', 'Dieci secondi di ascolto e cinquanta di primo piano.', 'Spento a metà.'],
+  chiede: ['Dov’è stata girata?', 'E le persone nel video, poi, le richiamate?', 'La prossima la fate nel nostro quartiere?', 'C’è la versione intera?', 'Che cosa è successo dopo?']
+});
+// what somebody who knows the matter asks: one question for each area
+export const AREA_ASKS = Object.freeze({
+  economia: 'Le famiglie quando se ne accorgono, nel conto della spesa?', finanze: 'E il debito, con questa misura, sale o scende?', fisco: 'Chi guadagna 1.400 euro al mese quanto paga in meno?', industria: 'E gli operai in cassa integrazione, da domani che cosa fanno?', commercio: 'I negozi sotto casa reggono ancora un anno?', lavoro: 'Vale anche per chi ha un contratto di tre mesi?', pensioni: 'Chi ha cominciato a lavorare a diciotto anni quando esce?', welfare: 'La domanda si fa allo sportello o serve per forza il computer?', sanita: 'Per una risonanza qui danno marzo: con voi quanto si aspetta?', scuola: 'E gli insegnanti di sostegno arrivano a settembre o a Natale?', universita: 'Le borse di studio ci sono per tutti gli idonei?', infrastrutture: 'Il cantiere è fermo da due anni: chi lo riapre?', trasporti: 'Il treno delle 7.12 è cancellato un giorno su tre. Lo prendete mai?', energia: 'In bolletta quanto cambia, e da che mese?', ambiente: 'Il fiume dietro casa mia chi lo controlla?', agricoltura: 'Il grano ce lo pagano meno di quanto costa: questo cambia?', sicurezza: 'Di notte in zona stazione c’è una pattuglia sola. Basta?', difesa: 'Questi soldi da quale altra voce si prendono?', giustizia: 'La causa di mio padre va avanti da nove anni. Con voi finisce?', immigrazione: 'I tempi per un permesso di soggiorno si accorciano davvero?', cittadinanza: 'Mio figlio è nato qui e parla solo italiano: per lui che cosa cambia?', casa: 'Con due stipendi non troviamo un affitto. Da dove cominciate?', famiglia: 'I posti al nido ci sono, o si resta in graduatoria?', giovani: 'Perché dovrei restare, invece di partire come mia sorella?', demografia: 'Un aiuto una volta sola serve a poco: e gli anni dopo?', cultura: 'Il teatro del paese riapre o resta un magazzino?', sport: 'La palestra della scuola la aprite anche la sera?', turismo: 'E chi ci abita tutto l’anno, in centro, dove va?', digitale: 'Qui la fibra non arriva: quando?', pa: 'Tre uffici per un certificato: ne resta uno?', autonomie: 'Il mio comune ha due impiegati. Chi gestisce tutto questo?', mezzogiorno: 'I fondi c’erano già: perché non sono stati spesi?', esteri: 'E se gli alleati la pensano diversamente?', europa: 'Bruxelles che cosa ha risposto?'
+});
+// the answers of the player, after who has written: thanks, a question, a criticism
+export const REPLIES = Object.freeze({
+  spiega: { label: 'Spiega', texts: { bene: ['Provo ad aggiungere un dettaglio: il punto difficile è farlo durare nel tempo.', 'Ti dico anche il resto: ci vorrà un anno, non un mese.'], chiede: ['Giusta domanda: provo a spiegarlo meglio, con i numeri.', 'Rispondo volentieri: il testo è pubblico e venerdì ne parliamo in sezione.', 'In breve: prima si copre la spesa, poi si parte. Il resto te lo scrivo per esteso.'], male: ['Capisco il dubbio. Ti metto in fila costi, tempi e chi se ne occupa.', 'Hai ragione a non fidarti delle frasi: guarda i conti, sono nella proposta.'] } },
+  ringrazia: { label: 'Ringrazia', texts: { bene: ['Grazie, ne terrò conto.', 'Grazie. Se passi in sezione, ne parliamo di persona.', 'Grazie: continua a scriverci anche quando sbagliamo.'], chiede: ['Grazie della domanda, me la segno.', 'Grazie, è un punto che mancava.'], male: ['Grazie lo stesso: una critica chiara vale più di un applauso.', 'Ti ringrazio per la franchezza. Ci torniamo.'] } },
+  ribatti: { label: 'Ribatti', texts: { bene: ['Ti ringrazio, ma su una cosa non sono d’accordo: non basta dirlo.'], chiede: ['La risposta c’è già, basta leggere la proposta fino in fondo.'], male: ['Non sono d’accordo, e i fatti dicono altro.', 'Facile dirlo da fuori. Noi una proposta l’abbiamo scritta.', 'Questo non è vero, e chi vuole può controllare.'] } }
+});
+// what who had written answers in turn (not always)
+export const BACKS = Object.freeze({
+  spiega: ['Così si capisce. Grazie della risposta.', 'Va bene, vi tengo d’occhio.', 'Non mi avete convinto del tutto, ma almeno avete risposto.'],
+  ringrazia: ['Di solito non risponde nessuno: apprezzato.', 'Allora ci vediamo in sezione.'],
+  ribatti: ['Ecco, proprio questo tono mi ha stancato.', 'Resto della mia idea.', 'Almeno non si nasconde.']
+});
 export const PEOPLE = Object.freeze(['Marta R.', 'Luca B.', 'Giorgia P.', 'Ahmed S.', 'Teresa V.', 'Paolo M.', 'Chiara D.', 'Nicola F.', 'Elena T.', 'Davide C.', 'Sara L.', 'Franco G.', 'Irene N.', 'Matteo Z.', 'Rosa A.', 'Andrei P.']);
-export const THREADS = Object.freeze(['Chi si prende cura di questo problema?', 'Raccogliamo le segnalazioni qui', 'Proposta: vediamoci di persona', 'Che cosa chiediamo a chi si candida', 'Buone notizie della settimana', 'Chi ha già provato a scrivere agli uffici?']);
+export const THREADS = Object.freeze(['Chi si prende cura di questo problema?', 'Raccogliamo le segnalazioni qui', 'Proposta: vediamoci di persona', 'Che cosa chiediamo a chi si candida', 'Buone notizie della settimana', 'Chi ha già provato a scrivere agli uffici?', 'Ordine del giorno del prossimo incontro', 'Una cosa piccola che possiamo fare subito']);
