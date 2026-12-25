@@ -30,7 +30,7 @@ export const percentOf = item => item.weight / WHEEL_TOTAL * 100;
 export function drawPrize(kind, random) {
   let at = random(WHEEL_TOTAL);
   for (const [index, item] of WHEEL[kind].entries()) { if (at < item.weight) return { ...item, index }; at -= item.weight; }
-  throw new Error('tabella della ruota non valida');
+  throw new Error('wheel-table');
 }
 // What a spin gives on average, for each resource.
 export function expectedOf(kind) { const out = { funds: 0, treasury: 0, capital: 0, prep: 0 }; for (const item of WHEEL[kind]) out[item.type] += item.amount * item.weight / WHEEL_TOTAL; return out; }
