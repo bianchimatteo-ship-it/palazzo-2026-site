@@ -12,9 +12,9 @@ v1 = [('v1-poltrona', 102, [('titolo', 1, 50, 'Una poltrona.|Due amici.'), ('tit
     ('comizio', 60, [('sotto', 5, 0, 'Una settimana alla volta:|*comizi,*')]),
     tele('tele-v1-mossa', 'mossa-it', 75, [('sotto', 1, 0, 'Una settimana alla volta:|comizi, *leggi,*')], ((1, .4, 1.1), (75, .45, 1.2)), side=-1),
     ('stretta', 60, [('sotto', 1, 0, '*alleanze.*')]),
-    tele('tele-v1-confronto', 'confronto-partito-it', 75, [('sotto', 3, 0, 'E qualche critica|al momento *giusto.*')], ((1, .4, 1.1), (75, .4, 1.2)), 18),
+    tele('tele-v1-confronto', 'confronto-partito-it', 75, [('sotto', 3, 0, 'E qualche critica|al momento *giusto.*')], ((1, .5, 1.05), (45, .62, 1.14), (75, .62, 1.2)), 18),
     ('v1-portone', 120, [('sotto', 8, 0, 'Alla fine la porta si apre|per *uno solo.*')]),
-    ('chiusura', 120, [('fine', 14, 0, 'Chi *sfidi?*|Sfida un amico')])]
+    ('chiusura', 135, [('fine', 8, 0, 'Chi *sfidi?*|Sfida un amico')])]
 v2 = [('v2-bussano', 126, [('titolo', 1, 49, 'Non aprire.'), ('titolo', 56, 0, 'Troppo tardi.|Sei in *politica.*')]),
     ('v2-consiglio', 135, [('sotto', 8, 68, 'Un consiglio comunale,'), ('sotto', 70, 0, 'pochi fondi, *un’idea.*')]),
     tele('tele-v2-scelta', 'scelta-it', 90, [('sotto', 5, 0, 'Ogni settimana scegli|che cosa *fare,*')], ((1, .38, 1.1), (90, .42, 1.24)), speed=.72),
@@ -29,17 +29,17 @@ v2 = [('v2-bussano', 126, [('titolo', 1, 49, 'Non aprire.'), ('titolo', 56, 0, '
     tele('tele-v2-pass', 'pass-it', 45, [('cartello', 1, 0, 'Nuovo aggiornamento'), ('sotto', 1, 0, 'il *Pass,*')], ((1, .42, 1.06), (45, .42, 1.14)), side=-1),
     tele('tele-v2-profilo', 'profilo-it', 45, [('cartello', 1, 0, 'Nuovo aggiornamento'), ('sotto', 1, 0, 'e tante novità|per il tuo *profilo.*')], ((1, .4, 1.1), (45, .4, 1.18))),
     ('aula', 60, [('sotto', 5, 0, 'La prossima porta|è la *tua.*')]),
-    ('chiusura', 105, [('fine', 12, 0, 'La prossima porta è la *tua.*|Comincia la carriera')])]
-v3 = [('v3-sedia', 96, [('titolo', 1, 27, 'Your friend|wants your *job.*'), ('titolo', 44, 0, 'Too late.|Your seat’s *taken.*')]),
+    ('chiusura', 135, [('fine', 8, 0, 'La prossima porta è la *tua.*|Comincia la carriera')])]
+v3 = [('v3-sedia', 96, [('titolo', 1, 40, 'Your friend|wants your *job.*'), ('titolo', 44, 0, 'Too late.|Your seat’s *taken.*')]),
     ('v3-scrivanie', 120, [('sotto', 6, 58, 'It’s a *rivalry*'), ('sotto', 60, 0, 'you play in *spare minutes.*')]),
     tele('tele-v3-regole', 'regole-en', 150, [('cartello', 8, 0, 'A fair start'), ('sotto', 6, 76, 'Same Italian town.|Same *money.*'), ('sotto', 78, 0, 'Same seat|on the *council.*')], ((1, .45, 1.0), (75, .45, 1.12), (150, .5, 1.22))),
     tele('tele-v3-mossa', 'mossa-en', 150, [('sotto', 6, 72, 'Pick your moves,|*close* your week,'), ('sotto', 75, 0, 'get on with *your day.*')], ((1, .4, 1.08), (150, .4, 1.2)), side=-1),
     ('comizio', 60, [('sotto', 4, 0, 'They hold a *rally.*')]), ('stretta', 45, [('sotto', 2, 0, 'You sign a *deal.*')]),
-    tele('tele-v3-partito', 'confronto-partito-en', 75, [('sotto', 2, 0, 'The polls *notice.*')], ((1, .4, 1.1), (75, .4, 1.22)), 18),
-    tele('tele-v3-corsa', 'confronto-corsa-en', 165, [('cartello', 8, 0, 'Race to Palazzo Chigi'), ('sotto', 6, 72, 'Or race to the *top:*'), ('sotto', 75, 0, 'first one to become|*Prime Minister* wins.')], ((1, .4, 1.05), (80, .4, 1.14), (165, .42, 1.26)), side=-1),
-    ('v3-telefono', 105, [('cartello', 24, 0, 'Your turn'), ('sotto', 40, 0, 'Oh. They’ve *moved.*')]),
-    ('chiusura', 135, [('fine', 14, 0, 'Who are you *running against?*|Challenge a friend')])]
-v4 = [('v4-vassoio', 102, [('titolo', 1, 52, 'This is|your *country.*'), ('titolo', 54, 0, 'Don’t *drop* it.')]),
+    tele('tele-v3-partito', 'confronto-partito-en', 75, [('sotto', 2, 0, 'The polls *notice.*')], ((1, .5, 1.05), (45, .62, 1.14), (75, .62, 1.2)), 18),
+    tele('tele-v3-corsa', 'confronto-corsa-en', 165, [('cartello', 8, 0, 'Race to Palazzo Chigi'), ('sotto', 6, 72, 'Or race to the *top:*'), ('sotto', 75, 0, 'first one to become|*Prime Minister* wins.')], ((1, .45, 1.0), (70, .62, 1.12), (165, .64, 1.24)), side=-1),
+    ('v3-telefono', 105, [('sotto', 26, 66, 'Oh. They’ve *moved.*'), ('sotto', 68, 0, 'It’s *your turn.*')]),
+    ('chiusura', 135, [('fine', 8, 0, 'Who are you *running against?*|Challenge a friend')])]
+v4 = [('v4-vassoio', 102, [('titolo', 1, 52, 'This is your *country.*'), ('titolo', 54, 0, 'Don’t *drop* it.')]),
     ('v4-plastico', 135, [('sotto', 6, 66, 'You begin here,|in a *town council*'), ('sotto', 68, 0, 'nobody has *heard of.*')]),
     tele('tele-v4-scelta', 'scelta-en', 90, [('sotto', 5, 0, 'You get one week,|a few *resources*')], ((1, .38, 1.1), (90, .42, 1.24)), speed=.72),
     tele('tele-v4-settimana', 'chiudi-en', 75, [('sotto', 2, 0, 'and too many *problems.*')], ((1, .4, 1.08), (75, .4, 1.16)), speed=.62, side=-1),
@@ -54,7 +54,7 @@ v4 = [('v4-vassoio', 102, [('titolo', 1, 52, 'This is|your *country.*'), ('titol
     tele('tele-v4-pass', 'pass-en', 45, [('cartello', 1, 0, 'New update'), ('sotto', 1, 0, 'a season *pass*')], ((1, .42, 1.06), (45, .42, 1.14))),
     tele('tele-v4-profilo', 'profilo-en', 45, [('cartello', 1, 0, 'New update'), ('sotto', 1, 0, 'and new looks|for your *profile.*')], ((1, .4, 1.1), (45, .4, 1.18)), side=-1),
     ('v4-bandiera', 60, [('sotto', 5, 0, 'It’s a *small* republic.')]),
-    ('chiusura', 105, [('fine', 12, 0, 'Somebody has to *run it.*|Start your career')])]
+    ('chiusura', 135, [('fine', 8, 0, 'Somebody has to *run it.*|Start your career')])]
 VIDEO = {'politicando-multiplayer-it': v1, 'politicando-presentazione-it': v2, 'politicando-multiplayer-en': v3, 'politicando-presentation-en': v4}
 if __name__ == '__main__':
     import json, sys

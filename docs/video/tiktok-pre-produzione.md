@@ -4,12 +4,16 @@
 
 | | Titolo di lavoro | Lingua | Tema | Durata | Idea in una riga |
 |---|---|---|---|---:|---|
-| V1 | Due sedie | italiano | Multiplayer | 40,9 s | Due persone, lo stesso comune, una sola poltrona a Palazzo Chigi |
-| V2 | Una porta dopo l'altra | italiano | Gioco e aggiornamento | 43,7 s | Un'unica camminata: ogni porta è una pagina vera del gioco |
+| V1 | Due sedie | italiano | Multiplayer | 41,4 s | Due persone, lo stesso comune, una sola poltrona a Palazzo Chigi |
+| V2 | Una porta dopo l'altra | italiano | Gioco e aggiornamento | 44,7 s | Un'unica camminata: ogni porta è una pagina vera del gioco |
 | V3 | Your move by Sunday | inglese | Multiplayer | 36,7 s | Una sfida che vive nei ritagli di tempo, raccontata come un duello di messaggi |
-| V4 | The little republic | inglese | Gioco e aggiornamento | 42,4 s | Un plastico su una scrivania: ogni scelta lo cambia sotto i tuoi occhi |
+| V4 | The little republic | inglese | Gioco e aggiornamento | 43,4 s | Un plastico su una scrivania: ogni scelta lo cambia sotto i tuoi occhi |
 
 **Formato comune**: 1080 × 1920, 30 fps, sottotitoli incorporati, una scritta breve già nel primo secondo.
+
+| File (in `docs/video/finali/`, fuori da git perché pesanti) | Controllato |
+|---|---|
+| `politicando-multiplayer-it.mp4`, `politicando-presentazione-it.mp4`, `politicando-multiplayer-en.mp4`, `politicando-presentation-en.mp4` | 1080 × 1920, 30 fps, H.264, audio stereo 48 kHz; nessun fotogramma mancante o difettoso; colori uguali a quelli dei fotogrammi di partenza; volume misurato, **non ascoltato** |
 
 ### Le nuove aperture
 
@@ -81,7 +85,7 @@ Le prime versioni cominciavano con un'atmosfera. Queste cominciano con qualcosa 
 | 4 | 13–19 s | *Game, English*: a week of the match; an activity is chosen, the week is closed | Pick your moves, close your week, get on with your day. | Play when you want |
 | 5 | 19–25 s | *Blender*: a rally in the square; cut to the *game*: polls and party page | They hold a rally. You sign a deal. The polls notice. | Party against party |
 | 6 | 25–31 s | *Game, English*: "Race to Palazzo Chigi", the two progress lines | Or race to the top: first one to become Prime Minister wins. | Race to Palazzo Chigi |
-| 7 | 31–34 s | *Blender*: the phone lights up again; the avatar smiles and turns it face up | Oh. They've moved. | **Your turn** |
+| 7 | 31–34 s | *Blender*: the phone lights up again; the avatar smiles and turns it face up | Oh. They've moved. It's your turn. | — |
 | 8 | 34–38 s | *Blender*: logo on dark green | Politicando 2026. Who are you running against? | **Politicando 2026** · Challenge a friend |
 
 **Alternative openings**: "Some friends play chess. Yours wants your seat." · "Friendly match, they said."

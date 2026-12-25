@@ -4,7 +4,10 @@
 import os, sys; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 from copioni import VIDEO
 IVORY, GOLD, DARK = (242, 236, 220), (196, 166, 106), (18, 24, 21)
-def frames_of(v): return [(n, i + 1, d, w) for n, d, w in v for i in range(d)]
+def frames_of(v):   # words that go on over the next shot do not come in again: they are already there
+    out, last = [], set()
+    for n, d, w in v: w = [(k, a - 20 if x in last else a, b or d, x) for k, a, b, x in w]; out += [(n, i + 1, d, w) for i in range(d)]; last = {x for k, a, b, x in w if b >= d}
+    return out
 def words():
     from PIL import Image, ImageDraw, ImageFont, ImageFilter; from functools import lru_cache
     F = lambda name, size: ImageFont.truetype(os.path.join(ROOT, 'src/fonts', name + '.woff2'), size); font = lru_cache(None)(F); BOLD, TEXT, SERIF = 'manrope-latin-800-normal', 'manrope-latin-700-normal', 'newsreader-latin-500-normal'
@@ -20,7 +23,7 @@ def words():
     def card(kind, text):   # the words as a picture of the whole screen, transparent
         im = Image.new('RGBA', (1080, 1920)); d = ImageDraw.Draw(im); lines = text.split('|')
         if kind == 'titolo':
-            f, z = fit(lines, BOLD, 138, 940); step = int(z * 1.1); y = 300; shade = Image.new('RGBA', im.size); sd = ImageDraw.Draw(shade)
+            f, z = fit(lines, BOLD, 138, 940); step = int(z * 1.1); y = 300 if len(lines) > 1 else 262; shade = Image.new('RGBA', im.size); sd = ImageDraw.Draw(shade)
             for k, l in enumerate(lines): sd.text((540, y + k * step + 6), l.replace('*', ''), font=f, fill=(4, 12, 9, 235), anchor='ms', stroke_width=10, stroke_fill=(4, 12, 9, 235))
             im = Image.alpha_composite(shade.filter(ImageFilter.GaussianBlur(16)), im); d = ImageDraw.Draw(im); [write(d, 540 - width(l, f) / 2, y + k * step, l, f, gold=(222, 188, 112)) for k, l in enumerate(lines)]
         if kind == 'sotto':
@@ -59,7 +62,7 @@ def lay_words(work, name, first=1, last=10 ** 6):
     print(name, first, last, 'mancanti', miss)
 def join(work, name, out):
     import bpy; s = bpy.context.scene; folder = os.path.join(work, 'pronti', name); files = sorted(f for f in os.listdir(folder) if f.endswith('.jpg')); n = sum(x[1] for x in VIDEO[name]); assert len(files) == n, (len(files), n)
-    s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage, s.render.fps, s.frame_start, s.frame_end = 1080, 1920, 100, 30, 1, n; s.view_settings.view_transform = 'Standard'; e = s.sequence_editor_create(); strips = getattr(e, 'strips', None) or e.sequences
+    s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage, s.render.fps, s.frame_start, s.frame_end = 1080, 1920, 100, 30, 1, n; s.view_settings.view_transform = 'Standard'; e = s.sequence_editor_create(); strips = e.strips
     im = strips.new_image('immagini', os.path.join(folder, files[0]), 1, 1); [im.elements.append(f) for f in files[1:]]; strips.new_sound('suono', os.path.join(work, 'audio', name + '.wav'), 2, 1)
     r = s.render; r.use_sequencer = True
     if hasattr(r.image_settings, 'media_type'): r.image_settings.media_type = 'VIDEO'
